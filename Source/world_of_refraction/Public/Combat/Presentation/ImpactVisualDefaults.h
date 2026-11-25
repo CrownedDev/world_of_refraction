@@ -16,6 +16,7 @@
 #include "ImpactVisualDefaults.generated.h"
 
 class UNiagaraSystem;
+class UInfusionLookData;
 
 namespace ImpactVisualDefaultsAsset
 {
@@ -144,7 +145,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks")
 	TArray<FName> RingFingerSockets;
 
+	// ==================== THE DEFAULT INFUSION LOOKS (B-626c) ====================
+	// Crown's picks (docs/Design/InfusionVisualDefaults.md): what every character shows, behind the scenes, never an
+	// item. A look the character owns and picked replaces one place by place. A kind with no look here plays the
+	// ring flame, aura or glow above, as before.
+
+	/** One look per element. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks|Defaults")
+	TMap<ESpellElement, TSoftObjectPtr<UInfusionLookData>> DefaultInfusionLooks;
+
+	/** Water's Ice (B-593). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks|Defaults")
+	TSoftObjectPtr<UInfusionLookData> DefaultIceInfusionLook;
+
+	/** The bone a hand look (an adapter's) rides: the Resonator's palm (Crown: right hand, palm and knuckles). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks|Defaults")
+	FName InfusionHandSocket = FName(TEXT("hand_r"));
+
 	UImpactVisualDefaults();
+
+	/** The default look for Element (bIce: Water's Ice; Ice falls back to Water's), loaded; null when none is set. */
+	const UInfusionLookData *GetDefaultInfusionLook(ESpellElement Element, bool bIce) const;
 
 	/** Kind's default look: Weapon is the glow (GetInfusionGlowVFX); Ring and Aura their set's element row, else its
 	 *  default (Raw and no element: the default; Ice: Water's row). Empty when the slot has none. */

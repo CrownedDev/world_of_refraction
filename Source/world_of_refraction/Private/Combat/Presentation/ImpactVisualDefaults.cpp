@@ -1,6 +1,7 @@
 // ImpactVisualDefaults.cpp
 
 #include "Combat/Presentation/ImpactVisualDefaults.h"
+#include "Infusion/InfusionLookData.h"
 #include "NiagaraSystem.h"
 #include "UObject/SoftObjectPtr.h"
 #include "WoRLog.h"
@@ -57,6 +58,13 @@ FString UImpactVisualDefaults::GetDefaultsString() const
 						   RingFlameLooks.ElementVFX.Num(), RingFlameLooks.DefaultVFX.IsNull() ? TEXT("(none)") : *RingFlameLooks.DefaultVFX.GetAssetName(),
 						   BodyAuraLooks.ElementVFX.Num(), BodyAuraLooks.DefaultVFX.IsNull() ? TEXT("(none)") : *BodyAuraLooks.DefaultVFX.GetAssetName(),
 						   *FString::JoinBy(RingFingerSockets, TEXT(", "), [](const FName &Socket) { return Socket.ToString(); }));
+	// B-626c: the default looks.
+	Out += FString::Printf(TEXT("\n  Default looks (%d element(s), hand on %s):"), DefaultInfusionLooks.Num(), *InfusionHandSocket.ToString());
+	for (const TPair<ESpellElement, TSoftObjectPtr<UInfusionLookData>> &Row : DefaultInfusionLooks)
+	{
+		Out += FString::Printf(TEXT(" %s %s;"), *UEnum::GetValueAsString(Row.Key), Row.Value.IsNull() ? TEXT("(none)") : *Row.Value.GetAssetName());
+	}
+	Out += FString::Printf(TEXT(" Ice %s"), DefaultIceInfusionLook.IsNull() ? TEXT("(none)") : *DefaultIceInfusionLook.GetAssetName());
 	for (int32 Row = 0; Row < InfusionLevelVisuals.Num(); ++Row)
 	{
 		Out += FString::Printf(TEXT("\n  Level %d: intensity x%.2f, size x%.2f"), Row + 1, InfusionLevelVisuals[Row].Intensity, InfusionLevelVisuals[Row].Size);
@@ -79,6 +87,17 @@ UImpactVisualDefaults::UImpactVisualDefaults()
 	LevelTwo.Size = LEVEL_TWO_SIZE;
 	InfusionLevelVisuals = {LevelOne, LevelTwo};
 	RingFingerSockets = InfusionLook::GetDefaultRingFingerSockets();
+}
+
+const UInfusionLookData *UImpactVisualDefaults::GetDefaultInfusionLook(ESpellElement Element, bool bIce) const
+{
+	// shortcut: loads on first use, which may hitch once; preload with the fight's assets if it shows.
+	if (bIce && Element == ESpellElement::Water && !DefaultIceInfusionLook.IsNull())
+	{
+		return DefaultIceInfusionLook.LoadSynchronous();
+	}
+	const TSoftObjectPtr<UInfusionLookData> *Row = DefaultInfusionLooks.Find(Element);
+	return Row && !Row->IsNull() ? Row->LoadSynchronous() : nullptr;
 }
 
 TSoftObjectPtr<UNiagaraSystem> UImpactVisualDefaults::GetInfusionLookVFX(EInfusionLookKind Kind, ESpellElement Element, bool bRaw, bool bIce) const
