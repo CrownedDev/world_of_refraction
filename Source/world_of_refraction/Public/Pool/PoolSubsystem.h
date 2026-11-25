@@ -47,6 +47,7 @@
 #include "PoolSubsystem.generated.h"
 
 class UInventoryData;
+class UInfusionLookData;
 class UCharacterData;
 class UCharacterDataComponent;
 struct FPartyMember;
@@ -164,6 +165,19 @@ struct WORLD_OF_REFRACTION_API FPoolSkills
     UPROPERTY()
     TArray<FAbilityInstance> Abilities;
 };
+
+/** B-626c: one character's picked infusion looks, look key (an element, or Ice) -> the look. */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FPoolLookPicks
+{
+    GENERATED_BODY()
+
+    UPROPERTY()
+    TMap<FName, FSoftObjectPath> Picks;
+};
+
+/** B-626c: an infusion look was given (CharacterKey None) or picked. */
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnInfusionLooksChanged, FName, CharacterKey);
 
 /** B-316b: a character's skills changed in the store (a give, a learn). */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPoolSkillsChanged, FName, CharacterKey);
@@ -581,6 +595,30 @@ public:
     UPROPERTY(BlueprintAssignable, Category = "Pool|Skills")
     FOnPoolSkillsChanged OnPoolSkillsChanged;
 
+    // ==================== INFUSION LOOKS (B-626c, Q-626c) ====================
+    // Cosmetic looks (UInfusionLookData), items for now (Crown): the party owns them, each character picks one per look
+    // key (an element, or Ice). No pick shows the default (UImpactVisualDefaults::DefaultInfusionLooks). Kept in
+    // PoolInfusionLooks.cpp.
+
+    /** Owns Look from now on. False when it's null or already owned. */
+    bool GiveInfusionLook(const UInfusionLookData *Look);
+    bool OwnsInfusionLook(const UInfusionLookData *Look) const;
+    /** The owned looks of LookKey, loaded, in the order given (a look whose asset is gone is skipped). */
+    TArray<const UInfusionLookData *> GetOwnedInfusionLooks(FName LookKey) const;
+    /** Character wears Look for its key; null puts the default back. False (nothing changes) for a look not owned. */
+    bool PickInfusionLook(FName CharacterKey, FName LookKey, const UInfusionLookData *Look);
+    /** Character's pick for LookKey, loaded; null for the default. */
+    const UInfusionLookData *GetPickedInfusionLook(FName CharacterKey, FName LookKey) const;
+
+    const TArray<FSoftObjectPath> &GetOwnedInfusionLookPaths() const { return OwnedInfusionLooks; }
+    const TMap<FName, FPoolLookPicks> &GetAllInfusionLookPicks() const { return InfusionLookPicks; }
+    /** Save restore: as saved, no broadcast. */
+    void RestoreInfusionLooks(const TArray<FSoftObjectPath> &Owned, const TMap<FName, FPoolLookPicks> &Picks);
+
+    /** A look was given or picked (CharacterKey None for a give). */
+    UPROPERTY(BlueprintAssignable, Category = "Pool|Infusion Looks")
+    FOnInfusionLooksChanged OnInfusionLooksChanged;
+
     // ==================== THE RUN LAYER (B-314, D-111, D-097, Q-314) ====================
     // A run is a layer over the store, one instance per item: a home piece taken on the run is the real piece, marked
     // "on the run" with its home state kept; gear found or bought in the run is marked run-only. At run end the home
@@ -843,6 +881,14 @@ private:
     /** B-316b: character key -> its learned skills (present once banked, even when empty). */
     UPROPERTY()
     TMap<FName, FPoolSkills> CharacterSkills;
+
+    /** B-626c: the owned infusion looks. */
+    UPROPERTY()
+    TArray<FSoftObjectPath> OwnedInfusionLooks;
+
+    /** B-626c: character key -> its picked looks. */
+    UPROPERTY()
+    TMap<FName, FPoolLookPicks> InfusionLookPicks;
 
     /** The latest pieces taken out of a member's loadout because another member wears them. */
     UPROPERTY(Transient)
