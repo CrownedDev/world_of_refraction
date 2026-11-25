@@ -10,6 +10,7 @@
 #include "Skills/Definitions/ESpellElement.h"
 #include "Infusion/EChargeInfusionType.h"
 #include "Infusion/InfusionLook.h"
+#include "Infusion/InfusionLookData.h"
 #include "InfusionVFXComponent.generated.h"
 
 class UNiagaraComponent;
@@ -245,14 +246,35 @@ protected:
     UPROPERTY()
     TArray<TObjectPtr<UNiagaraComponent>> StackLookComponents;
 
+    /** B-626c: a look showing from look data, and what it plays. */
+    struct FPlacedLook
+    {
+        FInfusionLookPlace Place;
+        ESpellElement Element = ESpellElement::None;
+        bool bIce = false;
+    };
+
+    /** B-626c: the looks from look data (held by ActiveVFXComponent / StackLookComponents); they play their own level
+     *  and colours (InfusionLook::ApplyPlace), not the glow's. */
+    TMap<UNiagaraComponent *, FPlacedLook> PlacedLooks;
+
     // ==================== INTERNAL ====================
 
     /** B-626: an infusion's stack, Source first (UActionExecutor::GetSameElementInfusionSources). */
     TArray<EInfusionSourceOption> ResolveShownStack(EInfusionSourceOption Source, int32 Level) const;
 
-    /** B-626: Kind's default look (UImpactVisualDefaults::GetInfusionLookVFX) where that kind shows: the weapon in
-     *  hand, the adapter's finger, the body. Null when the kind has no art or no place to attach. */
-    UNiagaraComponent *SpawnLook(EInfusionLookKind Kind, ESpellElement Element, bool bRaw, bool bIce) const;
+    /** B-626c: Kind's look for this character: its picked look's place (UPoolSubsystem), else the default look's
+     *  (UImpactVisualDefaults::DefaultInfusionLooks); unset for none, Raw or no element. */
+    FInfusionLookPlace ResolveLookPlace(EInfusionLookKind Kind, ESpellElement Element, bool bIce) const;
+
+    /** B-626c: Place's effect at Kind's place (the weapon in hand, the hand bone, the body), world-up when it asks.
+     *  Null when there's nowhere to attach it. */
+    UNiagaraComponent *SpawnPlace(EInfusionLookKind Kind, const FInfusionLookPlace &Place) const;
+
+    /** B-626: Kind's look where that kind shows: its look data (B-626c), else the default look set
+     *  (UImpactVisualDefaults::GetInfusionLookVFX) at the weapon in hand, the adapter's finger, the body. Null when the
+     *  kind has no art or no place to attach. */
+    UNiagaraComponent *SpawnLook(EInfusionLookKind Kind, ESpellElement Element, bool bRaw, bool bIce);
 
     /** Every look showing (the picked source's and the stack's). */
     void ForEachLook(TFunctionRef<void(UNiagaraComponent &)> Visit) const;

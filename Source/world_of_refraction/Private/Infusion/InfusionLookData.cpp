@@ -185,7 +185,7 @@ void InfusionLook::ApplyPlace(UNiagaraComponent &Component, const FInfusionLookP
 	UNiagaraSystem *System = Place.GetEffect(Level).LoadSynchronous();
 	if (System && Component.GetAsset() != System)
 	{
-		Component.SetAsset(System); // the Level 2 copy, or back
+		Component.SetAsset(System, /*bResetExistingOverrideParameters=*/false); // the Level 2 copy, or back; keeps the weapon mesh
 		Component.Activate(true);
 	}
 	for (const TPair<FName, float> &Param : ComputeFloatParams(Place, GetEffectFloatDefaults(System), Level))
