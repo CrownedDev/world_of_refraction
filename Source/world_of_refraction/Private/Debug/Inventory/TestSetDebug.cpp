@@ -25,10 +25,13 @@
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Loadout/WornGear.h"
+#include "Misc/SecureHash.h"
 #include "Pool/PoolSubsystem.h"
 #include "Save/SaveSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
+#include "Trial/TrialRunSubsystem.h"
+#include "UObject/UnrealType.h"
 #include "UI/Menus/LoadoutScreenModel.h"
 #include "UI/Menus/LoadoutSkillsModel.h"
 #include "UI/Menus/LoadoutV2Model.h"
@@ -652,8 +655,50 @@ FString WoRTestSet::Apply(UWorld *World)
 		Lines.Add(FString::Printf(TEXT("currencies: %s"), Raised.IsEmpty() ? TEXT("all 9999 already") : *FString::Join(Raised, TEXT(", "))));
 	}
 	USaveSubsystem *Save = GameInstance->GetSubsystem<USaveSubsystem>();
+	if (Save)
+	{
+		Save->SetAppliedTestSet(GetFingerprint(Set));
+	}
 	Lines.Add(Save && Save->SaveNow(World, /*bAsync=*/false) ? TEXT("saved") : TEXT("NOT saved"));
 	return FString::Join(Lines, TEXT("\n"));
+}
+
+FString WoRTestSet::GetFingerprint(const UWoRTestSet &Set)
+{
+	FString Values;
+	for (TFieldIterator<FProperty> It(UWoRTestSet::StaticClass()); It; ++It)
+	{
+		Values += It->GetName() + TEXT("=");
+		It->ExportTextItem_InContainer(Values, &Set, nullptr, nullptr, PPF_None);
+		Values += TEXT(";");
+	}
+	return FMD5::HashAnsiString(*Values);
+}
+
+bool WoRTestSet::ApplyIfChanged(UWorld *World)
+{
+	UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	USaveSubsystem *Save = GameInstance ? GameInstance->GetSubsystem<USaveSubsystem>() : nullptr;
+	const UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	// A handed-over host copy is the old host's save, not this player's: never dressed here.
+	if (!Save || !Save->HasSave() || Save->IsPlayingHostCopy() || !TrialRun || !TrialRun->IsHubWorld(World) || TrialRun->IsRunActive() ||
+		World->GetNetMode() == NM_Client)
+	{
+		return false;
+	}
+	const FString Fingerprint = GetFingerprint(*GetDefault<UWoRTestSet>());
+	if (Save->GetAppliedTestSet() == Fingerprint)
+	{
+		return false;
+	}
+	const FString Report = Apply(World);
+	const bool bApplied = Save->GetAppliedTestSet() == Fingerprint;
+	const int32 Skipped = WoRTestSet::FindUnresolvedNames(*GetDefault<UWoRTestSet>()).Num();
+	UE_LOG(LogWoR, Display, TEXT("[TestSet] The list changed since this save last had it: %s"),
+		   bApplied ? *FString::Printf(TEXT("applied, %d name(s) not found and skipped (wor.Debug.PrintTestSet lists them; wor.Debug.TestSet resets it again)"), Skipped)
+					: *FString::Printf(TEXT("not applied: %s"), *Report));
+	UE_LOG(LogWoR, Verbose, TEXT("[TestSet] %s"), *Report);
+	return bApplied;
 }
 
 FString WoRTestSet::GetTestSetString(const UWoRTestSet &Set)

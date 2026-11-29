@@ -18,6 +18,8 @@
 #include "Loadout/Entries/FWeaponInventoryEntry.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/LoadoutRules.h"
+#include "Save/SaveSubsystem.h"
+#include "WoRTestWorld.h"
 
 namespace
 {
@@ -117,6 +119,31 @@ void FTestSetSpec::Define()
 		TestEqual(TEXT("the Spiritualist: the evolutions and the gems"), Spiritualist.Num(), Set.Evolutions.Num() + Gems);
 		TestTrue(TEXT("... a gem line with its count"), Spiritualist.ContainsByPredicate([](const FMerchantStockEntry &Line) { return Line.IsCrystalEntry() && Line.Count > 0; }));
 		TestTrue(TEXT("the loadout vendor keeps its own stock"), WoRTestSet::GetStock(Set, EMerchantType::LoadoutVendor).IsEmpty());
+	});
+
+	It("fingerprints the list: the same list the same, any edit another (B-639)", [this]()
+	{
+		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
+		UWoRTestSet *Copy = DuplicateObject<UWoRTestSet>(&Set, GetTransientPackage());
+		const FString Fingerprint = WoRTestSet::GetFingerprint(Set);
+		TestFalse(TEXT("a fingerprint"), Fingerprint.IsEmpty());
+		TestEqual(TEXT("a copy of the list: the same"), WoRTestSet::GetFingerprint(*Copy), Fingerprint);
+		Copy->Weapons.Add(TEXT("DA_SpecAddedWeapon"));
+		TestNotEqual(TEXT("a name added: another"), WoRTestSet::GetFingerprint(*Copy), Fingerprint);
+		Copy->Weapons.Pop();
+		Copy->GenericWeaponCrystal.Tier = Copy->GenericWeaponCrystal.Tier == EItemTier::F_Tier ? EItemTier::E_Tier : EItemTier::F_Tier;
+		TestNotEqual(TEXT("a tier changed: another"), WoRTestSet::GetFingerprint(*Copy), Fingerprint);
+	});
+
+	It("never applies itself outside the hub (B-639)", [this]()
+	{
+		FWoRTestWorld TestWorld;
+		if (!TestTrue(TEXT("test world"), TestWorld.Create())) return;
+		const USaveSubsystem *Save = TestWorld.GetSubsystem<USaveSubsystem>();
+		const FString Before = Save ? Save->GetAppliedTestSet() : FString();
+		TestFalse(TEXT("not the hub: not applied"), WoRTestSet::ApplyIfChanged(TestWorld.GetWorld()));
+		TestEqual(TEXT("nothing recorded"), Save ? Save->GetAppliedTestSet() : FString(), Before);
+		TestFalse(TEXT("no world: not applied"), WoRTestSet::ApplyIfChanged(nullptr));
 	});
 }
 

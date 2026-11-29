@@ -1207,4 +1207,9 @@ struct WORLD_OF_REFRACTION_API FWoRSaveData
 	/** B-467: time played, in seconds, for the title's Continue line. Added with no version bump: an older 38 loads 0. */
 	UPROPERTY()
 	double PlaySeconds = 0.0;
+
+	/** B-639: the fingerprint of the test set last applied to this save (WoRTestSet::GetFingerprint). Added with no
+	 *  version bump: an older 45 loads empty, so the set applies once. */
+	UPROPERTY()
+	FString AppliedTestSet;
 };

@@ -1506,6 +1506,19 @@ double USaveSubsystem::GetPlaySeconds() const
 	return SaveGame ? SaveGame->Data.PlaySeconds + (FPlatformTime::Seconds() - PlayClock) : 0.0;
 }
 
+FString USaveSubsystem::GetAppliedTestSet() const
+{
+	return SaveGame ? SaveGame->Data.AppliedTestSet : FString();
+}
+
+void USaveSubsystem::SetAppliedTestSet(const FString &Fingerprint)
+{
+	if (SaveGame)
+	{
+		SaveGame->Data.AppliedTestSet = Fingerprint;
+	}
+}
+
 // ==================== CAPTURE ====================
 
 FSavedParty USaveSubsystem::CaptureParty(const UParty *Party, bool bKeepVitals)
