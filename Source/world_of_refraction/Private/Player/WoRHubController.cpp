@@ -4,6 +4,7 @@
 
 #include "Blueprint/UserWidget.h"
 #include "Character/CombatCharacter.h"
+#include "Debug/Inventory/TestSetDebug.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "Engine/GameInstance.h"
@@ -18,6 +19,7 @@
 #include "Character/CharacterDataComponent.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
+#include "TimerManager.h"
 #include "Player/InputPriorities.h"
 #include "Player/WoRCameraRules.h"
 #include "Player/WoRFrontEndGameMode.h"
@@ -434,6 +436,13 @@ void AWoRHubController::OnPossess(APawn *InPawn)
 		CharComp->StampPartyMember(Party->Members[0].MemberId);
 	}
 	EnsureFieldMovement(InPawn); // after EnsureLocalParty, so the leader's record is bound
+#if !UE_BUILD_SHIPPING
+	// B-639: a changed test set applies once to the loaded save; a tick later, once the pawn has its saved gear.
+	if (IsLocalController() && HasAuthority())
+	{
+		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]() { WoRTestSet::ApplyIfChanged(GetWorld()); }));
+	}
+#endif
 }
 
 void AWoRHubController::EnsureFieldMovement(APawn *InPawn) const

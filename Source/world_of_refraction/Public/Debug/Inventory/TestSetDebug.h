@@ -118,8 +118,16 @@ namespace WoRTestSet
 	WORLD_OF_REFRACTION_API bool WearGenericKit(FCombatLoadout &Loadout, const FEvolutionInventoryEntry &Evolution, const FWeaponInventoryEntry &Weapon,
 												const FWeaponInventoryEntry &OffHand, const FRingInventoryEntry &Adapter, FText &OutRefusal);
 
-	/** wor.Debug.TestSet: the played character becomes the set. Returns the report (what it replaced, what it gave). */
+	/** wor.Debug.TestSet: the played character becomes the set. Returns the report (what it replaced, what it gave).
+	 *  B-639: a set applied is recorded in the save (its fingerprint) before the save is written. */
 	WORLD_OF_REFRACTION_API FString Apply(UWorld *World);
+
+	/** B-639: the set's every config value, hashed; any edit to the list gives another. */
+	WORLD_OF_REFRACTION_API FString GetFingerprint(const UWoRTestSet &Set);
+
+	/** B-639: Apply, once, when the set's fingerprint differs from the one the loaded save last had. The hub only, never
+	 *  in a run; Crown's own swaps then stay until the list changes. True when it applied. */
+	WORLD_OF_REFRACTION_API bool ApplyIfChanged(UWorld *World);
 
 	/** wor.Debug.PrintTestSet. */
 	WORLD_OF_REFRACTION_API FString GetTestSetString(const UWoRTestSet &Set);
