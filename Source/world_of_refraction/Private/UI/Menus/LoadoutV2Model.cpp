@@ -2,6 +2,7 @@
 
 #include "UI/Menus/LoadoutV2Model.h"
 #include "Loadout/WornGear.h"
+#include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Crystals/StatStone.h"
 #include "Equipment/Rings/RingData.h"
@@ -15,6 +16,7 @@
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Effects/EffectText.h"
 #include "UI/Menus/LoadoutScreenModel.h"
+#include "UI/Menus/LoadoutV2InventoryModel.h"
 #include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 
@@ -481,6 +483,7 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 		Seat.Place = ELoadoutV2Place::Seat;
 		Seat.Name = Loadout.PrimaryEvolution.Item ? FText::FromString(Loadout.PrimaryEvolution.Item->ItemName) : LOCTEXT("EvolutionMissing", "Evolution (missing)");
 		Seat.Tier = Loadout.PrimaryEvolution.Tier; // B-516b: its own badge, as its detail line
+		Seat.CrystalLine = GetEvolutionCrystalLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
 		Page.Entries.Add(MoveTemp(Seat));
 	}
 	int32 WeaponEntries = 0;
@@ -1134,6 +1137,7 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildEntryDetails(const FCombatLoadou
 		const UEvolutionItemData *Evolution = Loadout.PrimaryEvolution.Item;
 		AddLine(Lines, ELoadoutV2DetailKind::Piece, Evolution ? FText::FromString(Evolution->ItemName) : LOCTEXT("EvolutionMissing", "Evolution (missing)"),
 				WoRGameNames::GetTierLetter(Loadout.PrimaryEvolution.Tier));
+		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Evolution, Loadout.PrimaryEvolution.Tier)); // B-641
 		FRuntimeAttachedItem AsItem;
 		AsItem.Kind = EAttachedItemKind::Evolution;
 		AsItem.Evolution = Loadout.PrimaryEvolution;
@@ -1189,6 +1193,87 @@ bool WoRLoadoutV2::GetAttachmentTier(const FRuntimeAttachedItem &Item, EItemTier
 	}
 	OutTier = Item.IsEvolution() ? Item.Evolution.Tier : StatStone::AsRowId(Item.Crystal.Id).Tier;
 	return true;
+}
+
+FText WoRLoadoutV2::GetEvolutionCrystalLine(const UEvolutionItemData *Evolution, EItemTier Tier)
+{
+	if (!Evolution)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::Format(LOCTEXT("EvolutionCrystalLine", "{0} ({1}) · {2}"), WoRGameNames::GetCrystalTypeName(Evolution->CrystalType), WoRGameNames::GetTierLetter(Tier),
+						 WoRGameNames::GetElementName(Evolution->GetAssociatedElement()));
+}
+
+void WoRLoadoutV2::AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrystalId> &FightItems, const TMap<FCrystalId, int32> &Stacks, int32 SlotCount)
+{
+	Page.ItemSlots = SlotCount;
+	for (const FCrystalId &Id : FightItems)
+	{
+		FLoadoutV2ItemRow &Row = Page.Items.AddDefaulted_GetRef();
+		const bool bStone = CrystalTypeHelpers::IsAugmentStoneType(Id.Type);
+		Row.Piece.Kind = bStone ? EAttachedItemKind::AugmentStone : EAttachedItemKind::Crystal;
+		Row.Piece.Crystal.Id = StatStone::Normalize(Id);
+		Row.Count = Stacks.FindRef(Id);
+		Row.Name = GetStackedName(WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Row.Piece.Crystal.Id).Type), Row.Count);
+		Row.Icon = MakeSocketIcon(Row.Piece);
+		Row.bHasTier = !CrystalTypeHelpers::IsPotionType(Id.Type) && GetAttachmentTier(Row.Piece, Row.Tier); // a potion has one strength
+	}
+}
+
+TArray<FLoadoutV2ListRow> WoRLoadoutV2::BuildListRows(const FLoadoutV2WeaponsPage &Page, bool bGearOpen, bool bItemsOpen)
+{
+	TArray<FLoadoutV2ListRow> Rows;
+	Rows.Add({ELoadoutV2ListRowKind::GearHeader});
+	if (bGearOpen)
+	{
+		if (Page.bHasInnate)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::Innate});
+		}
+		for (int32 Index = 0; Index < Page.Entries.Num(); ++Index)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::Entry, Index});
+		}
+		if (Page.bCanAdd)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::AddFrame});
+		}
+	}
+	Rows.Add({ELoadoutV2ListRowKind::ItemsHeader});
+	if (bItemsOpen)
+	{
+		for (int32 Index = 0; Index < Page.Items.Num(); ++Index)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::Item, Index});
+		}
+	}
+	return Rows;
+}
+
+TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildInnateDetails(ESpellElement Element)
+{
+	using namespace LoadoutV2Build;
+	TArray<FLoadoutV2DetailLine> Lines;
+	const FText ElementName = WoRGameNames::GetElementName(Element);
+	if (FLoadoutV2DetailLine *Piece = AddLine(Lines, ELoadoutV2DetailKind::Piece, ElementName, FText::GetEmpty()))
+	{
+		Piece->Icon.Kind = ELoadoutV2IconKind::Element;
+		Piece->Icon.Element = Element;
+		Piece->Icon.Name = ElementName;
+		Piece->TypeName = LOCTEXT("InnateTypeName", "Innate element");
+	}
+	// GenericSpellInherit: a Generic spell takes the caster's element.
+	AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("InnateGenericSpells", "Generic spells cast as"), ElementName);
+	Lines.Add(MakeNoteLine(LOCTEXT("InnateFixedNote", "A Refractor's own element: fixed, it never comes off.")));
+	return Lines;
+}
+
+FText WoRLoadoutV2::GetSectionLine(const FLoadoutV2WeaponsPage &Page, ELoadoutV2ListRowKind Header)
+{
+	return Header == ELoadoutV2ListRowKind::GearHeader
+			   ? FText::Format(LOCTEXT("GearSectionLine", "{0}/{1} cells"), FText::AsNumber(Page.CellsUsed), FText::AsNumber(Page.CellsBudget))
+			   : FText::Format(LOCTEXT("ItemsSectionLine", "{0}/{1} slots"), FText::AsNumber(Page.Items.Num()), FText::AsNumber(Page.ItemSlots));
 }
 
 TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildWeaponDetails(const FWeaponInventoryEntry &Weapon, bool bSimple)
@@ -1280,6 +1365,10 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildAttachmentDetails(const FRuntime
 		Piece->Icon = MakeSocketIcon(Item); // B-485: its element badge (or the stone's)
 		constexpr int32 FILLED_SOCKET = 1; // SocketWord numbers only an empty socket; this one is filled
 		Piece->TypeName = SocketWord(Item, FILLED_SOCKET); // B-487b: "Crystal", "Stone", "Evolution"; no "Type" row
+	}
+	if (Item.IsEvolution())
+	{
+		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Item.Evolution.Item, Item.Evolution.Tier)); // B-641
 	}
 	const ESpellElement Element = Item.GetElement();
 	AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailElement", "Element"), Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element));

@@ -14,6 +14,7 @@
 #include "UI/Menus/PauseMenuModel.h"
 
 class AActor;
+class UCharacterData;
 class UCharacterDataComponent;
 struct FPartyMember;
 class UWorld;
@@ -38,6 +39,17 @@ struct FCharacterSheetStat
 	TArray<FCharacterSheetSource> Sources;
 	/** B-635: a resistance line below zero (a weakness). */
 	bool bWeak = false;
+	/** B-641: the composed number Value reads, and how: a multiplier ("x1.48"), else a percent. */
+	float Number = 0.0f;
+	bool bMultiplier = false;
+};
+
+/** B-641 (Q-641): one stat a change of gear moves: "x1.20 → x1.32 (+0.12)", better (green) or worse (red). */
+struct FCharacterSheetChange
+{
+	FText Label;
+	FText Text;
+	bool bBetter = false;
 };
 
 struct FCharacterSheetPillar
@@ -121,6 +133,14 @@ namespace WoRCharacterSheet
 
 	/** All (the Defence line, D-168), Physical, Spell, then each element in the game's order. */
 	WORLD_OF_REFRACTION_API TArray<FCharacterSheetResistance> BuildResistances(AActor *Character, int32 &OutScopeLineCount);
+
+	/** B-641 (Q-641): the stats and resistance lines that read differently After than Before (both from the builders
+	 *  above, so in the same order); a higher value is better on every line. Unchanged lines are left out. */
+	WORLD_OF_REFRACTION_API TArray<FCharacterSheetChange> CompareSheets(const TArray<FCharacterSheetPillar> &BeforePillars, const TArray<FCharacterSheetPillar> &AfterPillars,
+																		const TArray<FCharacterSheetResistance> &BeforeLines, const TArray<FCharacterSheetResistance> &AfterLines);
+
+	/** B-641 (Q-641): what a Refractor's innate element gives: each element its resistance row moves (+ better, - worse). */
+	WORLD_OF_REFRACTION_API TArray<FCharacterSheetChange> BuildInnateChanges(const UCharacterData &Data);
 
 	/** The sheet of the local party's member at MemberIndex. */
 	WORLD_OF_REFRACTION_API FCharacterSheetPage BuildPage(UWorld *World, int32 MemberIndex);

@@ -22,6 +22,7 @@
 #include "Loadout/WeaponSetRules.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "UI/Menus/LoadoutV2Model.h"
+#include "WoRGameNames.h"
 
 namespace
 {
@@ -616,6 +617,26 @@ void FLoadoutV2ModelSpec::Define()
 			const FLoadoutV2DetailLine *LostLine = LostBox.FindByPredicate([](const FLoadoutV2DetailLine &Line) { return Line.Kind == ELoadoutV2DetailKind::Socket; });
 			TestTrue(TEXT("and the box says the same"), LostLine && LostLine->Value.ToString().StartsWith(LostName));
 		}
+	});
+
+	It("B-641 (Crown): an evolution's row and its box say its crystal, tier and element, from the evolution's own data", [this]()
+	{
+		FCombatLoadout Loadout;
+		Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
+		UEvolutionItemData *GaleForce = NewObject<UEvolutionItemData>(GetTransientPackage());
+		GaleForce->ItemName = TEXT("Gale Force");
+		GaleForce->CrystalType = ECrystalType::Emerald;
+		Loadout.PrimaryEvolution.Item = GaleForce;
+		Loadout.PrimaryEvolution.Tier = EItemTier::S_Tier;
+		const FText Expected = WoRLoadoutV2::GetEvolutionCrystalLine(GaleForce, EItemTier::S_Tier);
+		TestEqual(TEXT("Emerald (S) · Wind"), Expected.ToString(),
+				  FString::Printf(TEXT("%s (S) · %s"), *WoRGameNames::GetCrystalTypeName(ECrystalType::Emerald).ToString(), *WoRGameNames::GetElementName(ESpellElement::Wind).ToString()));
+		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Caster);
+		if (!TestEqual(TEXT("the evolution line"), Page.Entries.Num(), 1)) return;
+		TestEqual(TEXT("its row's quiet line"), Page.Entries[0].CrystalLine.ToString(), Expected.ToString());
+		const TArray<FLoadoutV2DetailLine> Box = WoRLoadoutV2::BuildEntryDetails(Loadout, Page.Entries[0], false);
+		TestTrue(TEXT("its box has the Crystal line"),
+				 Box.ContainsByPredicate([&Expected](const FLoadoutV2DetailLine &Line) { return Line.Value.ToString() == Expected.ToString(); }));
 	});
 }
 

@@ -10,6 +10,7 @@
 #include "WoRTestWorld.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
 #include "Currency/CurrencyComponent.h"
 #include "Equipment/Apparel/ApparelData.h"
@@ -407,10 +408,7 @@ void FInventoryScreenSpec::Define()
 		Spare->ItemName = TEXT("Screen spare evolution");
 		if (!TestTrue(TEXT("a spare evolution owned"), Inventory->AddEvolutionInstance(Spare))) return;
 		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetMode() == ELoadoutV2Mode::List && Screen->GetPage().bCanAdd)) return;
-		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
-		{
-			Screen->MoveSelection(1);
-		}
+		Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected()); // B-641: down to + Add equipment
 		Screen->PressA(); // + Add equipment
 		const int32 NewEvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
 		if (!TestTrue(TEXT("a new entry's grid"), Screen->IsGridOpen() && NewEvolutionKind != INDEX_NONE)) return;
@@ -440,10 +438,7 @@ void FInventoryScreenSpec::Define()
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
 		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetPage().bCanAdd)) return;
-		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
-		{
-			Screen->MoveSelection(1);
-		}
+		Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected()); // B-641: down to + Add equipment
 		Screen->PressA(); // + Add equipment (Crown's path: a New entry, Main hand "pick one")
 		if (!TestTrue(TEXT("a new weapon entry"), Screen->IsGridOpen() && !Screen->GetDraft().MainHand.IsValid())) return;
 		TestTrue(TEXT("only Main hand and Off hand"), Screen->GetSlots() == TArray<ELoadoutV2Slot>{ELoadoutV2Slot::MainHand, ELoadoutV2Slot::OffHand});
@@ -479,10 +474,7 @@ void FInventoryScreenSpec::Define()
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
 		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetPage().bCanAdd)) return;
-		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
-		{
-			Screen->MoveSelection(1);
-		}
+		Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected()); // B-641: down to + Add equipment
 		Screen->PressA(); // + Add equipment: the main hand grid
 		if (!TestTrue(TEXT("a new weapon entry's main hand grid"), Screen->IsGridOpen() && !Screen->GetDraft().MainHand.IsValid())) return;
 		const auto TileOf = [Screen](const FGuid &ID)
@@ -508,6 +500,99 @@ void FInventoryScreenSpec::Define()
 		Screen->DoubleClickTile(DaggerTile);
 		TestEqual(TEXT("a double-click fills Main hand"), Screen->GetDraft().MainHand.PersistentID, DaggerID);
 		TestTrue(TEXT("... in the loadout: the window edits the new entry"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots);
+	});
+
+	It("B-641 (Q-641): the Equipment list has a Gear and an Items section; A or a click on a header closes and opens it", [this]()
+	{
+		if (!IsReady()) return;
+		const FName Member = KeyOf(SCREEN_MEMBER);
+		Pool->CarryOrStore(Member, SCREEN_GEM, SCREEN_GEM_COUNT);
+		if (!Pool->IsFightItem(Member, SCREEN_GEM))
+		{
+			Pool->SetFightItem(Member, SCREEN_GEM, true);
+		}
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		const TArray<FLoadoutV2ListRow> &Rows = Screen->GetListRows();
+		if (!TestTrue(TEXT("Gear's header first"), !Rows.IsEmpty() && Rows[0].Kind == ELoadoutV2ListRowKind::GearHeader)) return;
+		TestEqual(TEXT("it opens on the first piece, not the header"), Screen->GetSelected(), Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0));
+		const int32 ItemsHeader = Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader);
+		if (!TestTrue(TEXT("Items' header after Gear's lines"), ItemsHeader > Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0))) return;
+		TestEqual(TEXT("Gear's count and budget"), Screen->GetLineDetail(0).ToString(),
+				  FString::Printf(TEXT("%d/%d cells"), Screen->GetPage().CellsUsed, Screen->GetPage().CellsBudget));
+		TestEqual(TEXT("Items' count and budget"), Screen->GetLineDetail(ItemsHeader).ToString(),
+				  FString::Printf(TEXT("%d/%d slots"), Pool->GetUsedItemSlots(Member), Pool->GetItemSlotCount(Member)));
+		TestTrue(TEXT("the picked gem is a line under Items"), Screen->FindListLine(ELoadoutV2ListRowKind::Item, 0) > ItemsHeader);
+
+		Screen->MoveSelection(-Screen->GetSelected()); // up to the Gear header, as a row
+		if (!TestEqual(TEXT("the Gear header lit"), Screen->GetSelected(), 0)) return;
+		Screen->PressA();
+		TestFalse(TEXT("A closes Gear"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::GearHeader));
+		TestEqual(TEXT("... its lines are gone, Items' header is next"), Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader), 1);
+		TestEqual(TEXT("... the header stays lit"), Screen->GetSelected(), 0);
+		Screen->PressA();
+		TestTrue(TEXT("A opens it again"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::GearHeader) && Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0) > 0);
+		Screen->ClickLine(Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader));
+		TestFalse(TEXT("one click closes Items"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::ItemsHeader));
+		TestEqual(TEXT("... and its fight items"), Screen->FindListLine(ELoadoutV2ListRowKind::Item), INDEX_NONE);
+
+		// The Skills jump from a piece's line finds that piece's entry, not the entry at the line's number.
+		const int32 FirstPiece = Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0);
+		Screen->MoveSelection(FirstPiece - Screen->GetSelected());
+		if (!TestTrue(TEXT("the first piece has skill slots"), Screen->JumpToEntrySkills())) return;
+		TestEqual(TEXT("... its own Skills entry (the first piece's)"), Screen->GetSkillEntry(), WoRLoadoutV2Skills::FindEntryFor(Screen->GetSkillsPage(), 0));
+		TestEqual(TEXT("... Back returns to its line"), Screen->GetSkillsReturnLine(), FirstPiece);
+	});
+
+	It("B-641 (Q-641): Details says what a lit piece changes, as the stats read once it is in; the innate row its resistances", [this]()
+	{
+		if (!IsReady()) return;
+		constexpr int32 DAGGER_SPELL_DAMAGE = 10;
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		const FGuid DaggerID = AddDagger();
+		FWeaponInventoryEntry *Owned = Inventory->Weapons.FindByPredicate([&DaggerID](const FWeaponInventoryEntry &Entry) { return Entry.PersistentID == DaggerID; });
+		if (!TestNotNull(TEXT("the dagger owned"), Owned)) return;
+		Owned->StatBonus.BonusSpellDamage = DAGGER_SPELL_DAMAGE;
+		Members[SCREEN_MEMBER]->InnateElement = ESpellElement::Fire; // a Refractor's innate row
+		AActor *Actor = Inventory->GetOwner();
+		const UCharacterDataComponent *Character = Actor->FindComponentByClass<UCharacterDataComponent>();
+		if (!TestNotNull(TEXT("character"), Character)) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+
+		const int32 Innate = Screen->FindListLine(ELoadoutV2ListRowKind::Innate);
+		if (!TestEqual(TEXT("the innate row is Gear's first"), Innate, 1)) return;
+		Screen->MoveSelection(Innate - Screen->GetSelected());
+		const TArray<FCharacterSheetChange> InnateChanges = Screen->GetLitStatChanges();
+		TestFalse(TEXT("the innate row lists what it gives"), InnateChanges.IsEmpty());
+		TestEqual(TEXT("... its row's resistances"), InnateChanges.Num(), WoRCharacterSheet::BuildInnateChanges(*Members[SCREEN_MEMBER]).Num());
+
+		Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0) - Screen->GetSelected());
+		Screen->PressA(); // the weapon set's main hand grid
+		const int32 DaggerItem = Screen->GetItems().IndexOfByPredicate([&DaggerID](const FLoadoutV2WindowItem &Item) { return Item.Weapon.PersistentID == DaggerID; });
+		if (!TestTrue(TEXT("the dagger is a tile"), Screen->IsGridOpen() && DaggerItem != INDEX_NONE)) return;
+		Screen->MoveInGrid(DaggerItem - Screen->GetSelected(), 0);
+		if (!TestEqual(TEXT("the dagger lit"), Screen->GetSelected(), DaggerItem)) return;
+		int32 ScopeLines = 0;
+		const TArray<FCharacterSheetPillar> Before = WoRCharacterSheet::BuildPillars(*Character);
+		const TArray<FCharacterSheetResistance> LinesBefore = WoRCharacterSheet::BuildResistances(Actor, ScopeLines);
+		const TArray<FCharacterSheetChange> Predicted = Screen->GetLitStatChanges();
+		TestFalse(TEXT("the dagger's spell damage shows"), Predicted.IsEmpty());
+		TestEqual(TEXT("the lit piece isn't put in to read it"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.PersistentID, IDOf(Sword));
+		Screen->PressA();
+		if (!TestEqual(TEXT("A: the dagger is in"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.PersistentID, DaggerID)) return;
+		const TArray<FCharacterSheetChange> Real = WoRCharacterSheet::CompareSheets(Before, WoRCharacterSheet::BuildPillars(*Character), LinesBefore,
+																					 WoRCharacterSheet::BuildResistances(Actor, ScopeLines));
+		if (!TestEqual(TEXT("as many lines as really moved"), Predicted.Num(), Real.Num())) return;
+		for (int32 Index = 0; Index < Real.Num(); ++Index)
+		{
+			TestEqual(TEXT("each line as it reads once in"), Predicted[Index].Text.ToString(), Real[Index].Text.ToString());
+			TestEqual(TEXT("... green or red as it is"), Predicted[Index].bBetter, Real[Index].bBetter);
+		}
 	});
 
 	It("lists the member's gear on the Gear tab and marks the worn piece", [this]()

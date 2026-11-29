@@ -38,6 +38,7 @@
 
 #include "CoreMinimal.h"
 #include "Types/SlateEnums.h"
+#include "UI/Menus/CharacterSheetModel.h"
 #include "UI/Menus/InventoryScreenModel.h"
 #include "UI/Menus/LoadoutCosmeticsModel.h"
 #include "UI/Menus/LoadoutSavedModel.h"
@@ -364,6 +365,13 @@ public:
 	void PickGridKind(int32 Index);
 
 	const FLoadoutV2WeaponsPage &GetPage() const { return Page; }
+	/** B-641: the Equipment list's lines (the Gear and Items sections); the first line of Kind (an entry: of Index), or INDEX_NONE. */
+	const TArray<FLoadoutV2ListRow> &GetListRows() const { return ListRows; }
+	int32 FindListLine(ELoadoutV2ListRowKind Kind, int32 Index = INDEX_NONE) const;
+	bool IsSectionOpen(ELoadoutV2ListRowKind Header) const { return Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : bItemsOpen; }
+	/** B-641 (Q-641): the Details column's stat lines for the lit grid piece (what it changes if equipped, green or red),
+	 *  or the innate element's on its list row; empty elsewhere. */
+	TArray<FCharacterSheetChange> GetLitStatChanges() const;
 	ELoadoutV2Mode GetMode() const { return Mode; }
 	bool IsAdding() const { return Mode == ELoadoutV2Mode::WindowKind || Mode == ELoadoutV2Mode::WindowSlots || Mode == ELoadoutV2Mode::WindowItems || Mode == ELoadoutV2Mode::WindowAsk; }
 	const TArray<FLoadoutV2WindowItem> &GetItems() const { return Items; }
@@ -530,7 +538,7 @@ private:
 	TArray<FLoadoutV2DetailLine> BuildSlotDetails(ELoadoutV2Slot GearSlot) const;
 	FText GetTitle() const;
 	FText GetHints() const;
-	bool IsOnAddFrame() const { return Mode == ELoadoutV2Mode::List && Tab == ELoadoutV2Tab::Weapons && Page.bCanAdd && Selected == Page.Entries.Num(); }
+	bool IsOnAddFrame() const;
 	const FLoadoutV2Entry *GetFocusedEntry() const;
 
 	// The window.
@@ -726,6 +734,10 @@ private:
 	/** The Weapons tab entry a list line shows (the Weapons list's own, or the one a Skills entry stands for): its
 	 *  icons, socket badges and ACTIVE are drawn the same on both tabs. Null on any other line. */
 	const FLoadoutV2Entry *GetRowEntry(int32 Line) const;
+	/** B-641: the Equipment list's line Line (null off that list). */
+	const FLoadoutV2ListRow *GetListRow(int32 Line) const;
+	/** B-641: A or a click on a section's header opens or closes it; the header stays lit. */
+	void ToggleSection(ELoadoutV2ListRowKind Header);
 	void RefreshSkills();
 	void PutPickedSkill();
 	/** Debug: the Skills tab as shown (WoRLoadoutV2Skills::GetSkillsString), logged when the tab opens. */
@@ -795,6 +807,12 @@ private:
 	TArray<FLoadoutScreenMember> Members;
 	int32 MemberIndex = 0;
 	FLoadoutV2WeaponsPage Page;
+	/** B-641: Page's lines; both sections open by default. bLandOnPiece: the list was just entered (Selected 0), so the
+	 *  first piece is lit rather than the Gear header. */
+	TArray<FLoadoutV2ListRow> ListRows;
+	bool bGearOpen = true;
+	bool bItemsOpen = true;
+	bool bLandOnPiece = true;
 	TArray<FLoadoutV2DetailLine> Details;
 	ELoadoutV2Mode Mode = ELoadoutV2Mode::List;
 	int32 Selected = 0;
