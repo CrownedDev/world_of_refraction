@@ -1233,6 +1233,8 @@ FText ULoadoutV2ScreenWidget::GetLineSubName(int32 Line) const
 			return WoRLoadoutV2Grid::GetTypeTierLine(WoRGameNames::GetHeldWeaponTypeName(Draft.OffHand.Weapon), Draft.OffHand.Tier);
 		case ELoadoutV2Slot::Adapter:
 			return WoRLoadoutV2Grid::GetTypeTierLine(WoRGameNames::GetAdapterWord(), Draft.Adapter.Tier);
+		case ELoadoutV2Slot::Evolution:
+			return WoRLoadoutV2::GetEvolutionCrystalLine(Draft.Socket1.Evolution.Item, Draft.Socket1.Evolution.Tier); // B-641
 		default:
 			return FText::GetEmpty(); // a socket's text has its tier ("Garnet (F)")
 		}
@@ -1242,7 +1244,7 @@ FText ULoadoutV2ScreenWidget::GetLineSubName(int32 Line) const
 		const FLoadoutV2Entry &Entry = Page.Entries[Line];
 		return Entry.Kind == ELoadoutV2EntryKind::Weapon	? WoRLoadoutV2Grid::GetTypeTierLine(Entry.TypeIcon.Name, Entry.Tier) // a pair: what the two make, the main hand's tier
 			 : Entry.Kind == ELoadoutV2EntryKind::Adapter ? WoRLoadoutV2Grid::GetTypeTierLine(WoRGameNames::GetAdapterWord(), Entry.Tier)
-														  : FText::GetEmpty();
+														  : Entry.CrystalLine; // B-641: "Emerald (S) · Wind"
 	}
 	return FText::GetEmpty();
 }
