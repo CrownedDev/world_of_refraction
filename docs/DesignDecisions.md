@@ -1630,6 +1630,16 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
 
+### D-280 — The one-S-tier cap counts only crystals used as items
+**Status:** DECIDED (Crown, 2026-11-29) · **Raised:** 2026-11-29 (Crown's PIE: an entry with only Gale Force S said "Too many S-tier crystals equipped: 2 (max 1)"; the Arming Sword with Garnet S and Damage Stone S was refused at 3) · **Blocks:** nothing (built in B-640c)
+**Answer (Crown):** "thats when the crystal is used as an item so that only affects the item loadout". Changes D-143 / CL-13b:
+- The cap (`MAX_EQUIPPED_S_TIER_CRYSTALS`, one) counts **only S gems in the loadout's item slots**.
+- Crystals, stones and evolutions in **weapon, adapter and evolution sockets**, and **the evolution seat**, **don't count and have no S cap**.
+- The finding is always clearable (the item slots' S gems are trimmed); a pouch member's item slots hold no items, so nothing counts.
+- The test set keeps its S tiers (Crown: don't lower them).
+
+---
+
 ### D-279 — Infusion cosmetics are picked per source: weapon, adapter, evolution
 **Status:** DECIDED (Crown, 2026-11-29; rows and unlock approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-29 (Crown, reviewing B-626c's Cosmetics tab) · **Blocks:** B-638
 **Answer (Crown):** changes B-626c's "one look covers weapon, body and hand":
