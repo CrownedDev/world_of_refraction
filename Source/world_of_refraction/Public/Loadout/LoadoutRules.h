@@ -55,8 +55,8 @@ enum class ELoadoutSlotType : uint8
 	// B-159: dropped like the category findings above. AbilityOverflow: SlotIndex 0 primary /
 	// 1 secondary weapon, SubIndex 0 abilities / 1 augment stone abilities. ItemSlot: a quantity
 	// out of range (clamped). UtilityCrystalTierCap: too many utility crystals in a tier band (OBSOLETE (B-354):
-	// D-143 retired the bands; nothing reports it). EquippedSTierCrystal (B-354, D-143): more than one S-tier crystal
-	// equipped; clearable only through the item slots (the gems there are trimmed; attachments stay and keep it reported).
+	// D-143 retired the bands; nothing reports it). EquippedSTierCrystal (B-354, D-143, D-280): more than one S-tier crystal
+	// used as an item (the item slots; socketed crystals don't count); clearable (the gems there are trimmed).
 	AbilityOverflow,
 	ItemSlot,
 	UtilityCrystalTierCap,
@@ -215,13 +215,11 @@ struct WORLD_OF_REFRACTION_API FLoadoutRules
 
 	static TArray<FString> ToReasons(const TArray<FInvalidSlotFinding> &Findings);
 
-	/** B-354 (D-143, Q-354): S-tier crystals equipped in the loadout: each attachment on the gear the class fights with
-	 *  (a crystal, an augment stone, a fusion with an S half, an evolution; the secondary for a Generic, the ring loadout
-	 *  for a Resonator, as CollectFindings gates them) and the primary evolution, plus each S gem in its item slots
-	 *  (bCountItemSlots false: a pouch member's, which hold none, B-313b). */
-	static int32 CountEquippedSTierCrystals(const FCombatLoadout &Loadout, ECharacterClass Class, bool bCountItemSlots = true);
+	/** B-354 (D-143, Q-354), D-280: S-tier crystals used as items: each S gem in the loadout's item slots. Crystals in
+	 *  weapon, adapter and evolution sockets don't count (they have no S cap). Class is kept for the callers; unused. */
+	static int32 CountEquippedSTierCrystals(const FCombatLoadout &Loadout, ECharacterClass Class);
 
-	/** B-354: drops the S gems in the item slots that the attached S crystals leave no room for, last slots first. */
+	/** B-354, D-280: drops the S gems in the item slots past the cap, last slots first. */
 	static void TrimSTierItemCrystals(FCombatLoadout &Loadout, ECharacterClass Class);
 
 	/** OBSOLETE (B-354, D-143): drops utility crystals from the item slots until every D-072 band is within its cap. */
