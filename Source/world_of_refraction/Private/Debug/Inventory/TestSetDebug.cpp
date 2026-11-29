@@ -680,7 +680,9 @@ bool WoRTestSet::ApplyIfChanged(UWorld *World)
 	UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
 	USaveSubsystem *Save = GameInstance ? GameInstance->GetSubsystem<USaveSubsystem>() : nullptr;
 	const UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	if (!Save || !Save->HasSave() || !TrialRun || !TrialRun->IsHubWorld(World) || TrialRun->IsRunActive() || World->GetNetMode() == NM_Client)
+	// A handed-over host copy is the old host's save, not this player's: never dressed here.
+	if (!Save || !Save->HasSave() || Save->IsPlayingHostCopy() || !TrialRun || !TrialRun->IsHubWorld(World) || TrialRun->IsRunActive() ||
+		World->GetNetMode() == NM_Client)
 	{
 		return false;
 	}
@@ -691,8 +693,10 @@ bool WoRTestSet::ApplyIfChanged(UWorld *World)
 	}
 	const FString Report = Apply(World);
 	const bool bApplied = Save->GetAppliedTestSet() == Fingerprint;
+	const int32 Skipped = WoRTestSet::FindUnresolvedNames(*GetDefault<UWoRTestSet>()).Num();
 	UE_LOG(LogWoR, Display, TEXT("[TestSet] The list changed since this save last had it: %s"),
-		   bApplied ? TEXT("applied (wor.Debug.TestSet resets it again)") : *FString::Printf(TEXT("not applied: %s"), *Report));
+		   bApplied ? *FString::Printf(TEXT("applied, %d name(s) not found and skipped (wor.Debug.PrintTestSet lists them; wor.Debug.TestSet resets it again)"), Skipped)
+					: *FString::Printf(TEXT("not applied: %s"), *Report));
 	UE_LOG(LogWoR, Verbose, TEXT("[TestSet] %s"), *Report);
 	return bApplied;
 }
