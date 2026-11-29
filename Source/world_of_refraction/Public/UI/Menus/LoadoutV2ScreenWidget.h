@@ -37,6 +37,7 @@
 #include "CoreMinimal.h"
 #include "Types/SlateEnums.h"
 #include "UI/Menus/InventoryScreenModel.h"
+#include "UI/Menus/LoadoutCosmeticsModel.h"
 #include "UI/Menus/LoadoutSavedModel.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/LoadoutV2InventoryModel.h"
@@ -89,7 +90,9 @@ enum class ELoadoutV2Mode : uint8
 	 *  ‹ entry › selector (B-476d's list of entries is gone). */
 	SkillRows,
 	/** The picker for a slot. */
-	SkillPicker
+	SkillPicker,
+	/** B-626c: Default and the owned looks for the lit Cosmetics row. */
+	CosmeticChoices
 };
 
 /** B-440f: the tab LB / RB shows. B-476d: Weapons | Skills | Apparel, the chips' order (Cosmetics later). B-531: Inventory first. */
@@ -99,11 +102,13 @@ enum class ELoadoutV2Tab : uint8
 	Weapons,
 	Skills,
 	Apparel,
-	/** The last tab: SwitchTab's ring ends here (move it when Cosmetics comes). */
-	Last = Apparel
+	/** B-626c: the infusion looks the character wears, one row per element. */
+	Cosmetics,
+	/** The last tab: SwitchTab's ring ends here. */
+	Last = Cosmetics
 };
 
-/** B-482: the tab chips, in the mockup's order (Cosmetics greyed until it is built; B-476d built Skills). */
+/** B-482: the tab chips, in the mockup's order (B-476d built Skills, B-626c Cosmetics). */
 enum ELoadoutV2TabChip : int32
 {
 	LoadoutV2Chip_Inventory,
@@ -244,7 +249,7 @@ public:
 	int32 GetPageIndex() const;
 	static constexpr int32 INVENTORY_PAGE = 0;
 	static constexpr int32 EQUIPMENT_PAGE = 1;
-	static constexpr int32 PAGE_COUNT = 4;
+	static constexpr int32 PAGE_COUNT = 5;
 	bool IsOnInventoryPage() const { return !bLoadoutOpen; }
 	/** B-598c: the keys are on the Gear / Pouch selector above the inventory's filter row. */
 	bool IsOnInventoryKinds() const { return bOnInvKinds; }
@@ -364,6 +369,8 @@ public:
 	ELoadoutV2Tab GetTab() const { return Tab; }
 	const FLoadoutV2InventoryPage &GetInventoryPage() const { return InventoryPage; }
 	const TArray<FLoadoutScreenRow> &GetApparelRows() const { return ApparelRows; }
+	const TArray<FLoadoutCosmeticRow> &GetCosmeticRows() const { return CosmeticRows; }
+	const TArray<FLoadoutCosmeticChoice> &GetCosmeticChoices() const { return CosmeticChoices; }
 	bool IsRenaming() const { return bRenaming; }
 	static bool IsSimpleView() { return bSimpleView; }
 	/** UI_Theme 5a: the last sound cue asked for (noted even when no sound is set, so the specs read it). */
@@ -751,6 +758,11 @@ private:
 	/** A in the apparel list: wears the lit piece in the place, or takes the EQUIPPED one off. */
 	void PickApparel();
 
+	// B-626c: the Cosmetics tab.
+	void OpenCosmeticChoices();
+	/** A in the choices: wears the lit look for the row's element, then back to the rows. */
+	void PickCosmetic();
+
 	// B-440e: the saved loadouts list.
 	void OpenSaved();
 	/** A: uses the lit loadout (back to the list, now of that loadout), or makes a new one on the last line. */
@@ -795,6 +807,9 @@ private:
 	ELoadoutV2Tab Tab = ELoadoutV2Tab::Weapons;
 	/** B-440f: the member's apparel places (the worn ones first, then the empty ones), from today's gear page. */
 	TArray<FLoadoutScreenRow> ApparelRows;
+	/** B-626c: the Cosmetics rows, and the lit row's choices while they are open. */
+	TArray<FLoadoutCosmeticRow> CosmeticRows;
+	TArray<FLoadoutCosmeticChoice> CosmeticChoices;
 	/** B-440e: the name box is open for the lit saved loadout. */
 	bool bRenaming = false;
 	/** Remembered while the game runs (UIScreens B-479c: the screen remembers the view). */
