@@ -2573,6 +2573,23 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 	// B-598c: what the page is about; on the Inventory page the lit piece's facts and its buttons (piece 2); while a
 	// slot's grid is open, what the lit piece would change (mockup v5's "If you equip the Hand Axe").
 	TArray<TPair<FText, FText>> Rows;
+	TArray<FLinearColor> Tones; // B-641: a value's colour by row; a row past its end is TextColor
+	const auto AddToned = [&Rows, &Tones](const FText &Label, const FText &Value, const FLinearColor &Tone)
+	{
+		while (Tones.Num() < Rows.Num())
+		{
+			Tones.Add(TextColor); // the rows added plainly before this one
+		}
+		Rows.Emplace(Label, Value);
+		Tones.Add(Tone);
+	};
+	const auto AddChanges = [&AddToned](const TArray<FCharacterSheetChange> &Changes)
+	{
+		for (const FCharacterSheetChange &Change : Changes)
+		{
+			AddToned(Change.Label, Change.Text, Change.bBetter ? GoodColor : BadColor);
+		}
+	};
 	FText Sub;
 	if (IsOnInventoryPage())
 	{
@@ -2590,8 +2607,8 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 	}
 	else if (IsGridOpen() && !IsOnGridKinds() && Items.IsValidIndex(Selected) && !Items[Selected].bEquipped && !Items[Selected].bRestore)
 	{
-		// B-598c: the lit piece against what it would replace. TODO: B-598c: the character's stats before and after
-		// (mockup v5's Body, HP, Attack power…) need the stat composition run on the changed loadout.
+		// B-598c: the lit piece against what it would replace. B-641 (Q-641): only what it changes on the character,
+		// each stat before → after with the difference, green better, red worse (the cells are the middle column's).
 		const FLoadoutV2WindowItem &Item = Items[Selected];
 		Sub = FText::Format(IsSocketGrid() ? LOCTEXT("RightIfPutIn", "If you put in the {0}") : LOCTEXT("RightIfEquip", "If you equip the {0}"), Item.Name);
 		FLoadoutV2Compare Result;
@@ -2599,13 +2616,29 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		if (BuildEquipCompare(Result, EquippedName))
 		{
 			Rows.Emplace(LOCTEXT("RightReplaces", "Replaces"), EquippedName);
-			Rows.Emplace(LOCTEXT("RightPower", "Power"), FText::Format(LOCTEXT("RightNowThen", "{0} → {1}"), Result.EquippedPower, Result.SelectedPower));
-			Rows.Emplace(LOCTEXT("RightGained", "Built-in gained"), JoinNames(Result.BuiltInsGained));
-			Rows.Emplace(LOCTEXT("RightLost", "Built-in lost"), JoinNames(Result.BuiltInsLost));
+			const int32 PowerChange = Result.SelectedPower - Result.EquippedPower;
+			if (PowerChange != 0)
+			{
+				FNumberFormattingOptions Signed;
+				Signed.AlwaysSign = true;
+				AddToned(LOCTEXT("RightPower", "Power"),
+						 FText::Format(LOCTEXT("RightChange", "{0} → {1} ({2})"), Result.EquippedPower, Result.SelectedPower, FText::AsNumber(PowerChange, &Signed)),
+						 PowerChange > 0 ? GoodColor : BadColor);
+			}
+			if (!Result.BuiltInsGained.IsEmpty())
+			{
+				AddToned(LOCTEXT("RightGained", "Built-in gained"), JoinNames(Result.BuiltInsGained), GoodColor);
+			}
+			if (!Result.BuiltInsLost.IsEmpty())
+			{
+				AddToned(LOCTEXT("RightLost", "Built-in lost"), JoinNames(Result.BuiltInsLost), BadColor);
+			}
 		}
-		if (!Item.Line.IsEmpty())
+		const TArray<FCharacterSheetChange> Changes = GetLitStatChanges();
+		AddChanges(Changes);
+		if (Changes.IsEmpty() && Item.Refusal.IsEmpty())
 		{
-			Rows.Emplace(LOCTEXT("RightAfter", "After"), Item.Line); // "Cells after: 3 of 5"
+			Rows.Emplace(LOCTEXT("RightStats", "Stats"), LOCTEXT("RightNoStatChange", "no change"));
 		}
 		if (Item.Weapon.Weapon)
 		{
@@ -2655,6 +2688,13 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 			Rows.Emplace(Fact.Label, Fact.Value);
 		}
 	}
+	else if (const FLoadoutV2ListRow *Row = GetListRow(GetBoxLine()); Row && Row->Kind == ELoadoutV2ListRowKind::Innate)
+	{
+		// B-641 (Q-641): what the innate element gives the Refractor, as the fight reads it.
+		Sub = FText::Format(LOCTEXT("RightInnate", "Your innate element: {0}"), WoRGameNames::GetElementName(Page.InnateElement));
+		Rows.Emplace(LOCTEXT("RightInnateSpells", "Generic spells"), FText::Format(LOCTEXT("RightInnateSpellsCast", "cast as {0}"), WoRGameNames::GetElementName(Page.InnateElement)));
+		AddChanges(GetLitStatChanges());
+	}
 	else if (Members.IsValidIndex(MemberIndex))
 	{
 		Sub = FText::Format(LOCTEXT("RightLoadout", "{0}  ·  {1}"), Members[MemberIndex].Name, LoadoutName);
@@ -2693,6 +2733,7 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		{
 			RightLabels[Index]->SetText(Rows[Index].Key);
 			RightValues[Index]->SetText(Rows[Index].Value);
+			RightValues[Index]->SetColorAndOpacity(FSlateColor(Tones.IsValidIndex(Index) ? Tones[Index] : TextColor));
 		}
 	}
 	// The buttons: a plate each, its key and verb; a greyed one has its reason under it. Giving, the lit receiver is lit.
@@ -5818,36 +5859,116 @@ void ULoadoutV2ScreenWidget::StayOnAppliedEntry(const FLoadoutV2Draft &Applied)
 	RefreshData();
 }
 
+namespace LoadoutV2PutPiece
+{
+	/** A piece slot's pick into Into; false for a socket slot. bOutOffHandOff: a new main hand took the off hand off. */
+	bool PutPiece(FLoadoutV2Draft &Into, ELoadoutV2Slot GearSlot, const FLoadoutV2WindowItem &Item, bool &bOutOffHandOff)
+	{
+		bOutOffHandOff = false;
+		switch (GearSlot)
+		{
+		case ELoadoutV2Slot::MainHand:
+			bOutOffHandOff = WoRLoadoutV2::SetMainHand(Into, Item.Weapon);
+			return true;
+		case ELoadoutV2Slot::OffHand:
+			Into.OffHand = Item.Weapon;
+			return true;
+		case ELoadoutV2Slot::Adapter:
+			Into.Adapter = Item.Adapter;
+			Into.Socket1 = Item.Adapter.AttachedItem;
+			Into.Socket2 = Item.Adapter.StoneSocket;
+			return true;
+		case ELoadoutV2Slot::Evolution:
+			Into.Socket1 = WoRLoadoutV2::MakeEvolutionAttachment(Item.Evolution);
+			Into.EvolutionInstance = Item.Evolution.InstanceID;
+			return true;
+		case ELoadoutV2Slot::Socket1:
+		case ELoadoutV2Slot::Socket2:
+		default:
+			return false;
+		}
+	}
+}
+
 bool ULoadoutV2ScreenWidget::PutPieceInDraft(ELoadoutV2Slot GearSlot, const FLoadoutV2WindowItem &Item)
 {
-	switch (GearSlot)
+	const FText OffHandName = LoadoutV2ScreenStyle::WeaponName(Draft.OffHand);
+	bool bOffHandOff = false;
+	const bool bPiece = LoadoutV2PutPiece::PutPiece(Draft, GearSlot, Item, bOffHandOff);
+	if (bOffHandOff)
 	{
-	case ELoadoutV2Slot::MainHand:
+		Message = FText::Format(LOCTEXT("OffHandCameOff", "{0} came off the off hand: it doesn't pair with {1}."), OffHandName, LoadoutV2ScreenStyle::WeaponName(Item.Weapon));
+	}
+	return bPiece;
+}
+
+TArray<FCharacterSheetChange> ULoadoutV2ScreenWidget::GetLitStatChanges() const
+{
+	ULoadoutComponent *Loadout = nullptr;
+	UInventoryComponent *Inventory = nullptr;
+	const FCombatLoadout *Active = nullptr;
+	if (!Members.IsValidIndex(MemberIndex) || !FindActive(Loadout, Inventory, Active) || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
 	{
-		const FText OffHandName = LoadoutV2ScreenStyle::WeaponName(Draft.OffHand);
-		if (WoRLoadoutV2::SetMainHand(Draft, Item.Weapon))
-		{
-			Message = FText::Format(LOCTEXT("OffHandCameOff", "{0} came off the off hand: it doesn't pair with {1}."), OffHandName, LoadoutV2ScreenStyle::WeaponName(Item.Weapon));
-		}
-		return true;
+		return {};
 	}
-	case ELoadoutV2Slot::OffHand:
-		Draft.OffHand = Item.Weapon;
-		return true;
-	case ELoadoutV2Slot::Adapter:
-		Draft.Adapter = Item.Adapter;
-		Draft.Socket1 = Item.Adapter.AttachedItem;
-		Draft.Socket2 = Item.Adapter.StoneSocket;
-		return true;
-	case ELoadoutV2Slot::Evolution:
-		Draft.Socket1 = WoRLoadoutV2::MakeEvolutionAttachment(Item.Evolution);
-		Draft.EvolutionInstance = Item.Evolution.InstanceID;
-		return true;
-	case ELoadoutV2Slot::Socket1:
-	case ELoadoutV2Slot::Socket2:
-	default:
-		return false;
+	AActor *Owner = Inventory->GetOwner();
+	const UCharacterDataComponent *Character = Owner ? Owner->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+	if (!Character)
+	{
+		return {};
 	}
+	if (const FLoadoutV2ListRow *Row = GetListRow(GetBoxLine()); Row && Row->Kind == ELoadoutV2ListRowKind::Innate)
+	{
+		return Character->CharacterData ? WoRCharacterSheet::BuildInnateChanges(*Character->CharacterData) : TArray<FCharacterSheetChange>();
+	}
+	if (!IsGridOpen() || IsOnGridKinds() || !Items.IsValidIndex(Selected) || !Slots.IsValidIndex(SlotIndex) || Items[Selected].bEquipped || Items[Selected].bRestore)
+	{
+		return {};
+	}
+	// The draft with the lit piece in, as A would put it (CommitPick: an evolution swaps the worn one).
+	const FLoadoutV2WindowItem &Item = Items[Selected];
+	const ELoadoutV2Slot GearSlot = Slots[SlotIndex];
+	FLoadoutV2Draft Changed = Draft;
+	bool bOffHandOff = false;
+	if (GearSlot == ELoadoutV2Slot::Socket1)
+	{
+		Changed.Socket1 = Item.Socket.Attachment;
+	}
+	else if (GearSlot == ELoadoutV2Slot::Socket2)
+	{
+		Changed.Socket2 = Item.Socket.Attachment;
+	}
+	else
+	{
+		LoadoutV2PutPiece::PutPiece(Changed, GearSlot, Item, bOffHandOff);
+	}
+	FLoadoutV2Entry Target = EditEntry;
+	bool bReplace = bEditing;
+	FLoadoutV2Entry Worn;
+	if (GearSlot == ELoadoutV2Slot::Evolution && !(bEditing && EditEntry.Kind == ELoadoutV2EntryKind::Evolution) && FindWornEvolutionEntry(*Active, Worn))
+	{
+		Target = Worn;
+		bReplace = true;
+	}
+	FCombatLoadout After = *Active;
+	FText Refusal;
+	const ECharacterClass Class = Members[MemberIndex].Class;
+	if (!(bReplace ? WoRLoadoutV2::ReplaceEntry(After, Class, Target, Changed, Refusal) : WoRLoadoutV2::ApplyDraft(After, Class, Changed, Refusal)))
+	{
+		return {};
+	}
+	int32 ScopeLines = 0;
+	const TArray<FCharacterSheetPillar> BeforePillars = WoRCharacterSheet::BuildPillars(*Character);
+	const TArray<FCharacterSheetResistance> BeforeLines = WoRCharacterSheet::BuildResistances(Owner, ScopeLines);
+	// shortcut: the stats read the active loadout live, so the changed one sits in its place for the read and goes
+	// back at once, with no broadcast. On GAS (wor.Effects.UseGAS 1) the attribute-backed stats don't move here;
+	// upgrade when the stat composition takes a loadout to read.
+	FCombatLoadout &Live = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+	Swap(Live, After);
+	const TArray<FCharacterSheetPillar> AfterPillars = WoRCharacterSheet::BuildPillars(*Character);
+	const TArray<FCharacterSheetResistance> AfterLines = WoRCharacterSheet::BuildResistances(Owner, ScopeLines);
+	Swap(Live, After);
+	return WoRCharacterSheet::CompareSheets(BeforePillars, AfterPillars, BeforeLines, AfterLines);
 }
 
 // ==================== THE INVENTORY TAB (B-531, D-230) ====================

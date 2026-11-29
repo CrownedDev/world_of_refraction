@@ -38,6 +38,7 @@
 
 #include "CoreMinimal.h"
 #include "Types/SlateEnums.h"
+#include "UI/Menus/CharacterSheetModel.h"
 #include "UI/Menus/InventoryScreenModel.h"
 #include "UI/Menus/LoadoutCosmeticsModel.h"
 #include "UI/Menus/LoadoutSavedModel.h"
@@ -368,6 +369,9 @@ public:
 	const TArray<FLoadoutV2ListRow> &GetListRows() const { return ListRows; }
 	int32 FindListLine(ELoadoutV2ListRowKind Kind, int32 Index = INDEX_NONE) const;
 	bool IsSectionOpen(ELoadoutV2ListRowKind Header) const { return Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : bItemsOpen; }
+	/** B-641 (Q-641): the Details column's stat lines for the lit grid piece (what it changes if equipped, green or red),
+	 *  or the innate element's on its list row; empty elsewhere. */
+	TArray<FCharacterSheetChange> GetLitStatChanges() const;
 	ELoadoutV2Mode GetMode() const { return Mode; }
 	bool IsAdding() const { return Mode == ELoadoutV2Mode::WindowKind || Mode == ELoadoutV2Mode::WindowSlots || Mode == ELoadoutV2Mode::WindowItems || Mode == ELoadoutV2Mode::WindowAsk; }
 	const TArray<FLoadoutV2WindowItem> &GetItems() const { return Items; }

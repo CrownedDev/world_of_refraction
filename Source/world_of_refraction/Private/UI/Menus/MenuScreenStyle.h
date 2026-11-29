@@ -73,6 +73,8 @@ namespace WoRMenuStyle
 	inline const FLinearColor LowHPBarColor = FLinearColor::FromSRGBColor(FColor(204, 52, 52));
 	inline const FLinearColor WarnColor = FLinearColor::FromSRGBColor(FColor(242, 162, 58));
 	inline const FLinearColor GoodColor = FLinearColor::FromSRGBColor(FColor(110, 200, 110));
+	/** B-641 (Q-641): a stat that gets worse; GoodColor's opposite. */
+	inline const FLinearColor BadColor = FLinearColor::FromSRGBColor(FColor(230, 92, 92));
 
 	inline const FName BoldTypeface(TEXT("Bold"));
 
