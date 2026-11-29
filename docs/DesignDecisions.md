@@ -1493,6 +1493,12 @@ The queue of questions only Crown can answer.
 **Answer (default):** (1) **The right hand** (the weapon hand in most rigs), index finger first; the finger bones are data (`RingFingerSockets`) so the hand can change without code. (2) **Raw shows the body aura** (the character pushing past their limits is their own power, not gear). (3) **One look per kind:** Innate and Evolution stacked show one aura (same element, same place). (4) The look shows the stack as an ability's (every same-element source); a spell's origin rule (B-435b) isn't applied to the look.
 **Reference:** Katekyo Hitman Reborn's Dying Will flames burn from rings on the right hand (Tsuna's Vongola ring, Crown's own reference). Body auras for a character's own power are the anime and fighting-game standard (Dragon Ball's ki aura, Jujutsu Kaisen's cursed energy), widely liked as clear power-up feedback.
 
+### Q-626c — How infusion looks are owned, picked and played
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-29 (B-626c) · **Blocks:** nothing
+**Question:** Crown wants one look asset for all three places, bought once. Who owns it, who picks it, what wins in a fight, and how is it sold?
+**Answer (defaults):** (1) **The party owns a look once;** owning it unlocks its weapon, body and hand versions. (2) **Each character picks per element** (Water's Ice its own row) in the Loadout's Cosmetics tab; Default is always there. (3) **In a fight:** the character's pick, else the element's default look, else the old glow. Raw keeps its old glow. (4) The hand version sits on the `hand_r` bone. (5) The save keeps the owned looks and the picks with no version bump (new fields, as B-523); a pick whose look isn't owned is dropped on load. (6) **Selling a look in a shop waits** for a price rule (no cosmetic price exists in `EconomyYield`); until then `wor.Debug.GiveInfusionLook` grants one.
+**Reference:** Monster Hunter Rise's layered armour is unlocked once and then picked per loadout, and Destiny 2's shaders and ornaments unlock account-wide and are applied per character; both are widely liked because a cosmetic is never bought twice.
+
 ### Q-624 — When a ritual's infusion EP is paid
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-25 (B-624) · **Blocks:** nothing
 **Question:** A ritual locks its infusion at the arm (D-276). Is the infusion's EP (and HP, crystal wear) paid at the arm or at the fire?
