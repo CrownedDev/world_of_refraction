@@ -5343,7 +5343,7 @@ void ULoadoutV2ScreenWidget::BuildItems()
 		if (!NotYet.IsEmpty())
 		{
 			// B-640 (Q-640): no locked tile ("0 choices" and a lock read as owning nothing): the message line says why.
-			Message = NotYet;
+			Message = Message.IsEmpty() ? NotYet : Message; // a refusal or note already there stays
 			return;
 		}
 		if (Row.Sockets.IsValidIndex(Socket) && !Row.Sockets[Socket].bEmpty)
@@ -5441,8 +5441,11 @@ void ULoadoutV2ScreenWidget::CommitPick()
 	UInventoryComponent *Inventory = nullptr;
 	const FCombatLoadout *Active = nullptr;
 	FLoadoutV2Entry Worn;
-	if (PickedEvolution.IsValid() && !(bEditing && EditEntry.Kind == ELoadoutV2EntryKind::Evolution) && FindActive(Loadout, Inventory, Active) &&
-		FindWornEvolutionEntry(*Active, Worn))
+	const bool bWasEditing = bEditing;
+	const FLoadoutV2Entry WasEditing = EditEntry;
+	const bool bRetarget = PickedEvolution.IsValid() && !(bEditing && EditEntry.Kind == ELoadoutV2EntryKind::Evolution) && FindActive(Loadout, Inventory, Active) &&
+						   FindWornEvolutionEntry(*Active, Worn);
+	if (bRetarget)
 	{
 		// B-640 (Q-640): one evolution per character: the pick swaps the worn one, so the window edits its entry.
 		bEditing = true;
@@ -5454,6 +5457,11 @@ void ULoadoutV2ScreenWidget::CommitPick()
 	if (Mode != ELoadoutV2Mode::WindowSlots)
 	{
 		return; // the window closed
+	}
+	if (bRetarget && !Inventory->IsEvolutionInUse(PickedEvolution))
+	{
+		bEditing = bWasEditing; // refused: the window is back on the entry it was adding or editing
+		EditEntry = WasEditing;
 	}
 	ResetDraftToLoadout(); // applied: no change; refused: the box shows only what is in the loadout
 	if (Message.IsEmpty() && !PickNote.IsEmpty())
