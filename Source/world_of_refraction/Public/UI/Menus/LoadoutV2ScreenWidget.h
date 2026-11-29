@@ -535,6 +535,8 @@ private:
 	void OpenWindowForEntry(const FLoadoutV2Entry &Entry);
 	/** B-531: the window edits an entry with a piece of another kind (it replaces the entry once a piece is picked). */
 	bool IsReplacingKind() const;
+	/** B-640 (Q-640): the entry of the character's one evolution, which an evolution pick swaps; false when it has none. */
+	bool FindWornEvolutionEntry(const FCombatLoadout &Active, FLoadoutV2Entry &OutEntry) const;
 	/** B-633 (Q-633): a picked piece goes into the loadout at once (a refusal says why); B-640: an evolution stays on its grid. */
 	void CommitPick();
 	/** B-633: after a pick went in, the window stays open on that entry as the loadout now holds it. */

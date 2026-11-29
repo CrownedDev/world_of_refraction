@@ -2865,7 +2865,8 @@ void ULoadoutV2ScreenWidget::OpenSlot(int32 Index)
 	}
 	if (Items.IsEmpty())
 	{
-		Message = LOCTEXT("NothingToPick", "You own nothing that goes here.");
+		// A socket whose piece isn't picked yet already said so (BuildItems, B-640).
+		Message = Message.IsEmpty() ? LOCTEXT("NothingToPick", "You own nothing that goes here.") : Message;
 		RefreshView();
 	}
 	else if (PendingEquipGear.IsValid())
@@ -5073,7 +5074,9 @@ namespace LoadoutV2DraftSocket
 		const FGuid PieceID = bAdapter ? Draft.Adapter.PersistentID : Draft.Kind == ELoadoutV2DraftKind::Weapon ? Draft.MainHand.PersistentID : FGuid();
 		if (!PieceID.IsValid())
 		{
-			return LOCTEXT("SocketPickPieceFirst", "Pick the piece first.");
+			// B-640: the sockets are on the piece, so nothing goes in one before the piece is picked.
+			return bAdapter ? FText::Format(LOCTEXT("SocketPickAdapterFirst", "Pick the {0} first: the sockets are on it."), WoRGameNames::GetAdapterWord().ToLower())
+							: LOCTEXT("SocketPickWeaponFirst", "Pick the main hand first: the sockets are on the weapon.");
 		}
 		OutPreview = Active;
 		FText Refusal;
@@ -5295,27 +5298,32 @@ void ULoadoutV2ScreenWidget::BuildItems()
 				InUse.Add(Owned.InstanceID);
 			}
 		}
+		// B-640 (Q-640): a pick replaces the character's one evolution (the edited entry, else the worn one elsewhere),
+		// else the edited entry; that one is ticked, and a spare is checked as the swap, not as a second evolution.
+		FLoadoutV2Entry Swapped = EditEntry;
+		const bool bSwaps = (bEditing && EditEntry.Kind == ELoadoutV2EntryKind::Evolution) || FindWornEvolutionEntry(*Active, Swapped) || bEditing;
+		const FGuid WornID = bSwaps ? WoRLoadoutV2::DraftFromEntry(*Active, Swapped).EvolutionInstance : FGuid();
 		for (const FLoadoutV2PieceChoice &Choice : WoRLoadoutV2::BuildEvolutionChoices(*Active, Class, Evolutions->Entries, InUse))
 		{
 			FLoadoutV2WindowItem &Item = Items.AddDefaulted_GetRef();
 			Item.Evolution = Choice.Evolution;
 			Item.Name = Choice.Name;
-			// B-640: the box's first line under a lit tile: what it costs against what is used now.
-			Item.Line = FText::Format(LOCTEXT("EvolutionTileCells", "Uses {0} cells · {1} of {2} used"), FText::AsNumber(LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST),
-									  FText::AsNumber(Page.CellsUsed), FText::AsNumber(Page.CellsBudget));
-			Item.bEquipped = bEditing && Choice.Evolution.InstanceID == Current.EvolutionInstance;
+			// B-640: the box's first line under a lit tile: what it is and costs, against what is used now.
+			Item.Line = FText::Format(LOCTEXT("EvolutionTileCells", "{0} · {1} of {2} used"), Choice.Line, FText::AsNumber(Page.CellsUsed), FText::AsNumber(Page.CellsBudget));
+			Item.bEquipped = bSwaps && Choice.Evolution.InstanceID == WornID;
 			Item.bWorn = InUse.Contains(Choice.Evolution.InstanceID); // B-584: in another entry is slotted too
 			if (Item.bEquipped)
 			{
 				continue; // its own place: in use by this entry, not refused
 			}
-			if (bEditing && Choice.Refusal.IsEmpty() == false && !InUse.Contains(Choice.Evolution.InstanceID))
+			if (bSwaps && Choice.Refusal.IsEmpty() == false && !InUse.Contains(Choice.Evolution.InstanceID))
 			{
-				// An edit swaps the evolution in its place: check the swap, not a second one.
+				// The pick swaps the evolution in its place: check the swap, not a second one.
 				FLoadoutV2Draft Changed = Draft;
 				Changed.Socket1 = WoRLoadoutV2::MakeEvolutionAttachment(Choice.Evolution);
 				Changed.EvolutionInstance = Choice.Evolution.InstanceID;
-				Item.Refusal = Check(Changed).Key;
+				int32 Cells = 0;
+				Item.Refusal = WoRLoadoutV2::CheckEntryEdit(*Active, Class, Swapped, Changed, Cells);
 				continue;
 			}
 			Item.Refusal = Choice.Refusal;
@@ -5334,9 +5342,8 @@ void ULoadoutV2ScreenWidget::BuildItems()
 		const FText NotYet = bNewEntry ? LoadoutV2DraftSocket::FindDraftRow(*Active, Class, Draft, bEditing ? &EditEntry : nullptr, Preview, Row) : FText::GetEmpty();
 		if (!NotYet.IsEmpty())
 		{
-			FLoadoutV2WindowItem &Note = Items.AddDefaulted_GetRef();
-			Note.Name = AttachmentText(Socket == LoadoutScreenSockets::CRYSTAL ? Draft.Socket1 : Draft.Socket2);
-			Note.Refusal = NotYet;
+			// B-640 (Q-640): no locked tile ("0 choices" and a lock read as owning nothing): the message line says why.
+			Message = NotYet;
 			return;
 		}
 		if (Row.Sockets.IsValidIndex(Socket) && !Row.Sockets[Socket].bEmpty)
@@ -5430,6 +5437,17 @@ void ULoadoutV2ScreenWidget::CommitPick()
 {
 	const FText PickNote = Message; // PutPieceInDraft's note ("... came off the off hand") outlives the apply
 	const FGuid PickedEvolution = Draft.Kind == ELoadoutV2DraftKind::Evolution ? Draft.EvolutionInstance : FGuid();
+	ULoadoutComponent *Loadout = nullptr;
+	UInventoryComponent *Inventory = nullptr;
+	const FCombatLoadout *Active = nullptr;
+	FLoadoutV2Entry Worn;
+	if (PickedEvolution.IsValid() && !(bEditing && EditEntry.Kind == ELoadoutV2EntryKind::Evolution) && FindActive(Loadout, Inventory, Active) &&
+		FindWornEvolutionEntry(*Active, Worn))
+	{
+		// B-640 (Q-640): one evolution per character: the pick swaps the worn one, so the window edits its entry.
+		bEditing = true;
+		EditEntry = Worn;
+	}
 	Mode = ELoadoutV2Mode::WindowSlots;
 	Selected = FMath::Min(SlotIndex + 1, Slots.Num() - 1);
 	ConfirmWindow(); // checks the draft: refused says why, else ApplyWindowDraft
@@ -5451,6 +5469,21 @@ void ULoadoutV2ScreenWidget::CommitPick()
 		Message = Note.IsEmpty() ? Message : Note;
 	}
 	RefreshView();
+}
+
+bool ULoadoutV2ScreenWidget::FindWornEvolutionEntry(const FCombatLoadout &Active, FLoadoutV2Entry &OutEntry) const
+{
+	if (!Members.IsValidIndex(MemberIndex))
+	{
+		return false;
+	}
+	const FLoadoutV2WeaponsPage Now = WoRLoadoutV2::BuildWeaponsPage(Active, Members[MemberIndex].Class);
+	const FLoadoutV2Entry *Found = Now.Entries.FindByPredicate([](const FLoadoutV2Entry &Entry) { return Entry.Kind == ELoadoutV2EntryKind::Evolution; });
+	if (Found)
+	{
+		OutEntry = *Found;
+	}
+	return Found != nullptr;
 }
 
 void ULoadoutV2ScreenWidget::ResetDraftToLoadout()
