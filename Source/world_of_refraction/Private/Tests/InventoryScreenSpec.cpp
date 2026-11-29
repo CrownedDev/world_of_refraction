@@ -357,6 +357,41 @@ void FInventoryScreenSpec::Define()
 		TestEqual(TEXT("and the dagger stayed (Crown's lost pick)"), MainHandID(), DaggerID);
 	});
 
+	It("B-640 (Q-640): an evolution picked in the grid goes in at once, the grid stays, the old cells list never opens", [this]()
+	{
+		if (!IsReady()) return;
+		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Evolution->ItemName = TEXT("Screen evolution");
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		if (!TestTrue(TEXT("the evolution is owned"), Inventory->AddEvolutionInstance(Evolution))) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA(); // Crown's path: Edit on the sword's entry, then the selector on Evolution
+		const int32 EvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
+		if (!TestTrue(TEXT("the grid with an Evolution kind"), Screen->IsGridOpen() && EvolutionKind != INDEX_NONE)) return;
+		const FText KindRefusal = Screen->GetGridKindRefusal(ELoadoutV2PieceKind::Evolution);
+		if (!TestTrue(FString::Printf(TEXT("Evolution can be turned to (%s)"), *KindRefusal.ToString()), KindRefusal.IsEmpty())) return;
+		Screen->PickGridKind(EvolutionKind);
+		Screen->MoveInDirection(0, 1); // down to the tiles
+		if (!TestTrue(TEXT("the evolution's grid, keys on its tiles"), Screen->IsGridOpen() && !Screen->IsOnGridKinds() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution)) return;
+		const int32 Tile = Screen->GetItems().IndexOfByPredicate([Evolution](const FLoadoutV2WindowItem &Item) { return Item.Evolution.Item == Evolution; });
+		if (!TestEqual(TEXT("its tile is the lit one"), Screen->GetSelected(), Tile)) return;
+		TestTrue(TEXT("the tile's line says its cells"), Screen->GetItems()[Tile].Line.ToString().StartsWith(TEXT("Uses 2 cells")));
+		const FGuid EvolutionID = Screen->GetItems()[Tile].Evolution.InstanceID;
+		Screen->PressA();
+		TestNotEqual(TEXT("no ask, no old cells list"), Screen->GetMode(), ELoadoutV2Mode::WindowAsk);
+		TestTrue(TEXT("the evolution is in the loadout at once"), Inventory->IsEvolutionInUse(EvolutionID));
+		TestTrue(TEXT("the window stays on the evolution's grid"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
+		TestTrue(TEXT("... its tile lit, the equipped one"), Screen->GetItems().IsValidIndex(Screen->GetSelected()) &&
+																 Screen->GetItems()[Screen->GetSelected()].Evolution.InstanceID == EvolutionID &&
+																 Screen->GetItems()[Screen->GetSelected()].bEquipped);
+		Screen->PressBack();
+		Screen->PressBack();
+		TestTrue(TEXT("and it stayed after Back, Back"), Inventory->IsEvolutionInUse(EvolutionID));
+	});
+
 	It("lists the member's gear on the Gear tab and marks the worn piece", [this]()
 	{
 		if (!IsReady()) return;

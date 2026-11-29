@@ -5300,7 +5300,9 @@ void ULoadoutV2ScreenWidget::BuildItems()
 			FLoadoutV2WindowItem &Item = Items.AddDefaulted_GetRef();
 			Item.Evolution = Choice.Evolution;
 			Item.Name = Choice.Name;
-			Item.Line = Choice.Line;
+			// B-640: the box's first line under a lit tile: what it costs against what is used now.
+			Item.Line = FText::Format(LOCTEXT("EvolutionTileCells", "Uses {0} cells · {1} of {2} used"), FText::AsNumber(LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST),
+									  FText::AsNumber(Page.CellsUsed), FText::AsNumber(Page.CellsBudget));
 			Item.bEquipped = bEditing && Choice.Evolution.InstanceID == Current.EvolutionInstance;
 			Item.bWorn = InUse.Contains(Choice.Evolution.InstanceID); // B-584: in another entry is slotted too
 			if (Item.bEquipped)
@@ -5427,17 +5429,26 @@ void ULoadoutV2ScreenWidget::PickItem()
 void ULoadoutV2ScreenWidget::CommitPick()
 {
 	const FText PickNote = Message; // PutPieceInDraft's note ("... came off the off hand") outlives the apply
+	const FGuid PickedEvolution = Draft.Kind == ELoadoutV2DraftKind::Evolution ? Draft.EvolutionInstance : FGuid();
 	Mode = ELoadoutV2Mode::WindowSlots;
 	Selected = FMath::Min(SlotIndex + 1, Slots.Num() - 1);
-	ConfirmWindow(); // checks the draft: refused says why, a new evolution asks, else ApplyWindowDraft
+	ConfirmWindow(); // checks the draft: refused says why, else ApplyWindowDraft
 	if (Mode != ELoadoutV2Mode::WindowSlots)
 	{
-		return; // the evolution's ask, or the window closed
+		return; // the window closed
 	}
 	ResetDraftToLoadout(); // applied: no change; refused: the box shows only what is in the loadout
 	if (Message.IsEmpty() && !PickNote.IsEmpty())
 	{
 		Message = PickNote;
+	}
+	if (PickedEvolution.IsValid() && Slots.Num() == 1 && Slots[0] == ELoadoutV2Slot::Evolution)
+	{
+		// B-640 (Q-640): the evolution is the entry's only slot, so the window stays on its grid, the picked tile lit.
+		const FText Note = Message;
+		OpenSlot(0);
+		Selected = FMath::Max(0, Items.IndexOfByPredicate([&PickedEvolution](const FLoadoutV2WindowItem &Item) { return Item.Evolution.InstanceID == PickedEvolution; }));
+		Message = Note.IsEmpty() ? Message : Note;
 	}
 	RefreshView();
 }
@@ -5765,19 +5776,7 @@ void ULoadoutV2ScreenWidget::ConfirmWindow()
 		RefreshView();
 		return;
 	}
-	const FLoadoutV2Draft Before = bEditing ? WoRLoadoutV2::DraftFromEntry(*Active, EditEntry) : FLoadoutV2Draft();
-	const bool bNewEvolution = Draft.Kind == ELoadoutV2DraftKind::Evolution && (!bEditing || Before.EvolutionInstance != Draft.EvolutionInstance);
-	if (bNewEvolution)
-	{
-		// UIScreens: attaching the evolution asks first.
-		const FText EvolutionName = Draft.Socket1.Evolution.Item ? FText::FromString(Draft.Socket1.Evolution.Item->ItemName) : FText::GetEmpty();
-		Message = FText::Format(LOCTEXT("AskEvolution", "Attach {0} to {1}? Uses {2} cells: {3} left → {4} left."), EvolutionName, Members[MemberIndex].Name,
-								FText::AsNumber(LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST), FText::AsNumber(FMath::Max(0, Page.CellsBudget - Page.CellsUsed)),
-								FText::AsNumber(FMath::Max(0, Page.CellsBudget - CellsAfter)));
-		Mode = ELoadoutV2Mode::WindowAsk;
-		RefreshView();
-		return;
-	}
+	// B-640 (Q-640): an evolution goes in on the pick like any piece; its cells are on the tile, so there is no ask.
 	ApplyWindowDraft();
 }
 
