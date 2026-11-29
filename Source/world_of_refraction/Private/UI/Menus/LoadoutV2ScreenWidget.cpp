@@ -436,6 +436,9 @@ TSharedRef<SWidget> ULoadoutV2ScreenWidget::RebuildWidget()
 		// B-629 (mockup menus/skills/v1): the Skills tab's ‹ entry › selector, the lit entry's name between the arrows.
 		SkillEntryPlate = MakeKindSelector(WidgetTree, 1, SkillEntryChips, SkillEntryUnderlines);
 		AddToColumn(ListColumn, SkillEntryPlate, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+		// B-638 (D-279): the Cosmetics page's ‹ Weapon  Adapter  Evolution ›, the same plate.
+		CosmeticPlacePlate = MakeKindSelector(WidgetTree, WoRLoadoutCosmetics::GetPlaces().Num(), CosmeticPlaceChips, CosmeticPlaceUnderlines);
+		AddToColumn(ListColumn, CosmeticPlacePlate, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 		// B-440e: the saved loadout's new name; shown only while renaming.
 		NameBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("LoadoutNameBox"));
 		NameBox->SetHintText(LOCTEXT("NameHint", "Loadout name"));
@@ -707,12 +710,15 @@ void ULoadoutV2ScreenWidget::RefreshData()
 	CosmeticRows.Reset();
 	CosmeticChoices.Reset();
 	const UPoolSubsystem *CosmeticsPool = WoRLoadoutCosmetics::FindPool(GetWorld());
-	if (CosmeticsPool && Members.IsValidIndex(MemberIndex))
+	if (CosmeticsPool && Members.IsValidIndex(MemberIndex) && Tab == ELoadoutV2Tab::Cosmetics)
 	{
-		CosmeticRows = WoRLoadoutCosmetics::BuildRows(*CosmeticsPool, Members[MemberIndex].Key);
+		// B-638 (D-279): the lit place's rows, only the elements its source gives the member now.
+		const EInfusionLookKind Place = GetCosmeticPlace();
+		const TArray<FName> Keys = WoRLoadoutCosmetics::GetKeysForElements(WoRLoadoutCosmetics::GetSourceElements(GetWorld(), Members[MemberIndex], Place));
+		CosmeticRows = WoRLoadoutCosmetics::BuildRows(*CosmeticsPool, Members[MemberIndex].Key, Place, Keys);
 		if (Mode == ELoadoutV2Mode::CosmeticChoices && CosmeticRows.IsValidIndex(ListSelected))
 		{
-			CosmeticChoices = WoRLoadoutCosmetics::BuildChoices(*CosmeticsPool, Members[MemberIndex].Key, CosmeticRows[ListSelected].LookKey);
+			CosmeticChoices = WoRLoadoutCosmetics::BuildChoices(*CosmeticsPool, Members[MemberIndex].Key, Place, CosmeticRows[ListSelected].LookKey);
 		}
 	}
 	if (Mode == ELoadoutV2Mode::CosmeticChoices && CosmeticChoices.IsEmpty())
@@ -1622,7 +1628,7 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 	{
 		if (Tab == ELoadoutV2Tab::Cosmetics)
 		{
-			return LOCTEXT("HintsCosmetics", "{Confirm}  Change look        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
+			return LOCTEXT("HintsCosmetics", "{Confirm}  Change look        {Arrows}  Place        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
 		}
 		if (IsOnAddFrame() || (Tab == ELoadoutV2Tab::Apparel && Selected >= GetWornApparelCount()))
 		{
@@ -1733,6 +1739,17 @@ void ULoadoutV2ScreenWidget::RefreshView()
 	{
 		EntryWord->SetText(ShownSkillEntry ? ShownSkillEntry->Name : FText::GetEmpty());
 		EntryWord->SetColorAndOpacity(FSlateColor(TextColor));
+	}
+	// B-638: the Cosmetics place selector, the lit place underlined.
+	SetShown(CosmeticPlacePlate, bLoadoutOpen && Tab == ELoadoutV2Tab::Cosmetics && Mode == ELoadoutV2Mode::List);
+	for (int32 Index = 0; Index < CosmeticPlaceChips.Labels.Num(); ++Index)
+	{
+		if (UTextBlock *Label = CosmeticPlaceChips.Labels[Index].Get())
+		{
+			Label->SetText(WoRLoadoutCosmetics::GetPlaceName(WoRLoadoutCosmetics::GetPlaces()[Index]));
+			Label->SetColorAndOpacity(FSlateColor(Index == CosmeticPlace ? TextColor : DimColor));
+		}
+		CosmeticPlaceUnderlines[Index]->SetVisibility(Index == CosmeticPlace ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	}
 	const FText Title = GetTitle();
 	TitleText->SetText(Title);
@@ -2153,16 +2170,26 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 	}
 	else if (Tab == ELoadoutV2Tab::Cosmetics && !bPieceBox)
 	{
-		// B-626c: the lit element's look, and that one look covers all three places.
+		// B-626c, B-638 (D-279): the lit element's look in the lit place.
 		const int32 RowLine = Mode == ELoadoutV2Mode::CosmeticChoices ? ListSelected : Selected;
+		const EInfusionLookKind Place = GetCosmeticPlace();
+		const FText PlaceLine = Place == EInfusionLookKind::Weapon ? LOCTEXT("BoxCosmeticWeapon", "Shown on the weapon in hand (its crystal)")
+							  : Place == EInfusionLookKind::Ring  ? LOCTEXT("BoxCosmeticHand", "Shown on the hand (a ring adapter's crystal)")
+																	: LOCTEXT("BoxCosmeticBody", "Shown around the body (Innate, Evolution)");
 		if (CosmeticRows.IsValidIndex(RowLine))
 		{
 			const FLoadoutCosmeticRow &Row = CosmeticRows[RowLine];
 			BoxTitle = Row.Name;
 			const FText Look = Mode == ELoadoutV2Mode::CosmeticChoices && CosmeticChoices.IsValidIndex(Selected) ? CosmeticChoices[Selected].Name : Row.Shown;
 			BoxText.Add({FText::Format(LOCTEXT("BoxCosmeticLook", "Look   {0}"), Look), true});
-			BoxText.Add({LOCTEXT("BoxCosmeticPlaces", "Shown on the weapon (weapon crystal), the body (Innate, Evolution) and the hand (adapter)"), false, {}, false, EItemTier::F_Tier, true});
+			BoxText.Add({PlaceLine, false, {}, false, EItemTier::F_Tier, true});
 			BoxText.Add({FText::Format(LOCTEXT("BoxCosmeticOwned", "Owned looks   {0}"), FText::AsNumber(Row.OwnedCount)), false});
+		}
+		else if (Members.IsValidIndex(MemberIndex))
+		{
+			BoxTitle = WoRLoadoutCosmetics::GetPlaceName(Place);
+			BoxText.Add({PlaceLine, false, {}, false, EItemTier::F_Tier, true});
+			BoxText.Add({LOCTEXT("BoxCosmeticNone", "No element from this source in the loadout now."), false});
 		}
 	}
 	else if (Tab == ELoadoutV2Tab::Apparel && !bPieceBox)
@@ -3567,6 +3594,11 @@ bool ULoadoutV2ScreenWidget::MoveInDirection(int32 DeltaX, int32 DeltaY)
 		TurnSkillEntry(DeltaX); // B-629: ‹ › turn the entry
 		return true;
 	}
+	if (Mode == ELoadoutV2Mode::List && Tab == ELoadoutV2Tab::Cosmetics && bLoadoutOpen)
+	{
+		TurnCosmeticPlace(DeltaX); // B-638: ‹ › turn the place
+		return true;
+	}
 	return false;
 }
 
@@ -3864,6 +3896,13 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent); // typing a name: the box keeps the mouse
 	}
 	const FVector2D Position = InMouseEvent.GetScreenSpacePosition();
+	if (const int32 PlaceChip = Mode == ELoadoutV2Mode::List && Tab == ELoadoutV2Tab::Cosmetics ? WoRMenuStyle::FindChipUnder(CosmeticPlaceChips, Position) : INDEX_NONE;
+		PlaceChip != INDEX_NONE)
+	{
+		SetCosmeticPlace(PlaceChip); // B-638: a word of the place selector
+		PlayCue(EWoRMenuCue::Move);
+		return FReply::Handled();
+	}
 	if (Mode == ELoadoutV2Mode::SkillRows && WoRMenuStyle::FindChipUnder(SkillEntryChips, Position) != INDEX_NONE)
 	{
 		TurnSkillEntry(1); // B-629: a click on the entry's name turns to the next one
@@ -4716,10 +4755,12 @@ void ULoadoutV2ScreenWidget::PickCosmetic()
 	}
 	const FLoadoutCosmeticRow Row = CosmeticRows[ListSelected]; // copies: RefreshData rebuilds both
 	const FLoadoutCosmeticChoice Choice = CosmeticChoices[Selected];
-	if (WoRLoadoutCosmetics::PickChoice(*Pool, Members[MemberIndex].Key, Row.LookKey, Choice))
+	const EInfusionLookKind Place = GetCosmeticPlace();
+	if (WoRLoadoutCosmetics::PickChoice(*Pool, Members[MemberIndex].Key, Place, Row.LookKey, Choice))
 	{
-		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: %s look %s"), *Members[MemberIndex].Name.ToString(), *Row.Name.ToString(), *Choice.Name.ToString());
-		Message = FText::Format(LOCTEXT("CosmeticWorn", "{0} wears {1} for {2}: weapon, body and hand."), Members[MemberIndex].Name, Choice.Name, Row.Name);
+		const FText PlaceName = WoRLoadoutCosmetics::GetPlaceName(Place);
+		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: %s %s look %s"), *Members[MemberIndex].Name.ToString(), *PlaceName.ToString(), *Row.Name.ToString(), *Choice.Name.ToString());
+		Message = FText::Format(LOCTEXT("CosmeticWornPlace", "{0} wears {1} for {2} ({3})."), Members[MemberIndex].Name, Choice.Name, Row.Name, PlaceName);
 		Mode = ELoadoutV2Mode::List;
 		Selected = ListSelected;
 	}
@@ -4729,6 +4770,34 @@ void ULoadoutV2ScreenWidget::PickCosmetic()
 	}
 	PlayCue(Mode == ELoadoutV2Mode::List ? EWoRMenuCue::Confirm : EWoRMenuCue::Refused);
 	RefreshData();
+}
+
+EInfusionLookKind ULoadoutV2ScreenWidget::GetCosmeticPlace() const
+{
+	const TArray<EInfusionLookKind> &Places = WoRLoadoutCosmetics::GetPlaces();
+	return Places[FMath::Clamp(CosmeticPlace, 0, Places.Num() - 1)];
+}
+
+void ULoadoutV2ScreenWidget::TurnCosmeticPlace(int32 Delta)
+{
+	const int32 Count = WoRLoadoutCosmetics::GetPlaces().Num();
+	if (Delta != 0)
+	{
+		SetCosmeticPlace(((CosmeticPlace + (Delta < 0 ? -1 : 1)) % Count + Count) % Count);
+	}
+}
+
+void ULoadoutV2ScreenWidget::SetCosmeticPlace(int32 Index)
+{
+	if (Tab != ELoadoutV2Tab::Cosmetics || Mode != ELoadoutV2Mode::List || !WoRLoadoutCosmetics::GetPlaces().IsValidIndex(Index) || Index == CosmeticPlace)
+	{
+		return;
+	}
+	CosmeticPlace = Index;
+	Selected = 0;
+	Message = FText::GetEmpty();
+	RefreshData();
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] Cosmetics place %s, %d row(s)"), *WoRLoadoutCosmetics::GetPlaceName(GetCosmeticPlace()).ToString(), CosmeticRows.Num());
 }
 
 // ==================== SAVED LOADOUTS (B-440e) ====================
