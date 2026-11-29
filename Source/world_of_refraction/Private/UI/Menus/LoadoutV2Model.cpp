@@ -1203,6 +1203,30 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildWeaponDetails(const FWeaponInven
 	return Lines;
 }
 
+TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildWeaponPickDetails(const FWeaponInventoryEntry &Weapon, bool bSimple)
+{
+	TArray<FLoadoutV2DetailLine> Lines;
+	if (!Weapon.Weapon)
+	{
+		return Lines;
+	}
+	LoadoutV2Build::AddWeaponPiece(Lines, Weapon, bSimple);
+	TArray<FText> Held;
+	for (const FRuntimeAttachedItem *Socket : {&Weapon.AttachedItem, &Weapon.StoneSocket})
+	{
+		EItemTier Tier = EItemTier::F_Tier;
+		if (!Socket->IsEmpty() && GetAttachmentTier(*Socket, Tier))
+		{
+			Held.Add(FText::Format(LOCTEXT("PickSocketHeld", "{0} ({1})"), LoadoutV2Build::AttachmentName(*Socket), WoRGameNames::GetTierLetter(Tier)));
+		}
+	}
+	if (!Held.IsEmpty())
+	{
+		Lines.Add(MakeNoteLine(FText::Format(LOCTEXT("PickInItsSockets", "In its sockets: {0}"), FText::Join(LOCTEXT("PickSocketJoin", ", "), Held))));
+	}
+	return Lines;
+}
+
 TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildAdapterDetails(const FRingInventoryEntry &Adapter, bool bSimple)
 {
 	TArray<FLoadoutV2DetailLine> Lines;
