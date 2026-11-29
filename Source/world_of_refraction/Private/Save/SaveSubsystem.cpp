@@ -1717,9 +1717,12 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 	Saved.OwnedInfusionLooks = Pool.GetOwnedInfusionLookPaths(); // B-626c
 	for (const TPair<FName, FPoolLookPicks> &Character : Pool.GetAllInfusionLookPicks())
 	{
-		for (const TPair<FName, FSoftObjectPath> &Pick : Character.Value.Picks)
+		for (const EInfusionLookKind Place : {EInfusionLookKind::Weapon, EInfusionLookKind::Ring, EInfusionLookKind::Aura}) // D-279
 		{
-			Saved.InfusionLookPicks.Add({Character.Key, Pick.Key, Pick.Value});
+			for (const TPair<FName, FSoftObjectPath> &Pick : *Character.Value.ForPlace(Place))
+			{
+				Saved.InfusionLookPicks.Add({Character.Key, Pick.Key, Pick.Value, Place});
+			}
 		}
 	}
 	return Saved;
@@ -2203,9 +2206,20 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 	TMap<FName, FPoolLookPicks> LookPicks; // B-626c: a pick whose look isn't owned is dropped
 	for (const FSavedInfusionLookPick &Pick : Saved.InfusionLookPicks)
 	{
-		if (Saved.OwnedInfusionLooks.Contains(Pick.Look))
+		if (!Saved.OwnedInfusionLooks.Contains(Pick.Look))
 		{
-			LookPicks.FindOrAdd(Pick.Character).Picks.Add(Pick.LookKey, Pick.Look);
+			continue;
+		}
+		FPoolLookPicks &Mine = LookPicks.FindOrAdd(Pick.Character);
+		if (Pick.Place == EInfusionLookKind::None) // B-638 (D-279): a B-626c pick covered all three places
+		{
+			Mine.Weapon.Add(Pick.LookKey, Pick.Look);
+			Mine.Hand.Add(Pick.LookKey, Pick.Look);
+			Mine.Body.Add(Pick.LookKey, Pick.Look);
+		}
+		else if (TMap<FName, FSoftObjectPath> *InPlace = Mine.ForPlace(Pick.Place))
+		{
+			InPlace->Add(Pick.LookKey, Pick.Look);
 		}
 	}
 	Pool.RestoreInfusionLooks(Saved.OwnedInfusionLooks, LookPicks);
