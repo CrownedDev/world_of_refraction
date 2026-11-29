@@ -108,13 +108,16 @@ void FLoadoutApparelSpec::Define()
 		}
 		Screen->ActivateWidget();
 		TestTrue(TEXT("opens on Weapons"), Screen->GetTab() == ELoadoutV2Tab::Weapons);
-		Screen->SwitchTab(-1); // LB: B-598c, the pages Inventory | Equipment | Skills | Apparel in a ring, from Inventory
+		Screen->SwitchTab(-1); // LB: B-598c, the pages Inventory | Equipment | Skills | Apparel | Cosmetics in a ring, from Inventory
+		TestTrue(TEXT("Cosmetics, the last page (B-626c)"), Screen->GetTab() == ELoadoutV2Tab::Cosmetics);
+		Screen->SwitchTab(-1);
 		TestTrue(TEXT("the Apparel tab"), Screen->GetTab() == ELoadoutV2Tab::Apparel);
 		TestTrue(TEXT("no character: no apparel places"), Screen->GetApparelRows().IsEmpty());
 		Screen->PressA();
 		TestTrue(TEXT("nothing to pick from"), Screen->GetMode() == ELoadoutV2Mode::List && Screen->GetItems().IsEmpty());
 		Screen->PressSetActive();
 		TestFalse(TEXT("Set active says why not here"), Screen->GetMessage().IsEmpty());
+		Screen->SwitchTab(1); // RB: Cosmetics
 		Screen->SwitchTab(1); // RB
 		TestTrue(TEXT("round to the Inventory page"), Screen->IsOnInventoryPage() && Screen->GetTab() == ELoadoutV2Tab::Weapons);
 		Screen->PressBack();

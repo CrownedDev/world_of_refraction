@@ -310,13 +310,12 @@ namespace LoadoutV2ScreenStyle
 	 *  click that armed it, so a double click only asks. */
 	constexpr double ARMED_CLICK_DELAY_SECONDS = 0.5;
 
-	/** Cosmetics isn't built yet: greyed. */
+	/** The pages' chips, Inventory first. */
 	TArray<FChipState> BuildTabChips()
 	{
-		// B-482b: no "later" note; a greyed chip already says it isn't in use.
 		return {FChipState{LOCTEXT("ChipInventory", "Inventory")}, // B-531 (D-230)
 				FChipState{LOCTEXT("ChipWeapons", "Equipment")}, FChipState{LOCTEXT("ChipSkills", "Skills")}, // B-476d: built
-				FChipState{LOCTEXT("ChipApparel", "Apparel")}, FChipState{LOCTEXT("ChipCosmetics", "Cosmetics"), true}};
+				FChipState{LOCTEXT("ChipApparel", "Apparel")}, FChipState{LOCTEXT("ChipCosmetics", "Cosmetics")}}; // B-626c: built
 	}
 
 	/** The option lines Y opens, in order. */
@@ -704,6 +703,23 @@ void ULoadoutV2ScreenWidget::RefreshData()
 			Message = Members.Num() == 0 ? LOCTEXT("NoParty", "There is no party to show.") : LOCTEXT("MemberNotHere", "This character isn't here.");
 		}
 	}
+	// B-626c: the Cosmetics rows need the pool, not a loadout.
+	CosmeticRows.Reset();
+	CosmeticChoices.Reset();
+	const UPoolSubsystem *CosmeticsPool = WoRLoadoutCosmetics::FindPool(GetWorld());
+	if (CosmeticsPool && Members.IsValidIndex(MemberIndex))
+	{
+		CosmeticRows = WoRLoadoutCosmetics::BuildRows(*CosmeticsPool, Members[MemberIndex].Key);
+		if (Mode == ELoadoutV2Mode::CosmeticChoices && CosmeticRows.IsValidIndex(ListSelected))
+		{
+			CosmeticChoices = WoRLoadoutCosmetics::BuildChoices(*CosmeticsPool, Members[MemberIndex].Key, CosmeticRows[ListSelected].LookKey);
+		}
+	}
+	if (Mode == ELoadoutV2Mode::CosmeticChoices && CosmeticChoices.IsEmpty())
+	{
+		Mode = ELoadoutV2Mode::List; // the member left: no row to change
+		Selected = ListSelected;
+	}
 	Selected = GetLineCount() > 0 ? FMath::Clamp(Selected, 0, GetLineCount() - 1) : 0;
 	if (const FLoadoutV2InventoryRow *Row = GetInventoryRow(Selected); Row && !Row->IsPiece() && Selected + 1 < GetLineCount())
 	{
@@ -1051,11 +1067,17 @@ int32 ULoadoutV2ScreenWidget::GetLineCount() const
 	case ELoadoutV2Mode::WindowAsk:
 	case ELoadoutV2Mode::ApparelItems:
 		return Items.Num();
+	case ELoadoutV2Mode::CosmeticChoices:
+		return CosmeticChoices.Num();
 	case ELoadoutV2Mode::List:
 	default:
 		if (Tab == ELoadoutV2Tab::Inventory)
 		{
 			return InventoryPage.Rows.Num();
+		}
+		if (Tab == ELoadoutV2Tab::Cosmetics)
+		{
+			return CosmeticRows.Num();
 		}
 		if (Tab == ELoadoutV2Tab::Apparel)
 		{
@@ -1127,6 +1149,8 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 		const bool bTierBadge = Icons.bHasTier && WoRIcons::GetTierBadge(Icons.Tier) != nullptr;
 		return bTierBadge ? Items[Line].Name : FText::Format(LOCTEXT("SocketItemName", "{0}  {1}"), Items[Line].Name, Items[Line].TierText);
 	}
+	case ELoadoutV2Mode::CosmeticChoices:
+		return CosmeticChoices.IsValidIndex(Line) ? CosmeticChoices[Line].Name : FText::GetEmpty();
 	case ELoadoutV2Mode::List:
 	default:
 		if (const FLoadoutV2InventoryRow *Row = GetInventoryRow(Line))
@@ -1134,6 +1158,10 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 			// As the Equipment list: the tier is a badge when the table has one, else its letter after the name.
 			return !Row->bHasTier || WoRIcons::GetTierBadge(Row->Tier) ? Row->Name
 																	  : FText::Format(LOCTEXT("InventoryNameTier", "{0}  {1}"), Row->Name, WoRGameNames::GetTierLetter(Row->Tier));
+		}
+		if (Tab == ELoadoutV2Tab::Cosmetics)
+		{
+			return CosmeticRows.IsValidIndex(Line) ? CosmeticRows[Line].Name : FText::GetEmpty();
 		}
 		if (Tab == ELoadoutV2Tab::Apparel)
 		{
@@ -1246,11 +1274,17 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 			return FText::GetEmpty();
 		}
 		return Items[Line].Refusal.IsEmpty() ? Items[Line].Line : Items[Line].Refusal;
+	case ELoadoutV2Mode::CosmeticChoices:
+		return FText::GetEmpty(); // the worn one is tagged (GetLineTag)
 	case ELoadoutV2Mode::List:
 	default:
 		if (Tab == ELoadoutV2Tab::Inventory)
 		{
 			return FText::GetEmpty(); // the name says it all ("Adapter Ring x5"); the box has the rest
+		}
+		if (Tab == ELoadoutV2Tab::Cosmetics)
+		{
+			return CosmeticRows.IsValidIndex(Line) ? CosmeticRows[Line].Shown : FText::GetEmpty();
 		}
 		if (Tab == ELoadoutV2Tab::Apparel)
 		{
@@ -1369,6 +1403,8 @@ FText ULoadoutV2ScreenWidget::GetLineTag(int32 Line) const
 			return FText::GetEmpty();
 		}
 		return Items[Line].bEquipped ? LOCTEXT("EquippedTag", "EQUIPPED") : Line == PickedSocket ? LOCTEXT("PickedTag", "PICKED") : FText::GetEmpty();
+	case ELoadoutV2Mode::CosmeticChoices:
+		return CosmeticChoices.IsValidIndex(Line) && CosmeticChoices[Line].bPicked ? LOCTEXT("EquippedTag", "EQUIPPED") : FText::GetEmpty();
 	case ELoadoutV2Mode::List:
 	{
 		const FLoadoutV2Entry *Entry = GetRowEntry(Line);
@@ -1497,6 +1533,10 @@ FText ULoadoutV2ScreenWidget::GetTitle() const
 		const FLoadoutScreenRow *Row = GetFocusedApparelRow();
 		return Row && Row->Kind == ELoadoutScreenRowKind::Apparel ? FText::Format(LOCTEXT("TitleEdit", "Edit · {0}"), Row->Name) : LOCTEXT("TitleAddApparel", "Add apparel");
 	}
+	if (Mode == ELoadoutV2Mode::CosmeticChoices)
+	{
+		return CosmeticRows.IsValidIndex(ListSelected) ? FText::Format(LOCTEXT("TitleCosmetic", "{0} look"), CosmeticRows[ListSelected].Name) : FText::GetEmpty();
+	}
 	const FText Window = bEditing ? FText::Format(LOCTEXT("TitleEdit", "Edit · {0}"), EditEntry.Name) : LOCTEXT("TitleAdd", "Add equipment");
 	if (Mode == ELoadoutV2Mode::WindowItems || Mode == ELoadoutV2Mode::WindowAsk)
 	{
@@ -1575,9 +1615,15 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 	case ELoadoutV2Mode::ApparelItems:
 		return Items.IsValidIndex(Selected) && Items[Selected].bEquipped ? LOCTEXT("HintsApparelEquipped", "{Confirm}  Remove        {Back}  Back")
 																		 : LOCTEXT("HintsApparelItems", "{Confirm}  Pick        {Back}  Back");
+	case ELoadoutV2Mode::CosmeticChoices:
+		return LOCTEXT("HintsCosmeticChoices", "{Confirm}  Wear        {Back}  Back");
 	case ELoadoutV2Mode::List:
 	default:
 	{
+		if (Tab == ELoadoutV2Tab::Cosmetics)
+		{
+			return LOCTEXT("HintsCosmetics", "{Confirm}  Change look        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
+		}
 		if (IsOnAddFrame() || (Tab == ELoadoutV2Tab::Apparel && Selected >= GetWornApparelCount()))
 		{
 			return LOCTEXT("HintsFrame", "{Confirm}  Equip        {Second}  Options        {SubTabs}  Character        {Back}  Back");
@@ -1635,7 +1681,7 @@ void ULoadoutV2ScreenWidget::RefreshView()
 	// OBSOLETE (D-249; delete after Crown's PIE pass): ELoadoutV2Tab::Inventory (B-531's list), RefreshInventory,
 	// WearFromInventory, IsOnInventoryList: the Inventory chip is the Inventory page now.
 	SetChips(TabChips, BuildTabChips(),
-			 !bLoadoutOpen ? LoadoutV2Chip_Inventory : Tab == ELoadoutV2Tab::Apparel ? LoadoutV2Chip_Apparel : Tab == ELoadoutV2Tab::Skills ? LoadoutV2Chip_Skills : LoadoutV2Chip_Weapons,
+			 !bLoadoutOpen ? LoadoutV2Chip_Inventory : Tab == ELoadoutV2Tab::Cosmetics ? LoadoutV2Chip_Cosmetics : Tab == ELoadoutV2Tab::Apparel ? LoadoutV2Chip_Apparel : Tab == ELoadoutV2Tab::Skills ? LoadoutV2Chip_Skills : LoadoutV2Chip_Weapons,
 			 HoveredTabChip);
 	SetShown(LoadoutNameText, bLoadoutOpen);
 	// The Gear / Pouch selector: the lit word bright and underlined; the plate lit while the keys are on it.
@@ -2105,6 +2151,20 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 			BoxText.Add({FText::Format(LOCTEXT("BoxSlotLine", "{0}:  {1}"), GetSlotName(Slots[Index]), GetSlotValue(Slots[Index])), bLit});
 		}
 	}
+	else if (Tab == ELoadoutV2Tab::Cosmetics && !bPieceBox)
+	{
+		// B-626c: the lit element's look, and that one look covers all three places.
+		const int32 RowLine = Mode == ELoadoutV2Mode::CosmeticChoices ? ListSelected : Selected;
+		if (CosmeticRows.IsValidIndex(RowLine))
+		{
+			const FLoadoutCosmeticRow &Row = CosmeticRows[RowLine];
+			BoxTitle = Row.Name;
+			const FText Look = Mode == ELoadoutV2Mode::CosmeticChoices && CosmeticChoices.IsValidIndex(Selected) ? CosmeticChoices[Selected].Name : Row.Shown;
+			BoxText.Add({FText::Format(LOCTEXT("BoxCosmeticLook", "Look   {0}"), Look), true});
+			BoxText.Add({LOCTEXT("BoxCosmeticPlaces", "Shown on the weapon (weapon crystal), the body (Innate, Evolution) and the hand (adapter)"), false, {}, false, EItemTier::F_Tier, true});
+			BoxText.Add({FText::Format(LOCTEXT("BoxCosmeticOwned", "Owned looks   {0}"), FText::AsNumber(Row.OwnedCount)), false});
+		}
+	}
 	else if (Tab == ELoadoutV2Tab::Apparel && !bPieceBox)
 	{
 		// B-440f: the focused piece (in the list of pieces: the lit one), or the Add apparel frame.
@@ -2497,7 +2557,8 @@ void ULoadoutV2ScreenWidget::PressEquipOn()
 		return;
 	}
 	const FInventoryScreenTile Tile = InvPage.Tiles[InvSelected];
-	ShowPage(Tile.Kind == EInventoryScreenKind::Apparel ? PAGE_COUNT - 1 : EQUIPMENT_PAGE); // apparel: the Apparel page, the last
+	constexpr int32 APPAREL_PAGE = EQUIPMENT_PAGE + static_cast<int32>(ELoadoutV2Tab::Apparel) - static_cast<int32>(ELoadoutV2Tab::Weapons);
+	ShowPage(Tile.Kind == EInventoryScreenKind::Apparel ? APPAREL_PAGE : EQUIPMENT_PAGE);
 	PendingEquipGear = Tile.Row.GearID; // lit when a slot's grid opens (weapons and adapters; the rest has no id here)
 	Message = FText::Format(LOCTEXT("EquipOnPick", "Pick where the {0} goes: an entry, then its slot."), Tile.Name);
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] Equip on: %s (%s)"), *Tile.Name.ToString(), *PendingEquipGear.ToString());
@@ -3662,18 +3723,9 @@ void ULoadoutV2ScreenWidget::ClickTabChip(int32 Chip)
 	{
 		return;
 	}
-	if (Chip >= LoadoutV2Chip_Inventory && Chip <= LoadoutV2Chip_Apparel)
+	if (Chip >= LoadoutV2Chip_Inventory && Chip <= LoadoutV2Chip_Cosmetics && Chip != GetPageIndex())
 	{
-		// B-598c: the chips are the pages in order, Inventory first.
-		if (Chip != GetPageIndex())
-		{
-			ShowPage(Chip);
-		}
-	}
-	else if (Chip == LoadoutV2Chip_Cosmetics)
-	{
-		Message = LOCTEXT("ChipNotYet", "That tab comes later.");
-		RefreshView();
+		ShowPage(Chip); // B-598c: the chips are the pages in order, Inventory first
 	}
 }
 
@@ -3954,7 +4006,7 @@ void ULoadoutV2ScreenWidget::SwitchTab(int32 Delta)
 	{
 		return;
 	}
-	// B-598c: the pages, Inventory | Equipment | Skills | Apparel, in a ring (Cosmetics later).
+	// B-598c: the pages, Inventory | Equipment | Skills | Apparel | Cosmetics, in a ring.
 	ShowPage(((GetPageIndex() +(Delta < 0 ? -1 : 1)) % PAGE_COUNT + PAGE_COUNT) % PAGE_COUNT);
 }
 
@@ -4016,6 +4068,9 @@ void ULoadoutV2ScreenWidget::PressA()
 	case ELoadoutV2Mode::ApparelItems:
 		PickApparel();
 		return;
+	case ELoadoutV2Mode::CosmeticChoices:
+		PickCosmetic();
+		return;
 	case ELoadoutV2Mode::SkillRows:
 		if (!SkillRows.IsValidIndex(Selected))
 		{
@@ -4054,6 +4109,10 @@ void ULoadoutV2ScreenWidget::PressA()
 		else if (Tab == ELoadoutV2Tab::Apparel)
 		{
 			OpenApparelItems();
+		}
+		else if (Tab == ELoadoutV2Tab::Cosmetics)
+		{
+			OpenCosmeticChoices();
 		}
 		else if (IsOnAddFrame())
 		{
@@ -4284,6 +4343,11 @@ bool ULoadoutV2ScreenWidget::NativeOnHandleBackAction()
 		Mode = ELoadoutV2Mode::List;
 		Selected = ListSelected;
 		Items.Reset();
+		RefreshData();
+		return true;
+	case ELoadoutV2Mode::CosmeticChoices:
+		Mode = ELoadoutV2Mode::List;
+		Selected = ListSelected;
 		RefreshData();
 		return true;
 	case ELoadoutV2Mode::Saved:
@@ -4619,6 +4683,51 @@ void ULoadoutV2ScreenWidget::PickApparel()
 		Selected = ListSelected; // RefreshData keeps it in range (a taken-off piece's line is gone)
 		Items.Reset();
 	}
+	RefreshData();
+}
+
+// ==================== COSMETICS (B-626c) ====================
+
+void ULoadoutV2ScreenWidget::OpenCosmeticChoices()
+{
+	if (!CosmeticRows.IsValidIndex(Selected))
+	{
+		return;
+	}
+	ListSelected = Selected;
+	Mode = ELoadoutV2Mode::CosmeticChoices;
+	Message = FText::GetEmpty();
+	RefreshData();
+	// The worn one lit; Default alone says how to get more.
+	Selected = FMath::Max(0, CosmeticChoices.IndexOfByPredicate([](const FLoadoutCosmeticChoice &Choice) { return Choice.bPicked; }));
+	if (CosmeticChoices.Num() == 1)
+	{
+		Message = LOCTEXT("NoCosmeticLooks", "No other look for this element yet: looks come as items.");
+	}
+	RefreshView();
+}
+
+void ULoadoutV2ScreenWidget::PickCosmetic()
+{
+	UPoolSubsystem *Pool = WoRLoadoutCosmetics::FindPool(GetWorld());
+	if (!Pool || !CosmeticChoices.IsValidIndex(Selected) || !CosmeticRows.IsValidIndex(ListSelected) || !Members.IsValidIndex(MemberIndex))
+	{
+		return;
+	}
+	const FLoadoutCosmeticRow Row = CosmeticRows[ListSelected]; // copies: RefreshData rebuilds both
+	const FLoadoutCosmeticChoice Choice = CosmeticChoices[Selected];
+	if (WoRLoadoutCosmetics::PickChoice(*Pool, Members[MemberIndex].Key, Row.LookKey, Choice))
+	{
+		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: %s look %s"), *Members[MemberIndex].Name.ToString(), *Row.Name.ToString(), *Choice.Name.ToString());
+		Message = FText::Format(LOCTEXT("CosmeticWorn", "{0} wears {1} for {2}: weapon, body and hand."), Members[MemberIndex].Name, Choice.Name, Row.Name);
+		Mode = ELoadoutV2Mode::List;
+		Selected = ListSelected;
+	}
+	else
+	{
+		Message = LOCTEXT("CosmeticRefused", "That look can't be worn (not owned).");
+	}
+	PlayCue(Mode == ELoadoutV2Mode::List ? EWoRMenuCue::Confirm : EWoRMenuCue::Refused);
 	RefreshData();
 }
 

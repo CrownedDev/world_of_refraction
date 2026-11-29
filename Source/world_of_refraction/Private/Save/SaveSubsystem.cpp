@@ -1714,6 +1714,14 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 	};
 	SaveSkills(Pool.GetCharacterSkills(), Saved.CharacterSkills); // B-316b
 	SaveSkills(Pool.GetRunStartSkills(), Saved.RunStartSkills); // B-523
+	Saved.OwnedInfusionLooks = Pool.GetOwnedInfusionLookPaths(); // B-626c
+	for (const TPair<FName, FPoolLookPicks> &Character : Pool.GetAllInfusionLookPicks())
+	{
+		for (const TPair<FName, FSoftObjectPath> &Pick : Character.Value.Picks)
+		{
+			Saved.InfusionLookPicks.Add({Character.Key, Pick.Key, Pick.Value});
+		}
+	}
 	return Saved;
 }
 
@@ -2192,6 +2200,15 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 	};
 	Pool.RestoreRunStartSkills(RestoreSkills(Saved.RunStartSkills)); // B-523: before the skills, whose listeners may read it
 	Pool.RestoreCharacterSkills(RestoreSkills(Saved.CharacterSkills));
+	TMap<FName, FPoolLookPicks> LookPicks; // B-626c: a pick whose look isn't owned is dropped
+	for (const FSavedInfusionLookPick &Pick : Saved.InfusionLookPicks)
+	{
+		if (Saved.OwnedInfusionLooks.Contains(Pick.Look))
+		{
+			LookPicks.FindOrAdd(Pick.Character).Picks.Add(Pick.LookKey, Pick.Look);
+		}
+	}
+	Pool.RestoreInfusionLooks(Saved.OwnedInfusionLooks, LookPicks);
 	if (Restored > 0)
 	{
 		Pool.MarkPopulated();

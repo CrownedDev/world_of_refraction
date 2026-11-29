@@ -604,6 +604,8 @@ void UPoolSubsystem::ResetStore()
     ClassDefaultKits.Reset(); // B-511
     CharacterSkills.Reset();
     RunStartSkills.Reset(); // B-523
+    OwnedInfusionLooks.Reset(); // B-626c: a new game starts with no cosmetic looks
+    InfusionLookPicks.Reset();
     Clashes.Reset();
     Pouches.Reset();
     BankedItemCharacters.Reset();

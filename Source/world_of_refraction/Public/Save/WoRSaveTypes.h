@@ -803,6 +803,22 @@ struct WORLD_OF_REFRACTION_API FSavedClassDefaultKit
 	TArray<FGuid> Apparel;
 };
 
+/** B-626c: one character's picked infusion look for one look key (an element, or Ice). */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FSavedInfusionLookPick
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName Character;
+
+	UPROPERTY()
+	FName LookKey;
+
+	UPROPERTY()
+	FSoftObjectPath Look;
+};
+
 /** UPoolSubsystem's owned items. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedPool
@@ -875,6 +891,14 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	 *  hub list kept aside while a run uses its run list (UPoolSubsystem::GetRunStartSkills). */
 	UPROPERTY()
 	TArray<FSavedCharacterSkills> RunStartSkills;
+
+	/** B-626c (no version bump: a save without them owns no look and picks none): the owned infusion looks. */
+	UPROPERTY()
+	TArray<FSoftObjectPath> OwnedInfusionLooks;
+
+	/** B-626c: each character's picked look per look key. */
+	UPROPERTY()
+	TArray<FSavedInfusionLookPick> InfusionLookPicks;
 
 	int32 Num() const
 	{

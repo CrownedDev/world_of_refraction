@@ -99,7 +99,8 @@ void FLoadoutV2ScreenSpec::Define()
 		Screen->ClickTabChip(LoadoutV2Chip_Weapons);
 		TestTrue(TEXT("the Weapons chip"), Screen->GetTab() == ELoadoutV2Tab::Weapons);
 		Screen->ClickTabChip(LoadoutV2Chip_Cosmetics);
-		TestTrue(TEXT("Cosmetics is not built either"), Screen->GetTab() == ELoadoutV2Tab::Weapons);
+		TestTrue(TEXT("the Cosmetics chip (B-626c)"), Screen->GetTab() == ELoadoutV2Tab::Cosmetics);
+		Screen->ClickTabChip(LoadoutV2Chip_Weapons);
 		Screen->ClickTabChip(LoadoutV2Chip_Inventory);
 		TestTrue(TEXT("the Inventory chip: the Inventory page (B-598c)"), Screen->IsOnInventoryPage() && Screen->GetPageIndex() == ULoadoutV2ScreenWidget::INVENTORY_PAGE);
 		Screen->PressA();

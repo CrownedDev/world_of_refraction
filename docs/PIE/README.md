@@ -104,6 +104,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-634](B-634.md) | `feature/B-634-test-set` (built 2026-11-25) | The current test set: `wor.Debug.TestSet`, the shops' slices, Garrick's three infusion sources (9 checks) | Pending |
 | [B-635](B-635.md) | `feature/B-635-party-profile` (built 2026-11-25) | The Party screen's A opens the member's Profile (the sheet in three columns, where a stat comes from) (13 checks) | Pending |
 | [B-636](B-636.md) | `feature/B-636-element-colours` (built 2026-11-25) | Element colours to Crown's set: yellow Earth, orange Lightning, jade Wind (6 checks) | Pending |
+| [B-626c](B-626c.md) | `feature/B-626c-infusion-looks` (built 2026-11-29) | Infusion looks as data: the Cosmetics tab picks a look per element, the fight shows it on the weapon, body or hand (8 checks) | Pending |
 | [B-624c](B-624c.md) | `fix/B-624c-ritual-bugs` (built 2026-11-25) | Ritual: the delay counts the caster's own turns; the strike plays right after the caster's own action; crystal-sourced arms cost no EP (4 checks) | Pending |
 | [B-567b](B-567b.md) | `refactor/B-567b-kit-limits-merged` (in dev, built 2026-11-17) | An enemy's limits merged to five (most gear, kinds); re-author `DA_Enemy_Generic`'s kit (editor step 1) | Pending |
 | [B-567c](B-567c.md) | `refactor/B-567c-skills-per-piece` (in dev, built 2026-11-17) | Most skills per piece (unset: every slot), most innate (a point budget; unset: D-240's); the roll places skills piece by piece; re-author `DA_Enemy_Generic` once | Pending |
@@ -736,6 +737,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-622](B-622.md) | `feature/B-622-weapon-buff-infusion-tint` (built 2026-11-25) | With an infusion on, Rally (a weapon buff) is tinted that element; no EP, still uninfused; none on, no tint (D-275) | Replaced by B-622b |
 | [B-622b](B-622b.md) | `fix/B-622b-untint-weapon-buffs` (built 2026-11-25) | Rally (a weapon buff) has no infusion colour, with an infusion on or off (D-275) | Pending |
 | [B-624](B-624.md) | `feature/B-624-sword-ritual-infusion` (built 2026-11-25) | A sword ritual armed with an infusion glows that colour and strikes infused, even with infusion turned off before it fires; EP paid once, at the arm (D-276) | Pending |
+| [B-626](B-626.md) | `feature/B-626-infusion-looks-by-source` (built 2026-11-25) | A weapon gem glows on the weapon, a ring burns on its finger, an innate or evolution infusion wraps the body; stacked sources show together (after the art is set) | Pending |
 | [B-613](B-613.md) | `feature/B-613-sticky-infusion` (built 2026-11-25) | Infusion stays on for your next actions in a fight, until you turn it off | Pending |
 | [B-620](B-620.md) | `feature/B-620-weapon-buffs-no-infusion` (built 2026-11-25, on B-613) | A weapon buff or debuff offers no infusion, and using one keeps the infusion on; spells unchanged | Pending |
 | [B-623](B-623.md) | `feature/B-623-debug-max-resources` (built 2026-11-25) | `wor.Debug.MaxResources`: 9999 of every currency, saved; run Prisms clear at a trial start, so type it again inside a trial | Pending |
