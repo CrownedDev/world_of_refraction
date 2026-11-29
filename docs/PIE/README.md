@@ -104,6 +104,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-634](B-634.md) | `feature/B-634-test-set` (built 2026-11-25) | The current test set: `wor.Debug.TestSet`, the shops' slices, Garrick's three infusion sources (9 checks) | Pending |
 | [B-635](B-635.md) | `feature/B-635-party-profile` (built 2026-11-25) | The Party screen's A opens the member's Profile (the sheet in three columns, where a stat comes from) (13 checks) | Pending |
 | [B-636](B-636.md) | `feature/B-636-element-colours` (built 2026-11-25) | Element colours to Crown's set: yellow Earth, orange Lightning, jade Wind (6 checks) | Pending |
+| [B-638](B-638.md) | `feature/B-638-cosmetics-per-place` (built 2026-11-29) | Cosmetics per place: the Weapon / Adapter / Evolution selector, each place lists its source's elements and keeps its own pick; old picks fill all three | Pending |
 | [B-626c](B-626c.md) | `feature/B-626c-infusion-looks` (built 2026-11-29) | Infusion looks as data: the Cosmetics tab picks a look per element, the fight shows it on the weapon, body or hand (8 checks) | Pending |
 | [B-624c](B-624c.md) | `fix/B-624c-ritual-bugs` (built 2026-11-25) | Ritual: the delay counts the caster's own turns; the strike plays right after the caster's own action; crystal-sourced arms cost no EP (4 checks) | Pending |
 | [B-567b](B-567b.md) | `refactor/B-567b-kit-limits-merged` (in dev, built 2026-11-17) | An enemy's limits merged to five (most gear, kinds); re-author `DA_Enemy_Generic`'s kit (editor step 1) | Pending |
