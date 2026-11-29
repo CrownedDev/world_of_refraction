@@ -30,6 +30,41 @@ namespace
 		Attached.Crystal = FCrystalAttachment(Id, ItemIdentity::GetMaxDurability(Id));
 		return Attached;
 	}
+
+	/** The Generic's four pieces as wor.Debug.TestSet leaves them: every piece at the set's tier, the crystals and the stone from the list. */
+	struct FTestSetGenericKit
+	{
+		UEvolutionItemData *Gale = nullptr;
+		FEvolutionInventoryEntry Evolution;
+		FWeaponInventoryEntry Weapon;
+		FWeaponInventoryEntry OffHand;
+		FRingInventoryEntry Adapter;
+	};
+
+	bool MakeGenericKit(const UWoRTestSet &Set, FTestSetGenericKit &Kit)
+	{
+		Kit.Gale = Cast<UEvolutionItemData>(WoRTestSet::FindAsset(UEvolutionItemData::StaticClass(), Set.GenericEvolution));
+		UWeaponData *Sword = Cast<UWeaponData>(WoRTestSet::FindAsset(UWeaponData::StaticClass(), Set.GenericWeapon));
+		UWeaponData *Shield = Cast<UWeaponData>(WoRTestSet::FindAsset(UWeaponData::StaticClass(), Set.GenericOffHand));
+		URingData *Ring = Cast<URingData>(WoRTestSet::FindAsset(URingData::StaticClass(), Set.GenericAdapter));
+		if (!Kit.Gale || !Sword || !Shield || !Ring)
+		{
+			return false;
+		}
+		Kit.Evolution = FEvolutionInventoryEntry(Kit.Gale);
+		Kit.Evolution.Tier = Set.GearTier;
+		Kit.Weapon = FWeaponInventoryEntry::CreateFromWeapon(Sword);
+		Kit.Weapon.Tier = Set.GearTier;
+		Kit.Weapon.AttachedItem = TestSetCrystal(Set.GenericWeaponCrystal);
+		Kit.Weapon.StoneSocket.Kind = EAttachedItemKind::AugmentStone;
+		Kit.Weapon.StoneSocket.Crystal = FCrystalAttachment(Set.GenericWeaponStone, 0);
+		Kit.OffHand = FWeaponInventoryEntry::CreateFromWeapon(Shield);
+		Kit.OffHand.Tier = Set.GearTier;
+		Kit.Adapter = FRingInventoryEntry::CreateFromRing(Ring);
+		Kit.Adapter.Tier = Set.GearTier;
+		Kit.Adapter.AttachedItem = TestSetCrystal(Set.GenericAdapterCrystal);
+		return true;
+	}
 }
 
 BEGIN_DEFINE_SPEC(FTestSetSpec, "WoR.Debug.TestSet", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -48,27 +83,17 @@ void FTestSetSpec::Define()
 	It("dresses a Generic in three sources of three elements: the evolution primary, sword and shield, the adapter", [this]()
 	{
 		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
-		UEvolutionItemData *Gale = Cast<UEvolutionItemData>(WoRTestSet::FindAsset(UEvolutionItemData::StaticClass(), Set.GenericEvolution));
-		UWeaponData *Sword = Cast<UWeaponData>(WoRTestSet::FindAsset(UWeaponData::StaticClass(), Set.GenericWeapon));
-		UWeaponData *Shield = Cast<UWeaponData>(WoRTestSet::FindAsset(UWeaponData::StaticClass(), Set.GenericOffHand));
-		URingData *Ring = Cast<URingData>(WoRTestSet::FindAsset(URingData::StaticClass(), Set.GenericAdapter));
-		if (!TestTrue(TEXT("the Generic's four pieces found"), Gale && Sword && Shield && Ring))
+		FTestSetGenericKit Kit;
+		if (!TestTrue(TEXT("the Generic's four pieces found"), MakeGenericKit(Set, Kit)))
 		{
 			return;
 		}
-		// As wor.Debug.TestSet leaves them: every piece at the set's tier (S), the crystals and the stone from the list.
-		FEvolutionInventoryEntry Evolution(Gale);
-		Evolution.Tier = Set.GearTier;
-		FWeaponInventoryEntry Weapon = FWeaponInventoryEntry::CreateFromWeapon(Sword);
-		Weapon.Tier = Set.GearTier;
-		Weapon.AttachedItem = TestSetCrystal(Set.GenericWeaponCrystal);
-		Weapon.StoneSocket.Kind = EAttachedItemKind::AugmentStone;
-		Weapon.StoneSocket.Crystal = FCrystalAttachment(Set.GenericWeaponStone, 0);
-		FWeaponInventoryEntry OffHand = FWeaponInventoryEntry::CreateFromWeapon(Shield);
-		OffHand.Tier = Set.GearTier;
-		FRingInventoryEntry Adapter = FRingInventoryEntry::CreateFromRing(Ring);
-		Adapter.Tier = Set.GearTier;
-		Adapter.AttachedItem = TestSetCrystal(Set.GenericAdapterCrystal);
+		UEvolutionItemData *Gale = Kit.Gale;
+		UWeaponData *Sword = Kit.Weapon.Weapon;
+		const FEvolutionInventoryEntry &Evolution = Kit.Evolution;
+		const FWeaponInventoryEntry &Weapon = Kit.Weapon;
+		const FWeaponInventoryEntry &OffHand = Kit.OffHand;
+		const FRingInventoryEntry &Adapter = Kit.Adapter;
 		TestEqual(TEXT("the set's gear tier is S (Crown)"), Set.GearTier, EItemTier::S_Tier);
 
 		const TSet<ESpellElement> Elements = {Gale->GetAssociatedElement(), CrystalTypeHelpers::GetElement(Set.GenericWeaponCrystal.Type),
@@ -105,6 +130,33 @@ void FTestSetSpec::Define()
 
 		FCombatLoadout Empty;
 		TestTrue(TEXT("an empty loadout takes it too"), WoRTestSet::WearGenericKit(Empty, Evolution, Weapon, OffHand, Adapter, Refusal));
+	});
+
+	It("B-640b (D-280): the applied set breaks no tier cap (its S crystals are all in sockets)", [this]()
+	{
+		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
+		FTestSetGenericKit Kit;
+		if (!TestTrue(TEXT("the Generic's four pieces found"), MakeGenericKit(Set, Kit)))
+		{
+			return;
+		}
+		FCombatLoadout Loadout;
+		FText Refusal;
+		if (!TestTrue(FString::Printf(TEXT("the kit goes on (%s)"), *Refusal.ToString()),
+					  WoRTestSet::WearGenericKit(Loadout, Kit.Evolution, Kit.Weapon, Kit.OffHand, Kit.Adapter, Refusal)))
+		{
+			return;
+		}
+		FLoadoutRuleContext Generic;
+		Generic.CharacterClass = ECharacterClass::Generic;
+		for (const FInvalidSlotFinding &Finding : FLoadoutRules::CollectFindings(Loadout, Generic))
+		{
+			if (Finding.SlotType == ELoadoutSlotType::EquippedSTierCrystal || Finding.SlotType == ELoadoutSlotType::UtilityCrystalTierCap)
+			{
+				AddError(FString::Printf(TEXT("a tier cap is broken: %s"), *Finding.Reason));
+			}
+		}
+		TestEqual(TEXT("no S gem used as an item"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
 	});
 
 	It("stocks each home shop with its slice", [this]()

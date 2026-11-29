@@ -67,8 +67,8 @@ namespace LoadoutConstants
     // Evolution
     constexpr int32 MAX_EVOLUTION_SPELLS = 6;
 
-    // B-354 (D-143, Q-354): the one crystal tier cap left: at most this many S-tier crystals equipped in a battle
-    // loadout (attached to its gear, or a gem in its item slots). Owned, carried and stored crystals have no cap.
+    // B-354 (D-143, Q-354), D-280: the one crystal tier cap left: at most this many S-tier gems used as items (a battle
+    // loadout's item slots). Crystals in weapon, adapter and evolution sockets, and owned, carried and stored ones, have no cap.
     constexpr int32 MAX_EQUIPPED_S_TIER_CRYSTALS = 1;
 
     // OBSOLETE (B-354, D-143 retires D-072's bands): utility crystal tier caps per character, crystals carried in
