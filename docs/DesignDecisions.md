@@ -1605,6 +1605,18 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
 
+### D-277 — The infusion look scales with the wearer's stats
+**Status:** DECIDED (Crown, 2026-11-29) · **Raised:** 2026-11-29 (Crown, brain session) · **Blocks:** B-637
+**Answer (Crown):** four dials on every infusion effect, pillar first, then a smaller sub-stat layer:
+- **Colour richness: Body.** Low Body is a weak, washed-out flame; high Body a deep, rich blaze. Stays inside the element's deep/core shades and never drops below half strength, so it never turns grey or white (Light keeps white).
+- **Intensity: Spell Damage.** Dim to bright.
+- **Size: Spirit,** plus Max EP above what Spirit gives (gear that raises EP grows the aura).
+- **Speed: Mind,** plus Spell Speed.
+- **Each dial is capped** so a maxed character stays readable and in the frame budget (D-068).
+- **No crystal tier input** (Crown: over-engineering); the infusion level (L1/L2) already changes the look.
+**Reference:** Lineage II and Black Desert's enchant glow grows with the gear's power and is widely liked; DBZ's aura grows with power.
+
+---
 ### D-277 — An infusion's look depends on its source
 **Status:** ANSWERED (Crown, 2026-11-25) · **Raised:** 2026-11-25 (Crown, after the ritual infusion test) · **Blocks:** B-626
 **Crown:** "there should be three types of in fusions weapon / ring / innate/ evolution which because we stack sources the infusion would come from each one / im thinking weapon should be like this which we have a range of them in the mapping / ring infusion should be like hitman reborn which we should tie each rick to a finger so lets say we have sns in slot one then we have a ring in second that would cound as the first ring which goes on the index finger / then we have innate/evolution which would be like the first image i provided [a character aura: red cracks on the ground and lightning around the body] / then there will be a lock i. if infusing a weapon with weapon crystal it uses the weapon infusion if it uses innate character infsuion if its a ring ring infusion and when they stack each one is activated". Then: "5 yes" (a buff, debuff or ritual charge's tint follows the source too) / "for rings we will have default element flamees" / "weapon we should have defaults too" / "actually i think we should make them all customiseable but restricte them to their relevant places i.e weapon ring and evolution/innate is more dynamic".
@@ -2166,7 +2178,8 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 
 ### D-233 — Every screen works with the mouse as well as keys and a pad
 **Status:** ANSWERED (Crown, 2026-11-16); a standing rule · **Raised:** 2026-11-16 · **Blocks:** nothing
-**Answer (Crown):** "we should allow mouse clicks; it's a PC and console game". Every menu and screen can be used with the mouse (hover lights a row, a click picks it, the wheel scrolls a list), as well as the keyboard and a gamepad. A new screen ships with all three; existing screens that are keys-only (the title and the new-game screen first) get the mouse added. **Crown, same day, on the remaining keys-only screens: "we should allow the mouse"**: the rest are done in order (the Equipment screen's wheel first).
+**Answer (Crown):** "we should allow mouse clicks; it's a PC and console game". Every menu and screen can be used with the mouse (hover lights a row, a click picks it, the wheel scrolls a list), as well as the keyboard and a gamepad. A new screen ships with all three; existing screens that are keys-only (the title and the new-game screen first) get the mouse added.
+ **Crown, same day, on the remaining keys-only screens: "we should allow the mouse"**: the rest are done in order (the Equipment screen's wheel first).
 **Built (B-538, in dev, 2026-11-16):** the title and the new-game screen (hover, click through the confirm path, the cursor shows). Every other screen and what the mouse does there: `InputMap.md`, "Screens and how they are reached", the Mouse column.
 **Built (B-553, in dev, 2026-11-17):** the rest of the screens: the Equipment wheel, the Recruit and Join request cards, hover on the Character sheet, the Gate and Play together; Credits, the Rest spot and the battle HUD needed nothing for the mouse. Every player screen now takes the mouse (`InputMap.md` screens table). Left open: the Rest spot's old panel has no Back key and nothing focused for the keys and pad, and the battle HUD's gamepad inside a submenu (Q-391).
 
