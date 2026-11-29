@@ -7,6 +7,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Blueprint/UserWidget.h"
+#include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Actions/ActionStatModifiers.h"
 #include "UI/Menus/CharacterSheetModel.h"
@@ -29,6 +30,7 @@ namespace
 	constexpr int32 SHEET_TEST_CURSES = 4;
 	constexpr int32 SHEET_TEST_ELEMENT_LINE = 4; // past the three scope lines
 	constexpr float SHEET_TEST_WEAKNESS = -0.25f;
+	constexpr float SHEET_TEST_PERCENT = 100.0f;
 }
 
 BEGIN_DEFINE_SPEC(FCharacterSheetSpec, "WoR.UI.CharacterSheet", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -197,6 +199,55 @@ void FCharacterSheetSpec::Define()
 		FCharacterSheetPage Refused;
 		Refused.Refusal = FText::FromString(TEXT("Not here."));
 		TestEqual(TEXT("a refused page has no groups"), WoRCharacterSheet::BuildGroups(Refused).Num(), 0);
+	});
+
+	It("B-641 (Q-641): a change of gear lists only the lines it moves, before → after with the difference, better or worse", [this]()
+	{
+		const auto Stat = [](const TCHAR *Label, float Number, bool bMultiplier)
+		{
+			FCharacterSheetStat Out;
+			Out.Label = FText::FromString(Label);
+			Out.Number = Number;
+			Out.bMultiplier = bMultiplier;
+			Out.Value = bMultiplier ? WoRCharacterSheet::FormatMultiplier(Number) : WoRCharacterSheet::FormatPercent(Number, false);
+			return Out;
+		};
+		FCharacterSheetPillar Before;
+		Before.Stats = {Stat(TEXT("Spell Damage"), 1.2f, true), Stat(TEXT("Defence"), 0.1f, false), Stat(TEXT("Luck"), 1.0f, true)};
+		FCharacterSheetPillar After;
+		After.Stats = {Stat(TEXT("Spell Damage"), 1.32f, true), Stat(TEXT("Defence"), 0.07f, false), Stat(TEXT("Luck"), 1.001f, true)};
+		const auto Line = [](const TCHAR *Label, float Fraction) { return FCharacterSheetResistance{FText::FromString(Label), Fraction}; };
+		const TArray<FCharacterSheetResistance> LinesBefore = {Line(TEXT("All"), 0.1f), Line(TEXT("Physical"), 0.0f), Line(TEXT("Spell"), 0.0f), Line(TEXT("Fire"), 0.0f)};
+		const TArray<FCharacterSheetResistance> LinesAfter = {Line(TEXT("All"), 0.07f), Line(TEXT("Physical"), 0.0f), Line(TEXT("Spell"), 0.0f), Line(TEXT("Fire"), 0.15f)};
+		const TArray<FCharacterSheetChange> Changes = WoRCharacterSheet::CompareSheets({Before}, {After}, LinesBefore, LinesAfter);
+		// Spell Damage up, Defence down, Fire up; Luck's move doesn't show; All is Defence, not listed twice.
+		if (!TestEqual(TEXT("three lines changed"), Changes.Num(), 3))
+		{
+			return;
+		}
+		TestTrue(TEXT("before, after and the difference"), Changes[0].Text.ToString().Contains(TEXT("1.20")) && Changes[0].Text.ToString().Contains(TEXT("1.32")) &&
+															  Changes[0].Text.ToString().Contains(TEXT("+0.12")));
+		TestTrue(TEXT("more spell damage is better"), Changes[0].bBetter);
+		TestTrue(TEXT("a percent's difference"), Changes[1].Text.ToString().Contains(TEXT("10%")) && Changes[1].Text.ToString().Contains(TEXT("-3%")));
+		TestFalse(TEXT("less Defence is worse"), Changes[1].bBetter);
+		TestTrue(TEXT("a resistance line"), Changes[2].Label.ToString().Contains(TEXT("Fire")) && Changes[2].Text.ToString().Contains(TEXT("+15%")) && Changes[2].bBetter);
+		TestEqual(TEXT("nothing changed, nothing listed"), WoRCharacterSheet::CompareSheets({Before}, {Before}, LinesBefore, LinesBefore).Num(), 0);
+	});
+
+	It("B-641 (Q-641): a Refractor's innate element lists the resistances its row gives, and only those", [this]()
+	{
+		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+		Data->CharacterClass = ECharacterClass::Caster;
+		Data->InnateElement = ESpellElement::Fire;
+		const TArray<FCharacterSheetChange> Changes = WoRCharacterSheet::BuildInnateChanges(*Data);
+		TestFalse(TEXT("a Fire Refractor's row moves some resistance"), Changes.IsEmpty());
+		const float Fire = Data->GetElementResistance(ESpellElement::Fire);
+		const bool bFireListed = Changes.ContainsByPredicate([](const FCharacterSheetChange &Change) { return Change.Label.ToString().Contains(TEXT("Fire")); });
+		TestEqual(TEXT("Fire is listed when the row moves it"), bFireListed, FMath::RoundToInt(Fire * SHEET_TEST_PERCENT) != 0);
+		for (const FCharacterSheetChange &Change : Changes)
+		{
+			TestEqual(TEXT("green is a resistance, red a weakness"), Change.bBetter, !Change.Text.ToString().StartsWith(TEXT("-")));
+		}
 	});
 }
 

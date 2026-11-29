@@ -2,6 +2,7 @@
 
 #include "UI/Menus/CharacterSheetModel.h"
 
+#include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/EWorldPillar.h"
 #include "Character/StatLayers.h"
@@ -204,6 +205,8 @@ namespace CharacterSheetBuild
 			FCharacterSheetStat &Stat = Out.Stats.Add_GetRef({WoRGameNames::GetSubStatName(Row.Stat), bHasValue ? FormatValue(Value, Row.Unit) : LOCTEXT("NoValue", "-")});
 			if (bHasValue)
 			{
+				Stat.Number = Value;
+				Stat.bMultiplier = Row.Unit == EStatUnit::Multiplier;
 				FillStatDetails(Character, Out, Row, Value, Stat);
 			}
 		}
@@ -259,6 +262,58 @@ TArray<FCharacterSheetResistance> WoRCharacterSheet::BuildResistances(AActor *Ch
 		Lines.Add({WoRGameNames::GetElementName(Element), WoRResistance::GetElementDamageResistance(Character, Element), Element, TypeCap});
 	}
 	return Lines;
+}
+
+TArray<FCharacterSheetChange> WoRCharacterSheet::CompareSheets(const TArray<FCharacterSheetPillar> &BeforePillars, const TArray<FCharacterSheetPillar> &AfterPillars,
+															   const TArray<FCharacterSheetResistance> &BeforeLines, const TArray<FCharacterSheetResistance> &AfterLines)
+{
+	TArray<FCharacterSheetChange> Changes;
+	const FText Pattern = LOCTEXT("SheetChange", "{0} → {1} ({2})");
+	const auto Add = [&Changes, &Pattern](const FText &Label, const FText &Now, const FText &Then, const FText &Difference, float Delta)
+	{
+		if (!Now.EqualTo(Then)) // a change below what the line shows is no change
+		{
+			Changes.Add({Label, FText::Format(Pattern, Now, Then, Difference), Delta > 0.0f});
+		}
+	};
+	FNumberFormattingOptions Signed;
+	Signed.AlwaysSign = true;
+	Signed.MinimumFractionalDigits = 2;
+	Signed.MaximumFractionalDigits = 2;
+	for (int32 Pillar = 0; Pillar < FMath::Min(BeforePillars.Num(), AfterPillars.Num()); ++Pillar)
+	{
+		const TArray<FCharacterSheetStat> &Now = BeforePillars[Pillar].Stats;
+		const TArray<FCharacterSheetStat> &Then = AfterPillars[Pillar].Stats;
+		for (int32 Index = 0; Index < FMath::Min(Now.Num(), Then.Num()); ++Index)
+		{
+			const float Delta = Then[Index].Number - Now[Index].Number;
+			Add(Now[Index].Label, Now[Index].Value, Then[Index].Value,
+				Now[Index].bMultiplier ? FText::AsNumber(Delta, &Signed) : FormatPercent(Delta, /*bSigned=*/true), Delta);
+		}
+	}
+	constexpr int32 FIRST_LINE_AFTER_ALL = 1; // the All line is Defence, already a Body stat above
+	for (int32 Index = FIRST_LINE_AFTER_ALL; Index < FMath::Min(BeforeLines.Num(), AfterLines.Num()); ++Index)
+	{
+		const float Delta = AfterLines[Index].Fraction - BeforeLines[Index].Fraction;
+		Add(FText::Format(LOCTEXT("SheetChangeResist", "{0} resistance"), BeforeLines[Index].Label), FormatPercent(BeforeLines[Index].Fraction, true),
+			FormatPercent(AfterLines[Index].Fraction, true), FormatPercent(Delta, true), Delta);
+	}
+	return Changes;
+}
+
+TArray<FCharacterSheetChange> WoRCharacterSheet::BuildInnateChanges(const UCharacterData &Data)
+{
+	TArray<FCharacterSheetChange> Changes;
+	for (const ESpellElement Element : CharacterSheetBuild::RESISTED_ELEMENTS)
+	{
+		const float Fraction = Data.GetElementResistance(Element);
+		const FText Shown = FormatPercent(Fraction, /*bSigned=*/true);
+		if (FMath::RoundToInt(Fraction * CharacterSheetBuild::PERCENT) != 0)
+		{
+			Changes.Add({FText::Format(LOCTEXT("SheetChangeResist", "{0} resistance"), WoRGameNames::GetElementName(Element)), Shown, Fraction > 0.0f});
+		}
+	}
+	return Changes;
 }
 
 FCharacterSheetPage WoRCharacterSheet::BuildPage(UWorld *World, int32 MemberIndex)
