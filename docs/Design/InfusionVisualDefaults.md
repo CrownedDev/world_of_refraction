@@ -21,7 +21,7 @@ Colour: every layer is set to the element's colour (`Color_*` = element colour x
 | Fire | `NS_FireSword_Tint` | `NS_Aura25_FireOrbs`: only the fire dots (Sparks1) | body version |
 | Water | `NS_BloodSword_NoSmoke` | `NS_Body_Water_Loop` | body version, floor ring off (`Scale_Wave1` 0) |
 | Wind | `NS_Vortex_Tint` | `NS_Body_Wind_Loop` | body version |
-| Lightning | `NS_ElectricAttract_NoSmoke` | `NS_Body_Lightning_Loop` | body version: just lightning, no bubble |
+| Lightning | `NS_ElectricAttract_NoSmoke` | `NS_Body_Lightning_Loop` | body version: just lightning, no bubble; `Scale_All` = body x0.3 (bigger than the rest) |
 | Ice | `NS_Aura9_Loop` | `NS_Aura9_Loop`, element-tinted | body version, floor ring off (`Scale_Plane` 0), mist and sparks on |
 | Earth | stand-in (`NS_Vortex_Tint`), **open** | `NS_EarthFlow_Loop`: energy-material rocks, yellow, `Scale_Stone1` 1, `Velocity_Stone1` 0.5 (L2: `Scale_Stone1` 1.3) | body version, floor ring off (`Scale_Plane` 0) |
 | Void | `NS_Vortex_Tint` | `NS_Aura2_Loop`, element-tinted | body version |
@@ -32,7 +32,7 @@ Colour: every layer is set to the element's colour (`Color_*` = element colour x
 ## Still to do
 
 - Pick the Earth, Light and Darkness weapon effects. Look at Reality's weapon effect again.
-- Resonator Level 2 at the hand: placed, but not yet seen working.
+- Resonator Level 2 at the hand: built on its own row (x 2000); Crown to look live.
 - Promote the scratch copies to real assets (`docs/Conventions/ContentNaming.md`), and put these defaults into data (see "Cosmetics" below).
 
 ## Cosmetics (Crown, 2026-11-25)

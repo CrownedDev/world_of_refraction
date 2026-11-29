@@ -131,3 +131,10 @@ Row at x 1400: mannequins SkeletalMeshActor_21 to _30 (`Res_<El>_Manny`, y 5400 
 - **Reality matches its body version (Crown):** NiagaraActor_62 is now `NS_KikiAttractor_Body` with the body's settings, MeshOffset1 / Speed1 x0.2 (9 / 140). The blue streaks hug the hand and forearm.
 - **Ice boosted at the hand (Crown):** NiagaraActor_59 `Scale_Sparks1` and `Scale_Smoke` = 1: cyan mist plus snowflakes.
 - **Reality back to its first look (Crown: too messy; as it was before the length and width changes):** `NS_KikiAttractor_Body` Streaks and Dots `ScaleSpriteSize` Uniform Curve Scale back to 1. Body L1 (_42): Rate1 15000, Rate2 1500, Speed1 500, MeshOffset1 45. Hand (_62): same rates, Speed1 100, MeshOffset1 9. Body L2 (_52) keeps Speed1 1000 (longer streaks) at the thinner size. The body L1 is faint again, as at first.
+
+## Resonator hand L2 (unsaved)
+
+- Own mannequin row: SkeletalMeshActor_31..40 (Res_<El>_L2_Manny) at (2000, 5400+400i, 0), yaw 90.
+- Effects NiagaraActor_65..74 (Res_<El>_L2_Hand) on the right hand at (1978, y-54, 92), scale 0.08: the L1 hand effect, Scale_All x1.6 (0.32), every Velocity_* x1.5. Reality: Speed1 x2, MeshOffset1 x1.6.
+- Checked in captures: all ten play after a restart. Wind and Void are faint in still frames at L1 and L2 alike; check them live.
+- Crown: Lightning hand bigger. Scale_All x1.5: L1 (NA_58) 0.2 -> 0.3, L2 (NA_68) 0.32 -> 0.48.
