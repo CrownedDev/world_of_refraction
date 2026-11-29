@@ -37,39 +37,45 @@ TSoftObjectPtr<UNiagaraSystem> FInfusionLookPlace::GetEffect(int32 Level) const
 
 FInfusionLookPlace UInfusionLookData::GetPlace(EInfusionLookKind Kind) const
 {
-	FInfusionLookPlace Place;
+	FInfusionLookPlace Shown;
+	if (!CoversPlace(Kind))
+	{
+		return Shown; // D-279: a look for another place shows nothing here (unset: the default plays)
+	}
 	switch (Kind)
 	{
 	case EInfusionLookKind::Weapon:
-		Place = Weapon;
+		Shown = Weapon;
 		break;
 	case EInfusionLookKind::Aura:
-		Place = Body;
+		Shown = Body;
 		break;
 	case EInfusionLookKind::Ring:
 	{
 		if (Hand.IsSet() || !bHandFromBody || !Body.IsSet())
 		{
-			Place = Hand;
+			Shown = Hand;
 			break;
 		}
-		Place = Body; // Crown: the body version at hand size
+		Shown = Body; // Crown: the body version at hand size
 		const float *BodyScale = Body.FloatParams.Find(InfusionLookDefaults::SCALE_ALL_PARAM);
-		Place.FloatParams.Add(InfusionLookDefaults::SCALE_ALL_PARAM, (BodyScale ? *BodyScale : 1.0f) * HandScaleOfBody);
-		Place.FloatParams.Append(HandFloatParams);
-		Place.Offset = Hand.Offset;
+		Shown.FloatParams.Add(InfusionLookDefaults::SCALE_ALL_PARAM, (BodyScale ? *BodyScale : 1.0f) * HandScaleOfBody);
+		Shown.FloatParams.Append(HandFloatParams);
+		Shown.Offset = Hand.Offset;
 		break;
 	}
 	default:
 		break;
 	}
-	Place.TintParameter = TintParameter;
-	return Place;
+	Shown.TintParameter = TintParameter;
+	return Shown;
 }
 
 FString UInfusionLookData::GetLookString() const
 {
-	FString Out = FString::Printf(TEXT("%s (%s): %s"), *GetName(), *GetLookKey().ToString(), *DisplayName.ToString());
+	FString Out = FString::Printf(TEXT("%s (%s, %s, tint %s): %s"), *GetName(), *GetLookKey().ToString(),
+								  Place == EInfusionLookKind::None ? TEXT("every place") : *UEnum::GetDisplayValueAsText(Place).ToString(),
+								  *TintParameter.ToString(), *DisplayName.ToString());
 	Out += DescribePlace(TEXT("Weapon"), Weapon);
 	Out += DescribePlace(TEXT("Body"), Body);
 	Out += Hand.IsSet() || !bHandFromBody ? DescribePlace(TEXT("Hand"), Hand)
