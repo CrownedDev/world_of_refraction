@@ -152,6 +152,11 @@ public:
 	/** Time played: the saved total and this session's time not saved yet. */
 	double GetPlaySeconds() const;
 
+	/** B-639: the fingerprint of the test set last applied to this save; empty when none was (or no save is loaded). */
+	FString GetAppliedTestSet() const;
+	/** Kept in the loaded save's data; written with the next save. */
+	void SetAppliedTestSet(const FString &Fingerprint);
+
 	// ==================== CHARACTER SLOTS (B-554, D-229) ====================
 	// One save file per character. The active slot is the one this game reads and writes; the last played one is kept
 	// in GameUserSettings ([WoR.Save] LastSlot) and loaded at the start.
