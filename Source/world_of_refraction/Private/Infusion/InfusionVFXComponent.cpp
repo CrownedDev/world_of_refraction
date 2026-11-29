@@ -259,6 +259,7 @@ void UInfusionVFXComponent::ActivateInfusion(EInfusionSourceOption Source)
     {
         UE_LOG(LogTemp, Warning, TEXT("[InfusionVFX] No glow: the display has no VFX and %s has no default glow"),
                bRaw ? TEXT("Raw") : (bIce ? TEXT("Ice") : *UEnum::GetValueAsString(Element)));
+        bIsInfusionActive = false; // the old looks were cleared above: nothing shows
         return;
     }
 
