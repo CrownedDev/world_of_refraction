@@ -447,6 +447,27 @@ TArray<FCrystalId> WoRTestSet::GetLooseSocketCrystals(const UWoRTestSet &Set)
 	return Loose;
 }
 
+bool WoRTestSet::TakeOffAll(FCombatLoadout &Loadout, ECharacterClass Class, const FWeaponInventoryEntry &KitWeapon, FText &OutRefusal)
+{
+	FCombatLoadout Bare = Loadout; // all or nothing: a refusal leaves the worn gear as it was
+	WoRLoadoutV2::RemoveAllGear(Bare, Class);
+	const TArray<FLoadoutV2Entry> Entries = WoRLoadoutV2::BuildWeaponsPage(Bare, Class).Entries;
+	if (KitWeapon.IsValid() && !Entries.IsEmpty())
+	{
+		FLoadoutV2Draft Kit;
+		Kit.Kind = ELoadoutV2DraftKind::Weapon;
+		Kit.MainHand = KitWeapon;
+		Kit.Socket1 = KitWeapon.AttachedItem; // the sockets stay on their piece (Q-476c)
+		Kit.Socket2 = KitWeapon.StoneSocket;
+		if (!WoRLoadoutV2::ReplaceEntry(Bare, Class, Entries[0], Kit, OutRefusal))
+		{
+			return false;
+		}
+	}
+	Loadout = Bare;
+	return true;
+}
+
 FString WoRTestSet::Apply(UWorld *World)
 {
 	const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
@@ -542,13 +563,20 @@ FString WoRTestSet::Apply(UWorld *World)
 	// shield, the adapter) on the Loadout screens; another class keeps its worn gear (its own kit, not the set's).
 	if (Class == ECharacterClass::Generic)
 	{
-		ChangeSetGear(*Loadout, *Inventory,
-					  [Class](FCombatLoadout &Changed, FText &)
-					  {
-						  WoRLoadoutV2::RemoveAllGear(Changed, Class);
-						  return true;
-					  },
-					  TEXT("worn gear taken off (equip it on the Loadout screens)"), Lines);
+		// D-116: the first entry never empties, so it gets the class kit's own weapon (a copy: the arrays may move), and no
+		// set piece stays worn. With no kit weapon owned, the first entry stays as it is (said in the report).
+		const FWeaponInventoryEntry *KitWeapon = Inventory->Weapons.FindByPredicate([Pool](const FWeaponInventoryEntry &Entry) { return Pool->IsClassDefault(Entry.PersistentID); });
+		const FWeaponInventoryEntry KitCopy = KitWeapon ? *KitWeapon : FWeaponInventoryEntry();
+		const bool bTakenOff = ChangeSetGear(*Loadout, *Inventory, [Class, &KitCopy](FCombatLoadout &Changed, FText &Refusal) { return TakeOffAll(Changed, Class, KitCopy, Refusal); },
+											 KitCopy.IsValid() ? TEXT("worn gear taken off, the class kit's weapon in the first entry (equip the set on the Loadout screens)")
+															   : TEXT("worn gear taken off but the first entry (no class kit weapon owned; D-116 keeps it)"),
+											 Lines);
+		if (!bTakenOff)
+		{
+			// The gear and items are given; nothing more is changed or saved, so the refusal above can be read and fixed.
+			Lines.Add(TEXT("STOPPED before the chest, the skills, the currencies and the save: the worn gear could not come off (see above)"));
+			return FString::Join(Lines, TEXT("\n"));
+		}
 	}
 	else
 	{

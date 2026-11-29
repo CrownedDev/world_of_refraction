@@ -19,6 +19,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/ECharacterClass.h"
 #include "Equipment/Crystals/FCrystalId.h"
 #include "Inventory/ItemTier.h"
 #include "Merchant/MerchantData.h"
@@ -128,6 +129,10 @@ namespace WoRTestSet
 	/** B-642: what the Generic's sockets held (the sword's crystal and stone, the adapter's crystal), given loose to the
 	 *  pouch; a None entry is left out. */
 	WORLD_OF_REFRACTION_API TArray<FCrystalId> GetLooseSocketCrystals(const UWoRTestSet &Set);
+
+	/** B-642: everything off Loadout but the first entry (D-116: it never empties), which takes KitWeapon (the class
+	 *  kit's own weapon) when it is valid, so no set piece stays worn. False with the reason on a refusal (Loadout as it was). */
+	WORLD_OF_REFRACTION_API bool TakeOffAll(FCombatLoadout &Loadout, ECharacterClass Class, const FWeaponInventoryEntry &KitWeapon, FText &OutRefusal);
 
 	/** wor.Debug.TestSet: the played character becomes the set. Returns the report (what it replaced, what it gave).
 	 *  B-639: a set applied is recorded in the save (its fingerprint) before the save is written. */

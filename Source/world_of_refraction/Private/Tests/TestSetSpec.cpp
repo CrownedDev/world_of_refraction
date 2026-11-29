@@ -177,6 +177,23 @@ void FTestSetSpec::Define()
 		}
 	});
 
+	It("B-642 (Crown): takes a pre-built Garrick's gear off: the class kit's weapon in the first entry (D-116), nothing of the set worn", [this]()
+	{
+		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
+		FTestSetGenericKit Kit;
+		if (!TestTrue(TEXT("the Generic's four pieces found"), MakeGenericKit(Set, Kit))) return;
+		FCombatLoadout Loadout;
+		FText Refusal;
+		if (!TestTrue(TEXT("the old pre-built kit"), WoRTestSet::WearGenericKit(Loadout, Kit.Evolution, Kit.Weapon, Kit.OffHand, Kit.Adapter, Refusal))) return;
+		const FWeaponInventoryEntry ClassWeapon = FWeaponInventoryEntry::CreateFromWeapon(Kit.Weapon.Weapon); // the class kit's own copy
+		if (!TestTrue(FString::Printf(TEXT("it comes off (%s)"), *Refusal.ToString()), WoRTestSet::TakeOffAll(Loadout, ECharacterClass::Generic, ClassWeapon, Refusal))) return;
+		TestTrue(TEXT("the first entry holds the class kit's weapon"), Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
+																 Loadout.PrimaryWeapon.WeaponEntry.PersistentID == ClassWeapon.PersistentID);
+		TestFalse(TEXT("no evolution worn"), Loadout.PrimaryEvolutionInstance.IsValid());
+		TestFalse(TEXT("no second weapon"), Loadout.SecondaryWeapon.IsValid());
+		TestFalse(TEXT("no adapter worn"), Loadout.RingLoadout.ContainsByPredicate([&Kit](const FRingLoadoutEntry &Entry) { return Entry.RingEntry.PersistentID == Kit.Adapter.PersistentID; }));
+	});
+
 	It("stocks each home shop with its slice", [this]()
 	{
 		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
