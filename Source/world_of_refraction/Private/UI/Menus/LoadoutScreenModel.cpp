@@ -782,7 +782,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		return Choices;
 	}
 	const FLoadoutScreenPage Before = BuildGearPage(Loadout, Class);
-	const int32 STierBefore = FLoadoutRules::CountEquippedSTierCrystals(Loadout, Class);
+	// D-280: a socketed S crystal has no cap (only S gems used as items count), so a socket choice isn't refused for it.
 	const auto Finish = [&](FLoadoutScreenChoice &Choice, bool bInUse)
 	{
 		FCombatLoadout After = Loadout;
@@ -790,7 +790,6 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		Choice.NewSpent = BuildGearPage(After, Class).Spent;
 		Choice.Row.bCountsToBudget = false; // the line shows what it adds, not a cost of its own
 		Choice.Row.CostLine = FText::Format(LOCTEXT("SocketAdds", "+{0}"), FText::AsNumber(Choice.NewSpent - Before.Spent));
-		const int32 STierAfter = FLoadoutRules::CountEquippedSTierCrystals(After, Class);
 		if (bInUse)
 		{
 			Choice.Refusal = LOCTEXT("RefuseEvolutionInUse", "Already in use.");
@@ -799,10 +798,6 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		{
 			Choice.Refusal = FText::Format(LOCTEXT("RefuseCrystalType", "This piece takes only {0}."),
 										   WoRGameNames::GetCrystalTypeName(Row.AcceptedCrystal));
-		}
-		else if (STierAfter > LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS && STierAfter > STierBefore)
-		{
-			Choice.Refusal = LOCTEXT("RefuseSecondSTier", "S-tier: one per loadout.");
 		}
 		else if (Choice.NewSpent > Before.Budget && Choice.NewSpent > Before.Spent)
 		{

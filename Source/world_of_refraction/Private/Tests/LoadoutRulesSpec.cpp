@@ -366,136 +366,105 @@ void FLoadoutRulesSpec::Define()
 		});
 	});
 
-	Describe("one S-tier crystal per battle loadout (B-354, D-143)", [this]()
+	Describe("one S-tier crystal used as an item per battle loadout (B-354, D-143, D-280)", [this]()
 	{
-		It("allows one S crystal and several A crystals", [this]()
+		It("allows one S gem as an item and several A crystals, with an S crystal in a socket beside them", [this]()
 		{
 			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier);
+			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Emerald, EItemTier::S_Tier, 1));
 			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Sapphire, EItemTier::A_Tier, SEVERAL_A_CRYSTALS));
 			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Citrine, EItemTier::A_Tier, SEVERAL_A_CRYSTALS));
-			TestEqual(TEXT("one S equipped"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS);
+			TestEqual(TEXT("the one S used as an item counts; the socketed S doesn't (D-280)"),
+					  FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS);
 			TestEqual(TEXT("no S finding"), CountSTierFindings(Loadout), 0);
 			TestEqual(TEXT("the D-072 bands are gone"), CountTierCapFindings(Loadout), 0);
 		});
 
-		It("refuses a second S crystal, and clears one from the item slots", [this]()
+		It("refuses a second S gem as an item, and clears it from the item slots", [this]()
 		{
 			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier);
 			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Sapphire, EItemTier::S_Tier, 1));
-			TestEqual(TEXT("a second S is reported"), CountSTierFindings(Loadout), 1);
+			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Citrine, EItemTier::S_Tier, 1));
+			TestEqual(TEXT("a second S item is reported"), CountSTierFindings(Loadout), 1);
+			const TArray<FInvalidSlotFinding> Findings = FLoadoutRules::CollectFindings(Loadout, FLoadoutRuleContext());
+			const FInvalidSlotFinding *Found = Findings.FindByPredicate([](const FInvalidSlotFinding &F) { return F.SlotType == ELoadoutSlotType::EquippedSTierCrystal; });
+			if (!TestNotNull(TEXT("the finding"), Found)) return;
+			TestTrue(TEXT("clearable: the gems are in the item slots"), Found->bClearable);
 			FLoadoutRules::TrimSTierItemCrystals(Loadout, ECharacterClass::Generic);
-			TestEqual(TEXT("the item slot's S gem is cleared"), CountSTierFindings(Loadout), 0);
-			TestTrue(TEXT("the attached S crystal stays"),
+			TestEqual(TEXT("the last S gem is cleared"), CountSTierFindings(Loadout), 0);
+			TestEqual(TEXT("the first stays"), Loadout.ItemSlots[0].Quantity, 1);
+			TestEqual(TEXT("the second is gone"), Loadout.ItemSlots[1].Quantity, 0);
+			TestTrue(TEXT("the socketed S crystal stays"),
 					 Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id.Tier == EItemTier::S_Tier);
 		});
 
-		It("counts S attachments on active gear (augment stone, fusion half), not S stones in item slots", [this]()
-		{
-			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
-			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::AugmentStone;
-			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::DamageStone, EItemTier::S_Tier);
-			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::DamageStone, EItemTier::S_Tier, SEVERAL_A_CRYSTALS));
-			TestEqual(TEXT("an attached S stone counts; S stones in item slots don't"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 1);
-
-			Loadout.SecondarySlotType = ESecondarySlotType::Weapon;
-			Loadout.SecondaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Fusion;
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Fusion.Id.HalfA = FCrystalId(ECrystalType::Garnet, EItemTier::A_Tier);
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Fusion.Id.HalfB = FCrystalId(ECrystalType::Sapphire, EItemTier::S_Tier);
-			TestEqual(TEXT("a fusion with an S half counts"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 2);
-			const TArray<FInvalidSlotFinding> Findings = FLoadoutRules::CollectFindings(Loadout, FLoadoutRuleContext());
-			const FInvalidSlotFinding *Found = Findings.FindByPredicate([](const FInvalidSlotFinding &F) { return F.SlotType == ELoadoutSlotType::EquippedSTierCrystal; });
-			if (!TestNotNull(TEXT("two S attachments are reported"), Found)) return;
-			TestFalse(TEXT("not clearable: no S gem in the item slots"), Found->bClearable);
-		});
-
-		It("counts an S stone in the stone socket beside an S gem (B-351, D-141)", [this]()
+		It("D-280: doesn't count S crystals in sockets (gem, stone, fusion half, evolution, the evolution seat), nor S stones as items", [this]()
 		{
 			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier);
 			Loadout.PrimaryWeapon.WeaponEntry.StoneSocket.Kind = EAttachedItemKind::AugmentStone;
 			Loadout.PrimaryWeapon.WeaponEntry.StoneSocket.Crystal.Id = FCrystalId(ECrystalType::DamageStone, EItemTier::S_Tier);
-			TestEqual(TEXT("an S gem and an S stone on one weapon are two"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 2);
-			TestEqual(TEXT("two S: reported"), CountSTierFindings(Loadout), 1);
-			Loadout.PrimaryWeapon.WeaponEntry.StoneSocket.Crystal.Id = FCrystalId(ECrystalType::DamageStone, EItemTier::A_Tier);
-			TestEqual(TEXT("an A stone doesn't count"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 1);
-		});
-
-		It("counts the evolution seat and an evolution on the secondary weapon", [this]()
-		{
-			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
+			Loadout.SecondarySlotType = ESecondarySlotType::Weapon;
+			Loadout.SecondaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Fusion;
+			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Fusion.Id.HalfA = FCrystalId(ECrystalType::Garnet, EItemTier::A_Tier);
+			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Fusion.Id.HalfB = FCrystalId(ECrystalType::Sapphire, EItemTier::S_Tier);
+			FRingLoadoutEntry Adapter;
+			Adapter.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
+			Adapter.RingEntry.AttachedItem.Kind = EAttachedItemKind::Evolution;
+			Adapter.RingEntry.AttachedItem.Evolution.Tier = EItemTier::S_Tier;
+			Loadout.RingLoadout = {Adapter};
+			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::DamageStone, EItemTier::S_Tier, SEVERAL_A_CRYSTALS));
+			for (const ECharacterClass Class : {ECharacterClass::Generic, ECharacterClass::Resonator, ECharacterClass::Caster})
+			{
+				TestEqual(FString::Printf(TEXT("class %d: no S counted"), static_cast<int32>(Class)), FLoadoutRules::CountEquippedSTierCrystals(Loadout, Class), 0);
+				TestEqual(FString::Printf(TEXT("class %d: no S finding"), static_cast<int32>(Class)), CountSTierFindings(Loadout, Class), 0);
+			}
 			Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
 			Loadout.PrimaryEvolution.Item = NewObject<UEvolutionItemData>(GetTransientPackage());
 			Loadout.PrimaryEvolution.Tier = EItemTier::S_Tier;
-			TestEqual(TEXT("the S evolution seat counts (the stale primary weapon doesn't)"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 1);
-			Loadout.SecondarySlotType = ESecondarySlotType::Weapon;
-			Loadout.SecondaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution;
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Evolution.Tier = EItemTier::S_Tier;
-			TestEqual(TEXT("an S evolution on gear counts too"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 2);
-			TestEqual(TEXT("two S: reported"), CountSTierFindings(Loadout), 1);
+			TestEqual(TEXT("the S evolution seat doesn't count"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
 		});
 
-		It("doesn't count a stale entry in an inactive slot, or the primary ring twice", [this]()
+		It("D-280 (Crown's PIE): an entry holding only an S evolution reports no S finding", [this]()
+		{
+			FCombatLoadout Loadout;
+			Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
+			Loadout.PrimaryEvolution.Item = NewObject<UEvolutionItemData>(GetTransientPackage());
+			Loadout.PrimaryEvolution.Tier = EItemTier::S_Tier;
+			TestEqual(TEXT("the S evolution seat isn't counted"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
+			TestEqual(TEXT("no S finding"), CountSTierFindings(Loadout), 0);
+		});
+
+		It("counts each S gem used as an item for every class, a pouch member's none", [this]()
 		{
 			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
-			Loadout.SecondarySlotType = ESecondarySlotType::None;
-			Loadout.SecondaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier);
-			TestEqual(TEXT("an inactive secondary doesn't count"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
-
-			FRingLoadoutEntry Adapter;
-			Adapter.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
-			Adapter.RingEntry.PersistentID = FGuid::NewGuid();
-			Adapter.RingEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
-			Adapter.RingEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Sapphire, EItemTier::S_Tier);
-			Loadout.PrimarySlotType = EPrimarySlotType::Ring;
-			Loadout.PrimaryRing = Adapter;
-			Loadout.RingLoadout = {Adapter};
-			TestEqual(TEXT("the primary ring in the ring loadout counts once"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Resonator), 1);
+			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Citrine, EItemTier::S_Tier, SEVERAL_A_CRYSTALS));
+			for (const ECharacterClass Class : {ECharacterClass::Generic, ECharacterClass::Resonator, ECharacterClass::Caster})
+			{
+				TestEqual(FString::Printf(TEXT("class %d: the stack counts"), static_cast<int32>(Class)), FLoadoutRules::CountEquippedSTierCrystals(Loadout, Class), SEVERAL_A_CRYSTALS);
+				TestEqual(FString::Printf(TEXT("class %d: reported"), static_cast<int32>(Class)), CountSTierFindings(Loadout, Class), 1);
+			}
+			FLoadoutRuleContext Pouch;
+			Pouch.bItemsInPouch = true;
+			const TArray<FInvalidSlotFinding> Findings = FLoadoutRules::CollectFindings(Loadout, Pouch);
+			TestFalse(TEXT("a pouch member's item slots hold no items (B-313b): no S finding"),
+					  Findings.ContainsByPredicate([](const FInvalidSlotFinding &F) { return F.SlotType == ELoadoutSlotType::EquippedSTierCrystal; }));
 		});
 
-		It("ignores a stale S on a slot the class doesn't fight with (a Caster's secondary and ring loadout)", [this]()
-		{
-			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
-			Loadout.SecondarySlotType = ESecondarySlotType::Weapon;
-			Loadout.SecondaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
-			Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier);
-			TestEqual(TEXT("a Generic fights with its secondary"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 1);
-			TestEqual(TEXT("a Caster doesn't"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Caster), 0);
-
-			FRingLoadoutEntry Adapter;
-			Adapter.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
-			Adapter.RingEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
-			Adapter.RingEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Sapphire, EItemTier::S_Tier);
-			Loadout.RingLoadout = {Adapter};
-			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Citrine, EItemTier::S_Tier, 1));
-			TestEqual(TEXT("a Generic: the secondary, its adapter entry (B-480, D-210) and the gem"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 3);
-			TestEqual(TEXT("a Resonator: the ring loadout and the gem, not the secondary"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Resonator), 2);
-			TestEqual(TEXT("a Caster: the gem alone, no finding"), CountSTierFindings(Loadout, ECharacterClass::Caster), 0);
-			TestEqual(TEXT("a Generic: two S, reported"), CountSTierFindings(Loadout, ECharacterClass::Generic), 1);
-
-			FLoadoutRules::TrimSTierItemCrystals(Loadout, ECharacterClass::Caster);
-			TestEqual(TEXT("a Caster's stale secondary leaves the gem its room"), Loadout.ItemSlots[0].Quantity, 1);
-			FLoadoutRules::TrimSTierItemCrystals(Loadout, ECharacterClass::Generic);
-			TestEqual(TEXT("a Generic's secondary takes it"), Loadout.ItemSlots[0].Quantity, 0);
-		});
-
-		It("trims every S gem from the item slots when attachments already use the cap", [this]()
+		It("trims an S stack in the item slots down to the cap", [this]()
 		{
 			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
 			Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier);
 			Loadout.ItemSlots.Add(ItemSlot(ECrystalType::Sapphire, EItemTier::S_Tier, SEVERAL_A_CRYSTALS));
 			FLoadoutRules::TrimSTierItemCrystals(Loadout, ECharacterClass::Generic);
-			TestEqual(TEXT("no S gem left in the item slots"), Loadout.ItemSlots[0].Quantity, 0);
+			TestEqual(TEXT("the cap's worth stays (the socketed S takes no room)"), Loadout.ItemSlots[0].Quantity, LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS);
 			TestEqual(TEXT("within the cap"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS);
 		});
 	});

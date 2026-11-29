@@ -358,91 +358,20 @@ namespace
 			   Slot.CrystalId.Tier >= Band.LowTier && Slot.CrystalId.Tier <= Band.HighTier;
 	}
 
-	bool IsSTierAttachment(const FRuntimeAttachedItem &Attached)
-	{
-		switch (Attached.Kind)
-		{
-		case EAttachedItemKind::Crystal:
-		case EAttachedItemKind::AugmentStone:
-			return Attached.Crystal.Id.Tier == EItemTier::S_Tier;
-		case EAttachedItemKind::Fusion:
-			return Attached.Fusion.Id.HalfA.Tier == EItemTier::S_Tier || Attached.Fusion.Id.HalfB.Tier == EItemTier::S_Tier;
-		case EAttachedItemKind::Evolution:
-			return Attached.Evolution.Tier == EItemTier::S_Tier;
-		default:
-			return false;
-		}
-	}
-
+	/** D-280: the one-S cap counts only crystals used as items; gear and evolution sockets have no S cap. */
 	bool IsSTierItemGem(const FItemLoadoutSlot &Slot)
 	{
 		return Slot.Quantity > 0 && CrystalTypeHelpers::IsGemType(Slot.CrystalId.Type) && Slot.CrystalId.Tier == EItemTier::S_Tier;
 	}
 
-	/** The same adapter in the primary ring slot and the ring loadout (by owned ID, else by asset for unlinked copies). */
-	bool IsSameAdapter(const FRingInventoryEntry &A, const FRingInventoryEntry &B)
+	/** B-354 (D-143), D-280: one S-tier crystal used as an item per battle loadout (the item slots; always clearable). */
+	void CheckEquippedSTierCrystals(FFindingSink &Sink, const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
-		return A.PersistentID.IsValid() || B.PersistentID.IsValid() ? A.PersistentID == B.PersistentID : A.Ring == B.Ring;
-	}
-
-	/** S attachments on the slots the fight reads, gated as CollectFindings gates them: the primary by its slot type (a
-	 *  weapon with a Weapon or None type, as UInventoryComponent::LoadoutHasPrimary reads it; the ring; the evolution
-	 *  seat), a Generic's secondary weapon with a Weapon type, and each adapter in a Resonator's ring loadout (the primary
-	 *  ring counted once when it is also there). A stale entry in an inactive slot, or in a slot the class doesn't
-	 *  fight with, doesn't count. */
-	int32 CountAttachedSTier(const FCombatLoadout &Loadout, ECharacterClass Class)
-	{
-		int32 Count = 0;
-		// B-351 (D-141): both sockets count, the element socket and the stone socket.
-		const auto CountEntry = [&Count](const FRuntimeAttachedItem &Attached, const FRuntimeAttachedItem &Stone)
-		{
-			Count += IsSTierAttachment(Attached) ? 1 : 0;
-			Count += IsSTierAttachment(Stone) ? 1 : 0;
-		};
-		const FWeaponInventoryEntry &Primary = Loadout.PrimaryWeapon.WeaponEntry;
-		const FRingInventoryEntry &PrimaryRing = Loadout.PrimaryRing.RingEntry;
-		const bool bWeaponPrimary = Loadout.PrimarySlotType == EPrimarySlotType::Weapon || Loadout.PrimarySlotType == EPrimarySlotType::None;
-		const bool bRingPrimary = Loadout.PrimarySlotType == EPrimarySlotType::Ring && PrimaryRing.Ring;
-		if (bWeaponPrimary && Primary.Weapon)
-		{
-			CountEntry(Primary.AttachedItem, Primary.StoneSocket);
-		}
-		if (bRingPrimary)
-		{
-			CountEntry(PrimaryRing.AttachedItem, PrimaryRing.StoneSocket);
-		}
-		if (Loadout.PrimarySlotType == EPrimarySlotType::Evolution && Loadout.PrimaryEvolution.Item)
-		{
-			Count += Loadout.PrimaryEvolution.Tier == EItemTier::S_Tier ? 1 : 0;
-		}
-		const FWeaponInventoryEntry &Secondary = Loadout.SecondaryWeapon.WeaponEntry;
-		if (Class == ECharacterClass::Generic && Loadout.SecondarySlotType == ESecondarySlotType::Weapon && Secondary.Weapon)
-		{
-			CountEntry(Secondary.AttachedItem, Secondary.StoneSocket);
-		}
-		if (Class == ECharacterClass::Resonator || Class == ECharacterClass::Generic) // B-480: a Generic's adapter entry
-		{
-			for (const FRingLoadoutEntry &Ring : Loadout.RingLoadout)
-			{
-				if (Ring.RingEntry.Ring && !(bRingPrimary && IsSameAdapter(Ring.RingEntry, PrimaryRing)))
-				{
-					CountEntry(Ring.RingEntry.AttachedItem, Ring.RingEntry.StoneSocket);
-				}
-			}
-		}
-		return Count;
-	}
-
-	/** B-354 (D-143): one S-tier crystal equipped per battle loadout. */
-	void CheckEquippedSTierCrystals(FFindingSink &Sink, const FCombatLoadout &Loadout, ECharacterClass Class, bool bCountItemSlots)
-	{
-		const int32 Count = FLoadoutRules::CountEquippedSTierCrystals(Loadout, Class, bCountItemSlots);
+		const int32 Count = FLoadoutRules::CountEquippedSTierCrystals(Loadout, Class);
 		if (Count > LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS)
 		{
-			// Only the item slots' gems can be cleared; an S attachment too many stays reported for the player to change.
-			const bool bItemGems = bCountItemSlots && Loadout.ItemSlots.ContainsByPredicate([](const FItemLoadoutSlot &Slot) { return IsSTierItemGem(Slot); });
-			Sink.Add(ELoadoutSlotType::EquippedSTierCrystal, INDEX_NONE, bItemGems,
-					 FString::Printf(TEXT("Too many S-tier crystals equipped: %d (max %d)"), Count, LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS));
+			Sink.Add(ELoadoutSlotType::EquippedSTierCrystal, INDEX_NONE, true,
+					 FString::Printf(TEXT("Too many S-tier crystals used as items: %d (max %d)"), Count, LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS));
 		}
 	}
 
@@ -468,8 +397,7 @@ namespace
 	{
 		if (Context.bItemsInPouch)
 		{
-			// B-313b (D-111): a pouch member's item slots hold no items; only its attached S crystals count.
-			CheckEquippedSTierCrystals(Sink, Loadout, Context.CharacterClass, /*bCountItemSlots=*/false);
+			// B-313b (D-111): a pouch member's item slots hold no items; D-280: so nothing counts toward the S cap.
 			return;
 		}
 		// Quantity range (previously checked in the editor only).
@@ -488,7 +416,7 @@ namespace
 		{
 			Sink.Add(ELoadoutSlotType::DuplicateItems, -1, true, TEXT("Duplicate item types in loadout"));
 		}
-		CheckEquippedSTierCrystals(Sink, Loadout, Context.CharacterClass, /*bCountItemSlots=*/true); // B-354 (D-143)
+		CheckEquippedSTierCrystals(Sink, Loadout, Context.CharacterClass); // B-354 (D-143), D-280
 	}
 }
 
@@ -790,19 +718,19 @@ TArray<FString> FLoadoutRules::ToReasons(const TArray<FInvalidSlotFinding> &Find
 	return Reasons;
 }
 
-int32 FLoadoutRules::CountEquippedSTierCrystals(const FCombatLoadout &Loadout, ECharacterClass Class, bool bCountItemSlots)
+int32 FLoadoutRules::CountEquippedSTierCrystals(const FCombatLoadout &Loadout, ECharacterClass /*Class*/)
 {
-	int32 Count = CountAttachedSTier(Loadout, Class);
+	int32 Count = 0;
 	for (const FItemLoadoutSlot &Slot : Loadout.ItemSlots)
 	{
-		Count += bCountItemSlots && IsSTierItemGem(Slot) ? Slot.Quantity : 0;
+		Count += IsSTierItemGem(Slot) ? Slot.Quantity : 0;
 	}
 	return Count;
 }
 
-void FLoadoutRules::TrimSTierItemCrystals(FCombatLoadout &Loadout, ECharacterClass Class)
+void FLoadoutRules::TrimSTierItemCrystals(FCombatLoadout &Loadout, ECharacterClass /*Class*/)
 {
-	int32 Remaining = FMath::Max(0, LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS - CountAttachedSTier(Loadout, Class));
+	int32 Remaining = LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS;
 	for (FItemLoadoutSlot &Slot : Loadout.ItemSlots)
 	{
 		if (!IsSTierItemGem(Slot))
