@@ -262,7 +262,7 @@ namespace LoadoutV2ScreenStyle
 	/** B-640b: the slot row's middle column for that socket. */
 	FText GetSocketNeeds(const FLoadoutV2Draft &Draft)
 	{
-		return Draft.Kind == ELoadoutV2DraftKind::Adapter ? FText::Format(LOCTEXT("SocketNeedsAdapter", "needs an {0}"), WoRGameNames::GetAdapterWord().ToLower())
+		return Draft.Kind == ELoadoutV2DraftKind::Adapter ? FText::Format(LOCTEXT("SocketNeedsAdapter", "needs the {0}"), WoRGameNames::GetAdapterWord().ToLower())
 														  : LOCTEXT("SocketNeedsWeapon", "needs a weapon");
 	}
 
@@ -3550,9 +3550,9 @@ uint32 ULoadoutV2ScreenWidget::GetFocusKey() const
 
 bool ULoadoutV2ScreenWidget::IsLitRefused() const
 {
-	if (IsOnGridKinds() || IsOnSkillFits())
+	if (IsOnGridKinds() || IsOnSkillFits() || Mode == ELoadoutV2Mode::WindowSlots)
 	{
-		return false; // B-614: A there goes down to the pieces (B-629b: to the skills)
+		return false; // B-614: A there goes down to the pieces (B-629b: to the skills); B-640b: a greyed socket row still opens, its grid says why
 	}
 	if (IsGridOpen() || bOnLoadoutSide)
 	{
