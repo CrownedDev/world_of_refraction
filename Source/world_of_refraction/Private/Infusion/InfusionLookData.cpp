@@ -37,28 +37,34 @@ TSoftObjectPtr<UNiagaraSystem> FInfusionLookPlace::GetEffect(int32 Level) const
 
 FInfusionLookPlace UInfusionLookData::GetPlace(EInfusionLookKind Kind) const
 {
+	FInfusionLookPlace Place;
 	switch (Kind)
 	{
 	case EInfusionLookKind::Weapon:
-		return Weapon;
+		Place = Weapon;
+		break;
 	case EInfusionLookKind::Aura:
-		return Body;
+		Place = Body;
+		break;
 	case EInfusionLookKind::Ring:
 	{
 		if (Hand.IsSet() || !bHandFromBody || !Body.IsSet())
 		{
-			return Hand;
+			Place = Hand;
+			break;
 		}
-		FInfusionLookPlace FromBody = Body; // Crown: the body version at hand size
+		Place = Body; // Crown: the body version at hand size
 		const float *BodyScale = Body.FloatParams.Find(InfusionLookDefaults::SCALE_ALL_PARAM);
-		FromBody.FloatParams.Add(InfusionLookDefaults::SCALE_ALL_PARAM, (BodyScale ? *BodyScale : 1.0f) * HandScaleOfBody);
-		FromBody.FloatParams.Append(HandFloatParams);
-		FromBody.Offset = Hand.Offset;
-		return FromBody;
+		Place.FloatParams.Add(InfusionLookDefaults::SCALE_ALL_PARAM, (BodyScale ? *BodyScale : 1.0f) * HandScaleOfBody);
+		Place.FloatParams.Append(HandFloatParams);
+		Place.Offset = Hand.Offset;
+		break;
 	}
 	default:
-		return FInfusionLookPlace();
+		break;
 	}
+	Place.TintParameter = TintParameter;
+	return Place;
 }
 
 FString UInfusionLookData::GetLookString() const
@@ -147,7 +153,7 @@ TArray<TPair<FName, FLinearColor>> InfusionLook::ComputeColours(const FInfusionL
 	TArray<TPair<FName, FLinearColor>> Colours;
 	if (Place.Colours.IsEmpty())
 	{
-		Colours.Emplace(InfusionLookDefaults::TINT_PARAM, InfusionEffectPalette::GetShade(Element, bIce, EInfusionPaletteShade::Core));
+		Colours.Emplace(Place.TintParameter, InfusionEffectPalette::GetShade(Element, bIce, EInfusionPaletteShade::Core));
 		return Colours;
 	}
 	for (const FInfusionLookColour &Colour : Place.Colours)

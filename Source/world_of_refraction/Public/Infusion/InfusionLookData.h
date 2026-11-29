@@ -48,7 +48,8 @@ struct WORLD_OF_REFRACTION_API FInfusionLookColour
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look", meta = (ClampMin = 0))
 	float Brightness = 1.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look", meta = (ClampMin = 0, ClampMax = 1))
+	/** Above 1 is fine: some layers read it as a strength (the aura's Color_Plane2 at 30). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look", meta = (ClampMin = 0))
 	float Alpha = 1.0f;
 };
 
@@ -82,9 +83,12 @@ struct WORLD_OF_REFRACTION_API FInfusionLookPlace
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look", meta = (ClampMin = 0))
 	float LevelTwoSpeed = 1.0f;
 
-	/** The colour parameters; none sets Color_ to the element's core. */
+	/** The colour parameters; none sets the look's tint parameter to the element's core. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	TArray<FInfusionLookColour> Colours;
+
+	/** Not authored here: GetPlace copies the look asset's TintParameter in. */
+	FName TintParameter = InfusionLookDefaults::TINT_PARAM;
 
 	/** From the place (the weapon, the hand bone, the body's feet). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
@@ -157,6 +161,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	TMap<FName, float> HandFloatParams;
+
+	/** The one tint user parameter of this look's effects, without "User.": Color_ (SoftTofu), MainColor (Kiki). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
+	FName TintParameter = InfusionLookDefaults::TINT_PARAM;
 
 	/** Kind's place: Weapon, Ring (the hand) or Aura (the body); the hand built from the body when it has none. An
 	 *  unset place (IsSet false) falls back to the default look. */

@@ -89,6 +89,19 @@ void FInfusionLookDataSpec::Define()
 		TestEqual(TEXT("no white but Light: Darkness black"), InfusionEffectPalette::GetShade(ESpellElement::Darkness, false, EInfusionPaletteShade::Core), FLinearColor::Black);
 	});
 
+	It("tints through the look's own tint parameter in every place (Kiki: MainColor)", [this]()
+	{
+		static const FName KIKI_TINT(TEXT("MainColor"));
+		UInfusionLookData *Look = NewObject<UInfusionLookData>();
+		Look->Body = MakeBody();
+		Look->TintParameter = KIKI_TINT;
+		for (const EInfusionLookKind Kind : {EInfusionLookKind::Weapon, EInfusionLookKind::Aura, EInfusionLookKind::Ring})
+		{
+			const TArray<TPair<FName, FLinearColor>> Tint = InfusionLook::ComputeColours(Look->GetPlace(Kind), ESpellElement::Reality, false);
+			TestTrue(TEXT("MainColor at Reality's core"), Tint.Num() == 1 && Tint[0].Key == KIKI_TINT && Tint[0].Value == InfusionEffectPalette::RealityCore);
+		}
+	});
+
 	It("keys a look by its element, Water's Ice by Ice", [this]()
 	{
 		TestEqual(TEXT("Fire"), InfusionLook::GetLookKey(ESpellElement::Fire, false), FName(TEXT("Fire")));
