@@ -337,7 +337,7 @@ void FLoadoutScreenSpec::Define()
 			return;
 		}
 		TestTrue(TEXT("the S gem first"), Crystal[0].Crystal == Onyx);
-		TestFalse(TEXT("a second S-tier is refused (one per loadout)"), Crystal[0].Refusal.IsEmpty());
+		TestTrue(TEXT("a second S-tier in a socket fits (D-280: only S gems used as items are capped)"), Crystal[0].Refusal.IsEmpty());
 		TestTrue(TEXT("then the C gem"), Crystal[1].Crystal == Citrine);
 		TestEqual(TEXT("a gem on the bare hammer: 1 + 1"), Crystal[1].NewSpent, Page.Spent + LoadoutConstants::LOADOUT_CRYSTAL_COST);
 		TestTrue(TEXT("it fits"), Crystal[1].Refusal.IsEmpty());
