@@ -780,8 +780,8 @@ void ULoadoutV2ScreenWidget::RefreshData()
 		const int32 Entry = FindListLine(ELoadoutV2ListRowKind::Entry);
 		const int32 Add = FindListLine(ELoadoutV2ListRowKind::AddFrame);
 		Selected = Entry != INDEX_NONE ? Entry : Add != INDEX_NONE ? Add : Selected;
-		bLandOnPiece = false;
 	}
+	bLandOnPiece = false; // one refresh only: a later return to the list (from Skills) keeps its own line
 	if (!Items.IsValidIndex(PickedSocket))
 	{
 		PickedSocket = INDEX_NONE;
@@ -1782,6 +1782,13 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 		if (Tab == ELoadoutV2Tab::Cosmetics)
 		{
 			return LOCTEXT("HintsCosmetics", "{Confirm}  Change look        {Arrows}  Place        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
+		}
+		if (const FLoadoutV2ListRow *Row = GetListRow(Selected); Row && Row->Kind != ELoadoutV2ListRowKind::Entry && Row->Kind != ELoadoutV2ListRowKind::AddFrame)
+		{
+			// B-641: a header opens or closes; the innate row and a fight item can't be changed here.
+			const bool bHeader = Row->Kind == ELoadoutV2ListRowKind::GearHeader || Row->Kind == ELoadoutV2ListRowKind::ItemsHeader;
+			return bHeader ? LOCTEXT("HintsSection", "{Confirm}  Open / close        {Tabs}  Page        {SubTabs}  Character        {Back}  Back")
+						   : LOCTEXT("HintsFixedRow", "{Tabs}  Page        {SubTabs}  Character        {Back}  Back");
 		}
 		if (IsOnAddFrame() || (Tab == ELoadoutV2Tab::Apparel && Selected >= GetWornApparelCount()))
 		{
@@ -4594,9 +4601,11 @@ bool ULoadoutV2ScreenWidget::JumpToEntrySkills()
 	}
 	const int32 Line = Mode == ELoadoutV2Mode::List ? Selected : ListSelected;
 	const FLoadoutV2Entry *Entry = GetFocusedEntry();
-	// The Skills tab's entries, built as that tab builds them, to find this line's.
-	const int32 Found = Entry && Members.IsValidIndex(MemberIndex)
-							? WoRLoadoutV2Skills::FindEntryFor(WoRLoadoutV2Skills::Build(WoRLoadoutSkills::BuildSkillsPage(GetWorld(), Members[MemberIndex]), Page), Line)
+	// B-641: the line's entry (the list's lines have headers and the innate row among them).
+	const int32 EntryIndex = ListRows.IsValidIndex(Line) && ListRows[Line].Kind == ELoadoutV2ListRowKind::Entry ? ListRows[Line].Index : INDEX_NONE;
+	// The Skills tab's entries, built as that tab builds them, to find this entry's.
+	const int32 Found = Entry && EntryIndex != INDEX_NONE && Members.IsValidIndex(MemberIndex)
+							? WoRLoadoutV2Skills::FindEntryFor(WoRLoadoutV2Skills::Build(WoRLoadoutSkills::BuildSkillsPage(GetWorld(), Members[MemberIndex]), Page), EntryIndex)
 							: INDEX_NONE;
 	if (Found == INDEX_NONE)
 	{

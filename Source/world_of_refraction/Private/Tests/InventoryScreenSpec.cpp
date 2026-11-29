@@ -537,6 +537,13 @@ void FInventoryScreenSpec::Define()
 		Screen->ClickLine(Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader));
 		TestFalse(TEXT("one click closes Items"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::ItemsHeader));
 		TestEqual(TEXT("... and its fight items"), Screen->FindListLine(ELoadoutV2ListRowKind::Item), INDEX_NONE);
+
+		// The Skills jump from a piece's line finds that piece's entry, not the entry at the line's number.
+		const int32 FirstPiece = Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0);
+		Screen->MoveSelection(FirstPiece - Screen->GetSelected());
+		if (!TestTrue(TEXT("the first piece has skill slots"), Screen->JumpToEntrySkills())) return;
+		TestEqual(TEXT("... its own Skills entry (the first piece's)"), Screen->GetSkillEntry(), WoRLoadoutV2Skills::FindEntryFor(Screen->GetSkillsPage(), 0));
+		TestEqual(TEXT("... Back returns to its line"), Screen->GetSkillsReturnLine(), FirstPiece);
 	});
 
 	It("B-641 (Q-641): Details says what a lit piece changes, as the stats read once it is in; the innate row its resistances", [this]()

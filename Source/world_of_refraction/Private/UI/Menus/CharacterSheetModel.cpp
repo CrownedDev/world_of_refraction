@@ -27,6 +27,8 @@
 namespace CharacterSheetBuild
 {
 	constexpr float PERCENT = 100.0f;
+	/** A multiplier's decimals: "x1.48", and its change: "+0.12". */
+	constexpr int32 MULTIPLIER_DIGITS = 2;
 
 	/** How a sub-stat's composed value reads: a multiplier ("x1.48") or a share ("9%"). */
 	enum class EStatUnit : uint8
@@ -217,8 +219,8 @@ namespace CharacterSheetBuild
 FText WoRCharacterSheet::FormatMultiplier(float Multiplier)
 {
 	FNumberFormattingOptions Options;
-	Options.MinimumFractionalDigits = 2;
-	Options.MaximumFractionalDigits = 2;
+	Options.MinimumFractionalDigits = CharacterSheetBuild::MULTIPLIER_DIGITS;
+	Options.MaximumFractionalDigits = CharacterSheetBuild::MULTIPLIER_DIGITS;
 	return FText::Format(LOCTEXT("Multiplier", "x{0}"), FText::AsNumber(Multiplier, &Options));
 }
 
@@ -278,8 +280,8 @@ TArray<FCharacterSheetChange> WoRCharacterSheet::CompareSheets(const TArray<FCha
 	};
 	FNumberFormattingOptions Signed;
 	Signed.AlwaysSign = true;
-	Signed.MinimumFractionalDigits = 2;
-	Signed.MaximumFractionalDigits = 2;
+	Signed.MinimumFractionalDigits = CharacterSheetBuild::MULTIPLIER_DIGITS;
+	Signed.MaximumFractionalDigits = CharacterSheetBuild::MULTIPLIER_DIGITS;
 	for (int32 Pillar = 0; Pillar < FMath::Min(BeforePillars.Num(), AfterPillars.Num()); ++Pillar)
 	{
 		const TArray<FCharacterSheetStat> &Now = BeforePillars[Pillar].Stats;
