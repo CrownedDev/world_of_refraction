@@ -14,6 +14,9 @@
 #include "Currency/CurrencyComponent.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
+#include "Equipment/Crystals/ItemIdentity.h"
+#include "Equipment/FRuntimeAttachedItem.h"
+#include "Equipment/Rings/RingData.h"
 #include "Infusion/InfusionLookData.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
@@ -32,6 +35,8 @@ namespace
 	const FName COSMETICS_FIRE(TEXT("Fire"));
 	const FName COSMETICS_WATER(TEXT("Water"));
 	const FName COSMETICS_ICE(TEXT("Ice"));
+	const FCrystalId COSMETICS_ADAPTER_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
+	constexpr int32 COSMETICS_GEM_DURABILITY = 5;
 }
 
 BEGIN_DEFINE_SPEC(FLoadoutCosmeticsSpec, "WoR.UI.LoadoutCosmetics", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -55,12 +60,12 @@ BEGIN_DEFINE_SPEC(FLoadoutCosmeticsSpec, "WoR.UI.LoadoutCosmetics", EAutomationT
 	}
 
 	/** Member 0 in the hub as the loadout screen finds it: an inventory and a loadout, no weapon crystal. */
-	void SpawnMember(int32 Index)
+	UInventoryComponent *SpawnMember(int32 Index)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
 		if (!Actor)
 		{
-			return;
+			return nullptr;
 		}
 		FWoRTestWorld::AddComponent<UCrystalInventoryComponent>(Actor);
 		FWoRTestWorld::AddComponent<UEvolutionInventoryComponent>(Actor);
@@ -69,6 +74,7 @@ BEGIN_DEFINE_SPEC(FLoadoutCosmeticsSpec, "WoR.UI.LoadoutCosmetics", EAutomationT
 		FWoRTestWorld::AddComponent<ULoadoutComponent>(Actor);
 		Inventory->SavedLoadouts = {FCombatLoadout()};
 		Inventory->ActiveLoadoutIndex = 0;
+		return Inventory;
 	}
 END_DEFINE_SPEC(FLoadoutCosmeticsSpec)
 
@@ -185,6 +191,31 @@ void FLoadoutCosmeticsSpec::Define()
 																 Pool->GetPickedInfusionLook(KeyOf(0), EInfusionLookKind::Aura, COSMETICS_FIRE) == FireEveryPlace);
 		TestTrue(TEXT("the weapon keeps its default"), Pool->GetPickedInfusionLook(KeyOf(0), EInfusionLookKind::Weapon, COSMETICS_FIRE) == nullptr);
 		TestTrue(TEXT("the row shows it"), Screen->GetCosmeticRows()[0].Shown.EqualTo(FireEveryPlace->DisplayName));
+		Screen->PressBack();
+	});
+
+	It("on the screen: a Generic's one ring adapter gives the Adapter place its crystal's element", [this]()
+	{
+		if (!IsReady()) return;
+		Members[0]->CharacterClass = ECharacterClass::Generic;
+		UInventoryComponent *Inventory = SpawnMember(0);
+		if (!TestNotNull(TEXT("member inventory"), Inventory)) return;
+		FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+		Active.PrimarySlotType = EPrimarySlotType::Ring;
+		Active.PrimaryRing.RingEntry = FRingInventoryEntry::CreateFromRing(NewObject<URingData>(GetTransientPackage()));
+		Active.PrimaryRing.RingEntry.PersistentID = FGuid::NewGuid();
+		Active.PrimaryRing.RingEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
+		Active.PrimaryRing.RingEntry.AttachedItem.Crystal = FCrystalAttachment(COSMETICS_ADAPTER_GEM, COSMETICS_GEM_DURABILITY);
+		Active.BuildSlotsFromOldFields(ECharacterClass::Generic);
+
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(TestWorld->GetWorld(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ClickTabChip(LoadoutV2Chip_Cosmetics);
+		Screen->TurnCosmeticPlace(1);
+		const FName GemKey = InfusionLook::GetLookKey(ItemIdentity::GetElement(COSMETICS_ADAPTER_GEM), false);
+		TestTrue(TEXT("the Adapter place"), Screen->GetCosmeticPlace() == EInfusionLookKind::Ring);
+		TestTrue(TEXT("one row, the adapter crystal's element"), Screen->GetCosmeticRows().Num() == 1 && Screen->GetCosmeticRows()[0].LookKey == GemKey);
 		Screen->PressBack();
 	});
 }

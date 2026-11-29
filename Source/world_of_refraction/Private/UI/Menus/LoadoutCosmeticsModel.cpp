@@ -106,7 +106,8 @@ TArray<ESpellElement> WoRLoadoutCosmetics::GetSourceElements(UWorld *World, cons
 		AddSourceElement(Elements, *Executor, Actor, EInfusionSourceOption::WeaponCrystal);
 		break;
 	case EInfusionLookKind::Ring:
-		if (const URingData *Adapter = Loadout->GetActiveRing(); Adapter && Adapter->Form == EAdapterForm::Ring)
+		// D-110: the adapter in use is a Resonator's active one, anyone else's only one (as the executor reads it).
+		if (const URingData *Adapter = Loadout->GetActiveRing() ? Loadout->GetActiveRing() : Loadout->GetPrimaryRing(); Adapter && Adapter->Form == EAdapterForm::Ring)
 		{
 			AddSourceElement(Elements, *Executor, Actor, EInfusionSourceOption::ActiveRing);
 		}
