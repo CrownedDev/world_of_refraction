@@ -1611,6 +1611,16 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
 
+### D-279 — Infusion cosmetics are picked per source: weapon, adapter, evolution
+**Status:** DECIDED (Crown, 2026-11-29; rows and unlock approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-29 (Crown, reviewing B-626c's Cosmetics tab) · **Blocks:** B-638
+**Answer (Crown):** changes B-626c's "one look covers weapon, body and hand":
+- The Cosmetics page uses the Loadout's **Weapon / Adapter / Evolution** selector; **each place has its own pick**.
+- **Adapter: Ring only for now, on the hand.** Other adapter forms (Pistol, Trainer, later ones) get their own place when they come.
+- **Defaults:** each section lists **only the elements its source can give**; a look item **unlocks one place**.
+**Reference:** Warframe and Destiny 2 sell weapon, armour and emote cosmetics as separate items, each slot picked on its own; players like the clear "this is for that" read.
+
+---
+
 ### D-278 — The infusion look scales with the wearer's stats
 **Status:** DECIDED (Crown, 2026-11-29) · **Raised:** 2026-11-29 (Crown, brain session) · **Blocks:** B-637
 **Answer (Crown):** four dials on every infusion effect, pillar first, then a smaller sub-stat layer:
