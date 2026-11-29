@@ -14,6 +14,7 @@
 
 #include "CoreMinimal.h"
 #include "Character/ECharacterClass.h"
+#include "Equipment/Crystals/FCrystalId.h"
 #include "Equipment/Crystals/FEvolutionInventoryEntry.h"
 #include "Equipment/FRuntimeAttachedItem.h"
 #include "Equipment/Weapons/EWeaponType.h"
@@ -88,9 +89,49 @@ struct FLoadoutV2Entry
 	FText CrystalLine;
 };
 
+/** B-641 (Crown): what a line of the Equipment list is. The list has two sections, Gear and Items, each under a
+ *  header that A or a click opens and closes. */
+enum class ELoadoutV2ListRowKind : uint8
+{
+	GearHeader,
+	/** A Refractor's innate element, Gear's first line: fixed, never taken off. */
+	Innate,
+	/** Page.Entries[Index]. */
+	Entry,
+	/** "+ Add equipment", Gear's last line while an entry is free. */
+	AddFrame,
+	ItemsHeader,
+	/** Page.Items[Index]. */
+	Item
+};
+
+struct FLoadoutV2ListRow
+{
+	ELoadoutV2ListRowKind Kind = ELoadoutV2ListRowKind::Entry;
+	int32 Index = INDEX_NONE;
+};
+
+/** B-641: a fight item the character brings (a pouch pick, D-250), for the Items section. */
+struct FLoadoutV2ItemRow
+{
+	FText Name;
+	int32 Count = 0;
+	FWoRIcon Icon;
+	bool bHasTier = false;
+	EItemTier Tier = EItemTier::F_Tier;
+	/** As a socket would hold it, for the box's lines. */
+	FRuntimeAttachedItem Piece;
+};
+
 struct FLoadoutV2WeaponsPage
 {
 	TArray<FLoadoutV2Entry> Entries;
+	/** B-641: the Items section's fight items, and its header's count and budget (the fight-item slots). */
+	TArray<FLoadoutV2ItemRow> Items;
+	int32 ItemSlots = 0;
+	/** B-641: a Refractor's innate element, Gear's fixed first line (bHasInnate). */
+	bool bHasInnate = false;
+	ESpellElement InnateElement = ESpellElement::None;
 	int32 CellsUsed = 0;
 	int32 CellsBudget = 0;
 	/** "Cells used 4 of 5". */
@@ -226,6 +267,20 @@ namespace WoRLoadoutV2
 
 	/** The Weapons tab for the class (only the gear the class fights with). */
 	WORLD_OF_REFRACTION_API FLoadoutV2WeaponsPage BuildWeaponsPage(const FCombatLoadout &Loadout, ECharacterClass Class);
+
+	/** B-641: the Items section: the picked fight items (FightItems, in pick order) with their pouch counts, and the slots. */
+	WORLD_OF_REFRACTION_API void AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrystalId> &FightItems, const TMap<FCrystalId, int32> &Stacks, int32 SlotCount);
+
+	/** B-641: the Equipment list's lines: the Gear header, (a Refractor's innate line,) the entries and the Add frame,
+	 *  then the Items header and the fight items; a closed section keeps only its header. */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV2ListRow> BuildListRows(const FLoadoutV2WeaponsPage &Page, bool bGearOpen, bool bItemsOpen);
+
+	/** B-641: a Refractor's innate line in the box: the element, "Innate element", what its spells cast as, and that it
+	 *  is fixed. */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV2DetailLine> BuildInnateDetails(ESpellElement Element);
+
+	/** B-641: a header's count and budget: Gear "2/5 cells", Items "1/3 slots". */
+	WORLD_OF_REFRACTION_API FText GetSectionLine(const FLoadoutV2WeaponsPage &Page, ELoadoutV2ListRowKind Header);
 
 	/** Puts the draft into the loadout's next free place for its kind (a weapon: the primary, then a Generic's second
 	 *  weapon; an adapter: a Refractor's primary, else the adapter list; an evolution: the character's own slot, when the

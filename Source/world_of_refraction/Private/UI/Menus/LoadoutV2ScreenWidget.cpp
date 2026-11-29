@@ -3,6 +3,8 @@
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
 
 #include "Algo/IndexOf.h"
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -669,6 +671,7 @@ void ULoadoutV2ScreenWidget::RefreshData()
 	MemberIndex = Members.Num() > 0 ? FMath::Clamp(MemberIndex, 0, Members.Num() - 1) : 0;
 	RefreshInventorySide(); // D-249: the inventory's tab for the shown member
 	Page = FLoadoutV2WeaponsPage();
+	ListRows.Reset(); // B-641: no character, no lines (not even the headers)
 	InventoryPage = FLoadoutV2InventoryPage();
 	LoadoutName = FText::GetEmpty();
 	ApparelRows.Reset();
@@ -679,6 +682,20 @@ void ULoadoutV2ScreenWidget::RefreshData()
 	{
 		LoadoutName = WoRLoadoutScreen::FormatLoadoutTitle(Active->LoadoutName, Inventory->ActiveLoadoutIndex + 1, Inventory->SavedLoadouts.Num()); // "Bruiser (2 of 5)"
 		Page = WoRLoadoutV2::BuildWeaponsPage(*Active, Members[MemberIndex].Class);
+		// B-641: a Refractor's innate element leads Gear; the Items section is the member's fight-item picks (D-250).
+		const UCharacterDataComponent *Character = Loadout->GetOwner() ? Loadout->GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		if (const UCharacterData *Data = Character ? Character->CharacterData : nullptr; Data && Data->HasInnateElement())
+		{
+			Page.bHasInnate = true;
+			Page.InnateElement = Data->GetElement();
+		}
+		const UGameInstance *GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+		if (const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr)
+		{
+			const FName PouchKey = WoRGive::GetPouchKey(GetWorld(), Members[MemberIndex].Key);
+			WoRLoadoutV2::AddFightItems(Page, Pool->GetFightItems(PouchKey), Pool->GetCarriedItems(PouchKey), Pool->GetItemSlotCount(PouchKey));
+		}
+		ListRows = WoRLoadoutV2::BuildListRows(Page, bGearOpen, bItemsOpen);
 		// B-440f: the apparel places as today's gear page lists them (worn first, then the empty ones).
 		ApparelRows = WoRLoadoutScreen::BuildGearPage(*Active, Members[MemberIndex].Class).Rows.FilterByPredicate(&WoRLoadoutApparel::IsApparelRow);
 		if (IsOnSkillsTab())
@@ -757,6 +774,14 @@ void ULoadoutV2ScreenWidget::RefreshData()
 	{
 		++Selected; // a group's header has nothing to show: its first piece
 	}
+	if (bLandOnPiece && Mode == ELoadoutV2Mode::List && Tab == ELoadoutV2Tab::Weapons && !ListRows.IsEmpty())
+	{
+		// B-641: the list just opened on line 0, the Gear header: light the first piece (else the Add frame) instead.
+		const int32 Entry = FindListLine(ELoadoutV2ListRowKind::Entry);
+		const int32 Add = FindListLine(ELoadoutV2ListRowKind::AddFrame);
+		Selected = Entry != INDEX_NONE ? Entry : Add != INDEX_NONE ? Add : Selected;
+		bLandOnPiece = false;
+	}
 	if (!Items.IsValidIndex(PickedSocket))
 	{
 		PickedSocket = INDEX_NONE;
@@ -767,7 +792,38 @@ void ULoadoutV2ScreenWidget::RefreshData()
 const FLoadoutV2Entry *ULoadoutV2ScreenWidget::GetFocusedEntry() const
 {
 	const int32 Line = Mode == ELoadoutV2Mode::List ? Selected : ListSelected;
-	return Tab == ELoadoutV2Tab::Weapons && Page.Entries.IsValidIndex(Line) ? &Page.Entries[Line] : nullptr; // the Apparel tab lists no entry
+	if (Tab != ELoadoutV2Tab::Weapons || !ListRows.IsValidIndex(Line) || ListRows[Line].Kind != ELoadoutV2ListRowKind::Entry)
+	{
+		return nullptr; // the Apparel tab lists no entry; B-641: nor does a header, the innate line or a fight item
+	}
+	return Page.Entries.IsValidIndex(ListRows[Line].Index) ? &Page.Entries[ListRows[Line].Index] : nullptr;
+}
+
+const FLoadoutV2ListRow *ULoadoutV2ScreenWidget::GetListRow(int32 Line) const
+{
+	return Mode == ELoadoutV2Mode::List && Tab == ELoadoutV2Tab::Weapons && ListRows.IsValidIndex(Line) ? &ListRows[Line] : nullptr;
+}
+
+int32 ULoadoutV2ScreenWidget::FindListLine(ELoadoutV2ListRowKind Kind, int32 Index) const
+{
+	return ListRows.IndexOfByPredicate([Kind, Index](const FLoadoutV2ListRow &Row) { return Row.Kind == Kind && (Index == INDEX_NONE || Row.Index == Index); });
+}
+
+bool ULoadoutV2ScreenWidget::IsOnAddFrame() const
+{
+	const FLoadoutV2ListRow *Row = GetListRow(Selected);
+	return Row && Row->Kind == ELoadoutV2ListRowKind::AddFrame;
+}
+
+void ULoadoutV2ScreenWidget::ToggleSection(ELoadoutV2ListRowKind Header)
+{
+	bool &bOpen = Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : bItemsOpen;
+	bOpen = !bOpen;
+	Message = FText::GetEmpty();
+	RefreshData();
+	Selected = FMath::Max(0, FindListLine(Header)); // the lines under it came or went: the header stays lit
+	RefreshView();
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] the %s section %s"), Header == ELoadoutV2ListRowKind::GearHeader ? TEXT("Gear") : TEXT("Items"), bOpen ? TEXT("opens") : TEXT("closes"));
 }
 
 int32 ULoadoutV2ScreenWidget::GetWornApparelCount() const
@@ -1067,6 +1123,18 @@ void ULoadoutV2ScreenWidget::RefreshDetails()
 		}
 		return;
 	}
+	if (const FLoadoutV2ListRow *Row = GetListRow(GetBoxLine()); Row && Row->Kind == ELoadoutV2ListRowKind::Item)
+	{
+		// B-641: a fight item as its pouch tile reads (no cells: it is carried, not socketed).
+		constexpr bool bNoCells = true;
+		Details = Page.Items.IsValidIndex(Row->Index) ? WoRLoadoutV2::BuildAttachmentDetails(Page.Items[Row->Index].Piece, bNoCells) : TArray<FLoadoutV2DetailLine>();
+		return;
+	}
+	else if (Row && Row->Kind == ELoadoutV2ListRowKind::Innate)
+	{
+		Details = WoRLoadoutV2::BuildInnateDetails(Page.InnateElement); // B-641
+		return;
+	}
 	ULoadoutComponent *Loadout = nullptr;
 	UInventoryComponent *Inventory = nullptr;
 	const FCombatLoadout *Active = nullptr;
@@ -1116,7 +1184,7 @@ int32 ULoadoutV2ScreenWidget::GetLineCount() const
 			const int32 Worn = GetWornApparelCount();
 			return Worn + (Worn < ApparelRows.Num() ? 1 : 0); // the Add apparel frame last, while a place is free
 		}
-		return Page.Entries.Num() + (Page.bCanAdd ? 1 : 0); // the Add weapon frame last
+		return ListRows.Num(); // B-641: the Gear and Items sections, headers included
 	}
 }
 
@@ -1205,9 +1273,28 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 			}
 			return LOCTEXT("AddApparel", "+ Add apparel");
 		}
-		if (Page.Entries.IsValidIndex(Line))
+		if (const FLoadoutV2ListRow *Row = GetListRow(Line); Row && Row->Kind != ELoadoutV2ListRowKind::Entry && Row->Kind != ELoadoutV2ListRowKind::AddFrame)
 		{
-			const FLoadoutV2Entry &Entry = Page.Entries[Line];
+			switch (Row->Kind)
+			{
+			case ELoadoutV2ListRowKind::GearHeader:
+			case ELoadoutV2ListRowKind::ItemsHeader:
+			{
+				// B-641: the header's open / closed mark, then the section's name.
+				const FText Mark = IsSectionOpen(Row->Kind) ? LOCTEXT("SectionOpenMark", "▾") : LOCTEXT("SectionClosedMark", "▸");
+				const FText Section = Row->Kind == ELoadoutV2ListRowKind::GearHeader ? LOCTEXT("SectionGear", "Gear") : LOCTEXT("SectionItems", "Items");
+				return FText::Format(LOCTEXT("SectionName", "{0}  {1}"), Mark, Section);
+			}
+			case ELoadoutV2ListRowKind::Innate:
+				return WoRGameNames::GetElementName(Page.InnateElement);
+			case ELoadoutV2ListRowKind::Item:
+			default:
+				return Page.Items.IsValidIndex(Row->Index) ? Page.Items[Row->Index].Name : FText::GetEmpty();
+			}
+		}
+		if (const FLoadoutV2Entry *Found = GetRowEntry(Line))
+		{
+			const FLoadoutV2Entry &Entry = *Found;
 			// B-485: the socket shows as a badge when the icon table has one; else its name in brackets, as before.
 			const bool bBadge = Entry.SocketBadges.Num() > 0 && FindIcon(Entry.SocketBadges[0]) != nullptr;
 			const FText Name = bBadge ? Entry.Name : NameWithSocket(Entry.Name, Entry.SocketName);
@@ -1239,9 +1326,17 @@ FText ULoadoutV2ScreenWidget::GetLineSubName(int32 Line) const
 			return FText::GetEmpty(); // a socket's text has its tier ("Garnet (F)")
 		}
 	}
-	if (Mode == ELoadoutV2Mode::List && Tab == ELoadoutV2Tab::Weapons && Page.Entries.IsValidIndex(Line))
+	if (const FLoadoutV2ListRow *Row = GetListRow(Line); Row && Row->Kind == ELoadoutV2ListRowKind::Innate)
 	{
-		const FLoadoutV2Entry &Entry = Page.Entries[Line];
+		return LOCTEXT("InnateSubName", "Innate element"); // B-641
+	}
+	else if (Row && Row->Kind == ELoadoutV2ListRowKind::Item && Page.Items.IsValidIndex(Row->Index) && Page.Items[Row->Index].bHasTier)
+	{
+		return WoRGameNames::GetTierLetter(Page.Items[Row->Index].Tier);
+	}
+	if (const FLoadoutV2Entry *Found = GetRowEntry(Line))
+	{
+		const FLoadoutV2Entry &Entry = *Found;
 		return Entry.Kind == ELoadoutV2EntryKind::Weapon	? WoRLoadoutV2Grid::GetTypeTierLine(Entry.TypeIcon.Name, Entry.Tier) // a pair: what the two make, the main hand's tier
 			 : Entry.Kind == ELoadoutV2EntryKind::Adapter ? WoRLoadoutV2Grid::GetTypeTierLine(WoRGameNames::GetAdapterWord(), Entry.Tier)
 														  : Entry.CrystalLine; // B-641: "Emerald (S) · Wind"
@@ -1331,11 +1426,22 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 					   ? FText::GetEmpty() // B-482b: the socket is in the name's brackets; the tier is in the box
 					   : FText::Format(LOCTEXT("AddApparelLine", "{0}/{1} left"), FText::AsNumber(ApparelRows.Num() - Worn), FText::AsNumber(ApparelRows.Num()));
 		}
-		if (Page.Entries.IsValidIndex(Line))
+		if (const FLoadoutV2ListRow *Row = GetListRow(Line))
 		{
-			return FText::GetEmpty(); // B-484: ACTIVE is the row's tag (GetLineTag)
+			switch (Row->Kind)
+			{
+			case ELoadoutV2ListRowKind::GearHeader:
+			case ELoadoutV2ListRowKind::ItemsHeader:
+				return WoRLoadoutV2::GetSectionLine(Page, Row->Kind); // B-641: "2/5 cells", "1/3 slots"
+			case ELoadoutV2ListRowKind::Innate:
+				return LOCTEXT("InnateFixed", "Fixed");
+			case ELoadoutV2ListRowKind::AddFrame:
+				return Page.AddFrameLine;
+			default:
+				return FText::GetEmpty(); // B-484: ACTIVE is an entry's tag (GetLineTag); a fight item's count is in its name
+			}
 		}
-		return Page.AddFrameLine;
+		return FText::GetEmpty();
 	}
 }
 
@@ -1365,6 +1471,16 @@ ULoadoutV2ScreenWidget::FLineIcons ULoadoutV2ScreenWidget::GetLineIcons(int32 Li
 			// stays on the character's own evolution.
 			Icons.bHasTier = Entry->Kind == ELoadoutV2EntryKind::Evolution;
 			Icons.Tier = Entry->Tier;
+		}
+		else if (const FLoadoutV2ListRow *Row = GetListRow(Line); Row && Row->Kind == ELoadoutV2ListRowKind::Item && Page.Items.IsValidIndex(Row->Index))
+		{
+			Icons.Type = Page.Items[Row->Index].Icon; // B-641: the fight item's badge; its tier is written under it
+		}
+		else if (Row && Row->Kind == ELoadoutV2ListRowKind::Innate)
+		{
+			Icons.Type.Kind = ELoadoutV2IconKind::Element;
+			Icons.Type.Element = Page.InnateElement;
+			Icons.Type.Name = WoRGameNames::GetElementName(Page.InnateElement);
 		}
 		return Icons;
 	}
@@ -1464,11 +1580,8 @@ FText ULoadoutV2ScreenWidget::GetLineTag(int32 Line) const
 
 const FLoadoutV2Entry *ULoadoutV2ScreenWidget::GetRowEntry(int32 Line) const
 {
-	if (Mode != ELoadoutV2Mode::List || Tab != ELoadoutV2Tab::Weapons)
-	{
-		return nullptr;
-	}
-	return Page.Entries.IsValidIndex(Line) ? &Page.Entries[Line] : nullptr;
+	const FLoadoutV2ListRow *Row = GetListRow(Line);
+	return Row && Row->Kind == ELoadoutV2ListRowKind::Entry && Page.Entries.IsValidIndex(Row->Index) ? &Page.Entries[Row->Index] : nullptr; // B-641
 }
 
 TArray<FLoadoutV2DetailLine> ULoadoutV2ScreenWidget::BuildSlotDetails(ELoadoutV2Slot GearSlot) const
@@ -3795,6 +3908,7 @@ void ULoadoutV2ScreenWidget::MoveMember(int32 Delta)
 	}
 	MemberIndex = ((MemberIndex + Delta) % Members.Num() + Members.Num()) % Members.Num();
 	Selected = 0;
+	bLandOnPiece = true; // B-641: past the Gear header
 	SkillEntry = 0; // B-629: another character's entries, from the first
 	Message = FText::GetEmpty();
 	RefreshData();
@@ -3827,6 +3941,13 @@ void ULoadoutV2ScreenWidget::ClickLine(int32 Line)
 {
 	if (Line < 0 || Line >= GetLineCount() || Mode == ELoadoutV2Mode::WindowAsk)
 	{
+		return;
+	}
+	if (const FLoadoutV2ListRow *Row = GetListRow(Line); Row && (Row->Kind == ELoadoutV2ListRowKind::GearHeader || Row->Kind == ELoadoutV2ListRowKind::ItemsHeader))
+	{
+		Selected = Line;
+		ToggleSection(Row->Kind); // B-641: one click on a header opens or closes it
+		PlayCue(EWoRMenuCue::Confirm);
 		return;
 	}
 	if (Line == Selected)
@@ -4159,6 +4280,7 @@ void ULoadoutV2ScreenWidget::ShowTab(ELoadoutV2Tab NewTab)
 	Mode = Tab == ELoadoutV2Tab::Skills ? ELoadoutV2Mode::SkillRows : ELoadoutV2Mode::List; // the tab's top level
 	SkillsReturnLine = INDEX_NONE; // B-610: a tab change ends a jump from Equipment
 	Selected = 0;
+	bLandOnPiece = true; // B-641: past the Gear header
 	Message = FText::GetEmpty();
 	RefreshData();
 	if (IsOnSkillsTab())
@@ -4264,6 +4386,18 @@ void ULoadoutV2ScreenWidget::PressA()
 		else if (const FLoadoutV2Entry *Entry = GetFocusedEntry())
 		{
 			OpenWindowForEntry(*Entry);
+		}
+		else if (const FLoadoutV2ListRow *Row = GetListRow(Selected))
+		{
+			// B-641: a header opens or closes its section; the innate line and a fight item say where they change.
+			if (Row->Kind == ELoadoutV2ListRowKind::GearHeader || Row->Kind == ELoadoutV2ListRowKind::ItemsHeader)
+			{
+				ToggleSection(Row->Kind);
+				return;
+			}
+			Message = Row->Kind == ELoadoutV2ListRowKind::Innate ? LOCTEXT("InnateCantRemove", "A Refractor's innate element is fixed: it never comes off.")
+																 : LOCTEXT("ItemPickOnPouch", "Fight items are picked on the Inventory page's Pouch.");
+			RefreshView();
 		}
 		return;
 	case ELoadoutV2Mode::Options:

@@ -2,6 +2,7 @@
 
 #include "UI/Menus/LoadoutV2Model.h"
 #include "Loadout/WornGear.h"
+#include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Crystals/StatStone.h"
 #include "Equipment/Rings/RingData.h"
@@ -15,6 +16,7 @@
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Effects/EffectText.h"
 #include "UI/Menus/LoadoutScreenModel.h"
+#include "UI/Menus/LoadoutV2InventoryModel.h"
 #include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 
@@ -1201,6 +1203,77 @@ FText WoRLoadoutV2::GetEvolutionCrystalLine(const UEvolutionItemData *Evolution,
 	}
 	return FText::Format(LOCTEXT("EvolutionCrystalLine", "{0} ({1}) · {2}"), WoRGameNames::GetCrystalTypeName(Evolution->CrystalType), WoRGameNames::GetTierLetter(Tier),
 						 WoRGameNames::GetElementName(Evolution->GetAssociatedElement()));
+}
+
+void WoRLoadoutV2::AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrystalId> &FightItems, const TMap<FCrystalId, int32> &Stacks, int32 SlotCount)
+{
+	Page.ItemSlots = SlotCount;
+	for (const FCrystalId &Id : FightItems)
+	{
+		FLoadoutV2ItemRow &Row = Page.Items.AddDefaulted_GetRef();
+		const bool bStone = CrystalTypeHelpers::IsAugmentStoneType(Id.Type);
+		Row.Piece.Kind = bStone ? EAttachedItemKind::AugmentStone : EAttachedItemKind::Crystal;
+		Row.Piece.Crystal.Id = StatStone::Normalize(Id);
+		Row.Count = Stacks.FindRef(Id);
+		Row.Name = GetStackedName(WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Row.Piece.Crystal.Id).Type), Row.Count);
+		Row.Icon = MakeSocketIcon(Row.Piece);
+		Row.bHasTier = !CrystalTypeHelpers::IsPotionType(Id.Type) && GetAttachmentTier(Row.Piece, Row.Tier); // a potion has one strength
+	}
+}
+
+TArray<FLoadoutV2ListRow> WoRLoadoutV2::BuildListRows(const FLoadoutV2WeaponsPage &Page, bool bGearOpen, bool bItemsOpen)
+{
+	TArray<FLoadoutV2ListRow> Rows;
+	Rows.Add({ELoadoutV2ListRowKind::GearHeader});
+	if (bGearOpen)
+	{
+		if (Page.bHasInnate)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::Innate});
+		}
+		for (int32 Index = 0; Index < Page.Entries.Num(); ++Index)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::Entry, Index});
+		}
+		if (Page.bCanAdd)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::AddFrame});
+		}
+	}
+	Rows.Add({ELoadoutV2ListRowKind::ItemsHeader});
+	if (bItemsOpen)
+	{
+		for (int32 Index = 0; Index < Page.Items.Num(); ++Index)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::Item, Index});
+		}
+	}
+	return Rows;
+}
+
+TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildInnateDetails(ESpellElement Element)
+{
+	using namespace LoadoutV2Build;
+	TArray<FLoadoutV2DetailLine> Lines;
+	const FText ElementName = WoRGameNames::GetElementName(Element);
+	if (FLoadoutV2DetailLine *Piece = AddLine(Lines, ELoadoutV2DetailKind::Piece, ElementName, FText::GetEmpty()))
+	{
+		Piece->Icon.Kind = ELoadoutV2IconKind::Element;
+		Piece->Icon.Element = Element;
+		Piece->Icon.Name = ElementName;
+		Piece->TypeName = LOCTEXT("InnateTypeName", "Innate element");
+	}
+	// GenericSpellInherit: a Generic spell takes the caster's element.
+	AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("InnateGenericSpells", "Generic spells cast as"), ElementName);
+	Lines.Add(MakeNoteLine(LOCTEXT("InnateFixedNote", "A Refractor's own element: fixed, it never comes off.")));
+	return Lines;
+}
+
+FText WoRLoadoutV2::GetSectionLine(const FLoadoutV2WeaponsPage &Page, ELoadoutV2ListRowKind Header)
+{
+	return Header == ELoadoutV2ListRowKind::GearHeader
+			   ? FText::Format(LOCTEXT("GearSectionLine", "{0}/{1} cells"), FText::AsNumber(Page.CellsUsed), FText::AsNumber(Page.CellsBudget))
+			   : FText::Format(LOCTEXT("ItemsSectionLine", "{0}/{1} slots"), FText::AsNumber(Page.Items.Num()), FText::AsNumber(Page.ItemSlots));
 }
 
 TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildWeaponDetails(const FWeaponInventoryEntry &Weapon, bool bSimple)
