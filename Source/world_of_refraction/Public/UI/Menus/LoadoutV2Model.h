@@ -26,6 +26,7 @@
 
 struct FCombatLoadout;
 class UAbilityData;
+class UEvolutionItemData;
 
 /** A socket as the v2 screen draws it: an icon only (UIScreens: crystals a hexagon, stones a pebble, evolutions a star). */
 enum class ELoadoutV2SocketIcon : uint8
@@ -83,6 +84,8 @@ struct FLoadoutV2Entry
 	bool bActive = false;
 	/** A weapon entry's skill slots (D-211 for a pair), 0 otherwise. */
 	int32 SkillSlots = 0;
+	/** B-641: the evolution line's crystal, tier and element ("Emerald (S) · Wind"), the quiet line under its name. */
+	FText CrystalLine;
 };
 
 struct FLoadoutV2WeaponsPage
@@ -216,6 +219,10 @@ namespace WoRLoadoutV2
 
 	/** B-485: the tier of what a socket holds; false for an empty socket. */
 	WORLD_OF_REFRACTION_API bool GetAttachmentTier(const FRuntimeAttachedItem &Item, EItemTier &OutTier);
+
+	/** B-641 (Crown): an evolution's crystal, tier and element, "Emerald (S) · Wind", read off its own data; empty with
+	 *  no evolution asset. */
+	WORLD_OF_REFRACTION_API FText GetEvolutionCrystalLine(const UEvolutionItemData *Evolution, EItemTier Tier);
 
 	/** The Weapons tab for the class (only the gear the class fights with). */
 	WORLD_OF_REFRACTION_API FLoadoutV2WeaponsPage BuildWeaponsPage(const FCombatLoadout &Loadout, ECharacterClass Class);

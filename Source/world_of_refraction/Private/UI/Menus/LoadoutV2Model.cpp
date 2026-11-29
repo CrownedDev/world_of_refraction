@@ -481,6 +481,7 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 		Seat.Place = ELoadoutV2Place::Seat;
 		Seat.Name = Loadout.PrimaryEvolution.Item ? FText::FromString(Loadout.PrimaryEvolution.Item->ItemName) : LOCTEXT("EvolutionMissing", "Evolution (missing)");
 		Seat.Tier = Loadout.PrimaryEvolution.Tier; // B-516b: its own badge, as its detail line
+		Seat.CrystalLine = GetEvolutionCrystalLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
 		Page.Entries.Add(MoveTemp(Seat));
 	}
 	int32 WeaponEntries = 0;
@@ -1134,6 +1135,7 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildEntryDetails(const FCombatLoadou
 		const UEvolutionItemData *Evolution = Loadout.PrimaryEvolution.Item;
 		AddLine(Lines, ELoadoutV2DetailKind::Piece, Evolution ? FText::FromString(Evolution->ItemName) : LOCTEXT("EvolutionMissing", "Evolution (missing)"),
 				WoRGameNames::GetTierLetter(Loadout.PrimaryEvolution.Tier));
+		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Evolution, Loadout.PrimaryEvolution.Tier)); // B-641
 		FRuntimeAttachedItem AsItem;
 		AsItem.Kind = EAttachedItemKind::Evolution;
 		AsItem.Evolution = Loadout.PrimaryEvolution;
@@ -1189,6 +1191,16 @@ bool WoRLoadoutV2::GetAttachmentTier(const FRuntimeAttachedItem &Item, EItemTier
 	}
 	OutTier = Item.IsEvolution() ? Item.Evolution.Tier : StatStone::AsRowId(Item.Crystal.Id).Tier;
 	return true;
+}
+
+FText WoRLoadoutV2::GetEvolutionCrystalLine(const UEvolutionItemData *Evolution, EItemTier Tier)
+{
+	if (!Evolution)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::Format(LOCTEXT("EvolutionCrystalLine", "{0} ({1}) · {2}"), WoRGameNames::GetCrystalTypeName(Evolution->CrystalType), WoRGameNames::GetTierLetter(Tier),
+						 WoRGameNames::GetElementName(Evolution->GetAssociatedElement()));
 }
 
 TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildWeaponDetails(const FWeaponInventoryEntry &Weapon, bool bSimple)
@@ -1280,6 +1292,10 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildAttachmentDetails(const FRuntime
 		Piece->Icon = MakeSocketIcon(Item); // B-485: its element badge (or the stone's)
 		constexpr int32 FILLED_SOCKET = 1; // SocketWord numbers only an empty socket; this one is filled
 		Piece->TypeName = SocketWord(Item, FILLED_SOCKET); // B-487b: "Crystal", "Stone", "Evolution"; no "Type" row
+	}
+	if (Item.IsEvolution())
+	{
+		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Item.Evolution.Item, Item.Evolution.Tier)); // B-641
 	}
 	const ESpellElement Element = Item.GetElement();
 	AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailElement", "Element"), Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element));
