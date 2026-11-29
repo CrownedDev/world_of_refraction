@@ -273,6 +273,10 @@ public:
      *  Refused during a fight. */
     bool TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCombatLoadout &)> Change, FText &OutRefusal);
 
+    /** B-640b: the first rule finding After has that Before hasn't (why a pick is refused, TryChangeLoadout); empty
+     *  when none. The Loadout window checks a tile with it before the pick. */
+    FText FindNewFinding(const FCombatLoadout &Before, const FCombatLoadout &After) const;
+
     // ==================== BATTLE PREPARATION ====================
 
     /** Prepare loadout for battle (reset item uses, validate) */
