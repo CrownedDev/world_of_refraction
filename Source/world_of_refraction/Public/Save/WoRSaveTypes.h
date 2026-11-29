@@ -18,6 +18,7 @@
 #include "Equipment/Apparel/ApparelBonusLine.h"
 #include "Combat/Actions/ActionStatModifiers.h" // ESubStat::None (B-353)
 #include "Equipment/FRuntimeAttachedItem.h"
+#include "Infusion/InfusionLook.h" // EInfusionLookKind (B-638)
 #include "WoRSaveTypes.generated.h"
 
 /** A data asset by id and path. Resolve loads it (synchronously) or returns null. */
@@ -817,6 +818,10 @@ struct WORLD_OF_REFRACTION_API FSavedInfusionLookPick
 
 	UPROPERTY()
 	FSoftObjectPath Look;
+
+	/** D-279 (B-638): the place it is worn in. None: a B-626c save's pick, worn in all three places on load. */
+	UPROPERTY()
+	EInfusionLookKind Place = EInfusionLookKind::None;
 };
 
 /** UPoolSubsystem's owned items. */

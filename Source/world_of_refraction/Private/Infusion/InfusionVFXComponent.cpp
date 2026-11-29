@@ -510,12 +510,12 @@ FInfusionLookPlace UInfusionVFXComponent::ResolveLookPlace(EInfusionLookKind Kin
     const UGameInstance *GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
     const FName Character = CharacterDataComponent ? UPoolSubsystem::GetCharacterKey(CharacterDataComponent) : NAME_None;
-    if (const UInfusionLookData *Picked = Pool && !Character.IsNone() ? Pool->GetPickedInfusionLook(Character, LookKey) : nullptr)
+    if (const UInfusionLookData *Picked = Pool && !Character.IsNone() ? Pool->GetPickedInfusionLook(Character, Kind, LookKey) : nullptr)
     {
         const FInfusionLookPlace Place = Picked->GetPlace(Kind);
         if (Place.IsSet())
         {
-            return Place; // the cosmetic, place by place: an empty place keeps the default
+            return Place; // D-279: the place's own pick; an empty place keeps the default
         }
     }
     const UImpactVisualDefaults *Defaults = UImpactVisualDefaults::Get();

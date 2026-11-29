@@ -140,6 +140,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	bool bIce = false;
 
+	/** D-279: the one place a cosmetic look unlocks (Weapon Glow, Ring Flame = the hand, Body Aura). None: every place,
+	 *  as the defaults are (their places are filled in all three). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
+	EInfusionLookKind Place = EInfusionLookKind::None;
+
 	/** A weapon crystal's look, on the weapon in hand. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	FInfusionLookPlace Weapon;
@@ -172,6 +177,9 @@ public:
 
 	/** The pick key: the element's name, or Ice. */
 	FName GetLookKey() const { return InfusionLook::GetLookKey(Element, bIce); }
+
+	/** D-279: this look can be worn in Kind's place (Place None covers all three). */
+	bool CoversPlace(EInfusionLookKind Kind) const { return Kind != EInfusionLookKind::None && (Place == EInfusionLookKind::None || Place == Kind); }
 
 	FString GetLookString() const;
 
