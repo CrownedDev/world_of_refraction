@@ -8,7 +8,7 @@
 // shown; X switches the full and simple views, remembered for the session). The Add gear window: on the Add weapon
 // frame it asks Weapon / Adapter / Evolution first; A on an entry opens it for that entry (Edit). Its slots (Main hand,
 // Off hand, Augment socket 1 and 2; an Adapter; the Evolution) each open a list: A Pick, A Remove on the EQUIPPED line,
-// X Compare (weapons), Y Confirm, B back. An evolution asks "Attach ... ? Uses 2 cells" first. L3 / 6 sets the focused
+// X Compare (weapons), Y Confirm, B back (B-633, B-640: A equips at once, an evolution too). L3 / 6 sets the focused
 // weapon entry active; Y Options (Set active, Saved loadouts, Remove all gear, Help, Cosmetics shortcuts).
 // B-440e (D-111): Options' Saved loadouts opens the saved list (WoRLoadoutSaved): A uses the lit one (or makes a new one
 // on the last line), X duplicates it, Y renames it in a name box (Enter keeps, Esc drops); B goes back to Options.
@@ -30,7 +30,9 @@
 // isn't wearing, grouped (WoRLoadoutV2::BuildInventoryPage); the box shows the lit or hovered piece; A on a piece opens
 // the Add equipment window with it already picked (the same window and Confirm as "+ Add equipment").
 // B-633 (Q-633): the window opens straight on its first slot's grid with the ‹ Weapon · Adapter · Evolution › selector
-// (mockup v5); A equips a piece at once (no Y Confirm), a new evolution still asks first, a refused pick says why.
+// (mockup v5); A equips a piece at once (no Y Confirm), a refused pick says why.
+// B-640 (Q-640): an evolution goes in at once too (no "Attach ...?" ask); the window stays on its grid, the tile's
+// box line "Uses 2 cells · n of 5 used".
 
 #pragma once
 
@@ -84,7 +86,7 @@ enum class ELoadoutV2Mode : uint8
 	WindowSlots,
 	/** The focused slot's list of pieces. */
 	WindowItems,
-	/** "Attach ... to ...? Uses 2 cells": A Attach, B Not now. */
+	/** OBSOLETE (B-640): "Attach ... to ...? Uses 2 cells": A Attach, B Not now. Nothing opens it; removed after Crown's PIE pass. */
 	WindowAsk,
 	/** B-476d, the Skills tab. B-629 (mockup menus/skills/v1): its top level, the lit entry's skill slots under the
 	 *  ‹ entry › selector (B-476d's list of entries is gone). */
@@ -533,7 +535,9 @@ private:
 	void OpenWindowForEntry(const FLoadoutV2Entry &Entry);
 	/** B-531: the window edits an entry with a piece of another kind (it replaces the entry once a piece is picked). */
 	bool IsReplacingKind() const;
-	/** B-633 (Q-633): a picked piece goes into the loadout at once (a new evolution asks first; a refusal says why). */
+	/** B-640 (Q-640): the entry of the character's one evolution, which an evolution pick swaps; false when it has none. */
+	bool FindWornEvolutionEntry(const FCombatLoadout &Active, FLoadoutV2Entry &OutEntry) const;
+	/** B-633 (Q-633): a picked piece goes into the loadout at once (a refusal says why); B-640: an evolution stays on its grid. */
 	void CommitPick();
 	/** B-633: after a pick went in, the window stays open on that entry as the loadout now holds it. */
 	void StayOnAppliedEntry(const FLoadoutV2Draft &Applied);

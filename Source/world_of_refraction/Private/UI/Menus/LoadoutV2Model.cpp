@@ -798,11 +798,9 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	FLoadoutV2KindChoice &Evolution = Kinds.AddDefaulted_GetRef();
 	Evolution.Kind = ELoadoutV2DraftKind::Evolution;
 	Evolution.Name = LOCTEXT("KindEvolution", "Add an evolution");
-	if (Loadout.IsEvolutionLoadout())
-	{
-		Evolution.Refusal = LOCTEXT("RefuseOneEvolution", "One evolution per character: it already has one.");
-	}
-	else if (!PrimaryIsFree(Loadout))
+	// B-640 (Q-640): one evolution per character still, but the kind stays open when it has one: its grid lists every
+	// owned evolution, the worn one ticked, and a pick swaps it (the window edits that entry).
+	if (!Loadout.IsEvolutionLoadout() && !PrimaryIsFree(Loadout))
 	{
 		// TODO: B-476: the character's own evolution beside gear needs its own place (D-210); today it takes the first entry.
 		Evolution.Refusal = LOCTEXT("RefuseEvolutionNeedsPrimary", "Free the first entry for the evolution.");
@@ -923,7 +921,7 @@ TArray<FLoadoutV2PieceChoice> WoRLoadoutV2::BuildEvolutionChoices(const FCombatL
 		Choice.Name = FText::FromString(Owned.Item->ItemName);
 		const FRuntimeAttachedItem Attachment = EvolutionAttachment(Owned);
 		const ESpellElement Element = Attachment.GetElement();
-		Choice.Line = FText::Format(LOCTEXT("EvolutionChoiceLine", "{0} · {1} cells"),
+		Choice.Line = FText::Format(LOCTEXT("EvolutionChoiceLine", "{0} · Uses {1} cells"),
 									Element == ESpellElement::None ? WoRGameNames::GetTierLetter(Owned.Tier) : WoRGameNames::GetElementName(Element),
 									FText::AsNumber(LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST));
 		if (InUse.Contains(Owned.InstanceID))

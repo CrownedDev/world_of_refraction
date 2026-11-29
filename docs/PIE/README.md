@@ -104,6 +104,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-634](B-634.md) | `feature/B-634-test-set` (built 2026-11-25) | The current test set: `wor.Debug.TestSet`, the shops' slices, Garrick's three infusion sources (9 checks) | Pending |
 | [B-635](B-635.md) | `feature/B-635-party-profile` (built 2026-11-25) | The Party screen's A opens the member's Profile (the sheet in three columns, where a stat comes from) (13 checks) | Pending |
 | [B-636](B-636.md) | `feature/B-636-element-colours` (built 2026-11-25) | Element colours to Crown's set: yellow Earth, orange Lightning, jade Wind (6 checks) | Pending |
+| [B-640](B-640.md) | `fix/B-640-evolution-pick` (built 2026-11-29) | An evolution picked in the Loadout grid goes in at once; the old cells list never opens | Pending |
 | [B-639](B-639.md) | `feature/B-639-test-set-auto` (built 2026-11-29) | The test set applies itself once when the list changed; Crown's swaps stay until it changes again | Pending |
 | [B-638](B-638.md) | `feature/B-638-cosmetics-per-place` (built 2026-11-29) | Cosmetics per place: the Weapon / Adapter / Evolution selector, each place lists its source's elements and keeps its own pick; old picks fill all three | Pending |
 | [B-626c](B-626c.md) | `feature/B-626c-infusion-looks` (built 2026-11-29) | Infusion looks as data: the Cosmetics tab picks a look per element, the fight shows it on the weapon, body or hand (8 checks) | Pending |
