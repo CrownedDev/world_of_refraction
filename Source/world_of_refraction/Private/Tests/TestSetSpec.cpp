@@ -159,6 +159,24 @@ void FTestSetSpec::Define()
 		TestEqual(TEXT("no S gem used as an item"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
 	});
 
+	It("B-642 (Crown): gives the pieces loose: a socketed copy is not used again, and the sockets' crystals and stone go in the pouch", [this]()
+	{
+		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
+		const FRuntimeAttachedItem Empty;
+		const FRuntimeAttachedItem Gem = TestSetCrystal(Set.GenericWeaponCrystal);
+		TestTrue(TEXT("both sockets empty: loose, used again"), WoRTestSet::IsLoose(Empty, Empty));
+		TestFalse(TEXT("a crystal in: not loose, a fresh copy is given"), WoRTestSet::IsLoose(Gem, Empty));
+		FRuntimeAttachedItem Stone;
+		Stone.Kind = EAttachedItemKind::AugmentStone;
+		Stone.Crystal = FCrystalAttachment(Set.GenericWeaponStone, 0);
+		TestFalse(TEXT("a stone in: not loose"), WoRTestSet::IsLoose(Empty, Stone));
+		const TArray<FCrystalId> Loose = WoRTestSet::GetLooseSocketCrystals(Set);
+		for (const FCrystalId &Crystal : {Set.GenericWeaponCrystal, Set.GenericWeaponStone, Set.GenericAdapterCrystal})
+		{
+			TestEqual(TEXT("each socket's crystal or stone goes in the pouch, a None one not"), Loose.Contains(Crystal), Crystal.Type != ECrystalType::None);
+		}
+	});
+
 	It("stocks each home shop with its slice", [this]()
 	{
 		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();

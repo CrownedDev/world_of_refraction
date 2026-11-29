@@ -139,17 +139,17 @@ namespace
 		return Names.IsEmpty() ? FString(TEXT("none")) : FString::Join(Names, TEXT(", "));
 	}
 
-	/** An owned copy of Asset used again (not a class kit piece, not taken yet, and with Want set: its crystal socket empty
-	 *  or holding Want), so a second run doesn't pile copies in the chest; else Give() gives a fresh one through the
-	 *  inventory (it reaches the pool as the character's). Its id, invalid when refused. */
+	/** An owned copy of Asset used again (not a class kit piece, not taken yet, and loose: B-642, both sockets empty), so a
+	 *  second run doesn't pile copies in the chest; else Give() gives a fresh one through the inventory (it reaches the
+	 *  pool as the character's). Its id, invalid when refused. */
 	template <class TEntry, class TAsset>
 	FGuid ReuseOrGive(const TArray<TEntry> &Owned, TAsset *TEntry::*Field, const TAsset *Asset, const TSet<FGuid> &Taken, const UPoolSubsystem &Pool,
-					  const FCrystalId *Want, TFunctionRef<bool()> Give)
+					  TFunctionRef<bool()> Give)
 	{
 		const TEntry *Found = Owned.FindByPredicate([&](const TEntry &Entry)
 		{
 			return Entry.*Field == Asset && !Taken.Contains(Entry.PersistentID) && !Pool.IsClassDefault(Entry.PersistentID) &&
-				   (!Want || Entry.AttachedItem.IsEmpty() || (Entry.AttachedItem.IsCrystal() && Entry.AttachedItem.Crystal.Id == *Want));
+				   WoRTestSet::IsLoose(Entry.AttachedItem, Entry.StoneSocket);
 		});
 		if (Found)
 		{
@@ -210,7 +210,8 @@ namespace
 		Lines.Add(FString::Printf(TEXT("tier %s: %s"), *UEnum::GetValueAsString(Tier), Raised.IsEmpty() ? TEXT("every piece already") : *FString::Join(Raised, TEXT(", "))));
 	}
 
-	bool FindSetMember(UWorld *World, const ULoadoutComponent *PawnLoadout, FLoadoutScreenMember &OutMember)
+	// OBSOLETE (B-642: the set slots no skill, Crown fills them on the Skills page): delete after Crown's PIE pass.
+	[[maybe_unused]] bool FindSetMember(UWorld *World, const ULoadoutComponent *PawnLoadout, FLoadoutScreenMember &OutMember)
 	{
 		for (const FLoadoutScreenMember &Member : WoRLoadoutScreen::BuildMembers(World))
 		{
@@ -225,7 +226,7 @@ namespace
 	}
 
 	/** Every empty skill slot of the worn entries gets the first skill its list offers, as the Skills tab would put it. */
-	FString FillSkillSlots(UWorld *World, const FLoadoutScreenMember &Member)
+	[[maybe_unused]] FString FillSkillSlots(UWorld *World, const FLoadoutScreenMember &Member) // OBSOLETE (B-642), as above
 	{
 		TArray<FString> Put;
 		for (int32 Fill = 0; Fill < MAX_SKILL_SLOT_FILLS; ++Fill)
@@ -428,6 +429,24 @@ bool WoRTestSet::WearGenericKit(FCombatLoadout &Loadout, const FEvolutionInvento
 	return OutRefusal.IsEmpty() && ApplyDraft(Loadout, Generic, Ring, OutRefusal);
 }
 
+bool WoRTestSet::IsLoose(const FRuntimeAttachedItem &Socket, const FRuntimeAttachedItem &StoneSocket)
+{
+	return Socket.IsEmpty() && StoneSocket.IsEmpty();
+}
+
+TArray<FCrystalId> WoRTestSet::GetLooseSocketCrystals(const UWoRTestSet &Set)
+{
+	TArray<FCrystalId> Loose;
+	for (const FCrystalId &Crystal : {Set.GenericWeaponCrystal, Set.GenericWeaponStone, Set.GenericAdapterCrystal})
+	{
+		if (Crystal.Type != ECrystalType::None)
+		{
+			Loose.Add(Crystal);
+		}
+	}
+	return Loose;
+}
+
 FString WoRTestSet::Apply(UWorld *World)
 {
 	const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
@@ -479,32 +498,31 @@ FString WoRTestSet::Apply(UWorld *World)
 	}
 	Lines.Add(FString::Printf(TEXT("replaced pouch (now in storage): %s"), ItemNames.IsEmpty() ? TEXT("none") : *FString::Join(ItemNames, TEXT(", "))));
 
-	// The pouch: the set's items and the two kit crystals (a socket takes its crystal from the pouch).
+	// The pouch: the set's items, and (B-642) the crystals and stone the Generic's sockets held, loose for the player to put in.
 	for (const FWoRTestSetItem &Item : Set.Items)
 	{
 		Pool->CarryOrStore(PouchKey, Item.Crystal, Item.Count);
 	}
+	for (const FCrystalId &Crystal : GetLooseSocketCrystals(Set))
+	{
+		Pool->CarryOrStore(PouchKey, Crystal, 1);
+	}
 
-	// The bag: the set's gear, each once (an owned copy is used again). The Generic's sword and adapter need their socket
-	// empty or already holding the set's crystal.
-	const bool bGeneric = Class == ECharacterClass::Generic;
+	// The bag: the set's gear, each once, loose (B-642: an owned copy is used again only with both sockets empty).
 	TMap<FName, FGuid> Given;
 	TSet<FGuid> Taken;
 	for (UWeaponData *Weapon : Resolve<UWeaponData>(Set.Weapons))
 	{
-		const FCrystalId *Want = bGeneric && Weapon->GetFName() == Set.GenericWeapon ? &Set.GenericWeaponCrystal : nullptr;
-		const FGuid ID = ReuseOrGive(Inventory->Weapons, &FWeaponInventoryEntry::Weapon, Weapon, Taken, *Pool, Want, [&]() { return Inventory->AddWeapon(Weapon); });
+		const FGuid ID = ReuseOrGive(Inventory->Weapons, &FWeaponInventoryEntry::Weapon, Weapon, Taken, *Pool, [&]() { return Inventory->AddWeapon(Weapon); });
 		Given.Add(Weapon->GetFName(), ID);
 		Taken.Add(ID);
 	}
 	for (URingData *Ring : Resolve<URingData>(Set.Adapters))
 	{
-		const FCrystalId *Want = bGeneric && Ring->GetFName() == Set.GenericAdapter ? &Set.GenericAdapterCrystal : nullptr;
-		const FGuid ID = ReuseOrGive(Inventory->Rings, &FRingInventoryEntry::Ring, Ring, Taken, *Pool, Want, [&]() { return Inventory->AddRing(Ring); });
+		const FGuid ID = ReuseOrGive(Inventory->Rings, &FRingInventoryEntry::Ring, Ring, Taken, *Pool, [&]() { return Inventory->AddRing(Ring); });
 		Given.Add(Ring->GetFName(), ID);
 		Taken.Add(ID);
 	}
-	FGuid SeatID;
 	TArray<FGuid> SetEvolutionIDs;
 	for (UEvolutionItemData *Evolution : Resolve<UEvolutionItemData>(Set.Evolutions))
 	{
@@ -513,85 +531,28 @@ FString WoRTestSet::Apply(UWorld *World)
 		const bool bGiven = !Owned && Inventory->AddEvolutionInstance(Evolution);
 		const FGuid ID = Owned ? Owned->InstanceID : bGiven ? Evolutions->Entries.Last().InstanceID : FGuid();
 		Lines.Add(FString::Printf(TEXT("evolution %s: %s"), *Evolution->ItemName, Owned ? TEXT("already owned") : bGiven ? TEXT("given") : TEXT("REFUSED (5 owned, CL-15)")));
-		if (Evolution->GetFName() == Set.GenericEvolution)
-		{
-			SeatID = ID;
-		}
 		SetEvolutionIDs.Add(ID);
 	}
 	TArray<FGuid> SetGearIDs;
 	Given.GenerateValueArray(SetGearIDs);
 	SetSetTier(*Inventory, *Evolutions, *Pool, SetGearIDs, SetEvolutionIDs, Set.GearTier, Lines);
 
-	// A Generic's three sources (Crown, 2026-11-25): the evolution primary, the sword and shield with a crystal, the adapter with one.
-	bool bKitWorn = true;
-	if (bGeneric)
+	// B-642 (Crown: "its not an accurate test if we are bypassing things"): nothing is worn or socketed. A Generic's worn
+	// gear comes off through the loadout's door, so Crown builds the three sources (the evolution primary, the sword and
+	// shield, the adapter) on the Loadout screens; another class keeps its worn gear (its own kit, not the set's).
+	if (Class == ECharacterClass::Generic)
 	{
-		const FGuid WeaponID = Given.FindRef(Set.GenericWeapon);
-		const FGuid OffHandID = Given.FindRef(Set.GenericOffHand);
-		const FGuid AdapterID = Given.FindRef(Set.GenericAdapter);
-		// A socket takes its crystal from the pouch; a reused piece may hold it already.
-		const auto Socket = [&](bool bEmpty, const FCrystalId &Crystal, TFunctionRef<bool()> Attach)
-		{
-			if (!bEmpty)
-			{
-				return TEXT("already in");
-			}
-			Pool->CarryOrStore(PouchKey, Crystal, 1);
-			return Attach() ? TEXT("in") : TEXT("REFUSED");
-		};
-		const FWeaponInventoryEntry *OwnedWeapon = Inventory->FindOwnedWeapon(WeaponID);
-		const FRingInventoryEntry *OwnedAdapter = Inventory->FindOwnedRing(AdapterID);
-		const TCHAR *WeaponSocket = Socket(OwnedWeapon && OwnedWeapon->AttachedItem.IsEmpty(), Set.GenericWeaponCrystal,
-										   [&]() { return Inventory->AttachCrystalToWeapon(WeaponID, Set.GenericWeaponCrystal); });
-		const TCHAR *AdapterSocket = Socket(OwnedAdapter && OwnedAdapter->AttachedItem.IsEmpty(), Set.GenericAdapterCrystal,
-											[&]() { return Inventory->AttachCrystalToRing(AdapterID, Set.GenericAdapterCrystal); });
-		const FWeaponInventoryEntry *Stoned = Inventory->FindOwnedWeapon(WeaponID);
-		const TCHAR *StoneSocket = Set.GenericWeaponStone.Type == ECrystalType::None
-									   ? TEXT("none in the set")
-									   : Socket(Stoned && Stoned->StoneSocket.IsEmpty(), Set.GenericWeaponStone,
-												[&]() { return Inventory->AttachCrystalToWeapon(WeaponID, Set.GenericWeaponStone); });
-		Lines.Add(FString::Printf(TEXT("sockets: weapon %s %s, stone %s %s, adapter %s %s"), *CrystalName(Set.GenericWeaponCrystal), WeaponSocket,
-								  *CrystalName(Set.GenericWeaponStone), StoneSocket, *CrystalName(Set.GenericAdapterCrystal), AdapterSocket));
-		const FWeaponInventoryEntry *Weapon = Inventory->FindOwnedWeapon(WeaponID);
-		const FWeaponInventoryEntry *OffHand = Inventory->FindOwnedWeapon(OffHandID);
-		const FRingInventoryEntry *Adapter = Inventory->FindOwnedRing(AdapterID);
-		const FEvolutionInventoryEntry *Seat = Evolutions->Entries.FindByPredicate([&SeatID](const FEvolutionInventoryEntry &E) { return E.InstanceID == SeatID; });
-		if (Weapon && OffHand && Adapter && Seat)
-		{
-			// Copies: the inventory's arrays may move while the loadout changes.
-			const FWeaponInventoryEntry WeaponCopy = *Weapon;
-			const FWeaponInventoryEntry OffHandCopy = *OffHand;
-			const FRingInventoryEntry AdapterCopy = *Adapter;
-			const FEvolutionInventoryEntry SeatCopy = *Seat;
-			bKitWorn = ChangeSetGear(*Loadout, *Inventory,
-					   [&](FCombatLoadout &Changed, FText &Refusal)
-					   {
-						   FCombatLoadout Kit = Changed; // all or nothing: a refusal leaves the worn gear as it was
-						   if (!WearGenericKit(Kit, SeatCopy, WeaponCopy, OffHandCopy, AdapterCopy, Refusal))
-						   {
-							   return false;
-						   }
-						   Changed = Kit;
-						   return true;
-					   },
-					   TEXT("three sources (evolution primary, sword and shield, adapter)"), Lines);
-		}
-		else
-		{
-			Lines.Add(TEXT("three sources: REFUSED (a Generic piece of the set was not given; see above)"));
-			bKitWorn = false;
-		}
+		ChangeSetGear(*Loadout, *Inventory,
+					  [Class](FCombatLoadout &Changed, FText &)
+					  {
+						  WoRLoadoutV2::RemoveAllGear(Changed, Class);
+						  return true;
+					  },
+					  TEXT("worn gear taken off (equip it on the Loadout screens)"), Lines);
 	}
 	else
 	{
-		Lines.Add(FString::Printf(TEXT("worn gear: kept (the three-source kit is the Generic's; this is %s)"), *UEnum::GetValueAsString(Class)));
-	}
-	if (!bKitWorn)
-	{
-		// The gear and items are given; nothing more is changed or saved, so the refusal above can be read and fixed.
-		Lines.Add(TEXT("STOPPED before the chest, the skills, the currencies and the save: the three sources were refused (see above)"));
-		return FString::Join(Lines, TEXT("\n"));
+		Lines.Add(FString::Printf(TEXT("worn gear: kept (%s)"), *UEnum::GetValueAsString(Class)));
 	}
 
 	// The old gear that isn't worn now goes to the home chest (nothing leaves the pool; GiveGear also takes it out of the
@@ -645,9 +606,7 @@ FString WoRTestSet::Apply(UWorld *World)
 	Lines.Add(FString::Printf(TEXT("skills learned at %s: %s%s"), *UEnum::GetValueAsString(TEST_SET_SKILL_TIER), Learned.IsEmpty() ? TEXT("none") : *FString::Join(Learned, TEXT(", ")),
 							  Refused.IsEmpty() ? TEXT("") : *FString::Printf(TEXT("; REFUSED: %s"), *FString::Join(Refused, TEXT(", ")))));
 
-	// Every skill slot of the worn entries filled, so each source has its skills ready in a fight.
-	FLoadoutScreenMember Member;
-	Lines.Add(FindSetMember(World, Loadout, Member) ? FillSkillSlots(World, Member) : TEXT("skill slots: the played character is not a party member here"));
+	Lines.Add(TEXT("skill slots: left empty (B-642: fill them on the Loadout's Skills page)"));
 
 	if (UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Pawn))
 	{
