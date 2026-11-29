@@ -1498,7 +1498,7 @@ TArray<FLoadoutV2DetailLine> ULoadoutV2ScreenWidget::BuildItemDetails(const FLoa
 {
 	if (Item.Weapon.IsValid())
 	{
-		return WoRLoadoutV2::BuildWeaponDetails(Item.Weapon, bSimpleView);
+		return WoRLoadoutV2::BuildWeaponPickDetails(Item.Weapon, bSimpleView); // B-640b: a tile's card; the skill slots are in Details
 	}
 	if (Item.Adapter.IsValid())
 	{
@@ -2487,6 +2487,12 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		if (!Item.Line.IsEmpty())
 		{
 			Rows.Emplace(LOCTEXT("RightAfter", "After"), Item.Line); // "Cells after: 3 of 5"
+		}
+		if (Item.Weapon.Weapon)
+		{
+			FWeaponLoadoutEntry Alone; // B-640b (Q-640b): moved here from the middle column
+			Alone.WeaponEntry = Item.Weapon;
+			Rows.Emplace(LOCTEXT("RightSkillSlots", "Skill slots"), FText::AsNumber(Alone.GetSkillSlotCount()));
 		}
 		if (!Item.Refusal.IsEmpty())
 		{
@@ -3842,6 +3848,58 @@ void ULoadoutV2ScreenWidget::ClickLine(int32 Line)
 	}
 }
 
+void ULoadoutV2ScreenWidget::ClickTile(int32 Tile)
+{
+	if (!IsPickGrid() || Tile < 0 || Tile >= GetPickTileCount())
+	{
+		return;
+	}
+	bOnGridKinds = false;
+	if (Tile == Selected)
+	{
+		RefreshView(); // already lit: the keys come down from the selector, nothing is picked
+		return;
+	}
+	MoveSelection(Tile - Selected);
+	PlayCue(EWoRMenuCue::Move);
+}
+
+void ULoadoutV2ScreenWidget::DoubleClickTile(int32 Tile)
+{
+	ClickTile(Tile);
+	// Not straight after the click that opened this grid (a slot row's A): a double-click there must not pick its first tile.
+	const double Now = FPlatformTime::Seconds();
+	if (Tile != Selected || !IsPickGrid() || Now - LastClickActionSeconds < LoadoutV2ScreenStyle::ARMED_CLICK_DELAY_SECONDS)
+	{
+		return;
+	}
+	LastClickActionSeconds = Now;
+	UBorder *Pressed = GetLitItem();
+	const bool bRefused = IsLitRefused();
+	PressA();
+	PressItem(Pressed);
+	PlayCue(bRefused ? EWoRMenuCue::Refused : EWoRMenuCue::Confirm);
+}
+
+FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDoubleClick(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
+{
+	if (bRenaming || InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
+	}
+	const FVector2D Position = InMouseEvent.GetScreenSpacePosition();
+	if (const int32 Tile = IsPickGrid() ? FindTileUnder(Position) : INDEX_NONE; Tile != INDEX_NONE)
+	{
+		DoubleClickTile(Tile);
+		return FReply::Handled();
+	}
+	if (FindLineUnder(Position) != INDEX_NONE)
+	{
+		return NativeOnMouseButtonDown(InGeometry, InMouseEvent); // a list line: the second click (A on the focused line)
+	}
+	return Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
+}
+
 int32 ULoadoutV2ScreenWidget::FindLineUnder(const FVector2D &ScreenPosition) const
 {
 	// No line while the list isn't drawn (the Inventory page, a slot's grid: B-598c, the grid has the list's column; its
@@ -4039,8 +4097,7 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 		}
 		else if (Tile != INDEX_NONE)
 		{
-			bOnGridKinds = false;
-			ClickLine(Tile);
+			ClickTile(Tile); // B-640b: lights it; a double-click puts it in
 		}
 		else if (SlotRow != INDEX_NONE && SlotRow != SlotIndex)
 		{
@@ -4056,7 +4113,7 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 	}
 	if (IsSkillGrid())
 	{
-		// B-629b: a filter tab, or a tile (as a line: focus, then A). The selector's words are handled above.
+		// B-629b: a filter tab, or a tile (B-640b: a click lights it, a double-click does A). The selector's words are handled above.
 		const int32 GridTab = FindGridTabUnder(Position);
 		const int32 Tile = FindTileUnder(Position);
 		if (GridTab != INDEX_NONE)
@@ -4066,8 +4123,7 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 		}
 		if (Tile != INDEX_NONE)
 		{
-			bOnGridKinds = false;
-			ClickLine(Tile);
+			ClickTile(Tile);
 			return FReply::Handled();
 		}
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
@@ -5213,11 +5269,11 @@ void ULoadoutV2ScreenWidget::BuildItems()
 	const ECharacterClass Class = Members[MemberIndex].Class;
 	const FLoadoutV2Draft Current = bEditing ? WoRLoadoutV2::DraftFromEntry(*Active, EditEntry) : FLoadoutV2Draft();
 	// The draft with one piece changed, checked as Y Confirm would check it.
-	const auto Check = [this, Active, Class](const FLoadoutV2Draft &Changed)
+	const auto Check = [this, Active, Class, Loadout](const FLoadoutV2Draft &Changed)
 	{
 		int32 Cells = 0;
 		const FText Refusal = bEditing ? WoRLoadoutV2::CheckEntryEdit(*Active, Class, EditEntry, Changed, Cells) : WoRLoadoutV2::CheckDraft(*Active, Class, Changed, Cells);
-		return TPair<FText, int32>(Refusal, Cells);
+		return TPair<FText, int32>(Refusal.IsEmpty() ? CheckPickRules(*Loadout, *Active, Changed) : Refusal, Cells);
 	};
 	const auto CellsLine = [this](int32 Cells)
 	{ return FText::Format(LOCTEXT("ItemCellsAfter", "Cells after: {0} of {1}"), FText::AsNumber(Cells), FText::AsNumber(Page.CellsBudget)); };
@@ -5301,7 +5357,11 @@ void ULoadoutV2ScreenWidget::BuildItems()
 				Item.Adapter = Choice.Adapter;
 				Item.Name = Choice.Name;
 				Item.Line = FText::Format(LOCTEXT("PieceItemLine", "{0} · {1}"), Choice.Line, CellsLine(Choice.CellsAfter));
-				Item.Refusal = Choice.Refusal;
+				FLoadoutV2Draft Changed = Draft;
+				Changed.Adapter = Choice.Adapter;
+				Changed.Socket1 = Choice.Adapter.AttachedItem; // its own sockets (they live on the piece)
+				Changed.Socket2 = Choice.Adapter.StoneSocket;
+				Item.Refusal = Choice.Refusal.IsEmpty() ? CheckPickRules(*Loadout, *Active, Changed) : Choice.Refusal; // B-640b
 			}
 			return;
 		}
@@ -5477,6 +5537,8 @@ void ULoadoutV2ScreenWidget::PickItem()
 void ULoadoutV2ScreenWidget::CommitPick()
 {
 	const FText PickNote = Message; // PutPieceInDraft's note ("... came off the off hand") outlives the apply
+	Message = FText::GetEmpty();	// so a refusal from the apply is told apart (B-640b)
+	const FLoadoutV2WindowItem Picked = Items.IsValidIndex(Selected) ? Items[Selected] : FLoadoutV2WindowItem();
 	const FGuid PickedEvolution = Draft.Kind == ELoadoutV2DraftKind::Evolution ? Draft.EvolutionInstance : FGuid();
 	ULoadoutComponent *Loadout = nullptr;
 	UInventoryComponent *Inventory = nullptr;
@@ -5505,6 +5567,20 @@ void ULoadoutV2ScreenWidget::CommitPick()
 		EditEntry = WasEditing;
 	}
 	ResetDraftToLoadout(); // applied: no change; refused: the box shows only what is in the loadout
+	if (!Message.IsEmpty())
+	{
+		// B-640b (Q-640b): refused: the window stays on the grid, the same tile lit, the reason on the message line.
+		const FText Reason = Message;
+		OpenSlot(SlotIndex);
+		const int32 Again = Items.IndexOfByPredicate([&Picked](const FLoadoutV2WindowItem &Item)
+													 { return (Picked.Weapon.PersistentID.IsValid() && Item.Weapon.PersistentID == Picked.Weapon.PersistentID) ||
+															  (Picked.Adapter.PersistentID.IsValid() && Item.Adapter.PersistentID == Picked.Adapter.PersistentID) ||
+															  (Picked.Evolution.InstanceID.IsValid() && Item.Evolution.InstanceID == Picked.Evolution.InstanceID); });
+		Selected = Again == INDEX_NONE ? 0 : Again;
+		Message = Reason;
+		RefreshView();
+		return;
+	}
 	if (Message.IsEmpty() && !PickNote.IsEmpty())
 	{
 		Message = PickNote;
@@ -5518,6 +5594,19 @@ void ULoadoutV2ScreenWidget::CommitPick()
 		Message = Note.IsEmpty() ? Message : Note;
 	}
 	RefreshView();
+}
+
+FText ULoadoutV2ScreenWidget::CheckPickRules(const ULoadoutComponent &Loadout, const FCombatLoadout &Active, const FLoadoutV2Draft &Changed) const
+{
+	// B-640b: the rules the apply checks (TryChangeGear) checked on the tile, so a refused piece is locked with its reason.
+	FCombatLoadout After = Active;
+	FText Refusal;
+	const ECharacterClass Class = Members[MemberIndex].Class;
+	if (!(bEditing ? WoRLoadoutV2::ReplaceEntry(After, Class, EditEntry, Changed, Refusal) : WoRLoadoutV2::ApplyDraft(After, Class, Changed, Refusal)))
+	{
+		return Refusal;
+	}
+	return Loadout.FindNewFinding(Active, After);
 }
 
 bool ULoadoutV2ScreenWidget::FindWornEvolutionEntry(const FCombatLoadout &Active, FLoadoutV2Entry &OutEntry) const

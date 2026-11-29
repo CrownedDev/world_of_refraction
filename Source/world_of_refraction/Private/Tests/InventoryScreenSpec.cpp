@@ -458,6 +458,47 @@ void FInventoryScreenSpec::Define()
 				 Screen->GetMessage().ToString().Contains(TEXT("main hand")));
 	});
 
+	It("B-640b (Q-640b): in a new entry's main hand grid a click lights a weapon, a double-click puts it in; a refused one is locked and Enter keeps the grid", [this]()
+	{
+		if (!IsReady()) return;
+		MakeMemberGeneric();
+		const FGuid DaggerID = AddDagger();
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetPage().bCanAdd)) return;
+		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
+		{
+			Screen->MoveSelection(1);
+		}
+		Screen->PressA(); // + Add equipment: the main hand grid
+		if (!TestTrue(TEXT("a new weapon entry's main hand grid"), Screen->IsGridOpen() && !Screen->GetDraft().MainHand.IsValid())) return;
+		const auto TileOf = [Screen](const FGuid &ID)
+		{ return Screen->GetItems().IndexOfByPredicate([&ID](const FLoadoutV2WindowItem &Item) { return Item.Weapon.PersistentID == ID; }); };
+
+		// The sword is worn in the first entry: locked, its reason in the Details, and Enter on it stays on the grid.
+		const int32 SwordTile = TileOf(IDOf(Sword));
+		if (!TestTrue(TEXT("the worn sword is a tile"), SwordTile != INDEX_NONE)) return;
+		TestTrue(TEXT("locked (the lock mark)"), Screen->GetGridTiles()[SwordTile].bLocked);
+		TestFalse(TEXT("its reason"), Screen->GetItems()[SwordTile].Refusal.IsEmpty());
+		Screen->ClickTile(SwordTile);
+		Screen->PressA();
+		TestTrue(TEXT("Enter on it: still the grid"), Screen->IsGridOpen());
+		TestEqual(TEXT("the same tile lit"), Screen->GetSelected(), SwordTile);
+		TestEqual(TEXT("the reason on the message line"), Screen->GetMessage().ToString(), Screen->GetItems()[SwordTile].Refusal.ToString());
+
+		// A click only lights the dagger; a double-click puts it in the main hand.
+		const int32 DaggerTile = TileOf(DaggerID);
+		if (!TestTrue(TEXT("the spare dagger is a tile, free"), DaggerTile != INDEX_NONE && Screen->GetItems()[DaggerTile].Refusal.IsEmpty())) return;
+		Screen->ClickTile(DaggerTile);
+		TestEqual(TEXT("a click lights it"), Screen->GetSelected(), DaggerTile);
+		TestFalse(TEXT("... and puts nothing in"), Screen->GetDraft().MainHand.IsValid());
+		Screen->DoubleClickTile(DaggerTile);
+		TestEqual(TEXT("a double-click fills Main hand"), Screen->GetDraft().MainHand.PersistentID, DaggerID);
+		TestTrue(TEXT("... in the loadout: the window edits the new entry"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots);
+	});
+
 	It("B-640b: before the main hand the socket rows are dimmed, and turning the socket's kind still says to pick the main hand", [this]()
 	{
 		if (!IsReady()) return;

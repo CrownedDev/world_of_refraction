@@ -240,6 +240,10 @@ public:
 	void ClickMemberChip(int32 Chip);
 	/** A list line: focuses it; on the focused one it does A. */
 	void ClickLine(int32 Line);
+	/** B-640b (Q-640b): a pick grid's tile (a slot's pieces, the skill picker): a click lights it and shows its details;
+	 *  a double-click does A on it (in, or its refusal said). */
+	void ClickTile(int32 Tile);
+	void DoubleClickTile(int32 Tile);
 	/** B-440e: what Enter in the name box does (the specs call it too). */
 	void CommitRename(const FText &NewName);
 	/** B, Esc: one step back (the name box, the saved list, the ask, the list, the window, Options), else closes the screen. */
@@ -398,6 +402,8 @@ protected:
 	virtual void NativeOnDeactivated() override;
 	virtual FReply NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
+	/** B-640b: Slate sends a fast second click here, not to Down; unhandled, it was lost. */
+	virtual FReply NativeOnMouseButtonDoubleClick(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
 	virtual void NativeOnMouseLeave(const FPointerEvent &InMouseEvent) override;
 	/** B-553 (D-233): the wheel moves the lit line, as Up / Down do. */
 	virtual FReply NativeOnMouseWheel(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
@@ -538,6 +544,8 @@ private:
 	bool IsReplacingKind() const;
 	/** B-640 (Q-640): the entry of the character's one evolution, which an evolution pick swaps; false when it has none. */
 	bool FindWornEvolutionEntry(const FCombatLoadout &Active, FLoadoutV2Entry &OutEntry) const;
+	/** B-640b: why the rules would refuse the window's draft changed to Changed (as the apply would), or empty. */
+	FText CheckPickRules(const ULoadoutComponent &Loadout, const FCombatLoadout &Active, const FLoadoutV2Draft &Changed) const;
 	/** B-633 (Q-633): a picked piece goes into the loadout at once (a refusal says why); B-640: an evolution stays on its grid. */
 	void CommitPick();
 	/** B-633: after a pick went in, the window stays open on that entry as the loadout now holds it. */
