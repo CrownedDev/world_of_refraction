@@ -8,15 +8,18 @@
 //   and learned skills exactly the set, tops every currency to 9999, saves, and logs what it replaced. Gear and items
 //   stay in the pool (replaced gear to the home chest, items to storage, owned set pieces used again); learned skills
 //   outside the set are overwritten (their names logged). The set's gear is at GearTier (S), crystals and stones at the
-//   tier the list gives (S), the skills at F; Garrick's sockets and every skill slot are filled.
-// - A Generic wears three infusion sources of three elements (Crown, 2026-11-25): the evolution as its primary (Wind), the
-//   Arming Sword and Round Shield with a crystal as its second weapon (Fire), and the adapter with a crystal (Water).
+//   tier the list gives (S), the skills at F.
+// - B-642 (Crown, 2026-11-29: "its not an accurate test if we are bypassing things"): every piece is given loose, its
+//   sockets empty, and nothing is worn or slotted; the crystals and stone the Generic's sockets held go in the pouch.
+//   Crown builds the three infusion sources on the Loadout screens: the evolution as the primary (Wind), the Arming
+//   Sword and Round Shield with a crystal as the second weapon (Fire), and the adapter with a crystal (Water).
 // Names are asset names, found anywhere in the asset registry, so a moved asset still resolves. wor.Debug.PrintTestSet
 // lists the set and any name that doesn't resolve (TestSetSpec checks every name).
 
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Character/ECharacterClass.h"
 #include "Equipment/Crystals/FCrystalId.h"
 #include "Inventory/ItemTier.h"
 #include "Merchant/MerchantData.h"
@@ -25,6 +28,7 @@
 
 struct FCombatLoadout;
 struct FEvolutionInventoryEntry;
+struct FRuntimeAttachedItem;
 struct FRingInventoryEntry;
 struct FWeaponInventoryEntry;
 class UWorld;
@@ -77,7 +81,7 @@ public:
 	UPROPERTY(EditAnywhere, Config, Category = "Test set")
 	EItemTier GearTier = EItemTier::S_Tier;
 
-	// A Generic's three infusion sources, each a different element.
+	// A Generic's three infusion sources, each a different element (B-642: built by hand; the crystals go in the pouch).
 	UPROPERTY(EditAnywhere, Config, Category = "Generic")
 	FName GenericEvolution;
 
@@ -114,9 +118,21 @@ namespace WoRTestSet
 
 	/** A Generic's three sources through the loadout screen's own drafts and checks: every entry out, the evolution as
 	 *  the primary, Weapon (with OffHand, its own sockets) as the second weapon, Adapter in the adapter list. False with
-	 *  the rule's reason at the first refusal (Loadout part-changed: call it on a copy, or inside TryChangeGear). */
+	 *  the rule's reason at the first refusal (Loadout part-changed: call it on a copy, or inside TryChangeGear).
+	 *  B-642: Apply no longer wears it; TestSetSpec keeps it to prove the set's pieces fit the rules together. */
 	WORLD_OF_REFRACTION_API bool WearGenericKit(FCombatLoadout &Loadout, const FEvolutionInventoryEntry &Evolution, const FWeaponInventoryEntry &Weapon,
 												const FWeaponInventoryEntry &OffHand, const FRingInventoryEntry &Adapter, FText &OutRefusal);
+
+	/** B-642: an owned piece the set may use again: both its sockets empty. */
+	WORLD_OF_REFRACTION_API bool IsLoose(const FRuntimeAttachedItem &Socket, const FRuntimeAttachedItem &StoneSocket);
+
+	/** B-642: what the Generic's sockets held (the sword's crystal and stone, the adapter's crystal), given loose to the
+	 *  pouch; a None entry is left out. */
+	WORLD_OF_REFRACTION_API TArray<FCrystalId> GetLooseSocketCrystals(const UWoRTestSet &Set);
+
+	/** B-642: everything off Loadout but the first entry (D-116: it never empties), which takes KitWeapon (the class
+	 *  kit's own weapon) when it is valid, so no set piece stays worn. False with the reason on a refusal (Loadout as it was). */
+	WORLD_OF_REFRACTION_API bool TakeOffAll(FCombatLoadout &Loadout, ECharacterClass Class, const FWeaponInventoryEntry &KitWeapon, FText &OutRefusal);
 
 	/** wor.Debug.TestSet: the played character becomes the set. Returns the report (what it replaced, what it gave).
 	 *  B-639: a set applied is recorded in the save (its fingerprint) before the save is written. */

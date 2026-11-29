@@ -159,6 +159,41 @@ void FTestSetSpec::Define()
 		TestEqual(TEXT("no S gem used as an item"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
 	});
 
+	It("B-642 (Crown): gives the pieces loose: a socketed copy is not used again, and the sockets' crystals and stone go in the pouch", [this]()
+	{
+		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
+		const FRuntimeAttachedItem Empty;
+		const FRuntimeAttachedItem Gem = TestSetCrystal(Set.GenericWeaponCrystal);
+		TestTrue(TEXT("both sockets empty: loose, used again"), WoRTestSet::IsLoose(Empty, Empty));
+		TestFalse(TEXT("a crystal in: not loose, a fresh copy is given"), WoRTestSet::IsLoose(Gem, Empty));
+		FRuntimeAttachedItem Stone;
+		Stone.Kind = EAttachedItemKind::AugmentStone;
+		Stone.Crystal = FCrystalAttachment(Set.GenericWeaponStone, 0);
+		TestFalse(TEXT("a stone in: not loose"), WoRTestSet::IsLoose(Empty, Stone));
+		const TArray<FCrystalId> Loose = WoRTestSet::GetLooseSocketCrystals(Set);
+		for (const FCrystalId &Crystal : {Set.GenericWeaponCrystal, Set.GenericWeaponStone, Set.GenericAdapterCrystal})
+		{
+			TestEqual(TEXT("each socket's crystal or stone goes in the pouch, a None one not"), Loose.Contains(Crystal), Crystal.Type != ECrystalType::None);
+		}
+	});
+
+	It("B-642 (Crown): takes a pre-built Garrick's gear off: the class kit's weapon in the first entry (D-116), nothing of the set worn", [this]()
+	{
+		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();
+		FTestSetGenericKit Kit;
+		if (!TestTrue(TEXT("the Generic's four pieces found"), MakeGenericKit(Set, Kit))) return;
+		FCombatLoadout Loadout;
+		FText Refusal;
+		if (!TestTrue(TEXT("the old pre-built kit"), WoRTestSet::WearGenericKit(Loadout, Kit.Evolution, Kit.Weapon, Kit.OffHand, Kit.Adapter, Refusal))) return;
+		const FWeaponInventoryEntry ClassWeapon = FWeaponInventoryEntry::CreateFromWeapon(Kit.Weapon.Weapon); // the class kit's own copy
+		if (!TestTrue(FString::Printf(TEXT("it comes off (%s)"), *Refusal.ToString()), WoRTestSet::TakeOffAll(Loadout, ECharacterClass::Generic, ClassWeapon, Refusal))) return;
+		TestTrue(TEXT("the first entry holds the class kit's weapon"), Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
+																 Loadout.PrimaryWeapon.WeaponEntry.PersistentID == ClassWeapon.PersistentID);
+		TestFalse(TEXT("no evolution worn"), Loadout.PrimaryEvolutionInstance.IsValid());
+		TestFalse(TEXT("no second weapon"), Loadout.SecondaryWeapon.IsValid());
+		TestFalse(TEXT("no adapter worn"), Loadout.RingLoadout.ContainsByPredicate([&Kit](const FRingLoadoutEntry &Entry) { return Entry.RingEntry.PersistentID == Kit.Adapter.PersistentID; }));
+	});
+
 	It("stocks each home shop with its slice", [this]()
 	{
 		const UWoRTestSet &Set = *GetDefault<UWoRTestSet>();

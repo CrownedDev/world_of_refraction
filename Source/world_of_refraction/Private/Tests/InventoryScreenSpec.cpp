@@ -17,6 +17,7 @@
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
+#include "Equipment/FRuntimeAttachedItem.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/InventoryComponent.h"
@@ -365,6 +366,30 @@ void FInventoryScreenSpec::Define()
 		TestFalse(TEXT("Back closes the window"), Screen->IsAdding());
 		Screen->PressBack();
 		TestEqual(TEXT("and the dagger stayed (Crown's lost pick)"), MainHandID(), DaggerID);
+	});
+
+	It("B-642: an entry's stone row names its stone and tier (Damage Stone (S)), as the crystal row does; Stone only when empty", [this]()
+	{
+		if (!IsReady()) return;
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		FRuntimeAttachedItem Stone;
+		Stone.Kind = EAttachedItemKind::AugmentStone;
+		Stone.Crystal = FCrystalAttachment(FCrystalId(ECrystalType::DamageStone, EItemTier::S_Tier), 0);
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.StoneSocket = Stone;
+		if (FWeaponInventoryEntry *Owned = Inventory->FindOwnedWeapon(IDOf(Sword)))
+		{
+			Owned->StoneSocket = Stone; // the piece and its loadout copy agree, as a real socketing leaves them
+		}
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA(); // the sword's entry: its main hand grid
+		Screen->PressBack(); // its slots
+		const int32 StoneLine = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket2);
+		if (!TestTrue(TEXT("the entry's slots with a stone row"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots && StoneLine != INDEX_NONE)) return;
+		const FString Name = Screen->GetLineName(StoneLine).ToString();
+		TestTrue(FString::Printf(TEXT("the stone row names it (%s)"), *Name), Name.Contains(TEXT("Damage Stone")) && Name.Contains(TEXT("(S)")));
 	});
 
 	It("B-640 (Q-640): an evolution picked in the grid goes in at once, the grid stays, the old cells list never opens", [this]()

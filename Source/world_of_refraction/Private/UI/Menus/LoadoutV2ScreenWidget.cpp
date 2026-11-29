@@ -19,6 +19,7 @@
 #include "Engine/World.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
+#include "Equipment/Crystals/StatStone.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "GameFramework/Actor.h"
@@ -304,12 +305,9 @@ namespace LoadoutV2ScreenStyle
 		{
 			return Item.Evolution.Item ? FText::FromString(Item.Evolution.Item->ItemName) : LOCTEXT("SocketEvolution", "Evolution");
 		}
-		if (Item.IsAugmentStone())
-		{
-			return LOCTEXT("SocketStone", "Stone");
-		}
-		// B-503u: the crystal's name and tier ("Garnet (F)")
-		return FText::Format(LOCTEXT("SocketCrystalNamed", "{0} ({1})"), WoRGameNames::GetCrystalTypeName(Item.Crystal.Id.Type), WoRGameNames::GetTierLetter(Item.Crystal.Id.Tier));
+		// B-503u: the crystal's name and tier ("Garnet (F)"); B-642: a stone's too ("Damage Stone (S)"), read off its row.
+		const FCrystalId Shown = StatStone::AsRowId(Item.Crystal.Id);
+		return FText::Format(LOCTEXT("SocketCrystalNamed", "{0} ({1})"), WoRGameNames::GetCrystalTypeName(Shown.Type), WoRGameNames::GetTierLetter(Shown.Tier));
 	}
 
 	/** What A again on a filled socket takes off (today's rule, WoRLoadoutScreen::GetTakeOffSocketWarning, said for A):

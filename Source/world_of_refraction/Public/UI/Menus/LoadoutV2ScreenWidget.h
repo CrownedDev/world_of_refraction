@@ -382,6 +382,8 @@ public:
 	/** A list line's middle column, and whether it is greyed (refused); the specs read them (B-640b). */
 	FText GetLineDetail(int32 Line) const;
 	bool IsLineRefused(int32 Line) const;
+	/** A list line's name (B-642: the specs read it too). */
+	FText GetLineName(int32 Line) const;
 	/** The window's draft (the specs read it). */
 	const FLoadoutV2Draft &GetDraft() const { return Draft; }
 	const FText &GetStandingNote() const { return StandingNote; }
@@ -511,7 +513,6 @@ private:
 
 	/** The list's lines in the current mode. */
 	int32 GetLineCount() const;
-	FText GetLineName(int32 Line) const;
 	/** D-248 (Crown): the quiet line under a piece's name: "Sword (F)". Empty where the line is not a weapon or adapter. */
 	FText GetLineSubName(int32 Line) const;
 	/** B-485: a list line's icons: the weapon type at its start, its socket badges and a tier badge after its name. */
