@@ -130,15 +130,14 @@ void FGearTierDebugSpec::Define()
 		TestEqual(TEXT("the axe never moved"), Inventory->Weapons[1].Tier, EItemTier::F_Tier);
 	});
 
-	It("lets the S sword take an S Emerald, the one S crystal a loadout may hold", [this]()
+	It("lets the S sword take an S Emerald; socketed, it isn't counted toward the S cap (D-280)", [this]()
 	{
 		if (!Inventory || !SwordId.IsValid()) return;
 		WoRGearTier::SetOwnedGearTier(*Inventory, TEXT("Sword"), EItemTier::S_Tier);
 		TestTrue(TEXT("an S Emerald owned"), Inventory->AddCrystal(GEAR_TIER_S_EMERALD));
 		TestTrue(TEXT("socketed in the S sword"), Inventory->AttachCrystalToWeapon(SwordId, GEAR_TIER_S_EMERALD));
 		TestTrue(TEXT("the loadout shows the S Emerald"), SlotIn(0).AttachedItem.IsCrystal() && SlotIn(0).AttachedItem.Crystal.Id == GEAR_TIER_S_EMERALD);
-		TestEqual(TEXT("one S crystal equipped, the cap"), FLoadoutRules::CountEquippedSTierCrystals(Inventory->SavedLoadouts[0], ECharacterClass::Generic),
-				  LoadoutConstants::MAX_EQUIPPED_S_TIER_CRYSTALS);
+		TestEqual(TEXT("a socketed S crystal isn't one used as an item"), FLoadoutRules::CountEquippedSTierCrystals(Inventory->SavedLoadouts[0], ECharacterClass::Generic), 0);
 	});
 
 	It("B-612: matches a weapon by its type word and mends a loadout copy that drifted from the owned piece", [this]()
