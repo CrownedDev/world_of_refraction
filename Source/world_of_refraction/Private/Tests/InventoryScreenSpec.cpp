@@ -21,6 +21,7 @@
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryConstants.h"
 #include "Loadout/LoadoutComponent.h"
+#include "Loadout/LoadoutConstants.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
@@ -85,6 +86,14 @@ BEGIN_DEFINE_SPEC(FInventoryScreenSpec, "WoR.UI.InventoryScreen", EAutomationTes
 		const FWeaponInventoryEntry *Entry =
 			Inventories[SCREEN_MEMBER]->Weapons.FindByPredicate([Weapon](const FWeaponInventoryEntry &E) { return E.Weapon == Weapon; });
 		return Entry ? Entry->PersistentID : FGuid();
+	}
+
+	/** B-640: Crown's character is a Generic (room for a second entry); the members spawn as Casters. */
+	void MakeMemberGeneric()
+	{
+		Members[SCREEN_MEMBER]->CharacterClass = ECharacterClass::Generic;
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].BuildSlotsFromOldFields(ECharacterClass::Generic);
 	}
 
 	FGuid AddDagger()
@@ -360,6 +369,7 @@ void FInventoryScreenSpec::Define()
 	It("B-640 (Q-640): an evolution picked in the grid goes in at once, the grid stays, the old cells list never opens", [this]()
 	{
 		if (!IsReady()) return;
+		MakeMemberGeneric();
 		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
 		Evolution->ItemName = TEXT("Screen evolution");
 		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
@@ -378,7 +388,8 @@ void FInventoryScreenSpec::Define()
 		if (!TestTrue(TEXT("the evolution's grid, keys on its tiles"), Screen->IsGridOpen() && !Screen->IsOnGridKinds() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution)) return;
 		const int32 Tile = Screen->GetItems().IndexOfByPredicate([Evolution](const FLoadoutV2WindowItem &Item) { return Item.Evolution.Item == Evolution; });
 		if (!TestEqual(TEXT("its tile is the lit one"), Screen->GetSelected(), Tile)) return;
-		TestTrue(TEXT("the tile's line says its cells"), Screen->GetItems()[Tile].Line.ToString().StartsWith(TEXT("Uses 2 cells")));
+		const FString CellsLine = FString::Printf(TEXT("Uses %d cells · %d of %d used"), LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST, Screen->GetPage().CellsUsed, Screen->GetPage().CellsBudget);
+		TestTrue(FString::Printf(TEXT("the tile's line says its cells (%s)"), *Screen->GetItems()[Tile].Line.ToString()), Screen->GetItems()[Tile].Line.ToString().EndsWith(CellsLine));
 		const FGuid EvolutionID = Screen->GetItems()[Tile].Evolution.InstanceID;
 		Screen->PressA();
 		TestNotEqual(TEXT("no ask, no old cells list"), Screen->GetMode(), ELoadoutV2Mode::WindowAsk);
@@ -390,6 +401,61 @@ void FInventoryScreenSpec::Define()
 		Screen->PressBack();
 		Screen->PressBack();
 		TestTrue(TEXT("and it stayed after Back, Back"), Inventory->IsEvolutionInUse(EvolutionID));
+
+		// Crown's second report: a New entry's Evolution kind lists the spare one too, the worn one ticked; A swaps them.
+		UEvolutionItemData *Spare = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Spare->ItemName = TEXT("Screen spare evolution");
+		if (!TestTrue(TEXT("a spare evolution owned"), Inventory->AddEvolutionInstance(Spare))) return;
+		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetMode() == ELoadoutV2Mode::List && Screen->GetPage().bCanAdd)) return;
+		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
+		{
+			Screen->MoveSelection(1);
+		}
+		Screen->PressA(); // + Add equipment
+		const int32 NewEvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
+		if (!TestTrue(TEXT("a new entry's grid"), Screen->IsGridOpen() && NewEvolutionKind != INDEX_NONE)) return;
+		TestTrue(TEXT("Evolution isn't refused for having one"), Screen->GetGridKindRefusal(ELoadoutV2PieceKind::Evolution).IsEmpty());
+		Screen->PickGridKind(NewEvolutionKind);
+		Screen->MoveInDirection(0, 1);
+		const int32 WornTile = Screen->GetItems().IndexOfByPredicate([&EvolutionID](const FLoadoutV2WindowItem &Item) { return Item.Evolution.InstanceID == EvolutionID; });
+		const int32 SpareTile = Screen->GetItems().IndexOfByPredicate([Spare](const FLoadoutV2WindowItem &Item) { return Item.Evolution.Item == Spare; });
+		if (!TestTrue(TEXT("both evolutions are tiles"), WornTile != INDEX_NONE && SpareTile != INDEX_NONE)) return;
+		TestTrue(TEXT("the worn one ticked"), Screen->GetItems()[WornTile].bEquipped);
+		TestTrue(FString::Printf(TEXT("the spare one pickable (%s)"), *Screen->GetItems()[SpareTile].Refusal.ToString()), Screen->GetItems()[SpareTile].Refusal.IsEmpty());
+		const FGuid SpareID = Screen->GetItems()[SpareTile].Evolution.InstanceID;
+		Screen->MoveInGrid(SpareTile - Screen->GetSelected(), 0);
+		if (!TestEqual(TEXT("the spare lit"), Screen->GetSelected(), SpareTile)) return;
+		Screen->PressA();
+		TestTrue(TEXT("A swaps them: the spare is in, the other out"), Inventory->IsEvolutionInUse(SpareID) && !Inventory->IsEvolutionInUse(EvolutionID));
+		TestTrue(TEXT("the grid stays"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
+	});
+
+	It("B-640 (Q-640): a new entry's socket says to pick the piece first, instead of a locked tile", [this]()
+	{
+		if (!IsReady()) return;
+		MakeMemberGeneric();
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetPage().bCanAdd)) return;
+		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
+		{
+			Screen->MoveSelection(1);
+		}
+		Screen->PressA(); // + Add equipment: a weapon's main hand grid, nothing picked
+		if (!TestTrue(TEXT("a new weapon entry"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::MainHand && !Screen->GetDraft().MainHand.IsValid())) return;
+		const int32 Socket = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket1);
+		Screen->PressBack(); // the slots
+		for (int32 Step = 0; Step < Socket; ++Step)
+		{
+			Screen->MoveSelection(1);
+		}
+		if (!TestEqual(TEXT("Augment socket 1 lit"), Screen->GetSelected(), Socket)) return;
+		Screen->PressA();
+		TestTrue(TEXT("its grid, with no locked tile"), Screen->IsGridOpen() && Screen->GetItems().IsEmpty());
+		TestTrue(FString::Printf(TEXT("the message line says to pick the main hand first (%s)"), *Screen->GetMessage().ToString()),
+				 Screen->GetMessage().ToString().Contains(TEXT("main hand")));
 	});
 
 	It("lists the member's gear on the Gear tab and marks the worn piece", [this]()
