@@ -1,6 +1,6 @@
 // PoolInfusionLooks.cpp
 // B-626c (Q-626c): the owned infusion looks and each character's picks, UPoolSubsystem's cosmetics half, kept out of
-// PoolSubsystem.cpp. Owned by the party, picked per character per look key; no pick shows the default look.
+// PoolSubsystem.cpp. Owned by the party, picked per character per place (D-279) per look key; no pick shows the default look.
 
 #include "Pool/PoolSubsystem.h"
 #include "Infusion/InfusionLookData.h"
@@ -23,13 +23,33 @@ bool UPoolSubsystem::OwnsInfusionLook(const UInfusionLookData *Look) const
 	return Look && OwnedInfusionLooks.Contains(FSoftObjectPath(Look));
 }
 
-TArray<const UInfusionLookData *> UPoolSubsystem::GetOwnedInfusionLooks(FName LookKey) const
+TMap<FName, FSoftObjectPath> *FPoolLookPicks::ForPlace(EInfusionLookKind Kind)
+{
+	return const_cast<TMap<FName, FSoftObjectPath> *>(static_cast<const FPoolLookPicks *>(this)->ForPlace(Kind));
+}
+
+const TMap<FName, FSoftObjectPath> *FPoolLookPicks::ForPlace(EInfusionLookKind Kind) const
+{
+	switch (Kind)
+	{
+	case EInfusionLookKind::Weapon:
+		return &Weapon;
+	case EInfusionLookKind::Ring:
+		return &Hand;
+	case EInfusionLookKind::Aura:
+		return &Body;
+	default:
+		return nullptr;
+	}
+}
+
+TArray<const UInfusionLookData *> UPoolSubsystem::GetOwnedInfusionLooks(EInfusionLookKind Place, FName LookKey) const
 {
 	TArray<const UInfusionLookData *> Looks;
 	for (const FSoftObjectPath &Path : OwnedInfusionLooks)
 	{
 		const UInfusionLookData *Look = Cast<UInfusionLookData>(Path.TryLoad());
-		if (Look && Look->GetLookKey() == LookKey)
+		if (Look && Look->GetLookKey() == LookKey && Look->CoversPlace(Place))
 		{
 			Looks.Add(Look);
 		}
@@ -37,30 +57,33 @@ TArray<const UInfusionLookData *> UPoolSubsystem::GetOwnedInfusionLooks(FName Lo
 	return Looks;
 }
 
-bool UPoolSubsystem::PickInfusionLook(FName CharacterKey, FName LookKey, const UInfusionLookData *Look)
+bool UPoolSubsystem::PickInfusionLook(FName CharacterKey, EInfusionLookKind Place, FName LookKey, const UInfusionLookData *Look)
 {
-	if (CharacterKey.IsNone() || (Look && (!OwnsInfusionLook(Look) || Look->GetLookKey() != LookKey)))
+	if (CharacterKey.IsNone() || Place == EInfusionLookKind::None ||
+		(Look && (!OwnsInfusionLook(Look) || Look->GetLookKey() != LookKey || !Look->CoversPlace(Place))))
 	{
 		return false;
 	}
-	FPoolLookPicks &Mine = InfusionLookPicks.FindOrAdd(CharacterKey);
+	TMap<FName, FSoftObjectPath> &Mine = *InfusionLookPicks.FindOrAdd(CharacterKey).ForPlace(Place);
 	if (Look)
 	{
-		Mine.Picks.Add(LookKey, FSoftObjectPath(Look));
+		Mine.Add(LookKey, FSoftObjectPath(Look));
 	}
 	else
 	{
-		Mine.Picks.Remove(LookKey);
+		Mine.Remove(LookKey);
 	}
-	UE_LOG(LogWoR, Log, TEXT("[Pool] %s wears %s for %s"), *CharacterKey.ToString(), Look ? *Look->GetName() : TEXT("the default"), *LookKey.ToString());
+	UE_LOG(LogWoR, Log, TEXT("[Pool] %s wears %s for %s on the %s"), *CharacterKey.ToString(), Look ? *Look->GetName() : TEXT("the default"),
+		   *LookKey.ToString(), *UEnum::GetDisplayValueAsText(Place).ToString());
 	OnInfusionLooksChanged.Broadcast(CharacterKey);
 	return true;
 }
 
-const UInfusionLookData *UPoolSubsystem::GetPickedInfusionLook(FName CharacterKey, FName LookKey) const
+const UInfusionLookData *UPoolSubsystem::GetPickedInfusionLook(FName CharacterKey, EInfusionLookKind Place, FName LookKey) const
 {
 	const FPoolLookPicks *Mine = InfusionLookPicks.Find(CharacterKey);
-	const FSoftObjectPath *Path = Mine ? Mine->Picks.Find(LookKey) : nullptr;
+	const TMap<FName, FSoftObjectPath> *InPlace = Mine ? Mine->ForPlace(Place) : nullptr;
+	const FSoftObjectPath *Path = InPlace ? InPlace->Find(LookKey) : nullptr;
 	return Path ? Cast<UInfusionLookData>(Path->TryLoad()) : nullptr;
 }
 

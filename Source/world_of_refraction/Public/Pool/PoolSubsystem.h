@@ -44,6 +44,7 @@
 #include "Loadout/WornGear.h"
 #include "Pool/PoolQueryTypes.h"                // FPoolFilter + the per-category result views
 #include "Inventory/InventoryConstants.h"       // ITEM_SLOTS_START
+#include "Infusion/InfusionLook.h"              // EInfusionLookKind (B-638)
 #include "PoolSubsystem.generated.h"
 
 class UInventoryData;
@@ -166,14 +167,28 @@ struct WORLD_OF_REFRACTION_API FPoolSkills
     TArray<FAbilityInstance> Abilities;
 };
 
-/** B-626c: one character's picked infusion looks, look key (an element, or Ice) -> the look. */
+/** B-626c: one character's picked infusion looks, look key (an element, or Ice) -> the look. D-279 (B-638): one map
+ *  per place. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FPoolLookPicks
 {
     GENERATED_BODY()
 
     UPROPERTY()
-    TMap<FName, FSoftObjectPath> Picks;
+    TMap<FName, FSoftObjectPath> Weapon;
+
+    /** The adapter's: a ring, on the hand. */
+    UPROPERTY()
+    TMap<FName, FSoftObjectPath> Hand;
+
+    /** Innate's and Evolution's. */
+    UPROPERTY()
+    TMap<FName, FSoftObjectPath> Body;
+
+    /** Kind's map (Weapon, Ring, Aura); null for None. */
+    TMap<FName, FSoftObjectPath> *ForPlace(EInfusionLookKind Kind);
+    const TMap<FName, FSoftObjectPath> *ForPlace(EInfusionLookKind Kind) const;
+    bool IsEmpty() const { return Weapon.IsEmpty() && Hand.IsEmpty() && Body.IsEmpty(); }
 };
 
 /** B-626c: an infusion look was given (CharacterKey None) or picked. */
@@ -596,19 +611,21 @@ public:
     FOnPoolSkillsChanged OnPoolSkillsChanged;
 
     // ==================== INFUSION LOOKS (B-626c, Q-626c) ====================
-    // Cosmetic looks (UInfusionLookData), items for now (Crown): the party owns them, each character picks one per look
-    // key (an element, or Ice). No pick shows the default (UImpactVisualDefaults::DefaultInfusionLooks). Kept in
-    // PoolInfusionLooks.cpp.
+    // Cosmetic looks (UInfusionLookData), items for now (Crown): the party owns them, each character picks one per place
+    // (D-279: weapon, hand, body) per look key (an element, or Ice). No pick shows the default
+    // (UImpactVisualDefaults::DefaultInfusionLooks). Kept in PoolInfusionLooks.cpp.
 
     /** Owns Look from now on. False when it's null or already owned. */
     bool GiveInfusionLook(const UInfusionLookData *Look);
     bool OwnsInfusionLook(const UInfusionLookData *Look) const;
-    /** The owned looks of LookKey, loaded, in the order given (a look whose asset is gone is skipped). */
-    TArray<const UInfusionLookData *> GetOwnedInfusionLooks(FName LookKey) const;
-    /** Character wears Look for its key; null puts the default back. False (nothing changes) for a look not owned. */
-    bool PickInfusionLook(FName CharacterKey, FName LookKey, const UInfusionLookData *Look);
-    /** Character's pick for LookKey, loaded; null for the default. */
-    const UInfusionLookData *GetPickedInfusionLook(FName CharacterKey, FName LookKey) const;
+    /** The owned looks of LookKey for Place (UInfusionLookData::CoversPlace), loaded, in the order given (a look whose
+     *  asset is gone is skipped). */
+    TArray<const UInfusionLookData *> GetOwnedInfusionLooks(EInfusionLookKind Place, FName LookKey) const;
+    /** Character wears Look in Place for its key; null puts the default back. False (nothing changes) for a look not
+     *  owned, of another key or for another place. */
+    bool PickInfusionLook(FName CharacterKey, EInfusionLookKind Place, FName LookKey, const UInfusionLookData *Look);
+    /** Character's pick in Place for LookKey, loaded; null for the default. */
+    const UInfusionLookData *GetPickedInfusionLook(FName CharacterKey, EInfusionLookKind Place, FName LookKey) const;
 
     const TArray<FSoftObjectPath> &GetOwnedInfusionLookPaths() const { return OwnedInfusionLooks; }
     const TMap<FName, FPoolLookPicks> &GetAllInfusionLookPicks() const { return InfusionLookPicks; }

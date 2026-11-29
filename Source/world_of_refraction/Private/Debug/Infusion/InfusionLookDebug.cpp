@@ -150,12 +150,15 @@ FString WoRInfusionLookDebug::GetInfusionLooksString(UWorld *World)
 	}
 	const FName Character = FindPlayedCharacterKey(World);
 	const FPoolLookPicks *Picks = Pool->GetAllInfusionLookPicks().Find(Character);
-	Out += FString::Printf(TEXT("\n  %s's picks: %s"), *Character.ToString(), !Picks || Picks->Picks.IsEmpty() ? TEXT("none (every element the default)") : TEXT(""));
+	Out += FString::Printf(TEXT("\n  %s's picks: %s"), *Character.ToString(), !Picks || Picks->IsEmpty() ? TEXT("none (every element the default)") : TEXT(""));
 	if (Picks)
 	{
-		for (const TPair<FName, FSoftObjectPath> &Pick : Picks->Picks)
+		for (const EInfusionLookKind Place : {EInfusionLookKind::Weapon, EInfusionLookKind::Ring, EInfusionLookKind::Aura}) // D-279
 		{
-			Out += FString::Printf(TEXT("\n    %s: %s"), *Pick.Key.ToString(), *Pick.Value.GetAssetName());
+			for (const TPair<FName, FSoftObjectPath> &Pick : *Picks->ForPlace(Place))
+			{
+				Out += FString::Printf(TEXT("\n    %s %s: %s"), *UEnum::GetDisplayValueAsText(Place).ToString(), *Pick.Key.ToString(), *Pick.Value.GetAssetName());
+			}
 		}
 	}
 	return Out;
