@@ -458,6 +458,46 @@ void FInventoryScreenSpec::Define()
 				 Screen->GetMessage().ToString().Contains(TEXT("main hand")));
 	});
 
+	It("B-640b: before the main hand the socket rows are dimmed, and turning the socket's kind still says to pick the main hand", [this]()
+	{
+		if (!IsReady()) return;
+		MakeMemberGeneric();
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetPage().bCanAdd)) return;
+		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
+		{
+			Screen->MoveSelection(1);
+		}
+		Screen->PressA(); // + Add equipment (Crown's path: a New entry, Main hand "pick one")
+		if (!TestTrue(TEXT("a new weapon entry"), Screen->IsGridOpen() && !Screen->GetDraft().MainHand.IsValid())) return;
+		const int32 Socket = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket1);
+		Screen->PressBack(); // the slots
+		if (!TestTrue(TEXT("a socket row"), Socket != INDEX_NONE)) return;
+		TestTrue(TEXT("Augment socket 1 is dimmed before you get there"), Screen->IsLineRefused(Socket));
+		TestTrue(FString::Printf(TEXT("its middle column says it needs a weapon (%s)"), *Screen->GetLineDetail(Socket).ToString()),
+				 Screen->GetLineDetail(Socket).ToString().Contains(TEXT("weapon")));
+		TestFalse(TEXT("the main hand row is not dimmed"), Screen->IsLineRefused(Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::MainHand)));
+		for (int32 Step = 0; Step < Socket; ++Step)
+		{
+			Screen->MoveSelection(1); // down from Main hand
+		}
+		const FString Box = Screen->GetDetails().IsEmpty() ? FString() : Screen->GetDetails()[0].Value.ToString();
+		TestTrue(FString::Printf(TEXT("lit, the box says to pick the main hand first (%s)"), *Box), Box.Contains(TEXT("main hand")));
+		Screen->PressA();
+		if (!TestTrue(TEXT("its grid, empty"), Screen->IsGridOpen() && Screen->GetItems().IsEmpty())) return;
+		Screen->MoveInDirection(0, -1); // up to the kind selector
+		for (int32 Turn = 0; Turn < ULoadoutV2ScreenWidget::GetSlotKinds(ELoadoutV2Slot::Socket1).Num(); ++Turn)
+		{
+			Screen->MoveInDirection(1, 0); // turn it (Crown: Stone, Evolution)
+			const FString Said = Screen->GetMessage().ToString();
+			TestTrue(FString::Printf(TEXT("turn %d still says to pick the main hand first, not that nothing fits (%s)"), Turn, *Said),
+					 Said.Contains(TEXT("main hand")) && !Said.Contains(TEXT("nothing of this kind")));
+		}
+	});
+
 	It("lists the member's gear on the Gear tab and marks the worn piece", [this]()
 	{
 		if (!IsReady()) return;

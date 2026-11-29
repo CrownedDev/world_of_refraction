@@ -245,6 +245,27 @@ namespace LoadoutV2ScreenStyle
 		}
 	}
 
+	/** B-640b: a socket before its weapon or adapter is picked can take nothing (the sockets are on the piece).
+	 *  Why, for the message line; empty when the slot isn't such a socket. */
+	FText GetSocketBlocker(const FLoadoutV2Draft &Draft, ELoadoutV2Slot GearSlot)
+	{
+		const bool bSocket = GearSlot == ELoadoutV2Slot::Socket1 || GearSlot == ELoadoutV2Slot::Socket2;
+		const bool bAdapter = Draft.Kind == ELoadoutV2DraftKind::Adapter;
+		if (!bSocket || (bAdapter ? Draft.Adapter.PersistentID : Draft.MainHand.PersistentID).IsValid())
+		{
+			return FText::GetEmpty();
+		}
+		return bAdapter ? FText::Format(LOCTEXT("SocketPickAdapterFirst", "Pick the {0} first: the sockets are on it."), WoRGameNames::GetAdapterWord().ToLower())
+						: LOCTEXT("SocketPickWeaponFirst", "Pick the main hand first: the sockets are on the weapon.");
+	}
+
+	/** B-640b: the slot row's middle column for that socket. */
+	FText GetSocketNeeds(const FLoadoutV2Draft &Draft)
+	{
+		return Draft.Kind == ELoadoutV2DraftKind::Adapter ? FText::Format(LOCTEXT("SocketNeedsAdapter", "needs an {0}"), WoRGameNames::GetAdapterWord().ToLower())
+														  : LOCTEXT("SocketNeedsWeapon", "needs a weapon");
+	}
+
 	/** B-531 (D-230): the piece lines from First on, exactly-same pieces with the same verdict as one line with a count
 	 *  (the Inventory tab's helper, WoRLoadoutV2::GroupStacks). */
 	void StackPieceLines(TArray<FLoadoutV2WindowItem> &Items, int32 First)
@@ -1260,6 +1281,10 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 		{
 			return FText::GetEmpty();
 		}
+		if (!LoadoutV2ScreenStyle::GetSocketBlocker(Draft, Slots[Line]).IsEmpty())
+		{
+			return LoadoutV2ScreenStyle::GetSocketNeeds(Draft); // B-640b: dimmed, the reason before you get there
+		}
 		return LoadoutV2ScreenStyle::IsSlotFilled(Draft, Slots[Line]) ? FText::GetEmpty() : GetSlotValue(Slots[Line]); // D-257: filled, the piece says it
 	case ELoadoutV2Mode::SkillRows:
 	{
@@ -1455,10 +1480,17 @@ TArray<FLoadoutV2DetailLine> ULoadoutV2ScreenWidget::BuildSlotDetails(ELoadoutV2
 		return Draft.Socket1.IsEmpty() ? TArray<FLoadoutV2DetailLine>{WoRLoadoutV2::MakeNoteLine(LOCTEXT("EvolutionTakes", "Pick the evolution."))}
 									   : WoRLoadoutV2::BuildAttachmentDetails(Draft.Socket1, bSimpleView);
 	case ELoadoutV2Slot::Socket1:
-		return WoRLoadoutV2::BuildSocketDetails(Draft.Socket1, /*bFirstSocket=*/true, bSimpleView);
 	case ELoadoutV2Slot::Socket2:
 	default:
-		return WoRLoadoutV2::BuildSocketDetails(Draft.Socket2, /*bFirstSocket=*/false, bSimpleView);
+	{
+		const FText Blocker = LoadoutV2ScreenStyle::GetSocketBlocker(Draft, GearSlot);
+		if (!Blocker.IsEmpty())
+		{
+			return {WoRLoadoutV2::MakeNoteLine(Blocker)}; // B-640b
+		}
+		const bool bFirst = GearSlot == ELoadoutV2Slot::Socket1;
+		return WoRLoadoutV2::BuildSocketDetails(bFirst ? Draft.Socket1 : Draft.Socket2, bFirst, bSimpleView);
+	}
 	}
 }
 
@@ -1498,6 +1530,8 @@ bool ULoadoutV2ScreenWidget::IsLineRefused(int32 Line) const
 	}
 	case ELoadoutV2Mode::WindowKind:
 		return Kinds.IsValidIndex(Line) && !Kinds[Line].Refusal.IsEmpty();
+	case ELoadoutV2Mode::WindowSlots:
+		return Slots.IsValidIndex(Line) && !GetSocketBlocker(Draft, Slots[Line]).IsEmpty(); // B-640b: a socket before its piece
 	case ELoadoutV2Mode::SkillPicker:
 		return SkillChoices.IsValidIndex(Line) && !SkillChoices[Line].Refusal.IsEmpty();
 	case ELoadoutV2Mode::WindowItems:
@@ -2367,7 +2401,9 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 	}
 	CompareText->SetText(Compare);
 	SetShown(CompareText, !Compare.IsEmpty());
-	const FText MessageLine = PickMessageLine(Message, StandingNote);
+	// B-640b: an open socket before its piece keeps saying why, whatever cleared the step's message.
+	const FText SocketBlocker = IsSocketGrid() ? LoadoutV2ScreenStyle::GetSocketBlocker(Draft, Slots[SlotIndex]) : FText::GetEmpty();
+	const FText MessageLine = PickMessageLine(Message.IsEmpty() ? SocketBlocker : Message, StandingNote);
 	WoRKeyHints::SetHint(MessageText, MessageLine);
 	SetShown(MessageText, !MessageLine.IsEmpty());
 	// B-481: the footer is a pattern; {ViewName} is the view X switches to.
@@ -2780,6 +2816,11 @@ FText ULoadoutV2ScreenWidget::GetGridKindRefusal(ELoadoutV2PieceKind Kind) const
 {
 	if (IsSocketSlot())
 	{
+		const FText Blocker = LoadoutV2ScreenStyle::GetSocketBlocker(Draft, Slots[SlotIndex]);
+		if (!Blocker.IsEmpty())
+		{
+			return Kind == SocketKind ? FText::GetEmpty() : Blocker; // B-640b: no kind has anything before the piece: say why, not "nothing fits"
+		}
 		return SocketKindsPresent.Contains(Kind) || Kind == SocketKind ? FText::GetEmpty()
 																	   : LOCTEXT("RefuseKindNoneFits", "You have nothing of this kind that fits here.");
 	}
@@ -5075,8 +5116,8 @@ namespace LoadoutV2DraftSocket
 		if (!PieceID.IsValid())
 		{
 			// B-640: the sockets are on the piece, so nothing goes in one before the piece is picked.
-			return bAdapter ? FText::Format(LOCTEXT("SocketPickAdapterFirst", "Pick the {0} first: the sockets are on it."), WoRGameNames::GetAdapterWord().ToLower())
-							: LOCTEXT("SocketPickWeaponFirst", "Pick the main hand first: the sockets are on the weapon.");
+			const FText Blocker = LoadoutV2ScreenStyle::GetSocketBlocker(Draft, ELoadoutV2Slot::Socket1);
+			return Blocker.IsEmpty() ? LOCTEXT("SocketPickPieceFirst", "Pick the piece first.") : Blocker;
 		}
 		OutPreview = Active;
 		FText Refusal;
