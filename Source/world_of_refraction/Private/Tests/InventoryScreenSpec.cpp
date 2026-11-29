@@ -10,6 +10,7 @@
 #include "WoRTestWorld.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
 #include "Currency/CurrencyComponent.h"
 #include "Equipment/Apparel/ApparelData.h"
@@ -536,6 +537,55 @@ void FInventoryScreenSpec::Define()
 		Screen->ClickLine(Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader));
 		TestFalse(TEXT("one click closes Items"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::ItemsHeader));
 		TestEqual(TEXT("... and its fight items"), Screen->FindListLine(ELoadoutV2ListRowKind::Item), INDEX_NONE);
+	});
+
+	It("B-641 (Q-641): Details says what a lit piece changes, as the stats read once it is in; the innate row its resistances", [this]()
+	{
+		if (!IsReady()) return;
+		constexpr int32 DAGGER_SPELL_DAMAGE = 10;
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		const FGuid DaggerID = AddDagger();
+		FWeaponInventoryEntry *Owned = Inventory->Weapons.FindByPredicate([&DaggerID](const FWeaponInventoryEntry &Entry) { return Entry.PersistentID == DaggerID; });
+		if (!TestNotNull(TEXT("the dagger owned"), Owned)) return;
+		Owned->StatBonus.BonusSpellDamage = DAGGER_SPELL_DAMAGE;
+		Members[SCREEN_MEMBER]->InnateElement = ESpellElement::Fire; // a Refractor's innate row
+		AActor *Actor = Inventory->GetOwner();
+		const UCharacterDataComponent *Character = Actor->FindComponentByClass<UCharacterDataComponent>();
+		if (!TestNotNull(TEXT("character"), Character)) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+
+		const int32 Innate = Screen->FindListLine(ELoadoutV2ListRowKind::Innate);
+		if (!TestEqual(TEXT("the innate row is Gear's first"), Innate, 1)) return;
+		Screen->MoveSelection(Innate - Screen->GetSelected());
+		const TArray<FCharacterSheetChange> InnateChanges = Screen->GetLitStatChanges();
+		TestFalse(TEXT("the innate row lists what it gives"), InnateChanges.IsEmpty());
+		TestEqual(TEXT("... its row's resistances"), InnateChanges.Num(), WoRCharacterSheet::BuildInnateChanges(*Members[SCREEN_MEMBER]).Num());
+
+		Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0) - Screen->GetSelected());
+		Screen->PressA(); // the weapon set's main hand grid
+		const int32 DaggerItem = Screen->GetItems().IndexOfByPredicate([&DaggerID](const FLoadoutV2WindowItem &Item) { return Item.Weapon.PersistentID == DaggerID; });
+		if (!TestTrue(TEXT("the dagger is a tile"), Screen->IsGridOpen() && DaggerItem != INDEX_NONE)) return;
+		Screen->MoveInGrid(DaggerItem - Screen->GetSelected(), 0);
+		if (!TestEqual(TEXT("the dagger lit"), Screen->GetSelected(), DaggerItem)) return;
+		int32 ScopeLines = 0;
+		const TArray<FCharacterSheetPillar> Before = WoRCharacterSheet::BuildPillars(*Character);
+		const TArray<FCharacterSheetResistance> LinesBefore = WoRCharacterSheet::BuildResistances(Actor, ScopeLines);
+		const TArray<FCharacterSheetChange> Predicted = Screen->GetLitStatChanges();
+		TestFalse(TEXT("the dagger's spell damage shows"), Predicted.IsEmpty());
+		TestEqual(TEXT("the lit piece isn't put in to read it"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.PersistentID, IDOf(Sword));
+		Screen->PressA();
+		if (!TestEqual(TEXT("A: the dagger is in"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.PersistentID, DaggerID)) return;
+		const TArray<FCharacterSheetChange> Real = WoRCharacterSheet::CompareSheets(Before, WoRCharacterSheet::BuildPillars(*Character), LinesBefore,
+																					 WoRCharacterSheet::BuildResistances(Actor, ScopeLines));
+		if (!TestEqual(TEXT("as many lines as really moved"), Predicted.Num(), Real.Num())) return;
+		for (int32 Index = 0; Index < Real.Num(); ++Index)
+		{
+			TestEqual(TEXT("each line as it reads once in"), Predicted[Index].Text.ToString(), Real[Index].Text.ToString());
+			TestEqual(TEXT("... green or red as it is"), Predicted[Index].bBetter, Real[Index].bBetter);
+		}
 	});
 
 	It("lists the member's gear on the Gear tab and marks the worn piece", [this]()
