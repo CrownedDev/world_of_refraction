@@ -431,6 +431,16 @@ void FLoadoutRulesSpec::Define()
 			TestEqual(TEXT("the S evolution seat doesn't count"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
 		});
 
+		It("D-280 (Crown's PIE): an entry holding only an S evolution reports no S finding", [this]()
+		{
+			FCombatLoadout Loadout;
+			Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
+			Loadout.PrimaryEvolution.Item = NewObject<UEvolutionItemData>(GetTransientPackage());
+			Loadout.PrimaryEvolution.Tier = EItemTier::S_Tier;
+			TestEqual(TEXT("the S evolution seat isn't counted"), FLoadoutRules::CountEquippedSTierCrystals(Loadout, ECharacterClass::Generic), 0);
+			TestEqual(TEXT("no S finding"), CountSTierFindings(Loadout), 0);
+		});
+
 		It("counts each S gem used as an item for every class, a pouch member's none", [this]()
 		{
 			FCombatLoadout Loadout = SwordLoadoutWithAbility(EWeaponType::Sword);

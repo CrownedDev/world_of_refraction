@@ -397,8 +397,8 @@ namespace
 	{
 		if (Context.bItemsInPouch)
 		{
-			return; // B-313b (D-111): a pouch member's item slots hold no items; D-280: so nothing counts toward the S cap
-
+			// B-313b (D-111): a pouch member's item slots hold no items; D-280: so nothing counts toward the S cap.
+			return;
 		}
 		// Quantity range (previously checked in the editor only).
 		for (int32 i = 0; i < Loadout.ItemSlots.Num(); ++i)
