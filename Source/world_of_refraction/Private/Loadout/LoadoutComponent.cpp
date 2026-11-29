@@ -1162,27 +1162,13 @@ bool ULoadoutComponent::TryChangeLoadout(int32 LoadoutIndex, bool bHasPick,
         return false;
     }
 
-    TMap<FString, int32> ReasonsBefore;
-    for (const FString &Reason : FLoadoutRules::ToReasons(FLoadoutRules::CollectFindings(Inv->SavedLoadouts[LoadoutIndex], Context)))
-    {
-        ++ReasonsBefore.FindOrAdd(Reason);
-    }
     FCombatLoadout Changed = Inv->SavedLoadouts[LoadoutIndex];
     Change(Changed);
-    for (const FString &Reason : FLoadoutRules::ToReasons(FLoadoutRules::CollectFindings(Changed, Context)))
+    OutRefusal = FindNewFinding(Inv->SavedLoadouts[LoadoutIndex], Changed);
+    if (!OutRefusal.IsEmpty())
     {
-        int32 *Left = ReasonsBefore.Find(Reason);
-        if (Left && *Left > 0)
-        {
-            --*Left;
-        }
-        else
-        {
-            // TODO: rule reasons are built FStrings; move them to LOCTEXT tables (D-061).
-            OutRefusal = FText::FromString(Reason);
-            UE_LOG(LogWoRLoadout, Verbose, TEXT("Pick refused on loadout %d: %s"), LoadoutIndex, *Reason);
-            return false;
-        }
+        UE_LOG(LogWoRLoadout, Verbose, TEXT("Pick refused on loadout %d: %s"), LoadoutIndex, *OutRefusal.ToString());
+        return false;
     }
 
     Inv->SavedLoadouts[LoadoutIndex] = MoveTemp(Changed);
@@ -1280,6 +1266,27 @@ bool ULoadoutComponent::TryAssignInnateSpell(int32 LoadoutIndex, USpellData *Spe
                             [Spell](const FCombatLoadout &Loadout, ECharacterClass)
                             { return RefuseUnlessFree(true, FText::GetEmpty(), Loadout.InnateSpells, Spell); },
                             [Spell](FCombatLoadout &Loadout) { AddToFirstGap(Loadout.InnateSpells, Spell); }, OutRefusal);
+}
+
+FText ULoadoutComponent::FindNewFinding(const FCombatLoadout &Before, const FCombatLoadout &After) const
+{
+    const FLoadoutRuleContext Context = BuildRuleContext(GetInventoryComponent());
+    TMap<FString, int32> ReasonsBefore;
+    for (const FString &Reason : FLoadoutRules::ToReasons(FLoadoutRules::CollectFindings(Before, Context)))
+    {
+        ++ReasonsBefore.FindOrAdd(Reason);
+    }
+    for (const FString &Reason : FLoadoutRules::ToReasons(FLoadoutRules::CollectFindings(After, Context)))
+    {
+        int32 *Left = ReasonsBefore.Find(Reason);
+        if (!Left || *Left == 0)
+        {
+            // TODO: rule reasons are built FStrings; move them to LOCTEXT tables (D-061).
+            return FText::FromString(Reason);
+        }
+        --*Left;
+    }
+    return FText::GetEmpty();
 }
 
 bool ULoadoutComponent::TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCombatLoadout &)> Change, FText &OutRefusal)

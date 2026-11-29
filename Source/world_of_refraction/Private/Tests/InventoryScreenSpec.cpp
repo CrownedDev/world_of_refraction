@@ -430,10 +430,11 @@ void FInventoryScreenSpec::Define()
 		TestTrue(TEXT("the grid stays"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
 	});
 
-	It("B-640 (Q-640): a new entry's socket says to pick the piece first, instead of a locked tile", [this]()
+	It("B-640b (Crown): a new entry shows no socket rows before the main hand, the off hand dimmed; a picked weapon brings its sockets", [this]()
 	{
 		if (!IsReady()) return;
 		MakeMemberGeneric();
+		const FGuid DaggerID = AddDagger();
 		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		Screen->ActivateWidget();
@@ -443,19 +444,70 @@ void FInventoryScreenSpec::Define()
 		{
 			Screen->MoveSelection(1);
 		}
-		Screen->PressA(); // + Add equipment: a weapon's main hand grid, nothing picked
-		if (!TestTrue(TEXT("a new weapon entry"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::MainHand && !Screen->GetDraft().MainHand.IsValid())) return;
-		const int32 Socket = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket1);
+		Screen->PressA(); // + Add equipment (Crown's path: a New entry, Main hand "pick one")
+		if (!TestTrue(TEXT("a new weapon entry"), Screen->IsGridOpen() && !Screen->GetDraft().MainHand.IsValid())) return;
+		TestTrue(TEXT("only Main hand and Off hand"), Screen->GetSlots() == TArray<ELoadoutV2Slot>{ELoadoutV2Slot::MainHand, ELoadoutV2Slot::OffHand});
+		const int32 DaggerTile = Screen->GetItems().IndexOfByPredicate([&DaggerID](const FLoadoutV2WindowItem &Item) { return Item.Weapon.PersistentID == DaggerID; });
 		Screen->PressBack(); // the slots
-		for (int32 Step = 0; Step < Socket; ++Step)
+		const int32 OffHand = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::OffHand);
+		TestTrue(TEXT("Off hand is dimmed"), Screen->IsLineRefused(OffHand));
+		TestTrue(FString::Printf(TEXT("its middle column says to pick the main hand first (%s)"), *Screen->GetLineDetail(OffHand).ToString()),
+				 Screen->GetLineDetail(OffHand).ToString().Contains(TEXT("main hand")));
+		TestFalse(TEXT("Main hand is not dimmed"), Screen->IsLineRefused(Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::MainHand)));
+		Screen->MoveSelection(1); // down to Off hand
+		if (!TestEqual(TEXT("Off hand lit"), Screen->GetSelected(), OffHand)) return;
+		Screen->PressA();
+		TestTrue(TEXT("A keeps the slots"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots);
+		TestTrue(FString::Printf(TEXT("the message line says why (%s)"), *Screen->GetMessage().ToString()), Screen->GetMessage().ToString().Contains(TEXT("main hand")));
+
+		Screen->MoveSelection(-1);
+		Screen->PressA(); // the main hand grid
+		if (!TestTrue(TEXT("the dagger is a free tile"), Screen->IsGridOpen() && Screen->GetItems().IsValidIndex(DaggerTile))) return;
+		Screen->DoubleClickTile(DaggerTile);
+		if (!TestEqual(TEXT("the dagger in the main hand"), Screen->GetDraft().MainHand.PersistentID, DaggerID)) return;
+		TestTrue(TEXT("its sockets now show"), Screen->GetSlots().Contains(ELoadoutV2Slot::Socket1) && Screen->GetSlots().Contains(ELoadoutV2Slot::Socket2));
+		TestFalse(TEXT("Off hand no longer dimmed"), Screen->IsLineRefused(Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::OffHand)));
+	});
+
+	It("B-640b (Q-640b): in a new entry's main hand grid a click lights a weapon, a double-click puts it in; a refused one is locked and Enter keeps the grid", [this]()
+	{
+		if (!IsReady()) return;
+		MakeMemberGeneric();
+		const FGuid DaggerID = AddDagger();
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		if (!TestTrue(TEXT("the list can add an entry"), Screen->GetPage().bCanAdd)) return;
+		for (int32 Step = 0; Step <= Screen->GetPage().Entries.Num() && Screen->GetSelected() < Screen->GetPage().Entries.Num(); ++Step)
 		{
 			Screen->MoveSelection(1);
 		}
-		if (!TestEqual(TEXT("Augment socket 1 lit"), Screen->GetSelected(), Socket)) return;
+		Screen->PressA(); // + Add equipment: the main hand grid
+		if (!TestTrue(TEXT("a new weapon entry's main hand grid"), Screen->IsGridOpen() && !Screen->GetDraft().MainHand.IsValid())) return;
+		const auto TileOf = [Screen](const FGuid &ID)
+		{ return Screen->GetItems().IndexOfByPredicate([&ID](const FLoadoutV2WindowItem &Item) { return Item.Weapon.PersistentID == ID; }); };
+
+		// The sword is worn in the first entry: locked, its reason in the Details, and Enter on it stays on the grid.
+		const int32 SwordTile = TileOf(IDOf(Sword));
+		if (!TestTrue(TEXT("the worn sword is a tile"), SwordTile != INDEX_NONE)) return;
+		TestTrue(TEXT("locked (the lock mark)"), Screen->GetGridTiles()[SwordTile].bLocked);
+		TestFalse(TEXT("its reason"), Screen->GetItems()[SwordTile].Refusal.IsEmpty());
+		Screen->ClickTile(SwordTile);
 		Screen->PressA();
-		TestTrue(TEXT("its grid, with no locked tile"), Screen->IsGridOpen() && Screen->GetItems().IsEmpty());
-		TestTrue(FString::Printf(TEXT("the message line says to pick the main hand first (%s)"), *Screen->GetMessage().ToString()),
-				 Screen->GetMessage().ToString().Contains(TEXT("main hand")));
+		TestTrue(TEXT("Enter on it: still the grid"), Screen->IsGridOpen());
+		TestEqual(TEXT("the same tile lit"), Screen->GetSelected(), SwordTile);
+		TestEqual(TEXT("the reason on the message line"), Screen->GetMessage().ToString(), Screen->GetItems()[SwordTile].Refusal.ToString());
+
+		// A click only lights the dagger; a double-click puts it in the main hand.
+		const int32 DaggerTile = TileOf(DaggerID);
+		if (!TestTrue(TEXT("the spare dagger is a tile, free"), DaggerTile != INDEX_NONE && Screen->GetItems()[DaggerTile].Refusal.IsEmpty())) return;
+		Screen->ClickTile(DaggerTile);
+		TestEqual(TEXT("a click lights it"), Screen->GetSelected(), DaggerTile);
+		TestFalse(TEXT("... and puts nothing in"), Screen->GetDraft().MainHand.IsValid());
+		Screen->DoubleClickTile(DaggerTile);
+		TestEqual(TEXT("a double-click fills Main hand"), Screen->GetDraft().MainHand.PersistentID, DaggerID);
+		TestTrue(TEXT("... in the loadout: the window edits the new entry"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots);
 	});
 
 	It("lists the member's gear on the Gear tab and marks the worn piece", [this]()

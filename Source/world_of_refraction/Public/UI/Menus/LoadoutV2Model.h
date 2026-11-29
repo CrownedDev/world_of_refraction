@@ -305,6 +305,10 @@ namespace WoRLoadoutV2
 	/** B-484: one piece's details on its own, as the box shows them while a slot's list is open. A weapon reads as the
 	 *  Weapons tab shows a single-weapon entry: its stats, effects, built-ins, its own sockets and its skill slots. */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2DetailLine> BuildWeaponDetails(const FWeaponInventoryEntry &Weapon, bool bSimple);
+	/** B-640b (Q-640b): a weapon tile in a slot's grid, the middle column: the piece and its stats, then what is
+	 *  already in its own sockets on one line ("In its sockets: Garnet (S), Damage Stone (S)"); no tier lines (the piece
+	 *  line has its tier) and no skill slots (the Details column has them). */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV2DetailLine> BuildWeaponPickDetails(const FWeaponInventoryEntry &Weapon, bool bSimple);
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2DetailLine> BuildAdapterDetails(const FRingInventoryEntry &Adapter, bool bSimple);
 	/** A crystal, a stone or an evolution: its name and tier, its element; in the full view what it is and its cells. */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2DetailLine> BuildAttachmentDetails(const FRuntimeAttachedItem &Item, bool bSimple);

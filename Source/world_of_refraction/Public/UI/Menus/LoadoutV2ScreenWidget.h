@@ -240,6 +240,10 @@ public:
 	void ClickMemberChip(int32 Chip);
 	/** A list line: focuses it; on the focused one it does A. */
 	void ClickLine(int32 Line);
+	/** B-640b (Q-640b): a pick grid's tile (a slot's pieces, the skill picker): a click lights it and shows its details;
+	 *  a double-click does A on it (in, or its refusal said). */
+	void ClickTile(int32 Tile);
+	void DoubleClickTile(int32 Tile);
 	/** B-440e: what Enter in the name box does (the specs call it too). */
 	void CommitRename(const FText &NewName);
 	/** B, Esc: one step back (the name box, the saved list, the ask, the list, the window, Options), else closes the screen. */
@@ -367,6 +371,9 @@ public:
 	const TArray<FLoadoutV2DetailLine> &GetDetails() const { return Details; }
 	int32 GetSelected() const { return Selected; }
 	const FText &GetMessage() const { return Message; }
+	/** A list line's middle column, and whether it is greyed (refused); the specs read them (B-640b). */
+	FText GetLineDetail(int32 Line) const;
+	bool IsLineRefused(int32 Line) const;
 	/** The window's draft (the specs read it). */
 	const FLoadoutV2Draft &GetDraft() const { return Draft; }
 	const FText &GetStandingNote() const { return StandingNote; }
@@ -395,6 +402,8 @@ protected:
 	virtual void NativeOnDeactivated() override;
 	virtual FReply NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
+	/** B-640b: Slate sends a fast second click here, not to Down; unhandled, it was lost. */
+	virtual FReply NativeOnMouseButtonDoubleClick(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
 	virtual void NativeOnMouseLeave(const FPointerEvent &InMouseEvent) override;
 	/** B-553 (D-233): the wheel moves the lit line, as Up / Down do. */
 	virtual FReply NativeOnMouseWheel(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
@@ -497,7 +506,6 @@ private:
 	FText GetLineName(int32 Line) const;
 	/** D-248 (Crown): the quiet line under a piece's name: "Sword (F)". Empty where the line is not a weapon or adapter. */
 	FText GetLineSubName(int32 Line) const;
-	FText GetLineDetail(int32 Line) const;
 	/** B-485: a list line's icons: the weapon type at its start, its socket badges and a tier badge after its name. */
 	struct FLineIcons
 	{
@@ -520,7 +528,6 @@ private:
 	TArray<FLoadoutV2DetailLine> BuildItemDetails(const FLoadoutV2WindowItem &Item) const;
 	/** B-503u: the Edit window's box on a slot row: that slot's piece, or a line saying what it takes. */
 	TArray<FLoadoutV2DetailLine> BuildSlotDetails(ELoadoutV2Slot GearSlot) const;
-	bool IsLineRefused(int32 Line) const;
 	FText GetTitle() const;
 	FText GetHints() const;
 	bool IsOnAddFrame() const { return Mode == ELoadoutV2Mode::List && Tab == ELoadoutV2Tab::Weapons && Page.bCanAdd && Selected == Page.Entries.Num(); }
@@ -537,6 +544,8 @@ private:
 	bool IsReplacingKind() const;
 	/** B-640 (Q-640): the entry of the character's one evolution, which an evolution pick swaps; false when it has none. */
 	bool FindWornEvolutionEntry(const FCombatLoadout &Active, FLoadoutV2Entry &OutEntry) const;
+	/** B-640b: why the rules would refuse the window's draft changed to Changed (as the apply would), or empty. */
+	FText CheckPickRules(const ULoadoutComponent &Loadout, const FCombatLoadout &Active, const FLoadoutV2Draft &Changed) const;
 	/** B-633 (Q-633): a picked piece goes into the loadout at once (a refusal says why); B-640: an evolution stays on its grid. */
 	void CommitPick();
 	/** B-633: after a pick went in, the window stays open on that entry as the loadout now holds it. */

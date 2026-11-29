@@ -245,6 +245,32 @@ namespace LoadoutV2ScreenStyle
 		}
 	}
 
+	/** B-640b: the off hand before the main hand can take nothing yet; why (its middle column and the message line),
+	 *  empty for any other slot. */
+	FText GetSlotBlocker(const FLoadoutV2Draft &Draft, ELoadoutV2Slot GearSlot)
+	{
+		return GearSlot == ELoadoutV2Slot::OffHand && !Draft.MainHand.PersistentID.IsValid() ? LOCTEXT("OffHandPickMainFirst", "Pick the main hand first")
+																							   : FText::GetEmpty();
+	}
+
+	/** B-640b (Crown): the window's slot rows; the sockets are on the weapon or adapter, so they show once it is picked. */
+	TArray<ELoadoutV2Slot> GetDraftSlots(const FLoadoutV2Draft &Draft)
+	{
+		switch (Draft.Kind)
+		{
+		case ELoadoutV2DraftKind::Weapon:
+			return Draft.MainHand.PersistentID.IsValid()
+					   ? TArray<ELoadoutV2Slot>{ELoadoutV2Slot::MainHand, ELoadoutV2Slot::OffHand, ELoadoutV2Slot::Socket1, ELoadoutV2Slot::Socket2}
+					   : TArray<ELoadoutV2Slot>{ELoadoutV2Slot::MainHand, ELoadoutV2Slot::OffHand};
+		case ELoadoutV2DraftKind::Adapter:
+			return Draft.Adapter.PersistentID.IsValid() ? TArray<ELoadoutV2Slot>{ELoadoutV2Slot::Adapter, ELoadoutV2Slot::Socket1, ELoadoutV2Slot::Socket2}
+														: TArray<ELoadoutV2Slot>{ELoadoutV2Slot::Adapter};
+		case ELoadoutV2DraftKind::Evolution:
+		default:
+			return {ELoadoutV2Slot::Evolution};
+		}
+	}
+
 	/** B-531 (D-230): the piece lines from First on, exactly-same pieces with the same verdict as one line with a count
 	 *  (the Inventory tab's helper, WoRLoadoutV2::GroupStacks). */
 	void StackPieceLines(TArray<FLoadoutV2WindowItem> &Items, int32 First)
@@ -1260,6 +1286,10 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 		{
 			return FText::GetEmpty();
 		}
+		if (const FText Blocker = LoadoutV2ScreenStyle::GetSlotBlocker(Draft, Slots[Line]); !Blocker.IsEmpty())
+		{
+			return Blocker; // B-640b: dimmed, the reason before you get there
+		}
 		return LoadoutV2ScreenStyle::IsSlotFilled(Draft, Slots[Line]) ? FText::GetEmpty() : GetSlotValue(Slots[Line]); // D-257: filled, the piece says it
 	case ELoadoutV2Mode::SkillRows:
 	{
@@ -1447,6 +1477,10 @@ TArray<FLoadoutV2DetailLine> ULoadoutV2ScreenWidget::BuildSlotDetails(ELoadoutV2
 		return Draft.MainHand.IsValid() ? WoRLoadoutV2::BuildWeaponDetails(Draft.MainHand, bSimpleView)
 										: TArray<FLoadoutV2DetailLine>{WoRLoadoutV2::MakeNoteLine(LOCTEXT("MainHandTakes", "Pick the weapon this entry holds."))};
 	case ELoadoutV2Slot::OffHand:
+		if (const FText Blocker = LoadoutV2ScreenStyle::GetSlotBlocker(Draft, GearSlot); !Blocker.IsEmpty())
+		{
+			return {WoRLoadoutV2::MakeNoteLine(Blocker)}; // B-640b
+		}
 		return WoRLoadoutV2::BuildOffHandDetails(Draft.OffHand, bSimpleView);
 	case ELoadoutV2Slot::Adapter:
 		return Draft.Adapter.Ring ? WoRLoadoutV2::BuildAdapterDetails(Draft.Adapter, bSimpleView)
@@ -1455,10 +1489,12 @@ TArray<FLoadoutV2DetailLine> ULoadoutV2ScreenWidget::BuildSlotDetails(ELoadoutV2
 		return Draft.Socket1.IsEmpty() ? TArray<FLoadoutV2DetailLine>{WoRLoadoutV2::MakeNoteLine(LOCTEXT("EvolutionTakes", "Pick the evolution."))}
 									   : WoRLoadoutV2::BuildAttachmentDetails(Draft.Socket1, bSimpleView);
 	case ELoadoutV2Slot::Socket1:
-		return WoRLoadoutV2::BuildSocketDetails(Draft.Socket1, /*bFirstSocket=*/true, bSimpleView);
 	case ELoadoutV2Slot::Socket2:
 	default:
-		return WoRLoadoutV2::BuildSocketDetails(Draft.Socket2, /*bFirstSocket=*/false, bSimpleView);
+	{
+		const bool bFirst = GearSlot == ELoadoutV2Slot::Socket1;
+		return WoRLoadoutV2::BuildSocketDetails(bFirst ? Draft.Socket1 : Draft.Socket2, bFirst, bSimpleView);
+	}
 	}
 }
 
@@ -1466,7 +1502,7 @@ TArray<FLoadoutV2DetailLine> ULoadoutV2ScreenWidget::BuildItemDetails(const FLoa
 {
 	if (Item.Weapon.IsValid())
 	{
-		return WoRLoadoutV2::BuildWeaponDetails(Item.Weapon, bSimpleView);
+		return WoRLoadoutV2::BuildWeaponPickDetails(Item.Weapon, bSimpleView); // B-640b: a tile's card; the skill slots are in Details
 	}
 	if (Item.Adapter.IsValid())
 	{
@@ -1498,6 +1534,8 @@ bool ULoadoutV2ScreenWidget::IsLineRefused(int32 Line) const
 	}
 	case ELoadoutV2Mode::WindowKind:
 		return Kinds.IsValidIndex(Line) && !Kinds[Line].Refusal.IsEmpty();
+	case ELoadoutV2Mode::WindowSlots:
+		return Slots.IsValidIndex(Line) && !GetSlotBlocker(Draft, Slots[Line]).IsEmpty(); // B-640b: the off hand before the main hand
 	case ELoadoutV2Mode::SkillPicker:
 		return SkillChoices.IsValidIndex(Line) && !SkillChoices[Line].Refusal.IsEmpty();
 	case ELoadoutV2Mode::WindowItems:
@@ -2367,7 +2405,9 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 	}
 	CompareText->SetText(Compare);
 	SetShown(CompareText, !Compare.IsEmpty());
-	const FText MessageLine = PickMessageLine(Message, StandingNote);
+	// B-640b: a lit off hand before the main hand keeps saying why, whatever cleared the step's message.
+	const FText SlotBlocker = Mode == ELoadoutV2Mode::WindowSlots && Slots.IsValidIndex(Selected) ? GetSlotBlocker(Draft, Slots[Selected]) : FText::GetEmpty();
+	const FText MessageLine = PickMessageLine(Message.IsEmpty() ? SlotBlocker : Message, StandingNote);
 	WoRKeyHints::SetHint(MessageText, MessageLine);
 	SetShown(MessageText, !MessageLine.IsEmpty());
 	// B-481: the footer is a pattern; {ViewName} is the view X switches to.
@@ -2451,6 +2491,12 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		if (!Item.Line.IsEmpty())
 		{
 			Rows.Emplace(LOCTEXT("RightAfter", "After"), Item.Line); // "Cells after: 3 of 5"
+		}
+		if (Item.Weapon.Weapon)
+		{
+			FWeaponLoadoutEntry Alone; // B-640b (Q-640b): moved here from the middle column
+			Alone.WeaponEntry = Item.Weapon;
+			Rows.Emplace(LOCTEXT("RightSkillSlots", "Skill slots"), FText::AsNumber(Alone.GetSkillSlotCount()));
 		}
 		if (!Item.Refusal.IsEmpty())
 		{
@@ -2894,6 +2940,7 @@ void ULoadoutV2ScreenWidget::TurnEntryKind(ELoadoutV2DraftKind Kind)
 	if (const FLoadoutV2Draft *Kept = KindDrafts.Find(Kind))
 	{
 		Draft = *Kept; // its pieces as they were left (an edited entry's own kind: the entry as it is)
+		Slots = LoadoutV2ScreenStyle::GetDraftSlots(Draft);
 	}
 	OpenSlot(0);
 	bOnGridKinds = true; // the keys stay on the selector
@@ -3513,6 +3560,10 @@ bool ULoadoutV2ScreenWidget::IsLitRefused() const
 	{
 		return false; // B-614: A there goes down to the pieces (B-629b: to the skills)
 	}
+	if (Mode == ELoadoutV2Mode::WindowSlots)
+	{
+		return IsLineRefused(Selected); // B-640b: the off hand before the main hand
+	}
 	if (IsGridOpen() || bOnLoadoutSide)
 	{
 		return Selected >= 0 && Selected < GetLineCount() && IsLineRefused(Selected);
@@ -3801,6 +3852,58 @@ void ULoadoutV2ScreenWidget::ClickLine(int32 Line)
 	}
 }
 
+void ULoadoutV2ScreenWidget::ClickTile(int32 Tile)
+{
+	if (!IsPickGrid() || Tile < 0 || Tile >= GetPickTileCount())
+	{
+		return;
+	}
+	bOnGridKinds = false;
+	if (Tile == Selected)
+	{
+		RefreshView(); // already lit: the keys come down from the selector, nothing is picked
+		return;
+	}
+	MoveSelection(Tile - Selected);
+	PlayCue(EWoRMenuCue::Move);
+}
+
+void ULoadoutV2ScreenWidget::DoubleClickTile(int32 Tile)
+{
+	ClickTile(Tile);
+	// Not straight after the click that opened this grid (a slot row's A): a double-click there must not pick its first tile.
+	const double Now = FPlatformTime::Seconds();
+	if (Tile != Selected || !IsPickGrid() || Now - LastClickActionSeconds < LoadoutV2ScreenStyle::ARMED_CLICK_DELAY_SECONDS)
+	{
+		return;
+	}
+	LastClickActionSeconds = Now;
+	UBorder *Pressed = GetLitItem();
+	const bool bRefused = IsLitRefused();
+	PressA();
+	PressItem(Pressed);
+	PlayCue(bRefused ? EWoRMenuCue::Refused : EWoRMenuCue::Confirm);
+}
+
+FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDoubleClick(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
+{
+	if (bRenaming || InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
+	{
+		return Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
+	}
+	const FVector2D Position = InMouseEvent.GetScreenSpacePosition();
+	if (const int32 Tile = IsPickGrid() ? FindTileUnder(Position) : INDEX_NONE; Tile != INDEX_NONE)
+	{
+		DoubleClickTile(Tile);
+		return FReply::Handled();
+	}
+	if (FindLineUnder(Position) != INDEX_NONE)
+	{
+		return NativeOnMouseButtonDown(InGeometry, InMouseEvent); // a list line: the second click (A on the focused line)
+	}
+	return Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
+}
+
 int32 ULoadoutV2ScreenWidget::FindLineUnder(const FVector2D &ScreenPosition) const
 {
 	// No line while the list isn't drawn (the Inventory page, a slot's grid: B-598c, the grid has the list's column; its
@@ -3998,8 +4101,7 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 		}
 		else if (Tile != INDEX_NONE)
 		{
-			bOnGridKinds = false;
-			ClickLine(Tile);
+			ClickTile(Tile); // B-640b: lights it; a double-click puts it in
 		}
 		else if (SlotRow != INDEX_NONE && SlotRow != SlotIndex)
 		{
@@ -4015,7 +4117,7 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 	}
 	if (IsSkillGrid())
 	{
-		// B-629b: a filter tab, or a tile (as a line: focus, then A). The selector's words are handled above.
+		// B-629b: a filter tab, or a tile (B-640b: a click lights it, a double-click does A). The selector's words are handled above.
 		const int32 GridTab = FindGridTabUnder(Position);
 		const int32 Tile = FindTileUnder(Position);
 		if (GridTab != INDEX_NONE)
@@ -4025,8 +4127,7 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 		}
 		if (Tile != INDEX_NONE)
 		{
-			bOnGridKinds = false;
-			ClickLine(Tile);
+			ClickTile(Tile);
 			return FReply::Handled();
 		}
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
@@ -4183,6 +4284,12 @@ void ULoadoutV2ScreenWidget::PressA()
 		StartDraft(Kinds[Selected].Kind);
 		return;
 	case ELoadoutV2Mode::WindowSlots:
+		if (IsLineRefused(Selected))
+		{
+			Message = LoadoutV2ScreenStyle::GetSlotBlocker(Draft, Slots[Selected]); // B-640b: stays on the slots and says why
+			RefreshView();
+			return;
+		}
 		OpenSlot(Selected);
 		return;
 	case ELoadoutV2Mode::WindowItems:
@@ -4996,20 +5103,7 @@ void ULoadoutV2ScreenWidget::StartDraft(ELoadoutV2DraftKind Kind)
 		Draft = FLoadoutV2Draft();
 		Draft.Kind = Kind;
 	}
-	Slots.Reset();
-	switch (Kind)
-	{
-	case ELoadoutV2DraftKind::Weapon:
-		Slots = {ELoadoutV2Slot::MainHand, ELoadoutV2Slot::OffHand, ELoadoutV2Slot::Socket1, ELoadoutV2Slot::Socket2};
-		break;
-	case ELoadoutV2DraftKind::Adapter:
-		Slots = {ELoadoutV2Slot::Adapter, ELoadoutV2Slot::Socket1, ELoadoutV2Slot::Socket2};
-		break;
-	case ELoadoutV2DraftKind::Evolution:
-	default:
-		Slots = {ELoadoutV2Slot::Evolution};
-		break;
-	}
+	Slots = LoadoutV2ScreenStyle::GetDraftSlots(Draft);
 	SlotIndex = 0;
 	Items.Reset();
 	PickedSocket = INDEX_NONE;
@@ -5074,9 +5168,8 @@ namespace LoadoutV2DraftSocket
 		const FGuid PieceID = bAdapter ? Draft.Adapter.PersistentID : Draft.Kind == ELoadoutV2DraftKind::Weapon ? Draft.MainHand.PersistentID : FGuid();
 		if (!PieceID.IsValid())
 		{
-			// B-640: the sockets are on the piece, so nothing goes in one before the piece is picked.
-			return bAdapter ? FText::Format(LOCTEXT("SocketPickAdapterFirst", "Pick the {0} first: the sockets are on it."), WoRGameNames::GetAdapterWord().ToLower())
-							: LOCTEXT("SocketPickWeaponFirst", "Pick the main hand first: the sockets are on the weapon.");
+			// B-640: the sockets are on the piece (B-640b: their rows show only once it is picked).
+			return LOCTEXT("SocketPickPieceFirst", "Pick the piece first.");
 		}
 		OutPreview = Active;
 		FText Refusal;
@@ -5172,11 +5265,11 @@ void ULoadoutV2ScreenWidget::BuildItems()
 	const ECharacterClass Class = Members[MemberIndex].Class;
 	const FLoadoutV2Draft Current = bEditing ? WoRLoadoutV2::DraftFromEntry(*Active, EditEntry) : FLoadoutV2Draft();
 	// The draft with one piece changed, checked as Y Confirm would check it.
-	const auto Check = [this, Active, Class](const FLoadoutV2Draft &Changed)
+	const auto Check = [this, Active, Class, Loadout](const FLoadoutV2Draft &Changed)
 	{
 		int32 Cells = 0;
 		const FText Refusal = bEditing ? WoRLoadoutV2::CheckEntryEdit(*Active, Class, EditEntry, Changed, Cells) : WoRLoadoutV2::CheckDraft(*Active, Class, Changed, Cells);
-		return TPair<FText, int32>(Refusal, Cells);
+		return TPair<FText, int32>(Refusal.IsEmpty() ? CheckPickRules(*Loadout, *Active, Changed) : Refusal, Cells);
 	};
 	const auto CellsLine = [this](int32 Cells)
 	{ return FText::Format(LOCTEXT("ItemCellsAfter", "Cells after: {0} of {1}"), FText::AsNumber(Cells), FText::AsNumber(Page.CellsBudget)); };
@@ -5260,7 +5353,11 @@ void ULoadoutV2ScreenWidget::BuildItems()
 				Item.Adapter = Choice.Adapter;
 				Item.Name = Choice.Name;
 				Item.Line = FText::Format(LOCTEXT("PieceItemLine", "{0} · {1}"), Choice.Line, CellsLine(Choice.CellsAfter));
-				Item.Refusal = Choice.Refusal;
+				FLoadoutV2Draft Changed = Draft;
+				Changed.Adapter = Choice.Adapter;
+				Changed.Socket1 = Choice.Adapter.AttachedItem; // its own sockets (they live on the piece)
+				Changed.Socket2 = Choice.Adapter.StoneSocket;
+				Item.Refusal = Choice.Refusal.IsEmpty() ? CheckPickRules(*Loadout, *Active, Changed) : Choice.Refusal; // B-640b
 			}
 			return;
 		}
@@ -5436,6 +5533,8 @@ void ULoadoutV2ScreenWidget::PickItem()
 void ULoadoutV2ScreenWidget::CommitPick()
 {
 	const FText PickNote = Message; // PutPieceInDraft's note ("... came off the off hand") outlives the apply
+	Message = FText::GetEmpty();	// so a refusal from the apply is told apart (B-640b)
+	const FLoadoutV2WindowItem Picked = Items.IsValidIndex(Selected) ? Items[Selected] : FLoadoutV2WindowItem();
 	const FGuid PickedEvolution = Draft.Kind == ELoadoutV2DraftKind::Evolution ? Draft.EvolutionInstance : FGuid();
 	ULoadoutComponent *Loadout = nullptr;
 	UInventoryComponent *Inventory = nullptr;
@@ -5464,6 +5563,20 @@ void ULoadoutV2ScreenWidget::CommitPick()
 		EditEntry = WasEditing;
 	}
 	ResetDraftToLoadout(); // applied: no change; refused: the box shows only what is in the loadout
+	if (!Message.IsEmpty())
+	{
+		// B-640b (Q-640b): refused: the window stays on the grid, the same tile lit, the reason on the message line.
+		const FText Reason = Message;
+		OpenSlot(SlotIndex);
+		const int32 Again = Items.IndexOfByPredicate([&Picked](const FLoadoutV2WindowItem &Item)
+													 { return (Picked.Weapon.PersistentID.IsValid() && Item.Weapon.PersistentID == Picked.Weapon.PersistentID) ||
+															  (Picked.Adapter.PersistentID.IsValid() && Item.Adapter.PersistentID == Picked.Adapter.PersistentID) ||
+															  (Picked.Evolution.InstanceID.IsValid() && Item.Evolution.InstanceID == Picked.Evolution.InstanceID); });
+		Selected = Again == INDEX_NONE ? 0 : Again;
+		Message = Reason;
+		RefreshView();
+		return;
+	}
 	if (Message.IsEmpty() && !PickNote.IsEmpty())
 	{
 		Message = PickNote;
@@ -5477,6 +5590,19 @@ void ULoadoutV2ScreenWidget::CommitPick()
 		Message = Note.IsEmpty() ? Message : Note;
 	}
 	RefreshView();
+}
+
+FText ULoadoutV2ScreenWidget::CheckPickRules(const ULoadoutComponent &Loadout, const FCombatLoadout &Active, const FLoadoutV2Draft &Changed) const
+{
+	// B-640b: the rules the apply checks (TryChangeGear) checked on the tile, so a refused piece is locked with its reason.
+	FCombatLoadout After = Active;
+	FText Refusal;
+	const ECharacterClass Class = Members[MemberIndex].Class;
+	if (!(bEditing ? WoRLoadoutV2::ReplaceEntry(After, Class, EditEntry, Changed, Refusal) : WoRLoadoutV2::ApplyDraft(After, Class, Changed, Refusal)))
+	{
+		return Refusal;
+	}
+	return Loadout.FindNewFinding(Active, After);
 }
 
 bool ULoadoutV2ScreenWidget::FindWornEvolutionEntry(const FCombatLoadout &Active, FLoadoutV2Entry &OutEntry) const
@@ -5548,6 +5674,7 @@ void ULoadoutV2ScreenWidget::StayOnAppliedEntry(const FLoadoutV2Draft &Applied)
 	EditEntry = *Found;
 	Draft = WoRLoadoutV2::DraftFromEntry(*Active, *Found);
 	KindDrafts.Reset(); // the entry changed: the other kinds' kept drafts are stale
+	Slots = LoadoutV2ScreenStyle::GetDraftSlots(Draft); // B-640b: a picked weapon brings its sockets
 	Mode = ELoadoutV2Mode::WindowSlots;
 	Selected = FMath::Clamp(SlotIndex + 1, 0, FMath::Max(0, Slots.Num() - 1));
 	Items.Reset();

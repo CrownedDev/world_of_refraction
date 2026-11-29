@@ -511,6 +511,25 @@ void FLoadoutV2ModelSpec::Define()
 		TestEqual(TEXT("its skill slots"), Count(Weapon, ELoadoutV2DetailKind::SkillSlots), 1);
 		TestTrue(TEXT("the weapon's simple view is no longer"), WoRLoadoutV2::BuildWeaponDetails(Maul, true).Num() <= Weapon.Num());
 
+		// B-640b (Q-640b): the grid tile's card says what is already in its sockets on one line; no tier lines, no skill slots.
+		const TArray<FLoadoutV2DetailLine> Pick = WoRLoadoutV2::BuildWeaponPickDetails(Maul, false);
+		TestTrue(TEXT("the tile card: the piece first"), Pick.Num() > 0 && Pick[0].Kind == ELoadoutV2DetailKind::Piece && Pick[0].Label.ToString() == TEXT("Quarry Maul"));
+		TestTrue(TEXT("... with its power"), Pick.ContainsByPredicate([](const FLoadoutV2DetailLine &Line) { return Line.Value.ToString() == TEXT("50"); }));
+		const FLoadoutV2DetailLine *Held = Pick.FindByPredicate([](const FLoadoutV2DetailLine &Line) { return Line.Value.ToString().StartsWith(TEXT("In its sockets: ")); });
+		if (TestNotNull(TEXT("an In its sockets line"), Held))
+		{
+			TestTrue(FString::Printf(TEXT("naming the Garnet and its tier (%s)"), *Held->Value.ToString()), Held->Value.ToString().Contains(TEXT("Garnet (F)")));
+		}
+		TestEqual(TEXT("no socket rows"), Count(Pick, ELoadoutV2DetailKind::Socket), 0);
+		TestEqual(TEXT("no skill slots (in the Details column)"), Count(Pick, ELoadoutV2DetailKind::SkillSlots), 0);
+		TestFalse(TEXT("no Weapon (F) / Crystal (F) tier lines"),
+				  Pick.ContainsByPredicate([](const FLoadoutV2DetailLine &Line) { return Line.Label.ToString().EndsWith(TEXT("(F)")); }));
+		Maul.AttachedItem = FRuntimeAttachedItem();
+		TestFalse(TEXT("empty sockets: no line"), WoRLoadoutV2::BuildWeaponPickDetails(Maul, false).ContainsByPredicate([](const FLoadoutV2DetailLine &Line)
+																										   { return Line.Value.ToString().StartsWith(TEXT("In its sockets")); }));
+		Maul.AttachedItem.Kind = EAttachedItemKind::Crystal;
+		Maul.AttachedItem.Crystal = FCrystalAttachment(FCrystalId(ECrystalType::Garnet, EItemTier::F_Tier), PIECE_TEST_DURABILITY);
+
 		// The same weapon as a one-weapon entry reads the same in the Weapons tab's box.
 		FCombatLoadout Loadout;
 		FText Refusal;

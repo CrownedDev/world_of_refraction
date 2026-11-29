@@ -104,6 +104,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-634](B-634.md) | `feature/B-634-test-set` (built 2026-11-25) | The current test set: `wor.Debug.TestSet`, the shops' slices, Garrick's three infusion sources (9 checks) | Pending |
 | [B-635](B-635.md) | `feature/B-635-party-profile` (built 2026-11-25) | The Party screen's A opens the member's Profile (the sheet in three columns, where a stat comes from) (13 checks) | Pending |
 | [B-636](B-636.md) | `feature/B-636-element-colours` (built 2026-11-25) | Element colours to Crown's set: yellow Earth, orange Lightning, jade Wind (6 checks) | Pending |
+| [B-640b](B-640b.md) | `fix/B-640b-socket-before-weapon` (built 2026-11-29) | No socket rows before the weapon (Off hand dimmed, "Pick the main hand first"); click lights, double-click puts in; refused tiles locked | Pending |
 | [B-640c](B-640c.md) | `fix/B-640c-s-tier-item-slots-only` (built 2026-11-29) | The one-S cap counts only crystals used as items (D-280): an S evolution or socketed S crystals give no warning | Pending |
 | [B-640](B-640.md) | `fix/B-640-evolution-pick` (built 2026-11-29) | An evolution picked in the Loadout grid goes in at once; the old cells list never opens | Pending |
 | [B-639](B-639.md) | `feature/B-639-test-set-auto` (built 2026-11-29) | The test set applies itself once when the list changed; Crown's swaps stay until it changes again | Pending |
