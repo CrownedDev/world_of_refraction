@@ -12,7 +12,7 @@
 #include "Inventory/ItemQuality.h"
 #include "Currency/CurrencyTypes.h"
 #include "Equipment/Crystals/FCrystalId.h"
-#include "Equipment/Crystals/StatStone.h" // B-353
+#include "Equipment/Crystals/StatStone.h"
 #include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Equipment/Crystals/CrystalEffectTable.h"
@@ -23,10 +23,8 @@
 
 namespace EconomyYield
 {
-    // ── Yield curves (named, PIE-tunable) ──────────────────────────────────────────────
     namespace Constants
     {
-        // Dismantling a crystal/stone → typed acquisition essence (§4.2).
         constexpr int32 TYPED_ESSENCE_YIELD_F = 5;
         constexpr int32 TYPED_ESSENCE_YIELD_E = 7;
         constexpr int32 TYPED_ESSENCE_YIELD_D = 9;
@@ -35,8 +33,6 @@ namespace EconomyYield
         constexpr int32 TYPED_ESSENCE_YIELD_A = 19;
         constexpr int32 TYPED_ESSENCE_YIELD_S = 24;
 
-        // Dismantling equipment OR a skill → leveling essence (§3, ½-cumulative). One curve
-        // serves BOTH Gear and Skill essence — the caller routes by category.
         constexpr int32 LEVELING_ESSENCE_YIELD_F = 5;
         constexpr int32 LEVELING_ESSENCE_YIELD_E = 15;
         constexpr int32 LEVELING_ESSENCE_YIELD_D = 30;
@@ -45,14 +41,9 @@ namespace EconomyYield
         constexpr int32 LEVELING_ESSENCE_YIELD_A = 110;
         constexpr int32 LEVELING_ESSENCE_YIELD_S = 145;
 
-        // World-stat vendor buy (§7 C4) — Gold cost, ESCALATING per buy this run:
-        //   cost = WORLDSTAT_BUY_BASE_COST + (purchaseCount * WORLDSTAT_BUY_COST_STEP).
-        // The count resets each run (UCharacterDataComponent::ResetRunWorldStats), so the ramp is
-        // per-run. ⚠️ TUNING KNOBS — placeholders (mirror the 75+25 augment-shop shape).
-        constexpr int32 WORLDSTAT_BUY_BASE_COST = 50; // first buy this run
-        constexpr int32 WORLDSTAT_BUY_COST_STEP = 25; // added per prior buy this run
+        constexpr int32 WORLDSTAT_BUY_BASE_COST = 50;
+        constexpr int32 WORLDSTAT_BUY_COST_STEP = 25;
 
-        // Prisms (hub buy-currency) base price by tier — doubling ladder (§5 pricing).
         constexpr int32 PRISMS_BASE_F = 25;
         constexpr int32 PRISMS_BASE_E = 50;
         constexpr int32 PRISMS_BASE_D = 100;
@@ -61,9 +52,6 @@ namespace EconomyYield
         constexpr int32 PRISMS_BASE_A = 800;
         constexpr int32 PRISMS_BASE_S = 1600;
 
-        // Typed-essence PURCHASE cost by tier — the §4.2 "buy" row (2:1 spread vs the yield row).
-        // Used for BOTH a spell's element essence (at spell tier) and each scaling grade's pillar
-        // essence (§4.3 — same numbers, keyed by grade letter).
         constexpr int32 TYPED_ESSENCE_BUY_F = 10;
         constexpr int32 TYPED_ESSENCE_BUY_E = 13;
         constexpr int32 TYPED_ESSENCE_BUY_D = 17;
@@ -72,12 +60,8 @@ namespace EconomyYield
         constexpr int32 TYPED_ESSENCE_BUY_A = 37;
         constexpr int32 TYPED_ESSENCE_BUY_S = 48;
 
-        // Prisms surcharge per spell scaling grade: 50 x grade-number (F=1 .. S=7).
         constexpr int32 PRISMS_SCALING_SURCHARGE_PER_GRADE = 50;
 
-        // Gear-essence cost to tier-up ONE step FROM the keyed tier to the NEXT (§5.3 ladder).
-        // Rides TIER_POWER so the step widens with tier (C→B > F→E). The Reality-essence
-        // co-cost is half this (caller computes cost/2). S has no next tier (max) → 0.
         constexpr int32 TIER_UP_COST_F_TO_E = 10;
         constexpr int32 TIER_UP_COST_E_TO_D = 20;
         constexpr int32 TIER_UP_COST_D_TO_C = 30;
@@ -85,7 +69,6 @@ namespace EconomyYield
         constexpr int32 TIER_UP_COST_B_TO_A = 50;
         constexpr int32 TIER_UP_COST_A_TO_S = 70;
 
-        // §11 Quality drop curve — base weights (sum 100), rolled per fresh pickup. PIE-tunable.
         constexpr float QUALITY_WEIGHT_F = 26.0f;
         constexpr float QUALITY_WEIGHT_E = 22.0f;
         constexpr float QUALITY_WEIGHT_D = 18.0f;
@@ -94,18 +77,10 @@ namespace EconomyYield
         constexpr float QUALITY_WEIGHT_A = 6.0f;
         constexpr float QUALITY_WEIGHT_S = 4.0f;
 
-        // Max RELATIVE weight tilt at normalized Luck 1.0 (maxed Luck stat). Modest by design:
-        // at 1.0 it roughly doubles S's share (4% -> ~7%), never trivializing it.
         constexpr float QUALITY_LUCK_MAX_TILT = 0.5f;
 
-        // Fraction of a gem component's crystal-curve yield returned when a FUSION breaks (§4.5).
-        // Half + lossy (floored) per gem component — discourages fuse-then-break for value vs
-        // breaking gems individually.
         constexpr float FUSION_BREAK_ESSENCE_FRACTION = 0.5f;
 
-        // §4.5 crystal MERGE values (F-unit ladder). Same-Type crystals sum lowest-first to a
-        // target tier's value to produce 1 of it. Doubling F..A, then S = 3xA (the 3:1 final step
-        // echoed in value space).
         constexpr int32 CRYSTAL_VALUE_F = 1;
         constexpr int32 CRYSTAL_VALUE_E = 2;
         constexpr int32 CRYSTAL_VALUE_D = 4;
@@ -114,13 +89,10 @@ namespace EconomyYield
         constexpr int32 CRYSTAL_VALUE_A = 32;
         constexpr int32 CRYSTAL_VALUE_S = 96;
 
-        // B-333 (Q-333): an upgrade of an item with an element also costs Elemental Essence, this
-        // fraction (1/DIVISOR) of the step's Gear / Skill cost — the old half-cost "Unknown"
-        // (Reality) co-cost folded into Elemental. Buying an evolution adds the same half.
+        // Q-333
         constexpr int32 ELEMENTAL_CO_COST_DIVISOR = 2;
     }
 
-    /** Typed acquisition essence yielded by dismantling a crystal/stone of this tier (§4.2). */
     inline int32 GetTypedEssenceYieldForTier(EItemTier Tier)
     {
         switch (Tier)
@@ -136,8 +108,6 @@ namespace EconomyYield
         }
     }
 
-    /** Leveling essence yielded by dismantling equipment OR a skill of this tier (§3). The
-     *  caller routes the result to Gear (weapons/rings) or Skill (abilities/spells) essence. */
     inline int32 GetLevelingEssenceYieldForTier(EItemTier Tier)
     {
         switch (Tier)
@@ -153,9 +123,6 @@ namespace EconomyYield
         }
     }
 
-    /** Gear-essence cost to tier-up ONE step FROM CurrentTier to the next (§5.3 ladder). The
-     *  Reality-essence co-cost is half this (caller computes cost/2). S_Tier is max — there is
-     *  no next tier, so this returns 0; callers gate on "already S" before charging anything. */
     inline int32 GetTierUpCostForTier(EItemTier CurrentTier)
     {
         switch (CurrentTier)
@@ -167,16 +134,10 @@ namespace EconomyYield
         case EItemTier::B_Tier: return Constants::TIER_UP_COST_B_TO_A;
         case EItemTier::A_Tier: return Constants::TIER_UP_COST_A_TO_S;
         case EItemTier::S_Tier:
-        default:                return 0; // S is max — no tier-up
+        default:                return 0;
         }
     }
 
-    /** Roll a per-instance drop Quality on the §11 weighted curve, Luck-biased (§11). Called ONLY
-     *  at the fresh-pickup mint point (bRandomGenerateOnPickup); non-rolled items keep C_Quality.
-     *  NormalizedLuck = GetEquipmentModifiedLuck() (0 none · 1 maxed stat · >1 via gear · <0 cursed).
-     *  Luck linearly tilts weight from low grades toward high grades around C (the curve's center);
-     *  unbiased when Luck = 0. PERK SEAM: the drop-grade-shift perk (not built yet) will add a flat
-     *  grade-index shift here. */
     inline EItemQuality RollQuality(float NormalizedLuck = 0.0f)
     {
         constexpr int32 NumGrades = 7;
@@ -185,18 +146,18 @@ namespace EconomyYield
             Constants::QUALITY_WEIGHT_C, Constants::QUALITY_WEIGHT_B, Constants::QUALITY_WEIGHT_A,
             Constants::QUALITY_WEIGHT_S};
 
-        constexpr float CenterIndex = 3.0f; // C — the tilt pivot
+        constexpr float CenterIndex = 3.0f;
         float Weights[NumGrades];
         float Total = 0.0f;
         for (int32 i = 0; i < NumGrades; ++i)
         {
             const float Tilt = 1.0f + Constants::QUALITY_LUCK_MAX_TILT * NormalizedLuck * ((i - CenterIndex) / CenterIndex);
-            Weights[i] = FMath::Max(0.0f, BaseWeights[i] * Tilt); // floor at 0 — no negative weight
+            Weights[i] = FMath::Max(0.0f, BaseWeights[i] * Tilt);
             Total += Weights[i];
         }
         if (Total <= 0.0f)
         {
-            return EItemQuality::C_Quality; // degenerate guard (shouldn't happen)
+            return EItemQuality::C_Quality;
         }
 
         float Roll = FMath::FRandRange(0.0f, Total);
@@ -205,15 +166,12 @@ namespace EconomyYield
             Roll -= Weights[i];
             if (Roll <= 0.0f)
             {
-                return static_cast<EItemQuality>(i); // EItemQuality is forward-ordered F=0..S=6
+                return static_cast<EItemQuality>(i);
             }
         }
-        return EItemQuality::S_Quality; // FP-safety fallthrough
+        return EItemQuality::S_Quality;
     }
 
-    // ── Purchase pricing (§4.2 buy row / §5 Prisms) ────────────────────────────────────
-
-    /** Prisms base price for an item/spell of this tier (§5 doubling ladder). */
     inline int32 GetPrismsBaseForTier(EItemTier Tier)
     {
         switch (Tier)
@@ -229,23 +187,17 @@ namespace EconomyYield
         }
     }
 
-    /** Prisms cost to MERGE up to ProducedTier (§4.5 crystal/stone merge) — HALF the §5 buy price
-     *  of the produced tier (E25/D50/C100/B200/A400/S800). Derived from GetPrismsBaseForTier so it
-     *  tracks the one Prisms curve. F is never produced by a merge (it is the floor). */
     inline int32 GetMergeCostForTier(EItemTier ProducedTier)
     {
         return GetPrismsBaseForTier(ProducedTier) / 2;
     }
 
-    /** B-579 (D-253, Q-579): what one potion costs, in Prisms and nothing else: a share of a tier F crystal's Prisms
-     *  price, so it is always under a tier F Sapphire or Citrine (which also cost essence). */
+    // D-253, Q-579
     inline int32 GetPotionPrisms()
     {
         return FMath::Max(1, GetPrismsBaseForTier(EItemTier::F_Tier) / ItemConstants::POTION_PRICE_DIVISOR);
     }
 
-    /** Crystal MERGE value in F-units (§4.5). Same-Type crystals sum (lowest-first) to a target
-     *  tier's value to produce 1 of it. Doubling F..A, then S = 3xA (the 3:1 final step). */
     inline int32 GetCrystalValue(EItemTier Tier)
     {
         switch (Tier)
@@ -261,8 +213,7 @@ namespace EconomyYield
         }
     }
 
-    /** ER-28 (Crown, 2026-10-26): a merge's overshoot comes back as the fewest crystals of the same
-     *  type below TargetTier (highest tier first). One entry per crystal; empty for no overshoot. */
+    // ER-28
     inline TArray<EItemTier> GetMergeChange(int32 Overshoot, EItemTier TargetTier)
     {
         TArray<EItemTier> Change;
@@ -278,8 +229,6 @@ namespace EconomyYield
         return Change;
     }
 
-    /** Typed-essence PURCHASE cost for a tier — §4.2 buy row. Used for a spell's element essence
-     *  (at spell tier) and, via ScalingGradeToItemTier, each scaling grade's pillar essence. */
     inline int32 GetTypedEssencePurchaseCostForTier(EItemTier Tier)
     {
         switch (Tier)
@@ -295,8 +244,6 @@ namespace EconomyYield
         }
     }
 
-    /** A scaling grade as a 1..7 number (F=1 shallowest .. S=7 steepest), for the Prisms scaling
-     *  surcharge. EScalingTier is REVERSE-ordered (S=0 .. F=6), so this is a switch, not a cast. */
     inline int32 GetScalingGradeNumber(EScalingTier Grade)
     {
         switch (Grade)
@@ -312,8 +259,6 @@ namespace EconomyYield
         }
     }
 
-    /** Map a scaling-grade letter to the matching EItemTier letter (F->F_Tier .. S->S_Tier) so the
-     *  scaling-grade pillar essence reuses the tier-keyed purchase-cost row (§4.3 — same numbers). */
     inline EItemTier ScalingGradeToItemTier(EScalingTier Grade)
     {
         switch (Grade)
@@ -329,29 +274,22 @@ namespace EconomyYield
         }
     }
 
-    /** OBSOLETE (B-333): typed essences retire (D-125); use GetCrystalEssence. Delete in the sweep (D-124).
-     *  Fold a sub-stat onto its pillar typed-essence (Mind / Body / Spirit). Reusable — spell
-     *  pricing reuses this. NOTE: StatusMultiplier is a SPIRIT sub-stat (see ActionStatModifiers.h
-     *  — kept in its Mind-block enum position for serialization safety, the pillar lives here).
-     *  None (no sub-stat) → Generic + a warning: a stat-stone always resolves to a real sub-stat,
-     *  so None reaching here is unexpected. */
+    // D-124
+    // OBSOLETE (B-333): typed essences retire (D-125); use GetCrystalEssence.
     inline EEssenceType SubStatToPillarEssence(ESubStat SubStat)
     {
         switch (SubStat)
         {
-        // Mind
         case ESubStat::Efficiency:
         case ESubStat::SpellDamage:
         case ESubStat::CritDamage:
         case ESubStat::SpellSpeed:
             return EEssenceType::Mind;
-        // Body
         case ESubStat::Defense:
         case ESubStat::ActionSpeed:
         case ESubStat::RawDamage:
         case ESubStat::Reflex:
             return EEssenceType::Body;
-        // Spirit (incl. StatusMultiplier)
         case ESubStat::Resistance:
         case ESubStat::TurnSpeed:
         case ESubStat::Luck:
@@ -365,19 +303,15 @@ namespace EconomyYield
         }
     }
 
-    /** OBSOLETE (B-333): typed essences retire (D-125). Delete in the sweep (D-124).
-     *  Map a resolved spell element to its typed essence — 1:1 by NAME for the 10 elements
-     *  (the two enums differ in order, so this is a switch, not a cast). Generic / None →
-     *  Generic (Quartz's element is None; EEssenceType::Generic == "Quartz's element"). */
+    // D-124
+    // OBSOLETE (B-333): typed essences retire (D-125).
     inline EEssenceType ElementToEssenceType(ESpellElement Element)
     {
         return ElementTable::ForElement(Element).Essence;
     }
 
-    /** OBSOLETE (B-333): typed essences retire (D-125); use GetCrystalEssence. Delete in the sweep (D-124).
-     *  Which typed essence a crystal/stone yields when dismantled. Gems → element essence;
-     *  stones → pillar essence via the sub-stat fold.
-     *  Variant does NOT affect type or amount. */
+    // D-124
+    // OBSOLETE (B-333): typed essences retire (D-125); use GetCrystalEssence.
     inline EEssenceType ResolveEssenceType(const FCrystalId &Id)
     {
         if (CrystalTypeHelpers::IsGemType(Id.Type))
@@ -386,7 +320,7 @@ namespace EconomyYield
         }
         if (CrystalTypeHelpers::IsStatStone(Id.Type))
         {
-            return SubStatToPillarEssence(CrystalEffectTable::StoneTargetStat(StatStone::RowType(Id))); // B-353
+            return SubStatToPillarEssence(CrystalEffectTable::StoneTargetStat(StatStone::RowType(Id)));
         }
 
         UE_LOG(LogTemp, Warning,
@@ -394,11 +328,8 @@ namespace EconomyYield
         return EEssenceType::Generic;
     }
 
-    // ── B-333 (D-125): the seven balances ──────────────────────────────────────────────
+    // D-125
 
-    /** The essence a crystal or stone is bought with and dismantles into: a gem (Quartz too — it
-     *  folds into Elemental) Elemental, a stone Pillar.
-     *  None / an unclassified type → Elemental + a warning (a real crystal always classifies). */
     inline ECurrencyType GetCrystalEssence(ECrystalType Type)
     {
         if (CrystalTypeHelpers::IsStatStone(Type))
@@ -414,19 +345,16 @@ namespace EconomyYield
         return ECurrencyType::ElementalEssence;
     }
 
-    /** An item has an element unless it is None. Generic takes the caster's element, so it counts. */
     inline bool HasElement(ESpellElement Element)
     {
         return Element != ESpellElement::None;
     }
 
-    /** A spell has an element unless it is None (see HasElement). */
     inline bool SpellHasElement(ESpellElement Element)
     {
         return HasElement(Element);
     }
 
-    /** The Elemental co-cost on upgrading an item with an element, from the step's Gear / Skill cost. */
     inline int32 GetElementalCoCost(int32 LevelingCost)
     {
         return LevelingCost / Constants::ELEMENTAL_CO_COST_DIVISOR;
