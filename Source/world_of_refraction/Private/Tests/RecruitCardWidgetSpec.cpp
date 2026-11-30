@@ -1,6 +1,4 @@
-// RecruitCardWidgetSpec.cpp
-// B-471b (D-179): the recruit card's screen, headless. With no recruit it says so, offers nothing and invites no one;
-// Back closes it. (Its choices come from WoRRecruitCard::Build, which WoR.Party.RecruitCard covers.)
+// D-179
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -40,4 +38,4 @@ void FRecruitCardWidgetSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

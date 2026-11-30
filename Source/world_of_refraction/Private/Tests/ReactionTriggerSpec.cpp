@@ -1,8 +1,4 @@
-// ReactionTriggerSpec.cpp
-// B-191 (RunStructure §5, D-032, Q-191): a reaction fires when one party member wears every listed
-// item while facing the listed character, not when one item is missing; its effects land on the
-// wearer or the faced character; a run memory weakens the boss it names.
-// B-337b (D-130): matching goes through WoRConditions and gives the old check's answer.
+// D-032, Q-191, D-130
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -49,7 +45,6 @@ BEGIN_DEFINE_SPEC(FReactionTriggerSpec, "WoR.Reaction.Trigger",
 	UWeaponData *Dagger = nullptr;
 	UCharacterData *Lord = nullptr;
 
-	/** A Generic wearing Primary (and Secondary, when set). */
 	AActor *SpawnWearer(UWeaponData *Primary, UWeaponData *Secondary)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -147,7 +142,6 @@ void FReactionTriggerSpec::Define()
 				}
 			}
 		}
-		// Both wearers fire the sword-only trigger facing the lord; only Both fires the full one.
 		TestEqual(TEXT("The grid has firing cases too"), Fired, 3);
 	});
 
