@@ -1,8 +1,8 @@
 // LoadoutScreenModel.cpp
 
-#include "Algo/AllOf.h"
 #include "UI/Menus/LoadoutScreenModel.h"
 
+#include "Algo/AllOf.h"
 #include "Character/CharacterData.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
