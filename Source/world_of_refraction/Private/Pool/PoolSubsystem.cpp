@@ -326,6 +326,25 @@ bool UPoolSubsystem::BreakGearSet(const FGuid &EitherHand)
     return MainHand.IsValid() && GearSets.Remove(MainHand) > 0;
 }
 
+void UPoolSubsystem::BondEvolution(const FGuid &InstanceID)
+{
+    if (InstanceID.IsValid() && !BondedEvolutions.Contains(InstanceID))
+    {
+        BondedEvolutions.Add(InstanceID);
+        const FEvolutionInventoryEntry *Entry = FindEvolutionInPool(InstanceID);
+        UE_LOG(LogWoR, Log, TEXT("[Pool] B-656: %s is bonded (a Spiritualist can release it)"), *GetNameSafe(Entry ? Entry->Item : nullptr));
+    }
+}
+
+void UPoolSubsystem::ClearEvolutionBonds()
+{
+    if (!BondedEvolutions.IsEmpty())
+    {
+        UE_LOG(LogWoR, Log, TEXT("[Pool] B-656: a new run ends %d evolution bond(s)"), BondedEvolutions.Num());
+        BondedEvolutions.Reset();
+    }
+}
+
 FGuid UPoolSubsystem::GetSetPartner(const FGuid &EitherHand) const
 {
     if (const FGuid *OffHand = GearSets.Find(EitherHand))
@@ -396,6 +415,10 @@ FString UPoolSubsystem::GetStoreString() const
     for (const TPair<FGuid, FGuid> &Set : GearSets) // B-655
     {
         Out += FString::Printf(TEXT("\n  set %s + %s"), *Set.Key.ToString(), *Set.Value.ToString());
+    }
+    for (const FGuid &Bonded : BondedEvolutions) // B-656
+    {
+        Out += FString::Printf(TEXT("\n  bonded evolution %s"), *Bonded.ToString());
     }
     return Out;
 }
