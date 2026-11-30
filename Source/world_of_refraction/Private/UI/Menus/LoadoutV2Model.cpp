@@ -130,7 +130,7 @@ namespace LoadoutV2Build
 		{
 			return LOCTEXT("RefuseRefractorOneEntry", "A Refractor carries one entry.");
 		}
-		return LOCTEXT("RefuseEvolutionNoRoom", "The evolution goes first, and the weapon there has no free entry to move down to.");
+		return LOCTEXT("RefuseEvolutionNoRoom", "The evolution goes first, and nothing here can move down to make room.");
 	}
 }
 
@@ -844,7 +844,7 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	if (!Loadout.IsEvolutionLoadout())
 	{
 		// B-650 (D-284): it goes in first, what is there moving down; refused only where nothing can move.
-		Evolution.Refusal = Page.bCanAdd ? EvolutionFirstRefusal(Loadout, Class) : Full;
+		Evolution.Refusal = Page.bCanAdd || PrimaryIsFree(Loadout) ? EvolutionFirstRefusal(Loadout, Class) : Full;
 	}
 	return Kinds;
 }

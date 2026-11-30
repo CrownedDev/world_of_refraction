@@ -249,7 +249,7 @@ void FLoadoutV2ModelSpec::Define()
 		TestEqual(TEXT("two weapons: greyed with the class limit"), TwoWeapons[0].Refusal.ToString(), FString(TEXT("A Generic holds at most 2 weapons.")));
 		TestTrue(TEXT("the adapter still fits"), TwoWeapons[1].Refusal.IsEmpty());
 		TestEqual(TEXT("B-650: two weapons, nowhere for the first to move"), TwoWeapons[2].Refusal.ToString(),
-				  FString(TEXT("The evolution goes first, and the weapon there has no free entry to move down to.")));
+				  FString(TEXT("The evolution goes first, and nothing here can move down to make room.")));
 		FLoadoutV2Draft Ring;
 		Ring.Kind = ELoadoutV2DraftKind::Adapter;
 		Ring.Adapter = LoadoutV2TestAdapter();
@@ -300,6 +300,10 @@ void FLoadoutV2ModelSpec::Define()
 			TestTrue(TEXT("the evolution first, the pair under it"), Page.Entries[0].Kind == ELoadoutV2EntryKind::Evolution &&
 																	 Page.Entries[1].Kind == ELoadoutV2EntryKind::Weapon &&
 																	 Page.Entries[1].Place == ELoadoutV2Place::Secondary);
+			FCombatLoadout Back = Loadout;
+			TestTrue(TEXT("the evolution comes off again"), WoRLoadoutV2::RemoveEntry(Back, ECharacterClass::Generic, Page.Entries[0], Refusal));
+			TestTrue(TEXT("and the pair is back in the first entry"), !Back.IsEvolutionLoadout() && Back.PrimaryWeapon.WeaponEntry.PersistentID == Blade.PersistentID &&
+																		  Back.PrimaryWeapon.OffHandEntry.PersistentID == Edge.PersistentID);
 		}
 
 		// Crown's path: two weapons, an evolution picked in the second weapon's entry.
@@ -318,8 +322,13 @@ void FLoadoutV2ModelSpec::Define()
 
 		FCombatLoadout Resonator;
 		WoRLoadoutV2::ApplyDraft(Resonator, ECharacterClass::Resonator, LoadoutV2WeaponDraft(Blade), Refusal);
-		TestFalse(TEXT("a Resonator's one weapon has nowhere to move: refused, saying why"),
-				  WoRLoadoutV2::CheckDraft(Resonator, ECharacterClass::Resonator, Evolution, CellsAfter).IsEmpty());
+		TestEqual(TEXT("a Resonator's one weapon has nowhere to move: refused, saying why"),
+				  WoRLoadoutV2::CheckDraft(Resonator, ECharacterClass::Resonator, Evolution, CellsAfter).ToString(),
+				  FString(TEXT("The evolution goes first, and nothing here can move down to make room.")));
+		FCombatLoadout Refractor;
+		WoRLoadoutV2::ApplyDraft(Refractor, ECharacterClass::Caster, LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Staff"), EWeaponType::Staff)), Refusal);
+		TestEqual(TEXT("a Refractor's one entry is taken"), WoRLoadoutV2::CheckDraft(Refractor, ECharacterClass::Caster, Evolution, CellsAfter).ToString(),
+				  FString(TEXT("A Refractor carries one entry.")));
 	});
 
 	It("gives the Edit window's box the lit slot's piece, or what an empty slot takes (B-503u)", [this]()
