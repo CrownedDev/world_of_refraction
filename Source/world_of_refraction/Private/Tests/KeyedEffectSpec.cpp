@@ -1,6 +1,3 @@
-// KeyedEffectSpec.cpp
-// B-275 (S9): the element-keyed members equal the old per-element ones: an authored keyed effect becomes the
-// old member at build time and reads the same; an on-hit DoT of an element with no old member keeps its element.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

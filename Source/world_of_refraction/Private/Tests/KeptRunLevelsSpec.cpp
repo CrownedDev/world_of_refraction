@@ -1,8 +1,4 @@
-// KeptRunLevelsSpec.cpp
-// B-555 (D-237, one-player stage 3): run levels are kept in the hub the way gear is. A run's end keeps the levels each
-// member ends it with (a quit keeps the ones before it); the hub adds them, a trial starts without them; they are saved
-// and the title slot shows them. A wipe takes DefeatRules::WIPE_POINTS_LOST run points, each from a rolled pillar, a
-// pillar's over-cap points first.
+// D-237
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +40,6 @@ BEGIN_DEFINE_SPEC(FKeptRunLevelsSpec, "WoR.Trial.KeptRunLevels", EAutomationTest
 		return Party && !Party->Members.IsEmpty() ? &Party->Members.Last() : nullptr;
 	}
 
-	/** A run with the member's earned Mind and Spirit. */
 	void StartRun()
 	{
 		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), KEPT_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
@@ -70,7 +65,7 @@ void FKeptRunLevelsSpec::Define()
 		Member.PawnClass = ACombatCharacter::StaticClass();
 		Member.CharacterData = Data;
 		Member.MemberId = FGuid::NewGuid();
-		Member.KeptBody = KEPT_EARLIER_BODY; // what an earlier run left
+		Member.KeptBody = KEPT_EARLIER_BODY;
 		Member.bHasKeptLevels = true;
 		Party->Members.Add(Member);
 	});
@@ -87,7 +82,7 @@ void FKeptRunLevelsSpec::Define()
 	{
 		if (!TestNotNull(TEXT("member"), GetMember())) return;
 		StartRun();
-		Run->KeepRunLevels(); // what the run's end does on a win, an extract or out of wipes
+		Run->KeepRunLevels();
 		const FPartyMember *Member = GetMember();
 		TestTrue(TEXT("Mind and Spirit kept, the last run's Body gone"),
 				 Member->KeptMind == KEPT_MIND && Member->KeptBody == 0 && Member->KeptSpirit == KEPT_SPIRIT && Member->bHasKeptLevels);

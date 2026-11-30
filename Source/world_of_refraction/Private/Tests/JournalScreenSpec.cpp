@@ -1,9 +1,4 @@
-// JournalScreenSpec.cpp
-// B-463 (D-181, D-196, D-198, D-199): the journal screen's model. A quest shows the steps reached and no later one;
-// a secret quest is masked until shown, shows its current step only, and X / Y show and hide it; the quest filters
-// keep one kind; memories and lore list newest first, memories by character; a ready conversation plays line by line
-// and is then kept under Played. B-463c: NEW on memories and lore until opened (saved), where each was found, the
-// lore's kind and place sub-tabs, a finished quest's reward. The screen itself is the PIE sheet (docs/PIE/B-463.md).
+// D-181, D-196, D-198, D-199
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +31,6 @@ namespace
 		return Event;
 	}
 
-	/** A three-step quest of Kind, each step at the test spot, with goals "<Name> goal 1" to "<Name> goal 3". */
 	UHiddenQuestData *NewJournalQuest(const FString &Name, EQuestKind Kind)
 	{
 		UHiddenQuestData *Quest = NewObject<UHiddenQuestData>(GetTransientPackage());
@@ -69,7 +63,6 @@ namespace
 		return Memory;
 	}
 
-	/** One two-line conversation, unlocked by the test memory. */
 	UStoryLinesData *NewJournalStory()
 	{
 		UStoryLinesData *Story = NewObject<UStoryLinesData>(GetTransientPackage());
@@ -92,7 +85,6 @@ namespace
 		return Out;
 	}
 
-	/** B-630: the Details value under Label; empty when the row has no such line. */
 	FString FactOf(const FJournalRow &Row, const TCHAR *Label)
 	{
 		const FJournalFact *Fact = Row.Facts.FindByPredicate([Label](const FJournalFact &Each) { return Each.Label.ToString() == Label; });
@@ -110,7 +102,7 @@ BEGIN_DEFINE_SPEC(FJournalScreenSpec, "WoR.UI.Journal", EAutomationTestFlags_App
 	UGameInstance *Game() const { return TestWorld->GetWorld()->GetGameInstance(); }
 	FJournalView View(EJournalPage Page, int32 Filter = 0) const { return WoRJournalScreen::BuildView(Game(), Page, Filter, State, Story); }
 	FJournalView QuestView(EJournalQuestFilter Filter = EJournalQuestFilter::All) const { return View(EJournalPage::Quests, static_cast<int32>(Filter)); }
-	/** Does the quest's next step (after the start's own event, Q-377). */
+	// Q-377
 	void DoStep(UHiddenQuestData *Quest) const { Quests->CheckEvent(AtJournalScreenSpot(), {Quest}); }
 	void Start(UHiddenQuestData *Quest) const
 	{
@@ -208,7 +200,7 @@ void FJournalScreenSpec::Define()
 		TestTrue(TEXT("the row says so"), MainRow && MainRow->SelectVerb.ToString() == TEXT("Stop tracking") && MainRow->Kicker.ToString().Contains(TEXT("tracked")));
 		TestTrue(TEXT("B-630: and Details, lit"), MainRow && MainRow->bTracked && FactOf(*MainRow, TEXT("Tracked")) == TEXT("Yes, on the HUD") &&
 													  MainRow->Facts.ContainsByPredicate([](const FJournalFact &Fact) { return Fact.bLit; }));
-		SideRow = Page.Rows.FindByPredicate([](const FJournalRow &Row) { return Row.Id == TEXT("TrackSideSpec"); }); // the page was rebuilt
+		SideRow = Page.Rows.FindByPredicate([](const FJournalRow &Row) { return Row.Id == TEXT("TrackSideSpec"); });
 		TestTrue(TEXT("one at a time"), SideRow && WoRJournalScreen::ToggleTrack(Game(), *SideRow) && Quests->GetTrackedQuest() == FName(TEXT("TrackSideSpec")));
 
 		const FSavedHiddenQuests Saved = Quests->Capture();
@@ -351,7 +343,7 @@ void FJournalScreenSpec::Define()
 		Journal->Restore(FSavedJournal());
 		Journal->RecordLore(TEXT("OldSaveLoreSpec"), FText::FromString(TEXT("Old")), FText::FromString(TEXT("Body")));
 		FSavedJournal OlderSave = Journal->Capture();
-		OlderSave.NewEntries.Reset(); // a save from before B-463c
+		OlderSave.NewEntries.Reset();
 		OlderSave.Lore[0].Place = FText::GetEmpty();
 		Journal->Restore(OlderSave);
 		const FJournalView Older = View(EJournalPage::Lore);
@@ -366,7 +358,7 @@ void FJournalScreenSpec::Define()
 		Lift.Kind = EMemoryRewardKind::RemoveCurse;
 		Lift.RewardId = TEXT("RewardSpecCurse");
 		FMemoryReward Title;
-		Title.Kind = EMemoryRewardKind::Title; // titles don't exist yet: not named
+		Title.Kind = EMemoryRewardKind::Title;
 		Quest->Steps.Last().Rewards = {Lift, Title};
 		Start(Quest);
 		TestEqual(TEXT("unfinished"), QuestView().Rows[0].Note.ToString(), FString(TEXT("Reward: shown when the quest is done.")));
@@ -410,7 +402,7 @@ void FJournalScreenSpec::Define()
 				 Page.Rows.Num() == 1 && Page.Rows[0].Body.ToString().Contains(TEXT("Talk line two.")) && Page.Rows[0].SelectVerb.IsEmpty());
 		TestFalse(TEXT("A past the end does nothing"), WoRJournalScreen::PlayNextLine(Game(), Page.Rows[0], State, Story));
 
-		State = FJournalState(); // the journal closes (or the page changes)
+		State = FJournalState();
 		TestEqual(TEXT("no longer ready"), View(EJournalPage::Conversations, Ready).Rows.Num(), 0);
 		const FJournalView Kept = View(EJournalPage::Conversations, Played);
 		TestTrue(TEXT("kept under Played, whole"), Kept.Rows.Num() == 1 && Kept.Rows[0].Body.ToString().Contains(TEXT("Talk line one.")) &&
@@ -470,7 +462,7 @@ void FJournalScreenSpec::Define()
 		Screen->MoveFilter(-1);
 		TestEqual(TEXT("back from All: Secret"), Screen->GetFilter(), static_cast<int32>(EJournalQuestFilter::Secret));
 		TestEqual(TEXT("one secret quest"), Screen->GetView().Rows.Num(), 1);
-		TestTrue(TEXT("the hint offers Show"), WoRKeyHints::Format(Screen->GetHints(), true).ToString().Contains(TEXT("X  Show"))); // B-481: a key-hint pattern
+		TestTrue(TEXT("the hint offers Show"), WoRKeyHints::Format(Screen->GetHints(), true).ToString().Contains(TEXT("X  Show")));
 		TArray<UJournalScreenWidget::FJournalButton> Buttons = Screen->GetButtons();
 		TestTrue(TEXT("B-630: Details has X Show, then Y Hide all, greyed with none shown"),
 				 Buttons.Num() == 2 && Buttons[0].Kind == UJournalScreenWidget::EJournalButton::Toggle &&
@@ -500,4 +492,4 @@ void FJournalScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
