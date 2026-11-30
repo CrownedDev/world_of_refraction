@@ -1,7 +1,4 @@
-// RunStateSpec.cpp
-// B-232 (D-129 two-player slice, Q-21-audit): the run state lives on the GameState (replicated; read from there, else
-// from UTrialRunSubsystem offline); a player commands only its own characters; an unclaimed member's turns rotate
-// through the side's players; an AI seat is nobody's.
+// D-129, Q-21
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -51,7 +48,6 @@ BEGIN_DEFINE_SPEC(FRunStateSpec, "WoR.Net.RunState", EAutomationTestFlags_Applic
 		{
 			return nullptr;
 		}
-		// The controller spawned a plain PlayerState of its own and registered it with the GameState; it is not a seat.
 		if (APlayerState *AutoState = PC->PlayerState; AutoState && AutoState != OutPlayer)
 		{
 			GameState->RemovePlayerState(AutoState);
@@ -63,7 +59,6 @@ BEGIN_DEFINE_SPEC(FRunStateSpec, "WoR.Net.RunState", EAutomationTestFlags_Applic
 		return PC;
 	}
 
-	/** The PC whose player is first in seat order (the rotation's turn 0). */
 	APlayerController *SeatOrderPC(int32 Seat) const
 	{
 		const TArray<int32> Side = Run->GetSidePlayerIds();
@@ -209,4 +204,4 @@ void FRunStateSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
