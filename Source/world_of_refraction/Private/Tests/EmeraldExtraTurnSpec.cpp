@@ -1,9 +1,5 @@
-// EmeraldExtraTurnSpec.cpp
-// B-295 (D-052, Crown A): an Emerald bonus turn is a real extra turn. It isn't counted as a turn taken, so the
-// holder loses no later normal turn. Before this, equal-speed Hero / Foe went Hero, Hero-bonus, Foe, Foe, Hero (the
-// bonus was borrowed from Hero's next turn); now they go Hero, Hero-bonus, Foe, Hero, Foe.
-// B-341: drives the OBSOLETE ScheduleBonusTurn path (Emerald now grants through GrantBonusTurn); the same
-// real-extra-turn rule is pinned on GrantBonusTurn in WoR.Turns.Belt.
+// D-052
+// OBSOLETE ScheduleBonusTurn path (Emerald now grants through GrantBonusTurn); the same real-extra-turn rule is pinned on GrantBonusTurn in WoR.Turns.Belt.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +40,6 @@ void FEmeraldExtraTurnSpec::Define()
 	It("gives the bonus without taking the holder's next normal turn (D-052)", [this]()
 	{
 		if (!TestNotNull(TEXT("TurnManager"), TurnManager)) return;
-		// Equal speed: the local Hero takes turn 1, then they alternate.
 		AActor *Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		AActor *Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		if (!TestTrue(TEXT("combatants"), Hero && Foe)) return;
@@ -65,4 +60,4 @@ void FEmeraldExtraTurnSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
