@@ -944,8 +944,9 @@ void FBattleHUDSpec::Define()
 				return;
 			}
 			MenuWidget->Initialise();
-			TestEqual(TEXT("the tab is Hero's Act line: have / max, Skills and Utility (B-645)"), MenuWidget->GetActionsLine().ToString(),
-					  ActionPipsText::MakeActTabLine(HeroData->CurrentActions, HeroData->GetMaxActions(), HeroData->GetTurnActionUse()).ToString());
+			TestEqual(TEXT("the tab is Hero's Act line: have / max only (B-651)"), MenuWidget->GetActionsLine().ToString(),
+					  ActionPipsText::MakeActTabLine(HeroData->CurrentActions, HeroData->GetMaxActions()).ToString());
+			TestFalse(TEXT("no Skills / Utility counters on it (B-651)"), MenuWidget->GetActionsLine().ToString().Contains(TEXT("Skills")));
 
 			const TArray<FText> &Labels = MenuWidget->GetRowLabels();
 			TArray<FString> HintLabels;

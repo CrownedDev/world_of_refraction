@@ -689,15 +689,14 @@ void UBattleCommandMenuWidget::RefreshActionsLine()
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	const AActor *Acting = Menu ? Menu->GetCurrentActor() : nullptr;
 	const UCharacterDataComponent *Data = Acting ? Acting->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-	// B-645 (D-282): have / max, the Skills and Utility limits, and the Action Stone in hand's countdown.
+	// B-651 (Crown): have / max only (the Skills / Utility limits show in the refusals), and the Action Stone in hand's countdown.
 	int32 StoneEveryTurns = 0;
 	FCrystalId Stone;
 	if (Data && Data->GetActionStoneInHand(Stone))
 	{
 		StoneEveryTurns = CrystalEffectTable::GetActionStoneGain(Stone.Tier).EveryTurns;
 	}
-	ActionsLine = Data ? ActionPipsText::MakeActTabLine(Data->CurrentActions, Data->GetMaxActions(), Data->GetTurnActionUse(),
-														 Data->ActionStoneTurnsCounted, StoneEveryTurns)
+	ActionsLine = Data ? ActionPipsText::MakeActTabLine(Data->CurrentActions, Data->GetMaxActions(), Data->ActionStoneTurnsCounted, StoneEveryTurns)
 					   : FText::GetEmpty();
 	if (TabText)
 	{

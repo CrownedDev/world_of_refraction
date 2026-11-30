@@ -194,7 +194,7 @@ public:
 	const FText &GetTitle() const { return Title; }
 	/** Every row, frame row or corner hint, with its key for the device in use: "[G] Defend", "Attack". Debug, specs. */
 	const TArray<FText> &GetRowLabels() const { return RowLabels; }
-	/** B-436g (D-260): the tab, "Act: ●●○ · Skills 1/3" (ActionPipsText::MakeCardActionsLine). */
+	/** B-436g (D-260): the tab; B-651: the actions only, "Act 1/1" (ActionPipsText::MakeActTabLine). */
 	const FText &GetActionsLine() const { return ActionsLine; }
 
 	/** B-582c (Crown, 2026-11-23): the lit row's and lit chip's fill and outline, in the acting character's colour

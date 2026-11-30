@@ -71,10 +71,10 @@ namespace ActionPipsText
 	/** B-645 (D-282): "Utility 1/2", the turn's Utility actions against UTILITY_PER_TURN_MAX. */
 	WORLD_OF_REFRACTION_API FText MakeUtilityUsedText(int32 UtilityUsed);
 
-	/** B-645 (D-282): the Act tab's line, the limits always shown: "Act: ●●○○ 2/4 · Skills 1/2 · Utility 0/2", and with
-	 *  an Action Stone in hand its countdown, " · Action Stone 1/3" (StoneEveryTurns 0: none). */
-	WORLD_OF_REFRACTION_API FText MakeActTabLine(int32 CurrentActions, int32 MaxActions, const FWoRTurnActionUse &Use,
-												 int32 StoneTurnsCounted = 0, int32 StoneEveryTurns = 0);
+	/** B-651 (Crown): the Act tab's line, the actions only: "Act 2/4" (have / max), and with an Action Stone in hand
+	 *  its countdown, " · Action Stone 1/3" (StoneEveryTurns 0: none). The Skills / Utility limits show in the
+	 *  refusals (GetCategoryRefusedReason) and Intel, not here (was B-645's "· Skills 1/2 · Utility 0/2"). */
+	WORLD_OF_REFRACTION_API FText MakeActTabLine(int32 CurrentActions, int32 MaxActions, int32 StoneTurnsCounted = 0, int32 StoneEveryTurns = 0);
 
 	/** B-645 (D-282): why a greyed row can't be used this turn, empty when its category still fits:
 	 *  "Skills 2/2 used this turn.", "Utility 2/2 used this turn.", "Defend is once a turn.". */

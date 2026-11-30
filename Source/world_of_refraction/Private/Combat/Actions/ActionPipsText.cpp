@@ -126,16 +126,10 @@ FText ActionPipsText::MakeUtilityUsedText(int32 UtilityUsed)
 						 FText::AsNumber(ActionPipsConstants::UTILITY_PER_TURN_MAX));
 }
 
-FText ActionPipsText::MakeActTabLine(int32 CurrentActions, int32 MaxActions, const FWoRTurnActionUse &Use, int32 StoneTurnsCounted,
-									 int32 StoneEveryTurns)
+FText ActionPipsText::MakeActTabLine(int32 CurrentActions, int32 MaxActions, int32 StoneTurnsCounted, int32 StoneEveryTurns)
 {
-	const FText Pips = MakePips(CurrentActions, MaxActions);
-	const FText Count = FText::Format(LOCTEXT("ActTabCount", "{0}/{1}"), FText::AsNumber(FMath::Max(0, CurrentActions)),
-									  FText::AsNumber(FMath::Max(0, MaxActions)));
-	const FText Bank = Pips.IsEmpty() ? FText::Format(LOCTEXT("ActTabBankNumber", "Act: {0}"), Count)
-									  : FText::Format(LOCTEXT("ActTabBank", "Act: {0} {1}"), Pips, Count);
-	const FText Line = FText::Format(LOCTEXT("ActTabLine", "{0} · {1} · {2}"), Bank, MakeSkillsUsedText(Use.Skills),
-									 MakeUtilityUsedText(Use.Utility));
+	const FText Line = FText::Format(LOCTEXT("ActTabActions", "Act {0}/{1}"), FText::AsNumber(FMath::Max(0, CurrentActions)),
+									 FText::AsNumber(FMath::Max(0, MaxActions)));
 	if (StoneEveryTurns <= 0)
 	{
 		return Line;
