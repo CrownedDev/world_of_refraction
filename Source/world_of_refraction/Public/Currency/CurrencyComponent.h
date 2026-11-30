@@ -31,10 +31,6 @@
 #include "Currency/CurrencyTypes.h"
 #include "CurrencyComponent.generated.h"
 
-/** Fired after any balance changes — from a server-side mutation AND from the
- *  client-side replication callbacks (OnRep_* / FastArray item callbacks), so
- *  listeners update on both sides. SubKey is the uint8-cast EEssenceType for the
- *  typed Essence currency; 0 (ignored) for the scalar currencies. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCurrencyChanged, ECurrencyType, Currency, uint8, SubKey, int32, NewBalance);
 
 UCLASS(ClassGroup = (Economy), meta = (BlueprintSpawnableComponent))
@@ -46,8 +42,6 @@ public:
     UCurrencyComponent();
 
     virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
-
-    // ==================== UNIFIED API ====================
 
     /** Add Amount of Currency. Server-gated; no-op false on client or Amount<=0.
      *  SubKey selects the typed Essence wallet entry (cast EEssenceType);
@@ -68,9 +62,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "Economy|Currency")
     int32 GetBalance(ECurrencyType Currency, uint8 SubKey = 0) const;
 
-    // ==================== TYPED CONVENIENCE ====================
-    // OBSOLETE (B-333): the typed-essence helpers below retire with EEssenceType (D-125); nothing in the
-    // economy calls them now. Delete in the sweep (D-124).
+    // D-124
+    // OBSOLETE (B-333): the typed-essence helpers below retire with EEssenceType (D-125); nothing in the economy calls them now.
 
     UFUNCTION(BlueprintCallable, Category = "Economy|Currency")
     bool AddEssenceType(EEssenceType Type, int32 Amount) { return Add(ECurrencyType::EssenceTyped, Amount, static_cast<uint8>(Type)); }
@@ -81,9 +74,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Economy|Currency")
     int32 GetEssenceType(EEssenceType Type) const { return GetBalance(ECurrencyType::EssenceTyped, static_cast<uint8>(Type)); }
 
-    /** Single gear-leveling essence (scalar, no sub-key). NOTE: a later step-7
-     *  "deconstruct skill/ability/gear → essence" faucet will call AddGearEssence(...).
-     *  Keep this clean + public; deconstruct logic is NOT built here. */
+    /** Single gear-leveling essence (scalar, no sub-key). */
     UFUNCTION(BlueprintCallable, Category = "Economy|Currency")
     bool AddGearEssence(int32 Amount) { return Add(ECurrencyType::GearEssence, Amount); }
 
@@ -112,33 +103,19 @@ public:
     UFUNCTION(BlueprintPure, Category = "Economy|Currency")
     int32 GetPillarEssence() const { return GetBalance(ECurrencyType::PillarEssence); }
 
-    // ==================== EVENTS ====================
-
     UPROPERTY(BlueprintAssignable, Category = "Economy|Currency")
     FOnCurrencyChanged OnCurrencyChanged;
 
-    /** Broadcast helper — called by server-side mutations AND by the replication
-     *  callbacks (OnRep_* + FCurrencyArray::NotifyEntryChanged). Public so the
-     *  wallet struct can route client-side changes back here. */
     void NotifyChanged(ECurrencyType Currency, uint8 SubKey, int32 NewBalance);
 
-    /** B-227: every balance (Gold included) set to Other's. Seamless travel's PlayerState hand-over
-     *  (AWoRPlayerState::CopyProperties); server side. */
     void CopyBalancesFrom(const UCurrencyComponent &Other);
 
-    // ==================== DEBUG ====================
-
-    /** Log + on-screen dump of the full wallet. Formatting lives in
-     *  FCurrencyComponentDebug::GetWalletString (Debug holds the formatting, the
-     *  component holds the button). CallInEditor button in the component's Details panel. */
+    /** Log + on-screen dump of the full wallet. */
     UFUNCTION(BlueprintCallable, Category = "Debug", meta = (CallInEditor = "true"))
     void PrintWallet();
 
 protected:
-    // ==================== STORAGE ====================
-    // Persistent balances: saved by FSavedWallet (D-059) + Replicated. Gold: Replicated ONLY
-    // (run-volatile — never banked, lost at run end). FastArrays notify via
-    // their item callbacks, so they use plain Replicated (no ReplicatedUsing).
+    // D-059
 
     /** Run currency — temp buffs / consumables only. Never persisted. */
     UPROPERTY(ReplicatedUsing = OnRep_Gold, BlueprintReadOnly, Category = "Economy|Currency")
@@ -178,8 +155,6 @@ protected:
     UPROPERTY(Replicated)
     FCurrencyArray EssenceWallet;
 
-    // ==================== REP CALLBACKS ====================
-
     UFUNCTION()
     void OnRep_Gold();
 
@@ -205,17 +180,14 @@ protected:
     void OnRep_MentorTokens();
 
 private:
-    /** B-333: the scalar field behind Currency; null for EssenceTyped (the obsolete keyed wallet). */
+    // obsolete keyed wallet).
     int32 *FindScalar(ECurrencyType Currency);
     const int32 *FindScalar(ECurrencyType Currency) const;
 
-    /** PIE-safe authority check: WoRAuthority::HasAuthority on the owner. */
     bool HasServerAuthority() const;
 
-    /** Find (mutable) the wallet entry for Key, creating a zero entry if absent.
-     *  Never returns null. */
+    // Never returns null.
     FCurrencyEntry &FindOrAddEntry(FCurrencyArray &Wallet, uint8 Key);
 
-    /** Read-only balance for Key in Wallet; 0 if absent. */
     int32 GetWalletAmount(const FCurrencyArray &Wallet, uint8 Key) const;
 };

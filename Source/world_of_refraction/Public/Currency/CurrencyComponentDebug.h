@@ -22,12 +22,7 @@ class WORLD_OF_REFRACTION_API UCurrencyComponentDebug : public UBlueprintFunctio
     GENERATED_BODY()
 
 public:
-    /** One-line wallet dump. The scalar currencies (Gold / Prisms / Diamond / GearEssence /
-     *  SkillEssence) are ALWAYS shown, including zero balances; the typed Essence list shows only
-     *  NON-zero entries to keep the line readable. e.g.
-     *  "Gold: 0 | Prisms: 120 | Diamond: 5 | GearEssence: 40 | ElementalEssence: 50 | PillarEssence: 12" (B-550: GearEssence is
-     *  Dormant Essence, Skill folded in).
-     *  Returns a "<null>" marker for a null component. */
+    /** One-line wallet dump. */
     UFUNCTION(BlueprintPure, Category = "Currency Debug")
     static FString GetWalletString(const UCurrencyComponent *Wallet);
 };

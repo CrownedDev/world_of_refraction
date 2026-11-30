@@ -19,6 +19,5 @@ namespace CurrencyWallet
 {
 	WORLD_OF_REFRACTION_API UCurrencyComponent *FindFor(const AActor *Actor);
 
-	/** Debug: which wallet Actor uses and why, plus its balances. */
 	WORLD_OF_REFRACTION_API FString GetWalletOwnerString(const AActor *Actor);
 }

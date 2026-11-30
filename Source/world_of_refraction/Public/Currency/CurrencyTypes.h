@@ -21,10 +21,7 @@
 
 class UCurrencyComponent;
 
-/** Top-level currency selector for the unified Add/Spend/CanAfford/GetBalance API.
- *  B-366 (D-159): the player-facing names are swapped, the code names are not (D-058; saves and old comments keep
- *  reading right): Gold is the RUN currency, shown as "Prisms"; Prisms is the HUB currency, shown as "Gold". Show a
- *  currency only through WoRGameNames::GetCurrencyName. */
+/** Top-level currency selector for the unified Add/Spend/CanAfford/GetBalance API. (D-159, D-058) */
 UENUM(BlueprintType)
 enum class ECurrencyType : uint8
 {
@@ -41,17 +38,16 @@ enum class ECurrencyType : uint8
 
 namespace CurrencyBalances
 {
-    /** B-333 (D-125): the balances, in display order. Gold is run money; the rest are banked. B-550 (D-235): six since
-     *  Skill essence folded into Dormant Essence (GearEssence). */
+    // D-125, D-235
     inline constexpr ECurrencyType SEVEN[] = {
         ECurrencyType::Gold, ECurrencyType::Prisms, ECurrencyType::Diamond, ECurrencyType::GearEssence,
         ECurrencyType::ElementalEssence, ECurrencyType::PillarEssence};
-    /** B-361b (D-154): every live balance, in display order: D-125's, then Mentor Tokens. */
+    // D-154, D-125
     inline constexpr ECurrencyType ALL[] = {
         ECurrencyType::Gold, ECurrencyType::Prisms, ECurrencyType::Diamond, ECurrencyType::GearEssence,
         ECurrencyType::ElementalEssence, ECurrencyType::PillarEssence, ECurrencyType::MentorTokens};
 
-    /** B-550 (D-235): the balance a currency is kept in. Skill essence is Dormant Essence, kept as GearEssence. */
+    // D-235
     inline ECurrencyType KeptIn(ECurrencyType Currency)
     {
         return Currency == ECurrencyType::SkillEssence ? ECurrencyType::GearEssence : Currency;
@@ -84,10 +80,6 @@ struct FCurrencyEntry : public FFastArraySerializerItem
     UPROPERTY()
     int32 Amount = 0;
 
-    // FastArray client-side callbacks — broadcast the owning component's
-    // OnCurrencyChanged. Defined in CurrencyComponent.cpp (needs the full
-    // UCurrencyComponent type). Server-side change notification is broadcast
-    // directly by the mutating Add/Spend call, not from here.
     void PostReplicatedAdd(const struct FCurrencyArray &InArray);
     void PostReplicatedChange(const struct FCurrencyArray &InArray);
 };
@@ -102,10 +94,6 @@ struct FCurrencyArray : public FFastArraySerializer
     UPROPERTY()
     TArray<FCurrencyEntry> Items;
 
-    // Non-replicated wiring, stamped once in the component constructor (runs on
-    // server AND clients). Lets the item callbacks above report the correct
-    // currency to the correct component. Raw ptr is safe: OwnerComponent is the
-    // outer that owns this struct-by-value member, so it outlives the wallet.
     UCurrencyComponent *OwnerComponent = nullptr;
     ECurrencyType WalletType = ECurrencyType::EssenceTyped;
 
@@ -114,8 +102,6 @@ struct FCurrencyArray : public FFastArraySerializer
         return FFastArraySerializer::FastArrayDeltaSerialize<FCurrencyEntry, FCurrencyArray>(Items, DeltaParms, *this);
     }
 
-    // Routes a replicated client-side change to OwnerComponent->NotifyChanged.
-    // Defined in CurrencyComponent.cpp.
     void NotifyEntryChanged(uint8 Key, int32 Amount) const;
 };
 
