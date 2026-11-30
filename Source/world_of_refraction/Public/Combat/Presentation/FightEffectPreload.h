@@ -1,8 +1,9 @@
 // FightEffectPreload.h
 // B-663: the fight's effects load at fight setup, not on their first cast. ACombatOrchestrator::StartCombat gathers
 // every Niagara system the fight may play (each combatant's loadout skills and the shared impact / cast / trail /
-// infusion defaults), loads them async and warms each one as it lands (the editor waits for its compile; the PSO precache that
-// loading launches is asked again, a no-op once done). One log line gives the count and the time. The orchestrator
+// infusion defaults), loads them async and warms them one per frame (B-663b: in the editor a deferred compile is started,
+// never waited for, and the engine's per-frame poll finishes it; the PSO precache that loading launches is asked again,
+// a no-op once done). One log line gives the count, the time and what is still compiling. The orchestrator
 // keeps the handle for the fight and releases it at the end.
 // Debug: GetPathsString; the "[FightEffects]" log line.
 
@@ -22,7 +23,7 @@ namespace WoRFightEffects
 	 *  character's own picked look is not included). Unique, no empty paths; null skills and defaults skipped. */
 	WORLD_OF_REFRACTION_API TArray<FSoftObjectPath> GatherPaths(const TArray<USkillDataBase *> &Skills, const UImpactVisualDefaults *Defaults);
 
-	/** Loads Paths async and warms each system once in. Keep the handle for the fight; null with nothing to load. */
+	/** Loads Paths async and warms each system once in, one per frame. Keep the handle for the fight; null with nothing to load. */
 	WORLD_OF_REFRACTION_API TSharedPtr<FStreamableHandle> Preload(const TArray<FSoftObjectPath> &Paths);
 
 	/** Debug: the count, then one path per line. */
