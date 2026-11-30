@@ -252,6 +252,8 @@ ESkillEffectType WoRIcons::GetItemEffectKind(EItemEffectType Type)
 		return ESkillEffectType::HealthRestore;
 	case EItemEffectType::HealingBoost:
 		return ESkillEffectType::HealingReceivedBuff; // the Healing Stone (D-252)
+	case EItemEffectType::SecondWind:
+		return ESkillEffectType::GainActions; // the Action Stone (B-645)
 	case EItemEffectType::EnergyRestore:
 		return ESkillEffectType::EnergyRestore;
 	case EItemEffectType::DefyDeath:

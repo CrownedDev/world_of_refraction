@@ -303,7 +303,11 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
     case EPieMenuCategory::Item:
     {
         UEvolutionItemData *Item = Cast<UEvolutionItemData>(ButtonData.DataReference);
-        const ETargetType TT = Item ? Item->GetItemTargetType() : ETargetType::Anyone;
+        ETargetType TT = Item ? Item->GetItemTargetType() : ETargetType::Anyone;
+        if (BuildActionFromButton(ButtonData).ItemData.Type == ECrystalType::ActionStone)
+        {
+            TT = ETargetType::Self; // B-645 (D-282): Second Wind is always on its user
+        }
         // Items target a single recipient by default (no per-item count axis yet).
         OpenTargetSelection(EPieMenuCategory::Item, ButtonData, TT, ETargetCount::Single);
         break;
@@ -1167,7 +1171,8 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateDefendButton() const
     Button.DisplayName = FText::FromString(TEXT("Defend"));
     Button.Category = EPieMenuCategory::Defend;
     Button.bEnabled = true;
-    Button.Description = ActionPipsText::GetDefendEndsTurnText(); // B-170e (Q-170c): Defend ends the turn
+    Button.Description = ActionPipsText::GetDefendEndsTurnText(); // B-645 (D-282): costs 1, once a turn
+    ShowActionCost(Button); // B-645: greyed with the reason once used, or with no action left
     return Button;
 }
 
@@ -1193,8 +1198,10 @@ void UCombatCommandMenuSubsystem::ShowActionCost(FPieMenuButtonData &Button) con
     FAction Plain = BuildActionFromButton(Button);
     const int32 Cost = Plain.GetActionCost();
     Button.ActionCost = Cost;
-    FText Reason = ActionPipsText::GetCostRefusedReason(Cost, CDC->CurrentActions, CDC->GetMaxActions());
-    if (Reason.IsEmpty())
+    // B-645 (D-282): the category's limit and Flee's full bank first, the same reason the orchestrator refuses with.
+    FText Reason = ActionPipsText::GetActionRefusedReason(Plain.GetActionCategory(), Plain.ActionType == EActionType::Flee, Cost,
+                                                          CDC->CurrentActions, CDC->GetMaxActions(), CDC->GetTurnActionUse());
+    if (Reason.IsEmpty() && Plain.ActionType != EActionType::Defend && Plain.ActionType != EActionType::Flee)
     {
         // B-625: its EP with no infusion (the target step greys a level that can't be paid, GreyTargetsShortOfEP).
         Plain.SelectedSource = EInfusionSourceOption::None;
@@ -1268,6 +1275,7 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateFleeButton() const
         Button.ButtonTint = Greyed.ButtonTint;
         Button.bEnabled = false;
     }
+    ShowActionCost(Button); // B-645 (D-282): Utility, only at a full bank (it uses all)
     return Button;
 }
 

@@ -928,6 +928,19 @@ FText ACombatOrchestrator::GetRowMoveTurnRefusal(AActor *Actor, FCombatGridPosit
 	{
 		return NSLOCTEXT("CombatOrchestrator", "RowUsed", "Already moved this turn.");
 	}
+	// B-645 (D-282): Position is a Utility action costing POSITION_COST, once a turn.
+	if (const UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
+	{
+		FText Refusal = ActionPipsText::GetPositionRefusedReason(CharComp->GetTurnActionUse());
+		if (Refusal.IsEmpty())
+		{
+			Refusal = ActionPipsText::GetCostRefusedReason(ActionPipsConstants::POSITION_COST, CharComp->CurrentActions, CharComp->GetMaxActions());
+		}
+		if (!Refusal.IsEmpty())
+		{
+			return Refusal;
+		}
+	}
 	const UCombatGridSubsystem *Grid = WoRFight::Get<UCombatGridSubsystem>(this);
 	if (!Grid || !Grid->GetActorPosition(Actor, OutPosition))
 	{
@@ -962,8 +975,26 @@ bool ACombatOrchestrator::TryMoveToRow(AActor *Actor, ECombatRow Row, FText &Out
 		return false;
 	}
 	bRowMoveUsedThisTurn = true;
+	if (UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
+	{
+		CharComp->SpendActions(ActionPipsConstants::POSITION_COST); // B-645 (D-282): checked by GetMoveToRowRefusedReason
+		CharComp->NotePositionUsed();
+		TurnSpends.Add(FString::Printf(TEXT("Position -%d"), ActionPipsConstants::POSITION_COST));
+	}
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] %s moved to the %s row"), *Actor->GetName(),
 		   *CombatRowHelpers::GetRowName(Row));
+	if (!CanContinueTurn(Actor))
+	{
+		// B-645: the move spent the last action (or the last category), so the turn ends as after any action. Next tick, as
+		// the idle clock's end (B-453e), so the caller's menu redraw runs first.
+		GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Mover = TWeakObjectPtr<AActor>(Actor)]()
+		{
+			if (Mover.IsValid() && CurrentActor == Mover.Get() && !bWaitingForAsyncAction && !CanContinueTurn(Mover.Get()))
+			{
+				EndTurnByChoice();
+			}
+		}));
+	}
 	return true;
 }
 
@@ -1288,6 +1319,8 @@ bool ACombatOrchestrator::BeginTurnActions(AActor *Actor)
 		ActorsPastFirstTurn.Add(Actor);
 	}
 	CharComp->ResetSkillsUsedThisTurn(); // Q-170j: the per-turn skill limit counts this turn only
+	// (1b) B-645 (D-282): the Action Stone in hand and Second Wind.
+	CharComp->ApplyTurnStartActionGains();
 	// (2) B-170d: waiting gains and losses (Lose Action next turn, Wind's break, a delayed Emerald gain) land here.
 	CharComp->ApplyWaitingActionChanges();
 	// (3) Only then the check.
@@ -1301,8 +1334,10 @@ FText ACombatOrchestrator::GetActionCostRefusedReason(AActor *Actor, const FActi
 	{
 		return FText::GetEmpty();
 	}
-	// B-170e: the same text the command menu greys a button with (ActionPipsText).
-	return ActionPipsText::GetCostRefusedReason(Action.GetActionCost(), CharComp->CurrentActions, CharComp->GetMaxActions());
+	// B-170e: the same text the command menu greys a button with (ActionPipsText). B-645 (D-282): the category limits
+	// and Flee's full bank first.
+	return ActionPipsText::GetActionRefusedReason(Action.GetActionCategory(), Action.ActionType == EActionType::Flee, Action.GetActionCost(),
+												  CharComp->CurrentActions, CharComp->GetMaxActions(), CharComp->GetTurnActionUse());
 }
 
 bool ACombatOrchestrator::PayActionCost(const FAction &Action, FString &OutRefusedReason)
@@ -1314,20 +1349,22 @@ bool ACombatOrchestrator::PayActionCost(const FAction &Action, FString &OutRefus
 		OutRefusedReason = Refusal.ToString();
 		return false;
 	}
-	const int32 Cost = Action.GetActionCost();
 	UCharacterDataComponent *CharComp = CurrentActor ? CurrentActor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+	// B-645 (D-282): Flee spends the whole bank (it is only allowed at a full one).
+	const int32 Cost = Action.ActionType == EActionType::Flee && CharComp ? CharComp->CurrentActions : Action.GetActionCost();
 	if (Cost > 0 && CharComp && !CharComp->SpendActions(Cost))
 	{
 		OutRefusedReason = TEXT("the actions could not be spent"); // the check above passed, so only a client copy lands here
 		return false;
 	}
-	if (Cost > 0 && CharComp)
+	if (CharComp)
 	{
-		CharComp->NoteSkillUsed(); // Q-170j: End Turn, Defend and switching cost nothing and don't count
+		CharComp->NoteActionUsed(Action.GetActionCategory()); // B-645: Skill, Utility or Defend; Free counts nothing
 	}
 	TurnSpends.Add(FString::Printf(TEXT("%s -%d"), *Action.GetActionName(), Cost));
-	// Q-170c: Defend ends the turn; Flee ends the fight; a ritual's fire is its own Execution turn.
-	const bool bEndsTurn = Action.ActionType == EActionType::Defend || Action.ActionType == EActionType::Flee || Action.bIsDeferredFire;
+	// Flee ends the fight; a ritual's fire is its own Execution turn. B-645 (D-282): Defend no longer ends the turn,
+	// which ends at 0 actions (CanContinueTurn).
+	const bool bEndsTurn = Action.ActionType == EActionType::Flee || Action.bIsDeferredFire;
 	bTurnContinuesAfterAction = !bEndsTurn;
 	return true;
 }
@@ -1354,11 +1391,11 @@ bool ACombatOrchestrator::CanContinueTurn(AActor *Actor) const
 		return false; // a stun leaves one action (Attack or Defend, D-001), not a bank of them (Q-170c2)
 	}
 	const UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
-	if (CharComp && !ActionPipsRules::HasSkillsLeftThisTurn(CharComp->SkillsUsedThisTurn))
+	if (CharComp && CharComp->CurrentActions > 0 && !ActionPipsRules::CanActMore(CharComp->CurrentActions, CharComp->GetTurnActionUse()))
 	{
-		UE_LOG(LogWoRCombat, Verbose, TEXT("[CombatOrchestrator] %s used %d skills: the turn ends, %d action(s) stay banked"),
-			   *Actor->GetName(), CharComp->SkillsUsedThisTurn, CharComp->CurrentActions);
-		return false; // Q-170j (Crown, 2026-11-12): at most SKILLS_PER_TURN_MAX per turn
+		UE_LOG(LogWoRCombat, Verbose, TEXT("[CombatOrchestrator] %s used every category this turn: the turn ends, %d action(s) stay banked"),
+			   *Actor->GetName(), CharComp->CurrentActions);
+		return false; // B-645 (D-282): Skills 2, Utility 2, Defend once a turn
 	}
 	return CharComp && CharComp->CurrentActions > 0;
 }
@@ -1388,10 +1425,11 @@ void ACombatOrchestrator::EndTurnByChoice()
 FString ACombatOrchestrator::GetTurnSpendsString() const
 {
 	const UCharacterDataComponent *CharComp = CurrentActor ? CurrentActor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-	return FString::Printf(TEXT("%s's turn: %s (%d left, skills %d/%d)"), *GetNameSafe(CurrentActor),
+	return FString::Printf(TEXT("%s's turn: %s (%d left, skills %d/%d, utility %d/%d%s)"), *GetNameSafe(CurrentActor),
 						   TurnSpends.Num() > 0 ? *FString::Join(TurnSpends, TEXT(", ")) : TEXT("nothing spent"),
 						   CharComp ? CharComp->CurrentActions : 0, CharComp ? CharComp->SkillsUsedThisTurn : 0,
-						   ActionPipsConstants::SKILLS_PER_TURN_MAX);
+						   ActionPipsConstants::SKILLS_PER_TURN_MAX, CharComp ? CharComp->UtilityUsedThisTurn : 0,
+						   ActionPipsConstants::UTILITY_PER_TURN_MAX, CharComp && CharComp->bDefendedThisTurn ? TEXT(", defended") : TEXT(""));
 }
 
 void ACombatOrchestrator::HandleActionDeferredArmed(AActor *Caster, const FAction &Action, int32 DelayTurns)
