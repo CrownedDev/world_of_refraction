@@ -95,7 +95,7 @@ void FLoadoutV2SkillsSpec::Define()
 		Source.Tabs.Add(V2SkillsTab(ELoadoutSkillList::WeaponSkills, ELoadoutScreenPlace::Primary, INDEX_NONE, V2_SKILLS_WEAPON_ROWS, V2_SKILLS_WEAPON_FILLED));
 		UAbilityData *Cleave = NewObject<UAbilityData>(GetTransientPackage());
 		UAbilityData *Chop = NewObject<UAbilityData>(GetTransientPackage());
-		Source.Tabs[0].Rows[0].Skill = Cleave; // slot 1 and slot 3 filled, slot 2 free
+		Source.Tabs[0].Rows[0].Skill = Cleave;
 		Source.Tabs[0].Rows[2].Skill = Chop;
 		FLoadoutV2WeaponsPage Weapons;
 		Weapons.Entries.Add(V2SkillsEntry(ELoadoutV2EntryKind::Weapon, ELoadoutV2Place::Primary, INDEX_NONE, TEXT("Ashen Blade")));
@@ -110,14 +110,14 @@ void FLoadoutV2SkillsSpec::Define()
 		TestEqual(TEXT("the Add line fills slot 2"), WoRLoadoutV2Skills::GetSlotNumber(Page, 0, Shown[2]), 2);
 		TestEqual(TEXT("a free slot isn't shown filled"), WoRLoadoutV2Skills::FindShownLine(Shown, {0, 1}), static_cast<int32>(INDEX_NONE));
 
-		Page.Source.Tabs[0].Rows[1].Skill = Cleave; // every slot used
+		Page.Source.Tabs[0].Rows[1].Skill = Cleave;
 		Shown = WoRLoadoutV2Skills::GetShownRows(Page, 0);
 		if (!TestEqual(TEXT("three filled and the Add line"), Shown.Num(), V2_SKILLS_WEAPON_ROWS + 1)) return;
 		TestTrue(TEXT("Add points at no slot"), Shown.Last().IsFullAddRow());
 		TestEqual(TEXT("its line"), WoRLoadoutV2Skills::GetAddRowLine(Page, 0, Shown.Last()).ToString(), FString(TEXT("all 3 slots used")));
 		TestTrue(TEXT("a bad entry shows nothing"), WoRLoadoutV2Skills::GetShownRows(Page, 1).IsEmpty());
 
-		Page.Source.Tabs[0].Rows = {FLoadoutScreenRow(), FLoadoutScreenRow(), FLoadoutScreenRow()}; // all empty: only Add
+		Page.Source.Tabs[0].Rows = {FLoadoutScreenRow(), FLoadoutScreenRow(), FLoadoutScreenRow()};
 		Shown = WoRLoadoutV2Skills::GetShownRows(Page, 0);
 		TestTrue(TEXT("no filled slot: the Add line alone, on slot 1"), Shown.Num() == 1 && Shown[0].bAdd && Shown[0].Row == 0);
 	});

@@ -173,7 +173,7 @@ void FLoadoutCosmeticsSpec::Define()
 		for (int32 Place = 0; Place < Places.Num(); ++Place)
 		{
 			const int32 Header = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, Place);
-			TestEqual(TEXT("B-652: the Weapon, Adapter and Evolution headers, in order"), Header, Place); // no weapon crystal, no adapter: empty
+			TestEqual(TEXT("B-652: the Weapon, Adapter and Evolution headers, in order"), Header, Place);
 			TestTrue(TEXT("each header is its place's name"), Screen->GetLineName(Header).EqualTo(WoRLoadoutCosmetics::GetPlaceName(Places[Place])));
 			TestTrue(TEXT("... ending with the open arrow"), Screen->GetLineDetail(Header).ToString() == TEXT("▾"));
 		}
@@ -224,7 +224,7 @@ void FLoadoutCosmeticsSpec::Define()
 		Screen->ActivateWidget();
 		Screen->ClickTabChip(LoadoutV2Chip_Cosmetics);
 		const FName GemKey = InfusionLook::GetLookKey(ItemIdentity::GetElement(COSMETICS_ADAPTER_GEM), false);
-		const int32 GemLine = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, 1) + 1; // B-652: under the Adapter header
+		const int32 GemLine = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, 1) + 1;
 		const FLoadoutCosmeticRow *Gem = Screen->GetCosmeticRow(GemLine);
 		TestTrue(TEXT("the adapter crystal's element, under Adapter"), Gem && Gem->LookKey == GemKey);
 		TestEqual(TEXT("no weapon crystal: the page opens on it"), Screen->GetSelected(), GemLine);

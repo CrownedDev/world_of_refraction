@@ -1,14 +1,4 @@
-// MultiActionTurnSpec.cpp
-// B-170c (ActionPips.md §1, §3.3, Q-170b, Q-170c): a turn spends banked actions (B-170h2: every fight).
-// Each skill, spell or item costs its ActionCost; the turn goes on until the bank is 0, End Turn or Defend;
-// a cost above Max Actions is refused, one above the bank waits; arming a ritual spends its cost and the turn
-// goes on; switching is free; bonus actions above Max are lost at turn end (Q-170f2). The turn-start and turn-end
-// steps run once per turn. At 0 one action ends the turn, as built. Driven through a real ACombatOrchestrator on bare 1v1 combatants (both player-driven, so
-// nothing acts on its own). The "0 actions at turn start skips the turn" cases need B-170d's waiting losses
-// (nothing can empty a bank at turn start before them); they land with ActionEffectsSpec. B-430: a kill shot with
-// actions still banked wins the fight at once and asks for no second action.
-// B-645 (D-282): a fight starts at full Max; Defend costs 1, once a turn, and ends the turn only at 0; two skills a turn,
-// after which the turn goes on while Utility or Defend is left; Max comes from Reflex (a focused build: Max 6), regain +1.
+// Q-170b, Q-170c, D-282
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,28 +19,22 @@
 
 namespace
 {
-	/** Test-world ticks are 0.01s; spans the executor's 10s timeout, which covers the defense window's 8s
-	 *  failsafe a montage-less ability waits on (as CombatRitualFireSpec). */
 	constexpr int32 MULTI_ACTION_SETTLE_FRAMES = 1100;
-	/** A default character has no Reflex: the low band, Max 2 (B-645). Every fighter's fight-start bank is its Max (D-282). */
+	// D-282
 	constexpr int32 MULTI_ACTION_MAX = ActionPipsConstants::MAX_ACTIONS_LOW;
 	constexpr int32 MULTI_ACTION_FIGHT_START = MULTI_ACTION_MAX;
-	/** B-645 (D-282 final): a Body 6 build with Reflex 42, Max 6 (the cap). */
+	// D-282
 	constexpr int32 MULTI_ACTION_TOP_MAX = ActionPipsConstants::MAX_ACTIONS_CAP;
 	constexpr int32 MULTI_ACTION_COST_ONE = 1;
 	constexpr int32 MULTI_ACTION_COST_TWO = 2;
 	constexpr int32 MULTI_ACTION_COST_ABOVE_MAX = 3;
-	/** Q-170f2: bonus actions given past Max (an Emerald, a Gain Action effect). */
 	constexpr int32 MULTI_ACTION_BONUS = 2;
-	/** Q-170f3: a Max Actions Down of 1 on Foe, lasting past its next turn end (Max 2 -> 1). */
 	constexpr int32 MULTI_ACTION_MAX_DOWN = 1;
 	constexpr int32 MULTI_ACTION_MAX_DOWN_TURNS = 3;
 	constexpr int32 MULTI_ACTION_MAX_DOWN_ID = 9170;
 	constexpr int32 MULTI_ACTION_RITUAL_DELAY = 1;
-	/** B-430: a hit far above the foe's 1 HP, so the first action kills it. */
 	constexpr int32 MULTI_ACTION_KILL_DAMAGE = 100000;
 	constexpr int32 MULTI_ACTION_FOE_LAST_HP = 1;
-	/** Turns of preview to search for the armed ritual's Execution turn. */
 	constexpr int32 MULTI_ACTION_PREVIEW_TURNS = 6;
 }
 
@@ -76,7 +60,6 @@ BEGIN_DEFINE_SPEC(FMultiActionTurnSpec, "WoR.Turns.MultiAction",
 		return Data ? Data->CurrentActions : INDEX_NONE;
 	}
 
-	/** A montage-less, zero-damage, zero-Energy ability costing Cost actions (armed for Delay turns when > 0). */
 	UAbilityData *NewAbility(int32 Cost, int32 Delay = 0)
 	{
 		UAbilityData *Ability = NewObject<UAbilityData>(GetTransientPackage());
@@ -110,9 +93,6 @@ BEGIN_DEFINE_SPEC(FMultiActionTurnSpec, "WoR.Turns.MultiAction",
 		TestWorld->Tick(MULTI_ACTION_SETTLE_FRAMES);
 	}
 
-	/** Spawns the duel (Hero with a loadout when asked) and starts the fight on Hero's turn, with both recorders
-	 *  listening. False (recorded) when the setup didn't hold. MaxActions: both fighters' Max (B-645 final: from Body and
-	 *  Reflex, FWoRTestWorld::NewCharacterDataWithMaxActions; two by default, so a turn can hold two actions). */
 	bool StartDuel(bool bHeroLoadout = false, int32 MaxActions = MULTI_ACTION_MAX)
 	{
 		if (!Orchestrator || !TurnManager)
@@ -147,7 +127,7 @@ BEGIN_DEFINE_SPEC(FMultiActionTurnSpec, "WoR.Turns.MultiAction",
 		return TestTrue(TEXT("Hero opens the duel"), Orchestrator->GetCurrentActor() == Hero);
 	}
 
-	/** The cases that need two actions: Hero starts the fight with a full bank, Max 2 (B-645, D-282). */
+	// D-282
 	bool GiveHeroTwoActions()
 	{
 		UCharacterDataComponent *Data = DataOf(Hero);
@@ -247,7 +227,6 @@ void FMultiActionTurnSpec::Define()
 			FoeData->CurrentHP = MULTI_ACTION_FOE_LAST_HP;
 			UAbilityData *Killer = NewAbility(MULTI_ACTION_COST_ONE);
 			Killer->BaseDamage = MULTI_ACTION_KILL_DAMAGE;
-			// FinishCombat ends on Idle, so the result broadcast is what says how the fight ended.
 			UCombatResultRecorder *Results = NewObject<UCombatResultRecorder>();
 			Results->AddToRoot();
 			Results->Listen(Orchestrator);
@@ -408,7 +387,7 @@ void FMultiActionTurnSpec::Define()
 			TestEqual(TEXT("It never ran"), CountHeroActions(EActionType::Ability), 0);
 			TestTrue(TEXT("Still Hero's turn (asked again)"), Orchestrator->GetCurrentActor() == Hero);
 			TestEqual(TEXT("Nothing spent"), ActionsOf(Hero), MULTI_ACTION_FIGHT_START);
-			SubmitAndSettle(AbilityOn(Foe, NewAbility(MULTI_ACTION_COST_ONE))); // B-645: the full bank of 2 down to 1
+			SubmitAndSettle(AbilityOn(Foe, NewAbility(MULTI_ACTION_COST_ONE)));
 			if (!TestEqual(TEXT("1 banked"), ActionsOf(Hero), MULTI_ACTION_FIGHT_START - MULTI_ACTION_COST_ONE))
 			{
 				return;
@@ -515,4 +494,4 @@ void FMultiActionTurnSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
