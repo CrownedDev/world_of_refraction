@@ -148,14 +148,17 @@ struct WORLD_OF_REFRACTION_API FLoadoutRuleContext
 	TFunction<bool(ESpellElement)> CanCastElement;
 };
 
-/** D-110 (Crown, 2026-10-29): what each class may carry. Each class is a budget plus limits; costs are one table for
- *  every class (FLoadoutRules::SlotCost, D-206). The evolution seat (an evolution on its own) uses up an item. */
+/** D-110 (Crown, 2026-10-29): what each class may carry. Each class is a budget plus limits. B-665 (D-287): and what
+ *  its gear costs (FLoadoutRules::SlotCost). The evolution seat (an evolution on its own) uses up an item. */
 struct FLoadoutClassLimits
 {
 	int32 Budget = 0;
 	int32 MaxItems = 0;
 	int32 MaxWeapons = 0;
 	int32 MaxAdapters = 0;
+	/** B-665 (D-287): a weapon's (or a set's) and an adapter's own cost, before what is in their sockets. */
+	int32 WeaponCost = 0;
+	int32 AdapterCost = 0;
 };
 
 namespace LoadoutClassTable
@@ -163,13 +166,19 @@ namespace LoadoutClassTable
 	/** A limit that doesn't apply (the Resonator's item count). */
 	constexpr int32 NO_LIMIT = INDEX_NONE;
 
-	/** Refractor: budget 2 (D-206, was 3), one item (a weapon, an adapter or an evolution) beside its innate pool. */
-	constexpr FLoadoutClassLimits REFRACTOR{LoadoutConstants::REFRACTOR_LOADOUT_BUDGET, 1, 1, 1};
-	/** Generic: budget 5, three items at most: two weapons and one adapter (D-206; no "one evolved weapon" limit: two
-	 *  evolved weapons and an adapter with a crystal, 2 + 2 + 1, fit). */
-	constexpr FLoadoutClassLimits GENERIC{LoadoutConstants::LOADOUT_TOTAL_BUDGET, LoadoutConstants::MAX_GENERIC_LOADOUT_ITEMS, 2, 1};
-	/** Resonator: budget 5 (CL-10), one weapon, at most 5 adapters (D-206). */
-	constexpr FLoadoutClassLimits RESONATOR{LoadoutConstants::LOADOUT_TOTAL_BUDGET, NO_LIMIT, 1, LoadoutConstants::MAX_RESONATOR_ADAPTERS};
+	// B-665 (D-287, Crown: "lore accurate"): every class has 5 cells; the gear costs by class, an evolution 2, gems 0.
+	/** Refractor: one item (a weapon, an adapter or an evolution) beside its innate pool; either gear costs 2, so its
+	 *  one piece costs at most 4 (evolved) and the fifth cell stays unused. */
+	constexpr FLoadoutClassLimits REFRACTOR{LoadoutConstants::LOADOUT_TOTAL_BUDGET, 1, 1, 1, LoadoutConstants::REFRACTOR_GEAR_COST,
+											 LoadoutConstants::REFRACTOR_GEAR_COST};
+	/** Generic: three items at most, two weapons (1 each) and one adapter (2): the full set costs 4, so it can't also
+	 *  carry an evolution (2). */
+	constexpr FLoadoutClassLimits GENERIC{LoadoutConstants::LOADOUT_TOTAL_BUDGET, LoadoutConstants::MAX_GENERIC_LOADOUT_ITEMS, 2, 1,
+										   LoadoutConstants::GENERIC_WEAPON_COST, LoadoutConstants::GENERIC_ADAPTER_COST};
+	/** Resonator: one weapon (2) and adapters (1 each, at most MAX_RESONATOR_ADAPTERS): a weapon and three adapters fill
+	 *  the 5 (CL-10). */
+	constexpr FLoadoutClassLimits RESONATOR{LoadoutConstants::LOADOUT_TOTAL_BUDGET, NO_LIMIT, 1, LoadoutConstants::MAX_RESONATOR_ADAPTERS,
+											 LoadoutConstants::RESONATOR_WEAPON_COST, LoadoutConstants::RESONATOR_ADAPTER_COST};
 
 	inline FLoadoutClassLimits Get(ECharacterClass Class)
 	{
@@ -188,13 +197,12 @@ namespace LoadoutClassTable
 
 struct WORLD_OF_REFRACTION_API FLoadoutRules
 {
-	/** D-206 (B-472): one cost for every class: the gear is free, only what is in it costs. The crystal socket: a
-	 *  crystal or fusion 1, an evolution 2 (an augment stone there 1); the stone socket: a stone 1. So a bare weapon or
-	 *  adapter costs 0, either with a crystal 1, with an evolution 2, and a stone adds 1 (LoadoutConstants). The
-	 *  evolution seat is EVOLUTION_PRIMARY_SLOT_COST. The pouch capacity costs (InventoryConstants) are separate. */
-	static int32 SlotCost(const FLoadoutSlot &Slot);
+	/** B-665 (D-287): the piece's own cost for Class (FLoadoutClassLimits::WeaponCost / AdapterCost) plus its sockets'
+	 *  (AttachmentCost: an evolution 2, a crystal, fusion or stone 0). The evolution seat is EVOLUTION_PRIMARY_SLOT_COST.
+	 *  The pouch capacity costs (InventoryConstants) are separate. */
+	static int32 SlotCost(const FLoadoutSlot &Slot, ECharacterClass Class);
 
-	/** D-206: what one socket's contents cost in the loadout (0 when empty). */
+	/** What one socket's contents cost in the loadout (0 when empty): an evolution 2, anything else 0 (D-287). */
 	static int32 AttachmentCost(const FRuntimeAttachedItem &Attached);
 
 	/** What the class's weapons and evolution seat cost (everything but adapters), over the slots the fight reads.

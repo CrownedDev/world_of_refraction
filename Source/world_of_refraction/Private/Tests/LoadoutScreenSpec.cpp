@@ -101,11 +101,11 @@ void FLoadoutScreenSpec::Define()
 		TestTrue(TEXT("the stone socket is empty (D-180: it stays)"), Sword.Sockets[LOADOUT_SCREEN_TEST_SECOND].bEmpty);
 		TestTrue(TEXT("the bare hammer's sockets are empty"), Hammer.Sockets[LOADOUT_SCREEN_TEST_FIRST].bEmpty);
 
-		TestEqual(TEXT("weapon + crystal: only the crystal costs (D-206)"), Sword.Cost, LoadoutConstants::LOADOUT_CRYSTAL_COST);
-		TestEqual(TEXT("bare weapon: free (D-206)"), Hammer.Cost, LoadoutConstants::LOADOUT_GEAR_COST);
-		TestTrue(TEXT("the line names only what is inside"), Sword.CostLine.ToString().Contains(TEXT("Crystal")) && !Sword.CostLine.ToString().Contains(TEXT("Weapon")));
-		TestFalse(TEXT("one thing inside: no sum"), Sword.CostLine.ToString().Contains(TEXT("+")));
-		TestTrue(TEXT("a bare weapon says it is free"), Hammer.CostLine.ToString() == TEXT("Free"));
+		TestEqual(TEXT("weapon + crystal: the weapon's cost, the crystal free (D-287)"), Sword.Cost, LoadoutClassTable::GENERIC.WeaponCost);
+		TestEqual(TEXT("bare weapon: the same (D-287)"), Hammer.Cost, LoadoutClassTable::GENERIC.WeaponCost);
+		TestTrue(TEXT("the line names the weapon, not the free crystal"), Sword.CostLine.ToString().Contains(TEXT("Weapon")) && !Sword.CostLine.ToString().Contains(TEXT("Crystal")));
+		TestFalse(TEXT("one thing costs: no sum"), Sword.CostLine.ToString().Contains(TEXT("+")));
+		TestEqual(TEXT("a bare weapon's line"), Hammer.CostLine.ToString(), FString(TEXT("Weapon 1")));
 		TestEqual(TEXT("spent"), Page.Spent, Sword.Cost + Hammer.Cost);
 		TestEqual(TEXT("the Generic's budget"), Page.Budget, LoadoutClassTable::GENERIC.Budget);
 	});
@@ -284,11 +284,11 @@ void FLoadoutScreenSpec::Define()
 		{
 			return;
 		}
-		TestEqual(TEXT("bare: seat 2 + weapon 0 (D-206)"), Choices[0].NewSpent, LoadoutConstants::EVOLUTION_ALONE_SLOT_COST + LoadoutConstants::LOADOUT_GEAR_COST);
+		TestEqual(TEXT("bare: seat 2 + weapon 1 (D-287)"), Choices[0].NewSpent, LoadoutConstants::EVOLUTION_ALONE_SLOT_COST + LoadoutClassTable::GENERIC.WeaponCost);
 		TestTrue(TEXT("it fits"), Choices[0].Refusal.IsEmpty());
-		TestEqual(TEXT("evolved: seat 2 + evolution 2 (D-206)"), Choices[1].NewSpent,
-				  LoadoutConstants::EVOLUTION_ALONE_SLOT_COST + LoadoutConstants::LOADOUT_EVOLUTION_COST);
-		TestTrue(TEXT("an evolved weapon fits now (D-206)"), Choices[1].Refusal.IsEmpty());
+		TestEqual(TEXT("evolved: seat 2 + weapon 1 + evolution 2 (D-287)"), Choices[1].NewSpent,
+				  LoadoutConstants::EVOLUTION_ALONE_SLOT_COST + LoadoutClassTable::GENERIC.WeaponCost + LoadoutConstants::LOADOUT_EVOLUTION_COST);
+		TestTrue(TEXT("an evolved weapon fits (5, D-287)"), Choices[1].Refusal.IsEmpty());
 		TestFalse(TEXT("another member wears the third"), Choices[2].Refusal.IsEmpty());
 	});
 
@@ -420,16 +420,17 @@ void FLoadoutScreenSpec::Define()
 				 Refused->Refusal.ToString().Contains(WoRGameNames::GetCrystalTypeName(ECrystalType::Citrine).ToString()));
 	});
 
-	It("refuses a stone that takes a full Generic over 5, and names the stone in the cost line (B-472, D-206)", [this]()
+	It("lists a stone free on a Generic's evolved pair, and spells the cost line without it (B-472, D-287)", [this]()
 	{
 		FCombatLoadout Loadout = TwoWeapons();
-		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution; // 2
-		Loadout.PrimaryWeapon.WeaponEntry.StoneSocket.Kind = EAttachedItemKind::AugmentStone; // + 1
-		Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution; // 2: 5 of 5
+		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution; // weapon 1 + evolution 2
+		Loadout.PrimaryWeapon.WeaponEntry.StoneSocket.Kind = EAttachedItemKind::AugmentStone; // + 0
 		const FLoadoutScreenPage Page = WoRLoadoutScreen::BuildGearPage(Loadout, ECharacterClass::Generic);
-		TestEqual(TEXT("two evolved weapons and a stone: 5"), Page.Spent, LoadoutConstants::LOADOUT_TOTAL_BUDGET);
+		TestEqual(TEXT("an evolved weapon, a stone and a weapon: 4"), Page.Spent,
+				  2 * LoadoutClassTable::GENERIC.WeaponCost + LoadoutConstants::LOADOUT_EVOLUTION_COST + LoadoutConstants::LOADOUT_STONE_COST);
 		const FString SwordLine = Page.Rows[LOADOUT_SCREEN_TEST_FIRST].CostLine.ToString();
-		TestTrue(TEXT("evolution + stone spelled out"), SwordLine.Contains(TEXT("Evolution")) && SwordLine.Contains(TEXT("Stone")) && SwordLine.Contains(TEXT("=")));
+		TestTrue(TEXT("weapon + evolution spelled out, the free stone not"),
+				 SwordLine.Contains(TEXT("Weapon")) && SwordLine.Contains(TEXT("Evolution")) && SwordLine.Contains(TEXT("=")) && !SwordLine.Contains(TEXT("Stone")));
 
 		const FCrystalId Stone(ECrystalType::DamageStone, EItemTier::F_Tier);
 		const TMap<FCrystalId, int32> Carried = {{Stone, 1}};
@@ -437,8 +438,8 @@ void FLoadoutScreenSpec::Define()
 																						LoadoutScreenSockets::STONE, Carried, TArray<FEvolutionInventoryEntry>(), TSet<FGuid>());
 		if (TestEqual(TEXT("the stone is listed"), Stones.Num(), 1))
 		{
-			TestEqual(TEXT("a stone costs 1 (D-206)"), Stones[0].NewSpent, Page.Spent + LoadoutConstants::LOADOUT_STONE_COST);
-			TestFalse(TEXT("over 5: refused, still listed"), Stones[0].Refusal.IsEmpty());
+			TestEqual(TEXT("a stone costs nothing (D-287)"), Stones[0].NewSpent, Page.Spent);
+			TestTrue(TEXT("so it is never refused for the cells"), Stones[0].Refusal.IsEmpty());
 		}
 	});
 

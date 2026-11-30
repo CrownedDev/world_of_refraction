@@ -19,6 +19,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/LoadoutConstants.h"
+#include "Loadout/LoadoutRules.h"
 #include "Loadout/WeaponSetRules.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "UI/Menus/LoadoutV2Model.h"
@@ -82,8 +83,8 @@ void FLoadoutV2ModelSpec::Define()
 		FCombatLoadout Loadout;
 		FLoadoutV2Draft Pair = LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Ashen Blade"), EWeaponType::Sword),
 													LoadoutV2TestWeapon(TEXT("Cinder Edge"), EWeaponType::Sword));
-		Pair.Socket1 = LoadoutV2TestEvolution(); // 2
-		Pair.Socket2 = LoadoutV2TestStone();	 // 1
+		Pair.Socket1 = LoadoutV2TestEvolution(); // weapon 1 + evolution 2
+		Pair.Socket2 = LoadoutV2TestStone();	 // + 0 (D-287)
 		FText Refusal;
 		TestTrue(TEXT("the pair goes in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Generic, Pair, Refusal));
 		TestTrue(TEXT("the hammer goes in"),
@@ -97,9 +98,10 @@ void FLoadoutV2ModelSpec::Define()
 		TestTrue(TEXT("its sockets as icons"), Page.Entries[0].Sockets.Num() == 2 && Page.Entries[0].Sockets[0] == ELoadoutV2SocketIcon::Evolution &&
 												   Page.Entries[0].Sockets[1] == ELoadoutV2SocketIcon::Stone);
 		TestTrue(TEXT("the first is in hand"), Page.Entries[0].bActive && !Page.Entries[1].bActive);
-		TestEqual(TEXT("cells used 3"), Page.CellsUsed, LoadoutConstants::LOADOUT_EVOLUTION_COST + LoadoutConstants::LOADOUT_STONE_COST);
-		TestEqual(TEXT("Cells used 3 of 5"), Page.CellsLine.ToString(), FString(TEXT("Cells used 3 of 5")));
-		TestEqual(TEXT("Add weapon: 2/5 left"), Page.AddFrameLine.ToString(), FString(TEXT("2/5 left")));
+		TestEqual(TEXT("cells used 4 (D-287)"), Page.CellsUsed,
+				  2 * LoadoutClassTable::GENERIC.WeaponCost + LoadoutConstants::LOADOUT_EVOLUTION_COST + LoadoutConstants::LOADOUT_STONE_COST);
+		TestEqual(TEXT("Cells used 4 of 5"), Page.CellsLine.ToString(), FString(TEXT("Cells used 4 of 5")));
+		TestEqual(TEXT("Add weapon: 1/5 left"), Page.AddFrameLine.ToString(), FString(TEXT("1/5 left")));
 		TestTrue(TEXT("an adapter entry is still free"), Page.bCanAdd);
 	});
 
@@ -118,7 +120,7 @@ void FLoadoutV2ModelSpec::Define()
 		EvolvedWeapon.Socket1 = LoadoutV2TestEvolution();
 		TestFalse(TEXT("a Resonator's evolved weapon"), WoRLoadoutV2::CheckDraft(Empty, ECharacterClass::Resonator, EvolvedWeapon, Cells).IsEmpty());
 		TestTrue(TEXT("a Generic's evolved weapon"), WoRLoadoutV2::CheckDraft(Empty, ECharacterClass::Generic, EvolvedWeapon, Cells).IsEmpty());
-		TestEqual(TEXT("its cells after"), Cells, LoadoutConstants::LOADOUT_EVOLUTION_COST);
+		TestEqual(TEXT("its cells after: weapon + evolution (D-287)"), Cells, LoadoutClassTable::GENERIC.WeaponCost + LoadoutConstants::LOADOUT_EVOLUTION_COST);
 
 		FLoadoutV2Draft EvolvedAdapter;
 		EvolvedAdapter.Kind = ELoadoutV2DraftKind::Adapter;
@@ -131,7 +133,7 @@ void FLoadoutV2ModelSpec::Define()
 		TestFalse(TEXT("socket 2 takes a stone"), WoRLoadoutV2::CheckDraft(Empty, ECharacterClass::Generic, GemInSocket2, Cells).IsEmpty());
 	});
 
-	It("puts a Generic's adapter beside two weapons and refuses a second; holds a Refractor to one entry and 2 cells (D-210)", [this]()
+	It("puts a Generic's adapter beside two weapons and refuses a second; a Refractor's one piece always fits its cells (D-210, D-287)", [this]()
 	{
 		FCombatLoadout Loadout;
 		FText Refusal;
@@ -153,9 +155,9 @@ void FLoadoutV2ModelSpec::Define()
 		FLoadoutV2Draft Heavy = LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Staff"), EWeaponType::Staff));
 		Heavy.Socket1 = LoadoutV2TestEvolution();
 		Heavy.Socket2 = LoadoutV2TestStone();
-		TestFalse(TEXT("Refractor: evolution + stone is over 2 cells"), WoRLoadoutV2::CheckDraft(Refractor, ECharacterClass::Caster, Heavy, Cells).IsEmpty());
-		Heavy.Socket2 = FRuntimeAttachedItem();
-		TestTrue(TEXT("Refractor: an evolved staff fits"), WoRLoadoutV2::CheckDraft(Refractor, ECharacterClass::Caster, Heavy, Cells).IsEmpty());
+		TestTrue(TEXT("Refractor: an evolved staff with a stone fits"), WoRLoadoutV2::CheckDraft(Refractor, ECharacterClass::Caster, Heavy, Cells).IsEmpty());
+		TestEqual(TEXT("Refractor: weapon 2 + evolution 2 + stone 0 = 4 of 5"), Cells,
+				  LoadoutClassTable::REFRACTOR.WeaponCost + LoadoutConstants::LOADOUT_EVOLUTION_COST + LoadoutConstants::LOADOUT_STONE_COST);
 	});
 
 	It("gives an adapter entry the frame icon with its crystal inside, or empty (B-530, D-229)", [this]()
@@ -225,7 +227,7 @@ void FLoadoutV2ModelSpec::Define()
 		const TArray<FLoadoutV2MainHandChoice> Refractor = WoRLoadoutV2::BuildMainHandChoices(Loadout, ECharacterClass::Caster, {Held, Spare});
 		if (TestEqual(TEXT("still listed"), Refractor.Num(), 1))
 		{
-			TestFalse(TEXT("a Refractor's one entry is taken: refused with the reason"), Refractor[0].Refusal.IsEmpty());
+			TestTrue(TEXT("B-665 (D-287): a Refractor's pick swaps its one piece, so it is open"), Refractor[0].Refusal.IsEmpty());
 		}
 	});
 	It("asks Weapon / Adapter / Evolution, greying a kind with no free place (B-476c)", [this]()
@@ -259,10 +261,9 @@ void FLoadoutV2ModelSpec::Define()
 		FCombatLoadout Refractor;
 		WoRLoadoutV2::ApplyDraft(Refractor, ECharacterClass::Caster, LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Staff"), EWeaponType::Staff)), Refusal);
 		const TArray<FLoadoutV2KindChoice> RefractorKinds = WoRLoadoutV2::BuildAddKinds(Refractor, ECharacterClass::Caster);
-		TestTrue(TEXT("a Refractor's one entry is taken: weapon and adapter refused"), !RefractorKinds[0].Refusal.IsEmpty() && !RefractorKinds[1].Refusal.IsEmpty());
+		TestTrue(TEXT("B-665 (D-287): a Refractor's one entry is taken: weapon and adapter still open, they swap it"),
+				 RefractorKinds[0].Refusal.IsEmpty() && RefractorKinds[1].Refusal.IsEmpty());
 		TestTrue(TEXT("B-650b: the evolution still fits (it replaces the piece)"), RefractorKinds[2].Refusal.IsEmpty());
-		TestEqual(TEXT("B-503u: with its class limit"), WoRLoadoutV2::BuildAddKinds(Refractor, ECharacterClass::Caster)[0].Refusal.ToString(),
-				  FString(TEXT("A Refractor holds at most 1 piece.")));
 		FCombatLoadout Resonator;
 		WoRLoadoutV2::ApplyDraft(Resonator, ECharacterClass::Resonator, LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("A"), EWeaponType::Sword)), Refusal);
 		const TArray<FLoadoutV2KindChoice> ResonatorKinds = WoRLoadoutV2::BuildAddKinds(Resonator, ECharacterClass::Resonator);
@@ -287,7 +288,7 @@ void FLoadoutV2ModelSpec::Define()
 		int32 CellsAfter = 0;
 		const FText Check = WoRLoadoutV2::CheckDraft(Loadout, ECharacterClass::Generic, Evolution, CellsAfter);
 		TestTrue(FString::Printf(TEXT("the evolution fits (%s)"), *Check.ToString()), Check.IsEmpty());
-		TestEqual(TEXT("it costs its cells"), CellsAfter, LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST);
+		TestEqual(TEXT("it costs its cells, with the pair's weapon (D-287)"), CellsAfter, LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST + LoadoutClassTable::GENERIC.WeaponCost);
 		TestTrue(TEXT("it goes in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Generic, Evolution, Refusal));
 		TestTrue(TEXT("the evolution is first"), Loadout.IsEvolutionLoadout() && !Loadout.PrimaryWeapon.IsValid());
 		TestTrue(TEXT("the pair moved down whole"), Loadout.SecondaryWeapon.WeaponEntry.PersistentID == Blade.PersistentID &&
@@ -770,6 +771,44 @@ void FLoadoutV2ModelSpec::Define()
 		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Caster);
 		if (!TestEqual(TEXT("the evolution line"), Page.Entries.Num(), 1)) return;
 		TestEqual(TEXT("its row's quiet line"), Page.Entries[0].TypeLine.ToString(), Expected);
+	});
+
+	It("B-665 (D-287): a Refractor's new adapter swaps its weapon out, the swap named, and back", [this]()
+	{
+		const FWeaponInventoryEntry Staff = LoadoutV2TestWeapon(TEXT("Staff"), EWeaponType::Staff);
+		FCombatLoadout Loadout;
+		FText Refusal;
+		if (!TestTrue(TEXT("the staff goes in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, LoadoutV2WeaponDraft(Staff), Refusal)))
+		{
+			return;
+		}
+		const FCombatLoadout WithStaff = Loadout;
+		FLoadoutV2Draft Adapter;
+		Adapter.Kind = ELoadoutV2DraftKind::Adapter;
+		Adapter.Adapter = LoadoutV2TestAdapter();
+		int32 Cells = 0;
+		TestTrue(TEXT("the adapter is not refused"), WoRLoadoutV2::CheckDraft(Loadout, ECharacterClass::Caster, Adapter, Cells).IsEmpty());
+		TestEqual(TEXT("its cells: the adapter alone"), Cells, LoadoutClassTable::REFRACTOR.AdapterCost);
+		TestTrue(TEXT("it goes in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, Adapter, Refusal));
+		TestTrue(TEXT("the adapter is worn, the staff off the loadout"), Loadout.HasPrimaryRing() && !Loadout.PrimaryWeapon.IsValid());
+		TestTrue(TEXT("the notice names the staff"), WoRLoadoutV2::GetLeftEntryNames(WithStaff, Loadout, ECharacterClass::Caster).ToString().Contains(TEXT("Staff")));
+
+		TestTrue(TEXT("the staff swaps back in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, LoadoutV2WeaponDraft(Staff), Refusal));
+		TestTrue(TEXT("the staff is worn, the adapter off"), Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
+															  Loadout.PrimaryWeapon.WeaponEntry.PersistentID == Staff.PersistentID && !Loadout.PrimaryRing.IsValid());
+
+		FLoadoutV2Draft Evolution;
+		Evolution.Kind = ELoadoutV2DraftKind::Evolution;
+		Evolution.Socket1 = LoadoutV2TestEvolution();
+		Evolution.EvolutionInstance = FGuid::NewGuid();
+		if (!TestTrue(TEXT("an evolution takes the place"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, Evolution, Refusal) &&
+																 Loadout.PrimaryEvolutionInstance == Evolution.EvolutionInstance))
+		{
+			return;
+		}
+		TestTrue(TEXT("the staff swaps the (unbonded) evolution out"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, LoadoutV2WeaponDraft(Staff), Refusal));
+		TestTrue(TEXT("the staff worn, the evolution's reference gone (free to wear again)"), Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
+																								 !Loadout.PrimaryEvolutionInstance.IsValid() && !Loadout.IsEvolutionLoadout());
 	});
 }
 

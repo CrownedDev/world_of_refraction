@@ -198,7 +198,7 @@ namespace VendorScreenBuild
 				Line.Name = FText::FromString(GetNameSafe(Asset)); // not a sellable type: the purchase's refusal greys it
 				return Line;
 			}
-			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot);
+			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic); // its cost isn't read here
 			Line.Name = Prebuilt ? TrialLoot::GetItemName(Prebuilt) : Gear.Name;
 			Line.Tier = Gear.Tier;
 			Line.KindLine = Gear.KindLine;

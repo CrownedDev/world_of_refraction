@@ -927,7 +927,8 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
             // Walk rings accumulating cost from the primary slot's cost; truncate
             // from the first index where adding the next ring would exceed budget.
             // B-303: the same cost and budget the finding used (FLoadoutRules over the slots the fight reads).
-            // B-472 (D-206): the loadout cost (FLoadoutRules::SlotCost, not the pouch's), and the class's adapter cap.
+            // B-472 (D-206): the loadout cost (FLoadoutRules::SlotCost, not the pouch's), and the class's adapter cap;
+            // B-665 (D-287): the class's costs.
             const int32 PrimaryCost = FLoadoutRules::NonAdapterCost(Loadout, GetCharacterClass());
             const FLoadoutClassLimits Limits = LoadoutClassTable::Get(GetCharacterClass());
 
@@ -937,7 +938,7 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
             if (GetCharacterClass() != ECharacterClass::Resonator && Loadout.PrimarySlotType == EPrimarySlotType::Ring &&
                 Loadout.PrimaryRing.IsValid())
             {
-                RunningTotal += FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.PrimaryRing));
+                RunningTotal += FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.PrimaryRing), GetCharacterClass());
                 ++AdapterCount;
             }
             int32 TruncateFromIndex = INDEX_NONE;
@@ -947,7 +948,7 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
                 {
                     continue;
                 }
-                const int32 NextCost = FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.RingLoadout[i]));
+                const int32 NextCost = FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.RingLoadout[i]), GetCharacterClass());
                 const bool bOverCount = Limits.MaxAdapters != LoadoutClassTable::NO_LIMIT && AdapterCount + 1 > Limits.MaxAdapters;
                 if (RunningTotal + NextCost > Limits.Budget || bOverCount)
                 {

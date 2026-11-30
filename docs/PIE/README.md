@@ -134,6 +134,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-663](B-663.md) | `feature/B-663-preload-fight-effects` | The fight's effects load at setup: before / after numbers for Raw II and Rally (editor worker) | Pending |
 | [B-661](B-661.md) | `feature/B-661-shield-defend-prompt` | The defend window shows a shield icon; Guard! / Dodge! / Missed | Pending |
 | [B-662](B-662.md) | `feature/B-662-hub-loading-screen` | The title's Continue shows the loading screen into the hub | Pending |
+| [B-665](B-665.md) | `feature/B-665-loadout-cell-costs` | Loadout costs by class: the Cells header, a Refractor's swap, an old save over its cells | Pending |
 | [B-660b](B-660b.md) | `fix/B-660b-socket-remove-box` | Socket Remove asks in the Yes / No box (No keeps the gem, Yes destroys it) | Pending |
 | [B-660](B-660.md) | `feature/B-660-yes-no-box` | One Yes / No box (No first) for every vendor ask and the loadout's swap, bond, Break down and Strip sockets; the bond ask names the piece going back | Pending |
 | [B-654](B-654.md) | `feature/B-654-raw-infusion-look` | A Raw infusion plays DA_InfusionLook_Raw (after the editor sets it on DA_ImpactVisualDefaults); none set: its old glow | Pending |

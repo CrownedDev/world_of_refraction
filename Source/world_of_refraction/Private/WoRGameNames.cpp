@@ -581,6 +581,11 @@ FText GetInfusionSourceWord(EInfusionSourceOption Source)
     return FText::GetEmpty();
 }
 
+FText GetWeaponWord()
+{
+    return LOCTEXT("Weapon", "Weapon");
+}
+
 FText GetYourselfWord()
 {
     return LOCTEXT("Yourself", "yourself");

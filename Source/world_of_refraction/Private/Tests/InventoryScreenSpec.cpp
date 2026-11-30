@@ -36,6 +36,7 @@
 #include "UI/Menus/InventoryScreenModel.h"
 #include "UI/Menus/InventoryScreenWidget.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
+#include "UI/Menus/LoadoutV2Model.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
 #include "UI/Menus/VendorScreenModel.h"
 #include "UI/Menus/YesNoBox.h"
@@ -574,6 +575,47 @@ void FInventoryScreenSpec::Define()
 		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability = 0;
 		TestTrue(TEXT("worn to nothing, it leaves its place"), Loadout->ClearBrokenPrimaryEvolution());
 		TestFalse(TEXT("... and its bond ends, no Spiritualist needed"), Pool->IsEvolutionBonded(EvolutionID));
+	});
+
+	It("B-665 (D-287, D-285): a Refractor's bonded evolution is never swapped out by a new weapon", [this]()
+	{
+		if (!IsReady()) return; // the members spawn as Refractors (Casters)
+		const FGuid DaggerID = AddDagger();
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Evolution->ItemName = TEXT("Gale Force");
+		if (!TestTrue(TEXT("the evolution is owned"), Inventory->AddEvolutionInstance(Evolution))) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA(); // the sword's entry
+		const int32 EvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
+		if (!TestTrue(TEXT("the grid with an Evolution kind"), Screen->IsGridOpen() && EvolutionKind != INDEX_NONE)) return;
+		Screen->PickGridKind(EvolutionKind);
+		Screen->MoveInDirection(0, 1);
+		Screen->PressA();
+		AnswerYes(Screen);
+		const FGuid EvolutionID = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolutionInstance;
+		if (!TestTrue(TEXT("in its one place and bonded"), EvolutionID.IsValid() && Pool->IsEvolutionBonded(EvolutionID))) return;
+
+		ULoadoutComponent *Loadout = Inventory->GetOwner()->FindComponentByClass<ULoadoutComponent>();
+		const FWeaponInventoryEntry *Dagger = Inventory->FindOwnedWeapon(DaggerID);
+		if (!TestNotNull(TEXT("loadout"), Loadout) || !TestNotNull(TEXT("the dagger"), Dagger)) return;
+		FLoadoutV2Draft Pick;
+		Pick.Kind = ELoadoutV2DraftKind::Weapon;
+		Pick.MainHand = *Dagger;
+		FText Refusal;
+		const bool bSwapped = Loadout->TryChangeGear(Inventory->ActiveLoadoutIndex, [&Pick](FCombatLoadout &Changed)
+													 {
+														 FText Ignored;
+														 WoRLoadoutV2::ApplyDraft(Changed, ECharacterClass::Caster, Pick, Ignored);
+													 },
+													 Refusal);
+		TestFalse(TEXT("the dagger doesn't swap it out"), bSwapped);
+		TestEqual(TEXT("... saying why"), Refusal.ToString(), FString(TEXT("Bonded: a Spiritualist can release it.")));
+		const FCombatLoadout &After = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+		TestTrue(TEXT("the evolution stays, the dagger isn't worn"), After.PrimaryEvolutionInstance == EvolutionID && !After.PrimaryWeapon.IsValid());
 	});
 
 	It("B-656 (D-285, Q-656): the Spiritualist's Release, paid in the place's currency, frees the bonded evolution with wear", [this]()
