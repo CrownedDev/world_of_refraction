@@ -1,5 +1,6 @@
 
 #include "AI/AIDecisionManager.h"
+#include "WoRLog.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Misc/ScopeExit.h"
 #include "Combat/Defense/GuardRules.h"
@@ -133,12 +134,12 @@ void UAIDecisionManager::RequestDecision(AActor *AIActor)
     EAIDifficulty Difficulty = GetDifficultyFor(AIActor);
     float Delay = CalculateThinkingDelay(Difficulty);
 
-    UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s thinking for %.2fs (Difficulty: %d)"),
-           *AIActor->GetName(), Delay, static_cast<int32>(Difficulty));
-
     Delay *= FMath::Max(0.0f, CVarAIThinkDelayScale.GetValueOnGameThread());
     if (UWorld *World = GetWorld())
     {
+        // S-2: one line per step of an AI turn, so its pace can be read from the log's world times.
+        UE_LOG(LogWoRCombat, Log, TEXT("[TurnPace] %.2f: %s's turn, thinks %.2f s (difficulty %d)"),
+               World->GetTimeSeconds(), *AIActor->GetName(), Delay, static_cast<int32>(Difficulty));
         World->GetTimerManager().ClearTimer(ThinkingTimerHandle);
         if (Delay > 0.0f)
         {
@@ -189,6 +190,7 @@ void UAIDecisionManager::ExecuteDecision()
                CurrentTurnActor ? *CurrentTurnActor->GetName() : TEXT("none"));
         return;
     }
+    UE_LOG(LogWoRCombat, Log, TEXT("[TurnPace] %.2f: %s acts"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, *Actor->GetName());
 
     // D-001
     const USkillEffectManager *EffectManager = GetSkillEffectManager();
