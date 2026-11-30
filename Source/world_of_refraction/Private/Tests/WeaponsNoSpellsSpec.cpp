@@ -1,7 +1,4 @@
-// WeaponsNoSpellsSpec.cpp
-// B-098 (D-027, Q-098): weapons never give spells. A weapon crystal's spells (built-in, assigned or picked) are not
-// listed, castable, editable or offered in the menu; the weapon's abilities still are. The spells stay in the data,
-// so wor.Loadout.WeaponSpells 1 (the old path, until the sweep) lists them again.
+// D-027, Q-098
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,7 +19,7 @@
 
 namespace
 {
-	/** An E-tier gem: two spell slots (Q-147). */
+	// Q-147
 	const FCrystalId WEAPONS_NO_SPELLS_TEST_GEM(ECrystalType::Garnet, EItemTier::E_Tier);
 	constexpr int32 WEAPONS_NO_SPELLS_TEST_DURABILITY = 5;
 	constexpr int32 WEAPONS_NO_SPELLS_TEST_FIRST = 0;
@@ -46,7 +43,7 @@ void FWeaponsNoSpellsSpec::Define()
 {
 	BeforeEach([this]()
 	{
-		Rule = MakeUnique<WeaponSpellRules::FScopedWeaponSpells>(false); // the D-027 default, whatever the console says
+		Rule = MakeUnique<WeaponSpellRules::FScopedWeaponSpells>(false);  // D-027
 		CrystalSpell = NewObject<USpellData>(GetTransientPackage());
 	});
 	AfterEach([this]()
@@ -60,7 +57,7 @@ void FWeaponsNoSpellsSpec::Define()
 		FWeaponLoadoutEntry Weapon;
 		Weapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
 		Weapon.WeaponEntry.AttachedItem = WeaponsNoSpellsTestGem();
-		Weapon.WeaponEntry.SpellPicks = {CrystalSpell}; // B-518: the crystal's list is its picks
+		Weapon.WeaponEntry.SpellPicks = {CrystalSpell};
 
 		TestFalse(TEXT("off by default"), WeaponSpellRules::WeaponsGiveSpells());
 		TestEqual(TEXT("no spells"), Weapon.GetAllSpells().Num(), 0);
@@ -130,7 +127,7 @@ void FWeaponsNoSpellsSpec::Define()
 				Active.PrimaryWeapon.WeaponEntry.Weapon = Sword;
 				Active.PrimaryWeapon.WeaponEntry.AttachedItem = WeaponsNoSpellsTestGem();
 				Active.PrimaryWeapon.WeaponEntry.SpellPicks = {CrystalSpell};
-				Active.PrimaryWeapon.ReplaceSkill(0, Ability); // B-518: a pick, not the old override
+				Active.PrimaryWeapon.ReplaceSkill(0, Ability);
 
 				TestFalse(ClassName + TEXT(": not castable"), Loadout->GetAvailableSpells().Contains(CrystalSpell));
 				TestEqual(ClassName + TEXT(": no resonate spells"), Loadout->GetWeaponResonateSpells().Num(), 0);
@@ -143,4 +140,4 @@ void FWeaponsNoSpellsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
