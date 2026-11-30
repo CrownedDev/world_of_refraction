@@ -3,6 +3,7 @@
 #include "Combat/Presentation/FightEffectPreload.h"
 
 #include "Combat/Presentation/ImpactVisualDefaults.h"
+#include "Containers/Ticker.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StreamableManager.h"
 #include "HAL/PlatformTime.h"
@@ -40,27 +41,85 @@ namespace
 		}
 	}
 
-	/** In the editor a system can still be compiling when it loads: its first spawn would wait for that. */
-	int32 WarmLoaded(const TArray<FSoftObjectPath> &Paths)
+	/** The loaded systems, warmed one per frame (B-663b: no frame waits on a compile). */
+	struct FWarmQueue
 	{
-		int32 Warmed = 0;
+		TArray<TWeakObjectPtr<UNiagaraSystem>> Systems;
+		int32 Next = 0;
+		int32 Requested = 0;
+		double StartSeconds = 0.0;
+	};
+
+	/** In the editor a loaded system may hold a deferred compile its first spawn would start and wait for: start it
+	 *  now without waiting (the engine's per-frame poll, NiagaraModule PollSystemCompilations, finishes it). */
+	void WarmOne(UNiagaraSystem &System)
+	{
+#if WITH_EDITORONLY_DATA
+		if (System.HasOutstandingCompilationRequests())
+		{
+			System.PollForCompilationComplete(/*bFlushRequestCompile=*/true);
+		}
+#endif
+		System.PrecacheAssetPSOs(); // launched by PostLoad already; a no-op then
+	}
+
+	FString GetStillCompiling(const FWarmQueue &Queue)
+	{
+		TArray<FString> Names;
+#if WITH_EDITORONLY_DATA
+		for (const TWeakObjectPtr<UNiagaraSystem> &System : Queue.Systems)
+		{
+			if (System.IsValid() && System->HasOutstandingCompilationRequests())
+			{
+				Names.Add(System->GetName());
+			}
+		}
+#endif
+		return Names.IsEmpty() ? TEXT("none") : FString::Join(Names, TEXT(", "));
+	}
+
+	void LogWarmed(const FWarmQueue &Queue)
+	{
+		UE_LOG(LogWoR, Log, TEXT("[FightEffects] %d of %d effect(s) loaded and warmed in %.0f ms; still compiling in the background: %s"),
+			   Queue.Systems.Num(), Queue.Requested, (FPlatformTime::Seconds() - Queue.StartSeconds) * MILLISECONDS_PER_SECOND, *GetStillCompiling(Queue));
+	}
+
+	void WarmLoaded(const TArray<FSoftObjectPath> &Paths, double StartSeconds)
+	{
+		const TSharedRef<FWarmQueue> Queue = MakeShared<FWarmQueue>();
+		Queue->Requested = Paths.Num();
+		Queue->StartSeconds = StartSeconds;
 		for (const FSoftObjectPath &Path : Paths)
 		{
-			UNiagaraSystem *System = Cast<UNiagaraSystem>(Path.ResolveObject());
-			if (!System)
+			if (UNiagaraSystem *System = Cast<UNiagaraSystem>(Path.ResolveObject()))
 			{
-				continue;
+				Queue->Systems.Add(System);
 			}
-#if WITH_EDITORONLY_DATA
-			if (System->HasOutstandingCompilationRequests())
-			{
-				System->WaitForCompilationComplete(/*bIncludingGPUShaders=*/false, /*bShowProgress=*/false);
-			}
-#endif
-			System->PrecacheAssetPSOs(); // launched by PostLoad already; a no-op then
-			++Warmed;
 		}
-		return Warmed;
+#if WITH_EDITORONLY_DATA
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Queue](float)
+		{
+			while (Queue->Systems.IsValidIndex(Queue->Next))
+			{
+				if (UNiagaraSystem *System = Queue->Systems[Queue->Next++].Get())
+				{
+					WarmOne(*System);
+					return true; // one system per frame
+				}
+			}
+			LogWarmed(*Queue);
+			return false;
+		}));
+#else
+		for (const TWeakObjectPtr<UNiagaraSystem> &System : Queue->Systems)
+		{
+			if (UNiagaraSystem *Loaded = System.Get())
+			{
+				WarmOne(*Loaded); // cooked: nothing compiles, only the PSO precache (no-op after PostLoad)
+			}
+		}
+		LogWarmed(*Queue);
+#endif
 	}
 }
 
@@ -121,9 +180,7 @@ TSharedPtr<FStreamableHandle> WoRFightEffects::Preload(const TArray<FSoftObjectP
 	const double StartSeconds = FPlatformTime::Seconds();
 	return UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate::CreateLambda([Paths, StartSeconds]()
 	{
-		const int32 Warmed = WarmLoaded(Paths);
-		UE_LOG(LogWoR, Log, TEXT("[FightEffects] %d of %d effect(s) loaded and warmed in %.0f ms"), Warmed, Paths.Num(),
-			   (FPlatformTime::Seconds() - StartSeconds) * MILLISECONDS_PER_SECOND);
+		WarmLoaded(Paths, StartSeconds);
 	}));
 }
 
