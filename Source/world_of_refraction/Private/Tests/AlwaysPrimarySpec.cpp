@@ -1,6 +1,4 @@
-// AlwaysPrimarySpec.cpp
-// B-320 (D-116): a character always has one valid primary. Dismantling a primary is refused; a
-// active loadout left with none (an old save, a strip) gets the first usable owned piece.
+// D-116
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,7 +23,6 @@ namespace
 		return Component;
 	}
 
-	/** Empties the primary the way an old save or a strip leaves it. */
 	void AlwaysPrimaryEmpty(FCombatLoadout &Loadout)
 	{
 		Loadout.PrimarySlotType = EPrimarySlotType::None;
@@ -39,7 +36,6 @@ BEGIN_DEFINE_SPEC(FAlwaysPrimarySpec, "WoR.Loadout.AlwaysPrimary",
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	UEconomyService *Economy = nullptr;
 
-	/** A character of Class with currency, inventory and loadout, one saved loadout. */
 	UInventoryComponent *SpawnInventory(ECharacterClass Class, AActor *&OutOwner)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -142,4 +138,4 @@ void FAlwaysPrimarySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

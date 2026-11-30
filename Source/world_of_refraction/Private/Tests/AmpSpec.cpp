@@ -1,8 +1,4 @@
-// AmpSpec.cpp
-// B-382 (Q-164b A, Crown 2026-11-08): Amp lines in one sum. A Fire Amp raises a Fire action only; an All Amp
-// raises any; Physical Amp raises attacks and abilities, Spell Amp spells (B-383); worn gear's lines add into one total that joins the
-// action's base before the multipliers; a 0-damage action takes none. A DamageBuff scoped to Fire (B-383's Element
-// scope) does not raise a Water hit, while an All-scope one raises every hit.
+// Q-164b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,7 +38,6 @@ BEGIN_DEFINE_SPEC(FAmpSpec, "WoR.Damage.Amp", EAutomationTestFlags_ApplicationCo
 		return Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 	}
 
-	/** A Generic holding a weapon whose instance carries Amp. */
 	ULoadoutComponent *SpawnWithWeaponAmp(const FAmpBonus &Amp)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -193,7 +188,7 @@ void FAmpSpec::Define()
 			FActiveSkillEffect Buff = FActiveSkillEffect::CreateBuff(TEXT("Damage Up"), AMP_TEST_BUFF_EFFECT_ID, ESkillEffectType::DamageBuff,
 																	 AMP_TEST_DOUBLING_PERCENT, AMP_TEST_BUFF_TURNS);
 			Buff.Element = BuffElement;
-			Buff.DamageScope = BuffElement == ESpellElement::None ? EDamageScope::All : EDamageScope::Element; // B-383
+			Buff.DamageScope = BuffElement == ESpellElement::None ? EDamageScope::All : EDamageScope::Element;
 			Effects->ApplyEffect(Attacker, Buff);
 			FDamageCalculationInput Input;
 			Input.BaseDamage = AMP_TEST_BASE_DAMAGE;
@@ -256,7 +251,6 @@ void FAmpSpec::Define()
 			TestEqual(TEXT("Fire"), Amp.GetTotalFor(ESpellElement::Fire, true), AmpRules::GetCrystalTierAmp(EItemTier::D_Tier));
 			TestEqual(TEXT("Water"), Amp.GetTotalFor(ESpellElement::Water, true), 0);
 
-			// Review: a broken crystal gives no Amp (it already loses its element key and spells).
 			ActiveOf(Loadout).PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.CurrentDurability = 0;
 			TestTrue(TEXT("the crystal is broken"), ActiveOf(Loadout).PrimaryWeapon.WeaponEntry.AttachedItem.IsBroken());
 			TestEqual(TEXT("a broken crystal: no Fire Amp"),
@@ -265,4 +259,4 @@ void FAmpSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
