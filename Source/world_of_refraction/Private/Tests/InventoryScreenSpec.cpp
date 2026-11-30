@@ -9,6 +9,8 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Blueprint/UserWidget.h"
+#include "CommonInputBaseTypes.h"
+#include "CommonInputSettings.h"
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
@@ -1045,6 +1047,8 @@ void FInventoryScreenSpec::Define()
 		Inventories[SCREEN_MEMBER]->Abilities.LearnAbility(Cleave);
 		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		// The game's CommonInput subsystem loads this; a headless world has no local player to, and building a Back handler without it ensures.
+		FCommonInputBase::GetInputSettings()->LoadData();
 		const TSharedRef<SWidget> Built = Screen->TakeWidget(); // builds the grid; held, or its release tears it down
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
