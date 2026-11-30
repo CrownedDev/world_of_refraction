@@ -1300,11 +1300,17 @@ bool ULoadoutComponent::TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCom
     }
     const FActiveWeaponChangeScope ActiveWeaponScope(*this);
     const TArray<FGatheredEffect> OldGearEffects = GetActiveEffectsGathered(GetOwner());
+    const UInventoryComponent *Before = GetInventoryComponent();
+    const FCombatLoadout WornBefore = Before && Before->SavedLoadouts.IsValidIndex(LoadoutIndex) ? Before->SavedLoadouts[LoadoutIndex] : FCombatLoadout();
     if (!TryChangeLoadout(LoadoutIndex, true, [](const FCombatLoadout &, ECharacterClass) { return FText::GetEmpty(); }, Change, OutRefusal))
     {
         return false;
     }
     GetInventoryComponent()->SavedLoadouts[LoadoutIndex].RefreshActiveSlots(GetCharacterClass()); // B-309d4: the change wrote the slots
+    if (UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr)
+    {
+        Pool->RecordLeftSets(WornBefore, GetInventoryComponent()->SavedLoadouts[LoadoutIndex]); // B-655: a set taken off stays one piece
+    }
     SwapGearEffects(OldGearEffects);
     if (UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr)
     {
