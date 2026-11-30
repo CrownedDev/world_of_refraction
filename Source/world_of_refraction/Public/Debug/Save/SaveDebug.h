@@ -1,8 +1,3 @@
-// SaveDebug.h
-// Inspection for the save keystone (B-090, Save/SaveSubsystem.h).
-// - GetSaveString: what a save holds (party, wallet, pool counts).
-// Console: wor.Save.Print (the slot as it stands now), wor.Save.Now (capture and write),
-//          wor.Save.Delete (remove the slot; the next start is fresh).
 
 #pragma once
 
