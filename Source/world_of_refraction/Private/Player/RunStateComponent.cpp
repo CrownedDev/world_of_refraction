@@ -1,4 +1,3 @@
-// RunStateComponent.cpp
 
 #include "Player/RunStateComponent.h"
 #include "EngineUtils.h"

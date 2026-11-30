@@ -1,5 +1,3 @@
-// TurnStateComponent.cpp
-// B-228. See TurnStateComponent.h.
 
 #include "Player/TurnStateComponent.h"
 #include "UI/Combat/CombatHUD.h"

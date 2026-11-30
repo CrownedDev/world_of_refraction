@@ -1,4 +1,3 @@
-// WoRFrontEndGameMode.cpp
 
 #include "Player/WoRFrontEndGameMode.h"
 

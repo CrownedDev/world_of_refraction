@@ -1,4 +1,3 @@
-// WoRGameModeBase.cpp
 
 #include "Player/WoRGameModeBase.h"
 

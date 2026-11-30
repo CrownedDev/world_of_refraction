@@ -1,4 +1,3 @@
-// WoRGameInputSubsystem.cpp
 
 #include "Player/WoRGameInputSubsystem.h"
 
