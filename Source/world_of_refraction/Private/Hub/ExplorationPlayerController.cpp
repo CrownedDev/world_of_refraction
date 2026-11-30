@@ -1,7 +1,4 @@
-// ExplorationPlayerController.cpp
-// OBSOLETE (B-158, D-076): AWoRHubController is the one hub controller and owns interact and
-// EnsureLocalParty. This class stays until Crown's PIE pass (CLAUDE.md: remove only after the new
-// path is proven); its interaction runs through the shared HubInteract helper.
+// OBSOLETE (B-158, D-076): AWoRHubController is the one hub controller and owns interact and EnsureLocalParty.
 
 #include "Hub/ExplorationPlayerController.h"
 #include "Character/CombatCharacter.h"

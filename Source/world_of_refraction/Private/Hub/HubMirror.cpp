@@ -1,4 +1,3 @@
-// HubMirror.cpp
 
 #include "Hub/HubMirror.h"
 

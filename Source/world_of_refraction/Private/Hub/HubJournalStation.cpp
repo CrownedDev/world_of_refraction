@@ -1,4 +1,3 @@
-// HubJournalStation.cpp
 
 #include "Hub/HubJournalStation.h"
 

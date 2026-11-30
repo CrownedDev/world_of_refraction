@@ -1,4 +1,3 @@
-// HubInteract.cpp
 
 #include "Hub/HubInteract.h"
 #include "Trial/TrialRestSpot.h"

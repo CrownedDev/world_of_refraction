@@ -1,4 +1,3 @@
-// HubMovementLibrary.cpp
 
 #include "Hub/HubMovementLibrary.h"
 #include "Character/CharacterDataComponent.h"
