@@ -1,11 +1,3 @@
-// FCrystalAttachment.h
-// Runtime refined-crystal attachment. Identified by FCrystalId (Type + Tier)
-// with per-instance CurrentDurability. No asset pointer — refined crystals
-// post-refactor are enum pairs, not asset references. No GUID — refined
-// crystals are destroyed on removal from their holder, so no instance
-// retrieval pathway exists.
-//
-// Used as the Refined branch of FRuntimeAttachedItem.
 
 #pragma once
 
@@ -30,18 +22,11 @@ struct WORLD_OF_REFRACTION_API FCrystalAttachment
     FCrystalAttachment(const FCrystalId &InId, int32 InDurability)
         : Id(InId), CurrentDurability(InDurability) {}
 
-    /** Refined crystals are never immune to breaking. Caller must gate this
-     *  with !IsEmpty()-equivalent — a default-constructed FRefinedAttachment
-     *  reports IsBroken()==true since CurrentDurability defaults to 0.
-     *  FRuntimeAttachedItem::IsBroken() applies that gate. */
     bool IsBroken() const
     {
         return CurrentDurability <= 0;
     }
 
-    /** Apply wear. Returns true iff this wear broke the crystal
-     *  (durability transitioned from >0 to 0). No-op when Amount <= 0 or
-     *  CurrentDurability <= 0. */
     bool ApplyWear(int32 Amount)
     {
         if (Amount <= 0 || CurrentDurability <= 0)
@@ -55,8 +40,6 @@ struct WORLD_OF_REFRACTION_API FCrystalAttachment
         return Before > 0 && CurrentDurability == 0;
     }
 
-    /** Repair between combats. Clamp to ItemIdentity::GetMaxDurability(Id).
-     *  Returns actual amount repaired. No-op when Amount <= 0. */
     int32 RepairBetweenCombats(int32 Amount)
     {
         if (Amount <= 0)
