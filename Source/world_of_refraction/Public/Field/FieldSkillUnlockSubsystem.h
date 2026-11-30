@@ -29,12 +29,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase &Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Records Spell at Tier when it's an aura spell of a real element. True when it raised a rank; each type that
-	 *  became unlocked is logged and broadcast. */
 	bool RecordSpellTier(const USpellData *Spell, EItemTier Tier);
 
-	/** Records every spell in the store (each character's learned spells and the owned list). Returns how many ranks
-	 *  rose. */
 	int32 RecordFromPool();
 
 	/** The best rank reached for Aura in Element (0 = never). */
@@ -48,14 +44,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Field")
 	TArray<EFieldMovementType> GetUnlockedTypes(ESpellElement Element) const;
 
-	/** Debug: raises Type's auras in Element to its rank. False when that element can't unlock it (Teleport: Void). */
 	bool UnlockForDebug(EFieldMovementType Type, ESpellElement Element);
 
-	/** Save (D-059). Restore replaces the ranks, then scans the store (restored first) for spells already ranked. */
+	// D-059
 	FSavedFieldUnlocks Capture() const;
 	void Restore(const FSavedFieldUnlocks &Saved);
 
-	/** "Enhancement Lightning rank 3 | ... || unlocked: Lightning EnhancedSprint, ..." */
 	FString GetUnlocksString() const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Field")
@@ -65,17 +59,13 @@ private:
 	UFUNCTION()
 	void HandlePoolSkillsChanged(FName CharacterKey);
 
-	/** Sets the rank if higher; logs the types it unlocked and queues them for BroadcastPendingUnlocks. True when it rose. */
 	bool RaiseRank(EFieldAura Aura, ESpellElement Element, int32 Rank);
 
-	/** Broadcasts OnFieldSkillUnlocked for every queued unlock (each public entry point calls it once, at its end). */
 	void BroadcastPendingUnlocks();
 
 	static uint16 MakeKey(EFieldAura Aura, ESpellElement Element);
 
-	/** MakeKey(Aura, Element) -> best rank reached. */
 	TMap<uint16, int32> BestRanks;
 
-	/** Types unlocked by RaiseRank, not yet broadcast. */
 	TArray<TPair<EFieldMovementType, ESpellElement>> PendingUnlocks;
 };

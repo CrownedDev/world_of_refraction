@@ -76,15 +76,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Field")
 	void StopEnhancedSprint();
 
-	/** One Enhanced Sprint EP charge (the drain timer's step; public for the spec), charged only while the pawn moves at
-	 *  sprint speed (Q-214a, Crown). Stops it below one charge. */
+	// Q-214a
 	void DrainEnhancedSprint();
 
 	/** The pawn's real ground speed is a sprint (FieldSkillRules::IsMovingAtSprintSpeed). */
 	UFUNCTION(BlueprintPure, Category = "Field")
 	bool IsMovingAtSprintSpeed() const;
-
-	// ---- B-214c: ground and air moves ----
 
 	/** Glide on (in the air, paid once) or off. */
 	UFUNCTION(BlueprintCallable, Category = "Field")
@@ -104,13 +101,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Field")
 	bool IsWallRunning() const { return bWallRunning; }
 
-	/** Landing: the double jump, air dash and wall-run come back; glide and wall-run end. Public for the spec. */
 	void NotifyLanded();
 
-	/** One wall-run step with the wall test given (StepMoves traces for it). Public for the spec. */
 	void ApplyWallRunStep(bool bWallBeside, const FVector &WallNormal);
-
-	// ---- B-214d: flight ----
 
 	/** Flight on (paid one second, outside a no-fly zone) or off (it falls). */
 	UFUNCTION(BlueprintCallable, Category = "Field")
@@ -131,20 +124,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Field")
 	void AddFlightVerticalInput(float Value);
 
-	/** Debug (wor.Field.FlyVertical, until the keys): a vertical push while flying. Server. */
 	void NudgeFlightVertical(float Direction);
 
 	/** Inside a volume tagged Zone.NoFly. */
 	UFUNCTION(BlueprintPure, Category = "Field")
 	bool IsInNoFlyZone() const;
 
-	/** One flight EP charge (the drain timer's step; public for the spec). Lands it below one charge. */
 	void DrainFlight();
 
-	/** One flight step: out of a no-fly zone and under the ceiling (StepMoves calls it; public for the spec). */
 	void ApplyFlightStep();
-
-	// ---- B-214e: advanced moves ----
 
 	/** Uses Type if it is the active field skill: Teleport, PhaseStep, MarkAndRecall (mark, then recall), SuperLaunch,
 	 *  Regroup. Server; a client uses ActivateFieldSkill. */
@@ -154,23 +142,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Field")
 	bool HasRecallMark() const { return bHasRecallMark; }
 
-	// ---- B-214f: the field attack ----
-
-	/** A swing ahead (bHeld: the attack was held). Striking an encounter starts its fight (UEncounterComponent::
-	 *  StrikeFromField); a miss is just a swing. Refused on cooldown and while a swing's hit is still to land.
-	 *  B-503b: a weapon entry with a swing montage plays it on every machine and hits at its Impact notify
-	 *  (FieldSkillRules::GetSwingImpactSeconds); with none the hit lands at once.
-	 *  B-503c: every other entry throws the pulse: FieldPulseMontage the same way, then a shot
-	 *  FieldSkillRules::FIELD_PULSE_RANGE ahead in the strike's colour. */
+	/** A swing ahead (bHeld: the attack was held). */
 	UFUNCTION(BlueprintCallable, Category = "Field")
 	EFieldSkillRefusal FieldAttack(bool bHeld);
 
-	/** B-503k (D-217): the stops of the field attack's cycle, its infusions. A weapon user (Generic) swings the
-	 *  loadout's active weapon: plain first, then infused with each element its combat infusion sources give
-	 *  (UActionExecutor::GetAvailableInfusionSources). A Refractor or Resonator throws the pulse in each of those
-	 *  elements, no plain stop. One stop per element. Empty for a caster with no element.
-	 *  B-503l (Q-503l): a Reality stop (innate or evolution) or a Broken Darkness character's Darkness stop is followed
-	 *  by its hold steps (FFieldAttackEntry::bHoldStep), one per element of the other stops: "(R) Fire", "Dark Fire". */
+	/** B-503k (D-217): the stops of the field attack's cycle, its infusions. (Q-503l) */
 	UFUNCTION(BlueprintPure, Category = "Field")
 	TArray<FFieldAttackEntry> GetFieldAttackEntries() const;
 
@@ -182,10 +158,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Field")
 	FFieldAttackEntry GetFieldAttackEntry() const;
 
-	/** Steps to the next stop, wrapping (IA_Field_SwitchSource: LB / R), and returns it. Kept on the party record
-	 *  when the pawn has one. B-503l (D-217): a press (bHold false) steps the source, skipping hold steps; a hold the
-	 *  element within it (FieldSkillRules::NextFieldAttackHoldIndex; no change for a one-element source).
-	 *  B-503m3: the keys' hold opens the wheel now (SelectFieldAttack); bHold is left for wor.Field.CycleAttack. */
+	/** Steps to the next stop, wrapping (IA_Field_SwitchSource: LB / R), and returns it. (D-217) */
 	UFUNCTION(BlueprintCallable, Category = "Field")
 	FFieldAttackEntry CycleFieldAttack(bool bHold = false);
 
@@ -199,40 +172,30 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Field")
 	FFieldStrike GetFieldStrike(bool bHeld) const;
 
-	/** B-503c (D-215): the pulse's cast animation, one for every entry that isn't a weapon; its first Impact notify is
-	 *  the release. Unset (DefaultGame.ini): the pulse leaves at once with no animation. Public for the spec. */
+	/** B-503c (D-215): the pulse's cast animation, one for every entry that isn't a weapon; its first Impact notify is the release. */
 	UPROPERTY(Config)
 	TSoftObjectPtr<UAnimMontage> FieldPulseMontage;
 
-	/** B-503c: the pulse's burst, spawned at the hand facing the end point, with the user parameters PulseColor
-	 *  (linear colour) and PulseEnd (world position) set. Unset: a plain line and ball in the strike's colour. */
+	/** B-503c: the pulse's burst, spawned at the hand facing the end point, with the user parameters PulseColor (linear colour) and PulseEnd (world position) set. */
 	UPROPERTY(Config)
 	TSoftObjectPtr<class UNiagaraSystem> FieldPulseVFX;
 
-	// ---- B-214h: evolutions ----
-
-	/** The evolution on the character's own slot, unless broken (null with none). */
 	const class UEvolutionItemData *GetSeatedEvolution() const;
 
 	/** A field EP cost after the seated evolution's discount (FieldSkillRules::ApplyFieldEPDiscount). */
 	UFUNCTION(BlueprintPure, Category = "Field")
 	int32 GetFieldEPCost(int32 BaseCost) const;
 
-	/** The EP to show a start check for a BaseCost move: enough when the discounted cost is affordable (the checks
-	 *  compare against the full cost), else the real EP. */
 	int32 GetEPForCostCheck(int32 BaseCost) const;
 
-	/** " | evolution <name> (sprint +15%, field EP -25%)" for the debug line. */
 	FString GetEvolutionStateString() const;
 
 	/** Flight's limits: the ones effects set (SetFlightLimits) and the seated evolution's, combined. */
 	UFUNCTION(BlueprintPure, Category = "Field")
 	FFieldFlightLimits GetEffectiveFlightLimits() const;
 
-	/** Server: copies the party record's choice into the replicated mirror (after the leader is rebound). */
 	void RefreshFromRecord();
 
-	/** "Hero: skill Innate EnhancedSprint (Lightning) | sprint ON x1.50 | EP 7/10 | dash ready | record yes" */
 	FString GetFieldStateString() const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Field")
@@ -262,7 +225,6 @@ private:
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlayFieldPulse(FVector_NetQuantize Start, FVector_NetQuantize End, FLinearColor Colour);
 
-	/** The hit: the sweep ahead (a swing 2 m, a pulse 7 m), engaging the first encounter body with Strike (server). */
 	void ResolveFieldAttack(FFieldStrike Strike, bool bSwing);
 
 	UFUNCTION(Server, Reliable)
@@ -272,13 +234,11 @@ private:
 	UFUNCTION(Client, Reliable)
 	void ClientSetFieldAttackIndex(int32 Index);
 
-	/** Keeps Index (clamped to the entries now): on the party record when the pawn has one, and in the mirror. */
 	void StoreFieldAttackIndex(int32 Index);
 
-	/** The index as kept (the record's on the host, else the mirror), not yet clamped to the entries. */
 	int32 GetKeptFieldAttackIndex() const;
 
-	/** B-503s (D-218): the pick in hand: a swing shows the weapon, a pulse (an element source) puts it away. */
+	// D-218
 	void ShowWeaponForFieldAttack() const;
 
 	UFUNCTION(Server, Reliable)
@@ -301,39 +261,30 @@ private:
 	EFieldSkillRefusal DoSuperLaunch(ACharacter &Character);
 	EFieldSkillRefusal DoRegroup(ACharacter &Character);
 
-	/** The farthest other party member's field pawn (a pawn stamped with a party member id, or player-controlled), or
-	 *  null: Regroup's target. */
 	AActor *FindRegroupTarget() const;
 
-	/** A fight is running (UPartySessionSubsystem::IsFightRunning). */
 	bool IsFightRunning() const;
 
-	/** Flying movement on / off with the base speed and braking put back (server, and the owning client by OnRep). */
 	void ApplyFlightMode();
 
 	UFUNCTION()
 	void HandleLanded(const FHitResult &Hit);
 
-	/** Type is the active choice and may still be used (its source's element now, the unlock): CheckPick again. */
 	EFieldSkillRefusal CheckActiveChoiceStillPickable(EFieldMovementType Type) const;
 
-	/** Glide's fall cap and the wall-run check, every MOVE_STEP_INTERVAL while gliding or Enhanced Sprint is on. */
 	void StepMoves();
 	void UpdateMoveStepTimer();
 
-	/** Gravity and air control for the glide / wall-run state (server, and the owning client by OnRep). */
 	void ApplyAirMoveState();
 
 	void SetGliding(bool bOn);
 	void SetWallRunning(bool bOn);
 
-	/** True when the pawn has its EP: spends it (server). */
 	bool SpendFieldEP(int32 Amount);
 
 	EFieldSkillRefusal StartEnhancedSprint();
 	void SetEnhancedSprintActive(bool bActive);
 
-	/** Re-reads the sprint speed when the pawn is sprinting (the pawn Blueprint sets it on sprint press). */
 	void ReapplySprintSpeed() const;
 
 	bool HasAuthority() const;
@@ -357,13 +308,11 @@ private:
 	UPROPERTY(ReplicatedUsing = OnRep_AirMoveState)
 	bool bWallRunning = false;
 
-	/** Server: used since the last landing. */
 	bool bAirJumpUsed = false;
 	bool bAirDashUsed = false;
 	bool bWallRunSpent = false;
 	float WallRunSeconds = 0.0f;
 
-	/** The movement's own gravity and air control, put back when glide / wall-run end (read at BeginPlay). */
 	float BaseGravityScale = 1.0f;
 	float BaseAirControl = 0.0f;
 	bool bHasBaseMovement = false;
@@ -375,7 +324,6 @@ private:
 
 	UPROPERTY(Replicated)
 	FFieldFlightLimits FlightLimits;
-	/** The ground under the take-off: the ceiling counts from it (FieldSkillRules::GetFlightCeilingZ). */
 	double FlightTakeOffGroundZ = 0.0;
 	float BaseMaxFlySpeed = 0.0f;
 	float BaseBrakingFlying = 0.0f;
@@ -386,7 +334,6 @@ private:
 	bool bHasRecallMark = false;
 	FVector RecallMark = FVector::ZeroVector;
 
-	/** Super launch glides from the top of its rise (no glide EP). */
 	bool bSuperLaunchGlidePending = false;
 
 	/** B-503 (D-215): the field attack's stop for a pawn with no party record, and the replicated mirror of the
@@ -395,14 +342,12 @@ private:
 	int32 FieldAttackIndex = FieldSkillRules::FIRST_FIELD_ATTACK_INDEX;
 
 	double LastFieldAttackTime = -FieldSkillRules::FIELD_ATTACK_COOLDOWN_SECONDS;
-	/** B-503b, server: running from the swing's (or the cast's) start to its hit. */
 	FTimerHandle FieldSwingTimer;
 
-	/** When each advanced move was last used (its cooldown). */
 	TMap<EFieldMovementType, double> LastAdvancedUseTime;
 
 	double LastDashTime = -FieldSkillRules::DASH_COOLDOWN_SECONDS;
 	FTimerHandle DrainTimer;
 	mutable TWeakObjectPtr<UCharacterDataComponent> CachedCharacterData;
-	mutable TWeakObjectPtr<class ULoadoutComponent> CachedLoadout; // B-214h: the seated evolution's lookup
+	mutable TWeakObjectPtr<class ULoadoutComponent> CachedLoadout;
 };

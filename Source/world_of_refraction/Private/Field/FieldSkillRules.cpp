@@ -14,7 +14,7 @@ namespace FieldSkillRules
 
 	bool IsBuilt(EFieldMovementType Type)
 	{
-		return StaticEnum<EFieldMovementType>()->IsValidEnumValue(static_cast<int64>(Type)); // B-214e: every type
+		return StaticEnum<EFieldMovementType>()->IsValidEnumValue(static_cast<int64>(Type));
 	}
 
 	bool NeedsElementalSource(EFieldMovementType Type)
@@ -323,7 +323,6 @@ namespace FieldSkillRules
 
 	namespace
 	{
-		/** The stop Index belongs to: itself, or the stop before its hold steps. */
 		int32 FieldAttackStopOf(const TArray<FFieldAttackEntry> &Entries, int32 Index)
 		{
 			while (Index > FIRST_FIELD_ATTACK_INDEX && Entries[Index].bHoldStep)
@@ -357,7 +356,7 @@ namespace FieldSkillRules
 		{
 			return INDEX_NONE;
 		}
-		const double FromTopClockwise = FMath::Atan2(Stick.X, Stick.Y); // 0 straight up, positive to the right
+		const double FromTopClockwise = FMath::Atan2(Stick.X, Stick.Y);
 		const double Turn = FMath::Fmod(FromTopClockwise + UE_DOUBLE_TWO_PI, UE_DOUBLE_TWO_PI);
 		return FMath::RoundToInt32(Turn / (UE_DOUBLE_TWO_PI / EntryCount)) % EntryCount;
 	}
@@ -397,7 +396,7 @@ namespace FieldSkillRules
 		}
 		const int32 Kept = ClampFieldAttackIndex(Index, Entries.Num());
 		const int32 Start = FieldAttackStopOf(Entries, Kept);
-		int32 End = Start + 1; // one past the slice's last option
+		int32 End = Start + 1;
 		while (End < Entries.Num() && Entries[End].bHoldStep)
 		{
 			++End;
@@ -412,7 +411,7 @@ namespace FieldSkillRules
 		{
 			return INDEX_NONE;
 		}
-		return GetFieldWheelIndexFromStick(FVector2D(FromCentre.X, -FromCentre.Y) / Distance, SliceCount); // the stick's Y is up
+		return GetFieldWheelIndexFromStick(FVector2D(FromCentre.X, -FromCentre.Y) / Distance, SliceCount);
 	}
 
 	FVector2D MoveFieldWheelPointer(const FVector2D &Pointer, const FVector2D &MouseDelta)
