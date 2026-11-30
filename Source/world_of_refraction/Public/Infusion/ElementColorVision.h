@@ -1,8 +1,4 @@
-// ElementColorVision.h
-// B-294 (D-106): checks the element palette the way analysis/ElementPalette_2026-10-29.md did. Colour-blind vision is
-// simulated with Machado, Oliveira & Fernandes 2009 (severity 1, applied in linear RGB) and colours are compared with
-// CIEDE2000 (Sharma, Wu & Dalal 2005, CIELAB / D65). Under READABLE_DELTA_E two colours can't be told apart at
-// damage-number size.
+// D-106
 
 #pragma once
 

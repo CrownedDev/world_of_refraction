@@ -1,6 +1,3 @@
-// ElementColorDebugComponent.h
-// Debug component for visualizing character element via mesh color
-// Temporary testing tool - remove when proper character visuals are implemented
 
 #pragma once
 
@@ -64,8 +61,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Debug|Element Color")
     FLinearColor GetCurrentColor() const { return CurrentColor; }
 
-    /** B-294: every element's hex as seen in normal, protan, deutan and tritan vision, and the closest pairs.
-     *  Console: wor.Elements.Palette. */
+    /** Every element's hex as seen in normal, protan, deutan and tritan vision, and the closest pairs. Console: wor.Elements.Palette. */
     UFUNCTION(BlueprintPure, Category = "Debug|Element Color")
     static FString GetElementPaletteString();
 

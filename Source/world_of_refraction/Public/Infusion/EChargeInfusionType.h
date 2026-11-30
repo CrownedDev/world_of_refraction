@@ -1,5 +1,3 @@
-// EChargeInfusionType.h
-// Determines what type of action is being charged for the infusion system
 
 #pragma once
 

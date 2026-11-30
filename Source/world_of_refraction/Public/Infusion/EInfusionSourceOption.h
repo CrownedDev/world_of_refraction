@@ -1,5 +1,3 @@
-// EInfusionSourceOption.h
-// Player-selectable infusion source - determines element AND weapon stat trade-off
 
 #pragma once
 
