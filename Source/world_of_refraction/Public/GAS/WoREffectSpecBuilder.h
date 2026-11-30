@@ -1,12 +1,4 @@
-// WoREffectSpecBuilder.h
-// GAS stage 3 (B-042b, step 6): turns an enum-path effect (FActiveSkillEffect) into a GameplayEffect
-// spec: the family class for its type, SetByCaller.Magnitude = its stacked value, its identity in
-// the FWoREffectContext, Immunity.* / Effect.Origin.Gear as dynamic tags, and a tick spec for a
-// DOT or HOT. Apply replaces the target's GE of the same identity (Q-044 A: replace, fresh span)
-// and hands a timed effect to the target's UWoRTurnEffectTracker. The enum path still decides
-// stacking, does-not-stack and fires-once; the facade (B-042c) mirrors its result through here.
-// Every type but None has a family (B-042k); None and instant effects build nothing.
-// Debug: GetDebugString (every GE on an ASC with its identity and magnitude).
+// Q-044
 
 #pragma once
 

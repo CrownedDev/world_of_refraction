@@ -1,12 +1,4 @@
-// WoRGameplayEffects.h
-// GAS stage 3 (B-042): native GameplayEffect classes, one per effect family
-// (docs/analysis/EffectsOverhaul.md §10.2). Every lasting GE is Infinite with no Period: the turn
-// tracker (UWoRTurnEffectTracker) counts the holder's turns and removes it by handle, because GAS
-// counts seconds. GE components are created in the constructor and added to GEComponents, the
-// supported native pattern (UGameplayEffect::PostInitProperties checks it). Each class carries its
-// Effect.Family.* asset tag (Q-040b). FWoREffectSpecBuilder picks the class for an effect type.
-// The B-042c mirror applies them for every stored effect; B-042k gave every effect type a family.
-// Debug: `showdebug abilitysystem`, UWoRTurnEffectTracker::GetDebugString.
+// Q-040b
 
 #pragma once
 

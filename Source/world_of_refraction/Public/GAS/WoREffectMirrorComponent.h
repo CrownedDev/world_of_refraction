@@ -1,26 +1,4 @@
-// WoREffectMirrorComponent.h
-// GAS stage 3 (B-042c): the facade's first half. Keeps one GameplayEffect on the owner's ASC for
-// every effect the enum path (USkillEffectManager) stores on the owner whose type has a family GE
-// (FWoREffectSpecBuilder::GetEffectClass): same identity, element and stacked value. The enum path
-// still owns lifetime, stacking and ticks, so the mirrored GEs are Infinite, untracked and never
-// tick; they come and go with the stored effects (OnEffectApplied / Removed / StacksChanged /
-// DurationChanged on the owner). Q-042c: with `wor.Effects.UseGAS 1` the effect manager's type
-// and total reads (HasEffectOfType, IsStunned, IsSilenced, GetTotalStatModifier[ForElement]) read
-// these GEs for ported types; 0 (the default) keeps every read on the enum path. A GAS read first
-// resyncs the actor's mirror, so a read between a change and its event (turn order re-reading
-// speed, the HP/EP pool on its own OnEffectApplied) sees the change too.
-// The GAS reads count every GE with a WoR context on the ASC and the owner's tags: once anything
-// else puts such GEs on it (B-042d), they count too, so the mirror must give way by then (B-042h).
-// B-042h (Q-042h): at UseGAS 1 on an owner with a UWoRTurnEffectTracker, GAS owns the lifetime. A
-// timed effect's GE is turn-counted by the tracker from the stored effect's span. A refresh in
-// ApplyEffect pushes its new span to the tracker. The stored enum effect becomes a read-only copy:
-// its turns follow the tracker (GetTrackedTurnsLeft), and when the tracker ends a GE at the holder's
-// turn start, ReleaseEndedCopies removes the copy through the effect manager. Removing a stored
-// effect (cleanse, death, combat end) still ends its GE through the sync. Payouts stay on the enum
-// path until B-042y routes the tick's Health write through the real HP path (Q-042hb).
-// B-042ye: the per-effect reads (the AI's tick and turns, the debuff count, the character panel's list)
-// go through ReadHeldEffects / PreviewDotTick at UseGAS 1.
-// Debug: UWoREffectDebug (wor.Effects.Compare).
+// Q-042c, Q-042h
 
 #pragma once
 
