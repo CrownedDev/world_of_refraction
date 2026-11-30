@@ -3,11 +3,14 @@
 // free and once per turn; skills can push or pull a target one row. Row bonuses (PA-30) apply from
 // the new row at once. B-342 (D-134): three rows, no columns, so an ally in the row never blocks.
 // B-588 (D-263): the Position command moves to any row, still once per turn; push and pull stay one row.
+// B-645 (D-282): Position is a Utility action costing 1, once a turn; Defend costs 1 and ends the turn only at 0.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "Character/CharacterDataComponent.h"
+#include "Combat/Actions/ActionPipsRules.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/CombatPlayerController.h"
 #include "Combat/Grid/CombatGridSubsystem.h"
@@ -112,9 +115,16 @@ void FRowMoveSpec::Define()
 				return;
 			}
 			TestTrue(TEXT("starts in the middle"), RowOf(Hero) == ECombatRow::Middle);
+			const UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>();
+			const int32 BankBefore = HeroData ? HeroData->CurrentActions : 0;
 			FText Reason;
 			TestTrue(TEXT("stepped forward"), Orchestrator->TryMoveRow(Hero, ROW_MOVE_FORWARD, Reason));
 			TestTrue(TEXT("now in front"), RowOf(Hero) == ECombatRow::Front);
+			if (TestNotNull(TEXT("Hero data"), HeroData))
+			{
+				TestEqual(TEXT("Position cost 1 action (B-645)"), HeroData->CurrentActions, BankBefore - ActionPipsConstants::POSITION_COST);
+				TestEqual(TEXT("and counts as Utility"), HeroData->UtilityUsedThisTurn, 1);
+			}
 			TestTrue(TEXT("front-row damage bonus"), Grid->GetDamageModifier(Hero) > 1.0f);
 
 			TestFalse(TEXT("a second step is refused"), Orchestrator->TryMoveRow(Hero, ROW_MOVE_BACK, Reason));
@@ -157,10 +167,12 @@ void FRowMoveSpec::Define()
 			TestTrue(TEXT("stepped forward"), Orchestrator->TryMoveRow(Hero, ROW_MOVE_FORWARD, Reason));
 			FAction Defend;
 			Defend.ActionType = EActionType::Defend;
-			Orchestrator->SubmitActionAsync(Defend);
+			Orchestrator->SubmitActionAsync(Defend); // B-645: the step and Defend spend the bank of 2, so the turn ends at 0
+			FAction EndTurn;
+			EndTurn.ActionType = EActionType::EndTurn;
 			for (int32 Frame = 0; Frame < ROW_MOVE_NEXT_TURN_MAX_FRAMES && Orchestrator->GetCurrentActor() != Hero; ++Frame)
 			{
-				Orchestrator->SubmitActionAsync(Defend); // the ally and the foe just defend (refused while one runs)
+				Orchestrator->SubmitActionAsync(EndTurn); // the ally and the foe just end their turns (refused while one runs)
 				TestWorld->Tick(1);
 			}
 			if (!TestTrue(TEXT("hero's turn again"), Orchestrator->GetCurrentActor() == Hero))
@@ -182,15 +194,13 @@ void FRowMoveSpec::Define()
 			EndTurn.ActionType = EActionType::EndTurn;
 			const int32 StepTurn = Orchestrator->GetCurrentTurnNumber();
 			Orchestrator->SubmitActionAsync(EndTurn);
-			FAction Defend;
-			Defend.ActionType = EActionType::Defend;
 			// The hero's NEXT turn: a later turn number, so a turn End Turn failed to end can't pass.
 			const auto IsHerosNextTurn = [&]() { return Orchestrator->GetCurrentActor() == Hero && Orchestrator->GetCurrentTurnNumber() > StepTurn; };
 			for (int32 Frame = 0; Frame < ROW_MOVE_NEXT_TURN_MAX_FRAMES && !IsHerosNextTurn(); ++Frame)
 			{
 				if (Orchestrator->GetCurrentActor() != Hero)
 				{
-					Orchestrator->SubmitActionAsync(Defend); // the ally and the foe just defend; the hero's turn only End Turn ends
+					Orchestrator->SubmitActionAsync(EndTurn); // the ally and the foe just end theirs; the hero's turn only End Turn ends
 				}
 				TestWorld->Tick(1);
 			}
