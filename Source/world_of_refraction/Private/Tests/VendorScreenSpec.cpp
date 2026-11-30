@@ -17,6 +17,8 @@
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "CommonInputBaseTypes.h"
+#include "CommonInputSettings.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CharacterData.h"
 #include "Character/CombatCharacter.h"
@@ -214,6 +216,9 @@ void FVendorScreenSpec::Define()
 		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::Release, EMerchantType::Spiritualist);
 		if (TestNotNull(TEXT("screen"), Screen))
 		{
+			// As B-643: the game's CommonInput subsystem loads this; run alone, a headless world never has, and the build ensures.
+			if (!TestNotNull(TEXT("CommonInput settings"), FCommonInputBase::GetInputSettings())) return;
+			FCommonInputBase::GetInputSettings()->LoadData();
 			const TSharedRef<SWidget> Built = Screen->TakeWidget(); // builds the tree (RebuildWidget); held while it is read
 			TestTrue(TEXT("the Spiritualist's screen reaches Release"), Screen->GetTab() == EVendorScreenTab::Release);
 			for (const EMerchantType Vendor : TEnumRange<EMerchantType>())
