@@ -1,6 +1,7 @@
 
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Equipment/Apparel/ApparelData.h"
+#include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/EquipmentDataBase.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Equipment/Rings/RingData.h"
@@ -319,4 +320,58 @@ TMap<FCrystalId, int32> UClassDefaultLoadoutData::GetPickedCrystals(const FPlaye
 void UClassDefaultLoadoutData::PrintDefaults() const
 {
 	UE_LOG(LogWoRLoadout, Display, TEXT("%s"), *GetDefaultsString());
+}
+
+FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick)
+{
+	FClassDefaultLoadout Kit;
+	if (Class == ECharacterClass::Generic)
+	{
+		Kit.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
+		FClassDefaultPiece &Main = Kit.Pieces[WornGearLayout::PRIMARY_INDEX];
+		Main.Piece = Pick.Weapon;
+		Main.SkillPicks.Append(Pick.Skills.GetData(), FMath::Min(Pick.Skills.Num(), StartKitRules::GENERIC_SKILLS));
+		Kit.ActiveIndex = WornGearLayout::PRIMARY_INDEX;
+	}
+	else if (Class == ECharacterClass::Resonator)
+	{
+		const int32 Adapters = FMath::Min(Pick.Adapters.Num(), StartKitRules::RESONATOR_ADAPTERS);
+		Kit.Pieces.SetNum(WornGearLayout::FIRST_ADAPTER_INDEX + Adapters);
+		for (int32 Index = 0; Index < Adapters; ++Index)
+		{
+			Kit.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX + Index].Piece = Pick.Adapters[Index];
+		}
+		Kit.ActiveIndex = WornGearLayout::FIRST_ADAPTER_INDEX;
+	}
+	else if (Class == ECharacterClass::Caster)
+	{
+		Kit.InnateSpellPicks.Append(Pick.Spells.GetData(), FMath::Min(Pick.Spells.Num(), StartKitRules::REFRACTOR_SPELLS));
+	}
+	return Kit;
+}
+
+FString UClassDefaultLoadoutData::GetStarterListString() const
+{
+	const auto Names = [](const auto &Assets)
+	{
+		TArray<FString> Out;
+		for (const auto &Asset : Assets)
+		{
+			Out.Add(GetNameSafe(Asset));
+		}
+		return Out.IsEmpty() ? FString(TEXT("(none)")) : FString::Join(Out, TEXT(", "));
+	};
+	TArray<FString> Items;
+	for (const FCrystalId &Item : StarterList.Items)
+	{
+		Items.Add(ItemIdentity::GetDisplayName(Item));
+	}
+	return FString::Printf(TEXT("[ClassDefaults] %s starter list (D-288)\n  Weapons: %s\n  Adapters: %s\n  Abilities: %s\n  Spells: %s\n  Items: %s"),
+						   *GetName(), *Names(StarterList.Weapons), *Names(StarterList.Adapters), *Names(StarterList.Abilities),
+						   *Names(StarterList.Spells), Items.IsEmpty() ? TEXT("(none)") : *FString::Join(Items, TEXT(", ")));
+}
+
+void UClassDefaultLoadoutData::PrintStarterList() const
+{
+	UE_LOG(LogWoRLoadout, Display, TEXT("%s"), *GetStarterListString());
 }
