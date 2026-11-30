@@ -1,4 +1,3 @@
-// ResistanceQuery.cpp
 
 #include "Combat/Resistance/ResistanceQuery.h"
 #include "GAS/WoRAttributeSets.h"
@@ -30,7 +29,6 @@ namespace
 		return WoRFight::Get<USkillEffectManager>(GI);
 	}
 
-	/** The two status axes a damage type stands for (element or physical, never both). */
 	void ToAxes(EWoRDamageType DamageType, ESpellElement &OutElement, EPhysicalDamageType &OutPhysical)
 	{
 		const FElementRow &Row = ElementTable::For(DamageType);
@@ -38,22 +36,18 @@ namespace
 		OutPhysical = Row.Physical;
 	}
 
-	/** The resistance of the type DamageType is also resisted by (Water: Ice, B-226), 0 without one. */
 	float GetAlsoResistance(AActor *Target, EWoRDamageType DamageType)
 	{
 		const EWoRDamageType Also = ElementTable::For(DamageType).AlsoResistedBy;
 		return Also != EWoRDamageType::None ? WoRResistance::GetTypeResistance(Target, Also) : 0.0f;
 	}
 
-	/** Whether a resistance buff/debuff counts toward DamageType. A physical-keyed effect counts
-	 *  for its subtype only; any other effect counts for its element's type (None and Generic both
-	 *  the non-elemental bucket, Q-216). An Ice-keyed one (Element Water) counts for Ice only: a Water hit reaches it
-	 *  as the type that also resists Water (GetAlsoResistance), so it covers Ice and Water once each (B-064c). */
+	// Q-216
 	bool EffectMatches(const FActiveSkillEffect &Effect, EWoRDamageType DamageType)
 	{
 		if (Effect.PhysicalType != EPhysicalDamageType::None)
 		{
-			// B-358 (D-148): one Physical resistance: a physical buff or debuff of any subtype covers every physical hit.
+			// D-148
 			return WoRDamageType::IsPhysical(DamageType);
 		}
 		if (Effect.bKeyedIce)
@@ -63,7 +57,6 @@ namespace
 		return WoRDamageType::ElementToDamageType(Effect.Element) == DamageType;
 	}
 
-	/** #4: typed ResistanceBuff minus ResistanceDebuff, as a fraction. */
 	float EffectTypeResistance(AActor *Target, EWoRDamageType DamageType)
 	{
 		const USkillEffectManager *EffectMgr = EffectManagerFor(Target);
@@ -89,8 +82,6 @@ namespace
 		return Net / CombatConstants::STAT_PERCENT_DIVISOR;
 	}
 
-	/** #6: the equipped pieces' FResistanceBonus for this type's column, as a fraction. Ice has no axis (keyed Water),
-	 *  so it reads its own column (B-064c); every other type its element's and physical subtype's. */
 	float GearTypeResistance(AActor *Target, EWoRDamageType DamageType, ESpellElement Element, EPhysicalDamageType Physical)
 	{
 		const ULoadoutComponent *Loadout = Target->FindComponentByClass<ULoadoutComponent>();
@@ -120,13 +111,12 @@ namespace WoRResistance
 		EPhysicalDamageType Physical;
 		ToAxes(DamageType, Element, Physical);
 
-		Sources.Effect = EffectTypeResistance(Target, DamageType);                                 // #4
-		// #5. Ice is no element axis (keyed Water, D-029): it reads the class table's own Ice column (B-064a; the
-		// profile asset carries it since B-064c).
+		Sources.Effect = EffectTypeResistance(Target, DamageType);
+		// D-029
 		Sources.Class = DamageType == EWoRDamageType::Ice
 							? ClassInnateResistanceTable::GetClassIceResistance(Target)
 							: ClassInnateResistanceTable::GetClassInnateResistance(Target, Element, Physical);
-		Sources.Gear = GearTypeResistance(Target, DamageType, Element, Physical);                  // #6
+		Sources.Gear = GearTypeResistance(Target, DamageType, Element, Physical);
 		return Sources;
 	}
 
@@ -135,7 +125,7 @@ namespace WoRResistance
 		float OnGAS = 0.0f;
 		if (UWoRAttributeSyncComponent::ReadComposedOnGAS(Target, UWoRAttributeSet_Resistance::GetTypeAttribute(DamageType), OnGAS))
 		{
-			return OnGAS; // B-042yc: GAS's value at UseGAS 1
+			return OnGAS;
 		}
 		return GetTypeResistanceSources(Target, DamageType).Sum();
 	}
@@ -151,8 +141,7 @@ namespace WoRResistance
 		const float Gear = Loadout ? Loadout->GetActiveResistanceBonus(Target).GetScopeLine(bHitIsSpell) /
 										 ClassInnateResistanceTable::RESISTANCE_PERCENT_DIVISOR
 								   : 0.0f;
-		// Q-389 (Crown, 2026-11-09): the class table's Physical column is the class's Physical line for damage too
-		// (Generic +15%, Resonator -15%, Refractor 0): an intended balance change. No element passed, so only that column.
+		// Q-389
 		const float ClassPhysical = bHitIsSpell ? 0.0f
 												: ClassInnateResistanceTable::GetClassInnateResistance(Target, ESpellElement::None,
 																										 EPhysicalDamageType::Slash);
@@ -192,19 +181,17 @@ namespace WoRResistance
 		{
 			return false;
 		}
-		// The Spirit stat capped alone (UNIVERSAL_STAT_CAP), then gear points and the attached stones
-		// (weapon + ring, summed) multiply it toward RESISTANCE_MAX. Never negative: the amplify range
-		// comes from the type and bonus layers.
+		// Never negative: the amplify range comes from the type and bonus layers.
 		OutLayers = FWoRStatLayers();
 		OutLayers.Min = 0.0f;
 		OutLayers.Max = CombatConstants::RESISTANCE_MAX;
-		OutLayers.StatBase = TargetComp->GetCrystalResistanceStatCapped();                 // #1
+		OutLayers.StatBase = TargetComp->GetCrystalResistanceStatCapped();
 		if (const ULoadoutComponent *Loadout = Target->FindComponentByClass<ULoadoutComponent>())
 		{
 			const FEquipmentStatBonus Bonus = Loadout->GetActiveStatBonus(Target);
-			OutLayers.GearFactor = 1.0f + Bonus.BonusResistance * CombatConstants::RESISTANCE_PER_POINT;  // #2
+			OutLayers.GearFactor = 1.0f + Bonus.BonusResistance * CombatConstants::RESISTANCE_PER_POINT;
 			OutLayers.StoneFactor = 1.0f + Loadout->GetAttachedStonePercent(ESubStat::Resistance) /
-											   CombatConstants::STAT_PERCENT_DIVISOR;                 // #3
+											   CombatConstants::STAT_PERCENT_DIVISOR;
 		}
 		return true;
 	}
@@ -214,7 +201,7 @@ namespace WoRResistance
 		float OnGAS = 0.0f;
 		if (UWoRAttributeSyncComponent::ReadComposedOnGAS(Target, UWoRAttributeSet_Resistance::GetStatusResistanceAttribute(), OnGAS))
 		{
-			return OnGAS; // B-042yc: GAS's value at UseGAS 1
+			return OnGAS;
 		}
 		FWoRStatLayers Layers;
 		return GetGeneralStatusResistanceLayers(Target, Layers) ? Layers.Compose() : 0.0f;
@@ -227,13 +214,11 @@ namespace WoRResistance
 		{
 			return Sources;
 		}
-		// #7 signed: a negative ModifyStatusResist (the stone's enemy curse) reaches the amplify range.
 		if (const USkillEffectManager *EffectMgr = EffectManagerFor(Target))
 		{
 			Sources.Effect = EffectMgr->GetTotalStatModifier(Target, ESkillEffectType::ModifyStatusResist) /
 							 CombatConstants::STAT_PERCENT_DIVISOR;
 		}
-		// #8 boss rising resistance (B-193): a step per status break this fight.
 		if (const UBossPhaseComponent *Boss = Target->FindComponentByClass<UBossPhaseComponent>())
 		{
 			Sources.Boss = Boss->GetStatusResistanceBonus();
@@ -246,7 +231,7 @@ namespace WoRResistance
 		float OnGAS = 0.0f;
 		if (UWoRAttributeSyncComponent::ReadComposedOnGAS(Target, UWoRAttributeSet_Resistance::GetStatusResistBonusAttribute(), OnGAS))
 		{
-			return OnGAS; // B-042yc: GAS's value at UseGAS 1
+			return OnGAS;
 		}
 		return GetStatusResistBonusSources(Target).Sum();
 	}
@@ -263,8 +248,6 @@ namespace WoRResistance
 		{
 			return 0.0f;
 		}
-		// Floor RESISTANCE_MIN: a net weakness amplifies buildup (up to 2x at -1). Ceiling
-		// RESISTANCE_MAX: above 1 would heal the bar.
 		const float Total = GetGeneralStatusResistance(Target) + GetHitTypeResistance(Target, Hit) +
 							GetStatusResistBonus(Target);
 		return FMath::Clamp(Total, CombatConstants::RESISTANCE_MIN, CombatConstants::RESISTANCE_MAX);

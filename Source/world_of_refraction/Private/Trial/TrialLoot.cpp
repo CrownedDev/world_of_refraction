@@ -1,4 +1,3 @@
-// TrialLoot.cpp
 
 #include "Trial/TrialLoot.h"
 
@@ -40,7 +39,7 @@ const FGameplayTagContainer *TrialLoot::GetSourceTags(const UObject *Item)
 	}
 	if (const UEvolutionItemData *Evolution = Cast<UEvolutionItemData>(Item))
 	{
-		return &Evolution->SourceTags; // B-566 (D-225): evolutions are in the pool
+		return &Evolution->SourceTags;  // D-225
 	}
 	return nullptr;
 }
@@ -94,7 +93,6 @@ TArray<UObject *> TrialLoot::GatherPool(const FGameplayTag &Pool)
 			}
 		}
 	}
-	// The registry's order isn't fixed; a seeded index needs one.
 	Matches.Sort([](const UObject &A, const UObject &B) { return A.GetPathName() < B.GetPathName(); });
 	return Matches;
 }
@@ -150,10 +148,7 @@ UObject *TrialLoot::PickFromPool(const TArray<UObject *> &Candidates, const FGam
 
 namespace
 {
-	/** B-522b: a prebuilt find's gem or evolution into its just-given piece, through the owner's own socket calls (a gem
-	 *  is added then socketed at full durability; an evolution becomes the owner's instance, then attached).
-	 *  shortcut: a full gem pouch or evolution count leaves the socket empty (the piece still arrives, a gem stays in the
-	 *  pouch); write the socket directly if finds must always arrive built. */
+	// shortcut: a full gem pouch or evolution count leaves the socket empty (the piece still arrives, a gem stays in the pouch); write the socket directly if finds must always arrive built.
 	void FillFoundSocket(AActor &Owner, UInventoryComponent &Inventory, const UPrebuiltFindData &Find, const FGuid &PieceID, bool bWeapon)
 	{
 		bool bFilled = true;
@@ -176,12 +171,12 @@ namespace
 		{
 			UE_LOG(LogWoREconomy, Warning, TEXT("[TrialLoot] %s: the piece arrived but its socket could not be filled (full pouch or evolutions?)"),
 				   *Find.GetName());
-			return; // an empty piece is not prebuilt: what the player sockets later stays theirs to take out
+			return;
 		}
-		// D-231 (B-532): the piece remembers it came built, and whether its own crystal may come out.
+		// D-231
 		const auto MarkPrebuilt = [&Find](auto *Piece)
 		{
-			if (Piece && !Piece->AttachedItem.IsEmpty()) // a find with nothing to socket arrives as a plain piece
+			if (Piece && !Piece->AttachedItem.IsEmpty())
 			{
 				Piece->bPrebuilt = true;
 				Piece->bCrystalRemovable = Find.bCrystalRemovable;
@@ -195,7 +190,7 @@ namespace
 		{
 			MarkPrebuilt(Inventory.FindOwnedRing(PieceID));
 		}
-		Inventory.RefreshLoadoutsFromOwned(PieceID); // the flags to the pool and any loadout copy
+		Inventory.RefreshLoadoutsFromOwned(PieceID);
 	}
 }
 
@@ -230,7 +225,7 @@ bool TrialLoot::GrantTo(AActor *Owner, UObject *Item)
 	}
 	if (UEvolutionItemData *Evolution = Cast<UEvolutionItemData>(Item))
 	{
-		return Inventory->AddEvolutionInstance(Evolution); // B-566: a loose evolution, as a prebuilt find's is added
+		return Inventory->AddEvolutionInstance(Evolution);
 	}
 	if (const UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Item))
 	{
@@ -239,7 +234,6 @@ bool TrialLoot::GrantTo(AActor *Owner, UObject *Item)
 		{
 			return false;
 		}
-		// AddWeapon / AddRing append the new piece.
 		const FGuid PieceID = bWeapon ? Inventory->GetWeaponAt(Inventory->GetWeaponCount() - 1).PersistentID
 									  : Inventory->GetRingAt(Inventory->GetRingCount() - 1).PersistentID;
 		FillFoundSocket(*Owner, *Inventory, *Find, PieceID, bWeapon);

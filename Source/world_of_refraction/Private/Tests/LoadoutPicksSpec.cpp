@@ -1,6 +1,4 @@
-// LoadoutPicksSpec.cpp
-// B-159 (D-081 = A): a pick that is itself invalid is refused with a reason; a loadout's invalid
-// parts (too many abilities, too many utility crystals of a tier band) are dropped and named.
+// D-081
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,7 +17,7 @@
 
 namespace
 {
-	/** Crystals above the per-slot quantity cap in the Q-159 refund case. */
+	// Q-159
 	constexpr int32 PICKS_TEST_EXTRA_CRYSTALS = 2;
 
 	template <class TComponent>
@@ -39,7 +37,6 @@ BEGIN_DEFINE_SPEC(FLoadoutPicksSpec, "WoR.Loadout.Picks",
 	ULoadoutComponent *Loadouts = nullptr;
 	UWeaponData *Sword = nullptr;
 
-	/** An ability for WeaponType, learned by the character. */
 	UAbilityData *LearnedAbility(EWeaponType WeaponType, const TCHAR *Name = TEXT("Test Ability"))
 	{
 		UAbilityData *Ability = NewObject<UAbilityData>(GetTransientPackage());
@@ -50,7 +47,6 @@ BEGIN_DEFINE_SPEC(FLoadoutPicksSpec, "WoR.Loadout.Picks",
 		return Ability;
 	}
 
-	/** Loadout 0: the owned sword as the primary weapon, nothing assigned. */
 	void AddSwordLoadout()
 	{
 		FCombatLoadout Loadout;
@@ -235,4 +231,4 @@ void FLoadoutPicksSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

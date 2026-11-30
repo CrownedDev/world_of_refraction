@@ -1,7 +1,4 @@
-// PoolRunLayer.cpp
-// B-314 (D-111, D-097, Q-314): the run layer over the gear store. UPoolSubsystem's run-layer half, kept out of
-// PoolSubsystem.cpp. A home piece taken on the run keeps its home attachment (and wear) in its run mark and gets it back
-// at run end; gear found or bought in the run is run-only: dropped at run end with its tier remembered by definition.
+// D-111, D-097, Q-314
 
 #include "Pool/PoolSubsystem.h"
 
@@ -21,12 +18,10 @@
 
 namespace
 {
-    /** The definition (asset) a pool entry is an instance of. */
     const UObject *RunLayerDefinitionOf(const FWeaponInventoryEntry &Entry) { return Entry.Weapon; }
     const UObject *RunLayerDefinitionOf(const FRingInventoryEntry &Entry) { return Entry.Ring; }
     const UObject *RunLayerDefinitionOf(const FEvolutionInventoryEntry &Entry) { return Entry.Item; }
 
-    /** Raises Entry's tier to its definition's remembered one (never lowers it). */
     template <class TEntry>
     bool RaiseToRememberedTier(const UPoolSubsystem &Pool, TEntry &Entry)
     {
@@ -42,15 +37,12 @@ namespace
         return true;
     }
 
-    /** True when Now isn't the home attachment: another item, or the same one worn (operator== compares identity
-     *  only, not durability). */
     bool RunLayerAttachmentDiffers(const FRuntimeAttachedItem &Now, const FRuntimeAttachedItem &Home)
     {
         return !(Now == Home) || Now.GetCurrentDurability() != Home.GetCurrentDurability();
     }
 
-    /** B-509 (D-219): a home piece's socket after a run that keeps the run's sockets: the run's item at full wear (wear
-     *  resets at run end, D-093), or the home state when it is the same item. */
+    // D-219, D-093
     FRuntimeAttachedItem KeptRunAttachment(const FRuntimeAttachedItem &Now, const FRuntimeAttachedItem &Home)
     {
         if (Now == Home)
@@ -62,7 +54,6 @@ namespace
         return Kept;
     }
 
-    /** B-510: Entry's tier after a lost run (never below F). True when it changed. */
     template <class TEntry>
     bool DropLostRunTier(TEntry &Entry)
     {
@@ -75,9 +66,7 @@ namespace
         return true;
     }
 
-    /** B-525 (D-224, D-219): settles one run skill list into the hub's. A run skill slotted at the end that the hub
-     *  doesn't know (a found one) joins it when bKeepsFound and there is room; the hub's copy of every slotted skill
-     *  (owned, or just kept) drops tier when bDropsTier. TInstance is FSpellInstance or FAbilityInstance. */
+    // D-224, D-219
     template <class TInstance, class TGetSkill>
     void SettleRunSkillList(TArray<TInstance> &Hub, const TArray<TInstance> &Run, const TSet<const UObject *> &Slotted, bool bKeepsFound,
                             bool bDropsTier, int32 Capacity, TGetSkill GetSkill, int32 &OutKept, int32 &OutLowered)
@@ -87,7 +76,7 @@ namespace
             const UObject *Skill = GetSkill(Instance);
             if (!Skill || !Slotted.Contains(Skill))
             {
-                continue; // not slotted: goes back to the pool, as found gear left in the inventory
+                continue;
             }
             int32 Index = Hub.IndexOfByPredicate([&](const TInstance &I) { return GetSkill(I) == Skill; });
             if (Index == INDEX_NONE)
@@ -103,7 +92,6 @@ namespace
         }
     }
 
-    /** The evolution instance in a socket, or an unset ID. */
     FGuid SocketedEvolutionID(const FRuntimeAttachedItem &Attached)
     {
         return Attached.IsEvolution() ? Attached.Evolution.InstanceID : FGuid();
@@ -114,13 +102,12 @@ void UPoolSubsystem::BeginRunLayer()
 {
     if (bRunLayerActive)
     {
-        // The store may have been reloaded under it (a resumed save), so its home states can be stale: not applied.
         UE_LOG(LogTemp, Warning, TEXT("[Pool] Run layer: a new run starts while the last one is still open - its marks are discarded"));
         DiscardRunLayer();
     }
     RunMarks.Reset();
-    RunStartItems = CountHeldItems(); // B-439b
-    RunStartWornGear.Reset(); // B-508: SnapshotRunStartGear fills it
+    RunStartItems = CountHeldItems();
+    RunStartWornGear.Reset();
     bRunLayerActive = true;
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer open"));
 }
@@ -140,10 +127,8 @@ void UPoolSubsystem::DiscardRunLayer()
 int32 UPoolSubsystem::RestoreRunLayer(const TMap<FGuid, FPoolRunMark> &SavedMarks)
 {
     RunMarks.Reset();
-    // B-439b: a save from before the counts were kept has none, so what is held now stands in (the save's restore
-    // replaces it with the saved counts, RestoreRunStartItems).
     RunStartItems = CountHeldItems();
-    RunStartWornGear.Reset(); // B-508: the save's restore puts its copy back (RestoreRunStartWornGear)
+    RunStartWornGear.Reset();
     bRunLayerActive = true;
     int32 Dropped = 0;
     for (const TPair<FGuid, FPoolRunMark> &Saved : SavedMarks)
@@ -160,7 +145,6 @@ int32 UPoolSubsystem::RestoreRunLayer(const TMap<FGuid, FPoolRunMark> &SavedMark
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer restored from the save: %d mark(s) kept"), RunMarks.Num());
     if (Dropped > 0)
     {
-        // A dropped home mark's piece won't be put back to its home state at run end.
         UE_LOG(LogTemp, Warning, TEXT("[Pool] Run layer restore: %d saved mark(s) dropped (their gear is no longer in the store)"), Dropped);
     }
     return RunMarks.Num();
@@ -176,7 +160,7 @@ bool UPoolSubsystem::TakeOnRun(const FGuid &GearID)
     Mark.bOnRun = true;
     if (const FWeaponInventoryEntry *Weapon = FindWeaponInPool(GearID))
     {
-        Mark.HomeAttached = Weapon->AttachedItem; // B-098 (Q-098): a weapon's spells are deleted, so none are marked
+        Mark.HomeAttached = Weapon->AttachedItem;  // Q-098
     }
     else if (const FRingInventoryEntry *Adapter = FindRingInPool(GearID))
     {
@@ -206,7 +190,6 @@ int32 UPoolSubsystem::TakeHomeGearOnRun(const TSet<FName> &WearerKeys)
             return;
         }
         WornIDs.Add(ID);
-        // The evolution on a worn piece goes along with it (its owned entry keeps the durability).
         if (Attached.IsEvolution() && Attached.Evolution.InstanceID.IsValid())
         {
             WornIDs.Add(Attached.Evolution.InstanceID);
@@ -222,7 +205,7 @@ int32 UPoolSubsystem::TakeHomeGearOnRun(const TSet<FName> &WearerKeys)
     }
     for (const FEvolutionInventoryEntry &Entry : OwnedEvolutions)
     {
-        if (IsWorn(Entry.InstanceID)) // an evolution worn in a primary slot
+        if (IsWorn(Entry.InstanceID))
         {
             WornIDs.Add(Entry.InstanceID);
         }
@@ -268,20 +251,17 @@ bool UPoolSubsystem::IsOnRun(const FGuid &GearID) const
 FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunSockets, const TSet<FGuid> &KeepAsHubGear)
 {
     FPoolRunEndResult Result;
-    PutBackRunStartSkills(); // B-523 (D-224): the hub lists come back on every ending
+    PutBackRunStartSkills();  // D-224
     if (!bRunLayerActive)
     {
         return Result;
     }
-    // Closed before any change is heard: a listener that pushes a piece back mid-way finds no open layer to mark it in.
     const TMap<FGuid, FPoolRunMark> Marks = MoveTemp(RunMarks);
     RunMarks.Reset();
-    RunStartItems.Reset(); // B-439b
-    RunStartWornGear.Reset(); // B-508: CloseRun takes its copy first
+    RunStartItems.Reset();
+    RunStartWornGear.Reset();
     bRunLayerActive = false;
 
-    // B-509: a kept piece keeps the found evolution in its socket, as does a home piece keeping the run's sockets on
-    // an ending that keeps found gear (CloseRun passes a non-empty KeepAsHubGear only for a Kept ending).
     TSet<FGuid> Keep;
     for (const TPair<FGuid, FPoolRunMark> &Pair : Marks)
     {
@@ -302,7 +282,6 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
             Keep.Add(Socketed);
         }
     }
-    // A home socket keeps the run's item unless it is a found evolution that leaves (a run out of wipes).
     const auto KeepsRunSocket = [bKeepRunSockets, &Marks, &Keep](const FRuntimeAttachedItem &Now)
     {
         const FGuid Socketed = SocketedEvolutionID(Now);
@@ -316,12 +295,11 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
         const FPoolRunMark &Mark = Pair.Value;
         if (Mark.bRunOnly)
         {
-            // A piece sold or dismantled during the run is no longer here: its tier was remembered at the removal.
             const bool bFound = FindWeaponInPool(ID) || FindRingInPool(ID) || FindEvolutionInPool(ID);
             if (bFound)
             {
                 Result.Remembered += bKeepUpgrades && RememberRunOnlyTier(ID) ? 1 : 0;
-                if (Keep.Contains(ID)) // B-509 (D-221): worn at an extract or a boss win: hub gear
+                if (Keep.Contains(ID))  // D-221
                 {
                     HubGear.Add(ID);
                     ++Result.KeptAsHubGear;
@@ -332,10 +310,9 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
             }
             continue;
         }
-        // A home piece: copies, since each update can move the arrays the pointers point into.
         if (const FWeaponInventoryEntry *Weapon = FindWeaponInPool(ID))
         {
-            // B-098 (Q-098): only the attachment goes home; a weapon's spells are not tracked (deleted).
+            // Q-098
             const FRuntimeAttachedItem After = KeepsRunSocket(Weapon->AttachedItem) ? KeptRunAttachment(Weapon->AttachedItem, Mark.HomeAttached) : Mark.HomeAttached;
             if (RunLayerAttachmentDiffers(Weapon->AttachedItem, After))
             {
@@ -347,7 +324,7 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
         }
         else if (const FRingInventoryEntry *Adapter = FindRingInPool(ID))
         {
-            const bool bKeepsSocket = KeepsRunSocket(Adapter->AttachedItem); // B-509: its spells ride with its socket
+            const bool bKeepsSocket = KeepsRunSocket(Adapter->AttachedItem);
             const FRuntimeAttachedItem After = bKeepsSocket ? KeptRunAttachment(Adapter->AttachedItem, Mark.HomeAttached) : Mark.HomeAttached;
             const TArray<USpellData *> &Spells = bKeepsSocket ? Adapter->AssignedSpells : Mark.HomeSpells;
             if (RunLayerAttachmentDiffers(Adapter->AttachedItem, After) || Adapter->AssignedSpells != Spells)
@@ -369,8 +346,7 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
                 ++Result.Restored;
             }
         }
-        // A home piece on the run can't be sold or dismantled (UEconomyService refuses, Q-314b); one removed another
-        // way stays gone.
+        // Q-314b
     }
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer closed (%s): %d home piece(s) changed, %d run-only piece(s) dropped, %d kept as hub gear, %d tier(s) remembered"),
            bKeepRunSockets ? TEXT("the run's sockets stay") : TEXT("home states back"), Result.Restored, Result.Dropped,
@@ -401,9 +377,7 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
     const bool bKept = Ending == EPoolRunEnding::Kept;
     if (Ending != EPoolRunEnding::Quit)
     {
-        // B-509: the run's sockets stay, so an item a home socket held at the start and gave up in the run is the
-        // player's own, not a find. shortcut: an item swapped out (destroyed, CL-28b) also counts, so one find of that
-        // item can stay; count destroyed items if that ever matters.
+        // shortcut: an item swapped out (destroyed, CL-28b) also counts, so one find of that item can stay; count destroyed items if that ever matters.
         for (const TPair<FGuid, FPoolRunMark> &Pair : RunMarks)
         {
             const FRuntimeAttachedItem &Home = Pair.Value.HomeAttached;
@@ -412,27 +386,27 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
             const FRuntimeAttachedItem *Now = Weapon ? &Weapon->AttachedItem : Adapter ? &Adapter->AttachedItem : nullptr;
             if (Now && (Home.IsCrystal() || Home.IsAugmentStone()) && !(*Now == Home))
             {
-                ++RunStartItems.FindOrAdd(StatStone::Normalize(Home.Crystal.Id)); // CountHeldItems' keys
+                ++RunStartItems.FindOrAdd(StatStone::Normalize(Home.Crystal.Id));
             }
         }
     }
-    // D-250: a kept run's finds stay where they are, carried. StoreRunFoundItems (B-238b: to home storage) is
+    // D-250
     // OBSOLETE and no longer called.
     if (!bKept)
     {
-        TakeRunFoundItems(); // B-439b (Q-439 point 2, D-176) and B-451 (D-189): a quit or a lost run loses its finds
+        TakeRunFoundItems();  // Q-439, D-176, D-189
     }
     const TMap<FName, FWornGear> RunStart = MoveTemp(RunStartWornGear);
     if (!bKept)
     {
-        // B-510 (D-219): before anything goes back, so it is what the party wears at the end (a closed game: as saved).
+        // D-219
         for (const TPair<FName, FWornGear> &Start : RunStart)
         {
             ApplyLostRunTierDrop(Start.Key);
         }
     }
-    SettleRunSkills(Ending); // B-525: while the records are still what the party wears at the end
-    // B-509 (D-219, D-221): every ending but a quit keeps the run's sockets; only a kept ending keeps worn found gear.
+    SettleRunSkills(Ending);
+    // D-219, D-221
     TSet<FGuid> WornNow;
     if (bKept)
     {
@@ -441,13 +415,12 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
             WornNow.Append(Record.Value.GetPieceIDs());
         }
     }
-    // B-451: a lost or quit run keeps no upgrade levels.
     EndRunLayer(/*bKeepUpgrades=*/bKept, /*bKeepRunSockets=*/Ending != EPoolRunEnding::Quit, WornNow);
     if (Ending != EPoolRunEnding::Quit)
     {
         return;
     }
-    // D-219: a quit's progress doesn't count, so each record goes back to how the run found it (pick included).
+    // D-219
     int32 PutBack = 0;
     for (const TPair<FName, FWornGear> &Start : RunStart)
     {
@@ -477,8 +450,7 @@ int32 UPoolSubsystem::SettleRunSkills(EPoolRunEnding Ending)
         {
             continue;
         }
-        // Slotted: a pick in a slot of a worn entry (B-517), of a skill in the run list. Innate, Broken Darkness and
-        // evolution spells in their own places are not gear picks; one also picked into a gear slot is (Q-525).
+        // Q-525
         TSet<const UObject *> Slotted;
         for (const FLoadoutSlot &Slot : Worn->Equipment)
         {
@@ -515,7 +487,6 @@ int32 UPoolSubsystem::ApplyLostRunTierDrop(FName CharacterKey)
     int32 Dropped = 0;
     for (const FGuid &ID : Worn->GetPieceIDs())
     {
-        // Copies, as EndRunLayer: each update broadcasts, and a listener may move the arrays.
         if (const FWeaponInventoryEntry *Weapon = FindWeaponInPool(ID))
         {
             FWeaponInventoryEntry Lowered = *Weapon;
@@ -583,10 +554,9 @@ int32 UPoolSubsystem::TakeRunFoundItems()
     {
         return 0;
     }
-    // shortcut: counted for the whole party, so which pouch loses a found item is by pouch order, not by who found
-    // it; keep a count per pouch if that ever matters.
+    // shortcut: counted for the whole party, so which pouch loses a found item is by pouch order, not by who found it; keep a count per pouch if that ever matters.
     TArray<FName> PouchKeys;
-    Pouches.GetKeys(PouchKeys); // a copy: TakeCarried's broadcast reaches listeners
+    Pouches.GetKeys(PouchKeys);
     int32 Taken = 0;
     bool bStorageChanged = false;
     for (const TPair<FCrystalId, int32> &Held : CountHeldItems())
@@ -619,11 +589,9 @@ int32 UPoolSubsystem::StoreRunFoundItems()
     {
         return 0;
     }
-    // shortcut: counted for the whole party, as TakeRunFoundItems; a find that already went to storage (a full pouch)
-    // still counts, so an item carried from before the run may go to storage in its place (never lost). Keep a count
-    // per place if that ever matters.
+    // shortcut: counted for the whole party, as TakeRunFoundItems; a find that already went to storage (a full pouch) still counts, so an item carried from before the run may go to storage in its place (never lost).
     TArray<FName> PouchKeys;
-    Pouches.GetKeys(PouchKeys); // a copy: MoveToStorage's broadcast reaches listeners
+    Pouches.GetKeys(PouchKeys);
     int32 Moved = 0;
     for (const TPair<FCrystalId, int32> &Held : CountHeldItems())
     {
@@ -700,7 +668,7 @@ void UPoolSubsystem::NoteRunGearRemoved(const FGuid &GearID)
     {
         return;
     }
-    // Q-314c: a run-only piece sold or dismantled before run end still counts as reached.
+    // Q-314c
     if (Mark->bRunOnly)
     {
         RememberRunOnlyTier(GearID);
@@ -757,7 +725,6 @@ FString UPoolSubsystem::GetRunLayerString() const
             Out += FString::Printf(TEXT("\n  run-only: %s %s (dropped at run end)"), *NameOf(Pair.Key), *Pair.Key.ToString());
         }
     }
-    // B-439b: what a quit would take back now.
     for (const TPair<FCrystalId, int32> &Held : CountHeldItems())
     {
         const int32 Found = bRunLayerActive ? Held.Value - RunStartItems.FindRef(Held.Key) : 0;
@@ -771,7 +738,7 @@ FString UPoolSubsystem::GetRunLayerString() const
         Out += FString::Printf(TEXT("\n  remembered: %s at %s"), *FPaths::GetBaseFilename(Remembered.Key.ToString()),
                                *TierHelpers::GetTierName(Remembered.Value));
     }
-    for (const TPair<FName, FWornGear> &Start : RunStartWornGear) // B-508
+    for (const TPair<FName, FWornGear> &Start : RunStartWornGear)
     {
         Out += FString::Printf(TEXT("\n  run start: %s wore %d piece(s) (put back if the run is quit)"),
                                *FPaths::GetBaseFilename(Start.Key.ToString()), Start.Value.GetPieceIDs().Num());
@@ -798,4 +765,4 @@ namespace
                 UE_LOG(LogTemp, Log, TEXT("%s"), *Pool->GetRunLayerString());
             }));
 }
-#endif // !UE_BUILD_SHIPPING
+#endif

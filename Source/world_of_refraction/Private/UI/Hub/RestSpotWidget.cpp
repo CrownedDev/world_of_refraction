@@ -1,4 +1,3 @@
-// RestSpotWidget.cpp
 
 #include "UI/Hub/RestSpotWidget.h"
 #include "GameFramework/PlayerState.h"
@@ -105,17 +104,16 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		Overlay->SetContent(Box);
 
 		RestSpotStyle::AddText(WidgetTree, Box)->SetText(LOCTEXT("Rested", "The party is restored."));
-		ServiceText = RestSpotStyle::AddText(WidgetTree, Box); // B-502
+		ServiceText = RestSpotStyle::AddText(WidgetTree, Box);
 		PayoutText = RestSpotStyle::AddText(WidgetTree, Box);
 		UButton *LevelUpButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("LevelUp", "Level up"));
-		LevelUpButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleLevelUpClicked); // B-363
-		// Merge B-363 + B-187e: a client's level drop reads its own (empty) run, so it would only say "No run".
+		LevelUpButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleLevelUpClicked);
 		// TODO: a server RPC so a client places its own pillar levels at the host's rest spot.
 		const bool bMenuOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
 		LevelUpButton->SetVisibility(bMenuOnClient ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 		RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Inventory", "Inventory"))
 			->OnClicked.AddDynamic(this, &URestSpotWidget::HandleInventoryClicked);
-		// B-502 (D-214): a vendor rest point's shop (Refresh names it: the anvil's Blacksmith, the ritual tree's Spiritualist).
+		// D-214
 		ServiceButton = RestSpotStyle::AddButton(WidgetTree, Box, FText::GetEmpty());
 		ServiceButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleServiceClicked);
 		ReviveButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Revive", "Revive"));
@@ -130,7 +128,7 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		HandOverButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleHandOverClicked);
 		InviteButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Invite", "Invite"));
 		InviteButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleInviteClicked);
-		LeaveButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Extract", "Extract")); // D-186
+		LeaveButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Extract", "Extract"));  // D-186
 		LeaveButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleLeaveClicked);
 		ConfirmText = RestSpotStyle::AddText(WidgetTree, Box);
 		ConfirmButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("ConfirmLeave", "Leave"));
@@ -147,7 +145,6 @@ void URestSpotWidget::NativeConstruct()
 	{
 		GameState->OnReviveVoteChanged.AddUniqueDynamic(this, &URestSpotWidget::HandleReviveVoteChanged);
 	}
-	// B-502: the host's menu belongs to the spot the run just noted; a client has no run, so it takes the spot it stands at.
 	const bool bOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
 	Spot = bOnClient ? Cast<ATrialRestSpot>(ATrialMapFeature::FindNearestInRange(GetOwningPlayerPawn())) : WoRRestSpot::FindRestingSpot(GetWorld());
 	Refresh();
@@ -181,29 +178,29 @@ void URestSpotWidget::Refresh()
 {
 	const UGameInstance *GI = GetGameInstance();
 	const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	// B-187d / B-187e: on a client the run lives on the host: no earnings here; Leave leaves the session (Q-187e).
+	// Q-187e
 	const bool bOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
-	// B-448 (D-186): a host extracts only where a beaten foe left the rest spot; elsewhere no Extract, no payout line.
+	// D-186
 	const bool bCanLeave = bOnClient || WoRRestSpot::CanExtractHere(GetWorld());
 	if (!bCanLeave)
 	{
 		bConfirmingLeave = false;
 	}
-	// B-502 (D-214): the rest point's service.
+	// D-214
 	const ATrialRestSpot *Here = Spot.Get();
 	const ERestService Service = Here ? Here->GetService() : ERestService::None;
 	if (ServiceText)
 	{
 		const FText Line = Service != ERestService::PillarShrine ? FText::GetEmpty()
 						   : WoRRestSpot::FindAwakeShrine(GetWorld()) != Here ? LOCTEXT("ShrineQuiet", "The shrine is quiet this run.")
-						   : bOnClient ? LOCTEXT("ShrineAwakeGuest", "The shrine answers this run. Only the host can buy points for now.") // Level up is the host's
+						   : bOnClient ? LOCTEXT("ShrineAwakeGuest", "The shrine answers this run. Only the host can buy points for now.")
 									   : LOCTEXT("ShrineAwake", "The shrine answers this run: buy pillar points under Level up.");
 		ServiceText->SetText(Line);
 		ServiceText->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	}
 	if (ServiceButton)
 	{
-		// An anvil's Blacksmith, a ritual tree's Spiritualist: the row carries the vendor's own name (D-178).
+		// D-178
 		EMerchantType Vendor = EMerchantType::Blacksmith;
 		const bool bIsVendor = WoRRestSpot::GetServiceVendor(Service, Vendor);
 		ServiceButton->SetVisibility(bIsVendor ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -240,7 +237,6 @@ void URestSpotWidget::Refresh()
 	}
 	if (HandOverButton)
 	{
-		// B-234c: only a host with another player can hand over.
 		const UWoRHostHandOverSubsystem *HandOver = GI ? GI->GetSubsystem<UWoRHostHandOverSubsystem>() : nullptr;
 		const UWorld *World = GetWorld();
 		const bool bCanHandOver = HandOver && World && WoRHostSuccession::CanHandOverFrom(World->GetNetMode(), HandOver->GetKnownOrder().Num());
@@ -248,14 +244,11 @@ void URestSpotWidget::Refresh()
 	}
 	if (InviteButton)
 	{
-		// B-233b: the host (or a solo player, who can host from the invite screen) invites; a client can't.
 		const UWorld *World = GetWorld();
 		InviteButton->SetVisibility(World && World->GetNetMode() != NM_Client ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	}
-	// B-187b: only at a mini-boss's rest spot that can still be revived.
-	// B-187e: a client shows what the host said (SetHostRevive).
 	const bool bCanRevive = bOnClient ? bHostCanRevive : WoRRestSpot::CanReviveHere(GetWorld());
-	// B-187e (Q-187e changed): while a vote runs, Revive gives way to the vote's line and this player's answers.
+	// Q-187e
 	const AWoRGameState *GameState = GetWorld() ? GetWorld()->GetGameState<AWoRGameState>() : nullptr;
 	const FReviveVote *Vote = GameState ? &GameState->GetReviveVote() : nullptr;
 	const APlayerState *Me = GetOwningPlayer() ? GetOwningPlayer()->PlayerState.Get() : nullptr;
@@ -284,7 +277,7 @@ void URestSpotWidget::Refresh()
 	const int32 RevivalNumber = bOnClient ? HostRevivalNumber : WoRRestSpot::GetNextRevivalNumber(GetWorld());
 	if (ReviveLabel && bCanRevive)
 	{
-		// B-589 (Q-450 = B): the opponent's name, never its rank (D-187).
+		// Q-450, D-187
 		const FText Opponent = bOnClient ? HostOpponentName : WoRRestSpot::GetReviveOpponentName(GetWorld());
 		ReviveLabel->SetText(WoRRestSpot::MakeReviveRowText(Opponent, RevivalNumber));
 	}
@@ -300,8 +293,7 @@ void URestSpotWidget::SetHostRevive(bool bCanRevive, int32 RevivalNumber, const 
 
 void URestSpotWidget::HandleReviveClicked()
 {
-	// B-187e (Q-187e changed by Crown, 2026-11-08): Revive starts a vote of every player outside battle (solo: it
-	// revives at once). A client asks the host (ServerReviveMiniBoss checks reach and fights); the host starts it here.
+	// Q-187e
 	UWorld *World = GetWorld();
 	APlayerController *PC = GetOwningPlayer();
 	AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
@@ -318,12 +310,12 @@ void URestSpotWidget::HandleReviveClicked()
 	if (!GameState || !Player)
 	{
 		CloseMenu();
-		WoRRestSpot::ReviveMiniBoss(World); // no game state (a test level): as before
+		WoRRestSpot::ReviveMiniBoss(World);
 		return;
 	}
 	if (GameState->StartReviveVote(Player) == EReviveVoteResult::Passed)
 	{
-		CloseMenu(); // solo, or nobody else outside battle: the level reloads (after the fight, if one runs: Q-187e2)
+		CloseMenu();
 		return;
 	}
 	Refresh();
@@ -377,13 +369,13 @@ void URestSpotWidget::HandleLevelUpClicked()
 {
 	APlayerController *PC = GetOwningPlayer();
 	CloseMenu();
-	ULevelDropWidget::Open(PC); // B-363 (D-156): place pillar points here (B-447: bought from the trial NPC)
+	ULevelDropWidget::Open(PC);  // D-156
 }
 
 void URestSpotWidget::HandleInventoryClicked()
 {
 	APlayerController *PC = GetOwningPlayer();
-	WoRRestSpot::StepAway(GetWorld()); // review: the rest spot's levelling ends with its menu
+	WoRRestSpot::StepAway(GetWorld());
 	CloseMenu();
 	UInventoryWidget::Open(PC);
 }
@@ -393,15 +385,14 @@ void URestSpotWidget::HandleServiceClicked()
 	APlayerController *PC = GetOwningPlayer();
 	const ATrialRestSpot *Here = Spot.Get();
 	UGameInstance *GI = GetGameInstance();
-	WoRRestSpot::StepAway(GetWorld()); // as the inventory: the rest spot's levelling ends with its menu
+	WoRRestSpot::StepAway(GetWorld());
 	CloseMenu();
 	EMerchantType Vendor = EMerchantType::Blacksmith;
 	if (!PC || !Here || !WoRRestSpot::GetServiceVendor(Here->GetService(), Vendor))
 	{
 		return;
 	}
-	// With a stock set, the same way in as any vendor on the map (a trial rolls its part of the list, ER-18);
-	// with none, the vendor screen alone: it still buys what the party sells.
+	// ER-18
 	UMerchantShopSubsystem *Shop = GI ? GI->GetSubsystem<UMerchantShopSubsystem>() : nullptr;
 	if (UMerchantData *Stock = Here->GetServiceMerchant(); Stock && Shop)
 	{
@@ -424,7 +415,7 @@ void URestSpotWidget::HandleConfirmLeaveClicked()
 	UWorld *World = GetWorld();
 	APlayerController *PC = GetOwningPlayer();
 	CloseMenu();
-	// B-187e (Q-187e): a client leaves the session, not the host's run (Monster Hunter: one hunter abandons alone).
+	// Q-187e
 	if (World && World->GetNetMode() == NM_Client && PC)
 	{
 		UE_LOG(LogWoR, Log, TEXT("[RestSpot] A client leaves the session from the rest menu"));
@@ -441,7 +432,6 @@ void URestSpotWidget::HandleHandOverClicked()
 	UWoRHostHandOverSubsystem *HandOver = GI ? GI->GetSubsystem<UWoRHostHandOverSubsystem>() : nullptr;
 	APlayerController *PC = GetOwningPlayer();
 	CloseMenu();
-	// B-459a: ask first ("Hand over host?"); straight away only where that screen can't open (no root layout).
 	if (!UHandOverConfirmWidget::Open(PC) && HandOver)
 	{
 		HandOver->BeginPlannedHandOver(World);
@@ -451,8 +441,7 @@ void URestSpotWidget::HandleHandOverClicked()
 void URestSpotWidget::HandleInviteClicked()
 {
 	APlayerController *PC = GetOwningPlayer();
-	CloseMenu(); // not StepAway: the party stays at the rest spot while friends are seated
-	// B-459b: Play together; the old placeholder only where that screen can't open (no root layout).
+	CloseMenu();
 	if (!UInviteScreenWidget::Open(PC))
 	{
 		UInviteWidget::Open(PC);
@@ -461,7 +450,7 @@ void URestSpotWidget::HandleInviteClicked()
 
 void URestSpotWidget::HandleCloseClicked()
 {
-	WoRRestSpot::StepAway(GetWorld()); // review: closing the menu walks away from the rest spot
+	WoRRestSpot::StepAway(GetWorld());
 	CloseMenu();
 }
 

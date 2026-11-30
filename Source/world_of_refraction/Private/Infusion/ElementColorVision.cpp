@@ -1,5 +1,3 @@
-// ElementColorVision.cpp
-// B-294: see ElementColorVision.h.
 
 #include "Infusion/ElementColorVision.h"
 #include "Infusion/ElementColors.h"
@@ -8,18 +6,16 @@ namespace
 {
 	using FCvdMatrix = float[3][3];
 
-	// Machado 2009, severity 1.0 (the matrices colorspacious and DaltonLens use).
 	constexpr FCvdMatrix MACHADO_PROTAN = {{0.152286f, 1.052583f, -0.204868f}, {0.114503f, 0.786281f, 0.099216f}, {-0.003882f, -0.048116f, 1.051998f}};
 	constexpr FCvdMatrix MACHADO_DEUTAN = {{0.367322f, 0.860646f, -0.227968f}, {0.280085f, 0.672501f, 0.047413f}, {-0.011820f, 0.042940f, 0.968881f}};
 	constexpr FCvdMatrix MACHADO_TRITAN = {{1.255528f, -0.076749f, -0.178779f}, {-0.078411f, 0.930809f, 0.147602f}, {0.004733f, 0.691367f, 0.303900f}};
 
-	// D65 white; the sRGB -> XYZ matrix is in CvdToLab.
 	constexpr double D65_X = 0.95047;
 	constexpr double D65_Y = 1.0;
 	constexpr double D65_Z = 1.08883;
 	constexpr double LAB_EPSILON = 216.0 / 24389.0;
 	constexpr double LAB_KAPPA = 24389.0 / 27.0;
-	constexpr double CIEDE_25_POW_7 = 6103515625.0; // 25^7
+	constexpr double CIEDE_25_POW_7 = 6103515625.0;
 	constexpr int32 PALETTE_PAIRS_SHOWN = 6;
 
 	struct FCvdLab

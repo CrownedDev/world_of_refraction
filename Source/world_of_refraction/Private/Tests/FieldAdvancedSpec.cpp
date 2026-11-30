@@ -1,7 +1,3 @@
-// FieldAdvancedSpec.cpp
-// B-214e (Design/FieldAbilities.md): the advanced moves. Costs and cooldowns, Regroup refused in a fight, Teleport for
-// Void only, each move's movement in an empty world (teleport, phase step, mark then recall, super launch, regroup to
-// the other party member), its EP paid once it happened and its cooldown.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -34,7 +30,6 @@ BEGIN_DEFINE_SPEC(FFieldAdvancedSpec, "WoR.Field.Advanced",
 	UCharacterDataComponent *CharComp = nullptr;
 	UFieldMovementComponent *Field = nullptr;
 
-	/** A Caster of Element at Location with START_EP and its field movement. */
 	ACharacter *SpawnFieldPawn(ESpellElement Element, const FVector &Location, UCharacterDataComponent *&OutCharComp)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -51,13 +46,12 @@ BEGIN_DEFINE_SPEC(FFieldAdvancedSpec, "WoR.Field.Advanced",
 		OutCharComp->RegisterComponent();
 		OutCharComp->MaxEP = FieldAdvancedSpecValues::START_EP;
 		OutCharComp->CurrentEP = FieldAdvancedSpecValues::START_EP;
-		OutCharComp->PartyMemberId = FGuid::NewGuid(); // a party member's pawn (Regroup's target)
-		Spawned->GetCharacterMovement()->SetMovementMode(MOVE_Walking); // no controller: else MOVE_None ignores a launch
+		OutCharComp->PartyMemberId = FGuid::NewGuid();
+		Spawned->GetCharacterMovement()->SetMovementMode(MOVE_Walking);
 		FWoRTestWorld::AddComponent<UFieldMovementComponent>(Spawned);
 		return Spawned;
 	}
 
-	/** The test's pawn: Element, Type unlocked for it and picked. False when the pick is refused. */
 	bool SpawnWithSkill(ESpellElement Element, EFieldMovementType Type)
 	{
 		Pawn = SpawnFieldPawn(Element, FVector::ZeroVector, CharComp);
@@ -157,7 +151,6 @@ void FFieldAdvancedSpec::Define()
 				return;
 			}
 			TestTrue(TEXT("launched"), Field->ActivateFieldSkill() == EFieldSkillRefusal::None);
-			// Rising at once (no pending launch), so the glide can only start at the top.
 			TestEqual(TEXT("up"), static_cast<float>(Pawn->GetCharacterMovement()->Velocity.Z), FieldSkillRules::SUPER_LAUNCH_SPEED, FieldAdvancedSpecValues::TOLERANCE);
 			TestTrue(TEXT("in the air"), Pawn->GetCharacterMovement()->MovementMode == MOVE_Falling);
 			TestFalse(TEXT("not gliding yet"), Field->IsGliding());

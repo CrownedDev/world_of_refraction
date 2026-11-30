@@ -1,4 +1,3 @@
-// FormsScreenModel.cpp
 
 #include "UI/Hub/FormsScreenModel.h"
 
@@ -46,13 +45,12 @@ namespace FormsScreenBuild
 		return GameInstance ? GameInstance->GetSubsystem<UCharacterFormSubsystem>() : nullptr;
 	}
 
-	/** B-558: the screen's members (the loadout screen's list: the local player first), MemberIndex clamped. */
 	const FLoadoutScreenMember *GetMember(const TArray<FLoadoutScreenMember> &Members, int32 MemberIndex)
 	{
 		return Members.IsEmpty() ? nullptr : &Members[FMath::Clamp(MemberIndex, 0, Members.Num() - 1)];
 	}
 
-	/** B-558 (D-238): the party's recruit at MemberIndex (it wears its own spirit), or null (the player, anyone else). */
+	// D-238
 	FPartyMember *FindRecruit(UWorld *World, int32 MemberIndex)
 	{
 		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
@@ -78,12 +76,12 @@ FFormsScreenPage WoRFormsScreen::BuildPage(const UCharacterFormSubsystem &Forms,
 										   EPlayerBaseForm WornBody, TFunctionRef<bool(const UObject *)> Owns, TFunctionRef<bool(const UObject *)> Wears)
 {
 	FFormsScreenPage Page;
-	Page.Title = FText::Format(LOCTEXT("Title", "Body · {0}"), CharacterName); // D-241: was "Spirit of {0}"
+	Page.Title = FText::Format(LOCTEXT("Title", "Body · {0}"), CharacterName);  // D-241
 	const FText Base = WoRGameNames::GetBaseFormName(WornBody);
 	Page.WearingLine = Worn ? FText::Format(LOCTEXT("WearingForm", "Wearing: {0} (over {1})"), WoRGameNames::FormatBodyOf(Worn->FormName), Base)
 							: FText::Format(LOCTEXT("Wearing", "Wearing: {0}"), Base);
 
-	// D-234: your own bodies first (D-241: was spirits), Male Nobody then Female Nobody.
+	// D-234, D-241
 	for (const EPlayerBaseForm Body : {EPlayerBaseForm::Manny, EPlayerBaseForm::Quinn})
 	{
 		FFormsScreenRow &Own = Page.Rows.AddDefaulted_GetRef();
@@ -114,13 +112,13 @@ FFormsScreenPage WoRFormsScreen::BuildPage(const UCharacterFormSubsystem &Forms,
 			FFormsScreenPiece &Piece = Row.Pieces.AddDefaulted_GetRef();
 			Piece.bOwned = Owns(Reference.Asset);
 			Piece.bWorn = Wears(Reference.Asset);
-			Piece.bKnown = Row.bUnlocked || Piece.bOwned || Piece.bWorn; // the unlock reveals the whole loadout
+			Piece.bKnown = Row.bUnlocked || Piece.bOwned || Piece.bWorn;
 			Piece.Name = Piece.bKnown ? FormsScreenBuild::PieceName(Reference.Asset) : LOCTEXT("UnknownPiece", "?");
 			bAnyKnown |= Piece.bOwned || Piece.bWorn;
 		}
-		// Q-444: met once their meter has moved or you own one of their pieces.
+		// Q-444
 		Row.bMet = Row.bUnlocked || Row.Progress > 0.0f || bAnyKnown;
-		Row.Name = Row.bMet ? WoRGameNames::FormatBodyOf(Form->FormName) : LOCTEXT("Unmet", "???"); // D-241: "Body of Orthos"
+		Row.Name = Row.bMet ? WoRGameNames::FormatBodyOf(Form->FormName) : LOCTEXT("Unmet", "???");  // D-241
 		Row.Status = Row.bUnlocked ? LOCTEXT("Unlocked", "Unlocked. A wears it; its bound gear works while you do.")
 									: LOCTEXT("Locked", "Locked. Wear their pieces in fights you win to fill the meter.");
 		if (!Row.bMet)
@@ -147,7 +145,7 @@ FFormsScreenPage WoRFormsScreen::BuildPage(UWorld *World, int32 MemberIndex)
 		Page.Title = LOCTEXT("NoForms", "Body");
 		return Page;
 	}
-	const FLoadoutScreenMember *Player = FormsScreenBuild::GetMember(Members, MemberIndex); // B-558: the member shown
+	const FLoadoutScreenMember *Player = FormsScreenBuild::GetMember(Members, MemberIndex);
 	UInventoryComponent *Inventory = Player ? WoRGive::FindMemberInventory(World, Player->Key) : nullptr;
 	TArray<FCharacterFormPiece> Equipped;
 	if (Inventory && Inventory->GetOwner())
@@ -168,7 +166,6 @@ FFormsScreenPage WoRFormsScreen::BuildPage(UWorld *World, int32 MemberIndex)
 		{
 			return Inventory->OwnsRingAsset(Ring);
 		}
-		// HasAbility / HasSpell take a non-const pointer but only compare it.
 		if (const UAbilityData *Ability = Cast<UAbilityData>(Asset))
 		{
 			return Inventory->Abilities.HasAbility(const_cast<UAbilityData *>(Ability));
@@ -188,7 +185,7 @@ FFormsScreenPage WoRFormsScreen::BuildPage(UWorld *World, int32 MemberIndex)
 	{
 		return BuildPage(*Forms, Name, Recruit->SpiritForm.IsNone() ? nullptr : Forms->FindFormByName(Recruit->SpiritForm), Recruit->SpiritBody, Owns, Wears);
 	}
-	if (MemberIndex > 0 && Player && Player != &Members[0]) // neither the player nor a Spirit (an older Lord, a co-op player)
+	if (MemberIndex > 0 && Player && Player != &Members[0])
 	{
 		FFormsScreenPage Page = BuildPage(*Forms, Name, nullptr, EPlayerBaseForm::Manny, Owns, Wears);
 		Page.WearingLine = LOCTEXT("NotRecruit", "Only you and the Spirits change body here.");
@@ -212,7 +209,7 @@ FText WoRFormsScreen::Wear(UWorld *World, const FFormsScreenRow &Row, int32 Memb
 	{
 		return LOCTEXT("WearUnmet", "You haven't met them yet.");
 	}
-	// B-558 (D-238): a recruit wears its spirit on its party member, by the player's unlocks and the same rules.
+	// D-238
 	if (MemberIndex > 0)
 	{
 		// TODO: co-op (D-103): the party lives on the host and isn't replicated; a guest asks the host first.
@@ -243,7 +240,7 @@ FText WoRFormsScreen::Wear(UWorld *World, const FFormsScreenRow &Row, int32 Memb
 FText WoRFormsScreen::SwitchBaseBody(UWorld *World, int32 MemberIndex)
 {
 	UCharacterFormSubsystem *Forms = FormsScreenBuild::GetForms(World);
-	if (MemberIndex > 0) // B-558: a recruit's body is its own spirit row (Male / Female Nobody), worn like one
+	if (MemberIndex > 0)
 	{
 		const FPartyMember *Recruit = FormsScreenBuild::FindRecruit(World, MemberIndex);
 		FFormsScreenRow Other;

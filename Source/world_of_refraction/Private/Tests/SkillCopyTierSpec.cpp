@@ -1,8 +1,4 @@
-// SkillCopyTierSpec.cpp
-// B-526 (D-224 question 12, skills track S3d): a skill's own-tier power reads the user's learned copy's tier, so a copy
-// dropped by a lost run (B-525) hits softer: a C copy dropped to F goes from C's tier power to F's. A skill the user
-// doesn't own (an enemy's) reads its asset's tier. The code is B-519 part 5 (UActionExecutor::ResolveActionTier); no
-// weapon channel here, so the tier gap is x1.0 and the ratio is the tier power's.
+// D-224
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,9 +12,9 @@
 
 namespace
 {
-	constexpr int32 COPY_TIER_BASE_DAMAGE = 1000; // large, so rounding stays inside the tolerance
+	constexpr int32 COPY_TIER_BASE_DAMAGE = 1000;
 	constexpr EItemTier COPY_TIER_ASSET = EItemTier::C_Tier;
-	constexpr EItemTier COPY_TIER_DROPPED = EItemTier::F_Tier; // C less 3, never below F
+	constexpr EItemTier COPY_TIER_DROPPED = EItemTier::F_Tier;
 	constexpr float COPY_TIER_RATIO_TOLERANCE = 0.01f;
 }
 
@@ -69,11 +65,11 @@ void FSkillCopyTierSpec::Define()
 		Action.ActionType = EActionType::Spell;
 		Action.SpellData = Spell;
 
-		const int32 Unowned = DamageOf(Action); // the asset's tier, as an enemy's
+		const int32 Unowned = DamageOf(Action);
 		if (!TestTrue(TEXT("learned"), Inventory->LearnSpell(Spell))) return;
 		const int32 AtC = DamageOf(Action);
 		TestEqual(TEXT("a fresh copy is at the asset's tier"), AtC, Unowned);
-		Inventory->Spells.LearnedSpells[0].Tier = COPY_TIER_DROPPED; // what a lost run leaves (B-525)
+		Inventory->Spells.LearnedSpells[0].Tier = COPY_TIER_DROPPED;
 		const int32 AtF = DamageOf(Action);
 		TestTrue(TEXT("the dropped copy hits softer"), AtF < AtC);
 		TestEqual(TEXT("by the tier power, F over C"), static_cast<float>(AtF) / AtC, ExpectedDropRatio(), COPY_TIER_RATIO_TOLERANCE);
@@ -98,4 +94,4 @@ void FSkillCopyTierSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

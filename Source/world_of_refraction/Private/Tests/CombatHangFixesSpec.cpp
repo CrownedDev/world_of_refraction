@@ -1,7 +1,4 @@
-// CombatHangFixesSpec.cpp
-// Regression tests for the Arc A combat-hang fixes (B-001), driven through a real
-// ACombatOrchestrator on bare 1v1 combatants: a stunned actor's turn (D-001 rule), full
-// release on a normal win, and no stranded turn after a failed validation.
+// D-001
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,12 +19,9 @@ namespace
 	constexpr int32 ONE_TURN = 1;
 	constexpr int32 TEST_BUFF_TURNS = 3;
 	constexpr float TEST_BUFF_PERCENT = 10.0f;
-	/** Fraction of the bar to fill — well short of a cap, so nothing triggers. */
 	constexpr float PARTIAL_BAR_FRACTION = 0.25f;
-	/** Enough frames for a next-tick timer to fire. */
 	constexpr int32 SETTLE_FRAMES = 3;
 	constexpr float TEST_AUTO_ADVANCE_DELAY = 0.05f;
-	/** Test-world ticks are 0.01s, so this spans the auto-advance delay with margin. */
 	constexpr int32 AUTO_ADVANCE_FRAMES = 10;
 }
 
@@ -41,8 +35,6 @@ BEGIN_DEFINE_SPEC(FCombatHangFixesSpec, "WoR.Combat.HangFixes",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Equal stats: the tie-break gives the local party (Hero) turn 1. False if setup failed —
-	 *  the failure is already recorded, so the caller just returns instead of crashing. */
 	bool StartDuel(bool bHeroIsAI = false)
 	{
 		if (!Orchestrator || !EffectManager || !BuildupManager || !TurnManager)
@@ -61,7 +53,6 @@ BEGIN_DEFINE_SPEC(FCombatHangFixesSpec, "WoR.Combat.HangFixes",
 
 	static FAction MakeInvalidAction(AActor *Target)
 	{
-		// An ability with no skill asset — what a mis-picked AI or menu slot submits.
 		FAction Action;
 		Action.ActionType = EActionType::Ability;
 		Action.Targets.Add(Target);
@@ -96,7 +87,7 @@ void FCombatHangFixesSpec::Define()
 		TestWorld.Reset();
 	});
 
-	// D-001 (B): stunned = may still Attack or Defend, so the turn is NOT auto-passed (B-061).
+	// D-001
 	It("asks a stunned actor to act and only lets it Attack or Defend", [this]()
 	{
 		if (!StartDuel())
@@ -105,7 +96,6 @@ void FCombatHangFixesSpec::Define()
 		}
 		TestTrue(TEXT("Turn 1 is Hero's"), Orchestrator->GetCurrentActor() == Hero);
 
-		// Same shape as the bar-cap / on-crit stun: one turn, ticked at end of own turn.
 		EffectManager->ApplyEffect(Foe, FActiveSkillEffect::CreateBuff(TEXT("Stun"), TEST_STUN_EFFECT_ID, ESkillEffectType::Stun, 0.0f, ONE_TURN), Hero);
 		TestTrue(TEXT("Foe stunned"), EffectManager->IsStunned(Foe));
 
@@ -128,7 +118,7 @@ void FCombatHangFixesSpec::Define()
 
 		Orchestrator->OnActionCompleted();
 		TestTrue(TEXT("Turn 3 is back to Hero"), Orchestrator->GetCurrentActor() == Hero);
-		// D-051 (B-225): Foe's turn counted the stun's one turn; it ends as Foe's next turn starts.
+		// D-051
 		Orchestrator->OnActionCompleted();
 		TestTrue(TEXT("Turn 4 is Foe's"), Orchestrator->GetCurrentActor() == Foe);
 		TestFalse(TEXT("Stun ended as Foe's next turn started"), EffectManager->IsStunned(Foe));
@@ -188,9 +178,6 @@ void FCombatHangFixesSpec::Define()
 
 	It("re-requests, without stranding the turn, when a player submits an invalid action", [this]()
 	{
-		// The debug auto-advance timer is armed only by RequestActionFromActor, so it is the
-		// observable proof of a re-request: the invalid submit clears the turn-1 timer, and
-		// only the re-request arms a new one.
 		if (!Orchestrator)
 		{
 			return;
@@ -213,4 +200,4 @@ void FCombatHangFixesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,6 +1,3 @@
-// TrialPoolLookSpec.cpp
-// B-565 (TrialPoolDesign stage 1, the look): what the kit card, the dropped line and the duplicate prompt say, and the
-// prompt's choice, headless. Unproven here: how the three look on screen (PIE sheet B-565, built unseen).
 
 #if WITH_DEV_AUTOMATION_TESTS
 

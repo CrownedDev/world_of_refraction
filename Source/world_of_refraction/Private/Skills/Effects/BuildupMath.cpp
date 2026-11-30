@@ -1,19 +1,15 @@
-// BuildupMath.cpp
 
 #include "Skills/Effects/BuildupMath.h"
 #include "Combat/CombatConstants.h"
 
 float WoRBuildupMath::GetTotalStatusResistance(const FBuildupMathInputs &Inputs)
 {
-	// Floor RESISTANCE_MIN: a net weakness amplifies buildup (up to 2x at -1). Ceiling
-	// RESISTANCE_MAX: above 1 would heal the bar.
 	const float Total = Inputs.GeneralStatusResistance + Inputs.HitTypeResistance + Inputs.StatusResistBonus;
 	return FMath::Clamp(Total, CombatConstants::RESISTANCE_MIN, CombatConstants::RESISTANCE_MAX);
 }
 
 float WoRBuildupMath::Compute(const FBuildupMathInputs &Inputs)
 {
-	// AddStatusBuildup's order: source multiplier, element-keyed multiplier, stack factor, resistance.
 	float Amount = Inputs.Amount;
 	Amount *= Inputs.SourceStatusMultiplier;
 	Amount *= Inputs.ElementStatusMultiplier;

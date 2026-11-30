@@ -1,4 +1,3 @@
-// ItemSlotUpgrade.cpp
 
 #include "Inventory/ItemSlotUpgrade.h"
 
@@ -60,7 +59,7 @@ FText ItemSlotUpgrade::GetRefusal(const UObject *Context, const UPoolSubsystem &
 	}
 	if (!WoRAuthority::HasAuthority(Wallet->GetOwner()))
 	{
-		// Q-239 (Crown): host-only in co-op; a guest's own purchase would need a server RPC.
+		// Q-239
 		return LOCTEXT("HostOnly", "Only the host can buy for now.");
 	}
 	if (!Wallet->CanAfford(GetCurrency(), GetPrice(Slots)))
@@ -86,7 +85,7 @@ bool ItemSlotUpgrade::TryBuy(const UObject *Context, UPoolSubsystem &Pool, FName
 	}
 	if (!Pool.AddItemSlot(CharacterKey))
 	{
-		Wallet->Add(GetCurrency(), Price); // can't happen after CanGrow; never keep the money for nothing
+		Wallet->Add(GetCurrency(), Price);
 		OutRefusal = LOCTEXT("AddFailed", "The slot could not be added.");
 		return false;
 	}

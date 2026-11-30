@@ -1,5 +1,3 @@
-// BreakCalculatorDebug.h
-// Debug utilities for crystal durability wear calculations
 
 #pragma once
 
@@ -18,7 +16,6 @@ class WORLD_OF_REFRACTION_API UBreakCalculatorDebug : public UBlueprintFunctionL
     GENERATED_BODY()
 
 public:
-    // ==================== DURABILITY WEAR (new model) ====================
 
     /** Log durability wear calculation for a crystal vs action */
     UFUNCTION(BlueprintCallable, Category = "Debug|Durability")
@@ -44,19 +41,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Debug|Durability")
     static FString GetWearResultString(const FDurabilityWearResult &Result);
 
-    // ==================== SUBSTAT-MODIFIED WEAR ====================
-
-    /**
-     * Print substat-modified wear table: rows F->S, for a fixed caster stat profile
-     * and a given action tier + infusion level. Mirrors the paper sanity-check —
-     * verify final wear and casts-to-break match expectations before wiring into
-     * the live path.
-     *
-     * Pass the four substat values as fractions ("0.20" = +20%). Reminder on
-     * efficiency: EfficiencyFrac = 1.0 - GetEffectiveEfficiencyMultiplier() (the
-     * COMPOSED multiplier — innate + equipment + EfficiencyStone + transients;
-     * matches what the live wear path feeds the calculator).
-     */
+    /** Print substat-modified wear table: rows F->S, for a fixed caster stat profile and a given action tier + infusion level. */
     UFUNCTION(BlueprintCallable, Category = "Debug|Durability")
     static void PrintWearTableWithSubstats(
         float SpellDamageFrac,

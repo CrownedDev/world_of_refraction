@@ -1,4 +1,3 @@
-// BattleTransitionData.cpp
 
 #include "Combat/Transition/BattleTransitionData.h"
 

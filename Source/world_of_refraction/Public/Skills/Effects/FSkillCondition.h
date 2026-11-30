@@ -1,7 +1,3 @@
-// FSkillCondition.h
-// One entry in a skill effect's condition group: a trigger + optional threshold,
-// combined with the previous entry via Combine (AND / OR). Evaluated against the
-// owner's or the target's side (Subject: Self / SelfTeam / Target / TargetTeam).
 
 #pragma once
 
@@ -42,18 +38,10 @@ struct WORLD_OF_REFRACTION_API FSkillCondition
     bool bUsesThreshold = false;
 };
 
-/** Owner-side subjects (Self / SelfTeam) — evaluated against the effect owner's side. */
 inline bool IsOwnerSide(ECondSubject S) { return S == ECondSubject::Self || S == ECondSubject::SelfTeam; }
 
-/** Target-side subjects (Target / TargetTeam) — evaluated against the owner's target's side. */
 inline bool IsTargetSide(ECondSubject S) { return S == ECondSubject::Target || S == ECondSubject::TargetTeam; }
 
-/** Shared AND/OR partition fold over a condition group. Participates(C) false skips a
- *  condition entirely (reproduces a `continue` — distinct from IsMet returning false, which
- *  still folds into the AND/OR sets). IsMet(C) is the per-condition predicate. Result:
- *  all participating AND-conditions met, AND (no participating OR-conditions, or >=1 met).
- *  Empty / all-skipped == true (unconditional). Each call site supplies its own predicates
- *  (source-state, action-result, defense-outcome). */
 inline bool EvaluateConditionGroup(
     const TArray<FSkillCondition> &Conditions,
     TFunctionRef<bool(const FSkillCondition &)> Participates,

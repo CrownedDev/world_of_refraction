@@ -1,8 +1,4 @@
-// FGearInstance.h
-// D-110 unified loadout, step 1 (B-301): one owned-gear instance for a weapon or an adapter (today's ring). Today's
-// FWeaponInventoryEntry and FRingInventoryEntry are field-for-field the same; this is that shape once, with the kind
-// stored. Converters go to and from both entries so the new model can be built beside the old one. Nothing reads it
-// yet (B-302 mirrors loadout slots onto it).
+// D-110
 
 #pragma once
 
@@ -59,15 +55,15 @@ struct WORLD_OF_REFRACTION_API FGearInstance
 	UPROPERTY(BlueprintReadOnly, Category = "Identity")
 	EItemQuality Quality = EItemQuality::F_Quality;
 
-	/** D-110 (A): the attachment lives on the item and travels with it; the slot only references the item. */
+	/** The attachment lives on the item and travels with it; the slot only references the item. (D-110) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gear")
 	FRuntimeAttachedItem AttachedItem;
 
-	/** B-351 (D-141): the stone socket, mirrored from the entry. */
+	/** The stone socket, mirrored from the entry. (D-141) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gear")
 	FRuntimeAttachedItem StoneSocket;
 
-	/** D-231 (B-532): mirrored from the entry (granted built; whether its own crystal may come out). */
+	/** Mirrored from the entry (granted built; whether its own crystal may come out). (D-231) */
 	UPROPERTY(BlueprintReadOnly, Category = "Gear")
 	bool bPrebuilt = false;
 
@@ -116,21 +112,17 @@ struct WORLD_OF_REFRACTION_API FGearInstance
 	bool IsAdapter() const { return Kind == EGearKind::Adapter; }
 	bool HasAttachment() const { return !AttachedItem.IsEmpty(); }
 
-	/** The asset as a weapon / an adapter, or null when it's the other kind. */
 	UWeaponData *GetWeapon() const;
 	URingData *GetAdapter() const;
 
-	/** One rule for both kinds (CL-24, D-110): the attachment's element, None when there is none or it is broken.
-	 *  (Today's weapon entry skips the broken check; this is the drift the unification ends.) */
+	// CL-24, D-110
 	ESpellElement GetElement() const;
 
 	static FGearInstance FromWeaponEntry(const FWeaponInventoryEntry &Entry);
 	static FGearInstance FromRingEntry(const FRingInventoryEntry &Entry);
 
-	/** Back to today's entries; the wrong kind gives an empty entry. */
 	FWeaponInventoryEntry ToWeaponEntry() const;
 	FRingInventoryEntry ToRingEntry() const;
 
-	/** Debug: kind, asset, ids, tier / quality, element and attachment, on one line. */
 	FString GetGearString() const;
 };

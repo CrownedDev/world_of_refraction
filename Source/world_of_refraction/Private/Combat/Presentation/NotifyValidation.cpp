@@ -1,5 +1,3 @@
-// NotifyValidation.cpp
-// B-368: see NotifyValidation.h.
 
 #include "Combat/Presentation/NotifyValidation.h"
 #include "Animation/AnimMontage.h"
@@ -14,7 +12,7 @@
 
 namespace
 {
-	constexpr float MIN_PLAY_RATE = FCombatCameraRules::MinPlayRate; // one source with B-370's camera window
+	constexpr float MIN_PLAY_RATE = FCombatCameraRules::MinPlayRate;
 	constexpr float RETURN_LEG_RATE = FCombatCameraRules::ReturnLegRate;
 }
 
@@ -51,7 +49,6 @@ namespace NotifyValidation
 		const float Rate = FMath::Max(MIN_PLAY_RATE, Skill.BaseAnimSpeed);
 		TArray<FNotifyMark> Marks;
 		float Offset = 0.0f;
-		// The ritual and skill legs play at the skill's rate, the return leg at 1.0 (as the runner plays them).
 		struct FLeg
 		{
 			const UAnimMontage *Montage;
@@ -94,11 +91,10 @@ namespace NotifyValidation
 				}
 				break;
 			case ECombatNotifyFamily::SFX:
-				break; // no SFX array yet (the runner logs and skips)
+				break;
 			}
 		}
 
-		// A skill whose hits are its casts' arrivals may carry no Impact notify at all.
 		if (ImpactOrder.IsEmpty() && Arrays.bHitsMayComeFromCasts)
 		{
 			return Problems;
@@ -183,11 +179,10 @@ namespace NotifyValidation
 		return TEXT("(editor only)");
 #else
 		IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-		Registry.WaitForCompletion(); // a half-scanned registry would read as "all fit"
+		Registry.WaitForCompletion();
 		TArray<FAssetData> Assets;
 		Registry.GetAssetsByClass(USkillDataBase::StaticClass()->GetClassPathName(), Assets, /*bSearchSubClasses=*/true);
 
-		// B-407: the skills a boss phase adds are a boss's; their sequences are not capped.
 		TSet<const USkillDataBase *> BossSkills;
 		TArray<FAssetData> BossAssets;
 		Registry.GetAssetsByClass(UBossData::StaticClass()->GetClassPathName(), BossAssets, /*bSearchSubClasses=*/true);

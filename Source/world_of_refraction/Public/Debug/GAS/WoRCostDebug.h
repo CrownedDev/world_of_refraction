@@ -1,8 +1,3 @@
-// WoRCostDebug.h
-// Inspection for skill costs paid as GameplayEffects (B-043a, GAS/WoRActionCosts.h).
-// - GetCostString: which way Actor's costs are paid and why, its EP / HP beside the Vitals attributes,
-//   and a probe that the cost specs carry minus the amount.
-// - PrintCosts: logs it for every combatant in the world. Console: wor.Costs.Print.
 
 #pragma once
 

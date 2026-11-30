@@ -1,4 +1,3 @@
-// BattleRandomSubsystem.cpp
 
 #include "Combat/Mechanics/BattleRandomSubsystem.h"
 #include "Engine/World.h"
@@ -8,7 +7,6 @@
 
 namespace
 {
-	/** 0 means "pick a fresh seed", so a generated seed of 0 is bumped to this. */
 	constexpr int32 NONZERO_SEED_FALLBACK = 1;
 
 	TAutoConsoleVariable<int32> CVarBattleSeed(
@@ -17,7 +15,6 @@ namespace
 		TEXT("Seed for every following battle's random stream (0 = a fresh seed each battle). ")
 		TEXT("Copy the seed from the [BattleRandom] log line to replay a fight."));
 
-	/** FMath::Rand is only 15 bits on Windows; a GUID word gives the full positive int32 range. */
 	int32 MakeFreshSeed()
 	{
 		const int32 NewSeed = static_cast<int32>(FGuid::NewGuid().A & static_cast<uint32>(MAX_int32));
@@ -33,7 +30,6 @@ bool UBattleRandomSubsystem::DoesSupportWorldType(const EWorldType::Type WorldTy
 void UBattleRandomSubsystem::Initialize(FSubsystemCollectionBase &Collection)
 {
 	Super::Initialize(Collection);
-	// Rolls taken before any battle (or in a world with no battle) still get a valid stream.
 	SeedStream(MakeFreshSeed());
 }
 
@@ -59,8 +55,6 @@ UBattleRandomSubsystem *UBattleRandomSubsystem::Get(const UObject *WorldContext)
 	UBattleRandomSubsystem *Battle = World ? World->GetSubsystem<UBattleRandomSubsystem>() : nullptr;
 	if (!Battle && WorldContext)
 	{
-		// A real caller with no battle stream (travel, teardown) rolls on the global RNG, so
-		// that roll won't replay. Said once per editor session, not per roll.
 		static bool bWarnedNoStream = false;
 		if (!bWarnedNoStream)
 		{

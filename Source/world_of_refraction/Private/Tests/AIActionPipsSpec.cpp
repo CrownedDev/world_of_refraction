@@ -1,10 +1,3 @@
-// AIActionPipsSpec.cpp
-// B-170f (ActionPips.md §3.6, Q-170f2): the AI in a fight of banked actions (B-170h2: every fight).
-// - The spend-or-bank rule (AIActionPips::DecideSpendOrBank), branch by branch; bonus actions above Max are spent (Q-170f2).
-// - Affordability: a pick the bank can't pay is skipped; within Max it is held.
-// - The worth of the action effects (Gain / Lose Action, Max Actions Up / Down), signed by side.
-// - Through a real orchestrator (setup as MultiActionTurnSpec / BalanceSimOneFightSpec): an AI with 2 actions takes
-//   two in one turn; an AI whose best pick is worth nothing ends its turn (End Turn) and keeps its action banked.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -27,31 +20,25 @@ namespace
 {
 	const TCHAR *const AI_PIPS_THINK_SCALE = TEXT("wor.AI.ThinkDelayScale");
 	const TCHAR *const AI_PIPS_INSTANT_IMPACTS = TEXT("wor.Combat.InstantImpacts");
-	/** wor.Combat.InstantImpacts on / off for the orchestrator cases. */
 	constexpr int32 AI_PIPS_CVAR_ON = 1;
 	constexpr int32 AI_PIPS_CVAR_OFF = 0;
 	constexpr float AI_PIPS_THINK_LIVE = 1.0f;
 	constexpr float AI_PIPS_THINK_NOW = 0.0f;
 
-	/** A default character (no Reflex points): the low band, Max 2, and the +1 regain (B-645, D-282). */
+	// D-282
 	constexpr int32 AI_PIPS_REGAIN = ActionPipsConstants::ACTIONS_REGAIN_PER_TURN;
 	constexpr int32 AI_PIPS_MAX = ActionPipsConstants::MAX_ACTIONS_LOW;
-	/** Every fighter's fight-start bank: its full Max (B-645, D-282). */
+	// D-282
 	constexpr int32 AI_PIPS_FIGHT_START = AI_PIPS_MAX;
 	constexpr int32 AI_PIPS_COST_ONE = 1;
 	constexpr int32 AI_PIPS_COST_TWO = 2;
 	constexpr int32 AI_PIPS_COST_ABOVE_MAX = 3;
-	/** Q-170f2: bonus actions above Max (an Emerald, a Gain Action effect). */
 	constexpr int32 AI_PIPS_BONUS = 1;
 
 	constexpr float AI_PIPS_PICK_SCORE = 20.0f;
-	/** More than twice the pick (AI_BANK_FOR_HELD_PICK_FACTOR 0.5): worth banking for. */
 	constexpr float AI_PIPS_BIG_HELD_SCORE = 50.0f;
-	/** Less than twice the pick: not worth a turn's wait. */
 	constexpr float AI_PIPS_SMALL_HELD_SCORE = 30.0f;
-	/** Beats the held pick, so only the above-Max rule keeps it from being held. */
 	constexpr float AI_PIPS_ABOVE_MAX_SCORE = 100.0f;
-	/** Far above any test combatant's EP: a skill nobody can pay in Energy. */
 	constexpr int32 AI_PIPS_UNPAYABLE_ENERGY = 100000;
 	constexpr float AI_PIPS_ROLL_LOW = 0.1f;
 	constexpr float AI_PIPS_ROLL_HIGH = 0.9f;
@@ -61,7 +48,6 @@ namespace
 	constexpr int32 AI_PIPS_STRIKE_HITS = 1;
 	constexpr int32 AI_PIPS_ACTION_EFFECT_SIZE = 1;
 	constexpr int32 AI_PIPS_ACTION_EFFECT_TURNS = 2;
-	/** Test-world ticks are 0.01s: room for the foe's actions, each waiting up to the defense failsafe (8s). */
 	constexpr int32 AI_PIPS_FIGHT_FRAME_CAP = 3000;
 }
 
@@ -94,8 +80,6 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		return Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	}
 
-	/** An AI combatant whose weapon attack is a montage-less strike of Damage costing Cost actions
-	 *  (as BalanceSimOneFightSpec's SpawnArmed: the weapon is owned, or combat start clears it). */
 	AActor *SpawnArmedAI(int32 Damage, int32 Cost)
 	{
 		UAbilityData *Strike = NewRooted<UAbilityData>();
@@ -117,7 +101,6 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		return Actor;
 	}
 
-	/** Bare Hero (player-driven, so it waits) against Foe. */
 	bool StartFight(AActor *InFoe = nullptr)
 	{
 		if (!TestNotNull(TEXT("Orchestrator"), Orchestrator) || !TestNotNull(TEXT("AIDecisionManager"), AI))
@@ -136,8 +119,6 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		return TestTrue(TEXT("Hero opens the fight"), Orchestrator->GetCurrentActor() == Hero);
 	}
 
-	/** Hero ends its turn (B-645: Defend no longer does with actions left), then ticks until a later turn of Hero's starts
-	 *  (Foe's turn between). */
 	bool PlayFoeTurn()
 	{
 		const int32 HeroTurn = Orchestrator->GetCurrentTurnNumber();
@@ -163,7 +144,6 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		}).Num();
 	}
 
-	/** An enemy-aimed ability carrying one action-effect payload. */
 	UAbilityData *NewActionEffectAbility(ESkillEffectType Type, ETargetType PayloadTarget, int32 Duration = 0)
 	{
 		FSkillEffectPayload Payload;
@@ -330,7 +310,7 @@ void FAIActionPipsSpec::Define()
 			UAbilityData *Pricey = NewRooted<UAbilityData>();
 			Pricey->Name = TEXT("AI pips pricey skill");
 			Pricey->ActionCost = AI_PIPS_COST_TWO;
-			Pricey->BaseDamage = AI_PIPS_STRIKE_DAMAGE; // a pick worth something: a 0-score pick is never held
+			Pricey->BaseDamage = AI_PIPS_STRIKE_DAMAGE;
 			Pricey->HitCount = AI_PIPS_STRIKE_HITS;
 			const TArray<USkillDataBase *> Candidates{Pricey};
 			float BestScore = 0.0f;
@@ -418,7 +398,7 @@ void FAIActionPipsSpec::Define()
 
 		It("ends its turn (End Turn) and banks when its best pick is worth nothing, below Max", [this]()
 		{
-			// B-645 (D-282): a fight starts full, and a full bank spends (rule 5), so Foe spends one first.
+			// D-282
 			if (!StartFight(SpawnArmedAI(/*Damage=*/0, AI_PIPS_COST_ONE)) ||
 				!TestTrue(TEXT("Foe spends one"), DataOf(Foe)->SpendActions(AI_PIPS_COST_ONE)) || !PlayFoeTurn())
 			{
@@ -433,4 +413,4 @@ void FAIActionPipsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,4 @@
-// FightMoment.h
-// B-212 (Q-191 changed by Crown, Q-212): when a reaction or boss trigger fires. Fight start is the
-// default (checked before the fight, as before); every other moment waits in UFightTriggers and
-// fires the first time it happens, once per fight.
+// Q-191, Q-212
 
 #pragma once
 
@@ -53,7 +50,6 @@ struct WORLD_OF_REFRACTION_API FFightMoment
 
 	bool IsAtFightStart() const { return Moment == EFightMoment::FightStart; }
 
-	/** Debug: the moment in words. */
 	FString ToString() const
 	{
 		const FString Name = UEnum::GetDisplayValueAsText(Moment).ToString();

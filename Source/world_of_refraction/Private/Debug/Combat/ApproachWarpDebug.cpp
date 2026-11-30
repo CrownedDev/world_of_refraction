@@ -1,5 +1,3 @@
-// ApproachWarpDebug.cpp
-// B-424: inspect a montage's approach burst without PIE: wor.Debug.ApproachWarp <MontagePath> [WarpDistanceCm] [PlayRate]
 
 #include "Combat/Actions/ApproachWarp.h"
 #include "Animation/AnimMontage.h"
@@ -9,7 +7,6 @@
 
 namespace ApproachWarpDebug
 {
-	/** A front-row strike: teams 800 cm apart, minus the default 100 cm striking range. */
 	constexpr float DEFAULT_WARP_DISTANCE = 700.0f;
 	constexpr float MESSAGE_SECONDS = 10.0f;
 

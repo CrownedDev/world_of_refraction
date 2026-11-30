@@ -1,7 +1,4 @@
-// WeaponPowerSpec.cpp
-// B-220 (D-101, analysis/BaselineNumbers.md "Decided"): a weapon's own part of an attack or ability,
-// Power(copy tier) x (1 + grade x pillar curve) x requirement factor. A higher-Power weapon hits harder; a
-// Body-A weapon gains more from Body than a Body-C one; under the requirement still cuts it.
+// D-101
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +17,6 @@ namespace
 	constexpr float FULL_REQUIREMENT = 1.0f;
 	constexpr float HALF_REQUIREMENT = 0.5f;
 	constexpr float CURVE_TOLERANCE = 0.001f;
-	/** 1 - (1 - 4/7)^2 */
 	constexpr float CURVE_AT_FOUR = 0.8163f;
 
 	UWeaponData *NewWeapon(int32 Power, EScalingTier BodyGrade)

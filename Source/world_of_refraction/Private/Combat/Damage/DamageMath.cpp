@@ -1,4 +1,3 @@
-// DamageMath.cpp
 
 #include "Combat/Damage/DamageMath.h"
 #include "Combat/CombatConstants.h"
@@ -27,7 +26,6 @@ FDamageCalculationResult WoRDamageMath::Compute(const FDamageMathInputs &Inputs)
 
 	float RunningDamage = static_cast<float>(Inputs.BaseDamage);
 
-	// Step 1: attacker multiplier = stat (with ActionMods) + gear term + per-skill scaling.
 	const ESubStat AttackerStat = Inputs.bIsSpell ? ESubStat::SpellDamage : ESubStat::RawDamage;
 	float AttackerMult = Inputs.ActionMods.ApplyTo(Inputs.AttackerStatMultiplier, AttackerStat);
 	AttackerMult += Inputs.EquipmentTermInMultiplier;
@@ -42,19 +40,14 @@ FDamageCalculationResult WoRDamageMath::Compute(const FDamageMathInputs &Inputs)
 	Result.AttackerDamageMultiplier = AttackerMult;
 	RunningDamage *= AttackerMult;
 
-	// Step 1.25: augment-stone factor (raw for attacks and abilities, spell for spells).
 	if (Inputs.bHasAttackerStats)
 	{
 		RunningDamage *= Inputs.StoneFactor;
 	}
 
-	// Steps 1.5 and 2: grid position, then status effects.
 	RunningDamage *= Inputs.GridDamageModifier;
 	RunningDamage *= Inputs.StatusEffectModifier;
 
-	// Step 2.5/2.6: Pattern P. The stat is capped alone at STAT_MULT_CAP, then gear multiplies it and
-	// stone/transient apply, bounded by STAT_MODIFIER_MAX; the uncapped product already in
-	// RunningDamage is divided out. Below the caps the correction is exactly 1.
 	if (Inputs.bHasAttackerStats)
 	{
 		const float RawCharMod =
@@ -67,12 +60,10 @@ FDamageCalculationResult WoRDamageMath::Compute(const FDamageMathInputs &Inputs)
 		RunningDamage *= Correction;
 	}
 
-	// Step 3: the defender's resistance to the hit's element (D-005 C, D-036).
-	// B-389 (D-168): the element line and the hit's Physical / Spell line are one resistance, under the one ±50% cap.
+	// D-005, D-036, D-168
 	Result.ElementMultiplier = GetElementMultiplier(Inputs.ElementResistance + Inputs.ResistanceScopeLine, Inputs.IgnoreDefense);
 	RunningDamage *= Result.ElementMultiplier;
 
-	// Step 4: critical hit. ActionMods' crit-chance boost routes through Luck (5e-C2).
 	if (Inputs.bCanCrit)
 	{
 		const float CritChance = Inputs.ActionMods.ApplyTo(Inputs.CritChance, ESubStat::Luck);
@@ -85,13 +76,11 @@ FDamageCalculationResult WoRDamageMath::Compute(const FDamageMathInputs &Inputs)
 	}
 
 	Result.DamageBeforeDefense = FMath::RoundToInt(RunningDamage);
-	// B-293d: the hit before the defender's Damage Taken Down, Defense, grid defense and Guard, for the floor. A net
-	// Damage Taken Up is not divided out, so it raises the floor along with the hit (Q-293d notes).
+	// Q-293d
 	const float DamageTakenShare = FMath::Min(1.0f, Inputs.DamageTakenFactor);
 	const float UnreducedDamage = RunningDamage / FMath::Max(DamageTakenShare, KINDA_SMALL_NUMBER) /
 								  FMath::Clamp(Inputs.GuardFactor, KINDA_SMALL_NUMBER, 1.0f);
 
-	// Step 5: defense, a capped percent reduction.
 	if (Inputs.bApplyDefense)
 	{
 		Result.DefenderFlatDefense = Inputs.DefenderDefense;
@@ -100,14 +89,11 @@ FDamageCalculationResult WoRDamageMath::Compute(const FDamageMathInputs &Inputs)
 		Result.DamageBlockedByDefense = PreDefenseDamage - FMath::RoundToInt(RunningDamage);
 	}
 
-	// Step 6.5: grid position defense (defender).
 	if (Inputs.GridDefenseModifier > 0.0f)
 	{
 		RunningDamage /= Inputs.GridDefenseModifier;
 	}
 
-	// Step 7: minimum damage, and the floor (B-293d): at least HIT_DAMAGE_FLOOR_SHARE of the unreduced hit.
-	// Less a hair of float noise, so an exact 10.0000001 doesn't round up to 11.
 	constexpr float FLOOR_ROUNDING_SLACK = 1.0e-3f;
 	const int32 DamageFloor = FMath::CeilToInt(UnreducedDamage * DamageConstants::HIT_DAMAGE_FLOOR_SHARE - FLOOR_ROUNDING_SLACK);
 	const int32 ReducedDamage = FMath::RoundToInt(RunningDamage);
@@ -139,7 +125,7 @@ FString WoRDamageMath::GetInputsString(const FDamageMathInputs &Inputs)
 	Out += FString::Printf(TEXT("Crit %s: chance %.4f  forced %s  roll %.4f  damage x%.4f\n"),
 						   Inputs.bCanCrit ? TEXT("on") : TEXT("off"), Inputs.CritChance,
 						   Inputs.bForceCrit ? TEXT("yes") : TEXT("no"), Inputs.CritRoll, Inputs.CritDamageMultiplier);
-	// B-389 (D-168): resistance by damage type, line by line: All (Defence, its own step), then the per-type sum.
+	// D-168
 	Out += FString::Printf(TEXT("Resistance All (Defence) %s: %.4f (scope correction %+.4f)  grid defense %.4f\n"),
 						   Inputs.bApplyDefense ? TEXT("on") : TEXT("off"), Inputs.DefenderDefense, Inputs.DefenseScopeDelta,
 						   Inputs.GridDefenseModifier);

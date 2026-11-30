@@ -1,6 +1,3 @@
-// MerchantStockRollSpec.cpp
-// B-179 (Crown 2026-10-26, rules page 05): a trial vendor rolls a random part of its stock per run
-// from the run seed; a home shop keeps its full, fixed list.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +13,6 @@ namespace
 	constexpr int32 STOCK_ROLL_TEST_SEED = 12345;
 	constexpr int32 STOCK_ROLL_TEST_OTHER_SEEDS = 10;
 
-	/** A merchant whose lines are told apart by Count (1..Lines), in authored order. */
 	UMerchantData *StockRollTestMerchant(int32 Lines)
 	{
 		UMerchantData *Merchant = NewObject<UMerchantData>(GetTransientPackage());
@@ -30,16 +26,15 @@ namespace
 		return Merchant;
 	}
 
-	constexpr int32 STOCK_ROLL_TEST_POOL_MARK = 100; // a trial-pool line's Count starts here, an own line's stays below
+	constexpr int32 STOCK_ROLL_TEST_POOL_MARK = 100;
 
-	/** Lines of a trial's pool: each its own asset, told apart by Count (STOCK_ROLL_TEST_POOL_MARK + 1..Lines). */
 	TArray<FMerchantStockEntry> StockRollTestPool(int32 Lines)
 	{
 		TArray<FMerchantStockEntry> Pool;
 		for (int32 i = 0; i < Lines; ++i)
 		{
 			FMerchantStockEntry &Entry = Pool.AddDefaulted_GetRef();
-			Entry.Asset = NewObject<UMerchantData>(GetTransientPackage()); // any data asset: only its identity is read
+			Entry.Asset = NewObject<UMerchantData>(GetTransientPackage());
 			Entry.Count = STOCK_ROLL_TEST_POOL_MARK + i + 1;
 		}
 		return Pool;
@@ -71,7 +66,7 @@ void FMerchantStockRollSpec::Define()
 	BeforeEach([this]()
 	{
 		Merchant = StockRollTestMerchant(STOCK_ROLL_TEST_POOL_SIZE);
-		Merchant->AddToRoot(); // the trial-run case creates a world, which may collect garbage
+		Merchant->AddToRoot();
 	});
 
 	AfterEach([this]()
@@ -169,9 +164,9 @@ void FMerchantStockRollSpec::Define()
 		It("doesn't offer a pool line the vendor already lists", [this]()
 		{
 			TArray<FMerchantStockEntry> Pool = StockRollTestPool(1);
-			Pool.Add(Merchant->Stock[0]); // the vendor's own line, in the pool too
-			const FMerchantStockEntry Twice = Pool[0]; // a copy: adding an element of the list to itself is refused
-			Pool.Add(Twice);                           // one pool line twice
+			Pool.Add(Merchant->Stock[0]);
+			const FMerchantStockEntry Twice = Pool[0];
+			Pool.Add(Twice);
 			const TArray<FMerchantStockEntry> Shelf = MerchantStockRoll::RollWithPool(Merchant->Stock, Pool, STOCK_ROLL_TEST_SEED);
 			TestEqual(TEXT("one pool line, once"), StockRollTestPoolLines(Shelf), 1);
 			TestEqual(TEXT("a full shelf"), Shelf.Num(), MerchantStockRoll::TRIAL_VENDOR_STOCK_SIZE);
@@ -179,4 +174,4 @@ void FMerchantStockRollSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

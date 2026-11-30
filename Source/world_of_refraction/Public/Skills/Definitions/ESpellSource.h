@@ -1,5 +1,3 @@
-// ESpellSource.h
-// Tracks where a spell originated from for post-cast logic
 
 #pragma once
 

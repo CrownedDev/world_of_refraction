@@ -1,10 +1,4 @@
-// FApparelEntry.h
-// B-380 (D-164): one apparel piece in a loadout: the asset, its owned identity and level, its own crystal socket and
-// its instance stat roll. Apparel sits outside the loadout budget (ApparelRules), in at most MAX_APPAREL_SLOTS slots
-// (Crown, D-164: the deckbuilder's 2). Its socket takes a refined crystal or an evolution (Crown; no augment stone):
-// the crystal keys the piece (GetElement), adds resistance to its element (Crown) and powers no skill; an evolution may sit there too
-// (Crown), giving its passive effects. The asset's
-// effects count (Crown). The owned store and save are B-380b.
+// D-164
 
 #pragma once
 
@@ -48,54 +42,44 @@ struct WORLD_OF_REFRACTION_API FApparelEntry
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apparel")
 	FEquipmentStatBonus StatBonus;
 
-	/** B-475 (D-208): the one rolled bonus line (a sub-stat or a pillar's percent), rolled when the piece is first owned
-	 *  (UPoolSubsystem::AddApparelToPool). None for an authored, never-owned copy. */
+	/** The one rolled bonus line (a sub-stat or a pillar's percent), rolled when the piece is first owned (UPoolSubsystem::AddApparelToPool). None for an authored, never-owned copy. (D-208) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Apparel")
 	FApparelBonusLine BonusLine;
 
-	/** A new entry for Apparel at its authored tier. */
 	static FApparelEntry CreateFromApparel(UApparelData *InApparel);
 
-	/** The socketed crystal's or evolution's element, None with nothing (or a broken one) in the socket. */
 	ESpellElement GetElement() const;
 
-	/** D-164 (Crown): an evolution in the socket (it gives its passive effects, keys the piece and adds its element's
-	 *  resistance like a crystal; it powers no skill); null otherwise. */
+	// D-164
 	const UEvolutionItemData *GetEvolution() const;
 
-	/** The asset's HP, Defence and Amp lines plus the instance roll's (nothing else counts; Amp: B-386). */
 	FEquipmentStatBonus GetStatLines() const;
 
-	/** B-475 (D-208): the rolled bonus line as stats. Added flat (never tier-scaled), so "+2 Luck" is +2 at every tier. */
+	// D-208
 	FEquipmentStatBonus GetBonusLineStats() const;
 
-	/** D-164 (Crown): the asset's resistance, plus ApparelRules::CRYSTAL_ELEMENT_RESISTANCE to its crystal's element. */
+	// D-164
 	FResistanceBonus GetResistance() const;
 };
 
 namespace ApparelRules
 {
-	/** Q-380 (the deckbuilder caps apparel at 2). */
+	// Q-380
 	constexpr int32 MAX_APPAREL_SLOTS = 2;
 
-	/** Apparel never takes loadout budget or an item limit (D-164). */
+	// D-164
 	constexpr int32 BUDGET_COST = 0;
 
-	/** D-164 (Crown, 2026-11-08): a crystal on apparel adds resistance to its element (status buildup, percent like
-	 *  FResistanceBonus). TODO: tune with the resistance pass; a third of the per-column cap for now. */
+	// D-164
+	// TODO: tune with the resistance pass; a third of the per-column cap for now.
 	constexpr float CRYSTAL_ELEMENT_RESISTANCE = 5.0f;
 
-	/** A refined crystal or (Crown, D-164) an evolution sits in an apparel socket; not an augment stone. */
+	// D-164
 	WORLD_OF_REFRACTION_API bool CanSocket(const FRuntimeAttachedItem &Attachment);
 
-	/** Adds Entry to Loadout's apparel when there is a free slot, it has an asset and (when owned) the same piece is
-	 *  not already worn. */
 	WORLD_OF_REFRACTION_API bool AddApparel(FCombatLoadout &Loadout, const FApparelEntry &Entry);
 
-	/** B-380c: every worn copy of Owned (by its id) across Loadouts takes the store's state (a crystal attached in play).
-	 *  Returns how many copies changed. */
 	WORLD_OF_REFRACTION_API int32 RefreshFromStore(TArray<FCombatLoadout> &Loadouts, const FApparelEntry &Owned);
 
-	/** Debug: one line per apparel piece in Loadout (asset, element, HP, Defence). */
 	WORLD_OF_REFRACTION_API FString GetApparelString(const FCombatLoadout &Loadout);
 }

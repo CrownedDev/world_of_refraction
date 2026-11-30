@@ -1,6 +1,4 @@
-// DismantleEquippedSpec.cpp
-// B-084 (D-016): dismantling an equipped weapon or ring warns first, then takes it out of every
-// saved loadout. B-320 (D-116): a loadout's primary is refused until another is swapped in.
+// D-016, D-116
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,7 +33,6 @@ BEGIN_DEFINE_SPEC(FDismantleEquippedSpec, "WoR.Economy.DismantleEquipped",
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	UEconomyService *Economy = nullptr;
 
-	/** A character of Class with the components dismantle and the loadout read, one saved loadout. */
 	AActor *SpawnOwner(ECharacterClass Class)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -84,8 +81,8 @@ void FDismantleEquippedSpec::Define()
 		Active.PrimaryWeapon.WeaponEntry = Inventory->Weapons[0];
 		Active.SecondarySlotType = ESecondarySlotType::Weapon;
 		Active.SecondaryWeapon.WeaponEntry = Inventory->Weapons[1];
-		const FCombatLoadout SecondLoadout = Active; // copy first: Add may reallocate under Active
-		Inventory->SavedLoadouts.Add(SecondLoadout); // equipped in a second loadout too
+		const FCombatLoadout SecondLoadout = Active;
+		Inventory->SavedLoadouts.Add(SecondLoadout);
 
 		const FString Warning = UEconomyService::GetDismantleWarning(Owner, SecondaryId).ToString();
 		TestTrue(TEXT("names both loadouts"), Warning.Contains(TEXT("loadouts 1, 2")));
@@ -151,4 +148,4 @@ void FDismantleEquippedSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

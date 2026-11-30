@@ -1,4 +1,3 @@
-// BattleIntelWidget.cpp
 
 #include "UI/Combat/Battle/BattleIntelWidget.h"
 
@@ -19,11 +18,9 @@
 namespace BattleIntelStyle
 {
 	using namespace WoRMenuStyle;
-	// TODO: style pass (placeholder until the CommonUI screens, D-024). Slate units at 1080p, DPI-scaled.
-	/** B-587 (D-262 a): the panel's content width. With its padding and the HUD's 24 screen margin the panel fills the
-	 *  right third of 1920 (640), leaving the left two-thirds to the close-up. Was 960, centred (B-586). */
+	// D-262
+	// TODO: style pass (placeholder until the CommonUI screens, D-024).
 	constexpr float PanelWidth = 580.0f;
-	/** B-587: an arrow click's step. */
 	constexpr int32 StepPrev = -1;
 	constexpr int32 StepNext = 1;
 	constexpr float PanelPadding = 18.0f;
@@ -74,10 +71,6 @@ namespace
 	}
 }
 
-// ========================================
-// LAYOUT (built once)
-// ========================================
-
 TSharedRef<SWidget> UBattleIntelWidget::RebuildWidget()
 {
 	using namespace BattleIntelStyle;
@@ -90,8 +83,7 @@ TSharedRef<SWidget> UBattleIntelWidget::RebuildWidget()
 		UVerticalBox *Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		Panel->SetContent(MakeSized(WidgetTree, PanelWidth, 0.0f, Column));
 
-		// B-587 (Crown, D-262): one name in place of a tab row, the keys and arrows either side ("◀ Q  name  E ▶"; a click
-		// on an arrow steps too), under its side.
+		// D-262
 		SideLabel = MakeText(WidgetTree, SmallFontSize, CyanColor, true);
 		AddToColumn(Column, SideLabel)->SetHorizontalAlignment(HAlign_Center);
 		const auto MakeArrow = [this](const FText &Pattern)
@@ -110,7 +102,7 @@ TSharedRef<SWidget> UBattleIntelWidget::RebuildWidget()
 		NextArrow->OnMouseButtonDownEvent.BindUFunction(this, GET_FUNCTION_NAME_CHECKED(UBattleIntelWidget, HandleNextMouseDown));
 		Heading = MakeText(WidgetTree, NameFontSize, TextColor, true);
 		Heading->SetJustification(ETextJustify::Center);
-		Heading->SetAutoWrapText(true); // a long name takes two lines at full size
+		Heading->SetAutoWrapText(true);
 		UHorizontalBox *TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		AddToRow(TitleRow, PrevArrow, FMargin(0.0f), VAlign_Center);
 		AddToRow(TitleRow, Heading, FMargin(WordGap, 0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -151,7 +143,7 @@ TSharedRef<SWidget> UBattleIntelWidget::RebuildWidget()
 		AddRows(AddSection(Column, LOCTEXT("Resists", "Resists"), ResistSection), MAX_ELEMENT_ROWS, false, ResistRows);
 		AddRows(AddSection(Column, LOCTEXT("Effects", "Effects"), EffectsSection), MAX_EFFECT_ROWS, /*bTurnsColumn=*/true, EffectRows);
 
-		Footer = MakeHintText(WidgetTree, SmallFontSize, DimColor); // its keys follow the Intel key setting (Push)
+		Footer = MakeHintText(WidgetTree, SmallFontSize, DimColor);
 		AddToColumn(Column, Footer, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 	}
 	return Super::RebuildWidget();
@@ -178,7 +170,7 @@ void UBattleIntelWidget::AddRows(UPanelWidget *Parent, int32 Count, bool bTurnsC
 		UHorizontalBox *Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		Widgets.Root = Row;
 		Widgets.Label = MakeText(WidgetTree, LineFontSize, TextColor);
-		Widgets.Label->SetAutoWrapText(true); // B-587 QA: a long name wraps in the narrow panel instead of running into its value
+		Widgets.Label->SetAutoWrapText(true);
 		AddToRow(Row, Widgets.Label, FMargin(LabelIndent, RowGap, WordGap, RowGap))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		Widgets.Before = MakeText(WidgetTree, SmallFontSize, DimColor);
 		AddToRow(Row, Widgets.Before);
@@ -205,10 +197,6 @@ void UBattleIntelWidget::AddRows(UPanelWidget *Parent, int32 Count, bool bTurnsC
 	}
 }
 
-// ========================================
-// PUSH (texts and visibility only)
-// ========================================
-
 void UBattleIntelWidget::PushRows(const FBattleIntelRowPool &Pool, const TArray<FBattleIntelRow> &Rows)
 {
 	using namespace BattleIntelStyle;
@@ -225,7 +213,6 @@ void UBattleIntelWidget::PushRows(const FBattleIntelRowPool &Pool, const TArray<
 		const FLinearColor ToneColor = GetToneColor(Row.Tone);
 		const bool bChanged = !Row.Before.IsEmpty();
 		Widgets.Label->SetText(Row.Label);
-		// A stat an effect moved is coloured on its name too, as the picture; a "?" line is greyed whole.
 		Widgets.Label->SetColorAndOpacity(FSlateColor(bChanged || Row.Tone == EBattleIntelTone::Unknown ? ToneColor : TextColor));
 		SetTextShown(Widgets.Before, Row.Before);
 		SetShown(Widgets.Arrow, bChanged);
@@ -243,14 +230,13 @@ void UBattleIntelWidget::Push(const TArray<FBattleIntelPage> &Pages, int32 Selec
 	using namespace BattleIntelStyle;
 	if (!Heading)
 	{
-		return; // not built yet
+		return;
 	}
 	if (!Pages.IsValidIndex(Selected))
 	{
 		return;
 	}
 	const FBattleIntelPage &Page = Pages[Selected];
-	// B-587: the side in words and colour; the arrows only when there is another page to step to.
 	SideLabel->SetText(Page.bEnemy ? LOCTEXT("SideEnemy", "Enemy") : Page.bYou ? LOCTEXT("SideYou", "You") : LOCTEXT("SideParty", "Party"));
 	SideLabel->SetColorAndOpacity(FSlateColor(Page.bEnemy ? EnemyTabTextColor : CyanColor));
 	Heading->SetColorAndOpacity(FSlateColor(Page.bEnemy ? EnemyTabTextColor : TextColor));
@@ -259,13 +245,12 @@ void UBattleIntelWidget::Push(const TArray<FBattleIntelPage> &Pages, int32 Selec
 	NextArrow->SetVisibility(Arrows);
 	PrevArrow->SetBrushColor(Page.bEnemy ? EnemyTabColor : PartyTabColor);
 	NextArrow->SetBrushColor(Page.bEnemy ? EnemyTabColor : PartyTabColor);
-	// Cycle (the default): V on a party page goes to the enemies, on an enemy page closes; holding it always closes.
 	WoRKeyHints::SetHint(Footer, !bCycleKey ? LOCTEXT("FooterToggle", "{Details}  close")
 								 : Page.bEnemy ? LOCTEXT("FooterCycleEnemy", "{Details}  close")
 											   : LOCTEXT("FooterCycleParty", "{Details}  enemies        hold {Details}  close"));
 	Heading->SetText(Page.Heading);
 	SetTextShown(Subline, Page.Subline);
-	// B-645 (D-282 final): the Max source line sits under the actions line.
+	// D-282
 	SetTextShown(ActionsLine, Page.ActionsSourceLine.IsEmpty() ? Page.ActionsLine
 															   : FText::Join(FText::FromString(TEXT("\n")), TArray<FText>{Page.ActionsLine, Page.ActionsSourceLine}));
 	HPBar->SetPercent(Page.HPFraction);

@@ -1,11 +1,3 @@
-// FBrokenCrystalPayload.h
-// Discriminated payload describing a crystal break event. Introduced in
-// commit 7a so the type exists; the OnCrystalBroken delegate signature
-// reshape that consumes it lands atomically with the AttachedCrystal
-// type swap in commit 7b.
-//
-// Refined breaks identify by FCrystalId (refined crystals have no asset
-// pointer in the new model). Evolution breaks carry the item asset pointer.
 
 #pragma once
 

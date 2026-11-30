@@ -1,11 +1,4 @@
-// ActionPipsTextSpec.cpp
-// B-170e (ActionPips.md §3.5, Q-170e2): what the placeholder UI shows of banked actions, from plain numbers. The pips
-// (filled = the bank, empty up to Max, all filled past Max), the Max Actions line with its action-point progress
-// ("Max 3 (+75/100)", no progress at the cap), a button's cost label, and the two greyed reasons (above Max: never;
-// above the bank: not yet). Headless, no world.
-// B-581 (D-254, D-259): the fight card's short line ("Act: ●●○"); the full line is now what inspect shows.
-// B-645 (D-282): Max comes from Reflex, so the line reads "Max 4" (no action-point progress); the Act tab's line
-// ("Act: ●●○○ 2/4 · Skills 1/2 · Utility 0/2", the Action Stone's countdown), and the category / Flee reasons.
+// D-254, D-259, D-282
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -224,4 +217,4 @@ void FActionPipsTextSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,8 +1,3 @@
-// SkillCastEntry.h
-// One self-contained delivery in a skill's Cast array (D6). Index-ordered:
-// a UCombatNotify (Family=Cast, Index=N) fires entry N — array position IS
-// identity. Size is the MECHANICAL hitbox, shaped by DeliveryType; VisualScale
-// is the delivery's overall visual size (Scale on VFX entries for those).
 
 #pragma once
 
@@ -15,12 +10,7 @@
 class UNiagaraSystem;
 class ASkillProjectile;
 
-/**
- * One entry in a skill's Cast array. Each entry describes ONE delivery —
- * its type, travel, hitbox, and trail. A skill mixes freely (fireball-then-
- * pillar = a Projectile entry + an AOE entry). Consumed by the fused-montage
- * runner (Stage 12); until then nothing reads it.
- */
+/** One entry in a skill's Cast array. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FSkillCastEntry
 {
@@ -51,17 +41,11 @@ struct WORLD_OF_REFRACTION_API FSkillCastEntry
     UPROPERTY(EditAnywhere, Category = "Cast", meta = (ClampMin = "0.1"))
     float Size = 1.0f;
 
-    /** Trail VFX — follows the moving projectile (which a location-spawned
-     *  VFXArray entry can't); doubles as the AOE/Instant ground visual, as
-     *  the loose SpellVFX does today. Soft ref — the runner resolves at
-     *  spawn time (Stage 12). */
+    /** Trail VFX — follows the moving projectile (which a location-spawned VFXArray entry can't); doubles as the AOE/Instant ground visual, as the loose SpellVFX does today. */
     UPROPERTY(EditAnywhere, Category = "Cast")
     TSoftObjectPtr<UNiagaraSystem> Trail;
 
-    /** Overall VISUAL size of this delivery (feeds the defense-window size,
-     *  muzzle scale, dispatch radius multiplier, and trail) — NOT trail-
-     *  specific (Trail above is the VFX itself). Cosmetic axis; Size is the
-     *  mechanical hitbox (D6). */
+    /** Overall VISUAL size of this delivery (feeds the defense-window size, muzzle scale, dispatch radius multiplier, and trail) — NOT trail- specific (Trail above is the VFX itself). */
     UPROPERTY(EditAnywhere, Category = "Cast", meta = (ClampMin = "0.1"))
     float VisualScale = 1.0f;
 
@@ -88,9 +72,7 @@ struct WORLD_OF_REFRACTION_API FSkillCastEntry
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cast")
     bool bInterruptable = false;
 
-    /** This delivery's per-defense-type difficulty (parry/dodge/block), keyed PER CAST-ENTRY (per
-     *  delivery), not per hit. All-Inherit -> resolves to the skill-level DefaultDifficulty, then
-     *  Easy (x1.0). Resolve + per-impact routing wired in later Stage-6 clusters. */
+    /** This delivery's per-defense-type difficulty (parry/dodge/block), keyed PER CAST-ENTRY (per delivery), not per hit. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cast")
     FDefenseDifficultyTriple Difficulty;
 };

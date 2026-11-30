@@ -1,8 +1,4 @@
-// FightTriggersSpec.cpp
-// B-212 (Q-212): reactions and boss triggers fire mid-fight at their When, once per fight: an HP
-// line fires when crossed (not at the start, not twice), a hit fires on its side only, a boss
-// trigger at the boss's turn start keeps the boss's share of HP; fight-start ones fire at once. B-355b: the boss's
-// moments come from its one rule list, conditions read when the moment comes.
+// Q-212
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,7 +29,6 @@ BEGIN_DEFINE_SPEC(FFightTriggersSpec, "WoR.Reaction.FightTriggers",
 	UWeaponData *Sword = nullptr;
 	UFightTriggers *Triggers = nullptr;
 
-	/** "Lord wears the sword facing the boss", firing at When. */
 	FReactionTrigger SwordReaction(EFightMoment Moment, EFightMomentSide Side) const
 	{
 		FReactionTrigger Reaction;
@@ -281,7 +276,7 @@ void FFightTriggersSpec::Define()
 		Rule.When = EBossRuleWhen::AtMoment;
 		Rule.Moment.Moment = EFightMoment::TurnStart;
 		Rule.Moment.Side = EFightMomentSide::Theirs;
-		FWoRCondition BelowLine; // the boss (Self) below the line
+		FWoRCondition BelowLine;
 		BelowLine.Subject = EWoRConditionSubject::HpPercent;
 		BelowLine.Operator = EWoRConditionOperator::Below;
 		BelowLine.Value = FMath::RoundToInt(FIGHT_TRIGGER_TEST_LINE);
@@ -308,4 +303,4 @@ void FFightTriggersSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

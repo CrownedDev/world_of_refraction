@@ -1,5 +1,4 @@
-// WoRSessionSpec.cpp
-// B-233 (D-103, D-150): the settings a hosted co-op session advertises (the Null / LAN form and the online form).
+// D-103, D-150
 
 #if WITH_DEV_AUTOMATION_TESTS
 

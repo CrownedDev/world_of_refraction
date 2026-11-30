@@ -1,7 +1,3 @@
-// SkillSFXEntry.h
-// B-618: one sound on a skill's SFXArray (USkillDataBase). A Notify entry is played by a UCombatNotify
-// (Family=SFX, Index=N) on the montage: N is the entry's place in the array (a release, a swing). An Impact entry
-// plays where the skill lands: each melee hit, or the projectile's arrival (SkillSounds, ImpactVisuals::SpawnForImpact).
 
 #pragma once
 

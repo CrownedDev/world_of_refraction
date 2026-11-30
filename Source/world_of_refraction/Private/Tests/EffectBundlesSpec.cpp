@@ -1,7 +1,3 @@
-// EffectBundlesSpec.cpp
-// B-250 (DRY audit A10): one bundle flatten for gear and evolutions. A definition with one starting and one
-// conditional effect gives the same lists through a weapon and an evolution; the gathered copies carry the
-// definition's ID, the true bundle index and the item's source key; a null definition is skipped.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

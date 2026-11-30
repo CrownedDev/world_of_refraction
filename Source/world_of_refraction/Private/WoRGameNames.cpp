@@ -1,5 +1,3 @@
-// WoRGameNames.cpp
-// One case per enum value; see WoRGameNames.h.
 
 #include "WoRGameNames.h"
 #include "Inventory/InventoryVerbs.h"
@@ -53,7 +51,7 @@ FText GetElementName(ESpellElement Element)
     case ESpellElement::Void:
         return LOCTEXT("ESpellElement_Void", "Void");
     case ESpellElement::Reality:
-        return LOCTEXT("ESpellElement_Reality", "Unknown"); // D-095: players never see "Reality"
+        return LOCTEXT("ESpellElement_Reality", "Unknown");  // D-095
     case ESpellElement::None:
         return LOCTEXT("ESpellElement_None", "None");
     }
@@ -237,7 +235,7 @@ FText GetSkillEffectTypeName(ESkillEffectType EffectType)
     case ESkillEffectType::GrantVoidImmunity:
         return LOCTEXT("ESkillEffectType_GrantVoidImmunity", "Void Immunity");
     case ESkillEffectType::GrantRealityImmunity:
-        return LOCTEXT("ESkillEffectType_GrantRealityImmunity", "Unknown Immunity"); // D-095
+        return LOCTEXT("ESkillEffectType_GrantRealityImmunity", "Unknown Immunity");  // D-095
     case ESkillEffectType::ApplyBurnToTarget:
         return LOCTEXT("ESkillEffectType_ApplyBurnToTarget", "Apply Burn");
     case ESkillEffectType::ApplyChillToTarget:
@@ -249,7 +247,7 @@ FText GetSkillEffectTypeName(ESkillEffectType EffectType)
     case ESkillEffectType::CleanseAllies:
         return LOCTEXT("ESkillEffectType_CleanseAllies", "Cleanse Allies");
     case ESkillEffectType::ExtraAction:
-        return LOCTEXT("ESkillEffectType_ExtraAction", "Extra Turn"); // B-170d (Q-170f): a whole bonus turn
+        return LOCTEXT("ESkillEffectType_ExtraAction", "Extra Turn");  // Q-170f
     case ESkillEffectType::GuaranteedCrit:
         return LOCTEXT("ESkillEffectType_GuaranteedCrit", "Guaranteed Crit");
     case ESkillEffectType::IgnoreDefense:
@@ -288,7 +286,7 @@ FText GetSkillEffectTypeName(ESkillEffectType EffectType)
         return LOCTEXT("ESkillEffectType_GrantElementImmunity", "Element Immunity");
     case ESkillEffectType::ApplyDOTOnHit:
         return LOCTEXT("ESkillEffectType_ApplyDOTOnHit", "Apply DoT");
-    // B-042j2 (D-092): the absorbing family.
+    // D-092
     case ESkillEffectType::NegateDamage:
         return LOCTEXT("ESkillEffectType_NegateDamage", "Barrier");
     case ESkillEffectType::NegatePhysical:
@@ -301,10 +299,9 @@ FText GetSkillEffectTypeName(ESkillEffectType EffectType)
         return LOCTEXT("ESkillEffectType_NegateDamageTotal", "Barrier (in total)");
     case ESkillEffectType::NegateElementTotal:
         return LOCTEXT("ESkillEffectType_NegateElementTotal", "Ward (in total)");
-    // B-064a: Ice's status break, named by Crown's rule (Q-064a2).
     case ESkillEffectType::IceBreak:
-        return FormatBreakName(GetIceName()); // Q-064a2 (Crown, 2026-11-12): "Ice Break"
-    // B-170d (Q-170f, Q-170g): the action effects.
+        return FormatBreakName(GetIceName());
+    // Q-170f, Q-170g
     case ESkillEffectType::GainActions:
         return LOCTEXT("ESkillEffectType_GainActions", "Gain Action");
     case ESkillEffectType::LoseActions:
@@ -345,7 +342,7 @@ FText GetDefenseTypeName(EDefenseType DefenseType)
     case EDefenseType::Block:
         return LOCTEXT("EDefenseType_Block", "Guard");
     case EDefenseType::Parry:
-        return LOCTEXT("EDefenseType_Parry", "Guard"); // legacy value: every guard is a Guard (Q-182)
+        return LOCTEXT("EDefenseType_Parry", "Guard");  // Q-182
     case EDefenseType::Dodge:
         return LOCTEXT("EDefenseType_Dodge", "Dodge");
     }
@@ -426,7 +423,7 @@ FText GetSpellSchoolName(ESpellSchool School)
     case ESpellSchool::Restoration:
         return LOCTEXT("ESpellSchool_Restoration", "Restoration");
     case ESpellSchool::Destruction:
-        return LOCTEXT("ESpellSchool_Destruction", "Destruction"); // D-163: brought back (B-374)
+        return LOCTEXT("ESpellSchool_Destruction", "Destruction");  // D-163
     case ESpellSchool::Manipulation:
         return LOCTEXT("ESpellSchool_Manipulation", "Manipulation");
     case ESpellSchool::Impairment:
@@ -479,9 +476,9 @@ FText GetEssenceName(EEssenceType Essence)
     case EEssenceType::Void:
         return LOCTEXT("EEssenceType_Void", "Void Essence");
     case EEssenceType::Reality:
-        return LOCTEXT("EEssenceType_Reality", "Unknown Essence"); // D-095
+        return LOCTEXT("EEssenceType_Reality", "Unknown Essence");  // D-095
     case EEssenceType::Generic:
-        return LOCTEXT("EEssenceType_Generic", "Quartz Essence"); // D-105
+        return LOCTEXT("EEssenceType_Generic", "Quartz Essence");  // D-105
     case EEssenceType::Mind:
         return LOCTEXT("EEssenceType_Mind", "Mind Essence");
     case EEssenceType::Body:
@@ -523,7 +520,7 @@ FText GetCurrencyName(ECurrencyType Currency)
 {
     switch (Currency)
     {
-    // B-366 (D-159): the names swap; the enum values keep theirs (see ECurrencyType).
+    // D-159
     case ECurrencyType::Gold:
         return LOCTEXT("ECurrencyType_Gold", "Prisms");
     case ECurrencyType::Prisms:
@@ -533,12 +530,12 @@ FText GetCurrencyName(ECurrencyType Currency)
     case ECurrencyType::EssenceTyped: // OBSOLETE (B-333)
         return LOCTEXT("ECurrencyType_EssenceTyped", "Typed Essence");
     case ECurrencyType::GearEssence:
-    case ECurrencyType::SkillEssence: // B-550 (D-235): one balance
+    case ECurrencyType::SkillEssence:  // D-235
         return LOCTEXT("ECurrencyType_DormantEssence", "Dormant Essence");
     case ECurrencyType::ElementalEssence:
         return LOCTEXT("ECurrencyType_ElementalEssence", "Elemental Essence");
     case ECurrencyType::PillarEssence:
-        return LOCTEXT("ECurrencyType_PillarEssence", "Stat Essence"); // D-235: the player calls it Stat essence
+        return LOCTEXT("ECurrencyType_PillarEssence", "Stat Essence");  // D-235
     case ECurrencyType::MentorTokens:
         return LOCTEXT("ECurrencyType_MentorTokens", "Mentor Tokens");
     }
@@ -619,7 +616,7 @@ FText GetInventoryVerbName(EInventoryVerb Verb, ECurrencyType ConvertPays)
     case EInventoryVerb::Dismantle:
         return LOCTEXT("VerbDismantle", "Dismantle");
     case EInventoryVerb::Convert:
-        // B-366b: pays the currency of the place (Q-366), named from the table (D-159).
+        // Q-366, D-159
         return FText::Format(LOCTEXT("VerbConvert", "Convert to {0}"), GetCurrencyName(ConvertPays));
     }
     return FText::GetEmpty();
@@ -639,12 +636,11 @@ FText GetAdapterFormName(EAdapterForm Form)
         return GetAdapterWord();
     }
 }
-} // namespace WoRGameNames
+}
 
 namespace
 {
-    /** The elements whose break and DoT are named after them (Q-064a2): every element but Generic (inherit / physical),
-     *  Reality (D-095: players never see its name) and None. */
+    // D-095
     bool HasElementEffectNames(ESpellElement Element)
     {
         return Element != ESpellElement::Generic && Element != ESpellElement::Reality && Element != ESpellElement::None;
@@ -668,7 +664,6 @@ FText WoRGameNames::GetIceName()
 
 FText WoRGameNames::GetElementBreakName(ESpellElement Element)
 {
-    // Q-064a2 (Crown, 2026-11-12): "<Element> Break", each on the trigger that fires for its element (B-248).
     return HasElementEffectNames(Element) ? FormatBreakName(GetElementName(Element)) : FText::GetEmpty();
 }
 
@@ -713,13 +708,12 @@ FText WoRGameNames::GetCrystalTypeName(ECrystalType Type)
         return LOCTEXT("ECrystalType_DurabilityStone", "Wear Stone");
     case ECrystalType::StatStone:
         return LOCTEXT("ECrystalType_StatStone", "Stat Stone");
-    case ECrystalType::HealthPotion: // B-579 (D-253)
+    case ECrystalType::HealthPotion:  // D-253
         return LOCTEXT("ECrystalType_HealthPotion", "Health Potion");
     case ECrystalType::EnergyPotion:
         return LOCTEXT("ECrystalType_EnergyPotion", "Energy Potion");
-    case ECrystalType::ActionStone: // B-645 (D-282)
+    case ECrystalType::ActionStone:  // D-282
         return LOCTEXT("ECrystalType_ActionStone", "Action Stone");
-    // Retired single-stat kinds (B-353): still named, since an old asset can hold one until it is normalized.
     case ECrystalType::DefenseStone:
         return LOCTEXT("ECrystalType_DefenseStone", "Defence Stone");
     case ECrystalType::CritStone:
@@ -782,7 +776,7 @@ FText WoRGameNames::GetWeaponTypeName(EWeaponType Type)
 
 namespace
 {
-    /** Q-513: a pair of one type. Gauntlets are a pair already; a bow is never dual. */
+    // Q-513
     FText GetDualWeaponTypeName(EWeaponType Type)
     {
         switch (Type)
@@ -806,7 +800,7 @@ namespace
         case EWeaponType::Gun:
             return LOCTEXT("DualWeapon_Gun", "Dual Guns");
         default:
-            return WoRGameNames::GetWeaponTypeName(Type); // Gauntlets, Bow
+            return WoRGameNames::GetWeaponTypeName(Type);
         }
     }
 }
@@ -817,7 +811,7 @@ FText WoRGameNames::GetHeldWeaponTypeName(const UWeaponData *Weapon, const UWeap
     {
         return FText::GetEmpty();
     }
-    // B-515: a shield piece in the off hand; the OffHandShield wield mode is the OBSOLETE baked-in shield.
+    // OBSOLETE baked-in shield.
     if ((OffHand && OffHand->WeaponType == EWeaponType::Shield) || Weapon->WieldMode == EWeaponWieldMode::OffHandShield)
     {
         return FText::Format(LOCTEXT("WeaponWithShield", "{0} and {1}"), GetWeaponTypeName(Weapon->WeaponType),
@@ -837,7 +831,7 @@ FText WoRGameNames::GetHeldPiecesName(const UWeaponData *MainHand, const UWeapon
     {
         return FText::GetEmpty();
     }
-    return OffHand ? FText::Format(LOCTEXT("HeldPiecesPlus", "{0} + {1}"), PieceName(MainHand), PieceName(OffHand)) : PieceName(MainHand); // Crown: a plus, not "and"
+    return OffHand ? FText::Format(LOCTEXT("HeldPiecesPlus", "{0} + {1}"), PieceName(MainHand), PieceName(OffHand)) : PieceName(MainHand);
 }
 
 FText WoRGameNames::GetAdapterName(const URingData *Adapter, const FRuntimeAttachedItem &Socket)
@@ -847,8 +841,7 @@ FText WoRGameNames::GetAdapterName(const URingData *Adapter, const FRuntimeAttac
         return FText::GetEmpty();
     }
     const FText EmptyAdapterName = FText::Format(LOCTEXT("AdapterBySocket", "{0} {1}"), GetAdapterWord(), GetAdapterFormName(Adapter->Form));
-    // D-226 (2): an adapter with a name of its own (its Name, not empty, not the class default, not the empty adapter's
-    // own reading) shows it whatever is in the socket, as "King's Ring".
+    // D-226
     const bool bOwnName = !Adapter->Name.IsEmpty() && Adapter->Name != GetDefault<URingData>()->Name &&
                           Adapter->Name != EmptyAdapterName.ToString();
     if (bOwnName)
@@ -865,7 +858,7 @@ FText WoRGameNames::GetAdapterName(const URingData *Adapter, const FRuntimeAttac
     {
         InSocket = GetElementName(Socket.GetElement());
     }
-    // The form word last, as "Phoenix Ring": an empty one is "Adapter Ring" (D-223).
+    // D-223
     return InSocket.IsEmpty() ? EmptyAdapterName : FText::Format(LOCTEXT("AdapterBySocket", "{0} {1}"), InSocket, GetAdapterFormName(Adapter->Form));
 }
 
@@ -874,7 +867,6 @@ void WoRGameNames::NumberRepeatedNames(TArray<FText> &Names, TConstArrayView<EIt
     const bool bByTier = Tiers.Num() == Names.Num();
     constexpr int32 NO_TIER = -1;
     const auto TierOf = [&](int32 Index) { return bByTier ? static_cast<int32>(Tiers[Index]) : NO_TIER; };
-    // The strip's letter: which names are held by more than one tier.
     TMap<FString, TSet<int32>> TiersByName;
     for (int32 Index = 0; bTierLetter && Index < Names.Num(); ++Index)
     {
@@ -963,7 +955,7 @@ FText WoRGameNames::GetInteractVerbName(EInteractVerb Verb)
 
 FText WoRGameNames::GetRestServiceName(ERestService Service)
 {
-    // Placeholder words until the art names the objects (D-214: an anvil; a ritual tree; a shrine; V himself or his mirror).
+    // D-214
     switch (Service)
     {
     case ERestService::Blacksmith:
@@ -1038,7 +1030,7 @@ FText WoRGameNames::GetElementLetter(ESpellElement Element)
     case ESpellElement::Void:
         return LOCTEXT("ElementLetter_Void", "Vo");
     case ESpellElement::Reality:
-        return LOCTEXT("ElementLetter_Reality", "?"); // D-095: players never see "Reality"
+        return LOCTEXT("ElementLetter_Reality", "?");  // D-095
     case ESpellElement::None:
     default:
         return FText::GetEmpty();

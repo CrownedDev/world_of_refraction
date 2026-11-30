@@ -1,6 +1,3 @@
-// MaxResourcesSpec.cpp
-// B-623: wor.Debug.MaxResources' top-up, headless. Every live balance reaches 9999; one above stays; a second run
-// changes nothing. The console command's wallet lookup and save are proven in PIE (docs/PIE/B-623.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -59,4 +56,4 @@ void FMaxResourcesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

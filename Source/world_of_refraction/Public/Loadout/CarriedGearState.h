@@ -1,7 +1,4 @@
-// CarriedGearState.h
-// B-115 (D-013, D-093): the crystal state a party member carries from one fight to the next in a
-// run, and (Q-115) a Broken Darkness member's absorption pool. Pawns are respawned from authored data every fight, so without this the wear, the +10
-// between-fight repair and a destroyed gem never reached the next fight.
+// D-013, D-093, Q-115
 
 #pragma once
 
@@ -21,15 +18,14 @@ struct WORLD_OF_REFRACTION_API FCarriedAttachment
 	UPROPERTY()
 	TObjectPtr<UObject> Holder = nullptr;
 
-	/** B-310 (D-111): the owned item the attachment sits on. Matched first, so two identical adapters keep their
-	 *  own wear; invalid for asset-built gear and for state saved before B-310 (then Holder + slot order). */
+	/** The owned item the attachment sits on. (D-111) */
 	UPROPERTY()
 	FGuid GearID;
 
 	UPROPERTY()
 	FRuntimeAttachedItem Attached;
 
-	/** B-351b (D-141): the item's stone socket, carried the same way (empty: none). */
+	/** The item's stone socket, carried the same way (empty: none). (D-141) */
 	UPROPERTY()
 	FRuntimeAttachedItem StoneSocket;
 };
@@ -54,8 +50,7 @@ struct WORLD_OF_REFRACTION_API FCarriedGearState
 	FEvolutionAttachment PrimaryEvolution;
 };
 
-/** Q-115: a born Broken Darkness member's absorption pool as the fight left it. EP above max
- *  re-enters overload at once; strain and a non-born caster's transformation start fresh. */
+/** A born Broken Darkness member's absorption pool as the fight left it. EP above max re-enters overload at once; strain and a non-born caster's transformation start fresh. (Q-115) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FCarriedAbsorptionState
 {

@@ -1,6 +1,3 @@
-// NameTablesSpec.cpp
-// B-253 (DRY audit A14): crystal names and tier letters come from one table each (ItemIdentity::GetTypeName,
-// TierHelpers); the evolution and debug copies forward to them with the same text (the debug ones are private).
 
 #if WITH_DEV_AUTOMATION_TESTS
 

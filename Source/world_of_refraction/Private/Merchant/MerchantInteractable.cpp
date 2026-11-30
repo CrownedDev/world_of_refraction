@@ -1,4 +1,3 @@
-// MerchantInteractable.cpp
 
 #include "Merchant/MerchantInteractable.h"
 #include "Player/WoRInteract.h"
@@ -67,7 +66,6 @@ void AMerchantInteractable::BeginPlay()
 void AMerchantInteractable::OnConstruction(const FTransform &Transform)
 {
     Super::OnConstruction(Transform);
-    // Before registration finishes the static root still takes a new mesh.
     // TODO(B-143 / B-144): async load once V's real meshes land.
     if (UStaticMesh *Outfit = Merchant ? Merchant->VOutfitMesh.LoadSynchronous() : nullptr)
     {
@@ -143,8 +141,6 @@ void AMerchantInteractable::Interact()
         return;
     }
 
-    // Cluster 3a: the shop subsystem owns the window. PawnInRange IS the instigator —
-    // Interact() is only reachable while a player pawn stands in the trigger.
     APawn *Pawn = PawnInRange.Get();
     if (!Pawn)
     {
@@ -164,7 +160,7 @@ void AMerchantInteractable::Interact()
 
 AMerchantInteractable *AMerchantInteractable::FindNearestInRange(APawn *Pawn)
 {
-    return WoRInteract::FindNearestOverlapping<AMerchantInteractable>(Pawn); // B-256
+    return WoRInteract::FindNearestOverlapping<AMerchantInteractable>(Pawn);
 }
 
 void AMerchantInteractable::OnTriggerBeginOverlap(UPrimitiveComponent * /*OverlappedComponent*/, AActor *OtherActor,
@@ -195,7 +191,7 @@ void AMerchantInteractable::OnTriggerEndOverlap(UPrimitiveComponent * /*Overlapp
 
 FString AMerchantInteractable::GetHintText() const
 {
-    // B-491 (D-213): the prompt's line ("E  Talk · Blacksmith"), as HubInteract's prompt for a merchant.
+    // D-213
     return Merchant ? WoRHubHUD::FormatPromptLine(FInteractPrompt(EInteractVerb::Talk, WoRGameNames::GetMerchantTypeName(Merchant->MerchantType))).ToString()
                     : FString::Printf(TEXT("%s (no Merchant assigned)"), *GetName());
 }

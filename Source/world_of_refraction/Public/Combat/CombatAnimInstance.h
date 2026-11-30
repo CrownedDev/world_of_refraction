@@ -1,11 +1,9 @@
-// CombatAnimInstance.h
-// Custom AnimInstance that manages combat stance montages
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Animation/AnimInstance.h"
-#include "Combat/CombatNotify.h" // ECombatNotifyFamily for the typed delegate
+#include "Combat/CombatNotify.h"
 #include "CombatAnimInstance.generated.h"
 
 class UCharacterDataComponent;
@@ -22,15 +20,11 @@ class WORLD_OF_REFRACTION_API UCombatAnimInstance : public UAnimInstance
 public:
     UCombatAnimInstance();
 
-    // ==================== STATE ====================
-
     UPROPERTY(BlueprintReadOnly, Category = "Combat")
     bool bIsArmed = false;
 
     UPROPERTY(BlueprintReadOnly, Category = "Combat")
     UCharacterDataComponent *CharacterDataComponent = nullptr;
-
-    // ==================== MONTAGE CONTROL ====================
 
     /** Play the current stance idle montage (looping) */
     UFUNCTION(BlueprintCallable, Category = "Combat")
@@ -43,8 +37,6 @@ public:
     /** Called after an action montage finishes to resume stance */
     UFUNCTION(BlueprintCallable, Category = "Combat")
     void ResumeStanceMontage();
-
-    // ==================== ACTION MONTAGE (Unified) ====================
 
     /** Play any action montage (attack, ability, spell), auto-resumes stance when done */
     UFUNCTION(BlueprintCallable, Category = "Combat Animation")
@@ -59,27 +51,20 @@ public:
     UFUNCTION(BlueprintPure, Category = "Combat")
     bool IsPlayingAction() const { return bIsPlayingAction; }
 
-    /** Delegate broadcast when action montage ends */
     DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnActionMontageEnded, UAnimMontage *, Montage, bool, bInterrupted);
 
     UPROPERTY(BlueprintAssignable, Category = "Combat")
     FOnActionMontageEnded OnActionMontageEnded;
 
-    /** Broadcast when animation notify fires during action montage */
     DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnActionNotify, FName, NotifyName);
 
     UPROPERTY(BlueprintAssignable, Category = "Combat")
     FOnActionNotify OnActionNotify;
 
-    /** Production notify contract (Stage 2): UCombatNotify broadcasts its
-     *  family + index here. The runner binds at Stage 12; coexists with the
-     *  name-based OnActionNotify path until then. */
     DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnCombatNotify, ECombatNotifyFamily, Family, int32, Index);
 
     UPROPERTY(BlueprintAssignable, Category = "Combat")
     FOnCombatNotify OnCombatNotify;
-
-    // ==================== MOVEMENT MONTAGE ====================
 
     /** Play a movement montage (approach/return), blocks stance updates */
     UFUNCTION(BlueprintCallable, Category = "Combat")
@@ -93,8 +78,6 @@ public:
     UFUNCTION(BlueprintPure, Category = "Combat")
     bool IsPlayingMovement() const { return bIsPlayingMovement; }
 
-    // ==================== DEBUG ====================
-
 protected:
     virtual void NativeInitializeAnimation() override;
     virtual void NativeUpdateAnimation(float DeltaSeconds) override;
@@ -104,7 +87,6 @@ private:
     UPROPERTY(Transient)
     TObjectPtr<ULoadoutComponent> LoadoutComponent;
 
-    /** Set once the owner pawn existed for a lookup; a pawn without a loadout is not re-searched. */
     bool bReferencesCached = false;
 
     void CacheReferences();
@@ -118,8 +100,6 @@ private:
     /** Last stance we applied (to detect changes) */
     UPROPERTY()
     UStanceData *LastAppliedStance = nullptr;
-
-    // ==================== ACTION MONTAGE (Unified) ====================
 
     /** Called when any action montage ends */
     UFUNCTION()

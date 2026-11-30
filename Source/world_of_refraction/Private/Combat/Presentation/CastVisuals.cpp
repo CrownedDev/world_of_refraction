@@ -1,5 +1,3 @@
-// CastVisuals.cpp
-// B-394: see CastVisuals.h.
 
 #include "Combat/Presentation/CastVisuals.h"
 #include "Combat/Actions/ActionStructs.h"
@@ -33,7 +31,6 @@ namespace
 		return VFX.IsNull() ? FString(TEXT("(none)")) : VFX.GetAssetName();
 	}
 
-	/** The asset Source names, or a null pointer when it has none authored. */
 	TSoftObjectPtr<UNiagaraSystem> CastAssetFor(ECastVFXSource Source, const FCastVisualInputs &Inputs, EAdapterForm Form,
 											const UImpactVisualDefaults *Defaults)
 	{
@@ -63,7 +60,7 @@ ECastVFXSource CastVisuals::PickSource(const FCastVisualInputs &Inputs, ECastVFX
 	{
 		return ECastVFXSource::Skill;
 	}
-	// D-170: a weapon's attack VFX are fixed; attacks and abilities are the weapon's.
+	// D-170
 	if (!Inputs.bIsSpell)
 	{
 		return ECastVFXSource::Weapon;
@@ -72,7 +69,7 @@ ECastVFXSource CastVisuals::PickSource(const FCastVisualInputs &Inputs, ECastVFX
 	{
 		return ECastVFXSource::Skill;
 	}
-	// D-170: a Generic with both a weapon and an adapter shows the class preference, whichever one the spell came from.
+	// D-170
 	if (Inputs.CharacterClass == ECharacterClass::Generic && Inputs.Weapon && Inputs.Adapter)
 	{
 		return GenericPreference == ECastVFXPreference::Weapon ? ECastVFXSource::Weapon : ECastVFXSource::AdapterDefault;
@@ -81,13 +78,12 @@ ECastVFXSource CastVisuals::PickSource(const FCastVisualInputs &Inputs, ECastVFX
 	{
 		return ECastVFXSource::Weapon;
 	}
-	// With no adapter worn, only a Refractor's spells take the Ring default (Q-394): an enemy or a Generic / Resonator
-	// casting an innate spell keeps the skill's own visual, so a filled Ring row doesn't reskin every monster's cast.
+	// Q-394
 	if (!Inputs.Adapter && Inputs.CharacterClass != ECharacterClass::Caster)
 	{
 		return ECastVFXSource::Skill;
 	}
-	// An adapter's spell, a Refractor's innate spell and an evolution's spell: the adapter type's default (Q-394).
+	// Q-394
 	return ECastVFXSource::AdapterDefault;
 }
 
@@ -101,7 +97,6 @@ FCastVisualChoice CastVisuals::Resolve(const FCastVisualInputs &Inputs, const UI
 	Choice.VFX = CastAssetFor(Choice.Source, Inputs, Choice.AdapterForm, Defaults);
 	if (Choice.VFX.IsNull() && Choice.Source != ECastVFXSource::Skill)
 	{
-		// Nothing authored for the picked source yet: today's visual, so play is unchanged until the data is set.
 		Choice.VFX = Inputs.SkillVFX;
 		Choice.bFellBackToSkill = true;
 	}
@@ -122,7 +117,6 @@ FCastVisualInputs CastVisuals::GatherInputs(const AActor *Caster, const FAction 
 	{
 		Inputs.CharacterClass = Loadout->GetCharacterClass();
 		Inputs.Weapon = Loadout->GetActiveWeapon();
-		// GetActiveRing answers for a Resonator only, GetPrimaryRing for the other classes (B-304).
 		const URingData *Active = Loadout->GetActiveRing();
 		Inputs.Adapter = Active ? Active : Loadout->GetPrimaryRing();
 	}

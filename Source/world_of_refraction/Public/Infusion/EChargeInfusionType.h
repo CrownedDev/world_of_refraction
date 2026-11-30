@@ -1,5 +1,3 @@
-// EChargeInfusionType.h
-// Determines what type of action is being charged for the infusion system
 
 #pragma once
 
@@ -41,18 +39,13 @@ enum class EChargeInfusionType : uint8
     Ability UMETA(DisplayName = "Ability Infusion")
 };
 
-/**
- * Helper functions for charge infusion type
- */
 namespace ChargeInfusionTypeHelpers
 {
-    /** Is this an active charge type? */
     inline bool IsCharging(EChargeInfusionType Type)
     {
         return Type != EChargeInfusionType::None;
     }
 
-    /** Get display name */
     inline FString GetTypeName(EChargeInfusionType Type)
     {
         switch (Type)
@@ -68,13 +61,11 @@ namespace ChargeInfusionTypeHelpers
         }
     }
 
-    /** Does this type use size scaling? */
     inline bool UsesSizeScaling(EChargeInfusionType Type)
     {
         return Type == EChargeInfusionType::Spell;
     }
 
-    /** Does this type use player-selected source? */
     inline bool UsesSelectedSource(EChargeInfusionType Type)
     {
         return Type == EChargeInfusionType::Ability;

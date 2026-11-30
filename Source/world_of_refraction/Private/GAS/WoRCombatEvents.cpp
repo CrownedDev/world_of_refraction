@@ -1,4 +1,3 @@
-// WoRCombatEvents.cpp
 
 #include "GAS/WoRCombatEvents.h"
 #include "Abilities/GameplayAbilityTypes.h"
@@ -36,7 +35,6 @@ namespace WoRCombatEvents
 		{
 			UE_LOG(LogWoREffects, Display, TEXT("[CombatEvents] %s"), *GetEventDebugString(Payload));
 		}
-		// As UAbilitySystemBlueprintLibrary::SendGameplayEventToActor, without its error for actors with no ASC.
 		FScopedPredictionWindow PredictionWindow(ASC, true);
 		ASC->HandleGameplayEvent(Event, &Payload);
 		return true;

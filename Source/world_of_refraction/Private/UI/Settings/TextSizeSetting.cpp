@@ -1,4 +1,3 @@
-// TextSizeSetting.cpp
 
 #include "UI/Settings/TextSizeSetting.h"
 
@@ -13,7 +12,7 @@
 
 namespace TextSizeScales
 {
-	/** B-453d (Q-453d): about 15% a step, as The Last of Us Part II's and Spider-Man's text size options grow. */
+	// Q-453d
 	constexpr float NORMAL = 1.0f;
 	constexpr float LARGE = 1.15f;
 	constexpr float LARGER = 1.3f;
@@ -54,11 +53,7 @@ float WoRTextSize::GetScale(ETextSizeLevel Level)
 
 namespace
 {
-	/** The project's own ApplicationScale, read before the first change, so the levels multiply it and the last
-	 *  Restore puts it back exactly. */
 	TOptional<float> GProjectTextScale;
-	/** Who has applied a level and not restored yet (each game instance's save subsystem, PIE clients included): the
-	 *  scale is one per process, so it goes back only when the last one ends. */
 	TSet<const UObject *> GTextScaleOwners;
 }
 
@@ -77,7 +72,7 @@ void WoRTextSize::Apply(ETextSizeLevel Level, const UObject *Owner)
 	const float Scale = GProjectTextScale.GetValue() * GetScale(Level);
 	if (!FMath::IsNearlyEqual(Settings->ApplicationScale, Scale))
 	{
-		Settings->ApplicationScale = Scale; // read by the game viewport's DPI scale every frame
+		Settings->ApplicationScale = Scale;
 		UE_LOG(LogWoRUI, Log, TEXT("[TextSize] %s"), *GetTextSizeString(Level));
 	}
 }
@@ -87,7 +82,7 @@ void WoRTextSize::Restore(const UObject *Owner)
 	GTextScaleOwners.Remove(Owner);
 	if (GTextScaleOwners.Num() > 0 || !GProjectTextScale.IsSet())
 	{
-		return; // another game instance still shows its own level
+		return;
 	}
 	if (UUserInterfaceSettings *Settings = GetMutableDefault<UUserInterfaceSettings>())
 	{

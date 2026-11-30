@@ -1,4 +1,3 @@
-// JournalScreenWidget.cpp
 
 #include "UI/Menus/JournalScreenWidget.h"
 
@@ -16,8 +15,6 @@
 
 namespace JournalScreenStyle
 {
-	// B-630 (mockup menus/journal/v2, 1280x720 shown at 1080p): the loadout screen's three columns (v5); the shared look
-	// is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float HeaderGap = 24.0f;
 	constexpr float LeftWidth = 600.0f;
@@ -29,11 +26,9 @@ namespace JournalScreenStyle
 	constexpr float KindStripWidth = 6.0f;
 	constexpr float StepMarkWidth = 36.0f;
 	constexpr float ReaderScrollStep = 120.0f;
-	/** The kind plate's lit word: a line under it (as the loadout screen's selectors). */
 	constexpr float KindUnderlineHeight = 3.0f;
-	/** Between two hints on the bottom line (as the settings screen's). */
 	const TCHAR *const HintGap = TEXT("        ");
-	// The quest kinds' colours (UIScreens #6: Main gold, Side grey, Secret violet). TODO: UI_Theme.md's shades.
+	// TODO: UI_Theme.md's shades.
 	inline const FLinearColor MainQuestColor = FLinearColor::FromSRGBColor(FColor(232, 200, 96));
 	inline const FLinearColor SecretQuestColor = FLinearColor::FromSRGBColor(FColor(168, 77, 245));
 
@@ -50,7 +45,6 @@ namespace JournalScreenStyle
 		}
 	}
 
-	/** The reader's text scrolls on the right stick and Page Up / Down (the list has the left stick). */
 	bool IsReaderUpKey(const FKey &Key) { return Key == EKeys::PageUp || Key == EKeys::Gamepad_RightStick_Up; }
 	bool IsReaderDownKey(const FKey &Key) { return Key == EKeys::PageDown || Key == EKeys::Gamepad_RightStick_Down; }
 }
@@ -58,7 +52,7 @@ namespace JournalScreenStyle
 UJournalScreenWidget::UJournalScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its rows are plain borders
+	SetIsFocusable(true);
 }
 
 UJournalScreenWidget *UJournalScreenWidget::Open(APlayerController *PC)
@@ -136,7 +130,6 @@ void UJournalScreenWidget::BuildTree()
 	AddToRow(Body, MakeSized(WidgetTree, MiddleWidth, 0.0f, MakePanel(Middle)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 	AddToRow(Body, MakeSized(WidgetTree, RightWidth, 0.0f, MakePanel(Right)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	// Left: the page's name and count, the ‹ kind › plate, the list, the line under it.
 	UHorizontalBox *ListHead = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	ListTitle = MakeText(WidgetTree, RowFontSize, TextColor, true);
 	AddToRow(ListHead, ListTitle, FMargin(0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -156,7 +149,6 @@ void UJournalScreenWidget::BuildTree()
 	};
 	AddArrow(LOCTEXT("KindPrev", "‹"), FMargin(0.0f, 0.0f, SectionGap, 0.0f));
 	FilterTabBox = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	// Many kinds (a memory per character, lore per place) scroll sideways; the lit word is kept in view (Refresh).
 	FilterScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 	FilterScroll->SetOrientation(Orient_Horizontal);
 	FilterScroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
@@ -169,7 +161,6 @@ void UJournalScreenWidget::BuildTree()
 	ListNote = MakeWrappedText(WidgetTree, SmallFontSize, OffColor);
 	AddToColumn(Left, ListNote, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 
-	// Middle: the focused entry, always open.
 	ReaderTitle = MakeWrappedText(WidgetTree, NameFontSize, TextColor, true);
 	ReaderKicker = MakeWrappedText(WidgetTree, LineFontSize, DimColor, true);
 	StepBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
@@ -181,7 +172,6 @@ void UJournalScreenWidget::BuildTree()
 	AddToColumn(Middle, StepBox, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
 	AddToColumn(Middle, ReaderScroll, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	// Right: Details, the facts, the buttons, the note.
 	UTextBlock *DetailsHeading = MakeText(WidgetTree, RowFontSize, TextColor, true);
 	DetailsHeading->SetText(LOCTEXT("Details", "Details"));
 	AddToColumn(Right, DetailsHeading);
@@ -195,7 +185,7 @@ void UJournalScreenWidget::BuildTree()
 	ReaderNote = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
 	AddToColumn(Right, ReaderNote, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 
-	HintText = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	HintText = MakeHintBar(WidgetTree);
 	AddToColumn(Main, HintText)->SetHorizontalAlignment(HAlign_Right);
 }
 
@@ -284,7 +274,6 @@ UJournalScreenWidget::FStepWidgets UJournalScreenWidget::BuildStep()
 void UJournalScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	// The stack may hand back a pooled instance: every open starts on Quests with every secret quest hidden.
 	Page = EJournalPage::Quests;
 	Filter = 0;
 	SelectedRow = 0;
@@ -299,8 +288,7 @@ void UJournalScreenWidget::NativeOnActivated()
 
 void UJournalScreenWidget::NativeOnDeactivated()
 {
-	// Q-397b: a shown secret quest is hidden again once the journal closes; the rows are refilled so no text block
-	// keeps its name while the screen leaves.
+	// Q-397b
 	State = FJournalState();
 	Refresh(/*bScrollIntoView=*/false);
 	Super::NativeOnDeactivated();
@@ -320,12 +308,12 @@ void UJournalScreenWidget::Refresh(bool bScrollIntoView)
 	SelectedRow = View.Rows.Num() > 0 ? FMath::Clamp(SelectedRow, 0, View.Rows.Num() - 1) : 0;
 	if (View.Rows.IsValidIndex(SelectedRow))
 	{
-		WoRJournalScreen::MarkOpened(GetGameInstance(), View.Rows[SelectedRow]); // B-463c: in the reader now, so opened
+		WoRJournalScreen::MarkOpened(GetGameInstance(), View.Rows[SelectedRow]);
 	}
 	if (!RowScroll)
 	{
 		ShownButtons = GetButtons();
-		return; // headless: no tree
+		return;
 	}
 
 	for (int32 Index = 0; Index < PageTabs.Num(); ++Index)
@@ -337,7 +325,6 @@ void UJournalScreenWidget::Refresh(bool bScrollIntoView)
 	ListTitle->SetText(WoRJournalScreen::GetPageName(Page));
 	CountText->SetText(View.CountLine);
 
-	// The kind words and the rows are made as a page first needs them and refilled after (never rebuilt).
 	while (FilterTabs.Num() < View.Filters.Num())
 	{
 		AddFilterWord();
@@ -380,12 +367,10 @@ void UJournalScreenWidget::Refresh(bool bScrollIntoView)
 		Widgets.Tag->SetText(Row.Tag);
 		Widgets.Tag->SetColorAndOpacity(FSlateColor(Row.bDone ? OffColor : Row.bQuest ? GetKindColor(Row.Kind) : CyanColor));
 		SetShown(Widgets.Tracked.Get(), Row.bTracked);
-		// Collapsing the strip's sized box keeps a row without a kind flush left.
 		SetShown(Widgets.KindStrip->GetParent(), Row.bQuest);
 		Widgets.KindStrip->SetBrushColor(GetKindColor(Row.Kind));
 	}
 	ListNote->SetText(View.ListNote);
-	// Memories and Lore count in the note too: it shows once, beside the title.
 	SetShown(ListNote, !View.ListNote.IsEmpty() && !View.ListNote.EqualTo(View.CountLine));
 
 	RefreshReader();
@@ -427,7 +412,6 @@ void UJournalScreenWidget::RefreshReader()
 		{
 			continue;
 		}
-		// B-630 (mockup v2): a done step is ticked and dim; the one in progress has the arrow and is lit.
 		const FJournalStep &Step = Shown.Steps[Index];
 		Widgets.Mark->SetText(Step.bDone ? LOCTEXT("StepDoneMark", "✓") : LOCTEXT("StepCurrentMark", "►"));
 		Widgets.Mark->SetColorAndOpacity(FSlateColor(Step.bDone ? GoodColor : CyanColor));
@@ -437,7 +421,6 @@ void UJournalScreenWidget::RefreshReader()
 	SetShown(StepBox, Shown.Steps.Num() > 0);
 
 	ReaderBody->SetText(Shown.Body);
-	// Visible, not SelfHitTestInvisible: the scroll box itself has to take the mouse wheel.
 	ReaderScroll->SetVisibility(Shown.Body.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	ReaderScroll->ScrollToStart();
 }
@@ -546,7 +529,7 @@ FText UJournalScreenWidget::GetHints() const
 		}
 		if (Row->IsSecret())
 		{
-			Parts.Add(FText::FormatNamed(LOCTEXT("HintToggle", "{Toggle}  {Verb}"), TEXT("Verb"), Row->ToggleVerb)); // D-198: Show or Hide
+			Parts.Add(FText::FormatNamed(LOCTEXT("HintToggle", "{Toggle}  {Verb}"), TEXT("Verb"), Row->ToggleVerb));  // D-198
 		}
 	}
 	if (Page == EJournalPage::Quests)
@@ -563,7 +546,7 @@ void UJournalScreenWidget::MovePage(int32 Delta)
 	Page = static_cast<EJournalPage>(((static_cast<int32>(Page) + Delta) % Count + Count) % Count);
 	Filter = 0;
 	SelectedRow = 0;
-	State.TalkId = NAME_None; // a talk left half way starts again
+	State.TalkId = NAME_None;
 	State.TalkLines = 0;
 	Refresh();
 }
@@ -604,7 +587,7 @@ void UJournalScreenWidget::PressSelect()
 	{
 		if (WoRJournalScreen::ToggleTrack(GetGameInstance(), *Row))
 		{
-			Refresh(); // the row keeps its place: tracking doesn't reorder the list
+			Refresh();
 		}
 		return;
 	}
@@ -612,7 +595,6 @@ void UJournalScreenWidget::PressSelect()
 	if (Row && WoRJournalScreen::PlayNextLine(GetGameInstance(), *Row, State, ObjectPtrDecay(Story)))
 	{
 		Refresh();
-		// Starting a talk lets the one read before it leave Ready, so the rows may have moved up: stay on this talk.
 		const int32 NewIndex = View.Rows.IndexOfByPredicate([TalkId](const FJournalRow &Other) { return Other.Id == TalkId; });
 		if (NewIndex != INDEX_NONE && NewIndex != SelectedRow)
 		{
@@ -621,7 +603,7 @@ void UJournalScreenWidget::PressSelect()
 		}
 		if (ReaderScroll)
 		{
-			ReaderScroll->ScrollToEnd(); // the new line is the last one
+			ReaderScroll->ScrollToEnd();
 		}
 	}
 }
@@ -679,7 +661,6 @@ FReply UJournalScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const 
 		return FReply::Handled();
 	}
 	const bool bPageKey = IsTabPrevKey(Key) || IsTabNextKey(Key);
-	// B-630: Left / Right turn the kind plate; LT / RT still do.
 	const bool bFilterKey = IsLeftKey(Key) || IsRightKey(Key) || IsSubTabPrevKey(Key) || IsSubTabNextKey(Key);
 	if (bPageKey || bFilterKey || IsConfirmKey(Key) || IsToggleKey(Key) || IsSecondActionKey(Key) || IsBackKey(Key))
 	{
@@ -709,7 +690,6 @@ FReply UJournalScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const 
 		}
 		else
 		{
-			// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 			HandleBackAction();
 		}
 		return FReply::Handled();
@@ -731,7 +711,6 @@ int32 UJournalScreenWidget::FindUnder(const TArray<TObjectPtr<UBorder>> &Boxes, 
 
 int32 UJournalScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 {
-	// B-602: the rows' places as scrolled now (a row scrolled out of view keeps its last drawn place).
 	return WoRMenuStyle::FindScrolledRowUnder(RowScroll, FMath::Min(RowWidgets.Num(), View.Rows.Num()),
 											  [this](int32 Index) -> const UWidget * { return RowWidgets[Index].Frame.Get(); },
 											  MouseEvent.GetScreenSpacePosition());
@@ -752,12 +731,11 @@ int32 UJournalScreenWidget::FindButtonUnder(const FPointerEvent &MouseEvent) con
 
 FReply UJournalScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a row, so a resting cursor doesn't fight the keys.
 	const int32 Row = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindRowUnder(InMouseEvent);
 	if (View.Rows.IsValidIndex(Row) && Row != SelectedRow)
 	{
 		SelectedRow = Row;
-		Refresh(/*bScrollIntoView=*/false); // the list mustn't move under the cursor
+		Refresh(/*bScrollIntoView=*/false);
 	}
 	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
 }
@@ -771,7 +749,7 @@ FReply UJournalScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry
 	const int32 Tab = FindUnder(PageTabs, InMouseEvent);
 	if (Tab != INDEX_NONE)
 	{
-		if (Tab != static_cast<int32>(Page)) // a click on the lit tab changes nothing
+		if (Tab != static_cast<int32>(Page))
 		{
 			MovePage(Tab - static_cast<int32>(Page));
 		}
@@ -789,7 +767,6 @@ FReply UJournalScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry
 	const int32 Row = FindRowUnder(InMouseEvent);
 	if (View.Rows.IsValidIndex(Row))
 	{
-		// B-630: a click only lights a row; the Details buttons act.
 		if (Row != SelectedRow)
 		{
 			SelectedRow = Row;
@@ -800,7 +777,7 @@ FReply UJournalScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry
 	const int32 Button = FindButtonUnder(InMouseEvent);
 	if (ShownButtons.IsValidIndex(Button))
 	{
-		if (ShownButtons[Button].Refusal.IsEmpty()) // a greyed button only shows why
+		if (ShownButtons[Button].Refusal.IsEmpty())
 		{
 			PressButton(ShownButtons[Button].Kind);
 		}

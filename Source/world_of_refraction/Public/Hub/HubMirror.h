@@ -1,7 +1,4 @@
-// HubMirror.h
-// D-234 (B-541): the hub's mirror (Press E). One mirror for the player's look and, later, the loadout presets
-// (D-221 stage 3). Its rows are Spirit, Presets and Cosmetics, and only the ones that work show: today that is
-// Spirit alone, so the mirror opens the Spirit screen (UFormsScreenWidget) directly. Placed in the hub map.
+// D-234, D-221
 
 #pragma once
 

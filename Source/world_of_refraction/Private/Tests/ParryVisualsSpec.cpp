@@ -1,9 +1,4 @@
-// ParryVisualsSpec.cpp
-// B-393 (D-170 corrected 2026-11-09, Q-393): a landed parry's visuals. The weapon guard always sparks; the guard's
-// parry-effect cosmetic plays tinted by the element behind it (the weapon's crystal, weapon guard only; a Refractor's
-// element; an adapter's crystal); the loadout priority picks when two apply; with no element there is no effect, so a
-// weapon sparks only and the unarmed guard shows nothing. A Perfect Guard's flash takes the spark's place.
-// B-503s (D-218): a member's field attack pick replaces the guard and priority settings.
+// D-170, Q-393, D-218
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +24,6 @@ namespace
 		return TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(FString::Printf(TEXT("/Game/Test/%s.%s"), Name, Name)));
 	}
 
-	/** A weapon-guard parry with every cosmetic slot filled and no element behind it. */
 	FParryVisualInputs WeaponGuardInputs()
 	{
 		FParryVisualInputs Inputs;
@@ -47,8 +41,6 @@ BEGIN_DEFINE_SPEC(FParryVisualsSpec, "WoR.Presentation.ParryVisuals",
 				  EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FWoRTestWorld> TestWorld;
 
-	/** A combatant of Class (a Caster keyed to Innate) whose cosmetics fill every parry slot; with bArmed, holding a
-	 *  weapon with no crystal. */
 	ULoadoutComponent *SpawnDefender(ECharacterClass Class, ESpellElement Innate, bool bArmed)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -124,11 +116,11 @@ void FParryVisualsSpec::Define()
 		{
 			FFieldAttackEntry Swing;
 			FParryVisualInputs Inputs = WeaponGuardInputs();
-			Inputs.MagicElement = ESpellElement::Wind; // the settings' own magic: a pick drops it
+			Inputs.MagicElement = ESpellElement::Wind;
 			ParryVisuals::ApplyFieldPick(Inputs, Swing, /*bWeaponInHand=*/true);
 			const FParryVisualChoice Plain = ParryVisuals::Resolve(Inputs);
 			TestTrue(TEXT("a plain weapon: the spark only"), Plain.ShouldSpawnSpark() && !Plain.ShouldSpawnEffect());
-			Swing.Element = ESpellElement::Lightning; // "Lightning Sword", a ring's infusion
+			Swing.Element = ESpellElement::Lightning;
 			ParryVisuals::ApplyFieldPick(Inputs, Swing, true);
 			const FParryVisualChoice Infused = ParryVisuals::Resolve(Inputs);
 			TestTrue(TEXT("infused: the spark and the weapon guard's effect in Lightning"),
@@ -139,7 +131,7 @@ void FParryVisualsSpec::Define()
 
 			FFieldAttackEntry DarkFire;
 			DarkFire.Kind = EFieldAttackKind::Innate;
-			DarkFire.Element = ESpellElement::Fire; // "Dark Fire" and "(R) Fire" carry Fire
+			DarkFire.Element = ESpellElement::Fire;
 			ParryVisuals::ApplyFieldPick(Inputs, DarkFire, true);
 			const FParryVisualChoice Pulse = ParryVisuals::Resolve(Inputs);
 			TestTrue(TEXT("a pulse: unarmed, no spark, the unarmed effect in Fire"), Inputs.Guard == EGuardStyle::Unarmed && !Pulse.ShouldSpawnSpark() &&
@@ -210,7 +202,7 @@ void FParryVisualsSpec::Define()
 			Record.MemberId = FGuid::NewGuid();
 			CharComp->PartyMemberId = Record.MemberId;
 			TestTrue(TEXT("never picked: the weapon guard setting"), Loadout->GetGuardStyle() == EGuardStyle::Weapon);
-			constexpr int32 ICE_OPTION = 1; // the plain weapon has no element, so: the innate Water, then its Ice
+			constexpr int32 ICE_OPTION = 1;
 			PartySession->SetMemberFieldAttackIndex(0, ICE_OPTION);
 			TestTrue(TEXT("picked: the innate's pulse guards unarmed"), Loadout->GetGuardStyle() == EGuardStyle::Unarmed);
 			const FParryVisualChoice Choice = ParryVisuals::ResolveForDefender(Loadout->GetOwner(), PARRY_TEST_NORMAL_GUARD);
@@ -231,4 +223,4 @@ void FParryVisualsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

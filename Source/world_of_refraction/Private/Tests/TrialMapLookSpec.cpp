@@ -1,5 +1,3 @@
-// TrialMapLookSpec.cpp
-// B-189 (RunStructure §4): a trial's element sets its map's sky, fog and sun from one table; Generic changes nothing.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -71,7 +69,7 @@ void FTrialMapLookSpec::Define()
 			const FTrialMapLook Look = TrialMapLook::ForElement(ESpellElement::Darkness);
 			TestEqual(TEXT("one sun"), Result.Suns, 1);
 			TestEqual(TEXT("one fog"), Result.Fogs, 1);
-			TestTrue(TEXT("sun colour"), SunLight->GetLightColor().Equals(Look.SunColour, 0.02f)); // stored as an sRGB FColor
+			TestTrue(TEXT("sun colour"), SunLight->GetLightColor().Equals(Look.SunColour, 0.02f));
 			TestEqual(TEXT("sun intensity scaled"), SunLight->Intensity, AuthoredIntensity * Look.SunIntensityScale, 0.01f);
 			TestEqual(TEXT("fog density"), Fog->GetComponent()->FogDensity, Look.FogDensity, 0.0001f);
 		});

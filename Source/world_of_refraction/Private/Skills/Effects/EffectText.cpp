@@ -1,7 +1,4 @@
-// EffectText.cpp
-// Wording follows wor-deckbuilder docs/reference/07-text-grammar.md: imperative bodies, the
-// side as the verb's object, "for N turns" for standing effects and "each turn for N turns" for
-// payouts. This game's own triggers, stats and effect kinds are worded in Q-045.
+// Q-045
 
 #include "Skills/Effects/EffectText.h"
 #include "Combat/CombatConstants.h"
@@ -19,15 +16,13 @@ namespace
     constexpr int32 TRIGGERED_BLOCK = 1;
     constexpr int32 PASSIVE_BLOCK = 2;
 
-    /** ModifyEnergyCost: positive is cheaper, like SpellCostBuff (ActionExecutor's cost multiplier); aimed at an
-     *  enemy it makes their skills dearer (D-054 / Q-267). */
+    // D-054, Q-267
     bool IsCostCut(const FSkillEffectPayload &P)
     {
         return P.EffectType == ESkillEffectType::SpellCostBuff
                || (P.EffectType == ESkillEffectType::ModifyEnergyCost && P.GetClassifyingMagnitude() >= 0.0f);
     }
 
-    /** The recipient of a payload, as the verb's object ("an Enemy", "2 Allies", "all Enemies"). */
     struct FSide
     {
         bool bSelf = false;
@@ -79,16 +74,14 @@ namespace
         return FText::Format(LOCTEXT("Percent", "{0}%"), FText::AsNumber(FMath::RoundToInt(FMath::Abs(Fraction) * PERCENT_SCALE)));
     }
 
-    /** A flat Value wins; otherwise the Magnitude as a percent (FSkillEffectPayload: "Don't set with Magnitude"). */
     FText Amount(const FSkillEffectPayload &P)
     {
         return P.Value != 0 ? FText::AsNumber(FMath::Abs(P.Value)) : Percent(P.Magnitude);
     }
 
-    /** Ignore Defense's amount: a Value is percent points (D-086); none (or a 1 = on flag) is all of it. */
+    // D-086
     FText IgnoreDefenseAmount(const FSkillEffectPayload &P)
     {
-        // The runtime value: Value, or Magnitude as percent points (SkillEffectManager's payload rule).
         const float Points = P.Value != 0 ? FMath::Abs(static_cast<float>(P.Value)) : P.Magnitude * PERCENT_SCALE;
         if (Points > CombatConstants::IGNORE_DEFENSE_FLAG_VALUE)
         {
@@ -97,7 +90,6 @@ namespace
         return LOCTEXT("IgnoreDefense_All", "all");
     }
 
-    /** "Fire " before a noun, "Elemental " for Generic (it takes the caster's element), nothing for None. */
     FText ElementPrefix(ESpellElement Element)
     {
         if (Element == ESpellElement::None)
@@ -111,8 +103,6 @@ namespace
         return FText::Format(LOCTEXT("ElementPrefix", "{0} "), WoRGameNames::GetElementName(Element));
     }
 
-    /** B-170d: when a Gain / Lose Action lands. Duration 0: now (nothing); 1: " at the start of your / their next turn";
-     *  N: " in N turns" (the holder's turn starts, ActionPips.md §3.4). */
     FText ActionChangeWhen(const FSkillEffectPayload &P, bool bSelf)
     {
         if (P.Duration <= 0)
@@ -127,13 +117,11 @@ namespace
         return FText::Format(LOCTEXT("ActionsWhen_InTurns", " in {0} turns"), P.Duration);
     }
 
-    /** B-170d: "1 action" / "2 actions" (Value counts actions). */
     FText ActionCount(int32 Count)
     {
         return FText::Format(LOCTEXT("ActionCount", "{0} {0}|plural(one=action,other=actions)"), Count);
     }
 
-    /** " for 3 turns" on a standing effect; nothing when instant or permanent. */
     FText Span(const FSkillEffectPayload &P)
     {
         if (P.bPermanent || P.Duration <= 0)
@@ -143,7 +131,6 @@ namespace
         return FText::Format(LOCTEXT("Span", " for {0} {0}|plural(one=turn,other=turns)"), P.Duration);
     }
 
-    /** " each turn for 3 turns" on a payout repeated every turn. */
     FText EachTurnSpan(const FSkillEffectPayload &P)
     {
         if (P.bPermanent)
@@ -157,7 +144,6 @@ namespace
         return FText::Format(LOCTEXT("EachTurnSpan", " each turn for {0} {0}|plural(one=turn,other=turns)"), P.Duration);
     }
 
-    /** The stats a payload gains, loses or gives: the stat's word and whether the type raises it. */
     bool GetStatChange(ESkillEffectType Type, float Magnitude, FText &OutStat, bool &bOutRaises)
     {
         bOutRaises = SkillEffectClassification::IsBuff(Type, Magnitude);
@@ -217,11 +203,9 @@ namespace
         }
     }
 
-    /** Gain, lose, give (07, "Gain, lose, give"): "gain +20% Defense", "lose 1 Defense", "give an Enemy -20% Defense". */
     FText StatBody(const FSkillEffectPayload &P, const FSide &Side, const FText &Stat, bool bRaises)
     {
-        // B-383 (D-166): a damage / defence boost names its scope ("Fire Damage" only when it is Fire-scoped); other
-        // stats keep their element prefix.
+        // D-166
         const FText Prefix = !WoRDamageScope::IsScopedType(P.EffectType) || P.DamageScope == EDamageScope::Element ? ElementPrefix(P.Element)
                              : P.DamageScope == EDamageScope::Physical ? LOCTEXT("ScopePhysicalPrefix", "Physical ")
                              : P.DamageScope == EDamageScope::Spell ? LOCTEXT("ScopeSpellPrefix", "Spell ")
@@ -236,20 +220,17 @@ namespace
                        : FText::Format(LOCTEXT("Stat_GiveMinus", "give {0} -{1} {2}{3}"), Side.Noun, Amount(P), Named, Span(P));
     }
 
-    /** "become immune to Fire" / "make an Ally immune to Stun". */
     FText ImmunityBody(const FSkillEffectPayload &P, const FSide &Side, const FText &What)
     {
         return Side.bSelf ? FText::Format(LOCTEXT("Immune_Self", "become immune to {0}{1}"), What, Span(P))
                           : FText::Format(LOCTEXT("Immune_Other", "make {0} immune to {1}{2}"), Side.Noun, What, Span(P));
     }
 
-    /** The side fronted as the sentence's subject (07, "Fronted recipients"), its verb agreeing with the count. */
     FText Fronted(const FSide &Side, const FText &Singular, const FText &Plural, const FText &Rest)
     {
         return FText::Format(LOCTEXT("Fronted", "{0} {1}{2}"), Side.Noun, Side.bPlural ? Plural : Singular, Rest);
     }
 
-    /** B-042j3: a reflect's authored element is its scope ("Fire "); None and Generic (inherit) mean unscoped. */
     FText ReflectScopePrefix(ESpellElement Element)
     {
         return Element == ESpellElement::None || Element == ESpellElement::Generic ? FText::GetEmpty() : ElementPrefix(Element);
@@ -272,8 +253,6 @@ namespace
                           : FText::Format(LOCTEXT("Damage_Other", "deal {0} {1}damage to {2}{3}"), Amount(P), Element, Side.Noun, Repeat);
     }
 
-    /** "Capitalised where it opens a sentence" (07, "One row"). The pieces are already localised;
-     *  this lifts the first letter with the culture's own upper-casing. */
     FText Capitalise(const FText &In)
     {
         const FString S = In.ToString();
@@ -289,9 +268,6 @@ namespace
         return FText::Join(Separator, Parts);
     }
 
-    // ==================== TRIGGERS AND CONDITIONS ====================
-
-    /** Your own event, named ("On Hit", "At the start of your turn"). */
     FText SelfEventPhrase(ESkillTrigger Trigger)
     {
         switch (Trigger)
@@ -320,7 +296,6 @@ namespace
         }
     }
 
-    /** Another side's event, a sentence with its doer first (07: "When an Enemy hits"). */
     FText OtherEventVerb(ESkillTrigger Trigger)
     {
         switch (Trigger)
@@ -372,7 +347,6 @@ namespace
 
     FText EventPhrase(const FSkillCondition &C)
     {
-        // The fight's start belongs to no one.
         if (C.Subject == ECondSubject::Self || C.Trigger == ESkillTrigger::OnBattleStart)
         {
             return SelfEventPhrase(C.Trigger);
@@ -380,7 +354,6 @@ namespace
         return FText::Format(LOCTEXT("OtherEvent", "When {0} {1}"), SubjectNoun(C.Subject), OtherEventVerb(C.Trigger));
     }
 
-    /** A state check without its "While" ("your HP is below 30%"). */
     FText StateClause(const FSkillCondition &C)
     {
         const FText Threshold = FText::Format(LOCTEXT("ThresholdPercent", "{0}%"), FText::AsNumber(FMath::RoundToInt(C.Threshold)));
@@ -400,8 +373,6 @@ namespace
         return SkillTriggerUtils::IsThresholdTrigger(Trigger);
     }
 
-    /** EvaluateConditionGroup puts every OR entry, event or state, in one any-of set. When that
-     *  set mixes both, it reads as one either-or heading ("On Hit or while your HP is below 30%"). */
     bool HasMixedAnyOf(const FSkillEffect &Effect)
     {
         bool bOrEvent = false;
@@ -422,8 +393,6 @@ namespace
         return Effect.Conditions.ContainsByPredicate([](const FSkillCondition &C) { return EffectText::IsEventTrigger(C.Trigger); });
     }
 
-    // ==================== THE TREE ====================
-
     struct FLevel
     {
         FText Text;
@@ -431,9 +400,6 @@ namespace
         bool bAnyOf = false;
     };
 
-    /** A condition level per AND state check (each must hold), one level for all the OR state
-     *  checks (any may hold): the same rule as EvaluateConditionGroup. A mixed any-of set is
-     *  the heading's instead. */
     TArray<FLevel> ConditionLevels(const FSkillEffect &Effect)
     {
         TArray<FLevel> Levels;
@@ -517,7 +483,6 @@ namespace
         }
     }
 
-    /** The effect-level riders a leaf carries: stacking, once per fight, charges. */
     FText Riders(const FSkillEffect &Effect, const FSkillEffectPayload &P)
     {
         FText Out = FText::GetEmpty();
@@ -579,11 +544,9 @@ namespace
                 Leaf.Line.Text = FText::Format(LOCTEXT("LeafWithRiders", "{0}{1}"),
                                                Capitalise(EffectText::DescribePayload(P)), Riders(Effect, P));
                 Leaf.Line.EffectIndex = e;
-                // The side-signed modifiers light by what they do to whom (GetClassifyingMagnitude).
                 Leaf.Line.bDebuff = SkillEffectClassification::IsDebuff(P.EffectType, P.GetClassifyingMagnitude());
             }
         }
-        // Activate first, Passive last (07, "Block structure" and "The card-text tree").
         Headings.StableSort([](const FNode &A, const FNode &B) { return A.BlockOrder < B.BlockOrder; });
         return Headings;
     }
@@ -596,8 +559,6 @@ namespace EffectText
         return Trigger != ESkillTrigger::None && Trigger != ESkillTrigger::Always && !IsStateTrigger(Trigger);
     }
 
-    /** Built from EvaluateConditionGroup's two sets: every AND event, then the any-of set
-     *  ("On Crit and either On Hit or On Dodge"). A lone OR entry must hold, so it reads as AND. */
     FText DescribeHeading(const FSkillEffect &Effect, EEffectTextSource Source)
     {
         const bool bMixed = HasMixedAnyOf(Effect);
@@ -648,7 +609,6 @@ namespace EffectText
 
     FText DescribePayload(const FSkillEffectPayload &P)
     {
-        // B-275: a keyed member reads as the old member it equals (Fire Immunity, Burn on hit).
         const ESkillEffectType Resolved = SkillEffectClassification::ResolveKeyed(P.EffectType, P.Element);
         if (Resolved != P.EffectType)
         {
@@ -668,7 +628,7 @@ namespace EffectText
         {
             if (Row.Immunity != ESkillEffectType::None && Row.Immunity == P.EffectType)
             {
-                return ImmunityBody(P, Side, WoRGameNames::GetElementName(Row.Element)); // an element immunity
+                return ImmunityBody(P, Side, WoRGameNames::GetElementName(Row.Element));
             }
         }
 
@@ -676,7 +636,6 @@ namespace EffectText
         const FText DrainShare = Percent(P.DrainPercent);
         switch (P.EffectType)
         {
-        // ---- damage ----
         case ESkillEffectType::DOT:
             return DamageBody(P, Side, EachTurnSpan(P));
         case ESkillEffectType::BurstDamage:
@@ -685,7 +644,6 @@ namespace EffectText
         case ESkillEffectType::SelfDamage:
             return FText::Format(LOCTEXT("SelfDamage", "take {0} {1}damage"), Amount(P), ElementPrefix(P.Element));
 
-        // ---- healing and energy ----
         case ESkillEffectType::Heal:
         case ESkillEffectType::HealthRestore:
             if (bDrain)
@@ -721,13 +679,12 @@ namespace EffectText
                               : Fronted(Side, LOCTEXT("Lifesteal_Sg", "heals"), LOCTEXT("Lifesteal_Pl", "heal"),
                                         FText::Format(LOCTEXT("Lifesteal_Rest", " for {0} of the damage they deal{1}"), Amount(P), Span(P)));
 
-        // ---- statuses ----
         case ESkillEffectType::Stun:
         case ESkillEffectType::ApplyStunToTarget:
             return Side.bSelf ? FText::Format(LOCTEXT("Stun_Self", "become stunned{0}"), Span(P))
                               : FText::Format(LOCTEXT("Stun_Other", "stun {0}{1}"), Side.Noun, Span(P));
         case ESkillEffectType::SkipTurn:
-            // B-170d (Q-170e): Wind's break slows actions and takes an action at the next turn start.
+            // Q-170e
             {
                 const FText Lost = ActionCount(CombatConstants::WIND_BREAK_ACTIONS_LOST);
                 return Side.bSelf ? FText::Format(LOCTEXT("WindPips_Self", "act slower and lose {0} at the start of your next turn"), Lost)
@@ -748,13 +705,11 @@ namespace EffectText
                               : Fronted(Side, LOCTEXT("Random_Sg", "acts"), LOCTEXT("Random_Pl", "act"),
                                         FText::Format(LOCTEXT("Random_Rest", " at random{0}"), Span(P)));
         case ESkillEffectType::ApplyBurnToTarget:
-            // Q-064a2 (Crown, 2026-11-12): the on-hit Fire DoT is named "Fire DoT", not "Burn".
             return FText::Format(LOCTEXT("InflictDoT", "inflict {0} on {1}{2}"), WoRGameNames::GetElementDoTName(ESpellElement::Fire),
                                  Side.bSelf ? LOCTEXT("Yourself", "yourself") : Side.Noun, Span(P));
         case ESkillEffectType::ApplyChillToTarget:
             return FText::Format(LOCTEXT("InflictWaterDoT", "inflict {0} on {1}{2}"), WoRGameNames::GetElementDoTName(ESpellElement::Water),
                                  Side.bSelf ? LOCTEXT("Yourself", "yourself") : Side.Noun, Span(P));
-        // B-275: unresolved keyed members. No element on the payload means the cast's element at build time.
         case ESkillEffectType::GrantElementImmunity:
         case ESkillEffectType::ApplyDOTOnHit:
         {
@@ -768,13 +723,11 @@ namespace EffectText
                                  Side.bSelf ? LOCTEXT("Yourself", "yourself") : Side.Noun, Span(P));
         }
 
-        // ---- immunities ----
         case ESkillEffectType::GrantDOTImmunity: return ImmunityBody(P, Side, LOCTEXT("Immune_DOT", "DoT"));
         case ESkillEffectType::GrantStunImmunity: return ImmunityBody(P, Side, LOCTEXT("Immune_Stun", "Stun"));
         case ESkillEffectType::GrantSilenceImmunity: return ImmunityBody(P, Side, LOCTEXT("Immune_Silence", "Silence"));
         case ESkillEffectType::GrantAllStatusImmunity: return ImmunityBody(P, Side, LOCTEXT("Immune_All", "every status"));
 
-        // ---- cleansing ----
         case ESkillEffectType::CleanseSelf:
             return LOCTEXT("Cleanse_Self", "remove all debuffs");
         case ESkillEffectType::CleanseAllies:
@@ -793,8 +746,6 @@ namespace EffectText
                               : FText::Format(LOCTEXT("RemoveDebuff_Other", "remove {0} debuffs from {1}"), Which, Side.Noun);
         }
 
-        // ---- defence ----
-        // B-042j3: a reflect's authored element scopes it ("reflect 50% of the Fire damage you take").
         case ESkillEffectType::DamageReflect: return ReflectBody(P, Side, ReflectScopePrefix(P.Element));
         case ESkillEffectType::ReflectPhysicalDamage:
             return ReflectBody(P, Side, FText::Format(LOCTEXT("Kind_Physical", "{0}Physical "), ReflectScopePrefix(P.Element)));
@@ -807,7 +758,7 @@ namespace EffectText
             return Side.bSelf ? FText::Format(LOCTEXT("Absorb_Self", "negate the next {0} damage you take{1}"), Amount(P), Span(P))
                               : FText::Format(LOCTEXT("Absorb_Other", "negate the next {0} damage {1} {2}{3}"), Amount(P), Side.Noun,
                                               Side.bPlural ? LOCTEXT("Take_Pl", "take") : LOCTEXT("Take_Sg", "takes"), Span(P));
-        // B-042j2 (D-092): the absorbing family. Value = the damage negated; Charges = uses; Duration = turns.
+        // D-092
         case ESkillEffectType::NegateDamage:
         case ESkillEffectType::NegatePhysical:
         case ESkillEffectType::NegateElement:
@@ -845,8 +796,7 @@ namespace EffectText
                               : Fronted(Side, LOCTEXT("Survive_Sg", "survives"), LOCTEXT("Survive_Pl", "survive"),
                                         FText::Format(LOCTEXT("LastStand_Rest", " the next lethal hit{0}"), Span(P)));
 
-        // ---- attacks ----
-        // ---- actions (B-170d, Q-170f, Q-170g; Value = actions) ----
+        // Q-170f, Q-170g
         case ESkillEffectType::GainActions:
             return Side.bSelf ? FText::Format(LOCTEXT("GainActions_Self", "gain {0}{1}"), ActionCount(P.Value), ActionChangeWhen(P, true))
                               : FText::Format(LOCTEXT("GainActions_Other", "give {0} {1}{2}"), Side.Noun, ActionCount(P.Value),
@@ -863,7 +813,7 @@ namespace EffectText
                               : FText::Format(LOCTEXT("MaxActionsDown_Other", "give {0} -{1} Max Actions{2}"), Side.Noun, P.Value, Span(P));
 
         case ESkillEffectType::ExtraAction:
-            // Shown as Extra Turn (B-170d, Q-170f). The runtime grants one bonus turn per apply, landing next (TurnManager::GrantBonusTurn, B-341).
+            // Q-170f
             return Side.bSelf ? LOCTEXT("Extra_Self", "take an extra turn")
                               : FText::Format(LOCTEXT("Extra_Other", "give {0} an extra turn"), Side.Noun);
         case ESkillEffectType::GuaranteedCrit:
@@ -879,14 +829,12 @@ namespace EffectText
         case ESkillEffectType::SpellCostDebuff:
         case ESkillEffectType::ModifyEnergyCost:
         {
-            // The cost multiplier applies to Refractions and Abilities alike.
             const FText Whose = Side.bSelf ? LOCTEXT("Whose_Self", "your") : Side.Possessive;
             return IsCostCut(P)
                        ? FText::Format(LOCTEXT("Cost_Less", "{0} skills cost {1} less{2}"), Whose, Amount(P), Span(P))
                        : FText::Format(LOCTEXT("Cost_More", "{0} skills cost {1} more{2}"), Whose, Amount(P), Span(P));
         }
 
-        // ---- status bars and rows ----
         case ESkillEffectType::StatusIncrease:
             return Side.bSelf ? FText::Format(LOCTEXT("Buildup_Self", "gain {0} {1}buildup"), Amount(P), ElementPrefix(P.Element))
                               : FText::Format(LOCTEXT("Buildup_Other", "add {0} {1}buildup to {2}"), Amount(P), ElementPrefix(P.Element), Side.Noun);
@@ -899,9 +847,9 @@ namespace EffectText
         case ESkillEffectType::PullForward:
             return Side.bSelf ? LOCTEXT("Pull_Self", "move forward one row")
                               : FText::Format(LOCTEXT("Pull_Other", "pull {0} forward one row"), Side.Noun);
-        // B-064a (D-090): Ice's break, a heavier Water break.
+        // D-090
         case ESkillEffectType::IceBreak:
-            // B-170d (Q-170e): Ice also takes an action at once.
+            // Q-170e
             {
                 const FText Lost = ActionCount(CombatConstants::ICE_BREAK_ACTIONS_LOST);
                 return Side.bSelf ? FText::Format(LOCTEXT("IceBreakPips_Self", "act and cast slower, lose {0} and take Ice damage{1}"), Lost, Span(P))
@@ -910,7 +858,6 @@ namespace EffectText
             }
 
         default:
-            // A kind with no sentence yet prints its name, the loud failure (07: "a gap to close").
             return FText::Format(LOCTEXT("Unworded", "{0}{1}"), WoRGameNames::GetSkillEffectTypeName(P.EffectType), Span(P));
         }
     }
@@ -930,7 +877,6 @@ namespace EffectText
             TArray<FText> Leaves;
             bool bConditional = false;
             CollectLeaves(Heading, Leaves, bConditional);
-            // Leaves are built capitalised; after the first they continue the sentence in lower case.
             for (int32 i = 1; i < Leaves.Num(); ++i)
             {
                 const FString S = Leaves[i].ToString();

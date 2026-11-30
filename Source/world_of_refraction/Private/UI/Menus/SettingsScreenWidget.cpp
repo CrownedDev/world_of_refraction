@@ -1,4 +1,3 @@
-// SettingsScreenWidget.cpp
 
 #include "UI/Menus/SettingsScreenWidget.h"
 
@@ -15,8 +14,6 @@
 
 namespace SettingsScreenStyle
 {
-	// B-631 (mockup menus/settings/v2, 1280x720 shown at 1080p): the loadout screen's three columns (v5); the shared look
-	// is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float HeaderGap = 24.0f;
 	constexpr float LeftWidth = 600.0f;
@@ -26,26 +23,22 @@ namespace SettingsScreenStyle
 	constexpr float PanelPadding = 24.0f;
 	constexpr float RowHeight = 66.0f;
 	constexpr float RowPaddingX = 21.0f;
-	/** The On / Off switch on a row (mockup: 44x20 at 720p). */
 	constexpr float SwitchWidth = 66.0f;
 	constexpr float SwitchHeight = 30.0f;
 	constexpr float SwitchPadding = 4.0f;
 	constexpr float SwitchKnobSize = 22.0f;
-	/** Controls' key caps in the middle (mockup: 68 square at 720p), grown by a long key name. */
 	constexpr int32 KeyCapCount = 2;
 	constexpr float KeyCapSize = 102.0f;
 	constexpr float KeyCapGap = 90.0f;
 	constexpr float KeyPictureHeight = 300.0f;
-	/** The kind plate's lit word: a line under it (as the loadout screen's selectors). */
 	constexpr float KindUnderlineHeight = 3.0f;
-	/** Between two hints on the bottom line. */
 	const TCHAR *const HintGap = TEXT("        ");
 }
 
 USettingsScreenWidget::USettingsScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its rows are plain borders
+	SetIsFocusable(true);
 }
 
 USettingsScreenWidget *USettingsScreenWidget::Open(APlayerController *PC)
@@ -117,7 +110,6 @@ void USettingsScreenWidget::BuildTree()
 	AddToRow(Body, MakeSized(WidgetTree, MiddleWidth, 0.0f, MakePanel(Middle)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 	AddToRow(Body, MakeSized(WidgetTree, RightWidth, 0.0f, MakePanel(Right)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	// Left: the page's name, Controls' ‹ kind › plate, the rows, and what an empty page says.
 	ListTitle = MakeText(WidgetTree, RowFontSize, TextColor, true);
 	AddToColumn(Left, ListTitle, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	KindPlate = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -160,7 +152,6 @@ void USettingsScreenWidget::BuildTree()
 	ListNote = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(Left, ListNote);
 
-	// Middle: the lit row, always shown (Controls: its key caps).
 	PreviewName = MakeWrappedText(WidgetTree, NameFontSize, TextColor, true);
 	PreviewLine = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(Middle, PreviewName);
@@ -182,7 +173,7 @@ void USettingsScreenWidget::BuildTree()
 		UTextBlock *Key = MakeText(WidgetTree, NameFontSize, TextColor, true);
 		Cap->SetContent(Key);
 		USizeBox *CapSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-		CapSize->SetMinDesiredWidth(KeyCapSize); // a long key ("Left Shift (hold)") widens its cap
+		CapSize->SetMinDesiredWidth(KeyCapSize);
 		CapSize->SetMinDesiredHeight(KeyCapSize);
 		CapSize->AddChild(Cap);
 		AddToColumn(Stack, CapSize)->SetHorizontalAlignment(HAlign_Center);
@@ -195,7 +186,6 @@ void USettingsScreenWidget::BuildTree()
 	PreviewBlurb = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(Middle, PreviewBlurb, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
 
-	// Right: Details, every choice, the note.
 	UTextBlock *DetailsHeading = MakeText(WidgetTree, RowFontSize, TextColor, true);
 	DetailsHeading->SetText(LOCTEXT("Details", "Details"));
 	AddToColumn(Right, DetailsHeading);
@@ -207,7 +197,7 @@ void USettingsScreenWidget::BuildTree()
 	DetailsNote = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
 	AddToColumn(Right, DetailsNote, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 
-	HintText = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	HintText = MakeHintBar(WidgetTree);
 	AddToColumn(Main, HintText)->SetHorizontalAlignment(HAlign_Right);
 }
 
@@ -233,7 +223,6 @@ USettingsScreenWidget::FRowWidgets USettingsScreenWidget::BuildRow()
 	Track->SetContent(MakeSized(WidgetTree, SwitchKnobSize, SwitchKnobSize, Knob));
 	AddToRow(Line, MakeSized(WidgetTree, SwitchWidth, SwitchHeight, Track), FMargin(WordGap, 0.0f, 0.0f, 0.0f));
 
-	// The frame sits in a box of the row's height; hiding that box keeps the list from holding empty rows.
 	USizeBox *Height = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 	Height->SetHeightOverride(RowHeight);
 	Height->AddChild(Frame);
@@ -268,7 +257,6 @@ USettingsScreenWidget::FChoiceWidgets USettingsScreenWidget::BuildChoice()
 void USettingsScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	// The stack may hand back a pooled instance: every open starts on the first page.
 	Page = ESettingsPage::Gameplay;
 	Kind = 0;
 	SelectedRow = 0;
@@ -279,7 +267,6 @@ void USettingsScreenWidget::NativeOnActivated()
 
 void USettingsScreenWidget::NativeOnDeactivated()
 {
-	// A change is live already; the file gets it once, when the screen closes.
 	if (bChanged)
 	{
 		WoRSettingsScreen::SaveChanges(GetWorld());
@@ -301,7 +288,7 @@ void USettingsScreenWidget::Refresh(bool bScrollIntoView)
 	SelectedRow = Rows.Num() > 0 ? FMath::Clamp(SelectedRow, 0, Rows.Num() - 1) : 0;
 	if (!RowList)
 	{
-		return; // headless: no tree
+		return;
 	}
 
 	for (int32 Index = 0; Index < PageTabs.Num(); ++Index)
@@ -323,7 +310,6 @@ void USettingsScreenWidget::Refresh(bool bScrollIntoView)
 		KindUnderlines[Index]->SetVisibility(bLit ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	}
 
-	// The rows are made as a page first needs them and refilled after (never rebuilt).
 	while (RowWidgets.Num() < Rows.Num())
 	{
 		RowWidgets.Add(BuildRow());
@@ -346,13 +332,11 @@ void USettingsScreenWidget::Refresh(bool bScrollIntoView)
 		SetShown(Widgets.Value.Get(), !Row.bSwitch);
 		Widgets.Value->SetText(bFocused && Row.CanChange() ? FText::Format(LOCTEXT("FocusedValue", "‹  {0}  ›"), Row.Value) : Row.Value);
 		Widgets.Value->SetColorAndOpacity(FSlateColor(bFocused ? CyanColor : DimColor));
-		// On / Off: the knob at the right on a green track, or at the left on a grey one.
 		SetShown(Widgets.SwitchTrack->GetParent(), Row.bSwitch);
 		const bool bOn = Row.Current == 0;
 		Widgets.SwitchTrack->SetBrushColor(bOn ? GoodColor : OffColor);
 		Widgets.SwitchTrack->SetHorizontalAlignment(bOn ? HAlign_Right : HAlign_Left);
 	}
-	// Visible, not SelfHitTestInvisible: the scroll box itself has to take the mouse wheel.
 	RowList->SetVisibility(Rows.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	ListNote->SetText(WoRSettingsScreen::GetPageNote(Page));
 	SetShown(ListNote, Rows.IsEmpty());
@@ -448,7 +432,6 @@ void USettingsScreenWidget::RefreshDetails()
 		SetShown(Widgets.What.Get(), !Choice.What.IsEmpty());
 	}
 
-	// Why it can't change: a setting not built yet warns; a fixed key just says keys are fixed.
 	DetailsNote->SetText(Row ? Row->Refusal : FText::GetEmpty());
 	DetailsNote->SetColorAndOpacity(FSlateColor(bKey ? DimColor : WarnColor));
 	SetShown(DetailsNote, Row && !Row->Refusal.IsEmpty());
@@ -577,11 +560,11 @@ FReply USettingsScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const
 		}
 		else if (bSideKey && Page == ESettingsPage::Controls)
 		{
-			MoveKind(IsRightKey(Key) ? 1 : -1); // B-631: Controls' Left / Right turn the kind
+			MoveKind(IsRightKey(Key) ? 1 : -1);
 		}
 		else if (bSideKey || IsConfirmKey(Key))
 		{
-			ChangeSelected(IsLeftKey(Key) ? -1 : 1); // A: the next choice
+			ChangeSelected(IsLeftKey(Key) ? -1 : 1);
 		}
 		else if (IsSecondActionKey(Key))
 		{
@@ -589,7 +572,6 @@ FReply USettingsScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const
 		}
 		else
 		{
-			// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 			HandleBackAction();
 		}
 		return FReply::Handled();
@@ -611,7 +593,6 @@ int32 USettingsScreenWidget::FindUnder(const TArray<TObjectPtr<UBorder>> &Boxes,
 
 int32 USettingsScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 {
-	// B-602: the rows' places as scrolled now (a row scrolled out of view keeps its last drawn place).
 	return WoRMenuStyle::FindScrolledRowUnder(RowList, FMath::Min(RowWidgets.Num(), Rows.Num()),
 											  [this](int32 Index) -> const UWidget * { return RowWidgets[Index].Frame.Get(); },
 											  MouseEvent.GetScreenSpacePosition());
@@ -633,12 +614,11 @@ int32 USettingsScreenWidget::FindChoiceUnder(const FPointerEvent &MouseEvent) co
 
 FReply USettingsScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a row, so a resting cursor doesn't fight the keys.
 	const int32 Row = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindRowUnder(InMouseEvent);
 	if (Rows.IsValidIndex(Row) && Row != SelectedRow)
 	{
 		SelectedRow = Row;
-		Refresh(/*bScrollIntoView=*/false); // the list mustn't move under the cursor
+		Refresh(/*bScrollIntoView=*/false);
 	}
 	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
 }
@@ -652,7 +632,7 @@ FReply USettingsScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometr
 	const int32 Tab = FindUnder(PageTabs, InMouseEvent);
 	if (Tab != INDEX_NONE)
 	{
-		if (Tab != static_cast<int32>(Page)) // a click on the lit tab changes nothing
+		if (Tab != static_cast<int32>(Page))
 		{
 			MovePage(Tab - static_cast<int32>(Page));
 		}
@@ -668,9 +648,8 @@ FReply USettingsScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometr
 		return FReply::Handled();
 	}
 	const int32 Row = FindRowUnder(InMouseEvent);
-	if (Rows.IsValidIndex(Row)) // a hidden row keeps its old place on screen
+	if (Rows.IsValidIndex(Row))
 	{
-		// B-631: a click lights a row; a click on the lit row changes it, as A does.
 		if (Row == SelectedRow)
 		{
 			ChangeSelected(1);

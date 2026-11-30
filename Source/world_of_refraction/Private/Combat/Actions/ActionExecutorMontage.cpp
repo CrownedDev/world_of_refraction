@@ -1,6 +1,3 @@
-// ActionExecutorMontage.cpp
-// B-033 (move-only): UActionExecutor's fused-montage runner (montage chain, combat notifies,
-// VFX array entries), moved out of ActionExecutor.cpp unchanged.
 
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/CombatPresentationComponent.h"
@@ -58,7 +55,7 @@
 #include "Equipment/Rings/RingData.h"
 #include "Infusion/InfusionVFXComponent.h"
 #include "Loadout/LoadoutComponent.h"
-#include "Inventory/InventoryComponent.h" // ResolveSpellTier/ResolveAbilityTier (spell-instance ii-c)
+#include "Inventory/InventoryComponent.h"
 #include "Equipment/FEquipmentStatBonus.h"
 #include "Combat/Damage/TierGapConstants.h"
 #include "Combat/Damage/TierPowerConstants.h"
@@ -78,11 +75,8 @@
 #include "GAS/Abilities/WoRSkillAbilities.h"
 #include "Combat/Actions/ApproachWarp.h"
 
-// ==================== FUSED-MONTAGE RUNNER (Stage 12) ====================
-
 namespace
 {
-	/** B-424: one line per warped leg: how far the warp takes the actor and how fast its burst moves (air-burst dash). */
 	FApproachBurst LogWarpBurst(const AActor *Actor, const UAnimMontage *Montage, float PlayRate, const TCHAR *Leg, float BurstSeconds = 0.0f)
 	{
 		const UMotionWarpingComponent *Warp = Actor ? Actor->FindComponentByClass<UMotionWarpingComponent>() : nullptr;
@@ -100,9 +94,8 @@ namespace
 		return Burst;
 	}
 
-	/** B-424: slows the montage inside the warp window so the hop lasts the burst time, then puts the play rate back.
-	 *  shortcut: the server's copy only (co-op clients see the clip's own hop), until the presentation sends rate changes.
-	 *  TODO: B-424: telegraph leads (PlayActionMontageOnActor) don't count the stretch; fine while no warped montage has one. */
+	// shortcut: the server's copy only (co-op clients see the clip's own hop), until the presentation sends rate changes.
+	// TODO: B-424: telegraph leads (PlayActionMontageOnActor) don't count the stretch; fine while no warped montage has one.
 	void StretchHop(AActor *Actor, UAnimMontage *Montage, float PlayRate, const FApproachBurst &Burst)
 	{
 		const ACharacter *Character = Cast<ACharacter>(Actor);
@@ -115,10 +108,9 @@ namespace
 		TWeakObjectPtr<UAnimMontage> WeakMontage(Montage);
 		auto SetRateAfter = [&](float Seconds, float Rate)
 		{
-			FTimerHandle Handle; // one-shot; a montage that stopped meanwhile ignores the rate
+			FTimerHandle Handle;
 			Actor->GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda([WeakAnim, WeakMontage, Rate]()
 			{
-				// Only the montage still playing: a null montage would change whatever montage is active.
 				UAnimInstance *Instance = WeakAnim.Get();
 				UAnimMontage *Playing = WeakMontage.Get();
 				if (Instance && Playing && Instance->Montage_IsPlaying(Playing))
@@ -136,7 +128,6 @@ void UActionExecutor::BindCombatNotify(AActor *Actor)
 {
 	if (UCombatAnimInstance *CombatAnim = GetCombatAnimInstance(Actor))
 	{
-		// Remove first to prevent duplicate binding error
 		CombatAnim->OnCombatNotify.RemoveDynamic(this, &UActionExecutor::OnCombatNotifyReceived);
 		CombatAnim->OnCombatNotify.AddDynamic(this, &UActionExecutor::OnCombatNotifyReceived);
 	}
@@ -162,8 +153,6 @@ UMotionWarpingComponent *UActionExecutor::GetOrCreateWarpComponent(AActor *Actor
 		return Existing;
 	}
 
-	// Runtime fallback (the spike's pattern) — characters without an authored
-	// persistent component still warp.
 	UMotionWarpingComponent *Warp = NewObject<UMotionWarpingComponent>(Actor, TEXT("CombatWarp"));
 	if (Warp)
 	{
@@ -179,20 +168,9 @@ void UActionExecutor::BeginMontageChain(AActor *Actor, USkillDataBase *Skill, fl
 		return;
 	}
 
-	// The live chain advances off its OWN handles, never PendingExecutionActor /
-	// GetCurrentSkillData() — on a deferred fire finalize nulls PendingExecutionActor
-	// mid-Skill, which would otherwise strand the Return leg (return-skip fix A).
 	ChainActor = Actor;
 	ChainSkill = Skill;
 
-	// Entry to the explicit chain (Option B). The first montage plays IMMEDIATELY
-	// (here, via the entry step, which presence-skips through the remaining legs);
-	// every montage-end transition is scheduled NEXT-TICK by the dispatcher (the
-	// stance-resume stomp avoidance).
-	//
-	// Deferred FIRE (2a): the ritual cast already played as its own arm turn — the
-	// fire skips the ritual leg and starts at Skill (→ Return). A normal cast
-	// (delay==0 or non-ritual) runs the full chain from Ritual.
 	const bool bDeferredFire = CurrentExecutionContext.IsSet() &&
 							   CurrentExecutionContext->Action.bIsDeferredFire;
 	PendingMontagePlayRate = PlayRate;
@@ -213,11 +191,10 @@ void UActionExecutor::PlayRitualStep(AActor *Actor, USkillDataBase *Skill)
 		return;
 	}
 
-	// Presence-driven: a null RitualCastMontage skips straight to the skill leg.
 	if (Skill->RitualCastMontage)
 	{
 		MontagePhase = EMontagePhase::Ritual;
-		CurrentChainMontage = Skill->RitualCastMontage; // tracked-leg identity (return-skip guard)
+		CurrentChainMontage = Skill->RitualCastMontage;
 		UE_LOG(LogTemp, Verbose, TEXT("[Montage] PlayRitual %s"), *Skill->RitualCastMontage->GetName());
 		PlayActionMontageOnActor(Actor, Skill->RitualCastMontage, PendingMontagePlayRate);
 		return;
@@ -233,10 +210,8 @@ void UActionExecutor::PlaySkillStep(AActor *Actor, USkillDataBase *Skill)
 		return;
 	}
 
-	// Always SkillMontage — bIsDeferredFire gates validation/cost, not montage
-	// choice; there is no ResolveActiveMontage.
 	MontagePhase = EMontagePhase::Skill;
-	CurrentChainMontage = Skill->SkillMontage; // tracked-leg identity (return-skip guard)
+	CurrentChainMontage = Skill->SkillMontage;
 	UE_LOG(LogTemp, Verbose, TEXT("[Montage] PlaySkill %s"),
 		   Skill->SkillMontage ? *Skill->SkillMontage->GetName() : TEXT("None"));
 	const FApproachBurst Burst = LogWarpBurst(Actor, Skill->SkillMontage, PendingMontagePlayRate, TEXT("approach"), ApproachWarp::GetApproachBurstSeconds());
@@ -255,8 +230,6 @@ void UActionExecutor::PlayReturnStep(AActor *Actor, USkillDataBase *Skill)
 		return;
 	}
 
-	// Presence-driven: no ReturnMontage → finalize now (finalize-after-skill). A caster that died
-	// mid-skill (reflect, a counter) doesn't walk its corpse back either (B-067).
 	const UCharacterDataComponent *ActorComp = GetCharacterDataComponent(Actor);
 	if (!Skill->ReturnMontage || (ActorComp && !ActorComp->bIsAlive))
 	{
@@ -266,11 +239,6 @@ void UActionExecutor::PlayReturnStep(AActor *Actor, USkillDataBase *Skill)
 
 	MontagePhase = EMontagePhase::Return;
 
-	// Warp return leg (W1): retarget WarpTarget to the origin snapshot — a
-	// ReturnMontage with a warp window travels back to the grid slot; without one
-	// it plays in place. Must run BEFORE the montage plays. The snapshot is read
-	// from the runner's own fields now (SC-D) — same values, same timing as the
-	// component round-trip it replaces.
 	if (bHasGridPosition)
 	{
 		if (UMotionWarpingComponent *Warp = GetOrCreateWarpComponent(Actor))
@@ -282,40 +250,29 @@ void UActionExecutor::PlayReturnStep(AActor *Actor, USkillDataBase *Skill)
 		}
 	}
 
-	CurrentChainMontage = Skill->ReturnMontage; // tracked-leg identity (return-skip guard)
+	CurrentChainMontage = Skill->ReturnMontage;
 	UE_LOG(LogTemp, Verbose, TEXT("[Montage] PlayReturn %s"), *Skill->ReturnMontage->GetName());
 	LogWarpBurst(Actor, Skill->ReturnMontage, 1.0f, TEXT("return"));
 	PlayActionMontageOnActor(Actor, Skill->ReturnMontage, 1.0f);
-	OnReturnStarted.Broadcast(Actor, bHasGridPosition ? GridPosition : Actor->GetActorLocation()); // B-600d/e: the camera follows it home
+	OnReturnStarted.Broadcast(Actor, bHasGridPosition ? GridPosition : Actor->GetActorLocation());
 }
 
 void UActionExecutor::FinishArmTurn(AActor *Actor)
 {
-	// 2b arm completion — the ritual cast (the arm turn) has ended or was
-	// interrupted. NO skill effects, NO damage, NO defense gating, NO chain: the
-	// costs were paid and the ritual queued at arm. Unbind the spine, release the
-	// context the arm held open (same end-state the synchronous arm produced so
-	// the next-action guard is clean), and fire the stashed armed-success callback
-	// ONCE — that ends the turn.
 	bArmingRitual = false;
 
 	if (Actor)
 	{
-		UnbindActionAnimationEnd(Actor); // clears bWaitingForAnimationEnd
+		UnbindActionAnimationEnd(Actor);
 		UnbindCombatNotify(Actor);
 	}
 
 	CurrentExecutionContext.Reset();
 
-	// Execute ends the turn, and the advance can fire a ready Execution turn that
-	// RE-BINDS AsyncActionCallback inside this call. Unbinding after Execute wiped
-	// that fresh binding (orchestrator stuck in bWaitingForAsyncAction). Same
-	// capture-clear-run guard as CompleteAsyncActionFinal.
 	FOnActionComplete PendingCallback = AsyncActionCallback;
 	AsyncActionCallback.Unbind();
 	if (PendingCallback.IsBound())
 	{
-		// Copy: a nested action launched from the callback may overwrite the member.
 		const FActionResult ArmResult = PendingFinalResult;
 		PendingCallback.Execute(ArmResult);
 	}
@@ -323,26 +280,18 @@ void UActionExecutor::FinishArmTurn(AActor *Actor)
 
 void UActionExecutor::FinishMontageChain(AActor *Actor)
 {
-	// Last leg done — close the animation phase. bWaitingForAnimationEnd is cleared
-	// HERE (inside UnbindActionAnimationEnd) and nowhere else, so finalize can only
-	// run after the final montage. The notify spine is unbound here too.
 	MontagePhase = EMontagePhase::Done;
-	CurrentChainMontage = nullptr; // chain over - drop the tracked-leg identity
-	ChainActor = nullptr;		   // chain over - drop the chain-owned handles
+	CurrentChainMontage = nullptr;
+	ChainActor = nullptr;
 	ChainSkill = nullptr;
 
 	UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Action animation ended - finalizing"));
 
-	// Stage 1 "later of" close — catch-all for the INTERRUPTED path: an interrupted Skill
-	// montage routes here (via the bInterrupted branch) WITHOUT passing the Skill-end case,
-	// so without this an interrupted attack's count-based windows would hang to the 8s
-	// failsafe. Idempotent on the normal path: Skill-end already drained the entries.
 	if (CurrentExecutionContext.IsSet())
 	{
 		ReconcileCountBasedDefenseWindows(*CurrentExecutionContext, GetDefenseSystem());
 	}
 
-	// Montage-end facing reassert — nearest living enemy (arena center when none). Not for a corpse (B-067).
 	const UCharacterDataComponent *FacingComp = Actor ? GetCharacterDataComponent(Actor) : nullptr;
 	if (Actor && (!FacingComp || FacingComp->bIsAlive))
 	{
@@ -356,7 +305,6 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 		}
 	}
 
-	// Unbind action animation + runner notify spine
 	if (Actor)
 	{
 		UnbindActionAnimationEnd(Actor);
@@ -364,18 +312,15 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 	}
 	else
 	{
-		// B-067: the actor is gone, but the wait must still end or the action hangs to the failsafe.
 		bWaitingForAnimationEnd = false;
 	}
 
-	// Cleanup spell notify binding
 	if (PendingSpellCaster)
 	{
 		UnbindSpellNotify(PendingSpellCaster);
 		ClearPendingSpellData();
 	}
 
-	// Animation done — gate on defenses too. TryFinalize fires only if defenses already resolved.
 	TryFinalizeAsyncAction();
 }
 
@@ -387,7 +332,6 @@ const FSkillVFXEntry *UActionExecutor::GetVFXEntryByRole(const USkillDataBase *S
 	}
 	for (const FSkillVFXEntry &Entry : Skill->VFXArray)
 	{
-		// Null-asset entries don't mask the loose-field fallback.
 		if (Entry.Role == Role && !Entry.VFX.IsNull())
 		{
 			return &Entry;
@@ -415,40 +359,19 @@ USkillDataBase *UActionExecutor::GetCurrentSkillData() const
 	}
 }
 
-/** One Impact frame: its broadcast, then per defender the defense resolve and the damage slice, the interrupt check
- *  and the count-based close (B-291: factored out of the Impact notify so a montage-less ability runs the same code,
- *  ResolveMontagelessAction). */
 void UActionExecutor::ResolveImpactFrame(int32 Index)
 {
 	if (!CurrentExecutionContext.IsSet() || !CurrentExecutionContext->bInProgress)
 	{
 		return;
 	}
-	// Read ChainActor, not PendingExecutionActor: the latter is nulled by the
-	// prior action's CompleteAsyncActionFinal during a deferred fire (re-entrant
-	// clobber), so it can be NULL while this action's skill montage is still
-	// firing hits. ChainActor is the stable handle, valid through the whole
-	// montage chain — same source OnActionAnimationEnded advances off.
-	// A montage-less action (ResolveMontagelessAction) has no chain; its executor is the context's.
 	AActor *Executor = ChainActor.IsValid() ? ChainActor.Get() : CurrentExecutionContext->Executor.Get();
 	USkillDataBase *Skill = GetCurrentSkillData();
 	const int32 HitCount = Skill ? Skill->HitCount : 0;
-	// Fires into the void this stage — Stage 2's per-impact resolver binds OnImpactFrame.
 	UE_LOG(LogTemp, Verbose, TEXT("[ImpactFrame] impact %d of %d for %s"),
 		   Index, HitCount, *GetNameSafe(Executor));
 	OnImpactFrame.Broadcast(Executor, Index);
 
-	// Per-impact apply (Stage 2) + count-based "later of" close (Stage 1), melee.
-	// Each landed impact APPLIES ITS DAMAGE at its frame (ResolvedDamageSplit[Index] of
-	// the stashed reduced total) and increments the count. A defender closes only once it
-	// has taken ALL its impacts AND the hitting animation has finished (bAnimationFinished);
-	// for melee the animation is normally the LATER signal, so the close usually happens at
-	// Skill-end (ReconcileCountBasedDefenseWindows) — this branch handles the symmetric
-	// "impact after animation" case. ExpectedImpacts==0 ⇒ timer-close window (non-attack) →
-	// left untouched. One swing hits all current defenders (melee cleave).
-	// Three phases, all DEFERRED out of the iteration: ApplyOneImpact can broadcast
-	// OnTargetKilled (subscribers may mutate PendingDefenses) and CloseDefenseWindow
-	// re-entrantly removes the entry — neither is safe mid-iteration.
 	if (UDefenseSystem *DefenseSys = GetDefenseSystem())
 	{
 		const bool bAnimationFinished = CurrentExecutionContext->bAnimationFinished;
@@ -459,15 +382,13 @@ void UActionExecutor::ResolveImpactFrame(int32 Index)
 			FPendingDefenseContext &Ctx = Pair.Value;
 			if (Ctx.ExpectedImpacts <= 0)
 			{
-				continue; // timer-close window — not count-based
+				continue;
 			}
 			AActor *Defender = Pair.Key.Get();
 			if (!Defender)
 			{
 				continue;
 			}
-			// In-order sanity — the close-time tail [ImpactsLanded, HitCount) assumes
-			// contiguous in-order notifies (authoring contract: 0..HitCount-1).
 			if (Index != Ctx.ImpactsLanded)
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[Stage2] impact index %d != drain pointer %d for %s — out-of-order/gapped notify (authoring-contract)"),
@@ -479,18 +400,14 @@ void UActionExecutor::ResolveImpactFrame(int32 Index)
 				DefendersToClose.Add(Defender);
 			}
 		}
-		// Resolve THIS impact's defense (split-then-reduce + match-and-consume) and apply
-		// its reduced slice. One impact frame = one moment, so all defenders share a single
-		// ImpactTime. Done after iteration — see above.
 		const double ImpactTime = UDefenseSystem::GetDefenseClockSeconds(this);
 		for (AActor *Defender : DefendersToApply)
 		{
 			FPendingDefenseContext *Ctx = CurrentExecutionContext->PendingDefenses.Find(Defender);
 			if (!Ctx)
 			{
-				continue; // removed by a prior impact's death broadcast
+				continue;
 			}
-			// Melee difficulty source: the per-impact-ordinal table (IsValidIndex guard → Easy ×1.0).
 			const FDefenseDifficultyTriple MeleeDifficulty =
 				CurrentExecutionContext->ResolvedDifficulty.IsValidIndex(Index)
 					? CurrentExecutionContext->ResolvedDifficulty[Index]
@@ -499,10 +416,6 @@ void UActionExecutor::ResolveImpactFrame(int32 Index)
 			StashHitFlags(*Ctx, CurrentExecutionContext->ResolvedHitFlags, Index);
 			ApplyOneImpact(Ctx->Attacker.Get(), Defender, *Ctx, Index);
 		}
-		// Hybrid B2 interrupt: if THIS impact was authored interruptable and EVERY targeted defender
-		// parried/dodged it, abort the rest of the attack. Checked HERE — after all defenders resolved
-		// this impact, BEFORE the closes remove their contexts — so AllInterruptSucceeded sees the full
-		// set. Single-target degenerates to the one defender's outcome (the grab).
 		if (CurrentExecutionContext->ResolvedHitFlags.IsValidIndex(Index) &&
 			CurrentExecutionContext->ResolvedHitFlags[Index].bInterruptable &&
 			AllInterruptSucceeded())
@@ -521,13 +434,12 @@ void UActionExecutor::ResolveImpactFrame(int32 Index)
 
 void UActionExecutor::RouteImpactFrame(int32 Index)
 {
-	// The same actor ResolveImpactFrame reads: the chain's, or a montage-less action's executor.
 	AActor *Actor = ChainActor.IsValid() ? ChainActor.Get()
 				  : CurrentExecutionContext.IsSet() ? CurrentExecutionContext->Executor.Get()
 													: nullptr;
 	if (WoRSkillAbilities::SendImpactEvent(Actor, Index))
 	{
-		return; // the ability's impact task resolved it (ResolveImpactFrame)
+		return;
 	}
 	ResolveImpactFrame(Index);
 }
@@ -536,7 +448,7 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 {
 	if (!CurrentExecutionContext.IsSet() || !CurrentExecutionContext->bInProgress)
 	{
-		return; // stale notify outside an action
+		return;
 	}
 
 	switch (Family)
@@ -558,8 +470,7 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 		const EVFXRole Role = Skill->VFXArray[Index].Role;
 		if (Role == EVFXRole::Impact || Role == EVFXRole::CritImpact)
 		{
-			// B-369 (Q-369b): the Impact and CritImpact entries play from the hit's outcome now; this notify shows one a
-			// second time (a CritImpact one on every swing, crit or not).
+			// Q-369b
 			UE_LOG(LogTemp, Warning, TEXT("[Runner] VFX notify %d on %s plays the %s entry: remove the notify (B-369)"),
 				   Index, *GetNameSafe(Skill), Role == EVFXRole::CritImpact ? TEXT("CritImpact") : TEXT("Impact"));
 		}
@@ -575,13 +486,6 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 
 	case ECombatNotifyFamily::Cast:
 	{
-		// Resolve skill + caster from execution context (works for spells AND
-		// abilities/attacks). For spells these match the pending-spell stash
-		// exactly (same skill pointer, same caster, AttackElement == Spell->Element);
-		// for non-spell skills they're the only source. Size/targets/damage still
-		// come from the pending stash — reset to clean defaults (1.0 / empty / 0)
-		// after every spell, so abilities get the neutral size multiplier and let
-		// DispatchSpellCast resolve targets/damage from the context.
 		USkillDataBase *CurrentSkill = GetCurrentSkillData();
 		AActor *CurrentCaster = PendingExecutionActor;
 		ESpellElement ActionElement = CurrentExecutionContext.IsSet()
@@ -596,11 +500,6 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 
 		if (CurrentSkill->CastArray.IsEmpty())
 		{
-			// Empty-CastArray fallback: the loose-field dispatch (delta-
-			// serialization limit — fully-default spells migrated no entry).
-			// Spell-only: SpawnSpellVFX reads USpellData loose fields, and
-			// abilities authoring Cast VFX always carry a CastArray entry, so
-			// they never reach this branch.
 			if (USpellData *AsSpell = Cast<USpellData>(CurrentSkill))
 			{
 				SpawnSpellVFX(CurrentCaster, AsSpell, PendingSpellSize,
@@ -622,8 +521,6 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 
 	case ECombatNotifyFamily::SFX:
 	{
-		// B-618: plays Notify entry Index of the skill's SFXArray. The C++ test montages carry an SFX notify, so a
-		// skill with no sound there is normal (Verbose).
 		const USkillDataBase *Skill = GetCurrentSkillData();
 		AActor *Caster = PendingExecutionActor;
 		if (!Skill || !Caster || !Skill->SFXArray.IsValidIndex(Index))
@@ -663,8 +560,7 @@ void UActionExecutor::SpawnVFXArrayEntry(const FSkillVFXEntry &Entry, int32 Inde
 		return;
 	}
 
-	// Soft ref — the runner resolves at spawn time. B-394 (D-170): a Muzzle entry is the cast flash, so its source
-	// (weapon / adapter-type default / Generic preference) decides; the entry's own asset when nothing is authored.
+	// D-170
 	TSoftObjectPtr<UNiagaraSystem> EntryVFX = Entry.VFX;
 	if (Entry.Role == EVFXRole::Muzzle)
 	{
@@ -684,11 +580,10 @@ void UActionExecutor::SpawnVFXArrayEntry(const FSkillVFXEntry &Entry, int32 Inde
 	}
 
 	UNiagaraComponent *Spawned = nullptr;
-	FCosmeticVFX ForClients; // B-231c: the same VFX on the clients
+	FCosmeticVFX ForClients;
 	ForClients.System = System;
 	ForClients.Scale = Entry.Scale;
 
-	// CasterSocket attaches (follows the hand through the montage) — spike-proven.
 	if (Entry.Attach == EVFXAttach::CasterSocket)
 	{
 		ACharacter *Character = Cast<ACharacter>(Caster);
@@ -696,7 +591,7 @@ void UActionExecutor::SpawnVFXArrayEntry(const FSkillVFXEntry &Entry, int32 Inde
 		{
 			ForClients.bAttached = true;
 			ForClients.Socket = Entry.SocketName;
-			ForClients.Location = Caster->GetActorLocation(); // review: a client missing the socket spawns here, not at the origin
+			ForClients.Location = Caster->GetActorLocation();
 			Spawned = UNiagaraFunctionLibrary::SpawnSystemAttached(
 				System, Character->GetMesh(), Entry.SocketName,
 				FVector::ZeroVector, FRotator::ZeroRotator, FVector(Entry.Scale),
@@ -709,7 +604,7 @@ void UActionExecutor::SpawnVFXArrayEntry(const FSkillVFXEntry &Entry, int32 Inde
 		FVector SpawnLoc;
 		if (!ResolveVFXAttachLocation(Entry.Attach, Entry.SocketName, Index, SpawnLoc))
 		{
-			return; // warned inside
+			return;
 		}
 		ForClients.Location = SpawnLoc;
 		Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(
@@ -717,8 +612,6 @@ void UActionExecutor::SpawnVFXArrayEntry(const FSkillVFXEntry &Entry, int32 Inde
 			true, true);
 	}
 
-	// Element tint — the action's resolved element (set by all three paths),
-	// BD-aware like the legacy spell VFX spawns.
 	if (Spawned && Entry.bElementTinted)
 	{
 		const bool bIsBD = UBrokenDarknessManager::IsInBDForm(Caster);
@@ -729,7 +622,7 @@ void UActionExecutor::SpawnVFXArrayEntry(const FSkillVFXEntry &Entry, int32 Inde
 		ForClients.bTinted = true;
 		ForClients.CoreColor = Colors.PrimaryColor;
 		ForClients.EdgeColor = Colors.BlendedColor;
-		if (EffectTint::ShouldSetSoftTofuColour(Element)) // B-619
+		if (EffectTint::ShouldSetSoftTofuColour(Element))
 		{
 			EffectTint::SetSoftTofuColour(*Spawned, Colors.PrimaryColor);
 			ForClients.bSoftTofuColour = true;
@@ -755,7 +648,6 @@ bool UActionExecutor::ResolveVFXAttachLocation(EVFXAttach Attach, FName SocketNa
 		return false;
 	}
 
-	// First valid action target (Target/ImpactPoint modes).
 	AActor *Target = nullptr;
 	if (CurrentExecutionContext.IsSet())
 	{
@@ -781,14 +673,10 @@ bool UActionExecutor::ResolveVFXAttachLocation(EVFXAttach Attach, FName SocketNa
 		return true;
 
 	case EVFXAttach::ImpactPoint:
-		// No warp yet — impacts land on the target, not under the caster
-		// (the spike mapped this to caster loc because it WAS warped onto
-		// the target; production isn't until the movement arc).
 		OutLoc = Target ? Target->GetActorLocation() : Caster->GetActorLocation();
 		return true;
 
 	case EVFXAttach::CasterSocket:
-		// Attached spawn already failed (missing socket) — actor-location fallback.
 		UE_LOG(LogTemp, Warning, TEXT("[Runner] VFX[%d] socket '%s' invalid, using caster location"),
 			   Index, *SocketName.ToString());
 		OutLoc = Caster->GetActorLocation();

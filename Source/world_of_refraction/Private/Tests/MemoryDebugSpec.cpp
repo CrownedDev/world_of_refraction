@@ -1,6 +1,3 @@
-// MemoryDebugSpec.cpp
-// B-375 (MemoryCatalogue §6): wor.Memory.Why's text: a memory's scope, each condition marked met / not yet, and who
-// would receive it (standalone: the host).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -63,4 +60,4 @@ void FMemoryDebugSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

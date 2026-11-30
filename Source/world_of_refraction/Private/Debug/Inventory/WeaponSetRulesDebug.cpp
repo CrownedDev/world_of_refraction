@@ -1,4 +1,3 @@
-// WeaponSetRulesDebug.cpp
 
 #include "Debug/Inventory/WeaponSetRulesDebug.h"
 #include "Loadout/WeaponSetRules.h"

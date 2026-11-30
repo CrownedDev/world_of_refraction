@@ -1,9 +1,4 @@
-// ItemSlotsSpec.cpp
-// B-203 / B-322 (D-097, D-117, Q-203, Q-322): each party member carries its own pouch. D-250 (B-575): it holds
-// any number of kinds and any count; the item slots (10 each) limit only the fight-item pick, and nothing
-// overflows to the one storage (Store / Take still move stacks until part 3). A member's crystal inventory
-// reads its own pouch. The pick itself is in OneInventorySpec.
-// B-313 (D-111): a fight uses the pouch as it is (no auto-equip into the preset's item slots).
+// D-097, D-117, Q-203, Q-322, D-250, D-111
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,7 +19,6 @@
 
 namespace
 {
-	/** The Index-th gem type (Garnet first) at tier F: ten distinct item types fill ten slots. */
 	FCrystalId ItemSlotsType(int32 Index)
 	{
 		return FCrystalId(static_cast<ECrystalType>(static_cast<int32>(ECrystalType::Garnet) + Index), EItemTier::F_Tier);
@@ -42,7 +36,6 @@ BEGIN_DEFINE_SPEC(FItemSlotsSpec, "WoR.Pool.ItemSlots",
 
 	FName KeyOf(int32 Index) const { return UPoolSubsystem::GetCharacterKey(Members[Index]); }
 
-	/** Spawns party member Index as each level does: its authored items, then the shared draw. */
 	UCrystalInventoryComponent *SpawnMember(int32 Index, const FCrystalId &Starting = FCrystalId(), int32 StartingCount = 0)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -111,7 +104,7 @@ void FItemSlotsSpec::Define()
 		TestFalse(TEXT("But it is no fight item: the slots are taken"), Pool->IsFightItem(A, ITEM_SLOTS_ELEVENTH));
 		TestEqual(TEXT("B doesn't carry it"), Pool->GetCarriedCount(B, ITEM_SLOTS_ELEVENTH), 0);
 
-		// The old Store / Take still work until the chest goes (D-250 part 3).
+		// D-250
 		TestTrue(TEXT("A stores it"), Pool->MoveToStorage(A, ITEM_SLOTS_ELEVENTH, 1));
 		TestEqual(TEXT("It waits in storage"), Pool->GetStoredCount(ITEM_SLOTS_ELEVENTH), 1);
 		TestTrue(TEXT("Taking it back needs no free slot"), Pool->MoveToCarried(A, ITEM_SLOTS_ELEVENTH, 1));
@@ -187,7 +180,6 @@ void FItemSlotsSpec::Define()
 		TestEqual(TEXT("Starting items in its pouch"), Pool->GetCarriedCount(KeyOf(0), Garnet), ITEM_SLOTS_STARTING_COUNT);
 		TestTrue(TEXT("Banked"), Pool->HasBankedItems(KeyOf(0)));
 
-		// The next level spawns the same character with its authored items again.
 		UCrystalInventoryComponent *Again = SpawnMember(0, Garnet, ITEM_SLOTS_STARTING_COUNT);
 		if (!Again) return;
 		TestEqual(TEXT("Not banked twice"), Pool->GetCarriedCount(KeyOf(0), Garnet), ITEM_SLOTS_STARTING_COUNT);
@@ -215,7 +207,6 @@ void FItemSlotsSpec::Define()
 		Battle.bAutoEquipItemsOnCombatStart = true;
 		Battle.ItemSlots.SetNum(InventoryConstants::MAX_ITEM_LOADOUT_SLOTS);
 		Battle.ItemSlots[0].CrystalId = Garnet;
-		// Two authored Sapphire slots: the duplicate is dropped, and its crystals were never carried.
 		Battle.ItemSlots[1].CrystalId = Sapphire;
 		Battle.ItemSlots[1].Quantity = 1;
 		Battle.ItemSlots[2].CrystalId = Sapphire;
@@ -285,4 +276,4 @@ void FItemSlotsSpec::Define()
 
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,8 +1,4 @@
-// WeaponBuffTintSpec.cpp
-// B-622b (D-275, Crown 2026-11-25: "wait rally doesnt get a tint as buffs cannot be infused"; replaces B-622's tint):
-// a weapon buff or debuff takes no infusion and no tint, even with an infusion riding on its action. Its VFX tint is
-// the action's own element (AttackElement), which isn't the infusion's. Unproven here: the look on screen (no montage
-// VFX headless; docs/PIE/B-622b.md).
+// D-275
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,7 +18,6 @@ namespace
 {
 	constexpr float WEAPON_BUFF_TINT_HEAL = 10.0f;
 	constexpr int32 WEAPON_BUFF_TINT_EP = 40;
-	/** Spans the executor's 10 s action timeout at 0.01 s a frame; a run stops once the action completes. */
 	constexpr int32 WEAPON_BUFF_TINT_SETTLE_FRAMES = 1100;
 }
 
@@ -33,7 +28,6 @@ BEGIN_DEFINE_SPEC(FWeaponBuffTintSpec, "WoR.Presentation.WeaponBuffTint",
 	AActor *Hero = nullptr;
 	UAbilityData *Rally = nullptr;
 
-	/** Hero uses Rally on itself with Source riding on the action (at no level, as the menu sends it). */
 	TOptional<FActionResult> UseRally(EInfusionSourceOption Source)
 	{
 		FAction Action;
@@ -117,4 +111,4 @@ void FWeaponBuffTintSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

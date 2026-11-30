@@ -1,24 +1,11 @@
-// ShopWindowWidget.h
-// C++ base for WBP_ShopWindow (Cluster 3b): two-column shop-with-cart. ALL logic lives
-// here; the WBP supplies layout only, wiring by BindWidgetOptional name. Reads its data
-// source (merchant + purchaser) from UMerchantShopSubsystem in NativeConstruct — the
-// subsystem stamps ActiveMerchant/ActivePawn BEFORE AddToViewport and never needs to
-// know this concrete type. Prices the cart via UEconomyService::PreviewCartCost (the
-// same builder Purchase charges with) and buys via the atomic Purchase; Close routes
-// through the subsystem so the modal bracket (input/cursor/pause) always unwinds.
-//
-// Buttons are bound in C++ (AddUniqueDynamic in NativeConstruct) — the WBP needs NO
-// OnClicked graph wiring; Handle* stay BlueprintCallable for optional BP-side triggers.
-// Rows (Cluster 3c): StockList/CartList carry UShopEntryObject items; leave
-// EntryWidgetClass unset until WBP_StockRow / WBP_CartRow land — lists render blank.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
-#include "Containers/Ticker.h"      // FTSTicker toast timer — world timers are paused under the shop
-#include "Currency/CurrencyTypes.h" // ECurrencyType for the OnCurrencyChanged handler
-#include "Merchant/MerchantData.h"  // FMerchantStockEntry — stock + cart element
+#include "Containers/Ticker.h"
+#include "Currency/CurrencyTypes.h"
+#include "Merchant/MerchantData.h"
 #include "ShopWindowWidget.generated.h"
 
 class APawn;
@@ -44,9 +31,6 @@ public:
     UPROPERTY(BlueprintReadOnly, Category = "Shop")
     FMerchantStockEntry Entry;
 
-    /** The window whose list this item sits in — the row's route to AddToCart /
-     *  RemoveFromCart without coupling row → window structurally. Stamped by the
-     *  window before SetListItems. Weak: an item never keeps the window alive. */
     TWeakObjectPtr<class UShopWindowWidget> ParentWindow;
 };
 
@@ -56,19 +40,12 @@ class WORLD_OF_REFRACTION_API UShopWindowWidget : public UUserWidget
     GENERATED_BODY()
 
 public:
-    /** B-333: "Prisms 25 | Skill Essence 10 | Elemental Essence 10" — every balance Cost charges
-     *  (the money line always). Shared by the detail pane and the stock rows.
-     *  B-366c: the money line names Place, the currency of the place (UEconomyService::GetPlaceCurrency). */
     static FText GetCostLineText(const FPurchaseCost &Cost, ECurrencyType Place);
-
-    // ==================== DATA SOURCE ====================
 
     /** Point the window at a merchant + purchaser and rebuild every pane. NativeConstruct
      *  self-resolves both from the subsystem; call explicitly only to re-target. */
     UFUNCTION(BlueprintCallable, Category = "Shop")
     void SetMerchant(UMerchantData *Merchant, APawn *PurchaserPawn);
-
-    // ==================== CART ====================
 
     /** Append Entry to the cart and refresh cart list / totals / Confirm state.
      *  The 3c stock rows call this. */
@@ -80,14 +57,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Shop")
     void RemoveFromCart(const FMerchantStockEntry &Entry);
 
-    // ==================== DETAIL PANEL (3e) ====================
-
     /** Point the middle detail panel at Entry (rows call this on hover; null clears).
      *  Stock population defaults it to the first stock entry. */
     UFUNCTION(BlueprintCallable, Category = "Shop")
     void SetHoveredEntry(UShopEntryObject *Entry);
-
-    // ==================== BUTTON HANDLERS (C++-bound; callable from BP too) ============
 
     /** Confirm: UEconomyService::Purchase(Purchaser, Cart). Success → clear cart + toast;
      *  failure → toast (should not fire — Confirm disables while unaffordable). */
@@ -103,16 +76,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Shop")
     void HandleDetailAddClicked();
 
-    /** B-316 (D-111 buy-for) placeholder verb: who the cart is bought for, cycling the purchaser, then each other party
-     *  member (AI-controlled ones included). Bound to BuyForButton when the WBP has one; wor.Shop.BuyFor otherwise.
-     *  Confirm goes through UEconomyService::PurchaseFor. */
+    /** B-316 (D-111 buy-for) placeholder verb: who the cart is bought for, cycling the purchaser, then each other party member (AI-controlled ones included). */
     UFUNCTION(BlueprintCallable, Category = "Shop")
     void HandleBuyForClicked();
 
-    /** The character key the cart is bought for; none = the purchaser. */
     FName GetBuyForKey() const { return BuyForKey; }
-
-    // ==================== DEBUG ====================
 
     /** Formatted snapshot: merchant, purchaser, cart lines, per-currency totals,
      *  affordability — inspectable without clicking through the UI. */
@@ -122,8 +90,6 @@ public:
 protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
-
-    // ==================== BINDWIDGET (names must match the WBP tree) ====================
 
     UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Shop|Widgets")
     TObjectPtr<UTextBlock> MerchantName;
@@ -149,19 +115,17 @@ protected:
     UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Shop|Widgets")
     TObjectPtr<UButton> CloseButton;
 
-    /** B-316: optional in the WBP; HandleBuyForClicked / wor.Shop.BuyFor cycle the receiver either way. */
+    /** Optional in the WBP; HandleBuyForClicked / wor.Shop.BuyFor cycle the receiver either way. */
     UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Shop|Widgets")
     TObjectPtr<UButton> BuyForButton;
 
-    /** B-316: "Buying for: <name>". */
+    /** "Buying for: <name>". */
     UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Shop|Widgets")
     TObjectPtr<UTextBlock> BuyForText;
 
     /** Hidden by default; shown for TOAST_DURATION_SECONDS after Confirm. */
     UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Shop|Widgets")
     TObjectPtr<UTextBlock> ToastText;
-
-    // ---- Detail panel (middle column, 3e) ----
 
     UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Shop|Widgets")
     TObjectPtr<UTextBlock> DetailName;
@@ -189,7 +153,6 @@ protected:
     TArray<FMerchantStockEntry> Cart;
 
 private:
-    // ==================== STATE ====================
 
     UPROPERTY()
     TObjectPtr<UMerchantData> ActiveMerchant;
@@ -197,10 +160,8 @@ private:
     TWeakObjectPtr<APawn> Purchaser;
     TWeakObjectPtr<UCurrencyComponent> PurchaserCurrency;
 
-    /** B-316: the party member the cart is bought for (none = the purchaser). Reset with each SetMerchant. */
     FName BuyForKey;
 
-    /** B-316: BuyForText from BuyForKey; also toasted when the receiver changes. */
     FText GetBuyForLabel() const;
     void RefreshBuyFor();
 
@@ -211,29 +172,16 @@ private:
     UPROPERTY()
     TArray<TObjectPtr<UShopEntryObject>> CartObjects;
 
-    /** Core-ticker handle for the toast auto-hide. NOT a world timer: the hub is PAUSED
-     *  while the shop is open, so FTimerManager never fires under it. */
     FTSTicker::FDelegateHandle ToastTickerHandle;
 
-    /** The entry the detail panel is showing (last hovered row; defaults to the
-     *  first stock entry on population). */
     TWeakObjectPtr<UShopEntryObject> HoveredEntry;
-
-    // ==================== REFRESH ====================
 
     void RefreshHeader();
     void RefreshStockList();
     void RefreshCartList();
-    /** Totals table (per-currency Cost|Wallet rows, red on shortfall) + Confirm enable,
-     *  all from one PreviewCartCost. */
     void RefreshTotals();
-    /** Middle-column detail panel from HoveredEntry (clears when null). */
     void RefreshDetail();
 
-    // ==================== CART TOTALS TABLE (3h) ====================
-
-    /** One pooled table row: | Currency | Cost | Wallet |. The panel's child list owns
-     *  the widgets (GC-safe); this array is just the update-path lookup cache. */
     struct FTotalsRow
     {
         UHorizontalBox *Box = nullptr;
@@ -242,12 +190,8 @@ private:
         UTextBlock *WalletCell = nullptr;
     };
 
-    /** [0] header + one row per balance a purchase charges (B-333: Prisms, Skill, Elemental, Pillar). Built
-     *  ONCE (TransBuffer gotcha: never recreate widgets inside a designer-placed
-     *  widget); refresh only updates texts / colors / visibility. */
     TArray<FTotalsRow> TotalsRows;
 
-    /** Lazily build the pooled rows into CartTotalsPanel (no-op once built). */
     void EnsureTotalsPool();
     UTextBlock *MakeTotalsCell(UHorizontalBox *Row, float FillFraction);
 

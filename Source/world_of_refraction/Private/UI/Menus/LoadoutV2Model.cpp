@@ -1,4 +1,3 @@
-// LoadoutV2Model.cpp
 
 #include "UI/Menus/LoadoutV2Model.h"
 #include "Loadout/WornGear.h"
@@ -24,7 +23,7 @@
 
 namespace LoadoutV2Build
 {
-	FText AttachmentName(const FRuntimeAttachedItem &Item); // below: the one name of a socketed piece (the row and the box)
+	FText AttachmentName(const FRuntimeAttachedItem &Item);
 
 	ELoadoutV2SocketIcon IconOf(const FRuntimeAttachedItem &Item)
 	{
@@ -41,7 +40,7 @@ namespace LoadoutV2Build
 
 	FText SetName(const FWeaponLoadoutEntry &Set)
 	{
-		return WoRGameNames::GetHeldPiecesName(Set.WeaponEntry.Weapon, Set.HasOffHand() ? Set.OffHandEntry.Weapon : nullptr); // B-513b: as the wheel
+		return WoRGameNames::GetHeldPiecesName(Set.WeaponEntry.Weapon, Set.HasOffHand() ? Set.OffHandEntry.Weapon : nullptr);
 	}
 
 	FLoadoutV2Entry MakeWeaponEntry(const FWeaponLoadoutEntry &Set, ELoadoutV2Place Place)
@@ -58,7 +57,7 @@ namespace LoadoutV2Build
 		{
 			Entry.TypeIcon.Kind = ELoadoutV2IconKind::WeaponType;
 			Entry.TypeIcon.WeaponType = Weapon->WeaponType;
-			Entry.TypeIcon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon, Set.HasOffHand() ? Set.OffHandEntry.Weapon : nullptr); // B-513, B-515
+			Entry.TypeIcon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon, Set.HasOffHand() ? Set.OffHandEntry.Weapon : nullptr);
 		}
 		Entry.SkillSlots = Set.GetSkillSlotCount();
 		return Entry;
@@ -70,16 +69,15 @@ namespace LoadoutV2Build
 		Entry.Kind = ELoadoutV2EntryKind::Adapter;
 		Entry.Place = Place;
 		Entry.AdapterIndex = AdapterIndex;
-		Entry.Name = WoRGameNames::GetAdapterName(Ring.RingEntry.Ring, Ring.RingEntry.AttachedItem); // B-514b: "Fire Ring"
+		Entry.Name = WoRGameNames::GetAdapterName(Ring.RingEntry.Ring, Ring.RingEntry.AttachedItem);
 		Entry.Tier = Ring.RingEntry.Tier; // TODO: stage 2b, the built average of the ring and its crystal (D-224 (1))
 		Entry.Sockets = {IconOf(Ring.RingEntry.AttachedItem), IconOf(Ring.RingEntry.StoneSocket)};
 		Entry.SocketName = AttachmentName(Ring.RingEntry.AttachedItem);
 		Entry.SocketBadges = {WoRLoadoutV2::MakeSocketIcon(Ring.RingEntry.AttachedItem), WoRLoadoutV2::MakeSocketIcon(Ring.RingEntry.StoneSocket)};
-		Entry.TypeIcon = WoRLoadoutV2::MakeAdapterIcon(Ring.RingEntry); // B-530 (D-229): the frame with its crystal
+		Entry.TypeIcon = WoRLoadoutV2::MakeAdapterIcon(Ring.RingEntry);  // D-229
 		return Entry;
 	}
 
-	/** The cells the loadout uses for the class: the gear the class fights with, and the character's own evolution. */
 	int32 CellsUsed(const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		FCombatLoadout Mirror = Loadout;
@@ -107,19 +105,13 @@ namespace LoadoutV2Build
 		return Count;
 	}
 
-	/** B-650 (D-284): why an evolution can't go in as the first entry here; empty when it can. B-650b (D-284, Crown;
-	 *  CL-03/04/05): it takes the primary place whatever is there (MakeRoomForEvolution), so only a second evolution is
-	 *  refused. Only a Refractor's innate row sits above it. */
+	// D-284, CL-03
 	FText EvolutionFirstRefusal(const FCombatLoadout &Loadout)
 	{
 		return Loadout.IsEvolutionLoadout() ? LOCTEXT("RefuseOneEvolution", "One evolution at a time: pick another in its entry to swap.") : FText::GetEmpty();
 	}
 
-	/** B-650b (D-284, Crown; CL-03/04/05/22): empties the primary place for the evolution (B-665: and for a Refractor's
-	 *  new weapon or adapter). A Generic's first weapon (its
-	 *  pair with it) moves to the second weapon entry, and a second weapon there leaves; a Generic's adapter moves to its
-	 *  adapter entry (Q-650b); a Resonator's weapon or a Refractor's one piece leaves. What leaves is only off the
-	 *  loadout: the piece stays in the inventory with its sockets. */
+	// D-284, CL-03, Q-650b
 	void MakeRoomForEvolution(FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		if (PrimaryIsFree(Loadout))
@@ -129,8 +121,8 @@ namespace LoadoutV2Build
 		const bool bWeaponFirst = Loadout.PrimarySlotType == EPrimarySlotType::Weapon || Loadout.PrimarySlotType == EPrimarySlotType::None;
 		const FWeaponLoadoutEntry FirstWeapon = Loadout.PrimaryWeapon;
 		const FRingLoadoutEntry FirstAdapter = Loadout.PrimaryRing;
-		const bool bAdapterFirst = Loadout.PrimarySlotType == EPrimarySlotType::Ring; // never a Resonator's (CL-05)
-		const bool bEvolutionFirst = Loadout.PrimarySlotType == EPrimarySlotType::Evolution; // B-665: a Refractor's swap
+		const bool bAdapterFirst = Loadout.PrimarySlotType == EPrimarySlotType::Ring;  // CL-05
+		const bool bEvolutionFirst = Loadout.PrimarySlotType == EPrimarySlotType::Evolution;
 		const bool bWeaponMoves = Class == ECharacterClass::Generic && bWeaponFirst && FirstWeapon.IsValid();
 		const bool bAdapterMoves = Class == ECharacterClass::Generic && bAdapterFirst && FirstAdapter.IsValid();
 		Loadout.EditSlots(Class, [&](FCombatLoadout &Edited)
@@ -142,17 +134,17 @@ namespace LoadoutV2Build
 			}
 			if (bAdapterFirst)
 			{
-				Edited.PrimaryRing.Clear(); // only the piece in the place: an entry the old writers kept hidden stays
+				Edited.PrimaryRing.Clear();
 			}
 			if (bEvolutionFirst)
 			{
 				Edited.PrimaryEvolution = FEvolutionAttachment();
-				Edited.PrimaryEvolutionInstance = FGuid(); // no stale reference: the evolution is free to wear again
+				Edited.PrimaryEvolutionInstance = FGuid();
 			}
 			Edited.PrimarySlotType = EPrimarySlotType::None;
 			if (bWeaponMoves)
 			{
-				Edited.PutSlotAt(WornGearLayout::SECONDARY_INDEX, FLoadoutSlot::FromWeaponLoadoutEntry(FirstWeapon)); // replaces a second weapon
+				Edited.PutSlotAt(WornGearLayout::SECONDARY_INDEX, FLoadoutSlot::FromWeaponLoadoutEntry(FirstWeapon));
 				Edited.SecondarySlotType = ESecondarySlotType::Weapon;
 			}
 			else if (bAdapterMoves)
@@ -165,7 +157,6 @@ namespace LoadoutV2Build
 
 namespace LoadoutV2Build
 {
-	/** Spaces per effect-tree depth in GetDetailsString. */
 	constexpr int32 DEBUG_INDENT_SPACES = 2;
 
 	int32 CountWeaponEntries(const FCombatLoadout &Loadout, ECharacterClass Class)
@@ -200,7 +191,6 @@ namespace LoadoutV2Build
 	{
 		if (Item.IsEvolution())
 		{
-			// An evolution whose item is gone still reads as one, on the row and in the box alike (B-482b).
 			return Item.Evolution.Item ? FText::FromString(Item.Evolution.Item->ItemName) : LOCTEXT("AttachmentEvolutionNoItem", "Evolution");
 		}
 		return Item.IsEmpty() ? FText::GetEmpty() : WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Item.Crystal.Id).Type);
@@ -223,7 +213,6 @@ namespace LoadoutV2Build
 		return FText::Format(LOCTEXT("SocketWordEmpty", "Augment socket {0}"), FText::AsNumber(SocketNumber));
 	}
 
-	/** "Fire · B" for a socketed piece, its element when it has one. */
 	FText AttachmentLine(const FRuntimeAttachedItem &Item)
 	{
 		if (Item.IsEmpty())
@@ -247,12 +236,11 @@ namespace LoadoutV2Build
 		return FText::Join(LOCTEXT("ScalingSeparator", " · "), Parts);
 	}
 
-	/** Adds a line; null when it has nothing to say and isn't added. */
 	FLoadoutV2DetailLine *AddLine(TArray<FLoadoutV2DetailLine> &Lines, ELoadoutV2DetailKind Kind, const FText &Label, const FText &Value, int32 Depth = 0)
 	{
 		if (Kind == ELoadoutV2DetailKind::Stat && Value.IsEmpty())
 		{
-			return nullptr; // a stat with nothing to say isn't shown
+			return nullptr;
 		}
 		FLoadoutV2DetailLine &Line = Lines.AddDefaulted_GetRef();
 		Line.Kind = Kind;
@@ -262,7 +250,6 @@ namespace LoadoutV2Build
 		return &Line;
 	}
 
-	/** B-485: a Piece line's tier, for its badge. */
 	void SetTier(FLoadoutV2DetailLine *Line, EItemTier Tier)
 	{
 		if (Line)
@@ -272,7 +259,7 @@ namespace LoadoutV2Build
 		}
 	}
 
-	/** A gear piece's effects: the ET-50 tree, or its short forms in the simple view. */
+	// ET-50
 	void AddEffects(TArray<FLoadoutV2DetailLine> &Lines, const UEquipmentDataBase *Piece, bool bSimple)
 	{
 		if (!Piece)
@@ -296,12 +283,11 @@ namespace LoadoutV2Build
 		for (const FEffectTextLine &Line : EffectText::BuildTree(Effects, EEffectTextSource::Gear))
 		{
 			FLoadoutV2DetailLine *Added = AddLine(Lines, ELoadoutV2DetailKind::Effect, FText::GetEmpty(), Line.Text, Line.Depth);
-			// B-485: an effect's own line carries its kind, for the icon beside it (headings and conditions have none).
 			if (Added && Line.Kind == EEffectTextLineKind::Effect && Effects.IsValidIndex(Line.EffectIndex) && Effects[Line.EffectIndex].Payloads.Num() > 0)
 			{
 				Added->Icon.Kind = ELoadoutV2IconKind::Effect;
 				Added->Icon.EffectType = Effects[Line.EffectIndex].Payloads[0].EffectType;
-				Added->Icon.Element = Effects[Line.EffectIndex].Payloads[0].Element; // its own variant, where the table has one
+				Added->Icon.Element = Effects[Line.EffectIndex].Payloads[0].Element;
 				Added->Icon.Name = StaticEnum<ESkillEffectType>()->GetDisplayNameTextByValue(static_cast<int64>(Added->Icon.EffectType));
 			}
 		}
@@ -315,13 +301,13 @@ namespace LoadoutV2Build
 			return;
 		}
 		FLoadoutV2DetailLine *Piece = AddLine(Lines, ELoadoutV2DetailKind::Piece, FText::FromString(Weapon->GetDisplayName()), WoRGameNames::GetTierLetter(Owned.Tier));
-		SetTier(Piece, Owned.Tier); // B-516: the owned piece's tier (the run layer can lower it), not the asset's
+		SetTier(Piece, Owned.Tier);
 		if (Piece)
 		{
-			Piece->Icon.Kind = ELoadoutV2IconKind::WeaponType; // B-485
+			Piece->Icon.Kind = ELoadoutV2IconKind::WeaponType;
 			Piece->Icon.WeaponType = Weapon->WeaponType;
-			Piece->Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon); // B-513
-			Piece->TypeName = Piece->Icon.Name; // B-487b: no "Type" row
+			Piece->Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon);
+			Piece->TypeName = Piece->Icon.Name;
 		}
 		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailPower", "Power"), Weapon->Power > 0 ? FText::AsNumber(Weapon->Power) : FText::GetEmpty());
 		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailScaling", "Scaling"), ScalingLine(Weapon->StatScaling));
@@ -330,7 +316,6 @@ namespace LoadoutV2Build
 
 	void AddSockets(TArray<FLoadoutV2DetailLine> &Lines, const FRuntimeAttachedItem &Socket1, const FRuntimeAttachedItem &Socket2)
 	{
-		// B-485: each socket line carries its badge; B-487b: and the tier of what it holds.
 		const FRuntimeAttachedItem *Sockets[] = {&Socket1, &Socket2};
 		for (int32 Index = 0; Index < UE_ARRAY_COUNT(Sockets); ++Index)
 		{
@@ -343,9 +328,7 @@ namespace LoadoutV2Build
 		}
 	}
 
-	/** D-226 (4): the piece's tier and its socket's, on two lines, in place of B-519's averaged "Skill tier D (F + B)".
-	 *  D-227 (5): the tier in brackets, "Adapter (S)", "Crystal (B)", so the whole line is the label (no value). The
-	 *  crystal line only while the socket holds a gem or an evolution. */
+	// D-226, D-227
 	void AddPieceAndCrystalTiers(TArray<FLoadoutV2DetailLine> &Lines, const FText &PieceWord, EItemTier PieceTier,
 								 const FRuntimeAttachedItem &Socket)
 	{
@@ -363,7 +346,6 @@ namespace LoadoutV2Build
 		}
 	}
 
-	/** A weapon entry's lines (one weapon, or a pair): the pieces, the sockets, the skill slots. */
 	void AddWeaponSet(TArray<FLoadoutV2DetailLine> &Lines, const FWeaponLoadoutEntry &Set, bool bSimple)
 	{
 		AddWeaponPiece(Lines, Set.WeaponEntry, bSimple);
@@ -376,7 +358,6 @@ namespace LoadoutV2Build
 		AddLine(Lines, ELoadoutV2DetailKind::SkillSlots, LOCTEXT("DetailSkillSlots", "Skill slots"), FText::AsNumber(Set.GetSkillSlotCount()));
 	}
 
-	/** An adapter's lines: the piece, its form, its effects, its sockets. */
 	void AddAdapter(TArray<FLoadoutV2DetailLine> &Lines, const FRingInventoryEntry &Owned, bool bSimple)
 	{
 		if (const URingData *Adapter = Owned.Ring)
@@ -384,7 +365,7 @@ namespace LoadoutV2Build
 			if (FLoadoutV2DetailLine *Piece = AddLine(Lines, ELoadoutV2DetailKind::Piece, WoRGameNames::GetAdapterName(Adapter, Owned.AttachedItem), WoRGameNames::GetTierLetter(Owned.Tier)))
 			{
 				SetTier(Piece, Owned.Tier);
-				Piece->TypeName = WoRGameNames::GetAdapterFormName(Adapter->Form); // B-487b: no "Type" row
+				Piece->TypeName = WoRGameNames::GetAdapterFormName(Adapter->Form);
 			}
 			AddEffects(Lines, Adapter, bSimple);
 		}
@@ -414,7 +395,6 @@ namespace LoadoutV2Build
 		return Loadout.RingLoadout.IsValidIndex(Entry.AdapterIndex) ? &Loadout.RingLoadout[Entry.AdapterIndex] : nullptr;
 	}
 
-	/** B-309d2: Entry's WornGearLayout place; INDEX_NONE for the evolution seat (not a slot). */
 	int32 PlaceOf(const FLoadoutV2Entry &Entry)
 	{
 		switch (Entry.Place)
@@ -430,13 +410,11 @@ namespace LoadoutV2Build
 		}
 	}
 
-	/** B-309d2: puts a piece in a place through the slots. */
 	void PutPiece(FCombatLoadout &Loadout, ECharacterClass Class, int32 Place, const FLoadoutSlot &Piece)
 	{
 		Loadout.EditSlots(Class, [Place, &Piece](FCombatLoadout &Edited) { Edited.PutSlotAt(Place, Piece); });
 	}
 
-	/** Today's screen's row for Entry (its place and piece), so its rules (TakeOffGear) act on it. */
 	FLoadoutScreenRow ScreenRowOf(const FCombatLoadout &Loadout, const FLoadoutV2Entry &Entry)
 	{
 		FLoadoutScreenRow Row;
@@ -468,8 +446,6 @@ namespace LoadoutV2Build
 		return Row;
 	}
 
-	/** The checks CheckDraft makes on the draft's own pieces, before its place (the pair, a twin alone, socket 2, an
-	 *  evolution where the class can't put one). Empty when they pass. */
 	FText CheckDraftPieces(ECharacterClass Class, const FLoadoutV2Draft &Draft)
 	{
 		const bool bGear = Draft.Kind != ELoadoutV2DraftKind::Evolution;
@@ -479,8 +455,6 @@ namespace LoadoutV2Build
 		}
 		if (Draft.Kind == ELoadoutV2DraftKind::Weapon)
 		{
-			// A shield is an off-hand piece whatever else is set: say that, not "Twin only" (its Handling is DualOnly,
-			// which for a shield means it pairs and never stands alone).
 			if (Draft.MainHand.Weapon && Draft.MainHand.Weapon->WeaponType == EWeaponType::Shield)
 			{
 				return WeaponSetRules::GetPairRefusalText(WeaponSetRules::EPairRefusal::ShieldInMainHand);
@@ -537,7 +511,7 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 		Seat.Kind = ELoadoutV2EntryKind::Evolution;
 		Seat.Place = ELoadoutV2Place::Seat;
 		Seat.Name = Loadout.PrimaryEvolution.Item ? FText::FromString(Loadout.PrimaryEvolution.Item->ItemName) : LOCTEXT("EvolutionMissing", "Evolution (missing)");
-		Seat.Tier = Loadout.PrimaryEvolution.Tier; // B-516b: its own badge, as its detail line
+		Seat.Tier = Loadout.PrimaryEvolution.Tier;
 		Seat.CrystalLine = GetEvolutionCrystalLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
 		Seat.TypeLine = GetEvolutionTypeLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
 		Page.Entries.Add(MoveTemp(Seat));
@@ -568,7 +542,6 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 			}
 		}
 	}
-	// B-516 / B-516b: two same-named entries read apart, by the tier badge first, then a number.
 	TArray<FText> Names;
 	TArray<EItemTier> Tiers;
 	for (const FLoadoutV2Entry &Entry : Page.Entries)
@@ -581,7 +554,6 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 	{
 		Page.Entries[Index].Name = Names[Index];
 	}
-	// The weapon in hand, marked only when there are two weapon entries (as today's screen).
 	if (WeaponEntries > 1)
 	{
 		const ELoadoutV2Place InHand = Loadout.bShowPrimary ? ELoadoutV2Place::Primary : ELoadoutV2Place::Secondary;
@@ -601,7 +573,7 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 	const bool bAdapterRoom = Limits.MaxAdapters == LoadoutClassTable::NO_LIMIT || Adapters < Limits.MaxAdapters;
 	const int32 Items = WeaponEntries + Adapters + (Loadout.IsEvolutionLoadout() ? 1 : 0);
 	const bool bItemRoom = Limits.MaxItems == LoadoutClassTable::NO_LIMIT || Items < Limits.MaxItems;
-	Page.bCanAdd = Class == ECharacterClass::Caster || (bItemRoom && (bWeaponRoom || bAdapterRoom)); // B-665: a Refractor's pick swaps
+	Page.bCanAdd = Class == ECharacterClass::Caster || (bItemRoom && (bWeaponRoom || bAdapterRoom));
 	return Page;
 }
 
@@ -620,7 +592,7 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 		}
 		FWeaponLoadoutEntry Set;
 		Set.WeaponEntry = Draft.MainHand;
-		Set.WeaponEntry.AttachedItem = Draft.Socket1; // the entry's sockets are the main hand's (D-210)
+		Set.WeaponEntry.AttachedItem = Draft.Socket1;  // D-210
 		Set.WeaponEntry.StoneSocket = Draft.Socket2;
 		Set.OffHandEntry = Draft.OffHand;
 		if (PrimaryIsFree(Loadout))
@@ -636,8 +608,7 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 		}
 		if (Class == ECharacterClass::Caster)
 		{
-			// B-665 (D-287): a Refractor's one piece is swapped out to the inventory (a bonded evolution stays: the
-			// loadout change refuses it, D-285).
+			// D-287, D-285
 			MakeRoomForEvolution(Loadout, Class);
 			Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
 			PutPiece(Loadout, Class, WornGearLayout::PRIMARY_INDEX, FLoadoutSlot::FromWeaponLoadoutEntry(Set));
@@ -659,7 +630,7 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 		Ring.RingEntry.StoneSocket = Draft.Socket2;
 		if (Class == ECharacterClass::Caster)
 		{
-			MakeRoomForEvolution(Loadout, Class); // B-665 (D-287): its one piece is swapped out, as for a weapon
+			MakeRoomForEvolution(Loadout, Class);  // D-287
 			Loadout.PrimarySlotType = EPrimarySlotType::Ring;
 			PutPiece(Loadout, Class, WornGearLayout::PRIMARY_INDEX, FLoadoutSlot::FromRingLoadoutEntry(Ring));
 			return true;
@@ -670,7 +641,7 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 			OutRefusal = LOCTEXT("RefuseNoAdapterEntry", "No free adapter entry.");
 			return false;
 		}
-		// A Resonator's adapters, a Generic's adapter entry (D-210): a new place after the last adapter entry.
+		// D-210
 		PutPiece(Loadout, Class, WornGearLayout::FIRST_ADAPTER_INDEX + Loadout.RingLoadout.Num(), FLoadoutSlot::FromRingLoadoutEntry(Ring));
 		return true;
 	}
@@ -687,10 +658,10 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 		{
 			return false;
 		}
-		MakeRoomForEvolution(Loadout, Class); // B-650 / B-650b (D-284): it goes in first
+		MakeRoomForEvolution(Loadout, Class);  // D-284
 		Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
 		Loadout.PrimaryEvolution = Draft.Socket1.Evolution;
-		Loadout.PrimaryEvolutionInstance = Draft.EvolutionInstance; // never a stale id from an earlier evolution
+		Loadout.PrimaryEvolutionInstance = Draft.EvolutionInstance;
 		return true;
 	}
 	}
@@ -704,11 +675,11 @@ FText WoRLoadoutV2::GetLeftEntryNames(const FCombatLoadout &Before, const FComba
 	{
 		if (Entry.Kind == ELoadoutV2EntryKind::Evolution)
 		{
-			continue; // the character's own evolution is no inventory piece
+			continue;
 		}
 		const FLoadoutV2Draft Piece = DraftFromEntry(Before, Entry);
 		const FGuid ID = Entry.Kind == ELoadoutV2EntryKind::Adapter ? Piece.Adapter.PersistentID : Piece.MainHand.PersistentID;
-		if (ID.IsValid() && !HoldsPiece(After, ID)) // an old entry with no id can't be told apart: never named
+		if (ID.IsValid() && !HoldsPiece(After, ID))
 		{
 			Left.Add(Entry.Name);
 		}
@@ -754,12 +725,10 @@ TArray<FLoadoutV2OffHandChoice> WoRLoadoutV2::BuildOffHandChoices(const FWeaponI
 		const WeaponSetRules::EPairRefusal Pair = WeaponSetRules::CheckPair(MainHand, Owned);
 		if (Pair == WeaponSetRules::EPairRefusal::DifferentTypes && MainHand.Weapon)
 		{
-			// UIScreens: "Pairs only with a sword".
 			Choice.Refusal = FText::Format(LOCTEXT("RefusePairsOnlyWith", "Pairs only with a {0}."), WoRGameNames::GetWeaponTypeName(MainHand.Weapon->WeaponType));
 		}
 		else if (Pair == WeaponSetRules::EPairRefusal::NotPairable && MainHand.Weapon && !MainHand.Weapon->CanBePaired())
 		{
-			// The main hand is the one that can't pair: say so, not "this weapon" on a shield's or a second sword's line.
 			Choice.Refusal = FText::Format(LOCTEXT("RefuseMainTakesNoOffHand", "{0} takes no off hand."), FText::FromString(MainHand.Weapon->GetDisplayName()));
 		}
 		else if (Pair != WeaponSetRules::EPairRefusal::None)
@@ -790,7 +759,7 @@ TArray<FLoadoutV2MainHandChoice> WoRLoadoutV2::BuildMainHandChoices(const FComba
 		FLoadoutV2Draft Draft;
 		Draft.Kind = ELoadoutV2DraftKind::Weapon;
 		Draft.MainHand = Owned;
-		Draft.Socket1 = Owned.AttachedItem; // the piece's own sockets come with it until the window edits them
+		Draft.Socket1 = Owned.AttachedItem;
 		Draft.Socket2 = Owned.StoneSocket;
 		Choice.Refusal = CheckDraft(Loadout, Class, Draft, Choice.CellsAfter);
 	}
@@ -800,7 +769,7 @@ TArray<FLoadoutV2MainHandChoice> WoRLoadoutV2::BuildMainHandChoices(const FComba
 bool WoRLoadoutV2::SetMainHand(FLoadoutV2Draft &Draft, const FWeaponInventoryEntry &MainHand)
 {
 	Draft.MainHand = MainHand;
-	Draft.Socket1 = MainHand.AttachedItem; // Q-476c: sockets stay on their piece; a new main hand brings its own
+	Draft.Socket1 = MainHand.AttachedItem;  // Q-476c
 	Draft.Socket2 = MainHand.StoneSocket;
 	if (!Draft.OffHand.IsValid())
 	{
@@ -826,8 +795,9 @@ FLoadoutV2Compare WoRLoadoutV2::BuildCompare(const FWeaponInventoryEntry &Equipp
 	FLoadoutV2Compare Compare;
 	Compare.EquippedPower = Equipped.Weapon ? Equipped.Weapon->Power : 0;
 	Compare.SelectedPower = Selected.Weapon ? Selected.Weapon->Power : 0;
-	Compare.CellsChange = 0; // D-287: one class's weapons cost the same; the sockets stay with the entry
-	// B-518 (D-224): no built-ins to gain or lose (BuiltInsGained / BuiltInsLost are OBSOLETE, deleted in stage 6).
+	Compare.CellsChange = 0;  // D-287
+	// D-224
+	// OBSOLETE, deleted in stage 6).
 	return Compare;
 }
 
@@ -836,7 +806,7 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	using namespace LoadoutV2Build;
 	const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
 	const FLoadoutV2WeaponsPage Page = BuildWeaponsPage(Loadout, Class);
-	// B-503u (D-220): a class limit says so ("A Generic holds at most 2 weapons."), in the class's own name.
+	// D-220
 	const FText ClassName = WoRGameNames::GetCharacterClassName(Class);
 	const FText Full = Limits.MaxItems == LoadoutClassTable::NO_LIMIT
 						   ? LOCTEXT("RefuseEntriesFull", "Every entry is taken.")
@@ -849,7 +819,7 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	const bool bWeaponPlace = PrimaryIsFree(Loadout) || (Class == ECharacterClass::Generic && !Loadout.SecondaryWeapon.IsValid());
 	if (Class == ECharacterClass::Caster)
 	{
-		// B-665 (D-287): no refusal, the pick swaps its one piece
+		// D-287
 	}
 	else if (!Page.bCanAdd)
 	{
@@ -866,8 +836,8 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 
 	FLoadoutV2KindChoice &Adapter = Kinds.AddDefaulted_GetRef();
 	Adapter.Kind = ELoadoutV2DraftKind::Adapter;
-	Adapter.Name = FText::Format(LOCTEXT("KindAdapter", "Add an {0}"), WoRGameNames::GetAdapterWord().ToLower()); // the shared word (D-062)
-	const bool bAdapterRoom = Class == ECharacterClass::Caster // B-665: a Refractor's pick swaps
+	Adapter.Name = FText::Format(LOCTEXT("KindAdapter", "Add an {0}"), WoRGameNames::GetAdapterWord().ToLower());  // D-062
+	const bool bAdapterRoom = Class == ECharacterClass::Caster
 								|| Limits.MaxAdapters == LoadoutClassTable::NO_LIMIT || CountAdapters(Loadout) < Limits.MaxAdapters;
 	if (!Page.bCanAdd)
 	{
@@ -885,11 +855,10 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	FLoadoutV2KindChoice &Evolution = Kinds.AddDefaulted_GetRef();
 	Evolution.Kind = ELoadoutV2DraftKind::Evolution;
 	Evolution.Name = LOCTEXT("KindEvolution", "Add an evolution");
-	// B-640 (Q-640): one evolution per character still, but the kind stays open when it has one: its grid lists every
-	// owned evolution, the worn one ticked, and a pick swaps it (the window edits that entry).
+	// Q-640
 	if (!Loadout.IsEvolutionLoadout())
 	{
-		// B-650b (D-284): it goes in first, what is there moving down or leaving: it fits a full page too.
+		// D-284
 		Evolution.Refusal = EvolutionFirstRefusal(Loadout);
 	}
 	return Kinds;
@@ -897,8 +866,7 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 
 namespace LoadoutV2Replace
 {
-	/** Entry taken out to make room for a piece of another kind. The first entry, which RemoveEntry keeps (D-116), is
-	 *  emptied here: the piece replacing it must fill it (ReplaceEntry checks). */
+	// D-116
 	bool TakeOut(FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2Entry &Entry, FText &OutRefusal)
 	{
 		if (WoRLoadoutV2::RemoveEntry(Loadout, Class, Entry, OutRefusal))
@@ -910,10 +878,10 @@ namespace LoadoutV2Replace
 			return false;
 		}
 		OutRefusal = FText::GetEmpty();
-		Loadout.EditSlots(Class, [](FCombatLoadout &Edited) // as WoRLoadoutScreen's ClearPrimary
+		Loadout.EditSlots(Class, [](FCombatLoadout &Edited)
 		{
 			Edited.ClearSlotAt(WornGearLayout::PRIMARY_INDEX);
-			Edited.PrimaryWeapon.Clear(); // and one hidden under the other type, which EditSlots would keep
+			Edited.PrimaryWeapon.Clear();
 			Edited.PrimaryRing.Clear();
 			Edited.PrimaryEvolution = FEvolutionAttachment();
 			Edited.PrimaryEvolutionInstance = FGuid();
@@ -923,7 +891,6 @@ namespace LoadoutV2Replace
 		return true;
 	}
 
-	/** Whether ApplyDraft puts a Kind piece in a free first entry (a weapon, the evolution, a Refractor's adapter). */
 	bool FillsFirstEntry(ELoadoutV2DraftKind Kind, ECharacterClass Class)
 	{
 		return Kind != ELoadoutV2DraftKind::Adapter || Class == ECharacterClass::Caster;
@@ -952,7 +919,7 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildEditKinds(const FCombatLoadout &
 	{
 		if (Kind.Kind == Own)
 		{
-			Kind.Refusal = FText::GetEmpty(); // its own place: edit it, or another piece of its kind
+			Kind.Refusal = FText::GetEmpty();
 		}
 		else if (!bOut)
 		{
@@ -984,7 +951,7 @@ TArray<FLoadoutV2PieceChoice> WoRLoadoutV2::BuildAdapterChoices(const FCombatLoa
 		FLoadoutV2Draft Draft;
 		Draft.Kind = ELoadoutV2DraftKind::Adapter;
 		Draft.Adapter = Owned;
-		Draft.Socket1 = Owned.AttachedItem; // its own sockets come with it
+		Draft.Socket1 = Owned.AttachedItem;
 		Draft.Socket2 = Owned.StoneSocket;
 		Choice.Refusal = CheckDraft(Loadout, Class, Draft, Choice.CellsAfter);
 	}
@@ -1033,7 +1000,7 @@ FRuntimeAttachedItem WoRLoadoutV2::MakeEvolutionAttachment(const FEvolutionInven
 	Item.Evolution.Item = Owned.Item;
 	Item.Evolution.Tier = Owned.Tier;
 	Item.Evolution.InstanceID = Owned.InstanceID;
-	Item.Evolution.CurrentDurability = Owned.CurrentDurability; // its wear and roll go with it
+	Item.Evolution.CurrentDurability = Owned.CurrentDurability;
 	Item.Evolution.GeneratedStatBonus = Owned.GeneratedStatBonus;
 	Item.Evolution.GeneratedResistance = Owned.GeneratedResistance;
 	return Item;
@@ -1081,7 +1048,7 @@ bool WoRLoadoutV2::ReplaceEntry(FCombatLoadout &Loadout, ECharacterClass Class, 
 	OutRefusal = FText::GetEmpty();
 	if (Draft.Kind != GetDraftKind(Entry.Kind))
 	{
-		// B-531 (D-230): another kind replaces the entry; on a copy, so a refusal leaves the loadout as it was.
+		// D-230
 		FCombatLoadout After = Loadout;
 		if (!LoadoutV2Replace::TakeOut(After, Class, Entry, OutRefusal) || !ApplyDraft(After, Class, Draft, OutRefusal))
 		{
@@ -1114,12 +1081,12 @@ bool WoRLoadoutV2::ReplaceEntry(FCombatLoadout &Loadout, ECharacterClass Class, 
 		FWeaponLoadoutEntry Set = *Current;
 		const bool bSamePiece = Set.WeaponEntry.PersistentID == Draft.MainHand.PersistentID;
 		Set.WeaponEntry = Draft.MainHand;
-		Set.WeaponEntry.AttachedItem = Draft.Socket1; // the entry's sockets are the main hand's (D-210)
+		Set.WeaponEntry.AttachedItem = Draft.Socket1;  // D-210
 		Set.WeaponEntry.StoneSocket = Draft.Socket2;
 		Set.OffHandEntry = Draft.OffHand;
 		if (!bSamePiece)
 		{
-			Set.InitializeFromWeapon(); // a new main hand starts with no slotted picks of the old one
+			Set.InitializeFromWeapon();
 		}
 		PutPiece(Loadout, Class, PlaceOf(Entry), FLoadoutSlot::FromWeaponLoadoutEntry(Set));
 		return true;
@@ -1153,7 +1120,7 @@ bool WoRLoadoutV2::ReplaceEntry(FCombatLoadout &Loadout, ECharacterClass Class, 
 		}
 		if (Loadout.PrimaryEvolutionInstance != Draft.EvolutionInstance)
 		{
-			Loadout.EvolutionSpells.Reset(); // the old evolution's picks don't carry over
+			Loadout.EvolutionSpells.Reset();
 		}
 		Loadout.PrimaryEvolution = Draft.Socket1.Evolution;
 		Loadout.PrimaryEvolutionInstance = Draft.EvolutionInstance;
@@ -1190,7 +1157,7 @@ int32 WoRLoadoutV2::RemoveAllGear(FCombatLoadout &Loadout, ECharacterClass Class
 	int32 Removed = 0;
 	Loadout.EditSlots(Class, [&Removed](FCombatLoadout &Edited)
 	{
-		if (Edited.SecondaryWeapon.IsValid()) // any class's, as before (a non-Generic's isn't in the mirror)
+		if (Edited.SecondaryWeapon.IsValid())
 		{
 			Edited.ClearSlotAt(WornGearLayout::SECONDARY_INDEX);
 			Edited.SecondaryWeapon.Clear();
@@ -1198,10 +1165,9 @@ int32 WoRLoadoutV2::RemoveAllGear(FCombatLoadout &Loadout, ECharacterClass Class
 			++Removed;
 		}
 		Edited.bShowPrimary = true;
-		// The mirror holds no Caster adapter loadout (EditSlots keeps it), so this takes adapters off a Resonator or a Generic only.
 		Removed += Edited.Slots.RemoveAll([](const FLoadoutSlot &Slot) { return Slot.Place >= WornGearLayout::FIRST_ADAPTER_INDEX; });
 	});
-	return Removed; // D-116: the first entry stays
+	return Removed;  // D-116
 }
 
 TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildEntryDetails(const FCombatLoadout &Loadout, const FLoadoutV2Entry &Entry, bool bSimple)
@@ -1221,7 +1187,7 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildEntryDetails(const FCombatLoadou
 		const UEvolutionItemData *Evolution = Loadout.PrimaryEvolution.Item;
 		AddLine(Lines, ELoadoutV2DetailKind::Piece, Evolution ? FText::FromString(Evolution->ItemName) : LOCTEXT("EvolutionMissing", "Evolution (missing)"),
 				WoRGameNames::GetTierLetter(Loadout.PrimaryEvolution.Tier));
-		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Evolution, Loadout.PrimaryEvolution.Tier)); // B-641
+		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Evolution, Loadout.PrimaryEvolution.Tier));
 		FRuntimeAttachedItem AsItem;
 		AsItem.Kind = EAttachedItemKind::Evolution;
 		AsItem.Evolution = Loadout.PrimaryEvolution;
@@ -1311,7 +1277,7 @@ void WoRLoadoutV2::AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrys
 		Row.Count = Stacks.FindRef(Id);
 		Row.Name = GetStackedName(WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Row.Piece.Crystal.Id).Type), Row.Count);
 		Row.Icon = MakeSocketIcon(Row.Piece);
-		Row.bHasTier = !CrystalTypeHelpers::IsPotionType(Id.Type) && GetAttachmentTier(Row.Piece, Row.Tier); // a potion has one strength
+		Row.bHasTier = !CrystalTypeHelpers::IsPotionType(Id.Type) && GetAttachmentTier(Row.Piece, Row.Tier);
 	}
 }
 
@@ -1369,7 +1335,6 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildInnateDetails(ESpellElement Elem
 		Piece->Icon.Name = ElementName;
 		Piece->TypeName = LOCTEXT("InnateTypeName", "Innate element");
 	}
-	// GenericSpellInherit: a Generic spell takes the caster's element.
 	AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("InnateGenericSpells", "Generic spells cast as"), ElementName);
 	Lines.Add(MakeNoteLine(LOCTEXT("InnateFixedNote", "A Refractor's own element: fixed, it never comes off.")));
 	return Lines;
@@ -1393,7 +1358,7 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildWeaponDetails(const FWeaponInven
 	TArray<FLoadoutV2DetailLine> Lines;
 	if (Weapon.Weapon)
 	{
-		FWeaponLoadoutEntry Alone; // the weapon as a one-weapon entry: its own sockets and skill slots
+		FWeaponLoadoutEntry Alone;
 		Alone.WeaponEntry = Weapon;
 		LoadoutV2Build::AddWeaponSet(Lines, Alone, bSimple);
 	}
@@ -1437,7 +1402,7 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildAdapterDetails(const FRingInvent
 FLoadoutV2DetailLine WoRLoadoutV2::MakeNoteLine(const FText &Text)
 {
 	FLoadoutV2DetailLine Line;
-	Line.Kind = ELoadoutV2DetailKind::Effect; // an unindented plain line
+	Line.Kind = ELoadoutV2DetailKind::Effect;
 	Line.Value = Text;
 	return Line;
 }
@@ -1474,13 +1439,13 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildAttachmentDetails(const FRuntime
 	if (FLoadoutV2DetailLine *Piece = AddLine(Lines, ELoadoutV2DetailKind::Piece, AttachmentName(Item), WoRGameNames::GetTierLetter(Tier)))
 	{
 		SetTier(Piece, Tier);
-		Piece->Icon = MakeSocketIcon(Item); // B-485: its element badge (or the stone's)
-		constexpr int32 FILLED_SOCKET = 1; // SocketWord numbers only an empty socket; this one is filled
-		Piece->TypeName = SocketWord(Item, FILLED_SOCKET); // B-487b: "Crystal", "Stone", "Evolution"; no "Type" row
+		Piece->Icon = MakeSocketIcon(Item);
+		constexpr int32 FILLED_SOCKET = 1;
+		Piece->TypeName = SocketWord(Item, FILLED_SOCKET);
 	}
 	if (Item.IsEvolution())
 	{
-		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Item.Evolution.Item, Item.Evolution.Tier)); // B-641
+		AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailCrystal", "Crystal"), GetEvolutionCrystalLine(Item.Evolution.Item, Item.Evolution.Tier));
 	}
 	const ESpellElement Element = Item.GetElement();
 	AddLine(Lines, ELoadoutV2DetailKind::Stat, LOCTEXT("DetailElement", "Element"), Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element));

@@ -1,7 +1,3 @@
-// SkillVFXEntry.h
-// Role-classified, index-ordered VFX entry for the skill VFX array (D5).
-// A UCombatNotify (Family=VFX, Index=N) selects entry N; Role drives
-// code-spawned visuals (e.g. projectile impact fires Impact-role entries).
 
 #pragma once
 
@@ -23,10 +19,7 @@ enum class EVFXAttach : uint8
     World        UMETA(DisplayName = "World Location")
 };
 
-/** What kind of visual an entry is (D5). Role CLASSIFIES; index DISTINGUISHES —
- *  notifies pick entries by array position, code-spawned visuals look up by
- *  role. Trail is NOT a role — it lives on the Cast entry / projectile
- *  (Stage 11), since it must follow the moving projectile. */
+/** What kind of visual an entry is (D5). */
 UENUM(BlueprintType)
 enum class EVFXRole : uint8
 {
@@ -36,16 +29,11 @@ enum class EVFXRole : uint8
     Impact,
     /** Auras, charge glows, ambient visuals; no mechanical tie. */
     Cosmetic,
-    /** B-369 (Q-369b, Crown 2026-11-08): the skill's critical-hit burst; a crit without one plays the Impact entry
-     *  larger. Appended (the enum is saved by value). */
+    /** The skill's critical-hit burst; a crit without one plays the Impact entry larger. Appended (the enum is saved by value). (Q-369b) */
     CritImpact
 };
 
-/**
- * One entry in a skill's VFX array. Index-ordered: array position IS identity
- * for VFX notifies (UCombatNotify index-by-position). Consumed by the
- * fused-montage runner (Stage 12); until then nothing reads it.
- */
+/** One entry in a skill's VFX array. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FSkillVFXEntry
 {

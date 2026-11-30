@@ -1,7 +1,4 @@
-// DamageNumberSpec.cpp
-// B-391b (Q-111, Q-391b): the floating damage number's look, headless. Colour per damage type (Physical white),
-// size and brightness by the element multiplier, immune grey, heals green, and the Backlog's "done when": a weak,
-// a resisted and an immune hit give three distinct styles. Motion and placement are PIE (docs/PIE/B-391b.md).
+// Q-111, Q-391b
 
 #if WITH_DEV_AUTOMATION_TESTS
 

@@ -1,6 +1,4 @@
-// EvolutionSecondarySpec.cpp
-// B-099 (D-027): a Generic whose primary slot holds an evolution keeps its secondary weapon,
-// attacks with it and uses its abilities; every loadout query agrees.
+// D-027
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -57,7 +55,7 @@ void FEvolutionSecondarySpec::Define()
 		Sword->WeaponStance = NewObject<UStanceData>(GetTransientPackage());
 		Active.SecondaryWeapon.WeaponEntry.Weapon = Sword;
 		SwordAbility = NewObject<UAbilityData>(GetTransientPackage());
-		Active.SecondaryWeapon.ReplaceSkill(0, SwordAbility); // B-518: a pick, not the old override
+		Active.SecondaryWeapon.ReplaceSkill(0, SwordAbility);
 	});
 
 	AfterEach([this]()
@@ -88,4 +86,4 @@ void FEvolutionSecondarySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

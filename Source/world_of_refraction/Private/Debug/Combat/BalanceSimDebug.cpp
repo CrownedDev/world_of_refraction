@@ -1,4 +1,3 @@
-// BalanceSimDebug.cpp
 
 #include "Debug/Combat/BalanceSimDebug.h"
 
@@ -13,7 +12,6 @@
 namespace
 {
 	constexpr int32 BALANCE_RUN_DEFAULT_SEED = 29300;
-	/** Argument positions of wor.Balance.Run. */
 	constexpr int32 ARG_PRESET = 0;
 	constexpr int32 ARG_FIGHTS = 1;
 	constexpr int32 ARG_SEED = 2;
@@ -75,4 +73,4 @@ namespace BalanceSimDebug
 	}
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

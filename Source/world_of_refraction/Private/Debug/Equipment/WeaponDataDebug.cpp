@@ -1,5 +1,3 @@
-// WeaponDataDebug.cpp
-// Debug utilities implementation
 
 #include "Debug/Equipment/WeaponDataDebug.h"
 #include "Equipment/Weapons/WeaponData.h"
@@ -32,14 +30,12 @@ FString UWeaponDataDebug::GetWeaponStatsString(UWeaponData *Weapon)
     Output += FString::Printf(TEXT("WEAPON: %s\n"), *Weapon->Name);
     Output += TEXT("==========================================\n");
 
-    // Identity
     Output += FString::Printf(TEXT("Type: %s\n"), *Weapon->GetWeaponTypeName());
     if (!Weapon->Description.IsEmpty())
     {
         Output += FString::Printf(TEXT("Description: %s\n"), *Weapon->Description);
     }
 
-    // Attack
     Output += TEXT("\nATTACK:\n");
     if (Weapon->WeaponAttack)
     {
@@ -52,7 +48,6 @@ FString UWeaponDataDebug::GetWeaponStatsString(UWeaponData *Weapon)
         Output += TEXT("  None assigned\n");
     }
 
-    // Abilities
     Output += FString::Printf(TEXT("\nABILITIES (%d/6):\n"), Weapon->GetAbilityCount());
     if (Weapon->PresetAbilities.Num() > 0)
     {
@@ -73,7 +68,6 @@ FString UWeaponDataDebug::GetWeaponStatsString(UWeaponData *Weapon)
         Output += TEXT("  None assigned\n");
     }
 
-    // Stance
     Output += TEXT("\nSTANCE:\n");
     if (Weapon->WeaponStance)
     {

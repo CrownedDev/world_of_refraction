@@ -1,6 +1,3 @@
-// CoopCheckpointSpec.cpp
-// B-234 part 1: the host's save survives the trip in chunks: split, reassembled in any order, duplicates and older
-// checkpoints ignored, a newer checkpoint starting over. The send itself is the 2-player PIE sheet.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -68,7 +65,7 @@ void FCoopCheckpointSpec::Define()
 		TestTrue(TEXT("compressed"), WoRCheckpoint::Compress(Bytes, Compressed));
 		TestTrue(TEXT("decompressed"), WoRCheckpoint::Decompress(Compressed, Bytes.Num(), Back));
 		TestTrue(TEXT("the same bytes"), Back == Bytes);
-		AddExpectedError(TEXT("Failed to uncompress memory"), EAutomationExpectedErrorFlags::Contains, 1); // the engine logs the refusal
+		AddExpectedError(TEXT("Failed to uncompress memory"), EAutomationExpectedErrorFlags::Contains, 1);
 		TestFalse(TEXT("a wrong size fails"), WoRCheckpoint::Decompress(Compressed, Bytes.Num() / 2, Back));
 		TestEqual(TEXT("chunks: 10 bytes by 4"), WoRCheckpoint::ChunkCountFor(10, CHECKPOINT_TEST_CHUNK), 3);
 		TestEqual(TEXT("chunks: empty still one"), WoRCheckpoint::ChunkCountFor(0, CHECKPOINT_TEST_CHUNK), 1);

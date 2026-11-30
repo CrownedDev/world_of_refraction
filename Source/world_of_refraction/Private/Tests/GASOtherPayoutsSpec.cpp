@@ -1,8 +1,3 @@
-// GASOtherPayoutsSpec.cpp
-// GAS stage 3 (B-042yd): with `wor.Effects.UseGAS 1` the other payouts (energy restore / drain, HP drain,
-// self-damage, the percent restores) are paid by their GE's tick spec (UWoRTickExecution), and the Vitals set
-// hands the Health / Energy change to the game's HP / EP path. With 0 the enum path pays. Each type leaves the
-// same HP and EP on both paths; an instant pays through a tick spec of its own.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -23,18 +18,15 @@ namespace
 	constexpr int32 OTHER_PAYOUT_HEAL_BLOCK_ID = 4612;
 	constexpr int32 OTHER_PAYOUT_TURNS = 2;
 	constexpr int32 OTHER_PAYOUT_INSTANT = 0;
-	/** Prepare leaves the hero at half HP and half EP. */
 	constexpr int32 OTHER_PAYOUT_HALF = 2;
 	constexpr float OTHER_PAYOUT_FLAT = 3.0f;
 	constexpr float OTHER_PAYOUT_PERCENT = 10.0f;
 
-	/** One payout type and what one tick should change, worked out from the enum path's rule. */
 	struct FOtherPayoutCase
 	{
 		ESkillEffectType Type;
 		float Value;
 		bool bEnergy;
-		/** Signed change of one tick, given the holder's max pool. */
 		int32 (*ExpectedTick)(int32 MaxPool, float Value);
 	};
 
@@ -63,14 +55,12 @@ BEGIN_DEFINE_SPEC(FGASOtherPayoutsSpec, "WoR.GAS.OtherPayouts",
 	AActor *Foe = nullptr;
 	int32 TicksThroughGAS = 0;
 
-	/** One holder turn: its start (the payouts) and its end. */
 	void HolderTurn()
 	{
 		EffectManager->ProcessStartOfTurnEffects(Hero);
 		EffectManager->ProcessEndOfTurnEffects(Hero);
 	}
 
-	/** Room both ways: half the HP and half the EP. */
 	void Prepare()
 	{
 		HeroStats->ServerSetHP(HeroStats->MaxHP / OTHER_PAYOUT_HALF);
@@ -79,8 +69,6 @@ BEGIN_DEFINE_SPEC(FGASOtherPayoutsSpec, "WoR.GAS.OtherPayouts",
 
 	int32 ExpectedTicks(bool bReadsFromGAS, int32 Ticks) const { return bReadsFromGAS ? Ticks : 0; }
 
-	/** On the GAS path the attribute a payout changed holds the game's pool (the pools stay the truth). The
-	 *  test world has no attribute sync, so only the changed one is set. */
 	void TestAttributeHoldsPool(bool bEnergy)
 	{
 		if (bEnergy)
@@ -114,7 +102,7 @@ void FGASOtherPayoutsSpec::Define()
 			!TestTrue(TEXT("Half the EP pool takes every flat payout"),
 					  HeroStats->MaxEP / OTHER_PAYOUT_HALF >= OTHER_PAYOUT_TURNS * FMath::RoundToInt(OTHER_PAYOUT_FLAT)))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 			return;
 		}
 		ASC->OnGameplayEffectAppliedDelegateToSelf.AddLambda(
@@ -161,7 +149,7 @@ void FGASOtherPayoutsSpec::Define()
 					{
 						HolderTurn();
 					}
-					HolderTurn(); // expired: no more payouts
+					HolderTurn();
 					TestTrue(TEXT("The payout moves something"), Tick != 0);
 					TestEqual(TEXT("HP after N payouts"), HeroStats->CurrentHP, StartHP + (Case.bEnergy ? 0 : OTHER_PAYOUT_TURNS * Tick));
 					TestEqual(TEXT("EP after N payouts"), HeroStats->CurrentEP, StartEP + (Case.bEnergy ? OTHER_PAYOUT_TURNS * Tick : 0));

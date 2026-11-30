@@ -1,7 +1,4 @@
-// RunEndingsSpec.cpp
-// B-451 (D-189, Q-451 reading A): what each ending pays. Running out of wipes pays a quarter of the run's currencies
-// with no boss bonus and keeps no upgrades (the run's gear upgrade levels are not remembered); an unfinished run still
-// in play pays the full tally; quitting pays nothing (D-176, B-439).
+// D-189, Q-451, D-176
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -94,7 +91,7 @@ void FRunEndingsSpec::Define()
 		Found.PersistentID = FGuid::NewGuid();
 		Pool->UpdateWeapon(Found);
 		TestTrue(TEXT("found in the run"), Pool->MarkRunOnly(Found.PersistentID));
-		Found.Tier = RUN_ENDINGS_UPGRADED_TIER; // upgraded during the run
+		Found.Tier = RUN_ENDINGS_UPGRADED_TIER;
 		Pool->UpdateWeapon(Found);
 		const FPoolRunEndResult Result = Pool->EndRunLayer(/*bKeepUpgrades=*/false);
 		TestEqual(TEXT("the found piece still leaves"), Result.Dropped, 1);
@@ -104,4 +101,4 @@ void FRunEndingsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

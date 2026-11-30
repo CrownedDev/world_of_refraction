@@ -1,9 +1,3 @@
-// RequirementGapDebug.h
-// Debug readout for the requirement-gap system (per-pillar world-level proficiency).
-// Mirrors USpellDataDebug / UTierPowerDebug: BlueprintFunctionLibrary statics (log +
-// on-screen), callable from a debug Blueprint/widget and directly in C++. Reuses the
-// SAME runtime helper (USkillDataBase::GetRequirementGapPillarPercents) so the readout
-// cannot drift from live behaviour. Additive inspection only — touches no live system.
 
 #pragma once
 
@@ -26,11 +20,7 @@ class WORLD_OF_REFRACTION_API URequirementGapDebug : public UBlueprintFunctionLi
     GENERATED_BODY()
 
 public:
-    /** Per-pillar requirement-gap breakdown for Skill cast by Character: required level,
-     *  char level, gap (Required - CharLevel), the ladder multiplier, and the resulting
-     *  pillar percent — the delta AddPillarPercent applies to every substat in that pillar.
-     *  The percents come from the LIVE USkillDataBase::GetRequirementGapPillarPercents and
-     *  are displayed verbatim (never recomputed here), so the readout can't drift. */
+    /** Per-pillar requirement-gap breakdown for Skill cast by Character: required level, char level, gap (Required - CharLevel), the ladder multiplier, and the resulting pillar percent — the delta AddPillarPercent applies to every substat in that pillar. */
     UFUNCTION(BlueprintPure, Category = "Debug|RequirementGap")
     static FString GetRequirementGapString(const USkillDataBase *Skill, const UCharacterData *Character);
 

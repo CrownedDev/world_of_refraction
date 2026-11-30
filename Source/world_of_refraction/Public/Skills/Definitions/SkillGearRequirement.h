@@ -1,6 +1,4 @@
-// SkillGearRequirement.h
-// D-224 (asset overhaul §5.2): a skill names the gear it needs; the gear names no skills. Read through
-// USkillDataBase::GetGearRequirement and checked by SkillRequirementRules::IsMet.
+// D-224
 
 #pragma once
 

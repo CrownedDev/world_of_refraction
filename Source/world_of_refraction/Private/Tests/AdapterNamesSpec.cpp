@@ -1,6 +1,4 @@
-// AdapterNamesSpec.cpp
-// B-298 (D-107): the spell-channelling gear is an "Adapter" to the player; a ring is one form of it. The name table
-// gives the words, every adapter asset starts as the Ring form, and the Jeweler sells adapters.
+// D-107
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -40,10 +38,10 @@ void FAdapterNamesSpec::Define()
 
 	It("has the Jeweler sell adapters", [this]()
 	{
-		// B-491 (D-213): the vendor's name is the name alone; its wares are the line under it on the vendor screen.
+		// D-213
 		TestTrue(TEXT("Jeweler wares"), WoRVendorScreen::GetVendorLine(EMerchantType::Jeweler).ToString().Contains(TEXT("adapters")));
 		TestEqual(TEXT("the name has no note"), WoRGameNames::GetMerchantTypeName(EMerchantType::Jeweler).ToString(), FString(TEXT("Jeweler")));
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

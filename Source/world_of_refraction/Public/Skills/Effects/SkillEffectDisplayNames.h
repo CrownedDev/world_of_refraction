@@ -1,5 +1,3 @@
-// SkillEffectDisplayNames.h
-// Display name and color mapping for element-agnostic status types
 
 #pragma once
 
@@ -10,9 +8,6 @@
 #include "WoRGameNames.h"
 #include "Skills/Effects/BarCapTriggerResolver.h"
 
-/**
- * Status display information for UI
- */
 struct FSkillEffectDisplayInfo
 {
     FString Name;
@@ -20,20 +15,14 @@ struct FSkillEffectDisplayInfo
     FLinearColor Color;
 };
 
-/**
- * Maps generic status types + elements to player-facing display names
- * Example: DOT + Fire = "Fire DoT"; a Fire break = "Fire Break" (GetBreakDisplayName). Q-064a2 (Crown, 2026-11-12).
- */
 namespace SkillEffectDisplayNames
 {
-    /** Get display name for status type + element combination */
     inline FString GetDisplayName(ESkillEffectType StatusType, ESpellElement Element)
     {
         switch (StatusType)
         {
         case ESkillEffectType::DOT:
         {
-            // Q-064a2 (Crown, 2026-11-12): every damage over time is "<Element> DoT"; no special names.
             const FText DoTName = WoRGameNames::GetElementDoTName(Element);
             if (!DoTName.IsEmpty())
             {
@@ -70,7 +59,7 @@ namespace SkillEffectDisplayNames
             case ESpellElement::Lightning:
                 return TEXT("Shattered");
             case ESpellElement::Generic:
-                return TEXT("Armor Break"); // Physical Pierce
+                return TEXT("Armor Break");
             default:
                 return TEXT("Weakened");
             }
@@ -83,7 +72,7 @@ namespace SkillEffectDisplayNames
             case ESpellElement::Lightning:
                 return TEXT("Stunned");
             case ESpellElement::Generic:
-                return TEXT("Staggered"); // Physical Impact
+                return TEXT("Staggered");
             default:
                 return TEXT("Stunned");
             }
@@ -102,7 +91,7 @@ namespace SkillEffectDisplayNames
             }
 
         case ESkillEffectType::CritDebuff:
-        case ESkillEffectType::CritChanceDebuff: // the Light break (B-112)
+        case ESkillEffectType::CritChanceDebuff:
             switch (Element)
             {
             case ESpellElement::Light:
@@ -128,17 +117,13 @@ namespace SkillEffectDisplayNames
                 return TEXT("Confused");
             }
 
-        // ==================== BAR-CAP GATE EFFECTS (Session X) ====================
-        // Element-specific flavour names can be added later; defaults for now.
         case ESkillEffectType::Stun:
             return TEXT("Stunned");
         case ESkillEffectType::HealBlock:
-            return TEXT("Heal Blocked"); // B-248: Water's break has its own name (D-090; "Water Break", Q-064a2)
+            return TEXT("Heal Blocked");  // D-090
         case ESkillEffectType::RandomSkill:
             return TEXT("Voided");
 
-        // ==================== NEW SUB-STAT BUFFS / DEBUFFS ====================
-        // Plain defaults; element-flavour overrides can be added later if desired.
         case ESkillEffectType::SpellDamageBuff:
             return TEXT("Empowered");
         case ESkillEffectType::SpellDamageDebuff:
@@ -160,8 +145,6 @@ namespace SkillEffectDisplayNames
         case ESkillEffectType::ReflexDebuff:
             return TEXT("Dulled Reflexes");
 
-        // ==================== PASSIVE LAYER (Phase 2) ====================
-        // Stat modifiers
         case ESkillEffectType::PushBack:
             return TEXT("Push Back");
         case ESkillEffectType::PullForward:
@@ -169,21 +152,15 @@ namespace SkillEffectDisplayNames
         case ESkillEffectType::CritDamageDebuff:
             return TEXT("Crit Damage Down");
 
-        // Shown as "Reality Immunity" (the shared table has none for it)
         case ESkillEffectType::GrantRealityImmunity:
             return TEXT("Reality Immunity");
 
-        // All other status types use the shared name table (cooked-safe, B-126); B-248 dropped the cases
-        // that only repeated it word for word.
         default:
             return WoRGameNames::GetSkillEffectTypeName(StatusType).ToString();
         }
     }
 
-    /** Q-064a2 (Crown, 2026-11-12): what a capped bar applies (USkillEffectManager::ApplyTriggeredSkillEffect). When
-     *  StatusType is the element's own bar-cap trigger it is that element's "<Element> Break" (B-248: read off the
-     *  trigger it fires, so a moved trigger, D-090, takes its name along); otherwise (Ice's IceBreak on a Water hit,
-     *  a physical break) the type's own name. */
+    // D-090
     inline FString GetBreakDisplayName(ESkillEffectType StatusType, ESpellElement Element)
     {
         if (Element != ESpellElement::None && BarCapTriggerResolver::ResolveTrigger(Element, EPhysicalDamageType::None, false) == StatusType)
@@ -197,18 +174,16 @@ namespace SkillEffectDisplayNames
         return GetDisplayName(StatusType, Element);
     }
 
-    /** Get full display info (name, description, color).
-     *  OBSOLETE (B-248, DRY audit A8): nothing calls it; remove after Crown's PIE pass of B-248 (a Blueprint check
-     *  first). Its FString descriptions are against D-061. */
+    // D-061
+    // OBSOLETE (B-248, DRY audit A8): nothing calls it; remove after Crown's PIE pass of B-248 (a Blueprint check first).
     inline FSkillEffectDisplayInfo GetDisplayInfo(ESkillEffectType StatusType, ESpellElement Element)
     {
         FSkillEffectDisplayInfo Info;
         Info.Name = GetDisplayName(StatusType, Element);
 
-        // B-294 (D-106): the one element table's colour, not a second table.
+        // D-106
         Info.Color = ElementColors::GetColorForElement(Element);
 
-        // Generate description based on type
         switch (StatusType)
         {
         case ESkillEffectType::DOT:

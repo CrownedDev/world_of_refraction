@@ -1,8 +1,3 @@
-// DamageExecutionSpec.cpp
-// GAS stage 3 (B-042e): UWoRDamageExecution reads the attacker's crit attributes and the
-// defender's Defense and element resistance from the ASCs and runs B-219's core: the same damage
-// as UDamageCalculator for the same gathered request, and applied as Health -= that damage.
-// B-273b: an Ice hit (keyed Water, dealing Ice) reads Resist_Ice alone, in the gather and in the execution.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,10 +19,8 @@ namespace
 	constexpr int32 EXECUTION_BASE_DAMAGE = 100;
 	constexpr int32 EXECUTION_DEFENSE_POINTS = 50;
 	constexpr int32 EXECUTION_RESIST_ID = 4501;
-	/** A fraction, as the Resist_* attributes hold. */
 	constexpr float EXECUTION_ICE_RESIST = 0.15f;
 	constexpr int32 EXECUTION_TURNS = 3;
-	/** A percent, as ResistanceBuff values are. */
 	constexpr float EXECUTION_RESIST_PERCENT = 20.0f;
 	constexpr float EXECUTION_FORCED_CRIT_CHANCE = 1.0f;
 }
@@ -41,7 +34,6 @@ BEGIN_DEFINE_SPEC(FDamageExecutionSpec, "WoR.GAS.DamageExecution",
 	UAbilitySystemComponent *AttackerASC = nullptr;
 	UAbilitySystemComponent *DefenderASC = nullptr;
 
-	/** ASC + attribute sync: the attributes hold what the getters return (B-041). */
 	static UAbilitySystemComponent *GiveAttributes(AActor *Actor)
 	{
 		UAbilitySystemComponent *ASC = FWoRTestWorld::AddComponent<UAbilitySystemComponent>(Actor);
@@ -58,7 +50,6 @@ BEGIN_DEFINE_SPEC(FDamageExecutionSpec, "WoR.GAS.DamageExecution",
 		return Input;
 	}
 
-	/** The execution's damage for Request, over the ASCs' attributes. */
 	FDamageCalculationResult GASDamage(const FWoRDamageRequest &Request) const
 	{
 		return WoRDamageMath::Compute(UWoRDamageExecution::ReadAttributes(Request, AttackerASC, DefenderASC));
@@ -80,7 +71,6 @@ void FDamageExecutionSpec::Define()
 		{
 			AttackerASC = GiveAttributes(Attacker);
 			DefenderASC = GiveAttributes(Defender);
-			// A Fire resistance, so the element step reads a real Resist_Fire attribute.
 			if (USkillEffectManager *SEM = TestWorld->GetSubsystem<USkillEffectManager>())
 			{
 				FActiveSkillEffect Resist = FActiveSkillEffect::CreateBuff(TEXT("Execution fire resist"), EXECUTION_RESIST_ID,
@@ -93,7 +83,7 @@ void FDamageExecutionSpec::Define()
 		if (!TestNotNull(TEXT("DamageCalculator"), Calculator) || !TestNotNull(TEXT("Attacker ASC"), AttackerASC) ||
 			!TestNotNull(TEXT("Defender ASC"), DefenderASC))
 		{
-			Calculator = nullptr; // each case returns early
+			Calculator = nullptr;
 		}
 	});
 
@@ -139,7 +129,7 @@ void FDamageExecutionSpec::Define()
 		TestEqual(TEXT("Defense from the Defense attribute"), Read.DefenderDefense, GatheredDefense);
 		TestTrue(TEXT("Resistance from Resist_Fire"), Read.ElementResistance > 0.0f);
 
-		// Ice also resists Water (Q-145b). Nothing grants Ice resistance today, so set the attribute.
+		// Q-145b
 		const FWoRDamageRequest Water = UWoRDamageExecution::MakeRequest(*Calculator, Attacker, Defender, Hit(EActionType::Spell, ESpellElement::Water));
 		DefenderASC->SetNumericAttributeBase(UWoRAttributeSet_Resistance::GetTypeAttribute(EWoRDamageType::Ice), EXECUTION_ICE_RESIST);
 		const float ReadWater = UWoRDamageExecution::ReadAttributes(Water, AttackerASC, DefenderASC).ElementResistance;
@@ -149,7 +139,6 @@ void FDamageExecutionSpec::Define()
 	It("keeps the gathered numbers when the attributes aren't synced", [this]()
 	{
 		if (!Calculator) return;
-		// An ASC holding the sets but no attribute sync: its attributes are 0, not the getters' values.
 		AActor *Unsynced = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData(), true);
 		UAbilitySystemComponent *UnsyncedASC = Unsynced ? FWoRTestWorld::AddComponent<UAbilitySystemComponent>(Unsynced) : nullptr;
 		if (!TestNotNull(TEXT("Unsynced ASC"), UnsyncedASC)) return;
@@ -172,7 +161,6 @@ void FDamageExecutionSpec::Define()
 		TestEqual(TEXT("Gathered: Ice resistance alone"), Ice.Inputs.ElementResistance,
 				  WoRResistance::GetTypeResistance(Defender, EWoRDamageType::Ice));
 
-		// Nothing in the test world grants Ice resistance, so set the attribute; Water's stays what it is.
 		DefenderASC->SetNumericAttributeBase(UWoRAttributeSet_Resistance::GetTypeAttribute(EWoRDamageType::Ice), EXECUTION_ICE_RESIST);
 		const float ResistWater = DefenderASC->GetNumericAttribute(UWoRAttributeSet_Resistance::GetTypeAttribute(EWoRDamageType::Water));
 		TestEqual(TEXT("GAS: an Ice hit reads Resist_Ice"), UWoRDamageExecution::ReadAttributes(Ice, AttackerASC, DefenderASC).ElementResistance,
@@ -209,4 +197,4 @@ void FDamageExecutionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

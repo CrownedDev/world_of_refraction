@@ -1,10 +1,4 @@
-// ClassDefaultLoadoutData.h
-// D-221 stage 1c (B-511): the kit every trial starts on, per class, so every run has the same starting point. One asset,
-// DA_Loadout_ClassDefaults, found by UTrialRunSubsystem's config path (DefaultGame.ini). Each character's kit is minted
-// into the pool once as its own (UPoolSubsystem::MintClassDefaultKit). Plan: docs/Design/LoadoutRestructurePlan.md §3.
-// B-549 (D-228, one-player stage 2): also the class table: what each class, and a Refractor's element choice, gives
-// a character (world levels, action speed, portrait, innate spells). Stage 3 builds the player from it and the picks.
-// Filled once from today's Lords (FillFromSources, an editor button). Resistances stay in ClassInnateResistanceTable.
+// D-221, D-228
 
 #pragma once
 
@@ -30,7 +24,7 @@ class URingData;
 
 namespace ClassPickRules
 {
-	/** B-556 (D-228): the empty adapters a Resonator starts with. */
+	// D-228
 	constexpr int32 PICK_ADAPTER_COUNT = 2;
 }
 
@@ -52,14 +46,11 @@ struct WORLD_OF_REFRACTION_API FClassDefaultPiece
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
 	TArray<TObjectPtr<UAbilityData>> SkillPicks;
 
-	/** B-522 (D-223, asset overhaul §1): the gem minted into the piece's socket, at full durability. Read for a
-	 *  character's StartingGear (minted once), not for the trial kit (a kit reset would mint a crystal from nowhere each
-	 *  run). Type None: an empty socket. */
+	/** The gem minted into the piece's socket, at full durability. (D-223) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
 	FCrystalId Crystal;
 
-	/** D-231 (B-532; on by default, Crown): a piece handed out with its Crystal counts as prebuilt; on, that crystal may
-	 *  be taken out (destroyed). Off: it stays as built. */
+	/** A piece handed out with its Crystal counts as prebuilt; on, that crystal may be taken out (destroyed). Off: it stays as built. (D-231) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
 	bool bCrystalRemovable = true;
 };
@@ -109,7 +100,7 @@ struct WORLD_OF_REFRACTION_API FClassDefaultKitIDs
 	}
 };
 
-/** B-549: what a class, or one of a Refractor's element choices, gives a character. */
+/** What a class, or one of a Refractor's element choices, gives a character. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FClassElementNumbers
 {
@@ -143,7 +134,7 @@ struct WORLD_OF_REFRACTION_API FClassElementNumbers
 	TArray<FBDElementSpellPool> BDSpellPools;
 };
 
-/** B-549: one class's row; a Refractor's numbers come from its element rows. */
+/** One class's row; a Refractor's numbers come from its element rows. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FClassNumbers
 {
@@ -171,65 +162,51 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
 	TMap<ECharacterClass, FClassDefaultLoadout> Defaults;
 
-	/** B-549: the class table (D-228). */
+	/** The class table (D-228). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Class table")
 	TMap<ECharacterClass, FClassNumbers> Classes;
 
-	/** B-556 (D-228, stage 4): the weapon a Generic gets for each weapon type it picks (an F-tier asset: the piece is
-	 *  minted at the asset's tier). A type with no entry gives nothing (logged). */
+	/** The weapon a Generic gets for each weapon type it picks (an F-tier asset: the piece is minted at the asset's tier). A type with no entry gives nothing (logged). (D-228) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	TMap<EWeaponType, TObjectPtr<UWeaponData>> PickWeapons;
 
-	/** B-556: the empty adapter a Resonator starts with, PICK_ADAPTER_COUNT of them (an F-tier ring with no crystal). */
+	/** The empty adapter a Resonator starts with, PICK_ADAPTER_COUNT of them (an F-tier ring with no crystal). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	TObjectPtr<URingData> PickAdapter;
 
-	/** B-556 (D-228): the picked pieces laid over Base (null: the picks alone, the starting gear). A Generic's two
-	 *  weapons take the weapon places: a weapon and a shield, or two of a type that can pair, are one hand set (the
-	 *  shield or the second in the off hand); other pairs take both places. A Resonator's PICK_ADAPTER_COUNT adapters
-	 *  take the adapter places. A Refractor adds nothing. */
+	// D-228
 	FClassDefaultLoadout MakePickedGear(const FPlayerPicks &Picks, const FClassDefaultLoadout *Base) const;
 
-	/** B-556 (D-228): a Resonator's starting crystals: WoRNewGame::STARTING_CRYSTALS_PER_TYPE F-tier of each picked
-	 *  type. Empty for the other classes. */
+	// D-228
 	static TMap<FCrystalId, int32> GetPickedCrystals(const FPlayerPicks &Picks);
 
-	/** B-557 (D-238, stage 4b): the hub's walk-up recruits, each the shared character with fixed picks (bRecruit set):
-	 *  name, Starting spirit, class, a Refractor's element, a Generic's weapons, a Resonator's crystals. A placed recruit
-	 *  finds its row by its old asset's class and element (FindRecruit); none: it stays its old asset. */
+	/** The hub's walk-up recruits, each the shared character with fixed picks (bRecruit set): name, Starting spirit, class, a Refractor's element, a Generic's weapons, a Resonator's crystals. (D-238) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recruits", meta = (TitleProperty = "Name"))
 	TArray<FPlayerPicks> Recruits;
 
-	/** B-557: the recruit row for a class (a Refractor: and its element and Broken Darkness), or null. */
 	const FPlayerPicks *FindRecruit(ECharacterClass Class, ESpellElement Element, bool bBrokenDarkness) const;
 
-	/** B-557 (D-238 defaults): the 12 recruits as Spirits: Generic (Sword and Shield), Resonator (Garnet and Sapphire),
-	 *  and a Refractor per element with Broken Darkness and Reality, each named by its element or class, on Male Nobody. */
+	// D-238
 	static TArray<FPlayerPicks> MakeDefaultRecruits();
 
 	/** The editor step: Recruits = MakeDefaultRecruits() and mark the asset dirty; set each Body, then save. */
 	UFUNCTION(CallInEditor, Category = "Recruits")
 	void FillRecruits();
 
-	/** B-549: the characters FillFromSources reads (today's Lords). Transient, so the table keeps no hold on them. */
+	/** The characters FillFromSources reads (today's Lords). Transient, so the table keeps no hold on them. */
 	UPROPERTY(EditAnywhere, Transient, Category = "Class table|Fill")
 	TArray<TObjectPtr<UCharacterData>> FillSources;
 
-	/** B-549: what Class (and a Refractor's Element, Broken Darkness) starts with. False: no row for it. */
 	bool FindNumbers(ECharacterClass Class, ESpellElement Element, bool bBrokenDarkness, FClassElementNumbers &OutNumbers,
 					 int32 &OutActionSpeed) const;
 
-	/** B-549: one row per source: a Generic or Resonator its class row, a Caster its element row (world levels, action
-	 *  speed, portrait, its inventory's default loadout's innate spells and BD pools). Returns the rows written. */
 	int32 FillFrom(const TArray<UCharacterData *> &Sources);
 
 	/** The editor step: FillFrom(FillSources) and mark the asset dirty; saving it is the user's step. */
 	UFUNCTION(CallInEditor, Category = "Class table|Fill")
 	void FillFromSources();
 
-	/** Each class's kit, one line per piece. */
 	FString GetDefaultsString() const;
-	/** B-549: the class table, a line per class and element row. */
 	FString GetClassTableString() const;
 
 	UFUNCTION(CallInEditor, Category = "Debug")

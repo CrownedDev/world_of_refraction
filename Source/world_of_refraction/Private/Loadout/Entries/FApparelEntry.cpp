@@ -1,4 +1,3 @@
-// FApparelEntry.cpp
 
 #include "Loadout/Entries/FApparelEntry.h"
 
@@ -29,11 +28,11 @@ const UEvolutionItemData *FApparelEntry::GetEvolution() const
 
 FEquipmentStatBonus FApparelEntry::GetStatLines() const
 {
-	// The asset's Base lines and this instance's roll; the obsolete GeneratedStatBonus layer (B-335) is not read.
+	// obsolete GeneratedStatBonus layer (B-335) is not read.
 	FEquipmentStatBonus Lines = Apparel ? Apparel->GetStatLines() : FEquipmentStatBonus();
 	Lines.BonusMaxHP += StatBonus.BonusMaxHP;
 	Lines.BonusDefense += StatBonus.BonusDefense;
-	Lines.Amp.Accumulate(StatBonus.Amp); // B-386
+	Lines.Amp.Accumulate(StatBonus.Amp);
 	return Lines;
 }
 
@@ -58,7 +57,7 @@ FResistanceBonus FApparelEntry::GetResistance() const
 
 bool ApparelRules::CanSocket(const FRuntimeAttachedItem &Attachment)
 {
-	// Crown, D-164: an evolution too. B-579 (D-253): a potion fits no socket.
+	// D-164, D-253
 	return (Attachment.IsCrystal() && !CrystalTypeHelpers::IsPotionType(Attachment.Crystal.Id.Type)) || Attachment.IsEvolution();
 }
 
@@ -66,7 +65,7 @@ bool ApparelRules::AddApparel(FCombatLoadout &Loadout, const FApparelEntry &Entr
 {
 	if (!Entry.Apparel || Loadout.Apparel.Num() >= MAX_APPAREL_SLOTS || (!Entry.AttachedItem.IsEmpty() && !CanSocket(Entry.AttachedItem)))
 	{
-		return false; // a piece with an augment stone in its socket is refused
+		return false;
 	}
 	if (Entry.PersistentID.IsValid() &&
 		Loadout.Apparel.ContainsByPredicate([&Entry](const FApparelEntry &Worn) { return Worn.PersistentID == Entry.PersistentID; }))
@@ -108,7 +107,7 @@ FString ApparelRules::GetApparelString(const FCombatLoadout &Loadout)
 	for (const FApparelEntry &Entry : Loadout.Apparel)
 	{
 		const FEquipmentStatBonus Lines = Entry.GetStatLines();
-		const FText Bonus = ApparelBonusLine::GetText(Entry.BonusLine); // B-475
+		const FText Bonus = ApparelBonusLine::GetText(Entry.BonusLine);
 		Pieces.Add(FString::Printf(TEXT("%s [%s] HP %+d Def %+d %s bonus %s"), *GetNameSafe(Entry.Apparel.Get()),
 								   *UEnum::GetDisplayValueAsText(Entry.GetElement()).ToString(), Lines.BonusMaxHP, Lines.BonusDefense,
 								   *Lines.Amp.ToString(), Bonus.IsEmpty() ? TEXT("none") : *Bonus.ToString()));

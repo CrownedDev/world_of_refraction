@@ -1,9 +1,3 @@
-// ResistanceSeamSpec.cpp
-// B-216: resistance per damage type gives every buildup resistance the old composition gave
-// (UResistanceQueryDebug::GetLegacyTotalStatusResistance), for each class x element x physical
-// type, with typed buffs, an element-None buff on a physical hit, gear rolls and two stones.
-// Also: the explicit damage-type conversions, the DamageType.* tags, and the profile data asset
-// starting from the C++ table.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -57,7 +51,6 @@ namespace
 		return Attached;
 	}
 
-	/** ResistanceStone + Garnet: the stat-stone half counts on a ring (B-082). */
 	FRuntimeAttachedItem SeamRingResistanceFusion()
 	{
 		FFusionId Id;
@@ -75,7 +68,6 @@ BEGIN_DEFINE_SPEC(FResistanceSeamSpec, "WoR.Resistance.Seam",
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	USkillEffectManager *Effects = nullptr;
 
-	/** A combatant of Class (and innate element) with a weapon, its gear roll and Spirit points. */
 	AActor *SpawnFighter(ECharacterClass Class, ESpellElement InnateElement)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -105,7 +97,6 @@ BEGIN_DEFINE_SPEC(FResistanceSeamSpec, "WoR.Resistance.Seam",
 		Effects->ApplyEffect(Target, Effect, Target);
 	}
 
-	/** A Fire buff, a Slash debuff, an element-None buff and a blanket curse. */
 	void GiveMixedEffects(AActor *Target)
 	{
 		Give(Target, SEAM_TEST_FIRE_BUFF_ID, ESkillEffectType::ResistanceBuff, SEAM_TEST_FIRE_BUFF, ESpellElement::Fire, EPhysicalDamageType::None);
@@ -276,4 +267,4 @@ void FResistanceSeamSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

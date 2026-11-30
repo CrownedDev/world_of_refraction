@@ -1,6 +1,4 @@
-// RecruitCardSpec.cpp
-// B-471 (D-179): the recruit card. With room, nobody steps out; with a full party, only an NPC can (never the leader's
-// slot, never a real player's), and a party of players refuses the offer. The card reads "NPC" or "Player".
+// D-179
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -67,4 +65,4 @@ void FRecruitCardSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

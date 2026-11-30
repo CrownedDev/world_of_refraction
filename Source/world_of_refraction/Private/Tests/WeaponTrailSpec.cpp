@@ -1,7 +1,3 @@
-// WeaponTrailSpec.cpp
-// Crown 2026-11-24: the weapon trail's rules: which weapon types trail, its tint, the fallback window (first Impact's
-// wind-up to the last Impact), the long-axis ends when the weapon has no trail sockets, the per-element, Physical and Raw
-// glow lookup, and the per-level look (brighter and bigger at higher levels).
 
 #include "Combat/Presentation/WeaponTrail.h"
 #include "Combat/Presentation/ImpactVisualDefaults.h"

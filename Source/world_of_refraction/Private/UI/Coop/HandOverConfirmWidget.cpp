@@ -1,4 +1,3 @@
-// HandOverConfirmWidget.cpp
 
 #include "UI/Coop/HandOverConfirmWidget.h"
 
@@ -15,7 +14,6 @@
 
 namespace HandOverConfirmStyle
 {
-	// This screen's own layout (mockup 4_planned_handover, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float CardWidth = 900.0f;
 	constexpr float CardPadding = 54.0f;
@@ -25,7 +23,7 @@ namespace HandOverConfirmStyle
 UHandOverConfirmWidget::UHandOverConfirmWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself
+	SetIsFocusable(true);
 }
 
 UHandOverConfirmWidget *UHandOverConfirmWidget::Open(APlayerController *PC)
@@ -89,7 +87,7 @@ TSharedRef<SWidget> UHandOverConfirmWidget::RebuildWidget()
 		CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		CardSlot->SetHorizontalAlignment(HAlign_Center);
 		CardSlot->SetVerticalAlignment(VAlign_Center);
-		UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+		UTextBlock *Hints = MakeHintBar(WidgetTree);
 		WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Confirm}  Hand over        {Back}  Stay host"));
 		AddToColumn(Main, Hints)->SetHorizontalAlignment(HAlign_Right);
 	}
@@ -107,7 +105,7 @@ void UHandOverConfirmWidget::NativeOnActivated()
 
 UWidget *UHandOverConfirmWidget::NativeGetDesiredFocusTarget() const
 {
-	return const_cast<UHandOverConfirmWidget *>(this); // the screen itself takes the keys (NativeOnKeyDown)
+	return const_cast<UHandOverConfirmWidget *>(this);
 }
 
 void UHandOverConfirmWidget::Refresh()
@@ -115,7 +113,7 @@ void UHandOverConfirmWidget::Refresh()
 	Confirm = WoRHostHandOverScreens::BuildConfirm(GetWorld());
 	if (!NextHostText)
 	{
-		return; // headless
+		return;
 	}
 	NextHostText->SetText(Confirm.NextHost);
 	const FText Shown = Message.IsEmpty() ? Confirm.Refusal : Message;
@@ -134,7 +132,6 @@ void UHandOverConfirmWidget::PressHandOver()
 		Refresh();
 		return;
 	}
-	// The host-lost card takes the input, so the hand-over starts only once the menus have let it go back.
 	const TWeakObjectPtr<UWorld> WeakWorld = GetWorld();
 	Root->RunWhenAllClosed([WeakWorld]()
 	{
@@ -164,7 +161,6 @@ FReply UHandOverConfirmWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();

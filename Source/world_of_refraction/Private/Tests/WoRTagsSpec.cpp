@@ -1,6 +1,3 @@
-// WoRTagsSpec.cpp
-// GAS stage 1 (B-040): the enum <-> tag maps round-trip, and an actor's effect tags give the
-// same answers as the enum-based effect queries (UWoRTagDebug::GetTagMismatchString).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,7 +16,6 @@ namespace
 	constexpr int32 TAGS_TEST_HEAL_BLOCK_ID = 9103;
 	constexpr int32 TAGS_TEST_FIRE_IMMUNITY_ID = 9104;
 	constexpr int32 TAGS_TEST_TURNS = 2;
-	/** Well short of a cap, so the buildup triggers nothing. */
 	constexpr float TAGS_TEST_PARTIAL_BAR = 0.25f;
 
 	const ESpellElement TAGS_TEST_ELEMENTS[] = {
@@ -147,7 +143,6 @@ void FWoRTagsSpec::Define()
 			{
 				return;
 			}
-			// HealBlock first: once the ward is up it refuses new statuses.
 			Apply(Foe, TEXT("Rot"), TAGS_TEST_HEAL_BLOCK_ID, ESkillEffectType::HealBlock);
 			Apply(Foe, TEXT("Ward"), TAGS_TEST_IMMUNITY_ID, ESkillEffectType::GrantAllStatusImmunity);
 			const FGameplayTagContainer Tags = EffectManager->GetEffectTags(Foe);
@@ -157,7 +152,6 @@ void FWoRTagsSpec::Define()
 			TestTrue(FString::Printf(TEXT("Tags agree: [%s]"), *Mismatches), Mismatches.IsEmpty());
 		});
 
-		// Element immunity has no enum query on the effect manager; its gate is the buildup refusal.
 		It("carries Immunity.Element.Fire exactly when Fire buildup is refused", [this]()
 		{
 			UStatusBuildupManager *Buildup = TestWorld->GetSubsystem<UStatusBuildupManager>();

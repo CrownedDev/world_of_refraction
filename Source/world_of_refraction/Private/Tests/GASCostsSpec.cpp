@@ -1,8 +1,4 @@
-// GASCostsSpec.cpp
-// B-043a (Q-043a): with `wor.Costs.UseGAS 1` and `wor.Effects.UseGAS 1` a skill's EP cost and its infusion HP
-// backlash are paid by Instant GEs (WoRCosts), and the Vitals set hands the change to the game's EP / HP path.
-// Otherwise WoRCosts declines and the caller pays the old way. Each case pays as UActionExecutor::SpendEnergy and
-// ApplyPendingInfusionHPCost do (TryPay, else the old call), so both paths must leave the same EP and HP.
+// Q-043a
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -34,7 +30,6 @@ BEGIN_DEFINE_SPEC(FGASCostsSpec, "WoR.GAS.Costs",
 	UCharacterDataComponent *HeroStats = nullptr;
 	int32 CostEffectsApplied = 0;
 
-	/** As UActionExecutor::SpendEnergy after its Silence check. */
 	void SpendAsExecutor(int32 Amount)
 	{
 		if (!WoRCosts::TryPayEnergy(Hero, Amount))
@@ -43,7 +38,6 @@ BEGIN_DEFINE_SPEC(FGASCostsSpec, "WoR.GAS.Costs",
 		}
 	}
 
-	/** As UActionExecutor::ApplyPendingInfusionHPCost. */
 	void BacklashAsExecutor(int32 Amount)
 	{
 		if (!WoRCosts::TryPayBacklash(Hero, Amount))
@@ -73,7 +67,7 @@ void FGASCostsSpec::Define()
 		if (!TestNotNull(TEXT("AbilitySystemComponent"), ASC) || !TestNotNull(TEXT("Hero stats"), HeroStats) ||
 			!TestNotNull(TEXT("Vitals set"), ASC->GetSet<UWoRAttributeSet_Vitals>()))
 		{
-			HeroStats = nullptr; // each case returns early
+			HeroStats = nullptr;
 			return;
 		}
 		HeroStats->MaxEP = COSTS_START_EP;
@@ -211,4 +205,4 @@ void FGASCostsSpec::Define()
 	}
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,18 +1,4 @@
-// VendorScreenSpec.cpp
-// B-456a (D-193, D-181): the vendor screen. The model: each vendor's service tabs, which of them are built, a Sell
-// row's words and pay, a refused row listed with its reason. The screen, headless: it opens on the first built
-// tab, A asks first and the second A runs the service, Back cancels the question, a refused row says why, and X
-// takes the whole stack. The services' own rules are WoR.Shop.VendorServices.
-// B-456b: Buy. The model: the vendor's stock with its cost, an empty line skipped, a line the wallet can't pay greyed
-// with the reason. The screen: it opens on Buy, A puts a line in the cart, Left takes it back, X buys the cart, and
-// R / Y changes who it is bought for. The purchase's own rules are WoR.Economy.BuyFor.
-// B-456c: Item slots. The model: a row per member's pouch with the next slot's price, a pouch the wallet can't pay or
-// that is full greyed with the reason. The screen: A asks, the second A buys one slot for the focused member. The
-// purchase's own rules are WoR.Inventory.ItemSlotUpgrade.
-// B-456d: the Spiritualist's Repair, Curses and Merge. Each lists its rows with the price and the service's own
-// refusal; A asks, the second A does it; Repair's X repairs everything; Merge's Left / Right picks the tier. The
-// services' own rules are WoR.Equipment.GearRepair, WoR.Memory.Curse and the crystal merge spec.
-// B-660: the ask is the Yes / No box, No lit first: a second A there does nothing; Right then A (AnswerYes) does it.
+// D-193, D-181
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -52,16 +38,13 @@ namespace
 	constexpr int32 VENDOR_SCREEN_GEM_COUNT = 3;
 	const FCrystalId VENDOR_SCREEN_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 	constexpr int32 VENDOR_SCREEN_WALLET = 100000;
-	/** The test vendor's shelf: the spear, the gems, and an empty line (skipped). */
 	constexpr int32 VENDOR_SCREEN_SPEAR_ROW = 0;
 	constexpr int32 VENDOR_SCREEN_GEM_ROW = 1;
 	constexpr int32 VENDOR_SCREEN_STOCK_ROWS = 2;
-	/** B-456d: a worn gem's durability, the merge test's F gems (worth one D), and a held curse. */
 	constexpr int32 VENDOR_SCREEN_WORN = 1;
 	constexpr int32 VENDOR_SCREEN_MERGE_F_COUNT = 4;
 	const FName VENDOR_SCREEN_CURSE(TEXT("Curse_VendorScreenSpec"));
 
-	/** B-660: Right lights Yes in the open box, then A picks it. */
 	void AnswerYes(UVendorScreenWidget *Screen)
 	{
 		if (UWoRYesNoBox *Box = Screen->GetYesNoBox())
@@ -89,14 +72,12 @@ BEGIN_DEFINE_SPEC(FVendorScreenSpec, "WoR.UI.VendorScreen", EAutomationTestFlags
 	UCurrencyComponent *Wallet() const { return Payer()->FindComponentByClass<UCurrencyComponent>(); }
 	int32 Money() const { return Wallet()->GetBalance(ECurrencyType::Prisms); }
 
-	/** Money and essence for anything on the test vendor's shelf. */
 	void Fund()
 	{
 		Wallet()->Add(ECurrencyType::Prisms, VENDOR_SCREEN_WALLET);
 		Wallet()->Add(ECurrencyType::ElementalEssence, VENDOR_SCREEN_WALLET);
 	}
 
-	/** A party member as each level spawns it: the sword as its loadout's primary. */
 	UInventoryComponent *AddMember(const TCHAR *Name, UCharacterData *&OutData)
 	{
 		OutData = FWoRTestWorld::NewCharacterData();
@@ -146,7 +127,6 @@ BEGIN_DEFINE_SPEC(FVendorScreenSpec, "WoR.UI.VendorScreen", EAutomationTestFlags
 		return Page.Rows.IndexOfByPredicate([&Item](const FVendorScreenRow &Row) { return !Row.Row.IsGear() && Row.Row.Item == Item; });
 	}
 
-	/** Vendor's screen, as talking to the test vendor opens it, moved to Tab. */
 	UVendorScreenWidget *OpenScreen(EVendorScreenTab Tab = EVendorScreenTab::Sell, EMerchantType Vendor = EMerchantType::Blacksmith)
 	{
 		UVendorScreenWidget *Screen = CreateWidget<UVendorScreenWidget>(World(), UVendorScreenWidget::StaticClass());
@@ -178,7 +158,7 @@ void FVendorScreenSpec::Define()
 		Spear->Name = TEXT("Screen spear");
 		Merchant = NewObject<UMerchantData>(GetTransientPackage());
 		Merchant->MerchantType = EMerchantType::Blacksmith;
-		Merchant->Stock.SetNum(VENDOR_SCREEN_STOCK_ROWS + 1); // the last line stays empty
+		Merchant->Stock.SetNum(VENDOR_SCREEN_STOCK_ROWS + 1);
 		Merchant->Stock[VENDOR_SCREEN_SPEAR_ROW].Asset = Spear;
 		Merchant->Stock[VENDOR_SCREEN_GEM_ROW].Crystal = VENDOR_SCREEN_GEM;
 		Merchant->Stock[VENDOR_SCREEN_GEM_ROW].Count = VENDOR_SCREEN_GEM_COUNT;
@@ -187,7 +167,6 @@ void FVendorScreenSpec::Define()
 		if (!TestNotNull(TEXT("Party"), Party) || !TestNotNull(TEXT("Pool"), Pool)) return;
 		Party->Members.Empty();
 
-		// The sword is the member's primary, the dagger spare.
 		Inventory = AddMember(TEXT("Screen member"), Member);
 		if (!TestNotNull(TEXT("member actor"), Inventory)) return;
 		Inventory->AddWeapon(Dagger);
@@ -212,7 +191,7 @@ void FVendorScreenSpec::Define()
 		const TArray<EVendorScreenTab> Jeweler = {EVendorScreenTab::Buy, EVendorScreenTab::Sell, EVendorScreenTab::ItemSlots};
 		const TArray<EVendorScreenTab> Spiritualist = {EVendorScreenTab::Buy,	 EVendorScreenTab::Sell,	  EVendorScreenTab::Repair,
 													   EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge,
-													   EVendorScreenTab::Release}; // B-656
+													   EVendorScreenTab::Release};
 		TestTrue(TEXT("Blacksmith"), WoRVendorScreen::GetTabs(EMerchantType::Blacksmith) == Blacksmith);
 		TestTrue(TEXT("Jeweler"), WoRVendorScreen::GetTabs(EMerchantType::Jeweler) == Jeweler);
 		TestTrue(TEXT("Spiritualist"), WoRVendorScreen::GetTabs(EMerchantType::Spiritualist) == Spiritualist);
@@ -224,21 +203,19 @@ void FVendorScreenSpec::Define()
 		{
 			TestFalse(TEXT("every tab is named"), WoRVendorScreen::GetTabName(Tab).IsEmpty());
 		}
-		// B-656b: the service row has room for every vendor's tabs (the 7th, Release, was cut off at 6).
 		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::Release, EMerchantType::Spiritualist);
 		if (TestNotNull(TEXT("screen"), Screen))
 		{
-			// As B-643: the game's CommonInput subsystem loads this; run alone, a headless world never has, and the build ensures.
 			if (!TestNotNull(TEXT("CommonInput settings"), FCommonInputBase::GetInputSettings())) return;
 			FCommonInputBase::GetInputSettings()->LoadData();
-			const TSharedRef<SWidget> Built = Screen->TakeWidget(); // builds the tree (RebuildWidget); held while it is read
+			const TSharedRef<SWidget> Built = Screen->TakeWidget();
 			TestTrue(TEXT("the Spiritualist's screen reaches Release"), Screen->GetTab() == EVendorScreenTab::Release);
 			for (const EMerchantType Vendor : TEnumRange<EMerchantType>())
 			{
 				TestTrue(FString::Printf(TEXT("vendor %d's tabs fit the row"), static_cast<int32>(Vendor)), WoRVendorScreen::GetTabs(Vendor).Num() <= Screen->GetServiceTabSlots());
 			}
 		}
-		// B-456d: every tab D-193 names is built.
+		// D-193
 		for (const EVendorScreenTab Tab : Spiritualist)
 		{
 			TestTrue(TEXT("every Spiritualist tab is built"), WoRVendorScreen::IsBuilt(Tab));
@@ -504,7 +481,7 @@ void FVendorScreenSpec::Define()
 
 		Wallet()->Spend(ECurrencyType::Prisms, Money());
 		Screen->MoveTab(1);
-		Screen->MoveTab(-1); // back on Item slots, read fresh
+		Screen->MoveTab(-1);
 		Screen->Confirm();
 		TestFalse(TEXT("a pouch the wallet can't pay asks nothing"), Screen->IsConfirming());
 		TestFalse(TEXT("the row is refused"), Screen->GetPage().Rows[0].Refusal.IsEmpty());
@@ -566,7 +543,7 @@ void FVendorScreenSpec::Define()
 		if (!Inventory) return;
 		UCurseSubsystem *Curses = TestWorld->GetSubsystem<UCurseSubsystem>();
 		if (!TestNotNull(TEXT("curses"), Curses)) return;
-		Curses->SetCurseAssets({}); // no asset: priced as the defaults (Q-390)
+		Curses->SetCurseAssets({});  // Q-390
 		Curses->AddCurse(VENDOR_SCREEN_CURSE);
 		FVendorScreenPage Page = WoRVendorScreen::BuildCursesPage(World(), Payer());
 		if (!TestEqual(TEXT("a row per held curse"), Page.Rows.Num(), 1)) return;
@@ -589,7 +566,7 @@ void FVendorScreenSpec::Define()
 	It("Merge: a row per crystal kind at the highest tier it makes; Left / Right picks the tier; the second A merges", [this]()
 	{
 		if (!Inventory) return;
-		Pool->CarryOrStore(Key(), VENDOR_SCREEN_GEM, VENDOR_SCREEN_MERGE_F_COUNT); // four F make one D (§4.5)
+		Pool->CarryOrStore(Key(), VENDOR_SCREEN_GEM, VENDOR_SCREEN_MERGE_F_COUNT);
 		FVendorScreenPage Page = WoRVendorScreen::BuildMergePage(World(), Key(), {});
 		if (!TestEqual(TEXT("a row per crystal kind"), Page.Rows.Num(), 1)) return;
 		TestTrue(TEXT("aims at the highest tier it can make"), Page.Rows[0].Row.Item == FCrystalId(VENDOR_SCREEN_GEM.Type, EItemTier::D_Tier));
@@ -700,7 +677,7 @@ void FVendorScreenSpec::Define()
 
 		Screen->SelectRow(VENDOR_SCREEN_GEM_ROW);
 		Screen->Confirm();
-		const int32 OneLine = Screen->GetPage().Rows[VENDOR_SCREEN_GEM_ROW].Row.Count; // the shelf's line: VENDOR_SCREEN_GEM_COUNT gems
+		const int32 OneLine = Screen->GetPage().Rows[VENDOR_SCREEN_GEM_ROW].Row.Count;
 		TestEqual(TEXT("A: the line in the cart"), OneLine, VENDOR_SCREEN_GEM_COUNT);
 		Screen->Confirm();
 		TestEqual(TEXT("two A: twice"), Screen->GetPage().Rows[VENDOR_SCREEN_GEM_ROW].Row.Count, 2 * OneLine);
@@ -718,7 +695,7 @@ void FVendorScreenSpec::Define()
 		if (!Inventory) return;
 		USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
 		Spell->Name = TEXT("Screen bolt");
-		Spell->Element = ESpellElement::None; // no Elemental co-cost
+		Spell->Element = ESpellElement::None;
 		Spell->Tier = EItemTier::F_Tier;
 		if (!Pool->HasBankedSkills(Key()))
 		{
@@ -810,4 +787,4 @@ void FVendorScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,8 +1,4 @@
-// HitKindSpec.cpp
-// B-273 (S6): a hit's kind in one struct. FromPair keeps today's rule; an Ice hit is Water-keyed, deals
-// Ice and reads Ice resistance alone (Q-145b); its tag sits under Water so Water triggers hear it (D-029, ED-04, Q-273).
-// B-273b: the pair path and the FromPair hit-kind path give the same trigger, buildup and bar; an Ice hit breaks on
-// the Ice row (as Water while that row has none) and its bar remembers it.
+// Q-145b, D-029, ED-04, Q-273
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,7 +14,6 @@
 
 namespace
 {
-	/** Well under the bar's cap, so no hit fires a break. */
 	constexpr float HIT_KIND_BUILDUP = 10.0f;
 	constexpr float HIT_KIND_TOLERANCE = 1.0e-4f;
 
@@ -38,7 +33,6 @@ namespace
 		return Physicals;
 	}
 
-	/** An Ice hit breaks on the Ice row, or as its Water key while that row has no break (B-273b). */
 	ESkillEffectType ExpectedIceBreak()
 	{
 		const ESkillEffectType IceRow = ElementTable::For(EWoRDamageType::Ice).BreakTrigger;

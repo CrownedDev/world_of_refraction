@@ -1,7 +1,4 @@
-// FormsScreenSpec.cpp
-// B-444: the "Spirit of {character}" screen's model. Your own spirits first (Male / Female Nobody, D-234) and worn by default; a form's meter and
-// unlock; a character not met is "???" with no pieces; their pieces named once owned or worn, the rest "?", all named
-// once unlocked. The screen is the PIE sheet.
+// D-234
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,8 +15,8 @@
 namespace
 {
 	constexpr float FORMS_SCREEN_TEST_PARTIAL = 0.5f;
-	constexpr int32 FORMS_SCREEN_TEST_OWN_ROW = 0; // Male Nobody
-	constexpr int32 FORMS_SCREEN_TEST_FEMALE_ROW = 1; // Female Nobody
+	constexpr int32 FORMS_SCREEN_TEST_OWN_ROW = 0;
+	constexpr int32 FORMS_SCREEN_TEST_FEMALE_ROW = 1;
 	constexpr int32 FORMS_SCREEN_TEST_FORM_ROW = 2;
 }
 

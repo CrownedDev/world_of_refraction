@@ -1,4 +1,3 @@
-// FightEffectPreload.cpp
 
 #include "Combat/Presentation/FightEffectPreload.h"
 
@@ -25,7 +24,6 @@ namespace
 		}
 	}
 
-	/** A default infusion look's effects at each place and both levels (the data asset is small: loaded here). */
 	void AddLook(TArray<FSoftObjectPath> &Paths, const TSoftObjectPtr<UInfusionLookData> &LookRef)
 	{
 		const UInfusionLookData *Look = LookRef.IsNull() ? nullptr : LookRef.LoadSynchronous();
@@ -41,7 +39,6 @@ namespace
 		}
 	}
 
-	/** The loaded systems, warmed one per frame (B-663b: no frame waits on a compile). */
 	struct FWarmQueue
 	{
 		TArray<TWeakObjectPtr<UNiagaraSystem>> Systems;
@@ -50,8 +47,6 @@ namespace
 		double StartSeconds = 0.0;
 	};
 
-	/** In the editor a loaded system may hold a deferred compile its first spawn would start and wait for: start it
-	 *  now without waiting (the engine's per-frame poll, NiagaraModule PollSystemCompilations, finishes it). */
 	void WarmOne(UNiagaraSystem &System)
 	{
 #if WITH_EDITORONLY_DATA
@@ -60,7 +55,7 @@ namespace
 			System.PollForCompilationComplete(/*bFlushRequestCompile=*/true);
 		}
 #endif
-		System.PrecacheAssetPSOs(); // launched by PostLoad already; a no-op then
+		System.PrecacheAssetPSOs();
 	}
 
 	FString GetStillCompiling(const FWarmQueue &Queue)
@@ -104,7 +99,7 @@ namespace
 				if (UNiagaraSystem *System = Queue->Systems[Queue->Next++].Get())
 				{
 					WarmOne(*System);
-					return true; // one system per frame
+					return true;
 				}
 			}
 			LogWarmed(*Queue);
@@ -115,7 +110,7 @@ namespace
 		{
 			if (UNiagaraSystem *Loaded = System.Get())
 			{
-				WarmOne(*Loaded); // cooked: nothing compiles, only the PSO precache (no-op after PostLoad)
+				WarmOne(*Loaded);
 			}
 		}
 		LogWarmed(*Queue);
@@ -153,7 +148,6 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherPaths(const TArray<USkillDataBase
 			AddPath(Paths, Row.Value);
 		}
 		AddPath(Paths, Defaults->WeaponTrailVFX);
-		// The infusion glows and default looks (Raw II's first cast waited on its effect: the 2026-11-30 assessment).
 		for (const TPair<ESpellElement, TSoftObjectPtr<UNiagaraSystem>> &Row : Defaults->ElementInfusionGlowVFX)
 		{
 			AddPath(Paths, Row.Value);

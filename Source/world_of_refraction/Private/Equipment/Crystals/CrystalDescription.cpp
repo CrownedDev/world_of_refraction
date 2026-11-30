@@ -1,9 +1,8 @@
-// CrystalDescription.cpp
-// B-460 (D-061): the crystal and stone description table as FText (was FString in the header).
+// D-061
 
 #include "Equipment/Crystals/CrystalDescription.h"
 #include "Equipment/Crystals/FCrystalId.h"
-#include "Equipment/Crystals/StatStone.h" // B-353
+#include "Equipment/Crystals/StatStone.h"
 #include "Equipment/Crystals/CrystalType.h"
 #include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Equipment/Crystals/ItemIdentity.h"
@@ -15,10 +14,8 @@
 
 namespace
 {
-    /** Iolite's "removes every effect" count (the table's all-effects sentinel). */
     constexpr int32 CRYSTAL_TEXT_REMOVES_ALL = 99;
 
-    /** %.0f: a percent shown as a whole number. */
     FText Whole(float Value)
     {
         return FText::AsNumber(FMath::RoundToInt(Value));
@@ -55,11 +52,11 @@ FText CrystalDescription::GetTierDescriptor(EItemTier Tier)
 
 FText CrystalDescription::GetCrystalText(const FCrystalId &InId)
 {
-    const FCrystalId Id = StatStone::AsRowId(InId); // B-353: a StatStone reads as its sub-stat's stone
+    const FCrystalId Id = StatStone::AsRowId(InId);
     // TODO: ItemIdentity::GetTypeName is an FString name table; move it to FText (D-062) with the item names.
     if (CrystalTypeHelpers::IsPotionType(Id.Type))
     {
-        return FText::Format(LOCTEXT("PotionSentence", "A {0}."), WoRGameNames::GetCrystalTypeName(Id.Type)); // B-579: no tier
+        return FText::Format(LOCTEXT("PotionSentence", "A {0}."), WoRGameNames::GetCrystalTypeName(Id.Type));
     }
     if (CrystalTypeHelpers::IsAugmentStoneType(Id.Type))
     {
@@ -71,7 +68,7 @@ FText CrystalDescription::GetCrystalText(const FCrystalId &InId)
 
 FText CrystalDescription::GetItemEffectText(const FCrystalId &InId)
 {
-    const FCrystalId Id = StatStone::AsRowId(InId); // B-353: a StatStone reads as its sub-stat's stone
+    const FCrystalId Id = StatStone::AsRowId(InId);
     const FText StoneTurns = FormatTurns(CombatConstants::AUGMENT_STONE_CONSUMABLE_DURATION);
     switch (Id.Type)
     {
@@ -85,7 +82,7 @@ FText CrystalDescription::GetItemEffectText(const FCrystalId &InId)
         return FText::Format(LOCTEXT("Citrine", "Restores {0}% of the target's max energy; overloads the user with Lightning status buildup."),
                              Whole(CrystalEffectTable::GetEPRestorePercent(Id)));
     case ECrystalType::Emerald:
-        // B-341 (D-133): the bonus lands right after this turn at every tier; S grants two.
+        // D-133
         return CrystalEffectTable::GetEmeraldBonusTurnCount(Id) > 1
                    ? LOCTEXT("EmeraldTwo", "Sacrifice your turn to grant the target two bonus turns immediately.")
                    : LOCTEXT("EmeraldOne", "Sacrifice your turn to grant the target a bonus turn immediately.");
@@ -121,10 +118,8 @@ FText CrystalDescription::GetItemEffectText(const FCrystalId &InId)
         return FText::Format(LOCTEXT("DamageStone", "Sharpens the weapon to raise raw attack damage by {0}% for {1}; when attached"),
                              Whole(CrystalEffectTable::GetDamageStoneBasePercent(Id)), StoneTurns);
     case ECrystalType::DefenseStone:
-        // Magnitude curve lands in C2, the directional consumable in C4 — placeholder text until then.
         return LOCTEXT("DefenseStone", "A stone that bolsters Defense — passively when attached, or on a target when used.");
     case ECrystalType::CritStone:
-        // Placeholder until the attached crit-damage hook lands (CritStone maps to ESubStat::CritDamage).
         return LOCTEXT("CritStone", "A stone that raises Crit Damage when attached.");
     case ECrystalType::TurnSpeedStone:
         return LOCTEXT("TurnSpeedStone", "A stone that raises Turn Speed when attached.");
@@ -156,16 +151,16 @@ FText CrystalDescription::GetItemEffectText(const FCrystalId &InId)
         return FText::Format(LOCTEXT("DurabilityStone", "Reinforces an elemental fusion — adds {0} flat wear when fused with a crystal. Inert on its own or in a stone-only fusion."),
                              ItemIdentity::GetDurabilityStoneBonus(Id.Tier));
     case ECrystalType::HealingStone:
-        // D-252: a Healing Boost, no HP on use. The key is new, so an old translation of the heal text is not reused.
+        // D-252
         return FText::Format(LOCTEXT("HealingStoneBoost", "Consume on a living target (ally or enemy): the healing they receive is raised by {0}% for {1} {1}|plural(one=turn,other=turns). It gives no HP itself. Consume-only: attaching it to a weapon does nothing."),
                              Whole(CrystalEffectTable::GetHealingBoostPercent(Id)), CrystalEffectTable::GetHealingBoostDuration(Id));
-    case ECrystalType::HealthPotion: // B-579 (D-253)
+    case ECrystalType::HealthPotion:  // D-253
         return FText::Format(LOCTEXT("HealthPotion", "Drink or give to a living target: restores {0}% of their max HP, more while their healing is boosted. It fits no socket."),
                              Whole(ItemConstants::HEALTH_POTION_HP_PERCENT));
     case ECrystalType::EnergyPotion:
         return FText::Format(LOCTEXT("EnergyPotion", "Drink or give to a living target: restores {0}% of their max energy, with no status buildup. It fits no socket."),
                              Whole(CrystalEffectTable::GetEPRestorePercent(Id)));
-    case ECrystalType::ActionStone: // B-645 (D-282)
+    case ECrystalType::ActionStone:  // D-282
     {
         const CrystalEffectTable::FActionStoneGain Gain = CrystalEffectTable::GetActionStoneGain(Id.Tier);
         return FText::Format(LOCTEXT("ActionStone", "In the stone socket of the weapon in hand: +{0} {0}|plural(one=action,other=actions) at the start of your turn, every {1} {1}|plural(one=turn,other=turns). Used in a fight (Second Wind): +{2} action at the start of each of your next {3} turns; the stone is used up, and a second use restarts the count."),

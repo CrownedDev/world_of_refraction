@@ -1,6 +1,3 @@
-// NotifyValidationSpec.cpp
-// B-368: the combat notify validator (Combat/Presentation/NotifyValidation.h). Rules on hand-built marks, a
-// deliberately broken montage on a skill, and an informational scan of every shipped skill asset.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +13,7 @@ namespace
 {
 	constexpr float NOTIFY_TEST_TOLERANCE = 0.001f;
 	constexpr float NOTIFY_TEST_FAST_RATE = 2.0f;
-	constexpr float NOTIFY_TEST_LONG_SEQUENCE_SECONDS = 4.0f; // B-407: twice the signature cap
+	constexpr float NOTIFY_TEST_LONG_SEQUENCE_SECONDS = 4.0f;
 
 	NotifyValidation::FNotifyMark Mark(ECombatNotifyFamily Family, int32 Index, float Seconds, float Lead = 0.0f)
 	{
@@ -173,9 +170,8 @@ void FNotifyValidationSpec::Define()
 
 	It("lists the shipped skills' offenders (informational)", [this]()
 	{
-		// Informational, never fails: real offenders are data fixes, listed in docs/PIE/B-368.md's first check.
 		AddInfo(FString::Printf(TEXT("notify validation:\n%s"), *GetValidationReportString()));
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

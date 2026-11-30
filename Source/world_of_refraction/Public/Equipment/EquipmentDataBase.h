@@ -1,8 +1,3 @@
-// EquipmentDataBase.h
-// Shared base for UWeaponData and URingData. Owns identity, crystal slot,
-// default spells, requirements, stat-bonus roll template, and icon —
-// fields and behaviour confirmed identical between weapon and ring assets
-// before extraction.
 
 #pragma once
 
@@ -16,11 +11,11 @@
 #include "Skills/Effects/FSkillEffect.h"
 #include "Skills/Effects/FGatheredEffect.h"
 #include "Equipment/FAttachedItem.h"
-#include "Equipment/Crystals/FFusionId.h" // FusionRules::RETIRED (B-352)
+#include "Equipment/Crystals/FFusionId.h"
 #include "Equipment/IEquipmentGenerator.h"
-#include "Conditions/WoRCondition.h" // FBoundMemory::Conditions (B-337c)
-#include "Memory/BoundQuest.h" // B-381
-#include "GameplayTagContainer.h" // SourceTags — loot/draft source-tag layer (§7.9 C1)
+#include "Conditions/WoRCondition.h"
+#include "Memory/BoundQuest.h"
+#include "GameplayTagContainer.h"
 
 #if WITH_EDITOR
 #include "Misc/DataValidation.h"
@@ -36,11 +31,7 @@ class UCharacterData;
 class UMemoryData;
 class UTexture2D;
 
-/** B-209 (D-100, Crown 2026-10-27): a memory a bound item carries. It unlocks when every condition
- *  set on it holds: the item upgraded far enough, and/or its trigger conditions. Checked when the
- *  item is levelled up (the upgrade level alone) and when it is worn into a fight (all of them).
- *  B-337c (D-130): the conditions are one FWoRConditionSet (Conditions); an item authored with the
- *  old fields reads across (MemoryUnlock::GetBoundConditions) until they are converted. */
+/** A memory a bound item carries. (D-100, D-130) */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FBoundMemory
 {
@@ -49,9 +40,7 @@ struct WORLD_OF_REFRACTION_API FBoundMemory
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
     TObjectPtr<UMemoryData> Memory = nullptr;
 
-    /** B-337c: when set, these are the memory's conditions and the old fields below are ignored. The
-     *  item's level-up checks them with the BoundGearUsed trigger, a fight start with FightStart. A level-up
-     *  event carries no party: a condition naming a Character holds only at a fight start. */
+    /** When set, these are the memory's conditions and the old fields below are ignored. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
     FWoRConditionSet Conditions;
 
@@ -67,38 +56,21 @@ struct WORLD_OF_REFRACTION_API FBoundMemory
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
     TObjectPtr<UCharacterData> FacingCharacter = nullptr;
 
-    /** OBSOLETE (B-337c: the read-across gives these GearEquipped a FightStart trigger instead).
-     *  A trigger can only hold in a fight, so a memory with one never unlocks on a level-up. */
+    // OBSOLETE (B-337c: the read-across gives these GearEquipped a FightStart trigger instead).
     bool HasTrigger() const { return bNeedsOwnerWearing || FacingCharacter != nullptr; }
 };
 
-/**
- * UEquipmentDataBase
- * Common base for weapon and ring data assets. Subclasses extend with
- * type-specific data (weapon attack, abilities, stance vs. ring mesh,
- * spell locking, etc).
- *
- * NOTE (UE5.7): Details-panel category ordering across base/derived class
- * boundaries is not controllable via `meta = (DisplayAfter = ...)` — that
- * hint only sorts within a single class. Base categories always render
- * before derived categories. Accepted as a cosmetic limitation; fixing it
- * would require an editor-only module with `IDetailCustomization`.
- */
+/** UEquipmentDataBase Common base for weapon and ring data assets. */
 UCLASS(Abstract, BlueprintType)
 class WORLD_OF_REFRACTION_API UEquipmentDataBase : public UPrimaryDataAsset, public IEquipmentGenerator
 {
     GENERATED_BODY()
 
 public:
-    // ==================== SOURCE (loot/draft tags) ====================
 
-    /** GameplayTag sources this definition can drop from (e.g. Source.Floor.2, Source.Vendor.X).
-     *  Authored per-asset in the editor; inherited by UWeaponData / URingData. The loot draft
-     *  (C0 asset registry + C2 tag-query, deferred) filters candidates by these. INERT until then. */
+    /** GameplayTag sources this definition can drop from (e.g. Source.Floor.2, Source.Vendor.X). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Source")
     FGameplayTagContainer SourceTags;
-
-    // ==================== IDENTITY ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     FString Name = TEXT("Unnamed Equipment");
@@ -112,21 +84,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     UTexture2D *Icon = nullptr;
 
-    // ==================== CRYSTAL ====================
-
-    /** Design-time attachment slot. Refined (Type+Tier) or Evolution (asset
-     *  pointer), discriminated by Kind. Replaces the legacy SlottedCrystal
-     *  pointer; inventory factories read this when building runtime entries.
-     *  ShowOnlyInnerProperties collapses the duplicate "Attached Item" member
-     *  row under the same-named category (inner EditConditions on Kind still
-     *  resolve within the struct). */
+    /** Design-time attachment slot. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attached Item",
               meta = (ShowOnlyInnerProperties))
     FAttachedItem AttachedItem;
 
-    /** D-231 point 5 (B-540): the one crystal type this weapon or adapter accepts ("only an Emerald"); None (the
-     *  default) takes any. When its crystal is taken out or destroyed, only that type goes back in. Stones and
-     *  evolutions are not limited. Apparel ignores it. Read through GearSockets::AcceptsCrystal. */
+    /** D-231 point 5 (B-540): the one crystal type this weapon or adapter accepts ("only an Emerald"); None (the default) takes any. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attached Item")
     ECrystalType AcceptedCrystalType = ECrystalType::None;
 
@@ -148,20 +111,13 @@ public:
               meta = (DisplayName = "Extra Abilities", EditCondition = "IsAugmentStoneAttached", EditConditionHides))
     TArray<UAbilityData *> DefaultAbilities;
 
-    // ==================== INFUSION ====================
-
     /** When true, this equipment cannot serve as an infusion source and
      *  any action wielded through it is rejected if infusion is requested.
      *  ORed with the action-level immunity at the infusion gate. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion")
     bool bImmuneToInfusion = false;
 
-    /** Generic lock for the attachment's provided skills (spells for crystals,
-     *  abilities for augment stones). When true, the player cannot unfuse the
-     *  attachment or reassign its skills at a vendor. Independent of Breakability
-     *  (which is on UEvolutionItemData and gates wear); a crystal can still break
-     *  via the standard wear path when its Breakability allows it. No runtime code
-     *  consumes this flag yet — the vendor system will use it when built. */
+    /** Generic lock for the attachment's provided skills (spells for crystals, abilities for augment stones). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Attached Item")
     bool bLockSkills = false;
 
@@ -170,12 +126,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion",
               meta = (EditCondition = "!bImmuneToInfusion", ClampMin = "0.0", ClampMax = "2.0"))
     float InfusionStatusMultiplier = 1.0f;
-
-    // ==================== BONUSES ====================
-    // Two layers: BaseStatBonus (authored, the real shipped stats — copied to
-    // the inventory entry at CreateFrom* time) and GeneratedStatBonus (designer
-    // PREVIEW, gameplay-inert as of U4). Toggle-ON acquisitions replace the
-    // instance copy with Base + a fresh per-instance roll (ApplyPickupRoll).
 
     /** Designer-authored baseline. Never touched by the generator.
      *  Positive or negative; per-field clamp -21..21 (substats) /
@@ -192,17 +142,7 @@ public:
               meta = (DisplayName = "Bonuses"))
     FEquipmentStatBonus GeneratedStatBonus;
 
-    /** Field-wise sum of BaseStatBonus + GeneratedStatBonus. PREVIEW-side combine
-     *  only — no gameplay caller as of U4 (CreateFrom* copies Base only); kept for
-     *  preview/editor tooling that wants "what would this preview total look like". */
     FEquipmentStatBonus GetCombinedStatBonus() const;
-
-    // ==================== RESISTANCE ROLL ====================
-    // Per-category status-buildup resistance (9 elements + 3 physical), an OWN
-    // zero-sum pool separate from the stat substats above. BaseResistance
-    // (authored) is copied to the inventory entry at CreateFrom* time;
-    // GeneratedResistance is designer PREVIEW (gameplay-inert as of U4) — real
-    // rolls are per-instance at acquisition.
 
     /** Designer-authored baseline resistance. Permanent per-category +resist/-weak. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Resistance")
@@ -216,22 +156,11 @@ public:
               meta = (DisplayName = "Resistance"))
     FResistanceBonus GeneratedResistance;
 
-    /** Field-wise sum of BaseResistance + GeneratedResistance. PREVIEW-side combine
-     *  only — no gameplay caller as of U4 (CreateFrom* copies Base only); kept for
-     *  preview/editor tooling. */
     FResistanceBonus GetCombinedResistance() const;
 
-    // ==================== GENERATION (per-instance roll) ====================
-    // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the per-instance stat / resistance
-    // roll at acquisition (U2). Already off (bRandomGenerateOnPickup defaults false); nothing changes in play.
+    // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the per-instance stat / resistance roll at acquisition (U2).
 
-    /** When true, a fresh instance of this item ROLLS its StatBonus/ResistanceBonus
-     *  at acquisition (from the tier budget or the overrides below). When false, the
-     *  instance ships authored Base only (fixed/designed item). Default false =
-     *  migration-safe; designers opt in.
-     *  Q-335: after the sweep the toggle gates only the per-instance
-     *  Quality roll (EconomyYield::RollQuality), which D-127 keeps; the stat / resistance roll and the
-     *  MaxPool overrides go. */
+    /** When true, a fresh instance of this item ROLLS its StatBonus/ResistanceBonus at acquisition (from the tier budget or the overrides below). (Q-335, D-127) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Generation")
     bool bRandomGenerateOnPickup = false;
 
@@ -244,16 +173,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Generation", meta = (ClampMin = "0"))
     int32 ResistanceMaxPoolOverride = 0;
 
-    // ==================== EFFECTS ====================
-    // Equipment-level skill effects (starting + conditional). The STARTING subset
-    // (no condition) is applied once at combat start via
-    // USkillEffectManager::ApplyEquipmentEffects (sourced through
-    // ULoadoutComponent::GetActiveEffects). Conditional effects await their trigger.
-
-    /** Referenced effect bundles (author once as a UEffectDefinition, point several
-     *  items at the same asset). The item's effects come entirely from these bundles;
-     *  resolved into the by-value Starting/Conditional lists each gather (live link).
-     *  Null/unloaded entries are skipped. */
+    /** Referenced effect bundles (author once as a UEffectDefinition, point several items at the same asset). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effects")
     TArray<TObjectPtr<UEffectDefinition>> ReferencedEffects;
 
@@ -269,13 +189,10 @@ public:
     UFUNCTION(BlueprintPure, Category = "Effects")
     TArray<FSkillEffect> GetConditionalEffects() const;
 
-    /** Def-identity carriers (R1): same partition as the flat accessors, but each effect
-     *  carries its source def's id + bundle index for R2's per-definition ID packing.
-     *  Additive — nothing reads these yet. */
     TArray<FGatheredEffect> GetStartingEffectsGathered(const UCharacterData *Wearer = nullptr, const UCharacterData *WornSkin = nullptr) const;
     TArray<FGatheredEffect> GetConditionalEffectsGathered(const UCharacterData *Wearer = nullptr, const UCharacterData *WornSkin = nullptr) const;
 
-    // ==================== BOUND GEAR (B-192, D-033) ====================
+    // D-033
 
     /** The lord this item belongs to. Anyone can wear it; only they get BoundEffects. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
@@ -285,30 +202,24 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
     TArray<TObjectPtr<UEffectDefinition>> BoundEffects;
 
-    /** B-209 (D-100): memories this item carries, each unlocked by its upgrade level and/or its
-     *  trigger conditions (MemoryUnlock). */
+    /** Memories this item carries, each unlocked by its upgrade level and/or its trigger conditions (MemoryUnlock). (D-100) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
     TArray<FBoundMemory> BoundMemories;
 
-    /** B-381 (D-165): hidden quests this item carries; each starts while it is worn and its conditions hold. */
+    /** Hidden quests this item carries; each starts while it is worn and its conditions hold. (D-165) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
     TArray<FBoundQuest> BoundQuests;
 
-    /** True when Wearer is this item's owner, or wears the owner's skin (B-279b: WornSkin is the skin's
-     *  character). Never for an unbound item. */
+    // Never for an unbound item.
     bool IsBoundBonusActive(const UCharacterData *Wearer, const UCharacterData *WornSkin = nullptr) const;
 
-    /** The bound bonus line for Wearer's view of the item: empty (hidden) unless Wearer is the
-     *  owner (D-033). For the item description. */
+    // D-033
     FText GetBoundBonusText(const UCharacterData *Wearer) const;
 
-    /** Debug: the owner and every bound effect, shown or not. */
     FString GetBoundGearString() const;
 
     UFUNCTION(CallInEditor, Category = "Debug")
     void PrintBoundGear() const;
-
-    // ==================== REQUIREMENTS ====================
 
     // ShowOnlyInnerProperties: inline the struct's fields under the category
     // header — without it the panel shows "Requirements" twice (category +
@@ -316,8 +227,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Requirements",
               meta = (ShowOnlyInnerProperties))
     FWorldStatRequirements Requirements;
-
-    // ==================== CRYSTAL HELPERS ====================
 
     /** Something sits in the authored element socket. B-352 (D-141): a retired fusion counts as nothing. */
     UFUNCTION(BlueprintPure, Category = "Equipment|Crystal")
@@ -332,35 +241,19 @@ public:
     UFUNCTION()
     bool IsAugmentStoneAttached() const { return AttachedItem.Kind == EAttachedItemKind::AugmentStone; }
 
-    /** Supplies the dropdown grey-out set for AttachedItem.CrystalType via
-     *  meta=(GetRestrictedEnumValues). Resolved on this owning asset (not the
-     *  struct), so it can read AttachedItem.Kind — the same reason
-     *  IsAugmentStoneAttached above works for EditCondition. Returns the
-     *  wrong-kind enum value names (short form, e.g. "Garnet"/"DamageStone")
-     *  to restrict: stones when a gem crystal is attached, gems when a weapon
-     *  stone is attached, none otherwise. Editor affordance only — the hard
-     *  guarantee is the IsDataValid backstop. */
+    /** Supplies the dropdown grey-out set for AttachedItem.CrystalType via meta=(GetRestrictedEnumValues). */
     UFUNCTION()
     TArray<FString> GetRestrictedCrystalTypes() const;
 
-    /** Grey-out set for AttachedItem.FusionHalfAType. Half A is augment-stone only,
-     *  so this restricts every gem (IsGemType) — fixed, no sibling read. Same owning-
-     *  asset resolution + short-name shape as GetRestrictedCrystalTypes. */
+    /** Grey-out set for AttachedItem.FusionHalfAType. */
     UFUNCTION()
     TArray<FString> GetRestrictedFusionHalfATypes() const;
 
-    /** Grey-out set for AttachedItem.FusionHalfBType. Reads sibling
-     *  AttachedItem.bFusionHalfBIsCrystal: crystal -> restrict stones (IsAugmentStoneType),
-     *  stone -> restrict gems (IsGemType). Mirrors how GetRestrictedCrystalTypes keys
-     *  off AttachedItem.Kind. */
+    /** Grey-out set for AttachedItem.FusionHalfBType. */
     UFUNCTION()
     TArray<FString> GetRestrictedFusionHalfBTypes() const;
 
-    /** Grey-out set for AttachedItem.FusionBonusStat. Restricts every ESubStat NOT
-     *  in the wired six (RawDamage, Defense, CritDamage, TurnSpeed, StatusMultiplier,
-     *  Efficiency) — the only stats a read-site actually queries — plus None, so a
-     *  fusion bonus can only target a stat it will actually affect. Same owning-asset
-     *  resolution + short-name shape as GetRestrictedCrystalTypes. */
+    /** Grey-out set for AttachedItem.FusionBonusStat. */
     UFUNCTION()
     TArray<FString> GetRestrictedFusionBonusStats() const;
 
@@ -369,8 +262,6 @@ public:
 
     UFUNCTION(BlueprintPure, Category = "Equipment|Crystal")
     ESpellElement GetCrystalElement() const;
-
-    // ==================== UTILITY ====================
 
     UFUNCTION(BlueprintPure, Category = "Equipment")
     bool MeetsRequirements(const UCharacterData *Character) const
@@ -391,52 +282,30 @@ public:
     UFUNCTION(BlueprintPure, Category = "Equipment|Spells")
     virtual int32 GetMaxSpells() const { return TNumericLimits<int32>::Max(); }
 
-    // ==================== GENERATOR (CallInEditor) ====================
-    // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the preview roll buttons, their
-    // pending points and the IEquipmentGenerator overrides below.
-    // Editor-side roll buttons. SubstatPoints and PillarPoints act as the
-    // pending pool — fill to the tier budget, then hit Roll to consume them
-    // into GeneratedStatBonus (BaseStatBonus is never touched). Modify()
-    // wraps the writes so they hit the transaction stack (undo / redo /
-    // asset-dirty propagation).
+    // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the preview roll buttons, their pending points and the IEquipmentGenerator overrides below.
 
     UPROPERTY(EditAnywhere, Category = "Preview Roll",
         meta=(ClampMin="0"))
     int32 SubstatPoints = 0;
-    // Set to tier budget max to unlock Roll Substat Points
 
     UPROPERTY(EditAnywhere, Category = "Preview Roll",
         meta=(ClampMin="0.0"))
     float PillarPoints = 0.0f;
-    // Set to tier budget max to unlock Roll Pillar Points
 
     UFUNCTION(CallInEditor, Category = "Preview Roll")
     virtual void RollSubstatPoints() override;
-    // Only fires when SubstatPoints >= tier substat budget
-    // Distributes points into stats using zero-sum broken-stick
-    // Resets SubstatPoints to 0 after roll
-    // Logs warning if insufficient points
 
     UFUNCTION(CallInEditor, Category = "Preview Roll")
     virtual void RollPillarPoints() override;
-    // Only fires when PillarPoints >= tier pillar budget
-    // Distributes points into pillar percent fields
-    // Resets PillarPoints to 0 after roll
-    // Logs warning if insufficient points
 
     UFUNCTION(CallInEditor, Category = "Preview Roll")
     virtual void ClearAllBonuses() override;
-    // Resets the GENERATED (preview) layers + both pending point fields to 0;
-    // authored BaseStatBonus / BaseResistance are preserved — preview-only, so
-    // it lives in Preview Roll with the rolls it clears.
 
     // Roll a fresh GeneratedResistance from the tier budget (own zero-sum pool).
     // No point-gate — resistance has no pending-pool surface; one click = one roll.
     UFUNCTION(CallInEditor, Category = "Preview Roll")
     virtual void RollResistance() override;
 
-    // IEquipmentGenerator: target the generator layer (BaseStatBonus is the
-    // designer baseline and stays untouched).
     virtual FEquipmentStatBonus& GetEditableStatBonus() override { return GeneratedStatBonus; }
     virtual FResistanceBonus& GetEditableResistance() override { return GeneratedResistance; }
     virtual EItemTier GetGeneratorTier() const override { return Tier; }

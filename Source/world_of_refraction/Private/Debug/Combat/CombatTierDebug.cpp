@@ -1,4 +1,3 @@
-// CombatTierDebug.cpp
 
 #include "Debug/Combat/CombatTierDebug.h"
 #include "Character/CharacterData.h"

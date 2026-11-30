@@ -1,7 +1,3 @@
-// ActiveWeaponRuleSpec.cpp
-// B-503p / B-503q: the stance and the weapon skill lists follow the one ACTIVE weapon rule (GetActiveWeaponLoadout):
-// a Generic's toggle picks the stance, and a primary weapon whose slot type is None (AutoPopulateLoadout leaves it)
-// stands, attacks and lists its abilities as a Weapon-type one does.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -70,7 +66,7 @@ void FActiveWeaponRuleSpec::Define()
 		if (!TestNotNull(TEXT("Loadout"), Loadout)) return;
 		UAbilityData *Slotted = NewObject<UAbilityData>(GetTransientPackage());
 		ActiveOf(Loadout).PrimarySlotType = EPrimarySlotType::None;
-		TestTrue(TEXT("picked"), ActiveOf(Loadout).PrimaryWeapon.ReplaceSkill(0, Slotted)); // B-518: a pick, not the old override
+		TestTrue(TEXT("picked"), ActiveOf(Loadout).PrimaryWeapon.ReplaceSkill(0, Slotted));
 		TestTrue(TEXT("the weapon in hand"), Loadout->GetActiveWeapon() == Primary);
 		TestTrue(TEXT("its stance, not unarmed"), Loadout->GetCurrentStance() == Primary->WeaponStance);
 		TestTrue(TEXT("its attack is listed"), Loadout->GetAllWeaponAttacks().Contains(Primary->WeaponAttack));
@@ -78,4 +74,4 @@ void FActiveWeaponRuleSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

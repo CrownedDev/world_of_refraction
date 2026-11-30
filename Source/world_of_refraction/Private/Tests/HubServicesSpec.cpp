@@ -1,6 +1,4 @@
-// HubServicesSpec.cpp
-// B-195 (HubAndStory §3, D-047, D-048, Q-195): every hub service has a merchant NPC (V in an
-// outfit), including the Stone Smith and the loadout vendor; the coverage check names the gaps.
+// D-047, D-048, Q-195
 
 #if WITH_DEV_AUTOMATION_TESTS
 

@@ -1,8 +1,4 @@
-// FightSubsystemsSpec.cpp
-// B-336 (D-129, D-064): the per-fight subsystems are world subsystems. Every one exists on a game world,
-// WoRFight::Get finds the same one from the world and from its game instance, and two worlds (two PIE
-// clients, two fights) never share one, so a fight in one world leaves the other untouched.
-// (Nothing from a forced-ended fight reaching the next fight in the same world is WoR.Combat.ResetBetweenFights.)
+// D-129, D-064
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,7 +31,6 @@ BEGIN_DEFINE_SPEC(FFightSubsystemsSpec, "WoR.Combat.FightSubsystems",
 TUniquePtr<FWoRTestWorld> First;
 TUniquePtr<FWoRTestWorld> Second;
 
-/** Lives on World as a fight subsystem, and the game instance finds the same one. */
 template <class TSubsystem>
 void ExpectOnWorld(const FWoRTestWorld &TestWorld, const TCHAR *Name)
 {
@@ -120,4 +115,4 @@ void FFightSubsystemsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

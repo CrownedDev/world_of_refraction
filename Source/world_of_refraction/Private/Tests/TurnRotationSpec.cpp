@@ -1,9 +1,4 @@
-// TurnRotationSpec.cpp
-// B-170b (ActionPips.md §3.2, Q-170d, Q-170f): the turns go round in a fixed
-// rotation: sides alternate, the party (or the first-striking side) first; a smaller side fills its
-// extra seats in turn, carried across rounds (the deckbuilder's §8 items 53-56). Bonus turns, skips,
-// death purge, revive and Execution turns keep the turn belt's rules (D-133).
-// B-170h2: the only turn order (the speed timeline and its switch are deleted).
+// Q-170d, Q-170f, D-133
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +15,6 @@ namespace
 	constexpr int32 TURN_ROTATION_TEST_PAYLOAD = 7;
 	constexpr float TURN_ROTATION_TEST_SPELL_SPEED = 0.0f;
 	constexpr int32 TURN_ROTATION_TEST_PREVIEW = 10;
-	/** Far past max investment: the speed timeline would give this enemy two turns in a row. */
 	constexpr int32 TURN_ROTATION_TEST_FAST_SPEED = 500;
 }
 
@@ -44,7 +38,6 @@ BEGIN_DEFINE_SPEC(FTurnRotationSpec, "WoR.Turns.Rotation",
 		return Side;
 	}
 
-	/** The actor and kind of each of the next NumTurns turns. */
 	TArray<FPreviewTurnEntry> RecordNextTurns(int32 NumTurns)
 	{
 		TArray<FPreviewTurnEntry> Turns;
@@ -60,7 +53,6 @@ BEGIN_DEFINE_SPEC(FTurnRotationSpec, "WoR.Turns.Rotation",
 		return Turns;
 	}
 
-	/** Checks the recorded turns' actors (all Normal unless the caller checks types itself). */
 	void ExpectActors(const TCHAR *What, const TArray<FPreviewTurnEntry> &Turns, const TArray<AActor *> &Expected)
 	{
 		if (!TestEqual(FString::Printf(TEXT("%s: turn count"), What), Turns.Num(), Expected.Num()))
@@ -74,7 +66,6 @@ BEGIN_DEFINE_SPEC(FTurnRotationSpec, "WoR.Turns.Rotation",
 		}
 	}
 
-	/** Starts the fight; false (recorded) when setup failed. */
 	bool StartFight(const TArray<AActor *> &Party, const TArray<AActor *> &Enemies, int32 OpeningTeam = INDEX_NONE)
 	{
 		if (!TestNotNull(TEXT("TurnManager"), TurnManager))
@@ -138,7 +129,6 @@ void FTurnRotationSpec::Define()
 			const TArray<AActor *> A = SpawnSide(2, false);
 			const TArray<AActor *> B = SpawnSide(3, true);
 			if (!StartFight(A, B)) return;
-			// Round 1: A1 B1 A2 B2 A1 B3; round 2: A2 B1 A1 B2 A2 B3.
 			ExpectActors(TEXT("2v3"), RecordNextTurns(11), {B[0], A[1], B[1], A[0], B[2], A[1], B[0], A[0], B[1], A[1], B[2]});
 		});
 
@@ -193,7 +183,7 @@ void FTurnRotationSpec::Define()
 			const TArray<AActor *> A = SpawnSide(2, false);
 			const TArray<AActor *> B = SpawnSide(3, true);
 			if (!StartFight(A, B)) return;
-			Kill(A[0]); // after its own turn 1; its seat-5 turn passes to A2
+			Kill(A[0]);
 			ExpectActors(TEXT("A1 down"), RecordNextTurns(11), {B[0], A[1], B[1], A[1], B[2], A[1], B[0], A[1], B[1], A[1], B[2]});
 		});
 
@@ -241,7 +231,6 @@ void FTurnRotationSpec::Define()
 			if (!StartFight(P, E)) return;
 			TurnManager->ScheduleExecutionTurn(P[0], TURN_ROTATION_TEST_EXECUTION_DELAY, TURN_ROTATION_TEST_PAYLOAD, TURN_ROTATION_TEST_SPELL_SPEED);
 			const TArray<FPreviewTurnEntry> Turns = RecordNextTurns(10);
-			// The others' turns don't count; P1's next two turns do, and the ritual fires right after the second.
 			ExpectActors(TEXT("execution"), Turns, {E[0], P[1], E[1], P[0], E[0], P[1], E[1], P[0], P[0], E[0]});
 			if (Turns.Num() == 10)
 			{
@@ -277,4 +266,4 @@ void FTurnRotationSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

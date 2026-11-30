@@ -1,6 +1,4 @@
-// LoadoutCellCostsSpec.cpp
-// B-665 (D-287): a saved loadout over its class's cells (an old save under D-206's costs) loses its extra pieces on load,
-// each named in a notice.
+// D-287, D-206
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,7 +16,6 @@
 
 namespace
 {
-	/** A Resonator's weapon (2) leaves room for this many adapters (1 each) in its 5 cells. */
 	const int32 CELL_COSTS_ADAPTERS_IN_CELLS =
 		(LoadoutConstants::LOADOUT_TOTAL_BUDGET - LoadoutClassTable::RESONATOR.WeaponCost) / LoadoutClassTable::RESONATOR.AdapterCost;
 
@@ -84,7 +81,7 @@ void FLoadoutCellCostsSpec::Define()
 
 		UPartsDroppedRecorder *Recorder = NewObject<UPartsDroppedRecorder>();
 		Loadouts->OnPartsDropped.AddDynamic(Recorder, &UPartsDroppedRecorder::Record);
-		Loadouts->DropInvalidPartsFromAllLoadouts(); // what the load does (CharacterDataComponent)
+		Loadouts->DropInvalidPartsFromAllLoadouts();
 
 		const FCombatLoadout &Loaded = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 		const int32 Worn = Loaded.RingLoadout.FilterByPredicate([](const FRingLoadoutEntry &Ring) { return Ring.IsValid(); }).Num();
@@ -95,4 +92,4 @@ void FLoadoutCellCostsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

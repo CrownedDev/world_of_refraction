@@ -1,4 +1,3 @@
-// WoRPlayerState.cpp
 
 #include "Player/WoRPlayerState.h"
 
@@ -27,7 +26,7 @@
 #include "Save/GuestKeepSubsystem.h"
 #include "Save/WoRSaveGame.h"
 #include "Kismet/GameplayStatics.h"
-#include "Loadout/LoadoutComponent.h" // B-392b
+#include "Loadout/LoadoutComponent.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/NetDriver.h"
 #include "Memory/MemoryData.h"
@@ -51,7 +50,7 @@
 
 namespace
 {
-	/** D-150: a player asks the host for a seat with the character asset named (its path). */
+	// D-150
 	FAutoConsoleCommandWithWorldAndArgs GRequestJoinCmd(
 		TEXT("wor.Party.RequestJoin"),
 		TEXT("D-150: wor.Party.RequestJoin <CharacterData asset path> - ask the host for a seat in its run with that character (your own)."),
@@ -99,7 +98,7 @@ namespace
 // OBSOLETE (B-558): the body paths moved to WoRSpiritLook::GetBodyMeshPath; delete in stage 6.
 namespace PlayerFormLook
 {
-    // B-279b: the base bodies (Design/CharacterForms.md §1). // TODO: V's lighter void material once B-143 lands.
+    // TODO: V's lighter void material once B-143 lands.
     const TCHAR *const MANNY_MESH = TEXT("/Game/Data/Characters/Models/CharacterBase/SKM_Manny_Base.SKM_Manny_Base");
     const TCHAR *const QUINN_MESH = TEXT("/Game/Data/Characters/Models/CharacterBase/SKM_Quinn.SKM_Quinn");
 }
@@ -113,22 +112,19 @@ void AWoRPlayerState::BeginPlay()
 {
 	Super::BeginPlay();
 	const UGameInstance *GI = GetGameInstance();
-	// B-425: only an authority wallet takes its save here; a guest reports its save to the host (ClientInitialize).
 	if (const USaveSubsystem *Save = GI && HasAuthority() && IsLocalPlayerWallet() ? GI->GetSubsystem<USaveSubsystem>() : nullptr)
 	{
 		Save->ApplyWalletTo(Wallet);
 	}
 	OnPawnSet.AddUniqueDynamic(this, &AWoRPlayerState::HandlePawnSet);
-	HandlePawnSet(this, GetPawn(), nullptr); // a pawn set before BeginPlay is claimed too (B-232)
+	HandlePawnSet(this, GetPawn(), nullptr);
 	FollowLocalForm();
 }
 
 void AWoRPlayerState::ClientInitialize(AController *Controller)
 {
 	Super::ClientInitialize(Controller);
-	// On a client the owner may arrive after BeginPlay; follow the local form once it does.
 	FollowLocalForm();
-	// B-235e: the host reads this player's own memories (PriorMemory conditions, nothing sent twice).
 	const UWorld *World = GetWorld();
 	const UGameInstance *GI = GetGameInstance();
 	const UMemoryJournalSubsystem *Journal = GI ? GI->GetSubsystem<UMemoryJournalSubsystem>() : nullptr;
@@ -145,16 +141,16 @@ void AWoRPlayerState::ClientInitialize(AController *Controller)
 		ServerReportJournal(MemoryIds);
 		if (const USaveSubsystem *Save = GI->GetSubsystem<USaveSubsystem>())
 		{
-			ServerReportWallet(Save->GetData().Wallet, Save->GetCarriedGold()); // B-425
+			ServerReportWallet(Save->GetData().Wallet, Save->GetCarriedGold());
 			if (UGuestKeepSubsystem *Keep = GI->GetSubsystem<UGuestKeepSubsystem>())
 			{
 				const UNetDriver *Driver = World ? World->GetNetDriver() : nullptr;
-				Keep->NoteReportedWallet(Save->GetData().Wallet, Driver ? Driver->ServerConnection : nullptr); // B-563
+				Keep->NoteReportedWallet(Save->GetData().Wallet, Driver ? Driver->ServerConnection : nullptr);
 			}
 		}
 		if (const UHiddenQuestSubsystem *Quests = GI->GetSubsystem<UHiddenQuestSubsystem>())
 		{
-			ServerReportQuests(Quests->Capture().Quests); // B-377b
+			ServerReportQuests(Quests->Capture().Quests);
 		}
 	}
 }
@@ -165,7 +161,7 @@ void AWoRPlayerState::FollowLocalForm()
 	if (UCharacterFormSubsystem *Forms = GI && IsLocalPlayerWallet() ? GI->GetSubsystem<UCharacterFormSubsystem>() : nullptr)
 	{
 		Forms->OnWornFormChanged.AddUniqueDynamic(this, &AWoRPlayerState::HandleLocalFormChanged);
-		// B-279c: the outfit follows the local player's current set. // TODO: co-op replicates it (B-228+).
+		// TODO: co-op replicates it (B-228+).
 		Forms->OnOutfitChanged.RemoveAll(this);
 		Forms->OnOutfitChanged.AddUObject(this, &AWoRPlayerState::ApplyFormLook);
 		HandleLocalFormChanged(Forms->GetWornForm());
@@ -175,12 +171,11 @@ void AWoRPlayerState::FollowLocalForm()
 void AWoRPlayerState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	const UGameInstance *GI = GetGameInstance();
-	// B-425: a guest's wallet is the host's mirror; banking it would overwrite the guest's own save.
 	if (USaveSubsystem *Save = GI && HasAuthority() && IsLocalPlayerWallet() ? GI->GetSubsystem<USaveSubsystem>() : nullptr)
 	{
 		Save->BankWallet(Wallet);
 	}
-	// B-563 (Q-561): a guest's own wallet earnings go back to its joined character; a level change is not leaving.
+	// Q-561
 	UGuestKeepSubsystem *Keep = GI && !HasAuthority() && IsLocalPlayerWallet() ? GI->GetSubsystem<UGuestKeepSubsystem>() : nullptr;
 	if (Keep)
 	{
@@ -196,12 +191,10 @@ void AWoRPlayerState::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void AWoRPlayerState::CopyProperties(APlayerState *PlayerState)
 {
-	// B-234d: the join place first: Super sets the next PlayerState's id, and its OnSetUniqueId rebuilds the join
-	// order, which must find the place already there (else the player would be given a new, last place).
 	if (AWoRPlayerState *NextPlace = Cast<AWoRPlayerState>(PlayerState))
 	{
 		NextPlace->SetJoinSequence(JoinSequence);
-		NextPlace->bReportedWalletApplied = bReportedWalletApplied; // B-425: a travel's re-report is not applied again
+		NextPlace->bReportedWalletApplied = bReportedWalletApplied;
 	}
 	Super::CopyProperties(PlayerState);
 	AWoRPlayerState *Next = Cast<AWoRPlayerState>(PlayerState);
@@ -212,17 +205,16 @@ void AWoRPlayerState::CopyProperties(APlayerState *PlayerState)
 	if (Next)
 	{
 		Next->SetForm(WornForm, BaseForm);
-		Next->KnownMemoryIds = KnownMemoryIds; // B-235d: before the claims below, so nothing is sent again
-		Next->ReportedQuests = ReportedQuests; // B-377b
+		Next->KnownMemoryIds = KnownMemoryIds;
+		Next->ReportedQuests = ReportedQuests;
 		Next->OfferedQuests = OfferedQuests;
-		// B-232: the player keeps commanding its characters in the next level.
 		for (UCharacterData *Character : ClaimedCharacters)
 		{
 			Next->ClaimCharacter(Character);
 		}
 		for (const FGuid &MemberId : ClaimedMembers)
 		{
-			Next->ClaimMember(MemberId); // B-360b
+			Next->ClaimMember(MemberId);
 		}
 	}
 }
@@ -435,9 +427,7 @@ void AWoRPlayerState::HandleLocalFormChanged(UCharacterFormData *Form)
 void AWoRPlayerState::HandlePawnSet(APlayerState *Player, APawn *NewPawn, APawn *OldPawn)
 {
 	ApplyFormLook();
-	// B-232 (Q-21-audit): the player's own character is the one its pawn plays; a pawn swap releases the old one.
-	// B-360b: by party member when the party knows the pawn (a battle pawn's stamped id, a hub pawn's first copy), so
-	// two copies of one character are two claims; by character otherwise.
+	// Q-21
 	const UCharacterDataComponent *NewComp = NewPawn ? NewPawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const UCharacterDataComponent *OldComp = OldPawn ? OldPawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
@@ -460,8 +450,6 @@ void AWoRPlayerState::HandlePawnSet(APlayerState *Player, APawn *NewPawn, APawn 
 	{
 		ReleaseCharacter(OldData);
 	}
-	// An unstamped pawn (the hub) means the first copy; a player that already holds a seat (a joiner whose copy is a
-	// later one) does not reach for it.
 	if (NewMember.IsValid() && (NewComp->PartyMemberId.IsValid() || !HasAnyClaim()))
 	{
 		ClaimMember(NewMember);
@@ -482,35 +470,29 @@ void AWoRPlayerState::ApplyFormLook()
 	const ACharacter *Character = Cast<ACharacter>(GetPawn());
 	USkeletalMeshComponent *Mesh = Character ? Character->GetMesh() : nullptr;
 	const UGameInstance *OutfitGI = GetGameInstance();
-	// B-547: the local player's own pawn (the owner may not be known yet on a client) wears its saved choice from the
-	// form subsystem, which is right before the replicated copy arrives (SetForm, or the server round trip).
 	const bool bLocalLook = IsLocalPlayerWallet() || (Character && Character->IsLocallyControlled());
 	const UCharacterFormSubsystem *LocalForms = OutfitGI && bLocalLook ? OutfitGI->GetSubsystem<UCharacterFormSubsystem>() : nullptr;
 	UCharacterFormData *Form = LocalForms ? LocalForms->GetWornForm() : WornForm.Get();
 	const EPlayerBaseForm Base = LocalForms ? LocalForms->GetBaseForm() : BaseForm;
 	// TODO: co-op (D-103): a remote player's outfit isn't known here, so its pawn is stripped; replicate the set.
 	const bool bWearsOutfit = LocalForms && !LocalForms->GetCurrentOutfit().IsEmpty();
-	// An outfit emptied (the last piece cleared, a save without one) takes its meshes off, even on the default look.
 	if (UOutfitComponent *Worn = Mesh && !bWearsOutfit && Character ? Character->FindComponentByClass<UOutfitComponent>() : nullptr)
 	{
 		Worn->ApplyOutfit(FOutfitSet(), Mesh);
 	}
-	// D-234 (B-542): the player's pawn always wears its spirit. Male Nobody used to leave the pawn's own Blueprint mesh
-	// on, so the Spirit screen said Male Nobody while another body showed.
+	// D-234
 	if (!Mesh)
 	{
 		return;
 	}
-	// B-547: one dress per pawn and look; the pawn set and the form's replication both ask for it on arrival.
-	// B-560 (D-238): the plain body takes the character's element or class colour (its data may arrive after the pawn).
+	// D-238
 	const UCharacterDataComponent *CharacterComponent = Character->FindComponentByClass<UCharacterDataComponent>();
 	const FLinearColor Colour = WoRSpiritLook::GetBodyColour(CharacterComponent ? CharacterComponent->CharacterData : nullptr);
 	const bool bAlreadyDressed = DressedPawn.Get() == Character && DressedForm.Get() == Form && DressedBase == Base &&
 								 DressedColour == Colour &&
-								 DressedMesh.Get() == Mesh->GetSkeletalMeshAsset(); // something else swapped the mesh: dress again
+								 DressedMesh.Get() == Mesh->GetSkeletalMeshAsset();
 	if (!bAlreadyDressed)
 	{
-		// B-558: the dressing is shared with the recruits (WoRSpiritLook).
 		if (!WoRSpiritLook::Dress(*Mesh, Form, Base, &Colour))
 		{
 			UE_LOG(LogWoR, Warning, TEXT("[CharacterForms] %s has no mesh to wear"), Form ? *Form->GetName() : *UEnum::GetValueAsString(Base));
@@ -523,7 +505,7 @@ void AWoRPlayerState::ApplyFormLook()
 		DressedMesh = Mesh->GetSkeletalMeshAsset();
 		UE_LOG(LogWoR, Log, TEXT("[CharacterForms] %s dressed as %s"), *GetNameSafe(Character), *GetNameSafe(Mesh->GetSkeletalMeshAsset()));
 	}
-	// B-279c: the local player's current outfit over the body (Leader Pose). // TODO: co-op guests read it replicated.
+	// TODO: co-op guests read it replicated.
 	if (bWearsOutfit)
 	{
 		AActor *Pawn = const_cast<ACharacter *>(Character);
@@ -546,12 +528,10 @@ bool AWoRPlayerState::IsLocalPlayerWallet() const
 
 void AWoRPlayerState::ServerRecruit_Implementation(AActor *RecruitOwner)
 {
-	// B-232e: the recruit must still be there and within reach of this player's pawn (the client's trigger said so).
 	UPartyInteractionComponent *Recruit = RecruitOwner ? RecruitOwner->FindComponentByClass<UPartyInteractionComponent>() : nullptr;
 	const APawn *Pawn = GetPawn();
 	if (!Recruit)
 	{
-		// Review: a recruit actor that does not replicate arrives here as null.
 		UE_LOG(LogWoR, Warning, TEXT("[PartyInteraction] %s's recruit refused: the recruit did not reach the server (%s)"),
 			   *GetPlayerName(), RecruitOwner ? TEXT("no party interaction") : TEXT("not replicated?"));
 		return;
@@ -576,13 +556,11 @@ bool AWoRPlayerState::CommandsFighter(const AActor *Fighter) const
 
 namespace WoRGuardSync
 {
-	/** B-392b: the host's copy of Fighter's loadout when Player commands it; null (logged) otherwise. */
 	ULoadoutComponent *FindCommandedLoadout(const AWoRPlayerState &Player, AActor *Fighter, const TCHAR *What)
 	{
 		ULoadoutComponent *Loadout = Fighter ? Fighter->FindComponentByClass<ULoadoutComponent>() : nullptr;
 		if (!Loadout || !Player.CommandsFighter(Fighter))
 		{
-			// Review: a fighter that does not replicate arrives here as null.
 			UE_LOG(LogWoR, Warning, TEXT("[Guard] %s's %s for %s refused: %s"), *Player.GetPlayerName(), What, *GetNameSafe(Fighter),
 				   !Fighter ? TEXT("the fighter did not reach the server (not replicated?)") : !Loadout ? TEXT("no loadout") : TEXT("not their fighter"));
 			return nullptr;
@@ -600,7 +578,7 @@ void AWoRPlayerState::ServerSetGuard_Implementation(AActor *Fighter, EGuardStyle
 	}
 	if (ULoadoutComponent *Loadout = WoRGuardSync::FindCommandedLoadout(*this, Fighter, TEXT("guard")))
 	{
-		Loadout->SetGuardStyle(Style); // the host's own rules (a weapon in hand, its id) decide; it writes the host's record
+		Loadout->SetGuardStyle(Style);
 	}
 }
 
@@ -643,7 +621,6 @@ void AWoRPlayerState::Client_ReceiveCheckpointChunk_Implementation(int32 Checkpo
 			   CheckpointAssembler.GetBytes().Num(), UncompressedSize);
 		return;
 	}
-	// Review fix: only a copy that loads as a save replaces the kept one.
 	if (!UGameplayStatics::LoadGameFromMemory(Bytes))
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[Checkpoint] Copy %d is not a save (%d bytes); not kept"), CheckpointId, Bytes.Num());
@@ -661,7 +638,7 @@ void AWoRPlayerState::Client_ReceiveCheckpointChunk_Implementation(int32 Checkpo
 	KeptCheckpointBytes = Bytes.Num();
 	KeptCheckpointTime = FDateTime::Now();
 	UE_LOG(LogWoR, Log, TEXT("[Checkpoint] Kept the host's copy %d (%d bytes) in '%s'"), CheckpointId, Bytes.Num(), WoRCheckpoint::SLOT_NAME);
-	// B-563 (Q-561): what this guest's character earned goes back into its own save.
+	// Q-561
 	UGuestKeepSubsystem *Keep = GetGameInstance() ? GetGameInstance()->GetSubsystem<UGuestKeepSubsystem>() : nullptr;
 	const UWoRSaveGame *Copy = Keep && Keep->IsJoined() ? Cast<UWoRSaveGame>(UGameplayStatics::LoadGameFromMemory(Bytes)) : nullptr;
 	if (Copy)
@@ -675,7 +652,7 @@ void AWoRPlayerState::OnSetUniqueId()
 	Super::OnSetUniqueId();
 	if (AWoRGameState *GameState = GetWorld() ? GetWorld()->GetGameState<AWoRGameState>() : nullptr)
 	{
-		GameState->UpdateHostOrder(this, /*bJoined=*/true); // server only (UpdateHostOrder checks)
+		GameState->UpdateHostOrder(this, /*bJoined=*/true);
 	}
 }
 
@@ -713,7 +690,7 @@ static FAutoConsoleCommandWithWorld GCoopPrintCheckpointCommand(
 	}));
 void AWoRPlayerState::Client_ShowFeatureMessage_Implementation(const FText &Message)
 {
-	ATrialMapFeature::ShowMessage(Message); // B-235b
+	ATrialMapFeature::ShowMessage(Message);
 }
 
 void AWoRPlayerState::Client_OpenRestMenu_Implementation(bool bCanRevive, int32 RevivalNumber, const FText &OpponentName)
@@ -728,8 +705,7 @@ void AWoRPlayerState::Client_OpenRestMenu_Implementation(bool bCanRevive, int32 
 void AWoRPlayerState::ServerReviveMiniBoss_Implementation()
 {
 	UWorld *World = GetWorld();
-	// B-187e review: the client's menu has closed, so a refusal says why on its screen.
-	// B-589 (Q-450 = B): the opponent's name, never its rank.
+	// Q-450
 	const FText Refused = ReviveVote::MakeLine(ReviveVote::ELine::Refused, WoRRestSpot::GetReviveOpponentName(World));
 	if (!WoRRestSpot::CanReviveHere(World))
 	{
@@ -737,8 +713,7 @@ void AWoRPlayerState::ServerReviveMiniBoss_Implementation()
 		Client_ShowFeatureMessage(Refused);
 		return;
 	}
-	// Review: never from a player in a fight (Q-187e: a vote can't start mid-fight for the starter), and only from beside
-	// the rest stand. Another player's fight doesn't refuse it: a passed vote waits for that fight to end (Q-187e2).
+	// Q-187e
 	const AWoRGameState *VoteState = World ? World->GetGameState<AWoRGameState>() : nullptr;
 	if (VoteState && VoteState->IsPlayerInBattle(this))
 	{
@@ -757,7 +732,7 @@ void AWoRPlayerState::ServerReviveMiniBoss_Implementation()
 		Client_ShowFeatureMessage(Refused);
 		return;
 	}
-	// Q-187e (Crown, 2026-11-08): a vote of every player outside battle; solo it revives at once.
+	// Q-187e
 	UE_LOG(LogWoR, Log, TEXT("[RestSpot] %s asks to revive the mini-boss (B-187e vote)"), *GetPlayerName());
 	if (AWoRGameState *GameState = World ? World->GetGameState<AWoRGameState>() : nullptr)
 	{
@@ -781,12 +756,11 @@ void AWoRPlayerState::ServerInteractFeature_Implementation(ATrialMapFeature *Fea
 		UE_LOG(LogWoR, Log, TEXT("[TrialMapFeature] %s's use of %s refused: out of reach"), *GetPlayerName(), *GetNameSafe(Feature));
 		return;
 	}
-	Feature->Interact(Pawn); // B-235c: the host runs it; per-player features key it to this player
+	Feature->Interact(Pawn);
 }
 
 void AWoRPlayerState::ServerReportJournal_Implementation(const TArray<FName> &MemoryIds)
 {
-	// B-235e review: a bounded report, so one message can't grow the host's list without end.
 	constexpr int32 MaxJournalReport = 4096; // TODO: tune to the authored memory count once the catalogue is in
 	const int32 Taken = FMath::Min(MemoryIds.Num(), MaxJournalReport);
 	for (int32 Index = 0; Index < Taken; ++Index)
@@ -807,7 +781,6 @@ void AWoRPlayerState::ServerReportWallet_Implementation(const FSavedWallet &Save
 	}
 	bReportedWalletApplied = true;
 	USaveSubsystem::ApplyWallet(Saved, Wallet);
-	// The carried run Gold, as USaveSubsystem::ApplyWalletTo tops it up for the host.
 	const int32 MissingGold = CarriedGold - Wallet->GetBalance(ECurrencyType::Gold);
 	if (MissingGold > 0)
 	{
@@ -820,7 +793,6 @@ void AWoRPlayerState::ServerReportWallet_Implementation(const FSavedWallet &Save
 void AWoRPlayerState::ServerReportQuests_Implementation(const TArray<FSavedQuestProgress> &Quests)
 {
 	ReportedQuests.Reset();
-	// B-377b review: a bounded report, as ServerReportJournal's.
 	constexpr int32 MaxQuestReport = 1024; // TODO: tune to the authored quest count once the catalogue is in
 	const int32 Taken = FMath::Min(Quests.Num(), MaxQuestReport);
 	if (Taken < Quests.Num())
@@ -838,11 +810,11 @@ void AWoRPlayerState::ServerReportQuests_Implementation(const TArray<FSavedQuest
 		if (!Quest.bFinished)
 		{
 			ReportedQuests.Add(Quest.QuestId, Quest.StepsDone);
-			OfferedQuests.Remove(Quest.QuestId); // reported: started on their side
+			OfferedQuests.Remove(Quest.QuestId);
 		}
 		else
 		{
-			OfferedQuests.Add(Quest.QuestId); // finished: never offered again
+			OfferedQuests.Add(Quest.QuestId);
 		}
 	}
 }
@@ -865,12 +837,8 @@ void AWoRPlayerState::Client_StartQuest_Implementation(UHiddenQuestData *Quest)
 
 namespace
 {
-	/** B-433 review: how near a map spot or fragment the reporting pawn must be on the host. A distance, not the trigger
-	 *  overlap: the client's reliable report can arrive before its last move does. */
 	constexpr float MEMORY_REPORT_REACH_CM = 600.0f; // TODO: tune
 
-	/** B-433 (server): Pawn is near some map spot or fragment. Any of them, not only the one holding Memory: a spot or
-	 *  fragment event also unlocks the other memories whose conditions it meets (MemoryConditions). */
 	bool IsPawnAtMemoryPlace(const APawn *Pawn)
 	{
 		const UWorld *World = Pawn ? Pawn->GetWorld() : nullptr;
@@ -905,14 +873,12 @@ void AWoRPlayerState::ServerReportFoundMemory_Implementation(UMemoryData *Memory
 	{
 		return;
 	}
-	// B-235e review: a character's memory only from a player who plays that character.
 	if (!MemoryUnlock::QualifiesFor(Memory, GetOwnCharacters()))
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[MemoryUnlock] %s's find of %s refused: none of their characters has it"), *GetPlayerName(),
 			   *Memory->GetMemoryId().ToString());
 		return;
 	}
-	// B-433: a find at a map spot or fragment needs the player's pawn there, so a report from out of reach unlocks nothing.
 	// TODO: the other sources (bound gear, a quest's end) are trusted as reported, co-op only (WithValidation later).
 	if ((Source == EMemorySource::MapSpot || Source == EMemorySource::Fragment) && !IsPawnAtMemoryPlace(GetPawn()))
 	{
@@ -923,8 +889,7 @@ void AWoRPlayerState::ServerReportFoundMemory_Implementation(UMemoryData *Memory
 	AddMemoryId(Memory->GetMemoryId());
 	if (!Memory->CharacterDepth.IsEmpty())
 	{
-		// Their character's own find (Q-235d rule 1): into the run like a friend's find on the host (UnlockFor), not
-		// into the host's journal.
+		// Q-235d
 		const UGameInstance *GI = GetGameInstance();
 		if (UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr)
 		{
@@ -952,9 +917,9 @@ void AWoRPlayerState::Client_UnlockMemory_Implementation(UMemoryData *Memory, EM
 	UMemoryJournalSubsystem *Journal = GetGameInstance() ? GetGameInstance()->GetSubsystem<UMemoryJournalSubsystem>() : nullptr;
 	if (!Memory || !Journal || !Journal->RecordMemory(Memory, Source))
 	{
-		return; // already in this player's journal
+		return;
 	}
-	ATrialMapFeature::ShowMessage(FText::Format(LOCTEXT("MemoryUnlocked", "New memory: {0}"), Memory->Title)); // private
+	ATrialMapFeature::ShowMessage(FText::Format(LOCTEXT("MemoryUnlocked", "New memory: {0}"), Memory->Title));
 	UE_LOG(LogWoR, Log, TEXT("[MemoryUnlock] %s recorded in this player's journal"), *Memory->GetMemoryId().ToString());
 }
 

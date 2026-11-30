@@ -1,5 +1,3 @@
-// RingData.h
-// Ring data asset for Resonator class spell casting
 
 #pragma once
 
@@ -27,11 +25,6 @@ class WORLD_OF_REFRACTION_API URingData : public UEquipmentDataBase
 	GENERATED_BODY()
 
 public:
-	// Inherited BaseStatBonus / GeneratedStatBonus (Category = "Bonuses") are
-	// referred to as "Engravings" in design docs for rings — the in-editor
-	// category cannot vary per subclass, so the header label stays generic.
-
-	// ==================== RING ====================
 
 	// OBSOLETE (B-518, D-224: no skills on gear): nothing reads this for play; deleted in stage 6. A conjured ring is an ordinary empty ring (Q7).
 	// Was: if true, spells cannot be customized (conjured-ring equivalent of bAbilitiesLocked).
@@ -55,7 +48,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Ring")
 	bool IsConjuredRing() const { return bSpellsLocked; }
 
-	// ==================== ADAPTER FORM (D-107) ====================
+	// D-107
 
 	/** What this adapter looks like and how its holder casts through it (a ring, Amethyst's pistols, Ares's
 	 *  trainers). Look and animation only: the mechanics are the same for every form. */
@@ -72,15 +65,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Adapter")
 	TSoftObjectPtr<UAnimMontage> FormCastMontage;
 
-	// ==================== MESH ====================
-
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
 	UStaticMesh *RingStaticMesh = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
 	FRotator MeshRotation = FRotator::ZeroRotator;
-
-	// ==================== UTILITY ====================
 
 	virtual int32 GetMaxSpells() const override;
 

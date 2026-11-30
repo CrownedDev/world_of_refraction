@@ -1,8 +1,4 @@
-// GASEffectReadsSpec.cpp
-// GAS stage 3 (B-042ye, Q-042x): with `wor.Effects.UseGAS 1` the per-effect reads go through GAS: the held
-// list (the character panel's effect list, the buff / debuff counts) comes from the mirrored GEs with the
-// tracker's turns left, and the AI sizes a DOT's tick from its GE's tick spec. With 0 they read the stored
-// effects. Both paths give the same list, counts, ticks and AI choices.
+// Q-042x
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -23,8 +19,8 @@ namespace
 	constexpr float READS_DOT_VALUE = 6.0f;
 	constexpr float READS_DEBUFF_VALUE = 10.0f;
 	constexpr float READS_HOT_VALUE = 4.0f;
-	constexpr int32 READS_EXPECTED_DEBUFFS = 2; // the burn and the Defense debuff
-	constexpr int32 READS_EXPECTED_BUFFS = 1;	// the heal-over-time
+	constexpr int32 READS_EXPECTED_DEBUFFS = 2;
+	constexpr int32 READS_EXPECTED_BUFFS = 1;
 }
 
 BEGIN_DEFINE_SPEC(FGASEffectReadsSpec, "WoR.GAS.EffectReads",
@@ -42,7 +38,6 @@ BEGIN_DEFINE_SPEC(FGASEffectReadsSpec, "WoR.GAS.EffectReads",
 		return FActiveSkillEffect::CreateDOT(TEXT("Reads burn"), READS_DOT_ID, READS_DOT_VALUE, READS_TURNS, ESpellElement::Fire);
 	}
 
-	/** A burn, a Defense debuff and a heal-over-time from the foe, then one holder turn. */
 	void ApplyMix()
 	{
 		EffectManager->ApplyEffect(Hero, Burn(), Foe);
@@ -77,7 +72,7 @@ void FGASEffectReadsSpec::Define()
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("AI"), AI) ||
 			!TestNotNull(TEXT("Mirror"), Mirror) || !TestNotNull(TEXT("Hero stats"), HeroStats))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 
@@ -122,8 +117,6 @@ void FGASEffectReadsSpec::Define()
 				EffectManager->ApplyEffect(Hero, Burn(), Foe);
 				UWoRTurnEffectTracker *Tracker = Hero->FindComponentByClass<UWoRTurnEffectTracker>();
 				if (!TestNotNull(TEXT("Tracker"), Tracker)) return;
-				// The tracker's turns alone (it counts at the end, ends at the start): GAS ends the burn's GE, the
-				// stored copy waits for the effect manager's release.
 				for (int32 Turn = 0; Turn <= READS_TURNS; ++Turn)
 				{
 					Tracker->OnHolderTurnStart();
@@ -173,7 +166,6 @@ void FGASEffectReadsSpec::Define()
 				const int32 Syncs = Mirror->GetSyncCount();
 				TestEqual(TEXT("Same read"), EffectManager->GetTotalStatModifier(Hero, ESkillEffectType::DefenseDebuff), Before);
 				TestEqual(TEXT("Nothing changed: no sync"), Mirror->GetSyncCount(), Syncs);
-				// ForgetEnded changes what the sync reads with no stored change and no event: the next read must sync.
 				Mirror->ForgetEnded(Burn());
 				TestEqual(TEXT("Same read after"), EffectManager->GetTotalStatModifier(Hero, ESkillEffectType::DefenseDebuff), Before);
 				TestTrue(TEXT("The mirror synced"), Mirror->GetSyncCount() > Syncs);

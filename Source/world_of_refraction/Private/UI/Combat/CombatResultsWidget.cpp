@@ -1,4 +1,3 @@
-// CombatResultsWidget.cpp
 
 #include "UI/Combat/CombatResultsWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -122,7 +121,6 @@ void UCombatResultsWidget::ShowResult(const FCombatResult &Result)
     if (UWorld *World = GetWorld())
     {
         ShownAtSeconds = World->GetRealTimeSeconds();
-        // A zero rate would clear the timer instead of arming it — never strand the player.
         constexpr float MinAutoContinueSeconds = 0.5f;
         World->GetTimerManager().SetTimer(AutoContinueTimerHandle, this, &UCombatResultsWidget::Continue,
                                           FMath::Max(AutoContinueSeconds, MinAutoContinueSeconds), /*bLoop=*/false);
@@ -231,11 +229,10 @@ static FAutoConsoleCommandWithWorld GPreviewFightRewardCommand(
         Widget->AddToViewport();
         FCombatResult Result;
         Result.FinalState = ECombatState::Victory;
-        Result.TotalTurns = 7; // made up
+        Result.TotalTurns = 7;
         Result.LocalPartySurvivors = 3;
         Widget->ShowResult(Result);
         Widget->SetDroppedLines({WoRTrialPoolLook::GetDroppedLine(WoRTrialPoolLook::MakeDropExample())});
-        // The preview has no game mode listening to OnContinue: it removes itself when the real screen would continue.
         FTimerHandle RemoveHandle;
         World->GetTimerManager().SetTimer(RemoveHandle, FTimerDelegate::CreateWeakLambda(Widget, [Widget]() { Widget->RemoveFromParent(); }),
                                           Widget->AutoContinueSeconds, /*bLoop=*/false);

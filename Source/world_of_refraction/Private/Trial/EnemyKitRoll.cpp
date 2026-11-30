@@ -1,4 +1,3 @@
-// EnemyKitRoll.cpp
 
 #include "Trial/EnemyKitRoll.h"
 
@@ -31,7 +30,6 @@
 
 namespace
 {
-	/** A pool or always-has item as a wearable piece: a weapon or an adapter, a prebuilt find's piece with its crystal. */
 	bool AsPiece(UObject *Item, FRolledKitPiece &Out)
 	{
 		if (const UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Item))
@@ -40,7 +38,7 @@ namespace
 			{
 				return false;
 			}
-			Out.Crystal = Find->Crystal; // arrives built (D-231)
+			Out.Crystal = Find->Crystal;  // D-231
 			return true;
 		}
 		if (Cast<UWeaponData>(Item) || Cast<URingData>(Item))
@@ -65,7 +63,6 @@ namespace
 		return static_cast<EItemTier>(Roll.RandRange(static_cast<int32>(Range.Min), static_cast<int32>(Range.Max)));
 	}
 
-	/** Step 3: a crystal for an adapter whose socket is empty, inside the element limit and the socket's accepted type. */
 	void RollCrystal(FRolledKitPiece &Piece, const FEnemyKit &Limits, const FEnemyKitRollInput &Input, const FTrialTierRange &Range, FRandomStream &Roll)
 	{
 		if (IsWeapon(Piece) || Piece.Crystal.Type != ECrystalType::None)
@@ -97,7 +94,6 @@ namespace
 		return Entry;
 	}
 
-	/** The tests FCombatLoadout::FillEmptyPicksFromKnown slots with, on this piece's next slot. */
 	bool CanHold(const FRolledKitPiece &Piece, const USkillDataBase &Skill)
 	{
 		if (const UAbilityData *Ability = Cast<UAbilityData>(&Skill))
@@ -152,7 +148,6 @@ FString EnemyKitRoll::MakeEncounterKey(TArray<FName> EncounterIds)
 
 int32 EnemyKitRoll::MakeSeed(int32 RunSeed, const FString &EncounterKey, const UCharacterData *Template, int32 Occurrence)
 {
-	// Text hashes: an FName's or a pointer's hash changes between launches.
 	uint32 Hash = HashCombine(GetTypeHash(RunSeed), FCrc::StrCrc32(*EncounterKey));
 	Hash = HashCombine(Hash, FCrc::StrCrc32(Template ? *Template->GetPathName() : TEXT("")));
 	return static_cast<int32>(HashCombine(Hash, GetTypeHash(Occurrence)));
@@ -166,7 +161,6 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 	FRandomStream Roll(Input.Seed);
 	FRolledEnemyKit Kit;
 
-	// 1. The always-has pieces, at their given tiers.
 	for (const FEnemyKitPiece &Given : Limits.Pieces)
 	{
 		FRolledKitPiece Piece;
@@ -181,7 +175,6 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 		Kit.Pieces.Add(Piece);
 	}
 
-	// 2. More from the pool, inside the limits and the class cap (unset: everything the class can wear).
 	const int32 MostWeapons = EnemyKitRules::GetMostOfKind(Limits, Class, EEnemyKitKind::Weapon);
 	const int32 MostAdapters = EnemyKitRules::GetMostOfKind(Limits, Class, EEnemyKitKind::Adapter);
 	const int32 MostGear = EnemyKitRules::GetMostGear(Limits, Class);
@@ -199,7 +192,7 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 			Candidates.Add(Piece);
 		}
 	}
-	const bool bRangeMeets = Range.Min <= Range.Max; // else nothing from the pool (Q-567)
+	const bool bRangeMeets = Range.Min <= Range.Max;  // Q-567
 	while (bRangeMeets)
 	{
 		const int32 Weapons = CountWeapons(Kit);
@@ -216,19 +209,16 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 		{
 			break;
 		}
-		FRolledKitPiece Piece = Fits[Roll.RandRange(0, Fits.Num() - 1)]; // the same piece may come twice (two Adapter Rings)
+		FRolledKitPiece Piece = Fits[Roll.RandRange(0, Fits.Num() - 1)];
 		Piece.Tier = RollTier(Range, Roll);
 		Kit.Pieces.Add(Piece);
 	}
 
-	// 3. A crystal in each empty adapter.
 	for (FRolledKitPiece &Piece : Kit.Pieces)
 	{
-		RollCrystal(Piece, Limits, Input, bRangeMeets ? Range : Input.ZoneRange, Roll); // an always-has adapter still gets one
+		RollCrystal(Piece, Limits, Input, bRangeMeets ? Range : Input.ZoneRange, Roll);
 	}
 
-	// 4. Skills, piece by piece (B-567c): the always-has ones, then ones the gear can use in a seeded order; each goes
-	//    on the first piece that holds it with room (its slots, lowered by the per-piece limit).
 	TArray<int32> Room;
 	for (const FRolledKitPiece &Piece : Kit.Pieces)
 	{

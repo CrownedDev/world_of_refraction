@@ -1,6 +1,3 @@
-// ActionExecutedRecorder.h
-// Test-only listener for ACombatOrchestrator::OnActionExecuted: a dynamic delegate needs a
-// UFUNCTION target, so specs bind this and read back who did what, and whether it worked.
 
 #pragma once
 

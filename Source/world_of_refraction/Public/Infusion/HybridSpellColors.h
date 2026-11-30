@@ -1,6 +1,3 @@
-// HybridSpellColors.h
-// Color system for Broken Darkness hybrid spell VFX
-// Provides primary (element) and secondary (darkness) colors for Niagara/materials
 
 #pragma once
 
@@ -60,21 +57,14 @@ class WORLD_OF_REFRACTION_API UHybridSpellColors : public UBlueprintFunctionLibr
 	GENERATED_BODY()
 
 public:
-	// ==================== CONSTANTS ====================
 
-	/** Base darkness color for all BD spells */
 	static inline const FLinearColor DarknessBase = FLinearColor(0.05f, 0.05f, 0.05f, 1.0f);
 
-	/** Standard blend amount for normal hybrids */
 	static constexpr float NormalDarknessBlend = 0.4f;
 
-	/** Stronger blend for forbidden elements (more ominous) */
 	static constexpr float ForbiddenDarknessBlend = 0.6f;
 
-	/** Edge glow multiplier for forbidden elements */
 	static constexpr float ForbiddenGlowIntensity = 1.5f;
-
-	// ==================== CORE FUNCTIONS ====================
 
 	/**
 	 * Get complete color data for a hybrid spell
@@ -114,8 +104,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Colors")
 	static bool IsForbiddenElement(ESpellElement Element);
 
-	// ==================== NIAGARA HELPERS ====================
-
 	/**
 	 * Get Niagara-ready color parameters
 	 * Returns colors pre-configured for common Niagara setups
@@ -139,8 +127,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Colors|Niagara")
 	static FLinearColor GetParticleDeathColor(ESpellElement Element);
 
-	// ==================== MATERIAL HELPERS ====================
-
 	/**
 	 * Get material parameter collection values for a hybrid spell
 	 * Can be used to drive material instances
@@ -151,8 +137,6 @@ public:
 								  FLinearColor &OutEmissiveColor,
 								  float &OutDarknessAmount,
 								  float &OutEmissiveIntensity);
-
-	// ==================== SPECIAL CASES ====================
 
 	/**
 	 * Get color for Pure Broken Darkness (no element absorbed)
@@ -165,8 +149,6 @@ public:
 	 */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Colors")
 	static FHybridSpellColorData GetOverloadColors(ESpellElement AbsorbedElement);
-
-	// ==================== UNIFIED INFUSION COLORS ====================
 
 	/**
 	 * Get infusion colors for any character (unified entry point)
@@ -202,9 +184,7 @@ public:
 											   FLinearColor &OutParticleColor,
 											   float &OutGlowIntensity);
 
-	/** Darkness blend for BD weapon infusion (less than spells for visibility) */
 	static constexpr float WeaponDarknessBlend = 0.3f;
 
-	/** Darkness blend for BD ability infusion */
 	static constexpr float AbilityDarknessBlend = 0.35f;
 };

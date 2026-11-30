@@ -1,6 +1,4 @@
-// SaveGearDetailSpec.cpp
-// B-124 (D-059 = B): a saved weapon or ring comes back whole, through the explicit save struct and
-// save bytes: the same asset and GUID, its attached crystal (with its wear), its spells and its rolls.
+// D-059
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -26,7 +24,6 @@ namespace
 	constexpr int32 GEAR_DETAIL_STAT_POOL = 3;
 	constexpr int32 GEAR_DETAIL_STAT_MAX_POOL = 8;
 
-	/** CapturePool, then through save bytes, then RestorePool into a fresh pool. */
 	UPoolSubsystem *GearDetailRoundTrip(FAutomationTestBase &Test, const UPoolSubsystem &Pool, FWoRTestWorld &After)
 	{
 		UWoRSaveGame *Save = NewObject<UWoRSaveGame>();
@@ -72,7 +69,6 @@ void FSaveGearDetailSpec::Define()
 		Entry.AttachedItem.Crystal.Id = GEAR_DETAIL_CRYSTAL;
 		Entry.AttachedItem.Crystal.CurrentDurability = GEAR_DETAIL_WEAR;
 		Entry.AssignedSpells = {Spell};
-		// B-351: a stone in the stone socket, and a skill pick in slot 2 (slot 1 keeps its built-in).
 		UAbilityData *Picked = NewObject<UAbilityData>(GetTransientPackage());
 		Entry.StoneSocket.Kind = EAttachedItemKind::AugmentStone;
 		Entry.StoneSocket.Crystal.Id = GEAR_DETAIL_STONE;
@@ -82,7 +78,7 @@ void FSaveGearDetailSpec::Define()
 		Entry.ResistanceBonus.Fire = GEAR_DETAIL_FIRE_RESIST;
 		Entry.StatPool = GEAR_DETAIL_STAT_POOL;
 		Entry.StatMaxPool = GEAR_DETAIL_STAT_MAX_POOL;
-		Entry.bPrebuilt = true; // D-231 (B-532), its crystal left fixed
+		Entry.bPrebuilt = true;  // D-231
 		Pool->AddWeaponToPool(Entry);
 
 		const UPoolSubsystem *Restored = GearDetailRoundTrip(*this, *Pool, After);
@@ -187,4 +183,4 @@ void FSaveGearDetailSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

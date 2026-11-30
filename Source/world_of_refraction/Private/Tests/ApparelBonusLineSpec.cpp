@@ -1,7 +1,4 @@
-// ApparelBonusLineSpec.cpp
-// B-475 (D-208): an apparel piece rolls one bonus line when it is first owned: a sub-stat (never Turn Speed) or +5% to
-// one pillar. Two drops of one apparel can roll different lines; a piece keeps its line (the same id rolls the same
-// line, a loaded piece is not re-rolled); the line adds to the piece's stat lines and is named for the screens.
+// D-208
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +17,6 @@
 
 namespace
 {
-	/** Enough rolls that every outcome shows up (14 outcomes). */
 	constexpr int32 APPAREL_BONUS_TEST_ROLLS = 256;
 	constexpr int32 APPAREL_BONUS_TEST_SEED = 4752;
 	constexpr int32 APPAREL_BONUS_TEST_DROPS = 16;
@@ -148,4 +144,4 @@ void FApparelBonusLineSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

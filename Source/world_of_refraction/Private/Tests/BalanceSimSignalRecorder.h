@@ -1,7 +1,3 @@
-// BalanceSimSignalRecorder.h
-// Test-only listener for the B-291 headless seams: impact frames (UActionExecutor::OnImpactFrame), new rounds
-// (UTurnManager::OnRoundAdded) and status breaks (UStatusBuildupManager::OnStatusTriggered). Dynamic delegates need a
-// UFUNCTION target, so specs bind this. The balance simulator's recorder (B-292) grows from it.
 
 #pragma once
 

@@ -1,10 +1,4 @@
-// InfusionLookData.h
-// B-626c (Crown, 2026-11-25: "make infusion data assets we can use for cosmetics and they should be defaults behind the
-// scenes ... for now we will have them as items"). One look of one element in its three places (D-277): the weapon
-// (a weapon crystal), the body (Innate, Evolution) and the hand (an adapter, the Resonator's palm). Each place has its
-// effect, the user parameters it plays with, its Level 2 rule and its colours from the effect palette
-// (docs/Design/InfusionVisualDefaults.md). The defaults set (UImpactVisualDefaults::DefaultInfusionLooks) is what every
-// character shows; an owned look picked for a character replaces it, place by place (an empty place keeps the default).
+// D-277
 
 #pragma once
 
@@ -20,15 +14,11 @@ class UNiagaraSystem;
 
 namespace InfusionLookDefaults
 {
-	/** The body's Level 2 rule (Crown): the same effect, bigger and faster. */
 	constexpr float BODY_LEVEL_TWO_SCALE = 1.6f;
 	constexpr float BODY_LEVEL_TWO_SPEED = 1.5f;
-	/** The hand is the body version at hand size (Crown: body x0.2). */
 	constexpr float HAND_SCALE_OF_BODY = 0.2f;
-	/** The user parameters the Level 2 rule scales. */
 	inline const FName SCALE_ALL_PARAM(TEXT("Scale_All"));
 	inline const FString VELOCITY_PARAM_PREFIX(TEXT("Velocity_"));
-	/** The SoftTofu tint (EffectTint), set to the core when a place lists no colours. */
 	inline const FName TINT_PARAM(TEXT("Color_"));
 }
 
@@ -87,7 +77,6 @@ struct WORLD_OF_REFRACTION_API FInfusionLookPlace
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	TArray<FInfusionLookColour> Colours;
 
-	/** Not authored here: GetPlace copies the look asset's TintParameter in. */
 	FName TintParameter = InfusionLookDefaults::TINT_PARAM;
 
 	/** From the place (the weapon, the hand bone, the body's feet). */
@@ -100,26 +89,19 @@ struct WORLD_OF_REFRACTION_API FInfusionLookPlace
 
 	bool IsSet() const { return !Effect.IsNull(); }
 
-	/** The effect for Level (LevelTwoEffect at 2 when set). */
 	TSoftObjectPtr<UNiagaraSystem> GetEffect(int32 Level) const;
 };
 
 namespace InfusionLook
 {
-	/** A look's pick key: the element's name, or Ice for Water's Ice. */
 	WORLD_OF_REFRACTION_API FName GetLookKey(ESpellElement Element, bool bIce);
 
-	/** The user parameters Place sets at Level: FloatParams, then at Level 2 its own values, Scale_All times
-	 *  LevelTwoScale and every Velocity_* (listed, or one of EffectDefaults) times LevelTwoSpeed. */
 	WORLD_OF_REFRACTION_API TMap<FName, float> ComputeFloatParams(const FInfusionLookPlace &Place, const TMap<FName, float> &EffectDefaults, int32 Level);
 
-	/** The colour parameters Place sets for Element: its Colours from the palette, or Color_ at the core. */
 	WORLD_OF_REFRACTION_API TArray<TPair<FName, FLinearColor>> ComputeColours(const FInfusionLookPlace &Place, ESpellElement Element, bool bIce);
 
-	/** System's float user parameters and their values, without "User.". */
 	WORLD_OF_REFRACTION_API TMap<FName, float> GetEffectFloatDefaults(const UNiagaraSystem *System);
 
-	/** Plays Place on Component at Level: the level's effect (swapped in if it changed), its parameters and colours. */
 	WORLD_OF_REFRACTION_API void ApplyPlace(UNiagaraComponent &Component, const FInfusionLookPlace &Place, ESpellElement Element, bool bIce, int32 Level);
 }
 
@@ -140,8 +122,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	bool bIce = false;
 
-	/** D-279: the one place a cosmetic look unlocks (Weapon Glow, Ring Flame = the hand, Body Aura). None: every place,
-	 *  as the defaults are (their places are filled in all three). */
+	/** The one place a cosmetic look unlocks (Weapon Glow, Ring Flame = the hand, Body Aura). None: every place, as the defaults are (their places are filled in all three). (D-279) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	EInfusionLookKind Place = EInfusionLookKind::None;
 
@@ -171,14 +152,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	FName TintParameter = InfusionLookDefaults::TINT_PARAM;
 
-	/** Kind's place: Weapon, Ring (the hand) or Aura (the body); the hand built from the body when it has none. An
-	 *  unset place (IsSet false) falls back to the default look. */
 	FInfusionLookPlace GetPlace(EInfusionLookKind Kind) const;
 
-	/** The pick key: the element's name, or Ice. */
 	FName GetLookKey() const { return InfusionLook::GetLookKey(Element, bIce); }
 
-	/** D-279: this look can be worn in Kind's place (Place None covers all three). */
+	// D-279
 	bool CoversPlace(EInfusionLookKind Kind) const { return Kind != EInfusionLookKind::None && (Place == EInfusionLookKind::None || Place == Kind); }
 
 	FString GetLookString() const;

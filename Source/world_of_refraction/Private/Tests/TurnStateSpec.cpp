@@ -1,7 +1,3 @@
-// TurnStateSpec.cpp
-// B-228: the GameState's turn state mirrors UTurnManager on the server: the current actor, the upcoming order, each
-// combatant's team; it follows a turn advance and clears at combat end. (Replication to a client is the 2-player
-// PIE check, docs/PIE/B-228.md.)
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -13,7 +9,6 @@
 
 namespace
 {
-	/** UTurnManager's sides: the local party and the opposing party. */
 	constexpr int32 TURN_STATE_TEST_LOCAL_TEAM = 0;
 	constexpr int32 TURN_STATE_TEST_OPPOSING_TEAM = 1;
 }
@@ -55,7 +50,6 @@ void FTurnStateSpec::Define()
 		{
 			return;
 		}
-		// The component bound at BeginPlay (AddComponent on a live actor); unbind so this binds after the fight starts.
 		TurnState->UnbindFromTurnManager();
 		TurnManager->InitializeCombat({Hero}, {Foe});
 		TurnState->BindToTurnManager();
@@ -113,4 +107,4 @@ void FTurnStateSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

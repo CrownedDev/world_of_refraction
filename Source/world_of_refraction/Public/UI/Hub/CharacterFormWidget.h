@@ -1,10 +1,4 @@
-// CharacterFormWidget.h
-// PLACEHOLDER UI (B-279b): the skins screen (Design/CharacterForms.md §1). Steps through every
-// character form with its meter; an unlocked one shows its full loadout (the reveal) and can be
-// worn. Manny / Quinn pick the base body. Plain buttons built in C++, opened by `wor.UI.Forms`.
-// Replaced by the CommonUI screen (D-024).
-//
-// Built once in RebuildWidget; the page logic only writes Title / Body, so it runs unbuilt too.
+// D-024
 
 #pragma once
 
@@ -22,18 +16,14 @@ class WORLD_OF_REFRACTION_API UCharacterFormWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Add one to PC's viewport (UI-only input, cursor on); the open one when PC already has it open. */
 	static UCharacterFormWidget *Open(APlayerController *PC);
 
-	/** Select the next known form and show it. False when no form is known. */
 	bool SelectNextForm();
 
-	/** Wear the selected form (null selection: take the skin off). The refusal shows on the page. */
 	EFormSwitchRefusal WearSelected();
 	EFormSwitchRefusal TakeOffSkin();
 	bool PickBaseForm(EPlayerBaseForm Base);
 
-	/** Redraw the selected form's page. */
 	void ShowPage();
 
 	UCharacterFormData *GetSelectedForm() const { return Selected; }

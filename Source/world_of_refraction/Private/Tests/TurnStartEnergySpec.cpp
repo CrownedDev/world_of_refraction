@@ -1,7 +1,4 @@
-// TurnStartEnergySpec.cpp
-// B-173 (D-089, changed 2026-11-09): at the start of each of the holder's turns it gains a share of Max EP (at
-// least the minimum), through ServerGainEnergy's gates: Broken Darkness and a dead holder gain none, and EP never
-// passes Max EP. No other base rule gives EP (basic attacks and Perfect Guards give it only through gear effects).
+// D-089
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,7 +14,6 @@ namespace
 {
 	constexpr int32 ENERGY_TEST_MAX_EP = 50;
 	constexpr int32 ENERGY_TEST_START_EP = 10;
-	/** Small enough that the share rounds below the minimum. */
 	constexpr int32 ENERGY_TEST_SMALL_MAX_EP = 4;
 }
 
@@ -122,4 +118,4 @@ void FTurnStartEnergySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

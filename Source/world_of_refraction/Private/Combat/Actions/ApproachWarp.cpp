@@ -1,4 +1,3 @@
-// ApproachWarp.cpp
 
 #include "Combat/Actions/ApproachWarp.h"
 
@@ -22,7 +21,6 @@ FString FApproachBurst::ToString() const
 
 namespace
 {
-	// Crown's B-424 PIE: 0.45 s is a starting character's dash; the clip's own 0.24 s is max speed (speed-stat scaling: IDEA row).
 	constexpr float DEFAULT_APPROACH_BURST_SECONDS = 0.45f;
 
 	TAutoConsoleVariable<float> CVarApproachBurstSeconds(
@@ -83,7 +81,6 @@ namespace ApproachWarp
 			const float Start = Event.GetTriggerTime();
 			const float End = Event.GetEndTriggerTime();
 			const float Before = static_cast<float>(UMotionWarpingUtilities::ExtractRootMotionFromAnimation(Montage, 0.0f, Start).GetTranslation().Size2D());
-			// The warp only stops short by the travel after its window when the notify says so (UE's own option).
 			const float After = Warp->bSubtractRemainingRootMotion
 									? static_cast<float>(UMotionWarpingUtilities::ExtractRootMotionFromAnimation(Montage, End, Montage->GetPlayLength()).GetTranslation().Size2D())
 									: 0.0f;

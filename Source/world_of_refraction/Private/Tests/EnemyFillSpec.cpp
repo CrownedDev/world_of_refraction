@@ -1,7 +1,4 @@
-// EnemyFillSpec.cpp
-// Q-518 (B-518): gear has no built-ins (D-224), so until stage 5 an enemy's piece with no picks fills from the
-// enemy's known skills, in order, up to its slot count: a weapon with the abilities it can hold, a ring with a spell
-// source with the spells of its element that aren't innate. A piece that has picks keeps them.
+// Q-518, D-224
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +13,7 @@
 
 namespace
 {
-	constexpr int32 ENEMY_FILL_C_SLOTS = 4; // CL-20: a C weapon's tier slots
+	constexpr int32 ENEMY_FILL_C_SLOTS = 4;  // CL-20
 	constexpr int32 ENEMY_FILL_KNOWN = 6;
 	constexpr int32 ENEMY_FILL_DURABILITY = 5;
 	const FCrystalId ENEMY_FILL_GEM(ECrystalType::Garnet, EItemTier::E_Tier);

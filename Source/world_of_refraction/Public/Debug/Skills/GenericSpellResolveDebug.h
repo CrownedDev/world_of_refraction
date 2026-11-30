@@ -9,14 +9,7 @@
 class AActor;
 class USpellData;
 
-/**
- * Debug utilities for the GenericSpellInherit resolve-at-cast feature.
- *
- * Inspects the full resolve chain for a Generic (polymorphic) spell:
- *   authored element -> resolved source/pool element -> display name -> colour,
- * plus the Broken Darkness Model-B active-pool rotation. Additive — touches no
- * existing system. Call the statics from a debug Blueprint / widget.
- */
+/** Debug utilities for the GenericSpellInherit resolve-at-cast feature. */
 UCLASS()
 class WORLD_OF_REFRACTION_API UGenericSpellResolveDebug : public UBlueprintFunctionLibrary
 {
@@ -32,10 +25,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "GenericSpell Debug")
     static FString GetResolveString(AActor *Caster, USpellData *Spell);
 
-    /** Dump the Broken Darkness Model-B pool state for Caster: the single active
-     *  pool (GetActivePool) and each pool (Darkness/InnateSpells + every
-     *  BDSpellPools entry) with spell count and an ACTIVE/dormant marker, so the
-     *  rotation is inspectable. Null-guards the caster; prints "not BD" otherwise. */
+    /** Dump the Broken Darkness Model-B pool state for Caster: the single active pool (GetActivePool) and each pool (Darkness/InnateSpells + every BDSpellPools entry) with spell count and an ACTIVE/dormant marker, so the rotation is inspectable. */
     UFUNCTION(BlueprintCallable, Category = "GenericSpell Debug")
     static void PrintBDPools(AActor *Caster, float Duration = 15.0f);
 };

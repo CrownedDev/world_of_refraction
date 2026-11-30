@@ -1,6 +1,3 @@
-// DamageMathDebug.h
-// Inspection for the damage maths core (B-219, DamageMath.h): what UDamageCalculator gathers from
-// two actors and what WoRDamageMath::Compute makes of it, crit off so no battle-random draw is used.
 
 #pragma once
 

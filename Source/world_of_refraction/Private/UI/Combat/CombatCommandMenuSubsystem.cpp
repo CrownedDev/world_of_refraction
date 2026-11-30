@@ -1,5 +1,3 @@
-// CombatCommandMenuSubsystem.cpp
-// World of Refraction - Combat UI
 
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
 #include "Player/TurnStateComponent.h"
@@ -43,8 +41,6 @@
 
 namespace
 {
-    // B-228: teams from the GameState's replicated turn state (every player sees them), else the server-only
-    // TurnManager (standalone, headless).
     int32 TeamOf(const UTurnStateComponent *TurnState, UTurnManager *TM, AActor *Actor)
     {
         return TurnState ? TurnState->GetActorTeam(Actor) : (TM ? TM->GetActorTeam(Actor) : INDEX_NONE);
@@ -55,17 +51,13 @@ namespace
         return TurnState ? TurnState->GetTeamMembers(Team) : (TM ? TM->GetTeamMembers(Team) : TArray<AActor *>());
     }
 
-    /** EPieMenuCategory::MoveRow's DataIndex: which way the step goes. */
     constexpr int32 MOVE_ROW_BACK_INDEX = 0;
     constexpr int32 MOVE_ROW_FORWARD_INDEX = 1;
-    /** B-588: the Position button's DataIndex (it opens the picker); the picker's rows carry their row's index. */
     constexpr int32 POSITION_OPEN_INDEX = INDEX_NONE;
-    /** B-588: the picker's rows, top to bottom. */
     constexpr ECombatRow POSITION_PICKER_ROWS[] = {ECombatRow::Front, ECombatRow::Middle, ECombatRow::Back};
 
     bool ResolveImmuneFlag(UObject *ActionData, AActor *Actor)
     {
-        // Equipment-level immunity (active weapon / active ring on the wielder)
         bool bEquipmentImmune = false;
         if (Actor)
         {
@@ -82,7 +74,7 @@ namespace
             }
         }
 
-        // Action-level immunity — single cast to base is sufficient. B-620 (D-275): a weapon buff or debuff takes no infusion either.
+        // D-275
         if (const USkillDataBase *Skill = Cast<USkillDataBase>(ActionData))
         {
             return bEquipmentImmune || Skill->bImmuneToInfusion || SupportSkillRules::IsWeaponBuffOrDebuff(Skill);
@@ -91,8 +83,6 @@ namespace
         return bEquipmentImmune;
     }
 }
-
-// ==================== LIFECYCLE ====================
 
 void UCombatCommandMenuSubsystem::Initialize(FSubsystemCollectionBase &Collection)
 {
@@ -108,11 +98,8 @@ void UCombatCommandMenuSubsystem::Deinitialize()
     UE_LOG(LogTemp, Log, TEXT("[CombatCommandMenu] Deinitialized"));
 }
 
-// ==================== COMBAT REGISTRATION ====================
-
 void UCombatCommandMenuSubsystem::SetCombatOrchestrator(ACombatOrchestrator *Orchestrator)
 {
-    // Defensive: clear any prior binding first
     ClearCombatOrchestrator();
 
     if (!Orchestrator)
@@ -144,7 +131,6 @@ void UCombatCommandMenuSubsystem::ClearCombatOrchestrator()
         Close();
     }
 
-    // Nothing half-picked in this fight carries into the next one (B-030).
     ActiveSubmenuType = EPieMenuCategory::None;
     PendingActionCategory = EPieMenuCategory::None;
     PendingActionID.Empty();
@@ -157,8 +143,8 @@ void UCombatCommandMenuSubsystem::ClearCombatOrchestrator()
     ResolvedTargetCount = PendingTargetCount;
     DepthBeforeTargetSelection = ECombatMenuDepth::Main;
     CurrentCapabilities = FCombatCapabilities();
-    LastAttackTargets.Reset(); // B-582: remembered for one fight
-    StickyInfusions.Reset();   // B-613: so is each fighter's infusion
+    LastAttackTargets.Reset();
+    StickyInfusions.Reset();
     bStickyInfusionDropped = false;
 
     UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Combat orchestrator cleared"));
@@ -178,11 +164,8 @@ void UCombatCommandMenuSubsystem::HandlePlayerActionRequested(AActor *Actor)
         return;
     }
 
-    // AI actors handle their own decisions; we only show the menu for player-controlled actors. B-232b: and only on the
-    // machine whose player commands this member (a client's member opens on that client, UTurnStateComponent).
     const URunStateComponent *Run = URunStateComponent::Find(this);
     const UWorld *World = GetWorld();
-    // Review fix: only a roster member follows the seat rule; off the roster (a test actor, a guest) the host opens it.
     const bool bOnRoster = Run && Run->FindRosterEntry(Actor);
     const bool bCommandedHere = bOnRoster && World && Run->IsCommandedBy(Actor, World->GetFirstPlayerController());
     if (!CommandMenuRules::OpensHere(Orchestrator->IsActorAIControlled(Actor), bOnRoster, bCommandedHere))
@@ -196,18 +179,15 @@ void UCombatCommandMenuSubsystem::HandlePlayerActionRequested(AActor *Actor)
 
 void UCombatCommandMenuSubsystem::HandleActionExecuted(AActor *Actor, const FActionResult &Result)
 {
-    // Action complete - close the menu so it can be re-opened on the next player turn.
     if (bIsOpen)
     {
         Close();
     }
 }
 
-// ==================== BLUEPRINT API ====================
-
 void UCombatCommandMenuSubsystem::OpenForActor(AActor *Actor)
 {
-    ON_SCOPE_EXIT { BroadcastMenuDepthIfChanged(); RefreshTargetHighlight(); }; // B-399, B-400
+    ON_SCOPE_EXIT { BroadcastMenuDepthIfChanged(); RefreshTargetHighlight(); };
     if (!Actor)
     {
         UE_LOG(LogTemp, Warning, TEXT("[CombatCommandMenu] OpenForActor: null actor"));
@@ -232,11 +212,8 @@ void UCombatCommandMenuSubsystem::OpenForActor(AActor *Actor)
         return;
     }
 
-    // Build capabilities - single LC query for entire turn
     RebuildCapabilities();
 
-    // Live refresh: a BD's castable spell pool changes when it absorbs a new
-    // element — bind OnAlignmentChanged so an open menu can rebuild.
     BindBDAbsorptionDelegate();
 
     CurrentDepth = ECombatMenuDepth::Main;
@@ -251,10 +228,9 @@ void UCombatCommandMenuSubsystem::OpenForActor(AActor *Actor)
 
 void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &ButtonData)
 {
-    NoteTurnActivity(); // B-453e: the player is choosing
-    // B-399: a sub-menu or a picker opened. B-400: then the picker's highlight (first target on open, none on close).
+    NoteTurnActivity();
     ON_SCOPE_EXIT { BroadcastMenuDepthIfChanged(); RefreshTargetHighlight(); };
-    // A greyed button (D-083 broken source, empty pool) does nothing, whichever widget sent it.
+    // D-083
     if (!bIsOpen || !ButtonData.bEnabled)
     {
         return;
@@ -266,7 +242,6 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
 
     switch (ButtonData.Category)
     {
-        // === IMMEDIATE ACTIONS ===
     case EPieMenuCategory::Attack:
     {
         USkillDataBase *Attack = Cast<USkillDataBase>(ButtonData.DataReference);
@@ -307,9 +282,8 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
         ETargetType TT = Item ? Item->GetItemTargetType() : ETargetType::Anyone;
         if (BuildActionFromButton(ButtonData).ItemData.Type == ECrystalType::ActionStone)
         {
-            TT = ETargetType::Self; // B-645 (D-282): Second Wind is always on its user
+            TT = ETargetType::Self;  // D-282
         }
-        // Items target a single recipient by default (no per-item count axis yet).
         OpenTargetSelection(EPieMenuCategory::Item, ButtonData, TT, ETargetCount::Single);
         break;
     }
@@ -318,12 +292,10 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
     {
         if (ButtonData.Targets.Num() > 0)
         {
-            // Group target — labelled confirm button carries the full array
             ConfirmActionWithTargets(ButtonData.Targets);
         }
         else
         {
-            // Per-actor pick — existing single-target path
             AActor *Selected = Cast<AActor>(ButtonData.DataReference);
             ConfirmActionWithTarget(Selected);
         }
@@ -332,9 +304,6 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
 
     case EPieMenuCategory::TargetCategory:
     {
-        // Allies / Enemies side picked — narrow to that team and show the
-        // per-actor picker. The narrowed type is carried in DataIndex; the
-        // narrowed pick is always a single recipient.
         ResolvedTargetType = static_cast<ETargetType>(ButtonData.DataIndex);
         ResolvedTargetCount = ETargetCount::Single;
         const TArray<AActor *> Targets = ResolveTargets(ResolvedTargetType);
@@ -367,29 +336,28 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
 
     case EPieMenuCategory::School:
     {
-        // Build spell grid for selected school
         const TArray<USpellData *> &Spells =
             CurrentCapabilities.GetSpellsForCategory(ActiveSubmenuSource);
         TArray<FPieMenuButtonData> SpellButtons =
             BuildSpellButtons(Spells, ButtonData.School);
-        ActiveSubmenuType = EPieMenuCategory::School; // B-436g: Back steps to the schools
+        ActiveSubmenuType = EPieMenuCategory::School;
         OnCommandMenuReady.Broadcast(SpellButtons);
         break;
     }
 
     case EPieMenuCategory::Flee:
-        // No target; the fight ends on the next tick (D-091).
+        // D-091
         SubmitConfirmedAction(ButtonData);
         break;
 
     case EPieMenuCategory::HandToAI:
     {
-        // Close first: the AI takes this same turn as soon as the switch lands (D-026).
+        // D-026
         AActor *Member = CurrentActor.Get();
         ACombatOrchestrator *Orchestrator = CurrentOrchestrator.Get();
         if (SendFreeCommandToServer(ECombatFreeCommand::HandToAI))
         {
-            Close(); // B-232c: the server hands the member over
+            Close();
             break;
         }
         Close();
@@ -401,8 +369,7 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
     }
 
     case EPieMenuCategory::MoveRow:
-        // B-588 (D-263): Position opens the picker; a picked row moves there. Free, like a weapon switch: the turn goes
-        // on (D-096).
+        // D-263, D-096
         if (ButtonData.DataIndex == POSITION_OPEN_INDEX)
         {
             OpenPositionPicker();
@@ -414,19 +381,13 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
         break;
 
     case EPieMenuCategory::Defend:
-        // No target to pick: Defend applies to the actor itself. No Close() here: Defend
-        // executes synchronously, so HandleActionExecuted has already closed this menu and
-        // the next player's turn may have reopened it by the time Submit returns.
         SubmitConfirmedAction(ButtonData);
         break;
 
     case EPieMenuCategory::EndTurn:
-        // B-170e: the same path as any pick (a co-op client's goes to the server, B-229); the orchestrator ends the
-        // turn at once (EndTurnByChoice), and SubmitConfirmedAction closes the menu once the turn has moved on.
         SubmitConfirmedAction(ButtonData);
         break;
 
-    // === SWITCH ACTIONS ===
     case EPieMenuCategory::SwitchWeapon:
         ExecuteSwitchWeapon();
         break;
@@ -439,7 +400,7 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
     {
         if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent())
         {
-            // B-644: the next element, not the next source: two sources of one element are one chip (ED-51).
+            // ED-51
             constexpr int32 NEXT_ELEMENT = 1;
             const TArray<TArray<int32>> Groups = GetInfusionElementGroups();
             const int32 Next = CommandMenuRules::CycleIndex(FindInfusionElementGroup(Groups, VFX->GetCurrentSourceIndex()), NEXT_ELEMENT, Groups.Num());
@@ -449,15 +410,13 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
             }
             else
             {
-                VFX->CycleToNextSource(); // an empty cache: it fills it
+                VFX->CycleToNextSource();
             }
             if (PendingInfusionLevel > 0)
             {
                 VFX->ActivateCurrentSource();
             }
         }
-        // Re-broadcast picker with updated label — preserve original shape
-        // (group confirm vs per-actor) via RebuildCurrentPicker.
         if (CurrentDepth == ECombatMenuDepth::TargetSelection)
         {
             OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
@@ -471,8 +430,6 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
         {
             SetPendingInfusionLevel((PendingInfusionLevel + 1) % (InfusionConstants::MAX_INFUSION_LEVEL + 1));
         }
-        // Re-broadcast picker with updated label — preserve original shape
-        // (group confirm vs per-actor) via RebuildCurrentPicker.
         if (CurrentDepth == ECombatMenuDepth::TargetSelection)
         {
             OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
@@ -480,9 +437,8 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
         break;
     }
 
-    // === B-592 (D-268): THE TARGET PANEL'S LINES ===
+    // D-268
     case EPieMenuCategory::TargetPanelWeapon:
-        // X opens the weapon line; X again switches to the next weapon (the line stays open).
         if (OpenTargetPanelLine == ETargetPanelLine::Weapon)
         {
             ExecuteSwitchWeapon();
@@ -493,12 +449,10 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
         break;
 
     case EPieMenuCategory::TargetPanelInfusion:
-        // Y opens the infusion lines (closing the weapon line); Y again closes them, back to the small panel.
         OpenTargetPanelLine = OpenTargetPanelLine == ETargetPanelLine::Infusion ? ETargetPanelLine::None : ETargetPanelLine::Infusion;
         OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
         break;
 
-    // === NAVIGATION ===
     case EPieMenuCategory::Back:
         HandleBack();
         break;
@@ -512,8 +466,8 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
 
 void UCombatCommandMenuSubsystem::HandleBack()
 {
-    NoteTurnActivity(); // B-453e
-    ON_SCOPE_EXIT { BroadcastMenuDepthIfChanged(); RefreshTargetHighlight(); }; // B-399: cancel steps back; B-400
+    NoteTurnActivity();
+    ON_SCOPE_EXIT { BroadcastMenuDepthIfChanged(); RefreshTargetHighlight(); };
     if (!bIsOpen)
     {
         return;
@@ -524,33 +478,28 @@ void UCombatCommandMenuSubsystem::HandleBack()
     case ECombatMenuDepth::TargetSelection:
         if (OpenTargetPanelLine != ETargetPanelLine::None)
         {
-            // B-592 (D-268): Back closes the panel's open line first, back to the small panel.
+            // D-268
             OpenTargetPanelLine = ETargetPanelLine::None;
             OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
         }
-        else if (ResolvedTargetType != PendingTargetType && !UCombatHUD::WantsNewHUD()) // B-436d: the new HUD has no category step
+        else if (ResolvedTargetType != PendingTargetType && !UCombatHUD::WantsNewHUD())
         {
-            // Entered the per-actor list via the Allies/Enemies category step —
-            // Back steps out to that category view; the pending action stays alive.
             ResolvedTargetType = PendingTargetType;
             CurrentDepth = ECombatMenuDepth::TargetCategory;
             OnCommandMenuReady.Broadcast(BuildTargetCategoryButtons());
         }
         else
         {
-            // Flat single-team / group picker — Back exits to the action menu.
             ExitTargetSelectionToActionMenu();
         }
         break;
 
     case ECombatMenuDepth::TargetCategory:
-        // Back from the category step — exit to the action menu.
         ExitTargetSelectionToActionMenu();
         break;
 
     case ECombatMenuDepth::Submenu:
     {
-        // B-436g: one step at a time: a school's spells to the schools, a kind to the kinds when there are several.
         if (ActiveSubmenuType == EPieMenuCategory::School)
         {
             OpenSpellSubmenu(ActiveSubmenuSource);
@@ -566,7 +515,7 @@ void UCombatCommandMenuSubsystem::HandleBack()
         }
         CurrentDepth = ECombatMenuDepth::Main;
         ActiveSubmenuSource = EPieMenuCategory::None;
-        ActiveSubmenuType = EPieMenuCategory::None; // NEW
+        ActiveSubmenuType = EPieMenuCategory::None;
         OnCommandMenuReady.Broadcast(BuildMainMenuButtons());
         break;
     }
@@ -585,7 +534,7 @@ void UCombatCommandMenuSubsystem::Close()
     bIsOpen = false;
     CurrentDepth = ECombatMenuDepth::Closed;
     ActiveSubmenuSource = EPieMenuCategory::None;
-    RefreshTargetHighlight(); // B-400: the highlight clears while CurrentActor still names whose menu it was
+    RefreshTargetHighlight();
     UnbindBDAbsorptionDelegate();
     CurrentActor.Reset();
     OnCommandMenuClosed.Broadcast();
@@ -597,23 +546,20 @@ void UCombatCommandMenuSubsystem::BroadcastMenuDepthIfChanged()
 {
     if (!bIsOpen)
     {
-        return; // closed for the action: the camera holds until the next open says where it is
+        return;
     }
     const int32 Depth = CommandMenuRules::CameraDepthFor(CurrentDepth, DepthBeforeTargetSelection);
     if (Depth == BroadcastMenuDepth)
     {
-        return; // a redraw, an infusion step or a target cycle: the camera holds (study R3)
+        return;
     }
     BroadcastMenuDepth = Depth;
     UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Menu depth %d for %s"), Depth, *GetNameSafe(CurrentActor.Get()));
     OnMenuDepthChanged.Broadcast(CurrentActor.Get(), Depth);
 }
 
-// ==================== TARGET HIGHLIGHT (B-400) ====================
-
 bool UCombatCommandMenuSubsystem::IsSingleTargetPickerOpen() const
 {
-    // The per-actor picker (RebuildCurrentPicker's BuildTargetButtons branch); Self and All confirm a group.
     return bIsOpen && CurrentDepth == ECombatMenuDepth::TargetSelection && ResolvedTargetType != ETargetType::Self &&
            ResolvedTargetCount != ETargetCount::All;
 }
@@ -637,8 +583,7 @@ void UCombatCommandMenuSubsystem::RefreshTargetHighlight()
     AActor *Keep = HighlightedTarget.Get();
     if (!Keep || IndexOfHighlightTarget(Keep) == INDEX_NONE)
     {
-        // B-582 (D-266): the Attack picker opens on this fighter's last attack target while it's offered (alive);
-        // otherwise the first target, as before.
+        // D-266
         AActor *Last = PendingActionCategory == EPieMenuCategory::Attack ? GetLastAttackTarget(CurrentActor.Get()) : nullptr;
         Keep = IndexOfHighlightTarget(Last) != INDEX_NONE ? Last : (HighlightTargets.IsEmpty() ? nullptr : HighlightTargets[0].Get());
     }
@@ -660,7 +605,7 @@ bool UCombatCommandMenuSubsystem::ConfirmHighlightedTarget()
     {
         return false;
     }
-    const FPieMenuButtonData Pressed = *Row; // HandleSelection rebuilds the menu
+    const FPieMenuButtonData Pressed = *Row;
     HandleSelection(Pressed);
     return true;
 }
@@ -677,7 +622,7 @@ bool UCombatCommandMenuSubsystem::FlipTargetSide()
     {
         return false;
     }
-    NoteTurnActivity(); // B-453e
+    NoteTurnActivity();
     const bool bOnEnemies = ResolvedTargetType == ETargetType::Enemy;
     const ETargetType Other = bOnEnemies ? ETargetType::Ally : ETargetType::Enemy;
     const ETargetType Flipped = CommandMenuRules::FlippedAnyoneSide(ResolvedTargetType, !ResolveTargets(Other).IsEmpty());
@@ -689,7 +634,7 @@ bool UCombatCommandMenuSubsystem::FlipTargetSide()
     UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Target side flipped to %s for %s"), bOnEnemies ? TEXT("allies") : TEXT("enemies"),
            *GetNameSafe(CurrentActor.Get()));
     OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
-    RefreshTargetHighlight(); // the old side's highlight isn't offered now: the new side's first (or the last attack target)
+    RefreshTargetHighlight();
     return true;
 }
 
@@ -717,7 +662,7 @@ void UCombatCommandMenuSubsystem::ApplyStickyInfusion(UInfusionVFXComponent &VFX
     {
         if (Sources[Index] == Sticky->Source && VFX.IsSourceIce(Index) == Sticky->bIce)
         {
-            VFX.SetSourceIndex(Index); // the remembered element where this action offers it; else its own
+            VFX.SetSourceIndex(Index);
             break;
         }
     }
@@ -727,11 +672,10 @@ void UCombatCommandMenuSubsystem::ApplyStickyInfusion(UInfusionVFXComponent &VFX
     const UCharacterDataComponent *CDC = CurrentActor->FindComponentByClass<UCharacterDataComponent>();
     FPieMenuButtonData Pending;
     Pending.Category = EPieMenuCategory::Target;
-    // B-625: the spendable EP (a Silenced seal off), as the target step's greying and ValidateAction read it.
     if (Exec && CDC && Exec->PreviewActionCost(CurrentActor.Get(), BuildActionFromButton(Pending)).EP > Exec->GetSpendableEP(CurrentActor.Get()))
     {
         SetPendingInfusionLevel(0);
-        bStickyInfusionDropped = true; // still on for the next action
+        bStickyInfusionDropped = true;
         UE_LOG(LogTemp, Log, TEXT("[CombatCommandMenu] %s: infusion Lv %d off for %s, not enough EP (B-613)"),
                *CurrentActor->GetName(), Sticky->Level, *PendingActionID);
     }
@@ -742,19 +686,18 @@ void UCombatCommandMenuSubsystem::RememberStickyInfusion()
     const UInfusionVFXComponent *VFX = GetInfusionVFXComponent();
     if (!VFX || !CurrentActor.IsValid() || !CanInfusePendingAction() || VFX->IsImmuneToInfusion())
     {
-        return; // an item, a stunned fighter or an immune action leaves it as it was
+        return;
     }
     if (PendingInfusionLevel <= 0)
     {
         if (!bStickyInfusionDropped)
         {
-            StickyInfusions.Remove(CurrentActor.Get()); // confirmed at no infusion: turned off
+            StickyInfusions.Remove(CurrentActor.Get());
         }
         return;
     }
     FStickyInfusion &Sticky = StickyInfusions.FindOrAdd(CurrentActor.Get());
     Sticky.Level = PendingInfusionLevel;
-    // An origin-bound spell's one element is not a choice: the element picked last stays.
     const TArray<EInfusionSourceOption> &Sources = VFX->GetCachedSources();
     const int32 Index = VFX->GetCurrentSourceIndex();
     if (CanChooseInfusionElement() && Sources.IsValidIndex(Index))
@@ -769,7 +712,7 @@ void UCombatCommandMenuSubsystem::SetHighlightedTarget(AActor *Target)
 {
     if (HighlightedTarget.Get() == Target)
     {
-        return; // a redraw (an infusion step) or a hover on the target already highlighted
+        return;
     }
     HighlightedTarget = Target;
     UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Highlighted target %s (%d to pick from) for %s"), *GetNameSafe(Target),
@@ -787,12 +730,11 @@ void UCombatCommandMenuSubsystem::HighlightTarget(AActor *Target)
 
 void UCombatCommandMenuSubsystem::CycleHighlightedTarget(int32 Direction)
 {
-    NoteTurnActivity(); // B-453e
+    NoteTurnActivity();
     if (!IsSingleTargetPickerOpen())
     {
         return;
     }
-    // A target that died while the picker is open stays in the list until it rebuilds: skip it.
     int32 Index = IndexOfHighlightTarget(HighlightedTarget.Get());
     for (int32 Step = 0; Step < HighlightTargets.Num(); ++Step)
     {
@@ -809,8 +751,6 @@ void UCombatCommandMenuSubsystem::CycleHighlightedTarget(int32 Direction)
     }
 }
 
-// ==================== CAPABILITIES / BD LIVE REFRESH ====================
-
 void UCombatCommandMenuSubsystem::RebuildCapabilities()
 {
     ULoadoutComponent *LC = GetLoadoutComponent();
@@ -821,9 +761,6 @@ void UCombatCommandMenuSubsystem::RebuildCapabilities()
         return;
     }
 
-    // Refraction tint: a BD paints with the pure-BD colour constant (its display
-    // element is now Darkness, so derive the BD identity from IsBrokenDarkness());
-    // everyone else uses their element's colour.
     const FLinearColor RefractionColor = CDC->IsBrokenDarkness()
         ? ElementColors::BrokenDarkness
         : GetElementColor(static_cast<int32>(CDC->GetDisplayElement()));
@@ -849,7 +786,6 @@ void UCombatCommandMenuSubsystem::RebroadcastCurrentView()
         break;
 
     default:
-        // Closed / TargetSelection — no refresh (an action is already chosen).
         break;
     }
 }
@@ -864,9 +800,6 @@ void UCombatCommandMenuSubsystem::BindBDAbsorptionDelegate()
         return;
     }
 
-    // OnAlignmentChanged fires precisely when the absorbed element changes —
-    // re-absorbing the same element does not move the active pool, so it does
-    // not fire. That makes it the exact hook for "BD castable pool changed".
     if (UBrokenDarknessManager *BDManager = Actor->FindComponentByClass<UBrokenDarknessManager>())
     {
         BDManager->OnAlignmentChanged.AddDynamic(this, &UCombatCommandMenuSubsystem::HandleBDAlignmentChanged);
@@ -885,9 +818,6 @@ void UCombatCommandMenuSubsystem::UnbindBDAbsorptionDelegate()
 
 void UCombatCommandMenuSubsystem::HandleBDAlignmentChanged(AActor *Actor, ESpellElement OldElement, ESpellElement NewElement)
 {
-    // A BD's absorbed element changed while its menu is open — the castable BD
-    // spell pool (Darkness pool + the absorbed element's pool) is now
-    // different. Rebuild capabilities and re-broadcast the current view.
     if (!bIsOpen || Actor != CurrentActor.Get())
     {
         return;
@@ -897,23 +827,20 @@ void UCombatCommandMenuSubsystem::HandleBDAlignmentChanged(AActor *Actor, ESpell
     RebroadcastCurrentView();
 }
 
-// ==================== MAIN MENU ====================
-
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildMainMenuButtons() const
 {
     TArray<FPieMenuButtonData> Buttons;
 
     if (IsCurrentActorStunned())
     {
-        // D-001: stunned = basic attack or Defend only (ActionExecutor enforces the same rule).
+        // D-001
         if (CurrentCapabilities.bCanAttack)
             Buttons.Add(CreateAttackButton());
         Buttons.Add(CreateDefendButton());
         return Buttons;
     }
 
-    // B-436g (D-258, D-260): three rows that keep their places, greyed with why when there is nothing to pick, then
-    // the actions the HUD draws as corner hints.
+    // D-258, D-260
     FPieMenuButtonData Attack = CreateAttackButton();
     if (!CurrentCapabilities.bCanAttack)
     {
@@ -926,7 +853,6 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildMainMenuButtons() c
     const FText SkillsName = NSLOCTEXT("CombatCommandMenu", "Skills", "Skills");
     if (BuildSkillKindButtons().IsEmpty())
     {
-        // B-582c (Crown, 2026-11-23): the greyed row says enough; no reason line under it.
         Buttons.Add(FPieMenuButtonData::MakeDisabledButton(TEXT("Skills"), SkillsName, FText::GetEmpty(), EPieMenuCategory::Skills));
     }
     else
@@ -947,19 +873,16 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildMainMenuButtons() c
         Buttons.Add(CreateSwitchWeaponButton());
     if (CurrentCapabilities.bCanSwitchRing)
         Buttons.Add(CreateSwitchRingButton());
-    Buttons.Add(CreatePositionButton()); // B-588 (D-263): replaces Step Forward and Step Back
-    // B-170e; a stunned actor's menu stays Attack + Defend (D-001). The player's setting can hide it (Crown, 2026-11-12).
+    Buttons.Add(CreatePositionButton());  // D-263
+    // D-001
     if (ActionPipsText::ShouldShowEndTurnButton(this))
         Buttons.Add(CreateEndTurnButton());
     Buttons.Add(CreateFleeButton());
-    Buttons.Add(CreateDefendButton()); // last: the hint nearest the corner (D-260)
+    Buttons.Add(CreateDefendButton());  // D-260
     // OBSOLETE (B-346): no "Let AI Play" button; seats are fixed for the fight (Q-21-audit, PA-13).
-    // The switch stays for debug (wor.Combat.SwitchControl).
 
     return Buttons;
 }
-
-// ==================== SKILLS (B-436g) ====================
 
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSkillKindButtons() const
 {
@@ -976,7 +899,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSkillKindButtons() 
         Kinds.Add(CreateResonateRingButton());
     for (FPieMenuButtonData &Kind : Kinds)
     {
-        Kind.Description = FText::GetEmpty(); // D-260 (Crown): names only, no counts
+        Kind.Description = FText::GetEmpty();  // D-260
     }
     return Kinds;
 }
@@ -1009,7 +932,7 @@ bool UCombatCommandMenuSubsystem::BroadcastCurrentSubmenu()
 {
     if (ActiveSubmenuType == EPieMenuCategory::School)
     {
-        ActiveSubmenuType = ActiveSubmenuSource; // the picked school isn't kept: its schools
+        ActiveSubmenuType = ActiveSubmenuSource;
     }
     switch (ActiveSubmenuType)
     {
@@ -1027,7 +950,7 @@ bool UCombatCommandMenuSubsystem::BroadcastCurrentSubmenu()
         OnCommandMenuReady.Broadcast(BuildItemsSubmenu());
         return true;
     case EPieMenuCategory::MoveRow:
-        OnCommandMenuReady.Broadcast(BuildPositionButtons()); // B-588
+        OnCommandMenuReady.Broadcast(BuildPositionButtons());
         return true;
     case EPieMenuCategory::Refractions:
     case EPieMenuCategory::Breakthrough:
@@ -1044,10 +967,8 @@ FText UCombatCommandMenuSubsystem::GetViewTitle() const
 {
     if (CurrentDepth == ECombatMenuDepth::TargetSelection || CurrentDepth == ECombatMenuDepth::TargetCategory)
     {
-        // B-592 (D-268): the panel's open line names the step (refine_v4).
+        // D-268
         const bool bTargets = CurrentDepth == ECombatMenuDepth::TargetSelection;
-        // B-599: an infused action names its element in the title. B-627 (Crown): the step goes on its own line under the
-        // name ("Ritual Strike (Wind)", then "choose a target").
         const bool bInfused = PendingInfusionLevel > 0 && CanInfusePendingAction();
         const FText Action = MakeInfusedActionName(PendingActionLabel, bInfused ? GetCurrentInfusionSourceName() : FText::GetEmpty());
         if (bTargets && OpenTargetPanelLine == ETargetPanelLine::Weapon)
@@ -1070,7 +991,7 @@ FText UCombatCommandMenuSubsystem::GetViewTitle() const
     }
     if (ActiveSubmenuType == EPieMenuCategory::MoveRow)
     {
-        return NSLOCTEXT("CombatCommandMenu", "Position", "Position"); // B-588
+        return NSLOCTEXT("CombatCommandMenu", "Position", "Position");
     }
     const FText Skills = NSLOCTEXT("CombatCommandMenu", "Skills", "Skills");
     const EPieMenuCategory KindShown = ActiveSubmenuType == EPieMenuCategory::School ? ActiveSubmenuSource : ActiveSubmenuType;
@@ -1084,8 +1005,6 @@ FText UCombatCommandMenuSubsystem::GetViewTitle() const
     return Skills;
 }
 
-// ==================== BUTTON CREATORS ====================
-
 FPieMenuButtonData UCombatCommandMenuSubsystem::CreateAttackButton() const
 {
     FPieMenuButtonData Button;
@@ -1094,7 +1013,7 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateAttackButton() const
     Button.Description = FText::FromString(CurrentCapabilities.ActiveWeaponName);
     Button.Category = EPieMenuCategory::Attack;
     Button.bEnabled = true;
-    ShowActionCost(Button); // B-170e
+    ShowActionCost(Button);
     return Button;
 }
 
@@ -1157,7 +1076,7 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateResonateRingButton() const
 
     FPieMenuButtonData Button;
     Button.ButtonID = TEXT("ResonateRing");
-    Button.DisplayName = NSLOCTEXT("CombatCommandMenu", "ResonateAdapter", "Resonate (A)"); // D-107: A for adapter
+    Button.DisplayName = NSLOCTEXT("CombatCommandMenu", "ResonateAdapter", "Resonate (A)");  // D-107
     Button.Description = FText::FromString(
         FString::Printf(TEXT("%s — %d spells%s"),
                         *CurrentCapabilities.ActiveRingName,
@@ -1211,8 +1130,8 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateDefendButton() const
     Button.DisplayName = FText::FromString(TEXT("Defend"));
     Button.Category = EPieMenuCategory::Defend;
     Button.bEnabled = true;
-    Button.Description = ActionPipsText::GetDefendEndsTurnText(); // B-645 (D-282): costs 1, once a turn
-    ShowActionCost(Button); // B-645: greyed with the reason once used, or with no action left
+    Button.Description = ActionPipsText::GetDefendEndsTurnText();  // D-282
+    ShowActionCost(Button);
     return Button;
 }
 
@@ -1234,16 +1153,14 @@ void UCombatCommandMenuSubsystem::ShowActionCost(FPieMenuButtonData &Button) con
     {
         return;
     }
-    // The cost of the action this button submits (FAction::GetActionCost, B-170c), so the pips and the pay agree.
     FAction Plain = BuildActionFromButton(Button);
     const int32 Cost = Plain.GetActionCost();
     Button.ActionCost = Cost;
-    // B-645 (D-282): the category's limit and Flee's full bank first, the same reason the orchestrator refuses with.
+    // D-282
     FText Reason = ActionPipsText::GetActionRefusedReason(Plain.GetActionCategory(), Plain.ActionType == EActionType::Flee, Cost,
                                                           CDC->CurrentActions, CDC->GetMaxActions(), CDC->GetTurnActionUse());
     if (Reason.IsEmpty() && Plain.ActionType != EActionType::Defend && Plain.ActionType != EActionType::Flee)
     {
-        // B-625: its EP with no infusion (the target step greys a level that can't be paid, GreyTargetsShortOfEP).
         Plain.SelectedSource = EInfusionSourceOption::None;
         Plain.SpellInfusionLevel = Plain.AbilityInfusionLevel = 0;
         Plain.bIceInfusion = false;
@@ -1277,7 +1194,7 @@ FText UCombatCommandMenuSubsystem::GetNotEnoughEPReason(const FAction &Action) c
 void UCombatCommandMenuSubsystem::GreyTargetsShortOfEP(TArray<FPieMenuButtonData> &Buttons) const
 {
     FPieMenuButtonData Pending;
-    Pending.Category = EPieMenuCategory::Target; // the action the confirm would submit, its infusion level included
+    Pending.Category = EPieMenuCategory::Target;
     const FText Reason = GetNotEnoughEPReason(BuildActionFromButton(Pending));
     if (Reason.IsEmpty())
     {
@@ -1299,13 +1216,12 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateFleeButton() const
 {
     FPieMenuButtonData Button;
     Button.ButtonID = TEXT("Flee");
-    // B-611: in the training dummy's practice fight the same row leaves it.
     Button.DisplayName = UTrialRunSubsystem::IsPracticeFight(this) ? NSLOCTEXT("CombatCommandMenu", "EndPractice", "End practice")
                                                                     : NSLOCTEXT("CombatCommandMenu", "Flee", "Flee");
     Button.Category = EPieMenuCategory::Flee;
     Button.bEnabled = true;
 
-    // D-091: greyed with the reason in a mini-boss or boss fight.
+    // D-091
     const ACombatOrchestrator *Orchestrator = CurrentOrchestrator.Get();
     const FText Reason = Orchestrator ? Orchestrator->GetFleeRefusedReason(CurrentActor.Get()) : FText::GetEmpty();
     if (!Reason.IsEmpty())
@@ -1315,7 +1231,7 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateFleeButton() const
         Button.ButtonTint = Greyed.ButtonTint;
         Button.bEnabled = false;
     }
-    ShowActionCost(Button); // B-645 (D-282): Utility, only at a full bank (it uses all)
+    ShowActionCost(Button);  // D-282
     return Button;
 }
 
@@ -1323,7 +1239,7 @@ void UCombatCommandMenuSubsystem::NoteTurnActivity() const
 {
     if (ACombatOrchestrator *Orchestrator = CurrentOrchestrator.Get())
     {
-        Orchestrator->NoteTurnActivity(); // B-453e: the idle clock starts again
+        Orchestrator->NoteTurnActivity();
     }
 }
 
@@ -1355,13 +1271,11 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateMoveRowButton(bool bForwar
 
     const ACombatOrchestrator *Orchestrator = CurrentOrchestrator.Get();
     FText Reason = Orchestrator ? Orchestrator->GetRowMoveRefusedReason(CurrentActor.Get(), bForward) : FText::GetEmpty();
-    // B-230b: a client has no orchestrator; its member's replicated row greys the step it can't take (the server
-    // still checks the rest: the step already used, a stun).
     FCombatGridPosition Position;
     const UCombatGridSubsystem *Grid = Orchestrator ? nullptr : WoRFight::Get<UCombatGridSubsystem>(this);
     if (Grid && Grid->GetActorPosition(CurrentActor.Get(), Position))
     {
-        Reason = ACombatOrchestrator::GetRowEdgeRefusal(Position.Row, bForward); // review: one text for both
+        Reason = ACombatOrchestrator::GetRowEdgeRefusal(Position.Row, bForward);
     }
     if (!Reason.IsEmpty())
     {
@@ -1377,7 +1291,6 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreatePositionButton() const
 {
     FPieMenuButtonData Button(TEXT("Position"), NSLOCTEXT("CombatCommandMenu", "Position", "Position"), EPieMenuCategory::MoveRow);
     Button.DataIndex = POSITION_OPEN_INDEX;
-    // Greyed when no row can be taken (the move used, a stun), with the first refused row's reason.
     FText Reason;
     for (const FPieMenuButtonData &Row : BuildPositionButtons())
     {
@@ -1404,7 +1317,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildPositionButtons() c
     const ACombatOrchestrator *Orchestrator = CurrentOrchestrator.Get();
     const UCombatGridSubsystem *Grid = WoRFight::Get<UCombatGridSubsystem>(this);
     FCombatGridPosition Position;
-    const bool bOnGrid = Grid && Grid->GetActorPosition(CurrentActor.Get(), Position); // a client's is replicated (B-230b)
+    const bool bOnGrid = Grid && Grid->GetActorPosition(CurrentActor.Get(), Position);
 
     TArray<FPieMenuButtonData> Buttons;
     for (const ECombatRow Row : POSITION_PICKER_ROWS)
@@ -1414,7 +1327,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildPositionButtons() c
         FText Reason;
         if (bOnGrid && Position.Row == Row)
         {
-            Button.ButtonID = TEXT("PositionHere"); // the current row, marked (D-263)
+            Button.ButtonID = TEXT("PositionHere");  // D-263
             Reason = NSLOCTEXT("CombatCommandMenu", "PositionHere", "You are here.");
         }
         else if (Orchestrator)
@@ -1436,19 +1349,17 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateSwitchRingButton() const
 {
     FPieMenuButtonData Button;
     Button.ButtonID = TEXT("SwitchRing");
-    Button.DisplayName = NSLOCTEXT("CombatCommandMenu", "SwitchAdapter", "Switch Adapter"); // D-107
+    Button.DisplayName = NSLOCTEXT("CombatCommandMenu", "SwitchAdapter", "Switch Adapter");  // D-107
     Button.Category = EPieMenuCategory::ChangeRing;
     Button.bEnabled = true;
     GreyIfTurnSwitchUsed(Button);
     return Button;
 }
 
-// ==================== SUBMENU BUILDERS ====================
-
 void UCombatCommandMenuSubsystem::OpenAbilitySubmenu()
 {
     CurrentDepth = ECombatMenuDepth::Submenu;
-    ActiveSubmenuType = EPieMenuCategory::Abilities; // NEW
+    ActiveSubmenuType = EPieMenuCategory::Abilities;
     TArray<FPieMenuButtonData> AbilityButtons = BuildAbilitySubmenu();
     OnCommandMenuReady.Broadcast(AbilityButtons);
 }
@@ -1456,7 +1367,7 @@ void UCombatCommandMenuSubsystem::OpenAbilitySubmenu()
 void UCombatCommandMenuSubsystem::OpenItemsSubmenu()
 {
     CurrentDepth = ECombatMenuDepth::Submenu;
-    ActiveSubmenuType = EPieMenuCategory::Items; // NEW
+    ActiveSubmenuType = EPieMenuCategory::Items;
     TArray<FPieMenuButtonData> ItemButtons = BuildItemsSubmenu();
     OnCommandMenuReady.Broadcast(ItemButtons);
 }
@@ -1475,15 +1386,14 @@ void UCombatCommandMenuSubsystem::OpenSpellSubmenu(EPieMenuCategory Source)
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildAbilitySubmenu() const
 {
     TArray<FPieMenuButtonData> Buttons = BuildAbilityButtonsFrom(CurrentCapabilities.WeaponAbilities);
-    // B-474 (D-207): while "Switch to the weapon of the skill you use" is on, the other weapon's skills follow, named
-    // with their weapon; using one switches to it (UActionExecutor -> ULoadoutComponent::SwitchToWeaponOfSkill).
+    // D-207
     const USaveSubsystem *Save = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
     if (!Save || !Save->IsSwitchToSkillWeaponOn() || CurrentCapabilities.OtherWeaponAbilities.Num() == 0)
     {
         return Buttons;
     }
     TArray<FPieMenuButtonData> Other = BuildAbilityButtonsFrom(CurrentCapabilities.OtherWeaponAbilities);
-    Other.Pop(); // its own Back button: the list keeps one, last
+    Other.Pop();
     const FText WeaponName = FText::FromString(CurrentCapabilities.OtherWeaponName);
     for (FPieMenuButtonData &Button : Other)
     {
@@ -1513,7 +1423,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildAbilityButtonsFrom(
             i);
 
         Button.bEnabled = true;
-        ShowActionCost(Button); // B-170e
+        ShowActionCost(Button);
         Buttons.Add(Button);
     }
 
@@ -1525,8 +1435,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildItemsSubmenu() cons
 {
     TArray<FPieMenuButtonData> Buttons;
 
-    // B-313 (D-111, D-117): the member's usable items (its pouch; an actor with no pouch, its loadout's
-    // item slots), with how many this fight can still use.
+    // D-111, D-117
     ULoadoutComponent *LC = GetLoadoutComponent();
     if (LC)
     {
@@ -1537,8 +1446,6 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildItemsSubmenu() cons
             const FItemLoadoutSlot &Item = Items[ItemIndex];
             const FText DisplayName = FText::FromString(ItemIdentity::GetDisplayName(Item.CrystalId));
 
-            // Carry the index into GetUsableItems (DataIndex), not a UObject* — consumables have
-            // no asset identity; the click handler reads the live CrystalId from that list.
             FPieMenuButtonData Button = FPieMenuButtonData::MakeDataButton(
                 FString::Printf(TEXT("Item_%d"), ItemIndex),
                 DisplayName,
@@ -1546,15 +1453,15 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildItemsSubmenu() cons
                 nullptr,
                 ItemIndex);
 
-            Button.Quantity = Item.Quantity; // D-260: drawn beside the name
+            Button.Quantity = Item.Quantity;  // D-260
             const bool bPlainStone = CrystalTypeHelpers::IsAugmentStoneType(Item.CrystalId.Type) ||
                                      CrystalTypeHelpers::IsPotionType(Item.CrystalId.Type);
-            FWoRIcon Gem; // the backpack's icon for the same stack (B-584)
+            FWoRIcon Gem;
             Gem.Kind = bPlainStone ? EWoRIconKind::Stone : EWoRIconKind::LooseGem;
             Gem.Element = ItemIdentity::GetElement(Item.CrystalId);
             Button.Icon = WoRIcons::Find(Gem);
             Button.bEnabled = true;
-            ShowActionCost(Button); // B-170e
+            ShowActionCost(Button);
             Buttons.Add(Button);
         }
     }
@@ -1565,8 +1472,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildItemsSubmenu() cons
 
 namespace
 {
-    /** A spell's menu school from its shown school. The two enums' orders differ (the old int cast put
-     *  Enhancement spells under Conjuration, B-356); B-374 (D-163): one menu school per spell school. */
+    // D-163
     EPieMenuSpellSchool ToPieMenuSchool(const USpellData &Spell)
     {
         switch (Spell.GetSchool())
@@ -1620,16 +1526,15 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSchoolButtons(const
         SchoolCounts.FindOrAdd(ToPieMenuSchool(*Spell))++;
     }
 
-    // B-374: a button for each school that has spells, in the enum's order so the radial layout is stable.
     const UEnum *SchoolEnum = StaticEnum<EPieMenuSpellSchool>();
-    for (int32 Index = 0; Index < SchoolEnum->NumEnums() - 1; ++Index) // minus the generated _MAX
+    for (int32 Index = 0; Index < SchoolEnum->NumEnums() - 1; ++Index)
     {
         const EPieMenuSpellSchool School = static_cast<EPieMenuSpellSchool>(SchoolEnum->GetValueByIndex(Index));
         const int32 *Count = SchoolCounts.Find(School);
         if (!Count)
             continue;
         FPieMenuButtonData Button = FPieMenuButtonData::MakeSchoolButton(School, *Count);
-        // B-356: the school's name from the LOCTEXT name table (D-061 / D-062).
+        // D-061, D-062
         Button.DisplayName = WoRGameNames::GetSpellSchoolName(ToSpellSchool(School));
         Button.Description = FText::Format(NSLOCTEXT("CombatCommandMenu", "SchoolSpellCount", "{0} {0}|plural(one=spell,other=spells)"), *Count);
         Buttons.Add(Button);
@@ -1655,11 +1560,8 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellButtons(
         if (SpellSchool != School)
             continue;
         if (Index >= 6)
-            break; // Max 6 per school
+            break;
 
-        // Generic spells display (and tint) by their RESOLVED source element ("Fire Ball").
-        // Resolve once via the executor (Generic -> source/pool element); fixed-element spells
-        // pass through unchanged (ResolveSpellCastElement returns their authored element).
         ESpellElement ResolvedElement = Spell->Element;
         bool bIsBD = false;
         if (CurrentActor.IsValid())
@@ -1685,7 +1587,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellButtons(
         Button.ButtonTint = GetElementColor(static_cast<int32>(ResolvedElement));
         Button.bEnabled = true;
 
-        // D-083: a spell whose source broke stays in the menu, greyed out with the reason.
+        // D-083
         const FText BlockedReason = CurrentCapabilities.GetBlockedReason(Spell);
         if (!BlockedReason.IsEmpty())
         {
@@ -1694,7 +1596,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellButtons(
             Button.ButtonTint = Greyed.ButtonTint;
             Button.bEnabled = false;
         }
-        ShowActionCost(Button); // B-170e: after D-083, so a broken source keeps its own reason
+        ShowActionCost(Button);  // D-083
         Buttons.Add(Button);
         Index++;
     }
@@ -1703,12 +1605,10 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellButtons(
     return Buttons;
 }
 
-// ==================== SELECTION HANDLERS ====================
-
 void UCombatCommandMenuSubsystem::ExecuteSwitchWeapon()
 {
     if (!CurrentActor.IsValid() || SendFreeCommandToServer(ECombatFreeCommand::SwitchWeapon))
-        return; // B-232c: a client's switch runs on the server; HandleFreeCommandApplied redraws
+        return;
 
     ULoadoutComponent *LC = GetLoadoutComponent();
     if (!LC)
@@ -1720,7 +1620,6 @@ void UCombatCommandMenuSubsystem::ExecuteSwitchWeapon()
         return;
     }
 
-    // Rebuild capabilities with the new active weapon and refresh the menu (B-592: the Attack step stays open)
     RebuildCapabilities();
     BroadcastAfterWeaponSwitch();
 }
@@ -1729,7 +1628,7 @@ void UCombatCommandMenuSubsystem::ExecuteMoveRow(bool bForward)
 {
     if (SendFreeCommandToServer(bForward ? ECombatFreeCommand::MoveRowForward : ECombatFreeCommand::MoveRowBack))
     {
-        return; // B-232c
+        return;
     }
     ACombatOrchestrator *Orchestrator = CurrentOrchestrator.Get();
     FText RefusedReason;
@@ -1739,7 +1638,6 @@ void UCombatCommandMenuSubsystem::ExecuteMoveRow(bool bForward)
                Orchestrator ? *RefusedReason.ToString() : TEXT("no orchestrator"));
         return;
     }
-    // The new row greys the step that is no longer possible.
     OnCommandMenuReady.Broadcast(BuildMainMenuButtons());
 }
 
@@ -1753,7 +1651,6 @@ void UCombatCommandMenuSubsystem::OpenPositionPicker()
 
 void UCombatCommandMenuSubsystem::ExecuteMoveToRow(ECombatRow Row)
 {
-    // B-232c: a client's move runs on the server (HandleFreeCommandApplied redraws); the host and solo run it here.
     // TODO: B-232d: a client's refused move gives no feedback (as the old step), and its Position stays lit.
     if (!SendFreeCommandToServer(CombatFreeCommands::MoveTo(Row)))
     {
@@ -1763,11 +1660,10 @@ void UCombatCommandMenuSubsystem::ExecuteMoveToRow(ECombatRow Row)
         {
             UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Move to the %s row refused: %s"), *CombatRowHelpers::GetRowName(Row),
                    Orchestrator ? *RefusedReason.ToString() : TEXT("no orchestrator"));
-            BroadcastCurrentSubmenu(); // the picker again, with the reason on the row
+            BroadcastCurrentSubmenu();
             return;
         }
     }
-    // The move is spent (or on its way): the main menu, Position greyed.
     CurrentDepth = ECombatMenuDepth::Main;
     ActiveSubmenuType = EPieMenuCategory::None;
     OnCommandMenuReady.Broadcast(BuildMainMenuButtons());
@@ -1776,20 +1672,18 @@ void UCombatCommandMenuSubsystem::ExecuteMoveToRow(ECombatRow Row)
 void UCombatCommandMenuSubsystem::ExecuteSwitchRing()
 {
     if (!CurrentActor.IsValid() || SendFreeCommandToServer(ECombatFreeCommand::SwitchAdapter))
-        return; // B-232c
+        return;
 
     ULoadoutComponent *LC = GetLoadoutComponent();
     if (!LC)
         return;
 
-    // The next adapter, wrapping; one adapter (or a used switch) changes nothing.
     FText RefusedReason;
     if (!LC->TrySwitchActiveSlot(EGearKind::Adapter, RefusedReason))
     {
         return;
     }
 
-    // Rebuild capabilities with new active ring
     RebuildCapabilities();
 
     OnCommandMenuReady.Broadcast(BuildMainMenuButtons());
@@ -1801,7 +1695,7 @@ bool UCombatCommandMenuSubsystem::SendFreeCommandToServer(ECombatFreeCommand Com
     ACombatPlayerController *PC = World && World->GetNetMode() == NM_Client ? ACombatPlayerController::FindLocal(this) : nullptr;
     if (!PC || !CurrentActor.IsValid())
     {
-        return false; // the host and solo run the step here, as before
+        return false;
     }
     PC->RequestFreeCommand(CurrentActor.Get(), Command);
     return true;
@@ -1811,7 +1705,7 @@ void UCombatCommandMenuSubsystem::HandleFreeCommandApplied(AActor *Actor, EComba
 {
     if (!bIsOpen || Actor != CurrentActor.Get())
     {
-        return; // the menu moved on (or closed for the hand-off)
+        return;
     }
     if (Command == ECombatFreeCommand::SwitchWeapon || Command == ECombatFreeCommand::SwitchAdapter)
     {
@@ -1819,14 +1713,12 @@ void UCombatCommandMenuSubsystem::HandleFreeCommandApplied(AActor *Actor, EComba
     }
     if (Command == ECombatFreeCommand::SwitchWeapon)
     {
-        BroadcastAfterWeaponSwitch(); // B-592: a client's X in the Attack step stays there too
+        BroadcastAfterWeaponSwitch();
         return;
     }
     // TODO: B-232d: the row lives on the server's orchestrator; the client's greyed row step can lag until then.
     OnCommandMenuReady.Broadcast(BuildMainMenuButtons());
 }
-
-// ==================== TARGET SELECTION ====================
 
 void UCombatCommandMenuSubsystem::OpenTargetSelection(
     EPieMenuCategory ActionCategory,
@@ -1834,28 +1726,23 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
     ETargetType TargetType,
     ETargetCount TargetCount)
 {
-    // Reset immunity on every entry — guarantees a clean VFX state regardless
-    // of how the previous interaction exited (back, commit, combat end, death).
     if (UInfusionVFXComponent *EntryVFX = GetInfusionVFXComponent())
     {
         EntryVFX->SetImmuneToInfusion(false);
     }
 
-    // Stash the pending action
     PendingActionCategory = ActionCategory;
     PendingActionLabel = ActionButton.DisplayName;
     PendingActionID = ActionButton.ButtonID;
     PendingActionData = ActionButton.DataReference;
-    PendingActionDataIndex = ActionButton.DataIndex; // carry slot index (consumables)
+    PendingActionDataIndex = ActionButton.DataIndex;
     PendingTargetType = TargetType;
     PendingTargetCount = TargetCount;
-    // Synced on entry — diverges only once a side is picked in the category step.
     ResolvedTargetType = TargetType;
     ResolvedTargetCount = TargetCount;
     DepthBeforeTargetSelection = CurrentDepth;
-    OpenTargetPanelLine = ETargetPanelLine::None; // B-592: every target step opens small
+    OpenTargetPanelLine = ETargetPanelLine::None;
 
-    // Log target type
     const UEnum *TargetEnum = StaticEnum<ETargetType>();
     FString TargetTypeName = TargetEnum
                                  ? TargetEnum->GetNameStringByValue(static_cast<int64>(TargetType))
@@ -1863,30 +1750,17 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
     UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] OpenTargetSelection: TargetType=%s"),
            *TargetTypeName);
 
-    // Reset infusion state for this picker. Per locked design (p2),
-    // every action's picker opens at Level 0 with a fresh source cache.
-    // For spell actions, also lock the VFX source to the spell's intrinsic
-    // source so cycling level activates the correct element.
-    // Items skip infusion entirely.
     if (ActionCategory != EPieMenuCategory::Item)
     {
         if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent())
         {
             VFX->SetImmuneToInfusion(IsInfusionLockedForPendingAction());
-            VFX->SetWeaponInfusion(ActionCategory != EPieMenuCategory::Spell); // an attack's or skill's glow rides the weapon
-            VFX->SetDealsIce(false); // the executor sets it per action
+            VFX->SetWeaponInfusion(ActionCategory != EPieMenuCategory::Spell);
+            VFX->SetDealsIce(false);
 
-            VFX->CacheAvailableSources(); // refresh available sources
-            SetPendingInfusionLevel(0);   // reset to L0 (no VFX)
+            VFX->CacheAvailableSources();
+            SetPendingInfusionLevel(0);
 
-            // Breakthrough spells are the only spell submenu that exposes a
-            // CycleSource button. 6-5-f: narrow the cache to EXACTLY the sources the
-            // spell's origin allows (GetAllowedInfusionSourcesForSpell) — one source
-            // of truth shared with ValidateAction, so the UI can never offer a source
-            // the validator would reject. Plain Caster evolution spell -> {Evolution}
-            // (size 1 -> cycle button auto-hides); BD/Reality -> {Evolution, Innate}
-            // (cycle stays, the documented exception). Other spell submenus stay
-            // element-locked (no cycle UI), so no filtering needed for them.
             if (ActionCategory == EPieMenuCategory::Spell &&
                 ActiveSubmenuSource == EPieMenuCategory::Breakthrough)
             {
@@ -1899,23 +1773,18 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
                 }
                 else
                 {
-                    // Fallback (executor/spell/actor unreachable): the prior hardcoded subset.
                     VFX->RestrictCachedSources({
                         EInfusionSourceOption::Evolution,
                         EInfusionSourceOption::Innate});
                 }
             }
 
-            // B-593b: a Deals Ice spell already deals Ice from its Water entry, at the normal cost; its Ice twin adds nothing.
             if (const USpellData *DealsIceSpell = Cast<USpellData>(PendingActionData.Get());
                 ActionCategory == EPieMenuCategory::Spell && DealsIceSpell && DealsIceSpell->bDealsIce)
             {
                 VFX->DropIceEntries();
             }
 
-            // For Spell action category, source is intrinsic — read from
-            // ActiveSubmenuSource (set by OpenSpellSubmenu) to know which
-            // spell submenu the player navigated through.
             const EPieMenuCategory SourceLookup =
                 (ActionCategory == EPieMenuCategory::Spell)
                     ? ActiveSubmenuSource
@@ -1946,12 +1815,11 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
 
             if (bIsSpell)
             {
-                // Find the matching cached source and set the index there
                 const TArray<EInfusionSourceOption> &Cached = VFX->GetCachedSources();
                 int32 Idx = Cached.IndexOfByKey(SpellSource);
                 if (Idx != INDEX_NONE && SourceLookup != EPieMenuCategory::Breakthrough)
                 {
-                    // B-593 (D-271): an origin-bound spell keeps its origin, plus that origin's Ice entry when it is Water.
+                    // D-271
                     VFX->RestrictCachedSources({SpellSource});
                 }
                 else if (Idx != INDEX_NONE)
@@ -1960,17 +1828,16 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
                 }
                 else
                 {
-                    VFX->SetImmuneToInfusion(true); // the spell's source is not on offer (e.g. a broken ring or weapon crystal, Q-163)
+                    VFX->SetImmuneToInfusion(true);  // Q-163
                 }
             }
-            ApplyStickyInfusion(*VFX); // B-613 (Q-613): the last confirmed infusion stays on
+            ApplyStickyInfusion(*VFX);  // Q-613
 
             UE_LOG(LogTemp, Verbose,
                    TEXT("[CombatCommandMenu] Picker opened — infusion reset to L0"));
         }
     }
 
-    // Resolve targets
     TArray<AActor *> Targets = ResolveTargets(TargetType);
 
     UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu]   Resolved %d targets:"), Targets.Num());
@@ -1989,7 +1856,6 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
         UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu]     - %s"), *TName);
     }
 
-    // Empty-target safety — bail and clear pending state
     if (Targets.Num() == 0)
     {
         UE_LOG(LogTemp, Warning, TEXT("[CombatCommandMenu] OpenTargetSelection: no valid targets"));
@@ -2000,12 +1866,9 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
         return;
     }
 
-    // Anyone (single/double) spans both teams — drill in via an Allies / Enemies
-    // category step first, then narrow to a single-team per-actor list on
-    // selection. Anyone + All is a group ("Everyone") and skips the category step.
     if (TargetType == ETargetType::Anyone && TargetCount != ETargetCount::All && UCombatHUD::WantsNewHUD())
     {
-        // B-436d (Q-436d): no category step on the new HUD: the picker opens on one side and a key flips it (FlipTargetSide).
+        // Q-436d
         ResolvedTargetType = CommandMenuRules::DefaultAnyoneSide(!ResolveTargets(ETargetType::Enemy).IsEmpty(), !ResolveTargets(ETargetType::Ally).IsEmpty());
         ResolvedTargetCount = ETargetCount::Single;
         CurrentDepth = ECombatMenuDepth::TargetSelection;
@@ -2027,33 +1890,24 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
     TArray<FPieMenuButtonData> TargetButtons;
     if (TargetType == ETargetType::Self || TargetCount == ETargetCount::All)
     {
-        // Self and All auto-confirm via a single labelled group button.
         TargetButtons = BuildGroupTargetButtons(TargetType, Targets);
     }
     else
     {
-        // Single (and Double) — per-actor picker. TODO: Double should let the
-        // player pick exactly 2 recipients (sequential single-picks); for now it
-        // falls through to a single pick. No Double-authored skills exist yet, so
-        // this is inert. Passive Double effects auto-resolve in GetEffectTargets.
+        // TODO: Double should let the player pick exactly 2 recipients (sequential single-picks); for now it falls through to a single pick.
         TargetButtons = BuildTargetButtons(Targets);
     }
 
     OnCommandMenuReady.Broadcast(TargetButtons);
 }
 
-// ==================== TARGET CATEGORY STEP ====================
-
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetCategoryButtons() const
 {
-    // Same tints used by the per-actor picker in BuildTargetButtons.
-    const FLinearColor EnemyTint(1.0f, 0.3f, 0.3f, 1.0f); // Red
+    const FLinearColor EnemyTint(1.0f, 0.3f, 0.3f, 1.0f);
     const FLinearColor AllyTint = FLinearColor::White;
 
     TArray<FPieMenuButtonData> Buttons;
 
-    // The narrowed ETargetType rides in DataIndex — the same field School
-    // buttons use to carry their distinguishing enum.
     FPieMenuButtonData Allies;
     Allies.ButtonID = TEXT("TargetCategory_Allies");
     Allies.DisplayName = FText::FromString(TEXT("Allies"));
@@ -2078,14 +1932,12 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetCategoryButto
 
 void UCombatCommandMenuSubsystem::ExitTargetSelectionToActionMenu()
 {
-    // Reset infusion state — picker is closing without commit
     SetPendingInfusionLevel(0);
     if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent())
     {
         VFX->SetImmuneToInfusion(false);
     }
 
-    // Cancel pending action
     PendingActionCategory = EPieMenuCategory::None;
     PendingActionID.Empty();
     PendingActionData.Reset();
@@ -2094,11 +1946,9 @@ void UCombatCommandMenuSubsystem::ExitTargetSelectionToActionMenu()
 
     if (DepthBeforeTargetSelection == ECombatMenuDepth::Submenu)
     {
-        // Restore whichever submenu we came from
         CurrentDepth = ECombatMenuDepth::Submenu;
         if (!BroadcastCurrentSubmenu())
         {
-            // Unknown submenu type, fall back to main
             CurrentDepth = ECombatMenuDepth::Main;
             ActiveSubmenuSource = EPieMenuCategory::None;
             ActiveSubmenuType = EPieMenuCategory::None;
@@ -2107,7 +1957,6 @@ void UCombatCommandMenuSubsystem::ExitTargetSelectionToActionMenu()
     }
     else
     {
-        // Came directly from main (e.g. Attack)
         CurrentDepth = ECombatMenuDepth::Main;
         OnCommandMenuReady.Broadcast(BuildMainMenuButtons());
     }
@@ -2118,8 +1967,6 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetButtons(
 {
     TArray<FPieMenuButtonData> Buttons;
 
-    // Resolve caster's team for ally/enemy tinting + section grouping.
-    // TM is cached once and reused for the per-target team lookups below.
     int32 UserTeam = -1;
     UTurnManager *TM = nullptr;
     if (UGameInstance *GI = GetGameInstance())
@@ -2135,19 +1982,16 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetButtons(
         }
     }
 
-    // Tints
-    const FLinearColor EnemyTint(1.0f, 0.3f, 0.3f, 1.0f); // Red
+    const FLinearColor EnemyTint(1.0f, 0.3f, 0.3f, 1.0f);
     const FLinearColor AllyTint = FLinearColor::White;
 
-    // Build a single per-actor target button (display name from CharacterData
-    // when available, falling back to the actor name).
     auto MakeTargetButton = [](AActor *Target, const FLinearColor &Tint) -> FPieMenuButtonData
     {
-        const FText TargetName = UCombatCommandMenuSubsystem::GetTargetDisplayName(Target); // B-574c
+        const FText TargetName = UCombatCommandMenuSubsystem::GetTargetDisplayName(Target);
 
         FPieMenuButtonData Button;
         Button.ButtonID = Target->GetName();
-        // D-253: a dead ally is listed only for a revive (ResolveTargets); the button says it is down.
+        // D-253
         const UCharacterDataComponent *Life = Target->FindComponentByClass<UCharacterDataComponent>();
         Button.DisplayName = (Life && !Life->bIsAlive)
                                  ? FText::Format(NSLOCTEXT("CombatCommandMenu", "TargetDown", "{0} (down)"), TargetName)
@@ -2159,9 +2003,6 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetButtons(
         return Button;
     };
 
-    // Flat single-team list — enemies tinted red, allies default. Anyone targeting
-    // is split into teams upstream by the Allies/Enemies category step, so this
-    // picker only ever receives one side's actors.
     for (AActor *Target : Targets)
     {
         if (!Target)
@@ -2178,9 +2019,9 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetButtons(
         }
         Buttons.Add(MakeTargetButton(Target, Tint));
     }
-    GreyTargetsShortOfEP(Buttons); // B-625
+    GreyTargetsShortOfEP(Buttons);
 
-    AppendInfusionControls(Buttons); // B-254: one copy for single and group targets
+    AppendInfusionControls(Buttons);
 
     Buttons.Add(FPieMenuButtonData::MakeBackButton());
 
@@ -2193,7 +2034,6 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildGroupTargetButtons(
 {
     TArray<FPieMenuButtonData> Buttons;
 
-    // ==================== GROUP CONFIRM BUTTON ====================
     FPieMenuButtonData ConfirmBtn;
     ConfirmBtn.Category = EPieMenuCategory::Target;
     ConfirmBtn.bEnabled = true;
@@ -2203,7 +2043,6 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildGroupTargetButtons(
     {
     case ETargetType::Self:
     {
-        // Label with caster's character name
         FString CasterName = TEXT("Self");
         if (AActor *User = CurrentActor.Get())
         {
@@ -2236,11 +2075,10 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildGroupTargetButtons(
         ConfirmBtn.DisplayName = FText::FromString(TEXT("Everyone"));
         break;
     default:
-        // Should never hit this — caller routes only group types here
         break;
     }
     Buttons.Add(ConfirmBtn);
-    GreyTargetsShortOfEP(Buttons); // B-625
+    GreyTargetsShortOfEP(Buttons);
 
     AppendInfusionControls(Buttons);
 
@@ -2252,23 +2090,11 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildGroupTargetButtons(
 
 void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonData> &Buttons) const
 {
-    // B-254 (DRY audit A11): the infusion controls under a target list, single or group. Labels are FText (D-061).
-    // Below targets, minimal buttons. Items skip infusion entirely.
-    // Actions flagged bImmuneToInfusion also skip — the controls would be inert.
-    // Equipment-level immunity (active weapon / ring on the wielder) ORs in.
-    //   - Cycle Level button doubles as the state readout: "<source>: L<n>"
-    //     Pressing it cycles 0 -> 1 -> 2 -> 0.
-    //   - Cycle Source is a separate button, only for Attack / Ability.
-    //   - Spells show their intrinsic source in the label (not cyclable).
+    // D-061
     if (CanInfusePendingAction())
     {
         if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent())
         {
-            // Resolve source label depending on action type.
-            // Attack / Ability: read VFX cycled source.
-            // Spell submenus: source is intrinsic to the action category.
-            // For Spell, intrinsic source comes from the originating submenu.
-            // For Attack/Ability, source is what the player has cycled to.
             const EPieMenuCategory SourceLookup =
                 (PendingActionCategory == EPieMenuCategory::Spell)
                     ? ActiveSubmenuSource
@@ -2284,19 +2110,16 @@ void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonDa
                 SourceLabel = LOCTEXT("InfusionSourceWeaponCrystal", "Weapon crystal");
                 break;
             case EPieMenuCategory::ResonateRing:
-                SourceLabel = WoRGameNames::GetAdapterWord(); // D-107
+                SourceLabel = WoRGameNames::GetAdapterWord();  // D-107
                 break;
             case EPieMenuCategory::Attack:
             case EPieMenuCategory::Ability:
             case EPieMenuCategory::Breakthrough:
             default:
-                // Breakthrough spells can cycle source (Evolution / Innate),
-                // so label reads from the live VFX state like Attack/Ability.
                 SourceLabel = FText::FromString(VFX->GetCurrentSourceName()); // TODO: FText at the source (D-061)
                 break;
             }
 
-            // Combined cycle-level + state-display button
             FPieMenuButtonData CycleLvl;
             CycleLvl.ButtonID = TEXT("CycleLevel");
             CycleLvl.DisplayName = FText::Format(LOCTEXT("InfusionCycleLevel", "{0} Lv {1}"), SourceLabel, FText::AsNumber(PendingInfusionLevel));
@@ -2304,10 +2127,6 @@ void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonDa
             CycleLvl.bEnabled = true;
             Buttons.Add(CycleLvl);
 
-            // Cycle Source — Attack / Ability always; Breakthrough spells too
-            // (so BD can pick Innate for Darkness-conversion). Other spell
-            // submenus stay element-locked. Suppressed when the filtered cache
-            // has ≤1 entry (cycling would be a no-op).
             if (CanChooseInfusionElement())
             {
                 FPieMenuButtonData CycleSrc;
@@ -2320,8 +2139,7 @@ void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonDa
         }
     }
 
-    // B-592 (D-268): the new battle HUD's panel lines, opened by X / 2 and Y / 3 (corner hints there). The old HUD
-    // keeps its rows as they were.
+    // D-268
     if (!UCombatHUD::WantsNewHUD() || CurrentDepth != ECombatMenuDepth::TargetSelection)
     {
         return;
@@ -2335,7 +2153,7 @@ void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonDa
         Weapon.Category = EPieMenuCategory::TargetPanelWeapon;
         if (OpenTargetPanelLine == ETargetPanelLine::Weapon)
         {
-            GreyIfTurnSwitchUsed(Weapon); // the same switch rule as 6 / L3 (free today, B-170c); a greyed hint says why
+            GreyIfTurnSwitchUsed(Weapon);
         }
         Buttons.Add(Weapon);
     }
@@ -2345,7 +2163,7 @@ void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonDa
         Infusion.ButtonID = TEXT("TargetPanelInfusion");
         Infusion.DisplayName = OpenTargetPanelLine == ETargetPanelLine::Infusion
                                    ? LOCTEXT("PanelClose", "Close")
-                                   : MakeInfusionButtonName(GetCurrentInfusionSourceName(), CanChooseInfusionElement()); // B-599: "Fire infusion"
+                                   : MakeInfusionButtonName(GetCurrentInfusionSourceName(), CanChooseInfusionElement());
         Infusion.Category = EPieMenuCategory::TargetPanelInfusion;
         Buttons.Add(Infusion);
     }
@@ -2389,7 +2207,7 @@ FText UCombatCommandMenuSubsystem::GetInfusionSourceName(int32 SourceIndex) cons
     }
     if (VFX->IsSourceIce(SourceIndex))
     {
-        return WoRGameNames::GetIceName(); // B-593: a Water source's Ice entry
+        return WoRGameNames::GetIceName();
     }
     const EInfusionSourceOption Source = VFX->GetCachedSources()[SourceIndex];
     const FText SourceWord = WoRGameNames::GetInfusionSourceWord(Source);
@@ -2398,7 +2216,6 @@ FText UCombatCommandMenuSubsystem::GetInfusionSourceName(int32 SourceIndex) cons
     {
         return SourceWord;
     }
-    // B-644 (Crown): the element only; its pieces are on the panel's sources line (B-634 named them here).
     return WoRGameNames::GetElementName(Exec->GetElementForSourceOption(CurrentActor.Get(), Source));
 }
 
@@ -2412,7 +2229,7 @@ TArray<TArray<int32>> UCombatCommandMenuSubsystem::GetInfusionElementGroups() co
         return Groups;
     }
     const TArray<EInfusionSourceOption> &Sources = VFX->GetCachedSources();
-    // None and Raw push no element, so they never share a chip (ED-51 stacks elements only).
+    // ED-51
     const auto ElementOf = [&](int32 Index)
     {
         const EInfusionSourceOption Source = Sources[Index];
@@ -2466,20 +2283,17 @@ FText UCombatCommandMenuSubsystem::GetCurrentInfusionSourceName() const
 
 bool UCombatCommandMenuSubsystem::CanInfusePendingAction() const
 {
-    // Items skip infusion; so does an action immune to it (bImmuneToInfusion, or the wielder's equipment).
     return PendingActionCategory != EPieMenuCategory::Item && !IsInfusionLockedForPendingAction() && GetInfusionVFXComponent();
 }
 
 bool UCombatCommandMenuSubsystem::CanChooseInfusionElement() const
 {
-    // Attack / Ability always; Breakthrough spells too (BD can pick Innate for Darkness-conversion). Other spells are
-    // origin-bound (one fixed element). One cached source leaves nothing to choose (a plain Caster evolution spell).
     const UInfusionVFXComponent *VFX = GetInfusionVFXComponent();
-    // B-593 (D-271): a spell from a Water source also chooses between Water and Ice.
+    // D-271
     const bool bChoosableKind = PendingActionCategory == EPieMenuCategory::Attack || PendingActionCategory == EPieMenuCategory::Ability ||
                                 (PendingActionCategory == EPieMenuCategory::Spell &&
                                  (ActiveSubmenuSource == EPieMenuCategory::Breakthrough || (VFX && VFX->HasIceEntry())));
-    return CanInfusePendingAction() && bChoosableKind && VFX && GetInfusionElementGroups().Num() > 1; // B-644: elements, not sources
+    return CanInfusePendingAction() && bChoosableKind && VFX && GetInfusionElementGroups().Num() > 1;
 }
 
 FInfusionCostPreview UCombatCommandMenuSubsystem::GetTargetStepCostPreview() const
@@ -2489,7 +2303,6 @@ FInfusionCostPreview UCombatCommandMenuSubsystem::GetTargetStepCostPreview() con
     {
         return FInfusionCostPreview();
     }
-    // The action the confirm would submit (the cost doesn't depend on the target), costed without committing it.
     FPieMenuButtonData Pending;
     Pending.Category = EPieMenuCategory::Target;
     return Exec->PreviewActionCost(CurrentActor.Get(), BuildActionFromButton(Pending));
@@ -2510,7 +2323,7 @@ FTargetPanelView UCombatCommandMenuSubsystem::GetTargetPanel() const
     const bool bWeaponLine = PendingActionCategory == EPieMenuCategory::Attack;
     if (bWeaponLine && !CurrentCapabilities.ActiveWeaponName.IsEmpty())
     {
-        Parts.Add(FText::FromString(CurrentCapabilities.ActiveWeaponName)); // a data name (WeaponData::Name)
+        Parts.Add(FText::FromString(CurrentCapabilities.ActiveWeaponName));
     }
     if (bWeaponLine && LC && CurrentCapabilities.bCanSwitchWeapon && OpenTargetPanelLine == ETargetPanelLine::Weapon)
     {
@@ -2529,10 +2342,8 @@ FTargetPanelView UCombatCommandMenuSubsystem::GetTargetPanel() const
         const auto LevelName = [](int32 Level) { return Level >= 0 && Level < static_cast<int32>(UE_ARRAY_COUNT(LevelNames)) ? LevelNames[Level] : FText::AsNumber(Level); };
         const bool bElement = CanChooseInfusionElement();
         const TArray<EInfusionSourceOption> &Sources = VFX->GetCachedSources();
-        const TArray<TArray<int32>> Groups = GetInfusionElementGroups(); // B-644: one chip per element
+        const TArray<TArray<int32>> Groups = GetInfusionElementGroups();
         const int32 ActiveGroup = FindInfusionElementGroup(Groups, VFX->GetCurrentSourceIndex());
-        // B-599: no infusion, no line (it was "No infusion"); the title names an infused action's element.
-        // B-613: a kept infusion turned off for this action (not enough EP) says so.
         if (PendingInfusionLevel <= 0 && bStickyInfusionDropped)
         {
             Parts.Add(LOCTEXT("PanelInfusionDropped", "Infusion off: not enough EP"));
@@ -2554,7 +2365,6 @@ FTargetPanelView UCombatCommandMenuSubsystem::GetTargetPanel() const
             View.ActiveElement = bElement ? ActiveGroup : INDEX_NONE;
             if (bElement && Groups.IsValidIndex(ActiveGroup))
             {
-                // B-644 (Crown): where the lit element comes from, "Water: Adapter + Weapon crystal".
                 TArray<FText> Pieces;
                 for (const int32 Source : Groups[ActiveGroup])
                 {
@@ -2586,13 +2396,13 @@ void UCombatCommandMenuSubsystem::PickTargetPanelChoice(ETargetPanelChoice Line,
     case ETargetPanelChoice::Weapon:
         if (View.Weapons.IsValidIndex(Index) && Index != View.ActiveWeapon)
         {
-            ExecuteSwitchWeapon(); // two weapons: the other one
+            ExecuteSwitchWeapon();
         }
         return;
     case ETargetPanelChoice::Element:
         if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent(); VFX && View.Elements.IsValidIndex(Index))
         {
-            const TArray<TArray<int32>> Groups = GetInfusionElementGroups(); // B-644: a chip is an element; its first source
+            const TArray<TArray<int32>> Groups = GetInfusionElementGroups();
             VFX->SetSourceIndex(Groups.IsValidIndex(Index) ? Groups[Index][0] : Index);
             if (PendingInfusionLevel > 0)
             {
@@ -2617,7 +2427,6 @@ void UCombatCommandMenuSubsystem::BroadcastAfterWeaponSwitch()
         OnCommandMenuReady.Broadcast(BuildMainMenuButtons());
         return;
     }
-    // B-592: X in the Attack step switches the weapon and stays; the new weapon's crystal is a new source.
     if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent())
     {
         VFX->CacheAvailableSources();
@@ -2633,9 +2442,6 @@ void UCombatCommandMenuSubsystem::BroadcastAfterWeaponSwitch()
 
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::RebuildCurrentPicker() const
 {
-    // ResolvedTargetType — not PendingTargetType — so that after the category
-    // step this rebuilds the narrowed single-team list, not the full Anyone
-    // set. The two are equal whenever no category step was taken.
     const TArray<AActor *> Targets = ResolveTargets(ResolvedTargetType);
     if (ResolvedTargetType == ETargetType::Self || ResolvedTargetCount == ETargetCount::All)
     {
@@ -2677,7 +2483,6 @@ TArray<AActor *> UCombatCommandMenuSubsystem::ResolveTargets(ETargetType TargetT
     if (UserTeam < 0)
         return Result;
 
-    // ADD THIS LAMBDA HERE — right before the switch
     auto IsAlive = [](AActor *Actor) -> bool
     {
         if (!Actor)
@@ -2685,16 +2490,13 @@ TArray<AActor *> UCombatCommandMenuSubsystem::ResolveTargets(ETargetType TargetT
         UCharacterDataComponent *CDC = Actor->FindComponentByClass<UCharacterDataComponent>();
         return CDC && CDC->bIsAlive;
     };
-    // D-253: the dead can be picked for one thing, a Sapphire on a dead ally (the revive). The user's own side
-    // then lists its dead too; enemies are always the living only.
+    // D-253
     const bool bDeadAlliesToo = IsPendingItemRevive();
     auto IsAllyTarget = [&IsAlive, bDeadAlliesToo](AActor *Actor) -> bool
     {
         return Actor && (bDeadAlliesToo || IsAlive(Actor));
     };
 
-    // Returns the candidate pool for the role only; the count axis
-    // (Single/Double/All) is applied at selection time, not here.
     switch (TargetType)
     {
     case ETargetType::Self:
@@ -2743,12 +2545,11 @@ TArray<AActor *> UCombatCommandMenuSubsystem::ResolveTargets(ETargetType TargetT
 
 void UCombatCommandMenuSubsystem::ConfirmActionWithTarget(AActor *SelectedTarget)
 {
-    // Rebuild the action button with the resolved target attached
     FPieMenuButtonData ActionButton;
     ActionButton.ButtonID = PendingActionID;
     ActionButton.Category = PendingActionCategory;
     ActionButton.DataReference = PendingActionData.Get();
-    ActionButton.DataIndex = PendingActionDataIndex; // restore slot index (consumables)
+    ActionButton.DataIndex = PendingActionDataIndex;
     ActionButton.TargetActor = SelectedTarget;
 
     FString TargetName = TEXT("(no target)");
@@ -2776,11 +2577,10 @@ void UCombatCommandMenuSubsystem::ConfirmActionWithTarget(AActor *SelectedTarget
            *TargetName);
     if (PendingActionCategory == EPieMenuCategory::Attack && SelectedTarget && CurrentActor.IsValid())
     {
-        LastAttackTargets.Add(CurrentActor.Get(), SelectedTarget); // B-582 (D-266): the next Attack picker opens on it
+        LastAttackTargets.Add(CurrentActor.Get(), SelectedTarget);  // D-266
     }
     RememberStickyInfusion();
 
-    // Clear pending state
     PendingActionCategory = EPieMenuCategory::None;
     PendingActionID.Empty();
     PendingActionData.Reset();
@@ -2796,14 +2596,13 @@ void UCombatCommandMenuSubsystem::ConfirmActionWithTargets(const TArray<AActor *
     ActionButton.ButtonID = PendingActionID;
     ActionButton.Category = PendingActionCategory;
     ActionButton.DataReference = PendingActionData.Get();
-    ActionButton.DataIndex = PendingActionDataIndex; // restore slot index (consumables)
+    ActionButton.DataIndex = PendingActionDataIndex;
     ActionButton.Targets = SelectedTargets;
 
     UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Action confirmed: %s on %d targets"),
            *PendingActionID, SelectedTargets.Num());
     RememberStickyInfusion();
 
-    // Clear pending state — same pattern as ConfirmActionWithTarget
     PendingActionCategory = EPieMenuCategory::None;
     PendingActionID.Empty();
     PendingActionData.Reset();
@@ -2812,8 +2611,6 @@ void UCombatCommandMenuSubsystem::ConfirmActionWithTargets(const TArray<AActor *
 
     SubmitConfirmedAction(ActionButton);
 }
-
-// ==================== ACTION SUBMISSION ====================
 
 ESpellSource UCombatCommandMenuSubsystem::MapCategoryToSpellSource(
     EPieMenuCategory SubmenuCategory) const
@@ -2838,9 +2635,6 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
 {
     FAction Action;
 
-    // Determine action type + data ref. For per-actor target buttons (Category=Target,
-    // single-target), or group confirm buttons (Category=Target, Targets populated),
-    // the actual action type lives in PendingActionCategory.
     const EPieMenuCategory ResolvedCategory =
         (ButtonData.Category == EPieMenuCategory::Target)
             ? PendingActionCategory
@@ -2853,11 +2647,10 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
     switch (ResolvedCategory)
     {
     case EPieMenuCategory::Attack:
-        Action.ActionType = EActionType::Ability; // attack/ability merge: attacks dispatch as Ability (SkillData + IsAttack)
+        Action.ActionType = EActionType::Ability;
         Action.SkillData = Cast<USkillDataBase>(DataRef);
         if (!Action.SkillData)
         {
-            // Attack main-menu button doesn't carry data — pull the active weapon's attack.
             if (ULoadoutComponent *LC = GetLoadoutComponent())
             {
                 Action.SkillData = LC->GetCurrentAttack();
@@ -2876,8 +2669,6 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
     case EPieMenuCategory::Item:
     {
         Action.ActionType = EActionType::Item;
-        // Consumable identity comes from the live usable-items entry the button points
-        // at (DataIndex, B-313), not a UObject* payload.
         if (ULoadoutComponent *LC = GetLoadoutComponent())
         {
             const TArray<FItemLoadoutSlot> Items = LC->GetUsableItems();
@@ -2887,7 +2678,6 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
             }
             else
             {
-                // Surface a dropped index instead of a silent empty action.
                 UE_LOG(LogTemp, Warning,
                        TEXT("[CombatCommandMenu] Item action has invalid DataIndex=%d (usable items=%d) — ItemData left empty"),
                        ButtonData.DataIndex, Items.Num());
@@ -2899,7 +2689,7 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
         Action.ActionType = EActionType::Defend;
         break;
     case EPieMenuCategory::EndTurn:
-        Action.ActionType = EActionType::EndTurn; // B-170e
+        Action.ActionType = EActionType::EndTurn;
         break;
     case EPieMenuCategory::Flee:
         Action.ActionType = EActionType::Flee;
@@ -2910,8 +2700,6 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
         break;
     }
 
-    // Targets — group buttons carry array; per-actor buttons carry single TargetActor;
-    // legacy fallback to DataReference (for older Target buttons that stuffed the actor there).
     if (ButtonData.Targets.Num() > 0)
     {
         Action.Targets = ButtonData.Targets;
@@ -2925,7 +2713,7 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
         Action.Targets.Add(Single);
     }
 
-    // Infusion stamp: spells and abilities/attacks only, and never while stunned (D-023 A)
+    // D-023
     if ((Action.ActionType == EActionType::Spell || Action.ActionType == EActionType::Ability) &&
         !IsCurrentActorStunned())
     {
@@ -2939,9 +2727,8 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
                 Action.SelectedSource = Sources.IsValidIndex(Idx)
                                             ? Sources[Idx]
                                             : EInfusionSourceOption::None;
-                Action.bIceInfusion = VFX->IsSourceIce(Idx); // B-593 (D-271)
+                Action.bIceInfusion = VFX->IsSourceIce(Idx);  // D-271
 
-                // Route level by action type
                 if (Action.ActionType == EActionType::Spell)
                 {
                     Action.SpellInfusionLevel = Level;
@@ -2971,9 +2758,6 @@ void UCombatCommandMenuSubsystem::SubmitConfirmedAction(
            static_cast<int32>(Action.SelectedSource),
            static_cast<int32>(Action.SpellSource));
 
-    // B-229: the pick goes through this machine's combat player controller. On a client it is sent to the
-    // server (the client's orchestrator runs no fight), and the menu closes: the server's turn state says what
-    // happens next (the client HUD is B-228b).
     ACombatPlayerController *LocalController = ACombatPlayerController::FindLocal(GetGameInstance());
     if (LocalController && !WoRAuthority::HasAuthority(LocalController))
     {
@@ -3000,26 +2784,18 @@ void UCombatCommandMenuSubsystem::SubmitConfirmedAction(
 
     if (LocalController)
     {
-        // Authority (host, standalone): the same server-side check a client's pick gets, then the orchestrator.
         LocalController->RequestMenuPick(FCombatPickRequest::FromAction(CurrentActor.Get(), Action));
     }
     else
     {
-        // No combat player controller (headless specs, another controller class): straight to the orchestrator.
         Orchestrator->SubmitActionAsync(Action);
     }
 
-    // B-110: a finished (sync) action was closed by HandleActionExecuted, and a refused one
-    // re-requested this actor's turn, which reopened the menu; closing after either would shut a
-    // menu the player needs. Close only while the action is still running, or when the menu's
-    // actor no longer has the turn (combat not in progress, submission dropped).
     if (bIsOpen && (Orchestrator->IsWaitingForAsyncAction() || !Orchestrator->IsActorsTurn(CurrentActor.Get())))
     {
         Close();
     }
 }
-
-// ==================== HELPERS ====================
 
 ULoadoutComponent *UCombatCommandMenuSubsystem::GetLoadoutComponent() const
 {
@@ -3045,7 +2821,7 @@ bool UCombatCommandMenuSubsystem::IsCurrentActorStunned() const
 bool UCombatCommandMenuSubsystem::IsInfusionLockedForPendingAction() const
 {
     UObject *ActionData = PendingActionData.Get();
-    if (!ActionData && PendingActionCategory == EPieMenuCategory::Attack) // B-620: the main-menu Attack carries none; the weapon's attack
+    if (!ActionData && PendingActionCategory == EPieMenuCategory::Attack)
     {
         if (const ULoadoutComponent *LC = GetLoadoutComponent())
         {
@@ -3057,7 +2833,7 @@ bool UCombatCommandMenuSubsystem::IsInfusionLockedForPendingAction() const
 
 void UCombatCommandMenuSubsystem::SetPendingInfusionLevel(int32 Level)
 {
-    bStickyInfusionDropped = false; // any level set after the drop is the player's own
+    bStickyInfusionDropped = false;
     PendingInfusionLevel = IsInfusionLockedForPendingAction()
                                ? 0
                                : FMath::Clamp(Level, 0, InfusionConstants::MAX_INFUSION_LEVEL);
@@ -3071,8 +2847,6 @@ FLinearColor UCombatCommandMenuSubsystem::GetElementColor(int32 ElementIndex) co
 {
     return ElementColors::GetColorForElement(static_cast<ESpellElement>(ElementIndex));
 }
-
-// ==================== DEBUG ====================
 
 void UCombatCommandMenuSubsystem::DebugLogCapabilities() const
 {
@@ -3099,8 +2873,8 @@ void UCombatCommandMenuSubsystem::DebugLogCapabilities() const
     UE_LOG(LogTemp, Log, TEXT("ActiveWeapon:   %s"), *CurrentCapabilities.ActiveWeaponName);
     UE_LOG(LogTemp, Log, TEXT("ActiveRing:     %s"), *CurrentCapabilities.ActiveRingName);
     UE_LOG(LogTemp, Log, TEXT("BreakChance:    %s"), CurrentCapabilities.bRingHasBreakChance ? TEXT("YES") : TEXT("NO"));
-    UE_LOG(LogTemp, Log, TEXT("LastAttackOn:   %s"), *GetNameSafe(GetLastAttackTarget(CurrentActor.Get()))); // B-582
-    const FTargetPanelView Panel = GetTargetPanel(); // B-592
+    UE_LOG(LogTemp, Log, TEXT("LastAttackOn:   %s"), *GetNameSafe(GetLastAttackTarget(CurrentActor.Get())));
+    const FTargetPanelView Panel = GetTargetPanel();
     UE_LOG(LogTemp, Log, TEXT("TargetPanel:    %s line=%d \"%s\" weapons=%d elements=%d levels=%d"), Panel.bShown ? TEXT("shown") : TEXT("none"),
            static_cast<int32>(Panel.Open), *Panel.Summary.ToString(), Panel.Weapons.Num(), Panel.Elements.Num(), Panel.Levels.Num());
 }
@@ -3113,7 +2887,7 @@ bool UCombatCommandMenuSubsystem::PressMenuKey(EPieMenuCategory Category)
     }
     if (Category == EPieMenuCategory::Back)
     {
-        // B-436g (D-258): Back everywhere past the main menu. On it there is nowhere to go, and closing would strand the turn.
+        // D-258
         if (CurrentDepth == ECombatMenuDepth::Main)
         {
             return false;
@@ -3123,17 +2897,16 @@ bool UCombatCommandMenuSubsystem::PressMenuKey(EPieMenuCategory Category)
     }
     if (Category == EPieMenuCategory::Attack && PendingActionCategory == EPieMenuCategory::Attack && IsSingleTargetPickerOpen())
     {
-        // B-582 (D-266): 1 / A again in the Attack picker attacks the highlighted target (1, 1 is a quick attack). The
-        // Position picker's 1 is its own branch below; this needs the Attack picker.
+        // D-266
         return ConfirmHighlightedTarget();
     }
     if (Category == EPieMenuCategory::Target)
     {
-        return ConfirmHighlightedTarget(); // B-582b (D-267): Enter / Space, in any single-target picker; nothing elsewhere
+        return ConfirmHighlightedTarget();  // D-267
     }
     TArray<FPieMenuButtonData> View;
     const bool bInfusionKey = Category == EPieMenuCategory::CycleSource || Category == EPieMenuCategory::CycleLevel;
-    // B-592 (D-268): in a target step 2 / X is the weapon line and 3 / Y the infusion lines, never Skills / Items.
+    // D-268
     const EPieMenuCategory PanelButton = CommandMenuRules::TargetPanelButtonForKey(Category);
     if (PanelButton != EPieMenuCategory::None && CurrentDepth == ECombatMenuDepth::TargetSelection)
     {
@@ -3144,13 +2917,12 @@ bool UCombatCommandMenuSubsystem::PressMenuKey(EPieMenuCategory Category)
     {
         View = RebuildCurrentPicker();
     }
-    else if (CommandMenuRules::IsMainMenuKey(Category) && CurrentDepth == ECombatMenuDepth::Main) // B-391
+    else if (CommandMenuRules::IsMainMenuKey(Category) && CurrentDepth == ECombatMenuDepth::Main)
     {
         View = BuildMainMenuButtons();
     }
     else if (const int32 Slot = CommandMenuRules::PositionPickerRowForKey(Category); Slot != INDEX_NONE && IsPositionPickerOpen())
     {
-        // B-588: 1 / A, 2 / X, 3 / Y pick the picker's rows, top to bottom (as BattleHUDView::AssignMenuKeys shows them).
         TArray<FPieMenuButtonData> Rows = BuildPositionButtons();
         Rows.RemoveAll([](const FPieMenuButtonData &Row) { return Row.Category != EPieMenuCategory::MoveRow; });
         if (Rows.IsValidIndex(Slot) && Rows[Slot].bEnabled)
@@ -3167,7 +2939,7 @@ bool UCombatCommandMenuSubsystem::PressMenuKey(EPieMenuCategory Category)
         UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Key for %s: no such button here"), *UEnum::GetValueAsString(Category));
         return false;
     }
-    const FPieMenuButtonData Pressed = *Button; // HandleSelection can rebuild the menu
+    const FPieMenuButtonData Pressed = *Button;
     HandleSelection(Pressed);
     return true;
 }

@@ -1,4 +1,3 @@
-// DurabilityHeaderWidget.cpp
 
 #include "UI/Combat/CommandMenu/DurabilityHeaderWidget.h"
 #include "Equipment/Rings/RingData.h"
@@ -16,8 +15,8 @@
 
 namespace HeaderLabels
 {
-	constexpr const TCHAR* RingDur   = TEXT("AD"); // adapter durability (D-107)
-	constexpr const TCHAR* WeaponDur = TEXT("WD");  // Reserved for Item 32
+	constexpr const TCHAR* RingDur   = TEXT("AD");  // D-107
+	constexpr const TCHAR* WeaponDur = TEXT("WD");
 }
 
 void UDurabilityHeaderWidget::NativeConstruct()
@@ -26,7 +25,6 @@ void UDurabilityHeaderWidget::NativeConstruct()
 
 	ClearFlags(RF_Transactional);
 
-	// Default state — both lines hidden until Refresh is called
 	HideSlot1();
 	HideSlot2();
 }
@@ -66,10 +64,6 @@ void UDurabilityHeaderWidget::RefreshForActor(AActor *InActor)
 		return;
 	}
 
-	// === Resource detection (class-agnostic) ===
-	// Read the active loadout to determine what durability resources this
-	// character actually has, regardless of class.
-
 	bool bHasRingResource = false;
 	bool bHasWeaponResource = false;
 
@@ -78,9 +72,6 @@ void UDurabilityHeaderWidget::RefreshForActor(AActor *InActor)
 	{
 		const FCombatLoadout &Loadout = LC->GetActiveLoadout();
 
-		// Ring resource: any usable ring across the loadout. Resonators
-		// hold rings in RingLoadout; Generic/Caster hold a single ring
-		// in PrimaryRing when PrimarySlotType == Ring.
 		auto RingIsUsable = [](const FRingLoadoutEntry &Entry)
 		{
 			return Entry.IsValid() &&
@@ -102,10 +93,6 @@ void UDurabilityHeaderWidget::RefreshForActor(AActor *InActor)
 			bHasRingResource = true;
 		}
 
-		// Weapon resource: active weapon with a slotted, non-broken attachment.
-		// Resolve per-instance attachment via LoadoutComponent — the asset-side
-		// AttachedItem carries no runtime durability, so broken-state must be
-		// read from the runtime attachment (writes go to runtime post-Phase-B).
 		if (UWeaponData *ActiveWeapon = LC->GetActiveWeapon())
 		{
 			const FRuntimeAttachedItem WeaponAttachment = LC->GetCrystalEntryByHolder(ActiveWeapon);
@@ -116,7 +103,6 @@ void UDurabilityHeaderWidget::RefreshForActor(AActor *InActor)
 		}
 	}
 
-	// === Bind unified crystal manager if any durability resource exists ===
 	if (bHasRingResource || bHasWeaponResource)
 	{
 		if (UGameInstance *GI = GetGameInstance())
@@ -128,9 +114,6 @@ void UDurabilityHeaderWidget::RefreshForActor(AActor *InActor)
 		}
 	}
 
-	// === Slot assignment per locked rule ===
-	// Slot 1: ring if present, else weapon if present, else hidden
-	// Slot 2: weapon if BOTH ring AND weapon are present, else hidden
 	if (bHasRingResource)
 	{
 		UpdateSlot1FromRing();
@@ -154,7 +137,6 @@ void UDurabilityHeaderWidget::RefreshForActor(AActor *InActor)
 		HideSlot2();
 	}
 
-	// === Header visibility ===
 	const bool bAnyLineVisible = bHasRingResource || bHasWeaponResource;
 	if (bAnyLineVisible)
 	{
@@ -299,20 +281,17 @@ void UDurabilityHeaderWidget::HandleCrystalDurabilityChanged(AActor *Actor, UObj
 	if (Actor != BoundActor.Get())
 		return;
 
-	// Ring crystal: always updates slot 1 (ring is the primary durability resource).
 	if (Cast<URingData>(Holder))
 	{
 		UpdateSlot1FromRing();
 		return;
 	}
 
-	// Weapon crystal: slot 2 if the character has a ring resource, slot 1 otherwise.
 	if (!Cast<UWeaponData>(Holder))
 	{
 		return;
 	}
 
-	// Re-detect ring presence (loadout may have changed mid-turn — defensive).
 	ULoadoutComponent *LC = Actor->FindComponentByClass<ULoadoutComponent>();
 	bool bHasRingResource = false;
 	if (LC)
@@ -355,9 +334,6 @@ void UDurabilityHeaderWidget::HandleCrystalBroken(AActor *Actor, UObject *Holder
 	if (Actor != BoundActor.Get())
 		return;
 
-	// A break may have triggered a ring auto-switch, which can change which
-	// slot displays which resource. Cheapest correct response: re-detect
-	// resources and re-bind from scratch.
 	RefreshForActor(Actor);
 }
 

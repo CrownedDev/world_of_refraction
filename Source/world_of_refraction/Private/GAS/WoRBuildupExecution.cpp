@@ -1,4 +1,3 @@
-// WoRBuildupExecution.cpp
 
 #include "GAS/WoRBuildupExecution.h"
 #include "AbilitySystemComponent.h"
@@ -33,9 +32,7 @@ FBuildupMathInputs UWoRBuildupExecution::ReadAttributes(const FWoRBuildupRequest
 														Inputs.SourceStatusMultiplier);
 	}
 
-	// WoRResistance::GetHitTypeResistance's rule on the attributes: the hit's element-axis type (None and
-	// Generic read Resist_NonElemental; an Ice hit reads Resist_Ice, B-273b), plus the type that also resists it
-	// (a Water hit adds Ice, B-226, Q-145b; an Ice hit adds nothing), plus the physical subtype when the hit has one.
+	// Q-145b
 	const FWoRHitKind Hit = Request.GetHitKind();
 	const EWoRDamageType ElementType = Hit.ElementType();
 	const EWoRDamageType AlsoType = ElementTable::For(ElementType).AlsoResistedBy;

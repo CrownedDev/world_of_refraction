@@ -1,8 +1,4 @@
-// LoadoutEntriesSpec.cpp
-// B-480 (D-210): loadout entries. Each class's entry limits: a Generic's two weapon entries and one adapter entry (the
-// adapter beside two weapons is its adapter in use), a Resonator's one weapon and up to five adapters, a Refractor's one
-// entry. An entry's two augment sockets take two stones, which stack (the same stat twice) and cost one each. Where an
-// evolution may go: never on a Resonator's weapon or a Generic's adapter, cleared by taking it off.
+// D-210
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,7 +21,6 @@ namespace
 {
 	const FCrystalId ENTRIES_TEST_STONE = StatStone::Make(ESubStat::Resistance, EItemTier::C_Tier);
 	constexpr int32 ENTRIES_TEST_STONES_ON_ONE_ENTRY = 2;
-	/** EntriesHas: any SlotIndex (LoadoutGearEvolutionIndex uses -1 and -2). */
 	constexpr int32 ENTRIES_ANY_SLOT = TNumericLimits<int32>::Min();
 
 	FRuntimeAttachedItem EntriesTestStone()
@@ -62,7 +57,6 @@ namespace
 		return Entry;
 	}
 
-	/** A Generic with two weapon entries and an adapter entry beside them. */
 	FCombatLoadout EntriesTestGeneric()
 	{
 		FCombatLoadout Loadout;
@@ -219,4 +213,4 @@ void FLoadoutEntriesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

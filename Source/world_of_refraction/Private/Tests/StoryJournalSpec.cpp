@@ -1,6 +1,4 @@
-// StoryJournalSpec.cpp
-// B-194 (HubAndStory §4, Q-194): collected memories unlock V's lines and conversations, the hub
-// journal plays them, and lore read on a trial map is kept for rereading.
+// Q-194
 
 #if WITH_DEV_AUTOMATION_TESTS
 

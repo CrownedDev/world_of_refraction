@@ -1,7 +1,3 @@
-// FieldEnemyTeamSpec.cpp
-// B-184 (Enemies §2-3): enemy teams on the map. Several teams caught at once send their strongest
-// member each, at most three; a win beats every caught team for the run; a beaten team is gone
-// when the trial level loads again.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,7 +20,6 @@ BEGIN_DEFINE_SPEC(FFieldEnemyTeamSpec, "WoR.Trial.FieldEnemyTeam",
 				  EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FWoRTestWorld> TestWorld;
 
-	/** An enemy whose stat pool grows with WorldLevel (GetTotalPool). */
 	static UCharacterData *NewEnemy(int32 WorldLevel)
 	{
 		UCharacterData *Enemy = FWoRTestWorld::NewCharacterData();
@@ -32,7 +27,6 @@ BEGIN_DEFINE_SPEC(FFieldEnemyTeamSpec, "WoR.Trial.FieldEnemyTeam",
 		return Enemy;
 	}
 
-	/** The id a team placed under Name gets (UEncounterComponent::GetEncounterId). */
 	FName IdFor(FName Name) const
 	{
 		return FName(*UWorld::RemovePIEPrefix(TestWorld->GetWorld()->PersistentLevel->GetPathName() + TEXT(".") + Name.ToString()));

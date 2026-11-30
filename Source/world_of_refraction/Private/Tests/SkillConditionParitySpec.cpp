@@ -1,11 +1,4 @@
-// SkillConditionParitySpec.cpp
-// B-337d (D-130, Q-337c): a skill effect's authored conditions (FSkillCondition) read across into the one
-// vocabulary (SkillConditions) and check through WoRConditions. Parity grid: every trigger x side x AND / OR,
-// singly and in pairs, over fighter HP / EP states, with and without a target, for the three call sites (an
-// actor-state check, the impact path's defense outcomes, an action's result), against a copy of the old
-// checks (USkillEffectManager::IsSingleTriggerMet, FireDefenseTriggerEffects, UActionExecutor's EventMet).
-// The old float percent could misread an exact boundary; the grid stays off exact boundaries, and the boundary
-// cases below pin the exact answer.
+// D-130, Q-337c
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -41,8 +34,6 @@ namespace
 		Out.MaxEP = Max;
 		return Out;
 	}
-
-	// ---- The old checks, copied (parity reference) ----
 
 	float OldPercent(int32 Current, int32 Max)
 	{
@@ -116,8 +107,6 @@ namespace
 			});
 	}
 
-	// ---- The new check: the context a call site builds ----
-
 	bool NewCheck(const TArray<FSkillCondition> &Conditions, ESkillCheck Check, const FParityScene &Scene)
 	{
 		FWoRFighterState States[PF_Count];
@@ -128,7 +117,7 @@ namespace
 		}
 		FWoRConditionContext Context;
 		SkillConditions::PrepareContext(Context, Check, Scene.Fired);
-		if (Check != ESkillCheck::ActionResult) // an action's gate reads no fighter
+		if (Check != ESkillCheck::ActionResult)
 		{
 			Context.Self = &States[PF_Self];
 			Context.SelfTeam = {States[PF_Self], States[PF_Ally]};
@@ -138,10 +127,8 @@ namespace
 				Context.TargetTeam = {States[PF_Target], States[PF_Foe]};
 			}
 		}
-		// B-337e: the check reads the migrated, authored group (ToAuthored), which must give the same answer.
 		const bool bReadAcross = SkillConditions::IsGroupMet(Conditions, Check, Context, Scene.bHasTarget);
 		const bool bMigrated = SkillConditions::IsGroupMet(SkillConditions::ToAuthored(Conditions), Check, Context, Scene.bHasTarget);
-		// A disagreement between the two is reported by CountMismatches against the old check (bMigrated is returned).
 		return bMigrated;
 	}
 
@@ -179,7 +166,6 @@ namespace
 		return Out;
 	}
 
-	/** Fighter HP / EP off every exact boundary of 30% / 75% (and a fighter with no max). */
 	TArray<FParityScene> ParityStates()
 	{
 		const int32 Values[] = {0, 123, 299, 301, 749, 751, PARITY_MAX_POOL};
@@ -202,7 +188,6 @@ namespace
 		return Out;
 	}
 
-	/** Every scene a check is asked in: each state with / without a target, and the check's events. */
 	TArray<FParityScene> ParityScenes(ESkillCheck Check)
 	{
 		TArray<TArray<ESkillTrigger>> EventSets;
@@ -304,7 +289,6 @@ void FSkillConditionParitySpec::Define()
 		{
 			It(FString::Printf(TEXT("give the old answer (check %d)"), static_cast<int32>(Check)), [this, Check]()
 			{
-				// Every pair over a spread of the conditions (each trigger in a few shapes).
 				const TArray<FSkillCondition> All = ParityAllConditions();
 				constexpr int32 PARITY_PAIR_STRIDE = 7;
 				TArray<FSkillCondition> Spread;
@@ -320,7 +304,6 @@ void FSkillConditionParitySpec::Define()
 						Groups.Add({A, B});
 					}
 				}
-				// Two ANDs and two ORs on both sides.
 				Groups.Add({ParityCondition(ESkillTrigger::OnHit, ECondSubject::Self, ECondCombine::And, PARITY_LOW_THRESHOLD),
 							ParityCondition(ESkillTrigger::OnHPBelowThreshold, ECondSubject::Target, ECondCombine::And, PARITY_HIGH_THRESHOLD),
 							ParityCondition(ESkillTrigger::OnPerfectGuard, ECondSubject::Self, ECondCombine::Or, PARITY_LOW_THRESHOLD),
@@ -444,4 +427,4 @@ void FSkillConditionParitySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,6 +1,4 @@
-// ElementDamageSpec.cpp
-// B-064 (D-005 C, D-036, Q-145, Q-146b): the defender's per-element resistance scales elemental damage
-// 1:1, capped at +-50%; non-elemental hits are unchanged; Ignore Defense drops positive resistance.
+// D-005, D-036, Q-145, Q-146b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -43,7 +41,6 @@ int32 HitFireCaster(ESpellElement Element) const
 	return Calculator->CalculateDamage(Attacker, FireCaster, Input).FinalDamage;
 }
 
-/** What a hit of Element should deal to the Fire Caster: the no-resistance damage x (1 - capped resistance). */
 int32 ExpectedAgainstFireCaster(ESpellElement Element, int32 Neutral) const
 {
 	float Resistance = WoRResistance::GetTypeResistance(FireCaster, WoRDamageType::ElementToDamageType(Element));
@@ -117,7 +114,6 @@ void FElementDamageSpec::Define()
 			const int32 Water = HitFireCaster(ESpellElement::Water);
 			TestTrue(TEXT("resistant: less"), Fire < Neutral);
 			TestTrue(TEXT("weak: more"), Water > Neutral);
-			// Rounded before vs after the step: within 1.
 			TestTrue(TEXT("Fire = neutral x (1 - resistance)"),
 					 FMath::Abs(Fire - ExpectedAgainstFireCaster(ESpellElement::Fire, Neutral)) <= 1);
 			TestTrue(TEXT("Water = neutral x (1 - resistance)"),
@@ -193,4 +189,4 @@ void FElementDamageSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

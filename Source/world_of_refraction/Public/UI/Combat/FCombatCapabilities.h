@@ -1,7 +1,3 @@
-// FCombatCapabilities.h
-// Snapshot of what a character can do on their turn.
-// Built once from LoadoutComponent, read by everything else.
-// World of Refraction - Combat UI
 
 #pragma once
 
@@ -20,8 +16,6 @@ USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FCombatCapabilities
 {
     GENERATED_BODY()
-
-    // ==================== AVAILABLE ACTIONS ====================
 
     /** Active weapon exists - show Attack */
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Actions")
@@ -63,8 +57,6 @@ struct WORLD_OF_REFRACTION_API FCombatCapabilities
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Actions")
     bool bHasItems = false;
 
-    // ==================== SPELL POOLS ====================
-    // Each submenu reads directly from the relevant array.
     // Never re-query LoadoutComponent after BuildFrom() runs.
 
     /** Spells for Resonate Weapon submenu */
@@ -83,18 +75,15 @@ struct WORLD_OF_REFRACTION_API FCombatCapabilities
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
     TArray<USpellData *> BreakthroughSpells;
 
-    /** D-083: listed spells whose source is broken, with the reason. Shown greyed out. */
+    /** Listed spells whose source is broken, with the reason. Shown greyed out. (D-083) */
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
     TMap<TObjectPtr<USpellData>, FText> BlockedSpellReasons;
-
-    // ==================== ABILITY POOL ====================
 
     /** Abilities for Abilities submenu (from active weapon) */
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Abilities")
     TArray<UAbilityData *> WeaponAbilities;
 
-    /** B-474 (D-207): the skill list of the weapon not in hand (a Generic with two weapon entries). The menu offers it
-     *  while "Switch to the weapon of the skill you use" is on; using one switches to that weapon. */
+    /** The skill list of the weapon not in hand (a Generic with two weapon entries). (D-207) */
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Abilities")
     TArray<UAbilityData *> OtherWeaponAbilities;
 
@@ -102,15 +91,10 @@ struct WORLD_OF_REFRACTION_API FCombatCapabilities
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Display")
     FString OtherWeaponName;
 
-    // ==================== ITEM POOL ====================
-
     /** Usable items in the active loadout's item slots (CrystalId only —
      *  resolve display name via ItemIdentity::GetDisplayName). */
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Items")
     TArray<FCrystalId> AvailableItems;
-
-    // ==================== DISPLAY DATA ====================
-    // Used by Create*Button functions for descriptions and tints.
 
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Display")
     FString ActiveWeaponName;
@@ -134,52 +118,35 @@ struct WORLD_OF_REFRACTION_API FCombatCapabilities
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Display")
     bool bRingHasBreakChance = false;
 
-    // ==================== CLASS ====================
-
     /** Stored so submenus know which ring source to route to */
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities")
     ECharacterClass CharacterClass = ECharacterClass::Generic;
 
-    // ==================== FACTORY ====================
-
-    /**
-     * Build capabilities from a LoadoutComponent.
-     * This is the ONLY place LoadoutComponent is queried for menu purposes.
-     * RefractionColor is pre-resolved by the caller (BD uses the pure-BD colour
-     * constant; others use their element colour). GetElementColorFn maps
-     * ESpellElement (as int32) to a display color for the remaining slots.
-     */
     static FCombatCapabilities BuildFrom(
         ULoadoutComponent *LC,
         ECharacterClass CharClass,
         FLinearColor InRefractionColor,
         TFunction<FLinearColor(int32)> GetElementColorFn);
 
-    // ==================== HELPERS ====================
-
-    /** True if at least one action is available */
     bool HasAnyAction() const
     {
         return bCanAttack || bHasWeaponCrystal || bHasRefractions ||
                bHasBreakthrough || bHasPrimaryRing || bHasRingLoadout;
     }
 
-    /** True if Resonate Ring button should show */
     bool ShouldShowResonateRing() const
     {
         return bHasPrimaryRing || bHasRingLoadout;
     }
 
-    /** Why Spell is listed but can't be cast (D-083); empty when it can. */
+    // D-083
     FText GetBlockedReason(const USpellData *Spell) const
     {
         const FText *Reason = BlockedSpellReasons.Find(const_cast<USpellData *>(Spell));
         return Reason ? *Reason : FText::GetEmpty();
     }
 
-    /** Get the correct spell pool for a given menu category */
     const TArray<USpellData *> &GetSpellsForCategory(EPieMenuCategory Category) const;
 
-    /** Empty array returned when category has no spells */
     static const TArray<USpellData *> EmptySpells;
 };

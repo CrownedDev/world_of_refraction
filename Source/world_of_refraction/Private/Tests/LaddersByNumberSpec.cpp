@@ -1,9 +1,3 @@
-// LaddersByNumberSpec.cpp
-// B-288: every rung of the combat ladders pinned by number, so a retune is a deliberate edit here too:
-// tier-gap damage and cost (-4..+4), requirement gap (-5..+5), tier power (F..S), the crit damage gear
-// ceiling x2.5 and the Damage Taken Down cap 90%. WoR.Scaling covers the shapes; this covers the values.
-// The C++ ladders are pinned (a tuning asset may retune them on purpose); one wrapper call per ladder checks
-// that the tuning path falls through to the C++ value while no asset exists.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,18 +15,14 @@ namespace
 
 	constexpr int32 TIER_GAP_FIRST = -4;
 	constexpr int32 TIER_GAP_LAST = 4;
-	/** Gap -4 .. +4: an action through a stronger channel hits harder; out-tiering the channel costs up to half. */
 	constexpr float TIER_GAP_DAMAGE_EXPECTED[] = {1.30f, 1.20f, 1.13f, 1.06f, 1.00f, 0.90f, 0.78f, 0.64f, 0.50f};
-	/** Gap -4 .. +4: the opposite way, down to x0.77 and up to x2.00. */
 	constexpr float TIER_GAP_COST_EXPECTED[] = {0.77f, 0.83f, 0.88f, 0.94f, 1.00f, 1.11f, 1.28f, 1.56f, 2.00f};
 
 	constexpr int32 REQ_GAP_FIRST = -5;
 	constexpr int32 REQ_GAP_LAST = 5;
-	/** Gap -5 .. +5 (required - yours): +40% over-statted down to x0.32 five under. */
 	constexpr float REQUIREMENT_GAP_EXPECTED[] = {1.40f, 1.30f, 1.20f, 1.13f, 1.06f, 1.00f, 0.90f, 0.78f, 0.64f, 0.50f, 0.32f};
 
 	constexpr int32 LADDERS_TIER_COUNT = 7;
-	/** F .. S: about +30% a tier. */
 	constexpr float TIER_POWER_EXPECTED[LADDERS_TIER_COUNT] = {1.00f, 1.30f, 1.70f, 2.20f, 2.85f, 3.70f, 4.80f};
 
 	constexpr float LADDERS_CRIT_GEAR_CEILING = 2.5f;
@@ -48,7 +38,6 @@ namespace
 	constexpr float FACTOR_FOR_UP = 3.0f;
 	constexpr float NO_PERCENT = 0.0f;
 
-	/** Gap -> index into a ladder table that starts at First. */
 	int32 IndexOf(int32 Gap, int32 First)
 	{
 		return Gap - First;
@@ -68,7 +57,6 @@ void FLaddersByNumberSpec::Define()
 			TestEqual(FString::Printf(TEXT("damage at gap %+d"), Gap), TierGapDamage::CodeTierGapDamage(Gap),
 					  TIER_GAP_DAMAGE_EXPECTED[IndexOf(Gap, TIER_GAP_FIRST)], LADDER_TOLERANCE);
 		}
-		// Through the tier pair the game uses: an S action through an F channel is the +4 rung.
 		if (!UCombatTuningData::GetActive())
 		{
 			TestEqual(TEXT("S through F"), TierGapDamage::GetTierGapDamageMultiplier(EItemTier::S_Tier, EItemTier::F_Tier),
@@ -90,8 +78,7 @@ void FLaddersByNumberSpec::Define()
 		}
 	});
 
-	// B-326 (D-119): rungs +1..+5 are unread now (any shortfall is the flat REQUIREMENT_UNMET_DAMAGE_FACTOR); a met
-	// skill still reads 0 and below (the over-requirement boost). Retire the +rungs after Crown's PIE pass.
+	// D-119
 	It("pins the requirement-gap ladder -5..+5: 1.40 1.30 1.20 1.13 1.06 1.00 0.90 0.78 0.64 0.50 0.32", [this]()
 	{
 		for (int32 Gap = REQ_GAP_FIRST; Gap <= REQ_GAP_LAST; ++Gap)
@@ -140,4 +127,4 @@ void FLaddersByNumberSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

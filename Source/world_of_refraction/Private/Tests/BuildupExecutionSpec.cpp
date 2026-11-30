@@ -1,8 +1,3 @@
-// BuildupExecutionSpec.cpp
-// GAS stage 3 (B-042l): UWoRBuildupExecution reads the source's StatusMultiplier and the target's
-// status resistance layers from the ASCs and runs WoRBuildupMath: the same buildup as
-// UStatusBuildupManager::AddStatusBuildup for the same hit, and applied as Buildup += that amount.
-// B-273b: the pair and the FromPair hit kind make the same request; an Ice hit reads Resist_Ice alone.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +15,6 @@
 
 namespace
 {
-	/** Well under the bar's cap, so no hit triggers or resets it. */
 	constexpr float BUILDUP_EXEC_AMOUNT = 10.0f;
 	constexpr int32 BUILDUP_EXEC_RESIST_ID = 4601;
 	constexpr int32 BUILDUP_EXEC_SLASH_RESIST_ID = 4602;
@@ -28,13 +22,11 @@ namespace
 	constexpr int32 BUILDUP_EXEC_FIRE_MULTIPLIER_ID = 4604;
 	constexpr int32 BUILDUP_EXEC_CURSE_ID = 4605;
 	constexpr int32 BUILDUP_EXEC_TURNS = 3;
-	/** A ModifyStatusResist far below the floor, so the clamp at RESISTANCE_MIN is what counts. */
 	constexpr float BUILDUP_EXEC_CURSE_PERCENT = -300.0f;
-	/** Percents, as buff values are. */
 	constexpr float BUILDUP_EXEC_RESIST_PERCENT = 20.0f;
 	constexpr float BUILDUP_EXEC_MULTIPLIER_PERCENT = 50.0f;
 	constexpr float BUILDUP_EXEC_TOLERANCE = 1.0e-4f;
-	/** An Ice resistance only GAS holds: nothing in the game grants Ice resistance yet (Q-042o). */
+	// Q-042o
 	constexpr float BUILDUP_EXEC_ICE_RESIST = 0.2f;
 }
 
@@ -47,7 +39,6 @@ BEGIN_DEFINE_SPEC(FBuildupExecutionSpec, "WoR.GAS.BuildupExecution",
 	UAbilitySystemComponent *SourceASC = nullptr;
 	UAbilitySystemComponent *TargetASC = nullptr;
 
-	/** ASC + attribute sync: the attributes hold what the getters return (B-041). */
 	static UAbilitySystemComponent *GiveAttributes(AActor *Actor)
 	{
 		UAbilitySystemComponent *ASC = FWoRTestWorld::AddComponent<UAbilitySystemComponent>(Actor);
@@ -63,13 +54,11 @@ BEGIN_DEFINE_SPEC(FBuildupExecutionSpec, "WoR.GAS.BuildupExecution",
 		}
 	}
 
-	/** The execution's buildup for Request, over the ASCs' attributes. */
 	float GASBuildup(const FWoRBuildupRequest &Request) const
 	{
 		return WoRBuildupMath::Compute(UWoRBuildupExecution::ReadAttributes(Request, SourceASC, TargetASC));
 	}
 
-	/** What AddStatusBuildup adds to Target's bar for the hit (the bar is emptied first). */
 	float LiveBuildup(ESpellElement Element, EPhysicalDamageType PhysicalType) const
 	{
 		Buildup->ResetStatusBar(Target);
@@ -94,7 +83,6 @@ void FBuildupExecutionSpec::Define()
 		{
 			SourceASC = GiveAttributes(Source);
 			TargetASC = GiveAttributes(Target);
-			// A raised source multiplier and two target resistances, so each step reads a real attribute.
 			if (USkillEffectManager *SEM = TestWorld->GetSubsystem<USkillEffectManager>())
 			{
 				SEM->ApplyEffect(Source, FActiveSkillEffect::CreateBuff(TEXT("Buildup exec multiplier"), BUILDUP_EXEC_MULTIPLIER_ID,
@@ -117,7 +105,7 @@ void FBuildupExecutionSpec::Define()
 		if (!TestNotNull(TEXT("StatusBuildupManager"), Buildup) || !TestNotNull(TEXT("Source ASC"), SourceASC) ||
 			!TestNotNull(TEXT("Target ASC"), TargetASC))
 		{
-			Buildup = nullptr; // each case returns early
+			Buildup = nullptr;
 		}
 	});
 
@@ -170,7 +158,6 @@ void FBuildupExecutionSpec::Define()
 			const FString Case = bSkip ? TEXT("baked-in multiplier") : TEXT("full pipeline");
 			const FWoRBuildupRequest Request = UWoRBuildupExecution::MakeRequest(*Buildup, Source, Target, BUILDUP_EXEC_AMOUNT,
 																				 ESpellElement::Fire, EPhysicalDamageType::None, bSkip);
-			// A baked-in multiplier skips the element-keyed step too (AddStatusBuildup's step 5b).
 			TestEqual(*(Case + TEXT(": element-keyed multiplier read only on the full pipeline")),
 					  Request.Inputs.ElementStatusMultiplier > 1.0f, !bSkip);
 			TestEqual(*(Case + TEXT(": resistance clamped at the floor")), WoRBuildupMath::GetTotalStatusResistance(Request.Inputs),
@@ -269,7 +256,6 @@ void FBuildupExecutionSpec::Define()
 	It("keeps the gathered numbers when the attributes aren't synced", [this]()
 	{
 		if (!Buildup) return;
-		// An ASC holding the sets but no attribute sync: its attributes are 0, not the getters' values.
 		AActor *Unsynced = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData(), true);
 		UAbilitySystemComponent *UnsyncedASC = Unsynced ? FWoRTestWorld::AddComponent<UAbilitySystemComponent>(Unsynced) : nullptr;
 		if (!TestNotNull(TEXT("Unsynced ASC"), UnsyncedASC)) return;
@@ -299,4 +285,4 @@ void FBuildupExecutionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

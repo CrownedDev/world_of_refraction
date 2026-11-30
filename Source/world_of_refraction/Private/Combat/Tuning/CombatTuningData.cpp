@@ -1,4 +1,3 @@
-// CombatTuningData.cpp
 
 #include "Combat/Tuning/CombatTuningData.h"
 #include "AI/AIDecisionConstants.h"
@@ -18,13 +17,10 @@
 
 namespace
 {
-	// B-278: cooked by the Asset Manager's CombatTuningData rule (DefaultGame.ini, AlwaysCook).
 	const TCHAR *COMBAT_TUNING_ASSET_PATH = TEXT("/Game/Data/Combat/DA_CombatTuning_Default.DA_CombatTuning_Default");
 
-	/** Float noise allowed when comparing asset values with the C++ constants. */
 	constexpr float TUNING_COMPARE_TOLERANCE = 1.0e-6f;
 
-	/** A ladder's FScalableFloat multiplies its curve by Value; 1 keeps the curve's own numbers. */
 	constexpr float LADDER_CURVE_SCALE = 1.0f;
 
 	const ECombatLadder TUNING_LADDERS[] = {
@@ -52,8 +48,6 @@ namespace
 		}
 	}
 
-	/** Ladders whose keys are indices: outside the range the C++ value (no scaling) applies. The
-	 *  gap ladders instead hold their end values past the range, as the C++ clamp does. */
 	bool TuningLadderIsIndexed(ECombatLadder Ladder)
 	{
 		return Ladder != ECombatLadder::TierGapDamage && Ladder != ECombatLadder::TierGapCost &&
@@ -115,8 +109,6 @@ UCombatTuningData::UCombatTuningData()
 
 const UCombatTuningData *UCombatTuningData::GetActive()
 {
-	// Same lookup as UResistanceProfileData::GetActive: a miss is remembered until the next world
-	// starts; outside the editor the asset stays loaded so a GC never forces a load mid-fight.
 	static TWeakObjectPtr<const UCombatTuningData> Cached;
 	static bool bMissing = false;
 	static bool bResetBound = false;
@@ -129,7 +121,6 @@ const UCombatTuningData *UCombatTuningData::GetActive()
 	{
 		return Cached.Get();
 	}
-	// The statics and the load are game-thread only; elsewhere the C++ values apply.
 	if (bMissing || !UObjectInitialized() || !IsInGameThread())
 	{
 		return nullptr;
@@ -171,7 +162,6 @@ const FScalableFloat &UCombatTuningData::LadderField(ECombatLadder Ladder) const
 
 void UCombatTuningData::GetLadderKeyRange(ECombatLadder Ladder, int32 &OutFirst, int32 &OutLast)
 {
-	// The gap ladders' C++ tables are flat beyond +-4 (tier gap) and +-5 (requirement gap).
 	constexpr int32 TIER_GAP_LAST_STEP = 4;
 	constexpr int32 REQUIREMENT_GAP_LAST_STEP = 5;
 	constexpr int32 TIER_INDEX_LAST = 6;
@@ -245,7 +235,6 @@ float UCombatTuningData::GetLadder(ECombatLadder Ladder, int32 Key, float CodeVa
 	{
 		return CodeValue;
 	}
-	// A row that isn't in the table keeps the C++ value (FScalableFloat alone would return Value).
 	float Out = CodeValue;
 	const FRealCurve *Found = nullptr;
 	if (!Field.EvaluateCurveAtLevel(Out, Found, static_cast<float>(FMath::Clamp(Key, First, Last)), GetName(), false) || !Found)
@@ -318,7 +307,7 @@ FString UCombatTuningData::GetCombatTuningString() const
 						   AIKillSecureFactor, AIFreeActionFactor, AIStarveMargin, AIDelayDecay);
 	Out += FString::Printf(TEXT("\n  AI defend try   Easy %.2f  Medium %.2f  Hard %.2f  Expert %.2f"),
 						   AIDefenseAttemptEasy, AIDefenseAttemptMedium, AIDefenseAttemptHard, AIDefenseAttemptExpert);
-	// C++ only until B-042 moves the caps into data (Q-218); listed so one print shows the whole baseline.
+	// Q-218
 	Out += FString::Printf(TEXT("\n  C++ caps        defense ceiling %.2f  crit base x%.2f  crit stat cap x%.2f  crit gear ceiling x%.2f"),
 						   CombatConstants::DEFENSE_REDUCTION_CEILING, CombatConstants::CRIT_DMG_BASE,
 						   CombatConstants::CRIT_DAMAGE_STAT_CAP, CombatConstants::CRIT_DAMAGE_GEAR_CEILING);
@@ -330,7 +319,6 @@ FString UCombatTuningData::GetDifferencesFromCode() const
 	FString Out;
 	for (const ECombatLadder Ladder : TUNING_LADDERS)
 	{
-		// A table without the ladder's row is silent at lookup (it keeps the C++ value); report it here.
 		const FScalableFloat &Field = LadderField(Ladder);
 		if (Field.Curve.CurveTable && !Field.Curve.CurveTable->FindCurve(Field.Curve.RowName, GetName(), false))
 		{
@@ -369,7 +357,6 @@ FString UCombatTuningData::GetDifferencesFromCode() const
 	Single(TEXT("StrainInfusionDeficitL2"), StrainInfusionDeficitL2, BrokenDarknessConstants::STRAIN_INFUSION_DEFICIT_L2);
 	Single(TEXT("StrainPowerFactorMax"), StrainPowerFactorMax, BrokenDarknessConstants::STRAIN_POWER_FACTOR_MAX);
 	Single(TEXT("StrainControlFactorMin"), StrainControlFactorMin, BrokenDarknessConstants::STRAIN_CONTROL_FACTOR_MIN);
-	// B-345: the AI weights and thresholds.
 	Single(TEXT("AIKillPotentialScore"), static_cast<float>(AIKillPotentialScore), static_cast<float>(AIConstants::KILL_POTENTIAL_SCORE));
 	Single(TEXT("AIHPMissingWeight"), AIHPMissingWeight, AIConstants::HP_MISSING_WEIGHT);
 	Single(TEXT("AIThreatWeight"), AIThreatWeight, AIConstants::THREAT_WEIGHT);

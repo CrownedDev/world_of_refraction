@@ -1,4 +1,3 @@
-// ApparelBonusLine.cpp
 
 #include "Equipment/Apparel/ApparelBonusLine.h"
 #include "Equipment/FEquipmentStatBonus.h"
@@ -9,7 +8,7 @@
 
 namespace
 {
-	constexpr int32 APPAREL_PILLAR_COUNT = 3; // Mind, Body, Spirit
+	constexpr int32 APPAREL_PILLAR_COUNT = 3;
 }
 
 const TArray<ESubStat> &ApparelBonusLine::GetRollableSubStats()
@@ -96,7 +95,7 @@ void ApparelBonusLine::AddTo(const FApparelBonusLine &Line, FEquipmentStatBonus 
 	case ESubStat::Reflex:
 		Lines.BonusReflex += Points;
 		break;
-	case ESubStat::TurnSpeed: // D-208: never rolled
+	case ESubStat::TurnSpeed:  // D-208
 	case ESubStat::None:
 	default:
 		break;

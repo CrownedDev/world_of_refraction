@@ -1,7 +1,3 @@
-// FullAfterRestSpec.cpp
-// CS-6 (docs/Audits/CharacterStateAudit.md, clash 6): after a rest a member starts the next fight at its real full HP,
-// gear, stones and run levels included. The rest used to bank the asset formula's HP (CalculateMaxHealth), which the
-// pawn's own larger max then kept as the starting HP.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,7 +17,7 @@ namespace
 	constexpr int32 FULL_REST_SEED = 6;
 	constexpr int32 FULL_REST_BODY_LEVELS = 5;
 	constexpr int32 FULL_REST_WOUNDED_HP = 1;
-	constexpr int32 FULL_REST_MAX_HEALTH_POINTS = 10; // so Body scales HP
+	constexpr int32 FULL_REST_MAX_HEALTH_POINTS = 10;
 }
 
 BEGIN_DEFINE_SPEC(FFullAfterRestSpec, "WoR.Party.FullAfterRest", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -46,7 +42,6 @@ void FFullAfterRestSpec::Define()
 		Member.PawnClass = ACombatCharacter::StaticClass();
 		Member.CharacterData = Data;
 		Party->Members.Add(Member);
-		// Body levels earned this run raise the pawn's max above the asset formula.
 		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), FULL_REST_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
 		Run->AddRunEarnedLevels(UPoolSubsystem::GetCharacterKey(Party->Members.Last()), EWorldPillar::Body, FULL_REST_BODY_LEVELS);
 	});
@@ -62,10 +57,10 @@ void FFullAfterRestSpec::Define()
 	{
 		const int32 Slot = PartySession ? PartySession->GetMemberSlotByData(Data) : INDEX_NONE;
 		if (!TestTrue(TEXT("Member in the party"), Slot != INDEX_NONE)) return;
-		PartySession->SetMemberVitals(Slot, FULL_REST_WOUNDED_HP, 0); // the last fight left it wounded
+		PartySession->SetMemberVitals(Slot, FULL_REST_WOUNDED_HP, 0);
 		PartySession->RestMembersWhere([](const FPartyMember &) { return true; });
 
-		AActor *Pawn = TestWorld->SpawnCombatant(Data); // the next fight's pawn
+		AActor *Pawn = TestWorld->SpawnCombatant(Data);
 		const UCharacterDataComponent *CharComp = Pawn ? Pawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!TestNotNull(TEXT("Pawn"), CharComp)) return;
 		if (!TestTrue(TEXT("Run levels raise the max above the asset formula"), CharComp->MaxHP > Data->CalculateMaxHealth())) return;
@@ -85,4 +80,4 @@ void FFullAfterRestSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

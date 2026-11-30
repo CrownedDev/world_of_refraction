@@ -1,4 +1,3 @@
-// JoinRequestCardWidget.cpp
 
 #include "UI/Coop/JoinRequestCardWidget.h"
 
@@ -25,22 +24,19 @@
 
 namespace JoinRequestCardStyle
 {
-	// This card's own layout (mockup 2_join_request, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float CardWidth = 710.0f;
 	constexpr float CardPadding = 30.0f;
 	constexpr float CornerMargin = 90.0f;
 	constexpr float SeatHeight = 80.0f;
 	constexpr float SeatPadding = 21.0f;
-	/** Under the menus and the host-lost card (100): a corner notice. */
 	constexpr int32 ZOrder = 40;
-	/** One seat row per party slot that can be an AI seat (never the leader's). */
 	constexpr int32 MaxSeats = PartyConstants::MAX_PARTY_MEMBERS - 1;
 }
 
 namespace JoinRequestKeys
 {
-	/** Hold this long to answer (a tap of View stays free for the map, D-063 / InputMap). */
+	// D-063
 	constexpr float HOLD_SECONDS = 0.5f;
 	inline const FName ACTION_NAME(TEXT("IA_Coop_AnswerJoinRequest"));
 	inline const FKey KEYBOARD = EKeys::Tab;
@@ -49,7 +45,7 @@ namespace JoinRequestKeys
 
 UJoinRequestCardWidget::UJoinRequestCardWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
-	SetIsFocusable(true); // the keys, once held to answer
+	SetIsFocusable(true);
 }
 
 TSharedRef<SWidget> UJoinRequestCardWidget::RebuildWidget()
@@ -100,7 +96,6 @@ TSharedRef<SWidget> UJoinRequestCardWidget::RebuildWidget()
 		ReplaceText = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 		NoteText = MakeWrappedText(WidgetTree, LineFontSize, WarnColor);
 		MessageText = MakeWrappedText(WidgetTree, LineFontSize, WarnColor);
-		// B-481: Card.Hints is a key-hint pattern; B-553: drawn as caps, so a click on Refuse or Close does what the key does.
 		HintText = MakeHintBar(WidgetTree, LineFontSize, CyanColor, /*bBar=*/false);
 		AddToColumn(Column, ReplaceText, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
 		AddToColumn(Column, NoteText, FMargin(0.0f, LineGap, 0.0f, 0.0f));
@@ -114,14 +109,14 @@ void UJoinRequestCardWidget::Refresh(const FJoinRequestCard &InCard, bool bInFoc
 {
 	if (InCard.PlayerId != Card.PlayerId || !bInFocused)
 	{
-		Message = FText::GetEmpty(); // a new request, or let go: the last answer's message goes
+		Message = FText::GetEmpty();
 	}
 	Card = InCard;
 	bFocused = bInFocused;
 	SeatRow = FMath::Clamp(SeatRow, 0, FMath::Max(0, Card.Seats.Num() - 1));
 	if (!TitleText)
 	{
-		return; // headless
+		return;
 	}
 	TitleText->SetText(Card.Title);
 	WithText->SetText(Card.WithLine);
@@ -142,7 +137,6 @@ void UJoinRequestCardWidget::Refresh(const FJoinRequestCard &InCard, bool bInFoc
 	NoteText->SetText(Card.Note);
 	WoRMenuStyle::SetShown(NoteText, !Card.Note.IsEmpty());
 	WoRKeyHints::SetHint(HintText, Card.Hints);
-	// Not answering: mouse clicks go through to the game.
 	SetVisibility(bFocused ? ESlateVisibility::Visible : ESlateVisibility::HitTestInvisible);
 	RefreshSelection();
 	ShowMessage(Message);
@@ -191,7 +185,6 @@ void UJoinRequestCardWidget::PressGive()
 		ShowMessage(LOCTEXT("NoSeat", "No AI seat to give."));
 		return;
 	}
-	// On success the request goes, the run broadcasts and the presenter shows the next one (or hides the card).
 	ShowMessage(WoRJoinRequestCard::Give(GetWorld(), Card.PlayerId, Card.Seats[SeatRow].Slot));
 }
 
@@ -213,7 +206,6 @@ FReply UJoinRequestCardWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	}
 	else if (InKeyEvent.IsRepeat())
 	{
-		// A held A / X / B answers once.
 	}
 	else if (WoRMenuStyle::IsConfirmKey(Key))
 	{
@@ -235,7 +227,7 @@ FReply UJoinRequestCardWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 
 int32 UJoinRequestCardWidget::FindSeatUnder(const FPointerEvent &MouseEvent) const
 {
-	const int32 Count = bFocused ? FMath::Min(Card.Seats.Num(), SeatWidgets.Num()) : 0; // idle, the card is not answered
+	const int32 Count = bFocused ? FMath::Min(Card.Seats.Num(), SeatWidgets.Num()) : 0;
 	for (int32 Index = 0; Index < Count; ++Index)
 	{
 		const UBorder *Frame = SeatWidgets[Index].Frame.Get();
@@ -249,7 +241,6 @@ int32 UJoinRequestCardWidget::FindSeatUnder(const FPointerEvent &MouseEvent) con
 
 FReply UJoinRequestCardWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a seat, so a resting cursor doesn't fight the keys.
 	const int32 Seat = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindSeatUnder(InMouseEvent);
 	if (Seat != INDEX_NONE && Seat != SeatRow)
 	{
@@ -284,7 +275,7 @@ void UJoinRequestCardPresenter::OnWorldBeginPlay(UWorld &InWorld)
 	URunStateComponent *Found = URunStateComponent::Find(&InWorld);
 	if (!Found || !Found->GetOwner() || !Found->GetOwner()->HasAuthority())
 	{
-		return; // a client, or no run here: only the host answers
+		return;
 	}
 	Run = Found;
 	RequestsChangedHandle = Found->OnJoinRequestsChanged.AddUObject(this, &UJoinRequestCardPresenter::Sync);
@@ -314,14 +305,14 @@ void UJoinRequestCardPresenter::Sync()
 	const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	if (bFocused && PartySession && PartySession->IsFightRunning())
 	{
-		ReleaseKeys(); // seats are fixed in a fight: the card says to answer after it
+		ReleaseKeys();
 	}
 	UJoinRequestCardWidget *Shown = Card.Get();
 	if (!Shown || !Shown->IsInViewport())
 	{
 		if (Shown)
 		{
-			Hide(); // taken off the viewport by something else: start clean (no second hold binding)
+			Hide();
 			Shown = nullptr;
 		}
 		APlayerController *PC = World->GetFirstPlayerController();
@@ -358,14 +349,14 @@ void UJoinRequestCardPresenter::Focus()
 	const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	if (bFocused || !PC || (PartySession && PartySession->IsFightRunning()))
 	{
-		return; // in a fight the card's note says to answer after it
+		return;
 	}
 	bFocused = true;
-	Shown->SetVisibility(ESlateVisibility::Visible); // focusable before the focus goes to it
+	Shown->SetVisibility(ESlateVisibility::Visible);
 	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(Shown->TakeWidget());
 	PC->SetInputMode(InputMode);
-	if (!PC->ShouldShowMouseCursor() && !WoRKeyHints::IsGamepad(Shown)) // B-553: the mouse can answer too
+	if (!PC->ShouldShowMouseCursor() && !WoRKeyHints::IsGamepad(Shown))
 	{
 		PC->SetShowMouseCursor(true);
 		CursorShownFor = PC;
@@ -389,7 +380,6 @@ bool UJoinRequestCardPresenter::ReleaseKeys()
 		return false;
 	}
 	bFocused = false;
-	// The card is only focused from play (UI-only input blocks the hold key), so play gets the keys back.
 	if (APlayerController *PC = Card.IsValid() ? Card->GetOwningPlayer() : nullptr)
 	{
 		PC->SetInputMode(FInputModeGameOnly());
@@ -417,7 +407,7 @@ void UJoinRequestCardPresenter::Hide()
 
 void UJoinRequestCardPresenter::AddHoldKey(APlayerController *PC)
 {
-	RemoveHoldKey(); // one binding at a time
+	RemoveHoldKey();
 	UEnhancedInputComponent *Input = PC ? Cast<UEnhancedInputComponent>(PC->InputComponent) : nullptr;
 	UEnhancedInputLocalPlayerSubsystem *Mappings =
 		PC ? ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()) : nullptr;
@@ -430,7 +420,7 @@ void UJoinRequestCardPresenter::AddHoldKey(APlayerController *PC)
 	{
 		AnswerAction = NewObject<UInputAction>(this, JoinRequestKeys::ACTION_NAME);
 		AnswerAction->ValueType = EInputActionValueType::Boolean;
-		AnswerAction->bConsumeInput = false; // a tap still reaches whatever else the key does
+		AnswerAction->bConsumeInput = false;
 		UInputTriggerHold *Hold = NewObject<UInputTriggerHold>(AnswerAction);
 		Hold->HoldTimeThreshold = JoinRequestKeys::HOLD_SECONDS;
 		Hold->bIsOneShot = true;

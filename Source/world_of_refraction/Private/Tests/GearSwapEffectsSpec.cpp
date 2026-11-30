@@ -1,6 +1,4 @@
-// GearSwapEffectsSpec.cpp
-// B-081 (D-008): gear effects follow a mid-fight swap. A ring switch takes the old ring's
-// starting effects off and puts the new ring's on; swapping back gives them back once.
+// D-008
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,7 +33,7 @@ namespace
 		Payload.EffectType = ESkillEffectType::DamageBuff;
 		Payload.Value = GEAR_SWAP_TEST_BUFF_PERCENT;
 		Payload.Target = ETargetType::Self;
-		Payload.bPermanent = true; // a gear passive, like an authored ring effect
+		Payload.bPermanent = true;
 		FSkillEffect Effect;
 		Effect.EffectName = TEXT("Ring buff");
 		Effect.Payloads.Add(Payload);
@@ -52,7 +50,6 @@ BEGIN_DEFINE_SPEC(FGearSwapEffectsSpec, "WoR.Effects.GearSwap",
 	USkillEffectManager *Effects = nullptr;
 	AActor *Wearer = nullptr;
 
-	/** Battle prep for gear (ACombatOrchestrator::PrepareAllLoadoutsForBattle). */
 	void ArmForFight()
 	{
 		Effects->ArmConditionalEffects(Wearer, Loadout->GetActiveConditionalEffectsGathered(Wearer));
@@ -164,4 +161,4 @@ void FGearSwapEffectsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

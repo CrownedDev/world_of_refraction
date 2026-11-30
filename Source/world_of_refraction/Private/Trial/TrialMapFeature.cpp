@@ -1,4 +1,3 @@
-// TrialMapFeature.cpp
 
 #include "Trial/TrialMapFeature.h"
 #include "Player/RunStateComponent.h"
@@ -35,7 +34,7 @@ namespace TrialMapFeatureConstants
 {
 	const FVector DEFAULT_INTERACTION_EXTENT(150.0f, 150.0f, 100.0f);
 	constexpr float MESSAGE_SECONDS = 6.0f;
-	constexpr int32 MESSAGE_KEY = -1; // a new line each time, not keyed
+	constexpr int32 MESSAGE_KEY = -1;
 }
 
 void ATrialMapFeature::ShowMessage(const FText &Message)
@@ -84,7 +83,7 @@ void ATrialMapFeature::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 ATrialMapFeature *ATrialMapFeature::FindNearestInRange(APawn *Pawn)
 {
-	return WoRInteract::FindNearestOverlapping<ATrialMapFeature>(Pawn); // B-256
+	return WoRInteract::FindNearestOverlapping<ATrialMapFeature>(Pawn);
 }
 
 FName ATrialMapFeature::GetFeatureId() const
@@ -99,7 +98,7 @@ bool ATrialMapFeature::IsWithinReach(const APawn *Pawn) const
 
 namespace
 {
-	/** Q-187d: some player already opened this chest (the host's key is the feature id; a friend's is "id@player"). */
+	// Q-187d
 	bool IsOpenedByAnyone(const UTrialRunSubsystem &TrialRun, FName FeatureId)
 	{
 		const FString FriendPrefix = FeatureId.ToString() + TEXT("@");
@@ -116,12 +115,11 @@ namespace
 
 FName ATrialMapFeature::GetFeatureIdFor(const APawn *Pawn) const
 {
-	// Review fix: keyed from the player state (a pawn whose controller is gone mid-travel still names its player).
 	const APlayerState *Player = Pawn ? Pawn->GetPlayerState() : nullptr;
 	const APlayerController *PC = Player ? Cast<APlayerController>(Player->GetOwner()) : nullptr;
 	if (!Player || (PC && PC->IsLocalController()))
 	{
-		return GetFeatureId(); // the host's or solo player's (or no player at all): unchanged
+		return GetFeatureId();
 	}
 	return FName(*FString::Printf(TEXT("%s@%s"), *GetFeatureId().ToString(), *WoRDefeat::PlayerDropKey(Player)));
 }
@@ -134,11 +132,9 @@ void ATrialMapFeature::ShowMessageTo(const APawn *Pawn, const FText &Message)
 		ShowMessage(Message);
 		return;
 	}
-	// Review: the pawn's player state, as GetFeatureIdFor reads it, so a controller missing mid-travel can't put
-	// another player's message on the host's screen.
 	if (AWoRPlayerState *Player = Pawn->GetPlayerState<AWoRPlayerState>())
 	{
-		Player->Client_ShowFeatureMessage(Message); // B-235c: on that player's own screen
+		Player->Client_ShowFeatureMessage(Message);
 	}
 }
 
@@ -177,8 +173,6 @@ void ATrialMapFeature::OnTriggerEndOverlap(UPrimitiveComponent * /*OverlappedCom
 	RefreshHint();
 }
 
-// ==================== CHEST ====================
-
 FGameplayTag ATrialChest::GetLootPool() const
 {
 	return LootPool.IsValid() ? LootPool : AEnemyZone::FindZoneAt(GetWorld(), GetActorLocation()).LootPool;
@@ -187,15 +181,13 @@ FGameplayTag ATrialChest::GetLootPool() const
 void ATrialChest::Interact(APawn *Pawn)
 {
 	UTrialRunSubsystem *TrialRun = GetTrialRun();
-	// B-235c (D-103): loot is personal: each player opens the chest once for their own roll.
+	// D-103
 	const FName PlayerFeatureId = GetFeatureIdFor(Pawn);
 	if (!TrialRun || TrialRun->HasFound(PlayerFeatureId))
 	{
 		return;
 	}
 	const FGameplayTag Pool = GetLootPool();
-	// The run seed and the chest's own id (the player's, B-235c): the same chest gives the same item on a replayed
-	// seed; the host's (and solo) roll is unchanged. The id is hashed as text (an FName's hash changes between launches).
 	const int32 Seed = static_cast<int32>(
 		HashCombine(GetTypeHash(TrialRun->GetRunSeed()), FCrc::StrCrc32(*PlayerFeatureId.ToString())));
 	UObject *Item = TrialLoot::PickFromPool(TrialLoot::GatherPool(Pool), Pool, Seed);
@@ -210,20 +202,18 @@ void ATrialChest::Interact(APawn *Pawn)
 	}
 	if (!TrialLoot::GrantTo(Pawn, Item))
 	{
-		// Left closed so the player can come back with room.
 		UE_LOG(LogWoR, Warning, TEXT("[TrialChest] %s - could not give %s to %s"), *GetName(), *Item->GetName(),
 			   Pawn ? *Pawn->GetName() : TEXT("<none>"));
 		ShowMessageTo(Pawn, LOCTEXT("ChestNoRoom", "No room for what is in the chest."));
 		return;
 	}
 	const FText ItemName = TrialLoot::GetItemName(Item);
-	// Merge B-187c + B-235c, Q-187d: B-073's chest tally counts a chest once (its first open by anyone: the run-end
-	// payout already pays every player in full), then B-235c's per-player key and message.
+	// Q-187d
 	if (!IsOpenedByAnyone(*TrialRun, GetFeatureId()))
 	{
-		TrialRun->RecordChestReward(); // B-073 (D-094): chests add more to the run's tally
+		TrialRun->RecordChestReward();  // D-094
 	}
-	TrialRun->RecordItemFound(); // B-632: the Pause menu's Items found
+	TrialRun->RecordItemFound();
 	TrialRun->RecordFound(PlayerFeatureId, FText::Format(LOCTEXT("ChestFound", "Found {0}."), ItemName));
 	ShowMessageTo(Pawn, FText::Format(LOCTEXT("ChestFoundMessage", "Found {0}."), ItemName));
 	RefreshHint();
@@ -231,8 +221,6 @@ void ATrialChest::Interact(APawn *Pawn)
 
 bool ATrialChest::IsOpenedForLocalPlayer() const
 {
-	// B-232d: the run state's copy, so a client's hint follows the run. Merge B-232d + B-235c: a client reads its own
-	// copy's key ("<id>@<player key>", as GetFeatureIdFor records it on the host), not the host's.
 	FName OwnKey = GetFeatureId();
 	const APlayerController *LocalPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (GetNetMode() == NM_Client && LocalPC && LocalPC->PlayerState)
@@ -244,8 +232,8 @@ bool ATrialChest::IsOpenedForLocalPlayer() const
 
 FString ATrialChest::GetHintText() const
 {
-	// B-491 (D-213): the prompt's own line ("E  Open · Chest"). shortcut: this on-screen hint shows the keyboard key
-	// only (it has no widget to ask about the device); the floating prompt (B-443) shows the pad's, and replaces it.
+	// D-213
+	// shortcut: this on-screen hint shows the keyboard key only (it has no widget to ask about the device); the floating prompt (B-443) shows the pad's, and replaces it.
 	return (IsOpenedForLocalPlayer() ? LOCTEXT("ChestOpenedHint", "Opened chest") : WoRHubHUD::FormatPromptLine(GetPrompt())).ToString();
 }
 
@@ -253,8 +241,6 @@ FInteractPrompt ATrialChest::GetPrompt() const
 {
 	return IsOpenedForLocalPlayer() ? FInteractPrompt() : FInteractPrompt(EInteractVerb::Open, LOCTEXT("ChestPromptName", "Chest"));
 }
-
-// ==================== LORE ====================
 
 ATrialLoreObject::ATrialLoreObject()
 {
@@ -265,7 +251,6 @@ ATrialLoreObject::ATrialLoreObject()
 void ATrialLoreObject::Interact(APawn * /*Pawn*/)
 {
 	ShowMessage(FText::Format(LOCTEXT("LoreMessage", "{0}: {1}"), Title, Body));
-	// B-194: kept in the journal for rereading in the hub, whatever happens to the run.
 	const UGameInstance *GameInstance = GetGameInstance();
 	if (UMemoryJournalSubsystem *Journal = GameInstance ? GameInstance->GetSubsystem<UMemoryJournalSubsystem>() : nullptr)
 	{
@@ -288,8 +273,6 @@ FInteractPrompt ATrialLoreObject::GetPrompt() const
 {
 	return FInteractPrompt(EInteractVerb::Read, Title);
 }
-
-// ==================== BOSS ARENA ====================
 
 UCharacterData *ABossArenaTrigger::GetBoss() const
 {
@@ -323,9 +306,8 @@ void ABossArenaTrigger::Interact(APawn * /*Pawn*/)
 
 	UE_LOG(LogWoR, Log, TEXT("[BossArena] %s - challenging %s (%d in the party)"), *GetName(), *Boss->Name,
 		   BattleParty.Num());
-	// Same hand-off as a map encounter (UEncounterComponent): a win marks the arena beaten.
 	TrialRun->SetPendingEncounterSources({GetFeatureId()});
-	TrialRun->SetPendingEnemyRanks({}); // B-224b: no stale list from an earlier fight; the boss takes the fight's rank
+	TrialRun->SetPendingEnemyRanks({});
 	TrialRun->SetPendingFirstStrike(EFirstStrike::None);
 	TrialRun->SetPendingZone(AEnemyZone::FindZoneAt(GetWorld(), GetActorLocation()));
 	const EAIDifficulty BossAI = TrialGate::ResolveEncounterAIDifficulty(TrialRun->GetTrialDifficulty(), bOverrideAIDifficulty, Difficulty);
@@ -343,7 +325,7 @@ FString ABossArenaTrigger::GetHintText() const
 	const UTrialRunSubsystem *TrialRun = GetTrialRun();
 	if (TrialRun && TrialRun->IsEncounterBeaten(GetFeatureId()))
 	{
-		// B-450 (D-187): no rank word; the foe is named.
+		// D-187
 		const UCharacterData *Beaten = GetBoss();
 		return Beaten ? FText::Format(LOCTEXT("ArenaBeatenHint", "{0} is beaten"), FText::FromString(Beaten->Name)).ToString()
 					  : LOCTEXT("ArenaBeatenNoName", "Beaten").ToString();
@@ -356,7 +338,7 @@ FInteractPrompt ABossArenaTrigger::GetPrompt() const
 {
 	const UTrialRunSubsystem *TrialRun = GetTrialRun();
 	const bool bBeaten = TrialRun && TrialRun->IsEncounterBeaten(GetFeatureId());
-	// D-187: no rank word; the opponent's own name says who waits here.
+	// D-187
 	const UCharacterData *Boss = GetBoss();
 	return bBeaten || !Boss ? FInteractPrompt() : FInteractPrompt(EInteractVerb::Challenge, FText::FromString(Boss->Name));
 }

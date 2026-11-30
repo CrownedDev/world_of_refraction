@@ -1,7 +1,4 @@
-// LegacyEffectTypeSpec.cpp
-// B-268: authorable effect types that did nothing. A legacy CritDebuff is stored as the type that's read
-// (CritChanceDebuff), so the crit read sees it. The retired generic Speed Buff / Debuff (D-056) are refused by
-// EffectDefinition validation; EnergyDebuff / RandomDebuff (read by nothing, Q-268) and the alias only warn.
+// D-056, Q-268
 
 #if WITH_DEV_AUTOMATION_TESTS
 

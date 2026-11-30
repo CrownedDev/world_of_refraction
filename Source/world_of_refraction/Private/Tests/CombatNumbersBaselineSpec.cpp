@@ -1,8 +1,4 @@
-// CombatNumbersBaselineSpec.cpp
-// B-224 (Crown, analysis/BaselineNumbers.md "Decided"): every number of the combat baseline pinned: the pillar
-// soft cap 0..7, reference weapon Power and main-pillar requirement by tier, enemy HP by rank, the weapon
-// unmet-requirement factor 0.6 with no scaling (D-119), the Defense ceiling 75% and the un-invested crit x1.25; the tuning
-// data starts at these values and fills its ladder rows with them; Elite is a fleeable rank below Mini-boss.
+// D-119
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,7 +21,6 @@ namespace
 {
 	constexpr float BASELINE_TOLERANCE = 0.001f;
 
-	/** 1 - (1 - L/7)^2 at L = 0..7. */
 	constexpr float PILLAR_CURVE_EXPECTED[] = {0.0f, 0.2653f, 0.4898f, 0.6735f, 0.8163f, 0.9184f, 0.9796f, 1.0f};
 	constexpr float REFERENCE_POWER_EXPECTED[] = {40.0f, 52.0f, 68.0f, 88.0f, 114.0f, 148.0f, 192.0f};
 	constexpr int32 REQUIREMENT_EXPECTED[] = {0, 1, 2, 3, 5, 6, 7};
@@ -35,17 +30,15 @@ namespace
 
 	constexpr float RANK_NORMAL = 1.0f;
 	constexpr float RANK_ELITE = 1.5f;
-	constexpr float RANK_MINIBOSS = 4.0f; // B-293d (Q-293d)
+	constexpr float RANK_MINIBOSS = 4.0f;  // Q-293d
 	constexpr float RANK_BOSS = 8.0f;
 
-	/** B-326 (D-119): one flat penalty for any shortfall, 1 level or 5. */
+	// D-119
 	constexpr float REQUIREMENT_UNMET = 0.6f;
 	constexpr int32 GAP_ONE_UNDER = 1;
 	constexpr int32 GAP_FIVE_UNDER = 5;
-	/** A Body-graded weapon, for the scaling the unmet requirement removes. */
 	constexpr int32 SCALED_BODY_LEVEL = 4;
-	/** B-293d damage floor: a hit of 100 through 75% Defense, 90% Damage Taken Down and a Guard (half) keeps 10. */
-	constexpr float FLOOR_SHARE = 0.1f; // B-293d (Q-293d, Crown): a hit keeps at least a tenth
+	constexpr float FLOOR_SHARE = 0.1f;  // Q-293d
 	constexpr int32 FLOOR_HIT = 100;
 	constexpr float FLOOR_GUARD_SHARE = 0.5f;
 	constexpr float FLOOR_DAMAGE_TAKEN = 0.1f;
@@ -131,7 +124,6 @@ void FCombatNumbersBaselineSpec::Define()
 		TestEqual(TEXT("met"), BodyRequirementOf(GAP_FIVE_UNDER).GetWeaponRequirementFactor(AtFive), WeaponRequirement::WEAPON_REQ_FACTOR_MAX,
 				  BASELINE_TOLERANCE);
 
-		// Unmet: the weapon part is Power x 0.6 with no scaling, even at a level the grade would scale from.
 		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
 		Weapon->Power = CombatBaseline::WEAPON_REFERENCE_POWER_F;
 		Weapon->Tier = EItemTier::F_Tier;
@@ -152,7 +144,7 @@ void FCombatNumbersBaselineSpec::Define()
 	{
 		TestEqual(TEXT("the floor share"), DamageConstants::HIT_DAMAGE_FLOOR_SHARE, FLOOR_SHARE, BASELINE_TOLERANCE);
 		FDamageMathInputs Inputs;
-		Inputs.BaseDamage = FMath::RoundToInt(FLOOR_HIT * FLOOR_GUARD_SHARE); // Guard already took half
+		Inputs.BaseDamage = FMath::RoundToInt(FLOOR_HIT * FLOOR_GUARD_SHARE);
 		Inputs.GuardFactor = FLOOR_GUARD_SHARE;
 		Inputs.StatusEffectModifier = FLOOR_DAMAGE_TAKEN;
 		Inputs.DamageTakenFactor = FLOOR_DAMAGE_TAKEN;
@@ -208,7 +200,6 @@ void FCombatNumbersBaselineSpec::Define()
 			for (int32 Key = First; Key <= Last; ++Key)
 			{
 				const float Code = UCombatTuningData::GetCodeLadderValue(Ladder, Key);
-				// A wrong CodeValue would show a curve miss: the row must answer on its own.
 				TestEqual(FString::Printf(TEXT("ladder %d key %d from the row"), static_cast<int32>(Ladder), Key),
 						  Tuning->GetLadder(Ladder, Key, Code + 1.0f), Code, BASELINE_TOLERANCE);
 			}
@@ -228,4 +219,4 @@ void FCombatNumbersBaselineSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

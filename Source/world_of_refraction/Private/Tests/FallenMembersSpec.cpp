@@ -1,6 +1,4 @@
-// FallenMembersSpec.cpp
-// B-150 (D-043): a member dead at a fight's end stays in the party, marked fallen, and sits out
-// later fights; a rest spot (ReviveFallenMembers) brings the fallen back at full HP.
+// D-043
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -47,7 +45,6 @@ void FFallenMembersSpec::Define()
 			Party->Members.Add(Member);
 		}
 		PartySession->SetAllMembersFull();
-		// The fight's end banks a dead member's zero (ABattleGameMode::HandleCombatEnd).
 		PartySession->SetMemberVitals(FALLEN_TEST_SLOT, 0, 0);
 	});
 
@@ -95,4 +92,4 @@ void FFallenMembersSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

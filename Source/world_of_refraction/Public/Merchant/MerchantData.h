@@ -1,14 +1,3 @@
-// MerchantData.h
-// Authored merchant definition for the hub/trial merchant system
-// (Resources_Design.md "Hub/Trial Merchants — LOCKED DESIGN", 2026-06-26).
-//
-// v1 = FIXED authored stock lists. The §12 rolled/reroll stock and the C0
-// registry tag-QUERY are v2 layers — tags are authored on items from day one
-// so the v2 migration is "swap list for query".
-//
-// The SAME asset serves both contexts: currency is CONTEXT-driven at purchase
-// time (hub = Prisms, trial = Gold), so currency is deliberately NOT a field
-// here — otherwise every merchant would need two assets.
 
 #pragma once
 
@@ -30,11 +19,10 @@ enum class EMerchantType : uint8
     CombatMaster UMETA(DisplayName = "Combat Master (abilities)"),
     SpellShop UMETA(DisplayName = "Spell Shop (spells)"),
     Spiritualist UMETA(DisplayName = "Spiritualist (evolutions, crystals, repairs)"),
-    // B-195 (HubAndStory §3, D-048): appended, keep the order.
+    // Appended, keep the order. (D-048)
     StoneSmith UMETA(DisplayName = "Stone Smith (augment stones)"),
     LoadoutVendor UMETA(DisplayName = "Loadout Vendor (purchase loadout)")
 };
-/** Every service, for the hub coverage check; keep Last the final value. */
 ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::LoadoutVendor);
 
 /**
@@ -78,7 +66,6 @@ class WORLD_OF_REFRACTION_API UMerchantData : public UPrimaryDataAsset
     GENERATED_BODY()
 
 public:
-    // ==================== IDENTITY ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     EMerchantType MerchantType = EMerchantType::Blacksmith;
@@ -87,8 +74,6 @@ public:
      *  service's V shows; empty: the placeholder cube. TODO(B-143 / B-144): V's real meshes. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     TSoftObjectPtr<UStaticMesh> VOutfitMesh;
-
-    // ==================== AVAILABILITY ====================
 
     /** Where this merchant appears (locked availability rules, option a):
      *  - empty          -> HUB only (the default)
@@ -100,14 +85,10 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Availability")
     FGameplayTagContainer AvailabilityTags;
 
-    // ==================== STOCK ====================
-
     /** v1 fixed authored stock. The §12 rolled-stock generator layers on later
      *  and will replace/augment this list, not the entry shape. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stock", meta = (TitleProperty = "Asset"))
     TArray<FMerchantStockEntry> Stock;
-
-    // ==================== AVAILABILITY QUERIES ====================
 
     /** True when this merchant appears at the hub: no tags authored (the
      *  default) or an explicit Hub tag alongside trial tags. */
@@ -119,8 +100,6 @@ public:
      *  Trial.Garnet matches any Garnet floor tag. */
     UFUNCTION(BlueprintPure, Category = "Merchant")
     bool AppearsInTrial(FGameplayTag ContextTag) const;
-
-    // ==================== DEBUG ====================
 
     /** Formatted snapshot — type, availability, every stock line. */
     UFUNCTION(BlueprintPure, Category = "Debug")
@@ -139,8 +118,5 @@ public:
 #endif
 
 private:
-    /** Shared validation core. Structural problems (empty entry, both Asset
-     *  and Crystal set, bad count) go to OutErrors; sells-the-wrong-type goes
-     *  to OutWarnings (vendor tags may deliberately override the merchant map). */
     void CollectStockIssues(TArray<FString> &OutErrors, TArray<FString> &OutWarnings) const;
 };

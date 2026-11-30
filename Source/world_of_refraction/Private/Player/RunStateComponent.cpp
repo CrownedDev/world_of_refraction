@@ -1,4 +1,3 @@
-// RunStateComponent.cpp
 
 #include "Player/RunStateComponent.h"
 #include "EngineUtils.h"
@@ -126,7 +125,7 @@ void URunStateComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &O
 	DOREPLIFETIME(URunStateComponent, Difficulty);
 	DOREPLIFETIME(URunStateComponent, BeatenEncounters);
 	DOREPLIFETIME(URunStateComponent, Roster);
-	DOREPLIFETIME(URunStateComponent, FoundFeatureIds); // B-232d
+	DOREPLIFETIME(URunStateComponent, FoundFeatureIds);
 	DOREPLIFETIME(URunStateComponent, RunMemories);
 	DOREPLIFETIME(URunStateComponent, UnspentLevels);
 	DOREPLIFETIME(URunStateComponent, RotationIndex);
@@ -134,8 +133,6 @@ void URunStateComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &O
 
 namespace
 {
-	/** B-232d (review): the GameState's copy answers only on a client. The host and solo read the run itself: the
-	 *  copy is filled at the component's BeginPlay, after placed actors may already have asked. */
 	const URunStateComponent *RunStateCopyFor(const UObject *WorldContext)
 	{
 		const UWorld *World = WorldContext ? WorldContext->GetWorld() : nullptr;
@@ -162,7 +159,6 @@ void URunStateComponent::BeginPlay()
 		{
 			PartySession->OnPartyChanged.AddUniqueDynamic(this, &URunStateComponent::HandlePartyChanged);
 		}
-		// B-233b: a logout is a player really leaving (seamless travel keeps its controller, so none fires then).
 		LogoutHandle = FGameModeEvents::GameModeLogoutEvent.AddUObject(this, &URunStateComponent::HandleLogout);
 	}
 }
@@ -185,7 +181,7 @@ void URunStateComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void URunStateComponent::HandlePartyChanged(UParty * /*Party*/)
 {
-	// D-229: names are no longer rewritten here; each viewer reads You or the owner's tag (WoRPlayerBuild::GetCardName).
+	// D-229
 	RefreshRoster();
 }
 
@@ -203,15 +199,14 @@ void URunStateComponent::RefreshRoster()
 			{
 				FRunRosterEntry &Entry = NewRoster.AddDefaulted_GetRef();
 				Entry.Character = Member.CharacterData;
-				Entry.bAISeat = Member.bAISeat; // B-346's AI seat (Q-21-audit)
-				Entry.MemberId = Member.MemberId; // B-360b
+				Entry.bAISeat = Member.bAISeat;  // Q-21
+				Entry.MemberId = Member.MemberId;
 			}
 		}
 	}
 	Roster = MoveTemp(NewRoster);
 	UE_LOG(LogWoR, Log, TEXT("[RunState] Roster: %d member(s)"), Roster.Num());
 
-	// B-360b: a claim on a member that left the party (dismissed, replaced) is released, so that player can take a seat again.
 	if (const AGameStateBase *GameState = GetOwner() && GetOwner()->HasAuthority() ? GetOwningGameState() : nullptr)
 	{
 		for (APlayerState *Player : GameState->PlayerArray)
@@ -280,7 +275,6 @@ void URunStateComponent::PullRunProgress()
 
 void URunStateComponent::OnRep_RunProgress()
 {
-	// B-232d (review): a feature that checked the run at its BeginPlay, before this arrived, takes its state now.
 	for (TActorIterator<ATrialMapFeature> It(GetWorld()); It; ++It)
 	{
 		It->RefreshFromRun();
@@ -363,7 +357,6 @@ const FRunRosterEntry *URunStateComponent::FindRosterEntry(const AActor *Member)
 {
 	const UCharacterDataComponent *CharComp = Member ? Member->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const UCharacterData *Character = CharComp ? CharComp->CharacterData : nullptr;
-	// B-360b: a battle pawn carries its member's id; two copies of one character are two entries.
 	if (CharComp && CharComp->PartyMemberId.IsValid())
 	{
 		const FGuid MemberId = CharComp->PartyMemberId;
@@ -388,7 +381,7 @@ TArray<int32> URunStateComponent::GetSidePlayerIds() const
 			}
 		}
 	}
-	Ids.Sort(); // seat order every machine agrees on (PlayerArray order can differ between server and client)
+	Ids.Sort();
 	return Ids;
 }
 
@@ -399,7 +392,6 @@ int32 URunStateComponent::GetClaimingPlayerId(const FRunRosterEntry &Entry) cons
 		for (const APlayerState *Player : GameState->PlayerArray)
 		{
 			const AWoRPlayerState *WoRPlayer = Cast<AWoRPlayerState>(Player);
-			// B-360b: a member claim first (a copy's own); the claim by character stands for a roster the party did not build.
 			if (WoRPlayer && (WoRPlayer->ClaimsMember(Entry.MemberId) || (!Entry.MemberId.IsValid() && WoRPlayer->ClaimsCharacter(Entry.Character))))
 			{
 				return WoRPlayer->GetPlayerId();
@@ -426,8 +418,7 @@ int32 URunStateComponent::GetCommander(const AActor *Member) const
 	{
 		return Claimed;
 	}
-	// D-150: no unclaimed members in multiplayer (every slot is a player's character or an AI seat), so an unclaimed
-	// member is the host's: solo, that is the one player; in co-op the lowest id (the listen server's). No rotation.
+	// D-150
 	return Side[0];
 }
 
@@ -468,7 +459,7 @@ TArray<int32> URunStateComponent::GetFreeAISeats() const
 
 bool URunStateComponent::RequestJoin(APlayerState *Joiner, UCharacterData *Character, TSoftClassPtr<ACombatCharacter> PawnClass)
 {
-	ON_SCOPE_EXIT { OnJoinRequestsChanged.Broadcast(); }; // B-459c: the host's join request card follows
+	ON_SCOPE_EXIT { OnJoinRequestsChanged.Broadcast(); };
 	if (!GetOwner() || !GetOwner()->HasAuthority() || !Joiner || !Character)
 	{
 		return false;
@@ -497,14 +488,14 @@ bool URunStateComponent::RequestJoin(APlayerState *Joiner, UCharacterData *Chara
 		UE_LOG(LogWoR, Warning, TEXT("[RunState] Join refused for player %d: the party is full (no AI seat to take, D-150)"), Joiner->GetPlayerId());
 		return false;
 	}
+	// D-150
 	// TODO: co-op trust (B-233+): the client says this is its own character; the host does not check it against the client's save.
-	// B-360b (D-150 point 2): a character already in the party is fine; the joiner's is a separate copy with its own slot and key.
 	FRunJoinRequest *Existing = JoinRequests.FindByPredicate([Joiner](const FRunJoinRequest &R) { return R.PlayerId == Joiner->GetPlayerId(); });
 	FRunJoinRequest &Request = Existing ? *Existing : JoinRequests.AddDefaulted_GetRef();
 	Request.PlayerId = Joiner->GetPlayerId();
 	Request.Character = Character;
 	Request.PawnClass = PawnClass;
-	Request.Picks = FPlayerPicks(); // B-561: set again by RequestJoinWithPicks; a plain request carries none
+	Request.Picks = FPlayerPicks();
 	UE_LOG(LogWoR, Log, TEXT("[RunState] Player %d (%s) asks to join with %s; free AI seats: %d. Host: wor.Party.AcceptJoin %d <slot> (or wor.UI.JoinSeat)"),
 		   Request.PlayerId, *Joiner->GetPlayerName(), *GetNameSafe(Character), GetFreeAISeats().Num(), Request.PlayerId);
 	return true;
@@ -518,8 +509,8 @@ bool URunStateComponent::RequestJoinWithPicks(APlayerState *Joiner, const FPlaye
 		return false;
 	}
 	FPlayerPicks Guest = Picks;
-	Guest.bGuest = true; // its own name on the host, never the host player's
-	Guest.GuestKey = Joiner->GetPlayerName(); // D-228: the typed name is gone; the joining player's name keys its build
+	Guest.bGuest = true;
+	Guest.GuestKey = Joiner->GetPlayerName();  // D-228
 	Guest.bRecruit = false;
 	const UWorld *World = GetWorld();
 	UCharacterData *Built = WoRPlayerBuild::Build(Guest, World ? World->GetGameInstance() : nullptr);
@@ -550,7 +541,6 @@ bool URunStateComponent::AcceptJoin(int32 PlayerId, int32 ReplaceSlot)
 		return false;
 	}
 	const FRunJoinRequest Request = JoinRequests[Index];
-	// The joiner first: a player who left after asking takes no seat (its request is dropped, nothing moves).
 	AWoRPlayerState *JoinerState = nullptr;
 	if (const AGameStateBase *GameState = GetOwningGameState())
 	{
@@ -573,7 +563,6 @@ bool URunStateComponent::AcceptJoin(int32 PlayerId, int32 ReplaceSlot)
 	UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
 	const FGuid SeatMember = Party && Party->Members.IsValidIndex(ReplaceSlot) ? Party->Members[ReplaceSlot].MemberId : FGuid();
-	// B-233b: a friend taking back the seat it left (held for its id) keeps its member and gear: no swap.
 	const FString JoinerId = JoinerState->GetUniqueId().IsValid() ? JoinerState->GetUniqueId().ToString() : FString();
 	const bool bOwnHeldSeat = SeatMember.IsValid() && !JoinerId.IsEmpty() && GetHeldFor(SeatMember) == JoinerId;
 	if (!bOwnHeldSeat && !CanSeatNewJoinerNow())
@@ -581,12 +570,12 @@ bool URunStateComponent::AcceptJoin(int32 PlayerId, int32 ReplaceSlot)
 		UE_LOG(LogWoR, Warning, TEXT("[RunState] AcceptJoin: in a run, friends are seated at a rest spot (rest at one first, Q-233b)"));
 		return false;
 	}
-	JoinRequests.RemoveAt(Index); // before the party broadcast, so the placeholder's refresh shows no stale line
+	JoinRequests.RemoveAt(Index);
 	if (bOwnHeldSeat)
 	{
 		if (!PartySession->IsMemberAISeat(ReplaceSlot) || !PartySession->SetMemberAISeat(ReplaceSlot, false))
 		{
-			JoinRequests.Insert(Request, Index); // review: keeps its place in the queue
+			JoinRequests.Insert(Request, Index);
 			return false;
 		}
 		HeldSeats.Remove(SeatMember);
@@ -597,17 +586,14 @@ bool URunStateComponent::AcceptJoin(int32 PlayerId, int32 ReplaceSlot)
 	}
 	if (!PartySession || !PartySession->ReplaceAISeatWithPlayer(ReplaceSlot, Request.PawnClass, Request.Character))
 	{
-		JoinRequests.Insert(Request, Index); // still waiting, in its place: the host may pick another seat
+		JoinRequests.Insert(Request, Index);
 		return false;
 	}
-	HeldSeats.Remove(SeatMember); // another player took it: the hold is gone with the member
-	// B-360b: the joiner commands the member it became (its copy), not every copy of that character.
+	HeldSeats.Remove(SeatMember);
 	if (Party && Party->Members.IsValidIndex(ReplaceSlot))
 	{
 		JoinerState->ClaimMember(Party->Members[ReplaceSlot].MemberId);
 	}
-	// B-561 (stage 5): a guest's built character keeps its picks, so the host's save builds it again and a trial lays
-	// them over its kit (the party is the host's own, the session's local party).
 	UParty *Seated = Request.Picks.IsSet() && PartySession ? PartySession->GetLocalParty() : nullptr;
 	if (Seated && Seated->Members.IsValidIndex(ReplaceSlot))
 	{
@@ -649,13 +635,10 @@ FString URunStateComponent::GetHeldFor(const FGuid &MemberId) const
 void URunStateComponent::HandleLogout(AGameModeBase *GameMode, AController *Exiting)
 {
 	const APlayerController *PC = Cast<APlayerController>(Exiting);
-	// Only this world's remote players: the host's own controller and other worlds' (PIE) are not a friend leaving.
 	if (!PC || PC->IsLocalController() || PC->GetWorld() != GetWorld())
 	{
 		return;
 	}
-	// Review: a closing world (travel, PIE end) or a host hand-over in flight (B-234c: every client leaves on purpose)
-	// is not a friend dropping out; the seats stay as saved.
 	const UWorld *World = GetWorld();
 	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	const UWoRHostHandOverSubsystem *HandOver = GI ? GI->GetSubsystem<UWoRHostHandOverSubsystem>() : nullptr;
@@ -676,7 +659,7 @@ void URunStateComponent::HandlePlayerLeft(APlayerState *Leaver)
 		return;
 	}
 	const int32 LeaverId = WoRLeaver->GetPlayerId();
-	WoRDefeat::SplitLeaverDrop(GetWorld(), WoRLeaver); // B-428 (b, Q-428): their dropped Prisms go to the players still here
+	WoRDefeat::SplitLeaverDrop(GetWorld(), WoRLeaver);  // Q-428
 	JoinRequests.RemoveAll([LeaverId](const FRunJoinRequest &R) { return R.PlayerId == LeaverId; });
 	const FString HeldFor = WoRLeaver->GetUniqueId().IsValid() ? WoRLeaver->GetUniqueId().ToString() : FString();
 	const UWorld *World = GetWorld();
@@ -686,14 +669,14 @@ void URunStateComponent::HandlePlayerLeft(APlayerState *Leaver)
 	const TArray<FGuid> LeaverMembers = WoRLeaver->GetClaimedMembers();
 	for (const FGuid &MemberId : LeaverMembers)
 	{
-		WoRLeaver->ReleaseMember(MemberId); // it is going: nobody claims the member (the host commands it until it turns AI)
+		WoRLeaver->ReleaseMember(MemberId);
 		if (!HeldFor.IsEmpty())
 		{
 			HeldSeats.Add(MemberId, HeldFor);
 		}
 		if (bFighting)
 		{
-			// Seats are fixed during a fight (Q-21-audit): the host commands the member (unclaimed) until it ends.
+			// Q-21
 			PendingSeatDrops.AddUnique(MemberId);
 		}
 		else
@@ -719,7 +702,6 @@ void URunStateComponent::HandleCombatEndedForDrops(int32 /*FinalTurnCount*/)
 	{
 		Turns->OnCombatEnded.RemoveDynamic(this, &URunStateComponent::HandleCombatEndedForDrops);
 	}
-	// The fight reads as running until EndCombat returns (it broadcasts first): drop the seats on the next tick.
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateUObject(this, &URunStateComponent::ApplyPendingSeatDrops));
@@ -733,7 +715,6 @@ void URunStateComponent::ApplyPendingSeatDrops()
 	const AGameStateBase *GameState = GetOwningGameState();
 	for (const FGuid &MemberId : Drops)
 	{
-		// Review: a member someone claimed again since (a player seated before the drop) stays theirs.
 		const bool bClaimedAgain = GameState && GameState->PlayerArray.ContainsByPredicate([&MemberId](const APlayerState *Player)
 		{
 			const AWoRPlayerState *WoRPlayer = Cast<AWoRPlayerState>(Player);
@@ -760,9 +741,9 @@ bool URunStateComponent::DropToAISeat(const FGuid &MemberId)
 	const int32 Slot = Party ? Party->Members.IndexOfByPredicate([&MemberId](const FPartyMember &M) { return M.MemberId == MemberId; }) : INDEX_NONE;
 	if (Slot == INDEX_NONE)
 	{
-		return true; // gone from the party already: nothing to drop
+		return true;
 	}
-	// The leader is never an AI seat (Q-21-audit): a leader's player leaving leaves it to the host (unclaimed).
+	// Q-21
 	return Slot == PartyConstants::LEADER_SLOT || PartySession->SetMemberAISeat(Slot, true);
 }
 
@@ -783,7 +764,6 @@ FString URunStateComponent::GetDebugString() const
 	{
 		Out += FString::Printf(TEXT("\n  join request: player %d with %s"), Request.PlayerId, *GetNameSafe(Request.Character));
 	}
-	// B-233b
 	Out += FString::Printf(TEXT("\n  seating new joiners: %s"), CanSeatNewJoinerNow() ? TEXT("open") : TEXT("closed (in a run, away from a rest spot)"));
 	for (const TPair<FGuid, FString> &Held : HeldSeats)
 	{

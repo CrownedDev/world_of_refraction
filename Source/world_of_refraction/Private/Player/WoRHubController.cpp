@@ -1,4 +1,3 @@
-// WoRHubController.cpp
 
 #include "Player/WoRHubController.h"
 
@@ -35,34 +34,23 @@ namespace WoRHubControllerConstants
 {
 	const TCHAR *const LOG_TAG = TEXT("[WoRHubController]");
 
-	/** Explicit, not defaulted: the existing HUD (party strip, combat panels) is
-	 *  added to the viewport from Blueprint graphs at times we do not control, and
-	 *  ties at ZOrder 0 resolve by insertion order. Naming the value keeps the
-	 *  layering deterministic across level loads. Below the existing HUD for now —
-	 *  the strip stays on top until it moves into GameLayer. */
 	constexpr int32 ROOT_LAYOUT_ZORDER = -10;
 
-	/** B-443: with the rest of the viewport HUD (the party strip, ZOrder 0), above the root layout; the layout
-	 *  hides both while a menu screen is up. */
 	constexpr int32 HUB_HUD_ZORDER = 0;
 
-	/** B-503e: the code-made field actions keep the asset names (InputMap.md), so a later asset slots in. */
 	const FName FIELD_ATTACK_ACTION_NAME = TEXT("IA_Field_Attack");
 	const FName FIELD_SWITCH_SOURCE_ACTION_NAME = TEXT("IA_Field_SwitchSource");
 	const FName FIELD_FLY_VERTICAL_ACTION_NAME = TEXT("IA_Field_FlyVertical");
 	const FName FIELD_KEYS_CONTEXT_NAME = TEXT("IMC_Field_Keys");
-	/** B-503m3, B-503m4: the wheel's keys, always made in code (InputMap.md row 18). */
-	const FName FIELD_WHEEL_PICK_ACTION_NAME = TEXT("IA_Field_StripMove"); // B-514 (D-222): was IA_Field_WheelPick
+	const FName FIELD_WHEEL_PICK_ACTION_NAME = TEXT("IA_Field_StripMove");  // D-222
 	const FName FIELD_WHEEL_MOUSE_ACTION_NAME = TEXT("IA_Field_WheelMouse");
-	const FName FIELD_WHEEL_ELEMENT_ACTION_NAME = TEXT("IA_Field_StripSource"); // B-514: was IA_Field_WheelElement
+	const FName FIELD_WHEEL_ELEMENT_ACTION_NAME = TEXT("IA_Field_StripSource");
 	const FName FIELD_WHEEL_SCROLL_ACTION_NAME = TEXT("IA_Field_WheelScroll");
 	const FName FIELD_WHEEL_CONFIRM_ACTION_NAME = TEXT("IA_Field_WheelConfirm");
 	const FName FIELD_WHEEL_CLOSE_ACTION_NAME = TEXT("IA_Field_WheelClose");
 	const FName FIELD_WHEEL_CONTEXT_NAME = TEXT("IMC_Field_Wheel");
-	/** B-536: the game menu's second key (InputMap.md, Menus). */
 	const FName GAME_MENU_TAB_ACTION_NAME = TEXT("IA_UI_GameMenuTab");
 	const FName GAME_MENU_TAB_CONTEXT_NAME = TEXT("IMC_UI_GameMenuTab");
-	/** B-503m5: how often the cursor is read while the wheel is up (only then; the field has no tick for it). */
 	constexpr float FIELD_WHEEL_HOVER_SECONDS = 1.0f / 30.0f;
 }
 
@@ -74,8 +62,7 @@ void AWoRHubController::BuildFieldWheelKeys()
 	}
 	using namespace WoRHubControllerConstants;
 	FieldWheelContext = NewObject<UInputMappingContext>(this, FIELD_WHEEL_CONTEXT_NAME);
-	// B-503m4 (D-217): the actions eat their keys (the default), so the character stands and the camera holds still.
-	// B-514 (D-222): the quick strip. Left / right along the pieces, up / down the highlighted piece's source.
+	// D-217, D-222
 	const auto MapSteps = [this](UInputAction *Action, std::initializer_list<FKey> Next, std::initializer_list<FKey> Back)
 	{
 		for (const FKey &Key : Next)
@@ -101,13 +88,12 @@ void AWoRHubController::BuildFieldWheelKeys()
 	FieldWheelScrollAction = NewObject<UInputAction>(this, FIELD_WHEEL_SCROLL_ACTION_NAME);
 	FieldWheelScrollAction->ValueType = EInputActionValueType::Axis1D;
 	FieldWheelContext->MapKey(FieldWheelScrollAction, EKeys::MouseWheelAxis);
-	// B-503m5 (D-218, a toggle): eaten while it is up, so the click doesn't attack, A doesn't jump and R / RB don't
-	// reach the field keys. The key that opened it is still down then: Enhanced Input ignores it until let go.
+	// D-218
 	FieldWheelConfirmAction = NewObject<UInputAction>(this, FIELD_WHEEL_CONFIRM_ACTION_NAME);
 	FieldWheelConfirmAction->ValueType = EInputActionValueType::Boolean;
 	FieldWheelContext->MapKey(FieldWheelConfirmAction, EKeys::Gamepad_FaceButton_Bottom);
 	FieldWheelContext->MapKey(FieldWheelConfirmAction, EKeys::LeftMouseButton);
-	FieldWheelContext->MapKey(FieldWheelConfirmAction, EKeys::Enter); // B-539 (D-234): Enter selects the lit piece
+	FieldWheelContext->MapKey(FieldWheelConfirmAction, EKeys::Enter);  // D-234
 	FieldWheelCloseAction = NewObject<UInputAction>(this, FIELD_WHEEL_CLOSE_ACTION_NAME);
 	FieldWheelCloseAction->ValueType = EInputActionValueType::Boolean;
 	for (const FKey &Key : {EKeys::Gamepad_FaceButton_Right, EKeys::BackSpace, EKeys::Gamepad_RightShoulder, EKeys::R})
@@ -148,7 +134,7 @@ void AWoRHubController::BuildCodeFieldActions()
 	if (!FieldSwitchSourceAction)
 	{
 		FieldSwitchSourceAction = MakeAction(FIELD_SWITCH_SOURCE_ACTION_NAME, EInputActionValueType::Boolean);
-		// B-503m4 (D-217 "RB, tap and hold"): RB is both: a tap attacks, a hold opens the wheel. LB is off the field keys.
+		// D-217
 		FieldKeysContext->MapKey(FieldSwitchSourceAction, EKeys::R);
 		FieldKeysContext->MapKey(FieldSwitchSourceAction, EKeys::Gamepad_RightShoulder);
 	}
@@ -178,7 +164,7 @@ void AWoRHubController::BuildGameMenuTabKey()
 	using namespace WoRHubControllerConstants;
 	GameMenuTabAction = NewObject<UInputAction>(this, GAME_MENU_TAB_ACTION_NAME);
 	GameMenuTabAction->ValueType = EInputActionValueType::Boolean;
-	GameMenuTabAction->bConsumeInput = false; // a hold of Tab still reaches the join request card
+	GameMenuTabAction->bConsumeInput = false;
 	GameMenuTabContext = NewObject<UInputMappingContext>(this, GAME_MENU_TAB_CONTEXT_NAME);
 	GameMenuTabContext->MapKey(GameMenuTabAction, EKeys::Tab).Triggers.Add(NewObject<UInputTriggerTap>(GameMenuTabContext));
 	Mappings->AddMappingContext(GameMenuTabContext, WoRInputPriority::FIELD_KEYS);
@@ -186,7 +172,7 @@ void AWoRHubController::BuildGameMenuTabKey()
 
 void AWoRHubController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (GameMenuTabContext) // B-536: as the field keys below, none left for the next level's controller
+	if (GameMenuTabContext)
 	{
 		if (UEnhancedInputLocalPlayerSubsystem *Mappings =
 				ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
@@ -195,7 +181,6 @@ void AWoRHubController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		}
 		GameMenuTabContext = nullptr;
 	}
-	// The local player outlives this controller: leave no stale field keys for the next level's controller.
 	if (FieldKeysContext)
 	{
 		if (UEnhancedInputLocalPlayerSubsystem *Mappings =
@@ -217,7 +202,7 @@ void AWoRHubController::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// D-255 (a): the hub and trial look at most 10 up and 55 down (the engine's +-89.9 put the camera in the floor).
+	// D-255
 	if (PlayerCameraManager)
 	{
 		WoRCameraRules::ApplyFieldLimits(*PlayerCameraManager);
@@ -229,10 +214,9 @@ void AWoRHubController::BeginPlay()
 
 	if (!GetPawn())
 	{
-		DisableInput(this); // B-545: on again in SetPawn
+		DisableInput(this);
 	}
 
-	// B-443: the interact prompt and the money chip, for this machine's player only (B-537: not in the menu level).
 	if (IsLocalController() && !WoRFrontEnd::IsFrontEndWorld(GetWorld()))
 	{
 		HubHUD = CreateWidget<UHubHUDWidget>(this, UHubHUDWidget::StaticClass());
@@ -242,9 +226,6 @@ void AWoRHubController::BeginPlay()
 		}
 	}
 
-	// Root layout only. The Blueprint's BeginPlay runs after this and still owns
-	// the mapping context and the WBP_PartyDisplay creation. Interact and
-	// EnsureLocalParty live here since B-158 (SetupInputComponent / OnPossess).
 	if (!RootLayoutClass)
 	{
 		UE_LOG(LogTemp, Log,
@@ -267,18 +248,16 @@ void AWoRHubController::BeginPlay()
 		   *RootLayoutClass->GetName(), *UEnum::GetValueAsString(CurrentMode),
 		   WoRHubControllerConstants::ROOT_LAYOUT_ZORDER);
 
-	// B-537 (D-232): the menu level opens the title every time it loads.
+	// D-232
 	if (IsLocalController() && WoRFrontEnd::IsFrontEndWorld(GetWorld()))
 	{
 		UTitleScreenWidget::Open(this);
 		return;
 	}
-	// B-570 (TrialPoolDesign §6): a duplicate dropped in the last fight asks its three choices here, back on the map.
 	if (IsLocalController())
 	{
 		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]() { TrialDuplicates::OpenNextPrompt(this); }));
 	}
-	// B-467, B-535: the game opens on the title, PIE included (the first map load of a session, the default map only).
 	// OBSOLETE (B-537): once the menu level is GameDefaultMap this opens nothing (the hub is no longer the default map).
 	UTitleScreenWidget::OpenAtLaunch(this);
 }
@@ -329,7 +308,6 @@ void AWoRHubController::SetupInputComponent()
 	}
 	if (FieldMovementSkillAction)
 	{
-		// The double tap is the asset's own trigger (B-214g), so one Triggered = one use.
 		EnhancedInput->BindAction(FieldMovementSkillAction, ETriggerEvent::Triggered, this,
 								  &AWoRHubController::HandleFieldMovementSkill);
 	}
@@ -340,7 +318,6 @@ void AWoRHubController::SetupInputComponent()
 					"wor.Field.Activate stands in"));
 	}
 
-	// B-214g: the field attack, its source switch, and flying up / down (assets by config soft pointer, as above).
 	const auto LoadFieldAction = [](TObjectPtr<UInputAction> &Action, const TSoftObjectPtr<UInputAction> &Default)
 	{
 		if (!Action && !Default.IsNull())
@@ -394,22 +371,21 @@ void AWoRHubController::SetupInputComponent()
 	BuildGameMenuTabKey();
 	if (GameMenuTabAction)
 	{
-		EnhancedInput->BindAction(GameMenuTabAction, ETriggerEvent::Triggered, this, &AWoRHubController::HandleToggleMenu); // on the tap's release
+		EnhancedInput->BindAction(GameMenuTabAction, ETriggerEvent::Triggered, this, &AWoRHubController::HandleToggleMenu);
 	}
 }
 
 void AWoRHubController::HandleToggleMenu(const FInputActionValue & /*Value*/)
 {
-	CloseFieldWheel(); // B-503m5: the wheel stays up after its key is let go; a menu over it closes it, picking nothing
+	CloseFieldWheel();
 	OpenGameMenu();
 }
 
 void AWoRHubController::OpenGameMenu()
 {
-	// Opening only: with the menu up, game input is off, so the menu's own Back / Menu key closes it.
 	if (WoRFrontEnd::IsFrontEndWorld(GetWorld()))
 	{
-		return; // B-537: the menu level is the title; there is no game to pause
+		return;
 	}
 	UPauseMenuWidget::Open(this);
 }
@@ -426,8 +402,6 @@ void AWoRHubController::OnPossess(APawn *InPawn)
 			PartySession->EnsureLocalParty(this, LocalPartyPawnClass);
 		}
 	}
-	// B-503s2: the local leader's pawn is the party's first member (AWoRGameModeBase's rule, B-529); stamped here too
-	// for a map whose game mode doesn't derive from it yet.
 	const UPartySessionSubsystem *Session = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	const UParty *Party = Session ? Session->GetLocalParty() : nullptr;
 	UCharacterDataComponent *CharComp = InPawn ? InPawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
@@ -435,9 +409,8 @@ void AWoRHubController::OnPossess(APawn *InPawn)
 	{
 		CharComp->StampPartyMember(Party->Members[0].MemberId);
 	}
-	EnsureFieldMovement(InPawn); // after EnsureLocalParty, so the leader's record is bound
+	EnsureFieldMovement(InPawn);
 #if !UE_BUILD_SHIPPING
-	// B-639: a changed test set applies once to the loaded save; a tick later, once the pawn has its saved gear.
 	if (IsLocalController() && HasAuthority())
 	{
 		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]() { WoRTestSet::ApplyIfChanged(GetWorld()); }));
@@ -490,12 +463,12 @@ void AWoRHubController::HandleFieldAttackCompleted(const FInputActionValue & /*V
 {
 	if (!bFieldAttackPressed)
 	{
-		return; // a release with no press of ours (focus loss, a menu took the mapping)
+		return;
 	}
 	bFieldAttackPressed = false;
 	if (UFieldMovementComponent *FieldMovement = GetFieldMovement())
 	{
-		FieldMovement->FieldAttack(/*bHeld=*/false); // B-503m4 (D-217 "Ice"): Ice is the Water entry's option, not a hold
+		FieldMovement->FieldAttack(/*bHeld=*/false);  // D-217
 	}
 }
 
@@ -507,7 +480,7 @@ void AWoRHubController::HandleFieldAttackCanceled(const FInputActionValue & /*Va
 void AWoRHubController::HandleFieldSwitchSourceStarted(const FInputActionValue & /*Value*/)
 {
 	bFieldSourcePressed = true;
-	// B-503m3 (D-217): held this long, the wheel opens while the key is still down.
+	// D-217
 	GetWorldTimerManager().SetTimer(FieldWheelOpenTimer, this, &AWoRHubController::OpenFieldWheel,
 									static_cast<float>(FieldSkillRules::FIELD_SOURCE_HOLD_SECONDS), /*bLoop=*/false);
 }
@@ -515,13 +488,12 @@ void AWoRHubController::HandleFieldSwitchSourceStarted(const FInputActionValue &
 void AWoRHubController::HandleFieldSwitchSourceCanceled(const FInputActionValue & /*Value*/)
 {
 	bFieldSourcePressed = false;
-	GetWorldTimerManager().ClearTimer(FieldWheelOpenTimer); // focus loss or a menu took the key before the wheel opened
+	GetWorldTimerManager().ClearTimer(FieldWheelOpenTimer);
 }
 
 void AWoRHubController::HandleFieldSwitchSource(const FInputActionValue & /*Value*/)
 {
-	// B-503m5 (D-218, a toggle): letting go leaves an open wheel up (its own keys confirm or close it). A tap
-	// changes nothing: RB's tap is the attack (IA_Field_Attack), R's is nothing.
+	// D-218
 	bFieldSourcePressed = false;
 	GetWorldTimerManager().ClearTimer(FieldWheelOpenTimer);
 }
@@ -535,7 +507,6 @@ void AWoRHubController::ConfirmFieldWheel()
 	{
 		return;
 	}
-	// An element option too: "Ice", "(R) Fire", "Dark Fire".
 	const FFieldAttackEntry Entry = FieldMovement->SelectFieldAttack(Picked);
 	UE_LOG(LogWoR, Log, TEXT("%s Field attack wheel: picked %d"), WoRHubControllerConstants::LOG_TAG, Picked + 1);
 	if (HubHUD)
@@ -550,9 +521,8 @@ void AWoRHubController::HandleFieldWheelConfirm(const FInputActionValue & /*Valu
 	{
 		return;
 	}
-	if (bFieldWheelCursor && IsInputKeyDown(EKeys::LeftMouseButton)) // Enter takes the lit piece, as A does
+	if (bFieldWheelCursor && IsInputKeyDown(EKeys::LeftMouseButton))
 	{
-		// A click picks the slice under it; a click off the wheel does nothing (the wheel stays up).
 		bool bOnWheel = false;
 		const int32 Slice = HubHUD->GetFieldWheelSliceUnderCursor(bOnWheel);
 		if (!bOnWheel)
@@ -571,7 +541,6 @@ void AWoRHubController::HandleFieldWheelClose(const FInputActionValue & /*Value*
 
 void AWoRHubController::UpdateFieldWheelHover()
 {
-	// B-514: only a moving cursor picks, so a resting one doesn't undo A / D or the mouse wheel.
 	FVector2f CursorAt;
 	if (!IsFieldWheelOpen() || !HubHUD || !GetMousePosition(CursorAt.X, CursorAt.Y) || CursorAt.Equals(FieldWheelCursorAt))
 	{
@@ -593,22 +562,21 @@ void AWoRHubController::OpenFieldWheel()
 	const TArray<int32> Slices = FieldSkillRules::GetFieldSliceStarts(FieldWheelEntries);
 	if (Slices.Num() > HubHUD->GetFieldWheelCapacity())
 	{
-		FieldWheelEntries.SetNum(Slices[HubHUD->GetFieldWheelCapacity()]); // the stick picks only shown slices
+		FieldWheelEntries.SetNum(Slices[HubHUD->GetFieldWheelCapacity()]);
 	}
 	const int32 Kept = FieldSkillRules::ClampFieldAttackIndex(FieldMovement->GetFieldAttackIndex(), FieldWheelEntries.Num());
 	if (!HubHUD->ShowFieldAttackWheel(FieldWheelEntries, Kept, Kept))
 	{
 		FieldWheelEntries.Reset();
-		return; // nothing to pick
+		return;
 	}
 	FieldWheelPick = FieldWheelKept = Kept;
-	bFieldAttackPressed = false; // B-503m4: RB held for the wheel doesn't attack on release
+	bFieldAttackPressed = false;
 	if (UEnhancedInputLocalPlayerSubsystem *Mappings = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
 	{
 		Mappings->AddMappingContext(FieldWheelContext, WoRInputPriority::FIELD_WHEEL);
 	}
-	// B-503m5 (D-218): the character stands and the camera holds while it is up, whatever the pawn's own look and
-	// move keys are; on keyboard and mouse the cursor shows and picks.
+	// D-218
 	SetIgnoreMoveInput(true);
 	SetIgnoreLookInput(true);
 	bFieldWheelCursor = !WoRKeyHints::IsGamepad(HubHUD.Get());
@@ -619,7 +587,7 @@ void AWoRHubController::OpenFieldWheel()
 		CursorMode.SetHideCursorDuringCapture(false);
 		CursorMode.SetLockMouseToViewportBehavior(EMouseLockMode::LockAlways);
 		SetInputMode(CursorMode);
-		GetMousePosition(FieldWheelCursorAt.X, FieldWheelCursorAt.Y); // the cursor picks only once it moves
+		GetMousePosition(FieldWheelCursorAt.X, FieldWheelCursorAt.Y);
 		GetWorldTimerManager().SetTimer(FieldWheelHoverTimer, this, &AWoRHubController::UpdateFieldWheelHover,
 										WoRHubControllerConstants::FIELD_WHEEL_HOVER_SECONDS, /*bLoop=*/true);
 	}
@@ -664,7 +632,6 @@ void AWoRHubController::PickFieldWheelSlice(int32 Slice)
 	{
 		return;
 	}
-	// Back on the kept entry's slice, the kept option; any other slice opens on its first option.
 	FieldWheelPick = Slice == FieldSkillRules::GetFieldSliceOf(FieldWheelEntries, FieldWheelKept) ? FieldWheelKept : Slices[Slice];
 	HubHUD->ShowFieldAttackWheel(FieldWheelEntries, FieldWheelPick, FieldWheelKept);
 }
@@ -675,7 +642,7 @@ void AWoRHubController::StepFieldWheelPiece(int32 Delta)
 	{
 		const int32 PieceCount = FieldSkillRules::GetFieldSliceStarts(FieldWheelEntries).Num();
 		const int32 Piece = FieldSkillRules::GetFieldSliceOf(FieldWheelEntries, FieldWheelPick);
-		PickFieldWheelSlice(FieldSkillRules::StepFieldWheelIndex(Piece, Delta, PieceCount)); // wraps at the ends
+		PickFieldWheelSlice(FieldSkillRules::StepFieldWheelIndex(Piece, Delta, PieceCount));
 	}
 }
 
@@ -694,7 +661,7 @@ void AWoRHubController::HandleFieldWheelPick(const FInputActionValue &Value)
 	const float Direction = Value.Get<float>();
 	if (Direction != 0.0f)
 	{
-		StepFieldWheelPiece(Direction > 0.0f ? 1 : -1); // B-514: right / D, the next piece
+		StepFieldWheelPiece(Direction > 0.0f ? 1 : -1);
 	}
 }
 
@@ -703,7 +670,7 @@ void AWoRHubController::HandleFieldWheelElement(const FInputActionValue &Value)
 	const float Direction = Value.Get<float>();
 	if (Direction != 0.0f)
 	{
-		StepFieldWheelElement(Direction > 0.0f ? 1 : -1); // B-514: down / S, the next source, as in a list
+		StepFieldWheelElement(Direction > 0.0f ? 1 : -1);
 	}
 }
 
@@ -712,7 +679,7 @@ void AWoRHubController::HandleFieldWheelScroll(const FInputActionValue &Value)
 	const float Scroll = Value.Get<float>();
 	if (Scroll != 0.0f)
 	{
-		StepFieldWheelPiece(Scroll < 0.0f ? 1 : -1); // B-514 (D-222): along the pieces, down (towards you) the next
+		StepFieldWheelPiece(Scroll < 0.0f ? 1 : -1);  // D-222
 	}
 }
 

@@ -1,7 +1,3 @@
-// HealPathSpec.cpp
-// B-247 (DRY audit A6): one heal boost and HealBlock gate. HealActor amplifies by the recipient's healing
-// received exactly as the HOT tick does and is refused while the recipient is HealBlocked. (Its
-// UActionExecutor::OnHealingDone broadcast is a dynamic delegate a spec can't bind a lambda to.)
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,7 +38,7 @@ void FHealPathSpec::Define()
 		Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!TestNotNull(TEXT("Effects"), Effects) || !TestNotNull(TEXT("Executor"), Executor) || !TestNotNull(TEXT("Char"), Char))
 		{
-			Effects = nullptr; // each case returns early
+			Effects = nullptr;
 			return;
 		}
 		Char->ServerTakeDamage(HEAL_TEST_DAMAGE);

@@ -1,6 +1,3 @@
-// BossCinematicRecorder.h
-// Test-only listener for the boss cinematic broadcasts (B-406). Dynamic delegates need a UFUNCTION target, so a spec
-// binds this to the camera director and reads back what came, in order.
 
 #pragma once
 
@@ -15,10 +12,8 @@ class UBossCinematicRecorder : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Every OnCinematicHudHidden value, in order (true = hidden). */
 	TArray<bool> HudHidden;
 
-	/** Every OnBossCinematicFinished kind, in order. */
 	TArray<EBossCinematicKind> Finished;
 
 	void Listen(UCombatCameraDirector *Director)

@@ -1,8 +1,4 @@
-// RestServiceSpec.cpp
-// B-502 (D-214, Q-502): rest points are the services. A placed rest spot's service names it in the prompt; one of
-// the placed shrines sells pillar points for the whole run and only there can a point be bought; V's rest point
-// extracts where a plain one can't; a mini-boss's rest spot has no service. The menus themselves (the Blacksmith
-// button, Buy on the Level up screen) are checked in PIE (docs/PIE/B-502.md).
+// D-214, Q-502
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +40,6 @@ BEGIN_DEFINE_SPEC(FRestServiceSpec, "WoR.Trial.RestService", EAutomationTestFlag
 		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), REST_SERVICE_TEST_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
 	}
 
-	/** What a host's press does to the run (WoRRestSpot::Rest), without a party to heal. */
 	void RestAt(const ATrialRestSpot *Spot)
 	{
 		Run->NoteRestSpotUsed(Spot->GetRestSpotId());
@@ -89,7 +84,6 @@ void FRestServiceSpec::Define()
 		TestTrue(TEXT("anvil"), WoRRestSpot::GetServiceVendor(ERestService::Blacksmith, Vendor) && Vendor == EMerchantType::Blacksmith);
 		TestTrue(TEXT("tree"), WoRRestSpot::GetServiceVendor(ERestService::Spiritualist, Vendor) && Vendor == EMerchantType::Spiritualist);
 		TestTrue(TEXT("pedestal"), WoRRestSpot::GetServiceVendor(ERestService::Jeweler, Vendor) && Vendor == EMerchantType::Jeweler);
-		// Every service the editor can pick has a name for the prompt.
 		for (const ERestService Named : {ERestService::Blacksmith, ERestService::Spiritualist, ERestService::Jeweler, ERestService::PillarShrine, ERestService::Extract})
 		{
 			TestFalse(TEXT("named"), WoRGameNames::GetRestServiceName(Named).IsEmpty());
@@ -135,7 +129,6 @@ void FRestServiceSpec::Define()
 		TestTrue(TEXT("this run's shrine sells them"), WoRRestSpot::SellsPointsHere(World));
 		TestTrue(TEXT("the debug string names it"), WoRRestSpot::GetRestSpotsString(World).Contains(TEXT("sells points this run")));
 
-		// Review: the last rest spot stays the shrine after the party walks on; the points don't.
 		WoRRestSpot::StepAway(World);
 		TestTrue(TEXT("still the last rest spot"), WoRRestSpot::FindLastRestSpot(World) == Awake);
 		TestFalse(TEXT("stepped away: no points"), WoRRestSpot::SellsPointsHere(World));
@@ -176,4 +169,4 @@ void FRestServiceSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,6 +1,4 @@
-// GuestKeepSpec.cpp
-// B-563 (Q-561, Crown 2026-11-17): a co-op guest keeps what it earns in its own save. The folds, headless. Unproven
-// here: the hooks on a real client (the checkpoint copy arriving, the slot written; two-player PIE, sheet B-563).
+// Q-561
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -14,7 +12,7 @@
 
 namespace GuestKeepSpecValues
 {
-	constexpr uint8 PRISMS = 1; // any two currency keys do
+	constexpr uint8 PRISMS = 1;
 	constexpr uint8 ESSENCE = 2;
 }
 
@@ -54,7 +52,7 @@ void FGuestKeepSpec::Define()
 	It("adds only what the wallet earned in the friend's game to the joined character's balances", [this]()
 	{
 		const FSavedWallet Own = MakeWallet(100, 5);
-		const FSavedWallet AtConnect = MakeWallet(40, 0); // another character's balance, reported at connect
+		const FSavedWallet AtConnect = MakeWallet(40, 0);
 		const FSavedWallet Now = MakeWallet(70, 3);
 		const FSavedWallet Kept = UGuestKeepSubsystem::AddWalletDelta(Own, AtConnect, Now);
 		TestEqual(TEXT("Prisms: 100 + 30 earned"), AmountOf(Kept, GuestKeepSpecValues::PRISMS), 130);
@@ -69,7 +67,7 @@ void FGuestKeepSpec::Define()
 	{
 		FWoRSaveData Host;
 		FSavedPartyMember &HostPlayer = Host.Party.Members.AddDefaulted_GetRef();
-		HostPlayer.Picks = MakePicks(); // the host made a character of the same name and class
+		HostPlayer.Picks = MakePicks();
 		FSavedPartyMember &Guest = Host.Party.Members.AddDefaulted_GetRef();
 		Guest.Picks = MakePicks();
 		Guest.Picks.bGuest = true;
@@ -78,7 +76,7 @@ void FGuestKeepSpec::Define()
 		Other.Element = ESpellElement::Fire;
 		TestNull(TEXT("another character: none"), UGuestKeepSubsystem::FindGuestMember(Host, Other));
 
-		// D-228: two guests of the same kind share a name; the joining player's name tells them apart.
+		// D-228
 		Guest.Picks.GuestKey = TEXT("Player 2");
 		FSavedPartyMember &SecondGuest = Host.Party.Members.AddDefaulted_GetRef();
 		SecondGuest.Picks = MakePicks();
@@ -136,7 +134,7 @@ void FGuestKeepSpec::Define()
 		Own(Kept, GuestKey);
 		Own(HostPlayers, TEXT("HostPlayer"));
 		Own(StartingKit, GuestKey);
-		Host.Pool.HubGear = {Kept, HostPlayers}; // the starting kit is home gear, not found
+		Host.Pool.HubGear = {Kept, HostPlayers};
 		FSavedCharacterSkills &Learned = Host.Pool.CharacterSkills.AddDefaulted_GetRef();
 		Learned.Character = GuestKey;
 		Learned.Abilities.AddDefaulted_GetRef().Def.Path = FSoftObjectPath(TEXT("/Game/Test/DA_Skill_Test.DA_Skill_Test"));
@@ -148,7 +146,6 @@ void FGuestKeepSpec::Define()
 		TestTrue(TEXT("the skill under its own key"), Mine.Pool.CharacterSkills.Num() == 1 && Mine.Pool.CharacterSkills[0].Character == OwnKey);
 		TestEqual(TEXT("a second copy adds nothing"), UGuestKeepSubsystem::FoldGearAndSkills(Mine, Host, GuestKey, OwnKey), 0);
 
-		// A found evolution kept in the socket of the guest's starting weapon: it comes over (loose).
 		const FGuid Evolution = FGuid::NewGuid();
 		Host.Pool.Evolutions.AddDefaulted_GetRef().InstanceID = Evolution;
 		Host.Pool.HubGear.Add(Evolution);

@@ -1,9 +1,4 @@
-// OneInventorySpec.cpp
-// B-575 (D-250 part 1, Q-250): a character carries everything, with no limit on kinds, counts, weapons or
-// adapters; nothing goes to storage (overflow, a kept run's finds, a recruit leaving). The only limit is the
-// fight-item pick: up to the character's item slots, any kind with a use (every gem, the Healing Stone, the
-// stat stones; not the attach-only Durability Stone), a new stack picked by itself while a slot is free. A fight lists the pick and brings at most ITEM_STACK_MAX of each; the rest stays carried.
-// The pick is saved with the pouch (save v45). Q-250 (Crown: B): a version 44 save is wiped, no converter.
+// D-250, Q-250
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -34,21 +29,17 @@ namespace
 	constexpr int32 ONE_INVENTORY_BIG_STACK = 25;
 	constexpr int32 ONE_INVENTORY_FOUND = 3;
 
-	/** The Index-th distinct gem kind: ten types at tier F (Garnet first), then the same ten at tier E. */
 	FCrystalId OneInventoryGem(int32 Index)
 	{
 		return FCrystalId(static_cast<ECrystalType>(static_cast<int32>(ECrystalType::Garnet) + Index % ONE_INVENTORY_GEM_TYPES),
 						  Index < ONE_INVENTORY_GEM_TYPES ? EItemTier::F_Tier : EItemTier::E_Tier);
 	}
 
-	/** A stat stone: its use is a buff or debuff (StoneRowTable). Carried as a StatStone (B-353). */
 	const FCrystalId ONE_INVENTORY_STAT_STONE(ECrystalType::DamageStone, EItemTier::F_Tier);
-	/** Consume-only: a Healing Boost (D-252), and it can't be socketed usefully. */
+	// D-252
 	const FCrystalId ONE_INVENTORY_HEALING_STONE(ECrystalType::HealingStone, EItemTier::F_Tier);
-	/** Attach-only: the one kind with no use in a fight. */
 	const FCrystalId ONE_INVENTORY_DURABILITY_STONE(ECrystalType::DurabilityStone, EItemTier::F_Tier);
 
-	/** The last save version from before the pick was saved (45). */
 	constexpr int32 ONE_INVENTORY_LAST_VERSION_WITHOUT_PICK = 44;
 	const FName ONE_INVENTORY_SAVED_VERSION(TEXT("SavedDataVersion"));
 	const FName ONE_INVENTORY_LOADED_VERSION(TEXT("LoadedDataVersion"));
@@ -62,7 +53,6 @@ BEGIN_DEFINE_SPEC(FOneInventorySpec, "WoR.Pool.OneInventory",
 
 	FName KeyOf(int32 Index) const { return UPoolSubsystem::GetCharacterKey(Members[Index]); }
 
-	/** Carries one of each of the first Kinds gem kinds. */
 	void CarryKinds(FName Key, int32 Kinds)
 	{
 		for (int32 Index = 0; Index < Kinds; ++Index)
@@ -71,7 +61,6 @@ BEGIN_DEFINE_SPEC(FOneInventorySpec, "WoR.Pool.OneInventory",
 		}
 	}
 
-	/** Spawns party member Index as each level does (ItemSlotsSpec's shape): the shared draw binds its pouch. */
 	AActor *SpawnMember(int32 Index)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -89,7 +78,6 @@ BEGIN_DEFINE_SPEC(FOneInventorySpec, "WoR.Pool.OneInventory",
 		return Actor;
 	}
 
-	/** Sets an int UPROPERTY by name (the save's version fields are protected on ULocalPlayerSaveGame; TwoSocketsSpec's way). */
 	static bool SetIntProperty(UObject *Object, FName Name, int32 Value)
 	{
 		FIntProperty *Property = FindFProperty<FIntProperty>(Object->GetClass(), Name);
@@ -131,13 +119,11 @@ void FOneInventorySpec::Define()
 		TestWorld.Reset();
 	});
 
-	// ---- 1. No carry limit ----
-
 	It("carries any number of kinds and any count: nothing overflows to storage", [this]()
 	{
 		if (!Pool) return;
 		const FName A = KeyOf(0);
-		const int32 Kinds = InventoryConstants::ITEM_SLOTS_MAX + 2; // more than even a fully upgraded pouch has slots
+		const int32 Kinds = InventoryConstants::ITEM_SLOTS_MAX + 2;
 		for (int32 Index = 0; Index < Kinds; ++Index)
 		{
 			TestEqual(TEXT("none goes to storage"), Pool->CarryOrStore(A, OneInventoryGem(Index % (2 * ONE_INVENTORY_GEM_TYPES)), 1), 0);
@@ -165,8 +151,6 @@ void FOneInventorySpec::Define()
 		TestEqual(TEXT("weapon room"), Inventory->GetRemainingWeaponCapacity(), InventoryConstants::UNLIMITED_CARRY_ROOM);
 		TestEqual(TEXT("adapter room"), Inventory->GetRemainingRingCapacity(), InventoryConstants::UNLIMITED_CARRY_ROOM);
 	});
-
-	// ---- 2. The fight-item pick ----
 
 	It("picks a new stack by itself while a slot is free, and no further", [this]()
 	{
@@ -249,8 +233,6 @@ void FOneInventorySpec::Define()
 		TestTrue(TEXT("the receiver picked it"), Pool->IsFightItem(B, OneInventoryGem(0)));
 	});
 
-	// ---- 3. Fights read the pick ----
-
 	It("lists only the pick in a fight, at most ten of each, and the rest stays carried", [this]()
 	{
 		if (!Pool) return;
@@ -262,7 +244,7 @@ void FOneInventorySpec::Define()
 		const FCrystalId Big = OneInventoryGem(0);
 		const FCrystalId Unpicked = OneInventoryGem(InventoryConstants::ITEM_SLOTS_START);
 		Pool->CarryOrStore(A, Big, ONE_INVENTORY_BIG_STACK);
-		CarryKinds(A, InventoryConstants::ITEM_SLOTS_START + 1); // one more of Big, nine other picks, one unpicked
+		CarryKinds(A, InventoryConstants::ITEM_SLOTS_START + 1);
 		const int32 BigCarried = ONE_INVENTORY_BIG_STACK + 1;
 		Inventory->ActiveLoadoutIndex = 0;
 		if (!TestTrue(TEXT("Ready"), Loadout->PrepareForBattle(Inventory))) return;
@@ -326,8 +308,6 @@ void FOneInventorySpec::Define()
 		TestEqual(TEXT("and none is spent"), Pool->GetCarriedCount(A, ONE_INVENTORY_DURABILITY_STONE), 2);
 	});
 
-	// ---- 4. Nothing goes to storage ----
-
 	It("keeps a kept run's finds carried", [this]()
 	{
 		if (!Pool) return;
@@ -353,7 +333,7 @@ void FOneInventorySpec::Define()
 		TestFalse(TEXT("Its pouch is gone"), Pool->GetPouches().Contains(KeyOf(1)));
 	});
 
-	// ---- The save (v45, Q-250: older saves are wiped, no converter) ----
+	// Q-250
 
 	It("keeps the pick through a save, hand-made changes and pick order included", [this]()
 	{
@@ -363,11 +343,11 @@ void FOneInventorySpec::Define()
 		const FCrystalId Eleventh = OneInventoryGem(InventoryConstants::ITEM_SLOTS_START);
 		CarryKinds(A, InventoryConstants::ITEM_SLOTS_START + 2);
 		Pool->SetFightItem(A, OneInventoryGem(0), false);
-		Pool->SetFightItem(A, Eleventh, true); // now the last in pick order
+		Pool->SetFightItem(A, Eleventh, true);
 		CarryKinds(B, 1);
 		Pool->CarryOrStore(B, ONE_INVENTORY_HEALING_STONE, 1);
 		Pool->CarryOrStore(B, ONE_INVENTORY_STAT_STONE, 1);
-		Pool->SetFightItem(B, OneInventoryGem(0), false); // B's pick is its two stones only
+		Pool->SetFightItem(B, OneInventoryGem(0), false);
 		const TArray<FCrystalId> PickedBefore = Pool->GetFightItems(A);
 		const TArray<FCrystalId> StonesPickedBefore = Pool->GetFightItems(B);
 		const FSavedPool Saved = USaveSubsystem::CapturePool(*Pool);
@@ -415,14 +395,14 @@ void FOneInventorySpec::Define()
 		if (!TestEqual(TEXT("one pouch written"), Saved.Pouches.Num(), 1)) return;
 		FSavedPouch &Pouch = Saved.Pouches[0];
 		if (!TestEqual(TEXT("three stacks, two picked"), Pouch.Stacks.Num() - Pouch.FightItemStacks.Num(), 1)) return;
-		int32 StoneStack = 0; // the one stack the pick doesn't name
+		int32 StoneStack = 0;
 		for (; StoneStack < Pouch.Stacks.Num() && Pouch.FightItemStacks.Contains(StoneStack); ++StoneStack)
 		{
 		}
-		Pouch.FightItemStacks.Add(StoneStack);				 // the Durability Stone: no use in a fight
-		Pouch.FightItemStacks.Add(Pouch.Stacks.Num());		 // no such stack
+		Pouch.FightItemStacks.Add(StoneStack);
+		Pouch.FightItemStacks.Add(Pouch.Stacks.Num());
 		const int32 FirstPicked = Pouch.FightItemStacks[0];
-		Pouch.FightItemStacks.Add(FirstPicked); // the same one twice
+		Pouch.FightItemStacks.Add(FirstPicked);
 
 		FWoRTestWorld After;
 		UPoolSubsystem *Restored = After.Create() ? After.GetSubsystem<UPoolSubsystem>() : nullptr;
@@ -434,7 +414,7 @@ void FOneInventorySpec::Define()
 
 	It("wipes a version 44 save: no converter (Q-250, D-138)", [this]()
 	{
-		UWoRSaveGame *Save = NewObject<UWoRSaveGame>(GetTransientPackage()); // in memory only: no save file is read or written
+		UWoRSaveGame *Save = NewObject<UWoRSaveGame>(GetTransientPackage());
 		const bool bSet = SetIntProperty(Save, ONE_INVENTORY_SAVED_VERSION, ONE_INVENTORY_LAST_VERSION_WITHOUT_PICK);
 		SetIntProperty(Save, ONE_INVENTORY_LOADED_VERSION, ONE_INVENTORY_LAST_VERSION_WITHOUT_PICK);
 		if (!TestTrue(TEXT("version field found"), bSet)) return;
@@ -447,4 +427,4 @@ void FOneInventorySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

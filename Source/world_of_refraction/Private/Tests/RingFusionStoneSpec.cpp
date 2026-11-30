@@ -1,6 +1,4 @@
-// RingFusionStoneSpec.cpp
-// B-082 (D-009): on a ring, the stat-stone half of an elemental fusion counts like on a weapon,
-// while the crystal half still gives the ring its spells.
+// D-009
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +27,6 @@ namespace
 		return Component;
 	}
 
-	/** DefenseStone + Garnet (Fire): the elemental fusion rings accept. */
 	FRuntimeAttachedItem RingFusionDefenseFire()
 	{
 		FFusionId Id;
@@ -68,7 +65,7 @@ void FRingFusionStoneSpec::Define()
 		FRingLoadoutEntry FusionRing;
 		FusionRing.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
 		FusionRing.RingEntry.AttachedItem = RingFusionDefenseFire();
-		FusionRing.RingEntry.SpellPicks = {FireSpell}; // B-518: a pick, not the old list
+		FusionRing.RingEntry.SpellPicks = {FireSpell};
 		FRingLoadoutEntry PlainRing;
 		PlainRing.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
 		FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
@@ -109,7 +106,6 @@ void FRingFusionStoneSpec::Define()
 		const float WithFusion = Damage->GetDefenderFlatDefense(Defender);
 		Loadout->SetActiveRingIndex(RING_FUSION_PLAIN_RING);
 		const float WithPlain = Damage->GetDefenderFlatDefense(Defender);
-		// Zero base defense would hide a multiplier; only compare when there is some.
 		if (WithPlain > 0.0f)
 		{
 			TestTrue(TEXT("the fusion ring defends more"), WithFusion > WithPlain);
@@ -136,4 +132,4 @@ void FRingFusionStoneSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,5 +1,3 @@
-// EEvolutionType.h
-// Categories of evolution defining their stat trade-off patterns
 
 #pragma once
 

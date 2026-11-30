@@ -1,8 +1,4 @@
-// LoadoutCosmeticsSpec.cpp
-// B-626c (Q-626c), B-638 (D-279): the loadout screen's Cosmetics page. A ‹ Weapon  Adapter  Evolution › selector
-// picks the place; each place lists only the look keys its source gives the character now (Water gives Ice too) and
-// keeps its own pick; a cosmetic look unlocks one place (the defaults cover all three); the party owns a look once; an
-// old save's pick (no place) is worn in all three places.
+// Q-626c, D-279
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,7 +27,7 @@
 namespace
 {
 	constexpr int32 COSMETICS_PARTY_SIZE = 2;
-	constexpr int32 COSMETICS_BODY_PLACE = 2; // an index of WoRLoadoutCosmetics::GetPlaces()
+	constexpr int32 COSMETICS_BODY_PLACE = 2;
 	const FName COSMETICS_FIRE(TEXT("Fire"));
 	const FName COSMETICS_WATER(TEXT("Water"));
 	const FName COSMETICS_ICE(TEXT("Ice"));
@@ -59,7 +55,6 @@ BEGIN_DEFINE_SPEC(FLoadoutCosmeticsSpec, "WoR.UI.LoadoutCosmetics", EAutomationT
 		return Look;
 	}
 
-	/** Member 0 in the hub as the loadout screen finds it: an inventory and a loadout, no weapon crystal. */
 	UInventoryComponent *SpawnMember(int32 Index)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -156,7 +151,7 @@ void FLoadoutCosmeticsSpec::Define()
 		FSavedPool Saved = USaveSubsystem::CapturePool(*Pool);
 		TestTrue(TEXT("saved once, with its place"), Saved.InfusionLookPicks.Num() == 1 && Saved.InfusionLookPicks[0].Place == EInfusionLookKind::Ring);
 
-		Saved.InfusionLookPicks[0].Place = EInfusionLookKind::None; // as a B-626c save wrote it
+		Saved.InfusionLookPicks[0].Place = EInfusionLookKind::None;
 		USaveSubsystem::RestorePool(Saved, *Pool);
 		for (const EInfusionLookKind Place : WoRLoadoutCosmetics::GetPlaces())
 		{
@@ -178,7 +173,7 @@ void FLoadoutCosmeticsSpec::Define()
 		for (int32 Place = 0; Place < Places.Num(); ++Place)
 		{
 			const int32 Header = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, Place);
-			TestEqual(TEXT("B-652: the Weapon, Adapter and Evolution headers, in order"), Header, Place); // no weapon crystal, no adapter: empty
+			TestEqual(TEXT("B-652: the Weapon, Adapter and Evolution headers, in order"), Header, Place);
 			TestTrue(TEXT("each header is its place's name"), Screen->GetLineName(Header).EqualTo(WoRLoadoutCosmetics::GetPlaceName(Places[Place])));
 			TestTrue(TEXT("... ending with the open arrow"), Screen->GetLineDetail(Header).ToString() == TEXT("▾"));
 		}
@@ -229,7 +224,7 @@ void FLoadoutCosmeticsSpec::Define()
 		Screen->ActivateWidget();
 		Screen->ClickTabChip(LoadoutV2Chip_Cosmetics);
 		const FName GemKey = InfusionLook::GetLookKey(ItemIdentity::GetElement(COSMETICS_ADAPTER_GEM), false);
-		const int32 GemLine = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, 1) + 1; // B-652: under the Adapter header
+		const int32 GemLine = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, 1) + 1;
 		const FLoadoutCosmeticRow *Gem = Screen->GetCosmeticRow(GemLine);
 		TestTrue(TEXT("the adapter crystal's element, under Adapter"), Gem && Gem->LookKey == GemKey);
 		TestEqual(TEXT("no weapon crystal: the page opens on it"), Screen->GetSelected(), GemLine);
@@ -238,4 +233,4 @@ void FLoadoutCosmeticsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

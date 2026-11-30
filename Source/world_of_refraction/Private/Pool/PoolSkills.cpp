@@ -1,7 +1,4 @@
-// PoolSkills.cpp
-// B-316b (D-111, Q-316, Q-316b): each character's learned skills in the store, UPoolSubsystem's skills half, kept out
-// of PoolSubsystem.cpp. A member banks its asset's skills on its first draw and loads them after; a give moves one
-// instance between two characters.
+// D-111, Q-316, Q-316b
 
 #include "Pool/PoolSubsystem.h"
 
@@ -14,8 +11,6 @@
 
 namespace
 {
-    /** Moves the instance of Skill from From's list to To's (one copy). False when From lacks it, To has it, or To
-     *  is full. TInstance is FSpellInstance or FAbilityInstance; GetSkill reads its skill pointer. */
     template <class TInstance, class TSkill, class TGetSkill>
     bool MoveSkillInstance(TArray<TInstance> &From, TArray<TInstance> &To, const TSkill *Skill, int32 Capacity, TGetSkill GetSkill)
     {
@@ -30,7 +25,6 @@ namespace
         return true;
     }
 
-    /** wor.Pool.PrintSkills: every character's skills in the store. */
     FAutoConsoleCommandWithWorld GPoolPrintSkillsCmd(
         TEXT("wor.Pool.PrintSkills"),
         TEXT("DEBUG: each character's learned spells and abilities in the store (B-316b)."),
@@ -77,7 +71,7 @@ void UPoolSubsystem::RestoreCharacterSkills(const TMap<FName, FPoolSkills> &Skil
 {
     CharacterSkills = Skills;
     TArray<FName> Keys;
-    CharacterSkills.GetKeys(Keys); // a listener may bank a new character: don't broadcast while iterating the map
+    CharacterSkills.GetKeys(Keys);
     for (const FName Key : Keys)
     {
         OnPoolSkillsChanged.Broadcast(Key);
@@ -137,7 +131,6 @@ int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey)
     }
     if (!CharacterSkills.Contains(ToKey))
     {
-        // The host always draws before a recruit can join; kept (not lost) if it somehow hasn't.
         UE_LOG(LogTemp, Warning, TEXT("[Pool] HandOverSkills: %s has no skills kept yet; %s keeps its own"), *ToKey.ToString(), *FromKey.ToString());
         return 0;
     }
@@ -198,7 +191,6 @@ bool UPoolSubsystem::LearnSkillCopy(FName ToKey, const UObject *Skill)
 
 bool UPoolSubsystem::LearnSkillInto(FPoolSkills &To, const UObject *Skill)
 {
-    // The collections' learn mints the instance and seeds its tier; the stored skill pointers are mutable.
     bool bLearned = false;
     if (USpellData *Spell = const_cast<USpellData *>(Cast<USpellData>(Skill)))
     {
@@ -231,18 +223,17 @@ bool UPoolSubsystem::BeginRunSkills(FName CharacterKey, const TArray<const UObje
         UE_LOG(LogTemp, Warning, TEXT("[Pool] Run skills: %s was never banked - it keeps what it learns"), *CharacterKey.ToString());
         return false;
     }
-    // A run left open (never closed) already holds the hub list: the run list now is not the hub's.
     const FPoolSkills &Hub = RunStartSkills.Contains(CharacterKey) ? RunStartSkills[CharacterKey] : RunStartSkills.Add(CharacterKey, *Skills);
     FPoolSkills Run;
     Run.Spells = Hub.Spells.FilterByPredicate([&Keep](const FSpellInstance &I) { return Keep.Contains(I.Spell); });
     Run.Abilities = Hub.Abilities.FilterByPredicate([&Keep](const FAbilityInstance &I) { return Keep.Contains(I.Ability); });
     for (const UObject *Skill : Starting)
     {
-        LearnSkillInto(Run, Skill); // false for one already kept (an innate bolt) or no room
+        LearnSkillInto(Run, Skill);
     }
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run skills: %s starts the run with %d spell(s), %d ability(ies); %d starting skill(s) (D-224)"),
            *CharacterKey.ToString(), Run.Spells.Num(), Run.Abilities.Num(), Starting.Num());
-    *Skills = MoveTemp(Run); // whole, before the one broadcast
+    *Skills = MoveTemp(Run);
     OnPoolSkillsChanged.Broadcast(CharacterKey);
     return true;
 }
@@ -255,7 +246,7 @@ int32 UPoolSubsystem::PutBackRunStartSkills()
     {
         CharacterSkills.Add(Pair.Key, Pair.Value);
     }
-    for (const TPair<FName, FPoolSkills> &Pair : Hub) // every list back before anyone hears
+    for (const TPair<FName, FPoolSkills> &Pair : Hub)
     {
         OnPoolSkillsChanged.Broadcast(Pair.Key);
     }
@@ -283,7 +274,7 @@ FString UPoolSubsystem::GetCharacterSkillsString() const
         Out += FString::Printf(TEXT("\n  %s: %d spell(s), %d ability(ies): %s"), *Pair.Key.ToString(), Pair.Value.Spells.Num(),
                                Pair.Value.Abilities.Num(), *FString::Join(Names, TEXT(", ")));
     }
-    for (const TPair<FName, FPoolSkills> &Pair : RunStartSkills) // B-523
+    for (const TPair<FName, FPoolSkills> &Pair : RunStartSkills)
     {
         Out += FString::Printf(TEXT("\n  %s's hub list, kept aside for the run: %d spell(s), %d ability(ies)"), *Pair.Key.ToString(),
                                Pair.Value.Spells.Num(), Pair.Value.Abilities.Num());

@@ -1,6 +1,3 @@
-// SmallFixesSpec.cpp
-// B-067 regression tests: a DoubleHit's second hit counts toward the hit's DamageDealt, and the
-// turn scheduler keeps running when a combatant's actor is destroyed mid-fight.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -65,7 +62,6 @@ void FSmallFixesSpec::Define()
 		Hit.BaseDamage = SMALL_FIXES_BASE_DAMAGE;
 		Hit.bCanCrit = false;
 
-		// One plain hit first, as the yardstick.
 		Hit.Target = SingleTarget;
 		UCharacterDataComponent *SingleComp = SingleTarget->FindComponentByClass<UCharacterDataComponent>();
 		const int32 SingleHPBefore = SingleComp->CurrentHP;
@@ -95,7 +91,6 @@ void FSmallFixesSpec::Define()
 		AActor *Doomed = Spawn();
 		TurnManager->InitializeCombat({Local}, {Survivor, Doomed});
 		Doomed->Destroy();
-		// Collect it so the TurnManager's reflected references to it are nulled (the crash path).
 		CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
 		TestWorld->Tick(1);
 

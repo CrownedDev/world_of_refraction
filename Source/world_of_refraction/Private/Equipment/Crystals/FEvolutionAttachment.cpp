@@ -1,7 +1,3 @@
-// FEvolutionAttachment.cpp
-// Implementations for FEvolutionAttachment's durability helpers. Kept out of
-// the header to avoid pulling EvolutionItemData.h into every transitive
-// consumer of FRuntimeAttachedItem.
 
 #include "Equipment/Crystals/FEvolutionAttachment.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
@@ -9,10 +5,7 @@
 
 bool FEvolutionAttachment::IsBroken() const
 {
-    // Option Y: any non-Unbreakable crystal worn to 0 is broken — including a
-    // BDBreakable crystal worn down by Broken Darkness/Reality. It is kept, broken,
-    // with its spells greyed out (Q-159, D-083). Unbreakable never reaches 0 (the
-    // ApplyWear gate blocks all wear), so it is never broken.
+    // Q-159, D-083
     return Item && Item->Breakability != EBreakability::Unbreakable && CurrentDurability <= 0;
 }
 
@@ -24,9 +17,9 @@ bool FEvolutionAttachment::ApplyWear(int32 Amount, bool bForceWear)
     }
     switch (Item->Breakability)
     {
-    case EBreakability::Unbreakable:  return false;                          // never wears, even BD
-    case EBreakability::Breakable:    break;                                 // wears for anyone
-    case EBreakability::BDBreakable:  if (!bForceWear) return false; break;  // BD/Reality only
+    case EBreakability::Unbreakable:  return false;
+    case EBreakability::Breakable:    break;
+    case EBreakability::BDBreakable:  if (!bForceWear) return false; break;
     }
 
     const int32 Before = CurrentDurability;
@@ -37,7 +30,6 @@ bool FEvolutionAttachment::ApplyWear(int32 Amount, bool bForceWear)
 
 int32 FEvolutionAttachment::RepairBetweenCombats(int32 Amount)
 {
-    // Unbreakable never wears, so there is nothing to repair (an old save's 0 stays as it is).
     if (!Item || Amount <= 0 || Item->Breakability == EBreakability::Unbreakable)
     {
         return 0;

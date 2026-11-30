@@ -1,7 +1,3 @@
-// ElementHelpersSpec.cpp
-// B-276 (SimplifyAudit S10): one helper per element question. IsConcrete is the nine real elements, IsInherit is
-// Generic, and UCharacterData::IsRealityRefractor is a Caster with a Reality innate. A non-Caster's hidden,
-// stale InnateElement never counts.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

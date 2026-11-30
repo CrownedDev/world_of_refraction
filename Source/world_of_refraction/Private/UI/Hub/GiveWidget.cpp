@@ -1,4 +1,3 @@
-// GiveWidget.cpp
 
 #include "UI/Hub/GiveWidget.h"
 
@@ -154,7 +153,7 @@ TArray<UGiveWidget::FMember> UGiveWidget::GatherMembers() const
 	{
 		if (Member.CharacterData)
 		{
-			Members.Add({UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld())}); // D-241
+			Members.Add({UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld())});  // D-241
 		}
 	}
 	return Members;
@@ -209,7 +208,7 @@ TArray<UGiveWidget::FGiveChoice> UGiveWidget::GatherChoices() const
 		Choice.Label = FText::Format(LOCTEXT("StackLabel", "{0} x{1}"), FText::FromString(ItemIdentity::GetDisplayName(Stack.Key)), Stack.Value);
 		Choices.Add(Choice);
 	}
-	for (const UObject *Skill : WoRGive::GetGiveableSkills(GetWorld(), Giver)) // B-316b
+	for (const UObject *Skill : WoRGive::GetGiveableSkills(GetWorld(), Giver))
 	{
 		FGiveChoice Choice;
 		Choice.Skill = Skill;

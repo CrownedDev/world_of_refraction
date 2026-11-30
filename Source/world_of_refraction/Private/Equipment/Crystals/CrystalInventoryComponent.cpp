@@ -9,10 +9,6 @@ UCrystalInventoryComponent::UCrystalInventoryComponent()
     PrimaryComponentTick.bCanEverTick = false;
 }
 
-// ==================== POOL DISPATCH ====================
-// IsGemType(Type) selects the gem vs stone pool (gem → Crystals, stone → Stones). One
-// dispatch, in one place — the former item/refined axis is gone (crystals are dual-purpose).
-
 TMap<FCrystalId, int32> &UCrystalInventoryComponent::PoolFor(ECrystalType Type)
 {
     return CrystalTypeHelpers::IsGemType(Type) ? Crystals : Stones;
@@ -36,11 +32,9 @@ int32 UCrystalInventoryComponent::SumAtTier(const TMap<FCrystalId, int32> &Pool,
     return Total;
 }
 
-// ==================== WRITE ====================
-
 bool UCrystalInventoryComponent::AddCount(FCrystalId Id, int32 Count)
 {
-    Id = StatStone::Normalize(Id); // B-353 (D-142): an old single-stat stone is a StatStone
+    Id = StatStone::Normalize(Id);  // D-142
     if (Id.Type == ECrystalType::None)
     {
         return false;
@@ -60,7 +54,7 @@ bool UCrystalInventoryComponent::AddCount(FCrystalId Id, int32 Count)
 
 int32 UCrystalInventoryComponent::RemoveCount(FCrystalId Id, int32 Count)
 {
-    Id = StatStone::Normalize(Id); // B-353 (D-142): an old single-stat stone is a StatStone
+    Id = StatStone::Normalize(Id);  // D-142
     if (Id.Type == ECrystalType::None)
     {
         return 0;
@@ -88,11 +82,9 @@ int32 UCrystalInventoryComponent::RemoveCount(FCrystalId Id, int32 Count)
     return Removed;
 }
 
-// ==================== READ ====================
-
 int32 UCrystalInventoryComponent::GetCount(FCrystalId Id) const
 {
-    Id = StatStone::Normalize(Id); // B-353 (D-142): an old single-stat stone is a StatStone
+    Id = StatStone::Normalize(Id);  // D-142
     if (Id.Type == ECrystalType::None)
     {
         return 0;
@@ -104,11 +96,9 @@ int32 UCrystalInventoryComponent::GetCount(FCrystalId Id) const
 
 int32 UCrystalInventoryComponent::GetCountForTier(EItemTier Tier) const
 {
-    // Combined gem + stone count at Tier — the aggregate display total. Per-pool cap
-    // checks use SumAtTier on a single pool, not this sum.
     if (const TMap<FCrystalId, int32> *Pouch = GetPouchStacks())
     {
-        return SumAtTier(*Pouch, Tier); // the pouch holds gems and stones in one map
+        return SumAtTier(*Pouch, Tier);
     }
     return SumAtTier(Crystals, Tier) + SumAtTier(Stones, Tier);
 }
@@ -148,32 +138,25 @@ const TMap<FCrystalId, int32> *UCrystalInventoryComponent::GetPouchStacks() cons
 
 void UCrystalInventoryComponent::ClearAll()
 {
-    // A re-init refills from the authored asset: that must not reach the party's shared items.
     UnbindSharedItems();
     Crystals.Empty();
     Stones.Empty();
 }
 
-// ==================== CAPS ====================
-// Per-pool: the cap check sums ONLY the pool the Id routes to (Crystals or Stones), so
-// gems and stones each get a full CRYSTAL_PER_TIER_CAP per tier, independently.
-
 bool UCrystalInventoryComponent::CanAddCount(FCrystalId Id, int32 Count) const
 {
-    Id = StatStone::Normalize(Id); // B-353 (D-142): an old single-stat stone is a StatStone
+    Id = StatStone::Normalize(Id);  // D-142
     if (Count <= 0)
     {
         return false;
     }
-    // D-097: shared items never run out of room; what doesn't fit the slots is stored.
+    // D-097
     if (SharedPool.IsValid())
     {
         return true;
     }
     return SumAtTier(PoolFor(Id.Type), Id.Tier) + Count <= InventoryConstants::CRYSTAL_PER_TIER_CAP;
 }
-
-// ==================== THE CHARACTER'S POUCH (B-203, B-322) ====================
 
 void UCrystalInventoryComponent::BindSharedItems(UPoolSubsystem *Pool, FName CharacterKey)
 {
@@ -183,8 +166,6 @@ void UCrystalInventoryComponent::BindSharedItems(UPoolSubsystem *Pool, FName Cha
     }
     SharedPool = Pool;
     PouchKey = CharacterKey;
-    // B-317: the pouch is the member's only items list; no copy of it is kept here (the authored counts were
-    // banked into the pouch before binding, UInventoryComponent's draw).
     Crystals.Empty();
     Stones.Empty();
 }

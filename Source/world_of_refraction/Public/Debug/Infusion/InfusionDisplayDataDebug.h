@@ -1,5 +1,3 @@
-// InfusionDisplayDataDebug.h
-// Debug utilities for InfusionDisplayData
 
 #pragma once
 

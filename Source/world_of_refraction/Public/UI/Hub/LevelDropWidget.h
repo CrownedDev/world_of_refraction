@@ -1,10 +1,4 @@
-// LevelDropWidget.h
-// PLACEHOLDER UI (B-223, D-102): place the pillar levels a won fight dropped. B-363 (D-156): at a rest spot; the
-// rest menu opens it. B-502 (D-214): at the shrine that sells pillar points this run it also has "Buy a point"
-// (run Prisms, Q-156's ladder); at any other rest spot it only places. Pick a party member, then Mind,
-// Body or Spirit; each press places one waiting level. Plain buttons built in C++, opened with the console
-// command wor.UI.LevelDrop (Backlog rule 4). Replaced by the CommonUI screen (D-024). Rules: WoRLevelDrops
-// (Trial/LevelDropPlacement.h).
+// D-102, D-156, D-214, Q-156, D-024
 
 #pragma once
 
@@ -24,13 +18,10 @@ class WORLD_OF_REFRACTION_API ULevelDropWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Add a fresh one to PC's viewport (UI-only input, cursor on). Null when PC is null. */
 	static ULevelDropWidget *Open(APlayerController *PC);
 
-	/** Re-read the member's pillars and the waiting count, and rewrite every row. */
 	void Refresh();
 
-	/** Debug: the rows as shown. */
 	FString GetLevelDropWidgetString() const;
 
 protected:
@@ -38,10 +29,9 @@ protected:
 	virtual void NativeConstruct() override;
 
 private:
-	/** B-360c: the local party's members (each copy of a character is its own); pointers into the live party. */
 	TArray<const FPartyMember *> GatherMembers() const;
 	const FPartyMember *SelectedMember() const;
-	/** D-241: the member's name as the pickers show it (WoRPlayerBuild::GetMemberListName). */
+	// D-241
 	FText MemberNameOf(const FPartyMember &Member) const;
 
 	void Place(EWorldPillar Pillar);
@@ -61,7 +51,7 @@ private:
 	UFUNCTION()
 	void HandleCloseClicked();
 
-	/** B-502 (D-214): buy the member one point for run Prisms (only at this run's shrine). */
+	/** Buy the member one point for run Prisms (only at this run's shrine). (D-214) */
 	UFUNCTION()
 	void HandleBuyClicked();
 
@@ -78,7 +68,7 @@ private:
 	UPROPERTY()
 	TObjectPtr<UTextBlock> StatusLine;
 
-	/** B-502: Buy a point and its label (the price follows the member); shown only at this run's shrine. */
+	/** Buy a point and its label (the price follows the member); shown only at this run's shrine. */
 	UPROPERTY()
 	TObjectPtr<UButton> BuyButton;
 

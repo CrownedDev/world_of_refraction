@@ -1,7 +1,4 @@
-// OwnedGearSyncSpec.cpp
-// B-085 (Q-085): the owned weapon, ring or evolution is the truth and every loadout holding it
-// stays in step: authored slots link to the owned gear, an owned change reaches every loadout, the
-// active loadout's fight wear is written back, and a dismantled evolution leaves no loadout.
+// Q-085
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -23,7 +20,7 @@ namespace
 	constexpr int32 OWNED_SYNC_LOADOUTS = 2;
 	constexpr int32 OWNED_SYNC_EVO_MAX_DURABILITY = 100;
 	constexpr EItemTier OWNED_SYNC_LEVELLED_TIER = EItemTier::E_Tier;
-	constexpr int32 OWNED_SYNC_STEP_GEAR = 10;   // F to E, as WoR.Economy.RoundTrip
+	constexpr int32 OWNED_SYNC_STEP_GEAR = 10;
 }
 
 BEGIN_DEFINE_SPEC(FOwnedGearSyncSpec, "WoR.Inventory.OwnedGearSync",
@@ -36,7 +33,6 @@ BEGIN_DEFINE_SPEC(FOwnedGearSyncSpec, "WoR.Inventory.OwnedGearSync",
 	UWeaponData *Sword = nullptr;
 	FGuid SwordId;
 
-	/** Two loadouts holding the sword the way an authored loadout arrives: an asset copy, unlinked. */
 	void AddTwoSwordLoadouts()
 	{
 		Inventory->SavedLoadouts.Empty();
@@ -155,7 +151,7 @@ void FOwnedGearSyncSpec::Define()
 		UCurrencyComponent *Wallet = Owner->FindComponentByClass<UCurrencyComponent>();
 		if (!TestNotNull(TEXT("EconomyService"), Economy) || !TestNotNull(TEXT("Wallet"), Wallet)) return;
 		Inventory->LinkLoadoutsToOwned();
-		Wallet->AddGearEssence(OWNED_SYNC_STEP_GEAR); // B-333b: a sword without an element levels on Gear Essence alone
+		Wallet->AddGearEssence(OWNED_SYNC_STEP_GEAR);
 
 		TestTrue(TEXT("Levelled"), Economy->LevelUpWeapon(Owner, SwordId));
 		TestEqual(TEXT("Loadout 0 shows the new tier"), SlotIn(0).Tier, OWNED_SYNC_LEVELLED_TIER);
@@ -181,7 +177,7 @@ void FOwnedGearSyncSpec::Define()
 		TestTrue(TEXT("Primary slot points at the owned evolution"), Inventory->SavedLoadouts[1].PrimaryEvolutionInstance == EvolutionId);
 
 		TestFalse(TEXT("D-116: refused while it is the primary"), Economy->DismantleEvolution(Owner, EvolutionId));
-		Inventory->SavedLoadouts[1].PrimarySlotType = EPrimarySlotType::Weapon; // the sword swapped in
+		Inventory->SavedLoadouts[1].PrimarySlotType = EPrimarySlotType::Weapon;
 		Inventory->SavedLoadouts[1].PrimaryWeapon.WeaponEntry = OwnedSword();
 
 		TestTrue(TEXT("Dismantled"), Economy->DismantleEvolution(Owner, EvolutionId));
@@ -209,4 +205,4 @@ void FOwnedGearSyncSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

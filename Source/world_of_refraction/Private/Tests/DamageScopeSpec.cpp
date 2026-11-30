@@ -1,7 +1,4 @@
-// DamageScopeSpec.cpp
-// B-383 (Crown's direction 2026-11-08, D-166): every damage and defence boost has a scope (All, Physical, Spell or
-// one element). An All buff is unchanged; a Fire-scoped buff raises a Fire hit only; a Physical-scoped one raises
-// physical hits only; a Fire-scoped defence buff cuts Fire damage taken only; old data with no scope reads All.
+// D-166
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,9 +18,7 @@ namespace
 	constexpr int32 SCOPE_TEST_EFFECT_ID = 9383;
 	constexpr float SCOPE_TEST_BUFF_PERCENT = 50.0f;
 	constexpr int32 SCOPE_TEST_TURNS = 2;
-	/** Some Defense, so a DefenseBuff has something to multiply. */
 	constexpr int32 SCOPE_TEST_DEFENSE_POINTS = 50;
-	/** Far past the RawDamage cap, so the stat-cap correction is active. */
 	constexpr int32 SCOPE_TEST_OVERCAP_POINTS = 500;
 
 	struct FScopedBoost
@@ -46,7 +41,6 @@ BEGIN_DEFINE_SPEC(FDamageScopeSpec, "WoR.Damage.Scope", EAutomationTestFlags_App
 		return Effect;
 	}
 
-	/** One hit's final damage, with an optional boost on the attacker and one on the defender (Type None = none). */
 	int32 Hit(EActionType ActionType, ESpellElement HitElement, const FScopedBoost &OnAttacker, const FScopedBoost &OnDefender = FScopedBoost(),
 			  int32 AttackerRawPoints = 0)
 	{
@@ -216,4 +210,4 @@ void FDamageScopeSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

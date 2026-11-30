@@ -1,4 +1,3 @@
-// BattleCommandMenuWidget.cpp
 
 #include "UI/Combat/Battle/BattleCommandMenuWidget.h"
 
@@ -39,49 +38,41 @@
 
 namespace BattleCommandMenuStyle
 {
-	// TODO: tune in PIE against refine_final/11 and 12 (placeholder until the CommonUI screens, D-024). Slate units,
-	// DPI-scaled. Colours are the menus' (WoRMenuStyle).
-	/** D-260: the frame is exactly the full party card's width (BattleCardStyle, shared with the hub and trial). */
+	// D-260
+	// TODO: tune in PIE against refine_final/11 and 12 (placeholder until the CommonUI screens, D-024).
 	constexpr float FrameWidth = BattleCardStyle::CardWidth + 2.0f * BattleCardStyle::CardPadding;
 	constexpr float FramePadding = 6.0f;
 	constexpr float FrameOutline = 1.0f;
 	constexpr float RowGap = 3.0f;
 	constexpr float RowPaddingX = 8.0f;
 	constexpr float RowPaddingY = 5.0f;
-	/** A cut corner drawn as a rounded one (the pictures cut the top-left corner of the tab and each row). */
 	constexpr float CornerRadius = 6.0f;
 	constexpr float KeyCapSize = 22.0f;
 	constexpr float KeyCapOutline = 1.5f;
 	constexpr float IconSize = 20.0f;
 	constexpr float InnerGap = 8.0f;
-	/** The rows scroll past this height, a scroll bar showing (a long item or target list). B-436g QA: 420 cut the 12th
-	 *  item; 600 holds 16 one-line rows and still clears the top-left at 720p (the turn order is top right). */
 	constexpr float MaxListHeight = 600.0f;
 	constexpr float HintGap = 6.0f;
-	// B-592 (refine_v4): the target panel's summary and chip lines.
 	constexpr float PanelLineGap = 6.0f;
 	constexpr float ChipPaddingY = 2.5f;
 	constexpr float ChipLineIndent = 4.0f;
-	/** B-436g QA: the corner hints sit on a dark plate in the frame's style, so they read on a bright floor. */
 	constexpr float HintPlatePadding = 8.0f;
-	constexpr int32 TabFontSize = 20; // B-436g QA: the drawing's tab is as tall as a row; 14 read small
+	constexpr int32 TabFontSize = 20;
 	constexpr int32 HeaderFontSize = 13;
 	constexpr int32 RowFontSize = 17;
 	constexpr int32 KeyFontSize = 12;
 	constexpr int32 SmallFontSize = 11;
 	constexpr int32 HintFontSize = 15;
 	const FLinearColor TabColor = FLinearColor::FromSRGBColor(FColor(30, 24, 46));
-	const FLinearColor DurabilityColor(0.85f, 0.85f, 0.7f); // B-391c
+	const FLinearColor DurabilityColor(0.85f, 0.85f, 0.7f);
 	// shortcut: the face-button colours repeat WoRKeyHintText.cpp's (private there), share them when the menus' caps do.
 	const FLinearColor FaceAColor = FLinearColor::FromSRGBColor(FColor(108, 203, 95));
 	const FLinearColor FaceBColor = FLinearColor::FromSRGBColor(FColor(235, 87, 87));
 	const FLinearColor FaceXColor = FLinearColor::FromSRGBColor(FColor(91, 141, 239));
 	const FLinearColor FaceYColor = FLinearColor::FromSRGBColor(FColor(242, 201, 76));
-	/** B-582c: the selector fill's luminance cap, about the old violet focus's (#5B3A99): white text on it reads ~8:1. */
 	constexpr float MaxSelectorFillLuminance = 0.08f;
-	/** B-582c: an accent darker than this vanishes as an outline on the dark panel (Darkness): the pale outline instead. */
 	constexpr float MinSelectorOutlineLuminance = 0.05f;
-	/** B-582c: a greyed main-menu row's key chip, dimmed with the row. TODO: tune in PIE */
+	// TODO: tune in PIE
 	constexpr float GreyedKeyCapOpacity = 0.45f;
 }
 
@@ -89,10 +80,8 @@ namespace BattleCommandMenuBuild
 {
 	using namespace BattleCommandMenuStyle;
 
-	/** A rounded top-left corner, the rest square: the pictures' cut corner. */
 	FVector4 CutCorner() { return FVector4(CornerRadius, 0.0f, 0.0f, 0.0f); }
 
-	/** The short name the pictures use: A / B / X / Y, LB / RB, the D-pad and stick by name; a keyboard key as UE names it. */
 	FText ShortKeyName(const FKey &Key)
 	{
 		if (Key == EKeys::Gamepad_FaceButton_Bottom) return INVTEXT("A");
@@ -104,12 +93,11 @@ namespace BattleCommandMenuBuild
 		if (Key == EKeys::Gamepad_LeftThumbstick) return INVTEXT("L3");
 		if (Key == EKeys::Gamepad_DPad_Down) return LOCTEXT("DPadDown", "D-pad down");
 		if (Key == EKeys::Gamepad_DPad_Right) return LOCTEXT("DPadRight", "D-pad right");
-		if (Key == EKeys::Gamepad_DPad_Up) return LOCTEXT("DPadUp", "D-pad up"); // B-588: Position
-		if (Key == EKeys::BackSpace) return LOCTEXT("Backspace", "Backspace"); // as the other menus' hints (WoRKeyHintText)
+		if (Key == EKeys::Gamepad_DPad_Up) return LOCTEXT("DPadUp", "D-pad up");
+		if (Key == EKeys::BackSpace) return LOCTEXT("Backspace", "Backspace");
 		return Key.GetDisplayName(/*bLongDisplayName=*/false);
 	}
 
-	/** A face button's letter in its colour; any other key in the text colour. */
 	FLinearColor KeyTextColor(const FKey &Key)
 	{
 		if (Key == EKeys::Gamepad_FaceButton_Bottom) return FaceAColor;
@@ -119,7 +107,6 @@ namespace BattleCommandMenuBuild
 		return WoRMenuStyle::TextColor;
 	}
 
-	/** A face button: a ring in its colour (the pictures' A / X / Y); any other key: a framed cap. */
 	const FSlateBrush &KeyCapBrush(const FKey &Key)
 	{
 		static const FSlateRoundedBoxBrush Framed(WoRMenuStyle::PanelColor, CornerRadius * 0.5f, WoRMenuStyle::DimColor, FrameOutline);
@@ -134,22 +121,18 @@ namespace BattleCommandMenuBuild
 		return Framed;
 	}
 
-	/** A small row at the foot of the list, no plate: the infusion controls and a section header ("Allies"). */
 	bool IsFooterRow(EPieMenuCategory Category)
 	{
 		return Category == EPieMenuCategory::CycleLevel || Category == EPieMenuCategory::CycleSource ||
 			   Category == EPieMenuCategory::SectionHeader;
 	}
 
-	/** The row's words: the infusion level row says what it is (refine_final/12: "Infusion: Weapon crystal Lv 1"). */
 	FText RowName(const FPieMenuButtonData &Row)
 	{
 		return Row.Category == EPieMenuCategory::CycleLevel ? FText::Format(LOCTEXT("InfusionRow", "Infusion: {0}"), Row.DisplayName)
 															: Row.DisplayName;
 	}
 
-	/** The row's look: plate, the selector colour on hover and when lit (B-582c: the acting character's colour, Fill /
-	 *  Outline; was violet); a footer row has none. */
 	FButtonStyle RowStyle(bool bHighlighted, bool bFooter, const FLinearColor &Fill = WoRMenuStyle::FocusColor,
 						  const FLinearColor &Outline = WoRMenuStyle::CyanColor)
 	{
@@ -167,7 +150,7 @@ namespace BattleCommandMenuBuild
 	UTextBlock *MakeText(UWidgetTree *Tree, int32 Size, const FLinearColor &Color, bool bBold = false)
 	{
 		UTextBlock *Text = WoRMenuStyle::MakeText(Tree, Size, Color, bBold);
-		Text->SetVisibility(ESlateVisibility::HitTestInvisible); // a click lands on the row's button
+		Text->SetVisibility(ESlateVisibility::HitTestInvisible);
 		return Text;
 	}
 }
@@ -178,7 +161,7 @@ void UBattleMenuRowRelay::HandleClicked()
 	{
 		if (ChipLine != INDEX_NONE)
 		{
-			Owner->PressChip(ChipLine, RowIndex); // B-592
+			Owner->PressChip(ChipLine, RowIndex);
 			return;
 		}
 		Owner->PressRow(RowIndex);
@@ -192,10 +175,6 @@ void UBattleMenuRowRelay::HandleHovered()
 		Owner->HoverRow(RowIndex);
 	}
 }
-
-// ========================================
-// B-436g: THE CORNER HINTS
-// ========================================
 
 void UBattleMenuHintsWidget::SetHints(UBattleCommandMenuWidget *Menu, const TArray<FBattleMenuHint> &InHints)
 {
@@ -215,8 +194,7 @@ TSharedRef<SWidget> UBattleMenuHintsWidget::RebuildWidget()
 	using namespace BattleCommandMenuStyle;
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
-		ClearFlags(RF_Transactional); // TransBuffer rule, as the menu
-		// B-436g QA: a dark plate in the frame's style behind the hints, so they read on any floor.
+		ClearFlags(RF_Transactional);
 		static const FSlateRoundedBoxBrush PlateBrush(WoRMenuStyle::PanelColor, BattleCommandMenuBuild::CutCorner(), WoRMenuStyle::OffColor, FrameOutline);
 		UBorder *Plate = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HintsPlate"));
 		Plate->SetBrush(PlateBrush);
@@ -231,7 +209,6 @@ TSharedRef<SWidget> UBattleMenuHintsWidget::RebuildWidget()
 			UButton *Button = WidgetTree->ConstructWidget<UBattleHUDButton>(UBattleHUDButton::StaticClass());
 			Button->SetStyle(BattleCommandMenuBuild::RowStyle(false, /*bFooter=*/true));
 			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-			// The key as the rows draw it: a ring in a face button's colour, else a framed cap (PushToWidgets).
 			UBorder *Cap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 			Cap->SetHorizontalAlignment(HAlign_Center);
 			Cap->SetVerticalAlignment(VAlign_Center);
@@ -284,14 +261,9 @@ void UBattleMenuHintsWidget::PushToWidgets()
 		WoRMenuStyle::SetShown(KeyCaps[Index]->GetParent(), !Hint.Key.IsEmpty());
 		LabelTexts[Index]->SetText(Hint.Label);
 		LabelTexts[Index]->SetColorAndOpacity(FSlateColor(Hint.bEnabled ? WoRMenuStyle::TextColor : WoRMenuStyle::OffColor));
-		// B-598b: a greyed hint stays clickable, so a click says why in the panel's second line (PressRow); no tooltip.
 		Button->SetVisibility(ESlateVisibility::Visible);
 	}
 }
-
-// ========================================
-// LIFECYCLE
-// ========================================
 
 void UBattleCommandMenuWidget::Initialise()
 {
@@ -300,7 +272,7 @@ void UBattleCommandMenuWidget::Initialise()
 		UE_LOG(LogWoRUI, Warning, TEXT("[BattleCommandMenu] Initialise called twice; ignoring"));
 		return;
 	}
-	ClearFlags(RF_Transactional); // TransBuffer rule, as the old menu
+	ClearFlags(RF_Transactional);
 
 	UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(this);
 	if (!Menu)
@@ -311,15 +283,12 @@ void UBattleCommandMenuWidget::Initialise()
 	BoundMenu = Menu;
 	Menu->OnCommandMenuReady.AddDynamic(this, &UBattleCommandMenuWidget::HandleMenuReady);
 	Menu->OnCommandMenuClosed.AddDynamic(this, &UBattleCommandMenuWidget::HandleMenuClosed);
-	Menu->OnTargetHighlighted.AddDynamic(this, &UBattleCommandMenuWidget::HandleTargetHighlighted); // B-436g: its row turns violet
-	// B-436g: the keys shown follow the device in use (none headless: the keyboard's).
+	Menu->OnTargetHighlighted.AddDynamic(this, &UBattleCommandMenuWidget::HandleTargetHighlighted);
 	if (UCommonInputSubsystem *Input = UCommonInputSubsystem::Get(GetOwningLocalPlayer()))
 	{
 		BoundInput = Input;
 		InputChangedHandle = Input->OnInputMethodChangedNative.AddUObject(this, &UBattleCommandMenuWidget::HandleInputMethodChanged);
 	}
-	// B-391c: the durability header follows per-cast wear and breaks, as the old header (a run-wide service; the weak
-	// pointer is only for the unbind).
 	if (UGameInstance *GameInstance = GetGameInstance())
 	{
 		if (UCrystalManager *Crystals = GameInstance->GetSubsystem<UCrystalManager>())
@@ -331,7 +300,6 @@ void UBattleCommandMenuWidget::Initialise()
 	}
 	bBound = true;
 
-	// Replay: the first player turn opens the menu inside InitializeCombat, before the HUD is built.
 	if (Menu->IsOpen())
 	{
 		Menu->RefreshMenu();
@@ -384,7 +352,7 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 	using BattleCommandMenuBuild::MakeText;
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
-		// B-436g (D-260): the Act tab on the frame's top edge, then the frame, exactly the full card's width.
+		// D-260
 		UVerticalBox *Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Menu"));
 		Column->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		WidgetTree->RootWidget = Column;
@@ -396,13 +364,10 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		Tab->SetVisibility(ESlateVisibility::HitTestInvisible);
 		TabText = MakeText(WidgetTree, TabFontSize, WoRMenuStyle::CyanColor, /*bBold=*/true);
 		Tab->SetContent(TabText);
-		// B-627 (Crown: "a seperate box next to act so it looks like a seond tab"): the durability in its own tab, Act's
-		// height, smaller text; B-644b: on the Act box's black panel.
 		UHorizontalBox *Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Tabs"));
 		Tabs->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		WoRMenuStyle::AddToRow(Tabs, Tab, FMargin(0.0f, 0.0f, RowGap, 0.0f))->SetVerticalAlignment(VAlign_Fill);
 		UBorder *DurabilityTab = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DurabilityTab"));
-		// B-644b (Crown: the tan plate looked wrong): the Act box's black panel and quiet outline, never the selector's colour.
 		static const FSlateRoundedBoxBrush DurabilityBrush(WoRMenuStyle::PanelColor, BattleCommandMenuBuild::CutCorner(), WoRMenuStyle::OffColor, FrameOutline);
 		DurabilityTab->SetBrush(DurabilityBrush);
 		DurabilityTab->SetPadding(FMargin(RowPaddingX * 1.5f, RowPaddingY));
@@ -422,10 +387,9 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		Frame->SetContent(Body);
 		WoRMenuStyle::AddToColumn(Column, WoRMenuStyle::MakeSized(WidgetTree, FrameWidth, 0.0f, Frame))->SetHorizontalAlignment(HAlign_Left);
 
-		// The header past the main menu ("Skills > Abilities"), a rule under it.
 		UVerticalBox *Header = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Header"));
 		TitleText = MakeText(WidgetTree, HeaderFontSize, WoRMenuStyle::DimColor, /*bBold=*/true);
-		TitleText->SetAutoWrapText(true); // B-627: a long name wraps inside the frame, never past it
+		TitleText->SetAutoWrapText(true);
 		WoRMenuStyle::AddToColumn(Header, TitleText, FMargin(RowPaddingX, RowPaddingY * 0.5f));
 		UBorder *Rule = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 		Rule->SetBrushColor(WoRMenuStyle::TrackColor);
@@ -437,7 +401,7 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		WoRMenuStyle::AddToColumn(Body, Header);
 		HeaderBlock = Header;
 
-		// B-592 (D-268, refine_v4): the target panel, the summary line or one line of chips per open choice.
+		// D-268
 		SummaryText = MakeText(WidgetTree, HeaderFontSize, WoRMenuStyle::DimColor, /*bBold=*/true);
 		WoRMenuStyle::AddToColumn(Body, SummaryText, FMargin(RowPaddingX, 0.0f, RowPaddingX, PanelLineGap));
 		for (int32 Line = 0; Line < CHIP_LINES; ++Line)
@@ -469,7 +433,7 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		}
 
 		UScrollBox *Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass(), TEXT("Rows"));
-		Scroll->SetScrollBarVisibility(ESlateVisibility::Visible); // B-436g QA: a cut-off row must look scrollable
+		Scroll->SetScrollBarVisibility(ESlateVisibility::Visible);
 		USizeBox *ListHeight = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 		ListHeight->SetMaxDesiredHeight(MaxListHeight);
 		ListHeight->AddChild(Scroll);
@@ -481,7 +445,6 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 			Button->SetStyle(BattleCommandMenuBuild::RowStyle(false, false));
 			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 
-			// The key: a ring in a face button's colour, else a framed cap.
 			UBorder *Cap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 			Cap->SetHorizontalAlignment(HAlign_Center);
 			Cap->SetVerticalAlignment(VAlign_Center);
@@ -491,14 +454,13 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 			Cap->SetContent(KeyText);
 			USizeBox *CapSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 			CapSize->SetHeightOverride(KeyCapSize);
-			CapSize->SetMinDesiredWidth(KeyCapSize); // a ring is round; "Backspace" widens its cap
+			CapSize->SetMinDesiredWidth(KeyCapSize);
 			CapSize->AddChild(Cap);
 			WoRMenuStyle::AddToRow(Line, CapSize, FMargin(0.0f, 0.0f, InnerGap, 0.0f));
 
 			UImage *Icon = WoRMenuStyle::MakeIcon(WidgetTree, IconSize);
 			WoRMenuStyle::AddToRow(Line, Icon, FMargin(0.0f, 0.0f, InnerGap, 0.0f));
 
-			// The name, wrapping rather than overflowing, and a greyed row's reason under it.
 			UVerticalBox *Words = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 			Words->SetVisibility(ESlateVisibility::HitTestInvisible);
 			UTextBlock *Label = MakeText(WidgetTree, RowFontSize, WoRMenuStyle::TextColor, /*bBold=*/true);
@@ -529,7 +491,7 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 			Relay->RowIndex = Index;
 			Relay->Menu = this;
 			Button->OnClicked.AddDynamic(Relay, &UBattleMenuRowRelay::HandleClicked);
-			Button->OnHovered.AddDynamic(Relay, &UBattleMenuRowRelay::HandleHovered); // B-400b
+			Button->OnHovered.AddDynamic(Relay, &UBattleMenuRowRelay::HandleHovered);
 			RowButtons.Add(Button);
 			RowKeyCaps.Add(Cap);
 			RowKeyTexts.Add(KeyText);
@@ -544,19 +506,15 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 	return Super::RebuildWidget();
 }
 
-// ========================================
-// STATE (plain data; runs unbuilt)
-// ========================================
-
 void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> &Buttons)
 {
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	bAtMainMenu = Menu && Menu->IsAtMainMenu();
-	Refusal = FText::GetEmpty(); // B-598b: a new or refreshed view drops the last greyed command's reason
+	Refusal = FText::GetEmpty();
 	const bool bPanelWasShown = Panel.bShown;
 	const ETargetPanelLine WasOpen = Panel.Open;
-	Panel = Menu ? Menu->GetTargetPanel() : FTargetPanelView(); // B-592: before RefreshKeys (the infusion hints follow it)
-	// B-644 (D-281): a line that opens is lit at once, so A / D work on it; a pick on it keeps it lit.
+	Panel = Menu ? Menu->GetTargetPanel() : FTargetPanelView();
+	// D-281
 	const TArray<int32> ChipLinesShown = GetShownChipLines();
 	if (!Panel.bShown || !bPanelWasShown || Panel.Open != WasOpen)
 	{
@@ -570,8 +528,6 @@ void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> 
 	{
 		UE_LOG(LogWoRUI, Warning, TEXT("[BattleCommandMenu] %d infusion sources but %d chips: the rest are not shown"), Panel.Elements.Num(), MAX_CHIPS);
 	}
-	// B-582c: the same view rebuilt (an infusion pick, the main menu refreshed) keeps its lit row. A new one takes the
-	// row it was left on (QA: Back re-lights the row you came from), else its first (below).
 	const FText NewTitle = Menu ? Menu->GetViewTitle() : FText::GetEmpty();
 	if (!NewTitle.EqualTo(Title) || Buttons.Num() != Rows.Num() || !bShowing)
 	{
@@ -593,11 +549,10 @@ void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> 
 	}
 	RefreshKeys();
 	RefreshSelectorColours();
-	// D-260: no "Your turn" title; past the main menu the header says where you are.
+	// D-260
 	Title = Menu ? Menu->GetViewTitle() : FText::GetEmpty();
-	RefreshDurability(); // B-391c: per menu open, as the old header
+	RefreshDurability();
 	bShowing = true;
-	// B-582c QA: something is always lit, so D works at once (a new turn: the first row).
 	for (int32 Index = 0; GetLitRow() == INDEX_NONE && Index < Rows.Num(); ++Index)
 	{
 		LitRow = IsNavigableRow(Index) ? Index : INDEX_NONE;
@@ -629,7 +584,7 @@ bool UBattleCommandMenuWidget::IsCornerHint(EPieMenuCategory Category, bool bAtM
 	{
 		return Category != EPieMenuCategory::Attack && Category != EPieMenuCategory::Skills && Category != EPieMenuCategory::Items;
 	}
-	// B-592 (D-268): the target panel's buttons and the infusion keys are hints; the chips show the choices.
+	// D-268
 	return Category == EPieMenuCategory::Back || Category == EPieMenuCategory::TargetPanelWeapon ||
 		   Category == EPieMenuCategory::TargetPanelInfusion || Category == EPieMenuCategory::CycleLevel ||
 		   Category == EPieMenuCategory::CycleSource;
@@ -641,7 +596,6 @@ void UBattleCommandMenuWidget::RefreshKeys()
 	TArray<bool> Enabled;
 	for (const FPieMenuButtonData &Row : Rows)
 	{
-		// B-582c (Crown): Attack, Skills and Items keep their key chip when greyed (greyed with the row), so 1 / 2 / 3 stay put.
 		const bool bMainRow = bAtMainMenu && (Row.Category == EPieMenuCategory::Attack || Row.Category == EPieMenuCategory::Skills ||
 											  Row.Category == EPieMenuCategory::Items);
 		Categories.Add(Row.Category);
@@ -649,9 +603,9 @@ void UBattleCommandMenuWidget::RefreshKeys()
 	}
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	const TArray<int32> KeyForRow = BattleHUDView::AssignMenuKeys(Categories, Enabled, bAtMainMenu,
-																  Menu && Menu->IsPositionPickerOpen()); // B-588
+																  Menu && Menu->IsPositionPickerOpen());
 	const TArray<FCombatMenuKey> &Keys = ACombatPlayerController::GetMenuKeys();
-	const bool bGamepad = WoRKeyHints::IsGamepad(this); // the device in use only (D-258)
+	const bool bGamepad = WoRKeyHints::IsGamepad(this);  // D-258
 
 	RowKeys.Reset();
 	RowLabels.Reset();
@@ -663,11 +617,11 @@ void UBattleCommandMenuWidget::RefreshKeys()
 		const FKey Shown = Key ? (bGamepad ? Key->Gamepad : Key->Keyboard) : FKey();
 		const FText KeyName = Shown.IsValid() ? BattleCommandMenuBuild::ShortKeyName(Shown) : FText::GetEmpty();
 		const FText Name = BattleCommandMenuBuild::RowName(Row);
-		const FText Reason = Row.bEnabled ? FText::GetEmpty() : Row.Description; // only a greyed row says why
+		const FText Reason = Row.bEnabled ? FText::GetEmpty() : Row.Description;
 		const FText Named = Reason.IsEmpty() ? Name : FText::Format(LOCTEXT("RowWithReason", "{0}  ({1})"), Name, Reason);
 		RowKeys.Add(Shown);
 		RowLabels.Add(KeyName.IsEmpty() ? Named : FText::Format(LOCTEXT("RowWithKey", "[{0}] {1}"), KeyName, Named));
-		// B-592 (D-268): the infusion keys' hints only while the infusion line is open (refine_v4/3, 5).
+		// D-268
 		const bool bInfusionKey = Row.Category == EPieMenuCategory::CycleLevel || Row.Category == EPieMenuCategory::CycleSource;
 		if (IsCornerHint(Row.Category, bAtMainMenu) && (!bInfusionKey || Panel.Open == ETargetPanelLine::Infusion))
 		{
@@ -685,11 +639,10 @@ void UBattleCommandMenuWidget::RefreshKeys()
 
 void UBattleCommandMenuWidget::RefreshActionsLine()
 {
-	// D-260: the pips live on the menu's tab now, for whoever the menu is open for (D-259's rules, MakeCardActionsLine).
+	// D-260, D-259
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	const AActor *Acting = Menu ? Menu->GetCurrentActor() : nullptr;
 	const UCharacterDataComponent *Data = Acting ? Acting->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-	// B-651 (Crown): have / max only (the Skills / Utility limits show in the refusals), and the Action Stone in hand's countdown.
 	int32 StoneEveryTurns = 0;
 	FCrystalId Stone;
 	if (Data && Data->GetActionStoneInHand(Stone))
@@ -726,7 +679,6 @@ void UBattleCommandMenuWidget::HandleTargetHighlighted(AActor *Actor, AActor *Ta
 {
 	if (bShowing)
 	{
-		// B-582c: a new highlight (hover, W / S, the picker's default) lights its row.
 		const int32 TargetRow = Target ? Rows.IndexOfByPredicate([Target](const FPieMenuButtonData &Row)
 															   { return Row.Category == EPieMenuCategory::Target && Row.Targets.IsEmpty() && Row.DataReference == Target; })
 									   : INDEX_NONE;
@@ -734,7 +686,7 @@ void UBattleCommandMenuWidget::HandleTargetHighlighted(AActor *Actor, AActor *Ta
 		{
 			LitRow = TargetRow;
 		}
-		PushToWidgets(); // the lit row turns violet
+		PushToWidgets();
 	}
 }
 
@@ -770,7 +722,7 @@ FLinearColor UBattleCommandMenuWidget::GetActTabTextColour() const
 
 float UBattleCommandMenuWidget::GetRelativeLuminance(const FLinearColor &Colour)
 {
-	return 0.2126f * Colour.R + 0.7152f * Colour.G + 0.0722f * Colour.B; // linear channels (WCAG 2)
+	return 0.2126f * Colour.R + 0.7152f * Colour.G + 0.0722f * Colour.B;
 }
 
 void UBattleCommandMenuWidget::MakeSelectorColours(const FLinearColor &Accent, FLinearColor &OutFill, FLinearColor &OutOutline)
@@ -784,7 +736,6 @@ void UBattleCommandMenuWidget::MakeSelectorColours(const FLinearColor &Accent, F
 
 void UBattleCommandMenuWidget::RefreshSelectorColours()
 {
-	// B-582c (Crown, 2026-11-23): the selector is the acting character's colour; overrides UI_Theme §3's violet here only.
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	GetSelectorColoursFor(Menu ? Menu->GetCurrentActor() : nullptr, SelectorFill, SelectorOutline);
 }
@@ -803,7 +754,7 @@ void UBattleCommandMenuWidget::GetSelectorColoursFor(const AActor *Fighter, FLin
 
 bool UBattleCommandMenuWidget::IsPickedOnField(int32 RowIndex) const
 {
-	// B-582c (D-270): a single-target pick happens on the field (the marker and the enemy's card name it): no name rows.
+	// D-270
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	return bShowing && Rows.IsValidIndex(RowIndex) && Menu && Menu->IsSingleTargetPickerOpen() &&
 		   (GetRowTarget(RowIndex) || Rows[RowIndex].Category == EPieMenuCategory::SectionHeader);
@@ -843,7 +794,7 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 	const int32 Step = Direction > 0 ? 1 : -1;
 	UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	const bool bFieldPick = Menu && Menu->IsSingleTargetPickerOpen();
-	// B-644 (D-281): the shown chip lines sit above the rows in one grid, wrapping.
+	// D-281
 	const TArray<int32> ChipLinesShown = GetShownChipLines();
 	if (!ChipLinesShown.IsEmpty())
 	{
@@ -867,12 +818,12 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 			ToChip = OnChips + Step;
 			if (!ChipLinesShown.IsValidIndex(ToChip) && !bHasRows)
 			{
-				ToChip = (ToChip + ChipLinesShown.Num()) % ChipLinesShown.Num(); // chips only: wrap among them
+				ToChip = (ToChip + ChipLinesShown.Num()) % ChipLinesShown.Num();
 			}
 			bToChips = ChipLinesShown.IsValidIndex(ToChip);
 			if (!bToChips)
 			{
-				LitChipLine = INDEX_NONE; // past the chips: onto the rows, the first below or (W wrapping) the last
+				LitChipLine = INDEX_NONE;
 				LitRow = bFieldPick ? LitRow : (Step > 0 ? FirstRow : LastRow);
 				if (!bFieldPick)
 				{
@@ -882,7 +833,7 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 		}
 		else if (bFieldPick || (Step > 0 && Lit == LastRow) || (Step < 0 && Lit == FirstRow))
 		{
-			ToChip = Step > 0 ? 0 : ChipLinesShown.Num() - 1; // off the rows' end, wrapping onto the chips
+			ToChip = Step > 0 ? 0 : ChipLinesShown.Num() - 1;
 			bToChips = true;
 		}
 		if (bToChips || OnChips != INDEX_NONE)
@@ -898,19 +849,19 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 	}
 	if (bFieldPick)
 	{
-		Menu->CycleHighlightedTarget(Step); // D-270: no target rows; the marker moves on the field, wrapping
+		Menu->CycleHighlightedTarget(Step);  // D-270
 		return;
 	}
 	const int32 From = GetLitRow();
-	int32 Index = From != INDEX_NONE ? From : (Step > 0 ? Count - 1 : 0); // unlit: the first step lands on the first / last
+	int32 Index = From != INDEX_NONE ? From : (Step > 0 ? Count - 1 : 0);
 	for (int32 Tried = 0; Tried < Count; ++Tried)
 	{
 		Index = (Index + Step + Count) % Count;
 		if (IsNavigableRow(Index))
 		{
 			LitRow = Index;
-			Refusal = FText::GetEmpty(); // B-598b: moving on selects another command
-			HoverRow(Index); // a target row highlights its target: the marker and camera follow, as hover
+			Refusal = FText::GetEmpty();
+			HoverRow(Index);
 			PushToWidgets();
 			return;
 		}
@@ -921,11 +872,11 @@ bool UBattleCommandMenuWidget::PressLitRow()
 {
 	if (UCombatCommandMenuSubsystem *Menu = BoundMenu.Get(); bShowing && Menu && Menu->IsSingleTargetPickerOpen())
 	{
-		return Menu->ConfirmHighlightedTarget(); // D-270: the marked target, as Enter / Space
+		return Menu->ConfirmHighlightedTarget();  // D-270
 	}
 	if (bShowing && LitChipLine != INDEX_NONE)
 	{
-		// B-644 review: the rows are drawn unlit then, so E steps down to them instead of pressing one unseen (Q-644).
+		// Q-644
 		LitChipLine = INDEX_NONE;
 		PushToWidgets();
 		return true;
@@ -935,7 +886,7 @@ bool UBattleCommandMenuWidget::PressLitRow()
 	{
 		return false;
 	}
-	PressRow(Lit); // a target row picks its target, as Enter / Space (D-267)
+	PressRow(Lit);  // D-267
 	return true;
 }
 
@@ -953,13 +904,13 @@ void UBattleCommandMenuWidget::MoveAcross(int32 Direction)
 		Refusal = FText::GetEmpty();
 		if (To != INDEX_NONE && To != GetChipActive(LitChipLine))
 		{
-			Menu->PickTargetPanelChoice(static_cast<ETargetPanelChoice>(LitChipLine), To); // rebroadcasts: the line stays lit
+			Menu->PickTargetPanelChoice(static_cast<ETargetPanelChoice>(LitChipLine), To);
 		}
 		return;
 	}
 	if (Menu->IsSingleTargetPickerOpen())
 	{
-		Menu->CycleHighlightedTarget(Step); // the field's target row
+		Menu->CycleHighlightedTarget(Step);
 	}
 }
 
@@ -1039,7 +990,6 @@ void UBattleCommandMenuWidget::HandleCrystalDurabilityChanged(AActor *Actor, UOb
 
 void UBattleCommandMenuWidget::HandleCrystalBroken(AActor *Actor, UObject *Holder, FBrokenCrystalPayload Payload)
 {
-	// A break can switch the active ring (the manager switches first, then broadcasts), so re-read everything.
 	HandleCrystalDurabilityChanged(Actor, Holder, 0, 0);
 }
 
@@ -1049,7 +999,7 @@ void UBattleCommandMenuWidget::PressRow(int32 RowIndex)
 	{
 		return;
 	}
-	const FPieMenuButtonData Pressed = Rows[RowIndex]; // HandleSelection can rebroadcast and replace Rows
+	const FPieMenuButtonData Pressed = Rows[RowIndex];
 	if (!Pressed.bEnabled || Pressed.Category == EPieMenuCategory::SectionHeader)
 	{
 		ShowRefusal(Pressed);
@@ -1058,7 +1008,7 @@ void UBattleCommandMenuWidget::PressRow(int32 RowIndex)
 	Refusal = FText::GetEmpty();
 	if (IsNavigableRow(RowIndex))
 	{
-		LitRow = RowIndex; // B-582c QA: a click or D leaves this list on this row, for Back
+		LitRow = RowIndex;
 	}
 	if (UCombatCommandMenuSubsystem *Menu = BoundMenu.Get())
 	{
@@ -1068,7 +1018,6 @@ void UBattleCommandMenuWidget::PressRow(int32 RowIndex)
 
 bool UBattleCommandMenuWidget::ShowRefusal(const FPieMenuButtonData &Row)
 {
-	// A greyed frame row already says why under its name (PushToWidgets); only a corner hint needs the line.
 	if (!bShowing || Row.bEnabled || Row.Description.IsEmpty() || !IsCornerHint(Row.Category, bAtMainMenu))
 	{
 		return false;
@@ -1080,9 +1029,6 @@ bool UBattleCommandMenuWidget::ShowRefusal(const FPieMenuButtonData &Row)
 
 bool UBattleCommandMenuWidget::ShowRefusalForKey(EPieMenuCategory Key)
 {
-	// Mirrors PressMenuKey's lookup: in a target step 2 / X and 3 / Y press the panel's lines; the category keys
-	// press main-menu buttons only. The Position picker's greyed rows are frame rows (their reason is under them), so
-	// ShowRefusal turns them down, as any other non-hint match.
 	const EPieMenuCategory PanelButton = bAtMainMenu ? EPieMenuCategory::None : CommandMenuRules::TargetPanelButtonForKey(Key);
 	const EPieMenuCategory Presses = PanelButton == EPieMenuCategory::None ? Key : PanelButton;
 	if (!bAtMainMenu && PanelButton == EPieMenuCategory::None && CommandMenuRules::IsMainMenuKey(Key))
@@ -1098,7 +1044,7 @@ void UBattleCommandMenuWidget::PressChip(int32 Line, int32 Index)
 {
 	if (UCombatCommandMenuSubsystem *Menu = BoundMenu.Get(); Menu && Line >= 0 && Line < CHIP_LINES)
 	{
-		LitChipLine = Line; // B-644 review: a click lights its line, so A / D carry on from it
+		LitChipLine = Line;
 		Menu->PickTargetPanelChoice(static_cast<ETargetPanelChoice>(Line), Index);
 	}
 }
@@ -1107,14 +1053,14 @@ void UBattleCommandMenuWidget::HoverRow(int32 RowIndex)
 {
 	if (LitChipLine != INDEX_NONE && IsNavigableRow(RowIndex))
 	{
-		LitChipLine = INDEX_NONE; // B-644 review: the pointer on a row takes the light off the chips
+		LitChipLine = INDEX_NONE;
 		PushToWidgets();
 	}
 	AActor *Target = GetRowTarget(RowIndex);
 	UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	if (Target && Menu && Rows[RowIndex].bEnabled)
 	{
-		Menu->HighlightTarget(Target); // ignored unless its open picker offers this target
+		Menu->HighlightTarget(Target);
 	}
 }
 
@@ -1124,7 +1070,6 @@ AActor *UBattleCommandMenuWidget::GetRowTarget(int32 RowIndex) const
 	{
 		return nullptr;
 	}
-	// A per-actor target button; a group confirm carries Targets instead (as UCombatCommandButtonWidget, B-400).
 	const FPieMenuButtonData &Row = Rows[RowIndex];
 	return Row.Category == EPieMenuCategory::Target && Row.Targets.IsEmpty() ? Cast<AActor>(Row.DataReference) : nullptr;
 }
@@ -1137,7 +1082,6 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	{
 		TabText->SetText(ActionsLine);
 		WoRMenuStyle::SetShown(TabText->GetParent(), !ActionsLine.IsEmpty());
-		// B-582c (Crown): the Act tag is the selector's colour too, white text and dots (the empty dot is an outline).
 		TabText->SetColorAndOpacity(FSlateColor(WoRMenuStyle::TextColor));
 		if (UBorder *Tab = Cast<UBorder>(TabText->GetParent()))
 		{
@@ -1152,13 +1096,11 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	{
 		HeaderBlock->SetVisibility(Title.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
-	// B-592 (D-268): the small panel's summary, else the open line's chips (the chosen one violet).
+	// D-268
 	const bool bPanel = bShowing && Panel.bShown;
 	if (SummaryText)
 	{
-		// B-598b: a greyed command's reason takes the same quiet line ("Can't flee a boss"), on the main menu too.
 		const bool bRefusal = bShowing && !Refusal.IsEmpty();
-		// B-644: with the infusion line open, the lit element's sources ("Water: Adapter + Weapon crystal").
 		const FText PanelLine = Panel.Open == ETargetPanelLine::None		 ? Panel.Summary
 								: Panel.Open == ETargetPanelLine::Infusion ? Panel.ElementSources
 																		   : FText::GetEmpty();
@@ -1178,11 +1120,10 @@ void UBattleCommandMenuWidget::PushToWidgets()
 			{
 				continue;
 			}
-			// B-644 (Crown: the chips couldn't be clicked): Visible, as the rows; SetShown's SelfHitTestInvisible let no click land.
 			Button->SetVisibility(Choices.IsValidIndex(Index) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 			if (Choices.IsValidIndex(Index))
 			{
-				// B-644 (D-281): the lit line's chosen chip is filled; another line's chosen chip keeps only the outline.
+				// D-281
 				const bool bChosen = Index == GetChipActive(Line);
 				const bool bLitLine = Line == LitChipLine;
 				Button->SetStyle(BattleCommandMenuBuild::RowStyle(bChosen, false, bLitLine ? SelectorFill : WoRMenuStyle::PlateColor, SelectorOutline));
@@ -1192,10 +1133,10 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	}
 	if (DurabilityText)
 	{
-		DurabilityText->SetText(FText::Join(LOCTEXT("DurabilitySeparatorNow", "  "), DurabilityLines)); // B-644: "AD 100  WD 100"
-		WoRMenuStyle::SetShown(DurabilityText->GetParent(), bShowing && !DurabilityLines.IsEmpty()); // B-644b: its black plate is set once, at build
+		DurabilityText->SetText(FText::Join(LOCTEXT("DurabilitySeparatorNow", "  "), DurabilityLines));
+		WoRMenuStyle::SetShown(DurabilityText->GetParent(), bShowing && !DurabilityLines.IsEmpty());
 	}
-	const int32 Lit = GetLitRow(); // B-582c: W / S's row, else the highlighted target's
+	const int32 Lit = GetLitRow();
 	for (int32 Index = 0; Index < RowButtons.Num(); ++Index)
 	{
 		UButton *Button = RowButtons[Index];
@@ -1217,7 +1158,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		}
 		const FPieMenuButtonData &Row = Rows[Index];
 		const bool bFooter = BattleCommandMenuBuild::IsFooterRow(Row.Category);
-		const bool bHighlighted = Index == Lit && LitChipLine == INDEX_NONE; // B-644: one lit row in the grid
+		const bool bHighlighted = Index == Lit && LitChipLine == INDEX_NONE;
 		Button->SetStyle(BattleCommandMenuBuild::RowStyle(bHighlighted, bFooter, SelectorFill, SelectorOutline));
 
 		const FKey Key = RowKeys.IsValidIndex(Index) ? RowKeys[Index] : FKey();
@@ -1228,7 +1169,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 			KeyText->SetText(BattleCommandMenuBuild::ShortKeyName(Key));
 			KeyText->SetColorAndOpacity(FSlateColor(Row.bEnabled ? BattleCommandMenuBuild::KeyTextColor(Key) : WoRMenuStyle::OffColor));
 		}
-		Cap->SetRenderOpacity(Row.bEnabled ? 1.0f : GreyedKeyCapOpacity); // a greyed row's chip greys with it
+		Cap->SetRenderOpacity(Row.bEnabled ? 1.0f : GreyedKeyCapOpacity);
 
 		Icon->SetVisibility(Row.Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		if (Row.Icon)
@@ -1242,7 +1183,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		Label->SetFont(Font);
 		Label->SetColorAndOpacity(FSlateColor(!Row.bEnabled ? WoRMenuStyle::OffColor : bFooter ? WoRMenuStyle::DimColor : WoRMenuStyle::TextColor));
 
-		// D-260: a greyed row says why under its name ("Needs 3 actions."); nothing else shows a description.
+		// D-260
 		const bool bShowReason = !Row.bEnabled && !bFooter && !Row.Description.IsEmpty();
 		Reason->SetText(bShowReason ? Row.Description : FText::GetEmpty());
 		Reason->SetVisibility(bShowReason ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
@@ -1250,7 +1191,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		Quantity->SetText(FText::Format(LOCTEXT("ItemCount", "x{0}"), FText::AsNumber(Row.Quantity)));
 		Quantity->SetVisibility(Row.Quantity > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 
-		// D-260: the cost as pips at the right (a number past ActionPipsText::MAX_PIPS_SHOWN); none on the main menu.
+		// D-260
 		const bool bShowCost = !bAtMainMenu && Row.ActionCost > 0;
 		const FText Pips = ActionPipsText::MakePips(Row.ActionCost, Row.ActionCost);
 		Cost->SetText(Pips.IsEmpty() ? FText::AsNumber(Row.ActionCost) : Pips);
@@ -1266,10 +1207,6 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	}
 }
 
-// ========================================
-// DEBUG
-// ========================================
-
 FString UBattleCommandMenuWidget::GetCommandMenuString() const
 {
 	FString Out = FString::Printf(TEXT("[BattleCommandMenu] bound=%s showing=%s main=%s rows=%d tab=\"%s\" header=\"%s\" durability: %s"),
@@ -1277,12 +1214,12 @@ FString UBattleCommandMenuWidget::GetCommandMenuString() const
 								  Rows.Num(), *ActionsLine.ToString(), *Title.ToString(),
 								  DurabilityLines.IsEmpty() ? TEXT("none")
 															: *FText::Join(FText::FromString(TEXT(", ")), DurabilityLines).ToString());
-	Out += FString::Printf(TEXT(" lit=%d selector=%s"), GetLitRow(), *SelectorFill.ToFColor(true).ToHex()); // B-582c
+	Out += FString::Printf(TEXT(" lit=%d selector=%s"), GetLitRow(), *SelectorFill.ToFColor(true).ToHex());
 	if (!Refusal.IsEmpty())
 	{
-		Out += FString::Printf(TEXT(" refusal=\"%s\""), *Refusal.ToString()); // B-598b
+		Out += FString::Printf(TEXT(" refusal=\"%s\""), *Refusal.ToString());
 	}
-	if (Panel.bShown) // B-592
+	if (Panel.bShown)
 	{
 		const FText Comma = FText::FromString(TEXT(", "));
 		Out += FString::Printf(TEXT("\n  panel line=%d summary=\"%s\" weapons=[%s]@%d elements=[%s]@%d levels=[%s]@%d sources=\"%s\" lit chips=%d"),

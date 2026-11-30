@@ -1,10 +1,5 @@
-// BreakCalculatorDebug.cpp
 
 #include "Debug/Equipment/BreakCalculatorDebug.h"
-
-// ============================================================
-// DURABILITY WEAR LOGGING
-// ============================================================
 
 void UBreakCalculatorDebug::LogDurabilityWear(
     EItemTier CrystalTier,
@@ -74,7 +69,6 @@ void UBreakCalculatorDebug::PrintWearTable(EItemTier CrystalTier)
         EItemTier::C_Tier, EItemTier::B_Tier, EItemTier::A_Tier,
         EItemTier::S_Tier};
 
-    // Four meaningful variants: ability (infusion adds nothing now), spell L0/L1/L2.
     const int32 VarInf[4] = {0, 0, 1, 2};
     const bool VarSpell[4] = {false, true, true, true};
 
@@ -99,9 +93,6 @@ void UBreakCalculatorDebug::PrintWearTable(EItemTier CrystalTier)
 
 FString UBreakCalculatorDebug::GetWearResultString(const FDurabilityWearResult &Result)
 {
-    // Percent-of-max model: the amounts below are durability points (already pct x Max,
-    // rounded). The wear percent itself needs the tier inputs — call
-    // UBreakCalculator::CalculateWearPercentOfMax for it (not stored on this struct).
     return FString::Printf(
         TEXT("Wear: %d dur (mismatch %d + infusion %d, gap %d)"),
         Result.TotalWear,
@@ -109,10 +100,6 @@ FString UBreakCalculatorDebug::GetWearResultString(const FDurabilityWearResult &
         Result.InfusionWear,
         Result.TierGap);
 }
-
-// ============================================================
-// SUBSTAT-MODIFIED WEAR
-// ============================================================
 
 void UBreakCalculatorDebug::PrintWearTableWithSubstats(
     float SpellDamageFrac,
@@ -152,9 +139,6 @@ void UBreakCalculatorDebug::PrintWearTableWithSubstats(
 
         const int32 MaxDur = DurabilityConstants::GetMaxDurabilityForTier(CrystalTier);
 
-        // Casts-to-break: how many casts before durability reaches 0 (from full).
-        // Final<=0 means zero wear — infinite casts. Final>=MaxDur shatters in one cast.
-        // FLOORED = min-1 mismatch floor raised this to 1 (would otherwise round to 0).
         FString CastsStr;
         FString FlagStr;
         if (R.FinalWear <= 0)

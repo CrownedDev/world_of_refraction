@@ -1,10 +1,4 @@
-// CombatTuningData.h
-// B-218 (StatMathsRedesign.md §3, Q-146, Q-218): combat tuning numbers designers change without a
-// rebuild. Ladders are FScalableFloat curve-table rows (constant/step keys at each integer);
-// single values are fields whose defaults are today's C++ constants, so a new asset changes no
-// number. The game reads the one asset at COMBAT_TUNING_ASSET_PATH through WoRTuning (CombatTuning.h
-// for ladders, WoRTuning::Get() for single values); with no asset it reads this class's defaults.
-// Debug: the Details-panel buttons; UCombatTuningDebug (wor.Tuning.Print, wor.Tuning.Compare).
+// Q-146, Q-218
 
 #pragma once
 
@@ -23,8 +17,6 @@ class WORLD_OF_REFRACTION_API UCombatTuningData : public UPrimaryDataAsset
 
 public:
 	UCombatTuningData();
-
-	// ---- Ladders (a curve row each, times Value (starts 1); no curve or a missing row = the C++ ladder) ----
 
 	/** Power of a thing of its own tier, keyed F = 0 .. S = 6. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ladders")
@@ -46,8 +38,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ladders")
 	FScalableFloat ScalingGrade;
 
-	// B-224 (BaselineNumbers.md "Decided"): the combat numbers baseline, C++ tables in CombatBaselineConstants.h.
-
 	/** The pillar soft cap a weapon's scaling grades read, keyed by live pillar level 0 .. 7. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ladders|Baseline")
 	FScalableFloat PillarCurve;
@@ -64,11 +54,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ladders|Baseline")
 	FScalableFloat EnemyRankHealth;
 
-	/** B-223 (D-102): a normal enemy's chance to drop a pillar level, keyed by its tier F = 0 .. S = 6 (an elite doubles it). */
+	/** A normal enemy's chance to drop a pillar level, keyed by its tier F = 0 .. S = 6 (an elite doubles it). (D-102) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ladders|Level drops")
 	FScalableFloat LevelDropChance;
 
-	/** B-223 (D-102): pillar levels a mini-boss or boss always gives, keyed by its tier F = 0 .. S = 6. */
+	/** Pillar levels a mini-boss or boss always gives, keyed by its tier F = 0 .. S = 6. (D-102) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Ladders|Level drops")
 	FScalableFloat MiniBossLevels;
 
@@ -76,14 +66,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Ladders")
 	TObjectPtr<UCurveTable> LadderTable;
 
-	// ---- Weapon requirement (B-224) ----
-
 	/** OBSOLETE (B-326, D-119): the old requirement ladder's floor. Nothing reads it now: an unmet weapon
 	 *  requirement is WeaponRequirement::REQUIREMENT_UNMET_DAMAGE_FACTOR. Delete after Crown's PIE pass. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon", meta = (ClampMin = 0, ClampMax = 1))
 	float WeaponReqFactorMin;
-
-	// ---- Infusion charge bands (damage or status multiplier at charge level 1 / 2) ----
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion")
 	float ChargeFocusL1;
@@ -97,8 +83,6 @@ public:
 	float ChargeBalancedL1;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion")
 	float ChargeBalancedL2;
-
-	// ---- Broken Darkness strain ----
 
 	/** Strain points per point of requirement deficit. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Broken Darkness")
@@ -118,7 +102,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Broken Darkness")
 	float StrainControlFactorMin;
 
-	// ---- AI (B-345, D-136): the enemy / ally AI's scoring weights and thresholds (AIDecisionConstants.h) ----
+	// D-136
 
 	/** Target score added when the best action can kill the target. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AI|Target")
@@ -192,26 +176,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "AI|Defence", meta = (ClampMin = 0, ClampMax = 1))
 	float AIDefenseAttemptExpert;
 
-	/** The asset at COMBAT_TUNING_ASSET_PATH, or null while none exists. */
 	static const UCombatTuningData *GetActive();
 
-	/** The ladder's value at Key: its curve when it has one, else CodeValue. */
 	float GetLadder(ECombatLadder Ladder, int32 Key, float CodeValue) const;
 
-	/** Writes every ladder's C++ values into Table as constant-key rows named after the ladder and
-	 *  points each FScalableFloat at its row (Value 1). False when Table holds simple curves. */
 	bool FillLadderRows(UCurveTable *Table);
 
-	/** The C++ value of a ladder at Key (the fallback, and what FillLadderRows writes). */
 	static float GetCodeLadderValue(ECombatLadder Ladder, int32 Key);
 
-	/** Lowest and highest key a ladder row holds. */
 	static void GetLadderKeyRange(ECombatLadder Ladder, int32 &OutFirst, int32 &OutLast);
 
-	/** Every ladder value and single value, one line each, then the caps that stay C++ until B-042 (Q-218). */
+	// Q-218
 	FString GetCombatTuningString() const;
 
-	/** Lines for every value that differs from the C++ constants (empty when none do). */
 	FString GetDifferencesFromCode() const;
 
 	UFUNCTION(CallInEditor, Category = "Debug")
@@ -230,6 +207,5 @@ private:
 
 namespace WoRTuning
 {
-	/** The active tuning asset, else the class defaults (= today's C++ constants). */
 	WORLD_OF_REFRACTION_API const UCombatTuningData &Get();
 }

@@ -1,8 +1,3 @@
-// ResistanceSourcesSpec.cpp
-// GAS stage 3 (B-042w): the resistances on GAS. Each type resistance and StatusResistBonus has a 0 base and one
-// UWoRGE_ResistanceSources_* effect per source (typed buffs, class table, gear rolls, boss rising resistance) adds
-// its bucket, so the current value equals WoRResistance's sum. General status resistance is on the stat-sources
-// shape: the capped Spirit stat as the base, gear points and stones multiplied in, clamped to [0, RESISTANCE_MAX].
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +31,6 @@ namespace
 	constexpr float RESISTANCE_SOURCES_GEAR_FIRE_CHANGED = 10.0f;
 	constexpr int32 RESISTANCE_SOURCES_SPIRIT_LEVEL = 5;
 	constexpr int32 RESISTANCE_SOURCES_RESIST_POINTS = 4;
-	/** Far past the ceiling, so only the attribute set's clamp holds it. */
 	constexpr float RESISTANCE_SOURCES_OVER_CEILING_FACTOR = 10.0f;
 	constexpr float RESISTANCE_SOURCES_TOLERANCE = 1.0e-5f;
 }
@@ -72,7 +66,6 @@ BEGIN_DEFINE_SPEC(FResistanceSourcesSpec, "WoR.GAS.ResistanceSources",
 		Sync->SyncAttributes();
 	}
 
-	/** Every resistance attribute equals its getter, over a 0 base, with each source effect applied once. */
 	void TestMatchesGetters(const FString &What)
 	{
 		for (const EWoRDamageType DamageType : WoRDamageType::All())
@@ -104,7 +97,6 @@ void FResistanceSourcesSpec::Define()
 	{
 		TestWorld = MakeUnique<FWoRTestWorld>();
 		TestTrue(TEXT("Test world created"), TestWorld->Create());
-		// A Fire Caster (class table), Spirit and resistance points (general), a Fire gear roll.
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
 		Data->CharacterClass = ECharacterClass::Caster;
 		Data->InnateElement = ESpellElement::Fire;
@@ -122,7 +114,7 @@ void FResistanceSourcesSpec::Define()
 			!TestNotNull(TEXT("Skill effect manager"), TestWorld->GetSubsystem<USkillEffectManager>()) ||
 			!TestNotNull(TEXT("Resistance set"), ASC->GetSet<UWoRAttributeSet_Resistance>()))
 		{
-			ASC = nullptr; // each case returns early
+			ASC = nullptr;
 			return;
 		}
 		Sync->SyncAttributes();
@@ -190,7 +182,6 @@ void FResistanceSourcesSpec::Define()
 		if (!ASC) return;
 		const TArray<FActiveGameplayEffectHandle> Gear = SourceEffects(UWoRGE_ResistanceSources_Gear::StaticClass());
 		if (!TestEqual(TEXT("One gear source"), Gear.Num(), 1)) return;
-		// The class bucket on the gear effect: the sum moves, and the compare names the source.
 		const WoRResistance::FTypeResistanceSources Fire = WoRResistance::GetTypeResistanceSources(Hero, EWoRDamageType::Fire);
 		const float ClassFire = Fire.Class;
 		if (!TestFalse(TEXT("The class and gear buckets differ"), FMath::IsNearlyEqual(ClassFire, Fire.Gear))) return;
@@ -210,4 +201,4 @@ void FResistanceSourcesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

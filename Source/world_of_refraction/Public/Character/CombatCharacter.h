@@ -1,16 +1,3 @@
-// CombatCharacter.h
-// C++ base for all combat-capable characters (Cluster T-C1a). Exists to
-// native-create UCharacterDataComponent: Blueprint-panel (SCS) components are
-// not instantiated until FinishSpawningActor runs the construction script, so
-// BattleGameMode::SpawnCombatant's deferred-spawn window (assign CharacterData
-// BEFORE FinishSpawning so the component's BeginPlay cascade reads the right
-// asset) only works with a native component.
-//
-// Component-promotion cluster: the combat component stack is being migrated off
-// the BP SCS panel onto this class one component per commit. ORDER MATTERS —
-// native components register (and so run BeginPlay) before SCS ones, and among
-// natives in constructor-declaration order. CharacterDataComponent MUST stay
-// first: its BeginPlay cascade seeds the state the others read.
 
 #pragma once
 
@@ -70,9 +57,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UEvolutionInventoryComponent> EvolutionInventoryComponent;
 
-    /** Declared last: its BeginPlay caches CharacterData / Loadout / WeaponMesh
-     *  pointers, so it reads cleanest once those exist. (Lookup itself is
-     *  order-safe — every component is registered before any BeginPlay runs.) */
+    /** Declared last: its BeginPlay caches CharacterData / Loadout / WeaponMesh pointers, so it reads cleanest once those exist. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UInfusionVFXComponent> InfusionVFXComponent;
 
@@ -82,16 +67,11 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<ULoadoutComponent> LoadoutComponent;
 
-    /** Present on every combat character, inert unless the owner is BD: all
-     *  behaviour gates on bIsFlipped, seeded from CharacterData->bBrokenDarknessInnate
-     *  via the cascade's InitializeBornBrokenDarkness call. Uniform contract beats
-     *  a conditionally-present component. */
+    /** Present on every combat character, inert unless the owner is BD: all behaviour gates on bIsFlipped, seeded from CharacterData->bBrokenDarknessInnate via the cascade's InitializeBornBrokenDarkness call. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UBrokenDarknessManager> BrokenDarknessComponent;
 
-    /** Per-encounter placement/ownership, set by ABattleGameMode at spawn. Reads
-     *  nothing from its siblings during init, so it is order-free and appends
-     *  last — unlike the components above, it has no cascade dependency. */
+    /** Per-encounter placement/ownership, set by ABattleGameMode at spawn. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UBattleConfigComponent> BattleConfigComponent;
 
@@ -113,15 +93,15 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "GAS")
     TObjectPtr<UWoREffectMirrorComponent> EffectMirrorComponent;
 
-    /** B-230: the status bar, replicated for a client's HUD (the buildup manager is server-only). */
+    /** The status bar, replicated for a client's HUD (the buildup manager is server-only). */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
     TObjectPtr<class UStatusBarStateComponent> StatusBarState;
 
-    /** B-231: the server's montages and hits, multicast to the clients (the executor runs on the server only). */
+    /** The server's montages and hits, multicast to the clients (the executor runs on the server only). */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
     TObjectPtr<class UCombatPresentationComponent> CombatPresentation;
 
-    /** B-230b: the grid row and slot, replicated for a client's readers (the grid subsystem is server-side). */
+    /** The grid row and slot, replicated for a client's readers (the grid subsystem is server-side). */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Combat")
     TObjectPtr<class UCombatGridSlotComponent> GridSlot;
 

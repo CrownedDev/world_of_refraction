@@ -1,17 +1,3 @@
-// EquipmentRollDebug.h
-// Debug surface for the per-instance roll system (U0–U4): shows, for a live
-// actor's ACTIVE loadout, which path each equipped slot took — a resolved
-// owned-instance roll (the U1 bridge carried it) vs the asset-Base fallback —
-// plus the actual rolled StatBonus/ResistanceBonus values reaching combat and
-// each instance's Pool/MaxPool charge-meter state.
-//
-// This is the □4/□5 proof tool: if a slot prints "INSTANCE ROLL", the bridge
-// resolved a ref and the per-instance roll is live in combat.
-//
-// Reads via the SAME accessors the gameplay path uses (the active loadout's
-// entries — what GetActiveStatBonus consumes — plus
-// GatherAttachedEvolutions and the GetActive* aggregates), so the
-// output cannot drift from what combat actually reads.
 
 #pragma once
 

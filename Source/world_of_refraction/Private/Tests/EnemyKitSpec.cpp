@@ -1,6 +1,4 @@
-// EnemyKitSpec.cpp
-// B-567 (D-225, TrialPoolDesign stage 3): an enemy's always-has list and its six limits, headless. Unproven here: the
-// authored kits on the real enemies (PIE sheet B-567, Print Enemy Kit).
+// D-225
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -96,9 +94,9 @@ void FEnemyKitSpec::Define()
 			Spell->Tier = Tier;
 			return Spell;
 		};
-		USpellData *C = MakeSpell(EItemTier::C_Tier); // 4
-		USpellData *A = MakeSpell(EItemTier::A_Tier); // 6
-		USpellData *F = MakeSpell(EItemTier::F_Tier); // 1
+		USpellData *C = MakeSpell(EItemTier::C_Tier);
+		USpellData *A = MakeSpell(EItemTier::A_Tier);
+		USpellData *F = MakeSpell(EItemTier::F_Tier);
 		const TArray<USpellData *> Spells = {C, A, F};
 		int32 Spent = 0;
 		const TArray<USpellData *> Kept = EnemyKitRules::FitInnateBudget(Spells, 5, 0, Spent);
@@ -135,10 +133,10 @@ void FEnemyKitSpec::Define()
 		UCharacterData *Enemy = NewObject<UCharacterData>();
 		Enemy->EnemyKit.Pieces = {MakePiece(NewObject<UWeaponData>(), EItemTier::D_Tier)};
 		FEncounterZoneInfo Zone;
-		Zone.Tier = 0; // F to E
+		Zone.Tier = 0;
 		TArray<UCharacterData *> Roster = {Enemy};
 		TestFalse(TEXT("zone 0: warned"), EnemyKitRules::DescribeOutsideZoneRange(TEXT("Bandits"), Zone, Roster).IsEmpty());
-		Zone.Tier = 1; // F to D
+		Zone.Tier = 1;
 		TestTrue(TEXT("zone 1: fits"), EnemyKitRules::DescribeOutsideZoneRange(TEXT("Bandits"), Zone, Roster).IsEmpty());
 		TestTrue(TEXT("the tier is untouched"), Enemy->EnemyKit.Pieces[0].Tier == EItemTier::D_Tier);
 	});

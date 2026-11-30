@@ -1,4 +1,3 @@
-// WoRTickExecution.cpp
 
 #include "GAS/WoRTickExecution.h"
 #include "AbilitySystemComponent.h"
@@ -16,8 +15,6 @@
 
 namespace
 {
-	/** The holder's HealingReceivedBuff total as the enum path reads it (GetTotalStatModifier, which reads the GAS
-	 *  mirror for that type when it is the read source), or false without an effect manager. */
 	bool ReadHealingReceived(AActor *Holder, float &OutPercent)
 	{
 		const UWorld *World = Holder ? Holder->GetWorld() : nullptr;
@@ -31,19 +28,16 @@ namespace
 		return true;
 	}
 
-	/** A gain as the game's ServerHeal / ServerGainEnergy take it: nothing below 1. */
 	float TickGain(int32 Amount)
 	{
 		return static_cast<float>(FMath::Max(0, Amount));
 	}
 
-	/** A loss as ServerTakeDamage / ServerSpendEnergy take it: nothing below 1. */
 	float TickLoss(int32 Amount)
 	{
 		return -TickGain(Amount);
 	}
 
-	/** Percent of a max pool, rounded, as the enum path's percent restores. */
 	int32 TickShareOf(int32 MaxPool, float Percent)
 	{
 		return FMath::RoundToInt(MaxPool * Percent / CombatConstants::STAT_PERCENT_DIVISOR);
@@ -91,7 +85,6 @@ FWoRTickPools UWoRTickExecution::ReadPools(const UAbilitySystemComponent *Holder
 
 float UWoRTickExecution::GetHealthChange(const FWoRTickRequest &Request, const FTickMathInputs &Inputs)
 {
-	// As the enum path: a DOT only ever damages, a HOT only ever heals.
 	return Request.IsHeal() ? static_cast<float>(FMath::Max(0, WoRTickMath::GetHotTickHeal(Inputs)))
 						 : -static_cast<float>(FMath::Max(0, WoRTickMath::GetDotTickDamage(Inputs)));
 }
@@ -111,7 +104,6 @@ FWoRTickPayout UWoRTickExecution::GetPayout(const FWoRTickRequest &Request, cons
 		return {Health, TickLoss(Flat)};
 	case ESkillEffectType::RestoreHPPercent:
 	{
-		// As the enum path: the share is rounded, then the healing received amplifies it and rounds again.
 		if (Pools.MaxHP <= 0)
 		{
 			return {Health, 0.0f};

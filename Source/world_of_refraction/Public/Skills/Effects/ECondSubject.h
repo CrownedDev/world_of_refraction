@@ -1,7 +1,3 @@
-// ECondSubject.h
-// Which actor(s) a skill condition evaluates against. Self/SelfTeam are the OWNER's side;
-// Target/TargetTeam are the owner's TARGET's side. Team scopes resolve to all members of
-// that side and the condition fires if ANY member meets it.
 
 #pragma once
 

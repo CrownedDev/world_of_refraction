@@ -1,15 +1,3 @@
-// FEvolutionInventoryEntry.h
-// Owned (unslotted) evolution item with stable per-instance identity.
-//
-// Distinct from FEvolutionAttachment: attachments live on the holder
-// (FWeaponInventoryEntry / FRingInventoryEntry) and carry per-instance
-// CurrentDurability with no GUID — slotted evolution items are destroyed on
-// removal per locked design, so no instance-retrieval pathway is required.
-//
-// FEvolutionInventoryEntry is the inventory side: evolution items the
-// character owns but has not yet slotted. Each entry carries an FGuid so
-// trading APIs can move a specific instance between owners unambiguously
-// when multiple copies of the same item asset are owned.
 
 #pragma once
 
@@ -36,9 +24,7 @@ struct WORLD_OF_REFRACTION_API FEvolutionInventoryEntry
     UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Evolution")
     UEvolutionItemData *Item = nullptr;
 
-    /** Per-instance TIER — seeded from the evolution asset at acquisition; the LevelUp/Downgrade
-     *  target (asset Tier is the starting value / fallback). Copied to the slotted FEvolutionAttachment
-     *  at FCombatLoadout inflation; slotted reads use that instance tier. */
+    /** Per-instance TIER — seeded from the evolution asset at acquisition; the LevelUp/Downgrade target (asset Tier is the starting value / fallback). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Evolution")
     EItemTier Tier = EItemTier::F_Tier;
 
@@ -47,26 +33,18 @@ struct WORLD_OF_REFRACTION_API FEvolutionInventoryEntry
     UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Evolution")
     EItemQuality Quality = EItemQuality::F_Quality;
 
-    /** Per-instance PERSISTED durability (matches FEvolutionAttachment::CurrentDurability's int32 so
-     *  they copy cleanly). This is the owned record's durability — seeded to MaxDurability at mint.
-     *  On attach, the runtime FEvolutionAttachment copies FROM this; on detach (next cluster) the
-     *  worn attachment value copies BACK here, so wear persists across attach/detach. */
+    /** Per-instance PERSISTED durability (matches FEvolutionAttachment::CurrentDurability's int32 so they copy cleanly). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Evolution")
     int32 CurrentDurability = 0;
 
-    // ==================== PER-INSTANCE ROLL STATE ====================
-    // The rolled stat/resistance layers live HERE on the instance (not the asset —
-    // the asset's Generated* is preview-only). Rolled at acquisition in U3; copied
-    // to FEvolutionAttachment on slot. Default-zero = inert until rolled.
+    // ==================== PER-INSTANCE ROLL STATE ==================== The rolled stat/resistance layers live HERE on the instance (not the asset — the asset's Generated* is preview-only).
     UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Evolution")
     FEquipmentStatBonus GeneratedStatBonus;
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Evolution")
     FResistanceBonus GeneratedResistance;
 
-    // Roll pools — stats + resistance, two independent economies. MaxPool = the
-    // budget the roll distributes (seeded at acquisition, U3); Pool = reroll charge
-    // meter (future). STORAGE ONLY (U0); default 0 = inert.
+    // Roll pools — stats + resistance, two independent economies.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, SaveGame, Category = "Evolution")
     int32 StatPool = 0;
 

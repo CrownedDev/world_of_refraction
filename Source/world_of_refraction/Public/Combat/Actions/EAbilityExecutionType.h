@@ -1,5 +1,3 @@
-// EAbilityExecutionType.h
-// Defines how an ability executes - movement behavior and delivery method
 
 #pragma once
 
@@ -26,19 +24,13 @@ enum class EAbilityExecutionType : uint8
     TargetCast UMETA(DisplayName = "Target Cast (Direct Effect)")
 };
 
-/**
- * Helper namespace for EAbilityExecutionType utilities
- */
 namespace AbilityExecutionTypeHelper
 {
-    /** Does this execution type require approaching the target?
-     *  Legacy approach path — unhook is runner-gated (D4). */
     inline bool RequiresApproach(EAbilityExecutionType Type)
     {
         return Type == EAbilityExecutionType::Melee;
     }
 
-    /** Get display name for UI (serves the D3 descriptive-tag filtering) */
     inline FString GetDisplayName(EAbilityExecutionType Type)
     {
         switch (Type)

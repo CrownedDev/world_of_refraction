@@ -1,4 +1,3 @@
-// CurseSubsystem.cpp
 
 #include "Memory/CurseSubsystem.h"
 
@@ -69,7 +68,6 @@ bool UCurseSubsystem::ClearCurse(FName CurseId)
 	{
 		return false;
 	}
-	// Merge fix: the same-event guard is for a cure a memory event gives (RemoveCurse reward), not the player's own clear.
 	LiftedThisEvent.Remove(CurseId);
 	UE_LOG(LogWoR, Log, TEXT("[Curse] %s cleared by the player (it comes back if its giver's conditions are met again)"),
 		   *CurseId.ToString());
@@ -84,16 +82,15 @@ FText UCurseSubsystem::GetClearRefusal(FName CurseId, const UCurrencyComponent *
 	}
 	if (!EnsureCurseAssetsGathered())
 	{
-		// Review: the asset (its tier) isn't known yet; never price an S-tier curse at the defaults.
 		return LOCTEXT("StillLoading", "The curse records are still loading. Try again in a moment.");
 	}
 	const UCurseData *Curse = FindCurseAsset(CurseId);
-	const UCurseData *Priced = Curse ? Curse : GetDefault<UCurseData>(); // Q-390: no asset prices as the defaults
+	const UCurseData *Priced = Curse ? Curse : GetDefault<UCurseData>();  // Q-390
 	const ECurrencyType Currency = Priced->GetClearCurrency();
 	const int32 Price = Priced->GetClearPrice();
 	if (Wallet && !WoRAuthority::HasAuthority(Wallet->GetOwner()))
 	{
-		return LOCTEXT("HostOnly", "Only the host can buy for now."); // B-427: a guest's wallet is the host's mirror
+		return LOCTEXT("HostOnly", "Only the host can buy for now.");
 	}
 	if (!Wallet || !Wallet->CanAfford(Currency, Price))
 	{
@@ -111,7 +108,7 @@ bool UCurseSubsystem::PayToClearCurse(FName CurseId, UCurrencyComponent *Wallet,
 		return false;
 	}
 	const UCurseData *Curse = FindCurseAsset(CurseId);
-	const UCurseData *Priced = Curse ? Curse : GetDefault<UCurseData>(); // Q-390: no asset prices as the defaults
+	const UCurseData *Priced = Curse ? Curse : GetDefault<UCurseData>();  // Q-390
 	const ECurrencyType Currency = Priced->GetClearCurrency();
 	const int32 Price = Priced->GetClearPrice();
 	if (!Wallet->Spend(Currency, Price))
@@ -267,11 +264,10 @@ bool UCurseSubsystem::EnsureCurseAssetsGathered() const
 {
 	if (!bGatheredCurses)
 	{
-		// Review: not while the registry is still scanning (it would keep a partial list for good).
 		const IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 		if (!Registry.IsLoadingAssets())
 		{
-			const_cast<UCurseSubsystem *>(this)->SetCurseAssets(UCurseData::GatherAll()); // once
+			const_cast<UCurseSubsystem *>(this)->SetCurseAssets(UCurseData::GatherAll());
 		}
 	}
 	return bGatheredCurses;
@@ -300,7 +296,7 @@ void UCurseSubsystem::RebuildPenalty() const
 		CachedStatPenalty.Accumulate(Curse->StatPenalty);
 		CachedResistancePenalty.Accumulate(Curse->ResistancePenalty);
 	}
-	bPenaltyDirty = !bGatheredCurses; // try again once the registry has loaded
+	bPenaltyDirty = !bGatheredCurses;
 }
 
 FEquipmentStatBonus UCurseSubsystem::GetStatPenalty() const

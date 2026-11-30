@@ -1,6 +1,3 @@
-// RecruitDataSpec.cpp
-// B-075: a recruit joins as the CharacterData its placed pawn carries, not its class default,
-// so the same lookup that dismisses it finds it; a second invite of the same character is refused.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,9 +39,9 @@ void FRecruitDataSpec::Define()
 		TestTrue(TEXT("Invited"), PartySession->InviteMemberWithData(PawnClass, Placed));
 		TestNotEqual(TEXT("Found by the pawn's own data"), PartySession->GetMemberSlotByData(Placed), static_cast<int32>(INDEX_NONE));
 		TestTrue(TEXT("A second invite joins as a separate copy (B-360b, D-150 point 2)"), PartySession->InviteMemberWithData(PawnClass, Placed));
-		TestEqual(TEXT("the copy is its own member"), PartySession->GetNthMemberSlotByData(Placed, 1), 1); // the party had no leader member: slot 0 is the first copy
+		TestEqual(TEXT("the copy is its own member"), PartySession->GetNthMemberSlotByData(Placed, 1), 1);
 		TestFalse(TEXT("No data, no invite"), PartySession->InviteMemberWithData(PawnClass, nullptr));
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

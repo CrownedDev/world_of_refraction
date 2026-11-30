@@ -1,4 +1,3 @@
-// BossRules.cpp
 
 #include "Combat/Boss/BossRules.h"
 
@@ -19,8 +18,7 @@ namespace
 		return Out;
 	}
 
-	/** An old phase condition (OBSOLETE) in the one vocabulary. Its float Value becomes a whole number:
-	 *  an HP percent rounds; a turn or break count rounds up ("at least 2.5" = at least 3, as before). */
+	// OBSOLETE) in the one vocabulary.
 	FWoRCondition FromPhaseCondition(const FBossPhaseCondition &Condition)
 	{
 		switch (Condition.Kind)
@@ -41,7 +39,7 @@ namespace
 		}
 	}
 
-	/** An old trigger condition (OBSOLETE) in the one vocabulary. */
+	// OBSOLETE) in the one vocabulary.
 	FWoRCondition FromTriggerCondition(const FBossTriggerCondition &Condition)
 	{
 		FWoRCondition Out;
@@ -87,7 +85,7 @@ bool BossRules::MakePhaseRule(const FBossPhase &Phase, int32 PhaseIndex, FBossRu
 {
 	if (Phase.Conditions.IsEmpty())
 	{
-		return false; // as before: a phase with no conditions is never reached by itself
+		return false;
 	}
 	OutRule = FBossRule();
 	OutRule.RuleId = Phase.PhaseId.IsNone() ? FName(*FString::Printf(TEXT("Phase%d"), PhaseIndex)) : Phase.PhaseId;
@@ -96,7 +94,6 @@ bool BossRules::MakePhaseRule(const FBossPhase &Phase, int32 PhaseIndex, FBossRu
 	{
 		OutRule.Conditions.Conditions.Add(FromPhaseCondition(Condition));
 	}
-	// Phases are reached in order: this rule holds only while the boss is at this phase.
 	OutRule.Conditions.Conditions.Add(MakeCondition(EWoRConditionSubject::BossPhasesReached, PhaseIndex, EWoRConditionOperator::Equal));
 	OutRule.Results.Add(EBossRuleResult::NextPhase);
 	return true;
@@ -168,7 +165,7 @@ bool BossRules::ApplyResults(AActor *Boss, const FBossRule &Rule, FBossFightStat
 			break;
 		case EBossRuleResult::SkipPhase:
 		case EBossRuleResult::AddPhase:
-			// Q-211: a skip and an added phase each happen at most once per boss per fight.
+			// Q-211
 			if (!Phases)
 			{
 				UE_LOG(LogWoR, Warning, TEXT("[BossRules] %s: %s on %s, which has no boss phases"), *Rule.RuleId.ToString(),

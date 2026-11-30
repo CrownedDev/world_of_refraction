@@ -1,4 +1,3 @@
-// EquipmentRollDebug.cpp
 
 #include "Debug/Equipment/EquipmentRollDebug.h"
 #include "Loadout/LoadoutComponent.h"
@@ -11,7 +10,6 @@
 
 namespace
 {
-	/** Append "Name +X" tokens for every NON-ZERO field; "(none)" when all zero. */
 	FString FormatStatBonus(const FEquipmentStatBonus &B)
 	{
 		TArray<FString> T;
@@ -44,15 +42,11 @@ namespace
 		Add(TEXT("Fire"), R.Fire);       Add(TEXT("Water"), R.Water);   Add(TEXT("Earth"), R.Earth);
 		Add(TEXT("Wind"), R.Wind);       Add(TEXT("Light"), R.Light);   Add(TEXT("Dark"), R.Darkness);
 		Add(TEXT("Ltng"), R.Lightning);  Add(TEXT("Void"), R.Void);     Add(TEXT("Reality"), R.Reality);
-		Add(TEXT("Physical"), ResistanceColumns::Get(R, ResistanceColumns::PHYSICAL_COLUMN)); // B-358: one Physical column
-		Add(TEXT("Ice"), R.Ice); // B-064c
+		Add(TEXT("Physical"), ResistanceColumns::Get(R, ResistanceColumns::PHYSICAL_COLUMN));
+		Add(TEXT("Ice"), R.Ice);
 		return T.Num() ? FString::Join(T, TEXT(", ")) : TEXT("(none)");
 	}
 
-	/** One weapon/ring slot block. The path marker keys on PersistentID:
-	 *  CreateFrom* deliberately leaves it INVALID, and only the U1c wholesale
-	 *  copy of an owned entry carries a valid guid — so valid == the bridge
-	 *  resolved an owned instance. */
 	void AppendGearSlot(FString &Out, const TCHAR *SlotName, const FString &AssetName,
 						const FGuid &PersistentID,
 						const FEquipmentStatBonus &Stats, const FResistanceBonus &Resist,
@@ -87,8 +81,6 @@ FString UEquipmentRollDebug::GetEquipmentRollString(AActor *Actor)
 	Out += TEXT("========= EQUIPMENT ROLL STATE =========\n");
 	Out += FString::Printf(TEXT("Actor: %s   Loadout: %s\n"), *Actor->GetName(), *Loadout.LoadoutName);
 
-	// Per-slot detail — read straight off the active loadout's entries, the same
-	// data GetActiveStatBonus/GetActiveResistanceBonus consume.
 	if (Loadout.PrimaryWeapon.IsValid())
 	{
 		const FWeaponInventoryEntry &E = Loadout.PrimaryWeapon.WeaponEntry;
@@ -118,11 +110,6 @@ FString UEquipmentRollDebug::GetEquipmentRollString(AActor *Actor)
 					   E.StatPool, E.StatMaxPool, E.ResistancePool, E.ResistanceMaxPool);
 	}
 
-	// Evolutions — the SAME resolve path the pillar/resistance reads use (B-357e:
-	// GatherAttachedEvolutions, each with its place). FEvolutionAttachment
-	// carries no guid (destroyed-on-removal design), so the path marker is a
-	// HEURISTIC: any instance state (MaxPool or Generated non-zero) means the
-	// bridge carried a roll; all-zero means asset-Base only.
 	for (const FAttachedEvolution &Attached : LC->GatherAttachedEvolutions())
 	{
 		const FEvolutionAttachment *Evo = &Attached.Attachment;
@@ -141,7 +128,6 @@ FString UEquipmentRollDebug::GetEquipmentRollString(AActor *Actor)
 							   Evo->StatPool, Evo->StatMaxPool, Evo->ResistancePool, Evo->ResistanceMaxPool);
 	}
 
-	// The aggregates combat actually consumes — via the real gameplay accessors.
 	Out += TEXT("--- Combat aggregates (gameplay accessors) ---\n");
 	Out += FString::Printf(TEXT("  GetActiveStatBonus:        %s\n"), *FormatStatBonus(LC->GetActiveStatBonus(Actor)));
 	Out += FString::Printf(TEXT("  GetActiveResistanceBonus:  %s\n"), *FormatResistanceBonus(LC->GetActiveResistanceBonus(Actor)));
@@ -154,8 +140,6 @@ void UEquipmentRollDebug::PrintEquipmentRoll(AActor *Actor, float Duration, FLin
 	const FString RollString = GetEquipmentRollString(Actor);
 	if (GEngine)
 	{
-		// Line-split + reverse so on-screen messages read top-to-bottom
-		// (mirrors UCharacterDataDebug::PrintCharacterStats).
 		TArray<FString> Lines;
 		RollString.ParseIntoArray(Lines, TEXT("\n"));
 		for (int32 i = Lines.Num() - 1; i >= 0; --i)

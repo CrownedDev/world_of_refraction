@@ -1,7 +1,3 @@
-// TrialRunRefSpec.cpp
-// B-070: UTrialRunSubsystem holds the active trial as a reflected (UPROPERTY) strong reference, so
-// garbage collection can't drop a trial asset mid-run in a packaged build (a weak pointer let it go
-// once nothing else referenced the asset).
 
 #if WITH_DEV_AUTOMATION_TESTS
 

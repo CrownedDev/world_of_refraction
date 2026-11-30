@@ -1,5 +1,3 @@
-// EDefenseDirection.h
-// Dodge direction - limited to left/right movement only
 
 #pragma once
 

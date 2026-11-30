@@ -1,6 +1,3 @@
-// CreditsScreenSpec.cpp
-// B-470: the credits' model. Every section has a heading and at least one line; the maker comes first; holding Select
-// scrolls faster. The screen itself is the PIE sheet (docs/PIE/B-470.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 

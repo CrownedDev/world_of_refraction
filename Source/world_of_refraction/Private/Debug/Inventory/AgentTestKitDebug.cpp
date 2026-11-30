@@ -1,4 +1,3 @@
-// AgentTestKitDebug.cpp
 
 #include "Debug/Inventory/AgentTestKitDebug.h"
 
@@ -32,10 +31,8 @@
 namespace
 {
 	constexpr float TEST_KIT_SCREEN_SECONDS = 10.0f;
-	/** The most assets of one kind the kit loads. */
 	constexpr int32 MAX_ASSETS_PER_KIND = 30;
 
-	/** The assets of a kind, by name; bLongestNameFirst puts the longest asset names first. */
 	template <class TAsset>
 	TArray<TAsset *> LoadKind(bool bLongestNameFirst = false)
 	{
@@ -109,7 +106,6 @@ namespace
 		{
 			return FString::Printf(TEXT("member: the party already has %d"), Party->GetMemberCount());
 		}
-		// A recruitable character standing here joins as talking to it would have it join.
 		for (TActorIterator<ACombatCharacter> It(&World); It; ++It)
 		{
 			const UCharacterDataComponent *DataComponent = It->FindComponentByClass<UCharacterDataComponent>();
@@ -173,7 +169,7 @@ int32 WoRAgentTestKit::GiveRings(UInventoryComponent &Inventory, const TArray<UR
 {
 	int32 Given = 0;
 	int32 RefusedInARow = 0;
-	// D-250: no room refuses any more, so the kit stops at its own count of owned adapters (a second give adds none).
+	// D-250
 	for (int32 Index = 0; RefusedInARow < Rings.Num() && Inventory.Rings.Num() < ADAPTERS; ++Index)
 	{
 		const bool bAdded = Inventory.AddRing(Rings[Index % Rings.Num()]);
@@ -248,4 +244,4 @@ FString WoRAgentTestKit::GiveTestKit(UWorld *World, const TArray<FString> &Parts
 	return FString::Join(Lines, TEXT("\n"));
 }
 
-#endif // !UE_BUILD_SHIPPING
+#endif

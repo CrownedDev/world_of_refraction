@@ -1,4 +1,3 @@
-// HubMirror.cpp
 
 #include "Hub/HubMirror.h"
 
@@ -13,8 +12,8 @@
 void AHubMirror::Interact(APawn *Pawn)
 {
 	APlayerController *PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
-	// D-234: only rows that work show, and Spirit is the only one built. TODO: D-221 stage 3 adds the Presets row
-	// here (and Cosmetics once that screen exists); with two rows or more, the mirror opens a row menu instead.
+	// D-234
+	// TODO: D-221 stage 3 adds the Presets row here (and Cosmetics once that screen exists); with two rows or more, the mirror opens a row menu instead.
 	if (!UFormsScreenWidget::Open(PC))
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[HubMirror] %s: no player controller to open the Spirit screen"), *GetNameSafe(Pawn));
@@ -28,7 +27,7 @@ FInteractPrompt AHubMirror::GetPrompt() const
 
 FString AHubMirror::GetHintText() const
 {
-	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString(); // "E  Open · Mirror"
+	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString();
 }
 
 #undef LOCTEXT_NAMESPACE

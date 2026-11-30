@@ -1,7 +1,4 @@
-// TrialGateSpec.cpp
-// B-183 (Q-183): the trial door's difficulty scales enemy strength and the payout through one
-// multiplier per level, the run holds the gate choice, and an enemy given the level's strength
-// starts the fight with the scaled max HP, full.
+// Q-183
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +41,7 @@ void FTrialGateSpec::Define()
 		TestEqual(TEXT("Medium payout"), GetPayoutMultiplier(ETrialDifficulty::Medium), 1.0f);
 		TestTrue(TEXT("Easy enemies are weaker"), GetEnemyStrengthMultiplier(ETrialDifficulty::Easy) < 1.0f);
 		TestTrue(TEXT("Hard enemies are stronger"), GetEnemyStrengthMultiplier(ETrialDifficulty::Hard) > 1.0f);
-		// B-293c (Q-293c): the pinned values; the difficulty scales damage only, never HP.
+		// Q-293c
 		TestEqual(TEXT("Easy damage x0.8"), GetEnemyStrengthMultiplier(ETrialDifficulty::Easy), 0.8f);
 		TestEqual(TEXT("Hard damage x1.2"), GetEnemyStrengthMultiplier(ETrialDifficulty::Hard), 1.2f);
 		TestEqual(TEXT("Easy HP x1"), GetEnemyHealthMultiplier(ETrialDifficulty::Easy), 1.0f);

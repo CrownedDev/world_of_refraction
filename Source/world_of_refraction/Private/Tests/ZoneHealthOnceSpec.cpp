@@ -1,8 +1,4 @@
-// ZoneHealthOnceSpec.cpp
-// B-327 (simplicity audit): ApplyEnemyStrength(S) then ApplyEnemyRankHealth(S, rank) gives S x rank x tier, S once
-// (MaxHPBuff percents add, USkillEffectManager::GetTotalStatModifier). B-328 (D-120): S is the fight's HP multiplier,
-// and the zone is no longer part of it (enemy HP = own x rank x Combat Tier power); the zone adds no damage either
-// and only guides which tier of enemy a zone places.
+// D-120
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,9 +11,7 @@
 
 namespace
 {
-	/** The highest zone (x1.75) and a C enemy (x2.2), so a doubled zone would be far off. */
 	constexpr int32 ZONE_ONCE_TIER = EnemyZoneConstants::MAX_ZONE_TIER;
-	/** MaxHP is rounded once after the multiply. */
 	constexpr float ZONE_ONCE_ROUNDING = 1.0f;
 }
 
@@ -42,7 +36,7 @@ void FZoneHealthOnceSpec::Define()
 	It("asks each zone for a higher enemy tier than the one before (B-328, D-120, Q-328)", [this]()
 	{
 		const int32 TopZone = EnemyZoneConstants::MAX_ZONE_TIER;
-		const EItemTier Guide[] = {EItemTier::F_Tier, EItemTier::D_Tier, EItemTier::C_Tier, EItemTier::B_Tier, EItemTier::A_Tier}; // Q-328 A
+		const EItemTier Guide[] = {EItemTier::F_Tier, EItemTier::D_Tier, EItemTier::C_Tier, EItemTier::B_Tier, EItemTier::A_Tier};  // Q-328
 		for (int32 Zone = 0; Zone <= TopZone; ++Zone)
 		{
 			TestEqual(FString::Printf(TEXT("zone %d's guide tier"), Zone), AEnemyZone::GetEnemyTierGuide(Zone), Guide[Zone]);
@@ -70,12 +64,11 @@ void FZoneHealthOnceSpec::Define()
 		const float Rank = TrialGate::GetRankHealthMultiplier(EEncounterRank::Boss);
 		const float Tier = TrialGate::GetEnemyTierHealthMultiplier(Enemy);
 
-		// The order BattleGameMode uses: the door's strength first (Medium: x1 HP and x1 damage; the zone enters
-		// nowhere, D-120), then rank x tier on top.
+		// D-120
 		const float HealthShare = TrialGate::GetEnemyHealthMultiplier(ETrialDifficulty::Medium);
 		const float DamageShare = TrialGate::GetEnemyStrengthMultiplier(ETrialDifficulty::Medium);
 		TestEqual(TEXT("no HP from the difficulty"), HealthShare, 1.0f);
-		TrialGate::ApplyEnemyStrength(Enemy, HealthShare, DamageShare); // a no-op at Medium
+		TrialGate::ApplyEnemyStrength(Enemy, HealthShare, DamageShare);
 		TestEqual(TEXT("after strength: HP unchanged"), static_cast<float>(CharComp->MaxHP), BaseMaxHP, ZONE_ONCE_ROUNDING);
 		TestTrue(TEXT("rank applied"), TrialGate::ApplyEnemyRankHealth(Enemy, HealthShare, EEncounterRank::Boss));
 		TestEqual(TEXT("base x rank x tier"), static_cast<float>(CharComp->MaxHP), BaseMaxHP * Rank * Tier, ZONE_ONCE_ROUNDING);
@@ -83,4 +76,4 @@ void FZoneHealthOnceSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

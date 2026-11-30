@@ -1,7 +1,4 @@
-// ImpactVisualsSpec.cpp
-// B-369 (Q-369, Q-369b changed by Crown 2026-11-08): the impact is the skill's (Impact entry; a Crit its CritImpact
-// entry, else the Impact entry larger); without one, the element default, then a generic one (UImpactVisualDefaults);
-// Guard / Dodge are the defender's cosmetic slots, a Perfect Guard nothing here, a projectile arrival nothing extra.
+// Q-369, Q-369b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -136,4 +133,4 @@ void FImpactVisualsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// BattleRandomDebug.cpp
 
 #include "Debug/Combat/BattleRandomDebug.h"
 #include "Combat/Mechanics/BattleRandomSubsystem.h"

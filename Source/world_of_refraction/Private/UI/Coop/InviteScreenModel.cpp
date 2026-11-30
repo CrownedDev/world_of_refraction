@@ -1,4 +1,3 @@
-// InviteScreenModel.cpp
 
 #include "UI/Coop/InviteScreenModel.h"
 
@@ -26,7 +25,6 @@ namespace
 		return GI ? GI->GetSubsystem<UWoRSessionSubsystem>() : nullptr;
 	}
 
-	/** The name of the remote player who claims Member, or empty (nobody, or this machine's own player). */
 	FString FindClaimantName(UWorld *World, const FPartyMember &Member)
 	{
 		const AGameStateBase *GameState = World ? World->GetGameState() : nullptr;
@@ -98,7 +96,7 @@ FInviteScreenPage WoRInviteScreen::BuildPage(UWorld *World, const TSet<FString> 
 		const bool bHeld = bAISeat && Run && !Run->GetHeldFor(Member.MemberId).IsEmpty();
 		const FString Claimant = bLeader || bAISeat ? FString() : FindClaimantName(World, Member);
 		FInviteSeatRow &Seat = Seats.AddDefaulted_GetRef();
-		Seat.Name = Member.CharacterData ? WoRPlayerBuild::GetMemberListName(Member, Party->Members, World) : LOCTEXT("NoData", "<no data>"); // D-241
+		Seat.Name = Member.CharacterData ? WoRPlayerBuild::GetMemberListName(Member, Party->Members, World) : LOCTEXT("NoData", "<no data>");  // D-241
 		Seat.Who = GetSeatWho(bLeader, bAISeat, bHeld, Claimant, bHosting);
 		Seat.bYours = !bAISeat && Claimant.IsEmpty();
 	}
@@ -131,8 +129,6 @@ FText WoRInviteScreen::ToggleHosting(UWorld *World)
 		Sessions->LeaveSession();
 		return FText::GetEmpty();
 	}
-	// On success the level reopens as a listen server and takes this screen with it.
-	// HostSession refuses while a create or a destroy is still under way (both are async).
 	return Sessions->HostSession() ? FText::GetEmpty()
 								   : LOCTEXT("HostFailed", "A session is still starting or closing: try again in a moment.");
 }

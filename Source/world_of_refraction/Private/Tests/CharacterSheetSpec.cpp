@@ -1,7 +1,4 @@
-// CharacterSheetSpec.cpp
-// B-442 (D-181): the character sheet's model. The pillars carry their sub-stats in the grouping of CL-39, each
-// with a value; resistance lists All, Physical and Spell and then the nine elements, and All is the Defence line
-// (D-168); the two number formats; every sub-stat has a name. The screen is the PIE sheet (docs/PIE/B-442.md).
+// D-181, CL-39, D-168
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,7 +25,7 @@ namespace
 	constexpr int32 SHEET_TEST_RAW_DAMAGE_ROW = 2;
 	constexpr int32 SHEET_TEST_RESISTANCES = 3;
 	constexpr int32 SHEET_TEST_CURSES = 4;
-	constexpr int32 SHEET_TEST_ELEMENT_LINE = 4; // past the three scope lines
+	constexpr int32 SHEET_TEST_ELEMENT_LINE = 4;
 	constexpr float SHEET_TEST_WEAKNESS = -0.25f;
 	constexpr float SHEET_TEST_PERCENT = 100.0f;
 }
@@ -116,7 +113,7 @@ void FCharacterSheetSpec::Define()
 	It("names every sub-stat", [this]()
 	{
 		const UEnum *Stats = StaticEnum<ESubStat>();
-		for (int32 Index = 0; Index < Stats->NumEnums() - 1; ++Index) // the last is _MAX
+		for (int32 Index = 0; Index < Stats->NumEnums() - 1; ++Index)
 		{
 			const ESubStat Stat = static_cast<ESubStat>(Stats->GetValueByIndex(Index));
 			TestEqual(*FString::Printf(TEXT("%s is named unless it is None"), *Stats->GetNameStringByIndex(Index)),
@@ -220,7 +217,6 @@ void FCharacterSheetSpec::Define()
 		const TArray<FCharacterSheetResistance> LinesBefore = {Line(TEXT("All"), 0.1f), Line(TEXT("Physical"), 0.0f), Line(TEXT("Spell"), 0.0f), Line(TEXT("Fire"), 0.0f)};
 		const TArray<FCharacterSheetResistance> LinesAfter = {Line(TEXT("All"), 0.07f), Line(TEXT("Physical"), 0.0f), Line(TEXT("Spell"), 0.0f), Line(TEXT("Fire"), 0.15f)};
 		const TArray<FCharacterSheetChange> Changes = WoRCharacterSheet::CompareSheets({Before}, {After}, LinesBefore, LinesAfter);
-		// Spell Damage up, Defence down, Fire up; Luck's move doesn't show; All is Defence, not listed twice.
 		if (!TestEqual(TEXT("three lines changed"), Changes.Num(), 3))
 		{
 			return;
@@ -251,4 +247,4 @@ void FCharacterSheetSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,4 @@
-// CastVisualsSpec.cpp
-// B-394 (D-170, Q-394): a weapon's casts play its fixed CastVFX; an adapter's (and a Refractor's innate) spell plays
-// its adapter type's default, Ring with no adapter; a Generic wearing both follows the class preference; a spell item
-// plays its own; with nothing authored the skill's own visual plays (play unchanged).
+// D-170, Q-394
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -149,4 +146,4 @@ void FCastVisualsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

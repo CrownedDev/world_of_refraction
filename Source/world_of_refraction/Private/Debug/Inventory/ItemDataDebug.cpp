@@ -1,5 +1,3 @@
-// ItemDataDebug.cpp
-// Implementation of item system debug utilities
 
 #include "Debug/Inventory/ItemDataDebug.h"
 #include "Equipment/Crystals/FCrystalId.h"
@@ -14,18 +12,15 @@ bool UItemDataDebug::ValidateAllItemCombinations()
     int32 ValidCount = 0;
     int32 InvalidCount = 0;
 
-    // Iterate all crystal types
     for (int32 CrystalIndex = static_cast<int32>(ECrystalType::Garnet); CrystalIndex <= static_cast<int32>(ECrystalType::Quartz); ++CrystalIndex)
     {
         ECrystalType Crystal = static_cast<ECrystalType>(CrystalIndex);
-        if (Crystal == ECrystalType::Quartz) continue; // consumable-only, not a valid UEvolutionItemData asset
+        if (Crystal == ECrystalType::Quartz) continue;
 
-        // Iterate all tiers
         for (int32 TierIndex = 0; TierIndex <= static_cast<int32>(EItemTier::S_Tier); ++TierIndex)
         {
             EItemTier Tier = static_cast<EItemTier>(TierIndex);
 
-            // Create test item
             UEvolutionItemData *TestItem = CreateTestItem(Crystal, Tier);
             if (TestItem)
             {
@@ -67,16 +62,12 @@ bool UItemDataDebug::ValidateItem(const UEvolutionItemData *Item)
     bool bValid = true;
     TArray<FString> Errors;
 
-    // Check name generated
     if (Item->GetFullItemName().IsEmpty())
     {
         Errors.Add(TEXT("Empty item name"));
         bValid = false;
     }
 
-    // Check element is valid. Only Quartz is non-elemental (None) — any OTHER crystal that
-    // resolves to None is a data bug. (Was == Generic before the Generic->None sentinel
-    // migration; Generic now means "inherit at cast", None is the non-elemental sentinel.)
     ESpellElement Element = Item->GetAssociatedElement();
     if (Element == ESpellElement::None && Item->CrystalType != ECrystalType::Quartz)
     {
@@ -84,14 +75,12 @@ bool UItemDataDebug::ValidateItem(const UEvolutionItemData *Item)
         bValid = false;
     }
 
-    // Check tier bonuses are positive
     if (CrystalEffectTable::GetBrokenDarknessEnergyPercent(FCrystalId{Item->CrystalType, Item->Tier}) <= 0.0f)
     {
         Errors.Add(TEXT("Zero or negative BD energy bonus"));
         bValid = false;
     }
 
-    // Crystal-specific validation
     switch (Item->CrystalType)
     {
     case ECrystalType::Garnet:
@@ -103,8 +92,6 @@ bool UItemDataDebug::ValidateItem(const UEvolutionItemData *Item)
         break;
 
     case ECrystalType::Sapphire:
-        // Sapphire is now defy-death (Last Stand / revive). Validate its tier-scaled ward window
-        // (must be > 0 or the ward never arms), not a heal percent.
         if (CrystalEffectTable::GetLastStandWindow(FCrystalId{Item->CrystalType, Item->Tier}) <= 0)
         {
             Errors.Add(TEXT("Zero Last Stand window"));
@@ -121,8 +108,7 @@ bool UItemDataDebug::ValidateItem(const UEvolutionItemData *Item)
         break;
 
     case ECrystalType::Emerald:
-        // Emerald grants bonus turns that land right after the current turn (B-341, D-133): one, two
-        // at S. No per-tier stat to validate here.
+        // D-133
         break;
 
     case ECrystalType::Amber:
@@ -179,7 +165,6 @@ bool UItemDataDebug::ValidateItem(const UEvolutionItemData *Item)
         break;
     }
 
-    // Log errors if any
     if (!bValid)
     {
         UE_LOG(LogTemp, Warning, TEXT("INVALID: %s"), *Item->GetFullItemName());
@@ -208,18 +193,15 @@ void UItemDataDebug::LogItemValues(const UEvolutionItemData *Item)
     UE_LOG(LogTemp, Display, TEXT("Effect Type: %d"), static_cast<int32>(ItemIdentity::GetItemEffectType(FCrystalId{Item->CrystalType, Item->Tier})));
     UE_LOG(LogTemp, Display, TEXT(""));
 
-    // ADD: Crystal state
     UE_LOG(LogTemp, Display, TEXT(""));
     UE_LOG(LogTemp, Display, TEXT("--- Crystal State ---"));
     UE_LOG(LogTemp, Display, TEXT("Category: Evolution"));
 
-    // ADD: Evolution details
     UE_LOG(LogTemp, Display, TEXT(""));
     UE_LOG(LogTemp, Display, TEXT("--- Evolution Details ---"));
     UE_LOG(LogTemp, Display, TEXT("Evolution Name: %s"), *Item->ItemName);
     UE_LOG(LogTemp, Display, TEXT("Evolution Element: %s"), *UEnum::GetValueAsString(Item->GetAssociatedElement()));
 
-    // Effect values (Phase 2 percentage-based getters)
     UE_LOG(LogTemp, Display, TEXT("--- Effect Values ---"));
     UE_LOG(LogTemp, Display, TEXT("DOT Damage %%: %.1f for %d turns"), CrystalEffectTable::GetDOTDamagePercent(FCrystalId{Item->CrystalType, Item->Tier}), CrystalEffectTable::GetDOTDuration(FCrystalId{Item->CrystalType, Item->Tier}));
     UE_LOG(LogTemp, Display, TEXT("Healing Boost %%: %.1f for %d turns (Healing Stone, D-252)"), CrystalEffectTable::GetHealingBoostPercent(FCrystalId{Item->CrystalType, Item->Tier}),
@@ -239,7 +221,6 @@ void UItemDataDebug::LogItemValues(const UEvolutionItemData *Item)
     UE_LOG(LogTemp, Display, TEXT("Reveals HP/Stats: %s"), CrystalEffectTable::GetRevealsHP(FCrystalId{Item->CrystalType, Item->Tier}) ? TEXT("Yes") : TEXT("No"));
     UE_LOG(LogTemp, Display, TEXT(""));
 
-    // Bonuses
     UE_LOG(LogTemp, Display, TEXT("--- Tier Bonuses ---"));
     UE_LOG(LogTemp, Display, TEXT("BD Energy Bonus: %.0f%% of target MaxEP"),
            CrystalEffectTable::GetBrokenDarknessEnergyPercent(FCrystalId{Item->CrystalType, Item->Tier}) * 100.0f);
@@ -416,7 +397,6 @@ UEvolutionItemData *UItemDataDebug::CreateTestItem(ECrystalType CrystalType, EIt
         TestItem->CrystalType = CrystalType;
         TestItem->Tier = Tier;
 
-        // Manually trigger what PostEditChangeProperty does
         TestItem->ItemName = TestItem->GetFullItemName();
     }
     return TestItem;
@@ -438,7 +418,6 @@ bool UItemDataDebug::TestTierProgression(ECrystalType CrystalType)
         {
             float CurrentValue = GetPrimaryValue(TestItem);
 
-            // Skip Amethyst (random) and check that values increase
             if (CrystalType != ECrystalType::Amethyst && TierIndex > 0)
             {
                 if (CurrentValue < PreviousValue)
@@ -471,27 +450,24 @@ bool UItemDataDebug::RunAllTests()
 
     bool bAllPassed = true;
 
-    // Test 1: Validate all items
     UE_LOG(LogTemp, Display, TEXT("=== TEST 1: Validate All Item Combinations ==="));
     if (!ValidateAllItemCombinations())
     {
         bAllPassed = false;
     }
 
-    // Test 2: Tier progression for each crystal
     UE_LOG(LogTemp, Display, TEXT(""));
     UE_LOG(LogTemp, Display, TEXT("=== TEST 2: Tier Progression ==="));
     for (int32 CrystalIndex = static_cast<int32>(ECrystalType::Garnet); CrystalIndex <= static_cast<int32>(ECrystalType::Quartz); ++CrystalIndex)
     {
         ECrystalType Crystal = static_cast<ECrystalType>(CrystalIndex);
-        if (Crystal == ECrystalType::Quartz) continue; // consumable-only, not a valid UEvolutionItemData asset
+        if (Crystal == ECrystalType::Quartz) continue;
         if (!TestTierProgression(Crystal))
         {
             bAllPassed = false;
         }
     }
 
-    // Log tier bonuses for reference
     LogTierBonuses();
 
     UE_LOG(LogTemp, Display, TEXT(""));
@@ -512,12 +488,12 @@ bool UItemDataDebug::RunAllTests()
 
 FString UItemDataDebug::GetCrystalTypeName(ECrystalType CrystalType)
 {
-    return ItemIdentity::GetTypeName(CrystalType); // B-253
+    return ItemIdentity::GetTypeName(CrystalType);
 }
 
 FString UItemDataDebug::GetTierName(EItemTier Tier)
 {
-    return TierHelpers::GetTierName(Tier); // B-253
+    return TierHelpers::GetTierName(Tier);
 }
 
 float UItemDataDebug::GetPrimaryValue(const UEvolutionItemData *Item)
@@ -531,14 +507,12 @@ float UItemDataDebug::GetPrimaryValue(const UEvolutionItemData *Item)
         return CrystalEffectTable::GetDOTDamagePercent(FCrystalId{Item->CrystalType, Item->Tier});
 
     case ECrystalType::Sapphire:
-        // Defy-death: primary value is the Last Stand ward window (turns), like Emerald's delay.
         return static_cast<float>(CrystalEffectTable::GetLastStandWindow(FCrystalId{Item->CrystalType, Item->Tier}));
 
     case ECrystalType::Citrine:
         return CrystalEffectTable::GetEPRestorePercent(FCrystalId{Item->CrystalType, Item->Tier});
 
     case ECrystalType::Emerald:
-        // Primary "effect value" is the bonus turns granted (B-341: they land next; no delay).
         return static_cast<float>(CrystalEffectTable::GetEmeraldBonusTurnCount(FCrystalId{Item->CrystalType, Item->Tier}));
 
     case ECrystalType::Amber:
@@ -574,9 +548,6 @@ void UItemDataDebug::LogCrystalDurability(const UEvolutionItemData *Item)
 
     UE_LOG(LogTemp, Display, TEXT(""));
     UE_LOG(LogTemp, Display, TEXT("===== CRYSTAL DURABILITY: %s ====="), *Item->GetFullItemName());
-    // Design-time inspection only: this asset has no runtime durability state.
-    // Live per-instance state lives on the runtime attachment
-    // (FRuntimeAttachedItem) — query the actor's LoadoutComponent for that.
     UE_LOG(LogTemp, Display, TEXT("Max Durability: %d"), Item->MaxDurability);
     UE_LOG(LogTemp, Display, TEXT("Breakability: %s"),
            *GetBreakabilityString(Item->Breakability));
@@ -590,8 +561,6 @@ FString UItemDataDebug::GetDurabilityString(const UEvolutionItemData *Item)
         return TEXT("[Null crystal]");
     }
 
-    // Design-time inspection only: this asset has no runtime durability state.
-    // Live per-instance state lives on the runtime attachment (FRuntimeAttachedItem).
     FString State = FString::Printf(TEXT("[%s] Max %d"),
                                     *Item->GetFullItemName(),
                                     Item->MaxDurability);

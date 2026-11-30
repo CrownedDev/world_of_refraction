@@ -1,4 +1,3 @@
-// DismantleWidget.cpp
 
 #include "UI/Hub/DismantleWidget.h"
 
@@ -232,7 +231,7 @@ void UDismantleWidget::HandleDismantleClicked()
 	{
 		return;
 	}
-	// D-016: an equipped item asks first; anything else goes at once.
+	// D-016
 	bConfirming = !UEconomyService::GetDismantleWarning(DismantleBuild::OwnerOf(this), Choices[SelectedIndex].PersistentID).IsEmpty();
 	if (!bConfirming)
 	{
@@ -271,7 +270,7 @@ static FAutoConsoleCommandWithWorld GDismantleUICommand(
 	FConsoleCommandWithWorldDelegate::CreateLambda(
 		[](UWorld *World)
 		{
-			// B-445 (D-193): dismantling is hub-only and a vendor's now; this old screen stays out of a run.
+			// D-193
 			if (WoRVendorServices::IsInRun(World))
 			{
 				UE_LOG(LogTemp, Warning, TEXT("[Dismantle] Dismantling is done in the hub, at a vendor (wor.UI.Vendor Blacksmith), not during a run"));

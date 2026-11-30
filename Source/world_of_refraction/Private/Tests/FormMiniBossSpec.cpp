@@ -1,7 +1,3 @@
-// FormMiniBossSpec.cpp
-// B-279d (CharacterForms §1b): an encounter can field a character form as its mini-boss. The form's
-// character leads the team within the three-enemy cap, the fight is at least a mini-boss, and the
-// character fights with its authored loadout.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -81,7 +77,6 @@ void FFormMiniBossSpec::Define()
 	{
 		Encounter->MiniBossForm = Form;
 		UCharacterData *MiniBoss = Encounter->GetEnemyRoster()[0];
-		// As UCharacterDataComponent does for a spawned combatant: the inventory from the authored asset, then the loadout.
 		AActor *Actor = TestWorld->SpawnCombatant(MiniBoss, /*bAIControlled=*/true);
 		UInventoryComponent *Inventory = Actor ? FWoRTestWorld::AddComponent<UInventoryComponent>(Actor) : nullptr;
 		if (!TestNotNull(TEXT("spawned with an inventory"), Inventory))

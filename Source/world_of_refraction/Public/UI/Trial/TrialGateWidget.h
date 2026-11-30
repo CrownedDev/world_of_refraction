@@ -1,9 +1,4 @@
-// TrialGateWidget.h
-// PLACEHOLDER UI (B-183): what the trial door asks before a run, its variation and its
-// difficulty (RunStructure §3, Q-183). Plain buttons built in C++, opened by ATrialDoor::Interact.
-// Replaced by the CommonUI gate screen (D-024).
-//
-// Built once in RebuildWidget; Refresh only rewrites the texts.
+// Q-183, D-024
 
 #pragma once
 
@@ -22,13 +17,10 @@ class WORLD_OF_REFRACTION_API UTrialGateWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Add a fresh one asking about Trial to PC's viewport (UI-only input, cursor on).
-	 *  Null when PC or Trial is null. */
 	static UTrialGateWidget *Open(APlayerController *PC, UTrialData *Trial);
 
 	void Refresh();
 
-	/** Debug: the rows as shown. */
 	FString GetTrialGateString() const;
 
 protected:
@@ -48,7 +40,6 @@ private:
 	UFUNCTION()
 	void HandleCancelClicked();
 
-	/** Give the player back game input and remove the panel. */
 	void Close();
 
 	UPROPERTY()

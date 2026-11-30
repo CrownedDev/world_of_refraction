@@ -1,6 +1,3 @@
-// CharacterFormSpec.cpp
-// B-279: the loadout-match meter. Wearing part of a form's reference loadout fills it slower than the
-// full set; 100% unlocks the form; the meter survives save bytes and a load.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,7 +19,6 @@ BEGIN_DEFINE_SPEC(FCharacterFormSpec, "WoR.Character.Forms",
 	UCharacterFormData *Form = nullptr;
 	UGameInstance *GameInstance = nullptr;
 	UCharacterFormSubsystem *Forms = nullptr;
-	/** The form's six reference pieces: two weapons, two rings (A tier), a spell and an ability. */
 	TArray<FCharacterFormPiece> Reference;
 
 	TArray<FCharacterFormPiece> FirstPieces(int32 Count) const;

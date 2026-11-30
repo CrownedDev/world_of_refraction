@@ -1,4 +1,3 @@
-// WoRGameplayTags.cpp
 
 #include "Tags/WoRGameplayTags.h"
 

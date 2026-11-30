@@ -1,4 +1,3 @@
-// CurrencyWallet.cpp
 
 #include "Currency/CurrencyWallet.h"
 
@@ -30,10 +29,7 @@ namespace CurrencyWalletInternal
 		{
 			return nullptr;
 		}
-		// TODO(co-op): an enemy built from a party member's CharacterData (a mirror fight) also
-		// matches here; exclude the opposing team when such fights exist.
-		// After OpenLevel the leader pointer can be stale; ResolveLeader finds the same player's
-		// controller in this world (B-132), never player 0.
+		// TODO(co-op): an enemy built from a party member's CharacterData (a mirror fight) also matches here; exclude the opposing team when such fights exist.
 		const UParty *Party = PartySession->GetLocalParty();
 		const APlayerController *Leader = Party ? Party->ResolveLeader(World) : nullptr;
 		return Leader ? PlayerWalletOf(Leader->PlayerState) : nullptr;
@@ -69,8 +65,6 @@ namespace CurrencyWalletInternal
 		UE_LOG(LogTemp, Log, TEXT("%s"), *CurrencyWallet::GetWalletOwnerString(PC ? PC->GetPawn() : nullptr));
 	}
 
-	/** wor.Wallet.Add <Gold|Prisms|Diamond|GearEssence|SkillEssence|ElementalEssence|PillarEssence|MentorTokens> <amount>:
-	 *  a test grant (B-090 PIE checks; B-333 adds the two new balances). */
 	void AddToLocalWallet(const TArray<FString> &Args, UWorld *World)
 	{
 		const int64 Currency = Args.Num() == 2 ? StaticEnum<ECurrencyType>()->GetValueByNameString(Args[0]) : INDEX_NONE;

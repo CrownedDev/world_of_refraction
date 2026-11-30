@@ -1,6 +1,3 @@
-// DefenseClockSpec.cpp
-// B-009: every defense timestamp runs on world time, so wall-clock time passing
-// without a world tick (a pause) leaves the press window untouched.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -14,10 +11,8 @@ namespace
 	constexpr float CLOCK_TEST_WINDOW_SECONDS = 0.5f;
 	constexpr int32 CLOCK_TEST_BASE_DAMAGE = 10;
 	constexpr float CLOCK_TEST_ATTACK_SIZE = 1.0f;
-	/** Real time slept with no world tick — stands in for a pause. */
 	constexpr float CLOCK_WALL_CLOCK_GAP_SECONDS = 0.05f;
 	constexpr int32 CLOCK_WARMUP_FRAMES = 3;
-	/** An AI press anchored before an impact that lands early in the world's life. */
 	constexpr double CLOCK_NEGATIVE_PRESS_TIME = -0.2;
 }
 
@@ -70,7 +65,7 @@ void FDefenseClockSpec::Define()
 	{
 		if (!DefenseSystem || !Defender)
 		{
-			return; // setup failure already recorded
+			return;
 		}
 		OpenTestWindow();
 		const float RemainingAtOpen = DefenseSystem->GetRemainingWindowTime(Defender);
@@ -116,4 +111,4 @@ void FDefenseClockSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,5 +1,3 @@
-// FCombatCapabilities.cpp
-// World of Refraction - Combat UI
 
 #include "UI/Combat/FCombatCapabilities.h"
 #include "Loadout/WeaponSpellRules.h"
@@ -19,8 +17,6 @@
 #include "UI/Combat/PieMenuButtonData.h"
 
 const TArray<USpellData *> FCombatCapabilities::EmptySpells = TArray<USpellData *>();
-
-// ==================== FACTORY ====================
 
 FCombatCapabilities FCombatCapabilities::BuildFrom(
     ULoadoutComponent *LC,
@@ -43,12 +39,6 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
            static_cast<int32>(Loadout.PrimarySlotType),
            LC->GetPrimaryRingLoadout() ? TEXT("valid") : TEXT("null"));
 
-    // ==================== ACTIVE WEAPON ====================
-    // GetActiveWeaponLoadout returns the combat-active weapon for all classes:
-    // - Generic dual-weapon: respects bShowPrimary toggle
-    // - Generic with ring-primary + weapon-secondary: returns secondary (always available)
-    // - Caster/Resonator: returns primary weapon iff slotted (bShowPrimary is stance-only)
-
     const FWeaponLoadoutEntry *ActiveWeapon = LC->GetActiveWeaponLoadout();
 
     if (ActiveWeapon && ActiveWeapon->WeaponEntry.Weapon)
@@ -58,33 +48,25 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
                ActiveWeapon->WeaponEntry.HasCrystal());
         Out.bCanAttack = true;
         Out.ActiveWeaponName = ActiveWeapon->WeaponEntry.Weapon->Name;
-        // B-518 (D-224): the weapon's one skill-slot list, the worn entry's picks.
+        // D-224
         Out.WeaponAbilities = ActiveWeapon->GetSkillSlotAbilities();
-        // D-224 (§5.2): a pick whose gear requirement this weapon doesn't meet isn't offered.
+        // D-224
         const FSkillGearHost WeaponHost = FSkillGearHost::FromWeapon(ActiveWeapon->WeaponEntry);
         Out.WeaponAbilities.RemoveAll([&WeaponHost](const UAbilityData *Ability) { return !SkillRequirementRules::IsMet(Ability, WeaponHost); });
         Out.bCanUseAbilities = Out.WeaponAbilities.Num() > 0;
 
-        // Crystal spells on active weapon. D-083: a broken crystal's spells stay listed,
-        // greyed out (BlockedSpellReasons below).
-        // B-098 (D-027): weapons give no spells (WeaponSpellRules); the crystal keys the abilities' element instead.
+        // D-083, D-027
         if (WeaponSpellRules::WeaponsGiveSpells() && ActiveWeapon->WeaponEntry.AttachedItem.IsSpellSource())
         {
-            // B-351d desktop review: once the crystal's one list is edited, it is what combat offers.
-            Out.WeaponCrystalSpells = ActiveWeapon->GetAllSpells(); // B-518: the one list
+            Out.WeaponCrystalSpells = ActiveWeapon->GetAllSpells();
             Out.bHasWeaponCrystal = true;
             Out.WeaponCrystalColor = GetElementColorFn(
                 static_cast<int32>(ActiveWeapon->WeaponEntry.GetElement()));
         }
     }
 
-    // ==================== REFRACTIONS (Caster innate) ====================
-
     if (CharClass == ECharacterClass::Caster)
     {
-        // Non-BD Caster: the innate refraction pool. For Broken Darkness (Model B),
-        // surface ONLY the single active pool — the base Darkness pool (InnateSpells)
-        // when Darkness is active, otherwise the matching absorbed-element pool.
         Out.RefractionSpells = Loadout.InnateSpells;
 
         if (AActor *OwnerActor = LC->GetOwner())
@@ -106,7 +88,6 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
                         }
                     }
                 }
-                // Active == Darkness: keep the base InnateSpells pool (already set).
             }
         }
 
@@ -114,22 +95,17 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
         Out.RefractionColor = InRefractionColor;
     }
 
-    // ==================== BREAKTHROUGH (Evolution) ====================
-
     if (Loadout.PrimarySlotType == EPrimarySlotType::Evolution)
     {
         Out.BreakthroughSpells = Loadout.EvolutionSpells;
         Out.bHasBreakthrough = Out.BreakthroughSpells.Num() > 0;
 
-        // Get element from evolution crystal
-        if (const UEvolutionItemData *Seat = LC->GetCharacterSlotEvolution().Item) // B-357e: the one resolve path
+        if (const UEvolutionItemData *Seat = LC->GetCharacterSlotEvolution().Item)
         {
             Out.BreakthroughColor = GetElementColorFn(
                 static_cast<int32>(Seat->GetAssociatedElement()));
         }
     }
-
-    // ==================== PRIMARY RING (Generic/Caster ring slot) ====================
 
     if (Loadout.PrimarySlotType == EPrimarySlotType::Ring)
     {
@@ -144,10 +120,10 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
                    LC->GetPrimaryRingLoadout() ? TEXT("exists") : TEXT("null"),
                    LC->GetPrimaryRingLoadout() && LC->GetPrimaryRingLoadout()->RingEntry.Ring != nullptr ? TEXT("true") : TEXT("false"),
                    Out.RingSpells.Num());
-            // D-083: a broken crystal's spells stay listed; only F-tier ones stay usable.
+            // D-083
             if (PrimaryRing->RingEntry.AttachedItem.IsSpellSource())
             {
-                Out.RingSpells = PrimaryRing->GetAllSpells(/*bAsIfIntact=*/true); // B-518: the one list
+                Out.RingSpells = PrimaryRing->GetAllSpells(/*bAsIfIntact=*/true);
             }
             Out.bRingHasBreakChance = !PrimaryRing->RingEntry.IsEvolved();
             Out.RingColor = GetElementColorFn(
@@ -159,8 +135,6 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
             }
         }
     }
-
-    // ==================== RING LOADOUT (Resonator) ====================
 
     if (CharClass == ECharacterClass::Resonator)
     {
@@ -177,10 +151,10 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
         const FRingLoadoutEntry *ActiveRing = LC->GetActiveRingLoadout();
         if (ActiveRing && ActiveRing->IsValid())
         {
-            // D-083: a broken crystal's spells stay listed; only F-tier ones stay usable.
+            // D-083
             if (ActiveRing->RingEntry.AttachedItem.IsSpellSource())
             {
-                Out.RingSpells = ActiveRing->GetAllSpells(/*bAsIfIntact=*/true); // B-518: the one list
+                Out.RingSpells = ActiveRing->GetAllSpells(/*bAsIfIntact=*/true);
             }
             Out.bRingHasBreakChance = !ActiveRing->RingEntry.IsEvolved();
             Out.RingColor = GetElementColorFn(
@@ -193,17 +167,13 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
         }
     }
 
-    // ==================== ITEMS ====================
-
-    // B-313: the member's pouch (or, for an actor with none, the loadout's item slots), via the one accessor.
     for (const FItemLoadoutSlot &Slot : LC->GetUsableItems())
     {
         Out.AvailableItems.Add(Slot.CrystalId);
     }
     Out.bHasItems = Out.AvailableItems.Num() > 0;
 
-    // ==================== GEAR REQUIREMENTS (D-224, §5.2) ====================
-    // A listed spell its piece doesn't meet the need of is greyed with what it needs.
+    // D-224
 
     const auto BlockUnmet = [&Out](const TArray<USpellData *> &Spells, const FSkillGearHost &Host)
     {
@@ -224,7 +194,7 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
     }
     BlockUnmet(Out.BreakthroughSpells, FSkillGearHost::FromEvolutionSeat(LC->GetCharacterSlotEvolution().Item));
 
-    // ==================== BROKEN SOURCES (D-083) ====================
+    // D-083
 
     for (const TArray<USpellData *> *Pool : {&Out.WeaponCrystalSpells, &Out.RingSpells, &Out.BreakthroughSpells})
     {
@@ -238,19 +208,13 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
         }
     }
 
-    // ==================== SWITCH WEAPON ====================
-    // Switch Weapon requires TWO weapons in the loadout (Generic dual-wield).
-    // Evolution + Secondary Weapon has only one weapon, so no switch.
-    // Reading A confirmed in 30/04/2026 session: Generic Secondary is Weapon only,
-    // so we don't need to handle Secondary Ring here.
-
     Out.bCanSwitchWeapon =
         Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
         Loadout.SecondarySlotType == ESecondarySlotType::Weapon &&
         Loadout.PrimaryWeapon.IsValid() &&
         Loadout.SecondaryWeapon.IsValid();
 
-    // B-474 (D-207): the other weapon's skills, for the menu to offer while the player's setting is on.
+    // D-207
     if (Out.bCanSwitchWeapon)
     {
         Out.OtherWeaponAbilities = LC->GetOtherWeaponSkills();
@@ -270,8 +234,6 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
 
     return Out;
 }
-
-// ==================== HELPERS ====================
 
 const TArray<USpellData *> &FCombatCapabilities::GetSpellsForCategory(EPieMenuCategory Category) const
 {

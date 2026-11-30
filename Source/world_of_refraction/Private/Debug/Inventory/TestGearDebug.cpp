@@ -1,4 +1,3 @@
-// TestGearDebug.cpp
 
 #include "Debug/Inventory/TestGearDebug.h"
 #include "Character/CharacterData.h"
@@ -38,12 +37,10 @@ namespace
 		ESpellElement Innate = ESpellElement::Generic;
 	};
 
-	/** The CharacterData a variant changed, with what it had; put back when the PIE session ends. */
 	TMap<TWeakObjectPtr<UCharacterData>, FSavedClass> GChangedClasses;
 
 	void RestoreChangedClasses(UWorld *World, bool bSessionEnded, bool /*bCleanupResources*/)
 	{
-		// Map travel cleans up a world too: only the end of the session puts the classes back.
 		if (!bSessionEnded || !World || !World->IsGameWorld() || GChangedClasses.IsEmpty())
 		{
 			return;
@@ -81,7 +78,6 @@ namespace
 		return Found ? Found->PersistentID : FGuid();
 	}
 
-	/** Changes the loadout through the screen's door (TryChangeGear); false with the reason in Lines when refused. */
 	bool ChangeGear(ULoadoutComponent &Loadout, const UInventoryComponent &Inventory, TFunctionRef<bool(FCombatLoadout &, FText &)> Change, const TCHAR *What,
 					TArray<FString> &Lines)
 	{
@@ -113,7 +109,7 @@ namespace
 		{
 			if (Innate == ESpellElement::Generic || Innate == ESpellElement::None)
 			{
-				Innate = ESpellElement::Fire; // a Refractor needs an element of its own
+				Innate = ESpellElement::Fire;
 			}
 		}
 		else if (Variant == TEXT("reality"))
@@ -134,7 +130,7 @@ namespace
 			return;
 		}
 
-		// Out under the old class, so its own entries are the ones counted; the first stays (D-116).
+		// D-116
 		const ECharacterClass OldClass = Data->CharacterClass;
 		ChangeGear(Loadout, Inventory, [OldClass](FCombatLoadout &Changed, FText &) { WoRLoadoutV2::RemoveAllGear(Changed, OldClass); return true; },
 				   TEXT("every entry but the first out"), Lines);
@@ -147,7 +143,7 @@ namespace
 		}
 		if (!GChangedClasses.Contains(Data))
 		{
-			GChangedClasses.Add(Data, FSavedClass{Data->CharacterClass, Data->InnateElement}); // the first change keeps the original
+			GChangedClasses.Add(Data, FSavedClass{Data->CharacterClass, Data->InnateElement});
 		}
 		Data->CharacterClass = Class;
 		Data->InnateElement = Innate;
@@ -155,7 +151,6 @@ namespace
 		{
 			DataComponent.ServerSetBrokenDarkness(true);
 		}
-		// The gear the class fights with is read again (TryChangeGear re-reads after any change).
 		ChangeGear(Loadout, Inventory, [](FCombatLoadout &, FText &) { return true; }, TEXT("re-read for the new class"), Lines);
 		Lines.Add(FString::Printf(TEXT("variant %s: class %s, innate %s (put back when PIE ends)"), *Variant, *UEnum::GetValueAsString(Class),
 								  *UEnum::GetValueAsString(Innate)));
@@ -179,7 +174,7 @@ namespace
 			FLoadoutV2Draft Draft;
 			Draft.Kind = ELoadoutV2DraftKind::Weapon;
 			Draft.MainHand = Choice.Weapon;
-			Draft.Socket1 = Choice.Weapon.AttachedItem; // the sockets stay on their piece (Q-476c)
+			Draft.Socket1 = Choice.Weapon.AttachedItem;  // Q-476c
 			Draft.Socket2 = Choice.Weapon.StoneSocket;
 			const ECharacterClass Class = Member.Class;
 			ChangeGear(Loadout, Inventory, [&Draft, Class](FCombatLoadout &Changed, FText &Refusal) { return WoRLoadoutV2::ApplyDraft(Changed, Class, Draft, Refusal); },
@@ -208,7 +203,6 @@ namespace
 			break;
 		}
 
-		// The crystals, row by row, as the screen's socket list offers them (the pouch pays).
 		const FLoadoutScreenPage Page = WoRLoadoutScreen::BuildGearPage(World, Member);
 		TSet<ESpellElement> Taken;
 		for (const FLoadoutScreenRow &Row : Page.Rows)

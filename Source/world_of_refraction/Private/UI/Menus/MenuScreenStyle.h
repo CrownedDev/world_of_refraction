@@ -1,7 +1,3 @@
-// MenuScreenStyle.h
-// B-439 / B-440a: the look and the small builders every C++-built menu screen shares (the game menu, the loadout
-// screen), so the screens read as one set. The mockup kit's tokens (screen_mockups/_kit/wor_ui.py) at 1080p:
-// Slate units, DPI-scaled.
 // TODO: the Hidris art pass replaces the flat colours and fonts (UI_Theme.md).
 
 #pragma once
@@ -37,7 +33,6 @@ namespace WoRMenuStyle
 	constexpr float TabPaddingY = 9.0f;
 	constexpr float TabGap = 9.0f;
 	constexpr float BarWithValueHeight = 30.0f;
-	/** B-483b: the panel frame around a chip row. */
 	constexpr float ChipRowPanelPaddingX = 12.0f;
 	constexpr float ChipRowPanelPaddingY = 9.0f;
 
@@ -49,36 +44,32 @@ namespace WoRMenuStyle
 	constexpr int32 SmallFontSize = 17;
 
 	inline const FLinearColor ScreenColor = FLinearColor::FromSRGBColor(FColor(16, 18, 25, 240));
-	/** The front screens (title, credits): nothing of the level shows through.
-	 *  TODO: the nebula and the hexagon vortex replace the flat colour (D-202, B-467b). */
+	// TODO: the nebula and the hexagon vortex replace the flat colour (D-202, B-467b).
 	inline const FLinearColor FrontBackdropColor = FLinearColor::FromSRGBColor(FColor(11, 7, 20));
 	inline const FLinearColor PanelColor = FLinearColor::FromSRGBColor(FColor(20, 22, 28));
 	inline const FLinearColor PlateColor = FLinearColor::FromSRGBColor(FColor(46, 46, 46));
 	inline const FLinearColor TrackColor = FLinearColor::FromSRGBColor(FColor(42, 45, 53));
-	// D-201 (Crown): the accent is violet (#5B3A99, the focused row and tab) and violet light (#CDB8FF, key labels and
-	// marks); was teal. CyanColor keeps its name so every screen reads it unchanged.
+	// D-201
 	inline const FLinearColor FocusColor = FLinearColor::FromSRGBColor(FColor(0x5B, 0x3A, 0x99));
 	inline const FLinearColor CyanColor = FLinearColor::FromSRGBColor(FColor(0xCD, 0xB8, 0xFF));
-	/** B-482: a chip or row under the mouse: between the plate and the focus violet. */
 	inline const FLinearColor HoverColor = FLinearColor::FromSRGBColor(FColor(70, 62, 96));
 	inline const FLinearColor TextColor = FLinearColor::FromSRGBColor(FColor(238, 241, 245));
 	inline const FLinearColor DimColor = FLinearColor::FromSRGBColor(FColor(169, 175, 184));
 	inline const FLinearColor OffColor = FLinearColor::FromSRGBColor(FColor(107, 112, 120));
-	// D-194 (Crown, 2026-11-13): HP and EP bars are a darker red and a darker blue, so the numbers on them read.
+	// D-194
 	// TODO: take the exact shades from UI_Theme.md once the UI Designer sets them (the battle HUD uses the same).
 	inline const FLinearColor HPColor = FLinearColor::FromSRGBColor(FColor(168, 36, 60));
 	inline const FLinearColor LowHPColor = FLinearColor::FromSRGBColor(FColor(255, 143, 180));
 	inline const FLinearColor EPColor = FLinearColor::FromSRGBColor(FColor(38, 110, 168));
-	/** An HP bar that is low: a brighter red, still dark enough for the white value on it (D-197). */
+	// D-197
 	inline const FLinearColor LowHPBarColor = FLinearColor::FromSRGBColor(FColor(204, 52, 52));
 	inline const FLinearColor WarnColor = FLinearColor::FromSRGBColor(FColor(242, 162, 58));
 	inline const FLinearColor GoodColor = FLinearColor::FromSRGBColor(FColor(110, 200, 110));
-	/** B-641 (Q-641): a stat that gets worse; GoodColor's opposite. */
+	// Q-641
 	inline const FLinearColor BadColor = FLinearColor::FromSRGBColor(FColor(230, 92, 92));
 
 	inline const FName BoldTypeface(TEXT("Bold"));
 
-	// Menu keys (InputMap.md, Menus). The Menu button that opened a screen closes it too.
 	inline bool IsUpKey(const FKey &Key)
 	{
 		return Key == EKeys::Up || Key == EKeys::W || Key == EKeys::Gamepad_DPad_Up || Key == EKeys::Gamepad_LeftStick_Up;
@@ -103,16 +94,11 @@ namespace WoRMenuStyle
 	{
 		return Key == EKeys::Right || Key == EKeys::D || Key == EKeys::Gamepad_DPad_Right || Key == EKeys::Gamepad_LeftStick_Right;
 	}
-	/** A screen's own switch (the inventory's "Whole stack"): X on both. */
 	inline bool IsToggleKey(const FKey &Key) { return Key == EKeys::X || Key == EKeys::Gamepad_FaceButton_Left; }
-	/** A screen's second action (UIScreens.md: R / Y). */
 	inline bool IsSecondActionKey(const FKey &Key) { return Key == EKeys::R || Key == EKeys::Gamepad_FaceButton_Top; }
-	/** B-543: show / hide a screen's help text (InputMap: H, the pad's View; not F1, the engine's wireframe debug key). */
 	inline bool IsHelpKey(const FKey &Key) { return Key == EKeys::H || Key == EKeys::Gamepad_Special_Left; }
-	/** Page tabs, the top row (UIScreens, shared menu controls): LB / RB, Q / E. */
 	inline bool IsTabPrevKey(const FKey &Key) { return Key == EKeys::Q || Key == EKeys::Gamepad_LeftShoulder; }
 	inline bool IsTabNextKey(const FKey &Key) { return Key == EKeys::E || Key == EKeys::Gamepad_RightShoulder; }
-	/** Sub-tabs, e.g. a character (UIScreens, shared menu controls): LT / RT, Z / C. */
 	inline bool IsSubTabPrevKey(const FKey &Key) { return Key == EKeys::Z || Key == EKeys::Gamepad_LeftTrigger; }
 	inline bool IsSubTabNextKey(const FKey &Key) { return Key == EKeys::C || Key == EKeys::Gamepad_RightTrigger; }
 
@@ -131,17 +117,11 @@ namespace WoRMenuStyle
 		return Text;
 	}
 
-	/** B-481: a text for key hints (a footer, a prompt). Fill it with WoRKeyHints::SetHint and a pattern
-	 *  ("{Confirm}  Select        {Back}  Back"): it shows the keys of the device in use and follows it live. */
 	inline UTextBlock *MakeHintText(UWidgetTree *Tree, int32 FontSize, const FLinearColor &Color, bool bBold = false)
 	{
 		return MakeText(Tree, FontSize, Color, bBold, UWoRKeyHintText::StaticClass());
 	}
 
-	/** B-483: a footer. Fill it with WoRKeyHints::SetHint and a footer pattern ("{Confirm}  Select        {Back}  Back"):
-	 *  each key is drawn as a framed cap (a coloured circle for a gamepad's face button) with its label beside it, and
-	 *  each hint is clickable (a click sends its key to the screen). Follows the device live, as a hint text does.
-	 *  B-483b: the hints sit in a thin panel bar that hugs them, right-aligned in the slot (bBar false: caps only). */
 	inline UTextBlock *MakeHintBar(UWidgetTree *Tree, int32 FontSize = LineFontSize, const FLinearColor &Color = DimColor, bool bBar = true)
 	{
 		UTextBlock *Bar = MakeHintText(Tree, FontSize, Color);
@@ -167,7 +147,6 @@ namespace WoRMenuStyle
 		return Bar;
 	}
 
-	/** Content in a box of a fixed width (and height, when above zero). */
 	inline USizeBox *MakeSized(UWidgetTree *Tree, float Width, float Height, UWidget *Content)
 	{
 		USizeBox *Box = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
@@ -196,8 +175,7 @@ namespace WoRMenuStyle
 		return BoxSlot;
 	}
 
-	/** A bar with its value centred inside it as plain white text, no backing box (D-185, D-197); the bars are
-	 *  dark enough for it to read (D-194). Size it with MakeSized: tall enough for the value (BarWithValueHeight). */
+	// D-185, D-197, D-194
 	inline UWidget *MakeBarWithValue(UWidgetTree *Tree, const FLinearColor &FillColor, UProgressBar *&OutBar, UTextBlock *&OutValue)
 	{
 		OutBar = MakeBar(Tree, FillColor);
@@ -210,7 +188,6 @@ namespace WoRMenuStyle
 		return BarWithValue;
 	}
 
-	/** A tab: a plate with a bold label (lit by the screen when it is the shown one). */
 	inline UBorder *MakeTab(UWidgetTree *Tree, UTextBlock *&OutLabel)
 	{
 		UBorder *Tab = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -221,8 +198,6 @@ namespace WoRMenuStyle
 		return Tab;
 	}
 
-	/** The small key label beside a tab row, as a key-hint pattern (B-481): "{SubTabPrev}" reads "LT" or "Z". B-483: it is
-	 *  drawn as a key cap, and a click on it sends its key. */
 	inline UTextBlock *MakeKeyLabel(UWidgetTree *Tree, const FText &Pattern)
 	{
 		UTextBlock *Text = MakeHintBar(Tree, SmallFontSize, CyanColor, /*bBar=*/false);
@@ -238,9 +213,6 @@ namespace WoRMenuStyle
 		}
 	}
 
-	// ==================== ICONS (B-485; the textures come from UWoRIconTable) ====================
-
-	/** A small square icon, hidden until SetIcon gives it a texture. */
 	inline UImage *MakeIcon(UWidgetTree *Tree, float Size)
 	{
 		UImage *Icon = Tree->ConstructWidget<UImage>(UImage::StaticClass());
@@ -249,8 +221,6 @@ namespace WoRMenuStyle
 		return Icon;
 	}
 
-	/** Shows Texture on Icon. With no texture the icon is hidden: taken out of the row, or (bKeepSpace) left as a gap so
-	 *  lines stay aligned. Returns whether the icon shows. B-598: no hover tooltip (the picked item's card has the words). */
 	inline bool SetIcon(UImage *Icon, UTexture2D *Texture, bool bKeepSpace = false)
 	{
 		if (!Icon)
@@ -263,15 +233,15 @@ namespace WoRMenuStyle
 			return false;
 		}
 		Icon->SetBrushFromTexture(Texture);
-		Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible); // clicks reach the row or tile under it
+		Icon->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		return true;
 	}
 
-	/** B-530 (D-229): how big an adapter's crystal sits inside its socket frame. TODO: tune in PIE (Crown's look check) */
+	// D-229
+	// TODO: tune in PIE (Crown's look check)
 	constexpr float AdapterCentreScale = 0.55f;
 
-	/** B-530 (D-229): Frame with a second icon on it, in the middle at AdapterCentreScale of Size (an adapter: the socket
-	 *  frame, its crystal inside). Both hidden until SetIcon; OutCentre is the inner one. */
+	// D-229
 	inline UOverlay *MakeIconStack(UWidgetTree *Tree, UImage *Frame, float Size, UImage *&OutCentre)
 	{
 		UOverlay *Stack = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
@@ -285,15 +255,12 @@ namespace WoRMenuStyle
 		return Stack;
 	}
 
-	// ==================== TILE MARKS (B-616b; the loadout grid's own copies predate these) ====================
-
 	constexpr float TileCornerSize = 24.0f;
 	constexpr float TileLockBodyWidth = 16.0f;
 	constexpr float TileLockBodyHeight = 11.0f;
 	constexpr float TileLockShackleWidth = 8.0f;
 	constexpr float TileLockShackleHeight = 6.0f;
 
-	/** A tile's corner mark: a small violet square (the mockups' "in the cart"). */
 	inline UWidget *MakeTileCorner(UWidgetTree *Tree)
 	{
 		UBorder *Corner = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -301,7 +268,6 @@ namespace WoRMenuStyle
 		return MakeSized(Tree, TileCornerSize, TileCornerSize, Corner);
 	}
 
-	/** A tile's lock (it can't be taken; why is in the details): a narrow block, the shackle, on a wider one. */
 	inline UWidget *MakeTileLock(UWidgetTree *Tree)
 	{
 		UVerticalBox *Lock = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
@@ -316,9 +282,6 @@ namespace WoRMenuStyle
 		return Lock;
 	}
 
-	// ==================== CHIP ROW (B-482; FChipRow / FChipState: UI/Menus/MenuChipRow.h) ====================
-
-	/** Builds a row of Count chips between PrevKeyPattern and NextKeyPattern (key-hint patterns: "{TabPrev}"). */
 	inline UHorizontalBox *MakeChipRow(UWidgetTree *Tree, int32 Count, const FText &PrevKeyPattern, const FText &NextKeyPattern, FChipRow &OutRow)
 	{
 		UHorizontalBox *Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -338,7 +301,6 @@ namespace WoRMenuStyle
 		return Row;
 	}
 
-	/** B-483b: a chip row in its own panel frame, sized to its chips (more may join it): add it left-aligned. */
 	inline UBorder *MakeChipRowPanel(UWidgetTree *Tree, int32 Count, const FText &PrevKeyPattern, const FText &NextKeyPattern, FChipRow &OutRow)
 	{
 		UBorder *Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -348,7 +310,6 @@ namespace WoRMenuStyle
 		return Panel;
 	}
 
-	/** Names and colours the chips: one per state (the rest hidden); Current is filled, Hovered lit. */
 	inline void SetChips(const FChipRow &Row, TConstArrayView<FChipState> States, int32 Current, int32 Hovered = INDEX_NONE)
 	{
 		for (int32 Index = 0; Index < Row.Chips.Num(); ++Index)
@@ -372,7 +333,6 @@ namespace WoRMenuStyle
 		}
 	}
 
-	/** Debug: the row as it shows: "[Weapons] Skills (later) Apparel", the filled chip in brackets, hidden chips left out. */
 	inline FString GetChipRowString(const FChipRow &Row)
 	{
 		FString Out;
@@ -396,7 +356,6 @@ namespace WoRMenuStyle
 		return Out;
 	}
 
-	/** The shown chip under ScreenPosition; INDEX_NONE for none (and before the row is drawn). */
 	inline int32 FindChipUnder(const FChipRow &Row, const FVector2D &ScreenPosition)
 	{
 		for (int32 Index = 0; Index < Row.Chips.Num(); ++Index)
@@ -410,11 +369,6 @@ namespace WoRMenuStyle
 		return INDEX_NONE;
 	}
 
-	/** B-602: the first of a scroll box's rows (GetRow(0..Count-1), any depth inside it) under ScreenPosition, inside the
-	 *  box's view; INDEX_NONE for none (and before the box is drawn). The rows' places are laid out fresh from the box's
-	 *  own place and scroll: a row scrolled out of view isn't drawn, so its cached geometry stays where it last was and
-	 *  would still be "under" the mouse after a wheel scroll. Each row must sit inside Scroll's own tree (any depth): a
-	 *  row placed elsewhere is never found. */
 	inline int32 FindScrolledRowUnder(const UScrollBox *Scroll, int32 Count, TFunctionRef<const UWidget *(int32)> GetRow, const FVector2D &ScreenPosition)
 	{
 		const TSharedPtr<SWidget> ScrollWidget = Scroll ? Scroll->GetCachedWidget() : nullptr;
@@ -431,7 +385,6 @@ namespace WoRMenuStyle
 				RowIndex.Add(RowWidget.Get(), Index);
 			}
 		}
-		// Lay the box's tree out again from its own (fresh) place, down to the rows; only shown widgets are arranged.
 		int32 Found = INDEX_NONE;
 		int32 Placed = 0;
 		TArray<FArrangedWidget> Level{FArrangedWidget(ScrollWidget.ToSharedRef(), Scroll->GetCachedGeometry())};
@@ -452,7 +405,7 @@ namespace WoRMenuStyle
 						{
 							Found = *Index;
 						}
-						continue; // a row's own insides are not rows
+						continue;
 					}
 					Next.Add(Arranged);
 				}

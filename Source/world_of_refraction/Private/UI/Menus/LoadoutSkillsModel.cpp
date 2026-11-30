@@ -1,4 +1,3 @@
-// LoadoutSkillsModel.cpp
 
 #include "UI/Menus/LoadoutSkillsModel.h"
 
@@ -32,8 +31,6 @@ namespace LoadoutSkillsBuild
 		return Row;
 	}
 
-	/** Filled slot: name, tier, kind line, the EP, hits and (innate) points, the description as the note. InnatePoints
-	 *  INDEX_NONE for a gear list. */
 	FLoadoutScreenRow MakeSkillRow(USkillDataBase *Skill, int32 Slot, bool bPick, int32 InnatePoints, int32 Discount)
 	{
 		FLoadoutScreenRow Row;
@@ -71,7 +68,6 @@ namespace LoadoutSkillsBuild
 		return SpellPoolConstants::SpellSlotEffectiveCost(Spell->Tier, Discount);
 	}
 
-	/** A tab's slot rows: each slot's skill (null = empty). */
 	template <typename TSkill>
 	void AddSlotRows(FLoadoutSkillTab &Tab, const TArray<TSkill *> &Slots, const TArray<TSkill *> &Picks)
 	{
@@ -181,7 +177,6 @@ FLoadoutSkillsPage WoRLoadoutSkills::BuildSkillsPage(UWorld *World, const FLoado
 		Page.Refusal = FText::Format(LOCTEXT("NotHere", "{0} isn't here."), Member.Name);
 		return Page;
 	}
-	// The discount the rule check uses (ULoadoutComponent::BuildRuleContext).
 	const UCharacterDataComponent *Character = Inventory->GetOwner()->FindComponentByClass<UCharacterDataComponent>();
 	const int32 Discount = Character && Character->CharacterData
 							   ? SpellPoolConstants::SpellSlotDiscount(Character->GetWorldMind(), Character->GetWorldBody(), Character->GetWorldSpirit())
@@ -208,7 +203,6 @@ TArray<FLoadoutScreenChoice> WoRLoadoutSkills::BuildSkillChoices(const FLoadoutS
 	TSet<const USkillDataBase *> InList;
 	for (const FLoadoutSkillTab &Other : Page.Tabs)
 	{
-		// The innate spells are one list across the schools; a weapon's or adapter's is its own.
 		if (&Other == &Tab || (Tab.List == ELoadoutSkillList::Innate && Other.List == ELoadoutSkillList::Innate))
 		{
 			for (const FLoadoutScreenRow &Slot : Other.Rows)
@@ -224,8 +218,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutSkills::BuildSkillChoices(const FLoadoutS
 		{
 			return;
 		}
-		// D-224 (§5.2): a piece offers only the skills whose gear it meets. B-629: All learned shows the rest too, each
-		// refused with its reason (the ones in the list already ticked).
+		// D-224
 		const bool bSlotted = InList.Contains(Skill);
 		const bool bFits = Tab.List == ELoadoutSkillList::Innate || SkillRequirementRules::IsMet(Skill, Tab.Host);
 		if ((bSlotted || !bFits) && !bAllLearned)
@@ -247,7 +240,6 @@ TArray<FLoadoutScreenChoice> WoRLoadoutSkills::BuildSkillChoices(const FLoadoutS
 		}
 		else
 		{
-			// A pick unless it is the built-in this very slot holds.
 			const bool bBuiltInHere = BuiltIns.IsValidIndex(Row.SkillSlot) && BuiltIns[Row.SkillSlot] == Skill;
 			Choice.Row = MakeSkillRow(Skill, Row.SkillSlot, !bBuiltInHere, INDEX_NONE, 0);
 		}
@@ -301,7 +293,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutSkills::BuildSkillChoices(UWorld *World, 
 	{
 		Spells.Add(Instance.Spell);
 	}
-	// B-518 (D-224): only the known skills are offered; gear has no built-ins.
+	// D-224
 	return BuildSkillChoices(Page, Tab, Row, Abilities, Spells, TArray<UAbilityData *>(), bAllLearned);
 }
 
@@ -353,7 +345,7 @@ bool WoRLoadoutSkills::PutSkill(FCombatLoadout &Loadout, ECharacterClass Class, 
 		if (Tab.List == ELoadoutSkillList::WeaponSkills && Weapon)
 		{
 			UAbilityData *Ability = Cast<UAbilityData>(Skill);
-			if (Ability && !Weapon->CanHoldSkill(Row.SkillSlot, Ability, &OutRefusal)) // B-410: the gem's element
+			if (Ability && !Weapon->CanHoldSkill(Row.SkillSlot, Ability, &OutRefusal))
 			{
 				bHeldRefused = true;
 				return false;
@@ -401,7 +393,7 @@ FText WoRLoadoutSkills::ApplySkill(UWorld *World, const FLoadoutScreenMember &Me
 												 Refusal);
 	if (bChanged)
 	{
-		Inventory->WriteLoadoutToOwned(Index); // its sockets; the picks reach the worn entry (D-224, B-517)
+		Inventory->WriteLoadoutToOwned(Index);  // D-224
 		UE_LOG(LogWoRLoadout, Log, TEXT("%s: %s %s slot %d"), *Member.Key.ToString(), Skill ? TEXT("put") : TEXT("took off"), *Tab.Title.ToString(), Row.SkillSlot);
 	}
 	return Refusal;

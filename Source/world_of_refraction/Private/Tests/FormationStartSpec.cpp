@@ -1,7 +1,4 @@
-// FormationStartSpec.cpp
-// B-149 (D-042): a fight starts each member in its chosen formation cell; an unset or taken
-// cell falls back to the centre-out auto-placement; enemies start in their placeholder row
-// (Q-149: a Refractor in the Back row, anyone else in the Front); row bonuses read the start row.
+// D-042, Q-149
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -72,7 +69,6 @@ void FFormationStartSpec::Define()
 		const FGridStartPreference SameCell = FGridStartPreference::Cell(ECombatRow::Front, FORMATION_RIGHT_COLUMN);
 		Grid->AssignTeamWithPreferences({First, Second}, LOCAL_TEAM, {SameCell, SameCell});
 		TestTrue(TEXT("First keeps the cell"), HasCell(First, ECombatRow::Front, FORMATION_RIGHT_COLUMN));
-		// It keeps its chosen row: the next free cell centre-out.
 		TestTrue(TEXT("Second is auto-placed in its row"), HasCell(Second, ECombatRow::Front, FORMATION_CENTRE_COLUMN));
 	});
 
@@ -103,7 +99,7 @@ void FFormationStartSpec::Define()
 		if (!TestTrue(TEXT("Spawned"), Leader && Member && RefractorFoe && FighterFoe)) return;
 
 		Orchestrator->StartCombat({Leader, Member}, {RefractorFoe, FighterFoe});
-		// B-342 (D-134): three rows, no columns: a member starts in its chosen ROW.
+		// D-134
 		TestTrue(TEXT("Member starts in its chosen row"), Grid->GetActorRow(Member) == ECombatRow::Back);
 		TestTrue(TEXT("Unplaced leader starts Middle"), Grid->GetActorRow(Leader) == ECombatRow::Middle);
 		TestTrue(TEXT("Refractor enemy starts in the Back row"), Grid->GetActorRow(RefractorFoe) == ECombatRow::Back);

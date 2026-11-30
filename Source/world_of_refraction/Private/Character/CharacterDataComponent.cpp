@@ -29,7 +29,7 @@
 UCharacterDataComponent::UCharacterDataComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
-    // B-131: HP / EP / alive / Broken Darkness and the max pools reach the clients (co-op, D-103).
+    // D-103
     SetIsReplicatedByDefault(true);
 
     CurrentHP = 100;
@@ -41,7 +41,7 @@ UCharacterDataComponent::UCharacterDataComponent()
 
 namespace
 {
-    /** B-503s2 (D-218): the recorded weapon goes back in hand in the loadout in use; false when it isn't there. */
+    // D-218
     bool PutWeaponInHand(FCombatLoadout &Active, const FGuid &WeaponId)
     {
         const bool bPrimary = WeaponId.IsValid() && Active.PrimaryWeapon.WeaponEntry.PersistentID == WeaponId;
@@ -62,8 +62,7 @@ void UCharacterDataComponent::StampPartyMember(const FGuid &MemberId)
     }
     ULoadoutComponent *Loadout = GetOwner() ? GetOwner()->FindComponentByClass<ULoadoutComponent>() : nullptr;
     UInventoryComponent *Inventory = GetOwner() ? GetOwner()->FindComponentByClass<UInventoryComponent>() : nullptr;
-    // D-221 (B-506): the pawn wears its record first, while still unstamped, so the change funnel can't write the
-    // lore gear over the record.
+    // D-221
     bool bWore = false;
     if (Loadout && Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
     {
@@ -74,7 +73,6 @@ void UCharacterDataComponent::StampPartyMember(const FGuid &MemberId)
                 bHasRecord;
         if (bHasRecord && !bWore)
         {
-            // Left unstamped: stamped, this pawn's next gear change would write its unworn lore gear over the record.
             UE_LOG(LogWoR, Warning, TEXT("[CharacterData] %s can't wear its record (%s); not stamped"), *GetNameSafe(GetOwner()), *Refusal.ToString());
             return;
         }
@@ -85,7 +83,7 @@ void UCharacterDataComponent::StampPartyMember(const FGuid &MemberId)
     {
         return;
     }
-    if (!bWore && Member->ActiveWeaponId.IsValid()) // B-503s2's put-back, for a member with no record yet
+    if (!bWore && Member->ActiveWeaponId.IsValid())
     {
         const FGuid WeaponId = Member->ActiveWeaponId;
         FText Refusal;
@@ -96,8 +94,8 @@ void UCharacterDataComponent::StampPartyMember(const FGuid &MemberId)
             UE_LOG(LogWoR, Log, TEXT("[CharacterData] %s: the recorded weapon isn't in the loadout in use; keeping what it holds"), *GetNameSafe(GetOwner()));
         }
     }
-    Loadout->RecordWeaponInHand(); // a member with nothing recorded yet starts from what this pawn holds
-    Inventory->WriteWornGear();    // D-221 (B-506): stamped now, so this pawn's gear is the record's from here on
+    Loadout->RecordWeaponInHand();
+    Inventory->WriteWornGear();  // D-221
     UE_LOG(LogWoR, Log, TEXT("[CharacterData] %s stamped as party member %s"), *GetNameSafe(GetOwner()), *MemberId.ToString());
 }
 
@@ -115,14 +113,13 @@ UTrialRunSubsystem *UCharacterDataComponent::FindRunLevelStore(FName &OutKey) co
     {
         return nullptr;
     }
-    // Outside a run (the hub, a debug fight) levels stay on the component only; EnterTrial would wipe them anyway.
     // TODO: co-op (D-103): a client has no run state here, so its seed leaves out the run's levels.
     UTrialRunSubsystem *Run = GI->GetSubsystem<UTrialRunSubsystem>();
     if (!Run || !Run->IsRunActive())
     {
         return nullptr;
     }
-    OutKey = UPoolSubsystem::GetCharacterKey(this); // B-360b: a copy's own key
+    OutKey = UPoolSubsystem::GetCharacterKey(this);
     return Run;
 }
 
@@ -130,12 +127,8 @@ void UCharacterDataComponent::BeginPlay()
 {
     Super::BeginPlay();
 
-    // Initialize HP/EP from CharacterData
     if (CharacterData)
     {
-        // Auto-initialize Inventory and Loadout BEFORE computing HP/EP so the
-        // crystal-aware pillar reads in GetEvolutionModifiedBody/Spirit can see
-        // the slotted primary evolution crystal.
         AActor *Owner = GetOwner();
         if (Owner)
         {
@@ -144,11 +137,11 @@ void UCharacterDataComponent::BeginPlay()
 
             if (Inventory)
             {
-                // B-503s2 (D-218): read before the draw, which may announce the rebuilt loadout's own weapon.
+                // D-218
                 const FPartyMember *Recorded = PartyMemberId.IsValid() ? FindCarriedPartyMember() : nullptr;
                 const FGuid WeaponInHand = Recorded ? Recorded->ActiveWeaponId : FGuid();
                 Inventory->InitializeFromCharacterData(CharacterData);
-                // B-091 (D-020): a party member's gear is the party's shared armoury.
+                // D-020
                 Inventory->DrawSharedGear();
                 if (!Inventory->WoreRecordAtDraw() && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex) &&
                     PutWeaponInHand(Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex], WeaponInHand))
@@ -159,7 +152,6 @@ void UCharacterDataComponent::BeginPlay()
             if (Loadout && Inventory)
             {
                 Loadout->InitializeFromCharacterData(CharacterData, Inventory);
-                // B-115: the crystal state the last fight of the run left, before the pools read it.
                 if (const FPartyMember *Carried = FindCarriedPartyMember())
                 {
                     Loadout->ApplyCarriedGear(Carried->CarriedGear);
@@ -167,28 +159,16 @@ void UCharacterDataComponent::BeginPlay()
             }
         }
 
-        // Seed the runtime world-stat layer from the asset baseline + head-start (§7), plus the levels this
-        // party member earned this run (B-223: the trial run keeps them across level travel).
         SeedWorldStats();
 
-        // B-131: the pools are the server's; a client receives them by replication and must not
-        // overwrite them from its own (local) party carry and loadout.
         // TODO: B-230 - the inventory / loadout init above still runs on a client from local data.
         const bool bSeedsPools = HasServerAuthority();
 
-        // HP/EP init — crystal-aware path with equipment bonus folded in.
-        // Formula lives in RecomputeMaxPools so equipment-swap code can re-run
-        // it without duplicating the math.
         if (bSeedsPools)
         {
             RecomputeMaxPools();
         }
 
-        // Trial carry-over: a rostered party member re-spawning into a battle
-        // resumes the HP/EP it left the last one with, rather than arriving
-        // topped up. Enemies are never rostered, so GetMemberSlotOf returns
-        // INDEX_NONE and they fall through to the max path — no origin check.
-        // B-360b: by the member id the battle stamped, so a copy reads its own slot.
         constexpr int32 MIN_POOL_VALUE = 0;
         bool bAppliedCarriedVitals = false;
 
@@ -201,8 +181,6 @@ void UCharacterDataComponent::BeginPlay()
                 int32 CarriedEP = 0;
                 if (SlotIndex != INDEX_NONE && PartySession->GetMemberVitals(SlotIndex, CarriedHP, CarriedEP))
                 {
-                    // Clamp on read: a carry banked before an equipment or level
-                    // change can exceed a max that has since moved.
                     CurrentHP = FMath::Clamp(CarriedHP, MIN_POOL_VALUE, MaxHP);
                     CurrentEP = FMath::Clamp(CarriedEP, MIN_POOL_VALUE, MaxEP);
                     bAppliedCarriedVitals = true;
@@ -216,52 +194,33 @@ void UCharacterDataComponent::BeginPlay()
             CurrentEP = MaxEP;
         }
 
-        // Character-created ("born") BD: seed the runtime flag and zero EP so
-        // they start in BD runtime state without needing a transform event.
-        // bBrokenDarknessInnate is the init seed only — thereafter the runtime
-        // flag (read via IsBrokenDarkness()) is authoritative. The flag stays
-        // true at rest, so the EP gates (ServerGainEnergy/ServerSetEP) keep
-        // treating a born-BD as BD.
-        // B-348c (Q-348b, Crown 2026-11-08): a party member that broke earlier stays in Broken Darkness (its record,
-        // saved) until reverted; it seeds exactly as a born-BD does.
-        const FPartyMember *CarriedMember = FindCarriedPartyMember(); // the same by-data fallback as the carried vitals; only a stamped pawn writes
+        // Q-348b
+        const FPartyMember *CarriedMember = FindCarriedPartyMember();
         if (HasServerAuthority() && CharacterData &&
             (CharacterData->bBrokenDarknessInnate || (CarriedMember && CarriedMember->bBrokenDarkness)))
         {
             bIsBrokenDarkness = true;
 
-            // The flag seed is identity and always runs. The EP zeroing is a
-            // SEED, so it must not overwrite a real carry — a born-BD that
-            // banked EP mid-trial would otherwise be silently reset to 0 on
-            // every battle entry. A carried 0 still reads 0 via the carry path.
             if (!bAppliedCarriedVitals)
             {
                 CurrentEP = 0;
             }
         }
 
-        // Born-BD hand-off. MUST come after the flag above — that is the first
-        // moment IsBrokenDarkness() is meaningful, and the manager's flip reads it.
-        // This lives here rather than in UBrokenDarknessManager::BeginPlay because
-        // that would depend on component BeginPlay order: native components run
-        // before SCS ones, so promoting either component silently reorders them.
-        // The failure was invisible (no error, born-BD characters only) — an
-        // explicit call at the known-good moment removes the ordering dependency.
         if (Owner)
         {
             if (UBrokenDarknessManager *BDManager = Owner->FindComponentByClass<UBrokenDarknessManager>())
             {
                 BDManager->InitializeBornBrokenDarkness();
-                // B-115 (Q-115): after the base-Darkness seed and the EP carry above.
+                // Q-115
                 if (const FPartyMember *Carried = FindCarriedPartyMember())
                 {
                     BDManager->ApplyCarriedAbsorption(Carried->CarriedAbsorption);
-                    BDManager->ApplyCarriedStrain(Carried->RunStrain); // B-348c: strain builds across the run
+                    BDManager->ApplyCarriedStrain(Carried->RunStrain);
                 }
             }
 
-            // B-159 (D-081): loaded loadouts drop their invalid parts now, not at the next fight.
-            // Only here are the world stats (spell discount) and the BD flag the rules read seeded.
+            // D-081
             // TODO: server-only once loadouts replicate for co-op (D-065).
             if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
             {
@@ -270,10 +229,6 @@ void UCharacterDataComponent::BeginPlay()
         }
     }
 
-    // Subscribe to pool-affecting effect changes so MaxHP/MaxEP recompute when a transient
-    // MaxHP/MaxEnergy buff/debuff applies or expires (Max is a stored field — it won't
-    // update otherwise). Gated to this owner + pool types in the handler. Mirrors how BD
-    // binds OnEPChanged; unbound in EndPlay.
     if (USkillEffectManager *SEM = GetSkillEffectManager())
     {
         SEM->OnEffectApplied.AddDynamic(this, &UCharacterDataComponent::HandlePoolEffectChanged);
@@ -293,8 +248,6 @@ void UCharacterDataComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 namespace
 {
-    // The transient pool effect types — a change to any of these on this actor means the
-    // stored MaxHP/MaxEP must be recomputed. Everything else is ignored (no recompute).
     bool IsPoolEffect(ESkillEffectType Type)
     {
         return Type == ESkillEffectType::MaxHPBuff || Type == ESkillEffectType::MaxHPDebuff ||
@@ -304,11 +257,7 @@ namespace
 
 void UCharacterDataComponent::HandlePoolEffectChanged(AActor *Target, const FActiveSkillEffect &Effect)
 {
-    // Only recompute for THIS owner and only for pool-affecting effects — unrelated
-    // effects (the vast majority) must not trigger a pool recompute. RecomputeMaxPools
-    // writes only Max; CurrentHP/EP are untouched (overcap on a debuff/expiry, no heal
-    // on a buff) — consistent with P0/P1 and the overcap-not-clamp design.
-    if (Target == GetOwner() && IsPoolEffect(Effect.EffectType) && HasServerAuthority()) // B-131: replicated to clients
+    if (Target == GetOwner() && IsPoolEffect(Effect.EffectType) && HasServerAuthority())
     {
         RecomputeMaxPools();
     }
@@ -322,17 +271,16 @@ void UCharacterDataComponent::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(UCharacterDataComponent, CurrentEP);
     DOREPLIFETIME(UCharacterDataComponent, MaxHP);
     DOREPLIFETIME(UCharacterDataComponent, MaxEP);
-    DOREPLIFETIME(UCharacterDataComponent, CurrentActions); // B-170a: co-op clients read the bank as they read EP
-    DOREPLIFETIME(UCharacterDataComponent, SkillsUsedThisTurn); // Q-170j: the HUD's "Skills 2/3"
-    // B-645 (D-282): the Act tab's "Utility n/2" and the Action Stone countdown.
+    DOREPLIFETIME(UCharacterDataComponent, CurrentActions);
+    DOREPLIFETIME(UCharacterDataComponent, SkillsUsedThisTurn);  // Q-170j
+    // D-282
     DOREPLIFETIME(UCharacterDataComponent, UtilityUsedThisTurn);
     DOREPLIFETIME(UCharacterDataComponent, bDefendedThisTurn);
     DOREPLIFETIME(UCharacterDataComponent, bMovedThisTurn);
     DOREPLIFETIME(UCharacterDataComponent, ActionStoneTurnsCounted);
     DOREPLIFETIME(UCharacterDataComponent, SecondWindTurnsLeft);
-    // B-131: the server picks the template when it spawns the pawn; a client needs it for names and panels.
-    DOREPLIFETIME(UCharacterDataComponent, CharacterData); // also a template set after spawn (recruit, swap)
-    DOREPLIFETIME(UCharacterDataComponent, PartyMemberId); // B-360b: a client tells two copies apart by it
+    DOREPLIFETIME(UCharacterDataComponent, CharacterData);
+    DOREPLIFETIME(UCharacterDataComponent, PartyMemberId);
     DOREPLIFETIME(UCharacterDataComponent, bIsAlive);
     DOREPLIFETIME(UCharacterDataComponent, bIsBrokenDarkness);
 }
@@ -360,10 +308,6 @@ void UCharacterDataComponent::InitializeFromTemplate()
            MaxEP);
 }
 
-// ========================================
-// WORLD STATS (runtime layer — §7)
-// ========================================
-
 int32 *UCharacterDataComponent::LiveFieldFor(EWorldPillar Pillar)
 {
     switch (Pillar)
@@ -388,14 +332,10 @@ int32 UCharacterDataComponent::GetWorldStat(EWorldPillar Pillar) const
 
 void UCharacterDataComponent::SeedWorldStats()
 {
-    // Live = asset baseline + head-start, per pillar (clamped). Asset null → baseline 0.
     const int32 BaseMind   = CharacterData ? CharacterData->WorldMindLevel   : 0;
     const int32 BaseBody   = CharacterData ? CharacterData->WorldBodyLevel   : 0;
     const int32 BaseSpirit = CharacterData ? CharacterData->WorldSpiritLevel : 0;
 
-    // B-348b: a rostered member's head-start lives on its party record (saved); the component keeps a copy. Only a
-    // pawn stamped with its member id reads it, as only one writes it (desktop review): an enemy sharing a member's
-    // asset doesn't inherit it, and an unstamped pawn keeps its own allocation.
     const FPartyMember *Member = PartyMemberId.IsValid() ? FindCarriedPartyMember() : nullptr;
     if (Member)
     {
@@ -404,14 +344,13 @@ void UCharacterDataComponent::SeedWorldStats()
         HeadStartSpirit = Member->HeadStartSpirit;
     }
 
-    // B-223: plus what this party member earned or bought this run (kept by the run across level travel).
     FName RunKey;
     const UTrialRunSubsystem *Run = FindRunLevelStore(RunKey);
     const int32 RunMind   = Run ? Run->GetRunEarnedLevels(RunKey, EWorldPillar::Mind)   : 0;
     const int32 RunBody   = Run ? Run->GetRunEarnedLevels(RunKey, EWorldPillar::Body)   : 0;
     const int32 RunSpirit = Run ? Run->GetRunEarnedLevels(RunKey, EWorldPillar::Spirit) : 0;
 
-    // B-555 (D-237): outside a run (the hub) the member's kept levels from its last run count; a trial starts without them.
+    // D-237
     const bool bKept = Member && !Run;
     const int32 KeptMind   = bKept ? Member->KeptMind   : 0;
     const int32 KeptBody   = bKept ? Member->KeptBody   : 0;
@@ -437,8 +376,8 @@ void UCharacterDataComponent::ResetRunWorldStats()
     {
         Run->ForgetRunLevels(RunKey);
     }
-    SeedWorldStats();           // Live = asset + head-start (wipes this run's earned/bought)
-    WorldStatPurchaseCount = 0; // reset the escalating vendor ramp
+    SeedWorldStats();
+    WorldStatPurchaseCount = 0;
 }
 
 bool UCharacterDataComponent::AddEarnedWorldStat(EWorldPillar Pillar, int32 N)
@@ -450,14 +389,14 @@ bool UCharacterDataComponent::AddEarnedWorldStat(EWorldPillar Pillar, int32 N)
     int32 *Live = LiveFieldFor(Pillar);
     if (!Live || *Live >= WorldStatConstants::LIVE_MAX)
     {
-        return false; // already at cap (or bad pillar) — nothing granted
+        return false;
     }
     const int32 Granted = FMath::Min(*Live + N, WorldStatConstants::LIVE_MAX) - *Live;
     *Live += Granted;
     FName RunKey;
     if (UTrialRunSubsystem *Run = FindRunLevelStore(RunKey))
     {
-        Run->AddRunEarnedLevels(RunKey, Pillar, Granted); // B-223: kept for the next level's seed
+        Run->AddRunEarnedLevels(RunKey, Pillar, Granted);
     }
     return true;
 }
@@ -470,13 +409,11 @@ bool UCharacterDataComponent::SetHeadStartAllocation(int32 M, int32 B, int32 S)
     }
     if (M + B + S > WorldStatConstants::HEAD_START_BUDGET)
     {
-        return false; // over budget — reject the whole allocation
+        return false;
     }
     HeadStartMind = M;
     HeadStartBody = B;
     HeadStartSpirit = S;
-    // B-348b: a rostered member keeps it on its party record, which the save writes. Only a pawn stamped with its
-    // member id writes back: an enemy that merely shares a member's character asset must not overwrite the record.
     const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     UPartySessionSubsystem *PartySession = GI && PartyMemberId.IsValid() ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
     if (PartySession)
@@ -487,7 +424,7 @@ bool UCharacterDataComponent::SetHeadStartAllocation(int32 M, int32 B, int32 S)
             PartySession->SetMemberHeadStart(Slot, M, B, S);
         }
     }
-    SeedWorldStats(); // new floor → re-seed live (NOTE: wipes earned this run — see header flag)
+    SeedWorldStats();
     return true;
 }
 
@@ -497,7 +434,7 @@ void UCharacterDataComponent::IncrementPurchaseCount()
     FName RunKey;
     if (UTrialRunSubsystem *Run = FindRunLevelStore(RunKey))
     {
-        Run->AddRunLevelPurchase(RunKey); // B-223: the vendor's rising price lasts the run
+        Run->AddRunLevelPurchase(RunKey);
     }
 }
 
@@ -507,9 +444,6 @@ void UCharacterDataComponent::ResetToMax()
     {
         CurrentHP = MaxHP;
 
-        // Broken Darkness gains energy only through absorption (no passive
-        // regen), so resetting to MaxEP would violate the design rule. Reset
-        // to 0 — a BD must absorb before it can cast.
         CurrentEP = IsBrokenDarkness() ? 0 : MaxEP;
 
         bIsAlive = true;
@@ -562,16 +496,9 @@ void UCharacterDataComponent::ServerGainEnergy(int32 Amount)
     if (!HasServerAuthority() || Amount <= 0)
         return;
 
-    // BD characters do not gain passive-regen EP — their energy is event-driven
-    // (parry/block absorption). The absorption gain path is
-    // ServerGainBrokenDarknessEnergy, which deliberately bypasses this early-out.
     if (bIsBrokenDarkness)
         return;
 
-    // Resonators only accumulate EP when they have a usable EP-spend target.
-    // That's either an active weapon (weapon attacks cost EP) or an Evolution
-    // primary (Evolution spells cost EP per locked design). Without either,
-    // EP gain is suppressed — the pool exists but is dormant.
     if (CharacterData &&
         CharacterData->CharacterClass == ECharacterClass::Resonator &&
         !HasUsableEPTarget())
@@ -588,15 +515,9 @@ void UCharacterDataComponent::ServerSetEP(int32 NewEP)
     if (!HasServerAuthority())
         return;
 
-    // BD characters: this generic setter only allows clearing to 0. BD energy
-    // is mutated through ServerSpendEnergy (cast/drain) and
-    // ServerGainBrokenDarknessEnergy (absorption, overload-aware).
     if (bIsBrokenDarkness && NewEP > 0)
         return;
 
-    // Resonators without a usable EP-spend target: only allow setting to 0.
-    // Symmetric to ServerGainEnergy — pool is dormant until armed or
-    // Evolution-primary.
     if (CharacterData &&
         CharacterData->CharacterClass == ECharacterClass::Resonator &&
         !HasUsableEPTarget() &&
@@ -614,9 +535,6 @@ void UCharacterDataComponent::ServerGainBrokenDarknessEnergy(int32 Amount, int32
     if (!HasServerAuthority() || Amount <= 0)
         return;
 
-    // BD absorption — bypasses the ServerGainEnergy BD early-out and permits
-    // CurrentEP to exceed MaxEP up to AbsoluteMax (MaxEP + OverloadCapacity,
-    // supplied by BrokenDarknessManager) so the overload mechanic still fires.
     CurrentEP = FMath::Min(CurrentEP + Amount, AbsoluteMax);
     OnEPChanged.Broadcast(CurrentEP, MaxEP);
 }
@@ -625,7 +543,6 @@ void UCharacterDataComponent::CheckDeath()
 {
     if (CurrentHP <= 0 && bIsAlive && bCannotFall)
     {
-        // B-611: a practice fighter's HP refills; the hit's damage number already showed in full.
         CurrentHP = MaxHP;
         OnHPChanged.Broadcast(CurrentHP, MaxHP);
         UE_LOG(LogTemp, Log, TEXT("[CharacterDataComponent] %s reached 0 HP in a practice fight: refilled to %d (B-611)"),
@@ -634,44 +551,25 @@ void UCharacterDataComponent::CheckDeath()
     }
     if (CurrentHP <= 0 && bIsAlive)
     {
-        // Last Stand intercept — when the actor holds a LastStand skill-effect, PRE-EMPT death:
-        // restore HP and skip the death broadcast (death DENIAL, not resurrection). The pre-empt is
-        // unchanged — bIsAlive stays true, no OnDied, no ServerResurrect (that primitive is for
-        // already-DEAD targets; a Last Stand bearer never dies, so HP is written directly here).
-        // HealBlock stays bypassed by construction: this writes CurrentHP directly, never routing
-        // through ApplyEffect / HealthRestore, so the HealBlock gate can't touch it.
         if (USkillEffectManager *SEM = GetSkillEffectManager())
         {
             if (AActor *Owner = GetOwner())
             {
-                // D-253: Sapphire's death-save is raised by the Healing Boost held now and then takes the
-                // holder's buffs and debuffs, as a death does. Asked before the charge is consumed (the
-                // ward may be removed by it). Every other Last Stand is unchanged.
+                // D-253
                 const bool bSaveTakesEffects = SEM->DoesNextLastStandTakeEffects(Owner);
                 const float SaveBoostPercent = bSaveTakesEffects ? SEM->GetTotalStatModifier(Owner, ESkillEffectType::HealingReceivedBuff) : 0.0f;
 
-                // Charge-aware: consume ONE charge on the matched LastStand effect (multi-life). The
-                // returned value is the restore HP as a PERCENT of MaxHP; a negative sentinel means
-                // no LastStand effect is present.
                 const float LastStandPercent = SEM->ConsumeLastStandCharge(Owner);
                 if (LastStandPercent >= 0.0f)
                 {
-                    // Value-driven HP: EffectValue is a percent (60 → 60% MaxHP). FALLBACK: a 0
-                    // (unset/legacy) value reverts to the 30% constant so value-0 never means
-                    // "survive at 0 HP" and old behaviour is preserved.
                     const float HPFraction = (LastStandPercent > 0.0f)
                                                  ? (LastStandPercent / 100.0f)
                                                  : ItemConstants::REVIVE_HP_PERCENT;
-                    // Every other Last Stand: exactly as before B-580 (no boost, no cap at max HP, nothing cleared).
                     CurrentHP = FMath::Max(1, FMath::RoundToInt(MaxHP * HPFraction));
                     if (bSaveTakesEffects)
                     {
-                        // Sapphire's: the HP is written first, so the character is alive and above 0 before
-                        // anything reacts to its effects going.
                         CurrentHP = GetBoostedRevivalHP(HPFraction, SaveBoostPercent);
                         SEM->RemoveEffectsOnDeath(Owner);
-                        // Again, now that its buffs are gone: losing a MaxHP buff changes MaxHP, and the saved HP
-                        // is a share of what the character has without them.
                         CurrentHP = GetBoostedRevivalHP(HPFraction, SaveBoostPercent);
                     }
                     OnHPChanged.Broadcast(CurrentHP, MaxHP);
@@ -682,9 +580,7 @@ void UCharacterDataComponent::CheckDeath()
             }
         }
 
-        // D-253: death takes buffs and debuffs. The Healing Boost held at this moment is kept as one number for a
-        // later Sapphire revive (per-fight state on the fighter, D-064), then the effects go, before anyone hears
-        // of the death (a card redraws from what is left).
+        // D-253, D-064
         USkillEffectManager *Effects = GetSkillEffectManager();
         AActor *Fallen = GetOwner();
         HealingBoostAtDeath = (Effects && Fallen) ? Effects->GetTotalStatModifier(Fallen, ESkillEffectType::HealingReceivedBuff) : 0.0f;
@@ -714,7 +610,7 @@ void UCharacterDataComponent::ServerResurrect(int32 HPToRestore)
         return;
 
     bIsAlive = true;
-    HealingBoostAtDeath = 0.0f; // used for this revival's number, or not at all: it is not a buff the revived keep
+    HealingBoostAtDeath = 0.0f;
     CurrentHP = FMath::Clamp(HPToRestore, 1, MaxHP);
     OnResurrected.Broadcast(GetOwner());
     OnHPChanged.Broadcast(CurrentHP, MaxHP);
@@ -748,25 +644,13 @@ void UCharacterDataComponent::OnRep_bIsAlive()
         OnDied.Broadcast(GetOwner());
 }
 
-// ========================================
-// BROKEN DARKNESS STATE
-// ========================================
-
 bool UCharacterDataComponent::IsBrokenDarkness() const
 {
-    // Direct model: the runtime flag IS the truth. No innate-element fallback —
-    // a reverted born-BD (arc 2 flip-off) must read false, and the flag is the
-    // sole authority. A born-BD is seeded true at init (the auto-flip reads
-    // bBrokenDarknessInnate once); born-nature is queried separately via
-    // UCharacterData::bBrokenDarknessInnate when needed.
     return bIsBrokenDarkness;
 }
 
 ESpellElement UCharacterDataComponent::GetDisplayElement() const
 {
-    // Underlying display element. A BD reads as Darkness here (its innate element);
-    // BD identity for tint/labels is surfaced separately via IsBrokenDarkness(), not
-    // by emitting a distinct enum value (the BrokenDarkness value is being deleted).
     return CharacterData ? CharacterData->GetElement() : ESpellElement::Generic;
 }
 
@@ -780,28 +664,19 @@ void UCharacterDataComponent::ServerSetBrokenDarkness(bool bNewState)
 
     bIsBrokenDarkness = bNewState;
 
-    // Energy carries over on transition to BD — whatever CurrentEP the
-    // character held becomes their starting absorption buffer. Re-broadcast
-    // OnEPChanged (value unchanged) so the panel relabels the bar EP -> Absorb.
     if (bIsBrokenDarkness)
     {
         OnEPChanged.Broadcast(CurrentEP, MaxEP);
     }
     else
     {
-        // BD->Darkness revert: reset EP to normal max (asymmetric vs carryover-on-activate).
-        // Direct field set — bypasses the ServerSetEP BD guard (bIsBrokenDarkness is already
-        // false here, set above), so the guard does not block the write.
         CurrentEP = MaxEP;
-        OnEPChanged.Broadcast(CurrentEP, MaxEP);   // relabels bar Absorb -> EP
+        OnEPChanged.Broadcast(CurrentEP, MaxEP);
     }
 }
 
 void UCharacterDataComponent::OnRep_bIsBrokenDarkness()
 {
-    // Client-side: when the flag flips, re-broadcast so the panel relabels the
-    // energy bar (EP -> Absorb). CurrentEP carries over and replicates
-    // independently — no state mutation here.
     if (bIsBrokenDarkness)
     {
         OnEPChanged.Broadcast(CurrentEP, MaxEP);
@@ -853,30 +728,10 @@ bool UCharacterDataComponent::HasUsableEPTarget() const
     return false;
 }
 
-// ==================== CRYSTAL-AWARE PILLAR VALUES ====================
-
 namespace
 {
-    /** Shared body for the three GetEvolutionModifiedX helpers. Layers THREE
-     *  pillar-modifier sources, each multiplicative, on top of the supplied base value:
-     *   1. Crystal — primary slot's evolution crystal pillar percent, read from its
-     *      BaseStatBonus.Bonus{Mind,Body,Spirit}ModifierPercent.
-     *   2. Equipment — active loadout's BonusMindModifierPercent /
-     *      BonusBodyModifierPercent / BonusSpiritModifierPercent, applied
-     *      multiplicatively after the crystal layer.
-     *   3. Transient — pillar-wide skill-effect buff/debuff (MindBuff/MindDebuff etc.),
-     *      the broad "scale all of this pillar's sub-stats" channel, with a Max(0,…)
-     *      negative floor.
-     *  The composed product of the three factors is then hard-capped to
-     *  [STAT_MODIFIER_MIN, STAT_MODIFIER_MAX] = [0, 2] (the [-100%,+100%] normalization
-     *  model) before applying to the base. Every layer is independently optional; each
-     *  collapses to ×1.0 when absent, so a character with none is byte-identical to the
-     *  raw base value (the cap is inert below 2.0). */
     using ECrystalPillar = EWorldPillar;
 
-    /** The three layers as FWoRStatLayers (B-042t), so the getter and the GAS pillar sources build one
-     *  number: StoneFactor = the crystal layer, GearFactor = the equipment layer, TransientFactor = the
-     *  floored pillar buff, over the world base. */
     FWoRStatLayers BuildPillarLayers(AActor *Owner, float BaseValue, ECrystalPillar Pillar)
     {
         FWoRStatLayers Layers = FWoRStatLayers::ForPillar(BaseValue);
@@ -890,17 +745,7 @@ namespace
             return Layers;
         }
 
-        // Crystal layer — read pillar percent directly from the evolution's BaseStatBonus (the canonical authoring
-        // surface) plus its per-instance roll.
-        // Compose the MODIFIER (product of the layer factors) separately from BaseValue, so
-        // the [STAT_MODIFIER_MIN, STAT_MODIFIER_MAX] cap below applies to the modifier alone —
-        // the per-character base (the source of build uniqueness) is never clamped.
-        // U3c: pillar percent = asset Base (authored, stays) + the slotted
-        // attachment's Generated (the per-instance roll) — rolled pillars are
-        // PERMANENT (always-on), inheriting Base pillars' permanence per the
-        // locked option-(a) split. All-zero Generated falls back to Base only.
-        // B-357c (D-147): through the one resolve path; only an evolution on the character's own slot gives its pillar
-        // modifiers (a weapon's or adapter's gives only its passive skills, so it adds nothing here).
+        // D-147
         float CrystalPercent = 0.0f;
         for (const FAttachedEvolution &Evolution : Loadout->GatherAttachedEvolutions())
         {
@@ -919,7 +764,6 @@ namespace
         }
         Layers.StoneFactor = 1.0f + CrystalPercent / CombatConstants::STAT_PERCENT_DIVISOR;
 
-        // Equipment layer — multiplicative percent on top of the crystal layer.
         const FEquipmentStatBonus Bonus = Loadout->GetActiveStatBonus(Owner);
         float EquipmentPercent = 0.0f;
         switch (Pillar)
@@ -930,15 +774,6 @@ namespace
         }
         Layers.GearFactor = 1.0f + EquipmentPercent / CombatConstants::STAT_PERCENT_DIVISOR;
 
-        // Transient layer — pillar-wide buff/debuff (MindBuff/BodyBuff/SpiritBuff and their
-        // Debuffs): the broad "scale ALL of this pillar's sub-stats" skill-effect channel.
-        // Distinct effect types from the stat-specific transients (SpellDamageBuff etc.),
-        // which scale the derived OUTPUT — these scale the pillar INPUT, so both apply with
-        // no double-count. Multiplicative ×(1+(buff−debuff)/100), matching the crystal +
-        // equipment layers and GetTransientSpellDamageFactor's source pattern. The Max(0,…)
-        // floor prevents a ≥100% debuff inverting THIS layer; the composed-product cap below
-        // bounds the COMBINED modifier. Collapses to ×1.0 when no pillar buff/debuff is
-        // active, so a bare character stays byte-identical.
         if (UWorld *World = Owner->GetWorld())
         {
             if (UGameInstance *GI = World->GetGameInstance())
@@ -965,10 +800,6 @@ namespace
 
     float ApplyEvolutionPillarModifier(AActor *Owner, float BaseValue, ECrystalPillar Pillar)
     {
-        // [-100%, +100%] normalization: the COMPOSED modifier (crystal x equipment x transient) is
-        // hard-capped to [0, 2], additional to the transient's own Max(0,...) floor; a <= -100% crystal
-        // or equipment percent would otherwise make it negative. Inert below 2.0, so a bare or
-        // normally geared character is byte-identical. The base is never clamped.
         const FWoRStatLayers Layers = BuildPillarLayers(Owner, BaseValue, Pillar);
         const float Modifier = FMath::Clamp(Layers.StoneFactor * Layers.GearFactor * Layers.TransientFactor,
                                             CombatConstants::STAT_MODIFIER_MIN, CombatConstants::STAT_MODIFIER_MAX);
@@ -982,15 +813,12 @@ float UCharacterDataComponent::GetEvolutionModifiedMind() const
     {
         return 0.0f;
     }
-    // §7 C2: world base from the LIVE level (asset + head-start + earned), not the asset's authored level.
     float OnGAS = 0.0f;
-    // B-364: the run's over-cap points scale the composed pillar (both paths). TODO: GAS (wor.Effects.UseGAS 1): the scale
-    // isn't a pillar layer (BuildPillarLayers), so GAS-derived sub-stats read the unscaled pillar; make it a layer then
-    // (desktop review; the same for Body and Spirit).
+    // TODO: GAS (wor.Effects.UseGAS 1): the scale isn't a pillar layer (BuildPillarLayers), so GAS-derived sub-stats read the unscaled pillar; make it a layer then (desktop review; the same for Body and Spirit).
     const float OverCapScale = OverCapRules::ScaleFor(GetOverCapPoints(EWorldPillar::Mind));
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetMindAttribute(), OnGAS))
     {
-        return OnGAS * OverCapScale; // B-042yb: GAS's value at UseGAS 1
+        return OnGAS * OverCapScale;
     }
     return ApplyEvolutionPillarModifier(GetOwner(), CharacterData->GetEffectiveMindForLevel(GetWorldMind()), ECrystalPillar::Mind) * OverCapScale;
 }
@@ -1002,11 +830,10 @@ float UCharacterDataComponent::GetEvolutionModifiedBody() const
         return 0.0f;
     }
     float OnGAS = 0.0f;
-    // B-364: the run's over-cap points scale the composed pillar (both paths).
     const float OverCapScale = OverCapRules::ScaleFor(GetOverCapPoints(EWorldPillar::Body));
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetBodyAttribute(), OnGAS))
     {
-        return OnGAS * OverCapScale; // B-042yb: GAS's value at UseGAS 1
+        return OnGAS * OverCapScale;
     }
     return ApplyEvolutionPillarModifier(GetOwner(), CharacterData->GetEffectiveBodyForLevel(GetWorldBody()), ECrystalPillar::Body) * OverCapScale;
 }
@@ -1018,11 +845,10 @@ float UCharacterDataComponent::GetEvolutionModifiedSpirit() const
         return 0.0f;
     }
     float OnGAS = 0.0f;
-    // B-364: the run's over-cap points scale the composed pillar (both paths).
     const float OverCapScale = OverCapRules::ScaleFor(GetOverCapPoints(EWorldPillar::Spirit));
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetSpiritAttribute(), OnGAS))
     {
-        return OnGAS * OverCapScale; // B-042yb: GAS's value at UseGAS 1
+        return OnGAS * OverCapScale;
     }
     return ApplyEvolutionPillarModifier(GetOwner(), CharacterData->GetEffectiveSpiritForLevel(GetWorldSpirit()), ECrystalPillar::Spirit) * OverCapScale;
 }
@@ -1046,7 +872,6 @@ bool UCharacterDataComponent::GetPillarLayers(EWorldPillar Pillar, FWoRStatLayer
 
 void UCharacterDataComponent::RecomputeMaxPools()
 {
-    // B-131: the max pools are the server's; every caller (gear swaps, crystals, boss phases) is covered here.
     if (!HasServerAuthority() || !CharacterData)
     {
         return;
@@ -1054,8 +879,6 @@ void UCharacterDataComponent::RecomputeMaxPools()
 
     int32 BonusMaxHP = 0;
     int32 BonusMaxEnergy = 0;
-    // Pool % bonus = attached pool stone (P1) + transient pool buff/debuff (P2b), summed
-    // into one factor (additive in the %, like the StatusMultiplier getter sums buff-debuff).
     float HPPct = 0.0f;
     float EPPct = 0.0f;
     if (AActor *Owner = GetOwner())
@@ -1066,16 +889,10 @@ void UCharacterDataComponent::RecomputeMaxPools()
             BonusMaxHP = Bonus.BonusMaxHP;
             BonusMaxEnergy = Bonus.BonusMaxEnergy;
 
-            // Attached pool stones — a % of the computed max, read from the active weapon
-            // attachment (0 unless the matching stone is attached).
             HPPct = Loadout->GetAttachedStonePercentForType(ECrystalType::MaxHPStone);
             EPPct = Loadout->GetAttachedStonePercentForType(ECrystalType::MaxEPStone);
         }
 
-        // Transient pool buff/debuff (P2b) — skill-effect layer, summed via
-        // GetTotalStatModifier (same SEM idiom as the Luck/Efficiency reads in this file).
-        // Added to the stone % so both stack additively; 0 when none active or SEM
-        // unavailable (byte-neutral vs P1). MaxHP/MaxEnergy Buff raise, Debuff lower.
         if (USkillEffectManager *SEM = GetSkillEffectManager())
         {
             HPPct += SEM->GetTotalStatModifier(Owner, ESkillEffectType::MaxHPBuff) -
@@ -1085,20 +902,11 @@ void UCharacterDataComponent::RecomputeMaxPools()
         }
     }
 
-    // Subtotal (base + pillar points + equipment flat), then the attached pool stone
-    // applies as a final % of the WHOLE max — single RoundToInt on the product (no
-    // double-round). Byte-neutral when no stone (pct 0 -> x1.0; BonusMax* is integer, so
-    // folding it inside the round doesn't change the result).
-    // Intrinsic stat portion (base + pillar points) is clamped to the design cap so max
-    // investment lands exactly on it (HP/EP 1000). Gear — flat BonusMax* + stone/buff % —
-    // stacks OUTSIDE the clamp (gear headroom above the stat cap; cluster 2).
     const float ModifiedBody = GetEvolutionModifiedBody();
     const float HPStatPortion = FMath::Min(
         CombatConstants::MAX_HEALTH_BASE +
             (ModifiedBody * CharacterData->GetTotalMaxHealth() * CombatConstants::MAX_HEALTH_PER_POINT),
         CombatConstants::MAX_HEALTH_CAP);
-    // Gear MaxHP at a real per-point rate (TierPowerScaling §5) — was a flat +1/point.
-    // Stacks OUTSIDE the stat clamp above (gear headroom over the 1000 cap, as before).
     MaxHPLayers.StatPortion = HPStatPortion;
     MaxHPLayers.GearAmount = BonusMaxHP * CombatConstants::GEAR_MAX_HEALTH_PER_POINT;
     MaxHPLayers.PercentFactor = 1.0f + HPPct / CombatConstants::STAT_PERCENT_DIVISOR;
@@ -1109,8 +917,6 @@ void UCharacterDataComponent::RecomputeMaxPools()
         CombatConstants::MAX_ENERGY_BASE +
             (ModifiedSpirit * CharacterData->GetTotalMaxEnergy() * CombatConstants::MAX_ENERGY_PER_POINT),
         CombatConstants::MAX_ENERGY_CAP);
-    // Gear MaxEnergy at a real per-point rate (TierPowerScaling §5) — was a flat +1/point.
-    // Stacks OUTSIDE the stat clamp above (gear headroom over the 1000 cap, as before).
     MaxEPLayers.StatPortion = EPStatPortion;
     MaxEPLayers.GearAmount = BonusMaxEnergy * CombatConstants::GEAR_MAX_ENERGY_PER_POINT;
     MaxEPLayers.PercentFactor = 1.0f + EPPct / CombatConstants::STAT_PERCENT_DIVISOR;
@@ -1144,14 +950,10 @@ float UCharacterDataComponent::GetEquipmentModifiedLuck() const
         return 0.0f;
     }
 
-    // Pattern P (cluster 5e-C1, GetStatLayers) — a NORMALIZED luck value (not raw): the crystal-aware
-    // Spirit × Luck points stat caps ALONE at 1.0 (LUCK_RAW_MAX is the basis), then BonusLuck, the Luck
-    // stone and the net LuckBuff / LuckDebuff multiply it, clamped [0, LUCK_GEAR_CEILING]. Consumers
-    // (GetLuckModifiedChance) scale by their own max bonus and clamp at their own 100%.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetLuckAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yc: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     GetStatLayers(ESubStat::Luck, Layers);
@@ -1160,17 +962,11 @@ float UCharacterDataComponent::GetEquipmentModifiedLuck() const
 
 float UCharacterDataComponent::GetLuckModifiedChance(float BaseChance, float LuckMaxBonus) const
 {
-    // GetEquipmentModifiedLuck now returns the NORMALIZED luck directly (5e-C1: stat caps ALONE at 1.0,
-    // gear/transient multiply past toward LUCK_GEAR_CEILING) — so we do NOT re-normalize here. The gear's
-    // past-1.0 value flows through; each consumer caps the final chance at its own 100% (e.g. crit /
-    // break-skip clamp [0,1]). At maxed stat (norm 1.0): BaseChance + LuckMaxBonus = the listed max;
-    // with gear (norm up to 2.0) the chance pushes past it. Negative (cursed) norm reduces the chance.
     return BaseChance + GetEquipmentModifiedLuck() * LuckMaxBonus;
 }
 
 bool UCharacterDataComponent::RollLuckChance(float BaseChance, float LuckMaxBonus) const
 {
-    // A negative chance (cursed wielder, BaseChance 0) is never < FRand()'s [0,1) — never fires.
     return UBattleRandomSubsystem::FRand(this) < GetLuckModifiedChance(BaseChance, LuckMaxBonus);
 }
 
@@ -1202,11 +998,6 @@ float UCharacterDataComponent::GetEvolutionModifiedCritChance() const
     {
         return CombatConstants::CRIT_CHANCE_BASE;
     }
-    // Cluster 5e-C2: crit chance is now LUCK-driven. base 0.05 + normalized Luck (stat caps ALONE at
-    // 1.0 → +0.45 = 0.50 at maxed Luck stat) × CRIT_CHANCE_LUCK_BONUS; Luck gear pushes the norm past
-    // 1.0 toward the [0,1] ceiling (100%) — capped at the GetCriticalChance final clamp. This does NOT
-    // read the Mind crit substat — that substat (renamed CritDamage in 5e-C3) drives crit DAMAGE via
-    // GetCritDamageMultiplier.
     return GetLuckModifiedChance(CombatConstants::CRIT_CHANCE_BASE, CombatConstants::CRIT_CHANCE_LUCK_BONUS);
 }
 
@@ -1216,9 +1007,7 @@ float UCharacterDataComponent::GetEvolutionModifiedFlatDefense() const
     {
         return 0.0f;
     }
-    // Crystal-aware defense REDUCTION fraction [0, 0.5] (cluster 4: flat-int -> capped %).
-    // GetEvolutionModifiedBody feeds the slotted crystal's Body pillar into the curve.
-    // Name kept for now (BP/.uasset refs); TODO rename to GetEvolutionModifiedDefenseReduction.
+    // TODO rename to GetEvolutionModifiedDefenseReduction.
     const float ModifiedBody = GetEvolutionModifiedBody();
     const int32 TotalPoints = CharacterData->GetTotalDefense();
     return FMath::Min(ModifiedBody * TotalPoints * CombatConstants::DEFENSE_PER_POINT, CombatConstants::UNIVERSAL_STAT_CAP);
@@ -1226,10 +1015,6 @@ float UCharacterDataComponent::GetEvolutionModifiedFlatDefense() const
 
 float UCharacterDataComponent::GetEquipmentSpellDamageTerm() const
 {
-    // L2 — additive equipment contribution. Byte-identical to the inline term in
-    // DamageCalculator Step 1 (Bonus.BonusSpellDamage × SPELL_DAMAGE_PER_POINT).
-    // 0 when the owner has no loadout / no BonusSpellDamage. Sourced exactly like
-    // GetEffectiveEfficiencyMultiplier's equipment read.
     if (AActor *Owner = GetOwner())
     {
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
@@ -1242,10 +1027,6 @@ float UCharacterDataComponent::GetEquipmentSpellDamageTerm() const
 
 float UCharacterDataComponent::GetStoneSpellDamageFactor() const
 {
-    // L3 — fusion-aware attached-stone multiplier (1 + stone%/100). Byte-identical to
-    // DamageCalculator Step 1.25b: GetAttachedStonePercent returns 0 for any non-stone /
-    // non-fusion attachment (and the 1.0 fallbacks cover no-loadout / no-active-weapon),
-    // so the factor collapses to 1.0 exactly as the inline guard's skip did.
     if (AActor *Owner = GetOwner())
     {
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
@@ -1258,10 +1039,6 @@ float UCharacterDataComponent::GetStoneSpellDamageFactor() const
 
 float UCharacterDataComponent::GetTransientSpellDamageFactor() const
 {
-    // L4 — transient buff/debuff multiplier (1 + (SpellDamageBuff − SpellDamageDebuff)/100).
-    // Byte-identical to the spell arm of GetStatusEffectDamageModifier (same SEM reads, same
-    // actor). 1.0 when none active or SEM unavailable. Also carries the Amethyst gamble's
-    // spell-damage arm, since that emits SpellDamageBuff.
     if (AActor *Owner = GetOwner())
     {
         if (USkillEffectManager *SEM = GetSkillEffectManager())
@@ -1274,20 +1051,10 @@ float UCharacterDataComponent::GetTransientSpellDamageFactor() const
 
 float UCharacterDataComponent::GetEffectiveSpellDamage() const
 {
-    // Full layered SpellDamage scalar for non-pipeline consumers (Broken Darkness):
-    //   (L1 innate/evolution capped ALONE + L2 equipment) × L3 stone × L4 transient.
-    // No ActionMods / Grid / defender — those are damage-call-specific and have no
-    // analogue here. DamageCalculator DRY-sources the SAME helpers at its own step order
-    // (Pattern P), so a normal cast stays byte-identical.
-    // Pattern P (cluster 5a): the STAT term is capped ALONE at STAT_MULT_CAP (×1.5 — the stat
-    // ceiling), THEN gear MULTIPLIES it (×(1+EquipTerm)) and stone/transient apply OUTSIDE that
-    // clamp, bounded by the higher STAT_MODIFIER_MAX (×2.0) compose ceiling. Stat saturates at ×1.5;
-    // gear/stone/buff scale it from there toward ×2.0. EquipTerm read as a FRACTION (option ii).
-    // Byte-identical below the caps with no gear.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetSpellDamageAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yb: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     GetStatLayers(ESubStat::SpellDamage, Layers);
@@ -1296,9 +1063,6 @@ float UCharacterDataComponent::GetEffectiveSpellDamage() const
 
 float UCharacterDataComponent::GetEquipmentRawDamageTerm() const
 {
-    // L2 — additive equipment contribution. Byte-identical to the inline term in
-    // DamageCalculator Step 1 (Bonus.BonusRawDamage × RAW_DAMAGE_PER_POINT). 0 when the
-    // owner has no loadout / no BonusRawDamage. Physical mirror of GetEquipmentSpellDamageTerm.
     if (AActor *Owner = GetOwner())
     {
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
@@ -1311,11 +1075,6 @@ float UCharacterDataComponent::GetEquipmentRawDamageTerm() const
 
 float UCharacterDataComponent::GetStoneRawDamageFactor() const
 {
-    // L3 — fusion-aware attached-stone multiplier (1 + stone%/100). Byte-identical to
-    // DamageCalculator Step 1.25: GetAttachedStonePercent returns 0 for any non-stone /
-    // non-fusion attachment (and the 1.0 fallbacks cover no-loadout / no-active-weapon), so
-    // the factor collapses to 1.0 exactly as the inline IsAugmentStone()||IsFusion() skip did.
-    // Physical mirror of GetStoneSpellDamageFactor.
     if (AActor *Owner = GetOwner())
     {
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
@@ -1328,10 +1087,6 @@ float UCharacterDataComponent::GetStoneRawDamageFactor() const
 
 float UCharacterDataComponent::GetTransientRawDamageFactor() const
 {
-    // L4 — transient buff/debuff multiplier (1 + (RawDamageBuff − RawDamageDebuff)/100).
-    // Byte-identical to the physical arm of GetStatusEffectDamageModifier (same SEM reads,
-    // same actor). 1.0 when none active or SEM unavailable. Physical mirror of
-    // GetTransientSpellDamageFactor; also carries the Amethyst gamble's physical-damage arm.
     if (AActor *Owner = GetOwner())
     {
         if (USkillEffectManager *SEM = GetSkillEffectManager())
@@ -1344,15 +1099,10 @@ float UCharacterDataComponent::GetTransientRawDamageFactor() const
 
 float UCharacterDataComponent::GetEffectiveRawDamage() const
 {
-    // Physical mirror of GetEffectiveSpellDamage — Pattern P (cluster 5a): the STAT term is capped
-    // ALONE at STAT_MULT_CAP (×1.5), THEN gear MULTIPLIES it (×(1+EquipTerm)) and stone/transient
-    // apply OUTSIDE that clamp, bounded by the higher STAT_MODIFIER_MAX (×2.0) compose ceiling. No
-    // ActionMods / Grid / defender (damage-call-specific). The pipeline DRY-sources the same helpers
-    // (Step 2.6). EquipTerm read as a FRACTION (option ii). Byte-identical below the caps with no gear.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetRawDamageAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yb: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     GetStatLayers(ESubStat::RawDamage, Layers);
@@ -1365,17 +1115,10 @@ float UCharacterDataComponent::GetEffectiveActionSpeed() const
     {
         return 1.0f;
     }
-    // Pattern P (cluster 5g) — animation/attack-pacing mirror of GetEffectiveRawDamage. The STAT
-    // term (CalculateAnimationSpeed, itself ×1.5-capped) is clamped ALONE at STAT_MULT_CAP, THEN
-    // gear MULTIPLIES it: equipment BonusActionSpeed (additive per-point read as a fraction),
-    // attached ActionSpeedStone, and transient ActionSpeedBuff/Debuff — bounded by the
-    // STAT_MODIFIER_MAX (×2.0) compose ceiling. Returns a pure ×1.0–×2.0 multiplier; the montage
-    // BaseAnimSpeed and per-action ActionMods stay at the ActionExecutor call site. ×1.0 at zero
-    // gear (the old additive path's zero-point), so byte-identical with no speed gear.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetActionSpeedAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yb: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     GetStatLayers(ESubStat::ActionSpeed, Layers);
@@ -1388,14 +1131,10 @@ float UCharacterDataComponent::GetEffectiveSpellSpeed() const
     {
         return 1.0f;
     }
-    // Pattern P (cluster 5g) — Mind/cast mirror of GetEffectiveActionSpeed. Stat (CalculateSpellSpeed,
-    // ×1.5-capped) clamped ALONE, THEN BonusSpellSpeed (fraction) × attached SpellSpeedStone ×
-    // transient SpellSpeedBuff/Debuff, bounded by STAT_MODIFIER_MAX (×2.0). Pure multiplier; the
-    // montage BaseAnimSpeed and per-action ActionMods stay at the call site. ×1.0 at zero gear.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetSpellSpeedAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yb: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     GetStatLayers(ESubStat::SpellSpeed, Layers);
@@ -1404,8 +1143,6 @@ float UCharacterDataComponent::GetEffectiveSpellSpeed() const
 
 bool UCharacterDataComponent::GetStatLayers(ESubStat Stat, FWoRStatLayers &OutLayers) const
 {
-    // Pattern P (clusters 5a, 5g): the stat term capped ALONE at STAT_MULT_CAP (x1.5), then gear,
-    // stone and transient multiply it (FWoRStatLayers::Compose clamps). Gear points read as a fraction.
     OutLayers = FWoRStatLayers::ForStat(Stat);
     AActor *Owner = GetOwner();
     ULoadoutComponent *Loadout = Owner ? Owner->FindComponentByClass<ULoadoutComponent>() : nullptr;
@@ -1421,7 +1158,6 @@ bool UCharacterDataComponent::GetStatLayers(ESubStat Stat, FWoRStatLayers &OutLa
             OutLayers.TransientFactor = 1.0f + SEM->GetNetStatModifier(Owner, Stat) / CombatConstants::STAT_PERCENT_DIVISOR;
         }
     };
-    // StatusMultiplier and Defense floor a 100%+ debuff at x0 (never inverts).
     auto FloorTransient = [&OutLayers]() { OutLayers.TransientFactor = FMath::Max(0.0f, OutLayers.TransientFactor); };
 
     switch (Stat)
@@ -1471,7 +1207,6 @@ bool UCharacterDataComponent::GetStatLayers(ESubStat Stat, FWoRStatLayers &OutLa
         FloorTransient();
         return true;
     case ESubStat::Defense:
-        // A reduction: the stat capped alone at UNIVERSAL_STAT_CAP (0.5), toward DEFENSE_REDUCTION_CEILING.
         if (!CharacterData)
         {
             return false;
@@ -1485,7 +1220,6 @@ bool UCharacterDataComponent::GetStatLayers(ESubStat Stat, FWoRStatLayers &OutLa
         FloorTransient();
         return true;
     case ESubStat::CritDamage:
-        // x1.25 un-invested (B-224); the Mind crit-damage ramp capped alone at CRIT_DAMAGE_STAT_CAP.
         OutLayers.StatBase = CombatConstants::CRIT_DMG_BASE;
         if (CharacterData)
         {
@@ -1500,7 +1234,6 @@ bool UCharacterDataComponent::GetStatLayers(ESubStat Stat, FWoRStatLayers &OutLa
         ReadStoneAndTransient();
         return true;
     case ESubStat::Efficiency:
-        // The cost REDUCTION: crystal-aware Mind x Efficiency points capped ALONE at EFFICIENCY_MAX (0.5).
         if (!CharacterData)
         {
             return false;
@@ -1514,7 +1247,6 @@ bool UCharacterDataComponent::GetStatLayers(ESubStat Stat, FWoRStatLayers &OutLa
         ReadStoneAndTransient();
         return true;
     case ESubStat::Luck:
-        // Normalized: the Spirit-scaled raw luck over LUCK_RAW_MAX, capped ALONE at 1.0.
         if (!CharacterData)
         {
             return false;
@@ -1529,9 +1261,6 @@ bool UCharacterDataComponent::GetStatLayers(ESubStat Stat, FWoRStatLayers &OutLa
         ReadStoneAndTransient();
         return true;
     case ESubStat::Reflex:
-        // The evolution-pillar lift as a ratio over the RAW Body pillar (CalculateReflexWindowBonus uses
-        // raw Body), both from the live world base, so the ratio is pure crystal / gear / buff lift; 1.0
-        // without one. ApplyEvolutionPillarModifier already clamps the pillar modifier to [0, 2].
         if (!CharacterData)
         {
             return false;
@@ -1560,11 +1289,6 @@ float UCharacterDataComponent::SpeedWindowGearFactor(EActionType AttackType) con
     }
     const bool bSpell = (AttackType == EActionType::Spell);
 
-    // Evolution-pillar modifier as a ratio over the RAW pillar (CalculateSpeedWindowPenalty uses the
-    // RAW GetEffectiveBody/Mind, so this ratio is the crystal/equipment-pillar/pillar-buff lift). 1.0
-    // when no pillar gear. ApplyEvolutionPillarModifier already clamps the pillar modifier to [0,2].
-    // RawPillar uses the LIVE world base too (matching ModPillar's GetEvolutionModified* base, §7 C2),
-    // so the ratio cancels the world-stat term cleanly to the pure crystal/equipment/buff lift.
     const float RawPillar = bSpell ? CharacterData->GetEffectiveMindForLevel(GetWorldMind())
                                    : CharacterData->GetEffectiveBodyForLevel(GetWorldBody());
     const float ModPillar = bSpell ? GetEvolutionModifiedMind() : GetEvolutionModifiedBody();
@@ -1575,24 +1299,14 @@ float UCharacterDataComponent::SpeedWindowGearFactor(EActionType AttackType) con
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
         {
             const FEquipmentStatBonus Bonus = Loadout->GetActiveStatBonus(Owner);
-            // Equipment Bonus{Action,Spell}Speed — per-point read as a fraction (option-ii), same as
-            // GetEffectiveActionSpeed/SpellSpeed. ×1 (inert) when absent.
             const float BonusPts = bSpell ? static_cast<float>(Bonus.BonusSpellSpeed) : static_cast<float>(Bonus.BonusActionSpeed);
             const float PerPoint = bSpell ? CombatConstants::SPELL_SPEED_PER_POINT : CombatConstants::ANIMATION_SPEED_PER_POINT;
             Factor *= (1.0f + BonusPts * PerPoint);
 
-            // Attached {Action,Spell}SpeedStone — % multiplier. 0 (×1) unless that stone is attached.
             const ESubStat StoneStat = bSpell ? ESubStat::SpellSpeed : ESubStat::ActionSpeed;
             Factor *= (1.0f + Loadout->GetAttachedStonePercent(StoneStat) / CombatConstants::STAT_PERCENT_DIVISOR);
         }
 
-        // Transient {Action,Spell}SpeedBuff/Debuff — mirrors GetEffectiveActionSpeed's transient layer.
-        // Speed transient stays MULTIPLICATIVE here (unlike the additive transient policy on multiplier stats):
-        // the window is measured in SECONDS, where "+20% speed" must scale the penalty PROPORTIONALLY. An
-        // additive +0.20 would mean +0.20 SECONDS — enormous vs a ~0.5s window. Proportional is the correct
-        // math for a time value, so temporary speed buffs tighten the window in scale. (Permanent speed gear:
-        // also multiplicative, same reason. Multiplier-space stats — damage/status/etc. — use additive
-        // transients; see the transient-additive conversion.)
         if (USkillEffectManager *SEM = GetSkillEffectManager())
         {
             const ESubStat SpeedStat = bSpell ? ESubStat::SpellSpeed : ESubStat::ActionSpeed;
@@ -1610,11 +1324,10 @@ float UCharacterDataComponent::ReflexWindowGearFactor() const
         return 1.0f;
     }
 
-    // GetStatLayers: the Body pillar ratio x BonusReflex x ReflexStone x net Reflex buff, unclamped.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetReflexAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yc: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     GetStatLayers(ESubStat::Reflex, Layers);
@@ -1624,8 +1337,7 @@ float UCharacterDataComponent::ReflexWindowGearFactor() const
 FWoRActionPointLayers UCharacterDataComponent::GetActionPointLayers() const
 {
     FWoRActionPointLayers Layers;
-    // TODO: B-170 follow-up (Q-170a): read the gear's and evolutions' action points once a data field
-    // carries them; MaxActionsBuff / MaxActionsDebuff (B-170d) change Max Actions (GetMaxActionsChange), not these points.
+    // TODO: B-170 follow-up (Q-170a): read the gear's and evolutions' action points once a data field carries them; MaxActionsBuff / MaxActionsDebuff (B-170d) change Max Actions (GetMaxActionsChange), not these points.
     Layers.Debug = DebugActionPoints;
     return Layers;
 }
@@ -1642,7 +1354,8 @@ int32 UCharacterDataComponent::GetMaxActions() const
 
 int32 UCharacterDataComponent::GetMaxActionsBase() const
 {
-    // B-645 (D-282 final): Body sets the capacity, Reflex fills it (the Reflex bands and action points are OBSOLETE).
+    // D-282
+    // OBSOLETE).
     return ActionPipsRules::MaxActionsForBodyAndReflex(GetWorldBody(), GetReflexPointsForActions());
 }
 
@@ -1662,7 +1375,7 @@ int32 UCharacterDataComponent::GetReflexPointsForActions() const
     {
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
         {
-            GearReflex = Loadout->GetActiveStatBonus(Owner).BonusReflex; // per-point tier worth applied there (TierPowerScaling 3c)
+            GearReflex = Loadout->GetActiveStatBonus(Owner).BonusReflex;
         }
     }
     return FMath::Max(0, CharacterData->GetTotalReflex() + GearReflex);
@@ -1712,7 +1425,7 @@ void UCharacterDataComponent::ApplyWaitingActionChanges()
         FWoRWaitingActionChange &Waiting = WaitingActionChanges[Index];
         if (--Waiting.TurnsLeft <= 0)
         {
-            Landing.Insert(Waiting, 0); // keep the order they were added in
+            Landing.Insert(Waiting, 0);
             WaitingActionChanges.RemoveAt(Index);
         }
     }
@@ -1777,7 +1490,7 @@ float UCharacterDataComponent::GetRegainReflexValue() const
     {
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
         {
-            GearReflex = Loadout->GetActiveStatBonus(Owner).BonusReflex; // per-point tier worth applied there (TierPowerScaling 3c)
+            GearReflex = Loadout->GetActiveStatBonus(Owner).BonusReflex;
         }
     }
     const float ReflexPoints = static_cast<float>(CharacterData->GetTotalReflex() + GearReflex);
@@ -1806,11 +1519,11 @@ void UCharacterDataComponent::ResetActionsForFight()
     {
         return;
     }
-    ClearWaitingActionChanges(); // B-170d: nothing waits across fights
+    ClearWaitingActionChanges();
     ResetSkillsUsedThisTurn();
     ActionStoneTurnsCounted = 0;
     SecondWindTurnsLeft = 0;
-    SetCurrentActions(ActionPipsRules::ActionsAtFightStart(GetMaxActions())); // B-645 (D-282): full Max
+    SetCurrentActions(ActionPipsRules::ActionsAtFightStart(GetMaxActions()));  // D-282
 }
 
 bool UCharacterDataComponent::GetActionStoneInHand(FCrystalId &OutStone) const
@@ -1831,7 +1544,7 @@ void UCharacterDataComponent::StartSecondWind(int32 Turns)
     {
         return;
     }
-    SecondWindTurnsLeft = Turns; // a second use restarts the count, never stacks (D-282)
+    SecondWindTurnsLeft = Turns;  // D-282
     OnActionsChanged.Broadcast(CurrentActions, GetMaxActions());
 }
 
@@ -1848,14 +1561,13 @@ void UCharacterDataComponent::ApplyTurnStartActionGains()
         const CrystalEffectTable::FActionStoneGain StoneGain = CrystalEffectTable::GetActionStoneGain(Stone.Tier);
         if (StoneGain.EveryTurns > 0)
         {
-            // The count shows EveryTurns on the turn it gains ("Action Stone 3/3"), then starts again.
             ActionStoneTurnsCounted = ActionStoneTurnsCounted >= StoneGain.EveryTurns ? 1 : ActionStoneTurnsCounted + 1;
             Gain += ActionStoneTurnsCounted >= StoneGain.EveryTurns ? StoneGain.Actions : 0;
         }
     }
     else
     {
-        ActionStoneTurnsCounted = 0; // B-645 review: a stone taken out of hand (or switched away) starts its count again
+        ActionStoneTurnsCounted = 0;
     }
     if (SecondWindTurnsLeft > 0)
     {
@@ -1868,7 +1580,7 @@ void UCharacterDataComponent::ApplyTurnStartActionGains()
         UE_LOG(LogWoRCombat, Verbose, TEXT("[CharacterData] %s: +%d turn-start action(s) (Action Stone %d, Second Wind %d left)"),
                *GetNameSafe(GetOwner()), Gain, ActionStoneTurnsCounted, SecondWindTurnsLeft);
     }
-    OnActionsChanged.Broadcast(CurrentActions, GetMaxActions()); // the countdown moved even with no gain
+    OnActionsChanged.Broadcast(CurrentActions, GetMaxActions());
 }
 
 void UCharacterDataComponent::RegainActions()
@@ -2001,9 +1713,6 @@ void UCharacterDataComponent::SetCurrentActions(int32 NewActions)
 
 FEffectiveStats UCharacterDataComponent::GetEffectiveStats() const
 {
-    // Pure snapshot — each field is the verbatim return of an existing getter, no
-    // recompute / reorder. SpellDamage is the COMPOSED scalar, read by BD and the
-    // crystal-wear power term (NOT the damage pipeline — see struct doc).
     FEffectiveStats Stats;
     Stats.SpellDamage          = GetEffectiveSpellDamage();
     Stats.StatusMultiplier     = GetEffectiveStatusMultiplier();
@@ -2014,9 +1723,6 @@ FEffectiveStats UCharacterDataComponent::GetEffectiveStats() const
 
 USkillEffectManager *UCharacterDataComponent::GetSkillEffectManager() const
 {
-    // Lazy re-resolve: re-fetch whenever the cache is null, so a fresh component in a
-    // new PIE session starts clean. Returns the same subsystem pointer the prior inline
-    // WoRFight::Get<USkillEffectManager>(GetWorld()) reads did.
     if (!CachedSkillEffectManager)
     {
         if (UWorld *World = GetWorld())
@@ -2032,15 +1738,10 @@ USkillEffectManager *UCharacterDataComponent::GetSkillEffectManager() const
 
 float UCharacterDataComponent::GetEffectiveEfficiencyReduction() const
 {
-    // Pattern P (cluster 5b, GetStatLayers): the crystal-aware Mind x Efficiency-points reduction capped
-    // ALONE at EFFICIENCY_MAX (0.5), then BonusEfficiency, the EfficiencyStone and the net Efficiency
-    // buff / debuff multiply it toward EFFICIENCY_GEAR_CEILING; a net debuff floors at 0. Distinct effect
-    // type from EP's SpellCostBuff/Debuff, so no double-count with the EP SkillEffectMult layer.
-    // The multiplier (1 - this) follows it onto GAS, as the Efficiency attribute derives.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetEfficiencyReductionAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yc: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     return GetStatLayers(ESubStat::Efficiency, Layers) ? Layers.Compose() : 0.0f;
@@ -2048,8 +1749,6 @@ float UCharacterDataComponent::GetEffectiveEfficiencyReduction() const
 
 float UCharacterDataComponent::GetEffectiveEfficiencyMultiplier() const
 {
-    // Efficiency is INVERTED: a larger reduction = a smaller multiplier = cheaper EP / slower BD drain /
-    // less wear. 1.0 without CharacterData.
     return 1.0f - GetEffectiveEfficiencyReduction();
 }
 
@@ -2070,9 +1769,6 @@ float UCharacterDataComponent::GetCrystalResistanceStatCapped() const
     {
         return 0.0f;
     }
-    // Crystal-aware Spirit-Resistance STAT, capped ALONE at UNIVERSAL_STAT_CAP (0.5) — the stat-layer
-    // base for the multiplicative general-resistance bucket (A2). Crystal pillar via
-    // GetEvolutionModifiedSpirit (closes the gap where GetTotalStatusResistance used raw GetEffectiveSpirit).
     const float ModifiedSpirit = GetEvolutionModifiedSpirit();
     const int32 TotalPoints = CharacterData->GetTotalResistance();
     return FMath::Min(
@@ -2082,15 +1778,10 @@ float UCharacterDataComponent::GetCrystalResistanceStatCapped() const
 
 float UCharacterDataComponent::GetEffectiveStatusMultiplier() const
 {
-    // THE SINGLE source of truth for a character's effective StatusMultiplier (T3 consolidation): read by
-    // the live buildup, the BD overload and crystal-wear. Pattern P (GetStatLayers): the stat term capped
-    // ALONE at STAT_MULT_CAP (x1.5), then BonusStatusMultiplier, the StatusStone and the element-agnostic
-    // (None) StatusMultiplierBuff/Debuff net multiply it (the transient floored at x0), clamped [0, 2.0].
-    // Element-keyed StatusMultiplierBuffs apply at the status-buildup site, where the element is known.
     float OnGAS = 0.0f;
     if (UWoRAttributeSyncComponent::ReadComposedOnGAS(GetOwner(), UWoRAttributeSet_Stats::GetStatusMultiplierAttribute(), OnGAS))
     {
-        return OnGAS; // B-042yc: GAS's value at UseGAS 1
+        return OnGAS;
     }
     FWoRStatLayers Layers;
     GetStatLayers(ESubStat::StatusMultiplier, Layers);
@@ -2104,13 +1795,6 @@ float UCharacterDataComponent::GetEffectiveResistance() const
         return 0.0f;
     }
 
-    // Wear-resistance CONTROL term: DELIBERATELY uncapped + ADDITIVE (ModifiedSpirit×pts + BonusResistance
-    // + ResistanceStone + blanket ModifyStatusResist), an element-agnostic "control/power" value bounded
-    // later by wear's ControlFactor [SUBSTAT_POWER_FACTOR_MIN, MAX] — NOT a defense fraction.
-    // ⚠️ DISTINCT from the A2 buildup general (StatusBuildupManager::GetTotalStatusResistance /
-    // GetCrystalResistanceStatCapped): that is 0.5-capped, MULTIPLICATIVE, element-matched, clamped [-1,1].
-    // Different value, different consumer — do NOT merge (twin-trap EXCEPTION: kept separate by design).
-    // Element-AGNOSTIC: NO GetTotalElementResistance, and NO inner clamp (wear's ControlFactor bounds it).
     const float ModifiedSpirit = GetEvolutionModifiedSpirit();
     const int32 TotalPoints = CharacterData->GetTotalResistance();
     float Resistance = ModifiedSpirit * TotalPoints * CombatConstants::RESISTANCE_PER_POINT;
@@ -2124,9 +1808,6 @@ float UCharacterDataComponent::GetEffectiveResistance() const
             Resistance += Loadout->GetAttachedStonePercent(ESubStat::Resistance) / CombatConstants::STAT_PERCENT_DIVISOR;
         }
 
-        // Transient — ModifyStatusResist ONLY (the element-agnostic blanket channel the
-        // ResistanceStone consumable feeds). Deliberately NOT ResistanceBuff/Debuff, which
-        // are element-matched and belong only to the SBM defense aggregate.
         if (USkillEffectManager *SEM = GetSkillEffectManager())
         {
             Resistance += SEM->GetNetStatModifier(Owner, ESubStat::Resistance) / CombatConstants::STAT_PERCENT_DIVISOR;

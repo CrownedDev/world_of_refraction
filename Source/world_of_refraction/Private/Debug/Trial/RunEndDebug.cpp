@@ -1,4 +1,3 @@
-// RunEndDebug.cpp
 
 #include "Debug/Trial/RunEndDebug.h"
 #include "Engine/Engine.h"
@@ -25,7 +24,7 @@ namespace
 		return GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	}
 
-	void ReportRunEnd(const FString &Text) // own name: a unity blob with FieldMovementDebug's Report clashed
+	void ReportRunEnd(const FString &Text)
 	{
 		UE_LOG(LogWoR, Log, TEXT("[RunEndDebug] %s"), *Text);
 		if (GEngine)
@@ -53,7 +52,7 @@ FString WoRRunEndDebug::EndRun(UWorld *World, const FString &How)
 	if (How.Equals(TEXT("win"), ESearchCase::IgnoreCase))
 	{
 		Run->MarkRunBossBeaten();
-		Run->ExitTrialNextTick(); // without a HubLevel it logs an error and the run stays open
+		Run->ExitTrialNextTick();
 		return TEXT("win: the main boss counts as beaten; the run ends next tick (kept)");
 	}
 	if (How.Equals(TEXT("extract"), ESearchCase::IgnoreCase))
@@ -132,4 +131,4 @@ namespace
 				ReportRunEnd(WoRRunEndDebug::GrantFoundWeapon(World, Args.IsEmpty() ? FString() : Args[0]));
 			}));
 }
-#endif // !UE_BUILD_SHIPPING
+#endif

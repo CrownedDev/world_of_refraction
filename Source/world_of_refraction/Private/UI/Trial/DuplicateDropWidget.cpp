@@ -1,4 +1,3 @@
-// DuplicateDropWidget.cpp
 
 #include "UI/Trial/DuplicateDropWidget.h"
 
@@ -14,7 +13,7 @@
 
 namespace DuplicateDropStyle
 {
-	// This screen's own layout; the shared look is WoRMenuStyle. TODO: Crown's look pass (built unseen).
+	// TODO: Crown's look pass (built unseen).
 	using namespace WoRMenuStyle;
 	constexpr float CardWidth = 760.0f;
 	constexpr float CardPadding = 54.0f;
@@ -25,7 +24,7 @@ namespace DuplicateDropStyle
 UDuplicateDropWidget::UDuplicateDropWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself
+	SetIsFocusable(true);
 }
 
 UDuplicateDropWidget *UDuplicateDropWidget::Open(APlayerController *PC, const FDuplicateDropView &InView, TFunction<void(EDuplicateChoice)> InOnChosen)
@@ -103,7 +102,7 @@ TSharedRef<SWidget> UDuplicateDropWidget::RebuildWidget()
 
 UWidget *UDuplicateDropWidget::NativeGetDesiredFocusTarget() const
 {
-	return const_cast<UDuplicateDropWidget *>(this); // the screen itself takes the keys (NativeOnKeyDown)
+	return const_cast<UDuplicateDropWidget *>(this);
 }
 
 void UDuplicateDropWidget::Refresh()
@@ -111,7 +110,7 @@ void UDuplicateDropWidget::Refresh()
 	using namespace DuplicateDropStyle;
 	if (!QuestionText)
 	{
-		return; // headless
+		return;
 	}
 	QuestionText->SetText(WoRTrialPoolLook::GetDuplicateQuestion(View));
 	for (int32 Index = 0; Index < ChoiceRows.Num(); ++Index)
@@ -131,7 +130,7 @@ void UDuplicateDropWidget::MoveSelection(int32 Delta)
 void UDuplicateDropWidget::Choose(EDuplicateChoice Choice)
 {
 	UE_LOG(LogWoRUI, Log, TEXT("[DuplicateDrop] Chose: %s"), *WoRTrialPoolLook::GetDuplicateChoiceText(Choice, View).ToString());
-	TFunction<void(EDuplicateChoice)> Chosen = MoveTemp(OnChosen); // once
+	TFunction<void(EDuplicateChoice)> Chosen = MoveTemp(OnChosen);
 	OnChosen = nullptr;
 	if (Chosen)
 	{
@@ -177,7 +176,6 @@ FReply UDuplicateDropWidget::NativeOnKeyDown(const FGeometry &InGeometry, const 
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -201,7 +199,6 @@ int32 UDuplicateDropWidget::FindChoiceUnder(const FPointerEvent &MouseEvent) con
 
 FReply UDuplicateDropWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a choice, so a resting cursor doesn't fight the keys.
 	const int32 Choice = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindChoiceUnder(InMouseEvent);
 	if (Choice != INDEX_NONE && Choice != SelectedChoice)
 	{

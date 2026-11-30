@@ -1,7 +1,3 @@
-// RingWeaponQuerySpec.cpp
-// The ring and weapon queries and the ring switch on ULoadoutComponent, and the ring auto-switch when a
-// ring's crystal breaks (B-024). First written against URingManager / UWeaponManager, which
-// forwarded to the component; their checks went with them (B-154).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +40,6 @@ TUniquePtr<FWoRTestWorld> TestWorld;
 UCrystalManager *CrystalManager = nullptr;
 UInventoryComponent *Inventory = nullptr;
 
-/** A Resonator wearing the given rings, ring 0 active. */
 ULoadoutComponent *SpawnResonator(const TArray<FRingLoadoutEntry> &Rings)
 {
 	UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -175,4 +170,4 @@ void FRingWeaponQuerySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

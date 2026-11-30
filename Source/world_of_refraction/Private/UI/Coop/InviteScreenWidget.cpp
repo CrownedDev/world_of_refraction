@@ -1,4 +1,3 @@
-// InviteScreenWidget.cpp
 
 #include "UI/Coop/InviteScreenWidget.h"
 
@@ -19,7 +18,6 @@
 
 namespace InviteScreenStyle
 {
-	// This screen's own layout (mockup 1_invite, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float FriendsWidth = 828.0f;
 	constexpr float SeatsWidth = 660.0f;
@@ -35,7 +33,7 @@ namespace InviteScreenStyle
 UInviteScreenWidget::UInviteScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its rows are plain borders
+	SetIsFocusable(true);
 }
 
 UInviteScreenWidget *UInviteScreenWidget::Open(APlayerController *PC)
@@ -96,13 +94,13 @@ void UInviteScreenWidget::BuildTree()
 	AddToColumn(SeatsColumn, SeatsHeading, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	SeatList = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	AddToColumn(SeatsColumn, SeatList);
-	for (int32 SlotIndex = 0; SlotIndex <= PartyConstants::MAX_PARTY_MEMBERS; ++SlotIndex) // the seats, then the session row
+	for (int32 SlotIndex = 0; SlotIndex <= PartyConstants::MAX_PARTY_MEMBERS; ++SlotIndex)
 	{
 		SeatWidgets.Add(BuildRow(SeatList, SeatsWidth));
 	}
 	AddToRow(Body, MakeSized(WidgetTree, SeatsWidth, 0.0f, SeatsColumn), FMargin(ColumnGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Confirm}  Invite / Host        {Toggle}  Friends / Seats        {Back}  Back"));
 	AddToColumn(Main, Hints, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 }
@@ -151,7 +149,7 @@ void UInviteScreenWidget::NativeOnActivated()
 		Sessions->OnFriendsRead.Remove(FriendsReadHandle);
 		FriendsReadHandle = Sessions->OnFriendsRead.AddUObject(this, &UInviteScreenWidget::HandleFriendsRead);
 	}
-	WoRInviteScreen::ReadFriends(GetWorld()); // refreshes again when it lands
+	WoRInviteScreen::ReadFriends(GetWorld());
 	RefreshData();
 	UE_LOG(LogWoRUI, Log, TEXT("[InviteScreen] Opened (%d friend(s), %d seat(s))"), Page.Friends.Num(), Page.Seats.Num());
 }
@@ -169,7 +167,7 @@ void UInviteScreenWidget::NativeOnDeactivated()
 
 UWidget *UInviteScreenWidget::NativeGetDesiredFocusTarget() const
 {
-	return const_cast<UInviteScreenWidget *>(this); // the screen itself takes the keys (NativeOnKeyDown)
+	return const_cast<UInviteScreenWidget *>(this);
 }
 
 void UInviteScreenWidget::HandleFriendsRead()
@@ -183,14 +181,14 @@ void UInviteScreenWidget::RefreshData()
 
 	Page = WoRInviteScreen::BuildPage(GetWorld(), Invited);
 	FriendRow = Page.Friends.Num() > 0 ? FMath::Clamp(FriendRow, 0, Page.Friends.Num() - 1) : 0;
-	SeatRow = FMath::Clamp(SeatRow, 0, Page.Seats.Num()); // Seats.Num() is the session row
+	SeatRow = FMath::Clamp(SeatRow, 0, Page.Seats.Num());
 	if (Page.Friends.IsEmpty())
 	{
-		bSeatsSide = true; // nothing to invite: the seats and the session row are what A can do
+		bSeatsSide = true;
 	}
 	if (!TitleText)
 	{
-		return; // headless
+		return;
 	}
 	TitleText->SetText(Page.Title);
 	SubtitleText->SetText(Page.Subtitle);
@@ -304,7 +302,6 @@ void UInviteScreenWidget::PressAction()
 		Message = WoRInviteScreen::ToggleHosting(GetWorld());
 		RefreshData();
 	}
-	// A seat itself has no action here: who plays it is set on the party screen and by a friend joining.
 }
 
 FReply UInviteScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)
@@ -326,7 +323,6 @@ FReply UInviteScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -339,7 +335,6 @@ FReply UInviteScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 bool UInviteScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent, bool &bOutSeats, int32 &OutRow) const
 {
 	const FVector2D Where = MouseEvent.GetScreenSpacePosition();
-	// B-602: the friends' places as scrolled now (a row scrolled out of view keeps its last drawn place).
 	const int32 Friend = WoRMenuStyle::FindScrolledRowUnder(FriendList, FMath::Min(FriendWidgets.Num(), Page.Friends.Num()),
 															 [this](int32 Index) -> const UWidget * { return FriendWidgets[Index].Frame.Get(); }, Where);
 	if (Friend != INDEX_NONE)
@@ -369,7 +364,6 @@ FReply UInviteScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry,
 	{
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	}
-	// A click on the lit row is A; on another row (the keys moved the light, the mouse stood still) it only lights it.
 	if (bSeats == bSeatsSide && Row == GetSelectedRow())
 	{
 		PressAction();
@@ -394,7 +388,6 @@ FReply UInviteScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const
 {
 	bool bSeats = false;
 	int32 Row = INDEX_NONE;
-	// Only a moving mouse lights a row, so a resting cursor doesn't fight the keys.
 	if (!InMouseEvent.GetCursorDelta().IsZero() && FindRowUnder(InMouseEvent, bSeats, Row) && (bSeats != bSeatsSide || Row != GetSelectedRow()))
 	{
 		LightRow(bSeats, Row);

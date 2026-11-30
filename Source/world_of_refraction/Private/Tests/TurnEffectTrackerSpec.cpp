@@ -1,7 +1,4 @@
-// TurnEffectTrackerSpec.cpp
-// GAS stage 3 (B-042): the native Stun GE grants Status.Stun, and UWoRTurnEffectTracker counts the
-// holder's turns for it by the one rule (FTurnSpan, D-051): it ends as the holder's turn after the
-// N counted turns starts, a landing turn counts, and a GE removed elsewhere leaves the tracker.
+// D-051
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,7 +29,6 @@ BEGIN_DEFINE_SPEC(FTurnEffectTrackerSpec, "WoR.GAS.TurnTracker",
 
 	bool IsStunned() const { return ASC && ASC->HasMatchingGameplayTag(WoRTags::Status_Stun); }
 
-	/** One full turn of the holder: its start, then its end. */
 	void HolderTakesTurn()
 	{
 		Tracker->OnHolderTurnStart();
@@ -136,7 +132,6 @@ void FTurnEffectTrackerSpec::Define()
 		TestFalse(TEXT("Gone as the following turn starts"), IsStunned());
 	});
 
-	// The real path: ACombatCharacter's own tracker and ASC, deferred spawn as ABattleGameMode does.
 	It("works on a combat character's own tracker and ability system", [this]()
 	{
 		UWorld *World = TestWorld->GetWorld();
@@ -179,4 +174,4 @@ void FTurnEffectTrackerSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

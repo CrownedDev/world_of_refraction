@@ -1,4 +1,3 @@
-// GateScreenWidget.cpp
 
 #include "UI/Trial/GateScreenWidget.h"
 
@@ -21,7 +20,6 @@
 
 namespace GateScreenStyle
 {
-	// This screen's own layout (screen_mockups/run/gate, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float ListWidth = 1040.0f;
 	constexpr float TrialRowHeight = 69.0f;
@@ -44,7 +42,7 @@ namespace GateScreenStyle
 UGateScreenWidget::UGateScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its rows are plain borders
+	SetIsFocusable(true);
 }
 
 UGateScreenWidget *UGateScreenWidget::Open(APlayerController *PC, UTrialData *StartGate)
@@ -62,7 +60,7 @@ UGateScreenWidget *UGateScreenWidget::Open(APlayerController *PC, UTrialData *St
 		TArray<UTrialData *> All = WoRGateScreen::GatherGates();
 		if (StartGate && !All.Contains(StartGate))
 		{
-			All.Insert(StartGate, 0); // the door's own gate is offered even when the registry missed it
+			All.Insert(StartGate, 0);
 		}
 		Screen->SetGates(All, StartGate);
 	}
@@ -92,7 +90,7 @@ void UGateScreenWidget::ResetChoice()
 	ChosenTrial = WoRGateScreen::GetFirstOpenTrial(GetGameInstance(), GetGate());
 	const UTrialData *Gate = GetGate();
 	const int32 Trials = Gate ? Gate->Variations.Num() : 0;
-	Focus = ChosenTrial != INDEX_NONE ? ChosenTrial : Trials; // no open trial: the difficulty row
+	Focus = ChosenTrial != INDEX_NONE ? ChosenTrial : Trials;
 	Message = FText::GetEmpty();
 }
 
@@ -133,7 +131,6 @@ void UGateScreenWidget::BuildTree()
 	UHorizontalBox *Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToColumn(Main, Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	// Left: the trials, the difficulty cards and the two notes.
 	UVerticalBox *Left = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	UTextBlock *TrialHeading = MakeText(WidgetTree, LineFontSize, CyanColor, true);
 	TrialHeading->SetText(LOCTEXT("TrialHeading", "Trial"));
@@ -172,7 +169,6 @@ void UGateScreenWidget::BuildTree()
 	AddToColumn(Left, MessageText, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 	AddToRow(Body, MakeSized(WidgetTree, ListWidth, 0.0f, Left), FMargin(0.0f), VAlign_Fill);
 
-	// Right: who goes in, then Enter.
 	UVerticalBox *Right = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	UBorder *Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	Panel->SetBrushColor(PanelColor);
@@ -204,7 +200,7 @@ void UGateScreenWidget::BuildTree()
 	AddToColumn(Right, MakeSized(WidgetTree, PanelWidth, EnterHeight, EnterFrame), FMargin(0.0f, SectionGap, 0.0f, 0.0f));
 	AddToRow(Body, MakeSized(WidgetTree, PanelWidth, 0.0f, Right), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Toggle}  Party        {Second}  Loadout        {Confirm}  Select        {Back}  Back"));
 	AddToColumn(Main, Hints, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 }
@@ -257,12 +253,12 @@ UGateScreenWidget::FRowWidgets UGateScreenWidget::BuildMemberRow(UVerticalBox *C
 void UGateScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	Refresh(); // Open fills the gates right after the push (SetGates); a return from Party or Loadout re-reads the party
+	Refresh();
 }
 
 UWidget *UGateScreenWidget::NativeGetDesiredFocusTarget() const
 {
-	return const_cast<UGateScreenWidget *>(this); // the screen itself takes the keys (NativeOnKeyDown)
+	return const_cast<UGateScreenWidget *>(this);
 }
 
 void UGateScreenWidget::Refresh()
@@ -278,7 +274,7 @@ void UGateScreenWidget::Refresh()
 	Focus = FMath::Clamp(Focus, 0, RowCount() - 1);
 	if (!TrialList)
 	{
-		return; // headless: no tree
+		return;
 	}
 
 	while (GateTabs.Num() < Page.Gates.Num())
@@ -380,7 +376,7 @@ void UGateScreenWidget::MoveFocus(int32 Delta)
 {
 	const int32 Count = RowCount();
 	Focus = ((Focus + Delta) % Count + Count) % Count;
-	Message = FText::GetEmpty(); // a refusal belongs to the row it was about
+	Message = FText::GetEmpty();
 	Refresh();
 }
 
@@ -403,7 +399,7 @@ void UGateScreenWidget::PressSelect()
 		{
 			ChosenTrial = Focus;
 			Message = FText::GetEmpty();
-			Focus = GetDifficultyRow(); // then the difficulty (the mockup's order)
+			Focus = GetDifficultyRow();
 		}
 		Refresh();
 		return;
@@ -417,8 +413,7 @@ void UGateScreenWidget::PressSelect()
 	Message = WoRGateScreen::Enter(GetGameInstance(), GetGate(), ChosenTrial, Difficulty);
 	if (Message.IsEmpty())
 	{
-		// GetEnterRefusal already checked the level and the trial, so EnterTrial opens the map.
-		DeactivateWidget(); // the level change takes the rest
+		DeactivateWidget();
 		return;
 	}
 	Refresh();
@@ -457,7 +452,6 @@ FReply UGateScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKe
 	}
 	if (IsToggleKey(Key) || IsSecondActionKey(Key))
 	{
-		// Over this screen: Back returns here.
 		UObject *Opened = nullptr;
 		if (bFresh && IsToggleKey(Key))
 		{
@@ -465,10 +459,10 @@ FReply UGateScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKe
 		}
 		else if (bFresh)
 		{
-			ULoadoutV2ScreenWidget *Loadout = ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer()); // D-249: the loadout in
+			ULoadoutV2ScreenWidget *Loadout = ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer());  // D-249
 			if (Loadout)
 			{
-				Loadout->SetStandingNote(WoRGateScreen::GetLoadoutKitNote()); // B-615 (D-221): the kit, not this gear, goes in
+				Loadout->SetStandingNote(WoRGateScreen::GetLoadoutKitNote());  // D-221
 			}
 			Opened = Loadout;
 		}
@@ -480,7 +474,6 @@ FReply UGateScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKe
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (bFresh)
 		{
 			HandleBackAction();
@@ -495,7 +488,6 @@ int32 UGateScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent, int32 &Ou
 	const FVector2D At = MouseEvent.GetScreenSpacePosition();
 	const auto IsUnder = [At](const UWidget *Widget) { return Widget && Widget->GetCachedGeometry().IsUnderLocation(At); };
 	OutCard = INDEX_NONE;
-	// B-602: the trials' places as scrolled now (a row scrolled out of view keeps its last drawn place).
 	const int32 Trial = WoRMenuStyle::FindScrolledRowUnder(TrialList, FMath::Min(Page.Trials.Num(), TrialRows.Num()),
 															[this](int32 Index) -> const UWidget * { return TrialRows[Index].Frame.Get(); }, At);
 	if (Trial != INDEX_NONE)
@@ -520,7 +512,7 @@ FReply UGateScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, c
 	{
 		if (GateTabs[Index].IsValid() && GateTabs[Index]->GetCachedGeometry().IsUnderLocation(InMouseEvent.GetScreenSpacePosition()))
 		{
-			if (Index != GateIndex) // B-553: a click on a gate tab goes there, as LB / RB do
+			if (Index != GateIndex)
 			{
 				MoveGate(Index - GateIndex);
 			}
@@ -535,12 +527,11 @@ FReply UGateScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, c
 	}
 	if (Card != INDEX_NONE)
 	{
-		Difficulty = static_cast<ETrialDifficulty>(Card); // a click on a card picks it
+		Difficulty = static_cast<ETrialDifficulty>(Card);
 		Focus = Row;
 		Refresh();
 		return FReply::Handled();
 	}
-	// A click on the lit row is A; on another row (the keys moved the light, the mouse stood still) it only lights it.
 	if (Row != Focus)
 	{
 		Focus = Row;
@@ -556,7 +547,6 @@ FReply UGateScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, c
 
 FReply UGateScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse lights a row (as Up / Down do), so a resting cursor doesn't fight the keys.
 	int32 Card = INDEX_NONE;
 	const int32 Row = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindRowUnder(InMouseEvent, Card);
 	if (Row != INDEX_NONE && Row != Focus)

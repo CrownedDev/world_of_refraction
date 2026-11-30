@@ -1,4 +1,3 @@
-// WoREffectContext.cpp
 
 #include "GAS/WoREffectContext.h"
 
@@ -6,13 +5,13 @@ void FWoREffectIdentity::Serialize(FArchive &Ar)
 {
 	Ar << EffectType;
 	Ar << Element;
-	Ar << DamageScope; // B-383
+	Ar << DamageScope;
 	Ar << EffectID;
 	Ar << SourceKey;
 	Ar << bFromGear;
-	Ar << PhysicalType; // B-042g
+	Ar << PhysicalType;
 	Ar << EffectValue;
-	Ar << bKeyedIce; // B-064c
+	Ar << bKeyedIce;
 }
 
 FString FWoREffectIdentity::ToString() const

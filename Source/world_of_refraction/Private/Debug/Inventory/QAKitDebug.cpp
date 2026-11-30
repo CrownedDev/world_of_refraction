@@ -1,4 +1,3 @@
-// QAKitDebug.cpp
 
 #include "Debug/Inventory/QAKitDebug.h"
 
@@ -30,7 +29,6 @@
 namespace
 {
 	constexpr float QA_KIT_SCREEN_SECONDS = 10.0f;
-	/** The most abilities the skill part learns while looking for one the weapon's list takes. */
 	constexpr int32 MAX_SKILLS_LEARNED = 5;
 
 	template <class TAsset>
@@ -38,7 +36,7 @@ namespace
 	{
 		TArray<FAssetData> Found;
 		IAssetRegistry::GetChecked().GetAssetsByClass(TAsset::StaticClass()->GetClassPathName(), Found, /*bSearchSubClasses=*/true);
-		Found.Sort([](const FAssetData &A, const FAssetData &B) { return A.AssetName.LexicalLess(B.AssetName); }); // the same pick every run
+		Found.Sort([](const FAssetData &A, const FAssetData &B) { return A.AssetName.LexicalLess(B.AssetName); });
 		TArray<TAsset *> Loaded;
 		for (const FAssetData &Asset : Found)
 		{
@@ -50,8 +48,6 @@ namespace
 		return Loaded;
 	}
 
-	/** The fight's weapon's skill list on Page: the active loadout's primary (Crown's QA pass: the fight holds it), else
-	 *  the first weapon's; INDEX_NONE without one. */
 	int32 FindWeaponTab(const FLoadoutSkillsPage &Page)
 	{
 		int32 First = INDEX_NONE;
@@ -70,7 +66,6 @@ namespace
 		return First;
 	}
 
-	/** The gear page's primary row; false with none. */
 	bool FindPrimaryRow(UWorld &World, const FLoadoutScreenMember &Member, FLoadoutScreenPage &OutPage, int32 &OutRow)
 	{
 		OutPage = WoRLoadoutScreen::BuildGearPage(&World, Member);
@@ -78,8 +73,6 @@ namespace
 		return OutRow != INDEX_NONE;
 	}
 
-	/** The primary has no skill that fits and plays: puts an owned weapon that has one in the primary place. Empty when
-	 *  none is owned. */
 	FString PutPrimaryWithSkill(UWorld &World, const FLoadoutScreenMember &Member, TFunctionRef<bool(const UWeaponData *)> HasSkill)
 	{
 		FLoadoutScreenPage Page;
@@ -102,7 +95,6 @@ namespace
 		return FString();
 	}
 
-	/** The primary is the weapon in hand, so the fight starts with it. Empty when it already is. */
 	FString PutPrimaryInHand(UWorld &World, const FLoadoutScreenMember &Member)
 	{
 		FLoadoutScreenPage Page;
@@ -118,7 +110,6 @@ namespace
 								 : FString::Printf(TEXT("in hand: %s refused (%s)"), *Page.Rows[PrimaryRow].Name.ToString(), *Refusal.ToString());
 	}
 
-	/** What the fight reads: the active loadout, the weapon in hand, the primary, and the primary's skill slots. */
 	FString DescribeFightLoadout(UWorld &World, const ULoadoutComponent &Loadout, const FLoadoutScreenMember &Member)
 	{
 		const FLoadoutSkillsPage Page = WoRLoadoutSkills::BuildSkillsPage(&World, Member);
@@ -138,8 +129,6 @@ namespace
 							   Slots.IsEmpty() ? TEXT("(none)") : *FString::Join(Slots, TEXT(" ")));
 	}
 
-	/** Puts an HP-cost skill the weapon's list offers (the one Named, when given) in one of its slots (empty slots first).
-	 *  Empty when none is offered. */
 	FString PutOfferedSkill(UWorld &World, const FLoadoutScreenMember &Member, const UWeaponData &Weapon, const FString &Named)
 	{
 		const auto Wanted = [&Weapon, &Named](const USkillDataBase *Skill)
@@ -183,7 +172,6 @@ namespace
 		return FString();
 	}
 
-	/** Why each fitting ability wasn't put in a slot: on the member (the skills page's list), kept in the store, and the gear it needs. */
 	FString DescribeFittingSkills(const TArray<UAbilityData *> &Abilities, const UWeaponData &Weapon, const UPoolSubsystem &Pool, FName CharacterKey,
 								  const UInventoryComponent &Inventory)
 	{
@@ -213,7 +201,7 @@ namespace
 			return Abilities.ContainsByPredicate([Weapon](const UAbilityData *Ability) { return WoRQAKit::IsHPCostSkillFor(Ability, Weapon); });
 		};
 		TArray<FString> Steps;
-		if (Loadout.GetPrimaryWeapon() && !HasFittingSkill(Loadout.GetPrimaryWeapon())) // never swaps over an evolution or adapter primary
+		if (Loadout.GetPrimaryWeapon() && !HasFittingSkill(Loadout.GetPrimaryWeapon()))
 		{
 			Steps.Add(PutPrimaryWithSkill(World, Member, HasFittingSkill));
 		}
@@ -275,7 +263,6 @@ namespace
 			return FString::Printf(TEXT("caster: no Caster CharacterData asset%s; wor.Debug.TestGear refractor (or bd for Darkness) makes the played character one for this PIE session"),
 								   Element == ESpellElement::None ? TEXT("") : *FString::Printf(TEXT(" of %s"), *UEnum::GetValueAsString(Element)));
 		}
-		// Its own body when it stands here as a recruit; else the played character's, as GiveTestKit's member part.
 		TSoftClassPtr<ACombatCharacter> Body;
 		for (TActorIterator<ACombatCharacter> It(&World); It && Body.IsNull(); ++It)
 		{
@@ -335,11 +322,10 @@ bool WoRQAKit::LearnForKit(UPoolSubsystem &Pool, FName CharacterKey, UInventoryC
 {
 	if (!Pool.HasBankedSkills(CharacterKey))
 	{
-		// A brand-new character keeps its skills from its first draw that finds it in the party; bank what that draw would.
 		Pool.BankSkills(CharacterKey, Inventory.Spells.LearnedSpells, Inventory.Abilities.LearnedAbilities);
 	}
 	const bool bKept = Pool.LearnSkillCopy(CharacterKey, Ability);
-	const bool bOnMember = !Inventory.HasAbility(Ability) && Inventory.LearnAbility(Ability); // the list the skills page reads
+	const bool bOnMember = !Inventory.HasAbility(Ability) && Inventory.LearnAbility(Ability);
 	return bKept || bOnMember;
 }
 
@@ -422,9 +408,9 @@ FString WoRQAKit::RunQAKit(UWorld *World, const TArray<FString> &Args)
 	}
 	if (bSkill && Played)
 	{
-		Lines.Add(DescribeFightLoadout(*World, *Loadout, *Played)); // last, so the report ends on what the fight will read
+		Lines.Add(DescribeFightLoadout(*World, *Loadout, *Played));
 	}
 	return Lines.IsEmpty() ? FString(TEXT("nothing asked: skill | caster [element] (or no argument for both)")) : FString::Join(Lines, TEXT("\n"));
 }
 
-#endif // !UE_BUILD_SHIPPING
+#endif

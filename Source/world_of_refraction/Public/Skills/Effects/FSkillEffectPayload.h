@@ -1,9 +1,3 @@
-// FSkillEffectPayload.h
-// The "what happens" half of a skill effect, lifted verbatim (types/defaults/meta)
-// from FSkillEffect. One skill effect may carry several payloads. Condition/threshold
-// data lives on the effect's condition group (FSkillCondition), not here.
-//
-// Cluster A: additive new type for the FSkillEffect reshape. Nothing reads it yet.
 
 #pragma once
 
@@ -24,12 +18,7 @@ struct WORLD_OF_REFRACTION_API FSkillEffectPayload
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     ESkillEffectType EffectType = ESkillEffectType::None;
 
-    /** Element this effect is keyed to. None = generic / element-agnostic (e.g. a StatusMultiplierBuff
-     *  that amplifies ALL elemental buildup); a real element = element-keyed (amplifies only that
-     *  element). Threaded into the runtime FActiveSkillEffect::Element by BuildRuntimeFromPayload, so a
-     *  conditional/gear payload can grant an element-keyed stack ("on parry → gain a Lightning stack").
-     *  The spell-cast path overrides this with the resolved cast element. Default None = backward-
-     *  compatible generic (USTRUCT serialized by name, so existing payloads load as None). */
+    /** Element this effect is keyed to. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     ESpellElement Element = ESpellElement::None;
 
@@ -39,10 +28,7 @@ struct WORLD_OF_REFRACTION_API FSkillEffectPayload
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     bool bKeyedIce = false;
 
-    /** B-383 (D-166): which hits a damage or defence boost counts for (DamageBuff / Debuff, ModifyDamageDealt,
-     *  Raw / SpellDamageBuff / Debuff, DefenseBuff / Debuff, Reduce / IncreaseDamageTaken; other types ignore it).
-     *  All (default) = every hit, as before; Element = only hits of this payload's Element (or, with Element None,
-     *  the cast element). */
+    /** Which hits a damage or defence boost counts for (DamageBuff / Debuff, ModifyDamageDealt, Raw / SpellDamageBuff / Debuff, DefenseBuff / Debuff, Reduce / IncreaseDamageTaken; other types ignore it). (D-166) */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     EDamageScope DamageScope = EDamageScope::All;
 
@@ -68,23 +54,15 @@ struct WORLD_OF_REFRACTION_API FSkillEffectPayload
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect", meta = (ClampMin = "0"))
     int32 Charges = 0;
 
-    /** When this effect ticks during its life (authored). Default Persistent matches the
-     *  prior hardcoded Build timing, so unauthored payloads behave as before. An OnTrigger
-     *  promotion still overrides this when the effect carries owner-side conditions. A
-     *  timing that doesn't fit a passively-read stat-buff is harmless (its logic is a no-op). */
+    /** When this effect ticks during its life (authored). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     ESkillEffectTiming ProcessTiming = ESkillEffectTiming::Persistent;
 
-    /** Explicit "never expires" toggle — author permanent gear/aura effects by ticking
-     *  THIS, not by setting Duration to 0. Permanent is now decoupled from duration-0
-     *  (which means INSTANT). When true, Duration is irrelevant (the effect is Persistent
-     *  and never ticks down). Default false. */
+    /** Explicit "never expires" toggle — author permanent gear/aura effects by ticking THIS, not by setting Duration to 0. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     bool bPermanent = false;
 
-    /** Opt out of fire-on-application. Default false = the effect fires on apply (turn 0) then
-     *  ticks on its windows. True = no apply tick, windows only (e.g. a DOT that should not deal
-     *  its first tick on the cast turn). */
+    /** Opt out of fire-on-application. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect")
     bool bDelayFirstExecution = false;
 
@@ -96,26 +74,16 @@ struct WORLD_OF_REFRACTION_API FSkillEffectPayload
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Targeting")
     ETargetCount TargetCount = ETargetCount::Single;
 
-    /** For drain payloads: fraction of damage dealt converted to restore (0.3 = 30%).
-     *  The legacy OnHit EditCondition is intentionally dropped here — the condition
-     *  now lives on the effect's condition group, revisited in a later cluster. */
+    /** For drain payloads: fraction of damage dealt converted to restore (0.3 = 30%). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Drain",
               meta = (ClampMin = "0.0", ClampMax = "1.0"))
     float DrainPercent = 0.0f;
 
-    /** Attack-scaled value source for reactive defense effects. >0 = this payload's granted value is
-     *  a FRACTION of the triggering attack's BASE energy cost (pre-efficiency inherent worth, threaded
-     *  through OnDefenseResolved) — e.g. 0.05 = "gain 5% of the parried attack's cost". 0 = OFF: use
-     *  the authored Value/Magnitude (default, byte-identical). Consumed by
-     *  USkillEffectManager::OnDefenseResolvedHandler; the payload's EffectType still picks the
-     *  primitive (EnergyRestore → EP via ServerGainEnergy, HealthRestore → HP via ServerHeal). */
+    /** Attack-scaled value source for reactive defense effects. >0 = this payload's granted value is a FRACTION of the triggering attack's BASE energy cost (pre-efficiency inherent worth, threaded through OnDefenseResolved) — e.g. 0.05 = "gain 5% of the parried attack's cost". 0 = OFF: use the authored Value/Magnitude (default, byte-identical). */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Effect", meta = (ClampMin = "0"))
     float AttackCostScale = 0.0f;
 
-    /** The magnitude the card and the template classify by. D-054 / Q-267: a Turn Speed or Energy Cost
-     *  modifier aimed at an enemy works the other way (slower turns, dearer skills), so it counts negative
-     *  there, as SkillEffectManager::ApplyEffect signs it. Every other type: Magnitude, as authored.
-     *  An Anyone target reads as the ally case here; at runtime the side it lands on decides. */
+    // D-054, Q-267
     float GetClassifyingMagnitude() const
     {
         if (EffectType != ESkillEffectType::ModifyTurnSpeed && EffectType != ESkillEffectType::ModifyEnergyCost)

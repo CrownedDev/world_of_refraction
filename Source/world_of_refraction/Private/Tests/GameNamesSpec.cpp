@@ -1,5 +1,3 @@
-// GameNamesSpec.cpp
-// B-126: every element and status effect has a cooked-safe player-facing name.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,8 +18,6 @@
 
 BEGIN_DEFINE_SPEC(FGameNamesSpec, "WoR.Text.GameNames",
 				  EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
-	/** Each value of TEnum has a non-empty name that isn't its raw identifier (a single-word identifier
-	 *  such as "Fire" may be its own name). */
 	template <typename TEnum>
 	void ExpectEveryValueNamed(TFunctionRef<FText(TEnum)> GetName);
 END_DEFINE_SPEC(FGameNamesSpec)
@@ -34,7 +30,6 @@ void FGameNamesSpec::ExpectEveryValueNamed(TFunctionRef<FText(TEnum)> GetName)
 	{
 		return;
 	}
-	// The last entry is the generated _MAX.
 	for (int32 Index = 0; Index < Enum->NumEnums() - 1; ++Index)
 	{
 		const FString Identifier = Enum->GetNameStringByIndex(Index);
@@ -73,7 +68,7 @@ void FGameNamesSpec::Define()
 	{
 		ExpectEveryValueNamed<EDefenseType>(&WoRGameNames::GetDefenseTypeName);
 		ExpectEveryValueNamed<ECombatRow>(&WoRGameNames::GetCombatRowName);
-		ExpectEveryValueNamed<EFieldMovementType>(&WoRGameNames::GetFieldMovementName); // B-458
+		ExpectEveryValueNamed<EFieldMovementType>(&WoRGameNames::GetFieldMovementName);
 		ExpectEveryValueNamed<ESpellSchool>(&WoRGameNames::GetSpellSchoolName);
 		ExpectEveryValueNamed<EMerchantType>(&WoRGameNames::GetMerchantTypeName);
 		TestEqual(TEXT("Block reads Guard"), WoRGameNames::GetDefenseTypeName(EDefenseType::Block).ToString(), FString(TEXT("Guard")));
@@ -165,7 +160,7 @@ void FGameNamesSpec::Define()
 		URingData *Ring = NewObject<URingData>(GetTransientPackage());
 		Ring->Form = EAdapterForm::Ring;
 		const FString Form = WoRGameNames::GetAdapterFormName(EAdapterForm::Ring).ToString();
-		Ring->Name = FString::Printf(TEXT("%s %s"), *WoRGameNames::GetAdapterWord().ToString(), *Form); // the empty adapter's own reading: not a name of its own
+		Ring->Name = FString::Printf(TEXT("%s %s"), *WoRGameNames::GetAdapterWord().ToString(), *Form);
 		FRuntimeAttachedItem Socket;
 		TestEqual(TEXT("empty: the adapter word, then the form (D-223)"), WoRGameNames::GetAdapterName(Ring, Socket).ToString(),
 				  FString::Printf(TEXT("%s %s"), *WoRGameNames::GetAdapterWord().ToString(), *Form));
@@ -200,4 +195,4 @@ void FGameNamesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

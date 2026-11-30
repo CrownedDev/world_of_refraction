@@ -1,4 +1,3 @@
-// VendorServiceWidget.cpp
 
 #include "UI/Shop/VendorServiceWidget.h"
 
@@ -252,7 +251,7 @@ void UVendorServiceWidget::HandleActClicked()
 	}
 	else if (!bConfirming)
 	{
-		// D-016: ask first; the second press does it.
+		// D-016
 		bConfirming = true;
 		Status = WoRVendorServices::GetConfirmText(GetWorld(), Service, Member, Row);
 	}

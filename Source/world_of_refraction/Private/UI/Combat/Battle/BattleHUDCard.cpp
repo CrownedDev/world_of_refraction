@@ -1,6 +1,4 @@
-// BattleHUDCard.cpp
-// B-503k: a party card in a fight keeps the gear tooltip on hover but no gear line (Crown: no "Generic Primary Weapon").
-// B-503m: the HP and EP numbers are drawn on their bars (no separate lines); B-585 (D-257): the build-up bar's too.
+// D-257
 
 #include "UI/Combat/Battle/BattleHUDCard.h"
 
@@ -20,7 +18,7 @@
 #include "Components/VerticalBoxSlot.h"
 #include "UI/Combat/Battle/BattleHUDView.h"
 
-#define LOCTEXT_NAMESPACE "BattleHUD" // the card's texts kept their keys when it left the battle HUD
+#define LOCTEXT_NAMESPACE "BattleHUD"
 
 namespace
 {
@@ -32,7 +30,6 @@ namespace
 		}
 	}
 
-	/** A card bar; B-503m: its empty part in a quiet tint, so an empty bar reads as part of the card. */
 	UProgressBar *MakeBar(UWidgetTree *Tree, const FLinearColor &Fill)
 	{
 		UProgressBar *Bar = Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass());
@@ -43,7 +40,6 @@ namespace
 		return Bar;
 	}
 
-	/** A bar's number, centred over what Layers already holds. */
 	UTextBlock *AddBarNumber(UWidgetTree *Tree, UOverlay *Layers)
 	{
 		using namespace BattleCardStyle;
@@ -51,7 +47,7 @@ namespace
 		UTextBlock *Number = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
 		FSlateFontInfo Font = Number->GetFont();
 		Font.Size = BarFontSize;
-		Font.OutlineSettings.OutlineSize = BarTextOutlineSize; // B-436b: readable on the fill and on the empty part
+		Font.OutlineSettings.OutlineSize = BarTextOutlineSize;
 		Font.OutlineSettings.OutlineColor = BarTextOutlineColor;
 		Number->SetFont(Font);
 		Number->SetColorAndOpacity(FSlateColor(TextColor));
@@ -63,7 +59,6 @@ namespace
 		return Number;
 	}
 
-	/** B-503m: a pool's bar with its number drawn on it ("HP 129 / 129"); returns the row, to show or hide. */
 	USizeBox *BuildNumberBar(UWidgetTree *Tree, UVerticalBox *Rows, const FLinearColor &Fill, TObjectPtr<UProgressBar> &OutBar,
 							 TObjectPtr<UTextBlock> &OutText)
 	{
@@ -87,8 +82,6 @@ namespace
 		return BarSize;
 	}
 
-	/** B-592b: the HP-cost ghost, laid over the card's HP bar under its number: a lead spacer, the chunk, a tail
-	 *  spacer, weighted by Push so the chunk ends where the fill ends. Hidden until a cost shows. */
 	void BuildHPGhost(UWidgetTree *Tree, FBattleHUDCard &Card)
 	{
 		UOverlay *Layers = Card.HPBar ? Cast<UOverlay>(Card.HPBar->GetParent()) : nullptr;
@@ -109,14 +102,13 @@ namespace
 				PartSlot->SetVerticalAlignment(VAlign_Fill);
 			}
 		}
-		if (UOverlaySlot *RowSlot = Cast<UOverlaySlot>(Layers->InsertChildAt(1, Card.HPGhostRow))) // over the bar, under the number
+		if (UOverlaySlot *RowSlot = Cast<UOverlaySlot>(Layers->InsertChildAt(1, Card.HPGhostRow)))
 		{
 			RowSlot->SetHorizontalAlignment(HAlign_Fill);
 			RowSlot->SetVerticalAlignment(VAlign_Fill);
 		}
 	}
 
-	/** B-592b: weights the ghost row so the chunk is the last HPGhostFraction of the fill, in its colour. */
 	void PushHPGhost(const FBattleHUDCard &Card)
 	{
 		using namespace BattleCardStyle;
@@ -126,7 +118,7 @@ namespace
 			return;
 		}
 		const float Fill = FMath::Clamp(Card.HPFraction, 0.0f, 1.0f);
-		const float Ghost = FMath::Clamp(Card.HPGhostFraction, 0.0f, Fill); // a lethal cost covers what is left
+		const float Ghost = FMath::Clamp(Card.HPGhostFraction, 0.0f, Fill);
 		Card.HPGhostRow->SetVisibility(Ghost > 0.0f ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		const float Weights[] = {Fill - Ghost, Ghost, 1.0f - Fill};
 		for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(Weights)); ++Index)
@@ -142,9 +134,7 @@ namespace
 		Card.HPGhost->SetBrushColor(Card.bHPGhostKills ? HPGhostKillColor : HPGhostColor);
 	}
 
-	/** The buildup bar, with a row of crack marks laid over it: spacers weighted by the gaps between
-	 *  BattleHUDView::GetCrackPositions, a thin mark at each. Marks are Hidden (not Collapsed) so the row keeps its spacing.
-	 *  B-585 (D-257): as tall as the card's HP bar, with no label; with bNumber its number on it, over the cracks. */
+	// D-257
 	void BuildBuildupBar(UWidgetTree *Tree, FBattleHUDCard &Card, UVerticalBox *Rows, bool bNumber)
 	{
 		using namespace BattleCardStyle;
@@ -213,15 +203,13 @@ FBattleCardParts BattleHUDCard::GetParts(EBattleCardLevel Level, bool bParty)
 {
 	FBattleCardParts Parts;
 	Parts.bHPBar = Level != EBattleCardLevel::Hub;
-	Parts.bBuildupBar = Level == EBattleCardLevel::Battle; // D-216: the trial's bar is always empty after a fight (SB-18)
+	Parts.bBuildupBar = Level == EBattleCardLevel::Battle;  // D-216, SB-18
 	Parts.bHPLine = Parts.bEPLine = Level != EBattleCardLevel::Hub && bParty;
 	Parts.bBuildupLine = Level == EBattleCardLevel::Battle && bParty;
 	Parts.bActions = false; // B-436g (D-260): the pips moved to the command menu's tab; OBSOLETE with ActionsText, kept until PIE (docs/PIE/Sweep.md)
-	Parts.bStatus = Level == EBattleCardLevel::Battle && !bParty; // D-261 (B-586): a party member's effects are in Intel
-	// B-436c drew the target marker's tier here; B-582c (Crown, 2026-11-23): no tier line on the floating card. TierLine
-	// stays on the card data for wor.UI.Print.
+	Parts.bStatus = Level == EBattleCardLevel::Battle && !bParty;  // D-261
 	Parts.bTier = false;
-	Parts.bFixedWidth = Level != EBattleCardLevel::Hub; // the hub's name-only card shrinks to the name
+	Parts.bFixedWidth = Level != EBattleCardLevel::Hub;
 	return Parts;
 }
 
@@ -246,10 +234,9 @@ UBorder *BattleHUDCard::Build(UWidgetTree *Tree, FBattleHUDCard &Card, EBattleCa
 
 	const FBattleCardParts Parts = GetParts(Level, Card.bParty);
 	Card.Frame = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
-	// B-582c QA: the fill is the brush's own (Push swaps it), not SetBrushColor, which would also tint the acting frame.
 	Card.Frame->SetBrush(FSlateColorBrush(CardColor));
 	Card.Frame->SetPadding(FMargin(CardPadding));
-	Card.Frame->SetVisibility(ESlateVisibility::HitTestInvisible); // B-598b (Crown): no gear tooltip; clicks go through
+	Card.Frame->SetVisibility(ESlateVisibility::HitTestInvisible);
 	USizeBox *Width = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 	if (Parts.bFixedWidth)
 	{
@@ -261,11 +248,11 @@ UBorder *BattleHUDCard::Build(UWidgetTree *Tree, FBattleHUDCard &Card, EBattleCa
 	Width->AddChild(Rows);
 
 	Card.NameText = AddText(Tree, Rows, NameFontSize);
-	Card.NameText->SetAutoWrapText(Parts.bFixedWidth); // wrapping needs a width: a fitted card keeps the name on one line
-	Card.NameText->SetJustification(ETextJustify::Center); // B-582c (Crown): names centred on every card
-	Card.DetailText = AddText(Tree, Rows, LineFontSize); // D-229: the kind name ("Fire Refractor")
+	Card.NameText->SetAutoWrapText(Parts.bFixedWidth);
+	Card.NameText->SetJustification(ETextJustify::Center);
+	Card.DetailText = AddText(Tree, Rows, LineFontSize);  // D-229
 
-	// B-503m: the numbers sit on the bars (HP on the HP bar, EP on its own bar); an enemy's HP bar has no number (Q-391).
+	// Q-391
 	if (Parts.bHPBar && Parts.bHPLine)
 	{
 		BuildNumberBar(Tree, Rows, PartyHPColor, Card.HPBar, Card.HPText);
@@ -293,8 +280,8 @@ UBorder *BattleHUDCard::Build(UWidgetTree *Tree, FBattleHUDCard &Card, EBattleCa
 	}
 	if (Parts.bActions)
 	{
-		Card.ActionsText = AddText(Tree, Rows, LineFontSize);	   // B-170e
-		Card.ActionsText->SetVisibility(ESlateVisibility::HitTestInvisible); // B-170h2: every fight banks actions
+		Card.ActionsText = AddText(Tree, Rows, LineFontSize);
+		Card.ActionsText->SetVisibility(ESlateVisibility::HitTestInvisible);
 	}
 	if (Parts.bStatus)
 	{
@@ -313,7 +300,7 @@ void BattleHUDCard::Push(const FBattleHUDCard &Card)
 	using namespace BattleCardStyle;
 
 	SetTextSafe(Card.NameText, Card.Name);
-	if (Card.Frame) // B-582c (Crown): the acting party card's frame, in its selector colour, says whose turn it is
+	if (Card.Frame)
 	{
 		if (Card.bActing && Card.bParty)
 		{
@@ -332,14 +319,14 @@ void BattleHUDCard::Push(const FBattleHUDCard &Card)
 	if (Card.HPBar)
 	{
 		Card.HPBar->SetPercent(Card.HPFraction);
-		if (Card.bParty) // B-436b
+		if (Card.bParty)
 		{
 			Card.HPBar->SetFillColorAndOpacity(Card.bLowHP ? LowHPColor : PartyHPColor);
 		}
 	}
 	if (!Card.bLowHP)
 	{
-		SetHPPulse(Card, 1.0f); // a healed card stops dimming at once
+		SetHPPulse(Card, 1.0f);
 	}
 	SetTextSafe(Card.HPText, Card.HPLine);
 	PushHPGhost(Card);
@@ -354,7 +341,7 @@ void BattleHUDCard::Push(const FBattleHUDCard &Card)
 	}
 	SetTextSafe(Card.ActionsText, Card.ActionsLine);
 	SetTextSafe(Card.StatusText, Card.StatusLine);
-	if (Card.StatusText) // B-582c QA: no effects, no empty row under the bars
+	if (Card.StatusText)
 	{
 		Card.StatusText->SetVisibility(Card.StatusLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}

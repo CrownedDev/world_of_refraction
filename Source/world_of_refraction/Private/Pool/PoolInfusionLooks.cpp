@@ -1,6 +1,4 @@
-// PoolInfusionLooks.cpp
-// B-626c (Q-626c): the owned infusion looks and each character's picks, UPoolSubsystem's cosmetics half, kept out of
-// PoolSubsystem.cpp. Owned by the party, picked per character per place (D-279) per look key; no pick shows the default look.
+// Q-626c, D-279
 
 #include "Pool/PoolSubsystem.h"
 #include "Infusion/InfusionLookData.h"

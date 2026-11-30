@@ -1,16 +1,3 @@
-// EquipmentBonusGenerator.h
-// Static factory for FEquipmentStatBonus rolls. Drives the two SpendPending*
-// algorithms on the struct by populating the matching pending pools then
-// invoking them. Used by:
-//  - Loot drop pipelines (when a generated item rolls a stat bonus)
-//  - Blueprint callers needing a one-shot full roll without touching the
-//    asset's pending/savings pools.
-//
-// UEquipmentDataBase's CallInEditor debug buttons no longer go through this
-// generator — they drive the per-struct pending/savings flow directly.
-//
-// All methods are static — no per-instance state. Pure functions of the
-// input tier + (optional) explicit pillar weights + the underlying RNG.
 
 #pragma once
 
@@ -25,18 +12,12 @@
 
 namespace EquipmentBonusGen
 {
-    /** Substat capacity budget. FIXED at every tier (TierPowerScaling §3) — gear rolls the
-     *  same ~20 points regardless of tier. This is a deliberate high-tier NERF on point COUNT
-     *  (S used to roll 45); the per-point tier conversion (cluster 3c) repays it on point VALUE,
-     *  so a higher-tier point converts to MORE. NOT a regression. Signature kept (Tier ignored)
-     *  so callers are unchanged and a future per-tier reintroduction is a one-line revert. */
     inline int32 GetSubstatBudget(EItemTier Tier)
     {
         (void)Tier;
         return CombatConstants::FIXED_SUBSTAT_BUDGET;
     }
 
-    /** Tier → pillar magnitude budget. */
     inline float GetPillarBudget(EItemTier Tier)
     {
         switch (Tier)

@@ -1,6 +1,4 @@
-// SourceBreakRules.h
-// D-083: what a skill can still do when its source's crystal breaks mid-fight. Broken skills stay
-// in the menu, greyed out with one of these reasons, and the executor refuses them.
+// D-083
 
 #pragma once
 
@@ -9,7 +7,6 @@
 
 namespace SourceBreakRules
 {
-	/** A ring whose crystal broke still casts spells of this tier. */
 	constexpr EItemTier BROKEN_RING_SPELL_TIER = EItemTier::F_Tier;
 
 	inline bool IsRingSpellUsableWhenBroken(EItemTier SpellTier)

@@ -1,4 +1,3 @@
-// BossData.cpp
 
 #include "Combat/Boss/BossData.h"
 
@@ -47,11 +46,9 @@ TArray<FBossPhase> UBossData::GetPresetPhases(EBossStyle Style)
 	switch (Style)
 	{
 	case EBossStyle::Planning:
-		// Planning: statuses matter, so the second phase is a hidden status-break count.
 		return {MakePresetPhase(TEXT("Planning1"), EBossPhaseConditionKind::HPBelowPercent, PLANNING_FIRST_HP_POINT, FIRST_PHASE_WEATHER),
 				MakePresetPhase(TEXT("Planning2"), EBossPhaseConditionKind::StatusBreaks, PLANNING_STATUS_BREAKS, SECOND_PHASE_WEATHER)};
 	case EBossStyle::Timing:
-		// Timing: the fight speeds up after a while (hidden turn count, never an enrage).
 		return {MakePresetPhase(TEXT("Timing1"), EBossPhaseConditionKind::HPBelowPercent, FIRST_HP_POINT, FIRST_PHASE_WEATHER),
 				MakePresetPhase(TEXT("Timing2"), EBossPhaseConditionKind::TurnCount, TIMING_TURN_COUNT, SECOND_PHASE_WEATHER)};
 	case EBossStyle::Both:
@@ -84,8 +81,6 @@ UBossData *UBossData::FindFor(const UCharacterData *Character)
 		UBossData *Data = Cast<UBossData>(Asset.GetAsset());
 		return Data && Data->Boss == Character ? Data : nullptr;
 	};
-	// B-263: an asset saved since Boss became searchable carries its boss as a tag, so a non-match is skipped
-	// without loading it (and the montages and VFX it references). An older asset has no tag and is loaded.
 	TArray<const FAssetData *> SkippedByTag;
 	for (const FAssetData &Asset : Assets)
 	{
@@ -95,9 +90,8 @@ UBossData *UBossData::FindFor(const UCharacterData *Character)
 			const FSoftObjectPath TagPath(FPackageName::ExportTextPathToObjectPath(BossTag));
 			if (TagPath != CharacterPath)
 			{
-				// Only a tag naming no asset any more (a renamed character) is worth loading the slow way.
 				const FAssetData Target = TagPath.IsNull() ? FAssetData() : Registry.GetAssetByObjectPath(TagPath);
-				if (!TagPath.IsNull() && (!Target.IsValid() || Target.IsRedirector())) // a rename leaves a redirector
+				if (!TagPath.IsNull() && (!Target.IsValid() || Target.IsRedirector()))
 				{
 					SkippedByTag.Add(&Asset);
 				}
@@ -109,7 +103,6 @@ UBossData *UBossData::FindFor(const UCharacterData *Character)
 			return Data;
 		}
 	}
-	// A tag can hold the character's old path if it was renamed since the boss was saved; check those the slow way.
 	for (const FAssetData *Asset : SkippedByTag)
 	{
 		if (UBossData *Data = LoadIfFor(*Asset))
@@ -127,7 +120,7 @@ FString UBossData::GetBossDataString() const
 	FString Out = FString::Printf(TEXT("Boss %s (%s, style %s): %d phase(s)%s, opening cinematic %s"), *GetName(),
 								  Boss ? *Boss->Name : TEXT("<no character>"), *UEnum::GetValueAsString(Style), InUse.Num(),
 								  Phases.IsEmpty() && !InUse.IsEmpty() ? TEXT(" from the style preset") : TEXT(""),
-								  OpeningSequence.IsNull() ? TEXT("none") : *OpeningSequence.ToString()); // B-406
+								  OpeningSequence.IsNull() ? TEXT("none") : *OpeningSequence.ToString());
 	for (const FBossPhase &Phase : InUse)
 	{
 		TArray<FString> Conditions;
@@ -140,7 +133,7 @@ FString UBossData::GetBossDataString() const
 							   Phase.WeatherIntensity, Phase.DialogueId.IsNone() ? TEXT("") : *FString::Printf(TEXT(", dialogue %s"), *Phase.DialogueId.ToString()));
 		if (!Phase.CinematicSequence.IsNull())
 		{
-			Out += FString::Printf(TEXT(", cinematic %s"), *Phase.CinematicSequence.ToString()); // B-406
+			Out += FString::Printf(TEXT(", cinematic %s"), *Phase.CinematicSequence.ToString());
 		}
 	}
 	for (const FBossTrigger &Trigger : Triggers)

@@ -1,7 +1,3 @@
-// SeamlessTravelSpec.cpp
-// B-227 (Design/CoopStateOwnership.md #1): levels change by seamless travel on a listen server. The game
-// modes allow it and use AWoRGameState; a PlayerState hands its wallet to the next level's one. The travel
-// itself needs two players in PIE (docs/PIE/B-227.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +25,7 @@ void FSeamlessTravelSpec::Define()
 {
 	It("has the trial and battle game modes travel seamlessly with AWoRGameState", [this]()
 	{
-		for (const AGameModeBase *Mode : {static_cast<const AGameModeBase *>(GetDefault<AWoRGameModeBase>()), // B-529: the hub's parent
+		for (const AGameModeBase *Mode : {static_cast<const AGameModeBase *>(GetDefault<AWoRGameModeBase>()),
 										  static_cast<const AGameModeBase *>(GetDefault<ATrialGameMode>()),
 										  static_cast<const AGameModeBase *>(GetDefault<ABattleGameMode>())})
 		{
@@ -52,7 +48,7 @@ void FSeamlessTravelSpec::Define()
 		UCurrencyComponent *Wallet = Old->GetWallet();
 		Wallet->Add(ECurrencyType::Gold, TRAVEL_TEST_GOLD);
 		Wallet->Add(ECurrencyType::Prisms, TRAVEL_TEST_PRISMS);
-		Wallet->Add(ECurrencyType::ElementalEssence, TRAVEL_TEST_ESSENCE); // B-333b: the seven balances
+		Wallet->Add(ECurrencyType::ElementalEssence, TRAVEL_TEST_ESSENCE);
 
 		Old->CopyProperties(Next);
 		const UCurrencyComponent *Carried = Next->GetWallet();

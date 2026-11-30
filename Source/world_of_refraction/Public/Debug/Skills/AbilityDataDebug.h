@@ -1,5 +1,5 @@
 #pragma once
-// Fill out your copyright notice in the Description page of Project Settings.
+// copyright notice in the Description page of Project Settings.
 
 #pragma once
 

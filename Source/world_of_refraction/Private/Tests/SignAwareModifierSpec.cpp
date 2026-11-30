@@ -1,7 +1,4 @@
-// SignAwareModifierSpec.cpp
-// B-267 (D-054, Q-267): Turn Speed and Energy Cost modifiers take their direction from the side. On an ally
-// the modifier is a buff (faster turns, cheaper skills) and survives a debuff cleanse; on an enemy it's a
-// debuff (slower turns, dearer skills) and a debuff cleanse removes it.
+// D-054, Q-267
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -86,7 +83,7 @@ void FSignAwareModifierSpec::Define()
 			Enemy = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 			if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("TurnManager"), TurnManager))
 			{
-				EffectManager = nullptr; // each case returns early
+				EffectManager = nullptr;
 				return;
 			}
 			TurnManager->InitializeCombat({Caster, Ally}, {Enemy});

@@ -1,4 +1,3 @@
-// SettingsScreenModel.cpp
 
 #include "UI/Menus/SettingsScreenModel.h"
 
@@ -27,7 +26,6 @@ namespace SettingsScreenBuild
 		return bOn ? LOCTEXT("On", "On") : LOCTEXT("Off", "Off");
 	}
 
-	/** A row the code has no setting for yet: listed (the mockup is approved with it), focusable, and it says so. */
 	FSettingsRow NotBuilt(ESettingId Id, const FText &Label, const FText &Explanation)
 	{
 		FSettingsRow Row;
@@ -53,7 +51,6 @@ namespace SettingsScreenBuild
 		return Out;
 	}
 
-	/** B-631: an On / Off row: its value, its two choices (On first) and the switch look. */
 	void SetSwitch(FSettingsRow &Row, bool bOn, bool bDefaultOn, const FText &OnWhat, const FText &OffWhat)
 	{
 		Row.Value = OnOff(bOn);
@@ -62,7 +59,6 @@ namespace SettingsScreenBuild
 		Row.bSwitch = true;
 	}
 
-	/** B-631: a row of named choices (Left / Right step them in this order); Current is the one in use. */
 	void SetChoices(FSettingsRow &Row, TArray<FSettingsChoice> &&Choices, int32 Current)
 	{
 		Row.Choices = MoveTemp(Choices);
@@ -122,7 +118,7 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 		TurnView.Id = ESettingId::TurnView;
 		TurnView.Label = FCombatCameraRules::GetTurnViewSettingName();
 		TurnView.Explanation = LOCTEXT("TurnViewExplain", "Where the camera sits on your turn in a fight: behind and above the character, over their shoulder, or from the side.");
-		// In ETurnViewStyle's order, so Left / Right step as ChangeSetting does; Over the Shoulder is the default (Q-600g).
+		// Q-600g
 		SetChoices(TurnView,
 				   {Choice(FCombatCameraRules::GetTurnViewStyleName(ETurnViewStyle::CentredWide), LOCTEXT("TurnViewWide", "Behind and above your side; the whole fight on screen."), false),
 					Choice(FCombatCameraRules::GetTurnViewStyleName(ETurnViewStyle::OverTheShoulder), LOCTEXT("TurnViewShoulder", "Close behind the fighter whose turn it is."), true),
@@ -142,7 +138,7 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 						  LOCTEXT("CornerHintsExplain", "Shows which button does what, in the corner of the screen.")));
 		Rows.Add(NotBuilt(ESettingId::BossCinematics, LOCTEXT("BossCinematics", "Boss cinematics"),
 						  LOCTEXT("BossCinematicsExplain", "Plays the short scene when a great foe appears or changes phase. They can always be skipped.")));
-		FSettingsRow Idle; // B-453e (D-190)
+		FSettingsRow Idle;  // D-190
 		Idle.Id = ESettingId::AIFinishesTurn;
 		Idle.Label = LOCTEXT("AIFinishesTurn", "Auto-finish turn");
 		Idle.Explanation = FText::Format(LOCTEXT("AIFinishesTurnExplain", "If you don't act for {0} seconds, the AI plays the rest of your turn. Your next turn is yours again."),
@@ -152,7 +148,7 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 		Rows.Add(Idle);
 		Rows.Add(NotBuilt(ESettingId::TutorialTips, LOCTEXT("TutorialTips", "Tutorial tips"),
 						  LOCTEXT("TutorialTipsExplain", "Short tips the first time something new comes up.")));
-		FSettingsRow Intel; // B-587 (D-262)
+		FSettingsRow Intel;  // D-262
 		Intel.Id = ESettingId::IntelKey;
 		Intel.Label = LOCTEXT("IntelKey", "Intel key");
 		Intel.Explanation = LOCTEXT("IntelKeyExplain", "V / R3 in a fight. Cycle: the first press shows your party, the second the enemies, the third closes it. Open and close: each press opens or closes it. Holding it always closes.");
@@ -161,7 +157,7 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 					Choice(LOCTEXT("IntelKeyOpenClose", "Open and close"), LOCTEXT("IntelKeyOpenCloseWhat", "Each press opens or closes it."), false)},
 				   !Save || Save->IsIntelKeyCycle() ? 0 : 1);
 		Rows.Add(Intel);
-		FSettingsRow Layout; // B-590 (D-264)
+		FSettingsRow Layout;  // D-264
 		Layout.Id = ESettingId::TurnOrderLayout;
 		Layout.Label = LOCTEXT("TurnOrderLayout", "Turn order layout");
 		Layout.Explanation = LOCTEXT("TurnOrderLayoutExplain", "How the fight's turn order sits at the top right: a row across, or a column down the side.");
@@ -170,7 +166,7 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 					Choice(LOCTEXT("TurnOrderColumn", "Column"), LOCTEXT("TurnOrderColumnWhat", "A column down the right side."), false)},
 				   Save && Save->IsTurnOrderColumn() ? 1 : 0);
 		Rows.Add(Layout);
-		FSettingsRow Turns; // B-590 (D-264)
+		FSettingsRow Turns;  // D-264
 		Turns.Id = ESettingId::TurnsShown;
 		Turns.Label = LOCTEXT("TurnsShown", "Turns shown");
 		Turns.Explanation = FText::Format(LOCTEXT("TurnsShownExplain", "How many turns the turn order shows, the current one included: {0} to {1}."),
@@ -185,8 +181,8 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 	}
 	else if (Page == ESettingsPage::Accessibility)
 	{
-		Rows.Add(BattleControlsRow()); // repeated here on purpose: people look for it in both places
-		FSettingsRow Text; // B-453d (D-190)
+		Rows.Add(BattleControlsRow());
+		FSettingsRow Text;  // D-190
 		Text.Id = ESettingId::TextSize;
 		Text.Label = WoRTextSize::GetSettingName();
 		Text.Explanation = LOCTEXT("TextSizeExplain", "Makes the text in menus and in fights larger: the whole screen's text and panels grow together.");
@@ -196,14 +192,14 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 					Choice(WoRTextSize::GetLevelName(ETextSizeLevel::Larger), LOCTEXT("TextSizeLarger", "Text and panels two sizes up."), false)},
 				   static_cast<int32>(Save ? Save->GetTextSizeLevel() : ETextSizeLevel::Normal));
 		Rows.Add(Text);
-		FSettingsRow Movement; // B-453b (D-190, D-078)
+		FSettingsRow Movement;  // D-190, D-078
 		Movement.Id = ESettingId::FightCameraMovement;
 		Movement.Label = LOCTEXT("FightCameraMovement", "Camera motion");
 		Movement.Explanation = LOCTEXT("FightCameraMovementExplain", "Off keeps the camera still during attacks, for anyone the movement makes unwell.");
 		SetSwitch(Movement, !Save || !Save->IsFightCameraMovementOff(), true, LOCTEXT("FightCameraMovementOn", "The camera moves with attacks."),
 				  LOCTEXT("FightCameraMovementOff", "One still view through the fight."));
 		Rows.Add(Movement);
-		FSettingsRow Shake; // B-453a (D-190)
+		FSettingsRow Shake;  // D-190
 		Shake.Id = ESettingId::ScreenShake;
 		Shake.Label = FCombatCameraRules::GetScreenShakeSettingName();
 		Shake.Explanation = LOCTEXT("ScreenShakeExplain", "How much the screen shakes on heavy hits: full, reduced to half, or off.");
@@ -213,14 +209,14 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildRows(const UWorld *World, ESettings
 					Choice(FCombatCameraRules::GetScreenShakeLevelName(EScreenShakeLevel::Off), LOCTEXT("ScreenShakeOff", "The screen stays still."), false)},
 				   static_cast<int32>(Save ? Save->GetScreenShakeLevel() : EScreenShakeLevel::Full));
 		Rows.Add(Shake);
-		FSettingsRow Hold; // B-453c (D-190)
+		FSettingsRow Hold;  // D-190
 		Hold.Id = ESettingId::HoldToConfirm;
 		Hold.Label = LOCTEXT("HoldToConfirm", "Hold to confirm");
 		Hold.Explanation = LOCTEXT("HoldToConfirmExplain", "Asks you to hold the button, not press it, before something that can't be undone. Off: a second press confirms.");
 		SetSwitch(Hold, !Save || Save->IsHoldToConfirmOn(), true, LOCTEXT("HoldToConfirmOn", "Hold the button before something that can't be undone."),
 				  LOCTEXT("HoldToConfirmOff", "A second press confirms."));
 		Rows.Add(Hold);
-		FSettingsRow Letters; // B-453f (D-190)
+		FSettingsRow Letters;  // D-190
 		Letters.Id = ESettingId::ElementLetters;
 		Letters.Label = LOCTEXT("ElementLetters", "Element letters");
 		Letters.Explanation = LOCTEXT("ElementLettersExplain", "Adds a letter to each element's colour, so elements can be told apart without colour: damage numbers read \"120 Fi\" and the status line names the element.");
@@ -261,8 +257,6 @@ TArray<FSettingsKeyRow> WoRSettingsScreen::BuildKeyRows()
 {
 	using namespace SettingsScreenBuild;
 
-	// The built rows of docs/Design/InputMap.md; a key added there gets its row here in the same change.
-	// B-631: Battle first, as the settings v2 mockup's kind plate (Battle, Field, Menus).
 	TArray<FSettingsKeyRow> Rows;
 	Rows.Add(Heading(LOCTEXT("SectionBattle", "Battle")));
 	Rows.Add(Key(LOCTEXT("KeyAttack", "Attack"), LOCTEXT("KeyAttackKB", "1"), LOCTEXT("KeyAttackPad", "A")));
@@ -272,7 +266,7 @@ TArray<FSettingsKeyRow> WoRSettingsScreen::BuildKeyRows()
 	Rows.Add(Key(LOCTEXT("KeyFlee", "Flee"), LOCTEXT("KeyFleeKB", "5"), LOCTEXT("KeyFleePad", "D-pad down")));
 	Rows.Add(Key(LOCTEXT("KeySwitchWeapon", "Switch weapon"), LOCTEXT("KeySwitchWeaponKB", "6"), LOCTEXT("KeySwitchWeaponPad", "D-pad left")));
 	Rows.Add(Key(LOCTEXT("KeyChangeRing", "Switch adapter"), LOCTEXT("KeyChangeRingKB", "7"), LOCTEXT("KeyChangeRingPad", "D-pad right")));
-	Rows.Add(Key(LOCTEXT("KeyDefend", "Defend"), LOCTEXT("KeyDefendKB", "R"), LOCTEXT("KeyDefendPad", "RB"))); // B-627
+	Rows.Add(Key(LOCTEXT("KeyDefend", "Defend"), LOCTEXT("KeyDefendKB", "R"), LOCTEXT("KeyDefendPad", "RB")));
 	Rows.Add(Key(LOCTEXT("KeyEndTurn", "End turn"), LOCTEXT("KeyEndTurnKB", "G"), LOCTEXT("KeyEndTurnPad", "D-pad left")));
 	Rows.Add(Key(LOCTEXT("KeyInfusionSource", "Infusion source"), LOCTEXT("KeyInfusionSourceKB", "R"), LOCTEXT("KeyInfusionSourcePad", "LB")));
 	Rows.Add(Key(LOCTEXT("KeyInfusionLevel", "Infusion level"), LOCTEXT("KeyInfusionLevelKB", "T"), LOCTEXT("KeyInfusionLevelPad", "RB")));
@@ -340,7 +334,6 @@ TArray<FSettingsRow> WoRSettingsScreen::BuildKeyPage(int32 Section)
 
 bool WoRSettingsScreen::SetSettingChoice(UWorld *World, ESettingId Id, int32 Choice)
 {
-	// The setting's row, from whichever page lists it (the battle controls row is on two).
 	const auto FindRow = [World, Id](FSettingsRow &Out)
 	{
 		for (const ESettingsPage Page : {ESettingsPage::Gameplay, ESettingsPage::Accessibility})
@@ -361,7 +354,6 @@ bool WoRSettingsScreen::SetSettingChoice(UWorld *World, ESettingId Id, int32 Cho
 	{
 		return false;
 	}
-	// One step at a time, so ChangeSetting stays the one place a setting changes; never more than a lap.
 	const int32 Direction = Choice > Row.Current ? 1 : -1;
 	bool bChanged = false;
 	for (int32 Step = 0; Step < Row.Choices.Num() && Row.Current != Choice; ++Step)
@@ -387,7 +379,7 @@ bool WoRSettingsScreen::ChangeSetting(UWorld *World, ESettingId Id, int32 Direct
 	{
 	case ESettingId::TurnView:
 	{
-		const int32 StyleCount = static_cast<int32>(StaticEnum<ETurnViewStyle>()->NumEnums()) - 1; // the last is _MAX
+		const int32 StyleCount = static_cast<int32>(StaticEnum<ETurnViewStyle>()->NumEnums()) - 1;
 		const int32 Current = static_cast<int32>(Save->GetTurnViewStyle());
 		const int32 Step = Direction < 0 ? -1 : 1;
 		Save->SetTurnViewStyle(static_cast<ETurnViewStyle>(((Current + Step) % StyleCount + StyleCount) % StyleCount));
@@ -396,30 +388,30 @@ bool WoRSettingsScreen::ChangeSetting(UWorld *World, ESettingId Id, int32 Direct
 	case ESettingId::EndTurnButton:
 		Save->SetEndTurnButtonHidden(!Save->IsEndTurnButtonHidden());
 		return true;
-	case ESettingId::FightCameraMovement: // B-453b: the next fight reads it (UCombatCameraDirector::BeginCombat)
+	case ESettingId::FightCameraMovement:
 		Save->SetFightCameraMovementOff(!Save->IsFightCameraMovementOff());
 		return true;
-	case ESettingId::AIFinishesTurn: // B-453e: the next player turn reads it
+	case ESettingId::AIFinishesTurn:
 		Save->SetAIFinishesIdleTurnOn(!Save->IsAIFinishesIdleTurnOn());
 		return true;
-	case ESettingId::ElementLetters: // B-453f: the next number or status line reads it
+	case ESettingId::ElementLetters:
 		Save->SetElementLettersOn(!Save->IsElementLettersOn());
 		return true;
-	case ESettingId::TextSize: // B-453d: Normal, Large, Larger, wrapping either way; applied at once
+	case ESettingId::TextSize:
 	{
-		const int32 LevelCount = static_cast<int32>(StaticEnum<ETextSizeLevel>()->NumEnums()) - 1; // the last is _MAX
+		const int32 LevelCount = static_cast<int32>(StaticEnum<ETextSizeLevel>()->NumEnums()) - 1;
 		const int32 Current = static_cast<int32>(Save->GetTextSizeLevel());
 		const int32 Step = Direction < 0 ? -1 : 1;
 		Save->SetTextSizeLevel(static_cast<ETextSizeLevel>(((Current + Step) % LevelCount + LevelCount) % LevelCount));
 		return true;
 	}
-	case ESettingId::IntelKey: // B-587: the next press reads it (UBattleHUDWidget::PressIntelKey)
+	case ESettingId::IntelKey:
 		Save->SetIntelKeyCycle(!Save->IsIntelKeyCycle());
 		return true;
-	case ESettingId::TurnOrderLayout: // B-590: the next turn-order refresh reads it
+	case ESettingId::TurnOrderLayout:
 		Save->SetTurnOrderColumn(!Save->IsTurnOrderColumn());
 		return true;
-	case ESettingId::TurnsShown: // B-590: 1 to 6, stopping at the ends (a count, not a list to wrap)
+	case ESettingId::TurnsShown:
 	{
 		const int32 Current = Save->GetTurnsShown();
 		const int32 Next = FMath::Clamp(Current + (Direction < 0 ? -1 : 1), BattleHUDView::MIN_TURNS_SHOWN, BattleHUDView::MAX_TURNS_SHOWN);
@@ -430,25 +422,24 @@ bool WoRSettingsScreen::ChangeSetting(UWorld *World, ESettingId Id, int32 Direct
 		Save->SetTurnsShown(Next);
 		return true;
 	}
-	case ESettingId::HoldToConfirm: // B-453c
+	case ESettingId::HoldToConfirm:
 		Save->SetHoldToConfirmOn(!Save->IsHoldToConfirmOn());
 		return true;
-	case ESettingId::ScreenShake: // B-453a: Full, Reduced, Off, wrapping either way
+	case ESettingId::ScreenShake:
 	{
-		const int32 LevelCount = static_cast<int32>(StaticEnum<EScreenShakeLevel>()->NumEnums()) - 1; // the last is _MAX
+		const int32 LevelCount = static_cast<int32>(StaticEnum<EScreenShakeLevel>()->NumEnums()) - 1;
 		const int32 Current = static_cast<int32>(Save->GetScreenShakeLevel());
 		const int32 Step = Direction < 0 ? -1 : 1;
 		Save->SetScreenShakeLevel(static_cast<EScreenShakeLevel>(((Current + Step) % LevelCount + LevelCount) % LevelCount));
 		return true;
 	}
-	default: // not built yet (BuildRows says so)
+	default:
 		return false;
 	}
 }
 
 void WoRSettingsScreen::SaveChanges(UWorld *World)
 {
-	// A full save, as a rest spot's: the settings ride in the one save file (FSavedSettings).
 	USaveSubsystem *Save = SettingsScreenBuild::FindSave(World);
 	if (Save && !Save->SaveNow(World, /*bAsync=*/true))
 	{

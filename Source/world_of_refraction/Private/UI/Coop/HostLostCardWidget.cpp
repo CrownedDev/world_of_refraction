@@ -1,4 +1,3 @@
-// HostLostCardWidget.cpp
 
 #include "UI/Coop/HostLostCardWidget.h"
 
@@ -16,15 +15,12 @@
 
 namespace HostLostCardStyle
 {
-	// This card's own layout (mockup 3_host_lost, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float CardWidth = 840.0f;
 	constexpr float CardPadding = 36.0f;
 	constexpr float PipSize = 21.0f;
 	constexpr float PipGap = 27.0f;
-	/** Over the HUD and the menus: nothing else can be done while the run moves. */
 	constexpr int32 ZOrder = 100;
-	/** A world with no local player controller yet is looked at again this often, this many times. */
 	constexpr float PlayerRetrySeconds = 0.25f;
 	constexpr int32 PlayerRetryLimit = 8;
 	inline const FLinearColor BackdropColor(0.0f, 0.0f, 0.0f, 0.6f);
@@ -32,7 +28,7 @@ namespace HostLostCardStyle
 
 UHostLostCardWidget::UHostLostCardWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
-	SetIsFocusable(true); // B / Esc
+	SetIsFocusable(true);
 }
 
 TSharedRef<SWidget> UHostLostCardWidget::RebuildWidget()
@@ -78,7 +74,7 @@ TSharedRef<SWidget> UHostLostCardWidget::RebuildWidget()
 		CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		CardSlot->SetHorizontalAlignment(HAlign_Center);
 		CardSlot->SetVerticalAlignment(VAlign_Center);
-		HintText = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+		HintText = MakeHintBar(WidgetTree);
 		WoRKeyHints::SetHint(HintText, LOCTEXT("StopHint", "{Back}  Stop waiting"));
 		AddToColumn(Screen, HintText)->SetHorizontalAlignment(HAlign_Right);
 	}
@@ -91,7 +87,7 @@ void UHostLostCardWidget::Refresh(const FHostLostCard &InCard)
 	Card = InCard;
 	if (!TitleText)
 	{
-		return; // headless
+		return;
 	}
 	TitleText->SetText(Card.Title);
 	HostText->SetText(Card.HostLine);
@@ -114,7 +110,7 @@ void UHostLostCardWidget::PressStop()
 	UWoRHostHandOverSubsystem *HandOver = GI ? GI->GetSubsystem<UWoRHostHandOverSubsystem>() : nullptr;
 	if (Card.bCanStop && HandOver)
 	{
-		HandOver->StopWaiting(); // the step goes to None and the presenter hides this card
+		HandOver->StopWaiting();
 	}
 }
 
@@ -128,7 +124,7 @@ FReply UHostLostCardWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 		}
 		return FReply::Handled();
 	}
-	return FReply::Handled(); // nothing else reaches the world while the run moves
+	return FReply::Handled();
 }
 
 void UHostLostCardPresenter::Initialize(FSubsystemCollectionBase &Collection)
@@ -158,7 +154,6 @@ void UHostLostCardPresenter::HandleWorldActorsInitialized(const FActorsInitializ
 	{
 		return;
 	}
-	// The player controller comes after the actors: look once the world has ticked.
 	PlayerRetries = 0;
 	World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]() { Sync(); }));
 }
@@ -178,11 +173,10 @@ void UHostLostCardPresenter::Sync()
 		APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
 		if (!World || World->bIsTearingDown)
 		{
-			return; // going: the next world-up call shows the card
+			return;
 		}
 		if (!PC || !PC->IsLocalController())
 		{
-			// A client's controller can come a little after the world: look again shortly, a few times.
 			if (PlayerRetries++ < HostLostCardStyle::PlayerRetryLimit)
 			{
 				FTimerHandle Retry;

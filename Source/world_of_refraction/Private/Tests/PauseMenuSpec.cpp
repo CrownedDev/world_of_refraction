@@ -1,7 +1,4 @@
-// PauseMenuSpec.cpp
-// B-439 (D-181, D-176), B-632 (mockup menus/pause/v2): the game menu's model. Its seven pages in order, which ones
-// open, the header in the hub and in a run, This run's counts and time, and Quit in a run: the run's end pays nothing.
-// The screen itself is the PIE sheet (docs/PIE/B-632.md).
+// D-181, D-176
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,14 +19,13 @@
 namespace
 {
 	constexpr int32 PAUSE_TEST_SEED = 23;
-	constexpr int32 PAUSE_TEST_CHIP_COUNT = 5; // B-543: the place's money, Diamond and the essences (B-550: Dormant, Elemental, Stat)
-	/** B-632 (mockup menus/pause/v2): the pages, in order; no Character or Body row. */
+	constexpr int32 PAUSE_TEST_CHIP_COUNT = 5;
 	const EPauseMenuPage PAUSE_TEST_ORDER[] = {EPauseMenuPage::Resume, EPauseMenuPage::Loadout, EPauseMenuPage::Inventory, EPauseMenuPage::Party,
 											   EPauseMenuPage::Journal, EPauseMenuPage::Settings, EPauseMenuPage::Quit};
 	constexpr int32 PAUSE_TEST_ITEMS_SAVED = 4;
 	constexpr double PAUSE_TEST_SECONDS_SAVED = 125.0;
-	constexpr double PAUSE_TEST_MINUTES_ONLY = 1122.0; // 18:42
-	constexpr double PAUSE_TEST_PAST_AN_HOUR = 3909.0; // 1:05:09
+	constexpr double PAUSE_TEST_MINUTES_ONLY = 1122.0;
+	constexpr double PAUSE_TEST_PAST_AN_HOUR = 3909.0;
 
 	int32 PauseTestIndexOf(const TArray<FPauseMenuPage> &Pages, EPauseMenuPage Page)
 	{
@@ -143,7 +139,7 @@ void FPauseMenuSpec::Define()
 		TestEqual(TEXT("run: two items found"), InRun.ItemsFound, 2);
 		TestTrue(TEXT("run: its clock runs"), InRun.Seconds >= 0.0);
 
-		Run->RestoreRunStats(PAUSE_TEST_ITEMS_SAVED, PAUSE_TEST_SECONDS_SAVED); // as USaveSubsystem::RestoreRun
+		Run->RestoreRunStats(PAUSE_TEST_ITEMS_SAVED, PAUSE_TEST_SECONDS_SAVED);
 		TestEqual(TEXT("a save's items come back"), Run->GetRunItemsFound(), PAUSE_TEST_ITEMS_SAVED);
 		TestTrue(TEXT("its time runs on from the saved time"), Run->GetRunSeconds() >= PAUSE_TEST_SECONDS_SAVED);
 		StartRun();
@@ -225,14 +221,13 @@ void FPauseMenuSpec::Define()
 		StartRun();
 		Run->RecordChestReward();
 		TestFalse(TEXT("something earned"), Run->GetRunEndPayout().IsEmpty());
-		Run->AbandonRun(); // the hub travel is next tick; the world isn't ticked here
+		Run->AbandonRun();
 		if (TestTrue(TEXT("quit"), Run->IsAbandoned()))
 		{
 			TestTrue(TEXT("the end pays nothing"), Run->GetRunEndPayout().IsEmpty());
 		}
 	});
 
-	// The screen, headless: no widget tree is built, so these check what the keys do, not what is drawn.
 	Describe("the screen", [this]()
 	{
 		It("starts on Resume, wraps at both ends, and Resume closes it", [this]()
@@ -314,4 +309,4 @@ void FPauseMenuSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

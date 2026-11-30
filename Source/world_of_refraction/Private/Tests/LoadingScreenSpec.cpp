@@ -1,6 +1,3 @@
-// LoadingScreenSpec.cpp
-// B-468: the loading screen's model. The card is one the player has met, never the one just shown while another
-// exists; no cards gives no card; the nebula's angle wraps. The screen itself is the PIE sheet (docs/PIE/B-468.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 

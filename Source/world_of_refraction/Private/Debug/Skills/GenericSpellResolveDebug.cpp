@@ -18,7 +18,6 @@
 
 namespace
 {
-    // Mirror SpellDataDebug's element-name convention: the enum value, ESpellElement:: stripped.
     FString ElementToStr(ESpellElement Element)
     {
         FString S = UEnum::GetValueAsString(Element);
@@ -39,7 +38,6 @@ namespace
         return nullptr;
     }
 
-    // Reverse-order on-screen print (matches SpellDataDebug so lines read top-down).
     void EmitOnScreen(const FString &Output, float Duration, const FColor &Colour)
     {
         if (!GEngine)
@@ -147,7 +145,6 @@ void UGenericSpellResolveDebug::PrintBDPools(AActor *Caster, float Duration)
         if (LC)
         {
             const FCombatLoadout &Loadout = LC->GetActiveLoadout();
-            // The Darkness/base pool lives in InnateSpells (not BDSpellPools).
             Output += FString::Printf(TEXT("    Darkness (base/InnateSpells): %d spell(s)%s\n"),
                                       Loadout.InnateSpells.Num(),
                                       Active == ESpellElement::Darkness ? TEXT("  <- ACTIVE") : TEXT("  (dormant)"));

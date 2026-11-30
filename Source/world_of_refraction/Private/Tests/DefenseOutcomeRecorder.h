@@ -1,7 +1,3 @@
-// DefenseOutcomeRecorder.h
-// B-032d: test-only listener for UDefenseSystem::OnDefenseResolved, one broadcast per impact resolved per impact (a
-// guard's at its resolve, an unguarded hit's once it lands). A dynamic delegate needs a UFUNCTION target, so specs
-// bind this and read back the watched defender's impacts in order.
 
 #pragma once
 

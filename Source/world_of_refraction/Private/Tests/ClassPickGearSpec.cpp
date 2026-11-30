@@ -1,7 +1,4 @@
-// ClassPickGearSpec.cpp
-// B-556 (D-228, one-player stage 4): the picks set the starting gear and the trial kit. UClassDefaultLoadoutData::
-// MakePickedGear lays the picked pieces over a class kit (or alone, for the starting gear); GetPickedCrystals gives a
-// Resonator its crystals; WoRPlayerBuild::MakeInventory puts both and the class's innate spells in the player's inventory.
+// D-228
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -63,7 +60,7 @@ void FClassPickGearSpec::Define()
 	It("gives a Generic its two weapons: a shield in the off hand, two types in both weapon places", [this]()
 	{
 		FPlayerPicks Picks = MakePicks(ECharacterClass::Generic);
-		Picks.Weapons = {EWeaponType::Shield, EWeaponType::Sword}; // picked shield first: it still goes to the off hand
+		Picks.Weapons = {EWeaponType::Shield, EWeaponType::Sword};
 		const FClassDefaultLoadout ShieldSet = Table->MakePickedGear(Picks, nullptr);
 		TestTrue(TEXT("sword in hand, shield in the off hand"), ShieldSet.Pieces.IsValidIndex(WornGearLayout::SECONDARY_INDEX) &&
 				 ShieldSet.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == Sword && ShieldSet.Pieces[WornGearLayout::PRIMARY_INDEX].OffHand == Shield &&
@@ -100,8 +97,6 @@ void FClassPickGearSpec::Define()
 
 	It("lays two picked weapons over a class kit of one piece (the list grows for the second place)", [this]()
 	{
-		// The Generic trial-entry crash: growing the list for the second place moved the first, and the picks were
-		// written through the old reference into freed memory.
 		FClassDefaultLoadout Base;
 		Base.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
 		Base.Pieces[WornGearLayout::PRIMARY_INDEX].Piece = BaseWeapon;
@@ -150,7 +145,7 @@ void FClassPickGearSpec::Define()
 		USpellData *StartSpell = NewObject<USpellData>(GetTransientPackage());
 		UAbilityData *StartAbility = NewObject<UAbilityData>(GetTransientPackage());
 		FClassDefaultLoadout &ClassKit = Table->Defaults.FindOrAdd(ECharacterClass::Generic);
-		ClassKit.StartingSkills = {StartSpell, StartAbility, StartSpell}; // listed twice: known once
+		ClassKit.StartingSkills = {StartSpell, StartAbility, StartSpell};
 		FPlayerPicks Picks = MakePicks(ECharacterClass::Generic);
 		Picks.Weapons = {EWeaponType::Sword, EWeaponType::Axe};
 		const UInventoryData *Inventory = WoRPlayerBuild::MakeInventory(Picks, *Table, nullptr);

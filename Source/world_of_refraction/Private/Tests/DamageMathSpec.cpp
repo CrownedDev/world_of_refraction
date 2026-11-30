@@ -1,6 +1,3 @@
-// DamageMathSpec.cpp
-// B-219: the damage maths core (WoRDamageMath::Compute) on hand-made inputs, and
-// UDamageCalculator::CalculateDamage equal to Compute over its gathered inputs.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -194,4 +191,4 @@ void FDamageMathSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

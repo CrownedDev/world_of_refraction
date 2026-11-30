@@ -1,5 +1,4 @@
-// SpellImpactPlan.cpp
-// B-032d (Q-032d): see SpellImpactPlan.h.
+// Q-032d
 
 #include "Combat/Actions/SpellImpactPlan.h"
 #include "Combat/CombatConstants.h"
@@ -11,15 +10,10 @@
 
 namespace
 {
-	/** An AOE or Instant entry, or a projectile entry's least Count, lands once per target. */
 	constexpr int32 SINGLE_ARRIVAL = 1;
-	/** A spell with no cast entries delivers once per target (SpawnSpellDelivery). */
 	constexpr int32 LOOSE_PATH_ARRIVALS = SINGLE_ARRIVAL;
-	/** The B-032 shape: one cast entry, one asset hit. */
 	constexpr int32 SINGLE_CAST_ENTRY = 1;
 	constexpr int32 SINGLE_HIT = 1;
-	/** Absorbs even-fraction float error (100/3 = 33.333332) so an exact share doesn't floor one short (the old
-	 *  lumped slice's epsilon, so a hit is cut as it was). */
 	constexpr float SPLIT_FLOOR_EPSILON = 0.01f;
 }
 

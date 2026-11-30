@@ -1,7 +1,4 @@
-// PlayerBuildSpec.cpp
-// B-554 (D-228, D-229, one-player stage 3): the player built from the picks (WoRPlayerBuild), the picks saved and the
-// player built again on load (USaveSubsystem::CaptureParty / RestoreParty), one save file per character (the slot
-// names) and the title's slot rows. Headless; no real save file is written.
+// D-228, D-229
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -27,7 +24,6 @@ namespace
 	const TCHAR *PLAYER_BUILD_TEST_NAME = TEXT("Ash");
 	const FName PLAYER_BUILD_TEST_OBJECT(TEXT("WoRPlayerSpec"));
 
-	/** The shared player asset's stand-in: the Generic copy's name and class, which the build must not keep. */
 	UCharacterData *MakeTemplate()
 	{
 		UCharacterData *Template = FWoRTestWorld::NewCharacterData();
@@ -112,7 +108,7 @@ void FPlayerBuildSpec::Define()
 			return;
 		}
 		PartySession->PlayerCharacter = MakeTemplate();
-		PartySession->NewGameCharacters.Reset(); // the built player keeps the shared asset's inventory
+		PartySession->NewGameCharacters.Reset();
 
 		FPartyMember Member;
 		Member.PawnClass = TSoftClassPtr<ACombatCharacter>(ACombatCharacter::StaticClass());

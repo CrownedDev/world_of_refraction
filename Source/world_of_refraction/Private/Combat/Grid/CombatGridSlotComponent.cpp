@@ -1,4 +1,3 @@
-// CombatGridSlotComponent.cpp
 
 #include "Combat/Grid/CombatGridSlotComponent.h"
 #include "Combat/Grid/ECombatRow.h"
@@ -21,13 +20,13 @@ UCombatGridSlotComponent *UCombatGridSlotComponent::Find(const AActor *Actor)
 
 void UCombatGridSlotComponent::SetSlot(const FCombatGridPosition &Position)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority()) // review fix: replicated state is written on the server only
+	if (!GetOwner() || !GetOwner()->HasAuthority())
 	{
 		return;
 	}
 	Slot = Position;
 	bOnGrid = true;
-	OnSlotChanged.Broadcast(GetOwner()); // the server's own readers; clients get OnRep_Slot
+	OnSlotChanged.Broadcast(GetOwner());
 }
 
 void UCombatGridSlotComponent::ClearSlot()

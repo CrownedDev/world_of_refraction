@@ -1,6 +1,3 @@
-// TierGapScalingSpec.cpp
-// Pure ladder functions in TierGapConstants.h: tier-gap damage + cost multipliers,
-// per-pillar requirement-gap multiplier.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,7 +7,6 @@
 namespace
 {
 	constexpr int32 REQ_GAP_LADDER_END = 5;
-	/** World levels run 0-7, so a raw requirement gap can reach +/-7, past the ladder's end. */
 	constexpr int32 REQ_GAP_BEYOND_LADDER = 7;
 }
 
@@ -84,4 +80,4 @@ void FTierGapScalingSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

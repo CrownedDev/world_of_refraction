@@ -1,5 +1,3 @@
-// SkillDataBase.cpp
-// Shared base class implementation.
 
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Animation/AnimMontage.h"
@@ -16,7 +14,6 @@ TArray<float> ResolveDamageSplit(int32 HitCount, const TArray<FDamageSplitEntry>
 {
     const int32 N = FMath::Max(1, HitCount);
 
-    // Empty split = even split — byte-identical to the legacy behavior.
     TArray<float> Table;
     if (Split.Num() == 0)
     {
@@ -24,7 +21,6 @@ TArray<float> ResolveDamageSplit(int32 HitCount, const TArray<FDamageSplitEntry>
         return Table;
     }
 
-    // Walk authored entries; invalid ones warn and are skipped.
     Table.Init(0.0f, N);
     TArray<bool> bAuthored;
     bAuthored.Init(false, N);
@@ -61,7 +57,6 @@ TArray<float> ResolveDamageSplit(int32 HitCount, const TArray<FDamageSplitEntry>
         ++AuthoredCount;
     }
 
-    // Unassigned hits share what's left of 100.
     const int32 UnassignedCount = N - AuthoredCount;
     if (UnassignedCount > 0)
     {
@@ -75,9 +70,6 @@ TArray<float> ResolveDamageSplit(int32 HitCount, const TArray<FDamageSplitEntry>
         }
     }
 
-    // Normalize when the table can't sum to 100 (over-authored, or all hits
-    // authored to a non-100 total). Ratios preserved, total damage invariant —
-    // redistribute, never amplify.
     float Total = 0.0f;
     for (const float Pct : Table)
     {
@@ -103,9 +95,6 @@ TArray<FDefenseDifficultyTriple> ResolveImpactDifficulty(
 {
     const int32 N = FMath::Max(1, HitCount);
 
-    // Start every impact at the skill-level default; per-hit Difficulty (carried on the DamageSplit
-    // entries — same array ResolveDamageSplit reads) replaces per HitNumber below. .Percent is ignored
-    // here; difficulty is keyed purely by HitNumber, independent of whether the hit carries damage.
     TArray<FDefenseDifficultyTriple> Table;
     Table.Init(Default, N);
     TArray<bool> bAuthored;
@@ -132,8 +121,6 @@ TArray<FDefenseDifficultyTriple> ResolveImpactDifficulty(
         bAuthored[Entry.HitNumber - 1] = true;
     }
 
-    // Collapse Inherit per field: impact's own tier → Default → Easy. The resolved table
-    // carries NO Inherit values (every field concrete) — clean for cluster 3/4 to consume.
     for (FDefenseDifficultyTriple &Triple : Table)
     {
         Triple.Parry = ResolveInheritedDifficulty(Triple.Parry, Default.Parry);
@@ -147,9 +134,6 @@ TArray<FDefenseDifficultyTriple> ResolveImpactDifficulty(
 TArray<FDefenseDifficultyTriple> ResolveCastDifficulty(
     const TArray<FSkillCastEntry> &CastArray, const FDefenseDifficultyTriple &Default)
 {
-    // Index IS array position — no HitNumber lookup, no dedup/range warnings (unlike the melee
-    // ResolveImpactDifficulty). Just walk each cast-entry and collapse Inherit per field:
-    // entry tier -> Default -> Easy. Empty CastArray -> empty table (the cluster-4 reader guards).
     TArray<FDefenseDifficultyTriple> Table;
     Table.Reserve(CastArray.Num());
     for (const FSkillCastEntry &E : CastArray)
@@ -230,9 +214,6 @@ bool USkillDataBase::HasDebuffEffects() const
     return false;
 }
 
-// Folded from UCastableSkillDataBase at the base merge — read the requirement/tier
-// fields now living on this class.
-
 bool USkillDataBase::MeetsRequirements(const UCharacterData *Character) const
 {
     if (!Character)
@@ -271,16 +252,9 @@ void USkillDataBase::GetRequirementGapPillarPercents(const UCharacterData *Chara
         return;
     }
 
-    // The asset's RAW world-pillar levels (0-7), NOT the GetEffective* multipliers. Combat passes
-    // the live levels to FWorldStatRequirements::GetRequirementGapPillarPercents instead (B-217).
     Requirements.GetRequirementGapPillarPercents(FWorldPillarLevels::FromAsset(*Character), OutMindPct, OutBodyPct,
                                                  OutSpiritPct);
 }
-
-// Damage / energy — hoisted from UAbilityData at the attack/ability merge (Cluster 1) so the
-// merged FAction.SkillData path can compute these for both attacks and abilities. Bodies are
-// byte-identical to UAbilityData::CalculateDamage / CalculateNormalEnergyCost+CalculateInfusedEnergyCost
-// and to the inline attack computation in ExecuteAttackAsync — lossless across all leaves.
 
 int32 USkillDataBase::CalculateDamage(const UCharacterData *Character, bool bIsInfused) const
 {
@@ -289,8 +263,6 @@ int32 USkillDataBase::CalculateDamage(const UCharacterData *Character, bool bIsI
         return 0;
     }
 
-    // Attacker-side base only — the RawDamage multiplier is applied once downstream by
-    // DamageCalculator. bIsInfused no longer affects damage (element-infusion penalty removed).
     float Damage = BaseDamage;
     return FMath::RoundToInt(Damage);
 }
@@ -315,7 +287,6 @@ FString USkillDataBase::GetTierString() const
     return TierHelpers::GetTierDisplayString(Tier);
 }
 
-// Hoisted from UWeaponAttackData (step 5a) — reads only base fields, so it serves every skill leaf.
 FString USkillDataBase::GetAttackSummary() const
 {
     FString Summary;
@@ -326,7 +297,6 @@ FString USkillDataBase::GetAttackSummary() const
     }
     else
     {
-        // Per-hit distribution is authored via DamageSplit on the base (D1).
         Summary = FString::Printf(TEXT("%d Hits"), HitCount);
     }
 
@@ -345,7 +315,7 @@ FString USkillDataBase::GetSkillDataString() const
                               ExecutionRange, *UEnum::GetValueAsString(TargetType));
     Output += FString::Printf(TEXT("  Base damage: %d | Activation delay: %d | Action cost: %d\n"), BaseDamage, ActivationDelay, ActionCost);
     Output += FString::Printf(TEXT("  Montage: %s\n"), SkillMontage ? *SkillMontage->GetName() : TEXT("(none)"));
-    Output += FString::Printf(TEXT("  %s\n"), *SkillSounds::GetSoundsString(this)); // B-618
+    Output += FString::Printf(TEXT("  %s\n"), *SkillSounds::GetSoundsString(this));
     return Output;
 }
 
@@ -360,10 +330,6 @@ void USkillDataBase::PostLoad()
 
     if (bTargetAxisMigrated)
     {
-        // B-621: while a redirect sent the saved TargetType into LegacyTargetType, a skill re-saved in the editor
-        // dropped its Self / Ally target and kept it in the legacy field only. Take it back from there (an enemy
-        // legacy value says nothing). TargetCount was saved on its own and stays. The legacy field is cleared once read,
-        // so the next save drops it and a target later set to Enemy on purpose is never taken back.
         if (TargetType == ETargetType::Enemy)
         {
             switch (LegacyTargetType)
@@ -387,11 +353,9 @@ void USkillDataBase::PostLoad()
             }
         }
         LegacyTargetType = ETargetType_Legacy::SingleEnemy;
-        return; // already migrated — don't corrupt re-saved assets
+        return;
     }
 
-    // Migrate the legacy combined field to the two-axis model.
-    // LegacyTargetType still holds the old serialized name (UE resolves by name).
     switch (LegacyTargetType)
     {
     case ETargetType_Legacy::Self:
@@ -410,7 +374,6 @@ void USkillDataBase::PostLoad()
         TargetType = ETargetType::Anyone; TargetCount = ETargetCount::All;    break;
     }
     bTargetAxisMigrated = true;
-    // PostLoad does NOT dirty the package — asset must be re-saved to bake this.
 }
 
 #if WITH_EDITOR
@@ -423,12 +386,6 @@ EDataValidationResult USkillDataBase::IsDataValid(FDataValidationContext &Contex
         Context.AddWarning(FText::FromString(TEXT("Skill has empty Name")));
     }
 
-    // Effect-count + per-payload caps now live on UEffectDefinition::IsDataValid. Under
-    // def-identity packing the cap is per-DEFINITION (each bundle self-windows by its
-    // DefID), so a per-skill sum-cap would falsely reject a skill that validly references
-    // many small bundles. The referencer no longer validates effect/payload counts.
-
-    // Folded from UCastableSkillDataBase::IsDataValid at the base merge.
     if (BaseDamage < 0)
     {
         Context.AddError(FText::FromString(TEXT("BaseDamage cannot be negative")));
@@ -441,7 +398,7 @@ EDataValidationResult USkillDataBase::IsDataValid(FDataValidationContext &Contex
         Result = EDataValidationResult::Invalid;
     }
 
-    // Q-170j (Crown, 2026-11-12): a cost is 1 (small), 2 (medium) or 3 (large); a higher one is read as 3.
+    // Q-170j
     if (ActionCost > ActionPipsConstants::ACTION_COST_MAX)
     {
         Context.AddError(FText::FromString(FString::Printf(TEXT("ActionCost %d is above the largest cost (%d): it plays as %d"),
@@ -449,7 +406,7 @@ EDataValidationResult USkillDataBase::IsDataValid(FDataValidationContext &Contex
         Result = EDataValidationResult::Invalid;
     }
 
-    // B-170g (Q-170h, Q-170g2): Turn Speed is retired with action pips; scaling with it scales with nothing once they're on.
+    // Q-170h
     for (const FStatScaling &Scaling : StatScaling)
     {
         if (Scaling.Stat == ESubStat::TurnSpeed)

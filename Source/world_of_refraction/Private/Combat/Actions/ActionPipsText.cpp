@@ -1,4 +1,3 @@
-// ActionPipsText.cpp
 
 #include "Combat/Actions/ActionPipsText.h"
 
@@ -54,7 +53,6 @@ FText ActionPipsText::MakePips(int32 CurrentActions, int32 MaxActions)
 	{
 		return FText::GetEmpty();
 	}
-	// Symbols, not words: nothing to translate.
 	const FText FilledPip = FText::AsCultureInvariant(TEXT("●"));
 	const FText EmptyPip = FText::AsCultureInvariant(TEXT("○"));
 	const FText BonusPip = FText::AsCultureInvariant(TEXT("◆"));

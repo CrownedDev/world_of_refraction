@@ -1,8 +1,4 @@
-// MemorySourcesSpec.cpp
-// B-209 (D-100): every memory source unlocks into the run and the journal, noting the source: a
-// boss or mini-boss beaten, a reaction that fired, a special spot reached, a bound item's memory by
-// its upgrade level and/or trigger conditions (both when both are set). Each once.
-// B-433: a client's map-spot or fragment find from out of reach is refused on the host.
+// D-100
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,10 +24,8 @@ namespace
 	const FName SOURCES_TEST_MEMORY_NAME(TEXT("Memory_SourcesSpec"));
 	constexpr int32 SOURCES_TEST_UPGRADE_LEVEL = 2;
 	constexpr int32 SOURCES_TEST_ONE_LEVEL = 1;
-	/** B-433: a spot well past the host's reach check (600 cm) from a pawn at the origin. */
 	const FVector SOURCES_TEST_FAR_SPOT(10000.0, 0.0, 0.0);
 
-	/** Tier steps above Base (clamped to S). */
 	EItemTier SourcesTestTierAbove(EItemTier Base, int32 Steps)
 	{
 		return static_cast<EItemTier>(FMath::Min(static_cast<int32>(Base) + Steps, static_cast<int32>(EItemTier::S_Tier)));
@@ -55,7 +49,6 @@ BEGIN_DEFINE_SPEC(FMemorySourcesSpec, "WoR.Memory.Sources",
 	UTrialRunSubsystem *TrialRun = nullptr;
 	UMemoryData *Memory = nullptr;
 
-	/** A combatant for Data wearing Weapon as its primary, levelled to Tier. */
 	AActor *SpawnWearing(UCharacterData *Data, UWeaponData *Weapon, EItemTier Tier)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Data);
@@ -185,7 +178,6 @@ void FMemorySourcesSpec::Define()
 		FWeaponInventoryEntry &Copy = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry;
 		Copy.PersistentID = FGuid::NewGuid();
 		FWeaponInventoryEntry Owned = Copy;
-		// What UEconomyService::LevelUpWeapon writes: the owned entry's tier.
 		Owned.Tier = SourcesTestTierAbove(Weapon->Tier, SOURCES_TEST_ONE_LEVEL);
 		Inventory->Weapons.Add(Owned);
 
@@ -254,7 +246,6 @@ void FMemorySourcesSpec::Define()
 			return;
 		}
 		Spot->Memory = Memory;
-		// Standalone has authority, so the Server RPC runs here at once. The player has no pawn: nowhere near the spot.
 		Player->ServerReportFoundMemory(Memory, EMemorySource::MapSpot);
 		TestFalse(TEXT("A map-spot find from out of reach is refused"), Player->HasMemoryId(Memory->GetMemoryId()));
 		Player->ServerReportFoundMemory(Memory, EMemorySource::Fragment);
@@ -328,20 +319,16 @@ void FMemorySourcesSpec::Define()
 		UCharacterData *Y = NewObject<UCharacterData>(GetTransientPackage());
 		ForX->CharacterDepth.Add(X, EMemoryDepth::Deep);
 
-		// 3: a memory for every character goes to everyone, met or not.
 		TestTrue(TEXT("everyone's: a friend"), MemoryUnlock::ShouldFriendReceive(ForEveryone, {Y}, false));
 		TestTrue(TEXT("everyone's: the host"), MemoryUnlock::ShouldHostReceive(ForEveryone, {Y}, false, true));
-		// 1-2: a friend playing X who met it themselves; not one playing Y, nor one who did not meet it.
 		TestTrue(TEXT("plays X and met it"), MemoryUnlock::ShouldFriendReceive(ForX, {X}, true));
 		TestFalse(TEXT("plays X, did not meet it"), MemoryUnlock::ShouldFriendReceive(ForX, {X}, false));
 		TestFalse(TEXT("met it, plays Y"), MemoryUnlock::ShouldFriendReceive(ForX, {Y}, true));
-		// The host: the same, and keeps it when no friend found it (the host's run did; solo always).
 		TestFalse(TEXT("a friend playing X found it: not the host playing Y"), MemoryUnlock::ShouldHostReceive(ForX, {Y}, true, true));
 		TestTrue(TEXT("host plays X and met it"), MemoryUnlock::ShouldHostReceive(ForX, {X}, true, true));
 		TestTrue(TEXT("no friend got it: the host's find"), MemoryUnlock::ShouldHostReceive(ForX, {Y}, false, false));
 		TestFalse(TEXT("no memory"), MemoryUnlock::ShouldFriendReceive(nullptr, {X}, true));
 
-		// Each player's part of an event: their own characters' members.
 		FMemoryEvent Event;
 		Event.Party.Add({X, {}});
 		Event.Party.Add({Y, {}});
@@ -393,8 +380,8 @@ void FMemorySourcesSpec::Define()
 		Both->UnlockConditions = {NeedsGarnet, NeedsOrthos};
 		FMemoryEvent Event;
 
-		Journal->RecordMemory(Garnet, EMemorySource::Fragment); // the host's quest is done
-		const TSet<FName> FriendHasOrthos = {Orthos->GetMemoryId()}; // the friend's is
+		Journal->RecordMemory(Garnet, EMemorySource::Fragment);
+		const TSet<FName> FriendHasOrthos = {Orthos->GetMemoryId()};
 		TestFalse(TEXT("the host alone: not both"), MemoryConditions::AreMet(*Both, Event, Journal));
 		TestFalse(TEXT("the friend alone: not both"), MemoryConditions::AreMet(*Both, Event, Journal, &FriendHasOrthos));
 		const TSet<FName> Team = MemoryConditions::GetTeamMemoryIds(Journal, {&FriendHasOrthos});
@@ -403,4 +390,4 @@ void FMemorySourcesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

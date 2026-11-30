@@ -1,18 +1,3 @@
-// TrialDoor.h
-// Placeholder trial door (Cluster T-A): a rectangle with a pawn-overlap box
-// trigger, mirroring AMerchantInteractable's interact model. Walk up
-// (on-screen "Press E" hint) and Interact() — routes to UTrialRunSubsystem:
-// EnterTrial(Trial), or ExitTrial when Trial is null.
-//
-// ⚠️ Null Trial is DESIGNED, not a missing-asset accident: a door with no
-// Trial assigned is the "Return to Hub" door placed inside trial levels (the
-// hint text says so). Option 1 per Crown — no separate exit-door class.
-//
-// Range discovery mirrors the merchant cube — the trigger's overlap state, no
-// registration, no traces: the controller's E-event calls
-// FindNearestInRange(ControlledPawn) and Interact()s the result. The hub
-// controller BP must arbitrate between door and merchant results (two
-// class-specific statics; nearest-wins or door-first — BP wiring).
 
 #pragma once
 
@@ -54,7 +39,6 @@ public:
 
 protected:
     virtual void BeginPlay() override;
-    /** B-075: clears the interact hint if the actor goes away (level travel) while a pawn is in range. */
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     /** Placeholder door slab (engine cube, scaled in-level) — also the root. */
@@ -77,7 +61,5 @@ private:
 
     FString GetHintText() const;
 
-    /** The player pawn currently inside the trigger (single-player — latest
-     *  wins). Weak: never keeps a pawn alive. */
     TWeakObjectPtr<APawn> PawnInRange;
 };

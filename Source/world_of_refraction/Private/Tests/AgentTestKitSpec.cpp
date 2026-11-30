@@ -1,8 +1,4 @@
-// AgentTestKitSpec.cpp
-// wor.Debug.GiveTestKit, headless: the adapters go in in turn until the kit's count is owned (20; D-250 removed the
-// room, so the kit counts for itself), a second give adds nothing, and
-// no adapter to give is no give; with no played character the kit says so.
-// Unproven here: apparel, evolutions, skills and the second member on a real character (the brain's live check).
+// D-250
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -46,4 +42,4 @@ void FAgentTestKitSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

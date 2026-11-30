@@ -1,7 +1,4 @@
-// ClassTableSpec.cpp
-// B-549 (D-228, one-player stage 2): the class table on UClassDefaultLoadoutData. Filled from characters (today's
-// Lords), a Generic or Resonator gives its class row and a Caster its element row; FindNumbers reads a class, or a
-// Refractor's element and Broken Darkness, back.
+// D-228
 
 #if WITH_DEV_AUTOMATION_TESTS
 

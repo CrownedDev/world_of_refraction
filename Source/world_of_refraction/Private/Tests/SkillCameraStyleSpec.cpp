@@ -1,7 +1,4 @@
-// SkillCameraStyleSpec.cpp
-// B-600 (Q-600, Crown 2026-11-24): each skill picks a camera style. The shot order per style: which moments play a
-// shot, which cut, which hold still, the Ranged Release creep and punch, and that Standard is today's camera. Rule
-// (Persona 5, Expedition 33; study R5, R6, R8): never change size along one axis; a size change comes with a cut.
+// Q-600
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,39 +15,29 @@ namespace
 	const FVector STYLE_TEST_SECOND_TARGET(800.0f, 400.0f, 0.0f);
 	constexpr float STYLE_TEST_MAX_CREEP = 30.0f;
 	constexpr float STYLE_TEST_PUNCH_RANGE = 1.0f;
-	constexpr float STYLE_TEST_LOW_CAMERA_HEIGHT = 100.0f; // a low camera sits below the fighters' heads
-	// B-600h: a medium shot of the target (a fighter 2 x 90 cm tall) fills about a third to a half of the frame.
+	constexpr float STYLE_TEST_LOW_CAMERA_HEIGHT = 100.0f;
 	constexpr float STYLE_TEST_HALF_HEIGHT = 90.0f;
 	constexpr float STYLE_TEST_MEDIUM_MIN_SHARE = 0.3f;
 	constexpr float STYLE_TEST_MEDIUM_MAX_SHARE = 0.6f;
-	// B-600i: Melee Rush's close three-quarter on the target: a bigger share, 30 to 60 degrees off the fighters' line.
 	constexpr float STYLE_TEST_CLOSE_MIN_SHARE = 0.4f;
 	constexpr float STYLE_TEST_CLOSE_MAX_SHARE = 0.75f;
 	constexpr float STYLE_TEST_THREE_QUARTER_MIN_DEGREES = 30.0f;
 	constexpr float STYLE_TEST_THREE_QUARTER_MAX_DEGREES = 60.0f;
-	// B-600i: Area Sweep and Support's wide sit low to mid height (cm above the caster), under the old 450.
 	constexpr float STYLE_TEST_MID_HEIGHT = 300.0f;
-	// B-600i: the allies for Support, the enemy line ahead of them.
 	const FVector STYLE_TEST_ALLY(0.0f, -300.0f, 0.0f);
 	const FVector STYLE_TEST_SECOND_ALLY(0.0f, 300.0f, 0.0f);
 	const FVector STYLE_TEST_ENEMY_CENTRE(1000.0f, 0.0f, 0.0f);
-	// B-600h (B-595c QA): Heavy Attack, a ritual that dashes about 7 m on its fire turn.
 	const TCHAR *const STYLE_TEST_HEAVY_ATTACK = TEXT("/Game/Data/Skills/Weapons/Sword/Abilities/DA_Sword_Abilities_HeavyStrike.DA_Sword_Abilities_HeavyStrike");
 	const FVector STYLE_TEST_DASH_TARGET(850.0f, 0.0f, 0.0f);
-	// B-600i (B-595b): Over Under, a two-hit sword skill.
 	const TCHAR *const STYLE_TEST_OVER_UNDER = TEXT("/Game/Data/Skills/Weapons/Sword/Abilities/DA_Sword_Abilities_OverUnder.DA_Sword_Abilities_OverUnder");
-	const FVector STYLE_TEST_STRIKE_SPOT(650.0f, 0.0f, 0.0f);	   // B-600c: where a melee dash ends, in reach of the target
-	constexpr float STYLE_TEST_MIN_LENS_DISTANCE = 250.0f;		   // B-600c: the attacker never fills the lens
-	// B-604b: the test trial enemy's real skills (BP_Enemy_Generic in the B-604 check).
+	const FVector STYLE_TEST_STRIKE_SPOT(650.0f, 0.0f, 0.0f);
+	constexpr float STYLE_TEST_MIN_LENS_DISTANCE = 250.0f;
 	const TCHAR *const STYLE_TEST_WRATH_CUT = TEXT("/Game/Data/Pool/Generic/Weapons/Sword/Slash/Abilities/DA_Sword_Ability_WrathCut.DA_Sword_Ability_WrathCut");
 	const TCHAR *const STYLE_TEST_LUNGE = TEXT("/Game/Data/Skills/Weapons/Sword/Abilities/DA_Sword_Abilities_Lunge.DA_Sword_Abilities_Lunge");
-	constexpr float STYLE_TEST_TURN_BEFORE_HIT = 0.25f; // B-604b check: the next turn started up to 0.25 s before the hit
-	// B-604d: the defend camera stands this far off the fighters' line at least; a fighter's height and its weapon's reach (cm).
+	constexpr float STYLE_TEST_TURN_BEFORE_HIT = 0.25f;
 	constexpr float STYLE_TEST_SIDE_ON_DEGREES = 45.0f;
 	constexpr float STYLE_TEST_BODY_HEIGHT = 180.0f;
 	constexpr float STYLE_TEST_WEAPON_REACH = 120.0f;
-	// B-600k: strike reaches from a skill's default ExecutionRange out to a long lunge, and from where the attacker sits
-	// in a side (front) third of the frame.
 	constexpr float STYLE_TEST_REACHES[] = {100.0f, 150.0f, 300.0f, 450.0f};
 	constexpr float STYLE_TEST_FRONT_THIRD_FROM_REACH = 150.0f;
 
@@ -63,7 +50,6 @@ namespace
 
 	bool IsStill(const FCameraShot &Shot) { return Shot.Start.Equals(Shot.End); }
 
-	/** B-600h/i: where a fighter at Target sits in Shot's end view, and how much of the frame's height it fills. */
 	bool FrameTarget(const FCameraShot &Shot, const FVector &Target, FVector2D &OutCentre, float &OutShare)
 	{
 		const FVector Up = FVector::UpVector * STYLE_TEST_HALF_HEIGHT;
@@ -119,7 +105,7 @@ void FSkillCameraStyleSpec::Define()
 		const TOptional<FCameraShot> WindUp = FCombatCameraRules::ComputeStyledShot(ESkillCameraStyle::MeleeRush, ECameraShotMoment::WindUp, Context, Tuning);
 		TestTrue(TEXT("a rush (motion blur), one way in"), WindUp.IsSet() && WindUp->MotionBlur > 0.0f && Travel(*WindUp) > 0.0f);
 		TestFalse(TEXT("no Cast pull-back"), FCombatCameraRules::ComputeStyledShot(ESkillCameraStyle::MeleeRush, ECameraShotMoment::Cast, Context, Tuning).IsSet());
-		FCameraShotContext Arrived = Context; // the hit lands at the strike spot
+		FCameraShotContext Arrived = Context;
 		Arrived.Caster = STYLE_TEST_STRIKE_SPOT;
 		const TOptional<FCameraShot> Hit = FCombatCameraRules::ComputeStyledShot(ESkillCameraStyle::MeleeRush, ECameraShotMoment::Impact, Arrived, Tuning);
 		TestTrue(TEXT("the hit cuts and holds"), Hit.IsSet() && Hit->bCut && IsStill(*Hit));
@@ -236,7 +222,6 @@ void FSkillCameraStyleSpec::Define()
 
 	It("B-604: an enemy's melee rush holds behind its start and cuts to the side view on arrival; party Standard skills unchanged", [this, Tuning]()
 	{
-		// The enemy at its start (StyleTestContext's caster), rushing the party member at STYLE_TEST_TARGET.
 		const FCameraShotContext Context = StyleTestContext();
 		const ESkillCameraStyle EnemyStyle = FCombatCameraRules::GetCameraStyle(nullptr, /*bCasterIsEnemy=*/true);
 		const TOptional<FCameraShot> Rush = FCombatCameraRules::ComputeStyledShot(EnemyStyle, ECameraShotMoment::WindUp, Context, Tuning);
@@ -262,7 +247,6 @@ void FSkillCameraStyleSpec::Define()
 
 	It("B-604c: with the enemy's real Wrath Cut timing, the defend camera holds until the hit lands and is seen", [this]()
 	{
-		// B-595c: Heavy Attack left this case: it now has an Impact notify on its contact frame.
 		for (const TCHAR *Path : {STYLE_TEST_WRATH_CUT})
 		{
 			const USkillDataBase *Skill = LoadObject<USkillDataBase>(nullptr, Path);
@@ -272,8 +256,6 @@ void FSkillCameraStyleSpec::Define()
 				continue;
 			}
 			const FString Name = Skill->Name;
-			// The real path (B-604b check): no Impact notify and no window, so no Defence hand-off, and the hit lands by the
-			// B-032d fallback at the swing's end, after the turn system has started the next fighter's turn.
 			const FCinematicWindowTiming Timing = FCombatCameraRules::ReadWindowTiming(Skill, Skill->BaseAnimSpeed, false);
 			float WindowEnd = 0.0f;
 			TestFalse(Name + TEXT(": no Defence window to hand off at (if this fails, its swing gained an Impact notify: re-check the timing)"),
@@ -299,7 +281,6 @@ void FSkillCameraStyleSpec::Define()
 
 	It("B-604d (Q-604d): the enemy's real Wrath Cut and Lunge play the defend camera side-on: both whole bodies and the weapon in view, clear of the lens", [this]()
 	{
-		// The enemy at its start (StyleTestContext's caster), the one party member it attacks at STYLE_TEST_TARGET.
 		const FVector Enemy = StyleTestContext().Caster;
 		const FVector Defender = STYLE_TEST_TARGET;
 		const FVector Axis = (Enemy - Defender).GetSafeNormal2D();
@@ -310,14 +291,13 @@ void FSkillCameraStyleSpec::Define()
 			{
 				continue;
 			}
-			// StartShotPattern's path for an enemy caster with party targets only.
 			const ECameraShotMoment Opening = FCombatCameraRules::OpeningMomentFor(Skill->CameraTuning, /*bCasterIsEnemy=*/true);
 			TestTrue(FString::Printf(TEXT("%s: the enemy's attack plays the defend camera"), *Skill->Name),
 					 FCombatCameraRules::UsesDefendCamera(/*bCasterIsEnemy=*/true, Opening, /*bOnlyPartyTargets=*/true));
 
 			const FCameraShot Shot = FCombatCameraRules::ComputeDefendShot({Defender}, Enemy);
 			const FVector Lens = Shot.End.GetLocation();
-			const FVector Strike = ApproachWarp::GetStrikePosition(Enemy, Defender, Skill->ExecutionRange); // where a dash would end
+			const FVector Strike = ApproachWarp::GetStrikePosition(Enemy, Defender, Skill->ExecutionRange);
 			const FString Name = Skill->Name;
 			TestTrue(Name + TEXT(": a cut that holds (through the hit), no rush blur"), Shot.bCut && IsStill(Shot) && FMath::IsNearlyZero(Shot.MotionBlur));
 			const FVector FromMiddle = (Lens - (Defender + Strike) * 0.5f).GetSafeNormal2D();
@@ -326,7 +306,7 @@ void FSkillCameraStyleSpec::Define()
 			TestTrue(FString::Printf(TEXT("%s: low (below %.0f cm over the defender)"), *Name, STYLE_TEST_LOW_CAMERA_HEIGHT), Lens.Z < Defender.Z + STYLE_TEST_LOW_CAMERA_HEIGHT);
 			for (const FVector &EnemyAt : {Enemy, Strike})
 			{
-				const FVector Weapon = EnemyAt - Axis * STYLE_TEST_WEAPON_REACH + FVector::UpVector * STYLE_TEST_BODY_HEIGHT * 0.5f; // swung at the defender
+				const FVector Weapon = EnemyAt - Axis * STYLE_TEST_WEAPON_REACH + FVector::UpVector * STYLE_TEST_BODY_HEIGHT * 0.5f;
 				TestTrue(FString::Printf(TEXT("%s: the enemy at %s at least %.0f cm from the lens"), *Name, *EnemyAt.ToCompactString(), STYLE_TEST_MIN_LENS_DISTANCE),
 						 FVector::Dist(Lens, EnemyAt) >= STYLE_TEST_MIN_LENS_DISTANCE);
 				bool bWhole = CameraFraming::IsOnScreen(Shot.End, Shot.FieldOfView, CameraFraming::DEFAULT_ASPECT, Weapon);
@@ -384,7 +364,7 @@ void FSkillCameraStyleSpec::Define()
 
 	It("B-600e: the leap home goes to the wide beat's view from the home spot: the whole leap and both sides in frame", [this]()
 	{
-		const FVector Home = FVector::ZeroVector; // StyleTestContext's caster
+		const FVector Home = FVector::ZeroVector;
 		const FVector Ally(0.0f, -300.0f, 0.0f);
 		FCombatCameraFrame HomeFrame;
 		HomeFrame.Focus = Home;
@@ -402,7 +382,7 @@ void FSkillCameraStyleSpec::Define()
 			TestTrue(Name + TEXT(": the lens behind the home spot (the leap comes toward it but never past it)"),
 					 FVector::DotProduct(Home - View.GetLocation(), HomeFrame.TowardEnemies) > STYLE_TEST_MIN_LENS_DISTANCE);
 			bool bLeapInFrame = true;
-			constexpr float LEAP_SAMPLE_STEP = 0.25f; // strike spot, three points on the way, home
+			constexpr float LEAP_SAMPLE_STEP = 0.25f;
 			for (float Alpha = 0.0f; Alpha <= 1.0f; Alpha += LEAP_SAMPLE_STEP)
 			{
 				const FVector Leaping = FMath::Lerp(STYLE_TEST_STRIKE_SPOT, Home, Alpha);
@@ -418,7 +398,7 @@ void FSkillCameraStyleSpec::Define()
 
 	It("B-600f (Q-600f): the leap home is followed into the attacker's own turn view at home: low behind it, the whole leap in frame", [this]()
 	{
-		const FVector Home = FVector::ZeroVector; // StyleTestContext's caster
+		const FVector Home = FVector::ZeroVector;
 		FCombatCameraFrame HomeFrame;
 		HomeFrame.Focus = Home;
 		HomeFrame.TowardEnemies = (STYLE_TEST_TARGET - Home).GetSafeNormal2D();
@@ -427,7 +407,7 @@ void FSkillCameraStyleSpec::Define()
 		for (const ETurnViewStyle Style : {ETurnViewStyle::CentredWide, ETurnViewStyle::OverTheShoulder, ETurnViewStyle::Tactical})
 		{
 			const FString Name = UEnum::GetValueAsString(Style);
-			const FTransform View = FCombatCameraRules::ComputeTurnView(Style, HomeFrame); // what the director follows into
+			const FTransform View = FCombatCameraRules::ComputeTurnView(Style, HomeFrame);
 			const float Behind = FVector::DotProduct(Home - View.GetLocation(), HomeFrame.TowardEnemies);
 			if (Style == ETurnViewStyle::Tactical)
 			{
@@ -439,7 +419,7 @@ void FSkillCameraStyleSpec::Define()
 				TestTrue(Name + TEXT(": the lens behind the home spot (the leap comes toward it but stops short)"), Behind > 0.0f);
 			}
 			bool bLeapInFrame = true;
-			constexpr float LEAP_SAMPLE_STEP = 0.25f; // strike spot, three points on the way, home
+			constexpr float LEAP_SAMPLE_STEP = 0.25f;
 			for (float Alpha = 0.0f; Alpha <= 1.0f; Alpha += LEAP_SAMPLE_STEP)
 			{
 				const FVector Leaping = FMath::Lerp(STYLE_TEST_STRIKE_SPOT, Home, Alpha);
@@ -520,7 +500,6 @@ void FSkillCameraStyleSpec::Define()
 		{
 			return;
 		}
-		// B-600h (E33 section 7: a spell's hit cuts to a medium shot of the target; it replaces B-600's low hero angle).
 		const FVector Up = FVector::UpVector * STYLE_TEST_HALF_HEIGHT;
 		FVector2D Centre, Head, Feet;
 		const bool bProjected = CameraFraming::ProjectToScreen(Hit->End, Hit->FieldOfView, CameraFraming::DEFAULT_ASPECT, STYLE_TEST_TARGET, Centre) &&
@@ -630,7 +609,7 @@ void FSkillCameraStyleSpec::Define()
 		TestTrue(TEXT("low to mid height"), Wide.End.GetLocation().Z - Context.Caster.Z < STYLE_TEST_MID_HEIGHT);
 
 		FCameraShotContext Close = Context;
-		Close.EnemyCentre = FVector(STYLE_TEST_ENEMY_CENTRE.X * 0.5f, 0.0f, 0.0f); // the enemies right in front
+		Close.EnemyCentre = FVector(STYLE_TEST_ENEMY_CENTRE.X * 0.5f, 0.0f, 0.0f);
 		const FCameraShot CloseWide = FCombatCameraRules::ComputeSupportPartyShot(Close, Tuning);
 		TestFalse(TEXT("enemies close by: still none in frame (never past them)"),
 				  CameraFraming::IsOnScreen(CloseWide.End, CloseWide.FieldOfView, CameraFraming::DEFAULT_ASPECT, Close.EnemyCentre.GetValue()));
@@ -650,7 +629,6 @@ void FSkillCameraStyleSpec::Define()
 			{
 				TestTrue(TEXT("every target in frame"), CameraFraming::IsOnScreen(WindUp->End, WindUp->FieldOfView, CameraFraming::DEFAULT_ASPECT, Target));
 			}
-			// B-600i (E33 area spells): low to mid height, behind and beside the attacker, the attacker near-left.
 			FVector2D Attacker;
 			TestTrue(TEXT("low to mid height"), WindUp->End.GetLocation().Z - Context.Caster.Z < STYLE_TEST_MID_HEIGHT);
 			TestTrue(TEXT("behind the attacker"),
@@ -676,4 +654,4 @@ void FSkillCameraStyleSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

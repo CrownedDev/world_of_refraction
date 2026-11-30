@@ -1,4 +1,3 @@
-// CombatCharacter.cpp
 
 #include "Character/CombatCharacter.h"
 
@@ -24,8 +23,6 @@
 
 ACombatCharacter::ACombatCharacter()
 {
-    // CharacterDataComponent stays first: native components run BeginPlay in
-    // constructor-declaration order, and its cascade seeds what the rest read.
     CharacterDataComponent = CreateDefaultSubobject<UCharacterDataComponent>(TEXT("CharacterDataComponent"));
     WeaponMeshComponent = CreateDefaultSubobject<UWeaponMeshComponent>(TEXT("WeaponMeshComponent"));
     CurrencyComponent = CreateDefaultSubobject<UCurrencyComponent>(TEXT("CurrencyComponent"));
@@ -37,8 +34,6 @@ ACombatCharacter::ACombatCharacter()
     BrokenDarknessComponent = CreateDefaultSubobject<UBrokenDarknessManager>(TEXT("BrokenDarknessComponent"));
     BattleConfigComponent = CreateDefaultSubobject<UBattleConfigComponent>(TEXT("BattleConfigComponent"));
 
-    // GAS stage 2 (B-041). Mixed replication suits player characters (GASMigration.md §1); the
-    // per-AI Minimal mode waits until co-op, when replication is actually exercised.
     AbilitySystemComponent = CreateDefaultSubobject<UAbilitySystemComponent>(TEXT("AbilitySystemComponent"));
     AbilitySystemComponent->SetIsReplicated(true);
     AbilitySystemComponent->SetReplicationMode(EGameplayEffectReplicationMode::Mixed);
@@ -48,15 +43,10 @@ ACombatCharacter::ACombatCharacter()
     AttributeSyncComponent = CreateDefaultSubobject<UWoRAttributeSyncComponent>(TEXT("AttributeSyncComponent"));
     TurnEffectTracker = CreateDefaultSubobject<UWoRTurnEffectTracker>(TEXT("TurnEffectTracker"));
     EffectMirrorComponent = CreateDefaultSubobject<UWoREffectMirrorComponent>(TEXT("EffectMirrorComponent"));
-    StatusBarState = CreateDefaultSubobject<UStatusBarStateComponent>(TEXT("StatusBarState")); // B-230
-    CombatPresentation = CreateDefaultSubobject<UCombatPresentationComponent>(TEXT("CombatPresentation")); // B-231
-    GridSlot = CreateDefaultSubobject<UCombatGridSlotComponent>(TEXT("GridSlot")); // B-230b
+    StatusBarState = CreateDefaultSubobject<UStatusBarStateComponent>(TEXT("StatusBarState"));
+    CombatPresentation = CreateDefaultSubobject<UCombatPresentationComponent>(TEXT("CombatPresentation"));
+    GridSlot = CreateDefaultSubobject<UCombatGridSlotComponent>(TEXT("GridSlot"));
 
-    // Every combat character gets an AI controller by default, so engine
-    // possession can answer "who is driving this?" truthfully. PC0 takes over the
-    // player's own pawn in ABattleGameMode, unpossessing the auto-spawned one.
-    // The controller auto-spawns in PostInitializeComponents — i.e. inside
-    // FinishSpawningActor, which the deferred-spawn path already calls.
     AIControllerClass = ACombatAIController::StaticClass();
     AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 }

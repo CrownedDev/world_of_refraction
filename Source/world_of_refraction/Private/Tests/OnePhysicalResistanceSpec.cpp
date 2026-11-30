@@ -1,7 +1,4 @@
-// OnePhysicalResistanceSpec.cpp
-// B-358 (D-148, Q-358): one Physical resistance column. Slash, Pierce and Impact all read the same value (old
-// separate values fold in as their average), a write sets the one value, and each subtype still picks its own
-// break (SB-19 to SB-21).
+// D-148, Q-358, SB-19, SB-21
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +17,6 @@ namespace
 	constexpr float ONE_PHYSICAL_NEW_VALUE = 9.0f;
 	constexpr float ONE_PHYSICAL_TOLERANCE = 0.001f;
 
-	/** An old-shape piece: three different physical values, as saves and assets from before B-358 hold them. */
 	FResistanceBonus OldShapeBonus()
 	{
 		FResistanceBonus Bonus;
@@ -70,4 +66,4 @@ void FOnePhysicalResistanceSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

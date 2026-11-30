@@ -1,7 +1,4 @@
-// ProjectileEventRecorder.h
-// B-350 (D-140): test-only listener for ASkillProjectile's OnSkillImpact / OnSkillDodged. A dynamic delegate needs a
-// UFUNCTION target, so SkillProjectileSpec binds this and reads back what it saw (replaces the manual
-// SkillProjectileTestActor's log-only handlers).
+// D-140
 
 #pragma once
 

@@ -1,11 +1,4 @@
-// FieldMovementAdvanced.cpp
-// B-214e (Design/FieldAbilities.md): UFieldMovementComponent's advanced moves, unlocked at rank 7 (B-214b).
-//   Teleport (Void only, by the unlock rule): along the aim, stopping short of a wall. TODO: the long-vanish VFX.
-//   Phase step: a short step ahead through whatever is in between (thin walls, bars), refused with no room there.
-//   Mark and recall: the first use marks the spot (free), the next snaps back to it (paid) and clears the mark.
-//   Super launch: a blast straight up, then a free glide from the top (FieldMovementMoves' step).
-//   Regroup: to the farthest other party member on the map, behind it; never in a fight.
-// Server side; a client reaches them through ActivateFieldSkill.
+// TODO: the long-vanish VFX.
 
 #include "Field/FieldMovementComponent.h"
 
@@ -36,7 +29,7 @@ EFieldSkillRefusal UFieldMovementComponent::UseAdvancedMove(EFieldMovementType T
 	ACharacter *Character = Cast<ACharacter>(GetOwner());
 	if (!Character || !Character->GetCharacterMovement() || !HasAuthority())
 	{
-		return EFieldSkillRefusal::NoMovement; // a client uses ActivateFieldSkill (its Server RPC)
+		return EFieldSkillRefusal::NoMovement;
 	}
 	EFieldSkillRefusal Refusal = CheckActiveChoiceStillPickable(Type);
 	const bool bPlacingMark = Type == EFieldMovementType::MarkAndRecall && !bHasRecallMark;
@@ -85,7 +78,6 @@ EFieldSkillRefusal UFieldMovementComponent::UseAdvancedMove(EFieldMovementType T
 			   *FieldSkillRules::TypeName(Type), *FieldSkillRules::RefusalName(Refusal));
 		return Refusal;
 	}
-	// Paid only once it happened (a blocked step costs nothing).
 	SpendFieldEP(FieldSkillRules::GetAdvancedMoveEPCost(Type));
 	LastAdvancedUseTime.Add(Type, GetWorld()->GetTimeSeconds());
 	UE_LOG(LogWoR, Log, TEXT("%s %s: %s"), FieldAdvancedLog::TAG, *GetNameSafe(Character), *FieldSkillRules::TypeName(Type));
@@ -94,13 +86,12 @@ EFieldSkillRefusal UFieldMovementComponent::UseAdvancedMove(EFieldMovementType T
 
 EFieldSkillRefusal UFieldMovementComponent::DoTeleport(ACharacter &Character)
 {
-	// Level with the ground: a third-person camera looks a little down, which would sweep into the floor at once.
 	const FVector Aim = (Character.GetController() ? Character.GetControlRotation().Vector() : Character.GetActorForwardVector()).GetSafeNormal2D();
 	const FVector Start = Character.GetActorLocation();
-	Character.SetActorLocation(Start + Aim * FieldSkillRules::TELEPORT_DISTANCE, true); // swept: stops short of a wall
+	Character.SetActorLocation(Start + Aim * FieldSkillRules::TELEPORT_DISTANCE, true);
 	if (FVector::Dist(Start, Character.GetActorLocation()) < FieldSkillRules::TELEPORT_MIN_DISTANCE)
 	{
-		Character.SetActorLocation(Start); // a wall right ahead: no move, not paid
+		Character.SetActorLocation(Start);
 		return EFieldSkillRefusal::Blocked;
 	}
 	return EFieldSkillRefusal::None;
@@ -110,7 +101,6 @@ EFieldSkillRefusal UFieldMovementComponent::DoPhaseStep(ACharacter &Character)
 {
 	const FVector Ahead = Character.GetActorForwardVector().GetSafeNormal2D();
 	const FVector Destination = Character.GetActorLocation() + Ahead * FieldSkillRules::PHASE_STEP_DISTANCE;
-	// TeleportTo checks the destination (not the way there), so a thin wall or bars in between don't matter.
 	return Character.TeleportTo(Destination, Character.GetActorRotation()) ? EFieldSkillRefusal::None : EFieldSkillRefusal::Blocked;
 }
 
@@ -130,12 +120,10 @@ EFieldSkillRefusal UFieldMovementComponent::DoSuperLaunch(ACharacter &Character)
 	UCharacterMovementComponent *Movement = Character.GetCharacterMovement();
 	if (Movement->MovementMode == MOVE_None)
 	{
-		return EFieldSkillRefusal::Blocked; // nothing moves the pawn with no movement mode
+		return EFieldSkillRefusal::Blocked;
 	}
 	StopFlight();
 	SetGliding(false);
-	// As a jump does, not LaunchCharacter: a pending launch only lands on the pawn's next move, so a pawn already
-	// falling would start the glide before it rose.
 	Movement->Velocity.Z = FieldSkillRules::SUPER_LAUNCH_SPEED;
 	Movement->SetMovementMode(MOVE_Falling);
 	bSuperLaunchGlidePending = true;
@@ -159,7 +147,7 @@ AActor *UFieldMovementComponent::FindRegroupTarget() const
 		const UCharacterDataComponent *OtherData = Other->FindComponentByClass<UCharacterDataComponent>();
 		if (!(OtherPawn && OtherPawn->IsPlayerControlled()) && !(OtherData && OtherData->PartyMemberId.IsValid()))
 		{
-			continue; // not a party member's pawn
+			continue;
 		}
 		const double DistSq = FVector::DistSquared(Owner->GetActorLocation(), Other->GetActorLocation());
 		if (DistSq > FarthestDistSq)

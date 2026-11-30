@@ -1,7 +1,4 @@
-// FightRecordsSpec.cpp
-// GAS stage 3 (B-042z, D-064): the fires-once uses and the armed gear conditionals are kept on the holder's
-// turn tracker as well as on USkillEffectManager, and read from the tracker with `wor.Effects.UseGAS 1`.
-// Both paths refuse a second use, arm and disarm the gear the same way, and a new fight clears both.
+// D-064
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -63,7 +60,7 @@ void FFightRecordsSpec::Define()
 		Tracker = Holder ? FWoRTestWorld::AddComponent<UWoRTurnEffectTracker>(Holder) : nullptr;
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Tracker"), Tracker))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 

@@ -1,7 +1,4 @@
-// ScopeGASSpec.cpp
-// B-385: the damage scope (B-383, D-166) survives the GAS side: the effect identity serializes and copies it, the
-// mirror tells two scopes apart, and Defense's scope correction is 0 with no scoped effect, negative when a Fire-only
-// DefenseBuff meets a Water hit, and keeps a Water hit's Defense when a Fire-only debuff floors every layer.
+// D-166
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -23,7 +20,6 @@ namespace
 	constexpr float SCOPE_GAS_TEST_PERCENT = 50.0f;
 	constexpr int32 SCOPE_GAS_TEST_TURNS = 2;
 	constexpr int32 SCOPE_GAS_TEST_DEFENSE_POINTS = 50;
-	/** A debuff of 100% or more floors the Defense layers at x0. */
 	constexpr float SCOPE_GAS_TEST_FLOORING_PERCENT = 150.0f;
 }
 
@@ -105,7 +101,6 @@ void FScopeGASSpec::Define()
 			AActor *FireOnly = SpawnWithDefenseBuff(ESkillEffectType::DefenseBuff, EDamageScope::Element, ESpellElement::Fire, SCOPE_GAS_TEST_PERCENT);
 			TestTrue(TEXT("Fire-only buff on a Water hit: takes Defense away"), DeltaFor(FireOnly, ESpellElement::Water) < 0.0f);
 			TestEqual(TEXT("Fire-only buff on a Fire hit: none"), DeltaFor(FireOnly, ESpellElement::Fire), 0.0f, KINDA_SMALL_NUMBER);
-			// Review: a Fire-only debuff that floors every Defense layer to 0 must still leave a Water hit its Defense.
 			AActor *Floored = SpawnWithDefenseBuff(ESkillEffectType::DefenseDebuff, EDamageScope::Element, ESpellElement::Fire, SCOPE_GAS_TEST_FLOORING_PERCENT);
 			TestTrue(TEXT("floored for Fire: the Water hit keeps its Defense"), Calculator->GetDefenderDefenseForHit(Floored, ESpellElement::Water, true) > 0.0f);
 			TestTrue(TEXT("floored for Fire: the correction gives it back"), DeltaFor(Floored, ESpellElement::Water) > 0.0f);
@@ -113,4 +108,4 @@ void FScopeGASSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// FieldEnemyTeam.cpp
 
 #include "Combat/Encounter/FieldEnemyTeam.h"
 
@@ -16,7 +15,6 @@
 
 namespace FieldEnemyTeamConstants
 {
-	/** A patrol shorter than this stands still (ping-ponging a zero path would flip every tick). */
 	constexpr float MIN_PATROL_LENGTH = 1.0f;
 }
 
@@ -27,7 +25,6 @@ AFieldEnemyTeam::AFieldEnemyTeam()
 	TeamMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TeamMesh"));
 	RootComponent = TeamMesh;
 	TeamMesh->SetMobility(EComponentMobility::Movable);
-	// The encounter's trigger sphere does the touching; the placeholder body blocks nothing.
 	TeamMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	if (CylinderFinder.Succeeded())
@@ -45,7 +42,6 @@ AFieldEnemyTeam::AFieldEnemyTeam()
 void AFieldEnemyTeam::BeginPlay()
 {
 	Super::BeginPlay();
-	// A beaten team is destroyed by its encounter component during BeginPlay.
 	if (IsValid(this) && !IsActorBeingDestroyed())
 	{
 		StartPatrol();
@@ -76,7 +72,6 @@ void AFieldEnemyTeam::StartPatrol()
 	Patrol->Duration = PathLength / PatrolSpeed;
 	Patrol->FinaliseControlPoints();
 	Patrol->Activate(true);
-	// ResetControlPoints leaves the component stopped; Activate alone doesn't restart it.
 	Patrol->RestartMovement();
 }
 

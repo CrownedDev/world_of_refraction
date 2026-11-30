@@ -1,6 +1,3 @@
-// ItemTier.h
-// Unified tier system for items AND equipment (F through S)
-// Used by: Items, Rings, Spells,Crystals, Weapons
 
 #pragma once
 
@@ -36,25 +33,18 @@ enum class EItemTier : uint8
 	S_Tier UMETA(DisplayName = "S-Tier (Strongest)")
 };
 
-/**
- * Helper functions for tier calculations
- * Works for both items and equipment break mechanics
- */
 namespace TierHelpers
 {
-	/** Get numeric value for tier comparisons (F=0, S=6) */
 	inline int32 GetTierValue(EItemTier Tier)
 	{
 		return static_cast<int32>(Tier);
 	}
 
-	/** Calculate tier gap (positive = action/item is higher tier than equipment) */
 	inline int32 GetTierGap(EItemTier EquipmentTier, EItemTier ActionTier)
 	{
 		return GetTierValue(ActionTier) - GetTierValue(EquipmentTier);
 	}
 
-	/** Get short display name for tier (e.g., "B") */
 	inline FString GetTierName(EItemTier Tier)
 	{
 		switch (Tier)
@@ -78,26 +68,22 @@ namespace TierHelpers
 		}
 	}
 
-	/** Get full display string (e.g., "B-Tier") */
 	inline FString GetTierDisplayString(EItemTier Tier)
 	{
 		return FString::Printf(TEXT("%s-Tier"), *GetTierName(Tier));
 	}
 
-	/** Get tier from numeric value */
 	inline EItemTier GetTierFromValue(int32 Value)
 	{
 		Value = FMath::Clamp(Value, 0, 6);
 		return static_cast<EItemTier>(Value);
 	}
 
-	/** Is this a "high" tier? (A or S) */
 	inline bool IsHighTier(EItemTier Tier)
 	{
 		return Tier >= EItemTier::A_Tier;
 	}
 
-	/** Is this a "low" tier? (F or E) */
 	inline bool IsLowTier(EItemTier Tier)
 	{
 		return Tier <= EItemTier::E_Tier;

@@ -1,9 +1,4 @@
-// PartyIntoBattleSpec.cpp
-// B-071: party members in battle. B-346 (Q-21-audit): you command every member but the AI seats
-// the leader set before the fight (never the leader); a seat is fixed during the fight and an AI
-// seat plays at its own difficulty (default Medium); nothing hands members over when your fighters
-// fall (PA-12 retired). Also: the per-fight player flag routing turns, the debug switch on a
-// member's turn (D-026) and the gear gate for entering a fight (D-016).
+// Q-21, PA-12, D-026, D-016
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,7 +26,6 @@ BEGIN_DEFINE_SPEC(FPartyIntoBattleSpec, "WoR.Party.IntoBattle",
 	ACombatOrchestrator *Orchestrator = nullptr;
 	UPartySessionSubsystem *PartySession = nullptr;
 
-	/** A local party of PARTY_TEST_MEMBERS transient members (no leader controller). */
 	UParty *MakeParty()
 	{
 		UParty *Party = PartySession ? PartySession->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;

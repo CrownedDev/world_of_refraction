@@ -1,4 +1,3 @@
-// TrialData.cpp
 
 #include "Trial/TrialData.h"
 #include "Character/CharacterData.h"

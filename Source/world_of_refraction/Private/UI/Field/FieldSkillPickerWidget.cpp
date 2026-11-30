@@ -1,4 +1,3 @@
-// FieldSkillPickerWidget.cpp
 
 #include "UI/Field/FieldSkillPickerWidget.h"
 
@@ -80,7 +79,7 @@ namespace FieldSkillPickerBuild
 
 	FText TypeName(EFieldMovementType Type)
 	{
-		return WoRGameNames::GetFieldMovementName(Type); // B-458: the shared name table (D-062)
+		return WoRGameNames::GetFieldMovementName(Type);  // D-062
 	}
 
 	FText RefusalReason(EFieldSkillRefusal Refusal)
@@ -177,7 +176,7 @@ void UFieldSkillPickerWidget::NativeConstruct()
 	}
 	if (UFieldSkillUnlockSubsystem *Unlocks = WoRFight::Get<UFieldSkillUnlockSubsystem>(this))
 	{
-		Unlocks->RecordFromPool(); // ranks reached since the last scan show at once
+		Unlocks->RecordFromPool();
 	}
 	Refresh();
 }
@@ -210,7 +209,7 @@ TArray<EFieldMovementType> UFieldSkillPickerWidget::GetPickableTypes() const
 
 void UFieldSkillPickerWidget::HandleSourceClicked()
 {
-	const int32 SourceCount = StaticEnum<EFieldSkillSource>()->NumEnums() - 1; // the last entry is the generated _MAX
+	const int32 SourceCount = StaticEnum<EFieldSkillSource>()->NumEnums() - 1;
 	ShownSource = static_cast<EFieldSkillSource>((static_cast<int32>(ShownSource) + 1) % SourceCount);
 	LastRefusal = EFieldSkillRefusal::None;
 	Refresh();
@@ -246,7 +245,7 @@ void UFieldSkillPickerWidget::Refresh()
 {
 	if (!SourceText || !TypeText || !StatusText)
 	{
-		return; // not built yet (RebuildWidget)
+		return;
 	}
 	const UFieldMovementComponent *FieldMovement = GetFieldMovement();
 	if (!FieldMovement)

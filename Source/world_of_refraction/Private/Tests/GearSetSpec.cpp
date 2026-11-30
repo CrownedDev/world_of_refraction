@@ -1,7 +1,4 @@
-// GearSetSpec.cpp
-// B-655 (Q-655): a pair or a sword and shield that leaves a loadout together stays one piece in the inventory
-// (UPoolSubsystem::RecordLeftSets / LinkGearSet). A hand worn again, sold, dismantled or given leaves its set; the sets
-// are saved (FSavedPool::GearSets).
+// Q-655
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,7 +28,6 @@ BEGIN_DEFINE_SPEC(FGearSetSpec, "WoR.Loadout.GearSet", EAutomationTestFlags_Appl
 		return Entry.PersistentID;
 	}
 
-	/** A loadout whose primary holds MainHand with OffHand (invalid: alone). */
 	static FCombatLoadout Wearing(const FGuid &MainHand, const FGuid &OffHand = FGuid())
 	{
 		FCombatLoadout Loadout;
@@ -115,7 +111,7 @@ void FGearSetSpec::Define()
 		TestTrue(TEXT("the set is back"), Loaded->GetSetPartner(Sword) == Shield);
 
 		FSavedPool Broken = Saved;
-		Broken.GearSets[0].OffHand = FGuid::NewGuid(); // a hand that is gone
+		Broken.GearSets[0].OffHand = FGuid::NewGuid();
 		FWoRTestWorld Third;
 		if (!TestTrue(TEXT("third world"), Third.Create())) return;
 		UPoolSubsystem *Pruned = Third.GetSubsystem<UPoolSubsystem>();
@@ -125,4 +121,4 @@ void FGearSetSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

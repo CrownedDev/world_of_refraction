@@ -1,7 +1,3 @@
-// BalanceSimTypes.h
-// B-292 (docs/Design/BalanceSimulator.md §1, §4): the balance simulator's data. An archetype is one combatant built in
-// code; a matchup puts a party against enemies at a rank, AI difficulty and zone tier; a fight record is what one
-// seeded fight produced. Plain structs: nothing here is saved or shown to the player.
 
 #pragma once
 
@@ -15,7 +11,6 @@
 #include "Skills/Definitions/ESpellElement.h"
 #include "Trial/TrialGate.h"
 
-/** One combatant, built as transient assets (BaselineNumbers.md §3-4). Pillars are world levels 0..7. */
 struct FBalanceArchetype
 {
 	FName Id;
@@ -30,23 +25,16 @@ struct FBalanceArchetype
 	int32 SpellDamage = 0;
 	EItemTier WeaponTier = EItemTier::F_Tier;
 	int32 WeaponPower = 0;
-	/** The pillar that adds to the weapon's Power, how steeply (S .. F), and the level the weapon asks of it. */
 	EWorldPillar ScalingPillar = EWorldPillar::Body;
 	EScalingTier ScalingTier = EScalingTier::C;
 	int32 RequiredLevel = 0;
-	/** Skill part of the weapon attack and of the one slotted ability (0 = no ability). */
 	int32 AttackBase = 0;
 	int32 AbilityBase = 0;
-	/** B-293: one Instant spell (0 = none): a Resonator casts it through an adapter holding an intact gem of
-	 *  SpellElement; a Caster has it innate. */
 	int32 SpellBase = 0;
 	ESpellElement SpellElement = ESpellElement::Fire;
-	/** B-293b: status buildup per hit on the attack, ability and spell (0 = none, as every preset archetype), so a
-	 *  parity fight breaks status bars and the effect path really runs on both sides. */
 	int32 StatusBuildup = 0;
 };
 
-/** A party against enemies. Enemy count and rank come from the encounter (Normal 2-3, Mini-boss / Boss 1). */
 struct FBalanceMatchup
 {
 	FName Id;
@@ -64,17 +52,13 @@ enum class EBalanceFightOutcome : uint8
 	PartyWon,
 	EnemiesWon,
 	Draw,
-	/** Hit the tick cap: a bug, never a draw (BalanceSimulator.md §1). */
 	Stalled
 };
 
-/** What one seeded fight produced. Equal records for one seed = a deterministic fight (bGAS is not compared:
- *  the parity check is exactly a record from each path). */
 struct FBalanceFightRecord
 {
 	FName MatchupId;
 	int32 Seed = 0;
-	/** B-293: the effect reads went through GAS (wor.Effects.UseGAS 1) for this fight. */
 	bool bGAS = false;
 	EBalanceFightOutcome Outcome = EBalanceFightOutcome::Stalled;
 	int32 Ticks = 0;
@@ -86,13 +70,9 @@ struct FBalanceFightRecord
 	int32 Hits = 0;
 	int32 Crits = 0;
 	int32 StatusBreaks = 0;
-	/** Spells cast (either side): the spell archetypes really cast what B-293 gave them. */
 	int32 SpellCasts = 0;
-	/** Damage events landed on each combatant that died, before it died, in death order. */
 	TArray<int32> HitsToKill;
-	/** Every damage number in order (the determinism check compares it). */
 	TArray<int32> DamageSequence;
-	/** B-293: the party's hits split by crit, for the worked-example and crit-ratio targets. */
 	TArray<int32> PartyUncritHits;
 	TArray<int32> PartyCritHits;
 
@@ -105,7 +85,6 @@ struct FBalanceFightRecord
 			   PartyUncritHits == Other.PartyUncritHits && PartyCritHits == Other.PartyCritHits;
 	}
 
-	/** One line for logs and the debug print. */
 	FString ToString() const
 	{
 		static const TCHAR *OutcomeNames[] = {TEXT("PartyWon"), TEXT("EnemiesWon"), TEXT("Draw"), TEXT("Stalled")};
@@ -116,7 +95,6 @@ struct FBalanceFightRecord
 	}
 };
 
-/** Means over a matchup's fights. Stalled fights are counted, not averaged. */
 struct FBalanceAggregate
 {
 	FName MatchupId;
@@ -127,15 +105,12 @@ struct FBalanceAggregate
 	float MeanPartyTurns = 0.0f;
 	float MeanRounds = 0.0f;
 	float MeanHitsToKill = 0.0f;
-	/** B-293: the 90th percentile of party turns and rounds, the median party hit without and with a crit, and the
-	 *  party's crit rate (crits / hits), over the finished fights. */
 	float P90PartyTurns = 0.0f;
 	float P90Rounds = 0.0f;
 	float MedianUncritHit = 0.0f;
 	float MedianCritHit = 0.0f;
 	float CritRate = 0.0f;
 
-	/** The value under which Share of the sorted values lie (0 for none). */
 	static float Percentile(TArray<int32> Values, float Share)
 	{
 		if (Values.IsEmpty())

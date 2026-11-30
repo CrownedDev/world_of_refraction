@@ -1,7 +1,3 @@
-// InfusionLookDataSpec.cpp
-// B-626c: an infusion look's places play Crown's rules (docs/Design/InfusionVisualDefaults.md): Level 2 is the same
-// effect, Scale_All x1.6 and every Velocity_* x1.5 on the body, a weapon's own Level 2 values; Level 1 undoes it; the
-// hand is the body version at x0.2 with its overrides; colours come from the effect palette.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -110,4 +106,4 @@ void FInfusionLookDataSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// PartySessionSubsystem.cpp
 
 #include "Party/PartySessionSubsystem.h"
 #include "Party/SeatRules.h"
@@ -22,8 +21,7 @@
 
 namespace
 {
-	/** D-221 (B-506): the wheel pick's home is the member's worn-gear record; a character with no record yet keeps it on
-	 *  the member only (UPoolSubsystem::SetWheelPick). */
+	// D-221
 	void WritePickToRecord(UGameInstance *GI, const FPartyMember &Member)
 	{
 		UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
@@ -37,7 +35,6 @@ namespace
 		}
 	}
 
-	/** The member's copy of its record's wheel pick and weapon in hand; false when it has no record. */
 	bool PullPickFromRecord(const UGameInstance *GI, FPartyMember &Member)
 	{
 		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
@@ -49,7 +46,7 @@ namespace
 		Member.FieldSkill = Worn->WheelPick.FieldSkill;
 		Member.FieldAttackIndex = Worn->WheelPick.FieldAttackIndex;
 		Member.bFieldAttackPicked = Worn->WheelPick.bPicked;
-		if (Worn->ActiveGearID.IsValid()) // none drawn (a caster's weapon put away) keeps the member's own
+		if (Worn->ActiveGearID.IsValid())
 		{
 			Member.ActiveWeaponId = Worn->ActiveGearID;
 		}
@@ -135,7 +132,6 @@ namespace PartySessionDebug
 			UE_LOG(LogTemp, Warning, TEXT("[PartySession] Usage: wor.Party.RecruitForRun <CharacterData path> (needs a party)"));
 			return;
 		}
-		// The leader's pawn class carries the found character until trial maps place their own.
 		PartySession->InviteRunMember(Party->Members[PartyConstants::LEADER_SLOT].PawnClass, Data);
 		PartySession->LogPartyState();
 	}
@@ -208,8 +204,6 @@ void UPartySessionSubsystem::ForgetLocalParty()
 
 UParty *UPartySessionSubsystem::CreateSoloParty(APlayerController *Leader, TSoftClassPtr<ACombatCharacter> LeaderPawnClass)
 {
-	// Re-entry (hub reload) rebinds rather than rebuilds — a party assembled
-	// earlier this session must survive returning to the hub.
 	if (UParty *Existing = GetLocalParty())
 	{
 		RebindLeader(Leader);
@@ -218,15 +212,11 @@ UParty *UPartySessionSubsystem::CreateSoloParty(APlayerController *Leader, TSoft
 		return Existing;
 	}
 
-	// ⚠️ Outer is the GameInstance, NOT the world: a world-outered UObject is
-	// destroyed by OpenLevel and the party would empty on the first transition.
 	UParty *NewParty = NewObject<UParty>(GetGameInstance());
 	NewParty->SetLeader(Leader);
 	NewParty->DisplayName = MakeDefaultDisplayName(Leader);
 	Parties.Add(NewParty);
 
-	// Internal add: the creation broadcast below covers the seeded member too, so
-	// one logical operation fires one delegate.
 	if (!LeaderPawnClass.IsNull())
 	{
 		InviteMemberInternal(LeaderPawnClass);
@@ -235,8 +225,6 @@ UParty *UPartySessionSubsystem::CreateSoloParty(APlayerController *Leader, TSoft
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Created solo party '%s' (%d members)"),
 		   *NewParty->DisplayName.ToString(), NewParty->GetMemberCount());
 
-	// Broadcast after all initial state is set — subscribers see a valid party,
-	// not a half-built one.
 	OnPartyChanged.Broadcast(NewParty);
 	return NewParty;
 }
@@ -251,7 +239,6 @@ UParty *UPartySessionSubsystem::RestoreLocalParty(const FText &DisplayName, bool
 		return nullptr;
 	}
 
-	// GameInstance outer, as in CreateSoloParty: the party must outlive OpenLevel.
 	UParty *Restored = NewObject<UParty>(GetGameInstance());
 	Restored->DisplayName = DisplayName;
 	Restored->bLetAIFinish = bLetAIFinish;
@@ -260,11 +247,8 @@ UParty *UPartySessionSubsystem::RestoreLocalParty(const FText &DisplayName, bool
 	{
 		Restored->Members.SetNum(PartyConstants::MAX_PARTY_MEMBERS);
 	}
-	// D-004: the leader is always Player-controlled. B-346: an AI seat is the mirrored flag's opposite
-	// (the save stores bPlayerControlled and, since B-348, the seat's difficulty).
+	// D-004
 	Restored->Members[0].bPlayerControlled = true;
-	// B-360b: every member has an id; a second plain-keyed copy of one character (a party built before B-360b, or a
-	// test's) takes its own key, so no two members share the pool's key.
 	TArray<const UCharacterData *> PlainKeyed;
 	for (FPartyMember &Member : Restored->Members)
 	{
@@ -298,8 +282,6 @@ UParty *UPartySessionSubsystem::EnsureLocalParty(APlayerController *PC, TSoftCla
 		return Existing;
 	}
 
-	// Resolution chain. PC's current pawn is the common case: the player is
-	// standing in the world as their character when this fires.
 	TSoftClassPtr<ACombatCharacter> Resolved = PawnClass;
 	if (Resolved.IsNull() && PC)
 	{
@@ -333,9 +315,6 @@ bool UPartySessionSubsystem::IsTrialPartyMember(const AActor *Actor) const
 		return false;
 	}
 
-	// CharacterData comparison, not pawn class: a level-placed instance may override
-	// its CharacterData away from the Blueprint CDO, and the overridden asset is the
-	// character it actually is.
 	const UCharacterDataComponent *Comp = Actor->FindComponentByClass<UCharacterDataComponent>();
 	if (!Comp || !Comp->CharacterData)
 	{
@@ -357,8 +336,6 @@ int32 UPartySessionSubsystem::GetNthMemberSlotByData(const UCharacterData *Chara
 		return INDEX_NONE;
 	}
 
-	// Pointer equality is correct: the same asset path resolves to one UObject
-	// in memory, and FPartyMember pins it with a hard ref.
 	int32 Seen = 0;
 	for (int32 SlotIndex = 0; SlotIndex < Party->Members.Num(); ++SlotIndex)
 	{
@@ -387,7 +364,6 @@ int32 UPartySessionSubsystem::GetMemberSlotOf(const UCharacterDataComponent *Com
 	{
 		return INDEX_NONE;
 	}
-	// A stamped pawn whose member left (dismissed, replaced) is nobody's: never another copy's slot.
 	return Comp->PartyMemberId.IsValid() ? GetMemberSlotById(Comp->PartyMemberId) : GetMemberSlotByData(Comp->CharacterData);
 }
 
@@ -446,23 +422,20 @@ bool UPartySessionSubsystem::InviteMemberInternal(TSoftClassPtr<ACombatCharacter
 		return false;
 	}
 
-	// B-360b (D-150 point 2): a character already in the party joins again as a separate copy (two players bring the
-	// same lord). The copy is its own member (MemberId): a battle pawn finds its slot by the id stamped on it, and the
-	// pool keys the copy's gear and pouch by that id, so the first copy's state (keyed by the asset path, as every
-	// save before B-360b) stays its own.
+	// D-150
 	FPartyMember Member;
 	Member.PawnClass = PawnClass;
 	Member.CharacterData = Data;
-	// B-557 (D-238): a built recruit keeps its picks, so a load builds it again and a trial lays them over its kit.
+	// D-238
 	const FPlayerPicks *RecruitPicks = WoRPlayerBuild::IsBuilt(Data) ? WoRPlayerBuild::FindRecruitPicks(*Data, GetGameInstance()) : nullptr;
-	if (RecruitPicks && RecruitPicks->bRecruit && Data->GetFName() == WoRPlayerBuild::GetBuiltName(*RecruitPicks)) // not the player's own build
+	if (RecruitPicks && RecruitPicks->bRecruit && Data->GetFName() == WoRPlayerBuild::GetBuiltName(*RecruitPicks))
 	{
 		Member.Picks = *RecruitPicks;
-		Member.SpiritBody = RecruitPicks->Body; // B-558: it joins on its starting body
+		Member.SpiritBody = RecruitPicks->Body;
 	}
 	Member.MemberId = FGuid::NewGuid();
 	Member.bKeyedByMember = GetMemberSlotByData(Data) != INDEX_NONE;
-	PullPickFromRecord(GetGameInstance(), Member); // D-221 (B-506): a benched character comes back with its wheel pick
+	PullPickFromRecord(GetGameInstance(), Member);  // D-221
 	Party->Members.Add(Member);
 
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Invited %s (%d/%d)%s"),
@@ -503,7 +476,6 @@ bool PartySeats::RecruitIsAISeat(ENetMode NetMode)
 
 bool UPartySessionSubsystem::InviteRunMember(TSoftClassPtr<ACombatCharacter> PawnClass, UCharacterData *Data)
 {
-	// A run-only member never leads: DismissRunMembers would take the leader with it.
 	const UParty *Party = GetLocalParty();
 	if (!Data || !Party || Party->Members.Num() == 0 || !InviteMemberInternal(PawnClass, Data))
 	{
@@ -511,24 +483,22 @@ bool UPartySessionSubsystem::InviteRunMember(TSoftClassPtr<ACombatCharacter> Paw
 	}
 	FPartyMember &Member = GetLocalParty()->Members.Last();
 	Member.bRunOnly = true;
-	// The rest of the party was seeded full at trial entry; the newcomer joins the same way.
 	SetMemberVitalsFull(Member);
-	// B-232e (D-150 #3): in multiplayer every slot is a player's character or an AI seat, so a recruit is an AI seat
-	// (a friend joining later can take it, D-150 #4). Solo is unchanged: you command it.
+	// D-150
 	const UWorld *World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	if (PartySeats::RecruitIsAISeat(World ? World->GetNetMode() : NM_Standalone))
 	{
 		Member.bAISeat = true;
 		Member.bPlayerControlled = false; // OBSOLETE mirror, kept for the save
 	}
-	// B-552 (D-239): picked up inside a run, it starts from scratch on its class kit (ungeared without a run layer).
+	// D-239
 	UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
 	const bool bOnKit = TrialRun && TrialRun->StartRecruitOnKit(Data, UPoolSubsystem::GetCharacterKey(Member));
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] %s joins for this run only, %s%s"), *Data->Name, bOnKit ? TEXT("on its class kit") : TEXT("ungeared"),
 		   Member.bAISeat ? TEXT(", as an AI seat (multiplayer)") : TEXT(""));
 	if (bOnKit)
 	{
-		PullWheelPicksFromPool(); // the kit cleared its pick
+		PullWheelPicksFromPool();
 	}
 	OnPartyChanged.Broadcast(GetLocalParty());
 	return true;
@@ -536,9 +506,7 @@ bool UPartySessionSubsystem::InviteRunMember(TSoftClassPtr<ACombatCharacter> Paw
 
 namespace
 {
-	/** A run-only member leaves: what it wore is free again, its clash lines go, its pouch (a save from before B-361)
-	 *  goes to the host's (D-250) and its skills stay with the host (B-361, D-152). Shared by the run's end and a
-	 *  step-out (B-471). */
+	// D-250, D-152
 	void ReleaseRunMember(const FPartyMember &Member, UPoolSubsystem &Pool, FName HostKey)
 	{
 		const FName Key = UPoolSubsystem::GetCharacterKey(Member);
@@ -555,7 +523,7 @@ namespace
 			Pool.ReleaseWearer(GearID);
 		}
 		Pool.NoteClashes(Key, {});
-		Pool.ReleasePouch(Key, HostKey); // D-250: to the host's pouch, not storage
+		Pool.ReleasePouch(Key, HostKey);  // D-250
 		Pool.HandOverSkills(Key, HostKey);
 	}
 }
@@ -569,7 +537,7 @@ bool UPartySessionSubsystem::IsPlayerSlot(int32 SlotIndex) const
 	}
 	if (SlotIndex == 0)
 	{
-		return true; // the leader is the local player
+		return true;
 	}
 	const UWorld *World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	const AGameStateBase *GameState = World ? World->GetGameState() : nullptr;
@@ -595,9 +563,8 @@ bool UPartySessionSubsystem::InviteRunMemberInPlaceOf(TSoftClassPtr<ACombatChara
 	}
 	if (StepOutSlot == 0)
 	{
-		return false; // the leader never steps out (IsPlayerSlot says so too)
+		return false;
 	}
-	// Taken out quietly, then the recruit joins (one OnPartyChanged, from the invite); a refused invite puts it back.
 	UParty *MutableParty = GetLocalParty();
 	const FPartyMember Leaving = MutableParty->Members[StepOutSlot];
 	MutableParty->Members.RemoveAt(StepOutSlot);
@@ -610,7 +577,7 @@ bool UPartySessionSubsystem::InviteRunMemberInPlaceOf(TSoftClassPtr<ACombatChara
 	}
 	if (UPoolSubsystem *Pool = Leaving.bRunOnly ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr)
 	{
-		ReleaseRunMember(Leaving, *Pool, GetHostKey()); // as the run's end does for a run-only member
+		ReleaseRunMember(Leaving, *Pool, GetHostKey());
 	}
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] %s steps out for %s (D-179)"), Leaving.CharacterData ? *Leaving.CharacterData->Name : TEXT("?"), *Data->Name);
 	return true;
@@ -626,7 +593,7 @@ int32 UPartySessionSubsystem::DismissRunMembers()
 		{
 			if (Member.bRunOnly)
 			{
-				ReleaseRunMember(Member, *Pool, HostKey); // B-471: shared with a step-out
+				ReleaseRunMember(Member, *Pool, HostKey);
 			}
 		}
 	}
@@ -675,8 +642,6 @@ void UPartySessionSubsystem::SetDisplayName(const FText &NewName)
 	if (UParty *Party = GetLocalParty())
 	{
 		Party->DisplayName = NewName;
-		// Broadcast so a bound title refreshes. Composition is unchanged, but
-		// OnPartyChanged is the one "re-read the party" signal consumers have.
 		OnPartyChanged.Broadcast(Party);
 	}
 }
@@ -700,20 +665,14 @@ void UPartySessionSubsystem::SetMemberFormation(int32 SlotIndex, ECombatRow Row,
 
 	FPartyMember &Member = Party->Members[SlotIndex];
 
-	// Already there: nothing moved, so nothing to broadcast.
 	if (Member.HasFormation() && Member.PreferredRow == Row && Member.PreferredColumn == Column)
 	{
 		return;
 	}
 
-	// Captured BEFORE the write — this is what any displaced member inherits.
 	const ECombatRow PreviousRow = Member.PreferredRow;
 	const int32 PreviousColumn = Member.PreferredColumn;
 
-	// At most one member can hold the target cell: this loop is the only writer of
-	// a placed cell, and it maintains that invariant on every pass. Unplaced
-	// members are skipped via HasFormation() — UNSET_FORMATION is not a cell, so
-	// any number of members may share it.
 	for (int32 OtherIndex = 0; OtherIndex < Party->Members.Num(); ++OtherIndex)
 	{
 		if (OtherIndex == SlotIndex)
@@ -785,15 +744,13 @@ bool UPartySessionSubsystem::ReplaceAISeatWithPlayer(int32 SlotIndex, TSoftClass
 		UE_LOG(LogTemp, Warning, TEXT("[PartySession] Refused: seats are fixed during a fight (Q-21-audit)"));
 		return false;
 	}
-	// B-360b: a character another member already is joins as a separate copy, keyed by its own id in the pool.
 	bool bCopyOfAnother = false;
 	for (int32 Other = 0; Other < Party->Members.Num(); ++Other)
 	{
 		bCopyOfAnother |= Other != SlotIndex && Party->Members[Other].CharacterData == Character;
 	}
 
-	// The seat's gear and pouch go to the host (D-150 point 4): every piece the leaving member owns, worn or not,
-	// and every stack it carries.
+	// D-150
 	FPartyMember &Member = Party->Members[SlotIndex];
 	const FName FromKey = UPoolSubsystem::GetCharacterKey(Member);
 	const FName ToKey = UPoolSubsystem::GetCharacterKey(Party->Members[PartyConstants::LEADER_SLOT]);
@@ -818,8 +775,7 @@ bool UPartySessionSubsystem::ReplaceAISeatWithPlayer(int32 SlotIndex, TSoftClass
 			}
 			else
 			{
-				// A piece GiveGear does not hand over (an evolution, Q-323) still changes hands: nothing stays with a seat
-				// that is gone. D-150: the host's run, so the give rules (D-115 / D-116) do not apply here.
+				// Q-323, D-150, D-115, D-116
 				Pool->SetGearOwner(GearID, ToKey);
 				++GearMoved;
 			}
@@ -849,8 +805,7 @@ bool UPartySessionSubsystem::ReplaceAISeatWithPlayer(int32 SlotIndex, TSoftClass
 	Member.bKeyedByMember = bCopyOfAnother;
 	Member.bAISeat = false;
 	Member.bPlayerControlled = true; // OBSOLETE mirror, kept for the save
-	// The joiner takes the seat as it stood: its place in the formation and whether it was a run-only seat (Q-360b).
-	// Vitals start fresh; the seat's run gear went to the host with the rest.
+	// Q-360b
 	Member.PreferredRow = Seat.PreferredRow;
 	Member.PreferredColumn = Seat.PreferredColumn;
 	Member.bRunOnly = Seat.bRunOnly;
@@ -989,9 +944,9 @@ bool UPartySessionSubsystem::SetMemberFieldAttackIndex(int32 SlotIndex, int32 Fi
 		return false;
 	}
 	Party->Members[SlotIndex].FieldAttackIndex = FieldAttackIndex;
-	Party->Members[SlotIndex].bFieldAttackPicked = true; // B-503s (D-218): the pick drives the parry now
+	Party->Members[SlotIndex].bFieldAttackPicked = true;  // D-218
 	WritePickToRecord(GetGameInstance(), Party->Members[SlotIndex]);
-	return true; // the component logs the entry it names
+	return true;
 }
 
 int32 UPartySessionSubsystem::PullWheelPicksFromPool()
@@ -1065,8 +1020,6 @@ void UPartySessionSubsystem::RebindLeader(APlayerController *Leader)
 	}
 
 	Party->SetLeader(Leader);
-	// Only re-derive the name while it is still the generated default — an
-	// explicit SetDisplayName must not be clobbered by a level transition.
 	if (Party->DisplayName.IsEmpty())
 	{
 		Party->DisplayName = MakeDefaultDisplayName(Leader);
@@ -1172,9 +1125,6 @@ void UPartySessionSubsystem::SetAllMembersFull()
 
 void UPartySessionSubsystem::SetMemberVitalsFull(FPartyMember &Member)
 {
-	// CS-6 (audit clash 6): "full" is no carried number, so the next pawn fills to its own max (gear, stones, run
-	// levels), not the asset formula's. A Broken Darkness member's pawn still seeds its EP at 0
-	// (UCharacterDataComponent::BeginPlay, with no carry).
 	Member.CurrentHP = PartyConstants::NO_CARRIED_VITALS;
 	Member.CurrentEP = PartyConstants::NO_CARRIED_VITALS;
 }
@@ -1204,7 +1154,7 @@ int32 UPartySessionSubsystem::RestMembersWhere(TFunctionRef<bool(const FPartyMem
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Rested %d member(s), %d revived"), Rested, Revived);
 	if (Rested > 0)
 	{
-		OnPartyChanged.Broadcast(Party); // the party HUD re-reads vitals on it
+		OnPartyChanged.Broadcast(Party);
 	}
 	return Revived;
 }
@@ -1231,7 +1181,7 @@ int32 UPartySessionSubsystem::ReviveFallenMembers()
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Revived %d fallen member(s)"), RevivedCount);
 	if (RevivedCount > 0)
 	{
-		OnPartyChanged.Broadcast(Party); // the party HUD re-reads vitals on it
+		OnPartyChanged.Broadcast(Party);
 	}
 	return RevivedCount;
 }
@@ -1256,7 +1206,7 @@ void UPartySessionSubsystem::ClearAllMemberVitals()
 		Member.CurrentEP = PartyConstants::NO_CARRIED_VITALS;
 		Member.CarriedGear = FCarriedGearState();
 		Member.CarriedAbsorption = FCarriedAbsorptionState();
-		Member.RunStrain = 0.0f; // B-348c: strain is the run's; Broken Darkness itself stays (Q-348b)
+		Member.RunStrain = 0.0f;  // Q-348b
 	}
 
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Carried vitals cleared for %d member(s)"), Party->GetMemberCount());
@@ -1280,8 +1230,6 @@ FString UPartySessionSubsystem::GetPartyStateString() const
 		const FPartyMember &Member = Party->Members[SlotIndex];
 		const FString MemberName = Member.CharacterData ? Member.CharacterData->Name : TEXT("<no data>");
 
-		// Formation reads "unplaced" rather than a cell when the member falls
-		// through to the centre-out auto-assignment at spawn.
 		const FString Formation =
 			Member.HasFormation()
 				? FString::Printf(TEXT("%s/%d"), *CombatRowHelpers::GetRowName(Member.PreferredRow),
@@ -1292,17 +1240,14 @@ FString UPartySessionSubsystem::GetPartyStateString() const
 		{
 			ControlLabel += TEXT(", run only");
 		}
-		// B-360b: the member's id and, for a later copy of a character already here, its own pool key.
 		ControlLabel += FString::Printf(TEXT(" - member %s%s"), *Member.MemberId.ToString(EGuidFormats::Short),
 										Member.bKeyedByMember ? TEXT(" (a copy: keyed by member)") : TEXT(""));
 		const TCHAR *Control = *ControlLabel;
 
 		if (!Member.HasCarriedVitals())
 		{
-			// No carry: show what display would fall back to, so the two cases are
-			// comparable at a glance.
 			const int32 FallbackHP = Member.CharacterData ? Member.CharacterData->CalculateMaxHealth() : 0;
-			const int32 FallbackEP = Member.CharacterData ? Member.GetShownEP(Member.CharacterData->CalculateMaxEnergy()) : 0; // B-658
+			const int32 FallbackEP = Member.CharacterData ? Member.GetShownEP(Member.CharacterData->CalculateMaxEnergy()) : 0;
 			Out += FString::Printf(TEXT("  [%d] %s - no carry (falls back to HP %d / EP %d) - formation %s - %s\n"),
 								   SlotIndex, *MemberName, FallbackHP, FallbackEP, *Formation, Control);
 		}
@@ -1313,7 +1258,6 @@ FString UPartySessionSubsystem::GetPartyStateString() const
 								   Member.IsFallen() ? TEXT(" (FALLEN - sits out until revived)") : TEXT(""),
 								   *Formation, Control);
 		}
-		// B-115: the crystal and absorption state the next fight starts with.
 		if (Member.CarriedGear.bCarried)
 		{
 			FString Durabilities;
@@ -1362,9 +1306,6 @@ UCharacterData *UPartySessionSubsystem::ResolveCharacterData(const TSoftClassPtr
 
 FText UPartySessionSubsystem::MakeDefaultDisplayName(const APlayerController *Leader)
 {
-	// "<Leader>'s Party" when a player name exists. PlayerState is often null this
-	// early in a solo session, so fall back to a neutral label rather than
-	// producing "'s Party".
 	if (Leader && Leader->PlayerState)
 	{
 		const FString PlayerName = Leader->PlayerState->GetPlayerName();

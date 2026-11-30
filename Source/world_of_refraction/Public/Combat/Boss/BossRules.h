@@ -1,11 +1,4 @@
-// BossRules.h
-// B-355 (D-144): a boss has one rule list instead of separate phases and triggers. Each rule is
-// when -> condition -> result, on D-130's shared condition set (FWoRConditionSet) and the deckbuilder's
-// model; "go to the next phase" is one of the results. A phase now only holds what changes when it is
-// reached (UBossData::Phases); the rules decide when.
-// Old data maps across on read (BossRules::GetRules): each phase's conditions become a "next phase"
-// rule that holds only at that phase, and each trigger becomes a rule with its results. Each rule
-// fires at most once per fight. Debug: GetRuleString, wor.Boss.Print.
+// D-144, D-130
 
 #pragma once
 
@@ -77,23 +70,16 @@ struct WORLD_OF_REFRACTION_API FBossRule
 
 namespace BossRules
 {
-	/** Data's authored rules, then its phases' conditions and its triggers mapped across (old data). */
 	WORLD_OF_REFRACTION_API TArray<FBossRule> GetRules(const UBossData &Data);
 
-	/** The "next phase" rule of a phase at PhaseIndex: its conditions plus "the boss has reached
-	 *  exactly PhaseIndex phases" (phases go in order). False for a phase with no conditions. */
 	WORLD_OF_REFRACTION_API bool MakePhaseRule(const FBossPhase &Phase, int32 PhaseIndex, FBossRule &OutRule);
 
-	/** An old trigger (OBSOLETE) as a rule: fight start or its moment, its conditions and results. */
+	// OBSOLETE) as a rule: fight start or its moment, its conditions and results.
 	WORLD_OF_REFRACTION_API FBossRule MakeTriggerRule(const FBossTrigger &Trigger);
 
-	/** Its conditions are authored and all hold in Context. */
 	WORLD_OF_REFRACTION_API bool Fires(const FBossRule &Rule, const FWoRConditionContext &Context);
 
-	/** Rule's results on Boss: phases through UBossPhaseComponent, dialogue logged, weaken /
-	 *  strengthen into State.NetSteps (the caller applies the net). True when it moved steps. */
 	WORLD_OF_REFRACTION_API bool ApplyResults(AActor *Boss, const FBossRule &Rule, FBossFightState &State);
 
-	/** Debug: one rule in words. */
 	WORLD_OF_REFRACTION_API FString GetRuleString(const FBossRule &Rule);
 }

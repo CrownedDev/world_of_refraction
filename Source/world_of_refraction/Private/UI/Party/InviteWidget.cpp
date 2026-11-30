@@ -1,4 +1,3 @@
-// InviteWidget.cpp
 
 #include "UI/Party/InviteWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -122,7 +121,7 @@ void UInviteWidget::NativeConstruct()
 	if (UWoRSessionSubsystem *Sessions = InviteBuild::SessionsOf(this))
 	{
 		FriendsReadHandle = Sessions->OnFriendsRead.AddUObject(this, &UInviteWidget::HandleFriendsRead);
-		Sessions->ReadFriends(); // Refresh again when it lands (at once on LAN: no friends list)
+		Sessions->ReadFriends();
 	}
 	Refresh();
 }
@@ -198,7 +197,7 @@ void UInviteWidget::HandleInviteClicked()
 void UInviteWidget::HandleHostClicked()
 {
 	UWoRSessionSubsystem *Sessions = InviteBuild::SessionsOf(this);
-	Close(); // hosting reopens the level, which takes this screen with it
+	Close();
 	if (Sessions)
 	{
 		Sessions->HostSession();

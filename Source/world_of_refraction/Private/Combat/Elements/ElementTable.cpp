@@ -1,4 +1,3 @@
-// ElementTable.cpp
 
 #include "Combat/Elements/ElementTable.h"
 
@@ -11,8 +10,7 @@ namespace
 {
 	TArray<FElementRow> BuildRows()
 	{
-		// Built on first use, so every colour below is already initialised.
-		/** Physical damage reads white (Q-111); Ice has its own pale colour (D-106). */
+		// Q-111, D-106
 		const FLinearColor PHYSICAL_COLOUR = ElementColors::Physical;
 		const FLinearColor ICE_COLOUR = ElementColors::Ice;
 
@@ -23,10 +21,7 @@ namespace
 		using Ess = EEssenceType;
 		using S = ESkillEffectType;
 
-		// Water's break slows Action and Spell Speed (D-090; ApplyTriggeredSkillEffect adds the Spell Speed half).
-		// Ice resists as Water damage too (B-226, Q-042o, Q-145b). Ice's break (B-064a, D-090) is Water's slow plus damage
-		// (IceBreak); it has no immunity of its own: an Ice hit is keyed Water, so Water immunity blocks its buildup (Q-064a).
-		// Type, Element, Physical, AlsoResistedBy, Gem, Essence, BreakTrigger, Immunity, Colour, bBDAbsorbable, bBDForbidden
+		// D-090, Q-042o, Q-145b, Q-064a
 		return {
 			{T::None,      E::None,      P::None,   T::None, G::Quartz,   Ess::Generic,   S::None,              S::None,                   ElementColors::Generic,  false, false},
 			{T::Fire,      E::Fire,      P::None,   T::None, G::Garnet,   Ess::Fire,      S::DOT,               S::GrantFireImmunity,      ElementColors::Fire,      true,  false},

@@ -1,8 +1,4 @@
-// HitPathSpec.cpp
-// B-032 (Q-031): one hit path. ApplyDamage is a damage-only ApplyHit, so it deals the same damage and
-// gets the same reflect; the typed reflects (physical / spell) follow the hit's action type.
-// B-032c (Q-032): reflect returns a share of the HP actually lost; DoubleHit skips a killed target.
-// B-042j3 (D-092): a reflect with an element reflects hits of that element only.
+// Q-031, Q-032, D-092
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,10 +16,10 @@ namespace
 	constexpr int32 HIT_PATH_TEST_BASE = 100;
 	constexpr float HIT_PATH_TEST_REFLECT_PERCENT = 50.0f;
 	constexpr int32 HIT_PATH_TEST_EFFECT_TURNS = 3;
-	constexpr int32 HIT_PATH_TEST_TOUGH_HP = 10000; // no test hit overkills
+	constexpr int32 HIT_PATH_TEST_TOUGH_HP = 10000;
 	constexpr float HIT_PATH_TEST_LAST_STAND_PERCENT = 50.0f;
-	constexpr int32 HIT_PATH_TEST_LAST_STAND_ID = 1; // distinct from the reflect's 0, so both are held
-	constexpr int32 HIT_PATH_TEST_FRAIL_HP = 10;	   // any test hit overkills
+	constexpr int32 HIT_PATH_TEST_LAST_STAND_ID = 1;
+	constexpr int32 HIT_PATH_TEST_FRAIL_HP = 10;
 }
 
 BEGIN_DEFINE_SPEC(FHitPathSpec, "WoR.Combat.HitPath",
@@ -62,7 +58,7 @@ AActor *SpawnWithReflect(ESkillEffectType ReflectType, int32 HP = HIT_PATH_TEST_
 	AActor *Target = SpawnWithHP(HP);
 	FActiveSkillEffect Reflect = FActiveSkillEffect::CreateBuff(TEXT("Test reflect"), 0, ReflectType, HIT_PATH_TEST_REFLECT_PERCENT,
 																HIT_PATH_TEST_EFFECT_TURNS);
-	Reflect.Element = Scope; // B-042j3: a reflect's element is its scope
+	Reflect.Element = Scope;
 	TestWorld->GetSubsystem<USkillEffectManager>()->ApplyEffect(Target, Reflect, Target);
 	return Target;
 }
@@ -139,7 +135,6 @@ void FHitPathSpec::Define()
 		{
 			return;
 		}
-		// A fresh target per hit, so one mirror's reflect never counts twice.
 		int32 HPBefore = AttackerHP();
 		Executor->ApplyHit(DamageOnlyHit(SpawnWithReflect(ESkillEffectType::ReflectSpellDamage), EActionType::Ability));
 		TestEqual(TEXT("an ability isn't spell-reflected"), AttackerHP(), HPBefore);
@@ -229,4 +224,4 @@ void FHitPathSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

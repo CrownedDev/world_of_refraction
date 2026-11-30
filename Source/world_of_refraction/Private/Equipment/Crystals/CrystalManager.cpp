@@ -1,4 +1,3 @@
-// Source/world_of_refraction/Private/CrystalManager.cpp
 #include "Equipment/Crystals/CrystalManager.h"
 #include "Combat/Mechanics/BattleRandomSubsystem.h"
 
@@ -29,10 +28,6 @@ void UCrystalManager::Deinitialize()
     Super::Deinitialize();
 }
 
-// ========================================
-// WEAR
-// ========================================
-
 void UCrystalManager::NotifyCrystalBroken(AActor *Actor, UObject *Holder, const FBrokenCrystalPayload &Payload)
 {
     if (ULoadoutComponent *LC = Actor ? Actor->FindComponentByClass<ULoadoutComponent>() : nullptr)
@@ -45,25 +40,17 @@ void UCrystalManager::NotifyCrystalBroken(AActor *Actor, UObject *Holder, const 
 int32 UCrystalManager::ComputeCastWear(const AActor *Actor, EItemTier WearTier, EItemTier ActionTier, int32 InfusionLevel,
                                       bool bIsSpell, TOptional<EItemTier> GapTier, float InfusionWearMultiplier)
 {
-    // B-611: a practice fight wears nothing (the one wear formula: crystals, primary and gear evolutions).
     if (UTrialRunSubsystem::IsPracticeFight(Actor))
     {
         return 0;
     }
     const EItemTier GapAgainst = GapTier.Get(WearTier);
-    // B-242 (DRY audit A5): the one wear formula for a crystal, a primary-slot evolution and a gear evolution.
-    // Substat-modified path when the caster's UCharacterData is reachable — wear tracks real power output
-    // (gear-inclusive via crystal-modified pillar accessors). Falls back to the base formula if the asset is
-    // missing rather than crashing.
     const UCharacterDataComponent *CasterCharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
     if (!CasterCharComp || !CasterCharComp->CharacterData)
     {
         return UBreakCalculator::CalculateGapDurabilityWear(WearTier, GapAgainst, ActionTier, InfusionLevel, bIsSpell,
                                                             InfusionWearMultiplier);
     }
-    // Snapshot the wear-input stats in one call. All four substats are the FULL composed values (innate +
-    // equipment + stone + transient) via GetEffectiveStats; wear is a POWER term, so a geared/buffed caster
-    // wears crystals faster — more spell power / status amp / control = more strain.
     const FEffectiveStats Stats = CasterCharComp->GetEffectiveStats();
     const float SpellDmgFrac = Stats.SpellDamage - 1.0f;
     const float StatusMultFrac = Stats.StatusMultiplier - 1.0f;
@@ -90,18 +77,13 @@ void UCrystalManager::ProcessPostCastWear(
         return;
     }
 
-    // Refined crystals and ELEMENTAL fusions (gem half) wear/break. Augmented
-    // (stone+stone) fusions never wear — excluded here, preserving the
-    // augment-stone no-wear semantics. Evolution items have their own path
-    // (ProcessPostCastEvolutionWear).
-    // OBSOLETE (B-352, D-141; delete in the D-124 sweep): fusion wear; no fusion attaches any more. Evolution wear stays.
+    // OBSOLETE (B-352, D-141; delete in the D-124 sweep): fusion wear; no fusion attaches any more.
     if (!Attachment.IsCrystal() &&
         !(Attachment.IsFusion() && Attachment.Fusion.HasGemHalf()))
     {
         return;
     }
 
-    // Defensive: don't double-process an already-broken attachment.
     if (Attachment.IsBroken())
     {
         UE_LOG(LogTemp, Warning,
@@ -110,15 +92,10 @@ void UCrystalManager::ProcessPostCastWear(
         return;
     }
 
-    // Wear math reads the source crystal's tier. Refined: from FCrystalId.
-    // Elemental fusion: the GEM half drives wear (matches GetMaxDurability's
-    // keying); the stone half's tier already feeds durability via the two-tier
-    // matrix bonus — keying wear on it too would double-count.
     const EItemTier WearTier = Attachment.IsFusion()
                                    ? Attachment.Fusion.GemHalf().Tier
                                    : Attachment.Crystal.Id.Tier;
 
-    // Log identity — a fusion labels as both halves, not as a bare crystal.
     const FString WearDisplayName =
         Attachment.IsFusion()
             ? FString::Printf(TEXT("FUSION %s+%s"),
@@ -126,10 +103,6 @@ void UCrystalManager::ProcessPostCastWear(
                               *ItemIdentity::GetDisplayName(Attachment.Fusion.Id.HalfB))
             : ItemIdentity::GetDisplayName(Attachment.Crystal.Id);
 
-    // Substat-modified path when the caster's UCharacterData is reachable —
-    // wear tracks real power output (gear-inclusive via crystal-modified
-    // pillar accessors). Falls back to the base formula if the asset is
-    // missing rather than crashing.
     const int32 Wear = ComputeCastWear(Actor, WearTier, ActionTier, InfusionLevel, bIsSpell, GapTier, InfusionWearMultiplier);
 
     if (Wear <= 0)
@@ -137,15 +110,8 @@ void UCrystalManager::ProcessPostCastWear(
         return;
     }
 
-    // Luck-driven break skip. Roll the wielder's Luck before applying wear.
-    // On success, skip the wear entirely (durability unchanged, no broadcast).
     if (UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
     {
-        // Luck-driven break skip, centralized in GetLuckModifiedChance (base 0, max LUCK_BREAK_SKIP_MAX).
-        // Byte-identical to the prior inline Min(RawLuck/LUCK_RAW_MAX,1)×LUCK_BREAK_SKIP_MAX. Upper-clamp
-        // only; negative luck (curse) yields a negative SkipChance, and FRand() in [0,1) is never
-        // < negative, so a cursed wielder never lucky-skips. (Kept the explicit FRand here rather than
-        // RollLuckChance so the rolled SkipChance can be logged below.)
         const float SkipChance = CharComp->GetLuckModifiedChance(0.0f, CombatConstants::LUCK_BREAK_SKIP_MAX);
         if (UBattleRandomSubsystem::FRand(this) < SkipChance)
         {
@@ -169,7 +135,6 @@ void UCrystalManager::ProcessPostCastWear(
            NewDur, MaxDur,
            static_cast<int32>(ActionTier), InfusionLevel, bIsSpell ? 1 : 0);
 
-    // Broadcast post-wear durability for real-time UI updates.
     OnCrystalDurabilityChanged.Broadcast(Actor, Holder, NewDur, MaxDur);
 
     if (bBroke)
@@ -185,7 +150,6 @@ void UCrystalManager::ProcessPostCastWear(
         {
             Payload.Kind = EAttachedItemKind::Fusion;
             Payload.FusionId = Attachment.Fusion.Id;
-            // Gem half doubles as the display identity for Kind-unaware listeners.
             Payload.CrystalId = Attachment.Fusion.GemHalf();
         }
         else
@@ -195,13 +159,6 @@ void UCrystalManager::ProcessPostCastWear(
         }
         NotifyCrystalBroken(Actor, Holder, Payload);
 
-        // Fusion break is the production trigger the broken-stat guards were waiting
-        // on (speed: GetAttachedStonePercent IsBroken guard; pools: the ForType
-        // sibling). The attachment is ALREADY broken here, so its stat reads return
-        // 0 — recompute UNCONDITIONALLY (cheap, idempotent; a no-stat fusion
-        // recomputes to the same values). Weapon breaks need this explicitly; ring
-        // breaks also recompute via the loadout's auto-switch (idempotent double).
-        // Plain crystals (gems) carry no stat percents — no hook on their break.
         if (Attachment.IsFusion())
         {
             if (UTurnManager *TurnMgr = WoRFight::Get<UTurnManager>(this))
@@ -229,7 +186,7 @@ void UCrystalManager::ProcessPostCastEvolutionWear(
         return;
     }
 
-    const FEvolutionAttachment Seat = LC->GetCharacterSlotEvolution(); // B-357e: the one resolve path
+    const FEvolutionAttachment Seat = LC->GetCharacterSlotEvolution();
     if (!Seat.Item)
     {
         return;
@@ -237,7 +194,7 @@ void UCrystalManager::ProcessPostCastEvolutionWear(
 
     const EItemTier EvoTier = Seat.Tier;
 
-    UCharacterDataComponent *CasterCharComp = Actor->FindComponentByClass<UCharacterDataComponent>(); // luck skip and force wear below
+    UCharacterDataComponent *CasterCharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
     const int32 Wear = ComputeCastWear(Actor, EvoTier, ActionTier, InfusionLevel, bIsSpell, TOptional<EItemTier>(), InfusionWearMultiplier);
 
     if (Wear <= 0)
@@ -249,12 +206,6 @@ void UCrystalManager::ProcessPostCastEvolutionWear(
     const int32 MaxDur = Seat.Item->MaxDurability;
     const FString EvoName = Seat.Item->GetFullItemName();
 
-    // Luck-driven break skip — mirrors ProcessPostCastWear (the refined-crystal
-    // path). Roll the wielder's Luck before applying wear; on success skip the
-    // wear entirely (durability untouched, no break). Same ceiling as the
-    // refined path so the luck-skip is one consistent rule across all wear types.
-    // (CasterCharComp resolved above; null component never skips — FRand() in
-    // [0,1) is never < a negative/zero chance, matching the refined path.)
     if (CasterCharComp)
     {
         const float SkipChance = CasterCharComp->GetLuckModifiedChance(0.0f, CombatConstants::LUCK_BREAK_SKIP_MAX);
@@ -269,9 +220,6 @@ void UCrystalManager::ProcessPostCastEvolutionWear(
         }
     }
 
-    // Force wear only when intrinsic wear is the caster's mechanic — Broken
-    // Darkness (canonical IsBrokenDarkness read) or Reality innate. Everyone
-    // else, including a null component, respects the asset's Breakability gate.
     const bool bForceWear =
         CasterCharComp && (CasterCharComp->IsBrokenDarkness() ||
                            (CasterCharComp->CharacterData && CasterCharComp->CharacterData->IsRealityRefractor()));
@@ -303,9 +251,6 @@ void UCrystalManager::ProcessPostCastGearEvolutionWear(
     bool bIsSpell,
     float InfusionWearMultiplier)
 {
-    // Gear-attached evolution wear (weapon/ring socket) — mirrors ProcessPostCastEvolutionWear but
-    // wears the passed runtime attachment directly (the primary path goes through LC; the gear
-    // attachment is the live FRuntimeAttachedItem the caller already resolved).
     if (!Actor || !Attachment.IsEvolution() || !Attachment.Evolution.Item)
     {
         return;
@@ -320,7 +265,7 @@ void UCrystalManager::ProcessPostCastGearEvolutionWear(
 
     const EItemTier EvoTier = Attachment.Evolution.Tier;
 
-    UCharacterDataComponent *CasterCharComp = Actor->FindComponentByClass<UCharacterDataComponent>(); // luck skip and force wear below
+    UCharacterDataComponent *CasterCharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
     const int32 Wear = ComputeCastWear(Actor, EvoTier, ActionTier, InfusionLevel, bIsSpell, TOptional<EItemTier>(), InfusionWearMultiplier);
 
     if (Wear <= 0)
@@ -332,7 +277,6 @@ void UCrystalManager::ProcessPostCastGearEvolutionWear(
     const int32 MaxDur = Attachment.Evolution.Item->MaxDurability;
     const FString EvoName = Attachment.Evolution.Item->GetFullItemName();
 
-    // Luck-driven break skip — same ceiling/rule as the primary + refined paths.
     if (CasterCharComp)
     {
         const float SkipChance = CasterCharComp->GetLuckModifiedChance(0.0f, CombatConstants::LUCK_BREAK_SKIP_MAX);
@@ -345,8 +289,6 @@ void UCrystalManager::ProcessPostCastGearEvolutionWear(
         }
     }
 
-    // Force wear only for the intrinsic-wear mechanics (Broken Darkness / Reality innate); everyone
-    // else respects the asset's Breakability gate (now Breakable by default, so anyone wears it).
     const bool bForceWear =
         CasterCharComp && (CasterCharComp->IsBrokenDarkness() ||
                            (CasterCharComp->CharacterData && CasterCharComp->CharacterData->IsRealityRefractor()));
@@ -368,10 +310,6 @@ void UCrystalManager::ProcessPostCastGearEvolutionWear(
     }
 }
 
-// ========================================
-// HELPERS
-// ========================================
-
 ULoadoutComponent *UCrystalManager::GetLoadoutComponent(AActor *Actor) const
 {
     if (!Actor)
@@ -383,7 +321,6 @@ ULoadoutComponent *UCrystalManager::GetLoadoutComponent(AActor *Actor) const
 
 namespace CrystalManagerDebug
 {
-    /** The acting character's primary weapon and its non-empty attachment; nulls after a warning tagged Tag. */
     struct FDebugCrystalTarget
     {
         AActor *Actor = nullptr;
@@ -428,10 +365,6 @@ namespace CrystalManagerDebug
     }
 }
 
-// ========================================
-// DEBUG
-// ========================================
-
 void UCrystalManager::DebugBreakActiveCrystal()
 {
     [[maybe_unused]] const auto [Actor, LC, Weapon, Attachment] = CrystalManagerDebug::FindDebugCrystal(*this, TEXT("[Debug.BreakActiveCrystal]"));
@@ -456,9 +389,6 @@ void UCrystalManager::DebugBreakActiveCrystal()
                *Actor->GetName(), *CrystalName);
         return;
     }
-    // Refined crystals and ELEMENTAL fusions exercise the production wear/break
-    // path (matches ProcessPostCastWear's gate). Evolution, augment stones and
-    // augmented (stone+stone) fusions never wear/break.
     const bool bWearable = Attachment->IsCrystal() ||
                            (Attachment->IsFusion() && Attachment->Fusion.HasGemHalf());
     if (!bWearable)
@@ -469,19 +399,12 @@ void UCrystalManager::DebugBreakActiveCrystal()
         return;
     }
 
-    // Drain durability down to 1 directly on the attachment so the next
-    // non-skipped wear breaks it. ApplyWear on partial wear does not broadcast
-    // OnCrystalBroken; the unified broadcast lives in ProcessPostCastWear's
-    // bBroke branch, so this drain stays silent.
     const int32 DrainAmount = Attachment->GetCurrentDurability() - 1;
     if (DrainAmount > 0)
     {
         Attachment->ApplyWear(DrainAmount);
     }
 
-    // Route through the real pipeline. Luck-skip is probabilistic, so retry
-    // until the attachment transitions to broken. S-Tier + L2 + spell parameters
-    // produce the worst-case wear, guaranteeing >0 wear on any non-skipped roll.
     static constexpr int32 MAX_ATTEMPTS = 8;
     for (int32 Attempt = 1; Attempt <= MAX_ATTEMPTS; ++Attempt)
     {
@@ -497,8 +420,6 @@ void UCrystalManager::DebugBreakActiveCrystal()
         }
     }
 
-    // All attempts luck-skipped. Surface the actual break-skip chance (the same value the live
-    // ProcessPostCastWear path rolls) so we know whether the cap needs raising for high-luck actors.
     float SkipChance = -1.0f;
     if (UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
     {
@@ -517,8 +438,6 @@ void UCrystalManager::DebugForceWearActiveCrystal(int32 Amount)
         return;
     }
 
-    // Identify the branch + the crystal — used in every log line below so the
-    // Breakability state is unambiguous in the Output Log.
     const bool bIsEvolutionBranch = Attachment->IsEvolution();
     const bool bIsFusionBranch = Attachment->IsFusion();
     const TCHAR *BranchLabel = bIsEvolutionBranch ? TEXT("EVOLUTION")
@@ -533,8 +452,6 @@ void UCrystalManager::DebugForceWearActiveCrystal(int32 Amount)
                               *ItemIdentity::GetDisplayName(Attachment->Fusion.Id.HalfB))
             : ItemIdentity::GetDisplayName(Attachment->Crystal.Id);
 
-    // Evolution: Breakability is the 3-state gate. Fusion: only elemental
-    // (gem half) fusions wear. Refined branch is always wearable (no gate).
     const FString CanBreakStr = bIsEvolutionBranch
                                     ? (Attachment->Evolution.Item
                                            ? GetBreakabilityString(Attachment->Evolution.Item->Breakability)
@@ -552,9 +469,6 @@ void UCrystalManager::DebugForceWearActiveCrystal(int32 Amount)
            *Actor->GetName(), BranchLabel, *CrystalName, *CanBreakStr,
            BeforeDur, MaxDur, bBeforeBroken ? 1 : 0, Amount);
 
-    // Direct ApplyWear — no BreakCalculator math, no Luck skip. The point of
-    // this hook is to exercise the Breakability gate and the durability
-    // transition only.
     const bool bBrokeThisWear = Attachment->ApplyWear(Amount);
     const int32 AfterDur = Attachment->GetCurrentDurability();
     const bool bAfterBroken = Attachment->IsBroken();
@@ -572,13 +486,6 @@ void UCrystalManager::DebugForceWearActiveCrystal(int32 Amount)
     }
 }
 
-// ========================================
-// DEBUG CONSOLE COMMANDS
-// ========================================
-// FAutoConsoleCommandWithWorld — NOT UFUNCTION(Exec). A UGameInstanceSubsystem is not on the
-// engine's FExec dispatch chain (PlayerController / Pawn / GameMode / GameInstance / CheatManager /
-// HUD), so an Exec here silently no-ops. Console commands resolve from any class. "wor." prefix
-// groups them and avoids engine-command clashes. State is PIE-only, so the chain is null-checked.
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -620,11 +527,7 @@ namespace
                 Mgr->DebugForceWearActiveCrystal(Amount);
             }));
 }
-#endif // !UE_BUILD_SHIPPING
-
-// ========================================
-// WOR_ CONSOLE EXEC SUITE
-// ========================================
+#endif
 
 void UCrystalManager::WOR_WearTable()
 {
@@ -651,8 +554,6 @@ void UCrystalManager::WOR_WearTable()
         return;
     }
 
-    // Wear-input snapshot (one call). SpellDamage = the FULL composed scalar (innate +
-    // equipment + stone + transient); wear is a POWER term, so more spell power = more wear.
     const FEffectiveStats Stats = CharComp->GetEffectiveStats();
     const float SpellDmgFrac   = Stats.SpellDamage            - 1.0f;
     const float StatusMultFrac = Stats.StatusMultiplier       - 1.0f;
@@ -696,10 +597,6 @@ void UCrystalManager::WOR_SimCast(int32 ActionTier, int32 InfusionLevel)
     constexpr bool bIsSpell = true;
 
     UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
-    // Wear-input snapshot. A null CharComp yields a default FEffectiveStats
-    // (SpellDamage/StatusMultiplier/EfficiencyMultiplier = 1, Resistance = 0), so the
-    // fracs below resolve to 0/0/0/0 — the same no-substat baseline as the prior
-    // `: 0.0f` branch. SpellDamage = the FULL composed scalar (wear is a POWER term).
     const FEffectiveStats Stats = CharComp ? CharComp->GetEffectiveStats() : FEffectiveStats();
     const float SpellDmgFrac   = Stats.SpellDamage - 1.0f;
     const float StatusMultFrac = Stats.StatusMultiplier - 1.0f;

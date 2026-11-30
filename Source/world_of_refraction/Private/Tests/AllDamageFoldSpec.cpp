@@ -1,7 +1,4 @@
-// AllDamageFoldSpec.cpp
-// B-384 (Crown 2026-11-08, D-167): the four "all damage %" channels add into one total. Two +20% sources give +40%,
-// not +44%; the difficulty's enemy-strength buff is one of them; scopes (B-383) still apply; the old multiplied path
-// stays only behind wor.Damage.FoldAllDamage 0.
+// D-167
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,9 +18,7 @@ namespace
 	constexpr int32 FOLD_TEST_EFFECT_ID = 9384;
 	constexpr float FOLD_TEST_PERCENT = 20.0f;
 	constexpr int32 FOLD_TEST_TURNS = 2;
-	/** Keeps the strength buff's id clear of the boosts' (each boost takes the next id up from FOLD_TEST_EFFECT_ID). */
 	constexpr int32 FOLD_TEST_STRENGTH_EFFECT_ID = FOLD_TEST_EFFECT_ID + 100;
-	/** Far past the RawDamage cap, so the stat-cap correction is active. */
 	constexpr int32 FOLD_TEST_OVERCAP_POINTS = 500;
 	constexpr float FOLD_TEST_SMALL_DEBUFF = 10.0f;
 
@@ -51,7 +46,6 @@ BEGIN_DEFINE_SPEC(FAllDamageFoldSpec, "WoR.Damage.AllDamageFold", EAutomationTes
 		return Boost;
 	}
 
-	/** One hit's final damage with Boosts on the attacker (each its own effect id, as from different sources). */
 	int32 Hit(EActionType ActionType, ESpellElement HitElement, const TArray<FFoldBoost> &Boosts, int32 AttackerRawPoints = 0)
 	{
 		UDamageCalculator *Calculator = TestWorld->GetSubsystem<UDamageCalculator>();
@@ -166,8 +160,6 @@ void FAllDamageFoldSpec::Define()
 		{
 			return;
 		}
-		// Console priority, so a value Crown typed earlier in the session (PIE B-384 check 3) can't override it;
-		// the earlier value is put back.
 		const int32 Before = Fold->GetInt();
 		const TArray<FFoldBoost> Stack = {Of(ESkillEffectType::DamageBuff), Of(ESkillEffectType::ModifyDamageDealt)};
 		Fold->Set(1, ECVF_SetByConsole);
@@ -179,4 +171,4 @@ void FAllDamageFoldSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

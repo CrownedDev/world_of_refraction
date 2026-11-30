@@ -1,4 +1,3 @@
-// WoRSaveGame.cpp
 
 #include "Save/WoRSaveGame.h"
 #include "Engine/AssetManager.h"
@@ -18,7 +17,6 @@ FSavedAssetRef FSavedAssetRef::Make(const UObject *Asset)
 
 UObject *FSavedAssetRef::Resolve() const
 {
-	// The id first: it still finds an asset that moved after the save.
 	if (Id.IsValid() && UAssetManager::IsInitialized())
 	{
 		const FSoftObjectPath IdPath = UAssetManager::Get().GetPrimaryAssetPath(Id);
@@ -45,7 +43,7 @@ FSavedCarriedGear FSavedCarriedGear::Make(const FCarriedGearState &Carried)
 		Out.Holder = FSavedAssetRef::Make(Attachment.Holder);
 		Out.GearID = Attachment.GearID;
 		Out.Attached = Attachment.Attached;
-		Out.StoneSocket = Attachment.StoneSocket; // B-351b (a stone holds no asset pointer)
+		Out.StoneSocket = Attachment.StoneSocket;
 		Out.EvolutionItem = FSavedAssetRef::Make(Attachment.Attached.Evolution.Item);
 		Out.Attached.Evolution.Item = nullptr;
 	}
@@ -72,7 +70,7 @@ FCarriedGearState FSavedCarriedGear::Restore() const
 		Out.Holder = Holder;
 		Out.GearID = In.GearID;
 		Out.Attached = In.Attached;
-		Out.StoneSocket = In.StoneSocket; // B-351b
+		Out.StoneSocket = In.StoneSocket;
 		Out.Attached.Evolution.Item = In.EvolutionItem.IsSet() ? In.EvolutionItem.ResolveAs<UEvolutionItemData>() : nullptr;
 	}
 	Carried.bHasPrimaryEvolution = bHasPrimaryEvolution;
@@ -88,7 +86,7 @@ void UWoRSaveGame::HandlePostLoad()
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[Save] Slot '%s' is version %d, below the minimum %d: wiped (D-060)"),
 			   *GetSaveSlotName(), LoadedDataVersion, WoRSaveVersion::MIN_SUPPORTED);
-		const int32 OldVersion = LoadedDataVersion; // ResetToDefault clears it
+		const int32 OldVersion = LoadedDataVersion;
 		ResetToDefault();
 		bWiped = true;
 		WipedFromVersion = OldVersion;

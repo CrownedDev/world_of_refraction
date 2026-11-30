@@ -1,9 +1,4 @@
-// MemoryConditionsSpec.cpp
-// B-209 (D-100 part 2, Q-209b): a memory unlocks when every unlock condition holds at an event:
-// one spec per condition kind, a two-memory chain in one event, a source's own memory, once only;
-// Q-209c: alternative condition sets (any one opens it) and rewards (logged on unlock);
-// Q-209d: evolutions and skills equipped, slotted and used, and a fight's usage record;
-// Q-209e: equipped while meeting, over or under the requirements.
+// D-100, Q-209b, Q-209c, Q-209d, Q-209e
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -72,7 +67,6 @@ BEGIN_DEFINE_SPEC(FMemoryConditionsSpec, "WoR.Memory.Conditions",
 		return Event;
 	}
 
-	/** True when Event unlocks Memory (and only it), checked on its own. */
 	bool Unlocks(const FMemoryEvent &Event, UMemoryData *Memory)
 	{
 		return MemoryConditions::CheckEvent(GameInstance, Event, {Memory}) == 1 && Journal->HasMemory(Memory);
@@ -198,7 +192,6 @@ void FMemoryConditionsSpec::Define()
 
 		FMemoryEvent Empty;
 		TestEqual(TEXT("Nothing met: none"), MemoryConditions::CheckEvent(GameInstance, Empty, {Second, First}), 0);
-		// Listed second-first: the chain must not depend on the order.
 		TestEqual(TEXT("Both in one event"), MemoryConditions::CheckEvent(GameInstance, EventWithLord(), {Second, First}), 2);
 		TestTrue(TEXT("The second too"), Journal->HasMemory(Second));
 	});
@@ -443,7 +436,6 @@ void FMemoryConditionsSpec::Define()
 		TestTrue(TEXT("solo: both in the party"), MemoryConditions::AreMet(*Pair, Both, Journal));
 		TestFalse(TEXT("solo: one missing"), MemoryConditions::AreMet(*Pair, EventWithLord(), Journal));
 
-		// Co-op: one player's part holds only their character, yet both stay present.
 		const FMemoryEvent LordsPart = MemoryConditions::FilterParty(Both, {Lord}, /*bKeep=*/true);
 		TestTrue(TEXT("a player's part: both present"), MemoryConditions::AreMet(*Pair, LordsPart, Journal));
 		FMemoryCondition InParty = Condition(EMemoryConditionKind::Character);
@@ -452,4 +444,4 @@ void FMemoryConditionsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,4 @@
-// IceInfusionSpec.cpp
-// B-593 (D-271, Crown 2026-11-24): a Water source also offers an Ice infusion. It deals Ice (the Ice hit kind) and
-// costs ICE_INFUSION_COST_MULTIPLIER more, except on a spell marked Deals Ice; the picker lists each Water source's
-// Ice entry right after it, and a co-op pick carries the choice.
+// D-271
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,7 +19,6 @@ namespace
 	constexpr int32 ICE_TEST_BASE_EP = 100;
 	constexpr int32 ICE_TEST_L1 = 1;
 	constexpr int32 ICE_TEST_L0 = 0;
-	/** Rounding of the EP total may move it by one point. */
 	constexpr int32 ICE_TEST_ROUNDING = 1;
 	constexpr int32 ICE_TEST_DAMAGE = 20;
 	constexpr int32 ICE_TEST_BUILDUP = 10;
@@ -161,7 +157,7 @@ void FIceInfusionSpec::Define()
 		TestFalse(TEXT("Raw has no Ice entry"), VFX->IsSourceIce(Sources.IndexOfByKey(EInfusionSourceOption::Raw)));
 		VFX->RestrictCachedSources({EInfusionSourceOption::Innate});
 		TestTrue(TEXT("narrowed to the innate, its Ice entry stays"), VFX->GetCachedSources().Num() == 2 && VFX->IsSourceIce(1));
-		VFX->DropIceEntries(); // B-593b: a Deals Ice spell's picker
+		VFX->DropIceEntries();
 		TestTrue(TEXT("a Deals Ice spell lists the innate once, with no Ice entry"),
 				 VFX->GetCachedSources().Num() == 1 && VFX->GetCachedSources()[0] == EInfusionSourceOption::Innate && !VFX->HasIceEntry());
 
@@ -178,4 +174,4 @@ void FIceInfusionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

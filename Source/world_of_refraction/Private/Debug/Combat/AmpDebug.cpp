@@ -1,4 +1,3 @@
-// AmpDebug.cpp
 
 #include "Debug/Combat/AmpDebug.h"
 

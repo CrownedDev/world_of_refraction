@@ -1,7 +1,4 @@
-// RestoreSpec.cpp
-// B-534 (D-231 "Restore amounts", "Breaking, restoring and the word", Q-534): a worn gem, or a locked one at 0, is topped
-// up with crystals of its own type. One crystal restores value(its tier) / value(the gem's tier) (the merge values): the same tier fills
-// it, one tier down a half, an A a third of an S; cheapest first, overshoot lost, no money. An unlocked gem at 0 is gone at fight end, so not offered.
+// D-231, Q-534
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -45,7 +42,6 @@ BEGIN_DEFINE_SPEC(FRestoreSpec, "WoR.Durability.Restore", EAutomationTestFlags_A
 	UInventoryComponent *Inventory = nullptr;
 	UCrystalInventoryComponent *Crystals = nullptr;
 
-	/** An owned adapter holding Gem at Wear (0: broken), locked (prebuilt, not removable) unless bLocked is false. */
 	FGuid AddRing(const FCrystalId &Gem, bool bLocked, int32 Wear = 0)
 	{
 		Inventory->AddRing(NewObject<URingData>(GetTransientPackage()));

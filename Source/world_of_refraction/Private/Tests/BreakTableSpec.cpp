@@ -1,6 +1,3 @@
-// BreakTableSpec.cpp
-// B-274 (S8): every damage type's break comes from one row, the rows carry the named constants, and a
-// capped bar applies what its row says.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +17,6 @@ BEGIN_DEFINE_SPEC(FBreakTableSpec, "WoR.Status.BreakTable",
 	USkillEffectManager *Effects = nullptr;
 	AActor *Holder = nullptr;
 
-	/** EffectValue's answer when the holder has no effect of the type. */
 	static constexpr float NO_EFFECT = -1.0f;
 
 	float EffectValue(ESkillEffectType Type) const
@@ -50,7 +46,7 @@ void FBreakTableSpec::Define()
 		TestEqual(TEXT("Burn"), BreakTable::For(ESkillEffectType::DOT)->Size, CombatConstants::BURN_BREAK_MAX_HP_FRACTION);
 		TestEqual(TEXT("Earth"), BreakTable::For(ESkillEffectType::DefenseDebuff)->Size, CombatConstants::EARTH_BREAK_DEFENSE_DOWN_PERCENT);
 		TestEqual(TEXT("Reality"), BreakTable::For(ESkillEffectType::BurstDamage)->Size, CombatConstants::REALITY_BREAK_MAX_HP_FRACTION);
-		// B-170h2b (Q-170e): Wind takes an action at the next turn instead of a place; Water slows Spell Speed only.
+		// Q-170e
 		TestEqual(TEXT("Wind's action next turn"), BreakTable::For(ESkillEffectType::SkipTurn)->ActionsLostNextTurn, CombatConstants::WIND_BREAK_ACTIONS_LOST);
 		TestEqual(TEXT("Water slows spells"), BreakTable::For(ESkillEffectType::ActionSpeedDebuff)->Applied, ESkillEffectType::SpellSpeedDebuff);
 		TestEqual(TEXT("Water has no second effect"), BreakTable::For(ESkillEffectType::ActionSpeedDebuff)->AlsoApplied, ESkillEffectType::None);

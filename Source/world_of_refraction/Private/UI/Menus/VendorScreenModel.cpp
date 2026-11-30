@@ -1,4 +1,3 @@
-// VendorScreenModel.cpp
 
 #include "UI/Menus/VendorScreenModel.h"
 
@@ -47,7 +46,6 @@
 
 namespace VendorScreenBuild
 {
-	/** The place's currency, then Gear Essence: the first two of the game menu's chips. */
 	constexpr int32 ChipCount = 2;
 
 	UEconomyService *EconomyOf(const UWorld *World)
@@ -56,7 +54,6 @@ namespace VendorScreenBuild
 		return GI ? GI->GetSubsystem<UEconomyService>() : nullptr;
 	}
 
-	/** "260 Gold, 10 Pillar Essence": the money line always, an essence when charged, as a purchase pays them. */
 	FText CostText(const FPurchaseCost &Cost, ECurrencyType Place, bool bMoneyOnly = false)
 	{
 		TArray<FText> Parts;
@@ -105,8 +102,6 @@ namespace VendorScreenBuild
 		return Element == ESpellElement::None ? Kind : FText::Format(LOCTEXT("KindAndElement", "{0} · {1}"), Kind, WoRGameNames::GetElementName(Element));
 	}
 
-	/** "+14 Power vs Iron Sword": Stock against the weapon Member's worn loadout leads with. Empty when either has
-	 *  no Power, or Member isn't in this level. */
 	FText ComparePower(UWorld *World, const UWeaponData &Stock, FName Member)
 	{
 		const UInventoryComponent *Inventory = WoRGive::FindMemberInventory(World, Member);
@@ -126,7 +121,6 @@ namespace VendorScreenBuild
 							 FText::FromString(Worn->GetDisplayName()));
 	}
 
-	/** B-487: a row for the thing an inventory tile shows takes the tile's icons. */
 	void CopyIcons(const FInventoryScreenTile &Tile, FVendorScreenRow &Line)
 	{
 		Line.Icon = Tile.Icon;
@@ -135,7 +129,6 @@ namespace VendorScreenBuild
 		Line.EffectIcon = Tile.EffectIcon;
 	}
 
-	/** How a stock line reads, in the words the loadout and inventory screens use for the same thing. */
 	FVendorScreenRow MakeStockRow(UWorld *World, const FMerchantStockEntry &Entry, FName Member)
 	{
 		FVendorScreenRow Line;
@@ -152,7 +145,7 @@ namespace VendorScreenBuild
 			Line.KindLine = Tile.KindLine;
 			Line.Element = Tile.Element;
 			Line.Note = Tile.Note;
-			CopyIcons(Tile, Line); // B-487
+			CopyIcons(Tile, Line);
 		}
 		else if (const USkillDataBase *Skill = Cast<USkillDataBase>(Asset))
 		{
@@ -170,7 +163,7 @@ namespace VendorScreenBuild
 			Line.Tier = WoRGameNames::GetTierLetter(Evolution->Tier);
 			Line.Element = Evolution->GetAssociatedElement();
 			Line.KindLine = KindWithElement(LOCTEXT("KindEvolution", "Evolution"), Line.Element);
-			Line.Icon.Kind = EWoRIconKind::LooseGem; // B-487, B-584 (D-256): on a shelf, so no socket frame; a tier badge
+			Line.Icon.Kind = EWoRIconKind::LooseGem;  // D-256
 			Line.Icon.Element = Line.Element;
 			Line.Icon.Name = Line.Name;
 			Line.bTierBadge = true;
@@ -179,8 +172,7 @@ namespace VendorScreenBuild
 		}
 		else
 		{
-			// A weapon or an adapter, as bought: bare (B-518, D-224: gear carries no skills). B-527 (D-226 (1)): a
-			// prebuilt one is its piece, named with what is in its socket.
+			// D-224, D-226
 			const UPrebuiltFindData *Prebuilt = Cast<UPrebuiltFindData>(Asset);
 			UPrimaryDataAsset *Piece = Prebuilt ? Prebuilt->Piece.Get() : Asset;
 			FLoadoutSlot Slot;
@@ -195,15 +187,15 @@ namespace VendorScreenBuild
 			}
 			if (Slot.IsEmpty())
 			{
-				Line.Name = FText::FromString(GetNameSafe(Asset)); // not a sellable type: the purchase's refusal greys it
+				Line.Name = FText::FromString(GetNameSafe(Asset));
 				return Line;
 			}
-			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic); // its cost isn't read here
+			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic);
 			Line.Name = Prebuilt ? TrialLoot::GetItemName(Prebuilt) : Gear.Name;
 			Line.Tier = Gear.Tier;
 			Line.KindLine = Gear.KindLine;
 			Line.Element = Slot.Gear.AttachedItem.GetElement();
-			if (Prebuilt) // B-527: the element of what is in its socket
+			if (Prebuilt)
 			{
 				Line.Element = Prebuilt->Crystal.Type != ECrystalType::None ? CrystalTypeHelpers::GetElement(Prebuilt->Crystal.Type)
 							   : Prebuilt->Evolution								? Prebuilt->Evolution->GetAssociatedElement()
@@ -212,7 +204,7 @@ namespace VendorScreenBuild
 			Line.Details = Gear.Details;
 			if (Weapon)
 			{
-				Line.Icon.Kind = EWoRIconKind::WeaponType; // B-487
+				Line.Icon.Kind = EWoRIconKind::WeaponType;
 				Line.Icon.WeaponType = Weapon->WeaponType;
 				Line.Icon.Name = WoRGameNames::GetWeaponTypeName(Weapon->WeaponType);
 			}
@@ -229,8 +221,6 @@ namespace VendorScreenBuild
 		return Line;
 	}
 
-	/** Why Payer can't put Entry in Cart for Member: the purchase's own refusal for that member's lines with Entry
-	 *  added, then the wallet against the whole cart. Empty when it can. */
 	FText BuyRefusal(UEconomyService &Economy, AActor *Payer, const FMerchantStockEntry &Entry, FName Member, const TArray<FVendorCartLine> &Cart)
 	{
 		TArray<FMerchantStockEntry> Theirs = StockFor(Cart, Member);
@@ -245,12 +235,10 @@ namespace VendorScreenBuild
 		return UEconomyService::GetAffordRefusal(Payer, Economy.PreviewCartCost(Everything));
 	}
 
-	/** The inventory screen's tile for the same piece or stack, so both screens use the same words for it. */
 	const FInventoryScreenTile *FindTile(const TArray<FInventoryScreenTile> &Tiles, const WoRVendorServices::FVendorRow &Row)
 	{
 		return Tiles.FindByPredicate([&Row](const FInventoryScreenTile &Tile)
 		{
-			// IsStack, not "not gear": the Gear tab's evolution and apparel tiles carry no row (B-461).
 			return Row.IsGear() ? Tile.Row.GearID == Row.GearID : Tile.IsStack() && Tile.Row.Item == Row.Item;
 		});
 	}
@@ -261,16 +249,16 @@ TArray<EVendorScreenTab> WoRVendorScreen::GetTabs(EMerchantType Vendor)
 	switch (Vendor)
 	{
 	case EMerchantType::Blacksmith:
-		return {EVendorScreenTab::Buy, EVendorScreenTab::Sell, EVendorScreenTab::Upgrade, EVendorScreenTab::Dismantle}; // B-616 (Q-609)
+		return {EVendorScreenTab::Buy, EVendorScreenTab::Sell, EVendorScreenTab::Upgrade, EVendorScreenTab::Dismantle};  // Q-609
 	case EMerchantType::Jeweler:
 		return {EVendorScreenTab::Buy, EVendorScreenTab::Sell, EVendorScreenTab::ItemSlots};
 	case EMerchantType::Spiritualist:
 		return {EVendorScreenTab::Buy,	  EVendorScreenTab::Sell,	   EVendorScreenTab::Repair,
-				EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge, EVendorScreenTab::Release}; // B-656
+				EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge, EVendorScreenTab::Release};
 	case EMerchantType::CombatMaster:
-		return {EVendorScreenTab::Buy, EVendorScreenTab::SkillUpgrade}; // B-616c (mockup hub/vendors/v2/4)
+		return {EVendorScreenTab::Buy, EVendorScreenTab::SkillUpgrade};
 	default:
-		return {EVendorScreenTab::Buy}; // UIScreens #15: the shop is every vendor's; D-193 names the three with services
+		return {EVendorScreenTab::Buy};  // D-193
 	}
 }
 
@@ -313,7 +301,7 @@ bool WoRVendorScreen::GetService(EVendorScreenTab Tab, EVendorService &OutServic
 
 bool WoRVendorScreen::IsBuilt(EVendorScreenTab Tab)
 {
-	return true; // B-456d: every tab D-193 names is on the screen
+	return true;  // D-193
 }
 
 FText WoRVendorScreen::GetVendorLine(EMerchantType Vendor)
@@ -327,7 +315,7 @@ FText WoRVendorScreen::GetVendorLine(EMerchantType Vendor)
 	case EMerchantType::Spiritualist:
 		return LOCTEXT("LineSpiritualist", "evolutions, crystals, repairs");
 	case EMerchantType::CombatMaster:
-		return LOCTEXT("LineCombatMaster", "skills, skill upgrades"); // B-616c
+		return LOCTEXT("LineCombatMaster", "skills, skill upgrades");
 	default:
 		return FText::GetEmpty();
 	}
@@ -339,11 +327,11 @@ FVendorScreenPage WoRVendorScreen::BuildPage(UWorld *World, EMerchantType Vendor
 	EVendorService Service;
 	if (Tab == EVendorScreenTab::Buy)
 	{
-		return BuildBuyPage(World, nullptr, nullptr, Member, {}); // no vendor to stock it: "Nothing for sale."
+		return BuildBuyPage(World, nullptr, nullptr, Member, {});
 	}
 	if (Tab == EVendorScreenTab::ItemSlots)
 	{
-		return BuildItemSlotsPage(World, nullptr); // no one to pay: every row says so
+		return BuildItemSlotsPage(World, nullptr);
 	}
 	if (Tab == EVendorScreenTab::Repair)
 	{
@@ -380,7 +368,7 @@ FVendorScreenPage WoRVendorScreen::BuildPage(UWorld *World, EMerchantType Vendor
 	{
 		FVendorScreenRow &Line = Page.Rows.AddDefaulted_GetRef();
 		Line.Row = Row;
-		Line.Name = Row.Label; // an evolution's label carries its tier already
+		Line.Name = Row.Label;
 		Line.KindLine = Row.IsEvolution() ? LOCTEXT("KindEvolution", "Evolution") : FText::GetEmpty();
 		if (const FInventoryScreenTile *Tile = Row.IsEvolution() ? nullptr : VendorScreenBuild::FindTile(Tiles, Row))
 		{
@@ -388,7 +376,7 @@ FVendorScreenPage WoRVendorScreen::BuildPage(UWorld *World, EMerchantType Vendor
 			Line.Tier = Tile->Tier;
 			Line.KindLine = Tile->KindLine;
 			Line.Element = Tile->Element;
-			VendorScreenBuild::CopyIcons(*Tile, Line); // B-487
+			VendorScreenBuild::CopyIcons(*Tile, Line);
 		}
 		Line.Pay = WoRVendorServices::GetPayText(World, Service, Row);
 		Line.Refusal = WoRVendorServices::GetRefusal(World, Vendor, Service, Member, Row);
@@ -414,14 +402,13 @@ FVendorScreenPage WoRVendorScreen::BuildBuyPage(UWorld *World, const UMerchantDa
 	if (Merchant && Economy)
 	{
 		const ECurrencyType Place = UEconomyService::GetPlaceCurrency(World);
-		// B-179: a trial vendor shows this run's rolled stock; at home the full list.
 		const UTrialRunSubsystem *Run = World->GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
 		const TArray<FMerchantStockEntry> Stock = Run ? Run->GetMerchantStock(Merchant) : Merchant->Stock;
 		for (const FMerchantStockEntry &Entry : Stock)
 		{
 			if (!Entry.IsAssetEntry() && !Entry.IsCrystalEntry())
 			{
-				continue; // an empty line isn't for sale (B-437b's leftover lines)
+				continue;
 			}
 			FVendorScreenRow &Line = Page.Rows.Add_GetRef(MakeStockRow(World, Entry, Member));
 			const FPurchaseCost Cost = Economy->PreviewCartCost({Entry});
@@ -530,7 +517,6 @@ namespace VendorScreenSpiritualist
 		return FText::FromName(Key);
 	}
 
-	/** A repair row's piece: its name, tier and element, and how worn it is. */
 	void DescribePiece(const FCarriedGearState &Gear, const GearRepair::FWornPiece &Piece, FVendorScreenRow &Line, int32 &OutCurrent, int32 &OutMax)
 	{
 		if (Piece.AttachmentIndex == INDEX_NONE)
@@ -568,7 +554,6 @@ namespace VendorScreenSpiritualist
 		OutMax = Attached.GetMaxDurability();
 	}
 
-	/** "F x4 · E x2 · D x1": what Inventory holds of Type, lowest tier first. */
 	FText HoldingsText(const UCrystalInventoryComponent &Inventory, ECrystalType Type)
 	{
 		TArray<FText> Parts;
@@ -582,7 +567,6 @@ namespace VendorScreenSpiritualist
 		return FText::Join(LOCTEXT("HoldingsSeparator", " · "), Parts);
 	}
 
-	/** "F x4, E x2" for the plan's uses; "nothing" for none. */
 	FText TiersText(const TArray<EItemTier> &Tiers)
 	{
 		TMap<EItemTier, int32> Counts;
@@ -612,7 +596,6 @@ namespace VendorScreenSpiritualist
 		return Uses;
 	}
 
-	/** The highest tier Owner holds enough Type for (its plan uses something), else E. */
 	EItemTier DefaultMergeTarget(AActor *Owner, ECrystalType Type)
 	{
 		EItemTier Best = EItemTier::E_Tier;
@@ -683,7 +666,7 @@ FVendorScreenPage WoRVendorScreen::BuildCursesPage(UWorld *World, AActor *Payer)
 	for (const FName CurseId : Held)
 	{
 		const UCurseData *Curse = Curses->FindCurseAsset(CurseId);
-		const UCurseData *Priced = Curse ? Curse : GetDefault<UCurseData>(); // Q-390: no asset prices as the defaults
+		const UCurseData *Priced = Curse ? Curse : GetDefault<UCurseData>();  // Q-390
 		FVendorScreenRow &Line = Page.Rows.AddDefaulted_GetRef();
 		Line.CurseId = CurseId;
 		Line.Name = Curse && !Curse->Title.IsEmpty() ? Curse->Title : FText::FromName(CurseId);
@@ -708,7 +691,6 @@ int32 WoRVendorScreen::GetReleasePrice(EItemTier Tier)
 
 namespace VendorScreenRelease
 {
-	/** Why Wallet can't pay Price for a Release here; empty when it can. */
 	FText GetRefusal(const UCurrencyComponent *Wallet, const UObject *Context, int32 Price)
 	{
 		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(Context);
@@ -720,7 +702,6 @@ namespace VendorScreenRelease
 												  : FText::Format(LOCTEXT("ReleaseShort", "Not enough {0}."), WoRGameNames::GetCurrencyName(Currency));
 	}
 
-	/** The owned evolution ID names, or null: with no evolution there is no tier, so no price (the release is refused). */
 	const FEvolutionInventoryEntry *FindEvolution(const UWorld *World, const FGuid &ID)
 	{
 		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
@@ -765,7 +746,7 @@ FVendorScreenPage WoRVendorScreen::BuildReleasePage(UWorld *World, AActor *Payer
 
 EItemTier WoRVendorScreen::StepMergeTarget(EItemTier Current, int32 Delta)
 {
-	const int32 First = TierHelpers::GetTierValue(EItemTier::E_Tier); // F is the floor, never a target
+	const int32 First = TierHelpers::GetTierValue(EItemTier::E_Tier);
 	const int32 Count = FCrystalMergePlan::TIER_COUNT - First;
 	const int32 Index = FMath::Clamp(TierHelpers::GetTierValue(Current), First, FCrystalMergePlan::TIER_COUNT - 1) - First;
 	return TierHelpers::GetTierFromValue(First + ((Index + Delta) % Count + Count) % Count);
@@ -781,8 +762,6 @@ FVendorScreenPage WoRVendorScreen::BuildMergePage(UWorld *World, FName Member, c
 	TArray<ECrystalType> Kinds;
 	for (const WoRInventoryVerbs::FInventoryRow &Owned : Crystals ? WoRInventoryVerbs::GatherRows(World, Member) : TArray<WoRInventoryVerbs::FInventoryRow>())
 	{
-		// A stat stone keeps its sub-stat apart from its type, so it isn't merged here; chest stacks aren't the member's.
-		// B-579: a potion has no tier to merge up to.
 		if (!Owned.IsGear() && !Owned.bInChest && Owned.Item.Type != ECrystalType::None && !CrystalTypeHelpers::IsStatStone(Owned.Item.Type) &&
 			!CrystalTypeHelpers::IsPotionType(Owned.Item.Type))
 		{
@@ -820,7 +799,6 @@ FVendorScreenPage WoRVendorScreen::BuildMergePage(UWorld *World, FName Member, c
 
 namespace VendorScreenUpgrade
 {
-	/** The piece's own tier, where the truth lives (the member's owned entry); F when they hold no such piece. */
 	EItemTier OwnedTier(const UInventoryComponent *Inventory, const FGuid &GearID, bool &bOutIsAdapter)
 	{
 		const FWeaponInventoryEntry *Weapon = Inventory ? Inventory->FindOwnedWeapon(GearID) : nullptr;
@@ -829,7 +807,6 @@ namespace VendorScreenUpgrade
 		return Weapon ? Weapon->Tier : Adapter ? Adapter->Tier : EItemTier::F_Tier;
 	}
 
-	/** Dormant Essence alone, as the level-up checks it (GetAffordRefusal would also want money, which gear doesn't cost). */
 	FText AffordRefusal(const UCurrencyComponent *Wallet, EItemTier From, EItemTier To)
 	{
 		return Wallet && Wallet->CanAfford(ECurrencyType::GearEssence, WoRVendorScreen::GetUpgradeCost(From, To))
@@ -875,7 +852,6 @@ FVendorScreenPage WoRVendorScreen::BuildUpgradePage(UWorld *World, FName Member,
 	AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
 	const UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Owner);
 	const TArray<FInventoryScreenTile> Tiles = WoRInventoryScreen::BuildPage(World, Member, EInventoryScreenTab::Gear).Tiles;
-	// The Blacksmith's Dismantle rows are the member's own gear and pouch stacks; the gear is what upgrades.
 	for (const WoRVendorServices::FVendorRow &Row : WoRVendorServices::GatherRows(World, EMerchantType::Blacksmith, EVendorService::Dismantle, Member))
 	{
 		if (!Row.IsGear())
@@ -925,8 +901,6 @@ FVendorScreenPage WoRVendorScreen::BuildUpgradePage(UWorld *World, FName Member,
 
 namespace VendorScreenSkillUpgrade
 {
-	/** The skill's tile picture is the piece it needs (a weapon type, an adapter, an evolution's element), as the
-	 *  loadout's skill picker (B-629b); its name where there is none. */
 	FWoRIcon MakeSkillIcon(const USkillDataBase &Skill, const FText &Name)
 	{
 		FWoRIcon Icon;
@@ -949,8 +923,6 @@ namespace VendorScreenSkillUpgrade
 		return Icon;
 	}
 
-	/** One tier up from From: its Dormant Essence and, for a spell with an element, the ½ Elemental (as
-	 *  UEconomyService::LevelUpPoolSkill pays). */
 	void GetCost(const USkillDataBase &Skill, EItemTier From, int32 &OutEssence, int32 &OutElemental)
 	{
 		const USpellData *Spell = Cast<USpellData>(&Skill);
@@ -958,7 +930,7 @@ namespace VendorScreenSkillUpgrade
 		OutElemental = Spell && EconomyYield::SpellHasElement(Spell->Element) ? EconomyYield::GetElementalCoCost(OutEssence) : 0;
 	}
 
-	/** Skill essence is kept as Dormant Essence (B-550, D-235). */
+	// D-235
 	FText AffordRefusal(const UCurrencyComponent *Wallet, int32 Essence, int32 Elemental)
 	{
 		if (!Wallet || !Wallet->CanAfford(ECurrencyType::GearEssence, Essence))
@@ -1008,7 +980,7 @@ FVendorScreenPage WoRVendorScreen::BuildSkillUpgradePage(UWorld *World, FName Me
 		FVendorScreenRow &Line = Page.Rows.AddDefaulted_GetRef();
 		Line.Skill = &Skill;
 		Line.Row.Tier = Each.Value;
-		Line.UpgradeTo = StepUpgradeTarget(Line.Row.Tier, Line.Row.Tier, 0); // one tier up; S stays S
+		Line.UpgradeTo = StepUpgradeTarget(Line.Row.Tier, Line.Row.Tier, 0);
 		// TODO: skill names are FString assets; FText with B-127 (D-061).
 		Line.Name = FText::FromString(Skill.Name);
 		Line.Element = Spell ? Spell->Element : ESpellElement::None;
@@ -1092,7 +1064,6 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		{
 			return Failed;
 		}
-		// The price is read from the evolution bonded now, not the row: the row may be older than the loadout.
 		const FEvolutionInventoryEntry *Evolution = VendorScreenRelease::FindEvolution(World, WoRLoadoutScreen::FindBondedEvolution(World, *Whose));
 		if (!Evolution)
 		{
@@ -1106,14 +1077,14 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 			return Refusal;
 		}
 		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(World);
-		if (!Wallet->Spend(Currency, Price)) // paid first: a refused spend releases nothing
+		if (!Wallet->Spend(Currency, Price))
 		{
 			return Failed;
 		}
 		const FText Failure = WoRLoadoutScreen::ReleaseEvolution(World, *Whose);
 		if (!Failure.IsEmpty())
 		{
-			Wallet->Add(Currency, Price); // the bond stayed: the money goes back
+			Wallet->Add(Currency, Price);
 		}
 		return Failure;
 	}
@@ -1140,7 +1111,7 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 	}
 	if (Tab == EVendorScreenTab::Upgrade)
 	{
-		// Q-616: a jump is the single steps in a row (LevelUpWeapon / LevelUpRing), each paying its own cost.
+		// Q-616
 		UInventoryComponent *Inventory = WoRGive::FindMemberInventory(World, Member);
 		AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
 		UEconomyService *Economy = VendorScreenBuild::EconomyOf(World);
@@ -1148,7 +1119,7 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		const EItemTier From = VendorScreenUpgrade::OwnedTier(Inventory, Row.Row.GearID, bAdapter);
 		if (TierHelpers::GetTierValue(Row.UpgradeTo) <= TierHelpers::GetTierValue(From))
 		{
-			return FText::Format(LOCTEXT("UpgradeAlreadyThere", "It is already {0}."), WoRGameNames::GetTierLetter(From)); // a stale row
+			return FText::Format(LOCTEXT("UpgradeAlreadyThere", "It is already {0}."), WoRGameNames::GetTierLetter(From));
 		}
 		const FText Refusal = VendorScreenUpgrade::AffordRefusal(CurrencyWallet::FindFor(Owner), From, Row.UpgradeTo);
 		if (!Refusal.IsEmpty())
@@ -1169,7 +1140,6 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 	}
 	if (Tab == EVendorScreenTab::SkillUpgrade)
 	{
-		// B-616c: one tier, in the pool's store (the page is rebuilt from it, so a stale row can't raise twice).
 		UInventoryComponent *Inventory = WoRGive::FindMemberInventory(World, Member);
 		UEconomyService *Economy = VendorScreenBuild::EconomyOf(World);
 		return Economy && Row.Skill.IsValid() && Economy->LevelUpPoolSkill(Inventory ? Inventory->GetOwner() : nullptr, Member, Row.Skill.Get()) ? FText::GetEmpty()
@@ -1222,7 +1192,6 @@ FText WoRVendorScreen::AddToCart(AActor *Payer, const FVendorScreenRow &Row, con
 	{
 		return Row.Refusal;
 	}
-	// A purchase honours Count for gear and crystals alone; a skill or an evolution is one per line.
 	const UObject *Asset = Row.Stock.Asset;
 	const bool bStacks = Row.Stock.IsCrystalEntry() || (Asset && (Asset->IsA<UWeaponData>() || Asset->IsA<URingData>()));
 	const int32 Units = bStacks ? FMath::Max(1, Row.Stock.Count) : 1;
@@ -1303,8 +1272,7 @@ FText WoRVendorScreen::PurchaseCart(UWorld *World, AActor *Payer, TArray<FVendor
 	{
 		return Short;
 	}
-	// shortcut: one receiver's lines are one all-or-nothing purchase, not the whole cart: a later receiver's refusal
-	// leaves the earlier ones bought (their lines have left the cart). Upgrade when PurchaseFor takes mixed receivers.
+	// shortcut: one receiver's lines are one all-or-nothing purchase, not the whole cart: a later receiver's refusal leaves the earlier ones bought (their lines have left the cart).
 	while (!Cart.IsEmpty())
 	{
 		const FName For = Cart[0].For;
@@ -1373,7 +1341,7 @@ TArray<FVendorGridFilter> WoRVendorScreen::GetGridFilters(const TArray<FVendorSc
 	}
 	Kinds.Sort([](const FVendorGridFilter &A, const FVendorGridFilter &B)
 			   { return A.Kind != B.Kind ? static_cast<uint8>(A.Kind) < static_cast<uint8>(B.Kind) : static_cast<uint8>(A.WeaponType) < static_cast<uint8>(B.WeaponType); });
-	Kinds.Insert(FVendorGridFilter(), 0); // All
+	Kinds.Insert(FVendorGridFilter(), 0);
 	return Kinds;
 }
 
@@ -1452,7 +1420,6 @@ FString WoRVendorScreen::GetVendorScreenString(UWorld *World, EMerchantType Vend
 		};
 		if (Tab == EVendorScreenTab::ItemSlots || Tab == EVendorScreenTab::Repair || Tab == EVendorScreenTab::Curses || Tab == EVendorScreenTab::Release)
 		{
-			// Their rows name the members, or (curses) are the player's.
 			AddRows(LOCTEXT("WholeParty", "the party"), Tab == EVendorScreenTab::ItemSlots ? BuildItemSlotsPage(World, Payer)
 														: Tab == EVendorScreenTab::Repair  ? BuildRepairPage(World, Payer)
 														: Tab == EVendorScreenTab::Release ? BuildReleasePage(World, Payer)

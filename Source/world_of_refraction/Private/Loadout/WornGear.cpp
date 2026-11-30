@@ -1,5 +1,4 @@
-// WornGear.cpp
-// D-221 stage 1 (B-505): the worn-gear record and its two conversions to and from the pawn's FCombatLoadout.
+// D-221
 
 #include "Loadout/WornGear.h"
 #include "Loadout/FSavedLoadout.h"
@@ -30,7 +29,7 @@ namespace
 
 void FCombatLoadout::ApplyEntryPicks(const TArray<FLoadoutSlot> &Entries)
 {
-	// The pieces' own picks (OBSOLETE, deleted in stage 6) are not read.
+	// OBSOLETE, deleted in stage 6) are not read.
 	const auto FindEntry = [&Entries](const FGuid &ID) -> const FLoadoutSlot *
 	{ return ID.IsValid() ? Entries.FindByPredicate([&ID](const FLoadoutSlot &Entry) { return Entry.GearID == ID; }) : nullptr; };
 	const FLoadoutSlot NoEntry;
@@ -183,9 +182,7 @@ FWornGear FCombatLoadout::ToWornGear(ECharacterClass CharacterClass) const
 		}
 	}
 
-	// shortcut: a Resonator's active adapter (ActiveRingIndex) isn't recorded, as no map kept it before either; stage 2
-	// makes ActiveGearID the one ACTIVE entry for adapters too.
-	// The weapon drawn (ComputeActiveSlotIndices' rule, with a non-Generic's hidden weapon as none).
+	// shortcut: a Resonator's active adapter (ActiveRingIndex) isn't recorded, as no map kept it before either; stage 2 makes ActiveGearID the one ACTIVE entry for adapters too.
 	const FGuid PrimaryID = Worn.Equipment[PRIMARY_INDEX].GearID;
 	const FGuid SecondaryID = Worn.Equipment[SECONDARY_INDEX].GearID;
 	if (CharacterClass == ECharacterClass::Generic)
@@ -282,7 +279,7 @@ FCombatLoadout FCombatLoadout::CreateFromWornGear(const FWornGear &Worn, ECharac
 		{
 			FResonatorRingSlot &Slot = Saved.EquippedRings.AddDefaulted_GetRef();
 			Slot.Ring = Adapter;
-			Slot.RingInstance = Worn.Equipment[Index].GearID; // its spell picks are the worn entry's (ApplyEntryPicks)
+			Slot.RingInstance = Worn.Equipment[Index].GearID;
 		}
 	}
 
@@ -308,9 +305,8 @@ FCombatLoadout FCombatLoadout::CreateFromWornGear(const FWornGear &Worn, ECharac
 		}
 	}
 
-	// Lossless against ToWornGear: a weapon primary is shown when it is the ACTIVE entry.
 	const bool bWeaponPrimary = Saved.PrimarySlotType == EPrimarySlotType::Weapon;
 	Saved.bShowPrimary = bWeaponPrimary ? Worn.ActiveGearID.IsValid() && Worn.ActiveGearID == Saved.PrimaryWeaponInstance : bFallbackShowPrimary;
-	Saved.EntryPicks = Worn.Equipment; // CreateFromSavedLoadout puts each entry's picks back (D-224, B-517)
+	Saved.EntryPicks = Worn.Equipment;  // D-224
 	return CreateFromSavedLoadout(Saved, OwnedInventory, OwnedEvolutions);
 }

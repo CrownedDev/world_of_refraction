@@ -1,5 +1,3 @@
-// WeaponData.cpp
-// Weapon data implementation
 #include "Equipment/Weapons/WeaponData.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Character/StanceData.h"
@@ -49,13 +47,11 @@ EDataValidationResult UWeaponData::IsDataValid(FDataValidationContext &Context) 
 {
     EDataValidationResult Result = Super::IsDataValid(Context);
 
-    // Attack validation
     if (WeaponAttack == nullptr)
     {
         Context.AddWarning(FText::FromString(TEXT("No weapon attack assigned")));
     }
 
-    // Abilities validation (max 6)
     if (PresetAbilities.Num() > LoadoutConstants::MAX_WEAPON_ABILITIES)
     {
         Context.AddError(FText::FromString(FString::Printf(
@@ -64,7 +60,6 @@ EDataValidationResult UWeaponData::IsDataValid(FDataValidationContext &Context) 
         Result = EDataValidationResult::Invalid;
     }
 
-    // Stance validation
     if (WeaponStance == nullptr)
     {
         Context.AddWarning(FText::FromString(TEXT("No weapon stance assigned")));

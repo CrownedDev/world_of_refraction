@@ -1,8 +1,4 @@
-// ActiveSlotSpec.cpp
-// B-304 (D-110 unified loadout, step 4): ULoadoutComponent::GetActiveSlot(Kind) is the one active-gear rule and the old
-// getters forward to it. The weapon in hand follows the shown weapon; an empty or stale active slot falls back to the
-// first usable one of its kind (no primary rule); a piece another member wears is skipped (B-221b); a loadout edited
-// without an announcement is still read right (the mirror heals). A Generic's secondary weapon gets the primary's checks.
+// D-110
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -39,7 +35,6 @@ BEGIN_DEFINE_SPEC(FActiveSlotSpec, "WoR.Loadout.ActiveSlot", EAutomationTestFlag
 		return Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 	}
 
-	/** A Generic with two weapons, each with its own owned GUID; the primary shown. */
 	bool SpawnGeneric()
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -79,7 +74,7 @@ void FActiveSlotSpec::Define()
 	{
 		if (!TestTrue(TEXT("Generic"), SpawnGeneric())) return;
 		TestTrue(TEXT("primary in hand"), Loadout->GetActiveWeapon() == Primary);
-		Active().bShowPrimary = false; // no announcement: the mirror must still follow
+		Active().bShowPrimary = false;
 		TestTrue(TEXT("secondary in hand"), Loadout->GetActiveWeapon() == Secondary);
 		TestTrue(TEXT("its old entry"), Loadout->GetActiveWeaponLoadout() == &Active().SecondaryWeapon);
 		UWeaponData *Swapped = NewObject<UWeaponData>(GetTransientPackage());
@@ -91,7 +86,7 @@ void FActiveSlotSpec::Define()
 	{
 		if (!TestTrue(TEXT("Generic"), SpawnGeneric())) return;
 		Active().SecondarySlotType = ESecondarySlotType::None;
-		Active().bShowPrimary = false; // showing an empty secondary
+		Active().bShowPrimary = false;
 		TestTrue(TEXT("the primary is in hand"), Loadout->GetActiveWeapon() == Primary);
 	});
 
@@ -132,7 +127,6 @@ void FActiveSlotSpec::Define()
 		L.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
 		L.SecondaryWeapon.WeaponEntry.AttachedItem.Crystal = FCrystalAttachment(ACTIVE_SLOT_TEST_FIRE_GEM, ACTIVE_SLOT_TEST_DURABILITY);
 		USpellData *WaterSpell = NewObject<USpellData>(GetTransientPackage());
-		// Any element but the gem's (and not Generic, which fits every host).
 		WaterSpell->Element = ItemIdentity::GetElement(ACTIVE_SLOT_TEST_FIRE_GEM) == ESpellElement::Water ? ESpellElement::Fire : ESpellElement::Water;
 		L.SecondaryWeapon.AssignedSpells.Add(WaterSpell);
 		FLoadoutRuleContext Context;
@@ -145,4 +139,4 @@ void FActiveSlotSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

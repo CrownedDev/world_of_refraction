@@ -1,10 +1,3 @@
-// CombatCommandMenuWidget.h
-// Container widget for the combat command menu.
-// Owns subsystem binding and a pre-spawned pool of button widgets.
-// Buttons are NEVER created or destroyed during gameplay — only their data
-// and visibility update on each menu refresh. This bypasses the
-// RF_Transactional accumulation that broke the previous menu.
-// World of Refraction - Combat UI
 
 #pragma once
 
@@ -55,8 +48,7 @@ protected:
     UPROPERTY(EditDefaultsOnly, Category = "Combat Command Menu")
     TSubclassOf<UCombatCommandButtonWidget> ButtonWidgetClass;
 
-    /** Maximum buttons across all menu states (largest grid in any class). */
-    static constexpr int32 PoolSize = 10; // was 6
+    static constexpr int32 PoolSize = 10;
 
     /** BP hook for any visual flourish on refresh (animations, sounds, etc.) */
     UFUNCTION(BlueprintImplementableEvent, Category = "Combat Command Menu")
@@ -67,10 +59,8 @@ private:
     UPROPERTY(Transient)
     TArray<UCombatCommandButtonWidget *> ButtonPool;
 
-    /** Cached subsystem reference for unbinding in BeginDestroy. NOT a UPROPERTY. */
     TWeakObjectPtr<UCombatCommandMenuSubsystem> CachedSubsystem;
 
-    /** True after InitialiseForCombat completes successfully. */
     bool bIsInitialised = false;
 
     UFUNCTION()

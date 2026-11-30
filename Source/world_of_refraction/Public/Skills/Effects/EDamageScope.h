@@ -1,9 +1,4 @@
-// EDamageScope.h
-// B-383 (Crown's direction 2026-11-08, D-166): which hits a damage or defence boost counts for, like an Amp line.
-// Read by DamageBuff / DamageDebuff, ModifyDamageDealt, Raw / SpellDamageBuff / Debuff (attacker side) and
-// DefenseBuff / DefenseDebuff, ReduceDamageTaken / IncreaseDamageTaken (defender side). Default All, so authored
-// data plays as before. Physical and Spell are the same axes as the gear's Raw / Spell damage lines and stones:
-// Physical = an action that is not a spell (attacks and abilities, infused or not), Spell = a spell.
+// D-166
 
 #pragma once
 
@@ -25,7 +20,6 @@ enum class EDamageScope : uint8
 
 namespace WoRDamageScope
 {
-	/** The effect types that read a damage scope (attacker and defender boosts); every other type ignores it. */
 	inline bool IsScopedType(ESkillEffectType Type)
 	{
 		switch (Type)
@@ -47,8 +41,6 @@ namespace WoRDamageScope
 		}
 	}
 
-	/** Whether an effect of Scope (keyed to EffectElement when Scope is Element) counts for a hit of HitElement
-	 *  from a spell (bHitIsSpell) or not. An Element scope with no real element counts for nothing. */
 	inline bool Matches(EDamageScope Scope, ESpellElement EffectElement, ESpellElement HitElement, bool bHitIsSpell)
 	{
 		switch (Scope)
@@ -61,7 +53,6 @@ namespace WoRDamageScope
 		}
 	}
 
-	/** "All" / "Physical" / "Spell" / "Fire only" (debug). */
 	inline FString ToString(EDamageScope Scope, ESpellElement EffectElement)
 	{
 		switch (Scope)

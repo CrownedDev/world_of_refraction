@@ -1,7 +1,4 @@
-// JoinMenuSpec.cpp
-// B-562 (D-229, stage 5): a co-op guest joins from the game menu with one of its own characters (the title's slot list,
-// read from its own saves) or a new one. Unproven here: the screens over a real second client and the host's answer
-// (two-player PIE; the PIE sheet B-562).
+// D-229
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -47,7 +44,7 @@ void FJoinMenuSpec::Define()
 	It("finds the character a save holds by its new-game picks", [this]()
 	{
 		FWoRSaveData Data;
-		Data.Party.Members.AddDefaulted(); // an old member with no picks
+		Data.Party.Members.AddDefaulted();
 		FSavedPartyMember &Leader = Data.Party.Members.AddDefaulted_GetRef();
 		Leader.Picks.Name = TEXT("Ash");
 		Leader.Picks.Class = ECharacterClass::Caster;

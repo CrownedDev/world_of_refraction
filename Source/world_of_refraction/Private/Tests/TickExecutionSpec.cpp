@@ -1,7 +1,3 @@
-// TickExecutionSpec.cpp
-// GAS stage 3 (B-042n): a DOT's and a HOT's tick on GAS (UWoRTickExecution through the turn tracker) pay what
-// the enum path's tick pays: a DOT through the holder's element resistance read at each tick (none for a share
-// of max HP), a HOT with the holder's HealingReceivedBuff, both rounded as USkillEffectManager rounds them.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -30,7 +26,6 @@ namespace
 	constexpr int32 TICK_TEST_BOOST_ID = 4853;
 	constexpr int32 TICK_TEST_RESIST_ID = 4854;
 	constexpr int32 TICK_TEST_SOURCE = 31;
-	/** Values that leave a fraction before the round. */
 	constexpr float TICK_TEST_DOT = 13.0f;
 	constexpr float TICK_TEST_HOT = 7.0f;
 	constexpr float TICK_TEST_SHARE_DOT = 9.6f;
@@ -38,9 +33,7 @@ namespace
 	constexpr float TICK_TEST_FIRE_RESIST_BUFF = 30.0f;
 	constexpr float TICK_TEST_GEAR_FIRE = 6.0f;
 	constexpr float TICK_TEST_START_HEALTH = 50.0f;
-	/** 7 x 1.25 = 8.75, rounded. */
 	constexpr int32 TICK_TEST_EXPECTED_HEAL = 9;
-	/** Enough damage that the heal is not capped by max HP. */
 	constexpr int32 TICK_TEST_HURT = 30;
 }
 
@@ -62,7 +55,6 @@ BEGIN_DEFINE_SPEC(FTickExecutionSpec, "WoR.GAS.TickExecution",
 		return Effect;
 	}
 
-	/** The Health one holder turn start's ticks change on GAS. */
 	float PayTicks()
 	{
 		ASC->SetNumericAttributeBase(UWoRAttributeSet_Vitals::GetHealthAttribute(), TICK_TEST_START_HEALTH);
@@ -79,7 +71,6 @@ void FTickExecutionSpec::Define()
 	{
 		TestWorld = MakeUnique<FWoRTestWorld>();
 		TestTrue(TEXT("Test world created"), TestWorld->Create());
-		// A Fire Caster (class table) with a Fire gear roll: Fire resistance in play.
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
 		Data->CharacterClass = ECharacterClass::Caster;
 		Data->InnateElement = ESpellElement::Fire;
@@ -96,7 +87,7 @@ void FTickExecutionSpec::Define()
 		if (!TestNotNull(TEXT("ASC"), ASC) || !TestNotNull(TEXT("Sync"), Sync) || !TestNotNull(TEXT("Tracker"), Tracker) ||
 			!TestNotNull(TEXT("Skill effect manager"), TestWorld->GetSubsystem<USkillEffectManager>()))
 		{
-			ASC = nullptr; // each case returns early
+			ASC = nullptr;
 			return;
 		}
 		Sync->SyncAttributes();
@@ -159,7 +150,6 @@ void FTickExecutionSpec::Define()
 			MakeTickEffect(ESkillEffectType::HealingReceivedBuff, TICK_TEST_BOOST_ID, TICK_TEST_HEALING_RECEIVED, ESpellElement::None);
 		const FActiveSkillEffect Hot = MakeTickEffect(ESkillEffectType::HealthRestore, TICK_TEST_HOT_ID, TICK_TEST_HOT, ESpellElement::None);
 
-		// The enum path's own heal: both effects in its store, one turn start on a hurt holder.
 		Effects->ApplyEffect(Hero, Boost, Hero);
 		Effects->ApplyEffect(Hero, Hot, Hero);
 		Char->ServerTakeDamage(TICK_TEST_HURT);
@@ -174,4 +164,4 @@ void FTickExecutionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

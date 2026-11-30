@@ -1,4 +1,3 @@
-// WoRButtonBase.cpp
 
 #include "UI/WoRButtonBase.h"
 
@@ -7,7 +6,7 @@
 void UWoRButtonBase::NativePreConstruct()
 {
 	Super::NativePreConstruct();
-	ApplyJobStyle(); // designer preview and runtime both show the job's look
+	ApplyJobStyle();
 }
 
 void UWoRButtonBase::SetJob(EWoRButtonJob NewJob)
@@ -23,7 +22,6 @@ TSubclassOf<UCommonButtonStyle> UWoRButtonBase::GetStyleForJob(EWoRButtonJob For
 
 void UWoRButtonBase::ApplyJobStyle()
 {
-	// SetStyle overwrites Style, so the authored one is kept for jobs without their own.
 	if (!bAuthoredStyleCaptured)
 	{
 		AuthoredStyle = Style;

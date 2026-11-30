@@ -1,4 +1,3 @@
-// ActionPipsDebug.cpp
 
 #include "Debug/Combat/ActionPipsDebug.h"
 #include "Character/CharacterDataComponent.h"
@@ -92,8 +91,6 @@ FString UActionPipsDebug::GetActionsString(AActor *Actor)
 		return TEXT("no CharacterDataComponent");
 	}
 	const FWoRActionPointLayers Layers = Char->GetActionPointLayers();
-	// B-170d: the Max shown is the live one (Max Actions Buff / Debuff included); the points line keeps its progress.
-	// B-170i: the regain with its progress, "Regain 2 (Reflex 18.0 / 30.0)".
 	return FString::Printf(TEXT("actions %d / Max %d (from points: %s, effects %+d) | points %s | %s | waiting %s"),
 						   Char->CurrentActions, Char->GetMaxActions(), *ActionPipsRules::MaxActionsString(Layers.Compose()),
 						   Char->GetMaxActionsChange(), *Layers.ToString(), *Char->GetActionRegainString(),
@@ -117,7 +114,6 @@ void UActionPipsDebug::PrintActions(const UObject *WorldContextObject)
 			GEngine->AddOnScreenDebugMessage(INDEX_NONE, ACTIONS_DEBUG_SCREEN_SECONDS, FColor::Cyan, Line);
 		}
 	}
-	// B-170c: the current turn's spends, from each running fight.
 	UWorld *World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr;
 	if (!World)
 	{

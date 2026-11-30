@@ -1,7 +1,3 @@
-// CombatTuningSpec.cpp
-// B-218: the combat tuning data starts equal to the C++ constants. A ladder curve table filled from
-// the C++ ladders gives every key's C++ value (the gap ladders also beyond their keys); an edited
-// key changes the result; with no asset every getter keeps its C++ value.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,7 +13,6 @@ namespace
 	const ECombatLadder TUNING_TEST_LADDERS[] = {
 		ECombatLadder::TierPower, ECombatLadder::TierGapDamage, ECombatLadder::TierGapCost,
 		ECombatLadder::RequirementGap, ECombatLadder::ScalingGrade};
-	/** Past every ladder's last key, to check what holds beyond the range. */
 	constexpr int32 TUNING_TEST_BEYOND = 3;
 	constexpr float TUNING_TEST_EDITED_VALUE = 9.5f;
 }
@@ -126,4 +121,4 @@ void FCombatTuningSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

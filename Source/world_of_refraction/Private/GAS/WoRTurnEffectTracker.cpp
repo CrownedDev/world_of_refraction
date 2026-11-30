@@ -1,4 +1,3 @@
-// WoRTurnEffectTracker.cpp
 
 #include "GAS/WoRTurnEffectTracker.h"
 #include "AbilitySystemComponent.h"
@@ -54,7 +53,6 @@ namespace
 
 namespace
 {
-	/** Arguments: name part, verb, magnitude, uses ("pool" for a pool), turns, then the Ward's element. */
 	constexpr int32 ABSORB_ADD_NAME_ARG = 0;
 	constexpr int32 ABSORB_ADD_VERB_ARG = 1;
 	constexpr int32 ABSORB_ADD_MAGNITUDE_ARG = 2;
@@ -132,8 +130,7 @@ void UWoRTurnEffectTracker::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	BoundASC.Reset();
 	RemovedHandle.Reset();
-	// TODO: co-op (D-065) - battle pawns die with the fight today, so the GEs go with the ASC; a
-	// pawn that outlives a fight should remove its tracked GEs here.
+	// TODO: co-op (D-065) - battle pawns die with the fight today, so the GEs go with the ASC; a pawn that outlives a fight should remove its tracked GEs here.
 	Tracked.Reset();
 	Absorbs.Reset();
 	ResetFightRecords();
@@ -260,7 +257,7 @@ void UWoRTurnEffectTracker::OnHolderTurnStart()
 		UE_LOG(LogWoREffects, Log, TEXT("[TurnEffectTracker] %s: a span ended at turn start"), *GetNameSafe(GetOwner()));
 		RemoveTracked(Handle);
 	}
-	// B-042j, D-092 rule 4: a counted, timed absorber refills at the holder's turn start.
+	// D-092
 	for (TPair<FActiveGameplayEffectHandle, FWoRAbsorbCharge> &Absorb : Absorbs)
 	{
 		FWoRAbsorbCharge &Charge = Absorb.Value;
@@ -270,7 +267,6 @@ void UWoRTurnEffectTracker::OnHolderTurnStart()
 		}
 	}
 
-	// Copied first: a payout can kill the holder, and its removals reach Tracked through the ASC.
 	TArray<const FTrackedEffect *> Ticking;
 	for (const TPair<FActiveGameplayEffectHandle, FTrackedEffect> &Entry : Tracked)
 	{
@@ -299,8 +295,6 @@ void UWoRTurnEffectTracker::OnHolderTurnStart()
 
 bool UWoRTurnEffectTracker::IsHolderDown() const
 {
-	// B-042y: the game's HP and death state where the holder has them, and Health (a bare ASC, or a GAS
-	// tick at UseGAS 0 that only moves the attribute).
 	const UCharacterDataComponent *Char = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	if (Char && Char->CharacterData && (!Char->bIsAlive || Char->CurrentHP <= 0))
 	{
@@ -367,7 +361,7 @@ FActiveGameplayEffectHandle UWoRTurnEffectTracker::ApplyAbsorb(const FWoRAbsorbC
 	Added.bTimed = Turns >= MIN_TRACKED_TURNS;
 	Added.Arrival = NextAbsorbArrival++;
 	BindRemovedEvent();
-	// D-092 rule 3: with a duration it ends at whichever comes first; without one it stands until spent.
+	// D-092
 	const FActiveGameplayEffectHandle Handle =
 		Added.bTimed ? ApplySpecForHolderTurns(Spec, Turns) : ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
 	if (Handle.IsValid())
@@ -462,7 +456,6 @@ int32 UWoRTurnEffectTracker::PreviewAbsorb(int32 Damage, ESpellElement HitElemen
 	{
 		return 0;
 	}
-	// Spend on copies: the same order and rules as AbsorbHit, nothing kept.
 	TArray<FWoRAbsorbCharge> Copies = GetAbsorbs();
 	TArray<FWoRAbsorbCharge *> Charges;
 	for (FWoRAbsorbCharge &Copy : Copies)

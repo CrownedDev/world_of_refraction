@@ -1,10 +1,4 @@
-// OrchestratorActionsSpec.cpp
-// B-165 (D-067): what the legacy ACombatOrchestratorTestActor checked by hand through the old sync router
-// (Test_SpellExecution, Test_EnergyCost, Test_MultiTargetAction, Test_StatusEffectFromAction), now through
-// SubmitActionAsync on a real ACombatOrchestrator: a spell damages its target and reports that damage, the
-// energy it reports is what the caster lost, a spell on three targets hits and counts each, and Defend reports
-// itself as a successful Defend. Cast headless as in WoR.Combat.PerImpactDefense (montage-less skills,
-// wor.Combat.InstantImpacts 1); the foes are player-driven, so no defense is rolled for them.
+// D-067
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,14 +22,12 @@ namespace
 	constexpr int32 ORCHESTRATOR_ACTIONS_START_EP = 40;
 	constexpr int32 ORCHESTRATOR_ACTIONS_TOUGH_HP = 10000;
 	constexpr int32 ORCHESTRATOR_ACTIONS_THREE_FOES = 3;
-	/** A 100% Crit Chance Debuff on the hero and Luck Debuff on each foe: no crit and no luck dodge. */
 	constexpr float ORCHESTRATOR_ACTIONS_FULL_DEBUFF_PERCENT = 100.0f;
 	constexpr int32 ORCHESTRATOR_ACTIONS_EFFECT_TURNS = 3;
 	constexpr int32 ORCHESTRATOR_ACTIONS_NO_CRIT_ID = 0;
 	constexpr int32 ORCHESTRATOR_ACTIONS_NO_LUCK_ID = 1;
 	constexpr int32 ORCHESTRATOR_ACTIONS_BATTLE_SEED = 1650;
 	constexpr float ORCHESTRATOR_ACTIONS_FOE_SPACING = 200.0f;
-	/** Spans the executor's 10 s action timeout at 0.01 s a frame; a run stops once the action is reported. */
 	constexpr int32 ORCHESTRATOR_ACTIONS_SETTLE_FRAMES = 1100;
 
 	void SetOrchestratorActionsCVar(const TCHAR *Name, int32 Value)
@@ -73,7 +65,6 @@ BEGIN_DEFINE_SPEC(FOrchestratorActionsSpec, "WoR.Combat.OrchestratorActions",
 		Actor->SetActorLocation(Location);
 	}
 
-	/** A rooted, montage-less Generic instant spell at enemies (Generic: castable by the test character, a Caster). */
 	USpellData *MakeSpell(ETargetCount TargetCount)
 	{
 		FSkillCastEntry Entry;
@@ -92,7 +83,6 @@ BEGIN_DEFINE_SPEC(FOrchestratorActionsSpec, "WoR.Combat.OrchestratorActions",
 		return NewSpell;
 	}
 
-	/** A fresh fight: the hero to act against FoeCount tough foes; false when it isn't the hero's turn. */
 	bool StartFight(int32 FoeCount)
 	{
 		TestWorld = MakeUnique<FWoRTestWorld>();
@@ -138,7 +128,6 @@ BEGIN_DEFINE_SPEC(FOrchestratorActionsSpec, "WoR.Combat.OrchestratorActions",
 		return true;
 	}
 
-	/** Submits the hero's action through the async path and ticks until it is reported; null when it never was. */
 	const FActionResult *Submit(const FAction &Action)
 	{
 		Orchestrator->SubmitActionAsync(Action);
@@ -169,7 +158,6 @@ void FOrchestratorActionsSpec::Define()
 	BeforeEach([this]()
 	{
 		SetOrchestratorActionsCVar(TEXT("wor.Combat.InstantImpacts"), 1);
-		// One battle seed for every run, so no roll left by an earlier spec decides a damage check.
 		SetOrchestratorActionsCVar(TEXT("wor.Battle.Seed"), ORCHESTRATOR_ACTIONS_BATTLE_SEED);
 	});
 
@@ -276,7 +264,7 @@ void FOrchestratorActionsSpec::Define()
 				return;
 			}
 			FAction Attack;
-			Attack.ActionType = EActionType::Ability; // attacks dispatch as Ability (SkillData + bIsAttack)
+			Attack.ActionType = EActionType::Ability;
 			Attack.SkillData = Strike;
 			Attack.Targets = Foes;
 			const FActionResult *Result = Submit(Attack);
@@ -319,4 +307,4 @@ void FOrchestratorActionsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

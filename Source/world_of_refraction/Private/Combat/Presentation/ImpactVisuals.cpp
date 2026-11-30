@@ -1,5 +1,3 @@
-// ImpactVisuals.cpp
-// B-369: see ImpactVisuals.h.
 
 #include "Combat/Presentation/ImpactVisuals.h"
 #include "Combat/CombatPresentationComponent.h"
@@ -104,7 +102,6 @@ namespace ImpactVisuals
 	FImpactVisualChoice Choose(EImpactOutcome Outcome, const USkillDataBase *Skill, ESpellElement Element,
 							   const UImpactVisualDefaults *Defaults, const UCosmeticsData *DefenderCosmetics, bool bIsProjectileArrival)
 	{
-		// Layer 3: the defence outcome is the defender's cosmetic slot.
 		switch (Outcome)
 		{
 		case EImpactOutcome::PerfectGuard:
@@ -118,7 +115,6 @@ namespace ImpactVisuals
 			break;
 		}
 
-		// Layer 2: the impact is on the skill.
 		if (bIsProjectileArrival)
 		{
 			return Make(TSoftObjectPtr<UNiagaraSystem>(), EImpactVisualSource::ProjectileArrival);
@@ -148,7 +144,6 @@ namespace ImpactVisuals
 				return Make(ImpactEntry->VFX, EImpactVisualSource::SkillEntry, CritScale);
 			}
 		}
-		// The skill has no Impact entry: its element's default, then a generic one.
 		if (Defaults)
 		{
 			if (const TSoftObjectPtr<UNiagaraSystem> *ElementVFX = Defaults->ElementHitVFX.Find(Element); ElementVFX && !ElementVFX->IsNull())
@@ -169,7 +164,6 @@ namespace ImpactVisuals
 		{
 			return FVector::ZeroVector;
 		}
-		// The character's body mesh, not a weapon mesh that FindComponentByClass may find first (review).
 		const ACharacter *Character = Cast<ACharacter>(Target);
 		const USkeletalMeshComponent *Mesh = Character ? Character->GetMesh() : Target->FindComponentByClass<USkeletalMeshComponent>();
 		if (Mesh && Mesh->DoesSocketExist(HIT_POINT_SOCKET))
@@ -181,12 +175,11 @@ namespace ImpactVisuals
 
 	void SpawnForImpact(AActor *Target, EImpactOutcome Outcome, const USkillDataBase *Skill, ESpellElement Element, bool bIsProjectileArrival)
 	{
-		if (!IsValid(Target)) // runs after the hit, which can kill the target
+		if (!IsValid(Target))
 		{
 			return;
 		}
-		// B-393 (D-170): a landed parry (Guard or Perfect Guard) plays the guard's spark and parry effect (ParryVisuals);
-		// Choose's Guard spark is the cosmetic slot that resolver reads, not played from here any more.
+		// D-170
 		if (Outcome == EImpactOutcome::Guard || Outcome == EImpactOutcome::PerfectGuard)
 		{
 			const FParryVisualChoice Parry = ParryVisuals::SpawnForLandedParry(Target, Outcome == EImpactOutcome::PerfectGuard);
@@ -197,7 +190,6 @@ namespace ImpactVisuals
 			}
 			return;
 		}
-		// B-618: the skill's Impact sounds on a landed hit (a projectile's arrival too), with or without a visual.
 		for (const FSkillSFXEntry *Sound : SkillSounds::ChooseImpactSounds(Outcome, Skill))
 		{
 			SkillSounds::PlayAtLocation(Target, *Sound, GetSpawnLocation(Target));
@@ -211,12 +203,11 @@ namespace ImpactVisuals
 		{
 			return;
 		}
-		// Small assets, loaded on first use (as the Perfect Guard flash). TODO: preload with the fight's cosmetics if it hitches.
+		// TODO: preload with the fight's cosmetics if it hitches.
 		if (UNiagaraSystem *System = Choice.VFX.LoadSynchronous())
 		{
 			const FVector Location = GetSpawnLocation(Target);
 			UNiagaraFunctionLibrary::SpawnSystemAtLocation(Target, System, Location, FRotator::ZeroRotator, FVector(Choice.Scale));
-			// B-231c: the same burst on the clients (the impact resolves on the server only).
 			if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Target))
 			{
 				FCosmeticVFX ForClients;

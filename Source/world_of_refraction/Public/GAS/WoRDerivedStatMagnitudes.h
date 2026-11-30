@@ -1,9 +1,4 @@
-// WoRDerivedStatMagnitudes.h
-// B-042s (Q-042s): the derived-stat terms as magnitude calculations. Each captures its source attribute
-// live (Target, not snapshot) and clamps the captured value with the source's compose clamp
-// (FWoRStatLayers::ForStat) before scaling it: a capture reads the source's aggregator, which the
-// attribute set's PreAttributeChange clamp never reaches, while the getters read the clamped value.
-// Debug: wor.Attributes.Compare (the derived attributes against their getters).
+// Q-042s
 
 #pragma once
 
@@ -22,7 +17,6 @@ public:
 	virtual float CalculateBaseMagnitude_Implementation(const FGameplayEffectSpec &Spec) const override;
 
 protected:
-	/** Constructor only: the magnitude is ForStat(Stat).Clamp(From) x Coefficient. */
 	void Init(const FGameplayAttribute &From, ESubStat Stat, float Coefficient);
 
 private:

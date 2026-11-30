@@ -1,4 +1,3 @@
-// TrialNPC.cpp
 
 #include "Trial/TrialNPC.h"
 
@@ -17,7 +16,6 @@
 
 namespace TrialNPCConstants
 {
-	/** wor.Trial.SpawnV: how far in front of the player V appears (cm). */
 	constexpr float SPAWN_AHEAD_CM = 200.0f;
 }
 
@@ -28,8 +26,6 @@ ATrialNPC::ATrialNPC()
 
 void ATrialNPC::Interact(APawn *Pawn)
 {
-	// The press is the pressing machine's own (HubInteract routes only chests, drops and rest spots to the host), so a
-	// guest opens its own panel; there the offer is greyed with "Only the host can extract" (the run is the host's).
 	APlayerController *PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
 	if (PC && PC->IsLocalController())
 	{
@@ -67,7 +63,6 @@ bool WoRTrialNPC::Extract(UWorld *World)
 	}
 	UTrialRunSubsystem *Run = World->GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
 	Run->LeaveRunEarly();
-	// LeaveRunEarly does nothing when the run has no hub to go back to (it logs why): then nothing was left.
 	UE_LOG(LogWoR, Log, TEXT("[TrialNPC] Extract at an NPC (D-186, Q-449): %s"), Run->IsLeavingEarly() ? TEXT("the run ends at the leave share") : TEXT("the run couldn't be left"));
 	return Run->IsLeavingEarly();
 }

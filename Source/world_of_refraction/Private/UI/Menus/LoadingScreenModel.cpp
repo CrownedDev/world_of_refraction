@@ -1,4 +1,3 @@
-// LoadingScreenModel.cpp
 
 #include "UI/Menus/LoadingScreenModel.h"
 
@@ -55,7 +54,7 @@ FLoadingCard WoRLoadingScreen::PickCard(const TArray<FLoadingCard> &Cards, FName
 	}
 	if (Choices.IsEmpty())
 	{
-		return Cards[0]; // the only card there is
+		return Cards[0];
 	}
 	return *Choices[Random.RandRange(0, Choices.Num() - 1)];
 }

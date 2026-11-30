@@ -1,9 +1,4 @@
-// FAmpBonus.h
-// B-382 (Q-164b A, Crown 2026-11-08): Amp lines, the deckbuilder's "+2 Amp" / "+1 Fire Amp". Each line has a
-// scope (all actions, physical ones, spells, or one element's: the same scopes as EDamageScope, B-383); every
-// line whose scope matches the action is added into one total, as element resistance is summed. The total adds flat to the skill's base
-// damage before the charge / tier multipliers, once per action (UActionExecutor::PreviewActionDamage).
-// Amp does not raise status buildup.
+// Q-164b
 
 #pragma once
 
@@ -12,7 +7,7 @@
 #include "Inventory/ItemTier.h"
 #include "FAmpBonus.generated.h"
 
-// Authored range per line: -5..+5, the deckbuilder's small numbers (UHT meta clamps take literals). TODO: tune in PIE.
+// TODO: tune in PIE.
 
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FAmpBonus
@@ -58,7 +53,6 @@ struct WORLD_OF_REFRACTION_API FAmpBonus
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Amp|Element", meta = (ClampMin = "-5", ClampMax = "5"))
 	int32 Reality = 0;
 
-	/** The one element line for Element (0 for None / Generic: Generic never reaches damage). */
 	int32 GetElementLine(ESpellElement Element) const
 	{
 		switch (Element)
@@ -76,8 +70,6 @@ struct WORLD_OF_REFRACTION_API FAmpBonus
 		}
 	}
 
-	/** The total for an action of ResolvedElement: All, plus Spell (a spell) or Physical (not a spell), plus that
-	 *  element's line. */
 	int32 GetTotalFor(ESpellElement ResolvedElement, bool bIsSpell) const
 	{
 		return All + (bIsSpell ? Spell : Physical) + GetElementLine(ResolvedElement);
@@ -89,7 +81,6 @@ struct WORLD_OF_REFRACTION_API FAmpBonus
 			   Darkness == 0 && Lightning == 0 && Void == 0 && Reality == 0;
 	}
 
-	/** Line-wise add (unclamped), as FResistanceBonus::Accumulate. */
 	void Accumulate(const FAmpBonus &Other)
 	{
 		All += Other.All;
@@ -106,7 +97,6 @@ struct WORLD_OF_REFRACTION_API FAmpBonus
 		Reality += Other.Reality;
 	}
 
-	/** "+2 Amp, +1 Fire" style (debug; empty lines left out). */
 	FString ToString() const
 	{
 		FString Out;
@@ -135,8 +125,7 @@ struct WORLD_OF_REFRACTION_API FAmpBonus
 
 namespace AmpRules
 {
-	/** B-387 (Q-387, the deckbuilder's TierLadders): the Amp a socketed crystal (or a seated evolution) grants to its own
-	 *  element, by its tier: F 0, E 0, D 1, C 1, B 2, A 2, S 3. */
+	// Q-387
 	inline int32 GetCrystalTierAmp(EItemTier Tier)
 	{
 		constexpr int32 LADDER[] = {0, 0, 1, 1, 2, 2, 3};
@@ -144,7 +133,6 @@ namespace AmpRules
 		return Index >= 0 && Index < UE_ARRAY_COUNT(LADDER) ? LADDER[Index] : 0;
 	}
 
-	/** Adds Value to Amp's line for Element (nothing for None / Generic, which have no line). */
 	inline void AddElementLine(FAmpBonus &Amp, ESpellElement Element, int32 Value)
 	{
 		switch (Element)

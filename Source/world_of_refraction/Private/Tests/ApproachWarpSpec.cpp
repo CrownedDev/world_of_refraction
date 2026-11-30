@@ -1,6 +1,3 @@
-// ApproachWarpSpec.cpp
-// B-424 (air-burst dash): the burst a warped approach makes inside its window, the striking spot, and the melee rush
-// timed to that burst (or cut past CAMERA_CUT_BURST_SPEED).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,16 +7,13 @@
 
 namespace
 {
-	/** The light hit's dash (ShowcaseAnimAnalysis.md): window 0.18-0.42 s, travel after the window ~124 cm. */
 	constexpr float DASH_WINDOW_START = 0.18f;
 	constexpr float DASH_WINDOW_END = 0.42f;
 	constexpr float DASH_TRAVEL_BEFORE = 75.0f;
 	constexpr float DASH_TRAVEL_AFTER = 124.0f;
-	/** A front-row and a back-row target, from the attacker to the striking spot (cm). */
 	constexpr float FRONT_ROW_DISTANCE = 700.0f;
 	constexpr float BACK_ROW_DISTANCE = 1100.0f;
 	constexpr float FAST_PLAY_RATE = 1.2f;
-	/** wor.Combat.ApproachBurstSeconds' default: a starting character's dash (Crown's B-424 PIE: 0.24 s is max speed). */
 	constexpr float SLOWER_BURST_SECONDS = 0.45f;
 	constexpr float TOLERANCE = 0.01f;
 }

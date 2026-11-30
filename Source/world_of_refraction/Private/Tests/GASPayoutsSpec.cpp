@@ -1,7 +1,3 @@
-// GASPayoutsSpec.cpp
-// GAS stage 3 (B-042y): with `wor.Effects.UseGAS 1` a DOT's and a HOT's tick is paid by its GE's tick spec
-// (UWoRTickExecution), and the Vitals set hands the Health change to the game's HP path (damage, heal,
-// death). With 0 the enum path pays. The HP each path leaves is the same.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -38,7 +34,6 @@ BEGIN_DEFINE_SPEC(FGASPayoutsSpec, "WoR.GAS.Payouts",
 	AActor *Foe = nullptr;
 	int32 TicksThroughGAS = 0;
 
-	/** One holder turn: its start (the payouts) and its end. */
 	void HolderTurn()
 	{
 		EffectManager->ProcessStartOfTurnEffects(Hero);
@@ -64,7 +59,7 @@ void FGASPayoutsSpec::Define()
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Mirror"), Mirror) ||
 			!TestNotNull(TEXT("AbilitySystemComponent"), ASC) || !TestNotNull(TEXT("Hero stats"), HeroStats))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 			return;
 		}
 		ASC->OnGameplayEffectAppliedDelegateToSelf.AddLambda(

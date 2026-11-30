@@ -1,9 +1,4 @@
-// InterruptAbortSpec.cpp
-// B-431 (D-161, B-367 / B-367b): an interrupt point aborts the rest of an attack only when every defender has
-// resolved the hit with a Perfect Guard (a luck dodge or a normal guard stops nothing). On the abort each defender
-// whose hits so far were all perfect gets one Flawless Parry broadcast. A spell's choke point aborts only once every
-// expected target (ChokeExpectedCount) has resolved it, all Perfect Guarded. Driven through the friend access on a
-// hand-built execution context: no montage, no projectile.
+// D-161
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -30,7 +25,6 @@ BEGIN_DEFINE_SPEC(FInterruptAbortSpec, "WoR.Defense.InterruptAbort",
 	AActor *First = nullptr;
 	AActor *Second = nullptr;
 
-	/** Records Defender's resolved hit at the interrupt point on the live context (the tally counts it too). */
 	void Resolve(AActor *Defender, EDefenseType Type, bool bSuccess, bool bPerfect, bool bLuckDodge = false)
 	{
 		FPendingDefenseContext &Ctx = Executor->CurrentExecutionContext->PendingDefenses.FindOrAdd(Defender);
@@ -40,11 +34,9 @@ BEGIN_DEFINE_SPEC(FInterruptAbortSpec, "WoR.Defense.InterruptAbort",
 		Ctx.bResolvedPerfect = bPerfect;
 		Ctx.bResolvedLuckDodge = bLuckDodge;
 		Ctx.bResultResolved = true;
-		// As the executor counts a hit for the Flawless Parry: a Perfect Guard that wasn't a luck dodge.
 		Ctx.FlawlessTally.AddHit(FlawlessParry::IsPerfectHit(Type, bSuccess, bPerfect) && !bLuckDodge, INTERRUPT_TEST_HITS);
 	}
 
-	/** Defender's window is open but the hit isn't resolved yet (as an opened defense window leaves it). */
 	void Pending(AActor *Defender)
 	{
 		FPendingDefenseContext &Ctx = Executor->CurrentExecutionContext->PendingDefenses.FindOrAdd(Defender);
@@ -76,7 +68,7 @@ void FInterruptAbortSpec::Define()
 		if (!TestNotNull(TEXT("ActionExecutor"), Executor) || !TestNotNull(TEXT("DefenseSystem"), Defense) ||
 			!TestTrue(TEXT("Combatants"), Attacker && First && Second))
 		{
-			Executor = nullptr; // each case returns early
+			Executor = nullptr;
 		}
 	});
 
@@ -150,4 +142,4 @@ void FInterruptAbortSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

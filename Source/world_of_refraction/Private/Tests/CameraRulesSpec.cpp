@@ -1,7 +1,4 @@
-// CameraRulesSpec.cpp
-// D-255 (B-583): the hub and trial look at most 10 up and 55 down; from contact the engaged player's look stays within 30
-// of yaw and 10 of pitch of where it pointed and its move input is ignored; a re-arm gives both back. The clamps run
-// through the engine's own APlayerCameraManager::ProcessViewRotation, as a mouse or stick turn does.
+// D-255
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,11 +17,8 @@
 namespace
 {
 	constexpr float CAMERA_TEST_TOLERANCE = 0.01f;
-	/** A turn far past any limit. */
 	constexpr float CAMERA_TEST_BIG_TURN = 80.0f;
-	/** Looking just left of north: the contact range crosses 0 / 360. */
 	constexpr float CAMERA_TEST_NEAR_NORTH_YAW = 350.0f;
-	/** Test-world ticks are 0.01s: well past the 2s join window. */
 	constexpr int32 CAMERA_TEST_PAST_JOIN_WINDOW_FRAMES = 400;
 }
 
@@ -33,7 +27,6 @@ BEGIN_DEFINE_SPEC(FCameraRulesSpec, "WoR.Field.CameraRules",
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	APlayerController *Player = nullptr;
 
-	/** The view rotation after turning by Delta from Start, clamped as the engine clamps a player's turn. */
 	FRotator Turn(const FRotator &Start, const FRotator &Delta) const
 	{
 		FRotator View = Start + Delta;
@@ -107,9 +100,9 @@ void FCameraRulesSpec::Define()
 		}
 		WoRCameraRules::ApplyFieldLimits(*Player->PlayerCameraManager);
 		const WoRCameraRules::FLookLimits Before = WoRCameraRules::Read(*Player->PlayerCameraManager);
-		Player->SetIgnoreMoveInput(true); // the field wheel's own hold, still open
+		Player->SetIgnoreMoveInput(true);
 		Encounter->HoldEngagedPlayer(Player);
-		Encounter->HoldEngagedPlayer(Player); // a second contact doesn't stack
+		Encounter->HoldEngagedPlayer(Player);
 		TestTrue(TEXT("held"), Encounter->IsHoldingEngagedPlayer());
 		TestTrue(TEXT("move ignored"), Player->IsMoveInputIgnored());
 		TestTrue(TEXT("yaw limited"), Player->PlayerCameraManager->ViewYawMax - Player->PlayerCameraManager->ViewYawMin < 360.0f - 1.0f);
@@ -128,7 +121,6 @@ void FCameraRulesSpec::Define()
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
 		Data->Origin = ECharacterOrigin::Player;
-		// The trial party holds this character (contact only engages a party member), as the other party specs build it.
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
 		UParty *Party = PartySession ? PartySession->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;
 		if (!TestNotNull(TEXT("party"), Party))
@@ -157,7 +149,7 @@ void FCameraRulesSpec::Define()
 		TestTrue(TEXT("held from contact"), Encounter->IsHoldingEngagedPlayer() && Player->IsMoveInputIgnored());
 		TestTrue(TEXT("look limited from contact"), Player->PlayerCameraManager->ViewYawMax - Player->PlayerCameraManager->ViewYawMin < 360.0f - 1.0f);
 
-		TestWorld->Tick(CAMERA_TEST_PAST_JOIN_WINDOW_FRAMES); // no trial runs here, so the window closes into a re-arm
+		TestWorld->Tick(CAMERA_TEST_PAST_JOIN_WINDOW_FRAMES);
 		TestFalse(TEXT("released on re-arm"), Encounter->IsHoldingEngagedPlayer());
 		TestFalse(TEXT("move given back"), Player->IsMoveInputIgnored());
 		const WoRCameraRules::FLookLimits After = WoRCameraRules::Read(*Player->PlayerCameraManager);
@@ -166,4 +158,4 @@ void FCameraRulesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

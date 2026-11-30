@@ -1,4 +1,3 @@
-// JoinRequestModel.cpp
 
 #include "UI/Coop/JoinRequestModel.h"
 
@@ -25,7 +24,6 @@ namespace
 		return GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	}
 
-	/** The server's run component, or null (a client, or no run here). */
 	URunStateComponent *HostRunOf(UWorld *World)
 	{
 		URunStateComponent *Run = URunStateComponent::Find(World);
@@ -45,7 +43,6 @@ namespace
 		return FString();
 	}
 
-	/** "Wind Caster" for a Caster, else the class alone. */
 	FText GetCharacterKind(const UCharacterData &Character)
 	{
 		const FText ClassName = WoRGameNames::GetCharacterClassName(Character.CharacterClass);
@@ -82,7 +79,7 @@ FJoinRequestCard WoRJoinRequestCard::BuildCard(int32 PlayerId, const FString &Pl
 	}
 	else if (!bSeatOpen)
 	{
-		// B-233b (Q-233b): a friend who left takes its own seat back anywhere; a new one waits for a rest spot.
+		// Q-233b
 		Notes.Add(LOCTEXT("SeatClosed", "In a run, new friends are seated at a rest spot."));
 	}
 	if (MoreWaiting > 0)
@@ -110,7 +107,7 @@ FJoinRequestCard WoRJoinRequestCard::BuildCard(UWorld *World, bool bFocused)
 		const FPartyMember *Member = Party && Party->Members.IsValidIndex(Slot) ? &Party->Members[Slot] : nullptr;
 		FJoinRequestSeatRow &Row = Seats.AddDefaulted_GetRef();
 		Row.Slot = Slot;
-		Row.Name = Member && Member->CharacterData ? WoRPlayerBuild::GetMemberListName(*Member, Party->Members, World) // D-241
+		Row.Name = Member && Member->CharacterData ? WoRPlayerBuild::GetMemberListName(*Member, Party->Members, World)  // D-241
 												   : FText::Format(LOCTEXT("SlotName", "Slot {0}"), Slot);
 		Row.Status = GetSeatStatus(Member && !Run->GetHeldFor(Member->MemberId).IsEmpty());
 	}

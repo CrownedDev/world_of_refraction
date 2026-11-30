@@ -1,8 +1,3 @@
-// PracticeFightSpec.cpp
-// B-611: the training dummy's practice fight. A marked fighter can't fall (its HP refills at 0), the dummy passes every
-// turn at once, leaving by the Flee row costs no Gold, a cast wears nothing and a fight item keeps its use. The hub
-// refuses to start one with no party. Unproven here: the level travel there and back, the return stand in the hub, the
-// prompt and the "End practice" label on screen (docs/PIE/B-611.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,9 +24,7 @@ namespace
 {
 	constexpr int32 PRACTICE_TEST_GOLD = 100;
 	constexpr int32 PRACTICE_TEST_CARRIED = 2;
-	/** Test-world ticks are 0.01 s: enough for the dummy's next-tick pass and a next-tick fight end. */
 	constexpr int32 PRACTICE_SETTLE_FRAMES = 3;
-	/** A cast that wears its crystal outside practice: a fully infused spell from a tier S action on a tier F crystal. */
 	constexpr int32 PRACTICE_TEST_INFUSION = 3;
 	const FCrystalId PRACTICE_TEST_POTION(ECrystalType::HealthPotion, EItemTier::F_Tier);
 }
@@ -47,7 +40,6 @@ BEGIN_DEFINE_SPEC(FPracticeFightSpec, "WoR.Hub.PracticeFight",
 
 	void SetPractice(bool bOn) { Run->bPracticeFight = bOn; }
 
-	/** Equal stats: the tie-break gives the local party (Hero) turn 1. The dummy is marked as the battle level does. */
 	bool StartFight()
 	{
 		Orchestrator = TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>();
@@ -167,7 +159,6 @@ void FPracticeFightSpec::Define()
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
 		UParty *Party = PartySession ? PartySession->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;
 		if (!TestNotNull(TEXT("Executor"), Executor) || !TestNotNull(TEXT("Pool"), Pool) || !TestNotNull(TEXT("Party"), Party)) return;
-		// A party member with a pouch, as PotionsSpec spawns one.
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
 		Party->Members.Empty();
 		FPartyMember &Member = Party->Members.AddDefaulted_GetRef();
@@ -202,7 +193,7 @@ void FPracticeFightSpec::Define()
 		if (!Run) return;
 		SetPractice(true);
 		Run->SetPendingReturnStand(FTransform(FVector(1.f, 2.f, 3.f)));
-		Run->EndAbandonedPractice(); // what EnterTrial and EnterEncounter call first
+		Run->EndAbandonedPractice();
 		TestFalse(TEXT("not a practice fight"), Run->IsPracticeFight());
 		FTransform Stand;
 		TestFalse(TEXT("the dummy's return stand is dropped"), Run->ConsumePendingReturnStand(Stand));
@@ -218,7 +209,7 @@ void FPracticeFightSpec::Define()
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
 		if (UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr)
 		{
-			Party->Members.Empty(); // never a real travel from a spec
+			Party->Members.Empty();
 		}
 		AddExpectedError(TEXT("Practice fight refused: no living party member"), EAutomationExpectedErrorFlags::Contains, 1);
 		TestFalse(TEXT("refused"), Run->EnterPracticeEncounter());
@@ -227,4 +218,4 @@ void FPracticeFightSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

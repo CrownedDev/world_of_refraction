@@ -1,11 +1,4 @@
-// QuestJournalSpec.cpp
-// B-388 (MemoryCatalogue §3.12 / §3.13, Crown 2026-11-08): main and side quests are the hidden-quest data with a
-// visible Kind: the journal lists them with their title and the current step's goal (main first), a hidden quest is
-// never listed, and wor.Quest.Print's text names the goal.
-// B-397 (D-171): a hidden quest is never listed before it starts; once found it lists after main and side quests with
-// its current goal only (never a later step's or its end memory), for its own player only.
-// Q-397b: a found hidden quest is masked ("Hidden Quest <n>", found order) until revealed, masked again on close, and its
-// notices never name it.
+// D-171, Q-397b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -30,10 +23,9 @@ namespace
 		return Event;
 	}
 
-	/** A two-step quest of Kind, each step at the test spot, with goals "<Name> goal 1" / "<Name> goal 2". */
 	UHiddenQuestData *NewQuest(const FString &Name, EQuestKind Kind)
 	{
-		UHiddenQuestData *Quest = NewObject<UHiddenQuestData>(GetTransientPackage()); // review: a fresh object each run
+		UHiddenQuestData *Quest = NewObject<UHiddenQuestData>(GetTransientPackage());
 		Quest->QuestId = FName(*Name);
 		Quest->Kind = Kind;
 		Quest->Title = FText::FromString(Name);
@@ -87,7 +79,7 @@ void FQuestJournalSpec::Define()
 		UHiddenQuestData *Hidden = NewQuest(TEXT("HiddenQuestSpec"), EQuestKind::Hidden);
 		Quests->SetQuestsForStarts({Side});
 
-		Journal->RecordMemory(Giver, EMemorySource::Fragment); // a memory gives the side quest
+		Journal->RecordMemory(Giver, EMemorySource::Fragment);
 		TArray<FVisibleQuest> Visible = Quests->GetVisibleQuests();
 		if (!TestEqual(TEXT("only the side quest is listed"), Visible.Num(), 1))
 		{
@@ -96,7 +88,7 @@ void FQuestJournalSpec::Define()
 		TestEqual(TEXT("its title"), Visible[0].Title.ToString(), FString(TEXT("SideQuestSpec")));
 		TestEqual(TEXT("its first goal"), Visible[0].Goal.ToString(), FString(TEXT("SideQuestSpec goal 1")));
 
-		Quests->CheckEvent(FMemoryEvent(), {Side}); // the start's own event (Q-377)
+		Quests->CheckEvent(FMemoryEvent(), {Side});  // Q-377
 		Quests->CheckEvent(AtQuestSpot(), {Side});
 		TestEqual(TEXT("step 1 done: the next goal"), Quests->GetVisibleQuests()[0].Goal.ToString(), FString(TEXT("SideQuestSpec goal 2")));
 		TestTrue(TEXT("the print names the goal"), Quests->GetQuestsString().Contains(TEXT("goal: SideQuestSpec goal 2")));
@@ -149,7 +141,7 @@ void FQuestJournalSpec::Define()
 		Quests->StartQuest(NewQuest(TEXT("MainAlsoSpec"), EQuestKind::Main));
 		TestEqual(TEXT("not found yet: main and side only"), Quests->GetVisibleQuests().Num(), 2);
 
-		Journal->RecordMemory(Finder, EMemorySource::Fragment); // its memory starts it
+		Journal->RecordMemory(Finder, EMemorySource::Fragment);
 		TestEqual(TEXT("the private notice is masked (Q-397b)"), Quests->GetLastNotice().ToString(),
 				  FString(TEXT("Secret quest found.")));
 		TArray<FVisibleQuest> Visible = Quests->GetVisibleQuests();
@@ -177,7 +169,7 @@ void FQuestJournalSpec::Define()
 		TestFalse(TEXT("not its later step"), Body.Contains(TEXT("FoundHiddenSpec goal 2")));
 		TestFalse(TEXT("not its end memory"), Body.Contains(TEXT("SecretEndSpec")));
 
-		Quests->CheckEvent(FMemoryEvent(), {Hidden}); // the start's own event (Q-377)
+		Quests->CheckEvent(FMemoryEvent(), {Hidden});  // Q-377
 		Quests->CheckEvent(AtQuestSpot(), {Hidden});
 		TestEqual(TEXT("step done: a masked notice (Q-397b)"), Quests->GetLastNotice().ToString(),
 				  FString(TEXT("Secret quest updated.")));
@@ -240,7 +232,7 @@ void FQuestJournalSpec::Define()
 		Body = Widget->GetBody().ToString();
 		TestTrue(TEXT("masked again next time"), Body.Contains(TEXT("Secret Quest 1: masked")) && !Body.Contains(TEXT("MaskOlderSpec")));
 
-		Quests->CheckEvent(FMemoryEvent(), {Older}); // the start's own event (Q-377)
+		Quests->CheckEvent(FMemoryEvent(), {Older});  // Q-377
 		Quests->CheckEvent(AtQuestSpot(), {Older});
 		TestEqual(TEXT("a masked step notice"), Quests->GetLastNotice().ToString(), FString(TEXT("Secret quest updated.")));
 		Quests->CheckEvent(AtQuestSpot(), {Older});
@@ -255,7 +247,6 @@ void FQuestJournalSpec::Define()
 		{
 			return;
 		}
-		// Ids chosen so id order (A, B, C) is the opposite of found order.
 		UHiddenQuestData *First = NewQuest(TEXT("NewestOrderC_Spec"), EQuestKind::Hidden);
 		UHiddenQuestData *Second = NewQuest(TEXT("NewestOrderB_Spec"), EQuestKind::Hidden);
 		UHiddenQuestData *Third = NewQuest(TEXT("NewestOrderA_Spec"), EQuestKind::Hidden);
@@ -287,7 +278,7 @@ void FQuestJournalSpec::Define()
 
 	It("shows a found hidden quest to its own player only (co-op, D-171)", [this]()
 	{
-		FWoRTestWorld FriendWorld; // another player's machine: its own game instance and quest subsystem
+		FWoRTestWorld FriendWorld;
 		if (!Quests || !TestTrue(TEXT("friend's world created"), FriendWorld.Create()))
 		{
 			return;
@@ -312,4 +303,4 @@ void FQuestJournalSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

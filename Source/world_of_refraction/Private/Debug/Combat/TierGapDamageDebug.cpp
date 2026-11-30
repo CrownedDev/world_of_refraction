@@ -1,4 +1,3 @@
-// TierGapDamageDebug.cpp
 
 #include "Debug/Combat/TierGapDamageDebug.h"
 #include "Combat/Damage/TierGapConstants.h"

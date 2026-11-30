@@ -1,5 +1,3 @@
-// EPhysicalDamageType.h
-// Physical damage types for Generic character weapon infusion
 
 #pragma once
 

@@ -1,4 +1,3 @@
-// WoRRootLayout.cpp
 
 #include "UI/WoRRootLayout.h"
 
@@ -55,9 +54,6 @@ UCommonActivatableWidget *UWoRRootLayout::PushToLayer(EWoRUILayer Layer, TSubcla
 		return nullptr;
 	}
 
-	// AddWidget is a template whose default parameter is UCommonActivatableWidget;
-	// spelled out here so the return type is obvious at the call site. The stack
-	// activates the pushed widget and deactivates whatever was beneath it.
 	return Stack->AddWidget<UCommonActivatableWidget>(WidgetClass);
 }
 
@@ -75,17 +71,12 @@ void UWoRRootLayout::PopLayer(EWoRUILayer Layer)
 		return;
 	}
 
-	// ⚠️ RemoveWidget takes a REFERENCE, not a pointer. The pointer overload
-	// exists but is PRIVATE (BlueprintCallable only) — passing Active directly
-	// resolves to it and fails to compile with an accessibility error that reads
-	// nothing like the actual problem. Dereference deliberately.
 	Stack->RemoveWidget(*Active);
 }
 
 void UWoRRootLayout::NativeOnInitialized()
 {
 	Super::NativeOnInitialized();
-	// Menu and modal only: the game layer is the HUD's (it will state its own Game config when it moves there).
 	for (UCommonActivatableWidgetStack *Stack : {MenuLayer, ModalLayer})
 	{
 		if (Stack)
@@ -109,7 +100,6 @@ bool UWoRRootLayout::HasActiveScreen() const
 
 void UWoRRootLayout::SetPartyStripHidden(bool bHidden)
 {
-	// B-543: world prompts never draw over an open screen. Only display pauses; the messages stay queued.
 	if (GEngine && bHidden != bPausedScreenMessages && (!bHidden || GEngine->bEnableOnScreenDebugMessagesDisplay))
 	{
 		GEngine->bEnableOnScreenDebugMessagesDisplay = !bHidden;
@@ -131,7 +121,6 @@ void UWoRRootLayout::SetPartyStripHidden(bool bHidden)
 	{
 		return;
 	}
-	// The viewport HUD that sits above this layout: the old party strip and the hub HUD (B-443).
 	for (const TSubclassOf<UUserWidget> HudClass : {TSubclassOf<UUserWidget>(UPartyDisplayWidget::StaticClass()), TSubclassOf<UUserWidget>(UHubHUDWidget::StaticClass())})
 	{
 		TArray<UUserWidget *> Strips;
@@ -181,8 +170,8 @@ void UWoRRootLayout::RunWhenAllClosed(TFunction<void()> Action)
 
 void UWoRRootLayout::NativeDestruct()
 {
-	WhenAllClosed = nullptr; // a waiting action dies with the layout
-	if (bPausedScreenMessages && GEngine) // a level change with a screen open: the next level's hints show again
+	WhenAllClosed = nullptr;
+	if (bPausedScreenMessages && GEngine)
 	{
 		GEngine->bEnableOnScreenDebugMessagesDisplay = true;
 		bPausedScreenMessages = false;

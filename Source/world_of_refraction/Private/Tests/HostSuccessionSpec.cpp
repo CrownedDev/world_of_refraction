@@ -1,8 +1,4 @@
-// HostSuccessionSpec.cpp
-// B-234b part 1 (Q-234b): who hosts after the host drops (the next player in join order), which failures start a
-// hand-over, and a new host adopting the checkpoint copy (its own slot is never written). The drop itself, the take-over
-// and the rejoin are the 3-player PIE sheet. B-234d (Q-234d): after the handed-over run the pool and party are the
-// player's own again; the join order survives a seamless travel (simulated: new GameState, PlayerStates copied).
+// Q-234b, Q-234d
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,7 +6,7 @@
 #include "WoRTestWorld.h"
 #include "Kismet/GameplayStatics.h"
 #include "Online/HostSuccession.h"
-#include "OnlineSubsystemTypes.h" // FUniqueNetIdString (B-234d: test players' ids)
+#include "OnlineSubsystemTypes.h"
 #include "Equipment/Crystals/CrystalType.h"
 #include "Equipment/Crystals/FCrystalId.h"
 #include "Player/WoRGameState.h"
@@ -27,15 +23,11 @@ namespace
 	const FString SUCCESSION_TEST_THIRD(TEXT("third-id"));
 	const FString SUCCESSION_TEST_FOURTH(TEXT("fourth-id"));
 	constexpr int32 SUCCESSION_TEST_USER = 0;
-	/** Review: the spec's own slot, never the real checkpoint copy (WoRCheckpoint::SLOT_NAME) a player keeps. */
 	const FString SUCCESSION_TEST_SLOT(TEXT("WoRTestHandOverCopy"));
-	/** B-234d: the spec's stand-in for the player's own save (never USaveSubsystem::SLOT_NAME). */
 	const FString SUCCESSION_TEST_OWN_SLOT(TEXT("WoRTestHandOverOwn"));
-	/** The online subsystem type the test ids claim (the Null subsystem's name). */
 	const FName SUCCESSION_TEST_NET_TYPE(TEXT("NULL"));
 	constexpr int32 SUCCESSION_TEST_OWN_GARNETS = 3;
 	constexpr int32 SUCCESSION_TEST_COPY_SAPPHIRES = 5;
-	/** B-234d review: upgrade-memory keys (definition keys; any name does for the merge). */
 	const FName SUCCESSION_TEST_DEF_OWN(TEXT("TestDef_Own"));
 	const FName SUCCESSION_TEST_DEF_OLD(TEXT("TestDef_OldHost"));
 	const FName SUCCESSION_TEST_DEF_RAISED(TEXT("TestDef_Raised"));
@@ -58,7 +50,7 @@ namespace
 		return Stack;
 	}
 
-	/** A save stamped with the current version (else the load check wipes it, D-060) holding Stack in its pool. */
+	// D-060
 	bool WriteHandOverTestSave(const FString &Slot, const FSavedCrystalStack &Stack, bool bHasRun)
 	{
 		UWoRSaveGame *Save = Cast<UWoRSaveGame>(UGameplayStatics::CreateSaveGameObject(UWoRSaveGame::StaticClass()));
@@ -72,7 +64,6 @@ namespace
 		return UGameplayStatics::SaveGameToSlot(Save, Slot, SUCCESSION_TEST_USER);
 	}
 
-	/** Logs Player in with Id, as the server's login does (its OnSetUniqueId updates the join order). */
 	void LogInTestPlayer(APlayerState *Player, const FString &Id)
 	{
 		const FUniqueNetIdRef NetId = FUniqueNetIdString::Create(Id, SUCCESSION_TEST_NET_TYPE);
@@ -169,7 +160,6 @@ void FHostSuccessionSpec::Define()
 		}
 		HandOver->NoteHostOrder({SUCCESSION_TEST_HOST});
 		TestFalse(TEXT("alone with the host: nothing to hand over"), HandOver->BeginHandOver());
-		// The headless world's player id is none of these, so it rejoins the second joiner.
 		HandOver->NoteHostOrder({SUCCESSION_TEST_HOST, SUCCESSION_TEST_SECOND, SUCCESSION_TEST_THIRD});
 		TestTrue(TEXT("started"), HandOver->BeginHandOver());
 		TestEqual(TEXT("next host"), HandOver->GetNextHost(), SUCCESSION_TEST_SECOND);
@@ -190,7 +180,7 @@ void FHostSuccessionSpec::Define()
 		{
 			return;
 		}
-		Copy->HandlePreSave(); // stamps the save version, as a real save does (else the load check wipes it, D-060)
+		Copy->HandlePreSave();  // D-060
 		TestTrue(TEXT("a copy without a run written"), UGameplayStatics::SaveGameToSlot(Copy, SUCCESSION_TEST_SLOT, SUCCESSION_TEST_USER));
 		TestFalse(TEXT("a copy without a run: refused"), Save->AdoptCheckpointFrom(SUCCESSION_TEST_SLOT));
 		Copy->Data.Run.bHasRun = true;
@@ -214,7 +204,6 @@ void FHostSuccessionSpec::Define()
 				return;
 			}
 			TestFalse(TEXT("no handed-over run: nothing to return from"), Save->ReturnToOwnSaveFrom(SUCCESSION_TEST_OWN_SLOT));
-			// The player's own save and pool (as loaded at start), and the old host's copy with its armoury and run.
 			TestTrue(TEXT("own save written"), WriteHandOverTestSave(SUCCESSION_TEST_OWN_SLOT, SavedStack(OwnCrystal(), SUCCESSION_TEST_OWN_GARNETS), false));
 			TestTrue(TEXT("copy written"), WriteHandOverTestSave(SUCCESSION_TEST_SLOT, SavedStack(CopyCrystal(), SUCCESSION_TEST_COPY_SAPPHIRES), true));
 			Pool->AddCrystalToPool(OwnCrystal(), SUCCESSION_TEST_OWN_GARNETS);
@@ -261,7 +250,6 @@ void FHostSuccessionSpec::Define()
 			{
 				return;
 			}
-			// The run raises a definition's memory; the exit save captures it (into the copy's slot).
 			Pool->RestoreUpgradeMemory({{SUCCESSION_TEST_DEF_NEW, EItemTier::A_Tier}});
 			TestTrue(TEXT("exit save"), Save->SaveNow(TestWorld->GetWorld(), /*bAsync=*/false));
 
@@ -293,16 +281,13 @@ void FHostSuccessionSpec::Define()
 			Players.Emplace(SUCCESSION_TEST_THIRD, 2);
 			Players.Emplace(SUCCESSION_TEST_HOST, 0);
 			Players.Emplace(SUCCESSION_TEST_SECOND, 1);
-			Players.Emplace(SUCCESSION_TEST_HOST, 0); // a travelling player's old and new PlayerState
+			Players.Emplace(SUCCESSION_TEST_HOST, 0);
 			TestEqual(TEXT("by place, no place last, each id once"), JoinOrderString(WoRHostSuccession::OrderByJoinSequence(Players)),
 					  JoinOrderString({SUCCESSION_TEST_HOST, SUCCESSION_TEST_SECOND, SUCCESSION_TEST_THIRD, SUCCESSION_TEST_FOURTH}));
 		});
 
 		It("the join order survives a seamless travel", [this]()
 		{
-			// Review: no explicit SetGameState / AddPlayerState here. A spawned GameState's PostInitializeComponents sets
-			// itself as the world's GameState and adds every PlayerState already in the world (actor order), and a spawned
-			// PlayerState's PostInitializeComponents adds itself to the world's GameState (its id comes later, at login).
 			UWorld *World = TestWorld->GetWorld();
 			AWoRGameState *Before = World ? World->SpawnActor<AWoRGameState>() : nullptr;
 			if (!TestNotNull(TEXT("first level's GameState"), Before))
@@ -324,9 +309,6 @@ void FHostSuccessionSpec::Define()
 			TestEqual(TEXT("joined in order"), JoinOrderString(Before->GetHostOrder()), JoinOrderString(Joined));
 			TestEqual(TEXT("the host has the first place"), Old[0]->GetJoinSequence(), 0);
 
-			// The travel, as AGameModeBase::HandleSeamlessTravelPlayer does it, the players taken last-joined first: the
-			// next level's GameState holds the travelled PlayerStates (added on spawn), each player gets a new one (place
-			// and id copied) and the old one leaves.
 			AWoRGameState *After = World->SpawnActor<AWoRGameState>();
 			if (!TestNotNull(TEXT("next level's GameState"), After))
 			{
@@ -357,4 +339,4 @@ void FHostSuccessionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -16,13 +16,10 @@ enum class EActionType : uint8
 	Spell UMETA(DisplayName = "Refraction"),
 	Ability UMETA(DisplayName = "Ability"),
 	Item UMETA(DisplayName = "Item"),
-	// Attack folded into Ability (attack/ability merge) — basic attacks dispatch as Ability with
-	// USkillDataBase::IsAttack() true. See the +EnumRedirects(EActionType, Attack->Ability) in
-	// DefaultEngine.ini for serialized BP/asset migration.
+	// Attack folded into Ability (attack/ability merge) — basic attacks dispatch as Ability with USkillDataBase::IsAttack() true.
 	Defend UMETA(DisplayName = "Defend"),
 	SwitchWeapon UMETA(DisplayName = "Switch Weapon"),
 	Flee UMETA(DisplayName = "Flee"),
-	// B-170c (Q-170c): ends the turn and banks the actions left. Appended: the enum
-	// is stored by value in Blueprints and replicated picks, so members are never reordered.
+	// Ends the turn and banks the actions left. Appended: the enum is stored by value in Blueprints and replicated picks, so members are never reordered. (Q-170c)
 	EndTurn UMETA(DisplayName = "End Turn")
 };

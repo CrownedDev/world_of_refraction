@@ -1,7 +1,3 @@
-// CommandMenuSubmitSpec.cpp
-// B-110: confirming a target must not shut a menu the player still needs. A refused pick
-// re-requests the same turn (the menu reopens), while an action still running closes it.
-// Driven through a real orchestrator on two player actors.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,7 +20,6 @@ namespace
 	constexpr int32 MENU_SUBMIT_STUN_TURNS = 1;
 	constexpr int32 MENU_SUBMIT_SETTLE_FRAMES = 3;
 
-	/** The menu only opens for an actor with a loadout (OpenForActor). */
 	void MenuSubmitAddLoadout(AActor *Actor)
 	{
 		ULoadoutComponent *Loadout = NewObject<ULoadoutComponent>(Actor);
@@ -42,7 +37,6 @@ BEGIN_DEFINE_SPEC(FCommandMenuSubmitSpec, "WoR.UI.CommandMenu.Submit",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Both sides player-controlled, so each turn opens the menu. False if setup failed. */
 	bool StartDuel()
 	{
 		if (!Orchestrator || !Menu || !EffectManager)
@@ -63,7 +57,6 @@ BEGIN_DEFINE_SPEC(FCommandMenuSubmitSpec, "WoR.UI.CommandMenu.Submit",
 		return TestTrue(TEXT("Hero's menu is open on turn 1"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 	}
 
-	/** Pick an instant (montage-less) ability, then confirm it on Target. */
 	void PickAbilityOn(AActor *Target)
 	{
 		FPieMenuButtonData Ability;
@@ -116,7 +109,7 @@ void FCommandMenuSubmitSpec::Define()
 		{
 			return;
 		}
-		// Stunned: an ability is refused (D-001 B), so the orchestrator re-requests Hero's turn.
+		// D-001
 		EffectManager->ApplyEffect(Hero, FActiveSkillEffect::CreateBuff(TEXT("Stun"), MENU_SUBMIT_STUN_ID, ESkillEffectType::Stun, 0.0f, MENU_SUBMIT_STUN_TURNS), Foe);
 		PickAbilityOn(Foe);
 
@@ -158,4 +151,4 @@ void FCommandMenuSubmitSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

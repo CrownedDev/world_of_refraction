@@ -1,7 +1,3 @@
-// LoadoutSkillsSpec.cpp
-// B-440d: the loadout screen's Skills page model. A Refractor's innate spells by school on the points budget (6 slots a
-// school), the choices a slot offers with the points after and the refusal over the points, an innate spell put in and
-// taken out, and a weapon's skill slots: a built-in stays until replaced, X brings it back. The screen is the PIE sheet.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,7 +29,6 @@ BEGIN_DEFINE_SPEC(FLoadoutSkillsSpec, "WoR.UI.LoadoutSkills", EAutomationTestFla
 		return NewObject<UAbilityData>(GetTransientPackage());
 	}
 
-	/** A Refractor with a sword and two Destruction spells (C and D tier). */
 	static FCombatLoadout Refractor(USpellData *First, USpellData *Second)
 	{
 		FCombatLoadout Loadout;
@@ -41,7 +36,6 @@ BEGIN_DEFINE_SPEC(FLoadoutSkillsSpec, "WoR.UI.LoadoutSkills", EAutomationTestFla
 		return Loadout;
 	}
 
-	/** A Generic's C-tier sword with one built-in ability. */
 	static FCombatLoadout Swordsman(UAbilityData *BuiltIn)
 	{
 		UWeaponData *Data = NewObject<UWeaponData>(GetTransientPackage());
@@ -105,7 +99,6 @@ void FLoadoutSkillsSpec::Define()
 		TestEqual(TEXT("the points after"), Choices[0].NewSpent, After);
 		TestTrue(TEXT("allowed while it fits"), Choices[0].Refusal.IsEmpty() == (After <= Page.MaxPoints));
 
-		// B-629: All learned adds the one in the list already, ticked and refused.
 		const TArray<FLoadoutScreenChoice> All = WoRLoadoutSkills::BuildSkillChoices(Page, 0, Empty, {}, {Bolt, Nova, Ward}, {}, /*bAllLearned=*/true);
 		if (TestEqual(TEXT("all learned: Bolt and Nova (Ward is still another school)"), All.Num(), 2))
 		{
@@ -113,7 +106,7 @@ void FLoadoutSkillsSpec::Define()
 			TestTrue(TEXT("Nova as before"), All[1].Row.Skill == Nova && !All[1].bSlotted);
 		}
 
-		Page.MaxPoints = Page.Points + 1; // nearly full
+		Page.MaxPoints = Page.Points + 1;
 		Choices = WoRLoadoutSkills::BuildSkillChoices(Page, 0, Empty, {}, {Nova}, {});
 		TestFalse(TEXT("over the points: refused, and still listed"), Choices.Num() == 1 && Choices[0].Refusal.IsEmpty());
 	});
@@ -153,7 +146,6 @@ void FLoadoutSkillsSpec::Define()
 		const TArray<FLoadoutScreenChoice> Choices = WoRLoadoutSkills::BuildSkillChoices(Page, 0, Tab.Rows[0], {Cleave}, {}, {});
 		TestTrue(TEXT("offers only the learned one"), Choices.Num() == 1 && Choices[0].Row.Skill == Cleave);
 
-		// B-629: All learned lists an axe skill too, locked with what it needs; Fits this slot leaves it out.
 		UAbilityData *Chop = Ability();
 		Chop->RequiredWeaponType = EWeaponType::Axe;
 		TestEqual(TEXT("fits: the axe skill left out"), WoRLoadoutSkills::BuildSkillChoices(Page, 0, Tab.Rows[0], {Cleave, Chop}, {}, {}).Num(), 1);

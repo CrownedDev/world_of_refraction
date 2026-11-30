@@ -1,7 +1,3 @@
-// KeyHintsSpec.cpp
-// B-481: menu key hints. A pattern reads gamepad buttons or keyboard keys; Back is Backspace on the keyboard and
-// Backspace is a Back key; an unknown name is left as written; a caller's own argument is filled; with no player
-// (headless) a hint text shows the keyboard keys.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -38,7 +34,7 @@ void FKeyHintsSpec::Define()
 			const FString OnKeys = WoRKeyHints::Format(Pattern, false).ToString();
 			TestFalse(*FString::Printf(TEXT("%s has a gamepad name"), *Name.Key), OnPad.IsEmpty() || OnPad.Contains(TEXT("{")));
 			TestFalse(*FString::Printf(TEXT("%s has a keyboard name"), *Name.Key), OnKeys.IsEmpty() || OnKeys.Contains(TEXT("{")));
-			if (Name.Key != TEXT("Toggle")) // X on both (WoRMenuStyle::IsToggleKey)
+			if (Name.Key != TEXT("Toggle"))
 			{
 				TestNotEqual(*FString::Printf(TEXT("%s differs"), *Name.Key), OnPad, OnKeys);
 			}
@@ -58,11 +54,8 @@ void FKeyHintsSpec::Define()
 		Extra.Add(TEXT("ViewName"), FText::FromString(TEXT("Simple")));
 		TestEqual(TEXT("own argument"), WoRKeyHints::Format(FText::FromString(TEXT("{Toggle}  {ViewName}")), true, Extra).ToString(), FString(TEXT("X  Simple")));
 		TestEqual(TEXT("unknown name"), WoRKeyHints::Format(FText::FromString(TEXT("{Nope}  Thing")), true).ToString(), FString(TEXT("{Nope}  Thing")));
-		// A text filled first with the caller's NAMED argument keeps its key names for the hint (the screens rely on it).
-		// A numbered argument ({0}) would not: it fills the first name's place, so mixed patterns use FormatNamed.
 		const FText Once = FText::FormatNamed(FText::FromString(TEXT("{Confirm} again: {What} comes off")), TEXT("What"), FText::FromString(TEXT("Garnet")));
 		TestEqual(TEXT("two passes"), WoRKeyHints::Format(Once, false).ToString(), FString(TEXT("Enter again: Garnet comes off")));
-		// A name the player typed with braces shows as typed, not as a key.
 		const FText Named = FText::Format(FText::FromString(TEXT("{0} is now in use.")), WoRKeyHints::Literal(FText::FromString(TEXT("My {Back} `set`"))));
 		TestEqual(TEXT("a typed name keeps its braces"), WoRKeyHints::Format(Named, false).ToString(), FString(TEXT("My {Back} `set` is now in use.")));
 	});
@@ -89,7 +82,6 @@ void FKeyHintsSpec::Define()
 		TestTrue(TEXT("B the red one"), Pad[4].Caps[0].Style == EWoRKeyCapStyle::FaceB);
 		TestTrue(TEXT("the shoulders are framed caps"), Pad[1].Caps[0].Text.ToString() == TEXT("LB") && Pad[1].Caps[0].Style == EWoRKeyCapStyle::Framed);
 
-		// A tab row's key label: one cap, no label. A sentence, or a lone word, stays text.
 		const TArray<FWoRKeyHint> Label = WoRKeyHints::ParseHints(FText::FromString(TEXT("{SubTabPrev}")), false);
 		TestTrue(TEXT("a key label is one cap"), Label.Num() == 1 && Label[0].Caps.Num() == 1 && Label[0].Label.IsEmpty() && Label[0].Caps[0].ClickKey == EKeys::Z);
 		const TArray<FWoRKeyHint> Sentence = WoRKeyHints::ParseHints(FText::FromString(TEXT("Hold {ViewButton} to answer  ·  then  {Confirm}  Give this seat")), false);
@@ -97,7 +89,6 @@ void FKeyHintsSpec::Define()
 		const TArray<FWoRKeyHint> Word = WoRKeyHints::ParseHints(FText::FromString(TEXT("Cancel")), false);
 		TestTrue(TEXT("a lone word is text"), Word.Num() == 1 && Word[0].Caps.IsEmpty() && Word[0].Label.ToString() == TEXT("Cancel"));
 
-		// The caller's own value in a label is filled; a typed key (the rename box) is a cap that clicks nothing.
 		FFormatNamedArguments Extra;
 		Extra.Add(TEXT("ViewName"), FText::FromString(TEXT("Simple")));
 		const TArray<FWoRKeyHint> View = WoRKeyHints::ParseHints(FText::FromString(TEXT("{Toggle}  {ViewName}        Esc  Cancel")), false, Extra);
@@ -134,7 +125,7 @@ void FKeyHintsSpec::Define()
 		TestTrue(TEXT("a hint row inside a page can go without the bar"), NoBar && NoBar->HasKeyCaps() && !NoBar->HasBar());
 		const UWoRKeyHintText *Text = Cast<UWoRKeyHintText>(WoRMenuStyle::MakeHintText(Screen->WidgetTree, WoRMenuStyle::LineFontSize, WoRMenuStyle::DimColor));
 		TestTrue(TEXT("a hint text has none"), Text && !Text->HasKeyCaps());
-		Bar->ClickKey(EKeys::Invalid); // no key: nothing is sent
+		Bar->ClickKey(EKeys::Invalid);
 	});
 
 	It("shows the keyboard's keys on a hint text with no player (headless), and fills a plain text once", [this]()
@@ -158,8 +149,8 @@ void FKeyHintsSpec::Define()
 		TestEqual(TEXT("a plain text"), Plain->GetText().ToString(), FString(TEXT("Backspace  Back")));
 		UTextBlock *Label = WoRMenuStyle::MakeKeyLabel(Screen->WidgetTree, FText::FromString(TEXT("{SubTabPrev}")));
 		TestEqual(TEXT("a key label"), Label->GetText().ToString(), FString(TEXT("Z")));
-		WoRKeyHints::SetHint(nullptr, Pattern); // no text: nothing happens
+		WoRKeyHints::SetHint(nullptr, Pattern);
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

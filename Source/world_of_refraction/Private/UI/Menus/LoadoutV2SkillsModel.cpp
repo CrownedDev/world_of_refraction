@@ -1,4 +1,3 @@
-// LoadoutV2SkillsModel.cpp
 
 #include "UI/Menus/LoadoutV2SkillsModel.h"
 
@@ -28,7 +27,6 @@ namespace
 		}
 	}
 
-	/** The Skills page's tab for a Weapons tab entry: its weapon's or adapter's list. */
 	int32 FindTab(const FLoadoutSkillsPage &Source, const FLoadoutV2Entry &Entry)
 	{
 		const ELoadoutScreenPlace Place = ToScreenPlace(Entry.Place);
@@ -81,7 +79,7 @@ FLoadoutV2SkillsPage WoRLoadoutV2Skills::Build(const FLoadoutSkillsPage &Source,
 		const FLoadoutV2Entry &Weapon = Weapons.Entries[WeaponIndex];
 		if (Weapon.Kind == ELoadoutV2EntryKind::Evolution)
 		{
-			continue; // the character's evolution has no skill slots
+			continue;
 		}
 		const int32 Tab = FindTab(Source, Weapon);
 		if (Tab == INDEX_NONE)
@@ -121,7 +119,7 @@ int32 WoRLoadoutV2Skills::FindEntryFor(const FLoadoutV2SkillsPage &Page, int32 W
 {
 	if (WeaponEntry == INDEX_NONE)
 	{
-		return INDEX_NONE; // Innate spells stands for no Weapons entry
+		return INDEX_NONE;
 	}
 	return Page.Entries.IndexOfByPredicate([WeaponEntry](const FLoadoutV2SkillEntry &Entry) { return Entry.WeaponEntry == WeaponEntry; });
 }
@@ -155,7 +153,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 	{
 		return Shown;
 	}
-	const bool bPerSchool = Page.Entries[Entry].bInnate; // a school's picker offers only its school
+	const bool bPerSchool = Page.Entries[Entry].bInnate;
 	FLoadoutV2SkillRowRef Add;
 	Add.bAdd = true;
 	Add.Entry = Entry;
@@ -164,7 +162,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 		const FLoadoutV2SkillRowRef &Ref = All[Index];
 		if (Add.Tab == INDEX_NONE)
 		{
-			Add.Tab = Ref.Tab; // an Add line with no free slot still belongs to its tab
+			Add.Tab = Ref.Tab;
 		}
 		const FLoadoutScreenRow *Row = FindRow(Page, Ref);
 		if (Row && Row->Skill)
@@ -173,7 +171,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 		}
 		else if (Add.Row == INDEX_NONE)
 		{
-			Add.Row = Ref.Row; // the first free slot is the one Add fills
+			Add.Row = Ref.Row;
 		}
 		const bool bTabEnds = !All.IsValidIndex(Index + 1) || All[Index + 1].Tab != Ref.Tab;
 		if (bPerSchool && bTabEnds)
@@ -251,7 +249,6 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2Skills::BuildSkillDetails(const USkillD
 	}
 	// TODO: B-127: the skill's Name becomes FText on the asset.
 	AddDetail(Lines, ELoadoutV2DetailKind::Piece, FText::FromString(Skill->Name), WoRGameNames::GetTierLetter(Skill->Tier));
-	// B-487b's header, as a piece on the Weapons tab: the kind on a quiet line, then the name and its tier badge.
 	Lines[0].TypeName = KindLine;
 	Lines[0].bHasTier = true;
 	Lines[0].Tier = Skill->Tier;

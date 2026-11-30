@@ -1,4 +1,3 @@
-// LevelDropWidget.cpp
 
 #include "UI/Hub/LevelDropWidget.h"
 
@@ -110,7 +109,7 @@ TSharedRef<SWidget> ULevelDropWidget::RebuildWidget()
 			->OnClicked.AddDynamic(this, &ULevelDropWidget::HandleBodyClicked);
 		LevelDropBuild::AddButton(WidgetTree, Box, WoRLevelDrops::GetPillarName(EWorldPillar::Spirit))
 			->OnClicked.AddDynamic(this, &ULevelDropWidget::HandleSpiritClicked);
-		// B-502 (D-214): Buy shows only at the shrine that sells points this run (Refresh).
+		// D-214
 		BuyButton = LevelDropBuild::AddButton(WidgetTree, Box, LOCTEXT("Buy", "Buy a point"));
 		BuyButton->OnClicked.AddDynamic(this, &ULevelDropWidget::HandleBuyClicked);
 		BuyLabel = Cast<UTextBlock>(BuyButton->GetChildAt(0));
@@ -153,7 +152,7 @@ const FPartyMember *ULevelDropWidget::SelectedMember() const
 
 FText ULevelDropWidget::MemberNameOf(const FPartyMember &Member) const
 {
-	// D-241: You, the gamer tag or a recruit's name, as the cards and pickers.
+	// D-241
 	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
@@ -168,7 +167,6 @@ void ULevelDropWidget::Refresh()
 	}
 	const FPartyMember *Member = SelectedMember();
 	const FText MemberName = Member ? MemberNameOf(*Member) : FText::GetEmpty();
-	// B-223b: each character places its own levels; Next member steps through whose levels these are.
 	WaitingText->SetText(Member ? FText::Format(LOCTEXT("WaitingFor", "Pillar levels to place ({0}): {1}"), MemberName,
 												FText::AsNumber(URunStateComponent::GetUnspentLevels(this, UPoolSubsystem::GetCharacterKey(*Member))))
 								: LOCTEXT("WaitingNone", "No party member"));
@@ -180,7 +178,6 @@ void ULevelDropWidget::Refresh()
 	else
 	{
 		const UWorld *World = GetWorld();
-		// B-364: a pillar past 7 shows its over-cap points.
 		auto PillarLevel = [World, Member](EWorldPillar Pillar)
 		{
 			const FText Level = FText::AsNumber(WoRLevelDrops::GetLiveLevel(World, *Member, Pillar));
@@ -199,7 +196,7 @@ void ULevelDropWidget::Refresh()
 		if (bSoldHere)
 		{
 			BuyLabel->SetText(FText::Format(LOCTEXT("BuyPrice", "Buy a point ({0} {1})"), FText::AsNumber(WoRLevelDrops::GetPointPrice(GetWorld(), *Member)),
-											WoRGameNames::GetCurrencyName(ECurrencyType::Gold))); // the run currency (shown as Prisms, D-159)
+											WoRGameNames::GetCurrencyName(ECurrencyType::Gold)));  // D-159
 		}
 	}
 	StatusLine->SetText(StatusText);
@@ -259,7 +256,7 @@ void ULevelDropWidget::HandleSpiritClicked() { Place(EWorldPillar::Spirit); }
 
 void ULevelDropWidget::HandleCloseClicked()
 {
-	WoRRestSpot::StepAway(GetWorld()); // B-363 review: placing ends with the rest spot's level screen
+	WoRRestSpot::StepAway(GetWorld());
 	if (APlayerController *PC = GetOwningPlayer())
 	{
 		PC->SetInputMode(FInputModeGameOnly());

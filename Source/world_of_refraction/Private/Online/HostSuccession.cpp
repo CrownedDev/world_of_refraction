@@ -1,4 +1,3 @@
-// HostSuccession.cpp
 
 #include "Online/HostSuccession.h"
 #include "Online/WoRSessionSubsystem.h"
@@ -125,10 +124,9 @@ bool UWoRHostHandOverSubsystem::BeginHandOver()
 	}
 	const bool bTakeOver = NextHost == GetLocalPlayerId();
 	RejoinTries = 0;
-	bPlanned = false; // HandlePlannedHandOver sets it again after this
+	bPlanned = false;
 	SetStep(bTakeOver ? EHostHandOverStep::TakeOverPending : EHostHandOverStep::Rejoining);
 	UE_LOG(LogWoR, Display, TEXT("[HandOver] Host %s dropped; %s hosts next (%s)"), *OldHost, *NextHost, bTakeOver ? TEXT("this machine") : TEXT("rejoining it"));
-	// The lost connection travels to the default map; carry on once it is up.
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldInitHandle);
 	WorldInitHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UWoRHostHandOverSubsystem::HandleWorldActorsInitialized);
 	return true;
@@ -142,7 +140,7 @@ void UWoRHostHandOverSubsystem::HandleNetworkFailure(UWorld *World, UNetDriver *
 	}
 	if (Step != EHostHandOverStep::None && Step != EHostHandOverStep::GaveUp)
 	{
-		return; // already handing over
+		return;
 	}
 	UE_LOG(LogWoR, Warning, TEXT("[HandOver] Lost the host (%s): %s"), ENetworkFailure::ToString(FailureType), *Error);
 	BeginHandOver();
@@ -159,9 +157,9 @@ void UWoRHostHandOverSubsystem::HandleWorldActorsInitialized(const FActorsInitia
 	{
 		if (Step == EHostHandOverStep::Rejoining)
 		{
-			FinishRejoin(); // the new host's world is up
+			FinishRejoin();
 		}
-		return; // else still connected somewhere
+		return;
 	}
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldInitHandle);
 	WorldInitHandle.Reset();
@@ -170,13 +168,10 @@ void UWoRHostHandOverSubsystem::HandleWorldActorsInitialized(const FActorsInitia
 
 void UWoRHostHandOverSubsystem::ContinueHandOver(UWorld *World)
 {
-	// The old host's session is gone; drop our side of it first (review: HostSession refuses while one exists, and on
-	// EOS a destroy finishes late, so hosting waits TAKE_OVER_DELAY_SECONDS).
 	if (UWoRSessionSubsystem *Sessions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWoRSessionSubsystem>() : nullptr)
 	{
 		Sessions->LeaveSession();
 	}
-	// Not inside world initialisation: the session calls and the level change wait for a timer.
 	if (Step == EHostHandOverStep::TakeOverPending)
 	{
 		World->GetTimerManager().SetTimer(RetryTimer, FTimerDelegate::CreateUObject(this, &UWoRHostHandOverSubsystem::StartHosting),
@@ -223,11 +218,9 @@ void UWoRHostHandOverSubsystem::HandleSessionCreated(bool bSucceeded)
 		UE_LOG(LogWoR, Warning, TEXT("[HandOver] Hosting failed; nothing adopted (try wor.Session.Host)"));
 		return;
 	}
-	// Review: adopt only now that hosting works, so a failed host never leaves this player in the old host's game.
 	USaveSubsystem *Save = GI ? GI->GetSubsystem<USaveSubsystem>() : nullptr;
-	// B-428 (a): the run's per-player records follow the hosts (the join order's ids are WoRDefeat::PlayerDropKey's form).
 	const bool bAdopted = Save && Save->AdoptCheckpoint(OldHost, GetLocalPlayerId());
-	SetStep(EHostHandOverStep::None); // done: a later lost host starts a new hand-over
+	SetStep(EHostHandOverStep::None);
 	UE_LOG(LogWoR, Display, TEXT("[HandOver] %s"), bAdopted ? TEXT("Hosting from the checkpoint copy; the run resumes at its last checkpoint")
 															: TEXT("Hosting, but no checkpoint copy with a run was kept: the run doesn't resume"));
 }
@@ -263,7 +256,7 @@ void UWoRHostHandOverSubsystem::TryRejoin()
 	{
 		SessionsFoundHandle = Sessions->OnSessionsFound.AddUObject(this, &UWoRHostHandOverSubsystem::HandleSessionsFound);
 	}
-	OnStepChanged.Broadcast(Step); // B-459a: the step stays, but the card shows the search going on
+	OnStepChanged.Broadcast(Step);
 	Sessions->FindSessions();
 }
 
@@ -280,7 +273,7 @@ void UWoRHostHandOverSubsystem::StopWaiting()
 {
 	if ((Step != EHostHandOverStep::Rejoining && Step != EHostHandOverStep::GaveUp) || bPlannedLeavePending)
 	{
-		return; // this machine is taking over, or still has to leave: the others wait on it
+		return;
 	}
 	if (UWorld *World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr)
 	{
@@ -289,7 +282,7 @@ void UWoRHostHandOverSubsystem::StopWaiting()
 	if (UWoRSessionSubsystem *Sessions = GetGameInstance() ? GetGameInstance()->GetSubsystem<UWoRSessionSubsystem>() : nullptr)
 	{
 		Sessions->OnSessionsFound.Remove(SessionsFoundHandle);
-		Sessions->OnSessionJoined.Remove(SessionJoinedHandle); // a join already under way still travels; it isn't tracked
+		Sessions->OnSessionJoined.Remove(SessionJoinedHandle);
 	}
 	SessionsFoundHandle.Reset();
 	SessionJoinedHandle.Reset();
@@ -310,7 +303,7 @@ void UWoRHostHandOverSubsystem::HandleSessionsFound()
 	const int32 Index = Sessions->FindSessionIndexByOwner(NextHost);
 	if (Index == INDEX_NONE)
 	{
-		return; // the next retry searches again
+		return;
 	}
 	SessionJoinedHandle = Sessions->OnSessionJoined.AddUObject(this, &UWoRHostHandOverSubsystem::HandleSessionJoined);
 	if (!Sessions->JoinFoundSession(Index))
@@ -319,7 +312,6 @@ void UWoRHostHandOverSubsystem::HandleSessionsFound()
 		SessionJoinedHandle.Reset();
 		return;
 	}
-	// Review: no more searches while the join runs; a failed join starts them again.
 	if (UWorld *World = GI->GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(RetryTimer);
@@ -338,8 +330,6 @@ void UWoRHostHandOverSubsystem::HandleSessionJoined(bool bSucceeded)
 	SessionJoinedHandle.Reset();
 	if (bSucceeded)
 	{
-		// Desktop review: still Rejoining until the new host's world is up. A travel that fails (the new host not
-		// listening yet) lands back on the default map, which leaves the session and searches again (tries still count).
 		FWorldDelegates::OnWorldInitializedActors.Remove(WorldInitHandle);
 		WorldInitHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &UWoRHostHandOverSubsystem::HandleWorldActorsInitialized);
 		UE_LOG(LogWoR, Display, TEXT("[HandOver] Joined %s's session; travelling"), *NextHost);
@@ -363,16 +353,12 @@ bool UWoRHostHandOverSubsystem::BeginPlannedHandOver(UWorld *World)
 	{
 		return false;
 	}
-	// 1. Everyone gets this moment as their checkpoint copy (sync, so it is written before it is sent). Review: no
-	//    copy sent, no hand-over.
 	USaveSubsystem *Save = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
 	if (!Save || !Save->SaveNow(World, /*bAsync=*/false))
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[HandOver] Planned hand-over stopped: the save (and so the copies) failed"));
 		return false;
 	}
-	// 2. Every client starts its hand-over and leaves (the next one hosts from that copy). Review: on each player's
-	//    PlayerState, after its copy's chunks on the same actor, so the call can't overtake them.
 	const AGameStateBase *GameState = World->GetGameState();
 	for (APlayerState *Player : GameState ? GameState->PlayerArray : TArray<TObjectPtr<APlayerState>>())
 	{
@@ -383,12 +369,10 @@ bool UWoRHostHandOverSubsystem::BeginPlannedHandOver(UWorld *World)
 			WoRPlayer->Client_BeginPlannedHandOver();
 		}
 	}
-	// 3. This machine leaves once those calls are out, then looks for the next host like any client.
 	RejoinTries = 0;
 	bPlanned = true;
 	SetStep(EHostHandOverStep::Rejoining);
 	UE_LOG(LogWoR, Display, TEXT("[HandOver] Planned: %s hosts next; leaving in %.1f s"), *NextHost, WoRHostSuccession::PLANNED_LEAVE_DELAY_SECONDS);
-	// Review: if the level changes during the wait the timer goes with it; forget the hand-over then.
 	bPlannedLeavePending = true;
 	FWorldDelegates::OnWorldCleanup.Remove(WorldCleanupHandle);
 	WorldCleanupHandle = FWorldDelegates::OnWorldCleanup.AddWeakLambda(this, [this, World](UWorld *Cleaned, bool, bool)
@@ -396,7 +380,7 @@ bool UWoRHostHandOverSubsystem::BeginPlannedHandOver(UWorld *World)
 		if (Cleaned == World && bPlannedLeavePending)
 		{
 			bPlannedLeavePending = false;
-			FWorldDelegates::OnWorldCleanup.Remove(WorldCleanupHandle); // desktop review: once only
+			FWorldDelegates::OnWorldCleanup.Remove(WorldCleanupHandle);
 			WorldCleanupHandle.Reset();
 			SetStep(EHostHandOverStep::None);
 			UE_LOG(LogWoR, Warning, TEXT("[HandOver] The level changed before leaving: planned hand-over dropped"));
@@ -420,8 +404,7 @@ void UWoRHostHandOverSubsystem::HandlePlannedHandOver(UWorld *World)
 		return;
 	}
 	bPlanned = true;
-	OnStepChanged.Broadcast(Step); // the card's title follows
-	// Not inside the RPC: leave on the next tick, as a lost connection would.
+	OnStepChanged.Broadcast(Step);
 	World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [World]() { GEngine->Exec(World, TEXT("disconnect")); }));
 }
 
@@ -434,7 +417,7 @@ void UWoRHostHandOverSubsystem::FinishRejoin()
 		Sessions->OnSessionsFound.Remove(SessionsFoundHandle);
 	}
 	SessionsFoundHandle.Reset();
-	SetStep(EHostHandOverStep::None); // done: a later lost host starts a new hand-over
+	SetStep(EHostHandOverStep::None);
 	UE_LOG(LogWoR, Display, TEXT("[HandOver] Rejoined %s"), *NextHost);
 }
 
@@ -471,6 +454,5 @@ static FAutoConsoleCommandWithWorld GCoopSimulateHostDropCommand(
 			UE_LOG(LogWoR, Warning, TEXT("[HandOver] SimulateHostDrop: only on a client that knows another player"));
 			return;
 		}
-		// Leave like a lost connection does: back to the default map, where the hand-over carries on.
 		GEngine->Exec(World, TEXT("disconnect"));
 	}));

@@ -1,5 +1,3 @@
-// ParryVisuals.cpp
-// B-393: see ParryVisuals.h.
 
 #include "Combat/Presentation/ParryVisuals.h"
 #include "Combat/Presentation/ImpactVisuals.h"
@@ -42,15 +40,13 @@ namespace
 		return VFX.IsNull() ? FString(TEXT("(none)")) : VFX.GetAssetName();
 	}
 
-	/** The in-hand weapon's crystal element; None with no weapon, an empty socket or a broken crystal. */
 	ESpellElement WeaponCrystalElement(const ULoadoutComponent &Loadout)
 	{
 		const FRuntimeAttachedItem *Attachment = Loadout.GetActiveWeapon() ? Loadout.GetActiveWeaponAttachment() : nullptr;
 		return Attachment && !Attachment->IsEmpty() && !Attachment->IsBroken() ? Attachment->GetElement() : ESpellElement::None;
 	}
 
-	/** A Refractor's element (D-170: its source element), else the adapter's crystal: a Resonator's active adapter,
-	 *  another class's primary one. FRingInventoryEntry::GetElement already reads a broken crystal as None. */
+	// D-170
 	ESpellElement OwnMagicElement(const ULoadoutComponent &Loadout)
 	{
 		const UCharacterData *CharData = Loadout.GetOwnerCharacterData();
@@ -64,7 +60,6 @@ namespace
 		return Adapter ? Adapter->RingEntry.GetElement() : ESpellElement::None;
 	}
 
-	/** Spawns System at Location (tinted when bTinted) and sends the same burst to the clients (B-231c). */
 	void SpawnParryBurst(AActor *Defender, UNiagaraSystem *System, const FVector &Location, bool bTinted, const FLinearColor &Tint)
 	{
 		UNiagaraComponent *Spawned = UNiagaraFunctionLibrary::SpawnSystemAtLocation(Defender, System, Location);
@@ -95,7 +90,7 @@ namespace ParryVisuals
 
 	EParryElementSource PickElementSource(const FParryVisualInputs &Inputs)
 	{
-		// Q-393: an unarmed guard has put the weapon away, so only the weapon guard reads the weapon's crystal.
+		// Q-393
 		const bool bWeapon = Inputs.Guard == EGuardStyle::Weapon && IsColouringElement(Inputs.WeaponElement);
 		const bool bMagic = IsColouringElement(Inputs.MagicElement);
 		if (bWeapon && bMagic)
@@ -122,7 +117,7 @@ namespace ParryVisuals
 	FParryVisualChoice Resolve(const FParryVisualInputs &Inputs)
 	{
 		FParryVisualChoice Choice;
-		// D-170: weapons always spark; a Perfect Guard's flash takes the spark's place (B-202, DefenseSystem).
+		// D-170
 		if (Inputs.Guard == EGuardStyle::Weapon && !Inputs.bPerfect)
 		{
 			Choice.Spark = Inputs.Spark;
@@ -130,7 +125,7 @@ namespace ParryVisuals
 		Choice.ElementSource = PickElementSource(Inputs);
 		if (Choice.ElementSource == EParryElementSource::None)
 		{
-			return Choice; // no element behind it: the spark only (weapon) or nothing (unarmed)
+			return Choice;
 		}
 		Choice.Element = Choice.ElementSource == EParryElementSource::Weapon ? Inputs.WeaponElement : Inputs.MagicElement;
 		Choice.Tint = Inputs.bIce && Choice.Element == ESpellElement::Water ? ElementColors::Ice : ElementColors::GetColorForElement(Choice.Element);
@@ -150,7 +145,7 @@ namespace ParryVisuals
 		FFieldAttackEntry Pick;
 		if (Loadout->GetFieldAttackPick(Pick))
 		{
-			ApplyFieldPick(Inputs, Pick, Loadout->GetActiveWeapon() != nullptr); // B-503s: GetGuardStyle's own rule
+			ApplyFieldPick(Inputs, Pick, Loadout->GetActiveWeapon() != nullptr);
 		}
 		else
 		{
@@ -186,7 +181,7 @@ namespace ParryVisuals
 			return Choice;
 		}
 		const FVector Location = ImpactVisuals::GetSpawnLocation(Defender);
-		// Small assets, loaded on first use (as the Perfect Guard flash). TODO: preload with the fight's cosmetics if it hitches.
+		// TODO: preload with the fight's cosmetics if it hitches.
 		if (UNiagaraSystem *Spark = Choice.ShouldSpawnSpark() ? Choice.Spark.LoadSynchronous() : nullptr)
 		{
 			SpawnParryBurst(Defender, Spark, Location, false, FLinearColor::White);

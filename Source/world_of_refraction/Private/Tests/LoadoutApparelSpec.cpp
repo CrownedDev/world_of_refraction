@@ -1,7 +1,4 @@
-// LoadoutApparelSpec.cpp
-// B-440f (D-164, CL-50): the loadout screen's apparel rows. The picker lists the owned pieces the loadout doesn't
-// already wear (a stone in the socket refused); a pick replaces the row's piece or fills a free slot (two at most);
-// X takes the row's piece off.
+// D-164, CL-50
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -46,7 +43,7 @@ void FLoadoutApparelSpec::Define()
 		Worn = ApparelTestPiece();
 		Spare = ApparelTestPiece();
 		Stoned = ApparelTestPiece();
-		Stoned.AttachedItem.Kind = EAttachedItemKind::AugmentStone; // apparel's socket takes a crystal or an evolution only
+		Stoned.AttachedItem.Kind = EAttachedItemKind::AugmentStone;
 		Loadout = FCombatLoadout();
 		Loadout.Apparel = {Worn};
 	});
@@ -108,7 +105,7 @@ void FLoadoutApparelSpec::Define()
 		}
 		Screen->ActivateWidget();
 		TestTrue(TEXT("opens on Weapons"), Screen->GetTab() == ELoadoutV2Tab::Weapons);
-		Screen->SwitchTab(-1); // LB: B-598c, the pages Inventory | Equipment | Skills | Apparel | Cosmetics in a ring, from Inventory
+		Screen->SwitchTab(-1);
 		TestTrue(TEXT("Cosmetics, the last page (B-626c)"), Screen->GetTab() == ELoadoutV2Tab::Cosmetics);
 		Screen->SwitchTab(-1);
 		TestTrue(TEXT("the Apparel tab"), Screen->GetTab() == ELoadoutV2Tab::Apparel);
@@ -117,12 +114,12 @@ void FLoadoutApparelSpec::Define()
 		TestTrue(TEXT("nothing to pick from"), Screen->GetMode() == ELoadoutV2Mode::List && Screen->GetItems().IsEmpty());
 		Screen->PressSetActive();
 		TestFalse(TEXT("Set active says why not here"), Screen->GetMessage().IsEmpty());
-		Screen->SwitchTab(1); // RB: Cosmetics
-		Screen->SwitchTab(1); // RB
+		Screen->SwitchTab(1);
+		Screen->SwitchTab(1);
 		TestTrue(TEXT("round to the Inventory page"), Screen->IsOnInventoryPage() && Screen->GetTab() == ELoadoutV2Tab::Weapons);
 		Screen->PressBack();
 		TestFalse(TEXT("Back closes it"), Screen->IsActivated());
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

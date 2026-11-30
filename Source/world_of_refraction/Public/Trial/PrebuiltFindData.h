@@ -1,7 +1,3 @@
-// PrebuiltFindData.h
-// B-522b (asset overhaul §3 "Found pieces", Crown Q7): a find that comes built. A plain weapon or ring in a loot pool
-// arrives empty (B-521); this entry names the piece and what is already in its socket, a gem or an evolution.
-// TrialLoot::GatherPool lists it beside the plain assets, by its own SourceTags.
 
 #pragma once
 
@@ -37,8 +33,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Find")
 	TObjectPtr<UEvolutionItemData> Evolution = nullptr;
 
-	/** D-231 (B-532; on by default, Crown): the gem (destroyed) or evolution (back to the owner) above may be taken out
-	 *  of the found piece. Off: it stays as built. */
+	/** The gem (destroyed) or evolution (back to the owner) above may be taken out of the found piece. Off: it stays as built. (D-231) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Find")
 	bool bCrystalRemovable = true;
 };

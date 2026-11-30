@@ -1,4 +1,3 @@
-// CombatHUD.cpp
 
 #include "UI/Combat/CombatHUD.h"
 #include "UI/Combat/CharacterPanelWidget.h"
@@ -17,16 +16,16 @@
 
 namespace CombatHUDLayout
 {
-    // TODO: PIE-tune. Slate units, DPI-scaled. Panels stack away from their corner.
+    // TODO: PIE-tune.
     constexpr float ScreenMargin = 24.0f;
     constexpr float PanelSpacing = 150.0f;
 
-    const FVector2D LocalPartyAnchor(0.0f, 1.0f);    // bottom-left, stacks upward
-    const FVector2D OpposingPartyAnchor(1.0f, 0.0f); // top-right, stacks downward
-    const FVector2D TurnStripAnchor(0.5f, 0.0f);     // top-centre
-    const FVector2D CommandMenuAnchor(1.0f, 1.0f);   // bottom-right (the old WBP menu)
-    const FVector2D BattleMenuAnchor(0.0f, 1.0f);    // bottom-left, above the featured party card (B-436a)
-    const FVector2D DefensePromptAnchor(0.5f, 0.5f); // centre
+    const FVector2D LocalPartyAnchor(0.0f, 1.0f);
+    const FVector2D OpposingPartyAnchor(1.0f, 0.0f);
+    const FVector2D TurnStripAnchor(0.5f, 0.0f);
+    const FVector2D CommandMenuAnchor(1.0f, 1.0f);
+    const FVector2D BattleMenuAnchor(0.0f, 1.0f);
+    const FVector2D DefensePromptAnchor(0.5f, 0.5f);
 
     constexpr int32 PanelZOrder = 10;
     constexpr int32 StripZOrder = 10;
@@ -70,7 +69,6 @@ void UCombatHUD::Build(APlayerController *PC, const TArray<AActor *> &LocalParty
         BuildOldHUD(PC, LocalParty, OpposingParty);
     }
 
-    // The new HUD needs no WBP: the native prompt builds its own text (B-391).
     UClass *PromptClass = bUsingNewHUD || DefensePromptClass.IsNull() ? UDefensePromptWidget::StaticClass()
                                                                       : DefensePromptClass.LoadSynchronous();
     if (PromptClass)
@@ -98,8 +96,7 @@ void UCombatHUD::Build(APlayerController *PC, const TArray<AActor *> &LocalParty
 
 void UCombatHUD::BuildNewHUD(APlayerController *PC, const TArray<AActor *> &LocalParty, const TArray<AActor *> &OpposingParty)
 {
-    // Full screen; Initialise before AddToViewport so the widget builds one card per combatant once.
-    // B-436g (D-260): the menu is made first and handed to the HUD, which stacks it on the featured card.
+    // D-260
     BattleMenu = CreateWidget<UBattleCommandMenuWidget>(PC, UBattleCommandMenuWidget::StaticClass());
     BattleHUD = CreateWidget<UBattleHUDWidget>(PC, UBattleHUDWidget::StaticClass());
     if (BattleHUD)
@@ -116,12 +113,10 @@ void UCombatHUD::BuildNewHUD(APlayerController *PC, const TArray<AActor *> &Loca
             BattleMenu->AddToViewport(CombatHUDLayout::MenuZOrder);
             PlaceInViewport(BattleMenu, CombatHUDLayout::BattleMenuAnchor, UBattleHUDWidget::GetCommandMenuOffset());
         }
-        // Replays an already-open menu, so turn 1 (fired inside InitializeCombat) is not missed.
         BattleMenu->Initialise();
     }
 
-    // The new menu picks inside a submenu by click (Q-391), so the fight needs a cursor; game-and-UI keeps the
-    // category keys working. The battle level's controller is fresh per fight, so nothing is restored.
+    // Q-391
     FInputModeGameAndUI InputMode;
     InputMode.SetHideCursorDuringCapture(false);
     InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
@@ -162,7 +157,6 @@ void UCombatHUD::BuildOldHUD(APlayerController *PC, const TArray<AActor *> &Loca
             CommandMenu->AddToViewport(CombatHUDLayout::MenuZOrder);
             PlaceInViewport(CommandMenu, CombatHUDLayout::CommandMenuAnchor,
                             FVector2D(-CombatHUDLayout::ScreenMargin, -CombatHUDLayout::ScreenMargin));
-            // Replays an already-open menu, so turn 1 (fired inside InitializeCombat) is not missed.
             CommandMenu->InitialiseForCombat();
         }
     }
@@ -183,10 +177,10 @@ TArray<UUserWidget *> UCombatHUD::GetAllWidgets() const
     Widgets.Add(TurnOrderStrip);
     Widgets.Add(CommandMenu);
     Widgets.Add(DefensePrompt);
-    Widgets.Add(BattleHUD); // B-391's new HUD: hidden for a boss cinematic too (B-406)
+    Widgets.Add(BattleHUD);
     if (!BattleHUD)
     {
-        Widgets.Add(BattleMenu); // B-436g: inside the HUD it hides with it, and keeps showing exactly while open
+        Widgets.Add(BattleMenu);
     }
     Widgets.RemoveAll([](const UUserWidget *Widget) { return Widget == nullptr; });
     return Widgets;
@@ -210,8 +204,6 @@ void UCombatHUD::SetHiddenForCinematic(bool bHidden)
     }
     else
     {
-        // Review fix: a widget that set its own visibility meanwhile (the defence prompt for an action still playing
-        // under the cinematic, the new menu's refresh) keeps it; only the ones still collapsed by the hide come back.
         for (const TPair<TWeakObjectPtr<UUserWidget>, ESlateVisibility> &Entry : VisibilityBeforeCinematic)
         {
             UUserWidget *Widget = Entry.Key.Get();
@@ -227,7 +219,7 @@ void UCombatHUD::SetHiddenForCinematic(bool bHidden)
 
 void UCombatHUD::Teardown()
 {
-    bHiddenForCinematic = false; // B-406
+    bHiddenForCinematic = false;
     VisibilityBeforeCinematic.Reset();
     for (UCharacterPanelWidget *Panel : Panels)
     {
@@ -283,7 +275,6 @@ void UCombatHUD::Teardown()
 
 namespace
 {
-    // B-396: everything that decides whether a built widget is on screen, so "built but invisible" shows its cause.
     FString DescribeOnScreen(const UUserWidget *Widget)
     {
         if (!Widget)
@@ -323,7 +314,6 @@ FString UCombatHUD::GetHUDStateString() const
     }
     Out += FString::Printf(TEXT("  strip: %s\n  menu: %s\n  prompt: %s"), *DescribeOnScreen(TurnOrderStrip),
                            *DescribeOnScreen(CommandMenu), *DescribeOnScreen(DefensePrompt));
-    // B-391: the new battle HUD, where it was drawn and what it shows.
     Out += FString::Printf(TEXT("\n  battleHUD: %s\n  battleMenu: %s"), *DescribeOnScreen(BattleHUD), *DescribeOnScreen(BattleMenu));
     if (BattleHUD)
     {
@@ -387,7 +377,6 @@ void UCombatHUD::PlaceInViewport(UUserWidget *Widget, const FVector2D &Anchor, c
     {
         return;
     }
-    // Position first: UE's SetPositionInViewport resets the anchors to the top-left (B-424 PIE: the menu sat off screen).
     Widget->SetPositionInViewport(Offset, /*bRemoveDPIScale=*/false);
     Widget->SetAnchorsInViewport(FAnchors(Anchor.X, Anchor.Y));
     Widget->SetAlignmentInViewport(Anchor);

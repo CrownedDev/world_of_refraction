@@ -1,4 +1,3 @@
-// FrameTimeStats.cpp
 
 #include "Debug/Perf/FrameTimeStats.h"
 

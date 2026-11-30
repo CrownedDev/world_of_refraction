@@ -1,4 +1,3 @@
-// WoRCostDebug.cpp
 
 #include "Debug/GAS/WoRCostDebug.h"
 #include "AbilitySystemComponent.h"
@@ -17,7 +16,6 @@
 namespace
 {
 	constexpr float COST_DEBUG_SCREEN_SECONDS = 8.0f;
-	/** The amount the probe spec is built with; any positive cost shows the sign. */
 	constexpr int32 COST_DEBUG_PROBE_AMOUNT = 10;
 
 	FAutoConsoleCommandWithWorld GPrintCostsCmd(

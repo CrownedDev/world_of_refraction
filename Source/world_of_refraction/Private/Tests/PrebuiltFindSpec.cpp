@@ -1,8 +1,4 @@
-// PrebuiltFindSpec.cpp
-// B-522b (asset overhaul §3 "Found pieces", Crown Q7): a prebuilt find arrives with its gem or evolution in the socket,
-// the evolution owned by the finder; a plain find arrives empty. B-527 (D-226 (1)): a merchant sells one the same way,
-// priced as its piece plus its socket. B-532 (D-231): a prebuilt keeps its own crystal unless its setting lets it out; its
-// second socket takes a stone only, which comes off alone (B-533); a ring the player built is unchanged.
+// D-226, D-231
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -47,7 +43,7 @@ BEGIN_DEFINE_SPEC(FPrebuiltFindSpec, "WoR.Trial.PrebuiltFind", EAutomationTestFl
 		return Find;
 	}
 
-	/** The loadout screen's view of an owned ring: both sockets filled, fixed by the one rule (D-231). */
+	// D-231
 	static FLoadoutScreenRow ScreenRowFor(const FRingInventoryEntry &Ring)
 	{
 		FLoadoutScreenRow Row;
@@ -60,7 +56,6 @@ BEGIN_DEFINE_SPEC(FPrebuiltFindSpec, "WoR.Trial.PrebuiltFind", EAutomationTestFl
 		return Row;
 	}
 
-	/** A ring find with PREBUILT_TEST_GEM in, granted; then a second gem and a stone in the pouch. */
 	const FRingInventoryEntry *GrantGemRing(bool bRemovable)
 	{
 		UPrebuiltFindData *Find = NewFind(NewObject<URingData>(GetTransientPackage()));
@@ -208,7 +203,7 @@ void FPrebuiltFindSpec::Define()
 	{
 		UPrebuiltFindData *Find = NewFind(NewObject<URingData>(GetTransientPackage()));
 		Find->Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
-		Find->bCrystalRemovable = false; // the opt-out
+		Find->bCrystalRemovable = false;
 		if (!TestTrue(TEXT("Given"), TrialLoot::GrantTo(Finder, Find))) return;
 		TestFalse(TEXT("Fixed: refused"), Inventory->RemoveEvolutionFromRing(Inventory->Rings[0].PersistentID));
 		TestTrue(TEXT("The evolution stays"), Inventory->Rings[0].AttachedItem.IsEvolution());

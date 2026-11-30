@@ -1,8 +1,4 @@
-// BattleIntelSpec.cpp
-// B-586 (D-261, Q-586): the fight's Intel panel, headless. A stat reads before -> now only when an effect changed it;
-// every effect family has an amount and its turns left; a hit teaches one Weak to / Resists line for that enemy type,
-// kept for the run (another fight still shows it); your own character's tab reads "You"; the HUD opens Intel on a
-// card, steps its tabs and never shows it with the status panel. The look is PIE (docs/PIE/B-586.md).
+// D-261, Q-586
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,7 +24,7 @@
 
 namespace
 {
-	constexpr int32 INTEL_STAT_COUNT = 11; // the Character sheet's eleven
+	constexpr int32 INTEL_STAT_COUNT = 11;
 	constexpr int32 INTEL_BUFF_ID = 5861;
 	constexpr int32 INTEL_DEBUFF_ID = 5862;
 	constexpr int32 INTEL_RESIST_ID = 5863;
@@ -45,9 +41,9 @@ namespace
 	constexpr int32 INTEL_ONE_TURN = 1;
 	constexpr int32 INTEL_TWO_TURNS = 2;
 	constexpr int32 INTEL_HIT_AMOUNT = 12;
-	constexpr int32 INTEL_PILLAR_COUNT = 3; // Mind, Body, Spirit
-	constexpr int32 INTEL_YOU_SPEC_TABS = 3; // you, a party member, an enemy
-	constexpr float INTEL_CUE_SECONDS = 0.5f; // any time: the HUD only reads who the prompt is for
+	constexpr int32 INTEL_PILLAR_COUNT = 3;
+	constexpr int32 INTEL_YOU_SPEC_TABS = 3;
+	constexpr float INTEL_CUE_SECONDS = 0.5f;
 	constexpr int32 HERO_CARD = 0;
 	constexpr int32 FOE_CARD = 1;
 
@@ -56,7 +52,6 @@ namespace
 		return Stats.FilterByPredicate([](const FBattleIntelRow &Row) { return !Row.Before.IsEmpty(); }).Num();
 	}
 
-	/** Weak to and Resists lines a hit has taught (not the "?" line, not "None"). */
 	int32 CountLearned(const FBattleIntelPage &Page)
 	{
 		int32 Count = 0;
@@ -149,8 +144,6 @@ void FBattleIntelSpec::Define()
 		{
 			TestTrue(TEXT("Resistance unchanged so far"), Resistance->Before.IsEmpty());
 		}
-		// The sheet's Resistance is general status resistance: a fight moves it with ModifyStatusResist (ResistanceBuff is
-		// typed damage resistance, not this stat).
 		Apply(Hero, FActiveSkillEffect::CreateBuff(TEXT("Intel resist"), INTEL_RESIST_ID, ESkillEffectType::ModifyStatusResist, INTEL_BUFF_PERCENT, INTEL_TWO_TURNS));
 		Stats = BattleIntelView::BuildStats(Hero);
 		Resistance = FindResistance(Stats);
@@ -202,7 +195,6 @@ void FBattleIntelSpec::Define()
 		{
 			return;
 		}
-		// Defend's buff: one holder turn (ActionExecutor::ExecuteDefend), counted down as the Defend turn ends.
 		FActiveSkillEffect Defend = FActiveSkillEffect::CreateBuff(TEXT("Defending"), INTEL_DEFEND_ID, ESkillEffectType::DefenseBuff,
 																	 INTEL_BUFF_PERCENT, INTEL_ONE_TURN);
 		Defend.StartHolderTurnSpan(INTEL_ONE_TURN);
@@ -236,7 +228,6 @@ void FBattleIntelSpec::Define()
 		}
 		TestNotEqual(TEXT("another enemy is another type"), BattleIntelView::GetEnemyTypeKey(OtherFoe), FoeType);
 
-		// A damage type this enemy is weak to or resists, so learning it shows a line.
 		EWoRDamageType Teach = EWoRDamageType::None;
 		const UEnum *Types = StaticEnum<EWoRDamageType>();
 		for (int32 Index = 0; Index < Types->NumEnums() - 1 && Teach == EWoRDamageType::None; ++Index)
@@ -359,9 +350,9 @@ void FBattleIntelSpec::Define()
 		if (HUD)
 		{
 			HUD->SetCommandMenu(CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass()));
-			HUD->TakeWidget(); // builds the tree
+			HUD->TakeWidget();
 		}
-		const UWidget *TurnOrder = HUD ? HUD->GetWidgetFromName(TEXT("TurnOrderRow")) : nullptr; // B-590: the hexagon row, the default layout
+		const UWidget *TurnOrder = HUD ? HUD->GetWidgetFromName(TEXT("TurnOrderRow")) : nullptr;
 		TArray<const UWidget *> Hidden;
 		for (const TCHAR *Name : {TEXT("TargetMarkers"), TEXT("CommandMenuHolder"), TEXT("CornerHints")})
 		{

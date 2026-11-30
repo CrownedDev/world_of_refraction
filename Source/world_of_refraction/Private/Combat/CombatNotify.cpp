@@ -1,4 +1,3 @@
-// CombatNotify.cpp
 
 #include "Combat/CombatNotify.h"
 #include "Combat/CombatAnimInstance.h"
@@ -41,7 +40,6 @@ void UCombatNotify::Notify(USkeletalMeshComponent *MeshComp, UAnimSequenceBase *
 	UCombatAnimInstance *CombatAnim = Cast<UCombatAnimInstance>(MeshComp->GetAnimInstance());
 	if (!CombatAnim)
 	{
-		// Editor preview windows and non-combat meshes land here — no-op.
 		UE_LOG(LogTemp, Verbose, TEXT("[CombatNotify] %s%d fired with no UCombatAnimInstance (mesh %s)"),
 			   FamilyToString(Family), Index, *MeshComp->GetName());
 		return;
@@ -74,16 +72,16 @@ void UCombatNotify::RefreshNotifyColor()
 	switch (Family)
 	{
 	case ECombatNotifyFamily::Impact:
-		NotifyColor = FColor(220, 60, 60); // red — contact
+		NotifyColor = FColor(220, 60, 60);
 		break;
 	case ECombatNotifyFamily::Cast:
-		NotifyColor = FColor(255, 170, 40); // orange — launched sub-attack
+		NotifyColor = FColor(255, 170, 40);
 		break;
 	case ECombatNotifyFamily::VFX:
-		NotifyColor = FColor(80, 160, 255); // blue — visual
+		NotifyColor = FColor(80, 160, 255);
 		break;
 	case ECombatNotifyFamily::SFX:
-		NotifyColor = FColor(120, 220, 120); // green — audio
+		NotifyColor = FColor(120, 220, 120);
 		break;
 	}
 }

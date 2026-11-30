@@ -1,8 +1,4 @@
-// SkillsPerCharacterSpec.cpp
-// B-316b (D-111, Q-316, Q-316b): learned skills belong to one character and are kept in the store. A learned spell
-// survives a re-spawn (the next draw loads it); a given spell moves (one copy: the giver loses it); a request to an
-// AI member is granted and moves the ability; a spell bought for another member is learned by the receiver even when
-// the payer knows it; the skills survive a save round trip.
+// D-111, Q-316, Q-316b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,8 +29,8 @@
 namespace
 {
 	constexpr int32 SKILLS_PARTY_SIZE = 2;
-	constexpr int32 SKILLS_GIVER = 0; // player-controlled
-	constexpr int32 SKILLS_RECEIVER = 1; // an AI member
+	constexpr int32 SKILLS_GIVER = 0;
+	constexpr int32 SKILLS_RECEIVER = 1;
 	constexpr int32 SKILLS_WALLET = 100000;
 
 	int32 CopiesOf(const UPoolSubsystem &Pool, const USpellData *Spell)
@@ -60,7 +56,6 @@ BEGIN_DEFINE_SPEC(FSkillsPerCharacterSpec, "WoR.Pool.Skills", EAutomationTestFla
 	FName KeyOf(int32 Index) const { return UPoolSubsystem::GetCharacterKey(Members[Index]); }
 	bool Ready() const { return Pool && Spell && Ability && !Inventories.Contains(nullptr); }
 
-	/** Party member Index as each level spawns it: the sword as its primary, then the draw. */
 	UInventoryComponent *SpawnMember(int32 Index)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -251,4 +246,4 @@ void FSkillsPerCharacterSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

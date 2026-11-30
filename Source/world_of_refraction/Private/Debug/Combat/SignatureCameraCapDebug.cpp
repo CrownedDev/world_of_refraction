@@ -1,6 +1,3 @@
-// SignatureCameraCapDebug.cpp
-// B-407: wor.Camera.SignatureCap prints the signature-sequence cap and what it did to the last skill sequence
-// (UCombatCameraDirector::GetSignatureCapString). Its own line, beside wor.Camera.Print.
 
 #include "Combat/Camera/CombatCameraDirector.h"
 #include "Debug/Combat/CombatCameraDebug.h"

@@ -1,4 +1,3 @@
-// EquipmentDataBase.cpp
 
 #include "Equipment/EquipmentDataBase.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
@@ -9,7 +8,7 @@
 #include "Skills/Effects/SkillTriggerUtils.h"
 #include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Equipment/GearSockets.h"
-#include "Equipment/Crystals/FFusionId.h" // FusionRules::RETIRED (B-352)
+#include "Equipment/Crystals/FFusionId.h"
 #include "Skills/Effects/EffectIdentity.h"
 #include "Character/CharacterData.h"
 #include "Debug/Skills/SkillEffectDebug.h"
@@ -36,11 +35,9 @@ ESpellElement UEquipmentDataBase::GetCrystalElement() const
     case EAttachedItemKind::Fusion:
         if (FusionRules::RETIRED)
         {
-            return ESpellElement::None; // B-352 (D-141): the socket reads empty in play, so no element here either
+            return ESpellElement::None;  // D-141
         }
-        // OBSOLETE (B-352; delete in the D-124 sweep). Mirror the runtime GetElement gem-half logic on the flat authored
-        // fields, for design-time/preview parity. The gem half drives the element; an
-        // augmented fusion (two stones, no gem) is non-elemental (None). Check both halves.
+        // OBSOLETE (B-352; delete in the D-124 sweep).
         if (CrystalTypeHelpers::IsGemType(AttachedItem.FusionHalfAType))
         {
             return CrystalTypeHelpers::GetElement(AttachedItem.FusionHalfAType);
@@ -64,7 +61,6 @@ TArray<FString> UEquipmentDataBase::GetRestrictedCrystalTypes() const
     const bool bRestrictGems   = (AttachedItem.Kind == EAttachedItemKind::AugmentStone);
     if (!bRestrictStones && !bRestrictGems)
     {
-        // Kind None / Evolution — no crystal-sub-type dropdown to constrain.
         return Restricted;
     }
 
@@ -74,10 +70,6 @@ TArray<FString> UEquipmentDataBase::GetRestrictedCrystalTypes() const
         return Restricted;
     }
 
-    // Build the grey-out set from the CrystalTypeHelpers predicates so it can
-    // never drift from the gem/stone split. NumEnums() - 1 skips the implicit
-    // _MAX sentinel. GetNameStringByIndex returns the short value name
-    // ("Garnet"), which GetRestrictedEnumValues re-expands to the full name.
     for (int32 Index = 0; Index < Enum->NumEnums() - 1; ++Index)
     {
         const ECrystalType Type = static_cast<ECrystalType>(Enum->GetValueByIndex(Index));
@@ -102,8 +94,6 @@ TArray<FString> UEquipmentDataBase::GetRestrictedFusionHalfATypes() const
         return Restricted;
     }
 
-    // Half A is augment-stone only — grey every gem. Same loop shape as
-    // GetRestrictedCrystalTypes; NumEnums() - 1 skips the implicit _MAX sentinel.
     for (int32 Index = 0; Index < Enum->NumEnums() - 1; ++Index)
     {
         const ECrystalType Type = static_cast<ECrystalType>(Enum->GetValueByIndex(Index));
@@ -125,8 +115,6 @@ TArray<FString> UEquipmentDataBase::GetRestrictedFusionHalfBTypes() const
         return Restricted;
     }
 
-    // Keyed off the sibling kind selector (mirrors GetRestrictedCrystalTypes reading
-    // AttachedItem.Kind): crystal half -> grey stones, stone half -> grey gems.
     const bool bRestrictStones = AttachedItem.bFusionHalfBIsCrystal;
     const bool bRestrictGems   = !AttachedItem.bFusionHalfBIsCrystal;
     for (int32 Index = 0; Index < Enum->NumEnums() - 1; ++Index)
@@ -153,11 +141,6 @@ TArray<FString> UEquipmentDataBase::GetRestrictedFusionBonusStats() const
         return Restricted;
     }
 
-    // All twelve non-None sub-stats have a live GetAttachedStonePercent read-site,
-    // so a fusion BonusStat targeting any of them flows to its effect. Grey only None
-    // (the inert "no target" sentinel, also rejected by FFusionId validation).
-    // Allowlist discipline: add a new stat here only once its read-site is confirmed,
-    // so a future stat without one stays greyed rather than offered-but-inert.
     auto IsWired = [](ESubStat S)
     {
         return S == ESubStat::RawDamage || S == ESubStat::Defense ||
@@ -178,8 +161,7 @@ TArray<FString> UEquipmentDataBase::GetRestrictedFusionBonusStats() const
     return Restricted;
 }
 
-// OBSOLETE (B-335, D-127; delete in the D-124 sweep): the preview roll buttons
-// (RollSubstatPoints, RollPillarPoints, ClearAllBonuses, RollResistance).
+// OBSOLETE (B-335, D-127; delete in the D-124 sweep): the preview roll buttons (RollSubstatPoints, RollPillarPoints, ClearAllBonuses, RollResistance).
 void UEquipmentDataBase::RollSubstatPoints()
 {
     const int32 Budget = EquipmentBonusGen::GetSubstatBudget(Tier);
@@ -213,8 +195,6 @@ void UEquipmentDataBase::RollPillarPoints()
 
 void UEquipmentDataBase::ClearAllBonuses()
 {
-    // Clears the generator layer only — BaseStatBonus / BaseResistance (designer
-    // baselines) are intentionally preserved.
     Modify();
     GeneratedStatBonus = FEquipmentStatBonus();
     GeneratedResistance = FResistanceBonus();
@@ -224,8 +204,6 @@ void UEquipmentDataBase::ClearAllBonuses()
 
 void UEquipmentDataBase::RollResistance()
 {
-    // No point-gate (resistance has no pending-pool surface) — roll a full tier
-    // budget straight into the generator layer. BaseResistance is preserved.
     Modify();
     GeneratedResistance.RerollResistance(GetGeneratorTier());
 }
@@ -255,9 +233,9 @@ TArray<FSkillEffect> UEquipmentDataBase::GetConditionalEffects() const
 
 TArray<FGatheredEffect> UEquipmentDataBase::GetStartingEffectsGathered(const UCharacterData *Wearer, const UCharacterData *WornSkin) const
 {
-    // The item is the source of its effects (D-053): another item with the same definition adds its own.
+    // D-053
     const int32 ItemSourceKey = EffectIdentity::MakeSourceKey(GetUniqueID(), GetName());
-    // B-192: the bound bonus joins the item's own effects only on its owner (D-033).
+    // D-033
     TArray<TObjectPtr<UEffectDefinition>> Defs = ReferencedEffects;
     if (IsBoundBonusActive(Wearer, WornSkin))
     {
@@ -268,9 +246,9 @@ TArray<FGatheredEffect> UEquipmentDataBase::GetStartingEffectsGathered(const UCh
 
 TArray<FGatheredEffect> UEquipmentDataBase::GetConditionalEffectsGathered(const UCharacterData *Wearer, const UCharacterData *WornSkin) const
 {
-    // The item is the source of its effects (D-053): another item with the same definition adds its own.
+    // D-053
     const int32 ItemSourceKey = EffectIdentity::MakeSourceKey(GetUniqueID(), GetName());
-    // B-192: the bound bonus joins the item's own effects only on its owner (D-033).
+    // D-033
     TArray<TObjectPtr<UEffectDefinition>> Defs = ReferencedEffects;
     if (IsBoundBonusActive(Wearer, WornSkin))
     {
@@ -343,7 +321,7 @@ FEquipmentStatBonus UEquipmentDataBase::GetCombinedStatBonus() const
     Combined.BonusMindModifierPercent   = BaseStatBonus.BonusMindModifierPercent   + GeneratedStatBonus.BonusMindModifierPercent;
     Combined.BonusBodyModifierPercent   = BaseStatBonus.BonusBodyModifierPercent   + GeneratedStatBonus.BonusBodyModifierPercent;
     Combined.BonusSpiritModifierPercent = BaseStatBonus.BonusSpiritModifierPercent + GeneratedStatBonus.BonusSpiritModifierPercent;
-    Combined.Amp = BaseStatBonus.Amp; // B-382: Amp is authored only (never generated)
+    Combined.Amp = BaseStatBonus.Amp;
     Combined.Amp.Accumulate(GeneratedStatBonus.Amp);
     return Combined;
 }
@@ -365,7 +343,6 @@ EDataValidationResult UEquipmentDataBase::IsDataValid(FDataValidationContext &Co
         Context.AddWarning(FText::FromString(TEXT("Equipment must have a unique name")));
     }
 
-    // B-192: a bound bonus needs an owner, and a definition in both lists would apply twice.
     if (!BoundEffects.IsEmpty() && !BoundOwner)
     {
         Context.AddWarning(FText::FromString(TEXT("BoundEffects are set but BoundOwner is empty: nobody gets them")));
@@ -387,10 +364,6 @@ EDataValidationResult UEquipmentDataBase::IsDataValid(FDataValidationContext &Co
             DefaultSpells.Num(), MaxSpells)));
     }
 
-    // Crystal-sub-type / Kind consistency backstop. The editor dropdown only
-    // greys the wrong-kind values (GetRestrictedCrystalTypes), so this is the
-    // hard guarantee against a mis-authored CrystalType. Applies to both
-    // weapons and rings — both subclasses call Super::IsDataValid first.
     if (AttachedItem.Kind == EAttachedItemKind::Crystal
         && !CrystalTypeHelpers::IsGemType(AttachedItem.CrystalType))
     {
@@ -407,7 +380,7 @@ EDataValidationResult UEquipmentDataBase::IsDataValid(FDataValidationContext &Co
         Result = EDataValidationResult::Invalid;
     }
 
-    // D-231 point 5 (B-540): the accepted type names a gem, and an authored crystal is of that type.
+    // D-231
     if (AcceptedCrystalType != ECrystalType::None && !CrystalTypeHelpers::IsGemType(AcceptedCrystalType))
     {
         Context.AddError(FText::FromString(TEXT("AcceptedCrystalType must be a gem (Garnet..Quartz) or None")));
@@ -419,12 +392,9 @@ EDataValidationResult UEquipmentDataBase::IsDataValid(FDataValidationContext &Co
         Result = EDataValidationResult::Invalid;
     }
 
-    // Fusion well-formedness (shared by weapon + ring). The half/pair rules aren't
-    // editor-enforced (plain FCrystalId halves), so this is the hard guarantee. The
-    // placement rule (augmented = weapon-only) is enforced in URingData::IsDataValid.
     if (AttachedItem.Kind == EAttachedItemKind::Fusion)
     {
-        // B-352 (D-141): fusions retire; an authored fusion leaves the socket empty in play.
+        // D-141
         Context.AddError(FText::FromString(TEXT(
             "Fusions are retired (D-141): this attachment is ignored in play. Pick a crystal, an evolution or a stone")));
         Result = EDataValidationResult::Invalid;
@@ -436,9 +406,6 @@ EDataValidationResult UEquipmentDataBase::IsDataValid(FDataValidationContext &Co
                 "(no crystal+crystal)")));
             Result = EDataValidationResult::Invalid;
         }
-        // Half B kind/type consistency backstop (mirrors the CrystalType/Kind backstop
-        // above). The dropdown greys the wrong category, but flipping bFusionHalfBIsCrystal
-        // after picking a Type can desync the two — this is the hard guarantee.
         if ((AttachedItem.bFusionHalfBIsCrystal && CrystalTypeHelpers::IsAugmentStoneType(AttachedItem.FusionHalfBType))
             || (!AttachedItem.bFusionHalfBIsCrystal && CrystalTypeHelpers::IsGemType(AttachedItem.FusionHalfBType)))
         {
@@ -455,7 +422,7 @@ EDataValidationResult UEquipmentDataBase::IsDataValid(FDataValidationContext &Co
         }
     }
 
-    // B-170g (Q-170h, Q-170g2): Turn Speed is retired with action pips; a warning while the speed timeline still reads it.
+    // Q-170h
     if (BaseStatBonus.BonusTurnSpeed != 0)
     {
         Context.AddWarning(FText::FromString(FString::Printf(

@@ -1,7 +1,4 @@
-// AdapterTierSpec.cpp
-// B-519 (D-224, AssetOverhaulPlan §4 and §4.1): a piece's built tier is its own tier and its socket's averaged, a
-// half rounded down; an empty socket keeps the piece's own. A ring's spells' channel reads it; its stat lines don't, and
-// its spell slots come from the socket's tier (D-226 (3)). A weapon's elemental side reads it; its physical side stays on the weapon's own tier.
+// D-224, D-226
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -139,4 +136,4 @@ void FAdapterTierSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

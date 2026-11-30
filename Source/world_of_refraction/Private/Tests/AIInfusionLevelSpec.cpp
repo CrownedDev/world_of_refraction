@@ -1,7 +1,3 @@
-// AIInfusionLevelSpec.cpp
-// B-241 (DRY audit A4): one infusion-level decision for spells and abilities. With the same damage estimates a
-// spell and an ability pick the same level; a combatant with Max EP 0 reads as no energy instead of dividing
-// by zero.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -14,7 +10,6 @@
 
 namespace
 {
-	/** Far above any test HP: a hit that size kills. */
 	constexpr int32 INFUSION_TEST_KILLING_DAMAGE = 100000;
 	constexpr int32 INFUSION_TEST_WEAK_DAMAGE = 1;
 }
@@ -43,7 +38,7 @@ void FAIInfusionLevelSpec::Define()
 		Target = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		if (!TestNotNull(TEXT("AI"), AI) || !TestNotNull(TEXT("Attacker"), Attacker) || !TestNotNull(TEXT("Target"), Target))
 		{
-			AI = nullptr; // each case returns early
+			AI = nullptr;
 		}
 	});
 
@@ -65,7 +60,6 @@ void FAIInfusionLevelSpec::Define()
 		TestEqual(TEXT("nothing kills: same"), Decide(Spell, INFUSION_TEST_WEAK_DAMAGE, INFUSION_TEST_WEAK_DAMAGE),
 				  Decide(Ability, INFUSION_TEST_WEAK_DAMAGE, INFUSION_TEST_WEAK_DAMAGE));
 		TestEqual(TEXT("L0 kills: no infusion"), Decide(Spell, INFUSION_TEST_KILLING_DAMAGE, INFUSION_TEST_KILLING_DAMAGE), 0);
-		// No combat set: Medium difficulty, and a fresh attacker has full EP.
 		TestEqual(TEXT("only L2 kills: level 2"), Decide(Spell, INFUSION_TEST_WEAK_DAMAGE, INFUSION_TEST_KILLING_DAMAGE), 2);
 	});
 

@@ -1,9 +1,3 @@
-// ResistanceProfileData.h
-// B-216 (B-095 folded in): the class / innate-element resistance table as a data asset, editable in
-// the Details panel. A new asset starts with the C++ table's values (ClassInnateResistanceTable.h),
-// so creating it changes no number; the C++ table stays the fallback while no asset exists.
-// The game reads the one asset at RESISTANCE_PROFILE_ASSET_PATH.
-// Debug: the Details-panel buttons below; wor.Resistance.Compare.
 
 #pragma once
 
@@ -75,13 +69,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Resistance")
 	TMap<ESpellElement, FResistanceProfileRow> CasterByInnateElement;
 
-	/** Same precedence as ClassInnateResistanceTable::ResolveRow: BD > Generic > Resonator > Caster. */
 	ClassInnateResistanceTable::FResistanceRow ResolveRow(ECharacterClass Class, ESpellElement InnateElement, bool bIsBrokenDarkness) const;
 
-	/** The asset at RESISTANCE_PROFILE_ASSET_PATH, or null while none exists (callers use the C++ table). */
 	static const UResistanceProfileData *GetActive();
 
-	/** Every profile, one line each (percent). */
 	FString GetResistanceProfileString() const;
 
 	UFUNCTION(CallInEditor, Category = "Debug")

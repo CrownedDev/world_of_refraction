@@ -1,9 +1,4 @@
-// EffectText.h
-// Item and skill descriptions generated from the effect data (D-031, B-045): the deckbuilder's
-// card-text tree (wor-deckbuilder docs/reference/07-text-grammar.md, "The card-text tree").
-// Level 0 is the trigger heading, each deeper level a condition that must hold, and the leaves
-// are the effects. Pure: no game state is read, so the same data always gives the same text.
-// Live lighting (which conditions hold now) is a separate pass over the built lines.
+// D-031
 
 #pragma once
 
@@ -77,28 +72,18 @@ struct WORLD_OF_REFRACTION_API FEffectTextLine
 
 namespace EffectText
 {
-    /** The tree, headings in the order first met; rows with the same words share a node. */
     WORLD_OF_REFRACTION_API TArray<FEffectTextLine> BuildTree(const TArray<FSkillEffect> &Effects, EEffectTextSource Source);
 
-    /** Short form: one line per heading, "Trigger: effect, effect", with "*" after the trigger
-     *  when anything under it has a condition ("On Hit*: Heal 3, gain 1 Energy"). */
     WORLD_OF_REFRACTION_API TArray<FText> BuildShortForm(const TArray<FSkillEffect> &Effects, EEffectTextSource Source);
 
-    /** The tree as one text block: two spaces per level, effects as "• " bullets. */
     WORLD_OF_REFRACTION_API FText ToMultilineText(const TArray<FEffectTextLine> &Lines);
 
-    /** One payload as its imperative body, lowercase-initial ("heal an Ally for 5"). */
     WORLD_OF_REFRACTION_API FText DescribePayload(const FSkillEffectPayload &Payload);
 
-    /** The trigger heading of one effect ("On Hit", "When a Team Member takes damage"), or the
-     *  source's untriggered heading ("Passive" / "Activate"). */
     WORLD_OF_REFRACTION_API FText DescribeHeading(const FSkillEffect &Effect, EEffectTextSource Source);
 
-    /** Sets Light on every condition line: Held when its condition holds now (IsHeld), else NotHeld. */
     WORLD_OF_REFRACTION_API void LightTree(TArray<FEffectTextLine> &Lines, const TArray<FSkillEffect> &Effects,
                                            TFunctionRef<bool(const FSkillCondition &)> IsHeld);
 
-    /** True for the triggers that name a moment (On Hit, At the start of your turn) rather
-     *  than a state (HP below a threshold) or nothing (Always, None). */
     WORLD_OF_REFRACTION_API bool IsEventTrigger(ESkillTrigger Trigger);
 }

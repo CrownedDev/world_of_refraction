@@ -1,4 +1,3 @@
-// CombatTuningDebug.cpp
 
 #include "Debug/Combat/CombatTuningDebug.h"
 #include "Combat/Tuning/CombatTuningData.h"
@@ -10,7 +9,7 @@ namespace
 {
 	constexpr float TUNING_DEBUG_SCREEN_SECONDS = 8.0f;
 
-	// B-349 (D-139): the one print; the old wor.PrintCombatTuning duplicate is gone.
+	// D-139
 	FAutoConsoleCommand GTuningPrintCmd(
 		TEXT("wor.Tuning.Print"),
 		TEXT("DEBUG: print the live combat tuning values and the combat numbers baseline (B-224)."),

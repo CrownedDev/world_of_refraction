@@ -1,6 +1,3 @@
-// HiddenCounterSpec.cpp
-// B-379 (MemoryCatalogue §3.9): hidden counters total per character and for all; a CounterReached condition opens
-// at its milestone (for a character or for all); counts round-trip through their save struct.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -88,4 +85,4 @@ void FHiddenCounterSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

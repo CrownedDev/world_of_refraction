@@ -1,7 +1,4 @@
-// FLoadoutSlot.h
-// D-110 unified loadout, step 2 (B-302): one loadout slot holding a weapon or an adapter, replacing
-// FWeaponLoadoutEntry + FRingLoadoutEntry. For now FCombatLoadout::Slots is a mirror built from the old fields
-// (FCombatLoadout::BuildSlotsFromOldFields); B-303 onward moved the rules onto it, B-309d the writers.
+// D-110
 
 #pragma once
 
@@ -25,22 +22,19 @@ struct WORLD_OF_REFRACTION_API FLoadoutSlot
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	FGuid GearID;
 
-	/** D-221 (B-505): the second piece of a same-type pair (D-209 weapon sets); invalid for a piece alone. Replaces the
-	 *  old fields' off hands once the readers move (stage 2). */
+	/** The second piece of a same-type pair (D-209 weapon sets); invalid for a piece alone. Replaces the old fields' off hands once the readers move (stage 2). (D-221) */
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	FGuid OffHandID;
 
-	/** A DERIVED cache of the owned item GearID names (today copied from the old loadout entry). Never the source:
-	 *  readers that need the item's live state (wear, tier, attachment) look the GUID up in the owned store. */
+	/** A DERIVED cache of the owned item GearID names (today copied from the old loadout entry). */
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	FGearInstance Gear;
 
-	/** D-224 (B-517): the weapon entry's skill picks, slot by slot (null = an empty slot). The picks live here, on what
-	 *  is worn, so a preset carries them and the piece doesn't: giving the piece away leaves them behind. */
+	/** The weapon entry's skill picks, slot by slot (null = an empty slot). (D-224) */
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	TArray<TObjectPtr<UAbilityData>> AssignedAbilities;
 
-	/** D-224 (B-517): the entry's spell picks, slot by slot, for a weapon's or an adapter's crystal. */
+	/** The entry's spell picks, slot by slot, for a weapon's or an adapter's crystal. (D-224) */
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	TArray<TObjectPtr<USpellData>> SpellOverrides;
 
@@ -48,12 +42,11 @@ struct WORLD_OF_REFRACTION_API FLoadoutSlot
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	TObjectPtr<USkillDataBase> OverrideAttack = nullptr;
 
-	/** B-309d: the WornGearLayout place (WornGear.h: the primary, the secondary, then the adapter loadout by index), so
-	 *  the old fields can be rebuilt from the slots (FCombatLoadout::RebuildLegacyFromSlots). INDEX_NONE: not placed. */
+	/** The WornGearLayout place (WornGear.h: the primary, the secondary, then the adapter loadout by index), so the old fields can be rebuilt from the slots (FCombatLoadout::RebuildLegacyFromSlots). */
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	int32 Place = INDEX_NONE;
 
-	/** B-309d: a DERIVED cache of the off hand OffHandID names, as Gear is of GearID. */
+	/** A DERIVED cache of the off hand OffHandID names, as Gear is of GearID. */
 	UPROPERTY(BlueprintReadOnly, Category = "Slot")
 	FGearInstance OffHand;
 
@@ -96,7 +89,7 @@ struct WORLD_OF_REFRACTION_API FLoadoutSlot
 		return Slot;
 	}
 
-	/** B-309d: FromWeaponLoadoutEntry's way back; the picks come from this entry (D-224), not the cached piece. */
+	// D-224
 	FWeaponLoadoutEntry ToWeaponLoadoutEntry() const
 	{
 		FWeaponLoadoutEntry Entry;
@@ -113,7 +106,6 @@ struct WORLD_OF_REFRACTION_API FLoadoutSlot
 		return Entry;
 	}
 
-	/** B-309d: FromRingLoadoutEntry's way back. */
 	FRingLoadoutEntry ToRingLoadoutEntry() const
 	{
 		FRingLoadoutEntry Entry;

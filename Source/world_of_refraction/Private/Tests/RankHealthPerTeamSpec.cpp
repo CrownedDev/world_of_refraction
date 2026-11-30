@@ -1,7 +1,4 @@
-// RankHealthPerTeamSpec.cpp
-// B-224b (Q-224c, Q-224d): the rank's HP is each team's own. A caught fight of a Boss team and a Normal team fields
-// the boss's strongest at boss HP (x8) and the normal team's at x1; a mini-boss form alone is a mini-boss, its teammates keep
-// their team's rank; an enemy's tier power (its Combat Tier, B-325; here the EnemyTier fallback, no loadout) multiplies its HP, F changing nothing.
+// Q-224c, Q-224d
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,9 +16,8 @@ namespace
 	constexpr int32 RANK_HP_BOSS_TEAM = 0;
 	constexpr int32 RANK_HP_NORMAL_TEAM = 1;
 	constexpr int32 RANK_HP_NORMAL_TEAM_SIZE = 2;
-	constexpr float RANK_HP_BOSS = 8.0f; // B-293d (Q-293d)
+	constexpr float RANK_HP_BOSS = 8.0f;  // Q-293d
 	constexpr float RANK_HP_TIER_C = 2.2f;
-	/** MaxHP is rounded once after the multiply. */
 	constexpr float RANK_HP_ROUNDING = 1.0f;
 	constexpr float NO_STRENGTH_CHANGE = 1.0f;
 }
@@ -105,7 +101,6 @@ void FRankHealthPerTeamSpec::Define()
 		UTrialRunSubsystem *TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>();
 		if (!TestNotNull(TEXT("trial run"), TrialRun)) return;
 		TrialRun->SetPendingEnemyRanks({EEncounterRank::Boss});
-		// No pending roster (no EnterEncounter): the list doesn't match it, so every index reads the fight's rank.
 		TestTrue(TEXT("a mismatched list is ignored"), TrialRun->GetPendingEnemyRank(0) == TrialRun->GetPendingRank());
 		TrialRun->SetPendingEnemyRanks({});
 		TestTrue(TEXT("no list: the fight's rank"), TrialRun->GetPendingEnemyRank(0) == TrialRun->GetPendingRank());
@@ -126,4 +121,4 @@ void FRankHealthPerTeamSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

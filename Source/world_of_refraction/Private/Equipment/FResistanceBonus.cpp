@@ -1,7 +1,3 @@
-// FResistanceBonus.cpp
-// Gear resistance roll — a flat 10-slot (B-358: nine elements + one Physical) zero-sum broken-stick over the shared
-// ZeroSumRoll core (the same algorithm the substat roll uses, minus the pillar
-// split). Own per-tier budget; results written as percent-point floats.
 
 #include "Equipment/FResistanceBonus.h"
 #include "Combat/CombatConstants.h"
@@ -11,12 +7,9 @@
 
 namespace
 {
-	// 10 categories: Fire Water Earth Wind Light Darkness Lightning Void Reality | Physical (B-358, D-148: the
-	// Slash / Pierce / Impact fields hold one Physical value, ResistanceColumns::Set). Ice, the last column, is never
-	// rolled (B-064c, Q-064c).
+	// D-148, Q-064c
 	constexpr int32 RESISTANCE_SLOT_COUNT = ResistanceColumns::ROLLED_COLUMN_COUNT;
 
-	/** Zeroes the rolled columns; an authored Ice line (never rolled) stays. */
 	void WipeResistance(FResistanceBonus &B)
 	{
 		for (int32 Slot = 0; Slot < RESISTANCE_SLOT_COUNT; ++Slot)
@@ -25,8 +18,6 @@ namespace
 		}
 	}
 
-	/** Apply an integer percent-point delta to category Slot (0..RESISTANCE_SLOT_COUNT-1), written as a
-	 *  float and clamped to RESISTANCE_BONUS_MIN/MAX. Slot order mirrors the struct. */
 	void ApplyResistanceDelta(FResistanceBonus &B, int32 Slot, int32 Delta)
 	{
 		if (Delta == 0)
@@ -91,6 +82,6 @@ int32 FResistanceBonus::RerollResistance(int32 Budget)
 void FResistanceBonus::Accumulate(const FResistanceBonus &Other)
 {
 	ResistanceColumns::Add(*this, Other);
-	PhysicalDamage += Other.PhysicalDamage; // B-389: the damage scope lines sum like the columns
+	PhysicalDamage += Other.PhysicalDamage;
 	SpellDamage += Other.SpellDamage;
 }

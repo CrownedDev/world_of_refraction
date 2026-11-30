@@ -1,4 +1,3 @@
-// PartyControlWidget.cpp
 
 #include "UI/Party/PartyControlWidget.h"
 
@@ -68,7 +67,6 @@ namespace PartyControlBuild
 		return GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	}
 
-	/** The armoury piece after Current; after the last one comes none (an invalid ID), then the first. */
 	template <typename EntryType>
 	FGuid NextArmouryPiece(const TArray<EntryType> &Armoury, const FGuid &Current)
 	{
@@ -143,15 +141,13 @@ TSharedRef<SWidget> UPartyControlWidget::RebuildWidget()
 			RunRingTexts.Add(PartyControlBuild::AddButton(WidgetTree, Box, RingButton));
 			RunRingButtons.Add(RingButton);
 		}
-		// The leader (LEADER_SLOT) is never a run-only member, so its slot has no handlers.
 		static_assert(PartyConstants::LEADER_SLOT == 0, "Run gear handlers assume the leader is slot 0");
 		RunWeaponButtons[1]->OnClicked.AddDynamic(this, &UPartyControlWidget::HandleSlot1RunWeaponClicked);
 		RunWeaponButtons[2]->OnClicked.AddDynamic(this, &UPartyControlWidget::HandleSlot2RunWeaponClicked);
 		RunRingButtons[1]->OnClicked.AddDynamic(this, &UPartyControlWidget::HandleSlot1RunRingClicked);
 		RunRingButtons[2]->OnClicked.AddDynamic(this, &UPartyControlWidget::HandleSlot2RunRingClicked);
 
-		// OBSOLETE (B-346): no "When your fighters fall" row; an AI seat plays on and nothing is handed
-		// over (Q-21-audit, PA-12). FallSettingText stays null; HandleFallSettingClicked is unbound.
+		// OBSOLETE (B-346): no "When your fighters fall" row; an AI seat plays on and nothing is handed over (Q-21-audit, PA-12).
 
 		UButton *ReviveButton = nullptr;
 		PartyControlBuild::AddButton(WidgetTree, Box, ReviveButton)->SetText(LOCTEXT("ReviveFallen", "Rest: revive the fallen"));
@@ -160,7 +156,7 @@ TSharedRef<SWidget> UPartyControlWidget::RebuildWidget()
 		UButton *RepairButton = nullptr;
 		RepairGearText = PartyControlBuild::AddButton(WidgetTree, Box, RepairButton);
 		RepairButton->OnClicked.AddDynamic(this, &UPartyControlWidget::HandleRepairGearClicked);
-		RepairGearButton = RepairButton; // B-427: greyed out for a co-op guest
+		RepairGearButton = RepairButton;
 
 		GearClashText = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("GearClashes"));
 		FSlateFontInfo ClashFont = GearClashText->GetFont();
@@ -216,7 +212,7 @@ void UPartyControlWidget::Refresh()
 			continue;
 		}
 		const FText Name = Member->CharacterData ? FText::FromString(Member->CharacterData->Name) : LOCTEXT("NoData", "<no data>");
-		// B-346 (Q-21-audit): the row reads the AI seat; a click toggles it (refused while a fight runs).
+		// Q-21
 		const FText Control = SlotIndex == PartyConstants::LEADER_SLOT ? LOCTEXT("Leader", "You (leader)")
 							  : Member->bAISeat                 ? LOCTEXT("AISeat", "AI seat")
 																: LOCTEXT("Player", "You");
@@ -270,7 +266,6 @@ void UPartyControlWidget::Refresh()
 
 	if (RepairGearText)
 	{
-		// B-427: a guest's wallet is the host's mirror, so its repair would be refused; grey it out and say why.
 		// TODO: a repair RPC so guests can pay (with the co-op screens).
 		const AWoRPlayerState *Payer = GetOwningPlayerState<AWoRPlayerState>();
 		const UCurrencyComponent *Wallet = Payer ? Payer->GetWallet() : nullptr;
@@ -350,7 +345,6 @@ void UPartyControlWidget::ToggleSlot(int32 SlotIndex)
 {
 	if (UPartySessionSubsystem *PartySession = PartyControlBuild::PartySessionOf(this))
 	{
-		// B-346: refused (false) while a fight runs; the subsystem logs why, so the row simply doesn't change.
 		if (!PartySession->SetMemberAISeat(SlotIndex, !PartySession->IsMemberAISeat(SlotIndex)))
 		{
 			UE_LOG(LogWoR, Display, TEXT("[PartyControl] Slot %d's seat unchanged (seats are fixed while a fight runs)"), SlotIndex);
@@ -365,7 +359,6 @@ void UPartyControlWidget::CycleFormation(int32 SlotIndex)
 	{
 		return;
 	}
-	// Unplaced starts the cycle at Back/0; a placed member steps to the next cell.
 	ECombatRow Row = ECombatRow::Back;
 	int32 Column = 0;
 	int32 CellIndex = 0;
@@ -387,11 +380,10 @@ void UPartyControlWidget::CycleRunGear(int32 SlotIndex, bool bWeapon)
 	{
 		return;
 	}
-	// A piece another member wears is offered too; the one-wearer rule (B-091) settles it at the next spawn.
 	const FPartyMember &Member = Party->Members[SlotIndex];
 	const FGuid Weapon = bWeapon ? PartyControlBuild::NextArmouryPiece(Pool->GetOwnedWeapons(), Member.RunWeapon) : Member.RunWeapon;
 	const FGuid Ring = bWeapon ? Member.RunRing : PartyControlBuild::NextArmouryPiece(Pool->GetOwnedRings(), Member.RunRing);
-	PartySession->SetRunMemberGear(SlotIndex, Weapon, Ring); // OnPartyChanged refreshes this screen
+	PartySession->SetRunMemberGear(SlotIndex, Weapon, Ring);
 }
 
 void UPartyControlWidget::HandleSlot1RunWeaponClicked() { CycleRunGear(1, true); }
@@ -422,7 +414,7 @@ void UPartyControlWidget::HandleReviveFallenClicked()
 {
 	if (UPartySessionSubsystem *PartySession = PartyControlBuild::PartySessionOf(this))
 	{
-		PartySession->ReviveFallenMembers(); // OnPartyChanged refreshes this screen
+		PartySession->ReviveFallenMembers();
 	}
 }
 
@@ -437,7 +429,7 @@ void UPartyControlWidget::HandleRepairGearClicked()
 	{
 		UE_LOG(LogWoR, Display, TEXT("[PartyControl] Repair: nothing repaired (nothing worn, or not enough money)"));
 	}
-	Refresh(); // a repair changes no party membership, so OnPartyChanged doesn't fire
+	Refresh();
 }
 
 void UPartyControlWidget::HandleFieldSkillClicked()

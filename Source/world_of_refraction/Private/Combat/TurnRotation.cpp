@@ -1,6 +1,3 @@
-// TurnRotation.cpp
-// B-170b: the fixed turn rotation (see TurnRotation.h). Log-free: the belt preview replays it 16 times
-// per rebuild; UTurnManager logs the live turn.
 
 #include "Combat/TurnRotation.h"
 #include "Combat/TurnManager.h"
@@ -43,8 +40,6 @@ namespace
 		return Living;
 	}
 
-	/** The living member of Team in the next slot after AfterSlot (wrapping to the lowest slot), never
-	 *  ExcludeIndex. INDEX_NONE when the side has nobody else living. */
 	int32 NextTurnRotationLivingAfter(const TArray<FCombatantTurnDebt> &State, int32 Team, int32 AfterSlot, int32 ExcludeIndex)
 	{
 		int32 NextAfter = INDEX_NONE;
@@ -96,7 +91,6 @@ void FTurnRotation::BuildRound(TArray<FCombatantTurnDebt> &State)
 	RoundOrder.Reset();
 	++RoundsBuilt;
 
-	// First strike: the striking side's opening round, each living member once.
 	if (bOpeningRoundNext)
 	{
 		bOpeningRoundNext = false;
@@ -113,14 +107,11 @@ void FTurnRotation::BuildRound(TArray<FCombatantTurnDebt> &State)
 		}
 	}
 
-	// The opening round (if any) is over: the waiting side joins the rotation.
 	for (FCombatantTurnDebt &Combatant : State)
 	{
 		Combatant.bWaitsForOpening = false;
 	}
 
-	// Sides alternate, the lead side first. The larger side's count sets the seats per side; the smaller
-	// side fills its extra seats by carrying on its own rotation (deckbuilder items 53-55).
 	const int32 OtherTeam = TurnRotationOtherSide(LeadTeam);
 	const int32 SeatsPerSide = FMath::Max(CountTurnRotationLiving(State, LeadTeam), CountTurnRotationLiving(State, OtherTeam));
 	TArray<int32> SeatedThisRound;
@@ -131,7 +122,7 @@ void FTurnRotation::BuildRound(TArray<FCombatantTurnDebt> &State)
 			const int32 Index = DrawNext(State, Team);
 			if (Index == INDEX_NONE)
 			{
-				continue; // this side has nobody living
+				continue;
 			}
 			FTurnRotationSeat Entry;
 			Entry.CombatantIndex = Index;
@@ -151,7 +142,7 @@ int32 FTurnRotation::PickNext(TArray<FCombatantTurnDebt> &State, bool *bOutRound
 			BuildRound(State);
 			if (RoundOrder.Num() == 0)
 			{
-				return INDEX_NONE; // nobody living on either side
+				return INDEX_NONE;
 			}
 			if (bOutRoundAdded)
 			{
@@ -165,7 +156,6 @@ int32 FTurnRotation::PickNext(TArray<FCombatantTurnDebt> &State, bool *bOutRound
 		int32 Index = Seat.CombatantIndex;
 		if (!IsTurnRotationCombatantLiving(State, Index))
 		{
-			// A holder that fell without OnCombatantDied (e.g. its actor was destroyed): the same rule.
 			if (!Seat.bEmptySeat || !State.IsValidIndex(Index))
 			{
 				continue;
@@ -177,7 +167,7 @@ int32 FTurnRotation::PickNext(TArray<FCombatantTurnDebt> &State, bool *bOutRound
 			}
 		}
 
-		// A skip removes the holder's next turn (ET-13): the seat is used up without happening.
+		// ET-13
 		if (State[Index].TurnsToSkip > 0)
 		{
 			State[Index].TurnsToSkip--;
@@ -202,8 +192,6 @@ void FTurnRotation::OnCombatantDied(const TArray<FCombatantTurnDebt> &State, int
 		{
 			continue;
 		}
-		// Own turn: purged (a revive re-enters from the next round). Empty seat: the next living teammate
-		// takes it, in the same place (deckbuilder item 56).
 		const int32 Heir = Seat.bEmptySeat
 							   ? NextTurnRotationLivingAfter(State, Fallen.TeamIndex, Fallen.PositionInTeam, CombatantIndex)
 							   : INDEX_NONE;
