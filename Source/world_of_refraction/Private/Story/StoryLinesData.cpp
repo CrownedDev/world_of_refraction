@@ -37,8 +37,7 @@ void UStoryLinesData::PrintStory() const
 
 TArray<UStoryLinesData *> StoryUnlocks::GatherStoryData()
 {
-	// B-278: nothing references these assets; the Asset Manager's StoryLinesData rule (DefaultGame.ini, AlwaysCook)
-	// cooks them. TODO: a large story would want async loading instead of this sync load.
+	// TODO: a large story would want async loading instead of this sync load.
 	const IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	TArray<FAssetData> Assets;
 	Registry.GetAssetsByClass(UStoryLinesData::StaticClass()->GetClassPathName(), Assets, /*bSearchSubClasses=*/true);
@@ -69,7 +68,6 @@ bool StoryUnlocks::AreUnlocked(const TArray<FName> &RequiredMemories, const UMem
 
 const FVLine *StoryUnlocks::FindNextVLine(const TArray<UStoryLinesData *> &Story, const UMemoryJournalSubsystem &Journal)
 {
-	// Pointers into the assets: iterate their arrays directly, never a copy.
 	for (const UStoryLinesData *Data : Story)
 	{
 		if (!Data)
