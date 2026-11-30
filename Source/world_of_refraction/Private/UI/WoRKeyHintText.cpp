@@ -1,4 +1,3 @@
-// WoRKeyHintText.cpp
 
 #include "UI/WoRKeyHintText.h"
 
@@ -22,8 +21,7 @@
 
 namespace WoRKeyHintsTable
 {
-	/** One key name: what it reads on each device, how its gamepad cap is drawn (B-483), and the key a click on it
-	 *  sends to the screen (invalid: a click does nothing). TODO: glyphs per pad brand with the CommonUI input data. */
+	// TODO: glyphs per pad brand with the CommonUI input data.
 	struct FKeyName
 	{
 		const TCHAR *Name;
@@ -35,8 +33,6 @@ namespace WoRKeyHintsTable
 
 	TArray<FKeyName> BuildTable()
 	{
-		// InputMap.md, Menus. The gamepad side uses the Xbox letters the footers always used. A click sends the
-		// keyboard key (a click is a mouse input, so the keyboard's keys are the ones shown when it lands).
 		return {
 			{TEXT("Confirm"), LOCTEXT("ConfirmPad", "A"), LOCTEXT("ConfirmKey", "Enter"), EWoRKeyCapStyle::FaceA, EKeys::Enter},
 			{TEXT("Back"), LOCTEXT("BackPad", "B"), LOCTEXT("BackKey", "Backspace"), EWoRKeyCapStyle::FaceB, EKeys::BackSpace},
@@ -49,24 +45,20 @@ namespace WoRKeyHintsTable
 			{TEXT("SubTabPrev"), LOCTEXT("SubTabPrevPad", "LT"), LOCTEXT("SubTabPrevKey", "Z"), EWoRKeyCapStyle::Framed, EKeys::Z},
 			{TEXT("SubTabNext"), LOCTEXT("SubTabNextPad", "RT"), LOCTEXT("SubTabNextKey", "C"), EWoRKeyCapStyle::Framed, EKeys::C},
 			{TEXT("SetActive"), LOCTEXT("SetActivePad", "L3"), LOCTEXT("SetActiveKey", "6"), EWoRKeyCapStyle::Framed, EKeys::Six},
-			{TEXT("Skills"), LOCTEXT("SkillsPad", "R3"), LOCTEXT("SkillsKey", "K"), EWoRKeyCapStyle::Framed, EKeys::K}, // B-610: the loadout's Equipment tab
+			{TEXT("Skills"), LOCTEXT("SkillsPad", "R3"), LOCTEXT("SkillsKey", "K"), EWoRKeyCapStyle::Framed, EKeys::K},
 			{TEXT("Arrows"), LOCTEXT("ArrowsPad", "D-pad"), LOCTEXT("ArrowsKey", "Arrows"), EWoRKeyCapStyle::Framed, EKeys::Invalid},
 			{TEXT("Interact"), LOCTEXT("InteractPad", "X"), LOCTEXT("InteractKey", "E"), EWoRKeyCapStyle::FaceX, EKeys::Invalid},
 			{TEXT("ViewButton"), LOCTEXT("ViewButtonPad", "View"), LOCTEXT("ViewButtonKey", "Tab"), EWoRKeyCapStyle::Framed, EKeys::Invalid},
-			{TEXT("Help"), LOCTEXT("HelpPad", "View"), LOCTEXT("HelpKey", "H"), EWoRKeyCapStyle::Framed, EKeys::H}, // B-543
-			{TEXT("Details"), LOCTEXT("DetailsPad", "R3"), LOCTEXT("DetailsKey", "V"), EWoRKeyCapStyle::Framed, EKeys::V}, // B-586: the fight's Intel
+			{TEXT("Help"), LOCTEXT("HelpPad", "View"), LOCTEXT("HelpKey", "H"), EWoRKeyCapStyle::Framed, EKeys::H},
+			{TEXT("Details"), LOCTEXT("DetailsPad", "R3"), LOCTEXT("DetailsKey", "V"), EWoRKeyCapStyle::Framed, EKeys::V},
 		};
 	}
 }
 
 namespace WoRKeyCaps
 {
-	// B-483: how a footer's pattern is laid out, and the look of a cap (Slate units at 1080p).
-	/** Hints stand this many spaces (or more) apart in a pattern. */
 	constexpr int32 HINT_GAP_SPACES = 4;
-	/** A hint's keys and its label stand this far apart. */
 	const TCHAR *const KEY_LABEL_GAP = TEXT("  ");
-	/** Keys of one hint are joined by this ("Up / Down"). */
 	const TCHAR *const KEY_JOIN = TEXT(" / ");
 
 	constexpr float HINT_GAP = 36.0f;
@@ -78,11 +70,9 @@ namespace WoRKeyCaps
 	constexpr float CAP_OUTLINE = 1.0f;
 	constexpr float FACE_SIZE = 30.0f;
 	constexpr float FACE_OUTLINE = 2.0f;
-	/** B-483b: the footer's thin bar around its hints. */
 	constexpr float BAR_PADDING_X = 24.0f;
 	constexpr float BAR_PADDING_Y = 9.0f;
 
-	// The mockups' face-button colours (screen_mockups/_kit).
 	const FLinearColor FaceAColor = FLinearColor::FromSRGBColor(FColor(108, 203, 95));
 	const FLinearColor FaceBColor = FLinearColor::FromSRGBColor(FColor(235, 87, 87));
 	const FLinearColor FaceXColor = FLinearColor::FromSRGBColor(FColor(91, 141, 239));
@@ -111,7 +101,6 @@ namespace WoRKeyCaps
 		}
 	}
 
-	/** The cap's frame: a rounded plate for a key, a coloured ring for a face button. The brushes live as long as the game. */
 	const FSlateBrush *CapBrush(EWoRKeyCapStyle Style)
 	{
 		static const FSlateRoundedBoxBrush Framed(WoRMenuStyle::PlateColor, CAP_CORNER, WoRMenuStyle::DimColor, CAP_OUTLINE);
@@ -135,7 +124,6 @@ namespace WoRKeyCaps
 		}
 	}
 
-	/** A pattern's parts: the text between runs of HINT_GAP_SPACES or more spaces. */
 	TArray<FString> SplitParts(const FString &Source)
 	{
 		TArray<FString> Parts;
@@ -172,7 +160,6 @@ namespace WoRKeyCaps
 		return Parts;
 	}
 
-	/** The key a plain direction word sends when clicked; invalid for any other word. */
 	FKey WordKey(const FString &Word)
 	{
 		static const TMap<FString, FKey> Words = {{TEXT("Up"), EKeys::Up}, {TEXT("Down"), EKeys::Down}, {TEXT("Left"), EKeys::Left}, {TEXT("Right"), EKeys::Right}};
@@ -180,7 +167,6 @@ namespace WoRKeyCaps
 		return Key ? *Key : EKeys::Invalid;
 	}
 
-	/** One key name as a cap; false when the table has no such name. */
 	bool AddNamedCap(const FString &Name, bool bGamepad, TArray<FWoRKeyCap> &OutCaps)
 	{
 		for (const WoRKeyHintsTable::FKeyName &Key : WoRKeyHintsTable::BuildTable())
@@ -197,8 +183,6 @@ namespace WoRKeyCaps
 		return false;
 	}
 
-	/** Keys ("{Confirm}", "Up / Down", "{Confirm} / Right", "{Tabs}") as caps. False when Keys isn't a list of key names
-	 *  (and, where bAllowWords, single words): the part is a sentence and stays text. */
 	bool ParseCaps(const FString &Keys, bool bGamepad, bool bAllowWords, TArray<FWoRKeyCap> &OutCaps)
 	{
 		TArray<FString> Tokens;
@@ -213,7 +197,6 @@ namespace WoRKeyCaps
 			if (Token.StartsWith(TEXT("{")) && Token.EndsWith(TEXT("}")))
 			{
 				const FString Name = Token.Mid(1, Token.Len() - 2);
-				// A pair draws as its two caps, each clickable on its own.
 				const bool bAdded = Name == TEXT("Tabs")	  ? AddNamedCap(TEXT("TabPrev"), bGamepad, OutCaps) && AddNamedCap(TEXT("TabNext"), bGamepad, OutCaps)
 									: Name == TEXT("SubTabs") ? AddNamedCap(TEXT("SubTabPrev"), bGamepad, OutCaps) && AddNamedCap(TEXT("SubTabNext"), bGamepad, OutCaps)
 															  : AddNamedCap(Name, bGamepad, OutCaps);
@@ -293,12 +276,10 @@ TArray<FWoRKeyHint> WoRKeyHints::ParseHints(const FText &Pattern, bool bGamepad,
 		FWoRKeyHint &Hint = Hints.AddDefaulted_GetRef();
 		const int32 Gap = Part.Find(KEY_LABEL_GAP);
 		const FString Keys = Gap == INDEX_NONE ? Part : Part.Left(Gap);
-		// A part with no label ("{SubTabPrev}", a tab row's key label) is caps only when it is all key names.
 		if (ParseCaps(Keys, bGamepad, /*bAllowWords=*/Gap != INDEX_NONE, Hint.Caps))
 		{
 			const FString Label = Gap == INDEX_NONE ? FString() : Part.Mid(Gap).TrimStart();
 			Hint.Label = Label.IsEmpty() ? FText::GetEmpty() : Format(FText::FromString(Label), bGamepad, Extra);
-			// A hold ("Hold: start over") can't be done by a click, which is one press: its caps click nothing.
 			if (Label.StartsWith(LOCTEXT("HoldLabelStart", "Hold").ToString()))
 			{
 				for (FWoRKeyCap &Cap : Hint.Caps)
@@ -309,7 +290,7 @@ TArray<FWoRKeyHint> WoRKeyHints::ParseHints(const FText &Pattern, bool bGamepad,
 		}
 		else
 		{
-			Hint.Caps.Reset(); // a sentence: plain text
+			Hint.Caps.Reset();
 			Hint.Label = Format(FText::FromString(Part), bGamepad, Extra);
 		}
 	}
@@ -333,7 +314,6 @@ FString WoRKeyHints::GetHintsString(const TArray<FWoRKeyHint> &Hints)
 
 FText WoRKeyHints::Literal(const FText &PlayerText)
 {
-	// FText::Format's escape character is the backtick: `{ shows a brace instead of opening a name.
 	FString Typed = PlayerText.ToString();
 	Typed.ReplaceInline(TEXT("`"), TEXT("``"));
 	Typed.ReplaceInline(TEXT("{"), TEXT("`{"));
@@ -366,8 +346,7 @@ TArray<FWoRKeyHint> UWoRKeyHintText::GetHints() const
 
 void UWoRKeyHintText::ShowHint()
 {
-	BindInput(); // the player may not have been known when the text was built
-	// The text is kept in caps mode too: it is what GetText and the specs read.
+	BindInput();
 	SetText(Pattern.IsEmpty() ? FText::GetEmpty() : WoRKeyHints::Format(Pattern, WoRKeyHints::IsGamepad(this), Extra));
 	if (bKeyCaps && CapsBox.IsValid())
 	{
@@ -384,7 +363,6 @@ TSharedRef<SWidget> UWoRKeyHintText::BuildCapsRow()
 	const FSlateColor LabelColor = GetColorAndOpacity();
 	const TWeakObjectPtr<UWoRKeyHintText> WeakThis(this);
 
-	// Content that sends Key to the screen when clicked; content as it is when the key does nothing.
 	const auto MakeClickable = [WeakThis](const TSharedRef<SWidget> &Content, const FKey &Key) -> TSharedRef<SWidget>
 	{
 		if (!Key.IsValid())
@@ -431,14 +409,12 @@ TSharedRef<SWidget> UWoRKeyHintText::BuildCapsRow()
 			HintBox->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(Hint.Caps.IsEmpty() ? 0.0f : CAP_LABEL_GAP, 0.0f, 0.0f, 0.0f))
 				[SNew(STextBlock).Text(Hint.Label).Font(LabelFont).ColorAndOpacity(LabelColor)];
 		}
-		// The whole hint is clickable too (its label does what its key does).
 		Row->AddSlot().AutoWidth().VAlign(VAlign_Center).Padding(FMargin(HintIndex > 0 ? HINT_GAP : 0.0f, 0.0f, 0.0f, 0.0f))[MakeClickable(HintBox, Hint.GetClickKey())];
 	}
 	if (!bBar || Hints.IsEmpty())
 	{
-		return Row; // a key label, or nothing to say: no bar
+		return Row;
 	}
-	// B-483b: a footer's hints in a thin bar that hugs them.
 	static const FSlateColorBrush BarBrush(WoRMenuStyle::PanelColor);
 	return SNew(SBorder).BorderImage(&BarBrush).Padding(FMargin(BAR_PADDING_X, BAR_PADDING_Y))[Row];
 }
@@ -449,7 +425,6 @@ void UWoRKeyHintText::ClickKey(FKey Key)
 	{
 		return;
 	}
-	// On the next frame, not inside the click: the key may close or rebuild the screen the click came from.
 	const TWeakObjectPtr<UWoRKeyHintText> WeakThis(this);
 	FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([WeakThis, Key](float)
 	{
@@ -458,7 +433,7 @@ void UWoRKeyHintText::ClickKey(FKey Key)
 		{
 			if (!Screen->HasAnyUserFocus() && !Screen->HasFocusedDescendants())
 			{
-				Screen->SetKeyboardFocus(); // the key goes to the screen the hint is on; a focused child keeps its focus
+				Screen->SetKeyboardFocus();
 			}
 			FSlateApplication &Slate = FSlateApplication::Get();
 			const FKeyEvent Press(Key, FModifierKeysState(), Slate.GetUserIndexForKeyboard(), /*bIsRepeat=*/false, 0, 0);
@@ -466,7 +441,7 @@ void UWoRKeyHintText::ClickKey(FKey Key)
 			Slate.ProcessKeyUpEvent(Press);
 			UE_LOG(LogWoRUI, Verbose, TEXT("[KeyHints] a click sent %s to %s"), *Key.ToString(), *GetNameSafe(Screen));
 		}
-		return false; // once
+		return false;
 	}));
 }
 
@@ -474,7 +449,7 @@ void UWoRKeyHintText::BindInput()
 {
 	if (BoundInput.IsValid())
 	{
-		return; // one binding
+		return;
 	}
 	if (UCommonInputSubsystem *Input = UCommonInputSubsystem::Get(GetOwningLocalPlayer()))
 	{
@@ -497,14 +472,12 @@ TSharedRef<SWidget> UWoRKeyHintText::RebuildWidget()
 {
 	if (bKeyCaps)
 	{
-		// B-483: caps and labels in a box of our own, not the text block's one line of text.
-		// B-483b: a footer's bar hugs its hints at the right end of whatever width its slot gives it.
 		CapsBox = SNew(SBox).HAlign(bBar ? HAlign_Right : HAlign_Fill);
 		ShowHint();
 		return CapsBox.ToSharedRef();
 	}
 	TSharedRef<SWidget> Widget = Super::RebuildWidget();
-	ShowHint(); // binds, and shows the pattern for the device now that the player is known
+	ShowHint();
 	return Widget;
 }
 
