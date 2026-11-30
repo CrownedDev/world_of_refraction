@@ -1,7 +1,3 @@
-// InventoryDebug.h
-// Debug utilities for inventory and loadout systems
-//
-// Provides context menu actions and logging for testing
 
 #pragma once
 
@@ -28,7 +24,6 @@ class WORLD_OF_REFRACTION_API UInventoryDebug : public UBlueprintFunctionLibrary
     GENERATED_BODY()
 
 public:
-    // ==================== INVENTORY LOGGING ====================
 
     /** Log full inventory contents */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Debug")
@@ -54,8 +49,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Inventory|Debug")
     static void LogItems(UInventoryComponent* Inventory);
 
-    // ==================== LOADOUT LOGGING ====================
-
     /** Log all saved loadouts */
     UFUNCTION(BlueprintCallable, Category = "Loadout|Debug")
     static void LogAllLoadouts(ULoadoutComponent* Loadout);
@@ -68,8 +61,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Loadout|Debug")
     static void LogValidation(ULoadoutComponent* Loadout, UInventoryComponent* Inventory);
 
-    // ==================== TEST DATA GENERATION ====================
-
     /** Populate inventory with test data (requires test assets) */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Debug|Test")
     static void PopulateTestInventory(UInventoryComponent* Inventory);
@@ -78,8 +69,6 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Loadout|Debug|Test")
     static void CreateTestLoadout(ULoadoutComponent* Loadout, UInventoryComponent* Inventory);
 
-    // ==================== CAPACITY TESTING ====================
-
     /** Test inventory capacity limits */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Debug|Test")
     static void TestCapacityLimits(UInventoryComponent* Inventory);
@@ -87,8 +76,6 @@ public:
     /** Log capacity status for all collections */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Debug")
     static void LogCapacityStatus(UInventoryComponent* Inventory);
-
-    // ==================== VALIDATION TESTING ====================
 
     /** Run full validation suite */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Debug|Test")
