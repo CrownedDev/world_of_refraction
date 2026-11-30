@@ -1,8 +1,4 @@
-// DuplicateDropWidget.h
-// B-565 (D-225, TrialPoolDesign §6 and stage 1): the duplicate prompt. A drop the player already has: Replace yours, Add
-// it (keep both), or Convert to essence. Up / Down choose, A picks, a mouse click picks. Back keeps both (Q-565: closing
-// it loses nothing). A CommonUI screen on the root layout's menu layer; stage 1 opens it with made-up contents
-// (wor.UI.PreviewDuplicate) and only logs the choice; stage 6 acts on it through OnChosen.
+// D-225, Q-565
 
 #pragma once
 
@@ -23,20 +19,19 @@ class WORLD_OF_REFRACTION_API UDuplicateDropWidget : public UWoRActivatableWidge
 public:
 	UDuplicateDropWidget(const FObjectInitializer &ObjectInitializer);
 
-	/** Pushes the prompt onto PC's root layout; null without one. OnChosen runs once, with the choice. */
 	static UDuplicateDropWidget *Open(APlayerController *PC, const FDuplicateDropView &View, TFunction<void(EDuplicateChoice)> OnChosen = nullptr);
 
 	void SetView(const FDuplicateDropView &InView, TFunction<void(EDuplicateChoice)> InOnChosen = nullptr);
 	int32 GetSelectedChoice() const { return SelectedChoice; }
 	void MoveSelection(int32 Delta);
-	/** A: the lit choice; Back: Q-565's keep-both. Either closes the prompt. */
+	// Q-565
 	void Choose(EDuplicateChoice Choice);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual UWidget *NativeGetDesiredFocusTarget() const override;
 	virtual bool NativeOnHandleBackAction() override;
-	/** Closed some other way (a layer pop, a level change): Q-565's keep-both still reaches OnChosen. */
+	// Q-565
 	virtual void NativeOnDeactivated() override;
 	virtual FReply NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
