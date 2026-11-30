@@ -294,7 +294,10 @@ namespace LoadoutV2ScreenStyle
 		for (int32 Index = First; Index < Items.Num(); ++Index)
 		{
 			const FLoadoutV2WindowItem &Item = Items[Index];
-			const FString Key = Item.Weapon.IsValid() ? WoRLoadoutV2::GetStackKey(Item.Weapon) : Item.Adapter.Ring ? WoRLoadoutV2::GetStackKey(Item.Adapter) : FString();
+			const FString Key = Item.IsSet()		  ? FString() // B-655: a set stands alone
+								: Item.Weapon.IsValid() ? WoRLoadoutV2::GetStackKey(Item.Weapon)
+								: Item.Adapter.Ring		? WoRLoadoutV2::GetStackKey(Item.Adapter)
+														: FString();
 			Keys.Add(Key.IsEmpty() ? Key : Key + TEXT("|") + Item.Refusal.ToString() + TEXT("|") + Item.Line.ToString());
 		}
 		TArray<FLoadoutV2WindowItem> Stacked(Items.GetData(), First);
@@ -5663,11 +5666,36 @@ void ULoadoutV2ScreenWidget::BuildItems()
 		const TArray<FLoadoutV2OffHandChoice> OffHands = bMain ? TArray<FLoadoutV2OffHandChoice>() : WoRLoadoutV2::BuildOffHandChoices(Draft.MainHand, Inventory->Weapons, Class);
 		const int32 FirstPiece = Items.Num();
 		ON_SCOPE_EXIT { StackPieceLines(Items, FirstPiece); }; // B-531 (D-230); the grid's filter runs after it (BuildItems' own scope)
+		// B-655 (Q-655): a set kept in the inventory is one tile on the main hand's grid, its hands on neither grid alone.
+		const UPoolSubsystem *Pool = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
+		const auto FindOwned = [Inventory](const FGuid &ID) { return Inventory->Weapons.FindByPredicate([&ID](const FWeaponInventoryEntry &Each) { return Each.PersistentID == ID; }); };
+		for (const FWeaponInventoryEntry &Owned : Inventory->Weapons)
+		{
+			const FWeaponInventoryEntry *SetOffHand = Pool && Pool->IsSetMainHand(Owned.PersistentID) ? FindOwned(Pool->GetSetPartner(Owned.PersistentID)) : nullptr;
+			if (!bMain || !SetOffHand || !Owned.Weapon || IsElsewhere(Owned.PersistentID) || IsElsewhere(SetOffHand->PersistentID))
+			{
+				continue;
+			}
+			FLoadoutV2WindowItem &Item = Items.AddDefaulted_GetRef();
+			Item.Weapon = Owned;
+			Item.SetOffHand = *SetOffHand;
+			Item.Name = FText::Format(LOCTEXT("SetTileName", "{0} + {1}"), WeaponName(Owned), WeaponName(*SetOffHand));
+			FLoadoutV2Draft Changed = Draft;
+			WoRLoadoutV2::SetMainHand(Changed, Owned);
+			Changed.OffHand = *SetOffHand;
+			const TPair<FText, int32> Result = Check(Changed);
+			Item.Line = CellsLine(Result.Value);
+			Item.Refusal = Result.Key;
+		}
 		for (const FWeaponInventoryEntry &Owned : Inventory->Weapons)
 		{
 			if (!Owned.Weapon || (InSlot.IsValid() && Owned.PersistentID == InSlot.PersistentID) || Owned.PersistentID == (bMain ? Draft.OffHand : Draft.MainHand).PersistentID)
 			{
 				continue;
+			}
+			if (const FGuid Partner = Pool ? Pool->GetSetPartner(Owned.PersistentID) : FGuid(); Partner.IsValid() && FindOwned(Partner))
+			{
+				continue; // B-655: in a set (its tile above, on the main hand's grid)
 			}
 			FLoadoutV2WindowItem &Item = Items.AddDefaulted_GetRef();
 			Item.Weapon = Owned;
@@ -6066,6 +6094,11 @@ namespace LoadoutV2PutPiece
 		{
 		case ELoadoutV2Slot::MainHand:
 			bOutOffHandOff = WoRLoadoutV2::SetMainHand(Into, Item.Weapon);
+			if (Item.IsSet())
+			{
+				Into.OffHand = Item.SetOffHand; // B-655: a set's tile puts both hands in, its sockets the main hand's (D-210)
+				bOutOffHandOff = false;
+			}
 			return true;
 		case ELoadoutV2Slot::OffHand:
 			Into.OffHand = Item.Weapon;

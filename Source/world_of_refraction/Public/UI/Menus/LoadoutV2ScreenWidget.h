@@ -171,6 +171,9 @@ struct FLoadoutV2WindowItem
 	/** B-534 (D-231): the crystal socket's Restore line: A tops the gem up (Line says what it spends). */
 	bool bRestore = false;
 	FWeaponInventoryEntry Weapon;
+	/** B-655 (Q-655): a set kept in the inventory: Weapon is its main hand, this its off hand; one tile, both hands go in. */
+	FWeaponInventoryEntry SetOffHand;
+	bool IsSet() const { return SetOffHand.IsValid(); }
 	FRingInventoryEntry Adapter;
 	FEvolutionInventoryEntry Evolution;
 	/** B-531 (D-230): how many exactly-same pieces the line stands for ("Adapter Ring x5"); picking it takes the first. */
