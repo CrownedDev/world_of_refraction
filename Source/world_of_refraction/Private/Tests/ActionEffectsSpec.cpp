@@ -54,8 +54,8 @@ BEGIN_DEFINE_SPEC(FActionEffectsSpec, "WoR.Combat.ActionEffects",
 	/** Hero and Foe; Hero starts the fight with a full bank (Max 2, B-645 / D-282) and spends one, so 1 is banked. */
 	bool SpawnPair()
 	{
-		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
 		Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!TestNotNull(TEXT("Hero data"), Char) || !TestNotNull(TEXT("Foe"), Foe))
 		{
@@ -229,8 +229,8 @@ void FActionEffectsSpec::Define()
 		const auto RunToHeroSecondTurn = [this](TFunctionRef<void()> Prepare) -> ACombatOrchestrator *
 		{
 			ACombatOrchestrator *Fight = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
-			Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-			Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
+			Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
 			Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 			if (!TestNotNull(TEXT("Orchestrator"), Fight) || !TestNotNull(TEXT("Hero data"), Char) || !Foe) return nullptr;
 			Fight->StartCombat({Hero}, {Foe});
@@ -258,8 +258,8 @@ void FActionEffectsSpec::Define()
 		It("takes an authored skill's Value as whole actions through the action executor (Value 1, Magnitude 0)", [this]()
 		{
 			ACombatOrchestrator *Fight = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
-			Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-			Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
+			Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
 			Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 			UCharacterDataComponent *FoeData = Foe ? Foe->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 			if (!TestNotNull(TEXT("Orchestrator"), Fight) || !TestNotNull(TEXT("Hero data"), Char) || !TestNotNull(TEXT("Foe data"), FoeData)) return;
