@@ -1,17 +1,4 @@
-// WoRTurnEffectTracker.h
-// GAS stage 3 (B-042): counts the holder's turns for the lasting GameplayEffects on its ability
-// system component. GAS counts seconds, so each lasting GE is Infinite and this component keeps its
-// FTurnSpan (the one counting rule, D-051 / D-055): at the holder's turn start a finished span's GE
-// is removed by handle, before that turn's payouts; at the holder's turn end the span counts the turn.
-// USkillEffectManager calls both hooks from its own turn start/end, so bonus and Execution turns
-// count the same way. A GE removed some other way (a cleanse, death) leaves the map through the
-// ASC's removed event. A tracked GE may carry a tick spec (a DOT or HOT payout, B-042b): it is
-// applied at each holder turn start the GE survives, after the finished spans end (Q-044c), in the
-// order the effects arrived, and no more once the holder's Health reaches 0.
-// B-042z: it also holds the holder's fires-once uses (D-011) and its armed gear conditionals (C3a); the
-// effect manager writes them here and in its own sets, and reads them here at wor.Effects.UseGAS 1.
-// Per-fight state on the battle actor (D-064).
-// Debug: GetDebugString, PrintState, `wor.Effects.PrintTurns` (every combatant, with its GEs).
+// D-051, D-055, Q-044c, D-011, D-064
 
 #pragma once
 
