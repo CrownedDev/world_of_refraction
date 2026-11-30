@@ -1,7 +1,4 @@
-// CleanseGearSpec.cpp
-// B-065 / D-015: cleanse (CleanseSelf / CleanseAllies → RemoveAllDebuffs) and Iolite only remove
-// effects someone else applied. Effects a character's own gear puts on it are marked bFromGear and
-// stay, yours and the enemy's.
+// D-015
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -34,13 +31,12 @@ BEGIN_DEFINE_SPEC(FCleanseGearSpec, "WoR.Effects.CleanseGear",
 		return TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 	}
 
-	/** Puts a one-payload gear effect of Type on Wearer, the way equipping it does (its own bundle slot per type, so two differ). */
 	void EquipEffect(AActor *Wearer, ESkillEffectType Type)
 	{
 		FSkillEffectPayload Payload;
 		Payload.EffectType = Type;
 		Payload.Value = CLEANSE_TEST_PAYLOAD_VALUE;
-		Payload.bPermanent = true; // a gear passive, like an authored ring effect
+		Payload.bPermanent = true;
 		FSkillEffect Effect;
 		Effect.EffectName = TEXT("Cleanse test gear");
 		Effect.Payloads.Add(Payload);
@@ -95,7 +91,7 @@ void FCleanseGearSpec::Define()
 	{
 		if (!EffectManager) return;
 		AActor *Holder = Spawn();
-		EquipEffect(Holder, ESkillEffectType::ApplyBurnToTarget); // the "attacks apply Burn" ring (D-015)
+		EquipEffect(Holder, ESkillEffectType::ApplyBurnToTarget);  // D-015
 		EquipEffect(Holder, ESkillEffectType::DefenseDebuff);
 		EffectManager->ApplyTriggeredSkillEffect(Spawn(), Holder, ESkillEffectType::DOT, ESpellElement::Fire);
 		if (!TestTrue(TEXT("Burned"), Has(Holder, ESkillEffectType::DOT))) return;

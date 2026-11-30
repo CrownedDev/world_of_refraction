@@ -1,11 +1,3 @@
-// CombatCameraSpec.cpp
-// Combat camera rules (B-156, Design/CombatCamera.md): the mode the viewer sees, the template a
-// skill falls back to, and where each mode puts the camera. B-370: the cinematic window and the Defence view.
-// B-406: boss cinematics (opening before turn 1, phase change) with the HUD broadcast, and the named-attack shot.
-// B-406b: the skip key's action (ACombatPlayerController::SkipBossCinematic) ends one and the fight goes on.
-// B-398: the turn-view setting's layouts and its save. B-399: the menu-depth step and the menu driving it.
-// B-400: the target view (target cut with several enemies), the highlight's cycling, and the director following it.
-// B-587: Intel's close-up rule, and the HUD's Intel driving the director (cuts, back on close, still with movement off).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -41,7 +33,6 @@
 
 namespace
 {
-	/** Viewer's character at the origin, enemies 1000 cm ahead on +X. */
 	FCombatCameraFrame CombatCameraTestFrame()
 	{
 		FCombatCameraFrame Frame;
@@ -52,31 +43,21 @@ namespace
 		return Frame;
 	}
 
-	// B-398: turn-view layouts. One enemy ahead; three in a shallow arc; a second party member beside the first; a
-	// closer enemy. Screen positions run -1..1 (CameraFraming::ProjectToScreen).
 	const FVector TURN_TEST_ONE_ENEMY(1000.0f, 0.0f, 0.0f);
 	const FVector TURN_TEST_SIDE_MEMBER(0.0f, -250.0f, 0.0f);
 	constexpr float TURN_TEST_LAYOUT_TOLERANCE = 0.01f;
-	/** B-156's centred-wide turn view for CombatCameraTestFrame: 650 back, 320 up. B-398 must not move it. */
 	const FVector TURN_TEST_CENTRED_WIDE_LOCATION(-650.0f, 0.0f, 320.0f);
 	constexpr float TURN_TEST_LOCATION_TOLERANCE = 0.1f;
-	/** B-404: world ticks well past a wide beat (0.5 s) at the test wrapper's 0.01 s step. */
 	constexpr int32 BEAT_TEST_TICKS_PAST_BEAT = 200;
-	// B-600g (TurnBasedCameraComparison.md §6, E33): the over-the-shoulder camera at about chest height (this far above the
-	// actor's centre, which is about hip height); the fighter about 50 to 60% of the frame tall; a fighter's half height.
 	constexpr float TURN_TEST_CHEST_MIN_RISE = 20.0f;
 	constexpr float TURN_TEST_CHEST_MAX_RISE = 70.0f;
 	constexpr float TURN_TEST_HERO_MIN_FRAME_SHARE = 0.45f;
 	constexpr float TURN_TEST_HERO_MAX_FRAME_SHARE = 0.7f;
 	constexpr float TURN_TEST_HALF_HEIGHT = 90.0f;
-	/** B-600g: the hero's frame share may change this much from 5 to 14 m (only the aim moves). */
 	constexpr float TURN_TEST_HERO_SIZE_TOLERANCE = 0.05f;
-	/** B-600g: the ranges (cm) the shoulder framing must hold at. */
 	constexpr float TURN_TEST_RANGES[] = {500.0f, 600.0f, 1000.0f, 1400.0f};
-	/** B-600g: party members either side of the party centre in the hand-over wide. */
 	const FVector WIDE_TEST_LEFT_MEMBER(0.0f, -250.0f, 0.0f);
 	const FVector WIDE_TEST_RIGHT_MEMBER(0.0f, 250.0f, 0.0f);
-	/** A byte past the last ETurnViewStyle (a save from a later build). */
 	constexpr uint8 TURN_TEST_UNKNOWN_STYLE = 7;
 
 	TArray<FVector> TurnTestThreeEnemies()
@@ -84,7 +65,6 @@ namespace
 		return {FVector(900.0f, -300.0f, 0.0f), FVector(1100.0f, 0.0f, 0.0f), FVector(900.0f, 300.0f, 0.0f)};
 	}
 
-	/** The acting character at Focus, the enemy centre over Enemies; the party faces +X, as BuildFrame frames it. */
 	FCombatCameraFrame TurnViewTestFrame(const FVector &Focus, const TArray<FVector> &Enemies)
 	{
 		FCombatCameraFrame Frame;
@@ -99,10 +79,8 @@ namespace
 		return Frame;
 	}
 
-	// B-399: frames for the orchestrator's first turn to open the menu (as the command-menu specs wait).
 	constexpr int32 MENU_CAMERA_TEST_SETTLE_FRAMES = 3;
 
-	/** B-399: the command menu needs a loadout to open. */
 	void MenuCameraTestAddLoadout(AActor *Actor)
 	{
 		ULoadoutComponent *Loadout = NewObject<ULoadoutComponent>(Actor);
@@ -110,19 +88,14 @@ namespace
 		Loadout->RegisterComponent();
 	}
 
-	// B-400: target heights (a person, a tall golem) and how many targets the picker offers.
 	constexpr float TARGET_TEST_PERSON_HEIGHT = 180.0f;
 	constexpr float TARGET_TEST_GOLEM_HEIGHT = 400.0f;
 	constexpr int32 TARGET_TEST_SEVERAL = 3;
 	constexpr int32 TARGET_TEST_ONE = 1;
-	/** B-400: an ally beside the acting character (a heal's target). */
 	const FVector TARGET_TEST_ALLY(0.0f, 250.0f, 0.0f);
 
-	// B-587 QA: a fighter this far across the screen from the character (-1..1 units) is off it; a point this far below
-	// the floor (cm) is off screen.
 	constexpr float INTEL_TEST_OFF_SUBJECT = CameraFraming::THIRD_LINE * 0.5f;
 	constexpr float INTEL_TEST_FAR_BELOW = 10000.0f;
-	/** B-587 QA: a recruit's body and the talk sphere around it (UPartyInteractionComponent's), in cm. */
 	constexpr float INTEL_TEST_CAPSULE_RADIUS = 40.0f;
 	constexpr float INTEL_TEST_CAPSULE_HALF_HEIGHT = 90.0f;
 	constexpr float INTEL_TEST_TALK_RADIUS = 300.0f;
@@ -130,7 +103,7 @@ namespace
 
 	FVector2D ProjectInTurnView(const FTransform &View, const FVector &Point)
 	{
-		FVector2D Screen(TNumericLimits<float>::Max(), TNumericLimits<float>::Max()); // stays off screen if behind
+		FVector2D Screen(TNumericLimits<float>::Max(), TNumericLimits<float>::Max());
 		CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Point, Screen);
 		return Screen;
 	}
@@ -231,7 +204,7 @@ void FCombatCameraSpec::Define()
 
 		It("frames the hand-over wide low from behind the party: members near left and right, the enemy whole in the middle (B-600g, §6)", [this]()
 		{
-			const FCombatCameraFrame Frame = CombatCameraTestFrame(); // the party centre at the origin, the enemy 10 m ahead
+			const FCombatCameraFrame Frame = CombatCameraTestFrame();
 			const FTransform Wide = FCombatCameraRules::ComputeWideView(Frame);
 			const FVector2D Left = ProjectInTurnView(Wide, WIDE_TEST_LEFT_MEMBER);
 			const FVector2D Right = ProjectInTurnView(Wide, WIDE_TEST_RIGHT_MEMBER);
@@ -254,7 +227,7 @@ void FCombatCameraSpec::Define()
 
 		It("pushes an enemy's turn view in from the hand-over wide toward that enemy (B-600g, §6)", [this]()
 		{
-			FCombatCameraFrame Frame = CombatCameraTestFrame(); // as BuildFrame makes it on an enemy's turn: focus on the enemy
+			FCombatCameraFrame Frame = CombatCameraTestFrame();
 			Frame.Focus = TURN_TEST_ONE_ENEMY;
 			const FVector Wide = FCombatCameraRules::ComputeWideView(Frame).GetLocation();
 			const FTransform View = FCombatCameraRules::ComputeView(ECombatCameraMode::NotYourTurn, ETurnViewStyle::OverTheShoulder, Frame);
@@ -297,8 +270,6 @@ void FCombatCameraSpec::Define()
 				TestTrue(FString::Printf(TEXT("hero on screen (%s)"), *Where),
 						 CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Frame.Focus));
 				TestTrue(FString::Printf(TEXT("hero in the left third (%s)"), *Where), Hero.X < -CameraFraming::THIRD_LINE);
-				// B-600g (§6): the camera at chest height, so the hero's centre (about the hip) sits below the middle; B-398's
-				// lower third needed a camera above the head.
 				TestTrue(FString::Printf(TEXT("hero below the middle (%s)"), *Where), Hero.Y < 0.0f);
 				TestTrue(FString::Printf(TEXT("enemy centre in the middle band (%s)"), *Where),
 						 FMath::Abs(Centre.X) <= CameraFraming::THIRD_LINE && FMath::Abs(Centre.Y) <= CameraFraming::THIRD_LINE);
@@ -401,7 +372,6 @@ void FCombatCameraSpec::Define()
 			const FString Where = FString::Printf(TEXT("hero %s, enemy centre %s"), *CameraFraming::GetThirdsCell(Hero), *CameraFraming::GetThirdsCell(Centre));
 			TestTrue(FString::Printf(TEXT("hero on screen (%s)"), *Where),
 					 CameraFraming::IsOnScreen(Sub, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Frame.Focus));
-			// B-600g (§6): chest height, as the main menu's case: the left third, below the middle.
 			TestTrue(FString::Printf(TEXT("hero left, below the middle (%s)"), *Where), Hero.X < -CameraFraming::THIRD_LINE && Hero.Y < 0.0f);
 			TestTrue(FString::Printf(TEXT("enemy centre mid-frame (%s)"), *Where), Centre.Equals(FVector2D::ZeroVector, TURN_TEST_LAYOUT_TOLERANCE));
 		});
@@ -545,7 +515,7 @@ void FCombatCameraSpec::Define()
 			const TArray<FVector> Enemies = TurnTestThreeEnemies();
 			const FCombatCameraFrame Frame = TurnViewTestFrame(FVector::ZeroVector, Enemies);
 			TArray<FVector> Subjects = Enemies;
-			Subjects.Append({FVector::ZeroVector, TARGET_TEST_ALLY}); // the acting character and an ally
+			Subjects.Append({FVector::ZeroVector, TARGET_TEST_ALLY});
 			for (const FVector &Feet : Subjects)
 			{
 				for (const float Height : {TARGET_TEST_PERSON_HEIGHT, TARGET_TEST_GOLEM_HEIGHT})
@@ -577,7 +547,6 @@ void FCombatCameraSpec::Define()
 			const FVector Feet = TARGET_TEST_ALLY;
 			const FVector Middle = Feet + FVector::UpVector * TARGET_TEST_PERSON_HEIGHT * 0.5f;
 			const FTransform Clear = FCombatCameraRules::ComputeIntelView(Frame, Feet, TARGET_TEST_PERSON_HEIGHT);
-			// Another party member halfway between that camera and the ally, on the line of sight.
 			const FVector InFront = (Clear.GetLocation() + Middle) * 0.5f;
 			const FTransform View = FCombatCameraRules::ComputeIntelView(Frame, Feet, TARGET_TEST_PERSON_HEIGHT, {InFront});
 			TestFalse(TEXT("another angle"), View.Equals(Clear));
@@ -643,9 +612,8 @@ void FCombatCameraSpec::Define()
 
 		Describe("the side-on Defence view (B-402, R10, R10b)", [this]()
 		{
-			// Defender(s) around the origin, the attacker 1000 cm ahead on +X, facing back along -X (its right is -Y).
 			const FVector Attacker(1000.0f, 0.0f, 0.0f);
-			const float HalfHeight = 90.0f; // a character's head and feet above and below its centre
+			const float HalfHeight = 90.0f;
 			const auto WholeOnScreen = [this, HalfHeight](const FTransform &View, const FVector &Who, const TCHAR *Name)
 			{
 				for (const float Z : {-HalfHeight, 0.0f, HalfHeight})
@@ -709,7 +677,6 @@ void FCombatCameraSpec::Define()
 			TestEqual(TEXT("not defending: the shake stays"), Free.ShakeScale, Punch.ShakeScale);
 			TestEqual(TEXT("not defending: the punch stays"), Free.FieldOfView, Punch.FieldOfView);
 
-			// B-403 review: an enemy's melee rush seen while defending has no blur (so the director doesn't cut to it).
 			Context.bRanged = false;
 			Context.bAllowRush = true;
 			const FCameraShot Rush = FCombatCameraRules::ComputeShot(ECameraShotMoment::WindUp, Context, FSkillCameraTuning());
@@ -728,7 +695,6 @@ void FCombatCameraSpec::Define()
 
 	Describe("shot patterns (B-371, Q-371)", [this]()
 	{
-		// Caster at the origin, one target 1000 cm ahead on +X (Right is +Y).
 		const auto Context = [](TArray<FVector> Targets = {FVector(1000.0f, 0.0f, 0.0f)})
 		{
 			FCameraShotContext Out;
@@ -1021,7 +987,6 @@ ACombatOrchestrator *Orchestrator = nullptr;
 AActor *Hero = nullptr;
 AActor *Foe = nullptr;
 
-/** B-406: makes Foe a boss with one phase (and Opening as its opening sequence, empty by default). */
 UBossPhaseComponent *MakeFoeABoss(const TSoftObjectPtr<ULevelSequence> &Opening = TSoftObjectPtr<ULevelSequence>())
 {
 	UBossData *Data = NewObject<UBossData>(GetTransientPackage());
@@ -1081,7 +1046,6 @@ void FCombatCameraDirectorSpec::Define()
 		}
 		Director->BeginCombat({Hero, SecondHero}, {Foe}, nullptr);
 		TestEqual(TEXT("none before the first turn"), Director->GetHandoverCount(), 0);
-		// Hero -> hero, hero -> enemy, enemy -> hero, and a second turn in a row for one hero.
 		const TArray<AActor *> TurnOrder = {Hero, SecondHero, Foe, Hero, Hero};
 		for (int32 Turn = 0; Turn < TurnOrder.Num(); ++Turn)
 		{
@@ -1105,22 +1069,20 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
-		Viewer->SetAsLocalPlayerController(); // B-600g's cut switches views mid-blend: see the B-401 case
-		Director->SetViewerForTests(Viewer); // dev's viewer is the local player only (B-405 review)
+		Viewer->SetAsLocalPlayerController();
+		Director->SetViewerForTests(Viewer);
 		Director->BeginCombat({Hero, SecondHero}, {Foe}, Executor);
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 1);
 		TestEqual(TEXT("first turn: at once"), Director->GetHandoverCount(), 1);
 
-		// A turn starting inside the beat.
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
 		Orchestrator->OnActorTurnStarted.Broadcast(SecondHero, 2);
 		TestTrue(TEXT("hero -> hero after an action: a wide beat"), Director->IsHandoverPending());
 		TestEqual(TEXT("the beat holds the handover"), Director->GetHandoverCount(), 1);
-		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 3); // nobody acted in turn 2: no beat of its own
+		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 3);
 		TestFalse(TEXT("the next turn ran the pending one"), Director->IsHandoverPending());
 		TestEqual(TEXT("the pending one once, then turn 3's own"), Director->GetHandoverCount(), 3);
 
-		// An action starting inside the beat.
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
 		Orchestrator->OnActorTurnStarted.Broadcast(SecondHero, 4);
 		TestTrue(TEXT("a wide beat again"), Director->IsHandoverPending());
@@ -1129,7 +1091,7 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("once for turn 4"), Director->GetHandoverCount(), 4);
 		Executor->OnActionStarted.Broadcast(SecondHero, FAction(), 0);
 		TestEqual(TEXT("a second action of the turn adds none"), Director->GetHandoverCount(), 4);
-		Director->SetViewerForTests(nullptr); // before EndCombat: see the B-399 case (engine view-target recursion)
+		Director->SetViewerForTests(nullptr);
 		Director->EndCombat();
 	});
 
@@ -1143,17 +1105,13 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
-		// A non-local controller sent back to the view it is leaving mid-blend makes the engine call ClientSetViewTarget,
-		// which runs locally and recurses (PlayerCameraManager.cpp abort-transition branch). This case switches views
-		// mid-blend on purpose (return, kill shot, movement off), so the bare controller counts as local.
 		Viewer->SetAsLocalPlayerController();
 		Director->BeginCombat({Hero, SecondHero}, {Foe}, Executor);
-		Director->SetViewerForTests(Viewer); // dev's viewer is the local player only (B-405 review)
+		Director->SetViewerForTests(Viewer);
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 1);
 		Orchestrator->OnActionRequested.Broadcast(Hero);
 		TestEqual(TEXT("the turn start's own ask is no return"), Director->GetSameTurnReturnCount(), 0);
 
-		// Two actions in one turn (B-170c): asked again after each.
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
 		Orchestrator->OnActionRequested.Broadcast(Hero);
 		TestEqual(TEXT("asked again after an action: a return"), Director->GetSameTurnReturnCount(), 1);
@@ -1164,23 +1122,21 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("the same hero's turn view again"), Director->GetCurrentMode(), ECombatCameraMode::Turn);
 		TestTrue(TEXT("still Hero"), Director->GetViewedActor() == Hero);
 		TestEqual(TEXT("no handover between actions of one turn"), Director->GetHandoverCount(), 1);
-		Orchestrator->OnActionRequested.Broadcast(Hero); // a refused pick asked again
+		Orchestrator->OnActionRequested.Broadcast(Hero);
 		TestEqual(TEXT("no action since the last ask: none"), Director->GetSameTurnReturnCount(), 1);
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
 		Orchestrator->OnActionRequested.Broadcast(Hero);
 		TestEqual(TEXT("a third action's ask: a return"), Director->GetSameTurnReturnCount(), 2);
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
-		Orchestrator->OnActionRequested.Broadcast(SecondHero); // not the actor the camera follows
+		Orchestrator->OnActionRequested.Broadcast(SecondHero);
 		TestEqual(TEXT("another actor asked after Hero acted: no return"), Director->GetSameTurnReturnCount(), 2);
 		TestTrue(TEXT("still following Hero"), Director->GetViewedActor() == Hero);
 
-		// Only a turn change does the full move.
 		Orchestrator->OnActorTurnStarted.Broadcast(SecondHero, 2);
 		TestTrue(TEXT("hero -> hero after acting: the wide beat"), Director->IsHandoverPending());
 		Orchestrator->OnActionRequested.Broadcast(SecondHero);
 		TestEqual(TEXT("a new turn's ask is no return"), Director->GetSameTurnReturnCount(), 2);
 
-		// Movement off: the static view stays.
 		Director->SetCameraMovementOff(true);
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 3);
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
@@ -1189,7 +1145,6 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("movement off: static"), Director->GetCurrentMode(), ECombatCameraMode::Static);
 		Director->SetCameraMovementOff(false);
 
-		// Review: a kill shot on screen keeps its view (B-405).
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
 		Director->PreviewKillShot(EKillShotKind::Normal);
 		if (TestEqual(TEXT("the kill shot is on screen"), Director->GetCurrentMode(), ECombatCameraMode::KillShot))
@@ -1198,7 +1153,7 @@ void FCombatCameraDirectorSpec::Define()
 			TestEqual(TEXT("asked again under a kill shot: no return"), Director->GetSameTurnReturnCount(), 2);
 			TestEqual(TEXT("the kill shot stays"), Director->GetCurrentMode(), ECombatCameraMode::KillShot);
 		}
-		Director->SetViewerForTests(nullptr); // before EndCombat: see the B-399 case (engine view-target recursion)
+		Director->SetViewerForTests(nullptr);
 		Director->EndCombat();
 		Director->BeginCombat({Hero, SecondHero}, {Foe}, Executor);
 		TestEqual(TEXT("a new fight counts from zero"), Director->GetSameTurnReturnCount(), 0);
@@ -1215,20 +1170,20 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
-		Viewer->SetAsLocalPlayerController(); // B-600g's cut switches views mid-blend: see the B-401 case
-		Director->SetViewerForTests(Viewer); // dev's viewer is the local player only (B-405 review)
+		Viewer->SetAsLocalPlayerController();
+		Director->SetViewerForTests(Viewer);
 		Director->BeginCombat({Hero, SecondHero}, {Foe}, Executor);
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 1);
 		Executor->OnActionStarted.Broadcast(Hero, FAction(), 0);
 		Orchestrator->OnActorTurnStarted.Broadcast(SecondHero, 2);
 		TestTrue(TEXT("a wide beat"), Director->IsHandoverPending());
-		Director->SetViewerForTests(nullptr); // before EndCombat: see the B-399 case (engine view-target recursion)
+		Director->SetViewerForTests(nullptr);
 		Director->EndCombat();
 		TestFalse(TEXT("the fight's end dropped it"), Director->IsHandoverPending());
 		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
 		TestEqual(TEXT("its timer was cleared: nothing fires later"), Director->GetHandoverCount(), 1);
 
-		Director->SetViewerForTests(Viewer); // dev's viewer is the local player only (B-405 review)
+		Director->SetViewerForTests(Viewer);
 		Director->BeginCombat({Hero, SecondHero}, {Foe}, Executor);
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 1);
 		TestTrue(TEXT("a preview plays a beat"), Director->PreviewHandover(1));
@@ -1237,9 +1192,9 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("nor at its end"), Director->GetHandoverCount(), 1);
 		TestTrue(TEXT("the turn is unchanged"), Director->GetViewedActor() == Hero);
 		TestTrue(TEXT("a second preview"), Director->PreviewHandover(1));
-		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 2); // a turn inside the preview: only its own handover
+		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 2);
 		TestEqual(TEXT("the flushed preview fires nothing"), Director->GetHandoverCount(), 2);
-		Director->SetViewerForTests(nullptr); // before EndCombat: see the B-399 case (engine view-target recursion)
+		Director->SetViewerForTests(nullptr);
 		Director->EndCombat();
 	});
 
@@ -1253,7 +1208,7 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
-		Viewer->SetAsLocalPlayerController(); // switches views mid-blend: see the B-401 case
+		Viewer->SetAsLocalPlayerController();
 		Director->BeginCombat({Hero, SecondHero}, {Foe}, Executor);
 		Director->SetViewerForTests(Viewer);
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 1);
@@ -1283,7 +1238,7 @@ void FCombatCameraDirectorSpec::Define()
 		TestTrue(TEXT("after an enemy's attack: the wide beat"), Director->IsHandoverPending());
 		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
 		TestEqual(TEXT("then the hero's turn view"), Director->GetCurrentMode(), ECombatCameraMode::Turn);
-		Director->SetViewerForTests(nullptr); // before EndCombat: see the B-399 case (engine view-target recursion)
+		Director->SetViewerForTests(nullptr);
 		Director->EndCombat();
 	});
 
@@ -1295,7 +1250,7 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
-		Save->SetTurnViewStyle(ETurnViewStyle::CentredWide); // a picked style, whatever a loaded slot held
+		Save->SetTurnViewStyle(ETurnViewStyle::CentredWide);
 
 		Orchestrator->StartCombat({Hero}, {Foe});
 		TestEqual(TEXT("the first fight starts Centred Wide"), Director->GetTurnViewStyle(), ETurnViewStyle::CentredWide);
@@ -1303,13 +1258,11 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("the choice is in the save"), Save->GetTurnViewStyle(), ETurnViewStyle::OverTheShoulder);
 		Orchestrator->ForceEndCombat(ECombatState::Victory);
 
-		// The restart: what StartCombat calls, on a director whose own field was reset.
 		Director->TurnViewStyle = ETurnViewStyle::CentredWide;
 		Director->BeginCombat({Hero}, {Foe}, nullptr);
 		TestEqual(TEXT("a restarted fight keeps it"), Director->GetTurnViewStyle(), ETurnViewStyle::OverTheShoulder);
 		Director->EndCombat();
 
-		// A new level's orchestrator (its director has never been set).
 		ACombatOrchestrator *Next = TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>();
 		UCombatCameraDirector *NextDirector = Next ? Next->GetCameraDirector() : nullptr;
 		if (!TestNotNull(TEXT("second orchestrator"), NextDirector))
@@ -1322,19 +1275,19 @@ void FCombatCameraDirectorSpec::Define()
 
 		Save->SetTurnViewStyle(static_cast<ETurnViewStyle>(TURN_TEST_UNKNOWN_STYLE));
 		TestEqual(TEXT("an unknown saved value reads as the default"), Save->GetTurnViewStyle(), ETurnViewStyle::OverTheShoulder);
-		Save->SetTurnViewStyle(ETurnViewStyle::OverTheShoulder); // the default (B-600g)
+		Save->SetTurnViewStyle(ETurnViewStyle::OverTheShoulder);
 	});
 
 	It("defaults the turn view to over the shoulder, an older save's stored style too (B-600g, Q-600g)", [this]()
 	{
 		TestEqual(TEXT("new settings"), USaveSubsystem::ReadTurnViewStyle(FSavedSettings()), ETurnViewStyle::OverTheShoulder);
 		FSavedSettings Older;
-		Older.TurnViewStyle = static_cast<uint8>(ETurnViewStyle::CentredWide); // the old default, stored before B-600g
+		Older.TurnViewStyle = static_cast<uint8>(ETurnViewStyle::CentredWide);
 		TestEqual(TEXT("an older save's Centred Wide gives way"), USaveSubsystem::ReadTurnViewStyle(Older), ETurnViewStyle::OverTheShoulder);
-		Older.TurnViewStyle = static_cast<uint8>(ETurnViewStyle::Tactical); // not the old default: picked on purpose
+		Older.TurnViewStyle = static_cast<uint8>(ETurnViewStyle::Tactical);
 		TestEqual(TEXT("an older save's Tactical is kept"), USaveSubsystem::ReadTurnViewStyle(Older), ETurnViewStyle::Tactical);
 		Older.TurnViewStyle = static_cast<uint8>(ETurnViewStyle::CentredWide);
-		Older.bTurnViewStylePicked = true; // picked again since
+		Older.bTurnViewStylePicked = true;
 		TestEqual(TEXT("a style picked since is kept"), USaveSubsystem::ReadTurnViewStyle(Older), ETurnViewStyle::CentredWide);
 		USaveSubsystem *Save = TestWorld->GetSubsystem<USaveSubsystem>();
 		if (TestNotNull(TEXT("save"), Save))
@@ -1368,13 +1321,12 @@ void FCombatCameraDirectorSpec::Define()
 	{
 		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
 		UCombatCommandMenuSubsystem *Menu = TestWorld->GetSubsystem<UCombatCommandMenuSubsystem>();
-		// The turn view needs a viewer; a headless controller has no local player, so no HUD is built for it.
 		APlayerController *Viewer = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<APlayerController>() : nullptr;
 		if (!TestTrue(TEXT("setup"), Director && Menu && Viewer && Hero && Foe))
 		{
 			return;
 		}
-		Director->SetViewerForTests(Viewer); // dev's viewer is the local player only (B-405 review)
+		Director->SetViewerForTests(Viewer);
 		MenuCameraTestAddLoadout(Hero);
 		MenuCameraTestAddLoadout(Foe);
 		Menu->SetCombatOrchestrator(Orchestrator);
@@ -1383,8 +1335,6 @@ void FCombatCameraDirectorSpec::Define()
 		ON_SCOPE_EXIT
 		{
 			Menu->ClearCombatOrchestrator();
-			// The bare controller is not a local player: restoring its own view mid-blend (EndCombat) makes the engine's
-			// camera manager call ClientSetViewTarget, which runs locally with no connection and recurses (stack overflow).
 			Director->SetViewerForTests(nullptr);
 			if (Orchestrator->GetCombatState() != ECombatState::Idle)
 			{
@@ -1408,7 +1358,7 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("a sub-menu: depth 1"), Director->GetMenuDepth(), CommandMenuRules::SUBMENU_DEPTH);
 		TestEqual(TEXT("a sub-menu: one move"), Director->GetMenuStepCount(), 1);
 
-		Menu->HandleSelection(Items); // another sub-menu: browsing at the same depth
+		Menu->HandleSelection(Items);
 		TestWorld->Tick(MENU_CAMERA_TEST_SETTLE_FRAMES);
 		TestEqual(TEXT("browsing: no further move"), Director->GetMenuStepCount(), 1);
 
@@ -1433,7 +1383,7 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
-		Director->SetViewerForTests(Viewer); // dev's viewer is the local player only (B-405 review)
+		Director->SetViewerForTests(Viewer);
 		for (AActor *Actor : {Hero, Foe, SecondFoe})
 		{
 			MenuCameraTestAddLoadout(Actor);
@@ -1444,7 +1394,7 @@ void FCombatCameraDirectorSpec::Define()
 		ON_SCOPE_EXIT
 		{
 			Menu->ClearCombatOrchestrator();
-			Director->SetViewerForTests(nullptr); // before EndCombat: see the B-399 case (engine view-target recursion)
+			Director->SetViewerForTests(nullptr);
 			if (Orchestrator->GetCombatState() != ECombatState::Idle)
 			{
 				Orchestrator->ForceEndCombat(ECombatState::Victory);
@@ -1503,7 +1453,7 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
-		Director->SetViewerForTests(Viewer); // dev's viewer is the local player only (B-405 review)
+		Director->SetViewerForTests(Viewer);
 		for (AActor *Actor : {Hero, Ally, Foe, SecondFoe})
 		{
 			MenuCameraTestAddLoadout(Actor);
@@ -1519,7 +1469,7 @@ void FCombatCameraDirectorSpec::Define()
 				HUD->Teardown();
 			}
 			Menu->ClearCombatOrchestrator();
-			Director->SetViewerForTests(nullptr); // before EndCombat: see the B-399 case (engine view-target recursion)
+			Director->SetViewerForTests(nullptr);
 			if (Orchestrator->GetCombatState() != ECombatState::Idle)
 			{
 				Orchestrator->ForceEndCombat(ECombatState::Victory);
@@ -1539,7 +1489,7 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("open: one move"), Director->GetIntelMoveCount(), 1);
 		TestFalse(TEXT("a cut: there at once, with no tick (D-262 b)"), CameraActor->GetActorTransform().Equals(Turn));
 		const int32 TabCount = HUD->GetIntelCardOrder().Num();
-		for (int32 Step = 1; Step < TabCount; ++Step) // the ally's tab, then both enemies'
+		for (int32 Step = 1; Step < TabCount; ++Step)
 		{
 			HUD->StepIntelTab(1);
 			TestEqual(FString::Printf(TEXT("tab %d: one move per tab"), HUD->GetIntelTab() + 1), Director->GetIntelMoveCount(), Step + 1);
@@ -1572,7 +1522,6 @@ void FCombatCameraDirectorSpec::Define()
 		Director->SetCameraMovementOff(false);
 		TestTrue(TEXT("movement back on with Intel open: the close-up again"), Director->IsIntelViewShowing());
 
-		// Review: a new turn with Intel open shows that turn's view, then the open tab's close-up again.
 		AActor *NextActor = Director->GetViewedActor() == Hero ? Ally : Hero;
 		const int32 MovesBeforeTurn = Director->GetIntelMoveCount();
 		Orchestrator->OnActorTurnStarted.Broadcast(NextActor, 2);
@@ -1597,7 +1546,7 @@ void FCombatCameraDirectorSpec::Define()
 		Capsule->RegisterComponent();
 		USphereComponent *Talk = NewObject<USphereComponent>(Recruit);
 		Talk->SetSphereRadius(INTEL_TEST_TALK_RADIUS);
-		Talk->SetCollisionEnabled(ECollisionEnabled::QueryOnly); // as UPartyInteractionComponent's trigger
+		Talk->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 		Talk->SetupAttachment(Capsule);
 		Talk->RegisterComponent();
 		FVector Feet;
@@ -1648,7 +1597,7 @@ void FCombatCameraDirectorSpec::Define()
 				return;
 			}
 			MakeFoeABoss();
-			Director->BossCinematicPreviewSeconds = 1.0f; // the sequence-free hold: a headless world has no viewer
+			Director->BossCinematicPreviewSeconds = 1.0f;
 			UBossCinematicRecorder *Recorder = NewObject<UBossCinematicRecorder>();
 			Recorder->Listen(Director);
 			Orchestrator->StartCombat({Hero}, {Foe});
@@ -1676,7 +1625,7 @@ void FCombatCameraDirectorSpec::Define()
 			UBossCinematicRecorder *Recorder = NewObject<UBossCinematicRecorder>();
 			Recorder->Listen(Director);
 			Orchestrator->StartCombat({Hero}, {Foe});
-			Director->BossCinematicPreviewSeconds = 1.0f; // after the start: no opening hold
+			Director->BossCinematicPreviewSeconds = 1.0f;
 			Phases->EnterNextPhase();
 			TestEqual(TEXT("the phase cinematic plays"), Director->GetBossCinematicKind(), EBossCinematicKind::Phase);
 			TestTrue(TEXT("HUD hidden"), Recorder->HudHidden.Num() == 1 && Recorder->HudHidden[0]);
@@ -1712,7 +1661,7 @@ void FCombatCameraDirectorSpec::Define()
 			}
 			TestFalse(TEXT("nothing to skip outside a fight"), ACombatPlayerController::SkipBossCinematic(TestWorld->GetWorld()));
 			MakeFoeABoss();
-			Director->BossCinematicPreviewSeconds = 1.0f; // the sequence-free hold: a headless world has no viewer
+			Director->BossCinematicPreviewSeconds = 1.0f;
 			UBossCinematicRecorder *Recorder = NewObject<UBossCinematicRecorder>();
 			Recorder->Listen(Director);
 			Orchestrator->StartCombat({Hero}, {Foe});
@@ -1755,4 +1704,4 @@ void FCombatCameraDirectorSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

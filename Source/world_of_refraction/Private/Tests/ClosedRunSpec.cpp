@@ -1,9 +1,4 @@
-// ClosedRunSpec.cpp
-// B-408a (D-172, D-176, Q-408): a game closed mid-run counts as a quit. A run in the player's own save is restored and
-// settled: the gear found in it is gone, the home piece it took is back in its home state, the items found are taken
-// back and the run is over. The title's Continue then says the hub and that the last run was lost.
-// Headless: the slot is written to memory, then restored into a second world (as RunLayerSaveSpec). The hand-over
-// copy that still resumes is a PIE check (docs/PIE/B-408a.md).
+// D-172, D-176, Q-408
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -77,7 +72,6 @@ void FClosedRunSpec::Define()
 		UWeaponData *Dagger = NewObject<UWeaponData>(GetTransientPackage());
 		UTrialData *Trial = NewObject<UTrialData>(GetTransientPackage());
 
-		// The run takes the home sword (worn in the run), finds a dagger and two crystals; then the game closes.
 		FWeaponInventoryEntry Home = ClosedRunEntry(Sword, CLOSED_RUN_HOME_DURABILITY);
 		Pool->UpdateWeapon(Home);
 		Running->RestoreRun(Trial, CLOSED_RUN_SEED, CLOSED_RUN_VARIATION, ETrialDifficulty::Medium, {}, {}, {});
@@ -98,7 +92,6 @@ void FClosedRunSpec::Define()
 		UWoRSaveGame *Loaded = ClosedRunRoundTrip(Save);
 		if (!TestNotNull(TEXT("Loaded"), Loaded)) return;
 
-		// The next start: the save's run is restored only to be settled (USaveSubsystem::SettleClosedRun).
 		USaveSubsystem::RestorePool(Loaded->Data.Pool, *PoolAfter);
 		if (!TestTrue(TEXT("Run restored"), USaveSubsystem::RestoreRun(Loaded->Data.Run, *Closed))) return;
 		Closed->SettleRunAsQuit(/*bTravelIfAway=*/false);
@@ -135,4 +128,4 @@ void FClosedRunSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
