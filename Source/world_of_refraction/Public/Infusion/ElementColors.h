@@ -1,8 +1,4 @@
-// ElementColors.h
-// Color constants for each element. B-294 (D-106): the tuned palette from analysis/ElementPalette_2026-10-29.md
-// section 3a. Each element keeps its identity and the lightness is spread so no two of the nine elements fall under
-// CIEDE2000 10 in normal, protan, deutan or tritan vision (WoR.Elements.Palette). Darkness stays a near-black grey
-// (Crown) and needs a pale outline where it is text.
+// D-106
 
 #pragma once
 

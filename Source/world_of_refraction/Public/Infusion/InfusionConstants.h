@@ -1,5 +1,3 @@
-// InfusionConstants.h
-// Constants for the infusion system
 
 #pragma once
 

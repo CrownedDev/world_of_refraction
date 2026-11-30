@@ -1,6 +1,3 @@
-// InfusionChargeManager.h
-// Tracks hold-to-charge timing for the infusion system
-// Converts button hold duration → InfusionLevel (0, 1, 2)
 
 #pragma once
 

@@ -1,6 +1,3 @@
-// HybridSpellColors.h
-// Color system for Broken Darkness hybrid spell VFX
-// Provides primary (element) and secondary (darkness) colors for Niagara/materials
 
 #pragma once
 

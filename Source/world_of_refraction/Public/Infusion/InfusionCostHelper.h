@@ -1,7 +1,3 @@
-// InfusionCostHelper.h
-// Pure cost calculations for the infusion system.
-// All queries — what HP would I lose, what wear would the crystal take,
-// would this kill me — flow through this single helper. No mutation.
 
 #pragma once
 
