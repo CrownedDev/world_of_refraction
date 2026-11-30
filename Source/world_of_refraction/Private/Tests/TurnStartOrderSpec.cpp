@@ -1,14 +1,4 @@
-// TurnStartOrderSpec.cpp
-// B-284: the turn-start order of operations (ET-17) and the order rituals fire in (ET-16), driven
-// through a real ACombatOrchestrator on bare 1v1 combatants.
-// ET-17: per-turn flags reset -> start-of-own-turn effects -> always-on effects -> "on turn start"
-// triggers -> status-bar decay -> Broken Darkness overload tick; a death there ends the turn with
-// no action. Each step is seen by its own signal (TurnStartOrderRecorder.h); a case fails if two
-// steps swap. Steps 2-5 are pinned by the plain case, 2, 3, 5 and 6 by the Broken Darkness case
-// (an overloaded holder's energy moves at turn start, so the trigger's energy payout can't be
-// told apart there), so together they pin the whole chain.
-// ET-16: rituals ready together fire faster frozen spell speed first, ties in arming order.
-// B-170h2: runs on the fixed rotation (the speed timeline and its switch are deleted).
+// ET-17, ET-16
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,27 +21,20 @@ namespace
 	constexpr int32 TURN_START_ORDER_HOT_ID = 28401;
 	constexpr int32 TURN_START_ORDER_ALWAYS_ON_ID = 28402;
 	constexpr int32 TURN_START_ORDER_TRIGGER_ID = 28403;
-	/** The lethal burn deals this many times max HP, so a future flat mitigation can't make it survivable. */
 	constexpr int32 TURN_START_ORDER_OVERKILL_FACTOR = 2;
 	constexpr int32 TURN_START_ORDER_LETHAL_ID = 28404;
-	/** Long enough that nothing the setup applies ends at the watched turn start. */
 	constexpr int32 TURN_START_ORDER_EFFECT_TURNS = 5;
 	constexpr float TURN_START_ORDER_HOT_HEAL = 1.0f;
 	constexpr float TURN_START_ORDER_ALWAYS_ON_PERCENT = 10.0f;
 	constexpr float TURN_START_ORDER_TRIGGER_EP = 1.0f;
-	/** Status buildup well under the bar's threshold, so it decays rather than breaks. */
 	constexpr float TURN_START_ORDER_BUILDUP = 20.0f;
-	/** Energy pushed past MaxEP to overload a Broken Darkness holder. */
 	constexpr int32 TURN_START_ORDER_OVERLOAD_EP = 5;
 
 	constexpr int32 RITUAL_ORDER_DELAY_TURNS = 1;
-	/** Spell speed points that lift the frozen spell speed above a 0-point caster's. */
 	constexpr int32 RITUAL_ORDER_FAST_SPELL_SPEED = 50;
 	constexpr int32 RITUAL_ORDER_FASTER_STILL_SPELL_SPEED = 90;
 	constexpr int32 RITUAL_ORDER_FIRES_EXPECTED = 2;
-	/** Turn ends to play for both Execution turns to come up and resolve. */
 	constexpr int32 RITUAL_ORDER_MAX_STEPS = 6;
-	/** Test-world ticks are 0.01s; spans the executor's 10s timeout (as CombatRitualFireSpec). */
 	constexpr int32 RITUAL_ORDER_SETTLE_FRAMES = 1100;
 }
 
@@ -68,8 +51,6 @@ BEGIN_DEFINE_SPEC(FTurnStartOrderSpec, "WoR.Combat.TurnStartOrder",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Starts the duel and ends Hero's opening turn, so Foe is current and Hero's next turn start is
-	 *  the one watched. False (with the reason recorded) when the setup didn't hold. */
 	bool StartDuelToFoesTurn()
 	{
 		if (!Orchestrator || !TurnManager || !EffectManager || !BuildupManager || !Hero || !Foe)
@@ -86,8 +67,6 @@ BEGIN_DEFINE_SPEC(FTurnStartOrderSpec, "WoR.Combat.TurnStartOrder",
 		return TestTrue(TEXT("Foe's turn"), Orchestrator->GetCurrentActor() == Foe);
 	}
 
-	/** On Foe's turn: a heal over time (start-of-own-turn), an always-on buff and status buildup on Hero,
-	 *  each landing off Hero's turn so it first acts at Hero's next turn start. */
 	void ApplyTurnStartEffects()
 	{
 		EffectManager->ApplyEffect(Hero, FActiveSkillEffect::CreateBuff(TEXT("Turn start order HoT"), TURN_START_ORDER_HOT_ID,
@@ -98,7 +77,6 @@ BEGIN_DEFINE_SPEC(FTurnStartOrderSpec, "WoR.Combat.TurnStartOrder",
 		TestTrue(TEXT("Hero's status bar has buildup to decay"), BuildupManager->GetStatusBarBuildup(Hero) > 0.0f);
 	}
 
-	/** Each step's first signal comes after the one before it. */
 	void ExpectInOrder(const TArray<ETurnStartStep> &Expected)
 	{
 		for (int32 Index = 1; Index < Expected.Num(); ++Index)
@@ -112,7 +90,6 @@ BEGIN_DEFINE_SPEC(FTurnStartOrderSpec, "WoR.Combat.TurnStartOrder",
 		}
 	}
 
-	/** Arms a Defend ritual for Caster as the executor does at arm time. */
 	void ArmRitual(AActor *Caster)
 	{
 		FAction Defend;
@@ -120,7 +97,6 @@ BEGIN_DEFINE_SPEC(FTurnStartOrderSpec, "WoR.Combat.TurnStartOrder",
 		Executor->OnActionDeferredArmed.Broadcast(Caster, Defend, RITUAL_ORDER_DELAY_TURNS);
 	}
 
-	/** Ends normal turns until both rituals have fired (or the cap). Execution turns resolve themselves. */
 	void PlayUntilBothRitualsFired()
 	{
 		for (int32 Step = 0; Step < RITUAL_ORDER_MAX_STEPS && FireRecorder->Entries.Num() < RITUAL_ORDER_FIRES_EXPECTED &&
@@ -145,7 +121,6 @@ BEGIN_DEFINE_SPEC(FTurnStartOrderSpec, "WoR.Combat.TurnStartOrder",
 		TestTrue(TEXT("The other fired second"), FireRecorder->Entries[1].Actor.Get() == Second);
 	}
 
-	/** Spawns Hero and Foe and starts the duel on Hero's turn, with the fire recorder listening. */
 	bool StartRitualDuel(int32 HeroSpellSpeed, int32 FoeSpellSpeed)
 	{
 		UCharacterData *HeroData = FWoRTestWorld::NewCharacterData();
@@ -220,13 +195,12 @@ void FTurnStartOrderSpec::Define()
 				return;
 			}
 			ApplyTurnStartEffects();
-			// The trigger is applied before anything else can move Hero's energy at its turn start.
 			FActiveSkillEffect Trigger = FActiveSkillEffect::CreatePersistent(TEXT("Turn start order trigger"), TURN_START_ORDER_TRIGGER_ID,
 				ESkillEffectType::EnergyRestore, TURN_START_ORDER_TRIGGER_EP);
 			Trigger.ProcessTiming = ESkillEffectTiming::OnTrigger;
 			Trigger.TriggerCondition = ESkillTrigger::OnTurnStart;
 			EffectManager->ApplyEffect(Hero, Trigger, Hero);
-			// B-170h2: a switch is always free now (ET-19), so there is no used switch for step 1 to give back.
+			// ET-19
 
 			StepRecorder->Listen(Hero, TURN_START_ORDER_HOT_ID, TURN_START_ORDER_ALWAYS_ON_ID, true, Orchestrator, EffectManager, BuildupManager, nullptr);
 			Orchestrator->OnActionCompleted();
@@ -306,7 +280,7 @@ void FTurnStartOrderSpec::Define()
 			{
 				return;
 			}
-			ArmRitual(Hero); // armed first, so arming order alone would fire it first
+			ArmRitual(Hero);
 			ArmRitual(Foe);
 			PlayUntilBothRitualsFired();
 			ExpectFireOrder(Foe, Hero);
@@ -320,7 +294,6 @@ void FTurnStartOrderSpec::Define()
 			}
 			ArmRitual(Hero);
 			ArmRitual(Foe);
-			// After arming, Hero becomes the faster caster; a speed read at fire time would flip the order.
 			UCharacterDataComponent *HeroComp = Hero->FindComponentByClass<UCharacterDataComponent>();
 			if (!TestNotNull(TEXT("Hero data"), HeroComp))
 			{
@@ -337,7 +310,7 @@ void FTurnStartOrderSpec::Define()
 			{
 				return;
 			}
-			ArmRitual(Foe); // the enemy arms first: neither side nor slot may put Hero ahead
+			ArmRitual(Foe);
 			ArmRitual(Hero);
 			PlayUntilBothRitualsFired();
 			ExpectFireOrder(Foe, Hero);
@@ -345,4 +318,4 @@ void FTurnStartOrderSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
