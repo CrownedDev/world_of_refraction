@@ -1,4 +1,3 @@
-// HostSuccession.cpp
 
 #include "Online/HostSuccession.h"
 #include "Online/WoRSessionSubsystem.h"

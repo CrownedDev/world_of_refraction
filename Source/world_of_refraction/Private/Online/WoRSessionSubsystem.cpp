@@ -1,4 +1,3 @@
-// WoRSessionSubsystem.cpp
 
 #include "Online/WoRSessionSubsystem.h"
 #include "OnlineSubsystem.h"

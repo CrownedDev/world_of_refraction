@@ -1,11 +1,4 @@
-// WoRSessionSubsystem.h
-// B-233 part 1 (D-103, Q-233): host, find and join a co-op session through the online subsystem's session interface.
-// The Null subsystem (LAN) until EOS is configured (DefaultEngine.ini [OnlineSubsystem]); the code is the same for
-// EOS. Hosting opens the current hub level as a listen server; joining client-travels to the host.
-// B-233b (Q-233b): invites from the platform's friends list (ReadFriends / InviteFriend; the Null subsystem has none, so
-// LAN friends use Find); an accepted invite joins. The session stays open to joins (a hand-over's rejoin needs it); in a
-// run the host seats a new friend only at a rest spot (URunStateComponent::AcceptJoin). EOS config is B-233c.
-// Debug: wor.Session.Host / Find / Join <index> / Leave / Print (GetSessionString), wor.Session.Friends / Invite <index>.
+// D-103, Q-233, Q-233b
 
 #pragma once
 

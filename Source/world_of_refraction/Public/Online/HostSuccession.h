@@ -1,14 +1,4 @@
-// HostSuccession.h
-// B-234b part 1 (D-103, Q-234b): when the host drops, the next player in join order hosts from their checkpoint copy
-// (B-234) and the others find and rejoin that player's session. The host replicates the join order
-// (AWoRGameState::HostOrder); every client keeps the last order it saw here, so it still knows it once the host is
-// gone. On a lost connection the game travels to the default map; when that world is up, everyone leaves the dead
-// session; the successor then hosts (UWoRSessionSubsystem::HostSession) and, once hosting works, adopts its copy
-// (USaveSubsystem::AdoptCheckpoint; the hub's run resume reopens the trial at the last checkpoint, so the fight is
-// exited); the others search for its session and join it. A planned hand-over at a rest spot
-// (B-234c) runs the same path: the host saves, tells everyone, leaves and rejoins the next host as a client. The
-// old host's claimed seats are AI until it rejoins (the copy's party has no claims).
-// Debug: wor.Coop.PrintSuccession (GetSuccessionString), wor.Coop.SimulateHostDrop.
+// D-103, Q-234b
 
 #pragma once
 
