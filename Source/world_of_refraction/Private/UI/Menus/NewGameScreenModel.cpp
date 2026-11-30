@@ -1,4 +1,3 @@
-// NewGameScreenModel.cpp
 
 #include "UI/Menus/NewGameScreenModel.h"
 
@@ -46,7 +45,7 @@ const TArray<FNewGameRefractorChoice> &WoRNewGame::GetRefractorChoices()
 			Out.Add({Element, false});
 			if (Element == ESpellElement::Darkness)
 			{
-				Out.Add({ESpellElement::Darkness, true}); // D-228: Broken Darkness comes under the Refractor
+				Out.Add({ESpellElement::Darkness, true});  // D-228
 			}
 		}
 		return Out;
@@ -67,7 +66,6 @@ TArray<EWeaponType> WoRNewGame::GetWeaponChoicesFor(const UClassDefaultLoadoutDa
 			Stocked.Add(Type);
 		}
 	}
-	// Nothing stocked (no table, no rows, only empty rows): every type, so a Generic can still finish the screen.
 	return Stocked.IsEmpty() ? All : Stocked;
 }
 
@@ -87,7 +85,7 @@ const TArray<ECrystalType> &WoRNewGame::GetCrystalChoices()
 
 int32 WoRNewGame::GetClassChoiceCount()
 {
-	return GetClasses().Num() - 1 + GetRefractorChoices().Num(); // the Refractor counts once per choice
+	return GetClasses().Num() - 1 + GetRefractorChoices().Num();
 }
 
 int32 WoRNewGame::GetPickChoiceCount(ECharacterClass Class)
@@ -170,7 +168,7 @@ namespace
 		Picked.Add(Entry);
 		while (Picked.Num() > WoRNewGame::MULTI_PICK_COUNT)
 		{
-			Picked.RemoveAt(0); // the oldest pick gives way
+			Picked.RemoveAt(0);
 		}
 	}
 }
@@ -205,7 +203,7 @@ FText WoRNewGame::GetPicksLabel(ECharacterClass Class)
 	case ECharacterClass::Resonator:
 		return LOCTEXT("PicksCrystals", "Two crystal types");
 	default:
-		return LOCTEXT("SpiritOfLabel", "Spirit of"); // D-241: was "Element"; the plain element names under it
+		return LOCTEXT("SpiritOfLabel", "Spirit of");  // D-241
 	}
 }
 
@@ -297,7 +295,7 @@ FText WoRNewGame::GetAbout(const FNewGamePick &Pick)
 
 FText WoRNewGame::GetElementLine(ESpellElement Element)
 {
-	// Plain words for each element's full bar (Rules 03-status-bars SB-19 to SB-28).
+	// SB-19, SB-28
 	switch (Element)
 	{
 	case ESpellElement::Fire:
@@ -387,20 +385,18 @@ FText WoRNewGame::Begin(APlayerController *PC, const FNewGamePick &Pick)
 		return LOCTEXT("FriendsRun", "A new game can't start during a friend's run.");
 	}
 
-	// B-554 (D-229): the new character takes the first free slot; the others keep theirs.
+	// D-229
 	const int32 Slot = Saves->FindFreeSlot(WoRTitleScreen::GetMaxSlots());
 	if (Slot == INDEX_NONE)
 	{
 		return LOCTEXT("SlotsFull", "Every character slot is in use: delete one on the title first.");
 	}
 
-	// B-554 (D-228): the player is built from the picks (the shared player asset, the class table, the picks), after the
-	// trial's exit below: a build renames the last player's copy away, and the run's end still looks it up by name.
+	// D-228
 	FPartyMember Leader;
 	Leader.Picks = Pick;
-	Leader.Picks.Name = GetCharacterName(Pick).ToString(); // D-228: no typed name; a set Name marks the picks as made
+	Leader.Picks.Name = GetCharacterName(Pick).ToString();  // D-228
 	const UCharacterData *PlayerAsset = PartySession->PlayerCharacter.IsNull() ? nullptr : PartySession->PlayerCharacter.LoadSynchronous();
-	// The player's pawn class, as EnsureLocalParty resolves it: the pawn standing in the world, else the config's.
 	const APawn *Pawn = PC->GetPawn();
 	Leader.PawnClass = Pawn && Pawn->IsA<ACombatCharacter>() ? TSoftClassPtr<ACombatCharacter>(Pawn->GetClass()->GetPathName())
 															  : PartySession->DefaultSoloPawnClass;
@@ -419,18 +415,12 @@ FText WoRNewGame::Begin(APlayerController *PC, const FNewGamePick &Pick)
 		return LOCTEXT("NoHub", "The game isn't ready to start yet: no hub level is set up.");
 	}
 
-	// The old game's saves stop first: the trial's exit below saves it (async), and that write must not land after the
-	// new game's. StartFreshGame resumes writes. B-554: the old character's file stays (its own slot); it was written
-	// when the game menu's quit came back to the title (WoRPauseMenu::Quit), so the stop only keeps the title world's
-	// capture off it.
 	Saves->StopWrites();
-	// The trial's exit ends a run under way, then travels to the hub on the next tick, where the player's pawn comes
-	// back as the picked character.
 	TrialRun->ExitTrial();
 	Leader.CharacterData = WoRPlayerBuild::Build(Leader.Picks, GI);
 	if (!Leader.CharacterData || !Saves->StartFreshGame(Leader, Pick.Body, Slot))
 	{
-		return LOCTEXT("NotStarted", "The new game didn't start."); // only if the build or the new slot failed (logged)
+		return LOCTEXT("NotStarted", "The new game didn't start.");
 	}
 	UE_LOG(LogWoRUI, Display, TEXT("[NewGame] Begin as %s (%s), %s"), *GetPanelTitle(Pick).ToString(),
 		   *Leader.CharacterData->GetName(), *UEnum::GetValueAsString(Pick.Body));
