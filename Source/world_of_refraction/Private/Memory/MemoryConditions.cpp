@@ -1,4 +1,3 @@
-// MemoryConditions.cpp
 
 #include "Memory/MemoryConditions.h"
 

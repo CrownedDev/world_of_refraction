@@ -1,4 +1,3 @@
-// MemoryFragment.cpp
 
 #include "Memory/MemoryFragment.h"
 

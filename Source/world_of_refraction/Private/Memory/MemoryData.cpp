@@ -1,4 +1,3 @@
-// MemoryData.cpp
 
 #include "Memory/MemoryData.h"
 

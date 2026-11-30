@@ -1,4 +1,3 @@
-// MemoryDebug.cpp
 
 #include "Memory/MemoryDebug.h"
 

@@ -1,4 +1,3 @@
-// MemoryJournalSubsystem.cpp
 
 #include "Memory/MemoryJournalSubsystem.h"
 
