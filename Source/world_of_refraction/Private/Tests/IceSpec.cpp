@@ -1,10 +1,4 @@
-// IceSpec.cpp
-// B-064a (D-029, D-090, Q-145b, Q-064a): Ice, a Water damage type. An Ice spell is keyed Water (a Water source unlocks
-// it, a Fire one refuses it); Ice resistance resists Ice and Water, Water resistance doesn't resist Ice; a full Ice bar
-// fires IceBreak: Water's Action Speed + Spell Speed slow plus a share of max HP; Water immunity blocks Ice buildup.
-// Mirrors the deckbuilder's TestIceReach (09-fixtures.md) where this game has the piece; Water Amp against Ice is PIE
-// B-064a. B-064c: Ice is a resistance column (gear lines, the profile asset); a resistance buff or Ward keyed Ice covers
-// Ice and Water, a Water one Water only; Water-scoped damage boosts and Water StatusMultiplier don't reach an Ice hit.
+// D-029, D-090, Q-145b, Q-064a
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -40,19 +34,15 @@
 
 namespace
 {
-	/** Fractions, as the Resist_* attributes hold. */
 	constexpr float ICE_SPEC_WATER_RESIST = 0.2f;
 	constexpr float ICE_SPEC_ICE_RESIST = 0.15f;
-	/** A percent, as ResistanceBuff values are. */
 	constexpr float ICE_SPEC_WATER_BUFF_PERCENT = 20.0f;
 	constexpr int32 ICE_SPEC_WATER_BUFF_ID = 6401;
 	constexpr int32 ICE_SPEC_WATER_IMMUNITY_ID = 6402;
 	constexpr int32 ICE_SPEC_TURNS = 3;
-	/** Far past the bar's threshold, whatever the target's resistance (below RESISTANCE_MAX). */
 	constexpr float ICE_SPEC_OVERWHELMING_FACTOR = 100.0f;
 	constexpr float ICE_SPEC_OVERWHELMING_HIT = CombatConstants::STATUS_EFFECT_THRESHOLD * ICE_SPEC_OVERWHELMING_FACTOR;
 	constexpr float ICE_SPEC_TOLERANCE = 1.0e-4f;
-	/** B-064c. Percent, as gear lines, profile columns and buff values are. */
 	constexpr float ICE_SPEC_ICE_LINE_PERCENT = 12.0f;
 	constexpr float ICE_SPEC_ICE_BUFF_PERCENT = 25.0f;
 	constexpr float ICE_SPEC_DAMAGE_BUFF_PERCENT = 50.0f;
@@ -122,7 +112,6 @@ BEGIN_DEFINE_SPEC(FIceSpec, "WoR.Elements.Ice", EAutomationTestFlags_Application
 		Effects->ApplyEffect(To, Effect, To);
 	}
 
-	/** B-064c: one spell hit's final damage from Attacker on Target, resistance ignored (only the boosts differ). */
 	int32 SpellHit(AActor *Attacker, const FWoRHitKind &Hit)
 	{
 		UDamageCalculator *Calculator = TestWorld->GetSubsystem<UDamageCalculator>();
@@ -246,7 +235,7 @@ void FIceSpec::Define()
 			if (!TestNotNull(TEXT("SkillEffectManager"), Effects) || !TestNotNull(TEXT("StatusBuildupManager"), Buildup) ||
 				!TestNotNull(TEXT("Target"), Target))
 			{
-				Effects = nullptr; // each case returns early
+				Effects = nullptr;
 			}
 		});
 
@@ -364,7 +353,7 @@ void FIceSpec::Define()
 			const int32 HPBefore = TargetComp->CurrentHP;
 			TestTrue(TEXT("the Water bar breaks"),
 					 Buildup->AddStatusBuildup(nullptr, Target, ICE_SPEC_OVERWHELMING_HIT, ESpellElement::Water, EPhysicalDamageType::None));
-			// B-170h2b (Q-170e, SB-22): Water's break slows Spell Speed only.
+			// Q-170e, SB-22
 			TestEqual(TEXT("Spell Speed slowed"), FirstEffectValue(*Effects, Target, ESkillEffectType::SpellSpeedDebuff),
 					  CombatConstants::WATER_BREAK_SPEED_SLOW_PERCENT);
 			TestEqual(TEXT("no damage"), TargetComp->CurrentHP, HPBefore);
