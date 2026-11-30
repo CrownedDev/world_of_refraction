@@ -11,7 +11,6 @@ enum class EBreakability : uint8
     BDBreakable  = 2  UMETA(DisplayName = "BD-Breakable")   // only Broken Darkness / Reality
 };
 
-/** Human-readable name for logging / debug inspection. */
 inline FString GetBreakabilityString(EBreakability Breakability)
 {
     switch (Breakability)
