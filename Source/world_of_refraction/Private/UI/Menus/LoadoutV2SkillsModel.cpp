@@ -149,41 +149,68 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetRows(const FLoadoutV2Skills
 
 TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2SkillsPage &Page, int32 Entry)
 {
-	const TArray<FLoadoutV2SkillRowRef> All = GetRows(Page, Entry);
 	TArray<FLoadoutV2SkillRowRef> Shown;
+	const TArray<FLoadoutV2SkillRowRef> All = GetRows(Page, Entry);
 	if (All.IsEmpty())
 	{
 		return Shown;
 	}
+	const bool bPerSchool = Page.Entries[Entry].bInnate; // a school's picker offers only its school
 	FLoadoutV2SkillRowRef Add;
 	Add.bAdd = true;
-	for (const FLoadoutV2SkillRowRef &Ref : All)
+	for (int32 Index = 0; Index < All.Num(); ++Index)
 	{
+		const FLoadoutV2SkillRowRef &Ref = All[Index];
+		if (Add.Tab == INDEX_NONE)
+		{
+			Add.Tab = Ref.Tab; // an Add line with no free slot still belongs to its tab
+		}
 		const FLoadoutScreenRow *Row = FindRow(Page, Ref);
 		if (Row && Row->Skill)
 		{
 			Shown.Add(Ref);
 		}
-		else if (Add.Tab == INDEX_NONE)
+		else if (Add.Row == INDEX_NONE)
 		{
-			Add.Tab = Ref.Tab; // the first free slot is the one Add fills
-			Add.Row = Ref.Row;
+			Add.Row = Ref.Row; // the first free slot is the one Add fills
+		}
+		const bool bTabEnds = !All.IsValidIndex(Index + 1) || All[Index + 1].Tab != Ref.Tab;
+		if (bPerSchool && bTabEnds)
+		{
+			Shown.Add(Add);
+			Add = FLoadoutV2SkillRowRef();
+			Add.bAdd = true;
 		}
 	}
-	Shown.Add(Add);
+	if (!bPerSchool)
+	{
+		Shown.Add(Add);
+	}
 	return Shown;
 }
 
-FText WoRLoadoutV2Skills::GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry)
+FText WoRLoadoutV2Skills::GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry, const FLoadoutV2SkillRowRef &Add)
 {
-	const TArray<FLoadoutV2SkillRowRef> All = GetRows(Page, Entry);
-	const int32 Free = Algo::CountIf(All, [&Page](const FLoadoutV2SkillRowRef &Ref)
+	TArray<FLoadoutV2SkillRowRef> Counted = GetRows(Page, Entry);
+	const bool bSchool = Page.Entries.IsValidIndex(Entry) && Page.Entries[Entry].bInnate && Page.Source.Tabs.IsValidIndex(Add.Tab);
+	if (bSchool)
+	{
+		Counted.RemoveAll([&Add](const FLoadoutV2SkillRowRef &Ref) { return Ref.Tab != Add.Tab; });
+	}
+	const int32 Free = Algo::CountIf(Counted, [&Page](const FLoadoutV2SkillRowRef &Ref)
 									 {
 										 const FLoadoutScreenRow *Row = FindRow(Page, Ref);
 										 return !Row || !Row->Skill;
 									 });
-	return Free > 0 ? FText::Format(LOCTEXT("AddSkillFree", "{0} of {1} free"), Free, All.Num())
-					: FText::Format(LOCTEXT("AddSkillFull", "all {0} slots used"), All.Num());
+	const FText Count = Free > 0 ? FText::Format(LOCTEXT("AddSkillFree", "{0} of {1} free"), Free, Counted.Num())
+								 : FText::Format(LOCTEXT("AddSkillFull", "all {0} slots used"), Counted.Num());
+	return bSchool ? FText::Format(LOCTEXT("AddSkillSchool", "{0} \u00B7 {1}"), Page.Source.Tabs[Add.Tab].Title, Count) : Count;
+}
+
+int32 WoRLoadoutV2Skills::GetSlotNumber(const FLoadoutV2SkillsPage &Page, int32 Entry, const FLoadoutV2SkillRowRef &Slot)
+{
+	const int32 Index = GetRows(Page, Entry).IndexOfByPredicate([&Slot](const FLoadoutV2SkillRowRef &Ref) { return Ref.Tab == Slot.Tab && Ref.Row == Slot.Row; });
+	return Index == INDEX_NONE ? INDEX_NONE : Index + 1;
 }
 
 int32 WoRLoadoutV2Skills::FindShownLine(const TArray<FLoadoutV2SkillRowRef> &Shown, const FLoadoutV2SkillRowRef &Slot)

@@ -40,11 +40,11 @@ struct FLoadoutV2SkillRowRef
 {
 	int32 Tab = INDEX_NONE;
 	int32 Row = INDEX_NONE;
-	/** B-643 (Q-643): the "+ Add skill" line after the filled slots; it points at the next free slot, or at none
-	 *  (INDEX_NONE) when every slot is used. */
+	/** B-643 (Q-643): the "+ Add skill" line after the filled slots; it points at the next free slot, or at no row
+	 *  (Row INDEX_NONE) when every slot is used. Innate spells has one per school, so its Tab is that school's. */
 	bool bAdd = false;
 
-	bool IsFullAddRow() const { return bAdd && Tab == INDEX_NONE; }
+	bool IsFullAddRow() const { return bAdd && Row == INDEX_NONE; }
 };
 
 struct FLoadoutV2SkillsPage
@@ -68,11 +68,15 @@ namespace WoRLoadoutV2Skills
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2SkillRowRef> GetRows(const FLoadoutV2SkillsPage &Page, int32 Entry);
 
 	/** B-643 (Q-643, Crown): what the slot list shows: the filled slots in order, then one "+ Add skill" line for the
-	 *  next free slot (or, every slot used, an Add line that points at none). Empty for a bad entry or one with no slots. */
+	 *  next free slot (or, every slot used, an Add line that points at none). Innate spells: each school's filled
+	 *  spells, then that school's Add line (its picker offers only its school). Empty for a bad entry or no slots. */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2SkillRowRef> GetShownRows(const FLoadoutV2SkillsPage &Page, int32 Entry);
 
-	/** B-643: the Add line's right end: "2 of 3 free", or "all 3 slots used". */
-	WORLD_OF_REFRACTION_API FText GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry);
+	/** B-643: an Add line's right end: "2 of 3 free", or "all 3 slots used"; a school's starts with its name. */
+	WORLD_OF_REFRACTION_API FText GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry, const FLoadoutV2SkillRowRef &Add);
+
+	/** B-643: the slot's number in its entry (1 based, as GetRows orders them), INDEX_NONE when it isn't one. */
+	WORLD_OF_REFRACTION_API int32 GetSlotNumber(const FLoadoutV2SkillsPage &Page, int32 Entry, const FLoadoutV2SkillRowRef &Slot);
 
 	/** B-643: the shown line of a filled slot (Tab, Row), INDEX_NONE when it isn't shown filled. */
 	WORLD_OF_REFRACTION_API int32 FindShownLine(const TArray<FLoadoutV2SkillRowRef> &Shown, const FLoadoutV2SkillRowRef &Slot);
