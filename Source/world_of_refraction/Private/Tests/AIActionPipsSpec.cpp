@@ -106,7 +106,7 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		Strike->ActionCost = Cost;
 		UWeaponData *Weapon = NewRooted<UWeaponData>();
 		Weapon->WeaponAttack = Strike;
-		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(FWoRTestWorld::NewCharacterData(), Weapon, /*bAIControlled=*/true);
+		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW), Weapon, /*bAIControlled=*/true);
 		AActor *Actor = Loadout ? Loadout->GetOwner() : nullptr;
 		if (UInventoryComponent *Inventory = Actor ? Actor->FindComponentByClass<UInventoryComponent>() : nullptr)
 		{
@@ -124,8 +124,8 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		{
 			return false;
 		}
-		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-		Foe = InFoe ? InFoe : TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData(), /*bAIControlled=*/true);
+		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
+		Foe = InFoe ? InFoe : TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW), /*bAIControlled=*/true);
 		if (!TestTrue(TEXT("Combatants spawned"), Hero && Foe))
 		{
 			return false;

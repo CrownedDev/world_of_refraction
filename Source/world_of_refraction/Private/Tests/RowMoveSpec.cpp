@@ -39,9 +39,9 @@ BEGIN_DEFINE_SPEC(FRowMoveSpec, "WoR.Combat.RowMove",
 	{
 		Orchestrator = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
 		Grid = TestWorld->GetSubsystem<UCombatGridSubsystem>();
-		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-		Ally = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
+		Ally = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
 		if (!TestTrue(TEXT("Fight set up"), Orchestrator && Grid && Hero && Ally && Foe))
 		{
 			return false;

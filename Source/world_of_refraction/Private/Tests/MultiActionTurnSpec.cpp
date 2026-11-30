@@ -35,8 +35,8 @@ namespace
 	/** A default character has no Reflex: the low band, Max 2 (B-645). Every fighter's fight-start bank is its Max (D-282). */
 	constexpr int32 MULTI_ACTION_MAX = ActionPipsConstants::MAX_ACTIONS_LOW;
 	constexpr int32 MULTI_ACTION_FIGHT_START = MULTI_ACTION_MAX;
-	/** B-645: a focused Reflex build (two steps and a bit at Body level 0): the high band, Max 6. */
-	constexpr int32 MULTI_ACTION_FOCUSED_REFLEX = 31;
+	/** B-645 (D-282 final): a Body 6 build with Reflex 42, Max 6 (the cap). */
+	constexpr int32 MULTI_ACTION_TOP_MAX = ActionPipsConstants::MAX_ACTIONS_CAP;
 	constexpr int32 MULTI_ACTION_COST_ONE = 1;
 	constexpr int32 MULTI_ACTION_COST_TWO = 2;
 	constexpr int32 MULTI_ACTION_COST_ABOVE_MAX = 3;
@@ -111,19 +111,17 @@ BEGIN_DEFINE_SPEC(FMultiActionTurnSpec, "WoR.Turns.MultiAction",
 	}
 
 	/** Spawns the duel (Hero with a loadout when asked) and starts the fight on Hero's turn, with both recorders
-	 *  listening. False (recorded) when the setup didn't hold. Reflex: both fighters' Reflex points (B-605: a build
-	 *  whose regain is above the fight-start bank). */
-	bool StartDuel(bool bHeroLoadout = false, int32 Reflex = 0)
+	 *  listening. False (recorded) when the setup didn't hold. MaxActions: both fighters' Max (B-645 final: from Body and
+	 *  Reflex, FWoRTestWorld::NewCharacterDataWithMaxActions; two by default, so a turn can hold two actions). */
+	bool StartDuel(bool bHeroLoadout = false, int32 MaxActions = MULTI_ACTION_MAX)
 	{
 		if (!Orchestrator || !TurnManager)
 		{
 			AddError(TEXT("Setup incomplete"));
 			return false;
 		}
-		UCharacterData *HeroData = FWoRTestWorld::NewCharacterData();
-		UCharacterData *FoeData = FWoRTestWorld::NewCharacterData();
-		HeroData->Reflex = Reflex;
-		FoeData->Reflex = Reflex;
+		UCharacterData *HeroData = FWoRTestWorld::NewCharacterDataWithMaxActions(MaxActions);
+		UCharacterData *FoeData = FWoRTestWorld::NewCharacterDataWithMaxActions(MaxActions);
 		if (bHeroLoadout)
 		{
 			const ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(HeroData);
@@ -486,30 +484,30 @@ void FMultiActionTurnSpec::Define()
 			TestEqual(TEXT("The banked action plus the regain, up to Max"), ActionsOf(Hero), MULTI_ACTION_MAX);
 		});
 
-		It("B-645 (D-282): starts party and enemy at their full Reflex Max (6 for a focused build); +1 from the second turn", [this]()
+		It("B-645 (D-282): starts party and enemy at their full Max (6 for a Body 6, Reflex 42 build); +1 from the second turn", [this]()
 		{
-			if (!StartDuel(false, MULTI_ACTION_FOCUSED_REFLEX))
+			if (!StartDuel(false, MULTI_ACTION_TOP_MAX))
 			{
 				return;
 			}
 			const UCharacterDataComponent *HeroData = DataOf(Hero);
 			if (!TestNotNull(TEXT("Hero data"), HeroData) ||
-				!TestEqual(TEXT("Precondition: the high band"), HeroData->GetMaxActions(), ActionPipsConstants::MAX_ACTIONS_HIGH))
+				!TestEqual(TEXT("Precondition: Max 6"), HeroData->GetMaxActions(), MULTI_ACTION_TOP_MAX))
 			{
 				return;
 			}
-			TestEqual(TEXT("Hero's first turn: a full bank"), ActionsOf(Hero), ActionPipsConstants::MAX_ACTIONS_HIGH);
+			TestEqual(TEXT("Hero's first turn: a full bank"), ActionsOf(Hero), MULTI_ACTION_TOP_MAX);
 			UAbilityData *Ability = NewAbility(MULTI_ACTION_COST_ONE);
 			SubmitAndSettle(AbilityOn(Foe, Ability));
 			SubmitAndSettle(AbilityOn(Foe, Ability));
-			const int32 Banked = ActionPipsConstants::MAX_ACTIONS_HIGH - 2 * MULTI_ACTION_COST_ONE;
+			const int32 Banked = MULTI_ACTION_TOP_MAX - 2 * MULTI_ACTION_COST_ONE;
 			TestEqual(TEXT("Two skills spent"), ActionsOf(Hero), Banked);
 			Orchestrator->SubmitActionAsync(Plain(EActionType::EndTurn));
 			if (!TestTrue(TEXT("Foe's turn"), Orchestrator->GetCurrentActor() == Foe))
 			{
 				return;
 			}
-			TestEqual(TEXT("The enemy's first turn: its full bank too"), ActionsOf(Foe), ActionPipsConstants::MAX_ACTIONS_HIGH);
+			TestEqual(TEXT("The enemy's first turn: its full bank too"), ActionsOf(Foe), MULTI_ACTION_TOP_MAX);
 			Orchestrator->SubmitActionAsync(Plain(EActionType::EndTurn));
 			TestTrue(TEXT("Hero's turn again"), Orchestrator->GetCurrentActor() == Hero);
 			TestEqual(TEXT("Second turn: the bank plus 1"), ActionsOf(Hero), Banked + ActionPipsConstants::ACTIONS_REGAIN_PER_TURN);
