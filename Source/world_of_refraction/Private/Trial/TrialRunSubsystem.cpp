@@ -910,7 +910,14 @@ void UTrialRunSubsystem::HandleWorldActorsInitialized(const FActorsInitializedPa
     // Q-S3: actors are initialised, none has begun play, so the sky starts in the hub's weather
     if (IsHubWorld(World) && !HubWeather.IsNull())
     {
-        AreaWeather::ApplyBeforeBeginPlay(World, HubWeather.LoadSynchronous());
+        if (const UAreaWeatherData *Weather = HubWeather.LoadSynchronous())
+        {
+            AreaWeather::ApplyBeforeBeginPlay(World, Weather);
+        }
+        else
+        {
+            UE_LOG(LogWoR, Warning, TEXT("[AreaWeather] HubWeather %s didn't load (is the asset made yet?); the hub keeps its sky"), *HubWeather.ToString());
+        }
     }
     if (World->GetNetMode() == NM_Client)
     {

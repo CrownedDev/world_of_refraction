@@ -32,6 +32,7 @@ AActor *AreaWeather::FindSky(const UWorld *World)
 	{
 		return nullptr;
 	}
+	// shortcut: the first sky in the loaded levels; a sky in a sublevel streamed in later, or a second sky, is missed. Upgrade when a map has one.
 	for (TActorIterator<AActor> It(World); It; ++It)
 	{
 		if (AreaWeatherInternal::FindPresetProperty(*It))
