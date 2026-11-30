@@ -1,7 +1,4 @@
-// MemoryFragmentSpec.cpp
-// B-190 (RunStructure §5, Q-190): a memory runs deep for one character and minor for another; a
-// fragment pickup adds its memory to the run and the journal once, and is gone afterwards; once its
-// memory is in the journal it no longer appears in later runs (B-210).
+// Q-190
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +26,6 @@ BEGIN_DEFINE_SPEC(FMemoryFragmentSpec, "WoR.Memory.Fragment",
 															 UMemoryData::StaticClass(), MEMORY_TEST_ASSET_NAME));
 	}
 
-	/** A placed fragment holding Memory (its field is designer-set, so set it by reflection). */
 	AMemoryFragment *SpawnFragment(UMemoryData *Memory)
 	{
 		AMemoryFragment *Fragment = TestWorld->GetWorld()->SpawnActor<AMemoryFragment>(FVector::ZeroVector, FRotator::ZeroRotator);
@@ -42,7 +38,6 @@ BEGIN_DEFINE_SPEC(FMemoryFragmentSpec, "WoR.Memory.Fragment",
 		return Fragment;
 	}
 
-	/** SpawnFragment, but Memory is set before BeginPlay runs (as on a level load). */
 	AMemoryFragment *SpawnFragmentOnLoad(UMemoryData *Memory)
 	{
 		AMemoryFragment *Fragment = TestWorld->GetWorld()->SpawnActorDeferred<AMemoryFragment>(
@@ -126,7 +121,6 @@ void FMemoryFragmentSpec::Define()
 		if (!TestTrue(TEXT("Spawned"), TrialRun && FirstRun)) return;
 		FirstRun->Interact(nullptr);
 
-		// A fresh fragment for the same memory, not found this run: only the journal hides it.
 		AMemoryFragment *LaterRun = SpawnFragmentOnLoad(Memory);
 		if (!TestNotNull(TEXT("Spawned again"), LaterRun)) return;
 		TestFalse(TEXT("Not found in this run"), TrialRun->HasFound(LaterRun->GetFeatureId()));

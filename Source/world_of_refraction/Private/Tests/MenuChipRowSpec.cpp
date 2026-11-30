@@ -1,7 +1,3 @@
-// MenuChipRowSpec.cpp
-// B-482: the shared chip row (WoRMenuStyle::MakeChipRow / SetChips / FindChipUnder). One chip per state and the rest
-// hidden; the current one filled, a greyed one never; a note only where one is given; nothing under the mouse before
-// the row is drawn. (The v2 loadout screen gives its greyed chips no note since B-482b; the row still takes one.)
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -63,7 +59,6 @@ void FMenuChipRowSpec::Define()
 		TestTrue(TEXT("the one under the mouse is lit"), Row.Chips[CHIP_TEST_FIRST + 2]->GetBrushColor() == HoverColor);
 		TestEqual(TEXT("nothing under the mouse before the row is drawn"), FindChipUnder(Row, FVector2D::ZeroVector), static_cast<int32>(INDEX_NONE));
 
-		// B-483b: the same row in its own panel frame.
 		FChipRow Framed;
 		UBorder *Panel = MakeChipRowPanel(Screen->WidgetTree, CHIP_TEST_COUNT, FText::FromString(TEXT("{SubTabPrev}")), FText::FromString(TEXT("{SubTabNext}")), Framed);
 		TestTrue(TEXT("a panel around the row"), Panel && Panel->GetBrushColor() == PanelColor && Cast<UHorizontalBox>(Panel->GetContent()) != nullptr);
@@ -71,4 +66,4 @@ void FMenuChipRowSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
