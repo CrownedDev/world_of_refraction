@@ -48,6 +48,7 @@
 #include "PoolSubsystem.generated.h"
 
 class UInventoryData;
+struct FCombatLoadout;
 class UInfusionLookData;
 class UCharacterData;
 class UCharacterDataComponent;
@@ -687,6 +688,22 @@ public:
     const TSet<FGuid> &GetHubGear() const { return HubGear; }
     void RestoreHubGear(const TSet<FGuid> &Saved) { HubGear = Saved; }
 
+    // ==================== GEAR SETS (B-655, Q-655) ====================
+    // A pair or a sword and shield that leaves a loadout together stays one piece in the inventory: the two items stay
+    // as they are, linked here (main hand -> off hand). Worn, sold, dismantled or given, a hand leaves its set.
+
+    /** Links the two hands (either one's old set ends first). */
+    void LinkGearSet(const FGuid &MainHand, const FGuid &OffHand);
+    /** Ends the set EitherHand is in; true when there was one. */
+    bool BreakGearSet(const FGuid &EitherHand);
+    /** The other hand of EitherHand's set, or an invalid ID. */
+    FGuid GetSetPartner(const FGuid &EitherHand) const;
+    bool IsSetMainHand(const FGuid &GearID) const { return GearSets.Contains(GearID); }
+    /** After a loadout change: a hand still worn leaves its set; a set worn in Before whose hands both left is kept. */
+    void RecordLeftSets(const FCombatLoadout &Before, const FCombatLoadout &After);
+    const TMap<FGuid, FGuid> &GetGearSets() const { return GearSets; }
+    void RestoreGearSets(const TMap<FGuid, FGuid> &Saved) { GearSets = Saved; }
+
     // ==================== CLASS DEFAULT KIT (D-221 stage 1c, B-511) ====================
     // The kit a trial starts on (UClassDefaultLoadoutData). Each character's kit pieces are minted once as its own:
     // owned, worn like any gear, but never sold, dismantled, given or put in the chest. PoolClassDefaults.cpp.
@@ -946,6 +963,10 @@ private:
     /** B-509: GearIDs of hub gear (IsHubGear). */
     UPROPERTY()
     TSet<FGuid> HubGear;
+
+    /** B-655: main hand -> off hand of each set kept in the inventory (LinkGearSet). Saved (FSavedPool::GearSets). */
+    UPROPERTY()
+    TMap<FGuid, FGuid> GearSets;
 
     /** B-511: character key -> its minted class default kit (MintClassDefaultKit). Saved (FSavedPool::ClassDefaultKits). */
     UPROPERTY()

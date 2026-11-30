@@ -5,6 +5,8 @@
 #include "Equipment/Apparel/ApparelData.h"
 #include "WoRLog.h"
 #include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
+#include "Loadout/FCombatLoadout.h" // B-655: RecordLeftSets reads the slots
 
 #include "Pool/PoolAccessors.h"             // the filter/translation layer
 #include "Equipment/Crystals/CrystalType.h" // StaticEnum<ECrystalType> for the debug dump
@@ -301,6 +303,64 @@ FPoolGearView UPoolSubsystem::GetOwnedGearOf(FName Owner) const
     return View;
 }
 
+void UPoolSubsystem::LinkGearSet(const FGuid &MainHand, const FGuid &OffHand)
+{
+    if (!MainHand.IsValid() || !OffHand.IsValid() || MainHand == OffHand)
+    {
+        return;
+    }
+    BreakGearSet(MainHand);
+    BreakGearSet(OffHand);
+    GearSets.Add(MainHand, OffHand);
+    UE_LOG(LogWoR, Log, TEXT("[Pool] B-655: %s and %s stay one set"), *GetNameSafe(FindWeaponInPool(MainHand) ? FindWeaponInPool(MainHand)->Weapon : nullptr),
+           *GetNameSafe(FindWeaponInPool(OffHand) ? FindWeaponInPool(OffHand)->Weapon : nullptr));
+}
+
+bool UPoolSubsystem::BreakGearSet(const FGuid &EitherHand)
+{
+    if (!EitherHand.IsValid())
+    {
+        return false;
+    }
+    const FGuid MainHand = GearSets.Contains(EitherHand) ? EitherHand : GetSetPartner(EitherHand);
+    return MainHand.IsValid() && GearSets.Remove(MainHand) > 0;
+}
+
+FGuid UPoolSubsystem::GetSetPartner(const FGuid &EitherHand) const
+{
+    if (const FGuid *OffHand = GearSets.Find(EitherHand))
+    {
+        return *OffHand;
+    }
+    for (const TPair<FGuid, FGuid> &Set : GearSets)
+    {
+        if (Set.Value == EitherHand)
+        {
+            return Set.Key;
+        }
+    }
+    return FGuid();
+}
+
+void UPoolSubsystem::RecordLeftSets(const FCombatLoadout &Before, const FCombatLoadout &After)
+{
+    const auto IsWorn = [&After](const FGuid &ID)
+    { return After.Slots.ContainsByPredicate([&ID](const FLoadoutSlot &Slot) { return Slot.GearID == ID || Slot.OffHandID == ID; }); };
+    for (const FLoadoutSlot &Slot : After.Slots)
+    {
+        BreakGearSet(Slot.GearID);
+        BreakGearSet(Slot.OffHandID);
+    }
+    for (const FLoadoutSlot &Slot : Before.Slots)
+    {
+        if (Slot.GearID.IsValid() && Slot.OffHandID.IsValid() && !IsWorn(Slot.GearID) && !IsWorn(Slot.OffHandID) && FindWeaponInPool(Slot.GearID) &&
+            FindWeaponInPool(Slot.OffHandID))
+        {
+            LinkGearSet(Slot.GearID, Slot.OffHandID);
+        }
+    }
+}
+
 FString UPoolSubsystem::GetStoreString() const
 {
     TSet<FName> Owners;
@@ -332,6 +392,10 @@ FString UPoolSubsystem::GetStoreString() const
     if (Unowned > 0)
     {
         Out += FString::Printf(TEXT("\n  about %d piece(s) with no owner yet (AssignUnownedGear gives them out at the next draw)"), Unowned);
+    }
+    for (const TPair<FGuid, FGuid> &Set : GearSets) // B-655
+    {
+        Out += FString::Printf(TEXT("\n  set %s + %s"), *Set.Key.ToString(), *Set.Value.ToString());
     }
     return Out;
 }
@@ -472,6 +536,7 @@ void UPoolSubsystem::RemoveGear(const FGuid &GearID)
     Wearers.Remove(GearID);
     GearOwners.Remove(GearID);
     HubGear.Remove(GearID); // B-509
+    BreakGearSet(GearID);   // B-655: a sold or dismantled hand ends its set first
     if (Removed > 0)
     {
         OnPoolGearChanged.Broadcast(GearID);
@@ -527,6 +592,7 @@ bool UPoolSubsystem::GiveGear(const FGuid &GearID, FName ToKey)
     }
     const FName FromKey = GetGearOwner(GearID);
     SetGearOwner(GearID, ToKey);
+    BreakGearSet(GearID); // B-655: a hand given away leaves its set
     UE_LOG(LogTemp, Log, TEXT("[Pool] %s gave %s to %s"), *FPaths::GetBaseFilename(FromKey.ToString()), *GearID.ToString(),
            *FPaths::GetBaseFilename(ToKey.ToString()));
     OnPoolGearChanged.Broadcast(GearID);
