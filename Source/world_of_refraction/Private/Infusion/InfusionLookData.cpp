@@ -40,7 +40,7 @@ FInfusionLookPlace UInfusionLookData::GetPlace(EInfusionLookKind Kind) const
 	FInfusionLookPlace Shown;
 	if (!CoversPlace(Kind))
 	{
-		return Shown; // D-279: a look for another place shows nothing here (unset: the default plays)
+		return Shown;  // D-279
 	}
 	switch (Kind)
 	{
@@ -57,7 +57,7 @@ FInfusionLookPlace UInfusionLookData::GetPlace(EInfusionLookKind Kind) const
 			Shown = Hand;
 			break;
 		}
-		Shown = Body; // Crown: the body version at hand size
+		Shown = Body;
 		const float *BodyScale = Body.FloatParams.Find(InfusionLookDefaults::SCALE_ALL_PARAM);
 		Shown.FloatParams.Add(InfusionLookDefaults::SCALE_ALL_PARAM, (BodyScale ? *BodyScale : 1.0f) * HandScaleOfBody);
 		Shown.FloatParams.Append(HandFloatParams);
@@ -100,7 +100,6 @@ FName InfusionLook::GetLookKey(ESpellElement Element, bool bIce)
 
 TMap<FName, float> InfusionLook::ComputeFloatParams(const FInfusionLookPlace &Place, const TMap<FName, float> &EffectDefaults, int32 Level)
 {
-	// Every parameter either level touches is set at both, so going back to Level 1 undoes Level 2.
 	const bool bLevelTwo = Level >= LEVEL_TWO;
 	TMap<FName, float> Params;
 	const auto SetBase = [&Params, &Place, &EffectDefaults](FName Param, const float *Fallback)
@@ -118,7 +117,7 @@ TMap<FName, float> InfusionLook::ComputeFloatParams(const FInfusionLookPlace &Pl
 	}
 	for (const TPair<FName, float> &Pair : Place.LevelTwoFloatParams)
 	{
-		SetBase(Pair.Key, nullptr); // a value only Level 2 lists and the effect lacks can't be undone: left
+		SetBase(Pair.Key, nullptr);
 	}
 	static const float UNSCALED = 1.0f;
 	if (Place.LevelTwoScale != UNSCALED || Place.FloatParams.Contains(InfusionLookDefaults::SCALE_ALL_PARAM))
@@ -150,7 +149,7 @@ TMap<FName, float> InfusionLook::ComputeFloatParams(const FInfusionLookPlace &Pl
 			Param.Value *= Place.LevelTwoSpeed;
 		}
 	}
-	Params.Append(Place.LevelTwoFloatParams); // Level 2's own values win
+	Params.Append(Place.LevelTwoFloatParams);
 	return Params;
 }
 
@@ -197,7 +196,7 @@ void InfusionLook::ApplyPlace(UNiagaraComponent &Component, const FInfusionLookP
 	UNiagaraSystem *System = Place.GetEffect(Level).LoadSynchronous();
 	if (System && Component.GetAsset() != System)
 	{
-		Component.SetAsset(System, /*bResetExistingOverrideParameters=*/false); // the Level 2 copy, or back; keeps the weapon mesh
+		Component.SetAsset(System, /*bResetExistingOverrideParameters=*/false);
 		Component.Activate(true);
 	}
 	for (const TPair<FName, float> &Param : ComputeFloatParams(Place, GetEffectFloatDefaults(System), Level))

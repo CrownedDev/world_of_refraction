@@ -15,10 +15,8 @@
 
 namespace ClassColors
 {
-    // Class colors (Casters reuse ElementColors — only genuinely new values here)
-    inline const FLinearColor ResonatorSilver = FLinearColor(0.75f, 0.78f, 0.82f); // Steel silver
+    inline const FLinearColor ResonatorSilver = FLinearColor(0.75f, 0.78f, 0.82f);
 
-    // Get color for a character's class identity
     inline FLinearColor GetColorForCharacter(const UCharacterData *Data)
     {
         if (!Data)
@@ -34,7 +32,6 @@ namespace ClassColors
             return ResonatorSilver;
         case ECharacterClass::Generic:
         default:
-            // The existing neutral brown (trial-door tint) — one brown, one source.
             return ElementColors::GetColorForElement(ESpellElement::Generic);
         }
     }
