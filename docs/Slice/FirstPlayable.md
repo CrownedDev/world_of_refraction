@@ -30,6 +30,12 @@ Title → New game → **hub realm** (purple weather) → Loadout / vendors → 
 
 In: anything on the route above. Parked: tutorials, term hints, text size (Crown 2026-11-30), co-op, sound, any second trial, any new system the route doesn't touch. A parked backlog job stays `TODO`; the slice doesn't edit `Backlog.md` order.
 
+## Stages (Crown, 2026-11-30: "do this in stages… start on a small section, i.e. hub design")
+
+- **Stage 1, the hub realm:** layout plan (`docs/Slice/HubRealm.md`), ground and dressing in `L_HubRealm`, its own purple area weather (S-3, hub half). Crown checks it before stage 2.
+- **Stage 2, the trial:** trial data, QA baseline, a boss win ends the run, enemy-turn pacing (S-2).
+- Later stages follow the order below.
+
 ## Order
 
 1. QA baseline of the route (editor worker) → fills G2, G6.
