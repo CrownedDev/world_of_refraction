@@ -1,4 +1,3 @@
-// CharacterSheetModel.cpp
 
 #include "UI/Menus/CharacterSheetModel.h"
 
@@ -27,10 +26,8 @@
 namespace CharacterSheetBuild
 {
 	constexpr float PERCENT = 100.0f;
-	/** A multiplier's decimals: "x1.48", and its change: "+0.12". */
 	constexpr int32 MULTIPLIER_DIGITS = 2;
 
-	/** How a sub-stat's composed value reads: a multiplier ("x1.48") or a share ("9%"). */
 	enum class EStatUnit : uint8
 	{
 		Multiplier,
@@ -43,7 +40,7 @@ namespace CharacterSheetBuild
 		EStatUnit Unit;
 	};
 
-	// The grouping of Rules CL-39 (ESubStat's own order is its save order, not this one).
+	// CL-39
 	const FStatRow MIND_STATS[] = {{ESubStat::Efficiency, EStatUnit::Percent},
 								   {ESubStat::SpellDamage, EStatUnit::Multiplier},
 								   {ESubStat::CritDamage, EStatUnit::Multiplier},
@@ -54,21 +51,17 @@ namespace CharacterSheetBuild
 								   {ESubStat::Reflex, EStatUnit::Multiplier}};
 	const FStatRow SPIRIT_STATS[] = {{ESubStat::Resistance, EStatUnit::Percent},
 									 {ESubStat::StatusMultiplier, EStatUnit::Multiplier},
-									 {ESubStat::Luck, EStatUnit::Multiplier}}; // a score its users scale (1.0 at full stat), not a chance
+									 {ESubStat::Luck, EStatUnit::Multiplier}};
 
-	// The game's element order (ESpellElement), the ones a hit can carry.
 	const ESpellElement RESISTED_ELEMENTS[] = {ESpellElement::Fire, ESpellElement::Water, ESpellElement::Earth,
 											   ESpellElement::Wind, ESpellElement::Lightning, ESpellElement::Light,
 											   ESpellElement::Darkness, ESpellElement::Void, ESpellElement::Reality};
 
-	/** The value the fight uses for Stat; false when the character has none (no character data). */
 	bool GetComposedStat(const UCharacterDataComponent &Character, ESubStat Stat, float &OutValue)
 	{
-		// The fight's own getters where a stat has one: they read the GAS attribute when UseGAS is on, so the
-		// sheet can't disagree with the fight. The rest compose their layers, which is what their getters return.
 		switch (Stat)
 		{
-		case ESubStat::Resistance: // the Spirit stat's buildup resistance (stat, gear, stones)
+		case ESubStat::Resistance:
 			OutValue = WoRResistance::GetGeneralStatusResistance(Character.GetOwner());
 			return true;
 		case ESubStat::SpellDamage:
@@ -103,7 +96,6 @@ namespace CharacterSheetBuild
 		return Unit == EStatUnit::Multiplier ? WoRCharacterSheet::FormatMultiplier(Value) : WoRCharacterSheet::FormatPercent(Value, /*bSigned=*/false);
 	}
 
-	/** B-635: what each sheet stat does, in the Profile's Details. */
 	FText GetStatDescription(ESubStat Stat)
 	{
 		switch (Stat)
@@ -135,7 +127,6 @@ namespace CharacterSheetBuild
 		}
 	}
 
-	/** A layer's factor as its share: x1.05 reads "+5%"; none when it changes nothing. */
 	void AddFactor(TArray<FCharacterSheetSource> &Sources, const FText &Label, float Factor)
 	{
 		if (!FMath::IsNearlyEqual(Factor, 1.0f))
@@ -144,14 +135,12 @@ namespace CharacterSheetBuild
 		}
 	}
 
-	/** B-635: the stat's bar, its layers and what it does. Stats with no layers (Resistance) show only their total. */
 	void FillStatDetails(const UCharacterDataComponent &Character, const FCharacterSheetPillar &Pillar, const FStatRow &Row, float Value,
 						 FCharacterSheetStat &Stat)
 	{
 		Stat.Description = GetStatDescription(Row.Stat);
 		FWoRStatLayers Layers;
 		const bool bHasLayers = Character.GetStatLayers(Row.Stat, Layers);
-		// The bar is full at the stat's ceiling; an unbounded stat (Reflex) uses the usual modifier ceiling.
 		const bool bBounded = bHasLayers && Layers.Max < TNumericLimits<float>::Max();
 		const float BarMax = bBounded ? Layers.Max : Row.Unit == EStatUnit::Percent ? 1.0f : CombatConstants::STAT_MODIFIER_MAX;
 		Stat.Fill = FMath::Clamp(Value / FMath::Max(BarMax, UE_KINDA_SMALL_NUMBER), 0.0f, 1.0f);
@@ -170,7 +159,6 @@ namespace CharacterSheetBuild
 		}
 	}
 
-	/** B-635: each pillar's Profile row and heading line. */
 	void SetPillarLines(EWorldPillar Pillar, FCharacterSheetPillar &Out)
 	{
 		switch (Pillar)
@@ -250,8 +238,7 @@ TArray<FCharacterSheetResistance> WoRCharacterSheet::BuildResistances(AActor *Ch
 	{
 		CharacterSheetBuild::GetComposedStat(*Data, ESubStat::Defense, Defence);
 	}
-	// D-168: Defence is the All line; Physical and Spell are the scope lines; then each element.
-	// Each line's bar is full at its own cap: Defence's ceiling, and the cap the scope and element lines share.
+	// D-168
 	const float TypeCap = WoRDamageMath::ELEMENT_DAMAGE_RESIST_CAP;
 	Lines.Add({LOCTEXT("ResistAll", "All"), Defence, ESpellElement::None, CombatConstants::DEFENSE_REDUCTION_CEILING});
 	Lines.Add({LOCTEXT("ResistPhysical", "Physical"), WoRResistance::GetScopeLineResistance(Character, /*bHitIsSpell=*/false), ESpellElement::None, TypeCap});
@@ -273,7 +260,7 @@ TArray<FCharacterSheetChange> WoRCharacterSheet::CompareSheets(const TArray<FCha
 	const FText Pattern = LOCTEXT("SheetChange", "{0} → {1} ({2})");
 	const auto Add = [&Changes, &Pattern](const FText &Label, const FText &Now, const FText &Then, const FText &Difference, float Delta)
 	{
-		if (!Now.EqualTo(Then)) // a change below what the line shows is no change
+		if (!Now.EqualTo(Then))
 		{
 			Changes.Add({Label, FText::Format(Pattern, Now, Then, Difference), Delta > 0.0f});
 		}
@@ -293,7 +280,7 @@ TArray<FCharacterSheetChange> WoRCharacterSheet::CompareSheets(const TArray<FCha
 				Now[Index].bMultiplier ? FText::AsNumber(Delta, &Signed) : FormatPercent(Delta, /*bSigned=*/true), Delta);
 		}
 	}
-	constexpr int32 FIRST_LINE_AFTER_ALL = 1; // the All line is Defence, already a Body stat above
+	constexpr int32 FIRST_LINE_AFTER_ALL = 1;
 	for (int32 Index = FIRST_LINE_AFTER_ALL; Index < FMath::Min(BeforeLines.Num(), AfterLines.Num()); ++Index)
 	{
 		const float Delta = AfterLines[Index].Fraction - BeforeLines[Index].Fraction;
@@ -346,7 +333,6 @@ FCharacterSheetPage WoRCharacterSheet::BuildPage(UWorld *World, int32 MemberInde
 	Page.Pillars = BuildPillars(*Character);
 	Page.Resistances = BuildResistances(Character->GetOwner(), Page.ScopeLineCount);
 
-	// Curses are held by the player, not by one member (UCurseSubsystem), so every sheet lists them.
 	if (const UCurseSubsystem *Curses = GI->GetSubsystem<UCurseSubsystem>())
 	{
 		for (const FName &CurseId : Curses->GetHeldCurses())
@@ -417,7 +403,6 @@ namespace CharacterSheetBuild
 
 const FPartyMember *WoRCharacterSheet::FindPartyMember(UWorld *World, int32 MemberIndex)
 {
-	// BuildParty skips members with no character data, so the same walk finds this row's member.
 	const UParty *Party = CharacterSheetBuild::FindLocalParty(World);
 	if (!Party)
 	{
