@@ -1,4 +1,3 @@
-// InventoryScreenWidget.cpp
 
 #include "UI/Menus/InventoryScreenWidget.h"
 
@@ -22,15 +21,13 @@
 
 namespace InventoryScreenStyle
 {
-	// This screen's own layout (screen_mockups/menus/inventory, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr int32 Columns = 6;
 	constexpr float TileSize = 144.0f;
-	constexpr float TileGap = 9.0f; // each side: 18 between tiles
+	constexpr float TileGap = 9.0f;
 	constexpr float TilePadding = 9.0f;
 	constexpr float GridWidth = Columns * (TileSize + 2.0f * TileGap);
 	constexpr int32 MarkFontSize = 38;
-	// B-487: icon sizes.
 	constexpr float TileIconSize = 72.0f;
 	constexpr float TileBadgeSize = 32.0f;
 	constexpr float DetailBadgeSize = 28.0f;
@@ -41,7 +38,6 @@ namespace InventoryScreenStyle
 	constexpr float ChoiceWidth = 450.0f;
 	constexpr float ChoicePadding = 15.0f;
 	constexpr int32 MaxDetailLines = 6;
-	/** The verb menu has at most three lines (Give, Store, Take); "Give to" at most the rest of the party. */
 	constexpr int32 MaxChoices = 3;
 
 	FLinearColor MarkColor(ESpellElement Element)
@@ -50,7 +46,7 @@ namespace InventoryScreenStyle
 		{
 			return DimColor;
 		}
-		// Darkness is near-black: on a dark tile it takes the pale outline colour instead (D-106).
+		// D-106
 		return ElementColors::NeedsTextOutline(Element) ? ElementColors::TextOutline : ElementColors::GetColorForElement(Element);
 	}
 }
@@ -58,7 +54,7 @@ namespace InventoryScreenStyle
 UInventoryScreenWidget::UInventoryScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its tiles and lines are plain borders
+	SetIsFocusable(true);
 }
 
 UInventoryScreenWidget *UInventoryScreenWidget::Open(APlayerController *PC)
@@ -93,7 +89,6 @@ void UInventoryScreenWidget::BuildTree()
 	UVerticalBox *Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Screen->SetContent(Main);
 
-	// Top: the character tabs, then the Gear / Pouch / Chest tabs.
 	UHorizontalBox *MemberRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToRow(MemberRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeySubTabPrev", "{SubTabPrev}")), FMargin(0.0f, 0.0f, SectionGap, 0.0f));
 	for (int32 Index = 0; Index < PartyConstants::MAX_PARTY_MEMBERS; ++Index)
@@ -122,7 +117,6 @@ void UInventoryScreenWidget::BuildTree()
 	AddToRow(PageRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyTabNext", "{TabNext}")), FMargin(TabGap, 0.0f, 0.0f, 0.0f));
 	AddToColumn(Main, PageRow, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 
-	// The tiles, and the focused tile's details and verbs.
 	UHorizontalBox *Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToColumn(Main, Body, FMargin(0.0f, SectionGap, 0.0f, SectionGap))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
@@ -167,8 +161,6 @@ void UInventoryScreenWidget::BuildTree()
 	Panel->SetContent(PanelColumn);
 	DetailName = MakeText(WidgetTree, NameFontSize, TextColor, true);
 	DetailKindLine = MakeText(WidgetTree, SmallFontSize, DimColor);
-	// B-487b: the header as in the loadout's box: a small quiet line (the thing's icon and kind), then its name and
-	// tier badge (B-487).
 	DetailIcon = MakeIcon(WidgetTree, DetailBadgeSize);
 	DetailTierBadge = MakeIcon(WidgetTree, DetailBadgeSize);
 	UHorizontalBox *KindRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -184,7 +176,6 @@ void UInventoryScreenWidget::BuildTree()
 		UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		DetailLabels.Add(MakeText(WidgetTree, LineFontSize, DimColor));
 		DetailValues.Add(MakeWrappedText(WidgetTree, LineFontSize, TextColor, true));
-		// B-487b: a line's icon (a socketed crystal's badge) takes its label's place.
 		DetailLineIcons.Add(MakeIcon(WidgetTree, DetailBadgeSize));
 		AddToRow(Line, DetailLineIcons.Last(), FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Top);
 		AddToRow(Line, MakeSized(WidgetTree, DetailLabelWidth, 0.0f, DetailLabels.Last()), FMargin(0.0f), VAlign_Top);
@@ -192,7 +183,6 @@ void UInventoryScreenWidget::BuildTree()
 		AddToColumn(PanelColumn, Line, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	}
 	DetailNote = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
-	// B-487: the effect's icon beside the note (a crystal's or stone's effect sentence).
 	DetailEffectIcon = MakeIcon(WidgetTree, DetailBadgeSize);
 	UHorizontalBox *NoteRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToRow(NoteRow, DetailEffectIcon, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Top);
@@ -213,7 +203,7 @@ void UInventoryScreenWidget::BuildTree()
 	AddToColumn(PanelColumn, StatusText, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
 	AddToRow(Body, MakeSized(WidgetTree, PanelWidth, 0.0f, Panel), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{SubTabs}  Character        {Tabs}  Tab        {Confirm}  Select        {Toggle}  Whole stack        {Second}  Sort        {Back}  Back"));
 	AddToColumn(Main, Hints)->SetHorizontalAlignment(HAlign_Right);
 }
@@ -240,7 +230,6 @@ UInventoryScreenWidget::FTileWidgets UInventoryScreenWidget::BuildTile(int32 Ind
 	UOverlaySlot *CountSlot = Layers->AddChildToOverlay(Count);
 	CountSlot->SetHorizontalAlignment(HAlign_Right);
 	CountSlot->SetVerticalAlignment(VAlign_Bottom);
-	// B-487: the icon in the letter's place and a tier badge in the top right corner.
 	UImage *Icon = MakeIcon(WidgetTree, TileIconSize);
 	UImage *IconCentre = nullptr;
 	UOverlaySlot *IconSlot = Layers->AddChildToOverlay(MakeIconStack(WidgetTree, Icon, TileIconSize, IconCentre));
@@ -295,7 +284,6 @@ UInventoryScreenWidget::FChoiceWidgets UInventoryScreenWidget::BuildChoice(UVert
 void UInventoryScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	// Every open starts on the first tab's first tile, unfiltered and unsorted, with nothing pending.
 	Tab = EInventoryScreenTab::Gear;
 	Filter = EInventoryScreenFilter::All;
 	Sort = EInventoryScreenSort::Kind;
@@ -319,7 +307,6 @@ bool UInventoryScreenWidget::NativeOnHandleBackAction()
 		RefreshSelection();
 		return true;
 	}
-	// Out of "Give to" the keys land back on Give, the line that opened it.
 	const bool bFromGiveTo = Focus == EInventoryScreenFocus::Receivers;
 	Focus = bFromGiveTo ? EInventoryScreenFocus::Verbs : EInventoryScreenFocus::Grid;
 	Choice = bFromGiveTo ? FMath::Max(0, Verbs.IndexOfByPredicate([](const FInventoryScreenVerb &Verb) { return Verb.Verb == EInventoryVerb::Give; })) : 0;
@@ -357,7 +344,7 @@ void UInventoryScreenWidget::RefreshData()
 	Filters = WoRInventoryScreen::GetFilters(Tab);
 	if (!Filters.Contains(Filter))
 	{
-		Filter = EInventoryScreenFilter::All; // each tab has its own row
+		Filter = EInventoryScreenFilter::All;
 	}
 	Page = WoRInventoryScreen::BuildPage(World, MemberKey(), Tab, Filter, Sort);
 	SelectedTile = Page.Tiles.Num() > 0 ? FMath::Clamp(SelectedTile, 0, Page.Tiles.Num() - 1) : 0;
@@ -376,7 +363,7 @@ void UInventoryScreenWidget::RefreshData()
 	}
 	if (PlaceText && SortText)
 	{
-		const FPauseMenuHeader Place = WoRPauseMenu::BuildHeader(World); // the game menu's words for where you are
+		const FPauseMenuHeader Place = WoRPauseMenu::BuildHeader(World);
 		PlaceText->SetText(Place.Subtitle.IsEmpty() ? Place.Title : FText::Format(LOCTEXT("Place", "{0} · {1}"), Place.Title, Place.Subtitle));
 		SortText->SetText(FText::Format(LOCTEXT("SortLine", "Sort: {0}"), WoRInventoryScreen::GetSortName(Sort)));
 	}
@@ -400,14 +387,13 @@ void UInventoryScreenWidget::RefreshData()
 	}
 	if (!TileGrid || !HeadingText || !EmptyText)
 	{
-		return; // headless: no tree
+		return;
 	}
 	HeadingText->SetText(Page.Heading);
 	SetShown(HeadingText, !Page.Heading.IsEmpty());
 	EmptyText->SetText(Page.EmptyNote);
 	SetShown(EmptyText, !Page.EmptyNote.IsEmpty());
 
-	// The pouch also draws its empty slots, then the ones the Jeweler still sells.
 	const int32 Shown = FMath::Max(Page.Tiles.Num(), Page.Slots) + Page.LockedSlots;
 	while (TileWidgets.Num() < Shown)
 	{
@@ -424,7 +410,6 @@ void UInventoryScreenWidget::RefreshData()
 		const bool bTile = Page.Tiles.IsValidIndex(Index);
 		const bool bLocked = !bTile && Index >= Page.Slots;
 		const FInventoryScreenTile Tile = bTile ? Page.Tiles[Index] : FInventoryScreenTile();
-		// B-487: the icon stands in for the letter when the icon table has it; the tier is a badge on the tile.
 		const bool bIcon = SetIcon(Widgets.Icon.Get(), bTile ? WoRIcons::Find(Tile.Icon) : nullptr);
 		SetIcon(Widgets.IconCentre.Get(), bIcon ? WoRIcons::FindCentre(Tile.Icon) : nullptr);
 		SetIcon(Widgets.TierBadge.Get(), bTile && Tile.bTierBadge ? WoRIcons::GetTierBadge(Tile.TierValue) : nullptr);
@@ -448,11 +433,10 @@ void UInventoryScreenWidget::RefreshSelection(bool bScrollIntoView)
 																	   : TArray<FInventoryScreenReceiver>();
 	if ((IsChoosing() && ChoiceCount() == 0) || (Focus == EInventoryScreenFocus::Filters && Filters.IsEmpty()))
 	{
-		Focus = EInventoryScreenFocus::Grid; // nothing to choose from: the keys go back to the tiles
+		Focus = EInventoryScreenFocus::Grid;
 	}
 	Choice = ChoiceCount() > 0 ? FMath::Clamp(Choice, 0, ChoiceCount() - 1) : 0;
 
-	// With the keys on the filter row no tile is lit: the lit filter is where they are.
 	const bool bTileLit = Focus != EInventoryScreenFocus::Filters;
 	for (int32 Index = 0; Index < TileWidgets.Num(); ++Index)
 	{
@@ -465,9 +449,8 @@ void UInventoryScreenWidget::RefreshSelection(bool bScrollIntoView)
 	}
 	if (!DetailName)
 	{
-		return; // headless: no tree
+		return;
 	}
-	// B-487: the icon before the name; the tier as a badge after it when the icon table has it, else in brackets as before.
 	SetIcon(DetailIcon, Focused ? WoRIcons::Find(Tile.Icon) : nullptr);
 	const bool bTierBadge = SetIcon(DetailTierBadge, Focused && Tile.bTierBadge ? WoRIcons::GetTierBadge(Tile.TierValue) : nullptr);
 	DetailName->SetText(Focused && !Tile.Tier.IsEmpty() && !bTierBadge ? FText::Format(LOCTEXT("NameAndTier", "{0} ({1})"), Tile.Name, Tile.Tier) : Tile.Name);
@@ -476,7 +459,7 @@ void UInventoryScreenWidget::RefreshSelection(bool bScrollIntoView)
 	{
 		const bool bShown = Tile.Details.IsValidIndex(Index);
 		const bool bLineIcon = SetIcon(DetailLineIcons[Index], bShown ? WoRIcons::Find(Tile.Details[Index].Icon) : nullptr);
-		SetShown(DetailLabels[Index]->GetParent(), !bLineIcon); // the label's sized box, so the value sits right after the icon
+		SetShown(DetailLabels[Index]->GetParent(), !bLineIcon);
 		SetShown(DetailLabels[Index], bShown);
 		SetShown(DetailValues[Index], bShown);
 		if (bShown)
@@ -489,7 +472,6 @@ void UInventoryScreenWidget::RefreshSelection(bool bScrollIntoView)
 	SetShown(DetailNoteRow, !Tile.Note.IsEmpty());
 	SetIcon(DetailEffectIcon, Focused ? WoRIcons::Find(Tile.EffectIcon) : nullptr);
 
-	// The verb menu, or "Give to" in its place.
 	const bool bGiving = Focus == EInventoryScreenFocus::Receivers;
 	SetShown(ChoiceHeading, bGiving);
 	for (int32 Index = 0; Index < ChoiceWidgets.Num(); ++Index)
@@ -535,7 +517,7 @@ void UInventoryScreenWidget::MoveTile(int32 DeltaColumn, int32 DeltaRow)
 
 	if (DeltaRow < 0 && !Filters.IsEmpty() && (SelectedTile < Columns || Page.Tiles.IsEmpty()))
 	{
-		Focus = EInventoryScreenFocus::Filters; // up off the top row of tiles
+		Focus = EInventoryScreenFocus::Filters;
 		Status = FText::GetEmpty();
 		RefreshSelection();
 		return;
@@ -562,7 +544,7 @@ void UInventoryScreenWidget::SelectFilter(int32 Index)
 	Filter = Filters[Index];
 	if (IsChoosing())
 	{
-		Focus = EInventoryScreenFocus::Grid; // the tile the menu was open on may be gone
+		Focus = EInventoryScreenFocus::Grid;
 	}
 	SelectedTile = 0;
 	Status = FText::GetEmpty();
@@ -574,7 +556,7 @@ void UInventoryScreenWidget::CycleSort()
 {
 	if (IsChoosing())
 	{
-		return; // not under an open verb menu: the tiles would move away from it
+		return;
 	}
 	Sort = WoRInventoryScreen::GetNextSort(Sort);
 	SelectedTile = 0;
@@ -615,7 +597,7 @@ void UInventoryScreenWidget::OpenLoadoutScreen()
 		UE_LOG(LogWoRUI, Warning, TEXT("[InventoryScreen] the Loadout screen did not open"));
 		return;
 	}
-	Loadout->ClickMemberChip(MemberIndex); // the same character (both screens list WoRLoadoutScreen::BuildMembers)
+	Loadout->ClickMemberChip(MemberIndex);
 	UE_LOG(LogWoRUI, Log, TEXT("[InventoryScreen] Loadout tab: opened the Equipment screen for member %d"), MemberIndex);
 }
 
@@ -646,7 +628,7 @@ void UInventoryScreenWidget::Confirm()
 {
 	if (Focus == EInventoryScreenFocus::Filters)
 	{
-		Focus = EInventoryScreenFocus::Grid; // the filter is already shown: A goes down to its tiles
+		Focus = EInventoryScreenFocus::Grid;
 		RefreshSelection();
 		return;
 	}
@@ -665,7 +647,6 @@ void UInventoryScreenWidget::Confirm()
 		break;
 	case EInventoryScreenFocus::Grid:
 	{
-		// Onto the first verb that can run (else the first, which says why it can't).
 		const int32 FirstAllowed = Verbs.IndexOfByPredicate([](const FInventoryScreenVerb &Verb) { return Verb.Refusal.IsEmpty(); });
 		Focus = EInventoryScreenFocus::Verbs;
 		Choice = FMath::Max(0, FirstAllowed);
@@ -777,7 +758,7 @@ FReply UInventoryScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 		{
 			if (Delta > 0)
 			{
-				Confirm(); // down off the filter row: back to the tiles
+				Confirm();
 			}
 		}
 		else
@@ -801,7 +782,7 @@ FReply UInventoryScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	}
 	if (InKeyEvent.IsRepeat())
 	{
-		return FReply::Handled(); // the keys below act once per press
+		return FReply::Handled();
 	}
 	if (IsConfirmKey(Key))
 	{
@@ -830,7 +811,6 @@ FReply UInventoryScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		HandleBackAction();
 		return FReply::Handled();
 	}
@@ -839,7 +819,6 @@ FReply UInventoryScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 
 int32 UInventoryScreenWidget::FindTileUnder(const FPointerEvent &MouseEvent) const
 {
-	// B-602: the tiles' places as scrolled now (a tile scrolled out of view keeps its last drawn place).
 	return WoRMenuStyle::FindScrolledRowUnder(TileScroll, FMath::Min(TileWidgets.Num(), Page.Tiles.Num()),
 											  [this](int32 Index) -> const UWidget * { return TileWidgets[Index].Frame.Get(); },
 											  MouseEvent.GetScreenSpacePosition());
@@ -860,14 +839,12 @@ int32 UInventoryScreenWidget::FindChoiceUnder(const FPointerEvent &MouseEvent) c
 
 FReply UInventoryScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks, so a resting cursor doesn't fight the keys.
 	if (!InMouseEvent.GetCursorDelta().IsZero())
 	{
 		const int32 OverChoice = FindChoiceUnder(InMouseEvent);
 		if (!IsChoosing())
 		{
-			// SelectTile ignores the tile already lit and a cursor over no tile.
-			SelectTile(FindTileUnder(InMouseEvent), /*bScrollIntoView=*/false); // the grid mustn't move under the cursor
+			SelectTile(FindTileUnder(InMouseEvent), /*bScrollIntoView=*/false);
 		}
 		else if (OverChoice != INDEX_NONE && OverChoice != Choice)
 		{
@@ -889,7 +866,7 @@ FReply UInventoryScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 	{
 		if (MemberTabs[Index] && MemberTabs[Index]->GetCachedGeometry().IsUnderLocation(Position))
 		{
-			if (Index != MemberIndex) // a click on the shown tab changes nothing
+			if (Index != MemberIndex)
 			{
 				MoveMember(Index - MemberIndex);
 			}
@@ -907,7 +884,7 @@ FReply UInventoryScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 			}
 			if (Tab == EInventoryScreenTab::Loadout)
 			{
-				OpenLoadoutScreen(); // a click on the tab opens it at once (keys land on it, then A)
+				OpenLoadoutScreen();
 			}
 			return FReply::Handled();
 		}
@@ -923,7 +900,6 @@ FReply UInventoryScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 	const int32 OverChoice = FindChoiceUnder(InMouseEvent);
 	if (OverChoice != INDEX_NONE)
 	{
-		// A click on a line chooses it, as moving onto it and pressing A does.
 		if (!IsChoosing())
 		{
 			Focus = EInventoryScreenFocus::Verbs;
