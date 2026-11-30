@@ -1,7 +1,4 @@
-// RunEndLoadoutSpec.cpp
-// B-508 (D-219, D-221 stage 1b): what each ending does to the worn-gear record. A quit, or a game closed mid-run, puts
-// back the record the run began with, wheel pick included; an extract, a boss win and a run out of wipes keep it as
-// the run left it. The run-start copy is saved with the run.
+// D-219, D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,7 +16,6 @@ namespace
 	constexpr int32 RUN_END_LOADOUT_PICKED_INDEX = 2;
 	const FName RUN_END_LOADOUT_KEY(TEXT("RunEndLoadoutTester"));
 
-	/** A record wearing one weapon, ACTIVE. */
 	FWornGear MakeRunEndWorn(const FGuid &Weapon)
 	{
 		FWornGear Worn;
@@ -34,8 +30,6 @@ BEGIN_DEFINE_SPEC(FRunEndLoadoutSpec, "WoR.Run.EndLoadout", EAutomationTestFlags
 	UPoolSubsystem *Pool = nullptr;
 	FWornGear HubWorn;
 	FWornGear RunWorn;
-	/** Opens a run (unless one is open) with the hub record kept, then changes the gear and the wheel pick as a run
-	 *  would. False without a pool. */
 	bool StartRunAndChangeGear();
 END_DEFINE_SPEC(FRunEndLoadoutSpec)
 
@@ -131,4 +125,4 @@ void FRunEndLoadoutSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

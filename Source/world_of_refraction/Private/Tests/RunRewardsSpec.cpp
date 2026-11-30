@@ -1,7 +1,4 @@
-// RunRewardsSpec.cpp
-// B-073 (D-006, D-048, D-094, D-159, Q-073): a win pays run Prisms at once and adds to the run's tally; the tally
-// (hub Gold, Gear / Skill Essence) is paid only at the run's end, scaled by difficulty, the boss bonus and the
-// multiplier; nothing outside a run.
+// D-006, D-048, D-094, D-159, Q-073
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -89,7 +86,6 @@ void FRunRewardsSpec::Define()
 			TestEqual(TEXT("no hub Gold mid-run"), Wallet->GetBalance(ECurrencyType::Prisms), HubBefore);
 			TestFalse(TEXT("the tally grew"), Run->GetRunTally().IsEmpty());
 
-			// The run's end (ExitTrial's PayRunEnd, win or lose).
 			const FRunPayout Payout = Run->GetRunEndPayout();
 			TestEqual(TEXT("paid to the one player"), Run->PayRunEnd(TestWorld->GetWorld()), 1);
 			TestEqual(TEXT("hub Gold at the end"), Wallet->GetBalance(ECurrencyType::Prisms), HubBefore + Payout.HubGold);
@@ -106,7 +102,7 @@ void FRunRewardsSpec::Define()
 			}
 			Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), RUN_REWARDS_TEST_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
 			Run->RecordFightReward(TestWorld->GetWorld(), EEncounterRank::MiniBoss);
-			const FRunPayout Payout = Run->GetRunEndPayout(); // no boss beaten: no bonus
+			const FRunPayout Payout = Run->GetRunEndPayout();
 			TestEqual(TEXT("the losing run's end pays"), Run->PayRunEnd(TestWorld->GetWorld()), 1);
 			TestEqual(TEXT("its hub Gold"), Wallet->GetBalance(ECurrencyType::Prisms), Payout.HubGold);
 		});
