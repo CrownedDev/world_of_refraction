@@ -263,6 +263,15 @@ namespace WoRLoadoutScreen
 	 *  pieces are back to default. Empty on success; else the reason (not a set). OutNote as StripSockets. */
 	WORLD_OF_REFRACTION_API FText BreakDownSet(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote);
 
+	/** B-656 (D-285): the bonded evolution in Member's active primary place, or an invalid ID. */
+	WORLD_OF_REFRACTION_API FGuid FindBondedEvolution(UWorld *World, const FLoadoutScreenMember &Member);
+
+	/** B-656 (D-285), the Spiritualist's Release: ends the bond and takes the evolution off with its removal wear
+	 *  (UInventoryComponent::ApplyEvolutionRemovalWear); a Generic's second weapon moves up, else the place is empty
+	 *  (PrimarySlotType None), so the weapon switch is no longer blocked. Empty on success; else the reason, and the
+	 *  bond stays. Paying is the caller's. */
+	WORLD_OF_REFRACTION_API FText ReleaseEvolution(UWorld *World, const FLoadoutScreenMember &Member);
+
 	/** D-231 (B-534): Row's Socket lists a Restore line: a gem below full, or a locked prebuilt's gem at 0 (an unlocked
 	 *  one at 0 is destroyed at fight end). */
 	WORLD_OF_REFRACTION_API bool IsRestoreOffered(const FLoadoutScreenRow &Row, int32 Socket);

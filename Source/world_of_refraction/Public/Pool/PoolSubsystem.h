@@ -704,6 +704,19 @@ public:
     const TMap<FGuid, FGuid> &GetGearSets() const { return GearSets; }
     void RestoreGearSets(const TMap<FGuid, FGuid> &Saved) { GearSets = Saved; }
 
+    // ==================== BONDED EVOLUTIONS (B-656, D-285) ====================
+    // An evolution put in a character's primary place is bonded to that character: the loadout won't take it off or
+    // swap it (ULoadoutComponent::TryChangeGear) until a Spiritualist releases it. A new run ends every bond.
+
+    void BondEvolution(const FGuid &InstanceID);
+    /** Ends InstanceID's bond; true when it had one. */
+    bool ReleaseEvolutionBond(const FGuid &InstanceID) { return BondedEvolutions.Remove(InstanceID) > 0; }
+    bool IsEvolutionBonded(const FGuid &InstanceID) const { return InstanceID.IsValid() && BondedEvolutions.Contains(InstanceID); }
+    /** A new run (UTrialRunSubsystem::StartRunGearAndGold): every bond ends. */
+    void ClearEvolutionBonds();
+    const TSet<FGuid> &GetBondedEvolutions() const { return BondedEvolutions; }
+    void RestoreEvolutionBonds(const TSet<FGuid> &Saved) { BondedEvolutions = Saved; }
+
     // ==================== CLASS DEFAULT KIT (D-221 stage 1c, B-511) ====================
     // The kit a trial starts on (UClassDefaultLoadoutData). Each character's kit pieces are minted once as its own:
     // owned, worn like any gear, but never sold, dismantled, given or put in the chest. PoolClassDefaults.cpp.
@@ -967,6 +980,11 @@ private:
     /** B-655: main hand -> off hand of each set kept in the inventory (LinkGearSet). Saved (FSavedPool::GearSets). */
     UPROPERTY()
     TMap<FGuid, FGuid> GearSets;
+
+    /** B-656 (D-285): the evolutions bonded to the character whose primary place holds them. Saved
+     *  (FSavedPool::BondedEvolutions). */
+    UPROPERTY()
+    TSet<FGuid> BondedEvolutions;
 
     /** B-511: character key -> its minted class default kit (MintClassDefaultKit). Saved (FSavedPool::ClassDefaultKits). */
     UPROPERTY()

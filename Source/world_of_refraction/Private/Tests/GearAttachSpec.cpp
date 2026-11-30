@@ -20,6 +20,7 @@
 #include "Inventory/InventoryComponent.h"
 #include "InventoryChangeRecorder.h"
 #include "Loadout/LoadoutComponent.h"
+#include "Pool/PoolSubsystem.h"
 
 namespace
 {
@@ -223,6 +224,17 @@ void FGearAttachSpec::Define()
 			TestFalse(TEXT("occupied weapon"), Inventory->AttachEvolutionToWeapon(WeaponId, Second));
 			TestFalse(TEXT("occupied ring"), Inventory->AttachEvolutionToRing(RingId, Second));
 			TestFalse(TEXT("unknown weapon"), Inventory->AttachEvolutionToWeapon(FGuid::NewGuid(), Second));
+		});
+
+		It("B-656 (D-285): never bonds an evolution on a weapon or a ring; each comes off as before", [this]()
+		{
+			const FGuid WeaponEvo = AddEvolution();
+			const FGuid RingEvo = AddEvolution();
+			TestTrue(TEXT("both attach"), Inventory->AttachEvolutionToWeapon(WeaponId, WeaponEvo) && Inventory->AttachEvolutionToRing(RingId, RingEvo));
+			const UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
+			if (!TestNotNull(TEXT("Pool"), Pool)) return;
+			TestFalse(TEXT("neither is bonded"), Pool->IsEvolutionBonded(WeaponEvo) || Pool->IsEvolutionBonded(RingEvo));
+			TestTrue(TEXT("both come off"), Inventory->RemoveEvolutionFromWeapon(WeaponId) && Inventory->RemoveEvolutionFromRing(RingId));
 		});
 
 		It("returns a removed evolution to inventory with 10% wear", [this]()

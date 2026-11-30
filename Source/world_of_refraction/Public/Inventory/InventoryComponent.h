@@ -402,6 +402,10 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Inventory|Weapons")
     bool RemoveEvolutionFromWeapon(FGuid WeaponPersistentID);
 
+    /** B-656 (D-285): an evolution leaving the character's primary place (a Spiritualist's Release) takes the same
+     *  removal wear as one taken off gear: its owned entry gets WornDurability less that wear. False when not owned. */
+    bool ApplyEvolutionRemovalWear(const FGuid &InstanceID, int32 WornDurability);
+
     // ==================== RING OPERATIONS ====================
 
     /** Add a ring to inventory */

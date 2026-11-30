@@ -1289,6 +1289,15 @@ FText ULoadoutComponent::FindNewFinding(const FCombatLoadout &Before, const FCom
     return FText::GetEmpty();
 }
 
+namespace LoadoutBond
+{
+    /** B-656: the evolution in Loadout's primary place (invalid when the place holds none). */
+    FGuid PrimaryEvolutionOf(const FCombatLoadout &Loadout)
+    {
+        return Loadout.PrimarySlotType == EPrimarySlotType::Evolution ? Loadout.PrimaryEvolutionInstance : FGuid();
+    }
+}
+
 bool ULoadoutComponent::TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCombatLoadout &)> Change, FText &OutRefusal)
 {
     const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
@@ -1302,14 +1311,40 @@ bool ULoadoutComponent::TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCom
     const TArray<FGatheredEffect> OldGearEffects = GetActiveEffectsGathered(GetOwner());
     const UInventoryComponent *Before = GetInventoryComponent();
     const FCombatLoadout WornBefore = Before && Before->SavedLoadouts.IsValidIndex(LoadoutIndex) ? Before->SavedLoadouts[LoadoutIndex] : FCombatLoadout();
-    if (!TryChangeLoadout(LoadoutIndex, true, [](const FCombatLoadout &, ECharacterClass) { return FText::GetEmpty(); }, Change, OutRefusal))
+    // B-656 (D-285): a bonded evolution stays in its place; the change is undone inside, so nothing is written.
+    UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+    const FGuid EvolutionBefore = LoadoutBond::PrimaryEvolutionOf(WornBefore);
+    const bool bBonded = Pool && Pool->IsEvolutionBonded(EvolutionBefore);
+    bool bMovesBonded = false;
+    const auto KeepBond = [&Change, &WornBefore, &EvolutionBefore, bBonded, &bMovesBonded](FCombatLoadout &Changed)
+    {
+        Change(Changed);
+        bMovesBonded = bBonded && LoadoutBond::PrimaryEvolutionOf(Changed) != EvolutionBefore;
+        if (bMovesBonded)
+        {
+            Changed = WornBefore;
+        }
+    };
+    if (!TryChangeLoadout(LoadoutIndex, true, [](const FCombatLoadout &, ECharacterClass) { return FText::GetEmpty(); }, KeepBond, OutRefusal))
     {
         return false;
     }
-    GetInventoryComponent()->SavedLoadouts[LoadoutIndex].RefreshActiveSlots(GetCharacterClass()); // B-309d4: the change wrote the slots
-    if (UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr)
+    if (bMovesBonded)
     {
-        Pool->RecordLeftSets(WornBefore, GetInventoryComponent()->SavedLoadouts[LoadoutIndex]); // B-655: a set taken off stays one piece
+        OutRefusal = LOCTEXT("EvolutionBonded", "Bonded: a Spiritualist can release it.");
+        UE_LOG(LogWoRLoadout, Log, TEXT("%s: loadout %d keeps its bonded evolution"), *GetNameSafe(GetOwner()), LoadoutIndex);
+        return false;
+    }
+    GetInventoryComponent()->SavedLoadouts[LoadoutIndex].RefreshActiveSlots(GetCharacterClass()); // B-309d4: the change wrote the slots
+    if (Pool)
+    {
+        const FCombatLoadout &After = GetInventoryComponent()->SavedLoadouts[LoadoutIndex];
+        Pool->RecordLeftSets(WornBefore, After); // B-655: a set taken off stays one piece
+        const FGuid EvolutionAfter = LoadoutBond::PrimaryEvolutionOf(After);
+        if (EvolutionAfter.IsValid() && EvolutionAfter != EvolutionBefore)
+        {
+            Pool->BondEvolution(EvolutionAfter); // B-656 (D-285): put in the primary place, it is bonded (the screen asked)
+        }
     }
     SwapGearEffects(OldGearEffects);
     if (UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr)
@@ -3479,8 +3514,14 @@ bool ULoadoutComponent::ClearBrokenPrimaryEvolution()
     FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
     if (Loadout.PrimarySlotType == EPrimarySlotType::Evolution && Loadout.PrimaryEvolution.IsBroken())
     {
+        const FGuid Broken = Loadout.PrimaryEvolutionInstance;
         Loadout.PrimaryEvolution = FEvolutionAttachment();
         Loadout.PrimaryEvolutionInstance = FGuid(); // clear the instance ref too — no stale GUID (matches ClearPrimaryEvolution)
+        const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+        if (UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr)
+        {
+            Pool->ReleaseEvolutionBond(Broken); // B-656 (D-285): a broken evolution leaves its place, no Spiritualist needed
+        }
         return true;
     }
     return false;

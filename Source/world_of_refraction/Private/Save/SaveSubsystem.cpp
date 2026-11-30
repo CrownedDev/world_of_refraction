@@ -1695,6 +1695,7 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 	{
 		Saved.GearSets.Add({Set.Key, Set.Value});
 	}
+	Saved.BondedEvolutions = Pool.GetBondedEvolutions().Array(); // B-656
 	for (const TPair<FName, FClassDefaultKitIDs> &Kit : Pool.GetAllClassDefaultKits()) // B-511
 	{
 		Saved.ClassDefaultKits.Add({Kit.Key, Kit.Value.Pieces, Kit.Value.OffHands, Kit.Value.Apparel});
@@ -2169,6 +2170,15 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 		}
 	}
 	Pool.RestoreGearSets(GearSets);
+	TSet<FGuid> Bonds; // B-656: a bond whose evolution is gone is left out
+	for (const FGuid &Bonded : Saved.BondedEvolutions)
+	{
+		if (Pool.FindEvolutionInPool(Bonded))
+		{
+			Bonds.Add(Bonded);
+		}
+	}
+	Pool.RestoreEvolutionBonds(Bonds);
 	TMap<FName, FClassDefaultKitIDs> Kits; // B-511
 	for (const FSavedClassDefaultKit &Kit : Saved.ClassDefaultKits)
 	{

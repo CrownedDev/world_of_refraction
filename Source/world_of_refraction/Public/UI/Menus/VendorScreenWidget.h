@@ -197,7 +197,7 @@ private:
 	bool IsSpiritualistService() const
 	{
 		return GetTab() == EVendorScreenTab::Repair || GetTab() == EVendorScreenTab::Curses || GetTab() == EVendorScreenTab::Merge ||
-			   GetTab() == EVendorScreenTab::Upgrade || GetTab() == EVendorScreenTab::SkillUpgrade;
+			   GetTab() == EVendorScreenTab::Upgrade || GetTab() == EVendorScreenTab::SkillUpgrade || GetTab() == EVendorScreenTab::Release;
 	}
 	/** Sell, Dismantle, Merge and Upgrade act on one character's things; Buy says who it is for in the panel, Item slots
 	 *  and Repair in their rows, and curses are the player's. */

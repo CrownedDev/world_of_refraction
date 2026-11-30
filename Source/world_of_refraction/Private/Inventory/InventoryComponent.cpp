@@ -2686,6 +2686,22 @@ bool UInventoryComponent::AttachFusionToRing(FGuid RingPersistentID, FFusionId F
     return AttachFusionToGear(Rings, RingPersistentID, FusionId, TEXT("AttachFusionToRing"));
 }
 
+bool UInventoryComponent::ApplyEvolutionRemovalWear(const FGuid &InstanceID, int32 WornDurability)
+{
+    FEvolutionInventoryEntry *Entry = FindOwnedEvolution(GetOwner(), InstanceID);
+    if (!Entry)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] ApplyEvolutionRemovalWear: %s is no owned evolution"), *InstanceID.ToString());
+        return false;
+    }
+    const int32 MaxDur = Entry->Item ? Entry->Item->MaxDurability : 0;
+    Entry->CurrentDurability = FMath::Max(0, WornDurability - FMath::CeilToInt(MaxDur * EVOLUTION_REMOVAL_WEAR_FRACTION));
+    UE_LOG(LogTemp, Log, TEXT("[InventoryComponent] Evolution %s left the primary place (durability %d, %.0f%% wear)"), *InstanceID.ToString(),
+           Entry->CurrentDurability, EVOLUTION_REMOVAL_WEAR_FRACTION * 100.0f);
+    BroadcastInventoryChanged(EInventoryChangeType::Removed);
+    return true;
+}
+
 bool UInventoryComponent::RemoveEvolutionFromWeapon(FGuid WeaponPersistentID)
 {
     return RemoveEvolutionFromGear(Weapons, WeaponPersistentID, TEXT("RemoveEvolutionFromWeapon"));

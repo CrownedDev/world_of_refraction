@@ -618,6 +618,9 @@ private:
 	bool FindScreenRow(FLoadoutScreenRow &OutRow) const;
 	/** B-648 (Q-648): what picking Item for the open filled socket destroys or sends back; empty when nothing comes out. */
 	FText GetSocketSwapWarning(const FLoadoutV2WindowItem &Item) const;
+	/** B-656 (D-285): picking an evolution for the character's own place bonds it: the question ("Bond Gale Force to
+	 *  Garrick? Only a Spiritualist can undo this."); empty for any other pick. */
+	FText GetBondAsk(const FLoadoutV2WindowItem &Item) const;
 	FText GetSlotName(ELoadoutV2Slot Slot) const;
 	FText GetSlotValue(ELoadoutV2Slot Slot) const;
 

@@ -15,6 +15,7 @@
 #include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
 #include "Currency/CurrencyComponent.h"
+#include "Currency/EconomyService.h"
 #include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
@@ -29,11 +30,14 @@
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
+#include "Save/SaveSubsystem.h"
+#include "Trial/TrialRunSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "UI/Menus/InventoryScreenModel.h"
 #include "UI/Menus/InventoryScreenWidget.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
+#include "UI/Menus/VendorScreenModel.h"
 #include "UI/WoRIconTable.h"
 
 namespace
@@ -420,6 +424,8 @@ void FInventoryScreenSpec::Define()
 		TestTrue(FString::Printf(TEXT("the tile's line says its cells (%s)"), *Screen->GetItems()[Tile].Line.ToString()), Screen->GetItems()[Tile].Line.ToString().EndsWith(CellsLine));
 		const FGuid EvolutionID = Screen->GetItems()[Tile].Evolution.InstanceID;
 		Screen->PressA();
+		TestTrue(TEXT("B-656: the bond is asked first"), Screen->IsSwapAsked());
+		Screen->PressA();
 		TestNotEqual(TEXT("no ask, no old cells list"), Screen->GetMode(), ELoadoutV2Mode::WindowAsk);
 		TestTrue(TEXT("the evolution is in the loadout at once"), Inventory->IsEvolutionInUse(EvolutionID));
 		TestTrue(TEXT("the window stays on the evolution's grid"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
@@ -450,9 +456,147 @@ void FInventoryScreenSpec::Define()
 		const FGuid SpareID = Screen->GetItems()[SpareTile].Evolution.InstanceID;
 		Screen->MoveInGrid(SpareTile - Screen->GetSelected(), 0);
 		if (!TestEqual(TEXT("the spare lit"), Screen->GetSelected(), SpareTile)) return;
+		TestTrue(TEXT("B-656: a Spiritualist releases the bond first"), Pool->ReleaseEvolutionBond(EvolutionID));
 		Screen->PressA();
+		Screen->PressA(); // B-656: the spare's bond asked, then confirmed
 		TestTrue(TEXT("A swaps them: the spare is in, the other out"), Inventory->IsEvolutionInUse(SpareID) && !Inventory->IsEvolutionInUse(EvolutionID));
 		TestTrue(TEXT("the grid stays"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
+	});
+
+	It("B-656 (D-285): an evolution put in the primary place asks first, B changes nothing, A bonds it, and bonded it stays", [this]()
+	{
+		if (!IsReady()) return;
+		MakeMemberGeneric();
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Evolution->ItemName = TEXT("Gale Force");
+		UEvolutionItemData *Spare = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Spare->ItemName = TEXT("Screen spare evolution");
+		if (!TestTrue(TEXT("two evolutions owned"), Inventory->AddEvolutionInstance(Evolution) && Inventory->AddEvolutionInstance(Spare))) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA();
+		const int32 EvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
+		if (!TestTrue(TEXT("the grid with an Evolution kind"), Screen->IsGridOpen() && EvolutionKind != INDEX_NONE)) return;
+		Screen->PickGridKind(EvolutionKind);
+		Screen->MoveInDirection(0, 1);
+		const int32 Tile = Screen->GetItems().IndexOfByPredicate([Evolution](const FLoadoutV2WindowItem &Item) { return Item.Evolution.Item == Evolution; });
+		if (!TestTrue(TEXT("its tile"), Tile != INDEX_NONE)) return;
+		Screen->MoveInGrid(Tile - Screen->GetSelected(), 0);
+		if (!TestEqual(TEXT("its tile lit"), Screen->GetSelected(), Tile)) return;
+		const FGuid EvolutionID = Screen->GetItems()[Tile].Evolution.InstanceID;
+
+		Screen->PressA();
+		const FString Ask = Screen->GetMessage().ToString();
+		TestTrue(FString::Printf(TEXT("A asks (%s)"), *Ask), Screen->IsSwapAsked() && Ask.Contains(TEXT("Bond Gale Force to Screen member 0? Only a Spiritualist can undo this.")));
+		TestFalse(TEXT("nothing in yet"), Inventory->IsEvolutionInUse(EvolutionID) || Pool->IsEvolutionBonded(EvolutionID));
+		Screen->PressBack();
+		TestTrue(TEXT("B cancels: the grid stays, nothing in, no bond"), !Screen->IsSwapAsked() && Screen->IsGridOpen() &&
+																		  !Inventory->IsEvolutionInUse(EvolutionID) && !Pool->IsEvolutionBonded(EvolutionID));
+		Screen->PressA();
+		Screen->PressA();
+		TestTrue(TEXT("A, A: in and bonded"), Inventory->IsEvolutionInUse(EvolutionID) && Pool->IsEvolutionBonded(EvolutionID));
+
+		const FText Bonded = FText::FromString(TEXT("Bonded: a Spiritualist can release it."));
+		ULoadoutComponent *Loadout = Inventory->GetOwner()->FindComponentByClass<ULoadoutComponent>();
+		if (!TestNotNull(TEXT("loadout"), Loadout)) return;
+		FText Refusal;
+		const bool bOff = Loadout->TryChangeGear(Inventory->ActiveLoadoutIndex, [](FCombatLoadout &Changed)
+												 {
+													 Changed.PrimarySlotType = EPrimarySlotType::None;
+													 Changed.PrimaryEvolutionInstance = FGuid();
+												 },
+												 Refusal);
+		TestFalse(TEXT("taking it off is refused"), bOff);
+		TestEqual(TEXT("... saying why"), Refusal.ToString(), Bonded.ToString());
+
+		const int32 SpareTile = Screen->GetItems().IndexOfByPredicate([Spare](const FLoadoutV2WindowItem &Item) { return Item.Evolution.Item == Spare; });
+		if (!TestTrue(TEXT("the spare's tile"), SpareTile != INDEX_NONE)) return;
+		const FGuid SpareID = Screen->GetItems()[SpareTile].Evolution.InstanceID;
+		Screen->MoveInGrid(SpareTile - Screen->GetSelected(), 0);
+		Screen->PressA();
+		Screen->PressA();
+		TestTrue(TEXT("swapping it out is refused"), Inventory->IsEvolutionInUse(EvolutionID) && !Inventory->IsEvolutionInUse(SpareID) && Pool->IsEvolutionBonded(EvolutionID));
+		TestTrue(FString::Printf(TEXT("... the screen says why (%s)"), *Screen->GetMessage().ToString()), Screen->GetMessage().ToString().Contains(Bonded.ToString()));
+
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability = 0;
+		TestTrue(TEXT("worn to nothing, it leaves its place"), Loadout->ClearBrokenPrimaryEvolution());
+		TestFalse(TEXT("... and its bond ends, no Spiritualist needed"), Pool->IsEvolutionBonded(EvolutionID));
+	});
+
+	It("B-656 (D-285, Q-656): the Spiritualist's Release, paid in the place's currency, frees the bonded evolution with wear", [this]()
+	{
+		if (!IsReady()) return;
+		MakeMemberGeneric();
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		AActor *Payer = Inventory->GetOwner();
+		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Evolution->ItemName = TEXT("Gale Force");
+		if (!TestTrue(TEXT("the evolution is owned"), Inventory->AddEvolutionInstance(Evolution))) return;
+		UEvolutionInventoryComponent *Owned = Payer->FindComponentByClass<UEvolutionInventoryComponent>();
+		UCurrencyComponent *Wallet = Payer->FindComponentByClass<UCurrencyComponent>();
+		ULoadoutComponent *Loadout = Payer->FindComponentByClass<ULoadoutComponent>();
+		if (!TestTrue(TEXT("its components"), Owned && Wallet && Loadout && Owned->Entries.Num() == 1)) return;
+		const FGuid EvolutionID = Owned->Entries[0].InstanceID;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA();
+		Screen->PickGridKind(Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution));
+		Screen->MoveInDirection(0, 1); // its one tile, lit
+		Screen->PressA();
+		Screen->PressA(); // the bond asked, then confirmed
+		if (!TestTrue(TEXT("in the primary place, bonded"), Inventory->IsEvolutionInUse(EvolutionID) && Pool->IsEvolutionBonded(EvolutionID))) return;
+		const int32 WornDurability = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability;
+
+		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(World());
+		Wallet->Spend(Currency, Wallet->GetBalance(Currency)); // an empty wallet first
+		FVendorScreenPage Page = WoRVendorScreen::BuildReleasePage(World(), Payer);
+		if (!TestEqual(TEXT("one row: the bonded member"), Page.Rows.Num(), 1)) return;
+		TestEqual(TEXT("the member's row"), Page.Rows[0].Member, KeyOf(SCREEN_MEMBER));
+		TestFalse(TEXT("greyed with no money"), Page.Rows[0].Refusal.IsEmpty());
+		TestFalse(TEXT("Release refused with no money"), WoRVendorScreen::RunService(World(), Payer, KeyOf(SCREEN_MEMBER), EVendorScreenTab::Release, Page.Rows[0]).IsEmpty());
+		TestTrue(TEXT("... the bond stays"), Pool->IsEvolutionBonded(EvolutionID));
+
+		Wallet->Add(Currency, WoRVendorScreen::EVOLUTION_RELEASE_PRICE);
+		Page = WoRVendorScreen::BuildReleasePage(World(), Payer);
+		const FText Done = WoRVendorScreen::RunService(World(), Payer, KeyOf(SCREEN_MEMBER), EVendorScreenTab::Release, Page.Rows[0]);
+		TestTrue(FString::Printf(TEXT("released (%s)"), *Done.ToString()), Done.IsEmpty());
+		TestFalse(TEXT("no bond"), Pool->IsEvolutionBonded(EvolutionID));
+		TestFalse(TEXT("off the loadout"), Inventory->IsEvolutionInUse(EvolutionID));
+		TestNotEqual(TEXT("the place is no evolution's: switching is free"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimarySlotType, EPrimarySlotType::Evolution);
+		TestTrue(FString::Printf(TEXT("it wore (%d < %d)"), Owned->Entries[0].CurrentDurability, WornDurability), Owned->Entries[0].CurrentDurability < WornDurability);
+		TestEqual(TEXT("paid"), Wallet->GetBalance(Currency), 0);
+		TestTrue(TEXT("the Release tab is empty now"), WoRVendorScreen::BuildReleasePage(World(), Payer).Rows.IsEmpty());
+	});
+
+	It("B-656 (D-285): a new run ends every bond; the bond is saved and a bond whose evolution is gone is left out (D-059)", [this]()
+	{
+		if (!IsReady()) return;
+		FEvolutionInventoryEntry Entry;
+		Entry.InstanceID = FGuid::NewGuid();
+		Entry.Item = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Pool->AddEvolutionToPool(Entry);
+		Pool->BondEvolution(Entry.InstanceID);
+		FSavedPool Saved = USaveSubsystem::CapturePool(*Pool);
+		TestTrue(TEXT("the bond is saved"), Saved.BondedEvolutions.Contains(Entry.InstanceID));
+		Saved.BondedEvolutions.Add(FGuid::NewGuid()); // an evolution that is gone
+
+		FWoRTestWorld After;
+		if (!TestTrue(TEXT("second world"), After.Create())) return;
+		UPoolSubsystem *Loaded = After.GetSubsystem<UPoolSubsystem>();
+		if (!TestNotNull(TEXT("second pool"), Loaded)) return;
+		USaveSubsystem::RestorePool(Saved, *Loaded);
+		TestTrue(TEXT("the bond is back"), Loaded->IsEvolutionBonded(Entry.InstanceID));
+		TestEqual(TEXT("... the gone one left out"), Loaded->GetBondedEvolutions().Num(), 1);
+
+		UTrialRunSubsystem *TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>();
+		if (!TestNotNull(TEXT("trial run"), TrialRun)) return;
+		TrialRun->StartRunGearAndGold(); // what EnterTrial does
+		TestFalse(TEXT("a new run: no bond"), Pool->IsEvolutionBonded(Entry.InstanceID));
 	});
 
 	It("B-640b (Crown): a new entry shows no socket rows before the main hand, the off hand dimmed; a picked weapon brings its sockets", [this]()
