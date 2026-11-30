@@ -218,6 +218,8 @@ public:
 	bool IsSkillsAllLearned() const { return bSkillsAllLearned; }
 	const FLoadoutV2SkillsPage &GetSkillsPage() const { return SkillsPage; }
 	const TArray<FLoadoutV2SkillRowRef> &GetSkillRows() const { return SkillRows; }
+	/** B-643 (specs): the picker grid's tiles pack to the left at their own size (no gaps between them). */
+	bool IsGridPackedLeft() const;
 	const TArray<FLoadoutScreenChoice> &GetSkillChoices() const { return SkillChoices; }
 	/** A: Edit an entry, Equip on the Add weapon frame; in Options, select; in the window, open a slot's list, Pick or
 	 *  Remove; when asked, Attach. */
@@ -741,6 +743,8 @@ private:
 	void ToggleSection(ELoadoutV2ListRowKind Header);
 	void RefreshSkills();
 	void PutPickedSkill();
+	/** B-643: why the full "+ Add skill" line does nothing: "All 3 slots are used: take one out first." */
+	FText GetSkillsFullMessage() const;
 	/** Debug: the Skills tab as shown (WoRLoadoutV2Skills::GetSkillsString), logged when the tab opens. */
 	void LogSkillsTab() const;
 	FLoadoutV2SkillsPage SkillsPage;

@@ -11,6 +11,7 @@
 #include "Components/EditableTextBox.h"
 #include "Components/ScrollBox.h"
 #include "Components/SizeBox.h"
+#include "Components/ScrollBoxSlot.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "Containers/Ticker.h"
@@ -544,7 +545,12 @@ TSharedRef<SWidget> ULoadoutV2ScreenWidget::RebuildWidget()
 		GridScroll->OnUserScrolled.AddUniqueDynamic(this, &ULoadoutV2ScreenWidget::HandleGridScrolled); // the card moves with its tile
 		GridTilePanel = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass());
 		GridTilePanel->SetSlotPadding(FMargin(TilePadding));
-		GridScroll->AddChild(GridTilePanel);
+		// B-643 (Crown: gaps in the picker grid): the tiles keep their size and the five columns and pack to the left;
+		// stretched to the scroll box's width, a grid of fewer tiles than columns spread them apart.
+		if (UScrollBoxSlot *TilesSlot = Cast<UScrollBoxSlot>(GridScroll->AddChild(GridTilePanel)))
+		{
+			TilesSlot->SetHorizontalAlignment(HAlign_Left);
+		}
 		AddToColumn(GridColumn, GridScroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		UHorizontalBox *GridLegend = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		UTextBlock *WornWord = MakeText(WidgetTree, SmallFontSize, DimColor);
@@ -862,7 +868,7 @@ void ULoadoutV2ScreenWidget::RefreshSkills()
 		Mode = ELoadoutV2Mode::SkillRows;
 		Selected = 0;
 	}
-	SkillRows = WoRLoadoutV2Skills::GetRows(SkillsPage, SkillEntry);
+	SkillRows = WoRLoadoutV2Skills::GetShownRows(SkillsPage, SkillEntry); // B-643 (Q-643): the filled slots, then + Add skill
 	if (Mode != ELoadoutV2Mode::SkillPicker)
 	{
 		return;
@@ -1225,6 +1231,10 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 	}
 	case ELoadoutV2Mode::SkillRows:
 	{
+		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bAdd)
+		{
+			return LOCTEXT("AddSkill", "+ Add skill"); // B-643 (Q-643), as the Equipment list's "+ Add equipment"
+		}
 		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Line) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Line]) : nullptr;
 		return Row && Row->Skill ? Row->Name : LOCTEXT("EmptySlotName", "Empty slot");
 	}
@@ -1388,6 +1398,10 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 		return LoadoutV2ScreenStyle::IsSlotFilled(Draft, Slots[Line]) ? FText::GetEmpty() : GetSlotValue(Slots[Line]); // D-257: filled, the piece says it
 	case ELoadoutV2Mode::SkillRows:
 	{
+		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bAdd)
+		{
+			return WoRLoadoutV2Skills::GetAddRowLine(SkillsPage, SkillEntry); // B-643: "2 of 3 free", "all 3 slots used"
+		}
 		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Line) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Line]) : nullptr;
 		return Row ? Row->KindLine : FText::GetEmpty();
 	}
@@ -1651,6 +1665,8 @@ bool ULoadoutV2ScreenWidget::IsLineRefused(int32 Line) const
 		return Slots.IsValidIndex(Line) && !GetSlotBlocker(Draft, Slots[Line]).IsEmpty(); // B-640b: the off hand before the main hand
 	case ELoadoutV2Mode::SkillPicker:
 		return SkillChoices.IsValidIndex(Line) && !SkillChoices[Line].Refusal.IsEmpty();
+	case ELoadoutV2Mode::SkillRows:
+		return SkillRows.IsValidIndex(Line) && SkillRows[Line].IsFullAddRow(); // B-643: every slot used, dimmed
 	case ELoadoutV2Mode::WindowItems:
 	case ELoadoutV2Mode::WindowAsk:
 	case ELoadoutV2Mode::ApparelItems:
@@ -2712,6 +2728,13 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		SkillButtons[SKILL_BUTTON_CHANGE].Label = LOCTEXT("SkillButtonChange", "{Confirm}  Change this slot");
 		SkillButtons[SKILL_BUTTON_TAKE_OUT].Label = LOCTEXT("SkillButtonTakeOut", "{Second}  Take it out");
 		SkillButtons[SKILL_BUTTON_TAKE_OUT].Refusal = Row && Row->Skill ? FText::GetEmpty() : LOCTEXT("SkillButtonEmpty", "The slot is empty.");
+		if (SkillRows[Selected].bAdd)
+		{
+			// B-643 (Q-643): the Add line opens the picker on the next free slot; with none free it says so.
+			SkillButtons[SKILL_BUTTON_CHANGE].Label = LOCTEXT("SkillButtonAdd", "{Confirm}  Add a skill");
+			SkillButtons[SKILL_BUTTON_CHANGE].Refusal = SkillRows[Selected].IsFullAddRow() ? GetSkillsFullMessage() : FText::GetEmpty();
+			SkillButtons[SKILL_BUTTON_TAKE_OUT].Refusal = LOCTEXT("SkillButtonNothing", "Nothing to take out.");
+		}
 		SkillButtons[SKILL_BUTTON_VIEW].Label = LOCTEXT("SkillButtonView", "{Toggle}  Short / full");
 	}
 	RightSubText->SetText(Sub);
@@ -4339,6 +4362,12 @@ void ULoadoutV2ScreenWidget::ShowTab(ELoadoutV2Tab NewTab)
 	}
 }
 
+bool ULoadoutV2ScreenWidget::IsGridPackedLeft() const
+{
+	const UScrollBoxSlot *TilesSlot = GridTilePanel ? Cast<UScrollBoxSlot>(GridTilePanel->Slot) : nullptr;
+	return TilesSlot && TilesSlot->GetHorizontalAlignment() == HAlign_Left;
+}
+
 void ULoadoutV2ScreenWidget::PutPickedSkill()
 {
 	if (!SkillChoices.IsValidIndex(Selected) || !SkillRows.IsValidIndex(SkillRowSelected) || !Members.IsValidIndex(MemberIndex))
@@ -4370,6 +4399,18 @@ void ULoadoutV2ScreenWidget::PutPickedSkill()
 	Mode = ELoadoutV2Mode::SkillRows;
 	Selected = SkillRowSelected;
 	RefreshData();
+	// B-643: the list is the filled slots in order, so the one just filled may sit on another line than its Add line.
+	if (const int32 Landed = WoRLoadoutV2Skills::FindShownLine(SkillRows, Ref); Landed != INDEX_NONE && Landed != Selected)
+	{
+		Selected = Landed;
+		RefreshView();
+	}
+}
+
+FText ULoadoutV2ScreenWidget::GetSkillsFullMessage() const
+{
+	const int32 Total = SkillsPage.Entries.IsValidIndex(SkillEntry) ? SkillsPage.Entries[SkillEntry].Total : 0;
+	return FText::Format(LOCTEXT("SkillSlotsFull", "All {0} slots are used: take one out first."), Total);
 }
 
 void ULoadoutV2ScreenWidget::PressA()
@@ -4385,6 +4426,12 @@ void ULoadoutV2ScreenWidget::PressA()
 	case ELoadoutV2Mode::SkillRows:
 		if (!SkillRows.IsValidIndex(Selected))
 		{
+			return;
+		}
+		if (SkillRows[Selected].IsFullAddRow())
+		{
+			Message = GetSkillsFullMessage(); // B-643: dimmed, and says why
+			RefreshView();
 			return;
 		}
 		SkillRowSelected = Selected;
