@@ -80,7 +80,7 @@ FString UMemoryData::GetRewardString(const FMemoryReward &Reward)
 		return FString::Printf(TEXT("%s %s"), *Kind, Reward.Skill ? *Reward.Skill->GetName() : TEXT("<none>"));
 	case EMemoryRewardKind::Title:
 	case EMemoryRewardKind::Curse:
-	case EMemoryRewardKind::RemoveCurse: // B-378
+	case EMemoryRewardKind::RemoveCurse:
 		return FString::Printf(TEXT("%s %s"), *Kind, *Reward.RewardId.ToString());
 	}
 	return Kind;
@@ -133,12 +133,12 @@ FString UMemoryData::GetConditionString(const FMemoryCondition &Condition)
 	case EMemoryConditionKind::FinishingBlow:
 		return FString::Printf(TEXT("finishing blow with %s by %s"), *NameOf(Condition.Item), *Whose);
 	case EMemoryConditionKind::PartyHas:
-		return FString::Printf(TEXT("%s present (any player)"), *NameOf(Condition.Character)); // B-376
+		return FString::Printf(TEXT("%s present (any player)"), *NameOf(Condition.Character));
 	case EMemoryConditionKind::CurseHeld:
-		return FString::Printf(TEXT("holding the curse %s"), *Condition.CurseId.ToString()); // B-378
+		return FString::Printf(TEXT("holding the curse %s"), *Condition.CurseId.ToString());
 	case EMemoryConditionKind::CounterReached:
 		return FString::Printf(TEXT("%s reached %d (%s)"), *Condition.CounterId.ToString(), Condition.CounterTarget,
-							   Condition.Character ? *NameOf(Condition.Character) : TEXT("all characters")); // B-379
+							   Condition.Character ? *NameOf(Condition.Character) : TEXT("all characters"));
 	}
 	return TEXT("<unknown>");
 }

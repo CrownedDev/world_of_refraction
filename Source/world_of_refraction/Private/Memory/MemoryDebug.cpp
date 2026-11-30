@@ -28,7 +28,6 @@ UMemoryData *MemoryDebug::FindMemory(FName MemoryId)
 	const IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	TArray<FAssetData> Assets;
 	Registry.GetAssetsByClass(UMemoryData::StaticClass()->GetClassPathName(), Assets, /*bSearchSubClasses=*/true);
-	// Most memories use their asset name as the id (GetMemoryId): try that without loading every memory first.
 	for (const FAssetData &Asset : Assets)
 	{
 		if (Asset.AssetName == MemoryId)
@@ -45,7 +44,7 @@ UMemoryData *MemoryDebug::FindMemory(FName MemoryId)
 		UMemoryData *Memory = Asset.AssetName == MemoryId ? nullptr : Cast<UMemoryData>(Asset.GetAsset());
 		if (Memory && Memory->GetMemoryId() == MemoryId)
 		{
-			return Memory; // an authored MemoryId
+			return Memory;
 		}
 	}
 	if (Registry.IsLoadingAssets())
