@@ -1,13 +1,4 @@
-// LoadoutBudgetSpec.cpp
-// B-285: pins the loadout budgets to the rules page (docs/Rules/01-classes-and-loadouts.md).
-// CL-10: a Resonator's primary cost + ring costs must be <= 5; D-206 (B-472): only what is inside costs: bare
-//        weapon or adapter 0, a crystal 1, a stone 1, an evolution 2, an evolution primary (alone) 2.
-// CL-11: at most 5 adapters (D-206: bare adapters are free, so the budget alone no longer limits them).
-// CL-12: the budget is a Resonator rule only (Generic and Refractor are never checked).
-// CL-34: innate spell cost = tier (F 1 ... S 7), total <= 24, 6 per school, -1 per pillar at
-//        Mind 4 / Body 7 / Spirit 5, never below 1.
-// CL-35: a Broken Darkness Refractor's budget is 48.
-// Each constant is checked against the page's literal, so a changed constant fails here.
+// CL-10, D-206, CL-11, CL-12, CL-34, CL-35
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -26,14 +17,14 @@
 
 namespace
 {
-	// Rules-page numbers (CL-10, CL-34, CL-35).
+	// CL-10, CL-34, CL-35
 	constexpr int32 LOADOUT_BUDGET_RULE_TOTAL = 5;
-	// D-206 (Crown 2026-11-14): the gear is free, only what is in it costs.
+	// D-206
 	constexpr int32 LOADOUT_BUDGET_RULE_BARE_WEAPON = 0;
 	constexpr int32 LOADOUT_BUDGET_RULE_CRYSTAL_WEAPON = 1;
 	constexpr int32 LOADOUT_BUDGET_RULE_EVOLVED_WEAPON = 2;
 	constexpr int32 LOADOUT_BUDGET_RULE_EVOLUTION_PRIMARY = 2;
-	constexpr int32 LOADOUT_BUDGET_RULE_RING = 1; // an adapter with a crystal
+	constexpr int32 LOADOUT_BUDGET_RULE_RING = 1;
 	constexpr int32 LOADOUT_BUDGET_RULE_EVOLVED_RING = 2;
 	constexpr int32 LOADOUT_BUDGET_RULE_MAX_ADAPTERS = 5;
 	constexpr int32 LOADOUT_BUDGET_RULE_INNATE = 24;
@@ -43,15 +34,13 @@ namespace
 	constexpr int32 LOADOUT_BUDGET_RULE_BODY_THRESHOLD = 7;
 	constexpr int32 LOADOUT_BUDGET_RULE_SPIRIT_THRESHOLD = 5;
 	constexpr int32 LOADOUT_BUDGET_RULE_COST_FLOOR = 1;
-	constexpr int32 LOADOUT_BUDGET_RULE_TIER_COSTS[] = {1, 2, 3, 4, 5, 6, 7}; // F, E, D, C, B, A, S
+	constexpr int32 LOADOUT_BUDGET_RULE_TIER_COSTS[] = {1, 2, 3, 4, 5, 6, 7};
 
-	/** A weapon with a crystal (1) fills the budget with this many crystal adapters (1 each). */
 	constexpr int32 LOADOUT_BUDGET_TEST_RINGS_TO_FILL = 4;
 
-	/** Far more rings than any count cap would allow (CL-12). */
+	// CL-12
 	constexpr int32 LOADOUT_BUDGET_TEST_MANY_RINGS = 8;
 
-	/** A-tier spells (6 points each) that exactly fill the innate budget of 24. */
 	constexpr int32 LOADOUT_BUDGET_TEST_A_TIER_SPELLS = 4;
 
 	enum class ELoadoutBudgetTestWeapon : uint8
@@ -91,7 +80,7 @@ namespace
 		}
 		else
 		{
-			Ring.RingEntry.AttachedItem.Kind = EAttachedItemKind::Crystal; // D-206: a bare adapter is free
+			Ring.RingEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;  // D-206
 		}
 		return Ring;
 	}
@@ -182,7 +171,6 @@ void FLoadoutBudgetSpec::Define()
 
 		It("costs an evolved adapter 2 (CL-10, D-206)", [this]()
 		{
-			// Crystal weapon 1 + two evolved adapters 4 = 5.
 			FCombatLoadout Loadout = LoadoutBudgetWeaponPrimary(ELoadoutBudgetTestWeapon::Crystal);
 			LoadoutBudgetAddRings(Loadout, 2, /*bEvolved=*/true);
 			TestFalse(TEXT("1 + 2 + 2: passes"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
@@ -197,9 +185,9 @@ void FLoadoutBudgetSpec::Define()
 			TestFalse(TEXT("5 crystal adapters at 1 each: passes"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 			for (FRingLoadoutEntry &Ring : Loadout.RingLoadout)
 			{
-				Ring.RingEntry.AttachedItem = FRuntimeAttachedItem(); // bare: free
+				Ring.RingEntry.AttachedItem = FRuntimeAttachedItem();
 			}
-			Loadout.RingLoadout.Add(LoadoutBudgetRing(false)); // 6 adapters costing 1 in all
+			Loadout.RingLoadout.Add(LoadoutBudgetRing(false));
 			TestTrue(TEXT("a 6th adapter is refused by the count, not the budget"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 		});
 
@@ -271,4 +259,4 @@ void FLoadoutBudgetSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

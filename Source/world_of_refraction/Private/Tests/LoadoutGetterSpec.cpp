@@ -1,8 +1,3 @@
-// LoadoutGetterSpec.cpp
-// ULoadoutComponent's read getters (B-022): the active loadout is the inventory's saved
-// loadout at ActiveLoadoutIndex (or an empty default), and the loadout's class follows the
-// owner's CharacterData. Written against the copying getter first, so the reference getter
-// must give the same results.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -30,7 +25,6 @@ BEGIN_DEFINE_SPEC(FLoadoutGetterSpec, "WoR.Loadout.Getters",
 				  EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 TUniquePtr<FWoRTestWorld> TestWorld;
 
-/** A combatant of the given class with an inventory and a loadout initialised from its data. */
 ULoadoutComponent *SpawnLoadoutOwner(ECharacterClass CharClass, UInventoryComponent *&OutInventory)
 {
 	UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -121,4 +115,4 @@ void FLoadoutGetterSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
