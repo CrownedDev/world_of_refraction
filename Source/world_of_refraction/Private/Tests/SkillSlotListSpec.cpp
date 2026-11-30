@@ -1,7 +1,4 @@
-// SkillSlotListSpec.cpp
-// B-351 (D-145, changes CL-20): one skill-slot list per weapon. Slots by tier (F 1, E 2, D 3, C 4, B 5, A 6, S 6);
-// B-518 (D-224): nothing pre-fills it (a weapon's built-ins don't play); the player fills any slot and can empty it. B-437 (D-175): a stone adds no
-// slots; a weapon has its tier's slots plus its crystal's, 12 at most.
+// D-145, CL-20, D-224, D-175
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,16 +19,16 @@ namespace
 		EItemTier Tier;
 		int32 Slots;
 	};
-	/** CL-20 / D-145: F 1 .. A 6, S 6. */
+	// CL-20, D-145
 	const FSlotsByTier SLOT_TEST_TIERS[] = {
 		{EItemTier::F_Tier, 1}, {EItemTier::E_Tier, 2}, {EItemTier::D_Tier, 3}, {EItemTier::C_Tier, 4},
 		{EItemTier::B_Tier, 5}, {EItemTier::A_Tier, 6}, {EItemTier::S_Tier, 6}};
-	/** D-175: no stone adds a slot, whatever its kind. */
+	// D-175
 	const ECrystalType SLOT_TEST_STONES[] = {ECrystalType::DamageStone, ECrystalType::StatStone, ECrystalType::MaxHPStone,
 											 ECrystalType::DurabilityStone, ECrystalType::HealingStone};
 	const FCrystalId SLOT_TEST_S_GEM(ECrystalType::Garnet, EItemTier::S_Tier);
 	constexpr int32 SLOT_TEST_GEM_DURABILITY = 5;
-	/** D-175: an S weapon's 6 slots plus an S gem's 6. */
+	// D-175
 	constexpr int32 SLOT_TEST_MAX_SLOTS = 12;
 	constexpr int32 SLOT_TEST_F_SLOTS = 1;
 	constexpr int32 SLOT_TEST_FIRST = 0;
@@ -103,7 +100,7 @@ void FSkillSlotListSpec::Define()
 
 	It("counts the tier's slots plus the crystal's with any stone attached, 12 at most (B-437, D-175)", [this]()
 	{
-		WeaponSpellRules::FScopedWeaponSpells Rule(false); // the D-027 default, whatever the console says
+		WeaponSpellRules::FScopedWeaponSpells Rule(false);  // D-027
 		for (const ECrystalType Stone : SLOT_TEST_STONES)
 		{
 			Entry.WeaponEntry.Tier = EItemTier::F_Tier;
@@ -121,7 +118,7 @@ void FSkillSlotListSpec::Define()
 
 	It("reaches the loadout's ability list, which combat and the AI read (B-351c)", [this]()
 	{
-		Entry.WeaponEntry.Tier = EItemTier::E_Tier; // two slots
+		Entry.WeaponEntry.Tier = EItemTier::E_Tier;
 		TestTrue(TEXT("the second slot takes a skill"), Entry.ReplaceSkill(SLOT_TEST_SECOND, Chosen));
 		FCombatLoadout Loadout;
 		Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
