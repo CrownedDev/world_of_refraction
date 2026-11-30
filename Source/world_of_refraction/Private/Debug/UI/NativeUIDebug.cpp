@@ -1,4 +1,3 @@
-// NativeUIDebug.cpp
 
 #include "Debug/UI/NativeUIDebug.h"
 #include "Combat/CombatOrchestrator.h"
