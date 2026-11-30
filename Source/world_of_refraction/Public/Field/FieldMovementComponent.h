@@ -1,23 +1,4 @@
-// FieldMovementComponent.h
-// B-214a (D-099, Design/FieldAbilities.md): field movement on the map pawn. AWoRHubController adds it on possess
-// (server) and it replicates to the owning client.
-//   - The normal dash: everyone, free, on a cooldown.
-//   - The active field skill (FFieldSkillChoice), whose home is the party record (FPartyMember::FieldSkill, saved);
-//     a pawn with no record keeps it here. Double-tap sprint (IA_Field_MovementSkill) or wor.Field.Activate uses it.
-//   - Enhanced Sprint: a faster sprint while on (by the source's element), EP per second while moving at sprint speed
-//     (Q-214a, Crown), off at 0 EP or on a second double-tap. UHubMovementLibrary::ComputeHubSprintSpeed reads GetSprintSpeedMultiplier.
-// B-214c (moves in FieldMovementMoves.cpp): Glide (a slow fall, toggled in the air), High jump (and one double jump per
-// airtime), Air dash (once per airtime along the aim; Lightning blinks), and wall-run while Enhanced Sprint is on.
-// B-214d (FieldMovementFlight.cpp): Flight, toggled; EP per second (hovering when still), a height ceiling above the
-// take-off ground and Zone.NoFly volumes, each liftable by effects (FFieldFlightLimits).
-// B-214e (FieldMovementAdvanced.cpp): Teleport (Void), Phase step, Mark and recall, Super launch, Regroup.
-// B-214f (FieldMovementAttack.cpp): the field attack: a swing ahead; hitting an encounter starts its fight with first
-// strike and the hit's buildup (the element and physical type of the entry in use, Ice held with Water).
-// B-503 (D-215): the entry in use is one stop of a cycle through the whole loadout (weapons, rings, the innate element,
-// evolutions), replacing B-214g's Innate / Weapon / Ring switch; a weapon swings, every other entry throws the pulse.
-// B-214h: the evolution on the character's own slot adds an always-on sprint bonus and augments the field skill (cheaper
-// EP, flight limits it lifts).
-// A client's calls go to the server (it spends the EP and owns the record); the on / off state and the choice replicate.
+// D-099, Q-214a, D-215
 
 #pragma once
 
@@ -162,8 +143,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Field")
 	FFieldAttackEntry CycleFieldAttack(bool bHold = false);
 
-	/** B-503m3 (D-217): the wheel's pick: makes that stop (an index into GetFieldAttackEntries, clamped) the one in use,
-	 *  kept as CycleFieldAttack keeps it, and returns it. */
+	/** The wheel's pick: makes that stop (an index into GetFieldAttackEntries, clamped) the one in use, kept as CycleFieldAttack keeps it, and returns it. (D-217) */
 	UFUNCTION(BlueprintCallable, Category = "Field")
 	FFieldAttackEntry SelectFieldAttack(int32 Index);
 
@@ -216,12 +196,11 @@ private:
 	UFUNCTION(Server, Reliable)
 	void ServerFieldAttack(bool bHeld);
 
-	/** B-503b: the swing, or the pulse's cast, on every machine (a look only: the host times the hit itself). */
+	/** The swing, or the pulse's cast, on every machine (a look only: the host times the hit itself). */
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlayFieldSwing(UAnimMontage *Montage);
 
-	/** B-503c: the pulse's look on every machine, from the hand to End in Colour: FieldPulseVFX, or a plain line and
-	 *  ball until it is authored. */
+	/** The pulse's look on every machine, from the hand to End in Colour: FieldPulseVFX, or a plain line and ball until it is authored. */
 	UFUNCTION(NetMulticast, Unreliable)
 	void MulticastPlayFieldPulse(FVector_NetQuantize Start, FVector_NetQuantize End, FLinearColor Colour);
 
@@ -329,7 +308,7 @@ private:
 	float BaseBrakingFlying = 0.0f;
 	FTimerHandle FlightDrainTimer;
 
-	/** B-214e, server: Mark and recall's mark (one at a time, this level only). */
+	/** Server: Mark and recall's mark (one at a time, this level only). */
 	UPROPERTY(Replicated)
 	bool bHasRecallMark = false;
 	FVector RecallMark = FVector::ZeroVector;

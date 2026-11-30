@@ -1,4 +1,3 @@
-// FieldSkillRules.cpp
 
 #include "Field/FieldSkillTypes.h"
 

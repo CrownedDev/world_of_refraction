@@ -1,12 +1,3 @@
-// FieldSkillUnlockSubsystem.h
-// B-214b (Design/FieldAbilities.md "Rank needed", Crown 2026-10-27): the account's field skill unlocks. It keeps, per
-// aura (USpellData::FieldAura) and element, the best rank any character has reached with an aura spell of that element;
-// a movement type is unlocked for an element once each of its auras has reached its rank there (FieldSkillRules), and
-// then anyone with a source of that element can pick it. Ranks only go up: a spell levelled down or given away later
-// doesn't lock a type again. Kept on the save (FSavedFieldUnlocks).
-// Fed by UEconomyService::LevelUpSpell (a rank-up), the store's skill changes (a learn, a give) and a scan of the
-// store's spells on load and on a pick. Per machine: in co-op the host's unlocks decide the host's checks.
-// Debug: GetUnlocksString; wor.Field.Unlocks, wor.Field.Unlock <Type> <Element> (FieldMovementDebug).
 
 #pragma once
 

@@ -1,8 +1,4 @@
-// FieldSkillTypes.h
-// B-214a (D-099, Design/FieldAbilities.md): field movement on the map. One active field skill per character: a source
-// (innate / weapon / ring) and a movement type. The source's element styles it and sets its strength; the normal dash
-// is everyone's and needs no source. FieldSkillRules holds the pure pick / start / speed rules the component applies. B-214b adds the unlock rules
-// (an aura spell of the source's element at rank 3 or 7 unlocks a type; UFieldSkillUnlockSubsystem keeps the account's ranks).
+// D-099
 
 #pragma once
 
@@ -140,7 +136,7 @@ struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	EFieldAttackKind Kind = EFieldAttackKind::Weapon;
 
-	/** B-503k (D-217): the strip above the card: "Sword", "Fire Sword"; a pulse just "Fire". Empty unarmed and plain. */
+	/** The strip above the card: "Sword", "Fire Sword"; a pulse just "Fire". Empty unarmed and plain. (D-217) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	FText Name;
 
@@ -152,7 +148,7 @@ struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	EPhysicalDamageType Physical = EPhysicalDamageType::None;
 
-	/** B-503i: a weapon's type, for its icon-table icon when the weapon has no icon of its own; unused for other kinds. */
+	/** A weapon's type, for its icon-table icon when the weapon has no icon of its own; unused for other kinds. */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	EWeaponType WeaponType = EWeaponType::Sword;
 
@@ -160,7 +156,7 @@ struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	TObjectPtr<class UTexture2D> Icon = nullptr;
 
-	/** B-503b: a weapon's swing on the map (its attack's USkillDataBase::FieldMontage); unset for every other kind. */
+	/** A weapon's swing on the map (its attack's USkillDataBase::FieldMontage); unset for every other kind. */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	TSoftObjectPtr<class UAnimMontage> SwingMontage;
 
@@ -168,20 +164,19 @@ struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	bool bHoldStep = false;
 
-	/** B-503m4 (D-217): the loadout entry this option belongs to, the wheel slice's name ("Sword", "Storm Ring"). */
+	/** The loadout entry this option belongs to, the wheel slice's name ("Sword", "Storm Ring"). (D-217) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	FText SliceName;
 
-	/** B-503m4 (D-217): the option's own word on the wheel's centre ("Plain", "Fire", "Ice", "(R) Fire", "Dark Fire"). */
+	/** The option's own word on the wheel's centre ("Plain", "Fire", "Ice", "(R) Fire", "Dark Fire"). (D-217) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	FText OptionName;
 
-	/** B-503m4 (D-217 "Ice"): the Water option's Ice (was the held attack, B-214f). */
+	/** The Water option's Ice (was the held attack, B-214f). (D-217) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	bool bIce = false;
 
-	/** B-503s (D-218): the weapon a weapon slice swings (its PersistentID); picking it puts that weapon in hand. Unset
-	 *  for an infusion of the weapon already in hand and for a pulse. */
+	/** The weapon a weapon slice swings (its PersistentID); picking it puts that weapon in hand. Unset for an infusion of the weapon already in hand and for a pulse. (D-218) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	FGuid WeaponId;
 
@@ -191,13 +186,11 @@ struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	TObjectPtr<class UTexture2D> SliceOffHandIcon = nullptr;
 
-	/** B-530 (D-229): the slice is an adapter: its tile is the socket frame with the slice's element badge inside
-	 *  (WoRIcons::MakeAdapterIcon), not a piece icon. */
+	/** The slice is an adapter: its tile is the socket frame with the slice's element badge inside (WoRIcons::MakeAdapterIcon), not a piece icon. (D-229) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	bool bSliceAdapter = false;
 
-	/** B-514 (D-222 "The text and the frame"): the piece's type on the strip's second line: the held type ("Sword and
-	 *  Shield"), an adapter's form ("Ring"), "Evolution"; empty for the innate. */
+	/** The piece's type on the strip's second line: the held type ("Sword and Shield"), an adapter's form ("Ring"), "Evolution"; empty for the innate. (D-222) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	FText SliceType;
 
