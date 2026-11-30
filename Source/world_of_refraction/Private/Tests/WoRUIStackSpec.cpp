@@ -1,5 +1,3 @@
-// WoRUIStackSpec.cpp
-// B-103: the CommonUI base layer. A layer stack takes the test screen; Back closes it.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -43,10 +41,6 @@ void FWoRUIStackSpec::Define()
 
 	It("pushes the test screen onto a layer stack and removes it again", [this]()
 	{
-		// A stack lives in a user widget's tree (its widget pool needs that parent), as in the root layout.
-		// Any concrete user widget hosts it; the stack set as root wins over the screen's own content.
-		// Headless, so nothing is shown: activation through the stack (it needs Slate and the CommonUI
-		// input data) is checked in PIE (docs/PIE/B-103.md).
 		UUserWidget *Host = CreateWidget<UWoRTestScreen>(TestWorld->GetWorld(), UWoRTestScreen::StaticClass());
 		if (!TestTrue(TEXT("host widget with a tree"), Host && Host->WidgetTree))
 		{
@@ -65,4 +59,4 @@ void FWoRUIStackSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
