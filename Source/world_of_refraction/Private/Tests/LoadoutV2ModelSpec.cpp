@@ -248,8 +248,7 @@ void FLoadoutV2ModelSpec::Define()
 		const TArray<FLoadoutV2KindChoice> TwoWeapons = WoRLoadoutV2::BuildAddKinds(Loadout, ECharacterClass::Generic);
 		TestEqual(TEXT("two weapons: greyed with the class limit"), TwoWeapons[0].Refusal.ToString(), FString(TEXT("A Generic holds at most 2 weapons.")));
 		TestTrue(TEXT("the adapter still fits"), TwoWeapons[1].Refusal.IsEmpty());
-		TestEqual(TEXT("B-650: two weapons, nowhere for the first to move"), TwoWeapons[2].Refusal.ToString(),
-				  FString(TEXT("The evolution goes first, and nothing here can move down to make room.")));
+		TestTrue(TEXT("B-650b: two weapons: the evolution still fits (the second weapon leaves)"), TwoWeapons[2].Refusal.IsEmpty());
 		FLoadoutV2Draft Ring;
 		Ring.Kind = ELoadoutV2DraftKind::Adapter;
 		Ring.Adapter = LoadoutV2TestAdapter();
@@ -259,10 +258,9 @@ void FLoadoutV2ModelSpec::Define()
 
 		FCombatLoadout Refractor;
 		WoRLoadoutV2::ApplyDraft(Refractor, ECharacterClass::Caster, LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Staff"), EWeaponType::Staff)), Refusal);
-		for (const FLoadoutV2KindChoice &Kind : WoRLoadoutV2::BuildAddKinds(Refractor, ECharacterClass::Caster))
-		{
-			TestFalse(TEXT("a Refractor's one entry is taken: every kind refused"), Kind.Refusal.IsEmpty());
-		}
+		const TArray<FLoadoutV2KindChoice> RefractorKinds = WoRLoadoutV2::BuildAddKinds(Refractor, ECharacterClass::Caster);
+		TestTrue(TEXT("a Refractor's one entry is taken: weapon and adapter refused"), !RefractorKinds[0].Refusal.IsEmpty() && !RefractorKinds[1].Refusal.IsEmpty());
+		TestTrue(TEXT("B-650b: the evolution still fits (it replaces the piece)"), RefractorKinds[2].Refusal.IsEmpty());
 		TestEqual(TEXT("B-503u: with its class limit"), WoRLoadoutV2::BuildAddKinds(Refractor, ECharacterClass::Caster)[0].Refusal.ToString(),
 				  FString(TEXT("A Refractor holds at most 1 piece.")));
 		FCombatLoadout Resonator;
@@ -322,13 +320,69 @@ void FLoadoutV2ModelSpec::Define()
 
 		FCombatLoadout Resonator;
 		WoRLoadoutV2::ApplyDraft(Resonator, ECharacterClass::Resonator, LoadoutV2WeaponDraft(Blade), Refusal);
-		TestEqual(TEXT("a Resonator's one weapon has nowhere to move: refused, saying why"),
-				  WoRLoadoutV2::CheckDraft(Resonator, ECharacterClass::Resonator, Evolution, CellsAfter).ToString(),
-				  FString(TEXT("The evolution goes first, and nothing here can move down to make room.")));
+		FLoadoutV2Draft Ring;
+		Ring.Kind = ELoadoutV2DraftKind::Adapter;
+		Ring.Adapter = LoadoutV2TestAdapter();
+		WoRLoadoutV2::ApplyDraft(Resonator, ECharacterClass::Resonator, Ring, Refusal);
+		const FCombatLoadout ResonatorBefore = Resonator;
+		const FText ResonatorCheck = WoRLoadoutV2::CheckDraft(Resonator, ECharacterClass::Resonator, Evolution, CellsAfter);
+		TestTrue(FString::Printf(TEXT("B-650b (CL-05): a Resonator's evolution takes its weapon's place (%s)"), *ResonatorCheck.ToString()), ResonatorCheck.IsEmpty());
+		TestTrue(TEXT("it goes in"), WoRLoadoutV2::ApplyDraft(Resonator, ECharacterClass::Resonator, Evolution, Refusal) && Resonator.IsEvolutionLoadout());
+		TestFalse(TEXT("the weapon left the loadout"), Resonator.PrimaryWeapon.IsValid());
+		TestTrue(TEXT("its adapter untouched"), Resonator.RingLoadout.Num() == 1 && Resonator.RingLoadout[0].RingEntry.PersistentID == Ring.Adapter.PersistentID);
+		TestEqual(TEXT("the notice names it"), WoRLoadoutV2::GetLeftEntryNames(ResonatorBefore, Resonator, ECharacterClass::Resonator).ToString(), FString(TEXT("Ashen Blade")));
+
 		FCombatLoadout Refractor;
 		WoRLoadoutV2::ApplyDraft(Refractor, ECharacterClass::Caster, LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Staff"), EWeaponType::Staff)), Refusal);
-		TestEqual(TEXT("a Refractor's one entry is taken"), WoRLoadoutV2::CheckDraft(Refractor, ECharacterClass::Caster, Evolution, CellsAfter).ToString(),
-				  FString(TEXT("A Refractor carries one entry.")));
+		const FCombatLoadout RefractorBefore = Refractor;
+		TestTrue(TEXT("B-650b (CL-04): a Refractor's evolution replaces its one piece"),
+				 WoRLoadoutV2::ApplyDraft(Refractor, ECharacterClass::Caster, Evolution, Refusal) && Refractor.IsEvolutionLoadout() && !Refractor.PrimaryWeapon.IsValid());
+		TestEqual(TEXT("the staff is named"), WoRLoadoutV2::GetLeftEntryNames(RefractorBefore, Refractor, ECharacterClass::Caster).ToString(), FString(TEXT("Staff")));
+		TestEqual(TEXT("a second evolution is still refused"), WoRLoadoutV2::CheckDraft(Refractor, ECharacterClass::Caster, Evolution, CellsAfter).ToString(),
+				  FString(TEXT("One evolution at a time: pick another in its entry to swap.")));
+	});
+
+	It("B-650b (D-284, CL-03/22): a Generic's evolution goes first, the first weapon moves down and the second leaves; removing it doesn't bring that back", [this]()
+	{
+		const FWeaponInventoryEntry Blade = LoadoutV2TestWeapon(TEXT("Ashen Blade"), EWeaponType::Sword);
+		const FWeaponInventoryEntry Maul = LoadoutV2TestWeapon(TEXT("Quarry Maul"), EWeaponType::Hammer);
+		FCombatLoadout Loadout;
+		FText Refusal;
+		WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Generic, LoadoutV2WeaponDraft(Blade), Refusal);
+		WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Generic, LoadoutV2WeaponDraft(Maul), Refusal);
+		FLoadoutV2Draft Evolution;
+		Evolution.Kind = ELoadoutV2DraftKind::Evolution;
+		Evolution.Socket1 = LoadoutV2TestEvolution();
+		Evolution.EvolutionInstance = FGuid::NewGuid();
+		TestTrue(TEXT("two weapons: the evolution kind still fits"), WoRLoadoutV2::BuildAddKinds(Loadout, ECharacterClass::Generic)[2].Refusal.IsEmpty());
+		const FCombatLoadout Before = Loadout;
+		if (!TestTrue(TEXT("it goes in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Generic, Evolution, Refusal)))
+		{
+			return;
+		}
+		TestTrue(TEXT("the evolution first, the blade second (CL-22: a Generic keeps its secondary weapon)"),
+				 Loadout.IsEvolutionLoadout() && Loadout.SecondaryWeapon.WeaponEntry.PersistentID == Blade.PersistentID);
+		TestEqual(TEXT("the maul left, named"), WoRLoadoutV2::GetLeftEntryNames(Before, Loadout, ECharacterClass::Generic).ToString(), FString(TEXT("Quarry Maul")));
+		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Generic);
+		if (TestEqual(TEXT("two entries"), Page.Entries.Num(), 2))
+		{
+			TestTrue(TEXT("the evolution comes off"), WoRLoadoutV2::RemoveEntry(Loadout, ECharacterClass::Generic, Page.Entries[0], Refusal));
+			TestTrue(TEXT("the maul doesn't come back"), Loadout.PrimaryWeapon.WeaponEntry.PersistentID != Maul.PersistentID &&
+															 Loadout.SecondaryWeapon.WeaponEntry.PersistentID != Maul.PersistentID);
+		}
+
+		FCombatLoadout Adapter;
+		FLoadoutV2Draft Ring;
+		Ring.Kind = ELoadoutV2DraftKind::Adapter;
+		Ring.Adapter = LoadoutV2TestAdapter();
+		Adapter.PrimarySlotType = EPrimarySlotType::Ring;
+		Adapter.PrimaryRing.RingEntry = Ring.Adapter;
+		Adapter.BuildSlotsFromOldFields(ECharacterClass::Generic);
+		const FCombatLoadout AdapterBefore = Adapter;
+		TestTrue(TEXT("Q-650b: an adapter first goes to the adapter entry"),
+				 WoRLoadoutV2::ApplyDraft(Adapter, ECharacterClass::Generic, Evolution, Refusal) && Adapter.IsEvolutionLoadout() &&
+					 Adapter.RingLoadout.Num() == 1 && Adapter.RingLoadout[0].RingEntry.PersistentID == Ring.Adapter.PersistentID);
+		TestTrue(TEXT("... nothing left"), WoRLoadoutV2::GetLeftEntryNames(AdapterBefore, Adapter, ECharacterClass::Generic).IsEmpty());
 	});
 
 	It("gives the Edit window's box the lit slot's piece, or what an empty slot takes (B-503u)", [this]()
