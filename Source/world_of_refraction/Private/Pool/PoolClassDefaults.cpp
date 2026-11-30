@@ -290,6 +290,7 @@ TArray<FGuid> UPoolSubsystem::WearClassDefaultKit(FName CharacterKey, const FCla
 	if (!Kit.InnateSpellPicks.IsEmpty())
 	{
 		Worn.InnateSpells = Kit.InnateSpellPicks;
+		RunInnatePicks.Add(CharacterKey);
 	}
 	SetWornGear(CharacterKey, Worn);
 	SetWheelPick(CharacterKey, FWheelPick());

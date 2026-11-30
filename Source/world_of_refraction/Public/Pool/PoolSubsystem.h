@@ -711,6 +711,10 @@ private:
     UPROPERTY()
     TMap<FName, FWornGear> RunStartWornGear;
 
+    /** Character keys whose innate places hold the Gate's spells this run; their own come back when it ends (D-288). */
+    // shortcut: not saved, so a run resumed from a save keeps the Gate's spells after it ends; save it with the Gate kit's save step.
+    TSet<FName> RunInnatePicks;
+
     /** Character key -> its hub skill list while a run uses its run list (BeginRunSkills). */
     UPROPERTY()
     TMap<FName, FPoolSkills> RunStartSkills;

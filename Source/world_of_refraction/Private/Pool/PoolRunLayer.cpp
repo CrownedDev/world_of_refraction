@@ -108,6 +108,7 @@ void UPoolSubsystem::BeginRunLayer()
     RunMarks.Reset();
     RunStartItems = CountHeldItems();
     RunStartWornGear.Reset();
+    RunInnatePicks.Reset();
     bRunLayerActive = true;
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer open"));
 }
@@ -418,6 +419,18 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
     EndRunLayer(/*bKeepUpgrades=*/bKept, /*bKeepRunSockets=*/Ending != EPoolRunEnding::Quit, WornNow);
     if (Ending != EPoolRunEnding::Quit)
     {
+        // D-288: the Gate's spells fill a Refractor's innate places for the run only.
+        for (const FName &Key : RunInnatePicks)
+        {
+            const FWornGear *Start = RunStart.Find(Key);
+            FWornGear *Now = WornGear.Find(Key);
+            if (Start && Now)
+            {
+                Now->InnateSpells = Start->InnateSpells;
+                OnWornGearChanged.Broadcast(Key);
+            }
+        }
+        RunInnatePicks.Reset();
         return;
     }
     // D-219
