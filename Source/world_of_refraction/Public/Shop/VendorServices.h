@@ -1,13 +1,4 @@
-// VendorServices.h
-// B-445 (D-177, D-193; changes D-131): selling and dismantling are done at a vendor, not from the inventory.
-//   Sell       every vendor with a shop screen (Blacksmith, Jeweler, Spiritualist) buys a member's weapons, adapters and
-//              pouch crystals / stones for half the tier's buy price (Q-445, the duplicate convert's rule), in the
-//              place's currency.
-//   Dismantle  the Blacksmith takes apart gear and crystals; the Spiritualist evolutions. Hub only, never during a run;
-//              what is dismantled is gone until it is found again.
-// Plain functions, so the placeholder (wor.UI.Vendor, UVendorServiceWidget), the vendor screen to come (B-456) and the
-// specs route through the same code. They act through UEconomyService on the member's spawned actor.
-// Service names: WoRGameNames::GetVendorServiceName (D-062). Debug: GetRowsString, wor.Vendor.PrintServices.
+// D-177, D-193, D-131, Q-445, D-062
 
 #pragma once
 

@@ -1,4 +1,3 @@
-// MerchantShopSubsystem.cpp
 
 #include "Shop/MerchantShopSubsystem.h"
 

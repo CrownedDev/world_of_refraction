@@ -1,16 +1,3 @@
-// MerchantShopSubsystem.h
-// Owns the hub shop window lifecycle (Cluster 3a): AMerchantInteractable::Interact()
-// calls OpenForMerchant, which creates the shop widget, adds it to the viewport, and
-// brackets the modal state (UIOnly input + cursor + pause — the hub is real-time);
-// Close() unwinds all of it. Mirrors UCombatCommandMenuSubsystem only in OUTER shape
-// (GameInstanceSubsystem + Open/Close/IsOpen + weak state refs) — unlike that data-only
-// subsystem, this one owns the widget directly (modal window, single owner).
-//
-// No purchase logic here: the widget (Cluster 3b) calls UEconomyService::Purchase.
-//
-// ShopWindowClass comes from config (DefaultGame.ini [/Script/world_of_refraction.MerchantShopSubsystem])
-// once 3b authors the WBP. Null class = NO_UI_YET fallback: Open logs and skips the
-// widget (and the input/pause bracket, so PIE can never soft-lock without a Close path).
 
 #pragma once
 

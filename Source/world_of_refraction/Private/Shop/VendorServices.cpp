@@ -1,4 +1,3 @@
-// VendorServices.cpp
 
 #include "Shop/VendorServices.h"
 
