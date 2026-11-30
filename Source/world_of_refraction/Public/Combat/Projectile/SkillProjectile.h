@@ -1,6 +1,3 @@
-// SkillProjectile.h
-// Unified spell delivery actor - handles the Projectile delivery type
-// AOE and Instant don't spawn this actor - use ActionExecutor directly
 
 #pragma once
 
@@ -17,11 +14,6 @@ class USpellData;
 class USkillDataBase;
 struct FSkillCastEntry;
 
-// ==================== DELEGATES ====================
-
-/** Broadcast when projectile hits target (or reaches target location). CastEntryIndex carries which
- *  CastArray entry spawned this projectile (Stage 6 cluster 4) so the arrival handler can resolve the
- *  per-entry defense difficulty; INDEX_NONE for non-entry (loose/test) projectiles. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FiveParams(
     FOnSkillImpact,
     AActor *, Target,
@@ -30,13 +22,12 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_FiveParams(
     int32, Damage,
     int32, CastEntryIndex);
 
-/** Broadcast when target successfully dodged (moved out of impact zone) */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(
     FOnSkillDodged,
     AActor *, Target,
     FVector, ImpactLocation);
 
-/** B-231b: what a client needs to fly a cosmetic copy of the server's projectile (CombatPresentation multicast). */
+/** What a client needs to fly a cosmetic copy of the server's projectile (CombatPresentation multicast). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FCosmeticProjectileLaunch
 {
@@ -71,8 +62,6 @@ struct WORLD_OF_REFRACTION_API FCosmeticProjectileLaunch
 	float VisualScale = 1.0f;
 };
 
-// ==================== MAIN CLASS ====================
-
 /**
  * ASkillProjectile
  *
@@ -94,8 +83,6 @@ class WORLD_OF_REFRACTION_API ASkillProjectile : public AActor
 
 public:
     ASkillProjectile();
-
-    // ==================== COMPONENTS ====================
 
 protected:
     /** Root scene component */
@@ -119,7 +106,6 @@ protected:
     UNiagaraComponent *HitFX;
 
 public:
-    // ==================== EVENTS ====================
 
     /** Called when spell reaches target / impact point */
     UPROPERTY(BlueprintAssignable, Category = "Events")
@@ -128,8 +114,6 @@ public:
     /** Called when target successfully dodged */
     UPROPERTY(BlueprintAssignable, Category = "Events")
     FOnSkillDodged OnSkillDodged;
-
-    // ==================== CONFIGURATION ====================
 
 protected:
     /** Delivery behavior type */
@@ -140,9 +124,7 @@ protected:
     UPROPERTY(BlueprintReadOnly, Category = "Config")
     ESpellElement Element;
 
-    /** Reference to the source skill data (spell, ability, or attack). Base-typed
-     *  (Cast-VFX generalization Step A) so non-spell skills can drive deliveries;
-     *  stored for inspection only — never read back by code. */
+    /** Reference to the source skill data (spell, ability, or attack). */
     UPROPERTY(BlueprintReadOnly, Category = "Config")
     USkillDataBase *SourceSpell;
 
@@ -175,7 +157,6 @@ protected:
     float VisualScale;
 
 public:
-    // ==================== INITIALIZATION ====================
 
     /**
      * Initialize the projectile with spell data and combat context
@@ -198,14 +179,6 @@ public:
         int32 FinalDamage,
         ESpellElement InResolvedElement);
 
-    /** Entry-based initialization (D6 Stage 12): delivery values (type, speed)
-     *  come from the Cast ENTRY; the skill supplies element/color context only.
-     *  Base-typed (USkillDataBase) so abilities/attacks deliver Cast entries too
-     *  (Cast-VFX generalization Step A). Element lives on USpellData, not the
-     *  shared base, so it's read through a USpellData cast inside — spells tint
-     *  by their resolved Element. The caller supplies InResolvedElement (Cluster 3c —
-     *  Step B): the cast's resolved element for spells, the action element for non-spell
-     *  skills. C++-only — the runner's dispatch path. */
     void InitializeProjectile(
         const FSkillCastEntry &Entry,
         USkillDataBase *Skill,
@@ -217,10 +190,6 @@ public:
         int32 InCastEntryIndex,
         ESpellElement InResolvedElement);
 
-    /** Thin forwarding overload — keeps existing spell callers (which pass a
-     *  USpellData*) compiling unchanged by upcasting to the base overload above.
-     *  Defined in the .cpp, not inline: the Derived→Base upcast needs the full
-     *  USpellData type, which this header only forward-declares. */
     void InitializeProjectile(
         const FSkillCastEntry &Entry,
         USpellData *Spell,
@@ -245,26 +214,14 @@ public:
         UNiagaraSystem *InProjectileFX,
         UNiagaraSystem *InHitFX);
 
-    /**
-     * Start projectile movement and activate VFX
-     * Call after SetVFXAssets and InitializeProjectile
-     */
-
     UFUNCTION(BlueprintCallable, Category = "SkillProjectile")
     void Launch();
 
-    /** B-231b (server): what a client needs to fly a copy of this projectile (after InitializeProjectile and
-     *  SetVFXAssets). */
     FCosmeticProjectileLaunch MakeCosmeticLaunch() const;
 
-    /** B-231b (client): set up as a cosmetic copy from the server's launch: same path, speed, element, scale and
-     *  VFX; it bursts on arrival and does nothing else (no dodge check, no impact or dodge event). Then Launch().
-     *  It needs no target (one not replicated yet) and always ends (COSMETIC_MAX_LIFETIME). */
     void InitializeCosmetic(AActor *InCaster, const FCosmeticProjectileLaunch &InLaunch);
 
-    /** B-231b: a client's copy (no gameplay). */
     bool IsCosmeticOnly() const { return bCosmeticOnly; }
-    // ==================== GETTERS ====================
 
     UFUNCTION(BlueprintPure, Category = "SkillProjectile")
     FORCEINLINE ESpellDeliveryType GetDeliveryType() const { return DeliveryType; }
@@ -278,43 +235,26 @@ public:
     UFUNCTION(BlueprintPure, Category = "SkillProjectile")
     FORCEINLINE float GetImpactRadius() const { return ImpactRadius; }
 
-    // ==================== RUNTIME STATE ====================
-
-    /** Cast-array index of the entry that spawned this projectile (Option A — barrage/beam share it).
-     *  INDEX_NONE (-1) = not entry-spawned (loose-field / test path) -> cluster-4 reader falls back to
-     *  Easy x1.0. Read at arrival in cluster 4. */
     int32 CastEntryIndex = INDEX_NONE;
 
-    /** Has the projectile reached its destination? */
     bool bHasImpacted = false;
 
-    /** Has Launch() been called? Prevents Tick until ready */
     bool bIsLaunched = false;
 
-    /** B-231b: a client's cosmetic copy (InitializeCosmetic). */
     bool bCosmeticOnly = false;
 
     UFUNCTION(BlueprintPure, Category = "SkillProjectile")
     FORCEINLINE bool HasImpacted() const { return bHasImpacted; }
 
 protected:
-    // ==================== LIFECYCLE ====================
 
     virtual void BeginPlay() override;
     virtual void Tick(float DeltaTime) override;
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-    /** Shared tail of both InitializeProjectile overloads: target capture,
-     *  collision sizing, positioning, colors/scale. Callers set the per-source
-     *  fields (delivery/speed) first. */
     void InitializeCommon();
 
-    // ==================== MOVEMENT ====================
-
-    /** Projectile: Move toward fixed target location */
     void TickProjectile(float DeltaTime);
-
-    // ==================== COLLISION ====================
 
     UFUNCTION()
     void OnHitBoxOverlap(
@@ -325,29 +265,17 @@ protected:
         bool bFromSweep,
         const FHitResult &SweepResult);
 
-    // ==================== RESOLUTION ====================
-
-    /** Called when projectile reaches destination */
     void ResolveImpact();
 
-    /** Check if target dodged by moving */
     bool CheckMoveDodge() const;
 
-    /** Spawn hit VFX and cleanup */
     void PlayHitEffect(FVector Location);
 
-    /** Cleanup and destroy */
     void DestroyProjectile();
 
-    // ==================== VFX ====================
-
-    /** Apply element colors to Niagara components */
     void ApplyElementColors();
 
-    /** Scale VFX components to VisualScale */
     void ApplyVisualScale();
-
-    // ==================== DEBUG ====================
 
 #if WITH_EDITOR
 public:
