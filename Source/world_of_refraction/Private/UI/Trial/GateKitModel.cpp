@@ -1,0 +1,296 @@
+// D-288
+
+#include "UI/Trial/GateKitModel.h"
+
+#include "Character/CharacterData.h"
+#include "Character/PlayerBuild.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
+#include "Party/Party.h"
+#include "Party/PartySessionSubsystem.h"
+#include "Pool/PoolSubsystem.h"
+#include "Skills/Definitions/AbilityData.h"
+#include "Skills/Definitions/SpellData.h"
+#include "Trial/TrialRunSubsystem.h"
+#include "WoRGameNames.h"
+#include "WoRLog.h"
+
+#define LOCTEXT_NAMESPACE "WoRGateKit"
+
+namespace
+{
+	enum class EGateKitRow : uint8
+	{
+		Weapon,
+		Skill,
+		Ring,
+		Spell
+	};
+
+	EGateKitRow GetRowKind(ECharacterClass Class, int32 Row, int32 &OutIndex)
+	{
+		OutIndex = Row;
+		if (Class == ECharacterClass::Generic)
+		{
+			OutIndex = Row - 1;
+			return Row == 0 ? EGateKitRow::Weapon : EGateKitRow::Skill;
+		}
+		return Class == ECharacterClass::Resonator ? EGateKitRow::Ring : EGateKitRow::Spell;
+	}
+
+	template <typename T>
+	T *StepChoice(const TArray<T *> &Choices, const T *Current, int32 Delta, TFunctionRef<bool(const T *)> IsTaken)
+	{
+		const int32 Count = Choices.Num();
+		const int32 Direction = Delta > 0 ? 1 : -1;
+		const int32 Start = Choices.IndexOfByKey(Current);
+		int32 Index = Start != INDEX_NONE ? Start : (Direction > 0 ? -1 : Count);
+		for (int32 Step = 0; Step < Count; ++Step)
+		{
+			Index = (Index + Direction + Count) % Count;
+			if (!IsTaken(Choices[Index]))
+			{
+				return Choices[Index];
+			}
+		}
+		return const_cast<T *>(Current);
+	}
+
+	template <typename T>
+	TArray<T *> Raw(const TArray<TObjectPtr<T>> &Assets)
+	{
+		TArray<T *> Out;
+		for (const TObjectPtr<T> &Asset : Assets)
+		{
+			if (Asset)
+			{
+				Out.Add(Asset.Get());
+			}
+		}
+		return Out;
+	}
+
+	template <typename T>
+	void SetAt(TArray<TObjectPtr<T>> &Picks, int32 Index, T *Value)
+	{
+		if (Picks.Num() <= Index)
+		{
+			Picks.SetNum(Index + 1);
+		}
+		Picks[Index] = Value;
+	}
+
+	template <typename T>
+	T *GetAt(const TArray<TObjectPtr<T>> &Picks, int32 Index)
+	{
+		return Picks.IsValidIndex(Index) ? Picks[Index].Get() : nullptr;
+	}
+
+	FText NameOf(const UEquipmentDataBase *Gear)
+	{
+		return Gear ? FText::FromString(Gear->GetDisplayName()) : LOCTEXT("None", "(none)");
+	}
+
+	FText NameOf(const USkillDataBase *Skill)
+	{
+		return Skill ? FText::FromString(Skill->Name) : LOCTEXT("None", "(none)");
+	}
+
+	void FillSkills(FStartKitPick &Pick, const FClassStarterList &List)
+	{
+		const TArray<UAbilityData *> Choices = WoRGateKit::GetSkillChoices(List, Pick.Weapon);
+		Pick.Skills.RemoveAll([&Choices](const TObjectPtr<UAbilityData> &Skill) { return !Choices.Contains(Skill.Get()); });
+		for (UAbilityData *Skill : Choices)
+		{
+			if (Pick.Skills.Num() >= StartKitRules::GENERIC_SKILLS)
+			{
+				break;
+			}
+			Pick.Skills.AddUnique(Skill);
+		}
+	}
+}
+
+TArray<FGateKitMember> WoRGateKit::GatherMembers(UWorld *World)
+{
+	TArray<FGateKitMember> Members;
+	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	const UPartySessionSubsystem *Session = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+	const UParty *Party = Session ? Session->GetLocalParty() : nullptr;
+	for (const FPartyMember &Member : Party ? Party->Members : TArray<FPartyMember>())
+	{
+		const FName Key = UPoolSubsystem::GetCharacterKey(Member);
+		if (Member.CharacterData && !Member.bRunOnly && !Key.IsNone())
+		{
+			Members.Add({Key, WoRPlayerBuild::GetCardName(Member.CharacterData, Member.MemberId, World), Member.CharacterData->CharacterClass});
+		}
+	}
+	return Members;
+}
+
+const FClassStarterList *WoRGateKit::FindStarterList(const UGameInstance *GameInstance)
+{
+	const UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	const TSoftObjectPtr<UClassDefaultLoadoutData> &Table = TrialRun ? TrialRun->GetClassDefaultLoadouts() : TSoftObjectPtr<UClassDefaultLoadoutData>();
+	const UClassDefaultLoadoutData *Data = Table.IsNull() ? nullptr : Table.LoadSynchronous();
+	return Data ? &Data->StarterList : nullptr;
+}
+
+int32 WoRGateKit::GetRowCount(ECharacterClass Class)
+{
+	switch (Class)
+	{
+	case ECharacterClass::Generic:
+		return 1 + StartKitRules::GENERIC_SKILLS;
+	case ECharacterClass::Resonator:
+		return StartKitRules::RESONATOR_ADAPTERS;
+	default:
+		return StartKitRules::REFRACTOR_SPELLS;
+	}
+}
+
+TArray<FText> WoRGateKit::GetRowLines(ECharacterClass Class, const FStartKitPick &Pick)
+{
+	TArray<FText> Lines;
+	for (int32 Row = 0; Row < GetRowCount(Class); ++Row)
+	{
+		int32 Index = 0;
+		switch (GetRowKind(Class, Row, Index))
+		{
+		case EGateKitRow::Weapon:
+			Lines.Add(FText::Format(LOCTEXT("WeaponRow", "Weapon: {0}"), NameOf(Pick.Weapon)));
+			break;
+		case EGateKitRow::Skill:
+			Lines.Add(FText::Format(LOCTEXT("SkillRow", "Skill {0}: {1}"), Index + 1, NameOf(GetAt(Pick.Skills, Index))));
+			break;
+		case EGateKitRow::Ring:
+			Lines.Add(FText::Format(LOCTEXT("RingRow", "Ring {0}: {1}"), Index + 1, NameOf(GetAt(Pick.Adapters, Index))));
+			break;
+		case EGateKitRow::Spell:
+			Lines.Add(FText::Format(LOCTEXT("SpellRow", "Spell {0}: {1}"), Index + 1, NameOf(GetAt(Pick.Spells, Index))));
+			break;
+		}
+	}
+	return Lines;
+}
+
+TArray<UAbilityData *> WoRGateKit::GetSkillChoices(const FClassStarterList &List, const UWeaponData *Weapon)
+{
+	TArray<UAbilityData *> Choices = Raw(List.Abilities);
+	if (Weapon)
+	{
+		Choices.RemoveAll([Weapon](const UAbilityData *Skill) { return Skill->RequiredWeaponType != Weapon->WeaponType; });
+	}
+	return Choices;
+}
+
+FStartKitPick WoRGateKit::MakeDefaultPick(ECharacterClass Class, const FClassStarterList &List)
+{
+	FStartKitPick Pick;
+	if (Class == ECharacterClass::Generic)
+	{
+		Pick.Weapon = List.Weapons.IsEmpty() ? nullptr : List.Weapons[0].Get();
+		FillSkills(Pick, List);
+	}
+	else if (Class == ECharacterClass::Resonator)
+	{
+		for (int32 Index = 0; Index < StartKitRules::RESONATOR_ADAPTERS && !List.Adapters.IsEmpty(); ++Index)
+		{
+			Pick.Adapters.Add(List.Adapters[FMath::Min(Index, List.Adapters.Num() - 1)]);
+		}
+	}
+	else
+	{
+		Pick.Spells.Append(List.Spells.GetData(), FMath::Min(List.Spells.Num(), StartKitRules::REFRACTOR_SPELLS));
+	}
+	return Pick;
+}
+
+FStartKitPick WoRGateKit::PickFromKit(const FClassDefaultLoadout &Kit)
+{
+	FStartKitPick Pick;
+	for (int32 Place = 0; Place < Kit.Pieces.Num(); ++Place)
+	{
+		const FClassDefaultPiece &Piece = Kit.Pieces[Place];
+		if (UWeaponData *Weapon = Cast<UWeaponData>(Piece.Piece); Weapon && !Pick.Weapon)
+		{
+			Pick.Weapon = Weapon;
+			Pick.Skills = Piece.SkillPicks;
+		}
+		else if (URingData *Ring = Cast<URingData>(Piece.Piece))
+		{
+			Pick.Adapters.Add(Ring);
+		}
+	}
+	Pick.Spells = Kit.InnateSpellPicks;
+	return Pick;
+}
+
+void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, int32 Row, int32 Delta)
+{
+	if (Delta == 0 || Row < 0 || Row >= GetRowCount(Class))
+	{
+		return;
+	}
+	int32 Index = 0;
+	switch (GetRowKind(Class, Row, Index))
+	{
+	case EGateKitRow::Weapon:
+		Pick.Weapon = StepChoice<UWeaponData>(Raw(List.Weapons), Pick.Weapon, Delta, [](const UWeaponData *) { return false; });
+		FillSkills(Pick, List);
+		break;
+	case EGateKitRow::Skill:
+	{
+		const UAbilityData *Current = GetAt(Pick.Skills, Index);
+		SetAt<UAbilityData>(Pick.Skills, Index, StepChoice<UAbilityData>(GetSkillChoices(List, Pick.Weapon), Current, Delta,
+																		[&Pick, Current](const UAbilityData *Skill) { return Skill != Current && Pick.Skills.Contains(Skill); }));
+		break;
+	}
+	case EGateKitRow::Ring:
+		SetAt<URingData>(Pick.Adapters, Index, StepChoice<URingData>(Raw(List.Adapters), GetAt(Pick.Adapters, Index), Delta, [](const URingData *) { return false; }));
+		break;
+	case EGateKitRow::Spell:
+	{
+		const USpellData *Current = GetAt(Pick.Spells, Index);
+		SetAt<USpellData>(Pick.Spells, Index, StepChoice<USpellData>(Raw(List.Spells), Current, Delta,
+																	[&Pick, Current](const USpellData *Spell) { return Spell != Current && Pick.Spells.Contains(Spell); }));
+		break;
+	}
+	}
+}
+
+void WoRGateKit::Save(UGameInstance *GameInstance, const FGateKitMember &Member, const FStartKitPick &Pick)
+{
+	UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	if (!TrialRun)
+	{
+		UE_LOG(LogWoR, Warning, TEXT("[GateKit] %s's kit not saved: no trial run subsystem"), *Member.Key.ToString());
+		return;
+	}
+	TrialRun->SetStartKit(Member.Key, UClassDefaultLoadoutData::MakeStartKit(Member.Class, Pick));
+}
+
+FString WoRGateKit::GetGateKitString(UWorld *World)
+{
+	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	const UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	const FClassStarterList *List = FindStarterList(GI);
+	FString Out = FString::Printf(TEXT("[GateKit] starter list: %s"), List ? TEXT("found") : TEXT("none (ClassDefaultLoadouts in DefaultGame.ini)"));
+	for (const FGateKitMember &Member : GatherMembers(World))
+	{
+		const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
+		const FStartKitPick Pick = Kit ? PickFromKit(*Kit) : (List ? MakeDefaultPick(Member.Class, *List) : FStartKitPick());
+		TArray<FString> Lines;
+		for (const FText &Line : GetRowLines(Member.Class, Pick))
+		{
+			Lines.Add(Line.ToString());
+		}
+		Out += FString::Printf(TEXT("\n  %s (%s, %s): %s"), *Member.Name.ToString(), *WoRGameNames::GetCharacterClassName(Member.Class).ToString(),
+							   Kit ? TEXT("set") : TEXT("not set, the class kit"), *FString::Join(Lines, TEXT("; ")));
+	}
+	return Out;
+}
+
+#undef LOCTEXT_NAMESPACE
