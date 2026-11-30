@@ -1,8 +1,3 @@
-// CombatTuningDebug.h
-// Inspection for the combat tuning data (B-218, CombatTuningData.h).
-// - GetActiveTuningString: which asset is live (or the C++ defaults) and every value it gives.
-// - CompareCombatTuning: every ladder key and single value against the C++ constants.
-//   Console: wor.Tuning.Print (B-224; B-349 removed the old duplicate name), wor.Tuning.Compare.
 
 #pragma once
 

@@ -1,6 +1,4 @@
-// CombatTierDebug.h
-// Debug utilities for Combat Tier (B-325, D-118, WoRCombatTier): each combatant's tier, the tiers it averaged
-// and the fallback. Console: wor.Combat.PrintTiers. Additive inspection only.
+// D-118
 
 #pragma once
 
@@ -18,7 +16,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Debug|Combat")
 	static FString GetCombatTierString(const AActor *Actor);
 
-	/** B-519 (D-224): each contributing weapon's and adapter's built tier with its parts ("Sword F+B=D"); "" with none. */
+	/** Each contributing weapon's and adapter's built tier with its parts ("Sword F+B=D"); "" with none. (D-224) */
 	UFUNCTION(BlueprintPure, Category = "Debug|Combat")
 	static FString GetBuiltTierString(const AActor *Actor);
 

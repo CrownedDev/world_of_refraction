@@ -1,7 +1,3 @@
-// BattleRandomDebug.h
-// Debug utilities for the per-battle random stream (UBattleRandomSubsystem, B-010):
-// the seed in use and how many draws the fight has taken. Console: wor.Battle.PrintRandom.
-// Replay a fight with wor.Battle.Seed <seed>. Additive inspection only.
 
 #pragma once
 
