@@ -1,7 +1,4 @@
-// TitleScreenSpec.cpp
-// B-467 (D-202, D-060): the title screen's model. B-546 (D-229): the character slots (a filled one with its character,
-// then the + while a slot is free), then the Settings, Credits and Quit buttons; starting over and deleting say what
-// goes; the reset notice names both versions. The screen itself is the PIE sheet (docs/PIE/B-546.md).
+// D-202, D-060, D-229
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,7 +12,6 @@
 
 namespace
 {
-	/** The + and the three buttons. */
 	constexpr int32 TITLE_TEST_ROWS_WITHOUT_SAVE = 4;
 	constexpr int32 TITLE_TEST_BUTTONS = 3;
 	constexpr double TITLE_TEST_FOURTEEN_AND_A_HALF_HOURS = 14.5 * 3600.0;
@@ -108,7 +104,7 @@ void FTitleScreenSpec::Define()
 	{
 		FWoRSaveData Data;
 		Data.Party.bHasParty = true;
-		Data.Party.Members.AddDefaulted(); // no character asset: not named
+		Data.Party.Members.AddDefaulted();
 		const FTitleSaveSummary Summary = WoRTitleScreen::Summarize(Data, true, TITLE_TEST_FIFTY_NINE_MINUTES);
 		TestTrue(TEXT("has a save"), Summary.bHasSave);
 		TestFalse(TEXT("a place"), Summary.Place.IsEmpty());

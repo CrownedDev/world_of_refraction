@@ -1,7 +1,4 @@
-// TestSetSpec.cpp
-// B-634: the current test set (Config/DefaultGame.ini). Every name finds its asset; a Generic wears the three infusion
-// sources through the loadout screen's own drafts and checks (CL-03, CL-23c, the budget), each a different element; the
-// home shops get their slice.
+// CL-03, CL-23c
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,7 +28,6 @@ namespace
 		return Attached;
 	}
 
-	/** The Generic's four pieces as wor.Debug.TestSet leaves them: every piece at the set's tier, the crystals and the stone from the list. */
 	struct FTestSetGenericKit
 	{
 		UEvolutionItemData *Gale = nullptr;
@@ -100,7 +96,7 @@ void FTestSetSpec::Define()
 											  CrystalTypeHelpers::GetElement(Set.GenericAdapterCrystal.Type)};
 		TestEqual(TEXT("three different elements, so the three sources can be told apart"), Elements.Num(), 3);
 
-		// From a loadout that already holds a weapon primary (the first entry is replaced, never left empty: D-116).
+		// D-116
 		FCombatLoadout Loadout;
 		Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
 		Loadout.PrimaryWeapon.WeaponEntry = FWeaponInventoryEntry::CreateFromWeapon(Sword);
@@ -185,7 +181,7 @@ void FTestSetSpec::Define()
 		FCombatLoadout Loadout;
 		FText Refusal;
 		if (!TestTrue(TEXT("the old pre-built kit"), WoRTestSet::WearGenericKit(Loadout, Kit.Evolution, Kit.Weapon, Kit.OffHand, Kit.Adapter, Refusal))) return;
-		const FWeaponInventoryEntry ClassWeapon = FWeaponInventoryEntry::CreateFromWeapon(Kit.Weapon.Weapon); // the class kit's own copy
+		const FWeaponInventoryEntry ClassWeapon = FWeaponInventoryEntry::CreateFromWeapon(Kit.Weapon.Weapon);
 		if (!TestTrue(FString::Printf(TEXT("it comes off (%s)"), *Refusal.ToString()), WoRTestSet::TakeOffAll(Loadout, ECharacterClass::Generic, ClassWeapon, Refusal))) return;
 		TestTrue(TEXT("the first entry holds the class kit's weapon"), Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
 																 Loadout.PrimaryWeapon.WeaponEntry.PersistentID == ClassWeapon.PersistentID);
@@ -234,4 +230,4 @@ void FTestSetSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

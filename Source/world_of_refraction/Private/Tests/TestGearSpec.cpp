@@ -1,6 +1,4 @@
-// TestGearSpec.cpp
-// B-503n (Q-503n): which test crystal the quick fill of wor.Debug.TestGear puts in a socket. The grant and the fill
-// themselves run on the played character through the real screen API: PIE (docs/PIE/B-503n.md).
+// Q-503n
 
 #if WITH_DEV_AUTOMATION_TESTS
 
