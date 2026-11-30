@@ -1,15 +1,4 @@
-// FieldAttackSpec.cpp
-// B-214f (Design/FieldAbilities.md): the field attack. The strike it carries (a real element only; Water held = Ice; the
-// weapon's physical type; the buildup), a swing that strikes nothing, and its cooldown. The engagement itself (first
-// strike and the buildup in the fight) needs a party and a level change: PIE (docs/PIE/B-214f.md).
-// B-503 (D-215): the cycle through the loadout (weapons, the innate element; a weapon swings, the rest throw the pulse)
-// and the strike following the entry in use. Rings and evolutions in the cycle: PIE (docs/PIE/B-503.md).
-// B-503b: the swing's hit timed to the montage's Impact notify. The swing itself on screen: PIE (docs/PIE/B-503b.md).
-// B-503c: the pulse's reach and its wait for the cast's release. The pulse on screen and its 7 m hit: PIE (B-503c.md).
-// B-503k (D-217): the cycle is the attack's infusions (a weapon user: plain, then each element; a Refractor: elements).
-// B-503l (Q-503l): a hold steps a Reality or Broken Darkness stop through the other stops' elements; a press skips them.
-// B-503m4 (D-217): one wheel slice per loadout entry, its element options inside (Ice on Water); the D-pad and mouse rules.
-// B-503s (D-218): a weapon pick puts that weapon in hand (saved); a weapon user's adapter / evolution pulses (B-530: a ring too).
+// D-215, D-217, Q-503l, D-218
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,7 +31,6 @@ BEGIN_DEFINE_SPEC(FFieldAttackSpec, "WoR.Field.Attack",
 	ACharacter *Pawn = nullptr;
 	UFieldMovementComponent *Field = nullptr;
 
-	/** A Caster of Element (no weapon) with field movement. */
 	bool SpawnCaster(ESpellElement Element)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -61,8 +49,6 @@ BEGIN_DEFINE_SPEC(FFieldAttackSpec, "WoR.Field.Attack",
 		return Field != nullptr;
 	}
 
-	/** B-503: a Class of Element with field movement and two weapons: the primary (in hand) a Slash sword with a live
-	 *  Garnet (Fire), the secondary with a broken one. */
 	bool SpawnWithWeapons(ECharacterClass Class, ESpellElement Element)
 	{
 		constexpr int32 LIVE_DURABILITY = 10;
@@ -81,7 +67,7 @@ BEGIN_DEFINE_SPEC(FFieldAttackSpec, "WoR.Field.Attack",
 		Slash->PhysicalDamageType = EPhysicalDamageType::Slash;
 		UWeaponData *Primary = NewObject<UWeaponData>(GetTransientPackage());
 		Primary->WeaponAttack = Slash;
-		Primary->Name = TEXT("Field test blade"); // B-513: the slice shows the weapon's name
+		Primary->Name = TEXT("Field test blade");
 		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, Primary);
 		UInventoryComponent *Inventory = Loadout ? Loadout->GetOwner()->FindComponentByClass<UInventoryComponent>() : nullptr;
 		if (!Inventory || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
@@ -137,7 +123,6 @@ void FFieldAttackSpec::Define()
 			TestFalse(TEXT("B-503k: a press of R / LB changes the source"), FieldSkillRules::IsFieldSourceHeld(0.0));
 			TestTrue(TEXT("a hold changes the element"), FieldSkillRules::IsFieldSourceHeld(FieldSkillRules::FIELD_SOURCE_HOLD_SECONDS));
 
-			// B-503l: a stop with two hold steps, then a stop with none.
 			TArray<FFieldAttackEntry> Stops;
 			Stops.AddDefaulted(4);
 			Stops[1].bHoldStep = Stops[2].bHoldStep = true;
@@ -170,7 +155,6 @@ void FFieldAttackSpec::Define()
 
 		It("B-503m4: find the wheel's slices and step a slice's element options", [this]()
 		{
-			// Two slices: entry 0 with two options after it, entry 3 alone.
 			TArray<FFieldAttackEntry> Entries;
 			Entries.AddDefaulted(4);
 			Entries[1].bHoldStep = Entries[2].bHoldStep = true;
@@ -323,7 +307,7 @@ void FFieldAttackSpec::Define()
 			}
 			UInventoryComponent *Inventory = Field->GetOwner()->FindComponentByClass<UInventoryComponent>();
 			URingData *Ring = NewObject<URingData>(GetTransientPackage());
-			// D-226: no Name of its own (the class default), so it is named by its crystal.
+			// D-226
 			Ring->Icon = NewObject<UTexture2D>(GetTransientPackage());
 			FRingLoadoutEntry &Adapter = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].RingLoadout.AddDefaulted_GetRef();
 			Adapter.RingEntry.Ring = Ring;
@@ -535,7 +519,7 @@ void FFieldAttackSpec::Define()
 			{
 				return;
 			}
-			constexpr float IMPACT_TIME = 5.0f; // past the cooldown: only the pending hit can refuse the second swing
+			constexpr float IMPACT_TIME = 5.0f;
 			UAnimMontage *Montage = NewObject<UAnimMontage>(GetTransientPackage());
 			UCombatNotify *Notify = NewObject<UCombatNotify>(Montage);
 			FAnimNotifyEvent &Event = Montage->Notifies.AddDefaulted_GetRef();
@@ -571,7 +555,7 @@ void FFieldAttackSpec::Define()
 			{
 				return;
 			}
-			constexpr float RELEASE_TIME = 5.0f; // past the cooldown: only the pending pulse can refuse the second one
+			constexpr float RELEASE_TIME = 5.0f;
 			UAnimMontage *CastMontage = NewObject<UAnimMontage>(GetTransientPackage());
 			FAnimNotifyEvent &Event = CastMontage->Notifies.AddDefaulted_GetRef();
 			Event.Link(CastMontage, RELEASE_TIME);
