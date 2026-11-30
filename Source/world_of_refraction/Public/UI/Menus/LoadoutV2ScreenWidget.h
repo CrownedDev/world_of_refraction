@@ -208,9 +208,6 @@ public:
 	/** B-629, Left / Right on the Skills tab's slots (and a click on its selector): the next entry (Delta > 0) or the one
 	 *  before, in a ring; its first slot lit. */
 	void TurnSkillEntry(int32 Delta);
-	/** B-638 (D-279): the Cosmetics page's ‹ Weapon  Adapter  Evolution ›, turned by Delta (Left / Right), or set (a click). */
-	void TurnCosmeticPlace(int32 Delta);
-	void SetCosmeticPlace(int32 Index);
 	int32 GetSkillEntry() const { return SkillEntry; }
 	/** B-629, Left / Right in the skill picker (and a click on its selector): Fits this slot, or All learned (the ones
 	 *  that can't go here too, greyed with the reason). The picker opens on Fits this slot. */
@@ -373,9 +370,13 @@ public:
 	/** B-641: the Equipment list's lines (B-647: the Gear, Apparel and Items sections); the first line of Kind (an entry: of Index), or INDEX_NONE. */
 	const TArray<FLoadoutV2ListRow> &GetListRows() const { return ListRows; }
 	int32 FindListLine(ELoadoutV2ListRowKind Kind, int32 Index = INDEX_NONE) const;
-	bool IsSectionOpen(ELoadoutV2ListRowKind Header) const
+	/** B-652: a Cosmetics place's header also names its place (Index). */
+	bool IsSectionOpen(ELoadoutV2ListRowKind Header, int32 Index = INDEX_NONE) const
 	{
-		return Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : Header == ELoadoutV2ListRowKind::ApparelHeader ? bApparelOpen : bItemsOpen;
+		return Header == ELoadoutV2ListRowKind::CosmeticHeader ? !ClosedCosmeticPlaces.Contains(Index)
+			   : Header == ELoadoutV2ListRowKind::GearHeader	? bGearOpen
+			   : Header == ELoadoutV2ListRowKind::ApparelHeader ? bApparelOpen
+																: bItemsOpen;
 	}
 	/** B-647: the Equipment list's lit line (the list's, or the one a pick was opened from) is a worn piece or Add apparel. */
 	bool IsOnApparelLine() const;
@@ -404,7 +405,10 @@ public:
 	const TArray<FLoadoutScreenRow> &GetApparelRows() const { return ApparelRows; }
 	const TArray<FLoadoutCosmeticRow> &GetCosmeticRows() const { return CosmeticRows; }
 	const TArray<FLoadoutCosmeticChoice> &GetCosmeticChoices() const { return CosmeticChoices; }
+	/** B-652: the lit line's place (its section's; while choosing, the row's). */
 	EInfusionLookKind GetCosmeticPlace() const;
+	/** B-652: the Cosmetics list's element row on Line (null on a place's header). */
+	const FLoadoutCosmeticRow *GetCosmeticRow(int32 Line) const;
 	bool IsRenaming() const { return bRenaming; }
 	static bool IsSimpleView() { return bSimpleView; }
 	/** UI_Theme 5a: the last sound cue asked for (noted even when no sound is set, so the specs read it). */
@@ -750,8 +754,8 @@ private:
 	const FLoadoutV2Entry *GetRowEntry(int32 Line) const;
 	/** B-641: the Equipment list's line Line (null off that list). */
 	const FLoadoutV2ListRow *GetListRow(int32 Line) const;
-	/** B-641: A or a click on a section's header opens or closes it; the header stays lit. */
-	void ToggleSection(ELoadoutV2ListRowKind Header);
+	/** B-641: A or a click on a section's header opens or closes it; the header stays lit. B-652: Index, a Cosmetics place's. */
+	void ToggleSection(ELoadoutV2ListRowKind Header, int32 Index = INDEX_NONE);
 	void RefreshSkills();
 	void PutPickedSkill();
 	/** B-643: why the full "+ Add skill" line does nothing: "All 3 slots are used: take one out first." */
@@ -869,13 +873,8 @@ private:
 	/** B-626c: the Cosmetics rows, and the lit row's choices while they are open. */
 	TArray<FLoadoutCosmeticRow> CosmeticRows;
 	TArray<FLoadoutCosmeticChoice> CosmeticChoices;
-	/** B-638: the lit place, an index of WoRLoadoutCosmetics::GetPlaces(); remembered while the screen is open. */
-	int32 CosmeticPlace = 0;
-	WoRMenuStyle::FChipRow CosmeticPlaceChips;
-	UPROPERTY(Transient)
-	TObjectPtr<UBorder> CosmeticPlacePlate;
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UWidget>> CosmeticPlaceUnderlines;
+	/** B-652 (Crown): the closed Cosmetics places (indexes of WoRLoadoutCosmetics::GetPlaces()); remembered while the screen is open. */
+	TSet<int32> ClosedCosmeticPlaces;
 	/** B-440e: the name box is open for the lit saved loadout. */
 	bool bRenaming = false;
 	/** Remembered while the game runs (UIScreens B-479c: the screen remembers the view). */
