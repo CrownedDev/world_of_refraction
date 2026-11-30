@@ -1,7 +1,4 @@
-// SettingsScreenSpec.cpp
-// B-452 (D-190, D-181): the settings screen's model. Six pages; Gameplay and Accessibility list every approved row;
-// Turn View and the End Turn button change and read back; a row whose setting isn't built says so and doesn't
-// change; the Controls page lists the built keys by section. The screen itself is the PIE sheet (docs/PIE/B-452.md).
+// D-190, D-181
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,9 +19,7 @@
 namespace
 {
 	constexpr int32 SETTINGS_TEST_GAMEPLAY_ROWS = 10;
-	/** B-587: Gameplay's Intel key. */
 	constexpr int32 SETTINGS_TEST_INTEL_KEY_ROW = 7;
-	/** B-590: the turn order's layout and turns shown, the last two rows. */
 	constexpr int32 SETTINGS_TEST_TURN_ORDER_LAYOUT_ROW = 8;
 	constexpr int32 SETTINGS_TEST_TURNS_SHOWN_ROW = 9;
 	constexpr int32 SETTINGS_TEST_SAVED_TURNS_SHOWN = 3;
@@ -33,17 +28,11 @@ namespace
 	constexpr int32 SETTINGS_TEST_TURN_VIEW_ROW = 1;
 	constexpr int32 SETTINGS_TEST_END_TURN_ROW = 2;
 	constexpr int32 SETTINGS_TEST_UNBUILT_ROW = 0;
-	/** B-453a: Accessibility's rows: battle controls, text size, camera movement, then screen shake. */
 	constexpr int32 SETTINGS_TEST_SCREEN_SHAKE_ROW = 3;
-	/** B-453b: camera movement in fights, the row before it. */
 	constexpr int32 SETTINGS_TEST_CAMERA_MOVEMENT_ROW = 2;
-	/** B-453c: hold to confirm, after screen shake. */
 	constexpr int32 SETTINGS_TEST_HOLD_TO_CONFIRM_ROW = 4;
-	/** B-453d: text size, the first row after the battle controls. */
 	constexpr int32 SETTINGS_TEST_TEXT_SIZE_ROW = 1;
-	/** B-453e: Gameplay's "AI finishes my turn when I idle", after the boss cinematics row. */
 	constexpr int32 SETTINGS_TEST_AI_FINISHES_ROW = 5;
-	/** B-453f: Accessibility's element letters, after hold to confirm. */
 	constexpr int32 SETTINGS_TEST_ELEMENT_LETTERS_ROW = 5;
 }
 
@@ -146,7 +135,7 @@ void FSettingsScreenSpec::Define()
 		TestEqual(TEXT("full plays the shot's shake"), FCombatCameraRules::GetScreenShakeScale(EScreenShakeLevel::Full), 1.0f);
 		const float Reduced = FCombatCameraRules::GetScreenShakeScale(EScreenShakeLevel::Reduced);
 		TestTrue(TEXT("reduced is less, not none"), Reduced > 0.0f && Reduced < 1.0f);
-		Save->SetScreenShakeLevel(EScreenShakeLevel::Full); // the test world's save is shared; leave the default
+		Save->SetScreenShakeLevel(EScreenShakeLevel::Full);
 	});
 
 	It("switches camera movement in fights off and on, and the row follows (B-453b)", [this]()
@@ -209,7 +198,6 @@ void FSettingsScreenSpec::Define()
 		WoRSettingsScreen::ChangeSetting(World, ESettingId::TextSize, 1);
 		TestTrue(TEXT("round to normal"), Save->GetTextSizeLevel() == ETextSizeLevel::Normal);
 		TestEqual(TEXT("the scale is back"), GetDefault<UUserInterfaceSettings>()->ApplicationScale, NormalScale);
-		// The test world's save subsystem restores the project's own scale when the world goes (WoRTextSize::Restore).
 	});
 
 	It("turns 'AI finishes my turn when I idle' on and off; off is the default (B-453e)", [this]()
@@ -393,8 +381,6 @@ void FSettingsScreenSpec::Define()
 
 	It("sizes the screen's rows to the longest page, so Gameplay's last row can be selected (B-590 QA 2)", [this]()
 	{
-		// A fixed 7 row widgets left Gameplay's last three with none; since B-631 the screen grows its rows to the page
-		// shown. Its scroll at 720p is PIE (docs/PIE/B-590.md check 4): a CommonUI tree can't be built here.
 		const int32 Most = WoRSettingsScreen::GetMostRows(TestWorld->GetWorld());
 		for (int32 PageIndex = 0; PageIndex < WoRSettingsScreen::PAGE_COUNT; ++PageIndex)
 		{
@@ -407,7 +393,7 @@ void FSettingsScreenSpec::Define()
 			return;
 		}
 		Screen->ActivateWidget();
-		Screen->MoveSelection(-1); // up from the first row: the last
+		Screen->MoveSelection(-1);
 		const int32 Last = SETTINGS_TEST_GAMEPLAY_ROWS - 1;
 		TestEqual(TEXT("the last Gameplay row is selected"), Screen->GetSelectedRow(), Last);
 		TestTrue(TEXT("and it is Turns shown"), Screen->GetRows().IsValidIndex(Last) && Screen->GetRows()[Last].Id == ESettingId::TurnsShown);
@@ -433,7 +419,6 @@ void FSettingsScreenSpec::Define()
 				}
 			}
 		}
-		// A choice list read by casting the setting's enum: one choice per value, so a new value can't light the wrong one.
 		const TArray<FSettingsRow> Accessibility = WoRSettingsScreen::BuildRows(TestWorld->GetWorld(), ESettingsPage::Accessibility);
 		TestEqual(TEXT("a choice per Turn View style"), Gameplay()[SETTINGS_TEST_TURN_VIEW_ROW].Choices.Num(), static_cast<int32>(StaticEnum<ETurnViewStyle>()->NumEnums()) - 1);
 		TestEqual(TEXT("a choice per text size"), Accessibility[SETTINGS_TEST_TEXT_SIZE_ROW].Choices.Num(), static_cast<int32>(StaticEnum<ETextSizeLevel>()->NumEnums()) - 1);
@@ -462,7 +447,6 @@ void FSettingsScreenSpec::Define()
 		TestTrue(TEXT("back to the default"), WoRSettingsScreen::SetSettingChoice(World, ESettingId::TurnView, Default));
 		TestTrue(TEXT("Over the Shoulder again"), Save->GetTurnViewStyle() == ETurnViewStyle::OverTheShoulder);
 
-		// A count stops at its ends, so a pick below the one in use steps down.
 		Save->SetTurnsShown(BattleHUDView::MAX_TURNS_SHOWN);
 		TestTrue(TEXT("picked the fewest turns"), WoRSettingsScreen::SetSettingChoice(World, ESettingId::TurnsShown, 0));
 		TestEqual(TEXT("1 turn"), Save->GetTurnsShown(), BattleHUDView::MIN_TURNS_SHOWN);
@@ -538,4 +522,4 @@ void FSettingsScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
