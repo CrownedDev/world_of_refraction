@@ -1048,6 +1048,7 @@ void FInventoryScreenSpec::Define()
 		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		// The game's CommonInput subsystem loads this; a headless world has no local player to, and building a Back handler without it ensures.
+		if (!TestNotNull(TEXT("CommonInput settings"), FCommonInputBase::GetInputSettings())) return;
 		FCommonInputBase::GetInputSettings()->LoadData();
 		const TSharedRef<SWidget> Built = Screen->TakeWidget(); // builds the grid; held, or its release tears it down
 		Screen->ActivateWidget();
