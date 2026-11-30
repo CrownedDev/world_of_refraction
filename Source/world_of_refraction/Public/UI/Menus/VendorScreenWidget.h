@@ -6,7 +6,7 @@
 //
 // Top: the vendor, the money, its service tabs (LB / RB) and the character tabs (LT / RT). Left: what the service
 // takes from that character, one row each, a refused row greyed with its reason. Right: the focused row, what it
-// gives and, after the first A, what is confirmed (D-016: ask first, the second A does it). X switches a stack
+// gives and, after the first A, what is confirmed (D-016: ask first; B-660: Yes in the Yes / No box does it). X switches a stack
 // between one and the whole stack.
 // Buy (B-456b, mockup 1_shop_buy.png): the rows are the vendor's stock; the character tabs give way to "Buying for"
 // (R / Y, or LT / RT). A (or Right) puts the focused line in the cart for that member, Left takes it back, X buys the
@@ -38,6 +38,7 @@ class AActor;
 class APlayerController;
 class UBorder;
 class UHorizontalBox;
+class UWoRYesNoBox;
 class UImage;
 class UMerchantData;
 class UScrollBox;
@@ -126,6 +127,8 @@ public:
 	int32 GetSelectedRow() const { return SelectedRow; }
 	bool IsConfirming() const { return bConfirming; }
 	bool IsConfirmingAll() const { return bConfirmingAll; }
+	/** B-660: the ask's Yes / No box (open while IsConfirming / IsConfirmingAll). */
+	UWoRYesNoBox *GetYesNoBox() const { return YesNoBox; }
 	bool IsWholeStack() const { return bWholeStack; }
 	const FVendorScreenPage &GetPage() const { return Page; }
 	const TArray<FVendorCartLine> &GetCart() const { return Cart; }
@@ -208,8 +211,14 @@ private:
 		return GetTab() == EVendorScreenTab::Sell || GetTab() == EVendorScreenTab::Dismantle || GetTab() == EVendorScreenTab::Merge ||
 			   GetTab() == EVendorScreenTab::Upgrade || GetTab() == EVendorScreenTab::SkillUpgrade;
 	}
-	/** Repair: X asks to repair everything, the second X (or A) does it. */
+	/** Repair: X asks to repair everything; Yes in the box does it. */
 	void DoRepairAll();
+	/** B-660: the box's answer. Yes does what was asked; No drops the question. */
+	void AnswerAsk(bool bYes);
+	/** B-660: opens the box on the pending question (bConfirming / bConfirmingAll) or closes it. Headless too. */
+	void SyncYesNoBox();
+	/** Made on first use: a headless screen (no player, no tree) never runs NativeOnInitialized. */
+	UWoRYesNoBox *GetOrMakeYesNoBox();
 	FName MemberKey() const;
 	const FVendorScreenRow *FocusedRow() const;
 	int32 FindRowUnder(const FPointerEvent &MouseEvent) const;
@@ -303,9 +312,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> PurchaseText;
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> ConfirmText;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> ConfirmHint;
+	TObjectPtr<UWoRYesNoBox> YesNoBox; // B-660: replaces the question text and its Confirm / Cancel hint
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> RuleText;
 	UPROPERTY(Transient)

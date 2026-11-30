@@ -12,6 +12,7 @@
 // B-456d: the Spiritualist's Repair, Curses and Merge. Each lists its rows with the price and the service's own
 // refusal; A asks, the second A does it; Repair's X repairs everything; Merge's Left / Right picks the tier. The
 // services' own rules are WoR.Equipment.GearRepair, WoR.Memory.Curse and the crystal merge spec.
+// B-660: the ask is the Yes / No box, No lit first: a second A there does nothing; Right then A (AnswerYes) does it.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,6 +45,7 @@
 #include "Skills/Definitions/SpellData.h"
 #include "UI/Menus/VendorScreenModel.h"
 #include "UI/Menus/VendorScreenWidget.h"
+#include "UI/Menus/YesNoBox.h"
 
 namespace
 {
@@ -58,6 +60,16 @@ namespace
 	constexpr int32 VENDOR_SCREEN_WORN = 1;
 	constexpr int32 VENDOR_SCREEN_MERGE_F_COUNT = 4;
 	const FName VENDOR_SCREEN_CURSE(TEXT("Curse_VendorScreenSpec"));
+
+	/** B-660: Right lights Yes in the open box, then A picks it. */
+	void AnswerYes(UVendorScreenWidget *Screen)
+	{
+		if (UWoRYesNoBox *Box = Screen->GetYesNoBox())
+		{
+			Box->Move();
+		}
+		Screen->Confirm();
+	}
 }
 
 BEGIN_DEFINE_SPEC(FVendorScreenSpec, "WoR.UI.VendorScreen", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -268,9 +280,14 @@ void FVendorScreenSpec::Define()
 		TestNotNull(TEXT("still nothing sold"), Pool->FindWeaponInPool(DaggerID));
 
 		Screen->Confirm();
+		TestTrue(TEXT("B-660: the question is the Yes / No box, No lit"), Screen->GetYesNoBox() && Screen->GetYesNoBox()->IsOpen() && !Screen->GetYesNoBox()->IsYesLit());
 		Screen->Confirm();
+		TestFalse(TEXT("B-660: A on No answers No"), Screen->IsConfirming() || Screen->GetYesNoBox()->IsOpen());
+		TestNotNull(TEXT("B-660: and sells nothing"), Pool->FindWeaponInPool(DaggerID));
+		Screen->Confirm();
+		AnswerYes(Screen);
 		TestFalse(TEXT("done asking"), Screen->IsConfirming());
-		TestNull(TEXT("the second A sells"), Pool->FindWeaponInPool(DaggerID));
+		TestNull(TEXT("Yes sells"), Pool->FindWeaponInPool(DaggerID));
 		TestTrue(TEXT("paid"), Money() > Before);
 		TestFalse(TEXT("the screen says what happened"), Screen->GetStatus().IsEmpty());
 		TestEqual(TEXT("the row is gone"), FindGear(Screen->GetPage(), DaggerID), static_cast<int32>(INDEX_NONE));
@@ -307,7 +324,7 @@ void FVendorScreenSpec::Define()
 		const int32 Before = Money();
 		Screen->SelectRow(FindStack(Screen->GetPage(), VENDOR_SCREEN_GEM));
 		Screen->Confirm();
-		Screen->Confirm();
+		AnswerYes(Screen);
 		TestEqual(TEXT("one sold"), Pool->GetCarriedCount(Key(), VENDOR_SCREEN_GEM), VENDOR_SCREEN_GEM_COUNT - 1);
 		TestEqual(TEXT("paid for one"), Money(), Before + Price);
 
@@ -316,7 +333,7 @@ void FVendorScreenSpec::Define()
 		Screen->ToggleWholeStack();
 		TestFalse(TEXT("X after the question drops it: the amount changed"), Screen->IsConfirming());
 		Screen->Confirm();
-		Screen->Confirm();
+		AnswerYes(Screen);
 		TestEqual(TEXT("the rest sold"), Pool->GetCarriedCount(Key(), VENDOR_SCREEN_GEM), 0);
 		TestEqual(TEXT("paid for all"), Money(), Before + Price * VENDOR_SCREEN_GEM_COUNT);
 	});
@@ -478,7 +495,7 @@ void FVendorScreenSpec::Define()
 		Screen->PressBack();
 		TestFalse(TEXT("Back cancels the question"), Screen->IsConfirming());
 		Screen->Confirm();
-		Screen->Confirm();
+		AnswerYes(Screen);
 		TestEqual(TEXT("the friend's pouch has one more slot"), Pool->GetItemSlotCount(FriendKey), InventoryConstants::ITEM_SLOTS_START + 1);
 		TestEqual(TEXT("the member's pouch is as it was"), Pool->GetItemSlotCount(Key()), InventoryConstants::ITEM_SLOTS_START);
 		TestEqual(TEXT("the payer's wallet paid the price"), Money(), Before - ItemSlotUpgrade::GetPrice(InventoryConstants::ITEM_SLOTS_START));
@@ -524,17 +541,21 @@ void FVendorScreenSpec::Define()
 		Screen->Confirm();
 		TestTrue(TEXT("the first A asks"), Screen->IsConfirming());
 		TestEqual(TEXT("nothing spent yet"), Money(), Before);
-		Screen->Confirm();
+		AnswerYes(Screen);
 		TestEqual(TEXT("the worn piece paid for"), Money(), Before - WornCost);
 		TestEqual(TEXT("and at full"), Gear.Attachments[0].Attached.GetCurrentDurability(), Gear.Attachments[0].Attached.GetMaxDurability());
 		TestEqual(TEXT("one row left"), Screen->GetPage().Rows.Num(), 1);
 
 		Screen->PressRepairAll();
 		TestTrue(TEXT("the first X asks"), Screen->IsConfirmingAll());
+		Screen->PressRepairAll();
+		TestFalse(TEXT("B-660: X on No answers No"), Screen->IsConfirmingAll());
+		TestTrue(TEXT("B-660: and repairs nothing"), GearRepair::GetPartyRepairCost(*Party) > 0);
+		Screen->PressRepairAll();
 		Screen->PressBack();
 		TestFalse(TEXT("Back cancels it"), Screen->IsConfirmingAll());
 		Screen->PressRepairAll();
-		Screen->PressRepairAll();
+		AnswerYes(Screen);
 		TestEqual(TEXT("the rest paid for"), Money(), Before - AllCost);
 		TestEqual(TEXT("nothing left to repair"), GearRepair::GetPartyRepairCost(*Party), 0);
 		TestTrue(TEXT("no rows left"), Screen->GetPage().Rows.IsEmpty());
@@ -559,7 +580,7 @@ void FVendorScreenSpec::Define()
 		Screen->Confirm();
 		TestTrue(TEXT("the first A asks"), Screen->IsConfirming());
 		TestTrue(TEXT("still held"), Curses->HasCurse(VENDOR_SCREEN_CURSE));
-		Screen->Confirm();
+		AnswerYes(Screen);
 		TestFalse(TEXT("the second A clears it"), Curses->HasCurse(VENDOR_SCREEN_CURSE));
 		TestEqual(TEXT("for its price"), Wallet()->GetBalance(Priced->GetClearCurrency()), 0);
 		TestTrue(TEXT("no rows left"), Screen->GetPage().Rows.IsEmpty());
@@ -591,7 +612,7 @@ void FVendorScreenSpec::Define()
 		const int32 Before = Money();
 		Screen->Confirm();
 		TestTrue(TEXT("the first A asks"), Screen->IsConfirming());
-		Screen->Confirm();
+		AnswerYes(Screen);
 		const FCrystalId MadeE(VENDOR_SCREEN_GEM.Type, EItemTier::E_Tier);
 		TestEqual(TEXT("one E made"), Pool->GetCarriedCount(Key(), MadeE), 1);
 		TestEqual(TEXT("two F used"), Pool->GetCarriedCount(Key(), VENDOR_SCREEN_GEM), VENDOR_SCREEN_MERGE_F_COUNT - 2);
@@ -636,7 +657,7 @@ void FVendorScreenSpec::Define()
 		Screen->Confirm();
 		TestTrue(TEXT("the first A asks"), Screen->IsConfirming());
 		TestTrue(TEXT("nothing raised yet"), Inventory->FindOwnedWeapon(DaggerId)->Tier == From);
-		Screen->Confirm();
+		AnswerYes(Screen);
 		TestTrue(TEXT("the second A raises it to the target"), Inventory->FindOwnedWeapon(DaggerId)->Tier == Jump);
 		TestEqual(TEXT("for every step's cost"), Wallet()->GetBalance(ECurrencyType::GearEssence), Before - JumpCost);
 
@@ -736,7 +757,7 @@ void FVendorScreenSpec::Define()
 		Screen->Confirm();
 		TestTrue(TEXT("the first A asks"), Screen->IsConfirming());
 		TestTrue(TEXT("nothing raised yet"), PoolTier() == From);
-		Screen->Confirm();
+		AnswerYes(Screen);
 		TestTrue(TEXT("the second A raises it one tier in the pool"), PoolTier() == Next);
 		TestEqual(TEXT("for one step's Dormant Essence"), Wallet()->GetBalance(ECurrencyType::GearEssence), Before - EconomyYield::GetTierUpCostForTier(From));
 
