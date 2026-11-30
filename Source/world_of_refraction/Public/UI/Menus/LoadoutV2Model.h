@@ -91,8 +91,8 @@ struct FLoadoutV2Entry
 	FText TypeLine;
 };
 
-/** B-641 (Crown): what a line of the Equipment list is. The list has two sections, Gear and Items, each under a
- *  header that A or a click opens and closes. */
+/** B-641 (Crown): what a line of the Equipment list is. B-647 (Crown): three sections, Gear, Apparel and Items, each
+ *  under a header that A or a click opens and closes. */
 enum class ELoadoutV2ListRowKind : uint8
 {
 	GearHeader,
@@ -102,6 +102,11 @@ enum class ELoadoutV2ListRowKind : uint8
 	Entry,
 	/** "+ Add equipment", Gear's last line while an entry is free. */
 	AddFrame,
+	/** B-647: the worn apparel (Index: its place, the worn ones first as the Apparel page lists them), then
+	 *  "+ Add apparel" while a place is free. */
+	ApparelHeader,
+	Apparel,
+	AddApparel,
 	ItemsHeader,
 	/** Page.Items[Index]. */
 	Item
@@ -112,6 +117,11 @@ struct FLoadoutV2ListRow
 	ELoadoutV2ListRowKind Kind = ELoadoutV2ListRowKind::Entry;
 	int32 Index = INDEX_NONE;
 };
+
+inline bool IsLoadoutV2SectionHeader(ELoadoutV2ListRowKind Kind)
+{
+	return Kind == ELoadoutV2ListRowKind::GearHeader || Kind == ELoadoutV2ListRowKind::ApparelHeader || Kind == ELoadoutV2ListRowKind::ItemsHeader;
+}
 
 /** B-641: a fight item the character brings (a pouch pick, D-250), for the Items section. */
 struct FLoadoutV2ItemRow
@@ -134,6 +144,9 @@ struct FLoadoutV2WeaponsPage
 	/** B-641: a Refractor's innate element, Gear's fixed first line (bHasInnate). */
 	bool bHasInnate = false;
 	ESpellElement InnateElement = ESpellElement::None;
+	/** B-647: the Apparel section's worn pieces and places (worn and empty). */
+	int32 ApparelWorn = 0;
+	int32 ApparelPlaces = 0;
 	int32 CellsUsed = 0;
 	int32 CellsBudget = 0;
 	/** "Cells used 4 of 5". */
@@ -278,14 +291,15 @@ namespace WoRLoadoutV2
 	WORLD_OF_REFRACTION_API void AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrystalId> &FightItems, const TMap<FCrystalId, int32> &Stacks, int32 SlotCount);
 
 	/** B-641: the Equipment list's lines: the Gear header, (a Refractor's innate line,) the entries and the Add frame,
-	 *  then the Items header and the fight items; a closed section keeps only its header. */
-	WORLD_OF_REFRACTION_API TArray<FLoadoutV2ListRow> BuildListRows(const FLoadoutV2WeaponsPage &Page, bool bGearOpen, bool bItemsOpen);
+	 *  B-647: the Apparel header, the worn pieces and the Add apparel line, then the Items header and the fight items;
+	 *  a closed section keeps only its header. */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV2ListRow> BuildListRows(const FLoadoutV2WeaponsPage &Page, bool bGearOpen, bool bItemsOpen, bool bApparelOpen = true);
 
 	/** B-641: a Refractor's innate line in the box: the element, "Innate element", what its spells cast as, and that it
 	 *  is fixed. */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2DetailLine> BuildInnateDetails(ESpellElement Element);
 
-	/** B-641: a header's count and budget: Gear "2/5 cells", Items "1/3 slots". */
+	/** A header's count and budget, after its name (B-647, Crown): Gear "2/5" (the cells), Apparel "1/2", Items "1/3 slots". */
 	WORLD_OF_REFRACTION_API FText GetSectionLine(const FLoadoutV2WeaponsPage &Page, ELoadoutV2ListRowKind Header);
 
 	/** Puts the draft into the loadout's next free place for its kind (a weapon: the primary, then a Generic's second

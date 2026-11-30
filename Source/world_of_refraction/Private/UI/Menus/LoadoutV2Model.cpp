@@ -1232,7 +1232,7 @@ void WoRLoadoutV2::AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrys
 	}
 }
 
-TArray<FLoadoutV2ListRow> WoRLoadoutV2::BuildListRows(const FLoadoutV2WeaponsPage &Page, bool bGearOpen, bool bItemsOpen)
+TArray<FLoadoutV2ListRow> WoRLoadoutV2::BuildListRows(const FLoadoutV2WeaponsPage &Page, bool bGearOpen, bool bItemsOpen, bool bApparelOpen)
 {
 	TArray<FLoadoutV2ListRow> Rows;
 	Rows.Add({ELoadoutV2ListRowKind::GearHeader});
@@ -1249,6 +1249,18 @@ TArray<FLoadoutV2ListRow> WoRLoadoutV2::BuildListRows(const FLoadoutV2WeaponsPag
 		if (Page.bCanAdd)
 		{
 			Rows.Add({ELoadoutV2ListRowKind::AddFrame});
+		}
+	}
+	Rows.Add({ELoadoutV2ListRowKind::ApparelHeader});
+	if (bApparelOpen)
+	{
+		for (int32 Place = 0; Place < Page.ApparelWorn; ++Place)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::Apparel, Place});
+		}
+		if (Page.ApparelWorn < Page.ApparelPlaces)
+		{
+			Rows.Add({ELoadoutV2ListRowKind::AddApparel, Page.ApparelWorn});
 		}
 	}
 	Rows.Add({ELoadoutV2ListRowKind::ItemsHeader});
@@ -1282,9 +1294,15 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildInnateDetails(ESpellElement Elem
 
 FText WoRLoadoutV2::GetSectionLine(const FLoadoutV2WeaponsPage &Page, ELoadoutV2ListRowKind Header)
 {
-	return Header == ELoadoutV2ListRowKind::GearHeader
-			   ? FText::Format(LOCTEXT("GearSectionLine", "{0}/{1} cells"), FText::AsNumber(Page.CellsUsed), FText::AsNumber(Page.CellsBudget))
-			   : FText::Format(LOCTEXT("ItemsSectionLine", "{0}/{1} slots"), FText::AsNumber(Page.Items.Num()), FText::AsNumber(Page.ItemSlots));
+	switch (Header)
+	{
+	case ELoadoutV2ListRowKind::GearHeader:
+		return FText::Format(LOCTEXT("GearSectionCount", "{0}/{1}"), FText::AsNumber(Page.CellsUsed), FText::AsNumber(Page.CellsBudget));
+	case ELoadoutV2ListRowKind::ApparelHeader:
+		return FText::Format(LOCTEXT("ApparelSectionCount", "{0}/{1}"), FText::AsNumber(Page.ApparelWorn), FText::AsNumber(Page.ApparelPlaces));
+	default:
+		return FText::Format(LOCTEXT("ItemsSectionLine", "{0}/{1} slots"), FText::AsNumber(Page.Items.Num()), FText::AsNumber(Page.ItemSlots));
+	}
 }
 
 TArray<FLoadoutV2DetailLine> WoRLoadoutV2::BuildWeaponDetails(const FWeaponInventoryEntry &Weapon, bool bSimple)
