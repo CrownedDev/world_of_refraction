@@ -75,9 +75,9 @@ bool WoRFrontEnd::TravelToHub(UWorld *World)
     }
     if (ULoadingScreenSubsystem *Loading = GameInstance->GetSubsystem<ULoadingScreenSubsystem>())
     {
-        Loading->Show(); // down again once the hub has loaded (ULoadingScreenSubsystem::HandlePostLoadMap)
+        Loading->Show();
     }
     UE_LOG(LogWoR, Log, TEXT("[FrontEnd] Travel to the hub %s"), *TrialRun->GetHubLevelPackage());
-    UGameplayStatics::OpenLevel(World, FName(*TrialRun->GetHubLevelPackage())); // a saved run settles there (USaveSubsystem)
+    UGameplayStatics::OpenLevel(World, FName(*TrialRun->GetHubLevelPackage()));
     return true;
 }
