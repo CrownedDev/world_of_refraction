@@ -154,6 +154,22 @@ void FActionRulesSpec::Define()
 			TestTrue(TEXT("above Max for the turn"), HeroData->CurrentActions > Max);
 		});
 
+		It("starts the count again when the stone leaves the hand", [this]()
+		{
+			if (!HeroData || !SocketStone(true, ECrystalType::ActionStone, EItemTier::D_Tier))
+			{
+				return;
+			}
+			StartEmpty();
+			TurnStartGain();
+			TestEqual(TEXT("1/2"), HeroData->ActionStoneTurnsCounted, 1);
+			if (SocketStone(true, ECrystalType::SpellDamageStone, EItemTier::D_Tier))
+			{
+				TurnStartGain();
+				TestEqual(TEXT("out of hand: the count is 0"), HeroData->ActionStoneTurnsCounted, 0);
+			}
+		});
+
 		It("gives nothing from the weapon not in hand, or from another stone in hand", [this]()
 		{
 			if (!HeroData || !SocketStone(false, ECrystalType::ActionStone, EItemTier::S_Tier))

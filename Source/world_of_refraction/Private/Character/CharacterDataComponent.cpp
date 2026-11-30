@@ -1827,6 +1827,10 @@ void UCharacterDataComponent::ApplyTurnStartActionGains()
             Gain += ActionStoneTurnsCounted >= StoneGain.EveryTurns ? StoneGain.Actions : 0;
         }
     }
+    else
+    {
+        ActionStoneTurnsCounted = 0; // B-645 review: a stone taken out of hand (or switched away) starts its count again
+    }
     if (SecondWindTurnsLeft > 0)
     {
         --SecondWindTurnsLeft;
