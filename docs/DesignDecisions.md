@@ -1407,6 +1407,12 @@ The queue of questions only Crown can answer.
 **Reference:** Destiny 2's Loadouts (2023) put a saved set of gear, mods and subclass on a character in one press and were widely praised for cutting setup time; Path of Exile's and Baldur's Gate 3's build swaps work the same way (a named set put on whole, the rest kept in storage).
 **Changed by B-642 (Crown, 2026-11-29: "its not an accurate test if we are bypassing things"):** the set no longer builds Garrick. Every piece is given loose with empty sockets (an owned copy is used again only when both its sockets are empty; a socketed one goes to the home chest with its crystal, nothing destroyed), the crystals and stone of point (4) go in the pouch, a Generic's worn gear comes off (the first entry never empties, D-116, so it takes the class kit's own weapon), and no skill slot is filled. Crown builds point (4) on the Loadout screens. Point (3)'s stop now happens when the worn gear can't come off.
 
+### Q-648 — Swapping what is in a socket
+**Status:** ANSWERED (approved by the reference-backed default, brain 2026-11-30; Crown may change) · **Raised:** 2026-11-30 (B-648, from Crown's PIE: a filled socket showed 0 choices) · **Blocks:** nothing
+**Question:** A filled socket offered nothing (CL-28b: empty it first). Should it offer the other crystals as swaps, and what happens to the one in it?
+**Answer (default):** (1) **A filled socket lists every crystal, stone or evolution that fits, the worn one ticked.** (2) **Picking another asks first:** "Swap in Sapphire (F)? Garnet (F) will be destroyed." (an evolution in it: "goes back to your evolutions with some wear"); A swaps, B cancels and keeps the grid. (3) **D-231 stands:** the gem or stone taken out is destroyed, an evolution goes back; CL-28b's "empty first" becomes this one confirmed step. (4) A built-in crystal (CL-28d) refuses every swap, saying why.
+**Reference:** Diablo II / IV and Path of Exile let you socket over an item with a warning that the old one is destroyed (or must be removed at a cost); the warned one-step replace is the familiar pattern.
+
 ### Q-645 — The Reflex bands, and the details D-282 left open
 **Status:** ANSWERED (approved by the reference-backed default, Code Writer 2026-11-30; Crown may change) · **Raised:** 2026-11-30 (B-645, from D-282) · **Blocks:** nothing
 **Question:** D-282 sets Max 2 / 4 / 6 by Reflex band but names no thresholds, and leaves a few details open.
