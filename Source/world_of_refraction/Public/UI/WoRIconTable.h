@@ -44,6 +44,8 @@ class WORLD_OF_REFRACTION_API UWoRIconTable : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
+	UWoRIconTable();
+
 	/** A crystal (or evolution) of this element in a socket. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sockets")
 	TMap<ESpellElement, TSoftObjectPtr<UTexture2D>> ElementBadges;
@@ -69,6 +71,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effects")
 	TMap<ESkillEffectType, FWoREffectIcons> EffectKinds;
 
+	/** B-661: the defend window's icon (a shield), shown in place of its text. Defaults to the shield effect's texture
+	 *  (T_Icon_Effect_Shield), so the saved table needs no edit. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat")
+	TSoftObjectPtr<UTexture2D> DefendPrompt;
+
 	/** The active table (the asset at the fixed path), loaded on first use; null when there is none. */
 	static const UWoRIconTable *GetActive();
 
@@ -80,6 +87,7 @@ public:
 	UTexture2D *GetTierBadge(EItemTier Tier) const;
 	UTexture2D *GetWeaponType(EWeaponType Type) const;
 	UTexture2D *GetEffectKind(ESkillEffectType Type, ESpellElement Element = ESpellElement::None) const;
+	UTexture2D *GetDefendPrompt() const;
 
 	/** Debug: which icons are set, one line per group ("Tiers: 5 of 7 set: F E D C B; missing: A S"). */
 	FString GetIconTableString() const;
@@ -98,6 +106,8 @@ namespace WoRIcons
 	WORLD_OF_REFRACTION_API UTexture2D *GetTierBadge(EItemTier Tier);
 	WORLD_OF_REFRACTION_API UTexture2D *GetWeaponType(EWeaponType Type);
 	WORLD_OF_REFRACTION_API UTexture2D *GetEffectKind(ESkillEffectType Type, ESpellElement Element = ESpellElement::None);
+	/** B-661: the defend window's shield. */
+	WORLD_OF_REFRACTION_API UTexture2D *GetDefendPrompt();
 
 	/** B-487: the texture for what Icon stands for; null for none (the caller keeps its text). An adapter's is its frame. */
 	WORLD_OF_REFRACTION_API UTexture2D *Find(const FWoRIcon &Icon);
