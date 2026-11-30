@@ -4221,7 +4221,7 @@ void ULoadoutV2ScreenWidget::MoveSelection(int32 Delta)
 		bRemoveAllArmed = false;
 		if (bWasArmed && Mode == ELoadoutV2Mode::WindowItems)
 		{
-			RefreshData(); // the EQUIPPED line drops its "A again" warning
+			RefreshData(); // the worn line gets its "Remove" key back
 			return;
 		}
 		RefreshSelection(); // only the lit line moved
@@ -6037,12 +6037,7 @@ void ULoadoutV2ScreenWidget::BuildItems()
 			Equipped.Line = Row.Sockets[Socket].Label;
 			const FLoadoutV2Draft &Piece = bNewEntry ? Draft : Current;
 			Equipped.Socket.Attachment = Socket == LoadoutScreenSockets::CRYSTAL ? Piece.Socket1 : Piece.Socket2; // B-484: for the box
-			if (bRemoveArmed)
-			{
-				FText Refusal;
-				Equipped.Line = SocketRemoveWarning(Row, Socket, Refusal);
-				Equipped.Refusal = Refusal;
-			}
+			// B-660b: while its Remove is asked, the warning is the Yes / No box's question, not the line's.
 		}
 		const bool bRestoreLine = WoRLoadoutScreen::IsRestoreOffered(Row, Socket);
 		if (bRestoreLine)
@@ -6584,12 +6579,11 @@ void ULoadoutV2ScreenWidget::RemoveEquipped()
 		const bool bRestore = Items.IsValidIndex(Selected) && Items[Selected].bRestore; // B-534: the line says what it spends
 		if (!bRestore && !bRemoveArmed)
 		{
-			bRemoveArmed = true; // says what comes off first (Q-440c); B-660b: the Yes / No box asks it
+			// Says what comes off first (Q-440c); B-660b: the Yes / No box asks it. No warning: the refusal says why.
 			FText Refusal;
-			const FText Warning = LoadoutV2ScreenStyle::SocketRemoveWarning(Row, Socket, Refusal);
-			Message = Warning.IsEmpty() ? Refusal : FText::GetEmpty();
-			RemoveAskText = Warning;
-			bRemoveArmed = !Warning.IsEmpty();
+			RemoveAskText = LoadoutV2ScreenStyle::SocketRemoveWarning(Row, Socket, Refusal);
+			bRemoveArmed = !RemoveAskText.IsEmpty();
+			Message = bRemoveArmed ? FText::GetEmpty() : Refusal;
 			RefreshData();
 			return;
 		}
