@@ -49,18 +49,37 @@
 - A Chaos Cloth or Outfit component on every mob would simulate per mob, which is the wrong cost for a crowd.
 - Mesh merge only pays off for a single static combination, and would cost us the per-element colour.
 
-**The skeleton mismatch, in two steps (cheapest first):**
-1. **Test as it is.** Leader Pose matches bones by name. Put `SKM_ConvertedBusinessSuit` on Manny as a piece and look at it in the editor in idle, attack, hit and walk.
-   - Helper bones that Manny lacks stay at their bind pose under their parent bone, which usually reads fine on a suit.
-   - The risk is proportions. The suit was fitted to a MetaHuman body, not Manny, so check the shoulders, sleeve length and trouser hems.
-2. **If it clips or stretches: refit the suit onto Manny once, offline.**
-   - Align the suit to `SKM_Manny_Base`'s pose. Small scale and shape fixes are fine.
-   - Transfer Manny's skin weights onto it with Dataflow's *Transfer Skin Weights* (Epic's skin-weight utility).
-   - Save the result as `SKM_V_Suit` on V's `SK_Mannequin`.
-   - From then on it is a same-skeleton piece and the outfit warning goes away.
-   - This also drops the 342-bone MetaHuman rig.
+**The skeleton mismatch: refit the suit onto Manny once, with a skin-weight transfer (S-5, from the editor worker's finding).**
 
-**Not chosen:** driving a MetaHuman body (1,185 bones) per mob through a runtime retarget. It is the most expensive per mob, and D-114 keeps V on Manny / Quinn.
+**What the export shows** (notes folder, `businesssuit-export.md` §1 and §4):
+- Every suit mesh is bound to `/MetaHumanCharacter/Female/Medium/NormalWeight/Body/metahuman_base_skel`. That is a **female, medium-height** MetaHuman skeleton.
+- The suit was fitted to the pack's example female body.
+- V is `SKM_Manny_Base` on a copy of `SK_Mannequin` (`BP_Enemy_Generic`'s `CharacterMesh0`).
+- "They do not share a skeleton."
+
+**Why not Leader Pose as it is:**
+- Leader Pose copies Manny's bone poses onto the suit by bone name.
+- The suit's vertices are skinned against the MetaHuman bind pose: different bone lengths, shoulder width and leg length from Manny's.
+- So the jacket would shift and stretch off the body in every pose, not only in extreme ones.
+- `UOutfitComponent` already warns about the mismatch (`OutfitComponent.cpp:119`).
+- A quick look is still worth one capture, but it is not the plan.
+
+**Why not a retarget:**
+- An IK Retargeter moves **animations** between skeletons, not a mesh's skinning.
+- Retargeting at runtime (a MetaHuman body driven from Manny per mob) is the most expensive option per mob.
+- It also breaks D-114 (V stays on Manny / Quinn).
+
+**The chosen path (offline, once, by the editor worker):**
+1. Duplicate `SKM_ConvertedBusinessSuit` (no physics asset, the same 15,934 vertices).
+2. Fit its shape over `SKM_Manny_Base` in Manny's bind pose: scale to Manny's height, then the shoulders, sleeves and hems. Use the Skeletal Mesh Editor's sculpt/deform tools, or Blender round-trip if the fit needs more.
+3. **Transfer Skin Weights** from `SKM_Manny_Base` onto the fitted suit (Skeletal Mesh Editor → Skin Weights → Transfer, or the Dataflow *Transfer Skin Weights* node), bound to V's `SK_Mannequin`.
+4. Save it as `SKM_V_Suit` in V's folder.
+
+**What the refit gives:**
+- The suit is now a same-skeleton outfit piece, so the warning goes away and Leader Pose is exact.
+- The 342-bone MetaHuman rig drops out.
+- The MetaHuman plugins are needed only to open the source mesh, not at runtime.
+- Quinn (the female body, D-114) gets her own transfer onto Quinn the same way, if a female V is wanted later.
 
 **The body under the suit:** Manny is one mesh, so its torso and legs would poke through the jacket in motion.
 - The body material therefore uses an **opacity mask** that keeps only the head, neck and hands (`T_V_BodyMask`, painted on Manny's UVs), as B-143 already asked.
@@ -115,19 +134,20 @@ The pack is git-ignored, like the other 2026-11-30 packs: it exists only on Crow
 | # | Step | Who | Done when |
 |---|---|---|---|
 | 1 | Capture the suit on its own. Confirm whether the hands are included, and which channel of `T_Shirt_Shoes_Suit_Mask` is suit, shirt or shoes | Editor worker | Screenshots and the channel map are in the notes folder |
-| 2 | Leader Pose test: the suit on `SKM_Manny_Base` in idle, attack, hit and walk | Editor worker | Crown sees the clipping, or none |
-| 3 | Only if step 2 clips: refit the suit to `SKM_V_Suit` on `SK_Mannequin` (weight transfer) | Editor worker | Same as step 2, clean |
+| 2 | Refit: `SKM_V_Suit` on `SK_Mannequin` (fit to Manny, then Transfer Skin Weights from `SKM_Manny_Base`; §3) | Editor worker | The suit follows Manny in idle, attack, hit and walk with no stretching; `[Outfit]` logs no skeleton warning |
+| 3 | Crown looks at the refit suit on V | Crown | The fit is approved, or notes go back to step 2 |
 | 4 | `MF_V_Galaxy`, `M_V_Void`, `MI_V_Body`, `MI_V_Suit`, `T_V_BodyMask` | Editor worker | V turns in the editor viewport with the galaxy moving; Crown approves the look (FeelGuide, one piece at a time) |
-| 5 | `DA_Outfit_V_Suit` (Jacket slot, the suit mesh, `MI_V_Suit`) | Editor worker | Print Piece shows it |
-| 6 | **Code:** put V's outfit and element tint on enemies when they spawn. Today outfits are applied to the player's form only (`WoRPlayerState.cpp:481, 519`). Plan: one `FOutfitSet` on the character data, worn through `UOutfitComponent` at spawn, plus the `NebulaTint` from the enemy's element on the body's dynamic material instance. Check `UCharacterData` for an existing field first | Code Writer | Spec: an enemy with an outfit wears it; PIE: V mobs in the suit, tinted per element |
+| 5 | `DA_Outfit_V_Suit` (Jacket slot, `SKM_V_Suit`, `MI_V_Suit`); set V's character data **Cosmetics > Outfit > Jacket** to it | Editor worker | Print Piece shows it; a V mob spawns in the suit (`docs/PIE/S-5.md`) |
+| 6 | **Code, outfit: built (S-5).** `UCharacterData::Outfit` is worn at spawn (`CharacterDataComponent.cpp` BeginPlay → `UOutfitComponent::WearOutfit`). **Still to build:** the `NebulaTint` from the enemy's element on the body's and suit's dynamic material instances, once `M_V_Void` exists (step 4) | Code Writer | Spec `WoR.Character.Outfit` (done); PIE: V mobs in the suit, tinted per element |
 | 7 | `NS_V_Smoke` attached on V | Editor worker | Smoke visible; frame budget kept |
 | 8 | Frame check: six V on screen | Editor worker | Under the D-068 budget |
 
 **Decided by the reference-backed default (non-lore, so approved unless Crown changes it):**
 - the galaxy in screen space (Fortnite *Galaxy*);
 - the element as a runtime tint and not 18 instances (Monster Hunter subspecies);
-- Leader Pose and no cloth on mobs (Epic's modular-character guidance; the pack's own demo).
+- Leader Pose and no cloth on mobs (Epic's modular-character guidance; the pack's own demo);
+- the suit refit to Manny by a skin-weight transfer, not a retarget (S-5: the suit is on the female MetaHuman skeleton).
 
 **Crown decides:**
 - the look itself at step 4;
-- whether the suit refit (step 3) is needed after seeing step 2.
+- the refit suit's fit at step 3.
