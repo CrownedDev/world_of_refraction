@@ -1,8 +1,4 @@
-// RestSpotSpec.cpp
-// B-187 part 1: a rest spot rests the party only in a run and becomes the last rest spot; leaving there pays the
-// leave share of the tally; Q-187d (Crown, 2026-11-08): only the presser's characters rest (RestsMember). Healing and
-// reviving members are UPartySessionSubsystem's (covered by its own specs);
-// the menu is the PIE sheet.
+// Q-187d
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,7 +38,7 @@ void FRestSpotSpec::Define()
 
 	It("brings every player back beside the rest stand, alternating sides (B-187d)", [this]()
 	{
-		const FTransform Stand(FRotator::ZeroRotator, FVector(100.f, 0.f, 0.f)); // facing +X: right is +Y
+		const FTransform Stand(FRotator::ZeroRotator, FVector(100.f, 0.f, 0.f));
 		const float Spacing = TrialReturn::RETURN_SPACING_CM;
 		TestTrue(TEXT("first: the stand"), TrialReturn::GetReturnStand(Stand, 0).GetLocation().Equals(Stand.GetLocation()));
 		TestTrue(TEXT("second: right"), TrialReturn::GetReturnStand(Stand, 1).GetLocation().Equals(FVector(100.f, Spacing, 0.f)));

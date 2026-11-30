@@ -1,7 +1,4 @@
-// ReviveVoteSpec.cpp
-// B-187e (Q-187e changed by Crown, 2026-11-08): reviving a mini-boss is a unanimous vote of every player outside
-// battle. All yes passes; one no fails; a player in battle isn't asked; one who enters a fight leaves the list; the
-// timeout fails it; solo the starter's start passes at once.
+// Q-187e
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -75,4 +72,4 @@ void FReviveVoteSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
