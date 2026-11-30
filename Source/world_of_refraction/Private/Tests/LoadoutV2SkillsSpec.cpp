@@ -1,7 +1,3 @@
-// LoadoutV2SkillsSpec.cpp
-// B-476d (UIScreens.md #2-3 Skills tab): the Skills tab lists the Weapons tab's entries that have skills (not the
-// character's evolution), each with its Skills page tab and "filled/total skills", then a Refractor's Innate spells
-// (its school tabs, on points); a skill says what it does (name, EP); LB / RB turn Weapons | Skills | Apparel.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -76,13 +72,11 @@ void FLoadoutV2SkillsSpec::Define()
 		TestEqual(TEXT("a school's rows"), WoRLoadoutV2Skills::GetRows(Page, 2).Num(), V2_SKILLS_SCHOOL_ROWS);
 		TestTrue(TEXT("a bad entry has none"), WoRLoadoutV2Skills::GetRows(Page, 3).IsEmpty());
 
-		// B-610: the Equipment tab's skills key finds the focused entry's slots.
 		TestEqual(TEXT("the blade's Weapons line opens the blade's slots"), WoRLoadoutV2Skills::FindEntryFor(Page, 1), 0);
 		TestEqual(TEXT("the ring's line opens the ring's slots"), WoRLoadoutV2Skills::FindEntryFor(Page, 2), 1);
 		TestEqual(TEXT("the evolution's line has none"), WoRLoadoutV2Skills::FindEntryFor(Page, 0), static_cast<int32>(INDEX_NONE));
 		TestEqual(TEXT("no line, none (not Innate spells)"), WoRLoadoutV2Skills::FindEntryFor(Page, INDEX_NONE), static_cast<int32>(INDEX_NONE));
 
-		// B-629: the Details column's facts for an entry; Innate spells adds its points.
 		const TArray<FLoadoutScreenDetail> Blade = WoRLoadoutV2Skills::BuildEntryFacts(Page, 0);
 		if (TestEqual(TEXT("slots, used, free"), Blade.Num(), 3))
 		{
@@ -124,7 +118,7 @@ void FLoadoutV2SkillsSpec::Define()
 			return;
 		}
 		Screen->ActivateWidget();
-		Screen->ToggleLoadout(); // B-598c: from the Inventory page to Equipment
+		Screen->ToggleLoadout();
 		TestFalse(TEXT("on Weapons"), Screen->IsOnSkillsTab());
 		Screen->SwitchTab(1);
 		TestTrue(TEXT("RB: Skills, on its slots (B-629)"), Screen->GetTab() == ELoadoutV2Tab::Skills && Screen->GetMode() == ELoadoutV2Mode::SkillRows);
@@ -150,7 +144,7 @@ void FLoadoutV2SkillsSpec::Define()
 			return;
 		}
 		Screen->ActivateWidget();
-		Screen->ToggleLoadout(); // B-598c: from the Inventory page to Equipment
+		Screen->ToggleLoadout();
 		TestFalse(TEXT("no party, no entry: nothing to open"), Screen->JumpToEntrySkills());
 		TestTrue(TEXT("still on the Equipment list"), Screen->GetTab() == ELoadoutV2Tab::Weapons && Screen->GetMode() == ELoadoutV2Mode::List);
 		TestEqual(TEXT("no line to return to"), Screen->GetSkillsReturnLine(), static_cast<int32>(INDEX_NONE));
@@ -160,4 +154,4 @@ void FLoadoutV2SkillsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

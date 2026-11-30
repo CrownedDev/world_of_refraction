@@ -1,6 +1,4 @@
-// LuckDodgeSpec.cpp
-// D-085 (Crown, 2026-10-26; B-169): a hit that would land can be dodged by luck, scaled by Luck
-// up to 15%, rolled on the battle random stream so a fight replays from its seed.
+// D-085
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -14,7 +12,6 @@ namespace
 {
 	constexpr int32 LUCK_DODGE_TEST_SEED = 8085;
 	constexpr int32 LUCK_DODGE_TEST_ROLLS = 20000;
-	/** Allowed gap between the seeded dodge rate and the chance (about 3 standard deviations). */
 	constexpr float LUCK_DODGE_TEST_RATE_TOLERANCE = 0.01f;
 	constexpr float LUCK_DODGE_TEST_EXPECTED_CAP = 0.15f;
 	constexpr float LUCK_DODGE_TEST_NO_LUCK = 0.0f;
@@ -130,4 +127,4 @@ void FLuckDodgeSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
