@@ -10,8 +10,8 @@
 #include "Party/Party.h"
 #include "Player/WoRHubController.h"
 #include "Trial/TrialData.h"
-#include "UI/Menus/LoadoutV2ScreenWidget.h"
 #include "UI/Menus/MenuScreenStyle.h"
+#include "UI/Trial/GateKitWidget.h"
 #include "UI/Party/PartyScreenWidget.h"
 #include "UI/WoRRootLayout.h"
 #include "WoRLog.h"
@@ -201,7 +201,7 @@ void UGateScreenWidget::BuildTree()
 	AddToRow(Body, MakeSized(WidgetTree, PanelWidth, 0.0f, Right), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
 	UTextBlock *Hints = MakeHintBar(WidgetTree);
-	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Toggle}  Party        {Second}  Loadout        {Confirm}  Select        {Back}  Back"));
+	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Toggle}  Party        {Second}  Starting kit        {Confirm}  Select        {Back}  Back"));
 	AddToColumn(Main, Hints, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 }
 
@@ -459,16 +459,12 @@ FReply UGateScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKe
 		}
 		else if (bFresh)
 		{
-			ULoadoutV2ScreenWidget *Loadout = ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer());  // D-249
-			if (Loadout)
-			{
-				Loadout->SetStandingNote(WoRGateScreen::GetLoadoutKitNote());  // D-221
-			}
-			Opened = Loadout;
+			// D-288: the run's starting kit is set here (was the home loadout with the D-221 note, GetLoadoutKitNote).
+			Opened = UGateKitWidget::Open(GetOwningPlayer());
 		}
 		if (bFresh && !Opened)
 		{
-			UE_LOG(LogWoRUI, Warning, TEXT("[GateScreen] the %s screen didn't open"), IsToggleKey(Key) ? TEXT("party") : TEXT("loadout"));
+			UE_LOG(LogWoRUI, Warning, TEXT("[GateScreen] the %s screen didn't open"), IsToggleKey(Key) ? TEXT("party") : TEXT("starting kit"));
 		}
 		return FReply::Handled();
 	}
