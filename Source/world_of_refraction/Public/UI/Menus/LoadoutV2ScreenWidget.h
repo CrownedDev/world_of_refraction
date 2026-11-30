@@ -370,10 +370,15 @@ public:
 	void PickGridKind(int32 Index);
 
 	const FLoadoutV2WeaponsPage &GetPage() const { return Page; }
-	/** B-641: the Equipment list's lines (the Gear and Items sections); the first line of Kind (an entry: of Index), or INDEX_NONE. */
+	/** B-641: the Equipment list's lines (B-647: the Gear, Apparel and Items sections); the first line of Kind (an entry: of Index), or INDEX_NONE. */
 	const TArray<FLoadoutV2ListRow> &GetListRows() const { return ListRows; }
 	int32 FindListLine(ELoadoutV2ListRowKind Kind, int32 Index = INDEX_NONE) const;
-	bool IsSectionOpen(ELoadoutV2ListRowKind Header) const { return Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : bItemsOpen; }
+	bool IsSectionOpen(ELoadoutV2ListRowKind Header) const
+	{
+		return Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : Header == ELoadoutV2ListRowKind::ApparelHeader ? bApparelOpen : bItemsOpen;
+	}
+	/** B-647: the Equipment list's lit line (the list's, or the one a pick was opened from) is a worn piece or Add apparel. */
+	bool IsOnApparelLine() const;
 	/** B-641 (Q-641): the Details column's stat lines for the lit grid piece (what it changes if equipped, green or red),
 	 *  or the innate element's on its list row; empty elsewhere. */
 	TArray<FCharacterSheetChange> GetLitStatChanges() const;
@@ -790,8 +795,11 @@ private:
 
 	// B-440f: the Apparel tab.
 	int32 GetWornApparelCount() const;
-	/** The apparel place the list's line stands for: a worn piece, or on the Add apparel frame the first empty place. */
+	/** The apparel place the list's line stands for: a worn piece, or on the Add apparel frame the first empty place
+	 *  (the Apparel tab's line, or B-647 the Equipment list's Apparel section line). */
 	const FLoadoutScreenRow *GetFocusedApparelRow() const;
+	/** A worn piece's line name, its socket in brackets (the Apparel tab and the Equipment list's Apparel section). */
+	FText GetApparelPlaceName(int32 Place) const;
 	void OpenApparelItems();
 	void BuildApparelItems();
 	/** A in the apparel list: wears the lit piece in the place, or takes the EQUIPPED one off. */
@@ -822,6 +830,7 @@ private:
 	TArray<FLoadoutV2ListRow> ListRows;
 	bool bGearOpen = true;
 	bool bItemsOpen = true;
+	bool bApparelOpen = true; // B-647
 	bool bLandOnPiece = true;
 	TArray<FLoadoutV2DetailLine> Details;
 	ELoadoutV2Mode Mode = ELoadoutV2Mode::List;
