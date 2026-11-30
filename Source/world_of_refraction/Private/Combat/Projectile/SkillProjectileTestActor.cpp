@@ -1,5 +1,3 @@
-// SkillProjectileTestActor.cpp
-// Test actor implementation for SkillProjectile verification
 
 #include "Combat/Projectile/SkillProjectileTestActor.h"
 #include "Combat/Projectile/SkillProjectile.h"
@@ -11,7 +9,6 @@ ASkillProjectileTestActor::ASkillProjectileTestActor()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	// Defaults
 	TargetActor = nullptr;
 	ProjectileClass = nullptr;
 	TestSpell = nullptr;
@@ -29,7 +26,6 @@ void ASkillProjectileTestActor::BeginPlay()
 }
 
 #if !UE_BUILD_SHIPPING
-// ==================== TEST FUNCTIONS ====================
 
 void ASkillProjectileTestActor::SpawnTestProjectile()
 {
@@ -47,7 +43,6 @@ void ASkillProjectileTestActor::SpawnTestProjectile()
 
 	UE_LOG(LogTemp, Log, TEXT("[SkillProjectileTest] Spawning projectile toward %s"), *TargetActor->GetName());
 
-	// Spawn projectile
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Owner = this;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -61,18 +56,16 @@ void ASkillProjectileTestActor::SpawnTestProjectile()
 
 	if (Projectile)
 	{
-		// Initialize without spell data (uses defaults)
 		Projectile->InitializeProjectile(
-			nullptr,            // No spell data
-			this,               // Caster = this test actor
-			TargetActor,        // Target
-			TestImpactRadius,   // Impact radius
-			TestVisualScale,    // Visual scale
-			TestDamage,         // Damage
-			ESpellElement::None // No spell -> non-elemental
+			nullptr,
+			this,
+			TargetActor,
+			TestImpactRadius,
+			TestVisualScale,
+			TestDamage,
+			ESpellElement::None
 		);
 
-		// Bind to events
 		Projectile->OnSkillImpact.AddDynamic(this, &ASkillProjectileTestActor::OnProjectileImpact);
 		Projectile->OnSkillDodged.AddDynamic(this, &ASkillProjectileTestActor::OnProjectileDodged);
 
@@ -108,7 +101,6 @@ void ASkillProjectileTestActor::SpawnWithSpellData()
 
 	UE_LOG(LogTemp, Log, TEXT("[SkillProjectileTest] Spawning projectile with spell: %s"), *TestSpell->Name);
 
-	// Spawn projectile
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Owner = this;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
@@ -122,11 +114,9 @@ void ASkillProjectileTestActor::SpawnWithSpellData()
 
 	if (Projectile)
 	{
-		// Calculate size from spell data
 		float FinalImpactRadius = TestSpell->BaseSize * TestSpell->HitboxRatio;
 		float FinalVisualScale = TestSpell->BaseSize;
 
-		// Initialize with spell data
 		Projectile->InitializeProjectile(
 			TestSpell,
 			this,
@@ -134,17 +124,15 @@ void ASkillProjectileTestActor::SpawnWithSpellData()
 			FinalImpactRadius,
 			FinalVisualScale,
 			TestDamage,
-			TestSpell->Element  // test harness: authored element (no resolver context)
+			TestSpell->Element
 		);
 
-		// Assign VFX from spell
 		Projectile->SetVFXAssets(
 			TestSpell->MuzzleVFX,
 			TestSpell->SpellVFX,
 			TestSpell->ImpactVFX
 		);
 
-		// Bind to events
 		Projectile->OnSkillImpact.AddDynamic(this, &ASkillProjectileTestActor::OnProjectileImpact);
 		Projectile->OnSkillDodged.AddDynamic(this, &ASkillProjectileTestActor::OnProjectileDodged);
 
@@ -176,7 +164,6 @@ void ASkillProjectileTestActor::SpawnNextBurst()
 
 	if (BurstCount > 0)
 	{
-		// Schedule next spawn in 0.3 seconds
 		GetWorld()->GetTimerManager().SetTimer(
 			BurstTimerHandle,
 			this,
@@ -186,8 +173,6 @@ void ASkillProjectileTestActor::SpawnNextBurst()
 		);
 	}
 }
-
-// ==================== EVENT HANDLERS ====================
 
 void ASkillProjectileTestActor::OnProjectileImpact(AActor* Target, FVector ImpactLocation, float ImpactRadius, int32 Damage, int32 CastEntryIndex)
 {
@@ -199,7 +184,6 @@ void ASkillProjectileTestActor::OnProjectileImpact(AActor* Target, FVector Impac
 	UE_LOG(LogTemp, Display, TEXT("  Damage: %d"), Damage);
 	UE_LOG(LogTemp, Display, TEXT("========================================"));
 
-	// Visual feedback - draw debug sphere at impact
 	DrawDebugSphere(GetWorld(), ImpactLocation, ImpactRadius * 100.f, 16, FColor::Red, false, 3.0f);
 }
 
@@ -216,14 +200,12 @@ void ASkillProjectileTestActor::OnProjectileDodged(AActor* Target, FVector Impac
 	}
 	UE_LOG(LogTemp, Display, TEXT("========================================"));
 
-	// Visual feedback - draw debug sphere at original location (green = missed)
 	DrawDebugSphere(GetWorld(), ImpactLocation, 50.f, 16, FColor::Green, false, 3.0f);
 }
 #else
-// Shipping: UHT-generated exec thunks still reference every UFUNCTION, so keep empty definitions.
 void ASkillProjectileTestActor::SpawnTestProjectile() {}
 void ASkillProjectileTestActor::SpawnWithSpellData() {}
 void ASkillProjectileTestActor::SpawnBurst() {}
 void ASkillProjectileTestActor::OnProjectileImpact(AActor* Target, FVector ImpactLocation, float ImpactRadius, int32 Damage, int32 CastEntryIndex) {}
 void ASkillProjectileTestActor::OnProjectileDodged(AActor* Target, FVector ImpactLocation) {}
-#endif // !UE_BUILD_SHIPPING
+#endif
