@@ -1,6 +1,3 @@
-// EvolutionItemData.cpp
-// Implementation of UEvolutionItemData. Renamed from ItemData.cpp in commit 3
-// of the crystal/evolution refactor sequence.
 
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Crystals/ItemIdentity.h"
@@ -22,7 +19,7 @@ FString UEvolutionItemData::GetFullItemName() const
 
 FString UEvolutionItemData::GetTierName() const
 {
-    return TierHelpers::GetTierDisplayString(Tier); // B-253: the one tier-name table
+    return TierHelpers::GetTierDisplayString(Tier);
 }
 
 FString UEvolutionItemData::GetTierString() const
@@ -32,7 +29,7 @@ FString UEvolutionItemData::GetTierString() const
 
 FString UEvolutionItemData::GetCrystalName() const
 {
-    return ItemIdentity::GetTypeName(CrystalType); // B-253: the one crystal-name table
+    return ItemIdentity::GetTypeName(CrystalType);
 }
 
 int32 UEvolutionItemData::GetTierValue() const
@@ -42,8 +39,6 @@ int32 UEvolutionItemData::GetTierValue() const
 
 void UEvolutionItemData::RollResistance()
 {
-    // Standalone roll (no IEquipmentGenerator) — full tier budget into the
-    // generator layer; BaseResistance preserved. Tier is this crystal's own Tier.
     Modify();
     GeneratedResistance.RerollResistance(Tier);
 }
@@ -53,17 +48,10 @@ ESpellElement UEvolutionItemData::GetAssociatedElement() const
     return CrystalTypeHelpers::GetElement(CrystalType);
 }
 
-// ==================== TARGETING ====================
-
 ETargetType UEvolutionItemData::GetItemTargetType() const
 {
-    // All crystals can target anyone for tactical flexibility (Single count by default).
     return ETargetType::Anyone;
 }
-
-// ==================== STAT MODIFIER FUNCTIONS ====================
-// All read from BaseStatBonus (the canonical authoring surface). These return
-// non-empty results when the crystal has non-zero modifiers.
 
 bool UEvolutionItemData::HasStatModifiers() const
 {
@@ -129,8 +117,6 @@ float UEvolutionItemData::GetSpiritModifierPercent() const
     return BaseStatBonus.BonusSpiritModifierPercent;
 }
 
-// ==================== EVOLUTION HELPER FUNCTIONS ====================
-
 FString UEvolutionItemData::GetEvolutionTypeName() const
 {
     switch (EvolutionType)
@@ -150,19 +136,11 @@ FString UEvolutionItemData::GetEvolutionTypeName() const
 
 FString UEvolutionItemData::GetEvolutionStatSummary() const
 {
-    // SubStats authoring mode has been removed — the 11 substat percent fields
-    // were dropped in the BaseStatBonus migration. Only the three pillar percent
-    // fields remain, sourced from BaseStatBonus.
     return GetStatModifierSummary();
 }
 
-// ==================== STAT CALCULATION ====================
-
 FActionStatModifiers UEvolutionItemData::GetInfusionStatModifiers(float InfusionMultiplier) const
 {
-    // Delegates the asset's authored Base ints through the shared mapping; the
-    // caller adds the slotted attachment's GeneratedStatBonus through the SAME
-    // mapping (U3c) so rolled ints scale identically.
     return MapToInfusionModifiers(BaseStatBonus, InfusionMultiplier);
 }
 
@@ -170,15 +148,6 @@ FActionStatModifiers UEvolutionItemData::MapToInfusionModifiers(const FEquipment
 {
     FActionStatModifiers Out;
 
-    // Map int substat fields 1:1 onto FActionStatModifiers, scaled by the
-    // infusion magnitude (L1 = 0.5, L2 = 1.0). Int values are interpreted as
-    // percentages at this boundary — numerically equivalent to the old SubStats
-    // authoring path, just integer-typed.
-    //
-    // NOT applied here:
-    //  - Pillar percent (BonusMind/Body/SpiritModifierPercent) — character-
-    //    persistent via UCharacterDataComponent::ApplyEvolutionPillarModifier.
-    //  - Effects — character-only via a separate system.
     Out.Efficiency       = Bonus.BonusEfficiency        * InfusionMultiplier;
     Out.SpellDamage      = Bonus.BonusSpellDamage       * InfusionMultiplier;
     Out.StatusMultiplier = Bonus.BonusStatusMultiplier  * InfusionMultiplier;
@@ -189,15 +158,10 @@ FActionStatModifiers UEvolutionItemData::MapToInfusionModifiers(const FEquipment
     Out.Reflex           = Bonus.BonusReflex            * InfusionMultiplier;
     Out.RawDamage        = Bonus.BonusRawDamage         * InfusionMultiplier;
     Out.Resistance       = Bonus.BonusResistance        * InfusionMultiplier;
-    // TurnSpeed intentionally NOT mapped — pacing never infuses. Turn speed comes
-    // only from the slot-level paths (innate evolution stats / pillar-modified
-    // Spirit); see the FActionStatModifiers struct doc.
     Out.Luck             = Bonus.BonusLuck              * InfusionMultiplier;
 
     return Out;
 }
-
-// ==================== EFFECT HELPER FUNCTIONS ====================
 
 int32 UEvolutionItemData::GetEffectCount() const
 {
@@ -224,30 +188,25 @@ TArray<FSkillEffect> UEvolutionItemData::GetConditionalEffects() const
 
 TArray<FGatheredEffect> UEvolutionItemData::GetStartingEffectsGathered() const
 {
-    // The item is the source of its effects (D-053): another item with the same definition adds its own.
+    // D-053
     return EffectBundles::GatherWithIds(ReferencedEffects, /*bConditional=*/false, EffectIdentity::MakeSourceKey(GetUniqueID(), GetName()));
 }
 
 TArray<FGatheredEffect> UEvolutionItemData::GetConditionalEffectsGathered() const
 {
-    // The item is the source of its effects (D-053): another item with the same definition adds its own.
+    // D-053
     return EffectBundles::GatherWithIds(ReferencedEffects, /*bConditional=*/true, EffectIdentity::MakeSourceKey(GetUniqueID(), GetName()));
 }
-// ==================== DURABILITY ====================
 
 void UEvolutionItemData::PostInitProperties()
 {
     Super::PostInitProperties();
 
-    // Skip during CDO construction; every evolution asset tracks durability.
     if (HasAnyFlags(RF_ClassDefaultObject))
     {
         return;
     }
 
-    // Per-instance durability lives on the runtime attachment (FRuntimeAttachedItem);
-    // this asset only carries the design-time MaxDurability seed.
-    // Auto-compute MaxDurability from tier if designer left it at 0.
     if (MaxDurability == 0)
     {
         MaxDurability = DurabilityConstants::GetMaxDurabilityForTier(Tier);
@@ -258,10 +217,6 @@ void UEvolutionItemData::PostLoad()
 {
     Super::PostLoad();
 
-    // Migration for assets saved before Phase 2a (durability auto-init):
-    // initialise MaxDurability from tier if loaded with MaxDurability == 0.
-    // Immune and evolution crystals also need a positive MaxDurability so
-    // UI scaling does not divide by zero.
     if (MaxDurability == 0)
     {
         const int32 TierMax = DurabilityConstants::GetMaxDurabilityForTier(Tier);
@@ -271,11 +226,6 @@ void UEvolutionItemData::PostLoad()
         }
     }
 
-    // Migration: copy legacy pillar percent fields into BaseStatBonus.
-    // Triggered only when BaseStatBonus is still default-zero — once an asset is
-    // re-saved through the new authoring surface, legacy values are no longer
-    // the source of truth. Legacy fields are scheduled for removal after the
-    // content team confirms every crystal has been re-saved.
     if (BaseStatBonus.BonusMindModifierPercent == 0.0f && MindModifierPercent != 0.0f)
     {
         BaseStatBonus.BonusMindModifierPercent = MindModifierPercent;
@@ -290,25 +240,14 @@ void UEvolutionItemData::PostLoad()
     }
 }
 
-// ==================== EDITOR FUNCTIONS ====================
-
 #if WITH_EDITOR
 FString UEvolutionItemData::GenerateDescription() const
 {
-    // Description tracks crystal identity only — the shared "A {tier} {name}
-    // crystal." sentence. Effect text is a separate concern: items go through
-    // CrystalDescription::GetItemEffectText, evolution crystals through
-    // UEvolutionItemData::GetEvolutionEffectText. Neither is composed into
-    // Description here.
-    return CrystalDescription::GetCrystalText(FCrystalId{CrystalType, Tier}).ToString(); // the asset's authored Description field
+    return CrystalDescription::GetCrystalText(FCrystalId{CrystalType, Tier}).ToString();
 }
 
 FString UEvolutionItemData::GetEvolutionEffectText() const
 {
-    // Parallel to CrystalDescription::GetItemEffectText — produces the "effect
-    // half" sentence for an evolution crystal. Standalone getter; not written
-    // into Description (Description is the shared crystal-identity sentence).
-    // Returns a self-contained sentence ending in "." to match item effect text.
     TArray<FString> EffectNames;
     for (const TObjectPtr<UEffectDefinition> &Def : ReferencedEffects)
     {
@@ -375,23 +314,15 @@ void UEvolutionItemData::PostEditChangeProperty(FPropertyChangedEvent &PropertyC
         PropertyName == CrystalTypeProperty ||
         PropertyName == TierProperty;
 
-    // Description tracks crystal identity. Effect text lives in separate getters
-    // (CrystalDescription::GetItemEffectText / UEvolutionItemData::GetEvolutionEffectText)
-    // and is not composed into Description. ItemName stays user-authored. Regenerate
-    // Description on first fill or Type/Tier change so the sentence tracks identity.
     if (Description.IsEmpty() || bTypeOrTierChanged)
     {
         Description = GenerateDescription();
     }
 
-    // Update all display values for editor viewing
     DisplayElement = GetAssociatedElement();
 
-    // Re-init durability when designer changes Tier.
     if (PropertyName == TierProperty)
     {
-        // Always derive MaxDurability from tier — including for unbreakable/evolution
-        // crystals. Needed for non-zero UI display and to avoid divide-by-zero.
         const int32 TierMax = DurabilityConstants::GetMaxDurabilityForTier(Tier);
         if (TierMax > 0)
         {
@@ -399,27 +330,18 @@ void UEvolutionItemData::PostEditChangeProperty(FPropertyChangedEvent &PropertyC
         }
     }
 
-    // Quartz is consumable-only and invalid as an evolution asset — IsDataValid
-    // surfaces it (no refinement flag to clear now that refinement is removed).
 }
 
 EDataValidationResult UEvolutionItemData::IsDataValid(FDataValidationContext &Context) const
 {
     EDataValidationResult Result = Super::IsDataValid(Context);
 
-    // Quartz is consumable-only — it cannot exist as a UEvolutionItemData asset.
-    // (Item/refined Quartz lives in the FCrystalId / CrystalEffectTable system.)
     if (CrystalType == ECrystalType::Quartz)
     {
         Context.AddError(FText::FromString(TEXT("Quartz crystals cannot be evolution crystals — they are consumable only")));
         Result = EDataValidationResult::Invalid;
     }
 
-    // BaseStatBonus range warnings — the embedded FEquipmentStatBonus struct's
-    // UPROPERTY meta clamps are baked at ClampMin=0 (intended for weapons/rings)
-    // and can't be overridden at the embedding site. Crystals permit negative
-    // values down to CRYSTAL_BONUS_MIN; we surface out-of-range authoring here
-    // as warnings rather than enforcing in the editor UI.
     auto WarnIntOutOfRange = [&](const TCHAR *FieldName, int32 Value)
     {
         if (Value < CombatConstants::CRYSTAL_BONUS_MIN || Value > CombatConstants::CRYSTAL_BONUS_MAX)
@@ -444,7 +366,6 @@ EDataValidationResult UEvolutionItemData::IsDataValid(FDataValidationContext &Co
     WarnIntOutOfRange(TEXT("BonusTurnSpeed"),        BaseStatBonus.BonusTurnSpeed);
     WarnIntOutOfRange(TEXT("BonusLuck"),             BaseStatBonus.BonusLuck);
 
-    // BonusCritDamage is float; cast for the int-domain comparison.
     if (BaseStatBonus.BonusCritDamage < CombatConstants::CRYSTAL_BONUS_MIN ||
         BaseStatBonus.BonusCritDamage > CombatConstants::CRYSTAL_BONUS_MAX)
     {
@@ -468,7 +389,7 @@ EDataValidationResult UEvolutionItemData::IsDataValid(FDataValidationContext &Co
     WarnPillarOutOfRange(TEXT("BonusBodyModifierPercent"),   BaseStatBonus.BonusBodyModifierPercent);
     WarnPillarOutOfRange(TEXT("BonusSpiritModifierPercent"), BaseStatBonus.BonusSpiritModifierPercent);
 
-    // B-170g (Q-170h, Q-170g2): Turn Speed is retired with action pips; a warning while the speed timeline still reads it.
+    // Q-170h
     if (BaseStatBonus.BonusTurnSpeed != 0)
     {
         Context.AddWarning(FText::FromString(FString::Printf(
