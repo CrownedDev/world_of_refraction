@@ -1,4 +1,3 @@
-// PartyScreenModel.cpp
 
 #include "UI/Party/PartyScreenModel.h"
 
@@ -31,7 +30,6 @@ namespace
 		return GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	}
 
-	/** B-628 (mockup "Front row, middle"): a start cell's place down its row, top to bottom on the grid. */
 	FText GetStartPlaceName(int32 Column)
 	{
 		static_assert(CombatGridConstants::GRID_COLUMNS == 3, "one name per place down a row");
@@ -46,7 +44,6 @@ namespace
 		}
 	}
 
-	/** B-628: the slotted skills of the Skills tab's Entry; empty when there is no such entry (no skill slots). */
 	FText GetSlottedSkillsLine(const FLoadoutV2SkillsPage &Skills, int32 Entry)
 	{
 		if (!Skills.Entries.IsValidIndex(Entry))
@@ -85,7 +82,7 @@ FPartyScreenPage WoRPartyScreen::BuildPage(const UParty *Party, bool bHosting)
 		Row.bFallen = Member.IsFallen();
 		Row.Name = Member.CharacterData ? FText::FromString(Member.CharacterData->Name) : LOCTEXT("NoData", "<no data>");
 		Row.ClassName = Member.CharacterData ? WoRGameNames::GetCharacterClassName(Member.CharacterData->CharacterClass) : FText::GetEmpty();
-		// D-200: an AI member shows no level text anywhere.
+		// D-200
 		Row.PlayedBy = Row.bLeader ? LOCTEXT("Leader", "You (leader)") : Row.bAISeat ? LOCTEXT("AI", "AI") : LOCTEXT("You", "You");
 		Row.bHasCell = Member.HasFormation();
 		Row.Row = Member.PreferredRow;
@@ -96,7 +93,6 @@ FPartyScreenPage WoRPartyScreen::BuildPage(const UParty *Party, bool bHosting)
 		Row.StartLine = FText::Format(LOCTEXT("Starts", "Starts: {0}"), Row.StartValue);
 		Row.FieldSkillLine = FText::Format(LOCTEXT("FieldSkill", "Field skill: {0}"), WoRGameNames::GetFieldMovementName(Member.FieldSkill.Type));
 		Row.GuardLine = Member.GuardStyle == EGuardStyle::Unarmed ? LOCTEXT("UnarmedGuard", "Unarmed guard") : LOCTEXT("WeaponGuard", "Weapon guard");
-		// B-628b: as the party strip and the game menu, a member with no carried vitals (the hub) reads full.
 		if (Member.CharacterData)
 		{
 			Row.MaxHP = Member.CharacterData->CalculateMaxHealth();
@@ -115,7 +111,6 @@ FPartyScreenPage WoRPartyScreen::BuildPage(UWorld *World)
 	const UWoRSessionSubsystem *Session = GI ? GI->GetSubsystem<UWoRSessionSubsystem>() : nullptr;
 	const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
 	FPartyScreenPage Page = BuildPage(Party, Session && Session->IsHosting());
-	// B-628b: what needs the world: the live pillar levels and the active loadout's piece (a row per party member).
 	for (int32 SlotIndex = 0; Party && SlotIndex < Page.Members.Num() && SlotIndex < Party->Members.Num(); ++SlotIndex)
 	{
 		FPartyScreenMember &Row = Page.Members[SlotIndex];
@@ -212,7 +207,7 @@ FPartyScreenLoadout WoRPartyScreen::BuildLoadout(UWorld *World, int32 SlotIndex)
 	{
 		return FPartyScreenLoadout();
 	}
-	const FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex]; // FindMemberLoadout checked the index
+	const FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 	const FLoadoutV2WeaponsPage Weapons = WoRLoadoutV2::BuildWeaponsPage(Active, Member.Class);
 	return BuildLoadout(WoRLoadoutScreen::FormatLoadoutTitle(Active.LoadoutName, Inventory->ActiveLoadoutIndex + 1, Inventory->SavedLoadouts.Num()),
 						Weapons, WoRLoadoutV2Skills::Build(WoRLoadoutSkills::BuildSkillsPage(World, Member), Weapons));
@@ -256,7 +251,7 @@ FString WoRPartyScreen::GetPartyScreenString(UWorld *World)
 							   Member.bHasCell ? *FString::Printf(TEXT(" cell %d"), Member.Column) : TEXT(""),
 							   *Member.FieldSkillLine.ToString(), *Member.GuardLine.ToString(), Member.bFallen ? TEXT(" (fallen)") : TEXT(""));
 		Out += FString::Printf(TEXT("\n      HP %d/%d, EP %d/%d, Mind %d Body %d Spirit %d, weapon %s"), Member.HP, Member.MaxHP, Member.EP,
-							   Member.MaxEP, Member.Mind, Member.Body, Member.Spirit, *Member.Weapon.ToString()); // B-628b
+							   Member.MaxEP, Member.Mind, Member.Body, Member.Spirit, *Member.Weapon.ToString());
 		const FPartyScreenLoadout Loadout = BuildLoadout(World, Index);
 		Out += FString::Printf(TEXT("\n      loadout: %s"), Loadout.Title.IsEmpty() ? TEXT("<none>") : *Loadout.Title.ToString());
 		for (const FPartyScreenLoadoutEntry &Entry : Loadout.Entries)

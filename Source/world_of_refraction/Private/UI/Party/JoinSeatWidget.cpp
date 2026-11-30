@@ -1,4 +1,3 @@
-// JoinSeatWidget.cpp
 
 #include "UI/Party/JoinSeatWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -103,7 +102,7 @@ TSharedRef<SWidget> UJoinSeatWidget::RebuildWidget()
 			SeatTexts.Add(JoinSeatBuild::AddButton(WidgetTree, Box, Button));
 			SeatButtons.Add(Button);
 		}
-		SeatButtons[0]->SetVisibility(ESlateVisibility::Collapsed); // the leader's slot is never an AI seat
+		SeatButtons[0]->SetVisibility(ESlateVisibility::Collapsed);
 		SeatButtons[1]->OnClicked.AddDynamic(this, &UJoinSeatWidget::HandleSlot1Clicked);
 		SeatButtons[2]->OnClicked.AddDynamic(this, &UJoinSeatWidget::HandleSlot2Clicked);
 
@@ -165,7 +164,7 @@ void UJoinSeatWidget::Refresh()
 	}
 	if (!Run->CanSeatNewJoinerNow())
 	{
-		// B-233b (Q-233b): a friend who left can take its own seat back anywhere; a new one waits for a rest spot.
+		// Q-233b
 		Requests = FText::Format(LOCTEXT("SeatClosed", "{0}\nIn a run, new friends are seated at a rest spot"), Requests);
 	}
 	RequestsText->SetText(Requests);
