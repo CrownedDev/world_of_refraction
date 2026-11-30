@@ -1,32 +1,4 @@
-// WoRGameplayAbility.h
-// B-043b (GAS stage 4 part 2, Q-043b): the one GameplayAbility class a combatant's skills are granted as.
-// One spec per skill, the skill asset (USkillDataBase) as the spec's source object, its Ability.Shape.* tags
-// on the spec (WoRSkillAbilities::GetShapeTags). Activating it runs the FAction handed over by
-// FWoRSkillActivationScope through UActionExecutor::ExecuteActionAsync, and the ability ends when that action
-// completes. CheckCost is the executor's spendable-EP check. B-043f (Q-043f): the EP is paid by this ability's
-// commit, called from the executor's own pay point (UActionExecutor::PayActionEnergy, after its gates); with no
-// running ability the executor pays it, as before: exactly one payment. The infusion HP backlash stays in the
-// executor. The montage chain stays in the executor too (presentation; it replicates through
-// UCombatPresentationComponent, not the ASC, so PlayMontageAndWait is not used).
-// Instanced per actor, server only (Q-043b). Later parts (B-043d..g) split it per delivery shape.
-// B-043c (Q-043c): while it runs a non-spell action that lands impacts, a WaitGameplayEvent(Event.Combat.Impact)
-// task takes the action's impacts: the executor sends each Impact notify (or montage-less impact) to the avatar as
-// that event (index in EventMagnitude) and the task resolves it through UActionExecutor::ResolveImpactFrame. The
-// montage chain itself stays in the executor (PlayMontageAndWait waits for a later part).
-// B-043d (Q-043d): while it runs an action whose skill fires projectiles at enemies, WaitGameplayEvent tasks take
-// Event.Combat.Projectile.Arrived / .Dodged (Target = the target, cast entry index in EventMagnitude) and resolve
-// them through the executor's same arrival / dodge code; a burst's stagger runs as a WaitDelay chain here.
-// Spawning the projectile stays in the executor (presentation).
-// B-043e (Q-043e): while it runs an action whose skill resolves an AOE or Instant cast entry, or a support cast, a
-// WaitGameplayEvent(Event.Combat.SpellResolve) task (AOE, Instant, Support; one event per AOE / Instant defender, one
-// per support cast) takes each resolution from the executor (UActionExecutor::TakeRoutedSpellResolve) and resolves
-// it through UActionExecutor::ResolveRoutedSpell. The effects stay spawned in the executor. SelfCast / TargetCast
-// abilities have no resolution point of their own: their hits route as impacts (B-043c), their casts as these.
-// B-043g (Q-043g): a ritual runs through this ability twice: the arm (the cast turn, which commits and pays the full
-// cost) and the fire on its Execution turn (FAction::bIsDeferredFire, started by the orchestrator's
-// FireScheduledExecution). The fire commits nothing: its cost was the arm's. Its impacts, projectiles and
-// resolutions route here as any action's.
-// Granting and the orchestrator hand-off: GAS/Abilities/WoRSkillAbilities.h. Debug: wor.Abilities.Print.
+// Q-043b, Q-043f, Q-043c, Q-043d, Q-043e, Q-043g
 
 #pragma once
 
@@ -130,7 +102,7 @@ private:
 
 	void StartImpactListener();
 
-	/** B-043c: one impact (index in EventMagnitude), resolved by the executor as the Impact notify would. */
+	/** One impact (index in EventMagnitude), resolved by the executor as the Impact notify would. */
 	UFUNCTION()
 	void HandleImpactEvent(FGameplayEventData Payload);
 
@@ -154,12 +126,11 @@ private:
 
 	void StartProjectileListeners();
 
-	/** B-043d: one arrival (Target, cast entry index in EventMagnitude), resolved as the projectile's own
-	 *  impact callback would. */
+	/** One arrival (Target, cast entry index in EventMagnitude), resolved as the projectile's own impact callback would. */
 	UFUNCTION()
 	void HandleProjectileArrivedEvent(FGameplayEventData Payload);
 
-	/** B-043d: one dodged projectile, counted as the projectile's own dodge callback would. */
+	/** One dodged projectile, counted as the projectile's own dodge callback would. */
 	UFUNCTION()
 	void HandleProjectileDodgedEvent(FGameplayEventData Payload);
 
@@ -167,7 +138,7 @@ private:
 
 	void ArmBurstDelay();
 
-	/** B-043d: one burst spawn, then the next delay while the executor's queue holds any. */
+	/** One burst spawn, then the next delay while the executor's queue holds any. */
 	UFUNCTION()
 	void HandleBurstDelayFinished();
 

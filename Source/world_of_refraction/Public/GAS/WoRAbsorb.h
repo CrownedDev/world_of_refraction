@@ -1,13 +1,4 @@
-// WoRAbsorb.h
-// GAS stage 3 (B-042j, D-092): the absorbing family, Barrier / Shield / Ward, ported from the deckbuilder
-// (`04-effects.md` "The charge family", EffectsOverhaul.md §2.5). One mechanism, three scopes:
-// Barrier catches any damage, Shield physical damage (no element + a physical type), Ward one element.
-// Spent by Uses (each caught damage instance spends one charge and negates up to the magnitude;
-// 0 charges = unlimited, spends nothing) or by Pool (one budget drawn down across hits).
-// Order: Ward, then Shield, then Barrier; oldest first within a verb. A charge that catches nothing
-// isn't spent. In our hit they sit after Guard and Defense (Q-044e B), one damage instance per impact
-// (Q-044f A). The charges live on the holder's UWoRTurnEffectTracker, keyed by their absorb GE.
-// Debug: FWoRAbsorbCharge::ToString, the tracker's GetDebugString, `wor.Absorb.Add`.
+// D-092, Q-044e, Q-044f
 
 #pragma once
 

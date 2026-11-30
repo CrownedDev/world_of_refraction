@@ -1,4 +1,3 @@
-// WoRTurnEffectTracker.cpp
 
 #include "GAS/WoRTurnEffectTracker.h"
 #include "AbilitySystemComponent.h"
