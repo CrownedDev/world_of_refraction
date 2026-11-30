@@ -1,5 +1,3 @@
-// FCombatLoadout.cpp
-// Full combat loadout implementation
 
 #include "Loadout/FCombatLoadout.h"
 #include "Algo/BinarySearch.h"
@@ -26,14 +24,6 @@
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 
-// ==================== VALIDATION ====================
-// Live validation path is ULoadoutComponent::GetValidationErrors — see header
-// note. The struct-side Validate / ValidateGeneric / ValidateCaster /
-// ValidateResonator methods were dead code (zero callers) and were removed
-// in feature/integration-gaps-sweep-2.
-
-// ==================== BROKEN DARKNESS VALIDATION ====================
-
 TArray<FString> FCombatLoadout::ValidateBDSpellLoadout(
     const TArray<USpellData *> &InnateSpells,
     const TArray<FBDElementSpellPool> &BDSpellPools,
@@ -42,7 +32,6 @@ TArray<FString> FCombatLoadout::ValidateBDSpellLoadout(
 {
     TArray<FString> Errors;
 
-    // Darkness pool (InnateSpells) — capped, every entry must be Darkness.
     if (InnateSpells.Num() > SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL)
     {
         Errors.Add(FString::Printf(TEXT("Broken Darkness: too many Darkness spells (%d/%d)"),
@@ -58,7 +47,6 @@ TArray<FString> FCombatLoadout::ValidateBDSpellLoadout(
         }
     }
 
-    // Element pools — capped count, each pool capped, every spell matches element.
     if (BDSpellPools.Num() > LoadoutConstants::MAX_BD_ELEMENT_POOLS)
     {
         Errors.Add(FString::Printf(TEXT("Broken Darkness: too many element pools (%d/%d)"),
@@ -83,10 +71,6 @@ TArray<FString> FCombatLoadout::ValidateBDSpellLoadout(
         }
     }
 
-    // Weight budget (runtime only — needs the character's discount): ONE shared point
-    // budget across the Darkness pool + EVERY element pool. Σ effective spell cost
-    // (tier - discount, floored) must fit BD_SPELL_BUDGET. The absorption gate already
-    // limits WHICH element pools exist; this caps total power across them.
     if (bCheckWeight)
     {
         int32 Used = 0;
@@ -118,8 +102,6 @@ TArray<FString> FCombatLoadout::ValidateBDSpellLoadout(
     return Errors;
 }
 
-// ==================== ACCESSORS ====================
-
 int32 FCombatLoadout::GetInnateSpellCountForSchool(ESpellSchool School) const
 {
     int32 Count = 0;
@@ -147,7 +129,7 @@ bool FCombatLoadout::HasDuplicateItemTypes() const
         ECrystalType Type = Slot.CrystalId.Type;
         if (SeenTypes.Contains(Type))
         {
-            return true; // Duplicate found
+            return true;
         }
         SeenTypes.Add(Type);
     }
@@ -171,22 +153,16 @@ TArray<UAbilityData *> FCombatLoadout::GetAllAbilities() const
 {
     TArray<UAbilityData *> Result;
 
-    // Primary weapon abilities (a Weapon or None primary type, the active rule: B-503q)
     if (HasPrimaryWeapon())
     {
-        // B-351 (D-145): the weapon's one skill-slot list once active (else the old merge), so every reader of
-        // the loadout's abilities (CanUseAbility, the AI, combat tier, memory conditions) sees the same list.
+        // D-145
         Result.Append(PrimaryWeapon.GetSkillSlotAbilities());
     }
 
-    // Secondary weapon abilities (Generic only)
     if (SecondarySlotType == ESecondarySlotType::Weapon && SecondaryWeapon.IsValid())
     {
         Result.Append(SecondaryWeapon.GetSkillSlotAbilities());
     }
-
-    // Note: Evolution abilities would come from PrimaryEvolution
-    // but abilities from evolution are handled separately
 
     return Result;
 }
@@ -195,34 +171,28 @@ TArray<USpellData *> FCombatLoadout::GetAllSpells() const
 {
     TArray<USpellData *> Result;
 
-    // Evolution spells
     if (PrimarySlotType == EPrimarySlotType::Evolution)
     {
         Result.Append(EvolutionSpells);
     }
 
-    // Primary weapon spells (a Weapon or None primary type: B-503q)
     if (HasPrimaryWeapon())
     {
         Result.Append(PrimaryWeapon.GetAllSpells());
     }
 
-    // Primary ring spells
     if (PrimarySlotType == EPrimarySlotType::Ring && PrimaryRing.IsValid())
     {
         Result.Append(PrimaryRing.GetAllSpells());
     }
 
-    // Secondary weapon spells (Generic only)
     if (SecondarySlotType == ESecondarySlotType::Weapon && SecondaryWeapon.IsValid())
     {
         Result.Append(SecondaryWeapon.GetAllSpells());
     }
 
-    // Innate spells (Caster)
     Result.Append(InnateSpells);
 
-    // Ring loadout spells (Resonator)
     for (const FRingLoadoutEntry &Entry : RingLoadout)
     {
         if (Entry.IsValid())
@@ -248,8 +218,6 @@ TArray<FItemLoadoutSlot> FCombatLoadout::GetUsableItemSlots() const
 
     return Result;
 }
-
-// ==================== HELPERS ====================
 
 void FCombatLoadout::Clear()
 {
@@ -280,41 +248,29 @@ void FCombatLoadout::InitializeForClass(ECharacterClass CharClass)
     switch (CharClass)
     {
     case ECharacterClass::Generic:
-        // Generic: Primary weapon/ring/evolution, optional secondary weapon
         PrimarySlotType = EPrimarySlotType::None;
         SecondarySlotType = ESecondarySlotType::None;
         break;
 
     case ECharacterClass::Caster:
-        // Caster: Primary weapon/ring/evolution, innate spells
         PrimarySlotType = EPrimarySlotType::None;
-        InnateSpells.SetNum(0); // Empty, to be filled
+        InnateSpells.SetNum(0);
         break;
 
     case ECharacterClass::Resonator:
-        // Resonator: Primary weapon/evolution, ring loadout
         PrimarySlotType = EPrimarySlotType::None;
-        RingLoadout.SetNum(0); // Empty, to be filled
+        RingLoadout.SetNum(0);
         break;
     }
 
-    // Initialize item slots (empty). SetNum default-constructs each slot
-    // (default CrystalId, Quantity 0) — no per-slot reset needed.
     ItemSlots.SetNum(InventoryConstants::MAX_ITEM_LOADOUT_SLOTS);
 }
-
-// ==================== FACTORY ====================
 
 namespace
 {
     const UObject *OwnedGearAsset(const FWeaponInventoryEntry &Entry) { return Entry.Weapon; }
     const UObject *OwnedGearAsset(const FRingInventoryEntry &Entry) { return Entry.Ring; }
 
-    /** Shape-B resolver (B-251: one copy for weapon and ring slots). A slot resolves to its OWNED entry (wholesale
-     *  copy: roll, pools, PersistentID and the instance's crystal / spell state) only when the ref is valid, the
-     *  context exists, the guid is found AND the found entry's asset matches the slot's. Anything else builds
-     *  from the asset. Logging: Verbose for an unset ref / no context (the normal cases), Warning only for a
-     *  SET ref that fails to resolve (a real dangling or mismatched reference). */
     template <class TEntry, class TAsset>
     TEntry ResolveOwnedGearEntry(const TArray<TEntry> *Owned, TAsset *Asset, const FGuid &Ref, const TCHAR *SlotName,
                                  const TCHAR *Kind, TEntry (*CreateFromAsset)(TAsset *))
@@ -353,8 +309,6 @@ namespace
 
 FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &SavedLoadout)
 {
-    // Zero-context form — null inventories mean every instance ref takes the
-    // asset fallback below, so this is byte-identical to the pre-shape-B path.
     return CreateFromSavedLoadout(SavedLoadout, nullptr, nullptr);
 }
 
@@ -386,7 +340,7 @@ FSavedLoadout FCombatLoadout::ToSavedLoadout(ECharacterClass CharacterClass) con
     Saved.SecondaryWeapon = SecondaryWeapon.WeaponEntry.Weapon;
     Saved.SecondaryWeaponInstance = SecondaryWeapon.WeaponEntry.PersistentID;
     Saved.SecondaryWeaponAbilities = SecondaryWeapon.AssignedAbilities;
-    // B-477 (D-209): the sets' off hands, by owned GUID like the main hands.
+    // D-209
     Saved.PrimaryOffHandWeapon = PrimaryWeapon.OffHandEntry.Weapon;
     Saved.PrimaryOffHandInstance = PrimaryWeapon.OffHandEntry.PersistentID;
     Saved.SecondaryOffHandWeapon = SecondaryWeapon.OffHandEntry.Weapon;
@@ -398,7 +352,7 @@ FSavedLoadout FCombatLoadout::ToSavedLoadout(ECharacterClass CharacterClass) con
         Slot.RingInstance = Ring.RingEntry.PersistentID;
         Slot.AssignedSpells = Refs(Ring.RingEntry.AssignedSpells);
     }
-    for (const FApparelEntry &Piece : Apparel) // B-380c
+    for (const FApparelEntry &Piece : Apparel)
     {
         Saved.Apparel.Add(Piece.Apparel);
         Saved.ApparelInstances.Add(Piece.PersistentID);
@@ -410,7 +364,7 @@ FSavedLoadout FCombatLoadout::ToSavedLoadout(ECharacterClass CharacterClass) con
         Out.Element = Pool.Element;
         Out.Spells = Refs(Pool.Spells);
     }
-    Saved.EntryPicks = ToWornGear(CharacterClass).Equipment; // D-224 (B-517): the picks live on the entries
+    Saved.EntryPicks = ToWornGear(CharacterClass).Equipment;  // D-224
     return Saved;
 }
 
@@ -418,18 +372,10 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
                                                       const UInventoryComponent *OwnedInventory,
                                                       const UEvolutionInventoryComponent *OwnedEvolutions)
 {
-    // Shape-B resolvers. A slot resolves to its OWNED entry (wholesale copy —
-    // carries roll, pools, PersistentID, and the instance's real crystal/spell
-    // state) only when the ref is valid, the context exists, the guid is found,
-    // AND the found entry's asset matches the slot's asset. Anything else falls
-    // back to the asset build — today's path exactly. Logging: Verbose for
-    // unset refs / no-context (the normal cases), Warning only for a SET ref
-    // that fails to resolve (a real dangling or mismatched reference).
-    // B-251 (DRY audit A13): one resolver for weapon and ring slots (ResolveOwnedGearEntry).
     const auto ResolveWeaponEntry = [OwnedInventory](UWeaponData *Asset, const FGuid &Ref, const TCHAR *SlotName)
     {
         return ResolveOwnedGearEntry(OwnedInventory ? &OwnedInventory->Weapons : nullptr, Asset, Ref, SlotName, TEXT("weapon"),
-                                     &FWeaponInventoryEntry::CreateFromAuthoredWeapon); // B-521: the old layout keeps its baked crystal
+                                     &FWeaponInventoryEntry::CreateFromAuthoredWeapon);
     };
     const auto ResolveRingEntry = [OwnedInventory](URingData *Asset, const FGuid &Ref, const TCHAR *SlotName)
     {
@@ -442,7 +388,6 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
     Result.LoadoutName = SavedLoadout.LoadoutName;
     Result.PrimarySlotType = SavedLoadout.PrimarySlotType;
 
-    // Resonator cannot have Ring primary - guard against bad asset data
     if (SavedLoadout.RequiredClass == ECharacterClass::Resonator &&
         Result.PrimarySlotType == EPrimarySlotType::Ring)
     {
@@ -450,8 +395,6 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
                *SavedLoadout.LoadoutName);
         Result.PrimarySlotType = EPrimarySlotType::None;
     }
-
-    // ==================== PRIMARY EQUIPMENT ====================
 
     switch (SavedLoadout.PrimarySlotType)
     {
@@ -496,19 +439,11 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
         Result.PrimaryEvolution.Item = SavedLoadout.PrimaryEvolution;
         Result.PrimaryEvolution.CurrentDurability =
             SavedLoadout.PrimaryEvolution ? SavedLoadout.PrimaryEvolution->MaxDurability : 0;
-        // Asset-tier fallback: always initialize .Tier from the asset. The instance-resolved
-        // branch below overwrites it with the owned entry's leveled Tier when a valid ref resolves.
         Result.PrimaryEvolution.Tier =
             SavedLoadout.PrimaryEvolution ? SavedLoadout.PrimaryEvolution->Tier : EItemTier::F_Tier;
 
-        // (iii-b) Retain the owned-entry identity instead of dropping it after the resolve below —
-        // runtime removal/break paths read this to dismantle the right owned FEvolutionInventoryEntry.
         Result.PrimaryEvolutionInstance = SavedLoadout.PrimaryEvolutionInstance;
 
-        // Shape-B: a valid + found evolution instance ref carries the OWNED
-        // entry's rolled state (Generated stats/resistance + pools) onto the
-        // attachment. Item/durability/spells handling above and below is
-        // identical on both branches — only the rolled state is sourced.
         if (SavedLoadout.PrimaryEvolutionInstance.IsValid())
         {
             const FEvolutionInventoryEntry *Found = nullptr;
@@ -531,7 +466,7 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
             }
             if (Found)
             {
-                Result.PrimaryEvolution.Tier = Found->Tier; // instance (leveled) Tier — overrides the asset fallback
+                Result.PrimaryEvolution.Tier = Found->Tier;
                 Result.PrimaryEvolution.GeneratedStatBonus = Found->GeneratedStatBonus;
                 Result.PrimaryEvolution.GeneratedResistance = Found->GeneratedResistance;
                 Result.PrimaryEvolution.StatPool = Found->StatPool;
@@ -552,15 +487,12 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
             }
         }
 
-        Result.EvolutionSpells = FSpellRef::ExtractSpells(SavedLoadout.EvolutionSpells); // bare runtime — InstanceID rides the saved side (ii-a)
+        Result.EvolutionSpells = FSpellRef::ExtractSpells(SavedLoadout.EvolutionSpells);
         break;
 
     case EPrimarySlotType::None:
-        // Empty primary — equip nothing; PrimaryWeapon/Ring/Evolution stay default.
         break;
     }
-
-    // ==================== SECONDARY EQUIPMENT (Generic only) ====================
 
     if (SavedLoadout.RequiredClass == ECharacterClass::Generic)
     {
@@ -572,14 +504,14 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
                 SavedLoadout.SecondaryWeapon, SavedLoadout.SecondaryWeaponInstance, TEXT("SecondaryWeapon"));
             Result.SecondaryWeapon.InitializeFromWeapon();
             Result.SecondaryWeapon.AssignedAbilities = SavedLoadout.SecondaryWeaponAbilities;
-            if (SavedLoadout.SecondaryOffHandWeapon) // B-477 (D-209): the secondary set's off hand
+            if (SavedLoadout.SecondaryOffHandWeapon)  // D-209
             {
                 Result.SecondaryWeapon.OffHandEntry = ResolveWeaponEntry(
                     SavedLoadout.SecondaryOffHandWeapon, SavedLoadout.SecondaryOffHandInstance, TEXT("SecondaryOffHandWeapon"));
             }
         }
 
-        // B-477 (D-209): the primary set's off hand (a Generic's sets only).
+        // D-209
         if (Result.PrimaryWeapon.IsValid() && SavedLoadout.PrimaryOffHandWeapon &&
             (SavedLoadout.PrimarySlotType == EPrimarySlotType::Weapon || SavedLoadout.PrimarySlotType == EPrimarySlotType::None))
         {
@@ -588,9 +520,7 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
         }
     }
 
-    // ==================== RESONATOR RINGS ====================
-
-    // B-480 (D-210): a Generic's adapter entry rides the same list (one at most; the loadout check drops more).
+    // D-210
     if (SavedLoadout.RequiredClass == ECharacterClass::Resonator || SavedLoadout.RequiredClass == ECharacterClass::Generic)
     {
         for (const FResonatorRingSlot &Slot : SavedLoadout.EquippedRings)
@@ -600,25 +530,18 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
                 FRingLoadoutEntry RingEntry;
                 RingEntry.RingEntry = ResolveRingEntry(Slot.Ring, Slot.RingInstance, TEXT("ResonatorRingSlot"));
                 RingEntry.InitializeFromRing();
-                // Per-loadout spell overrides flow through to the inventory
-                // entry's AssignedSpells override list (empty list = use the
-                // ring's DefaultSpells, set in CreateFromRing above).
                 if (Slot.AssignedSpells.Num() > 0)
                 {
-                    RingEntry.RingEntry.AssignedSpells = FSpellRef::ExtractSpells(Slot.AssignedSpells); // bare runtime (ii-a)
+                    RingEntry.RingEntry.AssignedSpells = FSpellRef::ExtractSpells(Slot.AssignedSpells);
                 }
                 Result.RingLoadout.Add(RingEntry);
             }
         }
     }
 
-    // ==================== CASTER INNATE SPELLS ====================
-
     if (SavedLoadout.RequiredClass == ECharacterClass::Caster)
     {
-        Result.InnateSpells = FSpellRef::ExtractSpells(SavedLoadout.InnateSpells); // bare runtime — InstanceID rides the saved side (ii-a)
-        // BD pools are now split (ii-a2): convert each saved FSavedBDElementSpellPool to the bare
-        // runtime FBDElementSpellPool (extracts .Spell; the runtime side + combat readers stay bare).
+        Result.InnateSpells = FSpellRef::ExtractSpells(SavedLoadout.InnateSpells);
         Result.BDSpellPools.Reset();
         Result.BDSpellPools.Reserve(SavedLoadout.BDSpellPools.Num());
         for (const FSavedBDElementSpellPool &SavedPool : SavedLoadout.BDSpellPools)
@@ -627,11 +550,6 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
         }
     }
 
-    // ==================== ITEMS ====================
-    // Slot gets the designer's authored CrystalId + Quantity directly. The
-    // auto-equip flag is propagated so ULoadoutComponent::PrepareForBattle
-    // can call FCombatLoadout::ApplyAutoEquip, which refills each slot from
-    // UCrystalInventoryComponent at combat start when the flag is true.
     Result.bAutoEquipItemsOnCombatStart = SavedLoadout.bAutoEquipItemsOnCombatStart;
     Result.ItemSlots.SetNum(InventoryConstants::MAX_ITEM_LOADOUT_SLOTS);
     for (int32 i = 0; i < SavedLoadout.EquippedItems.Num() && i < Result.ItemSlots.Num(); ++i)
@@ -640,11 +558,9 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
         Result.ItemSlots[i].Quantity = SavedLoadout.EquippedItems[i].Quantity;
     }
 
-    // ==================== COSMETICS & DEFENSE ====================
-
     Result.bShowPrimary = SavedLoadout.bShowPrimary;
 
-    // B-380c (D-164): apparel by owned id from the store (its socket and roll), else built from the asset.
+    // D-164
     const UGameInstance *GI = OwnedInventory && OwnedInventory->GetWorld() ? OwnedInventory->GetWorld()->GetGameInstance() : nullptr;
     const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
     for (int32 Index = 0; Index < SavedLoadout.Apparel.Num(); ++Index)
@@ -673,17 +589,13 @@ FCombatLoadout FCombatLoadout::CreateFromSavedLoadout(const FSavedLoadout &Saved
     return Result;
 }
 
-// ==================== UNIFIED SLOTS (D-110 mirror, B-302 / B-304) ====================
+// D-110
 
 namespace
 {
-    /** The old gear fields the fight reads for the class, in slot order: the primary weapon or adapter, a Generic's
-     *  secondary weapon, a Resonator's adapter loadout (a loadout authored for another class may carry the other
-     *  fields; the getters ignore them, so does the slot build). Visit(Place, WeaponEntry, RingEntry), by WornGearLayout place. */
     template <typename FVisit>
     void ForEachReadLegacySlot(const FCombatLoadout &Loadout, ECharacterClass CharacterClass, FVisit &&Visit)
     {
-        // A weapon in the primary counts with a Weapon or None type (AutoPopulateLoadout leaves None), as GetActiveWeapon.
         if ((Loadout.PrimarySlotType == EPrimarySlotType::Weapon || Loadout.PrimarySlotType == EPrimarySlotType::None) &&
             Loadout.PrimaryWeapon.IsValid())
         {
@@ -698,8 +610,7 @@ namespace
         {
             Visit(WornGearLayout::SECONDARY_INDEX, &Loadout.SecondaryWeapon, nullptr);
         }
-        // B-480 (D-210): a Generic's adapter entry beside its two weapons sits in the adapter loadout too (one at most,
-        // the loadout check drops more).
+        // D-210
         if (CharacterClass == ECharacterClass::Resonator || CharacterClass == ECharacterClass::Generic)
         {
             for (int32 RingIndex = 0; RingIndex < Loadout.RingLoadout.Num(); ++RingIndex)
@@ -712,16 +623,11 @@ namespace
         }
     }
 
-    /** B-309d4: the slot holding Kind in Place, INDEX_NONE for none. */
     int32 FindSlotAtPlace(const FCombatLoadout &Loadout, int32 Place, EGearKind Kind)
     {
         return Loadout.Slots.IndexOfByPredicate([Place, Kind](const FLoadoutSlot &Slot) { return Slot.Place == Place && Slot.Kind() == Kind; });
     }
 
-    /** The weapon in hand and the adapter in use, as today's getters pick them (GetActiveWeapon / GetActiveRing /
-     *  GetPrimaryRing). An evolution or adapter primary leaves only a Generic's secondary weapon; a Generic with a
-     *  weapon (or emptied, sold) primary uses bShowPrimary to choose; other classes use the primary. A Resonator's
-     *  adapter is its active ring (none for a stale index); anyone else's is the primary ring. */
     void ComputeActiveSlotIndices(FCombatLoadout &Loadout, ECharacterClass CharacterClass)
     {
         const bool bGeneric = CharacterClass == ECharacterClass::Generic;
@@ -743,7 +649,7 @@ namespace
                                                         : INDEX_NONE;
         if (bGeneric && Loadout.ActiveAdapterSlot == INDEX_NONE)
         {
-            // B-480 (D-210): a Generic's adapter entry beside two weapons (the first one in the adapter loadout).
+            // D-210
             Loadout.ActiveAdapterSlot = Loadout.Slots.IndexOfByPredicate([](const FLoadoutSlot &Slot)
                                                                          { return Slot.Place >= FIRST_ADAPTER_INDEX && Slot.Kind() == EGearKind::Adapter; });
         }
@@ -827,7 +733,7 @@ void FCombatLoadout::RebuildLegacyFromSlots(ECharacterClass CharacterClass)
             const int32 RingIndex = Slot.Place - FIRST_ADAPTER_INDEX;
             if (RingLoadout.Num() <= RingIndex)
             {
-                RingLoadout.SetNum(RingIndex + 1); // an empty place before it stays empty, as the old list kept it
+                RingLoadout.SetNum(RingIndex + 1);
             }
             RingLoadout[RingIndex] = Slot.ToRingLoadoutEntry();
             continue;
@@ -838,8 +744,6 @@ void FCombatLoadout::RebuildLegacyFromSlots(ECharacterClass CharacterClass)
             continue;
         }
     }
-    // The type fields follow a filled place only (a weapon counts under None too, as ForEachReadLegacySlot reads it);
-    // an empty place keeps its type (an emptied Weapon or Ring primary reads as none already), so nothing is lost.
     if (bPrimaryWeapon && PrimarySlotType != EPrimarySlotType::Weapon && PrimarySlotType != EPrimarySlotType::None)
     {
         PrimarySlotType = EPrimarySlotType::Weapon;
@@ -858,13 +762,10 @@ void FCombatLoadout::RebuildLegacyFromSlots(ECharacterClass CharacterClass)
 void FCombatLoadout::EditSlots(ECharacterClass CharacterClass, TFunctionRef<void(FCombatLoadout &)> Edit)
 {
     BuildSlotsFromOldFields(CharacterClass);
-    // B-309d3: an entry its type would mirror but no slot held (no gear, only picks) is kept too, as the old writers left it.
     const bool bPrimaryWeaponHeld = FindSlotAtPlace(*this, WornGearLayout::PRIMARY_INDEX, EGearKind::Weapon) != INDEX_NONE;
     const bool bPrimaryRingHeld = FindSlotAtPlace(*this, WornGearLayout::PRIMARY_INDEX, EGearKind::Adapter) != INDEX_NONE;
     const bool bSecondaryHeld = FindSlotAtPlace(*this, WornGearLayout::SECONDARY_INDEX, EGearKind::Weapon) != INDEX_NONE;
     Edit(*this);
-    // What the class's mirror never holds stays as the edit left it, as the old writers kept it: a weapon under a Ring or
-    // Evolution primary, an adapter under a Weapon one, a second weapon not mirrored, a Caster's adapter loadout.
     const bool bWeaponPrimary = (PrimarySlotType == EPrimarySlotType::Weapon || PrimarySlotType == EPrimarySlotType::None) && bPrimaryWeaponHeld;
     const FWeaponLoadoutEntry HiddenPrimaryWeapon = bWeaponPrimary ? FWeaponLoadoutEntry() : PrimaryWeapon;
     const FRingLoadoutEntry HiddenPrimaryRing = PrimarySlotType == EPrimarySlotType::Ring && bPrimaryRingHeld ? FRingLoadoutEntry() : PrimaryRing;
@@ -1006,8 +907,6 @@ const FRingLoadoutEntry *FCombatLoadout::GetLegacyRingEntry(int32 SlotIndex) con
     return RingIndex >= 0 && RingLoadout.IsValidIndex(RingIndex) ? &RingLoadout[RingIndex] : nullptr;
 }
 
-// ==================== AUTO-EQUIP ====================
-
 void FCombatLoadout::ApplyAutoEquip(FCombatLoadout &Loadout, AActor *OwningActor)
 {
     if (!OwningActor)
@@ -1021,8 +920,6 @@ void FCombatLoadout::ApplyAutoEquip(FCombatLoadout &Loadout, AActor *OwningActor
 
     UCrystalInventoryComponent *CrystalInv =
         OwningActor->FindComponentByClass<UCrystalInventoryComponent>();
-    // Debit routes through the inventory facade so auto-equip emits OnInventoryChanged;
-    // CrystalInv is retained for the per-slot availability read below.
     UInventoryComponent *Inv = OwningActor->FindComponentByClass<UInventoryComponent>();
     if (!CrystalInv || !Inv)
     {
@@ -1032,9 +929,6 @@ void FCombatLoadout::ApplyAutoEquip(FCombatLoadout &Loadout, AActor *OwningActor
         return;
     }
 
-    // Top each non-full slot up to the per-slot cap, debiting the inventory
-    // pool. Min(Available, Capacity) guarantees we never over-equip or pull
-    // more than the inventory holds.
     for (FItemLoadoutSlot &Slot : Loadout.ItemSlots)
     {
         if (Slot.CrystalId.Type == ECrystalType::None)
