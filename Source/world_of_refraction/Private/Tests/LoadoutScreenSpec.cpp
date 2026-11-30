@@ -1,8 +1,4 @@
-// LoadoutScreenSpec.cpp
-// B-440a (D-181, D-180): the loadout screen's gear page model. One row per weapon and adapter with its two sockets
-// and its cost (D-206, B-472: only what is inside costs), the weapon in hand marked only when there are two, the budget by class,
-// apparel outside the budget with its empty slots, and the name tables the rows read. The screen that draws these rows
-// is ULoadoutV2ScreenWidget (B-488 retired the first one); its own specs are WoR.UI.LoadoutV2Screen.
+// D-181, D-180, D-206
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -48,7 +44,7 @@ BEGIN_DEFINE_SPEC(FLoadoutScreenSpec, "WoR.UI.LoadoutScreen", EAutomationTestFla
 		Data->WieldMode = Wield;
 		FWeaponLoadoutEntry Entry;
 		Entry.WeaponEntry.Weapon = Data;
-		Entry.WeaponEntry.PersistentID = FGuid::NewGuid(); // owned (B-440b's picker skips pieces without one)
+		Entry.WeaponEntry.PersistentID = FGuid::NewGuid();
 		return Entry;
 	}
 
@@ -65,7 +61,6 @@ BEGIN_DEFINE_SPEC(FLoadoutScreenSpec, "WoR.UI.LoadoutScreen", EAutomationTestFla
 		return Page.Rows.FindByPredicate([Kind](const FLoadoutScreenRow &Row) { return Row.Kind == Kind; });
 	}
 
-	/** A Generic with two weapons, the first in hand. */
 	static FCombatLoadout TwoWeapons()
 	{
 		FCombatLoadout Loadout;
@@ -164,7 +159,7 @@ void FLoadoutScreenSpec::Define()
 	It("charges the evolution seat whenever the slot is an evolution's, as the budget check does", [this]()
 	{
 		FCombatLoadout Loadout;
-		Loadout.PrimarySlotType = EPrimarySlotType::Evolution; // no item: a stale seat still takes its budget
+		Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
 		const FLoadoutScreenPage Page = WoRLoadoutScreen::BuildGearPage(Loadout, ECharacterClass::Generic);
 		if (TestEqual(TEXT("the seat row, then the free weapon place (B-440b)"), Page.FirstApparelRow, 2))
 		{
@@ -199,7 +194,7 @@ void FLoadoutScreenSpec::Define()
 	It("names every crystal kind, weapon kind and tier", [this]()
 	{
 		const UEnum *Crystals = StaticEnum<ECrystalType>();
-		for (int32 Index = 0; Index < Crystals->NumEnums() - 1; ++Index) // the last is _MAX
+		for (int32 Index = 0; Index < Crystals->NumEnums() - 1; ++Index)
 		{
 			const ECrystalType Type = static_cast<ECrystalType>(Crystals->GetValueByIndex(Index));
 			TestEqual(*FString::Printf(TEXT("%s is named unless it is None"), *Crystals->GetNameStringByIndex(Index)),
@@ -256,7 +251,7 @@ void FLoadoutScreenSpec::Define()
 	It("offers the owned gear a place takes, with the budget after it, and keeps refused lines (B-440b)", [this]()
 	{
 		FCombatLoadout Loadout;
-		Loadout.PrimarySlotType = EPrimarySlotType::Evolution; // the seat: 2 of the Generic's 5 (D-206)
+		Loadout.PrimarySlotType = EPrimarySlotType::Evolution;  // D-206
 		const FLoadoutScreenPage Before = WoRLoadoutScreen::BuildGearPage(Loadout, ECharacterClass::Generic);
 		const FLoadoutScreenRow *Free = FindRow(Before, ELoadoutScreenRowKind::EmptyGear);
 		if (!TestNotNull(TEXT("the free weapon place"), Free))
@@ -316,8 +311,8 @@ void FLoadoutScreenSpec::Define()
 
 	It("offers carried gems, stones and owned evolutions for an empty socket, with the budget after and the refusals (B-440c)", [this]()
 	{
-		FCombatLoadout Loadout = TwoWeapons(); // sword + Garnet (1) and a bare hammer (0): 1 of 5 (D-206)
-		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier); // the one S-tier
+		FCombatLoadout Loadout = TwoWeapons();  // D-206
+		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.Id = FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier);
 		const FLoadoutScreenPage Page = WoRLoadoutScreen::BuildGearPage(Loadout, ECharacterClass::Generic);
 		const FLoadoutScreenRow &Hammer = Page.Rows[LOADOUT_SCREEN_TEST_SECOND];
 		const FCrystalId Citrine(ECrystalType::Citrine, EItemTier::C_Tier);
@@ -354,7 +349,7 @@ void FLoadoutScreenSpec::Define()
 
 	It("B-612 (Crown's path): an S Emerald fits an S axe's empty crystal socket when no other S crystal is in", [this]()
 	{
-		FCombatLoadout Loadout = TwoWeapons(); // a Garnet below S on the sword, a bare hammer
+		FCombatLoadout Loadout = TwoWeapons();
 		Loadout.SecondaryWeapon.WeaponEntry.Tier = EItemTier::S_Tier;
 		const FLoadoutScreenRow Axe = WoRLoadoutScreen::BuildGearPage(Loadout, ECharacterClass::Generic).Rows[LOADOUT_SCREEN_TEST_SECOND];
 		const FCrystalId Emerald(ECrystalType::Emerald, EItemTier::S_Tier);
@@ -376,7 +371,6 @@ void FLoadoutScreenSpec::Define()
 
 		FCombatLoadout Loadout = TwoWeapons();
 		Loadout.SecondaryWeapon.WeaponEntry.Weapon->AcceptedCrystalType = ECrystalType::Citrine;
-		// A copy: the page is a temporary, so a reference into its rows would dangle.
 		const FLoadoutScreenRow Hammer = WoRLoadoutScreen::BuildGearPage(Loadout, ECharacterClass::Generic).Rows[LOADOUT_SCREEN_TEST_SECOND];
 		TestTrue(TEXT("the row reads the piece's setting"), Hammer.AcceptedCrystal == ECrystalType::Citrine);
 		const FCrystalId Citrine(ECrystalType::Citrine, EItemTier::C_Tier);
@@ -397,9 +391,9 @@ void FLoadoutScreenSpec::Define()
 	It("refuses a stone that takes a full Generic over 5, and names the stone in the cost line (B-472, D-206)", [this]()
 	{
 		FCombatLoadout Loadout = TwoWeapons();
-		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution; // 2
-		Loadout.PrimaryWeapon.WeaponEntry.StoneSocket.Kind = EAttachedItemKind::AugmentStone; // + 1
-		Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution; // 2: 5 of 5
+		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution;
+		Loadout.PrimaryWeapon.WeaponEntry.StoneSocket.Kind = EAttachedItemKind::AugmentStone;
+		Loadout.SecondaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution;
 		const FLoadoutScreenPage Page = WoRLoadoutScreen::BuildGearPage(Loadout, ECharacterClass::Generic);
 		TestEqual(TEXT("two evolved weapons and a stone: 5"), Page.Spent, LoadoutConstants::LOADOUT_TOTAL_BUDGET);
 		const FString SwordLine = Page.Rows[LOADOUT_SCREEN_TEST_FIRST].CostLine.ToString();
@@ -458,4 +452,4 @@ void FLoadoutScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

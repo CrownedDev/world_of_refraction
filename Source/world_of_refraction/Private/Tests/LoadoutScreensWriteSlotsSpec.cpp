@@ -1,9 +1,3 @@
-// LoadoutScreensWriteSlotsSpec.cpp
-// B-309d2: the loadout screens put, swap and clear pieces in FCombatLoadout::Slots by place (EditSlots) and the old
-// fields are rebuilt from them. After each screen action the slots and the old fields agree (what
-// wor.Loadout.CompareSlots checks), a piece keeps its picks, and an adapter added after an empty place keeps the gap.
-// B-309d2b: a socket choice and a skill pick go in the piece's slot (WoRLoadoutScreen::EditRowGear).
-// Unproven here: the inventory writers (B-309d3: socketing the owned piece, taking a socket off, Restore).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,7 +27,6 @@ namespace
 		return Entry;
 	}
 
-	/** The slots hold exactly what a fresh mirror of the old fields holds, place by place. */
 	bool InStep(const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		FCombatLoadout Fresh = Loadout;
@@ -157,7 +150,6 @@ void FLoadoutScreensWriteSlotsSpec::Define()
 	It("keeps what the class's mirror never holds, as the old writers did, and Remove all still takes a second weapon off", [this]()
 	{
 		FText Refusal;
-		// A Caster: an adapter primary, plus an adapter loadout and a second weapon its fight never reads.
 		FCombatLoadout Caster;
 		const FRingInventoryEntry Primary = OwnedAdapter();
 		TestTrue(TEXT("the Caster's adapter"), WoRLoadoutV2::ApplyDraft(Caster, ECharacterClass::Caster, AdapterDraft(Primary), Refusal));
@@ -174,7 +166,6 @@ void FLoadoutScreensWriteSlotsSpec::Define()
 		TestEqual(TEXT("Remove all takes the second weapon off, never a Caster's adapter loadout"), WoRLoadoutV2::RemoveAllGear(Caster, ECharacterClass::Caster), 1);
 		TestTrue(TEXT("so"), !Caster.SecondaryWeapon.IsValid() && Caster.RingLoadout.Num() == 1 && Caster.PrimaryRing.IsValid());
 
-		// A weapon hidden under an evolution primary stays through an adapter added beside it.
 		FCombatLoadout Resonator;
 		Resonator.PrimarySlotType = EPrimarySlotType::Evolution;
 		Resonator.PrimaryWeapon.WeaponEntry = OwnedWeapon();
@@ -190,7 +181,7 @@ void FLoadoutScreensWriteSlotsSpec::Define()
 		FCombatLoadout Loadout;
 		Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
 		Loadout.PrimaryWeapon.WeaponEntry = FWeaponInventoryEntry::CreateFromWeapon(SwordData);
-		Loadout.PrimaryWeapon.WeaponEntry.Tier = EItemTier::C_Tier; // has a skill slot
+		Loadout.PrimaryWeapon.WeaponEntry.Tier = EItemTier::C_Tier;
 		Loadout.PrimaryWeapon.WeaponEntry.PersistentID = FGuid::NewGuid();
 		Loadout.SecondarySlotType = ESecondarySlotType::Weapon;
 		Loadout.SecondaryWeapon.WeaponEntry = OwnedWeapon();
@@ -220,7 +211,6 @@ void FLoadoutScreensWriteSlotsSpec::Define()
 		TestTrue(TEXT("in the slot and the old entry, in step"), FirstSlot && FirstSlot->AssignedAbilities.Contains(Pick) &&
 																	 Loadout.PrimaryWeapon.WeaponEntry.SkillPicks.Contains(Pick) && InStep(Loadout, Class));
 
-		// A Caster's adapter loadout is no slot: the socket goes in its old entry, which the rebuild keeps.
 		FCombatLoadout Caster;
 		Caster.RingLoadout = {FRingLoadoutEntry()};
 		Caster.RingLoadout[0].RingEntry = OwnedAdapter();
@@ -268,4 +258,4 @@ void FLoadoutScreensWriteSlotsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
