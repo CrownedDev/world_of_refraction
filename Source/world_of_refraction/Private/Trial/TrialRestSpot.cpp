@@ -1,4 +1,3 @@
-// TrialRestSpot.cpp
 
 #include "Trial/TrialRestSpot.h"
 
@@ -28,8 +27,6 @@
 
 namespace RestSpotConstants
 {
-	/** Mixed into the run's seed so the shrine's pick isn't the same roll as anything else the seed decides. The
-	 *  text is B-447's, so a run keeps its pick across the move from NPCs to shrines. */
 	const TCHAR *const SHRINE_SALT = TEXT("PillarPointSeller");
 }
 
@@ -52,12 +49,12 @@ int32 WoRRestSpot::Rest(UWorld *World, FName RestSpotId, const AWoRPlayerState *
 	UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
-	// Desktop review: the host rests the party (a client has no run; its press reaches the host in B-187b, D-103).
+	// D-103
 	if (!Run || !Run->IsRunActive() || !PartySession || World->GetNetMode() == NM_Client)
 	{
 		return INDEX_NONE;
 	}
-	// Q-187d (Crown, 2026-11-08): only the presser's characters rest; D-043: its fallen come back here.
+	// Q-187d, D-043
 	TArray<const AWoRPlayerState *> Players;
 	if (const AGameStateBase *GameState = World->GetGameState())
 	{
@@ -71,16 +68,14 @@ int32 WoRRestSpot::Rest(UWorld *World, FName RestSpotId, const AWoRPlayerState *
 	const int32 Revived = Presser ? PartySession->RestMembersWhere([Presser, bPresserIsHost, &Players](const FPartyMember &Member)
 														   { return RestsMember(Member, Presser, bPresserIsHost, Players); })
 								  : PartySession->RestMembersWhere([](const FPartyMember &) { return true; });
-	Run->NoteRestSpotUsed(RestSpotId); // a wipe sends the party back here (D-155)
-	// Merge B-187e + B-363: a client's press runs here on the host; the host's own rest-spot flag stays as it is (only
-	// the client's menu would close it). The presser is the host when its controller is local (or with no presser).
+	Run->NoteRestSpotUsed(RestSpotId);  // D-155
 	if (bPresserIsHost)
 	{
-		Run->SetAtRestSpot(true); // B-363 (D-156): pillar points are placed here; the skin switch reads it too
+		Run->SetAtRestSpot(true);  // D-156
 	}
 	if (USaveSubsystem *Save = GI->GetSubsystem<USaveSubsystem>())
 	{
-		Save->SaveNow(World, true); // desktop review: a rest is a checkpoint (the heal and the rest spot survive a quit)
+		Save->SaveNow(World, true);
 	}
 	UE_LOG(LogWoR, Log, TEXT("[RestSpot] Rested at %s (%s): %d revived"), *RestSpotId.ToString(),
 		   Presser ? *Presser->GetPlayerName() : TEXT("whole party"), Revived);
@@ -98,7 +93,6 @@ bool WoRRestSpot::ReviveMiniBoss(UWorld *World)
 {
 	UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	// Desktop review: only when the level can reload, so a revive is never spent for nothing.
 	const UTrialData *Trial = Run ? Run->GetActiveTrial() : nullptr;
 	if (!Run || World->GetNetMode() == NM_Client || !Trial || Trial->Level.IsNull() || !Run->ReviveEncounter(Run->GetLastRestSpot()))
 	{
@@ -106,15 +100,14 @@ bool WoRRestSpot::ReviveMiniBoss(UWorld *World)
 	}
 	if (USaveSubsystem *Save = GI->GetSubsystem<USaveSubsystem>())
 	{
-		Save->SaveNow(World, true); // desktop review: quitting right after a revive can't skip the mini-boss
+		Save->SaveNow(World, true);
 	}
-	// B-187c: the reload puts the party back where it stood to rest (ATrialGameMode::RestartPlayer).
 	FTransform Stand;
 	if (Run->GetRestStand(Stand))
 	{
 		Run->SetPendingReturnStand(Stand);
 	}
-	StepAway(World); // desktop review: the party leaves the spot with the reload
+	StepAway(World);
 	Run->ReloadTrialLevel();
 	return true;
 }
@@ -141,7 +134,7 @@ bool WoRRestSpot::CanExtractHere(const UWorld *World)
 		return false;
 	}
 	const ATrialRestSpot *Spot = FindRestingSpot(World);
-	return Run->IsBeatenMiniBoss(Run->GetLastRestSpot()) || (Spot && Spot->GetService() == ERestService::Extract); // B-502: V's rest point
+	return Run->IsBeatenMiniBoss(Run->GetLastRestSpot()) || (Spot && Spot->GetService() == ERestService::Extract);
 }
 
 const ATrialRestSpot *WoRRestSpot::FindRestingSpot(const UWorld *World)
@@ -149,7 +142,6 @@ const ATrialRestSpot *WoRRestSpot::FindRestingSpot(const UWorld *World)
 	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	const ATrialRestSpot *Spot = Run && Run->IsAtRestSpot() ? FindLastRestSpot(World) : nullptr;
-	// The last rest spot is the whole party's (a guest's rest moves it): the host's own pawn must stand in this one.
 	const APlayerController *Host = Spot ? World->GetFirstPlayerController() : nullptr;
 	const APawn *HostPawn = Host ? Host->GetPawn() : nullptr;
 	return Spot && (!HostPawn || Spot->IsWithinReach(HostPawn)) ? Spot : nullptr;
@@ -194,16 +186,13 @@ bool WoRRestSpot::GetServiceVendor(ERestService Service, EMerchantType &OutVendo
 
 int32 WoRRestSpot::PickShrineIndex(int32 RunSeed, int32 Count)
 {
-	// The seed alone decides, so the pick holds for the whole run (and a reloaded level) and changes between runs.
 	return Count > 1 ? static_cast<int32>(HashCombine(GetTypeHash(RunSeed), FCrc::StrCrc32(RestSpotConstants::SHRINE_SALT)) % static_cast<uint32>(Count)) : 0;
 }
 
 const ATrialRestSpot *WoRRestSpot::FindAwakeShrine(const UWorld *World)
 {
-	// The run's seed as this machine knows it (the GameState's copy on a guest): a guest sees the same shrine as
-	// the host, and is refused the buy itself (TryBuyPointHere).
 	const int32 RunSeed = World && URunStateComponent::GetActiveTrial(World) ? URunStateComponent::GetRunSeed(World) : 0;
-	if (RunSeed == 0) // as UTrialRunSubsystem::IsRunActive: no trial, or no seed yet
+	if (RunSeed == 0)
 	{
 		return nullptr;
 	}
@@ -215,7 +204,6 @@ const ATrialRestSpot *WoRRestSpot::FindAwakeShrine(const UWorld *World)
 			Shrines.Add(*It);
 		}
 	}
-	// By id, as text: the same order every time the level loads (an FName's own order changes between launches).
 	Shrines.Sort([](const ATrialRestSpot &A, const ATrialRestSpot &B) { return A.GetRestSpotId().ToString() < B.GetRestSpotId().ToString(); });
 	return Shrines.IsEmpty() ? nullptr : Shrines[PickShrineIndex(RunSeed, Shrines.Num())];
 }
@@ -230,7 +218,7 @@ FText WoRRestSpot::TryBuyPointHere(UWorld *World, const FPartyMember &Member, UC
 {
 	if (!World || World->GetNetMode() == NM_Client)
 	{
-		return LOCTEXT("HostBuys", "Only the host can buy for now."); // the run's points and prices live on the host
+		return LOCTEXT("HostBuys", "Only the host can buy for now.");
 	}
 	if (!SellsPointsHere(World))
 	{
@@ -290,7 +278,7 @@ void ATrialRestSpot::Interact(APawn *Pawn)
 	}
 	if (UTrialRunSubsystem *Run = Pawn ? GetTrialRun() : nullptr)
 	{
-		Run->NoteRestStand(Pawn->GetActorTransform()); // B-187c: a revive brings the party back here
+		Run->NoteRestStand(Pawn->GetActorTransform());
 	}
 	ShowMessageTo(Pawn, LOCTEXT("Rested", "The party is restored."));
 	APlayerController *PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
@@ -300,7 +288,6 @@ void ATrialRestSpot::Interact(APawn *Pawn)
 	}
 	else if (AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr)
 	{
-		// B-187d: a client's press (ServerInteractFeature) opens its own menu; B-187e: with the host's revive answer.
 		Player->Client_OpenRestMenu(WoRRestSpot::CanReviveHere(GetWorld()), WoRRestSpot::GetNextRevivalNumber(GetWorld()),
 									WoRRestSpot::GetReviveOpponentName(GetWorld()));
 	}
@@ -338,7 +325,7 @@ ATrialRestSpot *ATrialRestSpot::SpawnForMiniBoss(UWorld *World, const FTransform
 	{
 		return nullptr;
 	}
-	Spot->MiniBossEncounterId = EncounterId; // before BeginPlay, so the hint and id are right from the start
+	Spot->MiniBossEncounterId = EncounterId;
 	Spot->OpponentName = InOpponentName;
 	Spot->FinishSpawning(Where);
 	UE_LOG(LogWoR, Log, TEXT("[RestSpot] A rest spot where mini-boss %s (%s) fell"), *EncounterId.ToString(), *InOpponentName.ToString());
@@ -347,12 +334,12 @@ ATrialRestSpot *ATrialRestSpot::SpawnForMiniBoss(UWorld *World, const FTransform
 
 FString ATrialRestSpot::GetHintText() const
 {
-	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString(); // B-491 (D-213): "E  Rest"
+	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString();  // D-213
 }
 
 FInteractPrompt ATrialRestSpot::GetPrompt() const
 {
-	return FInteractPrompt(EInteractVerb::Rest, WoRGameNames::GetRestServiceName(GetService())); // B-502: "Rest · Anvil"
+	return FInteractPrompt(EInteractVerb::Rest, WoRGameNames::GetRestServiceName(GetService()));
 }
 
 void ATrialRestSpot::SetService(ERestService InService)

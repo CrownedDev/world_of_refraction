@@ -1,4 +1,3 @@
-// TrialRunSubsystem.cpp
 
 #include "Trial/TrialRunSubsystem.h"
 #include "Trial/TrialMapLook.h"
@@ -50,10 +49,8 @@ namespace
         TEXT("Seed for every following trial run (0 = a fresh seed each run). Trial vendors roll their stock from it. ")
         TEXT("Copy the seed from the [TrialRun] log line to see the same stock again."));
 
-    /** 0 means "no run", so a generated seed of 0 is bumped to this. */
     constexpr int32 TRIAL_NONZERO_SEED_FALLBACK = 1;
 
-    /** The local party's members by character key, with their class (Generic when the member has no data). */
     TMap<FName, ECharacterClass> GetLocalPartyClasses(UGameInstance *GI)
     {
         TMap<FName, ECharacterClass> Members;
@@ -70,9 +67,7 @@ namespace
         return Members;
     }
 
-    /** B-523 (D-224 (2), Q-523): a kit member starts the run with no learned or bought skills. It keeps the skills
-     *  its worn record names apart from gear picks (innate, Broken Darkness pools, its own evolution's: they stay with
-     *  the kit, WearClassDefaultKit) and any picks the kit authors; the kit's StartingSkills go into the list, not a slot. */
+    // D-224, Q-523
     void BeginKitRunSkills(UPoolSubsystem &Pool, FName Key, const FClassDefaultLoadout &Kit)
     {
         TArray<const UObject *> Keep;
@@ -94,21 +89,20 @@ namespace
         Pool.BeginRunSkills(Key, Keep, Starting);
     }
 
-    /** B-347 (D-137): opens the run layer and takes the local party's worn loadouts on the run, free. B-512 (D-221): a
-     *  member in Kits wears its class kit instead (reset already, ResetClassDefaultKit), after the snapshot. */
+    // D-137, D-221
     void OpenRunLayerWithWornLoadouts(UGameInstance *GI, UPoolSubsystem &Pool,
                                       const TMap<FName, const FClassDefaultLoadout *> &Kits = {})
     {
         TSet<FName> MemberKeys;
         GetLocalPartyClasses(GI).GetKeys(MemberKeys);
         Pool.BeginRunLayer();
-        Pool.SnapshotRunStartGear(MemberKeys); // B-508 (D-219): a quit puts these back
+        Pool.SnapshotRunStartGear(MemberKeys);  // D-219
         TSet<FName> HomeWearers = MemberKeys;
         for (const TPair<FName, const FClassDefaultLoadout *> &Kit : Kits)
         {
             for (const FGuid &ID : Pool.WearClassDefaultKit(Kit.Key, *Kit.Value))
             {
-                Pool.TakeOnRun(ID); // the kit and the character's own evolution; home gear stays home
+                Pool.TakeOnRun(ID);
             }
             HomeWearers.Remove(Kit.Key);
             BeginKitRunSkills(Pool, Kit.Key, *Kit.Value);
@@ -137,16 +131,11 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
         return;
     }
 
-    // The shop's modal bracket (UIOnly input + cursor + pause) must not straddle
-    // a level transition — close defensively; no-op when nothing is open.
     if (UMerchantShopSubsystem *Shop = GetGameInstance()->GetSubsystem<UMerchantShopSubsystem>())
     {
         Shop->Close();
     }
 
-    // Trial entry is where carry-over BEGINS: everyone starts at their computed
-    // maxima (BD members at 0 EP). Deliberately NOT done on EnterEncounter —
-    // battle-to-battle within a trial must preserve what the last fight left.
     if (UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>())
     {
         PartySession->SetAllMembersFull();
@@ -154,42 +143,42 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
     StartRunGearAndGold();
 
     ActiveTrial = Trial;
-    GatherTrialVendorPool(); // B-571
+    GatherTrialVendorPool();
     BeatenEncounters.Reset();
-    BeatenMiniBosses.Reset(); // B-187b
+    BeatenMiniBosses.Reset();
     EncounterRevivals.Reset();
-    bHasRestStand = false; // B-187c
-    EndAbandonedPractice(); // B-611
+    bHasRestStand = false;
+    EndAbandonedPractice();
     bHasPendingReturnStand = false;
     bRunBossBeaten = false;
-    RunWipes = 0; // B-362
+    RunWipes = 0;
     RunMainBossLosses = 0;
     LastRestSpot = NAME_None;
-    DroppedPrisms = 0; // B-362b
-    RunTally = FRunPayout(); // B-073
-    bAtRestSpot = false; // B-363
-    bLeavingEarly = false; // B-187
-    bAbandoned = false; // B-439
+    DroppedPrisms = 0;
+    RunTally = FRunPayout();
+    bAtRestSpot = false;
+    bLeavingEarly = false;
+    bAbandoned = false;
     PayoutMultiplier = RunRewards::BASE_PAYOUT_MULTIPLIER;
-    OtherPlayerDrops.Reset(); // B-235
-    PendingDuplicates.Reset(); // B-570
-    SeenKitTypes.Reset(); // B-572
-    LearnedIntel.Reset(); // B-586
+    OtherPlayerDrops.Reset();
+    PendingDuplicates.Reset();
+    SeenKitTypes.Reset();
+    LearnedIntel.Reset();
     DropEncounters.Reset();
-    DropSpot = FVector::ZeroVector; // B-362c
+    DropSpot = FVector::ZeroVector;
     bDropHasSpot = false;
-    RunLevels.Reset(); // B-223: the run's pillar levels end with it (D-102)
+    RunLevels.Reset();  // D-102
     UnspentLevels.Reset();
     FoundFeatures.Reset();
-    RestoreRunStats(0, 0.0); // B-632: no items yet, the clock from now
+    RestoreRunStats(0, 0.0);
     RunMemories.Reset();
-    NotifyRunProgressChanged(); // B-232d (review): the copy clears too
+    NotifyRunProgressChanged();
     PendingEncounterSources.Reset();
     PendingEnemyRanks.Reset();
     PendingFirstStrike = EFirstStrike::None;
-    PendingFieldStrike = FFieldStrike(); // B-214f
+    PendingFieldStrike = FFieldStrike();
     PendingZone = FEncounterZoneInfo();
-    PendingTierSteps = 0; // B-187b
+    PendingTierSteps = 0;
     PendingEnemyTierSteps.Reset();
     PendingMiniBossSources.Reset();
     const int32 ForcedSeed = CVarTrialSeed.GetValueOnGameThread();
@@ -201,20 +190,15 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
 
 void UTrialRunSubsystem::StartRunGearAndGold()
 {
-    // B-178: Gold is the run's currency; a run starts with none.
     if (USaveSubsystem *Save = GetGameInstance()->GetSubsystem<USaveSubsystem>())
     {
         Save->ClearRunGold(GetGameInstance()->GetWorld());
     }
-    // B-314 (D-111, Q-314) / B-347 (D-137): the run layer opens. The party's worn loadouts go along as they are, free
-    // (no start-of-run purchase; Gold is run money for in-run vendors); gear found or bought in the run is run-only.
-    // A layer left open by a run that never exited is ended (applied) first: its gear is this session's, not reloaded.
+    // D-111, Q-314, D-137
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {
         Pool->EndRunLayer();
-        // B-529: a member who reaches a trial with no worn record (the hub never drew it) is seeded with its starting
-        // gear first, so the run-start record is that, not the kit: the kit is per run (D-221) and must not become its
-        // first record and block the starting gear for good.
+        // D-221
         const UPartySessionSubsystem *Session = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
         if (const UParty *Party = Session ? Session->GetLocalParty() : nullptr)
         {
@@ -225,7 +209,6 @@ void UTrialRunSubsystem::StartRunGearAndGold()
                 {
                     continue;
                 }
-                // The innate list and pools as a pawn's first draw reads them: the template's active authored loadout.
                 FWornGear Innate;
                 if (!Start->SavedLoadouts.IsEmpty())
                 {
@@ -242,22 +225,19 @@ void UTrialRunSubsystem::StartRunGearAndGold()
                 }
             }
         }
-        // B-512 (D-221): every run starts on the class kit, reset before the layer opens (a crystal it frees is the
-        // player's own, not a find). A member with no kit keeps what it wears (FindClassDefaults logs why).
-        // B-556 (D-228 (a)): a player built from picks starts on its class kit with the picked pieces laid over it.
+        // D-221, D-228
         TMap<FName, FClassDefaultLoadout> PickedKits;
         const UClassDefaultLoadoutData *Table = ClassDefaultLoadouts.IsNull() ? nullptr : ClassDefaultLoadouts.LoadSynchronous();
         const UParty *KitParty = Session ? Session->GetLocalParty() : nullptr;
         for (const FPartyMember &Member : Table && KitParty ? KitParty->Members : TArray<FPartyMember>())
         {
-            // No class kit: no picked kit either, so the member keeps what it wears (as FindClassDefaults below).
             const FClassDefaultLoadout *ClassKit = Table->Defaults.Find(Member.Picks.Class);
             if (ClassKit && Member.Picks.IsSet() && !Member.bRunOnly)
             {
                 PickedKits.Add(UPoolSubsystem::GetCharacterKey(Member), Table->MakePickedGear(Member.Picks, ClassKit));
             }
         }
-        TMap<FName, const FClassDefaultLoadout *> Kits; // points into PickedKits, which is complete by now
+        TMap<FName, const FClassDefaultLoadout *> Kits;
         for (const TPair<FName, ECharacterClass> &Member : GetLocalPartyClasses(GetGameInstance()))
         {
             const FClassDefaultLoadout *Kit = PickedKits.Find(Member.Key);
@@ -271,7 +251,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
         UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
         if (PartySession && !Kits.IsEmpty())
         {
-            PartySession->PullWheelPicksFromPool(); // the cleared picks reach the members
+            PartySession->PullWheelPicksFromPool();
         }
     }
 }
@@ -286,9 +266,8 @@ bool UTrialRunSubsystem::StartRecruitOnKit(const UCharacterData *Data, FName Cha
     const FClassDefaultLoadout *Kit = FindClassDefaults(Data->CharacterClass);
     if (!Kit)
     {
-        return false; // FindClassDefaults logs why; the recruit keeps what it wears
+        return false;
     }
-    // As a first draw reads it (B-529): the template's active authored loadout gives the innate list and pools.
     const UInventoryData *Start = Data->Inventory;
     if (!Pool->GetWornGear(CharacterKey) && Start && !Start->SavedLoadouts.IsEmpty())
     {
@@ -300,8 +279,7 @@ bool UTrialRunSubsystem::StartRecruitOnKit(const UCharacterData *Data, FName Cha
     {
         Pool->TakeOnRun(ID);
     }
-    // shortcut: its skills are left as today (a run recruit's go to the host when it leaves, D-152); a fresh recruit has
-    // no run skills. Snapshot them as BeginKitRunSkills does if a returning character must drop learned ones.
+    // shortcut: its skills are left as today (a run recruit's go to the host when it leaves, D-152); a fresh recruit has no run skills.
     UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s joins the run from scratch on its class kit (D-239)"), *Data->GetName());
     return true;
 }
@@ -345,54 +323,47 @@ void UTrialRunSubsystem::SettleRunAsQuit(bool bTravelIfAway)
     const UWorld *World = GetGameInstance()->GetWorld();
     if (bTravelIfAway && !IsHubWorld(World) && !HubLevel.IsNull())
     {
-        TravelTo(HubLevel); // started somewhere else (a trial map in PIE): on to the hub, as a quit would
+        TravelTo(HubLevel);
     }
 }
 
 void UTrialRunSubsystem::FinishRun()
 {
-    // B-314 (D-111, D-097): the run layer closes while the members are still here to hear it: home pieces go back to
-    // their home state, run-only gear leaves with its tier remembered. Before the exit save below.
-    // B-508 (D-219): one call per ending; a quit (or a closed game) also puts the run-start gear back.
+    // D-111, D-097, D-219
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {
         Pool->CloseRun(bAbandoned ? EPoolRunEnding::Quit : IsRunLost() ? EPoolRunEnding::Lost : EPoolRunEnding::Kept);
     }
-    // B-377: a hidden quest's step in progress starts its count again next run; steps done stay (MemoryCatalogue §3.6).
     if (UHiddenQuestSubsystem *Quests = GetGameInstance()->GetSubsystem<UHiddenQuestSubsystem>())
     {
         Quests->EndRun();
     }
 
-    // Hub return is the factory reset: drop every slot back to the sentinel so
-    // the next EnterTrial seeds fresh rather than inheriting the last run's
-    // damage. Pairs with SetAllMembersFull above.
     if (UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>())
     {
-        // B-555 (D-237): a quit (or a closed game) keeps the levels from before the run.
+        // D-237
         if (!bAbandoned)
         {
             KeepRunLevels();
         }
-        // B-076 (D-026): characters found in the trial leave with it.
+        // D-026
         PartySession->DismissRunMembers();
         PartySession->ClearAllMemberVitals();
         if (bAbandoned)
         {
-            PartySession->PullWheelPicksFromPool(); // B-508: the members' picks follow their put-back records
+            PartySession->PullWheelPicksFromPool();
         }
     }
-    // B-178: the run's Gold is lost when it ends (never banked).
     if (USaveSubsystem *Save = GetGameInstance()->GetSubsystem<USaveSubsystem>())
     {
         Save->ClearRunGold(GetGameInstance()->GetWorld());
     }
 
-    // B-073 (D-006): the run's tally is paid now, win or lose, to every player (D-103), at the ending's share (D-189).
+    // D-006, D-103, D-189
     PayRunEnd(GetGameInstance()->GetWorld());
 
-    // B-361b (D-154, Q-361b): a finished co-op run (its boss beaten) pays every player; leaving early pays nothing.
-    if (bRunBossBeaten && !bAbandoned) // B-439 (D-176): a run that was quit pays nothing
+    // D-154, Q-361b
+    if (bRunBossBeaten && !bAbandoned)  // D-176
     {
         WoRMentorTokens::PayPlayersTogether(GetGameInstance()->GetWorld(), MentorTokenRules::PER_COOP_RUN, TEXT("a co-op run finished"));
     }
@@ -400,54 +371,52 @@ void UTrialRunSubsystem::FinishRun()
            ActiveTrial ? *ActiveTrial->Name.ToString() : TEXT("<none>"),
            *HubLevel.ToString());
     ActiveTrial = nullptr;
-    TrialVendorPool.Reset(); // B-571
+    TrialVendorPool.Reset();
     RunSeed = 0;
     VariationIndex = INDEX_NONE;
     TrialDifficulty = TrialGate::DEFAULT_DIFFICULTY;
     BeatenEncounters.Reset();
-    BeatenMiniBosses.Reset(); // B-187b
+    BeatenMiniBosses.Reset();
     EncounterRevivals.Reset();
-    bHasRestStand = false; // B-187c
+    bHasRestStand = false;
     bHasPendingReturnStand = false;
     bRunBossBeaten = false;
-    RunWipes = 0; // B-362
+    RunWipes = 0;
     RunMainBossLosses = 0;
     LastRestSpot = NAME_None;
-    DroppedPrisms = 0; // B-362b
-    RunTally = FRunPayout(); // B-073
-    bAtRestSpot = false; // B-363
-    bLeavingEarly = false; // B-187
-    bAbandoned = false; // B-439
+    DroppedPrisms = 0;
+    RunTally = FRunPayout();
+    bAtRestSpot = false;
+    bLeavingEarly = false;
+    bAbandoned = false;
     PayoutMultiplier = RunRewards::BASE_PAYOUT_MULTIPLIER;
-    OtherPlayerDrops.Reset(); // B-235
-    PendingDuplicates.Reset(); // B-570
-    SeenKitTypes.Reset(); // B-572
-    LearnedIntel.Reset(); // B-586
+    OtherPlayerDrops.Reset();
+    PendingDuplicates.Reset();
+    SeenKitTypes.Reset();
+    LearnedIntel.Reset();
     DropEncounters.Reset();
-    DropSpot = FVector::ZeroVector; // B-362c
+    DropSpot = FVector::ZeroVector;
     bDropHasSpot = false;
-    RunLevels.Reset(); // B-223: the run's pillar levels end with it (D-102)
+    RunLevels.Reset();  // D-102
     UnspentLevels.Reset();
     FoundFeatures.Reset();
-    RestoreRunStats(0, 0.0); // B-632: no items yet, the clock from now
+    RestoreRunStats(0, 0.0);
     RunMemories.Reset();
-    NotifyRunProgressChanged(); // B-232d (review): the copy clears too
+    NotifyRunProgressChanged();
     PendingEncounterSources.Reset();
     PendingEnemyRanks.Reset();
     PendingFirstStrike = EFirstStrike::None;
-    PendingFieldStrike = FFieldStrike(); // B-214f
+    PendingFieldStrike = FFieldStrike();
     PendingZone = FEncounterZoneInfo();
-    PendingTierSteps = 0; // B-187b
+    PendingTierSteps = 0;
     PendingEnemyTierSteps.Reset();
     PendingMiniBossSources.Reset();
-    // B-362: a run ended by losses leaves from the battle level, with its fight's stash still set; the hub has no fight.
     PendingBattleParty.Reset();
     PendingOpposingParty.Reset();
     EncounterReturnLevel = nullptr;
-    // B-090: a trial's exit is a save point.
     USaveSubsystem *ExitSave = GetGameInstance()->GetSubsystem<USaveSubsystem>();
     ExitSave->SaveNow(GetGameInstance()->GetWorld(), true);
-    // B-234d (Q-234d): a run handed over from the old host's copy ends here; the hub gets this player's own party and pool.
+    // Q-234d
     ExitSave->EndHandedOverRun();
 }
 
@@ -460,7 +429,6 @@ void UTrialRunSubsystem::ExitTrialNextTick()
         ExitEncounter();
         return;
     }
-    // Once only: a second call queued in the same frame finds the run already over.
     World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
     {
         if (IsRunActive())
@@ -470,13 +438,11 @@ void UTrialRunSubsystem::ExitTrialNextTick()
     }));
 }
 
-// ==================== ENCOUNTER (T-C1) ====================
-
 void UTrialRunSubsystem::EnterEncounter(UTrialData *Trial, const TArray<UCharacterData *> &BattleParty,
                                         const TArray<UCharacterData *> &OpposingParty, EAIDifficulty Difficulty,
                                         EEncounterRank Rank)
 {
-    bAtRestSpot = false; // B-363: a fight leaves the rest spot
+    bAtRestSpot = false;
     if (!Trial || Trial->EncounterLevel.IsNull())
     {
         UE_LOG(LogTemp, Warning, TEXT("[TrialRun] EnterEncounter: %s — ignored."),
@@ -490,7 +456,6 @@ void UTrialRunSubsystem::EnterEncounter(UTrialData *Trial, const TArray<UCharact
         return;
     }
 
-    // Same modal-bracket defense as EnterTrial.
     if (UMerchantShopSubsystem *Shop = GetGameInstance()->GetSubsystem<UMerchantShopSubsystem>())
     {
         Shop->Close();
@@ -502,7 +467,7 @@ void UTrialRunSubsystem::EnterEncounter(UTrialData *Trial, const TArray<UCharact
     PendingRank = Rank;
     EncounterReturnLevel = Trial->Level;
     EndAbandonedPractice();
-    // B-362c (D-160): where the party stands on the trial map now is where a wipe's Prisms drop.
+    // D-160
     UWorld *MapWorld = GetGameInstance()->GetWorld();
     const APlayerController *Leader = MapWorld && IsActiveTrialWorld(MapWorld) ? MapWorld->GetFirstPlayerController() : nullptr;
     const APawn *LeaderPawn = Leader ? Leader->GetPawn() : nullptr;
@@ -531,20 +496,18 @@ void UTrialRunSubsystem::ExitEncounter()
     PendingEncounterSources.Reset();
     PendingEnemyRanks.Reset();
     PendingFirstStrike = EFirstStrike::None;
-    PendingFieldStrike = FFieldStrike(); // B-214f
+    PendingFieldStrike = FFieldStrike();
     PendingZone = FEncounterZoneInfo();
-    PendingTierSteps = 0; // B-187b
+    PendingTierSteps = 0;
     PendingEnemyTierSteps.Reset();
     PendingMiniBossSources.Reset();
-    PendingFightSpot = FVector::ZeroVector; // B-362c
+    PendingFightSpot = FVector::ZeroVector;
     bHasPendingFightSpot = false;
     EncounterReturnLevel = nullptr;
 
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] Exiting encounter -> %s (deferred one tick)%s"), *ReturnLevel.ToString(),
            bPracticeFight ? TEXT(", a practice fight: no save") : TEXT(""));
 
-    // Called from OnCombatResultReady mid-orchestrator-teardown — the OpenLevel
-    // must not run inside that broadcast.
     UWorld *World = GetGameInstance()->GetWorld();
     if (!World)
     {
@@ -555,8 +518,6 @@ void UTrialRunSubsystem::ExitEncounter()
     World->GetTimerManager().SetTimerForNextTick(
         FTimerDelegate::CreateWeakLambda(this, [this, ReturnLevel]()
                                          {
-                                             // B-090: a fight's exit is a save point (the vitals are banked by now).
-                                             // B-611: a practice fight saves nothing.
                                              if (!bPracticeFight)
                                              {
                                                  GetGameInstance()->GetSubsystem<USaveSubsystem>()->SaveNow(GetGameInstance()->GetWorld(), true);
@@ -578,7 +539,6 @@ void UTrialRunSubsystem::EndAbandonedPractice()
 {
     if (bPracticeFight)
     {
-        // A practice fight left without ExitEncounter (quit to the title): its flag and the dummy's return stand end here.
         UE_LOG(LogWoR, Log, TEXT("[TrialRun] A practice fight left without End practice: cleared"));
         bPracticeFight = false;
         bHasPendingReturnStand = false;
@@ -621,11 +581,10 @@ bool UTrialRunSubsystem::EnterPracticeEncounter()
 
     PendingBattleParty = TArray<TObjectPtr<UCharacterData>>(BattleParty);
     PendingOpposingParty = {Dummy};
-    PendingDifficulty = EAIDifficulty::Easy; // the dummy never acts; its AI is never asked
-    PendingRank = EEncounterRank::Normal; // the battle menu's Flee row (End practice) needs a Normal fight (D-091)
-    EncounterReturnLevel = nullptr;       // ExitEncounter goes back to HubLevel
+    PendingDifficulty = EAIDifficulty::Easy;
+    PendingRank = EEncounterRank::Normal;  // D-091
+    EncounterReturnLevel = nullptr;
     bPracticeFight = true;
-    // Back where the leader stood (AWoRGameModeBase::RestartPlayer takes it on the hub's side).
     UWorld *HubWorld = GetGameInstance()->GetWorld();
     const APlayerController *Leader = HubWorld ? HubWorld->GetFirstPlayerController() : nullptr;
     if (const APawn *LeaderPawn = Leader ? Leader->GetPawn() : nullptr)
@@ -685,7 +644,7 @@ void UTrialRunSubsystem::AddRunLevelPurchase(FName CharacterKey)
 void UTrialRunSubsystem::ForgetRunLevels(FName CharacterKey)
 {
     RunLevels.Remove(CharacterKey);
-    UnspentLevels.Remove(CharacterKey); // B-223b: its waiting levels go with its run
+    UnspentLevels.Remove(CharacterKey);
     NotifyRunProgressChanged();
 }
 
@@ -803,7 +762,7 @@ int32 UTrialRunSubsystem::TakeWipePoints(FName CharacterKey, int32 Points, FRand
         int32 &Over = Levels->OverFor(Pillar);
         if (Over > 0)
         {
-            --Over; // D-237 default: a pillar's over-cap points go first
+            --Over;  // D-237
         }
         else
         {
@@ -845,7 +804,6 @@ int32 UTrialRunSubsystem::TakeDropForPlayer(const FString &PlayerKey)
 {
     int32 Taken = 0;
     OtherPlayerDrops.RemoveAndCopyValue(PlayerKey, Taken);
-    // Review fix: the spot goes with the last drop, whoever's it was (as TakeDrop does).
     if (GetTotalDroppedPrisms() <= 0)
     {
         DropEncounters.Reset();
@@ -880,7 +838,6 @@ int32 UTrialRunSubsystem::TakeDrop()
     const int32 Taken = DroppedPrisms;
     DroppedPrisms = 0;
     DropEncounters.Reset();
-    // B-235: the spot stays while another player's drop still lies there.
     if (GetTotalDroppedPrisms() <= 0)
     {
         DropSpot = FVector::ZeroVector;
@@ -941,18 +898,15 @@ void UTrialRunSubsystem::HandleWorldActorsInitialized(const FActorsInitializedPa
     {
         return;
     }
-    // B-189: the trial's element tailors its map's look (sky, fog, sun). Cosmetic, so on every machine that knows
-    // the trial (a client's run copy is B-234).
     if (IsRunActive() && ActiveTrial && IsActiveTrialWorld(World))
     {
         TrialMapLook::ApplyTo(World, ActiveTrial->Element);
     }
-    // The server places it (a client's map follows the server's; co-op per-player pickups are B-235).
     if (World->GetNetMode() == NM_Client)
     {
         return;
     }
-    if (IsRunActive() && GetTotalDroppedPrisms() > 0 && IsActiveTrialWorld(World)) // B-235: anyone's drop
+    if (IsRunActive() && GetTotalDroppedPrisms() > 0 && IsActiveTrialWorld(World))
     {
         APrismDropPickup::PlaceForRun(World, *this);
     }
@@ -1003,7 +957,7 @@ FString UTrialRunSubsystem::GetRunLevelsString() const
             Out += FString::Printf(TEXT("\n  %s: %d to place"), *FPaths::GetBaseFilename(Pair.Key.ToString()), Pair.Value);
         }
     }
-    // B-555 (D-237): what each member keeps in the hub from its last run.
+    // D-237
     const UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
     if (const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr)
     {
@@ -1020,7 +974,6 @@ void UTrialRunSubsystem::MarkPendingEncounterBeaten()
 {
     for (const FName EncounterId : PendingEncounterSources)
     {
-        // Review: the team's own rank, not the fight's (an elite caught in a mini-boss fight leaves no rest spot).
         MarkEncounterBeaten(EncounterId, PendingMiniBossSources.Contains(EncounterId) ? EEncounterRank::MiniBoss : EEncounterRank::Normal);
     }
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] %d map encounter(s) beaten; %d beaten this run"),
@@ -1074,17 +1027,15 @@ void UTrialRunSubsystem::NotifyRunProgressChanged() const
 {
     if (URunStateComponent *RunState = URunStateComponent::Find(GetGameInstance()))
     {
-        RunState->PullRunProgress(); // B-232d: clients read found features, memories and waiting levels from it
+        RunState->PullRunProgress();
     }
 }
 
 TArray<FMerchantStockEntry> UTrialRunSubsystem::GetMerchantStock(const UMerchantData *Merchant) const
 {
-    // RunSeed says a run is on: a trial vendor stocks for the run, a home vendor as a home shop.
     if (!Merchant || RunSeed == 0)
     {
 #if !UE_BUILD_SHIPPING
-        // B-634: a home vendor (a saved merchant asset, not a spec's) stocks its slice of the current test set when it has one.
         if (Merchant && Merchant->IsAsset())
         {
             TArray<FMerchantStockEntry> TestStock = WoRTestSet::GetStock(*GetDefault<UWoRTestSet>(), Merchant->MerchantType);
@@ -1096,8 +1047,7 @@ TArray<FMerchantStockEntry> UTrialRunSubsystem::GetMerchantStock(const UMerchant
 #endif
         return Merchant ? Merchant->Stock : TArray<FMerchantStockEntry>();
     }
-    // B-571 (D-225): half its own list, half the trial's pool (what a chest or a drop can give, sold instead). The
-    // shelf follows from the run seed, the trial and the authored assets alone, so every machine with those rolls the same.
+    // D-225
     TArray<FMerchantStockEntry> PoolLines;
     for (UPrimaryDataAsset *Asset : TrialVendorPool)
     {
@@ -1110,7 +1060,7 @@ TArray<FMerchantStockEntry> UTrialRunSubsystem::GetMerchantStock(const UMerchant
 void UTrialRunSubsystem::GatherTrialVendorPool()
 {
     TrialVendorPool.Reset();
-    // The trial's own pool tag, not a zone's (Q-571): a vendor's shelf is rolled once per run, wherever it stands.
+    // Q-571
     for (UObject *Item : TrialLoot::GatherPool(TrialPool::GetPoolTag(ActiveTrial.Get(), FEncounterZoneInfo())))
     {
         if (UPrimaryDataAsset *Asset = TrialLoot::CanGrant(Item) ? Cast<UPrimaryDataAsset>(Item) : nullptr)
@@ -1179,48 +1129,44 @@ namespace
                 }
             }));
 }
-#endif // !UE_BUILD_SHIPPING
+#endif
 
 void UTrialRunSubsystem::RestoreRun(UTrialData *Trial, int32 InRunSeed, int32 InVariationIndex, ETrialDifficulty InDifficulty,
                                     const TArray<FName> &Beaten, const TMap<FName, FText> &Found,
                                     const TArray<UMemoryData *> &Memories)
 {
     ActiveTrial = Trial;
-    GatherTrialVendorPool(); // B-571
+    GatherTrialVendorPool();
     RunSeed = InRunSeed;
     VariationIndex = InVariationIndex;
     TrialDifficulty = InDifficulty;
     BeatenEncounters = TSet<FName>(Beaten);
-    // B-187c: USaveSubsystem::RestoreRun puts the saved marks and revivals back after this (RestoreMiniBossRevivals).
     BeatenMiniBosses.Reset();
     EncounterRevivals.Reset();
     bHasRestStand = false;
     bHasPendingReturnStand = false;
     FoundFeatures = Found;
-    RestoreRunStats(0, 0.0); // B-632: USaveSubsystem::RestoreRun puts the saved count and time back after this
+    RestoreRunStats(0, 0.0);
     RunMemories = TArray<TObjectPtr<UMemoryData>>(Memories);
     NotifyRunProgressChanged();
     PendingEncounterSources.Reset();
     PendingEnemyRanks.Reset();
     PendingFirstStrike = EFirstStrike::None;
-    PendingFieldStrike = FFieldStrike(); // B-214f
+    PendingFieldStrike = FFieldStrike();
     PendingZone = FEncounterZoneInfo();
-    PendingTierSteps = 0; // B-187b
+    PendingTierSteps = 0;
     PendingEnemyTierSteps.Reset();
     PendingMiniBossSources.Reset();
-    bAtRestSpot = false; // B-363 review: a resumed run starts away from a rest spot
-    // B-073 desktop review: nothing of an earlier run's payout lingers (the save restores the tally and the boss mark).
+    bAtRestSpot = false;
     bRunBossBeaten = false;
     RunTally = FRunPayout();
     PayoutMultiplier = RunRewards::BASE_PAYOUT_MULTIPLIER;
-    // B-314: a resumed run opens a fresh layer; B-314b: USaveSubsystem::RestoreRun then replaces it with the save's own
-    // layer when the save has one (the run-only marks and home states as saved).
     UPoolSubsystem *Pool = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
     if (Pool && IsRunActive())
     {
         UE_LOG(LogTemp, Log, TEXT("[TrialRun] Resumed run: a fresh run layer (the save's own layer replaces it when it has one, B-314b)"));
-        Pool->DiscardRunLayer(); // the store was reloaded: an open layer's home states are stale
-        OpenRunLayerWithWornLoadouts(GetGameInstance(), *Pool); // B-512: no kit here: the saved run already wears it
+        Pool->DiscardRunLayer();
+        OpenRunLayerWithWornLoadouts(GetGameInstance(), *Pool);
     }
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] Restored saved run of '%s' (seed %d, %d beaten, %d found, %d memories)"),
            Trial ? *Trial->Name.ToString() : TEXT("<none>"), RunSeed, BeatenEncounters.Num(), FoundFeatures.Num(),
@@ -1258,7 +1204,6 @@ FString UTrialRunSubsystem::GetTrialRunString() const
     {
         Found.Add(Entry.Value.ToString());
     }
-    // B-224b: each fielded enemy's own rank (its HP), beside the fight's rank.
     const FString EnemyRanks = FString::JoinBy(PendingEnemyRanks, TEXT(","), [](EEncounterRank Rank) { return UEnum::GetValueAsString(Rank); });
     return FString::Printf(TEXT("TrialRun: active=%s (seed %d) | variation=%s | difficulty=%s (enemy x%.2f, payout x%.2f) | beaten=%d | found %d [%s] | memories %d | first strike=%s | zone tier %d (%s) | hub=%s | pending %d v %d (%s; per enemy [%s]) | return=%s"),
                            ActiveTrial ? *ActiveTrial->Name.ToString() : TEXT("<none>"), RunSeed,
@@ -1282,7 +1227,7 @@ void UTrialRunSubsystem::MarkEncounterBeaten(FName EncounterId, EEncounterRank R
     BeatenEncounters.Add(EncounterId);
     if (Rank == EEncounterRank::MiniBoss)
     {
-        BeatenMiniBosses.Add(EncounterId); // B-187b: a rest spot where it stood
+        BeatenMiniBosses.Add(EncounterId);
     }
 }
 
@@ -1364,7 +1309,6 @@ FString UTrialRunSubsystem::GetRevivalsString() const
             Out += FString::Printf(TEXT("\n  %s: revived %d time(s), waiting on the map"), *FPaths::GetBaseFilename(Pair.Key.ToString()), Pair.Value);
         }
     }
-    // B-187c review: where the party rested, and where the next load puts it.
     Out += bHasRestStand ? FString::Printf(TEXT("\n  rest stand %s"), *RestStand.GetLocation().ToCompactString()) : FString(TEXT("\n  no rest stand yet"));
     Out += bHasPendingReturnStand ? FString::Printf(TEXT("; pending return %s"), *PendingReturnStand.GetLocation().ToCompactString())
                                   : FString(TEXT("; no pending return"));
@@ -1384,13 +1328,11 @@ void UTrialRunSubsystem::TravelTo(const TSoftObjectPtr<UWorld> &Level)
     if (NetMode == NM_ListenServer || NetMode == NM_DedicatedServer)
     {
         UE_LOG(LogTemp, Log, TEXT("[TrialRun] Server travel -> %s (clients follow)"), *Level.ToString());
-        // TODO: B-232 - a controller that survives seamless travel (the hub's) doesn't run BeginPlay again;
-        // rebuild its UI / input in NotifyLoadedWorld when hub <-> trial goes seamless (the hub's BP game mode).
+        // TODO: B-232 - a controller that survives seamless travel (the hub's) doesn't run BeginPlay again; rebuild its UI / input in NotifyLoadedWorld when hub <-> trial goes seamless (the hub's BP game mode).
         if (!World->ServerTravel(Level.GetLongPackageName()))
         {
             UE_LOG(LogTemp, Error, TEXT("[TrialRun] Server travel to %s refused (in PIE: net.AllowPIESeamlessTravel 1)"),
                    *Level.ToString());
-            // B-234d review: a handed-over run's return waits for this travel's hub; it won't come.
             if (USaveSubsystem *Save = GetGameInstance()->GetSubsystem<USaveSubsystem>())
             {
                 Save->CancelHandedOverRunEnd();
@@ -1405,7 +1347,7 @@ void UTrialRunSubsystem::RecordFightReward(UWorld *World, EEncounterRank Rank)
 {
     if (!IsRunActive())
     {
-        return; // a fight outside a run pays nothing
+        return;
     }
     RunRewards::PayWinToPlayers(World, RunRewards::WinRunPrisms(Rank, TrialDifficulty));
     RunTally += RunRewards::FightTally(Rank);
@@ -1422,14 +1364,12 @@ void UTrialRunSubsystem::RecordChestReward()
 
 void UTrialRunSubsystem::LeaveRunEarly()
 {
-    // Review fix: once only; the share is applied in GetRunEndPayout, so a second press can't cut it again.
     if (!IsRunActive() || bLeavingEarly)
     {
         return;
     }
     if (HubLevel.IsNull())
     {
-        // Desktop review: the run can't end without a hub, so its payout isn't cut either.
         UE_LOG(LogWoR, Warning, TEXT("[TrialRun] Can't leave the run: no HubLevel (DefaultGame.ini)"));
         return;
     }
@@ -1452,7 +1392,6 @@ void UTrialRunSubsystem::AbandonRun()
     }
     if (HubLevel.IsNull())
     {
-        // As LeaveRunEarly: the run can't end without a hub, so nothing is taken either.
         UE_LOG(LogWoR, Warning, TEXT("[TrialRun] Can't quit the run: no HubLevel (DefaultGame.ini)"));
         return;
     }
@@ -1500,15 +1439,14 @@ FRunPayout UTrialRunSubsystem::GetRunEndPayout() const
 {
     if (bAbandoned)
     {
-        return FRunPayout(); // B-439 (D-176): quitting loses everything
+        return FRunPayout();  // D-176
     }
     if (IsRunLost())
     {
-        // B-451 (D-189): out of wipes: a quarter of the run's currencies, no boss bonus.
+        // D-189
         return RunRewards::ScalePayout(RunTally, TrialDifficulty, false, PayoutMultiplier * RunRewards::WIPED_OUT_SHARE);
     }
-    // B-187 (Q-187): leaving at a rest spot pays the leave share, with no boss bonus (full rewards only for beating
-    // the boss or falling in battle).
+    // Q-187
     const float Multiplier = bLeavingEarly ? PayoutMultiplier * RunRewards::LEAVE_EARLY_SHARE : PayoutMultiplier;
     return RunRewards::ScalePayout(RunTally, TrialDifficulty, bRunBossBeaten && !bLeavingEarly, Multiplier);
 }

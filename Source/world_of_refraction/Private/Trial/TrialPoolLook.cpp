@@ -1,4 +1,3 @@
-// TrialPoolLook.cpp
 
 #include "Trial/TrialPoolLook.h"
 
@@ -9,7 +8,7 @@
 
 namespace TrialPoolLookExample
 {
-	// Stage 1's made-up numbers (TrialPoolDesign §8 example 2). TODO: stage 6 sets the real essence a convert gives.
+	// TODO: stage 6 sets the real essence a convert gives.
 	constexpr int32 SwordSlots = 3;
 	constexpr int32 ConvertEssence = 12;
 }
