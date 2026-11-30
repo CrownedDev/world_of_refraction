@@ -37,7 +37,6 @@ namespace
         return TEXT("<empty entry>");
     }
 
-    /** The merchant map: which asset class each merchant type sells. */
     UClass *GetExpectedAssetClass(EMerchantType Type)
     {
         switch (Type)
@@ -64,8 +63,6 @@ bool UMerchantData::AppearsInHub() const
 
 bool UMerchantData::AppearsInTrial(FGameplayTag ContextTag) const
 {
-    // MatchesAny expands ContextTag's parents, so an authored Trial.Garnet
-    // matches a Trial.Garnet.Floor1 context.
     return ContextTag.IsValid() && ContextTag.MatchesAny(AvailabilityTags);
 }
 
@@ -137,14 +134,10 @@ void UMerchantData::CollectStockIssues(TArray<FString> &OutErrors, TArray<FStrin
             OutErrors.Add(FString::Printf(TEXT("Stock[%d]: Count %d — must be >= 1."), Index, Entry.Count));
         }
 
-        // Asset-class mismatch is a warning, not an error — vendor tags may
-        // deliberately override the automatic type->merchant mapping. Crystal
-        // stock is intentionally NOT type-checked: every merchant may stock any
-        // crystal (gems + augment stones + Quartz) per the locked hub design.
         if (Entry.IsAssetEntry())
         {
             const UClass *Expected = GetExpectedAssetClass(MerchantType);
-            const UPrebuiltFindData *Prebuilt = Cast<UPrebuiltFindData>(Entry.Asset); // B-527: a prebuilt piece is its piece
+            const UPrebuiltFindData *Prebuilt = Cast<UPrebuiltFindData>(Entry.Asset);
             if (Prebuilt && !Cast<UWeaponData>(Prebuilt->Piece) && !Cast<URingData>(Prebuilt->Piece))
             {
                 OutErrors.Add(FString::Printf(TEXT("Stock[%d]: %s names no weapon or adapter as its piece."), Index, *Entry.Asset->GetName()));
@@ -161,7 +154,6 @@ void UMerchantData::CollectStockIssues(TArray<FString> &OutErrors, TArray<FStrin
         }
     }
 
-    // Availability sanity: only Hub or Trial.* tags mean anything to the context filter.
     for (const FGameplayTag &Tag : AvailabilityTags)
     {
         const FString TagString = Tag.ToString();

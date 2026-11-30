@@ -34,17 +34,9 @@ enum class EMerchantType : uint8
     StoneSmith UMETA(DisplayName = "Stone Smith (augment stones)"),
     LoadoutVendor UMETA(DisplayName = "Loadout Vendor (purchase loadout)")
 };
-/** Every service, for the hub coverage check; keep Last the final value. */
 ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::LoadoutVendor);
 
-/**
- * One shop-shelf line. EXACTLY ONE of Asset / Crystal identifies the goods:
- *  - Asset: asset-backed items (UWeaponData, URingData, USpellData,
- *    UAbilityData, UEvolutionItemData).
- *  - Crystal: count-based items with no data asset — gem crystals and augment
- *    stones, identified by FCrystalId (Type + Tier).
- * Prices are NOT authored — pricing is tier-keyed via EconomyYield at purchase.
- */
+/** One shop-shelf line. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FMerchantStockEntry
 {
@@ -78,7 +70,6 @@ class WORLD_OF_REFRACTION_API UMerchantData : public UPrimaryDataAsset
     GENERATED_BODY()
 
 public:
-    // ==================== IDENTITY ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     EMerchantType MerchantType = EMerchantType::Blacksmith;
@@ -88,26 +79,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     TSoftObjectPtr<UStaticMesh> VOutfitMesh;
 
-    // ==================== AVAILABILITY ====================
-
-    /** Where this merchant appears (locked availability rules, option a):
-     *  - empty          -> HUB only (the default)
-     *  - Trial.X        -> trial only. Hierarchical: Trial.Garnet = any
-     *                      Garnet-trial floor; Trial.Garnet.Floor1 = that floor.
-     *  - Hub + Trial.X  -> both contexts.
-     *  Trials are element/class-based, so trial tags map onto the existing
-     *  crystal/element taxonomy. */
+    /** Where this merchant appears (locked availability rules, option a): - empty          -> HUB only (the default) - Trial.X        -> trial only. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Availability")
     FGameplayTagContainer AvailabilityTags;
-
-    // ==================== STOCK ====================
 
     /** v1 fixed authored stock. The §12 rolled-stock generator layers on later
      *  and will replace/augment this list, not the entry shape. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stock", meta = (TitleProperty = "Asset"))
     TArray<FMerchantStockEntry> Stock;
-
-    // ==================== AVAILABILITY QUERIES ====================
 
     /** True when this merchant appears at the hub: no tags authored (the
      *  default) or an explicit Hub tag alongside trial tags. */
@@ -119,8 +98,6 @@ public:
      *  Trial.Garnet matches any Garnet floor tag. */
     UFUNCTION(BlueprintPure, Category = "Merchant")
     bool AppearsInTrial(FGameplayTag ContextTag) const;
-
-    // ==================== DEBUG ====================
 
     /** Formatted snapshot — type, availability, every stock line. */
     UFUNCTION(BlueprintPure, Category = "Debug")
@@ -139,8 +116,5 @@ public:
 #endif
 
 private:
-    /** Shared validation core. Structural problems (empty entry, both Asset
-     *  and Crystal set, bad count) go to OutErrors; sells-the-wrong-type goes
-     *  to OutWarnings (vendor tags may deliberately override the merchant map). */
     void CollectStockIssues(TArray<FString> &OutErrors, TArray<FString> &OutWarnings) const;
 };

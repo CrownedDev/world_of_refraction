@@ -32,10 +32,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Merchant")
     TObjectPtr<UMerchantData> Merchant;
 
-    /** Opens the merchant's shop window via UMerchantShopSubsystem::OpenForMerchant
-     *  (PawnInRange is the instigator; no-Merchant / no-pawn cases log and bail).
-     *  The hub controller's IA_Interact event calls this on the
-     *  FindNearestInRange result. */
+    /** Opens the merchant's shop window via UMerchantShopSubsystem::OpenForMerchant (PawnInRange is the instigator; no-Merchant / no-pawn cases log and bail). */
     UFUNCTION(BlueprintCallable, Category = "Merchant")
     void Interact();
 
@@ -48,18 +45,14 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Merchant")
     static AMerchantInteractable *FindNearestInRange(APawn *Pawn);
 
-    /** B-195: the hub services (every merchant type) with no merchant NPC in World. */
     static TArray<EMerchantType> GetMissingServices(const UWorld *World);
 
-    /** Debug: every merchant NPC in World with its service, and the services missing. */
     static FString GetServicesString(const UWorld *World);
 
 protected:
     virtual void BeginPlay() override;
 
-    /** B-195: shows the merchant's V outfit (in the editor too) in place of the cube. */
     virtual void OnConstruction(const FTransform &Transform) override;
-    /** B-075: clears the interact hint if the actor goes away (level travel) while a pawn is in range. */
     virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
     /** Placeholder cube visual (engine basic shape) — also the root. */
@@ -82,7 +75,5 @@ private:
 
     FString GetHintText() const;
 
-    /** The player pawn currently inside the trigger (single-player hub —
-     *  latest wins). Weak: never keeps a pawn alive. */
     TWeakObjectPtr<APawn> PawnInRange;
 };
