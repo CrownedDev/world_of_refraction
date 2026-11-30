@@ -1,10 +1,3 @@
-// ResistanceQueryDebug.h
-// Inspection for the per-damage-type resistance query (B-216, ResistanceQuery.h).
-// - GetResistanceTypesString: an actor's resistance per damage type and the two buildup layers.
-// - GetLegacyTotalStatusResistance: the buildup resistance composed the pre-B-216 way (the eight
-//   sources gathered per hit), kept as the reference until the new path is proven in PIE.
-// - CompareResistance: every combatant x every (element, physical type) hit, new vs legacy.
-//   Console: wor.Resistance.Compare, wor.Resistance.Print.
 
 #pragma once
 
@@ -37,6 +30,5 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Debug|Resistance", meta = (WorldContext = "WorldContextObject"))
 	static void PrintResistanceTypes(const UObject *WorldContextObject);
 
-	/** Same comparison for one actor (the spec uses it). */
 	static int32 CompareActorResistance(AActor *Actor, bool bLogDifferences);
 };

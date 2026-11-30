@@ -1,19 +1,3 @@
-// ResistanceProfileDebug.h
-// On-demand inspection for the class / innate-element resistance table. Prints a
-// character's FULL resolved 12-value profile (9 elements + Slash/Pierce/Impact),
-// the selection arm that fired (BD / Generic / Resonator / Caster-element), and
-// the BD aliasing — without launching into the buildup path.
-//
-// Two views, because the row a character actually uses can diverge from its
-// design-time row:
-//   - DESIGN-TIME  (UCharacterData)  — InnateElement-based; what the asset
-//                                       getters return. BD = character-created
-//                                       (bBrokenDarknessInnate; InnateElement = Darkness).
-//   - RUNTIME      (AActor)          — IsBrokenDarkness()-based via the actor's
-//                                       CharacterDataComponent; reflects a live
-//                                       BD transform.
-//
-// Strategic, not per-tick — call it on demand from a debug Blueprint / console.
 
 #pragma once
 
@@ -54,13 +38,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Resistances|Debug")
 	static void LogResistanceProfile(UCharacterData *Character);
 
-	/** Combined DEFENDER-side resistance for a live actor vs an incoming
-	 *  (Element, PhysicalType): the unified GetTotalStatusResistance total PLUS the
-	 *  per-source breakdown (all 6 sources), the pre-final-clamp sum, and the
-	 *  post-clamp total — so the clamp's effect and each source's contribution are
-	 *  visible together. Every term is read via the SAME function the getter uses,
-	 *  and cross-checked against GetTotalStatusResistance (MATCH/MISMATCH). Runtime
-	 *  (reflects live gear / effects / BD-transform). */
+	/** Combined DEFENDER-side resistance for a live actor vs an incoming (Element, PhysicalType): the unified GetTotalStatusResistance total PLUS the per-source breakdown (all 6 sources), the pre-final-clamp sum, and the post-clamp total — so the clamp's effect and each source's contribution are visible together. */
 	UFUNCTION(BlueprintCallable, Category = "Resistances|Debug")
 	static FString GetCombinedResistanceString(AActor *Actor, ESpellElement Element, EPhysicalDamageType PhysicalType);
 
