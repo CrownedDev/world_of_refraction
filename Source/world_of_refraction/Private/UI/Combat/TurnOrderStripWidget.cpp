@@ -15,8 +15,6 @@ void UTurnOrderStripWidget::InitialiseForCombat()
 		return;
 	}
 
-	// Prevent TransBuffer from holding stale refs across PIE end.
-	// Same pattern as UCombatActionMenuBase::StripTransactionalFlags.
 	ClearFlags(RF_Transactional);
 
 	if (!SlotContainer)
@@ -42,11 +40,8 @@ void UTurnOrderStripWidget::InitialiseForCombat()
 		return;
 	}
 
-	// Pre-spawn slots once
 	SpawnSlots();
 
-	// Bind to turn changes: the GameState's turn state when there is one (B-228, works on clients), else the
-	// server-only TurnManager (standalone, headless).
 	CachedTurnState = UTurnStateComponent::Find(this);
 	if (UTurnStateComponent *TurnState = CachedTurnState.Get())
 	{
@@ -57,12 +52,9 @@ void UTurnOrderStripWidget::InitialiseForCombat()
 		CachedTurnManager->OnTurnStarted.AddDynamic(this, &UTurnOrderStripWidget::HandleTurnStarted);
 	}
 
-	// Seed the turn number before the first RefreshSlots: from the mirror when there is one (a HUD built mid-fight or
-	// a late join reads the real number), else turn 1. The turn handlers overwrite it on every turn after.
 	const UTurnStateComponent *SeedState = CachedTurnState.Get();
 	CurrentTurnNumber = SeedState ? FMath::Max(1, SeedState->GetTurnNumber()) : 1;
 
-	// Initial population — handles "spawned mid-combat" case
 	RefreshSlots();
 
 	bInitialised = true;
@@ -131,7 +123,7 @@ void UTurnOrderStripWidget::HandleTurnStateChanged()
 
 void UTurnOrderStripWidget::SpawnSlots()
 {
-	const int32 TotalSlots = PreviewCount + 1; // +1 for current actor
+	const int32 TotalSlots = PreviewCount + 1;
 
 	for (int32 i = 0; i < TotalSlots; ++i)
 	{
@@ -149,7 +141,6 @@ void UTurnOrderStripWidget::RefreshSlots()
 	{
 		return;
 	}
-	// B-228: the replicated turn state, the same on every player's screen.
 	if (const UTurnStateComponent *TurnState = CachedTurnState.Get())
 	{
 		if (Slots[0])
@@ -181,15 +172,11 @@ void UTurnOrderStripWidget::RefreshSlots()
 	AActor *CurrentActor = TurnMgr->GetCurrentActor();
 	TArray<FPreviewTurnEntry> Upcoming = TurnMgr->PreviewTurnOrder(PreviewCount);
 
-	// Slot 0 = current actor. The current turn can itself BE a bonus turn (Emerald immediate /
-	// self-target, where the bonus is taken now rather than appearing as an upcoming slot) — so
-	// read the TurnManager's per-turn transient instead of hardcoding false.
 	if (Slots[0])
 	{
 		Slots[0]->InitialiseSlot(CurrentActor, CurrentTurnNumber, /*bIsActive=*/true, /*bIsBonus=*/TurnMgr->GetCurrentTurnIsBonus());
 	}
 
-	// Slots 1..N = upcoming
 	for (int32 i = 0; i < PreviewCount; ++i)
 	{
 		const int32 SlotIndex = i + 1;

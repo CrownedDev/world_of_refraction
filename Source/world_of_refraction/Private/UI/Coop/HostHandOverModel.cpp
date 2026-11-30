@@ -1,4 +1,3 @@
-// HostHandOverModel.cpp
 
 #include "UI/Coop/HostHandOverModel.h"
 
@@ -21,8 +20,6 @@ namespace
 		return GI ? GI->GetSubsystem<UWoRHostHandOverSubsystem>() : nullptr;
 	}
 
-	/** The pips lit per step: the host left (1), the old session left (2), the new host up (3); 4 is rejoined, when
-	 *  the card closes. */
 	constexpr int32 PIPS_HOST_LEFT = 1;
 	constexpr int32 PIPS_SESSION_LEFT = 2;
 	constexpr int32 PIPS_NEW_HOST_UP = 3;
@@ -52,10 +49,9 @@ FHostLostCard WoRHostHandOverScreens::BuildCard(EHostHandOverStep Step, bool bPl
 		Card.StatusLine = LOCTEXT("Hosting", "Reopening the trial for everyone…");
 		break;
 	case EHostHandOverStep::Rejoining:
-		// The first search means the old session is gone; later ones wait on the new host.
 		Card.LitPips = RejoinTries > 1 ? PIPS_NEW_HOST_UP : RejoinTries > 0 ? PIPS_SESSION_LEFT : PIPS_HOST_LEFT;
 		Card.StatusLine = LOCTEXT("Rejoining", "Looking for the new host's session…");
-		Card.bCanStop = !bLeavePending; // the planned old host must leave first, or nobody hosts
+		Card.bCanStop = !bLeavePending;
 		break;
 	case EHostHandOverStep::GaveUp:
 	default:

@@ -16,7 +16,6 @@ namespace TurnSlotStyle
 	constexpr float ActiveOpacity = 1.0f;
 	constexpr float InactiveOpacity = 0.75f;
 	constexpr const TCHAR *BonusBadge = TEXT("+");
-	// Background tints, the values WBP_TurnOrderSlot's InitialiseSlot override used.
 	const FLinearColor BonusBackground(0.016130f, 0.505208f, 0.053500f, 0.7f);
 	const FLinearColor ActiveBackground(0.0f, 0.0f, 0.0f, 0.7f);
 	const FLinearColor InactiveBackground(0.0f, 0.0f, 0.0f, 0.3f);
@@ -33,7 +32,7 @@ void UTurnOrderSlotWidget::InitialiseSlot_Implementation(AActor *InActor, int32 
 
 	if (NameText)
 	{
-		NameText->SetText(BattleHUDView::GetCombatantName(InActor)); // D-229: You or the player's tag, as the card
+		NameText->SetText(BattleHUDView::GetCombatantName(InActor));  // D-229
 	}
 	if (TurnNumberText)
 	{
