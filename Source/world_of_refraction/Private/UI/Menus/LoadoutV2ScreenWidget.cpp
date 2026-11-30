@@ -21,6 +21,7 @@
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Crystals/StatStone.h"
+#include "Equipment/GearSockets.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "GameFramework/Actor.h"
@@ -685,6 +686,7 @@ void ULoadoutV2ScreenWidget::RefreshData()
 	SetHovered(INDEX_NONE, INDEX_NONE, INDEX_NONE); // B-482: the lines may have changed under the mouse; its next move lights again
 	HoveredGridTab = INDEX_NONE;
 	SwapArmedLine = INDEX_NONE; // B-648: the choices may move; a swap is asked again
+	PieceOptionsLine = INDEX_NONE; // B-655: likewise the piece's options
 	Members = WoRLoadoutScreen::BuildMembers(GetWorld());
 	MemberIndex = Members.Num() > 0 ? FMath::Clamp(MemberIndex, 0, Members.Num() - 1) : 0;
 	RefreshInventorySide(); // D-249: the inventory's tab for the shown member
@@ -1841,6 +1843,17 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 		{
 			return LOCTEXT("HintsGridKinds", "{Arrows}  Kind        {Confirm}  To the pieces        {Back}  Back"); // B-614
 		}
+		if (IsPieceOptionsOpen())
+		{
+			return bPieceOptionAsked ? LOCTEXT("HintsPieceOptionAsk", "{Confirm}  Yes        {Back}  Cancel")
+									 : LOCTEXT("HintsPieceOptions", "{Arrows}  Option        {Confirm}  Choose        {Back}  Close"); // B-655
+		}
+		if (IsGridOpen() && !GetPieceOptions().IsEmpty())
+		{
+			// B-655 (Q-655): a weapon's or adapter's tile has Y Options (Swap / Break down / Strip sockets).
+			return GridTypes.IsEmpty() ? LOCTEXT("HintsGridOptions", "{Confirm}  Equip        {Toggle}  Compare        {Second}  Options        {Back}  Back")
+									   : LOCTEXT("HintsGridOptionsFilter", "{Confirm}  Equip        {Toggle}  Compare        {Second}  Options        {Tabs}  Filter        {Back}  Back");
+		}
 		if (Items.IsValidIndex(Selected) && Items[Selected].bRestore)
 		{
 			return LOCTEXT("HintsItemsRestoreB633", "{Confirm}  Restore        {Back}  Back");
@@ -2665,7 +2678,7 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 	SetShown(CompareText, !Compare.IsEmpty());
 	// B-640b: a lit off hand before the main hand keeps saying why, whatever cleared the step's message.
 	const FText SlotBlocker = Mode == ELoadoutV2Mode::WindowSlots && Slots.IsValidIndex(Selected) ? GetSlotBlocker(Draft, Slots[Selected]) : FText::GetEmpty();
-	const FText MessageLine = PickMessageLine(Message.IsEmpty() ? SlotBlocker : Message, StandingNote);
+	const FText MessageLine = PickMessageLine(IsPieceOptionsOpen() ? GetPieceOptionsLine() : Message.IsEmpty() ? SlotBlocker : Message, StandingNote);
 	WoRKeyHints::SetHint(MessageText, MessageLine);
 	SetShown(MessageText, !MessageLine.IsEmpty());
 	// B-481: the footer is a pattern; {ViewName} is the view X switches to.
@@ -3896,6 +3909,14 @@ bool ULoadoutV2ScreenWidget::MoveInDirection(int32 DeltaX, int32 DeltaY)
 		MoveInventoryTile(DeltaX, DeltaY); // D-249: the inventory's side
 		return true;
 	}
+	if (IsPieceOptionsOpen())
+	{
+		if (DeltaX != 0)
+		{
+			TurnPieceOption(DeltaX); // B-655: Left / Right turn the options; the tile stays lit
+		}
+		return true;
+	}
 	if (IsGridOpen())
 	{
 		// B-614: Up off the top row reaches the kind selector; there Left / Right turn it and Down returns to the tiles.
@@ -4647,6 +4668,11 @@ void ULoadoutV2ScreenWidget::PressA()
 		OpenSlot(Selected);
 		return;
 	case ELoadoutV2Mode::WindowItems:
+		if (IsPieceOptionsOpen())
+		{
+			PickPieceOption();
+			return;
+		}
 		if (IsOnGridKinds())
 		{
 			bOnGridKinds = false; // B-614: A on the selector goes down to the pieces
@@ -4710,7 +4736,12 @@ void ULoadoutV2ScreenWidget::PressConfirm()
 		RefreshView();
 		return;
 	}
-	// B-633 (Q-633): no Y Confirm in the window: a pick goes in on A.
+	// B-633 (Q-633): no Y Confirm in the window: a pick goes in on A. B-655: Y on a grid tile is its Options.
+	if (Mode == ELoadoutV2Mode::WindowItems && !IsOnGridKinds())
+	{
+		IsPieceOptionsOpen() ? ClosePieceOptions() : OpenPieceOptions();
+		return;
+	}
 	if (Mode == ELoadoutV2Mode::SkillRows)
 	{
 		// B-488: the first screen's X on a skill, kept: the lit slot's skill comes out. Nothing is lost (an innate spell
@@ -4880,6 +4911,11 @@ bool ULoadoutV2ScreenWidget::NativeOnHandleBackAction()
 		return true;
 	}
 	case ELoadoutV2Mode::WindowItems:
+		if (IsPieceOptionsOpen())
+		{
+			ClosePieceOptions(); // B-655: B cancels; nothing changed
+			return true;
+		}
 		if (SwapArmedLine != INDEX_NONE)
 		{
 			SwapArmedLine = INDEX_NONE; // B-648 (Q-648): B cancels the asked swap; the grid stays
@@ -5876,6 +5912,141 @@ void ULoadoutV2ScreenWidget::BuildItems()
 		return;
 	}
 	}
+}
+
+namespace LoadoutV2PieceOptions
+{
+	/** Strip sockets has something to take off: a stone, or a crystal that isn't fixed (B-532). */
+	template <class TEntry>
+	bool HasStrippable(const TEntry &Gear)
+	{
+		return !Gear.StoneSocket.IsEmpty() || (!Gear.AttachedItem.IsEmpty() && !GearSockets::IsCrystalFixed(Gear));
+	}
+
+	FText GetName(ELoadoutV2PieceOption Option)
+	{
+		switch (Option)
+		{
+		case ELoadoutV2PieceOption::BreakDown:
+			return LOCTEXT("PieceOptionBreakDown", "Break down");
+		case ELoadoutV2PieceOption::StripSockets:
+			return LOCTEXT("PieceOptionStripSockets", "Strip sockets");
+		case ELoadoutV2PieceOption::Swap:
+		default:
+			return LOCTEXT("PieceOptionSwap", "Swap");
+		}
+	}
+}
+
+TArray<ELoadoutV2PieceOption> ULoadoutV2ScreenWidget::GetPieceOptions() const
+{
+	using namespace LoadoutV2PieceOptions;
+	TArray<ELoadoutV2PieceOption> Options;
+	const int32 Line = PieceOptionsLine != INDEX_NONE ? PieceOptionsLine : Selected;
+	if (Mode != ELoadoutV2Mode::WindowItems || IsOnGridKinds() || !Items.IsValidIndex(Line))
+	{
+		return Options;
+	}
+	const FLoadoutV2WindowItem &Item = Items[Line];
+	if (Item.IsSlotted() || Item.bRestore || (!Item.Weapon.IsValid() && !Item.Adapter.IsValid()))
+	{
+		return Options; // a socket's line, or a worn piece: A does its job
+	}
+	Options.Add(ELoadoutV2PieceOption::Swap);
+	if (Item.IsSet())
+	{
+		Options.Add(ELoadoutV2PieceOption::BreakDown); // its sockets come off with it
+	}
+	else if (Item.Adapter.IsValid() ? HasStrippable(Item.Adapter) : HasStrippable(Item.Weapon))
+	{
+		Options.Add(ELoadoutV2PieceOption::StripSockets);
+	}
+	return Options;
+}
+
+void ULoadoutV2ScreenWidget::OpenPieceOptions()
+{
+	PieceOptionsLine = Selected;
+	if (GetPieceOptions().IsEmpty())
+	{
+		PieceOptionsLine = INDEX_NONE;
+		return;
+	}
+	PieceOption = 0;
+	bPieceOptionAsked = false;
+	SwapArmedLine = INDEX_NONE;
+	Message = FText::GetEmpty();
+	RefreshView();
+}
+
+void ULoadoutV2ScreenWidget::ClosePieceOptions()
+{
+	PieceOptionsLine = INDEX_NONE;
+	bPieceOptionAsked = false;
+	RefreshView();
+}
+
+void ULoadoutV2ScreenWidget::TurnPieceOption(int32 Delta)
+{
+	PieceOption = FMath::Clamp(PieceOption + Delta, 0, FMath::Max(0, GetPieceOptions().Num() - 1));
+	bPieceOptionAsked = false;
+	RefreshView();
+}
+
+FText ULoadoutV2ScreenWidget::GetPieceOptionsLine() const
+{
+	const bool bGamepad = WoRKeyHints::IsGamepad(this);
+	FFormatNamedArguments Arguments;
+	if (bPieceOptionAsked)
+	{
+		Arguments.Add(TEXT("What"), WoRLoadoutScreen::GetStripWarning());
+		return WoRKeyHints::Format(LOCTEXT("PieceOptionAskLine", "{What}  {Confirm} Yes   {Back} Cancel"), bGamepad, Arguments);
+	}
+	const TArray<ELoadoutV2PieceOption> Options = GetPieceOptions();
+	TArray<FText> Names;
+	for (int32 Index = 0; Index < Options.Num(); ++Index)
+	{
+		const FText Name = LoadoutV2PieceOptions::GetName(Options[Index]);
+		Names.Add(Index == PieceOption ? FText::Format(LOCTEXT("PieceOptionLit", "[{0}]"), Name) : Name);
+	}
+	Arguments.Add(TEXT("Options"), FText::Join(INVTEXT("   "), Names));
+	return WoRKeyHints::Format(LOCTEXT("PieceOptionsLineText", "{Options}    {Confirm} Choose   {Back} Close"), bGamepad, Arguments);
+}
+
+void ULoadoutV2ScreenWidget::PickPieceOption()
+{
+	const TArray<ELoadoutV2PieceOption> Options = GetPieceOptions();
+	if (!Options.IsValidIndex(PieceOption) || !Members.IsValidIndex(MemberIndex) || !Items.IsValidIndex(Selected))
+	{
+		ClosePieceOptions();
+		return;
+	}
+	const ELoadoutV2PieceOption Option = Options[PieceOption];
+	if (Option == ELoadoutV2PieceOption::Swap)
+	{
+		PieceOptionsLine = INDEX_NONE;
+		PickItem(); // the same as A
+		return;
+	}
+	if (!bPieceOptionAsked)
+	{
+		bPieceOptionAsked = true; // D-231: its crystals and stones are destroyed, so A asks first
+		RefreshView();
+		return;
+	}
+	const FLoadoutV2WindowItem &Item = Items[Selected];
+	const FGuid GearID = Item.Adapter.IsValid() ? Item.Adapter.PersistentID : Item.Weapon.PersistentID;
+	const bool bBreakDown = Option == ELoadoutV2PieceOption::BreakDown;
+	FText Note;
+	const FText Refusal = bBreakDown ? WoRLoadoutScreen::BreakDownSet(GetWorld(), Members[MemberIndex], GearID, Note)
+									 : WoRLoadoutScreen::StripSockets(GetWorld(), Members[MemberIndex], GearID, Note);
+	PieceOptionsLine = INDEX_NONE;
+	bPieceOptionAsked = false;
+	Message = !Refusal.IsEmpty() ? Refusal
+			  : !Note.IsEmpty()	 ? Note
+			  : bBreakDown		 ? LOCTEXT("PieceBrokenDown", "Broken down: both pieces are back, their sockets empty.")
+								 : LOCTEXT("PieceStripped", "Its sockets are emptied.");
+	RefreshData(); // the tiles changed (the set's tile is two pieces now)
 }
 
 void ULoadoutV2ScreenWidget::PickItem()

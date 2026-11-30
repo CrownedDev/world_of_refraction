@@ -155,6 +155,14 @@ enum class ELoadoutV2Option : uint8
 	CosmeticsShortcuts
 };
 
+/** B-655 (Q-655): Y Options on a weapon's or adapter's tile in the window's grid. */
+enum class ELoadoutV2PieceOption : uint8
+{
+	Swap,
+	BreakDown,
+	StripSockets
+};
+
 /** B-476c: one line of the window's piece list. */
 struct FLoadoutV2WindowItem
 {
@@ -388,6 +396,16 @@ public:
 	TArray<FCharacterSheetChange> GetLitStatChanges() const;
 	ELoadoutV2Mode GetMode() const { return Mode; }
 	bool IsSwapAsked() const { return SwapArmedLine != INDEX_NONE; }
+	/** B-655 (Q-655): Y on the lit grid tile opens its options (Swap; Break down on a set; Strip sockets on a socketed
+	 *  piece); Left / Right turn them, A picks (Break down and Strip ask first), B or Y closes them. */
+	void OpenPieceOptions();
+	void ClosePieceOptions();
+	bool IsPieceOptionsOpen() const { return Mode == ELoadoutV2Mode::WindowItems && PieceOptionsLine != INDEX_NONE && PieceOptionsLine == Selected; }
+	TArray<ELoadoutV2PieceOption> GetPieceOptions() const;
+	int32 GetPieceOptionIndex() const { return PieceOption; }
+	bool IsPieceOptionAsked() const { return bPieceOptionAsked; }
+	void TurnPieceOption(int32 Delta);
+	void PickPieceOption();
 	bool IsAdding() const { return Mode == ELoadoutV2Mode::WindowKind || Mode == ELoadoutV2Mode::WindowSlots || Mode == ELoadoutV2Mode::WindowItems || Mode == ELoadoutV2Mode::WindowAsk; }
 	const TArray<FLoadoutV2WindowItem> &GetItems() const { return Items; }
 	const TArray<ELoadoutV2Slot> &GetSlots() const { return Slots; }
@@ -867,6 +885,12 @@ private:
 	bool bRemoveArmed = false;
 	/** B-648 (Q-648): the socket choice whose swap was asked (a second A swaps, B cancels); INDEX_NONE when none. */
 	int32 SwapArmedLine = INDEX_NONE;
+	/** B-655: the grid line whose Y Options are open (INDEX_NONE: closed), the lit option, and whether A asked first. */
+	int32 PieceOptionsLine = INDEX_NONE;
+	int32 PieceOption = 0;
+	bool bPieceOptionAsked = false;
+	/** B-655: the message line while the piece's options are open. */
+	FText GetPieceOptionsLine() const;
 	/** Options' Remove all gear asked; A again does it. */
 	bool bRemoveAllArmed = false;
 	FLoadoutSavedList Saved;
