@@ -1,5 +1,3 @@
-// CombatGridSubsystem.cpp
-// Combat grid position management implementation
 
 #include "Combat/Grid/CombatGridSubsystem.h"
 #include "Combat/Grid/CombatGridSlotComponent.h"
@@ -22,11 +20,8 @@ void UCombatGridSubsystem::Deinitialize()
     Super::Deinitialize();
 }
 
-// ==================== POSITION MANAGEMENT ====================
-
 namespace
 {
-    /** B-230b: mirrors a grid change onto the actor's replicated slot (null Position: off the grid). */
     void PublishGridSlot(AActor *Actor, const FCombatGridPosition *Position)
     {
         UCombatGridSlotComponent *GridSlot = IsValid(Actor) ? UCombatGridSlotComponent::Find(Actor) : nullptr;
@@ -59,7 +54,6 @@ bool UCombatGridSubsystem::AssignPosition(AActor *Actor, const FCombatGridPositi
         return false;
     }
 
-    // Check if position is already occupied by another actor
     if (IsPositionOccupied(Position))
     {
         AActor *Occupant = GetActorAtPosition(Position);
@@ -71,12 +65,10 @@ bool UCombatGridSubsystem::AssignPosition(AActor *Actor, const FCombatGridPositi
         }
     }
 
-    // Remove actor from any previous position
     RemoveFromGrid(Actor);
 
-    // Assign new position
     ActorPositions.Add(Actor, Position);
-    PublishGridSlot(Actor, &Position); // B-230b
+    PublishGridSlot(Actor, &Position);
 
     UE_LOG(LogTemp, Verbose, TEXT("[CombatGrid] %s assigned to %s (Dmg: %.0f%%, Def: %.0f%%)"),
            *Actor->GetName(),
@@ -92,7 +84,7 @@ void UCombatGridSubsystem::RemoveFromGrid(AActor *Actor)
     if (Actor && ActorPositions.Contains(Actor))
     {
         ActorPositions.Remove(Actor);
-        PublishGridSlot(Actor, nullptr); // B-230b
+        PublishGridSlot(Actor, nullptr);
         UE_LOG(LogTemp, Verbose, TEXT("[CombatGrid] %s removed from grid"), *Actor->GetName());
     }
 }
@@ -111,8 +103,6 @@ bool UCombatGridSubsystem::GetActorPosition(AActor *Actor, FCombatGridPosition &
         return true;
     }
 
-    // B-230b: a client's grid holds nobody (the fight runs on the server): read the actor's replicated slot.
-    // Only there (review): the server's grid is the truth, so a slot the grid doesn't hold is never read on it.
     const UWorld *World = GetWorld();
     const UCombatGridSlotComponent *GridSlot = World && ReadsReplicatedSlots(World->GetNetMode()) ? UCombatGridSlotComponent::Find(Actor) : nullptr;
     return GridSlot && GridSlot->GetSlot(OutPosition);
@@ -147,10 +137,10 @@ void UCombatGridSubsystem::ClearAllPositions()
     int32 Count = ActorPositions.Num();
     TArray<AActor *> Cleared;
     ActorPositions.GetKeys(Cleared);
-    ActorPositions.Empty(); // review: empty first, so a slot listener that reads the grid sees it cleared
+    ActorPositions.Empty();
     for (AActor *Actor : Cleared)
     {
-        PublishGridSlot(Actor, nullptr); // B-230b
+        PublishGridSlot(Actor, nullptr);
     }
 
     if (Count > 0)
@@ -158,8 +148,6 @@ void UCombatGridSubsystem::ClearAllPositions()
         UE_LOG(LogTemp, Verbose, TEXT("[CombatGrid] Cleared %d positions"), Count);
     }
 }
-
-// ==================== MODIFIER GETTERS ====================
 
 float UCombatGridSubsystem::GetDamageModifier(AActor *Actor) const
 {
@@ -169,7 +157,6 @@ float UCombatGridSubsystem::GetDamageModifier(AActor *Actor) const
         return Position.GetDamageModifier();
     }
 
-    // Default to no modifier if not on grid
     return 1.0f;
 }
 
@@ -181,7 +168,6 @@ float UCombatGridSubsystem::GetDefenseModifier(AActor *Actor) const
         return Position.GetDefenseModifier();
     }
 
-    // Default to no modifier if not on grid
     return 1.0f;
 }
 
@@ -193,11 +179,8 @@ ECombatRow UCombatGridSubsystem::GetActorRow(AActor *Actor) const
         return Position.Row;
     }
 
-    // Default to middle row
     return ECombatRow::Middle;
 }
-
-// ==================== TEAM QUERIES ====================
 
 TArray<AActor *> UCombatGridSubsystem::GetTeamActors(int32 TeamIndex) const
 {
@@ -244,28 +227,17 @@ int32 UCombatGridSubsystem::GetTeamCount(int32 TeamIndex) const
     return Count;
 }
 
-// ==================== WORLD POSITIONING ====================
-
 FVector UCombatGridSubsystem::CalculateWorldPosition(const FCombatGridPosition &Position, const FVector &ArenaCenter) const
 {
-    // Grid layout:
-    // Team 0 (Player) on left, Team 1 (Enemy) on right
-    // Back row furthest from center, Front row closest
 
     float TeamDirection = (Position.TeamIndex == 0) ? -1.0f : 1.0f;
 
-    // X = Team separation (left/right from center)
-    // Row 0 (Back) = furthest from center
-    // Row 2 (Front) = closest to center
     int32 RowIndex = Position.GetRowIndex();
-    float RowOffset = (2 - RowIndex) * CombatGridConstants::CELL_SPACING; // Back is furthest
+    float RowOffset = (2 - RowIndex) * CombatGridConstants::CELL_SPACING;
     float XOffset = (CombatGridConstants::TEAM_SEPARATION / 2.0f + RowOffset) * TeamDirection;
 
-    // Y = Column offset (centered around 0)
-    // Column 0 = left, Column 1 = center, Column 2 = right
     float YOffset = (Position.Column - 1) * CombatGridConstants::CELL_SPACING;
 
-    // Z = Height offset
     float ZOffset = CombatGridConstants::CHARACTER_HEIGHT_OFFSET;
 
     return ArenaCenter + FVector(XOffset, YOffset, ZOffset);
@@ -288,7 +260,6 @@ bool UCombatGridSubsystem::PlaceActorAtGridPosition(AActor *Actor, const FVector
     FVector WorldPos = CalculateWorldPosition(Position, ArenaCenter);
     Actor->SetActorLocation(WorldPos);
 
-    // Face opponent team
     float YawRotation = (Position.TeamIndex == 0) ? 0.0f : 180.0f;
     Actor->SetActorRotation(FRotator(0.0f, YawRotation, 0.0f));
 
@@ -308,11 +279,8 @@ void UCombatGridSubsystem::PlaceAllActors(const FVector &ArenaCenter)
     }
 }
 
-// ==================== AUTO-ASSIGNMENT ====================
-
 namespace CombatGridStart
 {
-    // Centre-out: centre, then left, then right. Shared by both team assigns.
     constexpr int32 CENTRE_OUT_COLUMNS[CombatGridConstants::GRID_COLUMNS] = {1, 0, 2};
     constexpr ECombatRow FALLBACK_ROWS[] = {ECombatRow::Middle, ECombatRow::Front, ECombatRow::Back};
 }
@@ -330,18 +298,13 @@ void UCombatGridSubsystem::AutoAssignTeam(const TArray<AActor *> &TeamActors, in
                TeamActors.Num(), CombatGridConstants::MAX_TEAM_SIZE);
     }
 
-    // Centre-out: index 0 (leader, by roster convention) takes centre, later members
-    // flank. Fights start through AssignTeamWithPreferences (B-149, D-042); this is
-    // the one-row placement for callers with no preferences.
-    //
-    // Leadership is INFERRED from array index 0, not authored — the alive-filter can
-    // shift it in a wipe, in which case the survivor takes centre.
+    // D-042
     int32 Index = 0;
     for (AActor *Actor : TeamActors)
     {
         if (Index >= CombatGridConstants::GRID_COLUMNS)
         {
-            break; // Max 3 per team — the over-size case is warned above
+            break;
         }
 
         FCombatGridPosition Position(TeamIndex, PreferredRow, CombatGridStart::CENTRE_OUT_COLUMNS[Index]);
@@ -378,7 +341,6 @@ void UCombatGridSubsystem::AssignTeamWithPreferences(const TArray<AActor *> &Tea
         return false;
     };
 
-    // Pass 1: exact cells, first come first served. A repeated actor is placed once.
     TArray<int32> UnplacedIndices;
     TSet<AActor *> Seen;
     for (int32 Index = 0; Index < TeamSize; ++Index)
@@ -405,7 +367,6 @@ void UCombatGridSubsystem::AssignTeamWithPreferences(const TArray<AActor *> &Tea
         UnplacedIndices.Add(Index);
     }
 
-    // Pass 2: the preferred row (or Middle), then any free cell.
     for (const int32 Index : UnplacedIndices)
     {
         AActor *Actor = TeamActors[Index];
@@ -428,11 +389,6 @@ void UCombatGridSubsystem::AssignTeamWithPreferences(const TArray<AActor *> &Tea
     }
 }
 
-// ==================== DEBUG ====================
-
-// FAutoConsoleCommandWithWorld — NOT UFUNCTION(CallInEditor). A UGameInstanceSubsystem has no
-// Details panel, so a CallInEditor button never renders. Console commands resolve from any class.
-// "wor." prefix groups them. State is PIE-only, so the chain is null-checked.
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -474,7 +430,7 @@ namespace
                 }
             }));
 }
-#endif // !UE_BUILD_SHIPPING
+#endif
 
 void UCombatGridSubsystem::DebugLogAllPositions() const
 {
@@ -489,7 +445,6 @@ void UCombatGridSubsystem::DebugLogAllPositions() const
     }
     else
     {
-        // Team 0
         UE_LOG(LogTemp, Display, TEXT("LocalParty:"));
         for (const auto &Pair : ActorPositions)
         {
@@ -501,7 +456,6 @@ void UCombatGridSubsystem::DebugLogAllPositions() const
             }
         }
 
-        // Team 1
         UE_LOG(LogTemp, Display, TEXT("OpposingParty:"));
         for (const auto &Pair : ActorPositions)
         {
@@ -545,12 +499,10 @@ void UCombatGridSubsystem::DebugDrawGrid(const FVector &ArenaCenter, float Durat
         return;
     }
 
-    // Colors for each row
     const FColor BackColor = FColor::Blue;
     const FColor MiddleColor = FColor::Green;
     const FColor FrontColor = FColor::Red;
 
-    // Draw grid for both teams
     for (int32 TeamIdx = 0; TeamIdx < 2; TeamIdx++)
     {
         for (int32 RowIdx = 0; RowIdx < CombatGridConstants::GRID_ROWS; RowIdx++)
@@ -564,10 +516,8 @@ void UCombatGridSubsystem::DebugDrawGrid(const FVector &ArenaCenter, float Durat
                 FCombatGridPosition Pos(TeamIdx, Row, Col);
                 FVector WorldPos = CalculateWorldPosition(Pos, ArenaCenter);
 
-                // Draw sphere at position
                 DrawDebugSphere(World, WorldPos, 30.0f, 8, RowColor, false, Duration);
 
-                // Draw position label
                 FString Label = FString::Printf(TEXT("T%d %s C%d"),
                                                 TeamIdx,
                                                 *CombatRowHelpers::GetRowName(Row),
@@ -577,7 +527,6 @@ void UCombatGridSubsystem::DebugDrawGrid(const FVector &ArenaCenter, float Durat
         }
     }
 
-    // Draw center marker
     DrawDebugSphere(World, ArenaCenter, 20.0f, 8, FColor::Yellow, false, Duration);
     DrawDebugString(World, ArenaCenter + FVector(0, 0, 30), TEXT("CENTER"), nullptr, FColor::Yellow, Duration);
 
@@ -611,24 +560,19 @@ void UCombatGridSubsystem::DebugDrawActorPositions(const FVector &ArenaCenter, f
         FVector WorldPos = CalculateWorldPosition(Pos, ArenaCenter);
         FColor TeamColor = (Pos.TeamIndex == 0) ? FColor::Cyan : FColor::Orange;
 
-        // Draw actor marker
         DrawDebugSphere(World, WorldPos, 50.0f, 12, TeamColor, false, Duration);
 
-        // Draw actor name and modifiers
         FString Label = FString::Printf(TEXT("%s\nDmg:%+.0f%% Def:%+.0f%%"),
                                         *Actor->GetName(),
                                         (Pos.GetDamageModifier() - 1.0f) * 100.0f,
                                         (Pos.GetDefenseModifier() - 1.0f) * 100.0f);
         DrawDebugString(World, WorldPos + FVector(0, 0, 70), Label, nullptr, TeamColor, Duration);
 
-        // Draw line from actor's actual position to grid position
         DrawDebugLine(World, Actor->GetActorLocation(), WorldPos, TeamColor, false, Duration, 0, 2.0f);
     }
 
     UE_LOG(LogTemp, Log, TEXT("[CombatGrid] Drew %d actor positions"), ActorPositions.Num());
 }
-
-// ==================== FACING ====================
 
 void UCombatGridSubsystem::UpdateAllActorFacing(const FVector &ArenaCenter)
 {
@@ -650,7 +594,6 @@ void UCombatGridSubsystem::UpdateActorFacing(AActor *Actor, const FVector &Arena
     AActor *Target = GetFacingTarget(Actor);
     if (!Target)
     {
-        // No target - face arena center
         FVector DirectionToCenter = ArenaCenter - Actor->GetActorLocation();
         DirectionToCenter.Z = 0;
         if (!DirectionToCenter.IsNearlyZero())
@@ -660,11 +603,10 @@ void UCombatGridSubsystem::UpdateActorFacing(AActor *Actor, const FVector &Arena
         return;
     }
 
-    // Face the target
     FVector TargetPos = CalculateWorldPosition(ActorPositions[Target], ArenaCenter);
     FVector MyPos = Actor->GetActorLocation();
     FVector Direction = TargetPos - MyPos;
-    Direction.Z = 0; // Keep rotation horizontal
+    Direction.Z = 0;
 
     if (!Direction.IsNearlyZero())
     {
@@ -682,7 +624,6 @@ AActor *UCombatGridSubsystem::GetFacingTarget(AActor *Actor) const
 
     int32 EnemyTeam = (MyPos.TeamIndex == 0) ? 1 : 0;
 
-    // Priority 1: Same column, check rows Front -> Middle -> Back
     TArray<ECombatRow> RowPriority = {ECombatRow::Front, ECombatRow::Middle, ECombatRow::Back};
 
     for (ECombatRow Row : RowPriority)
@@ -695,7 +636,6 @@ AActor *UCombatGridSubsystem::GetFacingTarget(AActor *Actor) const
                 EnemyPos.Column == MyPos.Column &&
                 EnemyPos.Row == Row)
             {
-                // Check if alive (has CharacterDataComponent and is alive)
                 UCharacterDataComponent *Comp = Pair.Key->FindComponentByClass<UCharacterDataComponent>();
                 if (Comp && Comp->bIsAlive)
                 {
@@ -705,7 +645,6 @@ AActor *UCombatGridSubsystem::GetFacingTarget(AActor *Actor) const
         }
     }
 
-    // Priority 2: Find closest living enemy by grid distance
     AActor *ClosestEnemy = nullptr;
     int32 ClosestDistance = INT_MAX;
 
@@ -718,19 +657,16 @@ AActor *UCombatGridSubsystem::GetFacingTarget(AActor *Actor) const
             continue;
         }
 
-        // Check if alive
         UCharacterDataComponent *Comp = Pair.Key->FindComponentByClass<UCharacterDataComponent>();
         if (!Comp || !Comp->bIsAlive)
         {
             continue;
         }
 
-        // Calculate grid distance (column diff + row diff, with row weighted)
-        // Front row = 2, Middle = 1, Back = 0 for "closeness"
         int32 ColDist = FMath::Abs(EnemyPos.Column - MyPos.Column);
         int32 RowValue = (EnemyPos.Row == ECombatRow::Front) ? 0 : (EnemyPos.Row == ECombatRow::Middle) ? 1
                                                                                                         : 2;
-        int32 Distance = ColDist * 10 + RowValue; // Column difference weighted more
+        int32 Distance = ColDist * 10 + RowValue;
 
         if (Distance < ClosestDistance)
         {
@@ -742,8 +678,6 @@ AActor *UCombatGridSubsystem::GetFacingTarget(AActor *Actor) const
     return ClosestEnemy;
 }
 
-// ==================== POSITION MOVEMENT ====================
-
 bool UCombatGridSubsystem::MoveActorToRow(AActor *Actor, ECombatRow NewRow, const FVector &ArenaCenter)
 {
     if (!Actor)
@@ -752,40 +686,33 @@ bool UCombatGridSubsystem::MoveActorToRow(AActor *Actor, ECombatRow NewRow, cons
     }
 
     FCombatGridPosition CurrentPos;
-    // B-230b: only an actor this grid holds moves (GetActorPosition also answers from a replicated slot).
     if (!ActorPositions.Contains(Actor) || !GetActorPosition(Actor, CurrentPos))
     {
         UE_LOG(LogTemp, Warning, TEXT("[CombatGrid] MoveActorToRow: %s not on grid"), *Actor->GetName());
         return false;
     }
 
-    // Already at target row
     if (CurrentPos.Row == NewRow)
     {
         return true;
     }
 
-    // Create new position
     FCombatGridPosition NewPos = CurrentPos;
     NewPos.Row = NewRow;
 
-    // B-342 (D-134): three rows, no columns. The slot only places the character in the world, so a taken
-    // slot just means another free slot in the same row; a row holds the whole side (MAX_TEAM_SIZE).
+    // D-134
     if (IsPositionOccupied(NewPos) && !FindFreeSlotInRow(CurrentPos.TeamIndex, NewRow, NewPos))
     {
         UE_LOG(LogTemp, Warning, TEXT("[CombatGrid] MoveActorToRow: the %s row is full"), *CombatRowHelpers::GetRowName(NewRow));
         return false;
     }
 
-    // Update position in map
     ActorPositions[Actor] = NewPos;
-    PublishGridSlot(Actor, &NewPos); // B-230b
+    PublishGridSlot(Actor, &NewPos);
 
-    // Update world position
     FVector WorldPos = CalculateWorldPosition(NewPos, ArenaCenter);
     Actor->SetActorLocation(WorldPos);
 
-    // Update facing
     UpdateActorFacing(Actor, ArenaCenter);
 
     UE_LOG(LogTemp, Verbose, TEXT("[CombatGrid] %s moved to %s (Dmg: %+.0f%%, Def: %+.0f%%)"),
@@ -824,7 +751,6 @@ bool UCombatGridSubsystem::PushActorBack(AActor *Actor, const FVector &ArenaCent
         return false;
     }
 
-    // Determine new row (Front→Middle→Back)
     ECombatRow NewRow;
     switch (CurrentPos.Row)
     {
@@ -858,7 +784,6 @@ bool UCombatGridSubsystem::PullActorForward(AActor *Actor, const FVector &ArenaC
         return false;
     }
 
-    // Determine new row (Back→Middle→Front)
     ECombatRow NewRow;
     switch (CurrentPos.Row)
     {
@@ -887,33 +812,28 @@ bool UCombatGridSubsystem::SwapActorPositions(AActor *ActorA, AActor *ActorB, co
     }
 
     FCombatGridPosition PosA, PosB;
-    // B-230b: only actors this grid holds swap (GetActorPosition also answers from a replicated slot).
     if (!ActorPositions.Contains(ActorA) || !ActorPositions.Contains(ActorB) || !GetActorPosition(ActorA, PosA) || !GetActorPosition(ActorB, PosB))
     {
         UE_LOG(LogTemp, Warning, TEXT("[CombatGrid] SwapActorPositions: One or both actors not on grid"));
         return false;
     }
 
-    // Must be same team
     if (PosA.TeamIndex != PosB.TeamIndex)
     {
         UE_LOG(LogTemp, Warning, TEXT("[CombatGrid] SwapActorPositions: Cannot swap actors on different teams"));
         return false;
     }
 
-    // Swap positions in map
     ActorPositions[ActorA] = PosB;
     ActorPositions[ActorB] = PosA;
-    PublishGridSlot(ActorA, &PosB); // B-230b
+    PublishGridSlot(ActorA, &PosB);
     PublishGridSlot(ActorB, &PosA);
 
-    // Update world positions
     FVector WorldPosA = CalculateWorldPosition(PosB, ArenaCenter);
     FVector WorldPosB = CalculateWorldPosition(PosA, ArenaCenter);
     ActorA->SetActorLocation(WorldPosA);
     ActorB->SetActorLocation(WorldPosB);
 
-    // Update facing for both
     UpdateActorFacing(ActorA, ArenaCenter);
     UpdateActorFacing(ActorB, ArenaCenter);
 
@@ -925,6 +845,5 @@ bool UCombatGridSubsystem::SwapActorPositions(AActor *ActorA, AActor *ActorB, co
 
 int32 UCombatGridSubsystem::GetPositionKey(const FCombatGridPosition &Position) const
 {
-    // Unique key: TeamIndex * 100 + RowIndex * 10 + Column
     return Position.TeamIndex * 100 + Position.GetRowIndex() * 10 + Position.Column;
 }

@@ -1,5 +1,3 @@
-// BrokenDarknessManager.cpp
-// Implementation for BrokenDarkness transformation and absorption system
 
 #include "Combat/Mechanics/BrokenDarknessManager.h"
 #include "WoRLog.h"
@@ -14,11 +12,11 @@
 #include "Combat/Defense/DefenseSystem.h"
 #include "Skills/Definitions/WorldStatRequirements.h"
 #include "Character/StatConstants.h"
-#include "Combat/CombatConstants.h" // LUCK_BREAK_SKIP_MAX (strain luck-skip)
+#include "Combat/CombatConstants.h"
 #include "Skills/Definitions/ElementHelpers.h"
 #include "Skills/Effects/StatusBuildupManager.h"
-#include "Skills/Definitions/EScalingTier.h" // GetScalingFraction (Efficiency scaling)
-#include "Combat/CombatOrchestrator.h"        // wor.BrokenDarkness.Print resolves the combat's BD actor
+#include "Skills/Definitions/EScalingTier.h"
+#include "Combat/CombatOrchestrator.h"
 #include "Kismet/GameplayStatics.h"
 #include "HAL/IConsoleManager.h"
 #include "Engine/World.h"
@@ -28,9 +26,6 @@
 
 namespace BrokenDarknessConstants
 {
-	// Break System — tier-keyed, infusion-multiplied (L1 ×1.5, L2 ×2.0)
-	// Per locked design (May 2026):
-	// S=1.5%, A=1.0%, B=0.6%, C=0.3%, D=0.1%, E/F=0%.
 	constexpr float BREAK_CHANCE_S_TIER = 0.015f;
 	constexpr float BREAK_CHANCE_A_TIER = 0.010f;
 	constexpr float BREAK_CHANCE_B_TIER = 0.006f;
@@ -41,34 +36,24 @@ namespace BrokenDarknessConstants
 	constexpr float BREAK_CHANCE_L1_MULTIPLIER = 1.5f;
 	constexpr float BREAK_CHANCE_L2_MULTIPLIER = 2.0f;
 
-	// Strain constants (deficit model) are header-homed in BrokenDarknessManager.h — BOTH
-	// AddStrain and the caller (ActionExecutor) read them, so they can't be TU-local here.
-	// See namespace BrokenDarknessConstants in the header.
+	constexpr float PARRY_BASE_RATE = 0.10f;
+	constexpr float BLOCK_BASE_RATE = 0.05f;
+	constexpr float ABSORPTION_EFFICIENCY_K = 8.0f;
+	constexpr float PERFECT_ABSORPTION_MULT = 2.0f;
 
-	// Absorption — base rate (pre-Efficiency); Efficiency scales it UP via ABSORPTION_EFFICIENCY_K.
-	constexpr float PARRY_BASE_RATE = 0.10f;        // base absorption rate (parry), pre-Efficiency
-	constexpr float BLOCK_BASE_RATE = 0.05f;        // base absorption rate (block) — half of parry
-	constexpr float ABSORPTION_EFFICIENCY_K = 8.0f; // Efficiency scaling: max-stat factor 0.5 → 5× the base rate
-	constexpr float PERFECT_ABSORPTION_MULT = 2.0f; // perfect parry/block doubles absorbed energy
-
-	// Stack Multipliers
 	constexpr float STACK_0_MULT = 1.0f;
 	constexpr float STACK_1_MULT = 1.0f;
 	constexpr float STACK_2_MULT = 2.0f;
 	constexpr float STACK_3_MULT = 4.0f;
 
-	// Overload — CurrentEP may exceed MaxEP by this fraction of MaxEP before the
-	// hard cap, so the overload window scales with the BD's stat-derived pool.
 	constexpr float OVERLOAD_CAPACITY_FRACTION = 0.30f;
 
-	// Aura Range (scales with MaxEnergy points)
-	constexpr float AURA_RANGE_MIN = 2.0f; // 0 points - no coverage
-	constexpr float AURA_RANGE_MAX = 4.5f; // 21 points - full 3x3 coverage
+	constexpr float AURA_RANGE_MIN = 2.0f;
+	constexpr float AURA_RANGE_MAX = 4.5f;
 }
 
 namespace
 {
-	/** Look up base break chance for a tier. Returns 0 for E/F. */
 	float GetBaseBreakChance(EItemTier Tier)
 	{
 		switch (Tier)
@@ -84,7 +69,6 @@ namespace
 		}
 	}
 
-	/** Look up infusion-level multiplier. L0 = 1.0x, L1 = 1.5x, L2 = 2.0x. */
 	float GetInfusionMultiplier(int32 InfusionLevel)
 	{
 		switch (InfusionLevel)
@@ -105,24 +89,10 @@ void UBrokenDarknessManager::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// B-348c review: no state reset here. The fields start at their defaults on a fresh pawn, and the character's
-	// UCharacterDataComponent, created first, runs its BeginPlay first: its init cascade has already flipped a
-	// Broken Darkness member (InitializeBornBrokenDarkness) and applied the carried absorption and run strain, which a
-	// reset here would undo.
-
 	if (AActor *Owner = GetOwner())
 	{
 		if (UCharacterDataComponent *CharComp = Owner->FindComponentByClass<UCharacterDataComponent>())
 		{
-			// Overload is re-evaluated on every owner energy change. Absorption
-			// gain, cast spend, and overload drain all broadcast OnEPChanged,
-			// so this binding is the single overload trigger point.
-			//
-			// This binding STAYS here (unlike the born-BD flip below, which moved
-			// to InitializeBornBrokenDarkness): it only needs the component to
-			// exist, not any seeded state, so it is order-independent. Keeping it
-			// in BeginPlay also means an owner with null CharacterData — whose
-			// cascade never runs — still gets its overload wiring.
 			CharComp->OnEPChanged.AddDynamic(this, &UBrokenDarknessManager::HandleOwnerEnergyChanged);
 		}
 	}
@@ -140,20 +110,9 @@ void UBrokenDarknessManager::ApplyCarriedStrain(float Strain)
 
 void UBrokenDarknessManager::InitializeBornBrokenDarkness()
 {
-	// Character-created BD path: align the manager's internal flag with
-	// CharacterDataComponent::IsBrokenDarkness(). Without this, character-created
-	// BDs silently short-circuit absorption methods (OnDefenseResolved,
-	// ProcessForbiddenCast, etc.) because they all check bIsFlipped.
-	//
-	// Called from UCharacterDataComponent::BeginPlay's cascade rather than from
-	// this component's BeginPlay: the flag it reads is seeded BY that cascade, so
-	// running it here would depend on component BeginPlay order — which promotion
-	// to a native component silently changes, and which UE does not guarantee.
-	// Failure was silent and data-dependent (born-BD characters only), so it is
-	// pushed to an explicit call at the one moment the state is known good.
 	if (bIsFlipped)
 	{
-		return; // already BD (runtime transform, or this ran once already)
+		return;
 	}
 
 	AActor *Owner = GetOwner();
@@ -164,8 +123,6 @@ void UBrokenDarknessManager::InitializeBornBrokenDarkness()
 	}
 
 	bIsFlipped = true;
-	// Born-BD starts on the base Darkness pool (Model B), same as a runtime
-	// transform. Element axis only — energy is set separately by CDC init.
 	SeedBaseElement();
 	UE_LOG(LogTemp, Verbose, TEXT("[BrokenDarkness] %s: auto-flipped bIsFlipped for character-created BD"),
 		   *Owner->GetName());
@@ -175,7 +132,7 @@ FCarriedAbsorptionState UBrokenDarknessManager::SnapshotCarriedAbsorption() cons
 {
 	FCarriedAbsorptionState Carried;
 	const UCharacterDataComponent *CharComp = GetCharComp();
-	// B-348c review: any Broken Darkness character carries its pool, born or broken in a fight (Q-348b).
+	// Q-348b
 	if (!bIsFlipped || !CharComp || !CharComp->CharacterData)
 	{
 		return Carried;
@@ -205,7 +162,6 @@ void UBrokenDarknessManager::ApplyCarriedAbsorption(const FCarriedAbsorptionStat
 	ConsecutiveAbsorptions = FMath::Max(0, Carried.ConsecutiveAbsorptions);
 	if (Carried.OverloadEP > 0 && CharComp->CurrentEP >= CharComp->MaxEP)
 	{
-		// Broadcasts OnEPChanged, which re-evaluates overload (HandleOwnerEnergyChanged).
 		const int32 AbsoluteMax = CharComp->MaxEP + FMath::RoundToInt(GetOverloadCapacity());
 		CharComp->ServerGainBrokenDarknessEnergy(Carried.OverloadEP, AbsoluteMax);
 	}
@@ -224,14 +180,11 @@ void UBrokenDarknessManager::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
-// ==================== BREAK SYSTEM ====================
-
-// Superseded by AddStrain (deterministic strain); retained for rollback, no production callers.
 bool UBrokenDarknessManager::RollForBreak(EItemTier Tier, int32 InfusionLevel, const FString &TriggerReason)
 {
 	if (bIsFlipped)
 	{
-		return false; // Already transformed
+		return false;
 	}
 
 	const float BaseChance = GetBaseBreakChance(Tier);
@@ -240,7 +193,6 @@ bool UBrokenDarknessManager::RollForBreak(EItemTier Tier, int32 InfusionLevel, c
 
 	AActor *Owner = GetOwner();
 
-	// E/F tier (or any unmapped tier) — chance is 0, skip the roll entirely
 	if (Chance <= 0.0f)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("BrokenDarkness: %s skipped break check (Tier too low, Reason: %s)"),
@@ -281,12 +233,6 @@ bool UBrokenDarknessManager::RollForBreak(EItemTier Tier, int32 InfusionLevel, c
 
 float UBrokenDarknessManager::ComputeStrainForDeficit(int32 Deficit) const
 {
-	// SINGLE source of the per-cast strain math — both AddStrain (live accrual) and
-	// DebugLogStrain (wor.BrokenDarkness.ShowStrain projection) call this, so they can never drift.
-	// Returns FLAT strain points for a cast of this Deficit at the character's CURRENT stats:
-	// deficit × STRAIN_PER_DEFICIT_POINT × capped power × capped control. NO ÷MaxEP — MaxEP
-	// scales the break threshold (GetBreakThreshold), not the per-cast amount. Excludes the
-	// probabilistic luck-skip (that's the caller's concern).
 	if (Deficit <= 0)
 	{
 		return 0.0f;
@@ -298,26 +244,21 @@ float UBrokenDarknessManager::ComputeStrainForDeficit(int32 Deficit) const
 		return 0.0f;
 	}
 
-	const float SpellDamageFrac = CharComp->GetEffectiveSpellDamage() - 1.0f; // >= 0
-	const float DefenceFrac = CharComp->GetEvolutionModifiedFlatDefense();    // [0, 0.5]
+	const float SpellDamageFrac = CharComp->GetEffectiveSpellDamage() - 1.0f;
+	const float DefenceFrac = CharComp->GetEvolutionModifiedFlatDefense();
 
-	// Power amplifies, control dampens — both clamped (mirrors the durability-wear wrap).
 	const UCombatTuningData &Tuning = WoRTuning::Get();
 	const float PowerFactor = FMath::Min(1.0f + SpellDamageFrac, Tuning.StrainPowerFactorMax);
 	const float ControlFactor = FMath::Max(1.0f - DefenceFrac, Tuning.StrainControlFactorMin);
 
 	const float StrainPerCast = Deficit * Tuning.StrainPerDeficitPoint * PowerFactor * ControlFactor;
 
-	// Min-floor: a real deficit always accrues at least the UNMODULATED single-deficit-point
-	// strain (the flat translation of the old per-cent floor), so control-stacking can't grind
-	// a real deficit's strain below the raw 1-point value.
 	const float MinFloor = Tuning.StrainPerDeficitPoint;
 	return FMath::Max(StrainPerCast, MinFloor);
 }
 
 float UBrokenDarknessManager::GetBreakThreshold() const
 {
-	// Break threshold scales with the energy pool — a bigger vessel is a longer fuse.
 	const UCharacterDataComponent *CharComp = GetCharComp();
 	if (!CharComp || CharComp->MaxEP <= 0)
 	{
@@ -330,37 +271,30 @@ void UBrokenDarknessManager::AddStrain(int32 Deficit, const FString &TriggerReas
 {
 	if (bIsFlipped)
 	{
-		return; // Already transformed — mirror RollForBreak's guard.
+		return;
 	}
 
 	if (Deficit <= 0)
 	{
-		return; // Qualified cast — no requirement deficit, no strain (the deficit self-zeroes).
+		return;
 	}
 
 	AActor *Owner = GetOwner();
 
-	// CharComp is needed for the luck-skip roll below; the per-cast strain math is factored
-	// into ComputeStrainForDeficit so live accrual and the wor.BrokenDarkness.ShowStrain projection
-	// share one formula and can't drift.
 	UCharacterDataComponent *CharComp = GetCharComp();
 	if (!CharComp)
 	{
 		return;
 	}
 
-	// Break threshold scales with MaxEP. A zero/invalid pool yields a 0 threshold — guard it
-	// so we don't "break" the instant any strain lands.
 	const float BreakThreshold = GetBreakThreshold();
 	if (BreakThreshold <= 0.0f)
 	{
 		return;
 	}
 
-	const float StrainAdded = ComputeStrainForDeficit(Deficit); // flat points, caps + min-floor inside
+	const float StrainAdded = ComputeStrainForDeficit(Deficit);
 
-	// Luck wear-skip parity: the wielder can skip the whole strain event (no accrual), exactly
-	// as ProcessPostCastWear skips a durability event. Negative ("cursed") luck never skips.
 	const float SkipChance = CharComp->GetLuckModifiedChance(0.0f, CombatConstants::LUCK_BREAK_SKIP_MAX);
 	if (UBattleRandomSubsystem::FRand(this) < SkipChance)
 	{
@@ -398,7 +332,6 @@ bool UBrokenDarknessManager::DoesSpellExceedRequirements(USpellData *Spell, UCha
 		return false;
 	}
 
-	// Uses FWorldStatRequirements - if there's a deficit, character doesn't meet requirements
 	return Spell->Requirements.GetTotalDeficit(Character) > 0;
 }
 
@@ -409,7 +342,6 @@ bool UBrokenDarknessManager::DoesAbilityExceedRequirements(UAbilityData *Ability
 		return false;
 	}
 
-	// Uses FWorldStatRequirements - if there's a deficit, character doesn't meet requirements
 	return Ability->Requirements.GetTotalDeficit(Character) > 0;
 }
 
@@ -430,12 +362,9 @@ bool UBrokenDarknessManager::IsInBDForm(const AActor *Actor)
 
 namespace
 {
-	/** B-348c review: a party member's record follows a transformation or a revert at once (not only at the fight's
-	 *  end), so a revert anywhere reaches the save. Only a pawn stamped with its member id writes. */
 	void WriteBrokenDarknessRecord(const UCharacterDataComponent *CharComp, bool bBrokenDarkness)
 	{
-		// Desktop review: only a pawn stamped with its member id writes (an enemy sharing a member's asset must not), and
-		// only on the server (TODO: co-op seats' records, D-103).
+		// TODO: co-op seats' records, D-103).
 		const AActor *Owner = CharComp ? CharComp->GetOwner() : nullptr;
 		if (!Owner || !Owner->HasAuthority() || !CharComp->PartyMemberId.IsValid())
 		{
@@ -461,74 +390,53 @@ void UBrokenDarknessManager::TriggerTransformation()
 
 	bIsFlipped = true;
 
-	// Energy carries over: whatever CurrentEP the character held at the moment
-	// of transformation becomes their starting absorption buffer.
-
-	// Seed the base Darkness pool as active (Model B) and reset stacks. The seed
-	// sets CurrentAlignmentElement to Darkness, superseding the old =Generic reset.
 	SeedBaseElement();
 	CurrentAbsorptionStacks = 0;
 	ConsecutiveAbsorptions = 0;
-	AccruedStrain = 0.0f; // strain spent on the break
+	AccruedStrain = 0.0f;
 
 	AActor *Owner = GetOwner();
 
-	// Update the runtime flag on CharacterDataComponent. This zeros regular
-	// EP and is the canonical "this character is now BD" signal that
-	// IsBrokenDarkness() reads.
 	if (Owner)
 	{
 		if (UCharacterDataComponent *CharComp = Owner->FindComponentByClass<UCharacterDataComponent>())
 		{
 			CharComp->ServerSetBrokenDarkness(true);
-			WriteBrokenDarknessRecord(CharComp, true); // B-348c review: the record follows at once
+			WriteBrokenDarknessRecord(CharComp, true);
 		}
 	}
 
 	UE_LOG(LogWoRCombat, Log, TEXT("BrokenDarkness: %s has TRANSFORMED into Broken Darkness!"),
 		   Owner ? *Owner->GetName() : TEXT("Unknown"));
 
-	// Broadcast event
 	OnTransformed.Broadcast(Owner);
 
-	// VFX/Audio trigger point
 }
 
 void UBrokenDarknessManager::RevertTransformation()
 {
-	// Mirror of TriggerTransformation's double-entry guard — if not BD, nothing to revert.
 	if (!bIsFlipped)
 		return;
 
-	// 1. Flip the manager flag.
 	bIsFlipped = false;
 
-	// 2. Clear all BD runtime state.
-	//    ExitOverload() is a no-op if not overloaded; fires OnOverloadStateChanged if it was.
-	//    ResetStacks() zeros CurrentAbsorptionStacks + ConsecutiveAbsorptions.
 	ExitOverload();
 	ResetStacks();
 	CurrentAlignmentElement = ESpellElement::Generic;
 	AbsorbedElements.Empty();
-	AccruedStrain = 0.0f; // clean slate for the next BD run — prevents instant re-break
+	AccruedStrain = 0.0f;
 
-	// 3. Clear the runtime BD flag on the component + reset EP→MaxEP. The EP guard is on
-	//    bIsBrokenDarkness (CDC), which ServerSetBrokenDarkness(false) clears before resetting
-	//    EP — so the EP reset is correctly ordered inside the CDC false branch.
 	if (UCharacterDataComponent *CharComp = GetCharComp())
 	{
 		CharComp->ServerSetBrokenDarkness(false);
-		WriteBrokenDarknessRecord(CharComp, false); // B-348c review
+		WriteBrokenDarknessRecord(CharComp, false);
 	}
 
 	UE_LOG(LogWoRCombat, Log, TEXT("BrokenDarkness: %s has REVERTED to Darkness."),
 		   GetOwner() ? *GetOwner()->GetName() : TEXT("Unknown"));
 
-	// 4. Fire the reverted event (VFX/UI hook — trigger binds here, not OnTransformed).
 	OnReverted.Broadcast(GetOwner());
 }
-
-// ==================== FORBIDDEN ELEMENTS ====================
 
 bool UBrokenDarknessManager::IsForbiddenElement(ESpellElement Element)
 {
@@ -537,24 +445,14 @@ bool UBrokenDarknessManager::IsForbiddenElement(ESpellElement Element)
 
 bool UBrokenDarknessManager::CanAbsorbElement(ESpellElement Element)
 {
-	// Generic, None and Reality can't be absorbed; Darkness can (the rotation back to the innate pool,
-	// not the out-of-combat RevertTransformation).
 	return ElementTable::ForElement(Element).bBDAbsorbable;
 }
 
 float UBrokenDarknessManager::CalculateForbiddenCastDamage(float SpellBaseDamage) const
 {
-	// Spell-damage-scaled self-cost — mirrors the convention at
-	// DamageCalculator::GetAttackerDamageMultiplier (:226-249) where
-	// GetEvolutionModifiedSpellDamage is used as a direct multiplier on damage.
-	// The multiplier returns 1.0 + (ModifiedMind × points × SPELL_DAMAGE_PER_POINT),
-	// so an unleveled caster gets the flat percent and a stat-invested one scales up.
 	float SpellDamageMult = 1.0f;
 	if (const UCharacterDataComponent *CharComp = GetCharComp())
 	{
-		// Fully-layered SpellDamage (innate + equipment + stone + transient/gamble) —
-		// the unified getter, so BD's forbidden-cast self-cost inherits all four layers
-		// the spell pipeline applies, not just the innate term.
 		SpellDamageMult = CharComp->GetEffectiveSpellDamage();
 	}
 	return SpellBaseDamage * ForbiddenCastSelfDamagePercent * SpellDamageMult;
@@ -574,15 +472,9 @@ bool UBrokenDarknessManager::ProcessForbiddenCast(ESpellElement SpellElement, fl
 
 	AActor *Owner = GetOwner();
 
-	// 1) Self-DAMAGE — scales with caster's SpellDamage stat (locked design 4.2).
 	const float SelfDamage = CalculateForbiddenCastDamage(SpellBaseDamage);
 	ApplyDamageToActor(Owner, SelfDamage);
 
-	// 2) Self-BUILDUP — in the forbidden element. Base amount only; AddStatusBuildup
-	//    applies the caster's StatusMultiplier amplification AND the caster's own
-	//    Resistance reduction internally (the BD is both Source and Target here).
-	//    Routed directly to UStatusBuildupManager from here — the apply site sits
-	//    adjacent to the self-damage call, both costs side by side.
 	const float SelfBuildup = SpellBaseDamage * ForbiddenCastSelfBuildupPercent;
 	if (SelfBuildup > 0.0f)
 	{
@@ -604,35 +496,24 @@ bool UBrokenDarknessManager::ProcessForbiddenCast(ESpellElement SpellElement, fl
 		   Owner ? *Owner->GetName() : TEXT("Unknown"),
 		   SelfDamage, SelfBuildup);
 
-	// Broadcast for VFX/UI feedback (HP-side; no subscribers in source today)
 	OnOverloadDamage.Broadcast(Owner, Owner, SelfDamage);
 
 	return true;
 }
 
-// ==================== ABSORPTION ====================
-
 void UBrokenDarknessManager::GrantAbsorptionEnergy(float Amount, ESpellElement Element)
 {
-	// Public entry point for non-defense absorption sources (e.g. ItemExecutor
-	// when a crystal is used on a BD). Mirrors the defense path (OnDefenseResolved):
-	// energy + element rotation. Defense absorption reaches AddAbsorptionEnergy +
-	// RecordAbsorbedElement the same way.
 	if (!bIsFlipped)
 	{
 		return;
 	}
 
 	AddAbsorptionEnergy(Amount);
-	RecordAbsorbedElement(Element); // self-guards via CanAbsorbElement — rotates the active
-									// pool + fires OnAlignmentChanged for absorbable elements,
-									// no-ops for Reality/Generic/None (energy still granted)
+	RecordAbsorbedElement(Element);
 }
 
 void UBrokenDarknessManager::DrainAndRevertToBase(float Amount)
 {
-	// Reality cleanse: drain the (tier-scaled) energy and revert the active pool to the
-	// base Darkness pool — unmaking the stolen element. The character STAYS BD.
 	if (!bIsFlipped)
 	{
 		return;
@@ -642,13 +523,11 @@ void UBrokenDarknessManager::DrainAndRevertToBase(float Amount)
 
 	if (UCharacterDataComponent *CharComp = GetCharComp())
 	{
-		CharComp->ServerSpendEnergy(FMath::RoundToInt(Amount)); // drain, clamps at 0, fires OnEPChanged
+		CharComp->ServerSpendEnergy(FMath::RoundToInt(Amount));
 	}
 
-	SeedBaseElement(); // clear AbsorbedElements -> {Darkness}, set alignment Darkness (stays BD)
+	SeedBaseElement();
 
-	// SeedBaseElement is silent (sets CurrentAlignmentElement directly, no delegate), so the
-	// bar won't re-tint on its own — broadcast the alignment change explicitly here.
 	if (OldActive != ESpellElement::Darkness)
 	{
 		OnAlignmentChanged.Broadcast(GetOwner(), OldActive, ESpellElement::Darkness);
@@ -668,10 +547,6 @@ void UBrokenDarknessManager::AddAbsorptionEnergy(float Amount)
 		return;
 	}
 
-	// BD energy is stored on CurrentEP. Absorption may push it above MaxEP into
-	// overload — the ceiling is MaxEP + GetOverloadCapacity() (30% of MaxEP).
-	// The OnEPChanged broadcast inside ServerGainBrokenDarknessEnergy drives
-	// UpdateOverloadState via HandleOwnerEnergyChanged.
 	const int32 AbsoluteMax = CharComp->MaxEP + FMath::RoundToInt(GetOverloadCapacity());
 	CharComp->ServerGainBrokenDarknessEnergy(FMath::RoundToInt(Amount), AbsoluteMax);
 
@@ -681,35 +556,23 @@ void UBrokenDarknessManager::AddAbsorptionEnergy(float Amount)
 
 void UBrokenDarknessManager::RecordAbsorbedElement(ESpellElement Element)
 {
-	// Check if element can be absorbed
 	if (!CanAbsorbElement(Element))
 	{
 		return;
 	}
 
-	// Single active slot: the most recent absorption is always Last(). Re-absorbing
-	// a prior element moves it to the end rather than duplicating, so the array
-	// stays a distinct, recency-ordered history and Last() is the active element.
 	AbsorbedElements.Remove(Element);
 	AbsorbedElements.Add(Element);
 
-	// Process stacks and alignment
 	ProcessElementAbsorption(Element);
 }
 
 void UBrokenDarknessManager::SeedBaseElement()
 {
-	// Model B: Darkness is the base pool, active immediately on transform so the BD
-	// can use the base element without first parrying. RESET (not append) so a
-	// re-transform after a revert starts clean on Darkness. Element axis ONLY — no
-	// energy granted (CurrentEP untouched, AddAbsorptionEnergy not called) and no
-	// delegates fired; this is transform-time seeding, not an absorption event.
 	AbsorbedElements.Empty();
 	AbsorbedElements.Add(ESpellElement::Darkness);
 	CurrentAlignmentElement = ESpellElement::Darkness;
 }
-
-// ==================== OVERLOAD STATE ====================
 
 float UBrokenDarknessManager::GetOverloadEnergy() const
 {
@@ -723,8 +586,6 @@ float UBrokenDarknessManager::GetOverloadEnergy() const
 
 float UBrokenDarknessManager::GetOverloadCapacity() const
 {
-	// Derived: 30% of the stat-derived MaxEP — no stored field. The overload
-	// window scales with the BD's energy pool rather than a flat buffer.
 	const UCharacterDataComponent *CharComp = GetCharComp();
 	const int32 MaxEP = CharComp ? CharComp->MaxEP : 0;
 	return MaxEP * BrokenDarknessConstants::OVERLOAD_CAPACITY_FRACTION;
@@ -767,7 +628,6 @@ void UBrokenDarknessManager::EnterOverload()
 
 	OnOverloadStateChanged.Broadcast(Owner, true);
 
-	// VFX/Audio trigger point
 }
 
 void UBrokenDarknessManager::ExitOverload()
@@ -799,14 +659,8 @@ void UBrokenDarknessManager::ProcessOverloadTick(const TArray<AActor *> &NearbyE
 	AActor *Owner = GetOwner();
 	UCharacterDataComponent *CharComp = GetCharComp();
 
-	// Unified HP-damage path: both aura (enemies) and self-damage scale by the BD's
-	// fully-layered SpellDamage (innate + equipment + stone + transient/gamble) via the
-	// shared GetEffectiveSpellDamage getter — the SAME layered value the spell pipeline
-	// applies (minus the call-specific ActionMods/Grid/defender terms). ApplyDamageToActor
-	// stays the shared apply primitive; only the SpellDamage scalar gained the layers.
 	const float SpellDamageMult = CharComp ? CharComp->GetEffectiveSpellDamage() : 1.0f;
 
-	// 1. Aura HP damage to combatants in range — same SpellDamage scaling as self.
 	const float AuraDamage = BaseOverloadAuraDamage * SpellDamageMult;
 	for (AActor *Enemy : NearbyEnemies)
 	{
@@ -820,29 +674,12 @@ void UBrokenDarknessManager::ProcessOverloadTick(const TArray<AActor *> &NearbyE
 		}
 	}
 
-	// 2. Self HP damage — same convention.
 	const float SelfDamage = BaseOverloadSelfDamage * SpellDamageMult;
 	ApplyDamageToActor(Owner, SelfDamage);
 	OnOverloadDamage.Broadcast(Owner, Owner, SelfDamage);
 
 	UE_LOG(LogTemp, Verbose, TEXT("BrokenDarkness: Overload self-damage %.1f"), SelfDamage);
 
-	// 3. Coupled energy leak. ONE value drives both outflows — by design.
-	//   released  = BaseEnergyRelease × StatusMultiplier↑ × Efficiency↓
-	//             - StatusMultiplier raises release ("more flow")
-	//             - Efficiency lowers release ("smaller hole")
-	//             - StatusMultiplier here folds in BOTH the base-stat layer AND the
-	//               transient skill-effect buff/debuff (step 5b), so both feed the
-	//               drain — a buff burns faster, a debuff slower.
-	//   drain     = ServerSpendEnergy(released) — the BD's absorption bleeds back
-	//               toward MaxEP; the OnEPChanged broadcast re-evaluates overload
-	//               via HandleOwnerEnergyChanged, so overload auto-exits when the
-	//               pool drops to MaxEP.
-	//   self-status = AddStatusBuildup(BD, BD, released, alignment, None,
-	//                                  bSkipBaseStatAmp=true). Steps 5 (base-stat) AND
-	//                 5b (transient buff/debuff) are both skipped because `released`
-	//                 already includes both. Steps 5c (BD stack multiplier) and 6
-	//                 (target resistance) still fire on this self-status.
 	const float Released = BaseEnergyRelease * StatusMultiplierBonus * EfficiencyMult;
 
 	if (CharComp)
@@ -855,10 +692,6 @@ void UBrokenDarknessManager::ProcessOverloadTick(const TArray<AActor *> &NearbyE
 			   Released, StatusMultiplierBonus, EfficiencyMult, CharComp->CurrentEP);
 	}
 
-	// Self-status — released energy becomes status buildup in the alignment element.
-	// A flipped BD's alignment is always a real element (Darkness is seeded on transform,
-	// then rotates on absorption — never Generic in the flipped path), so no Generic guard
-	// is needed here.
 	if (Released > 0.0f)
 	{
 		if (UWorld *World = GetWorld())
@@ -867,11 +700,7 @@ void UBrokenDarknessManager::ProcessOverloadTick(const TArray<AActor *> &NearbyE
 			{
 				if (UStatusBuildupManager *SBM = WoRFight::Get<UStatusBuildupManager>(GI))
 				{
-					// bSkipBaseStatAmp=true: `Released` is ALREADY StatusMultiplier-amplified (pre-baked in
-					// ProcessOverloadTick so the energy DRAIN sees the amplified value too — "one value, two
-					// outflows"). Letting AddStatusBuildup re-apply the source amplification here would
-					// double-count it on the self-status. Do NOT remove: the pre-bake is required by the
-					// drain, so the amplification cannot be deferred to AddStatusBuildup.
+					// Do NOT remove: the pre-bake is required by the drain, so the amplification cannot be deferred to AddStatusBuildup.
 					SBM->AddStatusBuildup(Owner, Owner, Released,
 										  CurrentAlignmentElement, EPhysicalDamageType::None,
 										  /*bSkipBaseStatAmp=*/true);
@@ -903,7 +732,6 @@ UCharacterDataComponent *UBrokenDarknessManager::GetCharComp() const
 
 void UBrokenDarknessManager::HandleOwnerEnergyChanged(int32 InCurrentEP, int32 InMaxEP)
 {
-	// Overload is a Broken-Darkness mechanic — non-BD energy changes are ignored.
 	if (!bIsFlipped)
 	{
 		return;
@@ -911,8 +739,6 @@ void UBrokenDarknessManager::HandleOwnerEnergyChanged(int32 InCurrentEP, int32 I
 
 	UpdateOverloadState();
 }
-
-// ==================== ABSORPTION STACKS ====================
 
 float UBrokenDarknessManager::GetStackStatusMultiplier() const
 {
@@ -932,12 +758,10 @@ float UBrokenDarknessManager::GetStackStatusMultiplier() const
 
 float UBrokenDarknessManager::GetElementStackStatusMultiplier(ESpellElement Element) const
 {
-	// Non-transformed BD (or pre-transform Caster) → no amplification.
 	if (!bIsFlipped)
 	{
 		return 1.0f;
 	}
-	// Element gate — stacks amplify only matches against the current alignment.
 	if (Element == CurrentAlignmentElement)
 	{
 		return GetStackStatusMultiplier();
@@ -950,14 +774,10 @@ void UBrokenDarknessManager::ProcessElementAbsorption(ESpellElement Element)
 	AActor *Owner = GetOwner();
 	ESpellElement OldAlignment = CurrentAlignmentElement;
 
-	// Check if same element as current alignment. (Element here has already passed
-	// CanAbsorbElement, so it is never Generic — matching the alignment implies a real element.)
 	if (Element == CurrentAlignmentElement)
 	{
-		// Same element - increment toward next stack
 		ConsecutiveAbsorptions++;
 
-		// Stacks: Absorption 1 = Stack 0, Absorption 2 = Stack 1, etc.
 		int32 NewStacks = FMath::Min(ConsecutiveAbsorptions - 1, MaxAbsorptionStacks);
 
 		if (NewStacks != CurrentAbsorptionStacks)
@@ -973,7 +793,6 @@ void UBrokenDarknessManager::ProcessElementAbsorption(ESpellElement Element)
 	}
 	else
 	{
-		// Different element - reset stacks, change alignment
 		ResetStacks();
 
 		CurrentAlignmentElement = Element;
@@ -995,12 +814,8 @@ void UBrokenDarknessManager::ResetStacks()
 	ConsecutiveAbsorptions = 0;
 }
 
-// ==================== HYBRID SPELLS ====================
-
 bool UBrokenDarknessManager::HasAbsorbedElement(ESpellElement Element) const
 {
-	// Single active slot: only the most recent absorption is "active". Earlier
-	// entries in AbsorbedElements are historical and do not count here.
 	return AbsorbedElements.Num() > 0 && AbsorbedElements.Last() == Element;
 }
 
@@ -1009,46 +824,32 @@ bool UBrokenDarknessManager::IsElementCastable(AActor *Actor,
 											   UBrokenDarknessManager *BDManager,
 											   ESpellElement Element)
 {
-	// Generic is the polymorphic wildcard — always castable here. A Generic spell
-	// resolves to a real element at cast (ResolveSpellCastElement reads the actual
-	// source/pool), so resolution is the real gate; the element itself never blocks.
 	if (Element == ESpellElement::Generic)
 	{
 		return true;
 	}
 
-	// Cannot resolve the character — do not block.
 	if (!CharComp)
 	{
 		return true;
 	}
 
-	// Broken Darkness (Model B): the castable element is the SINGLE active pool
-	// (GetActivePool() — the most recent absorption, Darkness when seeded). Darkness
-	// is castable only when it IS the active pool: it is seeded as the base pool on
-	// transform and rotates like any other element, so there is no always-on Darkness.
-	// The equipped-crystal channel still unlocks an element regardless of the active pool.
 	if (CharComp->IsBrokenDarkness() && BDManager)
 	{
 		return Element == BDManager->GetActivePool()
 			|| ULoadoutComponent::HasEquippedSourceForElement(Actor, Element);
 	}
 
-	// Non-BD: innate-element match, an innate any-element source
-	// (Reality / BrokenDarkness), or an equipped crystal channelling the element.
 	const UCharacterData *CharData = CharComp->CharacterData;
 	if (!CharData)
 	{
 		return true;
 	}
-	// B-276: the class-gated innate element (a non-Caster's hidden InnateElement never counts).
 	const ESpellElement Innate = CharData->GetElement();
 	return Element == Innate
 		|| ElementHelpers::IsAnySpellSource(Innate)
 		|| ULoadoutComponent::HasEquippedSourceForElement(Actor, Element);
 }
-
-// ==================== DEFENSE SYSTEM INTEGRATION ====================
 
 void UBrokenDarknessManager::OnDefenseResolved(EDefenseType DefenseType,
 											   const FDefenseResult &DefenseResult, ESpellElement AttackElement, float AttackEnergyCost, bool bPerfect)
@@ -1058,47 +859,36 @@ void UBrokenDarknessManager::OnDefenseResolved(EDefenseType DefenseType,
 		return;
 	}
 
-	// D-084: a Guard absorbs at the block rate, a Perfect Guard at the parry rate (both doubled on
-	// Perfect, as before).
+	// D-084
 	DefenseType = GuardRules::IsPerfectGuard(DefenseType, bPerfect) ? EDefenseType::Parry : GuardRules::Normalize(DefenseType);
 
-	// Dodge doesn't absorb - you avoided it entirely
 	if (DefenseType == EDefenseType::Dodge)
 	{
 		UE_LOG(LogWoRCombat, Verbose, TEXT("BrokenDarkness: Dodge - nothing to absorb"));
 		return;
 	}
 
-	// Only Block and Parry absorb
 	if (DefenseType != EDefenseType::Block && DefenseType != EDefenseType::Parry)
 	{
 		return;
 	}
 
-	// Must be successful defense
 	if (!DefenseResult.bSuccess && !DefenseResult.bWasInWindow)
 	{
 		UE_LOG(LogWoRCombat, Verbose, TEXT("BrokenDarkness: Defense failed - no absorption"));
 		return;
 	}
 
-	// Reality cannot be absorbed — it UNMAKES the BD instead. Parrying/blocking a Reality
-	// attack DRAINS the would-be-gain energy and reverts the active pool to base Darkness
-	// (the cleanse), mirroring the Reality item path. Must run BEFORE the generic
-	// !CanAbsorbElement return below (CanAbsorbElement(Reality) is false, so the generic
-	// check would otherwise swallow Reality with no drain). A Generic spell resolved to
-	// Reality arrives here as AttackElement == Reality, so it is covered identically.
 	if (AttackElement == ESpellElement::Reality)
 	{
 		const float WouldBeGain = CalculateAbsorptionEnergy(DefenseType, AttackEnergyCost, bPerfect);
-		DrainAndRevertToBase(WouldBeGain); // drain that amount (clamped) + revert pool to Darkness
+		DrainAndRevertToBase(WouldBeGain);
 		UE_LOG(LogTemp, Verbose,
 			   TEXT("BrokenDarkness: Reality parry/block — drained %.1f energy + reverted to base Darkness"),
 			   WouldBeGain);
-		return; // do NOT fall through to the normal absorb
+		return;
 	}
 
-	// Check if element can be absorbed (other non-absorbable elements → nothing happens)
 	if (!CanAbsorbElement(AttackElement))
 	{
 		UE_LOG(LogWoRCombat, Verbose, TEXT("BrokenDarkness: Cannot absorb %s element"),
@@ -1106,16 +896,12 @@ void UBrokenDarknessManager::OnDefenseResolved(EDefenseType DefenseType,
 		return;
 	}
 
-	// Calculate energy gained (perfect parry/block doubles it)
 	float EnergyGained = CalculateAbsorptionEnergy(DefenseType, AttackEnergyCost, bPerfect);
 
-	// Add energy
 	AddAbsorptionEnergy(EnergyGained);
 
-	// Record element (handles stacks and alignment)
 	RecordAbsorbedElement(AttackElement);
 
-	// Broadcast
 	OnEnergyAbsorbed.Broadcast(GetOwner(), EnergyGained, AttackElement);
 
 	UE_LOG(LogTemp, Verbose, TEXT("BrokenDarkness: %s absorbed %.1f energy from %s (Stacks: %d)"),
@@ -1127,7 +913,6 @@ void UBrokenDarknessManager::OnDefenseResolved(EDefenseType DefenseType,
 
 float UBrokenDarknessManager::CalculateAbsorptionEnergy(EDefenseType DefenseType, float AttackEnergyCost, bool bPerfect) const
 {
-	// Parry here means the Perfect Guard rate (see OnDefenseResolved); a Guard press is Block.
 	DefenseType = GuardRules::IsPerfectGuard(DefenseType, bPerfect) ? EDefenseType::Parry : DefenseType;
 	float BaseRate = 0.0f;
 	switch (DefenseType)
@@ -1142,9 +927,6 @@ float UBrokenDarknessManager::CalculateAbsorptionEnergy(EDefenseType DefenseType
 		return 0.0f;
 	}
 
-	// Efficiency scales absorption UP (read INVESTMENT, not the inverted cost multiplier).
-	// GetScalingFraction(Efficiency, …) bucket-D returns max(0, 1 − EffMult): 0 (no investment) →
-	// 0.5 (max stat) → ~0.9 (gear). Rate = BaseRate × (1 + factor × K) → parry 10%→50% (×8), block 5%→25%.
 	float EfficiencyFactor = 0.0f;
 	if (AActor *Owner = GetOwner())
 	{
@@ -1156,15 +938,12 @@ float UBrokenDarknessManager::CalculateAbsorptionEnergy(EDefenseType DefenseType
 
 	const float AbsorptionRate = BaseRate * (1.0f + EfficiencyFactor * BrokenDarknessConstants::ABSORPTION_EFFICIENCY_K);
 
-	// Perfect parry/block doubles the absorbed energy (timing-based, type-agnostic — applies to both).
 	const float PerfectMult = bPerfect ? BrokenDarknessConstants::PERFECT_ABSORPTION_MULT : 1.0f;
 	return AttackEnergyCost * AbsorptionRate * PerfectMult;
 }
 
 void UBrokenDarknessManager::DebugLogAbsorption(float AttackEnergyCost) const
 {
-	// Raw Efficiency multiplier (inverted: 1.0 neutral → 0.5 max stat → ~0.10 gear) and the
-	// increasing factor it maps to via GetScalingFraction — shown so the curve is legible.
 	float EffMult = 1.0f;
 	if (const AActor *Owner = GetOwner())
 	{
@@ -1210,7 +989,6 @@ void UBrokenDarknessManager::DebugLogStrain() const
 
 	if (bIsFlipped)
 	{
-		// Strain only matters pre-break; a transformed BD doesn't accrue (AddStrain's guard).
 		return;
 	}
 
@@ -1228,8 +1006,6 @@ void UBrokenDarknessManager::DebugLogStrain() const
 	UE_LOG(LogTemp, Display, TEXT("  Deficit | strain/cast | casts-to-break"));
 	UE_LOG(LogTemp, Display, TEXT("  --------+-------------+---------------"));
 
-	// Representative deficits — same FLAT per-cast math the live AddStrain uses (shared helper),
-	// against THIS character's MaxEP-derived threshold. No drift.
 	const int32 SampleDeficits[] = {1, 3, 6, 12, 21};
 	for (const int32 Deficit : SampleDeficits)
 	{
@@ -1237,7 +1013,7 @@ void UBrokenDarknessManager::DebugLogStrain() const
 		FString CastsStr;
 		if (PerCast <= 0.0f)
 		{
-			CastsStr = TEXT("inf"); // no accrual
+			CastsStr = TEXT("inf");
 		}
 		else
 		{
@@ -1248,15 +1024,9 @@ void UBrokenDarknessManager::DebugLogStrain() const
 	}
 }
 
-// ========================================
-// CONSOLE COMMAND — absorption-curve inspection
-// ========================================
-
 #if !UE_BUILD_SHIPPING
 namespace
 {
-	/** The active combat's first BD manager (only a transformed one when bTransformedOnly), or null after a
-	 *  warning tagged with the console command's name. */
 	UBrokenDarknessManager *FindCombatBDManager(UWorld *World, const TCHAR *Command, bool bTransformedOnly, const TCHAR *NoneMessage)
 	{
 		if (!World)
@@ -1285,9 +1055,6 @@ namespace
 		return nullptr;
 	}
 
-	// Resolve the active combat's first Broken Darkness actor (transformed or not — the curve is
-	// inspectable regardless) and log its absorption breakdown across a couple of attack energy costs.
-	// No exact parry needed; run mid-PIE-combat.
 	void RunAbsorptionSnapshotCommand(UWorld *World)
 	{
 		UBrokenDarknessManager *BDManager = FindCombatBDManager(World, TEXT("wor.BrokenDarkness.Print"), /*bTransformedOnly=*/false, TEXT("no BrokenDarknessManager among combatants"));
@@ -1303,10 +1070,6 @@ namespace
 		}
 	}
 
-	// arc-2 verification: RevertTransformation has no production caller yet, so this fires it manually
-	// on the active combat's first transformed Broken Darkness actor. Confirms IsBrokenDarkness() reads
-	// false after, EP resets to MaxEP, the bar relabels, absorption/overload stop, and OnReverted fires.
-	// Retained as BD debug tooling per CLAUDE.md (every system ships debug utilities).
 	void RunBDRevertCommand(UWorld *World)
 	{
 		UBrokenDarknessManager *BDManager = FindCombatBDManager(World, TEXT("wor.BrokenDarkness.Revert"), /*bTransformedOnly=*/true, TEXT("no transformed Broken Darkness actor among combatants"));
@@ -1320,9 +1083,6 @@ namespace
 		BDManager->RevertTransformation();
 	}
 
-	// Mirrors RunAbsorptionSnapshotCommand: resolve the active combat's FIRST Broken Darkness
-	// actor and print its strain % + projected casts-to-break. The strain bar is hidden by
-	// design, so this is the only way to inspect strain. Run mid-PIE-combat.
 	void RunStrainSnapshotCommand(UWorld *World)
 	{
 		UBrokenDarknessManager *BDManager = FindCombatBDManager(World, TEXT("wor.BrokenDarkness.ShowStrain"), /*bTransformedOnly=*/false, TEXT("no BrokenDarknessManager among combatants"));
@@ -1352,7 +1112,7 @@ static FAutoConsoleCommandWithWorld GStrainSnapshotCommand(
 	TEXT("wor.BrokenDarkness.ShowStrain"),
 	TEXT("Print current BD strain % + projected casts-to-break"),
 	FConsoleCommandWithWorldDelegate::CreateStatic(&RunStrainSnapshotCommand));
-#endif // !UE_BUILD_SHIPPING
+#endif
 
 float UBrokenDarknessManager::CalculateAuraRange() const
 {
@@ -1361,7 +1121,6 @@ float UBrokenDarknessManager::CalculateAuraRange() const
 		return 0.0f;
 	}
 
-	// Get character data for MaxEnergy points
 	AActor *Owner = GetOwner();
 	if (!Owner)
 	{
@@ -1376,7 +1135,6 @@ float UBrokenDarknessManager::CalculateAuraRange() const
 
 	int32 MaxEnergyPoints = CharComp->CharacterData->GetTotalMaxEnergy();
 
-	// Linear scaling: 0 points = MIN, 21 points = MAX
 	float PointRatio = FMath::Clamp(
 		(float)MaxEnergyPoints / (float)StatConstants::MAX_SUBSTAT_POINTS_PER_PILLAR,
 		0.0f,

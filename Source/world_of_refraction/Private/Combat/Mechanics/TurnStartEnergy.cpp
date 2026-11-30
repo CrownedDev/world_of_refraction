@@ -1,4 +1,3 @@
-// TurnStartEnergy.cpp
 
 #include "Combat/Mechanics/TurnStartEnergy.h"
 #include "Character/CharacterDataComponent.h"
@@ -21,7 +20,6 @@ int32 TurnStartEnergy::Apply(AActor *Actor)
 {
 	UCharacterDataComponent *Char = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const int32 Amount = GetAmount(Actor);
-	// A holder the turn-start payouts killed gains nothing.
 	if (!Char || Amount <= 0 || !Char->bIsAlive)
 	{
 		return 0;
