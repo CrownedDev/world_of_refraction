@@ -904,7 +904,7 @@ void FBattleHUDSpec::Define()
 
 			if (UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>())
 			{
-				HeroData->SpendActions(HeroData->CurrentActions - 1); // B-645: Defend costs 1 and ends the turn only at 0
+				HeroData->SpendActions(HeroData->CurrentActions - 1);
 			}
 			MenuWidget->PressRow(DefendRow);
 			TestTrue(TEXT("the turn moved on"), Orchestrator->GetCurrentActor() == Foe);

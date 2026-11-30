@@ -1,8 +1,4 @@
-// ActionRulesSpec.cpp
-// B-645 (D-282): the action rules beyond Max and the bank (ActionPipsSpec). The Action Stone in the weapon in hand
-// gains N actions every M own turns; Second Wind gives +1 at each turn start for its turns, and a second use restarts
-// it, never stacks; an S-tier item costs 2; Flee needs a full bank; Gain Action carried on gear fires at turn start
-// (ET-15); the perfect-defence EP effects pay on Perfect Guard / Perfect Dodge / Flawless Parry only when gear has them.
+// D-282, ET-15
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,13 +20,10 @@ namespace
 {
 	constexpr int32 RULES_GEAR_DEF_ID = 645;
 	constexpr int32 RULES_GEAR_ITEM = 6450;
-	/** Authored as a share: the defence path pays Magnitude x 100 as the percent of max EP (10%). */
 	constexpr float RULES_EP_SHARE = 0.1f;
 	constexpr float RULES_ATTACK_COST = 20.0f;
 	constexpr int32 RULES_GAIN_ONE = 1;
 
-	/** Gear carrying one effect on Self: Type, fired on Trigger; bAlwaysOn (permanent) keeps it on the wearer between fires
-	 *  (an armed defence effect pays once per defence and needs none). */
 	FGatheredEffect RulesGearEffect(ESkillTrigger Trigger, ESkillEffectType Type, float Magnitude, int32 Value, int32 BundleIndex,
 									bool bAlwaysOn = false)
 	{
@@ -57,7 +50,6 @@ BEGIN_DEFINE_SPEC(FActionRulesSpec, "WoR.Combat.ActionRules", EAutomationTestFla
 	AActor *Hero = nullptr;
 	UCharacterDataComponent *HeroData = nullptr;
 
-	/** Puts a stone of Type and Tier in the stone socket of the primary weapon (in hand) or the secondary one. */
 	bool SocketStone(bool bPrimary, ECrystalType Type, EItemTier Tier)
 	{
 		UInventoryComponent *Inventory = Hero ? Hero->FindComponentByClass<UInventoryComponent>() : nullptr;
@@ -74,14 +66,12 @@ BEGIN_DEFINE_SPEC(FActionRulesSpec, "WoR.Combat.ActionRules", EAutomationTestFla
 		return true;
 	}
 
-	/** A fresh fight's full bank, all spent: the next turn-start gain is all the bank holds. */
 	void StartEmpty()
 	{
 		HeroData->ResetActionsForFight();
 		HeroData->SpendActions(HeroData->CurrentActions);
 	}
 
-	/** One turn start's stone and Second Wind gains; returns what the bank gained. */
 	int32 TurnStartGain()
 	{
 		const int32 Before = HeroData->CurrentActions;
@@ -311,4 +301,4 @@ void FActionRulesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
