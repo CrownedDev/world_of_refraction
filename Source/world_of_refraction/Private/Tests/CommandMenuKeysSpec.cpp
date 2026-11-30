@@ -1127,7 +1127,109 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("the one clicked"), Menu->GetLastAttackTarget(Hero), SecondFoe);
 
 		const FString Keys = ACombatPlayerController::GetMenuKeysString();
-		TestTrue(TEXT("the pad's target keys are listed"), Keys.Contains(TEXT("IA_Combat_MenuTargetPrevPad")) && Keys.Contains(TEXT("IA_Combat_MenuTargetNextPad")));
+		TestTrue(TEXT("the pad's row keys are listed (B-657: were the target keys)"), Keys.Contains(TEXT("IA_Combat_MenuRowUpPad")) && Keys.Contains(TEXT("IA_Combat_MenuRowDownPad")));
+	});
+
+	It("B-657 (Q-657): with the pad, X opens Skills, the D-pad moves down a row, A opens it and A confirms the target; the main menu keeps its keys", [this]()
+	{
+		if (!StartSkilledDuel(/*bTwoKinds=*/true)) // Skills lists two kinds, Abilities and Refractions
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		Menu->RefreshMenu();
+		const auto Press = [this, View](EBattleMenuNav Nav) { return ACombatPlayerController::PressMenuNav(View, Menu, Nav); };
+		const auto LitLabel = [View]()
+		{
+			const int32 Lit = View->GetLitRow();
+			return View->GetRowLabels().IsValidIndex(Lit) ? View->GetRowLabels()[Lit].ToString() : FString();
+		};
+
+		const int32 MainLit = View->GetLitRow();
+		for (const EBattleMenuNav Nav : {EBattleMenuNav::PadRowUp, EBattleMenuNav::PadRowDown, EBattleMenuNav::PadLeft, EBattleMenuNav::PadRight})
+		{
+			TestFalse(TEXT("on the main menu the D-pad is Position / Flee / End Turn / Change ring, not a move"), Press(Nav));
+		}
+		TestTrue(TEXT("the main menu's lit row stays"), Menu->IsAtMainMenu() && View->GetLitRow() == MainLit);
+
+		const FCombatMenuKey *SkillsKey = ACombatPlayerController::GetMenuKeys().FindByPredicate([](const FCombatMenuKey &Key) { return Key.Category == EPieMenuCategory::Skills; });
+		TestTrue(TEXT("X is the Skills key"), SkillsKey && SkillsKey->Gamepad == EKeys::Gamepad_FaceButton_Left);
+		TestTrue(TEXT("X opens Skills"), Menu->PressMenuKey(EPieMenuCategory::Skills) && !Menu->IsAtMainMenu());
+		TestTrue(TEXT("the kinds, lit on Abilities"), LitLabel().Contains(TEXT("Abilities")));
+		TestTrue(TEXT("D-pad Up moves"), Press(EBattleMenuNav::PadRowUp));
+		TestTrue(TEXT("up wraps to the last kind"), LitLabel().Contains(TEXT("Refractions")));
+		TestTrue(TEXT("D-pad Down moves"), Press(EBattleMenuNav::PadRowDown));
+		TestTrue(TEXT("down a row, to Abilities"), LitLabel().Contains(TEXT("Abilities")));
+		const FText KindsTitle = View->GetTitle();
+		TestTrue(TEXT("A opens the lit kind"), Press(EBattleMenuNav::PadAccept));
+		TestEqual(TEXT("its list"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills > Abilities")));
+		const FText ListTitle = View->GetTitle();
+		TestTrue(TEXT("A presses the lit skill"), Press(EBattleMenuNav::PadAccept));
+		TestTrue(TEXT("its target pick"), Menu->IsSingleTargetPickerOpen() && !View->GetTitle().EqualTo(ListTitle) && !View->GetTitle().EqualTo(KindsTitle));
+		TestTrue(TEXT("A confirms the marked target"), Press(EBattleMenuNav::PadAccept));
+		TestFalse(TEXT("and leaves the pick"), Menu->IsSingleTargetPickerOpen());
+		TestNull(TEXT("nothing marked"), Menu->GetHighlightedTarget());
+
+		const FString Keys = ACombatPlayerController::GetMenuKeysString();
+		for (const TCHAR *Name : {TEXT("IA_Combat_MenuRowUpPad"), TEXT("IA_Combat_MenuRowDownPad"), TEXT("IA_Combat_MenuRowUpStick"), TEXT("IA_Combat_MenuRowDownStick"),
+								  TEXT("IA_Combat_MenuLeftPad"), TEXT("IA_Combat_MenuRightPad"), TEXT("IA_Combat_MenuForwardPad")})
+		{
+			TestTrue(FString::Printf(TEXT("%s is bound"), Name), Keys.Contains(Name));
+		}
+	});
+
+	It("B-657 (Q-657): the pad's A is still Attack on the main menu, and the quick attack in its picker", [this]()
+	{
+		if (!StartSkilledDuel(/*bTwoKinds=*/false)) // an owned weapon, so Attack is offered
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		Menu->RefreshMenu();
+		const auto Press = [this, View](EBattleMenuNav Nav) { return ACombatPlayerController::PressMenuNav(View, Menu, Nav); };
+
+		TestTrue(TEXT("A on the main menu is Attack"), Press(EBattleMenuNav::PadAccept));
+		TestTrue(TEXT("the Attack pick"), Menu->IsSingleTargetPickerOpen());
+		TestTrue(TEXT("A again attacks the marked foe, once"), Press(EBattleMenuNav::PadAccept));
+		TestEqual(TEXT("the foe"), Menu->GetLastAttackTarget(Hero), Foe);
+	});
+
+	It("B-657 (Q-657): in the Position picker the pad's A is the Front row and the D-pad doesn't move (B-588, D-263)", [this]()
+	{
+		if (!StartSkilledDuel(/*bTwoKinds=*/false)) // an owned weapon, so Attack is offered
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		Menu->RefreshMenu();
+		const auto Press = [this, View](EBattleMenuNav Nav) { return ACombatPlayerController::PressMenuNav(View, Menu, Nav); };
+
+		TestTrue(TEXT("D-pad Up is Position"), Menu->PressMenuKey(EPieMenuCategory::MoveRow) && Menu->IsPositionPickerOpen());
+		const int32 PickerLit = View->GetLitRow();
+		TestFalse(TEXT("the D-pad doesn't move in the Position picker (A / X / Y are its rows)"), Press(EBattleMenuNav::PadRowDown));
+		TestEqual(TEXT("its lit row stays"), View->GetLitRow(), PickerLit);
+		TestTrue(TEXT("A picks the Front row"), Press(EBattleMenuNav::PadAccept));
+		FCombatGridPosition Position;
+		const UCombatGridSubsystem *Grid = TestWorld->GetSubsystem<UCombatGridSubsystem>();
+		TestTrue(TEXT("moved to the front"), Grid && Grid->GetActorPosition(Hero, Position) && Position.Row == ECombatRow::Front);
 	});
 
 	It("confirms a single target with D, the marked one (B-582c, D-270)", [this]()
