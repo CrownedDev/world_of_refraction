@@ -1,9 +1,3 @@
-// GearAttachSpec.cpp
-// UInventoryComponent's weapon and ring socket operations: attach a crystal, stone, fusion or
-// evolution, then remove it (B-026). Written against the hand-copied weapon/ring pairs first, so
-// the shared template must give the same results. Not covered: the "no authority" refusal (a
-// standalone test world always has authority) and the turn-order notify for a speed stone (no
-// combat is running).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -38,8 +32,8 @@ namespace
 	const FCrystalId GEAR_TEST_OTHER_STONE(ECrystalType::MaxHPStone, EItemTier::F_Tier);
 	constexpr int32 GEAR_TEST_STACK = 3;
 	constexpr int32 GEAR_TEST_EVO_MAX_DURABILITY = 100;
-	constexpr int32 GEAR_TEST_EVO_AFTER_REMOVAL = 90; // 10% removal wear
-	constexpr int32 GEAR_TEST_EVO_LOW_DURABILITY = 5; // under 10%, so removal breaks it
+	constexpr int32 GEAR_TEST_EVO_AFTER_REMOVAL = 90;
+	constexpr int32 GEAR_TEST_EVO_LOW_DURABILITY = 5;
 
 	FFusionId GearTestFusion(const FCrystalId &HalfA, const FCrystalId &HalfB)
 	{
@@ -60,7 +54,6 @@ UEvolutionInventoryComponent *Evolutions = nullptr;
 FGuid WeaponId;
 FGuid RingId;
 
-/** Adds an owned evolution at full durability and returns its instance id. */
 FGuid AddEvolution()
 {
 	UEvolutionItemData *Item = NewObject<UEvolutionItemData>(GetTransientPackage());
@@ -270,7 +263,7 @@ void FGearAttachSpec::Define()
 			FRuntimeAttachedItem Locked;
 			Locked.Kind = EAttachedItemKind::Evolution;
 			Locked.Evolution.Item = NewObject<UEvolutionItemData>(GetTransientPackage());
-			Inventory->Weapons[0].AttachedItem = Locked; // invalid InstanceID = built into the weapon
+			Inventory->Weapons[0].AttachedItem = Locked;
 			TestFalse(TEXT("remove refused"), Inventory->RemoveEvolutionFromWeapon(WeaponId));
 			TestTrue(TEXT("evolution kept"), Inventory->Weapons[0].AttachedItem.IsEvolution());
 		});
@@ -291,13 +284,13 @@ void FGearAttachSpec::Define()
 			const FGuid Evo = AddEvolution();
 			Recorder->Changes.Reset();
 
-			Inventory->AttachCrystalToWeapon(FGuid::NewGuid(), GEAR_TEST_GEM); // refused: unknown weapon (a ring takes stones since B-351)
+			Inventory->AttachCrystalToWeapon(FGuid::NewGuid(), GEAR_TEST_GEM);
 			Inventory->AttachCrystalToWeapon(WeaponId, GEAR_TEST_GEM);
-			Inventory->AttachCrystalToWeapon(WeaponId, GEAR_TEST_GEM); // refused: occupied
+			Inventory->AttachCrystalToWeapon(WeaponId, GEAR_TEST_GEM);
 			Inventory->RemoveCrystalFromWeapon(0);
-			Inventory->RemoveCrystalFromWeapon(0); // nothing to remove
-			Inventory->AttachFusionToRing(RingId, GearTestFusion(GEAR_TEST_STAT_STONE, GEAR_TEST_GEM)); // refused: retired (B-352)
-			Inventory->RemoveCrystalFromRing(0); // nothing to remove
+			Inventory->RemoveCrystalFromWeapon(0);
+			Inventory->AttachFusionToRing(RingId, GearTestFusion(GEAR_TEST_STAT_STONE, GEAR_TEST_GEM));
+			Inventory->RemoveCrystalFromRing(0);
 			Inventory->AttachEvolutionToWeapon(WeaponId, Evo);
 			Inventory->RemoveEvolutionFromWeapon(WeaponId);
 
@@ -318,7 +311,7 @@ void FGearAttachSpec::Define()
 			TestFalse(TEXT("bad weapon index"), Inventory->RemoveCrystalFromWeapon(1));
 			TestFalse(TEXT("bad ring index"), Inventory->RemoveCrystalFromRing(-1));
 
-			Inventory->AttachCrystalToWeapon(WeaponId, GEAR_TEST_GEM); // B-352: a gem, not a fusion (fusions are refused)
+			Inventory->AttachCrystalToWeapon(WeaponId, GEAR_TEST_GEM);
 			Inventory->AttachCrystalToRing(RingId, GEAR_TEST_GEM);
 			TestTrue(TEXT("weapon removed"), Inventory->RemoveCrystalFromWeapon(0));
 			TestTrue(TEXT("ring removed"), Inventory->RemoveCrystalFromRing(0));
@@ -329,4 +322,4 @@ void FGearAttachSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

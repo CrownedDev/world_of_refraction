@@ -1,7 +1,4 @@
-// GearRepairSpec.cpp
-// B-178 (D-093): a rest-spot repair pays by each worn item's tier (B-366e: in the currency of the place) and brings the party's
-// carried gear back to full. The run-end reset of wear is WoR.Party.CarriedState ("starts fresh
-// after the run ends").
+// D-093
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -59,7 +56,6 @@ void FGearRepairSpec::Define()
 		Member.CarriedGear.PrimaryEvolution.Tier = EItemTier::B_Tier;
 		Member.CarriedGear.PrimaryEvolution.CurrentDurability = REPAIR_TEST_EVOLUTION_WORN;
 
-		// The worn F gem, the broken C gem and the worn B evolution; the full gem is free.
 		ExpectedCost = GearRepair::GetRepairGold(EItemTier::F_Tier, REPAIR_TEST_GEM_WORN, ItemIdentity::GetMaxDurability(REPAIR_TEST_F_GEM)) +
 					   GearRepair::GetGoldForTier(EItemTier::C_Tier) +
 					   GearRepair::GetRepairGold(EItemTier::B_Tier, REPAIR_TEST_EVOLUTION_WORN, REPAIR_TEST_EVOLUTION_MAX);
@@ -86,8 +82,8 @@ void FGearRepairSpec::Define()
 			return;
 		}
 		UCurrencyComponent *Wallet = FWoRTestWorld::AddComponent<UCurrencyComponent>(World.GetWorld()->SpawnActor<AActor>());
-		Wallet->Add(ECurrencyType::Prisms, ExpectedCost + 1); // hub money (shown as Gold, D-159)
-		Wallet->Add(ECurrencyType::Gold, ExpectedCost);		  // run money (shown as Prisms)
+		Wallet->Add(ECurrencyType::Prisms, ExpectedCost + 1);  // D-159
+		Wallet->Add(ECurrencyType::Gold, ExpectedCost);
 
 		int32 Spent = 0;
 		TestTrue(TEXT("Repaired"), GearRepair::RepairParty(*Party, *Wallet, Spent));
@@ -131,7 +127,7 @@ void FGearRepairSpec::Define()
 		}
 		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), REPAIR_TEST_RUN_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
 		UCurrencyComponent *Wallet = FWoRTestWorld::AddComponent<UCurrencyComponent>(World.GetWorld()->SpawnActor<AActor>());
-		Wallet->Add(ECurrencyType::Prisms, ExpectedCost); // hub money can't pay in a run
+		Wallet->Add(ECurrencyType::Prisms, ExpectedCost);
 
 		int32 Spent = 0;
 		TestFalse(TEXT("Not repaired with hub money"), GearRepair::RepairParty(*Party, *Wallet, Spent));

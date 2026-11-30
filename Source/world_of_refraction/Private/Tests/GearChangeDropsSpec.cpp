@@ -1,6 +1,4 @@
-// GearChangeDropsSpec.cpp
-// B-171 (D-081 = A): a change to an owned weapon's socket goes through, and every loadout holding
-// that weapon drops the parts it broke at once, with a message naming them.
+// D-081
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,7 +31,6 @@ BEGIN_DEFINE_SPEC(FGearChangeDropsSpec, "WoR.Loadout.GearChangeDrops",
 	USpellData *FireBolt = nullptr;
 	FGuid SwordId;
 
-	/** Both loadouts hold the owned sword with Fire Bolt assigned to it. */
 	void AssignFireBoltInBothLoadouts()
 	{
 		for (FCombatLoadout &Preset : Inventory->SavedLoadouts)
@@ -46,7 +43,6 @@ BEGIN_DEFINE_SPEC(FGearChangeDropsSpec, "WoR.Loadout.GearChangeDrops",
 	{
 		return Inventory->SavedLoadouts[LoadoutIndex].PrimaryWeapon.AssignedSpells.Contains(FireBolt);
 	}
-	/** B-098: these cases prove the old weapon-spell path, kept until the sweep (wor.Loadout.WeaponSpells 1). */
 	TUniquePtr<WeaponSpellRules::FScopedWeaponSpells> OldWeaponSpells;
 END_DEFINE_SPEC(FGearChangeDropsSpec)
 
@@ -73,7 +69,6 @@ void FGearChangeDropsSpec::Define()
 		UWeaponData *Sword = NewObject<UWeaponData>(GetTransientPackage());
 		TestTrue(TEXT("Sword owned"), Inventory->AddWeapon(Sword));
 		SwordId = Inventory->Weapons.Num() > 0 ? Inventory->Weapons[0].PersistentID : FGuid();
-		// Two: a gem taken off is not returned, and one case puts a Fire gem back on.
 		TestTrue(TEXT("Fire gems owned"), Inventory->AddCrystal(GEAR_DROPS_FIRE_GEM, GEAR_DROPS_FIRE_GEMS));
 		TestTrue(TEXT("Water gem owned"), Inventory->AddCrystal(GEAR_DROPS_WATER_GEM));
 
@@ -172,4 +167,4 @@ void FGearChangeDropsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
