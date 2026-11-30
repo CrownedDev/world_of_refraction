@@ -1,8 +1,3 @@
-// DerivedStatsSpec.cpp
-// GAS stage 3 (B-042s): crit chance and Efficiency derive on GAS from other attributes. Crit chance =
-// (CRIT_CHANCE_BASE + Luck x CRIT_CHANCE_LUCK_BONUS) x its buff layer; Efficiency = 1 - EfficiencyReduction,
-// a composed stat. The current values equal UDamageCalculator::GetCriticalChance and
-// UCharacterDataComponent::GetEffectiveEfficiencyMultiplier.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,11 +23,8 @@ namespace
 	constexpr int32 DERIVED_TURNS = 3;
 	constexpr float DERIVED_BUFF_PERCENT = 50.0f;
 	constexpr float DERIVED_DEBUFF_PERCENT = 30.0f;
-	/** Points that put Luck and Efficiency well inside their ranges. */
 	constexpr int32 DERIVED_STAT_POINTS = 10;
-	/** A Luck value written straight onto the attribute, past what the getter gives. */
 	constexpr float DERIVED_DIRECT_LUCK = 0.8f;
-	/** Past Luck's gear ceiling (2.0) and the reduction's (0.9), so only the clamp decides. */
 	constexpr float DERIVED_PAST_CEILING_LUCK = 2.5f;
 	constexpr float DERIVED_PAST_CEILING_REDUCTION = 1.5f;
 	constexpr float DERIVED_TOLERANCE = 1.0e-4f;
@@ -86,7 +78,7 @@ void FDerivedStatsSpec::Define()
 		if (!TestNotNull(TEXT("ASC"), ASC) || !TestNotNull(TEXT("Sync"), Sync) || !TestNotNull(TEXT("Character data"), Char) ||
 			!TestNotNull(TEXT("Damage calculator"), Calc))
 		{
-			ASC = nullptr; // each case returns early
+			ASC = nullptr;
 		}
 	});
 
@@ -181,4 +173,4 @@ void FDerivedStatsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
