@@ -2,7 +2,9 @@
 
 #include "UI/Menus/LoadingScreenModel.h"
 
+#include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
 #include "HAL/IConsoleManager.h"
 #include "Memory/MemoryJournalSubsystem.h"
 #include "WoRLog.h"
