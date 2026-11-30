@@ -28,9 +28,7 @@ class WORLD_OF_REFRACTION_API UBattleConfigComponent : public UActorComponent
 public:
 	UBattleConfigComponent();
 
-	/** Grid cell this combatant occupies. Note FCombatGridPosition carries its own
-	 *  TeamIndex — SetGridPosition stamps this component's TeamIndex into it so the
-	 *  two cannot disagree. Assign via SetGridPosition, not directly. */
+	/** Grid cell this combatant occupies. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Battle")
 	FCombatGridPosition GridPosition;
 

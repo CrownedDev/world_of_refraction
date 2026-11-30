@@ -34,8 +34,8 @@ const TCHAR *WoRPlayerBuild::BUILT_NAME = TEXT("WoRPlayer");
 
 namespace
 {
-	const TCHAR *const RECRUIT_NAME_PART = TEXT("_Recruit_"); // GetBuiltName's recruit part
-	constexpr int32 GUEST_NAME_MAX_LETTERS = 32; // a guest's player name in its object name: the guest's word, so capped
+	const TCHAR *const RECRUIT_NAME_PART = TEXT("_Recruit_");
+	constexpr int32 GUEST_NAME_MAX_LETTERS = 32;
 }
 
 UCharacterData *WoRPlayerBuild::BuildFrom(const FPlayerPicks &Picks, const UCharacterData *Template,
@@ -49,17 +49,16 @@ UCharacterData *WoRPlayerBuild::BuildFrom(const FPlayerPicks &Picks, const UChar
 	UPackage *Package = GetTransientPackage();
 	if (UObject *Older = StaticFindObjectFast(UCharacterData::StaticClass(), Package, ObjectName))
 	{
-		// The older build (the last game's player) gives up the name; whatever still holds it keeps a working object.
 		const FName Away = MakeUniqueObjectName(Package, UCharacterData::StaticClass(), *(ObjectName.ToString() + TEXT("_Old")));
 		Older->Rename(*Away.ToString(), Package, REN_DontCreateRedirectors | REN_NonTransactional);
 	}
 	UCharacterData *Built = DuplicateObject<UCharacterData>(Template, Package, ObjectName);
-	Built->Name = WoRNewGame::GetCharacterName(Picks).ToString(); // D-228: named by what it is
+	Built->Name = WoRNewGame::GetCharacterName(Picks).ToString();  // D-228
 	Built->CharacterClass = Picks.Class;
 	const bool bCaster = Picks.Class == ECharacterClass::Caster;
 	Built->InnateElement = bCaster ? Picks.Element : (Numbers ? Numbers->Element : Template->InnateElement);
 	Built->bBrokenDarknessInnate = bCaster && Picks.bBrokenDarkness && Picks.Element == ESpellElement::Darkness;
-	Built->ActionSpeed = FMath::Max(0, ActionSpeed); // the class table's 0 is the normal speed (no points)
+	Built->ActionSpeed = FMath::Max(0, ActionSpeed);
 	if (Numbers)
 	{
 		Built->WorldMindLevel = Numbers->WorldMindLevel;
@@ -76,8 +75,6 @@ UCharacterData *WoRPlayerBuild::BuildFrom(const FPlayerPicks &Picks, const UChar
 
 UCharacterData *WoRPlayerBuild::Build(const FPlayerPicks &Picks, const UGameInstance *GameInstance)
 {
-	// B-557: a recruit's name stands for its fixed row, so one already built (the hub's, before a load) is the same one.
-	// B-561: so does a guest's (its picks are its name), so a guest that leaves and comes back keeps its pool key.
 	if (UCharacterData *Recruit = (Picks.bRecruit || Picks.bGuest) && Picks.IsSet() ? FindObjectFast<UCharacterData>(GetTransientPackage(), GetBuiltName(Picks)) : nullptr)
 	{
 		return Recruit;
@@ -96,7 +93,6 @@ UCharacterData *WoRPlayerBuild::Build(const FPlayerPicks &Picks, const UGameInst
 	const bool bNumbers = Table && Table->FindNumbers(Picks.Class, Picks.Element, Picks.bBrokenDarkness, Numbers, ActionSpeed);
 	UE_CLOG(!bNumbers, LogWoR, Warning, TEXT("[PlayerBuild] No class table row for %s: the player asset's numbers stay"),
 			*UEnum::GetValueAsString(Picks.Class));
-	// B-556 (stage 4): the player's own inventory from the picks and the table (no table: the shared asset's).
 	UInventoryData *Inventory = Table ? MakeInventory(Picks, *Table, bNumbers ? &Numbers : nullptr) : Template->Inventory;
 	UCharacterData *Built = BuildFrom(Picks, Template, bNumbers ? &Numbers : nullptr, bNumbers ? ActionSpeed : Template->ActionSpeed,
 									  Inventory, GetBuiltName(Picks));
@@ -108,13 +104,9 @@ UInventoryData *WoRPlayerBuild::MakeInventory(const FPlayerPicks &Picks, const U
 {
 	UPackage *Package = GetTransientPackage();
 	UInventoryData *Inventory = NewObject<UInventoryData>(Package, MakeUniqueObjectName(Package, UInventoryData::StaticClass(), TEXT("WoRPlayerInventory")));
-	// Minted once, on the first draw or trial (UPoolSubsystem::SeedStartingGear); the crystals banked once (BankStartingItems).
 	Inventory->StartingGear = Table.MakePickedGear(Picks, /*Base=*/nullptr);
 	Inventory->CrystalStock = UClassDefaultLoadoutData::GetPickedCrystals(Picks);
-	// D-245: the class's starting skills are the new character's own from the first moment in the hub (known, not put
-	// in a slot: D-224, Q9). A run still starts its list from the kit's (UTrialRunSubsystem, BeginKitRunSkills).
-	// The player's own character only (Q-245): a guest's skills are its own save's and are handed back when it leaves
-	// (B-564), and a hub recruit keeps its fixed row.
+	// D-245, D-224, Q-245
 	if (const FClassDefaultLoadout *ClassKit = Picks.bGuest || Picks.bRecruit ? nullptr : Table.Defaults.Find(Picks.Class))
 	{
 		for (USkillDataBase *Skill : ClassKit->StartingSkills)
@@ -129,7 +121,6 @@ UInventoryData *WoRPlayerBuild::MakeInventory(const FPlayerPicks &Picks, const U
 			}
 		}
 	}
-	// The innate list and pools a pawn's first draw reads: the inventory's active authored loadout.
 	FSavedLoadout Loadout;
 	Loadout.LoadoutName = TEXT("Innate");
 	for (USpellData *Spell : Numbers ? Numbers->InnateSpells : TArray<TObjectPtr<USpellData>>())
@@ -154,8 +145,7 @@ FName WoRPlayerBuild::GetBuiltName(const FPlayerPicks &Picks)
 {
 	if (Picks.bGuest)
 	{
-		// shortcut: two guests with the same player name, class and element share a name (and gear), and a guest that
-		// comes back with other weapons or crystals keeps its first build; key it on an online id when that matters.
+		// shortcut: two guests with the same player name, class and element share a name (and gear), and a guest that comes back with other weapons or crystals keeps its first build; key it on an online id when that matters.
 		FString Name;
 		for (const TCHAR Letter : (Picks.GuestKey.IsEmpty() ? Picks.Name : Picks.GuestKey).Left(GUEST_NAME_MAX_LETTERS))
 		{
@@ -227,7 +217,7 @@ FText WoRPlayerBuild::MakeCardName(const UCharacterData &Character, bool bPlayer
 
 namespace
 {
-	/** D-229: the player claiming this character in World (null: nobody yet), and whether it is World's viewer's own. */
+	// D-229
 	const AWoRPlayerState *FindClaimingPlayer(const UCharacterData *Character, const FGuid &MemberId, const UWorld *World, bool &bOutViewersOwn)
 	{
 		const AGameStateBase *GameState = World ? World->GetGameState() : nullptr;
@@ -241,7 +231,6 @@ namespace
 			}
 		}
 		const APlayerController *Viewer = World ? World->GetFirstPlayerController() : nullptr;
-		// Unclaimed: the viewer's own only when alone (solo); with other players it may be theirs, so neutral until a claim arrives.
 		const bool bAlone = !GameState || GameState->PlayerArray.Num() <= 1;
 		bOutViewersOwn = Owner ? Viewer && Viewer->PlayerState == Owner : bAlone;
 		return Owner;
@@ -308,7 +297,7 @@ FText WoRPlayerBuild::GetMemberListName(const FPartyMember &Member, TConstArrayV
 		bool bOtherOwn = false;
 		return IsPlayerCharacter(Other.CharacterData) && FindClaimingPlayer(Other.CharacterData, Other.MemberId, World, bOtherOwn) == Owner;
 	});
-	// D-241: one player's two characters read alike by name alone; their identity lines tell them apart.
+	// D-241
 	return SameOwner > 1 ? FText::Format(LOCTEXT("NameAndIdentity", "{0}\n{1}"), Name, GetDetailLine(Member.CharacterData, Member.MemberId, World)) : Name;
 }
 

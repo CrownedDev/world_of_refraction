@@ -92,7 +92,6 @@ FOutfitSet FOutfitSet::FromSaved(const TArray<FSoftObjectPath> &Saved)
 		{
 			continue;
 		}
-		// A piece already in memory (a transient one in a spec) resolves; one on disk loads.
 		UObject *Resolved = Saved[Index].ResolveObject();
 		const UOutfitPieceData *Piece = Cast<UOutfitPieceData>(Resolved ? Resolved : Saved[Index].TryLoad());
 		if (Piece && static_cast<int32>(Piece->Slot) == Index)

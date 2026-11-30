@@ -15,7 +15,6 @@
 
 namespace
 {
-	/** The piece's one material slot. */
 	constexpr int32 OUTFIT_MATERIAL_INDEX = 0;
 
 	UCharacterFormSubsystem *OutfitForms(UWorld *World)
@@ -24,7 +23,6 @@ namespace
 		return GI ? GI->GetSubsystem<UCharacterFormSubsystem>() : nullptr;
 	}
 
-	/** Placeholder (Backlog rule 4) until the CommonUI wardrobe: wear a piece by asset path. */
 	FAutoConsoleCommandWithWorldAndArgs GWearOutfitCmd(
 		TEXT("wor.Outfit.Wear"),
 		TEXT("PLACEHOLDER: wor.Outfit.Wear <outfit piece asset path> - wear it in its slot (hub or rest spot only, B-279c)."),
@@ -37,7 +35,6 @@ namespace
 				UE_LOG(LogWoR, Warning, TEXT("[Outfit] usage: wor.Outfit.Wear <outfit piece asset path> (piece not found)"));
 				return;
 			}
-			// Outside the log call: UE_LOG compiles out with NO_LOGGING.
 			const bool bWorn = Forms->TryWearOutfitPiece(Piece);
 			UE_LOG(LogWoR, Log, TEXT("[Outfit] wear %s: %s"), *Piece->GetName(), bWorn ? TEXT("worn") : TEXT("refused (in a fight, or away from the hub / a rest spot)"));
 		}));
@@ -119,7 +116,6 @@ int32 UOutfitComponent::ApplyOutfit(const FOutfitSet &Outfit, USkeletalMeshCompo
 		{
 			SlotMesh->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		}
-		// Leader Pose needs the piece skinned to the body's skeleton; warn so a wrong mesh is found in PIE.
 		const USkeletalMesh *BodyMesh = Body->GetSkeletalMeshAsset();
 		if (BodyMesh && PieceMesh->GetSkeleton() != BodyMesh->GetSkeleton())
 		{
