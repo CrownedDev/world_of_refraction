@@ -1,4 +1,3 @@
-// WeaponPower.cpp
 
 #include "Equipment/Weapons/WeaponPower.h"
 #include "Combat/Damage/TierPowerConstants.h"
@@ -9,7 +8,6 @@
 
 namespace
 {
-	/** The scaling factor with no pillar bonus (B-326: an unmet requirement). */
 	constexpr float NO_PILLAR_SCALING = 1.0f;
 
 	int32 LevelOf(const FWorldPillarLevels &Levels, EWorldPillar Pillar)
@@ -28,7 +26,6 @@ namespace WoRWeaponPower
 {
 	float GetPillarCurve(int32 Level)
 	{
-		// Past the cap the ladder is indexed, so the C++ curve (which clamps to 1) answers.
 		return WoRTuning::GetLadderValue(ECombatLadder::PillarCurve, Level, CombatBaseline::CodePillarCurve(Level));
 	}
 
@@ -68,7 +65,7 @@ namespace WoRWeaponPower
 		{
 			return 0.0f;
 		}
-		// B-326 (D-119): an unmet requirement also drops the weapon's pillar scaling.
+		// D-119
 		const float Scaling = WeaponRequirement::IsUnmetFactor(RequirementFactor) ? NO_PILLAR_SCALING
 																				   : GetScalingFactor(Weapon.StatScaling, Levels);
 		return GetScaledPower(Weapon, InstanceTier) * Scaling * RequirementFactor;
