@@ -130,6 +130,7 @@ namespace LoadoutV2Build
 		const FWeaponLoadoutEntry FirstWeapon = Loadout.PrimaryWeapon;
 		const FRingLoadoutEntry FirstAdapter = Loadout.PrimaryRing;
 		const bool bAdapterFirst = Loadout.PrimarySlotType == EPrimarySlotType::Ring; // never a Resonator's (CL-05)
+		const bool bEvolutionFirst = Loadout.PrimarySlotType == EPrimarySlotType::Evolution; // B-665: a Refractor's swap
 		const bool bWeaponMoves = Class == ECharacterClass::Generic && bWeaponFirst && FirstWeapon.IsValid();
 		const bool bAdapterMoves = Class == ECharacterClass::Generic && bAdapterFirst && FirstAdapter.IsValid();
 		Loadout.EditSlots(Class, [&](FCombatLoadout &Edited)
@@ -142,6 +143,11 @@ namespace LoadoutV2Build
 			if (bAdapterFirst)
 			{
 				Edited.PrimaryRing.Clear(); // only the piece in the place: an entry the old writers kept hidden stays
+			}
+			if (bEvolutionFirst)
+			{
+				Edited.PrimaryEvolution = FEvolutionAttachment();
+				Edited.PrimaryEvolutionInstance = FGuid(); // no stale reference: the evolution is free to wear again
 			}
 			Edited.PrimarySlotType = EPrimarySlotType::None;
 			if (bWeaponMoves)
@@ -820,7 +826,7 @@ FLoadoutV2Compare WoRLoadoutV2::BuildCompare(const FWeaponInventoryEntry &Equipp
 	FLoadoutV2Compare Compare;
 	Compare.EquippedPower = Equipped.Weapon ? Equipped.Weapon->Power : 0;
 	Compare.SelectedPower = Selected.Weapon ? Selected.Weapon->Power : 0;
-	Compare.CellsChange = 0; // D-206: a weapon itself is free; the sockets stay with the entry
+	Compare.CellsChange = 0; // D-287: one class's weapons cost the same; the sockets stay with the entry
 	// B-518 (D-224): no built-ins to gain or lose (BuiltInsGained / BuiltInsLost are OBSOLETE, deleted in stage 6).
 	return Compare;
 }

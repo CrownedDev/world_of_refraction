@@ -169,13 +169,16 @@ namespace LoadoutClassTable
 	// B-665 (D-287, Crown: "lore accurate"): every class has 5 cells; the gear costs by class, an evolution 2, gems 0.
 	/** Refractor: one item (a weapon, an adapter or an evolution) beside its innate pool; either gear costs 2, so its
 	 *  one piece costs at most 4 (evolved) and the fifth cell stays unused. */
-	constexpr FLoadoutClassLimits REFRACTOR{LoadoutConstants::LOADOUT_TOTAL_BUDGET, 1, 1, 1, 2, 2};
+	constexpr FLoadoutClassLimits REFRACTOR{LoadoutConstants::LOADOUT_TOTAL_BUDGET, 1, 1, 1, LoadoutConstants::REFRACTOR_GEAR_COST,
+											 LoadoutConstants::REFRACTOR_GEAR_COST};
 	/** Generic: three items at most, two weapons (1 each) and one adapter (2): the full set costs 4, so it can't also
 	 *  carry an evolution (2). */
-	constexpr FLoadoutClassLimits GENERIC{LoadoutConstants::LOADOUT_TOTAL_BUDGET, LoadoutConstants::MAX_GENERIC_LOADOUT_ITEMS, 2, 1, 1, 2};
+	constexpr FLoadoutClassLimits GENERIC{LoadoutConstants::LOADOUT_TOTAL_BUDGET, LoadoutConstants::MAX_GENERIC_LOADOUT_ITEMS, 2, 1,
+										   LoadoutConstants::GENERIC_WEAPON_COST, LoadoutConstants::GENERIC_ADAPTER_COST};
 	/** Resonator: one weapon (2) and adapters (1 each, at most MAX_RESONATOR_ADAPTERS): a weapon and three adapters fill
 	 *  the 5 (CL-10). */
-	constexpr FLoadoutClassLimits RESONATOR{LoadoutConstants::LOADOUT_TOTAL_BUDGET, NO_LIMIT, 1, LoadoutConstants::MAX_RESONATOR_ADAPTERS, 2, 1};
+	constexpr FLoadoutClassLimits RESONATOR{LoadoutConstants::LOADOUT_TOTAL_BUDGET, NO_LIMIT, 1, LoadoutConstants::MAX_RESONATOR_ADAPTERS,
+											 LoadoutConstants::RESONATOR_WEAPON_COST, LoadoutConstants::RESONATOR_ADAPTER_COST};
 
 	inline FLoadoutClassLimits Get(ECharacterClass Class)
 	{

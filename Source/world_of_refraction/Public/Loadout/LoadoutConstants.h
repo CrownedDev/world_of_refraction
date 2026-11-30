@@ -42,6 +42,11 @@ namespace LoadoutConstants
     // (FLoadoutClassLimits::WeaponCost / AdapterCost: a Generic's weapon 1 and adapter 2, a Resonator's weapon 2 and
     // adapter 1, a Refractor's either 2); an evolution 2, in a socket or on its own; a crystal, fusion or stone 0.
     // FLoadoutRules::SlotCost is the one reader.
+    constexpr int32 GENERIC_WEAPON_COST = 1;
+    constexpr int32 GENERIC_ADAPTER_COST = 2;
+    constexpr int32 RESONATOR_WEAPON_COST = 2;
+    constexpr int32 RESONATOR_ADAPTER_COST = 1;
+    constexpr int32 REFRACTOR_GEAR_COST = 2;
     constexpr int32 LOADOUT_CRYSTAL_COST = 0;
     constexpr int32 LOADOUT_STONE_COST = 0;
     constexpr int32 LOADOUT_EVOLUTION_COST = 2;
