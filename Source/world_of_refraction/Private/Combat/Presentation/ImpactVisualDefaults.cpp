@@ -89,7 +89,7 @@ const UInfusionLookData *UImpactVisualDefaults::GetDefaultInfusionLook(ESpellEle
 	// shortcut: loads on first use, which may hitch once; preload with the fight's assets if it shows.
 	if (bRaw)
 	{
-		return DefaultRawInfusionLook.IsNull() ? nullptr : DefaultRawInfusionLook.LoadSynchronous(); // B-654: never an element's
+		return DefaultRawInfusionLook.IsNull() ? nullptr : DefaultRawInfusionLook.LoadSynchronous();
 	}
 	if (bIce && Element == ESpellElement::Water && !DefaultIceInfusionLook.IsNull())
 	{

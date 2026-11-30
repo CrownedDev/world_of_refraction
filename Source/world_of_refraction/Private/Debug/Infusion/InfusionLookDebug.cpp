@@ -36,7 +36,7 @@ namespace
 			return false;
 		}
 		const FSoftObjectPath Path(Look);
-		if (Defaults->DefaultIceInfusionLook.ToSoftObjectPath() == Path || Defaults->DefaultRawInfusionLook.ToSoftObjectPath() == Path) // B-654: Raw's too
+		if (Defaults->DefaultIceInfusionLook.ToSoftObjectPath() == Path || Defaults->DefaultRawInfusionLook.ToSoftObjectPath() == Path)
 		{
 			return true;
 		}
