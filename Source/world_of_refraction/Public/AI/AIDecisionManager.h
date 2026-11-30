@@ -1,5 +1,3 @@
-// AIDecisionManager.h
-// AI decision making for combat turns
 
 #pragma once
 

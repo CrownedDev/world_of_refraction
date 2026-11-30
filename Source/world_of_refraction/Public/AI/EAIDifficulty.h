@@ -1,5 +1,3 @@
-// EAIDifficulty.h
-// AI difficulty levels for combat
 
 #pragma once
 
