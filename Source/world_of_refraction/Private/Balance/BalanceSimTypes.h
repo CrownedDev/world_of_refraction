@@ -1,7 +1,3 @@
-// BalanceSimTypes.h
-// B-292 (docs/Design/BalanceSimulator.md §1, §4): the balance simulator's data. An archetype is one combatant built in
-// code; a matchup puts a party against enemies at a rank, AI difficulty and zone tier; a fight record is what one
-// seeded fight produced. Plain structs: nothing here is saved or shown to the player.
 
 #pragma once
 

@@ -1,5 +1,3 @@
-// BalanceSimRunner.cpp
-// B-292: see BalanceSimRunner.h.
 
 #include "Balance/BalanceSimRunner.h"
 

@@ -1,8 +1,3 @@
-// BalanceSimRunner.h
-// B-292 (docs/Design/BalanceSimulator.md §1): runs seeded all-AI fights headless in one reused test world. Each fight
-// spawns its combatants from archetypes, seeds the battle stream (wor.Battle.Seed), applies the trial difficulty x zone
-// strength (as BattleGameMode does) and the rank HP stand-in, then ticks to the end or the tick cap (Stalled).
-// The B-291 seams (instant impacts, no AI think delay) and quiet logging are on between Begin and End.
 
 #pragma once
 
