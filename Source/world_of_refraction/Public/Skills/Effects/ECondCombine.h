@@ -1,5 +1,3 @@
-// ECondCombine.h
-// How a skill condition combines with the previous entry in its group (AND / OR).
 
 #pragma once
 
