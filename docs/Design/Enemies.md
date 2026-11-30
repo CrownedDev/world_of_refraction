@@ -15,7 +15,7 @@ Companion to `RunStructure.md`. Values marked *tune* are placeholders: named con
 | **Bosses** | The trial lord's mirror, or the gate variation's figure (a younger self, someone related) | End of the trial |
 
 **V:**
-- 7 ft, 160 kg; black suit; a faceless head and hands with a **galaxy pattern** on a violet body base; a gold tie with a star; dark smoke wisps rising off the body.
+- 7 ft, 160 kg; black suit; a faceless head and hands with a **galaxy pattern** on a violet body base (no gold tie or star: Crown, 2026-11-30); dark smoke wisps rising off the body.
 - Built on **Manny and Quinn** (UE5's mannequins): their skeleton, rig and animations, with V's look on top.
 - **One body for all mobs**, so variety comes from **gear and class** (the same inventory and loadout system as players) and **element tinting**, not new models.
 
