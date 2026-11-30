@@ -93,5 +93,8 @@ enum class EItemEffectType : uint8
     // Appended (B-577, D-252). The Healing Stone: a Healing Boost on a living target (the healing it receives is
     // raised for some turns), no HP on use. Not a heal, so the AI's low-HP heal does not pick it. Runtime-derived
     // only (never serialized), so the append needs no CoreRedirect.
-    HealingBoost UMETA(DisplayName = "Healing Boost (Healing Stone)")
+    HealingBoost UMETA(DisplayName = "Healing Boost (Healing Stone)"),
+    // Appended (B-645, D-282). The Action Stone's combat use: +1 action at the start of each of the user's next turns
+    // (CrystalEffectTable::GetSecondWindTurns). Runtime-derived only (never serialized), so the append needs no CoreRedirect.
+    SecondWind UMETA(DisplayName = "Second Wind (Action Stone)")
 };

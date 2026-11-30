@@ -84,6 +84,10 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 		ExecuteHealthPotionEffect(User, Target, Id, Result); // B-579: the Health Potion
 		break;
 
+	case EItemEffectType::SecondWind:
+		ExecuteSecondWindEffect(User, Id, Result); // B-645: the Action Stone, always on its user
+		break;
+
 	case EItemEffectType::EnergyRestore:
 		ExecuteEnergyRestoreEffect(User, Target, Id, Result);
 		break;
@@ -373,6 +377,21 @@ void UItemExecutor::ExecuteHealingStoneEffect(AActor *User, AActor *Target, FCry
 
 	UE_LOG(LogWoRLoadout, Verbose, TEXT("[ItemExecutor] Healing Stone: %s receives %.0f%% more healing for %d turns"),
 		   *Target->GetName(), BoostPercent, Duration);
+}
+
+void UItemExecutor::ExecuteSecondWindEffect(AActor *User, FCrystalId Id, FItemUseResult &OutResult)
+{
+	UCharacterDataComponent *UserComp = User ? User->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+	if (!UserComp)
+	{
+		OutResult.ErrorMessage = TEXT("User has no character data");
+		return;
+	}
+	UserComp->StartSecondWind(CrystalEffectTable::GetSecondWindTurns(Id.Tier));
+	OutResult.BuffsApplied++;
+	OutResult.bSuccess = true;
+	UE_LOG(LogWoRLoadout, Verbose, TEXT("[ItemExecutor] Second Wind: %s gains %d action(s) at each of the next %d turn starts"),
+		   *User->GetName(), CrystalEffectTable::SECOND_WIND_ACTIONS, CrystalEffectTable::GetSecondWindTurns(Id.Tier));
 }
 
 void UItemExecutor::ExecuteHealthPotionEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
