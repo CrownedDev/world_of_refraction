@@ -1,4 +1,3 @@
-// CombatCameraDebug.cpp
 
 #include "Debug/Combat/CombatCameraDebug.h"
 #include "Combat/Camera/CombatCameraDirector.h"
@@ -46,11 +45,11 @@ namespace
 				USaveSubsystem *Save = GameInstance ? GameInstance->GetSubsystem<USaveSubsystem>() : nullptr;
 				if (UCombatCameraDirector *Director = UCombatCameraDebug::FindDirector(World))
 				{
-					Director->SetTurnViewStyle(NewStyle); // saves it too
+					Director->SetTurnViewStyle(NewStyle);
 				}
 				else if (Save)
 				{
-					Save->SetTurnViewStyle(NewStyle); // B-398: outside a fight; the next fight starts with it
+					Save->SetTurnViewStyle(NewStyle);
 				}
 				else
 				{
@@ -82,9 +81,6 @@ namespace
 
 namespace
 {
-	/** wor.Camera.<Name> <int>: parses the value, applies it to the director, then prints the state.
-	 *  Name must be a literal. Only ever initialise a global with the result: it relies on C++17
-	 *  guaranteed elision, and a copied temporary would unregister the command when destroyed. */
 	FAutoConsoleCommandWithWorldAndArgs MakeCameraSettingCmd(const TCHAR *Name, const TCHAR *Help, TFunction<void(UCombatCameraDirector &, int32)> Apply)
 	{
 		return FAutoConsoleCommandWithWorldAndArgs(Name, Help, FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
@@ -178,8 +174,6 @@ namespace
 
 namespace
 {
-	/** B-403: the sample fight wor.Camera.ShotPreview frames: caster at the origin, a target ahead on +X (melee
-	 *  distance) and a second one beside it for the spread. */
 	const FVector SHOT_PREVIEW_TARGET(800.0f, 0.0f, 0.0f);
 	const FVector SHOT_PREVIEW_SECOND_TARGET(800.0f, 300.0f, 0.0f);
 
@@ -190,7 +184,6 @@ namespace
 							   Shot.BlendSeconds, Shot.FieldOfView, Shot.ShakeScale, Shot.MotionBlur);
 	}
 
-	/** B-403: every code-built shot for the sample fight with default tuning, one line each. */
 	FString GetCameraShotPreviewString()
 	{
 		FCameraShotContext Melee;
@@ -243,7 +236,7 @@ namespace
 			[]()
 			{
 				TArray<FString> Lines;
-				for (int32 Style = 0; Style <= static_cast<int32>(ESkillCameraStyle::Support); ++Style) // B-600i: Support is the last
+				for (int32 Style = 0; Style <= static_cast<int32>(ESkillCameraStyle::Support); ++Style)
 				{
 					Lines.Add(UCombatCameraDebug::GetCameraStyleShotOrderString(static_cast<ESkillCameraStyle>(Style)));
 				}
@@ -324,19 +317,19 @@ FString UCombatCameraDebug::GetCameraStateString(const UCombatCameraDirector *Di
 						   *UEnum::GetValueAsString(Director->GetCurrentMode()),
 						   *GetNameSafe(Director->GetViewedActor()),
 						   *UEnum::GetValueAsString(Director->GetTurnViewStyle()),
-						   *Director->GetTurnLayoutString(), // B-398
-						   *Director->GetTargetViewString(), // B-400
+						   *Director->GetTurnLayoutString(),
+						   *Director->GetTargetViewString(),
 						   Director->IsCameraMovementOff() ? TEXT("off") : TEXT("on"),
 						   *UEnum::GetValueAsString(Director->SkillCinematics),
 						   Director->bEnemySkillCinematics ? TEXT("on") : TEXT("off"),
 						   Director->bSkipCinematicAfterHit ? TEXT("on") : TEXT("off"),
 						   Director->GetPlayingSequence() ? *Director->GetPlayingSequence()->GetName() : TEXT("none"),
-						   *Director->GetShotString(), // B-371
-						   *Director->GetHandoverString(), // B-404
+						   *Director->GetShotString(),
+						   *Director->GetHandoverString(),
 						   Director->GetCameraCount(),
-						   *Director->GetCinematicWindowString(), // B-370
-						   *Director->GetBossFramingString(), // B-405
-						   *Director->GetBossCinematicString()); // B-406
+						   *Director->GetCinematicWindowString(),
+						   *Director->GetBossFramingString(),
+						   *Director->GetBossCinematicString());
 }
 
 UCombatCameraDirector *UCombatCameraDebug::FindDirector(const UObject *WorldContextObject)
