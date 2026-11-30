@@ -1,6 +1,3 @@
-// DamageCalculatorSpec.cpp
-// UDamageCalculator::CalculateDamage on bare combatants (no loadout, no grid slot,
-// no effects): Pattern-P stat cap, defense reduction + clamp, crit damage.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,9 +12,7 @@
 namespace
 {
 	constexpr int32 TEST_BASE_DAMAGE = 100;
-	/** Below max investment — the stat formula stays under its cap. */
 	constexpr int32 PARTIAL_STAT_POINTS = 50;
-	/** Far past max investment — the raw stat formula overshoots its cap. */
 	constexpr int32 OVERCAP_STAT_POINTS = 500;
 	constexpr float ALWAYS_CRIT = 1.0f;
 	constexpr float NEVER_CRIT = 0.0f;
@@ -33,12 +28,11 @@ BEGIN_DEFINE_SPEC(FDamageCalculatorSpec, "WoR.Damage",
 	UCharacterData *AttackerData = nullptr;
 	UCharacterData *DefenderData = nullptr;
 
-	/** Spawn after the stat points are set — the component seeds from the asset at BeginPlay. */
 	FDamageCalculationResult Calculate(const FDamageCalculationInput &Input)
 	{
 		if (!Calculator)
 		{
-			return FDamageCalculationResult(); // setup failure already recorded in BeforeEach
+			return FDamageCalculationResult();
 		}
 		AActor *Attacker = TestWorld->SpawnCombatant(AttackerData);
 		AActor *Defender = TestWorld->SpawnCombatant(DefenderData);
@@ -145,8 +139,6 @@ void FDamageCalculatorSpec::Define()
 			DefenderData->Defense = OVERCAP_STAT_POINTS;
 			AActor *Attacker = TestWorld->SpawnCombatant(AttackerData);
 			AActor *Defender = TestWorld->SpawnCombatant(DefenderData);
-			// The buff multiplies the capped 0.5 stat past the ceiling, so 1 damage lands well
-			// under 0.5 — it would round to 0 without the MIN_DAMAGE clamp.
 			EffectManager->ApplyEffect(Defender, FActiveSkillEffect::CreateBuff(
 				TEXT("Defense Up"), TEST_DEFENSE_BUFF_EFFECT_ID, ESkillEffectType::DefenseBuff, DOUBLING_BUFF_PERCENT, DEFENSE_BUFF_TURNS));
 			FDamageCalculationInput Input = MakeInput(EActionType::Ability);
@@ -205,4 +197,4 @@ void FDamageCalculatorSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,6 +1,4 @@
-// CustomLoadoutsSpec.cpp
-// B-311 (D-111): the player's own loadouts are kept per character (up to 5) through the pool and the save; the
-// character asset's lore loadouts are rebuilt each spawn and never kept or deleted.
+// D-111
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,7 +29,6 @@ BEGIN_DEFINE_SPEC(FCustomLoadoutsSpec, "WoR.Loadout.CustomLoadouts", EAutomation
 	UWeaponData *Sword = nullptr;
 	UCharacterData *Member = nullptr;
 
-	/** Spawns the member as a level does: its lore loadout holding the sword, then the shared draw. */
 	UInventoryComponent *SpawnMember()
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Member);
@@ -124,7 +121,7 @@ void FCustomLoadoutsSpec::Define()
 		LoadoutOf(Inventory)->DuplicateLoadout(0, CUSTOM_LOADOUT_NAME);
 		const FGuid SwordID = Inventory->SavedLoadouts[1].PrimaryWeapon.WeaponEntry.PersistentID;
 		TestTrue(TEXT("The sword is an owned piece"), SwordID.IsValid());
-		Inventory->GetOwner()->Destroy(); // EndPlay hands the custom loadout to the pool
+		Inventory->GetOwner()->Destroy();
 
 		const TArray<FSavedLoadout> *Kept = Pool->GetCustomLoadouts(Key());
 		if (!TestTrue(TEXT("The pool keeps one"), Kept && Kept->Num() == 1)) return;
@@ -143,7 +140,7 @@ void FCustomLoadoutsSpec::Define()
 		UInventoryComponent *Inventory = SpawnMember();
 		if (!TestNotNull(TEXT("Inventory"), Inventory)) return;
 		LoadoutOf(Inventory)->DuplicateLoadout(0, CUSTOM_LOADOUT_NAME);
-		LoadoutOf(Inventory)->InitializeFromCharacterData(Member, Inventory); // Member has no Inventory asset
+		LoadoutOf(Inventory)->InitializeFromCharacterData(Member, Inventory);
 		if (!TestEqual(TEXT("Seed + custom"), Inventory->SavedLoadouts.Num(), 2)) return;
 		TestTrue(TEXT("The seed is not kept"), Inventory->SavedLoadouts[0].bLore);
 		TestEqual(TEXT("The custom one stays"), Inventory->SavedLoadouts[1].LoadoutName, CUSTOM_LOADOUT_NAME);
@@ -177,4 +174,4 @@ void FCustomLoadoutsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
