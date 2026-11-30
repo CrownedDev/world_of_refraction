@@ -12,6 +12,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Infusion/ElementColors.h"
 #include "Inventory/InventoryConstants.h"
+#include "Merchant/MerchantData.h"
 #include "Party/Party.h"
 #include "Player/WoRHubController.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
@@ -50,8 +51,16 @@ namespace VendorScreenStyle
 	// 20 marks must fit the row's words column (the left column less the icon, tier, count and "+": about 320).
 	constexpr float PipSize = 12.0f;
 	constexpr float PipGap = 4.0f;
-	/** The Spiritualist has the most services (D-193). */
-	constexpr int32 MaxServiceTabs = 6;
+	/** B-656b: the service row has room for the vendor with the most tabs (the Spiritualist's 7 since Release). */
+	int32 GetMaxServiceTabs()
+	{
+		int32 Most = 0;
+		for (const EMerchantType Vendor : TEnumRange<EMerchantType>())
+		{
+			Most = FMath::Max(Most, WoRVendorScreen::GetTabs(Vendor).Num());
+		}
+		return Most;
+	}
 	/** Between two money chips on the top line. */
 	const TCHAR *const ChipGap = TEXT("        ");
 	// B-616b: the v2 tile grid, in the loadout grid's look.
@@ -138,7 +147,7 @@ void UVendorScreenWidget::BuildTree()
 	// The service tabs, then the character tabs.
 	UHorizontalBox *ServiceRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToRow(ServiceRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyTabPrev", "{TabPrev}")), FMargin(0.0f, 0.0f, SectionGap, 0.0f));
-	for (int32 Index = 0; Index < MaxServiceTabs; ++Index)
+	for (int32 Index = 0, Count = GetMaxServiceTabs(); Index < Count; ++Index)
 	{
 		UTextBlock *Label = nullptr;
 		ServiceTabs.Add(MakeTab(WidgetTree, Label));

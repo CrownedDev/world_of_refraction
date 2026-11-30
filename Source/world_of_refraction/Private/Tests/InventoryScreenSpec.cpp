@@ -561,8 +561,14 @@ void FInventoryScreenSpec::Define()
 		TestFalse(TEXT("Release refused with no money"), WoRVendorScreen::RunService(World(), Payer, KeyOf(SCREEN_MEMBER), EVendorScreenTab::Release, Page.Rows[0]).IsEmpty());
 		TestTrue(TEXT("... the bond stays"), Pool->IsEvolutionBonded(EvolutionID));
 
-		Wallet->Add(Currency, WoRVendorScreen::EVOLUTION_RELEASE_PRICE);
+		TestTrue(TEXT("B-656b: an S release costs more than an F one (by tier)"),
+				 WoRVendorScreen::GetReleasePrice(EItemTier::S_Tier) > WoRVendorScreen::GetReleasePrice(EItemTier::F_Tier));
+		Wallet->Add(Currency, WoRVendorScreen::GetReleasePrice(Owned->Entries[0].Tier) - 1);
 		Page = WoRVendorScreen::BuildReleasePage(World(), Payer);
+		TestFalse(TEXT("B-656b: one short of its tier's price, still greyed"), Page.Rows[0].Refusal.IsEmpty());
+		Wallet->Add(Currency, 1);
+		Page = WoRVendorScreen::BuildReleasePage(World(), Payer);
+		TestTrue(TEXT("B-656b: its tier's price pays"), Page.Rows[0].Refusal.IsEmpty());
 		const FText Done = WoRVendorScreen::RunService(World(), Payer, KeyOf(SCREEN_MEMBER), EVendorScreenTab::Release, Page.Rows[0]);
 		TestTrue(FString::Printf(TEXT("released (%s)"), *Done.ToString()), Done.IsEmpty());
 		TestFalse(TEXT("no bond"), Pool->IsEvolutionBonded(EvolutionID));
