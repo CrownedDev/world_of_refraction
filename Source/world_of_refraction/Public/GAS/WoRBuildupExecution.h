@@ -24,17 +24,13 @@ class AActor;
 class UAbilitySystemComponent;
 class UStatusBuildupManager;
 
-/** What a buildup execution needs besides attributes: UStatusBuildupManager's gathered inputs. */
 struct FWoRBuildupRequest
 {
 	FBuildupMathInputs Inputs;
 	ESpellElement Element = ESpellElement::None;
 	EPhysicalDamageType PhysicalType = EPhysicalDamageType::None;
-	/** B-273b: what the hit deals when it isn't the pair's own type (Ice); None keeps FromPair's. */
 	EWoRDamageType DealtTypeOverride = EWoRDamageType::None;
-	/** The hit has a source: only then is the spec's source StatusMultiplier read. */
 	bool bHasSource = false;
-	/** The caller baked the source StatusMultiplier into Amount (bSkipBaseStatAmp): keep 1. */
 	bool bSkipBaseStatAmp = false;
 
 	FWoRHitKind GetHitKind() const { return FWoRHitKind::FromPair(Element, PhysicalType, DealtTypeOverride); }
@@ -49,20 +45,16 @@ public:
 	virtual void Execute_Implementation(const FGameplayEffectCustomExecutionParameters &ExecutionParams,
 										FGameplayEffectCustomExecutionOutput &OutExecutionOutput) const override;
 
-	/** Request's inputs with the attribute-backed fields read from Source and Target. A side whose
-	 *  attributes aren't synced (UWoRAttributeSyncComponent::ReadSyncedAttribute) keeps the gathered value. */
 	static FBuildupMathInputs ReadAttributes(const FWoRBuildupRequest &Request, const UAbilitySystemComponent *Source,
 											 const UAbilitySystemComponent *Target);
 
-	/** The request for one hit, gathered as AddStatusBuildup does (immunities not checked). */
 	static FWoRBuildupRequest MakeRequest(const UStatusBuildupManager &Buildup, AActor *Source, AActor *Target, float Amount,
 										  const FWoRHitKind &Hit, bool bSkipBaseStatAmp = false);
 
-	// OBSOLETE (B-273b): the pair form; forwards as FWoRHitKind::FromPair. Remove after Crown's PIE.
+	// OBSOLETE (B-273b): the pair form; forwards as FWoRHitKind::FromPair.
 	static FWoRBuildupRequest MakeRequest(const UStatusBuildupManager &Buildup, AActor *Source, AActor *Target, float Amount,
 										  ESpellElement Element, EPhysicalDamageType PhysicalType, bool bSkipBaseStatAmp = false);
 
-	/** Build the buildup spec on Source with Request in its context. */
 	static FGameplayEffectSpecHandle MakeBuildupSpec(UAbilitySystemComponent &Source, const FWoRBuildupRequest &Request);
 
 	static FString GetRequestString(const FWoRBuildupRequest &Request);

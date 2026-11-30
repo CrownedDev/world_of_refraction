@@ -23,10 +23,8 @@ struct FGameplayEventData;
 
 namespace WoRCombatEvents
 {
-	/** Sends Event to Target's ability system component. False when Target has none. */
 	WORLD_OF_REFRACTION_API bool Send(AActor *Target, const FGameplayTag &Event, AActor *Instigator = nullptr,
 									  float Magnitude = 0.0f);
 
-	/** "Event.Combat.Hit to X from Y (magnitude 12.00)". */
 	WORLD_OF_REFRACTION_API FString GetEventDebugString(const FGameplayEventData &Payload);
 }
