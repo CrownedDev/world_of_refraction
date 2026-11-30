@@ -187,7 +187,10 @@ EEffectApplicationResult USkillEffectManager::ApplyEffect(AActor *Target, FActiv
 	// B-170d (ActionPips.md §3.4, Q-170g): a timed Gain / Lose Action waits on the holder for its turn start (Duration
 	// N = the Nth from now) and lands in the turn-start order's step 2; never a lasting effect. One "now" (Duration 0)
 	// takes the instant lane below. Value = actions (author Value, not Magnitude).
-	if (SkillEffectClassification::IsActionChange(Effect.EffectType) && !Effect.IsInstant())
+	// B-645 (D-282): a triggered one (gear's "Gain Action at turn start", permanent) is stored like any trigger and
+	// gains on each fire (ApplyEffectLogic).
+	if (SkillEffectClassification::IsActionChange(Effect.EffectType) && !Effect.IsInstant() &&
+		Effect.ProcessTiming != ESkillEffectTiming::OnTrigger)
 	{
 		UCharacterDataComponent *Holder = GetCharacterDataComponent(Target);
 		const int32 Amount = FMath::RoundToInt(Effect.EffectValue);
@@ -401,7 +404,9 @@ EEffectApplicationResult USkillEffectManager::ApplyEffect(AActor *Target, FActiv
 	// below this line.
 	FActiveSkillEffect Fired = Effect;
 	const auto FindStored = [this, Target, &Fired]() { return FindEffectByIdentity(Target, Fired.EffectID, Fired.SourceKey); };
-	if (!Fired.bDelayFirstExecution && Fired.ProcessTiming != ESkillEffectTiming::Immediate)
+	// B-645 (D-282): a triggered action change (gear's "Gain Action at turn start") gains on its trigger only, not when worn.
+	const bool bWaitsForTrigger = Fired.ProcessTiming == ESkillEffectTiming::OnTrigger && SkillEffectClassification::IsActionChange(Fired.EffectType);
+	if (!Fired.bDelayFirstExecution && Fired.ProcessTiming != ESkillEffectTiming::Immediate && !bWaitsForTrigger)
 	{
 		ApplyEffectLogic(Target, Fired);
 		if (FActiveSkillEffect *Stored = FindStored())
@@ -1377,7 +1382,10 @@ void USkillEffectManager::ProcessTriggerEffects(AActor *Actor, ESkillTrigger Tri
 	TArray<FActiveSkillEffect> ToFire;
 	for (FActiveSkillEffect &Effect : *Effects)
 	{
-		if (Effect.ProcessTiming != ESkillEffectTiming::OnTrigger || Effect.TriggerCondition != Trigger)
+		// B-645: an authored effect (gear, skills) names its trigger in Conditions, not the legacy TriggerCondition.
+		const bool bOnThisTrigger = Effect.TriggerCondition == Trigger ||
+									Effect.Conditions.ContainsByPredicate([Trigger](const FSkillCondition &C) { return C.Trigger == Trigger; });
+		if (Effect.ProcessTiming != ESkillEffectTiming::OnTrigger || !bOnThisTrigger)
 		{
 			continue;
 		}
