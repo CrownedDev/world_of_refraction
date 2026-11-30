@@ -26,7 +26,6 @@ enum class EVendorService : uint8
 
 namespace WoRVendorServices
 {
-	/** One thing a vendor can take: a weapon or adapter (GearID), an owned evolution (EvolutionID), or a pouch stack. */
 	struct WORLD_OF_REFRACTION_API FVendorRow
 	{
 		FGuid GearID;
@@ -40,28 +39,22 @@ namespace WoRVendorServices
 		bool IsEvolution() const { return EvolutionID.IsValid(); }
 	};
 
-	/** A trial run is under way (its gear layer is open or the run is active): dismantling is refused then (D-193). */
+	// D-193
 	WORLD_OF_REFRACTION_API bool IsInRun(const UWorld *World);
 
-	/** D-193: whether Vendor does Service at all. */
+	// D-193
 	WORLD_OF_REFRACTION_API bool Offers(EMerchantType Vendor, EVendorService Service);
 
-	/** What Vendor takes from Member for Service: gear and pouch stacks, or (the Spiritualist's Dismantle) evolutions. */
 	WORLD_OF_REFRACTION_API TArray<FVendorRow> GatherRows(UWorld *World, EMerchantType Vendor, EVendorService Service, FName Member);
 
-	/** Why Service can't run on Row, for the player; empty when it can. */
 	WORLD_OF_REFRACTION_API FText GetRefusal(UWorld *World, EMerchantType Vendor, EVendorService Service, FName Member, const FVendorRow &Row);
 
-	/** What one of Row gives: "100 Gold", "30 Gear Essence". */
 	WORLD_OF_REFRACTION_API FText GetPayText(UWorld *World, EVendorService Service, const FVendorRow &Row);
 
-	/** What the player confirms before Service runs (the pay, that a dismantle can't be undone, D-016's warning for a
-	 *  worn piece). */
+	// D-016
 	WORLD_OF_REFRACTION_API FText GetConfirmText(UWorld *World, EVendorService Service, FName Member, const FVendorRow &Row);
 
-	/** Runs Service on Row (Count for stacks, clamped to the row's). Empty on success; else the reason, for the player. */
 	WORLD_OF_REFRACTION_API FText Run(UWorld *World, EMerchantType Vendor, EVendorService Service, FName Member, const FVendorRow &Row, int32 Count);
 
-	/** Debug: Vendor's services and, for each, Member's rows with what they give or why they are refused. */
 	WORLD_OF_REFRACTION_API FString GetRowsString(UWorld *World, EMerchantType Vendor, FName Member);
 }

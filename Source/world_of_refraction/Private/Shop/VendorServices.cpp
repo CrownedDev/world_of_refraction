@@ -37,7 +37,7 @@ namespace VendorServicesBuild
 		return GI ? GI->GetSubsystem<UEconomyService>() : nullptr;
 	}
 
-	/** D-193: the Spiritualist's Dismantle is for evolutions; the Blacksmith's for gear and crystals. */
+	// D-193
 	bool TakesEvolutions(EMerchantType Vendor, EVendorService Service)
 	{
 		return Service == EVendorService::Dismantle && Vendor == EMerchantType::Spiritualist;
@@ -63,7 +63,7 @@ bool WoRVendorServices::Offers(EMerchantType Vendor, EVendorService Service)
 	{
 	case EMerchantType::Blacksmith:
 	case EMerchantType::Spiritualist:
-		return true; // Sell and Dismantle
+		return true;
 	case EMerchantType::Jeweler:
 		return Service == EVendorService::Sell;
 	default:
@@ -102,7 +102,6 @@ TArray<WoRVendorServices::FVendorRow> WoRVendorServices::GatherRows(UWorld *Worl
 		}
 		return Rows;
 	}
-	// The member's own gear and pouch stacks, as the inventory lists them (the chest's rows aren't a vendor's).
 	for (const WoRInventoryVerbs::FInventoryRow &Owned : WoRInventoryVerbs::GatherRows(World, Member))
 	{
 		if (Owned.bInChest)
@@ -137,15 +136,15 @@ FText WoRVendorServices::GetRefusal(UWorld *World, EMerchantType Vendor, EVendor
 	{
 		return FText::Format(LOCTEXT("NotOffered", "The {0} doesn't do that"), WoRGameNames::GetMerchantTypeName(Vendor));
 	}
-	if (Pool->IsHubGear(Row.GearID) || Pool->IsHubGear(Row.EvolutionID)) // B-509 (D-221)
+	if (Pool->IsHubGear(Row.GearID) || Pool->IsHubGear(Row.EvolutionID))  // D-221
 	{
 		return LOCTEXT("HubGear", "Gear kept from a run is just for the hub; it can't be sold or dismantled");
 	}
-	if (Pool->IsClassDefault(Row.GearID) || Pool->IsClassDefault(Row.EvolutionID)) // B-511 (D-221)
+	if (Pool->IsClassDefault(Row.GearID) || Pool->IsClassDefault(Row.EvolutionID))  // D-221
 	{
 		return LOCTEXT("ClassDefault", "Starting gear can't be sold or dismantled");
 	}
-	if (CrystalTypeHelpers::IsPotionType(Row.Item.Type)) // B-579 (Q-579): bought with Prisms only, so it gives nothing back
+	if (CrystalTypeHelpers::IsPotionType(Row.Item.Type))  // Q-579
 	{
 		return LOCTEXT("PotionStays", "A potion can't be sold or dismantled");
 	}
@@ -156,7 +155,7 @@ FText WoRVendorServices::GetRefusal(UWorld *World, EMerchantType Vendor, EVendor
 	}
 	if (Service == EVendorService::Dismantle && IsInRun(World))
 	{
-		return LOCTEXT("DismantleInHub", "Dismantling is done in the hub, not during a run"); // D-193
+		return LOCTEXT("DismantleInHub", "Dismantling is done in the hub, not during a run");  // D-193
 	}
 	if (Row.IsEvolution() != VendorServicesBuild::TakesEvolutions(Vendor, Service))
 	{
@@ -164,7 +163,6 @@ FText WoRVendorServices::GetRefusal(UWorld *World, EMerchantType Vendor, EVendor
 	}
 	if (Row.IsEvolution() && Inventory->IsEvolutionInUse(Row.EvolutionID))
 	{
-		// A loadout's primary, or attached to a weapon, an adapter or worn apparel: it would be torn out unasked.
 		return LOCTEXT("EvolutionInUse", "It's in use (a loadout's primary, or attached to gear). Take it off first");
 	}
 	if (Row.IsGear())
@@ -189,7 +187,7 @@ FText WoRVendorServices::GetPayText(UWorld *World, EVendorService Service, const
 	}
 	if (Row.IsEvolution())
 	{
-		// Elemental essence, or Gear for an evolution with no element (ER-30): the amount is the same either way.
+		// ER-30
 		return FText::Format(LOCTEXT("EvolutionYield", "{0} essence"), FText::AsNumber(EconomyYield::GetLevelingEssenceYieldForTier(Row.Tier)));
 	}
 	return Row.IsGear() ? VendorServicesBuild::AmountOf(EconomyYield::GetLevelingEssenceYieldForTier(Row.Tier), ECurrencyType::GearEssence)
@@ -206,7 +204,7 @@ FText WoRVendorServices::GetConfirmText(UWorld *World, EVendorService Service, F
 	{
 		return Ask;
 	}
-	// What sits in the piece goes with it, and (D-016) a worn piece leaves its loadouts: both are said first.
+	// D-016
 	const UPoolSubsystem *Pool = VendorServicesBuild::PoolOf(World);
 	const FWeaponInventoryEntry *Weapon = Pool ? Pool->FindWeaponInPool(Row.GearID) : nullptr;
 	const FRingInventoryEntry *Adapter = Pool && !Weapon ? Pool->FindRingInPool(Row.GearID) : nullptr;
@@ -256,7 +254,6 @@ FText WoRVendorServices::Run(UWorld *World, EMerchantType Vendor, EVendorService
 	{
 		bDone = Economy->DismantleCrystal(Owner, Row.Item, Moving);
 	}
-	// A refusal the checks above don't foresee (in a fight, an evolution in use) is logged by the economy with its reason.
 	return bDone ? FText::GetEmpty()
 				 : FText::Format(LOCTEXT("ServiceFailed", "Couldn't {0} {1}."), WoRGameNames::GetVendorServiceName(Service), Row.Label);
 }

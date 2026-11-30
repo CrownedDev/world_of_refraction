@@ -29,9 +29,7 @@ class WORLD_OF_REFRACTION_API UMerchantShopSubsystem : public UGameInstanceSubsy
     GENERATED_BODY()
 
 public:
-    /** Open the shop window for Merchant, instigated by Instigator (the pawn standing in
-     *  the merchant's trigger). Closes any already-open shop first. Ignored (with a log)
-     *  when Merchant/Instigator is null or Instigator has no PlayerController. */
+    /** Open the shop window for Merchant, instigated by Instigator (the pawn standing in the merchant's trigger). */
     UFUNCTION(BlueprintCallable, Category = "Shop")
     void OpenForMerchant(UMerchantData *Merchant, APawn *Instigator);
 
@@ -45,11 +43,8 @@ public:
     UFUNCTION(BlueprintPure, Category = "Shop")
     bool IsOpen() const { return bModalActive; }
 
-    /** True if Widget is the open shop's window. */
     bool IsShowing(const UUserWidget *Widget) const { return bModalActive && Widget && ActiveWidget.Get() == Widget; }
 
-    /** The open window is being torn down some other way (B-075): undo the modal bracket
-     *  without touching the widget again. No-op when nothing is open. */
     void HandleWindowDestroyed();
 
     /** The merchant whose shop is open, or null. The 3b widget reads its Stock from here. */
@@ -61,7 +56,6 @@ public:
     APawn *GetActivePawn() const { return ActivePawn.Get(); }
 
 private:
-    /** Unpause, restore game input and cursor, clear the open-shop state. */
     void RestoreModal();
 
     /** Shop window widget class — authored in Cluster 3b, pointed at via DefaultGame.ini.
@@ -69,12 +63,10 @@ private:
     UPROPERTY(Config)
     TSoftClassPtr<UUserWidget> ShopWindowClass;
 
-    /** Weak: the viewport owns the widget's lifetime; never keep it alive past Close. */
     TWeakObjectPtr<UUserWidget> ActiveWidget;
     TWeakObjectPtr<UMerchantData> ActiveMerchant;
     TWeakObjectPtr<APawn> ActivePawn;
 
-    /** The controller whose input and cursor the modal bracket changed; restored on Close. */
     TWeakObjectPtr<APlayerController> ModalController;
     bool bModalActive = false;
 };
