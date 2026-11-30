@@ -129,6 +129,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-655](B-655.md) | `feature/B-655-gear-sets` | A set that leaves a loadout is one tile; Y Options (Swap / Break down / Strip sockets) on the grid; Break down / Strip sockets beside Sell | Pending |
 | [B-656](B-656.md) | `feature/B-656-bonded-evolution` | An evolution in a character's own place is bonded (asks first); the Spiritualist's Release frees it | Pending |
 | [B-656b](B-656b.md) | `fix/B-656b-release-price-by-tier` | The Release tab shows at the Spiritualist; its price goes by the evolution's tier | Pending |
+| [B-658](B-658.md) | `fix/B-658-hub-card-bd-ep` | A Broken Darkness member's card reads 0 EP in the hub, as its fight starts | Pending |
 | [B-654](B-654.md) | `feature/B-654-raw-infusion-look` | A Raw infusion plays DA_InfusionLook_Raw (after the editor sets it on DA_ImpactVisualDefaults); none set: its old glow | Pending |
 | [B-650](B-650.md) (B-650b) | `feature/B-650b-evolution-displaces` | An evolution never refused for room: the piece it pushes out goes back to the inventory, named (rows 5, 7-9) | Pending |
 | [B-644](B-644.md) | `feature/B-644-combat-keys-infusion-chips` (built 2026-11-29) | Battle menu keys (E / Q / A / D), one chip per element with ×N, clickable chips, the W / S grid, the short durability tab | Pending |
