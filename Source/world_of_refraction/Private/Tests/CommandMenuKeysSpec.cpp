@@ -19,7 +19,10 @@
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Components/Button.h"
 #include "Components/CapsuleComponent.h"
+#include "Equipment/Crystals/FCrystalId.h"
+#include "Equipment/FRuntimeAttachedItem.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "Infusion/ClassColors.h"
@@ -48,6 +51,11 @@ namespace
 	constexpr int32 MENU_KEYS_STRIKE_EP = 10;
 	/** B-620: the test buff's heal. */
 	constexpr float MENU_KEYS_BUFF_HEAL = 10.0f;
+	/** B-644: a Fire gem for the weapon of a Fire Caster: two Fire sources. */
+	const FCrystalId MENU_KEYS_FIRE_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
+	constexpr int32 MENU_KEYS_GEM_DURABILITY = 5;
+	/** B-644: that Caster's element chips: None, Raw, Fire x2. */
+	constexpr int32 MENU_KEYS_STACKED_CHIPS = 3;
 
 	/** B-620: Skill with one effect of Type (a heal by default) and no damage, aimed at Target. */
 	template <typename TSkill>
@@ -195,6 +203,52 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		Orchestrator->StartCombat({Hero}, {Foe});
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
 		return TestTrue(TEXT("Hero's menu is open on turn 1"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
+	}
+
+	/** B-644: a Fire Caster whose weapon holds a Garnet: Innate and the weapon crystal are two Fire sources. Plenty of EP. */
+	bool StartTwoFireSourcesDuel()
+	{
+		if (!Orchestrator || !Menu)
+		{
+			return false;
+		}
+		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+		Data->CharacterClass = ECharacterClass::Caster;
+		Data->InnateElement = ESpellElement::Fire;
+		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		Weapon->Name = TEXT("Sword");
+		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, Weapon);
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("Combatants spawned"), Loadout && Foe))
+		{
+			return false;
+		}
+		Hero = Loadout->GetOwner();
+		MenuKeysAddLoadout(Foe);
+		UInventoryComponent *Inventory = Hero->FindComponentByClass<UInventoryComponent>();
+		if (!TestTrue(TEXT("a saved loadout"), Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)))
+		{
+			return false;
+		}
+		FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+		Active.PrimarySlotType = EPrimarySlotType::Weapon;
+		Active.bShowPrimary = true;
+		Active.PrimaryWeapon.WeaponEntry.PersistentID = FGuid::NewGuid();
+		Active.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
+		Active.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal = FCrystalAttachment(MENU_KEYS_FIRE_GEM, MENU_KEYS_GEM_DURABILITY);
+		Inventory->Weapons.Add(Active.PrimaryWeapon.WeaponEntry); // the fight keeps only owned gear
+		UInfusionVFXComponent *VFX = NewObject<UInfusionVFXComponent>(Hero);
+		Hero->AddInstanceComponent(VFX);
+		VFX->RegisterComponent();
+		Menu->SetCombatOrchestrator(Orchestrator);
+		Orchestrator->StartCombat({Hero}, {Foe});
+		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		UCharacterDataComponent *Stats = Hero->FindComponentByClass<UCharacterDataComponent>();
+		if (Stats)
+		{
+			Stats->MaxEP = Stats->CurrentEP = MENU_KEYS_PLENTY_EP;
+		}
+		return TestTrue(TEXT("Hero's menu is open on turn 1"), Stats && Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 	}
 
 	/** B-592: whether the view's corner hints hold Label on Key (the keyboard's, headless). */
@@ -633,6 +687,87 @@ void FCommandMenuKeysSpec::Define()
 		}
 	});
 
+	It("B-644 (D-281): one chip per element; a click, R and A / D pick it; W / S move through the chip lines and the target", [this]()
+	{
+		if (!StartTwoFireSourcesDuel())
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		const TSharedRef<SWidget> Built = View->TakeWidget(); // builds the chips; held, or its release tears it down
+		ON_SCOPE_EXIT { View->Teardown(); };
+		FPieMenuButtonData Attack;
+		Attack.Category = EPieMenuCategory::Attack;
+		Attack.DisplayName = FText::FromString(TEXT("Attack"));
+		Menu->HandleSelection(Attack);
+		TestTrue(TEXT("3 / Y: the infusion line"), Menu->PressMenuKey(EPieMenuCategory::Items));
+		const TArray<FText> Elements = View->GetPanel().Elements;
+		const int32 Fire = Elements.IndexOfByPredicate([](const FText &Chip) { return Chip.ToString().Contains(TEXT("\u00D72")); });
+		if (!TestTrue(TEXT("Innate and the Garnet share one chip, x2 (ED-51)"), Elements.IsValidIndex(Fire)))
+		{
+			return;
+		}
+		TestEqual(TEXT("one chip per element: None, Raw, Fire x2 (was one per source)"), Elements.Num(), MENU_KEYS_STACKED_CHIPS);
+		for (const FText &Element : Elements)
+		{
+			TestFalse(TEXT("a chip names the element only, no piece"), Element.ToString().Contains(TEXT("\u00B7")));
+		}
+		const int32 ElementLine = static_cast<int32>(ETargetPanelChoice::Element);
+		const int32 LevelLine = static_cast<int32>(ETargetPanelChoice::Level);
+		TestEqual(TEXT("the line opens lit on its element chips"), View->GetLitChipLine(), ElementLine);
+
+		UButton *Chip = View->GetChipButton(ElementLine, Fire);
+		if (!TestNotNull(TEXT("the Fire chip is built"), Chip))
+		{
+			return;
+		}
+		TestTrue(TEXT("Crown's bug: a shown chip takes clicks (was SelfHitTestInvisible)"), Chip->GetVisibility() == ESlateVisibility::Visible);
+		Chip->OnClicked.Broadcast(); // as a click: the chip's own button
+		TestEqual(TEXT("the click picks Fire"), View->GetPanel().ActiveElement, Fire);
+		TestTrue(TEXT("the sources line names both Fire pieces"), View->GetPanel().ElementSources.ToString().Contains(TEXT(" + ")));
+
+		const int32 AfterFire = (Fire + 1) % MENU_KEYS_STACKED_CHIPS;
+		TestTrue(TEXT("R steps the element"), Menu->PressMenuKey(EPieMenuCategory::CycleSource));
+		TestEqual(TEXT("R: the next element, not Fire's second source"), View->GetPanel().ActiveElement, AfterFire);
+		for (int32 Press = 1; Press < MENU_KEYS_STACKED_CHIPS; ++Press)
+		{
+			Menu->PressMenuKey(EPieMenuCategory::CycleSource);
+		}
+		TestEqual(TEXT("R, once per chip: back on Fire"), View->GetPanel().ActiveElement, Fire);
+		View->MoveAcross(1);
+		TestEqual(TEXT("D: the next element"), View->GetPanel().ActiveElement, AfterFire);
+		View->MoveAcross(-1);
+		TestEqual(TEXT("A: back on Fire"), View->GetPanel().ActiveElement, Fire);
+		TestEqual(TEXT("a pick keeps the line lit"), View->GetLitChipLine(), ElementLine);
+
+		View->MoveLitRow(1);
+		TestEqual(TEXT("S: the level chips"), View->GetLitChipLine(), LevelLine);
+		View->MoveAcross(1);
+		TestEqual(TEXT("D on the level line: Lv I"), View->GetPanel().ActiveLevel, 1);
+		TestTrue(TEXT("T still steps the level"), Menu->PressMenuKey(EPieMenuCategory::CycleLevel));
+		TestEqual(TEXT("Lv II"), View->GetPanel().ActiveLevel, MENU_KEYS_INFUSION_LEVELS - 1);
+		TestEqual(TEXT("the element stays Fire"), View->GetPanel().ActiveElement, Fire);
+		View->MoveLitRow(1);
+		TestEqual(TEXT("S past the chips: the field's target"), View->GetLitChipLine(), static_cast<int32>(INDEX_NONE));
+		TestEqual(TEXT("still marked"), Menu->GetHighlightedTarget(), Foe);
+		View->MoveLitRow(-1);
+		TestEqual(TEXT("W: back on the level chips"), View->GetLitChipLine(), LevelLine);
+		View->MoveLitRow(-1);
+		TestEqual(TEXT("W: the element chips"), View->GetLitChipLine(), ElementLine);
+		View->MoveLitRow(-1);
+		TestEqual(TEXT("W from the top wraps onto the field's target"), View->GetLitChipLine(), static_cast<int32>(INDEX_NONE));
+		View->MoveLitRow(1);
+		TestEqual(TEXT("S from the target wraps to the element chips"), View->GetLitChipLine(), ElementLine);
+
+		TestTrue(TEXT("E with a chip line lit picks the marked target"), View->PressLitRow());
+		TestNull(TEXT("and leaves the picker"), Menu->GetHighlightedTarget());
+	});
+
 	It("B-599: names an infused action's element in its title and on the infusion button", [this]()
 	{
 		const FText Strike = FText::FromString(TEXT("Force Strike"));
@@ -770,12 +905,18 @@ void FCommandMenuKeysSpec::Define()
 		TestNull(TEXT("and leaves the picker"), Menu->GetHighlightedTarget());
 
 		const FString Keys = ACombatPlayerController::GetMenuKeysString();
-		TestTrue(TEXT("W / S / D are bound"), Keys.Contains(TEXT("IA_Combat_MenuRowUp")) && Keys.Contains(TEXT("IA_Combat_MenuRowDown")) &&
-												  Keys.Contains(TEXT("IA_Combat_MenuForward")));
-		const FCombatMenuKey *BackA = ACombatPlayerController::GetMenuKeys().FindByPredicate([](const FCombatMenuKey &Key) { return Key.Keyboard == EKeys::A; });
-		TestTrue(TEXT("A is a Back key"), BackA && BackA->Category == EPieMenuCategory::Back);
-		TestFalse(TEXT("Q / E stay Intel's: no menu key on them"),
-				  ACombatPlayerController::GetMenuKeys().ContainsByPredicate([](const FCombatMenuKey &Key) { return Key.Keyboard == EKeys::Q || Key.Keyboard == EKeys::E; }));
+		TestTrue(TEXT("W / S / E and A / D are bound"), Keys.Contains(TEXT("IA_Combat_MenuRowUp")) && Keys.Contains(TEXT("IA_Combat_MenuRowDown")) &&
+															Keys.Contains(TEXT("IA_Combat_MenuForward")) && Keys.Contains(TEXT("IA_Combat_MenuLeft")) &&
+															Keys.Contains(TEXT("IA_Combat_MenuRight")));
+		// B-644 (D-281, changes D-269): E goes forward (was D), Q goes back (was A), A / D move along a chip line.
+		TestTrue(TEXT("E is forward"), Keys.Contains(TEXT("IA_Combat_MenuForward (open the lit row; in a target pick, pick the marked target, B-582c): E")));
+		const TArray<FCombatMenuKey> &MenuKeys = ACombatPlayerController::GetMenuKeys();
+		const FCombatMenuKey *BackQ = MenuKeys.FindByPredicate([](const FCombatMenuKey &Key) { return Key.Keyboard == EKeys::Q; });
+		TestTrue(TEXT("Q is a Back key"), BackQ && BackQ->Category == EPieMenuCategory::Back);
+		TestFalse(TEXT("A, D and E are no menu category key (A was Back)"),
+				  MenuKeys.ContainsByPredicate([](const FCombatMenuKey &Key) { return Key.Keyboard == EKeys::A || Key.Keyboard == EKeys::D || Key.Keyboard == EKeys::E; }));
+		const FCombatMenuKey *FirstBack = MenuKeys.FindByPredicate([](const FCombatMenuKey &Key) { return Key.Category == EPieMenuCategory::Back; });
+		TestTrue(TEXT("the Back hint still names Backspace"), FirstBack && FirstBack->Keyboard == EKeys::BackSpace);
 	});
 
 	It("colours the selector with the acting character's element or class, readable with white text (B-582c, Crown)", [this]()

@@ -122,7 +122,9 @@ enum class EBattleMenuNav : uint8
 {
 	RowUp,
 	RowDown,
-	Forward,
+	Forward, // E since D-281 (was D)
+	Left,	 // B-644 (D-281): A, along a chip line or the field's targets
+	Right,	 // B-644 (D-281): D
 	TargetPrevious, // D-270: the pad's D-pad Up / Down, in a single-target pick only
 	TargetNext,
 };
