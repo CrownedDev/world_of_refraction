@@ -594,6 +594,61 @@ namespace LoadoutScreenBuild
 	}
 }
 
+FGuid WoRLoadoutScreen::FindBondedEvolution(UWorld *World, const FLoadoutScreenMember &Member)
+{
+	UInventoryComponent *Inventory = nullptr;
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Pool || !FindMemberLoadout(World, Member, Inventory))
+	{
+		return FGuid();
+	}
+	const FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+	const FGuid Evolution = Active.PrimarySlotType == EPrimarySlotType::Evolution ? Active.PrimaryEvolutionInstance : FGuid();
+	return Pool->IsEvolutionBonded(Evolution) ? Evolution : FGuid();
+}
+
+FText WoRLoadoutScreen::ReleaseEvolution(UWorld *World, const FLoadoutScreenMember &Member)
+{
+	UInventoryComponent *Inventory = nullptr;
+	ULoadoutComponent *Loadout = FindMemberLoadout(World, Member, Inventory);
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Loadout || !Pool)
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	const FGuid Evolution = FindBondedEvolution(World, Member);
+	if (!Evolution.IsValid())
+	{
+		return LOCTEXT("ReleaseNothing", "No bonded evolution to release.");
+	}
+	const int32 WornDurability = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability;
+	Pool->ReleaseEvolutionBond(Evolution); // first: TryChangeGear keeps a bonded evolution in its place
+	FLoadoutScreenRow Seat;
+	Seat.Kind = ELoadoutScreenRowKind::EvolutionSeat;
+	Seat.Place = ELoadoutScreenPlace::Primary;
+	const ECharacterClass Class = Member.Class;
+	FText Refusal;
+	const bool bOff = Loadout->TryChangeGear(Inventory->ActiveLoadoutIndex, [&Seat, Class](FCombatLoadout &Changed)
+											 {
+												 FText Ignored;
+												 if (!TakeOffGear(Changed, Class, Seat, Ignored)) // a Generic's second weapon moves up
+												 {
+													 Changed.EditSlots(Class, [](FCombatLoadout &Edited) { LoadoutScreenBuild::ClearPrimary(Edited); });
+												 }
+											 },
+											 Refusal);
+	if (!bOff)
+	{
+		Pool->BondEvolution(Evolution); // nothing changed: the bond stays
+		return Refusal;
+	}
+	Inventory->ApplyEvolutionRemovalWear(Evolution, WornDurability);
+	UE_LOG(LogWoRUI, Log, TEXT("[Loadout] B-656 Release: %s's evolution %s is released and back in the inventory"), *Member.Name.ToString(), *Evolution.ToString());
+	return FText::GetEmpty();
+}
+
 TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildGearChoices(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row)
 {
 	UInventoryComponent *Inventory = nullptr;
