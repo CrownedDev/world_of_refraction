@@ -578,6 +578,9 @@ private:
     /** B-232d: the GameState's run state copies the run's progress again (found features, memories, waiting levels). */
     void NotifyRunProgressChanged() const;
 
+    /** B-468: the loading screen over a hub <-> trial travel (not a fight). */
+    void ShowLoadingScreen();
+
     /** B-227: every level change. A listen server travels seamlessly and takes its clients along
      *  (World->ServerTravel; the game modes set bUseSeamlessTravel); standalone keeps OpenLevel. A client
      *  doesn't travel on its own (it follows the server; its inputs reach the server with B-229). */

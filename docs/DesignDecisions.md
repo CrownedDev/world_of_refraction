@@ -642,6 +642,17 @@ The queue of questions only Crown can answer.
 **Answer:** all six, by the reference-backed default (2026-11-09). Crown may change any; the absorb cue is one switch.
 **Answer: Crown, 2026-11-12:** all six kept, with one change: the cue text is **"Negated", not "Absorbed"** ("Absorbed" reads as Broken Darkness's energy absorption); **on by default**. `LOCTEXT("Negated", "Negated")` in `DamageNumberView::GetNegatedLabel`; the code names follow the word (`EDamageNumberTier::Negated`, `SHOW_NEGATED_CUE`, `NEGATED_SCALE`, `IsNegatedHit`, `MakeNegatedStyle`).
 
+### Q-468 — Loading screen: which cards, which travels, and what is left for later
+**Status:** ANSWERED (reference-backed default, 2026-11-30; **for Crown to check**) · **Raised:** 2026-11-30 (B-468, D-203) · **Blocks:** —
+**Question:** D-203 says one item or character "already met", with its description, over a spinning nebula, for hub and trial travel only. It does not say what counts as met, whether the same card can come twice in a row, or what shows when nothing has been met.
+**Answer**, by the reference-backed default (Crown may change any):
+- **Met = what the journal has already recorded as read:** its lore entries (which include item descriptions, `ELoreKind::ItemDescription`) that have a title and a body. Their words are the card's words. Characters met are not recorded as lore, so **characters wait** until they have a "met" list of their own (a follow-up).
+- **Never the same card twice in a row** while another exists, and a random pick otherwise. Elden Ring's loading tips and Hades' loading-screen lines rotate and avoid immediate repeats.
+- **With nothing met there is no card**, only the nebula (never an unmet entry, D-203).
+- **Hub ↔ trial only:** `EnterTrial` and `ExitTrial` show it; encounters, the return from a fight and the practice dummy do not (the battle transition covers fights, D-212).
+- **Held at least 1.5 s** once shown, so a fast load does not flash an unreadable card; Hades and Elden Ring both hold a card for a moment on quick loads.
+- **Left out, for later:** the "Saving…" mark (needs a save-write event to follow, so it shows only while a write runs); the nebula image (an editor step: `SourceArt/UI/Title/title_nebula.png` imported as `/Game/UI/Title/T_TitleNebula`, shared with B-467b).
+
 ### Q-435 — Same-element stacking: spells too, or abilities and attacks only?
 **Status:** ANSWERED (Crown, 2026-11-14; replaces the reference-backed default A) · **Raised:** 2026-11-14 (B-435, cloud) · **Blocks:** —
 **Question:** D-174 says "an infused action uses every same-element source". A spell is origin-bound to one source (`GetAllowedInfusionSourcesForSpell`, D-110), and the battle HUD plan shows a spell's one lit source tab. Should a spell also stack (a free ring or weapon-crystal spell would then pay a stacked innate's full spell EP, and HP at L2)?
