@@ -17,9 +17,8 @@ class UCharacterData;
 
 namespace HiddenCounters
 {
-	/** A Perfect Guard (a parry, D-084) by the character. */
-	inline constexpr const TCHAR *PARRIES = TEXT("Parries"); // TCHAR, not FName: no FName at static init
-	/** A finishing blow by the character. */
+	// D-084
+	inline constexpr const TCHAR *PARRIES = TEXT("Parries");
 	inline constexpr const TCHAR *KILLS = TEXT("Kills");
 }
 
@@ -29,22 +28,18 @@ class WORLD_OF_REFRACTION_API UHiddenCounterSubsystem : public UGameInstanceSubs
 	GENERATED_BODY()
 
 public:
-	/** Adds Amount to Counter for Character (and to the all-characters total). Null Character: the total only. */
 	void Add(FName Counter, const UCharacterData *Character, int32 Amount = 1);
 
-	/** Counter's total for Character; null Character: for all characters together. */
 	int32 Get(FName Counter, const UCharacterData *Character) const;
 
-	/** Save (D-059). */
+	// D-059
 	FSavedCounters Capture() const;
 	void Restore(const FSavedCounters &Saved);
 
 	FString GetCountersString() const;
 
-	/** The key a character's count is kept under (its asset name; None: all characters). */
 	static FName KeyFor(const UCharacterData *Character);
 
 private:
-	/** Counter -> character key (None: all characters) -> count. */
 	TMap<FName, TMap<FName, int32>> Counts;
 };

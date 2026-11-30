@@ -35,7 +35,6 @@ namespace
 
 namespace
 {
-	/** B-235e: on a client, its own new find goes to the host (noted there; one for every character is shared). */
 	void ReportFindToHost(const UGameInstance *GameInstance, UMemoryData *Memory, EMemorySource Source, bool bRecordedHere)
 	{
 		const UWorld *World = GameInstance ? GameInstance->GetWorld() : nullptr;
@@ -53,7 +52,6 @@ namespace
 
 bool MemoryUnlock::Unlock(UGameInstance *GameInstance, UMemoryData *Memory, EMemorySource Source)
 {
-	// This machine's player found it: friends get it only when it is for every character (they met nothing themselves).
 	TArray<AWoRPlayerState *> Friends;
 	for (AWoRPlayerState *Friend : GetRemotePlayers(GameInstance))
 	{
@@ -74,7 +72,7 @@ bool MemoryUnlock::UnlockFor(UGameInstance *GameInstance, UMemoryData *Memory, E
 	{
 		return false;
 	}
-	// B-235e (review): on a client, a memory for someone else's character is not this player's find (Q-235d rule 1).
+	// Q-235d
 	// TODO: the client's own characters may not have replicated yet; until they have, it takes the find as before.
 	const UWorld *World = GameInstance->GetWorld();
 	const APlayerController *LocalPC = World && World->GetNetMode() == NM_Client ? World->GetFirstPlayerController() : nullptr;
@@ -84,9 +82,6 @@ bool MemoryUnlock::UnlockFor(UGameInstance *GameInstance, UMemoryData *Memory, E
 	{
 		return false;
 	}
-	// Someone new must receive it: the host (not in its journal yet) or a friend who does not have it. A memory the
-	// host had from an earlier run, with no friend new to it, stays out of this run as before; a friend new to it gets
-	// it (their own spots and fragments run on their side, B-235e).
 	const bool bHostNew = bHostReceives && !Journal->HasMemory(Memory);
 	TArray<AWoRPlayerState *> NewFriends;
 	for (AWoRPlayerState *Friend : Friends)
@@ -100,7 +95,7 @@ bool MemoryUnlock::UnlockFor(UGameInstance *GameInstance, UMemoryData *Memory, E
 	{
 		return false;
 	}
-	TrialRun->CollectMemory(Memory); // no-op when the run already has it (a second finder)
+	TrialRun->CollectMemory(Memory);
 	if (bHostNew && !Journal->RecordMemory(Memory, Source))
 	{
 		return false;
@@ -113,9 +108,8 @@ bool MemoryUnlock::UnlockFor(UGameInstance *GameInstance, UMemoryData *Memory, E
 	ReportFindToHost(GameInstance, Memory, Source, bHostNew);
 	UE_LOG(LogWoR, Log, TEXT("[MemoryUnlock] %s: host %s, %d friend(s) (Q-235d)"), *Memory->GetMemoryId().ToString(),
 		   bHostNew ? TEXT("records it") : TEXT("does not (a friend found it, or already had it)"), NewFriends.Num());
-	// Q-209c: rewards come once, with the unlock. Curses are granted by UCurseSubsystem when a journal records the
-	// memory (B-378). TODO: grant each other kind once it can be: the item into the party's inventory (out-of-fight
-	// gear, B-085), the skill once rewards teach skills, titles once they are a system; in co-op, to whoever received it.
+	// Q-209c
+	// TODO: grant each other kind once it can be: the item into the party's inventory (out-of-fight gear, B-085), the skill once rewards teach skills, titles once they are a system; in co-op, to whoever received it.
 	for (const FMemoryReward &Reward : Memory->Rewards)
 	{
 		if (Reward.Kind != EMemoryRewardKind::Curse && Reward.Kind != EMemoryRewardKind::RemoveCurse)
@@ -149,7 +143,7 @@ bool MemoryUnlock::UnlockFoundBy(UGameInstance *GameInstance, UMemoryData *Memor
 	AWoRPlayerState *FinderFriend = FindRemotePlayerOf(GameInstance, FinderCharacter);
 	if (!Memory || !FinderFriend)
 	{
-		return Unlock(GameInstance, Memory, Source); // the host's character (or no one known): the host's find
+		return Unlock(GameInstance, Memory, Source);
 	}
 	const bool bForEveryone = Memory->CharacterDepth.IsEmpty();
 	TArray<AWoRPlayerState *> Friends = {FinderFriend};
@@ -171,7 +165,7 @@ bool MemoryUnlock::QualifiesFor(const UMemoryData *Memory, const TArray<UCharact
 	}
 	if (Memory->CharacterDepth.IsEmpty())
 	{
-		return true; // a memory about no one in particular: the whole party's
+		return true;
 	}
 	return PlayerCharacters.ContainsByPredicate([Memory](const UCharacterData *Character)
 	{
@@ -205,7 +199,7 @@ TArray<AWoRPlayerState *> MemoryUnlock::GetRemotePlayers(const UGameInstance *Ga
 	const AGameStateBase *GameState = World ? World->GetGameState() : nullptr;
 	if (!GameState || World->GetNetMode() != NM_ListenServer)
 	{
-		return Remote; // solo: the host's journal is the only one
+		return Remote;
 	}
 	for (APlayerState *Player : GameState->PlayerArray)
 	{
@@ -240,8 +234,6 @@ int32 MemoryUnlock::UnlockBossDrops(UGameInstance *GameInstance, const TArray<UC
 	return Unlocked;
 }
 
-/** The instance tier of each item Actor wears now (ReactionTriggers::GetWornItems decides what
- *  is worn; the active loadout's entries hold the levelled tiers). */
 TArray<TPair<const UEquipmentDataBase *, EItemTier>> MemoryUnlock::GetWornWithTiers(const AActor *Actor)
 {
 	TArray<TPair<const UEquipmentDataBase *, EItemTier>> Worn;
@@ -251,7 +243,6 @@ TArray<TPair<const UEquipmentDataBase *, EItemTier>> MemoryUnlock::GetWornWithTi
 		return Worn;
 	}
 	const FCombatLoadout &Loadout = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
-	// A level-up writes the owned entry, not the loadout's copy: read the owned one by its id.
 	// TODO(B-085): loadouts will point at owned gear, and this lookup goes.
 	auto OwnedTier = [](const auto *Owned, const auto &Copy) { return Owned && Copy.PersistentID.IsValid() ? Owned->Tier : Copy.Tier; };
 	TArray<TPair<const UEquipmentDataBase *, EItemTier>> Entries;
@@ -306,7 +297,6 @@ FWoRConditionSet MemoryUnlock::GetBoundConditions(const FBoundMemory &Bound, con
 	{
 		return Bound.Conditions;
 	}
-	// The old fields: an old trigger can only hold in a fight, so its conditions check at FightStart.
 	const EWoRConditionTrigger When = Bound.HasTrigger() ? EWoRConditionTrigger::FightStart : EWoRConditionTrigger::Any;
 	FWoRConditionSet Set;
 	FWoRCondition &Worn = Set.Conditions.AddDefaulted_GetRef();
@@ -320,7 +310,6 @@ FWoRConditionSet MemoryUnlock::GetBoundConditions(const FBoundMemory &Bound, con
 		Worn.Character = Item.BoundOwner;
 		if (!Item.BoundOwner)
 		{
-			// Owner wearing with no owner never held: keep it that way.
 			FWoRCondition &Never = Set.Conditions.AddDefaulted_GetRef();
 			Never.Subject = EWoRConditionSubject::Hidden;
 		}
@@ -347,7 +336,6 @@ int32 MemoryUnlock::UnlockBoundOnLevelUp(UGameInstance *GameInstance, const UEqu
 		return 0;
 	}
 	int32 Unlocked = 0;
-	// B-337c: the level-up as an event of its own (no party: a trigger needing one cannot hold).
 	FMemoryEvent LevelUp;
 	LevelUp.Source = EMemorySource::BoundGear;
 	LevelUp.UpgradedItem = Item;
@@ -375,7 +363,6 @@ int32 MemoryUnlock::UnlockAtFightStart(UGameInstance *GameInstance, const TArray
 			++Unlocked;
 		}
 	}
-	// B-337c: the fight start as one event: the party's worn gear and the opposing team.
 	FMemoryEvent FightStart;
 	FightStart.Source = EMemorySource::BoundGear;
 	for (const AActor *Member : Party)
@@ -396,7 +383,7 @@ int32 MemoryUnlock::UnlockAtFightStart(UGameInstance *GameInstance, const TArray
 			for (const FBoundMemory &Bound : Worn.Key->BoundMemories)
 			{
 				if (IsBoundMet(Bound, *Worn.Key, Context) &&
-					UnlockFoundBy(GameInstance, Bound.Memory, EMemorySource::BoundGear, Member.Character)) // B-235e: the wearer's player
+					UnlockFoundBy(GameInstance, Bound.Memory, EMemorySource::BoundGear, Member.Character))
 				{
 					++Unlocked;
 				}

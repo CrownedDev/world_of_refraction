@@ -57,13 +57,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curse|Clear")
 	ECurseClearEssence ClearEssence = ECurseClearEssence::Pillar;
 
-	/** The balance ClearEssence names (Pillar or Elemental Essence). */
 	ECurrencyType GetClearCurrency() const;
 
-	/** How much of GetClearCurrency clearing this curse costs (by Tier). */
 	int32 GetClearPrice() const;
 
-	/** Every curse asset (the asset registry, sorted by path). */
 	static TArray<UCurseData *> GatherAll();
 
 	FString GetCurseString() const;
