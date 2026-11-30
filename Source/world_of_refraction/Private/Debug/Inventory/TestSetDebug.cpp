@@ -1,4 +1,3 @@
-// TestSetDebug.cpp
 
 #include "Debug/Inventory/TestSetDebug.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -40,9 +39,7 @@
 namespace
 {
 	constexpr float TEST_SET_SCREEN_SECONDS = 12.0f;
-	/** Crown, 2026-11-25: the set's skills are learned at F, not upgraded. */
 	constexpr EItemTier TEST_SET_SKILL_TIER = EItemTier::F_Tier;
-	/** More than every worn entry's slots together; stops the fill loop if a put ever doesn't take. */
 	constexpr int32 MAX_SKILL_SLOT_FILLS = 32;
 
 	FString CrystalName(const FCrystalId &Id)
@@ -84,7 +81,6 @@ namespace
 		return TArray<UPrimaryDataAsset *>(Assets);
 	}
 
-	/** Runs Change on the active loadout through the screen's door; the refusal (the door's or the change's) in Lines. */
 	bool ChangeSetGear(ULoadoutComponent &Loadout, const UInventoryComponent &Inventory, TFunctionRef<bool(FCombatLoadout &, FText &)> Change, const TCHAR *What,
 					TArray<FString> &Lines)
 	{
@@ -96,8 +92,7 @@ namespace
 		return bDone && bApplied;
 	}
 
-	/** The owned gear the character had, by name, and its ids (weapons and adapters move to the chest; evolutions can't
-	 *  yet, Q-323). */
+	// Q-323
 	struct FOldGear
 	{
 		TArray<FGuid> Movable;
@@ -139,9 +134,6 @@ namespace
 		return Names.IsEmpty() ? FString(TEXT("none")) : FString::Join(Names, TEXT(", "));
 	}
 
-	/** An owned copy of Asset used again (not a class kit piece, not taken yet, and loose: B-642, both sockets empty), so a
-	 *  second run doesn't pile copies in the chest; else Give() gives a fresh one through the inventory (it reaches the
-	 *  pool as the character's). Its id, invalid when refused. */
 	template <class TEntry, class TAsset>
 	FGuid ReuseOrGive(const TArray<TEntry> &Owned, TAsset *TEntry::*Field, const TAsset *Asset, const TSet<FGuid> &Taken, const UPoolSubsystem &Pool,
 					  TFunctionRef<bool()> Give)
@@ -158,8 +150,6 @@ namespace
 		return Give() ? Owned.Last().PersistentID : FGuid();
 	}
 
-	/** The set's weapons and adapters (Gear's ids) at Tier, where a level-up writes it (the owned entry, then its loadout
-	 *  copies); the set's evolutions in the member's list and the pool's. One line per piece raised. */
 	void SetSetTier(UInventoryComponent &Inventory, UEvolutionInventoryComponent &Evolutions, UPoolSubsystem &Pool, const TArray<FGuid> &Gear,
 					const TArray<FGuid> &EvolutionIDs, EItemTier Tier, TArray<FString> &Lines)
 	{
@@ -184,7 +174,6 @@ namespace
 				Changed.Add(ID);
 			}
 		}
-		// After the writes: RefreshLoadoutsFromOwned reaches the pool, whose change event can rewrite the owned arrays.
 		for (const FGuid &ID : Changed)
 		{
 			Inventory.RefreshLoadoutsFromOwned(ID);
@@ -202,7 +191,6 @@ namespace
 				Stored->Tier = Tier;
 			}
 		}
-		// The loadouts' copies of a worn evolution take the new tier too (a refused or skipped kit leaves them in place).
 		for (const FGuid &ID : EvolutionIDs)
 		{
 			Inventory.RefreshEvolutionInLoadouts(ID);
@@ -225,7 +213,6 @@ namespace
 		return false;
 	}
 
-	/** Every empty skill slot of the worn entries gets the first skill its list offers, as the Skills tab would put it. */
 	[[maybe_unused]] FString FillSkillSlots(UWorld *World, const FLoadoutScreenMember &Member) // OBSOLETE (B-642), as above
 	{
 		TArray<FString> Put;
@@ -290,7 +277,7 @@ namespace
 			{
 				UE_LOG(LogWoR, Display, TEXT("%s"), *WoRTestSet::GetTestSetString(*GetDefault<UWoRTestSet>()));
 			}));
-#endif // !UE_BUILD_SHIPPING
+#endif
 }
 
 UObject *WoRTestSet::FindAsset(const UClass *Class, FName AssetName)
@@ -372,7 +359,7 @@ TArray<FMerchantStockEntry> WoRTestSet::GetStock(const UWoRTestSet &Set, EMercha
 		AddItems([](ECrystalType Type) { return CrystalTypeHelpers::IsAugmentStoneType(Type); });
 		break;
 	default:
-		break; // the loadout vendor sells built loadouts, not pieces: its own stock stays
+		break;
 	}
 	return Stock;
 }
@@ -389,7 +376,7 @@ bool WoRTestSet::WearGenericKit(FCombatLoadout &Loadout, const FEvolutionInvento
 	Seat.Kind = ELoadoutV2DraftKind::Evolution;
 	Seat.EvolutionInstance = Evolution.InstanceID;
 	Seat.Socket1 = MakeEvolutionAttachment(Evolution);
-	// The first entry never empties (D-116): it is replaced by the evolution, or the evolution goes in an empty loadout.
+	// D-116
 	const TArray<FLoadoutV2Entry> Entries = BuildWeaponsPage(Loadout, Generic).Entries;
 	if (Entries.IsEmpty())
 	{
@@ -412,7 +399,7 @@ bool WoRTestSet::WearGenericKit(FCombatLoadout &Loadout, const FEvolutionInvento
 	Arms.Kind = ELoadoutV2DraftKind::Weapon;
 	Arms.MainHand = Weapon;
 	Arms.OffHand = OffHand;
-	Arms.Socket1 = Weapon.AttachedItem; // the sockets stay on their piece (Q-476c)
+	Arms.Socket1 = Weapon.AttachedItem;  // Q-476c
 	Arms.Socket2 = Weapon.StoneSocket;
 	OutRefusal = CheckDraft(Loadout, Generic, Arms, CellsAfter);
 	if (!OutRefusal.IsEmpty() || !ApplyDraft(Loadout, Generic, Arms, OutRefusal))
@@ -449,7 +436,7 @@ TArray<FCrystalId> WoRTestSet::GetLooseSocketCrystals(const UWoRTestSet &Set)
 
 bool WoRTestSet::TakeOffAll(FCombatLoadout &Loadout, ECharacterClass Class, const FWeaponInventoryEntry &KitWeapon, FText &OutRefusal)
 {
-	FCombatLoadout Bare = Loadout; // all or nothing: a refusal leaves the worn gear as it was
+	FCombatLoadout Bare = Loadout;
 	WoRLoadoutV2::RemoveAllGear(Bare, Class);
 	const TArray<FLoadoutV2Entry> Entries = WoRLoadoutV2::BuildWeaponsPage(Bare, Class).Entries;
 	if (KitWeapon.IsValid() && !Entries.IsEmpty())
@@ -457,7 +444,7 @@ bool WoRTestSet::TakeOffAll(FCombatLoadout &Loadout, ECharacterClass Class, cons
 		FLoadoutV2Draft Kit;
 		Kit.Kind = ELoadoutV2DraftKind::Weapon;
 		Kit.MainHand = KitWeapon;
-		Kit.Socket1 = KitWeapon.AttachedItem; // the sockets stay on their piece (Q-476c)
+		Kit.Socket1 = KitWeapon.AttachedItem;  // Q-476c
 		Kit.Socket2 = KitWeapon.StoneSocket;
 		if (!WoRLoadoutV2::ReplaceEntry(Bare, Class, Entries[0], Kit, OutRefusal))
 		{
@@ -502,7 +489,6 @@ FString WoRTestSet::Apply(UWorld *World)
 		Lines.Add(FString::Printf(TEXT("not found, skipped: %s"), *Missing));
 	}
 
-	// What it replaces, first (B-634: logged so it can be put back by hand).
 	const FOldGear Old = ReadOldGear(*Pool, Key);
 	Lines.Add(FString::Printf(TEXT("replaced gear: %s"), Old.Names.IsEmpty() ? TEXT("none") : *FString::Join(Old.Names, TEXT(", "))));
 	if (!Pool->HasBankedSkills(Key))
@@ -519,7 +505,6 @@ FString WoRTestSet::Apply(UWorld *World)
 	}
 	Lines.Add(FString::Printf(TEXT("replaced pouch (now in storage): %s"), ItemNames.IsEmpty() ? TEXT("none") : *FString::Join(ItemNames, TEXT(", "))));
 
-	// The pouch: the set's items, and (B-642) the crystals and stone the Generic's sockets held, loose for the player to put in.
 	for (const FWoRTestSetItem &Item : Set.Items)
 	{
 		Pool->CarryOrStore(PouchKey, Item.Crystal, Item.Count);
@@ -529,7 +514,6 @@ FString WoRTestSet::Apply(UWorld *World)
 		Pool->CarryOrStore(PouchKey, Crystal, 1);
 	}
 
-	// The bag: the set's gear, each once, loose (B-642: an owned copy is used again only with both sockets empty).
 	TMap<FName, FGuid> Given;
 	TSet<FGuid> Taken;
 	for (UWeaponData *Weapon : Resolve<UWeaponData>(Set.Weapons))
@@ -547,7 +531,7 @@ FString WoRTestSet::Apply(UWorld *World)
 	TArray<FGuid> SetEvolutionIDs;
 	for (UEvolutionItemData *Evolution : Resolve<UEvolutionItemData>(Set.Evolutions))
 	{
-		// CL-15: at most 5 owned; one already owned of this asset is used again (evolutions can't go to the chest yet).
+		// CL-15
 		const FEvolutionInventoryEntry *Owned = Evolutions->Entries.FindByPredicate([Evolution](const FEvolutionInventoryEntry &E) { return E.Item == Evolution; });
 		const bool bGiven = !Owned && Inventory->AddEvolutionInstance(Evolution);
 		const FGuid ID = Owned ? Owned->InstanceID : bGiven ? Evolutions->Entries.Last().InstanceID : FGuid();
@@ -558,13 +542,9 @@ FString WoRTestSet::Apply(UWorld *World)
 	Given.GenerateValueArray(SetGearIDs);
 	SetSetTier(*Inventory, *Evolutions, *Pool, SetGearIDs, SetEvolutionIDs, Set.GearTier, Lines);
 
-	// B-642 (Crown: "its not an accurate test if we are bypassing things"): nothing is worn or socketed. A Generic's worn
-	// gear comes off through the loadout's door, so Crown builds the three sources (the evolution primary, the sword and
-	// shield, the adapter) on the Loadout screens; another class keeps its worn gear (its own kit, not the set's).
 	if (Class == ECharacterClass::Generic)
 	{
-		// D-116: the first entry never empties, so it gets the class kit's own weapon (a copy: the arrays may move), and no
-		// set piece stays worn. With no kit weapon owned, the first entry stays as it is (said in the report).
+		// D-116
 		const FWeaponInventoryEntry *KitWeapon = Inventory->Weapons.FindByPredicate([Pool](const FWeaponInventoryEntry &Entry) { return Pool->IsClassDefault(Entry.PersistentID); });
 		const FWeaponInventoryEntry KitCopy = KitWeapon ? *KitWeapon : FWeaponInventoryEntry();
 		const bool bTakenOff = ChangeSetGear(*Loadout, *Inventory, [Class, &KitCopy](FCombatLoadout &Changed, FText &Refusal) { return TakeOffAll(Changed, Class, KitCopy, Refusal); },
@@ -573,7 +553,6 @@ FString WoRTestSet::Apply(UWorld *World)
 											 Lines);
 		if (!bTakenOff)
 		{
-			// The gear and items are given; nothing more is changed or saved, so the refusal above can be read and fixed.
 			Lines.Add(TEXT("STOPPED before the chest, the skills, the currencies and the save: the worn gear could not come off (see above)"));
 			return FString::Join(Lines, TEXT("\n"));
 		}
@@ -583,8 +562,6 @@ FString WoRTestSet::Apply(UWorld *World)
 		Lines.Add(FString::Printf(TEXT("worn gear: kept (%s)"), *UEnum::GetValueAsString(Class)));
 	}
 
-	// The old gear that isn't worn now goes to the home chest (nothing leaves the pool; GiveGear also takes it out of the
-	// character's other loadouts). A class kit piece stays its own; a reused set piece stays in the bag.
 	const FWornGear *Worn = Pool->GetWornGear(Key);
 	const TArray<FGuid> WornIDs = Worn ? Worn->GetPieceIDs() : TArray<FGuid>();
 	int32 Chested = 0;
@@ -597,8 +574,6 @@ FString WoRTestSet::Apply(UWorld *World)
 	}
 	Lines.Add(FString::Printf(TEXT("old gear to the home chest: %d of %d"), Chested, Old.Movable.Num()));
 
-	// The learned skills: exactly the set's, at F (the member reloads them from the store). One already known keeps its
-	// instance (put back to F); the others are overwritten, their names in "replaced skills" above.
 	const TArray<UAbilityData *> SetAbilities = Resolve<UAbilityData>(Set.Abilities);
 	const TArray<USpellData *> SetSpells = Resolve<USpellData>(Set.Spells);
 	const FPoolSkills *Known = Pool->FindSkills(Key);
@@ -667,7 +642,6 @@ bool WoRTestSet::ApplyIfChanged(UWorld *World)
 	UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
 	USaveSubsystem *Save = GameInstance ? GameInstance->GetSubsystem<USaveSubsystem>() : nullptr;
 	const UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	// A handed-over host copy is the old host's save, not this player's: never dressed here.
 	if (!Save || !Save->HasSave() || Save->IsPlayingHostCopy() || !TrialRun || !TrialRun->IsHubWorld(World) || TrialRun->IsRunActive() ||
 		World->GetNetMode() == NM_Client)
 	{
