@@ -1,7 +1,4 @@
-// ClassSlotsNotGatesSpec.cpp
-// B-097 (D-027): a class is made by its slots, not a skill gate. Every class with a weapon in hand is offered that
-// weapon's abilities (the class gates CanUseAbilities / CanUseSpells are retired; FCombatCapabilities::bCanUseAbilities
-// reads the weapon's slot list, never the class). Guards against a class gate coming back; behaviour is unchanged.
+// D-027
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -45,7 +42,6 @@ void FClassSlotsNotGatesSpec::Define()
 			}
 			FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 			UAbilityData *Ability = NewObject<UAbilityData>(GetTransientPackage());
-			// The helper already put the sword in the primary slot. B-518: a skill plays as the worn entry's pick.
 			TestTrue(ClassName + TEXT(": picked"), Active.PrimaryWeapon.ReplaceSkill(0, Ability));
 
 			const FCombatCapabilities Caps = FCombatCapabilities::BuildFrom(Loadout, Class, FLinearColor::White, [](int32) { return FLinearColor::White; });
@@ -55,4 +51,4 @@ void FClassSlotsNotGatesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
