@@ -164,7 +164,8 @@ public:
 	 *  (the weapon, element or level); on the field's target row, the previous / next target. */
 	void MoveAcross(int32 Direction);
 	/** B-582c: forward (E since D-281, was D): press the lit row as a click (a target row picks its target; in a
-	 *  single-target pick, the marked target, whichever line is lit). False: nothing lit. */
+	 *  single-target pick, the marked target, whichever line is lit). Elsewhere, on a lit chip line, it steps down to
+	 *  the rows (B-644, Q-644). False: nothing lit. */
 	bool PressLitRow();
 	/** B-644: the lit chip line (ETargetPanelChoice), INDEX_NONE when a frame row or the field is lit. */
 	int32 GetLitChipLine() const { return LitChipLine; }

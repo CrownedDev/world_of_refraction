@@ -907,6 +907,13 @@ bool UBattleCommandMenuWidget::PressLitRow()
 	{
 		return Menu->ConfirmHighlightedTarget(); // D-270: the marked target, as Enter / Space
 	}
+	if (bShowing && LitChipLine != INDEX_NONE)
+	{
+		// B-644 review: the rows are drawn unlit then, so E steps down to them instead of pressing one unseen (Q-644).
+		LitChipLine = INDEX_NONE;
+		PushToWidgets();
+		return true;
+	}
 	const int32 Lit = bShowing ? GetLitRow() : INDEX_NONE;
 	if (Lit == INDEX_NONE)
 	{
@@ -1075,12 +1082,18 @@ void UBattleCommandMenuWidget::PressChip(int32 Line, int32 Index)
 {
 	if (UCombatCommandMenuSubsystem *Menu = BoundMenu.Get(); Menu && Line >= 0 && Line < CHIP_LINES)
 	{
+		LitChipLine = Line; // B-644 review: a click lights its line, so A / D carry on from it
 		Menu->PickTargetPanelChoice(static_cast<ETargetPanelChoice>(Line), Index);
 	}
 }
 
 void UBattleCommandMenuWidget::HoverRow(int32 RowIndex)
 {
+	if (LitChipLine != INDEX_NONE && IsNavigableRow(RowIndex))
+	{
+		LitChipLine = INDEX_NONE; // B-644 review: the pointer on a row takes the light off the chips
+		PushToWidgets();
+	}
 	AActor *Target = GetRowTarget(RowIndex);
 	UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	if (Target && Menu && Rows[RowIndex].bEnabled)
