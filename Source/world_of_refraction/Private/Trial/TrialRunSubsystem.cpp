@@ -214,6 +214,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {
         Pool->EndRunLayer();
+        Pool->ClearEvolutionBonds(); // B-656 (D-285): a new run ends every bond
         // B-529: a member who reaches a trial with no worn record (the hub never drew it) is seeded with its starting
         // gear first, so the run-start record is that, not the kit: the kit is per run (D-221) and must not become its
         // first record and block the starting gear for good.
