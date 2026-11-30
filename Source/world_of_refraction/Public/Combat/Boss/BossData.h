@@ -1,10 +1,4 @@
-// BossData.h
-// B-193 (Enemies §5, D-098, Q-193): a boss's phases. Each phase is a list of conditions (all must
-// hold: an HP point, or hidden ones the player discovers) and what changes once it is reached.
-// Every change is optional and authored per boss. Phases are reached in order and stay reached.
-// Mini-bosses with no authored phases use a preset picked by their style tag.
-// Runtime: UBossPhaseComponent on the boss in the fight. Debug: PrintBossData, wor.Boss.Print.
-// B-211 (D-100 part 1): Triggers, the boss's own "if these conditions, then this" (BossTriggers).
+// D-098, Q-193, D-100
 
 #pragma once
 
@@ -108,8 +102,7 @@ struct WORLD_OF_REFRACTION_API FBossPhase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Changes")
 	TArray<TObjectPtr<USkillDataBase>> AddedSkills;
 
-	/** B-406 (FeelGuide 9, on trial): a HUD-free cinematic played when this phase is reached (bindings: "Boss", "Party").
-	 *  Empty: none. */
+	/** A HUD-free cinematic played when this phase is reached (bindings: "Boss", "Party"). Empty: none. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cinematic")
 	TSoftObjectPtr<ULevelSequence> CinematicSequence;
 };
@@ -176,7 +169,7 @@ struct WORLD_OF_REFRACTION_API FBossTrigger
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trigger")
 	TArray<FBossTriggerCondition> Conditions;
 
-	/** B-212 (Q-212): when it fires. */
+	/** When it fires. (Q-212) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Trigger")
 	FFightMoment When;
 
@@ -201,7 +194,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss")
 	EBossStyle Style = EBossStyle::None;
 
-	/** B-209 (D-100): the memory beating this boss or mini-boss unlocks; empty: none. */
+	/** The memory beating this boss or mini-boss unlocks; empty: none. (D-100) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss")
 	TObjectPtr<UMemoryData> MemoryOnDefeat = nullptr;
 
@@ -214,32 +207,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss")
 	TArray<FBossTrigger> Triggers;
 
-	/** B-355 (D-144): the boss's one rule list: when -> condition -> result ("next phase" is a result).
-	 *  Phases above keep only what changes when reached. BossRules::GetRules adds the old phase
-	 *  conditions and triggers after these. */
+	/** The boss's one rule list: when -> condition -> result ("next phase" is a result). (D-144) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Boss")
 	TArray<FBossRule> Rules;
 
-	/** B-406 (FeelGuide 9, on trial): a HUD-free cinematic before the first turn (bindings: "Boss", "Party"); turn 1
-	 *  waits for it. Empty: none. Phase cinematics are on each phase (FBossPhase::CinematicSequence). */
+	/** A HUD-free cinematic before the first turn (bindings: "Boss", "Party"); turn 1 waits for it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cinematic")
 	TSoftObjectPtr<ULevelSequence> OpeningSequence;
 
-	/** The authored phases, else the style's preset. */
 	TArray<FBossPhase> GetPhasesToUse() const;
 
-	/** Placeholder presets per style (pillar 8). TODO: tune. */
+	// TODO: tune.
 	static TArray<FBossPhase> GetPresetPhases(EBossStyle Style);
 
-	/** The phase a memory adds (Q-191 AddPhase): a last stand near the end. TODO: tune. */
+	// Q-191
+	// TODO: tune.
 	static FBossPhase GetMemoryAddedPhase();
 
-	/** The boss data authored for Character (asset registry), or null. */
 	static UBossData *FindFor(const UCharacterData *Character);
 
 	FString GetBossDataString() const;
 
-	/** Debug: one trigger in words. */
 	static FString GetTriggerString(const FBossTrigger &Trigger);
 
 	UFUNCTION(CallInEditor, Category = "Debug")
