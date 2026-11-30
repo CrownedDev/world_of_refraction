@@ -40,6 +40,11 @@ struct FLoadoutV2SkillRowRef
 {
 	int32 Tab = INDEX_NONE;
 	int32 Row = INDEX_NONE;
+	/** B-643 (Q-643): the "+ Add skill" line after the filled slots; it points at the next free slot, or at none
+	 *  (INDEX_NONE) when every slot is used. */
+	bool bAdd = false;
+
+	bool IsFullAddRow() const { return bAdd && Tab == INDEX_NONE; }
 };
 
 struct FLoadoutV2SkillsPage
@@ -61,6 +66,16 @@ namespace WoRLoadoutV2Skills
 
 	/** Entry's rows, in order (a school's rows after the one before). */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2SkillRowRef> GetRows(const FLoadoutV2SkillsPage &Page, int32 Entry);
+
+	/** B-643 (Q-643, Crown): what the slot list shows: the filled slots in order, then one "+ Add skill" line for the
+	 *  next free slot (or, every slot used, an Add line that points at none). Empty for a bad entry or one with no slots. */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV2SkillRowRef> GetShownRows(const FLoadoutV2SkillsPage &Page, int32 Entry);
+
+	/** B-643: the Add line's right end: "2 of 3 free", or "all 3 slots used". */
+	WORLD_OF_REFRACTION_API FText GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry);
+
+	/** B-643: the shown line of a filled slot (Tab, Row), INDEX_NONE when it isn't shown filled. */
+	WORLD_OF_REFRACTION_API int32 FindShownLine(const TArray<FLoadoutV2SkillRowRef> &Shown, const FLoadoutV2SkillRowRef &Slot);
 
 	/** The Skills page row a reference points at; null when it doesn't. */
 	WORLD_OF_REFRACTION_API const FLoadoutScreenRow *FindRow(const FLoadoutV2SkillsPage &Page, const FLoadoutV2SkillRowRef &Ref);

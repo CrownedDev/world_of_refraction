@@ -2,6 +2,7 @@
 
 #include "UI/Menus/LoadoutV2SkillsModel.h"
 
+#include "Algo/Count.h"
 #include "Combat/TargetType.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Effects/EffectText.h"
@@ -144,6 +145,50 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetRows(const FLoadoutV2Skills
 		}
 	}
 	return Rows;
+}
+
+TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2SkillsPage &Page, int32 Entry)
+{
+	const TArray<FLoadoutV2SkillRowRef> All = GetRows(Page, Entry);
+	TArray<FLoadoutV2SkillRowRef> Shown;
+	if (All.IsEmpty())
+	{
+		return Shown;
+	}
+	FLoadoutV2SkillRowRef Add;
+	Add.bAdd = true;
+	for (const FLoadoutV2SkillRowRef &Ref : All)
+	{
+		const FLoadoutScreenRow *Row = FindRow(Page, Ref);
+		if (Row && Row->Skill)
+		{
+			Shown.Add(Ref);
+		}
+		else if (Add.Tab == INDEX_NONE)
+		{
+			Add.Tab = Ref.Tab; // the first free slot is the one Add fills
+			Add.Row = Ref.Row;
+		}
+	}
+	Shown.Add(Add);
+	return Shown;
+}
+
+FText WoRLoadoutV2Skills::GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry)
+{
+	const TArray<FLoadoutV2SkillRowRef> All = GetRows(Page, Entry);
+	const int32 Free = Algo::CountIf(All, [&Page](const FLoadoutV2SkillRowRef &Ref)
+									 {
+										 const FLoadoutScreenRow *Row = FindRow(Page, Ref);
+										 return !Row || !Row->Skill;
+									 });
+	return Free > 0 ? FText::Format(LOCTEXT("AddSkillFree", "{0} of {1} free"), Free, All.Num())
+					: FText::Format(LOCTEXT("AddSkillFull", "all {0} slots used"), All.Num());
+}
+
+int32 WoRLoadoutV2Skills::FindShownLine(const TArray<FLoadoutV2SkillRowRef> &Shown, const FLoadoutV2SkillRowRef &Slot)
+{
+	return Shown.IndexOfByPredicate([&Slot](const FLoadoutV2SkillRowRef &Ref) { return !Ref.bAdd && Ref.Tab == Slot.Tab && Ref.Row == Slot.Row; });
 }
 
 const FLoadoutScreenRow *WoRLoadoutV2Skills::FindRow(const FLoadoutV2SkillsPage &Page, const FLoadoutV2SkillRowRef &Ref)
