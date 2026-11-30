@@ -53,7 +53,6 @@ struct WORLD_OF_REFRACTION_API FFightMoment
 
 	bool IsAtFightStart() const { return Moment == EFightMoment::FightStart; }
 
-	/** Debug: the moment in words. */
 	FString ToString() const
 	{
 		const FString Name = UEnum::GetDisplayValueAsText(Moment).ToString();

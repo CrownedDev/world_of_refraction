@@ -29,8 +29,7 @@ struct WORLD_OF_REFRACTION_API FReactionTrigger
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	FName TriggerId;
 
-	/** B-337b: all must hold for one party member (the wearer: the gear subjects read only theirs) and one
-	 *  opposing combatant (Target; FacingEnemy). Added to the old fields below. Nothing authored: never fires. */
+	/** B-337b: all must hold for one party member (the wearer: the gear subjects read only theirs) and one opposing combatant (Target; */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	FWoRConditionSet Conditions;
 
@@ -77,17 +76,13 @@ public:
 	void PrintTriggers() const;
 
 #if WITH_EDITOR
-	/** B-337e: each reaction effect's condition group follows its edited old rows (FSkillEffect::MigrateConditionGroup). */
 	virtual void PostEditChangeChainProperty(FPropertyChangedChainEvent &PropertyChangedEvent) override;
 #endif
 };
 
-/** One reaction that fired this fight. Points into the trigger list FindFired was given: use it
- *  before that list changes or goes away. */
 struct FFiredReaction
 {
 	const FReactionTrigger *Trigger = nullptr;
-	/** Index in the gathered list; keeps its effects' ids apart from other reactions'. */
 	int32 TriggerIndex = INDEX_NONE;
 	AActor *Wearer = nullptr;
 	AActor *Faced = nullptr;
@@ -95,44 +90,26 @@ struct FFiredReaction
 
 namespace ReactionTriggers
 {
-	/** Every authored reaction (all UReactionTriggerData assets, sorted by path). */
 	TArray<FReactionTrigger> GatherTriggers();
 
-	/** The gear Actor wears now: its weapons and rings. */
 	TArray<const UEquipmentDataBase *> GetWornItems(const AActor *Actor);
 
-	/** B-337b: Trigger's authored conditions, then RequiredItems / FacingCharacter read across (when
-	 *  RequiredItems is set: one GearEquipped per item, worn by the wearer, and FacingEnemy). */
 	FWoRConditionSet GetConditions(const FReactionTrigger &Trigger);
 
-	/** True when Trigger's conditions are authored and all hold for Wearer facing Faced (WoRConditions). */
 	bool Matches(const FReactionTrigger &Trigger, const AActor *Wearer, const AActor *Faced);
 
-	/** OBSOLETE (B-337b): the old check (Wearer wears every RequiredItem, Faced is the FacingCharacter),
-	 *  kept as the parity reference for Matches until Crown's PIE pass. */
+	// OBSOLETE (B-337b): the old check (Wearer wears every RequiredItem, Faced is the FacingCharacter), kept as the parity reference for Matches until Crown's PIE pass.
 	bool MatchesOld(const FReactionTrigger &Trigger, const AActor *Wearer, const AActor *Faced);
 
-	/** Each trigger fires at most once per fight: the first party member and opposing combatant
-	 *  that match. */
 	TArray<FFiredReaction> FindFired(const TArray<FReactionTrigger> &Triggers, const TArray<AActor *> &Party,
 									 const TArray<AActor *> &Opposing);
 
-	/** Put each fired reaction's effects on its wearer or faced character, log its quest and
-	 *  dialogue. Returns the number of effects applied. */
 	int32 ApplyFired(const TArray<FFiredReaction> &Fired);
 
-	/** Memory boss changes for this fight: the run memories naming one of the Opposing combatants'
-	 *  characters add up (weaken -1, strengthen +1 step, capped) to one net change on it; phase
-	 *  changes wait for B-193. Returns the number of combatants changed. Obsolete since B-211
-	 *  (D-100: memories no longer change bosses; BossTriggers do): no game caller; remove after
-	 *  Crown's PIE pass. */
+	// Obsolete since B-211 (D-100: memories no longer change bosses; BossTriggers do): no game caller; remove after Crown's PIE pass.
 	int32 ApplyMemoryBossModifiers(const TArray<TObjectPtr<UMemoryData>> &RunMemories, const TArray<AActor *> &Opposing);
 
-	/** NetSteps (weaken -1, strengthen +1 each; capped) on Boss's max HP and damage, before the
-	 *  fight: it starts at its new full HP. False when nothing changed. Shared by memory boss
-	 *  changes and boss triggers (B-211). A second call refreshes the same effects instead of adding
-	 *  to them: pass the fight's whole net. Mid-fight (B-212, Q-212) the boss keeps its share of HP,
-	 *  and a net of 0 takes the change off. */
+	// Q-212
 	bool ApplyBossSteps(AActor *Boss, int32 NetSteps, bool bBeforeFight = true);
 
 	FString GetTriggerString(const FReactionTrigger &Trigger);

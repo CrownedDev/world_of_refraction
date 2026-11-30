@@ -23,20 +23,13 @@ class WORLD_OF_REFRACTION_API UFightTriggers : public UObject
 	GENERATED_BODY()
 
 public:
-	/** Find the reactions that match Party against Opposing. Returns the fight-start ones to apply
-	 *  now (they point into this object's copy of Reactions); the rest wait. */
 	TArray<FFiredReaction> StartReactions(const TArray<FReactionTrigger> &InReactions, const TArray<AActor *> &Party,
 										  const TArray<AActor *> &Opposing);
 
-	/** BossTriggers::ApplyTo for Boss (fight-start triggers now); the mid-fight ones whose
-	 *  conditions hold wait. Returns how many fired now. */
 	int32 StartBoss(AActor *Boss, const UBossData &Data, const TArray<AActor *> &Party);
 
-	/** StartBoss for each opposing combatant with boss data. */
 	int32 StartBosses(const TArray<AActor *> &Party, const TArray<AActor *> &Opposing);
 
-	/** Listen (or stop) for the waiting triggers' moments: turns, damage, HP and boss phases. Call
-	 *  after StartReactions / StartBosses: HP lines count from the HP then. */
 	void Watch(bool bWatch);
 
 	UFUNCTION()
@@ -55,7 +48,6 @@ public:
 	int32 GetWaitingCount() const;
 	int32 GetFiredMidFightCount() const { return FiredMidFight; }
 
-	/** Debug: each waiting trigger and its moment. */
 	FString GetFightTriggersString() const;
 
 private:
@@ -64,9 +56,7 @@ private:
 		FFightMoment When;
 		TArray<TWeakObjectPtr<AActor>> Ours;
 		TArray<TWeakObjectPtr<AActor>> Theirs;
-		/** HP lines: each subject's side of the line last seen (fires when it becomes met). */
 		TMap<TWeakObjectPtr<AActor>, bool> WasPastLine;
-		/** A reaction (Trigger set), or a boss's AtMoment rule (bBossRule; B-355b: from the one list, BossRules::GetRules). */
 		FFiredReaction Reaction;
 		TWeakObjectPtr<AActor> Boss;
 		FBossRule BossRule;
