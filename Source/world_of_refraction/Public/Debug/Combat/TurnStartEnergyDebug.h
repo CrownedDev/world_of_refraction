@@ -1,7 +1,4 @@
-// TurnStartEnergyDebug.h
-// Inspection for the turn-start Energy refill (B-173, D-089, Combat/Mechanics/TurnStartEnergy.h).
-// - GetEnergyString: an actor's EP, what its next turn start offers, and which gate (if any) refuses it.
-// - PrintEnergy: logs it for every combatant in the world. Console: wor.Energy.Print.
+// D-089
 
 #pragma once
 
