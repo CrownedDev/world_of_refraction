@@ -1,8 +1,4 @@
-// EvolutionPlacementSpec.cpp
-// B-357b part 1 (D-147, Q-357b): the one resolve path for "an evolution attached to X" and what each place gives:
-// the character's own slot always gives its passives; a weapon's or adapter's evolution only to an action charged at
-// level 2, so none at fight start. B-357d: an L2 action from the item holding a gear evolution wears its lasting
-// passives for that action only; an L1 one doesn't.
+// D-147, Q-357b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +32,7 @@ namespace
 		FSkillEffect Effect;
 		FSkillEffectPayload Payload;
 		Payload.EffectType = ESkillEffectType::DefenseBuff;
-		Payload.bPermanent = true; // a lasting passive (B-357d: only those come on for an action)
+		Payload.bPermanent = true;
 		Effect.EffectName = TEXT("Evolution placement test passive");
 		Effect.Payloads.Add(Payload);
 		Bundle->Effects.Add(Effect);
@@ -193,7 +189,7 @@ void FEvolutionPlacementSpec::Define()
 			const float MindBare = Char->GetEvolutionModifiedMind();
 			const float FireBare = Loadout->GetActiveResistanceBonus(Loadout->GetOwner()).Fire;
 			L.PrimaryWeapon.WeaponEntry.AttachedItem = EvolutionPlacementTestSocket(Evolution);
-			const TArray<FAttachedEvolution> OnWeapon = Loadout->GatherAttachedEvolutions(); // review: the weapon's is really seen
+			const TArray<FAttachedEvolution> OnWeapon = Loadout->GatherAttachedEvolutions();
 			TestTrue(TEXT("weapon: its evolution is attached there"), OnWeapon.Num() == 1 && OnWeapon[0].Place == EEvolutionPlace::Weapon);
 			TestEqual(TEXT("weapon: no resistance"), Loadout->GetActiveResistanceBonus(Loadout->GetOwner()).Fire, FireBare, EVOLUTION_PLACEMENT_TEST_TOLERANCE);
 			TestEqual(TEXT("weapon: no pillar percent"), Char->GetEvolutionModifiedMind(), MindBare, EVOLUTION_PLACEMENT_TEST_TOLERANCE);
@@ -208,7 +204,7 @@ void FEvolutionPlacementSpec::Define()
 			}
 			else
 			{
-				AddWarning(TEXT("bare Mind is 0: the pillar percent can't be seen here")); // review: say so rather than pass silently
+				AddWarning(TEXT("bare Mind is 0: the pillar percent can't be seen here"));
 			}
 		});
 
@@ -288,4 +284,4 @@ void FEvolutionPlacementSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

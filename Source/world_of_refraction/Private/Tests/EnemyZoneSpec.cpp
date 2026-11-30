@@ -1,6 +1,4 @@
-// EnemyZoneSpec.cpp
-// B-186 (Enemies §4, Q-186): a zone on the map sets the strength of the fights started inside it
-// (the highest tier where zones overlap), so the same team fights at two strengths in two zones.
+// Q-186
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,7 +15,6 @@ namespace
 	constexpr int32 ZONE_TEST_LOW_TIER = 1;
 	constexpr int32 ZONE_TEST_HIGH_TIER = 3;
 	const FVector ZONE_TEST_FAR_AWAY(100000.0f, 0.0f, 0.0f);
-	/** Inside the default box (1000 half-extent) only once it is scaled by ZONE_TEST_SCALE. */
 	constexpr float ZONE_TEST_SCALE = 2.0f;
 	constexpr float ZONE_TEST_YAW = 45.0f;
 	const FVector ZONE_TEST_SCALED_POINT(1500.0f, 0.0f, 0.0f);
@@ -105,7 +102,6 @@ void FEnemyZoneSpec::Define()
 		TestTrue(TEXT("a weak enemy outside every zone (guide F): fits"), AEnemyZone::DescribePlacementBelowGuide(TEXT("Camp"), Outside, {Weak}).IsEmpty());
 		TestTrue(TEXT("no encounters on this map: nothing reported"), AEnemyZone::FindEncountersBelowGuide(TestWorld->GetWorld()).IsEmpty());
 
-		// The map walk: an encounter actor (a pawn standing for its team, no EncounterData) inside the zone.
 		UCharacterData *Placed = FWoRTestWorld::NewCharacterData();
 		Placed->Name = TEXT("Placed");
 		Placed->EnemyTier = EItemTier::F_Tier;
@@ -134,8 +130,7 @@ void FEnemyZoneSpec::Define()
 		const int32 HighTier = AEnemyZone::FindZoneAt(TestWorld->GetWorld(), ZONE_TEST_FAR_AWAY).Tier;
 		TestEqual(TEXT("First zone found"), LowTier, ZONE_TEST_LOW_TIER);
 		TestEqual(TEXT("Second zone found"), HighTier, ZONE_TEST_HIGH_TIER);
-		// As ABattleGameMode: the door scales damage (Hard x1.2), the HP share stays x1 (Q-293c); the zone enters
-		// nowhere (D-120): the two enemies end identical whatever zone they stood in.
+		// Q-293c, D-120
 		const float HealthShare = TrialGate::GetEnemyHealthMultiplier(ETrialDifficulty::Hard);
 		TestTrue(TEXT("Door applied in the low zone"), TrialGate::ApplyEnemyStrength(InLow->GetOwner(), HealthShare, Hard));
 		TestTrue(TEXT("Door applied in the high zone"), TrialGate::ApplyEnemyStrength(InHigh->GetOwner(), HealthShare, Hard));
