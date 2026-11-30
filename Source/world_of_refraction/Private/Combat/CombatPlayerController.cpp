@@ -81,9 +81,9 @@ namespace CombatMenuKeys
 			{TEXT("IA_Combat_MenuRight"), EKeys::D, EBattleMenuNav::Right, TEXT("the next chip of the lit chip line, wrapping; on the field, the next target")},
 			{TEXT("IA_Combat_MenuTargetPrevPad"), EKeys::Gamepad_DPad_Up, EBattleMenuNav::TargetPrevious, TEXT("the previous target, in a target pick only")},
 			{TEXT("IA_Combat_MenuTargetNextPad"), EKeys::Gamepad_DPad_Down, EBattleMenuNav::TargetNext, TEXT("the next target, in a target pick only")},
-			// B-436d (Q-436d): Y is the infusion line and Tab skips the cinematic in a target step, so F and L3; the main menu's Switch weapon (L3) is main-menu only.
+			// B-436d (Q-436d): Y is the infusion line and Tab skips the cinematic in a target step, so F and RT; L3 is Switch weapon, which also works in a target step (InputMap).
 			{TEXT("IA_Combat_MenuTargetSide"), EKeys::F, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
-			{TEXT("IA_Combat_MenuTargetSidePad"), EKeys::Gamepad_LeftThumbstick, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
+			{TEXT("IA_Combat_MenuTargetSidePad"), EKeys::Gamepad_RightTrigger, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
 		};
 		return Keys;
 	}
