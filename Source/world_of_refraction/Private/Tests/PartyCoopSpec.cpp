@@ -1,10 +1,4 @@
-// PartyCoopSpec.cpp
-// B-360 (D-150): the co-op party. At most three; a joining player takes an AI seat the host picks, and that
-// member's gear and pouch go to the host; no free AI seat means the party is full and the join is refused.
-// B-360b (D-150 point 2): a character already in the party joins again as a separate copy: its own member id,
-// its own pool key, its own claim; a battle pawn finds its slot by the id stamped on it; the save keeps both.
-// B-233b (Q-233b): in a run a new friend is seated only at a rest spot; a friend who leaves drops out to an AI seat
-// held for it, and takes it back (its member and gear) when seated again.
+// D-150, Q-233b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,7 +22,7 @@
 #include "Save/WoRSaveTypes.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialRunSubsystem.h"
-#include "OnlineSubsystemTypes.h" // FUniqueNetIdString (B-233b: test players' ids)
+#include "OnlineSubsystemTypes.h"
 
 namespace
 {
@@ -50,7 +44,7 @@ namespace
 	FPartyMember CoopMember(UCharacterData *Character, bool bAISeat)
 	{
 		FPartyMember Member;
-		Member.PawnClass = ACombatCharacter::StaticClass(); // a save round trip keeps only a member with a pawn class
+		Member.PawnClass = ACombatCharacter::StaticClass();
 		Member.CharacterData = Character;
 		Member.bAISeat = bAISeat;
 		Member.bPlayerControlled = !bAISeat;
@@ -285,13 +279,11 @@ void FPartyCoopSpec::Define()
 		TestEqual(TEXT("slot by data: the first copy"), PartySession->GetMemberSlotByData(Leader), 0);
 		TestEqual(TEXT("the second occurrence: the copy"), PartySession->GetNthMemberSlotByData(Leader, 1), 1);
 
-		// The copy's pouch is its own.
 		Pool->AddCrystalToPool(COOP_TEST_GEM, COOP_TEST_STACK);
 		Pool->CarryOrStore(CopyKey, COOP_TEST_GEM, COOP_TEST_STACK);
 		TestEqual(TEXT("the copy carries the gems"), Pool->GetCarriedCount(CopyKey, COOP_TEST_GEM), COOP_TEST_STACK);
 		TestEqual(TEXT("the first copy does not"), Pool->GetCarriedCount(UPoolSubsystem::GetCharacterKey(Leader), COOP_TEST_GEM), 0);
 
-		// Claims: the joiner commands its copy, not the host's.
 		TestTrue(TEXT("the joiner claims the copy"), Joiner->ClaimsMember(Copy.MemberId));
 		TestFalse(TEXT("not the leader's member"), Joiner->ClaimsMember(LeaderId));
 		Host->ClaimMember(LeaderId);
@@ -299,7 +291,6 @@ void FPartyCoopSpec::Define()
 		Host->ClaimMember(Copy.MemberId);
 		TestFalse(TEXT("and cannot take the joiner's copy"), Host->ClaimsMember(Copy.MemberId));
 
-		// A battle pawn stamped with the copy's id stands for the copy; one with no stamp for the first copy.
 		AActor *CopyPawn = TestWorld->SpawnCombatant(Leader);
 		AActor *HostPawn = TestWorld->SpawnCombatant(Leader);
 		UCharacterDataComponent *CopyComp = CopyPawn ? CopyPawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
@@ -313,7 +304,6 @@ void FPartyCoopSpec::Define()
 		TestEqual(TEXT("the joiner commands the copy's pawn"), Run->GetCommander(CopyPawn), COOP_TEST_JOINER_ID);
 		TestEqual(TEXT("the host commands its own"), Run->GetCommander(HostPawn), COOP_TEST_HOST_ID);
 
-		// The save keeps both the id and the key form.
 		const FSavedParty Saved = USaveSubsystem::CaptureParty(Party, false);
 		if (!TestEqual(TEXT("two saved members"), Saved.Members.Num(), 2)) return;
 		TestTrue(TEXT("the copy's id and key form are saved"), Saved.Members[1].MemberId == Copy.MemberId && Saved.Members[1].bKeyedByMember);
@@ -347,4 +337,4 @@ void FPartyCoopSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
