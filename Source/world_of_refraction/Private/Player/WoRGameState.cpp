@@ -1,4 +1,3 @@
-// WoRGameState.cpp
 
 #include "Player/WoRGameState.h"
 #include "Player/TurnStateComponent.h"

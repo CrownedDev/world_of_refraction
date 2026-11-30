@@ -1,4 +1,3 @@
-// WoRPlayerState.cpp
 
 #include "Player/WoRPlayerState.h"
 

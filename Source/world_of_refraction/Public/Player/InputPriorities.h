@@ -1,6 +1,3 @@
-// InputPriorities.h
-// B-129: every Enhanced Input mapping-context priority the C++ adds, in one place (higher wins a shared key).
-// Each context and its priority has its row in docs/Design/InputMap.md ("Mapping contexts").
 
 #pragma once
 

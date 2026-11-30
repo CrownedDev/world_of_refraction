@@ -1,20 +1,5 @@
-// RunStateComponent.h
-// B-232 (D-129 two-player slice, Design/CoopStateOwnership.md): the run state every player shares and the side's
-// roster, on the GameState. The server copies them from UTrialRunSubsystem and UPartySessionSubsystem (they keep the
-// run across level travel; a GameState lives for one level) when the level starts; clients get them by replication.
-// Reads go through the static Get* helpers: the GameState's copy when there is one, else the subsystem (standalone,
-// headless specs), so every caller has one path.
-// Seats (Q-21-audit, D-150): a member a player claimed (AWoRPlayerState::ClaimCharacter) is that player's; an AI seat
-// is AI; in multiplayer every slot is one or the other (no unclaimed members, D-150: an unclaimed one falls to the host).
-// The B-232 rotation (RotationIndex, NoteTurnTaken, ResetRotation) is OBSOLETE (B-360): kept until Crown's PIE.
-// Joining mid-run (D-150): a player asks for a seat (RequestJoin); the host picks the AI seat it replaces (AcceptJoin:
-// `wor.Party.AcceptJoin`, or the placeholder `wor.UI.JoinSeat`); that member's gear and pouch go to the host.
-// B-232d: the run's found features, memories and unspent levels join it (PullRunProgress on each change).
-// B-233b (Q-233b): in a run a new friend is seated only while the party is at a rest spot (UTrialRunSubsystem::
-// IsAtRestSpot: rested there, not yet walked away). A friend who leaves (its connection logs out) drops out: its members become AI seats held for it (in a
-// fight the host commands them until it ends, then they turn AI); seated again on a held seat, it takes its own member
-// back with its gear, anywhere outside a fight.
-// Debug: GetDebugString, `wor.Run.PrintState`, `wor.Party.PrintJoinRequests`.
+// D-129, Q-21, D-150, Q-233b
+// OBSOLETE (B-360): kept until Crown's PIE.
 
 #pragma once
 
@@ -39,7 +24,7 @@ namespace RunJoinRules
 	WORLD_OF_REFRACTION_API bool CanSeatJoiner(bool bInRun, bool bHostAtRestSpot, bool bOwnHeldSeat);
 }
 
-/** D-150: a player waiting to join the run with its own character; the host picks the AI seat it takes. */
+/** A player waiting to join the run with its own character; the host picks the AI seat it takes. (D-150) */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FRunJoinRequest
 {
@@ -55,12 +40,12 @@ struct WORLD_OF_REFRACTION_API FRunJoinRequest
 	UPROPERTY(BlueprintReadOnly, Category = "Run State")
 	TSoftClassPtr<ACombatCharacter> PawnClass;
 
-	/** B-561 (stage 5): a guest's own character, built from these picks on the host; its member keeps them. */
+	/** A guest's own character, built from these picks on the host; its member keeps them. */
 	UPROPERTY(BlueprintReadOnly, Category = "Run State")
 	FPlayerPicks Picks;
 };
 
-/** B-232d: one character's pillar levels waiting to be placed this run, as replicated. */
+/** One character's pillar levels waiting to be placed this run, as replicated. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FRunUnspentLevels
 {
@@ -164,7 +149,7 @@ private:
 	void HandlePartyChanged(UParty *Party);
 
 	void HandleLogout(class AGameModeBase *GameMode, AController *Exiting);
-	/** B-233b: a fight with seats waiting to turn AI ended. */
+	/** A fight with seats waiting to turn AI ended. */
 	UFUNCTION()
 	void HandleCombatEndedForDrops(int32 FinalTurnCount);
 	void ApplyPendingSeatDrops();
@@ -196,8 +181,7 @@ private:
 	UPROPERTY(Replicated)
 	TArray<FRunRosterEntry> Roster;
 
-	// B-232d: the run's progress that changes mid-level (PullRunProgress). On a client its arrival refreshes the map
-	// features (OnRep_RunProgress), which may have checked before it came.
+	// The run's progress that changes mid-level (PullRunProgress). On a client its arrival refreshes the map features (OnRep_RunProgress), which may have checked before it came.
 	UPROPERTY(ReplicatedUsing = OnRep_RunProgress)
 	TArray<FName> FoundFeatureIds;
 

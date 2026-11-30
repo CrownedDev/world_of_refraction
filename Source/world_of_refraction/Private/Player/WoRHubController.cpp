@@ -1,4 +1,3 @@
-// WoRHubController.cpp
 
 #include "Player/WoRHubController.h"
 
