@@ -1,7 +1,4 @@
-// PiecesStartEmptySpec.cpp
-// B-521 (D-224, AssetOverhaulPlan §3 step 2, stage 3): a new piece (bought, found, given, restored) starts with an empty
-// socket; the asset's baked crystal is read only for the old authored layout (CreateFromAuthored*) until stage 6. A
-// merchant's price no longer adds the baked crystal.
+// D-224
 
 #if WITH_DEV_AUTOMATION_TESTS
 
