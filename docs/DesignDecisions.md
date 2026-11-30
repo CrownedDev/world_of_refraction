@@ -1721,6 +1721,10 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 ### D-283 — The weapon switch in a target step is Attack's only
 **Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-649)
 **Answer (Crown):** in a target step the weapon switch (B-592's weapon line, 2 / X; 6 / L3 on the main menu) works only when the step comes from **Attack**. In a skill's target step (Ability, Spell, Ritual) it does nothing and its hint is not shown, because the skill belongs to its weapon.
+### D-284 — An evolution goes in as the first gear entry
+**Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 (Crown's PIE: "Free the first entry for the evolution.") · **Blocks:** nothing (B-650)
+**Answer (Crown):** picking an Evolution in a gear entry is no longer refused. The evolution goes in as the first gear entry and the others shift down; only a Refractor's innate row sits above it. The cells budget and the main / off-hand pairing stay valid.
+**Built (B-650), where nothing can shift (the loadout has fixed places, D-221):** a Generic's first weapon moves to its second weapon entry, its off hand with it; with two weapons, adding an evolution is refused ("... nothing here can move down to make room"), but picking it in the second weapon's entry replaces that weapon and moves the first down. A Resonator's one weapon and a Refractor's one entry have nowhere to go, so those still refuse, saying why.
 
 ### D-281 — Battle menu keys: E confirms, Q goes back, A / D move along a chip row
 **Status:** DECIDED (Crown, 2026-11-29, through the brain) · **Raised:** 2026-11-29 (Crown's PIE: the infusion chips couldn't be clicked or cycled) · **Blocks:** nothing (built in B-644)
