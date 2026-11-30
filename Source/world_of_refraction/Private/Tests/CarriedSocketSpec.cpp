@@ -1,7 +1,4 @@
-// CarriedSocketSpec.cpp
-// CS-4 (docs/Audits/CharacterStateAudit.md, clash 4): a crystal swapped on the trial map between fights stays swapped
-// at the next fight. The last fight's carried copy (FPartyMember::CarriedGear) used to put the old crystal back over
-// the owned piece. A removed crystal is destroyed, not returned to the pouch (CL-28b).
+// CL-28b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -53,7 +50,6 @@ void FCarriedSocketSpec::Define()
 		Party->Members.Add(Member);
 		Slot = PartySession->GetMemberSlotByData(Data);
 
-		// The member's pawn wears an owned sword with the old gem, as the last fight left it.
 		AActor *Pawn = TestWorld->SpawnCombatant(Data);
 		Crystals = FWoRTestWorld::AddComponent<UCrystalInventoryComponent>(Pawn);
 		FWoRTestWorld::AddComponent<UEvolutionInventoryComponent>(Pawn);
@@ -79,15 +75,13 @@ void FCarriedSocketSpec::Define()
 	It("keeps a gem swapped between fights at the next fight, and the removed gem stays destroyed", [this]()
 	{
 		if (!TestTrue(TEXT("Set up"), Slot != INDEX_NONE && OwnedSword())) return;
-		PartySession->SetMemberCarriedState(Slot, Loadout->SnapshotCarriedGear(), FCarriedAbsorptionState()); // fight one ends
+		PartySession->SetMemberCarriedState(Slot, Loadout->SnapshotCarriedGear(), FCarriedAbsorptionState());
 
-		// On the map: the old gem comes out (destroyed) and the new one goes in.
 		const int32 SwordIndex = Inventory->Weapons.IndexOfByPredicate([this](const FWeaponInventoryEntry &E) { return E.PersistentID == SwordID; });
 		TestTrue(TEXT("Old gem removed"), Inventory->RemoveCrystalFromWeapon(SwordIndex));
 		Inventory->AddCrystal(CARRIED_SOCKET_NEW_GEM);
 		TestTrue(TEXT("New gem socketed"), Inventory->AttachCrystalToWeapon(SwordID, CARRIED_SOCKET_NEW_GEM));
 
-		// Fight two: the pawn's BeginPlay applies the carry (CharacterDataComponent.cpp, B-115).
 		Loadout->ApplyCarriedGear(PartySession->GetMemberCarriedState(Slot)->CarriedGear);
 		TestTrue(TEXT("The owned sword holds the new gem"), OwnedSword()->AttachedItem.Crystal.Id == CARRIED_SOCKET_NEW_GEM);
 		TestTrue(TEXT("The worn sword holds the new gem"),
@@ -99,11 +93,11 @@ void FCarriedSocketSpec::Define()
 	It("still carries the last fight's wear when nothing was swapped", [this]()
 	{
 		if (!TestTrue(TEXT("Set up"), Slot != INDEX_NONE && OwnedSword())) return;
-		Loadout->FindAttachedItemByHolder(OwnedSword()->Weapon)->Crystal.CurrentDurability = CARRIED_SOCKET_WORN_DURABILITY; // the fight's wear
+		Loadout->FindAttachedItemByHolder(OwnedSword()->Weapon)->Crystal.CurrentDurability = CARRIED_SOCKET_WORN_DURABILITY;
 		PartySession->SetMemberCarriedState(Slot, Loadout->SnapshotCarriedGear(), FCarriedAbsorptionState());
 		Loadout->ApplyCarriedGear(PartySession->GetMemberCarriedState(Slot)->CarriedGear);
 		TestEqual(TEXT("The owned gem keeps its wear"), OwnedSword()->AttachedItem.GetCurrentDurability(), CARRIED_SOCKET_WORN_DURABILITY);
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

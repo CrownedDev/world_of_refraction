@@ -1,7 +1,4 @@
-// CarriedStateSpec.cpp
-// B-115 (D-013, D-093, Q-115): what fight 1 of a run leaves on a member's crystals and Broken
-// Darkness pool is what fight 2 starts with: wear, a destroyed gem, the absorption stacks and
-// overload EP. Trial entry and hub return wipe it.
+// D-013, D-093, Q-115
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -53,7 +50,6 @@ BEGIN_DEFINE_SPEC(FCarriedStateSpec, "WoR.Party.CarriedState",
 	URingData *Ring = nullptr;
 	int32 Slot = INDEX_NONE;
 
-	/** A fresh spawn of the member, as each fight builds it: both gems at full durability. */
 	ULoadoutComponent *SpawnFresh()
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Data);
@@ -157,4 +153,4 @@ void FCarriedStateSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
