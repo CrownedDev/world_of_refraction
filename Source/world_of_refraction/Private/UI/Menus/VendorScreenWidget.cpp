@@ -510,6 +510,9 @@ void UVendorScreenWidget::RefreshData()
 	case EVendorScreenTab::Curses:
 		Page = WoRVendorScreen::BuildCursesPage(World, Payer.Get());
 		break;
+	case EVendorScreenTab::Release:
+		Page = WoRVendorScreen::BuildReleasePage(World, Payer.Get()); // B-656
+		break;
 	case EVendorScreenTab::Merge:
 		Page = WoRVendorScreen::BuildMergePage(World, MemberKey(), MergeTargets);
 		break;
@@ -583,6 +586,9 @@ void UVendorScreenWidget::RefreshData()
 		break;
 	case EVendorScreenTab::Curses:
 		Hints = LOCTEXT("HintsCurses", "{Tabs}  Service        {Confirm}  Clear        {Back}  Leave");
+		break;
+	case EVendorScreenTab::Release:
+		Hints = LOCTEXT("HintsRelease", "{Tabs}  Service        {Confirm}  Release        {Back}  Leave"); // B-656
 		break;
 	case EVendorScreenTab::Merge:
 		Hints = LOCTEXT("HintsMerge", "{SubTabs}  Character        {Tabs}  Service        Left / Right  Tier        {Confirm}  Merge        {Back}  Leave");
