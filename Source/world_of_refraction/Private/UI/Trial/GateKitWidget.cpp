@@ -109,7 +109,13 @@ void UGateKitWidget::ChangeRow(int32 Delta)
 	{
 		return;
 	}
+	const FStartKitPick Before = Pick;
 	WoRGateKit::StepRow(Pick, Member->Class, *List, Row, Delta);
+	const bool bChanged = Pick.Weapon != Before.Weapon || Pick.Skills != Before.Skills || Pick.Adapters != Before.Adapters || Pick.Spells != Before.Spells;
+	if (!bChanged)
+	{
+		return;
+	}
 	WoRGateKit::Save(GetGameInstance(), *Member, Pick);
 	bSet = true;
 	Refresh();

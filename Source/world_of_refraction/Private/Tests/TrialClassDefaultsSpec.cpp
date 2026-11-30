@@ -249,7 +249,33 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("its innate places hold the picks"), Worn && Worn->InnateSpells == StartKit.InnateSpellPicks);
 		const FWornGear *Start = Pool->GetRunStartWornGear().Find(Key());
 		TestTrue(TEXT("its home innate spells wait at home"), Start && Start->InnateSpells.Num() == 1 && !StartKit.InnateSpellPicks.Contains(Start->InnateSpells[0]));
-		Pool->EndRunLayer();
+		const TArray<TObjectPtr<USpellData>> Home = Start ? Start->InnateSpells : TArray<TObjectPtr<USpellData>>();
+		Pool->CloseRun(EPoolRunEnding::Kept);
+		const FWornGear *After = Pool->GetWornGear(Key());
+		TestTrue(TEXT("a kept run gives its own innate spells back"), After && After->InnateSpells == Home);
+	});
+
+	It("keeps the class kit's starting skills and a same piece's crystal under a Gate kit; an empty Gate kit keeps the class gear (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		FClassDefaultLoadout &ClassKit = Kits->Defaults[ECharacterClass::Generic];
+		ClassKit.StartingSkills.Add(KitSkill);
+		ClassKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal = KIT_TEST_GEM;
+		UAbilityData *GateSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FStartKitPick Pick;
+		Pick.Weapon = KitAsset;
+		Pick.Skills = {GateSkill};
+		const FClassDefaultLoadout Applied = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TestTrue(TEXT("the class kit's starting skills stay"), Applied.StartingSkills == ClassKit.StartingSkills);
+		TestTrue(TEXT("the same sword keeps its crystal"), Applied.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == KIT_TEST_GEM);
+		TestTrue(TEXT("with the Gate's skills"), Applied.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == TArray<TObjectPtr<UAbilityData>>({GateSkill}));
+
+		Pick.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		const FClassDefaultLoadout Other = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TestFalse(TEXT("another weapon takes no crystal"), Other.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == KIT_TEST_GEM);
+
+		const FClassDefaultLoadout Empty = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, FStartKitPick()));
+		TestTrue(TEXT("an empty Gate kit keeps the class gear"), Empty.Pieces.Num() == ClassKit.Pieces.Num() && Empty.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
 	});
 
 	It("keeps the worn gear with no kit, and on a resumed run", [this]()
