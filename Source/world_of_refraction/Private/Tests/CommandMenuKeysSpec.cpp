@@ -1200,6 +1200,18 @@ void FCommandMenuKeysSpec::Define()
 		Menu->RefreshMenu();
 		const auto Press = [this, View](EBattleMenuNav Nav) { return ACombatPlayerController::PressMenuNav(View, Menu, Nav); };
 
+		// One action on A: no menu key's action maps it (the Attack row keeps it for its hint); the pad's forward does.
+		for (const FCombatMenuKey &Key : ACombatPlayerController::GetMenuKeys())
+		{
+			TestFalse(FString::Printf(TEXT("%s doesn't map A"), *Key.ActionName.ToString()),
+					  ACombatPlayerController::GetMappedGamepad(Key) == EKeys::Gamepad_FaceButton_Bottom);
+		}
+		const FCombatMenuKey *AttackKey = ACombatPlayerController::GetMenuKeys().FindByPredicate([](const FCombatMenuKey &Key) { return Key.Category == EPieMenuCategory::Attack; });
+		TestTrue(TEXT("the Attack row's hint is still A"), AttackKey && AttackKey->Gamepad == EKeys::Gamepad_FaceButton_Bottom);
+		TestTrue(TEXT("A is the pad's forward"), ACombatPlayerController::GetMenuKeysString().Contains(
+													 FString::Printf(TEXT("IA_Combat_MenuForwardPad (past the main menu, as E; on it and in the Position picker, the Attack key, B-582c): %s"),
+																	 *EKeys::Gamepad_FaceButton_Bottom.GetDisplayName().ToString())));
+
 		TestTrue(TEXT("A on the main menu is Attack"), Press(EBattleMenuNav::PadAccept));
 		TestTrue(TEXT("the Attack pick"), Menu->IsSingleTargetPickerOpen());
 		TestTrue(TEXT("A again attacks the marked foe, once"), Press(EBattleMenuNav::PadAccept));

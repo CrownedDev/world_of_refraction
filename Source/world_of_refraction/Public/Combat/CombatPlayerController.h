@@ -280,6 +280,9 @@ public:
 	/** B-657 (Q-657): what a battle-menu navigation key does to the new HUD's MenuView once it is let through (Intel and a
 	 *  Guard / Dodge window stand it down first, OnMenuNavKey). False when nothing happened. */
 	static bool PressMenuNav(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu, EBattleMenuNav Nav);
+	/** B-657: the pad button BuildMenuKeys maps on Binding's action; invalid for none. The Attack row's A is its hint only:
+	 *  the pad's A is IA_Combat_MenuForwardPad, so one press is one action. */
+	static FKey GetMappedGamepad(const FCombatMenuKey &Binding);
 	/** B-406b (Q-406b): ends the boss cinematic playing in WorldContext's fight on this machine (the director's
 	 *  FinishBossCinematic: HUD back, then turn 1 or the held request goes on). True if one was playing. Local only:
 	 *  on a co-op client it ends the local view, and the server's hold ends on its own end or the cap. */

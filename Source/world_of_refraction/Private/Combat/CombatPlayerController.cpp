@@ -672,11 +672,9 @@ void ACombatPlayerController::BuildMenuKeys()
 		// (priority 0) must still reach the defense window on an enemy's turn.
 		Action->bConsumeInput = false;
 		MenuKeysContext->MapKey(Action, Binding.Keyboard);
-		// B-657 (Q-657): the pad's A is IA_Combat_MenuForwardPad, which presses Attack where A is Attack (PressMenuNav);
-		// the row keeps A for its hint. Two actions on A would press twice.
-		if (Binding.Gamepad.IsValid() && Binding.Category != EPieMenuCategory::Attack)
+		if (const FKey Gamepad = GetMappedGamepad(Binding); Gamepad.IsValid())
 		{
-			MenuKeysContext->MapKey(Action, Binding.Gamepad);
+			MenuKeysContext->MapKey(Action, Gamepad);
 		}
 		switch (Binding.Category)
 		{
@@ -772,6 +770,12 @@ void ACombatPlayerController::OnMenuNavKey(const FInputActionInstance &Instance)
 	{
 		PressMenuNav(MenuView, WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()), MenuNavKinds[Index]);
 	}
+}
+
+FKey ACombatPlayerController::GetMappedGamepad(const FCombatMenuKey &Binding)
+{
+	// B-657 (Q-657): IA_Combat_MenuForwardPad presses Attack where A is Attack (PressMenuNav); two actions on A would press twice.
+	return Binding.Category == EPieMenuCategory::Attack ? FKey() : Binding.Gamepad;
 }
 
 bool ACombatPlayerController::PressMenuNav(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu, EBattleMenuNav Nav)
