@@ -6,6 +6,7 @@
 
 #include "AgentPlay/AgentPlaySchedule.h"
 #include "CoreMinimal.h"
+#include "Debug/Perf/FrameTimeStats.h"
 #include "ToolsetRegistry/ToolCallAsyncResult.h"
 #include "ToolsetRegistry/ToolsetDefinition.h"
 #include "ToolsetRegistry/ToolsetImage.h"
@@ -58,6 +59,18 @@ struct FWoRAgentPlayReport
 
 	UPROPERTY(BlueprintReadOnly, Category = "WoRAgentPlay")
 	int32 Height = 0;
+
+	/** B-576: the sequence's frame times (frames with the tool's own screenshot or picture probe left out). */
+	UPROPERTY(BlueprintReadOnly, Category = "WoRAgentPlay")
+	FWoRFrameTimeSummary Smoothness;
+
+	/** B-576: the smoothness and each input's answer time as lines to read. */
+	UPROPERTY(BlueprintReadOnly, Category = "WoRAgentPlay")
+	FString SmoothnessText;
+
+	/** B-576: with MeasureResponse, each key press, mouse press and wheel turn and the time to the first changed picture. */
+	UPROPERTY(BlueprintReadOnly, Category = "WoRAgentPlay")
+	TArray<FWoRInputAnswer> Answers;
 };
 
 /** Completes when a sequence has sent its last input. */
@@ -102,10 +115,11 @@ public:
 	 * the first frame at or after its time; a screenshot shows that frame once drawn. One sequence at a time.
 	 * @param Steps The inputs and screenshots, in any order.
 	 * @param ScreenshotDir Folder for the PNGs, absolute or relative to the project. Empty: Intermediate/AgentPlay. Files of the same step and time are overwritten.
-	 * @return What was sent, with each one's real time and frame, and the screenshots' files.
+	 * @param MeasureResponse B-576: also time each key press, mouse press and wheel turn to the first changed picture. Takes a picture every frame (slow: the frame times then show the tool's cost, so those frames are left out of Smoothness). Leave the first 100 ms free of inputs: the first picture is the baseline.
+	 * @return What was sent, with each one's real time and frame, the screenshots' files, the frame-time numbers (Smoothness) and, with MeasureResponse, each input's answer time.
 	 */
 	UFUNCTION(meta = (AICallable), Category = "WoRAgentPlay")
-	static WORLD_OF_REFRACTIONEDITOR_API UWoRAgentPlayResult *PlaySequence(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir = TEXT(""));
+	static WORLD_OF_REFRACTIONEDITOR_API UWoRAgentPlayResult *PlaySequence(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir = TEXT(""), bool bMeasureResponse = false);
 
 	/**
 	 * Presses a key and releases it HoldMs later, at least one frame apart: a tap, or a hold with a longer time.
@@ -204,5 +218,5 @@ public:
 	static WORLD_OF_REFRACTIONEDITOR_API void CancelSequence(const FString &Why);
 
 private:
-	static UWoRAgentPlayResult *Play(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir);
+	static UWoRAgentPlayResult *Play(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir, bool bMeasureResponse = false);
 };

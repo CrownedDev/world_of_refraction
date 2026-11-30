@@ -3,6 +3,7 @@
 #include "AgentPlay/AgentPlayToolset.h"
 #include "AgentPlay/AgentPlayDebug.h"
 #include "AgentPlay/AgentPlayHold.h"
+#include "Debug/Perf/FrameTimeStats.h"
 #include "Editor.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -36,8 +37,27 @@ namespace
 	/** The agent's first move comes from one pixel away, so the game sees a mouse that moved, as a player's does. */
 	const FVector2D FIRST_MOVE_DELTA(1.0, 0.0);
 
+	/** An input waiting for the first picture that differs from the one before it. */
+	struct FPendingAnswer
+	{
+		int32 AnswerIndex = INDEX_NONE;
+		TArray<uint8> Baseline;
+		double SentSeconds = 0.0;
+	};
+
+	bool IsMeasuredInput(EWoRAgentPlayAction Action)
+	{
+		return Action == EWoRAgentPlayAction::KeyDown || Action == EWoRAgentPlayAction::MouseDown || Action == EWoRAgentPlayAction::MouseWheel;
+	}
+
 	struct FAgentPlayRun
 	{
+		/** B-576: frame lengths, and (when measuring) each input's time to the first changed picture. */
+		FWoRFrameTimeLog FrameLog;
+		bool bMeasureResponse = false;
+		TArray<uint8> LastProbe;
+		TArray<FPendingAnswer> PendingAnswers;
+
 		TArray<FWoRAgentPlayStep> Steps;
 		TArray<FWoRAgentPlayEvent> Events;
 		int32 NextEvent = 0;
@@ -151,6 +171,12 @@ namespace
 		if (Error.IsEmpty())
 		{
 			UE_LOG(LogWoRAgentPlay, Log, TEXT("[AgentPlay] sequence done: %d sent over %d frame(s)"), Run->Report.Fired.Num(), Run->Frame + 1);
+			Run->Report.Smoothness = WoRFrameTime::Summarise(Run->FrameLog.GetSamples());
+			Run->Report.SmoothnessText = WoRFrameTime::GetSummaryString(Run->Report.Smoothness);
+			for (const FWoRInputAnswer &Answer : Run->Report.Answers)
+			{
+				Run->Report.SmoothnessText += TEXT("\n") + WoRFrameTime::GetAnswerString(Answer);
+			}
 			Run->Result->SetValue(Run->Report);
 		}
 		else
@@ -159,6 +185,28 @@ namespace
 			UE_LOG(LogWoRAgentPlay, Warning, TEXT("[AgentPlay] sequence stopped after %d of %d: %s"), Run->NextEvent, Run->Events.Num(), *Error);
 			Run->Result->SetError(FString::Printf(TEXT("%s (%d of %d sent)"), *Error, Run->NextEvent, Run->Events.Num()));
 		}
+	}
+
+	/** This frame's picture, once drawn: each waiting input is answered by the first picture that differs from the one
+	 *  before it, or given up on after ANSWER_WINDOW_MS (its AnswerMs stays negative). */
+	void ResolveAnswers(FAgentPlayRun &Run, TArray<uint8> Probe)
+	{
+		const double Now = FPlatformTime::Seconds();
+		for (int32 Index = Run.PendingAnswers.Num() - 1; Index >= 0; --Index)
+		{
+			const FPendingAnswer &Pending = Run.PendingAnswers[Index];
+			const double WaitedMs = (Now - Pending.SentSeconds) * 1000.0;
+			if (WoRFrameTime::HasPictureChanged(Pending.Baseline, Probe))
+			{
+				Run.Report.Answers[Pending.AnswerIndex].AnswerMs = WaitedMs;
+				Run.PendingAnswers.RemoveAtSwap(Index);
+			}
+			else if (WaitedMs > WoRFrameTime::ANSWER_WINDOW_MS)
+			{
+				Run.PendingAnswers.RemoveAtSwap(Index);
+			}
+		}
+		Run.LastProbe = MoveTemp(Probe);
 	}
 
 	/** The frame's start, before the game reads input: what is due is sent now, so this frame's game tick sees it. */
@@ -181,6 +229,7 @@ namespace
 		{
 			Run.StartSeconds = Now;
 		}
+		Run.FrameLog.OnFrameBegin(Now);
 		const int32 ElapsedMs = FMath::RoundToInt32((Now - Run.StartSeconds) * 1000.0);
 		const int32 Due = WoRAgentPlaySchedule::CountDue(Run.Events, Run.NextEvent, ElapsedMs);
 		for (int32 Index = Run.NextEvent; Index < Run.NextEvent + Due; ++Index)
@@ -192,6 +241,17 @@ namespace
 			Fired.Frame = Run.Frame;
 			Fired.What = SendEvent(Game, Event, Run.Steps[Event.StepIndex]);
 			const int32 FiredIndex = Run.Report.Fired.Add(Fired);
+			if (Run.bMeasureResponse && IsMeasuredInput(Event.Action) && !Run.LastProbe.IsEmpty())
+			{
+				FWoRInputAnswer Answer;
+				Answer.What = Fired.What;
+				Answer.SentAtMs = Run.FrameLog.GetElapsedMs(Now);
+				FPendingAnswer Pending;
+				Pending.AnswerIndex = Run.Report.Answers.Add(Answer);
+				Pending.Baseline = Run.LastProbe;
+				Pending.SentSeconds = Now;
+				Run.PendingAnswers.Add(MoveTemp(Pending));
+			}
 			if (Event.Action == EWoRAgentPlayAction::Screenshot)
 			{
 				Run.ShotsThisFrame.Add(FiredIndex);
@@ -208,7 +268,7 @@ namespace
 			return;
 		}
 		FAgentPlayRun &Run = *GRun;
-		if (!Run.ShotsThisFrame.IsEmpty())
+		if (!Run.ShotsThisFrame.IsEmpty() || Run.bMeasureResponse)
 		{
 			FWoRAgentPlayGame Game;
 			FString Why;
@@ -218,6 +278,11 @@ namespace
 			{
 				FinishRun(Why.IsEmpty() ? TEXT("the screenshot could not be taken") : Why);
 				return;
+			}
+			Run.FrameLog.MarkOwnCapture(); // this frame's length includes the picture: not a stutter
+			if (Run.bMeasureResponse)
+			{
+				ResolveAnswers(Run, WoRFrameTime::DownsampleBrightness(Colors, Size));
 			}
 			for (const int32 FiredIndex : Run.ShotsThisFrame)
 			{
@@ -231,7 +296,7 @@ namespace
 			}
 			Run.ShotsThisFrame.Reset();
 		}
-		if (Run.NextEvent >= Run.Events.Num())
+		if (Run.NextEvent >= Run.Events.Num() && Run.PendingAnswers.IsEmpty())
 		{
 			FinishRun(FString());
 		}
@@ -280,7 +345,7 @@ void UWoRAgentPlayToolset::CancelSequence(const FString &Why)
 	}
 }
 
-UWoRAgentPlayResult *UWoRAgentPlayToolset::Play(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir)
+UWoRAgentPlayResult *UWoRAgentPlayToolset::Play(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir, bool bMeasureResponse)
 {
 	UWoRAgentPlayResult *Result = NewObject<UWoRAgentPlayResult>();
 	FWoRAgentPlayGame Game;
@@ -302,6 +367,7 @@ UWoRAgentPlayResult *UWoRAgentPlayToolset::Play(const TArray<FWoRAgentPlayStep> 
 	WoRAgentPlayHold::Take();
 	GRun = MakeUnique<FAgentPlayRun>();
 	GRun->Steps = Steps;
+	GRun->bMeasureResponse = bMeasureResponse;
 	GRun->Events = WoRAgentPlaySchedule::BuildEvents(Steps);
 	GRun->ScreenshotDir = FPaths::ConvertRelativePathToFull(FPaths::ProjectDir(), ScreenshotDir.IsEmpty() ? DEFAULT_SCREENSHOT_DIR : *ScreenshotDir);
 	const FIntPoint Size = GetPictureSize(Game);
@@ -314,9 +380,9 @@ UWoRAgentPlayResult *UWoRAgentPlayToolset::Play(const TArray<FWoRAgentPlayStep> 
 	return Result;
 }
 
-UWoRAgentPlayResult *UWoRAgentPlayToolset::PlaySequence(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir)
+UWoRAgentPlayResult *UWoRAgentPlayToolset::PlaySequence(const TArray<FWoRAgentPlayStep> &Steps, const FString &ScreenshotDir, bool bMeasureResponse)
 {
-	return Play(Steps, ScreenshotDir);
+	return Play(Steps, ScreenshotDir, bMeasureResponse);
 }
 
 UWoRAgentPlayResult *UWoRAgentPlayToolset::TapKey(const FString &Key, int32 HoldMs)
