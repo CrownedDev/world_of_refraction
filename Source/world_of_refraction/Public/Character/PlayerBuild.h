@@ -1,12 +1,4 @@
-// PlayerBuild.h
-// B-554 (D-228, one-player stage 3): the player's character data is built, not authored. A copy of the shared player
-// asset (UPartySessionSubsystem::PlayerCharacter, DA_Character_Player) takes the picks' name and class and the class
-// table's numbers for that class and element (UClassDefaultLoadoutData::FindNumbers): world levels, action speed, the
-// innate element and Broken Darkness, the portrait. Every reader of UCharacterData then works unchanged
-// (OnePlayerCharacterPlan.md section 2). The copy has a fixed name (BUILT_NAME), so the pool's key for the player stays
-// the same across loads; a save stores the picks and the load builds it again.
-// B-556 (stage 4): its inventory is made from the picks and the class table (MakeInventory), not an old Lord's.
-// Debug: wor.Player.PrintBuilt.
+// D-228
 
 #pragma once
 

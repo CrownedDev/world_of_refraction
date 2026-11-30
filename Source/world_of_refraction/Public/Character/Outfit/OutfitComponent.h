@@ -1,8 +1,3 @@
-// OutfitComponent.h
-// B-279c (Design/CharacterCustomisation.md §4): wears an FOutfitSet on a pawn. One skeletal mesh component per slot,
-// attached to the body mesh and following it by Leader Pose (no mesh merging unless profiling asks for it). Each
-// piece's material gets its colour keys through a dynamic instance. Event-driven: ApplyOutfit runs when the outfit or
-// the body changes, never per tick. Debug: GetOutfitString, wor.Outfit.Print.
 
 #pragma once
 

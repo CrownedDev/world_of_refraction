@@ -1,10 +1,4 @@
-// SpiritLook.h
-// B-558 (D-238, one-player stage 4b): how a body shows its spirit, for the player and for the hub's recruits. A worn
-// spirit (a form) puts its mesh and materials on; Male / Female Nobody is the plain body, tinted with the character's
-// element or class colour (B-560: each material slot's Tint, ClassColors; D-238: the chest light too), the colour
-// cleared while a spirit is worn.
-// The player's own spirit is in UCharacterFormSubsystem (AWoRPlayerState::ApplyFormLook); a recruit's is on its party
-// member (FPartyMember::SpiritForm, SpiritBody). Debug: wor.Party.PrintSpirits.
+// D-238
 
 #pragma once
 

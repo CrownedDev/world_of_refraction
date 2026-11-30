@@ -1,9 +1,3 @@
-// OutfitPieceData.h
-// B-279c (Design/CharacterCustomisation.md): outfits. Every form wears six outfit slots, switchable piece by piece
-// (Monster Hunter's model). A piece is a component: its own skeletal mesh, skinned to the shared body and assembled by
-// Leader Pose (UOutfitComponent), with a material and colour keys so one mesh serves every colour. Cosmetic only.
-// A form's authored outfit and the player's current outfit are an FOutfitSet: one piece per slot.
-// Debug: FOutfitSet::ToString, UOutfitPieceData::PrintPiece, wor.Outfit.Print.
 
 #pragma once
 

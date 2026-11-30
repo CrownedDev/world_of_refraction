@@ -1,8 +1,4 @@
-// OverCapRules.h
-// B-364 (D-157, Q-157): past the pillar cap of 7, a pillar point becomes an over-cap point: at most
-// MAX_PER_PILLAR per pillar, each raising every sub-stat point under that pillar by BONUS_PER_POINT (one multiplier
-// on the pillar's composed value, UCharacterDataComponent::GetEvolutionModified*). Run points: they live with the
-// run's levels (UTrialRunSubsystem) and end with the run. Combat Tier doesn't read pillars (D-118), so it is unchanged.
+// D-157, Q-157, D-118
 
 #pragma once
 
