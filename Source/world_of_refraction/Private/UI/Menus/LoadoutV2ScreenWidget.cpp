@@ -4436,6 +4436,10 @@ void ULoadoutV2ScreenWidget::NativeOnMouseLeave(const FPointerEvent &InMouseEven
 
 FReply ULoadoutV2ScreenWidget::NativeOnMouseWheel(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		return FReply::Handled(); // B-660: the wheel would move the lit line under the ask
+	}
 	if (bRenaming || InMouseEvent.GetWheelDelta() == 0.0f)
 	{
 		return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
@@ -6726,6 +6730,11 @@ void ULoadoutV2ScreenWidget::SyncYesNoBox()
 	{
 		const FText Swap = GetSocketSwapWarning(Items[SwapArmedLine]);
 		Question = Swap.IsEmpty() ? GetBondAsk(Items[SwapArmedLine]) : Swap;
+	}
+	if (Question.IsEmpty())
+	{
+		SwapArmedLine = INDEX_NONE; // nothing left to ask (the pick changed under it): the next A picks as normal
+		return;
 	}
 	YesNoBox->Ask(Question, [WeakThis = TWeakObjectPtr<ULoadoutV2ScreenWidget>(this)](bool bYes)
 	{
