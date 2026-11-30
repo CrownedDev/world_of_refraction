@@ -126,10 +126,18 @@ namespace LoadoutScreenBuild
 		}
 	}
 
-	/** D-206 (B-472): only what is inside costs: "Crystal 1", "Evolution 2 + Stone 1 = 3", or "Free" for bare gear. */
-	FText FormatCostLine(const FLoadoutSlot &Slot, int32 Cost)
+	/** B-665 (D-287): the piece's own cost, then an evolution's: "Weapon 1", "Adapter 2 + Evolution 2 = 4". */
+	FText FormatCostLine(const FLoadoutSlot &Slot, ECharacterClass Class, int32 Cost)
 	{
 		TArray<FText> Parts;
+		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+		const bool bAdapter = Slot.Kind() == EGearKind::Adapter;
+		const int32 GearCost = bAdapter ? Limits.AdapterCost : Limits.WeaponCost;
+		if (GearCost > 0)
+		{
+			Parts.Add(FText::Format(LOCTEXT("CostPart", "{0} {1}"), bAdapter ? WoRGameNames::GetAdapterWord() : LOCTEXT("CostWeapon", "Weapon"),
+									FText::AsNumber(GearCost)));
+		}
 		for (const FRuntimeAttachedItem *Socket : {&Slot.Gear.AttachedItem, &Slot.Gear.StoneSocket})
 		{
 			const int32 SocketCost = FLoadoutRules::AttachmentCost(*Socket);
@@ -153,7 +161,7 @@ namespace LoadoutScreenBuild
 										  : FText::Format(LOCTEXT("Durability", "{0} / {1}"), FText::AsNumber(Item.GetCurrentDurability()), FText::AsNumber(Max));
 	}
 
-	FLoadoutScreenRow MakeGearRow(const FLoadoutSlot &Slot)
+	FLoadoutScreenRow MakeGearRow(const FLoadoutSlot &Slot, ECharacterClass Class)
 	{
 		const FGearInstance &Gear = Slot.Gear;
 		FLoadoutScreenRow Row;
@@ -163,8 +171,8 @@ namespace LoadoutScreenBuild
 		Row.Sockets.Add(MakeSocket(Gear.StoneSocket, LOCTEXT("SocketStone", "Stone")));
 		Row.bCrystalFixed = GearSockets::IsCrystalFixed(Gear);
 		Row.AcceptedCrystal = Gear.Asset ? Gear.Asset->AcceptedCrystalType : ECrystalType::None;
-		Row.Cost = FLoadoutRules::SlotCost(Slot);
-		Row.CostLine = FormatCostLine(Slot, Row.Cost);
+		Row.Cost = FLoadoutRules::SlotCost(Slot, Class);
+		Row.CostLine = FormatCostLine(Slot, Class, Row.Cost);
 
 		const FText KindFormat = LOCTEXT("KindAndType", "{0} · {1}");
 		if (const UWeaponData *Weapon = Gear.GetWeapon())
@@ -254,9 +262,9 @@ namespace LoadoutScreenBuild
 	}
 }
 
-FLoadoutScreenRow WoRLoadoutScreen::BuildGearRow(const FLoadoutSlot &Slot)
+FLoadoutScreenRow WoRLoadoutScreen::BuildGearRow(const FLoadoutSlot &Slot, ECharacterClass Class)
 {
-	return Slot.Gear.Asset ? LoadoutScreenBuild::MakeGearRow(Slot) : FLoadoutScreenRow();
+	return Slot.Gear.Asset ? LoadoutScreenBuild::MakeGearRow(Slot, Class) : FLoadoutScreenRow();
 }
 
 TArray<FLoadoutScreenMember> WoRLoadoutScreen::BuildMembers(const UWorld *World)
@@ -319,7 +327,7 @@ FLoadoutScreenPage WoRLoadoutScreen::BuildGearPage(const FCombatLoadout &Loadout
 		{
 			continue;
 		}
-		FLoadoutScreenRow Row = MakeGearRow(Slot);
+		FLoadoutScreenRow Row = MakeGearRow(Slot, Class);
 		Row.Place = PlaceOf(Slot.Place);
 		Row.AdapterIndex = Row.Place == ELoadoutScreenPlace::Adapter ? Slot.Place - WornGearLayout::FIRST_ADAPTER_INDEX : INDEX_NONE;
 		Row.GearID = Slot.GearID;
@@ -464,7 +472,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildGearChoices(const FCombatLoa
 				FLoadoutScreenChoice Choice;
 				Choice.Weapon.WeaponEntry = Owned;
 				Choice.Weapon.InitializeFromWeapon();
-				Choice.Row = BuildGearRow(FLoadoutSlot::FromWeaponLoadoutEntry(Choice.Weapon));
+				Choice.Row = BuildGearRow(FLoadoutSlot::FromWeaponLoadoutEntry(Choice.Weapon), Class);
 				Finish(Choice, Owned.PersistentID);
 			}
 		}
@@ -478,7 +486,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildGearChoices(const FCombatLoa
 				FLoadoutScreenChoice Choice;
 				Choice.Adapter.RingEntry = Owned;
 				Choice.Adapter.InitializeFromRing();
-				Choice.Row = BuildGearRow(FLoadoutSlot::FromRingLoadoutEntry(Choice.Adapter));
+				Choice.Row = BuildGearRow(FLoadoutSlot::FromRingLoadoutEntry(Choice.Adapter), Class);
 				Finish(Choice, Owned.PersistentID);
 			}
 		}
