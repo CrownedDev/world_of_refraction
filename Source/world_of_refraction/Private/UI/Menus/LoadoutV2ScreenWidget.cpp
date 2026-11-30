@@ -6235,7 +6235,7 @@ void ULoadoutV2ScreenWidget::CommitPick()
 {
 	const FText PickNote = Message; // PutPieceInDraft's note ("... came off the off hand") outlives the apply
 	Message = FText::GetEmpty();	// so a refusal from the apply is told apart (B-640b)
-	PushOutNote = FText::GetEmpty(); // B-665: as is the apply's own note
+	bPushOutNote = false;			// B-665: as is the apply's own note
 	const FLoadoutV2WindowItem Picked = Items.IsValidIndex(Selected) ? Items[Selected] : FLoadoutV2WindowItem();
 	const FGuid PickedEvolution = Draft.Kind == ELoadoutV2DraftKind::Evolution ? Draft.EvolutionInstance : FGuid();
 	ULoadoutComponent *Loadout = nullptr;
@@ -6265,7 +6265,7 @@ void ULoadoutV2ScreenWidget::CommitPick()
 		EditEntry = WasEditing;
 	}
 	ResetDraftToLoadout(); // applied: no change; refused: the box shows only what is in the loadout
-	if (!Message.IsEmpty() && !Message.IdenticalTo(PushOutNote))
+	if (!Message.IsEmpty() && !bPushOutNote)
 	{
 		// B-640b (Q-640b): refused: the window stays on the grid, the same tile lit, the reason on the message line.
 		const FText Reason = Message;
@@ -6924,7 +6924,7 @@ void ULoadoutV2ScreenWidget::ApplyWindowDraft()
 		if (const FText Left = WoRLoadoutV2::GetLeftEntryNames(Before, *Active, Class); !Left.IsEmpty())
 		{
 			Message = FText::Format(LOCTEXT("EvolutionPushedOut", "{0} moved to your inventory."), Left);
-			PushOutNote = Message;
+			bPushOutNote = true;
 			UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s"), *Message.ToString());
 		}
 	}

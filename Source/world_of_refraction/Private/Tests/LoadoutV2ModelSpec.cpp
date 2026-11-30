@@ -796,6 +796,19 @@ void FLoadoutV2ModelSpec::Define()
 		TestTrue(TEXT("the staff swaps back in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, LoadoutV2WeaponDraft(Staff), Refusal));
 		TestTrue(TEXT("the staff is worn, the adapter off"), Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
 															  Loadout.PrimaryWeapon.WeaponEntry.PersistentID == Staff.PersistentID && !Loadout.PrimaryRing.IsValid());
+
+		FLoadoutV2Draft Evolution;
+		Evolution.Kind = ELoadoutV2DraftKind::Evolution;
+		Evolution.Socket1 = LoadoutV2TestEvolution();
+		Evolution.EvolutionInstance = FGuid::NewGuid();
+		if (!TestTrue(TEXT("an evolution takes the place"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, Evolution, Refusal) &&
+																 Loadout.PrimaryEvolutionInstance == Evolution.EvolutionInstance))
+		{
+			return;
+		}
+		TestTrue(TEXT("the staff swaps the (unbonded) evolution out"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Caster, LoadoutV2WeaponDraft(Staff), Refusal));
+		TestTrue(TEXT("the staff worn, the evolution's reference gone (free to wear again)"), Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
+																								 !Loadout.PrimaryEvolutionInstance.IsValid() && !Loadout.IsEvolutionLoadout());
 	});
 }
 
