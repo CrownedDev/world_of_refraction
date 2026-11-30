@@ -153,7 +153,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 	{
 		return Shown;
 	}
-	const bool bPerSchool = Page.Entries[Entry].bInnate; // a school's picker offers only its school
+	const bool bPerSchool = Page.Entries[Entry].bInnate;
 	FLoadoutV2SkillRowRef Add;
 	Add.bAdd = true;
 	Add.Entry = Entry;
@@ -162,7 +162,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 		const FLoadoutV2SkillRowRef &Ref = All[Index];
 		if (Add.Tab == INDEX_NONE)
 		{
-			Add.Tab = Ref.Tab; // an Add line with no free slot still belongs to its tab
+			Add.Tab = Ref.Tab;
 		}
 		const FLoadoutScreenRow *Row = FindRow(Page, Ref);
 		if (Row && Row->Skill)
@@ -171,7 +171,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 		}
 		else if (Add.Row == INDEX_NONE)
 		{
-			Add.Row = Ref.Row; // the first free slot is the one Add fills
+			Add.Row = Ref.Row;
 		}
 		const bool bTabEnds = !All.IsValidIndex(Index + 1) || All[Index + 1].Tab != Ref.Tab;
 		if (bPerSchool && bTabEnds)

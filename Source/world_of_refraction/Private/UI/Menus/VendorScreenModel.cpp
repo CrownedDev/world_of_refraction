@@ -190,7 +190,7 @@ namespace VendorScreenBuild
 				Line.Name = FText::FromString(GetNameSafe(Asset));
 				return Line;
 			}
-			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic); // its cost isn't read here
+			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic);
 			Line.Name = Prebuilt ? TrialLoot::GetItemName(Prebuilt) : Gear.Name;
 			Line.Tier = Gear.Tier;
 			Line.KindLine = Gear.KindLine;
@@ -254,7 +254,7 @@ TArray<EVendorScreenTab> WoRVendorScreen::GetTabs(EMerchantType Vendor)
 		return {EVendorScreenTab::Buy, EVendorScreenTab::Sell, EVendorScreenTab::ItemSlots};
 	case EMerchantType::Spiritualist:
 		return {EVendorScreenTab::Buy,	  EVendorScreenTab::Sell,	   EVendorScreenTab::Repair,
-				EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge, EVendorScreenTab::Release}; // B-656
+				EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge, EVendorScreenTab::Release};
 	case EMerchantType::CombatMaster:
 		return {EVendorScreenTab::Buy, EVendorScreenTab::SkillUpgrade};
 	default:
@@ -691,7 +691,6 @@ int32 WoRVendorScreen::GetReleasePrice(EItemTier Tier)
 
 namespace VendorScreenRelease
 {
-	/** Why Wallet can't pay Price for a Release here; empty when it can. */
 	FText GetRefusal(const UCurrencyComponent *Wallet, const UObject *Context, int32 Price)
 	{
 		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(Context);
@@ -703,7 +702,6 @@ namespace VendorScreenRelease
 												  : FText::Format(LOCTEXT("ReleaseShort", "Not enough {0}."), WoRGameNames::GetCurrencyName(Currency));
 	}
 
-	/** The owned evolution ID names, or null: with no evolution there is no tier, so no price (the release is refused). */
 	const FEvolutionInventoryEntry *FindEvolution(const UWorld *World, const FGuid &ID)
 	{
 		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
@@ -1066,7 +1064,6 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		{
 			return Failed;
 		}
-		// The price is read from the evolution bonded now, not the row: the row may be older than the loadout.
 		const FEvolutionInventoryEntry *Evolution = VendorScreenRelease::FindEvolution(World, WoRLoadoutScreen::FindBondedEvolution(World, *Whose));
 		if (!Evolution)
 		{
@@ -1080,14 +1077,14 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 			return Refusal;
 		}
 		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(World);
-		if (!Wallet->Spend(Currency, Price)) // paid first: a refused spend releases nothing
+		if (!Wallet->Spend(Currency, Price))
 		{
 			return Failed;
 		}
 		const FText Failure = WoRLoadoutScreen::ReleaseEvolution(World, *Whose);
 		if (!Failure.IsEmpty())
 		{
-			Wallet->Add(Currency, Price); // the bond stayed: the money goes back
+			Wallet->Add(Currency, Price);
 		}
 		return Failure;
 	}
