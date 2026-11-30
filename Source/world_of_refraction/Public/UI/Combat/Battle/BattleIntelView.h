@@ -40,7 +40,7 @@ struct FBattleIntelPage
 	FText Subline;
 	// D-259
 	FText ActionsLine;
-	/** B-645 (D-282 final): where Max comes from, "Actions 2/4 (Reflex 14/20 to the next)"; drawn under ActionsLine. */
+	// D-282
 	FText ActionsSourceLine;
 	float HPFraction = 0.0f;
 	FText HPLine;  // Q-391
