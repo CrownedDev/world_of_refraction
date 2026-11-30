@@ -1,10 +1,5 @@
-// GiveWidget.h
+// D-117, D-024
 // OBSOLETE (B-339, D-131): wor.UI.Inventory (UInventoryWidget) does this as one of its verbs; delete after Crown's PIE.
-// PLACEHOLDER UI (B-323, D-117): give a weapon, adapter or pouch stack from one of your characters to
-// another. Plain buttons built in C++, opened with the console command wor.UI.Give (Backlog rule 4).
-// Replaced by the CommonUI inventory screen (D-024). Rules and refusals: WoRGive (Inventory/GearGive.h).
-// B-316b: the giver's learned skills are choices too; "Ask for it" has the receiver request the chosen skill.
-// B-361b: "Teach it" has the giver's player teach the chosen skill to another player's character for Mentor Tokens.
 
 #pragma once
 
@@ -23,13 +18,10 @@ class WORLD_OF_REFRACTION_API UGiveWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Add a fresh one to PC's viewport (UI-only input, cursor on). Null when PC is null. */
 	static UGiveWidget *Open(APlayerController *PC);
 
-	/** Re-read the giver's gear and pouch and rewrite every row. */
 	void Refresh();
 
-	/** Debug: one line per row as shown. */
 	FString GetGiveString() const;
 
 protected:
@@ -37,14 +29,12 @@ protected:
 	virtual void NativeConstruct() override;
 
 private:
-	/** A party member, as giver or receiver. */
 	struct FMember
 	{
 		FName Key;
 		FText Name;
 	};
 
-	/** One thing the giver could give: a piece of gear (GearID), a pouch stack (Item, Count) or a skill (B-316b). */
 	struct FGiveChoice
 	{
 		FGuid GearID;
@@ -63,7 +53,6 @@ private:
 	FName GiverKey() const;
 	FName ReceiverKey() const;
 
-	/** Gives the selected gear, or Count of the selected stack. */
 	void GiveSelected(int32 Count);
 
 	UFUNCTION()
@@ -81,12 +70,11 @@ private:
 	UFUNCTION()
 	void HandleGiveStackClicked();
 
-	/** B-316b: the receiver asks the giver for the chosen skill (WoRGive::TryRequestSkill). */
+	/** The receiver asks the giver for the chosen skill (WoRGive::TryRequestSkill). */
 	UFUNCTION()
 	void HandleRequestClicked();
 
-	/** B-361b (D-154): the giver's player teaches the chosen skill to the receiver, another player's character, for
-	 *  Mentor Tokens (WoRGive::TryTeachSkill). */
+	/** The giver's player teaches the chosen skill to the receiver, another player's character, for Mentor Tokens (WoRGive::TryTeachSkill). (D-154) */
 	UFUNCTION()
 	void HandleTeachClicked();
 

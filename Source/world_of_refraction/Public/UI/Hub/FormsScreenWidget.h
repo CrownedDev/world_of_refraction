@@ -1,10 +1,4 @@
-// FormsScreenWidget.h
-// B-444 (D-184, D-181; UIScreens #19, mockup screen_mockups/hub/skins/1_forms.png): the "Spirit of {character}"
-// screen. A CommonUI screen on the root layout's menu layer, opened by wor.UI.Forms (a rest menu row comes with the
-// rest menu). Left: your own form, then each character form with its meter ("???" for one not met). Right: the lit
-// form, its percent, its line, their pieces (owned / worn named, the rest "?"). A wears the lit form, Y switches the
-// base body, B goes back. What it shows comes from WoRFormsScreen (FormsScreenModel.h), which the specs read.
-// Replaces the placeholder UCharacterFormWidget (now wor.UI.FormsOld, removed after Crown's PIE pass).
+// D-184, D-181
 
 #pragma once
 
@@ -28,22 +22,17 @@ class WORLD_OF_REFRACTION_API UFormsScreenWidget : public UWoRActivatableWidget
 public:
 	UFormsScreenWidget(const FObjectInitializer &ObjectInitializer);
 
-	/** Pushes the screen onto PC's root layout. */
 	static UFormsScreenWidget *Open(APlayerController *PC);
 
-	// What the keys and the mouse do (the specs call these too).
 	void MoveSelection(int32 Delta);
 	void SelectRow(int32 Index);
-	/** A: wears the lit form. */
 	void PressWear();
-	/** Y: the other base body. */
 	void PressBaseBody();
-	/** B-558 (D-238): the next or previous party member's spirit (Z / C, LT / RT, as the loadout screen). */
+	// D-238
 	void MoveMember(int32 Delta);
 
 	const FFormsScreenPage &GetPage() const { return Page; }
 	int32 GetSelectedRow() const { return SelectedRow; }
-	/** The last refusal; empty after a change goes through. */
 	const FText &GetMessage() const { return Message; }
 
 protected:
@@ -55,7 +44,6 @@ protected:
 	virtual FReply NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
 
 private:
-	/** One form row's widgets, made once and refilled (never rebuilt). */
 	struct FRowWidgets
 	{
 		TWeakObjectPtr<UBorder> Frame;
@@ -69,9 +57,7 @@ private:
 
 	void BuildTree();
 	FRowWidgets BuildRow();
-	/** The page, read fresh from the model. */
 	void RefreshData();
-	/** The lit row's colour and the side panel. */
 	void RefreshSelection();
 	int32 FindRowUnder(const FPointerEvent &MouseEvent) const;
 
