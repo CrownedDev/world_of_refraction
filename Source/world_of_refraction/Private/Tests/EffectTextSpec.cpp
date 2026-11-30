@@ -1,8 +1,4 @@
-// EffectTextSpec.cpp
-// B-045 (D-031): item and skill text generated from the effect data as the deckbuilder's
-// card-text tree. Bodies follow wor-deckbuilder 07-text-grammar.md ("Verb bodies"); the tree's
-// grouping follows its "The card-text tree" (rows with the same words share a node, wherever
-// they sit). Same data gives the same text; condition lines report held / not held.
+// D-031
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -280,7 +276,6 @@ void FEffectTextSpec::Define()
 			TestEqual(TEXT("Element-keyed stat"), Body(Pay(ESkillEffectType::StatusMultiplierBuff, ETargetType::Self, 0, 0.25f, 0, ESpellElement::Lightning)),
 					  FString(TEXT("gain +25% Lightning Status Multiplier")));
 			TestEqual(TEXT("Drain"), Body(Pay(ESkillEffectType::DrainEnergy, ETargetType::Enemy, 2)), FString(TEXT("drain 2 EP from an Enemy")));
-			// B-170h2: Wind's break reads as actions lost (the old "delay ... next turn" went with the speed timeline).
 			TestTrue(TEXT("Wind, plural"), Body(Pay(ESkillEffectType::SkipTurn, ETargetType::Enemy, 0, 0.0f, 1, ESpellElement::None, ETargetCount::All))
 											   .StartsWith(TEXT("slow all Enemies' actions and take")));
 			TestTrue(TEXT("Wind, singular"), Body(Pay(ESkillEffectType::SkipTurn, ETargetType::Enemy, 0, 0.0f, 2)).StartsWith(TEXT("slow an Enemy's actions and take")));
@@ -330,11 +325,9 @@ void FEffectTextSpec::Define()
 			{
 				return;
 			}
-			// The last entry is the generated _MAX.
 			for (int32 Index = 0; Index < Enum->NumEnums() - 1; ++Index)
 			{
 				const ESkillEffectType Type = static_cast<ESkillEffectType>(Enum->GetValueByIndex(Index));
-				// None is no effect; ModifyHealing is dead and hidden from authoring (ESkillEffectType.h).
 				if (Type == ESkillEffectType::None || Type == ESkillEffectType::ModifyHealing)
 				{
 					continue;
@@ -414,4 +407,4 @@ void FEffectTextSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

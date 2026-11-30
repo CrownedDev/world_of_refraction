@@ -1,8 +1,3 @@
-// EffectSpecBuilderSpec.cpp
-// GAS stage 3 (B-042b): every context is an FWoREffectContext; FWoREffectSpecBuilder builds each
-// ported family from an enum-path effect (tags, magnitude, DOT / HOT ticks through the tracker),
-// replaces the same identity, keeps other sources apart, and sums stat modifiers the way
-// USkillEffectManager::GetTotalStatModifier does.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -249,4 +244,4 @@ void FEffectSpecBuilderSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,5 +1,4 @@
-// EffectTintSpec.cpp
-// B-619 (D-273): the SoftTofu packs' Color_ is set for a real element only (the plain look stays), as a vector.
+// D-273
 
 #if WITH_DEV_AUTOMATION_TESTS
 

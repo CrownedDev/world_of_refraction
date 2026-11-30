@@ -1,6 +1,4 @@
-// EffectRemovalSpec.cpp
-// B-350 (D-140): the removal paths only the manual ASkillEffectManagerTestActor exercised, as a headless spec:
-// remove by type, remove every buff or every debuff (the counts), and remove everything a source applied.
+// D-140
 
 #if WITH_DEV_AUTOMATION_TESTS
 
