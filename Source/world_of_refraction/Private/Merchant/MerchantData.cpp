@@ -1,4 +1,3 @@
-// MerchantData.cpp
 
 #include "Merchant/MerchantData.h"
 

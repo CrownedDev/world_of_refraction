@@ -1,13 +1,3 @@
-// MerchantInteractable.h
-// Placeholder hub merchant: a cube with a pawn-overlap trigger. Walk up
-// (on-screen "Press E" hint) and Interact() — opens the shop window via
-// UMerchantShopSubsystem::OpenForMerchant (Cluster 3a; replaced the v1
-// stock print). 3D models / shop-door interaction come later per the
-// locked design.
-//
-// Range discovery is the trigger's overlap state — no registration, no traces:
-// the controller's E-event calls FindNearestInRange(ControlledPawn) and
-// Interact()s the result.
 
 #pragma once
 

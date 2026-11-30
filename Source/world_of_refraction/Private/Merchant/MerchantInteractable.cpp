@@ -1,4 +1,3 @@
-// MerchantInteractable.cpp
 
 #include "Merchant/MerchantInteractable.h"
 #include "Player/WoRInteract.h"

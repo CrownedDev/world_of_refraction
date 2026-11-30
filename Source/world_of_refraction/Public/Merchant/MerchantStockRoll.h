@@ -1,7 +1,3 @@
-// MerchantStockRoll.h
-// Rolled in-run vendor stock (Crown 2026-10-26, rules page 05; B-179): a vendor met in a trial
-// shows a random part of its authored stock, rolled once per run from the run seed. Home shops
-// keep their full, fixed list.
 
 #pragma once
 
