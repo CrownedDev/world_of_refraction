@@ -20,9 +20,7 @@
 
 namespace TurnStateInternal
 {
-	/** Upcoming slots copied for the HUD; the turn-order strip shows 4 (UTurnOrderStripWidget::PreviewCount). */
 	constexpr int32 TURN_STATE_PREVIEW_COUNT = 8;
-	/** UTurnManager's teams: the local party (0) and the opposing party (1). */
 	constexpr int32 TURN_STATE_TEAM_COUNT = 2;
 
 	FAutoConsoleCommandWithWorld GPrintTurnStateCmd(
@@ -70,12 +68,12 @@ void UTurnStateComponent::BeginPlay()
 
 void UTurnStateComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	if (ClientHUD) // B-228b
+	if (ClientHUD)
 	{
 		ClientHUD->Teardown();
 		bClientHUDBuilt = false;
 	}
-	CloseClientCommandMenu(); // B-232b
+	CloseClientCommandMenu();
 	UnbindFromTurnManager();
 	Super::EndPlay(EndPlayReason);
 }
@@ -121,7 +119,7 @@ void UTurnStateComponent::RefreshFromTurnManager()
 		return;
 	}
 	bCombatActive = TurnManager->IsCombatActive();
-	TurnNumber = TurnManager->GetTurnCount(); // the live count, so a nested turn advance can't be overwritten
+	TurnNumber = TurnManager->GetTurnCount();
 	CurrentActor = bCombatActive ? TurnManager->GetCurrentActor() : nullptr;
 	bCurrentTurnIsBonus = bCombatActive && TurnManager->GetCurrentTurnIsBonus();
 	Upcoming.Reset();
@@ -144,7 +142,7 @@ void UTurnStateComponent::RefreshFromTurnManager()
 			}
 		}
 	}
-	OnTurnStateChanged.Broadcast(); // the server's own HUD (OnRep doesn't fire on the authority)
+	OnTurnStateChanged.Broadcast();
 }
 
 int32 UTurnStateComponent::GetActorTeam(const AActor *Actor) const
@@ -178,7 +176,6 @@ void UTurnStateComponent::HandleSpeedChanged(AActor *Actor)
 
 void UTurnStateComponent::HandleCombatEnded(int32 FinalTurnCount)
 {
-	// UTurnManager broadcasts this before it clears its own state, so clear here instead of copying.
 	TurnNumber = FinalTurnCount;
 	bCombatActive = false;
 	CurrentActor = nullptr;
@@ -226,7 +223,7 @@ void UTurnStateComponent::UpdateClientCommandMenu()
 	{
 		if (Menu->IsOpen() && ClientMenuTurn != INDEX_NONE)
 		{
-			Menu->Close(); // the turn moved on (or the fight ended)
+			Menu->Close();
 		}
 	}
 	if (!bCombatActive || !CurrentActor || TurnNumber == ClientMenuTurn)
@@ -234,9 +231,7 @@ void UTurnStateComponent::UpdateClientCommandMenu()
 		return;
 	}
 	const URunStateComponent *Run = URunStateComponent::Find(this);
-	// Review fix: only a roster member follows the seat rule; off the roster (a test actor) the client never opens
-	// one (the server runs it). An AI seat has no commander (GetCommander: AI_COMMANDER); a member handed to the AI
-	// (D-026) is not player-driven.
+	// D-026
 	const bool bOnRoster = Run && Run->FindRosterEntry(CurrentActor);
 	const bool bCommandedHere = bOnRoster && Run->IsCommandedBy(CurrentActor, World->GetFirstPlayerController());
 	const APawn *Pawn = Cast<APawn>(CurrentActor);
@@ -246,8 +241,6 @@ void UTurnStateComponent::UpdateClientCommandMenu()
 		return;
 	}
 	ClientMenuTurn = TurnNumber;
-	// B-232c (review): a new turn gives the free switch back on the client's copy too (the server's orchestrator
-	// does it there), so the menu offers it and the client can follow the server's switch.
 	if (ULoadoutComponent *Loadout = CurrentActor->FindComponentByClass<ULoadoutComponent>())
 	{
 		Loadout->ResetTurnSwitch();
@@ -268,19 +261,15 @@ void UTurnStateComponent::UpdateClientCombatHUD()
 			ClientHUD->Teardown();
 		}
 		bClientHUDBuilt = false;
-		CloseClientCommandMenu(); // B-232b (review): nothing carries into the next fight
+		CloseClientCommandMenu();
 		return;
 	}
 	if (Step != EClientHUDStep::Build)
 	{
 		return;
 	}
-	// The orchestrator is server-only (not replicated), so the client owns its HUD here. Built once both sides have
-	// arrived, every member resolved: a later OnRep retries until then (review fix).
 	const TArray<AActor *> Party = GetTeamMembers(0);
 	const TArray<AActor *> Enemies = GetTeamMembers(1);
-	// Desktop review: GetTeamMembers drops unresolved actors, so check the raw entries. An entry whose actor has not
-	// arrived yet is null here; when it maps, the engine calls OnRep_TurnState again and this retries.
 	const bool bEveryActorArrived = !Teams.ContainsByPredicate([](const FTurnStateTeam &Entry) { return !Entry.Actor; });
 	APlayerController *PC = World->GetFirstPlayerController();
 	if (!bEveryActorArrived || Party.IsEmpty() || Enemies.IsEmpty() || !PC || !PC->GetLocalPlayer())
