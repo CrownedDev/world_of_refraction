@@ -1,5 +1,3 @@
-// SpellData.h
-// Spell Data Asset - Element-locked magical abilities.
 
 #pragma once
 
@@ -22,45 +20,27 @@
 
 #include "SpellData.generated.h"
 
-// Forward declaration
 class UCharacterData;
 class UEvolutionItemData;
 
-/**
- * Spell Data Asset - Element-locked magical abilities
- * Supports mode toggle system (Elemental vs Raw/Construct).
- *
- * Inherits the full shared skill shape (Tier, BaseDamage, BaseEnergyCost, Requirements,
- * DeliveryType, ProjectileSpeed, montages, …) from USkillDataBase — the single skill
- * base after the UCastableSkillDataBase collapse.
- */
+/** Spell Data Asset - Element-locked magical abilities Supports mode toggle system (Elemental vs Raw/Construct). */
 UCLASS(BlueprintType)
 class WORLD_OF_REFRACTION_API USpellData : public USkillDataBase
 {
     GENERATED_BODY()
 
 public:
-    /** Spells default to the Ranged descriptive tag (D3) — the field is never
-     *  serialized on existing spell assets, so the ctor default applies to all. */
     USpellData() { ExecutionType = EAbilityExecutionType::Ranged; }
-
-    // ==================== IDENTITY ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     ESpellElement Element = ESpellElement::Fire;
 
-    /** B-064a (D-029): a Water spell that deals Ice. It stays keyed Water, so Water sources unlock it and "On Water hit"
-     *  triggers hear it; its hits deal Ice, which only Ice resistance resists (Q-145b), and a full bar breaks as Ice.
-     *  Keyed Water or Generic (the deckbuilder's rule 75: another key is a validation note, and such a spell never
-     *  casts as Water so deals no Ice). A Generic spell with it deals Ice when it resolves to Water. */
+    /** A Water spell that deals Ice. (D-029, Q-145b) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     bool bDealsIce = false;
 
-    /** False when bDealsIce sits on a spell keyed neither Water nor Generic (rule 75's note). */
     bool IsIceKeyValid() const { return !bDealsIce || Element == ESpellElement::Water || Element == ESpellElement::Generic; }
 
-    /** What this spell's hits deal instead of their cast element's own type: Ice when bDealsIce and the cast resolved
-     *  to Water (FWoRHitKind::Ice), else None. */
     EWoRDamageType GetDealtTypeOverride(ESpellElement CastElement) const
     {
         return bDealsIce && CastElement == ESpellElement::Water ? EWoRDamageType::Ice
@@ -78,15 +58,14 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     ESpellSchool School = ESpellSchool::Conjuration;
 
-    /** The school shown and grouped by (B-374, D-163: six schools, none retired). */
+    // D-163
     ESpellSchool GetSchool() const { return SpellSchools::ToCurrent(School); }
 
     /** Required evolution crystal to use this spell (nullptr = no requirement, only for evolution spells) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Requirements")
     UEvolutionItemData *RequiredEvolutionCrystal = nullptr;
 
-    /** Not authored yet: RequiredEvolutionCrystal's evolution if set (B-520: read for the first time, Q-520); otherwise
-     *  None, any spell source. */
+    // Q-520
     virtual FSkillGearRequirement GetGearRequirement() const override
     {
         if (GearRequirement.Kind != ESkillGearKind::None || !RequiredEvolutionCrystal)
@@ -98,8 +77,6 @@ public:
         FromOldFields.Evolution = RequiredEvolutionCrystal;
         return FromOldFields;
     }
-
-    // ==================== VISUALS ====================
 
     /** DEPRECATED (D2, meta'd Stage 12 SC7): load-only — readers use
      *  SkillMontage; only the PostLoad mirror still reads this. Hard-delete
@@ -125,25 +102,13 @@ public:
     UPROPERTY(BlueprintReadOnly, Category = "Visuals", meta = (DeprecatedProperty))
     UNiagaraSystem *MuzzleVFX = nullptr;
 
-    // ==================== SIZE ====================
-
-    /** DEPRECATED (D6 Stage 12 SC6): load-only — migrated to CastArray
-     *  (VisualScale = BaseSize, Size = BaseSize × HitboxRatio) and all
-     *  production readers re-pointed; only the PostLoad migration and the
-     *  empty-CastArray loose fallback still read it. Hard-delete (with the
-     *  migration block) after the post-SC8 spell-asset resave bake. */
+    /** DEPRECATED (D6 Stage 12 SC6): load-only — migrated to CastArray (VisualScale = BaseSize, Size = BaseSize × HitboxRatio) and all production readers re-pointed; only the PostLoad migration and the empty-CastArray loose fallback still read it. */
     UPROPERTY(BlueprintReadOnly, Category = "Size", meta = (DeprecatedProperty))
     float BaseSize = 1.0f;
 
-    /** DEPRECATED (D6 Stage 12 SC6): load-only — folded into the CastArray
-     *  entry's Size (= BaseSize × HitboxRatio) and all production readers
-     *  re-pointed; only the PostLoad migration and the empty-CastArray loose
-     *  fallback still read it. Hard-delete (with the migration block) after
-     *  the post-SC8 spell-asset resave bake. */
+    /** DEPRECATED (D6 Stage 12 SC6): load-only — folded into the CastArray entry's Size (= BaseSize × HitboxRatio) and all production readers re-pointed; only the PostLoad migration and the empty-CastArray loose fallback still read it. */
     UPROPERTY(BlueprintReadOnly, Category = "Size", meta = (DeprecatedProperty))
     float HitboxRatio = 0.8f;
-
-    // ==================== DEFENSE HELPERS ====================
 
     UFUNCTION(BlueprintPure, Category = "Delivery|Defense")
     bool CanBeBlocked() const;
@@ -160,26 +125,12 @@ public:
     UFUNCTION(BlueprintPure, Category = "Delivery|Defense")
     TArray<EDefenseType> GetAvailableDefenses() const;
 
-    // ==================== DAMAGE CALCULATIONS ====================
-
-    /** Calculate spell damage. Per-action stat modifiers (Reality, Evolution,
-     *  future buffs) come in via ActionMods — populated by ActionExecutor at
-     *  spell execution time. AI preview / non-execution callers can omit the
-     *  parameter to use the default (no boost), preserving prior behaviour. */
     int32 CalculateDamage(UCharacterData *Character, const FActionStatModifiers &ActionMods = FActionStatModifiers()) const;
-
-    // ==================== ENERGY CALCULATIONS ====================
 
     UFUNCTION(BlueprintPure, Category = "Spell|Energy")
     int32 CalculateEnergyCost(UCharacterData *Character) const;
 
-    // ==================== STATUS BUILDUP ====================
-
-    /** The whole spell's status buildup (the live hit spreads it over its hits) × the caster's
-     *  Status Multiplier; the AI's estimate. Per-action stat modifiers come in via ActionMods. */
     int32 CalculateStatusBuildup(UCharacterData *Character, const FActionStatModifiers &ActionMods = FActionStatModifiers()) const;
-
-    // ==================== HELPER FUNCTIONS ====================
 
     UFUNCTION(BlueprintPure, Category = "Spell|Helpers")
     bool CanCharacterCast(UCharacterData *Character) const;
@@ -187,14 +138,6 @@ public:
     UFUNCTION(BlueprintPure, Category = "Spell|Display")
     FString GetDisplayName(UCharacterData *Caster) const;
 
-    /**
-     * Display name with the Generic-inherit prefix (Cluster 3e). A Generic spell
-     * shows "[ResolvedElement] [Name]" (Fire Ball); BD shows "Dark [Element] [Name]"
-     * EXCEPT Darkness ("Darkness Ball", no "Dark Darkness" doubling); Reality shows
-     * "Reality [Name]". Fixed-element spells, and unresolvable (None/Generic) resolves,
-     * return the raw Name. ResolvedElement comes from
-     * UActionExecutor::ResolveSpellCastElement. Plain C++ (UHT forbids overloaded
-     * UFUNCTIONs) — the runner / UI compute the resolved element and call this. */
     FString GetDisplayName(ESpellElement ResolvedElement, bool bIsBrokenDarkness) const;
 
     UFUNCTION(BlueprintPure, Category = "Spell")
@@ -210,8 +153,6 @@ public:
         return TEXT("Unknown");
     }
 
-    // ==================== CONSTRUCT ====================
-
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Construct")
     bool bIsConstruct = false;
 
@@ -221,12 +162,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Construct", meta = (EditCondition = "bIsConstruct"))
     bool bSealsSpells = true;
 
-    // ==================== MIGRATION ====================
-
-    // Outside WITH_EDITOR — the D2 montage migration must run in all builds.
     virtual void PostLoad() override;
-
-    // ==================== EDITOR VALIDATION ====================
 
 #if WITH_EDITOR
     virtual EDataValidationResult IsDataValid(FDataValidationContext &Context) const override;
