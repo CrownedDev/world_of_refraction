@@ -1,9 +1,3 @@
-// FieldMovementFlight.cpp
-// B-214d (FieldAbilities choice 4, Crown 2026-10-27): UFieldMovementComponent's flight. Toggled by the double tap;
-// EP each second (hovering costs the same: it is still flying), a ceiling above the ground it took off from, and
-// Zone.NoFly volumes (any volume with that actor tag) that refuse it and bring a flyer down. FFieldFlightLimits lifts
-// each limit. Earth's magnetism and Fire's Phoenix Rising are looks only (later). Server side; bFlying replicates so
-// the owning client flies too.
 
 #include "Field/FieldMovementComponent.h"
 

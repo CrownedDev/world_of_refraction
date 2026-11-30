@@ -1,18 +1,4 @@
-// FieldMovementAttack.cpp
-// B-214f (Design/FieldAbilities.md; Metaphor: ReFantazio's field strike): UFieldMovementComponent's field attack. A swing
-// sweeps a sphere ahead; the first encounter it strikes engages with the party striking first and carries the hit's
-// buildup into the fight (UEncounterComponent::StrikeFromField -> ABattleGameMode::ApplyFieldStrike). Held with Water
-// it is Ice. Server side; a client's calls go by Server RPC.
-// B-503 (D-215): the strike's element and physical type come from the entry in use (GetFieldAttackEntries); only a
-// swing has a physical type. B-503k (D-217): the stops are the attack's infusions, not the loadout's items.
-// B-503m4 (D-217 "The wheel on RB"): one slice per loadout entry again, its element options inside (Ice on Water).
-// B-503b: a weapon entry plays its attack's FieldMontage (the battle swing without the dash) on every machine and the
-// sweep waits for its Impact notify; with no montage the hit lands at once.
-// B-503c: every other entry throws the pulse: the cast montage (FieldPulseMontage) the same way, then a thinner sweep
-// 7 m ahead and the burst (FieldPulseVFX, or a plain line and ball) from the hand to where it stopped, in the strike's
-// colour, on every machine.
-// B-503s (D-218): picking a weapon's slice puts that weapon in hand (the loadout's ACTIVE); a pulse pick puts it away.
-// An evolution or any adapter, a ring too (B-530), throws the pulse; only a weapon's own slice swings.
+// D-215, D-217, D-218
 
 #include "Field/FieldMovementComponent.h"
 

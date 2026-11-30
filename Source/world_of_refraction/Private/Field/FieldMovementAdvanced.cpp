@@ -1,11 +1,4 @@
-// FieldMovementAdvanced.cpp
-// B-214e (Design/FieldAbilities.md): UFieldMovementComponent's advanced moves, unlocked at rank 7 (B-214b).
-//   Teleport (Void only, by the unlock rule): along the aim, stopping short of a wall. TODO: the long-vanish VFX.
-//   Phase step: a short step ahead through whatever is in between (thin walls, bars), refused with no room there.
-//   Mark and recall: the first use marks the spot (free), the next snaps back to it (paid) and clears the mark.
-//   Super launch: a blast straight up, then a free glide from the top (FieldMovementMoves' step).
-//   Regroup: to the farthest other party member on the map, behind it; never in a fight.
-// Server side; a client reaches them through ActivateFieldSkill.
+// TODO: the long-vanish VFX.
 
 #include "Field/FieldMovementComponent.h"
 

@@ -1,7 +1,3 @@
-// FieldMovementMoves.cpp
-// B-214c: UFieldMovementComponent's ground and air moves (glide, high / double jump, air dash, wall-run). Server side:
-// a client reaches them through ActivateFieldSkill (its Server RPC); the glide / wall-run state replicates so the
-// owning client's gravity matches.
 
 #include "Field/FieldMovementComponent.h"
 

@@ -1,4 +1,3 @@
-// FieldMovementComponent.cpp
 
 #include "Field/FieldMovementComponent.h"
 
