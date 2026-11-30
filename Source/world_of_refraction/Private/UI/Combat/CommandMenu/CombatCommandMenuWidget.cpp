@@ -1,5 +1,3 @@
-// CombatCommandMenuWidget.cpp
-// World of Refraction - Combat UI
 
 #include "UI/Combat/CommandMenu/CombatCommandMenuWidget.h"
 #include "UI/Combat/CommandMenu/CombatCommandButtonWidget.h"
@@ -83,8 +81,6 @@ void UCombatCommandMenuWidget::InitialiseForCombat()
 
     UE_LOG(LogTemp, Log, TEXT("[CombatCommandMenu] Initialised — bound to subsystem"));
 
-    // Replay current state — handles the case where the subsystem broadcast
-    // before this widget was constructed (e.g., menu created mid-turn).
     if (Subsystem->IsOpen())
     {
         Subsystem->RefreshMenu();
@@ -104,7 +100,6 @@ void UCombatCommandMenuWidget::HandleCommandMenuReady(const TArray<FPieMenuButto
     UE_LOG(LogWoRUI, Verbose, TEXT("[CombatCommandMenu] DurabilityHeader pointer: %s"),
            DurabilityHeader ? TEXT("VALID") : TEXT("NULL"));
 
-    // Refresh durability header for the current actor (header decides which lines to show)
     if (DurabilityHeader)
     {
         if (UCombatCommandMenuSubsystem *Subsystem = CachedSubsystem.Get())

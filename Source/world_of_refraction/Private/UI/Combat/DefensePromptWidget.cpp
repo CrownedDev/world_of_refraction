@@ -18,7 +18,6 @@ namespace DefensePromptText
 	constexpr const TCHAR *Window = TEXT("DEFEND! Guard / Dodge");
 	constexpr const TCHAR *Missed = TEXT("Missed");
 	constexpr int32 NativeFontSize = 32; // TODO: style pass
-	// B-604c: readable on a bright sky and over a fighter (the defend camera puts both behind it): a dark outline and shadow.
 	constexpr int32 NativeOutlineSize = 2;
 	const FLinearColor NativeBackingColor(0.0f, 0.0f, 0.0f, 0.85f);
 	const FVector2D NativeShadowOffset(2.0f, 2.0f);
@@ -26,7 +25,6 @@ namespace DefensePromptText
 
 TSharedRef<SWidget> UDefensePromptWidget::RebuildWidget()
 {
-	// Native fallback layout — only when no WBP skin supplied a tree.
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
 		UTextBlock *Text = WidgetTree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass(), TEXT("PromptText"));
@@ -113,7 +111,6 @@ void UDefensePromptWidget::NativeDestruct()
 
 void UDefensePromptWidget::BeginDestroy()
 {
-	// GC path: don't reach for the world's timer manager — the world may be going too.
 	HideTimerHandle.Invalidate();
 	if (bBound)
 	{
@@ -174,7 +171,7 @@ void UDefensePromptWidget::HidePrompt_Implementation(const FDefenseResult &Resul
 bool UDefensePromptWidget::IsLocallyControlledDefender(const AActor *Defender) const
 {
 	const APawn *Pawn = Cast<APawn>(Defender);
-	// Possessed and local, or a Player-controlled party member (local by B-071's TODO(co-op)).
+	// TODO(co-op)).
 	return Pawn && ((Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled()) || CombatControl::IsPlayerDriven(Pawn));
 }
 
