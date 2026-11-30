@@ -29,10 +29,6 @@ void UItemExecutor::Deinitialize()
 	Super::Deinitialize();
 }
 
-// ========================================
-// MAIN EXECUTION
-// ========================================
-
 FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Target)
 {
 	FItemUseResult Result;
@@ -44,7 +40,6 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 		return Result;
 	}
 
-	// Default target to user if not specified (for self-target items)
 	if (!Target)
 	{
 		Target = User;
@@ -53,12 +48,8 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 	UE_LOG(LogWoRLoadout, Verbose, TEXT("[ItemExecutor] %s using %s on %s"),
 		   *User->GetName(), *ItemIdentity::GetDisplayName(Id), *Target->GetName());
 
-	// Execute based on effect type. An attach-only stone maps to EItemEffectType::None
-	// — no case matches, so it falls to the default failure arm.
 	EItemEffectType EffectType = ItemIdentity::GetItemEffectType(Id);
 
-	// Standard stat-stone consumables (B-021): ally gets the row's Buff, enemy its Debuff.
-	// ResistanceStone (signed) and the gems (Amber, Opal...) still go through the switch.
 	const FStoneRow *StoneRow = StoneRowTable::Find(StatStone::RowType(Id)) /* B-353 */;
 	if (StoneRow && StoneRow->bStandardConsumable)
 	{
@@ -71,8 +62,6 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 		break;
 
 	case EItemEffectType::DefyDeath:
-		// Sapphire — Last Stand (living target) / revive (dead target). Repointed off
-		// EItemEffectType::Healing (AI-1).
 		ExecuteDefyDeathEffect(User, Target, Id, Result);
 		break;
 
@@ -81,11 +70,11 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 		break;
 
 	case EItemEffectType::RestoreHealth:
-		ExecuteHealthPotionEffect(User, Target, Id, Result); // B-579: the Health Potion
+		ExecuteHealthPotionEffect(User, Target, Id, Result);
 		break;
 
 	case EItemEffectType::SecondWind:
-		ExecuteSecondWindEffect(User, Id, Result); // B-645: the Action Stone, always on its user
+		ExecuteSecondWindEffect(User, Id, Result);
 		break;
 
 	case EItemEffectType::EnergyRestore:
@@ -130,8 +119,7 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 		return Result;
 	}
 
-	// B-060: each handler sets bSuccess only when its effect landed. A failed use reports it
-	// (the caller still spends the charge, Q-060 / B-201) and gives no Broken Darkness absorption.
+	// Q-060
 	if (!Result.bSuccess)
 	{
 		UE_LOG(LogWoRLoadout, Warning, TEXT("[ItemExecutor] %s on %s failed: %s"),
@@ -139,14 +127,11 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 		return Result;
 	}
 
-	// Broken Darkness absorption — when a crystal is used on a BD character,
-	// they absorb its elemental energy (EP scaled by the crystal's tier).
 	if (IsBrokenDarknessCharacter(Target))
 	{
 		ApplyBrokenDarknessBonus(Target, Id, Result);
 	}
 
-	// Broadcast event
 	OnItemUsed.Broadcast(User, Id, Result);
 
 	return Result;
@@ -154,8 +139,6 @@ FItemUseResult UItemExecutor::UseItem(AActor *User, FCrystalId Id, AActor *Targe
 
 FItemUseResult UItemExecutor::UseItemMultiTarget(AActor *User, FCrystalId Id, const TArray<AActor *> &Targets)
 {
-	// B-060: the use succeeds when it landed on at least one target (an area item that one
-	// target resists is still spent); the last failure's message is kept for the log.
 	FItemUseResult CombinedResult;
 	CombinedResult.bSuccess = false;
 
@@ -166,7 +149,6 @@ FItemUseResult UItemExecutor::UseItemMultiTarget(AActor *User, FCrystalId Id, co
 
 		FItemUseResult SingleResult = UseItem(User, Id, Target);
 
-		// Accumulate results
 		CombinedResult.DamageDealt += SingleResult.DamageDealt;
 		CombinedResult.HealingDone += SingleResult.HealingDone;
 		CombinedResult.BuffsApplied += SingleResult.BuffsApplied;
@@ -184,20 +166,13 @@ FItemUseResult UItemExecutor::UseItemMultiTarget(AActor *User, FCrystalId Id, co
 
 	if (CombinedResult.bSuccess)
 	{
-		CombinedResult.ErrorMessage.Empty(); // partial misses are logged per target, not an error
+		CombinedResult.ErrorMessage.Empty();
 	}
 	return CombinedResult;
 }
 
-// ========================================
-// EFFECT HANDLERS
-// ========================================
-
 void UItemExecutor::ExecuteDamageEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Garnet - percentage-based fire damage (Phase 2). One immediate Fire hit on
-	// use, then a DOT tail for the configured duration ("throw a grenade" feel).
-	// The immediate hit and each DOT tick are equal: a percent of the target's MaxHP.
 	UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 	if (!TargetComp)
 	{
@@ -224,9 +199,6 @@ void UItemExecutor::ExecuteDamageEffect(AActor *User, AActor *Target, FCrystalId
 		return;
 	}
 
-	// Garnet's per-event Fire buildup, from the shared elemental-buildup table.
-	// The same amount accompanies the immediate hit and every DOT tick — it is
-	// carried on the DOT via BuildupPerTick (see below).
 	float BuildupPerEvent = 0.0f;
 	UStatusBuildupManager *SBM = WoRFight::Get<UStatusBuildupManager>(this);
 	if (SBM)
@@ -235,32 +207,20 @@ void UItemExecutor::ExecuteDamageEffect(AActor *User, AActor *Target, FCrystalId
 		BuildupPerEvent = BarMax * CrystalEffectTable::GetElementalBuildupPercent(Id) / CombatConstants::STAT_PERCENT_DIVISOR;
 	}
 
-	// Immediate Fire hit on use — equal to one DOT tick.
-	// Immediate Garnet hit is unclamped — can secure kills. Only DOT ticks have
-	// the can't-kill clamp (SkillEffectManager leaves the target at 1 HP).
 	const int32 HPBefore = TargetComp->CurrentHP;
 	TargetComp->ServerTakeDamage(DamagePerTurnInt);
 	OutResult.DamageDealt = HPBefore - TargetComp->CurrentHP;
 
-	// Fire status buildup for the immediate hit's damage event.
 	if (SBM && BuildupPerEvent > 0.0f)
 	{
 		SBM->AddStatusBuildup(User, Target, FMath::RoundToInt(BuildupPerEvent),
 							   ESpellElement::Fire, EPhysicalDamageType::None);
 	}
 
-	// Apply the fire DOT tail via SkillEffectManager — first tick lands at the
-	// end of the target's next turn. BuildupPerTick carries the per-event buildup
-	// so each tick contributes the same amount the immediate hit did.
-	//
-	// Element-keyed, tier-agnostic: one Burn per target per user (B-062: the same user
-	// re-applying replaces its Burn; another user adds its own). Mirrors the
-	// on-hit Burn/Chill element-token convention. DOTElement feeds BOTH the ID and
-	// CreateDOT from the crystal (Fire for Garnet) so they can never drift.
 	const ESpellElement DOTElement = ItemIdentity::GetElement(Id);
 	const int32 EffectID = static_cast<int32>(GetTypeHash(DOTElement)) ^ static_cast<int32>(ESkillEffectType::DOT);
 	FActiveSkillEffect DOT = FActiveSkillEffect::CreateDOT(
-		SkillEffectDisplayNames::GetDisplayName(ESkillEffectType::DOT, DOTElement), EffectID, DamagePerTurnInt, Duration, DOTElement); // "Fire DoT", Q-064a2
+		SkillEffectDisplayNames::GetDisplayName(ESkillEffectType::DOT, DOTElement), EffectID, DamagePerTurnInt, Duration, DOTElement);
 	DOT.BuildupPerTick = BuildupPerEvent;
 
 	SEM->ApplyEffect(Target, DOT, User, TEXT("Garnet"), -1);
@@ -276,10 +236,6 @@ void UItemExecutor::ExecuteDamageEffect(AActor *User, AActor *Target, FCrystalId
 
 void UItemExecutor::ExecuteDefyDeathEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Sapphire (reworked) — the "defy death" crystal. Branches by TARGET STATE:
-	//   DEAD  → revive (ServerResurrect, the genuine resurrection; any tier now, no longer S-gated).
-	//   ALIVE → grant a LastStand ward (the C2a CheckDeath intercept revives if HP hits 0 inside a
-	//           tier-scaled window). Sapphire no longer heals — the heal moved to the Healing stone (C2c).
 	UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 	if (!TargetComp)
 	{
@@ -296,15 +252,9 @@ void UItemExecutor::ExecuteDefyDeathEffect(AActor *User, AActor *Target, FCrysta
 
 	const FString DisplayName = ItemIdentity::GetDisplayName(Id);
 
-	// DEAD target → revive. ServerResurrect itself guards on !bIsAlive, so the bIsAlive check here
-	// is what routes a dead target down this branch (and a living one to Last Stand below). Flat
-	// REVIVE_HP_PERCENT (30%), not tier-scaled — tier scales the Last Stand window, not the revive.
 	if (!TargetComp->bIsAlive)
 	{
-		// D-253 (h): Sapphire revives a dead ally, not a dead enemy. That is refused one level up, before anything
-		// is spent (UActionExecutor::IsReviveOfDeadAlly, in ValidateAction and ExecuteItem, the only caller).
-		// D-253: the Healing Boost the target held when it died counts in this one number (30% becomes 34.5% with
-		// an F boost). Death took the buff itself; ServerResurrect clears the remembered number.
+		// D-253
 		const int32 ReviveHP = TargetComp->GetBoostedRevivalHP(ItemConstants::REVIVE_HP_PERCENT, TargetComp->GetHealingBoostAtDeath());
 		TargetComp->ServerResurrect(ReviveHP);
 		OutResult.HealingDone = ReviveHP;
@@ -314,19 +264,14 @@ void UItemExecutor::ExecuteDefyDeathEffect(AActor *User, AActor *Target, FCrysta
 		return;
 	}
 
-	// LIVING target → grant Last Stand: a dormant ward (LastStand effect-type) that sits idle until
-	// either the bearer's HP hits 0 within the window — the C2a CheckDeath intercept consumes the
-	// charge and restores HP to LAST_STAND_HP_PERCENT — or the window expires (TickDurations removes
-	// it at duration 0, after which CheckDeath finds nothing and death is permanent). Window > 0 so
-	// the effect is stored (a duration-0 effect would take the no-store instant lane and never arm).
 	const int32 WindowTurns = CrystalEffectTable::GetLastStandWindow(Id);
 	FActiveSkillEffect LastStand = FActiveSkillEffect::CreateBuff(
 		FString::Printf(TEXT("%s Last Stand"), *DisplayName),
 		ItemIdentity::GetEffectSourceID(Id), ESkillEffectType::LastStand,
 		/*EffectValue = revive HP%*/ ItemConstants::LAST_STAND_HP_PERCENT,
 		/*Duration = protection window*/ WindowTurns);
-	LastStand.Charges = 1; // one death absorbed; bCanStack stays false (equal re-apply refreshes window)
-	LastStand.bDeathSaveTakesEffects = true; // D-253: the save counts the Healing Boost, then buffs and debuffs go
+	LastStand.Charges = 1;
+	LastStand.bDeathSaveTakesEffects = true;  // D-253
 	SEM->ApplyEffect(Target, LastStand, User, DisplayName, -1);
 
 	OutResult.bSuccess = true;
@@ -336,10 +281,7 @@ void UItemExecutor::ExecuteDefyDeathEffect(AActor *User, AActor *Target, FCrysta
 
 void UItemExecutor::ExecuteHealingStoneEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Healing Stone (D-252): CONSUME-ONLY, any living target. It gives no HP: it applies the Healing Boost
-	// (HealingReceivedBuff), so the healing the target receives is raised by the tier's percent for the shared
-	// consumable duration. D-253: a dead target is refused (UActionExecutor::ExecuteItem refuses it first, so
-	// nothing is spent); the stone does not revive.
+	// D-252, D-253
 	const UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 	if (!TargetComp)
 	{
@@ -396,10 +338,7 @@ void UItemExecutor::ExecuteSecondWindEffect(AActor *User, FCrystalId Id, FItemUs
 
 void UItemExecutor::ExecuteHealthPotionEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Health Potion (B-579, D-253): gives a living target a share of its max HP, at one strength (no tier). It is a
-	// heal like any other: USkillEffectManager::HealActor raises it by the target's Healing Boost (the Healing
-	// Stone, D-252) and refuses it while the target is HealBlocked. No element, no status build-up. A dead target is
-	// refused before the potion is spent (UActionExecutor::ExecuteItem).
+	// D-253, D-252
 	const UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 	if (!TargetComp)
 	{
@@ -420,7 +359,7 @@ void UItemExecutor::ExecuteHealthPotionEffect(AActor *User, AActor *Target, FCry
 
 	const int32 HealAmount = FMath::Max(1, FMath::RoundToInt(TargetComp->MaxHP * ItemConstants::HEALTH_POTION_HP_PERCENT / CombatConstants::STAT_PERCENT_DIVISOR));
 	OutResult.HealingDone = SEM->HealActor(Target, HealAmount, User);
-	OutResult.bSuccess = true; // drunk, whatever it healed (a full or HealBlocked target gains nothing)
+	OutResult.bSuccess = true;
 
 	UE_LOG(LogWoRLoadout, Verbose, TEXT("[ItemExecutor] %s: healed %s for %d HP (%.0f%% of max HP before any Healing Boost)"),
 		   *ItemIdentity::GetDisplayName(Id), *Target->GetName(), OutResult.HealingDone, ItemConstants::HEALTH_POTION_HP_PERCENT);
@@ -428,10 +367,7 @@ void UItemExecutor::ExecuteHealthPotionEffect(AActor *User, AActor *Target, FCry
 
 void UItemExecutor::ExecuteEnergyRestoreEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Citrine (Phase 2) - restores a percent of the target's MaxEP and builds
-	// Lightning status on the target (no HP cost anymore).
-	// B-579 (D-253): the Energy Potion comes here too, at its own percent (GetEPRestorePercent) and with no build-up
-	// (GetElementalBuildupPercent is 0 for it).
+	// D-253
 	UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 	if (!TargetComp)
 	{
@@ -449,8 +385,6 @@ void UItemExecutor::ExecuteEnergyRestoreEffect(AActor *User, AActor *Target, FCr
 	const int32 EnergyAmount = FMath::Max(1, FMath::RoundToInt(TargetComp->MaxEP * EPPercent / CombatConstants::STAT_PERCENT_DIVISOR));
 	const int32 EPBefore = TargetComp->CurrentEP;
 
-	// Route through the instant lane (duration-0 EnergyRestore): ApplyEffectLogic restores via
-	// ServerGainEnergy once, no store. No gate blocks EP today; future +energy mods can hook here.
 	USkillEffectManager *SEM = GetSkillEffectManager();
 	if (!SEM)
 	{
@@ -465,7 +399,6 @@ void UItemExecutor::ExecuteEnergyRestoreEffect(AActor *User, AActor *Target, FCr
 	SEM->ApplyEffect(Target, Restore, User, DisplayName, -1);
 	OutResult.EnergyRestored = TargetComp->CurrentEP - EPBefore;
 
-	// Lightning buildup is applied to the TARGET; the user remains the source.
 	UStatusBuildupManager *SBM = WoRFight::Get<UStatusBuildupManager>(this);
 	if (SBM)
 	{
@@ -488,10 +421,6 @@ void UItemExecutor::ApplyStoneBuffEffect(AActor *User, AActor *Target, FCrystalI
 										 ESkillEffectType BuffType, ESkillEffectType DebuffType,
 										 const FString &DisplaySuffix, FItemUseResult &OutResult)
 {
-	// Shared body for the standard directional stone-consumable buffs. Ally → BuffType,
-	// enemy → DebuffType (IsAlly direction), at the stone's GetStoneBasePercent magnitude
-	// for the flat AUGMENT_STONE_CONSUMABLE_DURATION. Outliers do NOT route here (different
-	// magnitude/duration source, sign-encoded type, or extra-turn branch).
 	USkillEffectManager *SEM = GetSkillEffectManager();
 	if (!SEM)
 	{
@@ -520,12 +449,7 @@ void UItemExecutor::ApplyStoneBuffEffect(AActor *User, AActor *Target, FCrystalI
 
 void UItemExecutor::ExecuteBonusTurnEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Emerald: grant the TARGET a bonus turn that lands immediately after this one (B-341, D-133:
-	// the one bonus-turn rule, TurnManager::GrantBonusTurn). Self-target = tempo; enemy-target =
-	// force their turn (their DoTs tick + they act — the gamble). Emerald itself applies NOTHING
-	// else: the DoT is whatever the player already stacked. The user forfeits the current turn for
-	// free — using the item IS the turn-ending action (OnActionCompleted → AdvanceToNextTurn).
-	// S grants TWO back-to-back turns, every other tier one (Q-341b).
+	// D-133, Q-341b
 	if (!Target)
 	{
 		OutResult.ErrorMessage = TEXT("Emerald: no target");
@@ -546,8 +470,7 @@ void UItemExecutor::ExecuteBonusTurnEffect(AActor *User, AActor *Target, FCrysta
 	// OBSOLETE (B-341): the delayed path (ScheduleBonusTurn after EMERALD_BONUS_TURN_DELAY turns) retired.
 	const int32 Count = CrystalEffectTable::GetEmeraldBonusTurnCount(Id);
 
-	// B-170d (Crown, Q-170f): in a fight (B-170h2: every fight banks actions), on an enemy the target loses its next
-	// turn (S: two, Q-341b); on yourself or an ally it gains actions by tier (EMERALD_ALLY_*), which may pass Max.
+	// Q-170f, Q-341b
 	if (TurnMgr->IsCombatActive())
 	{
 		const int32 UserTeam = TurnMgr->GetActorTeam(User);
@@ -581,8 +504,7 @@ void UItemExecutor::ExecuteBonusTurnEffect(AActor *User, AActor *Target, FCrysta
 		return;
 	}
 
-	// OBSOLETE (B-170h2): outside a fight the old bonus turn is asked for (GrantBonusTurn refuses it with a warning);
-	// this path goes with B-170h3.
+	// OBSOLETE (B-170h2): outside a fight the old bonus turn is asked for (GrantBonusTurn refuses it with a warning); this path goes with B-170h3.
 	TurnMgr->GrantBonusTurn(Target, Count);
 	UE_LOG(LogWoRLoadout, Verbose, TEXT("[ItemExecutor] Emerald: %d bonus turn(s) for %s, landing next"), Count, *Target->GetName());
 
@@ -591,13 +513,6 @@ void UItemExecutor::ExecuteBonusTurnEffect(AActor *User, AActor *Target, FCrysta
 
 void UItemExecutor::ExecuteResistanceBuffEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Resistance stone consumable - DIRECTIONAL, BLANKET: raise an ally's status
-	// resistance, or curse an enemy into amplified vulnerability. Uses ModifyStatusResist
-	// (element-agnostic, summed into StatusBuildupManager's resistance aggregate) so it
-	// matches the attached form's blanket behaviour. Direction is encoded by SIGN: ally =
-	// +magnitude (more resist), enemy = -magnitude (drives resist below 0 -> amplified
-	// buildup, capped at RESISTANCE_MIN = 2x). ModifyStatusResist is sign-aware classified
-	// (+ -> buff, - -> debuff) so cleanse/UI read the direction correctly.
 	USkillEffectManager *SEM = GetSkillEffectManager();
 	if (!SEM)
 	{
@@ -626,8 +541,6 @@ void UItemExecutor::ExecuteResistanceBuffEffect(AActor *User, AActor *Target, FC
 
 void UItemExecutor::ExecuteDefenseBuffEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Amber only: buff an ally's defense, or debuff an enemy's. The DefenseStone consumable goes through
-	// ApplyStoneBuffEffect from its stone row.
 	USkillEffectManager *SEM = GetSkillEffectManager();
 	if (!SEM)
 	{
@@ -657,9 +570,6 @@ void UItemExecutor::ExecuteDefenseBuffEffect(AActor *User, AActor *Target, FCrys
 
 void UItemExecutor::ExecuteCritBuffEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Opal (crit pass): ally → a GUARANTEED-CRIT window (force-crit primitive) + a small crit-damage rider;
-	// enemy → STRIP an active guaranteed-crit window (pure dispel — the counter to a self-applied
-	// window, no debuff, no damage). Opal only: the CritStone consumable is a standard stone row (BuffCritDamage).
 	USkillEffectManager *SEM = GetSkillEffectManager();
 	if (!SEM)
 	{
@@ -669,14 +579,11 @@ void UItemExecutor::ExecuteCritBuffEffect(AActor *User, AActor *Target, FCrystal
 
 	const bool bAlly = IsAlly(User, Target);
 	const FString DisplayName = ItemIdentity::GetDisplayName(Id);
-	// ---- Opal: guaranteed-crit window (no longer the old multiplicative CritChanceBuff/Debuff) ----
 	// TODO: S-rank stat reveal — implement in UI pass
 	const int32 Duration = CrystalEffectTable::GetOpalCritWindowDuration(Id);
 
 	if (bAlly)
 	{
-		// Force-crit window — a presence/duration flag (magnitude inert; 1.0 mirrors Silenced's
-		// flag-style construction). DamageCalculator reads it via HasEffectOfType(GuaranteedCrit).
 		FActiveSkillEffect CritWindow = FActiveSkillEffect::CreateBuff(
 			FString::Printf(TEXT("%s Guaranteed Crit"), *DisplayName),
 			ItemIdentity::GetEffectSourceID(Id), ESkillEffectType::GuaranteedCrit, 1.0f, Duration);
@@ -684,7 +591,6 @@ void UItemExecutor::ExecuteCritBuffEffect(AActor *User, AActor *Target, FCrystal
 		SEM->ApplyEffect(Target, CritWindow, User, DisplayName, -1);
 		OutResult.BuffsApplied++;
 
-		// Small crit-DAMAGE rider — ModifyCritDamage, read by GetCritDamageMultiplier. Same duration.
 		const float RiderPct = CrystalEffectTable::GetOpalCritDamageRider(Id);
 		FActiveSkillEffect Rider = FActiveSkillEffect::CreateBuff(
 			FString::Printf(TEXT("%s Crit Damage"), *DisplayName),
@@ -699,7 +605,6 @@ void UItemExecutor::ExecuteCritBuffEffect(AActor *User, AActor *Target, FCrystal
 	}
 	else
 	{
-		// Enemy: STRIP any active guaranteed-crit window (the counter). No-op (still success) if none.
 		const int32 Removed = SEM->RemoveEffectsByType(Target, ESkillEffectType::GuaranteedCrit);
 		OutResult.bSuccess = true;
 		UE_LOG(LogWoRLoadout, Verbose, TEXT("[ItemExecutor] Opal: Stripped %d guaranteed-crit window(s) from %s"),
@@ -709,10 +614,7 @@ void UItemExecutor::ExecuteCritBuffEffect(AActor *User, AActor *Target, FCrystal
 
 void UItemExecutor::ExecuteSilenceEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Onyx - F-A is a one-shot energy drain (a percent of the target's MaxEP,
-	// spent immediately on use, no tick); S-rank applies a binary Silenced gate
-	// for 1 turn (seals part of the EP, USkillEffectManager::GetSpendableEP, D-038).
-	// All tiers additionally build the Darkness status bar on the target.
+	// D-038
 	const bool bSRank = (Id.Tier == EItemTier::S_Tier);
 
 	if (bSRank)
@@ -724,7 +626,6 @@ void UItemExecutor::ExecuteSilenceEffect(AActor *User, AActor *Target, FCrystalI
 			return;
 		}
 
-		// S-rank: binary silence gate for 1 turn.
 		const FString DisplayName = ItemIdentity::GetDisplayName(Id);
 		FActiveSkillEffect Silence = FActiveSkillEffect::CreateBuff(
 			FString::Printf(TEXT("%s Silence"), *DisplayName),
@@ -738,9 +639,6 @@ void UItemExecutor::ExecuteSilenceEffect(AActor *User, AActor *Target, FCrystalI
 	}
 	else
 	{
-		// F-A: one-shot energy drain. SilencePercent is a percentage of the
-		// target's MaxEP — resolve it to a flat amount and spend it immediately.
-		// No FActiveSkillEffect, no duration, no tick (mirrors Sapphire/Citrine).
 		UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 		if (!TargetComp)
 		{
@@ -752,9 +650,6 @@ void UItemExecutor::ExecuteSilenceEffect(AActor *User, AActor *Target, FCrystalI
 		const int32 DrainAmount = FMath::RoundToInt(TargetComp->MaxEP * SilencePercent / CombatConstants::STAT_PERCENT_DIVISOR);
 		const int32 EPBefore = TargetComp->CurrentEP;
 
-		// Route the one-shot energy-lock through the instant lane (duration-0 EnergyDrain):
-		// ApplyEffectLogic spends via ServerSpendEnergy once, no store. (S-rank lingering Silence
-		// above is unchanged — it stays a stored, duration-1 effect.)
 		USkillEffectManager *SEM = GetSkillEffectManager();
 		if (!SEM)
 		{
@@ -774,7 +669,6 @@ void UItemExecutor::ExecuteSilenceEffect(AActor *User, AActor *Target, FCrystalI
 
 	OutResult.bSuccess = true;
 
-	// All tiers build the Darkness status bar on the target.
 	UStatusBuildupManager *SBM = WoRFight::Get<UStatusBuildupManager>(this);
 	if (SBM)
 	{
@@ -790,8 +684,6 @@ void UItemExecutor::ExecuteSilenceEffect(AActor *User, AActor *Target, FCrystalI
 
 void UItemExecutor::ExecuteGambleEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Amethyst (Phase 2) - roll buff vs debuff against the tier's buff chance,
-	// then apply a random effect from the matching pool to the target.
 	USkillEffectManager *SEM = GetSkillEffectManager();
 	if (!SEM)
 	{
@@ -838,30 +730,24 @@ void UItemExecutor::ExecuteGambleEffect(AActor *User, AActor *Target, FCrystalId
 	FActiveSkillEffect GambleEffect = FActiveSkillEffect::CreateBuff(
 		TEXT("Gamble Result"), ItemIdentity::GetEffectSourceID(Id), ChosenType, Magnitude, Duration);
 
-	// Resistance rolls target a RANDOM category across all 12 buildup categories
-	// (9 elements + 3 physical types) — replacing the old hard-coded Void, which
-	// made a gambled resistance buff/debuff only ever apply to Void attacks.
-	// Element-keyed effects leave PhysicalType None; physical-keyed effects set
-	// PhysicalType and leave Element Generic (unused). Non-resistance stat rolls
-	// don't read Element/PhysicalType, so they keep CreateBuff's defaults.
 	if (ChosenType == ESkillEffectType::ResistanceBuff || ChosenType == ESkillEffectType::ResistanceDebuff)
 	{
 		static const ESpellElement kGambleElements[9] = {
 			ESpellElement::Fire, ESpellElement::Water, ESpellElement::Earth,
 			ESpellElement::Wind, ESpellElement::Light, ESpellElement::Darkness,
-			ESpellElement::Lightning, ESpellElement::Void, ESpellElement::Reality}; // 9 — excl. the non-element sentinels Generic/None
+			ESpellElement::Lightning, ESpellElement::Void, ESpellElement::Reality};
 		static const EPhysicalDamageType kGamblePhysicals[3] = {
 			EPhysicalDamageType::Slash, EPhysicalDamageType::Pierce, EPhysicalDamageType::Impact};
 
 		const int32 cat = UBattleRandomSubsystem::RandRange(this, 0, 11);
 		if (cat < 9)
 		{
-			GambleEffect.Element = kGambleElements[cat]; // element-keyed; PhysicalType stays None
+			GambleEffect.Element = kGambleElements[cat];
 		}
 		else
 		{
-			GambleEffect.PhysicalType = kGamblePhysicals[cat - 9]; // physical-keyed
-			GambleEffect.Element = ESpellElement::None;            // Element unused for physical effects
+			GambleEffect.PhysicalType = kGamblePhysicals[cat - 9];
+			GambleEffect.Element = ESpellElement::None;
 		}
 	}
 
@@ -869,7 +755,6 @@ void UItemExecutor::ExecuteGambleEffect(AActor *User, AActor *Target, FCrystalId
 	OutResult.BuffsApplied++;
 	OutResult.bSuccess = true;
 
-	// Amethyst also builds the Void status bar on the target.
 	UStatusBuildupManager *SBM = WoRFight::Get<UStatusBuildupManager>(this);
 	if (SBM)
 	{
@@ -892,8 +777,6 @@ void UItemExecutor::ExecuteGambleEffect(AActor *User, AActor *Target, FCrystalId
 
 void UItemExecutor::ExecuteCleanseEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Iolite (Phase 2) - cleanse debuffs from an ally, or strip buffs from an enemy.
-	// GetEffectsToRemoveCount() == 99 means "remove all" (fixes the old S-rank bug).
 	USkillEffectManager *SEM = GetSkillEffectManager();
 	if (!SEM)
 	{
@@ -904,7 +787,6 @@ void UItemExecutor::ExecuteCleanseEffect(AActor *User, AActor *Target, FCrystalI
 	const bool bRemoveDebuffs = IsAlly(User, Target);
 	const int32 Count = CrystalEffectTable::GetEffectsToRemoveCount(Id);
 
-	// GetActiveEffects returns a copy — safe to iterate while removing by ID.
 	const TArray<FActiveSkillEffect> Effects = SEM->GetActiveEffects(Target);
 	int32 Removed = 0;
 	for (const FActiveSkillEffect &Effect : Effects)
@@ -913,7 +795,7 @@ void UItemExecutor::ExecuteCleanseEffect(AActor *User, AActor *Target, FCrystalI
 		{
 			break;
 		}
-		// Gear effects stay, yours and the enemy's (D-015).
+		// D-015
 		const bool bMatch = (bRemoveDebuffs ? Effect.IsDebuff() : Effect.IsBuff()) && Effect.IsCleansable();
 		if (bMatch)
 		{
@@ -931,10 +813,6 @@ void UItemExecutor::ExecuteCleanseEffect(AActor *User, AActor *Target, FCrystalI
 
 void UItemExecutor::ExecuteStatusClearEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Quartz (Phase 2) - clears a percent of the target's status bar, then grants
-	// element-specific protection for the bar's pending (last-hit) element:
-	//   F-A : ResistanceBuff   — reduces further buildup of that element
-	//   S   : GrantXxxImmunity — fully absorbs further buildup of that element
 	UStatusBuildupManager *SBM = WoRFight::Get<UStatusBuildupManager>(this);
 	UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 	if (!SBM || !TargetComp)
@@ -949,7 +827,6 @@ void UItemExecutor::ExecuteStatusClearEffect(AActor *User, AActor *Target, FCrys
 	const ESpellElement ResistElement = SBM->GetPendingElement(Target);
 	SBM->ReduceStatusBuildup(Target, ClearFraction);
 
-	// Grant protection for the cleared element (skip None — no element to resist).
 	bool bAppliedImmunity = false;
 	if (ResistElement != ESpellElement::None)
 	{
@@ -960,10 +837,6 @@ void UItemExecutor::ExecuteStatusClearEffect(AActor *User, AActor *Target, FCrys
 
 			const ESkillEffectType EffectType = bUseImmunity ? ImmunityType : ESkillEffectType::ResistanceBuff;
 			const float Magnitude = bUseImmunity ? 1.0f : ItemConstants::QUARTZ_RESIST_PERCENT;
-			// ResistElement (the per-target, runtime protected element) is folded into the ID
-			// so protections for DIFFERENT elements coexist on one target instead of colliding.
-			// For F–A tiers EffectType is the generic ResistanceBuff for every element, so without
-			// ResistElement a Fire-resist and a Water-resist would share an ID and overwrite.
 			const int32 EffectID = static_cast<int32>(GetTypeHash(Target))
 								 ^ static_cast<int32>(GetTypeHash(ResistElement))
 								 ^ static_cast<int32>(EffectType);
@@ -987,15 +860,8 @@ void UItemExecutor::ExecuteStatusClearEffect(AActor *User, AActor *Target, FCrys
 		   ResistanceDurationTurns);
 }
 
-// ========================================
-// BONUS HANDLERS
-// ========================================
-
 void UItemExecutor::ApplyBrokenDarknessBonus(AActor *Target, FCrystalId Id, FItemUseResult &OutResult)
 {
-	// Broken Darkness character absorbs the crystal's elemental energy when one
-	// is used on them — gains EP scaled as a percentage of MaxEP by the crystal's
-	// tier. The caller has already confirmed Target is a Broken Darkness character.
 	UCharacterDataComponent *TargetComp = GetCharacterDataComponent(Target);
 	if (!TargetComp)
 		return;
@@ -1008,19 +874,10 @@ void UItemExecutor::ApplyBrokenDarknessBonus(AActor *Target, FCrystalId Id, FIte
 	if (BonusEnergy <= 0.0f)
 		return;
 
-	// Route through the BD manager's absorption path. ServerGainEnergy is
-	// suppressed for BD characters (passive regen is excluded), so a direct
-	// call there grants nothing — GrantAbsorptionEnergy is the BD gain path.
 	UBrokenDarknessManager *BDManager = Target->FindComponentByClass<UBrokenDarknessManager>();
 	if (!BDManager)
 		return;
 
-	// Three behaviours by the crystal's element:
-	//   - Reality (Iolite) → DRAIN the tier-scaled energy + revert the active pool to base
-	//     Darkness (cleanse — unmake the stolen element); character stays BD.
-	//   - None (Quartz / non-elemental) → NO absorption interaction at all (no energy, no
-	//     rotation, no drain) — skip entirely.
-	//   - Real element → grant energy + rotate the active pool to it.
 	const ESpellElement Elem = ItemIdentity::GetElement(Id);
 	const int32 EPBefore = TargetComp->CurrentEP;
 
@@ -1030,14 +887,12 @@ void UItemExecutor::ApplyBrokenDarknessBonus(AActor *Target, FCrystalId Id, FIte
 	}
 	else if (Elem == ESpellElement::None)
 	{
-		// Non-elemental crystal: intentionally no-op (EP unchanged → gained stays 0).
 	}
 	else
 	{
 		BDManager->GrantAbsorptionEnergy(BonusEnergy, Elem);
 	}
 
-	// Honest delta: positive = granted, negative = drained (Reality), 0 = no interaction (None).
 	OutResult.BrokenDarknessEnergyGained = TargetComp->CurrentEP - EPBefore;
 
 	UE_LOG(LogWoRLoadout, Verbose,
@@ -1045,10 +900,6 @@ void UItemExecutor::ApplyBrokenDarknessBonus(AActor *Target, FCrystalId Id, FIte
 		   *UEnum::GetValueAsString(Elem), *Target->GetName(), OutResult.BrokenDarknessEnergyGained,
 		   Percent * 100.0f, TargetComp->MaxEP);
 }
-
-// ========================================
-// HELPERS
-// ========================================
 
 UCharacterDataComponent *UItemExecutor::GetCharacterDataComponent(AActor *Actor) const
 {
@@ -1059,8 +910,6 @@ UCharacterDataComponent *UItemExecutor::GetCharacterDataComponent(AActor *Actor)
 
 USkillEffectManager *UItemExecutor::GetSkillEffectManager() const
 {
-	// Looked up each time, not cached: it lives on the current world and this executor outlives
-	// a level change (B-336).
 	return WoRFight::Get<USkillEffectManager>(this);
 }
 
