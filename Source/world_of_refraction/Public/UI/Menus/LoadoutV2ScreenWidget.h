@@ -298,6 +298,9 @@ public:
 	void PressGive();
 	/** B-598c piece 4 (D-250): the Inventory page's Pouch, where A picks the lit stack as a fight item or unpicks it. */
 	bool IsOnPouch() const { return !bLoadoutOpen && InvTab == EInventoryScreenTab::Pouch; }
+	/** B-574b: the grid's worn / can't-go-here legend: shown for a slot's or the skill picker's choices and for the Gear
+	 *  tab; the Pouch has neither mark (tiles there are fight picks), so it hides it. */
+	static bool ShowsGridLegend(bool bPickGrid, EInventoryScreenTab BagTab) { return bPickGrid || BagTab != EInventoryScreenTab::Pouch; }
 	/** A on the Pouch: picks or unpicks the lit stack (WoRInventoryScreen::ToggleFightPick); refused with the reason. */
 	void PressFightPick();
 	bool IsGiving() const { return bGiving; }
@@ -1004,6 +1007,8 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UImage>> GridTileTiers;
 	/** The legend's words: a slot's "worn", the skill picker's "slotted already". */
+	UPROPERTY(Transient)
+	TObjectPtr<UHorizontalBox> GridLegendRow;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> GridLegendWorn;
 	UPROPERTY(Transient)
