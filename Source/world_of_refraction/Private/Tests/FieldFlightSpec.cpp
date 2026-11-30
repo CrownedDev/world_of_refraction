@@ -1,7 +1,3 @@
-// FieldFlightSpec.cpp
-// B-214d (FieldAbilities choice 4): flight. Refused in a no-fly zone and without a second's EP (each liftable), paid up
-// front then each second, landing at 0 EP, the flying mode while on, the ceiling above the take-off ground, and each
-// limit lifted by FFieldFlightLimits.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,7 +14,7 @@
 
 namespace FieldFlightSpecValues
 {
-	constexpr int32 START_EP = 5; // two seconds and a bit
+	constexpr int32 START_EP = 5;
 	constexpr float ABOVE_CEILING = 500.0f;
 	constexpr float TOLERANCE = 1.0f;
 	constexpr int32 PLENTY_OF_EP = 10;
@@ -34,7 +30,6 @@ BEGIN_DEFINE_SPEC(FFieldFlightSpec, "WoR.Field.Flight",
 	UCharacterDataComponent *CharComp = nullptr;
 	UFieldMovementComponent *Field = nullptr;
 
-	/** A Wind Caster with START_EP and Flight unlocked and picked. */
 	bool SpawnFlyer()
 	{
 		UFieldSkillUnlockSubsystem *Unlocks = TestWorld->GetSubsystem<UFieldSkillUnlockSubsystem>();
@@ -107,7 +102,6 @@ void FFieldFlightSpec::Define()
 			TestEqual(TEXT("lifted off"), static_cast<float>(Pawn->GetCharacterMovement()->Velocity.Z), FieldSkillRules::FLIGHT_TAKEOFF_LIFT_SPEED, FieldFlightSpecValues::TOLERANCE);
 			Field->NudgeFlightVertical(-1.0f);
 			TestEqual(TEXT("pushed down"), static_cast<float>(Pawn->GetCharacterMovement()->Velocity.Z), -FieldSkillRules::FLIGHT_VERTICAL_NUDGE_SPEED, FieldFlightSpecValues::TOLERANCE);
-			// A pending launch would drop the pawn into falling mode on its next move, ending the flight.
 			TestTrue(TEXT("no pending launch"), Pawn->GetCharacterMovement()->PendingLaunchVelocity.IsZero());
 			TestEqual(TEXT("first second paid"), CharComp->CurrentEP, FieldFlightSpecValues::START_EP - FieldSkillRules::FLIGHT_EP_PER_SECOND);
 			Field->DrainFlight();
@@ -138,7 +132,7 @@ void FFieldFlightSpec::Define()
 			{
 				return;
 			}
-			const FVector Start = Pawn->GetActorLocation(); // an empty world: the ceiling counts from here
+			const FVector Start = Pawn->GetActorLocation();
 			Field->ActivateFieldSkill();
 			const double Ceiling = Start.Z + FieldSkillRules::FLIGHT_MAX_HEIGHT;
 			Pawn->SetActorLocation(FVector(Start.X, Start.Y, Ceiling + FieldFlightSpecValues::ABOVE_CEILING));

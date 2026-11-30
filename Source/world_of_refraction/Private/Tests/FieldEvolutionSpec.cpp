@@ -1,6 +1,3 @@
-// FieldEvolutionSpec.cpp
-// B-214h (FieldAbilities choice 2; Kingdom Hearts 2's forms): the evolution on the character's own slot gives an
-// always-on sprint bonus and augments the field skill (cheaper EP, flight limits it lifts); a broken one gives nothing.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,7 +19,7 @@ namespace FieldEvolutionSpecValues
 	constexpr int32 BASE_COST = 4;
 	constexpr float TOLERANCE = 0.001f;
 	constexpr float EXTRA_CEILING = 200.0f;
-	constexpr float SPRINT_MULTIPLIER = 1.2f; // +20%
+	constexpr float SPRINT_MULTIPLIER = 1.2f;
 }
 
 BEGIN_DEFINE_SPEC(FFieldEvolutionSpec, "WoR.Field.Evolution",
@@ -31,7 +28,6 @@ BEGIN_DEFINE_SPEC(FFieldEvolutionSpec, "WoR.Field.Evolution",
 	UFieldMovementComponent *Field = nullptr;
 	FCombatLoadout *Active = nullptr;
 
-	/** A character with a loadout and field movement; Active is its active loadout. */
 	bool SpawnWithLoadout()
 	{
 		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(FWoRTestWorld::NewCharacterData());
@@ -45,7 +41,6 @@ BEGIN_DEFINE_SPEC(FFieldEvolutionSpec, "WoR.Field.Evolution",
 		return Field != nullptr;
 	}
 
-	/** Seats an evolution with these field values on the character's own slot. */
 	UEvolutionItemData *SeatEvolution(float SprintBonus, float EPDiscount, int32 Durability)
 	{
 		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
@@ -123,7 +118,7 @@ void FFieldEvolutionSpec::Define()
 			}
 			TestTrue(TEXT("the augment: unlimited flight"), Field->GetEffectiveFlightLimits().bUnlimitedEP);
 
-			Active->PrimaryEvolution.CurrentDurability = 0; // breakable by default: worn to 0 is broken
+			Active->PrimaryEvolution.CurrentDurability = 0;
 			TestNull(TEXT("broken gives nothing"), Field->GetSeatedEvolution());
 			TestEqual(TEXT("normal sprint again"), Field->GetSprintSpeedMultiplier(), FieldSkillRules::NO_SPRINT_BOOST, TOLERANCE);
 		});
