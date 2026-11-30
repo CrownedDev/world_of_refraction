@@ -1,7 +1,3 @@
-// MenuFeelSpec.cpp
-// UI_Theme 5a: the menus' feel, headless. Our own hold-to-repeat fires nothing until 350 ms, then once, then every
-// 90 ms, however the time is cut into frames; the ease starts fast and ends on its mark. On the merged screen a
-// direction acts through one door (MoveInDirection), wherever the keys are.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,14 +20,13 @@ void FMenuFeelSpec::Define()
 		FWoRHoldRepeat Hold;
 		Hold.Start();
 		TestEqual(TEXT("nothing at 300 ms"), Hold.Advance(0.30f), 0);
-		TestEqual(TEXT("the first repeat once 350 ms have passed"), Hold.Advance(0.06f), 1); // 360 ms
-		TestEqual(TEXT("nothing 50 ms on"), Hold.Advance(0.05f), 0);						 // 410 ms
-		TestEqual(TEXT("the second at 440 ms"), Hold.Advance(0.04f), 1);					 // 450 ms
-		TestEqual(TEXT("a long frame owes every repeat it spans"), Hold.Advance(0.20f), 2);	 // 650 ms: 530 and 620
+		TestEqual(TEXT("the first repeat once 350 ms have passed"), Hold.Advance(0.06f), 1);
+		TestEqual(TEXT("nothing 50 ms on"), Hold.Advance(0.05f), 0);
+		TestEqual(TEXT("the second at 440 ms"), Hold.Advance(0.04f), 1);
+		TestEqual(TEXT("a long frame owes every repeat it spans"), Hold.Advance(0.20f), 2);
 		Hold.Start();
 		TestEqual(TEXT("a new press starts the wait again"), Hold.Advance(0.34f), 0);
 
-		// Sixty frames a second for a second: one repeat at 350 ms and then one every 90 ms.
 		FWoRHoldRepeat Frames;
 		Frames.Start();
 		int32 Total = 0;
@@ -41,7 +36,7 @@ void FMenuFeelSpec::Define()
 			Total += Frames.Advance(1.0f / FRAMES_IN_A_SECOND);
 		}
 		const int32 Expected = 1 + FMath::FloorToInt32((1.0f - WoRMenuFeel::HOLD_REPEAT_FIRST_SECONDS) / WoRMenuFeel::HOLD_REPEAT_NEXT_SECONDS);
-		TestTrue(TEXT("a second held: the first repeat and those after it"), FMath::Abs(Total - Expected) <= 1); // a frame's rounding at the last one
+		TestTrue(TEXT("a second held: the first repeat and those after it"), FMath::Abs(Total - Expected) <= 1);
 	});
 
 	It("eases out: fast at first, on its mark at the end", [this]()
@@ -92,4 +87,4 @@ void FMenuFeelSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

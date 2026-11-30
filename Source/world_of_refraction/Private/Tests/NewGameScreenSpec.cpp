@@ -1,7 +1,3 @@
-// NewGameScreenSpec.cpp
-// B-469: the new game screen's words and keys, the pick's start character, and the fresh game in place
-// (USaveSubsystem::StartFreshGame). Headless: the screen without its tree; the save in a test world with no local
-// player, so the real slot is never written.
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
@@ -25,10 +21,7 @@ namespace
 {
 	const FName NEW_GAME_TEST_COUNTER(TEXT("NewGameSpecCounter"));
 	constexpr int32 NEW_GAME_TEST_GARNETS = 4;
-	/** Darkness stands in the grid's second row, last column (Fire, Water, Earth / Wind, Light, Darkness / Broken
-	 *  Darkness, ...). */
 	constexpr int32 DARKNESS_GRID_INDEX = 5;
-	/** B-546: Generic and Resonator, and the Refractor once per element (9) and for Broken Darkness. */
 	constexpr int32 NEW_GAME_TEST_CLASS_CHOICES = 12;
 
 	UCharacterData *MakeStart(ECharacterClass Class, ESpellElement Element, bool bBornBrokenDarkness = false)
@@ -103,7 +96,7 @@ void FNewGameScreenSpec::Define()
 	{
 		UClassDefaultLoadoutData *Table = NewObject<UClassDefaultLoadoutData>(GetTransientPackage());
 		TestEqual(TEXT("no pick weapons yet: every type"), WoRNewGame::GetWeaponChoicesFor(Table).Num(), static_cast<int32>(EWeaponType::Shield) + 1);
-		Table->PickWeapons.Add(EWeaponType::Axe, nullptr); // a row with no weapon gives nothing, so it is not offered
+		Table->PickWeapons.Add(EWeaponType::Axe, nullptr);
 		TestEqual(TEXT("only empty rows: still every type"), WoRNewGame::GetWeaponChoicesFor(Table).Num(), static_cast<int32>(EWeaponType::Shield) + 1);
 		Table->PickWeapons.Add(EWeaponType::Shield, NewObject<UWeaponData>(GetTransientPackage()));
 		Table->PickWeapons.Add(EWeaponType::Sword, NewObject<UWeaponData>(GetTransientPackage()));
@@ -142,7 +135,7 @@ void FNewGameScreenSpec::Define()
 	It("names a character by what it is, its class and element, never a typed name (D-228)", [this]()
 	{
 		FNewGamePick Pick = MakePick(ECharacterClass::Caster);
-		Pick.Name = TEXT("Ash"); // an older save's typed name
+		Pick.Name = TEXT("Ash");
 		Pick.Element = ESpellElement::Fire;
 		TestEqual(TEXT("Fire Refractor"), WoRNewGame::GetCharacterName(Pick).ToString(), FString(TEXT("Fire Refractor")));
 		Pick.Element = ESpellElement::Reality;

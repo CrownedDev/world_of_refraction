@@ -1,8 +1,4 @@
-// MiniBossReviveSpec.cpp
-// B-187b part 1 (RunStructure §4, Q-187b): a beaten mini-boss's place is a rest spot whose menu can revive it, one
-// tier stronger and with one tier better drops per revival, up to MiniBossRevival::MAX_REVIVALS; other beaten
-// encounters can't be revived. B-187c: the marks and revivals survive a save; a revive brings the party back where it
-// rested (the pending return stand, consumed once). B-589 (Q-450 = B): the revive row and vote lines name the opponent.
+// Q-187b, Q-450
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -66,7 +62,7 @@ void FMiniBossReviveSpec::Define()
 			TestTrue(FString::Printf(TEXT("revival %d"), Revival), Run->ReviveEncounter(REVIVE_TEST_MINI_BOSS));
 			TestFalse(TEXT("back on the map"), Run->IsEncounterBeaten(REVIVE_TEST_MINI_BOSS));
 			TestFalse(TEXT("not beaten: nothing to revive"), Run->CanReviveEncounter(REVIVE_TEST_MINI_BOSS));
-			Run->MarkEncounterBeaten(REVIVE_TEST_MINI_BOSS, EEncounterRank::MiniBoss); // beaten again
+			Run->MarkEncounterBeaten(REVIVE_TEST_MINI_BOSS, EEncounterRank::MiniBoss);
 			TestEqual(TEXT("counted"), Run->GetEncounterRevivals(REVIVE_TEST_MINI_BOSS), Revival);
 		}
 		TestFalse(TEXT("at the cap"), Run->CanReviveEncounter(REVIVE_TEST_MINI_BOSS));
@@ -111,7 +107,7 @@ void FMiniBossReviveSpec::Define()
 
 		URestSpotWidget *Menu = CreateWidget<URestSpotWidget>(World, URestSpotWidget::StaticClass());
 		if (!TestNotNull(TEXT("rest menu"), Menu)) return;
-		const TSharedRef<SWidget> Built = Menu->TakeWidget(); // builds it (NativeConstruct, Refresh); held, or it destructs
+		const TSharedRef<SWidget> Built = Menu->TakeWidget();
 		TestEqual(TEXT("the menu's row"), Menu->GetReviveRowText().ToString(), FString(TEXT("Revive the Ash Warden (1 of 3)")));
 
 		using ReviveVote::ELine;
@@ -151,8 +147,7 @@ void FMiniBossReviveSpec::Define()
 		if (!TestNotNull(TEXT("Run"), Run)) return;
 		Run->MarkEncounterBeaten(REVIVE_TEST_MINI_BOSS, EEncounterRank::MiniBoss);
 		Run->ReviveEncounter(REVIVE_TEST_MINI_BOSS);
-		Run->MarkEncounterBeaten(REVIVE_TEST_MINI_BOSS, EEncounterRank::MiniBoss); // beaten again after one revival
-		// Review: through the save's bytes and back, as a real save is written.
+		Run->MarkEncounterBeaten(REVIVE_TEST_MINI_BOSS, EEncounterRank::MiniBoss);
 		UWoRSaveGame *Save = NewObject<UWoRSaveGame>();
 		Save->HandlePreSave();
 		Save->Data.Run = USaveSubsystem::CaptureRun(*Run, 0);
@@ -195,4 +190,4 @@ void FMiniBossReviveSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
