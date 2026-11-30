@@ -95,6 +95,58 @@ void FLoadoutV2SkillsSpec::Define()
 		TestTrue(TEXT("a bad entry: none"), WoRLoadoutV2Skills::BuildEntryFacts(Page, 3).IsEmpty());
 	});
 
+	It("B-643 (Q-643): the slot list shows the filled slots, then one Add line for the next free slot; dimmed when full", [this]()
+	{
+		FLoadoutSkillsPage Source;
+		Source.Tabs.Add(V2SkillsTab(ELoadoutSkillList::WeaponSkills, ELoadoutScreenPlace::Primary, INDEX_NONE, V2_SKILLS_WEAPON_ROWS, V2_SKILLS_WEAPON_FILLED));
+		UAbilityData *Cleave = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *Chop = NewObject<UAbilityData>(GetTransientPackage());
+		Source.Tabs[0].Rows[0].Skill = Cleave; // slot 1 and slot 3 filled, slot 2 free
+		Source.Tabs[0].Rows[2].Skill = Chop;
+		FLoadoutV2WeaponsPage Weapons;
+		Weapons.Entries.Add(V2SkillsEntry(ELoadoutV2EntryKind::Weapon, ELoadoutV2Place::Primary, INDEX_NONE, TEXT("Ashen Blade")));
+		FLoadoutV2SkillsPage Page = WoRLoadoutV2Skills::Build(Source, Weapons);
+		TArray<FLoadoutV2SkillRowRef> Shown = WoRLoadoutV2Skills::GetShownRows(Page, 0);
+		if (!TestEqual(TEXT("two filled slots and the Add line"), Shown.Num(), V2_SKILLS_WEAPON_FILLED + 1)) return;
+		TestTrue(TEXT("the filled ones in slot order"), !Shown[0].bAdd && Shown[0].Row == 0 && !Shown[1].bAdd && Shown[1].Row == 2);
+		TestTrue(TEXT("Add last, on the first free slot"), Shown[2].bAdd && !Shown[2].IsFullAddRow() && Shown[2].Tab == 0 && Shown[2].Row == 1);
+		TestEqual(TEXT("its line"), WoRLoadoutV2Skills::GetAddRowLine(Page, 0, Shown.Last()).ToString(), FString(TEXT("1 of 3 free")));
+		TestEqual(TEXT("a filled slot's shown line"), WoRLoadoutV2Skills::FindShownLine(Shown, {0, 2}), 1);
+		TestEqual(TEXT("its slot number is its place among all the slots, not its line"), WoRLoadoutV2Skills::GetSlotNumber(Page, 0, Shown[1]), 3);
+		TestEqual(TEXT("the Add line fills slot 2"), WoRLoadoutV2Skills::GetSlotNumber(Page, 0, Shown[2]), 2);
+		TestEqual(TEXT("a free slot isn't shown filled"), WoRLoadoutV2Skills::FindShownLine(Shown, {0, 1}), static_cast<int32>(INDEX_NONE));
+
+		Page.Source.Tabs[0].Rows[1].Skill = Cleave; // every slot used
+		Shown = WoRLoadoutV2Skills::GetShownRows(Page, 0);
+		if (!TestEqual(TEXT("three filled and the Add line"), Shown.Num(), V2_SKILLS_WEAPON_ROWS + 1)) return;
+		TestTrue(TEXT("Add points at no slot"), Shown.Last().IsFullAddRow());
+		TestEqual(TEXT("its line"), WoRLoadoutV2Skills::GetAddRowLine(Page, 0, Shown.Last()).ToString(), FString(TEXT("all 3 slots used")));
+		TestTrue(TEXT("a bad entry shows nothing"), WoRLoadoutV2Skills::GetShownRows(Page, 1).IsEmpty());
+
+		Page.Source.Tabs[0].Rows = {FLoadoutScreenRow(), FLoadoutScreenRow(), FLoadoutScreenRow()}; // all empty: only Add
+		Shown = WoRLoadoutV2Skills::GetShownRows(Page, 0);
+		TestTrue(TEXT("no filled slot: the Add line alone, on slot 1"), Shown.Num() == 1 && Shown[0].bAdd && Shown[0].Row == 0);
+	});
+
+	It("B-643 (Q-643): Innate spells has one Add line per school, each school's spells above it", [this]()
+	{
+		FLoadoutSkillsPage Source;
+		Source.Tabs.Add(V2SkillsTab(ELoadoutSkillList::Innate, ELoadoutScreenPlace::None, INDEX_NONE, V2_SKILLS_SCHOOL_ROWS, 1));
+		Source.Tabs.Add(V2SkillsTab(ELoadoutSkillList::Innate, ELoadoutScreenPlace::None, INDEX_NONE, V2_SKILLS_SCHOOL_ROWS, 0));
+		Source.Tabs[0].Title = FText::FromString(TEXT("Destruction"));
+		Source.Tabs[1].Title = FText::FromString(TEXT("Restoration"));
+		Source.Tabs[0].Rows[0].Skill = NewObject<UAbilityData>(GetTransientPackage());
+		const FLoadoutV2SkillsPage Page = WoRLoadoutV2Skills::Build(Source, FLoadoutV2WeaponsPage());
+		if (!TestTrue(TEXT("Innate spells alone"), Page.Entries.Num() == 1 && Page.Entries[0].bInnate)) return;
+		const TArray<FLoadoutV2SkillRowRef> Shown = WoRLoadoutV2Skills::GetShownRows(Page, 0);
+		if (!TestEqual(TEXT("Destruction's spell, its Add line, Restoration's Add line"), Shown.Num(), 3)) return;
+		TestTrue(TEXT("the spell first"), !Shown[0].bAdd && Shown[0].Tab == 0);
+		TestTrue(TEXT("Destruction's Add on its next free slot"), Shown[1].bAdd && Shown[1].Tab == 0 && Shown[1].Row == 1);
+		TestTrue(TEXT("Restoration's Add on its first slot"), Shown[2].bAdd && Shown[2].Tab == 1 && Shown[2].Row == 0);
+		TestEqual(TEXT("a school's line names it and counts its slots"), WoRLoadoutV2Skills::GetAddRowLine(Page, 0, Shown[1]).ToString(),
+				  FString::Printf(TEXT("Destruction \u00B7 %d of %d free"), V2_SKILLS_SCHOOL_ROWS - 1, V2_SKILLS_SCHOOL_ROWS));
+	});
+
 	It("says what a skill does: its name, then EP", [this]()
 	{
 		TestTrue(TEXT("nothing without a skill"), WoRLoadoutV2Skills::BuildSkillDetails(nullptr, false).IsEmpty());
