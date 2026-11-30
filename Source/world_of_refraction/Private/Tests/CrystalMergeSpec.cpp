@@ -1,8 +1,4 @@
-// CrystalMergeSpec.cpp
-// ER-28 (Crown, 2026-10-26; B-177): a crystal merge gives back its overshoot as the fewest
-// lower-tier crystals of the same type; an exact merge is unchanged.
-// B-366d (Q-366 extended): the money cost is paid in the currency of the place: the hub currency
-// (ECurrencyType::Prisms, shown as Gold) at home, the run currency (ECurrencyType::Gold, shown as Prisms) in a run.
+// ER-28, Q-366
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +16,6 @@
 
 namespace
 {
-	/** Plenty for any merge's Prism cost. */
 	constexpr int32 MERGE_TEST_PRISMS = 10000;
 	constexpr ECrystalType MERGE_TEST_TYPE = ECrystalType::Garnet;
 	constexpr int32 MERGE_TEST_RUN_SEED = 7;
@@ -115,7 +110,6 @@ void FCrystalMergeSpec::Define()
 
 		It("gives back its overshoot", [this]()
 		{
-			// Lowest-first: E (2) + D (4) + D (4) = 10 for a C (8), so 2 comes back as one E.
 			SpawnOwner();
 			Give(EItemTier::E_Tier, 1);
 			Give(EItemTier::D_Tier, 2);
@@ -128,7 +122,6 @@ void FCrystalMergeSpec::Define()
 
 		It("can give change at a tier it didn't spend from", [this]()
 		{
-			// F (1) x3 + D (4) x2 = 11 for a C (8): 3 back as one E + one F.
 			SpawnOwner();
 			Give(EItemTier::F_Tier, 3);
 			Give(EItemTier::D_Tier, 2);
@@ -141,7 +134,6 @@ void FCrystalMergeSpec::Define()
 
 		It("is refunded whole when the change doesn't fit (Q-177)", [this]()
 		{
-			// Same merge as above, but the shared E tier is already full of another gem type.
 			SpawnOwner();
 			TArray<FCrystalId> FullTier;
 			FullTier.Init(FCrystalId(ECrystalType::Sapphire, EItemTier::E_Tier), InventoryConstants::CRYSTAL_PER_TIER_CAP);
@@ -162,7 +154,7 @@ void FCrystalMergeSpec::Define()
 	{
 		It("is paid from the hub balance at home, the run balance untouched", [this]()
 		{
-			SpawnOwner(); // MERGE_TEST_PRISMS of the hub currency
+			SpawnOwner();
 			UCurrencyComponent *Currency = Owner->FindComponentByClass<UCurrencyComponent>();
 			Currency->Add(ECurrencyType::Gold, MERGE_TEST_PRISMS);
 			Give(EItemTier::D_Tier, 2);
@@ -176,7 +168,7 @@ void FCrystalMergeSpec::Define()
 		{
 			UTrialRunSubsystem *Run = TestWorld->GetSubsystem<UTrialRunSubsystem>();
 			if (!TestNotNull(TEXT("Run"), Run)) return;
-			SpawnOwner(); // hub money only
+			SpawnOwner();
 			UCurrencyComponent *Currency = Owner->FindComponentByClass<UCurrencyComponent>();
 			Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), MERGE_TEST_RUN_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
 			Give(EItemTier::D_Tier, 2);
@@ -192,4 +184,4 @@ void FCrystalMergeSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

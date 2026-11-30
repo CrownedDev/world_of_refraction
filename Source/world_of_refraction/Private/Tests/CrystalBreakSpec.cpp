@@ -1,7 +1,4 @@
-// CrystalBreakSpec.cpp
-// B-035: between-combat crystal destruction, split out of ACombatOrchestrator. A broken weapon or
-// ring crystal is cleared and dismantled into its typed essence; an intact one stays.
-// Q-159c: RepairOn, the between-combat repair, also brings a broken evolution back.
+// Q-159c
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -26,7 +23,6 @@ namespace
 	constexpr int32 CRYSTAL_BREAK_WORN_DURABILITY = 1;
 	constexpr int32 CRYSTAL_BREAK_EVOLUTION_MAX_DURABILITY = 50;
 	const FCrystalId CRYSTAL_BREAK_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
-	/** An elemental fusion: a stone half (never pays) and a gem half (pays half its essence). */
 	const FCrystalId CRYSTAL_BREAK_FUSION_STONE(ECrystalType::DamageStone, EItemTier::C_Tier);
 	const FCrystalId CRYSTAL_BREAK_FUSION_GEM(ECrystalType::Garnet, EItemTier::C_Tier);
 
@@ -69,7 +65,6 @@ BEGIN_DEFINE_SPEC(FCrystalBreakSpec, "WoR.Durability.CrystalBreak",
 	URingData *Ring = nullptr;
 	UInventoryComponent *Inventory = nullptr;
 
-	/** A Resonator with a gem on its primary weapon and on its active ring. */
 	void Spawn(int32 WeaponDurability, int32 RingDurability)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -94,7 +89,6 @@ BEGIN_DEFINE_SPEC(FCrystalBreakSpec, "WoR.Durability.CrystalBreak",
 		Active.ActiveRingIndex = 0;
 	}
 
-	/** A breakable evolution asset whose max durability is above one repair. */
 	UEvolutionItemData *NewEvolution() const
 	{
 		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
@@ -105,7 +99,7 @@ BEGIN_DEFINE_SPEC(FCrystalBreakSpec, "WoR.Durability.CrystalBreak",
 
 	int32 GemEssence() const
 	{
-		return Currency->GetBalance(EconomyYield::GetCrystalEssence(CRYSTAL_BREAK_GEM.Type)); // B-333: Elemental
+		return Currency->GetBalance(EconomyYield::GetCrystalEssence(CRYSTAL_BREAK_GEM.Type));
 	}
 END_DEFINE_SPEC(FCrystalBreakSpec)
 
@@ -290,4 +284,4 @@ void FCrystalBreakSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
