@@ -12,6 +12,8 @@ namespace WoRIconTableBuild
 {
 	// B-486 makes this asset; cooked by the Asset Manager's WoRIconTable rule (DefaultGame.ini, AlwaysCook).
 	const TCHAR *ICON_TABLE_ASSET_PATH = TEXT("/Game/UI/Icons/DA_UIIcon_Table.DA_UIIcon_Table");
+	/** B-661: the defend window's shield, B-486's effect_shield import. */
+	const TCHAR *DEFEND_PROMPT_ICON_PATH = TEXT("/Game/UI/Icons/T_Icon_Effect_Shield.T_Icon_Effect_Shield");
 
 	/** The table a spec put in place of the asset. */
 	TWeakObjectPtr<const UWoRIconTable> TestTable;
@@ -124,6 +126,16 @@ UTexture2D *UWoRIconTable::GetLooseGem(ESpellElement Element) const
 	return Gem ? Gem : GetElementBadge(Element);
 }
 
+UWoRIconTable::UWoRIconTable()
+	: DefendPrompt(FSoftObjectPath(WoRIconTableBuild::DEFEND_PROMPT_ICON_PATH))
+{
+}
+
+UTexture2D *UWoRIconTable::GetDefendPrompt() const
+{
+	return DefendPrompt.IsNull() ? nullptr : DefendPrompt.LoadSynchronous();
+}
+
 UTexture2D *UWoRIconTable::GetEmptySocket() const
 {
 	return EmptySocket.IsNull() ? nullptr : EmptySocket.LoadSynchronous();
@@ -164,6 +176,7 @@ FString UWoRIconTable::GetIconTableString() const
 	Out += DescribeGroup(TEXT("Loose gems"), LooseGems);
 	Out += DescribeOne(TEXT("Empty socket"), EmptySocket);
 	Out += DescribeOne(TEXT("Stone socket"), StoneSocket);
+	Out += DescribeOne(TEXT("Defend prompt"), DefendPrompt);
 	Out += DescribeGroup(TEXT("Tier badges"), TierBadges);
 	Out += DescribeGroup(TEXT("Weapon types"), WeaponTypes);
 	Out += DescribeGroup(TEXT("Effect kinds"), EffectKinds);
@@ -185,6 +198,12 @@ UTexture2D *WoRIcons::GetLooseGem(ESpellElement Element)
 {
 	const UWoRIconTable *Table = UWoRIconTable::GetActive();
 	return Table ? Table->GetLooseGem(Element) : nullptr;
+}
+
+UTexture2D *WoRIcons::GetDefendPrompt()
+{
+	const UWoRIconTable *Table = UWoRIconTable::GetActive();
+	return Table ? Table->GetDefendPrompt() : nullptr;
 }
 
 UTexture2D *WoRIcons::GetEmptySocket()
