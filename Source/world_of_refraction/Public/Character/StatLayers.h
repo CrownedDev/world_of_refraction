@@ -12,21 +12,13 @@
 
 struct FWoRStatLayers
 {
-	/** The stat-derived part, capped alone (STAT_MULT_CAP, or the stat's own cap). */
 	float StatBase = 1.0f;
-	/** 1 + the gear points as a fraction. */
 	float GearFactor = 1.0f;
-	/** 1 + the attached stone's percent. */
 	float StoneFactor = 1.0f;
-	/** 1 + the net buff / debuff percent. */
 	float TransientFactor = 1.0f;
-	/** The compose clamp. */
 	float Min = CombatConstants::STAT_MODIFIER_MIN;
 	float Max = CombatConstants::STAT_MODIFIER_MAX;
 
-	/** Default layers with the stat's compose clamp: Defense is a reduction up to its ceiling, crit
-	 *  damage never drops below a normal hit, Luck is normalized up to its gear ceiling, and the Reflex
-	 *  window factor is unbounded (its consumer bounds it). */
 	static FWoRStatLayers ForStat(ESubStat Stat)
 	{
 		FWoRStatLayers Layers;
@@ -43,7 +35,6 @@ struct FWoRStatLayers
 			Layers.Max = CombatConstants::LUCK_GEAR_CEILING;
 			break;
 		case ESubStat::Efficiency:
-			// The cost REDUCTION (the multiplier is 1 - this), up to its gear ceiling.
 			Layers.Max = CombatConstants::EFFICIENCY_GEAR_CEILING;
 			break;
 		case ESubStat::Reflex:
@@ -56,8 +47,6 @@ struct FWoRStatLayers
 		return Layers;
 	}
 
-	/** A pillar's layers (B-042t): the pillar modifier is capped alone, so the compose clamp is that cap
-	 *  times the world base, and the base itself is never clamped. */
 	static FWoRStatLayers ForPillar(float WorldBase)
 	{
 		FWoRStatLayers Layers;
@@ -67,8 +56,6 @@ struct FWoRStatLayers
 		return Layers;
 	}
 
-	/** Turn speed's layers (B-042v): the cached base (the stat, its gear and ceiling, already rounded) x the
-	 *  attached stone x the net buff, never below 1; the turn manager rounds the product. */
 	static FWoRStatLayers ForTurnSpeed(float CachedBase)
 	{
 		FWoRStatLayers Layers;
@@ -78,14 +65,11 @@ struct FWoRStatLayers
 		return Layers;
 	}
 
-	/** StatBase x gear x stone x transient, clamped to [Min, Max]. The factors multiply first, as GAS's
-	 *  aggregator folds MultiplyCompound mods, so the stat-sources attribute matches it exactly (B-042yb). */
 	float Compose() const
 	{
 		return Clamp(StatBase * (GearFactor * StoneFactor * TransientFactor));
 	}
 
-	/** The compose clamp, shared with the attribute set's clamp on these stats. */
 	float Clamp(float Composed) const
 	{
 		return FMath::Clamp(Composed, Min, Max);
@@ -100,15 +84,10 @@ struct FWoRStatLayers
 	}
 };
 
-/** B-042u (StatMathsRedesign.md §2.1, the pools' exception): a max pool is (the stat portion, capped alone,
- *  + the gear's flat amount) x one summed multiply of the stone and buff percents, rounded once. */
 struct FWoRPoolLayers
 {
-	/** The pool base + pillar points, capped alone at the pool cap. */
 	float StatPortion = 0.0f;
-	/** The gear's flat amount, outside the cap. */
 	float GearAmount = 0.0f;
-	/** 1 + (the attached pool stone's percent + the net pool buff percent) / 100. */
 	float PercentFactor = 1.0f;
 
 	int32 Compose() const
