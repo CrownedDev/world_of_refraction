@@ -1,4 +1,3 @@
-// WoRSaveGame.cpp
 
 #include "Save/WoRSaveGame.h"
 #include "Engine/AssetManager.h"

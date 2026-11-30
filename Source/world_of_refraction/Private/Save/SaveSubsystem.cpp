@@ -1,4 +1,3 @@
-// SaveSubsystem.cpp
 
 #include "Save/SaveSubsystem.h"
 #include "Misc/PackageName.h"

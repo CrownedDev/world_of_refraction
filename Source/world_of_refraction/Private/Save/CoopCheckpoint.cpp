@@ -1,4 +1,3 @@
-// CoopCheckpoint.cpp
 
 #include "Save/CoopCheckpoint.h"
 #include "Engine/World.h"

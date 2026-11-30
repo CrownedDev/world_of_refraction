@@ -1,4 +1,3 @@
-// GuestKeepSubsystem.cpp
 
 #include "Save/GuestKeepSubsystem.h"
 

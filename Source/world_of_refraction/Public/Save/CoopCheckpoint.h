@@ -1,11 +1,4 @@
-// CoopCheckpoint.h
-// B-234 part 1 (D-103): checkpoint copies. Whenever the host saves in a networked game (a fight's exit, a trial's
-// exit, a rest spot once B-187 lands: every USaveSubsystem::SaveNow), it sends the whole save to every other player,
-// who keeps it in its own slot (SLOT_NAME), so the run can go on from the last checkpoint if the host drops (the
-// hand-over itself is B-234b). The save travels as its UGameplayStatics::SaveGameToMemory bytes, zlib-compressed, in
-// chunks small enough for one RPC parameter (CHUNK_BYTES), by Client RPC on each player's AWoRPlayerState; a save
-// over MAX_CHUNKS chunks is not sent (the reliable buffer would overflow and drop the client).
-// Debug: wor.Coop.PrintCheckpoint (AWoRPlayerState::GetCheckpointString).
+// D-103
 
 #pragma once
 
