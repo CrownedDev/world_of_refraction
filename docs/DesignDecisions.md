@@ -1666,6 +1666,12 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (defaults):** (1) **Only a highlighted enemy** gets the marker; an ally the picker highlights keeps its own card, and a group attack (no single highlight) shows none until piece 8b's preview on every marked target. (2) **Above the head,** 40 cm over the body's top (`TODO: tune`), following the camera. (3) **The enemy's own card** at card size (name, HP bar without a number per Q-391, build-up bar, effects, "Tier C" at the bottom) until the CommonUI style pass. (4) **Gone** on Back, when the action starts, and under Intel.
 **Reference:** Expedition 33 shows the targeted enemy's name and HP above it only while it is targeted; Final Fantasy X's target window names only the current target. The deckbuilder has no target marker.
 
+### Q-436d — Picking targets in the world: the allies / enemies flip and its keys
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-436d, cloud, unbuilt) · **Blocks:** nothing
+**Question:** The plan (piece 3b) wants one button to flip allies / enemies for "Anyone" skills, with no target rows, but names no side to open on and leaves the keyboard key as "TODO pick" (Tab skips the cinematic; Y is the infusion line in a target step since B-592).
+**Answer (defaults):** (1) **Opens on the enemies** (the allies when none is left to pick); a heal-style Anyone skill flips once. (2) **One flip key: F on the keyboard, L3 (left stick press) on the pad;** it does nothing outside an Anyone single / double pick, and nothing when the other side has nobody. (3) **The old Allies / Enemies step stays on the old HUD only;** on the new HUD Back from the flipped picker goes straight out of the target step. (4) Left / Right, W / S, D-pad Up / Down and the mouse already move the marker (D-270, B-582c): unchanged. (5) A corner hint for the flip key is not drawn yet (`// TODO:` in the PIE sheet).
+**Reference:** Persona 5 Royal and Octopath Traveler II open a mixed-target skill on the opposing side and switch groups with one dedicated button.
+
 ### Q-586 — Intel: how enemy details are learned, and its keys
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-22 (B-586, from D-261) · **Blocks:** nothing
 **Question:** D-261 shows "?" for what isn't learned and names no key. What fills a "?", and what opens Intel?
