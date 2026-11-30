@@ -1,7 +1,4 @@
-// AIStatusQuerySpec.cpp
-// The AI's status queries read the effect types the game actually applies (B-023): a
-// Lightning bar-cap Stun counts as a dangerous debuff and a valuable status (Wind's SkipTurn
-// is a turn-order delay, not a stun: D-014), and the self-cleanse branch finds a spell carrying the live CleanseSelf payload.
+// D-014
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,7 +25,6 @@ namespace
 		return Component;
 	}
 
-	/** A transient spell whose one effect carries a single payload of the given type. */
 	USpellData *AIStatusTestNewSpell(ESkillEffectType PayloadType)
 	{
 		FSkillEffectPayload Payload;
@@ -57,7 +53,6 @@ bool HasDangerousDebuffWith(ESkillEffectType Type)
 	return AI->HasDangerousDebuff(Actor);
 }
 
-/** A Caster whose only spell is the given one (innate). */
 ULoadoutComponent *SpawnCasterWithSpell(USpellData *Spell)
 {
 	UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -133,4 +128,4 @@ void FAIStatusQuerySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

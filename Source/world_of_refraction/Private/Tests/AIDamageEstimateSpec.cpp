@@ -1,10 +1,3 @@
-// AIDamageEstimateSpec.cpp
-// The AI's damage estimate equals what the executor's hit takes off the target (B-029): the hit is
-// built from UActionExecutor::PreviewActionDamage (what execution sends into the defense window) and
-// applied through ApplyHit with no defense roll and no crit; the estimate's expected-crit factor is
-// folded onto that HP loss. Limits: single-hit skills only (a multi-hit skill splits and rounds per
-// hit); skills without StatScaling (ApplyHit reads it from the execution context, which a bare
-// ApplyHit call doesn't have); no weapon channel, so tier-gap is x1.0.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,7 +12,6 @@
 
 namespace
 {
-	/** Small, odd base so rounding before vs after defense gives different numbers. */
 	constexpr int32 AI_ESTIMATE_TEST_BASE_DAMAGE = 7;
 	constexpr int32 AI_ESTIMATE_TEST_DEFENSE_POINTS = 50;
 	constexpr int32 AI_ESTIMATE_TEST_INFUSION_LEVEL = 1;
@@ -34,7 +26,6 @@ UDamageCalculator *Calculator = nullptr;
 AActor *Attacker = nullptr;
 AActor *Target = nullptr;
 
-/** HP the executor's single hit for Action takes off Target, crit off. */
 int32 ExecutorHitDamage(const FAction &Action)
 {
 	const FActionStatModifiers ActionMods = Executor->ComputeActionStatModifiers(Action, Attacker);
@@ -57,7 +48,6 @@ int32 ExecutorHitDamage(const FAction &Action)
 	return HPBefore - TargetComp->CurrentHP;
 }
 
-/** The estimate's expected-crit factor for Attacker (no GuaranteedCrit window in these tests). */
 int32 WithExpectedCrit(int32 Damage) const
 {
 	const float CritChance = Calculator->GetCriticalChance(Attacker);
@@ -155,4 +145,4 @@ void FAIDamageEstimateSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
