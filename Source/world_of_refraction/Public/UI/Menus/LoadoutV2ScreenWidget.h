@@ -745,6 +745,8 @@ private:
 	void PutPickedSkill();
 	/** B-643: why the full "+ Add skill" line does nothing: "All 3 slots are used: take one out first." */
 	FText GetSkillsFullMessage() const;
+	/** B-643: the picked slot's number in its entry ("Slot 2"), not its line in the shown list. */
+	int32 GetPickedSlotNumber() const;
 	/** Debug: the Skills tab as shown (WoRLoadoutV2Skills::GetSkillsString), logged when the tab opens. */
 	void LogSkillsTab() const;
 	FLoadoutV2SkillsPage SkillsPage;

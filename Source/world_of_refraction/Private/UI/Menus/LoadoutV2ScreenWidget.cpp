@@ -1400,7 +1400,7 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 	{
 		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bAdd)
 		{
-			return WoRLoadoutV2Skills::GetAddRowLine(SkillsPage, SkillEntry); // B-643: "2 of 3 free", "all 3 slots used"
+			return WoRLoadoutV2Skills::GetAddRowLine(SkillsPage, SkillEntry, SkillRows[Line]); // B-643: "2 of 3 free", "all 3 slots used"
 		}
 		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Line) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Line]) : nullptr;
 		return Row ? Row->KindLine : FText::GetEmpty();
@@ -1693,7 +1693,7 @@ FText ULoadoutV2ScreenWidget::GetTitle() const
 	{
 		// B-629: on the slots, which entry of how many (the selector has its name); picking, the slot's number.
 		const int32 EntryCount = SkillsPage.Entries.Num();
-		return Mode == ELoadoutV2Mode::SkillPicker ? FText::Format(LOCTEXT("TitlePicker", "Slot {0} \u00B7 pick a skill"), SkillRowSelected + 1)
+		return Mode == ELoadoutV2Mode::SkillPicker ? FText::Format(LOCTEXT("TitlePicker", "Slot {0} \u00B7 pick a skill"), GetPickedSlotNumber())
 			 : EntryCount > 0					   ? FText::Format(LOCTEXT("TitleSkillEntry", "Entry {0} of {1}  \u00B7  one list for the whole entry"), SkillEntry + 1, EntryCount)
 												   : FText::GetEmpty();
 	}
@@ -1775,6 +1775,11 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 	case ELoadoutV2Mode::WindowAsk:
 		return LOCTEXT("HintsAsk", "{Confirm}  Attach        {Back}  Not now");
 	case ELoadoutV2Mode::SkillRows:
+		if (SkillRows.IsValidIndex(Selected) && SkillRows[Selected].bAdd)
+		{
+			// B-643: the Add line adds; nothing to take out.
+			return LOCTEXT("HintsSkillAdd", "{Confirm}  Add        {Arrows}  Entry        {Toggle}  {ViewName}        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
+		}
 		// X the view, as on Weapons; Y / R takes the lit skill out (B-488). B-629: the arrows' Left / Right turn the entry.
 		return LOCTEXT("HintsSkillRows", "{Confirm}  Change        {Arrows}  Entry        {Second}  Take out        {Toggle}  {ViewName}        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
 	case ELoadoutV2Mode::SkillPicker:
@@ -2402,7 +2407,8 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 		BoxTitle = bSlotBox ? GetSlotName(Slots[GetBoxLine()]) : bPieceBox ? GetLineName(GetBoxLine()) : Entry ? Entry->Name : FText::GetEmpty();
 		if ((Mode == ELoadoutV2Mode::SkillRows || Mode == ELoadoutV2Mode::SkillPicker) && Details.IsEmpty())
 		{
-			BoxTitle = LOCTEXT("BoxEmptySlot", "Empty slot: pick a skill for it");
+			const bool bFull = Mode == ELoadoutV2Mode::SkillRows && SkillRows.IsValidIndex(GetBoxLine()) && SkillRows[GetBoxLine()].IsFullAddRow();
+			BoxTitle = bFull ? GetSkillsFullMessage() : LOCTEXT("BoxEmptySlot", "Empty slot: pick a skill for it"); // B-643
 		}
 		for (const FLoadoutV2DetailLine &Line : Details)
 		{
@@ -2682,7 +2688,7 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		const USkillDataBase *Now = SlotRow ? SlotRow->Skill : nullptr;
 		const int32 Added = Now ? 0 : 1; // an empty slot filled
 		const FText NowThen = LOCTEXT("RightNowThen", "{0} → {1}");
-		Sub = FText::Format(LOCTEXT("RightSkillPick", "Slot {0} on {1}  ·  if you put in {2}"), SkillRowSelected + 1, Shown.Name, Choice.Row.Name);
+		Sub = FText::Format(LOCTEXT("RightSkillPick", "Slot {0} on {1}  ·  if you put in {2}"), GetPickedSlotNumber(), Shown.Name, Choice.Row.Name);
 		Rows.Emplace(LOCTEXT("RightReplaces", "Replaces"), Now ? SlotRow->Name : LOCTEXT("RightNothing", "nothing (empty slot)"));
 		Rows.Emplace(LOCTEXT("RightSkills", "Skills"), FText::Format(NowThen, Shown.Filled, Shown.Filled + Added));
 		Rows.Emplace(LOCTEXT("RightSlotsFree", "Slots free"), FText::Format(NowThen, Shown.Total - Shown.Filled, Shown.Total - Shown.Filled - Added));
@@ -3210,7 +3216,7 @@ void ULoadoutV2ScreenWidget::LogGrid() const
 {
 	if (IsSkillGrid())
 	{
-		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] skill grid, slot %d, %s%s, filter %s, %d of %d skill(s):\n%s"), SkillRowSelected + 1,
+		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] skill grid, slot %d, %s%s, filter %s, %d of %d skill(s):\n%s"), GetPickedSlotNumber(),
 			   bSkillsAllLearned ? TEXT("all learned") : TEXT("fits this slot"), IsOnSkillFits() ? TEXT(" (keys on the selector)") : TEXT(""),
 			   bGridFiltered ? *WoRGameNames::GetWeaponTypeName(GridFilter).ToString() : TEXT("All"), SkillChoices.Num(), GridPieceCount,
 			   *WoRLoadoutV2Grid::GetGridString(GetGridTiles(), WoRLoadoutV2Grid::COLUMNS, Selected));
@@ -3309,7 +3315,7 @@ void ULoadoutV2ScreenWidget::RefreshGrid(bool bSlotGrid)
 	{
 		// Mockup menus/skills/v1 2: "Slot 6 · empty" (or the skill in it), and how many there are to pick from.
 		const FLoadoutScreenRow *SlotRow = SkillRows.IsValidIndex(SkillRowSelected) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[SkillRowSelected]) : nullptr;
-		GridTitleText->SetText(FText::Format(LOCTEXT("SkillGridTitle", "Slot {0}  ·  {1}"), SkillRowSelected + 1,
+		GridTitleText->SetText(FText::Format(LOCTEXT("SkillGridTitle", "Slot {0}  ·  {1}"), GetPickedSlotNumber(),
 											 SlotRow && SlotRow->Skill ? SlotRow->Name : LOCTEXT("SkillGridEmpty", "empty")));
 		GridCountText->SetText(bSkillsAllLearned ? FText::Format(LOCTEXT("SkillGridLearned", "{0} learned"), GridPieceCount)
 												 : FText::Format(LOCTEXT("SkillGridFit", "{0} fit"), GridPieceCount));
@@ -4409,8 +4415,18 @@ void ULoadoutV2ScreenWidget::PutPickedSkill()
 
 FText ULoadoutV2ScreenWidget::GetSkillsFullMessage() const
 {
-	const int32 Total = SkillsPage.Entries.IsValidIndex(SkillEntry) ? SkillsPage.Entries[SkillEntry].Total : 0;
+	// A school's Add line counts its school's slots (Innate spells), any other the entry's.
+	const FLoadoutV2SkillRowRef *Add = SkillRows.FindByPredicate([this](const FLoadoutV2SkillRowRef &Ref)
+																 { return Ref.bAdd && (!SkillRows.IsValidIndex(Selected) || !SkillRows[Selected].bAdd || Ref.Tab == SkillRows[Selected].Tab); });
+	const bool bSchool = Add && SkillsPage.Entries.IsValidIndex(SkillEntry) && SkillsPage.Entries[SkillEntry].bInnate && SkillsPage.Source.Tabs.IsValidIndex(Add->Tab);
+	const int32 Total = bSchool ? SkillsPage.Source.Tabs[Add->Tab].Rows.Num() : SkillsPage.Entries.IsValidIndex(SkillEntry) ? SkillsPage.Entries[SkillEntry].Total : 0;
 	return FText::Format(LOCTEXT("SkillSlotsFull", "All {0} slots are used: take one out first."), Total);
+}
+
+int32 ULoadoutV2ScreenWidget::GetPickedSlotNumber() const
+{
+	// B-643: the shown list skips empty slots, so the picked line's place isn't its slot number.
+	return SkillRows.IsValidIndex(SkillRowSelected) ? WoRLoadoutV2Skills::GetSlotNumber(SkillsPage, SkillEntry, SkillRows[SkillRowSelected]) : INDEX_NONE;
 }
 
 void ULoadoutV2ScreenWidget::PressA()
@@ -4590,6 +4606,12 @@ void ULoadoutV2ScreenWidget::PressConfirm()
 	{
 		// B-488: the first screen's X on a skill, kept: the lit slot's skill comes out. Nothing is lost (an innate spell
 		// stays learned; a replaced built-in comes back, Q-440d), so one press.
+		if (SkillRows.IsValidIndex(Selected) && SkillRows[Selected].bAdd)
+		{
+			Message = LOCTEXT("SkillAddNothingOut", "Nothing to take out."); // B-643: the Add line holds no skill
+			RefreshView();
+			return;
+		}
 		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Selected) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Selected]) : nullptr;
 		if (Row && Members.IsValidIndex(MemberIndex)) // an empty slot or a piece's own skill: ApplySkill says why not
 		{
