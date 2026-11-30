@@ -1,9 +1,4 @@
-// ItemSlotUpgradeWidget.h
-// PLACEHOLDER UI (B-239, D-097, Q-239): the Jeweler's item slot upgrades. Pick a party member, see its pouch's
-// slots and the next price, buy one slot (ItemSlotUpgrade::TryBuy). Plain buttons built in C++, opened with
-// wor.UI.ItemSlots; the real CommonUI vendor screen (the Jeweler's V service, Crown's Q-239 answer) replaces this (D-024).
-//
-// Built once in RebuildWidget; Refresh only rewrites the texts, so nothing is recreated inside the widget.
+// D-097, Q-239, D-024
 
 #pragma once
 
@@ -23,13 +18,10 @@ class WORLD_OF_REFRACTION_API UItemSlotUpgradeWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Add a fresh one to PC's viewport (UI-only input, cursor on). Null when PC is null. */
 	static UItemSlotUpgradeWidget *Open(APlayerController *PC);
 
-	/** Re-read the party, the pouch and the wallet and rewrite the texts. */
 	void Refresh();
 
-	/** Debug: the member line and the status line as shown. */
 	FString GetItemSlotUpgradeString() const;
 
 protected:
@@ -43,11 +35,9 @@ private:
 		FText Name;
 	};
 
-	/** The local party's members, in party order. */
 	TArray<FMember> GatherMembers() const;
 	UPoolSubsystem *GetPool() const;
 
-	/** The owning player's wallet: through the pawn (CurrencyWallet), else the player state's own (no pawn yet). */
 	UCurrencyComponent *GetWallet() const;
 
 	UFUNCTION()
