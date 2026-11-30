@@ -1,4 +1,3 @@
-// LoadingScreenSubsystem.cpp
 
 #include "UI/Menus/LoadingScreenSubsystem.h"
 
@@ -27,7 +26,6 @@
 
 namespace
 {
-	/** Above the battle transition's picture (its z-order is lower) and every game widget. */
 	constexpr int32 LOADING_Z_ORDER = 1000;
 	constexpr float CARD_MAX_WIDTH = 720.0f;
 	constexpr float CARD_BOTTOM_MARGIN = 120.0f;
@@ -36,8 +34,7 @@ namespace
 	constexpr float NEBULA_OPACITY = 0.55f;
 	constexpr float NEBULA_PIVOT = 0.5f;
 	constexpr float HIDE_RECHECK_SECONDS = 0.1f;
-	/** TODO: the nebula texture is an editor step (B-467b imports it; SourceArt/UI/Title/title_nebula.png). Until the asset
-	 *  exists at this path the screen is the flat front-end backdrop under the card. */
+	// TODO: the nebula texture is an editor step (B-467b imports it; SourceArt/UI/Title/title_nebula.png).
 	const TCHAR *NEBULA_TEXTURE_PATH = TEXT("/Game/UI/Title/T_TitleNebula");
 
 	TSharedRef<SWidget> BuildScreen(const FLoadingCard &Card, double StartSeconds)
@@ -49,14 +46,12 @@ namespace
 		TSharedRef<SOverlay> Screen = SNew(SOverlay);
 		Screen->AddSlot()[SNew(SBorder).BorderImage(FCoreStyle::Get().GetBrush("WhiteBrush")).BorderBackgroundColor(FrontBackdropColor).Padding(0.0f)];
 
-		// The nebula, turning slowly under everything (optional until its asset exists).
 		const FSoftObjectPath NebulaPath(NEBULA_TEXTURE_PATH);
 		UTexture2D *Nebula = FPackageName::DoesPackageExist(NebulaPath.GetLongPackageName())
 								 ? Cast<UTexture2D>(NebulaPath.TryLoad())
 								 : nullptr;
 		if (Nebula)
 		{
-			// The brush keeps the texture alive and lives as long as the widget that captures it.
 			const TSharedRef<FDeferredCleanupSlateBrush> Brush = FDeferredCleanupSlateBrush::CreateBrush(Nebula);
 			Screen->AddSlot().HAlign(HAlign_Center).VAlign(VAlign_Center)
 			[
