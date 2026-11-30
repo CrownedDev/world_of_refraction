@@ -1,11 +1,3 @@
-// ClassColors.h
-// Class-identity colour resolution — the character-level companion to
-// ElementColors. Casters resolve through their innate element (reusing the
-// element table, never duplicating it); non-Casters get their class colour.
-//
-// BrokenDarkness note: BD is InnateElement=Darkness + bBrokenDarknessInnate,
-// so it resolves to the Darkness black here. A BD-specific colour is banked
-// with the wider BD-for-every-caster arc.
 
 #pragma once
 

@@ -1,5 +1,3 @@
-// InfusionVFXComponent.cpp
-// Manages infusion VFX spawning based on weapon's display location setting
 
 #include "Infusion/InfusionVFXComponent.h"
 #include "WoRLog.h"

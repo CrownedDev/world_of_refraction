@@ -1,4 +1,3 @@
-// InfusionLookData.cpp
 
 #include "Infusion/InfusionLookData.h"
 #include "NiagaraComponent.h"
