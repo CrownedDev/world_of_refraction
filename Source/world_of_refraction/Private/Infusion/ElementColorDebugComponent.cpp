@@ -60,7 +60,6 @@ void UElementColorDebugComponent::ApplyElementColor()
         return;
     }
 
-    // Get CharacterDataComponent
     UCharacterDataComponent* CharDataComp = Owner->FindComponentByClass<UCharacterDataComponent>();
     if (!CharDataComp || !CharDataComp->CharacterData)
     {
@@ -68,13 +67,9 @@ void UElementColorDebugComponent::ApplyElementColor()
         return;
     }
 
-    ESpellElement Element = CharDataComp->CharacterData->GetElement(); // B-276: class-gated
+    ESpellElement Element = CharDataComp->CharacterData->GetElement();
     FLinearColor CharacterColor;
 
-    // Use IsBrokenDarkness() helper to handle both runtime-transformed and
-    // character-created BD characters uniformly. Runtime-transformed
-    // characters retain their asset's InnateElement (Darkness, etc.) but the
-    // helper returns true via the bIsBrokenDarkness flag.
     if (CharDataComp->IsBrokenDarkness())
     {
         UBrokenDarknessManager* BDManager = Owner->FindComponentByClass<UBrokenDarknessManager>();
@@ -95,9 +90,6 @@ void UElementColorDebugComponent::ApplyElementColor()
     }
     else
     {
-        // Class-identity tint, matching the character panel's class label:
-        // Casters resolve through their innate element, Generic brown,
-        // Resonator steel silver.
         CharacterColor = ClassColors::GetColorForCharacter(CharDataComp->CharacterData);
         UE_LOG(LogTemp, Log, TEXT("[ElementColorDebug] %s: Element %d -> Color applied"), *Owner->GetName(), (int32)Element);
     }
@@ -109,12 +101,10 @@ void UElementColorDebugComponent::UpdateAbsorptionColor(ESpellElement AbsorbedEl
 {
     if (AbsorbedElement == ESpellElement::Darkness)
     {
-        // Base pool (Darkness) = pure BD black
         ApplyColorToMaterial(ElementColors::BrokenDarkness);
     }
     else
     {
-        // Has absorbed element
         FHybridSpellColorData Colors = UHybridSpellColors::GetHybridSpellColors(AbsorbedElement);
         ApplyColorToMaterial(Colors.BlendedColor);
     }
@@ -138,14 +128,12 @@ UMeshComponent* UElementColorDebugComponent::FindMeshComponent() const
     AActor* Owner = GetOwner();
     if (!Owner) return nullptr;
 
-    // Try skeletal mesh first (characters)
     USkeletalMeshComponent* SkelMesh = Owner->FindComponentByClass<USkeletalMeshComponent>();
     if (SkelMesh)
     {
         return SkelMesh;
     }
 
-    // Fall back to static mesh
     UStaticMeshComponent* StaticMesh = Owner->FindComponentByClass<UStaticMeshComponent>();
     if (StaticMesh)
     {
@@ -170,7 +158,6 @@ UMaterialInstanceDynamic* UElementColorDebugComponent::GetOrCreateDynamicMateria
         return nullptr;
     }
 
-    // Create dynamic material instance
     DynamicMaterial = Mesh->CreateDynamicMaterialInstance(MaterialIndex);
     
     if (!DynamicMaterial)
