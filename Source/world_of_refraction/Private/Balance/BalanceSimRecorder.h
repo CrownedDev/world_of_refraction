@@ -1,6 +1,3 @@
-// BalanceSimRecorder.h
-// B-292: fills one FBalanceFightRecord from the fight's existing broadcasts (damage, kills, turns, rounds, status
-// breaks). Dynamic delegates need a UFUNCTION target, hence a UObject. Bind once per world, Begin() per fight.
 
 #pragma once
 

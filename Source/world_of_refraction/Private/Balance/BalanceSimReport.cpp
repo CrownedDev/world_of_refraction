@@ -1,6 +1,4 @@
-// BalanceSimReport.cpp
-// B-293: see BalanceSimReport.h. The bands are BalanceSimulator.md §3's table; the boss win-rate band and the
-// hits-to-kill bands beyond the Decided list are reference-backed defaults (Q-293).
+// Q-293
 
 #include "Balance/BalanceSimReport.h"
 #include "Balance/BalanceArchetypes.h"

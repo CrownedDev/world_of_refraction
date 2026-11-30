@@ -1,6 +1,3 @@
-// BalanceArchetypes.cpp
-// B-292 / B-293: archetypes and presets. The Resonator casts one Instant spell through an adapter, the Caster an
-// innate one (B-293); everyone fights with weapon and one ability.
 
 #include "Balance/BalanceArchetypes.h"
 

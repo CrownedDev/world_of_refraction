@@ -1,7 +1,3 @@
-// BalanceSimReport.h
-// B-293 (docs/Design/BalanceSimulator.md §3): the balance targets with their tolerances, checked per matchup over an
-// aggregate, and the three report files a run writes: Saved/Balance/<preset>_<stamp>.csv (one row per fight),
-// .json (aggregates and target results) and .md (the summary Crown reads). Debug: GetReportString.
 
 #pragma once
 
