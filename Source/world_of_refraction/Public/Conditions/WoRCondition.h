@@ -1,11 +1,4 @@
-// WoRCondition.h
-// B-337 (D-130): one condition vocabulary for the game, on the deckbuilder's trigger -> condition ->
-// effect model (wor-deckbuilder docs/reference/05-triggers-conditions.md): a condition says WHEN it is
-// checked (Trigger) and WHAT must be true then (Subject, with its operands, Operator / Value and whose
-// it is). A FWoRConditionSet holds when every condition in it holds (the deckbuilder's Nested list).
-// Memories read it first (B-337, with their equip conditions); boss rules (B-355); reactions (B-337b); a bound
-// item's memories (B-337c); skill effects, their FSkillCondition read across (B-337d, SkillConditions.h).
-// The evaluator is WoRConditions (WoRConditions.h). Enums are append-only (saved in assets).
+// D-130
 
 #pragma once
 
@@ -32,10 +25,9 @@ enum class EWoRConditionTrigger : uint8
 	MapSpotReached = 4,
 	BoundGearUsed = 5,
 	FightWon = 6,
-	/** B-365 (D-158): a defender perfectly guarded or dodged every hit of one attack or spell. */
+	/** A defender perfectly guarded or dodged every hit of one attack or spell. (D-158) */
 	FlawlessParry = 7,
-	/** B-337c: the party goes into a fight wearing what it wears (a bound item's memory triggers). A skill
-	 *  effect's On Battle Start (B-337d). */
+	/** The party goes into a fight wearing what it wears (a bound item's memory triggers). A skill effect's On Battle Start (B-337d). */
 	FightStart = 8,
 	// ---- A skill effect's events (B-337d, ESkillTrigger): fired by USkillEffectManager / UActionExecutor ----
 	Hit = 9,
@@ -112,23 +104,21 @@ enum class EWoRConditionSubject : uint8
 	/** Who's current HP compares to Value: an absolute amount, never a percent (the deckbuilder's
 	 *  rule, Crown 2026-10-12). False when the context has no such fighter. */
 	Hp = 21,
-	/** B-365 (D-158): Self (the defender) has just made a Flawless Parry (FWoRConditionContext::bFlawlessParry). */
+	/** Self (the defender) has just made a Flawless Parry (FWoRConditionContext::bFlawlessParry). (D-158) */
 	FlawlessParry = 22,
-	/** B-337d (Q-337c): Who's current HP as a percent of its max compares to Value (a whole percent); a fighter
-	 *  with no max reads 0%. A team Who holds when any member does. */
+	/** Who's current HP as a percent of its max compares to Value (a whole percent); a fighter with no max reads 0%. A team Who holds when any member does. (Q-337c) */
 	HpPercent = 23,
-	/** B-337d: as HpPercent, for EP. */
+	/** As HpPercent, for EP. */
 	EpPercent = 24,
-	/** B-337d: Who is (a team Who: includes) the defender of the defense event being checked. */
+	/** Who is (a team Who: includes) the defender of the defense event being checked. */
 	Defender = 25,
-	/** B-337d: never holds (a skill condition authored None, "Disabled"). */
+	/** Never holds (a skill condition authored None, "Disabled"). */
 	Disabled = 26,
 	/** Character is present in the event's whole team (FMemoryEvent::Present: every player's characters in co-op), not only in the part being read. */
 	CharacterPresent = 27,
-	/** B-378 (MemoryCatalogue §3.8): this player holds the curse CurseId (FWoRConditionContext::HeldCurses). */
+	/** This player holds the curse CurseId (FWoRConditionContext::HeldCurses). */
 	CurseHeld = 28,
-	/** B-379 (MemoryCatalogue §3.9): the player's hidden counter CounterId (for Character when set, else all
-	 *  characters) compares to Value by Operator (FWoRConditionContext::Counters). */
+	/** The player's hidden counter CounterId (for Character when set, else all characters) compares to Value by Operator (FWoRConditionContext::Counters). */
 	CounterReached = 29,
 	/** B-381 activations (Crown, MemoryCatalogue §3.11): the worn item that carries the quest is in a certain state:
 	 *  its socket holds a crystal or evolution of SocketElement (None: any), the evolution Evolution (null: any), a
@@ -145,9 +135,9 @@ enum class EWoRConditionWho : uint8
 	Self = 0,
 	/** The one Self faces or attacked: a reaction's faced character. */
 	Target = 1,
-	/** B-337d: anyone on Self's team (Self too); holds when any member does. */
+	/** Anyone on Self's team (Self too); holds when any member does. */
 	SelfTeam = 2,
-	/** B-337d: anyone on Target's team (Target too); holds when any member does. */
+	/** Anyone on Target's team (Target too); holds when any member does. */
 	TargetTeam = 3,
 };
 
@@ -158,9 +148,9 @@ enum class EWoRConditionOperator : uint8
 	AtLeast = 0,
 	AtMost = 1,
 	Equal = 2,
-	/** B-337d: strictly less (a skill's "HP below 30%"). */
+	/** Strictly less (a skill's "HP below 30%"). */
 	Below = 3,
-	/** B-337d: strictly more (a skill's "HP above 30%"). */
+	/** Strictly more (a skill's "HP above 30%"). */
 	Above = 4,
 };
 
@@ -212,11 +202,11 @@ struct WORLD_OF_REFRACTION_API FWoRCondition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Condition")
 	FName LocationId;
 
-	/** B-378: CurseHeld's curse id. */
+	/** CurseHeld's curse id. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Condition")
 	FName CurseId;
 
-	/** B-379: CounterReached's counter (HiddenCounters). */
+	/** CounterReached's counter (HiddenCounters). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Condition")
 	FName CounterId;
 

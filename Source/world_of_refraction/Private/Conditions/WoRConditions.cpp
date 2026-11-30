@@ -1,4 +1,3 @@
-// WoRConditions.cpp
 
 #include "Conditions/WoRConditions.h"
 

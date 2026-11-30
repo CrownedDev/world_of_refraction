@@ -1,10 +1,4 @@
-// WoRConditions.h
-// B-337 (D-130): the one condition evaluator. A condition holds when the context's trigger matches
-// its Trigger (Any matches every event) and its Subject is true in the context.
-// Memories evaluate through it (B-337); the old memory condition types convert on read (FromMemory)
-// until they are retired. Boss rules (B-355) and reactions (B-337b) evaluate here too; the context
-// carries the fight state they read.
-// Debug: GetConditionString / GetConditionSetString; wor.Memory.Conditions prints through them.
+// D-130
 
 #pragma once
 
