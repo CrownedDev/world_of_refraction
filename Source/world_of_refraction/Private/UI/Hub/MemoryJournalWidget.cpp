@@ -1,4 +1,3 @@
-// MemoryJournalWidget.cpp
 
 #include "UI/Hub/MemoryJournalWidget.h"
 
@@ -106,8 +105,7 @@ TSharedRef<SWidget> UMemoryJournalWidget::RebuildWidget()
 		MemoryJournalBuild::AddRow(Box, TitleText);
 		BodyText = MemoryJournalBuild::MakeText(WidgetTree);
 		MemoryJournalBuild::AddRow(Box, BodyText);
-		// Q-397b, D-198: the Show / Hide buttons (filled per page). This widget is built in C++ and added to the viewport, not
-		// placed in a designer widget, so refilling this box is safe (the TransBuffer gotcha does not apply).
+		// Q-397b, D-198
 		RevealBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RevealRows"));
 		MemoryJournalBuild::AddRow(Box, RevealBox);
 
@@ -157,7 +155,7 @@ void UMemoryJournalWidget::SetPage(const FText &NewTitle, const FText &NewBody)
 	}
 	if (Page != EPage::Quests)
 	{
-		SecretQuests.Reset(); // the Show / Hide buttons belong to the Quests page only
+		SecretQuests.Reset();
 	}
 	RebuildRevealButtons();
 }
@@ -176,7 +174,7 @@ void UMemoryJournalWidget::RebuildRevealButtons()
 		Action->QuestId = Secret.QuestId;
 		Action->Journal = this;
 		RevealActions.Add(Action);
-		// D-198: one toggle; its label flips between Show and Hide.
+		// D-198
 		const FText Label = Secret.bShown ? FText::Format(LOCTEXT("HideButton", "Hide {0}"), Secret.MaskedName)
 										  : FText::Format(LOCTEXT("ShowButton", "Show {0}"), Secret.MaskedName);
 		MemoryJournalBuild::AddButton(WidgetTree, RevealBox, Label)->OnClicked.AddDynamic(Action, &UJournalRevealAction::HandleClicked);
@@ -363,8 +361,7 @@ void UMemoryJournalWidget::ShowQuestsPage()
 		SetPage(LOCTEXT("QuestsTitle", "Quests"), LOCTEXT("NoQuests", "No quests yet."));
 		return;
 	}
-	// Q-397b: each found hidden quest's mask number is its place in found order (oldest 1), so it keeps its number as
-	// more are found (the list itself shows the newest first, Q-397).
+	// Q-397b, Q-397
 	TArray<const FVisibleQuest *> HiddenByFound;
 	for (const FVisibleQuest &Quest : Visible)
 	{
@@ -382,12 +379,12 @@ void UMemoryJournalWidget::ShowQuestsPage()
 	TArray<FText> Lines;
 	for (const FVisibleQuest &Quest : Visible)
 	{
-		const FText Kind = WoRGameNames::GetQuestKindName(Quest.Kind); // D-062: a shared game word
+		const FText Kind = WoRGameNames::GetQuestKindName(Quest.Kind);  // D-062
 		const int32 *MaskNumber = MaskNumbers.Find(Quest.QuestId);
 		if (MaskNumber)
 		{
 			const bool bShown = RevealedQuests.Contains(Quest.QuestId);
-			const FText MaskedName = FText::Format(LOCTEXT("MaskedQuestName", "Secret Quest {0}"), FText::AsNumber(*MaskNumber)); // D-196
+			const FText MaskedName = FText::Format(LOCTEXT("MaskedQuestName", "Secret Quest {0}"), FText::AsNumber(*MaskNumber));  // D-196
 			SecretQuests.Add({Quest.QuestId, MaskedName, bShown});
 			if (!bShown)
 			{
@@ -431,7 +428,7 @@ void UMemoryJournalWidget::HandleCloseClicked()
 
 void UMemoryJournalWidget::Close()
 {
-	RevealedQuests.Reset(); // Q-397b: masked again next time (a spoiler tag)
+	RevealedQuests.Reset();  // Q-397b
 	SecretQuests.Reset();
 	RebuildRevealButtons();
 	if (APlayerController *PC = GetOwningPlayer())

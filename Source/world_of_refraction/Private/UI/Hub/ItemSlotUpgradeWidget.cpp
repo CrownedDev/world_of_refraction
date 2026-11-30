@@ -1,4 +1,3 @@
-// ItemSlotUpgradeWidget.cpp
 
 #include "UI/Hub/ItemSlotUpgradeWidget.h"
 
@@ -152,7 +151,7 @@ TArray<UItemSlotUpgradeWidget::FMember> UItemSlotUpgradeWidget::GatherMembers() 
 		if (Member.CharacterData)
 		{
 			// TODO: D-061: the character's name is still an FString on its data asset.
-			Members.Add({UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld())}); // D-241
+			Members.Add({UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld())});  // D-241
 		}
 	}
 	return Members;
@@ -189,7 +188,7 @@ void UItemSlotUpgradeWidget::Refresh()
 	if (BuyButton)
 	{
 		BuyButton->SetIsEnabled(bHasMember && ItemSlotUpgrade::CanGrow(Slots) && ItemSlotUpgrade::IsAvailableHere(this) &&
-								WoRAuthority::HasAuthority(GetOwningPlayer())); // Q-239: host-only in co-op
+								WoRAuthority::HasAuthority(GetOwningPlayer()));  // Q-239
 	}
 	if (StatusLine)
 	{

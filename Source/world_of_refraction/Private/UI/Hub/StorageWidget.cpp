@@ -1,4 +1,3 @@
-// StorageWidget.cpp
 
 #include "UI/Hub/StorageWidget.h"
 
@@ -151,7 +150,7 @@ TArray<UStorageWidget::FMember> UStorageWidget::GatherMembers() const
 	{
 		if (Member.CharacterData)
 		{
-			Members.Add({UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld())}); // D-241
+			Members.Add({UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld())});  // D-241
 		}
 	}
 	return Members;
@@ -173,7 +172,6 @@ TArray<UStorageWidget::FStorageChoice> UStorageWidget::GatherChoices() const
 	}
 	const FName Member = MemberKey();
 	const FName Chest = UPoolSubsystem::GetChestKey();
-	// The member's gear and pouch first, then the chest's gear and the stored stacks.
 	for (const bool bMine : {true, false})
 	{
 		const FName Side = bMine ? Member : Chest;
@@ -282,16 +280,14 @@ void UStorageWidget::MoveSelected(int32 Count)
 	const FStorageChoice Choice = Choices[SelectedIndex];
 	const FName Member = MemberKey();
 	FText Refusal;
-	FText Moved = Choice.Label; // a partial stack move names what moved, not the whole stack
+	FText Moved = Choice.Label;
 	if (Choice.IsGear())
 	{
 		Refusal = Choice.bMine ? WoRGive::TryPutInChest(GetWorld(), Member, Choice.GearID) : WoRGive::TryTakeFromChest(GetWorld(), Member, Choice.GearID);
 	}
 	else
 	{
-		// Into the pouch, a whole stack moves as far as its slot has room (at least one is tried, so a
-		// full slot reports "No room").
-		const FName PouchKey = WoRGive::GetPouchKey(GetWorld(), Member); // B-361: a recruit carries the host's
+		const FName PouchKey = WoRGive::GetPouchKey(GetWorld(), Member);
 		const int32 Room = Choice.bMine ? Choice.Count : FMath::Max(1, Pool->GetCarryRoom(PouchKey, Choice.Item));
 		const int32 Moving = FMath::Min3(Count, Choice.Count, Room);
 		const bool bMoved = Choice.bMine ? Pool->MoveToStorage(PouchKey, Choice.Item, Moving) : Pool->MoveToCarried(PouchKey, Choice.Item, Moving);
