@@ -1,4 +1,3 @@
-// CurrencyComponentDebug.cpp
 
 #include "Currency/CurrencyComponentDebug.h"
 #include "Currency/CurrencyComponent.h"

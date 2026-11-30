@@ -1,4 +1,3 @@
-// EconomyService.cpp
 
 #include "Currency/EconomyService.h"
 #include "Equipment/Crystals/FFusionId.h"

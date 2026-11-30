@@ -1,4 +1,3 @@
-// MentorTokens.cpp
 
 #include "Currency/MentorTokens.h"
 

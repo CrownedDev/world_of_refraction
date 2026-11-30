@@ -1,4 +1,3 @@
-// CurrencyWallet.cpp
 
 #include "Currency/CurrencyWallet.h"
 
