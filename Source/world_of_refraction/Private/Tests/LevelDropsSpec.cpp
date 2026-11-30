@@ -1,8 +1,4 @@
-// LevelDropsSpec.cpp
-// B-223 (D-102, Q-223): defeated enemies drop pillar levels into the run; the player places each on a party
-// member's chosen pillar (WoRLevelDrops::TryPlaceLevel), capped at 7, and a re-seed keeps it.
-// B-360c (Q-360c): a later copy of a character places its own levels, under its own member key.
-// B-364 (D-157, Q-157): a point placed at 7 becomes an over-cap point (3 per pillar, +5 % each to the pillar).
+// D-102, Q-223, Q-360c, D-157, Q-157
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -48,7 +44,6 @@ UCharacterData *AddMember(UParty *Party, const TCHAR *Name)
 	return Data;
 }
 static FName KeyOf(const UCharacterData *Character) { return UPoolSubsystem::GetCharacterKey(Character); }
-/** B-360c: the party member playing Character (the first copy). */
 const FPartyMember &PartyOf(const UCharacterData *Character) const
 {
 	static const FPartyMember NoMember;
@@ -69,7 +64,7 @@ void FLevelDropsSpec::Define()
 		if (Run)
 		{
 			Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), LEVEL_DROPS_TEST_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
-			Run->SetAtRestSpot(true); // B-363 (D-156): points are placed at a rest spot
+			Run->SetAtRestSpot(true);  // D-156
 		}
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
 		UParty *Party = PartySession ? PartySession->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;
@@ -157,16 +152,16 @@ void FLevelDropsSpec::Define()
 			return;
 		}
 		const int32 MindBefore = WoRLevelDrops::GetLiveLevel(TestWorld->GetWorld(), PartyOf(Member), EWorldPillar::Mind);
-		Run->AddUnspentLevels(KeyOf(Member), 1); // what a won fight's drop does (CombatOrchestrator::FinishCombat)
+		Run->AddUnspentLevels(KeyOf(Member), 1);
 		TestEqual(TEXT("banked"), Run->GetUnspentLevels(KeyOf(Member)), 1);
 		TestEqual(TEXT("not placed"), WoRLevelDrops::GetLiveLevel(TestWorld->GetWorld(), PartyOf(Member), EWorldPillar::Mind), MindBefore);
 
 		const int32 Price = WoRLevelDrops::GetPointPrice(TestWorld->GetWorld(), PartyOf(Member));
-		Wallet->Add(ECurrencyType::Gold, Price - 1); // the run currency (shown as Prisms, D-159)
+		Wallet->Add(ECurrencyType::Gold, Price - 1);  // D-159
 		TestFalse(TEXT("one short: refused"), WoRLevelDrops::TryBuyPoint(TestWorld->GetWorld(), PartyOf(Member), Wallet).IsEmpty());
 		TestEqual(TEXT("nothing spent"), Wallet->GetBalance(ECurrencyType::Gold), Price - 1);
 		Wallet->Add(ECurrencyType::Gold, 1);
-		Run->SetAtRestSpot(false); // B-447 (D-183): a point is bought from the trial NPC, away from any rest spot
+		Run->SetAtRestSpot(false);  // D-183
 		TestTrue(TEXT("bought"), WoRLevelDrops::TryBuyPoint(TestWorld->GetWorld(), PartyOf(Member), Wallet).IsEmpty());
 		TestEqual(TEXT("the price spent"), Wallet->GetBalance(ECurrencyType::Gold), 0);
 		TestEqual(TEXT("one more to place"), Run->GetUnspentLevels(KeyOf(Member)), 2);
@@ -209,7 +204,7 @@ void FLevelDropsSpec::Define()
 		}
 		Comp->AddEarnedWorldStat(EWorldPillar::Body, WorldStatConstants::LIVE_MAX);
 		const float BodyAtCap = Comp->GetEvolutionModifiedBody();
-		const float RawDamageAtCap = Comp->GetEvolutionModifiedRawDamage(); // a Body sub-stat (review)
+		const float RawDamageAtCap = Comp->GetEvolutionModifiedRawDamage();
 		const float MindBefore = Comp->GetEvolutionModifiedMind();
 		const EItemTier TierBefore = WoRCombatTier::GetCombatTier(Comp->GetOwner());
 		Run->AddUnspentLevels(KeyOf(Member), OverCapRules::MAX_PER_PILLAR + 1);
@@ -219,7 +214,6 @@ void FLevelDropsSpec::Define()
 		TestEqual(TEXT("one over-cap point"), Comp->GetOverCapPoints(EWorldPillar::Body), 1);
 		TestEqual(TEXT("helper reads it"), WoRLevelDrops::GetOverCap(TestWorld->GetWorld(), PartyOf(Member), EWorldPillar::Body), 1);
 		TestEqual(TEXT("body +5 %"), Comp->GetEvolutionModifiedBody(), BodyAtCap * OverCapRules::ScaleFor(1), KINDA_SMALL_NUMBER);
-		// Raw damage is 1 + Body x its points x a step, so its part above 1 scales with Body.
 		TestEqual(TEXT("a Body sub-stat rises 5 % with it"), Comp->GetEvolutionModifiedRawDamage() - 1.0f,
 				  (RawDamageAtCap - 1.0f) * OverCapRules::ScaleFor(1), KINDA_SMALL_NUMBER);
 		TestEqual(TEXT("mind untouched"), Comp->GetEvolutionModifiedMind(), MindBefore, KINDA_SMALL_NUMBER);
@@ -332,7 +326,7 @@ void FLevelDropsSpec::Define()
 	{
 		UParty *Party = TestWorld->GetSubsystem<UPartySessionSubsystem>()->GetLocalParty();
 		if (!TestTrue(TEXT("setup"), Run && Absent && Party)) return;
-		const FPartyMember First = PartyOf(Absent); // a copy: never add an element of the array to itself
+		const FPartyMember First = PartyOf(Absent);
 		FPartyMember &Copy = Party->Members.Add_GetRef(First);
 		Copy.MemberId = FGuid::NewGuid();
 		Copy.bKeyedByMember = true;
@@ -349,4 +343,4 @@ void FLevelDropsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
