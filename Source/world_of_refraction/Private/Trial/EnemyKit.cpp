@@ -1,4 +1,3 @@
-// EnemyKit.cpp
 
 #include "Trial/EnemyKit.h"
 
@@ -180,7 +179,7 @@ TArray<FString> EnemyKitRules::CheckAlwaysHas(const FEnemyKit &Kit, ECharacterCl
 	{
 		Problems.Add(FString::Printf(TEXT("%d items; its class carries %d"), Items, Limits.MaxItems));
 	}
-	// The kit's own limits, which the always-has list counts toward (Q-567).
+	// Q-567
 	if (Kit.bLimitGear && Items > Kit.MostGear)
 	{
 		Problems.Add(FString::Printf(TEXT("%d pieces always; its most gear is %d"), Items, Kit.MostGear));
