@@ -1,18 +1,10 @@
-// ActionStatModifiers.h
-// Per-action stat buff accumulator. Sources stack additively.
-// Reality + Evolution contributions land here. Lifecycle = one action.
 
 #pragma once
 
 #include "CoreMinimal.h"
 #include "ActionStatModifiers.generated.h"
 
-/** Action-time sub-stats (11) plus a None sentinel ("targets no sub-stat"). Pool stats
- *  (MaxHealth, MaxEnergy) are intentionally not represented. TurnSpeed IS a represented
- *  ESubStat (the attached-stone reads key off it elsewhere) but is DELIBERATELY never
- *  written into FActionStatModifiers by any infusion path (mapping, Reality flat,
- *  pillar-mode) — turn speed comes only from the slot-level paths (innate evolution
- *  stats / pillar-modified Spirit), never from infusion. */
+/** Action-time sub-stats (11) plus a None sentinel ("targets no sub-stat"). */
 UENUM(BlueprintType)
 enum class ESubStat : uint8
 {
@@ -20,8 +12,6 @@ enum class ESubStat : uint8
 	Efficiency UMETA(DisplayName = "Efficiency"),
 	SpellDamage UMETA(DisplayName = "Spell Damage"),
 	// StatusMultiplier is a SPIRIT-pillar sub-stat (see EconomyYield::SubStatToPillarEssence).
-	// Left in THIS enum position deliberately — ESubStat is append-only / never reordered
-	// (serialization-safe), so the pillar grouping lives in the fold function, not source order.
 	StatusMultiplier UMETA(DisplayName = "Status Multiplier"),
 	CritDamage UMETA(DisplayName = "Crit Damage"),
 	SpellSpeed UMETA(DisplayName = "Spell Speed"),
@@ -37,10 +27,7 @@ enum class ESubStat : uint8
 	// Appended (serialization-safe) — "targets no sub-stat" sentinel, e.g.
 	// StoneTargetStat for a non-stat-stone. GetModifier's default returns 0 for it.
 	None UMETA(DisplayName = "None"),
-	// Appended AFTER None (serialization-safe — append-only, never reordered; None is a switch
-	// sentinel / default-value, NOT a count or loop-bound, so appending past it is safe).
-	// Body-pillar Reflex: the gearable/buffable defense-window stat (Cluster B). The live window
-	// read uses the ReflexBuff/ReflexDebuff skill-effect pair (B-4), NOT this struct's field.
+	// Appended AFTER None (serialization-safe — append-only, never reordered; None is a switch sentinel / default-value, NOT a count or loop-bound, so appending past it is safe).
 	Reflex UMETA(DisplayName = "Reflex")
 };
 
@@ -91,7 +78,6 @@ struct WORLD_OF_REFRACTION_API FActionStatModifiers
 	UPROPERTY(BlueprintReadOnly, Category = "Action Stat Modifiers")
 	float Luck = 0.0f;
 
-	/** Add another modifier set into this one (additive accumulation). */
 	void Accumulate(const FActionStatModifiers &Other)
 	{
 		Efficiency += Other.Efficiency;
@@ -108,7 +94,6 @@ struct WORLD_OF_REFRACTION_API FActionStatModifiers
 		Luck += Other.Luck;
 	}
 
-	/** Add a flat percentage to all sub-stats. Used by Reality contributions. */
 	void AddFlatPercent(float Percent)
 	{
 		Efficiency += Percent;
@@ -121,34 +106,24 @@ struct WORLD_OF_REFRACTION_API FActionStatModifiers
 		RawDamage += Percent;
 		Reflex += Percent;
 		Resistance += Percent;
-		// TurnSpeed excluded — infused/Reality contributions must not alter turn order.
 		Luck += Percent;
 	}
 
-	/** Add a flat percentage to all sub-stats in a specific pillar.
-	 *  Used by Evolution Pillar-mode crystals. Mind=4, Body=4, Spirit=3
-	 *  represented here. Pool stats (MaxHealth in Body, MaxEnergy in Spirit)
-	 *  are not action-time modifiers and are intentionally not represented. */
 	void AddPillarPercent(float MindPct, float BodyPct, float SpiritPct)
 	{
-		// Mind sub-stats
 		Efficiency += MindPct;
 		SpellDamage += MindPct;
 		CritDamage += MindPct;
 		SpellSpeed += MindPct;
-		// Body sub-stats — MaxHealth is a pool stat, not represented here.
 		Defense += BodyPct;
 		ActionSpeed += BodyPct;
 		RawDamage += BodyPct;
 		Reflex += BodyPct;
-		// Spirit sub-stats — MaxEnergy is a pool stat, not represented here.
 		Resistance += SpiritPct;
 		StatusMultiplier += SpiritPct;
-		// TurnSpeed excluded — evolution pillar-mode infusion must not alter turn order.
 		Luck += SpiritPct;
 	}
 
-	/** Read the modifier for a specific sub-stat. */
 	float GetModifier(ESubStat Stat) const
 	{
 		switch (Stat)
@@ -182,14 +157,12 @@ struct WORLD_OF_REFRACTION_API FActionStatModifiers
 		}
 	}
 
-	/** Compose modifier onto a base stat: result = Stat * (1 + Modifier/100). */
 	float ApplyTo(float StatValue, ESubStat Stat) const
 	{
 		const float Mod = GetModifier(Stat);
 		return (Mod == 0.0f) ? StatValue : StatValue * (1.0f + Mod / 100.0f);
 	}
 
-	/** Integer overload — rounds after composition. */
 	int32 ApplyTo(int32 StatValue, ESubStat Stat) const
 	{
 		const float Mod = GetModifier(Stat);
@@ -198,7 +171,6 @@ struct WORLD_OF_REFRACTION_API FActionStatModifiers
 		return FMath::RoundToInt(StatValue * (1.0f + Mod / 100.0f));
 	}
 
-	/** Has any non-zero contribution. */
 	bool IsActive() const
 	{
 		return Efficiency != 0.0f || SpellDamage != 0.0f || StatusMultiplier != 0.0f || CritDamage != 0.0f || SpellSpeed != 0.0f || Defense != 0.0f || ActionSpeed != 0.0f || RawDamage != 0.0f || Reflex != 0.0f || Resistance != 0.0f || TurnSpeed != 0.0f || Luck != 0.0f;
