@@ -1,8 +1,3 @@
-// StatSourcesSpec.cpp
-// GAS stage 3 (B-042p, B-042q): the composed stats (UWoRAttributeSet_Stats::GetComposedStats) on GAS. The
-// attribute's base is the capped stat, a UWoRGE_StatSources effect multiplies in the gear, stone and
-// buff layers, and the current value equals the getter (UCharacterDataComponent::GetEffective*,
-// UDamageCalculator::GetDefenderFlatDefense / GetCritDamageMultiplier), clamped as the getter is.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -26,21 +21,14 @@ namespace
 	constexpr int32 STAT_SOURCES_BUFF_ID = 4801;
 	constexpr int32 STAT_SOURCES_HUGE_BUFF_ID = 4802;
 	constexpr int32 STAT_SOURCES_TURNS = 3;
-	/** Percents, as buff values are. */
 	constexpr float STAT_SOURCES_BUFF_PERCENT = 50.0f;
-	/** Far past the compose ceiling, so the clamp decides. */
 	constexpr float STAT_SOURCES_HUGE_BUFF_PERCENT = 500.0f;
-	/** Larger than the huge buff, so the net goes negative and only the clamp floors it. */
 	constexpr float STAT_SOURCES_HUGE_DEBUFF_PERCENT = 1000.0f;
 	constexpr int32 STAT_SOURCES_DEBUFF_ID = 4803;
-	/** Enough points for a stat alone (Defense, Luck) to reach its cap. */
 	constexpr int32 STAT_SOURCES_STAT_POINTS = 50;
 	constexpr float STAT_SOURCES_TOLERANCE = 1.0e-4f;
-	/** MaxHealth and MaxEnergy (UWoRGE_PoolSources). */
 	constexpr int32 STAT_SOURCES_POOL_COUNT = 2;
-	/** Turn speed (UWoRGE_StatSources_TurnSpeed, outside GetComposedStats). */
 	constexpr int32 STAT_SOURCES_TURN_SPEED_COUNT = 1;
-	/** General status resistance (UWoRGE_StatSources_StatusResistance, B-042w). */
 	constexpr int32 STAT_SOURCES_STATUS_RESISTANCE_COUNT = 1;
 }
 
@@ -52,7 +40,6 @@ BEGIN_DEFINE_SPEC(FStatSourcesSpec, "WoR.GAS.StatSources",
 	UCharacterDataComponent *Char = nullptr;
 	UWoRAttributeSyncComponent *Sync = nullptr;
 
-	/** Each composed stat with its attribute and getter. */
 	TArray<TTuple<ESubStat, FGameplayAttribute, float>> ComposedStats() const
 	{
 		const UDamageCalculator *Calc = TestWorld->GetSubsystem<UDamageCalculator>();
@@ -69,8 +56,6 @@ BEGIN_DEFINE_SPEC(FStatSourcesSpec, "WoR.GAS.StatSources",
 		};
 	}
 
-	/** The sources effects share one family tag: one per composed stat, per pillar (B-042t), per max pool (B-042u)
-	 *  turn speed (B-042v), general status resistance and the resistance sources (B-042w). */
 	static int32 ComposedCount()
 	{
 		return UWoRAttributeSet_Stats::GetComposedStats().Num() + UWoRAttributeSet_Stats::GetComposedPillars().Num() + STAT_SOURCES_POOL_COUNT +
@@ -112,7 +97,7 @@ void FStatSourcesSpec::Define()
 		if (!TestNotNull(TEXT("ASC"), ASC) || !TestNotNull(TEXT("Sync"), Sync) || !TestNotNull(TEXT("Character data"), Char) ||
 			!TestNotNull(TEXT("Damage calculator"), TestWorld->GetSubsystem<UDamageCalculator>()))
 		{
-			ASC = nullptr; // each case returns early
+			ASC = nullptr;
 		}
 	});
 
@@ -253,4 +238,4 @@ void FStatSourcesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

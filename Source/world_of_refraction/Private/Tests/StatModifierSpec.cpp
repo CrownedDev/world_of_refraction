@@ -1,8 +1,3 @@
-// StatModifierSpec.cpp
-// Transient buff/debuff reads of every sub-stat (B-020): a buff and its debuff move each
-// stat getter by exactly (buff - debuff) percent, so the stat-modifier table can replace the
-// hand-written pairs with the same numbers. Written against the hand-written pairs first;
-// the table rows and the wor.Stats.Compare snapshot are checked at the end.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,12 +13,9 @@ namespace
 {
 	constexpr float STAT_TEST_BUFF_PERCENT = 20.0f;
 	constexpr float STAT_TEST_DEBUFF_PERCENT = 5.0f;
-	/** 1 + (20 - 5) / 100: what every multiplicative transient layer becomes. */
 	constexpr float STAT_TEST_NET_FACTOR = 1.15f;
-	/** ModifyStatusResist is additive in percent points: 15 points = +0.15. */
 	constexpr float STAT_TEST_RESIST_MODIFY = 15.0f;
 	constexpr float STAT_TEST_RESIST_DELTA = 0.15f;
-	/** Below max investment, so no stat sits at its cap. */
 	constexpr int32 STAT_TEST_PARTIAL_POINTS = 50;
 	constexpr int32 STAT_TEST_DURATION_TURNS = 2;
 	constexpr int32 STAT_TEST_FIRST_EFFECT_ID = 9201;
@@ -61,7 +53,6 @@ BEGIN_DEFINE_SPEC(FStatModifierSpec, "WoR.Stats.Modifiers",
 		Apply(Target, Debuff, STAT_TEST_DEBUFF_PERCENT);
 	}
 
-	/** Reads the stat bare, applies the pair, reads it again; the buffed value must be bare x 1.15. */
 	void ExpectScaledByNet(const TCHAR *What, TFunctionRef<float(AActor *)> Read, ESkillEffectType Buff, ESkillEffectType Debuff)
 	{
 		AActor *Actor = Spawn();
@@ -258,4 +249,4 @@ void FStatModifierSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,4 @@
-// SpellSlotListSpec.cpp
-// B-351d part 1 (D-145, Q-351d): one spell-slot list per crystal. B-518 (D-224): nothing pre-fills it (the crystal's
-// spells and the ring's presets don't play); the player fills any slot and can empty it; it is the list every
-// GetAllSpells reader gets; the list goes with the crystal.
+// D-145, Q-351d, D-224
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,12 +14,11 @@
 
 namespace
 {
-	/** An E-tier gem: two spell slots (Q-147, CL-25). */
+	// Q-147, CL-25
 	const FCrystalId SPELL_SLOT_TEST_GEM(ECrystalType::Garnet, EItemTier::E_Tier);
 	constexpr int32 SPELL_SLOT_TEST_FIRST = 0;
 	constexpr int32 SPELL_SLOT_TEST_SECOND = 1;
 	constexpr int32 SPELL_SLOT_TEST_PAST_CAP = 5;
-	/** Review: an intact gem (durability 0 reads as broken, which gives no spells). */
 	constexpr int32 SPELL_SLOT_TEST_DURABILITY = 5;
 }
 
@@ -40,7 +36,6 @@ BEGIN_DEFINE_SPEC(FSpellSlotListSpec, "WoR.Loadout.SpellSlotList", EAutomationTe
 		Socket.Crystal = FCrystalAttachment(SPELL_SLOT_TEST_GEM, SPELL_SLOT_TEST_DURABILITY);
 		return Socket;
 	}
-	/** B-098: these cases prove the old weapon-spell path, kept until the sweep (wor.Loadout.WeaponSpells 1). */
 	TUniquePtr<WeaponSpellRules::FScopedWeaponSpells> OldWeaponSpells;
 END_DEFINE_SPEC(FSpellSlotListSpec)
 
@@ -75,7 +70,7 @@ void FSpellSlotListSpec::Define()
 
 	It("fills a weapon crystal's slot, then empties it; GetAllSpells follows", [this]()
 	{
-		Weapon.AssignedSpells = {OldOverride}; // the old loadout-level override: never plays (B-518)
+		Weapon.AssignedSpells = {OldOverride};
 		TestFalse(TEXT("the old override doesn't play"), Weapon.GetAllSpells().Contains(OldOverride));
 		TestTrue(TEXT("filled"), Weapon.ReplaceSpell(SPELL_SLOT_TEST_FIRST, Chosen));
 		TestTrue(TEXT("the pick plays"), Weapon.GetAllSpells().Contains(Chosen));
@@ -116,4 +111,4 @@ void FSpellSlotListSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

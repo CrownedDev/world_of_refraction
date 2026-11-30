@@ -1,6 +1,4 @@
-// StartingGearSpec.cpp
-// B-522 (D-223, AssetOverhaulPlan §1 and §3 step 1, stage 4): a character's StartingGear is minted into the store once,
-// each piece's Crystal in its socket at full durability, its StartingEvolution in the seat, and worn. Not a kit piece.
+// D-223
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -39,7 +37,7 @@ void FStartingGearSpec::Define()
 		FClassDefaultLoadout Gear;
 		FClassDefaultPiece &Sword = Gear.Pieces.AddDefaulted_GetRef();
 		Sword.Piece = NewObject<UWeaponData>(GetTransientPackage());
-		Gear.Pieces.AddDefaulted(); // the Generic's second weapon place, left empty
+		Gear.Pieces.AddDefaulted();
 		FClassDefaultPiece &Ring = Gear.Pieces.AddDefaulted_GetRef();
 		Ring.Piece = NewObject<URingData>(GetTransientPackage());
 		Ring.Crystal = FCrystalId(ECrystalType::Citrine, EItemTier::F_Tier);
@@ -47,7 +45,7 @@ void FStartingGearSpec::Define()
 		Gale->Tier = EItemTier::D_Tier;
 
 		FWornGear Innate;
-		Innate.InnateSpells.Add(nullptr); // stands in for the authored innate list: kept
+		Innate.InnateSpells.Add(nullptr);
 		Pool->WearStartingGear(Key, Gear, Gale, Innate);
 
 		const FWornGear *Worn = Pool->GetWornGear(Key);
