@@ -1,4 +1,3 @@
-// WoRDamageExecution.cpp
 
 #include "GAS/WoRDamageExecution.h"
 #include "Combat/CombatConstants.h"

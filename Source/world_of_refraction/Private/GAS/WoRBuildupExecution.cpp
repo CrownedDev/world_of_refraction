@@ -1,4 +1,3 @@
-// WoRBuildupExecution.cpp
 
 #include "GAS/WoRBuildupExecution.h"
 #include "AbilitySystemComponent.h"

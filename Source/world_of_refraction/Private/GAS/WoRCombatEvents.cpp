@@ -1,4 +1,3 @@
-// WoRCombatEvents.cpp
 
 #include "GAS/WoRCombatEvents.h"
 #include "Abilities/GameplayAbilityTypes.h"

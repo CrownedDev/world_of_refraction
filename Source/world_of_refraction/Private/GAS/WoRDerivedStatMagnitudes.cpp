@@ -1,4 +1,3 @@
-// WoRDerivedStatMagnitudes.cpp
 
 #include "GAS/WoRDerivedStatMagnitudes.h"
 #include "Character/StatLayers.h"

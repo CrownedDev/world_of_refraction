@@ -1,4 +1,3 @@
-// WoRAttributeSyncComponent.cpp
 
 #include "GAS/WoRAttributeSyncComponent.h"
 #include "GAS/WoREffectSpecBuilder.h"
