@@ -88,7 +88,6 @@ namespace LoadoutV2PieceOptions
 	}
 }
 
-
 namespace LoadoutV2ScreenStyle
 {
 	// This screen's own layout (mockups menus/loadout/v2, 1280x720, at 1080p); the shared look is WoRMenuStyle.
@@ -722,7 +721,8 @@ void ULoadoutV2ScreenWidget::RefreshData()
 	SetHovered(INDEX_NONE, INDEX_NONE, INDEX_NONE); // B-482: the lines may have changed under the mouse; its next move lights again
 	HoveredGridTab = INDEX_NONE;
 	SwapArmedLine = INDEX_NONE; // B-648: the choices may move; a swap is asked again
-	PieceOptionsLine = INDEX_NONE; // B-655: likewise the piece's options
+	PieceOptionsLine = INDEX_NONE; // B-655: likewise the piece's options and an asked Break down / Strip
+	InvAskedGear.Invalidate();
 	Members = WoRLoadoutScreen::BuildMembers(GetWorld());
 	MemberIndex = Members.Num() > 0 ? FMath::Clamp(MemberIndex, 0, Members.Num() - 1) : 0;
 	RefreshInventorySide(); // D-249: the inventory's tab for the shown member
@@ -2036,6 +2036,11 @@ void ULoadoutV2ScreenWidget::RefreshView()
 {
 	using namespace LoadoutV2ScreenStyle;
 	++FullRefreshCount;
+	if (!IsPieceOptionsOpen())
+	{
+		PieceOptionsLine = INDEX_NONE; // B-655: another line lit (or the grid left) closes a piece's options and its ask
+		bPieceOptionAsked = false;
+	}
 	ItemFades.Reset(); // the whole view gives every line and tile its colour outright
 	HoverChipKey = GetHoverChipKey(); // the chips and filter tabs are drawn as hovered now (RefreshHover)
 	if (!IsLoadoutAtTopLevel())
@@ -3116,6 +3121,10 @@ void ULoadoutV2ScreenWidget::PressInventoryButton(int32 Button)
 	if (!InvActions.IsValidIndex(Button) || !InvPage.Tiles.IsValidIndex(InvSelected) || !Members.IsValidIndex(MemberIndex))
 	{
 		return;
+	}
+	if (Button != ACTION_PIECE)
+	{
+		InvAskedGear.Invalidate(); // B-655: another button drops the ask
 	}
 	if (!bGiving)
 	{
@@ -5845,9 +5854,10 @@ void ULoadoutV2ScreenWidget::BuildItems()
 			{
 				continue;
 			}
-			if (const FGuid Partner = Pool ? Pool->GetSetPartner(Owned.PersistentID) : FGuid(); Partner.IsValid() && FindOwned(Partner))
+			if (const FGuid Partner = Pool ? Pool->GetSetPartner(Owned.PersistentID) : FGuid();
+				Partner.IsValid() && FindOwned(Partner) && !IsElsewhere(Owned.PersistentID) && !IsElsewhere(Partner))
 			{
-				continue; // B-655: in a set (its tile above, on the main hand's grid)
+				continue; // B-655: in a set (its tile above, on the main hand's grid); a worn hand shows as itself
 			}
 			FLoadoutV2WindowItem &Item = Items.AddDefaulted_GetRef();
 			Item.Weapon = Owned;

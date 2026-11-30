@@ -1078,6 +1078,17 @@ namespace LoadoutScreenStrip
 	}
 
 	FText FixedNote() { return LOCTEXT("StripFixedCrystal", "Its crystal is fixed (prebuilt): only the stone came off."); }
+
+	/** A loadout of the member wears GearID (either hand): Strip sockets and Break down leave it alone. */
+	bool IsWorn(const UInventoryComponent &Inventory, const FGuid &GearID)
+	{
+		return Inventory.SavedLoadouts.ContainsByPredicate([&GearID](const FCombatLoadout &Loadout)
+			{ return Loadout.Slots.ContainsByPredicate([&GearID](const FLoadoutSlot &Slot) { return Slot.GearID == GearID || Slot.OffHandID == GearID; }); });
+	}
+
+	bool IsOwned(const UInventoryComponent &Inventory, const FGuid &GearID) { return Inventory.FindOwnedWeapon(GearID) || Inventory.FindOwnedRing(GearID); }
+
+	FText WornRefusal() { return LOCTEXT("StripWorn", "Worn: take it off first."); }
 }
 
 FText WoRLoadoutScreen::StripSockets(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote)
@@ -1087,6 +1098,10 @@ FText WoRLoadoutScreen::StripSockets(UWorld *World, const FLoadoutScreenMember &
 	if (!LoadoutScreenBuild::FindMemberLoadout(World, Member, Inventory) || !Inventory)
 	{
 		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	if (LoadoutScreenStrip::IsWorn(*Inventory, GearID))
+	{
+		return LoadoutScreenStrip::WornRefusal();
 	}
 	bool bCrystalStayed = false;
 	const bool bStripped = LoadoutScreenStrip::StripOwned(*Inventory, GearID, bCrystalStayed);
@@ -1110,6 +1125,14 @@ FText WoRLoadoutScreen::BreakDownSet(UWorld *World, const FLoadoutScreenMember &
 	if (!LoadoutScreenBuild::FindMemberLoadout(World, Member, Inventory) || !Inventory)
 	{
 		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	if (!LoadoutScreenStrip::IsOwned(*Inventory, GearID) || !LoadoutScreenStrip::IsOwned(*Inventory, Partner))
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member); // a hand isn't this member's: nothing changes
+	}
+	if (LoadoutScreenStrip::IsWorn(*Inventory, GearID) || LoadoutScreenStrip::IsWorn(*Inventory, Partner))
+	{
+		return LoadoutScreenStrip::WornRefusal();
 	}
 	Pool->BreakGearSet(GearID);
 	bool bCrystalStayed = false;

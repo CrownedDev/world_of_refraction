@@ -93,7 +93,6 @@ namespace InventoryScreenBuild
 		return Tile;
 	}
 
-	/** The member's evolutions (its spawned store, as the Spiritualist lists them) and its apparel (the pool's, by owner). */
 	/** B-655 (Q-655): a set kept in the inventory is one tile, its main hand's, named for both hands. */
 	void MergeGearSets(const UPoolSubsystem &Pool, TArray<FInventoryScreenTile> &Tiles)
 	{
@@ -103,7 +102,7 @@ namespace InventoryScreenBuild
 			const FGuid OffHand = Pool.IsSetMainHand(Tile.Row.GearID) ? Pool.GetSetPartner(Tile.Row.GearID) : FGuid();
 			const FInventoryScreenTile *Partner =
 				OffHand.IsValid() ? Tiles.FindByPredicate([&OffHand](const FInventoryScreenTile &Each) { return Each.Row.GearID == OffHand; }) : nullptr;
-			if (Partner)
+			if (Partner && !Tile.bWorn && !Partner->bWorn) // a worn hand is shown as itself
 			{
 				Tile.SetOffHandID = OffHand;
 				Tile.Name = FText::Format(LOCTEXT("SetTileName", "{0} + {1}"), Tile.Name, Partner->Name);
@@ -113,6 +112,7 @@ namespace InventoryScreenBuild
 		Tiles.RemoveAll([&OffHands](const FInventoryScreenTile &Tile) { return OffHands.Contains(Tile.Row.GearID); });
 	}
 
+	/** The member's evolutions (its spawned store, as the Spiritualist lists them) and its apparel (the pool's, by owner). */
 	void AddEvolutionAndApparelTiles(const UPoolSubsystem &Pool, const UInventoryComponent *Inventory, FName Member, TArray<FInventoryScreenTile> &Tiles)
 	{
 		const AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
