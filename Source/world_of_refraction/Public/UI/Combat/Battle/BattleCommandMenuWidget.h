@@ -156,13 +156,23 @@ public:
 	 *  when no row can be lit. A list opens on the row it was left on (Back), else its first. It draws violet. */
 	int32 GetLitRow() const;
 	/** B-582c: W (Direction < 0) / S (> 0): light the previous / next frame row (not a header, a greyed row or a corner
-	 *  hint), wrapping. A target row also highlights its target, as hover. */
+	 *  hint), wrapping. A target row also highlights its target, as hover. B-644 (D-281): the panel's shown chip lines
+	 *  are rows of the same grid, above the rows (in a single-target pick, above the field's target): W / S move through
+	 *  them; with no chip line shown a single-target pick's W / S mark the next target, as before (D-270). */
 	void MoveLitRow(int32 Direction);
-	/** B-582c: D, forward: press the lit row as a click (a target row picks its target). False: nothing lit. */
+	/** B-644 (D-281): A (Direction < 0) / D (> 0): on a lit chip line the previous / next chip, wrapping, picked at once
+	 *  (the weapon, element or level); on the field's target row, the previous / next target. */
+	void MoveAcross(int32 Direction);
+	/** B-582c: forward (E since D-281, was D): press the lit row as a click (a target row picks its target; in a
+	 *  single-target pick, the marked target, whichever line is lit). False: nothing lit. */
 	bool PressLitRow();
+	/** B-644: the lit chip line (ETargetPanelChoice), INDEX_NONE when a frame row or the field is lit. */
+	int32 GetLitChipLine() const { return LitChipLine; }
 
 	/** B-592 (D-268): a click on a target panel chip (Line: ETargetPanelChoice). */
 	void PressChip(int32 Line, int32 Index);
+	/** B-644 (specs): a chip's button as built; null unbuilt or out of range. */
+	UButton *GetChipButton(int32 Line, int32 Index) const;
 
 	/** B-598b (Crown): a menu key the subsystem refused (UCombatCommandMenuSubsystem::PressMenuKey false). If it names a
 	 *  greyed row here (Flee in a boss fight), that row's reason shows quietly in the panel's second line; no pop-up.
@@ -283,6 +293,13 @@ private:
 	/** B-592: chips per panel line (the most infusion sources a fighter can have, plus room). */
 	static constexpr int32 MAX_CHIPS = 6;
 	static constexpr int32 CHIP_LINES = 3; // ETargetPanelChoice: Weapon, Element, Level
+	/** B-644 (D-281): the chip line W / S lit (ETargetPanelChoice); INDEX_NONE: a frame row or the field. */
+	int32 LitChipLine = INDEX_NONE;
+	/** B-644: Line's chips and its chosen one in Panel. */
+	const TArray<FText> &GetChipChoices(int32 Line) const;
+	int32 GetChipActive(int32 Line) const;
+	/** B-644: the chip lines Panel shows, top to bottom. */
+	TArray<int32> GetShownChipLines() const;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> SummaryText;

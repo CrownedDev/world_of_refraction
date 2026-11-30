@@ -550,7 +550,19 @@ void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> 
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	bAtMainMenu = Menu && Menu->IsAtMainMenu();
 	Refusal = FText::GetEmpty(); // B-598b: a new or refreshed view drops the last greyed command's reason
+	const bool bPanelWasShown = Panel.bShown;
+	const ETargetPanelLine WasOpen = Panel.Open;
 	Panel = Menu ? Menu->GetTargetPanel() : FTargetPanelView(); // B-592: before RefreshKeys (the infusion hints follow it)
+	// B-644 (D-281): a line that opens is lit at once, so A / D work on it; a pick on it keeps it lit.
+	const TArray<int32> ChipLinesShown = GetShownChipLines();
+	if (!Panel.bShown || !bPanelWasShown || Panel.Open != WasOpen)
+	{
+		LitChipLine = ChipLinesShown.IsEmpty() ? INDEX_NONE : ChipLinesShown[0];
+	}
+	else if (!ChipLinesShown.Contains(LitChipLine))
+	{
+		LitChipLine = INDEX_NONE;
+	}
 	if (Panel.Elements.Num() > MAX_CHIPS)
 	{
 		UE_LOG(LogWoRUI, Warning, TEXT("[BattleCommandMenu] %d infusion sources but %d chips: the rest are not shown"), Panel.Elements.Num(), MAX_CHIPS);
@@ -602,6 +614,7 @@ void UBattleCommandMenuWidget::HandleMenuClosed()
 	Title = FText::GetEmpty();
 	DurabilityLines.Reset();
 	Panel = FTargetPanelView();
+	LitChipLine = INDEX_NONE;
 	Refusal = FText::GetEmpty();
 	bShowing = false;
 	PushToWidgets();
@@ -812,7 +825,62 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 		return;
 	}
 	const int32 Step = Direction > 0 ? 1 : -1;
-	if (UCombatCommandMenuSubsystem *Menu = BoundMenu.Get(); Menu && Menu->IsSingleTargetPickerOpen())
+	UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
+	const bool bFieldPick = Menu && Menu->IsSingleTargetPickerOpen();
+	// B-644 (D-281): the shown chip lines sit above the rows in one grid, wrapping.
+	const TArray<int32> ChipLinesShown = GetShownChipLines();
+	if (!ChipLinesShown.IsEmpty())
+	{
+		int32 FirstRow = INDEX_NONE;
+		int32 LastRow = INDEX_NONE;
+		for (int32 Index = 0; !bFieldPick && Index < Count; ++Index)
+		{
+			if (IsNavigableRow(Index))
+			{
+				FirstRow = FirstRow == INDEX_NONE ? Index : FirstRow;
+				LastRow = Index;
+			}
+		}
+		const bool bHasRows = bFieldPick || FirstRow != INDEX_NONE;
+		const int32 OnChips = ChipLinesShown.IndexOfByKey(LitChipLine);
+		const int32 Lit = GetLitRow();
+		bool bToChips = false;
+		int32 ToChip = INDEX_NONE;
+		if (OnChips != INDEX_NONE)
+		{
+			ToChip = OnChips + Step;
+			if (!ChipLinesShown.IsValidIndex(ToChip) && !bHasRows)
+			{
+				ToChip = (ToChip + ChipLinesShown.Num()) % ChipLinesShown.Num(); // chips only: wrap among them
+			}
+			bToChips = ChipLinesShown.IsValidIndex(ToChip);
+			if (!bToChips)
+			{
+				LitChipLine = INDEX_NONE; // past the chips: onto the rows, the first below or (W wrapping) the last
+				LitRow = bFieldPick ? LitRow : (Step > 0 ? FirstRow : LastRow);
+				if (!bFieldPick)
+				{
+					HoverRow(LitRow);
+				}
+			}
+		}
+		else if (bFieldPick || (Step > 0 && Lit == LastRow) || (Step < 0 && Lit == FirstRow))
+		{
+			ToChip = Step > 0 ? 0 : ChipLinesShown.Num() - 1; // off the rows' end, wrapping onto the chips
+			bToChips = true;
+		}
+		if (bToChips || OnChips != INDEX_NONE)
+		{
+			if (bToChips)
+			{
+				LitChipLine = ChipLinesShown[ToChip];
+			}
+			Refusal = FText::GetEmpty();
+			PushToWidgets();
+			return;
+		}
+	}
+	if (bFieldPick)
 	{
 		Menu->CycleHighlightedTarget(Step); // D-270: no target rows; the marker moves on the field, wrapping
 		return;
@@ -846,6 +914,78 @@ bool UBattleCommandMenuWidget::PressLitRow()
 	}
 	PressRow(Lit); // a target row picks its target, as Enter / Space (D-267)
 	return true;
+}
+
+void UBattleCommandMenuWidget::MoveAcross(int32 Direction)
+{
+	UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
+	if (!bShowing || !Menu || Direction == 0)
+	{
+		return;
+	}
+	const int32 Step = Direction > 0 ? 1 : -1;
+	if (GetShownChipLines().Contains(LitChipLine))
+	{
+		const int32 To = CommandMenuRules::CycleIndex(GetChipActive(LitChipLine), Step, GetChipChoices(LitChipLine).Num());
+		Refusal = FText::GetEmpty();
+		if (To != INDEX_NONE && To != GetChipActive(LitChipLine))
+		{
+			Menu->PickTargetPanelChoice(static_cast<ETargetPanelChoice>(LitChipLine), To); // rebroadcasts: the line stays lit
+		}
+		return;
+	}
+	if (Menu->IsSingleTargetPickerOpen())
+	{
+		Menu->CycleHighlightedTarget(Step); // the field's target row
+	}
+}
+
+const TArray<FText> &UBattleCommandMenuWidget::GetChipChoices(int32 Line) const
+{
+	static const TArray<FText> None;
+	switch (static_cast<ETargetPanelChoice>(Line))
+	{
+	case ETargetPanelChoice::Weapon:
+		return Panel.Weapons;
+	case ETargetPanelChoice::Element:
+		return Panel.Elements;
+	case ETargetPanelChoice::Level:
+		return Panel.Levels;
+	}
+	return None;
+}
+
+int32 UBattleCommandMenuWidget::GetChipActive(int32 Line) const
+{
+	switch (static_cast<ETargetPanelChoice>(Line))
+	{
+	case ETargetPanelChoice::Weapon:
+		return Panel.ActiveWeapon;
+	case ETargetPanelChoice::Element:
+		return Panel.ActiveElement;
+	case ETargetPanelChoice::Level:
+		return Panel.ActiveLevel;
+	}
+	return INDEX_NONE;
+}
+
+TArray<int32> UBattleCommandMenuWidget::GetShownChipLines() const
+{
+	TArray<int32> Lines;
+	for (int32 Line = 0; Panel.bShown && Line < CHIP_LINES; ++Line)
+	{
+		if (!GetChipChoices(Line).IsEmpty())
+		{
+			Lines.Add(Line);
+		}
+	}
+	return Lines;
+}
+
+UButton *UBattleCommandMenuWidget::GetChipButton(int32 Line, int32 Index) const
+{
+	const int32 Chip = Line * MAX_CHIPS + Index;
+	return Index >= 0 && Index < MAX_CHIPS && ChipButtons.IsValidIndex(Chip) ? ChipButtons[Chip].Get() : nullptr;
 }
 
 void UBattleCommandMenuWidget::HandleInputMethodChanged(ECommonInputType InputType)
@@ -989,14 +1129,16 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	{
 		// B-598b: a greyed command's reason takes the same quiet line ("Can't flee a boss"), on the main menu too.
 		const bool bRefusal = bShowing && !Refusal.IsEmpty();
-		SummaryText->SetText(bRefusal ? Refusal : Panel.Summary);
-		WoRMenuStyle::SetShown(SummaryText, bRefusal || (bPanel && Panel.Open == ETargetPanelLine::None && !Panel.Summary.IsEmpty()));
+		// B-644: with the infusion line open, the lit element's sources ("Water: Adapter + Weapon crystal").
+		const FText PanelLine = Panel.Open == ETargetPanelLine::None		 ? Panel.Summary
+								: Panel.Open == ETargetPanelLine::Infusion ? Panel.ElementSources
+																		   : FText::GetEmpty();
+		SummaryText->SetText(bRefusal ? Refusal : PanelLine);
+		WoRMenuStyle::SetShown(SummaryText, bRefusal || (bPanel && !PanelLine.IsEmpty()));
 	}
-	const TArray<FText> *LineChoices[CHIP_LINES] = {&Panel.Weapons, &Panel.Elements, &Panel.Levels};
-	const int32 LineActive[CHIP_LINES] = {Panel.ActiveWeapon, Panel.ActiveElement, Panel.ActiveLevel};
 	for (int32 Line = 0; Line < CHIP_LINES && Line < ChipLines.Num(); ++Line)
 	{
-		const TArray<FText> &Choices = *LineChoices[Line];
+		const TArray<FText> &Choices = GetChipChoices(Line);
 		WoRMenuStyle::SetShown(ChipLines[Line], bPanel && !Choices.IsEmpty());
 		for (int32 Index = 0; Index < MAX_CHIPS; ++Index)
 		{
@@ -1007,17 +1149,21 @@ void UBattleCommandMenuWidget::PushToWidgets()
 			{
 				continue;
 			}
-			WoRMenuStyle::SetShown(Button, Choices.IsValidIndex(Index));
+			// B-644 (Crown: the chips couldn't be clicked): Visible, as the rows; SetShown's SelfHitTestInvisible let no click land.
+			Button->SetVisibility(Choices.IsValidIndex(Index) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 			if (Choices.IsValidIndex(Index))
 			{
-				Button->SetStyle(BattleCommandMenuBuild::RowStyle(Index == LineActive[Line], false, SelectorFill, SelectorOutline));
+				// B-644 (D-281): the lit line's chosen chip is filled; another line's chosen chip keeps only the outline.
+				const bool bChosen = Index == GetChipActive(Line);
+				const bool bLitLine = Line == LitChipLine;
+				Button->SetStyle(BattleCommandMenuBuild::RowStyle(bChosen, false, bLitLine ? SelectorFill : WoRMenuStyle::PlateColor, SelectorOutline));
 				Word->SetText(Choices[Index]);
 			}
 		}
 	}
 	if (DurabilityText)
 	{
-		DurabilityText->SetText(FText::Join(LOCTEXT("DurabilitySeparator", "   "), DurabilityLines));
+		DurabilityText->SetText(FText::Join(LOCTEXT("DurabilitySeparatorNow", "  "), DurabilityLines)); // B-644: "AD 100  WD 100"
 		WoRMenuStyle::SetShown(DurabilityText->GetParent(), bShowing && !DurabilityLines.IsEmpty());
 		if (UBorder *DurabilityTab = Cast<UBorder>(DurabilityText->GetParent()))
 		{
@@ -1046,7 +1192,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		}
 		const FPieMenuButtonData &Row = Rows[Index];
 		const bool bFooter = BattleCommandMenuBuild::IsFooterRow(Row.Category);
-		const bool bHighlighted = Index == Lit;
+		const bool bHighlighted = Index == Lit && LitChipLine == INDEX_NONE; // B-644: one lit row in the grid
 		Button->SetStyle(BattleCommandMenuBuild::RowStyle(bHighlighted, bFooter, SelectorFill, SelectorOutline));
 
 		const FKey Key = RowKeys.IsValidIndex(Index) ? RowKeys[Index] : FKey();
@@ -1114,10 +1260,10 @@ FString UBattleCommandMenuWidget::GetCommandMenuString() const
 	if (Panel.bShown) // B-592
 	{
 		const FText Comma = FText::FromString(TEXT(", "));
-		Out += FString::Printf(TEXT("\n  panel line=%d summary=\"%s\" weapons=[%s]@%d elements=[%s]@%d levels=[%s]@%d"), static_cast<int32>(Panel.Open),
-							   *Panel.Summary.ToString(), *FText::Join(Comma, Panel.Weapons).ToString(), Panel.ActiveWeapon,
+		Out += FString::Printf(TEXT("\n  panel line=%d summary=\"%s\" weapons=[%s]@%d elements=[%s]@%d levels=[%s]@%d sources=\"%s\" lit chips=%d"),
+							   static_cast<int32>(Panel.Open), *Panel.Summary.ToString(), *FText::Join(Comma, Panel.Weapons).ToString(), Panel.ActiveWeapon,
 							   *FText::Join(Comma, Panel.Elements).ToString(), Panel.ActiveElement, *FText::Join(Comma, Panel.Levels).ToString(),
-							   Panel.ActiveLevel);
+							   Panel.ActiveLevel, *Panel.ElementSources.ToString(), LitChipLine);
 	}
 	for (int32 Index = 0; Index < RowLabels.Num(); ++Index)
 	{
