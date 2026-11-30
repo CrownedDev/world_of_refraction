@@ -602,12 +602,9 @@ void UTitleScreenWidget::Leave()
 {
 	GTitleLeftThisLaunch = true;
 	UE_LOG(LogWoRUI, Log, TEXT("[Title] Left: %s"), Save.bHasSave ? TEXT("continuing the save") : TEXT("a new game"));
-	// B-537 (D-232): from the menu level Continue goes to the hub, where the saved leader stands (B-529).
-	UTrialRunSubsystem *TrialRun = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	if (TrialRun && TrialRun->HasHubLevel() && WoRFrontEnd::IsFrontEndWorld(GetWorld()))
-	{
-		UGameplayStatics::OpenLevel(this, FName(*TrialRun->GetHubLevelPackage())); // a saved run settles there (USaveSubsystem)
-	}
+	// B-537 (D-232): from the menu level Continue goes to the hub, where the saved leader stands (B-529); B-662: under
+	// the loading screen.
+	WoRFrontEnd::TravelToHub(GetWorld());
 	DeactivateWidget();
 }
 
