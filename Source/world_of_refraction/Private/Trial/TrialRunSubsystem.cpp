@@ -28,6 +28,7 @@
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
+#include "UI/Menus/LoadingScreenSubsystem.h"
 #include "Save/SaveSubsystem.h"
 #include "Shop/MerchantShopSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -196,6 +197,7 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
     RunSeed = ForcedSeed != 0 ? ForcedSeed : MakeFreshRunSeed();
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] Entering trial '%s' -> %s (run seed %d; replay with: wor.Trial.Seed %d)"),
            *Trial->Name.ToString(), *Trial->Level.ToString(), RunSeed, RunSeed);
+    ShowLoadingScreen();
     TravelTo(Trial->Level);
 }
 
@@ -329,6 +331,7 @@ void UTrialRunSubsystem::ExitTrial()
         return;
     }
     FinishRun();
+    ShowLoadingScreen();
     TravelTo(HubLevel);
 }
 
@@ -1369,6 +1372,15 @@ FString UTrialRunSubsystem::GetRevivalsString() const
     Out += bHasPendingReturnStand ? FString::Printf(TEXT("; pending return %s"), *PendingReturnStand.GetLocation().ToCompactString())
                                   : FString(TEXT("; no pending return"));
     return Out;
+}
+
+void UTrialRunSubsystem::ShowLoadingScreen()
+{
+    // B-468 (D-203): hub <-> trial travel only; fights have the battle transition.
+    if (ULoadingScreenSubsystem *Loading = GetGameInstance()->GetSubsystem<ULoadingScreenSubsystem>())
+    {
+        Loading->Show();
+    }
 }
 
 void UTrialRunSubsystem::TravelTo(const TSoftObjectPtr<UWorld> &Level)
