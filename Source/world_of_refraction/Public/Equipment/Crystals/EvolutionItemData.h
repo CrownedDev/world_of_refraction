@@ -1,10 +1,3 @@
-// EvolutionItemData.h
-// Primary data asset for evolution crystals in World of Refraction. Item and
-// refined crystals live in the FCrystalId / CrystalEffectTable count-based
-// system (no asset); only evolution crystals are asset-backed.
-//
-// Evolution crystals are always slottable — they attach directly onto
-// weapons/rings (no refinement step).
 
 #pragma once
 
@@ -25,15 +18,14 @@
 #include "Equipment/FEquipmentStatBonus.h"
 #include "Equipment/FResistanceBonus.h"
 #include "Combat/TargetType.h"
-#include "GameplayTagContainer.h" // SourceTags — loot/draft source-tag layer (§7.9 C1)
-#include "Memory/BoundQuest.h" // B-381
-#include "Field/FieldSkillTypes.h" // B-214h
+#include "GameplayTagContainer.h"
+#include "Memory/BoundQuest.h"
+#include "Field/FieldSkillTypes.h"
 #include "EvolutionItemData.generated.h"
 
 class USpellData;
 class UEffectDefinition;
 
-// Spell slot constants
 namespace CrystalSpellConstants
 {
         constexpr int32 MAX_SPELL_SLOTS = 6;
@@ -51,24 +43,18 @@ class WORLD_OF_REFRACTION_API UEvolutionItemData : public UPrimaryDataAsset
         GENERATED_BODY()
 
 public:
-        /** B-381 (D-165): hidden quests this evolution carries; each starts while it is equipped and its conditions
-         *  hold. */
+        /** Hidden quests this evolution carries; each starts while it is equipped and its conditions hold. (D-165) */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Bound")
         TArray<FBoundQuest> BoundQuests;
 
-        /** B-096 (Q-096): while this evolution is worn (any place, not broken) the run-end payout grows by this many
-         *  percent; the party's bonuses add up, capped by RunRewards::MAX_PAYOUT_MULTIPLIER. 0 = none. */
+        /** While this evolution is worn (any place, not broken) the run-end payout grows by this many percent; the party's bonuses add up, capped by RunRewards::MAX_PAYOUT_MULTIPLIER. 0 = none. (Q-096) */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Rewards", meta = (ClampMin = "0"))
         float RunPayoutBonusPercent = 0.0f;
-
-        // ==================== SOURCE (loot/draft tags) ====================
 
         /** GameplayTag sources this evolution can drop from (e.g. Source.Floor.2, Source.Vendor.X).
          *  Authored per-asset in the editor. B-566 (D-225): read by TrialLoot::GatherPool, so a trial's pool holds it. */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Source")
         FGameplayTagContainer SourceTags;
-
-        // ==================== IDENTITY ====================
 
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
         ECrystalType CrystalType = ECrystalType::Garnet;
@@ -100,10 +86,6 @@ public:
         UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crystal System")
         EInfusionMode InfusionMode = EInfusionMode::Balanced;
 
-        // ==================== FIELD (B-214h, FieldAbilities choice 2: Kingdom Hearts 2's forms) ====================
-        // Read from the evolution on the character's own slot (ULoadoutComponent::GetCharacterSlotEvolution); a broken
-        // one gives nothing.
-
         /** Always-on: the sprint is this much faster (+10-20%, Crown 2026-10-27). */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Field", meta = (ClampMin = 0.0, ClampMax = 100.0))
         float FieldSprintBonusPercent = FieldSkillRules::EVOLUTION_SPRINT_BONUS_PERCENT;
@@ -116,22 +98,13 @@ public:
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Field")
         FFieldFlightLimits FieldFlightLimits;
 
-        // ==================== DURABILITY ====================
-        // Every evolution crystal is gear and tracks durability. Who can wear/break
-        // it is the 3-state Breakability enum (below) — default Breakable means any
-        // class wears it down; BDBreakable restricts wear to Broken Darkness / Reality
-        // wielders; Unbreakable blocks all wear. See DurabilityConstants.h for tier
-        // defaults and wear values.
-
         /** Maximum durability. If left at 0, auto-computed from Tier in PostInitProperties.
          *  Per-tier defaults: F=30 E=40 D=50 C=60 B=70 A=80 S=100 */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Durability",
                   meta = (ClampMin = "0"))
         int32 MaxDurability = 0;
 
-        /** Who can break this evolution crystal. Breakable (default) = any class wears it down
-         *  (evolutions are gear and wear in combat like crystals, §5.3b). BDBreakable = only Broken
-         *  Darkness/Reality wielders. Unbreakable = no one, even BD. */
+        /** Who can break this evolution crystal. */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Durability")
         EBreakability Breakability = EBreakability::Breakable;
 
@@ -159,15 +132,6 @@ public:
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats|Evolution")
         FEquipmentStatBonus BaseStatBonus;
 
-        // ==================== RESISTANCE (Evolution only) ====================
-        // Per-category status-buildup resistance granted while this evolution is
-        // slotted. PERMANENT equipped bonus (always-on whenever slotted) — read by
-        // ULoadoutComponent::GetActiveResistanceBonus as asset BaseResistance +
-        // the slotted FEvolutionAttachment's per-instance GeneratedResistance
-        // (U3c). Deliberately distinct from the infusion-scaled BaseStatBonus
-        // above (evolution's offensive stats stay on their own conditional path).
-        // The asset's GeneratedResistance below is designer PREVIEW only.
-
         /** Designer-authored baseline resistance. */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Stats|Evolution")
         FResistanceBonus BaseResistance;
@@ -190,10 +154,8 @@ public:
         UFUNCTION(CallInEditor, Category = "Preview Roll")
         void RollResistance();
 
-        // ==================== GENERATION (per-instance roll) ====================
-        // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the per-instance stat /
-        // resistance roll at acquisition (U3). Already off (default false); nothing changes in play.
-        // Q-335: after the sweep bRandomGenerateOnPickup gates only the Quality roll (D-127 keeps quality).
+        // Q-335
+        // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the per-instance stat / resistance roll at acquisition (U3).
 
         /** When true, a fresh owned instance ROLLS its Generated stat/resistance at
          *  acquisition (AddInstance). When false, the instance ships authored Base
@@ -209,12 +171,6 @@ public:
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Generation", meta = (ClampMin = "0"))
         int32 ResistanceMaxPoolOverride = 0;
 
-        // ==================== LEGACY PILLAR FIELDS (Deprecated) ====================
-        // Kept for one transition release to support PostLoad migration of
-        // existing crystal assets. Values are copied into BaseStatBonus on load.
-        // Scheduled for removal in a follow-up commit after content team
-        // confirms all assets have been re-saved.
-
         UPROPERTY(meta = (DeprecatedProperty, DeprecationMessage = "Use BaseStatBonus.BonusMindModifierPercent instead — PostLoad migrates legacy values."))
         float MindModifierPercent = 0.0f;
 
@@ -224,15 +180,9 @@ public:
         UPROPERTY(meta = (DeprecatedProperty, DeprecationMessage = "Use BaseStatBonus.BonusSpiritModifierPercent instead — PostLoad migrates legacy values."))
         float SpiritModifierPercent = 0.0f;
 
-        // ==================== EFFECTS (Evolution only) ====================
-
-        /** Referenced shared effects (author once as a UEffectDefinition, point several
-         *  items at the same asset). Resolved into the by-value Starting/Conditional
-         *  lists each gather (live link). Null/unloaded entries are skipped. */
+        /** Referenced shared effects (author once as a UEffectDefinition, point several items at the same asset). */
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Effects|Evolution")
         TArray<TObjectPtr<UEffectDefinition>> ReferencedEffects;
-
-        // ==================== VISUAL/AUDIO ====================
 
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
         UTexture2D *Icon;
@@ -245,8 +195,6 @@ public:
 
         UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
         USoundBase *UseSound;
-
-        // ==================== CATEGORY HELPER FUNCTIONS ====================
 
         /** Evolution crystals are always slottable (refinement removed). Kept for
          *  Blueprint compatibility — now unconditionally true. */
@@ -262,8 +210,6 @@ public:
          *  evolution crystal is effectively refined (always true). */
         UFUNCTION(BlueprintPure, Category = "Item|Category")
         bool IsRefined() const { return true; }
-
-        // ==================== STAT MODIFIER FUNCTIONS ====================
 
         /** Check if crystal has any stat modifiers */
         UFUNCTION(BlueprintPure, Category = "Item|Stats")
@@ -285,8 +231,6 @@ public:
         UFUNCTION(BlueprintPure, Category = "Item|Stats")
         float GetSpiritModifierPercent() const;
 
-        // ==================== EFFECT HELPER FUNCTIONS ====================
-
         /** Flattened effect count across the referenced bundles (editor/UI info). */
         UFUNCTION(BlueprintPure, Category = "Item|Effects")
         int32 GetEffectCount() const;
@@ -299,14 +243,8 @@ public:
         UFUNCTION(BlueprintPure, Category = "Item|Effects")
         TArray<FSkillEffect> GetConditionalEffects() const;
 
-        /** Def-identity carriers (R1): same partition as the flat accessors, each effect
-         *  tagged with def id + bundle index for R2's per-definition ID packing.
-         *  Transitional: inline-evo effects (P2c pending) window under the item id, not a
-         *  def id. Additive — nothing reads these yet. */
         TArray<FGatheredEffect> GetStartingEffectsGathered() const;
         TArray<FGatheredEffect> GetConditionalEffectsGathered() const;
-
-        // ==================== EVOLUTION HELPER FUNCTIONS ====================
 
         /** Get evolution type name for display */
         UFUNCTION(BlueprintPure, Category = "Item|Evolution")
@@ -315,8 +253,6 @@ public:
         /** Get stat modifier summary string */
         UFUNCTION(BlueprintPure, Category = "Item|Evolution")
         FString GetEvolutionStatSummary() const;
-
-        // ==================== STAT CALCULATION (Evolution only) ====================
 
         /** Compute per-action stat modifiers when this Evolution crystal is INFUSING.
          *  Maps BaseStatBonus int fields 1:1 onto FActionStatModifiers, scaled by
@@ -330,14 +266,7 @@ public:
         UFUNCTION(BlueprintPure, Category = "Item|Evolution|Stats")
         FActionStatModifiers GetInfusionStatModifiers(float InfusionMultiplier) const;
 
-        /** The shared int-substat → FActionStatModifiers mapping behind
-         *  GetInfusionStatModifiers (which delegates with BaseStatBonus). Exposed
-         *  so the per-instance GeneratedStatBonus (on the slotted attachment) is
-         *  infusion-scaled IDENTICALLY to Base — rolled ints inherit the
-         *  infusion-conditional split (U3c). Pillar percents not applied here. */
         static FActionStatModifiers MapToInfusionModifiers(const FEquipmentStatBonus &Bonus, float InfusionMultiplier);
-
-        // ==================== EXISTING UTILITY FUNCTIONS ====================
 
         UFUNCTION(BlueprintPure, Category = "Item")
         FString GetFullItemName() const;
@@ -361,19 +290,9 @@ public:
         UFUNCTION(BlueprintPure, Category = "Item|Targeting")
         ETargetType GetItemTargetType() const;
 
-        // ==================== LIFECYCLE ====================
-        // Deliberately OUTSIDE WITH_EDITOR — the PostLoad migrations (durability
-        // auto-init, legacy pillar → BaseStatBonus) must run in packaged builds
-        // too, so assets not re-saved in-editor still load correct values.
-
         virtual void PostInitProperties() override;
 
-        /** Migration hook: initialise durability from tier for assets saved before Phase 2a
-         *  (old assets loaded with MaxDurability == 0 get auto-fixed), and copy legacy
-         *  pillar percent fields into BaseStatBonus. */
         virtual void PostLoad() override;
-
-        // ==================== EDITOR SUPPORT ====================
 
 #if WITH_EDITOR
         FString GenerateDescription() const;

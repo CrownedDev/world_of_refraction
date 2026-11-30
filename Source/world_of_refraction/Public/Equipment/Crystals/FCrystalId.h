@@ -1,8 +1,3 @@
-// FCrystalId.h
-// Universal crystal identifier — type plus tier. Used wherever a crystal is
-// referenced in the new model after the crystal/evolution refactor: refined
-// attachments, item-crystal slots, count-table keys, effect-table lookup keys.
-// Designed for TMap use — operator== and GetTypeHash both defined.
 
 #pragma once
 
@@ -28,7 +23,7 @@ struct WORLD_OF_REFRACTION_API FCrystalId
     FCrystalId(ECrystalType InType, EItemTier InTier)
         : Type(InType), Tier(InTier) {}
 
-    /** B-353 (D-142): the sub-stat a StatStone amplifies; None for every other kind. */
+    /** The sub-stat a StatStone amplifies; None for every other kind. (D-142) */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Crystal",
               meta = (EditCondition = "Type == ECrystalType::StatStone", EditConditionHides))
     ESubStat StoneStat = ESubStat::None;
