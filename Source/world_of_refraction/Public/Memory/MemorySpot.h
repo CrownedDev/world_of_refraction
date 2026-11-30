@@ -1,7 +1,4 @@
-// MemorySpot.h
-// B-209 (D-100 C): a special spot on the trial map. Walking into it unlocks its memory (into the
-// run and the journal, MemoryUnlock), once per run. Unseen in game: no mesh, no hint, only the
-// line "A memory surfaces." when it fires.
+// D-100
 
 #pragma once
 

@@ -1,9 +1,4 @@
-// MemoryJournalSubsystem.h
-// B-190 (RunStructure §5, Q-190), B-194 (Q-194): the memories collected across runs, the lore read,
-// the V lines heard and the conversations played: what the hub journal shows and V's lines and
-// conversations unlock from (StoryLinesData). A memory stays once collected, even when the
-// run that found it fails. Debug: wor.Memory.Print.
-//
+// Q-190, Q-194
 // TODO(B-090): saved with the profile; for now it lasts while the game runs.
 
 #pragma once
@@ -15,7 +10,7 @@
 
 class UMemoryData;
 
-/** B-209 (D-100): where a memory came from. Append-only. */
+/** Where a memory came from. Append-only. (D-100) */
 UENUM(BlueprintType)
 enum class EMemorySource : uint8
 {
@@ -24,15 +19,15 @@ enum class EMemorySource : uint8
 	Reaction UMETA(DisplayName = "Reaction trigger"),
 	MapSpot UMETA(DisplayName = "Special spot on the map"),
 	BoundGear UMETA(DisplayName = "Bound gear"),
-	/** B-209 (D-100 part 2): a fight won met a memory's unlock conditions. */
+	/** A fight won met a memory's unlock conditions. (D-100) */
 	FightWon UMETA(DisplayName = "Fight won"),
-	/** B-377: a hidden quest's last step was done (its end memory). */
+	/** A hidden quest's last step was done (its end memory). */
 	HiddenQuest UMETA(DisplayName = "Hidden quest")
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMemoryRecorded, UMemoryData *, Memory, EMemorySource, Source);
 
-/** B-463c: what a lore object is, shown in the journal (UIScreens #6). Append-only (saved as its byte). */
+/** What a lore object is, shown in the journal (UIScreens #6). Append-only (saved as its byte). */
 UENUM(BlueprintType)
 enum class ELoreKind : uint8
 {
@@ -57,7 +52,7 @@ struct WORLD_OF_REFRACTION_API FJournalLoreEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Journal")
 	FText Body;
 
-	/** B-463c: where it was read ("Ember Trial, Present"; the hub's name outside a run). */
+	/** Where it was read ("Ember Trial, Present"; the hub's name outside a run). */
 	UPROPERTY(BlueprintReadOnly, Category = "Journal")
 	FText Place;
 
@@ -71,7 +66,7 @@ class WORLD_OF_REFRACTION_API UMemoryJournalSubsystem : public UGameInstanceSubs
 	GENERATED_BODY()
 
 public:
-	/** B-377: after RecordMemory adds a memory (once per memory). */
+	/** After RecordMemory adds a memory (once per memory). */
 	UPROPERTY(BlueprintAssignable, Category = "Journal")
 	FOnMemoryRecorded OnMemoryRecorded;
 

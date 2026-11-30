@@ -1,7 +1,4 @@
-// MemoryFragment.h
-// B-190 (RunStructure §5, Q-190): a fragment on the trial map. Picked up with the interact key, it
-// adds its memory to the run and to the journal, and is gone for the rest of the run. No hint:
-// the pickup says only that a fragment was found, not what it does.
+// Q-190
 
 #pragma once
 

@@ -1,13 +1,4 @@
-// MemoryUnlock.h
-// B-209 (D-100): every way a memory is unlocked goes through here, into the run's memories
-// (UTrialRunSubsystem::CollectMemory) and the journal with its source: a map fragment, a boss or
-// mini-boss beaten (UBossData::MemoryOnDefeat), a reaction that fired (FReactionTrigger::
-// UnlockMemory), a special spot on the map (AMemorySpot) and a bound item's memories
-// (UEquipmentDataBase::BoundMemories: by upgrade level and/or trigger conditions).
-// B-337c (D-130): a bound memory's conditions are one FWoRConditionSet checked by WoRConditions
-// (GetBoundConditions reads old items across: the upgrade level as GearEquipped "at least", the
-// old triggers as FightStart conditions).
-// wor.Memory.Print shows each memory's source.
+// D-100, D-130
 
 #pragma once
 

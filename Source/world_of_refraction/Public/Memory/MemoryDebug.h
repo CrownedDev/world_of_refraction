@@ -1,9 +1,4 @@
-// MemoryDebug.h
-// B-375 (MemoryCatalogue §6, HiddenQuests.md §3): why a memory did or did not fire. For any memory: who it is for
-// (its scope and depths), each condition set with every condition marked met / not yet, for each player present (the
-// host's part of the event and each co-op friend's, with the team's memories for PriorMemory, B-235e), and who would
-// receive it now (Q-235d).
-// Console: wor.Memory.Why <MemoryId> (out of a fight, the party now).
+// Q-235d
 
 #pragma once
 
