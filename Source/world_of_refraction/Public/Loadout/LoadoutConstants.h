@@ -38,13 +38,12 @@ namespace LoadoutConstants
     /** An evolution attached to a weapon or an adapter, in the pouch capacity. */
     constexpr int32 EVOLUTION_SLOT_COST = 2;
 
-    // B-472 (D-206, Crown 2026-11-14): the loadout costs. The gear itself is free; only what is in it costs: a
-    // crystal (or fusion) 1, an augment stone 1, an evolution 2 (it sits in the crystal socket). An evolution on its
-    // own (the character's own slot) costs 2. So a weapon with a crystal costs 1, the same as an adapter with one.
+    // B-665 (D-287, Crown 2026-11-30, "lore accurate"; replaces D-206's costs): the gear costs by class
+    // (FLoadoutClassLimits::WeaponCost / AdapterCost: a Generic's weapon 1 and adapter 2, a Resonator's weapon 2 and
+    // adapter 1, a Refractor's either 2); an evolution 2, in a socket or on its own; a crystal, fusion or stone 0.
     // FLoadoutRules::SlotCost is the one reader.
-    constexpr int32 LOADOUT_GEAR_COST = 0;
-    constexpr int32 LOADOUT_CRYSTAL_COST = 1;
-    constexpr int32 LOADOUT_STONE_COST = 1;
+    constexpr int32 LOADOUT_CRYSTAL_COST = 0;
+    constexpr int32 LOADOUT_STONE_COST = 0;
     constexpr int32 LOADOUT_EVOLUTION_COST = 2;
     constexpr int32 LOADOUT_EVOLUTION_ALONE_COST = 2;
 
@@ -54,10 +53,7 @@ namespace LoadoutConstants
     // The evolution on the character's own slot (the name the readers use): EVOLUTION_ALONE_SLOT_COST.
     constexpr int32 EVOLUTION_PRIMARY_SLOT_COST = EVOLUTION_ALONE_SLOT_COST;
 
-    // B-472 (D-206): the class budgets and counts that are not the shared 5.
-    /** Refractor: one item, budget 2 (was 3): an evolved weapon, an evolved adapter, an evolution alone, or a weapon
-     *  with a crystal and a stone all fit; evolved gear plus a stone does not. */
-    constexpr int32 REFRACTOR_LOADOUT_BUDGET = 2;
+    // B-472 (D-206): the class counts. B-665 (D-287): every class's budget is the shared 5 (a Refractor's was 2).
     /** Generic: at most three items, two weapons and one adapter. */
     constexpr int32 MAX_GENERIC_LOADOUT_ITEMS = 3;
     /** Resonator: at most 5 adapters (reference-backed default: with bare adapters free, the budget alone no longer

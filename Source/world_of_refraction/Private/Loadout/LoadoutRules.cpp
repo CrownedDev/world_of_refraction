@@ -547,14 +547,15 @@ int32 FLoadoutRules::AttachmentCost(const FRuntimeAttachedItem &Attached)
 	}
 }
 
-int32 FLoadoutRules::SlotCost(const FLoadoutSlot &Slot)
+int32 FLoadoutRules::SlotCost(const FLoadoutSlot &Slot, ECharacterClass Class)
 {
 	if (Slot.IsEmpty())
 	{
 		return 0;
 	}
-	// D-206: the gear itself is free (LOADOUT_GEAR_COST); each socket's contents cost.
-	return LoadoutConstants::LOADOUT_GEAR_COST + AttachmentCost(Slot.Gear.AttachedItem) + AttachmentCost(Slot.Gear.StoneSocket);
+	const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+	const int32 GearCost = Slot.Kind() == EGearKind::Adapter ? Limits.AdapterCost : Limits.WeaponCost;
+	return GearCost + AttachmentCost(Slot.Gear.AttachedItem) + AttachmentCost(Slot.Gear.StoneSocket);
 }
 
 int32 FLoadoutRules::NonAdapterCost(const FCombatLoadout &Loadout, ECharacterClass Class)
@@ -564,7 +565,7 @@ int32 FLoadoutRules::NonAdapterCost(const FCombatLoadout &Loadout, ECharacterCla
 	int32 Cost = Mirror.PrimarySlotType == EPrimarySlotType::Evolution ? LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST : 0;
 	for (const FLoadoutSlot &Slot : Mirror.Slots)
 	{
-		Cost += Slot.Kind() == EGearKind::Weapon ? SlotCost(Slot) : 0;
+		Cost += Slot.Kind() == EGearKind::Weapon ? SlotCost(Slot, Class) : 0;
 	}
 	return Cost;
 }
@@ -589,12 +590,12 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectClassLimitFindings(const FComb
 		if (Slot.Kind() == EGearKind::Adapter)
 		{
 			++Adapters;
-			AdapterCost += SlotCost(Slot);
+			AdapterCost += SlotCost(Slot, Class);
 		}
 		else
 		{
 			++Weapons;
-			GearCost += SlotCost(Slot);
+			GearCost += SlotCost(Slot, Class);
 		}
 	}
 
@@ -609,8 +610,9 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectClassLimitFindings(const FComb
 	};
 
 	// The Resonator's budget finding keeps its shape and words (ClearInvalidSlots drops adapters for it). A Generic's
-	// is cleared by dropping the secondary weapon (a saved loadout from before D-206 could carry more). B-472 (D-206):
-	// a Refractor's one item can go over 2 only with a stone beside an evolution, so its finding drops that stone.
+	// is cleared by dropping its adapter entry, else its secondary weapon (a saved loadout from before D-287 can carry
+	// more). B-665 (D-287): a Refractor's one piece costs at most 4 of its 5, so it has no budget finding (Q-159's
+	// stone drop is removed: stones cost 0).
 	const bool bResonator = Class == ECharacterClass::Resonator;
 	const bool bGenericSecondary = Class == ECharacterClass::Generic && Mirror.SecondarySlotType == ESecondarySlotType::Weapon &&
 								   Mirror.SecondaryWeapon.IsValid();
@@ -618,15 +620,12 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectClassLimitFindings(const FComb
 	const bool bGenericAdapterEntry = Class == ECharacterClass::Generic && Mirror.Slots.ContainsByPredicate([](const FLoadoutSlot &Slot)
 																										   { return Slot.Place >= WornGearLayout::FIRST_ADAPTER_INDEX; });
 	const bool bDropsAdapters = bResonator || bGenericAdapterEntry;
-	const bool bRefractorStone = Class == ECharacterClass::Caster && Mirror.Slots.ContainsByPredicate([](const FLoadoutSlot &Slot)
-																									 { return !Slot.IsEmpty() && !Slot.Gear.StoneSocket.IsEmpty(); });
 	const int32 TotalCost = GearCost + AdapterCost;
 	if (TotalCost > Limits.Budget)
 	{
 		// A Generic's adapter entry goes first only when it costs something (dropping a free one changes nothing).
 		const ELoadoutSlotType Clears = bResonator || (bGenericAdapterEntry && AdapterCost > 0) ? ELoadoutSlotType::RingOverflow
 										: bGenericSecondary ? ELoadoutSlotType::SecondaryWeapon
-										: bRefractorStone	? ELoadoutSlotType::PrimaryStone
 															: ELoadoutSlotType::None;
 		Add(Clears, Clears != ELoadoutSlotType::None,
 			FString::Printf(TEXT("Loadout exceeds budget: primary (cost %d) + adapters (cost %d) = %d, max is %d"), GearCost,
