@@ -92,7 +92,7 @@ struct WORLD_OF_REFRACTION_API FResistanceProfileDisplay
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Resistances")
 	float Impact = 0.0f;
 
-	/** B-064c (D-029): Ice resistance, which also resists Water hits (Q-145b). */
+	/** Ice resistance, which also resists Water hits (Q-145b). (D-029) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Resistances")
 	float Ice = 0.0f;
 };
@@ -195,8 +195,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
 	EEnemyCameraHeight EnemyCameraHeight = EEnemyCameraHeight::ByRank;
 
-	/** B-567 (D-225, trial pool stage 3): as an enemy, what it always has and the limits on what it takes from the
-	 *  trial's pool (unset = any; skills 3). Not read by a fight until the roll (stage 4). */
+	/** As an enemy, what it always has and the limits on what it takes from the trial's pool (unset = any; skills 3). Not read by a fight until the roll (stage 4). (D-225) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Kit")
 	FEnemyKit EnemyKit;
 
@@ -270,8 +269,7 @@ public:
 		return IsCaster() ? InnateElement : ESpellElement::Generic;
 	}
 
-	/** B-276: the Reality Refractor (a Caster whose innate element is Reality). Class-gated like GetElement, so a
-	 *  non-Caster's hidden, stale InnateElement never counts. */
+	/** The Reality Refractor (a Caster whose innate element is Reality). Class-gated like GetElement, so a non-Caster's hidden, stale InnateElement never counts. */
 	UFUNCTION(BlueprintPure, Category = "Character|Class")
 	bool IsRealityRefractor() const { return GetElement() == ESpellElement::Reality; }
 
@@ -612,7 +610,7 @@ public:
 	UFUNCTION(CallInEditor, Category = "Debug")
 	void PrintCharacterData();
 
-	/** B-567: logs EnemyKitRules::GetEnemyKitString (the always-has list, the limits, problems against the class). */
+	/** Logs EnemyKitRules::GetEnemyKitString (the always-has list, the limits, problems against the class). */
 	UFUNCTION(CallInEditor, Category = "Debug")
 	void PrintEnemyKit() const;
 

@@ -1,15 +1,3 @@
-// BattleConfigComponent.h
-// Per-encounter runtime placement/ownership for one combatant (Encounter
-// Composition, Arc 1).
-//
-// Set by ABattleGameMode at spawn, read by combat systems. Deliberately NOT on
-// UCharacterData: that asset is design-time and immutable, while everything here
-// is per-run — the same character in two encounters gets two different configs.
-//
-// No init-cascade dependency. This component reads nothing from its siblings
-// during BeginPlay, so it is order-free and appends last in ACombatCharacter's
-// constructor. See docs/Architecture/CombatCharacter.md for why that ordering
-// rule exists.
 
 #pragma once
 

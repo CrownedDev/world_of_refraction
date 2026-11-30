@@ -1,9 +1,3 @@
-// CosmeticsData.h
-// Cosmetic data asset - per-character visual/animation data (defense montages,
-// stances, item-use montages, infusion VFX, weather variant).
-//
-// A character points at one UCosmeticsData via UCharacterData::Cosmetics.
-// Multiple characters may share the same asset. No override/fallback logic.
 
 #pragma once
 

@@ -1,5 +1,3 @@
-// ECharacterClass.h
-// Character class system for World of Refraction
 
 #pragma once
 
