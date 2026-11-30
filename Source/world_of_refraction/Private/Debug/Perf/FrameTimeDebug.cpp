@@ -17,9 +17,8 @@ namespace
 	constexpr int32 DEFAULT_STALL_MS = 100;
 	constexpr int32 MAX_STALL_MS = 5000;
 	constexpr float SCREEN_SECONDS = 15.0f;
-	constexpr double MS_PER_SECOND = 1000.0;
 
-	FWoRFrameTimeLog GLog;
+	FWoRFrameTimeLog GFrameLog;
 	FDelegateHandle GFrameHandle;
 	int32 GPendingStallMs = 0;
 
@@ -29,10 +28,10 @@ namespace
 		{
 			const int32 StallMs = GPendingStallMs;
 			GPendingStallMs = 0;
-			FPlatformProcess::Sleep(StallMs / static_cast<float>(MS_PER_SECOND));
+			FPlatformProcess::Sleep(StallMs / static_cast<float>(WoRFrameTime::MS_PER_SECOND));
 			UE_LOG(LogWoR, Log, TEXT("[Perf] forced a %d ms stall"), StallMs);
 		}
-		GLog.OnFrameBegin(FPlatformTime::Seconds());
+		GFrameLog.OnFrameBegin(FPlatformTime::Seconds());
 	}
 
 	void Say(const FString &Text)
@@ -64,7 +63,7 @@ namespace
 void WoRFrameTimeDebug::Start()
 {
 	Stop();
-	GLog.Reset();
+	GFrameLog.Reset();
 	GFrameHandle = FCoreDelegates::OnBeginFrame.AddStatic(&OnBeginFrame);
 }
 
@@ -84,11 +83,11 @@ bool WoRFrameTimeDebug::IsRecording()
 
 FString WoRFrameTimeDebug::GetSummaryString()
 {
-	if (GLog.GetSamples().IsEmpty())
+	if (GFrameLog.GetSamples().IsEmpty())
 	{
 		return TEXT("no frames recorded: wor.Perf.Start first");
 	}
-	return WoRFrameTime::GetSummaryString(WoRFrameTime::Summarise(GLog.GetSamples()));
+	return WoRFrameTime::GetSummaryString(WoRFrameTime::Summarise(GFrameLog.GetSamples()));
 }
 
 void WoRFrameTimeDebug::ForceStall(int32 Ms)

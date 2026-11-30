@@ -2,11 +2,6 @@
 
 #include "Debug/Perf/FrameTimeStats.h"
 
-namespace
-{
-	constexpr double MS_PER_SECOND = 1000.0;
-}
-
 FWoRFrameTimeSummary WoRFrameTime::Summarise(const TArray<FWoRFrameSample> &Samples)
 {
 	FWoRFrameTimeSummary Summary;
@@ -35,7 +30,7 @@ FWoRFrameTimeSummary WoRFrameTime::Summarise(const TArray<FWoRFrameSample> &Samp
 	if (Summary.FrameCount > 0 && TotalMs > 0.0)
 	{
 		Summary.AverageMs = TotalMs / Summary.FrameCount;
-		Summary.AverageFps = MS_PER_SECOND / Summary.AverageMs;
+		Summary.AverageFps = WoRFrameTime::MS_PER_SECOND / Summary.AverageMs;
 	}
 	Slow.Sort([](const FWoRFrameSample &A, const FWoRFrameSample &B) { return A.DurationMs > B.DurationMs; });
 	Slow.SetNum(FMath::Min(Slow.Num(), MAX_LISTED_STALLS));
@@ -115,8 +110,8 @@ void FWoRFrameTimeLog::OnFrameBegin(double NowSeconds)
 	if (bStarted)
 	{
 		FWoRFrameSample Sample;
-		Sample.AtMs = (LastFrameSeconds - StartSeconds) * MS_PER_SECOND;
-		Sample.DurationMs = (NowSeconds - LastFrameSeconds) * MS_PER_SECOND;
+		Sample.AtMs = (LastFrameSeconds - StartSeconds) * WoRFrameTime::MS_PER_SECOND;
+		Sample.DurationMs = (NowSeconds - LastFrameSeconds) * WoRFrameTime::MS_PER_SECOND;
 		Sample.bOwnCapture = bCaptureThisFrame;
 		Samples.Add(Sample);
 	}
@@ -136,5 +131,5 @@ void FWoRFrameTimeLog::MarkOwnCapture()
 
 double FWoRFrameTimeLog::GetElapsedMs(double NowSeconds) const
 {
-	return bStarted ? (NowSeconds - StartSeconds) * MS_PER_SECOND : 0.0;
+	return bStarted ? (NowSeconds - StartSeconds) * WoRFrameTime::MS_PER_SECOND : 0.0;
 }
