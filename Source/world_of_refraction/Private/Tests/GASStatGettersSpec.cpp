@@ -1,9 +1,3 @@
-// GASStatGettersSpec.cpp
-// GAS stage 3 (B-042yb): with `wor.Effects.UseGAS 1` the composed sub-stat getters (spell / raw damage, action /
-// spell speed) and the pillar getters return their GAS attribute; with 0 they compose on the game's side. Both
-// give the same value, and the debug compare still checks the attribute against the game's composition.
-// B-042yc adds luck, reflex, efficiency, status multiplier, Defense, crit chance / damage, turn speed and the
-// resistances (per type, general status, blanket bonus).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,12 +19,9 @@
 namespace
 {
 	constexpr float GETTER_TOLERANCE = 0.0001f;
-	/** TestEqual on floats defaults to a tolerance; the getters must match to the bit. */
 	constexpr float GETTER_EXACT = 0.0f;
-	/** Small enough to stay under each attribute's clamp. */
 	constexpr float GETTER_EXTRA_SPELL_DAMAGE = 0.05f;
 	constexpr float GETTER_EXTRA_MIND = 1.0f;
-	/** An odd percentage, so the buff layer isn't a round factor. */
 	constexpr float GETTER_BUFF_PERCENT = 13.0f;
 	constexpr int32 GETTER_BUFF_ID = 4701;
 	constexpr int32 GETTER_BUFF_TURNS = 3;
@@ -67,7 +58,6 @@ BEGIN_DEFINE_SPEC(FGASStatGettersSpec, "WoR.GAS.StatGetters",
 	UCharacterDataComponent *Char = nullptr;
 	AActor *Hero = nullptr;
 
-	/** An extra GE on Attribute that only GAS knows about: a getter reading GAS sees it. */
 	void AddGASOnlyBonus(const FGameplayAttribute &Attribute, float Amount)
 	{
 		UGameplayEffect *Bonus = NewObject<UGameplayEffect>(GetTransientPackage());
@@ -80,7 +70,6 @@ BEGIN_DEFINE_SPEC(FGASStatGettersSpec, "WoR.GAS.StatGetters",
 		ASC->ApplyGameplayEffectToSelf(Bonus, 1.0f, ASC->MakeEffectContext());
 	}
 
-	/** B-042yc: the getters that live on the subsystems and the resistance query, read for Hero. */
 	TArray<FGetterCase> SubsystemGetterCases()
 	{
 		TArray<FGetterCase> Cases;
@@ -114,14 +103,13 @@ void FGASStatGettersSpec::Define()
 		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		if (Hero)
 		{
-			// Same order as ACombatCharacter: the ASC, then the sync component that fills it.
 			ASC = FWoRTestWorld::AddComponent<UAbilitySystemComponent>(Hero);
 			FWoRTestWorld::AddComponent<UWoRAttributeSyncComponent>(Hero);
 			Char = Hero->FindComponentByClass<UCharacterDataComponent>();
 		}
 		if (!TestNotNull(TEXT("AbilitySystemComponent"), ASC) || !TestNotNull(TEXT("CharacterDataComponent"), Char))
 		{
-			ASC = nullptr; // each case returns early
+			ASC = nullptr;
 		}
 	});
 
@@ -144,7 +132,6 @@ void FGASStatGettersSpec::Define()
 			UWoREffectMirrorComponent::SetReadsFromGAS(false);
 			const float OnGameSide = Case.Read(*Char);
 			UWoREffectMirrorComponent::SetReadsFromGAS(true);
-			// Exactly: a caller may round these (turn speed, max pools), so an ulp could flip a result.
 			TestEqual(FString::Printf(TEXT("%s: same on both paths"), Case.Label), Case.Read(*Char), OnGameSide, GETTER_EXACT);
 		}
 		TestEqual(TEXT("UseGAS 1: attributes match the composition"), UWoRAttributeDebug::GetAttributeMismatchString(Hero), FString());
