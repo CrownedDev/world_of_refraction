@@ -14,7 +14,6 @@
 
 namespace
 {
-	// ---- Targets (BalanceSimulator.md §3) ----
 	constexpr float NORMAL_PARTY_TURNS_MIN = 2.5f;
 	constexpr float NORMAL_PARTY_TURNS_MAX = 5.5f;
 	constexpr float NORMAL_PARTY_TURNS_P90_MAX = 7.0f;
@@ -25,7 +24,6 @@ namespace
 	constexpr float BOSS_ROUNDS_P90_MAX = 18.0f;
 	constexpr float NORMAL_HITS_TO_KILL_MIN = 2.5f;
 	constexpr float NORMAL_HITS_TO_KILL_MAX = 5.5f;
-	/** Elite 5-7, Mini-boss 10-14, Boss 25-35, each +-20%. */
 	constexpr float HITS_BAND_TOLERANCE = 0.2f;
 	constexpr float ELITE_HITS_MIN = 5.0f;
 	constexpr float ELITE_HITS_MAX = 7.0f;
@@ -33,8 +31,6 @@ namespace
 	constexpr float MINIBOSS_HITS_MAX = 14.0f;
 	constexpr float BOSS_HITS_MIN = 25.0f;
 	constexpr float BOSS_HITS_MAX = 35.0f;
-	/** The §3 worked examples' basic attacks (F / C / S), +-10% on the uncrit median. The sim's Mid and Late
-	 *  archetypes clamp Mind to 7, so these are warn-only until the examples are redone at the cap. */
 	constexpr float EXAMPLE_HIT_EARLY = 44.0f;
 	constexpr float EXAMPLE_HIT_MID = 132.0f;
 	constexpr float EXAMPLE_HIT_LATE = 382.0f;
@@ -109,8 +105,6 @@ namespace BalanceSimReport
 		{
 		case EEncounterRank::Normal:
 		{
-			// B-293c: BaselineNumbers §2.9's "3-5 player turns" are party ROUNDS ("a group of 2-3 dies in about 3-5 party
-			// rounds, 3 actors"), so the member turns are divided by the party size.
 			const float PartySize = FMath::Max(1, Matchup.Party.Num());
 			Out.Add(Target(Id, TEXT("party rounds to clear a normal fight"), A.MeanPartyTurns / PartySize, NORMAL_PARTY_TURNS_MIN, NORMAL_PARTY_TURNS_MAX, true));
 			Out.Add(Target(Id, TEXT("party rounds p90"), A.P90PartyTurns / PartySize, 0.0f, NORMAL_PARTY_TURNS_P90_MAX, false));
@@ -120,7 +114,6 @@ namespace BalanceSimReport
 			{
 				Out.Add(Target(Id, TEXT("win rate vs normal at Medium"), A.PartyWinRate, NORMAL_WIN_MIN, NORMAL_WIN_MAX, true));
 				const float Example = StartsWith(Id, TEXT("Early-")) ? EXAMPLE_HIT_EARLY : StartsWith(Id, TEXT("Mid-")) ? EXAMPLE_HIT_MID : EXAMPLE_HIT_LATE;
-				// Every party hit (attacks, abilities, spells), not basic attacks alone: a rough guide only.
 				Out.Add(Target(Id, TEXT("uncrit party hit median (all skills) vs the worked example's basic attack"), A.MedianUncritHit,
 							   Example * (1.0f - EXAMPLE_HIT_TOLERANCE), Example * (1.0f + EXAMPLE_HIT_TOLERANCE), false));
 			}
@@ -141,14 +134,13 @@ namespace BalanceSimReport
 						   BOSS_HITS_MAX * (1.0f + HITS_BAND_TOLERANCE), false));
 			if (bMedium)
 			{
-				// Reference-backed default (Q-293): a first boss attempt is lost more often than a normal fight, never a coin flip.
+				// Q-293
 				Out.Add(Target(Id, TEXT("win rate vs boss at Medium"), A.PartyWinRate, BOSS_WIN_MIN, BOSS_WIN_MAX, false));
 			}
 			break;
 		default:
 			break;
 		}
-		// Crit targets hold for un-invested Luck; the Late party invests Luck, so these stay warn-only everywhere.
 		Out.Add(Target(Id, TEXT("party crit rate"), A.CritRate, CRIT_RATE_MIN, CRIT_RATE_MAX, false));
 		if (A.MedianUncritHit > 0.0f && A.MedianCritHit > 0.0f)
 		{
@@ -174,7 +166,6 @@ namespace BalanceSimReport
 
 	FString ToJSON(FName Preset, const TArray<FBalanceAggregate> &Aggregates, const TArray<FBalanceTargetResult> &Results)
 	{
-		// Hand-written: the module doesn't link Json, and the shape is small.
 		FString Out = FString::Printf(TEXT("{\n  \"preset\": %s,\n  \"written\": %s,\n  \"matchups\": [\n"), *Quoted(Preset.ToString()), *Quoted(Stamp()));
 		for (int32 Index = 0; Index < Aggregates.Num(); ++Index)
 		{
@@ -250,7 +241,6 @@ namespace BalanceSimReport
 		}
 		const FString Directory = GetReportDirectory();
 		IFileManager::Get().MakeDirectory(*Directory, true);
-		// The quick preset runs in every suite: it overwrites one report instead of piling up stamped ones.
 		const bool bEverySuite = Preset == BalanceArchetypes::PresetNames()[0];
 		const FString Base = FPaths::Combine(Directory, FString::Printf(TEXT("%s_%s"), *Preset.ToString(), bEverySuite ? TEXT("latest") : *Stamp()));
 		TArray<FString> Paths;
@@ -286,4 +276,4 @@ namespace BalanceSimReport
 	}
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

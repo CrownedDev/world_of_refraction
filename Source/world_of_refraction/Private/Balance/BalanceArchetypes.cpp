@@ -8,17 +8,13 @@
 
 namespace
 {
-	/** BaselineNumbers.md: weapon Power by tier. */
 	constexpr int32 SIM_POWER_F = 40;
 	constexpr int32 SIM_POWER_C = 88;
 	constexpr int32 SIM_POWER_S = 192;
-	/** Normal fights are 3 v 2-3 (BalanceSimulator.md §3); the sim uses the upper end. */
 	constexpr int32 SIM_NORMAL_ENEMY_COUNT = 3;
-	/** An Elite fight is 3 v 2 (BalanceSimulator.md §4). */
 	constexpr int32 SIM_ELITE_ENEMY_COUNT = 2;
 	constexpr int32 SIM_PILLAR6_SIDE_SIZE = 3;
 	constexpr int32 SIM_ZONE_TIER = 0;
-	/** Fights per matchup: quick runs in the suite, nightly and full are reports (BalanceSimulator.md §3). */
 	constexpr int32 SIM_QUICK_FIGHTS = 3;
 	constexpr int32 SIM_NIGHTLY_FIGHTS = 50;
 	constexpr int32 SIM_FULL_FIGHTS = 200;
@@ -34,7 +30,6 @@ namespace
 	const FName SimGenericC(TEXT("P-GenericC"));
 	const FName SimGenericS(TEXT("P-GenericS"));
 	const FName SimStatusBuilder(TEXT("P-StatusBuilder"));
-	/** Per hit: two or three landed hits fill a 100-point bar (STATUS_EFFECT_THRESHOLD) before scaling. */
 	constexpr int32 SIM_PARITY_STATUS_BUILDUP = 40;
 	const FName SimEnemyF(TEXT("E-F"));
 	const FName SimEnemyC(TEXT("E-C"));
@@ -62,9 +57,7 @@ namespace
 		Early.AbilityBase = 20;
 		Out.Add(Early);
 
-		// The Mid and Late parties' Generic members (Q-293e): stat points grow with the tier like the same-tier
-		// enemy's (E-C / E-S below) and the worked examples' damage points and skill base (BaselineNumbers.md §3,
-		// examples 2 and 3). Was the early build with only the weapon swapped, so two of three members had early HP.
+		// Q-293e
 		FBalanceArchetype GenericC = MakeSimArchetype(SimGenericC, ECharacterClass::Generic, EItemTier::C_Tier, SIM_POWER_C);
 		GenericC.Body = 5;
 		GenericC.RawDamage = 8;
@@ -73,7 +66,7 @@ namespace
 		GenericC.AbilityBase = 30;
 		Out.Add(GenericC);
 		FBalanceArchetype GenericS = MakeSimArchetype(SimGenericS, ECharacterClass::Generic, EItemTier::S_Tier, SIM_POWER_S);
-		GenericS.Body = 7; // the example's 14 is past the cap
+		GenericS.Body = 7;
 		GenericS.RawDamage = 20;
 		GenericS.Defense = 25;
 		GenericS.MaxHealth = 35;
@@ -81,7 +74,7 @@ namespace
 		Out.Add(GenericS);
 
 		FBalanceArchetype Mid = MakeSimArchetype(SimMidResonatorC, ECharacterClass::Resonator, EItemTier::C_Tier, SIM_POWER_C);
-		Mid.Mind = 7; // the table's 8 is past the cap of 7 (B-222)
+		Mid.Mind = 7;
 		Mid.Spirit = 5;
 		Mid.Body = 3;
 		Mid.RawDamage = 8;
@@ -91,11 +84,11 @@ namespace
 		Mid.ScalingTier = EScalingTier::B;
 		Mid.RequiredLevel = 3;
 		Mid.AbilityBase = 30;
-		Mid.SpellBase = SIM_POWER_C; // a C Destruction spell, Instant, Fire, through the adapter: hits like a C weapon (B-325 note)
+		Mid.SpellBase = SIM_POWER_C;
 		Out.Add(Mid);
 
 		FBalanceArchetype Late = MakeSimArchetype(SimLateCasterS, ECharacterClass::Caster, EItemTier::S_Tier, SIM_POWER_S);
-		Late.Mind = 7; // the table's 14 is past the cap
+		Late.Mind = 7;
 		Late.Spirit = 6;
 		Late.SpellDamage = 20;
 		Late.MaxHealth = 20;
@@ -104,24 +97,23 @@ namespace
 		Late.ScalingTier = EScalingTier::S;
 		Late.RequiredLevel = 7;
 		Late.AbilityBase = 40;
-		Late.SpellBase = SIM_POWER_S; // an S spell, Instant, innate: hits like an S weapon, or the AI never casts it (B-325 note)
+		Late.SpellBase = SIM_POWER_S;
 		Out.Add(Late);
 
 		FBalanceArchetype LowS = MakeSimArchetype(SimLowLevelSGear, ECharacterClass::Generic, EItemTier::S_Tier, SIM_POWER_S);
 		LowS.Body = 4;
 		LowS.Spirit = 2;
 		LowS.RawDamage = 6;
-		LowS.RequiredLevel = 7; // under-levelled: the requirement factor floors (BaselineNumbers.md)
+		LowS.RequiredLevel = 7;
 		LowS.AbilityBase = 20;
 		Out.Add(LowS);
 
 		FBalanceArchetype HighF = MakeSimArchetype(SimHighLevelFGear, ECharacterClass::Generic, EItemTier::F_Tier, SIM_POWER_F);
-		HighF.Body = 7; // the table's 14 is past the cap
+		HighF.Body = 7;
 		HighF.RawDamage = 20;
 		HighF.AbilityBase = 20;
 		Out.Add(HighF);
 
-		// B-293b: the Mid Resonator with status on every hit, for the parity matchup only.
 		FBalanceArchetype StatusBuilder = Mid;
 		StatusBuilder.Id = SimStatusBuilder;
 		StatusBuilder.StatusBuildup = SIM_PARITY_STATUS_BUILDUP;
@@ -156,7 +148,7 @@ namespace
 		M.Rank = Rank;
 		M.EnemyCount = Rank == EEncounterRank::Normal ? SIM_NORMAL_ENEMY_COUNT : Rank == EEncounterRank::Elite ? SIM_ELITE_ENEMY_COUNT : 1;
 		M.Difficulty = Difficulty;
-		// D-136 (B-344): the door's difficulty and the AI tier are one knob, so a Hard row is a Hard door (damage x1.2, Hard AI).
+		// D-136
 		M.TrialDifficulty = Difficulty == EAIDifficulty::Hard ? ETrialDifficulty::Hard
 						  : Difficulty == EAIDifficulty::Easy ? ETrialDifficulty::Easy
 															  : ETrialDifficulty::Medium;
@@ -194,7 +186,6 @@ TArray<FBalanceMatchup> BalanceArchetypes::Preset(FName Name)
 	}
 	else if (Name == SimPresetNightly || Name == SimPresetFull)
 	{
-		// full adds the Elite rank (B-224) to the grid.
 		const TArray<EEncounterRank> Ranks = Name == SimPresetFull
 												 ? TArray<EEncounterRank>{EEncounterRank::Normal, EEncounterRank::Elite, EEncounterRank::MiniBoss, EEncounterRank::Boss}
 												 : TArray<EEncounterRank>{EEncounterRank::Normal, EEncounterRank::MiniBoss, EEncounterRank::Boss};
@@ -207,8 +198,6 @@ TArray<FBalanceMatchup> BalanceArchetypes::Preset(FName Name)
 				Out.Add(MakeSimMatchup(TEXT("Late"), SimLateParty(), SimEnemyS, Rank, Difficulty));
 			}
 		}
-		// Pillar 6: low level + S gear against high level + F gear, both AI; and high level + F gear against
-		// same-tier enemies.
 		FBalanceMatchup Pillar6 = MakeSimMatchup(TEXT("Pillar6"), {SimLowLevelSGear, SimLowLevelSGear, SimLowLevelSGear}, SimHighLevelFGear,
 										  EEncounterRank::Normal, EAIDifficulty::Medium);
 		Pillar6.EnemyCount = SIM_PILLAR6_SIDE_SIZE;
@@ -248,4 +237,4 @@ const TArray<FName> &BalanceArchetypes::PresetNames()
 	return Names;
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
