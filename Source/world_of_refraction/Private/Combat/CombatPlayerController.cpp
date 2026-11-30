@@ -81,6 +81,9 @@ namespace CombatMenuKeys
 			{TEXT("IA_Combat_MenuRight"), EKeys::D, EBattleMenuNav::Right, TEXT("the next chip of the lit chip line, wrapping; on the field, the next target")},
 			{TEXT("IA_Combat_MenuTargetPrevPad"), EKeys::Gamepad_DPad_Up, EBattleMenuNav::TargetPrevious, TEXT("the previous target, in a target pick only")},
 			{TEXT("IA_Combat_MenuTargetNextPad"), EKeys::Gamepad_DPad_Down, EBattleMenuNav::TargetNext, TEXT("the next target, in a target pick only")},
+			// B-436d (Q-436d): Y is the infusion line and Tab skips the cinematic in a target step, so F and L3; the main menu's Switch weapon (L3) is main-menu only.
+			{TEXT("IA_Combat_MenuTargetSide"), EKeys::F, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
+			{TEXT("IA_Combat_MenuTargetSidePad"), EKeys::Gamepad_LeftThumbstick, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
 		};
 		return Keys;
 	}
@@ -780,6 +783,12 @@ void ACombatPlayerController::OnMenuNavKey(const FInputActionInstance &Instance)
 		if (const UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()); Menu && Menu->IsSingleTargetPickerOpen())
 		{
 			MenuView->MoveLitRow(MenuNavKinds[Index] == EBattleMenuNav::TargetNext ? CombatMenuKeys::ROW_NEXT : CombatMenuKeys::ROW_PREVIOUS);
+		}
+		break;
+	case EBattleMenuNav::TargetSide:
+		if (UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()))
+		{
+			Menu->FlipTargetSide(); // B-436d: nothing unless an Anyone skill's pick is open
 		}
 		break;
 	}
