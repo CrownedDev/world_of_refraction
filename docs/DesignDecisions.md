@@ -47,6 +47,27 @@ The queue of questions only Crown can answer.
 
 ## Open
 
+### Q-S3 — A place's own weather: what the asset is and how it reaches the sky
+**Status:** ANSWERED (approved by the reference-backed default) · **Raised:** 2026-11-30 (S-3, first-playable slice; Crown's ask through the brain) · **Blocks:** —
+**Question:** Crown wants the hub to have its own weather (purple), each trial its own, and a trial's weather to be the starting weather of its battles, before the leaders' cosmetic weather takes over. What shape?
+**Context:**
+- The SoStylized `DA_Weather_*` presets are a leader's cosmetic (`UCosmeticsData::EquippedWeatherVariant`, `CosmeticsData.h:107`).
+- A battle's baseline today is only the trial's Element (`WeatherStateManager.cpp:190-195`; ER-10c).
+- Every level has one `BP_StylizedSky_Classic`, and its BeginPlay applies its `Static Weather` property. `BP_WeatherController` is placed in no level, so nothing listens to `OnWeatherChanged` (editor export, 2026-11-30).
+**Options:**
+- **A:** a `UAreaWeatherData` asset whose look is a weather preset made for that place. The level's sky starts in it, set before BeginPlay. The hub's asset is in `DefaultGame.ini`; a trial's goes on `UTrialData`.
+- **B:** a new weather actor or system per place.
+- **C:** use the cosmetic presets directly.
+**Recommendation:** A, because:
+- Expedition 33 and Final Fantasy X fight in the place you explored, under its sky, and both are praised for it.
+- It reuses the sky Crown already has (no new system, per Crown's "don't buy another weather system").
+- The hub needs no Blueprint edit.
+- C is ruled out by Crown: the cosmetics stay a leader's.
+**Answer:** **A**, by the reference-backed default (2026-11-30).
+- Stage 1, built: the hub (`TrialRunSubsystem::HubWeather`, applied in `HandleWorldActorsInitialized`).
+- Stage 2: `UTrialData` gets its own area weather, applied to the trial map and its battle map as the battle's start.
+- The cosmetic and boss weather then take over once `BP_WeatherController` is placed. That placing is the editor's job.
+
 ### D-017 — Header bar style (UI)
 **Status:** PARKED until the B-101 mockup · **Raised:** 2026-10-25 · **Blocks:** UI work (later)
 **Question:** Which of the four deckbuilder candidates (`UI_DeckbuilderReuse.md` §3)?

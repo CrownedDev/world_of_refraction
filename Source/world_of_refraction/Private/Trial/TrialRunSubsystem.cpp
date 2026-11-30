@@ -1,6 +1,7 @@
 
 #include "Trial/TrialRunSubsystem.h"
 #include "Trial/TrialMapLook.h"
+#include "Combat/Mechanics/AreaWeatherData.h"
 #include "Player/RunStateComponent.h"
 #include "Character/OverCapRules.h"
 #include "Memory/HiddenQuestSubsystem.h"
@@ -905,6 +906,18 @@ void UTrialRunSubsystem::HandleWorldActorsInitialized(const FActorsInitializedPa
     if (IsRunActive() && ActiveTrial && IsActiveTrialWorld(World))
     {
         TrialMapLook::ApplyTo(World, ActiveTrial->Element);
+    }
+    // Q-S3: actors are initialised, none has begun play, so the sky starts in the hub's weather
+    if (IsHubWorld(World) && !HubWeather.IsNull())
+    {
+        if (const UAreaWeatherData *Weather = HubWeather.LoadSynchronous())
+        {
+            AreaWeather::ApplyBeforeBeginPlay(World, Weather);
+        }
+        else
+        {
+            UE_LOG(LogWoR, Warning, TEXT("[AreaWeather] HubWeather %s didn't load (is the asset made yet?); the hub keeps its sky"), *HubWeather.ToString());
+        }
     }
     if (World->GetNetMode() == NM_Client)
     {
