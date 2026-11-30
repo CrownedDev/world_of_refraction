@@ -12,21 +12,7 @@ class UDefenseSystem;
 class UTextBlock;
 struct FDefenseResult;
 
-/**
- * UDefensePromptWidget
- *
- * Shows the defense prompt when the local player's character must block / parry /
- * dodge. Created by UCombatHUD as a standalone viewport widget.
- *
- * Native-first: with no WBP skin, the widget builds its own centred PromptText in
- * RebuildWidget. A WBP subclass may supply a "PromptText" TextBlock (BindWidgetOptional)
- * and override the cosmetic Show/Hide events — the C++ implementations do the job
- * when nothing overrides them.
- *
- * Flow: OnDefenseCueTriggered -> "Get ready" · OnDefenseWindowOpened -> "NOW" ·
- * OnDefenseWindowClosed -> outcome text, auto-hidden after ResultDisplaySeconds.
- * Filtered to defenders controlled by a local player.
- */
+/** UDefensePromptWidget Shows the defense prompt when the local player's character must block / parry / dodge. */
 UCLASS()
 class WORLD_OF_REFRACTION_API UDefensePromptWidget : public UUserWidget
 {
@@ -41,7 +27,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Defense Prompt")
 	void TeardownPrompt();
 
-	/** Debug: bound / visible / last text. */
 	FString GetPromptStateString() const;
 
 	/** Seconds the outcome text stays up after a window closes. */
