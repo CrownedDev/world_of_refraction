@@ -1,6 +1,3 @@
-// CombatResultRecorder.h
-// Test-only listener for ACombatOrchestrator::OnCombatResultReady: a dynamic delegate needs a
-// UFUNCTION target, so specs bind this and read back how the fight ended.
 
 #pragma once
 

@@ -1,7 +1,4 @@
-// CombatTierSpec.cpp
-// B-325 (D-118, Q-325): a combatant's Combat Tier is the average tier of its gear and skills, rounded down; it
-// follows a gear change; with no gear or skills it falls back to UCharacterData::EnemyTier; an enemy's tier-power
-// HP reads it.
+// D-118, Q-325
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -89,4 +86,4 @@ void FCombatTierSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

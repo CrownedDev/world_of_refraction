@@ -1,8 +1,3 @@
-// CombatRitualFireSpec.cpp
-// B-031: a ritual fires on its Execution turn through the async path (the only action path
-// left), a montage-less ritual ability is no longer dropped, and a refused fire never strands
-// the turn. Driven through a real ACombatOrchestrator on bare 1v1 combatants.
-// B-406b: a ritual fire waits for a boss phase cinematic, then fires.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,10 +17,7 @@
 namespace
 {
 	constexpr int32 RITUAL_DELAY_TURNS = 1;
-	/** Turns to play through: enough for the delay to burn and the Execution turn to come up. */
 	constexpr int32 RITUAL_MAX_TURNS_TO_PLAY = 6;
-	/** Test-world ticks are 0.01s; spans the executor's 10s timeout, which covers the defense
-	 *  window's 8s failsafe a montage-less ability waits on (no impacts land to close it). */
 	constexpr int32 RITUAL_SETTLE_FRAMES = 1100;
 	constexpr int32 RITUAL_BURN_ID = 22501;
 	constexpr int32 RITUAL_BURN_TURNS = 1;
@@ -41,8 +33,6 @@ BEGIN_DEFINE_SPEC(FCombatRitualFireSpec, "WoR.Combat.RitualFire",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Starts a duel (Hero has turn 1) and arms the ritual MakeRitual builds for Hero, as the executor
-	 *  does at arm time. The ritual is built after the spawn so it can target Foe. */
 	bool StartDuelWithRitual(TFunctionRef<FAction()> MakeRitual)
 	{
 		if (!Orchestrator || !Executor || !TurnManager)
@@ -63,9 +53,6 @@ BEGIN_DEFINE_SPEC(FCombatRitualFireSpec, "WoR.Combat.RitualFire",
 		return true;
 	}
 
-	/** Ends normal turns until the ritual's Execution turn has come and gone (the TurnManager has no
-	 *  Execution turn left to fire) or the cap. The Execution turn must resolve itself: ending it from
-	 *  here would hide a stranded fire, so finding one current is a failure. */
 	void PlayTurns()
 	{
 		for (int32 Turn = 0; Turn < RITUAL_MAX_TURNS_TO_PLAY && Orchestrator->GetCombatState() == ECombatState::InProgress; ++Turn)
@@ -79,7 +66,7 @@ BEGIN_DEFINE_SPEC(FCombatRitualFireSpec, "WoR.Combat.RitualFire",
 			TestWorld->Tick(RITUAL_SETTLE_FRAMES);
 			if (Orchestrator->GetCurrentTurnNumber() > TurnBefore + 1)
 			{
-				return; // an Execution turn came up and resolved inside that advance
+				return;
 			}
 		}
 		AddError(TEXT("The ritual's Execution turn never came up"));
@@ -171,10 +158,10 @@ void FCombatRitualFireSpec::Define()
 			TestWorld->Tick(RITUAL_SETTLE_FRAMES);
 		}
 		TestTrue(TEXT("the caster's own turn comes right before its ritual"), Orchestrator->GetCurrentActor() == Hero);
-		Orchestrator->OnActionCompleted(); // the caster's action ends: its Execution turn starts in this frame
+		Orchestrator->OnActionCompleted();
 		TestTrue(TEXT("on the Execution turn"), TurnManager->GetCurrentTurnType() == ETurnType::Execution);
 		TestEqual(TEXT("nothing fired in that frame"), Recorder->Entries.Num(), 0);
-		Orchestrator->SubmitActionAsync(MakeDefend()); // refused: the turn is the ritual's
+		Orchestrator->SubmitActionAsync(MakeDefend());
 		TestWorld->Tick(RITUAL_SETTLE_FRAMES);
 		TestTrue(TEXT("it fired on the next tick"), Recorder->Saw(Hero, EActionType::Defend, true));
 		TestEqual(TEXT("only the ritual acted on its turn"), Recorder->Entries.Num(), 1);
@@ -201,8 +188,6 @@ void FCombatRitualFireSpec::Define()
 
 	It("advances past a ritual ability whose target is gone when it fires", [this]()
 	{
-		// A deferred fire skips the dead-target gate, so the skill finalizes inside its own start
-		// (no valid targets) - the B-166 crash path. The dead bystander isn't in the fight.
 		AActor *DeadTarget = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		UCharacterDataComponent *DeadData = DeadTarget ? DeadTarget->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!TestNotNull(TEXT("Dead target data"), DeadData))
@@ -244,8 +229,6 @@ void FCombatRitualFireSpec::Define()
 		{
 			return;
 		}
-		// Ends turns until the next one is the Execution turn, then lands a lethal burn on the
-		// caster: only the Execution turn's own turn-start step can pay it before the fire.
 		for (int32 Turn = 0; Turn < RITUAL_MAX_TURNS_TO_PLAY; ++Turn)
 		{
 			const TArray<FPreviewTurnEntry> Next = TurnManager->PreviewTurnOrder(1);
@@ -256,8 +239,6 @@ void FCombatRitualFireSpec::Define()
 			Orchestrator->OnActionCompleted();
 			TestWorld->Tick(RITUAL_SETTLE_FRAMES);
 		}
-		// B-624c: a ritual counts only its caster's turns, so it now comes straight after the caster's own; a bonus turn
-		// for the foe lands in between (a ready bonus fires before a ready Execution, FIFO).
 		TurnManager->GrantBonusTurn(Foe, 1);
 		Orchestrator->OnActionCompleted();
 		TestWorld->Tick(RITUAL_SETTLE_FRAMES);
@@ -266,7 +247,7 @@ void FCombatRitualFireSpec::Define()
 		{
 			return;
 		}
-		// Landing on the caster's own turn would pay at once (Q-063), before the Execution turn.
+		// Q-063
 		if (!TestTrue(TEXT("Foe's turn before the Execution turn"), Orchestrator->GetCurrentActor() == Foe))
 		{
 			return;
@@ -314,10 +295,9 @@ void FCombatRitualFireSpec::Define()
 			return;
 		}
 
-		// A phase cinematic starts as the turn ends (the sequence-free hold: a headless world has no viewer).
 		Director->HoldForBossCinematic(EBossCinematicKind::Phase, Foe, FCombatCameraRules::BossCinematicMaxSeconds);
 		Orchestrator->OnActionCompleted();
-		TestWorld->Tick(RITUAL_SETTLE_FRAMES); // shorter than the cap: the cinematic still plays
+		TestWorld->Tick(RITUAL_SETTLE_FRAMES);
 		TestTrue(TEXT("Still the Execution turn"), TurnManager->GetCurrentTurnType() == ETurnType::Execution);
 		TestTrue(TEXT("The cinematic still plays"), Director->IsBossCinematicPlaying());
 		TestEqual(TEXT("The ritual waits"), Recorder->Entries.Num(), 0);
@@ -333,7 +313,6 @@ void FCombatRitualFireSpec::Define()
 
 	It("advances past a ritual that can't fire", [this]()
 	{
-		// An ability with no skill asset is refused at fire time.
 		if (!StartDuelWithRitual([this]() { return MakeAbilityOn(Foe, nullptr); }))
 		{
 			return;
@@ -346,4 +325,4 @@ void FCombatRitualFireSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

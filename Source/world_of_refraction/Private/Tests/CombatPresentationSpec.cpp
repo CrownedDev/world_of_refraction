@@ -1,7 +1,3 @@
-// CombatPresentationSpec.cpp
-// B-231 part 1: who sends the presentation multicasts and who plays a received montage; standalone, a hit still
-// fires the local event and a montage sends nothing. The two-machine path is the PIE sheet (docs/PIE/B-231.md).
-// B-391b: a hit carries its element multiplier, and a heal is shown too (docs/PIE/B-391b.md for two machines).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
