@@ -30,7 +30,6 @@ enum class EMemorySource : uint8
 	HiddenQuest UMETA(DisplayName = "Hidden quest")
 };
 
-/** B-377: a memory went into this journal (hidden quests start from it). */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnMemoryRecorded, UMemoryData *, Memory, EMemorySource, Source);
 
 /** B-463c: what a lore object is, shown in the journal (UIScreens #6). Append-only (saved as its byte). */
@@ -76,33 +75,23 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Journal")
 	FOnMemoryRecorded OnMemoryRecorded;
 
-	/** Add Memory to the journal, noting where it came from. False when it is null or already
-	 *  there (the first source stays). */
 	bool RecordMemory(UMemoryData *Memory, EMemorySource Source);
 
-	/** B-463c: where Memory was found (the place at RecordMemory); empty when unknown (older saves). */
 	FText GetPlace(const UMemoryData *Memory) const;
 
-	/** B-463c: a memory or lore entry not opened in the journal yet (memory id or lore id). Saved. */
 	bool IsNew(FName EntryId) const { return NewEntries.Contains(EntryId); }
-	/** The journal opened it: no longer new. False when it wasn't. */
 	bool MarkOpened(FName EntryId) { return NewEntries.Remove(EntryId) > 0; }
 
-	/** Where the player is now, as the journal names a place: "{trial}, {variation}" in a run, else the hub. */
 	static FText GetCurrentPlace(const UGameInstance *GameInstance);
 
-	/** Where Memory first came from; unset when it isn't in the journal. */
 	TOptional<EMemorySource> GetSource(const UMemoryData *Memory) const;
 
 	bool HasMemory(const UMemoryData *Memory) const { return Memories.Contains(Memory); }
 
-	/** In the order collected. */
 	const TArray<TObjectPtr<UMemoryData>> &GetMemories() const { return Memories; }
 
-	/** By UMemoryData::GetMemoryId (what V's lines and conversations name). */
 	bool HasMemoryId(FName MemoryId) const;
 
-	/** Keep a lore object's text for rereading in the hub. False when LoreId is already kept. */
 	bool RecordLore(FName LoreId, const FText &Title, const FText &Body, ELoreKind Kind = ELoreKind::Inscription);
 
 	const TArray<FJournalLoreEntry> &GetLore() const { return Lore; }
@@ -110,29 +99,23 @@ public:
 	void MarkVLineHeard(FName LineId) { HeardVLines.Add(LineId); }
 	bool HasHeardVLine(FName LineId) const { return HeardVLines.Contains(LineId); }
 
-	/** A conversation played to its end: listed in the journal as logged dialogue. */
 	void MarkConversationPlayed(FName ConversationId) { PlayedConversations.AddUnique(ConversationId); }
 	bool HasPlayedConversation(FName ConversationId) const { return PlayedConversations.Contains(ConversationId); }
 	const TArray<FName> &GetPlayedConversations() const { return PlayedConversations; }
 
-	/** B-377b (D-059): the journal for the save, and back. Restore does not announce the memories (OnMemoryRecorded):
-	 *  quests and curses keep their own saved state. An unresolvable memory asset is dropped with a warning. */
+	// D-059
 	FSavedJournal Capture() const;
 	void Restore(const FSavedJournal &Saved);
 
-	/** Debug: one line per memory (with its character depths) and per lore entry. */
 	FString GetJournalString() const;
 
 private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMemoryData>> Memories;
 
-	/** Parallel to Memories (RecordMemory is the only writer of either). */
 	TArray<EMemorySource> Sources;
-	/** B-463c: parallel to Memories too. */
 	TArray<FText> Places;
-	/** B-463c: memory and lore ids not opened in the journal yet. shortcut: one set for both kinds of id, so a lore id
-	 *  equal to a memory id shares its NEW; split it if ids ever collide. */
+	// shortcut: one set for both kinds of id, so a lore id equal to a memory id shares its NEW; split it if ids ever collide.
 	TSet<FName> NewEntries;
 
 	UPROPERTY(Transient)
