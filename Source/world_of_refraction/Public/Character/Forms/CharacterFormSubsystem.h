@@ -1,8 +1,4 @@
-// CharacterFormSubsystem.h
-// B-279: the player's loadout-match meter per character form (Design/CharacterForms.md §1). Each
-// fight won adds what the best-matching party member wore (CharacterFormMeter::GetFightFill); at 100%
-// the form unlocks. Account state like the pool (saved through USaveSubsystem, D-059); it moves to
-// the player state with the co-op plumbing.
+// D-059
 
 #pragma once
 

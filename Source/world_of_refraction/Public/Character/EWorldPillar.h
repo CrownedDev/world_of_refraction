@@ -1,6 +1,3 @@
-// EWorldPillar.h
-// The world-stat pillar key, split out of CharacterDataComponent.h (B-265) so headers that only
-// name a pillar don't pull in the whole component.
 
 #pragma once
 

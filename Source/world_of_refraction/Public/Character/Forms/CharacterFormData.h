@@ -1,7 +1,3 @@
-// CharacterFormData.h
-// B-279 (Design/CharacterForms.md): an authored character the player can unlock as a skin. Its
-// character asset's inventory is the reference loadout the loadout-match meter compares against.
-// Skins, outfits and the mini-boss use are B-279b to B-279d.
 
 #pragma once
 
@@ -34,7 +30,7 @@ namespace CharacterFormMeter
     WORLD_OF_REFRACTION_API float GetFightFill(const TArray<FCharacterFormPiece> &Reference, const TArray<FCharacterFormPiece> &Equipped);
 }
 
-/** B-279b: the player's own body when no skin is worn (Design/CharacterForms.md §1: Manny or Quinn). */
+/** The player's own body when no skin is worn (Design/CharacterForms.md §1: Manny or Quinn). */
 UENUM(BlueprintType)
 enum class EPlayerBaseForm : uint8
 {
@@ -42,7 +38,7 @@ enum class EPlayerBaseForm : uint8
     Quinn
 };
 
-/** B-279b: why a skin switch was refused (None: it was allowed). */
+/** Why a skin switch was refused (None: it was allowed). */
 UENUM(BlueprintType)
 enum class EFormSwitchRefusal : uint8
 {
@@ -82,7 +78,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Form|Look")
     TArray<TSoftObjectPtr<UMaterialInterface>> FormMaterials;
 
-    /** B-279c: the character's authored outfit (CharacterCustomisation.md §2): worn when the skin is put on. */
+    /** The character's authored outfit (CharacterCustomisation.md §2): worn when the skin is put on. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Form|Look")
     FOutfitSet AuthoredOutfit;
 

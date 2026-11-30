@@ -1,14 +1,3 @@
-// ECharacterOrigin.h
-// What a character IS — distinct from who is driving it.
-//
-// Identity lives on the asset (this enum); control is a runtime question answered
-// by engine possession (Pawn->IsPlayerControlled() / IsBotControlled()). Splitting
-// them is what lets one character be player-driven in solo play and AI-driven as a
-// ghost or companion without duplicating the asset.
-//
-// Replaces UCharacterData::bIsAIControlled, which conflated the two axes and could
-// express neither a Player-origin character under AI control nor an Enemy-origin
-// character under player control (PvP).
 
 #pragma once
 

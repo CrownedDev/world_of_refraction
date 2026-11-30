@@ -1,8 +1,3 @@
-// FPillarWeights.h
-// Three-float pillar bias used by UEquipmentBonusGenerator to allocate
-// substat capacity points across Mind / Body / Spirit. Values are
-// normalised at consumption — only their RATIOS matter. Defaults are
-// 1/1/1 (equal weight across pillars).
 
 #pragma once
 
