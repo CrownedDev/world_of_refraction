@@ -81,8 +81,7 @@ enum class EMemoryConditionKind : uint8
 	BreakthroughUsed,
 	/** Q-209d: whoever held the weapon Item made a kill in the fight just won. */
 	FinishingBlow,
-	/** B-376 (MemoryCatalogue §3.7, pair memories): Character is present: in the party solo, or played by any player
-	 *  in co-op (it counts for every player, unlike Character, which reads each player's own characters). */
+	/** Character is present: in the party solo, or played by any player in co-op (it counts for every player, unlike Character, which reads each player's own characters). */
 	PartyHas,
 	/** B-378 (MemoryCatalogue §3.8): the player holds the curse CurseId (a curse is also a key). */
 	CurseHeld,
@@ -245,10 +244,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unlock")
 	TArray<FMemoryReward> Rewards;
 
-	/** UnlockConditions and each alternative set, empty ones left out. */
 	TArray<TArray<FMemoryCondition>> GetConditionSets() const;
 
-	/** Some set has conditions (else only a source naming it opens it). */
 	bool HasConditions() const
 	{
 		return !UnlockConditions.IsEmpty() ||
@@ -257,15 +254,12 @@ public:
 
 	FName GetMemoryId() const;
 
-	/** Debug: one condition in words. */
 	static FString GetConditionString(const FMemoryCondition &Condition);
 
-	/** Debug: one reward in words. */
 	static FString GetRewardString(const FMemoryReward &Reward);
 
 	EMemoryDepth GetDepthFor(const UCharacterData *Character) const;
 
-	/** Debug: id, title, each character's depth and the boss modifiers. */
 	FString GetMemoryString() const;
 
 	UFUNCTION(CallInEditor, Category = "Debug")

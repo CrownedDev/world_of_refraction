@@ -65,8 +65,7 @@ struct WORLD_OF_REFRACTION_API FHiddenQuestStep
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Quest")
 	FText Goal;
 
-	/** Q-378 (Crown, 2026-11-08): given when this step is done. Curse / RemoveCurse are granted (UCurseSubsystem); a cleared
-	 *  curse from here comes back when this step's conditions are met again. Other kinds are logged until they exist. */
+	/** Q-378 (Crown, 2026-11-08): given when this step is done. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Quest")
 	TArray<FMemoryReward> Rewards;
 
@@ -106,33 +105,25 @@ public:
 
 	FName GetQuestId() const;
 
-	/** B-388: a main or side quest (shown in the journal). */
 	bool IsVisible() const { return Kind != EQuestKind::Hidden; }
 
-	/** B-388: the shown name (Title, else the quest id). B-397: a hidden quest with no Title shows placeholder text. */
 	FText GetDisplayTitle() const;
 
-	/** B-388: the goal of the step in progress after StepsDone steps (empty when finished or past the last).
-	 *  B-397: a hidden quest's step with no Goal shows placeholder text. */
 	FText GetGoalAfter(int32 StepsDone) const;
 
-	/** Memory, got at Depth for the player, is one of Starts. */
 	bool StartsFrom(const UMemoryData *Memory, EMemoryDepth Depth) const;
 
-	/** Every hidden quest asset (the asset registry, sorted by path so checks run in a fixed order). */
 	static TArray<UHiddenQuestData *> GatherAll();
 
-	/** B-377 review: false while the asset registry is still scanning (GatherAll may miss quests then). */
 	static bool IsCatalogueReady();
 
-	/** Debug: id, starts, each step's conditions and times, the end memory. */
 	FString GetQuestString() const;
 
 	UFUNCTION(CallInEditor, Category = "Debug")
 	void PrintQuest() const;
 
 #if WITH_EDITOR
-	/** B-397 (D-171): a hidden quest is shown once found, so it warns (never errors) for a missing Title or step Goal. */
+	// D-171
 	virtual EDataValidationResult IsDataValid(FDataValidationContext &Context) const override;
 #endif
 };
