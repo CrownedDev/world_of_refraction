@@ -47,6 +47,32 @@ namespace WoRLoadoutV2Grid
 	/** D-248 (Crown): the line under a piece's name: its type with the tier in brackets, "Sword (F)". No tier badge. */
 	WORLD_OF_REFRACTION_API FText GetTypeTierLine(const FText &TypeName, EItemTier Tier);
 
+	/** B-641b (Crown): what an Equipment list row shows beside its name. */
+	struct FRowParts
+	{
+		bool bTypeIcon = false;
+		bool bTierBadge = false;
+		int32 SocketBadges = 0;
+		bool bDetail = false;
+		bool bTag = false;
+	};
+
+	/** The width each of a row's parts takes, the gap beside it included. */
+	struct FRowSizes
+	{
+		float RowWidth = 0.0f;
+		float TypeIcon = 0.0f;
+		float Badge = 0.0f;
+		float Detail = 0.0f;
+		float Tag = 0.0f;
+		float MinName = 0.0f;
+	};
+
+	/** B-641b (Crown: "Arming Sword +..." was cut with room to spare): the most a row's name may take, the row less the
+	 *  parts it shows, never under MinName. A narrower name keeps its own width (its tier badge right after it); only
+	 *  a wider one ends in "...". */
+	WORLD_OF_REFRACTION_API float GetRowNameRoom(const FRowParts &Parts, const FRowSizes &Sizes);
+
 	// ---- D-248 step 2: the pop-up card beside the focused tile ----
 
 	/** Where tile Index's top-left corner is in the grid's view: its place in the rows (RowPitch is a tile with the

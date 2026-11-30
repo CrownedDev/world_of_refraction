@@ -218,6 +218,8 @@ public:
 	bool IsSkillsAllLearned() const { return bSkillsAllLearned; }
 	const FLoadoutV2SkillsPage &GetSkillsPage() const { return SkillsPage; }
 	const TArray<FLoadoutV2SkillRowRef> &GetSkillRows() const { return SkillRows; }
+	/** B-643 (specs): the picker grid's tiles pack to the left at their own size (no gaps between them). */
+	bool IsGridPackedLeft() const;
 	const TArray<FLoadoutScreenChoice> &GetSkillChoices() const { return SkillChoices; }
 	/** A: Edit an entry, Equip on the Add weapon frame; in Options, select; in the window, open a slot's list, Pick or
 	 *  Remove; when asked, Attach. */
@@ -741,6 +743,10 @@ private:
 	void ToggleSection(ELoadoutV2ListRowKind Header);
 	void RefreshSkills();
 	void PutPickedSkill();
+	/** B-643: why the full "+ Add skill" line does nothing: "All 3 slots are used: take one out first." */
+	FText GetSkillsFullMessage() const;
+	/** B-643: the picked slot's number in its entry ("Slot 2"), not its line in the shown list. */
+	int32 GetPickedSlotNumber() const;
 	/** Debug: the Skills tab as shown (WoRLoadoutV2Skills::GetSkillsString), logged when the tab opens. */
 	void LogSkillsTab() const;
 	FLoadoutV2SkillsPage SkillsPage;
@@ -907,6 +913,9 @@ private:
 	TArray<TObjectPtr<UTextBlock>> LineSubNames;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USizeBox>> LineNameColumns;
+	/** B-641b (Crown): the box round a row's name and quiet line: as wide as the name, up to the room the row gives it. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USizeBox>> LineNameSizers;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> LineDetails;
 	UPROPERTY(Transient)
