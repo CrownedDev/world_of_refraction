@@ -5,6 +5,9 @@
 // Max when it says so and the extra is lost at turn end (Q-170f2), a fight
 // starts with 1 action whatever the regain (D-274), and OnActionsChanged reports each change. Nothing reads the bank
 // for turns yet (B-170b / B-170c).
+// B-645 (D-282, Crown 2026-11-29): Max Actions comes from Reflex only, in three bands (2 / 4 / 6); the regain is +1; a
+// fight starts at full Max; Skills 2 and Utility 2 a turn, Defend and Position once. The action-point Max and the Reflex
+// regain stay as OBSOLETE functions, checked below until they are removed.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -58,7 +61,58 @@ void FActionPipsSpec::Define()
 {
 	using namespace ActionPipsConstants;
 
-	Describe("Max Actions from action points", [this]()
+	Describe("Max Actions from Reflex (B-645, D-282)", [this]()
+	{
+		It("is low 2 under one step, medium 4 from one step, high 6 from two (Q-645)", [this]()
+		{
+			TestEqual(TEXT("No Reflex"), ActionPipsRules::MaxActionsForReflexValue(0.0f, REGAIN_STEP), MAX_ACTIONS_LOW);
+			TestEqual(TEXT("Just under one step"),
+					  ActionPipsRules::MaxActionsForReflexValue(REGAIN_STEP - ACTION_PIPS_JUST_UNDER, REGAIN_STEP), MAX_ACTIONS_LOW);
+			TestEqual(TEXT("One step"), ActionPipsRules::MaxActionsForReflexValue(REGAIN_STEP, REGAIN_STEP), MAX_ACTIONS_MEDIUM);
+			TestEqual(TEXT("Just under two steps"),
+					  ActionPipsRules::MaxActionsForReflexValue(2.0f * REGAIN_STEP - ACTION_PIPS_JUST_UNDER, REGAIN_STEP), MAX_ACTIONS_MEDIUM);
+			TestEqual(TEXT("Two steps"), ActionPipsRules::MaxActionsForReflexValue(2.0f * REGAIN_STEP, REGAIN_STEP), MAX_ACTIONS_HIGH);
+			TestEqual(TEXT("Huge Reflex stays high"), ActionPipsRules::MaxActionsForReflexValue(ACTION_PIPS_HUGE_REFLEX, REGAIN_STEP),
+					  MAX_ACTIONS_HIGH);
+			TestEqual(TEXT("A negative value is low"), ActionPipsRules::MaxActionsForReflexValue(-REGAIN_STEP, REGAIN_STEP), MAX_ACTIONS_LOW);
+			TestEqual(TEXT("A step of 0 is low"), ActionPipsRules::MaxActionsForReflexValue(REGAIN_STEP, 0.0f), MAX_ACTIONS_LOW);
+			TestEqual(TEXT("The cap is the high band"), MAX_ACTIONS_CAP, MAX_ACTIONS_HIGH);
+		});
+
+		It("keeps Skills 2 and Utility 2 a turn, Defend and Position once, Flee only at a full bank", [this]()
+		{
+			FWoRTurnActionUse Use;
+			TestTrue(TEXT("A fresh turn: a skill"), ActionPipsRules::CanUseCategory(EWoRActionCategory::Skill, Use));
+			Use.Skills = SKILLS_PER_TURN_MAX - 1;
+			TestTrue(TEXT("One skill used: one more"), ActionPipsRules::CanUseCategory(EWoRActionCategory::Skill, Use));
+			Use.Skills = SKILLS_PER_TURN_MAX;
+			TestEqual(TEXT("Two skills a turn"), SKILLS_PER_TURN_MAX, 2);
+			TestFalse(TEXT("Two used: no third"), ActionPipsRules::CanUseCategory(EWoRActionCategory::Skill, Use));
+			TestTrue(TEXT("Utility is its own limit"), ActionPipsRules::CanUseCategory(EWoRActionCategory::Utility, Use));
+			TestTrue(TEXT("So the turn can go on"), ActionPipsRules::CanActMore(1, Use));
+			Use.Utility = UTILITY_PER_TURN_MAX;
+			TestEqual(TEXT("Two Utility a turn"), UTILITY_PER_TURN_MAX, 2);
+			TestFalse(TEXT("Two Utility used: no third"), ActionPipsRules::CanUseCategory(EWoRActionCategory::Utility, Use));
+			TestFalse(TEXT("Nor a Position"), ActionPipsRules::CanUsePosition(Use));
+			TestTrue(TEXT("Defend is left"), ActionPipsRules::CanActMore(1, Use));
+			Use.bDefended = true;
+			TestFalse(TEXT("Defend once a turn"), ActionPipsRules::CanUseCategory(EWoRActionCategory::Defend, Use));
+			TestFalse(TEXT("Every category used: the turn ends"), ActionPipsRules::CanActMore(1, Use));
+			TestTrue(TEXT("Free is never limited"), ActionPipsRules::CanUseCategory(EWoRActionCategory::Free, Use));
+			FWoRTurnActionUse Moved;
+			Moved.bMoved = true;
+			TestFalse(TEXT("Position once a turn"), ActionPipsRules::CanUsePosition(Moved));
+			TestFalse(TEXT("No actions: the turn ends"), ActionPipsRules::CanActMore(0, FWoRTurnActionUse()));
+			TestTrue(TEXT("Flee at a full bank"), ActionPipsRules::CanFlee(MAX_ACTIONS_MEDIUM, MAX_ACTIONS_MEDIUM));
+			TestFalse(TEXT("No Flee below it"), ActionPipsRules::CanFlee(MAX_ACTIONS_MEDIUM - 1, MAX_ACTIONS_MEDIUM));
+			TestEqual(TEXT("An item costs 1"), ActionPipsRules::ItemCostForTier(false), 1);
+			TestEqual(TEXT("An S-tier item costs 2"), ActionPipsRules::ItemCostForTier(true), 2);
+			TestEqual(TEXT("Defend costs 1"), DEFEND_COST, 1);
+			TestEqual(TEXT("Position costs 1"), POSITION_COST, 1);
+		});
+	});
+
+	Describe("OBSOLETE (B-645): Max Actions from action points", [this]()
 	{
 		It("is the base with no action points", [this]()
 		{
@@ -139,27 +193,28 @@ void FActionPipsSpec::Define()
 		{
 			TestEqual(TEXT("A big gain stops 4 past Max"), ActionPipsRules::BankAfterGain(MAX_ACTIONS_CAP, MAX_ACTIONS_CAP, MAX_ACTIONS_CAP, /*bMayPassMax=*/true),
 					  MAX_ACTIONS_CAP + MAX_BONUS_ACTIONS);
-			TestEqual(TEXT("At most 9 actions"), MAX_ACTIONS_CAP + MAX_BONUS_ACTIONS, ACTION_COST_MAX * SKILLS_PER_TURN_MAX);
+			// B-645: the old "at most 9 = three large skills" pairing ended with Max 6 and two skills a turn.
+			TestEqual(TEXT("At most 10 actions"), MAX_ACTIONS_CAP + MAX_BONUS_ACTIONS, MAX_ACTIONS_HIGH + MAX_BONUS_ACTIONS);
 			TestEqual(TEXT("A bank already past the ceiling keeps what it has"),
 					  ActionPipsRules::BankAfterGain(MAX_ACTIONS_BASE + MAX_BONUS_ACTIONS + 1, 1, MAX_ACTIONS_BASE, /*bMayPassMax=*/true),
 					  MAX_ACTIONS_BASE + MAX_BONUS_ACTIONS + 1);
 		});
 
-		It("keeps an action cost within 1..3 and allows three skills a turn (Q-170j, Crown)", [this]()
+		It("keeps an action cost within 1..3 and allows two skills a turn (Q-170j; B-645: two)", [this]()
 		{
 			TestEqual(TEXT("A large skill costs 3"), ActionPipsRules::ClampActionCost(ACTION_COST_MAX + 2), ACTION_COST_MAX);
 			TestEqual(TEXT("At least 1"), ActionPipsRules::ClampActionCost(0), ACTION_COST_MIN);
 			TestEqual(TEXT("A medium skill stays 2"), ActionPipsRules::ClampActionCost(ACTION_COST_MIN + 1), ACTION_COST_MIN + 1);
-			TestTrue(TEXT("Two used: one more"), ActionPipsRules::HasSkillsLeftThisTurn(SKILLS_PER_TURN_MAX - 1));
-			TestFalse(TEXT("Three used: the turn ends"), ActionPipsRules::HasSkillsLeftThisTurn(SKILLS_PER_TURN_MAX));
+			TestTrue(TEXT("One used: one more"), ActionPipsRules::HasSkillsLeftThisTurn(SKILLS_PER_TURN_MAX - 1));
+			TestFalse(TEXT("Two used: no more skills"), ActionPipsRules::HasSkillsLeftThisTurn(SKILLS_PER_TURN_MAX));
 		});
 
-		It("starts a fight with 1 action, whatever the regain (D-274)", [this]()
+		It("starts a fight with a full bank, Max (B-645, D-282; replaces D-274's 1)", [this]()
 		{
-			TestEqual(TEXT("One action"), ACTIONS_AT_FIGHT_START, 1);
-			TestEqual(TEXT("Max 2"), ActionPipsRules::ActionsAtFightStart(MAX_ACTIONS_BASE), ACTIONS_AT_FIGHT_START);
-			TestEqual(TEXT("Max 5"), ActionPipsRules::ActionsAtFightStart(MAX_ACTIONS_CAP), ACTIONS_AT_FIGHT_START);
-			TestEqual(TEXT("Never past Max (a Max of 0)"), ActionPipsRules::ActionsAtFightStart(0), 0);
+			TestEqual(TEXT("Max 2"), ActionPipsRules::ActionsAtFightStart(MAX_ACTIONS_LOW), MAX_ACTIONS_LOW);
+			TestEqual(TEXT("Max 4"), ActionPipsRules::ActionsAtFightStart(MAX_ACTIONS_MEDIUM), MAX_ACTIONS_MEDIUM);
+			TestEqual(TEXT("Max 6"), ActionPipsRules::ActionsAtFightStart(MAX_ACTIONS_HIGH), MAX_ACTIONS_HIGH);
+			TestEqual(TEXT("A Max of 0"), ActionPipsRules::ActionsAtFightStart(0), 0);
 		});
 	});
 
@@ -188,39 +243,39 @@ void FActionPipsSpec::Define()
 			TestTrue(TEXT("CurrentActions replicates"), Property && Property->HasAnyPropertyFlags(CPF_Net));
 		});
 
-		It("has Max 2 with no action points, and Max 3 (+75/100) at 175", [this]()
+		It("has Max 2 with no Reflex, 4 with a light Reflex build and 6 with a focused one; action points add nothing (B-645)", [this]()
 		{
 			if (!Char) return;
-			TestEqual(TEXT("Points"), Char->GetActionPoints(), 0);
-			TestEqual(TEXT("Max"), Char->GetMaxActions(), MAX_ACTIONS_BASE);
+			TestEqual(TEXT("No Reflex"), Char->GetMaxActions(), MAX_ACTIONS_LOW);
 			Char->DebugActionPoints = ACTION_PIPS_ONE_AND_THREE_QUARTERS;
-			TestEqual(TEXT("Max"), Char->GetMaxActions(), MAX_ACTIONS_BASE + 1);
-			TestEqual(TEXT("Progress"), Char->GetActionPointProgress(), ACTION_PIPS_THREE_QUARTERS);
+			TestEqual(TEXT("Action points no longer raise Max"), Char->GetMaxActions(), MAX_ACTIONS_LOW);
+			Data->Reflex = ACTION_PIPS_LIGHT_REFLEX;
+			TestEqual(TEXT("Light Reflex"), Char->GetMaxActions(), MAX_ACTIONS_MEDIUM);
+			Data->Reflex = ACTION_PIPS_FOCUSED_REFLEX;
+			TestEqual(TEXT("Focused Reflex"), Char->GetMaxActions(), MAX_ACTIONS_HIGH);
 		});
 
-		It("regains 1 with no Reflex, 2 with a light Reflex build and 3 with a focused one (B-170i)", [this]()
+		It("regains 1 whatever the Reflex (B-645, D-282)", [this]()
 		{
 			if (!Char) return;
-			TestEqual(TEXT("No Reflex"), Char->GetActionRegain(), ACTIONS_REGAIN_BASE);
-
-			Data->Reflex = ACTION_PIPS_LIGHT_REFLEX;
-			TestEqual(TEXT("Light Reflex"), Char->GetActionRegain(), ACTIONS_REGAIN_BASE + 1);
-
-			Data->Reflex = ACTION_PIPS_FOCUSED_REFLEX;
-			TestEqual(TEXT("Focused Reflex"), Char->GetActionRegain(), ACTIONS_REGAIN_BASE + 2);
+			for (const int32 Points : {0, ACTION_PIPS_LIGHT_REFLEX, ACTION_PIPS_FOCUSED_REFLEX})
+			{
+				Data->Reflex = Points;
+				TestEqual(FString::Printf(TEXT("%d Reflex"), Points), Char->GetActionRegain(), ACTIONS_REGAIN_PER_TURN);
+			}
 		});
 
-		It("gives the same regain for the same Reflex points at any Body level (levelling Body cancels out)", [this]()
+		It("gives the same Max for the same Reflex points at any Body level (levelling Body cancels out)", [this]()
 		{
 			if (!Char) return;
 			for (const int32 Points : {ACTION_PIPS_LIGHT_REFLEX - 2, ACTION_PIPS_LIGHT_REFLEX, ACTION_PIPS_FOCUSED_REFLEX})
 			{
 				Data->Reflex = Points;
 				Char->LiveWorldBody = 0;
-				const int32 AtBodyZero = Char->GetActionRegain();
+				const int32 AtBodyZero = Char->GetMaxActions();
 				Char->LiveWorldBody = ACTION_PIPS_HIGH_BODY_LEVEL;
 				TestTrue(TEXT("The step grows with Body"), Char->GetRegainReflexStep() > REGAIN_STEP);
-				TestEqual(FString::Printf(TEXT("%d points"), Points), Char->GetActionRegain(), AtBodyZero);
+				TestEqual(FString::Printf(TEXT("%d points"), Points), Char->GetMaxActions(), AtBodyZero);
 			}
 		});
 
@@ -235,43 +290,41 @@ void FActionPipsSpec::Define()
 			if (!TestNotNull(TEXT("Geared combatant"), GearedChar) || !TestNotNull(TEXT("Skill effect manager"), SEM)) return;
 			GearedData->Reflex = ACTION_PIPS_REFLEX_UNDER_STEP;
 			const float StepBefore = GearedChar->GetRegainReflexStep();
-			TestEqual(TEXT("Under one step alone"), GearedChar->GetActionRegain(), ACTIONS_REGAIN_BASE);
+			TestEqual(TEXT("Under one step alone"), GearedChar->GetMaxActions(), MAX_ACTIONS_LOW);
 
 			SEM->ApplyEffect(Geared,
 							 FActiveSkillEffect::CreateBuff(TEXT("Regain Body buff"), ACTION_PIPS_BODY_BUFF_ID, ESkillEffectType::BodyBuff,
 															ACTION_PIPS_BODY_BUFF_PERCENT, ACTION_PIPS_BODY_BUFF_TURNS),
 							 Geared);
 			TestEqual(TEXT("The step is unchanged"), GearedChar->GetRegainReflexStep(), StepBefore);
-			TestEqual(TEXT("The Body buff lifts it past one step"), GearedChar->GetActionRegain(), ACTIONS_REGAIN_BASE + 1);
+			TestEqual(TEXT("The Body buff lifts it past one step"), GearedChar->GetMaxActions(), MAX_ACTIONS_MEDIUM);
 		});
 
-		It("starts a fight with 1 action even with a big regain (D-274), and regains up to Max only", [this]()
+		It("starts a fight with a full bank (B-645, D-282), regains 1 a turn, and up to Max only", [this]()
 		{
 			if (!Char) return;
 			Data->Reflex = ACTION_PIPS_HUGE_REFLEX;
 			Char->ResetActionsForFight();
-			TestEqual(TEXT("One action at fight start, not the regain"), Char->CurrentActions, ACTIONS_AT_FIGHT_START);
+			TestEqual(TEXT("Full Max 6 at fight start"), Char->CurrentActions, MAX_ACTIONS_HIGH);
+			TestTrue(TEXT("Spent all"), Char->SpendActions(MAX_ACTIONS_HIGH));
 			Char->RegainActions();
-			TestEqual(TEXT("The second turn's regain fills to Max 2"), Char->CurrentActions, MAX_ACTIONS_BASE);
+			TestEqual(TEXT("The next turn regains 1"), Char->CurrentActions, ACTIONS_REGAIN_PER_TURN);
 
-			TestTrue(TEXT("Spent 2"), Char->SpendActions(MAX_ACTIONS_BASE));
 			Data->Reflex = 0;
 			Char->RegainActions();
-			TestEqual(TEXT("Regain 1"), Char->CurrentActions, ACTIONS_REGAIN_BASE);
 			Char->RegainActions();
-			Char->RegainActions();
-			TestEqual(TEXT("Never past Max"), Char->CurrentActions, MAX_ACTIONS_BASE);
+			TestEqual(TEXT("Never past Max 2"), Char->CurrentActions, MAX_ACTIONS_LOW);
 		});
 
 		It("spends only what is banked, and loses never below 0", [this]()
 		{
 			if (!Char) return;
 			Char->ResetActionsForFight();
-			TestEqual(TEXT("Fight start"), Char->CurrentActions, ACTIONS_AT_FIGHT_START);
-			TestFalse(TEXT("A cost above the bank is refused"), Char->SpendActions(ACTIONS_AT_FIGHT_START + 1));
-			TestEqual(TEXT("Nothing spent"), Char->CurrentActions, ACTIONS_AT_FIGHT_START);
+			TestEqual(TEXT("Fight start: full Max"), Char->CurrentActions, MAX_ACTIONS_LOW);
+			TestFalse(TEXT("A cost above the bank is refused"), Char->SpendActions(MAX_ACTIONS_LOW + 1));
+			TestEqual(TEXT("Nothing spent"), Char->CurrentActions, MAX_ACTIONS_LOW);
 			TestFalse(TEXT("A cost of 0 is refused"), Char->SpendActions(0));
-			Char->LoseActions(ACTIONS_AT_FIGHT_START + 1);
+			Char->LoseActions(MAX_ACTIONS_LOW + 1);
 			TestEqual(TEXT("Never below 0"), Char->CurrentActions, 0);
 		});
 
@@ -300,14 +353,14 @@ void FActionPipsSpec::Define()
 			Char->OnActionsChanged.AddDynamic(Recorder, &UActionsChangedRecorder::Record);
 
 			Char->ResetActionsForFight();
-			Char->SpendActions(ACTIONS_AT_FIGHT_START);
+			Char->SpendActions(MAX_ACTIONS_LOW);
 			Char->LoseActions(1); // already 0: no change
 			Char->SpendActions(1); // refused: no change
 
 			if (TestEqual(TEXT("Two broadcasts"), Recorder->Broadcasts.Num(), 2))
 			{
-				TestEqual(TEXT("Fight start: current"), Recorder->Broadcasts[0].Key, ACTIONS_AT_FIGHT_START);
-				TestEqual(TEXT("Fight start: max"), Recorder->Broadcasts[0].Value, MAX_ACTIONS_BASE);
+				TestEqual(TEXT("Fight start: current, a full bank"), Recorder->Broadcasts[0].Key, MAX_ACTIONS_LOW);
+				TestEqual(TEXT("Fight start: max"), Recorder->Broadcasts[0].Value, MAX_ACTIONS_LOW);
 				TestEqual(TEXT("Spent: current"), Recorder->Broadcasts[1].Key, 0);
 			}
 			Char->OnActionsChanged.RemoveAll(Recorder);

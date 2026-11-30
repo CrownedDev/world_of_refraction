@@ -51,7 +51,7 @@ BEGIN_DEFINE_SPEC(FActionEffectsSpec, "WoR.Combat.ActionEffects",
 	AActor *Foe = nullptr;
 	UCharacterDataComponent *Char = nullptr;
 
-	/** Hero and Foe; Hero starts with the fight-start bank (1, D-274). */
+	/** Hero and Foe; Hero starts the fight with a full bank (Max 2, B-645 / D-282) and spends one, so 1 is banked. */
 	bool SpawnPair()
 	{
 		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
@@ -62,7 +62,12 @@ BEGIN_DEFINE_SPEC(FActionEffectsSpec, "WoR.Combat.ActionEffects",
 			return false;
 		}
 		Char->ResetActionsForFight();
-		return TestEqual(TEXT("Fight start = 1 action"), Char->CurrentActions, ActionPipsConstants::ACTIONS_AT_FIGHT_START);
+		if (!TestEqual(TEXT("Fight start = a full bank"), Char->CurrentActions, ActionPipsConstants::MAX_ACTIONS_LOW))
+		{
+			return false;
+		}
+		Char->SpendActions(ActionPipsConstants::MAX_ACTIONS_LOW - ActionPipsConstants::ACTIONS_REGAIN_PER_TURN);
+		return TestEqual(TEXT("1 action banked"), Char->CurrentActions, ActionPipsConstants::ACTIONS_REGAIN_PER_TURN);
 	}
 
 	EEffectApplicationResult Apply(ESkillEffectType Type, int32 Value, int32 Duration)
@@ -243,7 +248,7 @@ void FActionEffectsSpec::Define()
 				Fight->ForceEndCombat();
 				return nullptr;
 			}
-			TestEqual(TEXT("Hero banked its action"), Char->CurrentActions, ACTIONS_REGAIN_BASE);
+			TestEqual(TEXT("Hero banked its full bank (B-645)"), Char->CurrentActions, MAX_ACTIONS_LOW);
 			Prepare();
 			Fight->SubmitActionAsync(EndTurn);
 			TestWorld->Tick(ACTION_EFFECTS_SETTLE_FRAMES);
@@ -290,7 +295,7 @@ void FActionEffectsSpec::Define()
 				Fight->SubmitActionAsync(Action);
 				TestWorld->Tick(ACTION_EFFECTS_SETTLE_FRAMES);
 
-				TestEqual(TEXT("1 - cost 1 + Gain 2"), Char->CurrentActions, ACTIONS_REGAIN_BASE - ACTION_COST_DEFAULT + ACTION_EFFECTS_TWO);
+				TestEqual(TEXT("Full 2 - cost 1 + Gain 2"), Char->CurrentActions, MAX_ACTIONS_LOW - ACTION_COST_DEFAULT + ACTION_EFFECTS_TWO);
 				TestEqual(TEXT("Max Actions Up 1"), Char->GetMaxActions(), MAX_ACTIONS_BASE + ACTION_EFFECTS_ONE);
 				if (TestEqual(TEXT("Foe's loss waits"), FoeData->GetWaitingActionChanges().Num(), 1))
 				{
@@ -307,7 +312,7 @@ void FActionEffectsSpec::Define()
 		{
 			ACombatOrchestrator *Fight = RunToHeroSecondTurn([this]() { Char->AddWaitingActionChange(-MAX_ACTIONS_BASE, ACTION_EFFECTS_NEXT_TURN, false); });
 			if (!Fight) return;
-			TestEqual(TEXT("Regain 1 -> 2, then -2 -> 0"), Char->CurrentActions, 0);
+			TestEqual(TEXT("At Max 2 (no regain), then -2 -> 0"), Char->CurrentActions, 0);
 			TestTrue(TEXT("No prompt for Hero: Foe's turn again"), Fight->GetCurrentActor() == Foe);
 			Fight->ForceEndCombat();
 		});
@@ -320,7 +325,7 @@ void FActionEffectsSpec::Define()
 				Char->AddWaitingActionChange(ACTION_EFFECTS_ONE, ACTION_EFFECTS_NEXT_TURN, true);
 			});
 			if (!Fight) return;
-			TestEqual(TEXT("Regain 2, +1, -2 -> 1"), Char->CurrentActions, ACTION_EFFECTS_ONE);
+			TestEqual(TEXT("At Max 2, +1, -2 -> 1"), Char->CurrentActions, ACTION_EFFECTS_ONE);
 			TestTrue(TEXT("Hero plays with 1 action"), Fight->GetCurrentActor() == Hero);
 			Fight->ForceEndCombat();
 		});
