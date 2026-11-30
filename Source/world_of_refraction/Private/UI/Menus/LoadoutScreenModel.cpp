@@ -1,5 +1,6 @@
 // LoadoutScreenModel.cpp
 
+#include "Algo/AllOf.h"
 #include "UI/Menus/LoadoutScreenModel.h"
 
 #include "Character/CharacterData.h"
@@ -1077,9 +1078,39 @@ FText WoRLoadoutScreen::RestoreSocket(UWorld *World, const FLoadoutScreenMember 
 	return Inventory && Inventory->RestoreCrystal(Row.GearID) ? FText::GetEmpty() : LOCTEXT("RefuseRestore", "Couldn't restore that.");
 }
 
+namespace LoadoutTitleStyle
+{
+	const TCHAR *const RawDefaultPrefix = TEXT("Loadout");
+	const TCHAR *const GenericDefaultName = TEXT("Default");
+	constexpr int32 SingleLoadoutCount = 1;
+
+	/** An empty name, the engine's raw "Loadout0" / "Loadout12", or the data's own "Default" are placeholders, not names. */
+	bool IsPlaceholderName(const FString &Name)
+	{
+		if (Name.IsEmpty() || Name.Equals(GenericDefaultName, ESearchCase::IgnoreCase))
+		{
+			return true;
+		}
+		if (!Name.StartsWith(RawDefaultPrefix, ESearchCase::CaseSensitive))
+		{
+			return false;
+		}
+		const FString Digits = Name.Mid(FCString::Strlen(RawDefaultPrefix));
+		return !Digits.IsEmpty() && Algo::AllOf(Digits, [](TCHAR Char) { return FChar::IsDigit(Char); });
+	}
+}
+
 FText WoRLoadoutScreen::FormatLoadoutTitle(const FString &LoadoutName, int32 Index, int32 Count)
 {
-	return FText::Format(LOCTEXT("LoadoutTitle", "{0} ({1} of {2})"), FText::FromString(LoadoutName), FText::AsNumber(Index), FText::AsNumber(Count));
+	// Q-574a: a placeholder name reads "Loadout N"; one loadout alone carries no place ("1 of 1").
+	const FText Name = LoadoutTitleStyle::IsPlaceholderName(LoadoutName)
+						   ? FText::Format(LOCTEXT("LoadoutPlaceholderName", "Loadout {0}"), FText::AsNumber(Index))
+						   : FText::FromString(LoadoutName);
+	if (Count <= LoadoutTitleStyle::SingleLoadoutCount)
+	{
+		return Name;
+	}
+	return FText::Format(LOCTEXT("LoadoutTitle", "{0} ({1} of {2})"), Name, FText::AsNumber(Index), FText::AsNumber(Count));
 }
 
 FString WoRLoadoutScreen::GetLoadoutScreenString(UWorld *World)

@@ -226,6 +226,16 @@ void FLoadoutScreenSpec::Define()
 		TestTrue(TEXT("place"), Title.Contains(TEXT("2")) && Title.Contains(TEXT("5")));
 	});
 
+	It("titles a placeholder name and a lone loadout plainly (B-574a)", [this]()
+	{
+		TestEqual(TEXT("raw default"), WoRLoadoutScreen::FormatLoadoutTitle(TEXT("Loadout0"), 2, 3).ToString(), FString(TEXT("Loadout 2 (2 of 3)")));
+		TestEqual(TEXT("empty"), WoRLoadoutScreen::FormatLoadoutTitle(FString(), 1, 2).ToString(), FString(TEXT("Loadout 1 (1 of 2)")));
+		TestEqual(TEXT("data default"), WoRLoadoutScreen::FormatLoadoutTitle(TEXT("Default"), 1, 1).ToString(), FString(TEXT("Loadout 1")));
+		TestEqual(TEXT("lone, named"), WoRLoadoutScreen::FormatLoadoutTitle(TEXT("Bruiser"), 1, 1).ToString(), FString(TEXT("Bruiser")));
+		TestEqual(TEXT("a name that only starts with Loadout"), WoRLoadoutScreen::FormatLoadoutTitle(TEXT("Loadout Tank"), 1, 2).ToString(),
+				  FString(TEXT("Loadout Tank (1 of 2)")));
+	});
+
 	It("gives each gear row its place, and each free place a row (B-440b)", [this]()
 	{
 		FCombatLoadout Generic = TwoWeapons();
