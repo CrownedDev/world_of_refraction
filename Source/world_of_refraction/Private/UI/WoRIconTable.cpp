@@ -13,6 +13,7 @@ namespace WoRIconTableBuild
 	// B-486 makes this asset; cooked by the Asset Manager's WoRIconTable rule (DefaultGame.ini, AlwaysCook).
 	const TCHAR *ICON_TABLE_ASSET_PATH = TEXT("/Game/UI/Icons/DA_UIIcon_Table.DA_UIIcon_Table");
 	/** B-661: the defend window's shield, B-486's effect_shield import. */
+	// TODO: at the first cook, confirm the shield is packaged: a default-only soft path is not saved in the table.
 	const TCHAR *DEFEND_PROMPT_ICON_PATH = TEXT("/Game/UI/Icons/T_Icon_Effect_Shield.T_Icon_Effect_Shield");
 
 	/** The table a spec put in place of the asset. */

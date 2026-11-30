@@ -204,8 +204,6 @@ void UDefensePromptWidget::HidePrompt_Implementation(const FDefenseResult &Resul
 {
 	SetPromptText(Result.bSuccess ? FText::Format(LOCTEXT("Success", "{0}!"), WoRGameNames::GetDefenseTypeName(Result.DefenseType))
 								  : DefensePromptText::Missed()); // Crown: a failure keeps "Missed"
-
-
 	ClearHideTimer();
 	if (UWorld *World = GetWorld())
 	{
@@ -245,7 +243,6 @@ bool UDefensePromptWidget::ShowShield()
 	}
 	ClearHideTimer();
 	ShieldIcon->SetBrushFromTexture(Shield);
-	ShieldIcon->SetDesiredSizeOverride(FVector2D(DefensePromptText::ShieldIconSize)); // SetBrushFromTexture took the texture's size
 	IconPlate->SetVisibility(ESlateVisibility::HitTestInvisible);
 	if (PromptText)
 	{
