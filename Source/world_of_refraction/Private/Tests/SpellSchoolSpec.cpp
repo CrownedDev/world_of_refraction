@@ -197,7 +197,8 @@ void FSpellSchoolSpec::Define()
 		if (!TestEqual(TEXT("a message and Back"), Buttons.Num(), 2)) return;
 		TestFalse(TEXT("the message can't be picked"), Buttons[0].bEnabled);
 		TestTrue(TEXT("it names the Loadout's Skills page"), Buttons[0].Description.ToString().Contains(TEXT("Skills page")));
-		TestTrue(TEXT("Back last"), Buttons[1].Category != EPieMenuCategory::School && Buttons[1].Category != EPieMenuCategory::Spell);
+		TestTrue(TEXT("the message is not a spell"), Buttons[0].Category != EPieMenuCategory::Spell);
+		TestEqual(TEXT("Back last"), Buttons[1].Category, EPieMenuCategory::Back);
 	});
 
 	It("reports the authored spells whose school disagrees with their effects (B-356b, informational)", [this]()

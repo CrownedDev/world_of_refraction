@@ -1545,7 +1545,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSchoolButtons(const
     {
         Buttons.Add(FPieMenuButtonData::MakeDisabledButton(TEXT("NoSpells"), NSLOCTEXT("CombatCommandMenu", "NoSpellsName", "No spells"),
                                                            NSLOCTEXT("CombatCommandMenu", "NoSpellsHere", "No spells in these slots. Fill them on the Loadout's Skills page, outside a fight."),
-                                                           EPieMenuCategory::Spell));
+                                                           EPieMenuCategory::None));
     }
     Buttons.Add(FPieMenuButtonData::MakeBackButton());
     return Buttons;
