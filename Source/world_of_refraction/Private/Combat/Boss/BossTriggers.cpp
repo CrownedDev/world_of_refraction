@@ -1,4 +1,3 @@
-// BossTriggers.cpp
 
 #include "Combat/Boss/BossTriggers.h"
 
@@ -15,7 +14,7 @@
 
 namespace
 {
-	/** The memory condition check covers the fight-true kinds (D-100: the check, not memories). */
+	// D-100
 	FMemoryCondition AsMemoryCondition(const FBossTriggerCondition &Condition)
 	{
 		FMemoryCondition Out;
@@ -68,8 +67,7 @@ bool BossTriggers::ApplyResults(AActor *Boss, const FBossTrigger &Trigger, FBoss
 			break;
 		case EBossTriggerResult::SkipPhase:
 		case EBossTriggerResult::AddPhase:
-			// Q-211: a skip and an added phase each happen at most once per boss per fight, however
-			// many triggers ask (two identical last stands, or skipping every phase, would break it).
+			// Q-211
 			if (!Phases)
 			{
 				UE_LOG(LogWoR, Warning, TEXT("[BossTriggers] %s: %s on %s, which has no boss phases"), *Trigger.TriggerId.ToString(),
@@ -115,20 +113,17 @@ int32 BossTriggers::ApplyTo(AActor *Boss, const UBossData &Data, const TArray<AA
 		FightStart.Party.Add(MemoryConditions::MakeMember(Member));
 	}
 	int32 Fired = 0;
-	// B-355 (D-144): the fight-start rules of the boss's one list (authored, then old triggers read
-	// across). State-change rules fire in UBossPhaseComponent; moments still wait in UFightTriggers.
-	// One per-fight state per boss (Q-211): the phase component's when it has one, so the fight-start
-	// results and the state-change results net out and a skip or an added phase happens once.
+	// D-144, Q-211
 	UBossPhaseComponent *Phases = Boss->FindComponentByClass<UBossPhaseComponent>();
 	FBossFightState StateWithoutPhases;
 	FBossFightState &State = Phases ? Phases->GetFightState() : StateWithoutPhases;
 	const FWoRBossState BossState = Phases ? Phases->MakeBossState() : FWoRBossState();
 	FWoRConditionContext Context = WoRConditions::MakeContext(FightStart, nullptr);
 	Context.Boss = Phases ? &BossState : nullptr;
-	// B-337c (Q-337b): the boss is the rules' Self (the shared Hp subject), phases or not.
+	// Q-337b
 	const UCharacterDataComponent *BossData = Boss->FindComponentByClass<UCharacterDataComponent>();
 	const FWoRFighterState BossSelf{BossData ? BossData->CurrentHP : 0, BossData ? BossData->MaxHP : 0};
-	Context.Self = BossData ? &BossSelf : nullptr; // no HP to read: an Hp rule fails rather than reading 0
+	Context.Self = BossData ? &BossSelf : nullptr;
 	for (const FBossRule &Rule : BossRules::GetRules(Data))
 	{
 		if (Rule.When == EBossRuleWhen::FightStart && BossRules::Fires(Rule, Context))
@@ -152,7 +147,6 @@ bool BossTriggers::FireMomentRule(AActor *Boss, const FBossRule &Rule, const TAr
 	{
 		return false;
 	}
-	// The same context as the fight-start rules (ApplyTo), read now: the party, the boss's phase state, the boss as Self.
 	FMemoryEvent Now;
 	for (const AActor *Member : Party)
 	{
