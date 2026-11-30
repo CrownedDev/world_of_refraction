@@ -1,14 +1,6 @@
-// BonusTurnSpec.cpp
-// B-283: Emerald's bonus turn and the Extra Action effect (ET-12, ET-13, ET-15).
-// B-341 (D-133): both now grant through the one bonus-turn rule (UTurnManager::GrantBonusTurn): the
-// bonus turn lands right after the current turn at every Emerald tier; S grants two back to back.
-// The old F..S delay table stays in its constants (OBSOLETE (B-341)) but is no longer read. The
-// delayed ScheduleBonusTurn path (OBSOLETE) still holds ET-13's counting: delays count every turn
-// taken, pinned ones included; a dead holder's pinned turn is dropped.
-// ET-14 is left out here: D-052 answered A (a real extra turn), built by B-295, whose
-// WoR.Turns.EmeraldExtraTurn pins it. Every case here passes with and without B-295.
-// B-170h2: runs on the fixed rotation (the speed timeline and its switch are deleted). Under action pips an
-// Emerald on yourself gives actions, not a bonus turn, so its two fight cases went; WoR.Combat.ActionEffects' Emerald case pins it.
+// ET-12, ET-15, D-133, ET-14, D-052
+// OBSOLETE (B-341)) but is no longer read.
+// OBSOLETE) still holds ET-13's counting: delays count every turn taken, pinned ones included; a dead holder's pinned turn is dropped.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,14 +21,12 @@ namespace
 											   EItemTier::C_Tier, EItemTier::B_Tier, EItemTier::A_Tier,
 											   EItemTier::S_Tier};
 
-	/** The retired delay table (OBSOLETE (B-341)), as literals: kept, no longer read. */
+	// OBSOLETE (B-341)), as literals: kept, no longer read.
 	const int32 BONUS_TURN_TEST_RULE_DELAYS[] = {6, 5, 4, 3, 2, 1, 0};
-	/** ET-12 since B-341: S grants two bonus turns, every other tier one. */
+	// ET-12
 	constexpr int32 BONUS_TURN_TEST_RULE_S_COUNT = 2;
 	constexpr int32 BONUS_TURN_TEST_RULE_COUNT = 1;
 
-	/** Turns recorded after the Extra Action lands; equal speed alternates, so the holder gets 1 of 3
-	 *  without it and 2 of 3 with it. */
 	constexpr int32 BONUS_TURN_TEST_EXTRA_WINDOW = 3;
 	constexpr int32 BONUS_TURN_TEST_EXTRA_HOLDER_TURNS = 2;
 
@@ -51,11 +41,9 @@ BEGIN_DEFINE_SPEC(FBonusTurnSpec, "WoR.Turns.BonusTurn",
 	UTurnManager *TurnManager = nullptr;
 	UItemExecutor *Items = nullptr;
 	USkillEffectManager *Effects = nullptr;
-	/** Equal speed: the local Hero takes turn 1, then they alternate. */
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** The actor and kind of each of the next NumTurns turns. */
 	TArray<FPreviewTurnEntry> RecordNextTurns(int32 NumTurns)
 	{
 		TArray<FPreviewTurnEntry> Turns;
@@ -159,7 +147,6 @@ void FBonusTurnSpec::Define()
 		{
 			return;
 		}
-		// Duration 0: an instant effect, applied once on landing.
 		Effects->ApplyEffect(Hero, FActiveSkillEffect::CreateBuff(TEXT("Test extra action"), 0, ESkillEffectType::ExtraAction, 0.0f, 0),
 							 Hero);
 		const TArray<FPreviewTurnEntry> Turns = RecordNextTurns(BONUS_TURN_TEST_EXTRA_WINDOW);
@@ -173,4 +160,4 @@ void FBonusTurnSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

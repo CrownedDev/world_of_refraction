@@ -1,6 +1,4 @@
-// BossFramingSpec.cpp
-// B-405 (study R13, R14; Q-405): the camera height a boss gets in the turn view, and the kill shot chosen by
-// EEncounterRank. Pure rules: no world.
+// Q-405
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,7 +8,6 @@
 
 namespace
 {
-	/** Viewer's character at the origin, enemies 1000 cm ahead on +X, everyone on one floor. */
 	FCombatCameraFrame BossFramingTestFrame()
 	{
 		FCombatCameraFrame Frame;
@@ -21,7 +18,6 @@ namespace
 		return Frame;
 	}
 
-	/** The turn view for Style against an enemy of Rank, as the director builds it. */
 	FTransform BossFramingTurnView(ETurnViewStyle Style, EEncounterRank Rank)
 	{
 		const FCombatCameraFrame Frame = BossFramingTestFrame();
@@ -119,4 +115,4 @@ void FBossFramingSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

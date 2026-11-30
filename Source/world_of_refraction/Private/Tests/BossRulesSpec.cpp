@@ -1,7 +1,4 @@
-// BossRulesSpec.cpp
-// B-355 (D-144): a boss's one rule list (when -> condition -> result, "next phase" a result). One
-// authored list drives both a phase change (a state-change rule on the boss's HP) and a trigger (a
-// fight-start rule on who is in the party); old phases and triggers read across as rules.
+// D-144
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,7 +28,6 @@ BEGIN_DEFINE_SPEC(FBossRulesSpec, "WoR.Boss.Rules",
 	AActor *BossActor = nullptr;
 	UCharacterDataComponent *BossHP = nullptr;
 
-	/** A phase that only says what changes (when is the rules' job). */
 	static FBossPhase ChangesOnly()
 	{
 		FBossPhase Phase;
@@ -172,4 +168,4 @@ void FBossRulesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
