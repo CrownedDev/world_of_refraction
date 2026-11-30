@@ -1,4 +1,3 @@
-// HubTrainingDummy.cpp
 
 #include "Hub/HubTrainingDummy.h"
 

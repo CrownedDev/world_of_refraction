@@ -1,8 +1,4 @@
-// HubInteract.h
-// B-158 (D-076): the hub / trial "E" interaction, shared by AWoRHubController (the one hub
-// controller) and the retired AExplorationPlayerController: gather the in-range interactables
-// (trial door, merchant, recruit, map feature), nearest first, and interact with the first.
-// World of Refraction - Hub
+// D-076
 
 #pragma once
 

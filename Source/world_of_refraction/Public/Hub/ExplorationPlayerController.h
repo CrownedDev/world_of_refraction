@@ -1,20 +1,4 @@
-// ExplorationPlayerController.h
-// OBSOLETE (B-158, D-076 = A): one hub controller. AWoRHubController (BP_HubPlayerController's
-// parent) owns interact and EnsureLocalParty now; nothing derives from this class. It stays until
-// Crown's PIE pass proves the hub controller path, then it is deleted (docs/PIE/Sweep.md).
-//
-// Original intent: native player controller for the out-of-combat levels (hub + trial). Replaces
-// the BP_HubPlayerController interact graph:
-//   - IA_Interact -> the nearest in-range interactable (trial door, merchant,
-//     party recruitable) -> Interact().
-//   - OnPossess -> UPartySessionSubsystem::EnsureLocalParty at a defined point
-//     (creates the solo Trial Party on first possession, rebinds the leader
-//     after every level change).
-//
-// Cut-over: reparent BP_HubPlayerController (and the trial PC) to this class and
-// delete its IA_Interact / EnsureLocalParty nodes — otherwise E fires twice.
-// Movement / camera input stays wherever it lives today.
-// World of Refraction - Hub
+// OBSOLETE (B-158, D-076 = A): one hub controller.
 
 #pragma once
 

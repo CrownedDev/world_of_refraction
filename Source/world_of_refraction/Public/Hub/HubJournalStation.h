@@ -1,6 +1,4 @@
-// HubJournalStation.h
-// B-194 (HubAndStory §4, Q-194): the hub spot (Press E) that opens the placeholder memory journal:
-// memories and lore to reread, V's next line, unlocked conversations. Placed in the hub map.
+// Q-194
 
 #pragma once
 
