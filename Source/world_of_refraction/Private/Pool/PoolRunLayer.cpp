@@ -1,7 +1,4 @@
-// PoolRunLayer.cpp
-// B-314 (D-111, D-097, Q-314): the run layer over the gear store. UPoolSubsystem's run-layer half, kept out of
-// PoolSubsystem.cpp. A home piece taken on the run keeps its home attachment (and wear) in its run mark and gets it back
-// at run end; gear found or bought in the run is run-only: dropped at run end with its tier remembered by definition.
+// D-111, D-097, Q-314
 
 #include "Pool/PoolSubsystem.h"
 

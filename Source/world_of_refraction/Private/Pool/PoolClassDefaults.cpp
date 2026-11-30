@@ -1,6 +1,4 @@
-// PoolClassDefaults.cpp
-// D-221 stage 1c (B-511): the class default kit's pieces in the store, minted once per character. UPoolSubsystem's
-// kit half, kept out of PoolSubsystem.cpp.
+// D-221
 
 #include "Pool/PoolSubsystem.h"
 

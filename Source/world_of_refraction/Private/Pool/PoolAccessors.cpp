@@ -1,6 +1,3 @@
-// PoolAccessors.cpp
-// Bodies for the accessor/translator layer. The asset-dereffing accessors include the data-asset
-// headers here (kept out of the public header). All assets are always-loaded → derefs are cheap.
 
 #include "Pool/PoolAccessors.h"
 

@@ -1,7 +1,4 @@
-// PoolSkills.cpp
-// B-316b (D-111, Q-316, Q-316b): each character's learned skills in the store, UPoolSubsystem's skills half, kept out
-// of PoolSubsystem.cpp. A member banks its asset's skills on its first draw and loads them after; a give moves one
-// instance between two characters.
+// D-111, Q-316, Q-316b
 
 #include "Pool/PoolSubsystem.h"
 
