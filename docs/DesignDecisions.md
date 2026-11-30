@@ -1396,6 +1396,19 @@ The queue of questions only Crown can answer.
 **Reference:** Destiny 2's Loadouts (2023) put a saved set of gear, mods and subclass on a character in one press and were widely praised for cutting setup time; Path of Exile's and Baldur's Gate 3's build swaps work the same way (a named set put on whole, the rest kept in storage).
 **Changed by B-642 (Crown, 2026-11-29: "its not an accurate test if we are bypassing things"):** the set no longer builds Garrick. Every piece is given loose with empty sockets (an owned copy is used again only when both its sockets are empty; a socketed one goes to the home chest with its crystal, nothing destroyed), the crystals and stone of point (4) go in the pouch, a Generic's worn gear comes off (the first entry never empties, D-116, so it takes the class kit's own weapon), and no skill slot is filled. Crown builds point (4) on the Loadout screens. Point (3)'s stop now happens when the worn gear can't come off.
 
+### Q-645 — The Reflex bands, and the details D-282 left open
+**Status:** ANSWERED (approved by the reference-backed default, Code Writer 2026-11-30; Crown may change) · **Raised:** 2026-11-30 (B-645, from D-282) · **Blocks:** nothing
+**Question:** D-282 sets Max 2 / 4 / 6 by Reflex band but names no thresholds, and leaves a few details open.
+**Answer (defaults, built):**
+1. **The bands use the existing Reflex scale** (Q-170i: the Reflex value ÷ the step, 15 × natural Body): **below 1 step Max 2, from 1 step Max 4, from 2 steps Max 6** (`REFLEX_STEPS_FOR_MEDIUM` 1, `REFLEX_STEPS_FOR_HIGH` 2). These are the old regain's breakpoints, so a build that regained 2 now has Max 4 and one that regained 3 has Max 6. Max Actions ± effects still move Max for their turns (never below 1); the cap is 6.
+2. **The stone's and Second Wind's gains may pass Max** as bonus actions, lost at turn end, like Gain Action (ET-15).
+3. **The stone's count** runs on its holder's own turns from the fight's start (1/3, 2/3, then 3/3 gains and it starts again); it shows on the Act tab only while the stone is in the weapon in hand, and starts again when the stone leaves the hand (a weapon switch or a swap). In an adapter's stone socket it does nothing.
+4. **Second Wind** is aimed at yourself, ends with the fight, and its +1 lands at turn start with the stone's.
+5. **Position is the row move** (cost 1, once a turn); a move that leaves nothing else to do ends the turn.
+6. **The AI** spends a full bank rather than banking at Max (`DecideSpendOrBank` rule 5), and ends its turn when nothing it can do fits the limits.
+7. **Gear EP on a perfect defence** is authored as Restore EP % with Magnitude as a share (0.1 = 10% of max EP), paid at once when the defence resolves.
+**Reference:** Divinity: Original Sin (2014) set each character's Max, start and recovery Action Points from an attribute in steps, and Original Sin 2 kept a Max of 6 with leftovers carried over, a well-liked economy (https://divinity.fandom.com/wiki/Action_Points). Expedition 33 gives AP for a perfect dodge or parry, widely praised. The deckbuilder has no Max-actions rule.
+
 ### Q-642 — A piece that comes with a fixed attachment
 **Status:** ANSWERED for later (approved by the reference-backed default, the brain 2026-11-29; Crown may change; not built) · **Raised:** 2026-11-29 (B-642) · **Blocks:** nothing
 **Question:** If a piece ever comes with a preset attachment the player can't change (a prebuilt's fixed crystal, D-231), how does the Loadout show it?
@@ -1653,6 +1666,19 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (defaults):** (1) **A hit teaches its own type:** hitting an enemy with an element or a physical type shows that line's weakness or resistance; the rest stay "?". (2) **Kept for that enemy type until the run ends,** as Kit Sight's reads are (Q-572 point 4). (3) **Never hidden:** an enemy's bars and Effects, and everything about your own party. (4) **Keys:** V / R3 opens and closes Intel in a fight (`UIScreens.md`'s Details, `IA_UI_Details`); a click on a card opens it on that character's tab; Q / E and LB / RB move along the tabs while it is open, as in every tabbed menu.
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
+
+### D-282 — Actions: Max from Reflex, +1 regain, action categories, the Action Stone
+**Status:** DECIDED (Crown, 2026-11-29; thresholds and details by the reference-backed default, Q-645) · **Raised:** 2026-11-29 (Crown, brain session) · **Blocks:** nothing (built in B-645)
+**Answer (Crown):** changes D-254 (Max from action points), Q-170i (regain from Reflex), Q-170j (3 skills a turn; Defend ends the turn) and D-274 (fight start 1):
+- **Max Actions from Reflex only,** in three bands: low 2, medium 4, high 6 (thresholds: Q-645). Gear action points no longer raise Max (`MaxActionsForPoints` OBSOLETE).
+- **Regain +1 per own turn,** plus effects: Gain Action at turn start (ET-15; it can live on gear as an always-on effect), the Action Stone. Leftovers carry over up to Max (ET-18). The old Reflex regain is OBSOLETE.
+- **The Action Stone,** in a stone socket (only the weapon in hand counts; one per weapon): N actions every M own turns: F 1/4, E 1/3, D 1/2, C 2/3, B 1/1, A 2/2, S 2/1; the Act tab shows the count ("Action Stone 1/3"). **Used in a fight: Second Wind** (Utility; cost 1, S 2; the stone is used up): +1 action at the start of each of your next turns for F 2, E 3, D 4, C 5, B 6, A 7, S 8 turns; a second use restarts the timer and doesn't stack.
+- **A fight starts with a full Max** (replaces D-274's 1).
+- **Categories:** **Skill** (Attack, Ability, Spell, arming a Ritual; cost 1–3; 2 a turn). **Utility** (items 1, S-tier items 2, Position 1 once a turn, Flee only at a full Max and it uses all; 2 a turn). **Defend** (cost 1, once a turn; it ends the turn only at 0 actions). **Free** (switch, End Turn, the infusion pick). A greyed row says why.
+- **Perfect-defence EP:** effects "on Perfect Guard / Perfect Dodge / Flawless Parry: gain EP (% of max)", paid when the defence window ends, carried by gear, stones or buffs; no base amount on everyone. Broken Darkness ED-40 stays as it is.
+- **The Act tab:** pips have / max, "Skills n/2" and "Utility n/2".
+
+---
 
 ### D-280 — The one-S-tier cap counts only crystals used as items
 **Status:** DECIDED (Crown, 2026-11-29) · **Raised:** 2026-11-29 (Crown's PIE: an entry with only Gale Force S said "Too many S-tier crystals equipped: 2 (max 1)"; the Arming Sword with Garnet S and Damage Stone S was refused at 3) · **Blocks:** nothing (built in B-640c)
