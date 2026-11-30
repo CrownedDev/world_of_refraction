@@ -54,51 +54,44 @@ namespace FieldAttackLog
 
 namespace FieldPulse
 {
-	/** The burst's user parameters (the editor step names them the same in the Niagara system). */
 	const FName COLOUR_PARAMETER(TEXT("PulseColor"));
 	const FName END_PARAMETER(TEXT("PulseEnd"));
-	/** The pulse leaves the right hand; a mesh without the bone throws it from the body's centre. */
 	const FName HAND_BONE(TEXT("hand_r"));
 	constexpr float PLACEHOLDER_SECONDS = 0.4f;
 	constexpr float PLACEHOLDER_THICKNESS = 6.0f;
 	constexpr int32 PLACEHOLDER_SEGMENTS = 12;
-	constexpr uint8 PLACEHOLDER_DEPTH_PRIORITY = 0; // the world's own depth: hidden behind walls
+	constexpr uint8 PLACEHOLDER_DEPTH_PRIORITY = 0;
 }
 
 namespace
 {
-	/** CL-24: a socket's element as the strike reads it (as UActionExecutor::ResolveInfusionSource): None when empty or
-	 *  broken. An evolution in the socket gives its own element. */
+	// CL-24
 	ESpellElement LiveSocketElement(const FRuntimeAttachedItem &Socket)
 	{
 		return !Socket.IsEmpty() && !Socket.IsBroken() ? Socket.GetElement() : ESpellElement::None;
 	}
 
-	/** B-503m4 (D-217): one loadout entry, a slice of the wheel, before its element options are made. */
+	// D-217
 	struct FFieldSlice
 	{
 		FText Name;
 		ESpellElement Element = ESpellElement::None;
 		EFieldAttackKind Kind = EFieldAttackKind::Ring;
-		/** Q-503l: Reality cycles on the innate element or an evolution; an adapter or a weapon crystal cannot. */
+		// Q-503l
 		bool bRealityCycles = false;
-		/** A weapon slice: the weapon it swings (a weapon user); a pulse class throws its crystal. */
 		const FWeaponLoadoutEntry *Weapon = nullptr;
-		/** B-514 (D-222): the quick strip's tile: the piece's icon, a pair's off hand beside it. */
+		// D-222
 		UTexture2D *Icon = nullptr;
 		UTexture2D *OffHandIcon = nullptr;
 		FText Type;
-		/** B-516b (D-223): the piece's tier (a pair: its main hand's), for telling two same-named pieces apart. */
+		// D-223
 		EItemTier Tier = EItemTier::F_Tier;
-		/** B-503s (D-218): a weapon user throws the pulse from this slice too: the innate, an evolution, any adapter
-		 *  (B-530: a ring as well; only a weapon's own slice swings). */
+		// D-218
 		bool bPulse = false;
-		/** B-530 (D-229): an adapter; its tile is the socket frame with its crystal. */
+		// D-229
 		bool bAdapter = false;
 	};
 
-	/** A weapon's swing, from its loadout entry: the entry's own attack override first (as
-	 *  ULoadoutComponent::GetCurrentAttack), else the weapon's attack. Unarmed: a plain swing with no name. */
 	FFieldAttackEntry MakeSwing(const FWeaponLoadoutEntry *Slot)
 	{
 		FFieldAttackEntry Swing;
@@ -109,7 +102,7 @@ namespace
 		}
 		const USkillDataBase *Attack = Slot->OverrideAttack ? Slot->OverrideAttack : Weapon->WeaponAttack;
 		const UAbilityData *Ability = Cast<UAbilityData>(Attack);
-		Swing.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon, Slot->HasOffHand() ? Slot->OffHandEntry.Weapon : nullptr); // B-513, B-515
+		Swing.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon, Slot->HasOffHand() ? Slot->OffHandEntry.Weapon : nullptr);
 		Swing.Physical = Ability ? Ability->PhysicalDamageType : EPhysicalDamageType::None;
 		Swing.WeaponType = Weapon->WeaponType;
 		Swing.Icon = Weapon->Icon;
@@ -117,15 +110,14 @@ namespace
 		return Swing;
 	}
 
-	/** D-217: "Fire Sword" for an infused weapon, "Fire" with no weapon line. */
+	// D-217
 	FText MakeInfusedLabel(const FText &ElementName, const FText &WeaponTypeName)
 	{
 		return WeaponTypeName.IsEmpty() ? ElementName
 										: FText::Format(LOCTEXT("InfusedWeapon", "{0} {1}"), ElementName, WeaponTypeName);
 	}
 
-	/** Q-503l: which slices step through the other entries' elements. Reality on the innate element or an evolution
-	 *  ("(R) Fire"), and a Broken Darkness character's Darkness ("Dark Fire"). */
+	// Q-503l
 	enum class EFieldHoldCycle : uint8
 	{
 		None,
@@ -149,8 +141,7 @@ namespace
 												 : FText::Format(LOCTEXT("DarkHoldElement", "Dark {0}"), ElementName);
 	}
 
-	/** The loadout's entries in loadout order (Q-503): the primary weapon or adapter, the secondary weapon, the
-	 *  adapters of the ring loadout, the innate element (a Refractor), the character's evolution. */
+	// Q-503
 	TArray<FFieldSlice> GetFieldSlices(const ULoadoutComponent *LoadoutComponent, const UCharacterData *Data)
 	{
 		TArray<FFieldSlice> Slices;
@@ -160,7 +151,6 @@ namespace
 			const auto AddWeapon = [&Slices](const FWeaponLoadoutEntry &Slot)
 			{
 				FFieldSlice &Slice = Slices.AddDefaulted_GetRef();
-				// B-513 / B-513b: the pieces' own names ("Flame Sword and Void Shield"); the centre keeps the type.
 				Slice.Name = WoRGameNames::GetHeldPiecesName(Slot.WeaponEntry.Weapon, Slot.HasOffHand() ? Slot.OffHandEntry.Weapon : nullptr);
 				Slice.Element = LiveSocketElement(Slot.WeaponEntry.GetAttachedItem());
 				Slice.Kind = EFieldAttackKind::Weapon;
@@ -173,16 +163,14 @@ namespace
 			const auto AddRing = [&Slices](const FRingLoadoutEntry &Slot)
 			{
 				FFieldSlice &Slice = Slices.AddDefaulted_GetRef();
-				Slice.Name = WoRGameNames::GetAdapterName(Slot.RingEntry.Ring, Slot.RingEntry.GetAttachedItem()); // B-514b: "Fire Ring"
+				Slice.Name = WoRGameNames::GetAdapterName(Slot.RingEntry.Ring, Slot.RingEntry.GetAttachedItem());
 				Slice.Element = LiveSocketElement(Slot.RingEntry.GetAttachedItem());
-				Slice.bPulse = true; // B-530 (D-218): every adapter is an element source, a ring too: it puts the weapon away
-				Slice.bAdapter = true; // B-530 (D-229): drawn as the socket frame with its crystal, not the ring's own icon
+				Slice.bPulse = true;  // D-218
+				Slice.bAdapter = true;  // D-229
 				Slice.Type = WoRGameNames::GetAdapterFormName(Slot.RingEntry.Ring->Form);
 				Slice.Tier = Slot.RingEntry.Tier; // TODO: stage 2b, the built average of the ring and its crystal (D-224 (1))
 			};
-			// The fight's own walk (FCombatLoadout.cpp ForEachReadLegacySlot): a primary weapon with a Weapon or None type
-			// (AutoPopulateLoadout leaves None), else a primary adapter; a Generic's secondary weapon; the adapter loadout
-			// of a Resonator or a Generic. TODO: B-503q shares one walker instead of this copy.
+			// TODO: B-503q shares one walker instead of this copy.
 			const ECharacterClass Class = LoadoutComponent->GetCharacterClass();
 			if ((Loadout.PrimarySlotType == EPrimarySlotType::Weapon || Loadout.PrimarySlotType == EPrimarySlotType::None) &&
 				Loadout.PrimaryWeapon.IsValid())
@@ -191,7 +179,7 @@ namespace
 			}
 			else if (Loadout.HasPrimaryRing() && Class != ECharacterClass::Resonator)
 			{
-				AddRing(Loadout.PrimaryRing); // a Resonator's stray primary ring is never one in use (GetActiveSlotIn)
+				AddRing(Loadout.PrimaryRing);
 			}
 			if (Class == ECharacterClass::Generic && Loadout.HasSecondaryWeapon())
 			{
@@ -214,7 +202,6 @@ namespace
 			Slice.bRealityCycles = true;
 			Slice.bPulse = true;
 		}
-		// The combat menu's Evolution source: the character's own slot (one in a gear socket gives that gear's element).
 		if (LoadoutComponent && LoadoutComponent->IsEvolved())
 		{
 			const FEvolutionAttachment Seat = LoadoutComponent->GetCharacterSlotEvolution();
@@ -230,7 +217,6 @@ namespace
 				Slice.bPulse = true;
 			}
 		}
-		// B-516 / B-516b: two same-named entries read apart on the strip: the tier letter (it has no badge), then a number.
 		TArray<FText> Names;
 		TArray<EItemTier> Tiers;
 		for (const FFieldSlice &Slice : Slices)
@@ -260,11 +246,7 @@ FText FieldSkillRules::GetFieldStripTypeLine(const FFieldAttackEntry &Entry)
 
 TArray<FFieldAttackEntry> FieldSkillRules::BuildFieldAttackEntries(const AActor *Character)
 {
-	// B-503m4 (D-217 "The wheel on RB"): one slice per loadout entry, each followed by its element options (bHoldStep).
-	// A weapon user swings: a weapon's slice swings that weapon, plain then its crystal's element. B-503s / B-530
-	// (D-218): an evolution or any adapter (a ring too) throws the pulse even for a weapon user. A Refractor or Resonator throws the pulse in the slice's element ("Fire"). A slice with
-	// nothing to add (no element, no weapon of its own) is left out (Q-503 (2)); two slices of one element both show
-	// (each entry its slice, Q-503m4).
+	// D-217, D-218, Q-503
 	const UCharacterDataComponent *CharComp = Character ? Character->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const UCharacterData *Data = CharComp ? CharComp->CharacterData : nullptr;
 	const ULoadoutComponent *LoadoutComponent = Character ? Character->FindComponentByClass<ULoadoutComponent>() : nullptr;
@@ -272,7 +254,7 @@ TArray<FFieldAttackEntry> FieldSkillRules::BuildFieldAttackEntries(const AActor 
 	const bool bPulseClass = Data && Data->CharacterClass != ECharacterClass::Generic;
 	const bool bBrokenDarkness = CharComp && CharComp->IsBrokenDarkness();
 
-	// Q-503l: Reality's and Broken Darkness's options are the other entries' elements, each once, never the hidden Reality.
+	// Q-503l
 	TArray<ESpellElement> GearElements;
 	for (const FFieldSlice &Slice : Slices)
 	{
@@ -291,21 +273,21 @@ TArray<FFieldAttackEntry> FieldSkillRules::BuildFieldAttackEntries(const AActor 
 		{
 			continue;
 		}
-		FFieldAttackEntry Base = bOwnSwing ? MakeSwing(Slice.Weapon) : FFieldAttackEntry(); // only a weapon slice swings
+		FFieldAttackEntry Base = bOwnSwing ? MakeSwing(Slice.Weapon) : FFieldAttackEntry();
 		if (bPulse)
 		{
-			Base.Kind = Slice.Kind == EFieldAttackKind::Weapon ? EFieldAttackKind::Ring : Slice.Kind; // a crystal in gear, thrown
+			Base.Kind = Slice.Kind == EFieldAttackKind::Weapon ? EFieldAttackKind::Ring : Slice.Kind;
 		}
 		else if (bOwnSwing)
 		{
-			Base.WeaponId = Slice.Weapon->WeaponEntry.PersistentID; // picking it puts it in hand (D-218)
+			Base.WeaponId = Slice.Weapon->WeaponEntry.PersistentID;  // D-218
 		}
 		Base.SliceName = Slice.Name;
 		Base.SliceIcon = Slice.Icon;
 		Base.SliceOffHandIcon = Slice.OffHandIcon;
 		Base.bSliceAdapter = Slice.bAdapter;
 		Base.SliceType = Slice.Type;
-		const FText WeaponTypeName = Base.Name; // empty for a pulse or unarmed
+		const FText WeaponTypeName = Base.Name;
 		const int32 First = Entries.Num();
 		const auto AddOption = [&Entries, &Base, &WeaponTypeName, First](ESpellElement Element, const FText &ElementName, bool bIce)
 		{
@@ -318,7 +300,7 @@ TArray<FFieldAttackEntry> FieldSkillRules::BuildFieldAttackEntries(const AActor 
 		};
 		if (bOwnSwing)
 		{
-			Entries.Add_GetRef(Base).OptionName = LOCTEXT("PlainOption", "Plain"); // plain first
+			Entries.Add_GetRef(Base).OptionName = LOCTEXT("PlainOption", "Plain");
 		}
 		if (!FieldSkillRules::IsElemental(Slice.Element))
 		{
@@ -327,7 +309,7 @@ TArray<FFieldAttackEntry> FieldSkillRules::BuildFieldAttackEntries(const AActor 
 		AddOption(Slice.Element, WoRGameNames::GetElementName(Slice.Element), /*bIce=*/false);
 		if (Slice.Element == ESpellElement::Water)
 		{
-			AddOption(ESpellElement::Water, WoRGameNames::GetIceName(), /*bIce=*/true); // D-217 "Ice"
+			AddOption(ESpellElement::Water, WoRGameNames::GetIceName(), /*bIce=*/true);  // D-217
 		}
 		const EFieldHoldCycle Cycle = GetHoldCycle(Slice, bBrokenDarkness);
 		if (Cycle == EFieldHoldCycle::None)
@@ -371,7 +353,7 @@ FFieldAttackEntry UFieldMovementComponent::GetFieldAttackEntry() const
 FFieldStrike UFieldMovementComponent::GetFieldStrike(bool bHeld) const
 {
 	const FFieldAttackEntry Entry = GetFieldAttackEntry();
-	return FieldSkillRules::MakeFieldStrike(Entry.Element, Entry.Physical, bHeld || Entry.bIce); // B-503m4: Ice is the option
+	return FieldSkillRules::MakeFieldStrike(Entry.Element, Entry.Physical, bHeld || Entry.bIce);
 }
 
 FFieldAttackEntry UFieldMovementComponent::CycleFieldAttack(bool bHold)
@@ -392,7 +374,7 @@ FFieldAttackEntry UFieldMovementComponent::SelectFieldAttack(int32 Index)
 	}
 	else
 	{
-		FieldAttackIndex = Picked; // shown at once; the host keeps it and its copy comes back the same
+		FieldAttackIndex = Picked;
 		ServerSetFieldAttackIndex(Picked);
 		ShowWeaponForFieldAttack();
 	}
@@ -412,8 +394,7 @@ void UFieldMovementComponent::StoreFieldAttackIndex(int32 Index)
 	UE_LOG(LogWoR, Log, TEXT("%s %s: field attack %d of %d: %s"), FieldAttackLog::TAG, *GetNameSafe(GetOwner()),
 		   FieldAttackIndex + 1, Entries.Num(),
 		   *FieldSkillRules::FieldAttackEntryString(Entries.IsValidIndex(FieldAttackIndex) ? Entries[FieldAttackIndex] : FFieldAttackEntry()));
-	// B-503s (D-218, Q-503s A): a weapon's own slice puts that weapon in hand, saved with the loadout (the loadout
-	// screen's ACTIVE); the mesh follows OnActiveWeaponChanged. Slices keep loadout order, so the index stays valid.
+	// D-218, Q-503s
 	// shortcut: the host's pawn only; a co-op guest's own copy of the loadout catches up on its next loadout sync.
 	const FGuid PickedWeapon = Entries.IsValidIndex(FieldAttackIndex) ? Entries[FieldAttackIndex].WeaponId : FGuid();
 	ULoadoutComponent *Loadout = PickedWeapon.IsValid() && GetOwner() ? GetOwner()->FindComponentByClass<ULoadoutComponent>() : nullptr;
@@ -439,10 +420,9 @@ void UFieldMovementComponent::StoreFieldAttackIndex(int32 Index)
 
 void UFieldMovementComponent::ServerSetFieldAttackIndex_Implementation(int32 Index)
 {
-	StoreFieldAttackIndex(Index); // clamped to the host's own reading of the loadout
+	StoreFieldAttackIndex(Index);
 	if (FieldAttackIndex != Index)
 	{
-		// The host read a shorter loadout. If its value didn't change, nothing replicates back: tell the client.
 		ClientSetFieldAttackIndex(FieldAttackIndex);
 	}
 }
@@ -455,8 +435,7 @@ void UFieldMovementComponent::ClientSetFieldAttackIndex_Implementation(int32 Ind
 
 void UFieldMovementComponent::ShowWeaponForFieldAttack() const
 {
-	// shortcut: the owner's machine and the host only (the index replicates to its owner); other co-op players
-	// still see the weapon. Upgrade with the real HUD's co-op pass if the put-away should show to everyone.
+	// shortcut: the owner's machine and the host only (the index replicates to its owner); other co-op players still see the weapon.
 	if (UWeaponMeshComponent *Weapon = GetOwner() ? GetOwner()->FindComponentByClass<UWeaponMeshComponent>() : nullptr)
 	{
 		const TArray<FFieldAttackEntry> Entries = GetFieldAttackEntries();
@@ -485,7 +464,6 @@ EFieldSkillRefusal UFieldMovementComponent::FieldAttack(bool bHeld)
 		return EFieldSkillRefusal::None;
 	}
 
-	// The strike is the entry's at the press: cycling during the swing doesn't change the hit on its way.
 	const FFieldAttackEntry Entry = GetFieldAttackEntry();
 	const FFieldStrike Strike = FieldSkillRules::MakeFieldStrike(Entry.Element, Entry.Physical, bHeld || Entry.bIce);
 	const bool bSwing = Entry.IsSwing();
@@ -512,7 +490,7 @@ void UFieldMovementComponent::MulticastPlayFieldSwing_Implementation(UAnimMontag
 {
 	if (ACharacter *Character = Cast<ACharacter>(GetOwner()))
 	{
-		Character->PlayAnimMontage(Montage); // in place: the strike clip carries no root motion
+		Character->PlayAnimMontage(Montage);
 	}
 }
 
@@ -536,7 +514,6 @@ void UFieldMovementComponent::MulticastPlayFieldPulse_Implementation(FVector_Net
 		}
 		return;
 	}
-	// The placeholder until the burst is authored (not drawn in a shipping build).
 	const FColor Drawn = Colour.ToFColor(/*bSRGB=*/true);
 	DrawDebugLine(World, From, End, Drawn, /*bPersistentLines=*/false, FieldPulse::PLACEHOLDER_SECONDS,
 				  FieldPulse::PLACEHOLDER_DEPTH_PRIORITY, FieldPulse::PLACEHOLDER_THICKNESS);
@@ -559,7 +536,6 @@ void UFieldMovementComponent::ResolveFieldAttack(FFieldStrike Strike, bool bSwin
 							   FCollisionShape::MakeSphere(FieldSkillRules::GetFieldAttackRadius(bSwing)), Params);
 	if (!bSwing)
 	{
-		// A multi sweep ends at its first blocking hit, listed last: the pulse stops at that body or wall.
 		const FVector Stop = Hits.Num() > 0 && Hits.Last().bBlockingHit ? Hits.Last().Location : End;
 		MulticastPlayFieldPulse(Start, Stop, Strike.bIce ? ElementColors::Ice : ElementColors::GetColorForElement(Strike.Element));
 	}
@@ -567,7 +543,7 @@ void UFieldMovementComponent::ResolveFieldAttack(FFieldStrike Strike, bool bSwin
 	{
 		if (!Hit.bBlockingHit)
 		{
-			continue; // an overlap (an encounter's trigger sphere reaches far past the body): only bodies count
+			continue;
 		}
 		AActor *Struck = Hit.GetActor();
 		UEncounterComponent *Encounter = Struck ? Struck->FindComponentByClass<UEncounterComponent>() : nullptr;
@@ -582,7 +558,7 @@ void UFieldMovementComponent::ResolveFieldAttack(FFieldStrike Strike, bool bSwin
 
 void UFieldMovementComponent::ServerFieldAttack_Implementation(bool bHeld)
 {
-	FieldAttack(bHeld); // the server keeps its own cooldown
+	FieldAttack(bHeld);
 }
 
 #undef LOCTEXT_NAMESPACE

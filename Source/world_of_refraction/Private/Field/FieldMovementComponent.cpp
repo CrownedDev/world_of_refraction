@@ -28,8 +28,6 @@ namespace FieldMovementLog
 
 namespace
 {
-	/** B-214b: has the account unlocked Type for Element? bScanStore first records the store's spells (a pick reads
-	 *  ranks reached since the last scan). No unlock subsystem: only what needs no unlock. */
 	bool IsFieldTypeUnlocked(const UObject *Context, EFieldMovementType Type, ESpellElement Element, bool bScanStore)
 	{
 		UFieldSkillUnlockSubsystem *Unlocks = WoRFight::Get<UFieldSkillUnlockSubsystem>(Context);
@@ -78,7 +76,7 @@ void UFieldMovementComponent::BeginPlay()
 			BaseBrakingFlying = Movement->BrakingDecelerationFlying;
 			bHasBaseMovement = true;
 		}
-		Character->LandedDelegate.AddUniqueDynamic(this, &UFieldMovementComponent::HandleLanded); // B-214c
+		Character->LandedDelegate.AddUniqueDynamic(this, &UFieldMovementComponent::HandleLanded);
 	}
 }
 
@@ -86,7 +84,6 @@ void UFieldMovementComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	if (HasAuthority())
 	{
-		// A pawn that outlives this component gets its gravity and air control back.
 		SetGliding(false);
 		SetWallRunning(false);
 		StopFlight();
@@ -121,7 +118,6 @@ UCharacterDataComponent *UFieldMovementComponent::GetCharacterData() const
 
 const FPartyMember *UFieldMovementComponent::FindRecord() const
 {
-	// B-348b's rule: only a pawn stamped with its member id reads and writes the record.
 	const UCharacterDataComponent *CharComp = GetCharacterData();
 	return CharComp && CharComp->PartyMemberId.IsValid() ? CharComp->FindCarriedPartyMember() : nullptr;
 }
@@ -143,9 +139,9 @@ void UFieldMovementComponent::RefreshFromRecord()
 	if (const FPartyMember *Record = HasAuthority() ? FindRecord() : nullptr)
 	{
 		ActiveChoice = Record->FieldSkill;
-		FieldAttackIndex = Record->FieldAttackIndex; // B-503
+		FieldAttackIndex = Record->FieldAttackIndex;
 	}
-	ShowWeaponForFieldAttack(); // B-503s: a kept element-source pick starts the map with the weapon put away
+	ShowWeaponForFieldAttack();
 }
 
 ESpellElement UFieldMovementComponent::GetSourceElement(EFieldSkillSource Source) const
@@ -166,8 +162,6 @@ ESpellElement UFieldMovementComponent::GetSourceElement(EFieldSkillSource Source
 	}
 	case EFieldSkillSource::Ring:
 	{
-		// As the parry colour reads a character's ring (ParryVisuals OwnMagicElement): a Resonator's active adapter,
-		// another class's primary ring. FRingInventoryEntry::GetElement reads a broken crystal as None.
 		const UCharacterData *Data = Loadout ? Loadout->GetOwnerCharacterData() : nullptr;
 		const FRingLoadoutEntry *Ring = Data && Data->CharacterClass == ECharacterClass::Resonator ? Loadout->GetActiveRingLoadout()
 																								: (Loadout ? Loadout->GetPrimaryRingLoadout() : nullptr);
@@ -190,7 +184,7 @@ EFieldSkillRefusal UFieldMovementComponent::SetActiveFieldSkill(EFieldSkillSourc
 	}
 	if (!HasAuthority())
 	{
-		ServerSetActiveFieldSkill(Source, Type); // the host owns the record and re-checks the pick
+		ServerSetActiveFieldSkill(Source, Type);
 		return EFieldSkillRefusal::None;
 	}
 
@@ -203,8 +197,8 @@ EFieldSkillRefusal UFieldMovementComponent::SetActiveFieldSkill(EFieldSkillSourc
 		{
 			StopEnhancedSprint();
 		}
-		SetGliding(false); // B-214c
-		StopFlight();      // B-214d
+		SetGliding(false);
+		StopFlight();
 	}
 	ActiveChoice = Choice;
 	const UCharacterDataComponent *CharComp = GetCharacterData();
@@ -245,8 +239,6 @@ EFieldSkillRefusal UFieldMovementComponent::Dash()
 	{
 		return EFieldSkillRefusal::OnCooldown;
 	}
-	// The client stamps its own cooldown (no RPC spam) and launches too, so its movement doesn't snap back while the
-	// server's launch of the same pawn arrives; the server's launch is the real one.
 	LastDashTime = GetWorld()->GetTimeSeconds();
 	FVector Direction = Character->GetVelocity().GetSafeNormal2D();
 	if (Direction.IsNearlyZero())
@@ -275,7 +267,7 @@ EFieldSkillRefusal UFieldMovementComponent::ActivateFieldSkill()
 	{
 		if (Choice.Type == EFieldMovementType::Dash)
 		{
-			return Dash(); // launches here too, then asks the server
+			return Dash();
 		}
 		ServerActivateFieldSkill();
 		return EFieldSkillRefusal::None;
@@ -291,15 +283,15 @@ EFieldSkillRefusal UFieldMovementComponent::ActivateFieldSkill()
 			return EFieldSkillRefusal::None;
 		}
 		return StartEnhancedSprint();
-	case EFieldMovementType::Glide: // B-214c
+	case EFieldMovementType::Glide:
 		return ToggleGlide();
 	case EFieldMovementType::HighJump:
 		return HighJump();
 	case EFieldMovementType::AirDash:
 		return AirDash();
-	case EFieldMovementType::Flight: // B-214d
+	case EFieldMovementType::Flight:
 		return ToggleFlight();
-	case EFieldMovementType::Teleport: // B-214e
+	case EFieldMovementType::Teleport:
 	case EFieldMovementType::PhaseStep:
 	case EFieldMovementType::MarkAndRecall:
 	case EFieldMovementType::SuperLaunch:
@@ -344,12 +336,12 @@ EFieldSkillRefusal UFieldMovementComponent::StartEnhancedSprint()
 	}
 	EnhancedSprintElement = Element;
 	SetEnhancedSprintActive(true);
-	DrainEnhancedSprint(); // started mid-sprint, the first second is paid up front, so tapping it on and off is never free
+	DrainEnhancedSprint();
 	if (bEnhancedSprintActive)
 	{
 		GetWorld()->GetTimerManager().SetTimer(DrainTimer, this, &UFieldMovementComponent::DrainEnhancedSprint,
 											   FieldSkillRules::ENHANCED_SPRINT_DRAIN_INTERVAL, true);
-		UpdateMoveStepTimer(); // B-214c: the wall-run check
+		UpdateMoveStepTimer();
 	}
 	return EFieldSkillRefusal::None;
 }
@@ -362,7 +354,7 @@ void UFieldMovementComponent::DrainEnhancedSprint()
 		StopEnhancedSprint();
 		return;
 	}
-	const int32 Cost = GetFieldEPCost(FieldSkillRules::ENHANCED_SPRINT_EP_PER_SECOND); // B-214h: an evolution's discount
+	const int32 Cost = GetFieldEPCost(FieldSkillRules::ENHANCED_SPRINT_EP_PER_SECOND);
 	if (CharComp->CurrentEP < Cost)
 	{
 		StopEnhancedSprint();
@@ -370,14 +362,13 @@ void UFieldMovementComponent::DrainEnhancedSprint()
 	}
 	if (GetSourceElement(GetActiveFieldSkill().Source) != EnhancedSprintElement)
 	{
-		// A gear change or a broken crystal took the element it started with.
 		UE_LOG(LogWoR, Log, TEXT("%s %s: Enhanced Sprint lost its source element"), FieldMovementLog::TAG, *GetNameSafe(GetOwner()));
 		StopEnhancedSprint();
 		return;
 	}
 	if (!IsMovingAtSprintSpeed())
 	{
-		return; // Q-214a (Crown): standing, walking or stopping to talk costs nothing; it stays on
+		return;  // Q-214a
 	}
 	CharComp->ServerSpendEnergy(Cost);
 	if (CharComp->CurrentEP < Cost)
@@ -389,8 +380,6 @@ void UFieldMovementComponent::DrainEnhancedSprint()
 
 bool UFieldMovementComponent::IsMovingAtSprintSpeed() const
 {
-	// The real ground speed, not MaxWalkSpeed: on the server a co-op guest's pawn moves at its true speed even if the
-	// pawn Blueprint's sprint press only changed the guest's own MaxWalkSpeed.
 	const ACharacter *Character = Cast<ACharacter>(GetOwner());
 	const UCharacterMovementComponent *Movement = Character ? Character->GetCharacterMovement() : nullptr;
 	return Movement && FieldSkillRules::IsMovingAtSprintSpeed(Movement->Velocity.Size2D());
@@ -406,7 +395,7 @@ void UFieldMovementComponent::StopEnhancedSprint()
 	{
 		SetEnhancedSprintActive(false);
 	}
-	SetWallRunning(false); // B-214c: a wall-run is part of Enhanced Sprint
+	SetWallRunning(false);
 	UpdateMoveStepTimer();
 }
 
@@ -415,7 +404,7 @@ void UFieldMovementComponent::SetEnhancedSprintActive(bool bActive)
 	bEnhancedSprintActive = bActive;
 	UE_LOG(LogWoR, Log, TEXT("%s %s: Enhanced Sprint %s"), FieldMovementLog::TAG, *GetNameSafe(GetOwner()),
 		   bActive ? TEXT("on") : TEXT("off"));
-	OnRep_EnhancedSprintActive(); // the server applies it as the client's OnRep does
+	OnRep_EnhancedSprintActive();
 }
 
 void UFieldMovementComponent::OnRep_EnhancedSprintActive()
@@ -499,19 +488,19 @@ FString UFieldMovementComponent::GetFieldStateString() const
 						   IsMovingAtSprintSpeed() ? TEXT("moving at sprint speed (draining)") : TEXT("not sprinting (no drain)"),
 						   CharComp ? CharComp->CurrentEP : 0, CharComp ? CharComp->MaxEP : 0,
 						   IsDashReady() ? TEXT("ready") : TEXT("cooling"), FindRecord() ? TEXT("yes") : TEXT("no"))
-		+ FString::Printf(TEXT(" | glide %s | wall-run %s | air jump %s, air dash %s"), // B-214c
+		+ FString::Printf(TEXT(" | glide %s | wall-run %s | air jump %s, air dash %s"),
 						  bGliding ? TEXT("ON") : TEXT("off"), bWallRunning ? TEXT("ON") : TEXT("off"),
 						  bAirJumpUsed ? TEXT("used") : TEXT("ready"), bAirDashUsed ? TEXT("used") : TEXT("ready"))
-		+ FString::Printf(TEXT(" | attack %d of %d: %s"), GetFieldAttackIndex() + 1, GetFieldAttackEntries().Num(), // B-503
+		+ FString::Printf(TEXT(" | attack %d of %d: %s"), GetFieldAttackIndex() + 1, GetFieldAttackEntries().Num(),
 						  *FieldSkillRules::FieldAttackEntryString(GetFieldAttackEntry()))
-		+ (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(FieldSwingTimer) // B-503b (the host's timer)
+		+ (GetWorld() && GetWorld()->GetTimerManager().IsTimerActive(FieldSwingTimer)
 			   ? FString::Printf(TEXT(", hit lands in %.2f s"), GetWorld()->GetTimerManager().GetTimerRemaining(FieldSwingTimer))
 			   : FString())
-		+ FString::Printf(TEXT(" | pulse cast %s, burst %s"), // B-503c
+		+ FString::Printf(TEXT(" | pulse cast %s, burst %s"),
 						  FieldPulseMontage.IsNull() ? TEXT("none (leaves at once)") : *FieldPulseMontage.GetAssetName(),
 						  FieldPulseVFX.IsNull() ? TEXT("none (plain line)") : *FieldPulseVFX.GetAssetName())
-		+ FString::Printf(TEXT(" | recall mark %s"), bHasRecallMark ? *RecallMark.ToCompactString() : TEXT("none")) // B-214e
-		+ FString::Printf(TEXT(" | flight %s (limits: EP %s, ceiling %s, no-fly %s; in no-fly %s)"), // B-214d
+		+ FString::Printf(TEXT(" | recall mark %s"), bHasRecallMark ? *RecallMark.ToCompactString() : TEXT("none"))
+		+ FString::Printf(TEXT(" | flight %s (limits: EP %s, ceiling %s, no-fly %s; in no-fly %s)"),
 						  bFlying ? TEXT("ON") : TEXT("off"), GetEffectiveFlightLimits().bUnlimitedEP ? TEXT("unlimited") : TEXT("drains"),
 						  GetEffectiveFlightLimits().bNoCeiling ? TEXT("none") : TEXT("on"),
 						  GetEffectiveFlightLimits().bIgnoreNoFly ? TEXT("ignored") : TEXT("on"), IsInNoFlyZone() ? TEXT("yes") : TEXT("no"))
