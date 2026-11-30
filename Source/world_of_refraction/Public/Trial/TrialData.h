@@ -13,6 +13,7 @@ class FDataValidationContext;
 #endif
 
 class UWorld;
+class UAreaWeatherData;
 
 UCLASS(BlueprintType)
 class WORLD_OF_REFRACTION_API UTrialData : public UPrimaryDataAsset
@@ -42,6 +43,11 @@ public:
      *  this trial log and no-op rather than stranding the run. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Level")
     TSoftObjectPtr<UWorld> EncounterLevel;
+
+    /** The trial's own weather (Q-S3): its map and its battles start in it. Unset = the map keeps its sky and takes
+     *  the element's look (TrialMapLook). */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Level")
+    TSoftObjectPtr<UAreaWeatherData> Weather;
 
     /** What the door offers: each variation changes the boss and its story (RunStructure §3).
      *  Empty = the door asks for the difficulty only. */

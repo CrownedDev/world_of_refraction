@@ -15,6 +15,7 @@ FString UTrialData::GetTrialDataString() const
     Output += FString::Printf(TEXT("  Level: %s\n"), Level.IsNull() ? TEXT("(none)") : *Level.ToString());
     Output += FString::Printf(TEXT("  Encounter level: %s\n"),
                               EncounterLevel.IsNull() ? TEXT("(none)") : *EncounterLevel.ToString());
+    Output += FString::Printf(TEXT("  Weather: %s\n"), Weather.IsNull() ? TEXT("(none: the element's look)") : *Weather.ToString());
     Output += FString::Printf(TEXT("  Variations: %d\n"), Variations.Num());
     for (int32 Index = 0; Index < Variations.Num(); ++Index)
     {

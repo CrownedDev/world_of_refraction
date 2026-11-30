@@ -873,6 +873,25 @@ void UTrialRunSubsystem::SetPendingFightSpot(const FVector &Spot)
     bHasPendingFightSpot = true;
 }
 
+namespace PlaceWeather
+{
+    bool IsLevel(const UWorld *World, const TSoftObjectPtr<UWorld> &Level)
+    {
+        return World && !Level.IsNull() && UWorld::RemovePIEPrefix(World->GetOutermost()->GetName()) == Level.GetLongPackageName();
+    }
+
+    void Apply(UWorld *World, const TSoftObjectPtr<UAreaWeatherData> &Weather, const TCHAR *Owner)
+    {
+        if (const UAreaWeatherData *Loaded = Weather.LoadSynchronous())
+        {
+            AreaWeather::ApplyBeforeBeginPlay(World, Loaded);
+            return;
+        }
+        UE_LOG(LogWoR, Warning, TEXT("[AreaWeather] %s's weather %s didn't load (is the asset made yet?); the level keeps its sky"), Owner,
+               *Weather.ToString());
+    }
+}
+
 bool UTrialRunSubsystem::IsActiveTrialWorld(const UWorld *World) const
 {
     if (!World || !ActiveTrial || ActiveTrial->Level.IsNull())
@@ -903,21 +922,20 @@ void UTrialRunSubsystem::HandleWorldActorsInitialized(const FActorsInitializedPa
     {
         return;
     }
-    if (IsRunActive() && ActiveTrial && IsActiveTrialWorld(World))
+    // Q-S3: actors are initialised, none has begun play, so the sky starts in the place's own weather
+    const bool bTrialMap = IsRunActive() && ActiveTrial && IsActiveTrialWorld(World);
+    const bool bTrialBattle = IsRunActive() && ActiveTrial && PlaceWeather::IsLevel(World, ActiveTrial->EncounterLevel);
+    if (bTrialMap && ActiveTrial->Weather.IsNull())
     {
         TrialMapLook::ApplyTo(World, ActiveTrial->Element);
     }
-    // Q-S3: actors are initialised, none has begun play, so the sky starts in the hub's weather
+    if ((bTrialMap || bTrialBattle) && !ActiveTrial->Weather.IsNull())
+    {
+        PlaceWeather::Apply(World, ActiveTrial->Weather, *ActiveTrial->GetName());
+    }
     if (IsHubWorld(World) && !HubWeather.IsNull())
     {
-        if (const UAreaWeatherData *Weather = HubWeather.LoadSynchronous())
-        {
-            AreaWeather::ApplyBeforeBeginPlay(World, Weather);
-        }
-        else
-        {
-            UE_LOG(LogWoR, Warning, TEXT("[AreaWeather] HubWeather %s didn't load (is the asset made yet?); the hub keeps its sky"), *HubWeather.ToString());
-        }
+        PlaceWeather::Apply(World, HubWeather, TEXT("HubWeather"));
     }
     if (World->GetNetMode() == NM_Client)
     {
