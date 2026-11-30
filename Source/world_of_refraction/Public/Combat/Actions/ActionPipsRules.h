@@ -5,6 +5,8 @@
 // REGAIN_STEP of Reflex value (B-170i), which never fills the bank past Max. Pure maths, no actor: the character component
 // reads its sources and asks these functions. B-170c adds the action cost (ACTION_COST_DEFAULT, the cost check).
 // Debug: UActionPipsDebug (wor.Actions.Print).
+// B-645 (D-282 final, Crown 2026-11-30): the Body pillar level sets Max Actions' capacity and Reflex points fill it
+// (MaxActionsForBodyAndReflex); the three Reflex bands below are OBSOLETE.
 // B-645 (D-282, Crown 2026-11-29): Max Actions comes from Reflex only, in three bands (MaxActionsForReflexValue); the
 // regain is +1 a turn (ACTIONS_REGAIN_PER_TURN), plus effects and the Action Stone; a fight starts at full Max. Each
 // action belongs to a category (EWoRActionCategory) with its per-turn limit (CanUseCategory). The action-point Max and
@@ -40,7 +42,15 @@ namespace ActionPipsConstants
 	constexpr int32 MAX_ACTIONS_BASE = 2; // TODO: tune
 	/** OBSOLETE (B-645, D-282), see above. Action points per extra Max Action (Q-170). */
 	constexpr int32 ACTION_POINTS_PER_ACTION = 100; // TODO: tune
-	/** B-645 (D-282, Crown): Max Actions by Reflex band: low, medium, high. */
+	/** B-645 (D-282 final, Crown 2026-11-30): Max Actions' capacity by Body pillar level 0..7; the first unlock is at
+	 *  Body 2. */
+	constexpr int32 MAX_ACTIONS_CAPACITY_BY_BODY[] = {1, 1, 2, 3, 4, 5, 6, 6};
+	/** B-645 (D-282 final, Q-645): total Reflex points (gear points at their tier worth) at which Max rises by one, up to
+	 *  the Body capacity: 5 gives 2, 12 gives 3, 20 gives 4, 30 gives 5, 42 gives 6. */
+	constexpr int32 REFLEX_FILL_THRESHOLDS[] = {5, 12, 20, 30, 42}; // TODO: tune
+	/** Max Actions before any Reflex threshold. */
+	constexpr int32 MAX_ACTIONS_BEFORE_REFLEX = 1;
+	/** OBSOLETE (B-645 final, D-282): the Reflex bands; kept until PIE. MAX_ACTIONS_LOW stays the specs' two-action Max. */
 	constexpr int32 MAX_ACTIONS_LOW = 2;
 	constexpr int32 MAX_ACTIONS_MEDIUM = 4;
 	constexpr int32 MAX_ACTIONS_HIGH = 6;
@@ -50,7 +60,7 @@ namespace ActionPipsConstants
 	constexpr float REFLEX_STEPS_FOR_HIGH = 2.0f; // TODO: tune
 	/** The hard cap on Max Actions, buffs included (Q-170j; B-645: the high band). Bonus actions above Max are capped
 	 *  separately. */
-	constexpr int32 MAX_ACTIONS_CAP = MAX_ACTIONS_HIGH;
+	constexpr int32 MAX_ACTIONS_CAP = 6;
 	/** Q-170j (Crown): bonus actions above Max (an S-tier Emerald, a Gain Action) stop this far past Max, so a bank
 	 *  never passes 5 + 4 = 9 (three large skills). */
 	constexpr int32 MAX_BONUS_ACTIONS = 4;
@@ -144,7 +154,47 @@ struct FWoRActionPointLayers
 
 namespace ActionPipsRules
 {
-	/** B-645 (D-282, Q-645): Max Actions from the Reflex value (UCharacterDataComponent::GetRegainReflexValue) over its
+	/** B-645 (D-282 final): Max Actions' capacity for a Body pillar level (clamped to 0..7). */
+	inline int32 MaxActionsCapacityForBody(int32 BodyLevel)
+	{
+		const int32 Last = UE_ARRAY_COUNT(ActionPipsConstants::MAX_ACTIONS_CAPACITY_BY_BODY) - 1;
+		return ActionPipsConstants::MAX_ACTIONS_CAPACITY_BY_BODY[FMath::Clamp(BodyLevel, 0, Last)];
+	}
+
+	/** B-645 (D-282 final): how many REFLEX_FILL_THRESHOLDS the Reflex points reach. */
+	inline int32 ReflexThresholdsReached(int32 ReflexPoints)
+	{
+		int32 Reached = 0;
+		for (const int32 Threshold : ActionPipsConstants::REFLEX_FILL_THRESHOLDS)
+		{
+			Reached += ReflexPoints >= Threshold ? 1 : 0;
+		}
+		return Reached;
+	}
+
+	/** B-645 (D-282 final): the next Reflex threshold above ReflexPoints, or INDEX_NONE past the last. */
+	inline int32 NextReflexThreshold(int32 ReflexPoints)
+	{
+		for (const int32 Threshold : ActionPipsConstants::REFLEX_FILL_THRESHOLDS)
+		{
+			if (ReflexPoints < Threshold)
+			{
+				return Threshold;
+			}
+		}
+		return INDEX_NONE;
+	}
+
+	/** B-645 (D-282 final, Crown 2026-11-30): THE source of Max Actions (before Max Actions buffs): the Body capacity,
+	 *  filled by 1 + the Reflex thresholds reached; Reflex past the capacity does nothing. */
+	inline int32 MaxActionsForBodyAndReflex(int32 BodyLevel, int32 ReflexPoints)
+	{
+		return FMath::Min(MaxActionsCapacityForBody(BodyLevel),
+						  ActionPipsConstants::MAX_ACTIONS_BEFORE_REFLEX + ReflexThresholdsReached(ReflexPoints));
+	}
+
+	/** OBSOLETE (B-645 final, D-282): the Reflex bands, replaced by MaxActionsForBodyAndReflex; kept until PIE.
+	 *  B-645 (D-282, Q-645): Max Actions from the Reflex value (UCharacterDataComponent::GetRegainReflexValue) over its
 	 *  step (GetRegainReflexStep): low MAX_ACTIONS_LOW, medium MAX_ACTIONS_MEDIUM, high MAX_ACTIONS_HIGH. A step of 0
 	 *  or less reads low. */
 	inline int32 MaxActionsForReflexValue(float ReflexValue, float Step)

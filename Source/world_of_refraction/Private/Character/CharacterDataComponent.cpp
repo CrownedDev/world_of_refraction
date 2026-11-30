@@ -1637,9 +1637,35 @@ int32 UCharacterDataComponent::GetActionPoints() const
 
 int32 UCharacterDataComponent::GetMaxActions() const
 {
-    // B-645 (D-282): Reflex alone sets Max, in three bands; action points no longer raise it (MaxActionsForPoints OBSOLETE).
-    const int32 FromReflex = ActionPipsRules::MaxActionsForReflexValue(GetRegainReflexValue(), GetRegainReflexStep());
-    return ActionPipsRules::MaxActionsWithChange(FromReflex, GetMaxActionsChange());
+    return ActionPipsRules::MaxActionsWithChange(GetMaxActionsBase(), GetMaxActionsChange());
+}
+
+int32 UCharacterDataComponent::GetMaxActionsBase() const
+{
+    // B-645 (D-282 final): Body sets the capacity, Reflex fills it (the Reflex bands and action points are OBSOLETE).
+    return ActionPipsRules::MaxActionsForBodyAndReflex(GetWorldBody(), GetReflexPointsForActions());
+}
+
+int32 UCharacterDataComponent::GetMaxActionsCapacity() const
+{
+    return ActionPipsRules::MaxActionsCapacityForBody(GetWorldBody());
+}
+
+int32 UCharacterDataComponent::GetReflexPointsForActions() const
+{
+    if (!CharacterData)
+    {
+        return 0;
+    }
+    int32 GearReflex = 0;
+    if (AActor *Owner = GetOwner())
+    {
+        if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
+        {
+            GearReflex = Loadout->GetActiveStatBonus(Owner).BonusReflex; // per-point tier worth applied there (TierPowerScaling 3c)
+        }
+    }
+    return FMath::Max(0, CharacterData->GetTotalReflex() + GearReflex);
 }
 
 int32 UCharacterDataComponent::GetMaxActionsChange() const
@@ -1755,7 +1781,7 @@ float UCharacterDataComponent::GetRegainReflexValue() const
         }
     }
     const float ReflexPoints = static_cast<float>(CharacterData->GetTotalReflex() + GearReflex);
-    return FMath::Max(0.0f, ReflexPoints * GetEvolutionModifiedBody());
+    return FMath::Max(0.0f, ReflexPoints * GetEvolutionModifiedBody()); // OBSOLETE for Max since B-645 final (D-282)
 }
 
 float UCharacterDataComponent::GetRegainReflexStep() const

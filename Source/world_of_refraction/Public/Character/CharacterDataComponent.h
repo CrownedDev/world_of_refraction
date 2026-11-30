@@ -500,9 +500,22 @@ public:
     UFUNCTION(BlueprintPure, Category = "Combat|Actions")
     int32 GetActionPoints() const;
 
-    /** 2 + 1 per whole 100 action points, at most the safety cap (ActionPipsRules::MaxActionsForPoints). */
+    /** B-645 (D-282 final): GetMaxActionsBase with the Max Actions Buff / Debuff, within the floor and the cap. */
     UFUNCTION(BlueprintPure, Category = "Combat|Actions")
     int32 GetMaxActions() const;
+
+    /** B-645 (D-282 final): Max Actions before buffs: the Body pillar level's capacity, filled by the Reflex points
+     *  (ActionPipsRules::MaxActionsForBodyAndReflex, the one place the source is chosen). */
+    UFUNCTION(BlueprintPure, Category = "Combat|Actions")
+    int32 GetMaxActionsBase() const;
+
+    /** B-645 (D-282 final): Max Actions' capacity from the Body pillar level (GetWorldBody). */
+    UFUNCTION(BlueprintPure, Category = "Combat|Actions")
+    int32 GetMaxActionsCapacity() const;
+
+    /** B-645 (D-282 final): the character's Reflex points plus gear's at their tier worth (no Body multiplier). */
+    UFUNCTION(BlueprintPure, Category = "Combat|Actions")
+    int32 GetReflexPointsForActions() const;
 
     /** The action points toward the next Max Action (175 -> 75), for "Max 3 (+75/100)". */
     UFUNCTION(BlueprintPure, Category = "Combat|Actions")
