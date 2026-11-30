@@ -357,9 +357,25 @@ void FLoadoutScreenSpec::Define()
 		const TArray<FLoadoutScreenChoice> Stones = WoRLoadoutScreen::BuildSocketChoices(Loadout, ECharacterClass::Generic, Hammer, LoadoutScreenSockets::STONE,
 																						Carried, {Free}, {});
 		TestTrue(TEXT("the stone socket takes the stone only"), Stones.Num() == 1 && Stones[0].Crystal == Stone);
-		TestEqual(TEXT("a filled socket offers nothing"),
-				  WoRLoadoutScreen::BuildSocketChoices(Loadout, ECharacterClass::Generic, Page.Rows[LOADOUT_SCREEN_TEST_FIRST], LoadoutScreenSockets::CRYSTAL,
-													   Carried, {Free}, {}).Num(), 0);
+		// B-648 (Q-648): a filled socket offers the same choices, each a swap for the Garnet in it, asked first.
+		const FLoadoutScreenRow &Sword = Page.Rows[LOADOUT_SCREEN_TEST_FIRST];
+		const TArray<FLoadoutScreenChoice> Swaps =
+			WoRLoadoutScreen::BuildSocketChoices(Loadout, ECharacterClass::Generic, Sword, LoadoutScreenSockets::CRYSTAL, Carried, {Free}, {});
+		if (TestEqual(TEXT("a filled socket offers the two gems and the evolution, as swaps"), Swaps.Num(), 3))
+		{
+			TestTrue(TEXT("the C gem swap fits"), Swaps[1].Crystal == Citrine && Swaps[1].Refusal.IsEmpty());
+			TestEqual(TEXT("a gem for the gem: the cells stay"), Swaps[1].NewSpent, Page.Spent);
+			const FString Ask = WoRLoadoutScreen::GetSwapSocketWarning(Sword, LoadoutScreenSockets::CRYSTAL, Swaps[1]).ToString();
+			TestTrue(FString::Printf(TEXT("the swap is asked first, naming what is destroyed (%s)"), *Ask),
+					 Ask.StartsWith(TEXT("Swap in ")) && Ask.EndsWith(TEXT("will be destroyed.")));
+		}
+		TestTrue(TEXT("an empty socket asks nothing"), WoRLoadoutScreen::GetSwapSocketWarning(Hammer, LoadoutScreenSockets::CRYSTAL, Crystal[1]).IsEmpty());
+		FLoadoutScreenRow BuiltIn = Sword;
+		BuiltIn.bCrystalFixed = true;
+		const TArray<FLoadoutScreenChoice> Locked =
+			WoRLoadoutScreen::BuildSocketChoices(Loadout, ECharacterClass::Generic, BuiltIn, LoadoutScreenSockets::CRYSTAL, Carried, {Free}, {});
+		TestTrue(TEXT("a built-in crystal refuses every swap (CL-28d)"),
+				 !Locked.IsEmpty() && !Locked.ContainsByPredicate([](const FLoadoutScreenChoice &Choice) { return Choice.Refusal.IsEmpty(); }));
 	});
 
 	It("B-612 (Crown's path): an S Emerald fits an S axe's empty crystal socket when no other S crystal is in", [this]()

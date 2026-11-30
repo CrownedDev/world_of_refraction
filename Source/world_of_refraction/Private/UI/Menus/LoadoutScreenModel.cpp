@@ -778,9 +778,15 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 	using namespace LoadoutScreenBuild;
 
 	TArray<FLoadoutScreenChoice> Choices;
-	if (!HasSocket(Row, Socket) || !Row.Sockets[Socket].bEmpty)
+	if (!HasSocket(Row, Socket))
 	{
 		return Choices;
+	}
+	// B-648 (Q-648): a filled socket offers the same choices as swaps; one that can't be emptied refuses them all.
+	FText CantEmpty;
+	if (!Row.Sockets[Socket].bEmpty)
+	{
+		GetTakeOffSocketWarning(Row, Socket, CantEmpty);
 	}
 	const FLoadoutScreenPage Before = BuildGearPage(Loadout, Class);
 	// D-280: a socketed S crystal has no cap (only S gems used as items count), so a socket choice isn't refused for it.
@@ -794,6 +800,10 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		if (bInUse)
 		{
 			Choice.Refusal = LOCTEXT("RefuseEvolutionInUse", "Already in use.");
+		}
+		else if (!CantEmpty.IsEmpty())
+		{
+			Choice.Refusal = CantEmpty;
 		}
 		else if (!GearSockets::AcceptsCrystal(Row.AcceptedCrystal, Choice.Crystal.Type)) // D-231 point 5 (B-540)
 		{
@@ -926,9 +936,19 @@ FText WoRLoadoutScreen::ApplySocketChoice(UWorld *World, const FLoadoutScreenMem
 	{
 		return Choice.Refusal;
 	}
-	if (!LoadoutScreenBuild::HasSocket(Row, Socket) || !Row.Sockets[Socket].bEmpty)
+	if (!LoadoutScreenBuild::HasSocket(Row, Socket))
 	{
-		return LOCTEXT("RefuseSocketFull", "Take what's in this socket off first.");
+		return LOCTEXT("RefuseNoSocket", "This piece has no such socket.");
+	}
+	if (!Row.Sockets[Socket].bEmpty)
+	{
+		// B-648 (Q-648): a swap: what is in it comes out first (CL-28b: a gem or stone is destroyed, an evolution goes back).
+		const FText Refusal = TakeOffSocket(World, Member, Row, Socket);
+		if (!Refusal.IsEmpty())
+		{
+			return Refusal;
+		}
+		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutScreen] socket %d of %s emptied for the swap to %s"), Socket + 1, *Row.Name.ToString(), *Choice.Row.Name.ToString());
 	}
 	const bool bAdapter = Row.Kind == ELoadoutScreenRowKind::Adapter;
 	const bool bDone = Choice.EvolutionID.IsValid()
@@ -958,6 +978,18 @@ FText WoRLoadoutScreen::GetTakeOffSocketWarning(const FLoadoutScreenRow &Row, in
 	}
 	// CL-28b (B-533, D-231): only this socket empties; a socketed gem or stone is used up.
 	return FText::Format(LOCTEXT("WarnSocketOff", "X again: {0} comes out and is destroyed. The other socket keeps its own."), Taken.Name);
+}
+
+FText WoRLoadoutScreen::GetSwapSocketWarning(const FLoadoutScreenRow &Row, int32 Socket, const FLoadoutScreenChoice &Choice)
+{
+	if (!LoadoutScreenBuild::HasSocket(Row, Socket) || Row.Sockets[Socket].bEmpty)
+	{
+		return FText::GetEmpty();
+	}
+	const FLoadoutScreenSocket &Worn = Row.Sockets[Socket];
+	return Socket == LoadoutScreenSockets::CRYSTAL && Worn.bEvolution
+			   ? FText::Format(LOCTEXT("SwapEvolutionOut", "Swap in {0}? {1} goes back to your evolutions with some wear."), Choice.Row.Name, Worn.Name)
+			   : FText::Format(LOCTEXT("SwapDestroys", "Swap in {0}? {1} will be destroyed."), Choice.Row.Name, Worn.Name);
 }
 
 FText WoRLoadoutScreen::TakeOffSocket(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row, int32 Socket)
