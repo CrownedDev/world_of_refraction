@@ -24,7 +24,6 @@ class WORLD_OF_REFRACTION_API UStanceData : public UPrimaryDataAsset
     GENERATED_BODY()
 
 public:
-    // ==================== IDENTITY ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     FString StanceName = TEXT("Unnamed Stance");
@@ -32,18 +31,12 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity", meta = (MultiLine = true))
     FString Description = TEXT("");
 
-    // ==================== ANIMATION ====================
-
     /** Idle animation montage (legacy - for manual playback) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
     UAnimMontage *IdleAnimMontage = nullptr;
 
-    // ==================== PRESENTATION ====================
-
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
     UTexture2D *Icon = nullptr;
-
-    // ==================== UTILITY ====================
 
     UFUNCTION(BlueprintPure, Category = "Stance")
     FString GetDisplayName() const { return StanceName; }
@@ -51,14 +44,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "Stance")
     bool HasAnimation() const { return IdleAnimMontage != nullptr; }
 
-    // ==================== DEBUG ====================
-
     /** Logs UStanceDataDebug::GetStanceStatsString. */
     UFUNCTION(CallInEditor, Category = "Debug")
     void PrintStanceData();
 
 #if WITH_EDITOR
-    /** Warning only: no idle montage. */
     virtual EDataValidationResult IsDataValid(FDataValidationContext &Context) const override;
 #endif
 };

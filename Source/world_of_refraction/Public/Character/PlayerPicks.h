@@ -20,9 +20,7 @@ struct WORLD_OF_REFRACTION_API FPlayerPicks
 {
 	GENERATED_BODY()
 
-	/** Empty: no picks (a character that has its own asset). D-228 (2026-11-17): no longer typed; a new game sets it to
-	 *  the character's kind name and an older save keeps its typed one, ignored for what is shown (WoRNewGame::
-	 *  GetCharacterName). A hub recruit's is its row's name. */
+	/** Empty: no picks (a character that has its own asset). (D-228) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	FString Name;
 
@@ -57,11 +55,9 @@ struct WORLD_OF_REFRACTION_API FPlayerPicks
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	bool bGuest = false;
 
-	/** D-228 (2026-11-17): a guest's player name on the host (its online name), set when it joins: its build name
-	 *  in place of the typed name. Empty in an older save: that guest's typed Name stands in, so its key holds. */
+	/** D-228 (2026-11-17): a guest's player name on the host (its online name), set when it joins: its build name in place of the typed name. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	FString GuestKey;
 
-	/** A built player: these picks make its character data. */
 	bool IsSet() const { return !Name.IsEmpty(); }
 };
