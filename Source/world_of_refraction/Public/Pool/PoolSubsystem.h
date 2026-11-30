@@ -1,31 +1,4 @@
-// PoolSubsystem.h
-// The persistent owned-item POOL — the account/meta layer that survives level
-// transitions (hub <-> combat) WITHIN a session. A GameInstanceSubsystem (the same
-// pattern as UEconomyService / UDamageCalculator): auto-registered, GI-lifetime, no
-// manual wiring.
-//
-// PHASE 1c — ALL OWNED TYPES + INERT. The subsystem now holds every owned type, grouped
-// into the three browse categories the structured-pool design defines:
-//   - ARMOURY:   OwnedWeapons, OwnedRings, OwnedEvolutions
-//   - KNOWLEDGE: OwnedSpells, OwnedAbilities
-//   - ITEMS:     Crystals + Stones (counted stacks; mirrors the run 2-pool split)
-//   - WALLET:    the currency value-block (separate from the 3 browse categories)
-// Each gear/skill store reuses the SAME struct the run components use, so pool <-> run
-// is a structural copy, not a translation. The Crystal/Augment 2-bucket BROWSE split is
-// a later (1c-iii) view-layer concern — storage here mirrors UCrystalInventoryComponent's
-// two pools verbatim.
-//
-// STILL INERT. The subsystem is registered, but NOTHING draws from or writes to it: the
-// run components (UInventoryComponent / UCrystalInventoryComponent / UCurrencyComponent /
-// UEvolutionInventoryComponent) are UNCHANGED and still own all live state. Pure additive
-// foundation.
-//
-// Saved by explicit structs (FSavedPool, D-059; B-348 removed the SaveGame tags). In-session GI persistence
-// works as-is because every UObject ref is a DATA ASSET (always-loaded); cross-session
-// disk save will need soft-reference handling for those raw pointers (flagged for that
-// phase). Currency is POD — it has no such caveat.
-//
-// See Resources_Design.md (Pool-arc plan) + Architecture/TierOnInstance.md.
+// D-059
 
 #pragma once
 
@@ -66,7 +39,7 @@ struct FPoolGearView
     int32 Num() const { return Weapons.Num() + Adapters.Num() + Evolutions.Num(); }
 };
 
-/** D-250: everything one character carries (crystal and stone stacks, no limit) and its fight-item pick: up to SlotCount of the carried kinds that have a use, ITEM_SLOTS_START slots to begin with. (D-117, Q-322) */
+/** Everything one character carries (crystal and stone stacks, no limit) and its fight-item pick: up to SlotCount of the carried kinds that have a use, ITEM_SLOTS_START slots to begin with. (D-117, Q-322, D-250) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FPoolPouch
 {
@@ -80,8 +53,7 @@ struct WORLD_OF_REFRACTION_API FPoolPouch
     UPROPERTY()
     int32 SlotCount = InventoryConstants::ITEM_SLOTS_START;
 
-    /** D-250: the carried kinds this character takes into fights, in pick order, at most SlotCount. Saved since
-     *  v45 (FSavedPouch::FightItemStacks, Q-250). */
+    /** The carried kinds this character takes into fights, in pick order, at most SlotCount. Saved since v45 (FSavedPouch::FightItemStacks, Q-250). (D-250) */
     UPROPERTY()
     TArray<FCrystalId> FightItems;
 };
@@ -142,8 +114,7 @@ namespace PoolConstants
     constexpr int32 MAX_CUSTOM_LOADOUTS = 5;
 }
 
-/** B-316b (Q-316, Q-316b): one character's learned skills, its own and kept (they used to come from its asset at
- *  every spawn). One instance per skill: a give moves it. */
+/** One character's learned skills, its own and kept (they used to come from its asset at every spawn). One instance per skill: a give moves it. (Q-316, Q-316b) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FPoolSkills
 {
@@ -156,8 +127,7 @@ struct WORLD_OF_REFRACTION_API FPoolSkills
     TArray<FAbilityInstance> Abilities;
 };
 
-/** B-626c: one character's picked infusion looks, look key (an element, or Ice) -> the look. D-279 (B-638): one map
- *  per place. */
+/** One character's picked infusion looks, look key (an element, or Ice) -> the look. D-279 (B-638): one map per place. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FPoolLookPicks
 {
@@ -186,7 +156,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPoolSkillsChanged, FName, Charact
 // D-221
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnWornGearChanged, FName, CharacterKey);
 
-/** B-311 (D-111): one character's custom loadouts, pieces referenced by owned GUID. */
+/** One character's custom loadouts, pieces referenced by owned GUID. (D-111) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FPoolCustomLoadouts
 {
@@ -580,7 +550,7 @@ private:
     UPROPERTY()
     TArray<FEvolutionInventoryEntry> OwnedEvolutions;
 
-    /** B-380b: owned apparel (a handful at most: found by a scan, no GUID index). */
+    /** Owned apparel (a handful at most: found by a scan, no GUID index). */
     UPROPERTY()
     TArray<FApparelEntry> OwnedApparel;
 
@@ -647,27 +617,27 @@ private:
     UPROPERTY()
     TSet<FName> BankedCharacters;
 
-    /** B-321: gear PersistentID / evolution InstanceID -> the owning character key. */
+    /** Gear PersistentID / evolution InstanceID -> the owning character key. */
     UPROPERTY()
     TMap<FGuid, FName> GearOwners;
 
-    /** B-311: character key -> its custom loadouts. */
+    /** Character key -> its custom loadouts. */
     UPROPERTY()
     TMap<FName, FPoolCustomLoadouts> CustomLoadouts;
 
-    /** D-221 (B-505): character key -> what it wears now. */
+    /** Character key -> what it wears now. (D-221) */
     UPROPERTY()
     TMap<FName, FWornGear> WornGear;
 
-    /** B-316b: character key -> its learned skills (present once banked, even when empty). */
+    /** Character key -> its learned skills (present once banked, even when empty). */
     UPROPERTY()
     TMap<FName, FPoolSkills> CharacterSkills;
 
-    /** B-626c: the owned infusion looks. */
+    /** The owned infusion looks. */
     UPROPERTY()
     TArray<FSoftObjectPath> OwnedInfusionLooks;
 
-    /** B-626c: character key -> its picked looks. */
+    /** Character key -> its picked looks. */
     UPROPERTY()
     TMap<FName, FPoolLookPicks> InfusionLookPicks;
 
@@ -701,19 +671,19 @@ private:
 
     TMap<FCrystalId, int32> RunStartItems;
 
-    /** B-509: GearIDs of hub gear (IsHubGear). */
+    /** GearIDs of hub gear (IsHubGear). */
     UPROPERTY()
     TSet<FGuid> HubGear;
 
-    /** B-511: character key -> its minted class default kit (MintClassDefaultKit). Saved (FSavedPool::ClassDefaultKits). */
+    /** Character key -> its minted class default kit (MintClassDefaultKit). Saved (FSavedPool::ClassDefaultKits). */
     UPROPERTY()
     TMap<FName, FClassDefaultKitIDs> ClassDefaultKits;
 
-    /** B-508: character key -> its worn-gear record as the run began (SnapshotRunStartGear). */
+    /** Character key -> its worn-gear record as the run began (SnapshotRunStartGear). */
     UPROPERTY()
     TMap<FName, FWornGear> RunStartWornGear;
 
-    /** B-523: character key -> its hub skill list while a run uses its run list (BeginRunSkills). */
+    /** Character key -> its hub skill list while a run uses its run list (BeginRunSkills). */
     UPROPERTY()
     TMap<FName, FPoolSkills> RunStartSkills;
 

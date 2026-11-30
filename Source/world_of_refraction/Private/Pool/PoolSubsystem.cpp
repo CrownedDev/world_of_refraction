@@ -1,5 +1,3 @@
-// PoolSubsystem.cpp
-// Phase 1c (all owned types, INERT) implementation. See PoolSubsystem.h.
 
 #include "Pool/PoolSubsystem.h"
 #include "Equipment/Apparel/ApparelData.h"

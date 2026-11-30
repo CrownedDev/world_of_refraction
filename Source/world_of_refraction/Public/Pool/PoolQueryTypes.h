@@ -1,8 +1,3 @@
-// PoolQueryTypes.h
-// Query shapes for the structured pool: the fixed-axis FILTER + the per-category RETURN
-// views. Separated from the subsystem so both the pool AND (later) the run-inventory
-// facade can share one filter/result vocabulary. Pure data — no logic (the translation
-// lives in PoolAccessors).
 
 #pragma once
 
