@@ -3,7 +3,7 @@
 #include "Online/WoRSessionSubsystem.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSubsystemUtils.h"
-#include "Online/OnlineSessionNames.h" // SEARCH_LOBBIES
+#include "Online/OnlineSessionNames.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
@@ -16,7 +16,6 @@ namespace
 {
 	constexpr int32 SESSION_SEARCH_MAX_RESULTS = 20;
 	const FName SESSION_NULL_SUBSYSTEM(TEXT("NULL"));
-	/** The platform's default friends list (EFriendsLists::Default spells it "default"). */
 	const FString FRIENDS_LIST_NAME(TEXT("default"));
 }
 
@@ -60,7 +59,6 @@ bool UWoRSessionSubsystem::HostSession()
 		UE_LOG(LogWoR, Warning, TEXT("[Session] Host: already starting one"));
 		return false;
 	}
-	// Review fix: one session at a time; leave first (on EOS a destroy finishes later, so destroy-then-create fails).
 	if (Sessions->GetNamedSession(NAME_GameSession))
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[Session] Host: a session already exists (wor.Session.Leave first)"));
@@ -92,9 +90,8 @@ void UWoRSessionSubsystem::HandleCreateComplete(FName SessionName, bool bWasSucc
 		return;
 	}
 	bHosting = true;
-	OnSessionCreated.Broadcast(true); // B-234b review: before the reopen, so a hand-over's run waits for the new world
-	// The current level again as a listen server, so friends can join (the hub, D-103).
-	// Review fix: OpenLevel, not ServerTravel: the game modes use seamless travel, which opens no listen socket.
+	OnSessionCreated.Broadcast(true);
+	// D-103
 	UGameplayStatics::OpenLevel(World, FName(*UGameplayStatics::GetCurrentLevelName(World, /*bRemovePrefixString=*/true)),
 								/*bAbsolute=*/true, TEXT("listen"));
 }
@@ -139,7 +136,7 @@ void UWoRSessionSubsystem::HandleFindComplete(bool bWasSuccessful)
 		Sessions->ClearOnFindSessionsCompleteDelegate_Handle(FindHandle);
 	}
 	UE_LOG(LogWoR, Display, TEXT("[Session] Find %s:%s"), bWasSuccessful ? TEXT("done") : TEXT("failed"), *GetSessionString());
-	OnSessionsFound.Broadcast(); // B-234b: a hand-over looks for the next host here
+	OnSessionsFound.Broadcast();
 }
 
 bool UWoRSessionSubsystem::JoinFoundSession(int32 Index)
@@ -170,7 +167,7 @@ bool UWoRSessionSubsystem::JoinResult(const FOnlineSessionSearchResult &Result)
 		FOnJoinSessionCompleteDelegate::CreateUObject(this, &UWoRSessionSubsystem::HandleJoinComplete));
 	if (!Sessions->JoinSession(Player->GetControllerId(), NAME_GameSession, Result))
 	{
-		Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle); // review fix: no stale handler on the next join
+		Sessions->ClearOnJoinSessionCompleteDelegate_Handle(JoinHandle);
 		UE_LOG(LogWoR, Warning, TEXT("[Session] Join: JoinSession refused"));
 		return false;
 	}
@@ -199,7 +196,6 @@ void UWoRSessionSubsystem::HandleJoinComplete(FName SessionName, EOnJoinSessionC
 
 void UWoRSessionSubsystem::Deinitialize()
 {
-	// Review fix: nothing calls back into a gone subsystem, and the session doesn't outlive the game instance.
 	if (IOnlineSessionPtr Sessions = GetSessionInterface())
 	{
 		Sessions->ClearOnCreateSessionCompleteDelegate_Handle(CreateHandle);
@@ -285,7 +281,6 @@ void UWoRSessionSubsystem::HandleInviteAccepted(const bool bWasSuccessful, const
 	{
 		return;
 	}
-	// One session at a time (as HostSession): a player still in its own session leaves it first.
 	if (IOnlineSessionPtr Sessions = GetSessionInterface(); Sessions.IsValid() && Sessions->GetNamedSession(NAME_GameSession))
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[Session] Invite: leave your session first (wor.Session.Leave), then accept again"));
