@@ -1743,6 +1743,21 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
 
+### D-287 — Loadout costs by class ("lore accurate")
+**Status:** DECIDED (Crown, 2026-11-30, lore, through the brain; replaces D-206's costs; the limits stay) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-665)
+**Answer (Crown):** each class pays for its gear in its 5 cells:
+
+| | Generic | Resonator | Refractor |
+|---|---|---|---|
+| Weapon | 1 | 2 | 2 |
+| Adapter | 2 | 1 | 2 |
+| Evolution (in a socket or alone) | 2 | 2 | 2 |
+| Crystal / stone | 0 | 0 | 0 |
+| Cells | 5 | 5 | 5 (was 2) |
+
+So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolution; a Resonator fits a weapon and 3 adapters. A Refractor's one piece always fits (at most 4): fitting a new weapon or adapter **swaps** its piece out to the inventory with a notice, but a bonded evolution is never swapped ("Bonded: a Spiritualist can release it.", D-285). A saved loadout over its cells loses the extra pieces on load, with a notice.
+**Built (B-665):** `FLoadoutClassLimits::WeaponCost` / `AdapterCost` (`Public/Loadout/LoadoutRules.h:160-181`); `FLoadoutRules::SlotCost(Slot, Class)` (`Private/Loadout/LoadoutRules.cpp:550`); the gem and evolution costs (`Public/Loadout/LoadoutConstants.h:41-52`). The pouch's capacity costs are unchanged. Q-159's Refractor stone drop (finding `PrimaryStone`) no longer fires: a Refractor can't go over (`LoadoutRules.cpp:614`). No Yes / No box for the swap: the swapped piece keeps its sockets, nothing is destroyed (Q-648 asks only when something is).
+
 ### D-286 — No buyback: a sale is final
 **Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 (assessment) · **Blocks:** nothing (B-660)
 **Answer (Crown):** a vendor never buys back what it was sold. A sale is final; the Yes / No box asks first, with No lit (B-660).
@@ -2848,6 +2863,7 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Rules kept:** the weapon's own passives work while it is active (CL-19); an evolution on gear gives its passives only to an action that gear powers at infusion level 2 (CL-28c). The weapon swap swaps passives and stance as today.
 
 ### D-206 — Loadout costs: the gear is free, only what is in it costs
+**Costs replaced by D-287 (Crown, 2026-11-30): gear costs by class, gems free. The limits below stand.**
 **Status:** ANSWERED (Crown, 2026-11-14; replaces Q-357's "frame + attachment" and changes D-110, CL-03, CL-04, CL-10, CL-11, CL-12) · **Raised:** 2026-11-14 · **Blocks:** B-472, B-473, B-476
 **Answer (Crown):**
 - **A weapon or adapter itself costs 0.** A crystal costs **1**, an augment stone **1**, an evolution **2** (it sits in the crystal socket). An evolution alone (a primary or the seat) costs **2**. So a weapon with a crystal costs 1, the same as an adapter with a crystal.
