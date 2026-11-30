@@ -1,12 +1,4 @@
-// CombatControl.h
-// B-071: who drives a combatant this fight. One answer for the turn router, the AI
-// defense synthesis and the local player's defense input.
-//
-// A pawn is player-driven when the PlayerController possesses it (the leader) OR its
-// UCharacterDataComponent::bPlayerDriven flag is set (a Player-controlled party member
-// the PC doesn't possess, D-004). Anything else is bot-driven. A non-pawn actor (the
-// test harness's bare combatant) is neither: callers keep their own non-pawn rule.
-//
+// D-004
 // TODO(co-op): bPlayerDriven means "the LOCAL player"; remote players need an owner id.
 
 #pragma once
@@ -36,7 +28,6 @@ namespace CombatControl
 		return IsPlayerDriven(Cast<APawn>(Actor));
 	}
 
-	/** B-346: an AI seat's difficulty for this fight (Medium when none was set, or no character data). */
 	inline EAIDifficulty GetAISeatDifficulty(const AActor *Actor)
 	{
 		const UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
@@ -51,7 +42,6 @@ namespace CombatControl
 		}
 	}
 
-	/** Set or clear the per-fight Player flag. No effect on possession: a possessed pawn stays player-driven. */
 	inline void SetPlayerDriven(AActor *Actor, bool bPlayerDriven)
 	{
 		if (UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr)
