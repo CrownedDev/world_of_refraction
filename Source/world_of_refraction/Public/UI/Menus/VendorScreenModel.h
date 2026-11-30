@@ -37,7 +37,9 @@ enum class EVendorScreenTab : uint8
 	Merge,
 	Upgrade,
 	/** B-616c: the Combat Master's Upgrade, the member's learned skills (named "Upgrade" too). */
-	SkillUpgrade
+	SkillUpgrade,
+	/** B-656 (D-285): the Spiritualist releases a bonded evolution. */
+	Release
 };
 
 /** B-616: one "what changes" line of Details: "Tier  C → A", better or worse. */
@@ -201,6 +203,13 @@ namespace WoRVendorScreen
 	/** B-456d: the Curses tab (mockup 4_spiritualist_curses.png). A row per curse the player holds, with its clear
 	 *  price; greyed with the clear's own reason (and during a run, the hub-only rule). */
 	WORLD_OF_REFRACTION_API FVendorScreenPage BuildCursesPage(UWorld *World, AActor *Payer);
+
+	/** B-656 (Q-656): what a Release costs, in the place's currency (UEconomyService::GetPlaceCurrency). TODO: tune. */
+	constexpr int32 EVOLUTION_RELEASE_PRICE = 200;
+
+	/** B-656 (D-285): the Release tab. A row per party member whose primary place holds a bonded evolution (Row.Member),
+	 *  with the price; greyed when Payer can't pay. Placeholder until the CommonUI screen (D-024). */
+	WORLD_OF_REFRACTION_API FVendorScreenPage BuildReleasePage(UWorld *World, AActor *Payer);
 
 	/** B-456d: the Merge tab (mockup 6_merge_crystals.png). A row per crystal kind Member holds, aiming at Targets' tier
 	 *  for it (else the highest it can make): what it uses, makes, gives back and costs; greyed with the merge's own
