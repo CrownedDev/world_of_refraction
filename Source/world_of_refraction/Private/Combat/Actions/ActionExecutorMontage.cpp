@@ -370,6 +370,12 @@ void UActionExecutor::ResolveImpactFrame(int32 Index)
 	const int32 HitCount = Skill ? Skill->HitCount : 0;
 	UE_LOG(LogTemp, Verbose, TEXT("[ImpactFrame] impact %d of %d for %s"),
 		   Index, HitCount, *GetNameSafe(Executor));
+	if (Index == 0)
+	{
+		// S-2: the hit end of the [TurnPace] lines (AIDecisionManager.cpp).
+		UE_LOG(LogWoRCombat, Log, TEXT("[TurnPace] %.2f: %s's first impact"),
+			   GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, *GetNameSafe(Executor));
+	}
 	OnImpactFrame.Broadcast(Executor, Index);
 
 	if (UDefenseSystem *DefenseSys = GetDefenseSystem())

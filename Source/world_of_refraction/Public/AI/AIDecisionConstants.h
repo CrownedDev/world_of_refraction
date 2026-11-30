@@ -26,14 +26,15 @@ namespace AIConstants
     constexpr float STATUS_MULTIPLIER_THREAT_MULT = 1.5f;
     constexpr float SPELL_POWER_THREAT_MULT = 2.0f;
 
-    constexpr float EASY_THINK_MIN = 2.0f;
-    constexpr float EASY_THINK_MAX = 3.5f;
+    // S-2: the next actor starts within about 0.5-1 s of the hand-over (Expedition 33's pace); harder still answers faster.
+    constexpr float EASY_THINK_MIN = 0.6f;
+    constexpr float EASY_THINK_MAX = 0.9f;
 
-    constexpr float MEDIUM_THINK_MIN = 1.0f;
-    constexpr float MEDIUM_THINK_MAX = 2.0f;
+    constexpr float MEDIUM_THINK_MIN = 0.45f;
+    constexpr float MEDIUM_THINK_MAX = 0.7f;
 
-    constexpr float HARD_THINK_MIN = 0.5f;
-    constexpr float HARD_THINK_MAX = 1.0f;
+    constexpr float HARD_THINK_MIN = 0.3f;
+    constexpr float HARD_THINK_MAX = 0.5f;
 
     constexpr float EXPERT_THINK_MIN = 0.2f;
     constexpr float EXPERT_THINK_MAX = 0.3f;
