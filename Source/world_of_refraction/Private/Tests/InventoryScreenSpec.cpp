@@ -1202,8 +1202,11 @@ void FInventoryScreenSpec::Define()
 		TestFalse(TEXT("... its lines are gone"), Screen->GetSkillRows().ContainsByPredicate([](const FLoadoutV2SkillRowRef &Ref) { return Ref.Entry == 0 && !Ref.bHeader; }));
 		Screen->ClickLine(0);
 		TestTrue(TEXT("a click opens it again"), Screen->IsSkillSectionOpen(0) && Screen->GetSkillRows().IsValidIndex(1) && Screen->GetSkillRows()[1].Entry == 0);
+		const int32 LinesBefore = Screen->GetSkillRows().Num();
 		Screen->PressConfirm(); // Y on the header: nothing to take out, nothing changes
 		TestEqual(TEXT("Y on a header changes no slot"), SkillsPage.Entries[0].Filled, First.Filled);
+		TestTrue(TEXT("... nor the lines, and the header stays lit and open"),
+				 Screen->GetSkillRows().Num() == LinesBefore && Screen->GetSelected() == 0 && Screen->IsSkillSectionOpen(0));
 		Screen->PressBack();
 	});
 }

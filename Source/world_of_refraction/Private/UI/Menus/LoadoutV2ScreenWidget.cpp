@@ -950,6 +950,7 @@ const FLoadoutScreenRow *ULoadoutV2ScreenWidget::GetFocusedApparelRow() const
 
 void ULoadoutV2ScreenWidget::RefreshSkills()
 {
+	const int32 EntryCountBefore = SkillsPage.Entries.Num();
 	SkillsPage = FLoadoutV2SkillsPage();
 	SkillRows.Reset();
 	SkillChoices.Reset();
@@ -961,6 +962,10 @@ void ULoadoutV2ScreenWidget::RefreshSkills()
 	if (!SkillsPage.Source.Refusal.IsEmpty() && Message.IsEmpty())
 	{
 		Message = SkillsPage.Source.Refusal; // why there are no entries (the member isn't in this level)
+	}
+	if (SkillsPage.Entries.Num() != EntryCountBefore)
+	{
+		ClosedSkillEntries.Reset(); // B-653: the closed ones are indexes; an entry came or went, so every one opens
 	}
 	// B-653 (Crown): each entry a section (its header, then B-643's filled slots and + Add skill lines).
 	SkillRows = WoRLoadoutV2Skills::GetSectionRows(SkillsPage, ClosedSkillEntries);
