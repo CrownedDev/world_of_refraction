@@ -1,5 +1,3 @@
-// CombatPickRequest.cpp
-// B-229. See CombatPickRequest.h.
 
 #include "Combat/Actions/CombatPickRequest.h"
 #include "Infusion/InfusionConstants.h"
@@ -18,7 +16,6 @@ namespace CombatPickInternal
 	bool IsDefinedValue(TEnum Value)
 	{
 		const UEnum *Enum = StaticEnum<TEnum>();
-		// IsValidEnumValue also accepts the generated _MAX entry; refuse it.
 		return Enum && Enum->IsValidEnumValue(static_cast<int64>(Value)) && static_cast<int64>(Value) < Enum->GetMaxEnumValue();
 	}
 }
@@ -61,7 +58,7 @@ FAction FCombatPickRequest::ToAction() const
 	{
 		const int32 Level = FMath::Clamp(InfusionLevel, 0, InfusionConstants::MAX_INFUSION_LEVEL);
 		Action.SelectedSource = InfusionSource;
-		Action.bIceInfusion = bIceInfusion; // the executor honours it only on a Water source
+		Action.bIceInfusion = bIceInfusion;
 		if (ActionType == EActionType::Spell)
 		{
 			Action.SpellInfusionLevel = Level;

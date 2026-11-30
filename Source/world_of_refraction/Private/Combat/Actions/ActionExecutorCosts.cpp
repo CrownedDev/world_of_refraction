@@ -1,7 +1,3 @@
-// ActionExecutorCosts.cpp
-// B-033 (move-only): UActionExecutor's cost resolution (the action energy cost, the charge
-// infusion bands and multipliers, commit-time cost application), moved out of
-// ActionExecutor.cpp unchanged.
 
 #include "Combat/Actions/ActionExecutor.h"
 #include "ActionExecutorInternal.h"
@@ -50,7 +46,7 @@
 #include "Equipment/Rings/RingData.h"
 #include "Infusion/InfusionVFXComponent.h"
 #include "Loadout/LoadoutComponent.h"
-#include "Inventory/InventoryComponent.h" // ResolveSpellTier/ResolveAbilityTier (spell-instance ii-c)
+#include "Inventory/InventoryComponent.h"
 #include "Equipment/FEquipmentStatBonus.h"
 #include "Combat/Damage/TierGapConstants.h"
 #include "Combat/Damage/TierPowerConstants.h"
@@ -71,14 +67,10 @@
 
 int32 UActionExecutor::CalculateActionEnergyCost(AActor *Actor, const FAction &Action) const
 {
-	// B-435 (D-174): each same-element source pays its own cost. The picked source pays as before; a stacked
-	// Innate or Evolution source adds its EP (crystal sources pay wear at commit). Preview == spend still holds:
-	// ExecuteAbilityAsync and validation both read this (the spend reads the stack resolved at commit).
+	// D-174
 	const TArray<EInfusionSourceOption> Stack = GetSameElementInfusionSources(Actor, Action);
 	if (Action.ActionType == EActionType::Spell && Stack.Num() > 0)
 	{
-		// B-435b: a spell's stack, its picked source first, each paying the spell's EP as cast from that source (a
-		// ring or weapon-crystal source is free; a stacked Innate or Evolution pays even when the origin is free).
 		int32 SpellCost = 0;
 		for (const EInfusionSourceOption Source : Stack)
 		{
@@ -114,7 +106,7 @@ int32 UActionExecutor::CalculateSpellSourceEnergyCost(AActor *Actor, const FActi
 		AsSource.SpellSource = ESpellSource::WeaponCrystal;
 		break;
 	default:
-		break; // Raw / None: the spell's own origin prices it
+		break;
 	}
 	return CalculateSourceEnergyCost(Actor, AsSource);
 }
@@ -125,15 +117,13 @@ int32 UActionExecutor::CalculateStackedSourceEnergyCost(AActor *Actor, const FAc
 	{
 		return 0;
 	}
-	FAction AsSource = Action; // an ability's stacked source: the source alone sets the EP (spells: CalculateSpellSourceEnergyCost)
+	FAction AsSource = Action;
 	AsSource.SelectedSource = Source;
 	return CalculateSourceEnergyCost(Actor, AsSource);
 }
 
 int32 UActionExecutor::CalculateSourceEnergyCost(AActor *Actor, const FAction &Action) const
 {
-	// D8: a deferred fire already paid its full cost at ARM — the fire-time
-	// resubmission is cost-free. Dormant until 8c sets the flag.
 	if (Action.bIsDeferredFire)
 	{
 		return 0;
@@ -146,20 +136,12 @@ int32 UActionExecutor::CalculateSourceEnergyCost(AActor *Actor, const FAction &A
 	case EActionType::Spell:
 		if (Action.SpellData)
 		{
-			// Ring and weapon crystal spells (including ring/weapon-attached
-			// evolutions) are free to cast. Only innate refraction spells and
-			// primary-slot evolution spells draw energy.
 			if (Action.SpellSource == ESpellSource::RingCrystal ||
 				Action.SpellSource == ESpellSource::WeaponCrystal)
 			{
 				return 0;
 			}
 
-			// Broken Darkness: primary-slot evolution casts are free at the EP
-			// layer (durability wear in ExecuteSpellAsync is the cost), EXCEPT
-			// when the player explicitly infuses with their innate (Darkness)
-			// element at L1/L2 — that conversion pays EP on top of wear.
-			// Non-BD evolution casts always draw EP.
 			if (Action.SpellSource == ESpellSource::Evolution)
 			{
 				UCharacterDataComponent *CharComp = GetCharacterDataComponent(Actor);
@@ -176,30 +158,21 @@ int32 UActionExecutor::CalculateSourceEnergyCost(AActor *Actor, const FAction &A
 			}
 
 			int32 BaseCost = Action.SpellData->CalculateEnergyCost(CharData);
-			// Spell infusion: the base x the charge level (D-126). This function is BOTH the spell preview AND the
-			// spell spend (ExecuteSpellAsync calls it), so preview == spend.
+			// D-126
 			const UCharacterDataComponent *Comp = GetCharacterDataComponent(Actor);
 			const float CostMultiplier = ComputeInfusionCostMultiplier(Action.SpellInfusionLevel, /*bIsSpell*/ true, Comp);
-			// Efficiency reduction — character substat + equipment BonusEfficiency.
 			const float EfficiencyMult = GetEffectiveEnergyCostEfficiencyMultiplier(Actor);
-			// Own-tier power: SAME-DIRECTION cost (higher tier = higher cost), not reciprocal.
 			const float PowerMult = TierPowerScaling::GetTierPowerMultiplier(UInventoryComponent::ResolveSpellTier(Actor, Action.SpellData));
-			// Tier-gap cost (Cluster 3a): reciprocal gap — cheaper through a stronger
-			// channel, pricier through a weaker one. Own ladder, not the damage accessor.
-			// D-271 (B-593): an Ice infusion costs more, except on a spell marked Deals Ice.
+			// D-271
 			const float IceMult = GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action));
 			return FMath::RoundToInt(BaseCost * CostMultiplier * IceMult * EfficiencyMult * PowerMult * GetTierGapCostMultiplier(Actor, Action));
 		}
 		break;
 
 	case EActionType::Ability:
-		// Cluster 3: covers attacks too (folded into Ability). Reads the merged pointer so a
-		// cost-bearing attack reports the same cost the merged dispatch spends; default attacks
-		// (BaseEnergyCost=0) report 0. Preview MUST match the spend (ExecuteAbilityAsync): apply
-		// the charge level (D-126), and zero EP for crystal sources.
+		// D-126
 		if (USkillDataBase *Skill = ResolveActionSkill(Action))
 		{
-			// Crystal-sourced abilities are powered by the crystal's charge, not EP.
 			const bool bCrystalSource =
 				Action.SelectedSource == EInfusionSourceOption::ActiveRing ||
 				Action.SelectedSource == EInfusionSourceOption::PrimaryRing ||
@@ -214,17 +187,13 @@ int32 UActionExecutor::CalculateSourceEnergyCost(AActor *Actor, const FAction &A
 			const UCharacterDataComponent *Comp = GetCharacterDataComponent(Actor);
 			const float CostMultiplier = ComputeInfusionCostMultiplier(Action.AbilityInfusionLevel, /*bIsSpell*/ false, Comp);
 			const float EfficiencyMult = GetEffectiveEnergyCostEfficiencyMultiplier(Actor);
-			// Own-tier power: SAME-DIRECTION cost (higher tier = higher cost), not reciprocal.
 			const float PowerMult = TierPowerScaling::GetTierPowerMultiplier(UInventoryComponent::ResolveAbilityTier(Actor, Skill));
-			const float IceMult = GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action)); // D-271
-			// Tier-gap cost (Cluster 3a): reciprocal gap — cheaper through a stronger
-			// channel, pricier through a weaker one. Own ladder, not the damage accessor.
+			const float IceMult = GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action));  // D-271
 			return FMath::RoundToInt(BaseCost * CostMultiplier * IceMult * EfficiencyMult * PowerMult * GetTierGapCostMultiplier(Actor, Action));
 		}
 		break;
 
 	case EActionType::Item:
-		// Items typically don't cost energy
 		return 0;
 
 	case EActionType::Defend:
@@ -237,17 +206,6 @@ int32 UActionExecutor::CalculateSourceEnergyCost(AActor *Actor, const FAction &A
 	return 0;
 }
 
-// ========================================
-// CHARGE INFUSION HELPERS
-// ========================================
-
-// StatFraction (upside-only stat surcharge, max(0, stat - 1)) moved to the shared
-// Skills/Definitions/EScalingTier.h so the infusion cost/effect path here and the damage-scaling
-// tier term in DamageCalculator share ONE definition (no drift). Reached transitively via
-// SkillDataBase.h; the call sites below (cost multiplier + charge getters) are byte-identical.
-
-// Charge effect band: pick the L1 vs L2 value for a (L1,L2) constant pair. Callers guard
-// Level <= 0 → 1.0 before reaching here, so any Level >= 2 takes the L2 band.
 static float ChargeBand(int32 Level, float L1Value, float L2Value)
 {
 	return (Level == 1) ? L1Value : L2Value;
@@ -257,10 +215,9 @@ float UActionExecutor::GetChargeDamageMultiplier(int32 Level, EInfusionMode Mode
 {
 	if (Level <= 0 || !Comp)
 	{
-		return 1.0f; // uninfused (or no comp): no charge bonus
+		return 1.0f;
 	}
 
-	// Damage is the FOCUS in Physical mode, OFF-FOCUS in Status, BALANCED in Balanced.
 	const UCombatTuningData &Tuning = WoRTuning::Get();
 	float Base;
 	switch (Mode)
@@ -289,7 +246,6 @@ float UActionExecutor::GetChargeStatusMultiplier(int32 Level, EInfusionMode Mode
 		return 1.0f;
 	}
 
-	// Status is the FOCUS in Status mode, OFF-FOCUS in Physical, BALANCED in Balanced.
 	const UCombatTuningData &Tuning = WoRTuning::Get();
 	float Base;
 	switch (Mode)
@@ -311,22 +267,18 @@ float UActionExecutor::GetChargeStatusMultiplier(int32 Level, EInfusionMode Mode
 
 EInfusionMode UActionExecutor::ResolveInfusionMode(EInfusionSourceOption Source, AActor *Actor) const
 {
-	// B-307: the resolver's mode (a source with no gear behind it falls back to Balanced, as before).
 	return ResolveInfusionSource(Actor, Source).Mode;
 }
 
-// OBSOLETE (B-334, D-126; delete in the D-124 sweep): the x1.5 / x2.0 ability charge tax; no caller since
-// ComputeInfusionCostMultiplier reads InfusionConstants::ChargeLevelCostMultiplier.
+// OBSOLETE (B-334, D-126; delete in the D-124 sweep): the x1.5 / x2.0 ability charge tax; no caller since ComputeInfusionCostMultiplier reads InfusionConstants::ChargeLevelCostMultiplier.
 float UActionExecutor::GetAbilityChargeCostMultiplier(int32 Level) const
 {
-	// Energy cost scales with charge level for abilities. Uses the generic
-	// (non-spell) energy multipliers — spells use SPELL_L1/L2_ENERGY_MULT.
 	switch (Level)
 	{
 	case 1:
-		return InfusionConstants::L1_ENERGY_MULT; // x1.5 (an infused ability also pays INFUSION_ENERGY_MULTIPLIER, D-035)
+		return InfusionConstants::L1_ENERGY_MULT;  // D-035
 	case 2:
-		return InfusionConstants::L2_ENERGY_MULT; // x2.0
+		return InfusionConstants::L2_ENERGY_MULT;
 	default:
 		return 1.0f;
 	}
@@ -334,15 +286,9 @@ float UActionExecutor::GetAbilityChargeCostMultiplier(int32 Level) const
 
 float UActionExecutor::ComputeInfusionCostMultiplier(int32 Level, bool bIsSpell, const UCharacterDataComponent *Comp) const
 {
-	// D-126 (B-334): the base x the charge level, the same for spells and abilities. The upside-only
-	// Raw / Spell Damage surcharge retired with the x1.5 / x2.0 tax (Q-334); bIsSpell and Comp are kept
-	// so the callers (spell and ability cost, the commit-time HP basis, the AI's lethal check) stay unchanged.
+	// D-126, Q-334
 	return InfusionConstants::ChargeLevelCostMultiplier(Level);
 }
-
-// ============================================================
-// COMMIT-TIME COST APPLICATION (Phase 4c)
-// ============================================================
 
 void UActionExecutor::ApplyCommitCosts(AActor *Actor, const FAction &Action)
 {
@@ -351,15 +297,11 @@ void UActionExecutor::ApplyCommitCosts(AActor *Actor, const FAction &Action)
 		return;
 	}
 
-	// D8: a deferred fire already paid commit costs at ARM — skip on the
-	// fire-time resubmission. Dormant until 8c sets the flag.
 	if (Action.bIsDeferredFire)
 	{
 		return;
 	}
 
-	// Determine the infusion level for this action type.
-	// Spells use SpellInfusionLevel; abilities/attacks use AbilityInfusionLevel.
 	int32 Level = 0;
 	if (Action.ActionType == EActionType::Spell)
 	{
@@ -370,7 +312,6 @@ void UActionExecutor::ApplyCommitCosts(AActor *Actor, const FAction &Action)
 		Level = Action.AbilityInfusionLevel;
 	}
 
-	// Level 0 = no infusion, no commit cost regardless of source
 	if (Level <= 0)
 	{
 		return;
@@ -378,9 +319,7 @@ void UActionExecutor::ApplyCommitCosts(AActor *Actor, const FAction &Action)
 
 	const int32 PreEffInfusedEP = ComputePreEffInfusedEP(Actor, Action, Level);
 
-	// B-435 (D-174): the picked source and every stacked same-element source each pay their own cost; the HP
-	// backlashes add up and are deferred to finalize together. The stack is resolved before any wear and kept on the
-	// context, so a gem this commit wears to 0 still counts for the EP spend and the buildup.
+	// D-174
 	const TArray<EInfusionSourceOption> Stack = ResolveSameElementInfusionSources(Actor, Action);
 	if (CurrentExecutionContext.IsSet())
 	{
@@ -400,11 +339,7 @@ void UActionExecutor::ApplyCommitCosts(AActor *Actor, const FAction &Action)
 
 int32 UActionExecutor::ComputePreEffInfusedEP(AActor *Actor, const FAction &Action, int32 Level) const
 {
-	// HP basis (rework 6-2-3c): the PRE-Efficiency infused EP cost (base x charge level, D-126).
-	// Source-independent — it's what this infused action's EP costs before the
-	// Efficiency reduction. The HP-paying sources (Raw/Innate/Evolution) feed this
-	// to CalculateHPCost, which converts it to HP (% of MaxEP -> % of MaxHP) and
-	// applies Resistance. Crystal sources pay durability, not HP, so they ignore it.
+	// D-126
 	const bool bIsSpellAction = (Action.ActionType == EActionType::Spell);
 	UCharacterData *CommitCharData = GetCharacterData(Actor);
 	const UCharacterDataComponent *CommitComp = GetCharacterDataComponent(Actor);
@@ -424,11 +359,7 @@ int32 UActionExecutor::ComputePreEffInfusedEP(AActor *Actor, const FAction &Acti
 		BaseCost = Skill->CalculateEnergyCost(CommitCharData, bIsInfused);
 		PowerMult = TierPowerScaling::GetTierPowerMultiplier(UInventoryComponent::ResolveAbilityTier(Actor, Skill));
 	}
-	// Own-tier power mirrors the cost multiplier so the HP-infusion penalty basis tracks the
-	// now-tier-scaled EP cost (this recomputes cost; it does NOT read CalculateActionEnergyCost).
-	// Tier-gap cost (Cluster 3a): the HP-infusion basis tracks the now-gap-scaled
-	// EP cost, so the reciprocal gap flows through to the HP penalty too.
-	// D-271 (B-593): an Ice infusion's extra cost reaches the HP basis too, so HP tracks EP.
+	// D-271
 	const float IceMult = GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action));
 	return FMath::RoundToInt(BaseCost * ComputeInfusionCostMultiplier(Level, bIsSpellAction, CommitComp) * IceMult * PowerMult *
 							 GetTierGapCostMultiplier(Actor, Action));
@@ -437,9 +368,7 @@ int32 UActionExecutor::ComputePreEffInfusedEP(AActor *Actor, const FAction &Acti
 int32 UActionExecutor::ComputeSourceHPCost(AActor *Actor, const FAction &Action, EInfusionSourceOption Source, int32 Level,
 										   int32 PreEffInfusedEP) const
 {
-	// D-126 (B-334): the HP-paying sources pay HP only at level 2. Raw always; Innate only on a SPELL (an innate-element
-	// ability is "oiling the sword", EP only); Evolution only with an evolution in the character seat (B-357e, B-435).
-	// Ring and weapon-crystal sources pay durability wear instead (ApplySourceCommitCost).
+	// D-126
 	if (!InfusionConstants::LevelPaysHP(Level))
 	{
 		return 0;
@@ -479,7 +408,6 @@ FInfusionCostPreview UActionExecutor::PreviewActionCost(AActor *Actor, const FAc
 	{
 		return Preview;
 	}
-	// The same sum ApplyCommitCosts defers: the picked source, then each stacked same-element source after it.
 	const int32 PreEffInfusedEP = ComputePreEffInfusedEP(Actor, Action, Level);
 	const TArray<EInfusionSourceOption> Stack = GetSameElementInfusionSources(Actor, Action);
 	Preview.HP = ComputeSourceHPCost(Actor, Action, Action.SelectedSource, Level, PreEffInfusedEP);
@@ -487,7 +415,6 @@ FInfusionCostPreview UActionExecutor::PreviewActionCost(AActor *Actor, const FAc
 	{
 		Preview.HP += ComputeSourceHPCost(Actor, Action, Stack[Index], Level, PreEffInfusedEP);
 	}
-	// The deferred cost lands through ServerTakeDamage, which kills at 0 HP (ApplyPendingInfusionHPCost).
 	const UCharacterDataComponent *CharComp = GetCharacterDataComponent(Actor);
 	Preview.bWouldKill = CharComp && Preview.HP > 0 && Preview.HP >= CharComp->CurrentHP;
 	return Preview;
@@ -499,12 +426,9 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 	const bool bIsSpellAction = (Action.ActionType == EActionType::Spell);
 	int32 HPCost = 0;
 
-	// Route by source
 	switch (Source)
 	{
 	case EInfusionSourceOption::None:
-		// No source means no infusion cost path. Should not normally reach here
-		// with Level > 0 — log to surface inconsistencies.
 		UE_LOG(LogTemp, Verbose,
 			   TEXT("[ActionExecutor] %s: SelectedSource=None but InfusionLevel=%d — no cost applied"),
 			   *Actor->GetName(), Level);
@@ -512,19 +436,13 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 
 	case EInfusionSourceOption::Raw:
 	case EInfusionSourceOption::Innate:
-		// At L2 (D-126): Raw always pays HP. Innate pays HP only on a SPELL — an innate-element
-		// ABILITY is "oiling the sword" (EP only, no self-strain); only its HP is
-		// dropped, the EP surcharge (6-2-2) still applies. Cost is DEFERRED to
-		// FinalizeAsyncAction via PendingInfusionHPCost so a lethal cost lands after
-		// the infused effect resolves.
+		// D-126
 		HPCost = ComputeSourceHPCost(Actor, Action, Source, Level, PreEffInfusedEP);
 		break;
 
 	case EInfusionSourceOption::ActiveRing:
 	case EInfusionSourceOption::PrimaryRing:
 	{
-		// Ring sources pay durability wear on the ring's slotted crystal: the active ring (Resonator) or the
-		// primary-slot ring (Generic / Caster). B-245 (DRY audit A3): one wear path for both.
 		const bool bActiveRing = Source == EInfusionSourceOption::ActiveRing;
 		ULoadoutComponent *RingLoadout = GetLoadoutComponent(Actor);
 		URingData *Ring = RingLoadout ? (bActiveRing ? RingLoadout->GetActiveRing() : RingLoadout->GetPrimaryRing()) : nullptr;
@@ -538,14 +456,12 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 			break;
 		}
 		ApplyCrystalWearOn(Actor, Ring, Action, Level);
-		// Per-action stat modifiers live on the execution context (action-start), not here.
 		break;
 	}
 
 	case EInfusionSourceOption::WeaponCrystal:
 	{
-		// Weapon crystal infusion: durability wear on the slotted crystal, by the action's own tier
-		// (ResolveActionTier, Q-245), whatever the catalyst.
+		// Q-245
 		ULoadoutComponent *WeaponLoadout = GetLoadoutComponent(Actor);
 		if (!WeaponLoadout)
 		{
@@ -583,13 +499,10 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 		}
 
 		const bool bIsSpell = (Action.ActionType == EActionType::Spell);
-		// B-245 (Q-245): wear reads the action's own tier, as tier-gap damage does (ResolveActionTier).
+		// Q-245
 		const EItemTier ActionTier = ResolveActionTier(Actor, Action);
-		const float IceWearMult = GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action)); // B-593b
+		const float IceWearMult = GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action));
 
-		// A gear-attached evolution provides the weapon's spells (so WeaponCrystal infusion is
-		// offered), but ProcessPostCastWear skips evolution — route it to the gear-evolution wear
-		// path instead so the socketed evolution actually wears in combat (gear-wear).
 		if (Attachment->IsEvolution())
 		{
 			CrystalMgr->ProcessPostCastGearEvolutionWear(
@@ -601,21 +514,13 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 				Actor, Weapon, *Attachment, ActionTier, Level, bIsSpell, TOptional<EItemTier>(), IceWearMult);
 		}
 
-		// Per-action stat modifiers live on the execution context (action-start), not here.
 		break;
 	}
 
 	case EInfusionSourceOption::Evolution:
 	{
-		// Phase 6 — Evolution backlash:
-		//   HP cost: the infused EP's share of Max EP, as a share of Max HP, less Resistance
-		//   (UInfusionCostHelper::CalculateHPCost, ED-32), deferred to finalize like Innate/Raw.
-		//   Self-status build: 15 at L1, 25 at L2 (using evolution element).
-		// Self-status build is logged as intent — actual application pending the
-		// element-to-status mapping system (separate workstream).
+		// ED-32
 
-		// 1. Resolve the evolution from the character seat, the one path the resolver and the wear read (B-357e;
-		//    B-435: it used to read the weapon's attachment, so a seated evolution paid no HP).
 		ULoadoutComponent *LC = GetLoadoutComponent(Actor);
 		const FEvolutionAttachment Seat = LC ? LC->GetCharacterSlotEvolution() : FEvolutionAttachment();
 		if (!Seat.Item)
@@ -628,12 +533,8 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 
 		const ESpellElement EvolutionElement = Seat.Item->GetAssociatedElement();
 
-		// 2. HP cost — same EP-based formula as Innate/Raw. Computed now
-		//    (commit-time HP) but DEFERRED to FinalizeAsyncAction via
-		//    PendingInfusionHPCost so a lethal backlash lands after the action.
 		HPCost = ComputeSourceHPCost(Actor, Action, Source, Level, PreEffInfusedEP);
 
-		// 3. Self-status build (logged intent, not yet applied — pending element-to-status mapping)
 		const float SelfStatusAmount = (Level == 1)
 										   ? InfusionConstants::EVOLUTION_L1_SELF_STATUS_BUILD
 										   : InfusionConstants::EVOLUTION_L2_SELF_STATUS_BUILD;
@@ -642,14 +543,10 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 			   *Actor->GetName(), Level, SelfStatusAmount,
 			   *UEnum::GetValueAsString(EvolutionElement));
 
-		// 4. Durability wear on the primary-slot evolution. Non-spell actions
-		//    only — spells pay via the ExecuteSpellAsync evolution hook, so an
-		//    unconditional charge here would double-bill an evolution-source
-		//    spell. Tier: the action's own (ResolveActionTier, Q-245). The
-		//    BD/Reality breakable gate lives inside ProcessPostCastEvolutionWear.
+		// Q-245
 		if (!bIsSpellAction)
 		{
-			// B-245 (Q-245): the action's own tier, as tier-gap damage reads it.
+			// Q-245
 			const EItemTier ActionTier = ResolveActionTier(Actor, Action);
 
 			if (UCrystalManager *CrystalMgr = GetGameInstance()
@@ -658,7 +555,7 @@ int32 UActionExecutor::ApplySourceCommitCost(AActor *Actor, const FAction &Actio
 			{
 				CrystalMgr->ProcessPostCastEvolutionWear(
 					Actor, LC, ActionTier, Level, /*bIsSpell=*/false,
-					GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action))); // B-593b
+					GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action)));
 			}
 		}
 
@@ -681,9 +578,6 @@ void UActionExecutor::ApplyPendingInfusionHPCost(AActor *Actor)
 		return;
 	}
 
-	// Cost was computed and stashed at commit (ApplyCommitCosts) from commit-time
-	// HP — apply that exact value, NOT a recompute, so reflected damage taken
-	// mid-action cannot change what the caster pays.
 	const int32 Cost = CurrentExecutionContext->PendingInfusionHPCost;
 	if (Cost <= 0)
 	{
@@ -701,11 +595,6 @@ void UActionExecutor::ApplyPendingInfusionHPCost(AActor *Actor)
 
 	const int32 Before = CharComp->CurrentHP;
 
-	// No clamp — design changed: infusion CAN kill. Full cost routes through
-	// ServerTakeDamage so OnHPChanged broadcasts AND a lethal cost trips
-	// CheckDeath -> OnDied (same death path as any killing blow). Runs at
-	// finalize, so the infused effect has already resolved. B-043a: as an Instant backlash GE when
-	// wor.Costs.UseGAS is on; the Vitals set hands it to the same ServerTakeDamage.
 	if (!WoRCosts::TryPayBacklash(Actor, Cost))
 	{
 		CharComp->ServerTakeDamage(Cost);
@@ -726,10 +615,8 @@ void UActionExecutor::ApplyCrystalWearOn(AActor *Actor, URingData *Ring, const F
 	{
 		return;
 	}
-	// B-245 (Q-245): the action's own tier, as tier-gap damage reads it. D-224: the gap reads the ring's built tier,
-	// as the channel does, so one gap drives a ring cast's damage and wear (a weapon crystal's wear keeps its own
-	// tier, the plan's "keep" row, Q-519).
+	// Q-245, D-224, Q-519
 	CrystalMgr->ProcessPostCastWear(Actor, Ring, *Attachment, ResolveActionTier(Actor, Action), Level,
 									Action.ActionType == EActionType::Spell, LC->GetBuiltTierOfSocket(Attachment),
-									GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action))); // B-593b
+									GetIceInfusionCostMultiplier(Action, GetActionHitElement(Actor, Action)));
 }
