@@ -127,7 +127,7 @@ TArray<FBattleHUDCard> WoRHubHUD::BuildPartyStrip(const UParty *Party, int32 Pla
 		const int32 MaxHP = Data->CalculateMaxHealth();
 		const int32 MaxEP = Data->CalculateMaxEnergy();
 		const int32 HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? MaxHP : Member.CurrentHP;
-		const int32 EP = Member.CurrentEP == PartyConstants::NO_CARRIED_VITALS ? MaxEP : Member.CurrentEP;
+		const int32 EP = Member.GetShownEP(MaxEP); // B-658: a Broken Darkness member reads 0, as its next fight starts
 		Card.HPFraction = BattleHUDView::PoolFraction(HP, MaxHP);
 		Card.HPLine = BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), HP, MaxHP);
 		Card.EPFraction = BattleHUDView::PoolFraction(EP, MaxEP); // B-503m: the EP bar

@@ -262,7 +262,7 @@ void UCharacterPanelWidget::TeardownPanel()
 // Roster / Vacant modes (Arc 1.5b unification)
 // ========================================
 
-void UCharacterPanelWidget::InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP, int32 InCurrentEP)
+void UCharacterPanelWidget::InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness)
 {
 	// TransBuffer — the InitialiseForActor precedent: keep the editor's undo
 	// buffer from holding this widget across OpenLevel.
@@ -302,10 +302,10 @@ void UCharacterPanelWidget::InitialiseForData(UCharacterData *Data, bool bIsLead
 
 	// Called unconditionally even when the rows are collapsed: it leaves the bars
 	// consistent with the slot, so a later carry→display flip has no stale frame.
-	ApplyRosterVitals(Data, InCurrentHP, InCurrentEP);
+	ApplyRosterVitals(Data, InCurrentHP, InCurrentEP, bInBrokenDarkness);
 }
 
-void UCharacterPanelWidget::ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP)
+void UCharacterPanelWidget::ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness)
 {
 	if (!Data)
 	{
@@ -325,8 +325,9 @@ void UCharacterPanelWidget::ApplyRosterVitals(UCharacterData *Data, int32 InCurr
 
 	// Uncarried BD reads 0, not MaxEP: a born-BD has no regular EP pool, and its pawn
 	// seeds 0 with no carry (trial entry, a rest). Showing MaxEP here would make the
-	// panel disagree with the first battle.
-	const int32 UncarriedEP = Data->bBrokenDarknessInnate ? 0 : MaxEP;
+	// panel disagree with the first battle. B-658: one broken since seeds the same way.
+	const bool bBrokenDarkness = bInBrokenDarkness || Data->bBrokenDarknessInnate;
+	const int32 UncarriedEP = bBrokenDarkness ? 0 : MaxEP;
 	const int32 ShowEP = bHasCarry ? FMath::Clamp(InCurrentEP, 0, MaxEP) : UncarriedEP;
 
 	// Same formatter the Live path uses, so the two modes read identically.
@@ -338,7 +339,7 @@ void UCharacterPanelWidget::ApplyRosterVitals(UCharacterData *Data, int32 InCurr
 	const float EPPercent = (MaxEP > 0) ? (static_cast<float>(ShowEP) / static_cast<float>(MaxEP)) : 0.0f;
 	SetBarSafe(EPBar, EPPercent);
 	SetTextSafe(EPText, FString::Printf(TEXT("%s:%d/%d"),
-										Data->bBrokenDarknessInnate ? PanelLabels::Absorb : PanelLabels::EP,
+										bBrokenDarkness ? PanelLabels::Absorb : PanelLabels::EP,
 										ShowEP, MaxEP));
 }
 

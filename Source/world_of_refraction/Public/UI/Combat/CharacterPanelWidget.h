@@ -81,7 +81,7 @@ public:
 	 *  UHT cannot parse scope resolution in a UFUNCTION default argument. The
 	 *  two must stay in sync; the .cpp compares against the named constant. */
 	UFUNCTION(BlueprintCallable, Category = "Character Panel")
-	void InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP = -1, int32 InCurrentEP = -1);
+	void InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP = -1, int32 InCurrentEP = -1, bool bInBrokenDarkness = false);
 
 	/** Ghost slot: "Empty" name, everything else blank/collapsed, portrait
 	 *  placeholder dimmed to GhostAlpha. */
@@ -298,7 +298,8 @@ private:
 
 	/** Fill the HP/EP rows in Roster mode from the asset's computed maxima,
 	 *  overlaid with carried values when InCurrentHP is not NO_CARRIED_VITALS. */
-	void ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP);
+	/** B-658: bInBrokenDarkness, the member's state (FPartyMember::IsBrokenDarkness); a born one is Broken Darkness either way. */
+	void ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness);
 
 	void RefreshEffectsList();
 	void SetBarSafe(UProgressBar *Bar, float Percent);

@@ -246,6 +246,14 @@ struct FPartyMember
 
 	bool HasCarriedVitals() const { return CurrentHP != PartyConstants::NO_CARRIED_VITALS; }
 
+	/** B-658: the member starts its next fight in Broken Darkness: born so, or broken since and not reverted (the pawn's
+	 *  seed, UCharacterDataComponent's init; in a fight ask UCharacterDataComponent::IsBrokenDarkness). */
+	bool IsBrokenDarkness() const;
+
+	/** B-658: the EP a readout outside a fight shows: the carry, else what the next fight starts with: MaxEP, or 0 in
+	 *  Broken Darkness, which gains EP only by absorbing (UCharacterDataComponent::ResetToMax). */
+	int32 GetShownEP(int32 MaxEP) const;
+
 	/** D-043 (B-150): dead at a fight's end. A fallen member stays in the party but sits out
 	 *  later fights until revived (a rest spot: UPartySessionSubsystem::ReviveFallenMembers).
 	 *  Death is a CARRIED zero (ABattleGameMode::HandleCombatEnd banks it); the sentinel is not. */
