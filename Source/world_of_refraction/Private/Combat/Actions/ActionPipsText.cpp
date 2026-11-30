@@ -77,6 +77,17 @@ FText ActionPipsText::MakeMaxActionsText(int32 MaxActions, int32 /*ActionPointPr
 	return FText::Format(LOCTEXT("MaxAtCap", "Max {0}"), FText::AsNumber(MaxActions));
 }
 
+FText ActionPipsText::MakeMaxActionsSourceText(int32 MaxActionsBase, int32 Capacity, int32 ReflexPoints)
+{
+	const int32 Next = ActionPipsRules::NextReflexThreshold(ReflexPoints);
+	if (MaxActionsBase < Capacity && Next != INDEX_NONE)
+	{
+		return FText::Format(LOCTEXT("MaxActionsSourceFilling", "Actions {0}/{1} (Reflex {2}/{3} to the next)"), FText::AsNumber(MaxActionsBase),
+							 FText::AsNumber(Capacity), FText::AsNumber(ReflexPoints), FText::AsNumber(Next));
+	}
+	return FText::Format(LOCTEXT("MaxActionsSourceFull", "Actions {0}/{1}"), FText::AsNumber(MaxActionsBase), FText::AsNumber(Capacity));
+}
+
 FText ActionPipsText::MakeSkillsUsedText(int32 SkillsUsed)
 {
 	return FText::Format(LOCTEXT("SkillsUsed", "Skills {0}/{1}"), FText::AsNumber(FMath::Max(0, SkillsUsed)),

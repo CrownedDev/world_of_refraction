@@ -49,6 +49,11 @@ namespace ActionPipsText
 	 *  OBSOLETE and ignored (kept so callers stay until PIE). */
 	WORLD_OF_REFRACTION_API FText MakeMaxActionsText(int32 MaxActions, int32 ActionPointProgress);
 
+	/** B-645 (D-282 final): where Max comes from, for inspect and the character sheet: "Actions 2/4 (Reflex 14/20 to
+	 *  the next)": Max before buffs / the Body capacity, and the Reflex points / the next threshold while Max is below
+	 *  the capacity; "Actions 4/4" at the capacity. */
+	WORLD_OF_REFRACTION_API FText MakeMaxActionsSourceText(int32 MaxActionsBase, int32 Capacity, int32 ReflexPoints);
+
 	/** The full line, shown when a party card is inspected (D-254; it was the card's line until B-581):
 	 *  "Actions ●●○ 2 · Max 3 (+75/100)" (the pips, then the number, as the deckbuilder's "ACT 2"). With bonus actions
 	 *  it says they expire: "Actions ●●●◆ 4 · Max 3 (+75/100) · 1 bonus, lost at turn end". */
