@@ -1,4 +1,3 @@
-// WoRAttributeSets.cpp
 
 #include "GAS/WoRAttributeSets.h"
 #include "Character/CharacterDataComponent.h"

@@ -1,4 +1,3 @@
-// WoRSkillAbilities.cpp
 
 #include "GAS/Abilities/WoRSkillAbilities.h"
 #include "AbilitySystemComponent.h"

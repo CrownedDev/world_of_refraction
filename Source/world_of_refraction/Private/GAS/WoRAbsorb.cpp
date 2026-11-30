@@ -1,4 +1,3 @@
-// WoRAbsorb.cpp
 
 #include "GAS/WoRAbsorb.h"
 #include "UObject/Class.h"

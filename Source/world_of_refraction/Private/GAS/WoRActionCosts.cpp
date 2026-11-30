@@ -1,4 +1,3 @@
-// WoRActionCosts.cpp
 
 #include "GAS/WoRActionCosts.h"
 #include "AbilitySystemComponent.h"

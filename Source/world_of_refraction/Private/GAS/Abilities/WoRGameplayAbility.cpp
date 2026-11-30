@@ -1,4 +1,3 @@
-// WoRGameplayAbility.cpp
 
 #include "GAS/Abilities/WoRGameplayAbility.h"
 #include "AbilitySystemGlobals.h"
