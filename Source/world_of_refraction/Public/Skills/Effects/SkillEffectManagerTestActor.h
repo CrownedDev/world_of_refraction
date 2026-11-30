@@ -35,10 +35,6 @@ public:
 
 	virtual void BeginPlay() override;
 
-	// ========================================
-	// TEST EXECUTION
-	// ========================================
-
 	/** Run all tests */
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Skill Effect Tests")
 	void RunAllTests();
@@ -46,10 +42,6 @@ public:
 	/** Auto-run tests on BeginPlay */
 	UPROPERTY(EditAnywhere, Category = "Skill Effect Tests")
 	bool bAutoRunTests = false;
-
-	// ========================================
-	// INDIVIDUAL TESTS
-	// ========================================
 
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "Skill Effect Tests|Individual")
 	void Test_ApplyEffect();
@@ -103,34 +95,24 @@ public:
 	void Test_SpeedBuffTurnManagerNotification();
 
 private:
-	// ========================================
-	// TEST INFRASTRUCTURE
-	// ========================================
 
-	/** Get or create SkillEffectManager */
 	USkillEffectManager *GetSkillEffectManager();
 
-	/** Create a test actor with CharacterDataComponent */
 	AActor *CreateTestActor(const FString &Name, int32 HP = 100, int32 EP = 50);
 
-	/** Cleanup test actors */
 	void CleanupTestActors();
 
-	/** Test result tracking */
 	int32 TestsPassed = 0;
 	int32 TestsFailed = 0;
 
-	/** Unique counter for actor names */
 	int32 TestActorCounter = 0;
 
 	/** Spawned test actors for cleanup */
 	UPROPERTY()
 	TArray<AActor *> SpawnedTestActors;
 
-	/** Log test result */
 	void LogTestResult(const FString &TestName, bool bPassed, const FString &Details = TEXT(""));
 
-	/** Assert helper */
 	bool AssertTrue(bool Condition, const FString &Message);
 	bool AssertEqual(int32 Expected, int32 Actual, const FString &Message);
 	bool AssertEqualFloat(float Expected, float Actual, const FString &Message, float Tolerance = 0.01f);
