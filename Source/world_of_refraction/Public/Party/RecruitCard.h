@@ -1,8 +1,4 @@
-// RecruitCard.h
-// B-471 (D-179; UIScreens.md #29, mockup hub/hud/3_recruit_card.png), first part: the recruit card's model. A character
-// met in a trial offers to join for this run; the card says who they are, the rule in one line, who plays them (NPC or
-// Player) and, with a full party, which NPC can step out. A real player is never swapped out; if every other slot is a
-// player the offer is refused. The leader's slot (yours) never steps out. The card's widget is B-471b.
+// D-179
 
 #pragma once
 

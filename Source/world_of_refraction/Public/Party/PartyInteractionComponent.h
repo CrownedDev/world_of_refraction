@@ -1,19 +1,3 @@
-// PartyInteractionComponent.h
-// Walk-up-E invite/dismiss for hub NPCs (Party Assembly POC, Arc 1.5a).
-//
-// Drop on a placed ACombatCharacter Blueprint. The component spawns its own
-// sphere trigger at BeginPlay (mirroring the AMerchantInteractable /
-// ATrialDoor interact model) and toggles party membership on Interact():
-// owner's CharacterData not in the roster → InviteMember; already rostered →
-// DismissMember. Slot-0 leader protection lives in UPartySessionSubsystem —
-// no special-casing here.
-//
-// Extends the merchant/door convention two ways:
-// - ViewConeThreshold: a facing filter on top of the range trigger, so an E
-//   press recruits the NPC you are looking at, not whoever is nearest.
-// - OnAvailabilityChanged: delegate parallel to the on-screen debug hint.
-//   The hint gives PIE feedback today (Cluster 3); the delegate is the
-//   binding point for the party UI (Cluster 4).
 
 #pragma once
 

@@ -1,14 +1,3 @@
-// PartySessionSubsystem.h
-// Owns the player-side party across the session (Encounter Composition, Arc 1).
-//
-// GameInstance-scoped for the same reason UTrialRunSubsystem is: the party must
-// survive the hub→trial→battle→trial OpenLevel chain, and nothing actor-resident
-// does. Parties are created with the GameInstance as outer so they survive too.
-//
-// Arc 1 ships a party-of-1 stub: CreateSoloParty seeds the leader's own pawn as
-// the sole member. AI companion fill and the invite UI land in Arc 2 — InviteMember
-// / DismissMember exist now so ABattleGameMode can be written against the final
-// shape rather than a temporary one.
 
 #pragma once
 
@@ -59,8 +48,7 @@ public:
 	UPROPERTY(Config)
 	TArray<TSoftObjectPtr<UCharacterData>> NewGameCharacters;
 
-	/** B-554 (D-228): the shared player asset (DA_Character_Player) every built player is copied from
-	 *  (WoRPlayerBuild). Its own name and class are never read: the picks set them. */
+	/** The shared player asset (DA_Character_Player) every built player is copied from (WoRPlayerBuild). Its own name and class are never read: the picks set them. (D-228) */
 	UPROPERTY(Config)
 	TSoftObjectPtr<UCharacterData> PlayerCharacter;
 
@@ -84,7 +72,7 @@ public:
 	// D-043
 	int32 GetNthMemberSlotByData(const UCharacterData *CharacterData, int32 Occurrence, bool bLivingOnly = false) const;
 
-	/** B-360b: the slot of the member with MemberId, or INDEX_NONE. */
+	/** The slot of the member with MemberId, or INDEX_NONE. */
 	UFUNCTION(BlueprintPure, Category = "Party")
 	int32 GetMemberSlotById(const FGuid &MemberId) const;
 
@@ -103,16 +91,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	bool InviteMember(TSoftClassPtr<ACombatCharacter> PawnClass);
 
-	/** B-075: append a member as Data, the character a placed pawn actually carries (it may
-	 *  override its class default). Same checks as InviteMember. */
+	/** Append a member as Data, the character a placed pawn actually carries (it may override its class default). Same checks as InviteMember. */
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	bool InviteMemberWithData(TSoftClassPtr<ACombatCharacter> PawnClass, UCharacterData *Data);
 
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	bool DismissMember(int32 SlotIndex);
 
-	/** B-076 (D-026, Q-076): a character found during a trial joins for this run only, ungeared,
-	 *  at full HP/EP. Console: wor.Party.RecruitForRun <CharacterData path>. */
+	/** A character found during a trial joins for this run only, ungeared, at full HP/EP. Console: wor.Party.RecruitForRun <CharacterData path>. (D-026, Q-076) */
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	bool InviteRunMember(TSoftClassPtr<ACombatCharacter> PawnClass, UCharacterData *Data);
 
@@ -186,7 +172,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Party")
 	bool IsMemberAISeat(int32 SlotIndex) const;
 
-	/** D-150 (B-360): a joining player's Character takes the AI seat in SlotIndex. */
+	/** A joining player's Character takes the AI seat in SlotIndex. (D-150) */
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	bool ReplaceAISeatWithPlayer(int32 SlotIndex, TSoftClassPtr<ACombatCharacter> PawnClass, UCharacterData *Character);
 
@@ -242,14 +228,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	void ClearAllMemberVitals();
 
-	/** D-043 (B-150): a rest spot brings every fallen member back at full HP/EP (Broken Darkness members at empty EP, as at trial entry). */
+	/** A rest spot brings every fallen member back at full HP/EP (Broken Darkness members at empty EP, as at trial entry). (D-043) */
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	int32 ReviveFallenMembers();
 
 	// Q-187d
 	int32 RestMembersWhere(TFunctionRef<bool(const FPartyMember &)> IsRested);
 
-	/** D-043: the slot's member fell in an earlier fight and sits out the next ones. */
+	/** The slot's member fell in an earlier fight and sits out the next ones. (D-043) */
 	UFUNCTION(BlueprintPure, Category = "Party")
 	bool IsMemberFallen(int32 SlotIndex) const;
 

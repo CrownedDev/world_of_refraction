@@ -1,16 +1,5 @@
-// SeatRules.h
-// B-346 (Q-21-audit, the deckbuilder's seat rule, WoR_TCG_Pivot_Design.md §8 items 23, 29, 80): who
-// commands a party member's turn.
-// - Solo: the player commands every member.
-// - A member is AI only when the party leader sets it as an AI seat before the fight; that setting is
-//   fixed for the fight (nothing hands a member over mid-fight, nothing auto-fills).
-// - Co-op: a member claimed by a player is that player's; an unclaimed member's turns rotate through
-//   its side's players in seat order (item 29), one player per turn.
-// Pure functions so the rule is testable headless; the rotation counter is per-fight state and lives
-// with the co-op seats (B-232, on the GameState), not here.
-// OBSOLETE in part (B-360, D-150): this game has no unclaimed member in multiplayer, so UsesRotation and the
-// rotation branch of GetCommander are no longer read (URunStateComponent::GetCommander applies D-150); they stay as
-// the deckbuilder's rule (Q-360) until the D-124 sweep.
+// Q-21
+// OBSOLETE in part (B-360, D-150): this game has no unclaimed member in multiplayer, so UsesRotation and the rotation branch of GetCommander are no longer read (URunStateComponent::GetCommander applies D-150); they stay as the deckbuilder's rule (Q-360) until the D-124 sweep.
 
 #pragma once
 
