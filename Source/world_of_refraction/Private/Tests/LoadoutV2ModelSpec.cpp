@@ -638,6 +638,24 @@ void FLoadoutV2ModelSpec::Define()
 		TestTrue(TEXT("its box has the Crystal line"),
 				 Box.ContainsByPredicate([&Expected](const FLoadoutV2DetailLine &Line) { return Line.Value.ToString() == Expected.ToString(); }));
 	});
+
+	It("B-641b (Crown): an evolution's row has a quiet line like a weapon's, its kind then its crystal and tier", [this]()
+	{
+		FCombatLoadout Loadout;
+		Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
+		UEvolutionItemData *GaleForce = NewObject<UEvolutionItemData>(GetTransientPackage());
+		GaleForce->ItemName = TEXT("Gale Force");
+		GaleForce->CrystalType = ECrystalType::Emerald;
+		Loadout.PrimaryEvolution.Item = GaleForce;
+		Loadout.PrimaryEvolution.Tier = EItemTier::S_Tier;
+		const FString Expected = FString::Printf(TEXT("Evolution · %s (%s)"), *WoRGameNames::GetCrystalTypeName(ECrystalType::Emerald).ToString(),
+												 *WoRGameNames::GetTierLetter(EItemTier::S_Tier).ToString());
+		TestEqual(TEXT("Evolution · Emerald (S)"), WoRLoadoutV2::GetEvolutionTypeLine(GaleForce, EItemTier::S_Tier).ToString(), Expected);
+		TestEqual(TEXT("no evolution asset: the kind alone"), WoRLoadoutV2::GetEvolutionTypeLine(nullptr, EItemTier::S_Tier).ToString(), FString(TEXT("Evolution")));
+		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Caster);
+		if (!TestEqual(TEXT("the evolution line"), Page.Entries.Num(), 1)) return;
+		TestEqual(TEXT("its row's quiet line"), Page.Entries[0].TypeLine.ToString(), Expected);
+	});
 }
 
 #endif // WITH_DEV_AUTOMATION_TESTS

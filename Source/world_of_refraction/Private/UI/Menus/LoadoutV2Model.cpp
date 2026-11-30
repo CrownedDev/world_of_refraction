@@ -484,6 +484,7 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 		Seat.Name = Loadout.PrimaryEvolution.Item ? FText::FromString(Loadout.PrimaryEvolution.Item->ItemName) : LOCTEXT("EvolutionMissing", "Evolution (missing)");
 		Seat.Tier = Loadout.PrimaryEvolution.Tier; // B-516b: its own badge, as its detail line
 		Seat.CrystalLine = GetEvolutionCrystalLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
+		Seat.TypeLine = GetEvolutionTypeLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
 		Page.Entries.Add(MoveTemp(Seat));
 	}
 	int32 WeaponEntries = 0;
@@ -1203,6 +1204,16 @@ FText WoRLoadoutV2::GetEvolutionCrystalLine(const UEvolutionItemData *Evolution,
 	}
 	return FText::Format(LOCTEXT("EvolutionCrystalLine", "{0} ({1}) · {2}"), WoRGameNames::GetCrystalTypeName(Evolution->CrystalType), WoRGameNames::GetTierLetter(Tier),
 						 WoRGameNames::GetElementName(Evolution->GetAssociatedElement()));
+}
+
+FText WoRLoadoutV2::GetEvolutionTypeLine(const UEvolutionItemData *Evolution, EItemTier Tier)
+{
+	const FText Kind = LOCTEXT("EvolutionTypeWord", "Evolution");
+	if (!Evolution)
+	{
+		return Kind;
+	}
+	return FText::Format(LOCTEXT("EvolutionTypeLine", "{0} · {1} ({2})"), Kind, WoRGameNames::GetCrystalTypeName(Evolution->CrystalType), WoRGameNames::GetTierLetter(Tier));
 }
 
 void WoRLoadoutV2::AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrystalId> &FightItems, const TMap<FCrystalId, int32> &Stacks, int32 SlotCount)
