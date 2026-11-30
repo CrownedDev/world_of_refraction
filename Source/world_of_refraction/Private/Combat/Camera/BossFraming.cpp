@@ -1,14 +1,11 @@
-// BossFraming.cpp
 
 #include "Combat/Camera/BossFraming.h"
 #include "Combat/Camera/CombatCameraTypes.h"
 
 namespace BossFramingOffsets
 {
-	// TODO: tune in PIE (B-405). Distances in cm, from the actor's location (its capsule centre).
-	/** The low turn view: the camera's height above the acting character. */
+	// TODO: tune in PIE (B-405).
 	constexpr float LowCameraHeight = 40.0f;
-	/** The low turn view: the point above the enemies' centre it aims at (upper body), so it looks up. */
 	constexpr float LowLookAtHeight = 220.0f;
 	constexpr float KillWideBack = 1200.0f;
 	constexpr float KillWideHeight = 520.0f;
