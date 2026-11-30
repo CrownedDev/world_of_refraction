@@ -34,7 +34,7 @@ FRecruitCard WoRRecruitCard::Build(const UCharacterData *Recruit, const TArray<F
 	{
 		return Card;
 	}
-	// D-179: only an NPC steps out; a real player (and the leader's slot, yours) never does.
+	// D-179
 	for (int32 Slot = 0; Slot < Members.Num(); ++Slot)
 	{
 		if (Slot == RECRUIT_LEADER_SLOT || IsPlayerSlot(Slot))

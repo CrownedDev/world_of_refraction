@@ -48,7 +48,7 @@ TArray<UCharacterData *> UParty::GetLivingMemberCharacterData() const
 			continue;
 		}
 
-		// A fallen member (D-043) stays on the roster but sits the fight out.
+		// D-043
 		if (Member.IsFallen())
 		{
 			continue;

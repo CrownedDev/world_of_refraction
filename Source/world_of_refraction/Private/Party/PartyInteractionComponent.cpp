@@ -28,7 +28,7 @@
 namespace PartyInteractionConstants
 {
 	constexpr float DEFAULT_INTERACTION_RADIUS = 200.0f;
-	constexpr float DEFAULT_VIEW_CONE_THRESHOLD = 0.0f; // "anywhere in front"
+	constexpr float DEFAULT_VIEW_CONE_THRESHOLD = 0.0f;
 }
 
 UPartyInteractionComponent::UPartyInteractionComponent()
@@ -51,11 +51,6 @@ void UPartyInteractionComponent::BeginPlay()
 		return;
 	}
 
-	// Runtime-created rather than CreateDefaultSubobject: this component may be
-	// added to an already-constructed actor (BP panel or AddComponent node), where
-	// no constructor-time attach point exists. Collision profile mirrors the
-	// merchant/door triggers; explicit SetGenerateOverlapEvents follows the
-	// EncounterComponent precedent for NewObject-created shapes.
 	TriggerSphere = NewObject<USphereComponent>(GetOwner(), TEXT("PartyInteractionTrigger"));
 	TriggerSphere->SetSphereRadius(InteractionRadius);
 	TriggerSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -69,7 +64,7 @@ void UPartyInteractionComponent::BeginPlay()
 	TriggerSphere->OnComponentBeginOverlap.AddDynamic(this, &UPartyInteractionComponent::OnTriggerBeginOverlap);
 	TriggerSphere->OnComponentEndOverlap.AddDynamic(this, &UPartyInteractionComponent::OnTriggerEndOverlap);
 
-	// B-558 (D-238): a recruit shows the spirit it wears; B-560: out of the party, its starting body in its colour.
+	// D-238
 	UCharacterData *Recruit = GetOwnerCharacterData();
 	const UPartySessionSubsystem *PartySession = GetPartySession();
 	const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
@@ -85,7 +80,6 @@ void UPartyInteractionComponent::BeginPlay()
 		Standing.SpiritBody = Row->Body;
 	}
 	const FPartyMember &Shown = Party && Party->Members.IsValidIndex(Slot) ? Party->Members[Slot] : Standing;
-	// Without a class-table row the recruit is not dressed: its Blueprint's own body and colour stay (no tint).
 	UE_CLOG(Recruit && !Row, LogTemp, Warning, TEXT("[PartyInteraction] %s (%s): no recruit row in the class table, so it keeps its Blueprint look"),
 			*GetNameSafe(GetOwner()), *GetNameSafe(Recruit));
 	if (ACharacter *Body = Cast<ACharacter>(GetOwner()))
@@ -111,7 +105,6 @@ void UPartyInteractionComponent::EndPlay(const EEndPlayReason::Type EndPlayReaso
 
 void UPartyInteractionComponent::Interact()
 {
-	// B-232e: a client's party is the host's copy; the host runs the invite.
 	const UWorld *World = GetWorld();
 	if (World && World->GetNetMode() == NM_Client)
 	{
@@ -136,22 +129,16 @@ void UPartyInteractionComponent::Interact()
 	const int32 SlotIndex = PartySession->GetMemberSlotByData(OwnerData);
 	if (SlotIndex == INDEX_NONE)
 	{
-		// Same TSoftClassPtr-from-path construction the encounter trigger uses. B-075: the member is
-		// this pawn's own CharacterData, not its class default, so the dismiss lookup above finds it.
-		// B-076 (D-026): a character found during a trial joins for that run only.
+		// D-026
 		const UTrialRunSubsystem *TrialRun = GetWorld()->GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
 		const TSoftClassPtr<ACombatCharacter> PawnClass(GetOwner()->GetClass()->GetPathName());
-		// B-471b (D-179): in a run the local player gets the recruit card (who they are, who plays them, who steps out of
-		// a full party); its A invites through InviteForRun / InviteInPlaceOf.
-		// Interact runs on the host for its own player (a guest's request goes through ServerRecruit / InviteForClient),
-		// so the card is the host's local player's, whose pawn must stand beside this character.
+		// D-179
 		APlayerController *LocalPC = GetWorld()->GetFirstPlayerController();
 		const APawn *LocalPawn = LocalPC ? LocalPC->GetPawn() : nullptr;
 		if (TrialRun && TrialRun->IsRunActive() && LocalPawn && IsWithinReach(LocalPawn) && URecruitCardWidget::Open(LocalPC, this))
 		{
 			return;
 		}
-		// No card (no root layout, as in headless tests): a full party says how, as before the card.
 		const UParty *Party = PartySession->GetLocalParty();
 		if (TrialRun && TrialRun->IsRunActive() && Party && Party->IsFull())
 		{
@@ -169,13 +156,11 @@ void UPartyInteractionComponent::Interact()
 	}
 	else
 	{
-		// Slot-0 leader protection is the subsystem's — a refusal logs there.
 		const bool bDismissed = PartySession->DismissMember(SlotIndex);
 		UE_LOG(LogTemp, Log, TEXT("[PartyInteraction] %s: dismiss from slot %d %s"),
 			   *OwnerData->Name, SlotIndex, bDismissed ? TEXT("done") : TEXT("refused"));
 	}
 
-	// Refresh the hint in place — the membership verb just flipped.
 	if (PawnInRange.IsValid())
 	{
 		WoRInteract::ShowHint(*this, FColor::Green, GetHintText());
@@ -216,7 +201,7 @@ bool UPartyInteractionComponent::InviteForRun()
 	const bool bInvited = PartySession->InviteRunMember(PawnClass, OwnerData);
 	if (bInvited && PawnInRange.IsValid())
 	{
-		WoRInteract::ShowHint(*this, FColor::Green, GetHintText()); // the verb flipped to Dismiss
+		WoRInteract::ShowHint(*this, FColor::Green, GetHintText());
 	}
 	return bInvited;
 }
@@ -228,9 +213,6 @@ UPartyInteractionComponent *UPartyInteractionComponent::FindNearestInRange(APawn
 		return nullptr;
 	}
 
-	// Overlap-query, mirroring the merchant/door statics: range IS the trigger
-	// sphere, so no distance parameter. No class filter on the query — the
-	// component, not the owner class, is the marker.
 	TArray<AActor *> Overlapping;
 	Pawn->GetOverlappingActors(Overlapping);
 
@@ -262,7 +244,6 @@ bool UPartyInteractionComponent::IsWithinViewCone(const APawn *QueryingPawn, con
 		return false;
 	}
 
-	// Camera view where a controller provides one; pawn transform otherwise.
 	FVector ViewLocation = QueryingPawn->GetActorLocation();
 	FRotator ViewRotation = QueryingPawn->GetActorRotation();
 	if (const AController *Controller = QueryingPawn->GetController())
@@ -307,8 +288,7 @@ UCharacterData *UPartyInteractionComponent::GetOwnerCharacterData() const
 	const UCharacterDataComponent *DataComponent =
 		GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	UCharacterData *Authored = DataComponent ? DataComponent->CharacterData : nullptr;
-	// B-557 (D-238): a recruit with a row on the class table is the shared character built from it ("Fire Spirit");
-	// an older save's Lord already in the party stays itself, so it can still be dismissed.
+	// D-238
 	const UPartySessionSubsystem *PartySession = GetPartySession();
 	const bool bAuthoredInParty = Authored && PartySession && PartySession->GetMemberSlotByData(Authored) != INDEX_NONE;
 	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
@@ -345,7 +325,7 @@ FString UPartyInteractionComponent::GetHintText() const
 							   GetOwner() ? *GetOwner()->GetName() : TEXT("<null>"));
 	}
 
-	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString(); // B-491 (D-213): "E  Invite · <name>" / "E  Dismiss · <name>"
+	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString();  // D-213
 }
 
 bool UPartyInteractionComponent::IsWithinReach(const APawn *Pawn) const
@@ -364,7 +344,7 @@ bool UPartyInteractionComponent::InviteForClient()
 		UE_LOG(LogTemp, Log, TEXT("[PartyInteraction] A client's recruit of %s refused (already in the party, or no party)"), *GetNameSafe(GetOwner()));
 		return false;
 	}
-	// A friend recruits only in a run (a found character, D-026); the hub's party is the host's to build.
+	// D-026
 	if (!TrialRun || !TrialRun->IsRunActive())
 	{
 		UE_LOG(LogTemp, Log, TEXT("[PartyInteraction] A client's recruit of %s refused: not in a run"), *OwnerData->Name);
