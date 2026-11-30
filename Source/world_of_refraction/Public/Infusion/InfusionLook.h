@@ -40,29 +40,21 @@ struct WORLD_OF_REFRACTION_API FInfusionLookSet
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks")
 	TSoftObjectPtr<UNiagaraSystem> DefaultVFX;
 
-	/** Element's row, else the default; empty when neither is set. */
 	TSoftObjectPtr<UNiagaraSystem> GetVFX(ESpellElement Element) const;
 };
 
 namespace InfusionLook
 {
-	/** The right hand's finger bones, index first (Q-626: the reference default; Crown may change the hand). */
+	// Q-626
 	WORLD_OF_REFRACTION_API TArray<FName> GetDefaultRingFingerSockets();
 
-	/** The look kind Source wears: WeaponCrystal a weapon glow, ActiveRing / PrimaryRing a ring flame, Innate,
-	 *  Evolution and Raw an aura; None for no infusion. */
 	WORLD_OF_REFRACTION_API EInfusionLookKind KindForSource(EInfusionSourceOption Source);
 
-	/** A later look picker's rule: a look may replace only one of its own kind. */
 	inline bool CanWear(EInfusionLookKind Look, EInfusionLookKind Place) { return Look != EInfusionLookKind::None && Look == Place; }
 
-	/** The finger the adapter in InUse is worn on: 0 for the first adapter in the loadout's slot order (the index
-	 *  finger), 1 for the second, and so on; weapons don't count. INDEX_NONE when InUse isn't an adapter of Slots. */
 	WORLD_OF_REFRACTION_API int32 RingFingerIndex(const TArray<FLoadoutSlot> &Slots, const FLoadoutSlot *InUse);
 
-	/** Sockets[FingerIndex], the last finger past the end; NAME_None with no sockets or no finger. */
 	WORLD_OF_REFRACTION_API FName FingerSocket(const TArray<FName> &Sockets, int32 FingerIndex);
 
-	/** The kinds a stack shows, each once, in the stack's order (two aura sources show one aura). */
 	WORLD_OF_REFRACTION_API TArray<EInfusionLookKind> KindsForStack(const TArray<EInfusionSourceOption> &Stack);
 }

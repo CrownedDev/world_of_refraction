@@ -39,8 +39,6 @@ public:
     UPROPERTY()
     ULoadoutComponent *LoadoutComponent;
 
-    // ==================== CONFIGURATION ====================
-
     /** Socket name for weapon VFX attachment */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Infusion VFX|Sockets")
     FName WeaponSocket = FName("hand_r");
@@ -81,31 +79,24 @@ public:
     UFUNCTION(BlueprintPure, Category = "Infusion VFX")
     int32 GetCurrentSourceIndex() const { return CurrentSourceIndex; }
 
-    /** D-271 (B-593): the cached entry at Index is the Ice infusion from its source (each Water source is followed by
-     *  its Ice entry, the same source value). */
+    // D-271
     bool IsSourceIce(int32 Index) const { return CachedSourceIsIce.IsValidIndex(Index) && CachedSourceIsIce[Index]; }
     bool IsCurrentSourceIce() const { return IsSourceIce(CurrentSourceIndex); }
     bool HasIceEntry() const { return CachedSourceIsIce.Contains(true); }
 
-    /** B-593b: remove every Ice entry (a Deals Ice spell's Water entry already deals Ice). Resets CurrentSourceIndex to 0. */
     void DropIceEntries();
 
     /** Set source index directly (used when picker pre-selects a spell's intrinsic source). */
     UFUNCTION(BlueprintCallable, Category = "Infusion VFX")
     void SetSourceIndex(int32 Index) { CurrentSourceIndex = FMath::Clamp(Index, 0, FMath::Max(0, CachedSources.Num() - 1)); }
 
-    /** Restrict the current CachedSources to the intersection with Allowed,
-     *  preserving the executor-decided order. Resets CurrentSourceIndex to 0.
-     *  Used by the menu subsystem when a submenu (e.g. Breakthrough) should
-     *  surface only a context-appropriate subset of sources. */
+    /** Restrict the current CachedSources to the intersection with Allowed, preserving the executor-decided order. */
     UFUNCTION(BlueprintCallable, Category = "Infusion VFX")
     void RestrictCachedSources(const TArray<EInfusionSourceOption> &Allowed);
 
     /** Current infusion level */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "InfusionVFX")
     int32 CurrentInfusionLevel = 0;
-
-    // ==================== PUBLIC API ====================
 
     /** Activate infusion VFX with specified source */
     UFUNCTION(BlueprintCallable, Category = "Infusion VFX")
@@ -155,8 +146,6 @@ public:
     UFUNCTION()
     void OnChargeCancelled(AActor *Actor, int32 LevelAtCancel);
 
-    // ==================== DEBUG ====================
-
     UFUNCTION(BlueprintCallable, CallInEditor, Category = "Debug")
     void DebugLogVFXState();
 
@@ -181,26 +170,18 @@ public:
     UFUNCTION(BlueprintPure, Category = "InfusionVFX")
     bool IsImmuneToInfusion() const { return bSuppressForImmuneAction; }
 
-    /** Crown 2026-11-24: an attack's or a weapon skill's infusion. Its glow rides the weapon in hand's own mesh,
-     *  whatever the display's DisplayLocation says, and follows swaps; a spell's keeps the display's place. */
     void SetWeaponInfusion(bool bWeapon);
     bool IsWeaponInfusion() const { return bWeaponInfusion; }
 
-    /** Crown 2026-11-24: the infused hit deals Ice (a Water infusion on a Deals Ice skill, or an Ice infusion): a Water
-     *  glow plays Ice's default glow and colour. Set per action by the executor; the picker clears it. The picker's own
-     *  Ice entry (IsCurrentSourceIce) shows Ice too. */
     void SetDealsIce(bool bIce);
     bool DealsIce() const { return bDealsIce; }
 
-    /** The element of the infusion showing now; None with none (and for Physical or Raw). */
     ESpellElement GetActiveElement() const { return bIsInfusionActive ? CurrentElement : ESpellElement::None; }
 
-    /** B-626 (D-277): the look kinds an infusion from Source at Level shows: Source's first, then each other stacked
-     *  source's (B-435), each kind once. A kind with no art yet still counts here (it plays nothing until filled). */
+    // D-277
     TArray<EInfusionLookKind> GetLookKindsFor(EInfusionSourceOption Source, int32 Level) const;
 
 protected:
-    // ==================== CACHED REFERENCES ====================
 
     UPROPERTY()
     UCharacterDataComponent *CharacterDataComponent;
@@ -213,8 +194,6 @@ protected:
 
     UPROPERTY()
     UNiagaraComponent *ActiveVFXComponent;
-
-    // ==================== STATE ====================
 
     UPROPERTY()
     EInfusionSourceOption CurrentSource = EInfusionSourceOption::None;
@@ -246,7 +225,6 @@ protected:
     UPROPERTY()
     TArray<TObjectPtr<UNiagaraComponent>> StackLookComponents;
 
-    /** B-626c: a look showing from look data, and what it plays. */
     struct FPlacedLook
     {
         FInfusionLookPlace Place;
@@ -254,67 +232,41 @@ protected:
         bool bIce = false;
     };
 
-    /** B-626c: the looks from look data (held by ActiveVFXComponent / StackLookComponents); they play their own level
-     *  and colours (InfusionLook::ApplyPlace), not the glow's. */
     TMap<UNiagaraComponent *, FPlacedLook> PlacedLooks;
 
-    // ==================== INTERNAL ====================
-
-    /** B-626: an infusion's stack, Source first (UActionExecutor::GetSameElementInfusionSources). */
     TArray<EInfusionSourceOption> ResolveShownStack(EInfusionSourceOption Source, int32 Level) const;
 
-    /** B-626c: Kind's look for this character: its picked look's place (UPoolSubsystem), else the default look's
-     *  (UImpactVisualDefaults::DefaultInfusionLooks); unset for none, Raw or no element. */
     FInfusionLookPlace ResolveLookPlace(EInfusionLookKind Kind, ESpellElement Element, bool bIce) const;
 
-    /** B-626c: Place's effect at Kind's place (the weapon in hand, the hand bone, the body), world-up when it asks.
-     *  Null when there's nowhere to attach it. */
     UNiagaraComponent *SpawnPlace(EInfusionLookKind Kind, const FInfusionLookPlace &Place) const;
 
-    /** B-626: Kind's look where that kind shows: its look data (B-626c), else the default look set
-     *  (UImpactVisualDefaults::GetInfusionLookVFX) at the weapon in hand, the adapter's finger, the body. Null when the
-     *  kind has no art or no place to attach. */
     UNiagaraComponent *SpawnLook(EInfusionLookKind Kind, ESpellElement Element, bool bRaw, bool bIce);
 
-    /** Every look showing (the picked source's and the stack's). */
     void ForEachLook(TFunctionRef<void(UNiagaraComponent &)> Visit) const;
 
-    /** The weapon meshes were rebuilt (a swap): a weapon glow moves onto the new piece. */
     void HandleWeaponMeshRebuilt();
 
-    /** Re-spawn the glow where it belongs now, keeping its level's scale. */
     void RespawnKeepingLevel();
 
-    /** Spawn VFX at location specified by weapon's display data */
     void SpawnVFX(UNiagaraSystem *VFXSystem, EInfusionDisplayLocation Location);
 
-    /** Destroy active VFX */
     void ClearVFX();
 
-    /** Apply element color to active VFX */
     void ApplyColorToVFX(FLinearColor Color);
 
-    /** Pass mesh reference to Niagara for surface sampling */
     void SetMeshParameterForLocation(EInfusionDisplayLocation Location);
 
-    /** Get current weapon's VFX data */
     UCharacterData *GetActiveCharacterData() const;
 
-    /** Get element from ActionExecutor based on source */
     ESpellElement GetElementForSource(EInfusionSourceOption Source) const;
 
-    /** Get color for element */
     FLinearColor GetElementColor(ESpellElement Element) const;
 
-    /** The level's size, brightness and InfusionLevel parameter on the active glow (DA_ImpactVisualDefaults' level table). */
     void ApplyLevelToVFX();
 
-    /** The glow's tint before the level brightens it. */
     FLinearColor CurrentGlowColor = FLinearColor::White;
 
-    /** Niagara parameter name for scale (the level's Size) */
     FName ScaleParameterName = TEXT("Scale_All");
 
-    /** Niagara int user parameter carrying the infusion level (0/1/2) */
     FName InfusionLevelParameterName = TEXT("InfusionLevel");
 };
