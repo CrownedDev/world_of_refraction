@@ -1,10 +1,9 @@
-// LoadoutRules.cpp
 
 #include "Loadout/LoadoutRules.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/FSavedLoadout.h"
 #include "Loadout/LoadoutConstants.h"
-#include "Loadout/WornGear.h" // B-309d4: an adapter-loadout slot by its place
+#include "Loadout/WornGear.h"
 #include "Loadout/SpellPoolConstants.h"
 #include "Loadout/WeaponSetRules.h"
 #include "Loadout/SkillRequirementRules.h"
@@ -20,7 +19,6 @@
 
 namespace
 {
-	/** Unset checks pass: the adapter couldn't check them. */
 	template <typename TArg>
 	bool Passes(const TFunction<bool(TArg)> &Check, TArg Arg)
 	{
@@ -43,8 +41,6 @@ namespace
 		}
 	};
 
-	/** Element coherence for a ring's customisable spells against its crystal.
-	 *  Shared by the Resonator ring loadout and the Generic/Caster primary ring. */
 	void CheckRingSpellCoherence(FFindingSink &Sink, const FRingInventoryEntry &Ring, int32 RingLoadoutIndex)
 	{
 		if (!Ring.Ring)
@@ -73,7 +69,7 @@ namespace
 						 j);
 				continue;
 			}
-			if (!SkillRequirementRules::IsMet(Spell, FSkillGearHost::FromAdapter(Ring))) // D-224 (§5.2)
+			if (!SkillRequirementRules::IsMet(Spell, FSkillGearHost::FromAdapter(Ring)))  // D-224
 			{
 				Sink.Add(ELoadoutSlotType::RingSpell, RingLoadoutIndex, true,
 						 FString::Printf(TEXT("Adapter spell '%s' needs %s"), *Spell->Name, *SkillRequirementRules::GetRequirementString(Spell)), j);
@@ -81,12 +77,7 @@ namespace
 		}
 	}
 
-	/** B-196: GetAllSpells silently drops the spells over the holder's cap (Q-147) in a fight.
-	 *  Assigned spells first replace the item's own (preset) slots and only the rest are appended,
-	 *  so only appended ones (the last assigned) can be cleared to get under the cap; anything
-	 *  still over is the item's own spells (one non-clearable finding). Assigned is what the merge
-	 *  reads (empty for a ring whose crystal can't provide spells). WeaponSub (weapon spells only): -1 primary,
-	 *  SECONDARY_WEAPON for a Generic's secondary (B-304). */
+	// Q-147
 	void CheckSpellCap(FFindingSink &Sink, ELoadoutSlotType Type, int32 SlotIndex, bool bSpellIsSubIndex,
 					   const TArray<USpellData *> &Assigned, int32 PresetCount, int32 UncappedCount, int32 Cap, int32 WeaponSub = -1)
 	{
@@ -105,7 +96,6 @@ namespace
 		}
 		if (OverCap > 0)
 		{
-			// The rest are the item's own spells (the inventory entry), not this loadout's.
 			Sink.Add(Type, SlotIndex, false,
 					 FString::Printf(TEXT("%d of the item's own spells are over the holder's spell cap (%d)"), OverCap, Cap));
 		}
@@ -115,14 +105,13 @@ namespace
 	{
 		if (Ring.GetSpellsOverCap() == 0)
 		{
-			return; // also a locked ring: its presets are never capped
+			return;
 		}
 		CheckSpellCap(Sink, ELoadoutSlotType::RingSpell, RingLoadoutIndex, /*bSpellIsSubIndex=*/true, Ring.RingEntry.GetSpells(),
 					  Ring.RingEntry.Ring ? Ring.RingEntry.Ring->PresetSpells.Num() : 0, Ring.GetAllSpellsUncapped().Num(),
 					  Ring.GetSpellSlotCap());
 	}
 
-	/** Assigned abilities, not the empty entries a drop leaves behind. */
 	int32 CountAssigned(const TArray<UAbilityData *> &Abilities)
 	{
 		int32 Count = 0;
@@ -133,7 +122,6 @@ namespace
 		return Count;
 	}
 
-	/** Ability-slot counts (previously checked in the editor only). */
 	void CheckAbilityCounts(FFindingSink &Sink, const FWeaponLoadoutEntry &Weapon, const TCHAR *Label, int32 WeaponIndex)
 	{
 		const int32 Abilities = CountAssigned(Weapon.AssignedAbilities);
@@ -146,9 +134,7 @@ namespace
 		}
 	}
 
-	/** B-304 (D-110): one check for both of a Generic's weapon slots: ownership, spells (element and cap) and ability
-	 *  counts; the ability type / wield checks are the primary's only (see below). A secondary weapon's findings carry
-	 *  SubIndex SECONDARY_WEAPON so ClearInvalidSlots clears the right weapon. */
+	// D-110
 	void CheckWeapon(FFindingSink &Sink, const FWeaponLoadoutEntry &Weapon, const FLoadoutRuleContext &Context, bool bSecondary)
 	{
 		const int32 WeaponSub = bSecondary ? LoadoutAbilityOverflowIndex::SECONDARY_WEAPON : -1;
@@ -158,7 +144,7 @@ namespace
 			Sink.Add(WeaponSlotType, -1, true, bSecondary ? TEXT("Secondary weapon not in inventory") : TEXT("Primary weapon not in inventory"));
 		}
 
-		// B-477 (D-209): the weapon set. Only a Generic holds a pair, only an allowed pair, and a DualOnly weapon never alone.
+		// D-209
 		if (Weapon.HasOffHand())
 		{
 			const WeaponSetRules::EPairRefusal Refusal = WeaponSetRules::CheckPair(Weapon.WeaponEntry, Weapon.OffHandEntry);
@@ -183,12 +169,10 @@ namespace
 			Sink.Add(WeaponSlotType, -1, true,
 					 FString::Printf(TEXT("Weapon '%s' can only be dual wielded"), *GetNameSafe(Weapon.WeaponEntry.Weapon)));
 		}
-		// D-210: a valid pair takes single-blade and dual-blade abilities of its type.
+		// D-210
 		const EWeaponWieldMode SetWieldMode = Context.CharacterClass == ECharacterClass::Generic ? WeaponSetRules::GetSetWieldMode(Weapon)
 																								  : (Weapon.WeaponEntry.Weapon ? Weapon.WeaponEntry.Weapon->WieldMode : EWeaponWieldMode::Single);
 
-		// The ability checks stay the primary's for now: a secondary's authored abilities were never type-checked, so
-		// checking them would newly refuse authored Generic loadouts (B-304 review). The row's spell checks apply.
 		const UWeaponData *EquippedWeapon = Weapon.WeaponEntry.Weapon;
 		for (int32 i = 0; !bSecondary && i < Weapon.AssignedAbilities.Num(); ++i)
 		{
@@ -202,7 +186,7 @@ namespace
 				Sink.Add(ELoadoutSlotType::WeaponAbility, i, true, FString::Printf(TEXT("Ability '%s' not learned"), *Ability->Name), WeaponSub);
 				continue;
 			}
-			// D-224 (§5.2): the ability's gear requirement, met by this weapon.
+			// D-224
 			if (!SkillRequirementRules::IsMet(Ability, FSkillGearHost::FromWeapon(Weapon.WeaponEntry)))
 			{
 				Sink.Add(ELoadoutSlotType::WeaponAbility, i, true,
@@ -220,8 +204,7 @@ namespace
 			}
 		}
 
-		// B-410 (Q-098): a gem slot's pick must fit the gem's element (the crystal can change after the pick). Only picks:
-		// a weapon's own built-in that falls in a gem slot stays (it is the weapon's, like CL-20's restore).
+		// Q-098, CL-20
 		for (int32 Slot = 0; Slot < Weapon.WeaponEntry.SkillPicks.Num(); ++Slot)
 		{
 			const UAbilityData *Pick = Weapon.WeaponEntry.SkillPicks[Slot];
@@ -244,7 +227,6 @@ namespace
 				Sink.Add(ELoadoutSlotType::WeaponSpell, i, true, FString::Printf(TEXT("Spell '%s' not learned"), *Spell->Name), WeaponSub);
 				continue;
 			}
-			// Element coherence: weapon-sourced spell must match the weapon crystal.
 			if (!Weapon.WeaponEntry.HasCrystal())
 			{
 				Sink.Add(ELoadoutSlotType::WeaponSpell, i, true,
@@ -271,8 +253,6 @@ namespace
 	{
 		if (Context.bBrokenDarkness)
 		{
-			// BD pool count + element-match + shared weight budget are owned by
-			// ValidateBDSpellLoadout. Reported, not cleared (BD pool entries are never auto-cleared).
 			for (const FString &Err : FCombatLoadout::ValidateBDSpellLoadout(
 					 Loadout.InnateSpells, Loadout.BDSpellPools, Context.SpellDiscount, /*bCheckWeight=*/Context.bCheckSpellBudget))
 			{
@@ -300,13 +280,12 @@ namespace
 			}
 		}
 
-		// Per-school count cap: each school's spell count must fit one pool.
 		TMap<ESpellSchool, int32> PerSchoolCount;
 		for (const USpellData *Spell : Loadout.InnateSpells)
 		{
 			if (Spell)
 			{
-				PerSchoolCount.FindOrAdd(Spell->GetSchool())++; // B-356: a retired school counts as its mapped one
+				PerSchoolCount.FindOrAdd(Spell->GetSchool())++;
 			}
 		}
 		for (const TPair<ESpellSchool, int32> &Pair : PerSchoolCount)
@@ -319,7 +298,6 @@ namespace
 			}
 		}
 
-		// Weight budget: effective per-spell costs (tier - mastery discount) must fit the budget.
 		int32 Used = 0;
 		for (const USpellData *Spell : Loadout.InnateSpells)
 		{
@@ -358,13 +336,13 @@ namespace
 			   Slot.CrystalId.Tier >= Band.LowTier && Slot.CrystalId.Tier <= Band.HighTier;
 	}
 
-	/** D-280: the one-S cap counts only crystals used as items; gear and evolution sockets have no S cap. */
+	// D-280
 	bool IsSTierItemGem(const FItemLoadoutSlot &Slot)
 	{
 		return Slot.Quantity > 0 && CrystalTypeHelpers::IsGemType(Slot.CrystalId.Type) && Slot.CrystalId.Tier == EItemTier::S_Tier;
 	}
 
-	/** B-354 (D-143), D-280: one S-tier crystal used as an item per battle loadout (the item slots; always clearable). */
+	// D-143, D-280
 	void CheckEquippedSTierCrystals(FFindingSink &Sink, const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		const int32 Count = FLoadoutRules::CountEquippedSTierCrystals(Loadout, Class);
@@ -375,7 +353,7 @@ namespace
 		}
 	}
 
-	/** OBSOLETE (B-354, D-143): D-072/D-077 utility crystals in item slots, per crystal, by combined tier band. */
+	// OBSOLETE (B-354, D-143): D-072/D-077 utility crystals in item slots, per crystal, by combined tier band.
 	[[maybe_unused]] void CheckUtilityCrystalTierCaps(FFindingSink &Sink, const FCombatLoadout &Loadout)
 	{
 		for (const FUtilityCrystalBand &Band : UtilityCrystalBands)
@@ -397,10 +375,9 @@ namespace
 	{
 		if (Context.bItemsInPouch)
 		{
-			// B-313b (D-111): a pouch member's item slots hold no items; D-280: so nothing counts toward the S cap.
+			// D-111, D-280
 			return;
 		}
-		// Quantity range (previously checked in the editor only).
 		for (int32 i = 0; i < Loadout.ItemSlots.Num(); ++i)
 		{
 			const int32 Quantity = Loadout.ItemSlots[i].Quantity;
@@ -411,20 +388,17 @@ namespace
 										 i, Quantity, InventoryConstants::MAX_QUANTITY_PER_ITEM_SLOT));
 			}
 		}
-		// Duplicate crystal types are cleared: keep the first of each type.
 		if (Loadout.HasDuplicateItemTypes())
 		{
 			Sink.Add(ELoadoutSlotType::DuplicateItems, -1, true, TEXT("Duplicate item types in loadout"));
 		}
-		CheckEquippedSTierCrystals(Sink, Loadout, Context.CharacterClass); // B-354 (D-143), D-280
+		CheckEquippedSTierCrystals(Sink, Loadout, Context.CharacterClass);  // D-143, D-280
 	}
 }
 
 namespace
 {
-	/** B-480 (D-210): where an evolution may sit on gear: a Resonator only on adapters (its weapon never), a Generic
-	 *  only on weapons (its adapter never), a Refractor on either. Cleared by taking the evolution off (it goes back to
-	 *  the inventory: an evolution on gear is a reference, never consumed). */
+	// D-210
 	void CheckEvolutionPlacement(FFindingSink &Sink, const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		if (Class == ECharacterClass::Resonator)
@@ -459,7 +433,7 @@ namespace
 TArray<FInvalidSlotFinding> FLoadoutRules::CollectFindings(const FCombatLoadout &Loadout, const FLoadoutRuleContext &Context)
 {
 	FFindingSink Sink;
-	CheckEvolutionPlacement(Sink, Loadout, Context.CharacterClass); // B-480 (D-210)
+	CheckEvolutionPlacement(Sink, Loadout, Context.CharacterClass);  // D-210
 
 	if (Loadout.PrimarySlotType != EPrimarySlotType::Ring && Loadout.PrimaryWeapon.IsValid())
 	{
@@ -482,7 +456,7 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectFindings(const FCombatLoadout 
 		{
 			Sink.Add(ELoadoutSlotType::PrimaryEvolution, -1, true, TEXT("Primary evolution crystal not in inventory"));
 		}
-		// Cap keys on the evolution's own tier (D-073: the fight's cap, F 1 ... A/S 6).
+		// D-073
 		const int32 EvoCap = CrystalEffectTable::SlotsForContainerTier(Loadout.PrimaryEvolution.Tier);
 		if (Loadout.EvolutionSpells.Num() > EvoCap)
 		{
@@ -494,12 +468,11 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectFindings(const FCombatLoadout 
 	if (Context.CharacterClass == ECharacterClass::Generic &&
 		Loadout.SecondarySlotType == ESecondarySlotType::Weapon && Loadout.SecondaryWeapon.IsValid())
 	{
-		// B-304 (D-110): the secondary gets the primary's spell checks (spells, spell cap), not only ownership and
-		// counts; CheckWeapon still skips the abilities' weapon type and wield mode for it.
+		// D-110
 		CheckWeapon(Sink, Loadout.SecondaryWeapon, Context, /*bSecondary=*/true);
 	}
 
-	// B-480 (D-210): a Generic's adapter entry sits in the adapter loadout too.
+	// D-210
 	if (Context.CharacterClass == ECharacterClass::Resonator || Context.CharacterClass == ECharacterClass::Generic)
 	{
 		for (int32 i = 0; i < Loadout.RingLoadout.Num(); ++i)
@@ -518,7 +491,7 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectFindings(const FCombatLoadout 
 		}
 	}
 
-	// D-110 (B-303): every class's budget and limits, from one table over the unified slots.
+	// D-110
 	Sink.Findings.Append(CollectClassLimitFindings(Loadout, Context.CharacterClass));
 
 	if (Context.CharacterClass == ECharacterClass::Caster)
@@ -553,7 +526,7 @@ int32 FLoadoutRules::SlotCost(const FLoadoutSlot &Slot)
 	{
 		return 0;
 	}
-	// D-206: the gear itself is free (LOADOUT_GEAR_COST); each socket's contents cost.
+	// D-206
 	return LoadoutConstants::LOADOUT_GEAR_COST + AttachmentCost(Slot.Gear.AttachedItem) + AttachmentCost(Slot.Gear.StoneSocket);
 }
 
@@ -608,13 +581,11 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectClassLimitFindings(const FComb
 		Finding.Reason = Reason;
 	};
 
-	// The Resonator's budget finding keeps its shape and words (ClearInvalidSlots drops adapters for it). A Generic's
-	// is cleared by dropping the secondary weapon (a saved loadout from before D-206 could carry more). B-472 (D-206):
-	// a Refractor's one item can go over 2 only with a stone beside an evolution, so its finding drops that stone.
+	// D-206
 	const bool bResonator = Class == ECharacterClass::Resonator;
 	const bool bGenericSecondary = Class == ECharacterClass::Generic && Mirror.SecondarySlotType == ESecondarySlotType::Weapon &&
 								   Mirror.SecondaryWeapon.IsValid();
-	// B-480 (D-210): a Generic's adapter entry in the adapter loadout is dropped first (RingOverflow), before a weapon.
+	// D-210
 	const bool bGenericAdapterEntry = Class == ECharacterClass::Generic && Mirror.Slots.ContainsByPredicate([](const FLoadoutSlot &Slot)
 																										   { return Slot.Place >= WornGearLayout::FIRST_ADAPTER_INDEX; });
 	const bool bDropsAdapters = bResonator || bGenericAdapterEntry;
@@ -623,7 +594,6 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectClassLimitFindings(const FComb
 	const int32 TotalCost = GearCost + AdapterCost;
 	if (TotalCost > Limits.Budget)
 	{
-		// A Generic's adapter entry goes first only when it costs something (dropping a free one changes nothing).
 		const ELoadoutSlotType Clears = bResonator || (bGenericAdapterEntry && AdapterCost > 0) ? ELoadoutSlotType::RingOverflow
 										: bGenericSecondary ? ELoadoutSlotType::SecondaryWeapon
 										: bRefractorStone	? ELoadoutSlotType::PrimaryStone
@@ -643,8 +613,7 @@ TArray<FInvalidSlotFinding> FLoadoutRules::CollectClassLimitFindings(const FComb
 	}
 	if (Limits.MaxAdapters != LoadoutClassTable::NO_LIMIT && Adapters > Limits.MaxAdapters)
 	{
-		// B-472 (D-206): a Resonator's extra adapters are dropped like its over-budget ones (RingOverflow; one clear
-		// drops both, so the count finding is clearable only when the budget one isn't already there).
+		// D-206
 		const bool bBudgetClears = bDropsAdapters && TotalCost > Limits.Budget;
 		Add(bDropsAdapters ? ELoadoutSlotType::RingOverflow : ELoadoutSlotType::None, bDropsAdapters && !bBudgetClears,
 			FString::Printf(TEXT("Too many adapters for the class (%d/%d)"), Adapters, Limits.MaxAdapters));

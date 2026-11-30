@@ -1,4 +1,3 @@
-// SkillRequirementRules.cpp
 
 #include "Loadout/SkillRequirementRules.h"
 #include "Loadout/Entries/FWeaponInventoryEntry.h"
@@ -74,10 +73,9 @@ bool SkillRequirementRules::IsMet(const USkillDataBase *Skill, const FSkillGearH
 	case ESkillGearKind::Adapter:
 		return Host.Kind == ESkillGearKind::Adapter && (!Need.bNeedsForm || Host.Form == Need.Form);
 	case ESkillGearKind::Evolution:
-		// The seat, or an adapter carrying one (§5.1: an evolution in an adapter uses the adapter's list).
 		return Host.Evolution && (!Need.Evolution || Host.Evolution == Need.Evolution);
 	default:
-		return true; // a spell with nothing set: any spell source, which the host's own list already checks
+		return true;
 	}
 }
 
