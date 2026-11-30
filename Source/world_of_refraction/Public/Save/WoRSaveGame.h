@@ -1,6 +1,4 @@
-// WoRSaveGame.h
-// B-090: the one save slot per local player. Version-stamped through ULocalPlayerSaveGame;
-// until the first public build a save below MIN_SUPPORTED_VERSION is wiped with a warning (D-060).
+// D-060
 
 #pragma once
 

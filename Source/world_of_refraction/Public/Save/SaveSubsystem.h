@@ -1,18 +1,4 @@
-// SaveSubsystem.h
-// B-090: the save keystone. One slot per local player (UWoRSaveGame), loaded when the first
-// local player joins (before any level's BeginPlay builds a party) and written:
-//   - async at a fight's exit and a trial's exit (UTrialRunSubsystem),
-//   - sync when the local player leaves (the game shutting down), before any subsystem deinitialises.
-// What it saves (D-059, explicit structs): the party (members, formation, control; carried HP/EP,
-// crystal wear and absorption only during a run), the trial run itself (B-208, Q-208: resumed
-// when the save is loaded in the hub),
-// the player's banked wallet (AWoRPlayerState; Gold is never banked) and the shared pool
-// (UPoolSubsystem). The wallet also rides here across OpenLevel: the PlayerState banks it at
-// EndPlay and takes it back at BeginPlay. Gold rides along too (B-178), in memory only: it is a
-// run currency, never written to the slot, and cleared when a run starts and ends.
-// B-398: the player's settings (FSavedSettings: the turn view; B-170e: End Turn button hidden), set in memory at once
-// and written with the next save.
-// Debug: wor.Save.Print, wor.Save.Now, wor.Save.Delete (SaveDebug.cpp).
+// D-059, Q-208
 
 #pragma once
 

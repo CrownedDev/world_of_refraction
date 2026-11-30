@@ -1,17 +1,4 @@
-// GuestKeepSubsystem.h
-// B-563 (Q-561, Crown 2026-11-17: a co-op guest keeps what it earns, as it would playing its own game). On the guest's
-// machine: the character it joined a friend's game with (its own save slot and picks) and what goes back into that
-// slot.
-//   - Currencies: the run already pays every player's own wallet in full (D-046, D-103), and the guest's wallet starts
-//     on the host from the guest's report (B-425). What it earned is the wallet now minus the wallet at connect, added
-//     to the joined character's save (never another slot's balance copied in). Gold stays run-only (B-178).
-//   - Kept run levels (D-237): the host settles them for every member at run end; its hub save reaches the guest as
-//     the B-234 checkpoint copy. A settled copy (no run open) gives the guest's member's kept levels to its character.
-//     A copy with a run open gives nothing but the wallet: leaving or the host quitting mid-run is a quit.
-//   - Gear (D-219) and skills (D-224): B-564.
-// A new character made to join gets a free slot of its own right away.
-// Unproven without a second client: the hooks on a real client (checkpoint arrival, the slot writes). Debug:
-// wor.Coop.PrintGuestKeep logs GetGuestKeepString.
+// Q-561, D-046, D-103, D-237, D-219, D-224
 
 #pragma once
 
