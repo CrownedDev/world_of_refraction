@@ -1,9 +1,4 @@
-// WoRCameraRules.h
-// D-255 (Crown, 2026-11-22; B-583): the field camera's limits. In the hub and trial the look goes at most 10 degrees up
-// and 55 down (AWoRHubController sets them on its camera manager). From contact to the fight (UEncounterComponent) the
-// engaged player's look stays within 30 degrees of yaw and 10 of pitch of where it pointed, inside those limits. The
-// fight's own camera is untouched. The camera manager clamps the control rotation (APlayerCameraManager::LimitViewYaw /
-// LimitViewPitch, FMath::ClampAngle), so a yaw range across 0/360 needs no special case.
+// D-255
 
 #pragma once
 

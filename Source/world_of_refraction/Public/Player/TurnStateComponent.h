@@ -1,10 +1,3 @@
-// TurnStateComponent.h
-// B-228 (Design/CoopStateOwnership.md): the fight's turn state on the GameState, so every player's HUD and
-// command menu read the same thing. The server copies it from UTurnManager (a per-instance subsystem that
-// clients don't share) on every turn start, speed change and combat end (a new round is followed by a turn start); clients get it by replication and broadcast
-// OnTurnStateChanged. With no GameState (headless specs), readers fall back to UTurnManager (FindTurnState).
-// B-228b: a client builds its combat HUD the first time the replicated state shows combat on (UpdateClientCombatHUD).
-// Debug: GetDebugString, `wor.Turn.PrintState`.
 
 #pragma once
 
@@ -133,7 +126,7 @@ public:
 private:
 	int32 ClientMenuTurn = INDEX_NONE;
 
-	/** B-228b: a client's own combat HUD (the orchestrator, which owns the server's, is server-only). */
+	/** A client's own combat HUD (the orchestrator, which owns the server's, is server-only). */
 	UPROPERTY(Transient)
 	TObjectPtr<class UCombatHUD> ClientHUD;
 

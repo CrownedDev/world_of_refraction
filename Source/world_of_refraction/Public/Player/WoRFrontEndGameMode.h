@@ -1,8 +1,4 @@
-// WoRFrontEndGameMode.h
-// B-537 (D-232): the menu level's game mode. The game starts in a small level that holds only the title: no pawn, and
-// the hub's controller for the UI root (a Blueprint child names it; editor step, docs/PIE/B-537.md). The controller
-// opens the title each time this level loads; Continue / Begin travel to the hub; the game menu's Quit outside a run
-// travels back here.
+// D-232
 
 #pragma once
 

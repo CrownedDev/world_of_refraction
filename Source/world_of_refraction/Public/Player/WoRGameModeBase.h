@@ -1,8 +1,3 @@
-// WoRGameModeBase.h
-// B-529: the game mode every field map shares (the hub and the trial maps): the player state with the wallet, the
-// co-op game state and seamless travel, and the local leader's pawn standing as the party's first member before its
-// character data initialises, and the return stand after a rest-spot revive or a practice fight (B-187c, B-611). A map's Blueprint game mode derives from
-// this (editor step: BP_Hub_GameMode's parent).
 
 #pragma once
 
