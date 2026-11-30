@@ -18,7 +18,6 @@
 
 namespace
 {
-	/** The asset a stored weapon, adapter or apparel piece is an instance of; null when the ID isn't in the store. */
 	const UObject *StoredKitAsset(const UPoolSubsystem &Pool, const FGuid &ID)
 	{
 		if (const FWeaponInventoryEntry *Weapon = Pool.FindWeaponInPool(ID))
@@ -33,8 +32,7 @@ namespace
 		return Apparel ? Apparel->Apparel.Get() : nullptr;
 	}
 
-	/** A crystal or stone in a kit piece's socket goes to its owner's pouch or storage (never lost). Returns 1 when one
-	 *  went. shortcut: a fusion in a kit socket is cleared, not returned; return it if fusions reach kit pieces. */
+	// shortcut: a fusion in a kit socket is cleared, not returned; return it if fusions reach kit pieces.
 	int32 FreeKitSocket(UPoolSubsystem &Pool, const FGuid &ID, const FRuntimeAttachedItem &Socket)
 	{
 		if (!Socket.IsCrystal() && !Socket.IsAugmentStone())
@@ -45,8 +43,6 @@ namespace
 		return 1;
 	}
 
-	/** A kit piece leaves the store: a crystal in its socket goes to its owner's pouch or storage first (never lost). The
-	 *  worn record keeps naming it until the next trial start writes the kit (B-512). */
 	void RemoveKitPiece(UPoolSubsystem &Pool, const FGuid &ID)
 	{
 		if (const FWeaponInventoryEntry *Weapon = Pool.FindWeaponInPool(ID))
@@ -68,8 +64,7 @@ namespace
 		Pool.RemoveGear(ID);
 	}
 
-	/** A kit weapon as authored: the asset's tier, sockets empty (no crystal from nowhere). The kit's skill picks go on
-	 *  the worn entry (WearClassDefaultKit, D-224), not the piece. */
+	// D-224
 	FWeaponInventoryEntry MakeKitWeapon(UWeaponData *Weapon, const FGuid &ID)
 	{
 		FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromWeapon(Weapon);
@@ -88,8 +83,6 @@ namespace
 		return Entry;
 	}
 
-	/** B-512: a minted kit piece back to its authored state, same ID; its socketed crystals go to its owner first.
-	 *  Returns how many crystals went. */
 	int32 ResetKitPiece(UPoolSubsystem &Pool, const FGuid &ID)
 	{
 		int32 Freed = 0;
@@ -97,7 +90,7 @@ namespace
 		{
 			FWeaponInventoryEntry Reset = MakeKitWeapon(Weapon->Weapon, ID);
 			Reset.InstanceID = Weapon->InstanceID;
-			const FRuntimeAttachedItem Attached = Weapon->AttachedItem, Stone = Weapon->StoneSocket; // CarryOrStore broadcasts
+			const FRuntimeAttachedItem Attached = Weapon->AttachedItem, Stone = Weapon->StoneSocket;
 			Freed = FreeKitSocket(Pool, ID, Attached) + FreeKitSocket(Pool, ID, Stone);
 			Pool.UpdateWeapon(Reset);
 		}
@@ -112,13 +105,12 @@ namespace
 		return Freed;
 	}
 
-	/** A new owned weapon or adapter at the asset's tier, sockets empty. Invalid when Asset is neither. */
 	FGuid MintKitPiece(UPoolSubsystem &Pool, UEquipmentDataBase *Asset, FName CharacterKey)
 	{
 		if (UWeaponData *Weapon = Cast<UWeaponData>(Asset))
 		{
 			const FWeaponInventoryEntry Entry = MakeKitWeapon(Weapon, FGuid::NewGuid());
-			Pool.SetGearOwner(Entry.PersistentID, CharacterKey); // whose piece it is before anyone hears of it
+			Pool.SetGearOwner(Entry.PersistentID, CharacterKey);
 			Pool.UpdateWeapon(Entry);
 			return Entry.PersistentID;
 		}
@@ -136,8 +128,7 @@ namespace
 		return FGuid();
 	}
 
-	/** B-522: a gem into a just-minted piece's socket, at full durability. Type None leaves it empty. D-231 (B-532): a
-	 *  piece handed out with its crystal is prebuilt, its crystal removable by the place's setting. */
+	// D-231
 	void SocketStartingCrystal(UPoolSubsystem &Pool, const FGuid &ID, const FClassDefaultPiece &Place)
 	{
 		const FCrystalId &Crystal = Place.Crystal;
@@ -157,7 +148,7 @@ namespace
 		const FRingInventoryEntry *FoundRing = FoundWeapon ? nullptr : Pool.FindRingInPool(ID);
 		const UEquipmentDataBase *Asset = FoundWeapon ? static_cast<const UEquipmentDataBase *>(FoundWeapon->Weapon)
 													  : (FoundRing ? static_cast<const UEquipmentDataBase *>(FoundRing->Ring) : nullptr);
-		if (Asset && !GearSockets::AcceptsCrystal(Asset->AcceptedCrystalType, Crystal.Type)) // D-231 point 5 (B-540)
+		if (Asset && !GearSockets::AcceptsCrystal(Asset->AcceptedCrystalType, Crystal.Type))  // D-231
 		{
 			UE_LOG(LogWoRLoadout, Warning, TEXT("[StartingGear] %s takes only %s, not %s: the socket stays empty"), *Asset->GetName(),
 				   *UEnum::GetValueAsString(Asset->AcceptedCrystalType), *UEnum::GetValueAsString(Crystal.Type));
@@ -181,7 +172,6 @@ namespace
 		}
 	}
 
-	/** The worn entries for a loadout's minted IDs, place for place (shared by the kit and the starting gear). */
 	void FillWornPieces(const UPoolSubsystem &Pool, FWornGear &Worn, const FClassDefaultLoadout &Gear, const FClassDefaultKitIDs &IDs)
 	{
 		Worn.Equipment.Reset();
@@ -193,7 +183,7 @@ namespace
 			Slot.OffHandID = IDs.OffHands.IsValidIndex(Index) ? IDs.OffHands[Index] : FGuid();
 			if (Gear.Pieces.IsValidIndex(Index))
 			{
-				Slot.AssignedAbilities.Append(Gear.Pieces[Index].SkillPicks); // D-224 (B-517): the picks are the worn entry's
+				Slot.AssignedAbilities.Append(Gear.Pieces[Index].SkillPicks);  // D-224
 			}
 			if (const FWeaponInventoryEntry *Weapon = Pool.FindWeaponInPool(Slot.GearID))
 			{
@@ -219,8 +209,6 @@ namespace
 		return Pool.AddApparelToPool(Entry, CharacterKey);
 	}
 
-	/** Keeps IDs place for place with the authored list: a place whose stored piece is still the authored asset keeps
-	 *  it; otherwise the old piece leaves the store and MintAt makes the new one. Returns how many were minted. */
 	int32 ReconcileKitPlaces(UPoolSubsystem &Pool, TArray<FGuid> &IDs, int32 NumPlaces, TFunctionRef<const UObject *(int32)> AuthoredAt,
 							 TFunctionRef<FGuid(int32)> MintAt)
 	{
@@ -228,7 +216,7 @@ namespace
 		{
 			if (IDs[Index].IsValid())
 			{
-				RemoveKitPiece(Pool, IDs[Index]); // the kit lost this place
+				RemoveKitPiece(Pool, IDs[Index]);
 			}
 		}
 		IDs.SetNum(NumPlaces);
@@ -253,7 +241,6 @@ namespace
 
 const FClassDefaultKitIDs &UPoolSubsystem::MintClassDefaultKit(FName CharacterKey, const FClassDefaultLoadout &Kit)
 {
-	// A copy, written back at the end: the store's broadcasts below may reach code that changes the map.
 	FClassDefaultKitIDs IDs = ClassDefaultKits.FindRef(CharacterKey);
 	const int32 Places = Kit.Pieces.Num();
 	int32 Minted = ReconcileKitPlaces(*this, IDs.Pieces, Places, [&Kit](int32 I) -> const UObject * { return Kit.Pieces[I].Piece; },
@@ -271,15 +258,14 @@ const FClassDefaultKitIDs &UPoolSubsystem::MintClassDefaultKit(FName CharacterKe
 
 void UPoolSubsystem::ResetClassDefaultKit(FName CharacterKey, const FClassDefaultLoadout &Kit)
 {
-	const FClassDefaultKitIDs IDs = MintClassDefaultKit(CharacterKey, Kit); // a copy: the resets below broadcast
+	const FClassDefaultKitIDs IDs = MintClassDefaultKit(CharacterKey, Kit);
 	int32 Freed = 0;
 	for (int32 Index = 0; Index < IDs.Pieces.Num() && Kit.Pieces.IsValidIndex(Index); ++Index)
 	{
 		Freed += ResetKitPiece(*this, IDs.Pieces[Index]);
 		Freed += IDs.OffHands.IsValidIndex(Index) ? ResetKitPiece(*this, IDs.OffHands[Index]) : 0;
 	}
-	// shortcut: apparel only has its socket cleared (its crystal goes to storage, AttachToApparel), not its tier reset;
-	// kit apparel is F tier and a wipe can't drop it lower. Reset the tier if apparel ever gains tiers in a run.
+	// shortcut: apparel only has its socket cleared (its crystal goes to storage, AttachToApparel), not its tier reset; kit apparel is F tier and a wipe can't drop it lower.
 	for (const FGuid &ID : IDs.Apparel)
 	{
 		const FApparelEntry *Apparel = FindApparelInPool(ID);
@@ -300,7 +286,6 @@ TArray<FGuid> UPoolSubsystem::WearClassDefaultKit(FName CharacterKey, const FCla
 		UE_LOG(LogWoRLoadout, Warning, TEXT("[ClassDefaults] %s has no minted kit: nothing worn"), *CharacterKey.ToString());
 		return {};
 	}
-	// The character's own evolution, innate spells and Broken Darkness pools stay: they aren't the kit's.
 	FWornGear Worn = WornGear.FindRef(CharacterKey);
 	FillWornPieces(*this, Worn, Kit, *IDs);
 	SetWornGear(CharacterKey, Worn);
