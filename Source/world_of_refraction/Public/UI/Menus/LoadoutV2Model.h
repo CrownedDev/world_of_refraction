@@ -308,10 +308,14 @@ namespace WoRLoadoutV2
 	WORLD_OF_REFRACTION_API FText GetSectionLine(const FLoadoutV2WeaponsPage &Page, ELoadoutV2ListRowKind Header);
 
 	/** Puts the draft into the loadout's next free place for its kind (a weapon: the primary, then a Generic's second
-	 *  weapon; an adapter: a Refractor's primary, else the adapter list; an evolution: the character's own slot, when the
-	 *  primary is free). False with the reason when there is no free place for the class (D-210's entry limits). The
-	 *  entry's sockets replace the pieces' own. CheckDraft runs this on a copy and adds the other refusals. */
+	 *  weapon; an adapter: a Refractor's primary, else the adapter list; an evolution: the primary, B-650b: what is there
+	 *  moving down or leaving the loadout). False with the reason when there is no free place for the class (D-210's
+	 *  entry limits). The entry's sockets replace the pieces' own. CheckDraft runs this on a copy and adds the other refusals. */
 	WORLD_OF_REFRACTION_API bool ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2Draft &Draft, FText &OutRefusal);
+
+	/** B-650b: the weapon and adapter entries of Before that After no longer holds, by name ("Arming Sword"), joined;
+	 *  empty when none left. */
+	WORLD_OF_REFRACTION_API FText GetLeftEntryNames(const FCombatLoadout &Before, const FCombatLoadout &After, ECharacterClass Class);
 
 	/** Why the draft can't be confirmed (empty: Y Confirm works): no free place, a pair the rules refuse, a dual-only
 	 *  weapon alone, an evolution where the class can't put one, a non-stone in socket 2, the cells over the budget.

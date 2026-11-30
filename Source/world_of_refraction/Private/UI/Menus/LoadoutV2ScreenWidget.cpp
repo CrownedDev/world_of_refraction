@@ -6440,6 +6440,7 @@ void ULoadoutV2ScreenWidget::ApplyWindowDraft()
 	const FLoadoutV2Draft Applied = Draft;
 	const FLoadoutV2Entry Entry = EditEntry;
 	const bool bEdit = bEditing;
+	const FCombatLoadout Before = *Active; // B-650b: what an evolution pushed out, named after
 	bool bApplied = false;
 	FText ApplyRefusal;
 	FText Refusal;
@@ -6478,6 +6479,15 @@ void ULoadoutV2ScreenWidget::ApplyWindowDraft()
 	}
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: entry %s (%s)"), *Members[MemberIndex].Name.ToString(), bEdit ? TEXT("changed") : TEXT("added"), *GetNameSafe(Piece));
 	Message = FText::GetEmpty();
+	// B-650b (D-284): the evolution takes the primary place; a piece it pushed off the loadout is named.
+	if (const FCombatLoadout *Now = Applied.Kind == ELoadoutV2DraftKind::Evolution && FindActive(Loadout, Inventory, Active) ? Active : nullptr)
+	{
+		if (const FText Left = WoRLoadoutV2::GetLeftEntryNames(Before, *Now, Class); !Left.IsEmpty())
+		{
+			Message = FText::Format(LOCTEXT("EvolutionPushedOut", "{0} moved to your inventory."), Left);
+			UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s"), *Message.ToString());
+		}
+	}
 	StayOnAppliedEntry(Applied); // B-633: the window stays open, on the entry as it is now
 }
 
