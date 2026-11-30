@@ -1,7 +1,4 @@
-// PartyScreenSpec.cpp
-// B-458: the party screen's model. Each member's row (an AI shows no level text, D-200), the leader's seat stays
-// yours, another member's seat toggles between you and the AI, and X steps through the 3 x 3 start cells. The screen
-// itself is the PIE sheet.
+// D-200
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -94,7 +91,6 @@ void FPartyScreenSpec::Define()
 		TestEqual(TEXT("Mind is the live level"), Leader.Mind, WoRLevelDrops::GetLiveLevel(TestWorld->GetWorld(), Party->Members[0], EWorldPillar::Mind));
 		TestEqual(TEXT("Body is the live level"), Leader.Body, WoRLevelDrops::GetLiveLevel(TestWorld->GetWorld(), Party->Members[0], EWorldPillar::Body));
 		TestEqual(TEXT("Spirit is the live level"), Leader.Spirit, WoRLevelDrops::GetLiveLevel(TestWorld->GetWorld(), Party->Members[0], EWorldPillar::Spirit));
-		// The test world spawns no member, so there is no loadout to read: the weapon line is empty. With one, it is the first piece.
 		const FPartyScreenLoadout LeaderLoadout = WoRPartyScreen::BuildLoadout(TestWorld->GetWorld(), 0);
 		TestEqual(TEXT("the weapon is the active loadout's first piece, or nothing"), Leader.Weapon.ToString(),
 				  LeaderLoadout.Entries.IsEmpty() ? FString() : LeaderLoadout.Entries[0].Name.ToString());
@@ -197,4 +193,4 @@ void FPartyScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

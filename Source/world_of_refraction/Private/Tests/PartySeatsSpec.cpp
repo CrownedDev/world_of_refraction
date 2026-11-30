@@ -1,8 +1,4 @@
-// PartySeatsSpec.cpp
-// B-346 (Q-21-audit, the deckbuilder's seat rule): who commands a party member's turn (SeatRules).
-// Solo, the one player commands every member that isn't an AI seat; an AI seat is AI on every turn;
-// in co-op a claimed member is its player's and an unclaimed member's turns rotate through the side's
-// players in seat order. Headless: the co-op seats themselves come with B-232.
+// Q-21
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -71,4 +67,4 @@ void FPartySeatsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
