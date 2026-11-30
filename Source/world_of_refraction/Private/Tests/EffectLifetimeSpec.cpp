@@ -1,8 +1,4 @@
-// EffectLifetimeSpec.cpp
-// GAS stage 3 (B-042h, Q-042h): with `wor.Effects.UseGAS 1` the turn tracker owns a stored effect's
-// lifetime. Its GE is turn-counted from the stored span, a refresh restarts the tracked span, the
-// stored copy takes the tracker's count and goes when the tracker ends its GE, and removing the
-// stored effect ends the GE. Permanent effects and UseGAS 0 keep untracked GEs.
+// Q-042h
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,15 +38,12 @@ BEGIN_DEFINE_SPEC(FEffectLifetimeSpec, "WoR.GAS.EffectLifetime",
 											  LIFETIME_TURNS);
 	}
 
-	/** The stored buff, or null. */
 	const FActiveSkillEffect *StoredBuff()
 	{
 		Stored = EffectManager->GetActiveEffects(Hero);
 		return Stored.FindByPredicate([](const FActiveSkillEffect &Effect) { return Effect.EffectID == LIFETIME_BUFF_ID; });
 	}
 
-	/** The buff's GE, found by the identity the stored copy was given (ApplyEffect sets its source key);
-	 *  remembered so it can still be looked up once the copy is gone. */
 	FActiveGameplayEffectHandle BuffGE()
 	{
 		if (const FActiveSkillEffect *Copy = StoredBuff())
@@ -86,7 +79,7 @@ void FEffectLifetimeSpec::Define()
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Mirror"), Mirror) ||
 			!TestNotNull(TEXT("Tracker"), Tracker) || !TestNotNull(TEXT("AbilitySystemComponent"), ASC))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 
@@ -125,7 +118,7 @@ void FEffectLifetimeSpec::Define()
 			{
 				return;
 			}
-			const int32 CopyTurns = Copy->RemainingTurns; // read first: BuffGE() refills Stored, which Copy points into
+			const int32 CopyTurns = Copy->RemainingTurns;
 			TestEqual(FString::Printf(TEXT("Copy follows the tracker after turn %d"), Turn), CopyTurns, Tracker->GetTurnsLeft(BuffGE()));
 			TestEqual(FString::Printf(TEXT("Tracker counted turn %d"), Turn), Tracker->GetTurnsLeft(BuffGE()), LIFETIME_TURNS - Turn);
 		}
@@ -165,7 +158,7 @@ void FEffectLifetimeSpec::Define()
 		}
 		TestEqual(TEXT("Stacked"), Copy->CurrentStacks, 2);
 		TestEqual(TEXT("One tracked GE"), Tracker->NumTracked(), 1);
-		const int32 CopyTurns = Copy->RemainingTurns; // read first: BuffGE() refills Stored, which Copy points into
+		const int32 CopyTurns = Copy->RemainingTurns;
 		TestEqual(TEXT("Tracked for the copy's span"), Tracker->GetTurnsLeft(BuffGE()), CopyTurns);
 		TestMatches(TEXT("stacked"));
 	});
@@ -250,4 +243,4 @@ void FEffectLifetimeSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

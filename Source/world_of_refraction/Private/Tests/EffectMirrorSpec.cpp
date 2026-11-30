@@ -1,7 +1,3 @@
-// EffectMirrorSpec.cpp
-// GAS stage 3 (B-042c): UWoREffectMirrorComponent keeps one GameplayEffect per stored, ported
-// enum-path effect (value, stacks, same-source replace, removal, expiry, clear), skips instant
-// effects, mirrors every effect type (B-042k), and `wor.Effects.UseGAS 1` makes the effect manager's reads use those GEs.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,10 +21,8 @@ namespace
 	constexpr float MIRROR_BUFF = 20.0f;
 	constexpr float MIRROR_STRONGER_BUFF = 30.0f;
 	constexpr float MIRROR_DOT = 5.0f;
-	/** The every-type sweep's IDs start here (one per enum index) and its effects hold this value. */
 	constexpr int32 MIRROR_TYPE_SWEEP_ID = 4400;
 	constexpr float MIRROR_SWEEP_VALUE = 1.0f;
-	/** At least 1 in this many swept types must be held (immunities can reject some). */
 	constexpr int32 MIRROR_SWEEP_MIN_SHARE = 2;
 }
 
@@ -69,7 +63,7 @@ void FEffectMirrorSpec::Define()
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Mirror"), Mirror) ||
 			!TestNotNull(TEXT("AbilitySystemComponent"), ASC))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 
@@ -134,7 +128,7 @@ void FEffectMirrorSpec::Define()
 		TestTrue(TEXT("Status.Stun"), ASC->HasMatchingGameplayTag(WoRTags::Status_Stun));
 		TestMatches(TEXT("stunned"));
 
-		// D-051 (B-225): the turn end counts the stun's one turn; it ends as the holder's next turn starts.
+		// D-051
 		EffectManager->ProcessEndOfTurnEffects(Hero);
 		EffectManager->ProcessStartOfTurnEffects(Hero);
 		TestFalse(TEXT("Stun stored no more"), EffectManager->GetActiveEffects(Hero).ContainsByPredicate(
@@ -179,7 +173,6 @@ void FEffectMirrorSpec::Define()
 			{
 				continue;
 			}
-			// Held, not run: no window fires before the checks (an immunity may still turn one away).
 			FActiveSkillEffect Effect = FActiveSkillEffect::CreateBuff(UEnum::GetValueAsString(Type), MIRROR_TYPE_SWEEP_ID + Index,
 																	   Type, MIRROR_SWEEP_VALUE, MIRROR_TURNS);
 			Effect.ProcessTiming = ESkillEffectTiming::EndOfOwnTurn;
@@ -187,7 +180,6 @@ void FEffectMirrorSpec::Define()
 			EffectManager->ApplyEffect(Hero, Effect, Foe);
 		}
 		TestMatches(TEXT("every type"));
-		// Immunities may turn a few away, but most must land, or the per-type compare proves nothing.
 		TestTrue(TEXT("Most types mirrored"), Mirror->NumMirrored() >= (Types->NumEnums() - 1) / MIRROR_SWEEP_MIN_SHARE);
 
 		for (int32 Index = 0; Index < Types->NumEnums() - 1; ++Index)
@@ -210,7 +202,6 @@ void FEffectMirrorSpec::Define()
 	It("reads from GAS with wor.Effects.UseGAS 1 and from the enum path with 0", [this]()
 	{
 		if (!EffectManager) return;
-		// A GE put straight on the ASC, with nothing stored: only a GAS read sees it.
 		FActiveSkillEffect Stun = FActiveSkillEffect::CreateBuff(TEXT("GAS-only stun"), MIRROR_STUN_ID, ESkillEffectType::Stun, 0.0f, MIRROR_TURNS);
 		ASC->ApplyGameplayEffectSpecToSelf(*FWoREffectSpecBuilder::Build(*ASC, Stun, Foe).Spec.Data.Get());
 		ASC->ApplyGameplayEffectSpecToSelf(*FWoREffectSpecBuilder::Build(*ASC, Buff(), Foe).Spec.Data.Get());
@@ -228,4 +219,4 @@ void FEffectMirrorSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
