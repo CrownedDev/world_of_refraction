@@ -27,6 +27,9 @@
 #include "Combat/Grid/CombatGridSubsystem.h"
 #include "UI/Combat/CombatHUD.h"
 #include "Combat/Camera/CombatCameraDirector.h"
+#include "Combat/Presentation/FightEffectPreload.h"
+#include "Combat/Presentation/ImpactVisualDefaults.h"
+#include "Engine/StreamableManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Skills/Definitions/SkillDataBase.h"
@@ -304,6 +307,21 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		{
 			WoRSkillAbilities::GrantLoadoutSkills(Actor);
 		}
+	}
+
+	// B-663: every effect this fight may play loads now, not on its first cast. Nothing to warm with no game
+	// viewport (headless specs, a dedicated server).
+	if (GetWorld() && GetWorld()->GetGameViewport())
+	{
+		TArray<USkillDataBase *> FightSkills;
+		for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
+		{
+			for (const AActor *Actor : *Team)
+			{
+				FightSkills.Append(WoRSkillAbilities::GetLoadoutSkills(Actor));
+			}
+		}
+		FightEffectsHandle = WoRFightEffects::Preload(WoRFightEffects::GatherPaths(FightSkills, UImpactVisualDefaults::Get()));
 	}
 
 	// Assign grid positions and place actors
@@ -606,6 +624,11 @@ void ACombatOrchestrator::FinishCombat(ECombatState Result, bool bTurnManagerEnd
 
 void ACombatOrchestrator::ReleaseCombatResources()
 {
+	if (FightEffectsHandle.IsValid())
+	{
+		FightEffectsHandle->ReleaseHandle(); // B-663
+		FightEffectsHandle.Reset();
+	}
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(AutoAdvanceTimerHandle);

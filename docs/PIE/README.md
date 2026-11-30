@@ -131,6 +131,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-656b](B-656b.md) | `fix/B-656b-release-price-by-tier` | The Release tab shows at the Spiritualist; its price goes by the evolution's tier | Pending |
 | [B-657](B-657.md) | `feature/B-657-pad-battle-menu` | A gamepad moves through the battle menu's lists (D-pad / stick), A picks and confirms | Pending |
 | [B-658](B-658.md) | `fix/B-658-hub-card-bd-ep` | A Broken Darkness member's card reads 0 EP in the hub, as its fight starts | Pending |
+| [B-663](B-663.md) | `feature/B-663-preload-fight-effects` | The fight's effects load at setup: before / after numbers for Raw II and Rally (editor worker) | Pending |
 | [B-661](B-661.md) | `feature/B-661-shield-defend-prompt` | The defend window shows a shield icon; Guard! / Dodge! / Missed | Pending |
 | [B-662](B-662.md) | `feature/B-662-hub-loading-screen` | The title's Continue shows the loading screen into the hub | Pending |
 | [B-660b](B-660b.md) | `fix/B-660b-socket-remove-box` | Socket Remove asks in the Yes / No box (No keeps the gem, Yes destroys it) | Pending |
