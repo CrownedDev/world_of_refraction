@@ -114,6 +114,16 @@ void FOutfitSpec::Define()
 		TestTrue(TEXT("other slots stay empty"), Worn && !Worn->GetWornPiece(EOutfitSlot::Footwear));
 		TestTrue(TEXT("a second wear reuses the component"), UOutfitComponent::WearOutfit(*Mob, V->Outfit, nullptr) == Worn);
 	});
+
+	It("wears the data's outfit at spawn only for a non-player character with one (S-5)", [this]()
+	{
+		UCharacterData *Data = NewObject<UCharacterData>(GetTransientPackage());
+		TestFalse(TEXT("no outfit: nothing to wear"), Data->WearsOutfitAtSpawn());
+		Data->Outfit.SetPiece(NewOutfitPiece(EOutfitSlot::Jacket));
+		TestTrue(TEXT("an enemy with an outfit wears it"), Data->WearsOutfitAtSpawn());
+		Data->Origin = ECharacterOrigin::Player;
+		TestFalse(TEXT("a player-origin character is dressed by its form instead"), Data->WearsOutfitAtSpawn());
+	});
 }
 
 #endif

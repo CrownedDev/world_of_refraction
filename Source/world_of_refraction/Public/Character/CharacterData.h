@@ -229,9 +229,11 @@ public:
 	UCosmeticsData *Cosmetics = nullptr;
 
 	/** S-5: worn when the character spawns (V's suit on every mob, a hub NPC's clothes). Empty wears nothing.
-	 *  On a player's pawn the player's own outfit wins (WoRPlayerState). */
+	 *  Not worn by a player-origin character: its look is the player's form and outfit (WoRPlayerState, WoRSpiritLook). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
 	FOutfitSet Outfit;
+
+	bool WearsOutfitAtSpawn() const { return !IsPlayerOrigin() && !Outfit.IsEmpty(); }
 
 	/** Authored as a player-side character (party member, or a ghost built from a
 	 *  player run). Says nothing about who is driving it right now — for that, ask

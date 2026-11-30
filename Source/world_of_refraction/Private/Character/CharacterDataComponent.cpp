@@ -229,8 +229,9 @@ void UCharacterDataComponent::BeginPlay()
                 Loadout->DropInvalidPartsFromAllLoadouts();
             }
 
-            // S-5
-            if (const ACharacter *Body = Cast<ACharacter>(Owner))
+            // S-5: cosmetic, so on every machine; player-origin characters are dressed by their form instead (WoRSpiritLook re-sets their body mesh).
+            const ACharacter *Body = Cast<ACharacter>(Owner);
+            if (Body && CharacterData->WearsOutfitAtSpawn())
             {
                 UOutfitComponent::WearOutfit(*Owner, CharacterData->Outfit, Body->GetMesh());
             }
