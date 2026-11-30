@@ -1,6 +1,3 @@
-// GridSlotSpec.cpp
-// B-230b: the grid subsystem mirrors each slot change onto the actor's replicated slot, and its position reads fall
-// back to that slot for an actor it doesn't hold (a client's empty grid). The two-machine path is the PIE sheet.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -80,7 +77,7 @@ void FGridSlotSpec::Define()
 		{
 			return;
 		}
-		GridSlot->SetSlot(FCombatGridPosition(1, ECombatRow::Front, 2)); // a slot the grid doesn't hold
+		GridSlot->SetSlot(FCombatGridPosition(1, ECombatRow::Front, 2));
 		FCombatGridPosition Out;
 		TestFalse(TEXT("standalone: not on this grid"), Grid->GetActorPosition(Fighter, Out));
 	});
