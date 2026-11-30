@@ -1,9 +1,3 @@
-// CurrencyComponentDebug.h
-// Debug formatting for UCurrencyComponent wallets (Resources_Design.md). Matches the
-// project debug-tool pattern (CharacterDataDebug): a UBlueprintFunctionLibrary of static
-// helpers. This file holds the FORMATTING; the component owns the CallInEditor "Print
-// Wallet" button, which calls in here — so the split stays clean (Debug = formatting,
-// component = the button + log/on-screen surfacing).
 
 #pragma once
 

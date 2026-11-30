@@ -1,28 +1,6 @@
-// CurrencyComponent.h
-// Per-character wallet for the resource economy (Resources_Design.md §1, §15,
-// §16). B-333 (D-125): seven scalar balances (Gold, Prisms, Diamond, Gear / Skill / Elemental /
-// Pillar Essence) plus the OBSOLETE typed wallet. Was: six currencies (ECurrencyType selectors: Gold, Prisms, Diamond,
-// GearEssence, SkillEssence scalars + the typed EssenceTyped FastArray); World
-// Stat Points are NOT here (they live on the
-// character component — separate build).
-//
-// Replication-aware from line one (§16.2): SetIsReplicatedByDefault(true) in the
-// ctor (the CharacterDataComponent reference omits this — a latent gap; here it
-// is set so the component is genuinely network-ready, not just PIE-correct).
-// Every Add/Spend is gated by HasServerAuthority() (no-op-safe in PIE-standalone);
-// reads are const and ungated. Persistent balances are dual-tagged
-// banked by FSavedWallet (D-059) + Replicated; Gold is Replicated only (run-volatile, never banked).
-//
-// SCOPE SEAM (account-vs-character routing is a LATER step): this component is
-// deliberately NOT hard-bound to the pawn. It is a BlueprintSpawnableComponent
-// attached in the owner Blueprint, so it can later be owned by APlayerState
-// (account scope) or the pawn (character scope) without changing this class.
-// Per-currency scope today:
-//   - Gold / GearEssence / SkillEssence / EssenceTyped : per-character (run / persistent)
-//   - Prisms                   : per-character + account-shareable  (TODO: routing)
-//   - Diamond                  : account-wide premium               (TODO: routing)
-// TODO(scope-routing): when the PlayerState wiring lands, route Prisms/Diamond
-// reads+writes to the account-scoped wallet; leave character-scoped balances here.
+// D-125, D-059
+// OBSOLETE typed wallet.
+// TODO: routing) - Diamond                  : account-wide premium               (TODO: routing) TODO(scope-routing): when the PlayerState wiring lands, route Prisms/Diamond reads+writes to the account-scoped wallet; leave character-scoped balances here.
 
 #pragma once
 
@@ -95,11 +73,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "Economy|Currency")
     int32 GetSkillEssence() const { return GetBalance(ECurrencyType::SkillEssence); }
 
-    /** B-333 (D-125): pays for anything with an element (gems, evolutions, elemental spells). */
+    /** Pays for anything with an element (gems, evolutions, elemental spells). (D-125) */
     UFUNCTION(BlueprintPure, Category = "Economy|Currency")
     int32 GetElementalEssence() const { return GetBalance(ECurrencyType::ElementalEssence); }
 
-    /** B-333 (D-125): pays for stat stones. */
+    /** Pays for stat stones. (D-125) */
     UFUNCTION(BlueprintPure, Category = "Economy|Currency")
     int32 GetPillarEssence() const { return GetBalance(ECurrencyType::PillarEssence); }
 
@@ -138,15 +116,15 @@ protected:
     UPROPERTY(ReplicatedUsing = OnRep_SkillEssence, BlueprintReadOnly, Category = "Economy|Currency")
     int32 SkillEssence = 0;
 
-    /** B-333 (D-125): Elemental Essence (per-character scalar). */
+    /** Elemental Essence (per-character scalar). (D-125) */
     UPROPERTY(ReplicatedUsing = OnRep_ElementalEssence, BlueprintReadOnly, Category = "Economy|Currency")
     int32 ElementalEssence = 0;
 
-    /** B-333 (D-125): Pillar Essence (per-character scalar). */
+    /** Pillar Essence (per-character scalar). (D-125) */
     UPROPERTY(ReplicatedUsing = OnRep_PillarEssence, BlueprintReadOnly, Category = "Economy|Currency")
     int32 PillarEssence = 0;
 
-    /** B-361b (D-154, Q-361b): Mentor Tokens (the player's own scalar; on the player's wallet). */
+    /** Mentor Tokens (the player's own scalar; on the player's wallet). (D-154, Q-361b) */
     UPROPERTY(ReplicatedUsing = OnRep_MentorTokens, BlueprintReadOnly, Category = "Economy|Currency")
     int32 MentorTokens = 0;
 

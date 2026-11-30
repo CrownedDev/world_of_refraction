@@ -1,11 +1,3 @@
-// EconomyService.h
-// Cross-system orchestrator for the dismantle / purchase economy. A GameInstanceSubsystem
-// (matches the DamageCalculator / ActionExecutor pattern per CLAUDE.md) so it can be reached
-// globally and coordinate an owner's inventory <-> wallet WITHOUT coupling those components to
-// each other — it resolves both off the owner actor via FindComponentByClass and drives them.
-//
-// Yield math + essence-type resolution live in the stateless EconomyYield helper; this service
-// owns the orchestration (authority gate, availability check, remove-then-grant ordering).
 
 #pragma once
 
@@ -60,7 +52,7 @@ struct WORLD_OF_REFRACTION_API FPurchaseCost
     UPROPERTY(BlueprintReadOnly, Category = "Economy")
     int32 Prisms = 0;
 
-    /** B-550 (D-235): the Dormant Essence line (charged from GearEssence); the name stays for Blueprints. */
+    /** The Dormant Essence line (charged from GearEssence); the name stays for Blueprints. (D-235) */
     UPROPERTY(BlueprintReadOnly, Category = "Economy")
     int32 SkillEssence = 0;
 
@@ -130,7 +122,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool DismantleRing(AActor *Owner, FGuid PersistentID);
 
-    /** D-016: the confirm text to show before dismantling an EQUIPPED weapon or ring: which loadouts hold it, that its upgrades are lost, and (non-Caster) that the character can't fight when the active loadout is left with no gear. */
+    /** The confirm text to show before dismantling an EQUIPPED weapon or ring: which loadouts hold it, that its upgrades are lost, and (non-Caster) that the character can't fight when the active loadout is left with no gear. (D-016) */
     UFUNCTION(BlueprintPure, Category = "Economy")
     static FText GetDismantleWarning(const AActor *Owner, FGuid PersistentID);
 
@@ -138,7 +130,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool ResolveDuplicate(AActor *Owner, FGuid WeakerID, bool bConvertToGold);
 
-    /** B-319 (Q-319): Gold for converting a duplicate of this tier (half its buy price). */
+    /** Gold for converting a duplicate of this tier (half its buy price). (Q-319) */
     UFUNCTION(BlueprintPure, Category = "Economy")
     static int32 GetDuplicateGoldForTier(EItemTier Tier);
 

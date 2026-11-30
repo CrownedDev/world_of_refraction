@@ -1,17 +1,5 @@
-// CurrencyTypes.h
-// Enums + replicable storage shapes for the resource-economy wallet
-// (UCurrencyComponent). The typed Essence currency is held in a FastArraySerializer
-// — NOT TMap<Enum,int32> — because TMap is not natively replicable (see
-// Resources_Design.md §16.2). Gold/Prisms/Diamond/GearEssence are plain int32s
-// on the component.
-//
-// B-333 (D-125): seven balances, all plain scalars: Gold, Prisms, Diamond, Gear / Skill /
-// Elemental / Pillar Essence. The typed wallet below is OBSOLETE (B-333), kept until the sweep.
-//
-// The reusable FCurrencyEntry / FCurrencyArray pair backs the single typed Essence
-// wallet (14 keys, interpreting Key via EEssenceType, stored as uint8). The owning
-// component stamps the wallet's WalletType + OwnerComponent once at construction so
-// the client-side FastArray callbacks can report which wallet changed and to whom.
+// D-125
+// OBSOLETE (B-333), kept until the sweep.
 
 #pragma once
 
