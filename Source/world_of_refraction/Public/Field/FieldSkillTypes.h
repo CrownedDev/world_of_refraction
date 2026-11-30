@@ -62,7 +62,7 @@ enum class EFieldSkillRefusal : uint8
 	Blocked               // B-214e: no room at the destination
 };
 
-/** B-214b (FieldAbilities "Movement -> aura"): the three elemental enhancements whose spells unlock movement types. */
+/** The three elemental enhancements whose spells unlock movement types. */
 UENUM(BlueprintType)
 enum class EFieldAura : uint8
 {
@@ -72,7 +72,7 @@ enum class EFieldAura : uint8
 	Manipulation
 };
 
-/** B-214d (FieldAbilities choice 4, Crown 2026-10-27): what lifts flight's limits. */
+/** What lifts flight's limits. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FFieldFlightLimits
 {
@@ -95,7 +95,7 @@ struct WORLD_OF_REFRACTION_API FFieldFlightLimits
 	float ExtraCeiling = 0.0f;
 };
 
-/** B-214f (Metaphor: ReFantazio's field strike): what a field hit carries into the fight it starts: the party strikes first, and every enemy of the struck team takes this status buildup at the start. */
+/** What a field hit carries into the fight it starts: the party strikes first, and every enemy of the struck team takes this status buildup at the start. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FFieldStrike
 {
@@ -120,7 +120,7 @@ struct WORLD_OF_REFRACTION_API FFieldStrike
 	bool IsSet() const { return Buildup > 0.0f; }
 };
 
-/** B-503 (D-215): what a stop of the field attack's cycle is. (D-217) */
+/** What a stop of the field attack's cycle is. (D-215, D-217) */
 UENUM(BlueprintType)
 enum class EFieldAttackKind : uint8
 {
@@ -130,7 +130,7 @@ enum class EFieldAttackKind : uint8
 	Evolution
 };
 
-/** B-503 (D-215): one stop of the field attack's cycle (IA_Field_SwitchSource: LB / R). (D-217) */
+/** One stop of the field attack's cycle (IA_Field_SwitchSource: LB / R). (D-215, D-217) */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 {
@@ -164,7 +164,7 @@ struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	TSoftObjectPtr<class UAnimMontage> SwingMontage;
 
-	/** B-503l (Q-503l): a hold step of the stop before it ("(R) Fire", "Dark Fire"): a hold of R / LB reaches it, a press skips it. (D-217) */
+	/** A hold step of the stop before it ("(R) Fire", "Dark Fire"): a hold of R / LB reaches it, a press skips it. (Q-503l, D-217) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	bool bHoldStep = false;
 
@@ -185,7 +185,7 @@ struct WORLD_OF_REFRACTION_API FFieldAttackEntry
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	FGuid WeaponId;
 
-	/** B-514 (D-222): the quick strip's tile for this entry's slice: the piece's own icon (the main hand's for a weapon), and a pair's off-hand piece beside it. */
+	/** The quick strip's tile for this entry's slice: the piece's own icon (the main hand's for a weapon), and a pair's off-hand piece beside it. (D-222) */
 	UPROPERTY(BlueprintReadOnly, Category = "Field")
 	TObjectPtr<class UTexture2D> SliceIcon = nullptr;
 	UPROPERTY(BlueprintReadOnly, Category = "Field")

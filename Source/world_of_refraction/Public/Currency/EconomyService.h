@@ -134,7 +134,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Economy")
     static FText GetDismantleWarning(const AActor *Owner, FGuid PersistentID);
 
-    /** B-319 (D-115): the owner keeps one copy of a weapon or ring. (Q-319, Q-366) */
+    /** The owner keeps one copy of a weapon or ring. (D-115, Q-319, Q-366) */
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool ResolveDuplicate(AActor *Owner, FGuid WeakerID, bool bConvertToGold);
 
@@ -161,7 +161,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool DismantleEvolution(AActor *Owner, FGuid InstanceID);
 
-    /** Player-initiated "remove primary evolution → destroy + dust" (the Spiritualist action; */
+    /** Player-initiated "remove primary evolution → destroy + dust" (the Spiritualist action; NPC gating is the UI layer). */
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool RemovePrimaryEvolution(AActor *Owner);
 
@@ -173,7 +173,38 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool DismantleAbility(AActor *Owner, UAbilityData *Ability);
 
-    /** Buy a CART of merchant stock into Owner's inventory in ONE atomic, all-or-nothing transaction — the single spend-side entry point for every sellable type (weapon, ring, spell, ability, evolution, crystal). (D-224, D-125, Q-333) */
+    /**
+     * Buy a CART of merchant stock into Owner's inventory in ONE atomic, all-or-nothing
+     * transaction — the single spend-side entry point for every sellable type (weapon, ring,
+     * spell, ability, evolution, crystal). Replaces the old per-type PurchaseWeapon/PurchaseSpell.
+     *
+     * Flow: resolve components (authority-gated) → VALIDATE up-front (per-entry cost +
+     * cumulative-per-type grant capacity) → CanAfford EVERY currency once → Spend once → grant
+     * loop. Capacity + affordability are fully pre-validated, so the grant loop cannot fail on
+     * valid stock; a defensive grant failure rolls back every grant and refunds every currency.
+     *
+     * Per-type cost (symmetric with the dismantle yield):
+     *   - Weapon / Ring : (Prisms base by tier + attached-item surcharge) × Count. Attachment:
+     *                     crystal/stone → its tier base; evolution → 2× its tier base; fusion →
+     *                     1.5× summed half bases. Gear carries no skills, so none are priced
+     *                     (B-518, D-224). WeaponAttack is never priced (weapon identity).
+     *                     [quality is the C placeholder until shop-roll]
+     *   B-333 (D-125, Q-333): essence @ tier is the TYPED_ESSENCE_BUY row.
+     *   - Spell         : Prisms base + 50×Σ scaling-grade + Skill @ tier + Elemental @ tier (any
+     *                     element but None; Generic counts — Quartz folded into Elemental).
+     *   - Ability       : Prisms base + Skill @ tier (abilities carry no element).
+     *   - Evolution     : 2× Prisms base (premium item class) + Elemental @ tier + ½ that again.
+     *   - Crystal       : (Prisms base + its essence @ tier) × Count — a gem Elemental, a
+     *                     stone Pillar (EconomyYield::GetCrystalEssence).
+     *
+     * Count is honoured for weapons / rings / crystals; clamped to 1 for spells / abilities /
+     * evolutions (spells/abilities can't be owned twice; evolution is per-instance). Buying a
+     * spell/ability already owned — or duplicated within the cart — fails the whole purchase.
+     *
+     * Server-authoritative. Returns false (spending nothing) if: Owner null / no authority; Items
+     * empty; a required component is missing; an entry is empty / not a sellable type / already
+     * owned; cumulative capacity is exceeded for any type; or any currency is short.
+     */
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool Purchase(AActor *Owner, const TArray<FMerchantStockEntry> &Items);
 

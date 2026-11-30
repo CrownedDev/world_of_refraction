@@ -29,7 +29,7 @@ struct WORLD_OF_REFRACTION_API FReactionTrigger
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	FName TriggerId;
 
-	/** B-337b: all must hold for one party member (the wearer: the gear subjects read only theirs) and one opposing combatant (Target; */
+	/** All must hold for one party member (the wearer: the gear subjects read only theirs) and one opposing combatant (Target; FacingEnemy). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	FWoRConditionSet Conditions;
 

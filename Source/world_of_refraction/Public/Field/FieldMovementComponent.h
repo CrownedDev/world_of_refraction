@@ -146,7 +146,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Field")
 	EFieldSkillRefusal FieldAttack(bool bHeld);
 
-	/** B-503k (D-217): the stops of the field attack's cycle, its infusions. (Q-503l) */
+	/** The stops of the field attack's cycle, its infusions. (D-217, Q-503l) */
 	UFUNCTION(BlueprintPure, Category = "Field")
 	TArray<FFieldAttackEntry> GetFieldAttackEntries() const;
 
@@ -172,11 +172,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Field")
 	FFieldStrike GetFieldStrike(bool bHeld) const;
 
-	/** B-503c (D-215): the pulse's cast animation, one for every entry that isn't a weapon; its first Impact notify is the release. */
+	/** The pulse's cast animation, one for every entry that isn't a weapon; its first Impact notify is the release. (D-215) */
 	UPROPERTY(Config)
 	TSoftObjectPtr<UAnimMontage> FieldPulseMontage;
 
-	/** B-503c: the pulse's burst, spawned at the hand facing the end point, with the user parameters PulseColor (linear colour) and PulseEnd (world position) set. */
+	/** The pulse's burst, spawned at the hand facing the end point, with the user parameters PulseColor (linear colour) and PulseEnd (world position) set. */
 	UPROPERTY(Config)
 	TSoftObjectPtr<class UNiagaraSystem> FieldPulseVFX;
 
@@ -336,8 +336,7 @@ private:
 
 	bool bSuperLaunchGlidePending = false;
 
-	/** B-503 (D-215): the field attack's stop for a pawn with no party record, and the replicated mirror of the
-	 *  record's (FPartyMember::FieldAttackIndex) for the owning client, which sets it at once when it cycles. */
+	/** The field attack's stop for a pawn with no party record, and the replicated mirror of the record's (FPartyMember::FieldAttackIndex) for the owning client, which sets it at once when it cycles. (D-215) */
 	UPROPERTY(Replicated)
 	int32 FieldAttackIndex = FieldSkillRules::FIRST_FIELD_ATTACK_INDEX;
 

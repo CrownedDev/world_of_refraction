@@ -36,7 +36,14 @@ enum class EMerchantType : uint8
 };
 ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::LoadoutVendor);
 
-/** One shop-shelf line. */
+/**
+ * One shop-shelf line. EXACTLY ONE of Asset / Crystal identifies the goods:
+ *  - Asset: asset-backed items (UWeaponData, URingData, USpellData,
+ *    UAbilityData, UEvolutionItemData).
+ *  - Crystal: count-based items with no data asset — gem crystals and augment
+ *    stones, identified by FCrystalId (Type + Tier).
+ * Prices are NOT authored — pricing is tier-keyed via EconomyYield at purchase.
+ */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FMerchantStockEntry
 {
@@ -79,7 +86,13 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     TSoftObjectPtr<UStaticMesh> VOutfitMesh;
 
-    /** Where this merchant appears (locked availability rules, option a): - empty          -> HUB only (the default) - Trial.X        -> trial only. */
+    /** Where this merchant appears (locked availability rules, option a):
+     *  - empty          -> HUB only (the default)
+     *  - Trial.X        -> trial only. Hierarchical: Trial.Garnet = any
+     *                      Garnet-trial floor; Trial.Garnet.Floor1 = that floor.
+     *  - Hub + Trial.X  -> both contexts.
+     *  Trials are element/class-based, so trial tags map onto the existing
+     *  crystal/element taxonomy. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Availability")
     FGameplayTagContainer AvailabilityTags;
 
