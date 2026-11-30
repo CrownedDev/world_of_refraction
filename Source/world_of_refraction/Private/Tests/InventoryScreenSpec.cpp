@@ -547,17 +547,18 @@ void FInventoryScreenSpec::Define()
 		TestEqual(TEXT("it opens on the first piece, not the header"), Screen->GetSelected(), Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0));
 		const int32 ItemsHeader = Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader);
 		if (!TestTrue(TEXT("Items' header after Gear's lines"), ItemsHeader > Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0))) return;
-		TestEqual(TEXT("Gear's count and budget"), Screen->GetLineDetail(0).ToString(),
-				  FString::Printf(TEXT("%d/%d cells"), Screen->GetPage().CellsUsed, Screen->GetPage().CellsBudget));
-		TestEqual(TEXT("Items' count and budget"), Screen->GetLineDetail(ItemsHeader).ToString(),
-				  FString::Printf(TEXT("%d/%d slots"), Pool->GetUsedItemSlots(Member), Pool->GetItemSlotCount(Member)));
+		// B-647 (Crown): the count follows the section's name ("Gear  0/5"); the arrow ends the row.
+		TestEqual(TEXT("Gear's count and budget"), Screen->GetLineName(0).ToString(),
+				  FString::Printf(TEXT("Gear  %d/%d"), Screen->GetPage().CellsUsed, Screen->GetPage().CellsBudget));
+		TestEqual(TEXT("Items' count and budget"), Screen->GetLineName(ItemsHeader).ToString(),
+				  FString::Printf(TEXT("Items  %d/%d slots"), Pool->GetUsedItemSlots(Member), Pool->GetItemSlotCount(Member)));
 		TestTrue(TEXT("the picked gem is a line under Items"), Screen->FindListLine(ELoadoutV2ListRowKind::Item, 0) > ItemsHeader);
 
 		Screen->MoveSelection(-Screen->GetSelected()); // up to the Gear header, as a row
 		if (!TestEqual(TEXT("the Gear header lit"), Screen->GetSelected(), 0)) return;
 		Screen->PressA();
 		TestFalse(TEXT("A closes Gear"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::GearHeader));
-		TestEqual(TEXT("... its lines are gone, Items' header is next"), Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader), 1);
+		TestEqual(TEXT("... its lines are gone, Apparel's header is next (B-647)"), Screen->FindListLine(ELoadoutV2ListRowKind::ApparelHeader), 1);
 		TestEqual(TEXT("... the header stays lit"), Screen->GetSelected(), 0);
 		Screen->PressA();
 		TestTrue(TEXT("A opens it again"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::GearHeader) && Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0) > 0);
@@ -571,6 +572,46 @@ void FInventoryScreenSpec::Define()
 		if (!TestTrue(TEXT("the first piece has skill slots"), Screen->JumpToEntrySkills())) return;
 		TestEqual(TEXT("... its own Skills entry (the first piece's)"), Screen->GetSkillEntry(), WoRLoadoutV2Skills::FindEntryFor(Screen->GetSkillsPage(), 0));
 		TestEqual(TEXT("... Back returns to its line"), Screen->GetSkillsReturnLine(), FirstPiece);
+	});
+
+	It("B-647 (Q-647): Apparel is a section between Gear and Items; + Add apparel puts a piece on; each header ends with its arrow and opens and closes", [this]()
+	{
+		if (!IsReady()) return;
+		UApparelData *Coat = NewObject<UApparelData>(GetTransientPackage());
+		Pool->AddApparelToPool(FApparelEntry::CreateFromApparel(Coat), KeyOf(SCREEN_MEMBER));
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		const int32 ApparelHeader = Screen->FindListLine(ELoadoutV2ListRowKind::ApparelHeader);
+		const int32 ItemsHeader = Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader);
+		if (!TestTrue(TEXT("Apparel's header after Gear's lines, before Items'"),
+					  ApparelHeader > Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0) && ItemsHeader > ApparelHeader)) return;
+		const int32 WornBefore = Screen->GetPage().ApparelWorn;
+		const int32 Places = Screen->GetApparelRows().Num();
+		if (!TestTrue(TEXT("a free apparel place"), WornBefore < Places)) return;
+		TestEqual(TEXT("its header: worn of places"), Screen->GetLineName(ApparelHeader).ToString(), FString::Printf(TEXT("Apparel  %d/%d"), WornBefore, Places));
+		TestEqual(TEXT("open: the down arrow ends the row"), Screen->GetLineDetail(ApparelHeader).ToString(), FString(TEXT("▾")));
+		TestEqual(TEXT("Gear's too"), Screen->GetLineDetail(0).ToString(), FString(TEXT("▾")));
+
+		const int32 Add = Screen->FindListLine(ELoadoutV2ListRowKind::AddApparel);
+		if (!TestTrue(TEXT("+ Add apparel in the section"), Add > ApparelHeader && Add < ItemsHeader)) return;
+		TestEqual(TEXT("its name"), Screen->GetLineName(Add).ToString(), FString(TEXT("+ Add apparel")));
+		Screen->MoveSelection(Add - Screen->GetSelected());
+		Screen->PressA();
+		if (!TestTrue(TEXT("A: the apparel pick, the coat in it"), Screen->GetMode() == ELoadoutV2Mode::ApparelItems && !Screen->GetItems().IsEmpty())) return;
+		Screen->PressA();
+		TestTrue(TEXT("put on: back to the list"), Screen->GetMode() == ELoadoutV2Mode::List);
+		TestEqual(TEXT("one more worn"), Screen->GetPage().ApparelWorn, WornBefore + 1);
+		TestTrue(TEXT("its line in the section"), Screen->FindListLine(ELoadoutV2ListRowKind::Apparel, WornBefore) > ApparelHeader);
+
+		Screen->ClickLine(Screen->FindListLine(ELoadoutV2ListRowKind::ApparelHeader));
+		TestFalse(TEXT("a click on the header closes Apparel"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::ApparelHeader));
+		TestEqual(TEXT("... its lines are gone"), Screen->FindListLine(ELoadoutV2ListRowKind::Apparel), INDEX_NONE);
+		TestEqual(TEXT("closed: the right arrow"), Screen->GetLineDetail(Screen->FindListLine(ELoadoutV2ListRowKind::ApparelHeader)).ToString(), FString(TEXT("▸")));
+		Screen->PressA(); // the header stays lit
+		TestTrue(TEXT("A opens it again"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::ApparelHeader) &&
+											   Screen->FindListLine(ELoadoutV2ListRowKind::Apparel, WornBefore) != INDEX_NONE);
 	});
 
 	It("B-641 (Q-641): Details says what a lit piece changes, as the stats read once it is in; the innate row its resistances", [this]()
