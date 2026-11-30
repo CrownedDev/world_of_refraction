@@ -1,8 +1,4 @@
-// MentorTokens.h
-// B-361b (D-154, Q-361b): Mentor Tokens are earned only by playing together and spent teaching a learned skill to
-// another player's character (WoRGive::TryTeachSkill). Each player's own wallet (AWoRPlayerState) holds them.
-// Earned: every player when a co-op run is finished (its boss beaten, then the run ends) and when a boss falls with
-// two or more players here; nothing in solo play. Debug: wor.Mentor.Print, GetStateString.
+// D-154, Q-361b
 
 #pragma once
 

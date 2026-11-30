@@ -1,9 +1,3 @@
-// EconomyYield.h
-// Stateless yield + type-mapping helpers for the dismantle economy (Resources_Design.md
-// §3 / §4.2). TierHelpers / CrystalTypeHelpers style — a namespace of pure inline functions,
-// no state and no reflection. The CALLER decides what to do with the result: the leveling
-// curve is shared by Gear (weapons/rings) and Skill (abilities/spells) essence, and the
-// caller picks which scalar to grant + performs the actual currency Add and item removal.
 
 #pragma once
 
