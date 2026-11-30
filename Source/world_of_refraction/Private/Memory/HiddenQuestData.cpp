@@ -1,4 +1,3 @@
-// HiddenQuestData.cpp
 
 #include "Memory/HiddenQuestData.h"
 

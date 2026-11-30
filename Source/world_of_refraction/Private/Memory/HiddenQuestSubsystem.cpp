@@ -1,4 +1,3 @@
-// HiddenQuestSubsystem.cpp
 
 #include "Memory/HiddenQuestSubsystem.h"
 

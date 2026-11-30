@@ -1,4 +1,3 @@
-// CurseData.cpp
 
 #include "Memory/CurseData.h"
 

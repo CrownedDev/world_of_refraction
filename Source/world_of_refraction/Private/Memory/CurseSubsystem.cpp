@@ -1,4 +1,3 @@
-// CurseSubsystem.cpp
 
 #include "Memory/CurseSubsystem.h"
 
