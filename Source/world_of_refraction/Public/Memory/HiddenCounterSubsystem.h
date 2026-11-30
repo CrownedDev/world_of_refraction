@@ -1,10 +1,3 @@
-// HiddenCounterSubsystem.h
-// B-379 (MemoryCatalogue §3.9; SLF's hidden stats): this player's hidden running totals, kept on the save across runs
-// ("parried 50 times as Sapphire"). Each counter keeps a total per character and one for all characters. A memory's
-// CounterReached condition reads them (FWoRConditionContext::Counters); reaching a milestone opens it at the next
-// memory event. Counted today: Parries (a Perfect Guard) and Kills, from ABattleGameMode; a co-op friend's own
-// character's count goes to their machine (AWoRPlayerState::Client_AddCounter).
-// Debug: GetCountersString; wor.Counter.Print, wor.Counter.Add <Counter> <Amount>.
 
 #pragma once
 

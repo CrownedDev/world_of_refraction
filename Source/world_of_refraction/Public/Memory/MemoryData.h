@@ -1,7 +1,4 @@
-// MemoryData.h
-// B-190 (RunStructure §5, Q-190): a memory a fragment unlocks: its scene and lore (placeholder
-// text for now), how deep it runs for each character, and how it changes a boss. No hint: the
-// player learns what it does when it plays.
+// Q-190
 
 #pragma once
 
@@ -70,23 +67,21 @@ enum class EMemoryConditionKind : uint8
 	PriorMemory,
 	/** TODO: hidden conditions (pillar 10) are not built; never met for now. */
 	Hidden,
-	/** Q-209d: Evolution is in the primary slot (of Character when set) at least UpgradeLevel tiers
-	 *  above its authored tier. An evolution level-up counts the levelled one as equipped. */
+	/** Evolution is in the primary slot (of Character when set) at least UpgradeLevel tiers above its authored tier. An evolution level-up counts the levelled one as equipped. (Q-209d) */
 	EvolutionEquipped,
-	/** Q-209d: Skill (an attack, ability or spell) is in the loadout of Character / anyone. */
+	/** Skill (an attack, ability or spell) is in the loadout of Character / anyone. (Q-209d) */
 	SkillSlotted,
-	/** Q-209d: Skill was used in the fight just won. */
+	/** Skill was used in the fight just won. (Q-209d) */
 	SkillUsed,
-	/** Q-209d: a Breakthrough spell was cast from Evolution in the fight just won. */
+	/** A Breakthrough spell was cast from Evolution in the fight just won. (Q-209d) */
 	BreakthroughUsed,
-	/** Q-209d: whoever held the weapon Item made a kill in the fight just won. */
+	/** Whoever held the weapon Item made a kill in the fight just won. (Q-209d) */
 	FinishingBlow,
 	/** Character is present: in the party solo, or played by any player in co-op (it counts for every player, unlike Character, which reads each player's own characters). */
 	PartyHas,
-	/** B-378 (MemoryCatalogue §3.8): the player holds the curse CurseId (a curse is also a key). */
+	/** The player holds the curse CurseId (a curse is also a key). */
 	CurseHeld,
-	/** B-379 (MemoryCatalogue §3.9): the player's hidden counter CounterId (for Character when set, else all
-	 *  characters) has reached CounterTarget, across runs. */
+	/** The player's hidden counter CounterId (for Character when set, else all characters) has reached CounterTarget, across runs. */
 	CounterReached
 };
 
@@ -150,11 +145,11 @@ struct WORLD_OF_REFRACTION_API FMemoryCondition
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Memory")
 	TObjectPtr<UMemoryData> PriorMemory = nullptr;
 
-	/** B-378: CurseHeld's curse (FMemoryReward::RewardId of the Curse reward that gave it). */
+	/** CurseHeld's curse (FMemoryReward::RewardId of the Curse reward that gave it). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Memory")
 	FName CurseId;
 
-	/** B-379: CounterReached's counter (HiddenCounters: Parries, Kills) and the total it needs. */
+	/** CounterReached's counter (HiddenCounters: Parries, Kills) and the total it needs. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Memory")
 	FName CounterId;
 
@@ -173,7 +168,7 @@ struct WORLD_OF_REFRACTION_API FMemoryConditionSet
 	TArray<FMemoryCondition> Conditions;
 };
 
-/** Q-209c (D-100 rewards): different, not stronger. Append new values at the end. */
+/** Different, not stronger. Append new values at the end. (Q-209c, D-100) */
 UENUM(BlueprintType)
 enum class EMemoryRewardKind : uint8
 {
@@ -182,7 +177,7 @@ enum class EMemoryRewardKind : uint8
 	Title,
 	/** A penalty and a key at once. B-378: RewardId names it; held across runs until a RemoveCurse takes it. */
 	Curse,
-	/** B-378: lifts the curse RewardId (its own quest or memory ends it, MemoryCatalogue §3.8). */
+	/** Lifts the curse RewardId (its own quest or memory ends it, MemoryCatalogue §3.8). */
 	RemoveCurse
 };
 
@@ -231,16 +226,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Memory")
 	TArray<FMemoryBossModifier> BossModifiers;
 
-	/** B-209 (D-100 part 2): all must hold; never shown to the player. Empty: only a source that
-	 *  names this memory unlocks it (a fragment, a boss's MemoryOnDefeat...). */
+	/** All must hold; never shown to the player. Empty: only a source that names this memory unlocks it (a fragment, a boss's MemoryOnDefeat...). (D-100) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unlock")
 	TArray<FMemoryCondition> UnlockConditions;
 
-	/** Q-209c: other routes; meeting UnlockConditions or any one of these opens the memory. */
+	/** Other routes; meeting UnlockConditions or any one of these opens the memory. (Q-209c) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unlock")
 	TArray<FMemoryConditionSet> AlternativeConditionSets;
 
-	/** Q-209c: granted once, when the memory unlocks (logged until each grant exists). */
+	/** Granted once, when the memory unlocks (logged until each grant exists). (Q-209c) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Unlock")
 	TArray<FMemoryReward> Rewards;
 

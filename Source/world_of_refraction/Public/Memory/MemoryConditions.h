@@ -1,11 +1,4 @@
-// MemoryConditions.h
-// B-209 (D-100 part 2, Q-209b): memories by conditions. Each UMemoryData lists unlock conditions
-// (all must hold, never shown); an event (a fragment pickup, reaching a map spot, a gear upgrade,
-// a fight won) checks every memory that has conditions, plus the memory its source names. Gear and
-// skills count equipped, levelled or used in the fight (Q-209d). A
-// memory earned in an event can meet the next one's PriorMemory in the same event (chains). All
-// grants go through MemoryUnlock::Unlock (journal once, B-210).
-// Debug: wor.Memory.Conditions (each memory's conditions, met or not, for the party now).
+// D-100, Q-209b, Q-209d
 
 #pragma once
 

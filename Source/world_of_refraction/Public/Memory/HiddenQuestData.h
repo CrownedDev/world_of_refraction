@@ -1,13 +1,4 @@
-// HiddenQuestData.h
-// B-377 (MemoryCatalogue §3.6, Crown 2026-11-08; SLF's Unique Scenarios): a hidden quest. It starts when the player
-// gets one of its start memories at the depth set for it (any memory of any kind; a reaction starts one through its
-// memory), then its steps are done in order, each one a condition set met at memory events (TimesInOneRun times in
-// one run), and it ends with EndMemory (its rewards are the quest's). No text tells the player what comes next (D-100).
-// Progress lives in UHiddenQuestSubsystem. Debug: PrintQuest in the Details panel; wor.Quest.Print.
-// B-388 (MemoryCatalogue §3.12 / §3.13, Crown 2026-11-08): the same data is a main or side quest when Kind says so:
-// visible, in the journal with its Title and the current step's Goal shown (hidden ones stay unhinted, D-100).
-// B-397 (D-171, Crown 2026-11-09): a hidden quest's start stays unhinted; once found it is shown to its player like the
-// others (its Title, the current step's Goal only; later steps and the end memory stay hidden until reached).
+// D-100, D-171
 
 #pragma once
 
@@ -22,7 +13,7 @@
 
 #include "HiddenQuestData.generated.h"
 
-/** B-388: what kind of quest a quest asset is. Append only (assets store it). */
+/** What kind of quest a quest asset is. Append only (assets store it). */
 UENUM(BlueprintType)
 enum class EQuestKind : uint8
 {
@@ -65,7 +56,7 @@ struct WORLD_OF_REFRACTION_API FHiddenQuestStep
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Quest")
 	FText Goal;
 
-	/** Q-378 (Crown, 2026-11-08): given when this step is done. */
+	/** Given when this step is done. (Q-378) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Quest")
 	TArray<FMemoryReward> Rewards;
 
@@ -84,7 +75,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Quest")
 	FName QuestId;
 
-	/** B-388: Hidden (the default, no hints), or a visible Main / Side quest. */
+	/** Hidden (the default, no hints), or a visible Main / Side quest. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Quest")
 	EQuestKind Kind = EQuestKind::Hidden;
 

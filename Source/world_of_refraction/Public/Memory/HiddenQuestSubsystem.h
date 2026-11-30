@@ -1,18 +1,4 @@
-// HiddenQuestSubsystem.h
-// B-377 (MemoryCatalogue §3.6, Crown 2026-11-08): this player's hidden quest progress. A quest starts when the journal
-// records one of its start memories at the right depth (UMemoryJournalSubsystem::OnMemoryRecorded); each memory event
-// (MemoryConditions::CheckEvent) checks every started quest's current step; a step done is kept across runs (saved,
-// FSavedHiddenQuests), and only the count of the step in progress resets at run end (EndRun, from ExitTrial). The last
-// step unlocks the quest's end memory. Notices are private and say nothing of the next step (D-100).
-// Debug: GetQuestsString; wor.Quest.Print.
-// B-377b: a co-op friend's quests stay on their machine; it reports them to the host, which tells it when its own part of
-// an event meets a step (CheckFriendsQuests / ApplyStepMetFromHost) or its worn gear starts one.
-// B-397 (D-171): a hidden quest's start is never hinted; once started, this player alone is told ("Hidden quest
-// discovered: <title>") and it lists in their journal with the current step's goal, like main and side quests. Each
-// machine keeps its own player's quests and notices, so in co-op each player sees only their own.
-// Q-397b (Crown): a hidden quest's notices are masked ("Secret quest found. Open the journal to view it."), and the
-// journal masks it as "Secret Quest <n>" until shown (UMemoryJournalWidget::ToggleQuestShown). D-196: the player reads
-// "Secret quest" everywhere; the code names stay "Hidden".
+// D-100, D-171, Q-397b, D-196
 
 #pragma once
 
@@ -139,8 +125,7 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UHiddenQuestData>> QuestsForStarts;
 
-	/** B-388: every quest asset seen (started here, or gathered), by id, so the journal can show a started quest's title
-	 *  and goal; a quest restored from the save is found through GetAllQuests. */
+	/** Every quest asset seen (started here, or gathered), by id, so the journal can show a started quest's title and goal; a quest restored from the save is found through GetAllQuests. */
 	UPROPERTY(Transient)
 	TMap<FName, TObjectPtr<UHiddenQuestData>> KnownQuests;
 
