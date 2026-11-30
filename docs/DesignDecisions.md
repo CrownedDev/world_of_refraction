@@ -1764,6 +1764,19 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
 
+### D-288 — The run's starting kit is picked at the Gate
+**Status:** DECIDED (Crown, 2026-11-30, through the brain; changes D-221 / D-224, ER-65h) · **Raised:** 2026-11-30 (S-6: the hero entered the first fight with no skills) · **Blocks:** S-6
+**Answer (Crown):** "they start with the starting gear which they should be able to choose at the gate". Each class picks its kit at the Gate, and the picked skills go **straight into the battle loadout** (slotted, not just listed):
+
+| | Generic | Resonator | Refractor |
+|---|---|---|---|
+| Gear | 1 weapon | 2 rings | — |
+| Items | of the player's choice | crystals (count as its items) | — |
+| Skills | 2, slotted | — | 3, slotted |
+
+Broken Darkness members still start at 0 EP (ER-13 kept, Crown 2026-11-30); the field card is fixed to show it.
+**Open (Q-S6):** what the Gate offers to pick from (the player's owned pieces, or a fixed starter list per class), and which items count.
+
 ### D-287 — Loadout costs by class ("lore accurate")
 **Status:** DECIDED (Crown, 2026-11-30, lore, through the brain; replaces D-206's costs; the limits stay) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-665)
 **Answer (Crown):** each class pays for its gear in its 5 cells:
