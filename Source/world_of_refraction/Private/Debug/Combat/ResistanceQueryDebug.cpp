@@ -1,4 +1,3 @@
-// ResistanceQueryDebug.cpp
 
 #include "Debug/Combat/ResistanceQueryDebug.h"
 #include "Combat/WoRFightSubsystem.h"
@@ -25,12 +24,10 @@
 namespace
 {
 	constexpr float RESIST_DEBUG_SCREEN_SECONDS = 8.0f;
-	/** Float noise from summing the same terms in another order; far below one buildup point. */
 	constexpr float RESIST_DEBUG_TOLERANCE = 1.0e-5f;
 	constexpr float RESIST_DEBUG_PERCENT = 100.0f;
 
-	/** Generic is left out on purpose: it is resolved before a hit, and a leftover Generic now reads
-	 *  the non-elemental bucket (Q-216), so it differs from the old composition by design. */
+	// Q-216
 	const ESpellElement RESIST_DEBUG_ELEMENTS[] = {
 		ESpellElement::Fire, ESpellElement::Water, ESpellElement::Earth, ESpellElement::Wind,
 		ESpellElement::Light, ESpellElement::Darkness, ESpellElement::Lightning, ESpellElement::Void,
@@ -51,7 +48,7 @@ namespace
 	template <typename TSubsystem>
 	TSubsystem *ResistDebugSubsystem(const AActor *Actor)
 	{
-		return WoRFight::Get<TSubsystem>(Actor); // world or game-instance subsystem (B-336)
+		return WoRFight::Get<TSubsystem>(Actor);
 	}
 
 	template <typename TEnum>
@@ -91,8 +88,7 @@ FString UResistanceQueryDebug::GetResistanceTypesString(AActor *Actor)
 		Out += FString::Printf(TEXT("  %-10s %+6.1f%%\n"), *ResistDebugName(DamageType),
 							   WoRResistance::GetTypeResistance(Actor, DamageType) * RESIST_DEBUG_PERCENT);
 	}
-	// B-389 (D-168): the damage lines by scope: All (Defence, its own step and 75% cap), Physical and Spell (summed with
-	// the element above under the ±50% cap).
+	// D-168
 	const UDamageCalculator *Calculator = ResistDebugSubsystem<UDamageCalculator>(Actor);
 	Out += FString::Printf(TEXT("  Damage lines: All (Defence) %.1f%%   Physical %+.1f%%   Spell %+.1f%%\n"),
 						   Calculator ? Calculator->GetDefenderFlatDefense(Actor) * RESIST_DEBUG_PERCENT : 0.0f,
@@ -106,7 +102,6 @@ FString UResistanceQueryDebug::GetResistanceTypesString(AActor *Actor)
 
 float UResistanceQueryDebug::GetLegacyTotalStatusResistance(AActor *Target, ESpellElement Element, EPhysicalDamageType PhysicalType)
 {
-	// Verbatim pre-B-216 UStatusBuildupManager::GetTotalStatusResistance (comments trimmed).
 	if (!Target)
 	{
 		return 0.0f;
@@ -138,7 +133,7 @@ float UResistanceQueryDebug::GetLegacyTotalStatusResistance(AActor *Target, ESpe
 			ResistanceColumns::Convert<ClassInnateResistanceTable::FResistanceRow>(GearResist);
 		Matched += (ClassInnateResistanceTable::GetElementColumn(GearRow, Element) +
 					ClassInnateResistanceTable::GetPhysicalColumn(GearRow, PhysicalType) +
-					(Element == ESpellElement::Water ? GearRow.Ice : 0.0f)) / // B-064c: Water hits read gear Ice too
+					(Element == ESpellElement::Water ? GearRow.Ice : 0.0f)) /
 				   ClassInnateResistanceTable::RESISTANCE_PERCENT_DIVISOR;
 	}
 	if (EffectMgr)

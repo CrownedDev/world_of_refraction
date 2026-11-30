@@ -1,4 +1,3 @@
-// ScalingDebug.cpp
 
 #include "Debug/Combat/ScalingDebug.h"
 #include "Combat/Damage/DamageCalculator.h"
@@ -16,12 +15,6 @@
 
 namespace
 {
-    // Build the isolated snapshot input: feed the skill's raw BaseDamage and neutralize the
-    // defender-side terms (defense / resistance / crit) so FinalDamage reflects ONLY the
-    // attacker-side scaling chain — the exact Step-1 term stage b2 edits. Element is forced
-    // None so no weakness/resistance multiplier perturbs the number. ActionType is resolved
-    // from the leaf type (spell -> SpellDamage stat, else ability -> RawDamage stat), matching
-    // DamageCalculator's stat selection.
     FDamageCalculationInput BuildSnapshotInput(const USkillDataBase *Skill)
     {
         FDamageCalculationInput Input;
@@ -32,10 +25,7 @@ namespace
         Input.bIgnoreDefense = true;
         Input.bIgnoreResistance = true;
         Input.HitCount = Skill->HitCount;
-        // Stage b2: feed the skill's authored scaling tiers so the snapshot reflects the tier term
-        // (empty array → no change → matches the pre-b2 baseline; the byte-identical regression proof).
-        // TODO: B-326 (D-119) — no attacker levels here, so this assumes the skill's requirement is met; an unmet
-        // skill gets no StatScaling in ApplyHit and the snapshot overstates it.
+        // TODO: B-326 (D-119) — no attacker levels here, so this assumes the skill's requirement is met; an unmet skill gets no StatScaling in ApplyHit and the snapshot overstates it.
         Input.StatScaling = Skill->StatScaling;
         return Input;
     }
@@ -103,17 +93,9 @@ FString UScalingDebug::GetScalingSnapshotString(AActor *Attacker, AActor *Defend
                            Skill->StatScaling.Num());
 }
 
-// ========================================
-// CONSOLE COMMAND — frictionless baseline capture
-// ========================================
-
 #if !UE_BUILD_SHIPPING
 namespace
 {
-    // Auto-resolve the active combat's attacker (current-turn actor) + defender (first living enemy)
-    // and snapshot every available ability the attacker has. No args / no actor refs by hand — run it
-    // mid-PIE-combat. Reads the CURRENT formula (b1, no tier term), so it captures today's baseline;
-    // re-run after stage b2 with empty StatScaling arrays and the numbers must match.
     void RunScalingSnapshotCommand(UWorld *World)
     {
         if (!World)
@@ -173,4 +155,4 @@ static FAutoConsoleCommandWithWorld GScalingSnapshotCommand(
     TEXT("available abilities vs the first living enemy. Baseline-capture for the unified-scaling-tiers arc — ")
     TEXT("run before stage b2, re-run after with empty StatScaling to verify byte-identical."),
     FConsoleCommandWithWorldDelegate::CreateStatic(&RunScalingSnapshotCommand));
-#endif // !UE_BUILD_SHIPPING
+#endif
