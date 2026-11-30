@@ -1766,7 +1766,7 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 
 ### D-288 — The run's starting kit is picked at the Gate
 **Status:** DECIDED (Crown, 2026-11-30, through the brain; changes D-221 / D-224, ER-65h) · **Raised:** 2026-11-30 (S-6: the hero entered the first fight with no skills) · **Blocks:** S-6
-**Answer (Crown):** "they start with the starting gear which they should be able to choose at the gate". Each class picks its kit at the Gate, and the picked skills go **straight into the battle loadout** (slotted, not just listed):
+**Answer (Crown):** "they start with the starting gear which they should be able to choose at the gate"; "the gate before you go in you can set your starting loadout which it stays the same until changed". So the class kit reset (D-221, Q-615 (1)) becomes: **at the Gate the player sets each member's starting loadout from a fixed starter list; it is saved and used every run until changed.** The picked skills go **straight into the battle loadout** (slotted, not just listed):
 
 | | Generic | Resonator | Refractor |
 |---|---|---|---|
@@ -1775,7 +1775,9 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 | Skills | 2, slotted | — | 3, slotted |
 
 Broken Darkness members still start at 0 EP (ER-13 kept, Crown 2026-11-30); the field card is fixed to show it.
-**Open (Q-S6):** what the Gate offers to pick from (the player's owned pieces, or a fixed starter list per class), and which items count.
+**The starter list (Crown: "fixed starter list… yes, use that list"):** the novice kit in `Design/CharacterDesigns/README.md` ("Starter (novice) kit"): the 15 Generic spells, the 3-4 simplest abilities per weapon type, simple weapons and plain rings, all F tier. The exact picks are trimmed later.
+**Lasting upgrades are a separate hub service (Crown):** "where you go for things like starting sword upgrade, unlock starting axe, increase gold gained from enemies". This is D-221's / D-224's "starting-gear track" and "trial skills" track. It is **not** V on the throne ("a separate thing entirely"); per ER-54 it is a hub service NPC (V in its own outfit). **Default (reference-backed, Crown may change):** each upgrade is bought once with the run-end payout (Prisms, ER-07) and never lost; unlocks add to the starter list, upgrades raise a starter piece's tier, and economy upgrades go through ER-09's run-end multiplier and a gold-from-enemies multiplier. Built after S-6.
+**Reference:** Hades: the Mirror of Night (lasting talents, bought with Darkness) and weapon unlocks (Chthonic Keys) are a separate place from the run-start weapon pick, which stays as last chosen; widely praised as the model roguelite meta loop. Dead Cells' Collector unlocks gear into the run pool with Cells; Rogue Legacy's manor buys lasting stat and gold-gain upgrades. All three keep "what I start with" (picked) apart from "what I've unlocked" (bought once).
 
 ### D-287 — Loadout costs by class ("lore accurate")
 **Status:** DECIDED (Crown, 2026-11-30, lore, through the brain; replaces D-206's costs; the limits stay) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-665)
