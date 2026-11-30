@@ -1,7 +1,4 @@
-// CombatFinishSpec.cpp
-// B-246 (DRY audit A7, Q-246): every way a fight ends runs the same end steps. A fight the TurnManager ends
-// with a winner destroys the broken crystals and repairs the rest (ER-35), as a win through the action path
-// does; a draw keeps its wear (Q-115b). The turn number and async wait reset either way.
+// Q-246, ER-35, Q-115b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,7 +19,6 @@ namespace
 {
 	constexpr int32 FINISH_WORN_DURABILITY = 1;
 	constexpr int32 FINISH_BROKEN_DURABILITY = 0;
-	/** More than any test combatant's HP. */
 	constexpr int32 FINISH_LETHAL_DAMAGE = 100000;
 	const FCrystalId FINISH_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 
@@ -43,7 +39,6 @@ BEGIN_DEFINE_SPEC(FCombatFinishSpec, "WoR.Combat.FinishPath", EAutomationTestFla
 	AActor *Foe = nullptr;
 	UInventoryComponent *Inventory = nullptr;
 
-	/** A Resonator hero with a worn gem on its weapon and a broken gem on its active ring. */
 	void SpawnHero()
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -53,7 +48,6 @@ BEGIN_DEFINE_SPEC(FCombatFinishSpec, "WoR.Combat.FinishPath", EAutomationTestFla
 		ULoadoutComponent *Loadout = FWoRTestWorld::AddComponent<ULoadoutComponent>(Hero);
 		FWoRTestWorld::AddComponent<UCurrencyComponent>(Hero);
 		Loadout->InitializeFromCharacterData(Data, Inventory);
-		// Owned first, so battle prep (ClearInvalidSlots) keeps the slots.
 		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
 		URingData *Ring = NewObject<URingData>(GetTransientPackage());
 		Inventory->AddWeapon(Weapon);
@@ -97,7 +91,7 @@ void FCombatFinishSpec::Define()
 		Kill(Foe);
 		if (TurnManager->IsCombatActive())
 		{
-			TurnManager->EndCombat(); // the TurnManager ends the fight (HandleCombatEnded)
+			TurnManager->EndCombat();
 		}
 
 		TestEqual(TEXT("idle"), Orchestrator->GetCombatState(), ECombatState::Idle);

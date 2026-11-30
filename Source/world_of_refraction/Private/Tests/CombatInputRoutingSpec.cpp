@@ -1,8 +1,3 @@
-// CombatInputRoutingSpec.cpp
-// B-229: player inputs reach the server through ACombatPlayerController. On authority a pick runs the server-side
-// handler straight away; the server refuses a pick for a character the sender doesn't control or that doesn't
-// have the turn; a pick packs into FCombatPickRequest and back into the same FAction. (A real client's Server RPC
-// is the 2-player PIE check, docs/PIE/B-229.md: a standalone test world is never a client.)
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,7 +14,6 @@ namespace
 {
 	constexpr int32 INPUT_ROUTING_SPELL_LEVEL = 2;
 	constexpr int32 INPUT_ROUTING_ABILITY_LEVEL = 1;
-	/** Above InfusionConstants::MAX_INFUSION_LEVEL: unpacking clamps it. */
 	constexpr int32 INPUT_ROUTING_OVER_MAX_LEVEL = 7;
 
 	FAction InputRoutingAbilityOn(AActor *Target)
@@ -72,9 +66,6 @@ void FCombatInputRoutingSpec::Define()
 		TestWorld.Reset();
 	});
 
-	// A fight with a player controller in this headless world overflows the stack at combat start (engine frames only,
-	// 2026-11-04), so the accepted pick and the not-their-turn refusal are PIE checks (docs/PIE/B-229.md); the
-	// verdicts that come before the orchestrator is asked are pinned here.
 	It("refuses a pick for a character the sender doesn't control", [this]()
 	{
 		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
@@ -99,7 +90,6 @@ void FCombatInputRoutingSpec::Define()
 		{
 			return;
 		}
-		// An authority pick: a client's pick may not name a plain actor (ControlsActor), which these harness actors are.
 		const ECombatInputVerdict Verdict =
 			Controller->HandleMenuPick(FCombatPickRequest::FromAction(Hero, InputRoutingAbilityOn(Foe)), false);
 		TestTrue(TEXT("no combat"), Verdict == ECombatInputVerdict::NoCombat);
@@ -198,4 +188,4 @@ void FCombatInputRoutingSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,9 +1,4 @@
-// CombatGridSpec.cpp
-// B-135: the combat grid as it works today. One actor per cell; placing an actor moves it out of its
-// old cell; rows set the damage and defense modifiers (an actor off the grid reads Middle, no change);
-// a push or pull steps one row and stops at the edge or at an occupied cell; a swap needs two actors on
-// the same team. The turn-level row step (D-096) is WoR.Combat.RowMove; start cells are
-// WoR.Combat.FormationStart.
+// D-096
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,7 +13,6 @@ namespace
 	constexpr int32 GRID_TEST_ENEMY_TEAM = 1;
 	constexpr int32 GRID_TEST_COLUMN = 1;
 	constexpr int32 GRID_TEST_INVALID_TEAM = 2;
-	/** The three slots of one row (B-342 RowFull case). */
 	constexpr int32 GRID_TEST_SLOTS[] = {0, 1, 2};
 	constexpr float GRID_TEST_TOLERANCE = 0.001f;
 	constexpr float GRID_TEST_NO_MODIFIER = 1.0f;
@@ -58,7 +52,7 @@ void FCombatGridSpec::Define()
 		if (!TestNotNull(TEXT("CombatGridSubsystem"), Grid) || !TestNotNull(TEXT("Hero"), Hero) ||
 			!TestNotNull(TEXT("Ally"), Ally) || !TestNotNull(TEXT("Foe"), Foe))
 		{
-			Grid = nullptr; // each case returns early
+			Grid = nullptr;
 		}
 	});
 
@@ -181,4 +175,4 @@ void FCombatGridSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
