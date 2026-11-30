@@ -7,7 +7,6 @@
 
 #include "CoreMinimal.h"
 
-/** The prompt's verbs. None = no prompt (nothing to do here now, or a thing that must stay unannounced). */
 enum class EInteractVerb : uint8
 {
 	None,
@@ -26,7 +25,6 @@ enum class EInteractVerb : uint8
 struct FInteractPrompt
 {
 	EInteractVerb Verb = EInteractVerb::None;
-	/** What the verb acts on; may be empty ("Rest"). */
 	FText What;
 
 	FInteractPrompt() = default;

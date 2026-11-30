@@ -11,10 +11,8 @@
 
 namespace WoRPractice
 {
-/** Marks a fighter for a practice fight: it can't fall (HP refills at 0), and a dummy also passes every turn. */
 WORLD_OF_REFRACTION_API void MarkFighter(AActor *Fighter, bool bDummy);
 
-/** "Practice fight: yes/no" plus each marked fighter in the world, for the debug command. */
 WORLD_OF_REFRACTION_API FString GetPracticeFightString(const UObject *WorldContext);
 }
 
