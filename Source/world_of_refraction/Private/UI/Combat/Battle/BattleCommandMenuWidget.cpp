@@ -395,8 +395,8 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		Tab->SetVisibility(ESlateVisibility::HitTestInvisible);
 		TabText = MakeText(WidgetTree, TabFontSize, WoRMenuStyle::CyanColor, /*bBold=*/true);
 		Tab->SetContent(TabText);
-		// B-627 (Crown: "a seperate box next to act so it looks like a seond tab"): the durability in its own tab, same plate
-		// and height as Act's, smaller text.
+		// B-627 (Crown: "a seperate box next to act so it looks like a seond tab"): the durability in its own tab, Act's
+		// height, smaller text; B-644b: on the Act box's black panel.
 		UHorizontalBox *Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Tabs"));
 		Tabs->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		WoRMenuStyle::AddToRow(Tabs, Tab, FMargin(0.0f, 0.0f, RowGap, 0.0f))->SetVerticalAlignment(VAlign_Fill);

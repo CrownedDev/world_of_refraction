@@ -951,6 +951,7 @@ void FCommandMenuKeysSpec::Define()
 		constexpr float MIN_WHITE_TEXT_LUMINANCE = 0.8f;
 		TestEqual(TEXT("the Act tag is the selector's colour"), View->GetActTabFill(), HeroFill);
 		TestTrue(TEXT("with white text and dots"), UBattleCommandMenuWidget::GetRelativeLuminance(View->GetActTabTextColour()) >= MIN_WHITE_TEXT_LUMINANCE);
+		TestEqual(TEXT("B-644b: the durability tab on the Caster's turn: the Act box's black panel"), View->GetDurabilityTabFill(), WoRMenuStyle::PanelColor);
 
 		TestTrue(TEXT("the hero defends"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
