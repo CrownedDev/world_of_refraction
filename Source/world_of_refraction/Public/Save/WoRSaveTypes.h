@@ -889,6 +889,10 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	UPROPERTY()
 	TArray<FSavedGearSet> GearSets;
 
+	/** B-656 (D-285; no bump: a save without it has no bonds): the evolutions bonded to their character. */
+	UPROPERTY()
+	TArray<FGuid> BondedEvolutions;
+
 	/** B-511 (D-221, no bump: a save without it mints the kits again at the next trial start). */
 	UPROPERTY()
 	TArray<FSavedClassDefaultKit> ClassDefaultKits;
