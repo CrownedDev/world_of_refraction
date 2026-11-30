@@ -1,4 +1,3 @@
-// HubHUDWidget.cpp
 
 #include "UI/Hub/HubHUDWidget.h"
 
@@ -36,55 +35,48 @@
 
 namespace HubHUDStyle
 {
-	// This HUD's own layout (screen_mockups/hub/hud, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float RefreshSeconds = 0.1f;
 	constexpr float ScreenMargin = 60.0f;
 	constexpr float ChipPaddingX = 24.0f;
 	constexpr float ChipPaddingY = 12.0f;
 	constexpr float KeyPaddingX = 12.0f;
-	// The prompt's bottom centre sits on its world spot; the money chip's top-right corner on the screen's.
 	const FVector2D PromptAlignment(0.5f, 1.0f);
 	const FAnchors TopLeft(0.0f, 0.0f);
 	const FAnchors TopRight(1.0f, 0.0f);
 	const FVector2D TopRightAlignment(1.0f, 0.0f);
-	/** B-463b: the tracked quest's line sits under the money chip's place, top right. TODO: tune with the trial HUD (B-465) */
+	// TODO: tune with the trial HUD (B-465)
 	constexpr float QuestLineTop = 135.0f;
 	constexpr float QuestLineWidth = 540.0f;
-	/** A step changes on an event, not every frame: a second is soon enough. */
 	constexpr float QuestRefreshSeconds = 1.0f;
 	const FAnchors BottomLeft(0.0f, 1.0f);
 	const FVector2D BottomLeftAlignment(0.0f, 1.0f);
-	/** Between the strip and its card. TODO: tune in PIE */
+	// TODO: tune in PIE
 	constexpr float AttackStripGap = 3.0f;
-	/** B-503g: the party strip (mockup hub/hud: 48, 640 at 720p, so x1.5 here); bottom left, cards left to right.
-	 *  B-503j: the cards are the battle HUD's (BattleCardStyle). */
 	constexpr float PartyStripBottom = 54.0f;
-	/** B-503i: the mockup's card: the top-left corner cut 6 px at 720p, a 1 px outline. */
 	constexpr float CardCutSize = 9.0f;
 	constexpr float CardOutlineThickness = 1.5f;
-	/** B-503m5: the old wheel's paint (UHubHUDWheelRing, OBSOLETE since B-514). */
+	// OBSOLETE since B-514).
 	constexpr int32 WheelCircleSegments = 96;
 	constexpr int32 WheelMinSliceSegments = 8;
 	constexpr float WheelLineThickness = 1.5f;
-	/** B-514 (D-222, mockup hub/hud/v2/3_trial_strip_open, 1280x720, so x1.5 here): the quick strip through the
-	 *  screen's middle. The most pieces: two weapons, five adapters, the innate, the evolution.
-	 *  TODO: tune in PIE (Crown's look check) */
+	// D-222
+	// TODO: tune in PIE (Crown's look check)
 	constexpr int32 StripTileCount = 9;
 	constexpr float StripTileSize = 132.0f;
-	constexpr float StripPickedTileSize = 144.0f; // the picked tile grows a little
+	constexpr float StripPickedTileSize = 144.0f;
 	constexpr float StripTileGap = 24.0f;
 	constexpr float StripIconSize = 96.0f;
-	constexpr float StripPairIconSize = 60.0f; // a pair: both icons on one tile
+	constexpr float StripPairIconSize = 60.0f;
 	constexpr float StripFrameThickness = 1.5f;
 	constexpr float StripDoubleFrameGap = 3.0f;
 	constexpr float StripTileTextInset = 9.0f;
 	constexpr float StripTagBottom = 6.0f;
 	constexpr float StripTagPaddingX = 9.0f;
-	constexpr float StripTextGap = 6.0f; // between the row's down arrows and the name under it
+	constexpr float StripTextGap = 6.0f;
 	constexpr float StripTextPaddingX = 72.0f;
 	constexpr float StripTextPaddingY = 9.0f;
-	const FVector2D StripTopFromCentre(0.0f, -160.0f); // the up arrows' top: the row sits a little above the middle
+	const FVector2D StripTopFromCentre(0.0f, -160.0f);
 	const FAnchors ScreenCentre(0.5f, 0.5f);
 	const FAnchors FullScreen(0.0f, 0.0f, 1.0f, 1.0f);
 	const FVector2D TopCentreAlignment(0.5f, 0.0f);
@@ -110,7 +102,7 @@ void UHubHUDWidget::BuildTree()
 	using namespace HubHUDStyle;
 
 	UCanvasPanel *Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Canvas"));
-	Canvas->SetVisibility(ESlateVisibility::HitTestInvisible); // the HUD never takes a click
+	Canvas->SetVisibility(ESlateVisibility::HitTestInvisible);
 	WidgetTree->RootWidget = Canvas;
 
 	PromptBox = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -166,7 +158,7 @@ void UHubHUDWidget::BuildTree()
 	}
 
 	BuildPartyStrip(Canvas);
-	BuildFieldAttackWheel(Canvas); // on top: built last. B-528 (D-218): the hub too; only the card strip stays a trial's
+	BuildFieldAttackWheel(Canvas);  // D-218
 
 	SetShown(PromptBox, false);
 	SetShown(MoneyBox, false);
@@ -177,8 +169,7 @@ void UHubHUDWidget::BuildPartyStrip(UCanvasPanel *Canvas)
 {
 	using namespace HubHUDStyle;
 
-	// B-503j (D-216): the battle HUD's card, at the map's level (B-503m: hub map or not). Each map makes a new HUD,
-	// so the level is read once here.
+	// D-216
 	const EBattleCardLevel Level = WoRHubHUD::GetCardLevel(GetWorld());
 	const bool bAttackStrips = WoRHubHUD::ShowsFieldAttackStrip(Level);
 	UHorizontalBox *Strip = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -189,7 +180,7 @@ void UHubHUDWidget::BuildPartyStrip(UCanvasPanel *Canvas)
 		UVerticalBox *Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		if (bAttackStrips)
 		{
-			// B-503k (D-217): the field attack strip, directly above the card, in the card's look.
+			// D-217
 			UBorder *AttackStrip = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 			AttackStrip->SetBrushColor(BattleCardStyle::CardColor);
 			AttackStrip->SetPadding(FMargin(BattleCardStyle::CardPadding));
@@ -201,8 +192,6 @@ void UHubHUDWidget::BuildPartyStrip(UCanvasPanel *Canvas)
 			AttackStripTexts.Add(AttackText);
 		}
 		AddToColumn(Column, BattleHUDCard::Build(WidgetTree, Card, Level));
-		// Each column's gap is on its left, so the first card starts at the strip's edge and hidden cards leave none.
-		// Bottom: the cards sit on one line, each its own height (a hub card fits its name).
 		AddToRow(Strip, Column, FMargin(Index > 0 ? WoRHubHUD::PARTY_STRIP_GAP : 0.0f, 0.0f, 0.0f, 0.0f), VAlign_Bottom);
 		SetShown(Column, false);
 		PartyColumns.Add(Column);
@@ -226,7 +215,6 @@ int32 UHubHUDCardFrame::NativePaint(const FPaintArgs &Args, const FGeometry &All
 	const float Cut = FMath::Min3(CardCutSize, Size.X, Size.Y);
 	const FLinearColor Tint = InWidgetStyle.GetColorAndOpacityTint();
 	const FSlateBrush *White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
-	// The fill: the body under the cut, then one-unit rows stepping in towards the cut corner.
 	FSlateDrawElement::MakeBox(OutDrawElements, LayerId,
 							   AllottedGeometry.ToPaintGeometry(FVector2f(Size.X, Size.Y - Cut), FSlateLayoutTransform(FVector2f(0.0f, Cut))),
 							   White, ESlateDrawEffect::None, FillColor * Tint);
@@ -237,7 +225,6 @@ int32 UHubHUDCardFrame::NativePaint(const FPaintArgs &Args, const FGeometry &All
 								   AllottedGeometry.ToPaintGeometry(FVector2f(Size.X - Inset, 1.0f), FSlateLayoutTransform(FVector2f(Inset, static_cast<float>(Row)))),
 								   White, ESlateDrawEffect::None, FillColor * Tint);
 	}
-	// The outline, inset by half its thickness so it stays inside the card.
 	const float Half = CardOutlineThickness * 0.5f;
 	TArray<FVector2f> Outline = {{Cut, Half}, {Size.X - Half, Half}, {Size.X - Half, Size.Y - Half}, {Half, Size.Y - Half}, {Half, Cut}, {Cut, Half}};
 	FSlateDrawElement::MakeLines(OutDrawElements, LayerId + 1, AllottedGeometry.ToPaintGeometry(), MoveTemp(Outline), ESlateDrawEffect::None,
@@ -247,13 +234,11 @@ int32 UHubHUDCardFrame::NativePaint(const FPaintArgs &Args, const FGeometry &All
 
 namespace HubHUDWheel
 {
-	/** A point Radius out from Centre at Turn (from the top, clockwise; the screen's Y is down). */
 	FVector2f OnCircle(const FVector2f &Centre, float Radius, float Turn)
 	{
 		return Centre + FVector2f(FMath::Sin(Turn), -FMath::Cos(Turn)) * Radius;
 	}
 
-	/** A piece of ring between two turns, as triangles (InnerRadius 0: a pie piece). */
 	void AddRingPiece(TArray<FSlateVertex> &Verts, TArray<SlateIndex> &Indices, const FSlateRenderTransform &Transform, const FVector2f &Centre,
 					  float InnerRadius, float OuterRadius, float FromTurn, float ToTurn, int32 Segments, const FColor &Colour)
 	{
@@ -300,7 +285,6 @@ int32 UHubHUDWheelRing::NativePaint(const FPaintArgs &Args, const FGeometry &All
 	const FLinearColor Tint = InWidgetStyle.GetColorAndOpacityTint();
 	const FSlateRenderTransform &Transform = AllottedGeometry.GetAccumulatedRenderTransform();
 	const float Slice = UE_TWO_PI / SliceCount;
-	// The disc, the picked slice over it, then the middle: one draw, later triangles on top.
 	TArray<FSlateVertex> Verts;
 	TArray<SlateIndex> Indices;
 	AddRingPiece(Verts, Indices, Transform, Centre, 0.0f, Rim, 0.0f, UE_TWO_PI, WheelCircleSegments, (FillColor * Tint).ToFColor(true));
@@ -314,7 +298,6 @@ int32 UHubHUDWheelRing::NativePaint(const FPaintArgs &Args, const FGeometry &All
 	const FSlateBrush *White = FCoreStyle::Get().GetBrush(TEXT("WhiteBrush"));
 	FSlateDrawElement::MakeCustomVerts(OutDrawElements, LayerId, FSlateApplication::Get().GetRenderer()->GetResourceHandle(*White), Verts, Indices,
 									   nullptr, 0, 0);
-	// The rim, the middle's edge, and a line between each two slices.
 	const FLinearColor Line = LineColor * Tint;
 	for (const float Radius : {Rim, HubRadius})
 	{
@@ -346,10 +329,9 @@ void UHubHUDWidget::RefreshPartyStrip()
 		{
 			continue;
 		}
-		// The model's data into the card that holds the widgets (built once).
 		const FBattleHUDCard &Data = Cards[Index];
 		Card.Name = Data.Name;
-		Card.DetailLine = Data.DetailLine; // D-229
+		Card.DetailLine = Data.DetailLine;  // D-229
 		Card.bAlive = Data.bAlive;
 		Card.HPFraction = Data.HPFraction;
 		Card.HPLine = Data.HPLine;
@@ -366,7 +348,7 @@ void UHubHUDWidget::SetFieldAttack(const FFieldAttackEntry &Entry)
 {
 	for (int32 Index = 0; Index < AttackStrips.Num(); ++Index)
 	{
-		const bool bShown = Index == AttackStripCard && !Entry.Name.IsEmpty(); // unarmed and plain: nothing to name
+		const bool bShown = Index == AttackStripCard && !Entry.Name.IsEmpty();
 		WoRMenuStyle::SetShown(AttackStrips[Index], bShown);
 		if (bShown && !Entry.Name.EqualTo(AttackStripTexts[Index]->GetText()))
 		{
@@ -379,7 +361,7 @@ void UHubHUDWidget::RefreshFieldAttack()
 {
 	if (AttackStrips.IsEmpty())
 	{
-		return; // headless, or the hub: no card strips
+		return;
 	}
 	const APawn *Pawn = GetOwningPlayerPawn();
 	const UFieldMovementComponent *FieldMovement = Pawn ? Pawn->FindComponentByClass<UFieldMovementComponent>() : nullptr;
@@ -391,16 +373,16 @@ void UHubHUDWidget::ShowFieldAttack(const FFieldAttackEntry &Entry)
 {
 	if (!AttackStrips.IsValidIndex(AttackStripCard))
 	{
-		return; // headless, the hub (no card strips), or no card for the pawn
+		return;
 	}
-	SetFieldAttack(Entry); // B-503m: no flash (Crown: the text change is enough)
+	SetFieldAttack(Entry);
 }
 
 void UHubHUDWidget::BuildFieldAttackWheel(UCanvasPanel *Canvas)
 {
 	using namespace HubHUDStyle;
 
-	// B-514 (D-222): the world dims behind the open strip; first in the canvas, so the cards stay bright on top.
+	// D-222
 	UBorder *Dim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	Dim->SetBrushColor(StripDimColor);
 	if (UCanvasPanelSlot *DimSlot = Cast<UCanvasPanelSlot>(Canvas->InsertChildAt(0, Dim)))
@@ -428,13 +410,12 @@ void UHubHUDWidget::BuildFieldAttackWheel(UCanvasPanel *Canvas)
 	UHorizontalBox *Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	for (int32 Index = 0; Index < StripTileCount; ++Index)
 	{
-		// The tile's face: the icon (a pair's two side by side), the name when there is no icon, the IN HAND tag.
 		UOverlay *Face = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 		UHorizontalBox *Icons = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		UImage *Icon = MakeIcon(WidgetTree, StripIconSize);
 		UImage *OffHandIcon = MakeIcon(WidgetTree, StripPairIconSize);
 		UImage *IconCentre = nullptr;
-		AddToRow(Icons, MakeIconStack(WidgetTree, Icon, StripIconSize, IconCentre)); // B-530: an adapter's crystal
+		AddToRow(Icons, MakeIconStack(WidgetTree, Icon, StripIconSize, IconCentre));
 		AddToRow(Icons, OffHandIcon);
 		UOverlaySlot *IconsSlot = Face->AddChildToOverlay(Icons);
 		IconsSlot->SetHorizontalAlignment(HAlign_Center);
@@ -457,7 +438,6 @@ void UHubHUDWidget::BuildFieldAttackWheel(UCanvasPanel *Canvas)
 		TagSlot->SetHorizontalAlignment(HAlign_Center);
 		TagSlot->SetVerticalAlignment(VAlign_Bottom);
 		TagSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, StripTagBottom));
-		// Inside out: the fill, its size, then the picked tile's double frame (ring, gap, outer frame).
 		UBorder *Fill = MakeBorder(Face);
 		USizeBox *Size = MakeSized(WidgetTree, StripTileSize, StripTileSize, Fill);
 		UBorder *Ring = MakeBorder(Size);
@@ -485,8 +465,7 @@ void UHubHUDWidget::BuildFieldAttackWheel(UCanvasPanel *Canvas)
 		StripUpArrows.Add(Up);
 		StripDownArrows.Add(Down);
 	}
-	// Under the row: the piece's name; quieter, its type and source. D-222 "The text and the frame": one frame
-	// around the icons and the text, a single panel.
+	// D-222
 	StripName = MakeText(WidgetTree, NameFontSize, TextColor, true);
 	StripName->SetJustification(ETextJustify::Center);
 	StripReading = MakeText(WidgetTree, LineFontSize, DimColor);
@@ -528,7 +507,7 @@ bool UHubHUDWidget::ShowFieldAttackWheel(const TArray<FFieldAttackEntry> &Entrie
 
 	if (StripTiles.IsEmpty() || Entries.IsEmpty())
 	{
-		return false; // not built yet, or nothing to pick
+		return false;
 	}
 	const TArray<int32> Slices = FieldSkillRules::GetFieldSliceStarts(Entries);
 	if (Slices.Num() > StripTiles.Num())
@@ -549,8 +528,7 @@ bool UHubHUDWidget::ShowFieldAttackWheel(const TArray<FFieldAttackEntry> &Entrie
 		{
 			continue;
 		}
-		// The tile: an adapter's socket frame with its crystal inside (B-530, D-229), else the piece's own icon, else (a
-		// weapon) its type's, else (the innate, an evolution) its element's badge, else its name.
+		// D-229
 		const FFieldAttackEntry &Piece = Entries[Slices[Index]];
 		const FWoRIcon AdapterIcon = Piece.bSliceAdapter ? WoRIcons::MakeAdapterIcon(Piece.Element, Piece.SliceName) : FWoRIcon();
 		UTexture2D *Icon = Piece.bSliceAdapter ? WoRIcons::Find(AdapterIcon) : Piece.SliceIcon.Get();
@@ -560,7 +538,7 @@ bool UHubHUDWidget::ShowFieldAttackWheel(const TArray<FFieldAttackEntry> &Entrie
 		}
 		if (!Icon && (Piece.Kind == EFieldAttackKind::Innate || Piece.Kind == EFieldAttackKind::Evolution))
 		{
-			Icon = WoRIcons::GetElementBadge(Piece.Element); // no asset of its own (the mockup's evolution tile)
+			Icon = WoRIcons::GetElementBadge(Piece.Element);
 		}
 		UTexture2D *OffHandIcon = Icon ? Piece.SliceOffHandIcon.Get() : nullptr;
 		StripIcons[Index]->SetDesiredSizeOverride(FVector2D(OffHandIcon ? StripPairIconSize : StripIconSize));
@@ -570,7 +548,6 @@ bool UHubHUDWidget::ShowFieldAttackWheel(const TArray<FFieldAttackEntry> &Entrie
 		StripTileNames[Index]->SetText(Piece.SliceName);
 		SetShown(StripTileNames[Index], !bIcon);
 		SetShown(StripInHandTags[Index], Index == InHandSlice);
-		// The picked tile: framed twice, a little bigger, with up / down arrows when it has more than one source.
 		const bool bPicked = Index == PickedSlice;
 		const int32 SliceEnd = Slices.IsValidIndex(Index + 1) ? Slices[Index + 1] : Entries.Num();
 		const ESlateVisibility Arrows = bPicked && SliceEnd - Slices[Index] > 1 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Hidden;
@@ -587,7 +564,7 @@ bool UHubHUDWidget::ShowFieldAttackWheel(const TArray<FFieldAttackEntry> &Entrie
 		StripTileSizes[Index]->SetHeightOverride(TileSize);
 		StripTileFills[Index]->SetBrushColor(bPicked ? PlateColor : StripTileFillColor);
 	}
-	// D-222 "The text and the frame": "Storm Ring", then "Ring · Lightning".
+	// D-222
 	const FFieldAttackEntry &Pick = Entries[Kept];
 	StripName->SetText(Pick.SliceName);
 	const FText TypeLine = FieldSkillRules::GetFieldStripTypeLine(Pick);
@@ -595,7 +572,7 @@ bool UHubHUDWidget::ShowFieldAttackWheel(const TArray<FFieldAttackEntry> &Entrie
 	SetShown(StripReading, !TypeLine.IsEmpty());
 	SetShown(StripBox, true);
 	SetShown(StripDim, true);
-	// The strip's keys for the device in use (B-481). TODO: key caps (WoRMenuStyle::MakeHintBar) with the real HUD.
+	// TODO: key caps (WoRMenuStyle::MakeHintBar) with the real HUD.
 	WheelHints->SetText(WoRKeyHints::IsGamepad(this)
 							? LOCTEXT("StripHintsPad", "◄ ►  Piece        ▲ ▼  Source        A  Select        B / RB  Close")
 							: LOCTEXT("StripHintsKeys", "A / D, wheel  Piece        W / S  Source        Enter  Select        Backspace / R  Close"));
@@ -607,7 +584,7 @@ void UHubHUDWidget::HideFieldAttackWheel()
 {
 	for (UWidget *Part : {StripBox.Get(), StripDim.Get(), static_cast<UWidget *>(WheelHints)})
 	{
-		WoRMenuStyle::SetShown(Part, false); // null-safe
+		WoRMenuStyle::SetShown(Part, false);
 	}
 }
 
@@ -634,7 +611,7 @@ int32 UHubHUDWidget::GetFieldWheelSliceUnderCursor(bool &bOnWheel) const
 void UHubHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	SetVisibility(ESlateVisibility::HitTestInvisible); // the HUD never takes a click
+	SetVisibility(ESlateVisibility::HitTestInvisible);
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().SetTimer(RefreshTimer, FTimerDelegate::CreateUObject(this, &UHubHUDWidget::Refresh),
@@ -668,7 +645,6 @@ void UHubHUDWidget::NativeDestruct()
 
 void UHubHUDWidget::BindWallet()
 {
-	// As the game menu reads it: the pawn's wallet, else the player state's.
 	UCurrencyComponent *Wallet = CurrencyWallet::FindFor(GetOwningPlayerPawn());
 	if (!Wallet)
 	{
@@ -679,7 +655,6 @@ void UHubHUDWidget::BindWallet()
 	{
 		return;
 	}
-	// The wallet in use changed (the HUD is made before the pawn is possessed): follow it.
 	if (UCurrencyComponent *Old = BoundWallet.Get())
 	{
 		Old->OnCurrencyChanged.RemoveDynamic(this, &UHubHUDWidget::HandleCurrencyChanged);
@@ -713,7 +688,7 @@ void UHubHUDWidget::Refresh()
 
 	if (!PromptBox || !MoneyBox)
 	{
-		return; // headless: no tree
+		return;
 	}
 	RefreshPartyStrip();
 	SetShown(MoneyBox, bMoneyShown);
@@ -725,7 +700,7 @@ void UHubHUDWidget::Refresh()
 	}
 	if (Prompt.bShown)
 	{
-		PromptKey->SetText(WoRHubHUD::GetInteractKeyLabel(WoRKeyHints::IsGamepad(this))); // B-481: the shared device check
+		PromptKey->SetText(WoRHubHUD::GetInteractKeyLabel(WoRKeyHints::IsGamepad(this)));
 		PromptVerb->SetText(Prompt.Verb);
 		PromptWhat->SetText(Prompt.What);
 		SetShown(PromptWhat, !Prompt.What.IsEmpty());
@@ -737,7 +712,7 @@ void UHubHUDWidget::RefreshQuestLine()
 {
 	if (!QuestBox || !QuestText)
 	{
-		return; // headless: no tree
+		return;
 	}
 	const FText Quest = WoRHubHUD::BuildQuestLine(GetWorld());
 	WoRMenuStyle::SetShown(QuestBox, !Quest.IsEmpty());
@@ -754,7 +729,6 @@ void UHubHUDWidget::PlacePrompt()
 		return;
 	}
 	FVector2D ScreenPosition;
-	// False when the spot is behind the camera: no prompt then.
 	const bool bOnScreen = Prompt.bShown && UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(
 												 GetOwningPlayer(), Prompt.WorldLocation, ScreenPosition, /*bPlayerViewportRelative=*/false);
 	WoRMenuStyle::SetShown(PromptBox, bOnScreen);
@@ -767,7 +741,6 @@ void UHubHUDWidget::PlacePrompt()
 void UHubHUDWidget::NativeTick(const FGeometry &MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	// Only this: keep a shown prompt over its world spot as the camera moves (see the header).
 	if (Prompt.bShown)
 	{
 		PlacePrompt();

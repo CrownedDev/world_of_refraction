@@ -1,4 +1,3 @@
-// InventoryWidget.cpp
 
 #include "UI/Hub/InventoryWidget.h"
 
@@ -27,7 +26,6 @@ namespace InventoryScreenStyle
 	constexpr int32 FontSize = 22;
 	constexpr float RowPadding = 6.0f;
 	constexpr int32 ZOrder = 50;
-	/** One of a stack per verb unless the whole-stack toggle is on. */
 	constexpr int32 SingleItem = 1;
 }
 
@@ -104,8 +102,7 @@ TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
 		ReceiverText = AddText(WidgetTree, Box);
 		AddButton(WidgetTree, Box, LOCTEXT("NextReceiver", "Next receiver"))->OnClicked.AddDynamic(this, &UInventoryWidget::HandleNextReceiverClicked);
 
-		// One button per shown verb (B-575c: Give only; the Store / Take handlers are OBSOLETE, deleted after Crown's PIE
-		// pass). Dynamic delegates need one handler each.
+		// OBSOLETE, deleted after Crown's PIE pass).
 		VerbButtons.Reset();
 		for (const EInventoryVerb Verb : WoRInventoryVerbs::GetShownVerbs())
 		{
@@ -156,7 +153,7 @@ TArray<TPair<FName, FText>> UInventoryWidget::GatherMembers() const
 		{
 			if (Member.CharacterData)
 			{
-				Members.Emplace(UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld())); // D-241
+				Members.Emplace(UPoolSubsystem::GetCharacterKey(Member), WoRPlayerBuild::GetMemberListName(Member, Party->Members, GetWorld()));  // D-241
 			}
 		}
 	}
@@ -187,7 +184,7 @@ void UInventoryWidget::Refresh()
 {
 	if (!MemberText || !RowText || !ReceiverText || !StatusLine || !WholeStackButton)
 	{
-		return; // not built yet
+		return;
 	}
 	const TArray<TPair<FName, FText>> Members = GatherMembers();
 	MemberIndex = Members.IsEmpty() ? 0 : FMath::Clamp(MemberIndex, 0, Members.Num() - 1);
@@ -235,7 +232,7 @@ void UInventoryWidget::RunVerb(EInventoryVerb Verb)
 		return;
 	}
 	const WoRInventoryVerbs::FInventoryRow Row = Rows[RowIndex];
-	// D-016: something to confirm is shown first; the same verb on the same row again runs it.
+	// D-016
 	const bool bSecondPress = bConfirming && PendingVerb == Verb && PendingGearID == Row.GearID;
 	const FText Confirm = WoRInventoryVerbs::GetConfirmText(GetWorld(), Verb, MemberKey(), Row);
 	if (!Confirm.IsEmpty() && !bSecondPress)
@@ -357,13 +354,12 @@ static FAutoConsoleCommandWithWorld GInventoryPrintCommand(
 					Keys.Add(UPoolSubsystem::GetCharacterKey(Member));
 				}
 			}
-			// Give is listed against the next member in the party.
 			for (int32 Index = 0; Index < Keys.Num(); ++Index)
 			{
 				const FName Receiver = Keys.Num() > 1 ? Keys[(Index + 1) % Keys.Num()] : NAME_None;
 				UE_LOG(LogTemp, Log, TEXT("%s"), *WoRInventoryVerbs::GetRowsString(World, Keys[Index], Receiver));
 			}
 		}));
-#endif // !UE_BUILD_SHIPPING
+#endif
 
 #undef LOCTEXT_NAMESPACE

@@ -1,4 +1,3 @@
-// FormsScreenWidget.cpp
 
 #include "UI/Hub/FormsScreenWidget.h"
 
@@ -17,7 +16,6 @@
 
 namespace FormsScreenStyle
 {
-	// This screen's own layout (screen_mockups/hub/skins, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float ListWidth = 828.0f;
 	constexpr float RowHeight = 111.0f;
@@ -28,14 +26,13 @@ namespace FormsScreenStyle
 	constexpr float PanelWidth = 903.0f;
 	constexpr float PanelPadding = 30.0f;
 	constexpr float HeaderGap = 36.0f;
-	/** The unlocked meter's gold (mockup 1_forms). */
 	inline const FLinearColor UnlockedColor = FLinearColor::FromSRGBColor(FColor(232, 196, 110));
 }
 
 UFormsScreenWidget::UFormsScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its rows are plain borders
+	SetIsFocusable(true);
 }
 
 UFormsScreenWidget *UFormsScreenWidget::Open(APlayerController *PC)
@@ -109,7 +106,7 @@ void UFormsScreenWidget::BuildTree()
 	AddToColumn(PanelColumn, Where);
 	AddToRow(Body, MakeSized(WidgetTree, PanelWidth, 0.0f, Panel), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Confirm}  Wear        {Second}  Base body        {Back}  Back"));
 	AddToColumn(Main, Hints, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 }
@@ -202,7 +199,7 @@ void UFormsScreenWidget::RefreshData()
 		Widgets.Tag->SetColorAndOpacity(FSlateColor(Row.bWorn ? CyanColor : UnlockedColor));
 		Widgets.Line->SetText(Row.Line);
 		SetShown(Widgets.Line.Get(), !Row.Line.IsEmpty());
-		SetShown(Widgets.Meter.Get(), Row.Form && Row.bMet); // your own form has no meter; an unmet one shows nothing
+		SetShown(Widgets.Meter.Get(), Row.Form && Row.bMet);
 		Widgets.Bar->SetPercent(Row.Progress);
 		Widgets.Bar->SetFillColorAndOpacity(Row.bUnlocked ? UnlockedColor : CyanColor);
 		Widgets.Percent->SetText(FText::AsPercent(Row.Progress));
@@ -223,7 +220,7 @@ void UFormsScreenWidget::RefreshSelection()
 	}
 	if (!PanelName || !Page.Rows.IsValidIndex(SelectedRow))
 	{
-		return; // headless, or nothing to show
+		return;
 	}
 	const FFormsScreenRow &Row = Page.Rows[SelectedRow];
 	PanelName->SetText(Row.Name);
@@ -265,7 +262,7 @@ void UFormsScreenWidget::SelectRow(int32 Index)
 	SelectedRow = Index;
 	if (!Message.IsEmpty())
 	{
-		Message = FText::GetEmpty(); // a refusal belongs to the row it was about
+		Message = FText::GetEmpty();
 		WoRMenuStyle::SetShown(MessageText, false);
 	}
 	RefreshSelection();
@@ -321,7 +318,6 @@ FReply UFormsScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FK
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -333,7 +329,6 @@ FReply UFormsScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FK
 
 int32 UFormsScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 {
-	// B-602: the rows' places as scrolled now (a row scrolled out of view keeps its last drawn place).
 	return WoRMenuStyle::FindScrolledRowUnder(RowList, FMath::Min(RowWidgets.Num(), Page.Rows.Num()),
 											  [this](int32 Index) -> const UWidget * { return RowWidgets[Index].Frame.Get(); },
 											  MouseEvent.GetScreenSpacePosition());
@@ -341,7 +336,6 @@ int32 UFormsScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 
 FReply UFormsScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a row, so a resting cursor doesn't fight the keys.
 	if (!InMouseEvent.GetCursorDelta().IsZero())
 	{
 		SelectRow(FindRowUnder(InMouseEvent));
@@ -357,7 +351,7 @@ FReply UFormsScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, 
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 	}
 	SelectRow(Row);
-	PressWear(); // a click is A on that row (InputMap: Select)
+	PressWear();
 	return FReply::Handled();
 }
 
