@@ -1,10 +1,4 @@
-// InfusionSameElementStackSpec.cpp
-// B-435 (D-174, ED-51): an infused action uses every one of the character's sources that shares its element.
-// Status buildup grows +25% per extra source, capped at +50%; each source pays its own cost once (a crystal
-// source pays wear, not EP; a stacked innate pays its EP); a different-element or broken source isn't used. The stack
-// is fixed at commit. B-435b (Q-435 B, Q-435b): an infused spell stacks too, on its origin's element; a BD / Reality
-// caster may pick their own element instead.
-// Expectations are literals, so a changed number fails here on purpose.
+// D-174, ED-51, Q-435, Q-435b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -34,13 +28,12 @@ namespace
 	constexpr int32 STACK_TEST_L1 = 1;
 	constexpr int32 STACK_TEST_L2 = 2;
 	constexpr int32 STACK_TEST_BASE_EP = 100;
-	/** D-174: 1 / 2 / 3 / 4 matching sources give buildup x1.0 / x1.25 / x1.5 / x1.5. */
+	// D-174
 	constexpr float STACK_TEST_MULT_ONE = 1.0f;
 	constexpr float STACK_TEST_MULT_TWO = 1.25f;
 	constexpr float STACK_TEST_MULT_THREE = 1.5f;
 	constexpr float STACK_TEST_MULT_FOUR = 1.5f;
 	constexpr float STACK_TEST_TOLERANCE = 0.001f;
-	/** Non-zero pools so an HP backlash, if one were charged, would show. */
 	constexpr int32 STACK_TEST_MAX_EP = 200;
 	constexpr int32 STACK_TEST_MAX_HP = 400;
 
@@ -83,7 +76,6 @@ BEGIN_DEFINE_SPEC(FInfusionSameElementStackSpec, "WoR.Infusion.SameElementStack"
 		return Action;
 	}
 
-	/** B-435b: a Fire spell costing STACK_TEST_BASE_EP. */
 	static USpellData *FireSpell()
 	{
 		USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
@@ -104,16 +96,14 @@ BEGIN_DEFINE_SPEC(FInfusionSameElementStackSpec, "WoR.Infusion.SameElementStack"
 		return Action;
 	}
 
-	/** The primary slot holds a ring with Gem and Spell (a Caster's adapter). */
 	void SetPrimaryRing(const FCrystalId &Gem, USpellData *Spell)
 	{
 		Active().PrimarySlotType = EPrimarySlotType::Ring;
 		Active().PrimaryRing.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
 		Active().PrimaryRing.RingEntry.AttachedItem = StackTestGem(Gem, STACK_TEST_INTACT);
-		Active().PrimaryRing.RingEntry.SpellPicks = {Spell}; // B-518: the ring's spells are its picks
+		Active().PrimaryRing.RingEntry.SpellPicks = {Spell};
 	}
 
-	/** The primary slot holds an evolution of CrystalType (its element). */
 	void SeatEvolution(ECrystalType CrystalType)
 	{
 		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
@@ -146,7 +136,6 @@ void FInfusionSameElementStackSpec::Define()
 		TestWorld = MakeUnique<FWoRTestWorld>();
 		TestTrue(TEXT("Test world created"), TestWorld->Create());
 		Executor = TestWorld->GetSubsystem<UActionExecutor>();
-		// A Fire Caster holding a weapon: innate Fire is one source, the weapon's gem may be a second.
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
 		Data->CharacterClass = ECharacterClass::Caster;
 		Data->InnateElement = ItemIdentity::GetElement(STACK_TEST_FIRE_GEM);
@@ -156,7 +145,7 @@ void FInfusionSameElementStackSpec::Define()
 		Ability->BaseEnergyCost = STACK_TEST_BASE_EP;
 		if (!TestNotNull(TEXT("ActionExecutor"), Executor) || !TestNotNull(TEXT("Loadout"), Loadout))
 		{
-			Executor = nullptr; // each case returns early
+			Executor = nullptr;
 		}
 	});
 
@@ -288,10 +277,10 @@ void FInfusionSameElementStackSpec::Define()
 		USpellData *Spell = FireSpell();
 		Active().InnateSpells.Add(Spell);
 		const FAction Cast = SpellAction(Spell, ESpellSource::Innate, EInfusionSourceOption::Innate, STACK_TEST_L2);
-		SeatEvolution(ECrystalType::Sapphire); // Water: doesn't join
+		SeatEvolution(ECrystalType::Sapphire);
 		const int32 OneSource = CommitHPCost(Cast);
 		TestTrue(TEXT("the innate spell pays HP at L2"), OneSource > 0);
-		SeatEvolution(ECrystalType::Garnet); // Fire: joins and pays its own HP
+		SeatEvolution(ECrystalType::Garnet);
 		TestEqual(TEXT("two HP-paying sources"), Executor->CountHPPayingInfusionSources(Caster, Cast), 2);
 		TestEqual(TEXT("the HP backlash doubles"), CommitHPCost(Cast), 2 * OneSource);
 	});
@@ -305,7 +294,7 @@ void FInfusionSameElementStackSpec::Define()
 		Executor->CurrentExecutionContext->Executor = Caster;
 		Executor->CurrentExecutionContext->Action = Innate;
 		Executor->ApplyCommitCosts(Caster, Innate);
-		SetWeaponGem(STACK_TEST_FIRE_GEM, STACK_TEST_BROKEN); // as if the commit wore it to 0
+		SetWeaponGem(STACK_TEST_FIRE_GEM, STACK_TEST_BROKEN);
 		TestEqual(TEXT("Still two sources for this action"), Executor->GetSameElementSourceCount(Caster, Innate), 2);
 		Executor->CurrentExecutionContext.Reset();
 		TestEqual(TEXT("The next action sees the broken gem"), Executor->GetSameElementSourceCount(Caster, Innate), 1);
@@ -316,7 +305,6 @@ void FInfusionSameElementStackSpec::Define()
 		if (!Executor) return;
 		const FAction Innate = AbilityAction(EInfusionSourceOption::Innate, STACK_TEST_L1);
 		const FAction Gem = AbilityAction(EInfusionSourceOption::WeaponCrystal, STACK_TEST_L1);
-		// Relative to the innate's own price (its exact value is WoR.Infusion.Cost), so tier-gap tuning can't break this.
 		const int32 InnateEP = Executor->CalculateActionEnergyCost(Caster, Innate);
 		TestTrue(TEXT("Innate alone pays EP"), InnateEP > 0);
 
@@ -368,9 +356,8 @@ void FInfusionSameElementStackSpec::Define()
 		TestTrue(TEXT("a Raw ability pays HP at L2"), RawHP > 0);
 		TestEqual(TEXT("as the commit"), RawHP, CommitHPCost(Raw));
 
-		// Side effects: a gem-sourced L2 ability would wear the gem at commit; a preview of it changes nothing.
 		const FAction Gem = AbilityAction(EInfusionSourceOption::WeaponCrystal, STACK_TEST_L2);
-		SetWeaponGem(STACK_TEST_FIRE_GEM, STACK_TEST_INTACT); // the commits above may have worn it
+		SetWeaponGem(STACK_TEST_FIRE_GEM, STACK_TEST_INTACT);
 		Stats->CurrentHP = STACK_TEST_MAX_HP;
 		Stats->CurrentEP = STACK_TEST_MAX_EP;
 		const FInfusionCostPreview GemPreview = Executor->PreviewActionCost(Caster, Gem);
@@ -382,7 +369,7 @@ void FInfusionSameElementStackSpec::Define()
 
 		const FAction Cast = SpellAction(Spell, ESpellSource::Innate, EInfusionSourceOption::Innate, STACK_TEST_L2);
 		const int32 OneSource = Executor->PreviewActionCost(Caster, Cast).HP;
-		SeatEvolution(ECrystalType::Garnet); // Fire: joins the innate spell and pays its own HP
+		SeatEvolution(ECrystalType::Garnet);
 		const int32 Stacked = Executor->PreviewActionCost(Caster, Cast).HP;
 		TestEqual(TEXT("the evolution kept its durability"), Active().PrimaryEvolution.CurrentDurability, STACK_TEST_INTACT);
 		TestEqual(TEXT("stacked: the preview sums both sources"), Stacked, 2 * OneSource);
@@ -395,4 +382,4 @@ void FInfusionSameElementStackSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

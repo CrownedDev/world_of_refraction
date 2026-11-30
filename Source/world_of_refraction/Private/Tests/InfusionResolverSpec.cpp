@@ -1,7 +1,4 @@
-// InfusionResolverSpec.cpp
-// B-307 (D-110 unified loadout, step 7; SimplifyAudit S4): one infusion-source resolver. Both adapter options read the
-// adapter in use; a broken attachment pushes no element on every path (CL-24) and a broken adapter is no source
-// (Q-163 = B); Raw splits by the weapon in hand's mode.
+// D-110, CL-24, Q-163
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -151,4 +148,4 @@ void FInfusionResolverSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
