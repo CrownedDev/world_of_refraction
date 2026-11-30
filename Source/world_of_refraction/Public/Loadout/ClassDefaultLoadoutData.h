@@ -245,6 +245,9 @@ public:
 	/** A class's starting loadout from its Gate picks, cut to StartKitRules' counts. (D-288) */
 	static FClassDefaultLoadout MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick);
 
+	/** The kit a run wears: Base (the picked or class kit) with Start's gear places and innate spells; Base's apparel and starting skills stay, and a place keeping the same piece keeps its crystal and pair. (D-288) */
+	static FClassDefaultLoadout ApplyStartKit(const FClassDefaultLoadout *Base, const FClassDefaultLoadout &Start);
+
 	FString GetStarterListString() const;
 
 	UFUNCTION(CallInEditor, Category = "Debug")

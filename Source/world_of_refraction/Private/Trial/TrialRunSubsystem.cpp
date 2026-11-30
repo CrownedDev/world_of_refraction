@@ -241,11 +241,21 @@ void UTrialRunSubsystem::StartRunGearAndGold()
                 PickedKits.Add(UPoolSubsystem::GetCharacterKey(Member), Table->MakePickedGear(Member.Picks, ClassKit));
             }
         }
-        TMap<FName, const FClassDefaultLoadout *> Kits;
-        for (const TPair<FName, ECharacterClass> &Member : GetLocalPartyClasses(GetGameInstance()))
+        const TMap<FName, ECharacterClass> PartyClasses = GetLocalPartyClasses(GetGameInstance());
+        // D-288: filled before the pointers below are taken, so none moves.
+        TMap<FName, FClassDefaultLoadout> GateKits;
+        for (const TPair<FName, ECharacterClass> &Member : PartyClasses)
         {
-            // D-288
-            const FClassDefaultLoadout *Kit = StartKits.Find(Member.Key);
+            if (const FClassDefaultLoadout *Start = StartKits.Find(Member.Key))
+            {
+                const FClassDefaultLoadout *Base = PickedKits.Find(Member.Key);
+                GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(Base ? Base : FindClassDefaults(Member.Value), *Start));
+            }
+        }
+        TMap<FName, const FClassDefaultLoadout *> Kits;
+        for (const TPair<FName, ECharacterClass> &Member : PartyClasses)
+        {
+            const FClassDefaultLoadout *Kit = GateKits.Find(Member.Key);
             Kit = Kit ? Kit : PickedKits.Find(Member.Key);
             if (Kit || (Kit = FindClassDefaults(Member.Value)) != nullptr)
             {

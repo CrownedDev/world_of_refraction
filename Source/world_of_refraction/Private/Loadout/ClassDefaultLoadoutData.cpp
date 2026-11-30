@@ -322,30 +322,75 @@ void UClassDefaultLoadoutData::PrintDefaults() const
 	UE_LOG(LogWoRLoadout, Display, TEXT("%s"), *GetDefaultsString());
 }
 
+namespace
+{
+	template <typename T>
+	TArray<TObjectPtr<T>> FirstSet(const TArray<TObjectPtr<T>> &Picks, int32 Count)
+	{
+		TArray<TObjectPtr<T>> Out;
+		for (const TObjectPtr<T> &Pick : Picks)
+		{
+			if (Pick && Out.Num() < Count)
+			{
+				Out.Add(Pick);
+			}
+		}
+		return Out;
+	}
+}
+
 FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick)
 {
 	FClassDefaultLoadout Kit;
-	if (Class == ECharacterClass::Generic)
+	if (Class == ECharacterClass::Generic && Pick.Weapon)
 	{
 		Kit.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
 		FClassDefaultPiece &Main = Kit.Pieces[WornGearLayout::PRIMARY_INDEX];
 		Main.Piece = Pick.Weapon;
-		Main.SkillPicks.Append(Pick.Skills.GetData(), FMath::Min(Pick.Skills.Num(), StartKitRules::GENERIC_SKILLS));
+		Main.SkillPicks = FirstSet(Pick.Skills, StartKitRules::GENERIC_SKILLS);
 		Kit.ActiveIndex = WornGearLayout::PRIMARY_INDEX;
 	}
 	else if (Class == ECharacterClass::Resonator)
 	{
-		const int32 Adapters = FMath::Min(Pick.Adapters.Num(), StartKitRules::RESONATOR_ADAPTERS);
-		Kit.Pieces.SetNum(WornGearLayout::FIRST_ADAPTER_INDEX + Adapters);
-		for (int32 Index = 0; Index < Adapters; ++Index)
+		const TArray<TObjectPtr<URingData>> Adapters = FirstSet(Pick.Adapters, StartKitRules::RESONATOR_ADAPTERS);
+		if (!Adapters.IsEmpty())
 		{
-			Kit.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX + Index].Piece = Pick.Adapters[Index];
+			Kit.Pieces.SetNum(WornGearLayout::FIRST_ADAPTER_INDEX + Adapters.Num());
+			for (int32 Index = 0; Index < Adapters.Num(); ++Index)
+			{
+				Kit.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX + Index].Piece = Adapters[Index];
+			}
+			Kit.ActiveIndex = WornGearLayout::FIRST_ADAPTER_INDEX;
 		}
-		Kit.ActiveIndex = WornGearLayout::FIRST_ADAPTER_INDEX;
 	}
 	else if (Class == ECharacterClass::Caster)
 	{
-		Kit.InnateSpellPicks.Append(Pick.Spells.GetData(), FMath::Min(Pick.Spells.Num(), StartKitRules::REFRACTOR_SPELLS));
+		Kit.InnateSpellPicks = FirstSet(Pick.Spells, StartKitRules::REFRACTOR_SPELLS);
+	}
+	return Kit;
+}
+
+FClassDefaultLoadout UClassDefaultLoadoutData::ApplyStartKit(const FClassDefaultLoadout *Base, const FClassDefaultLoadout &Start)
+{
+	FClassDefaultLoadout Kit = Base ? *Base : FClassDefaultLoadout();
+	if (Start.Pieces.ContainsByPredicate([](const FClassDefaultPiece &Piece) { return Piece.Piece != nullptr; }))
+	{
+		Kit.Pieces = Start.Pieces;
+		for (int32 Place = 0; Place < Kit.Pieces.Num(); ++Place)
+		{
+			FClassDefaultPiece &Into = Kit.Pieces[Place];
+			if (Into.Piece && Base && Base->Pieces.IsValidIndex(Place) && Base->Pieces[Place].Piece == Into.Piece)
+			{
+				const TArray<TObjectPtr<UAbilityData>> Skills = Into.SkillPicks;
+				Into = Base->Pieces[Place];
+				Into.SkillPicks = Skills;
+			}
+		}
+		Kit.ActiveIndex = Start.ActiveIndex;
+	}
+	if (!Start.InnateSpellPicks.IsEmpty())
+	{
+		Kit.InnateSpellPicks = Start.InnateSpellPicks;
 	}
 	return Kit;
 }
