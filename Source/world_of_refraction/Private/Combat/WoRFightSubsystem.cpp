@@ -1,4 +1,3 @@
-// WoRFightSubsystem.cpp
 
 #include "Combat/WoRFightSubsystem.h"
 #include "Engine/Engine.h"
@@ -20,8 +19,6 @@ namespace WoRFight
 {
 	namespace
 	{
-		/** A game instance's world. Its own world context is only set by the engine's play paths; a
-		 *  headless test world registers the game instance as the owner of a context instead. */
 		UWorld *WorldOfGameInstance(const UGameInstance *GameInstance)
 		{
 			if (!GameInstance)

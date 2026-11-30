@@ -6,7 +6,7 @@
 #include "GAS/WoRAttributeSets.h"
 #include "GAS/WoRAttributeSyncComponent.h"
 #include "WoRLog.h"
-#include "Engine/Engine.h" // GEngine for on-screen debug (DebugPrintPendingTurns)
+#include "Engine/Engine.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/CharacterData.h"
 #include "Loadout/LoadoutComponent.h"
@@ -19,18 +19,14 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 
-// File-local: a combatant's component, or null when its actor is gone (B-067: a destroyed
-// combatant must not crash the scheduler).
 template <class TComponent>
 static TComponent *TurnManagerComponentOf(const AActor *Actor)
 {
 	return IsValid(Actor) ? Actor->FindComponentByClass<TComponent>() : nullptr;
 }
 
-/** CacheActorStats' turn speed without character data (tests). */
 static constexpr int32 TURN_SPEED_FALLBACK = 5;
 
-// File-local: ETurnType -> label for debug prints.
 static const TCHAR *TurnTypeToString(ETurnType Type)
 {
 	switch (Type)
@@ -69,7 +65,6 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 	CurrentTurnType = ETurnType::Normal;
 	CurrentTurnPayloadId = INDEX_NONE;
 
-	// Add the local party (TeamIndex 0)
 	for (int32 i = 0; i < LocalParty.Num(); i++)
 	{
 		if (LocalParty[i])
@@ -84,7 +79,6 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 		}
 	}
 
-	// Add the opposing party (TeamIndex 1)
 	for (int32 i = 0; i < OpposingParty.Num(); i++)
 	{
 		if (OpposingParty[i])
@@ -107,15 +101,9 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 
 	bCombatActive = true;
 
-	// B-170b: the fixed rotation (B-170h2: the only turn order); OpeningTeam leads (first strike).
 	Rotation.Reset(OpeningTeam);
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] Fixed rotation: lead team %d"), Rotation.LeadTeam);
 
-	// Liveness binds — TurnManager owns its invalidation: every combatant's REAL
-	// death/revive (CheckDeath / ServerResurrect broadcasts) updates the rotation
-	// without each death-site needing to know about us. AddUnique so a re-init
-	// can't double-bind. Mirrors WeatherStateManager's bind/unbind-per-member
-	// pattern; unbound in EndCombat.
 	for (const FCombatantTurnDebt &Combatant : Combatants)
 	{
 		if (UCharacterDataComponent *CharComp = TurnManagerComponentOf<UCharacterDataComponent>(Combatant.Actor))
@@ -125,7 +113,6 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 		}
 	}
 
-	// B-185 first strike: the other side waits out the advantaged side's opening round.
 	if (OpeningTeam != INDEX_NONE)
 	{
 		for (FCombatantTurnDebt &Combatant : Combatants)
@@ -137,7 +124,6 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] Combat initialized with %d combatants"), Combatants.Num());
 
-	// Start first turn
 	AdvanceToNextTurn();
 }
 
@@ -150,9 +136,6 @@ void UTurnManager::EndCombat()
 
 	OnCombatEnded.Broadcast(GlobalTurnCount);
 
-	// Unbind the liveness delegates added in InitializeCombat — must run BEFORE
-	// Combatants empties (it holds the actor refs). Defensive guards: an actor
-	// may have been destroyed mid-combat without notifying us.
 	for (const FCombatantTurnDebt &Combatant : Combatants)
 	{
 		if (!IsValid(Combatant.Actor))
@@ -169,7 +152,7 @@ void UTurnManager::EndCombat()
 	bCombatActive = false;
 	Combatants.Empty();
 	PendingTurns.Empty();
-	TurnBelt.Empty(); // B-030: no stale turn-order preview between fights
+	TurnBelt.Empty();
 	CurrentActor = nullptr;
 	PreviousActor = nullptr;
 	GlobalTurnCount = 0;
@@ -189,9 +172,6 @@ void UTurnManager::AdvanceToNextTurn()
 
 	PreviousActor = CurrentActor;
 
-	// The single shared scheduler step runs on REAL state. AdvanceSimState owns pinned
-	// bonus fire, round-check+accumulate, select+tiebreak, TurnsTaken++ and the normal-turn
-	// delay countdown — none of those may be repeated here or they would double-apply.
 	FPreviewTurnEntry Picked;
 	bool bRoundAdded = false;
 	if (!AdvanceSimState(Combatants, PendingTurns, Rotation, Picked, &bRoundAdded))
@@ -206,15 +186,8 @@ void UTurnManager::AdvanceToNextTurn()
 	}
 
 	CurrentActor = Picked.Actor;
-	// Per-turn transient, set EVERY turn (true OR false) so it describes THIS turn. The
-	// consume happened inside AdvanceSimState; captured here — before OnTurnStarted.Broadcast
-	// — so the widget's refresh reads the result (the consume-before-observe fix).
 	bCurrentTurnIsBonus = Picked.bIsBonusTurn;
-	// Full turn kind (Normal / Bonus / Execution). bCurrentTurnIsBonus stays the Emerald-only
-	// flag (false for Execution); CurrentTurnType is the general signal W-B branches on.
 	CurrentTurnType = Picked.Type;
-	// Payload of THIS turn — the orchestrator's frozen-ritual key on an Execution turn; INDEX_NONE
-	// otherwise. Captured before OnTurnStarted.Broadcast so HandleTurnStarted reads the right value.
 	CurrentTurnPayloadId = Picked.PayloadId;
 	GlobalTurnCount++;
 
@@ -223,9 +196,6 @@ void UTurnManager::AdvanceToNextTurn()
 		   *CurrentActor->GetName(),
 		   GetActorTeam(CurrentActor));
 
-	// Belt reflects post-advance state. Rebuilt BEFORE the broadcast: the turn-order strip
-	// refreshes synchronously inside OnTurnStarted and reads PreviewTurnOrder — now a belt
-	// slice — so a post-broadcast rebuild would hand it last turn's belt, one slot stale.
 	RebuildBelt();
 
 	OnTurnStarted.Broadcast(CurrentActor, GlobalTurnCount);
@@ -239,18 +209,11 @@ bool UTurnManager::BuildTurnSpeedLayers(const AActor *Actor, int32 CachedSpeed, 
 		return false;
 	}
 	OutLayers = FWoRStatLayers::ForTurnSpeed(CachedSpeed);
-	// Effective speed = CachedSpeed x (1 + (ModifyTurnSpeed + TurnSpeedBuff - TurnSpeedDebuff)/100).
 	OutLayers.TransientFactor =
 		1.0f + SEM->GetNetStatModifier(const_cast<AActor *>(Actor), ESubStat::TurnSpeed) / CombatConstants::STAT_PERCENT_DIVISOR;
 
-	// Attached TurnSpeedStone — a PERMANENT, equipment-derived turn-speed multiplier
-	// from the combatant's OWN weapon and ring attachments (live-resolved). Multiplies
-	// EFFECTIVE speed alongside the buff/debuff Multiplier — deliberately NOT folded
-	// into CachedSpeed, which stays the pristine tie-break base. Inert (×1) unless a
-	// TurnSpeedStone is attached (GetAttachedStonePercent stat-match guard).
 	if (ULoadoutComponent *Loadout = TurnManagerComponentOf<ULoadoutComponent>(Actor))
 	{
-		// Weapon and ring (B-082) attachments.
 		OutLayers.StoneFactor = 1.0f + Loadout->GetAttachedStonePercent(ESubStat::TurnSpeed) / CombatConstants::STAT_PERCENT_DIVISOR;
 	}
 	return true;
@@ -261,7 +224,6 @@ int32 UTurnManager::EffectiveTurnSpeedOf(const AActor *Actor, int32 CachedSpeed)
 	FWoRStatLayers Layers;
 	if (!BuildTurnSpeedLayers(Actor, CachedSpeed, Layers))
 	{
-		// No actor or no base: at least 1. No skill effect manager: the base as it is.
 		return (!Actor || CachedSpeed <= 0) ? FMath::Max(1, CachedSpeed) : CachedSpeed;
 	}
 	return FMath::Max(1, FMath::RoundToInt(Layers.StatBase * Layers.TransientFactor * Layers.StoneFactor));
@@ -277,7 +239,7 @@ int32 UTurnManager::GetEffectiveTurnSpeed(const AActor *Actor) const
 	float OnGAS = 0.0f;
 	if (UWoRAttributeSyncComponent::ReadComposedOnGAS(Actor, UWoRAttributeSet_Stats::GetTurnSpeedAttribute(), OnGAS))
 	{
-		return FMath::RoundToInt(OnGAS); // B-042yc: GAS's value at UseGAS 1
+		return FMath::RoundToInt(OnGAS);
 	}
 	const FCombatantTurnDebt *Entry = FindCombatantEntry(Actor);
 	return EffectiveTurnSpeedOf(Actor, Entry ? Entry->CachedSpeed : ComputeCachedTurnSpeed(Actor));
@@ -311,8 +273,7 @@ void UTurnManager::RequestExtraTurn(AActor *Actor, bool bIsBonusTurn)
 
 void UTurnManager::DelayNextTurn(AActor *Actor, int32 Places)
 {
-	// OBSOLETE (B-170h2): no place delays in the fixed rotation (ActionPips.md §3.2); Wind's break takes an action
-	// instead (B-170d).
+	// OBSOLETE (B-170h2): no place delays in the fixed rotation (ActionPips.md §3.2); Wind's break takes an action instead (B-170d).
 	UE_LOG(LogWoRCombat, Verbose, TEXT("[TurnManager] DelayNextTurn(%s, %d) ignored: fixed rotation"), *GetNameSafe(Actor), Places);
 }
 
@@ -325,7 +286,7 @@ void UTurnManager::ScheduleBonusTurn(AActor *Actor, int32 DelayTurns, int32 Coun
 
 	FScheduledTurn Entry;
 	Entry.Actor = Actor;
-	Entry.TurnsRemaining = DelayTurns; // 0 = ready: fires on the very next scheduler step
+	Entry.TurnsRemaining = DelayTurns;
 	Entry.Count = FMath::Max(1, Count);
 	PendingTurns.Add(Entry);
 
@@ -335,7 +296,7 @@ void UTurnManager::ScheduleBonusTurn(AActor *Actor, int32 DelayTurns, int32 Coun
 
 bool UTurnManager::CountsTurnOf(const FScheduledTurn &Entry, const AActor *TurnTaker)
 {
-	// B-624c (Q-624c): a ritual's delay counts its caster's own turns; other pinned turns count every turn.
+	// Q-624c
 	return Entry.Type != ETurnType::Execution || Entry.Actor == TurnTaker;
 }
 
@@ -348,16 +309,15 @@ void UTurnManager::ScheduleExecutionTurn(AActor *Caster, int32 DelayTurns, int32
 
 	FScheduledTurn Entry;
 	Entry.Actor = Caster;
-	Entry.TurnsRemaining = DelayTurns; // 0 = ready: fires on the very next scheduler step
-	Entry.Count = 1;                   // an Execution Turn fires exactly once
+	Entry.TurnsRemaining = DelayTurns;
+	Entry.Count = 1;
 	Entry.Type = ETurnType::Execution;
-	Entry.PayloadId = PayloadId;       // W-B looks up the frozen ritual by this handle
-	Entry.SortKey = SpellSpeed;        // frozen spell speed -> fire-time adjacency selection
+	Entry.PayloadId = PayloadId;
+	Entry.SortKey = SpellSpeed;
 	PendingTurns.Add(Entry);
 
 	UE_LOG(LogWoRCombat, Verbose, TEXT("[TurnManager] Scheduled Execution Turn for %s after %d normal turn(s) (payload %d, spellspeed %.2f)"),
 		   *Caster->GetName(), DelayTurns, PayloadId, SpellSpeed);
-	// B-170c: with action pips, arming no longer ends the turn, so the strip shows the ritual now, as a bonus turn does.
 	RebuildBelt();
 	OnSpeedChanged.Broadcast(Caster);
 }
@@ -373,12 +333,11 @@ void UTurnManager::GrantBonusTurn(AActor *Actor, int32 Count)
 
 	FScheduledTurn Entry;
 	Entry.Actor = Actor;
-	Entry.TurnsRemaining = 0; // ready: the pinned-fire step takes it before the speed pick
+	Entry.TurnsRemaining = 0;
 	Entry.Count = FMath::Max(1, Count);
 	Entry.Type = ETurnType::Bonus;
 	Entry.bLandsNext = true;
 
-	// Immediately after the current turn: ahead of every other pinned turn, behind earlier land-next grants.
 	int32 InsertAt = 0;
 	while (InsertAt < PendingTurns.Num() && PendingTurns[InsertAt].bLandsNext)
 	{
@@ -387,7 +346,7 @@ void UTurnManager::GrantBonusTurn(AActor *Actor, int32 Count)
 	PendingTurns.Insert(Entry, InsertAt);
 
 	UE_LOG(LogWoRCombat, Verbose, TEXT("[TurnManager] %s gets %d bonus turn(s), landing next"), *Actor->GetName(), Entry.Count);
-	RebuildBelt(); // the strip shows it now, not next turn
+	RebuildBelt();
 	OnSpeedChanged.Broadcast(Actor);
 }
 
@@ -426,19 +385,8 @@ int32 UTurnManager::ComputeCachedTurnSpeed(const AActor *Actor) const
 	{
 		return TURN_SPEED_FALLBACK;
 	}
-	// Pattern P (cluster 5c, option B) — stat-capped, dedicated gear multiplies beyond. The stat
-	// uses the GEARED/BUFFED Spirit (GetEvolutionModifiedSpirit — crystal% × equipment% × transient
-	// pillar buffs), so SpiritBuff and pillar% feed TurnSpeed exactly like they feed every other
-	// Spirit substat (MaxEP, Resistance, Luck, StatusMultiplier). That whole stat term is capped at
-	// TURN_SPEED_CAP (15) inside CalculateTurnSpeedWithSpirit — i.e. the Spirit-pillar contribution
-	// rides INSIDE the 15 cap with the base stat. THEN the dedicated BonusTurnSpeed gear MULTIPLIES
-	// the capped value past 15 toward TURN_SPEED_GEAR_CEILING — that field alone is the "gear beyond".
 	float StatTurn = CharComp->CharacterData->CalculateTurnSpeedWithSpirit(CharComp->GetEvolutionModifiedSpirit());
 
-	// Dedicated BonusTurnSpeed gear — MULTIPLIES the capped stat past TURN_SPEED_CAP (option-(ii):
-	// gear points × the stat's per-point rate, read as a fraction), bounded below by the final
-	// Min to TURN_SPEED_GEAR_CEILING. ×1 (inert) with no gear, so byte-identical then. Hot-swap
-	// re-cache is driven by LoadoutComponent calling OnActorSpeedChanged on weapon/ring switch.
 	if (ULoadoutComponent *LoadoutComp = TurnManagerComponentOf<ULoadoutComponent>(Actor))
 	{
 		const FEquipmentStatBonus Bonus = LoadoutComp->GetActiveStatBonus(const_cast<AActor *>(Actor));
@@ -459,7 +407,7 @@ void UTurnManager::CacheActorStats(FCombatantTurnDebt &Combatant)
 	}
 	else
 	{
-		Combatant.CachedSpeed = TURN_SPEED_FALLBACK; // no character data (tests)
+		Combatant.CachedSpeed = TURN_SPEED_FALLBACK;
 	}
 }
 
@@ -470,7 +418,6 @@ void UTurnManager::OnActorSpeedChanged(AActor *Actor)
 		if (Combatant.Actor == Actor)
 		{
 			CacheActorStats(Combatant);
-			// Speed doesn't move turns in the fixed rotation; the broadcast still runs (the GAS attribute sync listens).
 			OnSpeedChanged.Broadcast(Actor);
 			return;
 		}
@@ -480,8 +427,7 @@ void UTurnManager::OnActorSpeedChanged(AActor *Actor)
 void UTurnManager::OnActorDied(AActor *Actor)
 {
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] %s died"), *GetNameSafe(Actor));
-	// B-341 (D-133, the turn belt): death purges the holder's turns: its skips and its bonus turns
-	// (a ritual's Execution turn keeps its own fire-time check, ET-16).
+	// D-133, ET-16
 	for (FCombatantTurnDebt &Combatant : Combatants)
 	{
 		if (Combatant.Actor == Actor)
@@ -489,7 +435,6 @@ void UTurnManager::OnActorDied(AActor *Actor)
 			Combatant.TurnsToSkip = 0;
 		}
 	}
-	// B-170b: its own seats this round go; its empty seats pass to the next living teammate.
 	Rotation.OnCombatantDied(Combatants, Combatants.IndexOfByPredicate([Actor](const FCombatantTurnDebt &Combatant)
 																	   { return Combatant.Actor == Actor; }));
 	const int32 Purged = PendingTurns.RemoveAll([Actor](const FScheduledTurn &Entry)
@@ -507,8 +452,7 @@ void UTurnManager::OnActorDied(AActor *Actor)
 void UTurnManager::OnActorResurrected(AActor *Actor)
 {
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] %s resurrected"), *GetNameSafe(Actor));
-	// B-341 (D-133, Q-341d): a revive re-enters the holder from the next round (the rotation seats it there), with no
-	// leftover skip.
+	// D-133, Q-341d
 	for (FCombatantTurnDebt &Combatant : Combatants)
 	{
 		if (Combatant.Actor == Actor)
@@ -529,9 +473,6 @@ AActor *UTurnManager::GetCurrentActor() const
 
 TArray<FPreviewTurnEntry> UTurnManager::PreviewTurnOrder(int32 NumTurns) const
 {
-	// Cluster 2a: a slice of the materialized belt — no forward sim. Callers ask <= 10 and
-	// the belt horizon is 16 (TURN_BELT_HORIZON), so the slice always covers them; asking
-	// beyond the belt returns what's available.
 	TArray<FPreviewTurnEntry> Out;
 	const int32 Count = FMath::Min(NumTurns, TurnBelt.Num());
 	for (int32 i = 0; i < Count; ++i)
@@ -547,24 +488,9 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 								   FPreviewTurnEntry &OutEntry,
 								   bool *bOutRoundAdded) const
 {
-	// THE scheduler step: the live path (AdvanceToNextTurn, real state) and the belt fill
-	// (RebuildBelt, scratch state) both run through here — the only place a turn is
-	// selected. Deliberately log-free: RebuildBelt replays it 16x per rebuild.
 
-	// Pinned-fire (Cluster 2b + Execution W-A) — BEFORE the rotation's seat. A ready entry
-	// (TurnsRemaining <= 0) preempts the next seat: the pinned turn lands at its guaranteed
-	// slot. Bonus entries keep FIFO by Pending order. Among ready EXECUTION
-	// entries, the highest SortKey (frozen spell speed) fires first — so directly-adjacent
-	// ritual Execution turns resolve fastest-first (ties -> FIFO). At most ONE entry fires per
-	// call. ALL TURNS COUNT (a turn is a turn): a fired pinned turn STILL burns one unit of delay
-	// on every OTHER pending entry (the just-fired entry is skipped, see below) — exactly like the
-	// Normal-pick path — so a still-ready entry separated by this fire counts down by it too.
-
-	// Drop dead/invalid grantees among READY entries first — no turn emitted for them. Matches
-	// the prior lazy drop: only ready entries are examined; a not-ready dead entry is left.
 	for (int32 p = 0; p < Pending.Num();)
 	{
-		// B-624c: a ritual counts only its caster's turns, so a dead caster's never gets ready; drop it at once.
 		if (Pending[p].TurnsRemaining <= 0 || Pending[p].Type == ETurnType::Execution)
 		{
 			bool bGranteeAlive = false;
@@ -582,12 +508,6 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 		++p;
 	}
 
-	// Pick the winning ready entry. Baseline = first ready (FIFO, today's behavior). If that
-	// winner is an Execution turn, the fastest ready Execution (highest SortKey) takes its
-	// place — speed races ONLY among Execution entries; Bonus/other types keep FIFO and get no
-	// special precedence vs Execution (a Bonus that is FIFO-first simply fires, acting as a
-	// belt spacer). All remaining ready entries here have a live grantee (pruned above).
-	// B-185: a side waiting out the other's opening round doesn't act at all, pinned turns included.
 	auto WaitsForOpening = [&State](const AActor *Actor)
 	{
 		const FCombatantTurnDebt *Debt = State.FindByPredicate([Actor](const FCombatantTurnDebt &C) { return C.Actor == Actor; });
@@ -610,7 +530,7 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 		{
 			if (Pending[p].TurnsRemaining <= 0 && !WaitsForOpening(Pending[p].Actor) &&
 				Pending[p].Type == ETurnType::Execution &&
-				Pending[p].SortKey > Pending[WinnerIdx].SortKey) // strict > -> ties keep FIFO
+				Pending[p].SortKey > Pending[WinnerIdx].SortKey)
 			{
 				WinnerIdx = p;
 			}
@@ -622,8 +542,6 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 		FScheduledTurn &Winner = Pending[WinnerIdx];
 		AActor *PinnedActor = Winner.Actor;
 
-		// B-341: a skip removes the holder's next turn, a bonus one included (not a ritual's
-		// Execution turn). The removed turn never happens: no delay burn; pick again.
 		if (Winner.Type == ETurnType::Bonus)
 		{
 			FCombatantTurnDebt *Holder = State.FindByPredicate([PinnedActor](const FCombatantTurnDebt &C) { return C.Actor == PinnedActor; });
@@ -640,9 +558,9 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 
 		OutEntry.Actor = PinnedActor;
 		OutEntry.Type = Winner.Type;
-		OutEntry.bIsBonusTurn = (Winner.Type == ETurnType::Bonus); // Emerald-only flag, back-compat
+		OutEntry.bIsBonusTurn = (Winner.Type == ETurnType::Bonus);
 		OutEntry.bIsForced = false;
-		OutEntry.PayloadId = Winner.PayloadId; // carried out for W-B's Execution-turn lookup
+		OutEntry.PayloadId = Winner.PayloadId;
 
 		const bool bWinnerRemoved = (--Winner.Count <= 0);
 		if (bWinnerRemoved)
@@ -650,8 +568,7 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 			Pending.RemoveAt(WinnerIdx);
 		}
 
-		// D-052 (Crown, A): an Emerald bonus turn is a real extra turn, so it isn't counted as taken. Other pinned
-		// turns (Execution) still count as taken. (Winner may be gone after RemoveAt; OutEntry.Type holds its type.)
+		// D-052
 		if (OutEntry.Type != ETurnType::Bonus)
 		{
 			for (FCombatantTurnDebt &Combatant : State)
@@ -664,16 +581,11 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 			}
 		}
 
-		// All turns count: this fired pinned turn burns one unit of delay on every OTHER pending
-		// entry — the same rule the Normal path applies below. Skip the just-fired winner when it
-		// survived (multi-count Bonus, Count>0); a removed entry (Execution always, exhausted
-		// Bonus) is already gone. Runs AFTER the fire-scan above, so an entry at TR=1 decrements to
-		// 0 THIS step and fires NEXT step (turn-4 timing) — never same-step (which would be turn-3).
 		for (int32 p = 0; p < Pending.Num(); ++p)
 		{
 			if (!bWinnerRemoved && p == WinnerIdx)
 			{
-				continue; // a surviving multi-count winner never decrements itself
+				continue;
 			}
 			if (CountsTurnOf(Pending[p], PinnedActor))
 			{
@@ -683,8 +595,7 @@ bool UTurnManager::AdvanceSimState(TArray<FCombatantTurnDebt> &State,
 		return true;
 	}
 
-	// B-170b (ActionPips.md §3.2, Q-170d): the fixed rotation's next seat. B-170h2: the speed pick, the 2:1 cap, the
-	// tie-break and the Wind yield are deleted. Pinned turns above don't take a rotation seat.
+	// Q-170d
 	const int32 PickedIndex = RotationState.PickNext(State, bOutRoundAdded);
 	if (PickedIndex == INDEX_NONE)
 	{
@@ -807,9 +718,6 @@ void UTurnManager::DebugPrintBelt()
 	UE_LOG(LogWoRCombat, Display, TEXT("======================"));
 }
 
-// FAutoConsoleCommandWithWorld — NOT UFUNCTION(Exec). A UGameInstanceSubsystem is not on the
-// engine's FExec dispatch chain, so an Exec here silently no-ops. Console commands resolve from
-// any class. "wor." prefix groups them. State is PIE-only, so the chain is null-checked.
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -831,7 +739,6 @@ namespace
 				}
 			}));
 
-	/** B-341: the turn-belt rule in PIE without an Emerald or an Extra Action skill. */
 	UTurnManager *TurnManagerInCombat(UWorld *World, const TCHAR *Command)
 	{
 		UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
@@ -872,4 +779,4 @@ namespace
 				}
 			}));
 }
-#endif // !UE_BUILD_SHIPPING
+#endif
