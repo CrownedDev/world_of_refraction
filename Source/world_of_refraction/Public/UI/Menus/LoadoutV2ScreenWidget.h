@@ -907,6 +907,9 @@ private:
 	TArray<TObjectPtr<UTextBlock>> LineSubNames;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USizeBox>> LineNameColumns;
+	/** B-641b (Crown): the box round a row's name and quiet line: as wide as the name, up to the room the row gives it. */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USizeBox>> LineNameSizers;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> LineDetails;
 	UPROPERTY(Transient)
