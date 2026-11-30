@@ -1,4 +1,3 @@
-// BattleHUDWidget.cpp
 
 #include "UI/Combat/Battle/BattleHUDWidget.h"
 
@@ -19,7 +18,7 @@
 #include "Combat/Defense/DefenseSystem.h"
 #include "Combat/Tier/CombatTier.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
-#include "Combat/Actions/ActionExecutor.h" // FInfusionCostPreview (B-592b)
+#include "Combat/Actions/ActionExecutor.h"
 #include "Combat/Mechanics/BrokenDarknessManager.h"
 #include "Combat/StatusBarStateComponent.h"
 #include "Combat/Actions/ActionPipsText.h"
@@ -60,42 +59,39 @@
 
 namespace BattleHUDStyle
 {
-	// TODO: style pass (placeholder until the CommonUI screens, D-024). Slate units, DPI-scaled.
-	using namespace BattleCardStyle; // B-503j: the card's look is shared with the hub HUD
+	// TODO: style pass (placeholder until the CommonUI screens, D-024).
+	using namespace BattleCardStyle;
 	constexpr float ScreenMargin = 24.0f;
 	constexpr float StatusPanelWidth = 640.0f;
 
 	const FLinearColor PanelColor(0.0f, 0.0f, 0.0f, 0.85f);
 
-	// B-436a layout (docs/Design/BattleHUDRefinePlan.md piece 1, D-254: refine_final/1_main_menu.png).
-	const FVector2D RightColumnAnchor(1.0f, 0.0f);  // top-right: the turn order (Intel under it, B-587)
-	const FVector2D PartyAnchor(0.0f, 1.0f);        // bottom-left: the featured card, the compact cards in a row to its right
-	const FVector2D StatusPanelAnchor(0.5f, 0.5f);  // centre
+	// D-254
+	const FVector2D RightColumnAnchor(1.0f, 0.0f);
+	const FVector2D PartyAnchor(0.0f, 1.0f);
+	const FVector2D StatusPanelAnchor(0.5f, 0.5f);
 	constexpr float CardGap = 8.0f;
-	constexpr float RightColumnGap = 16.0f; // between the turn order and Intel
-	// shortcut: the command menu sits a fixed height above the bottom margin, not the featured card's real height,
-	// upgrade to the card's measured height if its lines outgrow this. Today's full card with two identity lines is
-	// about 225 by its fonts and bars; the rest is room for one wrapped line. TODO: tune in PIE.
+	constexpr float RightColumnGap = 16.0f;
+	// shortcut: the command menu sits a fixed height above the bottom margin, not the featured card's real height, upgrade to the card's measured height if its lines outgrow this.
+	// TODO: tune in PIE.
 	// OBSOLETE (B-436g): the menu stacks on the card in the party column (MenuCardGap); used only by GetCommandMenuOffset.
 	constexpr float FeaturedCardReserve = 250.0f;
-	/** B-436g (D-260, B-574 item 22): the menu sits this far above the featured card, whatever the card's height. */
+	// D-260
 	constexpr float MenuCardGap = 10.0f;
-	const FVector2D MenuHintsAnchor(1.0f, 1.0f); // B-436g (D-258): the corner hints, bottom right
+	const FVector2D MenuHintsAnchor(1.0f, 1.0f);  // D-258
 
-	// B-391b: a damage number's text is centred on its point and sits above it.
 	const FVector2D DamageNumberAlignment(0.5f, 1.0f);
 
-	// B-436c (D-263): the enemy's card is the target marker, centred above the highlighted target's head.
+	// D-263
 	const FVector2D TargetMarkerAlignment(0.5f, 1.0f);
 	constexpr float TargetMarkerLift = 40.0f;		  // cm above the head. TODO: tune in PIE
-	constexpr float TargetMarkerStepSeconds = 0.033f; // follows the camera while shown (a blend, a turn-view change)
+	constexpr float TargetMarkerStepSeconds = 0.033f;
 }
 
 namespace BattleHUDBuild
 {
 	using BattleHUDCard::AddText;
 
-	/** B-590: one turn-order hexagon in its size box (PushTurnHexes sets the size). Returns the box. */
 	USizeBox *MakeTurnHex(UWidgetTree *Tree)
 	{
 		USizeBox *Box = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
@@ -104,8 +100,6 @@ namespace BattleHUDBuild
 		return Box;
 	}
 
-	/** B-590: Hexes into Strip's hexagons in order, and Strip shown or collapsed. A slot below KeptSlots with no turn
-	 *  known keeps its space (Hidden: the column, so Intel under it doesn't jump); the rest collapse. */
 	void PushTurnHexes(UPanelWidget *Strip, const TArray<FBattleTurnHex> &Hexes, int32 KeptSlots, bool bShown)
 	{
 		if (!Strip)
@@ -150,7 +144,6 @@ namespace BattleHUDBuild
 		return CanvasSlot;
 	}
 
-	/** Offset from an anchored corner inward by the screen margin. */
 	FVector2D Inset(const FVector2D &Anchor)
 	{
 		const float X = Anchor.X < 0.5f ? BattleHUDStyle::ScreenMargin : (Anchor.X > 0.5f ? -BattleHUDStyle::ScreenMargin : 0.0f);
@@ -167,10 +160,6 @@ namespace BattleHUDBuild
 	}
 }
 
-// ========================================
-// LIFECYCLE
-// ========================================
-
 void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AActor *> &Enemies)
 {
 	if (bBound)
@@ -178,9 +167,9 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 		UE_LOG(LogWoRUI, Warning, TEXT("[BattleHUD] Initialise called twice; ignoring"));
 		return;
 	}
-	ClearFlags(RF_Transactional); // TransBuffer rule, as the old panels
+	ClearFlags(RF_Transactional);
 	EnsureDamageNumberPool();
-	BoundBuildup = WoRFight::Get<UStatusBuildupManager>(this); // AddCard seeds each bar from it
+	BoundBuildup = WoRFight::Get<UStatusBuildupManager>(this);
 
 	for (AActor *Actor : Party)
 	{
@@ -190,11 +179,11 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 	{
 		AddCard(Actor, /*bParty=*/false);
 	}
-	// B-590 QA (Q-590): every fighter's face at the fight's start, in one go, not when it first reaches the strip.
+	// Q-590
 	for (const FBattleHUDCard &Card : Cards)
 	{
 		FindFace(Card.Actor.Get());
-		if (AActor *Fighter = Card.Actor.Get()) // B-582c (D-270): the pointer marks and picks on the field
+		if (AActor *Fighter = Card.Actor.Get())  // D-270
 		{
 			Fighter->OnBeginCursorOver.AddUniqueDynamic(this, &UBattleHUDWidget::HandleFighterCursorOver);
 			Fighter->OnClicked.AddUniqueDynamic(this, &UBattleHUDWidget::HandleFighterClicked);
@@ -209,15 +198,11 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 		Effects->OnEffectStacksChanged.AddDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
 		Effects->OnEffectDurationChanged.AddDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
 	}
-	// B-391c: the status bars, as the old panel (filtered per card in the handler). On a guest the replicated bars
-	// drive them instead (AddCard); this manager's events don't fire there.
 	if (UStatusBuildupManager *Buildup = BoundBuildup.Get())
 	{
 		Buildup->OnStatusBuildupChanged.AddDynamic(this, &UBattleHUDWidget::HandleBuildupChanged);
 	}
 
-	// Turn changes: the replicated turn state when there is one (B-228, clients), else the server's TurnManager, as
-	// the old strip. The turn number is seeded from the same source; the handlers keep it after.
 	if (UTurnStateComponent *TurnState = UTurnStateComponent::Find(this))
 	{
 		BoundTurnState = TurnState;
@@ -230,7 +215,6 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 	}
 	CurrentTurnNumber = BattleHUDView::ReadTurnNumber(this);
 
-	// B-587 QA: Intel closes by itself when the fight moves on without the player (a guard prompt, the fight's end).
 	if (UDefenseSystem *Defense = WoRFight::Get<UDefenseSystem>(this))
 	{
 		BoundDefense = Defense;
@@ -241,15 +225,15 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 	{
 		BoundOrchestrator = *It;
 		It->OnCombatStateChanged.AddDynamic(this, &UBattleHUDWidget::HandleCombatStateChanged);
-		break; // one fight at a time, as FindBattleHUD
+		break;
 	}
-	// B-436c (D-263): the enemy's card shows over the target the picker highlights, and nowhere else.
+	// D-263
 	if (UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(this))
 	{
 		BoundMenu = Menu;
 		Menu->OnTargetHighlighted.AddDynamic(this, &UBattleHUDWidget::HandleTargetHighlighted);
 		Menu->OnCommandMenuClosed.AddDynamic(this, &UBattleHUDWidget::HandleCommandMenuClosed);
-		Menu->OnCommandMenuReady.AddDynamic(this, &UBattleHUDWidget::HandleCommandMenuReady); // B-592b
+		Menu->OnCommandMenuReady.AddDynamic(this, &UBattleHUDWidget::HandleCommandMenuReady);
 		MarkedTarget = Menu->GetHighlightedTarget();
 	}
 	else
@@ -277,24 +261,22 @@ void UBattleHUDWidget::AddCard(AActor *Actor, bool bParty)
 	Card.Name = BattleHUDView::GetCombatantName(Actor);
 	if (!bParty)
 	{
-		Card.TierLine = WoRCombatTier::GetCombatTierText(WoRCombatTier::GetCombatTier(Actor)); // B-436c: the marker's tier
+		Card.TierLine = WoRCombatTier::GetCombatTierText(WoRCombatTier::GetCombatTier(Actor));
 	}
 
 	UCharacterDataComponent *CharData = Actor->FindComponentByClass<UCharacterDataComponent>();
 	Card.CharData = CharData;
-	// D-254: no Spirit of ... / Body of ... on a fight's card (Card.DetailLine stays empty); InspectCard shows them.
+	// D-254
 	if (CharData)
 	{
 		CharData->OnHPChanged.AddDynamic(this, &UBattleHUDWidget::HandlePoolChanged);
 		CharData->OnEPChanged.AddDynamic(this, &UBattleHUDWidget::HandlePoolChanged);
 		CharData->OnDied.AddDynamic(this, &UBattleHUDWidget::HandleLifeChanged);
 		CharData->OnResurrected.AddDynamic(this, &UBattleHUDWidget::HandleLifeChanged);
-		// A Resonator with nothing to spend EP on has no EP line, as the old panel (init-only there too). B-391b: a Broken
-		// Darkness character always shows its absorption pool.
 		Card.bShowEP = bParty && (CharData->HasUsableEPTarget() || CharData->IsBrokenDarkness());
 		if (bParty)
 		{
-			CharData->OnActionsChanged.AddDynamic(this, &UBattleHUDWidget::HandlePoolChanged); // B-170e; same (int32, int32) shape
+			CharData->OnActionsChanged.AddDynamic(this, &UBattleHUDWidget::HandlePoolChanged);
 		}
 	}
 	else
@@ -302,21 +284,17 @@ void UBattleHUDWidget::AddCard(AActor *Actor, bool bParty)
 		UE_LOG(LogWoRUI, Warning, TEXT("[BattleHUD] %s has no CharacterDataComponent: its card shows a name only"), *Actor->GetName());
 		Card.bShowEP = false;
 	}
-	// B-318: on a guest the statuses follow the server's snapshot (the effect manager's events don't fire there).
 	if (UWoREffectMirrorComponent *Mirror = Actor->FindComponentByClass<UWoREffectMirrorComponent>())
 	{
 		BoundMirrors.Add(Mirror);
 		Mirror->OnHeldSnapshotChanged.AddDynamic(this, &UBattleHUDWidget::HandleHeldSnapshotChanged);
 	}
-	// B-391b: the server's hits and heals on this character, on every machine.
 	if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Actor))
 	{
 		BoundPresentations.Add(Presentation);
 		Presentation->OnHitDetailShown.AddDynamic(this, &UBattleHUDWidget::HandleHitShown);
 	}
 
-	// B-391c: the status bar. The server's manager is the source; a guest reads the replicated bar (B-230), as the
-	// old panel. Seeded now: the manager reports only on change.
 	const UWorld *World = GetWorld();
 	const bool bGuest = World && World->GetNetMode() == NM_Client;
 	UStatusBarStateComponent *BarState = Actor->FindComponentByClass<UStatusBarStateComponent>();
@@ -341,7 +319,6 @@ void UBattleHUDWidget::AddCard(AActor *Actor, bool bParty)
 		BarState->OnBarChanged.AddDynamic(this, &UBattleHUDWidget::HandleBuildupChanged);
 	}
 
-	// B-391c: a party card names its gear and follows loadout and weapon changes, as the old panel.
 	if (ULoadoutComponent *Loadout = bParty ? Actor->FindComponentByClass<ULoadoutComponent>() : nullptr)
 	{
 		Card.Loadout = Loadout;
@@ -356,8 +333,8 @@ void UBattleHUDWidget::Teardown()
 	{
 		return;
 	}
-	IntelCameraSubject.Reset(); // B-587: the next fight's director starts with no subject
-	FaceCaptures.Reset(); // B-590: the faces are this fight's
+	IntelCameraSubject.Reset();
+	FaceCaptures.Reset();
 	FaceTargets.Reset();
 	for (const FBattleHUDCard &Card : Cards)
 	{
@@ -370,7 +347,7 @@ void UBattleHUDWidget::Teardown()
 		{
 			CharData->OnHPChanged.RemoveDynamic(this, &UBattleHUDWidget::HandlePoolChanged);
 			CharData->OnEPChanged.RemoveDynamic(this, &UBattleHUDWidget::HandlePoolChanged);
-			CharData->OnActionsChanged.RemoveDynamic(this, &UBattleHUDWidget::HandlePoolChanged); // B-170e; a no-op when unbound
+			CharData->OnActionsChanged.RemoveDynamic(this, &UBattleHUDWidget::HandlePoolChanged);
 			CharData->OnDied.RemoveDynamic(this, &UBattleHUDWidget::HandleLifeChanged);
 			CharData->OnResurrected.RemoveDynamic(this, &UBattleHUDWidget::HandleLifeChanged);
 		}
@@ -457,7 +434,7 @@ void UBattleHUDWidget::Teardown()
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(TargetMarkerTimer);
-		World->GetTimerManager().ClearTimer(LowHPPulseTimer); // B-436b
+		World->GetTimerManager().ClearTimer(LowHPPulseTimer);
 	}
 	bBound = false;
 }
@@ -470,7 +447,7 @@ void UBattleHUDWidget::HandleTargetHighlighted(AActor *Actor, AActor *Target, in
 void UBattleHUDWidget::HandleCommandMenuClosed()
 {
 	SetMarkedTarget(nullptr);
-	RefreshHPGhost(); // the menu is closed now (a commit closes it too): the ghost clears
+	RefreshHPGhost();
 }
 
 void UBattleHUDWidget::HandleCommandMenuReady(const TArray<FPieMenuButtonData> &Buttons)
@@ -511,12 +488,11 @@ int32 UBattleHUDWidget::GetMarkedCardIndex() const
 void UBattleHUDWidget::SetMarkedTarget(AActor *Target)
 {
 	MarkedTarget = Target;
-	const int32 Marked = GetMarkedCardIndex(); // an ally the picker highlights has no marker: its own card shows its HP
+	const int32 Marked = GetMarkedCardIndex();
 	for (int32 Index = 0; Index < Cards.Num(); ++Index)
 	{
 		if (!Cards[Index].bParty && Cards[Index].Frame)
 		{
-			// The marked one waits Hidden for PlaceTargetMarker, so it never shows at the slot's corner first.
 			Cards[Index].Frame->SetVisibility(Index == Marked ? ESlateVisibility::Hidden : ESlateVisibility::Collapsed);
 		}
 	}
@@ -526,10 +502,10 @@ void UBattleHUDWidget::SetMarkedTarget(AActor *Target)
 		return;
 	}
 	const UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(this);
-	if (Marked == INDEX_NONE && !(Menu && Menu->IsSingleTargetPickerOpen())) // an ally pick keeps the timer for hover
+	if (Marked == INDEX_NONE && !(Menu && Menu->IsSingleTargetPickerOpen()))
 	{
 		World->GetTimerManager().ClearTimer(TargetMarkerTimer);
-		LastHoverPointer.Reset(); // the next pick starts from where the pointer rests, not from a move made between
+		LastHoverPointer.Reset();
 		return;
 	}
 	PlaceTargetMarker();
@@ -548,11 +524,11 @@ void UBattleHUDWidget::PlaceTargetMarker()
 	APlayerController *PC = GetOwningPlayer();
 	if (!Frame || bIntelOpen)
 	{
-		return; // unbuilt, or the marker layer is hidden under Intel
+		return;
 	}
 	if (!PC)
 	{
-		Frame->SetVisibility(ESlateVisibility::Visible); // headless: shown, nowhere to place it
+		Frame->SetVisibility(ESlateVisibility::Visible);
 		return;
 	}
 	FVector Feet;
@@ -562,7 +538,7 @@ void UBattleHUDWidget::PlaceTargetMarker()
 	const FVector Head = Feet + FVector::UpVector * (Height + BattleHUDStyle::TargetMarkerLift);
 	if (!UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, Head, Point, /*bPlayerViewportRelative=*/false))
 	{
-		Frame->SetVisibility(ESlateVisibility::Hidden); // behind the camera: back when it comes into view
+		Frame->SetVisibility(ESlateVisibility::Hidden);
 		return;
 	}
 	if (UCanvasPanelSlot *MarkerSlot = Cast<UCanvasPanelSlot>(Frame->Slot))
@@ -579,7 +555,7 @@ void UBattleHUDWidget::CloseIntelForFight(const TCHAR *Why)
 		return;
 	}
 	UE_LOG(LogWoRUI, Log, TEXT("[BattleHUD] Intel closes: %s"), Why);
-	CloseIntel(); // the camera and the hidden pieces come back with it
+	CloseIntel();
 }
 
 void UBattleHUDWidget::HandleDefenseCue(AActor *Defender, float TimeUntilWindow)
@@ -606,9 +582,9 @@ void UBattleHUDWidget::HandleCombatStateChanged(ECombatState NewState)
 void UBattleHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
-	SetVisibility(ESlateVisibility::SelfHitTestInvisible); // clicks pass through except on the Statuses button
+	SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 	PushToWidgets();
-	SetMarkedTarget(MarkedTarget.Get()); // B-436c: a target highlighted before the cards were built
+	SetMarkedTarget(MarkedTarget.Get());
 }
 
 void UBattleHUDWidget::NativeDestruct()
@@ -616,10 +592,6 @@ void UBattleHUDWidget::NativeDestruct()
 	Teardown();
 	Super::NativeDestruct();
 }
-
-// ========================================
-// LAYOUT (built once)
-// ========================================
 
 TSharedRef<SWidget> UBattleHUDWidget::RebuildWidget()
 {
@@ -629,22 +601,19 @@ TSharedRef<SWidget> UBattleHUDWidget::RebuildWidget()
 		Canvas->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		WidgetTree->RootWidget = Canvas;
 
-		// B-436c (D-263): the enemy cards are target markers over the world, one shown at a time; first, so the rest
-		// draws over them. Stretched over the root, so a projected point is its position here too.
+		// D-263
 		UCanvasPanel *Markers = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TargetMarkers"));
 		Markers->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		EnemyColumn = Markers; // hidden under Intel (B-587)
+		EnemyColumn = Markers;
 		if (UCanvasPanelSlot *MarkersSlot = Canvas->AddChildToCanvas(Markers))
 		{
 			MarkersSlot->SetAnchors(FAnchors(0.0f, 0.0f, 1.0f, 1.0f));
 			MarkersSlot->SetOffsets(FMargin(0.0f));
 		}
 
-		// B-436a: the right-hand column, top: the turn order (B-436c: the enemy cards left it; B-587: Intel under it).
 		UVerticalBox *RightColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RightColumn"));
 		RightColumn->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
-		// B-590 (D-264): the turn order as hexagons, no title, panel or names: a row (the current turn on the left) and a
-		// column (the current turn on top), both built once; PushToWidgets shows the one the setting picks.
+		// D-264
 		UHorizontalBox *RowStrip = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("TurnOrderRow"));
 		UVerticalBox *ColumnStrip = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TurnOrderColumn"));
 		for (int32 Index = 0; Index < BattleHUDView::MAX_TURNS_SHOWN; ++Index)
@@ -673,14 +642,11 @@ TSharedRef<SWidget> UBattleHUDWidget::RebuildWidget()
 		TurnColumn = ColumnStrip;
 		BattleHUDBuild::Place(Canvas, RightColumn, BattleHUDStyle::RightColumnAnchor, BattleHUDBuild::Inset(BattleHUDStyle::RightColumnAnchor));
 
-		// B-436g (D-260): one bottom-left column, the command menu just above the party cards, so the menu follows the
-		// featured card's real height with no measuring. The party cards share one overlay, bottom-aligned
-		// (LayoutPartyCards sets each one's left padding).
+		// D-260
 		UVerticalBox *PartyColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PartyColumn"));
 		PartyColumn->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		if (CommandMenu)
 		{
-			// B-587: in a holder the HUD hides under Intel; the menu keeps its own visibility.
 			UOverlay *Holder = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CommandMenuHolder"));
 			Holder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 			Holder->AddChild(CommandMenu);
@@ -700,7 +666,6 @@ TSharedRef<SWidget> UBattleHUDWidget::RebuildWidget()
 		BattleHUDBuild::Place(Canvas, PartyColumn, BattleHUDStyle::PartyAnchor, BattleHUDBuild::Inset(BattleHUDStyle::PartyAnchor));
 		if (UWidget *Hints = CommandMenu ? CommandMenu->GetHintsWidget() : nullptr)
 		{
-			// B-587 QA: in a holder the HUD can hide under Intel; the hints widget keeps its own visibility.
 			UOverlay *Holder = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CornerHints"));
 			Holder->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 			Holder->AddChild(Hints);
@@ -708,12 +673,10 @@ TSharedRef<SWidget> UBattleHUDWidget::RebuildWidget()
 			CornerHints = Holder;
 		}
 
-		// One card per combatant, made here once. A party card sits in the overlay (B-391c: it takes a hover, its
-		// tooltip), so LayoutPartyCards can move it to the corner or along the row without re-parenting anything.
 		for (FBattleHUDCard &Card : Cards)
 		{
 			UBorder *Frame = BattleHUDCard::Build(WidgetTree, Card, EBattleCardLevel::Battle);
-			Frame->SetVisibility(ESlateVisibility::Visible); // B-586 (D-261): every card takes a click (Intel)
+			Frame->SetVisibility(ESlateVisibility::Visible);  // D-261
 			Frame->OnMouseButtonDownEvent.BindUFunction(this, GET_FUNCTION_NAME_CHECKED(UBattleHUDWidget, HandleCardMouseDown));
 			if (Card.bParty)
 			{
@@ -725,14 +688,13 @@ TSharedRef<SWidget> UBattleHUDWidget::RebuildWidget()
 			}
 			else if (UCanvasPanelSlot *MarkerSlot = Markers->AddChildToCanvas(Frame))
 			{
-				MarkerSlot->SetAnchors(FAnchors(0.0f, 0.0f)); // positioned in viewport space (PlaceTargetMarker)
+				MarkerSlot->SetAnchors(FAnchors(0.0f, 0.0f));
 				MarkerSlot->SetAlignment(BattleHUDStyle::TargetMarkerAlignment);
 				MarkerSlot->SetAutoSize(true);
-				Frame->SetVisibility(ESlateVisibility::Collapsed); // B-436c: shown only on the highlighted target
+				Frame->SetVisibility(ESlateVisibility::Collapsed);
 			}
 		}
 
-		// B-591 (D-265): no Status button; Intel opens from a party card and V / R3.
 		// OBSOLETE (D-265): the all-status panel has no way to open in play now; kept until the B-591 PIE pass.
 		StatusPanel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("StatusPanel"));
 		StatusPanel->SetBrushColor(BattleHUDStyle::PanelColor);
@@ -745,24 +707,19 @@ TSharedRef<SWidget> UBattleHUDWidget::RebuildWidget()
 		StatusPanelBody = BattleHUDBuild::AddText(WidgetTree, PanelRows, BattleHUDStyle::LineFontSize);
 		BattleHUDBuild::Place(Canvas, StatusPanel, BattleHUDStyle::StatusPanelAnchor, FVector2D::ZeroVector);
 
-		// B-586 (D-261): the Intel panel; the status panel and it never show together. B-587 (Crown, Expedition 33): on
-		// the right under the turn order, in the enemy cards' place (they hide while it is open), so nothing is covered.
+		// D-261
 		IntelPanel = WidgetTree->ConstructWidget<UBattleIntelWidget>(UBattleIntelWidget::StaticClass(), TEXT("Intel"));
-		IntelPanel->SetVisibility(ESlateVisibility::Collapsed); // closed until the first push says otherwise
+		IntelPanel->SetVisibility(ESlateVisibility::Collapsed);
 		IntelPanel->OnStepClicked.BindUObject(this, &UBattleHUDWidget::HandleIntelStepClicked);
 		if (UVerticalBoxSlot *IntelSlot = RightColumn->AddChildToVerticalBox(IntelPanel))
 		{
 			IntelSlot->SetHorizontalAlignment(HAlign_Right);
 		}
 
-		BuildDamageNumberWidgets(Canvas); // last, so the numbers draw over the cards
+		BuildDamageNumberWidgets(Canvas);
 	}
 	return Super::RebuildWidget();
 }
-
-// ========================================
-// STATE (plain data; runs unbuilt)
-// ========================================
 
 void UBattleHUDWidget::RefreshPools()
 {
@@ -775,29 +732,28 @@ void UBattleHUDWidget::RefreshPools()
 		}
 		Card.bAlive = CharData->bIsAlive;
 		Card.HPFraction = BattleHUDView::PoolFraction(CharData->CurrentHP, CharData->MaxHP);
-		Card.bLowHP = Card.bParty && BattleHUDView::IsLowHP(Card.bAlive, Card.HPFraction); // B-436b
+		Card.bLowHP = Card.bParty && BattleHUDView::IsLowHP(Card.bAlive, Card.HPFraction);
 		Card.HPLine = BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), CharData->CurrentHP, CharData->MaxHP);
-		// B-391b: a Broken Darkness character's EP is its absorption pool, which can overload past max (the old "Abs").
 		Card.bBrokenDarkness = CharData->IsBrokenDarkness();
-		Card.EPFraction = BattleHUDView::PoolFraction(CharData->CurrentEP, CharData->MaxEP); // B-503m
+		Card.EPFraction = BattleHUDView::PoolFraction(CharData->CurrentEP, CharData->MaxEP);
 		Card.EPLine = Card.bBrokenDarkness ? BattleHUDView::FormatAbsorbLine(CharData->CurrentEP, CharData->MaxEP)
 										   : BattleHUDView::FormatPool(BattleHUDView::GetEPLabel(), CharData->CurrentEP, CharData->MaxEP);
 		Card.EPColour = Card.bBrokenDarkness ? BattleHUDView::GetOverloadColour(CharData->CurrentEP, CharData->MaxEP)
 											 : BattleHUDStyle::TextColor;
-		if (Card.bParty) // B-170e
+		if (Card.bParty)
 		{
-			// D-254 / D-259: "Act: ●●○"; the number, Max and the action-point progress are in inspect (BuildInspectText).
+			// D-254, D-259
 			Card.ActionsLine = ActionPipsText::MakeCardActionsLine(CharData->CurrentActions, CharData->GetMaxActions(),
-																   CharData->SkillsUsedThisTurn); // Q-170j
+																   CharData->SkillsUsedThisTurn);  // Q-170j
 		}
 	}
 	if (Cards.IsValidIndex(InspectedCard))
 	{
-		StatusPanelText = BuildInspectText(Cards[InspectedCard]); // its actions line follows the bank
+		StatusPanelText = BuildInspectText(Cards[InspectedCard]);
 	}
 	if (CommandMenu)
 	{
-		CommandMenu->RefreshActionsLine(); // B-436g (D-260): the pips are on the menu's tab, live from the same events
+		CommandMenu->RefreshActionsLine();  // D-260
 	}
 	PushToWidgets();
 	UpdateLowHPPulse();
@@ -811,11 +767,10 @@ void UBattleHUDWidget::UpdateLowHPPulse()
 		return;
 	}
 	FTimerManager &Timers = World->GetTimerManager();
-	// B-592b: the HP-cost ghost pulses on the same beat.
 	const bool bAnyLow = Cards.ContainsByPredicate([](const FBattleHUDCard &Card) { return Card.bLowHP || Card.HPGhostFraction > 0.0f; });
 	if (!bAnyLow)
 	{
-		Timers.ClearTimer(LowHPPulseTimer); // Push already put every bar back to full opacity
+		Timers.ClearTimer(LowHPPulseTimer);
 		return;
 	}
 	if (!Timers.IsTimerActive(LowHPPulseTimer))
@@ -842,7 +797,7 @@ TArray<FActiveSkillEffect> UBattleHUDWidget::GetStatusesOf(AActor *Actor) const
 	}
 	if (const USkillEffectManager *Effects = BoundEffects.Get())
 	{
-		return Effects->GetHeldEffects(Actor); // the mirror on a guest (B-318), GAS at UseGAS 1 (B-042ye)
+		return Effects->GetHeldEffects(Actor);
 	}
 	const UWoREffectMirrorComponent *Mirror = Actor->FindComponentByClass<UWoREffectMirrorComponent>();
 	return Mirror ? Mirror->GetHeldSnapshot() : TArray<FActiveSkillEffect>();
@@ -878,7 +833,7 @@ FText UBattleHUDWidget::BuildInspectText(const FBattleHUDCard &Card) const
 	const UCharacterDataComponent *CharData = Card.CharData.Get();
 	if (CharData)
 	{
-		// D-254: Spirit of ... / Body of ... left the card for here (empty for anyone but a player character).
+		// D-254
 		const FText Identity = WoRPlayerBuild::GetDetailLine(CharData->CharacterData, CharData->PartyMemberId, GetWorld());
 		if (!Identity.IsEmpty())
 		{
@@ -901,12 +856,10 @@ FText UBattleHUDWidget::BuildInspectText(const FBattleHUDCard &Card) const
 
 void UBattleHUDWidget::InspectCard(int32 CardIndex)
 {
-	OpenIntel(CardIndex); // D-261: was the party-only inspect in the status panel (D-254)
+	OpenIntel(CardIndex);  // D-261, D-254
 }
 
-// ========================================
-// INTEL (B-586, D-261)
-// ========================================
+// D-261
 
 TArray<int32> UBattleHUDWidget::GetIntelCardOrder() const
 {
@@ -933,7 +886,7 @@ void UBattleHUDWidget::OpenIntel(int32 CardIndex)
 	}
 	if (bIntelOpen && IntelTab == Tab)
 	{
-		CloseIntel(); // the same card again closes it
+		CloseIntel();
 		return;
 	}
 	if (bStatusPanelOpen)
@@ -988,7 +941,7 @@ void UBattleHUDWidget::CycleIntel()
 {
 	if (!bIntelOpen)
 	{
-		ToggleIntel(); // the featured party card
+		ToggleIntel();
 		return;
 	}
 	const TArray<int32> Order = GetIntelCardOrder();
@@ -1038,7 +991,6 @@ void UBattleHUDWidget::RefreshIntelPages()
 			IntelPages.Add(BattleIntelView::BuildPage(Card, GetStatusesOf(Card.Actor.Get()), Run));
 			continue;
 		}
-		// Review: pushes come on every HP or build-up change, so a tab not shown carries only what its tab needs.
 		FBattleIntelPage &Page = IntelPages.AddDefaulted_GetRef();
 		Page.Actor = Card.Actor;
 		Page.bEnemy = !Card.bParty;
@@ -1054,7 +1006,6 @@ FEventReply UBattleHUDWidget::HandleCardMouseDown(FGeometry MyGeometry, const FP
 	{
 		return FEventReply(false);
 	}
-	// One handler for every card: the card under the pointer is the one clicked.
 	const int32 Clicked = Cards.IndexOfByPredicate([&MouseEvent](const FBattleHUDCard &Card)
 	{
 		return Card.Frame && Card.Frame->GetCachedGeometry().IsUnderLocation(MouseEvent.GetScreenSpacePosition());
@@ -1063,8 +1014,7 @@ FEventReply UBattleHUDWidget::HandleCardMouseDown(FGeometry MyGeometry, const FP
 	{
 		return FEventReply(false);
 	}
-	// B-582c (D-270): in a target picker a card the picker offers (the marked enemy's, an ally's in an ally pick) picks
-	// that fighter; elsewhere a click inspects.
+	// D-270
 	if (PickFighter(Cards[Clicked].Actor.Get()))
 	{
 		return FEventReply(true);
@@ -1105,11 +1055,11 @@ void UBattleHUDWidget::HoverFighterUnderPointer()
 	const FVector2D Pointer(X, Y);
 	if (bIntelOpen)
 	{
-		LastHoverPointer = Pointer; // a move made over Intel doesn't mark a fighter once it closes
+		LastHoverPointer = Pointer;
 		return;
 	}
 	const bool bMoved = LastHoverPointer.IsSet() && !LastHoverPointer.GetValue().Equals(Pointer);
-	LastHoverPointer = Pointer; // before HighlightTarget, which re-enters through SetMarkedTarget
+	LastHoverPointer = Pointer;
 	AActor *Fighter = bMoved ? GetOfferedFighterAt(Pointer) : nullptr;
 	if (Fighter && Fighter != Menu->GetHighlightedTarget())
 	{
@@ -1135,7 +1085,7 @@ bool UBattleHUDWidget::GetFighterScreenBox(const AActor *Fighter, FBox2D &OutBox
 		FVector2D Screen;
 		if (!PC->ProjectWorldLocationToScreen(Point, Screen, /*bPlayerViewportRelative=*/false))
 		{
-			return false; // partly behind the camera
+			return false;
 		}
 		OutBox += Screen;
 	}
@@ -1206,7 +1156,7 @@ void UBattleHUDWidget::HandleFighterCursorOver(AActor *Fighter)
 	UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(this);
 	if (Menu && !bIntelOpen)
 	{
-		Menu->HighlightTarget(Fighter); // ignored unless the open single-target picker offers it
+		Menu->HighlightTarget(Fighter);
 	}
 }
 
@@ -1220,12 +1170,11 @@ void UBattleHUDWidget::HandleFighterClicked(AActor *Fighter, FKey ButtonPressed)
 
 void UBattleHUDWidget::RefreshTurnStrip()
 {
-	// B-590: the settings are read on every refresh, so a change in the menu shows on the next turn.
 	const UWorld *World = GetWorld();
 	const USaveSubsystem *Save = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
 	TurnsShown = Save ? Save->GetTurnsShown() : BattleHUDView::DEFAULT_TURNS_SHOWN;
 	bTurnOrderColumn = Save && Save->IsTurnOrderColumn();
-	const TArray<FBattleTurnSlot> Strip = BattleHUDView::ReadTurnStrip(this, CurrentTurnNumber, TurnsShown - 1); // the current turn counts
+	const TArray<FBattleTurnSlot> Strip = BattleHUDView::ReadTurnStrip(this, CurrentTurnNumber, TurnsShown - 1);
 	const AActor *Acting = Strip.IsEmpty() ? nullptr : Strip[0].Actor.Get();
 	for (int32 Index = 0; Index < Cards.Num(); ++Index)
 	{
@@ -1233,13 +1182,13 @@ void UBattleHUDWidget::RefreshTurnStrip()
 		Card.bActing = Acting && Card.Actor.Get() == Acting;
 		if (Card.bActing && Card.bParty)
 		{
-			LastActingPartyCard = Index; // B-436a: stays featured through the enemies' turns
+			LastActingPartyCard = Index;
 			FLinearColor Fill;
 			UBattleCommandMenuWidget::GetSelectorColoursFor(Card.Actor.Get(), Fill, Card.ActingOutline);
 		}
 		if (Card.bParty && Card.Actor.IsValid())
 		{
-			Card.Name = BattleHUDView::GetCombatantName(Card.Actor.Get()); // D-229: a claim or tag can arrive after the card was built
+			Card.Name = BattleHUDView::GetCombatantName(Card.Actor.Get());  // D-229
 		}
 	}
 
@@ -1251,13 +1200,13 @@ void UBattleHUDWidget::RefreshTurnStrip()
 			return Card && Card->bParty;
 		},
 		[this](const AActor *Actor) { return FindFace(Actor); });
-	TurnLines.Reset(); // the strip as text: wor.UI.Print and the specs
+	TurnLines.Reset();
 	for (const FBattleTurnSlot &TurnSlot : Strip)
 	{
 		const AActor *Actor = TurnSlot.Actor.Get();
 		if (!Actor)
 		{
-			continue; // an empty slot shows nothing
+			continue;
 		}
 		const FBattleHUDCard *Card = Cards.FindByPredicate([Actor](const FBattleHUDCard &Candidate) { return Candidate.Actor.Get() == Actor; });
 		const FText Name = Card ? Card->Name : BattleHUDView::GetCombatantName(Actor);
@@ -1278,8 +1227,7 @@ UTexture *UBattleHUDWidget::FindFace(const AActor *Actor)
 	{
 		return *Known;
 	}
-	// Q-590 QA 3: from where Intel's camera would stand for this fighter, else from the other side's middle (the front
-	// of a fighter in its line); every other fighter is left out of the picture.
+	// Q-590
 	const FBattleHUDCard *Own = Cards.FindByPredicate([Actor](const FBattleHUDCard &Card) { return Card.Actor.Get() == Actor; });
 	TArray<AActor *> Others;
 	FVector OtherSide = FVector::ZeroVector;
@@ -1346,7 +1294,6 @@ void UBattleHUDWidget::LayoutPartyCards()
 	const int32 Featured = GetFeaturedCardIndex();
 	const float FullCardOuterWidth = BattleHUDStyle::CardWidth + 2.0f * BattleHUDStyle::CardPadding;
 	const float CompactCardOuterWidth = BattleHUDStyle::CompactCardWidth + 2.0f * BattleHUDStyle::CardPadding;
-	// B-436g: left offsets inside the party overlay, which sits at the bottom-left margin.
 	float CompactX = FullCardOuterWidth + BattleHUDStyle::CardGap;
 	for (int32 Index = 0; Index < Cards.Num(); ++Index)
 	{
@@ -1388,10 +1335,9 @@ void UBattleHUDWidget::SetCardBuildup(FBattleHUDCard &Card, float Current, float
 	Card.CracksShown = BattleHUDView::CountCracksShown(Card.BuildupFraction);
 	Card.BuildupColour = BattleHUDView::GetBuildupColour(PendingElement, Source && UBrokenDarknessManager::IsInBDForm(Source));
 	Card.BuildupLine = BattleHUDView::FormatBuildupLine(Current, Max);
-	// B-453f (D-190): the bar's colour says the pending element; with element letters on, the line says it too.
-	const UWorld *World = Card.Actor.IsValid() ? Card.Actor->GetWorld() : nullptr; // static: the card's actor gives the world
+	// D-190
+	const UWorld *World = Card.Actor.IsValid() ? Card.Actor->GetWorld() : nullptr;
 	const USaveSubsystem *Save = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
-	// Not in Broken Darkness form: its bar is the hybrid colour, which one element's letters would misname.
 	const bool bHybridBar = Source && UBrokenDarknessManager::IsInBDForm(Source);
 	const FText Letter = PendingElement == ESpellElement::Generic || bHybridBar ? FText::GetEmpty() : WoRGameNames::GetElementLetter(PendingElement);
 	if (Save && Save->IsElementLettersOn() && !Letter.IsEmpty())
@@ -1405,12 +1351,12 @@ void UBattleHUDWidget::SetStatusPanelOpen(bool bOpen)
 	bStatusPanelOpen = bOpen;
 	if (bOpen)
 	{
-		bIntelOpen = false; // B-586: never both
+		bIntelOpen = false;
 
-		RefreshStatuses(); // pushes too
+		RefreshStatuses();
 		return;
 	}
-	InspectedCard = INDEX_NONE; // closed: the next open is the view of everyone unless a card asks
+	InspectedCard = INDEX_NONE;
 	PushToWidgets();
 }
 
@@ -1420,15 +1366,15 @@ void UBattleHUDWidget::PushToWidgets()
 	{
 		BattleHUDCard::Push(Card);
 	}
-	LayoutPartyCards(); // B-436a: after Push, so a compact card's hidden lines stay hidden
-	BattleHUDBuild::PushTurnHexes(TurnRow, TurnHexes, 0, !bTurnOrderColumn); // the row keeps to the right edge; its height never changes
+	LayoutPartyCards();
+	BattleHUDBuild::PushTurnHexes(TurnRow, TurnHexes, 0, !bTurnOrderColumn);
 	BattleHUDBuild::PushTurnHexes(TurnColumn, TurnHexes, TurnsShown, bTurnOrderColumn);
 	BattleHUDBuild::SetTextSafe(StatusPanelBody, StatusPanelText);
 	if (StatusPanel)
 	{
 		StatusPanel->SetVisibility(bStatusPanelOpen ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
-	if (bIntelOpen) // B-586: built from the live cards on every push while open
+	if (bIntelOpen)
 	{
 		RefreshIntelPages();
 	}
@@ -1437,8 +1383,6 @@ void UBattleHUDWidget::PushToWidgets()
 		IntelPanel->SetVisibility(bIntelOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		IntelPanel->Push(IntelPages, IntelTab, IsIntelKeyCycle());
 	}
-	// B-587 (Crown, as Expedition 33's close-up hides its action UI): while Intel is open the enemy cards (Intel takes
-	// their place under the turn order), the command menu and the corner hints step aside; no menu key acts meanwhile.
 	const ESlateVisibility UnderIntel = bIntelOpen ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
 	for (UWidget *Piece : {EnemyColumn.Get(), MenuHolder.Get(), CornerHints.Get()})
 	{
@@ -1463,15 +1407,11 @@ void UBattleHUDWidget::UpdateIntelCamera()
 	{
 		if (UCombatCameraDirector *Director = It->GetCameraDirector())
 		{
-			Director->SetIntelSubject(Subject); // a cut, or nothing with movement off (D-262 b, d)
+			Director->SetIntelSubject(Subject);  // D-262
 			return;
 		}
 	}
 }
-
-// ========================================
-// HANDLERS (each refreshes from the source; few combatants, so no per-actor filtering)
-// ========================================
 
 void UBattleHUDWidget::HandlePoolChanged(int32 Current, int32 Max)
 {
@@ -1502,8 +1442,8 @@ void UBattleHUDWidget::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 {
 	CurrentTurnNumber = TurnNumber;
 	RefreshTurnStrip();
-	RefreshStatuses(); // durations are shown per turn
-	RefreshPools();	   // B-170e: Max Actions can move with buffs that don't change the bank
+	RefreshStatuses();
+	RefreshPools();
 }
 
 void UBattleHUDWidget::HandleTurnStateChanged()
@@ -1514,13 +1454,13 @@ void UBattleHUDWidget::HandleTurnStateChanged()
 	}
 	RefreshTurnStrip();
 	RefreshStatuses();
-	RefreshPools(); // B-170e, as HandleTurnStarted
+	RefreshPools();
 }
 
 void UBattleHUDWidget::HandleHitShown(AActor *Target, const FCombatHitShown &Hit)
 {
 	ShowDamageNumber(Target, Hit);
-	// B-586 (Q-586): a hit of a type teaches that type's line for this enemy type, for the run (every machine sees the hit).
+	// Q-586
 	const FBattleHUDCard *Card = Cards.FindByPredicate([Target](const FBattleHUDCard &Candidate) { return Candidate.Actor.Get() == Target; });
 	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
@@ -1539,7 +1479,7 @@ void UBattleHUDWidget::HandleBuildupChanged(AActor *Target, float Current, float
 	FBattleHUDCard *Card = Cards.FindByPredicate([Target](const FBattleHUDCard &Candidate) { return Candidate.Actor.Get() == Target; });
 	if (!Card)
 	{
-		return; // not a carded combatant
+		return;
 	}
 	SetCardBuildup(*Card, Current, Max, PendingElement, Source);
 	PushToWidgets();
@@ -1554,10 +1494,6 @@ void UBattleHUDWidget::HandleActiveWeaponChanged(UWeaponData *NewWeapon)
 {
 	RefreshGear();
 }
-
-// ========================================
-// DAMAGE NUMBERS (B-391b: a pool made once; one timer while any is live)
-// ========================================
 
 void UBattleHUDWidget::EnsureDamageNumberPool()
 {
@@ -1577,7 +1513,7 @@ void UBattleHUDWidget::BuildDamageNumberWidgets(UCanvasPanel *Canvas)
 		Number.Text->SetVisibility(ESlateVisibility::Collapsed);
 		if (UCanvasPanelSlot *CanvasSlot = Canvas->AddChildToCanvas(Number.Text))
 		{
-			CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f)); // positioned in viewport space each step
+			CanvasSlot->SetAnchors(FAnchors(0.0f, 0.0f));
 			CanvasSlot->SetAlignment(BattleHUDStyle::DamageNumberAlignment);
 			CanvasSlot->SetAutoSize(true);
 		}
@@ -1597,7 +1533,7 @@ int32 UBattleHUDWidget::GetLiveDamageNumberCount() const
 void UBattleHUDWidget::ShowDamageNumber(AActor *Target, const FCombatHitShown &Hit)
 {
 	UWorld *World = GetWorld();
-	// B-391c (Q-391c): a hit Broken Darkness took fully reads "Negated" rather than nothing (Crown, 2026-11-12).
+	// Q-391c
 	const UCharacterDataComponent *TargetData = Target ? Target->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const bool bNegated = DamageNumberView::SHOW_NEGATED_CUE &&
 						   DamageNumberView::IsNegatedHit(Hit, TargetData && TargetData->IsBrokenDarkness());
@@ -1607,7 +1543,6 @@ void UBattleHUDWidget::ShowDamageNumber(AActor *Target, const FCombatHitShown &H
 	}
 	EnsureDamageNumberPool();
 
-	// A free slot, else the oldest live one.
 	int32 SlotIndex = INDEX_NONE;
 	for (int32 Index = 0; Index < DamageNumbers.Num(); ++Index)
 	{
@@ -1623,7 +1558,6 @@ void UBattleHUDWidget::ShowDamageNumber(AActor *Target, const FCombatHitShown &H
 	{
 		return;
 	}
-	// Review fix: one row above this target's highest live number (not a count, which reused a row still up).
 	TArray<int32> LiveStackIndices;
 	for (int32 Index = 0; Index < DamageNumbers.Num(); ++Index)
 	{
@@ -1637,7 +1571,7 @@ void UBattleHUDWidget::ShowDamageNumber(AActor *Target, const FCombatHitShown &H
 	FBattleDamageNumber &Number = DamageNumbers[SlotIndex];
 	Number.Target = Target;
 	Number.Hit = Hit;
-	// B-453f (D-190): the player's "Element letters on colours" setting tags elemental numbers.
+	// D-190
 	const USaveSubsystem *Save = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
 	const bool bLetters = Save && Save->IsElementLettersOn();
 	Number.Style = bNegated ? DamageNumberView::MakeNegatedStyle(Hit, bLetters) : DamageNumberView::MakeStyle(Hit, bLetters);
@@ -1687,7 +1621,7 @@ void UBattleHUDWidget::StepDamageNumbers()
 		}
 		if (Now - Number.SpawnTime >= DamageNumberView::LIFETIME_SECONDS)
 		{
-			HideDamageNumber(Number); // its time is up: removed
+			HideDamageNumber(Number);
 			continue;
 		}
 		PlaceDamageNumber(Number, Now);
@@ -1704,7 +1638,7 @@ void UBattleHUDWidget::PlaceDamageNumber(FBattleDamageNumber &Number, double Now
 	UTextBlock *Text = Number.Text;
 	if (!Text)
 	{
-		return; // unbuilt (headless): the state alone
+		return;
 	}
 	const float Age = static_cast<float>(Now - Number.SpawnTime);
 	FVector2D Point;
@@ -1713,7 +1647,7 @@ void UBattleHUDWidget::PlaceDamageNumber(FBattleDamageNumber &Number, double Now
 																							 /*bPlayerViewportRelative=*/false);
 	if (!bOnScreen)
 	{
-		Text->SetVisibility(ESlateVisibility::Collapsed); // behind the camera: hidden until it comes back or expires
+		Text->SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
 	const float Lift = DamageNumberView::GetRiseOffset(Age) + Number.StackIndex * DamageNumberView::STACK_SPACING;
@@ -1735,26 +1669,22 @@ void UBattleHUDWidget::HideDamageNumber(FBattleDamageNumber &Number)
 	}
 }
 
-// ========================================
-// DEBUG
-// ========================================
-
 FString UBattleHUDWidget::GetBattleHUDString() const
 {
 	FString Out = FString::Printf(TEXT("[BattleHUD] bound=%s cards=%d turn=%d statusPanel=%s built=%s"), bBound ? TEXT("yes") : TEXT("no"),
 								  Cards.Num(), CurrentTurnNumber, bStatusPanelOpen ? TEXT("open") : TEXT("closed"),
 								  WidgetTree && WidgetTree->RootWidget ? TEXT("yes") : TEXT("no"));
-	if (Cards.IsValidIndex(InspectedCard)) // D-254
+	if (Cards.IsValidIndex(InspectedCard))  // D-254
 	{
 		Out += FString::Printf(TEXT("\n  inspecting %s:\n    %s"), *Cards[InspectedCard].Name.ToString(),
 							   *StatusPanelText.ToString().Replace(TEXT("\n"), TEXT("\n    ")));
 	}
-	if (bIntelOpen && IntelPages.IsValidIndex(IntelTab)) // B-586
+	if (bIntelOpen && IntelPages.IsValidIndex(IntelTab))
 	{
 		Out += FString::Printf(TEXT("\n  intel tab %d/%d: %s"), IntelTab + 1, IntelPages.Num(),
 							   *BattleIntelView::GetPageString(IntelPages[IntelTab]).Replace(TEXT("\n"), TEXT("\n    ")));
 	}
-	const int32 Marked = GetMarkedCardIndex(); // B-436c
+	const int32 Marked = GetMarkedCardIndex();
 	Out += FString::Printf(TEXT("\n  target marker (%s): %s"), BoundMenu.IsValid() ? TEXT("follows the picker") : TEXT("no picker bound"), Cards.IsValidIndex(Marked) ? *FString::Printf(TEXT("%s (%s)"), *Cards[Marked].Name.ToString(),
 																									   *Cards[Marked].TierLine.ToString())
 																				  : TEXT("none"));
@@ -1768,25 +1698,25 @@ FString UBattleHUDWidget::GetBattleHUDString() const
 							   *Card.HPLine.ToString(), Card.bShowEP ? *Card.EPLine.ToString() : TEXT("no EP"),
 							   Card.StatusLine.IsEmpty() ? TEXT("no statuses") : *Card.StatusLine.ToString(), *Card.BuildupLine.ToString(),
 							   Card.CracksShown);
-		if (Card.bParty) // B-391c
+		if (Card.bParty)
 		{
 			Out += FString::Printf(TEXT(" | gear: %s"), Card.GearLine.IsEmpty() ? TEXT("none") : *Card.GearLine.ToString());
-			Out += &Card == FeaturedCard ? TEXT(" | featured (full card)") : TEXT(" | compact"); // B-436a
-			if (Card.HPGhostFraction > 0.0f) // B-592b
+			Out += &Card == FeaturedCard ? TEXT(" | featured (full card)") : TEXT(" | compact");
+			if (Card.HPGhostFraction > 0.0f)
 			{
 				Out += FString::Printf(TEXT(" | HP ghost %.0f%%%s"), Card.HPGhostFraction * 100.0f, Card.bHPGhostKills ? TEXT(" (would kill)") : TEXT(""));
 			}
 		}
 		if (Card.bParty)
 		{
-			Out += FString::Printf(TEXT(" | %s"), *Card.ActionsLine.ToString()); // B-170e
+			Out += FString::Printf(TEXT(" | %s"), *Card.ActionsLine.ToString());
 		}
 	}
 	for (const FText &Line : TurnLines)
 	{
 		Out += FString::Printf(TEXT("\n  turn: %s"), *Line.ToString());
 	}
-	Out += FString::Printf(TEXT("\n  turn order: %s, %d hexagons"), bTurnOrderColumn ? TEXT("column") : TEXT("row"), TurnHexes.Num()); // B-590
+	Out += FString::Printf(TEXT("\n  turn order: %s, %d hexagons"), bTurnOrderColumn ? TEXT("column") : TEXT("row"), TurnHexes.Num());
 	for (const FBattleTurnHex &Hex : TurnHexes)
 	{
 		Out += FString::Printf(TEXT("\n  hex: %s | %s | %s | %.0f | face: %s"), *BattleHUDView::GetCombatantName(Hex.Actor.Get()).ToString(),
@@ -1798,7 +1728,6 @@ FString UBattleHUDWidget::GetBattleHUDString() const
 	return Out;
 }
 
-// wor.UI.DamageNumber <amount> [damage type] [multiplier]: a local preview over the first enemy card (else the first card).
 namespace BattleHUDDamageNumberArgs
 {
 	constexpr int32 Amount = 0;

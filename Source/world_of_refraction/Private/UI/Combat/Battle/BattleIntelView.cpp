@@ -1,4 +1,3 @@
-// BattleIntelView.cpp
 
 #include "UI/Combat/Battle/BattleIntelView.h"
 
@@ -25,9 +24,7 @@
 
 namespace
 {
-	/** A stat the effects moved less than this is shown as unchanged (float noise from composing the layers). */
 	constexpr float STAT_CHANGE_EPSILON = 0.005f;
-	/** An element's damage multiplier this close to 1 is neither a weakness nor a resistance. */
 	constexpr float ELEMENT_NEUTRAL_EPSILON = 0.005f;
 	constexpr float PERCENT = 100.0f;
 
@@ -37,14 +34,13 @@ namespace
 		bool bPercent;
 	};
 
-	// The Character sheet's eleven, in its order (Rules CL-39; CharacterSheetModel.cpp's tables).
+	// CL-39
 	// shortcut: a copy of the sheet's private tables, share them if a third screen lists the stats.
 	const FIntelStat INTEL_STATS[] = {
 		{ESubStat::Efficiency, true}, {ESubStat::SpellDamage, false}, {ESubStat::CritDamage, false}, {ESubStat::SpellSpeed, false},
 		{ESubStat::Defense, true}, {ESubStat::ActionSpeed, false}, {ESubStat::RawDamage, false}, {ESubStat::Reflex, false},
 		{ESubStat::Resistance, true}, {ESubStat::StatusMultiplier, false}, {ESubStat::Luck, false}};
 
-	// The elements a hit can carry, in the game's order (CharacterSheetModel's RESISTED_ELEMENTS).
 	const ESpellElement INTEL_ELEMENTS[] = {ESpellElement::Fire, ESpellElement::Water, ESpellElement::Earth,
 											ESpellElement::Wind, ESpellElement::Lightning, ESpellElement::Light,
 											ESpellElement::Darkness, ESpellElement::Void, ESpellElement::Reality};
@@ -67,8 +63,6 @@ namespace
 		{
 			return LOCTEXT("UntilRemoved", "until removed");
 		}
-		// FTurnSpan: a span counts down at the holder's turn end and ends as its next turn starts, so a held effect with
-		// none left (Defend's, after the turn it was used) lasts until that turn. Below 0 is never held; read it the same.
 		if (Effect.RemainingTurns <= 0)
 		{
 			return LOCTEXT("UntilNextTurn", "until next turn");
@@ -76,7 +70,7 @@ namespace
 		return FText::Format(LOCTEXT("TurnsLeft", "{0} {0}|plural(one=turn,other=turns)"), FText::AsNumber(Effect.RemainingTurns));
 	}
 
-	/** Q-586 (D-261): an effect with no number says what it does, in short. Empty: it has a number. */
+	// Q-586, D-261
 	FText DescribeNoNumber(ESkillEffectType Type)
 	{
 		switch (Type)
@@ -134,7 +128,6 @@ TArray<FBattleIntelRow> BattleIntelView::BuildStats(AActor *Actor)
 		const FText Label = WoRGameNames::GetSubStatName(Entry.Stat);
 		if (Entry.Stat == ESubStat::Resistance)
 		{
-			// No transient layer: the fight's effects reach it as the ModifyStatusResist bonus (the boss's rise kept apart).
 			const float Before = WoRResistance::GetGeneralStatusResistance(Actor);
 			const float Now = Before + WoRResistance::GetStatusResistBonusSources(Actor).Effect;
 			Rows.Add(MakeStatRow(Label, Before, Now, Entry.bPercent));
@@ -150,7 +143,7 @@ TArray<FBattleIntelRow> BattleIntelView::BuildStats(AActor *Actor)
 			continue;
 		}
 		const float Now = Layers.Compose();
-		Layers.TransientFactor = 1.0f; // without the fight's effects
+		Layers.TransientFactor = 1.0f;
 		Rows.Add(MakeStatRow(Label, Layers.Compose(), Now, Entry.bPercent));
 	}
 	return Rows;
@@ -207,7 +200,7 @@ FBattleIntelRow BattleIntelView::DescribeEffect(AActor *Holder, const FActiveSki
 		Row.Now = SignedPercent(Value, Effect.IsDebuff() || Value < 0.0f);
 		return Row;
 	}
-	Row.Now = FText::FromString(Effect.Description); // a number-less effect the list above doesn't name
+	Row.Now = FText::FromString(Effect.Description);
 	return Row;
 }
 
@@ -230,7 +223,6 @@ void BattleIntelView::BuildElementLines(AActor *Enemy, TFunctionRef<bool(EWoRDam
 			bAnyUnknown = true;
 			continue;
 		}
-		// The damage step's element multiplier, capped there (the scope line, spell or physical, is left out).
 		const float Multiplier = WoRDamageMath::GetElementMultiplier(WoRResistance::GetElementDamageResistance(Enemy, Element), 0.0f);
 		const float Change = Multiplier - 1.0f;
 		if (FMath::Abs(Change) < ELEMENT_NEUTRAL_EPSILON)
@@ -240,7 +232,6 @@ void BattleIntelView::BuildElementLines(AActor *Enemy, TFunctionRef<bool(EWoRDam
 		FBattleIntelRow Row;
 		Row.Label = WoRGameNames::GetElementName(Element);
 		Row.Now = SignedPercent(Change * PERCENT, Change < 0.0f);
-		// Coloured for the player: a weakness is good news (green), a resistance bad (red), as the picture.
 		Row.Tone = Change > 0.0f ? EBattleIntelTone::Better : EBattleIntelTone::Worse;
 		(Change > 0.0f ? OutWeakTo : OutResists).Add(Row);
 	}
@@ -270,7 +261,7 @@ bool BattleIntelView::IsYou(const AActor *Actor)
 	{
 		return false;
 	}
-	// D-261: another co-op player's character keeps its name; off the roster (a test) the player character is yours.
+	// D-261
 	const URunStateComponent *Run = URunStateComponent::Find(Actor);
 	const UWorld *World = Actor->GetWorld();
 	if (Run && World && Run->FindRosterEntry(Actor))
@@ -291,7 +282,7 @@ FBattleIntelPage BattleIntelView::BuildPage(const FBattleHUDCard &Card, const TA
 	Page.bYou = !Page.bEnemy && IsYou(Actor);
 	Page.Tab = Page.bYou ? LOCTEXT("YouTab", "You") : Card.Name;
 	Page.HPFraction = Card.HPFraction;
-	Page.HPLine = Page.bEnemy ? FText::GetEmpty() : Card.HPLine; // Q-391: an enemy's HP number stays hidden
+	Page.HPLine = Page.bEnemy ? FText::GetEmpty() : Card.HPLine;  // Q-391
 	Page.bShowEP = !Page.bEnemy && Card.bShowEP;
 	Page.EPFraction = Card.EPFraction;
 	Page.EPLine = Card.EPLine;
