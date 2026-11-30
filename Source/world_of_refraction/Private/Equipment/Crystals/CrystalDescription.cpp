@@ -165,6 +165,12 @@ FText CrystalDescription::GetItemEffectText(const FCrystalId &InId)
     case ECrystalType::EnergyPotion:
         return FText::Format(LOCTEXT("EnergyPotion", "Drink or give to a living target: restores {0}% of their max energy, with no status buildup. It fits no socket."),
                              Whole(CrystalEffectTable::GetEPRestorePercent(Id)));
+    case ECrystalType::ActionStone: // B-645 (D-282)
+    {
+        const CrystalEffectTable::FActionStoneGain Gain = CrystalEffectTable::GetActionStoneGain(Id.Tier);
+        return FText::Format(LOCTEXT("ActionStone", "In the stone socket of the weapon in hand: +{0} {0}|plural(one=action,other=actions) at the start of your turn, every {1} {1}|plural(one=turn,other=turns). Used in a fight (Second Wind): +{2} action at the start of each of your next {3} turns; the stone is used up, and a second use restarts the count."),
+                             Gain.Actions, Gain.EveryTurns, CrystalEffectTable::SECOND_WIND_ACTIONS, CrystalEffectTable::GetSecondWindTurns(Id.Tier));
+    }
     default:
         return LOCTEXT("Unknown", "Unknown effect.");
     }
