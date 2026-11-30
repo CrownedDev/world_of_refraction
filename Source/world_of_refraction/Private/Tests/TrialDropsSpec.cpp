@@ -1,6 +1,4 @@
-// TrialDropsSpec.cpp
-// B-569 (D-225, TrialPoolDesign stage 5): a won fight's drop, picked from a made-up pool with a fixed seed, headless.
-// Unproven here: the real pool, the grant into a fighter's inventory and the results line (PIE sheet B-569).
+// D-225
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +27,7 @@ void FTrialDropsSpec::Define()
 		const TArray<FTrialDropUse> Uses = {{Used, EItemTier::D_Tier}};
 		TestEqual(TEXT("used: 3"), TrialDrops::GetWeight(Used, Uses), TrialDrops::USED_WEIGHT);
 		TestEqual(TEXT("the rest: 1"), TrialDrops::GetWeight(Other, Uses), TrialDrops::UNUSED_WEIGHT);
-		const FTrialTierRange NoTiers{EItemTier::C_Tier, EItemTier::F_Tier}; // empty: no crystal entry, so only the two
+		const FTrialTierRange NoTiers{EItemTier::C_Tier, EItemTier::F_Tier};
 		FRandomStream Roll(SEED);
 		int32 UsedCount = 0;
 		bool bWornTier = true;
