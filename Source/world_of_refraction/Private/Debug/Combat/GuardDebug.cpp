@@ -1,4 +1,3 @@
-// GuardDebug.cpp
 
 #include "Debug/Combat/GuardDebug.h"
 #include "Combat/Defense/EGuardStyle.h"
@@ -28,7 +27,6 @@ namespace
 		return StaticEnum<EGuardStyle>()->GetNameStringByValue(static_cast<int64>(Style));
 	}
 
-	/** Every live loadout in World. */
 	TArray<ULoadoutComponent *> WorldLoadouts(UWorld *World)
 	{
 		TArray<ULoadoutComponent *> Loadouts;
@@ -42,7 +40,6 @@ namespace
 		return Loadouts;
 	}
 
-	/** The first player's pawn's loadout, else the first loadout in the world. */
 	ULoadoutComponent *PlayerLoadout(UWorld *World)
 	{
 		if (const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr)

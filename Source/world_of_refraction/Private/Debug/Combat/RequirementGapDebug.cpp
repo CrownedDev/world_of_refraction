@@ -1,4 +1,3 @@
-// RequirementGapDebug.cpp
 
 #include "Debug/Combat/RequirementGapDebug.h"
 #include "Skills/Definitions/SkillDataBase.h"
@@ -11,7 +10,7 @@
 
 namespace
 {
-    /** B-326 (D-119): an unmet skill ignores the percents above; combat uses the flat factor and no scaling. */
+    // D-119
     FString UnmetLine(const FWorldStatRequirements &Requirements, const FWorldPillarLevels &Levels)
     {
         return Requirements.IsMetBy(Levels)
@@ -19,11 +18,6 @@ namespace
                    : FString::Printf(TEXT("  UNMET (D-119): skill part x%.2f, no pillar scaling; the percents above don't apply\n"),
                                      WeaponRequirement::REQUIREMENT_UNMET_DAMAGE_FACTOR);
     }
-
-    // One formatted line per pillar: name, Req, Char, Gap, ladder mult, pillar%.
-    // PillarPct is passed in from the LIVE helper (GetRequirementGapPillarPercents),
-    // NOT recomputed — so the displayed percent matches exactly what AddPillarPercent
-    // receives. Gap and Mult are shown alongside as the breakdown that produced it.
 
     FString FormatPillarLine(const TCHAR *PillarName, int32 Required, int32 CharLevel, float PillarPct)
     {
@@ -41,8 +35,6 @@ FString URequirementGapDebug::GetRequirementGapString(const USkillDataBase *Skil
         return TEXT("ERROR: Invalid Skill or Character Data");
     }
 
-    // Live percents — the SAME path the runtime feeds into AddPillarPercent. Displayed
-    // verbatim so the readout can't drift from actual behaviour.
     float MindPct = 0.0f, BodyPct = 0.0f, SpiritPct = 0.0f;
     Skill->GetRequirementGapPillarPercents(Character, MindPct, BodyPct, SpiritPct);
 
@@ -56,9 +48,6 @@ FString URequirementGapDebug::GetRequirementGapString(const USkillDataBase *Skil
     Output += FormatPillarLine(TEXT("Spirit"), Skill->Requirements.RequiredWorldSpirit, Character->WorldSpiritLevel, SpiritPct);
     Output += TEXT("===================================\n");
     Output += UnmetLine(Skill->Requirements, FWorldPillarLevels::FromAsset(*Character));
-    // The pillar% IS the substat delta: it applies to EVERY substat in that pillar
-    // (membership lives inline in FActionStatModifiers::AddPillarPercent — not cleanly
-    // enumerable from code, so the names are intentionally not listed here).
     Output += TEXT("  Pillar% = delta applied to every substat in that pillar\n");
     Output += TEXT("  (gap -ve = over-statted -> boost; under on any pillar -> the flat D-119 penalty instead)\n");
     Output += TEXT("===================================\n");
@@ -72,7 +61,6 @@ FString URequirementGapDebug::GetLiveRequirementGapString(const USkillDataBase *
         return TEXT("ERROR: Invalid Skill or Combatant");
     }
 
-    // The same call ComputeActionStatModifiers makes, so the readout matches combat.
     const FWorldPillarLevels Levels = FWorldPillarLevels::FromComponent(*Combatant);
     float MindPct = 0.0f, BodyPct = 0.0f, SpiritPct = 0.0f;
     Skill->Requirements.GetRequirementGapPillarPercents(Levels, MindPct, BodyPct, SpiritPct);
@@ -93,7 +81,7 @@ FString URequirementGapDebug::GetWeaponRequirementFactorString(const UWeaponData
     }
 
     const FWorldStatRequirements &Req = Weapon->Requirements;
-    // B-326 (D-119): each pillar is met or short; any shortfall gives the one flat penalty.
+    // D-119
     auto PillarLine = [](const TCHAR *PillarName, int32 Required, int32 CharLevel)
     {
         const int32 Short = Required - CharLevel;
@@ -128,7 +116,6 @@ void URequirementGapDebug::PrintRequirementGap(const USkillDataBase *Skill, cons
 
     if (GEngine)
     {
-        // Reverse order so the lines read top-down on screen (mirrors USpellDataDebug).
         TArray<FString> Lines;
         Output.ParseIntoArray(Lines, TEXT("\n"));
         for (int32 i = Lines.Num() - 1; i >= 0; --i)
