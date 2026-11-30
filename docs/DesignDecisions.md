@@ -1688,6 +1688,17 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Question:** The plan (piece 3b) wants one button to flip allies / enemies for "Anyone" skills, with no target rows, but names no side to open on and leaves the keyboard key as "TODO pick" (Tab skips the cinematic; Y is the infusion line in a target step since B-592).
 **Answer (defaults):** (1) **Opens on the enemies** (the allies when none is left to pick); a heal-style Anyone skill flips once. (2) **One flip key: F on the keyboard, L3 (left stick press) on the pad;** it does nothing outside an Anyone single / double pick, and nothing when the other side has nobody. (3) **The old Allies / Enemies step stays on the old HUD only;** on the new HUD Back from the flipped picker goes straight out of the target step. (4) Left / Right, W / S, D-pad Up / Down and the mouse already move the marker (D-270, B-582c): unchanged. (5) A corner hint for the flip key is not drawn yet (`// TODO:` in the PIE sheet).
 **Reference:** Persona 5 Royal and Octopath Traveler II open a mixed-target skill on the opposing side and switch groups with one dedicated button.
+### Q-576 — How the agent measures smoothness: what counts as a stutter, an answer, and a changed picture (D-251, built in B-576)
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-576, cloud) · **Blocks:** nothing
+**Question:** `HandsOffPlan.md` gives the targets (60 fps, no frame over 50 ms, a key answered within 100 ms) but not how the tool decides a frame is slow, when the picture has "answered" an input, or whether its own screenshots count.
+**Answer (defaults):**
+1. **Frame time is begin-of-frame to begin-of-frame on the real clock.** Reported: average, fps from the average, worst, how many frames went over 16.7 ms and over 50 ms, and the ten slowest frames over 50 ms with their time. Reference: PresentMon and NVIDIA FrameView report frame times with the worst frames and counts over a line, not the average alone, since an average hides stutter.
+2. **The tool's own screenshots and picture probes are never counted.** A frame in which the tool took a picture is marked and left out (and listed as "left out"), because the capture's cost lands in that frame's length.
+3. **An input is answered by the first drawn picture that differs from the one before it:** at least 1% of a 32x18 grid of brightness points moved by more than 8 of 255. One blinking cursor does not answer a key. Reference: NVIDIA LDAT measures click-to-photon by the first change in the picture after the click.
+4. **Measured up to the frame drawn, not the monitor.** The screen's own delay is not seen; a high-speed camera or LDAT stays the way to see that. An input with no change in 500 ms is reported as unanswered, not as a number.
+5. **Frame times and answer times are separate passes.** Probing the picture every frame slows the game, so `MeasureResponse` is off by default.
+6. **Outside the editor:** `wor.Perf.Start`, `Stop`, `Print` in any non-shipping build (a packaged Development build at 1080p for checkpoint 6); `wor.Perf.Stall [ms]` forces a stall to prove it is reported.
+**Built:** B-576.
 
 ### Q-586 — Intel: how enemy details are learned, and its keys
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-22 (B-586, from D-261) · **Blocks:** nothing
