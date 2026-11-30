@@ -1,7 +1,3 @@
-// HubMovementLibrary.h
-// Hub-only movement helpers. Maps the player's effective ActionSpeed stat to a
-// hub sprint speed so faster characters sprint faster. Hub-only by design —
-// combat is fixed-position and does not read MaxWalkSpeed for traversal.
 
 #pragma once
 

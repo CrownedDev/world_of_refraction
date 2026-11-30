@@ -1,7 +1,3 @@
-// HubTrainingDummy.h
-// B-611: the hub's training dummy (Press E). Starts a practice fight against one dummy that never dies, never attacks
-// and passes its turn at once. Nothing is won, spent, worn or saved; the battle menu's Flee row ends it and returns the
-// party to where the leader stood. Placed in the hub map; `wor.Hub.TrainingDummy` starts the same fight from anywhere.
 
 #pragma once
 

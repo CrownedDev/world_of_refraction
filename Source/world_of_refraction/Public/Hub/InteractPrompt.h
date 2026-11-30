@@ -1,7 +1,4 @@
-// InteractPrompt.h
-// B-443 (D-181, UIScreens #14): what the floating interact prompt says about the thing the player faces:
-// a verb and what it is ("Talk" + "Blacksmith"; "Rest"; "Open" + "Chest"). Each interactable answers for itself;
-// the verbs' words are one name table (WoRGameNames::GetInteractVerbName, D-062).
+// D-181, D-062
 
 #pragma once
 
