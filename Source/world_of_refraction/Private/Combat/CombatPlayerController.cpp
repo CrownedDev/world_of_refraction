@@ -59,9 +59,11 @@ namespace CombatMenuKeys
 	FKey GetConfirmKeyboard() { return EKeys::Enter; }
 	FKey GetConfirmSpaceKeyboard() { return EKeys::SpaceBar; }
 
-	/** B-582c (D-269): W / S / D in the battle menu, the new HUD only; one action per key (D-063). A is the Back row in
-	 *  GetMenuKeys. D-270: the D-pad Up / Down move the target marker in a single-target pick only (elsewhere they are
-	 *  Position / Flee on the main menu). */
+	/** B-582c (D-269): W / S / D in the battle menu, the new HUD only; one action per key (D-063). D-270: the D-pad Up /
+	 *  Down move the target marker in a single-target pick only (elsewhere they are Position / Flee on the main menu).
+	 *  B-644 (D-281, changes D-269): E goes forward (was D), A / D move along a chip line, Q is the Back row in
+	 *  GetMenuKeys (was A). Q / E stay Intel's tabs while it is open: these stand down then. */
+	constexpr const TCHAR *BACK_Q_ACTION_NAME = TEXT("IA_Combat_MenuBackQ");
 	struct FMenuNavKey
 	{
 		const TCHAR *ActionName;
@@ -74,7 +76,9 @@ namespace CombatMenuKeys
 		static const TArray<FMenuNavKey> Keys = {
 			{TEXT("IA_Combat_MenuRowUp"), EKeys::W, EBattleMenuNav::RowUp, TEXT("light the row above, wrapping; in a target pick, the previous target")},
 			{TEXT("IA_Combat_MenuRowDown"), EKeys::S, EBattleMenuNav::RowDown, TEXT("light the row below, wrapping; in a target pick, the next target")},
-			{TEXT("IA_Combat_MenuForward"), EKeys::D, EBattleMenuNav::Forward, TEXT("open the lit row; in a target pick, pick the marked target")},
+			{TEXT("IA_Combat_MenuForward"), EKeys::E, EBattleMenuNav::Forward, TEXT("open the lit row; in a target pick, pick the marked target")},
+			{TEXT("IA_Combat_MenuLeft"), EKeys::A, EBattleMenuNav::Left, TEXT("the previous chip of the lit chip line, wrapping; on the field, the previous target")},
+			{TEXT("IA_Combat_MenuRight"), EKeys::D, EBattleMenuNav::Right, TEXT("the next chip of the lit chip line, wrapping; on the field, the next target")},
 			{TEXT("IA_Combat_MenuTargetPrevPad"), EKeys::Gamepad_DPad_Up, EBattleMenuNav::TargetPrevious, TEXT("the previous target, in a target pick only")},
 			{TEXT("IA_Combat_MenuTargetNextPad"), EKeys::Gamepad_DPad_Down, EBattleMenuNav::TargetNext, TEXT("the next target, in a target pick only")},
 		};
@@ -766,6 +770,10 @@ void ACombatPlayerController::OnMenuNavKey(const FInputActionInstance &Instance)
 	case EBattleMenuNav::Forward:
 		MenuView->PressLitRow();
 		break;
+	case EBattleMenuNav::Left:
+	case EBattleMenuNav::Right:
+		MenuView->MoveAcross(MenuNavKinds[Index] == EBattleMenuNav::Right ? CombatMenuKeys::ROW_NEXT : CombatMenuKeys::ROW_PREVIOUS);
+		break;
 	case EBattleMenuNav::TargetPrevious:
 	case EBattleMenuNav::TargetNext:
 		// D-270: the pad's target cycle; nothing outside a single-target pick (the D-pad is Position / Flee there).
@@ -942,6 +950,11 @@ void ACombatPlayerController::OnCategoryKey(const FInputActionInstance &Instance
 		return;
 	}
 	const UInputAction *Pressed = Instance.GetSourceAction();
+	// B-644 (D-281): Q is Intel's previous tab while it is open, not Back (which would close it).
+	if (const UBattleHUDWidget *HUD = FindBattleHUD(); Pressed && Pressed->GetFName() == CombatMenuKeys::BACK_Q_ACTION_NAME && HUD && HUD->IsIntelOpen())
+	{
+		return;
+	}
 	const int32 Index = CategoryKeyActions.IndexOfByPredicate([Pressed](const TObjectPtr<UInputAction> &Action)
 															  { return Action.Get() == Pressed; });
 	if (CategoryKeyCategories.IsValidIndex(Index))
@@ -1033,11 +1046,12 @@ const TArray<FCombatMenuKey> &ACombatPlayerController::GetMenuKeys()
 		{TEXT("IA_Combat_MenuAttack"), EPieMenuCategory::Attack, EKeys::One, EKeys::Gamepad_FaceButton_Bottom},
 		{TEXT("IA_Combat_MenuSkills"), EPieMenuCategory::Skills, EKeys::Two, EKeys::Gamepad_FaceButton_Left},
 		{TEXT("IA_Combat_MenuItems"), EPieMenuCategory::Items, EKeys::Three, EKeys::Gamepad_FaceButton_Top},
-		// Backspace is the key the hints name (B-481); Esc is the second, its own action as a row takes one key.
+		// Backspace is the key the hints name (B-481); Esc and Q are more, each its own action as a row takes one key.
 		{TEXT("IA_Combat_MenuBack"), EPieMenuCategory::Back, EKeys::BackSpace, EKeys::Gamepad_FaceButton_Right},
 		{TEXT("IA_Combat_MenuBackEscape"), EPieMenuCategory::Back, EKeys::Escape, EKeys::Invalid},
-		// B-582c (D-269): A goes back one step, as Backspace (W / S / D move and open, GetMenuNavKeys).
-		{TEXT("IA_Combat_MenuBackA"), EPieMenuCategory::Back, EKeys::A, EKeys::Invalid},
+		// B-644 (D-281): Q goes back one step, as Backspace (was A, B-582c). It stands down while Intel is open, where Q
+		// is the previous tab (OnCategoryKey).
+		{CombatMenuKeys::BACK_Q_ACTION_NAME, EPieMenuCategory::Back, EKeys::Q, EKeys::Invalid},
 		{TEXT("IA_Combat_MenuFlee"), EPieMenuCategory::Flee, EKeys::Five, EKeys::Gamepad_DPad_Down},
 		// B-474 (D-207): Switch Weapon moved from D-pad Left to L3 (D-pad Left is free).
 		{TEXT("IA_Combat_MenuSwitchWeapon"), EPieMenuCategory::SwitchWeapon, EKeys::Six, EKeys::Gamepad_LeftThumbstick},
