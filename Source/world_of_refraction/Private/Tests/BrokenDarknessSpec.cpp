@@ -1,13 +1,4 @@
-// BrokenDarknessSpec.cpp
-// Broken Darkness numbers (B-287), from docs/Rules/02-elements-and-damage.md and 03-status-bars.md:
-// - ED-39: its resistance row is -5 to every element, -15 to Reality, no physical columns.
-// - ED-40: a Guard absorbs EP at 5% of the hit's cost, a Perfect Guard at 10% x2 (20%), with no
-//   Efficiency invested; EP may overfill MaxEP by 30% (overload); None, Generic and Reality hits
-//   absorb nothing.
-// - ED-41: a Light or Void cast costs 25% of the spell's base damage x Spell Damage as HP, waived
-//   when the caster's world levels exactly match the spell's requirements.
-// - SB-06: absorption stacks multiply matching-alignment buildup x1 / x1 / x2 / x4 at 0-3 stacks;
-//   a forbidden cast puts 25% of the spell's base damage as buildup on its own bar.
+// ED-39, ED-40, ED-41, SB-06
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -26,7 +17,6 @@
 
 namespace
 {
-	// The rules' numbers, written out so a changed value fails here.
 	constexpr float B287_ED39_ELEMENT_RESISTANCE = -5.0f;
 	constexpr float B287_ED39_REALITY_RESISTANCE = -15.0f;
 	constexpr float B287_ED39_PHYSICAL_RESISTANCE = 0.0f;
@@ -39,13 +29,9 @@ namespace
 	constexpr float B287_SB06_STACK_MULTIPLIERS[] = {1.0f, 1.0f, 2.0f, 4.0f};
 	constexpr float B287_NO_STACK_MULTIPLIER = 1.0f;
 
-	/** A hit's EP cost large enough that 5% of it is a whole number of EP. */
 	constexpr float B287_HIT_EP_COST = 100.0f;
-	/** A hit's EP cost so large that one Guard fills the overload window. */
 	constexpr float B287_FLOODING_HIT_EP_COST = 100000.0f;
-	/** A forbidden spell's base damage: small enough that its cost neither kills nor caps the bar. */
 	constexpr float B287_FORBIDDEN_SPELL_BASE_DAMAGE = 40.0f;
-	/** Efficiency's absorption scaling fraction for a character with nothing invested. */
 	constexpr float B287_NO_EFFICIENCY = 0.0f;
 	constexpr int32 B287_REQUIRED_MIND = 2;
 	constexpr int32 B287_REQUIRED_BODY = 1;
@@ -59,7 +45,6 @@ BEGIN_DEFINE_SPEC(FBrokenDarknessSpec, "WoR.Combat.BrokenDarkness",
 	UCharacterDataComponent *BDChar = nullptr;
 	UBrokenDarknessManager *BD = nullptr;
 
-	/** A born Broken Darkness caster with nothing invested, flipped and on its base Darkness pool. */
 	void SpawnBrokenDarkness()
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -76,7 +61,6 @@ BEGIN_DEFINE_SPEC(FBrokenDarknessSpec, "WoR.Combat.BrokenDarkness",
 		BD->InitializeBornBrokenDarkness();
 	}
 
-	/** The holder guards a successful hit of Element costing EPCost. */
 	void Guard(ESpellElement Element, bool bPerfect, float EPCost)
 	{
 		FDefenseResult Result;
@@ -85,7 +69,6 @@ BEGIN_DEFINE_SPEC(FBrokenDarknessSpec, "WoR.Combat.BrokenDarkness",
 		BD->OnDefenseResolved(EDefenseType::Block, Result, Element, EPCost, bPerfect);
 	}
 
-	/** EP gained by one Guard of a Fire hit costing B287_HIT_EP_COST, from empty. */
 	int32 EPFromOneGuard(bool bPerfect)
 	{
 		BDChar->CurrentEP = 0;
@@ -164,7 +147,6 @@ void FBrokenDarknessSpec::Define()
 				Guard(Element, true, B287_HIT_EP_COST);
 				TestEqual(*FString::Printf(TEXT("%s: no EP gained"), *UEnum::GetValueAsString(Element)), BDChar->CurrentEP, StartEP);
 			}
-			// A guarded Reality hit drains instead (the cleanse), so it never gains.
 			BDChar->CurrentEP = StartEP;
 			Guard(ESpellElement::Reality, true, B287_HIT_EP_COST);
 			TestTrue(*FString::Printf(TEXT("Reality: no EP gained (%d -> %d)"), StartEP, BDChar->CurrentEP), BDChar->CurrentEP <= StartEP);
@@ -245,7 +227,6 @@ void FBrokenDarknessSpec::Define()
 		});
 	});
 
-	// Tests FWorldStatRequirements::ExactlyMatchedBy only; the cast path that reads it (ActionExecutor) is PIE-checked.
 	Describe("The forbidden-cast waiver gate (ED-41)", [this]()
 	{
 		It("applies only when the world levels exactly match the spell's requirements", [this]()
@@ -272,4 +253,4 @@ void FBrokenDarknessSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
