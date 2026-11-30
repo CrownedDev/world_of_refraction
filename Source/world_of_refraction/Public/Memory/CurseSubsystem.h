@@ -1,12 +1,4 @@
-// CurseSubsystem.h
-// B-378 (MemoryCatalogue §3.8; SLF's curses, D-100): this player's curses. A memory whose rewards include a Curse gives
-// it when it goes into this player's journal (UMemoryJournalSubsystem::OnMemoryRecorded, on any machine); a RemoveCurse
-// reward lifts it. A curse lasts across runs until removed (saved, FSavedCurses). It is also a key: the CurseHeld
-// condition reads it (FWoRConditionContext::HeldCurses). What it weakens in a fight is B-378b.
-// Q-378 (changed by Crown, 2026-11-08): a hidden quest gives one too (a step's Rewards, or its end memory); the player
-// can clear one (ClearCurse; the hub's button is B-378b); a cleared curse comes back when its giving memory's or
-// quest step's conditions are met again (RegainFrom; CheckRegain for memories, UHiddenQuestSubsystem for steps).
-// Debug: GetCursesString; wor.Curse.Print / wor.Curse.Clear.
+// D-100, Q-378
 
 #pragma once
 

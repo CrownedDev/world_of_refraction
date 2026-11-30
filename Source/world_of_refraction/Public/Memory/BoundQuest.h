@@ -1,7 +1,4 @@
-// BoundQuest.h
-// B-381 (D-165, MemoryCatalogue §3.11; NieR: Automata's weapon stories): a hidden quest a weapon, adapter, apparel
-// piece or evolution carries. It starts at a memory event while the player wears the item (worn, upgraded, used a
-// certain way: Conditions), for the player who wears it (Q-235d). Read by UHiddenQuestSubsystem::StartGearQuests.
+// D-165, Q-235d
 
 #pragma once
 

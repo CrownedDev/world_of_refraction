@@ -1,10 +1,4 @@
-// CurseData.h
-// B-378b (MemoryCatalogue §3.8, D-100; SLF's curses): what a curse is and what it weakens. A curse is held by id
-// (UCurseSubsystem, given by a memory's Curse reward whose RewardId is CurseId); this asset gives it a name, a journal
-// text (Crown's) and its penalty: stat lines and resistances added to the holder's own party characters while held
-// (negative values weaken). Debug: GetCurseString, PrintCurse in the Details panel.
-// B-390 (D-169, Crown): a curse has a tier (F to S, like items) and an essence; clearing it at the hub costs that
-// essence at the tier's step of the item essence price ladder (EconomyYield::GetTypedEssencePurchaseCostForTier).
+// D-100, D-169
 
 #pragma once
 
@@ -16,7 +10,7 @@
 #include "Inventory/ItemTier.h"
 #include "CurseData.generated.h"
 
-/** B-390 (D-169): the essence a curse's clear is paid in, chosen per curse. */
+/** The essence a curse's clear is paid in, chosen per curse. (D-169) */
 UENUM(BlueprintType)
 enum class ECurseClearEssence : uint8
 {

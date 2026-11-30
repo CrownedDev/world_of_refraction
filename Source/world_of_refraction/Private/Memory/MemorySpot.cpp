@@ -1,4 +1,3 @@
-// MemorySpot.cpp
 
 #include "Memory/MemorySpot.h"
 
