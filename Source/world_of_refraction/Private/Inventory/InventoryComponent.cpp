@@ -1,5 +1,3 @@
-// InventoryComponent.cpp
-// Character inventory storage and management implementation
 
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/GearFind.h"
@@ -12,54 +10,43 @@
 #include "Character/CharacterData.h"
 #include "Inventory/InventoryData.h"
 #include "Loadout/FSavedLoadout.h"
-#include "Loadout/WornGear.h"      // B-568: the rolled kit's loadout
-#include "Trial/EnemyKit.h"        // B-567c: FitInnateBudget
-#include "Trial/EnemyKitRoll.h"    // B-568
+#include "Loadout/WornGear.h"
+#include "Trial/EnemyKit.h"
+#include "Trial/EnemyKitRoll.h"
 #include "WoRLog.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
-#include "Currency/EconomyService.h"            // B-534: IsOutOfCombat
-#include "Equipment/Durability/GearRepair.h"     // B-534: PlanRestore
+#include "Currency/EconomyService.h"
+#include "Equipment/Durability/GearRepair.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/FCrystalId.h"
 #include "Equipment/Crystals/StatStone.h"
-#include "Equipment/Crystals/FFusionId.h"            // fusion attach identity
-#include "Equipment/Crystals/CrystalTypeHelpers.h"   // IsGemType / IsValidFusionPair / IsElementalFusion
-#include "Equipment/Crystals/ItemIdentity.h"         // GetMaxDurability + GetDisplayName for attach
-#include "Pool/PoolSubsystem.h" // InitializeFromPool draw source (step 2)
-#include "Loadout/LoadoutComponent.h" // B-380c: NotifyApparelChanged
+#include "Equipment/Crystals/FFusionId.h"
+#include "Equipment/Crystals/CrystalTypeHelpers.h"
+#include "Equipment/Crystals/ItemIdentity.h"
+#include "Pool/PoolSubsystem.h"
+#include "Loadout/LoadoutComponent.h"
 #include "Party/Party.h"
-#include "Party/PartySessionSubsystem.h" // B-091: party members draw the shared armoury
-#include "Equipment/EquipmentDataBase.h" // B-091: gear display names
-#include "Inventory/ItemTier.h" // TierHelpers::GetTierName for the instance dump
-#include "Equipment/FRuntimeAttachedItem.h" // attached-crystal description in the instance dump
-#include "Equipment/GearSockets.h"         // D-231: IsCrystalFixed
+#include "Party/PartySessionSubsystem.h"
+#include "Equipment/EquipmentDataBase.h"
+#include "Inventory/ItemTier.h"
+#include "Equipment/FRuntimeAttachedItem.h"
+#include "Equipment/GearSockets.h"  // D-231
 #include "Combat/CombatConstants.h"
-#include "Combat/TurnManager.h" // speed-notify on speed-relevant crystal detach
+#include "Combat/TurnManager.h"
 #include "Equipment/Crystals/CrystalEffectTable.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Character/FPillarWeights.h"
-#include "Character/CharacterDataComponent.h" // owner Luck for the pickup quality roll
-#include "Currency/EconomyYield.h"            // RollQuality (§11 weighted drop curve)
+#include "Character/CharacterDataComponent.h"
+#include "Currency/EconomyYield.h"
 #include "WoRAuthority.h"
-#include "GameFramework/PlayerController.h" // wor.Crystal.BreakLocked (B-534 debug)
+#include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
-#include <type_traits>                        // std::is_same_v for the weapon/ring socket templates
+#include <type_traits>
 
 namespace
 {
-    /** OBSOLETE (B-335, D-127; delete in the D-124 sweep): per-instance random rolls retire;
-     *  gear keeps tier + quality. Reached only when an asset opts in (default off).
-     *  U2 pickup roll — when the asset opts in (bRandomGenerateOnPickup), a fresh
-     *  instance ROLLS its stat/resistance layers at acquisition:
-     *    - MaxPools seed from the per-asset override (when set) or the tier budget
-     *      (POOL_OVERRIDE_USE_TIER sentinel); the roll then consumes the STORED
-     *      MaxPool, so a future add/subtract lever mutates the pool and re-rolls.
-     *    - Pillar percents roll alongside on the tier budget (not separately metered).
-     *    - The result OVERWRITES the CreateFrom* copy as authored Base + fresh roll,
-     *      so the asset's PREVIEW Generated layer cannot leak into a real instance.
-     *    - Stat/ResistancePool (charge meters) stay 0 — start empty per design.
-     *  Toggle-off assets never reach here; their entries keep the CreateFrom* copy. */
+    // OBSOLETE (B-335, D-127; delete in the D-124 sweep): per-instance random rolls retire; gear keeps tier + quality.
     void ApplyPickupRoll(const UEquipmentDataBase *Asset,
                          FEquipmentStatBonus &StatBonus, FResistanceBonus &ResistanceBonus,
                          int32 &StatMaxPool, int32 &ResistanceMaxPool)
@@ -84,8 +71,6 @@ namespace
         ResistanceBonus.Accumulate(FreshResistance);
     }
 
-    /** Owner's normalized Luck for the pickup quality roll (0 when no character data resolves).
-     *  Mirrors the GetEquipmentModifiedLuck convention every other Luck consumer reads. */
     float ResolveInventoryOwnerLuck(const UActorComponent *Comp)
     {
         if (Comp)
@@ -101,19 +86,15 @@ namespace
         return 0.0f;
     }
 
-    /** Build the runtime evolution attachment that REFERENCES an owned entry (player-attach, gear-i).
-     *  Mirrors the primary-slot inflation copy: asset + leveled Tier + rolled state, plus the
-     *  InstanceID link that marks it player-attached (vs authored-locked, which FromAttachedItem
-     *  leaves invalid). */
     FRuntimeAttachedItem MakeEvolutionAttachment(const FEvolutionInventoryEntry &Entry, FGuid EvoInstanceID)
     {
         FRuntimeAttachedItem Runtime;
         Runtime.Kind = EAttachedItemKind::Evolution;
         FEvolutionAttachment &Att = Runtime.Evolution;
         Att.Item = Entry.Item;
-        Att.InstanceID = EvoInstanceID;                                       // link to the owned entry (gear-i)
-        Att.Tier = Entry.Tier;                                                // leveled instance tier (Part C7)
-        Att.CurrentDurability = Entry.CurrentDurability;                      // persisted durability (gear-durability) — worn evos stay worn
+        Att.InstanceID = EvoInstanceID;
+        Att.Tier = Entry.Tier;
+        Att.CurrentDurability = Entry.CurrentDurability;
 
         Att.GeneratedStatBonus = Entry.GeneratedStatBonus;
         Att.GeneratedResistance = Entry.GeneratedResistance;
@@ -124,13 +105,9 @@ namespace
         return Runtime;
     }
 
-    /** Build a runtime crystal / augment-stone attachment for a player socket op. DEBIT model —
-     *  the socketed crystal is fungible slot state (destroyed on detach, no owned-entry link,
-     *  unlike MakeEvolutionAttachment). A gem writes Kind=Crystal seeded to the tier max durability;
-     *  an augment stone writes Kind=AugmentStone with 0 durability (stones never wear). */
     FRuntimeAttachedItem MakeCrystalAttachment(FCrystalId Id, bool bIsStone)
     {
-        Id = StatStone::Normalize(Id); // B-353 (D-142): an old single-stat stone attaches as a StatStone
+        Id = StatStone::Normalize(Id);  // D-142
         FRuntimeAttachedItem Runtime;
         Runtime.Kind = bIsStone ? EAttachedItemKind::AugmentStone : EAttachedItemKind::Crystal;
         Runtime.Crystal.Id = Id;
@@ -138,9 +115,6 @@ namespace
         return Runtime;
     }
 
-    /** Build a runtime fusion attachment from the two-half identity (fuse-and-socket — fusions have
-     *  no loose-inventory home; the caller consumes the two halves from the crystal stacks). Seeds
-     *  whole-fusion durability via GetMaxDurability (gem-seeded; 0 for an augmented fusion). */
     [[maybe_unused]] FRuntimeAttachedItem MakeFusionAttachment(const FFusionId &FusionId) // OBSOLETE (B-352): only the discarded branch calls it
     {
         FRuntimeAttachedItem Runtime;
@@ -150,8 +124,6 @@ namespace
         return Runtime;
     }
 
-    /** One-evo-one-slot guard: true if EvoInstanceID is already referenced by any primary slot
-     *  (across saved loadouts) or any gear attachment (owned weapons/rings). */
     bool IsEvolutionSlottedAnywhere(const UInventoryComponent &Inv, FGuid EvoInstanceID)
     {
         for (const FCombatLoadout &L : Inv.SavedLoadouts)
@@ -160,7 +132,6 @@ namespace
             {
                 return true;
             }
-            // B-380d review: an evolution in a worn apparel socket is slotted too.
             for (const FApparelEntry &Piece : L.Apparel)
             {
                 if (Piece.AttachedItem.IsEvolution() && Piece.AttachedItem.Evolution.InstanceID == EvoInstanceID)
@@ -186,7 +157,6 @@ namespace
         return false;
     }
 
-    /** Share of an evolution's max durability lost when the player removes it from gear (§5.3b). */
     constexpr float EVOLUTION_REMOVAL_WEAR_FRACTION = 0.10f;
 
     template <class TEntry>
@@ -198,8 +168,6 @@ namespace
         return IsRingGear<TEntry> ? TEXT("ring") : TEXT("weapon");
     }
 
-    /** Authority gate for the socket ops (WoRAuthority). A null owner is refused silently; every
-     *  op failed further in without one anyway (no evolution or crystal inventory to read). */
     bool GearOpHasAuthority(const AActor *Owner, const TCHAR *Op)
     {
         if (!WoRAuthority::HasAuthority(Owner))
@@ -213,7 +181,6 @@ namespace
         return true;
     }
 
-    /** Index of the weapon/ring with GearID, or INDEX_NONE (logged). */
     template <class TEntry>
     int32 FindGearIndex(const TArray<TEntry> &Gear, FGuid GearID, const TCHAR *Op)
     {
@@ -226,8 +193,6 @@ namespace
         return Index;
     }
 
-    /** Index of the weapon/ring with GearID whose socket is empty (an attach never overwrites), or
-     *  INDEX_NONE (logged). */
     template <class TEntry>
     int32 FindEmptyGearSlot(const TArray<TEntry> &Gear, FGuid GearID, const TCHAR *Op)
     {
@@ -249,8 +214,6 @@ namespace
     }
 }
 
-// ==================== SHARED WEAPON/RING SOCKET BODIES (B-026) ====================
-
 template <class TEntry>
 bool UInventoryComponent::AttachEvolutionToGear(TArray<TEntry> &Gear, FGuid GearID, FGuid EvoInstanceID, const TCHAR *Op)
 {
@@ -259,7 +222,6 @@ bool UInventoryComponent::AttachEvolutionToGear(TArray<TEntry> &Gear, FGuid Gear
         return false;
     }
 
-    // Resolve the owned evolution entry being attached (the reference target — it PERSISTS in EvoInv).
     const FEvolutionInventoryEntry *Entry = FindOwnedEvolution(GetOwner(), EvoInstanceID);
     if (!Entry || !Entry->Item)
     {
@@ -268,7 +230,6 @@ bool UInventoryComponent::AttachEvolutionToGear(TArray<TEntry> &Gear, FGuid Gear
         return false;
     }
 
-    // One evo, one slot: reject if it is already referenced by any primary or gear slot.
     if (IsEvolutionSlottedAnywhere(*this, EvoInstanceID))
     {
         UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: evolution %s already slotted elsewhere"), Op,
@@ -282,7 +243,6 @@ bool UInventoryComponent::AttachEvolutionToGear(TArray<TEntry> &Gear, FGuid Gear
         return false;
     }
 
-    // Reference the owned entry (entry stays in EvoInv->Entries — reference model, not move).
     Gear[Index].AttachedItem = MakeEvolutionAttachment(*Entry, EvoInstanceID);
     HandleGearSocketChanged(GearID);
     UE_LOG(LogTemp, Log, TEXT("[InventoryComponent] Attached evolution %s (tier %d) to %s %s"),
@@ -299,10 +259,7 @@ bool UInventoryComponent::AttachCrystalToGear(TArray<TEntry> &Gear, FGuid GearID
         return false;
     }
 
-    // B-351 (D-141): a gem goes in the element socket, a stone in the stone socket, on a weapon or an adapter alike
-    // (the weapon-only stone guard of D-009 retires). B-480 (D-210): the two sockets take a crystal (or an evolution)
-    // and a stone, or two stones (the same stat stacks): a stone goes in the stone socket, else in an empty element
-    // socket. A second gem, or a third stone, is refused.
+    // D-141, D-009, D-210
     if (CrystalTypeHelpers::IsPotionType(Id.Type))
     {
         UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: %s fits no socket (a potion, D-253)"), Op, *ItemIdentity::GetDisplayName(Id));
@@ -314,7 +271,7 @@ bool UInventoryComponent::AttachCrystalToGear(TArray<TEntry> &Gear, FGuid GearID
     {
         return false;
     }
-    // D-231 point 5 (B-540): a piece set to one crystal type takes only that gem.
+    // D-231
     const UEquipmentDataBase *Asset = nullptr;
     if constexpr (std::is_same_v<TEntry, FWeaponInventoryEntry>)
     {
@@ -337,9 +294,6 @@ bool UInventoryComponent::AttachCrystalToGear(TArray<TEntry> &Gear, FGuid GearID
         return false;
     }
 
-    // DEBIT BEFORE WRITE via the SILENT atomic core (the component dispatches gem/stone internally).
-    // Silent so the socket fires exactly ONE signal — the Equipped below — not Removed + Equipped.
-    // false means the crystal isn't owned: reject with no phantom socket.
     if (!CommitRemoveCrystals({Id}))
     {
         UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: %s not owned — nothing debited, socket rejected"), Op,
@@ -366,15 +320,15 @@ bool UInventoryComponent::AttachFusionToGear(TArray<TEntry> &Gear, FGuid GearID,
     }
     if constexpr (FusionRules::RETIRED)
     {
-        // B-352 (D-141): fusions retire; nothing is fused or debited. OBSOLETE body below, deleted in the D-124 sweep.
+        // D-141
+        // OBSOLETE body below, deleted in the D-124 sweep.
         UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: fusions are retired (D-141) - refused, nothing debited"), Op);
         return false;
     }
     else
     {
-        // OBSOLETE (B-352, D-141; delete in the D-124 sweep): the fuse. Discarded while FusionRules::RETIRED.
+        // OBSOLETE (B-352, D-141; delete in the D-124 sweep): the fuse.
 
-        // Validate the pair before touching anything (stat-stone + one contributor; evolution can't be a half).
         if (!CrystalTypeHelpers::IsValidFusionPair(FusionId.HalfA.Type, FusionId.HalfB.Type))
         {
             UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: invalid fusion pair — rejected"), Op);
@@ -383,8 +337,6 @@ bool UInventoryComponent::AttachFusionToGear(TArray<TEntry> &Gear, FGuid GearID,
 
         if constexpr (IsRingGear<TEntry>)
         {
-            // Inline ring-guard (mirrors URingData::IsDataValid:40-44): rings accept only ELEMENTAL fusions
-            // (one gem half); augmented fusions (two stones) are weapon-only.
             if (!CrystalTypeHelpers::IsElementalFusion(FusionId.HalfA.Type, FusionId.HalfB.Type))
             {
                 UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: augmented fusions are weapon-only — rejected on ring"), Op);
@@ -398,10 +350,6 @@ bool UInventoryComponent::AttachFusionToGear(TArray<TEntry> &Gear, FGuid GearID,
             return false;
         }
 
-        // Consume both halves atomically (the fuse) via the SILENT core — the component dispatches each
-        // half to Crystals or Stones internally. The core does the verify-then-commit and the identical-halves
-        // count (HalfA == HalfB → needs 2) for free, and stays silent so the fuse fires one signal
-        // (Equipped) below.
         if (!CommitRemoveCrystals({FusionId.HalfA, FusionId.HalfB}))
         {
             return false;
@@ -431,14 +379,12 @@ bool UInventoryComponent::RemoveEvolutionFromGear(TArray<TEntry> &Gear, FGuid Ge
         return false;
     }
 
-    if (GearSockets::IsCrystalFixed(Gear[Index])) // D-231 (B-532)
+    if (GearSockets::IsCrystalFixed(Gear[Index]))  // D-231
     {
         UE_LOG(LogTemp, Log, TEXT("[InventoryComponent] %s: %s %s is prebuilt with a fixed evolution"), Op, GearLabel<TEntry>(), *GearID.ToString());
         return false;
     }
     FRuntimeAttachedItem &Attached = Gear[Index].AttachedItem;
-    // Must be a PLAYER-ATTACHED evolution: valid InstanceID. Authored-locked (invalid InstanceID) is
-    // a built-in evolution and cannot be removed.
     if (!Attached.IsEvolution() || !Attached.Evolution.InstanceID.IsValid())
     {
         UE_LOG(LogTemp, Warning,
@@ -448,26 +394,22 @@ bool UInventoryComponent::RemoveEvolutionFromGear(TArray<TEntry> &Gear, FGuid Ge
     }
     const FGuid EvoInstanceID = Attached.Evolution.InstanceID;
 
-    // Resolve the owned entry (persisted all along — reference model).
     FEvolutionInventoryEntry *Entry = FindOwnedEvolution(GetOwner(), EvoInstanceID);
     if (!Entry)
     {
         UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: attachment InstanceID %s resolves to no owned entry"), Op,
                *EvoInstanceID.ToString());
-        return false; // data inconsistency — do not clear the slot
+        return false;
     }
 
-    // Copy the worn runtime durability back onto the persisted entry, less the removal wear.
     const int32 MaxDur = Entry->Item ? Entry->Item->MaxDurability : 0;
     Entry->CurrentDurability =
         FMath::Max(0, Attached.Evolution.CurrentDurability - FMath::CeilToInt(MaxDur * EVOLUTION_REMOVAL_WEAR_FRACTION));
 
-    // Un-reference: clear the gear slot regardless (the evo leaves the weapon/ring).
     Gear[Index].RemoveCrystal();
     HandleGearSocketChanged(GearID);
 
-    // Q-159: an evolution is equipment, never lost to wear. If the removal wear took it to 0 it
-    // returns to the inventory broken (repairable), no longer dismantled (§5.3b, superseded).
+    // Q-159
     UE_LOG(LogTemp, Log, TEXT("[InventoryComponent] Removed evolution %s from %s %s -> inventory (durability %d%s, %.0f%% wear)"),
            *EvoInstanceID.ToString(), GearLabel<TEntry>(), *GearID.ToString(), Entry->CurrentDurability,
            Entry->CurrentDurability <= 0 ? TEXT(", broken") : TEXT(""), EVOLUTION_REMOVAL_WEAR_FRACTION * 100.0f);
@@ -483,18 +425,14 @@ bool UInventoryComponent::RemoveCrystalFromGear(TArray<TEntry> &Gear, int32 Inde
         return false;
     }
 
-    if (!bStoneSocket && GearSockets::IsCrystalFixed(Gear[Index])) // D-231 (B-532): its stone may still come off
+    if (!bStoneSocket && GearSockets::IsCrystalFixed(Gear[Index]))  // D-231
     {
         UE_LOG(LogTemp, Log, TEXT("[InventoryComponent] RemoveCrystal: %s is prebuilt with a fixed crystal"), *Gear[Index].PersistentID.ToString());
         return false;
     }
-    // B-533 (D-231): only the chosen socket clears; what comes out is destroyed. (B-351b cleared both.)
+    // D-231
     FRuntimeAttachedItem &Socket = bStoneSocket ? Gear[Index].StoneSocket : Gear[Index].AttachedItem;
     const bool bHadAttachment = !Socket.IsEmpty();
-    // Speed-relevance gate, read BEFORE the detach: a TurnSpeed-contributing stone
-    // (plain TurnSpeedStone or a fusion with a TurnSpeed half/bonus — same
-    // GetAttachedStonePercent read the turn speed layers use) feeds the stone factor,
-    // so its removal must recalc turn order. Non-speed stones skip the notify.
     const bool bWasSpeedStone = CrystalEffectTable::GetAttachedStonePercent(Socket, ESubStat::TurnSpeed) > 0.0f;
 
     if (bStoneSocket)
@@ -503,16 +441,13 @@ bool UInventoryComponent::RemoveCrystalFromGear(TArray<TEntry> &Gear, int32 Inde
     }
     else
     {
-        Gear[Index].RemoveCrystal(); // the element socket and the spells it gave
+        Gear[Index].RemoveCrystal();
     }
     if (bHadAttachment)
     {
         HandleGearSocketChanged(Gear[Index].PersistentID);
     }
 
-    // Notify TurnManager so the stone factor re-reads for this actor.
-    // Out-of-combat / pre-combat case: actor isn't in Combatants, the loop in
-    // OnActorSpeedChanged simply finds no match and returns — safe no-op.
     if (bWasSpeedStone)
     {
         if (UWorld *World = GetWorld())
@@ -546,20 +481,19 @@ void UInventoryComponent::BeginPlay()
 
 namespace
 {
-    /** B-347b (Q-347): Saved names a home piece the open run left at home (so the member's copy can't hold it). */
+    // Q-347
     bool HoldsPieceLeftHome(const UPoolSubsystem &Pool, const FSavedLoadout &Saved)
     {
         const auto LeftHome = [&Pool](const FGuid &ID) { return ID.IsValid() && !Pool.IsInRunView(ID); };
         if (LeftHome(Saved.PrimaryWeaponInstance) || LeftHome(Saved.PrimaryRingInstance) ||
             LeftHome(Saved.PrimaryEvolutionInstance) || LeftHome(Saved.SecondaryWeaponInstance) ||
-            LeftHome(Saved.PrimaryOffHandInstance) || LeftHome(Saved.SecondaryOffHandInstance)) // B-477: the sets' off hands
+            LeftHome(Saved.PrimaryOffHandInstance) || LeftHome(Saved.SecondaryOffHandInstance))
         {
             return true;
         }
         return Saved.EquippedRings.ContainsByPredicate([&LeftHome](const FResonatorRingSlot &Slot) { return LeftHome(Slot.RingInstance); });
     }
 
-    /** B-309d3: the owner's class, for FCombatLoadout::EditSlots; Generic (the widest mirror) with no character data. */
     ECharacterClass LoadoutClassOf(const AActor *Owner)
     {
         const UCharacterDataComponent *CharComp = Owner ? Owner->FindComponentByClass<UCharacterDataComponent>() : nullptr;
@@ -576,9 +510,7 @@ void UInventoryComponent::PushCustomLoadoutsToPool()
     }
     const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
     const ECharacterClass Class = CharComp && CharComp->CharacterData ? CharComp->CharacterData->CharacterClass : ECharacterClass::Generic;
-    // B-347b (Q-347): a loadout drawn during a run naming a piece left at home is written back as stored (the copy had
-    // that slot emptied); also after the layer closes, as ExitTrial's save and EndPlay push after EndRunLayer.
-    // Edits to such a loadout during the run are not kept (it can't be equipped there anyway).
+    // Q-347
     TArray<FSavedLoadout> Custom;
     int32 Kept = 0;
     for (const FCombatLoadout &Loadout : SavedLoadouts)
@@ -616,16 +548,14 @@ bool UInventoryComponent::WearWornGear(FCombatLoadout &Active)
     }
     const ECharacterClass Class = CharComp->CharacterData ? CharComp->CharacterData->CharacterClass : ECharacterClass::Generic;
     const UEvolutionInventoryComponent *EvoInv = GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>();
-    // The lore loadout in its place lends only what the record doesn't hold (its name and item slots).
     FCombatLoadout Built = FCombatLoadout::CreateFromWornGear(*Worn, Class, this, EvoInv, Active.bShowPrimary);
     Built.LoadoutName = Active.LoadoutName;
     Built.ItemSlots = Active.ItemSlots;
     Built.bAutoEquipItemsOnCombatStart = Active.bAutoEquipItemsOnCombatStart;
     Built.bLore = Active.bLore;
     Active = MoveTemp(Built);
-    // B-347b's rule: a piece the run left at home can't be worn here, and the stored record keeps it.
     TArray<FGuid> Pieces = Worn->GetPieceIDs();
-    Pieces.RemoveAll([Worn](const FGuid &ID) { return Worn->Apparel.Contains(ID); }); // apparel isn't left at home
+    Pieces.RemoveAll([Worn](const FGuid &ID) { return Worn->Apparel.Contains(ID); });
     const FName Key = SharedGearKey;
     bWornGearHeld = Pieces.ContainsByPredicate([Pool, Key](const FGuid &ID) { return Pool->GetGearOwner(ID) == Key && !Pool->IsInRunView(ID); });
     UE_LOG(LogTemp, Log, TEXT("[Inventory] %s wears its record (D-221)%s"), *GetNameSafe(GetOwner()),
@@ -643,7 +573,7 @@ void UInventoryComponent::WriteWornGear()
         return;
     }
     const ECharacterClass Class = CharComp->CharacterData ? CharComp->CharacterData->CharacterClass : ECharacterClass::Generic;
-    Pool->SetWornGear(SharedGearKey, SavedLoadouts[ActiveLoadoutIndex].ToWornGear(Class)); // logs and announces only a change
+    Pool->SetWornGear(SharedGearKey, SavedLoadouts[ActiveLoadoutIndex].ToWornGear(Class));
 }
 
 void UInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -659,8 +589,6 @@ void UInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
     Super::EndPlay(EndPlayReason);
 }
 
-// ==================== SPELL OPERATIONS ====================
-
 void UInventoryComponent::BroadcastInventoryChanged(EInventoryChangeType ChangeType) const
 {
     OnInventoryChanged.Broadcast(ChangeType);
@@ -671,7 +599,7 @@ bool UInventoryComponent::LearnSpell(USpellData *Spell)
     const bool bLearned = Spells.LearnSpell(Spell);
     if (bLearned)
     {
-        PushSkillsToPool(); // B-316b: a learned skill is the member's, kept
+        PushSkillsToPool();
         BroadcastInventoryChanged(EInventoryChangeType::Added);
     }
     return bLearned;
@@ -698,14 +626,12 @@ TArray<USpellData *> UInventoryComponent::GetSpellsByElement(ESpellElement Eleme
     return Spells.GetSpellsByElement(Element);
 }
 
-// ==================== ABILITY OPERATIONS ====================
-
 bool UInventoryComponent::LearnAbility(UAbilityData *Ability)
 {
     const bool bLearned = Abilities.LearnAbility(Ability);
     if (bLearned)
     {
-        PushSkillsToPool(); // B-316b
+        PushSkillsToPool();
         BroadcastInventoryChanged(EInventoryChangeType::Added);
     }
     return bLearned;
@@ -722,7 +648,7 @@ bool UInventoryComponent::UnlearnAbility(UAbilityData *Ability)
     return bUnlearned;
 }
 
-// ==================== THE MEMBER'S SKILLS IN THE STORE (B-316b, Q-316) ====================
+// Q-316
 
 void UInventoryComponent::PullSkillsFromPool()
 {
@@ -769,8 +695,6 @@ TArray<UAbilityData *> UInventoryComponent::GetAbilitiesForWeaponType(EWeaponTyp
     return Abilities.GetAbilitiesForWeaponType(WeaponType);
 }
 
-// ==================== INSTANCE-TIER RESOLUTION (spell-instance arc, ii-b/c) ====================
-
 EItemTier UInventoryComponent::ResolveSpellTier(const AActor *Caster, const USpellData *Spell)
 {
     if (!Spell)
@@ -784,11 +708,11 @@ EItemTier UInventoryComponent::ResolveSpellTier(const AActor *Caster, const USpe
             EItemTier InstanceTier;
             if (Inv->Spells.TryGetSpellTier(Spell, InstanceTier))
             {
-                return InstanceTier; // owned → the caster's leveled instance tier
+                return InstanceTier;
             }
         }
     }
-    return Spell->Tier; // not owned (enemy / authored loadout) → asset tier
+    return Spell->Tier;
 }
 
 EItemTier UInventoryComponent::ResolveAbilityTier(const AActor *Caster, const USkillDataBase *Skill)
@@ -802,18 +726,14 @@ EItemTier UInventoryComponent::ResolveAbilityTier(const AActor *Caster, const US
         if (const UInventoryComponent *Inv = Caster->FindComponentByClass<UInventoryComponent>())
         {
             EItemTier InstanceTier;
-            // Basic attacks aren't learned (LearnAbility rejects them), so Cast→TryGet returns false
-            // and we asset-fall-back below — exactly the intended behaviour.
             if (Inv->Abilities.TryGetAbilityTier(Cast<UAbilityData>(Skill), InstanceTier))
             {
                 return InstanceTier;
             }
         }
     }
-    return Skill->Tier; // not owned / basic attack → asset tier
+    return Skill->Tier;
 }
-
-// ==================== GEAR ACQUISITION (B-251) ====================
 
 namespace
 {
@@ -834,19 +754,15 @@ namespace
 template <class TEntry>
 bool UInventoryComponent::AddGearEntry(TArray<TEntry> &Gear, TEntry Entry, const UEquipmentDataBase &Asset, bool bPickupRoll)
 {
-    // Acquisition is the ONE mint point for the persistent owned-instance guid — the CreateFrom* factories
-    // deliberately leave it invalid (loadout inflation reuses them and must not mint). Tier/Quality are
-    // seeded in the factory, so loadout-inflated entries get them too (cluster 2a).
     Entry.PersistentID = FGuid::NewGuid();
-    if (Asset.bRandomGenerateOnPickup && bPickupRoll) // B-569: an enemy's drop keeps its worn tier, no roll
+    if (Asset.bRandomGenerateOnPickup && bPickupRoll)
     {
-        // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the stat / resistance roll. The Quality roll below stays (Q-335).
+        // Q-335
+        // OBSOLETE (B-335, D-127; delete in the D-124 sweep): the stat / resistance roll.
         ApplyPickupRoll(&Asset, Entry.StatBonus, Entry.ResistanceBonus, Entry.StatMaxPool, Entry.ResistanceMaxPool);
-        // Fresh pickup → roll a per-instance Quality (§11), Luck-biased. Toggle-OFF acquisitions
-        // (purchases, authored gear) skip this and keep the factory's C_Quality placeholder.
         Entry.Quality = EconomyYield::RollQuality(ResolveInventoryOwnerLuck(this));
     }
-    // B-530 (D-223): every ring is an adapter, its own piece by what is socketed: several of one asset are no duplicate.
+    // D-223
     constexpr bool bDuplicateRule = std::is_same_v<TEntry, FWeaponInventoryEntry>;
     const TEntry *Owned = bDuplicateRule ? Gear.FindByPredicate([&Asset](const TEntry &Other) { return GearEntryAsset(Other) == &Asset; }) : nullptr;
     const FGuid OwnedID = Owned ? Owned->PersistentID : FGuid();
@@ -855,7 +771,7 @@ bool UInventoryComponent::AddGearEntry(TArray<TEntry> &Gear, TEntry Entry, const
     BroadcastInventoryChanged(EInventoryChangeType::Added);
     if (OwnedID.IsValid() && !bSuppressDuplicateNotice)
     {
-        // D-115: one copy per character; the choice (Gold or dismantle) is the player's.
+        // D-115
         UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: received a second %s - choose Gold or dismantle (wor.UI.Duplicates)"),
                *GetNameSafe(GetOwner()), *Asset.GetName());
         OnDuplicateGearReceived.Broadcast(Entry.PersistentID, OwnedID);
@@ -873,12 +789,9 @@ bool UInventoryComponent::RemoveGearAt(TArray<TEntry> &Gear, int32 Index)
     const FGuid RemovedID = Gear[Index].PersistentID;
     Gear.RemoveAt(Index);
     PushGearToPool(RemovedID);
-    // Remove*ByPersistentID delegate here, so this single broadcast covers both entry points (no double-fire).
     BroadcastInventoryChanged(EInventoryChangeType::Removed);
     return true;
 }
-
-// ==================== WEAPON OPERATIONS ====================
 
 bool UInventoryComponent::AddWeapon(UWeaponData *Weapon)
 {
@@ -942,7 +855,7 @@ int32 UInventoryComponent::GetWeaponSlotCostTotal() const
 int32 UInventoryComponent::GetRemainingWeaponCapacity() const
 {
     return InventoryConstants::CARRY_IS_CAPPED ? InventoryConstants::MAX_WEAPON_INVENTORY_SLOTS - GetWeaponSlotCostTotal()
-                                               : InventoryConstants::UNLIMITED_CARRY_ROOM; // D-250
+                                               : InventoryConstants::UNLIMITED_CARRY_ROOM;  // D-250
 }
 
 bool UInventoryComponent::CanAddWeapon(UWeaponData *Weapon) const
@@ -954,15 +867,12 @@ bool UInventoryComponent::CanAddWeapon(UWeaponData *Weapon) const
 
     if (bPassingGearThrough)
     {
-        return true; // B-432: bought for another member, handed on at once
+        return true;
     }
 
-    // Base weapon costs 1 slot
     int32 Cost = InventoryConstants::WEAPON_BASE_SLOT_COST;
     return GetRemainingWeaponCapacity() >= Cost;
 }
-
-// ==================== WEAPON CRYSTAL OPERATIONS ====================
 
 bool UInventoryComponent::RemoveCrystalFromWeapon(int32 WeaponIndex)
 {
@@ -973,8 +883,6 @@ bool UInventoryComponent::RemoveStoneFromWeapon(int32 WeaponIndex)
 {
     return RemoveCrystalFromGear(Weapons, WeaponIndex, true);
 }
-
-// ==================== RING OPERATIONS ====================
 
 bool UInventoryComponent::AddDroppedGear(UEquipmentDataBase *Piece, EItemTier Tier)
 {
@@ -1039,14 +947,13 @@ int32 UInventoryComponent::RemoveFromSavedLoadouts(const FGuid &PersistentID)
         UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: took instance %s out of %d saved loadout(s)"),
                *GetNameSafe(GetOwner()), *PersistentID.ToString(), Changed);
     }
-    // D-116: also fills an active loadout that was already empty; counts as a change so listeners hear it.
+    // D-116
     Changed += RefillActivePrimary(PersistentID) ? 1 : 0;
     return Changed;
 }
 
 namespace InventoryStrip
 {
-    /** B-309d3: takes the piece out of the slots: an off hand alone, else its slot; the adapter loadout closes up. */
     bool StripSlots(FCombatLoadout &Loadout, const FGuid &PersistentID)
     {
         bool bRemoved = false;
@@ -1072,13 +979,12 @@ namespace InventoryStrip
             }
             for (FLoadoutSlot &Later : Loadout.Slots)
             {
-                Later.Place -= Later.Place > Place ? 1 : 0; // as the old RemoveAt moved the later adapters up
+                Later.Place -= Later.Place > Place ? 1 : 0;
             }
         }
         return bRemoved;
     }
 
-    /** The old fields' strip, for what no slot mirrors (EditSlots keeps it), and the type fields and the active ring. */
     bool StripOldFields(FCombatLoadout &Loadout, const FGuid &PersistentID);
 }
 
@@ -1100,7 +1006,7 @@ bool UInventoryComponent::StripFromLoadout(FCombatLoadout &Loadout, const FGuid 
 bool InventoryStrip::StripOldFields(FCombatLoadout &Loadout, const FGuid &PersistentID)
 {
     bool bRemoved = false;
-    // B-477 (D-209): an off hand that goes leaves its set's main hand alone.
+    // D-209
     for (FWeaponLoadoutEntry *Set : {&Loadout.PrimaryWeapon, &Loadout.SecondaryWeapon})
     {
         if (Set->OffHandEntry.PersistentID == PersistentID)
@@ -1140,7 +1046,6 @@ bool InventoryStrip::StripOldFields(FCombatLoadout &Loadout, const FGuid &Persis
             continue;
         }
         Loadout.RingLoadout.RemoveAt(RingIndex);
-        // Keep the same ring active when an earlier slot goes; clamp when the active one goes.
         if (RingIndex < Loadout.ActiveRingIndex)
         {
             --Loadout.ActiveRingIndex;
@@ -1153,7 +1058,6 @@ bool InventoryStrip::StripOldFields(FCombatLoadout &Loadout, const FGuid &Persis
 
 bool UInventoryComponent::LoadoutHasPrimary(const FCombatLoadout &Loadout)
 {
-    // A weapon counts with a Weapon or None type (AutoPopulateLoadout leaves None), as the fight reads it.
     const bool bWeaponType = Loadout.PrimarySlotType == EPrimarySlotType::Weapon || Loadout.PrimarySlotType == EPrimarySlotType::None;
     return (bWeaponType && Loadout.PrimaryWeapon.IsValid()) ||
            (Loadout.PrimarySlotType == EPrimarySlotType::Ring && Loadout.PrimaryRing.IsValid()) ||
@@ -1176,32 +1080,29 @@ bool UInventoryComponent::LoadoutHasGear(const FCombatLoadout &Loadout)
 {
     const bool bPrimary = LoadoutHasPrimary(Loadout);
     const bool bSecondary = Loadout.SecondarySlotType == ESecondarySlotType::Weapon && Loadout.SecondaryWeapon.IsValid();
-    // The active ring, as ABattleGameMode::CanEnterCombat reads it (GetActiveRing).
     const bool bRings = Loadout.RingLoadout.IsValidIndex(Loadout.ActiveRingIndex) && Loadout.RingLoadout[Loadout.ActiveRingIndex].IsValid();
     return bPrimary || bSecondary || bRings;
 }
 
-// ==================== OWNED GEAR SYNC (B-085, Q-085) ====================
+// Q-085
 
 namespace InventoryGearSync
 {
     const UObject *GetGearAsset(const FWeaponInventoryEntry &Entry) { return Entry.Weapon; }
     const UObject *GetGearAsset(const FRingInventoryEntry &Entry) { return Entry.Ring; }
 
-    /** The owned weapon or ring with ID (const or not, as Owned is), or null. */
     template <typename TArrayType>
     auto FindOwned(TArrayType &Owned, const FGuid &ID)
     {
         return ID.IsValid() ? WoRGearFind::Find(Owned, ID) : nullptr;
     }
 
-    /** Calls WeaponFunc / RingFunc on each weapon and ring entry the loadout holds. */
     template <typename TLoadout, typename FWeaponFunc, typename FRingFunc>
     void ForEachGearSlot(TLoadout &Loadout, FWeaponFunc &&WeaponFunc, FRingFunc &&RingFunc)
     {
         WeaponFunc(Loadout.PrimaryWeapon.WeaponEntry);
         WeaponFunc(Loadout.SecondaryWeapon.WeaponEntry);
-        // B-477 (D-209): a set's off hand is owned gear too (linked, refreshed and written like a main hand).
+        // D-209
         WeaponFunc(Loadout.PrimaryWeapon.OffHandEntry);
         WeaponFunc(Loadout.SecondaryWeapon.OffHandEntry);
         RingFunc(Loadout.PrimaryRing.RingEntry);
@@ -1211,9 +1112,6 @@ namespace InventoryGearSync
         }
     }
 
-    /** B-309d3: ForEachGearSlot for a writer, through the slots (FCombatLoadout::EditGearEntries). The order is the slots'
-     *  (each main hand then its off hand), then what no slot holds: two unlinked copies of one asset may link or adopt the
-     *  other way round from before, which is the same gear either way. */
     template <typename FWeaponFunc, typename FRingFunc>
     void EditGearSlots(FCombatLoadout &Loadout, ECharacterClass Class, FWeaponFunc &&WeaponFunc, FRingFunc &&RingFunc)
     {
@@ -1229,13 +1127,11 @@ namespace InventoryGearSync
         });
     }
 
-    /** The owned entry onto the slot; the slot keeps its own spell picks (a Resonator ring slot's). */
     template <typename TEntry>
     void CopyOwned(TEntry &Slot, const TEntry &Owned)
     {
         TArray<USpellData *> Picks = MoveTemp(Slot.AssignedSpells);
-        // B-351d (D-145): an edited copy's spell-list picks lead until WriteLoadoutToOwned, like its skill picks; only
-        // while the owned item still holds the same crystal (review: the list goes with the crystal).
+        // D-145
         const bool bSameSpellSource = Slot.AttachedItem.Kind == Owned.AttachedItem.Kind &&
                                       (!Slot.AttachedItem.IsCrystal() || Slot.AttachedItem.Crystal.Id == Owned.AttachedItem.Crystal.Id) &&
                                       (!Slot.AttachedItem.IsEvolution() || Slot.AttachedItem.Evolution.Item == Owned.AttachedItem.Evolution.Item);
@@ -1243,8 +1139,7 @@ namespace InventoryGearSync
         TArray<USpellData *> SpellPicks = MoveTemp(Slot.SpellPicks);
         if constexpr (std::is_same_v<TEntry, FWeaponInventoryEntry>)
         {
-            // B-351 (D-145): the loadout copy's skill picks lead until WriteLoadoutToOwned, like its spells;
-            // an unedited copy takes the owned item's (saved) list.
+            // D-145
             if (Slot.bSkillSlotsActive)
             {
                 TArray<UAbilityData *> SkillPicks = MoveTemp(Slot.SkillPicks);
@@ -1281,7 +1176,6 @@ namespace InventoryGearSync
         Slot.ResistanceMaxPool = Owned.ResistanceMaxPool;
     }
 
-    /** Links an unlinked slot to the first owned entry of its asset this loadout doesn't use yet. */
     template <typename TEntry>
     bool LinkSlot(TEntry &Slot, const TArray<TEntry> &Owned, TSet<FGuid> &UsedHere)
     {
@@ -1317,7 +1211,6 @@ namespace InventoryGearSync
         }
         const int32 SlotDurability = Slot.AttachedItem.GetCurrentDurability();
         const int32 OwnedDurability = Match->AttachedItem.GetCurrentDurability();
-        // B-351: the stone socket must match too.
         const bool bInSync = Match->Tier == Slot.Tier && Match->AttachedItem.Kind == Slot.AttachedItem.Kind &&
                              OwnedDurability == SlotDurability && Match->StoneSocket == Slot.StoneSocket;
         return FString::Printf(TEXT("\n    %s %s (stone socket %s) -> owned %s: %s"), Label, *GetNameSafe(GetGearAsset(Slot)),
@@ -1337,7 +1230,6 @@ int32 UInventoryComponent::LinkLoadoutsToOwned()
     int32 Linked = 0;
     for (FCombatLoadout &Loadout : SavedLoadouts)
     {
-        // Slots already linked claim their entries first, so a second copy of a ring links to another one.
         TSet<FGuid> UsedHere;
         ForEachGearSlot(Loadout,
                         [this, &UsedHere](const FWeaponInventoryEntry &Slot) { if (FindOwned(Weapons, Slot.PersistentID)) { UsedHere.Add(Slot.PersistentID); } },
@@ -1363,7 +1255,6 @@ int32 UInventoryComponent::LinkLoadoutsToOwned()
         }
         else
         {
-            // One evolution, one slot: a second loadout naming the same owned evolution keeps its own copy.
             UE_LOG(LogTemp, Warning, TEXT("[Inventory] %s: loadout '%s' evolution %s matches no free owned evolution - kept as its own copy"),
                    *GetNameSafe(GetOwner()), *Loadout.LoadoutName, *GetNameSafe(Loadout.PrimaryEvolution.Item));
         }
@@ -1412,7 +1303,6 @@ int32 UInventoryComponent::RefreshLoadoutsFromOwned(const FGuid &GearID)
 void UInventoryComponent::HandleGearSocketChanged(const FGuid &GearID)
 {
     RefreshLoadoutsFromOwned(GearID);
-    // CS-4: the last fight's carried copy must not put the old crystal back at the next fight.
     const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     if (UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr)
     {
@@ -1466,7 +1356,7 @@ int32 UInventoryComponent::DetachEvolutionFromOwnedGear(const FGuid &EvoInstance
 {
     if (!EvoInstanceID.IsValid())
     {
-        return 0; // built-in evolutions have no instance id and never leave
+        return 0;
     }
     TArray<FGuid> Detached;
     const auto DetachFrom = [&EvoInstanceID, &Detached](auto &Gear)
@@ -1509,8 +1399,8 @@ int32 UInventoryComponent::WriteLoadoutToOwned(int32 LoadoutIndex)
                         if (FWeaponInventoryEntry *Owned = FindOwned(Weapons, Slot.PersistentID))
                         {
                             Owned->AttachedItem = Slot.AttachedItem;
-                            Owned->StoneSocket = Slot.StoneSocket; // B-351
-                            // D-224 (B-517): the picks live on the worn entry (WriteWornGear), never on the piece.
+                            Owned->StoneSocket = Slot.StoneSocket;
+                            // D-224
                             Written.Add(Slot.PersistentID);
                         }
                     },
@@ -1519,7 +1409,7 @@ int32 UInventoryComponent::WriteLoadoutToOwned(int32 LoadoutIndex)
                         if (FRingInventoryEntry *Owned = FindOwned(Rings, Slot.PersistentID))
                         {
                             Owned->AttachedItem = Slot.AttachedItem;
-                            Owned->StoneSocket = Slot.StoneSocket; // B-351
+                            Owned->StoneSocket = Slot.StoneSocket;
                             Written.Add(Slot.PersistentID);
                         }
                     });
@@ -1533,7 +1423,6 @@ int32 UInventoryComponent::WriteLoadoutToOwned(int32 LoadoutIndex)
             ++WrittenCount;
         }
     }
-    // The other loadouts holding the same gear (this one already matches).
     for (const FGuid &GearID : Written)
     {
         RefreshLoadoutsFromOwned(GearID);
@@ -1575,13 +1464,12 @@ FString UInventoryComponent::GetOwnedGearSyncString() const
     return Out;
 }
 
-// ==================== SHARED GEAR (B-091, D-020, Q-091) ====================
+// D-020, Q-091
 
 #define LOCTEXT_NAMESPACE "InventorySharedGear"
 
 namespace InventoryGearSync
 {
-    /** The pool's copy of a weapon or ring into this member's owned list (added when new). */
     template <typename TEntry>
     void MirrorShared(TArray<TEntry> &Owned, const TEntry &Shared)
     {
@@ -1613,9 +1501,7 @@ namespace InventoryGearSync
 {
     const TCHAR *const RUN_PRESET_NAME = TEXT("Run gear");
 
-    /** B-076 (Q-076): a run-only member's one loadout. Its authored preset keeps its spells and items;
-     *  the gear slots hold only the armoury pieces it was given. A Resonator wears the ring in its ring
-     *  loadout; a Generic or Caster wears it as the primary only when given no weapon. */
+    // Q-076
     FCombatLoadout MakeRunPreset(const FPartyMember &Member, ECharacterClass Class, const FCombatLoadout *Authored,
                                  const TArray<FWeaponInventoryEntry> &Weapons, const TArray<FRingInventoryEntry> &Rings)
     {
@@ -1635,7 +1521,7 @@ namespace InventoryGearSync
         Preset.LoadoutName = RUN_PRESET_NAME;
         const FWeaponInventoryEntry *Weapon = FindOwned(Weapons, Member.RunWeapon);
         const FRingInventoryEntry *Ring = FindOwned(Rings, Member.RunRing);
-        Preset.EditSlots(Class, [Class, Weapon, Ring](FCombatLoadout &Edited) // B-309d3: through the slots
+        Preset.EditSlots(Class, [Class, Weapon, Ring](FCombatLoadout &Edited)
         {
             using namespace WornGearLayout;
             if (Weapon)
@@ -1663,7 +1549,6 @@ namespace InventoryGearSync
         return Preset;
     }
 
-    /** B-321: the local party leader's character key (the first permanent member; a run-only recruit leaves), else Fallback. */
     FName GetLocalLeaderKey(const UGameInstance *GI, FName Fallback)
     {
         const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
@@ -1681,7 +1566,6 @@ namespace InventoryGearSync
         return Fallback;
     }
 
-    /** The party member a pawn plays (B-360b: by the member id the battle stamped, so a copy is its own member). */
     const FPartyMember *FindLocalPartyMember(const UGameInstance *GI, const UCharacterDataComponent *Comp)
     {
         const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
@@ -1721,7 +1605,7 @@ bool UInventoryComponent::DrawSharedGear()
         return false;
     }
     UEvolutionInventoryComponent *EvoInv = GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>();
-    // B-076 (D-026): a character found in a trial brings no gear; it uses what the party gives it.
+    // D-026
     const FPartyMember *RunMember = InventoryGearSync::FindLocalPartyMember(GI, CharComp);
     const bool bRunOnly = RunMember && RunMember->bRunOnly;
     if (!bRunOnly && !Pool->HasBankedGear(Key))
@@ -1732,19 +1616,16 @@ bool UInventoryComponent::DrawSharedGear()
     {
         Pool->BankStartingGear(Key, Weapons, Rings, EvoInv ? EvoInv->Entries : TArray<FEvolutionInventoryEntry>());
     }
-    // B-321 (D-117): each member draws only its own gear. A piece from before D-117 goes to whoever wears it,
-    // else the party leader. A run-only recruit brings no gear and draws the whole armoury (TODO: B-323's give).
+    // D-117
+    // TODO: B-323's give).
     Pool->AssignUnownedGear(InventoryGearSync::GetLocalLeaderKey(GI, Key));
-    // B-522 (D-223, asset overhaul stage 4): the template's StartingGear seeds the record once (a new game, a new
-    // recruit), minted before the draw so this member draws it. Its innate spells and pools still come from the old
-    // authored loadout until stage 6 moves them. With no StartingGear, the old seed below runs.
+    // D-223
     const UInventoryData *StartAsset = CharComp->CharacterData ? CharComp->CharacterData->Inventory : nullptr;
     if (!bRunOnly && StartAsset && StartAsset->StartingGear.Pieces.Num() > 0 && !Pool->GetWornGear(Key) && GetOwner()->HasAuthority())
     {
-        // B-529: the same seed a trial start runs (UPoolSubsystem::SeedStartingGear); here with the authored innate list.
         const ECharacterClass StartClass = CharComp->CharacterData->CharacterClass;
         FWornGear Innate = SavedLoadouts.IsValidIndex(ActiveLoadoutIndex) ? SavedLoadouts[ActiveLoadoutIndex].ToWornGear(StartClass) : FWornGear();
-        if (RunMember) // a wheel pick made before the first draw comes along, as the old seed below does
+        if (RunMember)
         {
             Innate.WheelPick.FieldSkill = RunMember->FieldSkill;
             Innate.WheelPick.FieldAttackIndex = RunMember->FieldAttackIndex;
@@ -1753,14 +1634,10 @@ bool UInventoryComponent::DrawSharedGear()
         Pool->SeedStartingGear(Key, StartAsset, Innate);
     }
     bDrawsWholeArmoury = bRunOnly;
-    // B-324: the chest's gear is nobody's to wear; a recruit's whole-armoury draw leaves it in the chest.
-    // Key, not SharedGearKey: that is set below, once the draw is done (IsMineInStore is the same rule after that).
-    // B-347b (Q-347): during a run only what the run brought or found (IsMineInStore is the same rule).
+    // Q-347
     const auto IsMine = [this, Pool, Key](const FGuid &ID)
     { return (bDrawsWholeArmoury ? !Pool->IsInChest(ID) : Pool->GetGearOwner(ID) == Key) && Pool->IsInRunView(ID); };
 
-    // The whole armoury: this member's pieces first so its presets link to them, then free pieces,
-    // then pieces another member wears.
     const auto Rank = [Pool, Key, &Party](const FGuid &ID)
     {
         const FName Wearer = Pool->GetWearer(ID);
@@ -1783,12 +1660,11 @@ bool UInventoryComponent::DrawSharedGear()
     }
     else if (const TArray<FSavedLoadout> *Custom = bKeepsCustomLoadouts ? nullptr : Pool->GetCustomLoadouts(Key))
     {
-        // B-311 (D-111): the player's own loadouts after the lore ones; a piece that's gone leaves its slot empty
-        // (StripUnownedGear below).
+        // D-111
         for (const FSavedLoadout &Saved : *Custom)
         {
             FCombatLoadout &Added = SavedLoadouts.Add_GetRef(FCombatLoadout::CreateFromSavedLoadout(Saved, this, EvoInv));
-            if (HoldsPieceLeftHome(*Pool, Saved)) // B-347b: StripUnownedGear empties its left-home slot in this copy
+            if (HoldsPieceLeftHome(*Pool, Saved))
             {
                 Added.HeldHomeLoadout = MakeShared<const FSavedLoadout>(Saved);
             }
@@ -1800,18 +1676,17 @@ bool UInventoryComponent::DrawSharedGear()
     const int32 Stripped = StripUnownedGear();
     SharedPool = Pool;
     SharedGearKey = Key;
-    // D-221 (B-506): a stamped member wears its record (an unstamped pawn, maybe an enemy sharing the asset, never
-    // reads it; a hub pawn wears it when its controller stamps it, UCharacterDataComponent::StampPartyMember).
+    // D-221
     const ECharacterClass Class = CharComp->CharacterData ? CharComp->CharacterData->CharacterClass : ECharacterClass::Generic;
     bWornGearHeld = false;
     bWoreRecord = CharComp->PartyMemberId.IsValid() && SavedLoadouts.IsValidIndex(ActiveLoadoutIndex) &&
                   WearWornGear(SavedLoadouts[ActiveLoadoutIndex]);
-    RefillActivePrimary(); // after the pool is set, so gear another member wears is skipped
-    // D-221 (1): the template seeds the record once (a new game, a new recruit), from its pieces now linked to owned gear.
+    RefillActivePrimary();
+    // D-221
     if (!bRunOnly && !Pool->GetWornGear(Key) && SavedLoadouts.IsValidIndex(ActiveLoadoutIndex) && GetOwner()->HasAuthority())
     {
         FWornGear Seed = SavedLoadouts[ActiveLoadoutIndex].ToWornGear(Class);
-        if (RunMember) // a wheel pick made before the first draw comes along
+        if (RunMember)
         {
             Seed.WheelPick.FieldSkill = RunMember->FieldSkill;
             Seed.WheelPick.FieldAttackIndex = RunMember->FieldAttackIndex;
@@ -1820,21 +1695,19 @@ bool UInventoryComponent::DrawSharedGear()
         Pool->SetWornGear(Key, Seed);
     }
     Pool->OnPoolGearChanged.AddUniqueDynamic(this, &UInventoryComponent::HandlePoolGearChanged);
-    // B-316b (Q-316, Q-316b): learned skills are the member's own and kept: its asset's go in once, the store's are
-    // loaded after. B-361 (D-152): a run-only recruit's too; they go to the host when it leaves (DismissRunMembers).
+    // Q-316, Q-316b, D-152
     bSkillsInStore = true;
     if (!Pool->BankSkills(Key, Spells.LearnedSpells, Abilities.LearnedAbilities))
     {
         PullSkillsFromPool();
     }
     Pool->OnPoolSkillsChanged.AddUniqueDynamic(this, &UInventoryComponent::HandlePoolSkillsChanged);
-    // B-203 / B-322 (D-097, D-117): each member carries its own pouch; its starting items go in once.
-    // B-361 (D-152, Q-361c): a run-only recruit carries the host's pouch and brings no items of its own.
+    // D-097, D-117, D-152, Q-361c
     if (UCrystalInventoryComponent *CrystalInv = GetOwner()->FindComponentByClass<UCrystalInventoryComponent>())
     {
         if (!bRunOnly && !Pool->HasBankedItems(Key))
         {
-            Pool->BankStartingItems(Key, CrystalInv->GetHeldStacks()); // its authored counts: not bound yet
+            Pool->BankStartingItems(Key, CrystalInv->GetHeldStacks());
         }
         const UPartySessionSubsystem *PartySession = GI->GetSubsystem<UPartySessionSubsystem>();
         CrystalInv->BindSharedItems(Pool, PartySession ? PartySession->GetPouchKey(Key) : Key);
@@ -1849,7 +1722,6 @@ bool UInventoryComponent::DrawSharedGear()
 
 namespace
 {
-    /** One side's pieces by ID, with what the compare looks at. */
     struct FStoreCompareEntry
     {
         FString Label;
@@ -1881,7 +1753,7 @@ namespace
 
 bool UInventoryComponent::IsMineInStore(const UPoolSubsystem &Pool, const FGuid &GearID) const
 {
-    // B-347b (Q-347): during a run a home piece left at home isn't this member's to equip.
+    // Q-347
     return (bDrawsWholeArmoury ? !Pool.IsInChest(GearID) : Pool.GetGearOwner(GearID) == SharedGearKey) &&
            Pool.IsInRunView(GearID);
 }
@@ -1942,7 +1814,7 @@ FString UInventoryComponent::CompareWithStore() const
     TMap<FGuid, FStoreCompareEntry> Store;
     if (bDrawsWholeArmoury)
     {
-        // A run-only recruit draws the whole armoury but the chest (Q-321): no owner view covers that.
+        // Q-321
         for (const FWeaponInventoryEntry &Entry : Pool->GetOwnedWeapons())
         {
             if (!Pool->IsInChest(Entry.PersistentID))
@@ -1967,7 +1839,6 @@ FString UInventoryComponent::CompareWithStore() const
     }
     else
     {
-        // The very view B-312b will read, so silence proves that view.
         const FPoolGearView View = Pool->GetOwnedGearOf(SharedGearKey);
         for (const FWeaponInventoryEntry *Entry : View.Weapons)
         {
@@ -1982,7 +1853,6 @@ FString UInventoryComponent::CompareWithStore() const
             Store.Add(Entry->InstanceID, StoreCompareEntryOf(*Entry));
         }
     }
-    // B-347b: during a run the member's view is what the run brought and found.
     for (auto It = Store.CreateIterator(); It; ++It)
     {
         if (!Pool->IsInRunView(It->Key))
@@ -2021,12 +1891,11 @@ FString UInventoryComponent::CompareWithStore() const
 int32 UInventoryComponent::AdoptPresetOnlyGear(const UPoolSubsystem &Pool)
 {
     using namespace InventoryGearSync;
-    (void)Pool; // B-321 (D-117): another member's copy in the pool is not this member's, so it no longer blocks adoption
+    (void)Pool;  // D-117
     int32 Adopted = 0;
     TSet<FGuid> AdoptedIDs;
     for (FCombatLoadout &Loadout : SavedLoadouts)
     {
-        // A piece adopted for an earlier preset is reused (two copies only when one preset holds two).
         TSet<FGuid> UsedHere;
         const auto Adopt = [&Adopted, &AdoptedIDs, &UsedHere](auto &Slot, auto &Owned)
         {
@@ -2070,7 +1939,6 @@ int32 UInventoryComponent::StripUnownedGear()
     int32 Stripped = 0;
     for (FCombatLoadout &Loadout : SavedLoadouts)
     {
-        // An unlinked slot can carry no ID (an asset-built copy): tag it so it strips like the rest.
         TArray<FGuid> Unowned;
         const auto Collect = [&Unowned](auto &Slot, const auto &Owned)
         {
@@ -2126,9 +1994,8 @@ bool UInventoryComponent::RefillActivePrimary(const FGuid &Excluded)
         const FRingInventoryEntry *Ring = !Weapon && bTakesAdapterPrimary ? Rings.FindByPredicate(Usable) : nullptr;
         if (!Weapon && !Ring)
         {
-            return false; // nothing usable owned: the empty-primary fallback (Q-304) stays the guard
+            return false;  // Q-304
         }
-        // B-309d3: the new primary goes in its slot; the old entries and the evolution go, so no picks carry over.
         Loadout.EditSlots(Class, [Weapon, Ring](FCombatLoadout &Edited)
         {
             Edited.PrimaryWeapon.Clear();
@@ -2162,7 +2029,6 @@ TArray<FDuplicateGearPair> UInventoryComponent::FindDuplicateGear() const
     TArray<FDuplicateGearPair> Pairs;
     const auto Collect = [&Pairs](const auto &Gear, bool bRing)
     {
-        // Stronger = higher instance tier, then quality; a tie keeps the copy owned first (lower index).
         const auto Stronger = [](const auto &A, const auto &B) { return A.Tier != B.Tier ? A.Tier > B.Tier : A.Quality > B.Quality; };
         TMap<const UEquipmentDataBase *, int32> KeptIndex;
         for (int32 Index = 0; Index < Gear.Num(); ++Index)
@@ -2190,8 +2056,8 @@ TArray<FDuplicateGearPair> UInventoryComponent::FindDuplicateGear() const
             }
         }
     };
-    // B-530 (D-223): not Rings: adapters of one asset are separate pieces. TODO: drop Collect's bRing (and
-    // FDuplicateGearPair::bRing) after Crown's PIE pass.
+    // D-223
+    // TODO: drop Collect's bRing (and FDuplicateGearPair::bRing) after Crown's PIE pass.
     Collect(Weapons, false);
     return Pairs;
 }
@@ -2215,11 +2081,11 @@ int32 UInventoryComponent::MoveLoadoutSlots(const FGuid &From, const FGuid &To)
                                     (Loadout.PrimarySlotType == EPrimarySlotType::Ring && Loadout.PrimaryRing.RingEntry.PersistentID == From);
         if (bHoldsTo && !bFromIsPrimary)
         {
-            continue; // the kept copy is already in this loadout; From's slot empties when it goes
+            continue;
         }
         if (bHoldsTo)
         {
-            StripFromLoadout(Loadout, To, LoadoutClassOf(GetOwner())); // the kept copy leaves its other slot to become the primary (D-116)
+            StripFromLoadout(Loadout, To, LoadoutClassOf(GetOwner()));  // D-116
         }
         const auto Repoint = [&From, &To, &Moved](auto &Slot)
         {
@@ -2234,7 +2100,7 @@ int32 UInventoryComponent::MoveLoadoutSlots(const FGuid &From, const FGuid &To)
     }
     if (Moved > 0)
     {
-        RefreshLoadoutsFromOwned(To); // the moved slots take the kept copy's tier, rolls and socket
+        RefreshLoadoutsFromOwned(To);
         UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: %d loadout slot(s) moved from %s to %s"), *GetNameSafe(GetOwner()), Moved,
                *From.ToString(), *To.ToString());
     }
@@ -2254,8 +2120,7 @@ bool UInventoryComponent::IsWornByOtherMemberOf(const FGuid &PersistentID, const
         return false;
     }
     const FName Wearer = Pool->GetWearer(PersistentID);
-    // B-552 (D-239): a benched or swapped-out character keeps what it wears; only a run recruit that left freed its own
-    // (UPartySessionSubsystem's ReleaseRunMember). Party is kept for the callers; any other wearer counts.
+    // D-239
     (void)Party;
     return !Wearer.IsNone() && Wearer != SharedGearKey;
 }
@@ -2272,9 +2137,7 @@ TArray<FRingInventoryEntry> UInventoryComponent::GetSelectableRings() const
     return Rings.FilterByPredicate([this, &Party](const FRingInventoryEntry &Entry) { return !IsWornByOtherMemberOf(Entry.PersistentID, Party); });
 }
 
-// TODO: OBSOLETE after Crown's PIE of B-221b (Q-091 changed by Crown): with worn gear out of the other members'
-// lists, the clash step below is only reached by a saved loadout; B-221b keeps that slot empty-while-worn
-// instead of stripping it.
+// TODO: OBSOLETE after Crown's PIE of B-221b (Q-091 changed by Crown): with worn gear out of the other members' lists, the clash step below is only reached by a saved loadout; B-221b keeps that slot empty-while-worn instead of stripping it.
 TArray<FText> UInventoryComponent::ClaimActiveSharedGear()
 {
     using namespace InventoryGearSync;
@@ -2304,7 +2167,7 @@ TArray<FText> UInventoryComponent::ClaimActiveSharedGear()
     for (const TPair<FGuid, const UObject *> &Piece : Worn)
     {
         const FName Wearer = Pool->GetWearer(Piece.Key);
-        // B-552 (D-239): a wearer out of the party keeps it too (benched or swapped out).
+        // D-239
         if (Wearer.IsNone() || Wearer == SharedGearKey)
         {
             Pool->SetWearer(Piece.Key, SharedGearKey);
@@ -2330,7 +2193,6 @@ TArray<FText> UInventoryComponent::ClaimActiveSharedGear()
         Taken.Add(FText::Format(LOCTEXT("WornByOther", "{0} (worn by {1})"), Clash.ItemName, Clash.WearerName));
     }
 
-    // What this member wore before and no longer does is free for the others.
     TArray<FGuid> Released;
     for (const TPair<FGuid, FName> &Pair : Pool->GetWearers())
     {
@@ -2360,11 +2222,9 @@ void UInventoryComponent::PushGearToPool(const FGuid &GearID)
         return;
     }
     TGuardValue<bool> Syncing(bSyncingWithPool, true);
-    // B-314 (D-111, D-097): a new piece heard of while a run is open was found or bought in it: run-only, arriving at
-    // the tier its definition reached in an earlier run (raised here first, so this copy and the store agree).
+    // D-111, D-097
     const bool bFoundOnRun = Pool->IsRunLayerActive() && Pool->GetGearOwner(GearID).IsNone();
-    // B-347b (Q-347): a home piece left out of the run isn't in this copy; hearing of it is not its removal (the
-    // store keeps it), and it doesn't join the run.
+    // Q-347
     const bool bInCopy = FindOwned(Weapons, GearID) || FindOwned(Rings, GearID) || FindOwnedEvolution(GetOwner(), GearID);
     if (!bInCopy && !bFoundOnRun && !Pool->IsInRunView(GearID))
     {
@@ -2372,14 +2232,12 @@ void UInventoryComponent::PushGearToPool(const FGuid &GearID)
                *GetNameSafe(GetOwner()), *GearID.ToString());
         return;
     }
-    // B-321 (D-117): a new piece (loot, purchase) belongs to the member who got it; set before the update is heard.
-    // A run-only recruit owns nothing, so what it gets goes to the party leader (B-323's give can move it).
+    // D-117
     if (Pool->GetGearOwner(GearID).IsNone())
     {
         Pool->SetGearOwner(GearID, bDrawsWholeArmoury ? InventoryGearSync::GetLocalLeaderKey(GetWorld() ? GetWorld()->GetGameInstance() : nullptr, SharedGearKey) : SharedGearKey);
     }
-    // B-347 (D-137): a home piece left out of the worn loadout but changed during the run joins the run now, with the
-    // store's (still unchanged) entry as its home state, so run end puts it back too. No-op off a run or when marked.
+    // D-137
     if (!bFoundOnRun && Pool->IsRunLayerActive())
     {
         Pool->TakeOnRun(GearID);
@@ -2423,7 +2281,7 @@ void UInventoryComponent::HandlePoolGearChanged(FGuid GearID)
         return;
     }
     TGuardValue<bool> Syncing(bSyncingWithPool, true);
-    // B-380c (D-164): worn apparel follows the store (a crystal attached in play), then the stats re-read it.
+    // D-164
     if (const FApparelEntry *Apparel = Pool->FindApparelInPool(GearID))
     {
         if (ApparelRules::RefreshFromStore(SavedLoadouts, *Apparel) > 0)
@@ -2432,19 +2290,17 @@ void UInventoryComponent::HandlePoolGearChanged(FGuid GearID)
             {
                 Loadout->NotifyApparelChanged();
             }
-            BroadcastInventoryChanged(EInventoryChangeType::Equipped); // review: inventory listeners refresh too
+            BroadcastInventoryChanged(EInventoryChangeType::Equipped);
         }
-        return; // apparel is not in the weapon / adapter / evolution views below
+        return;
     }
     UEvolutionInventoryComponent *EvoInv = GetOwner() ? GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>() : nullptr;
-    // B-321 (D-117): another member's piece is not in this armoury (dropped if it was, e.g. after a give).
+    // D-117
     const FName GearOwner = Pool->GetGearOwner(GearID);
-    // B-324: chest gear is nobody's, not even a run-only recruit's whole-armoury draw.
-    // B-347b (Q-347): a home piece left out of the run isn't in a member's view until the run ends.
+    // Q-347
     const bool bOthers = Pool->IsInChest(GearID) || !Pool->IsInRunView(GearID) ||
                          (!bDrawsWholeArmoury && !GearOwner.IsNone() && GearOwner != SharedGearKey);
-    // B-323 (D-115): a piece given to this member that it already owns a copy of waits for the duplicate choice.
-    // Only a piece now this member's own: a run-only recruit hears the whole armoury, and unowned gear isn't a gift.
+    // D-115
     const bool bMineNow = !bDrawsWholeArmoury && !GearOwner.IsNone() && GearOwner == SharedGearKey;
     const auto NoteDuplicate = [this, &GearID, bMineNow](const FGuid &OwnedID, const FString &AssetName)
     {
@@ -2457,7 +2313,6 @@ void UInventoryComponent::HandlePoolGearChanged(FGuid GearID)
     };
     if (const FWeaponInventoryEntry *SharedWeapon = bOthers ? nullptr : Pool->FindWeaponInPool(GearID))
     {
-        // The twin's id is read before the mirror: adding the new piece can reallocate Weapons.
         const bool bNew = FindOwned(Weapons, GearID) == nullptr;
         const FWeaponInventoryEntry *Twin = Weapons.FindByPredicate([SharedWeapon](const FWeaponInventoryEntry &Other)
             { return Other.PersistentID != SharedWeapon->PersistentID && Other.Weapon && Other.Weapon == SharedWeapon->Weapon; });
@@ -2471,7 +2326,7 @@ void UInventoryComponent::HandlePoolGearChanged(FGuid GearID)
     }
     else if (const FRingInventoryEntry *SharedRing = bOthers ? nullptr : Pool->FindRingInPool(GearID))
     {
-        // B-530 (D-223): no duplicate choice for an adapter (AddGearEntry).
+        // D-223
         MirrorShared(Rings, *SharedRing);
         RefreshLoadoutsFromOwned(GearID);
     }
@@ -2530,7 +2385,7 @@ int32 UInventoryComponent::GetRingSlotCostTotal() const
 int32 UInventoryComponent::GetRemainingRingCapacity() const
 {
     return InventoryConstants::CARRY_IS_CAPPED ? InventoryConstants::MAX_RING_INVENTORY_SLOTS - GetRingSlotCostTotal()
-                                               : InventoryConstants::UNLIMITED_CARRY_ROOM; // D-250
+                                               : InventoryConstants::UNLIMITED_CARRY_ROOM;  // D-250
 }
 
 bool UInventoryComponent::AttachEvolutionToWeapon(FGuid WeaponPersistentID, FGuid EvoInstanceID)
@@ -2548,8 +2403,6 @@ bool UInventoryComponent::AttachEvolutionToRing(FGuid RingPersistentID, FGuid Ev
     return AttachEvolutionToGear(Rings, RingPersistentID, EvoInstanceID, TEXT("AttachEvolutionToRing"));
 }
 
-// ==================== CRYSTAL / FUSION ATTACH (debit model) ====================
-
 bool UInventoryComponent::AttachCrystalToWeapon(FGuid WeaponPersistentID, FCrystalId Id)
 {
     return AttachCrystalToGear(Weapons, WeaponPersistentID, Id, TEXT("AttachCrystalToWeapon"));
@@ -2564,7 +2417,7 @@ bool UInventoryComponent::CommitRemoveCrystals(const TArray<FCrystalId> &Ids)
 {
     if (Ids.Num() == 0)
     {
-        return true; // vacuous — nothing requested, nothing changed (no broadcast at the wrapper)
+        return true;
     }
 
     UCrystalInventoryComponent *CrystalInv =
@@ -2575,16 +2428,12 @@ bool UInventoryComponent::CommitRemoveCrystals(const TArray<FCrystalId> &Ids)
         return false;
     }
 
-    // Tally required count per distinct Id — so duplicates in the set (incl. identical fusion halves,
-    // HalfA == HalfB) demand that many, not one each. The component dispatches gem/stone internally.
     TMap<FCrystalId, int32> Required;
     for (const FCrystalId &Id : Ids)
     {
         Required.FindOrAdd(Id)++;
     }
 
-    // VERIFY: every Id's pool must hold at least the required count. Any shortfall aborts BEFORE any
-    // removal — atomic, no partial consume.
     for (const TPair<FCrystalId, int32> &Pair : Required)
     {
         const int32 Have = CrystalInv->GetCount(Pair.Key);
@@ -2596,9 +2445,6 @@ bool UInventoryComponent::CommitRemoveCrystals(const TArray<FCrystalId> &Ids)
         }
     }
 
-    // COMMIT: all verified — debit through the RAW SILENT unified method (no per-item broadcast). The
-    // single change signal is the caller's responsibility (RemoveCrystals fires one Removed; the
-    // attach-ops fire one Equipped instead).
     for (const TPair<FCrystalId, int32> &Pair : Required)
     {
         CrystalInv->RemoveCount(Pair.Key, Pair.Value);
@@ -2612,7 +2458,6 @@ bool UInventoryComponent::RemoveCrystals(const TArray<FCrystalId> &Ids)
     {
         return false;
     }
-    // ONE signal for the whole atomic remove (not per-item). Skip on an empty set (no mutation).
     if (Ids.Num() > 0)
     {
         BroadcastInventoryChanged(EInventoryChangeType::Removed);
@@ -2624,7 +2469,7 @@ bool UInventoryComponent::CommitAddCrystals(const TArray<FCrystalId> &Ids)
 {
     if (Ids.Num() == 0)
     {
-        return true; // vacuous — nothing requested, nothing changed
+        return true;
     }
 
     UCrystalInventoryComponent *CrystalInv =
@@ -2635,15 +2480,12 @@ bool UInventoryComponent::CommitAddCrystals(const TArray<FCrystalId> &Ids)
         return false;
     }
 
-    // Tally per Id — same-Id duplicates sum so the cap check sees the real demand.
     TMap<FCrystalId, int32> Required;
     for (const FCrystalId &Id : Ids)
     {
         Required.FindOrAdd(Id)++;
     }
 
-    // VERIFY: adds CAN fail on the per-tier cap (CRYSTAL_PER_TIER_CAP) — confirm every tally fits its
-    // pool BEFORE adding any, so the op is all-or-nothing (no partial add).
     for (const TPair<FCrystalId, int32> &Pair : Required)
     {
         if (!CrystalInv->CanAddCount(Pair.Key, Pair.Value))
@@ -2654,8 +2496,6 @@ bool UInventoryComponent::CommitAddCrystals(const TArray<FCrystalId> &Ids)
         }
     }
 
-    // COMMIT: all verified to fit — add via the RAW SILENT unified method (no per-item broadcast; the
-    // AddCrystals wrapper fires one Added).
     for (const TPair<FCrystalId, int32> &Pair : Required)
     {
         CrystalInv->AddCount(Pair.Key, Pair.Value);
@@ -2705,20 +2545,15 @@ bool UInventoryComponent::CanAddRing(URingData *Ring) const
 
     if (bPassingGearThrough)
     {
-        return true; // B-432: bought for another member, handed on at once
+        return true;
     }
 
-    // Base ring costs 1 slot
     int32 Cost = InventoryConstants::RING_BASE_SLOT_COST;
     return GetRemainingRingCapacity() >= Cost;
 }
 
-// ==================== RING CRYSTAL OPERATIONS ====================
-
 bool UInventoryComponent::RemoveCrystalFromRing(int32 RingIndex)
 {
-    // Ring attachments do not feed the turn-speed read path today (UTurnManager::BuildTurnSpeedLayers reads the
-    // active WEAPON attachment only), so the speed notify inside is defensive symmetry.
     return RemoveCrystalFromGear(Rings, RingIndex, false);
 }
 
@@ -2761,7 +2596,7 @@ bool UInventoryComponent::RestoreCrystal(const FGuid &GearID)
     }
     Gem->Crystal.CurrentDurability = Plan.NewDurability;
     UE_LOG(LogTemp, Log, TEXT("[InventoryComponent] Restored %s: %s"), *GearID.ToString(), *GearRepair::GetRestorePlanString(*Gem, Plan));
-    HandleGearSocketChanged(GearID); // the loadouts and the run's carried copy read it again
+    HandleGearSocketChanged(GearID);
     BroadcastInventoryChanged(EInventoryChangeType::Equipped);
     return true;
 }
@@ -2819,8 +2654,6 @@ namespace
 }
 #endif
 
-// ==================== EVOLUTION HELPERS ====================
-
 TArray<UEvolutionItemData *> UInventoryComponent::GetEvolutionCrystals() const
 {
     TArray<UEvolutionItemData *> Result;
@@ -2839,8 +2672,6 @@ TArray<UEvolutionItemData *> UInventoryComponent::GetEvolutionCrystals() const
     }
     return Result;
 }
-
-// ==================== CRYSTAL / EVOLUTION FACADE ====================
 
 bool UInventoryComponent::AddCrystal(FCrystalId Id, int32 Count)
 {
@@ -2899,7 +2730,7 @@ bool UInventoryComponent::RemoveEvolutionInstance(FGuid InstanceID)
     {
         return false;
     }
-    // D-231 (B-532): an evolution fixed in a prebuilt piece can't leave it by being dismantled either.
+    // D-231
     const auto FixedHere = [&InstanceID](const auto &Gear)
     {
         return Gear.ContainsByPredicate([&InstanceID](const auto &Entry)
@@ -2921,14 +2752,10 @@ bool UInventoryComponent::RemoveEvolutionInstance(FGuid InstanceID)
     return bRemoved;
 }
 
-// ==================== UTILITY ====================
-
 FString UInventoryComponent::GetInventorySummary() const
 {
     const int32 EvolutionCount = GetEvolutionCrystals().Num();
 
-    // Item count from the new count-based pool (item + refined). Evolution is
-    // reported on its own line below, so it is not folded into the item total.
     const UCrystalInventoryComponent *CrystalInv =
         GetOwner() ? GetOwner()->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
     const int32 ItemCount = CrystalInv ? CrystalInv->GetTotalCount() : 0;
@@ -2972,7 +2799,7 @@ void UInventoryComponent::InitializeFromCharacterData(UCharacterData *CharacterD
 
 void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *CharacterData)
 {
-    bSkillsInStore = false; // B-316b: the asset's skills seed this component; the next draw decides what is kept
+    bSkillsInStore = false;
     UInventoryData *InventoryAsset = CharacterData ? CharacterData->Inventory : nullptr;
     if (!InventoryAsset)
     {
@@ -2982,12 +2809,7 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         return;
     }
 
-    // Validate before population — surfaces ownership/loadout cross-check
-    // failures alongside the init log rather than as downstream symptoms.
-    // B-028: BD rules follow the character.
     const TOptional<bool> bCharacterIsBD = CharacterData ? TOptional<bool>(CharacterData->bBrokenDarknessInnate) : TOptional<bool>();
-    // Authored levels only (live stats aren't seeded yet): a head-start can make the fight
-    // accept what this log flags.
     const int32 AuthoredDiscount = CharacterData ? CharacterData->GetAuthoredSpellDiscount() : 0;
     for (const FString &Error : InventoryAsset->GetValidationErrors(bCharacterIsBD, AuthoredDiscount))
     {
@@ -2995,16 +2817,11 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
                *InventoryAsset->GetName(), *Error);
     }
 
-    // Clear ownership lists.
     Spells.LearnedSpells.Empty();
     Abilities.LearnedAbilities.Empty();
     Weapons.Empty();
     Rings.Empty();
 
-    // Resolve the new inventory components once. Either may be null on
-    // misconfigured actors — the per-block guards below warn when the
-    // required sibling is missing; we log here so the missing component
-    // surfaces alongside init rather than as a downstream symptom.
     AActor *Owner = GetOwner();
     UCrystalInventoryComponent *CrystalInv = Owner
         ? Owner->FindComponentByClass<UCrystalInventoryComponent>()
@@ -3021,7 +2838,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
                EvolutionInv ? TEXT("present") : TEXT("MISSING"));
     }
 
-    // Clear the new pools so re-init doesn't accumulate.
     if (CrystalInv)
     {
         CrystalInv->ClearAll();
@@ -3031,8 +2847,7 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         EvolutionInv->Entries.Empty();
     }
 
-    // ---------- Weapons ----------
-    // B-521 (D-224): the old authored layout keeps its baked crystals until stage 6; a new piece (AddWeapon) starts empty.
+    // D-224
     for (UWeaponData *Weapon : InventoryAsset->Weapons)
     {
         if (Weapon && CanAddWeapon(Weapon))
@@ -3041,7 +2856,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         }
     }
 
-    // ---------- Rings ----------
     for (URingData *Ring : InventoryAsset->Rings)
     {
         if (Ring && CanAddRing(Ring))
@@ -3050,12 +2864,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         }
     }
 
-    // ---------- Crystals / evolution ----------
-    // CrystalStock → CrystalInv->AddCount per (Id, Count); the component splits gem→Crystals /
-    // stone→Stones by IsGemType. (The asset's PostLoad already folded the deprecated
-    // ItemCrystals + RefinedCrystals into CrystalStock, so one loop reads the merged stock.)
-    // EvolutionEquipment → EvolutionInv->AddInstance per entry. Sibling components are warned
-    // about above when missing; per-block guards surface the misconfig with the dropped data.
     if (CrystalInv)
     {
         for (const TPair<FCrystalId, int32> &Pair : InventoryAsset->CrystalStock)
@@ -3097,9 +2905,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
                *CharacterData->Name);
     }
 
-    // ---------- Spells ----------
-    // LearnSpell short-circuits on null/capacity/duplicate; HasSpell
-    // discriminates dedup (silent) from capacity drop (warn).
     for (USpellData *Spell : InventoryAsset->Spells)
     {
         if (Spell && !LearnSpell(Spell) && !HasSpell(Spell))
@@ -3110,10 +2915,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         }
     }
 
-    // ---------- Abilities ----------
-    // Explicit-only — no implicit seeding from weapon PresetAbilities per
-    // locked decision. Designer must list every ability in
-    // UInventoryData::Abilities.
     for (UAbilityData *Ability : InventoryAsset->Abilities)
     {
         if (Ability && !LearnAbility(Ability) && !HasAbility(Ability))
@@ -3124,12 +2925,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         }
     }
 
-    // ---------- SavedLoadouts ----------
-    // Inflate each FSavedLoadout into a runtime FCombatLoadout. Stance
-    // overrides flow through CreateFromSavedLoadout (commit 1.5).
-    // Shape-B context: this component's owned Weapons/Rings plus the sibling
-    // evolution inventory let valid instance refs resolve to owned entries
-    // (unset/unfound refs fall back to the asset build — pre-shape-B path).
     SavedLoadouts.Empty();
     const UEvolutionInventoryComponent *OwnedEvolutions =
         GetOwner() ? GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>() : nullptr;
@@ -3137,8 +2932,7 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
     {
         SavedLoadouts.Add_GetRef(FCombatLoadout::CreateFromSavedLoadout(SavedLoadout, this, OwnedEvolutions)).bLore = true;
     }
-    // TODO: (Q-518, B-518) remove in stage 5: gear has no built-ins now (D-224), so an enemy's empty pieces fill
-    // from its known skills until enemies carry their own.
+    // TODO: (Q-518, B-518) remove in stage 5: gear has no built-ins now (D-224), so an enemy's empty pieces fill from its known skills until enemies carry their own.
     if (!CharacterData->IsPlayerOrigin())
     {
         for (FCombatLoadout &Loadout : SavedLoadouts)
@@ -3149,8 +2943,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         }
     }
 
-    // Active index — clamp to valid range. Empty SavedLoadouts is soft-fail
-    // (legacy parity); LoadoutComponent will seed an empty default downstream.
     if (SavedLoadouts.Num() > 0)
     {
         ActiveLoadoutIndex = FMath::Clamp(InventoryAsset->DefaultActiveLoadoutIndex, 0, SavedLoadouts.Num() - 1);
@@ -3160,8 +2952,8 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
         ActiveLoadoutIndex = 0;
     }
 
-    // B-568 (D-225 stage 4): an enemy with a rolled kit fights with it; the authored pieces, skills and loadouts above
-    // are replaced (OBSOLETE for trial enemies once Crown's PIE pass on B-568 holds; kept for fights without a pool).
+    // D-225
+    // OBSOLETE for trial enemies once Crown's PIE pass on B-568 holds; kept for fights without a pool).
     if (const TSharedPtr<FRolledEnemyKit> Kit = MoveTemp(RolledKit); Kit && Kit->HasGear() && !CharacterData->IsPlayerOrigin())
     {
         ApplyRolledKit(*CharacterData, *Kit);
@@ -3184,8 +2976,6 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
 
     LinkLoadoutsToOwned();
 
-    // One signal for the whole bulk (re)load — NOT per entry. InitializeFromCharacterData
-    // delegates here, so this single broadcast covers the seed path too (no double-fire).
     BroadcastInventoryChanged(EInventoryChangeType::Loaded);
 }
 
@@ -3201,7 +2991,6 @@ void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, co
     FWornGear Worn;
     if (Authored)
     {
-        // B-567c: the authored innate spells (and Broken Darkness pools) that fit its innate budget, in order.
         int32 Spent = 0;
         const int32 Discount = CharacterData.GetAuthoredSpellDiscount();
         const int32 Budget = EnemyKitRules::GetMostInnate(CharacterData);
@@ -3217,14 +3006,12 @@ void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, co
     Weapons.Empty();
     Rings.Empty();
 
-    // Placed by WornGearLayout: weapons first and second; adapters from the adapter places, or first with no weapon.
     TArray<FGuid> WeaponIDs;
     TArray<FGuid> AdapterIDs;
     TMap<FGuid, const FRolledKitPiece *> PieceOf;
     for (const FRolledKitPiece &Piece : Kit.Pieces)
     {
         const FRuntimeAttachedItem Socket = EnemyKitRoll::MakeSocket(Piece);
-        // Added directly, not through AddGearEntry: an enemy's two of one piece is no duplicate prompt, and it has no pool.
         if (UWeaponData *Weapon = Cast<UWeaponData>(Piece.Piece))
         {
             FWeaponInventoryEntry &Entry = Weapons.Add_GetRef(FWeaponInventoryEntry::CreateFromWeapon(Weapon));
@@ -3252,9 +3039,9 @@ void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, co
         }
         FLoadoutSlot &Entry = Worn.Equipment[Index];
         Entry.GearID = ID;
-        Entry.AssignedAbilities = PieceOf[ID]->Abilities; // the roll's picks, piece by piece (B-567c)
+        Entry.AssignedAbilities = PieceOf[ID]->Abilities;
         Entry.SpellOverrides = PieceOf[ID]->Spells;
-        Entry.SpellOverrides.RemoveAll([&Worn](const USpellData *Spell) { return Worn.InnateSpells.Contains(Spell); }); // innate already
+        Entry.SpellOverrides.RemoveAll([&Worn](const USpellData *Spell) { return Worn.InnateSpells.Contains(Spell); });
     };
     int32 NextAdapter = FIRST_ADAPTER_INDEX;
     for (int32 i = 0; i < AdapterIDs.Num(); ++i)
@@ -3278,7 +3065,6 @@ void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, co
     const UEvolutionInventoryComponent *OwnedEvolutions = GetOwner() ? GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>() : nullptr;
     FCombatLoadout Loadout = FCombatLoadout::CreateFromWornGear(Worn, CharacterData.CharacterClass, this, OwnedEvolutions);
     Loadout.bLore = true;
-    // The roll places each skill by the player's slot rules; a rule it doesn't model (a weapon pair) can leave one out.
     const TArray<UAbilityData *> SlottedAbilities = Loadout.GetAllAbilities();
     const TArray<USpellData *> SlottedSpells = Loadout.GetAllSpells();
     for (const UAbilityData *Ability : Kit.Abilities)
@@ -3302,13 +3088,11 @@ void UInventoryComponent::InitializeFromPool(UPoolSubsystem *Pool)
         return;
     }
 
-    // Clear run ownership lists — same as the authored path.
     Spells.LearnedSpells.Empty();
     Abilities.LearnedAbilities.Empty();
     Weapons.Empty();
     Rings.Empty();
 
-    // Resolve sibling inventory components once (crystal + evolution pools).
     AActor *Owner = GetOwner();
     UCrystalInventoryComponent *CrystalInv = Owner
         ? Owner->FindComponentByClass<UCrystalInventoryComponent>()
@@ -3332,13 +3116,6 @@ void UInventoryComponent::InitializeFromPool(UPoolSubsystem *Pool)
         EvolutionInv->Entries.Empty();
     }
 
-    // ---------- Whole-entry draw from the pool ----------
-    // CRITICAL: copy the pool's OWNED INSTANCES verbatim (NOT via the asset factories),
-    // so PersistentID / Tier / Quality / InstanceID survive the draw. Re-running
-    // AddWeapon/AddRing/LearnSpell would mint fresh GUIDs and reset tier to asset-base,
-    // destroying leveled/rolled state. Each owned store is structurally identical to its
-    // pool counterpart, so a plain Append (arrays) / assignment (maps) is the faithful
-    // whole-store transfer.
     Weapons.Append(Pool->GetOwnedWeapons());
     Rings.Append(Pool->GetOwnedRings());
     Spells.LearnedSpells.Append(Pool->GetOwnedSpells());
@@ -3346,13 +3123,12 @@ void UInventoryComponent::InitializeFromPool(UPoolSubsystem *Pool)
 
     if (CrystalInv)
     {
-        // B-203 / B-322 (D-097, D-117): the pool's Crystals / Stones are storage now; a member carries its
-        // own pouch instead, so the draw binds to that rather than copying storage.
+        // D-097, D-117
         const UCharacterDataComponent *PouchOwner = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
         const UGameInstance *PouchGI = Pool->GetGameInstance();
         const UPartySessionSubsystem *PartySession = PouchGI ? PouchGI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
         const FName OwnKey = UPoolSubsystem::GetCharacterKey(PouchOwner);
-        const FName PouchKey = PartySession ? PartySession->GetPouchKey(OwnKey) : OwnKey; // B-361: a recruit carries the host's
+        const FName PouchKey = PartySession ? PartySession->GetPouchKey(OwnKey) : OwnKey;
         if (PouchKey.IsNone())
         {
             UE_LOG(LogTemp, Warning, TEXT("[Inventory] %s has no character data: its items stay its own, not a pouch"), *GetNameSafe(GetOwner()));
@@ -3367,12 +3143,6 @@ void UInventoryComponent::InitializeFromPool(UPoolSubsystem *Pool)
         EvolutionInv->Entries.Append(Pool->GetOwnedEvolutions());
     }
 
-    // ---------- SavedLoadouts stay AUTHORED ----------
-    // The pool holds owned INSTANCES, not loadout PRESETS. Inflate the authored
-    // SavedLoadouts (owner's CharacterData->Inventory) against the freshly pool-drawn
-    // owned inventory — identical to the authored tail, just resolved against drawn
-    // entries. Valid instance refs resolve to the drawn owned entries; unset/unfound
-    // refs fall back to the asset build (pre-shape-B path).
     UCharacterDataComponent *CharComp = Owner
         ? Owner->FindComponentByClass<UCharacterDataComponent>()
         : nullptr;
@@ -3413,7 +3183,6 @@ void UInventoryComponent::InitializeFromPool(UPoolSubsystem *Pool)
 
     LinkLoadoutsToOwned();
 
-    // One signal for the whole pool draw — NOT per entry.
     BroadcastInventoryChanged(EInventoryChangeType::Loaded);
 }
 
@@ -3436,8 +3205,6 @@ FString UInventoryComponent::GetInventoryInstanceString() const
         }
     };
 
-    // Short, stable identity tag — first 8 hex of the GUID, or "invalid" for an
-    // unminted (ephemeral / loadout-inflated) entry. Enough to eyeball survival.
     auto ShortGuid = [](const FGuid &Id) -> FString
     {
         return Id.IsValid() ? Id.ToString(EGuidFormats::Digits).Left(8) : FString(TEXT("invalid"));
@@ -3468,7 +3235,6 @@ FString UInventoryComponent::GetInventoryInstanceString() const
         return TEXT("unknown");
     };
 
-    // B-351d review: a crystal's one spell list ('-' = the built-in).
     const auto DescribeSpellPicks = [](const TArray<USpellData *> &SpellPicks, bool bActive)
     {
         FString Text = bActive ? TEXT("one list ") : TEXT("old merge ");
@@ -3481,11 +3247,10 @@ FString UInventoryComponent::GetInventoryInstanceString() const
 
     FString Out = TEXT("[Inventory]");
 
-    // ---------- Weapons ----------
     Out += FString::Printf(TEXT("\n  Weapons (%d):"), Weapons.Num());
     for (const FWeaponInventoryEntry &W : Weapons)
     {
-        // B-351: the stone socket (D-141) and the one skill-slot list's picks (D-145; '-' = the built-in).
+        // D-141, D-145
         FString Picks;
         for (const UAbilityData *Pick : W.SkillPicks)
         {
@@ -3502,7 +3267,6 @@ FString UInventoryComponent::GetInventoryInstanceString() const
                                *Picks, *DescribeSpellPicks(W.SpellPicks, W.bSpellSlotsActive));
     }
 
-    // ---------- Rings ----------
     Out += FString::Printf(TEXT("\n  Rings (%d):"), Rings.Num());
     for (const FRingInventoryEntry &R : Rings)
     {
@@ -3516,7 +3280,6 @@ FString UInventoryComponent::GetInventoryInstanceString() const
                                *DescribeSpellPicks(R.SpellPicks, R.bSpellSlotsActive));
     }
 
-    // ---------- Spells ----------
     Out += FString::Printf(TEXT("\n  Spells (%d):"), Spells.LearnedSpells.Num());
     for (const FSpellInstance &S : Spells.LearnedSpells)
     {
@@ -3527,7 +3290,6 @@ FString UInventoryComponent::GetInventoryInstanceString() const
                                QualityName(S.Quality));
     }
 
-    // ---------- Abilities ----------
     Out += FString::Printf(TEXT("\n  Abilities (%d):"), Abilities.LearnedAbilities.Num());
     for (const FAbilityInstance &A : Abilities.LearnedAbilities)
     {
@@ -3538,7 +3300,6 @@ FString UInventoryComponent::GetInventoryInstanceString() const
                                QualityName(A.Quality));
     }
 
-    // Sibling components hold the evolution + crystal stores — resolve read-only.
     AActor *Owner = GetOwner();
     UEvolutionInventoryComponent *EvolutionInv = Owner
         ? Owner->FindComponentByClass<UEvolutionInventoryComponent>()
@@ -3547,7 +3308,6 @@ FString UInventoryComponent::GetInventoryInstanceString() const
         ? Owner->FindComponentByClass<UCrystalInventoryComponent>()
         : nullptr;
 
-    // ---------- Evolutions ----------
     if (EvolutionInv)
     {
         Out += FString::Printf(TEXT("\n  Evolutions (%d):"), EvolutionInv->Entries.Num());
@@ -3566,10 +3326,8 @@ FString UInventoryComponent::GetInventoryInstanceString() const
         Out += TEXT("\n  Evolutions: (no UEvolutionInventoryComponent)");
     }
 
-    // ---------- Crystals (stacks — same shape as PrintPoolState for direct diff) ----------
     if (CrystalInv)
     {
-        // B-313b: a member's pouch while bound (not the mirror), else the component's own counts.
         Out += CrystalInv->IsSharingItems() ? TEXT("\n  Crystals (pouch):") : TEXT("\n  Crystals:");
         for (const TPair<FCrystalId, int32> &Pair : CrystalInv->GetHeldStacks())
         {
@@ -3593,7 +3351,6 @@ void UInventoryComponent::DebugLogInventory()
 {
     UE_LOG(LogTemp, Display, TEXT("%s"), *GetInventorySummary());
 
-    // Log weapons
     UE_LOG(LogTemp, Display, TEXT("--- Weapons ---"));
     for (int32 i = 0; i < Weapons.Num(); ++i)
     {
@@ -3605,7 +3362,6 @@ void UInventoryComponent::DebugLogInventory()
                i, *WeaponName, *CrystalStr, *EvoStr, W.GetSlotCost());
     }
 
-    // Log rings
     UE_LOG(LogTemp, Display, TEXT("--- Rings ---"));
     for (int32 i = 0; i < Rings.Num(); ++i)
     {

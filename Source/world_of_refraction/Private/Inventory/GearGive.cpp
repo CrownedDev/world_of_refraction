@@ -1,4 +1,3 @@
-// GearGive.cpp
 
 #include "Inventory/GearGive.h"
 #include "Currency/CurrencyComponent.h"
@@ -39,7 +38,6 @@ namespace
 		return PartySession ? PartySession->GetLocalParty() : nullptr;
 	}
 
-	/** The character's name as the party shows it; the asset's base name when it isn't a party member. */
 	FText NameOf(const UWorld *World, FName CharacterKey)
 	{
 		if (const UParty *Party = GiveLocalPartyOf(World))
@@ -55,7 +53,7 @@ namespace
 		return FText::FromString(FPaths::GetBaseFilename(CharacterKey.ToString()));
 	}
 
-	/** Q-321: a run-only recruit owns nothing (what it has goes back when it leaves), so it can't be given gear. */
+	// Q-321
 	bool IsRunOnlyMember(const UWorld *World, FName CharacterKey)
 	{
 		if (const UParty *Party = GiveLocalPartyOf(World))
@@ -71,7 +69,6 @@ namespace
 		return false;
 	}
 
-	/** B-316b: the local party member whose character key is Key, or null. */
 	const FPartyMember *GiveMemberOf(const UWorld *World, FName CharacterKey)
 	{
 		const UParty *Party = GiveLocalPartyOf(World);
@@ -80,7 +77,7 @@ namespace
 					 : nullptr;
 	}
 
-	/** B-361 (D-153): the player who claims the member (co-op, D-150), or null when nobody does. */
+	// D-153, D-150
 	const APlayerState *ClaimantOf(const UWorld *World, FName CharacterKey)
 	{
 		const FPartyMember *Member = GiveMemberOf(World, CharacterKey);
@@ -100,10 +97,7 @@ namespace
 		return nullptr;
 	}
 
-	/** B-361 (D-153, D-152): the player a member belongs to: its claimant, else the host (an AI member or a run-only
-	 *  recruit nobody claims is the host's). The host is whoever claims the host's own character (the claims
-	 *  replicate, so a client reads the same answer); before anyone claims it, the server's first player. Null with no
-	 *  players (a headless test, solo without claims): every member is then the same player's. */
+	// D-153, D-152
 	const APlayerState *PlayerOfMember(const UWorld *World, FName CharacterKey)
 	{
 		if (const APlayerState *Claimant = ClaimantOf(World, CharacterKey))
@@ -120,14 +114,13 @@ namespace
 		return ServerPC ? ServerPC->PlayerState.Get() : nullptr;
 	}
 
-	/** B-361b: Key knows Skill (a spell or an ability). */
 	bool KnowsSkill(const UPoolSubsystem &Pool, FName Key, const UObject *Skill)
 	{
 		const USpellData *Spell = Cast<USpellData>(Skill);
 		return Spell ? Pool.KnowsSpell(Key, Spell) : Pool.KnowsAbility(Key, Cast<UAbilityData>(Skill));
 	}
 
-	/** B-316b: a skill's name for the player. TODO: FText names with B-127 (D-061). */
+	// TODO: FText names with B-127 (D-061).
 	FText SkillNameOf(const UObject *Skill)
 	{
 		if (const USpellData *Spell = Cast<USpellData>(Skill))
@@ -138,7 +131,6 @@ namespace
 		return Ability ? FText::FromString(Ability->Name) : FText::GetEmpty();
 	}
 
-	/** wor.Give.Print: what every local party member could give. */
 	FAutoConsoleCommandWithWorld GGivePrintCmd(
 		TEXT("wor.Give.Print"),
 		TEXT("DEBUG: list what each party member could give (weapons, adapters, pouch stacks) (B-323)."),
@@ -212,7 +204,7 @@ namespace WoRGive
 		{
 			return FText::Format(LOCTEXT("NotTheirs", "{0} doesn't own that."), NameOf(World, FromKey));
 		}
-		if (Pool->IsClassDefault(GearID)) // B-511 (D-221): each character's kit stays its own
+		if (Pool->IsClassDefault(GearID))  // D-221
 		{
 			return LOCTEXT("ClassDefaultGive", "Starting gear can't be given.");
 		}
@@ -220,8 +212,7 @@ namespace WoRGive
 		{
 			return FText::Format(LOCTEXT("RecruitOwnsNothing", "{0} is only here for the run and can't own gear."), NameOf(World, ToKey));
 		}
-		// D-116: a loadout's primary stays until another primary is swapped in. Checked on the spawned giver; an
-		// unspawned giver's next draw refills its primary instead.
+		// D-116
 		if (const UInventoryComponent *Giver = FindMemberInventory(World, FromKey))
 		{
 			if (Giver->IsPrimaryInAnyLoadout(GearID))
@@ -243,7 +234,7 @@ namespace WoRGive
 		{
 			return LOCTEXT("NoChest", "No chest to put that in.");
 		}
-		if (Pool->IsRunLayerActive()) // B-347b (Q-347): the chest is home storage; a run has only what it brought
+		if (Pool->IsRunLayerActive())  // Q-347
 		{
 			return LOCTEXT("ChestHomePut", "The chest stays at home until the run ends.");
 		}
@@ -263,12 +254,10 @@ namespace WoRGive
 		{
 			return FText::Format(LOCTEXT("NotTheirsChest", "{0} doesn't own that."), NameOf(World, FromKey));
 		}
-		if (Pool->IsClassDefault(GearID)) // B-511 (D-221)
+		if (Pool->IsClassDefault(GearID))  // D-221
 		{
 			return LOCTEXT("ClassDefaultChest", "Starting gear can't go in the chest.");
 		}
-		// Worn gear can't be put away (B-324): a piece anyone wears (spawned or not), or in any of the member's
-		// loadouts, stays.
 		if (!Pool->GetWearer(GearID).IsNone())
 		{
 			return LOCTEXT("PutWornByAnyone", "Equipped. Unequip it first.");
@@ -284,7 +273,6 @@ namespace WoRGive
 		{
 			return LOCTEXT("PutFailed", "Couldn't put that in the chest.");
 		}
-		// An unspawned member's loadouts can't be checked; the piece leaves them at its next draw, so no wearer stays.
 		Pool->ReleaseWearer(GearID);
 		return FText::GetEmpty();
 	}
@@ -296,7 +284,7 @@ namespace WoRGive
 		{
 			return LOCTEXT("NoChestTake", "No chest to take from.");
 		}
-		if (Pool->IsRunLayerActive()) // B-347b (Q-347): taking would bring a home piece the run left behind
+		if (Pool->IsRunLayerActive())  // Q-347
 		{
 			return LOCTEXT("ChestHomeTake", "The chest stays at home until the run ends.");
 		}
@@ -369,7 +357,6 @@ namespace WoRGive
 		{
 			return LOCTEXT("NotASkill", "That isn't a spell or an ability.");
 		}
-		// Between fights only: the giver's loadouts drop the skill in the pre-fight clean (ClearInvalidSlots).
 		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 		const UTurnManager *TurnManager = WoRFight::Get<UTurnManager>(GI);
 		if (TurnManager && TurnManager->IsCombatActive())
@@ -404,7 +391,7 @@ namespace WoRGive
 
 	FText TryRequestSkill(UWorld *World, FName RequesterKey, FName HolderKey, const UObject *Skill)
 	{
-		return TryGiveSkill(World, HolderKey, RequesterKey, Skill); // D-153: another player's member refuses there
+		return TryGiveSkill(World, HolderKey, RequesterKey, Skill);  // D-153
 	}
 
 	FText TryTeachSkill(UWorld *World, FName TeacherKey, FName LearnerKey, const UObject *Skill)
@@ -428,7 +415,6 @@ namespace WoRGive
 		{
 			return LOCTEXT("TeachInFight", "Not during a fight.");
 		}
-		// The wallet and the skill store change on the host; a client's teach waits for the co-op screens' request.
 		// TODO: B-233+: a client asks the server to teach (the pool is per game instance, D-065 / D-103).
 		if (World->GetNetMode() == NM_Client)
 		{
@@ -459,7 +445,7 @@ namespace WoRGive
 		}
 		if (!Pool->LearnSkillCopy(LearnerKey, Skill))
 		{
-			Wallet->Add(ECurrencyType::MentorTokens, Cost); // nothing learned, nothing spent
+			Wallet->Add(ECurrencyType::MentorTokens, Cost);
 			return FText::Format(LOCTEXT("SkillsFullTeach", "{0} can't learn any more."), NameOf(World, LearnerKey));
 		}
 		UE_LOG(LogTemp, Log, TEXT("[Give] %s teaches %s to %s for %d Mentor Token(s)"), *TeacherKey.ToString(), *GetNameSafe(Skill),
@@ -519,7 +505,7 @@ namespace WoRGive
 		{
 			Out += FString::Printf(TEXT("\n  pouch %s x%d"), *ItemIdentity::GetDisplayName(Stack.Key), Stack.Value);
 		}
-		for (const UObject *Skill : GetGiveableSkills(World, FromKey)) // B-316b
+		for (const UObject *Skill : GetGiveableSkills(World, FromKey))
 		{
 			Out += FString::Printf(TEXT("\n  %s %s"), Skill->IsA<USpellData>() ? TEXT("spell") : TEXT("ability"), *SkillNameOf(Skill).ToString());
 		}
