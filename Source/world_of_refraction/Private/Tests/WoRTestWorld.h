@@ -14,6 +14,7 @@
 #include "GameFramework/Pawn.h"
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
+#include "Combat/Actions/ActionPipsRules.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
 #include "AbilitySystemComponent.h"
@@ -74,6 +75,26 @@ public:
 	static UCharacterData *NewCharacterData()
 	{
 		return NewObject<UCharacterData>(GetTransientPackage());
+	}
+
+	/** B-645 (D-282 final): a character whose Max Actions is Max (1..6): the lowest Body level with that capacity and
+	 *  the Reflex threshold that fills it. A plain NewCharacterData (Body 0, Reflex 0) has Max 1. */
+	static UCharacterData *NewCharacterDataWithMaxActions(int32 Max)
+	{
+		using namespace ActionPipsConstants;
+		UCharacterData *Data = NewCharacterData();
+		const int32 LastBody = UE_ARRAY_COUNT(MAX_ACTIONS_CAPACITY_BY_BODY) - 1;
+		int32 Body = 0;
+		while (Body < LastBody && ActionPipsRules::MaxActionsCapacityForBody(Body) < Max)
+		{
+			++Body;
+		}
+		Data->WorldBodyLevel = Body;
+		const int32 ThresholdIndex = Max - MAX_ACTIONS_BEFORE_REFLEX - 1;
+		Data->Reflex = ThresholdIndex >= 0 && ThresholdIndex < static_cast<int32>(UE_ARRAY_COUNT(REFLEX_FILL_THRESHOLDS))
+						   ? REFLEX_FILL_THRESHOLDS[ThresholdIndex]
+						   : 0;
+		return Data;
 	}
 
 	/** Spawns a bare combatant carrying only a UCharacterDataComponent seeded from Data.

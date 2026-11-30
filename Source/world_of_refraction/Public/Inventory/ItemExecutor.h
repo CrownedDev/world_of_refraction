@@ -142,6 +142,10 @@ private:
 	void ExecuteHealingStoneEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult);
 	void ExecuteHealthPotionEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult);
 
+	/** B-645 (D-282): the Action Stone's Second Wind on its user: +1 action at each of their next turn starts, for the
+	 *  tier's turns (UCharacterDataComponent::StartSecondWind); a second use restarts the count. */
+	void ExecuteSecondWindEffect(AActor *User, FCrystalId Id, FItemUseResult &OutResult);
+
 	/** Citrine - restore target EP %, apply Lightning buildup to the user */
 	void ExecuteEnergyRestoreEffect(AActor *User, AActor *Target, FCrystalId Id, FItemUseResult &OutResult);
 

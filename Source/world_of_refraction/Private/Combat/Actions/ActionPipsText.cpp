@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Save/SaveSubsystem.h"
+#include "Equipment/Crystals/CrystalType.h"
 #include "WoRGameNames.h"
 
 #define LOCTEXT_NAMESPACE "ActionPips"
@@ -71,14 +72,20 @@ int32 ActionPipsText::GetBonusActions(int32 CurrentActions, int32 MaxActions)
 	return FMath::Max(0, CurrentActions - FMath::Max(0, MaxActions));
 }
 
-FText ActionPipsText::MakeMaxActionsText(int32 MaxActions, int32 ActionPointProgress)
+FText ActionPipsText::MakeMaxActionsText(int32 MaxActions, int32 /*ActionPointProgress: OBSOLETE, B-645*/)
 {
-	if (MaxActions >= ActionPipsConstants::MAX_ACTIONS_CAP)
+	return FText::Format(LOCTEXT("MaxAtCap", "Max {0}"), FText::AsNumber(MaxActions));
+}
+
+FText ActionPipsText::MakeMaxActionsSourceText(int32 MaxActionsBase, int32 Capacity, int32 ReflexPoints)
+{
+	const int32 Next = ActionPipsRules::NextReflexThreshold(ReflexPoints);
+	if (MaxActionsBase < Capacity && Next != INDEX_NONE)
 	{
-		return FText::Format(LOCTEXT("MaxAtCap", "Max {0}"), FText::AsNumber(MaxActions));
+		return FText::Format(LOCTEXT("MaxActionsSourceFilling", "Actions {0}/{1} (Reflex {2}/{3} to the next)"), FText::AsNumber(MaxActionsBase),
+							 FText::AsNumber(Capacity), FText::AsNumber(ReflexPoints), FText::AsNumber(Next));
 	}
-	return FText::Format(LOCTEXT("MaxWithProgress", "Max {0} (+{1}/{2})"), FText::AsNumber(MaxActions),
-						 FText::AsNumber(FMath::Max(0, ActionPointProgress)), FText::AsNumber(ActionPipsConstants::ACTION_POINTS_PER_ACTION));
+	return FText::Format(LOCTEXT("MaxActionsSourceFull", "Actions {0}/{1}"), FText::AsNumber(MaxActionsBase), FText::AsNumber(Capacity));
 }
 
 FText ActionPipsText::MakeSkillsUsedText(int32 SkillsUsed)
@@ -113,14 +120,88 @@ FText ActionPipsText::MakeCardActionsLine(int32 CurrentActions, int32 MaxActions
 	return SkillsUsed > 0 ? FText::Format(LOCTEXT("ActionsLineSkills", "{0} · {1}"), BaseLine, MakeSkillsUsedText(SkillsUsed)) : BaseLine;
 }
 
+FText ActionPipsText::MakeUtilityUsedText(int32 UtilityUsed)
+{
+	return FText::Format(LOCTEXT("UtilityUsed", "Utility {0}/{1}"), FText::AsNumber(FMath::Max(0, UtilityUsed)),
+						 FText::AsNumber(ActionPipsConstants::UTILITY_PER_TURN_MAX));
+}
+
+FText ActionPipsText::MakeActTabLine(int32 CurrentActions, int32 MaxActions, const FWoRTurnActionUse &Use, int32 StoneTurnsCounted,
+									 int32 StoneEveryTurns)
+{
+	const FText Pips = MakePips(CurrentActions, MaxActions);
+	const FText Count = FText::Format(LOCTEXT("ActTabCount", "{0}/{1}"), FText::AsNumber(FMath::Max(0, CurrentActions)),
+									  FText::AsNumber(FMath::Max(0, MaxActions)));
+	const FText Bank = Pips.IsEmpty() ? FText::Format(LOCTEXT("ActTabBankNumber", "Act: {0}"), Count)
+									  : FText::Format(LOCTEXT("ActTabBank", "Act: {0} {1}"), Pips, Count);
+	const FText Line = FText::Format(LOCTEXT("ActTabLine", "{0} · {1} · {2}"), Bank, MakeSkillsUsedText(Use.Skills),
+									 MakeUtilityUsedText(Use.Utility));
+	if (StoneEveryTurns <= 0)
+	{
+		return Line;
+	}
+	return FText::Format(LOCTEXT("ActTabStone", "{0} · {1} {2}/{3}"), Line, WoRGameNames::GetCrystalTypeName(ECrystalType::ActionStone),
+						 FText::AsNumber(FMath::Clamp(StoneTurnsCounted, 0, StoneEveryTurns)), FText::AsNumber(StoneEveryTurns));
+}
+
+FText ActionPipsText::GetCategoryRefusedReason(EWoRActionCategory Category, const FWoRTurnActionUse &Use)
+{
+	if (ActionPipsRules::CanUseCategory(Category, Use))
+	{
+		return FText::GetEmpty();
+	}
+	switch (Category)
+	{
+	case EWoRActionCategory::Skill:
+		return FText::Format(LOCTEXT("SkillsLimit", "{0} used this turn."), MakeSkillsUsedText(Use.Skills));
+	case EWoRActionCategory::Utility:
+		return FText::Format(LOCTEXT("UtilityLimit", "{0} used this turn."), MakeUtilityUsedText(Use.Utility));
+	case EWoRActionCategory::Defend:
+		return LOCTEXT("DefendLimit", "Defend is once a turn.");
+	default:
+		return FText::GetEmpty();
+	}
+}
+
+FText ActionPipsText::GetActionRefusedReason(EWoRActionCategory Category, bool bFlee, int32 Cost, int32 CurrentActions,
+											 int32 MaxActions, const FWoRTurnActionUse &Use)
+{
+	FText Reason = GetCategoryRefusedReason(Category, Use);
+	if (Reason.IsEmpty() && bFlee)
+	{
+		Reason = GetFleeRefusedReason(CurrentActions, MaxActions);
+	}
+	return Reason.IsEmpty() ? GetCostRefusedReason(Cost, CurrentActions, MaxActions) : Reason;
+}
+
+FText ActionPipsText::GetPositionRefusedReason(const FWoRTurnActionUse &Use)
+{
+	if (Use.bMoved)
+	{
+		return LOCTEXT("PositionLimit", "Already moved this turn.");
+	}
+	return GetCategoryRefusedReason(EWoRActionCategory::Utility, Use);
+}
+
+FText ActionPipsText::GetFleeRefusedReason(int32 CurrentActions, int32 MaxActions)
+{
+	if (ActionPipsRules::CanFlee(CurrentActions, MaxActions))
+	{
+		return FText::GetEmpty();
+	}
+	return FText::Format(LOCTEXT("FleeNeedsFullBank", "Flee needs a full bank ({0}/{1})."), FText::AsNumber(FMath::Max(0, CurrentActions)),
+						 FText::AsNumber(FMath::Max(0, MaxActions)));
+}
+
 FText ActionPipsText::GetDefendEndsTurnText()
 {
-	return LOCTEXT("DefendEndsTurn", "Ends your turn.");
+	return FText::Format(LOCTEXT("DefendCostOnceATurn", "Costs {0} {0}|plural(one=action,other=actions), once a turn; your turn ends only at 0 actions."),
+						 ActionPipsConstants::DEFEND_COST);
 }
 
 FText ActionPipsText::GetEndTurnDescription()
 {
-	return LOCTEXT("EndTurnDescription", "Ends your turn; the actions left stay banked.");
+	return LOCTEXT("EndTurnDescriptionUpToMax", "Ends your turn; the actions left stay banked, up to Max.");
 }
 
 bool ActionPipsText::ShouldShowEndTurnButton(const UObject *Context)

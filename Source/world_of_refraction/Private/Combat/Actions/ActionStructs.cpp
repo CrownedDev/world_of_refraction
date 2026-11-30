@@ -50,7 +50,30 @@ int32 FAction::GetActionCost() const
 		return ActionPipsRules::ClampActionCost(SkillData ? SkillData->ActionCost : ActionPipsConstants::ACTION_COST_DEFAULT); // Q-170j
 	case EActionType::Item:
 		return ActionPipsRules::ClampActionCost(CrystalEffectTable::GetActionCost(ItemData)); // Q-170j
+	case EActionType::Defend:
+		return ActionPipsConstants::DEFEND_COST; // B-645 (D-282)
 	default:
-		return 0; // Defend, End Turn, Switch Weapon, Flee (Q-170c)
+		return 0; // End Turn, Switch Weapon; Flee spends the whole bank (D-282, the orchestrator's PayActionCost)
+	}
+}
+
+EWoRActionCategory FAction::GetActionCategory() const
+{
+	if (bIsDeferredFire)
+	{
+		return EWoRActionCategory::Free; // the ritual's fire: it counted when it was armed
+	}
+	switch (ActionType)
+	{
+	case EActionType::Spell:
+	case EActionType::Ability:
+		return EWoRActionCategory::Skill;
+	case EActionType::Item:
+	case EActionType::Flee:
+		return EWoRActionCategory::Utility;
+	case EActionType::Defend:
+		return EWoRActionCategory::Defend;
+	default:
+		return EWoRActionCategory::Free;
 	}
 }

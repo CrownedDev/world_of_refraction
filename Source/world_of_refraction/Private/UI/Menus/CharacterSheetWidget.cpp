@@ -362,7 +362,8 @@ void UCharacterSheetWidget::Refresh()
 	HPValue->SetText(FText::Format(ValueFormat, FText::AsNumber(Who.HP), FText::AsNumber(Who.MaxHP)));
 	EPBar->SetPercent(Who.MaxEP > 0 ? static_cast<float>(Who.EP) / Who.MaxEP : 0.0f);
 	EPValue->SetText(FText::Format(ValueFormat, FText::AsNumber(Who.EP), FText::AsNumber(Who.MaxEP)));
-	ActionsValue->SetText(Page.Refusal.IsEmpty() ? FText::Format(LOCTEXT("ActionsValue", "{0}  ·  regains {1} a turn"), FText::AsNumber(Page.MaxActions),
+	// B-645 (D-282 final): "Actions 2/4 (Reflex 14/20 to the next) · regains 1 a turn".
+	ActionsValue->SetText(Page.Refusal.IsEmpty() ? FText::Format(LOCTEXT("ActionsSourceValue", "{0}  ·  regains {1} a turn"), Page.ActionsSourceLine,
 																 FText::AsNumber(Page.ActionRegain))
 												 : FText::GetEmpty());
 	RefreshSelection();

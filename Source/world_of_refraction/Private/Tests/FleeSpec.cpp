@@ -8,6 +8,7 @@
 #include "WoRTestWorld.h"
 #include "ActionExecutedRecorder.h"
 #include "CombatResultRecorder.h"
+#include "Character/CharacterDataComponent.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/FleeRules.h"
 #include "Currency/CurrencyComponent.h"
@@ -128,6 +129,25 @@ void FFleeSpec::Define()
 			TestEqual(TEXT("Gold paid"), HeroGold->GetBalance(ECurrencyType::Gold), FLEE_TEST_GOLD - FleeRules::GoldLost(FLEE_TEST_GOLD));
 			TestTrue(TEXT("ended once, as Fled"), Results->EndStates.Num() == 1 && Results->EndStates[0] == ECombatState::Fled);
 			TestTrue(TEXT("orchestrator idle"), Orchestrator->GetCombatState() == ECombatState::Idle);
+		});
+
+		It("refuses to flee below a full bank, and a flee spends the whole bank (B-645, D-282)", [this]()
+		{
+			if (!StartFight(EEncounterRank::Normal))
+			{
+				return;
+			}
+			UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>();
+			if (!TestNotNull(TEXT("Hero data"), HeroData) || !TestTrue(TEXT("spent one"), HeroData->SpendActions(1)))
+			{
+				return;
+			}
+			FAction FleeAction;
+			FleeAction.ActionType = EActionType::Flee;
+			TestFalse(TEXT("refused with a reason"), Orchestrator->GetActionCostRefusedReason(Hero, FleeAction).IsEmpty());
+			Flee();
+			TestFalse(TEXT("no flee reported"), Actions->Saw(Hero, EActionType::Flee, true));
+			TestTrue(TEXT("still fighting"), Orchestrator->GetCombatState() == ECombatState::InProgress);
 		});
 
 		It("refuses to flee a boss fight", [this]()

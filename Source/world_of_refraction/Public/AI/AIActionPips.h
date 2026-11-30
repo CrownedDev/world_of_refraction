@@ -59,7 +59,7 @@ struct FAISpendOrBankInput
 	float PickScore = 0.0f;
 	/** False for picks the AI makes by need, not by score (heal, cleanse, Defend, the fallback): always spent. */
 	bool bPickIsScored = false;
-	/** Defend: it ends the turn itself and keeps the rest banked, so there is nothing to decide. */
+	/** OBSOLETE (B-645, D-282): Defend no longer ends the turn; nothing sets this now (rule 1 kept until PIE). */
 	bool bPickEndsTurn = false;
 	/** The best pick that costs more actions than the bank holds but no more than Max (0 cost = none). */
 	int32 HeldActionCost = 0;

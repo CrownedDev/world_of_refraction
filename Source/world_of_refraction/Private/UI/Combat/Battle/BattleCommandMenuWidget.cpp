@@ -23,6 +23,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/GameInstance.h"
+#include "Equipment/Crystals/CrystalEffectTable.h"
 #include "Equipment/Crystals/CrystalManager.h"
 #include "GameFramework/Actor.h"
 #include "Infusion/ClassColors.h"
@@ -686,7 +687,15 @@ void UBattleCommandMenuWidget::RefreshActionsLine()
 	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
 	const AActor *Acting = Menu ? Menu->GetCurrentActor() : nullptr;
 	const UCharacterDataComponent *Data = Acting ? Acting->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-	ActionsLine = Data ? ActionPipsText::MakeCardActionsLine(Data->CurrentActions, Data->GetMaxActions(), Data->SkillsUsedThisTurn)
+	// B-645 (D-282): have / max, the Skills and Utility limits, and the Action Stone in hand's countdown.
+	int32 StoneEveryTurns = 0;
+	FCrystalId Stone;
+	if (Data && Data->GetActionStoneInHand(Stone))
+	{
+		StoneEveryTurns = CrystalEffectTable::GetActionStoneGain(Stone.Tier).EveryTurns;
+	}
+	ActionsLine = Data ? ActionPipsText::MakeActTabLine(Data->CurrentActions, Data->GetMaxActions(), Data->GetTurnActionUse(),
+														 Data->ActionStoneTurnsCounted, StoneEveryTurns)
 					   : FText::GetEmpty();
 	if (TabText)
 	{

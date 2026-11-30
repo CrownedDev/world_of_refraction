@@ -33,11 +33,11 @@ namespace
 	constexpr float AI_PIPS_THINK_LIVE = 1.0f;
 	constexpr float AI_PIPS_THINK_NOW = 0.0f;
 
-	/** A default character (no Reflex points, so B-170i's regain is the base; no action points): regain 1, Max 2. */
-	constexpr int32 AI_PIPS_REGAIN = ActionPipsConstants::ACTIONS_REGAIN_BASE;
-	constexpr int32 AI_PIPS_MAX = ActionPipsConstants::MAX_ACTIONS_BASE;
-	/** Every fighter's fight-start bank (D-274). */
-	constexpr int32 AI_PIPS_FIGHT_START = ActionPipsConstants::ACTIONS_AT_FIGHT_START;
+	/** A default character (no Reflex points): the low band, Max 2, and the +1 regain (B-645, D-282). */
+	constexpr int32 AI_PIPS_REGAIN = ActionPipsConstants::ACTIONS_REGAIN_PER_TURN;
+	constexpr int32 AI_PIPS_MAX = ActionPipsConstants::MAX_ACTIONS_LOW;
+	/** Every fighter's fight-start bank: its full Max (B-645, D-282). */
+	constexpr int32 AI_PIPS_FIGHT_START = AI_PIPS_MAX;
 	constexpr int32 AI_PIPS_COST_ONE = 1;
 	constexpr int32 AI_PIPS_COST_TWO = 2;
 	constexpr int32 AI_PIPS_COST_ABOVE_MAX = 3;
@@ -106,7 +106,7 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		Strike->ActionCost = Cost;
 		UWeaponData *Weapon = NewRooted<UWeaponData>();
 		Weapon->WeaponAttack = Strike;
-		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(FWoRTestWorld::NewCharacterData(), Weapon, /*bAIControlled=*/true);
+		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW), Weapon, /*bAIControlled=*/true);
 		AActor *Actor = Loadout ? Loadout->GetOwner() : nullptr;
 		if (UInventoryComponent *Inventory = Actor ? Actor->FindComponentByClass<UInventoryComponent>() : nullptr)
 		{
@@ -124,8 +124,8 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		{
 			return false;
 		}
-		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-		Foe = InFoe ? InFoe : TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData(), /*bAIControlled=*/true);
+		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
+		Foe = InFoe ? InFoe : TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW), /*bAIControlled=*/true);
 		if (!TestTrue(TEXT("Combatants spawned"), Hero && Foe))
 		{
 			return false;
@@ -136,13 +136,14 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 		return TestTrue(TEXT("Hero opens the fight"), Orchestrator->GetCurrentActor() == Hero);
 	}
 
-	/** Hero defends (ends its turn), then ticks until a later turn of Hero's starts (Foe's turn between). */
+	/** Hero ends its turn (B-645: Defend no longer does with actions left), then ticks until a later turn of Hero's starts
+	 *  (Foe's turn between). */
 	bool PlayFoeTurn()
 	{
 		const int32 HeroTurn = Orchestrator->GetCurrentTurnNumber();
-		FAction Defend;
-		Defend.ActionType = EActionType::Defend;
-		Orchestrator->SubmitActionAsync(Defend);
+		FAction EndTurn;
+		EndTurn.ActionType = EActionType::EndTurn;
+		Orchestrator->SubmitActionAsync(EndTurn);
 		const auto BackToHero = [this, HeroTurn]()
 		{
 			return Orchestrator->GetCurrentActor() == Hero && Orchestrator->GetCurrentTurnNumber() != HeroTurn;
@@ -307,7 +308,8 @@ void FAIActionPipsSpec::Define()
 	{
 		It("skips a pick the bank can't pay, holds one within Max, never one above it", [this]()
 		{
-			if (!StartFight() || !TestEqual(TEXT("Hero's bank is the regain"), DataOf(Hero)->CurrentActions, DataOf(Hero)->GetActionRegain()))
+			if (!StartFight() || !TestTrue(TEXT("Hero spends its full bank down to 1"), DataOf(Hero)->SpendActions(AI_PIPS_FIGHT_START - AI_PIPS_COST_ONE)) ||
+				!TestEqual(TEXT("Hero banks 1"), DataOf(Hero)->CurrentActions, AI_PIPS_COST_ONE))
 			{
 				return;
 			}
@@ -321,7 +323,7 @@ void FAIActionPipsSpec::Define()
 
 		It("holds a pricey skill only when its Energy can be paid", [this]()
 		{
-			if (!StartFight())
+			if (!StartFight() || !TestTrue(TEXT("Hero spends its full bank down to 1"), DataOf(Hero)->SpendActions(AI_PIPS_FIGHT_START - AI_PIPS_COST_ONE)))
 			{
 				return;
 			}
@@ -414,15 +416,18 @@ void FAIActionPipsSpec::Define()
 			TestTrue(TEXT("The debug line says it spent"), AI->GetLastSpendOrBankString().Contains(TEXT(": spend")));
 		});
 
-		It("ends its turn (End Turn) and banks when its best pick is worth nothing", [this]()
+		It("ends its turn (End Turn) and banks when its best pick is worth nothing, below Max", [this]()
 		{
-			if (!StartFight(SpawnArmedAI(/*Damage=*/0, AI_PIPS_COST_ONE)) || !PlayFoeTurn())
+			// B-645 (D-282): a fight starts full, and a full bank spends (rule 5), so Foe spends one first.
+			if (!StartFight(SpawnArmedAI(/*Damage=*/0, AI_PIPS_COST_ONE)) ||
+				!TestTrue(TEXT("Foe spends one"), DataOf(Foe)->SpendActions(AI_PIPS_COST_ONE)) || !PlayFoeTurn())
 			{
 				return;
 			}
 			TestEqual(TEXT("Foe didn't strike"), CountFoeActions(EActionType::Ability), 0);
 			TestEqual(TEXT("Nor defend"), CountFoeActions(EActionType::Defend), 0);
-			TestEqual(TEXT("Its action stays banked, plus nothing (no regain on a first turn)"), DataOf(Foe)->CurrentActions, AI_PIPS_FIGHT_START);
+			TestEqual(TEXT("Its action stays banked, plus nothing (no regain on a first turn)"), DataOf(Foe)->CurrentActions,
+					  AI_PIPS_FIGHT_START - AI_PIPS_COST_ONE);
 			TestTrue(TEXT("The debug line says it banked"), AI->GetLastSpendOrBankString().Contains(TEXT(": bank")));
 		});
 	});

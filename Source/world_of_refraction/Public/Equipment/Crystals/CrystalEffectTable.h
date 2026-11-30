@@ -26,12 +26,47 @@ namespace CrystalEffectTable
 {
     // ==================== ACTION COST (B-170c) ====================
 
-    /** Q-170b: the actions an item use costs. Item crystals have no asset (this table is their data), so
-     *  every item costs the default until one is priced here, per (Type, Tier). */
+    /** Q-170b: the actions an item use costs. Item crystals have no asset (this table is their data).
+     *  B-645 (D-282, Crown): 1, an S-tier item 2 (the Action Stone's Second Wind too). */
     inline int32 GetActionCost(const FCrystalId &Id)
     {
-        // TODO: B-170c (Q-170c2): per-item costs, if a big item should cost 2 or more.
-        return ActionPipsConstants::ACTION_COST_DEFAULT;
+        return ActionPipsRules::ItemCostForTier(Id.Tier == EItemTier::S_Tier);
+    }
+
+    // ==================== ACTION STONE (B-645, D-282) ====================
+
+    /** The Action Stone in the stone socket of the weapon in hand: Actions at the holder's turn start, every
+     *  EveryTurns of its own turns. */
+    struct FActionStoneGain
+    {
+        int32 Actions = 0;
+        int32 EveryTurns = 0;
+    };
+
+    /** Crown's table (D-282, Q-645): F 1 every 4, E 1 every 3, D 1 every 2, C 2 every 3, B 1 every turn, A 2 every 2,
+     *  S 2 every turn. */
+    inline FActionStoneGain GetActionStoneGain(EItemTier Tier)
+    {
+        switch (Tier)
+        {
+        case EItemTier::F_Tier: return {1, 4};
+        case EItemTier::E_Tier: return {1, 3};
+        case EItemTier::D_Tier: return {1, 2};
+        case EItemTier::C_Tier: return {2, 3};
+        case EItemTier::B_Tier: return {1, 1};
+        case EItemTier::A_Tier: return {2, 2};
+        case EItemTier::S_Tier: return {2, 1};
+        default: return {};
+        }
+    }
+
+    /** The Action Stone's combat use, Second Wind (D-282, Q-645): +SECOND_WIND_ACTIONS at the start of each of the
+     *  user's next turns, for F 2, E 3, D 4, C 5, B 6, A 7, S 8 turns. */
+    constexpr int32 SECOND_WIND_ACTIONS = 1;
+    constexpr int32 SECOND_WIND_TURNS_AT_F = 2;
+    inline int32 GetSecondWindTurns(EItemTier Tier)
+    {
+        return SECOND_WIND_TURNS_AT_F + static_cast<int32>(Tier) - static_cast<int32>(EItemTier::F_Tier);
     }
 
     // ==================== GARNET DOT ====================
