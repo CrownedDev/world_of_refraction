@@ -1,4 +1,3 @@
-// RecruitCardDebug.cpp
 
 #include "Debug/Party/RecruitCardDebug.h"
 #include "Party/PartyInteractionComponent.h"

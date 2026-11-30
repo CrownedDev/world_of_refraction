@@ -1,4 +1,3 @@
-// GameInputDebug.cpp
 
 #include "Debug/Player/GameInputDebug.h"
 
@@ -72,4 +71,4 @@ FString WoRGameInputDebug::GetStateString(const UWorld *World)
 						   Controller && Controller->ShouldShowMouseCursor() ? TEXT("shown") : TEXT("hidden"), GetFocusName(*Viewport));
 }
 
-#endif // !UE_BUILD_SHIPPING
+#endif

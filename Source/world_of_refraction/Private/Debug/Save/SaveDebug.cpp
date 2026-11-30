@@ -1,4 +1,3 @@
-// SaveDebug.cpp
 
 #include "Debug/Save/SaveDebug.h"
 #include "Save/SaveSubsystem.h"
@@ -72,7 +71,6 @@ FString USaveDebug::GetSaveString(const FWoRSaveData &Data)
 	const FSavedPool &P = Data.Pool;
 	Out.Add(FString::Printf(TEXT("Pool: %d gear, %d evolution(s), %d spell(s), %d ability(ies), %d crystal stack(s)"),
 							P.Gear.Num(), P.Evolutions.Num(), P.Spells.Num(), P.Abilities.Num(), P.Crystals.Num()));
-	// B-124: each saved weapon's and ring's attachment, spells and rolls.
 	for (const FSavedOwnedItem &Item : P.Gear)
 	{
 		const FSavedGearDetail &G = Item.Gear;
