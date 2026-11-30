@@ -1713,6 +1713,10 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
 
+### D-283 — The weapon switch in a target step is Attack's only
+**Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-649)
+**Answer (Crown):** in a target step the weapon switch (B-592's weapon line, 2 / X; 6 / L3 on the main menu) works only when the step comes from **Attack**. In a skill's target step (Ability, Spell, Ritual) it does nothing and its hint is not shown, because the skill belongs to its weapon.
+
 ### D-281 — Battle menu keys: E confirms, Q goes back, A / D move along a chip row
 **Status:** DECIDED (Crown, 2026-11-29, through the brain) · **Raised:** 2026-11-29 (Crown's PIE: the infusion chips couldn't be clicked or cycled) · **Blocks:** nothing (built in B-644)
 **Answer (Crown):** changes D-269:

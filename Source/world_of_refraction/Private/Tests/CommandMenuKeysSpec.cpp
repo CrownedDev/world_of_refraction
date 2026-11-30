@@ -710,6 +710,46 @@ void FCommandMenuKeysSpec::Define()
 		}
 	});
 
+	It("B-649 (D-283): a skill's target step has no weapon switch; 2 / X and 6 / L3 do nothing there, and the weapon stays", [this]()
+	{
+		if (!StartTwoWeaponDuel())
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		TestTrue(TEXT("two weapons"), Menu->GetCurrentCapabilities().bCanSwitchWeapon);
+		const FString InHand = Menu->GetCurrentCapabilities().ActiveWeaponName;
+
+		FPieMenuButtonData Ability;
+		Ability.Category = EPieMenuCategory::Ability;
+		Ability.DisplayName = FText::FromString(TEXT("Strike"));
+		Ability.DataReference = NewObject<UAbilityData>(GetTransientPackage());
+		Menu->HandleSelection(Ability);
+		if (!TestTrue(TEXT("the skill's target step, on the foe"), Menu->GetHighlightedTarget() == Foe))
+		{
+			return;
+		}
+		TestFalse(TEXT("no Weapon hint: the skill belongs to its weapon"), HasHint(View, TEXT("Weapon"), EKeys::Two));
+		TestFalse(TEXT("2 / X does nothing"), Menu->PressMenuKey(EPieMenuCategory::Skills));
+		TestFalse(TEXT("6 / L3 does nothing"), Menu->PressMenuKey(EPieMenuCategory::SwitchWeapon));
+		TestEqual(TEXT("the same weapon in hand"), Menu->GetCurrentCapabilities().ActiveWeaponName, InHand);
+		TestTrue(TEXT("still the skill's step, the panel small"), Menu->GetHighlightedTarget() == Foe && View->GetPanel().Open == ETargetPanelLine::None);
+
+		// The Attack step keeps it (B-592).
+		Menu->HandleBack();
+		FPieMenuButtonData Attack;
+		Attack.Category = EPieMenuCategory::Attack;
+		Attack.DisplayName = FText::FromString(TEXT("Attack"));
+		Menu->HandleSelection(Attack);
+		TestTrue(TEXT("the Attack step: hint 2 Weapon"), HasHint(View, TEXT("Weapon"), EKeys::Two));
+	});
+
 	It("B-644 (D-281): one chip per element; a click, R and A / D pick it; W / S move through the chip lines and the target", [this]()
 	{
 		if (!StartTwoFireSourcesDuel())
