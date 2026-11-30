@@ -233,6 +233,25 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("puts a Refractor's three Gate spells in its innate places for the run (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		WearHomeSword();
+		FStartKitPick Pick;
+		for (int32 Index = 0; Index < StartKitRules::REFRACTOR_SPELLS; ++Index)
+		{
+			Pick.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
+		}
+		const FClassDefaultLoadout StartKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick);
+		TrialRun->SetStartKit(Key(), StartKit);
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		TestTrue(TEXT("its innate places hold the picks"), Worn && Worn->InnateSpells == StartKit.InnateSpellPicks);
+		const FWornGear *Start = Pool->GetRunStartWornGear().Find(Key());
+		TestTrue(TEXT("its home innate spells wait at home"), Start && Start->InnateSpells.Num() == 1 && !StartKit.InnateSpellPicks.Contains(Start->InnateSpells[0]));
+		Pool->EndRunLayer();
+	});
+
 	It("keeps the worn gear with no kit, and on a resumed run", [this]()
 	{
 		if (!Pool || !TrialRun) return;

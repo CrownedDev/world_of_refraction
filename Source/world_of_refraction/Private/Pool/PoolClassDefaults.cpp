@@ -286,6 +286,11 @@ TArray<FGuid> UPoolSubsystem::WearClassDefaultKit(FName CharacterKey, const FCla
 	}
 	FWornGear Worn = WornGear.FindRef(CharacterKey);
 	FillWornPieces(*this, Worn, Kit, *IDs);
+	// D-288
+	if (!Kit.InnateSpellPicks.IsEmpty())
+	{
+		Worn.InnateSpells = Kit.InnateSpellPicks;
+	}
 	SetWornGear(CharacterKey, Worn);
 	SetWheelPick(CharacterKey, FWheelPick());
 	UE_LOG(LogWoRLoadout, Log, TEXT("[ClassDefaults] %s wears its class kit (D-221): %d piece(s), the wheel pick cleared"),
