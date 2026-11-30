@@ -1,4 +1,3 @@
-// DamageScopeDebug.cpp
 
 #include "Debug/Combat/DamageScopeDebug.h"
 
@@ -27,7 +26,6 @@ FString WoRDamageScopeDebug::GetScopesString(AActor *Actor)
 		return FString::Printf(TEXT("%s: no effect manager"), *GetNameSafe(Actor));
 	}
 	TArray<FString> Lines;
-	// B-385: the held effects (the enum store, or GAS at UseGAS 1), the same set the damage reads see.
 	for (const FActiveSkillEffect &Effect : Effects->GetHeldEffects(Actor))
 	{
 		if (IsScopedType(Effect.EffectType))
@@ -43,7 +41,7 @@ FString WoRDamageScopeDebug::GetScopesString(AActor *Actor)
 FString WoRDamageScopeDebug::GetAllDamageString(AActor *Actor, ESpellElement SampleElement)
 {
 	const UGameInstance *GI = Actor ? Actor->GetGameInstance() : nullptr;
-	const UDamageCalculator *Calculator = GI ? GI->GetSubsystem<UDamageCalculator>() : nullptr; // a game-instance subsystem
+	const UDamageCalculator *Calculator = GI ? GI->GetSubsystem<UDamageCalculator>() : nullptr;
 	if (!Calculator)
 	{
 		return FString::Printf(TEXT("%s: no damage calculator"), *GetNameSafe(Actor));
