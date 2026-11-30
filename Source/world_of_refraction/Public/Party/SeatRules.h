@@ -19,22 +19,15 @@
 
 namespace SeatRules
 {
-	/** GetCommander's answer for a turn the AI plays. */
 	constexpr int32 AI_COMMANDER = INDEX_NONE;
 
-	/** No player has claimed the member (it rotates through its side's players). */
 	constexpr int32 UNCLAIMED = INDEX_NONE;
 
-	/** True when the member's turn is taken by the side's rotation (a non-AI member nobody claimed). */
 	inline bool UsesRotation(bool bAISeat, int32 ClaimedBy)
 	{
 		return !bAISeat && ClaimedBy == UNCLAIMED;
 	}
 
-	/** The player id that commands the member's turn, or AI_COMMANDER.
-	 *  SidePlayers: the side's player ids in seat order. RotationIndex: how many rotated turns the side
-	 *  has taken so far this fight (advance it after a turn for which UsesRotation is true). A claim by
-	 *  a player no longer on the side falls back to the rotation; a side with no players is AI. */
 	inline int32 GetCommander(bool bAISeat, int32 ClaimedBy, const TArray<int32> &SidePlayers, int32 RotationIndex)
 	{
 		if (bAISeat || SidePlayers.Num() == 0)
@@ -48,13 +41,11 @@ namespace SeatRules
 		return SidePlayers[FMath::Abs(RotationIndex) % SidePlayers.Num()];
 	}
 
-	/** Debug: a commander as text ("AI", "player 2"). */
 	inline FString GetCommanderString(int32 Commander)
 	{
 		return Commander == AI_COMMANDER ? FString(TEXT("AI")) : FString::Printf(TEXT("player %d"), Commander);
 	}
 
-	/** Debug: a seat as text for the party print ("AI seat, Hard" / "Player"). */
 	inline FString GetSeatString(bool bAISeat, EAIDifficulty Difficulty)
 	{
 		if (!bAISeat)
