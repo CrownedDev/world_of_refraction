@@ -1,8 +1,3 @@
-// BalanceSimOneFightSpec.cpp
-// B-291 (docs/Design/BalanceSimulator.md §2): the headless seams. With wor.Combat.InstantImpacts 1, a skill with no
-// montage lands each of its impacts at once through ResolveImpactFrame (the defended path), and with
-// wor.AI.ThinkDelayScale 0 an all-AI 1v1 runs to its end in a bounded number of ticks, counting rounds through
-// UTurnManager::OnRoundAdded.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,11 +16,8 @@ namespace
 {
 	constexpr int32 SIM_TEST_HIT_COUNT = 2;
 	constexpr int32 SIM_TEST_BASE_DAMAGE = 30;
-	/** Next-tick timers only once the seams are on: a few frames settle one action. */
 	constexpr int32 SIM_TEST_ACTION_FRAMES = 10;
-	/** One battle seed for the defended-path case: the AI foe's random defense must not block every impact. */
 	constexpr int32 SIM_TEST_BATTLE_SEED = 4307;
-	/** A whole 1v1 at ~3 frames a turn; reaching it means a stall. */
 	constexpr int32 SIM_TEST_FIGHT_TICK_CAP = 3000;
 
 	void SetSimCVar(const TCHAR *Name, int32 Value)
@@ -52,9 +44,6 @@ BEGIN_DEFINE_SPEC(FBalanceSimOneFightSpec, "WoR.Balance.Sim.OneFight",
 	UBalanceSimSignalRecorder *Recorder = nullptr;
 	UAbilityData *Strike = nullptr;
 
-	/** A combatant whose weapon attack is the montage-less Strike, so the AI has an attack to choose (the AI reads
-	 *  the weapon attack and the loadout's slotted abilities, not PresetAbilities). The weapon is also owned: combat
-	 *  start clears a primary weapon that is not in the inventory, which left the AI only Defend. */
 	AActor *SpawnArmed(bool bAIControlled)
 	{
 		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
@@ -124,9 +113,6 @@ void FBalanceSimOneFightSpec::Define()
 	It("lands each impact of a montage-less ability at once, on the defended path", [this]()
 	{
 		if (!TestNotNull(TEXT("Orchestrator"), Orchestrator)) return;
-		// Equal stats: the tie-break gives the local party (Hero) turn 1. The foe is AI, so its defense is
-		// synthesized per impact (the defended path); with the live think delay its own turn waits far past
-		// these frames and adds no impacts.
 		SetSimCVar(TEXT("wor.AI.ThinkDelayScale"), 1.0f);
 		SetSimCVar(TEXT("wor.Battle.Seed"), SIM_TEST_BATTLE_SEED);
 		AActor *Hero = SpawnArmed(false);
@@ -145,8 +131,6 @@ void FBalanceSimOneFightSpec::Define()
 		TestEqual(TEXT("one impact frame per hit"), Recorder->ImpactIndices.Num(), SIM_TEST_HIT_COUNT);
 		TestTrue(TEXT("impacts in order"),
 				 Recorder->ImpactIndices.Num() == SIM_TEST_HIT_COUNT && Recorder->ImpactIndices[0] == 0 && Recorder->ImpactIndices[1] == 1);
-		// SIM_TEST_ACTION_FRAMES is far under the 800-frame failsafe, so the damage came from the impacts, not the
-		// failsafe's undefended close.
 		TestTrue(TEXT("the foe took damage within a few frames"), CurrentHPOf(Foe) < FoeHPBefore);
 	});
 
@@ -178,4 +162,4 @@ void FBalanceSimOneFightSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
