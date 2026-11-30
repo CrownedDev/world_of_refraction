@@ -1,14 +1,3 @@
-// BarCapTriggerResolver.h
-// Maps action source (Element + PhysicalDamageType) to the ESkillEffectType
-// trigger that fires when a target's status bar caps.
-//
-// Locked design (May 2026 session). Element takes priority - Fire-infused
-// Slash builds toward Burn (Fire DOT), not Bleed (physical DOT). Generic
-// element falls through to physical resolution.
-//
-// Used internally by UStatusBuildupManager; orchestrators do not call this
-// directly - they pass (Element, PhysicalType) to AddStatusBuildup and
-// the manager resolves.
 
 #pragma once
 
@@ -21,14 +10,6 @@
 
 namespace BarCapTriggerResolver
 {
-    /** Resolve which ESkillEffectType trigger fires when the bar caps.
-     *  Returns ESkillEffectType::None when neither element nor physical type
-     *  carry a mapping (Generic + None).
-     *
-     *  bSourceIsBrokenDarkness — the SOURCE (caster) is a BD. Post-collapse a BD
-     *  emits the Darkness element, but BD's status effect is EP-DRAIN, not Silence.
-     *  So a Darkness hit from a BD source resolves to DrainEnergy; from a non-BD
-     *  source it stays Silenced. BD-ness is the caster's property, not the element. */
     inline ESkillEffectType ResolveTrigger(ESpellElement Element, EPhysicalDamageType PhysicalType,
                                            bool bSourceIsBrokenDarkness)
     {
@@ -41,10 +22,7 @@ namespace BarCapTriggerResolver
                                                         : ElementTable::ForPhysical(PhysicalType).BreakTrigger;
     }
 
-    /** B-273b: the same by hit kind. A hit whose dealt elemental type is its element's own (every FromPair hit)
-     *  resolves as the pair does; one that deals another elemental type (Ice, keyed Water) resolves on that
-     *  type's row. A dealt row with no break yet falls back to the key's pair (Ice breaks as Water until its own
-     *  row has one, D-090), so a full bar always breaks. The Broken Darkness rule is the pair's and runs there. */
+    // D-090
     inline ESkillEffectType ResolveTrigger(const FWoRHitKind &Kind, bool bSourceIsBrokenDarkness)
     {
         const EWoRDamageType ElementType = Kind.ElementType();
