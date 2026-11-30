@@ -1,4 +1,3 @@
-// WorldStatRequirements.cpp
 
 #include "Skills/Definitions/WorldStatRequirements.h"
 #include "Character/CharacterData.h"
@@ -131,7 +130,6 @@ float FWorldStatRequirements::CalculatePenalty(const UCharacterData *Character) 
     if (TotalDeficit == 0)
         return 0.0f;
 
-    // Penalty = sqrt(deficit) × 0.10, capped at 60%
     float Penalty = FMath::Sqrt(static_cast<float>(TotalDeficit)) * StatConstants::PENALTY_MULTIPLIER;
     return FMath::Min(Penalty, StatConstants::MAX_REQUIREMENT_PENALTY);
 }
@@ -147,7 +145,7 @@ float FWorldStatRequirements::GetWeaponRequirementFactor(const UCharacterData *C
 
 float FWorldStatRequirements::GetWeaponRequirementFactor(const FWorldPillarLevels &Levels) const
 {
-    // B-326 (D-119): one penalty for any shortfall (was the requirement-gap ladder with a floor, B-224 / Q-293d).
+    // D-119, Q-293d
     return GetRequirementFactor(Levels);
 }
 
@@ -164,7 +162,6 @@ bool FWorldStatRequirements::IsMetBy(const FWorldPillarLevels &Levels) const
 void FWorldStatRequirements::GetRequirementGapPillarPercents(const FWorldPillarLevels &Levels, float &OutMindPct,
                                                              float &OutBodyPct, float &OutSpiritPct) const
 {
-    // Gap = required - yours (positive = under-statted); percent = (ladder - 1) x 100.
     OutMindPct = (TierGapDamage::GetRequirementGapMultiplier(RequiredWorldMind - Levels.Mind) - 1.0f) * 100.0f;
     OutBodyPct = (TierGapDamage::GetRequirementGapMultiplier(RequiredWorldBody - Levels.Body) - 1.0f) * 100.0f;
     OutSpiritPct = (TierGapDamage::GetRequirementGapMultiplier(RequiredWorldSpirit - Levels.Spirit) - 1.0f) * 100.0f;
