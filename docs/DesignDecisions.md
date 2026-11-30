@@ -1666,6 +1666,18 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (defaults):** (1) **Only a highlighted enemy** gets the marker; an ally the picker highlights keeps its own card, and a group attack (no single highlight) shows none until piece 8b's preview on every marked target. (2) **Above the head,** 40 cm over the body's top (`TODO: tune`), following the camera. (3) **The enemy's own card** at card size (name, HP bar without a number per Q-391, build-up bar, effects, "Tier C" at the bottom) until the CommonUI style pass. (4) **Gone** on Back, when the action starts, and under Intel.
 **Reference:** Expedition 33 shows the targeted enemy's name and HP above it only while it is targeted; Final Fantasy X's target window names only the current target. The deckbuilder has no target marker.
 
+### Q-576 — How the agent measures smoothness: what counts as a stutter, an answer, and a changed picture (D-251, built in B-576)
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-576, cloud) · **Blocks:** nothing
+**Question:** `HandsOffPlan.md` gives the targets (60 fps, no frame over 50 ms, a key answered within 100 ms) but not how the tool decides a frame is slow, when the picture has "answered" an input, or whether its own screenshots count.
+**Answer (defaults):**
+1. **Frame time is begin-of-frame to begin-of-frame on the real clock.** Reported: average, fps from the average, worst, how many frames went over 16.7 ms and over 50 ms, and the ten slowest frames over 50 ms with their time. Reference: PresentMon and NVIDIA FrameView report frame times with the worst frames and counts over a line, not the average alone, since an average hides stutter.
+2. **The tool's own screenshots and picture probes are never counted.** A frame in which the tool took a picture is marked and left out (and listed as "left out"), because the capture's cost lands in that frame's length.
+3. **An input is answered by the first drawn picture that differs from the one before it:** at least 1% of a 32x18 grid of brightness points moved by more than 8 of 255. One blinking cursor does not answer a key. Reference: NVIDIA LDAT measures click-to-photon by the first change in the picture after the click.
+4. **Measured up to the frame drawn, not the monitor.** The screen's own delay is not seen; a high-speed camera or LDAT stays the way to see that. An input with no change in 500 ms is reported as unanswered, not as a number.
+5. **Frame times and answer times are separate passes.** Probing the picture every frame slows the game, so `MeasureResponse` is off by default.
+6. **Outside the editor:** `wor.Perf.Start`, `Stop`, `Print` in any non-shipping build (a packaged Development build at 1080p for checkpoint 6); `wor.Perf.Stall [ms]` forces a stall to prove it is reported.
+**Built:** B-576.
+
 ### Q-586 — Intel: how enemy details are learned, and its keys
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-22 (B-586, from D-261) · **Blocks:** nothing
 **Question:** D-261 shows "?" for what isn't learned and names no key. What fills a "?", and what opens Intel?
