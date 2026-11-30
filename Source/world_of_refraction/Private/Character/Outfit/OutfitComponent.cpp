@@ -141,6 +141,26 @@ int32 UOutfitComponent::ApplyOutfit(const FOutfitSet &Outfit, USkeletalMeshCompo
 	return Shown;
 }
 
+UOutfitComponent *UOutfitComponent::WearOutfit(AActor &Wearer, const FOutfitSet &Outfit, USkeletalMeshComponent *Body)
+{
+	if (Outfit.IsEmpty())
+	{
+		return nullptr;
+	}
+	UOutfitComponent *Worn = Wearer.FindComponentByClass<UOutfitComponent>();
+	if (!Worn)
+	{
+		Worn = NewObject<UOutfitComponent>(&Wearer);
+		Wearer.AddInstanceComponent(Worn);
+		if (Wearer.GetWorld())
+		{
+			Worn->RegisterComponent();
+		}
+	}
+	Worn->ApplyOutfit(Outfit, Body);
+	return Worn;
+}
+
 const UOutfitPieceData *UOutfitComponent::GetWornPiece(EOutfitSlot Slot) const
 {
 	const int32 Index = static_cast<int32>(Slot);

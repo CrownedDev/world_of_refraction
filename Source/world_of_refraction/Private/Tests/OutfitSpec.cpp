@@ -6,7 +6,9 @@
 #include "Character/Forms/CharacterFormData.h"
 #include "Character/Forms/CharacterFormSubsystem.h"
 #include "Character/Outfit/OutfitPieceData.h"
+#include "Character/Outfit/OutfitComponent.h"
 #include "Engine/GameInstance.h"
+#include "GameFramework/Actor.h"
 
 namespace
 {
@@ -94,6 +96,33 @@ void FOutfitSpec::Define()
 		UCharacterFormSubsystem *Loaded = NewObject<UCharacterFormSubsystem>(GameInstance);
 		Loaded->RestoreOutfit(Saved);
 		TestTrue(TEXT("the outfit survives a save"), Loaded->GetCurrentOutfit() == Forms->GetCurrentOutfit());
+	});
+
+	It("puts a character's outfit on any actor, and adds nothing for an empty one (S-5)", [this]()
+	{
+		AActor *Mob = NewObject<AActor>(GetTransientPackage());
+		TestNull(TEXT("an empty outfit adds nothing"), UOutfitComponent::WearOutfit(*Mob, FOutfitSet(), nullptr));
+		TestNull(TEXT("no outfit component on the actor"), Mob->FindComponentByClass<UOutfitComponent>());
+
+		UCharacterData *V = NewObject<UCharacterData>(GetTransientPackage());
+		UOutfitPieceData *Suit = NewOutfitPiece(EOutfitSlot::Jacket);
+		V->Outfit.SetPiece(Suit);
+		const UOutfitComponent *Worn = UOutfitComponent::WearOutfit(*Mob, V->Outfit, nullptr);
+		TestNotNull(TEXT("the outfit component is added"), Worn);
+		TestTrue(TEXT("it is the actor's own"), Worn && Mob->FindComponentByClass<UOutfitComponent>() == Worn);
+		TestTrue(TEXT("the suit is worn in its slot"), Worn && Worn->GetWornPiece(EOutfitSlot::Jacket) == Suit);
+		TestTrue(TEXT("other slots stay empty"), Worn && !Worn->GetWornPiece(EOutfitSlot::Footwear));
+		TestTrue(TEXT("a second wear reuses the component"), UOutfitComponent::WearOutfit(*Mob, V->Outfit, nullptr) == Worn);
+	});
+
+	It("wears the data's outfit at spawn only for a non-player character with one (S-5)", [this]()
+	{
+		UCharacterData *Data = NewObject<UCharacterData>(GetTransientPackage());
+		TestFalse(TEXT("no outfit: nothing to wear"), Data->WearsOutfitAtSpawn());
+		Data->Outfit.SetPiece(NewOutfitPiece(EOutfitSlot::Jacket));
+		TestTrue(TEXT("an enemy with an outfit wears it"), Data->WearsOutfitAtSpawn());
+		Data->Origin = ECharacterOrigin::Player;
+		TestFalse(TEXT("a player-origin character is dressed by its form instead"), Data->WearsOutfitAtSpawn());
 	});
 }
 
