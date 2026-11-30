@@ -1,13 +1,3 @@
-// WoRBuildupExecution.h
-// GAS stage 3 (B-042l, ResistanceRedesign.md §3.3-3.4): the status buildup execution wraps
-// WoRBuildupMath::Compute. The inputs that are attributes come from the ability system components:
-// the source's StatusMultiplier (unless the caller baked it in), and the target's StatusResistance,
-// the hit's type resistances (Resist_<element axis>, Ice for an Ice hit, B-273b; + Resist_<physical type> when it has one) and
-// StatusResistBonus. The rest (element-keyed StatusMultiplier buffs, the Broken Darkness stack factor)
-// travel in the effect context as an FWoRBuildupRequest gathered by UStatusBuildupManager. The output
-// is Buildup += the result. Immunities, the cap trigger and decay stay on UStatusBuildupManager, and
-// nothing in play applies this yet (B-042h); the spec proves both paths give the same number.
-// Debug: GetRequestString; WoRBuildupMath::GetInputsString.
 
 #pragma once
 

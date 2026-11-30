@@ -1,19 +1,4 @@
-// WoRAttributeSyncComponent.h
-// GAS stage 2 (B-041): keeps the owner's GAS attributes (WoRAttributeSets.h) equal to the composed
-// values the existing getters return. Q-041: the getters stay the source of truth until stage 3
-// moves effects onto GameplayEffects; this component is the bridge until then.
-// Syncs on: BeginPlay, HP/EP change, effect applied/removed/restacked on the owner, status buildup
-// change, loadout change, the owner's turn speed re-cached (B-042v), and the owner's own turn start
-// (a safety net for changes with no event).
-// Only the authority writes; clients get the values by replication.
-// B-042p: SpellDamage, RawDamage, ActionSpeed and SpellSpeed are composed on GAS instead: the base
-// holds the capped stat (FWoRStatLayers::StatBase) and a UWoRGE_StatSources effect multiplies in the
-// gear, stone and buff layers, so their current value still equals the getter (Q-042p). B-042t: the
-// pillars the same way, over their world base. B-042u: MaxHealth / MaxEnergy from the layers the last
-// RecomputeMaxPools used (a UWoRGE_PoolSources effect over the stat portion, Q-042u). B-042w: the
-// resistances from one UWoRGE_ResistanceSources effect per source over a 0 base, and general status
-// resistance on the stat-sources shape (Q-042w).
-// Debug: UWoRAttributeDebug (wor.Attributes.Compare).
+// Q-041, Q-042p, Q-042u, Q-042w
 
 #pragma once
 
