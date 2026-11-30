@@ -711,9 +711,11 @@ void ULoadoutV2ScreenWidget::RefreshData()
 			const FName PouchKey = WoRGive::GetPouchKey(GetWorld(), Members[MemberIndex].Key);
 			WoRLoadoutV2::AddFightItems(Page, Pool->GetFightItems(PouchKey), Pool->GetCarriedItems(PouchKey), Pool->GetItemSlotCount(PouchKey));
 		}
-		ListRows = WoRLoadoutV2::BuildListRows(Page, bGearOpen, bItemsOpen);
 		// B-440f: the apparel places as today's gear page lists them (worn first, then the empty ones).
 		ApparelRows = WoRLoadoutScreen::BuildGearPage(*Active, Members[MemberIndex].Class).Rows.FilterByPredicate(&WoRLoadoutApparel::IsApparelRow);
+		Page.ApparelWorn = GetWornApparelCount(); // B-647: the Equipment list's Apparel section
+		Page.ApparelPlaces = ApparelRows.Num();
+		ListRows = WoRLoadoutV2::BuildListRows(Page, bGearOpen, bItemsOpen, bApparelOpen);
 		if (IsOnSkillsTab())
 		{
 			RefreshSkills(); // B-476d
@@ -833,13 +835,14 @@ bool ULoadoutV2ScreenWidget::IsOnAddFrame() const
 
 void ULoadoutV2ScreenWidget::ToggleSection(ELoadoutV2ListRowKind Header)
 {
-	bool &bOpen = Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : bItemsOpen;
+	bool &bOpen = Header == ELoadoutV2ListRowKind::GearHeader ? bGearOpen : Header == ELoadoutV2ListRowKind::ApparelHeader ? bApparelOpen : bItemsOpen;
 	bOpen = !bOpen;
 	Message = FText::GetEmpty();
 	RefreshData();
 	Selected = FMath::Max(0, FindListLine(Header)); // the lines under it came or went: the header stays lit
 	RefreshView();
-	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] the %s section %s"), Header == ELoadoutV2ListRowKind::GearHeader ? TEXT("Gear") : TEXT("Items"), bOpen ? TEXT("opens") : TEXT("closes"));
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] the %s section %s"),
+		   Header == ELoadoutV2ListRowKind::GearHeader ? TEXT("Gear") : Header == ELoadoutV2ListRowKind::ApparelHeader ? TEXT("Apparel") : TEXT("Items"), bOpen ? TEXT("opens") : TEXT("closes"));
 }
 
 int32 ULoadoutV2ScreenWidget::GetWornApparelCount() const
@@ -847,8 +850,32 @@ int32 ULoadoutV2ScreenWidget::GetWornApparelCount() const
 	return ApparelRows.FilterByPredicate([](const FLoadoutScreenRow &Row) { return Row.Kind == ELoadoutScreenRowKind::Apparel; }).Num();
 }
 
+bool ULoadoutV2ScreenWidget::IsOnApparelLine() const
+{
+	const int32 Line = Mode == ELoadoutV2Mode::List ? Selected : ListSelected;
+	return Tab == ELoadoutV2Tab::Weapons && (Mode == ELoadoutV2Mode::List || Mode == ELoadoutV2Mode::ApparelItems) && ListRows.IsValidIndex(Line) &&
+		   (ListRows[Line].Kind == ELoadoutV2ListRowKind::Apparel || ListRows[Line].Kind == ELoadoutV2ListRowKind::AddApparel);
+}
+
+FText ULoadoutV2ScreenWidget::GetApparelPlaceName(int32 Place) const
+{
+	if (!ApparelRows.IsValidIndex(Place))
+	{
+		return FText::GetEmpty();
+	}
+	const FLoadoutScreenRow &Row = ApparelRows[Place];
+	const FLoadoutScreenSocket *Socket = Row.Sockets.IsValidIndex(LoadoutScreenSockets::CRYSTAL) ? &Row.Sockets[LoadoutScreenSockets::CRYSTAL] : nullptr;
+	return LoadoutV2ScreenStyle::NameWithSocket(Row.Name, Socket && !Socket->bEmpty ? Socket->Name : FText::GetEmpty());
+}
+
 const FLoadoutScreenRow *ULoadoutV2ScreenWidget::GetFocusedApparelRow() const
 {
+	if (IsOnApparelLine())
+	{
+		// B-647: the Equipment list's Apparel section: a worn piece's place, or Add apparel's (the first empty one).
+		const FLoadoutV2ListRow &Row = ListRows[Mode == ELoadoutV2Mode::List ? Selected : ListSelected];
+		return ApparelRows.IsValidIndex(Row.Index) ? &ApparelRows[Row.Index] : nullptr;
+	}
 	if (Tab != ELoadoutV2Tab::Apparel)
 	{
 		return nullptr;
@@ -1287,9 +1314,7 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 		{
 			if (Line < GetWornApparelCount() && ApparelRows.IsValidIndex(Line))
 			{
-				const FLoadoutScreenRow &Row = ApparelRows[Line];
-				const FLoadoutScreenSocket *Socket = Row.Sockets.IsValidIndex(LoadoutScreenSockets::CRYSTAL) ? &Row.Sockets[LoadoutScreenSockets::CRYSTAL] : nullptr;
-				return NameWithSocket(Row.Name, Socket && !Socket->bEmpty ? Socket->Name : FText::GetEmpty());
+				return GetApparelPlaceName(Line);
 			}
 			return LOCTEXT("AddApparel", "+ Add apparel");
 		}
@@ -1298,13 +1323,19 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 			switch (Row->Kind)
 			{
 			case ELoadoutV2ListRowKind::GearHeader:
+			case ELoadoutV2ListRowKind::ApparelHeader:
 			case ELoadoutV2ListRowKind::ItemsHeader:
 			{
-				// B-641: the header's open / closed mark, then the section's name.
-				const FText Mark = IsSectionOpen(Row->Kind) ? LOCTEXT("SectionOpenMark", "▾") : LOCTEXT("SectionClosedMark", "▸");
-				const FText Section = Row->Kind == ELoadoutV2ListRowKind::GearHeader ? LOCTEXT("SectionGear", "Gear") : LOCTEXT("SectionItems", "Items");
-				return FText::Format(LOCTEXT("SectionName", "{0}  {1}"), Mark, Section);
+				// B-647 (Crown): the section's name and its count ("Gear  0/5"); its open / closed arrow ends the row (GetLineDetail).
+				const FText Section = Row->Kind == ELoadoutV2ListRowKind::GearHeader		? LOCTEXT("SectionGear", "Gear")
+									  : Row->Kind == ELoadoutV2ListRowKind::ApparelHeader ? LOCTEXT("SectionApparel", "Apparel")
+																						  : LOCTEXT("SectionItems", "Items");
+				return FText::Format(LOCTEXT("SectionNameCount", "{0}  {1}"), Section, WoRLoadoutV2::GetSectionLine(Page, Row->Kind));
 			}
+			case ELoadoutV2ListRowKind::Apparel:
+				return GetApparelPlaceName(Row->Index);
+			case ELoadoutV2ListRowKind::AddApparel:
+				return LOCTEXT("AddApparel", "+ Add apparel");
 			case ELoadoutV2ListRowKind::Innate:
 				return WoRGameNames::GetElementName(Page.InnateElement);
 			case ELoadoutV2ListRowKind::Item:
@@ -1455,8 +1486,12 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 			switch (Row->Kind)
 			{
 			case ELoadoutV2ListRowKind::GearHeader:
+			case ELoadoutV2ListRowKind::ApparelHeader:
 			case ELoadoutV2ListRowKind::ItemsHeader:
-				return WoRLoadoutV2::GetSectionLine(Page, Row->Kind); // B-641: "2/5 cells", "1/3 slots"
+				// B-647 (Crown): the arrow ends the header: down while open, right while closed (the count is in the name).
+				return IsSectionOpen(Row->Kind) ? LOCTEXT("SectionOpenMark", "▾") : LOCTEXT("SectionClosedMark", "▸");
+			case ELoadoutV2ListRowKind::AddApparel:
+				return FText::Format(LOCTEXT("AddApparelLine", "{0}/{1} left"), FText::AsNumber(Page.ApparelPlaces - Page.ApparelWorn), FText::AsNumber(Page.ApparelPlaces));
 			case ELoadoutV2ListRowKind::Innate:
 				return LOCTEXT("InnateFixed", "Fixed");
 			case ELoadoutV2ListRowKind::AddFrame:
@@ -1814,14 +1849,15 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 		{
 			return LOCTEXT("HintsCosmetics", "{Confirm}  Change look        {Arrows}  Place        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
 		}
-		if (const FLoadoutV2ListRow *Row = GetListRow(Selected); Row && Row->Kind != ELoadoutV2ListRowKind::Entry && Row->Kind != ELoadoutV2ListRowKind::AddFrame)
+		if (const FLoadoutV2ListRow *Row = GetListRow(Selected); Row && Row->Kind != ELoadoutV2ListRowKind::Entry && Row->Kind != ELoadoutV2ListRowKind::AddFrame && !IsOnApparelLine())
 		{
 			// B-641: a header opens or closes; the innate row and a fight item can't be changed here.
-			const bool bHeader = Row->Kind == ELoadoutV2ListRowKind::GearHeader || Row->Kind == ELoadoutV2ListRowKind::ItemsHeader;
+			const bool bHeader = IsLoadoutV2SectionHeader(Row->Kind);
 			return bHeader ? LOCTEXT("HintsSection", "{Confirm}  Open / close        {Tabs}  Page        {SubTabs}  Character        {Back}  Back")
 						   : LOCTEXT("HintsFixedRow", "{Tabs}  Page        {SubTabs}  Character        {Back}  Back");
 		}
-		if (IsOnAddFrame() || (Tab == ELoadoutV2Tab::Apparel && Selected >= GetWornApparelCount()))
+		if (IsOnAddFrame() || (Tab == ELoadoutV2Tab::Apparel && Selected >= GetWornApparelCount()) ||
+			(IsOnApparelLine() && ListRows[Selected].Kind == ELoadoutV2ListRowKind::AddApparel))
 		{
 			return LOCTEXT("HintsFrame", "{Confirm}  Equip        {Second}  Options        {SubTabs}  Character        {Back}  Back");
 		}
@@ -1832,7 +1868,7 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 		const FLoadoutV2Entry *Entry = GetFocusedEntry();
 		const bool bCanSetActive = Entry && Entry->Kind == ELoadoutV2EntryKind::Weapon && !Entry->bActive && Page.Entries.ContainsByPredicate(
 																														[](const FLoadoutV2Entry &Each) { return Each.bActive; });
-		if (Tab == ELoadoutV2Tab::Apparel)
+		if (Tab == ELoadoutV2Tab::Apparel || IsOnApparelLine())
 		{
 			return LOCTEXT("HintsApparelList", "{Confirm}  Change / Remove        {Toggle}  {ViewName}        {Second}  Options        {Back}  Back");
 		}
@@ -1910,9 +1946,10 @@ void ULoadoutV2ScreenWidget::RefreshView()
 	LoadoutNameText->SetText(LoadoutName);
 	// B-629 (mockup menus/skills/v1): "Skill slots  5 / 7", then the ‹ entry › selector over the slots.
 	const FLoadoutV2SkillEntry *ShownSkillEntry = IsOnSkillsTab() && SkillsPage.Entries.IsValidIndex(SkillEntry) ? &SkillsPage.Entries[SkillEntry] : nullptr;
-	CellsText->SetText(!IsOnSkillsTab()	 ? Page.CellsLine // mockup 6: cells are the Weapons tab's
+	CellsText->SetText(!IsOnSkillsTab()	 ? FText::GetEmpty() // B-647 (Crown): the cells are on the Gear header ("Gear  0/5"), no title
 					   : ShownSkillEntry ? FText::Format(LOCTEXT("SkillSlotsCount", "Skill slots  {0} / {1}"), ShownSkillEntry->Filled, ShownSkillEntry->Total)
 										 : LOCTEXT("SkillSlots", "Skill slots"));
+	SetShown(CellsText, IsOnSkillsTab());
 	SetShown(SkillEntryPlate, ShownSkillEntry != nullptr && Mode == ELoadoutV2Mode::SkillRows);
 	SetShown(SkillFitsPlate, Mode == ELoadoutV2Mode::SkillPicker);
 	for (int32 Index = 0; Index < SkillFitsChips.Labels.Num(); ++Index)
@@ -2416,7 +2453,7 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 			BoxText.Add({LOCTEXT("BoxCosmeticNone", "No element from this source in the loadout now."), false});
 		}
 	}
-	else if (Tab == ELoadoutV2Tab::Apparel && !bPieceBox)
+	else if ((Tab == ELoadoutV2Tab::Apparel || IsOnApparelLine()) && !bPieceBox)
 	{
 		// B-440f: the focused piece (in the list of pieces: the lit one), or the Add apparel frame.
 		const FLoadoutScreenRow *Place = GetFocusedApparelRow();
@@ -4064,7 +4101,7 @@ void ULoadoutV2ScreenWidget::ClickLine(int32 Line)
 	{
 		return;
 	}
-	if (const FLoadoutV2ListRow *Row = GetListRow(Line); Row && (Row->Kind == ELoadoutV2ListRowKind::GearHeader || Row->Kind == ELoadoutV2ListRowKind::ItemsHeader))
+	if (const FLoadoutV2ListRow *Row = GetListRow(Line); Row && IsLoadoutV2SectionHeader(Row->Kind))
 	{
 		Selected = Line;
 		ToggleSection(Row->Kind); // B-641: one click on a header opens or closes it
@@ -4526,9 +4563,9 @@ void ULoadoutV2ScreenWidget::PressA()
 		{
 			WearFromInventory();
 		}
-		else if (Tab == ELoadoutV2Tab::Apparel)
+		else if (Tab == ELoadoutV2Tab::Apparel || IsOnApparelLine())
 		{
-			OpenApparelItems();
+			OpenApparelItems(); // B-647: also from the Equipment list's Apparel section
 		}
 		else if (Tab == ELoadoutV2Tab::Cosmetics)
 		{
@@ -4545,7 +4582,7 @@ void ULoadoutV2ScreenWidget::PressA()
 		else if (const FLoadoutV2ListRow *Row = GetListRow(Selected))
 		{
 			// B-641: a header opens or closes its section; the innate line and a fight item say where they change.
-			if (Row->Kind == ELoadoutV2ListRowKind::GearHeader || Row->Kind == ELoadoutV2ListRowKind::ItemsHeader)
+			if (IsLoadoutV2SectionHeader(Row->Kind))
 			{
 				ToggleSection(Row->Kind);
 				return;
