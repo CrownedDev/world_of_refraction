@@ -896,8 +896,9 @@ private:
 	/** The picked socket line, applied on Y Confirm (a socket changes the owned piece at once). */
 	int32 PickedSocket = INDEX_NONE;
 	bool bComparing = false;
-	/** A Remove on a filled socket said what comes off; A again does it. */
+	/** A Remove on a filled socket asked what comes off (B-660b: in the Yes / No box, RemoveAskText); Yes does it. */
 	bool bRemoveArmed = false;
+	FText RemoveAskText;
 	/** B-648 (Q-648): the socket choice whose swap was asked (a second A swaps, B cancels); INDEX_NONE when none. */
 	int32 SwapArmedLine = INDEX_NONE;
 	/** B-655: the grid line whose Y Options are open (INDEX_NONE: closed), the lit option, and whether A asked first. */
