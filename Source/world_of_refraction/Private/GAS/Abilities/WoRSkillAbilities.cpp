@@ -18,7 +18,6 @@
 
 namespace
 {
-	/** A skill ability has no levels: the skill's own tier and charge set its numbers. */
 	constexpr int32 SKILL_ABILITY_LEVEL = 1;
 
 	int32 GWoRAbilitiesUseGAS = 0;
@@ -86,7 +85,7 @@ FGameplayTagContainer WoRSkillAbilities::GetShapeTags(const USkillDataBase &Skil
 	}
 	else if (Skill.IsA<USpellData>())
 	{
-		Tags.AddTag(DeliveryShapeTag(Skill.DeliveryType)); // the empty-CastArray fallback the orchestrator reads
+		Tags.AddTag(DeliveryShapeTag(Skill.DeliveryType));
 	}
 	return Tags;
 }
@@ -127,7 +126,6 @@ UAbilitySystemComponent *WoRSkillAbilities::GetGrantingASC(AActor *Actor)
 		return nullptr;
 	}
 	UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Actor);
-	// GiveAbility hands the spec its actor info, so the ASC must have been initialised (UWoRAttributeSyncComponent).
 	return ASC && ASC->AbilityActorInfo.IsValid() && ASC->GetAvatarActor() ? ASC : nullptr;
 }
 
@@ -184,8 +182,6 @@ TArray<USkillDataBase *> WoRSkillAbilities::GetLoadoutSkills(const AActor *Actor
 	TArray<USkillDataBase *> Skills;
 	const ULoadoutComponent *Loadout = Actor ? Actor->FindComponentByClass<ULoadoutComponent>() : nullptr;
 	const UInventoryComponent *Inventory = Actor ? Actor->FindComponentByClass<UInventoryComponent>() : nullptr;
-	// The loadout's getters warn without an inventory or an active saved loadout; such a combatant has no
-	// loadout skills (its actions still get theirs granted on first use).
 	if (!Loadout || !Inventory || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
 	{
 		return Skills;
@@ -254,7 +250,6 @@ TArray<FGameplayAbilitySpec> WoRSkillAbilities::GetSkillSpecs(AActor *Actor)
 
 bool WoRSkillAbilities::TryExecuteThroughAbility(AActor *Actor, const FAction &Action, const FOnActionComplete &OnComplete)
 {
-	// B-043g: a ritual's fire (bIsDeferredFire) runs through its skill's ability too; it commits nothing (paid at arm).
 	if (!UsesAbilities())
 	{
 		return false;
@@ -265,10 +260,6 @@ bool WoRSkillAbilities::TryExecuteThroughAbility(AActor *Actor, const FAction &A
 	{
 		return false;
 	}
-	// A skill the loadout gained mid-fight (weapon switch, a Broken Darkness pool) is granted on first use. If the
-	// ASC's ability list is locked (this runs inside another ability's synchronous activation), GiveAbility is
-	// deferred: TryActivateAbility then fails and the old call runs the action, which is safe; the deferred grant
-	// lands when the lock ends (FindSkillSpec finds it next time, so no duplicate spec is given after that).
 	const FGameplayAbilitySpecHandle Handle = GrantSkill(Actor, Skill);
 	if (!Handle.IsValid())
 	{
@@ -287,7 +278,6 @@ bool WoRSkillAbilities::TryExecuteThroughAbility(AActor *Actor, const FAction &A
 
 namespace
 {
-	/** The first active skill ability on Actor that IsListening accepts, or null. */
 	template <typename PredicateType>
 	UWoRGameplayAbility *FindListeningSkillAbility(AActor *Actor, PredicateType IsListening)
 	{
@@ -415,7 +405,7 @@ bool WoRSkillAbilities::SendSpellResolveEvent(AActor *Actor, const FWoRSpellReso
 	{
 		return false;
 	}
-	// Built here, as SendProjectileEvent: this event's Target is the defender (Q-043e), not the receiver.
+	// Q-043e
 	FGameplayEventData Payload;
 	Payload.EventTag = GetSpellResolveEventTag(Resolve.Kind);
 	Payload.Instigator = Actor;
@@ -427,8 +417,7 @@ bool WoRSkillAbilities::SendSpellResolveEvent(AActor *Actor, const FWoRSpellReso
 	{
 		return true;
 	}
-	// Never drop a resolution: the executor resolves it (RouteSpellResolve). These resolve inside their own action,
-	// so a listener that did not take one is a fault worth seeing.
+	// Never drop a resolution: the executor resolves it (RouteSpellResolve).
 	UE_LOG(LogWoR, Warning, TEXT("[Abilities] %s: %s on %s did not reach %s's spell-resolve task; resolving it directly"),
 		   *Actor->GetName(), *Payload.EventTag.ToString(), *GetNameSafe(Resolve.GetEventTarget()), *GetNameSafe(Listener));
 	return false;

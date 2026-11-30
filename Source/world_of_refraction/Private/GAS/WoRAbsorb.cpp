@@ -21,18 +21,17 @@ bool FWoRAbsorbCharge::Catches(ESpellElement HitElement, EPhysicalDamageType Hit
 	case EWoRAbsorbVerb::Barrier:
 		return true;
 	case EWoRAbsorbVerb::Shield:
-		// Physical = no element + a physical type (EffectsOverhaul.md §2.5, until D-037's damage type).
+		// D-037
 		return HitElement == ESpellElement::None && HitPhysical != EPhysicalDamageType::None;
 	case EWoRAbsorbVerb::Ward:
 		switch (Scope)
 		{
 		case EWoRWardScope::All:
-			return true; // B-042j2: an "All" Ward blocks physical too (deckbuilder rule 52)
+			return true;
 		case EWoRWardScope::Elemental:
 			return HitElement != ESpellElement::None;
 		case EWoRWardScope::Element:
 		default:
-			// B-064c (the deckbuilder's Ice reach): an Ice hit (keyed Water) is caught only by a Ward keyed Ice.
 			if (HitDealt == EWoRDamageType::Ice)
 			{
 				return bKeyedIce && Element == ESpellElement::Water;
@@ -59,7 +58,6 @@ bool FWoRAbsorbCharge::IsUsedUp() const
 	{
 		return PoolLeft <= 0;
 	}
-	// A timed counted charge waits for its refill at the holder's turn start.
 	return !bTimed && MaxUses != UNLIMITED_USES && UsesLeft <= 0;
 }
 
@@ -119,8 +117,6 @@ namespace WoRAbsorb
 
 	bool IsValidCharge(const FWoRAbsorbCharge &Charge)
 	{
-		// Hits arrive with their element resolved, so a Generic ("inherit") Ward would never catch one. An Elemental
-		// or All Ward (B-042j2) names no element.
 		const bool bWardElement = Charge.Element != ESpellElement::None && Charge.Element != ESpellElement::Generic;
 		const bool bNeedsElement = Charge.Verb == EWoRAbsorbVerb::Ward && Charge.Scope == EWoRWardScope::Element;
 		return Charge.Magnitude > 0 && Charge.MaxUses >= 0 && (!bNeedsElement || bWardElement);

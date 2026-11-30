@@ -32,8 +32,6 @@ FWoRSkillActivationScope *FWoRSkillActivationScope::Find(FGameplayAbilitySpecHan
 {
 	for (FWoRSkillActivationScope *Scope = Innermost; Scope; Scope = Scope->Outer)
 	{
-		// A scope whose action an ability already took is spent: a later activation of the same handle (from the
-		// forwarded completion) must not replay it.
 		if (Scope->Handle == Handle && !Scope->bConsumed)
 		{
 			return Scope;
@@ -44,8 +42,7 @@ FWoRSkillActivationScope *FWoRSkillActivationScope::Find(FGameplayAbilitySpecHan
 
 UWoRGameplayAbility::UWoRGameplayAbility()
 {
-	// Q-043b: one instance per granted spec, reused each turn (Lyra's and GASDocumentation's default); the
-	// orchestrator and executor run on the server, so the ability does too.
+	// Q-043b
 	InstancingPolicy = EGameplayAbilityInstancingPolicy::InstancedPerActor;
 	NetExecutionPolicy = EGameplayAbilityNetExecutionPolicy::ServerOnly;
 }
@@ -76,7 +73,6 @@ bool UWoRGameplayAbility::CheckCost(const FGameplayAbilitySpecHandle Handle, con
 	}
 	AActor *Avatar = ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr;
 	UActionExecutor *Executor = Avatar ? WoRFight::Get<UActionExecutor>(Avatar) : nullptr;
-	// As UActionExecutor::ValidateAction: no character data, no EP check.
 	if (!Executor || !Avatar->FindComponentByClass<UCharacterDataComponent>())
 	{
 		return true;
@@ -87,7 +83,6 @@ bool UWoRGameplayAbility::CheckCost(const FGameplayAbilitySpecHandle Handle, con
 	{
 		return true;
 	}
-	// The action being activated; during CommitAbility (the scope is consumed by then) the one now running.
 	const FAction Action = Scope ? Scope->Action : bActionRunning ? RunningAction : WoRSkillAbilities::MakePlainAction(Skill);
 	const int32 Cost = Executor->CalculateActionEnergyCost(Avatar, Action);
 	const int32 Spendable = Executor->GetSpendableEP(Avatar);
@@ -107,7 +102,6 @@ bool UWoRGameplayAbility::CheckCost(const FGameplayAbilitySpecHandle Handle, con
 void UWoRGameplayAbility::ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *ActorInfo,
 									const FGameplayAbilityActivationInfo ActivationInfo) const
 {
-	// B-043f: only the commit CommitActionCost makes pays; no CostGameplayEffectClass is set, so Super pays nothing.
 	if (PendingCommitCost == INDEX_NONE)
 	{
 		return;
@@ -119,12 +113,11 @@ void UWoRGameplayAbility::ApplyCost(const FGameplayAbilitySpecHandle Handle, con
 
 bool UWoRGameplayAbility::CommitActionCost(int32 Cost)
 {
-	// Ended (cancelled) mid-action: the executor pays.
 	if (!bActionRunning || !IsActive())
 	{
 		return false;
 	}
-	// B-043g (Q-043g): a ritual's fire was paid by its arm's commit; the executor's zero-cost pay is a no-op.
+	// Q-043g
 	if (RunningAction.bIsDeferredFire)
 	{
 		return false;
@@ -151,7 +144,6 @@ void UWoRGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	FWoRSkillActivationScope *Scope = FWoRSkillActivationScope::Find(Handle);
 	if (!Scope)
 	{
-		// Activated some other way (a debug TryActivateAbility): there is no action to run.
 		UE_LOG(LogWoR, Log, TEXT("[Abilities] %s activated with no action; ending"), *GetNameSafe(GetSkill(Handle, ActorInfo)));
 		EndAbility(Handle, ActorInfo, ActivationInfo, /*bReplicateEndAbility*/ true, /*bWasCancelled*/ true);
 		return;
@@ -166,8 +158,7 @@ void UWoRGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	BurstDelayTask = nullptr;
 	SpellResolveTask = nullptr;
 
-	// No commit here (B-043f, Q-043f): TryActivateAbility already checked the cost (CheckCost), and the executor
-	// commits it through CommitActionCost once its own gates have passed, so a refused action pays nothing.
+	// Q-043f
 	AActor *Avatar = ActorInfo ? ActorInfo->AvatarActor.Get() : nullptr;
 	UActionExecutor *Executor = Avatar ? WoRFight::Get<UActionExecutor>(Avatar) : nullptr;
 	if (!Executor)
@@ -182,22 +173,18 @@ void UWoRGameplayAbility::ActivateAbility(const FGameplayAbilitySpecHandle Handl
 	}
 	UE_LOG(LogWoR, Verbose, TEXT("[Abilities] %s: %s runs through its ability%s"), *Avatar->GetName(),
 		   *RunningAction.GetActionName(), RunningAction.bIsDeferredFire ? TEXT(" (ritual fire)") : TEXT(""));
-	// Before the executor call: a montage-less action (wor.Combat.InstantImpacts) lands its impacts inside it.
 	if (ShouldListenForImpacts(RunningAction))
 	{
 		StartImpactListener();
 	}
-	// B-043d: before the executor call too: a montage-less spell releases its cast inside it.
 	if (ShouldListenForProjectiles(RunningAction))
 	{
 		StartProjectileListeners();
 	}
-	// B-043e: an AOE / Instant / support release resolves inside the call too (a montage-less spell).
 	if (ShouldListenForSpellResolves(RunningAction))
 	{
 		StartSpellResolveListener();
 	}
-	// A copy: the completion can run inside this call and a bonus turn can start this ability again.
 	const FAction Action = RunningAction;
 	Executor->ExecuteActionAsync(Avatar, Action, FOnActionComplete::CreateUObject(this, &UWoRGameplayAbility::HandleActionComplete));
 }
@@ -209,12 +196,10 @@ void UWoRGameplayAbility::HandleActionComplete(const FActionResult &Result)
 		return;
 	}
 	bActionRunning = false;
-	RunningAction = FAction(); // drop its targets and skill until the next activation
+	RunningAction = FAction();
 	EndActionTasks();
 	FOnActionComplete Forward = ForwardOnComplete;
 	ForwardOnComplete.Unbind();
-	// End first, so whoever started the action can start this ability again from the forwarded call
-	// (a bonus turn). A cancelled ability (EndAbility already ran) still hands its action's result on.
 	if (IsActive())
 	{
 		EndAbility(GetCurrentAbilitySpecHandle(), GetCurrentActorInfo(), GetCurrentActivationInfo(),
@@ -237,8 +222,6 @@ void UWoRGameplayAbility::FailActivation(const FString &Reason)
 
 bool UWoRGameplayAbility::ShouldListenForImpacts(const FAction &Action)
 {
-	// A spell's hits arrive with its casts (projectiles, AOE, instant: B-043d/e); its Impact notifies, if any, keep
-	// the old path. Every other skill action (melee, ranged and cast abilities alike) lands its impacts here.
 	const USkillDataBase *Skill = Action.ActionType == EActionType::Ability ? Action.SkillData : nullptr;
 	return Skill && Skill->HitCount > 0;
 }
@@ -250,14 +233,13 @@ bool UWoRGameplayAbility::IsListeningForImpacts() const
 
 void UWoRGameplayAbility::StartImpactListener()
 {
-	// Q-043c: every impact of the action (not OnlyTriggerOnce), the exact tag (Lyra's and GASDocumentation's
-	// montage-plus-gameplay-event pattern).
+	// Q-043c
 	ImpactTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, WoRTags::Event_Combat_Impact,
 																   /*OptionalExternalTarget*/ nullptr,
 																   /*OnlyTriggerOnce*/ false, /*OnlyMatchExact*/ true);
 	if (!ImpactTask)
 	{
-		return; // the executor resolves the impacts itself
+		return;
 	}
 	ImpactTask->EventReceived.AddDynamic(this, &UWoRGameplayAbility::HandleImpactEvent);
 	ImpactTask->ReadyForActivation();
@@ -270,8 +252,6 @@ void UWoRGameplayAbility::HandleImpactEvent(FGameplayEventData Payload)
 		return;
 	}
 	AActor *Avatar = GetAvatarActorFromActorInfo();
-	// The event reaches every impact task on this ASC; only the listener the sender chose resolves it, so two
-	// listening abilities on one actor could never land one impact twice.
 	if (WoRSkillAbilities::FindImpactListener(Avatar) != this)
 	{
 		return;
@@ -279,10 +259,9 @@ void UWoRGameplayAbility::HandleImpactEvent(FGameplayEventData Payload)
 	UActionExecutor *Executor = Avatar ? WoRFight::Get<UActionExecutor>(Avatar) : nullptr;
 	if (!Executor || Executor->GetCurrentSkillData() != RunningAction.SkillData)
 	{
-		return; // not this ability's action, or no executor: not counted, the sender resolves it (SendImpactEvent)
+		return;
 	}
 	const int32 Index = FMath::RoundToInt(Payload.EventMagnitude);
-	// Counted before resolving: the impact can finish the action and end this ability.
 	++ImpactEventsResolved;
 	UE_LOG(LogWoR, Verbose, TEXT("[Abilities] %s: impact %d through Event.Combat.Impact"), *Avatar->GetName(), Index);
 	Executor->ResolveImpactFrame(Index);
@@ -290,8 +269,6 @@ void UWoRGameplayAbility::HandleImpactEvent(FGameplayEventData Payload)
 
 void UWoRGameplayAbility::EndActionTasks()
 {
-	// Each pointer is cleared before EndTask: safe from inside a task's own broadcast (the ASC and the delegates
-	// broadcast from copies).
 	const auto EndTask = [](auto &TaskPtr)
 	{
 		if (UAbilityTask *Task = TaskPtr)
@@ -309,8 +286,6 @@ void UWoRGameplayAbility::EndActionTasks()
 
 bool UWoRGameplayAbility::ShouldListenForProjectiles(const FAction &Action)
 {
-	// Support casts (self / ally) spawn no projectile (SpawnSupportSpellEffect); a skill with no Projectile delivery
-	// has nothing to wait for.
 	const USkillDataBase *Skill = WoRSkillAbilities::GetActionSkill(Action);
 	return Skill && Skill->TargetType == ETargetType::Enemy &&
 		   WoRSkillAbilities::GetShapeTags(*Skill).HasTagExact(WoRTags::Ability_Shape_Projectile);
@@ -323,7 +298,7 @@ bool UWoRGameplayAbility::IsListeningForProjectiles() const
 
 void UWoRGameplayAbility::StartProjectileListeners()
 {
-	// Q-043d: every arrival of the action (a burst lands several), exact tags, as the impact task (Q-043c).
+	// Q-043d, Q-043c
 	ProjectileArrivedTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, WoRTags::Event_Combat_Projectile_Arrived,
 																			  /*OptionalExternalTarget*/ nullptr,
 																			  /*OnlyTriggerOnce*/ false, /*OnlyMatchExact*/ true);
@@ -332,7 +307,6 @@ void UWoRGameplayAbility::StartProjectileListeners()
 																			 /*OnlyTriggerOnce*/ false, /*OnlyMatchExact*/ true);
 	if (!ProjectileArrivedTask || !ProjectileDodgedTask)
 	{
-		// Neither listens, so the executor resolves the arrivals itself.
 		ProjectileArrivedTask = nullptr;
 		ProjectileDodgedTask = nullptr;
 		return;
@@ -350,7 +324,6 @@ bool UWoRGameplayAbility::AcceptsProjectileEvent(const FGameplayEventData &Paylo
 		return false;
 	}
 	AActor *Avatar = GetAvatarActorFromActorInfo();
-	// As the impact event: only the listener the sender chose resolves it, and only for its own action.
 	if (WoRSkillAbilities::FindProjectileListener(Avatar) != this)
 	{
 		return false;
@@ -363,14 +336,12 @@ void UWoRGameplayAbility::HandleProjectileArrivedEvent(FGameplayEventData Payloa
 {
 	if (!AcceptsProjectileEvent(Payload))
 	{
-		return; // not counted: the sender resolves it (SendProjectileEvent)
+		return;
 	}
 	AActor *Avatar = GetAvatarActorFromActorInfo();
 	UActionExecutor *Executor = WoRFight::Get<UActionExecutor>(Avatar);
-	// The payload holds the target as const; the executor's defense contexts are keyed by the mutable actor.
 	AActor *Target = const_cast<AActor *>(Payload.Target.Get());
 	const int32 CastEntryIndex = FMath::RoundToInt(Payload.EventMagnitude);
-	// Counted before resolving: the arrival can finish the action and end this ability.
 	++ProjectileEventsResolved;
 	UE_LOG(LogWoR, Verbose, TEXT("[Abilities] %s: projectile on %s (cast entry %d) through Event.Combat.Projectile.Arrived"),
 		   *Avatar->GetName(), *Target->GetName(), CastEntryIndex);
@@ -396,8 +367,6 @@ void UWoRGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, co
 									 const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility,
 									 bool bWasCancelled)
 {
-	// HandleActionComplete clears bActionRunning before it ends the ability, so this runs only for an ability ended
-	// while its action goes on.
 	if (bActionRunning && BurstDelayTask)
 	{
 		AActor *Avatar = GetAvatarActorFromActorInfo();
@@ -407,7 +376,7 @@ void UWoRGameplayAbility::EndAbility(const FGameplayAbilitySpecHandle Handle, co
 				   *GetNameSafe(GetSkill(Handle, ActorInfo)));
 			Executor->ResumeBurstTimer(BurstInterval);
 		}
-		BurstDelayTask = nullptr; // Super ends the task itself
+		BurstDelayTask = nullptr;
 	}
 	Super::EndAbility(Handle, ActorInfo, ActivationInfo, bReplicateEndAbility, bWasCancelled);
 }
@@ -418,7 +387,6 @@ bool UWoRGameplayAbility::StartBurstChain(float Interval)
 	{
 		return false;
 	}
-	// A new burst replaces the old chain, as the executor's SetTimer replaced its timer.
 	if (UAbilityTask *Old = BurstDelayTask)
 	{
 		BurstDelayTask = nullptr;
@@ -445,7 +413,6 @@ void UWoRGameplayAbility::HandleBurstDelayFinished()
 	BurstDelayTask = nullptr;
 	AActor *Avatar = GetAvatarActorFromActorInfo();
 	UActionExecutor *Executor = Avatar ? WoRFight::Get<UActionExecutor>(Avatar) : nullptr;
-	// The executor empties its queue when the action is cancelled or interrupted: the chain then stops here.
 	if (!bActionRunning || !Executor || !Executor->HasBurstQueued())
 	{
 		return;
@@ -465,7 +432,6 @@ bool UWoRGameplayAbility::ShouldListenForSpellResolves(const FAction &Action)
 	{
 		return false;
 	}
-	// The executor's own test for the support path (SpawnSpellDelivery, DispatchSpellCast).
 	const bool bSupport = Skill->TargetType != ETargetType::Enemy;
 	const auto IsFlightless = [](ESpellDeliveryType Delivery)
 	{
@@ -473,13 +439,11 @@ bool UWoRGameplayAbility::ShouldListenForSpellResolves(const FAction &Action)
 	};
 	if (Skill->CastArray.Num() > 0)
 	{
-		// DispatchSpellCast's support, AOE and Instant cases (spells and cast-notify abilities alike).
 		return bSupport || Skill->CastArray.ContainsByPredicate([&IsFlightless](const FSkillCastEntry &Entry)
 		{
 			return IsFlightless(Entry.DeliveryType);
 		});
 	}
-	// SpawnSpellDelivery's loose path reads the spell's own TargetType and DeliveryType.
 	return Skill->IsA<USpellData>() && (bSupport || IsFlightless(Skill->DeliveryType));
 }
 
@@ -490,14 +454,13 @@ bool UWoRGameplayAbility::IsListeningForSpellResolves() const
 
 void UWoRGameplayAbility::StartSpellResolveListener()
 {
-	// Q-043e: one task on the parent tag takes all three kinds, every resolution of the action (not OnlyTriggerOnce);
-	// GASDocumentation's one-task-many-event-tags pattern, Lyra's WaitGameplayEvent per ability.
+	// Q-043e
 	SpellResolveTask = UAbilityTask_WaitGameplayEvent::WaitGameplayEvent(this, WoRTags::Event_Combat_SpellResolve,
 																		 /*OptionalExternalTarget*/ nullptr,
 																		 /*OnlyTriggerOnce*/ false, /*OnlyMatchExact*/ false);
 	if (!SpellResolveTask)
 	{
-		return; // the executor resolves them itself
+		return;
 	}
 	SpellResolveTask->EventReceived.AddDynamic(this, &UWoRGameplayAbility::HandleSpellResolveEvent);
 	SpellResolveTask->ReadyForActivation();
@@ -510,7 +473,6 @@ void UWoRGameplayAbility::HandleSpellResolveEvent(FGameplayEventData Payload)
 		return;
 	}
 	AActor *Avatar = GetAvatarActorFromActorInfo();
-	// As the projectile events: only the listener the sender chose, and only for this ability's own action.
 	if (WoRSkillAbilities::FindSpellResolveListener(Avatar) != this)
 	{
 		return;
@@ -518,7 +480,7 @@ void UWoRGameplayAbility::HandleSpellResolveEvent(FGameplayEventData Payload)
 	UActionExecutor *Executor = Avatar ? WoRFight::Get<UActionExecutor>(Avatar) : nullptr;
 	if (!Executor || Executor->GetCurrentSkillData() != WoRSkillAbilities::GetActionSkill(RunningAction))
 	{
-		return; // not taken: the executor resolves it (RouteSpellResolve)
+		return;
 	}
 	EWoRSpellResolveKind Kind = EWoRSpellResolveKind::AOE;
 	if (!WoRSkillAbilities::GetSpellResolveKind(Payload.EventTag, Kind))
@@ -526,12 +488,10 @@ void UWoRGameplayAbility::HandleSpellResolveEvent(FGameplayEventData Payload)
 		return;
 	}
 	FWoRSpellResolve Resolve;
-	// Taking it clears it on the executor: whatever happens next, nothing resolves it twice.
 	if (!Executor->TakeRoutedSpellResolve(Kind, Payload.Target.Get(), Resolve))
 	{
 		return;
 	}
-	// Counted before resolving: the last hit can finish the action and end this ability.
 	switch (Kind)
 	{
 	case EWoRSpellResolveKind::AOE:
