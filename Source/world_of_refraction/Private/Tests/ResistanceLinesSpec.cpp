@@ -1,9 +1,4 @@
-// ResistanceLinesSpec.cpp
-// B-389 (D-168, Crown 2026-11-08): defence is resistance by damage type. Defence stays the All line (its own step); a
-// Physical line cuts only hits that are not spells, a Spell line only spells; the matching scope line and the element
-// line are one resistance under the ±50% cap; old data (no scope lines) gives the same numbers as before. Q-389 (Crown,
-// 2026-11-09): the class table's Physical column joins the Physical line, so a Generic takes 15% less from a physical
-// hit, a Resonator 15% more, a Refractor the same; spells are unaffected.
+// D-168, Q-389
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,12 +17,10 @@
 namespace
 {
 	constexpr int32 RESIST_LINES_TEST_BASE = 100;
-	/** A gear line, percent (the struct's unit), and the same as a fraction. */
 	constexpr float RESIST_LINES_TEST_PERCENT = 10.0f;
 	constexpr float RESIST_LINES_TEST_FRACTION = 0.1f;
 	constexpr float RESIST_LINES_TEST_ELEMENT = 0.45f;
 	constexpr float RESIST_LINES_TEST_LINE = 0.2f;
-	/** The class table's Physical column, as a fraction (ClassInnateResistanceTable::R_STRONG percent). */
 	constexpr float RESIST_LINES_TEST_CLASS_PHYSICAL = ClassInnateResistanceTable::R_STRONG / ClassInnateResistanceTable::RESISTANCE_PERCENT_DIVISOR;
 
 	FDamageMathInputs PlainInputs()
@@ -43,7 +36,6 @@ namespace
 BEGIN_DEFINE_SPEC(FResistanceLinesSpec, "WoR.Resistance.Lines", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FWoRTestWorld> TestWorld;
 
-	/** The defender's active loadout, or null (reported) when the test setup has none. */
 	FCombatLoadout *ActiveOf(ULoadoutComponent *Loadout)
 	{
 		UInventoryComponent *Inventory = Loadout ? Loadout->GetOwner()->FindComponentByClass<UInventoryComponent>() : nullptr;
@@ -55,7 +47,6 @@ BEGIN_DEFINE_SPEC(FResistanceLinesSpec, "WoR.Resistance.Lines", EAutomationTestF
 		return &Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 	}
 
-	/** One hit's final damage from Attacker on Defender: a spell (Fire) or an ability (no element), no crit. */
 	int32 Hit(AActor *Attacker, AActor *Defender, bool bSpell)
 	{
 		UDamageCalculator *Calculator = TestWorld->GetSubsystem<UDamageCalculator>();
@@ -130,7 +121,7 @@ void FResistanceLinesSpec::Define()
 				return;
 			}
 			AActor *Defender = Loadout->GetOwner();
-			AActor *Attacker = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData()); // one attacker for every hit
+			AActor *Attacker = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 			FCombatLoadout *Active = ActiveOf(Loadout);
 			if (!Active)
 			{
@@ -160,4 +151,4 @@ void FResistanceLinesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
