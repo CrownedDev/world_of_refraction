@@ -1,5 +1,5 @@
 #pragma once
-// Fill out your copyright notice in the Description page of Project Settings.
+// copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -35,9 +35,7 @@ enum class ETargetType : uint8
 UENUM(BlueprintType)
 enum class ETargetCount : uint8
 {
-    // Double = exactly 2 targets. For passive/triggered effects: auto-resolved
-    // (Double Ally = self + random teammate; Double Enemy = 2 random enemies).
-    // For active abilities: player picks 2 targets sequentially in the UI.
+    // Double = exactly 2 targets.
     Single UMETA(DisplayName = "Single"),
     Double UMETA(DisplayName = "Double"),
     All UMETA(DisplayName = "All")
