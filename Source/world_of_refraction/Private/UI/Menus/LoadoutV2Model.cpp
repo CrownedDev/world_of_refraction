@@ -106,6 +106,32 @@ namespace LoadoutV2Build
 		}
 		return Count;
 	}
+
+	/** B-650 (D-284): a Generic's first weapon can move down to its free second weapon entry, its pair with it. */
+	bool CanMoveFirstWeaponDown(const FCombatLoadout &Loadout, ECharacterClass Class)
+	{
+		const bool bWeaponFirst = Loadout.PrimarySlotType == EPrimarySlotType::Weapon || Loadout.PrimarySlotType == EPrimarySlotType::None;
+		return Class == ECharacterClass::Generic && bWeaponFirst && Loadout.PrimaryWeapon.IsValid() && !Loadout.SecondaryWeapon.IsValid();
+	}
+
+	/** B-650 (D-284): why an evolution can't go in as the first entry here; empty when it can (the first entry is
+	 *  free, or what is there moves down). Only a Refractor's innate row sits above it. */
+	FText EvolutionFirstRefusal(const FCombatLoadout &Loadout, ECharacterClass Class)
+	{
+		if (PrimaryIsFree(Loadout) || CanMoveFirstWeaponDown(Loadout, Class))
+		{
+			return FText::GetEmpty();
+		}
+		if (Loadout.IsEvolutionLoadout())
+		{
+			return LOCTEXT("RefuseOneEvolution", "One evolution at a time: pick another in its entry to swap.");
+		}
+		if (Class == ECharacterClass::Caster)
+		{
+			return LOCTEXT("RefuseRefractorOneEntry", "A Refractor carries one entry.");
+		}
+		return LOCTEXT("RefuseEvolutionNoRoom", "The evolution goes first, and the weapon there has no free entry to move down to.");
+	}
 }
 
 namespace LoadoutV2Build
@@ -622,12 +648,23 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 			OutRefusal = LOCTEXT("RefuseNoEvolution", "Pick an evolution.");
 			return false;
 		}
+		OutRefusal = EvolutionFirstRefusal(Loadout, Class);
+		if (!OutRefusal.IsEmpty())
+		{
+			return false;
+		}
 		if (!PrimaryIsFree(Loadout))
 		{
-			// TODO: B-476b: the character's own evolution beside a Generic's two weapons needs its own place (D-210);
-			// today it takes the primary slot.
-			OutRefusal = LOCTEXT("RefuseEvolutionNeedsPrimary", "Free the first entry for the evolution.");
-			return false;
+			// B-650 (D-284): the evolution goes in first; the weapon there moves down to the second weapon entry.
+			const FWeaponLoadoutEntry Moved = Loadout.PrimaryWeapon;
+			Loadout.EditSlots(Class, [&Moved](FCombatLoadout &Edited)
+			{
+				Edited.ClearSlotAt(WornGearLayout::PRIMARY_INDEX);
+				Edited.PrimaryWeapon.Clear();
+				Edited.PrimarySlotType = EPrimarySlotType::None;
+				Edited.PutSlotAt(WornGearLayout::SECONDARY_INDEX, FLoadoutSlot::FromWeaponLoadoutEntry(Moved));
+				Edited.SecondarySlotType = ESecondarySlotType::Weapon;
+			});
 		}
 		Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
 		Loadout.PrimaryEvolution = Draft.Socket1.Evolution;
@@ -804,10 +841,10 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	Evolution.Name = LOCTEXT("KindEvolution", "Add an evolution");
 	// B-640 (Q-640): one evolution per character still, but the kind stays open when it has one: its grid lists every
 	// owned evolution, the worn one ticked, and a pick swaps it (the window edits that entry).
-	if (!Loadout.IsEvolutionLoadout() && !PrimaryIsFree(Loadout))
+	if (!Loadout.IsEvolutionLoadout())
 	{
-		// TODO: B-476: the character's own evolution beside gear needs its own place (D-210); today it takes the first entry.
-		Evolution.Refusal = LOCTEXT("RefuseEvolutionNeedsPrimary", "Free the first entry for the evolution.");
+		// B-650 (D-284): it goes in first, what is there moving down; refused only where nothing can move.
+		Evolution.Refusal = Page.bCanAdd ? EvolutionFirstRefusal(Loadout, Class) : Full;
 	}
 	return Kinds;
 }
