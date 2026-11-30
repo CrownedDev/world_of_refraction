@@ -17,6 +17,7 @@
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Actions/ActionPipsRules.h"
+#include "Combat/Actions/ActionPipsText.h"
 #include "Combat/CombatConstants.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/LoadoutComponent.h"
@@ -48,6 +49,10 @@ namespace
 	constexpr float ACTION_PIPS_BODY_BUFF_PERCENT = 50.0f;
 	constexpr int32 ACTION_PIPS_BODY_BUFF_ID = 17001;
 	constexpr int32 ACTION_PIPS_BODY_BUFF_TURNS = 3;
+	/** B-645 (D-282 final): a Body 4 character with Reflex 14 reaches 5 and 12: Max 3 of 4, 20 the next threshold. */
+	constexpr int32 ACTION_PIPS_BODY_FOUR = 4;
+	constexpr int32 ACTION_PIPS_REFLEX_FOURTEEN = 14;
+	constexpr int32 ACTION_PIPS_BODY_FIVE = 5;
 }
 
 BEGIN_DEFINE_SPEC(FActionPipsSpec, "WoR.Combat.ActionPips",
@@ -61,9 +66,49 @@ void FActionPipsSpec::Define()
 {
 	using namespace ActionPipsConstants;
 
-	Describe("Max Actions from Reflex (B-645, D-282)", [this]()
+	Describe("Max Actions from Body and Reflex (B-645, D-282 final)", [this]()
 	{
-		It("is low 2 under one step, medium 4 from one step, high 6 from two (Q-645)", [this]()
+		It("has a capacity per Body level: 0-1 give 1, 2 to 5 their own number, 6-7 give 6", [this]()
+		{
+			const int32 Expected[] = {1, 1, 2, 3, 4, 5, 6, 6};
+			for (int32 Body = 0; Body < static_cast<int32>(UE_ARRAY_COUNT(Expected)); ++Body)
+			{
+				TestEqual(FString::Printf(TEXT("Body %d"), Body), ActionPipsRules::MaxActionsCapacityForBody(Body), Expected[Body]);
+			}
+			TestEqual(TEXT("Below 0 reads Body 0"), ActionPipsRules::MaxActionsCapacityForBody(-1), 1);
+			TestEqual(TEXT("Above 7 reads Body 7"), ActionPipsRules::MaxActionsCapacityForBody(ACTION_PIPS_HIGH_BODY_LEVEL + 1), MAX_ACTIONS_CAP);
+		});
+
+		It("fills it by 1 + the Reflex thresholds reached: 5, 12, 20, 30, 42", [this]()
+		{
+			const int32 TopBody = ACTION_PIPS_HIGH_BODY_LEVEL;
+			TestEqual(TEXT("No Reflex: 1"), ActionPipsRules::MaxActionsForBodyAndReflex(TopBody, 0), MAX_ACTIONS_BEFORE_REFLEX);
+			for (int32 Index = 0; Index < static_cast<int32>(UE_ARRAY_COUNT(REFLEX_FILL_THRESHOLDS)); ++Index)
+			{
+				const int32 Threshold = REFLEX_FILL_THRESHOLDS[Index];
+				TestEqual(FString::Printf(TEXT("Just under %d"), Threshold), ActionPipsRules::MaxActionsForBodyAndReflex(TopBody, Threshold - 1),
+						  MAX_ACTIONS_BEFORE_REFLEX + Index);
+				TestEqual(FString::Printf(TEXT("At %d"), Threshold), ActionPipsRules::MaxActionsForBodyAndReflex(TopBody, Threshold),
+						  MAX_ACTIONS_BEFORE_REFLEX + Index + 1);
+				TestEqual(FString::Printf(TEXT("Next after %d"), Threshold - 1), ActionPipsRules::NextReflexThreshold(Threshold - 1), Threshold);
+			}
+			TestEqual(TEXT("The table: 5 12 20 30 42"), FString::Printf(TEXT("%d %d %d %d %d"), REFLEX_FILL_THRESHOLDS[0], REFLEX_FILL_THRESHOLDS[1],
+																	   REFLEX_FILL_THRESHOLDS[2], REFLEX_FILL_THRESHOLDS[3], REFLEX_FILL_THRESHOLDS[4]),
+					  FString(TEXT("5 12 20 30 42")));
+			TestEqual(TEXT("None past the last"), ActionPipsRules::NextReflexThreshold(ACTION_PIPS_HUGE_REFLEX), INDEX_NONE);
+			TestEqual(TEXT("Huge Reflex stops at the cap"), ActionPipsRules::MaxActionsForBodyAndReflex(TopBody, ACTION_PIPS_HUGE_REFLEX), MAX_ACTIONS_CAP);
+		});
+
+		It("clamps to the Body capacity: Reflex beyond it does nothing", [this]()
+		{
+			TestEqual(TEXT("Body 0, huge Reflex: 1"), ActionPipsRules::MaxActionsForBodyAndReflex(0, ACTION_PIPS_HUGE_REFLEX), 1);
+			TestEqual(TEXT("Body 2, huge Reflex: 2"), ActionPipsRules::MaxActionsForBodyAndReflex(2, ACTION_PIPS_HUGE_REFLEX), 2);
+			TestEqual(TEXT("Body 4, Reflex 14: 3"), ActionPipsRules::MaxActionsForBodyAndReflex(ACTION_PIPS_BODY_FOUR, ACTION_PIPS_REFLEX_FOURTEEN), 3);
+			TestEqual(TEXT("Body 5, huge Reflex: 5"), ActionPipsRules::MaxActionsForBodyAndReflex(ACTION_PIPS_BODY_FIVE, ACTION_PIPS_HUGE_REFLEX),
+					  ACTION_PIPS_BODY_FIVE);
+		});
+
+		It("OBSOLETE (B-645 final): the Reflex bands, low 2 under one step, medium 4 from one step, high 6 from two", [this]()
 		{
 			TestEqual(TEXT("No Reflex"), ActionPipsRules::MaxActionsForReflexValue(0.0f, REGAIN_STEP), MAX_ACTIONS_LOW);
 			TestEqual(TEXT("Just under one step"),
@@ -76,7 +121,7 @@ void FActionPipsSpec::Define()
 					  MAX_ACTIONS_HIGH);
 			TestEqual(TEXT("A negative value is low"), ActionPipsRules::MaxActionsForReflexValue(-REGAIN_STEP, REGAIN_STEP), MAX_ACTIONS_LOW);
 			TestEqual(TEXT("A step of 0 is low"), ActionPipsRules::MaxActionsForReflexValue(REGAIN_STEP, 0.0f), MAX_ACTIONS_LOW);
-			TestEqual(TEXT("The cap is the high band"), MAX_ACTIONS_CAP, MAX_ACTIONS_HIGH);
+			TestEqual(TEXT("The cap is 6"), MAX_ACTIONS_CAP, MAX_ACTIONS_HIGH);
 		});
 
 		It("keeps Skills 2 and Utility 2 a turn, Defend and Position once, Flee only at a full bank", [this]()
@@ -224,7 +269,7 @@ void FActionPipsSpec::Define()
 		{
 			TestWorld = MakeUnique<FWoRTestWorld>();
 			TestTrue(TEXT("Test world created"), TestWorld->Create());
-			Data = FWoRTestWorld::NewCharacterData();
+			Data = FWoRTestWorld::NewCharacterDataWithMaxActions(MAX_ACTIONS_LOW); // Body 2, Reflex 5
 			AActor *Hero = TestWorld->SpawnCombatant(Data);
 			Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 			TestNotNull(TEXT("Character data component"), Char);
@@ -243,16 +288,34 @@ void FActionPipsSpec::Define()
 			TestTrue(TEXT("CurrentActions replicates"), Property && Property->HasAnyPropertyFlags(CPF_Net));
 		});
 
-		It("has Max 2 with no Reflex, 4 with a light Reflex build and 6 with a focused one; action points add nothing (B-645)", [this]()
+		It("takes Max from its Body level and Reflex points; action points add nothing (B-645 final)", [this]()
 		{
 			if (!Char) return;
-			TestEqual(TEXT("No Reflex"), Char->GetMaxActions(), MAX_ACTIONS_LOW);
+			TestEqual(TEXT("Body 2, Reflex 5: 2"), Char->GetMaxActions(), MAX_ACTIONS_LOW);
+			TestEqual(TEXT("its capacity"), Char->GetMaxActionsCapacity(), MAX_ACTIONS_LOW);
 			Char->DebugActionPoints = ACTION_PIPS_ONE_AND_THREE_QUARTERS;
 			TestEqual(TEXT("Action points no longer raise Max"), Char->GetMaxActions(), MAX_ACTIONS_LOW);
-			Data->Reflex = ACTION_PIPS_LIGHT_REFLEX;
-			TestEqual(TEXT("Light Reflex"), Char->GetMaxActions(), MAX_ACTIONS_MEDIUM);
-			Data->Reflex = ACTION_PIPS_FOCUSED_REFLEX;
-			TestEqual(TEXT("Focused Reflex"), Char->GetMaxActions(), MAX_ACTIONS_HIGH);
+			Data->Reflex = 0;
+			TestEqual(TEXT("No Reflex: 1"), Char->GetMaxActions(), MAX_ACTIONS_BEFORE_REFLEX);
+			Data->Reflex = ACTION_PIPS_REFLEX_FOURTEEN;
+			TestEqual(TEXT("Reflex 14 at Body 2: the capacity, 2"), Char->GetMaxActions(), MAX_ACTIONS_LOW);
+			Char->LiveWorldBody = ACTION_PIPS_BODY_FOUR;
+			TestEqual(TEXT("Body 4: 3 of 4"), Char->GetMaxActions(), 3);
+			TestEqual(TEXT("the Reflex points"), Char->GetReflexPointsForActions(), ACTION_PIPS_REFLEX_FOURTEEN);
+		});
+
+		It("shows where Max comes from: Actions 3/4 (Reflex 14/20 to the next), and Actions 4/4 at the capacity", [this]()
+		{
+			if (!Char) return;
+			Data->Reflex = ACTION_PIPS_REFLEX_FOURTEEN;
+			Char->LiveWorldBody = ACTION_PIPS_BODY_FOUR;
+			TestEqual(TEXT("filling"), ActionPipsText::MakeMaxActionsSourceText(Char->GetMaxActionsBase(), Char->GetMaxActionsCapacity(),
+																				 Char->GetReflexPointsForActions()).ToString(),
+					  FString(TEXT("Actions 3/4 (Reflex 14/20 to the next)")));
+			Data->Reflex = ACTION_PIPS_HUGE_REFLEX;
+			TestEqual(TEXT("full"), ActionPipsText::MakeMaxActionsSourceText(Char->GetMaxActionsBase(), Char->GetMaxActionsCapacity(),
+																			  Char->GetReflexPointsForActions()).ToString(),
+					  FString(TEXT("Actions 4/4")));
 		});
 
 		It("regains 1 whatever the Reflex (B-645, D-282)", [this]()
@@ -265,21 +328,18 @@ void FActionPipsSpec::Define()
 			}
 		});
 
-		It("gives the same Max for the same Reflex points at any Body level (levelling Body cancels out)", [this]()
+		It("opens more Max with each Body level, and Reflex past it does nothing (B-645 final)", [this]()
 		{
 			if (!Char) return;
-			for (const int32 Points : {ACTION_PIPS_LIGHT_REFLEX - 2, ACTION_PIPS_LIGHT_REFLEX, ACTION_PIPS_FOCUSED_REFLEX})
+			Data->Reflex = REFLEX_FILL_THRESHOLDS[UE_ARRAY_COUNT(REFLEX_FILL_THRESHOLDS) - 1];
+			for (int32 Body = 0; Body <= ACTION_PIPS_HIGH_BODY_LEVEL; ++Body)
 			{
-				Data->Reflex = Points;
-				Char->LiveWorldBody = 0;
-				const int32 AtBodyZero = Char->GetMaxActions();
-				Char->LiveWorldBody = ACTION_PIPS_HIGH_BODY_LEVEL;
-				TestTrue(TEXT("The step grows with Body"), Char->GetRegainReflexStep() > REGAIN_STEP);
-				TestEqual(FString::Printf(TEXT("%d points"), Points), Char->GetMaxActions(), AtBodyZero);
+				Char->LiveWorldBody = Body;
+				TestEqual(FString::Printf(TEXT("Body %d: its capacity"), Body), Char->GetMaxActions(), ActionPipsRules::MaxActionsCapacityForBody(Body));
 			}
 		});
 
-		It("counts an external Body boost in the Reflex value but not in the step", [this]()
+		It("counts an external Body boost in the old Reflex value but not in the step, nor in Max", [this]()
 		{
 			// The pillar layers sit behind the loadout (ApplyEvolutionPillarModifier), so this combatant carries one.
 			UCharacterData *GearedData = FWoRTestWorld::NewCharacterData();
@@ -290,27 +350,30 @@ void FActionPipsSpec::Define()
 			if (!TestNotNull(TEXT("Geared combatant"), GearedChar) || !TestNotNull(TEXT("Skill effect manager"), SEM)) return;
 			GearedData->Reflex = ACTION_PIPS_REFLEX_UNDER_STEP;
 			const float StepBefore = GearedChar->GetRegainReflexStep();
-			TestEqual(TEXT("Under one step alone"), GearedChar->GetMaxActions(), MAX_ACTIONS_LOW);
+			const float ValueBefore = GearedChar->GetRegainReflexValue();
+			const int32 MaxBefore = GearedChar->GetMaxActions();
 
 			SEM->ApplyEffect(Geared,
 							 FActiveSkillEffect::CreateBuff(TEXT("Regain Body buff"), ACTION_PIPS_BODY_BUFF_ID, ESkillEffectType::BodyBuff,
 															ACTION_PIPS_BODY_BUFF_PERCENT, ACTION_PIPS_BODY_BUFF_TURNS),
 							 Geared);
 			TestEqual(TEXT("The step is unchanged"), GearedChar->GetRegainReflexStep(), StepBefore);
-			TestEqual(TEXT("The Body buff lifts it past one step"), GearedChar->GetMaxActions(), MAX_ACTIONS_MEDIUM);
+			TestTrue(TEXT("The (OBSOLETE) Reflex value counts the boost"), GearedChar->GetRegainReflexValue() > ValueBefore);
+			TestEqual(TEXT("A Body buff is not a Body level: Max unchanged (B-645 final)"), GearedChar->GetMaxActions(), MaxBefore);
 		});
 
 		It("starts a fight with a full bank (B-645, D-282), regains 1 a turn, and up to Max only", [this]()
 		{
 			if (!Char) return;
 			Data->Reflex = ACTION_PIPS_HUGE_REFLEX;
+			Char->LiveWorldBody = ACTION_PIPS_HIGH_BODY_LEVEL;
 			Char->ResetActionsForFight();
-			TestEqual(TEXT("Full Max 6 at fight start"), Char->CurrentActions, MAX_ACTIONS_HIGH);
-			TestTrue(TEXT("Spent all"), Char->SpendActions(MAX_ACTIONS_HIGH));
+			TestEqual(TEXT("Full Max 6 at fight start"), Char->CurrentActions, MAX_ACTIONS_CAP);
+			TestTrue(TEXT("Spent all"), Char->SpendActions(MAX_ACTIONS_CAP));
 			Char->RegainActions();
 			TestEqual(TEXT("The next turn regains 1"), Char->CurrentActions, ACTIONS_REGAIN_PER_TURN);
 
-			Data->Reflex = 0;
+			Data->Reflex = REFLEX_FILL_THRESHOLDS[0];
 			Char->RegainActions();
 			Char->RegainActions();
 			TestEqual(TEXT("Never past Max 2"), Char->CurrentActions, MAX_ACTIONS_LOW);
