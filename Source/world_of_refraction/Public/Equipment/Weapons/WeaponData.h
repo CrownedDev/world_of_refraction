@@ -1,5 +1,3 @@
-// WeaponData.h
-// Weapon data asset - combines attack, abilities, stance, and infusion display
 
 #pragma once
 
@@ -19,7 +17,6 @@
 #include "Equipment/Weapons/WeaponPower.h"
 #include "WeaponData.generated.h"
 
-// Forward declarations
 class UAbilityData;
 class UStanceData;
 class USkillDataBase;
@@ -36,11 +33,6 @@ class WORLD_OF_REFRACTION_API UWeaponData : public UEquipmentDataBase
     GENERATED_BODY()
 
 public:
-    // Inherited BaseStatBonus / GeneratedStatBonus (Category = "Bonuses") are
-    // referred to as "Mastery" in design docs for weapons — the in-editor
-    // category cannot vary per subclass, so the header label stays generic.
-
-    // ==================== WEAPON ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
     EWeaponType WeaponType = EWeaponType::Sword;
@@ -49,8 +41,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
     EWeaponWieldMode WieldMode = EWeaponWieldMode::Single;
 
-    /** How an infused action delivered through this weapon (raw / weapon-crystal) splits its charge bonus.
-     *  Balanced (default) = the middle to both damage and status; Physical leans damage; Status leans status. */
+    /** How an infused action delivered through this weapon (raw / weapon-crystal) splits its charge bonus. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
     EInfusionMode InfusionMode = EInfusionMode::Balanced;
 
@@ -73,17 +64,16 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon")
     UStanceData *WeaponStance = nullptr;
 
-    /** B-477 (D-209): how this weapon may be held in a weapon set: alone, only as a same-type pair, or either. */
+    /** How this weapon may be held in a weapon set: alone, only as a same-type pair, or either. (D-209) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Weapon Set")
     EWeaponHandling Handling = EWeaponHandling::SingleOnly;
 
-    /** B-477 (D-209): the stance a same-type pair stands in when this weapon is the main hand (the first chosen).
-     *  Soft (D-057: a stance carries animations). Unset falls back to WeaponStance. */
+    /** The stance a same-type pair stands in when this weapon is the main hand (the first chosen). Soft (D-057: a stance carries animations). Unset falls back to WeaponStance. (D-209) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Weapon Set",
               meta = (EditCondition = "Handling != EWeaponHandling::SingleOnly", EditConditionHides))
     TSoftObjectPtr<UStanceData> DualWieldStance;
 
-    // ==================== DAMAGE (D-101, B-220) ====================
+    // D-101
 
     /** The weapon's own damage at its asset Tier, added to the skill's part of every attack and ability
      *  through it (WoRWeaponPower). A levelled copy scales it by tier power. 0 = no weapon part.
@@ -95,8 +85,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weapon|Damage")
     TArray<FPillarScaling> StatScaling;
 
-    // ==================== ANIMATIONS ====================
-
     /** Animation when drawing this weapon */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animations")
     UAnimMontage *DrawMontage = nullptr;
@@ -105,19 +93,16 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animations")
     UAnimMontage *SheatheMontage = nullptr;
 
-    /** B-392 (D-170): the weapon guard, this weapon type's own Guard animation (not customisable). Plays on every Guard
-     *  while the wielder's guard is Weapon (ULoadoutComponent::GetGuardMontage); empty: the unarmed guard plays. */
+    /** The weapon guard, this weapon type's own Guard animation (not customisable). (D-170) */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animations")
     UAnimMontage *ParryMontage = nullptr;
 
-    // ==================== VISUALS (B-394, D-170) ====================
+    // D-170
 
     /** The cast flash this weapon's attacks, abilities and weapon-crystal spells play at the caster (D-170: fixed per
      *  weapon; CastVisuals.h). Empty: the skill's own Muzzle VFX plays, as before. TODO: art. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Visuals")
     TSoftObjectPtr<UNiagaraSystem> CastVFX;
-
-    // ==================== MESH ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
     UStaticMesh *WeaponStaticMesh = nullptr;
@@ -129,36 +114,26 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
     FRotator MeshRotation = FRotator::ZeroRotator;
 
-    /** Where the right-hand mesh's own origin sits from the hand socket, in cm, along the SOCKET's axes (the mesh's
-     *  relative location on the socket; Mesh Rotation does not turn it). Zero: the origin is on the socket. For a
-     *  mesh whose origin is at the butt of a long handle, move it back along the shaft so the hand holds the middle. */
+    /** Where the right-hand mesh's own origin sits from the hand socket, in cm, along the SOCKET's axes (the mesh's relative location on the socket; Mesh Rotation does not turn it). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
     FVector MeshOffset = FVector::ZeroVector;
 
-    /** Distinct left-hand static mesh for any non-Single WieldMode (Dual / OffHandShield).
-     *  Must be assigned explicitly — there is no reuse of the right-hand mesh.
-     *  If both LeftHand* fields are null, no left-hand mesh spawns. */
+    /** Distinct left-hand static mesh for any non-Single WieldMode (Dual / OffHandShield). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh",
               meta = (EditCondition = "WieldMode != EWeaponWieldMode::Single", EditConditionHides))
     UStaticMesh *LeftHandStaticMesh = nullptr;
 
-    /** Distinct left-hand skeletal mesh for any non-Single WieldMode (Dual / OffHandShield).
-     *  Must be assigned explicitly — there is no reuse of the right-hand mesh.
-     *  If both LeftHand* fields are null, no left-hand mesh spawns. */
+    /** Distinct left-hand skeletal mesh for any non-Single WieldMode (Dual / OffHandShield). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh",
               meta = (EditCondition = "WieldMode != EWeaponWieldMode::Single", EditConditionHides))
     USkeletalMesh *LeftHandSkeletalMesh = nullptr;
 
-    /** Rotation applied to this weapon's mesh in the LEFT hand: a Dual / OffHandShield weapon's left mesh, or this
-     *  piece held as an off hand (a shield, a second weapon; UWeaponMeshComponent::SpawnOffHandMesh). Shown whenever
-     *  either can happen: a wield mode with a left mesh, or a Handling that can pair (an off-hand shield is
-     *  Single + Dual only, and was hidden before). */
+    /** Rotation applied to this weapon's mesh in the LEFT hand: a Dual / OffHandShield weapon's left mesh, or this piece held as an off hand (a shield, a second weapon; UWeaponMeshComponent::SpawnOffHandMesh). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh",
               meta = (EditCondition = "WieldMode != EWeaponWieldMode::Single || Handling != EWeaponHandling::SingleOnly", EditConditionHides))
     FRotator LeftMeshRotation = FRotator::ZeroRotator;
 
-    /** As Mesh Offset, for this weapon's mesh in the LEFT hand: a Dual weapon's left mesh, or this piece held as an
-     *  off hand (a shield, a second weapon). In cm, along the left socket's axes; Left Mesh Rotation does not turn it. */
+    /** As Mesh Offset, for this weapon's mesh in the LEFT hand: a Dual weapon's left mesh, or this piece held as an off hand (a shield, a second weapon). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
     FVector LeftMeshOffset = FVector::ZeroVector;
 
@@ -170,8 +145,6 @@ public:
     /** Left-hand counterpart, same semantics. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mesh")
     TObjectPtr<UMaterialInterface> LeftHandMaterialOverride;
-
-    // ==================== UTILITY ====================
 
     UFUNCTION(BlueprintPure, Category = "Weapon")
     FString GetWeaponTypeName() const;
@@ -192,11 +165,11 @@ public:
     UFUNCTION(BlueprintPure, Category = "Weapon")
     bool HasStance() const { return WeaponStance != nullptr; }
 
-    /** B-477 (D-209): false for a DualOnly weapon (it is only equipped as a pair). */
+    /** False for a DualOnly weapon (it is only equipped as a pair). (D-209) */
     UFUNCTION(BlueprintPure, Category = "Weapon|Weapon Set")
     bool CanBeHeldAlone() const { return Handling != EWeaponHandling::DualOnly; }
 
-    /** B-477 (D-209): true for a DualOnly or SingleOrDual weapon. */
+    /** True for a DualOnly or SingleOrDual weapon. (D-209) */
     UFUNCTION(BlueprintPure, Category = "Weapon|Weapon Set")
     bool CanBePaired() const { return Handling != EWeaponHandling::SingleOnly; }
 
