@@ -1,9 +1,4 @@
-// CommandMenuKeysSpec.cpp
-// B-093: the Defend and infusion keys press the menu's own buttons, so they work exactly where
-// the buttons are: Defend from the main menu (D-258c, B-436g), the infusion keys only in a target
-// picker that offers them. Driven through a real orchestrator on two player actors.
-// B-170e: a main-menu End Turn press reaches the End Turn button, which shows unless the player hid it (Crown,
-// 2026-11-12); End Turn has no bound key yet.
+// D-258c
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -41,23 +36,15 @@
 namespace
 {
 	constexpr int32 MENU_KEYS_SETTLE_FRAMES = 3;
-	/** B-627: Backs from a target picker to the main menu (picker, list, kinds). */
 	constexpr int32 MENU_KEYS_MAX_BACK_STEPS = 3;
-	/** Infusion levels 0, 1, 2 (UInfusionVFXComponent::CycleInfusionLevel). */
 	constexpr int32 MENU_KEYS_INFUSION_LEVELS = 3;
-	/** B-613: enough EP for any infusion the specs pick. */
 	constexpr int32 MENU_KEYS_PLENTY_EP = 100;
-	/** B-613: an attack that costs EP, so an infused one costs more than this. */
 	constexpr int32 MENU_KEYS_STRIKE_EP = 10;
-	/** B-620: the test buff's heal. */
 	constexpr float MENU_KEYS_BUFF_HEAL = 10.0f;
-	/** B-644: a Fire gem for the weapon of a Fire Caster: two Fire sources. */
 	const FCrystalId MENU_KEYS_FIRE_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 	constexpr int32 MENU_KEYS_GEM_DURABILITY = 5;
-	/** B-644: that Caster's element chips: None, Raw, Fire x2. */
 	constexpr int32 MENU_KEYS_STACKED_CHIPS = 3;
 
-	/** B-620: Skill with one effect of Type (a heal by default) and no damage, aimed at Target. */
 	template <typename TSkill>
 	TSkill *MakeNoDamageSkill(ETargetType Target, ESkillEffectType Type = ESkillEffectType::HealthRestore)
 	{
@@ -96,7 +83,6 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Both sides player-controlled, so each turn opens the menu. False if setup failed. */
 	bool StartDuel()
 	{
 		if (!Orchestrator || !Menu)
@@ -117,7 +103,6 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		return TestTrue(TEXT("Hero's menu is open on turn 1"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 	}
 
-	/** B-436g: the duel with a Caster who has a weapon with an ability, and (bTwoKinds) an innate spell too. */
 	bool StartSkilledDuel(bool bTwoKinds)
 	{
 		if (!Orchestrator || !Menu)
@@ -141,7 +126,7 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		{
 			return false;
 		}
-		FWeaponInventoryEntry Owned; // the fight keeps only gear the inventory owns (as AIActionPipsSpec)
+		FWeaponInventoryEntry Owned;
 		Owned.Weapon = Weapon;
 		Inventory->Weapons.Add(Owned);
 		FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
@@ -158,7 +143,6 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		return TestTrue(TEXT("Hero's menu is open on turn 1"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 	}
 
-	/** B-592: a Generic with a Sword and a Hammer (the Sword in hand), owned, with an infusion VFX component. */
 	bool StartTwoWeaponDuel()
 	{
 		if (!Orchestrator || !Menu)
@@ -191,7 +175,7 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		Active.SecondarySlotType = ESecondarySlotType::Weapon;
 		Active.SecondaryWeapon.WeaponEntry.Weapon = Hammer;
 		Active.SecondaryWeapon.WeaponEntry.PersistentID = FGuid::NewGuid();
-		Inventory->Weapons.Add(Active.PrimaryWeapon.WeaponEntry); // the fight keeps only owned gear
+		Inventory->Weapons.Add(Active.PrimaryWeapon.WeaponEntry);
 		Inventory->Weapons.Add(Active.SecondaryWeapon.WeaponEntry);
 		if (!Hero->FindComponentByClass<UInfusionVFXComponent>())
 		{
@@ -205,7 +189,6 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		return TestTrue(TEXT("Hero's menu is open on turn 1"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 	}
 
-	/** B-644: a Fire Caster whose weapon holds a Garnet: Innate and the weapon crystal are two Fire sources. Plenty of EP. */
 	bool StartTwoFireSourcesDuel()
 	{
 		if (!Orchestrator || !Menu)
@@ -236,7 +219,7 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		Active.PrimaryWeapon.WeaponEntry.PersistentID = FGuid::NewGuid();
 		Active.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
 		Active.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal = FCrystalAttachment(MENU_KEYS_FIRE_GEM, MENU_KEYS_GEM_DURABILITY);
-		Inventory->Weapons.Add(Active.PrimaryWeapon.WeaponEntry); // the fight keeps only owned gear
+		Inventory->Weapons.Add(Active.PrimaryWeapon.WeaponEntry);
 		UInfusionVFXComponent *VFX = NewObject<UInfusionVFXComponent>(Hero);
 		Hero->AddInstanceComponent(VFX);
 		VFX->RegisterComponent();
@@ -251,7 +234,6 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		return TestTrue(TEXT("Hero's menu is open on turn 1"), Stats && Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 	}
 
-	/** B-592: whether the view's corner hints hold Label on Key (the keyboard's, headless). */
 	static bool HasHint(const UBattleCommandMenuWidget *View, const TCHAR *Label, const FKey &Key)
 	{
 		return View->GetHints().ContainsByPredicate([Label, &Key](const FBattleMenuHint &Hint)
@@ -298,7 +280,7 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("The turn moved on"), Orchestrator->GetCurrentActor() == Foe);
 	});
 
-	// D-258c (Crown) reverses B-093's "from a submenu too": RB is Defend on the main menu only.
+	// D-258c
 	It("does not defend from a submenu (D-258c)", [this]()
 	{
 		if (!StartDuel())
@@ -328,7 +310,6 @@ void FCommandMenuKeysSpec::Define()
 		Ability.DataReference = NewObject<UAbilityData>(GetTransientPackage());
 		Menu->HandleSelection(Ability);
 
-		// One press of RB runs every action on it, in an order Enhanced Input picks: try both.
 		TArray<EPieMenuCategory> OnRB;
 		for (const FCombatMenuKey &Key : ACombatPlayerController::GetMenuKeys())
 		{
@@ -350,7 +331,6 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("no Defend: still Hero's turn, still picking"),
 				 Orchestrator->GetCurrentActor() == Hero && Menu->IsOpen() && !Menu->IsAtMainMenu());
 
-		// B-627: R is Defend and the infusion source the same way; in the picker it doesn't Defend.
 		TArray<EPieMenuCategory> OnR;
 		for (const FCombatMenuKey &Key : ACombatPlayerController::GetMenuKeys())
 		{
@@ -419,7 +399,7 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("its schools"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills > Refractions")));
 		FPieMenuButtonData School;
 		School.Category = EPieMenuCategory::School;
-		Menu->HandleSelection(School); // a school's spells
+		Menu->HandleSelection(School);
 		Menu->PressMenuKey(EPieMenuCategory::Back);
 		TestEqual(TEXT("back to the schools"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills > Refractions")));
 		Menu->PressMenuKey(EPieMenuCategory::Back);
@@ -445,7 +425,7 @@ void FCommandMenuKeysSpec::Define()
 			return;
 		}
 		TestTrue(TEXT("Attack key"), Menu->PressMenuKey(EPieMenuCategory::Attack));
-		TestEqual(TEXT("the header"), Menu->GetViewTitle().ToString(), FString(TEXT("Attack\nchoose a target"))); // B-592: refine_v4's heading; B-627: the step on its own line
+		TestEqual(TEXT("the header"), Menu->GetViewTitle().ToString(), FString(TEXT("Attack\nchoose a target")));
 		TestTrue(TEXT("Back key"), Menu->PressMenuKey(EPieMenuCategory::Back));
 		TestTrue(TEXT("the main menu"), Menu->IsAtMainMenu());
 	});
@@ -562,7 +542,7 @@ void FCommandMenuKeysSpec::Define()
 		{
 			return;
 		}
-		Menu->OpenForActor(Hero); // the hero's next menu
+		Menu->OpenForActor(Hero);
 		TestTrue(TEXT("the hero's menu"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 		TestTrue(TEXT("the next Attack opens on the last target"), OpenAttack() == Other);
 		Menu->HandleBack();
@@ -570,7 +550,7 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("a dead last target: the default again"), OpenAttack() == Default);
 		Menu->HandleBack();
 
-		Menu->SetCombatOrchestrator(Orchestrator); // a new fight
+		Menu->SetCombatOrchestrator(Orchestrator);
 		TestNull(TEXT("forgotten with the fight"), Menu->GetLastAttackTarget(Hero));
 	});
 
@@ -647,7 +627,6 @@ void FCommandMenuKeysSpec::Define()
 		Panel = View->GetPanel();
 		TestTrue(TEXT("the Hammer in hand, the line still open"), Panel.Open == ETargetPanelLine::Weapon && Panel.ActiveWeapon == 1);
 		TestTrue(TEXT("the summary follows"), Panel.Summary.ToString().StartsWith(TEXT("Hammer")));
-		// A switch is free any number of times (B-170c), so 2 / X keeps cycling, wrapping.
 		TestTrue(TEXT("2 / X a third time"), Menu->PressMenuKey(EPieMenuCategory::Skills));
 		TestEqual(TEXT("wraps back to the Sword"), View->GetPanel().ActiveWeapon, 0);
 		Menu->PressMenuKey(EPieMenuCategory::Skills);
@@ -699,7 +678,7 @@ void FCommandMenuKeysSpec::Define()
 			return;
 		}
 		View->Initialise();
-		const TSharedRef<SWidget> Built = View->TakeWidget(); // builds the chips; held, or its release tears it down
+		const TSharedRef<SWidget> Built = View->TakeWidget();
 		ON_SCOPE_EXIT { View->Teardown(); };
 		FPieMenuButtonData Attack;
 		Attack.Category = EPieMenuCategory::Attack;
@@ -727,7 +706,7 @@ void FCommandMenuKeysSpec::Define()
 			return;
 		}
 		TestTrue(TEXT("Crown's bug: a shown chip takes clicks (was SelfHitTestInvisible)"), Chip->GetVisibility() == ESlateVisibility::Visible);
-		Chip->OnClicked.Broadcast(); // as a click: the chip's own button
+		Chip->OnClicked.Broadcast();
 		TestEqual(TEXT("the click picks Fire"), View->GetPanel().ActiveElement, Fire);
 		TestTrue(TEXT("the sources line names both Fire pieces"), View->GetPanel().ElementSources.ToString().Contains(TEXT(" + ")));
 
@@ -817,7 +796,7 @@ void FCommandMenuKeysSpec::Define()
 
 	It("keeps a greyed main-menu row's key chip and gives greyed Skills no reason line (B-582c, Crown)", [this]()
 	{
-		if (!StartDuel()) // no weapon, no skills: Attack, Skills and Items all greyed
+		if (!StartDuel())
 		{
 			return;
 		}
@@ -841,7 +820,7 @@ void FCommandMenuKeysSpec::Define()
 
 	It("moves the lit row with W / S (wrapping), opens it with D, picks a target with D, backs out with A (B-582c, D-269)", [this]()
 	{
-		if (!StartSkilledDuel(true)) // Attack and Skills open; Items greyed (W / S skip it)
+		if (!StartSkilledDuel(true))
 		{
 			return;
 		}
@@ -879,7 +858,6 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("to the main menu"), Menu->IsAtMainMenu());
 		TestTrue(TEXT("Back re-lights the row you came from, Attack"), LitLabel().Contains(TEXT("Attack")));
 
-		// QA: Skills, a kind, then Back twice re-lights the kind, then Skills.
 		View->MoveLitRow(1);
 		TestTrue(TEXT("D opens Skills"), View->PressLitRow() && !Menu->IsAtMainMenu());
 		const FString Kind = LitLabel();
@@ -892,7 +870,6 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("Back to the main menu"), Menu->PressMenuKey(EPieMenuCategory::Back) && Menu->IsAtMainMenu());
 		TestTrue(TEXT("on Skills"), LitLabel().Contains(TEXT("Skills")));
 
-		// A new turn starts fresh: both Defend round to the hero, whose menu opens on Attack, not the Skills it was left on.
 		TestTrue(TEXT("the hero defends"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
 		TestTrue(TEXT("the foe defends"), Menu->GetCurrentActor() == Foe && Menu->PressMenuKey(EPieMenuCategory::Defend));
@@ -908,7 +885,7 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("W / S / E and A / D are bound"), Keys.Contains(TEXT("IA_Combat_MenuRowUp")) && Keys.Contains(TEXT("IA_Combat_MenuRowDown")) &&
 															Keys.Contains(TEXT("IA_Combat_MenuForward")) && Keys.Contains(TEXT("IA_Combat_MenuLeft")) &&
 															Keys.Contains(TEXT("IA_Combat_MenuRight")));
-		// B-644 (D-281, changes D-269): E goes forward (was D), Q goes back (was A), A / D move along a chip line.
+		// D-281, D-269
 		TestTrue(TEXT("E is forward"), Keys.Contains(TEXT("IA_Combat_MenuForward (open the lit row; in a target pick, pick the marked target, B-582c): E")));
 		const TArray<FCombatMenuKey> &MenuKeys = ACombatPlayerController::GetMenuKeys();
 		const FCombatMenuKey *BackQ = MenuKeys.FindByPredicate([](const FCombatMenuKey &Key) { return Key.Keyboard == EKeys::Q; });
@@ -931,7 +908,7 @@ void FCommandMenuKeysSpec::Define()
 		{
 			return;
 		}
-		HeroData->CharacterData->InnateElement = ESpellElement::Water; // a Water Caster
+		HeroData->CharacterData->InnateElement = ESpellElement::Water;
 		FoeData->CharacterData->CharacterClass = ECharacterClass::Generic;
 		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
 		if (!TestNotNull(TEXT("menu widget"), View))
@@ -940,7 +917,7 @@ void FCommandMenuKeysSpec::Define()
 		}
 		View->Initialise();
 		ON_SCOPE_EXIT { View->Teardown(); };
-		const TSharedRef<SWidget> Built = View->TakeWidget(); // builds the Act tag; held, or its release tears it down
+		const TSharedRef<SWidget> Built = View->TakeWidget();
 		Menu->RefreshMenu();
 		FLinearColor Fill, Outline;
 		UBattleCommandMenuWidget::MakeSelectorColours(ElementColors::Water, Fill, Outline);
@@ -960,7 +937,6 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("and the Act tag with it"), View->GetActTabFill(), Fill);
 		TestTrue(TEXT("wor.UI.Print shows it"), View->GetCommandMenuString().Contains(TEXT("selector=")));
 
-		// Every element and class colour: white text on the fill at >= 4.5:1, and an outline that shows on the dark panel.
 		constexpr float MIN_TEXT_CONTRAST = 4.5f;
 		constexpr float WCAG_FLARE = 0.05f;
 		TArray<FLinearColor> Accents = {ClassColors::ResonatorSilver, ElementColors::Generic, ElementColors::Ice};
@@ -1024,9 +1000,7 @@ void FCommandMenuKeysSpec::Define()
 			return Lines.FilterByPredicate([](const FString &Line) { return Line.Contains(TEXT("] field ")); }).Num();
 		};
 
-		// The pointer events as the engine sends them (UPrimitiveComponent broadcasts the owner's delegates).
 		TestTrue(TEXT("the HUD binds the foes' pointer events"), Foe->OnBeginCursorOver.IsBound() && SecondFoe->OnClicked.IsBound());
-		// The pointer does nothing on the main menu.
 		Foe->OnClicked.Broadcast(Foe, EKeys::LeftMouseButton);
 		TestTrue(TEXT("a click on a foe on the main menu picks nothing"), Menu->IsAtMainMenu());
 
@@ -1081,7 +1055,6 @@ void FCommandMenuKeysSpec::Define()
 
 	It("never moves the possessed fighter on move input in a fight (B-582c, D-269)", [this]()
 	{
-		// No movement component: AddMovementInput then queues input unless the controller ignores move input.
 		APawn *Pawn = TestWorld->GetWorld()->SpawnActor<APawn>();
 		ACombatPlayerController *Controller = TestWorld->GetWorld()->SpawnActor<ACombatPlayerController>();
 		if (!TestNotNull(TEXT("a fighter pawn"), Pawn) || !TestNotNull(TEXT("the fight's player controller"), Controller))
@@ -1090,13 +1063,13 @@ void FCommandMenuKeysSpec::Define()
 		}
 		Controller->Possess(Pawn);
 		TestTrue(TEXT("move input is ignored"), Controller->IsMoveInputIgnored());
-		Pawn->AddMovementInput(FVector::ForwardVector, 1.0f); // what a W mapped to walking would do
+		Pawn->AddMovementInput(FVector::ForwardVector, 1.0f);
 		TestTrue(TEXT("no movement queued"), Pawn->GetPendingMovementInputVector().IsNearlyZero());
 	});
 
 	It("picks the nearest fighter whose screen box holds the pointer (B-582c QA, D-270)", [this]()
 	{
-		FBox2D Unbuilt(FVector2D(0, 0), FVector2D(400, 400)); // covers every point but is not valid: never picked
+		FBox2D Unbuilt(FVector2D(0, 0), FVector2D(400, 400));
 		Unbuilt.bIsValid = false;
 		const TArray<FBox2D> Boxes = {FBox2D(FVector2D(100, 100), FVector2D(200, 300)), FBox2D(FVector2D(150, 150), FVector2D(250, 350)), Unbuilt};
 		const TArray<double> Distances = {900.0, 600.0, 10.0};
@@ -1127,7 +1100,7 @@ void FCommandMenuKeysSpec::Define()
 			return;
 		}
 		FPieMenuButtonData Position;
-		Position.Category = EPieMenuCategory::MoveRow; // DataIndex -1: the Position button
+		Position.Category = EPieMenuCategory::MoveRow;
 		Menu->HandleSelection(Position);
 		TestTrue(TEXT("the picker"), Menu->IsPositionPickerOpen());
 		TestTrue(TEXT("Back key"), Menu->PressMenuKey(EPieMenuCategory::Back));
@@ -1258,7 +1231,7 @@ void FCommandMenuKeysSpec::Define()
 		{
 			return;
 		}
-		// The duel's bare loadout has no weapon and no skills, so both rows are greyed (D-260).
+		// D-260
 		TestFalse(TEXT("Attack key"), Menu->PressMenuKey(EPieMenuCategory::Attack));
 		TestFalse(TEXT("Skills key"), Menu->PressMenuKey(EPieMenuCategory::Skills));
 		TestTrue(TEXT("Still on the main menu"), Menu->IsAtMainMenu());
@@ -1283,13 +1256,13 @@ void FCommandMenuKeysSpec::Define()
 		Rows.Add(FPieMenuButtonData::MakeDisabledButton(TEXT("Attack"), FText::FromString(TEXT("Attack")), FrameReason, EPieMenuCategory::Attack));
 		Rows.Add(FPieMenuButtonData(TEXT("Defend"), FText::FromString(TEXT("Defend")), EPieMenuCategory::Defend));
 		Rows.Add(FPieMenuButtonData::MakeDisabledButton(TEXT("Flee"), FText::FromString(TEXT("Flee")), Reason, EPieMenuCategory::Flee));
-		Menu->OnCommandMenuReady.Broadcast(Rows); // the main menu as a boss fight greys it
+		Menu->OnCommandMenuReady.Broadcast(Rows);
 		const int32 FleeRow = 2;
 		TestTrue(TEXT("Flee is a greyed corner hint"), View->GetHints().ContainsByPredicate([FleeRow](const FBattleMenuHint &Hint)
 																						  { return Hint.RowIndex == FleeRow && !Hint.bEnabled; }));
 		TestTrue(TEXT("nothing in the line yet"), View->GetRefusal().IsEmpty());
 
-		View->PressRow(FleeRow); // a click on the greyed hint
+		View->PressRow(FleeRow);
 		TestEqual(TEXT("the click shows the reason"), View->GetRefusal().ToString(), Reason.ToString());
 		TestTrue(TEXT("wor.UI.Print shows it"), View->GetCommandMenuString().Contains(TEXT("refusal=")));
 		TestTrue(TEXT("still on the main menu"), Menu->IsAtMainMenu());
@@ -1363,7 +1336,7 @@ void FCommandMenuKeysSpec::Define()
 		}
 		const bool bHiddenBefore = Save->IsEndTurnButtonHidden();
 		ON_SCOPE_EXIT { Save->SetEndTurnButtonHidden(bHiddenBefore); };
-		Save->SetEndTurnButtonHidden(false); // shown, the default, whatever a loaded slot held
+		Save->SetEndTurnButtonHidden(false);
 		if (!StartDuel())
 		{
 			return;
@@ -1432,7 +1405,7 @@ void FCommandMenuKeysSpec::Define()
 		};
 		const auto PickLevel = [this](int32 Level)
 		{
-			Menu->PressMenuKey(EPieMenuCategory::Items); // 3 / Y: the infusion line (B-592)
+			Menu->PressMenuKey(EPieMenuCategory::Items);
 			Menu->PickTargetPanelChoice(ETargetPanelChoice::Level, Level);
 		};
 		const auto HerosNextTurn = [this, HeroData]()
@@ -1451,7 +1424,7 @@ void FCommandMenuKeysSpec::Define()
 		{
 			return;
 		}
-		Menu->PickTargetPanelChoice(ETargetPanelChoice::Element, RawIndex); // an infused source: it costs EP
+		Menu->PickTargetPanelChoice(ETargetPanelChoice::Element, RawIndex);
 		TestTrue(TEXT("attack at Raw, Lv I"), Menu->PressMenuKey(EPieMenuCategory::Attack));
 		TestEqual(TEXT("remembered"), Menu->GetStickyInfusionLevel(Hero), 1);
 		TestEqual(TEXT("not the foe's"), Menu->GetStickyInfusionLevel(Foe), 0);
@@ -1463,7 +1436,7 @@ void FCommandMenuKeysSpec::Define()
 		Menu->HandleBack();
 		TestEqual(TEXT("backing out keeps it"), Menu->GetStickyInfusionLevel(Hero), 1);
 
-		HeroData->CurrentEP = MENU_KEYS_STRIKE_EP; // the attack, not its infusion
+		HeroData->CurrentEP = MENU_KEYS_STRIKE_EP;
 		OpenAttack();
 		TestEqual(TEXT("not the EP to infuse it: off for this action"), Menu->GetPendingInfusionLevel(), 0);
 		TestTrue(TEXT("and says so"), Menu->IsStickyInfusionDropped() &&
@@ -1484,7 +1457,7 @@ void FCommandMenuKeysSpec::Define()
 		PickLevel(2);
 		Menu->PressMenuKey(EPieMenuCategory::Attack);
 		TestEqual(TEXT("on at Lv II"), Menu->GetStickyInfusionLevel(Hero), 2);
-		Menu->SetCombatOrchestrator(Orchestrator); // a new fight
+		Menu->SetCombatOrchestrator(Orchestrator);
 		TestEqual(TEXT("forgotten with the fight"), Menu->GetStickyInfusionLevel(Hero), 0);
 	});
 
@@ -1515,7 +1488,7 @@ void FCommandMenuKeysSpec::Define()
 
 		Sword->WeaponAttack = Strike;
 		OpenAttack();
-		Menu->PressMenuKey(EPieMenuCategory::Items); // 3 / Y: the infusion line (B-592)
+		Menu->PressMenuKey(EPieMenuCategory::Items);
 		Menu->PickTargetPanelChoice(ETargetPanelChoice::Level, 1);
 		Menu->PickTargetPanelChoice(ETargetPanelChoice::Element, VFX->GetCachedSources().IndexOfByKey(EInfusionSourceOption::Raw));
 		TestTrue(TEXT("strike at Raw, Lv I"), Menu->PressMenuKey(EPieMenuCategory::Attack));
@@ -1530,7 +1503,7 @@ void FCommandMenuKeysSpec::Define()
 		Menu->PressMenuKey(EPieMenuCategory::Items);
 		Menu->PickTargetPanelChoice(ETargetPanelChoice::Level, 2);
 		TestEqual(TEXT("a level can't be picked"), Menu->GetPendingInfusionLevel(), 0);
-		FPieMenuButtonData OnSelf; // a Self skill confirms on the caster's button
+		FPieMenuButtonData OnSelf;
 		OnSelf.Category = EPieMenuCategory::Target;
 		OnSelf.Targets.Add(Hero);
 		Menu->HandleSelection(OnSelf);
@@ -1552,7 +1525,7 @@ void FCommandMenuKeysSpec::Define()
 		{
 			return;
 		}
-		HeroData->CharacterData->CharacterClass = ECharacterClass::Caster; // an Innate source to pick
+		HeroData->CharacterData->CharacterClass = ECharacterClass::Caster;
 		HeroData->CharacterData->InnateElement = ESpellElement::Fire;
 		HeroData->MaxEP = MENU_KEYS_PLENTY_EP;
 		HeroData->CurrentEP = MENU_KEYS_STRIKE_EP - 1;
@@ -1586,7 +1559,7 @@ void FCommandMenuKeysSpec::Define()
 		if (!TestTrue(TEXT("a target row"), Target.IsSet())) return;
 		TestTrue(TEXT("no infusion: the target can be picked"), Target->bEnabled);
 
-		Menu->PressMenuKey(EPieMenuCategory::Items); // 3 / Y: the infusion line (B-592)
+		Menu->PressMenuKey(EPieMenuCategory::Items);
 		const int32 InnateIndex = VFX->GetCachedSources().IndexOfByKey(EInfusionSourceOption::Innate);
 		if (!TestTrue(TEXT("Innate offered"), InnateIndex != INDEX_NONE)) return;
 		Menu->PickTargetPanelChoice(ETargetPanelChoice::Element, InnateIndex);
@@ -1606,10 +1579,10 @@ void FCommandMenuKeysSpec::Define()
 	It("drops the infusion of a weapon buff's or debuff's action, not of a strike's or a spell buff's (B-620, D-275)", [this]()
 	{
 		UAbilityData *Strike = NewObject<UAbilityData>(GetTransientPackage());
-		Strike->BaseDamage = MENU_KEYS_STRIKE_EP; // any damage
+		Strike->BaseDamage = MENU_KEYS_STRIKE_EP;
 		UAbilityData *Rally = MakeWeaponBuff(ETargetType::Ally);
 		UAbilityData *Hex = MakeNoDamageSkill<UAbilityData>(ETargetType::Enemy, ESkillEffectType::DefenseDebuff);
-		UAbilityData *Utility = NewObject<UAbilityData>(GetTransientPackage()); // no damage, on self, no effect
+		UAbilityData *Utility = NewObject<UAbilityData>(GetTransientPackage());
 		Utility->BaseDamage = 0;
 		Utility->TargetType = ETargetType::Self;
 		USpellData *SpellBuff = MakeNoDamageSkill<USpellData>(ETargetType::Ally);
@@ -1640,4 +1613,4 @@ void FCommandMenuKeysSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

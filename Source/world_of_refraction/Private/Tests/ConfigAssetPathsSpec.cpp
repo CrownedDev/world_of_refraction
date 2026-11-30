@@ -1,6 +1,3 @@
-// ConfigAssetPathsSpec.cpp
-// B-205: asset paths that used to be /Game/ literals in code now come from Config/DefaultGame.ini.
-// Each one must be set and point at an asset that exists.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -12,7 +9,6 @@
 
 namespace
 {
-	/** Read by reflection, so protected config properties can be checked too. */
 	FSoftObjectPath GetConfiguredPath(const UClass *Class, const FName PropertyName)
 	{
 		const FSoftObjectProperty *Property = FindFProperty<FSoftObjectProperty>(Class, PropertyName);
@@ -50,7 +46,6 @@ void FConfigAssetPathsSpec::Define()
 		ExpectAssetExists(AExplorationPlayerController::StaticClass(), TEXT("DefaultInteractAction")); // OBSOLETE (B-158)
 	});
 
-	// The optional ones (FallbackCharacterPanelClass, DefensePromptClass) may stay empty.
 	It("sets every required combat HUD widget class", [this]()
 	{
 		for (const TCHAR *Property : {TEXT("CharacterPanelClass"), TEXT("TurnOrderStripClass"), TEXT("CommandMenuClass")})
@@ -60,4 +55,4 @@ void FConfigAssetPathsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

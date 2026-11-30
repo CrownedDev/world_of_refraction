@@ -1,6 +1,3 @@
-// CookRulesSpec.cpp
-// B-278: every data asset type the game finds by an asset-registry scan or a fixed path (nothing references it, so
-// a packaged build would leave it out) has an AlwaysCook Asset Manager rule (Config/DefaultGame.ini).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -9,19 +6,18 @@
 
 namespace
 {
-	/** The scanned or path-loaded types (docs/Architecture/Packaging.md): a new one goes here and in DefaultGame.ini. */
 	const TCHAR *const COOK_RULE_TYPES[] = {
-		TEXT("StoryLinesData"),		   // StoryUnlocks::GatherStoryData
-		TEXT("BossData"),			   // BossData.cpp registry scan
-		TEXT("ReactionTriggerData"),   // ReactionTrigger.cpp registry scan
-		TEXT("MemoryData"),			   // MemoryConditions.cpp registry scan
-		TEXT("ResistanceProfileData"), // fixed path
-		TEXT("CombatTuningData"),	   // fixed path
+		TEXT("StoryLinesData"),
+		TEXT("BossData"),
+		TEXT("ReactionTriggerData"),
+		TEXT("MemoryData"),
+		TEXT("ResistanceProfileData"),
+		TEXT("CombatTuningData"),
 		TEXT("TrialData"),
-		TEXT("CharacterForm"),		   // CharacterFormSubsystem lists them by type (GetPrimaryAssetIdList)
-		TEXT("WeaponData"), TEXT("RingData"), TEXT("EvolutionItemData"), // TrialLoot::GatherPool (equipment)
-		TEXT("SpellData"), TEXT("AbilityData"),							  // TrialLoot::GatherPool (skills)
-		TEXT("PrebuiltFindData"),		   // TrialLoot::GatherPool (prebuilt finds, B-522b)
+		TEXT("CharacterForm"),
+		TEXT("WeaponData"), TEXT("RingData"), TEXT("EvolutionItemData"),
+		TEXT("SpellData"), TEXT("AbilityData"),
+		TEXT("PrebuiltFindData"),
 	};
 }
 
