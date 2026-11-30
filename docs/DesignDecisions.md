@@ -1553,6 +1553,12 @@ The queue of questions only Crown can answer.
 **Answer (default, built):** it **moves to the Generic's adapter entry** (CL-23c: a Generic has one adapter entry, beside its weapons), so nothing leaves and there is no notice. Its secondary weapon stays (CL-22).
 **Reference:** in Diablo IV and Baldur's Gate 3, equipping into a filled slot never destroys the old piece, and a piece that still has a valid place stays worn rather than going to the bag. Players like that it doesn't undo their setup. This matches B-650's move-down of the first weapon.
 
+### Q-657 — The gamepad in the battle menu's lists
+**Status:** ANSWERED (Crown, 2026-11-30, through the brain: D-pad / A / B, the console-RPG standard) · **Raised:** 2026-11-30 (B-657, assessment finding #1) · **Blocks:** nothing (built)
+**Question:** How does a gamepad move through the battle menu's lists (Skills, a kind, a target step's chip lines) and pick and confirm?
+**Answer (Crown):** the D-pad moves, A picks or confirms, B backs out. **Built (B-657, new battle HUD only):** past the main menu D-pad Up / Down and the left stick Up / Down move the lit row (in a single-target pick, the previous / next target, as D-270's D-pad was), D-pad Left / Right move along a chip line, A presses the lit row (in a target pick, the marked target; the Attack picker's quick attack is the same press, once). The main menu keeps its keys (D-pad Up Position, Down Flee, Left End Turn, Right Change ring; A Attack). **The Position picker keeps A / X / Y as its rows** (B-588, D-263): the D-pad doesn't move there. The left stick was free in a fight: Move is ignored there (D-255). Footer hints: past the main menu the pad's hint row already shows B Back (and X / Y, LB / RB in a target step); there is no move / pick hint for the keyboard either, so none was added.
+**Reference:** Final Fantasy X and Expedition 33 move a battle list with the D-pad or stick and pick with the confirm button; Persona 5 keeps face buttons as direct commands on its top menu, as this game's main menu does.
+
 ### Q-656 — What the Spiritualist's Release costs, and what the place holds after
 **Status:** ANSWERED ((1) decided by Crown, 2026-11-30: by tier, the Prisms buy ladder, B-656b; the rest approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-656, D-285) · **Blocks:** nothing (built)
 **Question:** What does releasing a bonded evolution cost, in which currency, and what is in the primary place afterwards?
