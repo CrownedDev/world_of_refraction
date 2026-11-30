@@ -478,11 +478,11 @@ TArray<FText> BattleHUDView::MakeDurabilityLines(const FBattleDurability &Durabi
 	TArray<FText> Lines;
 	if (Durability.bHasRing)
 	{
-		Lines.Add(FormatPool(LOCTEXT("RingDurability", "AD"), Durability.RingCurrent, Durability.RingMax));
+		Lines.Add(FText::Format(LOCTEXT("RingDurabilityNow", "AD {0}"), FText::AsNumber(Durability.RingCurrent)));
 	}
 	if (Durability.bHasWeapon)
 	{
-		Lines.Add(FormatPool(LOCTEXT("WeaponDurability", "WD"), Durability.WeaponCurrent, Durability.WeaponMax));
+		Lines.Add(FText::Format(LOCTEXT("WeaponDurabilityNow", "WD {0}"), FText::AsNumber(Durability.WeaponCurrent)));
 	}
 	return Lines;
 }

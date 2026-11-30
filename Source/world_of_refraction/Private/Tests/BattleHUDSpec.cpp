@@ -445,13 +445,13 @@ void FBattleHUDSpec::Define()
 			const TArray<FText> Lines = BattleHUDView::MakeDurabilityLines(Both);
 			if (TestEqual(TEXT("ring and weapon: two lines"), Lines.Num(), 2))
 			{
-				TestEqual(TEXT("the ring first"), Lines[0].ToString(), FString(TEXT("AD 3 / 5")));
-				TestEqual(TEXT("then the weapon"), Lines[1].ToString(), FString(TEXT("WD 2 / 4")));
+				TestEqual(TEXT("the ring first, its current value only (B-644)"), Lines[0].ToString(), FString(TEXT("AD 3")));
+				TestEqual(TEXT("then the weapon"), Lines[1].ToString(), FString(TEXT("WD 2")));
 			}
 			FBattleDurability WeaponOnly = Both;
 			WeaponOnly.bHasRing = false;
 			const TArray<FText> Weapon = BattleHUDView::MakeDurabilityLines(WeaponOnly);
-			TestTrue(TEXT("weapon alone takes the first line"), Weapon.Num() == 1 && Weapon[0].ToString() == TEXT("WD 2 / 4"));
+			TestTrue(TEXT("weapon alone takes the first line"), Weapon.Num() == 1 && Weapon[0].ToString() == TEXT("WD 2"));
 		});
 
 		It("reads Negated only for a hit Broken Darkness took fully (B-391c, Q-391c)", [this]()
@@ -885,8 +885,8 @@ void FBattleHUDSpec::Define()
 			const TArray<FText> &Lines = MenuWidget->GetDurabilityLines();
 			if (TestTrue(TEXT("Hero's menu, with a header line"), Menu->GetCurrentActor() == Hero && Lines.Num() > 0))
 			{
-				const FString Expected = FString::Printf(TEXT("WD %d / "), BATTLE_HUD_GEM_DURABILITY);
-				TestTrue(TEXT("the weapon gem's durability"), Lines.Last().ToString().StartsWith(Expected));
+				const FString Expected = FString::Printf(TEXT("WD %d"), BATTLE_HUD_GEM_DURABILITY);
+				TestEqual(TEXT("the weapon gem's durability, its current value only (B-644)"), Lines.Last().ToString(), Expected);
 			}
 			TestTrue(TEXT("wor.UI.Print shows it"), MenuWidget->GetCommandMenuString().Contains(TEXT("WD ")));
 			const TSharedRef<SWidget> Built = MenuWidget->TakeWidget(); // builds the tabs; held, or its release tears it down

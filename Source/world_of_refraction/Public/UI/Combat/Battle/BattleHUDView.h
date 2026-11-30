@@ -219,6 +219,7 @@ namespace BattleHUDView
 	WORLD_OF_REFRACTION_API FBattleDurability ReadDurability(const AActor *Actor);
 
 	/** The header's lines, by the old header's slot rule: the ring first if it has one, then the weapon; none when it
-	 *  has neither. "AD 3 / 5" (adapter durability, D-107), "WD 2 / 4". */
+	 *  has neither. "AD 3" (adapter durability, D-107), "WD 2": the current value only (B-644, Crown: it must fit the
+	 *  tab beside Act; was "AD 3 / 5"). */
 	WORLD_OF_REFRACTION_API TArray<FText> MakeDurabilityLines(const FBattleDurability &Durability);
 }
