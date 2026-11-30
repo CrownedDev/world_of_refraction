@@ -1,4 +1,3 @@
-// StoneRowDebug.cpp
 
 #include "Debug/Equipment/StoneRowDebug.h"
 #include "Equipment/Crystals/CrystalEffectTable.h"
