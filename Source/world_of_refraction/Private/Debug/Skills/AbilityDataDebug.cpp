@@ -53,14 +53,12 @@ FString UAbilityDataDebug::GetAbilityStatsString(UAbilityData *Ability, UCharact
     Output += FString::Printf(TEXT("CHARACTER: %s\n"), *Character->Name);
     Output += TEXT("===================================\n\n");
 
-    // Base Stats
     Output += TEXT("BASE ABILITY STATS:\n");
     Output += FString::Printf(TEXT("  Base Damage: %d\n"), Ability->BaseDamage);
     Output += FString::Printf(TEXT("  Base Energy: %d\n"), Ability->BaseEnergyCost);
     Output += FString::Printf(TEXT("  Hit Count:   %d\n"), Ability->HitCount);
     Output += FString::Printf(TEXT("  Immune To Infusion:  %s\n\n"), Ability->bImmuneToInfusion ? TEXT("Yes") : TEXT("No"));
 
-    // Requirements
     Output += TEXT("REQUIREMENTS:\n");
     if (Ability->Requirements.HasRequirements())
     {
@@ -71,7 +69,6 @@ FString UAbilityDataDebug::GetAbilityStatsString(UAbilityData *Ability, UCharact
         Output += TEXT("  None\n");
     }
 
-    // Normal Use
     Output += TEXT("NORMAL USE:\n");
     Output += FString::Printf(TEXT("  Damage: %d\n"), Ability->CalculateDamage(Character, /*bIsInfused=*/false));
     Output += FString::Printf(TEXT("  Energy: %d\n"), Ability->CalculateNormalEnergyCost(Character));
@@ -79,7 +76,6 @@ FString UAbilityDataDebug::GetAbilityStatsString(UAbilityData *Ability, UCharact
     Output += FString::Printf(TEXT("  Triggers Status: %s\n\n"),
                               Ability->CalculateStatusBuildup(Character) >= CombatConstants::STATUS_EFFECT_THRESHOLD ? TEXT("YES!") : TEXT("No"));
 
-    // Infused Use
     if (!Ability->bImmuneToInfusion)
 
     {
@@ -135,7 +131,6 @@ void UAbilityDataDebug::CompareAbilityEffectiveness(UAbilityData *Ability, UChar
     Output += FString::Printf(TEXT("ABILITY COMPARISON: %s\n"), *Ability->Name);
     Output += TEXT("===================================\n\n");
 
-    // Character 1
     Output += FString::Printf(TEXT("%s:\n"), *Character1->Name);
     Output += FString::Printf(TEXT("  Normal Damage: %d\n"), Ability->CalculateDamage(Character1, /*bIsInfused=*/false));
     Output += FString::Printf(TEXT("  Normal Energy: %d\n"), Ability->CalculateNormalEnergyCost(Character1));
@@ -146,7 +141,6 @@ void UAbilityDataDebug::CompareAbilityEffectiveness(UAbilityData *Ability, UChar
     }
     Output += TEXT("\n");
 
-    // Character 2
     Output += FString::Printf(TEXT("%s:\n"), *Character2->Name);
     Output += FString::Printf(TEXT("  Normal Damage: %d\n"), Ability->CalculateDamage(Character2, /*bIsInfused=*/false));
     Output += FString::Printf(TEXT("  Normal Energy: %d\n"), Ability->CalculateNormalEnergyCost(Character2));

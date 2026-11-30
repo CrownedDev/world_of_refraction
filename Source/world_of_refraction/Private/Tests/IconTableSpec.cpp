@@ -1,6 +1,3 @@
-// IconTableSpec.cpp
-// B-485: the UI icon table. An icon that is set is returned, one that isn't is null (the screen keeps its text); the
-// debug string says what is set and what is missing; the active table's getters are null with no table.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -106,8 +103,6 @@ void FIconTableSpec::Define()
 		TestTrue(TEXT("the active table"), UWoRIconTable::GetActive() == Table);
 		TestTrue(TEXT("its Fire badge"), WoRIcons::GetElementBadge(ESpellElement::Fire) == Texture);
 		TestNull(TEXT("an unset icon"), WoRIcons::GetTierBadge(EItemTier::S_Tier));
-		// A table with nothing set stands in for "no icons": the spec never loads the game's own table asset, which
-		// may be missing, or an LFS pointer in a worktree.
 		WoRIcons::SetActiveForTests(NewObject<UWoRIconTable>(GetTransientPackage()));
 		TestNull(TEXT("nothing set: no badge"), WoRIcons::GetElementBadge(ESpellElement::Fire));
 		TestNull(TEXT("nothing set: no weapon icon"), WoRIcons::GetWeaponType(EWeaponType::Sword));
@@ -150,4 +145,4 @@ void FIconTableSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,5 +1,3 @@
-// EInfusionDisplayLocation.h
-// Determines where infusion VFX spawns on character
 
 #pragma once
 

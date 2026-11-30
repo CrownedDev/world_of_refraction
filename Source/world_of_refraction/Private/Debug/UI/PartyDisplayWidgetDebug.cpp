@@ -1,4 +1,3 @@
-// PartyDisplayWidgetDebug.cpp
 
 #include "Debug/UI/PartyDisplayWidgetDebug.h"
 
@@ -24,8 +23,6 @@ FString UPartyDisplayWidgetDebug::GetPartyDisplayStateString(const UPartyDisplay
 			continue;
 		}
 
-		// The actual mode, straight from the panel. Name comes from the
-		// display's cache — GetDisplayData is private on the panel.
 		const FString Mode = UEnum::GetDisplayValueAsText(Panel->GetDisplayMode()).ToString();
 		const FString Name = Display->GetPanelName(i);
 		Result += Name.IsEmpty()

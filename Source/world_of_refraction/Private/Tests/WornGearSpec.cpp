@@ -1,7 +1,4 @@
-// WornGearSpec.cpp
-// D-221 stage 1: the worn-gear record (FWornGear). B-505: it holds the loadout with no loss (ToWornGear and
-// CreateFromWornGear give back the same pieces, places and weapon in hand), a piece the member no longer draws leaves
-// its place empty, and the pool keeps one record per character with the wheel pick apart from the gear.
+// D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -58,7 +55,6 @@ BEGIN_DEFINE_SPEC(FWornGearSpec, "WoR.Loadout.WornGear", EAutomationTestFlags_Ap
 	FWeaponInventoryEntry Dagger;
 	FWeaponInventoryEntry Axe;
 
-	/** A Generic's sword-and-dagger set and its axe, the axe in hand. */
 	FCombatLoadout GenericLoadout() const
 	{
 		FCombatLoadout Loadout;
@@ -119,7 +115,7 @@ void FWornGearSpec::Define()
 	It("leaves a piece the member no longer draws out, instead of building it from its asset", [this]()
 	{
 		const FWornGear Worn = GenericLoadout().ToWornGear(ECharacterClass::Generic);
-		Inventory->Weapons = {Sword}; // the dagger and the axe are gone (sold, or left at home for a run)
+		Inventory->Weapons = {Sword};
 		const FCombatLoadout Built = FCombatLoadout::CreateFromWornGear(Worn, ECharacterClass::Generic, Inventory, Evolutions);
 		TestEqual(TEXT("the sword stays"), Built.PrimaryWeapon.WeaponEntry.PersistentID, Sword.PersistentID);
 		TestFalse(TEXT("no off hand"), Built.PrimaryWeapon.OffHandEntry.IsValid());
@@ -143,7 +139,7 @@ void FWornGearSpec::Define()
 		FCombatLoadout Caster;
 		Caster.PrimarySlotType = EPrimarySlotType::Weapon;
 		Caster.PrimaryWeapon.WeaponEntry = Sword;
-		Caster.bShowPrimary = false; // the caster's weapon put away
+		Caster.bShowPrimary = false;
 		const FWornGear Sheathed = Caster.ToWornGear(ECharacterClass::Caster);
 		TestFalse(TEXT("a put-away weapon is not ACTIVE"), Sheathed.ActiveGearID.IsValid());
 		TestFalse(TEXT("and stays put away"),
@@ -192,7 +188,7 @@ void FWornGearSpec::Define()
 		const FWornGear WornSecond = Loadout.ToWornGear(ECharacterClass::Generic);
 		Loadout.PrimaryWeapon.WeaponEntry.SkillPicks.Reset();
 		const FWornGear WornNone = Loadout.ToWornGear(ECharacterClass::Generic);
-		Inventory->Weapons[0].SkillPicks = {Second}; // an old pick left on the piece
+		Inventory->Weapons[0].SkillPicks = {Second};
 		Inventory->Weapons[0].bSkillSlotsActive = true;
 
 		const auto PicksOf = [this](const FWornGear &Worn)
@@ -239,7 +235,7 @@ void FWornGearSpec::Define()
 		Pool->SetWornGear(WORN_TEST_KEY, GenericLoadout().ToWornGear(ECharacterClass::Generic));
 		TestTrue(TEXT("the pick is kept once there is a record"), Pool->SetWheelPick(WORN_TEST_KEY, Pick));
 		FCombatLoadout Changed = GenericLoadout();
-		Changed.bShowPrimary = true; // the sword in hand now
+		Changed.bShowPrimary = true;
 		Pool->SetWornGear(WORN_TEST_KEY, Changed.ToWornGear(ECharacterClass::Generic));
 		const FWornGear *Stored = Pool->GetWornGear(WORN_TEST_KEY);
 		if (!TestNotNull(TEXT("record"), Stored)) return;
@@ -253,8 +249,6 @@ void FWornGearSpec::Define()
 	});
 }
 
-// B-506: every map's pawn wears the record, and every change writes it. The real spawn cascade runs (the components,
-// then the character data component's BeginPlay: InitializeFromCharacterData, DrawSharedGear), as WheelWeaponCarry.
 BEGIN_DEFINE_SPEC(FWornGearMapsSpec, "WoR.Loadout.WornGear.Maps", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	UCharacterData *Data = nullptr;
@@ -278,7 +272,7 @@ BEGIN_DEFINE_SPEC(FWornGearMapsSpec, "WoR.Loadout.WornGear.Maps", EAutomationTes
 		CharComp->CharacterData = Data;
 		CharComp->PartyMemberId = bStamped ? MemberId : FGuid();
 		Actor->AddInstanceComponent(CharComp);
-		CharComp->RegisterComponent(); // BeginPlay: the spawn cascade
+		CharComp->RegisterComponent();
 		return Actor;
 	}
 
@@ -289,7 +283,6 @@ BEGIN_DEFINE_SPEC(FWornGearMapsSpec, "WoR.Loadout.WornGear.Maps", EAutomationTes
 			   Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].HasSecondaryWeapon();
 	}
 
-	/** Takes the axe off through the real commit (TryChangeGear), as the loadout screen does. */
 	bool TakeAxeOff(AActor *Actor)
 	{
 		ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>();
@@ -324,7 +317,7 @@ void FWornGearMapsSpec::Define()
 		Data->CharacterClass = ECharacterClass::Generic;
 		UInventoryData *Inventory = NewObject<UInventoryData>(GetTransientPackage());
 		Inventory->Weapons = {Sword, Axe};
-		FSavedLoadout Lore; // the character's own loadout: before D-221 rebuilt from this asset on every map
+		FSavedLoadout Lore;  // D-221
 		Lore.LoadoutName = TEXT("Sword and axe");
 		Lore.RequiredClass = ECharacterClass::Generic;
 		Lore.PrimarySlotType = EPrimarySlotType::Weapon;
@@ -364,11 +357,11 @@ void FWornGearMapsSpec::Define()
 		AActor *Field = SpawnMemberPawn(/*bStamped=*/true);
 		if (!TestNotNull(TEXT("Field pawn"), Field) || !TestTrue(TEXT("the axe comes off"), TakeAxeOff(Field))) return;
 		TestEqual(TEXT("the record has it at once"), Record() ? Record()->GetPieceIDs().Num() : 0, 1);
-		Field->Destroy(); // the travel to the fight
+		Field->Destroy();
 
 		AActor *Battle = SpawnMemberPawn(/*bStamped=*/true);
 		TestFalse(TEXT("the fight's pawn wears no axe (no rebuild from the asset)"), HoldsSecondary(Battle));
-		Battle->Destroy(); // back to the trial
+		Battle->Destroy();
 
 		AActor *Back = SpawnMemberPawn(/*bStamped=*/true);
 		TestFalse(TEXT("and nor does the next map's"), HoldsSecondary(Back));

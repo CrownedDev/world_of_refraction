@@ -1,5 +1,3 @@
-// SignatureCameraCap.cpp
-// B-407: see SignatureCameraCap.h.
 
 #include "Combat/Camera/SignatureCameraCap.h"
 #include "LevelSequence.h"

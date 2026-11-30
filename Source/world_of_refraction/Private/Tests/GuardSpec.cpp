@@ -1,7 +1,4 @@
-// GuardSpec.cpp
-// D-084 / D-087 (Crown, 2026-10-26; B-168): Block and Parry are one defense, Guard. A normal Guard
-// takes half, a Perfect Guard takes less, Dodge takes nothing, and no defense reflects; old block /
-// parry triggers map onto On Guard / On Perfect Guard.
+// D-084, D-087
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,12 +22,9 @@ namespace
 	constexpr bool GUARD_TEST_PERFECT = true;
 	constexpr bool GUARD_TEST_NORMAL = false;
 	constexpr int32 GUARD_TEST_ABILITY_DAMAGE = 20;
-	/** Percent of the damage taken that a reflect effect sends back. */
 	constexpr float GUARD_TEST_REFLECT_PERCENT = 50.0f;
 	constexpr int32 GUARD_TEST_REFLECT_TURNS = 3;
-	/** Fixed battle seed so the foe's defense roll replays. */
 	constexpr int32 GUARD_TEST_BATTLE_SEED = 4242;
-	/** Test-world ticks are 0.01s; covers a montage-less ability's 8s defense failsafe. */
 	constexpr int32 GUARD_TEST_SETTLE_FRAMES = 1100;
 
 	TArray<ESkillTrigger> GuardTestTriggers(EDefenseType Type, bool bPerfect)
@@ -155,8 +149,6 @@ void FGuardSpec::Define()
 	{
 		It("send back exactly their share of the damage taken, as pure damage", [this]()
 		{
-			// A fixed seed keeps the foe from dodging; the result depends on the draw order of the
-			// battle stream, so re-pin the seed if that order changes.
 			IConsoleVariable *SeedVar = IConsoleManager::Get().FindConsoleVariable(TEXT("wor.Battle.Seed"));
 			if (!TestNotNull(TEXT("seed cvar"), SeedVar))
 			{
@@ -174,7 +166,6 @@ void FGuardSpec::Define()
 			Ability->AddToRoot();
 			Orchestrator->StartCombat({Hero}, {Foe});
 
-			// What an "on Perfect Guard: reflect" effect grants once it fires.
 			FActiveSkillEffect Reflect;
 			Reflect.EffectName = TEXT("Guard reflect test");
 			Reflect.EffectType = ESkillEffectType::DamageReflect;
@@ -238,4 +229,4 @@ void FGuardSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

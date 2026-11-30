@@ -1,4 +1,3 @@
-// TrialDoor.cpp
 
 #include "Trial/TrialDoor.h"
 #include "Player/WoRInteract.h"
@@ -20,8 +19,6 @@
 
 namespace TrialDoorConstants
 {
-    // Door-shaped reach: wide/deep enough to catch an approach from the front,
-    // half the merchant sphere's height (a door is walked INTO, not around).
     const FVector DEFAULT_INTERACTION_EXTENT(200.0f, 200.0f, 100.0f);
 }
 
@@ -60,13 +57,7 @@ void ATrialDoor::BeginPlay()
     InteractionTrigger->OnComponentBeginOverlap.AddDynamic(this, &ATrialDoor::OnTriggerBeginOverlap);
     InteractionTrigger->OnComponentEndOverlap.AddDynamic(this, &ATrialDoor::OnTriggerEndOverlap);
 
-    // Element tint (T-A2): per-component MID, so the merchant cubes sharing the
-    // engine material are unaffected. Parameter is "Color" — BasicShapeMaterial's
-    // actual Vector parameter (it has no "BaseColor"). Null Trial = return door,
-    // tints Generic.
     const ESpellElement TintElement = Trial ? Trial->Element : ESpellElement::Generic;
-    // Capture the slot-0 material BEFORE creating the MID — afterwards GetMaterial(0)
-    // returns the MID itself and hides the base material's name in the log.
     UMaterialInterface *BaseMat = DoorMesh->GetMaterial(0);
     UMaterialInstanceDynamic *DoorMID = DoorMesh->CreateDynamicMaterialInstance(0);
     UE_LOG(LogTemp, Warning, TEXT("[TrialDoor] Tint: Element=%s Colour=%s Mat=%s MID=%s"),
@@ -79,9 +70,6 @@ void ATrialDoor::BeginPlay()
         DoorMID->SetVectorParameterValue(TEXT("Color"), ElementColors::GetColorForElement(TintElement));
     }
 
-    // No null-Trial warning here — null is the designed "Return to Hub" door
-    // (see the file header). A hub-side ENTRY door authored without a trial
-    // surfaces through its hint text in PIE instead.
 }
 
 void ATrialDoor::Interact()
@@ -103,8 +91,7 @@ void ATrialDoor::Interact()
 
     if (Trial)
     {
-        // B-466 (D-192): the Gate screen picks the gate, the trial and the difficulty, and enters. Without a root
-        // layout the B-183 placeholder asks instead; no local player (a bot at the door) enters with the defaults.
+        // D-192
         APlayerController *PC = Cast<APlayerController>(Pawn->GetController());
         if (!UGateScreenWidget::Open(PC, Trial) && !UTrialGateWidget::Open(PC, Trial))
         {
@@ -114,14 +101,13 @@ void ATrialDoor::Interact()
     }
     else
     {
-        // Designed null branch: this is the "Return to Hub" door.
         TrialRun->ExitTrial();
     }
 }
 
 ATrialDoor *ATrialDoor::FindNearestInRange(APawn *Pawn)
 {
-    return WoRInteract::FindNearestOverlapping<ATrialDoor>(Pawn); // B-256
+    return WoRInteract::FindNearestOverlapping<ATrialDoor>(Pawn);
 }
 
 void ATrialDoor::OnTriggerBeginOverlap(UPrimitiveComponent * /*OverlappedComponent*/, AActor *OtherActor,
@@ -152,6 +138,6 @@ void ATrialDoor::OnTriggerEndOverlap(UPrimitiveComponent * /*OverlappedComponent
 
 FString ATrialDoor::GetHintText() const
 {
-    // B-491 (D-213): the prompt's line ("E  Enter · <trial>", "E  Return"), as HubInteract's prompt for a door.
+    // D-213
     return WoRHubHUD::FormatPromptLine(Trial ? FInteractPrompt(EInteractVerb::Enter, Trial->Name) : FInteractPrompt(EInteractVerb::Return)).ToString();
 }

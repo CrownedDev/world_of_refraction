@@ -1,8 +1,4 @@
-// SaveRunSpec.cpp
-// B-208 (Q-090, Q-208): a trial run captured at a fight's exit survives save bytes and comes back
-// into the trial subsystem as it was (trial, seed, gate choice, beaten encounters, found features,
-// memories, Gold), and the party's carried crystal wear and absorption come back with it.
-// Headless: the slot is written to memory (no local player, so no level is opened).
+// Q-090, Q-208
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -156,7 +152,6 @@ void FSaveRunSpec::Define()
 		TestEqual(TEXT("Absorption stacks"), Back.CarriedAbsorption.AbsorptionStacks, SAVE_RUN_STACKS);
 	});
 
-	// CS-5 (audit clash 5): the run's earned levels, the vendor's purchase count and the waiting levels.
 	It("brings back the levels earned in the run, the purchases and the levels waiting to be placed", [this]()
 	{
 		FWoRTestWorld Before;
@@ -166,10 +161,10 @@ void FSaveRunSpec::Define()
 		UTrialRunSubsystem *Resumed = After.GetSubsystem<UTrialRunSubsystem>();
 		if (!TestNotNull(TEXT("Trial run"), Running) || !TestNotNull(TEXT("Trial run after"), Resumed)) return;
 		Running->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), SAVE_RUN_SEED, SAVE_RUN_VARIATION, ETrialDifficulty::Hard, {}, {}, {});
-		Running->AddRunEarnedLevels(SAVE_RUN_LEVEL_KEY, EWorldPillar::Body, SAVE_RUN_BODY_LEVELS); // two Body levels, one bought
+		Running->AddRunEarnedLevels(SAVE_RUN_LEVEL_KEY, EWorldPillar::Body, SAVE_RUN_BODY_LEVELS);
 		Running->AddRunLevelPurchase(SAVE_RUN_LEVEL_KEY);
 		Running->AddRunOverCap(SAVE_RUN_LEVEL_KEY, EWorldPillar::Mind);
-		Running->AddUnspentLevels(SAVE_RUN_WAITING_KEY, SAVE_RUN_WAITING_LEVELS); // a member with only waiting levels
+		Running->AddUnspentLevels(SAVE_RUN_WAITING_KEY, SAVE_RUN_WAITING_LEVELS);
 
 		UWoRSaveGame *Save = NewObject<UWoRSaveGame>();
 		Save->HandlePreSave();
@@ -185,4 +180,4 @@ void FSaveRunSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

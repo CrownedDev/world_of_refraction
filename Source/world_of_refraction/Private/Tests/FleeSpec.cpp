@@ -1,6 +1,4 @@
-// FleeSpec.cpp
-// D-091 (Crown, 2026-10-26; B-176): the party can flee a normal fight, not a mini-boss or boss;
-// fleeing costs a share of each member's Gold and ends the fight as Fled.
+// D-091
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,9 +14,7 @@
 namespace
 {
 	constexpr int32 FLEE_TEST_GOLD = 100;
-	/** A purse too small to lose anything at the current share. */
 	constexpr int32 FLEE_TEST_SMALL_GOLD = 5;
-	/** Test-world ticks are 0.01s; enough for the next-tick end of the fight. */
 	constexpr int32 FLEE_SETTLE_FRAMES = 3;
 }
 
@@ -32,7 +28,6 @@ BEGIN_DEFINE_SPEC(FFleeSpec, "WoR.Combat.Flee",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Equal stats: the tie-break gives the local party (Hero) turn 1. */
 	bool StartFight(EEncounterRank Rank)
 	{
 		Orchestrator = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
@@ -178,4 +173,4 @@ void FFleeSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,4 @@
-// BossPhaseSpec.cpp
-// B-193 (D-098, Q-193): a boss reaches phases from an HP point or a hidden condition, keeps a
-// phase when it heals, can pass several phases in one hit, and grows harder (weather, AI, status
-// resistance) as it goes.
+// D-098, Q-193
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -43,7 +40,6 @@ BEGIN_DEFINE_SPEC(FBossPhaseSpec, "WoR.Boss.Phases",
 	AActor *BossActor = nullptr;
 	UCharacterDataComponent *BossHP = nullptr;
 
-	/** The boss with Phases authored (empty: Style's preset). */
 	UBossPhaseComponent *SpawnBoss(const TArray<FBossPhase> &Phases, EBossStyle Style = EBossStyle::None)
 	{
 		UBossData *Data = NewObject<UBossData>(GetTransientPackage());

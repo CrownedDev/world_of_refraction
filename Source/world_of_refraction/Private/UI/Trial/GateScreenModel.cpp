@@ -1,4 +1,3 @@
-// GateScreenModel.cpp
 
 #include "UI/Trial/GateScreenModel.h"
 
@@ -17,7 +16,6 @@
 
 namespace GateScreenBuild
 {
-	/** "x0.8", "x1.0", "x0.75". */
 	constexpr int32 MULTIPLIER_MIN_DIGITS = 1;
 	constexpr int32 MULTIPLIER_MAX_DIGITS = 2;
 
@@ -81,7 +79,7 @@ FGateScreenPage WoRGateScreen::BuildPage(UWorld *World, const TArray<UTrialData 
 		{
 			FGateTrialRow &Row = Page.Trials.AddDefaulted_GetRef();
 			Row.bLocked = !IsUnlocked(GameInstance, Trial);
-			// D-191: never the boss; a locked trial keeps its name until it opens.
+			// D-191
 			Row.Name = Row.bLocked ? LOCTEXT("LockedName", "???") : Trial.Name;
 			Row.Line = !Row.bLocked					? Trial.Description
 					   : !Trial.UnlockHint.IsEmpty() ? Trial.UnlockHint
@@ -103,7 +101,7 @@ FGateScreenPage WoRGateScreen::BuildPage(UWorld *World, const TArray<UTrialData 
 		FGateMember &Row = Page.Members.AddDefaulted_GetRef();
 		Row.Name = Member.Name;
 		Row.ClassName = Member.ClassName;
-		Row.PlayedBy = Member.bAISeat ? FText::GetEmpty() : LOCTEXT("You", "You"); // D-191: an AI seat shows nothing
+		Row.PlayedBy = Member.bAISeat ? FText::GetEmpty() : LOCTEXT("You", "You");  // D-191
 	}
 	Page.WipesLine = FText::Format(LOCTEXT("WipesLine", "{0}  ({1} in the final fight)"), FText::AsNumber(DefeatRules::MAX_WIPES_PER_RUN),
 								   FText::AsNumber(DefeatRules::MAX_MAIN_BOSS_LOSSES_PER_RUN));
@@ -125,7 +123,7 @@ FText WoRGateScreen::GetEnterRefusal(const UGameInstance *GameInstance, const UT
 	}
 	if (Gate->Variations.IsEmpty())
 	{
-		return FText::GetEmpty(); // a gate with no trials asks for the difficulty only
+		return FText::GetEmpty();
 	}
 	if (!Gate->Variations.IsValidIndex(TrialIndex))
 	{

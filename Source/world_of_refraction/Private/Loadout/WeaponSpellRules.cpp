@@ -1,4 +1,3 @@
-// WeaponSpellRules.cpp
 
 #include "Loadout/WeaponSpellRules.h"
 
@@ -37,8 +36,6 @@ bool WeaponSpellRules::WeaponsGiveSpells()
 
 namespace
 {
-	/** Writes at the variable's own priority (at least code), as BalanceSimRunner's SimPriority: a value typed in the
-	 *  editor console (SetByConsole outranks SetByCode) must not make the scope's write and restore silently fail. */
 	EConsoleVariableFlags WeaponSpellsWritePriority()
 	{
 		const uint32 Current = static_cast<uint32>(CVarLoadoutWeaponSpells->GetFlags()) & ECVF_SetByMask;

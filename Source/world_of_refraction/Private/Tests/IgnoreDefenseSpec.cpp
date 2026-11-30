@@ -1,7 +1,4 @@
-// IgnoreDefenseSpec.cpp
-// B-042m (D-086, Q-146b A): Ignore Defense is an amount. A skill's IgnoreDefensePercent plus the
-// attacker's IgnoreDefense effects cut the defender's Defense and positive element resistance by
-// that share; weaknesses stay; 100% is the old full ignore.
+// D-086, Q-146b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +13,6 @@
 namespace
 {
 	constexpr int32 IGNORE_BASE_DAMAGE = 100;
-	/** Far past max investment: Defense sits at its UNIVERSAL_STAT_CAP reduction. */
 	constexpr int32 IGNORE_DEFENSE_POINTS = 500;
 	constexpr float IGNORE_HALF_PERCENT = 50.0f;
 	constexpr float IGNORE_FULL_PERCENT = 100.0f;
@@ -25,7 +21,6 @@ namespace
 	constexpr int32 IGNORE_EFFECT_ID = 4701;
 	constexpr int32 IGNORE_SECOND_EFFECT_ID = 4702;
 	constexpr int32 IGNORE_EFFECT_TURNS = 2;
-	/** The "1 = on" gate value some effects are authored with. */
 	constexpr float IGNORE_FLAG_VALUE = 1.0f;
 	constexpr float IGNORE_HALF = 0.5f;
 	constexpr float IGNORE_RESIST = 0.4f;
@@ -74,7 +69,7 @@ void FIgnoreDefenseSpec::Define()
 		if (!TestNotNull(TEXT("DamageCalculator"), Calculator) || !TestNotNull(TEXT("SkillEffectManager"), Effects) ||
 			!TestNotNull(TEXT("Attacker"), Attacker) || !TestNotNull(TEXT("Defender"), Defender))
 		{
-			Calculator = nullptr; // each case returns early
+			Calculator = nullptr;
 		}
 	});
 
@@ -139,4 +134,4 @@ void FIgnoreDefenseSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,3 @@
-// FrameTimeStatsSpec.cpp
-// B-576, headless: the frame-time numbers (counts, average, worst, the slowest stalls), the tool's own capture
-// frames left out of them, a forced 100 ms stall reported, and the picture-changed test an input's answer time uses.
-// Written unbuilt in a cloud session.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

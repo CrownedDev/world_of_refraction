@@ -1,7 +1,4 @@
-// ElementPaletteSpec.cpp
-// B-294 (D-106): the element palette stays readable for colour-blind players. No two of the nine element colours fall
-// under CIEDE2000 10 in normal, protan, deutan or tritan vision; Ice and Physical have their own colours; Darkness
-// text is outlined.
+// D-106
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -11,18 +8,14 @@
 
 namespace
 {
-	/** analysis/ElementPalette_2026-10-29.md section 3a: the closest pair is Water / Void under protan, 10.8. */
 	constexpr float PALETTE_SPEC_CLOSEST = 10.8f;
 	constexpr float PALETTE_SPEC_TOLERANCE = 0.3f;
-	constexpr int32 PALETTE_SPEC_PAIRS = 36; // 9 choose 2
-	/** Sharma, Wu & Dalal 2005, test data pair 1. */
+	constexpr int32 PALETTE_SPEC_PAIRS = 36;
 	const FVector SHARMA_PAIR1_A(50.0, 2.6772, -79.7751);
 	const FVector SHARMA_PAIR1_B(50.0, 0.0, -82.7485);
 	constexpr float SHARMA_PAIR1_DELTA_E = 2.0425f;
 	constexpr float SHARMA_TOLERANCE = 0.0001f;
 
-	/** B-636: Crown's hue bands (degrees on the sRGB colour wheel): red Fire, orange Lightning, yellow Earth, green Wind,
-	 *  blue Water (DriveFacts.md section 2). */
 	constexpr float HUE_RED_MAX = 15.0f;
 	constexpr float HUE_RED_WRAP_MIN = 345.0f;
 	constexpr float HUE_ORANGE_MAX = 40.0f;
@@ -99,4 +92,4 @@ void FElementPaletteSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// TierPowerDebug.cpp
 
 #include "Debug/Combat/TierPowerDebug.h"
 #include "Combat/Damage/TierPowerConstants.h"
@@ -46,8 +45,6 @@ void UTierPowerDebug::PrintGearContribution(ULoadoutComponent *Loadout)
            TEXT("Per-item lines are illustrative (unrounded); actual contribution follows class "
                 "slot rules — the Aggregated Combined below is authoritative."));
 
-    // Print one item's tier + multiplier + each non-zero substat raw -> scaled. The 12 tier-scaled
-    // substats only (pools + pillar percents are excluded from tier scaling — see GetActiveStatBonus).
     auto PrintItem = [](const TCHAR *Slot, const FString &Name, EItemTier Tier, const FEquipmentStatBonus &B)
     {
         const float F = TierPowerScaling::GetTierPowerMultiplier(Tier);
@@ -81,38 +78,33 @@ void UTierPowerDebug::PrintGearContribution(ULoadoutComponent *Loadout)
         UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
     };
 
-    // Active weapon (handles dual-weapon active selection).
     if (const FWeaponLoadoutEntry *W = Loadout->GetActiveWeaponLoadout())
     {
         if (W->WeaponEntry.Weapon)
         {
             PrintItem(TEXT("Weapon"), W->WeaponEntry.Weapon->GetName(),
-                      W->WeaponEntry.Tier, W->WeaponEntry.StatBonus); // INSTANCE tier, not Weapon->Tier (asset)
+                      W->WeaponEntry.Tier, W->WeaponEntry.StatBonus);
         }
     }
 
-    // Active ring (Resonator RingLoadout + ring-primary classes).
     if (const FRingLoadoutEntry *R = Loadout->GetActiveRingLoadout())
     {
         if (R->RingEntry.Ring)
         {
             PrintItem(TEXT("Ring"), R->RingEntry.Ring->GetName(),
-                      R->RingEntry.Tier, R->RingEntry.StatBonus); // INSTANCE tier, not Ring->Tier (asset)
+                      R->RingEntry.Tier, R->RingEntry.StatBonus);
         }
     }
 
-    // Primary-slot evolution — contributes Base + Generated at the item's tier
-    // (mirrors GetActiveStatBonus; pillar percents are not summed there).
-    const FEvolutionAttachment Seat = Loadout->GetCharacterSlotEvolution(); // B-357e: the one resolve path
+    const FEvolutionAttachment Seat = Loadout->GetCharacterSlotEvolution();
     if (Seat.Item)
     {
         FEquipmentStatBonus EvoBonus = Seat.Item->BaseStatBonus;
         EvoBonus.Accumulate(Seat.GeneratedStatBonus);
         PrintItem(TEXT("Evolution"), Seat.Item->GetName(),
-                  Seat.Tier, EvoBonus); // INSTANCE tier, not Item->Tier (asset)
+                  Seat.Tier, EvoBonus);
     }
 
-    // Authoritative aggregate the game actually reads (tier-weighted, rounded once).
     if (AActor *Owner = Loadout->GetOwner())
     {
         const FEquipmentStatBonus C = Loadout->GetActiveStatBonus(Owner);

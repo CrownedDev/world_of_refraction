@@ -1,7 +1,4 @@
-// RunSkillsSpec.cpp
-// B-523 (D-224 (2), stage S3): a run's skills. At a trial start a kit member's hub skill list is kept aside and the run
-// list holds only what it keeps (innate spells) and the kit's StartingSkills (not slotted); a skill learned in the run
-// goes into the run list; at the run's end the hub list comes back. The kept-aside list survives a save round trip.
+// D-224
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,7 +16,7 @@ namespace
 {
 	const FName RUN_SKILLS_KEY(TEXT("RunSkillsTester"));
 	constexpr EItemTier RUN_SKILLS_START_TIER = EItemTier::S_Tier;
-	constexpr EItemTier RUN_SKILLS_DROPPED_TIER = EItemTier::C_Tier; // S less 3
+	constexpr EItemTier RUN_SKILLS_DROPPED_TIER = EItemTier::C_Tier;
 }
 
 BEGIN_DEFINE_SPEC(FRunSkillsSpec, "WoR.Run.Skills", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -38,17 +35,15 @@ BEGIN_DEFINE_SPEC(FRunSkillsSpec, "WoR.Run.Skills", EAutomationTestFlags_Applica
 		return Spell;
 	}
 
-	/** The hub knows its innate spell, a learned spell and a learned ability; then the trial starts. */
 	void StartRun()
 	{
-		const auto Owned = [](auto Instance, EItemTier Tier) { Instance.Tier = Tier; return Instance; }; // as learned: the asset's tier
+		const auto Owned = [](auto Instance, EItemTier Tier) { Instance.Tier = Tier; return Instance; };
 		Pool->BankSkills(RUN_SKILLS_KEY, {Owned(FSpellInstance(Innate), Innate->Tier), Owned(FSpellInstance(HubSpell), HubSpell->Tier)},
 		                 {Owned(FAbilityInstance(HubAbility), HubAbility->Tier)});
 		Pool->BeginRunLayer();
 		Pool->BeginRunSkills(RUN_SKILLS_KEY, {Innate}, {Bolt});
 	}
 
-	/** B-525: the run buys Bought and HubSpell (back) and slots both in a worn adapter entry; the bolt stays unslotted. */
 	void StartRunAndSlot()
 	{
 		for (USpellData *Spell : {Innate, HubSpell, Bought})
@@ -69,14 +64,14 @@ BEGIN_DEFINE_SPEC(FRunSkillsSpec, "WoR.Run.Skills", EAutomationTestFlags_Applica
 	{
 		const FPoolSkills *Skills = Pool->FindSkills(RUN_SKILLS_KEY);
 		const FSpellInstance *Found = Skills ? Skills->Spells.FindByPredicate([Spell](const FSpellInstance &I) { return I.Spell == Spell; }) : nullptr;
-		return Found ? Found->Tier : EItemTier::F_Tier; // never a case's expected tier
+		return Found ? Found->Tier : EItemTier::F_Tier;
 	}
 
 	EItemTier AbilityTier(const UAbilityData *Ability) const
 	{
 		const FPoolSkills *Skills = Pool->FindSkills(RUN_SKILLS_KEY);
 		const FAbilityInstance *Found = Skills ? Skills->Abilities.FindByPredicate([Ability](const FAbilityInstance &I) { return I.Ability == Ability; }) : nullptr;
-		return Found ? Found->Tier : EItemTier::F_Tier; // never a case's expected tier
+		return Found ? Found->Tier : EItemTier::F_Tier;
 	}
 END_DEFINE_SPEC(FRunSkillsSpec)
 
@@ -133,13 +128,11 @@ void FRunSkillsSpec::Define()
 	{
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
 		StartRun();
-		Pool->BeginRunSkills(RUN_SKILLS_KEY, {Innate}, {Bolt}); // the run list now is not the hub's
+		Pool->BeginRunSkills(RUN_SKILLS_KEY, {Innate}, {Bolt});
 		Pool->EndRunLayer();
 		TestTrue(TEXT("the hub spell is back"), Pool->KnowsSpell(RUN_SKILLS_KEY, HubSpell));
 	});
 
-	// B-525: the settle at the end. The run buys Bought (a found skill, S) and HubSpell back (owned, S in the hub),
-	// slots both, and leaves the bolt unslotted.
 	It("keeps a slotted found skill on an extract, at its tier, and sends an unslotted one back", [this]()
 	{
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
@@ -195,4 +188,4 @@ void FRunSkillsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// WoRAbilityDebug.cpp
 
 #include "Debug/GAS/WoRAbilityDebug.h"
 #include "AbilitySystemComponent.h"
@@ -50,23 +49,18 @@ FString UWoRAbilityDebug::GetAbilitiesString(AActor *Actor)
 		{
 			Out += FString::Printf(TEXT(", running %s"), *Running->GetActionName());
 		}
-		// B-043c: whether this action's impacts arrive as Event.Combat.Impact, and how many have so far.
 		if (Instance)
 		{
 			Out += FString::Printf(TEXT(", impacts via GAS: %s (%d resolved)"),
 								   Instance->IsListeningForImpacts() ? TEXT("listening") : TEXT("not listening"),
 								   Instance->GetImpactEventsResolved());
-			// B-043d: projectile arrivals / dodges through events, and burst spawns its WaitDelay chain drove.
 			Out += FString::Printf(TEXT(", projectiles via GAS: %s (%d resolved, %d burst spawns)"),
 								   Instance->IsListeningForProjectiles() ? TEXT("listening") : TEXT("not listening"),
 								   Instance->GetProjectileEventsResolved(), Instance->GetBurstSpawnsDriven());
-			// B-043e: whether this action's AOE / Instant / support resolutions arrive as Event.Combat.SpellResolve.*.
 			Out += FString::Printf(TEXT(", spell resolves via GAS: %s (%d AOE, %d instant, %d support)"),
 								   Instance->IsListeningForSpellResolves() ? TEXT("listening") : TEXT("not listening"),
 								   Instance->GetAOEResolves(), Instance->GetInstantResolves(), Instance->GetSupportResolves());
-			// B-043f: action costs this ability committed and paid.
 			Out += FString::Printf(TEXT(", costs paid via GAS: %d"), Instance->GetCostsCommitted());
-			// B-043g: ritual fires (paid at their arm) this ability ran.
 			Out += FString::Printf(TEXT(", ritual fires via GAS: %d"), Instance->GetRitualFiresRun());
 		}
 		if (bPriceable && Skill)

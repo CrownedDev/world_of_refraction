@@ -1,12 +1,4 @@
-// LoadoutV2ModelSpec.cpp
-// B-476 (D-206, D-209, D-210; UIScreens.md #2-3), first part: the v2 loadout screen's model. The Weapons tab lists the
-// entries by name (a pair as "A and B", B-513b), their two sockets as icons and the weapon in hand; only "Cells used n of 5" and
-// the Add weapon frame's "n/5 left" show the cells. The Add gear window's draft is refused in the game's words (a pair
-// of two types, a twin-only weapon alone, an evolution where the class can't put one, no free entry, over the cells)
-// and goes into the next free place; Compare sets built-ins gained beside lost.
-// B-476c: the first question (Weapon / Adapter / Evolution) greys a kind with no free place; the Adapter and Evolution
-// lists; an entry edited in its place (a new off hand, a twin-only main hand left alone refused), taken out (the first
-// entry stays, D-116; a Generic's second weapon moves up), Remove all gear; the details box, full and simple.
+// D-206, D-209, D-210, D-116
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -83,8 +75,8 @@ void FLoadoutV2ModelSpec::Define()
 		FCombatLoadout Loadout;
 		FLoadoutV2Draft Pair = LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Ashen Blade"), EWeaponType::Sword),
 													LoadoutV2TestWeapon(TEXT("Cinder Edge"), EWeaponType::Sword));
-		Pair.Socket1 = LoadoutV2TestEvolution(); // weapon 1 + evolution 2
-		Pair.Socket2 = LoadoutV2TestStone();	 // + 0 (D-287)
+		Pair.Socket1 = LoadoutV2TestEvolution();
+		Pair.Socket2 = LoadoutV2TestStone();  // D-287
 		FText Refusal;
 		TestTrue(TEXT("the pair goes in"), WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Generic, Pair, Refusal));
 		TestTrue(TEXT("the hammer goes in"),
@@ -305,7 +297,6 @@ void FLoadoutV2ModelSpec::Define()
 																		  Back.PrimaryWeapon.OffHandEntry.PersistentID == Edge.PersistentID);
 		}
 
-		// Crown's path: two weapons, an evolution picked in the second weapon's entry.
 		FCombatLoadout Two;
 		WoRLoadoutV2::ApplyDraft(Two, ECharacterClass::Generic, LoadoutV2WeaponDraft(Blade), Refusal);
 		WoRLoadoutV2::ApplyDraft(Two, ECharacterClass::Generic, LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Quarry Maul"), EWeaponType::Hammer)), Refusal);
@@ -471,7 +462,7 @@ void FLoadoutV2ModelSpec::Define()
 		const FWeaponInventoryEntry Sabre = LoadoutV2TestWeapon(TEXT("Sabre"), EWeaponType::Sword);
 		const FWeaponInventoryEntry Claymore = LoadoutV2TestWeapon(TEXT("Claymore"), EWeaponType::Greatsword, EWeaponHandling::SingleOnly);
 		const FWeaponInventoryEntry Hatchet = LoadoutV2TestWeapon(TEXT("Hatchet"), EWeaponType::Axe);
-		const FWeaponInventoryEntry Shield = LoadoutV2TestWeapon(TEXT("Shield"), EWeaponType::Shield, EWeaponHandling::DualOnly); // as the shield assets are
+		const FWeaponInventoryEntry Shield = LoadoutV2TestWeapon(TEXT("Shield"), EWeaponType::Shield, EWeaponHandling::DualOnly);
 		WoRLoadoutV2::ApplyDraft(Loadout, ECharacterClass::Generic, LoadoutV2WeaponDraft(Blade, Edge), Refusal);
 		const FLoadoutV2Entry Entry = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Generic).Entries[0];
 		const FLoadoutV2Draft Pair = WoRLoadoutV2::DraftFromEntry(Loadout, Entry);
@@ -500,7 +491,6 @@ void FLoadoutV2ModelSpec::Define()
 		FLoadoutV2Draft Alone = LoadoutV2WeaponDraft(Blade);
 		TestFalse(TEXT("no off hand: nothing to take off"), WoRLoadoutV2::SetMainHand(Alone, Claymore));
 
-		// A shield's line says it is an off-hand piece, with or without an off hand set (not "Twin only").
 		const FString ShieldWords = WeaponSetRules::GetPairRefusalText(WeaponSetRules::EPairRefusal::ShieldInMainHand).ToString();
 		FCombatLoadout Empty;
 		TestEqual(TEXT("a shield alone as the main hand"), WoRLoadoutV2::CheckDraft(Empty, ECharacterClass::Generic, LoadoutV2WeaponDraft(Shield), Cells).ToString(), ShieldWords);
@@ -530,7 +520,6 @@ void FLoadoutV2ModelSpec::Define()
 		TestTrue(TEXT("its own kind is open"), WeaponKind && WeaponKind->Refusal.IsEmpty());
 		TestTrue(TEXT("an adapter can take its place"), AdapterKind && AdapterKind->Refusal.IsEmpty());
 
-		// Cancel: the window checked a draft of the other kind and closed; nothing was written.
 		FLoadoutV2Draft Adapter;
 		Adapter.Kind = ELoadoutV2DraftKind::Adapter;
 		int32 Cells = 0;
@@ -538,7 +527,6 @@ void FLoadoutV2ModelSpec::Define()
 		TestFalse(TEXT("and not written"), WoRLoadoutV2::ReplaceEntry(Loadout, ECharacterClass::Generic, Maul, Adapter, Refusal));
 		TestEqual(TEXT("cancel: the entry is as it was"), WoRLoadoutV2::GetWeaponsPageString(WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Generic)), Before);
 
-		// Confirm: the adapter replaces the Maul.
 		Adapter.Adapter = LoadoutV2TestAdapter();
 		TestTrue(TEXT("the adapter fits"), WoRLoadoutV2::CheckEntryEdit(Loadout, ECharacterClass::Generic, Maul, Adapter, Cells).IsEmpty());
 		TestTrue(TEXT("confirmed: it goes in"), WoRLoadoutV2::ReplaceEntry(Loadout, ECharacterClass::Generic, Maul, Adapter, Refusal));
@@ -546,7 +534,7 @@ void FLoadoutV2ModelSpec::Define()
 		TestFalse(TEXT("the Maul is out"), Loadout.SecondaryWeapon.IsValid());
 		TestTrue(TEXT("the adapter is in"), After.Entries.ContainsByPredicate([](const FLoadoutV2Entry &Entry) { return Entry.Kind == ELoadoutV2EntryKind::Adapter; }));
 
-		// The first entry keeps a weapon (D-116): a Generic's only weapon can't become an adapter.
+		// D-116
 		FCombatLoadout Alone;
 		WoRLoadoutV2::ApplyDraft(Alone, ECharacterClass::Generic, LoadoutV2WeaponDraft(LoadoutV2TestWeapon(TEXT("Blade"), EWeaponType::Sword)), Refusal);
 		const FLoadoutV2Entry First = WoRLoadoutV2::BuildWeaponsPage(Alone, ECharacterClass::Generic).Entries[0];
@@ -613,7 +601,7 @@ void FLoadoutV2ModelSpec::Define()
 		constexpr int32 PIECE_TEST_DURABILITY = 5;
 		FWeaponInventoryEntry Maul = LoadoutV2TestWeapon(TEXT("Quarry Maul"), EWeaponType::Hammer);
 		Maul.Weapon->Power = 50;
-		Maul.Weapon->PresetAbilities = {NewObject<UAbilityData>(GetTransientPackage())}; // B-518: a built-in no view lists
+		Maul.Weapon->PresetAbilities = {NewObject<UAbilityData>(GetTransientPackage())};
 		Maul.AttachedItem.Kind = EAttachedItemKind::Crystal;
 		Maul.AttachedItem.Crystal = FCrystalAttachment(FCrystalId(ECrystalType::Garnet, EItemTier::F_Tier), PIECE_TEST_DURABILITY);
 		const auto Count = [](const TArray<FLoadoutV2DetailLine> &Lines, ELoadoutV2DetailKind Kind)
@@ -628,7 +616,7 @@ void FLoadoutV2ModelSpec::Define()
 		TestEqual(TEXT("its skill slots"), Count(Weapon, ELoadoutV2DetailKind::SkillSlots), 1);
 		TestTrue(TEXT("the weapon's simple view is no longer"), WoRLoadoutV2::BuildWeaponDetails(Maul, true).Num() <= Weapon.Num());
 
-		// B-640b (Q-640b): the grid tile's card says what is already in its sockets on one line; no tier lines, no skill slots.
+		// Q-640b
 		const TArray<FLoadoutV2DetailLine> Pick = WoRLoadoutV2::BuildWeaponPickDetails(Maul, false);
 		TestTrue(TEXT("the tile card: the piece first"), Pick.Num() > 0 && Pick[0].Kind == ELoadoutV2DetailKind::Piece && Pick[0].Label.ToString() == TEXT("Quarry Maul"));
 		TestTrue(TEXT("... with its power"), Pick.ContainsByPredicate([](const FLoadoutV2DetailLine &Line) { return Line.Value.ToString() == TEXT("50"); }));
@@ -647,7 +635,6 @@ void FLoadoutV2ModelSpec::Define()
 		Maul.AttachedItem.Kind = EAttachedItemKind::Crystal;
 		Maul.AttachedItem.Crystal = FCrystalAttachment(FCrystalId(ECrystalType::Garnet, EItemTier::F_Tier), PIECE_TEST_DURABILITY);
 
-		// The same weapon as a one-weapon entry reads the same in the Weapons tab's box.
 		FCombatLoadout Loadout;
 		FText Refusal;
 		FLoadoutV2Draft Draft = LoadoutV2WeaponDraft(Maul);
@@ -698,7 +685,6 @@ void FLoadoutV2ModelSpec::Define()
 		TestTrue(TEXT("an empty socket: no name on the row"), Page.Entries[1].SocketName.IsEmpty());
 		TestTrue(TEXT("and an empty icon"), Page.Entries[1].Sockets[0] == ELoadoutV2SocketIcon::Empty);
 
-		// B-485: what the row and the box show as icons.
 		TestTrue(TEXT("the row's weapon-type icon"), Page.Entries[0].TypeIcon.Kind == ELoadoutV2IconKind::WeaponType && Page.Entries[0].TypeIcon.WeaponType == EWeaponType::Sword);
 		TestTrue(TEXT("its two socket badges: the gem's element, then the empty socket"),
 				 Page.Entries[0].SocketBadges.Num() == 2 && Page.Entries[0].SocketBadges[0].Kind == ELoadoutV2IconKind::Element &&
@@ -708,7 +694,6 @@ void FLoadoutV2ModelSpec::Define()
 		TestTrue(TEXT("the box's piece line: the weapon-type icon and a tier for its badge"),
 				 PieceLine && PieceLine->Icon.Kind == ELoadoutV2IconKind::WeaponType && PieceLine->bHasTier);
 		TestTrue(TEXT("the box's socket line: the gem's badge"), SocketLine && SocketLine->Icon.Kind == ELoadoutV2IconKind::Element);
-		// B-487b: the piece comes first (it is the box's header) and says its type itself; no "Type" row.
 		TestTrue(TEXT("the piece line is first and carries its type"), Box.Num() > 0 && Box[0].Kind == ELoadoutV2DetailKind::Piece && !Box[0].TypeName.IsEmpty() && Box[0].TypeName.EqualTo(Box[0].Icon.Name));
 		TestFalse(TEXT("no Type row"), Box.ContainsByPredicate([](const FLoadoutV2DetailLine &Line) { return Line.Label.ToString() == TEXT("Type"); }));
 		TestTrue(TEXT("a filled socket line carries its tier"), SocketLine && SocketLine->bHasTier && SocketLine->Tier == EItemTier::F_Tier);
@@ -721,7 +706,6 @@ void FLoadoutV2ModelSpec::Define()
 		TestFalse(TEXT("an empty socket has no tier"), WoRLoadoutV2::GetAttachmentTier(FRuntimeAttachedItem(), NoTier));
 		TestTrue(TEXT("a stone's badge is the stone"), WoRLoadoutV2::MakeSocketIcon(LoadoutV2TestStone()).Kind == ELoadoutV2IconKind::Stone);
 
-		// An evolution whose item is gone: the row still names it, as the box does.
 		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem = FRuntimeAttachedItem();
 		Loadout.PrimaryWeapon.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Evolution;
 		const FLoadoutV2WeaponsPage Lost = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Generic);
@@ -812,4 +796,4 @@ void FLoadoutV2ModelSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,3 @@
-// EffectBundles.h
-// B-250 (DRY audit A10): flattening an item's referenced effect bundles (UEffectDefinition), once for gear and
-// evolutions. The starting effects are the unconditional ones, the conditional ones wait for their trigger
-// (FSkillEffect::IsConditionalEffect); null or unloaded definitions are skipped.
 
 #pragma once
 
@@ -11,7 +7,6 @@
 
 namespace EffectBundles
 {
-	/** Every effect of Defs that is (bConditional) or isn't conditional, in bundle order. */
 	inline TArray<FSkillEffect> Flatten(const TArray<TObjectPtr<UEffectDefinition>> &Defs, bool bConditional)
 	{
 		TArray<FSkillEffect> Result;
@@ -32,7 +27,7 @@ namespace EffectBundles
 		return Result;
 	}
 
-	/** The same set, each with its definition's ID, its bundle index and the item's SourceKey (D-053). */
+	// D-053
 	inline TArray<FGatheredEffect> GatherWithIds(const TArray<TObjectPtr<UEffectDefinition>> &Defs, bool bConditional, int32 SourceKey)
 	{
 		TArray<FGatheredEffect> Result;

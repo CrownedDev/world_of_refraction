@@ -1,6 +1,3 @@
-// AuthoritySpec.cpp
-// WoRAuthority::HasAuthority and the components that gate on it (B-027). Not covered: the client
-// refusal (a standalone test world is never a client).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -83,4 +80,4 @@ void FAuthoritySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

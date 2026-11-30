@@ -1,6 +1,4 @@
-// VoidRandomActionSpec.cpp
-// B-199 (Q-063b, Q-199): a Void break takes the holder's next turn away. The game plays it with
-// a random usable action, for a member you play as much as for the AI (Final Fantasy's Confuse).
+// Q-063b, Q-199
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -13,7 +11,6 @@
 
 namespace
 {
-	/** Enough frames for the ally AI's thinking delay (AIConstants::HARD_THINK_MAX) to pass. */
 	constexpr int32 VOID_TEST_MAX_FRAMES = 600;
 }
 
@@ -25,7 +22,6 @@ BEGIN_DEFINE_SPEC(FVoidRandomActionSpec, "WoR.Effects.VoidRandomAction",
 	AActor *Yours = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Starts a fight on your member's turn; false if the setup failed. */
 	bool StartOnYourTurn()
 	{
 		Yours = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData(), /*bAIControlled=*/true);
@@ -39,7 +35,6 @@ BEGIN_DEFINE_SPEC(FVoidRandomActionSpec, "WoR.Effects.VoidRandomAction",
 		return Orchestrator->GetCurrentActor() == Yours;
 	}
 
-	/** Ticks until the turn leaves Yours, up to VOID_TEST_MAX_FRAMES. */
 	bool TurnMovesOn()
 	{
 		for (int32 Frame = 0; Frame < VOID_TEST_MAX_FRAMES && Orchestrator->GetCurrentActor() == Yours; ++Frame)
@@ -119,4 +114,4 @@ void FVoidRandomActionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

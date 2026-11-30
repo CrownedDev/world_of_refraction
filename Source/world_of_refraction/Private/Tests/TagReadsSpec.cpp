@@ -1,6 +1,3 @@
-// TagReadsSpec.cpp
-// GAS stage 3 (B-042x): with `wor.Effects.UseGAS 1` the Stun / Silence / HealBlock / immunity / DOT
-// checks read the holder's tags (Status.*, Immunity.*), not the enum store; with 0 they read the store.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,7 +15,6 @@ namespace
 	constexpr int32 TAG_READ_STUN_ID = 4501;
 	constexpr int32 TAG_READ_TURNS = 2;
 
-	/** A check that reads one tag: its name, the tag, and the read under test. */
 	struct FTagReadCase
 	{
 		const TCHAR *Label;
@@ -69,7 +65,7 @@ void FTagReadsSpec::Define()
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Mirror"), Mirror) ||
 			!TestNotNull(TEXT("AbilitySystemComponent"), ASC))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 
@@ -88,7 +84,6 @@ void FTagReadsSpec::Define()
 		if (!EffectManager) return;
 		for (const FTagReadCase &Case : TagReadCases())
 		{
-			// A tag with no stored effect behind it: only a tag read sees it.
 			ASC->AddLooseGameplayTag(Case.Tag);
 			UWoREffectMirrorComponent::SetReadsFromGAS(false);
 			TestFalse(FString::Printf(TEXT("UseGAS 0: not %s from a tag alone"), Case.Label), Case.Read(*EffectManager, Hero));

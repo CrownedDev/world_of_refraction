@@ -1,4 +1,3 @@
-// SpiritLook.cpp
 
 #include "Character/Forms/SpiritLook.h"
 
@@ -28,7 +27,7 @@
 
 namespace
 {
-	// B-279b: the base bodies (Design/CharacterForms.md section 1). // TODO: V's lighter void material once B-143 lands.
+	// TODO: V's lighter void material once B-143 lands.
 	const TCHAR *const MANNY_MESH = TEXT("/Game/Data/Characters/Models/CharacterBase/SKM_Manny_Base.SKM_Manny_Base");
 	const TCHAR *const QUINN_MESH = TEXT("/Game/Data/Characters/Models/CharacterBase/SKM_Quinn.SKM_Quinn");
 
@@ -52,7 +51,7 @@ bool WoRSpiritLook::Dress(USkeletalMeshComponent &Mesh, const UCharacterFormData
 {
 	if (Form)
 	{
-		return Form->DressMesh(Mesh); // its own materials: the body colour is off while a spirit is worn
+		return Form->DressMesh(Mesh);
 	}
 	USkeletalMesh *BodyMesh = LoadObject<USkeletalMesh>(nullptr, GetBodyMeshPath(Body));
 	if (!BodyMesh)
@@ -104,7 +103,6 @@ void WoRSpiritLook::DressMemberBodies(UWorld *World, const FPartyMember &Member)
 	{
 		DressMember(*Pawn, Member, Forms);
 	}
-	// The placed hub recruit stands for its built character (UPartyInteractionComponent): same built name.
 	for (TActorIterator<ACharacter> It(World); It; ++It)
 	{
 		const UCharacterDataComponent *Data = It->FindComponentByClass<UCharacterDataComponent>();

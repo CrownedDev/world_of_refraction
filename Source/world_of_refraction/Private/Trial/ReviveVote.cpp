@@ -1,4 +1,3 @@
-// ReviveVote.cpp
 
 #include "Trial/ReviveVote.h"
 
@@ -116,7 +115,6 @@ const TCHAR *ReviveVote::ResultName(EReviveVoteResult Result)
 
 FText ReviveVote::MakeLine(ELine Line, const FText &OpponentName, const FText &Starter)
 {
-	// The keys stay those the lines had in WoRGameState.cpp / WoRPlayerState.cpp.
 	switch (Line)
 	{
 	case ELine::AlreadyWaits:

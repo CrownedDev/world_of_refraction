@@ -16,8 +16,8 @@
 #include "Infusion/InfusionChargeManager.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/Forms/CharacterFormSubsystem.h"
-#include "Combat/CombatConstants.h"   // WORLDSTAT_KILL_DIVISOR (§7 C3 earn faucet)
-#include "EngineUtils.h"              // TActorIterator for the wor.* world-stat debug commands
+#include "Combat/CombatConstants.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
@@ -57,7 +57,7 @@
 #include "Equipment/Crystals/CrystalManager.h"
 #include "TimerManager.h"
 #include "Combat/CombatControl.h"
-#include "Player/RunStateComponent.h" // B-232: the seat rotation
+#include "Player/RunStateComponent.h"
 #include "Party/PartySessionSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Combat/Mechanics/TurnStartEnergy.h"
@@ -65,7 +65,7 @@
 
 namespace CombatOwnedGearSync
 {
-	/** B-085 (Q-085): the active loadout led during the fight; its wear goes back to the owned gear. */
+	// Q-085
 	void WriteActiveLoadoutsToOwned(const TArray<AActor *> &Team)
 	{
 		for (AActor *Actor : Team)
@@ -98,7 +98,6 @@ void ACombatOrchestrator::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Cache subsystem references FIRST
 	UGameInstance *GI = GetGameInstance();
 	if (GI)
 	{
@@ -123,22 +122,18 @@ void ACombatOrchestrator::BeginPlay()
 	}
 	else
 	{
-		// D8: bound once for the orchestrator's lifetime (unbound in EndPlay) —
-		// NOT in BindTurnManagerEvents, which runs per StartCombat.
 		ActionExecutorRef->OnActionDeferredArmed.AddDynamic(this, &ACombatOrchestrator::HandleActionDeferredArmed);
 	}
 
-	AIDecisionManagerRef = WoRFight::Get<UAIDecisionManager>(GI); // B-067: GI may be null
+	AIDecisionManagerRef = WoRFight::Get<UAIDecisionManager>(GI);
 
 	if (!AIDecisionManagerRef)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[CombatOrchestrator] Failed to get AIDecisionManager subsystem!"));
 	}
 
-	// Auto-start combat if enabled (AFTER subsystems are cached)
 	if (bAutoStartCombat)
 	{
-		// Delay to allow all actors to finish BeginPlay
 		GetWorld()->GetTimerManager().SetTimerForNextTick([this]()
 														  { DebugStartCombatWithLevelActors(); });
 	}
@@ -146,7 +141,6 @@ void ACombatOrchestrator::BeginPlay()
 
 void ACombatOrchestrator::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	// Unregister from systems that hold a back-reference to us
 	if (AIDecisionManagerRef)
 	{
 		AIDecisionManagerRef->ClearCombatOrchestrator();
@@ -175,8 +169,6 @@ void ACombatOrchestrator::OnCombatStartedUI_Implementation(const TArray<AActor *
 {
 	UWorld *World = GetWorld();
 	APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
-	// B-229: only a controller with a local player can own widgets. A headless world's controller (a spec) and a
-	// remote client's controller on the server have none, and building the HUD for them crashed the test editor.
 	if (!PC || !PC->GetLocalPlayer())
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CombatOrchestrator] No local player controller - native combat HUD skipped"));
@@ -198,40 +190,30 @@ void ACombatOrchestrator::TeardownCombatHUD()
 	}
 }
 
-// ========================================
-// COMBAT CONTROL
-// ========================================
-
 void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const TArray<AActor *> &OpposingParty, EAIDifficulty Difficulty)
 {
-	// B-185: the first strike belongs to this start only, even one that returns early.
 	const EFirstStrike FightFirstStrike = FirstStrike;
 	FirstStrike = EFirstStrike::None;
 
-	// End any previous combat FIRST — ForceEndCombat clears the AI/menu
-	// registrations, so doing it after them (as before) left the AI unregistered.
 	if (CombatState != ECombatState::Idle)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CombatOrchestrator] StartCombat called while combat already active. Forcing end."));
 		ForceEndCombat();
 	}
 
-	// Store difficulty
 	CombatDifficulty = Difficulty;
 
-	// B-232 (Q-21-audit): the seat rotation starts over each fight.
+	// Q-21
 	if (URunStateComponent *Run = URunStateComponent::Find(this); Run && HasAuthority())
 	{
 		Run->ResetRotation();
 	}
 
-	// Register with AI manager
 	if (AIDecisionManagerRef)
 	{
 		AIDecisionManagerRef->SetCombatOrchestrator(this);
 	}
 
-	// Register with combat command menu
 	if (UGameInstance *GI = GetGameInstance())
 	{
 		if (UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(GI))
@@ -245,27 +227,20 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		UE_LOG(LogTemp, Error, TEXT("[CombatOrchestrator] Cannot start combat - TurnManager not available!"));
 	}
 
-	// Validate teams
 	if (LocalParty.Num() == 0 || OpposingParty.Num() == 0)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[CombatOrchestrator] Cannot start combat - empty team(s)!"));
 		return;
 	}
 
-	// B-010: seed this battle's random stream before anything rolls (turn 1 can act inside
-	// InitializeCombat). The seed is logged so the fight can be replayed.
 	if (UBattleRandomSubsystem *BattleRandom = UBattleRandomSubsystem::Get(this))
 	{
 		BattleRandom->BeginBattle();
 	}
 
-	// Store team references
 	LocalPartyCombatants = LocalParty;
 	OpposingPartyCombatants = OpposingParty;
 
-	// §7 C3 — reset the world-stat earn pool and bind death listeners on BOTH teams (the handler
-	// filters to enemy/OpposingParty deaths). Mirrors TurnManager's OnDied bind/unbind lifecycle; AddUnique
-	// so a re-init can't double-bind. Unbound in HandleCombatEnded before the team arrays empty.
 	PendingWorldStatPool = 0;
 	PendingLevelDropSources.Reset();
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
@@ -274,7 +249,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		{
 			if (UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr)
 			{
-				CharComp->ClearWaitingActionChanges(); // B-170d (D-064): per fight, whatever the switch
+				CharComp->ClearWaitingActionChanges();  // D-064
 				CharComp->OnDied.AddUniqueDynamic(this, &ACombatOrchestrator::OnCombatantDied);
 			}
 		}
@@ -283,7 +258,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 	CurrentTurnNumber = 0;
 	CurrentActor = nullptr;
 	bWaitingForAsyncAction = false;
-	bHoldingForBossOpening = false; // B-406
+	bHoldingForBossOpening = false;
 	bHoldingForBossCinematic = false;
 	bTurnContinuesAfterAction = false;
 	ActorsPastFirstTurn.Reset();
@@ -291,16 +266,13 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 
 	SetCombatState(ECombatState::Initializing);
 
-	// D2: clear per-match state (fires-once set) before any combat-start effect applies.
 	if (SkillEffectManagerRef)
 	{
 		SkillEffectManagerRef->ResetForNewCombat();
 	}
 
-	// Prepare loadouts for battle
 	PrepareAllLoadoutsForBattle();
 
-	// B-043b: each combatant's loadout skills as granted abilities (no play change; used at wor.Abilities.UseGAS 1).
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
 	{
 		for (AActor *Actor : *Team)
@@ -309,8 +281,6 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		}
 	}
 
-	// B-663: every effect this fight may play loads now, not on its first cast. Nothing to warm with no game
-	// viewport (headless specs, a dedicated server).
 	if (GetWorld() && GetWorld()->GetGameViewport())
 	{
 		TArray<USkillDataBase *> FightSkills;
@@ -324,20 +294,18 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		FightEffectsHandle = WoRFightEffects::Preload(WoRFightEffects::GatherPaths(FightSkills, UImpactVisualDefaults::Get()));
 	}
 
-	// Assign grid positions and place actors
 	if (UCombatGridSubsystem *Grid = WoRFight::Get<UCombatGridSubsystem>(this))
 	{
 		FVector ArenaCenter = GetActorLocation();
 
-		// D-042 as changed by D-134 (B-342): members start in their chosen ROW (three rows, no columns),
-		// enemies in their placeholder row.
+		// D-042, D-134
 		const UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
 		TArray<FGridStartPreference> LocalPreferences;
 		for (AActor *Member : LocalPartyCombatants)
 		{
 			FGridStartPreference &Preference = LocalPreferences.AddDefaulted_GetRef();
 			const UCharacterDataComponent *Comp = Member ? Member->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-			const int32 Slot = PartySession && Comp ? PartySession->GetMemberSlotOf(Comp) : INDEX_NONE; // B-360b: a copy's own cell
+			const int32 Slot = PartySession && Comp ? PartySession->GetMemberSlotOf(Comp) : INDEX_NONE;
 			ECombatRow Row;
 			int32 Column;
 			if (Slot != INDEX_NONE && PartySession->GetMemberFormation(Slot, Row, Column))
@@ -358,29 +326,22 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Grid positions assigned and actors placed"));
 	}
 
-	// Initialise weather leaders
 	if (UWeatherStateManager *WeatherManager = WoRFight::Get<UWeatherStateManager>(this))
 	{
 		WeatherManager->InitialiseLeaders(LocalPartyCombatants, OpposingPartyCombatants);
 	}
 
-	// Set arena center for ActionExecutor movement calculations
 	if (UActionExecutor *Executor = WoRFight::Get<UActionExecutor>(this))
 	{
 		Executor->SetArenaCenter(GetActorLocation());
 	}
 
-	// Bind to TurnManager events and start turns (if TurnManager available)
 	if (!TurnManagerRef)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CombatOrchestrator] TurnManager not available - grid positioned but turns won't advance"));
 		return;
 	}
 
-	// A combat left active on the GameInstance-scoped TurnManager (e.g. a previous
-	// orchestrator destroyed mid-fight) must end BEFORE we bind: InitializeCombat would
-	// otherwise EndCombat it with our handlers bound and InProgress set, tearing down
-	// this combat as a Draw. No-op when inactive.
 	TurnManagerRef->EndCombat();
 
 	BindTurnManagerEvents();
@@ -388,19 +349,16 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 	UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] Starting combat: LocalParty (%d) vs OpposingParty (%d)"),
 		   LocalParty.Num(), OpposingParty.Num());
 
-	// InProgress BEFORE InitializeCombat: the first turn is dispatched inside it, and
-	// OnActionCompleted bails unless InProgress — a turn-1 death or pass would hang.
 	SetCombatState(ECombatState::InProgress);
 
-	// Cameras before InitializeCombat: the first turn is dispatched inside it.
 	if (CameraDirector)
 	{
-		CameraDirector->OnBossCinematicFinished.AddUniqueDynamic(this, &ACombatOrchestrator::HandleBossCinematicFinished); // B-406
+		CameraDirector->OnBossCinematicFinished.AddUniqueDynamic(this, &ACombatOrchestrator::HandleBossCinematicFinished);
 		CameraDirector->OnCinematicHudHidden.AddUniqueDynamic(this, &ACombatOrchestrator::HandleCinematicHudHidden);
 		CameraDirector->BeginCombat(LocalParty, OpposingParty, ActionExecutorRef);
 	}
 
-	// B-170c (Q-170): the fight-start bank, set before turn 1 is dispatched inside InitializeCombat.
+	// Q-170
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
 	{
 		for (AActor *Actor : *Team)
@@ -412,13 +370,9 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		}
 	}
 
-	// Initialize TurnManager (this will trigger first OnTurnStarted)
 	const int32 OpeningTeam = FightFirstStrike == EFirstStrike::Party   ? TurnManagerTeams::LOCAL_TEAM_INDEX
 							: FightFirstStrike == EFirstStrike::Enemy ? TurnManagerTeams::OPPOSING_TEAM_INDEX
 																 : INDEX_NONE;
-	// B-406 (FeelGuide 9, on trial): a boss's opening cinematic plays first; turn 1 waits for it (nothing is
-	// submitted meanwhile: the async-action wait). No boss, no sequence or no viewer: turn 1 starts now.
-	// The hold is set before the play: a sequence that finishes inside Play() still finds it (review fix).
 	PendingOpeningTeam = OpeningTeam;
 	const bool bWasWaitingForAsyncAction = bWaitingForAsyncAction;
 	bHoldingForBossOpening = true;
@@ -440,8 +394,6 @@ void ACombatOrchestrator::BeginFirstTurn(int32 OpeningTeam)
 {
 	TurnManagerRef->InitializeCombat(LocalPartyCombatants, OpposingPartyCombatants, OpeningTeam);
 
-	// Turn 1 can resolve the whole combat inside InitializeCombat (state back to Idle,
-	// teams emptied) — don't build UI for a fight that's already over.
 	if (CombatState == ECombatState::InProgress)
 	{
 		OnCombatStartedUI(LocalPartyCombatants, OpposingPartyCombatants);
@@ -456,7 +408,7 @@ void ACombatOrchestrator::HandleBossCinematicFinished(EBossCinematicKind Kind)
 	bHoldingForBossCinematic = false;
 	if (CombatState != ECombatState::InProgress || (!bOpening && !bHeldRequest))
 	{
-		return; // a preview, or a cinematic that ended while an action was still running: nothing was held
+		return;
 	}
 	bWaitingForAsyncAction = false;
 	const bool bHeldRitualFire = !bOpening && TurnManagerRef && TurnManagerRef->GetCurrentTurnType() == ETurnType::Execution;
@@ -468,7 +420,7 @@ void ACombatOrchestrator::HandleBossCinematicFinished(EBossCinematicKind Kind)
 	}
 	else if (bHeldRitualFire)
 	{
-		FireScheduledExecution(); // B-406b: the Execution turn held under the cinematic
+		FireScheduledExecution();
 	}
 	else if (CurrentActor)
 	{
@@ -486,15 +438,13 @@ void ACombatOrchestrator::HandleCinematicHudHidden(bool bHudHidden)
 
 void ACombatOrchestrator::ForceEndCombat(ECombatState ForcedState)
 {
-	StopIdleTurnClock(); // B-453e
+	StopIdleTurnClock();
 	IdleTakenActor.Reset();
 	if (CombatState == ECombatState::Idle)
 		return;
 
 	UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] Force ending combat with state %d"), (int32)ForcedState);
 
-	// Forced end: drop the combat HUD now. The results screen (BattleGameMode) is
-	// its own widget; win paths leave the HUD up and EndPlay removes it.
 	TeardownCombatHUD();
 
 	FinishCombat(ForcedState, /*bTurnManagerEnded=*/false);
@@ -502,27 +452,20 @@ void ACombatOrchestrator::ForceEndCombat(ECombatState ForcedState)
 
 void ACombatOrchestrator::FinishCombat(ECombatState Result, bool bTurnManagerEnded)
 {
-	// B-246 (DRY audit A7, Q-246): every way a fight ends runs these steps. Unbind first so
-	// TurnManager::EndCombat below can't re-enter HandleCombatEnded.
+	// Q-246
 	UnbindTurnManagerEvents();
 
-	// Clear all status effects from combat. A forced end (flee, abort) keeps them until
-	// ReleaseCombatResources, after the result is built, so the banked HP / EP isn't moved by a
-	// max-HP buff falling off (as before B-246).
 	if (SkillEffectManagerRef && bTurnManagerEnded)
 	{
 		SkillEffectManagerRef->ClearAllEffects();
 	}
 
-	// A finished fight, won or lost (ER-35): destroy the crystals that broke, BEFORE repair so they
-	// aren't candidates, then the between-fight repair. A flee or draw keeps its wear (Q-115b); an
-	// aborted fight (Idle) is not a battle. B-611: a practice fight keeps nothing, whatever ended it.
+	// ER-35, Q-115b
 	const bool bPractice = UTrialRunSubsystem::IsPracticeFight(this);
 	if (!bPractice && (Result == ECombatState::Victory || Result == ECombatState::Defeat))
 	{
 		ApplyBetweenCombatCrystalDestruction();
-		// B-096 (Q-096): the run-end payout reads the passives the party wore in this fight. Before the repair, which
-		// lifts a kept broken evolution off 0 durability: one that broke in this fight gives nothing.
+		// Q-096
 		UTrialRunSubsystem *TrialRun = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 		if (TrialRun && HasAuthority())
 		{
@@ -531,13 +474,11 @@ void ACombatOrchestrator::FinishCombat(ECombatState Result, bool bTurnManagerEnd
 		ApplyBetweenCombatRepair();
 	}
 
-	// B-611: its gear goes home as it came.
 	if (!bPractice)
 	{
 		CombatOwnedGearSync::WriteActiveLoadoutsToOwned(LocalPartyCombatants);
 	}
 
-	// B-279: a won fight fills the character-form meters from what the party wore.
 	if (!bPractice && Result == ECombatState::Victory)
 	{
 		if (UCharacterFormSubsystem *Forms = GetGameInstance() ? GetGameInstance()->GetSubsystem<UCharacterFormSubsystem>() : nullptr)
@@ -556,16 +497,11 @@ void ACombatOrchestrator::FinishCombat(ECombatState Result, bool bTurnManagerEnd
 	FCombatResult CombatResult = BuildCombatResult();
 	OnCombatResultReady.Broadcast(CombatResult);
 
-	// §7 C3 — the draft-ready hook WIN-ONLY (the deferred 5-pick-3 UI binds it). No reward on a
-	// loss/draw. Nothing consumes it yet; the pool persists until the next StartCombat reset.
 	if (Result == ECombatState::Victory && PendingWorldStatPool > 0)
 	{
 		OnWorldStatDraftReady.Broadcast(PendingWorldStatPool);
 	}
-	// B-223 / B-223b (D-102; Q-223 changed by Crown 2026-11-03): after a win each party member rolls its own level
-	// drops from every defeated enemy, and every mini-boss or boss gives each member its levels. They wait in the run
-	// as that character's to place on its own pillars (wor.UI.LevelDrop). A fallen member rolls too (Q-223b). Only the
-	// host's party rolls here; a guest's characters get theirs with B-235's personal rewards (co-op, not built).
+	// D-102, Q-223, Q-223b
 	int32 LevelDrops = 0;
 	UTrialRunSubsystem *LevelDropRun = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	if (Result == ECombatState::Victory && LevelDropRun && LevelDropRun->IsRunActive())
@@ -573,9 +509,8 @@ void ACombatOrchestrator::FinishCombat(ECombatState Result, bool bTurnManagerEnd
 		for (const AActor *Member : LocalPartyCombatants)
 		{
 			const UCharacterDataComponent *MemberData = Member ? Member->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-			// B-360c (Q-360c): by the member's own key, so a later copy of a character banks and places its own levels.
+			// Q-360c
 			const FName MemberKey = UPoolSubsystem::GetCharacterKey(MemberData);
-			// Only rostered members: a guest or summon has no level-drop screen row to spend them from.
 			if (MemberKey.IsNone() || !MemberData->FindCarriedPartyMember())
 			{
 				continue;
@@ -596,7 +531,7 @@ void ACombatOrchestrator::FinishCombat(ECombatState Result, bool bTurnManagerEnd
 		OnLevelDropsReady.Broadcast(LevelDrops);
 	}
 
-	// B-170d (D-064): no waiting action change outlives its fight, whatever the switch.
+	// D-064
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
 	{
 		for (AActor *Actor : *Team)
@@ -608,16 +543,14 @@ void ACombatOrchestrator::FinishCombat(ECombatState Result, bool bTurnManagerEnd
 		}
 	}
 
-	// BEFORE the team arrays empty — it walks them for per-actor unbinds.
 	ReleaseCombatResources();
 
-	// Reset for next combat
 	LocalPartyCombatants.Empty();
 	OpposingPartyCombatants.Empty();
 	CurrentActor = nullptr;
 	CurrentTurnNumber = 0;
 	bWaitingForAsyncAction = false;
-	DeferredPayloads.Empty(); // W-B: no armed ritual leaks across combats
+	DeferredPayloads.Empty();
 
 	SetCombatState(ECombatState::Idle);
 }
@@ -626,20 +559,18 @@ void ACombatOrchestrator::ReleaseCombatResources()
 {
 	if (FightEffectsHandle.IsValid())
 	{
-		FightEffectsHandle->ReleaseHandle(); // B-663
+		FightEffectsHandle->ReleaseHandle();
 		FightEffectsHandle.Reset();
 	}
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(AutoAdvanceTimerHandle);
-		World->GetTimerManager().ClearTimer(KillShotHoldTimer); // B-405: a forced end during the hold
+		World->GetTimerManager().ClearTimer(KillShotHoldTimer);
 	}
 	LastEnemyDown.Reset();
 
 	UnbindTurnManagerEvents();
 
-	// B-071: the per-fight Player flag (a take-over or a switch) ends with the fight; placed
-	// pawns are reused by the next fight, so it must not carry.
 	for (AActor *Member : LocalPartyCombatants)
 	{
 		CombatControl::SetPlayerDriven(Member, false);
@@ -652,8 +583,6 @@ void ACombatOrchestrator::ReleaseCombatResources()
 
 	UGameInstance *GI = GetGameInstance();
 
-	// B-043b: the skill abilities go before the executor's reset: a running one is cancelled (its action's
-	// result is dropped with the fight), then cleared.
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
 	{
 		for (AActor *Actor : *Team)
@@ -665,8 +594,6 @@ void ACombatOrchestrator::ReleaseCombatResources()
 		}
 	}
 
-	// B-030: nothing from this fight survives into the next. The executor goes first: it drops the
-	// in-flight action's defense windows unresolved, then the defense system forgets them.
 	if (ActionExecutorRef)
 	{
 		ActionExecutorRef->ResetForCombat();
@@ -696,7 +623,6 @@ void ACombatOrchestrator::ReleaseCombatResources()
 	{
 		for (AActor *Actor : *Team)
 		{
-			// Defensive IsValid: an actor may have been destroyed mid-combat.
 			if (!IsValid(Actor))
 			{
 				continue;
@@ -705,7 +631,6 @@ void ACombatOrchestrator::ReleaseCombatResources()
 			{
 				BuildupManager->ResetStatusBar(Actor);
 			}
-			// Death listeners bound in StartCombat.
 			if (UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
 			{
 				CharComp->OnDied.RemoveDynamic(this, &ACombatOrchestrator::OnCombatantDied);
@@ -718,7 +643,6 @@ void ACombatOrchestrator::ReleaseCombatResources()
 		BuildupManager->ResetForCombat();
 	}
 
-	// Loadout battle-ready flags (transfer model: no item debit here).
 	ConsumeAllUsedItems();
 
 	if (UCombatGridSubsystem *Grid = WoRFight::Get<UCombatGridSubsystem>(GI))
@@ -738,23 +662,18 @@ void ACombatOrchestrator::ReleaseCombatResources()
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Combat resources released"));
 }
 
-// ========================================
-// ACTION SUBMISSION
-// ========================================
-
 void ACombatOrchestrator::SubmitActionAsync(const FAction &Action)
 {
-	StopIdleTurnClock(); // B-453e: a choice was made
+	StopIdleTurnClock();
 	FString InvalidReason;
 	if (StartActionAsync(Action, InvalidReason) || InvalidReason.IsEmpty())
 	{
 		return;
 	}
 
-	// Never strand the turn: the auto-advance timer is already cleared and the
-	// caller (AI timer / menu click) has no return value to recover with.
+	// Never strand the turn: the auto-advance timer is already cleared and the caller (AI timer / menu click) has no return value to recover with.
 	AActor *Actor = CurrentActor;
-	if (IsActorAIControlled(Actor) || IsAIFinishingIdleTurn(Actor)) // B-453e: the AI's pick for an idled turn passes too
+	if (IsActorAIControlled(Actor) || IsAIFinishingIdleTurn(Actor))
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[CombatOrchestrator] %s AI action invalid (%s) - passing turn"),
 			   *Actor->GetName(), *InvalidReason);
@@ -811,7 +730,6 @@ bool ACombatOrchestrator::StartActionAsync(const FAction &Action, FString &OutIn
 		return false;
 	}
 
-	// Every refusal comes before the payment, so a refused action spends and records nothing.
 	if (Action.ActionType == EActionType::Flee)
 	{
 		const FText FleeRefused = GetFleeRefusedReason(CurrentActor);
@@ -829,7 +747,7 @@ bool ACombatOrchestrator::StartActionAsync(const FAction &Action, FString &OutIn
 
 	if (Action.ActionType == EActionType::Flee)
 	{
-		bWaitingForAsyncAction = true; // nothing else may start while the fight ends
+		bWaitingForAsyncAction = true;
 		BeginFlee();
 		return true;
 	}
@@ -839,7 +757,6 @@ bool ACombatOrchestrator::StartActionAsync(const FAction &Action, FString &OutIn
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] %s executing %s asynchronously..."),
 		   *CurrentActor->GetName(), *Action.GetActionName());
 
-	// B-043b: through the skill's ability at wor.Abilities.UseGAS 1 (the same executor call), else directly.
 	const FOnActionComplete OnComplete = FOnActionComplete::CreateUObject(this, &ACombatOrchestrator::HandleAsyncActionCompleted);
 	if (!WoRSkillAbilities::TryExecuteThroughAbility(CurrentActor, Action, OnComplete))
 	{
@@ -867,10 +784,10 @@ FText ACombatOrchestrator::GetFleeRefusedReason(AActor *Actor) const
 
 namespace
 {
-	/** A free row step moves exactly one row (D-096). */
+	// D-096
 	constexpr int32 ORCHESTRATOR_ROW_STEP = 1;
 
-	/** The row one step forward or back (D-096). B-342 (D-134): no columns, so the slot it lands in is any free one. */
+	// D-096, D-134
 	FCombatGridPosition OrchestratorStepTarget(const FCombatGridPosition &From, bool bForward)
 	{
 		FCombatGridPosition Target = From;
@@ -903,8 +820,7 @@ FText ACombatOrchestrator::GetRowMoveRefusedReason(AActor *Actor, bool bForward)
 	{
 		return Edge;
 	}
-	// B-342 (D-134): three rows, no columns. A row holds the whole side, so an ally there never blocks the
-	// step; only a full row would (it can't be, at MAX_TEAM_SIZE). Replaces Q-180's empty-cell rule.
+	// D-134, Q-180
 	FCombatGridPosition FreeSlot;
 	const UCombatGridSubsystem *Grid = WoRFight::Get<UCombatGridSubsystem>(this);
 	if (!Grid->FindFreeSlotInRow(Position.TeamIndex, OrchestratorStepTarget(Position, bForward).Row, FreeSlot))
@@ -951,7 +867,7 @@ FText ACombatOrchestrator::GetRowMoveTurnRefusal(AActor *Actor, FCombatGridPosit
 	{
 		return NSLOCTEXT("CombatOrchestrator", "RowUsed", "Already moved this turn.");
 	}
-	// B-645 (D-282): Position is a Utility action costing POSITION_COST, once a turn.
+	// D-282
 	if (const UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
 	{
 		FText Refusal = ActionPipsText::GetPositionRefusedReason(CharComp->GetTurnActionUse());
@@ -991,7 +907,6 @@ bool ACombatOrchestrator::TryMoveToRow(AActor *Actor, ECombatRow Row, FText &Out
 	{
 		return false;
 	}
-	// The row has room (GetMoveToRowRefusedReason); MoveActorToRow takes a free slot there (B-342).
 	if (!WoRFight::Get<UCombatGridSubsystem>(this)->MoveActorToRow(Actor, Row, GetActorLocation()))
 	{
 		OutRefusedReason = NSLOCTEXT("CombatOrchestrator", "RowBlocked", "Can't move there.");
@@ -1000,13 +915,12 @@ bool ACombatOrchestrator::TryMoveToRow(AActor *Actor, ECombatRow Row, FText &Out
 	bRowMoveUsedThisTurn = true;
 	if (UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
 	{
-		CharComp->SpendActions(ActionPipsConstants::POSITION_COST); // B-645 (D-282): checked by GetMoveToRowRefusedReason
+		CharComp->SpendActions(ActionPipsConstants::POSITION_COST);  // D-282
 		CharComp->NotePositionUsed();
 		TurnSpends.Add(FString::Printf(TEXT("Position -%d"), ActionPipsConstants::POSITION_COST));
 	}
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] %s moved to the %s row"), *Actor->GetName(),
 		   *CombatRowHelpers::GetRowName(Row));
-	// B-645: only the bank or the limits end the turn after a move; a stunned or Void-broken mover keeps its one action.
 	const auto MoveLeftNothing = [](const AActor *Mover)
 	{
 		const UCharacterDataComponent *Data = Mover ? Mover->FindComponentByClass<UCharacterDataComponent>() : nullptr;
@@ -1014,8 +928,6 @@ bool ACombatOrchestrator::TryMoveToRow(AActor *Actor, ECombatRow Row, FText &Out
 	};
 	if (MoveLeftNothing(Actor))
 	{
-		// B-645: the move spent the last action (or the last category), so the turn ends as after any action. Next tick, as
-		// the idle clock's end (B-453e), so the caller's menu redraw runs first.
 		GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, MoveLeftNothing, Mover = TWeakObjectPtr<AActor>(Actor)]()
 		{
 			if (Mover.IsValid() && CurrentActor == Mover.Get() && !bWaitingForAsyncAction && MoveLeftNothing(Mover.Get()))
@@ -1029,11 +941,9 @@ bool ACombatOrchestrator::TryMoveToRow(AActor *Actor, ECombatRow Row, FText &Out
 
 void ACombatOrchestrator::BeginFlee()
 {
-	// D-046 (B-151): the party shares one wallet, so the flee loss is taken once per wallet,
-	// not once per member.
+	// D-046
 	int32 TotalGoldLost = 0;
 	TSet<UCurrencyComponent *> ChargedWallets;
-	// B-611: leaving a practice fight (End practice) costs nothing.
 	const bool bPractice = UTrialRunSubsystem::IsPracticeFight(this);
 	for (AActor *Member : bPractice ? TArray<AActor *>() : LocalPartyCombatants)
 	{
@@ -1058,8 +968,6 @@ void ACombatOrchestrator::BeginFlee()
 	Result.bSuccess = true;
 	OnActionExecuted.Broadcast(CurrentActor, Result);
 
-	// Party vitals are kept: ForceEndCombat broadcasts the result while the teams are still listed,
-	// so ABattleGameMode banks HP/EP before the return to the trial.
 	GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
 		ForceEndCombat(ECombatState::Fled);
@@ -1082,7 +990,7 @@ FActionValidationResult ACombatOrchestrator::ValidateAction(const FAction &Actio
 	FActionValidationResult Result = ActionExecutorRef->ValidateAction(CurrentActor, Action);
 	if (Result.bIsValid)
 	{
-		const FText CostRefusal = GetActionCostRefusedReason(Actor, Action); // B-170c: empty outside an action-pips fight
+		const FText CostRefusal = GetActionCostRefusedReason(Actor, Action);
 		if (!CostRefusal.IsEmpty())
 		{
 			return FActionValidationResult(false, CostRefusal.ToString(), Result.EnergyCost);
@@ -1099,13 +1007,11 @@ void ACombatOrchestrator::HandleAsyncActionCompleted(const FActionResult &Result
 		   Result.bSuccess ? TEXT("SUCCESS") : TEXT("FAILED"),
 		   Result.TotalDamageDealt,
 		   Result.TotalHealingDone);
-	// Broadcast result for UI
 	if (CurrentActor)
 	{
 		OnActionExecuted.Broadcast(CurrentActor, Result);
 	}
 
-	// End turn
 	OnActionCompleted();
 }
 
@@ -1123,18 +1029,15 @@ void ACombatOrchestrator::OnActionCompleted()
 		return;
 	}
 
-	// B-405: the fight is won and its kill shot is holding; the hold's end finishes it.
 	if (IsHoldingKillShot())
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] OnActionCompleted ignored - the kill shot is holding"));
 		return;
 	}
 
-	// Clear auto-advance timer if it was running
 	GetWorld()->GetTimerManager().ClearTimer(AutoAdvanceTimerHandle);
 
-	// B-170c (Q-170c): an action-pips turn goes on while actions are left; only 0, End Turn and Defend end it.
-	// The turn-start and turn-end steps run once per turn: asking again skips both.
+	// Q-170c
 	const bool bActionKeepsTurn = bTurnContinuesAfterAction;
 	bTurnContinuesAfterAction = false;
 	if (bActionKeepsTurn && CanContinueTurn(CurrentActor))
@@ -1143,7 +1046,6 @@ void ACombatOrchestrator::OnActionCompleted()
 		if (MidTurnWinState != ECombatState::InProgress)
 		{
 			UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] Win condition met mid-turn: %d"), (int32)MidTurnWinState);
-			// B-405: a mid-turn win holds on its kill shot too.
 			if (MidTurnWinState == ECombatState::Victory && StartKillShotHold())
 			{
 				return;
@@ -1156,22 +1058,15 @@ void ACombatOrchestrator::OnActionCompleted()
 		return;
 	}
 
-	// Q-170f2 (Crown, 2026-11-12): actions above Max are used this turn or lost now; the rest stays banked. Q-170f3:
-	// that includes a bank left above a lowered Max (Max Actions Down). Before the turn-end effects, so a Max Actions
-	// Buff whose duration ticks out here doesn't take an action banked under it. An Execution turn (a ritual's fire)
-	// is not the holder's own turn and keeps the bank.
 	ExpireBonusActionsAtTurnEnd(CurrentActor);
 
-	// Process end-of-turn effects
 	ProcessEndOfTurnEffects(CurrentActor);
 
-	// Check win condition
 	ECombatState WinState = CheckWinCondition();
 	if (WinState != ECombatState::InProgress)
 	{
 		UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] Win condition met: %d"), (int32)WinState);
 
-		// B-405 (R14): a win holds on its kill shot before the fight ends and its rewards show (FeelGuide 6).
 		if (WinState == ECombatState::Victory && StartKillShotHold())
 		{
 			return;
@@ -1180,7 +1075,6 @@ void ACombatOrchestrator::OnActionCompleted()
 		return;
 	}
 
-	// Advance to next turn
 	TurnManagerRef->AdvanceToNextTurn();
 }
 
@@ -1197,8 +1091,6 @@ bool ACombatOrchestrator::StartKillShotHold()
 	{
 		return false;
 	}
-	// The fight is won: nothing else may start during the hold (actions, flee, control switches, menu picks all refuse
-	// on this flag, as during BeginFlee). FinishCombat clears it.
 	bWaitingForAsyncAction = true;
 	World->GetTimerManager().SetTimer(KillShotHoldTimer, this, &ACombatOrchestrator::FinishKillShotHold, HoldSeconds, false);
 	return true;
@@ -1209,7 +1101,7 @@ void ACombatOrchestrator::FinishKillShotHold()
 	KillShotHoldTimer.Invalidate();
 	if (CombatState != ECombatState::InProgress)
 	{
-		return; // ended another way during the hold (a forced end)
+		return;
 	}
 	FinishCombat(ECombatState::Victory, /*bTurnManagerEnded=*/false);
 }
@@ -1220,27 +1112,17 @@ bool ACombatOrchestrator::IsHoldingKillShot() const
 	return World && World->GetTimerManager().IsTimerActive(KillShotHoldTimer);
 }
 
-// ========================================
-// TURN MANAGER EVENT HANDLERS
-// ========================================
-
 void ACombatOrchestrator::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 {
 	CurrentActor = Actor;
 	CurrentTurnNumber = TurnNumber;
-	bTurnContinuesAfterAction = false; // B-170c: a new turn, Execution turns included
+	bTurnContinuesAfterAction = false;
 	TurnSpends.Reset();
 
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Turn %d started: %s"),
 		   TurnNumber, *Actor->GetName());
 
-	// W-B: an Execution turn carries a scheduled ritual fire instead of an action request.
-	// Q-044d (B-225): it is still one of the caster's turns, so the turn-start step runs first
-	// (spans end, payouts and the Broken Darkness overflow land). A caster that step killed ends
-	// the turn as a dead actor's turn does (the fight-over check runs) and its ritual is dropped
-	// with its payload. Every way out of the turn goes through OnActionCompleted, so the turn-end
-	// step counts it too. Every other turn kind (Normal / Bonus) runs the ordinary flow. The
-	// countdown that decides WHEN this fires lives in TurnManager (delay burns on Normal turns).
+	// Q-044d
 	if (TurnManagerRef && TurnManagerRef->GetCurrentTurnType() == ETurnType::Execution)
 	{
 		ProcessStartOfTurnEffects(CurrentActor);
@@ -1253,11 +1135,6 @@ void ACombatOrchestrator::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 			OnActionCompleted();
 			return;
 		}
-		// B-624c: fire next tick. Right after the caster's own action this turn starts in the frame its last montage
-		// ended, and the anim instance's return to stance stomps a montage started in that frame (the executor plays
-		// chain legs next tick for the same reason): the strike was cut at once and the turn moved on.
-		// Held like the boss-cinematic hold: no action can be submitted in the gap; a stale tick (the turn ended
-		// meanwhile) does nothing.
 		UWorld *World = GetWorld();
 		if (!World)
 		{
@@ -1273,7 +1150,7 @@ void ACombatOrchestrator::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 			{
 				return;
 			}
-			bWaitingForAsyncAction = false; // StartActionAsync owns it from here
+			bWaitingForAsyncAction = false;
 			FireScheduledExecution();
 		}));
 		return;
@@ -1284,24 +1161,19 @@ void ACombatOrchestrator::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 
 void ACombatOrchestrator::ProceedWithTurnStart()
 {
-	// B-453e: a new turn is the player's again, whoever idled the last one (before any early return: a skipped or
-	// scheduled turn must not inherit it).
 	IdleTakenActor.Reset();
 	StopIdleTurnClock();
-	// ET-19: each turn brings back the one free weapon / ring switch.
+	// ET-19
 	if (ULoadoutComponent *Loadout = CurrentActor ? CurrentActor->FindComponentByClass<ULoadoutComponent>() : nullptr)
 	{
 		Loadout->ResetTurnSwitch();
 	}
-	bRowMoveUsedThisTurn = false; // D-096: and the one free row move
+	bRowMoveUsedThisTurn = false;  // D-096
 
-	// Process start-of-turn status effects
 	ProcessStartOfTurnEffects(CurrentActor);
 
-	// Process Broken Darkness overflow (aura damage to nearby, self-damage, energy drain)
 	ProcessBrokenDarknessOverflow(CurrentActor);
 
-	// Check if actor died from start-of-turn effects (or a ritual that just fired)
 	if (!IsActorAlive(CurrentActor))
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] %s died at turn start, skipping action"),
@@ -1310,7 +1182,7 @@ void ACombatOrchestrator::ProceedWithTurnStart()
 		return;
 	}
 
-	// B-170c (D-088, ActionPips.md §1): no actions, no turn. The turn-end step still runs, then the rotation moves on.
+	// D-088
 	if (!BeginTurnActions(CurrentActor))
 	{
 		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] %s has no actions: turn skipped"), *CurrentActor->GetName());
@@ -1319,26 +1191,19 @@ void ACombatOrchestrator::ProceedWithTurnStart()
 		return;
 	}
 
-	// Broadcast for UI/listeners
 	OnActorTurnStarted.Broadcast(CurrentActor, CurrentTurnNumber);
 
-	// Stunned actors are asked too (D-001: Attack/Defend still allowed). ValidateAction
-	// enforces the rule; an invalid pick re-asks a player and passes an AI's turn.
+	// D-001
 	RequestActionFromActor(CurrentActor);
 }
-
-// ========================================
-// ACTION PIPS (B-170c, ActionPips.md §3.3)
-// ========================================
 
 bool ACombatOrchestrator::BeginTurnActions(AActor *Actor)
 {
 	UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	if (!CharComp)
 	{
-		return true; // nothing to bank: the turn plays as built
+		return true;
 	}
-	// (1) The turn's regain. A first turn plays the fight-start bank (Q-170c2).
 	if (ActorsPastFirstTurn.Contains(Actor))
 	{
 		CharComp->RegainActions();
@@ -1347,12 +1212,10 @@ bool ACombatOrchestrator::BeginTurnActions(AActor *Actor)
 	{
 		ActorsPastFirstTurn.Add(Actor);
 	}
-	CharComp->ResetSkillsUsedThisTurn(); // Q-170j: the per-turn skill limit counts this turn only
-	// (1b) B-645 (D-282): the Action Stone in hand and Second Wind.
+	CharComp->ResetSkillsUsedThisTurn();  // Q-170j
+	// D-282
 	CharComp->ApplyTurnStartActionGains();
-	// (2) B-170d: waiting gains and losses (Lose Action next turn, Wind's break, a delayed Emerald gain) land here.
 	CharComp->ApplyWaitingActionChanges();
-	// (3) Only then the check.
 	return CharComp->CurrentActions > 0;
 }
 
@@ -1363,8 +1226,7 @@ FText ACombatOrchestrator::GetActionCostRefusedReason(AActor *Actor, const FActi
 	{
 		return FText::GetEmpty();
 	}
-	// B-170e: the same text the command menu greys a button with (ActionPipsText). B-645 (D-282): the category limits
-	// and Flee's full bank first.
+	// D-282
 	return ActionPipsText::GetActionRefusedReason(Action.GetActionCategory(), Action.ActionType == EActionType::Flee, Action.GetActionCost(),
 												  CharComp->CurrentActions, CharComp->GetMaxActions(), CharComp->GetTurnActionUse());
 }
@@ -1379,20 +1241,19 @@ bool ACombatOrchestrator::PayActionCost(const FAction &Action, FString &OutRefus
 		return false;
 	}
 	UCharacterDataComponent *CharComp = CurrentActor ? CurrentActor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-	// B-645 (D-282): Flee spends the whole bank (it is only allowed at a full one).
+	// D-282
 	const int32 Cost = Action.ActionType == EActionType::Flee && CharComp ? CharComp->CurrentActions : Action.GetActionCost();
 	if (Cost > 0 && CharComp && !CharComp->SpendActions(Cost))
 	{
-		OutRefusedReason = TEXT("the actions could not be spent"); // the check above passed, so only a client copy lands here
+		OutRefusedReason = TEXT("the actions could not be spent");
 		return false;
 	}
 	if (CharComp)
 	{
-		CharComp->NoteActionUsed(Action.GetActionCategory()); // B-645: Skill, Utility or Defend; Free counts nothing
+		CharComp->NoteActionUsed(Action.GetActionCategory());
 	}
 	TurnSpends.Add(FString::Printf(TEXT("%s -%d"), *Action.GetActionName(), Cost));
-	// Flee ends the fight; a ritual's fire is its own Execution turn. B-645 (D-282): Defend no longer ends the turn,
-	// which ends at 0 actions (CanContinueTurn).
+	// D-282
 	const bool bEndsTurn = Action.ActionType == EActionType::Flee || Action.bIsDeferredFire;
 	bTurnContinuesAfterAction = !bEndsTurn;
 	return true;
@@ -1408,8 +1269,6 @@ bool ACombatOrchestrator::CanContinueTurn(AActor *Actor) const
 	{
 		return false;
 	}
-	// B-170f (ActionPips.md §3.6): the AI is asked again like a player and spends or banks itself
-	// (UAIDecisionManager::DecideSpendOrBank). A Void break's random turn stays one action (Q-170c2, Q-170f2).
 	const bool bVoidBroken = SkillEffectManagerRef && SkillEffectManagerRef->HasEffectOfType(Actor, ESkillEffectType::RandomSkill);
 	if (bVoidBroken)
 	{
@@ -1417,14 +1276,14 @@ bool ACombatOrchestrator::CanContinueTurn(AActor *Actor) const
 	}
 	if (SkillEffectManagerRef && SkillEffectManagerRef->IsStunned(Actor))
 	{
-		return false; // a stun leaves one action (Attack or Defend, D-001), not a bank of them (Q-170c2)
+		return false;  // D-001
 	}
 	const UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
 	if (CharComp && CharComp->CurrentActions > 0 && !ActionPipsRules::CanActMore(CharComp->CurrentActions, CharComp->GetTurnActionUse()))
 	{
 		UE_LOG(LogWoRCombat, Verbose, TEXT("[CombatOrchestrator] %s used every category this turn: the turn ends, %d action(s) stay banked"),
 			   *Actor->GetName(), CharComp->CurrentActions);
-		return false; // B-645 (D-282): Skills 2, Utility 2, Defend once a turn
+		return false;  // D-282
 	}
 	return CharComp && CharComp->CurrentActions > 0;
 }
@@ -1438,7 +1297,7 @@ void ACombatOrchestrator::ExpireBonusActionsAtTurnEnd(AActor *Actor)
 	if (UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr)
 	{
 		CharComp->ExpireActionsAboveMax();
-		CharComp->ResetSkillsUsedThisTurn(); // Q-170j: the HUD's "Skills n/3" shows only during the holder's turn
+		CharComp->ResetSkillsUsedThisTurn();  // Q-170j
 	}
 }
 
@@ -1469,17 +1328,12 @@ void ACombatOrchestrator::HandleActionDeferredArmed(AActor *Caster, const FActio
 		return;
 	}
 
-	// Stash the frozen intent under a fresh payload handle; TurnManager carries the
-	// handle on the scheduled Execution turn and hands it back at fire time.
 	const int32 PayloadId = NextPayloadId++;
 	FDeferredActivation Entry;
 	Entry.Action = Action;
 	Entry.Caster = Caster;
 	DeferredPayloads.Add(PayloadId, Entry);
 
-	// Freeze the caster's spell speed NOW — TurnManager stays decoupled (no CharacterData
-	// lookup) and uses it as the fire-time SortKey among directly-adjacent ready Execution
-	// turns (faster fires first). The orchestrator already reads CharacterData this way.
 	float FrozenSpellSpeed = 0.0f;
 	if (UCharacterDataComponent *CharComp = Caster ? Caster->FindComponentByClass<UCharacterDataComponent>() : nullptr)
 	{
@@ -1497,8 +1351,6 @@ void ACombatOrchestrator::HandleActionDeferredArmed(AActor *Caster, const FActio
 
 void ACombatOrchestrator::FireScheduledExecution()
 {
-	// B-406b: held like an action request under a boss phase cinematic (no fire, no defence timing until the HUD is
-	// back); HandleBossCinematicFinished calls this again. The payload stays armed meanwhile.
 	if (CameraDirector && CameraDirector->IsBossCinematicPlaying())
 	{
 		bHoldingForBossCinematic = true;
@@ -1518,19 +1370,16 @@ void ACombatOrchestrator::FireScheduledExecution()
 	FDeferredActivation *Entry = DeferredPayloads.Find(PayloadId);
 	if (!Entry)
 	{
-		// Malformed slot (payload missing) — skip without requesting an action.
 		UE_LOG(LogTemp, Error, TEXT("[CombatOrchestrator] Execution turn payload %d not found — skipping"), PayloadId);
 		OnActionCompleted();
 		return;
 	}
 
 	FAction FireAction = Entry->Action;
-	FireAction.bIsDeferredFire = true; // cost paid at arm — gates cost/validation
+	FireAction.bIsDeferredFire = true;
 	AActor *Caster = Entry->Caster;
-	DeferredPayloads.Remove(PayloadId); // consume
+	DeferredPayloads.Remove(PayloadId);
 
-	// Defensive: TurnManager already prunes dead grantees before emitting an Execution
-	// turn, so this normally can't trip. Skip the fire if it somehow does.
 	if (!IsActorAlive(Caster))
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Execution turn caster %s dead/invalid — skipping fire"),
@@ -1539,21 +1388,12 @@ void ACombatOrchestrator::FireScheduledExecution()
 		return;
 	}
 
-	// Option 2: the Execution turn is a normal turn that skips "ask the character what to
-	// do" and runs the pre-decided ritual through the SAME async start a normal action uses
-	// (B-031: the old sync router dropped a montage-less ritual ability or spell, because sync
-	// ExecuteAction refuses those types). CurrentActor is already the caster (HandleTurnStarted
-	// set it before this branch). Validation lets bIsDeferredFire past the stun/silence/
-	// dead-target gates and zeroes cost (paid at arm); completion binds
-	// HandleAsyncActionCompleted → return → finalize → single AdvanceToNextTurn.
-	// bWaitingForAsyncAction is owned by StartActionAsync — do NOT pre-set it here.
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Execution turn: firing %s (caster %s, payload %d)"),
 		   *FireAction.GetActionName(), *Caster->GetName(), PayloadId);
 
 	FString InvalidReason;
 	if (!StartActionAsync(FireAction, InvalidReason))
 	{
-		// No one to re-ask on an Execution turn — don't strand it.
 		UE_LOG(LogTemp, Warning, TEXT("[CombatOrchestrator] Execution fire refused (%s) — advancing"),
 			   InvalidReason.IsEmpty() ? TEXT("guard") : *InvalidReason);
 		OnActionCompleted();
@@ -1562,27 +1402,20 @@ void ACombatOrchestrator::FireScheduledExecution()
 
 void ACombatOrchestrator::HandleCombatEnded(int32 FinalTurnCount)
 {
-	// TurnManager ended combat (could be from no valid combatants)
 	UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] TurnManager ended combat at turn %d"), FinalTurnCount);
 
 	if (CombatState == ECombatState::InProgress)
 	{
-		// Determine winner if we haven't already
 		ECombatState WinState = CheckWinCondition();
 		if (WinState == ECombatState::InProgress)
 		{
-			WinState = ECombatState::Draw; // No one alive = draw
+			WinState = ECombatState::Draw;
 		}
 
-		// Q-246: the same end steps as a win through OnActionCompleted (destruction and repair on a
-		// finished fight); the TurnManager has already ended.
+		// Q-246
 		FinishCombat(WinState, /*bTurnManagerEnded=*/true);
 	}
 }
-
-// ========================================
-// WORLD STATS (§7 C3 — earn pool)
-// ========================================
 
 void ACombatOrchestrator::OnCombatantDied(AActor *Victim)
 {
@@ -1591,33 +1424,30 @@ void ACombatOrchestrator::OnCombatantDied(AActor *Victim)
 		return;
 	}
 	// OBSOLETE (B-346): no takeover when your fighters fall; AI seats play on (Q-21-audit, PA-12).
-	// Only ENEMY (OpposingParty) deaths feed the pool — a player-side (LocalParty) death grants nothing.
 	if (!OpposingPartyCombatants.Contains(Victim))
 	{
 		return;
 	}
-	LastEnemyDown = Victim; // B-405: the last one down gets the kill shot
+	LastEnemyDown = Victim;
 	const UCharacterDataComponent *VictimComp = Victim->FindComponentByClass<UCharacterDataComponent>();
 	const UCharacterData *VictimData = VictimComp ? VictimComp->CharacterData : nullptr;
 	if (!VictimData)
 	{
 		return;
 	}
-	// Caliber = the dead enemy's total stat budget; map to WSP via the tuning divisor (>= 1 per kill).
 	const int32 Caliber = VictimData->GetTotalPool();
 	const int32 WSP = FMath::Max(1, Caliber / CombatConstants::WORLDSTAT_KILL_DIVISOR);
 	PendingWorldStatPool += WSP;
 
-	// B-223 (D-102): the enemy's own rank (B-224b) and Combat Tier (B-325) set its level drop.
+	// D-102
 	EEncounterRank Rank = EncounterRank;
 	if (const EEncounterRank *OwnRank = EnemyRanks.Find(Victim))
 	{
 		Rank = *OwnRank;
 	}
-	// B-187b (Q-187b): a revived mini-boss's team drops as its stepped-up tier (set at spawn, review: not read from
-	// the game-instance run, D-064).
+	// Q-187b, D-064
 	const int32 *TierSteps = EnemyTierSteps.Find(Victim);
-	PendingLevelDropSources.Emplace(TrialGate::StepTier(WoRCombatTier::GetCombatTier(Victim), TierSteps ? *TierSteps : 0), Rank); // B-325: its Combat Tier at death (usually the one its HP used at spawn; a loadout change mid-fight can move it)
+	PendingLevelDropSources.Emplace(TrialGate::StepTier(WoRCombatTier::GetCombatTier(Victim), TierSteps ? *TierSteps : 0), Rank);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Enemy %s down (caliber %d) -> +%d WSP (pool now %d)"),
 		   *Victim->GetName(), Caliber, WSP, PendingWorldStatPool);
@@ -1642,7 +1472,7 @@ void ACombatOrchestrator::TakeOverIfNoPlayerMemberLeft()
 		}
 		if (!IsActorAIControlled(Member))
 		{
-			return; // a member you play is still standing
+			return;
 		}
 		LivingAIMembers.Add(Member);
 	}
@@ -1707,7 +1537,6 @@ bool ACombatOrchestrator::SwitchMemberControl(AActor *Actor)
 	}
 	else if (!bToPlayer)
 	{
-		// The AI takes this turn: the player's open menu must not submit a second action.
 		const UGameInstance *GI = GetGameInstance();
 		if (UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(GI))
 		{
@@ -1724,10 +1553,6 @@ bool ACombatOrchestrator::SwitchMemberControl(AActor *Actor)
 	RequestActionFromActor(Actor);
 	return true;
 }
-
-// ========================================
-// INTERNAL METHODS
-// ========================================
 
 void ACombatOrchestrator::SetCombatState(ECombatState NewState)
 {
@@ -1768,16 +1593,14 @@ void ACombatOrchestrator::ProcessStartOfTurnEffects(AActor *Actor)
 		return;
 	}
 
-	// Delegate to SkillEffectManager - processes buffs, regen, etc.
 	SkillEffectManagerRef->ProcessStartOfTurnEffects(Actor);
 
-	// Process status bar decay (buildup lives in its own subsystem post-split).
 	if (UStatusBuildupManager *BuildupManager = WoRFight::Get<UStatusBuildupManager>(this))
 	{
 		BuildupManager->ProcessStatusBarDecay(Actor);
 	}
 
-	// D-089 (B-173): Energy refills at the start of each of the holder's turns, after the turn-start payouts.
+	// D-089
 	TurnStartEnergy::Apply(Actor);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Processed start-of-turn effects for %s"),
@@ -1786,7 +1609,7 @@ void ACombatOrchestrator::ProcessStartOfTurnEffects(AActor *Actor)
 
 void ACombatOrchestrator::ProcessEndOfTurnEffects(AActor *Actor)
 {
-	// B-232 (Q-21-audit): a turn the side's rotation took moves the rotation to the side's next player.
+	// Q-21
 	if (URunStateComponent *Run = URunStateComponent::Find(this); Run && HasAuthority())
 	{
 		Run->NoteTurnTaken(Actor);
@@ -1798,7 +1621,6 @@ void ACombatOrchestrator::ProcessEndOfTurnEffects(AActor *Actor)
 		return;
 	}
 
-	// Delegate to SkillEffectManager - processes DOTs, ticks durations, expires effects
 	SkillEffectManagerRef->ProcessEndOfTurnEffects(Actor);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Processed end-of-turn effects for %s"),
@@ -1807,7 +1629,7 @@ void ACombatOrchestrator::ProcessEndOfTurnEffects(AActor *Actor)
 
 namespace CombatIdleTurn
 {
-	/** B-453e (Q-453e): how long a player's action waits for a choice before the AI takes the rest of the turn. */
+	// Q-453e
 	constexpr float IDLE_TURN_SECONDS = 30.0f;
 }
 
@@ -1822,8 +1644,7 @@ void ACombatOrchestrator::StartIdleTurnClock(AActor *Actor)
 	const UGameInstance *GI = GetGameInstance();
 	const USaveSubsystem *Save = GI ? GI->GetSubsystem<USaveSubsystem>() : nullptr;
 	UWorld *World = GetWorld();
-	// TODO: B-453e co-op: a guest's menu input never reaches the host, so its seat would be taken while it plays; until
-	// the guest sends its activity, the clock runs only in a game with no guests.
+	// TODO: B-453e co-op: a guest's menu input never reaches the host, so its seat would be taken while it plays; until the guest sends its activity, the clock runs only in a game with no guests.
 	if (!Actor || !World || !Save || !Save->IsAIFinishesIdleTurnOn() || bAutoAdvanceTurns || World->GetNetMode() != NM_Standalone)
 	{
 		return;
@@ -1845,7 +1666,7 @@ void ACombatOrchestrator::NoteTurnActivity()
 {
 	if (AActor *Actor = IdleClockActor.Get())
 	{
-		StartIdleTurnClock(Actor); // the player is still choosing: the clock starts again
+		StartIdleTurnClock(Actor);
 	}
 }
 
@@ -1866,7 +1687,7 @@ void ACombatOrchestrator::HandleIdleTurnTimeout()
 	{
 		if (Menu->IsOpen())
 		{
-			Menu->Close(); // the open menu must not submit a second action
+			Menu->Close();
 		}
 	}
 	IdleTakenActor = Actor;
@@ -1884,7 +1705,6 @@ void ACombatOrchestrator::RequestActionFromActor(AActor *Actor)
 		return;
 	}
 
-	// B-406: a boss phase cinematic holds the next action (no menu, no AI, no defence timing) until the HUD is back.
 	if (CameraDirector && CameraDirector->IsBossCinematicPlaying())
 	{
 		bHoldingForBossCinematic = true;
@@ -1893,11 +1713,10 @@ void ACombatOrchestrator::RequestActionFromActor(AActor *Actor)
 		return;
 	}
 
-	// B-611: the training dummy never acts. Its turn passes next tick (not inside the turn start that asked).
 	const UCharacterDataComponent *ActorData = Actor->FindComponentByClass<UCharacterDataComponent>();
 	if (ActorData && ActorData->bTrainingDummy)
 	{
-		bWaitingForAsyncAction = true; // nothing else may start before the pass
+		bWaitingForAsyncAction = true;
 		GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Dummy = TWeakObjectPtr<AActor>(Actor)]()
 		{
 			if (CombatState == ECombatState::InProgress && CurrentActor == Dummy.Get())
@@ -1910,9 +1729,8 @@ void ACombatOrchestrator::RequestActionFromActor(AActor *Actor)
 		return;
 	}
 
-	// === AI-CONTROLLED ACTOR, or a Void break playing the turn for you (B-199) ===
 	const bool bVoidBroken = SkillEffectManagerRef && SkillEffectManagerRef->HasEffectOfType(Actor, ESkillEffectType::RandomSkill);
-	if (IsActorAIControlled(Actor) || bVoidBroken || IsAIFinishingIdleTurn(Actor)) // B-453e: an idled turn's rest
+	if (IsActorAIControlled(Actor) || bVoidBroken || IsAIFinishingIdleTurn(Actor))
 	{
 		if (!AIDecisionManagerRef)
 		{
@@ -1929,14 +1747,11 @@ void ACombatOrchestrator::RequestActionFromActor(AActor *Actor)
 		return;
 	}
 
-	// === PLAYER-CONTROLLED ACTOR ===
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Broadcasting OnActionRequested for player actor: %s"),
 		   *Actor->GetName());
 	OnActionRequested.Broadcast(Actor);
-	StartIdleTurnClock(Actor); // B-453e (D-190): with the setting on, the AI takes over after a long idle
+	StartIdleTurnClock(Actor);  // D-190
 
-	// Auto-advance is a debug fallback for when no UI is wired.
-	// Once the menu is bound to OnActionRequested, this should be off.
 	if (bAutoAdvanceTurns)
 	{
 		GetWorld()->GetTimerManager().SetTimer(
@@ -1961,11 +1776,11 @@ ECombatState ACombatOrchestrator::CheckWinCondition()
 	}
 	else if (OpposingPartyAlive == 0)
 	{
-		return ECombatState::Victory; // LocalParty wins
+		return ECombatState::Victory;
 	}
 	else if (LocalPartyAlive == 0)
 	{
-		return ECombatState::Defeat; // OpposingParty wins
+		return ECombatState::Defeat;
 	}
 
 	return ECombatState::InProgress;
@@ -2023,7 +1838,6 @@ FCombatResult ACombatOrchestrator::BuildCombatResult()
 	Result.LocalPartySurvivors = CountLivingMembers(LocalPartyCombatants);
 	Result.OpposingPartySurvivors = CountLivingMembers(OpposingPartyCombatants);
 
-	// Find last standing actor (for victory screen)
 	if (Result.LocalPartySurvivors > 0)
 	{
 		for (AActor *Actor : LocalPartyCombatants)
@@ -2066,22 +1880,13 @@ void ACombatOrchestrator::PrepareAllLoadoutsForBattle()
 			{
 				UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Prepared loadout for %s"), *Actor->GetName());
 
-				// Apply STARTING effects (non-conditional gear effects, once per combat).
-				// GetActiveEffects covers all contributing gear — weapon/ring per class
-				// plus the innate (primary-slot) evolution; ATTACHED evolutions
-				// deliberately contribute no effects.
 				if (SkillEffectManagerRef)
 				{
-					// Arm gear conditional effects — read by the OnDefenseResolved handler (C3b)
-						// to fire on matching impact outcomes; inert until then. Armed first so
-						// an actor with only conditional gear (no starting effects) still arms.
 						SkillEffectManagerRef->ArmConditionalEffects(Actor, Loadout->GetActiveConditionalEffectsGathered(Actor));
 
 						TArray<FGatheredEffect> StartingEffects = Loadout->GetActiveEffectsGathered(Actor);
 					if (StartingEffects.Num() > 0)
 					{
-						// Def-identity packing: each gathered effect carries its def id + bundle index,
-							// so EffectIDs window per-definition (same def from any gear merges).
 						SkillEffectManagerRef->ApplyEquipmentEffects(Actor, StartingEffects);
 						UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Applied %d starting effects to %s"),
 							   StartingEffects.Num(), *Actor->GetName());
@@ -2106,10 +1911,6 @@ void ACombatOrchestrator::PrepareAllLoadoutsForBattle()
 	}
 }
 
-// ========================================
-// Enemy AI
-// ========================================
-
 bool ACombatOrchestrator::IsActorAIControlled(AActor *Actor) const
 {
 	if (!Actor)
@@ -2117,9 +1918,6 @@ bool ACombatOrchestrator::IsActorAIControlled(AActor *Actor) const
 		return false;
 	}
 
-	// Runtime control, not asset identity. A Player-origin character can be bot-driven
-	// (ghost / AI companion) and an Enemy-origin one player-driven (PvP). Possession or a
-	// Player-controlled party member's per-fight flag answers it (B-071, CombatControl.h).
 	const APawn *Pawn = Cast<APawn>(Actor);
 	return Pawn && !CombatControl::IsPlayerDriven(Pawn);
 }
@@ -2148,16 +1946,11 @@ TArray<AActor *> ACombatOrchestrator::GetLivingAllies(AActor *ForActor) const
 		Allies = OpposingPartyCombatants;
 	}
 
-	// Remove self and dead allies
 	Allies.RemoveAll([this, ForActor](AActor *Actor)
 					 { return Actor == ForActor || !IsActorAlive(Actor); });
 
 	return Allies;
 }
-
-// ========================================
-// BROKEN DARKNESS HELPERS
-// ========================================
 
 UBrokenDarknessManager *ACombatOrchestrator::GetBrokenDarknessManager(AActor *Actor) const
 {
@@ -2179,7 +1972,6 @@ TArray<AActor *> ACombatOrchestrator::GetCombatantsInRange(AActor *Origin, float
 
 	FVector OriginLocation = Origin->GetActorLocation();
 
-	// Check all combatants from both teams
 	for (AActor *Combatant : LocalPartyCombatants)
 	{
 		if (Combatant && Combatant != Origin && IsActorAlive(Combatant))
@@ -2215,42 +2007,21 @@ void ACombatOrchestrator::ProcessBrokenDarknessOverflow(AActor *Actor)
 		return;
 	}
 
-	// Get aura range based on MaxEnergy stat
 	float AuraRange = BDManager->CalculateAuraRange();
 
-	// Find all combatants in range
 	TArray<AActor *> ActorsInRange = GetCombatantsInRange(Actor, AuraRange);
 
-	// Pre-compute the source-side scalars the overload tick needs. StatusMultiplier
-	// folds in BOTH the base-stat layer (innate+equip+stone, shared getter) AND the
-	// transient StatusMultiplierBuff/Debuff layer — so a transient buff burns BD faster /
-	// a debuff slower, matching base-stat. The self-status pass skips BOTH (bSkipBaseStatAmp)
-	// to avoid double-counting, since both are baked here.
 	float StatusMultiplierBonus = 1.0f;
 	float EfficiencyMult = 1.0f;
 
 	UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
 	if (CharComp && CharComp->CharacterData)
 	{
-		// Crystal-aware StatusMultiplier — the single composed getter (T3 consolidation): crystal-aware
-		// Spirit stat capped ×1.5, gear (BonusStatusMultiplier + StatusStone) multiplicative beyond,
-		// additive transient StatusMultiplierBuff/Debuff. The SAME value AddStatusBuildup and crystal-wear
-		// read — lockstep by construction (GetSourceStatusMultiplierFactor was retired). Scales the BD
-		// drain AND self-status.
 		StatusMultiplierBonus = CharComp->GetEffectiveStatusMultiplier();
 
-		// EfficiencyMultiplier — unified getter (innate crystal-aware Mind + equipment
-		// BonusEfficiency + attached EfficiencyStone, one clamp). Byte-neutral vs the
-		// canonical getter for characters with no BonusEfficiency and no stone; equipment
-		// and the stone now reach the BD drain through it. Fraction-of-cost in
-		// [1 - EFFICIENCY_MAX, 1.0]; lower = better efficiency = smaller leak.
 		EfficiencyMult = CharComp->GetEffectiveEfficiencyMultiplier();
 	}
 
-	// Process the overflow tick: aura HP damage (SpellDamage-scaled), self HP
-	// damage (same), and the coupled energy leak (released = BaseEnergyRelease
-	// × StatusMultiplier × Efficiency → drains absorption + becomes self-status
-	// in alignment element).
 	BDManager->ProcessOverloadTick(ActorsInRange, StatusMultiplierBonus, EfficiencyMult);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] BD Overflow processed for %s - Range: %.1f, Targets: %d"),
@@ -2285,16 +2056,8 @@ int32 UTurnManager::GetActorTeam(AActor *Actor) const
 		}
 	}
 
-	return -1; // Not found
+	return -1;
 }
-
-// ============================================================
-// CRYSTAL DURABILITY — between-combat auto-repair
-// ============================================================
-
-// ============================================================
-// CRYSTAL DURABILITY — between-combat destruction (Phase B)
-// ============================================================
 
 void ACombatOrchestrator::ApplyBetweenCombatCrystalDestruction()
 {
@@ -2347,9 +2110,6 @@ void ACombatOrchestrator::ConsumeAllUsedItems()
 
 		if (Loadout)
 		{
-			// Transfer model: no end-of-combat consume step — the crystal
-			// inventory was debited at equip time and item-slot Quantity is the
-			// persistent source of truth. Only reset the battle-ready flag.
 			Loadout->ResetBattleState();
 			UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Reset loadout battle state for %s"), *Actor->GetName());
 		}

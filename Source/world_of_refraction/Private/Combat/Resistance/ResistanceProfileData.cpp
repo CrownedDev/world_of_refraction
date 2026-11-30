@@ -1,4 +1,3 @@
-// ResistanceProfileData.cpp
 
 #include "Combat/Resistance/ResistanceProfileData.h"
 #include "Combat/Resistance/ResistanceColumns.h"
@@ -8,10 +7,8 @@
 
 namespace
 {
-	// B-278: cooked by the Asset Manager's ResistanceProfileData rule (DefaultGame.ini, AlwaysCook).
 	const TCHAR *RESISTANCE_PROFILE_ASSET_PATH = TEXT("/Game/Data/Combat/DA_ResistanceProfile_Class.DA_ResistanceProfile_Class");
 
-	/** Every ESpellElement a Caster row exists for in the C++ table. */
 	const ESpellElement PROFILE_CASTER_ELEMENTS[] = {
 		ESpellElement::Fire, ESpellElement::Water, ESpellElement::Earth, ESpellElement::Wind, ESpellElement::Light,
 		ESpellElement::Darkness, ESpellElement::Lightning, ESpellElement::Void, ESpellElement::Reality};
@@ -57,7 +54,6 @@ void UResistanceProfileData::ResetToCodeTable()
 
 void UResistanceProfileData::FillFromCodeTable()
 {
-	// Qualified: the member ResolveRow would read these rows before they are filled.
 	using ClassInnateResistanceTable::GetElementRow;
 	BrokenDarkness = FResistanceProfileRow::FromTableRow(ClassInnateResistanceTable::ResolveRow(ECharacterClass::Caster, ESpellElement::None, true));
 	GenericClass = FResistanceProfileRow::FromTableRow(ClassInnateResistanceTable::ResolveRow(ECharacterClass::Generic, ESpellElement::None, false));
@@ -89,8 +85,6 @@ ClassInnateResistanceTable::FResistanceRow UResistanceProfileData::ResolveRow(EC
 
 const UResistanceProfileData *UResistanceProfileData::GetActive()
 {
-	// Missing is remembered until the next world starts (so an asset created in the editor counts
-	// from the next PIE), and a project without the asset doesn't search the disk on every hit.
 	static TWeakObjectPtr<const UResistanceProfileData> Cached;
 	static bool bMissing = false;
 	static bool bResetBound = false;
@@ -114,8 +108,6 @@ const UResistanceProfileData *UResistanceProfileData::GetActive()
 		UE_LOG(LogWoRCombat, Log, TEXT("[ResistanceProfile] No asset at %s; using the C++ class table"), RESISTANCE_PROFILE_ASSET_PATH);
 		return nullptr;
 	}
-	// Outside the editor keep it loaded, so a garbage collection never forces a load mid-fight.
-	// In the editor it stays weak so the asset can still be renamed or deleted.
 	if (!GIsEditor)
 	{
 		const_cast<UResistanceProfileData *>(Loaded)->AddToRoot();

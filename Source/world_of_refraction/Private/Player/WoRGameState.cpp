@@ -1,4 +1,3 @@
-// WoRGameState.cpp
 
 #include "Player/WoRGameState.h"
 #include "Player/TurnStateComponent.h"
@@ -41,7 +40,7 @@ void AWoRGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLif
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AWoRGameState, HostOrder);
-	DOREPLIFETIME(AWoRGameState, ReviveVoteState); // B-187e
+	DOREPLIFETIME(AWoRGameState, ReviveVoteState);
 }
 
 void AWoRGameState::AddPlayerState(APlayerState *PlayerState)
@@ -58,7 +57,6 @@ void AWoRGameState::RemovePlayerState(APlayerState *PlayerState)
 
 namespace
 {
-	/** A player that belongs in the join order: a logged-in human (an AI's or a not-yet-logged-in player's id is empty). */
 	bool IsOrderedPlayer(const APlayerState *Player)
 	{
 		return Player && !Player->IsABot() && Player->GetUniqueId().IsValid();
@@ -73,14 +71,10 @@ namespace
 
 void AWoRGameState::UpdateHostOrder(APlayerState *PlayerState, bool bJoined)
 {
-	// Server only: clients take the order the host sends.
 	if (!HasAuthority() || !IsOrderedPlayer(PlayerState))
 	{
 		return;
 	}
-	// B-234d: a joining player gets its place once; it stays on its PlayerState (CopyProperties carries it across a
-	// seamless travel). The order is rebuilt from the places, so a new level's GameState, which re-adds the travelled
-	// players in any order (and briefly holds a player's old and new PlayerState), still lists them as they joined.
 	AWoRPlayerState *WoRPlayer = Cast<AWoRPlayerState>(PlayerState);
 	if (bJoined && WoRPlayer && WoRPlayer->GetJoinSequence() == WoRHostSuccession::NO_JOIN_SEQUENCE)
 	{
@@ -104,9 +98,9 @@ void AWoRGameState::UpdateHostOrder(APlayerState *PlayerState, bool bJoined)
 		Players.Emplace(PlayerState->GetUniqueId().ToString(), JoinPlaceOf(PlayerState));
 	}
 	HostOrder = WoRHostSuccession::OrderByJoinSequence(MoveTemp(Players));
-	if (GetNetMode() != NM_Standalone) // desktop review: a solo world (the default map mid hand-over) keeps the known order
+	if (GetNetMode() != NM_Standalone)
 	{
-		OnRep_HostOrder(); // the host keeps its own copy too
+		OnRep_HostOrder();
 	}
 }
 
@@ -129,7 +123,7 @@ FString AWoRGameState::GetDebugString() const
 	for (const APlayerState *Player : PlayerArray)
 	{
 		Out += FString::Printf(TEXT("\n  %s (%s), join place %d"), Player ? *Player->GetPlayerName() : TEXT("null"), *GetNameSafe(Player),
-							   JoinPlaceOf(Player)); // B-234d
+							   JoinPlaceOf(Player));
 	}
 	Out += FString::Printf(TEXT("\nJoin order (B-234b): %s"), *FString::Join(HostOrder, TEXT(", ")));
 	if (TurnState)
@@ -138,16 +132,15 @@ FString AWoRGameState::GetDebugString() const
 	}
 	if (RunState)
 	{
-		Out += FString::Printf(TEXT("\nRun state: %s"), *RunState->GetDebugString()); // B-232
+		Out += FString::Printf(TEXT("\nRun state: %s"), *RunState->GetDebugString());
 	}
 	return Out;
 }
 
-// ==================== B-187e: the revive vote (Q-187e changed by Crown, 2026-11-08) ====================
+// Q-187e
 
 namespace
 {
-	/** Tick period while a vote is open, or a passed vote waits for a fight to end. */
 	constexpr float REVIVE_VOTE_TICK_SECONDS = 1.0f;
 
 	bool IsSameVote(const FReviveVote &A, const FReviveVote &B)
@@ -164,8 +157,7 @@ bool AWoRGameState::IsPlayerInBattle(const APlayerState *Player) const
 	{
 		return false;
 	}
-	// TODO: ControlsActor asks whether the player may command a fighter, not whether it is in the fight: under the
-	// seat rotation (B-232) an unclaimed member can count. Right while players share one fight; revisit with per-player fights.
+	// TODO: ControlsActor asks whether the player may command a fighter, not whether it is in the fight: under the seat rotation (B-232) an unclaimed member can count.
 	for (const int32 Team : {TurnManagerTeams::LOCAL_TEAM_INDEX, TurnManagerTeams::OPPOSING_TEAM_INDEX})
 	{
 		for (const AActor *Fighter : Turns->GetTeamMembers(Team))
@@ -193,8 +185,7 @@ EReviveVoteResult AWoRGameState::StartReviveVote(AWoRPlayerState *Starter)
 	}
 	if (bReviveWaitsForFight || !WoRRestSpot::CanReviveHere(GetWorld()))
 	{
-		// Review: the client's menu has closed, so it hears why (a passed revive is waiting, or nothing to revive).
-		// B-589 (Q-450 = B): every vote line names the opponent, never its rank (D-187).
+		// Q-450, D-187
 		Starter->Client_ShowFeatureMessage(bReviveWaitsForFight
 			? ReviveVote::MakeLine(ReviveVote::ELine::AlreadyWaits, WoRRestSpot::GetReviveOpponentName(GetWorld()))
 			: NSLOCTEXT("WoRGameState", "ReviveVoteNothing", "There is no one to revive here."));
@@ -218,14 +209,13 @@ EReviveVoteResult AWoRGameState::StartReviveVote(AWoRPlayerState *Starter)
 		   ReviveVote::ResultName(Result));
 	if (Result == EReviveVoteResult::Failed)
 	{
-		// Refused before it opened (the starter is in battle, or a vote is running): only the starter hears it.
 		Starter->Client_ShowFeatureMessage(NSLOCTEXT("WoRGameState", "ReviveVoteRefused", "A revive vote can't start right now."));
 		return Result;
 	}
 	if (Result == EReviveVoteResult::Pending)
 	{
 		GetWorldTimerManager().SetTimer(ReviveVoteTimer, this, &AWoRGameState::TickReviveVote, REVIVE_VOTE_TICK_SECONDS, true);
-		// Placeholder until the real screen (D-024): every other voter is told how to answer.
+		// D-024
 		const FText Ask = ReviveVote::MakeLine(ReviveVote::ELine::Ask, WoRRestSpot::GetReviveOpponentName(GetWorld()),
 											   FText::FromString(Starter->GetPlayerName()));
 		for (APlayerState *Player : PlayerArray)
@@ -237,17 +227,16 @@ EReviveVoteResult AWoRGameState::StartReviveVote(AWoRPlayerState *Starter)
 			}
 		}
 	}
-	OnReviveVoteChanged.Broadcast(); // the host's own menu (clients hear it in OnRep_ReviveVote)
+	OnReviveVoteChanged.Broadcast();
 	if (Result != EReviveVoteResult::Pending)
 	{
-		CloseReviveVote(Result); // solo: the starter is the only voter
+		CloseReviveVote(Result);
 	}
 	return Result;
 }
 
 void AWoRGameState::CastReviveVote(const AWoRPlayerState *Voter, bool bYes)
 {
-	// Review: a late or repeated answer (a double click, an RPC in flight, the console) never acts on a closed vote again.
 	if (!HasAuthority() || !Voter || !ReviveVoteState.bOpen)
 	{
 		return;
@@ -281,10 +270,9 @@ void AWoRGameState::TickReviveVote()
 		const int32 Id = Player ? Player->GetPlayerId() : INDEX_NONE;
 		if (Result == EReviveVoteResult::Pending && ReviveVoteState.VoterIds.Contains(Id) && IsPlayerInBattle(Player))
 		{
-			Result = ReviveVote::DropVoter(ReviveVoteState, Id); // entered a fight during the vote
+			Result = ReviveVote::DropVoter(ReviveVoteState, Id);
 		}
 	}
-	// A voter who left the session leaves the list too.
 	for (const int32 Id : TArray<int32>(ReviveVoteState.VoterIds))
 	{
 		if (Result == EReviveVoteResult::Pending && !PlayerArray.ContainsByPredicate([Id](const APlayerState *P) { return P && P->GetPlayerId() == Id; }))
@@ -303,11 +291,11 @@ void AWoRGameState::FinishReviveVoteStep(const FReviveVote &Before, EReviveVoteR
 {
 	if (!IsSameVote(Before, ReviveVoteState))
 	{
-		OnReviveVoteChanged.Broadcast(); // review: only on a change, not every tick
+		OnReviveVoteChanged.Broadcast();
 	}
 	if (Before.bOpen && !ReviveVoteState.bOpen)
 	{
-		CloseReviveVote(Result); // this step closed it: act once
+		CloseReviveVote(Result);
 	}
 }
 
@@ -322,9 +310,7 @@ void AWoRGameState::CloseReviveVote(EReviveVoteResult Result)
 	}
 	if (IsAnyFightActive())
 	{
-		// Q-187e2 (review): a revive reloads the level, so it waits until no fight is running.
-		// TODO: not replicated, so a host hand-over (B-234b) loses a waiting revive; PIE check 2e also watches that the
-		// reload doesn't cut off the victory / level-drop screens (it fires within a tick of the fight ending).
+		// TODO: not replicated, so a host hand-over (B-234b) loses a waiting revive; PIE check 2e also watches that the reload doesn't cut off the victory / level-drop screens (it fires within a tick of the fight ending).
 		bReviveWaitsForFight = true;
 		GetWorldTimerManager().SetTimer(ReviveVoteTimer, this, &AWoRGameState::TickReviveVote, REVIVE_VOTE_TICK_SECONDS, true);
 		TellEveryone(ReviveVote::MakeLine(ReviveVote::ELine::Waits, WoRRestSpot::GetReviveOpponentName(GetWorld())));
@@ -335,9 +321,8 @@ void AWoRGameState::CloseReviveVote(EReviveVoteResult Result)
 
 void AWoRGameState::ReviveAfterVote()
 {
-	// Review: checked again when it happens (revivals may be used up by now); everyone hears only what really happened.
-	const FText Opponent = WoRRestSpot::GetReviveOpponentName(GetWorld()); // read before the reload removes its rest spot
-	if (WoRRestSpot::CanReviveHere(GetWorld()) && WoRRestSpot::ReviveMiniBoss(GetWorld())) // the level reloads after this
+	const FText Opponent = WoRRestSpot::GetReviveOpponentName(GetWorld());
+	if (WoRRestSpot::CanReviveHere(GetWorld()) && WoRRestSpot::ReviveMiniBoss(GetWorld()))
 	{
 		TellEveryone(ReviveVote::MakeLine(ReviveVote::ELine::Passed, Opponent));
 		return;

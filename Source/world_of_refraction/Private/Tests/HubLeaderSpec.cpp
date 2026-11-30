@@ -1,7 +1,4 @@
-// HubLeaderSpec.cpp
-// B-529: a new game's hub pawn stands as the party leader (AWoRGameModeBase, shared with the trial maps), so its
-// StartingGear is minted once and worn; a trial then wears the class kit and a quit puts the hub record back. A trial
-// entered with no worn record seeds the starting gear first, so the kit (per run, D-221) never becomes the first record.
+// D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,7 +32,6 @@ BEGIN_DEFINE_SPEC(FHubLeaderSpec, "WoR.Party.HubLeader", EAutomationTestFlags_Ap
 
 	FName Key() const { return UPoolSubsystem::GetCharacterKey(Leader); }
 
-	/** The asset of the weapon Key holds in hand; null with no record. */
 	const UWeaponData *InHand() const
 	{
 		const FWornGear *Worn = Pool->GetWornGear(Key());
@@ -59,7 +55,6 @@ void FHubLeaderSpec::Define()
 		TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>();
 		StartSword = NewObject<UWeaponData>(GetTransientPackage());
 		KitSword = NewObject<UWeaponData>(GetTransientPackage());
-		// The new game's pick: a Generic whose template authors one starting sword.
 		Leader = FWoRTestWorld::NewCharacterData();
 		Leader->Name = TEXT("Hub leader");
 		Leader->CharacterClass = ECharacterClass::Generic;
@@ -89,16 +84,15 @@ void FHubLeaderSpec::Define()
 	{
 		if (!Party) return;
 		TestFalse(TEXT("no party: nothing to stand as"), AWoRGameModeBase::StandAsPartyLeader(nullptr, Party));
-		// The hub's pawn as its Blueprint class makes it: the class default template, before BeginPlay.
 		APawn *Pawn = TestWorld->GetWorld()->SpawnActor<APawn>();
 		UCharacterDataComponent *CharComp = Pawn ? NewObject<UCharacterDataComponent>(Pawn) : nullptr;
 		if (!TestNotNull(TEXT("pawn"), CharComp)) return;
-		CharComp->CharacterData = FWoRTestWorld::NewCharacterData(); // "Character Template"
+		CharComp->CharacterData = FWoRTestWorld::NewCharacterData();
 		Pawn->AddInstanceComponent(CharComp);
 		TestTrue(TEXT("stood as the leader"), AWoRGameModeBase::StandAsPartyLeader(Pawn, Party));
 		TestTrue(TEXT("the picked character"), CharComp->CharacterData == Leader);
 		TestTrue(TEXT("the leader's member id"), CharComp->PartyMemberId == Party->Members[0].MemberId);
-		CharComp->RegisterComponent(); // BeginPlay, with the leader's data
+		CharComp->RegisterComponent();
 		FWoRTestWorld::AddComponent<UCrystalInventoryComponent>(Pawn);
 		FWoRTestWorld::AddComponent<UEvolutionInventoryComponent>(Pawn);
 		FWoRTestWorld::AddComponent<UCurrencyComponent>(Pawn);
@@ -106,11 +100,11 @@ void FHubLeaderSpec::Define()
 		FWoRTestWorld::AddComponent<ULoadoutComponent>(Pawn);
 		Inventory->DrawSharedGear();
 		TestTrue(TEXT("the starting sword in hand"), InHand() == StartSword);
-		Inventory->DrawSharedGear(); // the hub visited again
+		Inventory->DrawSharedGear();
 		TestEqual(TEXT("minted once"), CountOwned(StartSword), 1);
 
-		Pawn->Destroy(); // the travel takes the hub's pawn away; the trial map spawns its own
-		TrialRun->StartRunGearAndGold(); // what EnterTrial does, without the travel
+		Pawn->Destroy();
+		TrialRun->StartRunGearAndGold();
 		TestTrue(TEXT("the trial wears the kit"), InHand() == KitSword);
 		const FWornGear *Start = Pool->GetRunStartWornGear().Find(Key());
 		const FWeaponInventoryEntry *StartWeapon = Start ? Pool->FindWeaponInPool(Start->ActiveGearID) : nullptr;
@@ -139,11 +133,11 @@ void FHubLeaderSpec::Define()
 		if (!Party) return;
 		UCharacterData *Recruit = FWoRTestWorld::NewCharacterData();
 		Recruit->Name = TEXT("Run recruit");
-		Recruit->Inventory = Leader->Inventory; // it would have starting gear, but it is run-only
+		Recruit->Inventory = Leader->Inventory;
 		FPartyMember &RunOnly = Party->Members.AddDefaulted_GetRef();
 		RunOnly.CharacterData = Recruit;
 		RunOnly.bRunOnly = true;
-		Leader->Inventory = nullptr; // and the leader's template authors no inventory
+		Leader->Inventory = nullptr;
 		TrialRun->StartRunGearAndGold();
 		TestFalse(TEXT("the run-only recruit isn't seeded"), Pool->GetRunStartWornGear().Contains(UPoolSubsystem::GetCharacterKey(Recruit)));
 		TestFalse(TEXT("no inventory: not seeded"), Pool->GetRunStartWornGear().Contains(Key()));

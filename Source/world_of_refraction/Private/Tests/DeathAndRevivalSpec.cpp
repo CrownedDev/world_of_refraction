@@ -1,10 +1,4 @@
-// DeathAndRevivalSpec.cpp
-// B-580 (D-253): death takes buffs and debuffs and empties the status bar, and leaves what is part of the
-// character (permanent gear effects). A dead ally can be targeted by a Sapphire only, and is revived through a
-// submitted action at 30% of max HP, raised by the Healing Boost it held when it died. Sapphire's death-save is
-// raised the same way and then takes the holder's effects; every other Last Stand is unchanged.
-// The uses go through UActionExecutor::ExecuteAction (validation, then the item), not the item executor directly.
-// Unproven here: the fight menu's target list, the card redrawn on death, co-op (docs/PIE/B-580.md).
+// D-253
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,7 +25,6 @@ namespace
 	constexpr float DEATH_TEST_BUILDUP = 10.0f;
 	constexpr int32 DEATH_TEST_HEAL = 20;
 	constexpr int32 DEATH_TEST_OTHER_SAVE_CHARGES = 2;
-	// Effect IDs: each a different effect.
 	constexpr int32 DEATH_TEST_BUFF_ID = 9601;
 	constexpr int32 DEATH_TEST_DEBUFF_ID = 9602;
 	constexpr int32 DEATH_TEST_GEAR_ID = 9603;
@@ -43,7 +36,6 @@ namespace
 	constexpr int32 DEATH_TEST_SHIELD_ID = 9609;
 	constexpr int32 DEATH_TEST_GEAR_SHIELD_ID = 9610;
 	constexpr int32 DEATH_TEST_WAITING_ID = 9611;
-	/** Times the target's max HP: a hit or a tick that kills whatever reduces it. */
 	constexpr int32 DEATH_TEST_OVERKILL = 10;
 	const FCrystalId DEATH_TEST_SAPPHIRE(ECrystalType::Sapphire, EItemTier::F_Tier);
 	const FCrystalId DEATH_TEST_HEALING_STONE(ECrystalType::HealingStone, EItemTier::F_Tier);
@@ -104,7 +96,7 @@ void FDeathAndRevivalSpec::Define()
 		if (!TestNotNull(TEXT("Effects"), Effects) || !TestNotNull(TEXT("Executor"), Executor) || !TestNotNull(TEXT("TurnManager"), TurnManager) ||
 			!TestNotNull(TEXT("Hero"), Hero) || !TestNotNull(TEXT("AllyChar"), AllyChar) || !TestNotNull(TEXT("FoeChar"), FoeChar))
 		{
-			Effects = nullptr; // each case returns early
+			Effects = nullptr;
 			return;
 		}
 		TurnManager->InitializeCombat({Hero, Ally}, {Foe});
@@ -124,9 +116,9 @@ void FDeathAndRevivalSpec::Define()
 		if (!Effects) return;
 		Apply(Ally, DEATH_TEST_BUFF_ID, ESkillEffectType::DefenseBuff, /*bFromGear=*/false, /*bPermanent=*/false, Hero);
 		Apply(Ally, DEATH_TEST_DEBUFF_ID, ESkillEffectType::DefenseDebuff, false, false, Foe);
-		Apply(Ally, DEATH_TEST_SPELL_PERMANENT_ID, ESkillEffectType::DamageBuff, false, /*bPermanent=*/true, Hero); // a buff that lasts until spent
+		Apply(Ally, DEATH_TEST_SPELL_PERMANENT_ID, ESkillEffectType::DamageBuff, false, /*bPermanent=*/true, Hero);
 		Apply(Ally, DEATH_TEST_GEAR_ID, ESkillEffectType::DamageBuff, /*bFromGear=*/true, /*bPermanent=*/true, nullptr);
-		Apply(Ally, DEATH_TEST_GEAR_TIMED_ID, ESkillEffectType::DamageBuff, /*bFromGear=*/true, /*bPermanent=*/false, nullptr); // a timed buff its gear gave
+		Apply(Ally, DEATH_TEST_GEAR_TIMED_ID, ESkillEffectType::DamageBuff, /*bFromGear=*/true, /*bPermanent=*/false, nullptr);
 		UStatusBuildupManager *Bars = TestWorld->GetSubsystem<UStatusBuildupManager>();
 		if (!TestNotNull(TEXT("Bars"), Bars)) return;
 		Bars->AddStatusBuildup(Foe, Ally, DEATH_TEST_BUILDUP, ESpellElement::Fire, EPhysicalDamageType::None);
@@ -160,7 +152,7 @@ void FDeathAndRevivalSpec::Define()
 			TestFalse(TEXT("and its use is refused"), Refused.bSuccess);
 			TestEqual(TEXT("because the target is dead"), Refused.ErrorMessage, FString(TEXT("Target is dead")));
 		}
-		FAction Skill; // an attack or an ability: one action type since the merge
+		FAction Skill;
 		Skill.ActionType = EActionType::Ability;
 		Skill.SkillData = NewObject<UAbilityData>(GetTransientPackage());
 		Skill.Targets.Add(Ally);
@@ -222,19 +214,17 @@ void FDeathAndRevivalSpec::Define()
 		TestTrue(TEXT("the permanent gear effect stays"), Has(Ally, DEATH_TEST_GEAR_ID));
 	});
 
-	// ---- Effects that arrive at, or during, a death (the brain's read of the code, B-580 fourth attempt) ----
-
 	It("survives a newly applied DOT whose first tick kills its holder, and stores nothing on the dead", [this]()
 	{
 		if (!Effects) return;
-		// A DOT pays on landing only on its holder's own turn (Q-063), so the holder is whoever's turn it is.
+		// Q-063
 		AActor *Holder = TurnManager->GetCurrentActor();
 		UCharacterDataComponent *HolderChar = Holder ? Holder->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!TestNotNull(TEXT("the actor whose turn it is"), HolderChar)) return;
 		Apply(Holder, DEATH_TEST_BUFF_ID, ESkillEffectType::DefenseBuff, false, false, Holder);
 		const FActiveSkillEffect Lethal = FActiveSkillEffect::CreateDOT(TEXT("Lethal DOT"), DEATH_TEST_DOT_ID, static_cast<float>(HolderChar->MaxHP) * DEATH_TEST_OVERKILL,
 																	 DEATH_TEST_TURNS, ESpellElement::Fire);
-		Effects->ApplyEffect(Holder, Lethal, Holder); // the first tick fires inside this call and takes the holder's effects
+		Effects->ApplyEffect(Holder, Lethal, Holder);
 		TestFalse(TEXT("the first tick killed"), HolderChar->bIsAlive);
 		TestFalse(TEXT("the DOT is not left on the dead"), Has(Holder, DEATH_TEST_DOT_ID));
 		TestFalse(TEXT("nor the buff"), Has(Holder, DEATH_TEST_BUFF_ID));
@@ -263,7 +253,6 @@ void FDeathAndRevivalSpec::Define()
 		if (!Effects) return;
 		UStatusBuildupManager *Bars = TestWorld->GetSubsystem<UStatusBuildupManager>();
 		if (!TestNotNull(TEXT("Bars"), Bars)) return;
-		// The attacker burns what it hits: applied to the target after the hit's damage.
 		Effects->ApplyEffect(Hero, FActiveSkillEffect::CreateBuff(TEXT("Burns on hit"), DEATH_TEST_ON_HIT_ID, ESkillEffectType::ApplyBurnToTarget, DEATH_TEST_VALUE,
 																 DEATH_TEST_TURNS), Hero);
 		FActionHitInput Hit;
@@ -289,8 +278,6 @@ void FDeathAndRevivalSpec::Define()
 	It("takes shields and waiting action changes at death and at Sapphire's save, and leaves a permanent gear shield", [this]()
 	{
 		if (!Effects) return;
-		// As a fighter in the game has: an ability system, the absorber store and the effect mirror (the test world's
-		// bare combatant has none, so this case also covers a death with the effects mirrored onto GAS).
 		FWoRTestWorld::AddEffectMirror(Ally);
 		UWoRTurnEffectTracker *Absorbers = Ally->FindComponentByClass<UWoRTurnEffectTracker>();
 		if (!TestNotNull(TEXT("the ally's absorber store"), Absorbers)) return;
@@ -340,7 +327,7 @@ void FDeathAndRevivalSpec::Define()
 		Effects->ApplyEffect(Ally, Lethal, Foe);
 		if (AllyChar->bIsAlive)
 		{
-			Effects->ProcessStartOfTurnEffects(Ally); // its turn start pays the tick (landed off its turn)
+			Effects->ProcessStartOfTurnEffects(Ally);
 		}
 		TestFalse(TEXT("the tick killed"), AllyChar->bIsAlive);
 		TestFalse(TEXT("the buff is gone"), Has(Ally, DEATH_TEST_BUFF_ID));
@@ -367,4 +354,4 @@ void FDeathAndRevivalSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

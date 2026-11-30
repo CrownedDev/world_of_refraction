@@ -1,8 +1,4 @@
-// GiveTestWeaponsSpec.cpp
-// wor.Debug.GiveTestWeapons, headless: every test asset present here loads as a weapon; the give adds the asked count of
-// each with the duplicate notice left on afterwards, names a missing one, and still gives past the old room of 20
-// (D-250, B-575: no inventory is full out of a fight).
-// Unproven here: the loadout screen and the weapons in the hand (PIE sheet debug-give-test-weapons).
+// D-250
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,7 +24,6 @@ void FGiveTestWeaponsSpec::Define()
 		{
 			Asked += Entry.Count;
 			TestTrue(TEXT("a count of at least one"), Entry.Count >= 1);
-			// A test asset made in the editor may not be committed yet: one that is absent is counted, not failed.
 			if (FPackageName::DoesPackageExist(FPackageName::ObjectPathToPackageName(FString(Entry.Path))))
 			{
 				TestNotNull(Entry.Path, LoadObject<UWeaponData>(nullptr, Entry.Path));
@@ -60,7 +55,7 @@ void FGiveTestWeaponsSpec::Define()
 		TestTrue(TEXT("the missing one is named as refused"), Lines.Last().EndsWith(TEXT("(REFUSED)")));
 		TestFalse(TEXT("the duplicate notice is back on"), Inventory->bSuppressDuplicateNotice);
 
-		// D-250 (B-575): no inventory is ever full, so one filled past a test's full still takes the give.
+		// D-250
 		for (int32 Index = 0; Index < WoRTestInventory::PAST_FULL_ITEMS; ++Index)
 		{
 			TestTrue(TEXT("past full"), Inventory->AddWeapon(NewObject<UWeaponData>(GetTransientPackage())));

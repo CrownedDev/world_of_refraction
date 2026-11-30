@@ -1,11 +1,4 @@
-// BuyForSpec.cpp
-// B-316 (D-111 buy-for, D-117, Q-316): one character's wallet buys for another party member. The bought weapon becomes
-// the receiver's (one instance, no copy), the bought gems go to the receiver's pouch, and a cart the receiver can't
-// take yet (an evolution, Q-323; a spell is bought for another member since B-316b) or a receiver outside the party is
-// refused with nothing spent. Review fixes: a payer who owns a copy gets no duplicate prompt; gear bought in a run
-// stays run-only.
-// B-432: gear bought for a receiver only passes through the payer. D-250 (B-575): no armoury is full any more, so
-// the old "no room" refusals are gone; an armoury past the old room of 20 still buys and is still bought for.
+// D-111, D-117, Q-316, Q-323, D-250
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -34,7 +27,7 @@ namespace
 	constexpr int32 BUY_FOR_PAYER = 0;
 	constexpr int32 BUY_FOR_RECEIVER = 1;
 	constexpr int32 BUY_FOR_WALLET_PRISMS = 100000;
-	constexpr int32 BUY_FOR_WALLET_ESSENCE = 100000; // B-333: a gem costs Elemental essence on top of Prisms
+	constexpr int32 BUY_FOR_WALLET_ESSENCE = 100000;
 	constexpr int32 BUY_FOR_GEM_COUNT = 3;
 	const FCrystalId BUY_FOR_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 
@@ -57,7 +50,6 @@ BEGIN_DEFINE_SPEC(FBuyForSpec, "WoR.Economy.BuyFor", EAutomationTestFlags_Applic
 	AActor *Payer() const { return Inventories[BUY_FOR_PAYER]->GetOwner(); }
 	UCurrencyComponent *Wallet() const { return CurrencyWallet::FindFor(Payer()); }
 
-	/** Party member Index as each level spawns it: the sword as its primary, then the draw. */
 	UInventoryComponent *SpawnMember(int32 Index)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -88,7 +80,6 @@ BEGIN_DEFINE_SPEC(FBuyForSpec, "WoR.Economy.BuyFor", EAutomationTestFlags_Applic
 		return {Weapon};
 	}
 
-	/** The receiver's weapon of the bought asset, or null. */
 	const FWeaponInventoryEntry *ReceiversBought() const
 	{
 		const FPoolGearView View = Pool->GetOwnedGearOf(KeyOf(BUY_FOR_RECEIVER));
@@ -107,7 +98,7 @@ BEGIN_DEFINE_SPEC(FBuyForSpec, "WoR.Economy.BuyFor", EAutomationTestFlags_Applic
 		return {Weapon, Gems};
 	}
 
-	/** One weapon past a test's full inventory. A counted loop: no armoury ever refuses for room (D-250). */
+	// D-250
 	void FillPastOldRoom(UInventoryComponent &Inventory)
 	{
 		for (int32 Index = 0; Index < WoRTestInventory::PAST_FULL_ITEMS; ++Index)
@@ -140,7 +131,7 @@ void FBuyForSpec::Define()
 			FPartyMember &Member = Party->Members.AddDefaulted_GetRef();
 			Member.PawnClass = ACombatCharacter::StaticClass();
 			Member.CharacterData = Data;
-			Member.bPlayerControlled = Index == BUY_FOR_PAYER; // the receiver is an AI member
+			Member.bPlayerControlled = Index == BUY_FOR_PAYER;
 			Members.Add(Data);
 		}
 		for (int32 Index = 0; Index < BUY_FOR_PARTY_SIZE; ++Index)
@@ -206,8 +197,7 @@ void FBuyForSpec::Define()
 		TestEqual(TEXT("the gems are in the payer's pouch"), Pool->GetCarriedCount(KeyOf(BUY_FOR_PAYER), BUY_FOR_GEM), BUY_FOR_GEM_COUNT);
 	});
 
-	// D-250 (B-575): no armoury is ever full, so "the receiver has no room" can't happen. What is left to prove is
-	// that an armoury past the old room of 20 still takes a purchase.
+	// D-250
 	It("buys for a receiver that already holds more than the old room of 20 (D-250)", [this]()
 	{
 		if (!Pool || !Economy || Inventories.Contains(nullptr) || !TestNotNull(TEXT("Wallet"), Wallet())) return;
@@ -273,4 +263,4 @@ void FBuyForSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

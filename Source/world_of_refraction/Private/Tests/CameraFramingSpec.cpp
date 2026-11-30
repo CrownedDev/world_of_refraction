@@ -1,6 +1,3 @@
-// CameraFramingSpec.cpp
-// B-372 (SkillPresentationPipeline.md §6): the framing checks themselves, then every code-built shot (B-371) on an
-// empty test arena: what its moment must show projects inside the screen, in clear sight, with the camera clear.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,10 +14,8 @@ namespace
 {
 	constexpr float FRAMING_TEST_FOV = 90.0f;
 	constexpr float FRAMING_TEST_AHEAD = 1000.0f;
-	/** A melee distance across the arena, and a second target beside the first (a spread). */
 	const FVector FRAMING_TEST_TARGET(800.0f, 0.0f, 0.0f);
 	const FVector FRAMING_TEST_SECOND_TARGET(800.0f, 300.0f, 0.0f);
-	/** A wall between the camera and the target (review): half-size of the blocking box. */
 	const FVector FRAMING_TEST_WALL_EXTENT(20.0f, 200.0f, 200.0f);
 
 	FCameraShotContext FramingTestContext(bool bTwoTargets)
@@ -42,7 +37,7 @@ void FCameraFramingSpec::Define()
 {
 	It("a point ahead is on screen; beside the view, above it or behind it is not", [this]()
 	{
-		const FTransform Camera = FTransform::Identity; // looking along +X
+		const FTransform Camera = FTransform::Identity;
 		TestTrue(TEXT("straight ahead"), CameraFraming::IsOnScreen(Camera, FRAMING_TEST_FOV, CameraFraming::DEFAULT_ASPECT, FVector(FRAMING_TEST_AHEAD, 0.0f, 0.0f)));
 		TestFalse(TEXT("past the side (45 degrees half view)"), CameraFraming::IsOnScreen(Camera, FRAMING_TEST_FOV, CameraFraming::DEFAULT_ASPECT, FVector(FRAMING_TEST_AHEAD, 2.0f * FRAMING_TEST_AHEAD, 0.0f)));
 		TestFalse(TEXT("above (16:9 is shorter)"), CameraFraming::IsOnScreen(Camera, FRAMING_TEST_FOV, CameraFraming::DEFAULT_ASPECT, FVector(FRAMING_TEST_AHEAD, 0.0f, 0.7f * FRAMING_TEST_AHEAD)));
@@ -107,4 +102,4 @@ void FCameraFramingSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,13 +1,3 @@
-// FGatheredEffect.h
-// Carrier for the def-identity gather (R1): pairs a gathered FSkillEffect with the
-// UEffectDefinition it came from — DefID = that def's GetUniqueID() (the *100 ID
-// window) and BundleIndex = the effect's position within the def's Effects[]. The apply
-// path will (R2) pack the stable EffectID from (DefID, BundleIndex, payload) so the SAME
-// definition referenced by any source yields the SAME id (the intended merge).
-//
-// R1: additive only — the ...Gathered() accessors return this, but nothing packs by
-// DefID/BundleIndex yet (the apply paths still read the flat accessors). BlueprintType so
-// UHT stays valid if the type is ever pinned in Blueprint.
 
 #pragma once
 

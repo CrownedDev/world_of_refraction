@@ -1,4 +1,3 @@
-// WoRIconTable.cpp
 
 #include "UI/WoRIconTable.h"
 
@@ -10,16 +9,12 @@
 
 namespace WoRIconTableBuild
 {
-	// B-486 makes this asset; cooked by the Asset Manager's WoRIconTable rule (DefaultGame.ini, AlwaysCook).
 	const TCHAR *ICON_TABLE_ASSET_PATH = TEXT("/Game/UI/Icons/DA_UIIcon_Table.DA_UIIcon_Table");
-	/** B-661: the defend window's shield, B-486's effect_shield import. */
 	// TODO: at the first cook, confirm the shield is packaged: a default-only soft path is not saved in the table.
 	const TCHAR *DEFEND_PROMPT_ICON_PATH = TEXT("/Game/UI/Icons/T_Icon_Effect_Shield.T_Icon_Effect_Shield");
 
-	/** The table a spec put in place of the asset. */
 	TWeakObjectPtr<const UWoRIconTable> TestTable;
 
-	/** The icon for Key, loaded now; null when the map has none (or an empty reference). */
 	template <typename KeyType>
 	UTexture2D *Find(const TMap<KeyType, TSoftObjectPtr<UTexture2D>> &Icons, KeyType Key)
 	{
@@ -48,18 +43,17 @@ namespace WoRIconTableBuild
 		return false;
 	}
 
-	/** "Tiers: 5 of 7 set: F-Tier ...; missing: ..." for one map keyed by an enum. */
 	template <typename KeyType, typename ValueType>
 	FString DescribeGroup(const TCHAR *Group, const TMap<KeyType, ValueType> &Icons)
 	{
 		const UEnum *Enum = StaticEnum<KeyType>();
 		TArray<FString> Set;
 		TArray<FString> Missing;
-		for (int32 Index = 0; Enum && Index < Enum->NumEnums() - 1; ++Index) // the last entry is the generated _MAX
+		for (int32 Index = 0; Enum && Index < Enum->NumEnums() - 1; ++Index)
 		{
 			if (Enum->HasMetaData(TEXT("Hidden"), Index))
 			{
-				continue; // retired values aren't asked for
+				continue;
 			}
 			const KeyType Key = static_cast<KeyType>(Enum->GetValueByIndex(Index));
 			const ValueType *Icon = Icons.Find(Key);
@@ -83,8 +77,6 @@ const UWoRIconTable *UWoRIconTable::GetActive()
 	{
 		return TestTable.Get();
 	}
-	// Same lookup as UCombatTuningData::GetActive: a miss is remembered until the next world starts; outside the
-	// editor the asset stays loaded.
 	static TWeakObjectPtr<const UWoRIconTable> Cached;
 	static bool bMissing = false;
 	static bool bResetBound = false;
@@ -164,7 +156,6 @@ UTexture2D *UWoRIconTable::GetEffectKind(ESkillEffectType Type, ESpellElement El
 	{
 		return nullptr;
 	}
-	// The element's own variant, else the one for any element.
 	UTexture2D *Variant = WoRIconTableBuild::Find(Icons->ByElement, Element);
 	return Variant ? Variant : Icons->Default.IsNull() ? nullptr : Icons->Default.LoadSynchronous();
 }
@@ -248,7 +239,7 @@ UTexture2D *WoRIcons::Find(const FWoRIcon &Icon)
 	case EWoRIconKind::LooseGem:
 		return GetLooseGem(Icon.Element);
 	case EWoRIconKind::EmptySocket:
-	case EWoRIconKind::Adapter: // its frame; the crystal sits on it (FindCentre)
+	case EWoRIconKind::Adapter:
 		return GetEmptySocket();
 	case EWoRIconKind::Stone:
 		return GetStoneSocket();
@@ -265,15 +256,15 @@ ESkillEffectType WoRIcons::GetItemEffectKind(EItemEffectType Type)
 	switch (Type)
 	{
 	case EItemEffectType::Damage:
-		return ESkillEffectType::DOT; // the damage crystal (Garnet) burns
+		return ESkillEffectType::DOT;
 	case EItemEffectType::Healing:
 		return ESkillEffectType::Heal;
 	case EItemEffectType::RestoreHealth:
 		return ESkillEffectType::HealthRestore;
 	case EItemEffectType::HealingBoost:
-		return ESkillEffectType::HealingReceivedBuff; // the Healing Stone (D-252)
+		return ESkillEffectType::HealingReceivedBuff;  // D-252
 	case EItemEffectType::SecondWind:
-		return ESkillEffectType::GainActions; // the Action Stone (B-645)
+		return ESkillEffectType::GainActions;
 	case EItemEffectType::EnergyRestore:
 		return ESkillEffectType::EnergyRestore;
 	case EItemEffectType::DefyDeath:
@@ -314,7 +305,7 @@ ESkillEffectType WoRIcons::GetItemEffectKind(EItemEffectType Type)
 	case EItemEffectType::BuffReflex:
 		return ESkillEffectType::ReflexBuff;
 	default:
-		return ESkillEffectType::None; // Repair, a crit-damage buff, the retired Turn Speed buff, None: no icon kind
+		return ESkillEffectType::None;
 	}
 }
 

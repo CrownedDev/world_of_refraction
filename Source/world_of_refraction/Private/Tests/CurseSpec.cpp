@@ -1,8 +1,4 @@
-// CurseSpec.cpp
-// B-378 (MemoryCatalogue §3.8): a memory's Curse reward gives the curse when the journal records it; the curse is a
-// key (CurseHeld); a RemoveCurse reward lifts it; held curses round-trip through their save struct.
-// Q-378 (changed by Crown, 2026-11-08): a hidden quest's step gives one too; a step needing it moves while it is held,
-// not once the player clears it, and again once it is regained (its giver's conditions met again).
+// Q-378
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -106,24 +102,24 @@ void FCurseSpec::Define()
 		FWoRCondition Cursed;
 		Cursed.Subject = EWoRConditionSubject::CurseHeld;
 		Cursed.CurseId = CURSE_TEST_ID;
-		FHiddenQuestStep Gives; // at the spot: the quest curses the player
+		FHiddenQuestStep Gives;
 		Gives.Conditions.Conditions.Add(There);
 		Gives.Rewards.Add(CurseReward());
-		FHiddenQuestStep Needs; // "parry while this curse is on you", here only the curse
+		FHiddenQuestStep Needs;
 		Needs.Conditions.Conditions.Add(Cursed);
 		UHiddenQuestData *Quest = NewObject<UHiddenQuestData>(GetTransientPackage());
 		Quest->Steps = {Gives, Needs, Needs};
 		const FName Id = Quest->GetQuestId();
 
 		Quests->StartQuest(Quest);
-		Quests->CheckEvent(FMemoryEvent(), {Quest}); // the start's own event (Q-377)
+		Quests->CheckEvent(FMemoryEvent(), {Quest});  // Q-377
 		Quests->CheckEvent(AtCurseLocation(), {Quest});
 		TestTrue(TEXT("the step gave the curse"), Curses->HasCurse(CURSE_TEST_ID));
 		TestEqual(TEXT("cursed: the step needing it moves"), Quests->CheckEvent(FMemoryEvent(), {Quest}), 1);
 		TestTrue(TEXT("the player clears it"), Curses->ClearCurse(CURSE_TEST_ID));
 		TestEqual(TEXT("cleared: it doesn't"), Quests->CheckEvent(FMemoryEvent(), {Quest}), 0);
 		TestEqual(TEXT("cleared: still two steps done"), Quests->GetStepsDone(Id), 2);
-		Quests->CheckEvent(AtCurseLocation(), {Quest}); // its giving step met again: regained first, then the steps move
+		Quests->CheckEvent(AtCurseLocation(), {Quest});
 		TestTrue(TEXT("regained"), Curses->HasCurse(CURSE_TEST_ID));
 		TestTrue(TEXT("regained: it moves again on the same event (finished)"), Quests->IsFinished(Id));
 	});
@@ -210,7 +206,6 @@ void FCurseSpec::Define()
 		TestEqual(TEXT("regained: the penalty is back"), Curses->RegainFrom({CurseReward()}), 1);
 		TestEqual(TEXT("regained: HP"), Curses->GetStatPenalty().BonusMaxHP, CURSE_TEST_HP_PENALTY);
 		TestTrue(TEXT("the hub (no run): the service clears"), UCurseClearWidget::CanClearHere(TestWorld->GetWorld()));
-		// The in-run refusal needs an active trial run; PIE B-378b check 7 covers it.
 	});
 
 	It("B-390 (D-169): the clear costs the curse's essence by its tier; short of it, the curse stays", [this]()
@@ -256,7 +251,7 @@ void FCurseSpec::Define()
 		TestFalse(TEXT("not held: refused"), Curses->PayToClearCurse(CURSE_TEST_ID, Wallet, Refusal));
 		TestTrue(TEXT("cleared, so it can be regained (Q-378)"), Curses->WasLifted(CURSE_TEST_ID));
 
-		// Q-390: a held curse with no asset prices as the asset defaults (F, Pillar).
+		// Q-390
 		Curses->SetCurseAssets({});
 		Curses->AddCurse(CURSE_TEST_ID);
 		Wallet->Add(ECurrencyType::PillarEssence, Price);
@@ -265,4 +260,4 @@ void FCurseSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// EnemyKitCardWidget.cpp
 
 #include "UI/Trial/EnemyKitCardWidget.h"
 
@@ -14,7 +13,7 @@
 
 namespace EnemyKitCardStyle
 {
-	// This screen's own layout; the shared look is WoRMenuStyle. TODO: Crown's look pass (built unseen).
+	// TODO: Crown's look pass (built unseen).
 	using namespace WoRMenuStyle;
 	constexpr float CardWidth = 760.0f;
 	constexpr float CardPadding = 54.0f;
@@ -23,7 +22,7 @@ namespace EnemyKitCardStyle
 UEnemyKitCardWidget::UEnemyKitCardWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself
+	SetIsFocusable(true);
 }
 
 UEnemyKitCardWidget *UEnemyKitCardWidget::Open(APlayerController *PC, const FEnemyKitCard &InCard)
@@ -99,14 +98,14 @@ TSharedRef<SWidget> UEnemyKitCardWidget::RebuildWidget()
 
 UWidget *UEnemyKitCardWidget::NativeGetDesiredFocusTarget() const
 {
-	return const_cast<UEnemyKitCardWidget *>(this); // the screen itself takes the keys (NativeOnKeyDown)
+	return const_cast<UEnemyKitCardWidget *>(this);
 }
 
 void UEnemyKitCardWidget::Refresh()
 {
 	if (!NameText)
 	{
-		return; // headless
+		return;
 	}
 	NameText->SetText(Card.Name);
 	ClassText->SetText(Card.ClassLine);
@@ -119,7 +118,6 @@ FReply UEnemyKitCardWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 {
 	if (WoRMenuStyle::IsBackKey(InKeyEvent.GetKey()))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();

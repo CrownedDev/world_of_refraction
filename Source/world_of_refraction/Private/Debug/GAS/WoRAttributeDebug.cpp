@@ -1,4 +1,3 @@
-// WoRAttributeDebug.cpp
 
 #include "Debug/GAS/WoRAttributeDebug.h"
 #include "GAS/WoRAttributeSyncComponent.h"
@@ -19,10 +18,8 @@
 namespace
 {
 	constexpr float ATTRIBUTE_DEBUG_SCREEN_SECONDS = 8.0f;
-	/** Mirrored floats are copied, not recomputed, so anything above rounding noise is drift. */
 	constexpr float ATTRIBUTE_DEBUG_TOLERANCE = 0.001f;
 
-	/** A sources-composed attribute: its base is ExpectedBase and exactly one SourcesClass effect is on it. */
 	void AddSourcesMismatches(const UAbilitySystemComponent &ASC, const FGameplayAttribute &Attribute, float ExpectedBase,
 							  const TCHAR *BaseLabel, TSubclassOf<UGameplayEffect> SourcesClass, const FString &LayersText,
 							  TArray<FString> &Mismatches)
@@ -109,7 +106,6 @@ void UWoRAttributeDebug::AddResistanceSourceMismatches(const AActor *Actor, cons
 	{
 		Mismatches.Add(FString::Printf(TEXT("%s: base %.5f, expected 0 (the resistance sources add it all)"), *Attribute.GetName(), Base));
 	}
-	// Once per combatant: each source effect applied once, carrying its own bucket per tag.
 	if (Attribute != UWoRAttributeSet_Resistance::GetStatusResistBonusAttribute())
 	{
 		return;
@@ -145,7 +141,6 @@ void UWoRAttributeDebug::AddComposedMismatches(const AActor *Actor, const UAbili
 	{
 		return;
 	}
-	// The resistance sources are synced with or without CharacterData.
 	if (UWoRGE_ResistanceSources::CoversAttribute(Attribute))
 	{
 		AddResistanceSourceMismatches(Actor, ASC, Attribute, Mismatches);
@@ -186,7 +181,6 @@ void UWoRAttributeDebug::AddComposedMismatches(const AActor *Actor, const UAbili
 			AddSourcesMismatches(ASC, Attribute, PoolLayers.StatPortion, TEXT("stat portion"), PoolClass, PoolLayers.ToString(), Mismatches);
 			return;
 		}
-		// Mirrored (a max set another way): no pool effect may be left on it.
 		FGameplayEffectQuery Query;
 		Query.EffectDefinition = PoolClass;
 		const int32 Leftover = ASC.GetActiveEffects(Query).Num();

@@ -1,8 +1,3 @@
-// LoadoutV2ScreenSpec.cpp
-// B-476b: the v2 loadout screen, headless. With no party it says so, offers no line, opens no window and Confirm
-// does nothing; Back closes it. (Its lines come from WoRLoadoutV2, which WoR.UI.LoadoutV2 covers.)
-// B-476c: X switches the full / simple view and the screen remembers it; Y opens no Options and L3 sets nothing
-// active without a character; A on nothing opens no window.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -60,12 +55,12 @@ void FLoadoutV2ScreenSpec::Define()
 		ULoadoutV2ScreenWidget *Again = CreateWidget<ULoadoutV2ScreenWidget>(TestWorld.GetWorld(), ULoadoutV2ScreenWidget::StaticClass());
 		if (!TestNotNull(TEXT("a second screen"), Again))
 		{
-			Screen->PressCompare(); // back as it was
+			Screen->PressCompare();
 			return;
 		}
 		Again->ActivateWidget();
 		TestNotEqual(TEXT("a new screen keeps it"), ULoadoutV2ScreenWidget::IsSimpleView(), bWasSimple);
-		Again->PressCompare(); // back as it was, for the next test
+		Again->PressCompare();
 		TestEqual(TEXT("X again switches back"), ULoadoutV2ScreenWidget::IsSimpleView(), bWasSimple);
 
 		Screen->PressConfirm();
@@ -122,4 +117,4 @@ void FLoadoutV2ScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

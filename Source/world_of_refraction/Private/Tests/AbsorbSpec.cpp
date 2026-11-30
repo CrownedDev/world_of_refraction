@@ -1,7 +1,4 @@
-// AbsorbSpec.cpp
-// GAS stage 3 (B-042j, D-092, EffectsOverhaul.md §2.5): Barrier / Shield / Ward. One case per rule:
-// scope, Uses (per instance, one charge), unlimited, Pool, a charge that catches nothing isn't spent,
-// used up goes / timed refills at the holder's turn start, duration ends it, spend order, the verb's tag.
+// D-092
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -80,7 +77,7 @@ void FAbsorbSpec::Define()
 		}
 		if (!TestNotNull(TEXT("AbilitySystemComponent"), ASC) || !TestNotNull(TEXT("Tracker"), Tracker))
 		{
-			Tracker = nullptr; // each case returns early
+			Tracker = nullptr;
 		}
 	});
 
@@ -205,7 +202,6 @@ void FAbsorbSpec::Define()
 		Give(MakeCharge(EWoRAbsorbVerb::Barrier, EWoRChargeMode::Pool, ABSORB_UNLIMITED));
 		Give(MakeCharge(EWoRAbsorbVerb::Ward, EWoRChargeMode::Pool, ABSORB_UNLIMITED, ESpellElement::Fire));
 		Give(MakeCharge(EWoRAbsorbVerb::Ward, EWoRChargeMode::Pool, ABSORB_UNLIMITED, ESpellElement::Fire));
-		// 8 Fire damage: the older Ward takes 5, the newer Ward 3; the Barrier is untouched.
 		TestEqual(TEXT("All of it negated"), HitFire(HIT_BIG), HIT_BIG);
 		int32 BarrierPool = -1;
 		int32 WardPoolLeft = 0;
@@ -263,10 +259,10 @@ void FAbsorbSpec::Define()
 		Negate.EffectName = TEXT("Fire Ward");
 		Negate.EffectID = DOT_TEST_ID;
 		Negate.EffectType = ESkillEffectType::NegateElement;
-		Negate.EffectValue = ABSORB_MAGNITUDE; // the payload's Value, passed through
+		Negate.EffectValue = ABSORB_MAGNITUDE;
 		Negate.Charges = ABSORB_ONE_USE;
 		Negate.Element = ESpellElement::Fire;
-		Negate.bPermanent = true; // until spent
+		Negate.bPermanent = true;
 		TestEqual(TEXT("applied as a charge"), SEM->ApplyEffect(Hero, Negate, Hero, TEXT("spec")), EEffectApplicationResult::Applied);
 		TestEqual(TEXT("one absorber on the holder"), Tracker->GetAbsorbs().Num(), 1);
 		TestFalse(TEXT("no lasting effect of that type"), SEM->HasEffectOfType(Hero, ESkillEffectType::NegateElement));
@@ -325,7 +321,7 @@ void FAbsorbSpec::Define()
 		TestTrue(TEXT("pool given"), Give(Pool).IsValid());
 		SEM->ApplyEffect(Hero, FActiveSkillEffect::CreateDOT(TEXT("Spec burn"), DOT_TEST_ID, DOT_TEST_DAMAGE, DOT_TEST_TURNS, ESpellElement::Fire), Hero, TEXT("spec"));
 		const int32 HPBefore = Stats->CurrentHP;
-		SEM->ProcessStartOfTurnEffects(Hero); // a DoT pays at the holder's turn start (Q-044c, as EffectsBaselineSpec)
+		SEM->ProcessStartOfTurnEffects(Hero);  // Q-044c
 		TestEqual(TEXT("the tick left HP alone"), Stats->CurrentHP, HPBefore);
 		const TArray<FWoRAbsorbCharge> Left = Tracker->GetAbsorbs();
 		TestTrue(TEXT("the pool paid for it"), Left.Num() == 1 && Left[0].PoolLeft < ABSORB_BIG_POOL);

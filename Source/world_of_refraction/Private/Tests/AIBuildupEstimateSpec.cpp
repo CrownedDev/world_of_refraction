@@ -1,10 +1,3 @@
-// AIBuildupEstimateSpec.cpp
-// B-114: the AI's status-buildup estimate reads the same authored number the live hit uses.
-// A live hit spreads the authored buildup over its hits (shares sum to it) and AddStatusBuildup
-// scales it by the attacker's Status Multiplier, so before resistance an action builds
-// authored × Status Multiplier — not 5 per hit (abilities) or authored per hit (spells).
-// B-200: the multiplier is the live one (gear, StatusStone, buffs), read by
-// UAIDecisionManager::EstimateBaseStatusBuildup.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -22,8 +15,8 @@ namespace
 {
 	constexpr int32 AI_BUILDUP_TEST_AUTHORED = 20;
 	constexpr int32 AI_BUILDUP_TEST_HITS = 3;
-	constexpr float AI_BUILDUP_TEST_TOLERANCE = 1.0f; // the estimate rounds to whole points
-	constexpr int32 AI_BUILDUP_TEST_STATUS_MULT_POINTS = 10; // a Status Multiplier above 1, so it is tested
+	constexpr float AI_BUILDUP_TEST_TOLERANCE = 1.0f;
+	constexpr int32 AI_BUILDUP_TEST_STATUS_MULT_POINTS = 10;
 	constexpr int32 AI_BUILDUP_TEST_BUFF_ID = 200000;
 	constexpr int32 AI_BUILDUP_TEST_BUFF_TURNS = 3;
 	constexpr float AI_BUILDUP_TEST_BUFF_PERCENT = 50.0f;
@@ -39,7 +32,6 @@ BEGIN_DEFINE_SPEC(FAIBuildupEstimateSpec, "WoR.AI.BuildupEstimate",
 		return TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 	}
 
-	/** An attacker whose Status Multiplier is above 1. */
 	AActor *SpawnSource()
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -47,7 +39,6 @@ BEGIN_DEFINE_SPEC(FAIBuildupEstimateSpec, "WoR.AI.BuildupEstimate",
 		return TestWorld->SpawnCombatant(Data);
 	}
 
-	/** What the live path adds for an action authored at AI_BUILDUP_TEST_AUTHORED, before the target's resistance. */
 	float LiveBuildupBeforeResistance(AActor *Source)
 	{
 		AActor *Target = Spawn();

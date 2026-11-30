@@ -1,10 +1,3 @@
-// RitualInfusionSpec.cpp
-// B-624 (Crown, 2026-11-25: "if i use the skill the ritual cast will be infused then if i turn infusion of when the
-// ritual activates it will auto infuse for the attack"): a weapon ability armed as a ritual locks the infusion picked at
-// the arm. The arm reports (and its VFX tints with) that element and pays all the EP, infusion included; the fire
-// strikes with it, cost-free, even after the player's next action went out uninfused (infusion turned off). Driven
-// through a real ACombatOrchestrator on a bare 1v1. Unproven here: the colour on screen. These skills have no montage, so
-// the arm context the VFX reads is gone before a check; the arm's result carries the same value (docs/PIE/B-624.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +22,6 @@ namespace
 	constexpr int32 RITUAL_INFUSION_EP = 6;
 	constexpr int32 RITUAL_INFUSION_START_EP = 60;
 	constexpr int32 RITUAL_INFUSION_MAX_STEPS = 10;
-	/** Spans the executor's 10 s action timeout at 0.01 s a frame. */
 	constexpr int32 RITUAL_INFUSION_SETTLE_FRAMES = 1100;
 	constexpr int32 RITUAL_INFUSION_BATTLE_SEED = 6240;
 
@@ -70,7 +62,6 @@ BEGIN_DEFINE_SPEC(FRitualInfusionSpec, "WoR.Combat.RitualInfusion",
 		return Stats ? Stats->CurrentHP : 0;
 	}
 
-	/** Hero's recorded results, in order. */
 	TArray<FActionResult> HeroResults() const
 	{
 		TArray<FActionResult> Out;
@@ -84,8 +75,6 @@ BEGIN_DEFINE_SPEC(FRitualInfusionSpec, "WoR.Combat.RitualInfusion",
 		return Out;
 	}
 
-	/** Plays turns until the ritual has fired (Hero's result after the arm that dealt damage) or the cap. On Hero's
-	 *  first normal turn after the arm it plays PlainStrike with no infusion: the player turned infusion off. */
 	void PlayUntilFired(int32 FoeHPAfterArm, bool &bPlayedPlain)
 	{
 		UTurnManager *TurnManager = TestWorld->GetSubsystem<UTurnManager>();
@@ -101,10 +90,10 @@ BEGIN_DEFINE_SPEC(FRitualInfusionSpec, "WoR.Combat.RitualInfusion",
 				TestWorld->Tick(RITUAL_INFUSION_SETTLE_FRAMES);
 				if (Orchestrator->GetCurrentActor() != Hero)
 				{
-					continue; // the strike ended the turn
+					continue;
 				}
 			}
-			Orchestrator->OnActionCompleted(); // ends the current normal turn; an Execution turn fires inside the advance
+			Orchestrator->OnActionCompleted();
 			TestWorld->Tick(RITUAL_INFUSION_SETTLE_FRAMES);
 		}
 	}
@@ -122,7 +111,7 @@ void FRitualInfusionSpec::Define()
 		Executor = TestWorld->GetSubsystem<UActionExecutor>();
 
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
-		Data->CharacterClass = ECharacterClass::Caster; // an Innate source to infuse with
+		Data->CharacterClass = ECharacterClass::Caster;
 		Data->InnateElement = ESpellElement::Fire;
 		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, NewObject<UWeaponData>(GetTransientPackage()));
 		Hero = Loadout ? Loadout->GetOwner() : nullptr;
@@ -138,7 +127,7 @@ void FRitualInfusionSpec::Define()
 		Ritual->AddToRoot();
 		PlainStrike = NewObject<UAbilityData>(GetTransientPackage());
 		PlainStrike->Name = TEXT("Montage-less Plain Strike");
-		PlainStrike->BaseDamage = 0; // only the ritual's fire moves the foe's HP
+		PlainStrike->BaseDamage = 0;
 		PlainStrike->ExecutionType = EAbilityExecutionType::Melee;
 		PlainStrike->bIsAttack = true;
 		PlainStrike->AddToRoot();
@@ -228,7 +217,7 @@ void FRitualInfusionSpec::Define()
 		Spell->BaseEnergyCost = RITUAL_INFUSION_EP;
 		Spell->ExecutionType = EAbilityExecutionType::Ranged;
 		Spell->TargetType = ETargetType::Enemy;
-		Spell->Element = ESpellElement::Generic; // inherit: takes the caster's source element
+		Spell->Element = ESpellElement::Generic;
 		Spell->ActivationDelay = RITUAL_INFUSION_DELAY_TURNS;
 		FAction Action;
 		Action.ActionType = EActionType::Spell;
@@ -260,4 +249,4 @@ void FRitualInfusionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

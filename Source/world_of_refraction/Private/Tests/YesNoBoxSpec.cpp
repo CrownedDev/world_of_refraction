@@ -1,6 +1,3 @@
-// YesNoBoxSpec.cpp
-// B-660: the shared Yes / No box: No lit first, Left / Right move, Confirm answers once, Back is No, every key is the
-// box's while it is open. The screens' own asks are in their specs.
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
@@ -61,7 +58,6 @@ void FYesNoBoxSpec::Define()
 		Box->Choose(true);
 		TestEqual(TEXT("a click on a closed box does nothing"), Yes, 1);
 
-		// An answer may ask again (the next row's question): the box is closed when the answer runs.
 		Box->Ask(Question, [Box, &Yes](bool bYes)
 		{
 			Yes += bYes ? 1 : 0;

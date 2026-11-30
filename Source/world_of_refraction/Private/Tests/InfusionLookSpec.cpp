@@ -1,8 +1,4 @@
-// InfusionLookSpec.cpp
-// B-626 (D-277, Crown 2026-11-25): an infusion's look depends on its source. A weapon crystal shows the weapon glow, an
-// adapter a ring flame on its finger, Innate / Evolution / Raw a body aura. Rings take fingers in loadout slot order,
-// index first (Q-626: the right hand). Stacked same-element sources each show their kind. Unproven here: the look on
-// screen (no art yet; docs/PIE/B-626.md).
+// D-277, Q-626
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -137,4 +133,4 @@ void FInfusionLookSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

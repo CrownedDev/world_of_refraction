@@ -1,5 +1,3 @@
-// CosmeticsData.cpp
-// Data-driven (no behaviour) - see CosmeticsData.h. Debug dump and editor validation only.
 
 #include "Character/CosmeticsData.h"
 #include "Animation/AnimMontage.h"

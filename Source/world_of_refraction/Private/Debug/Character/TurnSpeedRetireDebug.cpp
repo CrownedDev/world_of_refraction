@@ -1,4 +1,3 @@
-// TurnSpeedRetireDebug.cpp
 
 #include "Debug/Character/TurnSpeedRetireDebug.h"
 

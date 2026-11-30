@@ -1,4 +1,3 @@
-// TurnStartEnergyDebug.cpp
 
 #include "Debug/Combat/TurnStartEnergyDebug.h"
 #include "Character/CharacterData.h"
@@ -21,7 +20,6 @@ namespace
 		TEXT("DEBUG: each combatant's EP and what its next turn start refills (B-173, D-089)."),
 		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World) { UTurnStartEnergyDebug::PrintEnergy(World); }));
 
-	/** Why the next turn start would add nothing; empty when it adds EP. Mirrors ServerGainEnergy's gates. */
 	FString RefusalReason(const UCharacterDataComponent &Char, int32 Offer)
 	{
 		if (!Char.bIsAlive)

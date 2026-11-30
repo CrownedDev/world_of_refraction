@@ -1,6 +1,3 @@
-// EncounterDataSpec.cpp
-// B-074: an enemy team authored as UEncounterData takes the field, up to three strong; a field
-// encounter without one fights its own pawn alone.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -13,7 +10,6 @@ BEGIN_DEFINE_SPEC(FEncounterDataSpec, "WoR.Combat.EncounterData",
 				  EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FWoRTestWorld> TestWorld;
 
-	/** A team of Count fresh enemies. */
 	UEncounterData *NewEncounter(int32 Count)
 	{
 		UEncounterData *Encounter = NewObject<UEncounterData>(GetTransientPackage());
@@ -74,4 +70,4 @@ void FEncounterDataSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

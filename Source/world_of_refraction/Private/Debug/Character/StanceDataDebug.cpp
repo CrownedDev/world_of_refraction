@@ -1,5 +1,3 @@
-// StanceDataDebug.cpp
-// Debug utilities implementation
 
 #include "Debug/Character/StanceDataDebug.h"
 #include "Character/StanceData.h"

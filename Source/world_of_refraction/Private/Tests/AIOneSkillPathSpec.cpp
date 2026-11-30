@@ -1,9 +1,4 @@
-// AIOneSkillPathSpec.cpp
-// B-345 (D-136): spells and abilities share one AI scoring path, and the weights sit in UCombatTuningData.
-// At default weights the one path builds the same probe actions as the old spell / ability twins did,
-// and for a fixed scenario (two spells, an ability, an ability the AI can't pay for) it picks the same
-// skill the old twin loops picked: the best affordable estimate, first on a tie, with the strongest
-// unaffordable one held for the Emerald. Status buildup is 0 here, so a skill's score is its damage.
+// D-136
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,10 +16,8 @@ namespace
 	constexpr int32 ONE_PATH_TEST_WEAK_DAMAGE = 5;
 	constexpr int32 ONE_PATH_TEST_STRONG_DAMAGE = 40;
 	constexpr int32 ONE_PATH_TEST_MID_DAMAGE = 20;
-	/** Far above every affordable skill, so the held (unaffordable) one is the strongest. */
 	constexpr int32 ONE_PATH_TEST_HELD_DAMAGE = 200;
 	constexpr int32 ONE_PATH_TEST_ATTACKER_EP = 10;
-	/** Above the attacker's EP: the held ability can't be paid for. */
 	constexpr int32 ONE_PATH_TEST_HELD_COST = 50;
 	constexpr int32 ONE_PATH_TEST_INFUSION_LEVEL = 1;
 }
@@ -52,20 +45,18 @@ BEGIN_DEFINE_SPEC(FAIOneSkillPathSpec, "WoR.AI.OneSkillPath",
 		return Ability;
 	}
 
-	/** The probe the old EstimateSpellDamage built (before B-345). */
 	static FAction OldSpellProbe(AActor *Target, USpellData *Spell, int32 Level, EInfusionSourceOption Source)
 	{
 		FAction Action;
 		Action.ActionType = EActionType::Spell;
 		Action.SpellData = Spell;
-		Action.SpellSource = ESpellSource::Innate; // no loadout: the old code's fallback
+		Action.SpellSource = ESpellSource::Innate;
 		Action.SpellInfusionLevel = Level;
 		Action.SelectedSource = Level > 0 ? Source : EInfusionSourceOption::None;
 		Action.Targets.Add(Target);
 		return Action;
 	}
 
-	/** The probe the old EstimateAbilityDamage built (before B-345). */
 	static FAction OldAbilityProbe(AActor *Target, UAbilityData *Ability, int32 Level, EInfusionSourceOption Source)
 	{
 		FAction Action;
@@ -101,7 +92,7 @@ void FAIOneSkillPathSpec::Define()
 		Target = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		if (!TestNotNull(TEXT("AI"), AI) || !TestNotNull(TEXT("Attacker"), Attacker) || !TestNotNull(TEXT("Target"), Target))
 		{
-			AI = nullptr; // each case returns early
+			AI = nullptr;
 			return;
 		}
 		UCharacterDataComponent *Char = Attacker->FindComponentByClass<UCharacterDataComponent>();
@@ -178,7 +169,6 @@ void FAIOneSkillPathSpec::Define()
 			return;
 		}
 
-		// The old spell loop's pick: the best affordable estimate (status 0 here), first on a tie.
 		const int32 OldWeak = AI->EstimateActionDamage(Attacker, Target, OldSpellProbe(Target, WeakSpell, 0, EInfusionSourceOption::None));
 		const int32 OldStrong = AI->EstimateActionDamage(Attacker, Target, OldSpellProbe(Target, StrongSpell, 0, EInfusionSourceOption::None));
 		USpellData *OldSpellPick = OldStrong > OldWeak ? StrongSpell : WeakSpell;
@@ -248,4 +238,4 @@ void FAIOneSkillPathSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

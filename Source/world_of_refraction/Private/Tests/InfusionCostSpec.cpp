@@ -1,12 +1,4 @@
-// InfusionCostSpec.cpp
-// B-136: what an infused action costs (UActionExecutor::CalculateActionEnergyCost, the preview that is
-// also the EP spend, and UInfusionCostHelper's HP cost). B-334 (D-126): the EP cost is the base x the
-// charge level (L0 / L1 x1, L2 x2), for spells and abilities alike; an infused ability's base carries
-// INFUSION_ENERGY_MULTIPLIER (D-035 stands: x1.5 at L1, x3.0 at L2); the stat surcharge is gone (Q-334).
-// Crystal-powered casts and a deferred fire cost no EP. The HP cost is the infused EP as a share of max
-// EP, applied to max HP, x HP_BACKLASH_MULTIPLIER, less Efficiency (capped 50%) and Resistance (D-271), and
-// only at L2 (ApplyCommitCosts, checked through the friend access). Expectations are literals, so a changed number fails here on purpose.
-// Damage and status charge bands are WoR.Status.InfusedBuildup; wear is WoR.Durability.CrystalBreak.
+// D-126, D-035, Q-334, D-271
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,34 +21,31 @@ namespace
 	constexpr int32 COST_TEST_L1 = 1;
 	constexpr int32 COST_TEST_L2 = 2;
 	constexpr int32 COST_TEST_PAST_MAX_LEVEL = 3;
-	/** D-126: the charge level is the multiplier (x1 with no charge). */
+	// D-126
 	constexpr float COST_TEST_LEVEL_MULT_L0 = 1.0f;
 	constexpr float COST_TEST_LEVEL_MULT_L1 = 1.0f;
 	constexpr float COST_TEST_LEVEL_MULT_L2 = 2.0f;
-	/** D-035 stands: an infused ability's base is x1.5. */
+	// D-035
 	constexpr float COST_TEST_D035_SURCHARGE = 1.5f;
-	/** Costs of a 100-EP action on a neutral caster (D-126). */
+	// D-126
 	constexpr int32 COST_TEST_ABILITY_L1_EP = 150;
 	constexpr int32 COST_TEST_ABILITY_L2_EP = 300;
 	constexpr int32 COST_TEST_ABILITY_SOURCE_ONLY_EP = 150;
 	constexpr int32 COST_TEST_SPELL_L1_EP = 100;
 	constexpr int32 COST_TEST_SPELL_L2_EP = 200;
-	/** A +20% stat buff no longer adds a surcharge (Q-334). */
+	// Q-334
 	constexpr float COST_TEST_STAT_SWING_PERCENT = 20.0f;
 	constexpr int32 COST_TEST_STAT_EFFECT_ID = 9601;
 	constexpr int32 COST_TEST_DURATION_TURNS = 3;
-	/** 100 EP of 200 is half: half of 400 HP is 200, x0.15 (D-271) is 30, less 20% Resistance is 24. */
+	// D-271
 	constexpr int32 COST_TEST_MAX_EP = 200;
 	constexpr int32 COST_TEST_MAX_HP = 400;
 	constexpr int32 COST_TEST_HP_COST = 30;
 	constexpr float COST_TEST_RESIST_PERCENT = 20.0f;
 	constexpr int32 COST_TEST_HP_COST_RESISTED = 24;
-	/** An L2 innate spell's 200 EP is all of 200 max EP: all of 400 max HP, x0.15. */
 	constexpr int32 COST_TEST_SPELL_L2_HP_COST = 60;
-	/** An L2 Raw ability's 300 EP is 1.5x of 200 max EP: 1.5x of 400 max HP, x0.15. */
 	constexpr int32 COST_TEST_ABILITY_L2_HP_COST = 90;
-	/** D-271 scaling of a 100 HP basis: x0.15 is 15; 30% Efficiency leaves 10.5; gear's 80% is capped at 50% (7.5);
-	 *  a net debuff below 0 cuts nothing (15); then 50% Resistance halves (3.75). */
+	// D-271
 	constexpr float COST_TEST_BACKLASH_BASIS = 100.0f;
 	constexpr float COST_TEST_BACKLASH_PLAIN = 15.0f;
 	constexpr float COST_TEST_EFFICIENCY_STATS = 0.3f;
@@ -112,7 +101,6 @@ BEGIN_DEFINE_SPEC(FInfusionCostSpec, "WoR.Infusion.Cost",
 		return Executor->CalculateActionEnergyCost(Caster, SpellAction(Source, Level));
 	}
 
-	/** The HP cost ApplyCommitCosts stashes for Action (paid at finalize), read through the friend access. */
 	int32 CommitHPCost(const FAction &Action)
 	{
 		Executor->CurrentExecutionContext.Emplace();
@@ -148,7 +136,7 @@ void FInfusionCostSpec::Define()
 		if (!TestNotNull(TEXT("ActionExecutor"), Executor) || !TestNotNull(TEXT("SkillEffectManager"), Effects) ||
 			!TestNotNull(TEXT("Caster stats"), Stats))
 		{
-			Executor = nullptr; // each case returns early
+			Executor = nullptr;
 		}
 	});
 
@@ -268,4 +256,4 @@ void FInfusionCostSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

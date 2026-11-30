@@ -1,5 +1,3 @@
-// EWeaponSlotType.h
-// Slot type enums for character loadout configuration
 
 #pragma once
 

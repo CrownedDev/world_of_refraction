@@ -1,4 +1,3 @@
-// RecruitCardWidget.cpp
 
 #include "UI/Party/RecruitCardWidget.h"
 
@@ -18,20 +17,18 @@
 
 namespace RecruitCardStyle
 {
-	// This screen's own layout (mockup hub/hud/3_recruit_card, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float CardWidth = 900.0f;
 	constexpr float CardPadding = 54.0f;
 	constexpr float LabelWidth = 300.0f;
 	constexpr float ChoicePadding = 18.0f;
-	/** "Invite for this run", or one line per other slot that can step out. */
 	constexpr int32 MaxChoices = PartyConstants::MAX_PARTY_MEMBERS;
 }
 
 URecruitCardWidget::URecruitCardWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself
+	SetIsFocusable(true);
 }
 
 URecruitCardWidget *URecruitCardWidget::Open(APlayerController *PC, UPartyInteractionComponent *InRecruit)
@@ -113,7 +110,7 @@ TSharedRef<SWidget> URecruitCardWidget::RebuildWidget()
 		CardSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		CardSlot->SetHorizontalAlignment(HAlign_Center);
 		CardSlot->SetVerticalAlignment(VAlign_Center);
-		UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+		UTextBlock *Hints = MakeHintBar(WidgetTree);
 		WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "Up / Down  Choose        {Confirm}  Invite        {Back}  Not now"));
 		AddToColumn(Main, Hints)->SetHorizontalAlignment(HAlign_Right);
 	}
@@ -130,7 +127,7 @@ void URecruitCardWidget::NativeOnActivated()
 
 UWidget *URecruitCardWidget::NativeGetDesiredFocusTarget() const
 {
-	return const_cast<URecruitCardWidget *>(this); // the screen itself takes the keys (NativeOnKeyDown)
+	return const_cast<URecruitCardWidget *>(this);
 }
 
 int32 URecruitCardWidget::GetChoiceCount() const
@@ -169,7 +166,7 @@ void URecruitCardWidget::Refresh()
 	SelectedChoice = Count > 0 ? FMath::Clamp(SelectedChoice, 0, Count - 1) : 0;
 	if (!NameText)
 	{
-		return; // headless
+		return;
 	}
 	NameText->SetText(Card.Name);
 	ClassText->SetText(Card.ClassName);
@@ -203,7 +200,7 @@ void URecruitCardWidget::MoveSelection(int32 Delta)
 
 void URecruitCardWidget::PressInvite()
 {
-	Refresh(); // the party may have changed since the card was drawn
+	Refresh();
 	UPartyInteractionComponent *Source = Recruit.Get();
 	const APlayerController *PC = GetOwningPlayer();
 	if (Source && PC && PC->GetPawn() && !Source->IsWithinReach(PC->GetPawn()))
@@ -248,7 +245,6 @@ FReply URecruitCardWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FK
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -273,7 +269,6 @@ int32 URecruitCardWidget::FindChoiceUnder(const FPointerEvent &MouseEvent) const
 
 FReply URecruitCardWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a choice, so a resting cursor doesn't fight the keys.
 	const int32 Choice = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindChoiceUnder(InMouseEvent);
 	if (Choice != INDEX_NONE && Choice != SelectedChoice)
 	{

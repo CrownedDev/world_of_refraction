@@ -1,11 +1,4 @@
-// StatusBreakSpec.cpp
-// Status breaks (B-063): a full bar's effect lasts STATUS_CAP_TURNS of the holder's own turns,
-// counted by the one rule (FTurnSpan, D-051): the landing turn counts if it is the holder's,
-// and the break ends as the holder's turn after those starts, before its payouts.
-// Also: Burn pays out exactly once per counted turn; Water slows Spell Speed (B-170h2b: the action rows, Q-170e);
-// Broken Darkness drains EP. B-170h2: Wind's old place delay went with the speed timeline (its action row is below).
-// Break sizes (B-286): SB-19 Burn 8% of max HP, SB-20 Earth defence down 30%, SB-22 Water slows
-// Spell Speed 30%, SB-28 Reality deals 25% of max HP at once and can kill.
+// D-051, Q-170e, SB-19, SB-20, SB-22, SB-28
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -23,15 +16,12 @@ namespace
 {
 	constexpr int32 BREAK_TEST_TWO_TURNS = 2;
 
-	// The rules' numbers (docs/Rules/03-status-bars.md), written out so a changed constant fails here.
 	constexpr float B286_SB19_BURN_MAX_HP_FRACTION = 0.08f;
 	constexpr float B286_SB20_EARTH_DEFENSE_DOWN_PERCENT = 30.0f;
 	constexpr float B286_SB22_WATER_SPEED_SLOW_PERCENT = 30.0f;
 	constexpr float B286_SB28_REALITY_MAX_HP_FRACTION = 0.25f;
-	/** HP left on the holder so the Reality break is a killing blow. */
 	constexpr int32 B286_REALITY_LETHAL_HP = 1;
 
-	/** B-170d: a bank big enough to show an action taken (Max 2 with no action points). */
 	constexpr int32 BREAK_TEST_BANK = 2;
 }
 
@@ -56,8 +46,6 @@ BEGIN_DEFINE_SPEC(FStatusBreakSpec, "WoR.Effects.StatusBreaks",
 		return EffectManager->HasEffectOfType(Actor, Type);
 	}
 
-	/** B-170d: a 1v1 fight; the holder banks 2 actions (Max) so a loss shows. False (recorded) when the setup didn't
-	 *  hold. */
 	bool StartPipsFight(AActor *&OutHolder, AActor *&OutAttacker)
 	{
 		if (!EffectManager || !TurnManager)
@@ -93,7 +81,7 @@ void FStatusBreakSpec::Define()
 		It("counts the landing turn when it lands on the holder's own turn", [this]()
 		{
 			FTurnSpan Span = FTurnSpan::OfHolderTurns(1);
-			Span.CountHolderTurn(); // the landing turn ends
+			Span.CountHolderTurn();
 			TestTrue(TEXT("Ends as the holder's next turn starts"), Span.EndsAtHolderTurnStart());
 		});
 
@@ -336,7 +324,7 @@ void FStatusBreakSpec::Define()
 		});
 	});
 
-	// B-170d (Q-170e, ActionPips.md §3.4): the Water, Wind and Ice rows take actions; in a fight, with a bank to show it.
+	// Q-170e
 	Describe("A full bar in an action-pips fight", [this]()
 	{
 		BeforeEach([this]()
@@ -404,7 +392,7 @@ void FStatusBreakSpec::Define()
 			{
 				TestEqual(TEXT("-1 action"), Char->GetWaitingActionChanges()[0].Change, -CombatConstants::WIND_BREAK_ACTIONS_LOST);
 			}
-			Char->ApplyWaitingActionChanges(); // the holder's next turn start
+			Char->ApplyWaitingActionChanges();
 			TestEqual(TEXT("Taken at the next turn start"), Char->CurrentActions, BankBefore - CombatConstants::WIND_BREAK_ACTIONS_LOST);
 		});
 	});

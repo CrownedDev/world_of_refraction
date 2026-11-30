@@ -1,5 +1,3 @@
-// CurrencyClampSpec.cpp
-// B-075: a balance stops at the int32 limit instead of wrapping negative.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -38,7 +36,7 @@ void FCurrencyClampSpec::Define()
 		Holder->AddInstanceComponent(Wallet);
 		Wallet->RegisterComponent();
 
-		for (const ECurrencyType Currency : CurrencyBalances::ALL) // B-333b / B-361b: every live balance, no typed essence
+		for (const ECurrencyType Currency : CurrencyBalances::ALL)
 		{
 			TestTrue(TEXT("Add to near the limit"), Wallet->Add(Currency, TNumericLimits<int32>::Max() - CURRENCY_CLAMP_TEST_AMOUNT));
 			Wallet->Add(Currency, CURRENCY_CLAMP_TEST_AMOUNT * 2);
@@ -47,4 +45,4 @@ void FCurrencyClampSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

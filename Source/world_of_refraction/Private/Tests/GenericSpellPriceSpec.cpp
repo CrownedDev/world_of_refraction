@@ -1,6 +1,4 @@
-// GenericSpellPriceSpec.cpp
-// B-296 (D-105), updated by B-333 (D-125): Quartz folded into Elemental, so a Generic spell costs exactly what a
-// Fire spell of its tier costs: Skill + Elemental essence at the tier, and the same Prisms.
+// D-105, D-125
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -64,4 +62,4 @@ void FGenericSpellPriceSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

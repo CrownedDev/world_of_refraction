@@ -1,4 +1,3 @@
-// MaxResourcesDebug.cpp
 
 #include "Debug/Currency/MaxResourcesDebug.h"
 #include "Currency/CurrencyComponent.h"
@@ -52,7 +51,7 @@ namespace
 					GEngine->AddOnScreenDebugMessage(-1, MAX_RESOURCES_SCREEN_SECONDS, FColor::Cyan, Report);
 				}
 			}));
-#endif // !UE_BUILD_SHIPPING
+#endif
 }
 
 TArray<FString> WoRMaxResources::TopUp(UCurrencyComponent &Wallet, int32 Target)
@@ -63,7 +62,6 @@ TArray<FString> WoRMaxResources::TopUp(UCurrencyComponent &Wallet, int32 Target)
 		const int32 Before = Wallet.GetBalance(Currency);
 		if (Before < Target && Wallet.Add(Currency, Target - Before))
 		{
-			// The name the player sees (Gold and Prisms are shown swapped, WoRGameNames).
 			Lines.Add(FString::Printf(TEXT("%s %d -> %d"), *WoRGameNames::GetCurrencyName(Currency).ToString(), Before, Wallet.GetBalance(Currency)));
 		}
 	}

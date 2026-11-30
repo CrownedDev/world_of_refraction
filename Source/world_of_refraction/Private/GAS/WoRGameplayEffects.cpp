@@ -1,4 +1,3 @@
-// WoRGameplayEffects.cpp
 
 #include "GAS/WoRGameplayEffects.h"
 #include "GameplayEffectComponents/AssetTagsGameplayEffectComponent.h"
@@ -34,9 +33,7 @@ void UWoRGameplayEffect::AddGrantedTag(const FGameplayTag &Tag)
 	GrantedTags->SetAndApplyTargetTagChanges(Tags);
 }
 
-// TODO: B-042c - no stacking policy on the lasting GEs: the facade mirrors the enum path's
-// identity / refresh / stack decision (D-012, D-053, Q-044) through FWoREffectSpecBuilder::Apply,
-// which replaces the GE with the same identity, so GAS stacking stays off.
+// TODO: B-042c - no stacking policy on the lasting GEs: the facade mirrors the enum path's identity / refresh / stack decision (D-012, D-053, Q-044) through FWoREffectSpecBuilder::Apply, which replaces the GE with the same identity, so GAS stacking stays off.
 
 UWoRGE_Stun::UWoRGE_Stun()
 {
@@ -180,7 +177,6 @@ TSubclassOf<UGameplayEffect> UWoRGE_StatSources::GetClassFor(EWorldPillar Pillar
 
 namespace
 {
-	/** One Additive modifier on Attribute sized by the SetByCaller DataTag (B-043a costs). */
 	FGameplayModifierInfo MakeSetByCallerAdd(const FGameplayAttribute &Attribute, const FGameplayTag &DataTag)
 	{
 		FSetByCallerFloat SetByCaller;
@@ -211,7 +207,6 @@ void UWoRGE_StatSources::AddSourceModifiers(const FGameplayAttribute &Attribute)
 {
 	DurationPolicy = EGameplayEffectDurationType::Infinite;
 	AddAssetTag(WoRTags::Effect_Family_StatSources);
-	// Each layer multiplies the result (MultiplyCompound): base x gear x stone x transient.
 	const FGameplayTag Layers[] = {WoRTags::SetByCaller_Stat_Gear, WoRTags::SetByCaller_Stat_Stone, WoRTags::SetByCaller_Stat_Transient};
 	for (const FGameplayTag &Layer : Layers)
 	{
@@ -398,7 +393,6 @@ void UWoRGE_PoolSources::AddPoolModifiers(const FGameplayAttribute &Attribute)
 {
 	DurationPolicy = EGameplayEffectDurationType::Infinite;
 	AddAssetTag(WoRTags::Effect_Family_StatSources);
-	// (stat portion + gear) x percent: AddBase lands before the multiply in the aggregator.
 	const TPair<FGameplayTag, EGameplayModOp::Type> Layers[] = {
 		{WoRTags::SetByCaller_Stat_Gear, EGameplayModOp::AddBase},
 		{WoRTags::SetByCaller_Stat_Stone, EGameplayModOp::MultiplyCompound},

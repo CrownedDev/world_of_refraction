@@ -1,7 +1,3 @@
-// ElementImmunityMapSpec.cpp
-// B-249 (DRY audit A9): one element -> elemental-immunity map (SkillEffectClassification::GetElementImmunityType),
-// read by the item executor's resist-or-immunity items and by status buildup's immunity gate. Its GAS tag row
-// (WoRTags::EffectTypeToTag) names the same element, so the three readers agree.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -52,4 +48,4 @@ void FElementImmunityMapSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

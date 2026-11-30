@@ -1,7 +1,4 @@
-// LoadoutSavedSpec.cpp
-// B-440e (D-111): the loadout screen's saved loadouts. The list (active and lore marked, a New line while there is
-// room), using one, making a new one, duplicating (a lore one gives a copy of the player's own) and renaming (a lore
-// one keeps its name; empty and too-long names refused). The v2 screen (Options, Saved loadouts), headless, with no party.
+// D-111
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -173,7 +170,7 @@ void FLoadoutSavedSpec::Define()
 			return;
 		}
 		Screen->ActivateWidget();
-		Screen->PressConfirm(); // Y Options: nothing without a character, so no Saved loadouts line to pick
+		Screen->PressConfirm();
 		Screen->PressA();
 		TestTrue(TEXT("no member: no list"), Screen->GetMode() == ELoadoutV2Mode::List && Screen->GetSavedList().Rows.IsEmpty());
 		Screen->CommitRename(FText::FromString(TEXT("Nothing")));
@@ -183,4 +180,4 @@ void FLoadoutSavedSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

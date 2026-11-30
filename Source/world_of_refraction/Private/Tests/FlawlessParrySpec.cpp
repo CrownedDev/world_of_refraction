@@ -1,8 +1,4 @@
-// FlawlessParrySpec.cpp
-// B-365 (D-158): an attack whose every hit is Perfect Guarded (B-367b: a dodge never counts) is a Flawless Parry, reported once at its
-// last hit; one hit not perfect and it is not; a one-hit attack counts; the condition reads true through WoRConditions.
-// B-367 (D-161): a perfect defense that ends the attack at an interrupt point, every hit so far perfect, reports one;
-// the debug print lists a skill's interrupt points.
+// D-158, D-161
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,7 +13,6 @@ namespace
 {
 	constexpr int32 FLAWLESS_TEST_HITS = 3;
 
-	/** Feeds a hit pattern through one tally; returns how many times it reported a Flawless Parry. */
 	int32 FlawlessReports(const TArray<bool> &PerfectHits)
 	{
 		FlawlessParry::FTally Tally;
@@ -44,7 +39,6 @@ void FFlawlessParrySpec::Define()
 		TestFalse(TEXT("a failed defense"), FlawlessParry::IsPerfectHit(EDefenseType::Block, false, true));
 		TestFalse(TEXT("undefended"), FlawlessParry::IsPerfectHit(EDefenseType::None, true, true));
 
-		// Perfect Guard, Perfect Dodge, Perfect Guard: the dodged hit breaks the Flawless Parry.
 		TestEqual(TEXT("one hit dodged perfectly: never"), FlawlessReports({
 			FlawlessParry::IsPerfectHit(EDefenseType::Block, true, true),
 			FlawlessParry::IsPerfectHit(EDefenseType::Dodge, true, true),
@@ -70,7 +64,7 @@ void FFlawlessParrySpec::Define()
 	{
 		FlawlessParry::FTally Ended;
 		Ended.AddHit(true, FLAWLESS_TEST_HITS);
-		Ended.AddHit(true, FLAWLESS_TEST_HITS); // the interrupt point: perfect, the attack ends here
+		Ended.AddHit(true, FLAWLESS_TEST_HITS);
 		TestTrue(TEXT("a closed spell target is kept as flawless so far"), Ended.IsFlawlessSoFar());
 		TestTrue(TEXT("and asking does not report"), Ended.IsFlawlessSoFar());
 		TestTrue(TEXT("ended at the interrupt point: flawless"), Ended.EndAtInterrupt());
@@ -83,7 +77,7 @@ void FFlawlessParrySpec::Define()
 		TestFalse(TEXT("an earlier hit not perfect: none"), Missed.EndAtInterrupt());
 
 		FlawlessParry::FTally Last;
-		Last.AddHit(true, 1); // the interrupt point was the last hit: already reported there
+		Last.AddHit(true, 1);
 		TestFalse(TEXT("no second report"), Last.EndAtInterrupt());
 
 		FlawlessParry::FTally Unjudged;
@@ -128,4 +122,4 @@ void FFlawlessParrySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

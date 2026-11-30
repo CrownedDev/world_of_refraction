@@ -1,7 +1,4 @@
-// RunTierDropSpec.cpp
-// B-510 (D-219, D-221 stage 1b): a lost run costs tier. Running out of wipes, a quit and a game closed mid-run lower
-// every piece the party wears at that moment by GearTierLoss::RANKS_LOST_ON_LOST_RUN, never below F, once; an extract
-// and a boss win cost nothing. A home piece taken off before a quit keeps its tier.
+// D-219, D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,8 +15,8 @@ namespace
 	constexpr int32 TIER_DROP_TEST_SEED = 510;
 	const FName TIER_DROP_KEY(TEXT("TierDropTester"));
 	constexpr EItemTier TIER_DROP_START = EItemTier::S_Tier;
-	constexpr EItemTier TIER_DROP_AFTER = EItemTier::C_Tier; // S less 3
-	constexpr EItemTier TIER_DROP_LOW_START = EItemTier::D_Tier; // D less 3 is below F
+	constexpr EItemTier TIER_DROP_AFTER = EItemTier::C_Tier;
+	constexpr EItemTier TIER_DROP_LOW_START = EItemTier::D_Tier;
 	constexpr EItemTier TIER_DROP_APPAREL_START = EItemTier::A_Tier;
 	constexpr EItemTier TIER_DROP_APPAREL_AFTER = EItemTier::D_Tier;
 }
@@ -51,7 +48,6 @@ BEGIN_DEFINE_SPEC(FRunTierDropSpec, "WoR.Run.TierDrop", EAutomationTestFlags_App
 		Pool->SetWornGear(TIER_DROP_KEY, Worn);
 	}
 
-	/** The hub wears an S-tier sword and A-tier apparel, with an S-tier spare at home; then the run opens. */
 	void StartRun(EItemTier WornTier = TIER_DROP_START)
 	{
 		WornID = AddWeapon(WornTier);
@@ -125,7 +121,7 @@ void FRunTierDropSpec::Define()
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
 		StartRun();
 		Pool->TakeOnRun(SpareID);
-		Wear(SpareID); // the run swapped the hub's sword for the spare
+		Wear(SpareID);
 		Pool->CloseRun(EPoolRunEnding::Quit);
 		TestEqual(TEXT("the sword worn at the quit drops"), TierOf(SpareID), TIER_DROP_AFTER);
 		TestEqual(TEXT("the sword taken off before the quit keeps S"), TierOf(WornID), TIER_DROP_START);
@@ -141,9 +137,9 @@ void FRunTierDropSpec::Define()
 		StartRun();
 		Run->SettleRunAsQuit(/*bTravelIfAway=*/false);
 		TestEqual(TEXT("S to C, once"), TierOf(WornID), TIER_DROP_AFTER);
-		Run->SettleRunAsQuit(/*bTravelIfAway=*/false); // no run left to settle
+		Run->SettleRunAsQuit(/*bTravelIfAway=*/false);
 		TestEqual(TEXT("no second drop"), TierOf(WornID), TIER_DROP_AFTER);
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

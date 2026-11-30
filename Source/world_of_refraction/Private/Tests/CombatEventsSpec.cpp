@@ -1,7 +1,4 @@
-// CombatEventsSpec.cpp
-// GAS stage 3 (B-042d, Q-044j): the effect manager sends Event.Combat.* GameplayEvents to the
-// actor they happen to (hit, defense resolved, turn start, turn end), with the right instigator
-// and magnitude, and an actor with no ability system component gets nothing.
+// Q-044j
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +33,6 @@ BEGIN_DEFINE_SPEC(FCombatEventsSpec, "WoR.GAS.CombatEvents",
 			[this](const FGameplayEventData *Payload) { Received.Add(*Payload); });
 	}
 
-	/** The one event received, checked against what was expected. */
 	void TestReceived(const FGameplayTag &Event, const AActor *Instigator, float Magnitude)
 	{
 		if (!TestEqual(FString::Printf(TEXT("One %s"), *Event.ToString()), Received.Num(), 1))
@@ -67,7 +63,7 @@ void FCombatEventsSpec::Define()
 		Received.Reset();
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("AbilitySystemComponent"), ASC))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 
@@ -118,10 +114,9 @@ void FCombatEventsSpec::Define()
 	{
 		if (!EffectManager) return;
 		TestFalse(TEXT("Not sent"), WoRCombatEvents::Send(Foe, WoRTags::Event_Combat_Hit, Hero, EVENTS_HIT_DAMAGE));
-		// The automation run fails on a logged error, so this also proves no error is logged.
 		EffectManager->ProcessStartOfTurnEffects(Foe);
 		TestTrue(TEXT("Sent to the hero"), WoRCombatEvents::Send(Hero, WoRTags::Event_Combat_Hit, Foe, EVENTS_HIT_DAMAGE));
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

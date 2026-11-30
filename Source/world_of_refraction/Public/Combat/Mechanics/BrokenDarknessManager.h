@@ -1,5 +1,3 @@
-// BrokenDarknessManager.h
-// Component for handling BrokenDarkness transformation and absorption energy
 
 #pragma once
 
@@ -12,18 +10,14 @@
 #include "Loadout/CarriedGearState.h"
 #include "BrokenDarknessManager.generated.h"
 
-/** Broken Darkness strain tuning (deficit model). Header-homed because BOTH the manager
- *  (AddStrain) and the caller (ActionExecutor::CheckBrokenDarknessBreak, which computes the
- *  per-cast deficit incl. the spell-infusion bonus) read these. The break-chance /
- *  absorption constants stay TU-local in BrokenDarknessManager.cpp. */
 namespace BrokenDarknessConstants
 {
-	constexpr float STRAIN_PER_DEFICIT_POINT   = 3.2f;    // FLAT strain points per point of requirement deficit
-	constexpr float STRAIN_THRESHOLD_PER_EP    = 2.0f;    // break threshold = MaxEP × this (bigger pool = longer fuse)
-	constexpr int32 STRAIN_INFUSION_DEFICIT_L1 = 2;       // infused spell adds +2 deficit-equivalent (additive)
-	constexpr int32 STRAIN_INFUSION_DEFICIT_L2 = 4;       // L2 adds +4
-	constexpr float STRAIN_POWER_FACTOR_MAX    = 3.0f;    // cap on (1 + SpellDamageFrac)
-	constexpr float STRAIN_CONTROL_FACTOR_MIN  = 0.333f;  // floor on (1 - DefenceFrac): strain reduced at most ÷3
+	constexpr float STRAIN_PER_DEFICIT_POINT   = 3.2f;
+	constexpr float STRAIN_THRESHOLD_PER_EP    = 2.0f;
+	constexpr int32 STRAIN_INFUSION_DEFICIT_L1 = 2;
+	constexpr int32 STRAIN_INFUSION_DEFICIT_L2 = 4;
+	constexpr float STRAIN_POWER_FACTOR_MAX    = 3.0f;
+	constexpr float STRAIN_CONTROL_FACTOR_MIN  = 0.333f;
 }
 
 class USpellData;
@@ -32,7 +26,6 @@ class UCharacterData;
 class UDefenseSystem;
 class UCharacterDataComponent;
 
-// Delegates
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBrokenDarknessTransformed, AActor *, Actor);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnEnergyAbsorbed, AActor *, Actor, float, AmountAbsorbed, ESpellElement, AbsorbedElement);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnOverloadStateChanged, AActor *, Actor, bool, bIsOverloaded);
@@ -61,43 +54,24 @@ public:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
-	/** Flip a character-created ("born") BD into BD runtime state: sets bIsFlipped
-	 *  and seeds the base Darkness pool. No-ops if already flipped, or if the owner
-	 *  is not a born BD.
-	 *
-	 *  Called by UCharacterDataComponent::BeginPlay's init cascade, immediately
-	 *  after the born-BD flag is seeded — NOT from this component's BeginPlay,
-	 *  which would make it depend on component BeginPlay ordering. Runtime breaks
-	 *  go through TriggerTransformation() instead; both guard on bIsFlipped, so
-	 *  the two paths stay mutually exclusive. */
+	/** Flip a character-created ("born") BD into BD runtime state: sets bIsFlipped and seeds the base Darkness pool. */
 	UFUNCTION(BlueprintCallable, Category = "BrokenDarkness")
 	void InitializeBornBrokenDarkness();
 
-	/** B-115 (Q-115): the absorption pool as this fight leaves it; not carried unless the owner is
-	 *  Broken Darkness by birth. */
+	// Q-115
 	FCarriedAbsorptionState SnapshotCarriedAbsorption() const;
 
-	/** B-115 (Q-115): resumes a carried pool. Call after InitializeBornBrokenDarkness (which seeds
-	 *  base Darkness) and after the EP carry; overload EP is added back above MaxEP. */
+	// Q-115
 	void ApplyCarriedAbsorption(const FCarriedAbsorptionState &Carried);
 
-	/** B-348c (Q-348b): the strain this character built up earlier in the run (FPartyMember::RunStrain), so it keeps
-	 *  building fight to fight until it gives. Ignored once in Broken Darkness (strain is the Darkness → BD path). */
+	// Q-348b
 	void ApplyCarriedStrain(float Strain);
 
-	// ==================== TRANSFORMATION STATE ====================
-
-	/** Is this character currently Broken Darkness (the manager's mirror of
-	 *  current-BD state — set by InitializeBornBrokenDarkness + TriggerTransformation).
-	 *  Name kept for BP/API stability; backed by bIsFlipped. */
+	/** Is this character currently Broken Darkness (the manager's mirror of current-BD state — set by InitializeBornBrokenDarkness + TriggerTransformation). */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness")
 	bool IsTransformed() const { return bIsFlipped; }
 
-	/** B-255 (DRY audit A15): the one "is Actor in Broken Darkness form" check: it has a BD manager that has
-	 *  transformed (the transformation and its revert move the character's BD flag with it). */
 	static bool IsInBDForm(const AActor *Actor);
-
-	// ==================== BREAK SYSTEM ====================
 
 	/**
 	 * Roll for Broken Darkness transformation. Chance is tier-keyed and
@@ -153,28 +127,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Break")
 	static bool DoesAbilityExceedRequirements(UAbilityData *Ability, UCharacterData *Character);
 
-	/**
-	 * Debug/test hook — forces an unconditional transformation into Broken
-	 * Darkness. Bypasses both the break roll (RollForBreak) and the
-	 * InnateElement == Darkness eligibility gate, so any character can be
-	 * transformed regardless of class or element.
-	 *
-	 * Intended only for debug paths — CallInEditor buttons, console commands,
-	 * automated test code. Not part of the production transformation flow
-	 * (that is RollForBreak via ActionExecutor::CheckBrokenDarknessBreak).
-	 * Intentionally retained despite having zero production callers.
-	 */
+	/** Debug/test hook — forces an unconditional transformation into Broken Darkness. */
 	UFUNCTION(BlueprintCallable, Category = "BrokenDarkness|Break")
 	void ForceTransformation();
 
-	/** Forcibly revert this character from Broken Darkness to Darkness. The BD→Darkness direction of the
-	 *  switch — out-of-combat only (healer / forced trigger). Clears all BD runtime state, resets EP to
-	 *  MaxEP (asymmetric: Darkness→BD carries EP over; BD→Darkness resets). No-op if not currently BD
-	 *  (bIsFlipped false). The trigger that CALLS this is not built yet — this is the mechanism only. */
+	/** Forcibly revert this character from Broken Darkness to Darkness. */
 	UFUNCTION(BlueprintCallable, Category = "BrokenDarkness")
 	void RevertTransformation();
-
-	// ==================== FORBIDDEN ELEMENTS ====================
 
 	/**
 	 * Check if element is forbidden (Light/Void)
@@ -207,41 +166,17 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "BrokenDarkness|Forbidden")
 	bool ProcessForbiddenCast(ESpellElement SpellElement, float SpellBaseDamage);
 
-	// ==================== ABSORPTION ====================
-
-	/**
-	 * Grant absorption energy + element rotation from a non-defense source (e.g. a
-	 * crystal used on a BD via ItemExecutor). Routes through the same overload-aware
-	 * path as parry/block absorption — writes UCharacterDataComponent::CurrentEP and
-	 * rotates the active pool to Element (via RecordAbsorbedElement, which fires
-	 * OnAlignmentChanged). Non-absorbable elements (Reality / Generic / None) grant
-	 * energy only — no rotation (RecordAbsorbedElement self-guards CanAbsorbElement).
-	 * No-op if not transformed.
-	 */
+	/** Grant absorption energy + element rotation from a non-defense source (e.g. a crystal used on a BD via ItemExecutor). */
 	UFUNCTION(BlueprintCallable, Category = "BrokenDarkness|Absorption")
 	void GrantAbsorptionEnergy(float Amount, ESpellElement Element);
 
-	/** Reality cleanse: drain absorption energy + revert the active pool to base Darkness
-	 *  (unmake the stolen element). Character STAYS BD. Used by the Reality item path (and
-	 *  a future Reality parry/block path). */
+	/** Reality cleanse: drain absorption energy + revert the active pool to base Darkness (unmake the stolen element). */
 	UFUNCTION(BlueprintCallable, Category = "BrokenDarkness|Absorption")
 	void DrainAndRevertToBase(float Amount);
 
-	// ==================== DEBUG ====================
-
-	/** Log the absorption breakdown (BaseRate, raw Efficiency multiplier, EfficiencyFactor,
-	 *  AbsorptionRate, EnergyAbsorbed) for a hypothetical AttackEnergyCost across parry + block — so the
-	 *  Efficiency-scaled curve is inspectable without triggering an exact parry/block. Driven by the
-	 *  wor.BrokenDarkness.Print console command. */
 	void DebugLogAbsorption(float AttackEnergyCost) const;
 
-	/** Log current AccruedStrain / GetBreakThreshold() + a projected casts-to-break table (per
-	 *  representative deficit, using this character's live stats via ComputeStrainForDeficit).
-	 *  The strain bar is hidden by design, so this is the only inspection path. Driven by the
-	 *  wor.BrokenDarkness.ShowStrain console command. */
 	void DebugLogStrain() const;
-
-	// ==================== OVERLOAD STATE ====================
 
 	/** Check if currently in overload state (Energy > MaxEnergy) */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Overload")
@@ -274,8 +209,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "BrokenDarkness|Overload")
 	void ProcessOverloadTick(const TArray<AActor *> &NearbyEnemies, float StatusMultiplierBonus, float EfficiencyMult);
 
-	// ==================== ABSORPTION STACKS ====================
-
 	/** Get current stack count for the active alignment element */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Stacks")
 	int32 GetCurrentStackCount() const { return CurrentAbsorptionStacks; }
@@ -291,13 +224,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Stacks")
 	float GetStackStatusMultiplier() const;
 
-	/**
-	 * Element-gated stack multiplier for status-buildup amplification.
-	 * Returns 1.0 when not transformed, or when Element does not match the
-	 * current alignment; otherwise returns GetStackStatusMultiplier() (1x/1x/2x/4x).
-	 * This is the live entry point consumed by UStatusBuildupManager::AddStatusBuildup
-	 * — element gate lives here so callers don't duplicate the matching-element check.
-	 */
+	/** Element-gated stack multiplier for status-buildup amplification. */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Stacks")
 	float GetElementStackStatusMultiplier(ESpellElement Element) const;
 
@@ -309,17 +236,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Stacks")
 	bool IsAtMaxStacks() const { return CurrentAbsorptionStacks >= MaxAbsorptionStacks; }
 
-	// ==================== HYBRID SPELLS ====================
-
-	/** True if Element is the currently-active absorbed element — the most recent
-	 *  absorption (AbsorbedElements.Last()). Absorption is a single active slot:
-	 *  earlier entries in the absorbed-element history do NOT count as active. */
+	/** True if Element is the currently-active absorbed element — the most recent absorption (AbsorbedElements.Last()). */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Hybrid")
 	bool HasAbsorbedElement(ESpellElement Element) const;
 
-	/** The single active absorbed pool (Model B) — the most recent absorption
-	 *  (AbsorbedElements.Last()). Darkness is the fail-safe default (the base
-	 *  element) when nothing is seeded, so a BD always has a valid active pool. */
+	/** The single active absorbed pool (Model B) — the most recent absorption (AbsorbedElements.Last()). */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Hybrid")
 	ESpellElement GetActivePool() const
 	{
@@ -353,8 +274,6 @@ public:
 								  UBrokenDarknessManager *BDManager,
 								  ESpellElement Element);
 
-	// ==================== DEFENSE SYSTEM INTEGRATION ====================
-
 	/**
 	 * Called by DefenseSystem when a defense window closes
 	 * Handles absorption based on defense type and result
@@ -363,14 +282,10 @@ public:
 	void OnDefenseResolved(EDefenseType DefenseType, const FDefenseResult &DefenseResult,
 						   ESpellElement AttackElement, float AttackEnergyCost, bool bPerfect);
 
-	// ==================== DELEGATES ====================
-
 	UPROPERTY(BlueprintAssignable, Category = "BrokenDarkness|Events")
 	FOnBrokenDarknessTransformed OnTransformed;
 
-	/** Broadcast when this character is forcibly reverted from Broken Darkness back to Darkness
-	 *  (RevertTransformation). Reuses FOnBrokenDarknessTransformed — same signature as OnTransformed.
-	 *  Bind here (not OnTransformed) for revert-specific VFX/UI; the two edges fire independently. */
+	/** Broadcast when this character is forcibly reverted from Broken Darkness back to Darkness (RevertTransformation). */
 	UPROPERTY(BlueprintAssignable, Category = "BrokenDarkness|Events")
 	FOnBrokenDarknessTransformed OnReverted;
 
@@ -394,101 +309,53 @@ public:
 	float CalculateAuraRange() const;
 
 private:
-	// ==================== PRIVATE METHODS ====================
 
-	/** Resolve the owner's CharacterDataComponent — BD energy lives on its CurrentEP. */
 	UCharacterDataComponent *GetCharComp() const;
 
-	/** Single source of the per-cast strain math — FLAT points: deficit × STRAIN_PER_DEFICIT_POINT
-	 *  × capped power × capped control, with the min-floor — at the character's CURRENT stats.
-	 *  Shared by AddStrain (live accrual) and DebugLogStrain (projection) so they can't drift.
-	 *  No ÷MaxEP (MaxEP scales the break threshold, not the per-cast amount). Excludes the
-	 *  probabilistic luck-skip. Returns 0 if no character data / no deficit. */
 	float ComputeStrainForDeficit(int32 Deficit) const;
 
-	/** Break threshold in strain points = MaxEP × STRAIN_THRESHOLD_PER_EP (a bigger energy
-	 *  pool is a longer fuse). Returns 0 if MaxEP <= 0 / no character data. */
 	float GetBreakThreshold() const;
 
-	/** Bound to CharacterDataComponent::OnEPChanged. Re-evaluates overload on
-	 *  every owner energy change — absorption gain, cast spend, and overload
-	 *  drain all broadcast OnEPChanged, so this is the single overload trigger. */
+	/** Bound to CharacterDataComponent::OnEPChanged. */
 	UFUNCTION()
 	void HandleOwnerEnergyChanged(int32 InCurrentEP, int32 InMaxEP);
 
-	/** Add absorption energy (writes CurrentEP, clamped to MaxEP + overload capacity) */
 	void AddAbsorptionEnergy(float Amount);
 
-	/** Record absorbed element */
 	void RecordAbsorbedElement(ESpellElement Element);
 
-	/** Seed the base Darkness pool as the active pool on transform (Model B).
-	 *  RESETS AbsorbedElements to {Darkness} and sets alignment to Darkness so a
-	 *  fresh / re-transformed BD starts on the base element without first parrying.
-	 *  Element axis ONLY — grants no absorption energy (does not touch CurrentEP /
-	 *  AddAbsorptionEnergy) and broadcasts nothing. Called from TriggerTransformation
-	 *  and the born-BD BeginPlay branch. */
 	void SeedBaseElement();
 
-	/** Check and update overload state */
 	void UpdateOverloadState();
 
-	/** Enter overload state */
 	void EnterOverload();
 
-	/** Exit overload state */
 	void ExitOverload();
 
-	/** Apply damage to CharacterDataComponent */
 	void ApplyDamageToActor(AActor *Target, float Damage);
 
-	/** Process element absorption for stacks */
 	void ProcessElementAbsorption(ESpellElement Element);
 
-	/** Reset stacks (called when alignment changes) */
 	void ResetStacks();
 
-	/** Calculate energy gained from defense */
 	float CalculateAbsorptionEnergy(EDefenseType DefenseType, float AttackEnergyCost, bool bPerfect) const;
 
-	/** Trigger transformation (internal) */
 	void TriggerTransformation();
 
 protected:
-	// ==================== TRANSFORMATION STATE ====================
 
-	/** Currently Broken Darkness ("flipped" — from birth nature under the switch
-	 *  model; for a born-BD it's true at rest, for a transformed Darkness caster
-	 *  it's set on the break). The manager's mirror of current-BD; kept in sync
-	 *  with UCharacterDataComponent::IsBrokenDarkness() via InitializeBornBrokenDarkness
-	 *  (called from the CDC cascade) and TriggerTransformation. Read via IsTransformed(). */
+	/** Currently Broken Darkness ("flipped" — from birth nature under the switch model; for a born-BD it's true at rest, for a transformed Darkness caster it's set on the break). */
 	UPROPERTY(BlueprintReadOnly, Category = "BrokenDarkness")
 	bool bIsFlipped = false;
 
-	/** Accrued Broken Darkness strain in RAW POINTS (not 0-100). Deterministic progress toward
-	 *  the transformation — AddStrain adds flat per-cast points; at GetBreakThreshold()
-	 *  (= MaxEP × STRAIN_THRESHOLD_PER_EP) the character flips. Runtime only; resets per combat
-	 *  (cross-run persistence deferred). */
+	/** Accrued Broken Darkness strain in RAW POINTS (not 0-100). */
 	UPROPERTY(BlueprintReadOnly, Category = "BrokenDarkness")
 	float AccruedStrain = 0.0f;
 
-	// ==================== ABSORPTION ENERGY ====================
-	// Broken Darkness energy is unified onto UCharacterDataComponent::CurrentEP
-	// — the single spend pool for BD and non-BD characters alike. BD's gain
-	// rule (event-driven absorption, no passive regen) survives via the
-	// ServerGainEnergy BD early-out. The cap is the stat-derived MaxEP; energy
-	// may exceed it by OverloadCapacity into overload.
-
-	// ==================== ABSORBED ELEMENTS ====================
-
-	/** Absorbed-element history this combat. The most recent entry (Last()) is the
-	 *  currently active absorbed element; earlier entries are historical and may
-	 *  be referenced by future abilities (e.g. re-tapping a past absorption). */
+	/** Absorbed-element history this combat. */
 	UPROPERTY(BlueprintReadOnly, Category = "BrokenDarkness|Elements")
 	TArray<ESpellElement> AbsorbedElements;
 
-
-	// ==================== OVERLOAD STATE ====================
 
 	/** Is currently in overload state? */
 	UPROPERTY(BlueprintReadOnly, Category = "BrokenDarkness|Overload")
@@ -502,14 +369,9 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BrokenDarkness|Overload")
 	float BaseOverloadSelfDamage = 15.0f;
 
-	/** Base energy released per turn while overloaded. The SAME `released`
-	 *  quantity drains the absorption pool AND becomes self-status in the BD's
-	 *  alignment element — one coupled flow, two faces. Scaled at runtime by
-	 *  StatusMultiplier (raises release) × Efficiency (lowers release). */
+	/** Base energy released per turn while overloaded. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BrokenDarkness|Overload")
 	float BaseEnergyRelease = 15.0f;
-
-	// ==================== ABSORPTION STACKS ====================
 
 	/** Current alignment element (determines hybrid spell element) */
 	UPROPERTY(BlueprintReadOnly, Category = "BrokenDarkness|Stacks")
@@ -527,19 +389,13 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "BrokenDarkness|Stacks")
 	int32 ConsecutiveAbsorptions = 0;
 
-	// ==================== FORBIDDEN ELEMENTS ====================
-
 	/** Self-damage fraction of spell base damage on a forbidden cast. Final
 	 *  self-damage = SpellBaseDamage × this × caster's spell-damage multiplier
 	 *  (UCharacterDataComponent::GetEvolutionModifiedSpellDamage). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BrokenDarkness|Forbidden")
 	float ForbiddenCastSelfDamagePercent = 0.25f;
 
-	/** Self-status-buildup fraction of spell base damage on a forbidden cast.
-	 *  Final buildup = SpellBaseDamage × this, fed into AddStatusBuildup which
-	 *  applies the caster's StatusMultiplier amplification and the caster's
-	 *  own Resistance reduction internally. Element = the forbidden element
-	 *  being cast (the attempted-absorb element per locked design). */
+	/** Self-status-buildup fraction of spell base damage on a forbidden cast. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "BrokenDarkness|Forbidden")
 	float ForbiddenCastSelfBuildupPercent = 0.25f;
 };

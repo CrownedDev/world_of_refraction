@@ -1,8 +1,4 @@
-// FieldSkillSpec.cpp
-// B-214a (D-099, Design/FieldAbilities.md): the field skill core. Pick rules (Dash for everyone; Enhanced Sprint needs
-// an elemental source; the other types wait for their slice), Enhanced Sprint's EP drain stopping at 0 and its speed
-// by element (Lightning fastest, Wind second), the sprint speed it multiplies, and the dash cooldown.
-// B-214b: unlocks (rank 3 / 7 by type, every listed aura, Teleport Void only, account-wide, ranks never fall, saved).
+// D-099
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,7 +31,6 @@ BEGIN_DEFINE_SPEC(FFieldSkillSpec, "WoR.Field.Skills",
 	UFieldMovementComponent *Field = nullptr;
 	UFieldSkillUnlockSubsystem *Unlocks = nullptr;
 
-	/** A transient aura spell of Element. */
 	static USpellData *NewAuraSpell(EFieldAura Aura, ESpellElement Element)
 	{
 		USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
@@ -44,7 +39,6 @@ BEGIN_DEFINE_SPEC(FFieldSkillSpec, "WoR.Field.Skills",
 		return Spell;
 	}
 
-	/** A field character of Class (a Caster's innate element is Element) with FIELD_SPEC_START_EP EP. */
 	bool SpawnFieldCharacter(ECharacterClass Class, ESpellElement Element)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -65,7 +59,6 @@ BEGIN_DEFINE_SPEC(FFieldSkillSpec, "WoR.Field.Skills",
 		return Field != nullptr;
 	}
 
-	/** The pawn's ground speed: a sprint, or standing still. The spec never ticks, so it holds. */
 	void SetSprinting(bool bSprinting) const
 	{
 		Pawn->GetCharacterMovement()->Velocity = bSprinting ? FVector(FIELD_SPEC_SPRINT_SPEED, 0.0f, 0.0f) : FVector::ZeroVector;
@@ -179,7 +172,6 @@ void FFieldSkillSpec::Define()
 				return;
 			}
 			TestTrue(TEXT("locked first"), Field->SetActiveFieldSkill(EFieldSkillSource::Innate, EFieldMovementType::EnhancedSprint) == EFieldSkillRefusal::NotUnlocked);
-			// Another character ranked a Water Enhancement Aura spell: this character never held it.
 			Unlocks->RecordSpellTier(NewAuraSpell(EFieldAura::Enhancement, ESpellElement::Water), EItemTier::D_Tier);
 			TestTrue(TEXT("now picked"), Field->SetActiveFieldSkill(EFieldSkillSource::Innate, EFieldMovementType::EnhancedSprint) == EFieldSkillRefusal::None);
 			TestTrue(TEXT("and it starts"), Field->ActivateFieldSkill() == EFieldSkillRefusal::None && Field->IsEnhancedSprintActive());

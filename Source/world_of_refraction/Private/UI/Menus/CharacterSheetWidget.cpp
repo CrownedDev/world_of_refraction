@@ -1,4 +1,3 @@
-// CharacterSheetWidget.cpp
 
 #include "UI/Menus/CharacterSheetWidget.h"
 
@@ -19,8 +18,6 @@
 
 namespace CharacterSheetStyle
 {
-	// This screen's own layout (screen_mockups/menus/profile/v1, the loadout screen's v5 columns, 1280x720 at 1080p);
-	// the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float LeftWidth = 600.0f;
 	constexpr float MiddleWidth = 618.0f;
@@ -35,7 +32,7 @@ namespace CharacterSheetStyle
 	constexpr float EntryBarHeight = 15.0f;
 	constexpr float DividerHeight = 2.0f;
 	constexpr int32 MaxEntries = WoRCharacterSheet::MAX_GROUP_ENTRIES;
-	constexpr int32 MaxSources = 6; // the pillar, gear, stone, buffs, a cap, and one spare
+	constexpr int32 MaxSources = 6;
 
 	UBorder *MakePanel(UWidgetTree *Tree, UVerticalBox *&OutColumn)
 	{
@@ -56,7 +53,6 @@ namespace CharacterSheetStyle
 		return Plate;
 	}
 
-	/** "Label ........ value" on one line; returns the line, with its two texts. */
 	UHorizontalBox *MakeLine(UWidgetTree *Tree, int32 FontSize, UTextBlock *&OutLabel, UTextBlock *&OutValue)
 	{
 		UHorizontalBox *Line = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -76,7 +72,7 @@ namespace CharacterSheetStyle
 UCharacterSheetWidget::UCharacterSheetWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself
+	SetIsFocusable(true);
 }
 
 UCharacterSheetWidget *UCharacterSheetWidget::Open(APlayerController *PC, int32 InMemberIndex)
@@ -91,7 +87,7 @@ UCharacterSheetWidget *UCharacterSheetWidget::Open(APlayerController *PC, int32 
 	UCharacterSheetWidget *Screen = Cast<UCharacterSheetWidget>(Root->PushToMenu(UCharacterSheetWidget::StaticClass()));
 	if (Screen && InMemberIndex != Screen->MemberIndex)
 	{
-		Screen->MemberIndex = InMemberIndex; // Refresh clamps it to the party
+		Screen->MemberIndex = InMemberIndex;
 		Screen->Refresh();
 	}
 	return Screen;
@@ -142,7 +138,7 @@ void UCharacterSheetWidget::BuildTree()
 	AddToRow(Body, MakeSized(WidgetTree, MiddleWidth, 0.0f, BuildMiddle()), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 	AddToRow(Body, MakeSized(WidgetTree, RightWidth, 0.0f, BuildRight()), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	HintsText = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	HintsText = MakeHintBar(WidgetTree);
 	AddToColumn(Main, HintsText)->SetHorizontalAlignment(HAlign_Right);
 }
 
@@ -153,7 +149,6 @@ UWidget *UCharacterSheetWidget::BuildLeft()
 	UVerticalBox *Column = nullptr;
 	UBorder *Panel = MakePanel(WidgetTree, Column);
 
-	// Who they are: the element badge, the name and tier, the class line.
 	UHorizontalBox *Who = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	ElementBadge = MakeIcon(WidgetTree, BadgeSize);
 	AddToRow(Who, ElementBadge, FMargin(0.0f, 0.0f, SectionGap, 0.0f), VAlign_Center);
@@ -225,7 +220,7 @@ UWidget *UCharacterSheetWidget::BuildMiddle()
 	AddToColumn(Column, NoEntriesText);
 
 	EntryScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-	EntryScroll->SetScrollBarVisibility(ESlateVisibility::Visible); // the 12 resistance lines run past the panel
+	EntryScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
 	AddToColumn(Column, EntryScroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	for (int32 Index = 0; Index < MaxEntries; ++Index)
 	{
@@ -242,7 +237,7 @@ UWidget *UCharacterSheetWidget::BuildMiddle()
 		AddToColumn(Content, Text);
 		UBorder *Frame = MakePlate(WidgetTree, Content);
 		EntryScroll->AddChild(Frame);
-		Frame->SetPadding(FMargin(PlatePaddingX, PlatePaddingY)); // AddChild leaves the border's own padding as set
+		Frame->SetPadding(FMargin(PlatePaddingX, PlatePaddingY));
 		Widgets.Frame = Frame;
 		Widgets.Label = Label;
 		Widgets.Value = Value;
@@ -267,7 +262,6 @@ UWidget *UCharacterSheetWidget::BuildRight()
 	DetailDescription = MakeWrappedText(WidgetTree, LineFontSize, TextColor);
 	AddToColumn(Column, DetailDescription, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 
-	// Where it comes from: the layers, a divider, the total.
 	UVerticalBox *Sources = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	UTextBlock *SourcesHeading = MakeText(WidgetTree, LineFontSize, TextColor, true);
 	SourcesHeading->SetText(LOCTEXT("WhereFrom", "Where it comes from"));
@@ -322,7 +316,6 @@ void UCharacterSheetWidget::Refresh()
 	MemberIndex = Members.Num() > 0 ? FMath::Clamp(MemberIndex, 0, Members.Num() - 1) : 0;
 	Page = WoRCharacterSheet::BuildPage(World, MemberIndex);
 	Groups = WoRCharacterSheet::BuildGroups(Page);
-	// A member with no groups (not in this level) keeps the lit group and entry for the next one.
 	if (Groups.Num() > 0)
 	{
 		GroupIndex = FMath::Clamp(GroupIndex, 0, Groups.Num() - 1);
@@ -348,7 +341,7 @@ void UCharacterSheetWidget::Refresh()
 	PaintMemberTabs();
 	if (!NameText)
 	{
-		return; // headless: no tree
+		return;
 	}
 	RefusalText->SetText(Page.Refusal);
 	SetShown(RefusalText, !Page.Refusal.IsEmpty());
@@ -357,12 +350,12 @@ void UCharacterSheetWidget::Refresh()
 	const FText ValueFormat = LOCTEXT("VitalValue", "{0} / {1}");
 	SetIcon(ElementBadge, WoRIcons::Find(Who.ElementIcon), /*bKeepSpace=*/true);
 	NameText->SetText(Who.Tier.IsEmpty() ? Who.Name : FText::Format(LOCTEXT("NameAndTier", "{0} ({1})"), Who.Name, Who.Tier));
-	ClassLineText->SetText(Who.SheetLine); // D-254: Spirit of ... / Body of ... stay on the sheet
+	ClassLineText->SetText(Who.SheetLine);  // D-254
 	HPBar->SetPercent(Who.MaxHP > 0 ? static_cast<float>(Who.HP) / Who.MaxHP : 0.0f);
 	HPValue->SetText(FText::Format(ValueFormat, FText::AsNumber(Who.HP), FText::AsNumber(Who.MaxHP)));
 	EPBar->SetPercent(Who.MaxEP > 0 ? static_cast<float>(Who.EP) / Who.MaxEP : 0.0f);
 	EPValue->SetText(FText::Format(ValueFormat, FText::AsNumber(Who.EP), FText::AsNumber(Who.MaxEP)));
-	// B-645 (D-282 final): "Actions 2/4 (Reflex 14/20 to the next) · regains 1 a turn".
+	// D-282
 	ActionsValue->SetText(Page.Refusal.IsEmpty() ? FText::Format(LOCTEXT("ActionsSourceValue", "{0}  ·  regains {1} a turn"), Page.ActionsSourceLine,
 																 FText::AsNumber(Page.ActionRegain))
 												 : FText::GetEmpty());
@@ -374,7 +367,7 @@ void UCharacterSheetWidget::RefreshSelection()
 	using namespace CharacterSheetStyle;
 	if (!GroupTitle)
 	{
-		return; // headless
+		return;
 	}
 	for (int32 Index = 0; Index < GroupWidgets.Num(); ++Index)
 	{
@@ -410,7 +403,6 @@ void UCharacterSheetWidget::RefreshSelection()
 		}
 		const FCharacterSheetStat &Entry = Group->Entries[Index];
 		const bool bLit = Index == EntryIndex;
-		// A curse has no number: its text in the bar's place.
 		const bool bHasBar = !Entry.Value.IsEmpty();
 		Widgets.Frame->SetBrushColor(PlateFill(bLit, HoverKind == EHoverKind::Entry && HoverIndex == Index));
 		Widgets.Label->SetText(Entry.Label);
@@ -435,7 +427,7 @@ void UCharacterSheetWidget::RefreshDetails()
 {
 	if (!DetailName)
 	{
-		return; // headless
+		return;
 	}
 	const FCharacterSheetStat *Entry = GetLitEntry();
 	DetailName->SetText(Entry ? Entry->Label : FText::GetEmpty());
@@ -468,7 +460,7 @@ void UCharacterSheetWidget::MoveMember(int32 Delta)
 		return;
 	}
 	MemberIndex = ((MemberIndex + Delta) % Members.Num() + Members.Num()) % Members.Num();
-	Refresh(); // the lit group and entry stay, so LT / RT compares one stat across the party
+	Refresh();
 }
 
 void UCharacterSheetWidget::MoveInColumn(int32 Delta)
@@ -533,7 +525,7 @@ bool UCharacterSheetWidget::NativeOnHandleBackAction()
 {
 	if (bOnEntries)
 	{
-		bOnEntries = false; // B-635: Back steps out of the entries before it leaves the screen
+		bOnEntries = false;
 		RefreshSelection();
 		return true;
 	}
@@ -548,7 +540,7 @@ void UCharacterSheetWidget::PressOpenLoadout()
 		UE_LOG(LogWoRUI, Log, TEXT("[CharacterSheet] Loadout: no member %d"), MemberIndex);
 		return;
 	}
-	ULoadoutV2ScreenWidget::OpenWithLoadoutOn(GetOwningPlayer(), UPoolSubsystem::GetCharacterKey(*Member)); // over this screen: Back returns here
+	ULoadoutV2ScreenWidget::OpenWithLoadoutOn(GetOwningPlayer(), UPoolSubsystem::GetCharacterKey(*Member));
 }
 
 FReply UCharacterSheetWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)
@@ -581,7 +573,6 @@ FReply UCharacterSheetWidget::NativeOnKeyDown(const FGeometry &InGeometry, const
 		}
 		else
 		{
-			// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 			HandleBackAction();
 		}
 	}
@@ -616,7 +607,7 @@ int32 UCharacterSheetWidget::FindUnder(const FPointerEvent &MouseEvent, EHoverKi
 		}
 		break;
 	case EHoverKind::Entry:
-		if (IsUnder(EntryScroll)) // a plate scrolled out of view keeps its last drawn place
+		if (IsUnder(EntryScroll))
 		{
 			for (int32 Index = 0; Index < EntryWidgets.Num(); ++Index)
 			{
@@ -687,7 +678,7 @@ void UCharacterSheetWidget::SetHover(EHoverKind Kind, int32 Index)
 
 FReply UCharacterSheetWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	if (!InMouseEvent.GetCursorDelta().IsZero()) // a resting cursor doesn't light anything
+	if (!InMouseEvent.GetCursorDelta().IsZero())
 	{
 		EHoverKind Kind = EHoverKind::None;
 		int32 Index = INDEX_NONE;

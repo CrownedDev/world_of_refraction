@@ -1,6 +1,4 @@
-// ExtractRestSpotSpec.cpp
-// B-448 (D-186): Extract only at a boss's rest spot. A rest spot in the wild has no Extract (LeaveRun refuses there and
-// the run goes on); the rest spot a beaten mini-boss left offers it.
+// D-186
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -61,4 +59,4 @@ void FExtractRestSpotSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// EffectTextDebug.cpp
 
 #include "Debug/Skills/EffectTextDebug.h"
 #include "Character/CharacterDataComponent.h"

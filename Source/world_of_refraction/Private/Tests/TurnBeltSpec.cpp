@@ -1,9 +1,4 @@
-// TurnBeltSpec.cpp
-// B-341 (D-133): the one bonus-turn rule on the deckbuilder's turn belt (WoR_TCG_Pivot_Design §7c).
-// A bonus turn lands immediately after the current turn; a skip removes the holder's next turn (a
-// bonus one included); death purges the holder's bonus turns, and a revive re-enters it from the
-// next round. Equal speed throughout: the local Hero takes turn 1, then they alternate (ET-08: the
-// party goes first on a tie).
+// D-133, ET-08
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -28,7 +23,6 @@ BEGIN_DEFINE_SPEC(FTurnBeltSpec, "WoR.Turns.Belt",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** The actor and kind of each of the next NumTurns turns. */
 	TArray<FPreviewTurnEntry> RecordNextTurns(int32 NumTurns)
 	{
 		TArray<FPreviewTurnEntry> Turns;
@@ -48,7 +42,6 @@ BEGIN_DEFINE_SPEC(FTurnBeltSpec, "WoR.Turns.Belt",
 		return Turn.Actor == Actor && Turn.Type == Type;
 	}
 
-	/** Starts the 1v1 with the Hero on turn 1; false (recorded) when setup failed. */
 	bool StartFight()
 	{
 		if (!TestNotNull(TEXT("TurnManager"), TurnManager) || !TestTrue(TEXT("combatants"), Hero && Foe))
@@ -98,7 +91,7 @@ void FTurnBeltSpec::Define()
 		It("lands ahead of a pinned turn that is already ready", [this]()
 		{
 			if (!StartFight()) return;
-			TurnManager->ScheduleBonusTurn(Hero, TURN_BELT_TEST_READY_NOW); // the old delayed path, ready now
+			TurnManager->ScheduleBonusTurn(Hero, TURN_BELT_TEST_READY_NOW);
 			TurnManager->GrantBonusTurn(Foe);
 			const TArray<FPreviewTurnEntry> Turns = RecordNextTurns(2);
 			TestTrue(TEXT("Foe's granted bonus first"), Is(Turns[0], Foe, ETurnType::Bonus));
@@ -108,7 +101,6 @@ void FTurnBeltSpec::Define()
 		It("passes the 2:1 cap, whatever granted it (Q-341c)", [this]()
 		{
 			if (!StartFight()) return;
-			// Hero already took turn 1; its bonuses take it past MAX_TURN_RATIO turns in a row.
 			TurnManager->GrantBonusTurn(Hero, CombatConstants::MAX_TURN_RATIO);
 			const TArray<FPreviewTurnEntry> Turns = RecordNextTurns(CombatConstants::MAX_TURN_RATIO + 1);
 			for (int32 Turn = 0; Turn < CombatConstants::MAX_TURN_RATIO; ++Turn)
@@ -136,7 +128,6 @@ void FTurnBeltSpec::Define()
 			if (!StartFight()) return;
 			TurnManager->SkipNextTurn(Foe);
 			TestEqual(TEXT("one skip waiting"), TurnManager->GetTurnsToSkip(Foe), TURN_BELT_TEST_ONE);
-			// Alternation would give Foe, Hero, Foe. Foe's turn 2 is removed, so the next round starts with Hero.
 			const TArray<FPreviewTurnEntry> Turns = RecordNextTurns(TURN_BELT_TEST_WINDOW);
 			TestTrue(TEXT("turn 2 is Hero's"), Is(Turns[0], Hero, ETurnType::Normal));
 			TestTrue(TEXT("turn 3 is Foe's: only one turn removed"), Is(Turns[1], Foe, ETurnType::Normal));
@@ -167,7 +158,6 @@ void FTurnBeltSpec::Define()
 			FoeData->ServerResurrect(TURN_BELT_TEST_REVIVE_HP);
 			if (!TestTrue(TEXT("Foe is back"), FoeData->bIsAlive)) return;
 
-			// Before B-341 the revived Foe kept its owed turn (and its bonus): it acted next.
 			const TArray<FPreviewTurnEntry> Turns = RecordNextTurns(2);
 			TestTrue(TEXT("no bonus survived death; the next round starts with Hero"), Is(Turns[0], Hero, ETurnType::Normal));
 			TestTrue(TEXT("then the revived Foe"), Is(Turns[1], Foe, ETurnType::Normal));
@@ -192,4 +182,4 @@ void FTurnBeltSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,12 +1,4 @@
-// PouchItemUseSpec.cpp
-// B-313 (D-111, D-117, Q-313): a party member's fight items are its own pouch, one instance per item. Using an
-// item in a fight spends it from the user's pouch and nothing else (not another member's pouch, not the shared
-// storage, not the preset's item slots). No tier cap on what a member carries or uses (B-354, D-143 retired the
-// D-072 bands). D-250 (B-575): the fight lists the picked fight items, stones with a use included (before, a
-// member's list hid every stone).
-// B-313b: a member's crystal inventory reads its pouch; the item-slot rules skip a pouch member's preset picks,
-// which hold no supply. B-317: the bound crystal inventory keeps no copy of the pouch. B-429: ValidateAction refuses
-// an item the pouch can't supply, so the orchestrator spends no action and notes nothing for it.
+// D-111, D-117, Q-313, D-143, D-072, D-250
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -54,7 +46,6 @@ BEGIN_DEFINE_SPEC(FPouchItemUseSpec, "WoR.Pool.PouchItemUse",
 
 	FName KeyOf(int32 Index) const { return UPoolSubsystem::GetCharacterKey(Members[Index]); }
 
-	/** Spawns party member Index as each level does (ItemSlotsSpec's shape): the shared draw binds its pouch. */
 	AActor *SpawnMember(int32 Index)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -220,7 +211,7 @@ void FPouchItemUseSpec::Define()
 		FItemLoadoutSlot Pick;
 		Pick.CrystalId = POUCH_USE_S_GARNET;
 		Pick.Quantity = POUCH_USE_S_STACK;
-		Active.ItemSlots = {Pick, Pick}; // over the one-S rule, and a duplicate type
+		Active.ItemSlots = {Pick, Pick};
 		auto HasItemFinding = [](const TArray<FInvalidSlotFinding> &Findings)
 		{
 			return Findings.ContainsByPredicate([](const FInvalidSlotFinding &Finding)
@@ -238,4 +229,4 @@ void FPouchItemUseSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

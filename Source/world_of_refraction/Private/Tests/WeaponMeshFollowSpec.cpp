@@ -1,8 +1,3 @@
-// WeaponMeshFollowSpec.cpp
-// B-138: the weapon mesh follows ULoadoutComponent::OnActiveWeaponChanged instead of polling on a
-// tick. Switching loadout or toggling weapons updates the displayed weapon at once, with no world
-// tick; the component never ticks; the delegate fires only when the active weapon really changes.
-// The meshes themselves (sockets, dual wield) need a skeletal owner, so that half is PIE.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,7 +37,7 @@ void FWeaponMeshFollowSpec::Define()
 		Inventory = Loadout ? Loadout->GetOwner()->FindComponentByClass<UInventoryComponent>() : nullptr;
 		if (!TestNotNull(TEXT("Loadout"), Loadout) || !TestNotNull(TEXT("Inventory"), Inventory))
 		{
-			Loadout = nullptr; // each case returns early
+			Loadout = nullptr;
 			return;
 		}
 		FirstLoadout = Inventory->ActiveLoadoutIndex;
@@ -132,7 +127,7 @@ void FWeaponMeshFollowSpec::Define()
 	It("does not announce when the weapon did not change", [this]()
 	{
 		if (!Loadout) return;
-		Mesh->ClearWeaponMesh(); // a cleared mesh re-shows only on the next announcement
+		Mesh->ClearWeaponMesh();
 		TestTrue(TEXT("Same loadout chosen"), Loadout->SetActiveLoadoutIndex(FirstLoadout));
 		TestNull(TEXT("No announcement, so still cleared"), Mesh->GetDisplayedWeapon());
 	});
@@ -154,8 +149,8 @@ void FWeaponMeshFollowSpec::Define()
 			Piece->WieldMode = Mode;
 			return Piece;
 		};
-		const auto Every = [](FName) { return true; };  // a body with every socket
-		const auto NoGrips = [](FName) { return false; }; // a body with none of the D-242 sockets
+		const auto Every = [](FName) { return true; };
+		const auto NoGrips = [](FName) { return false; };  // D-242
 		constexpr bool RIGHT = true;
 		constexpr bool LEFT = false;
 		constexpr bool USE_GRIP = true;
@@ -180,7 +175,7 @@ void FWeaponMeshFollowSpec::Define()
 					  UWeaponMeshComponent::LEFT_SHIELD_SOCKET);
 			TestEqual(TEXT("a shield piece, right"), UWeaponMeshComponent::ChooseSocket(*Typed(EWeaponType::Shield), RIGHT, USE_GRIP, Every, bFellBack),
 					  UWeaponMeshComponent::RIGHT_SHIELD_SOCKET);
-			const UWeaponData *Baked = Typed(EWeaponType::Sword, EWeaponWieldMode::OffHandShield); // the older sword with its shield baked in
+			const UWeaponData *Baked = Typed(EWeaponType::Sword, EWeaponWieldMode::OffHandShield);
 			TestEqual(TEXT("a baked shield, left"), UWeaponMeshComponent::ChooseSocket(*Baked, LEFT, USE_GRIP, Every, bFellBack),
 					  UWeaponMeshComponent::LEFT_SHIELD_SOCKET);
 			TestEqual(TEXT("its sword, right: the grip"), UWeaponMeshComponent::ChooseSocket(*Baked, RIGHT, USE_GRIP, Every, bFellBack),
@@ -212,4 +207,4 @@ void FWeaponMeshFollowSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

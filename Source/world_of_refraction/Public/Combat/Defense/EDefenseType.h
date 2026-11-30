@@ -1,5 +1,3 @@
-// EDefenseType.h
-// Defense action types for real-time defense system
 
 #pragma once
 

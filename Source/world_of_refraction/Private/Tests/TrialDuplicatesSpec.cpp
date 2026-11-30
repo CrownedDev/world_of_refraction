@@ -1,6 +1,4 @@
-// TrialDuplicatesSpec.cpp
-// B-570 (D-225, TrialPoolDesign §6, stage 6): a dropped weapon the character already has one of, and its three choices,
-// on a party member spawned headless. Unproven here: the prompt itself and its opening on the trial map (PIE sheet B-570).
+// D-225
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,7 +30,6 @@ BEGIN_DEFINE_SPEC(FTrialDuplicatesSpec, "WoR.Trial.Duplicates", EAutomationTestF
 	UInventoryComponent *Inventory = nullptr;
 	UCurrencyComponent *Wallet = nullptr;
 
-	/** The second sword, as a won fight drops it; the waiting duplicate it makes. */
 	FTrialDuplicate DropSecondSword()
 	{
 		FTrialDuplicate Duplicate;
@@ -111,7 +108,7 @@ void FTrialDuplicatesSpec::Define()
 
 		UTrialRunSubsystem *TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>();
 		if (!TestNotNull(TEXT("trial run"), TrialRun)) return;
-		TrialRun->AddPendingDuplicate(FTrialDuplicate()); // unset: not kept
+		TrialRun->AddPendingDuplicate(FTrialDuplicate());
 		TrialRun->AddPendingDuplicate(Duplicate);
 		TestEqual(TEXT("one waits"), TrialRun->GetPendingDuplicates().Num(), 1);
 		FTrialDuplicate Taken;

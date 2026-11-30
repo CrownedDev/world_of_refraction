@@ -1,8 +1,4 @@
-// MentorTokensSpec.cpp
-// B-361b (D-154, Q-361b): Mentor Tokens are paid to every player only when two or more play together; teaching a
-// learned skill to another player's character gives the learner its own copy, leaves the teacher's and spends the
-// teacher's player's tokens by the skill's tier; too few tokens, or a teach between one player's own characters, is
-// refused with nothing spent; the tokens survive a save.
+// D-154, Q-361b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +32,7 @@ namespace
 	constexpr int32 MENTOR_SECOND_HOST_SLOT = 2;
 	constexpr int32 MENTOR_PARTY_SIZE = 3;
 	constexpr int32 MENTOR_STARTING_TOKENS = 10;
-	constexpr int32 MENTOR_C_TIER_COST = MentorTokenRules::TEACH_COST_AT_F + 3 * MentorTokenRules::TEACH_COST_PER_TIER; // F, E, D, C
+	constexpr int32 MENTOR_C_TIER_COST = MentorTokenRules::TEACH_COST_AT_F + 3 * MentorTokenRules::TEACH_COST_PER_TIER;
 
 	int32 MentorSpellCopies(const UPoolSubsystem &Pool, const USpellData *Spell)
 	{
@@ -79,7 +75,6 @@ BEGIN_DEFINE_SPEC(FMentorTokensSpec, "WoR.Currency.MentorTokens", EAutomationTes
 		return Player;
 	}
 
-	/** A party member as each level spawns it: an empty preset for its class, then the shared draw. */
 	UInventoryComponent *SpawnMember(UCharacterData *Data)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Data);
@@ -224,4 +219,4 @@ void FMentorTokensSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

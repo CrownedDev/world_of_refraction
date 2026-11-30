@@ -1,4 +1,3 @@
-// WoREffectDebug.cpp
 
 #include "Debug/GAS/WoREffectDebug.h"
 #include "GAS/WoRAttributeSyncComponent.h"
@@ -18,7 +17,6 @@
 namespace
 {
 	constexpr float EFFECT_DEBUG_SCREEN_SECONDS = 8.0f;
-	/** Stacked values are copied, not recomputed, so anything above rounding noise is drift. */
 	constexpr float EFFECT_DEBUG_TOLERANCE = 0.001f;
 
 	FAutoConsoleCommandWithWorld GCompareEffectsCmd(
@@ -58,7 +56,6 @@ FString UWoREffectDebug::GetEffectMismatchString(AActor *Actor)
 		return TEXT("no EffectMirrorComponent");
 	}
 
-	// Read the stored effects directly, so the compare holds whatever wor.Effects.UseGAS says.
 	const TArray<FWoRMirroredEffect> Stored = UWoREffectMirrorComponent::ReadEnumEffects(Actor);
 	TArray<FString> Mismatches;
 	for (const ESkillEffectType Type : PortedTypes())
@@ -93,7 +90,6 @@ FString UWoREffectDebug::GetEffectMismatchString(AActor *Actor)
 			}
 		}
 	}
-	// B-042f (stage 3 step 5): stones reach GAS on each stat's sources GE; a stale or missing Stone factor differs too.
 	if (const UWoRAttributeSyncComponent *Sync = Actor->FindComponentByClass<UWoRAttributeSyncComponent>())
 	{
 		const FString Stones = Sync->GetStoneMismatchString();

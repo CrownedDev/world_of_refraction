@@ -1,9 +1,4 @@
-// HealingStoneSpec.cpp
-// B-577 (D-252, D-253): the Healing Stone gives no HP. Used on a living target it applies the Healing Boost
-// (HealingReceivedBuff) at the tier's percent for the shared consumable duration, so a later heal and a HOT tick are
-// raised by it; the boost ends on time; a dead target is refused before anything is spent; the AI's low-HP heal does
-// not pick it.
-// Unproven here: the fight menu, the card's buff chip and the description on screen (docs/PIE/B-577.md).
+// D-252, D-253
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,7 +30,6 @@ namespace
 	constexpr int32 HEALING_STONE_TEST_DAMAGE = 60;
 	constexpr int32 HEALING_STONE_TEST_HEAL = 20;
 	constexpr int32 HEALING_STONE_TEST_CARRIED = 2;
-	/** Low enough for the AI's survival branch at any difficulty. */
 	constexpr int32 HEALING_STONE_TEST_LOW_HP = 1;
 	const FCrystalId HEALING_STONE_TEST_F(ECrystalType::HealingStone, EItemTier::F_Tier);
 
@@ -45,7 +39,7 @@ namespace
 		float BoostPercent;
 		int32 Turns;
 	};
-	/** D-252: the old heal numbers as percent more healing, on the shared consumable duration curve. */
+	// D-252
 	const FHealingStoneTierRow HEALING_STONE_TEST_TIERS[] = {
 		{EItemTier::F_Tier, 15.0f, 4}, {EItemTier::E_Tier, 20.0f, 4}, {EItemTier::D_Tier, 25.0f, 3}, {EItemTier::C_Tier, 30.0f, 3},
 		{EItemTier::B_Tier, 35.0f, 3}, {EItemTier::A_Tier, 45.0f, 2}, {EItemTier::S_Tier, 60.0f, 2}};
@@ -60,7 +54,6 @@ BEGIN_DEFINE_SPEC(FHealingStoneSpec, "WoR.Items.HealingStone", EAutomationTestFl
 
 	float GetBoost(AActor *Actor) const { return Effects->GetTotalStatModifier(Actor, ESkillEffectType::HealingReceivedBuff); }
 
-	/** A party member with a pouch, spawned as each level does (OneInventorySpec's shape). */
 	AActor *SpawnPouchMember(UCharacterData *&OutData) const
 	{
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
@@ -102,7 +95,7 @@ void FHealingStoneSpec::Define()
 		Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!TestNotNull(TEXT("Effects"), Effects) || !TestNotNull(TEXT("Executor"), Executor) || !TestNotNull(TEXT("Char"), Char))
 		{
-			Effects = nullptr; // each case returns early
+			Effects = nullptr;
 			return;
 		}
 		Char->ServerTakeDamage(HEALING_STONE_TEST_DAMAGE);
@@ -184,7 +177,7 @@ void FHealingStoneSpec::Define()
 
 		TestTrue(TEXT("the use lands"), Executor->ExecuteItem(Hero, HEALING_STONE_TEST_F, {Hero}).bSuccess);
 		const int32 Turns = CrystalEffectTable::GetHealingBoostDuration(HEALING_STONE_TEST_F);
-		Effects->ProcessEndOfTurnEffects(Hero); // the landing turn ends: the first of its turns
+		Effects->ProcessEndOfTurnEffects(Hero);
 		for (int32 Turn = 1; Turn < Turns; ++Turn)
 		{
 			Effects->ProcessStartOfTurnEffects(Hero);
@@ -268,7 +261,6 @@ void FHealingStoneSpec::Define()
 		if (!TestTrue(TEXT("Ready"), Loadout->PrepareForBattle(Inventory))) return;
 		TestTrue(TEXT("the stone is in the fight list"), Loadout->GetUsableItems().ContainsByPredicate([](const FItemLoadoutSlot &Slot) { return Slot.CrystalId == HEALING_STONE_TEST_F; }));
 
-		// The survival branch's only item heal is what this search returns (UAIDecisionManager::TrySurvivalBranch).
 		MemberChar->ServerTakeDamage(MemberChar->CurrentHP - HEALING_STONE_TEST_LOW_HP);
 		bool bFound = true;
 		AI->FindHealingItem(Loadout, bFound);
@@ -277,4 +269,4 @@ void FHealingStoneSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

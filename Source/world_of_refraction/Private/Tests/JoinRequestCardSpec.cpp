@@ -1,8 +1,3 @@
-// JoinRequestCardSpec.cpp
-// B-459c: what the host's join request card shows and the signal it follows. The card names who asks and with which
-// character, lists the AI seats (held ones marked), and says why a seat can't be given now (a fight, a closed seat) and
-// how many more wait; the run signals each request, answer and refusal; giving a seat seats the joiner. The corner card
-// and the hold-to-answer key are the PIE sheet.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -81,7 +76,7 @@ void FJoinRequestCardSpec::Define()
 		TestTrue(TEXT("with which character"), Card.WithLine.ToString().StartsWith(TEXT("with Vael · ")));
 		TestEqual(TEXT("the seat replaced"), Card.ReplaceLine.ToString(), FString(TEXT("Vael replaces the seat's character for this run.")));
 		TestTrue(TEXT("nothing in the way"), Card.Note.IsEmpty());
-		TestTrue(TEXT("not answering: says how to"), WoRKeyHints::Format(Card.Hints, true).ToString().StartsWith(TEXT("Hold View"))); // B-481: Hints is a key-hint pattern
+		TestTrue(TEXT("not answering: says how to"), WoRKeyHints::Format(Card.Hints, true).ToString().StartsWith(TEXT("Hold View")));
 
 		const FJoinRequestCard Answering = WoRJoinRequestCard::BuildCard(JOIN_CARD_TEST_JOINER_ID, FString(), Vael, OneSeat(),
 																		 JOIN_CARD_TEST_TWO_MORE, false, false, true);
@@ -147,4 +142,4 @@ void FJoinRequestCardSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

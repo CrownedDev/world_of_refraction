@@ -1,6 +1,3 @@
-// WoRAttributeSpec.cpp
-// GAS stage 2 (B-041): a combatant's GAS attributes equal the stat getters they mirror, and stay
-// equal when HP changes or a stat buff lands (UWoRAttributeDebug::GetAttributeMismatchString).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -59,7 +56,6 @@ void FWoRAttributeSpec::Define()
 		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		if (Hero)
 		{
-			// Same order as ACombatCharacter: the ASC, then the sync component that fills it.
 			ASC = AttributeTestAddComponent<UAbilitySystemComponent>(Hero);
 			AttributeTestAddComponent<UWoRAttributeSyncComponent>(Hero);
 			Char = Hero->FindComponentByClass<UCharacterDataComponent>();
@@ -140,7 +136,6 @@ void FWoRAttributeSpec::Define()
 		TestAttributesMatch(TEXT("after the buff"));
 	});
 
-	// The real path: ACombatCharacter's own ASC and default-subobject sets, deferred spawn as ABattleGameMode does.
 	It("fills a combat character's own ability system at spawn", [this]()
 	{
 		UWorld *World = TestWorld->GetWorld();
@@ -179,4 +174,4 @@ void FWoRAttributeSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

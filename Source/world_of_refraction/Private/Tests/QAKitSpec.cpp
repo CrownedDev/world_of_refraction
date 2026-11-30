@@ -1,9 +1,3 @@
-// QAKitSpec.cpp
-// wor.Debug.QAKit, headless: which ability shows an infusion HP cost on a weapon (costs EP, not the attack, the weapon's
-// type and wield mode), which Caster joins (of the element asked, or any with an element of its own, never one already
-// in the party), a brand-new character's learn (no skills kept yet: banked first, then learned in the store and on the
-// member), and with no played character the kit says so.
-// Unproven here: the skill put in a real slot and the Caster joining a real party (the brain's live check).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -89,7 +83,7 @@ void FQAKitSpec::Define()
 		UInventoryComponent *Inventory = Member ? FWoRTestWorld::AddComponent<UInventoryComponent>(Member) : nullptr;
 		if (!TestNotNull(TEXT("pool"), Pool) || !TestNotNull(TEXT("inventory"), Inventory)) return;
 		const FName Key(TEXT("QAKitNewCharacter"));
-		UAbilityData *Known = NewObject<UAbilityData>(GetTransientPackage()); // from its asset
+		UAbilityData *Known = NewObject<UAbilityData>(GetTransientPackage());
 		UAbilityData *QuickStrike = NewObject<UAbilityData>(GetTransientPackage());
 		Inventory->Abilities.LearnAbility(Known);
 		if (!TestFalse(TEXT("nothing kept yet"), Pool->HasBankedSkills(Key))) return;
@@ -109,4 +103,4 @@ void FQAKitSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

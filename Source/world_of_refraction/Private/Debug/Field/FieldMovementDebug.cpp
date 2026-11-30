@@ -1,4 +1,3 @@
-// FieldMovementDebug.cpp
 
 #include "Debug/Field/FieldMovementDebug.h"
 
@@ -24,7 +23,6 @@ namespace
 	constexpr int32 FIELD_FLY_VERTICAL_ARG = 0;
 	constexpr int32 FIELD_ATTACK_HOLD_ARG = 0;
 
-	/** The first player's pawn's field movement (the leader on the map). */
 	UFieldMovementComponent *PlayerFieldMovement(UWorld *World)
 	{
 		const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;

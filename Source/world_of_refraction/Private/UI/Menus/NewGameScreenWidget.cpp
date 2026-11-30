@@ -1,4 +1,3 @@
-// NewGameScreenWidget.cpp
 
 #include "UI/Menus/NewGameScreenWidget.h"
 
@@ -20,7 +19,6 @@
 
 namespace NewGameScreenStyle
 {
-	// This screen's own layout (screen_mockups/front/new_game, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float BodyCardWidth = 276.0f;
 	constexpr float BodyCardHeight = 384.0f;
@@ -42,7 +40,6 @@ namespace NewGameScreenStyle
 	constexpr int32 HeadingFontSize = 48;
 	constexpr int32 BeginFontSize = 29;
 	constexpr int32 GridColumns = 3;
-	/** B-546: the most entries a class's pick grid has (a Generic's twelve weapon types). */
 	constexpr int32 MaxPickChips = 12;
 	static_assert(static_cast<int32>(EWeaponType::Shield) + 1 <= MaxPickChips, "a Generic's grid needs a chip per weapon type");
 	constexpr float NameBoxWidth = 480.0f;
@@ -50,7 +47,7 @@ namespace NewGameScreenStyle
 
 	FLinearColor MarkColor(ESpellElement Element)
 	{
-		// Darkness is near-black: on the dark panel it takes the pale outline colour instead (D-106).
+		// D-106
 		return ElementColors::NeedsTextOutline(Element) ? ElementColors::TextOutline : ElementColors::GetColorForElement(Element);
 	}
 
@@ -66,7 +63,7 @@ namespace NewGameScreenStyle
 UNewGameScreenWidget::UNewGameScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its cards are plain borders
+	SetIsFocusable(true);
 }
 
 UNewGameScreenWidget *UNewGameScreenWidget::Open(APlayerController *PC)
@@ -86,7 +83,7 @@ UNewGameScreenWidget *UNewGameScreenWidget::OpenToJoin(APlayerController *PC)
 	UNewGameScreenWidget *Screen = Open(PC);
 	if (Screen)
 	{
-		Screen->bJoining = true; // kept until it closes, so a late activation can't turn it into a real new game
+		Screen->bJoining = true;
 		UE_LOG(LogWoRUI, Log, TEXT("[NewGame] Opened to join a friend's game with a new character"));
 	}
 	return Screen;
@@ -118,17 +115,17 @@ void UNewGameScreenWidget::BuildTree()
 	Subheading->SetText(LOCTEXT("Subheading", "placeholder heading"));
 	AddToColumn(Main, Subheading, FMargin(0.0f, LineGap, 0.0f, SectionGap));
 
-	// D-228 (Crown, 2026-11-17): no typed name; the character is named by its class and element (WoRNewGame::GetCharacterName).
+	// D-228
 	// OBSOLETE: NameLabel / NameBox and the name handlers stay unbuilt until Crown's PIE pass, then go.
 
 	UHorizontalBox *Columns = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	AddToColumn(Main, Columns, FMargin(0.0f, HeadingGap - SectionGap, 0.0f, 0.0f)); // the name row's gap, kept
+	AddToColumn(Main, Columns, FMargin(0.0f, HeadingGap - SectionGap, 0.0f, 0.0f));
 
-	// Body: the starting spirit, Male Nobody (Manny) or Female Nobody (Quinn) (D-234).
+	// D-234
 	UVerticalBox *BodyColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	AddToRow(Columns, BodyColumn, FMargin(0.0f, 0.0f, ColumnGap, 0.0f), VAlign_Top);
 	BodyLabel = MakeText(WidgetTree, LineFontSize, DimColor, true);
-	BodyLabel->SetText(LOCTEXT("StartingBody", "Starting body")); // D-241: was "Starting spirit"
+	BodyLabel->SetText(LOCTEXT("StartingBody", "Starting body"));  // D-241
 	AddToColumn(BodyColumn, BodyLabel, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	UHorizontalBox *BodyRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToColumn(BodyColumn, BodyRow);
@@ -154,7 +151,6 @@ void UNewGameScreenWidget::BuildTree()
 		BodyCards.Add(Card);
 	}
 
-	// Class: three cards, then Begin.
 	UVerticalBox *ClassColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	AddToRow(Columns, MakeSized(WidgetTree, ClassWidth, 0.0f, ClassColumn), FMargin(0.0f, 0.0f, ColumnGap, 0.0f), VAlign_Top);
 	ClassLabel = MakeText(WidgetTree, LineFontSize, DimColor, true);
@@ -193,7 +189,6 @@ void UNewGameScreenWidget::BuildTree()
 	StatusText = MakeWrappedText(WidgetTree, LineFontSize, WarnColor);
 	AddToColumn(ClassColumn, StatusText, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
 
-	// The side panel: what the pick is, and a Refractor's element.
 	UBorder *Panel = MakeBox(WidgetTree, PanelColor, FMargin(PanelPadding));
 	AddToRow(Columns, MakeSized(WidgetTree, PanelWidth, 0.0f, Panel), FMargin(0.0f, LineFontSize + SectionGap, 0.0f, 0.0f), VAlign_Top);
 	UVerticalBox *PanelColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
@@ -232,7 +227,7 @@ void UNewGameScreenWidget::BuildTree()
 		UTextBlock *Name = MakeText(WidgetTree, SmallFontSize, DimColor, true);
 		AddToRow(ChipRow, Name);
 		USizeBox *ChipBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
-		ChipBox->SetHeightOverride(ChipHeight); // the grid shares the width out
+		ChipBox->SetHeightOverride(ChipHeight);
 		ChipBox->AddChild(Chip);
 		UUniformGridSlot *ChipSlot = Grid->AddChildToUniformGrid(ChipBox, Index / GridColumns, Index % GridColumns);
 		ChipSlot->SetHorizontalAlignment(HAlign_Fill);
@@ -245,7 +240,7 @@ void UNewGameScreenWidget::BuildTree()
 
 	UVerticalBoxSlot *Fill = AddToColumn(Main, WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass()));
 	Fill->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Arrows}  Move        {Confirm}  Select / pick        {Back}  Back"));
 	AddToColumn(Main, Hints)->SetHorizontalAlignment(HAlign_Right);
 }
@@ -259,7 +254,6 @@ void UNewGameScreenWidget::NativeOnDeactivated()
 void UNewGameScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	// The stack may hand back a pooled instance: every open starts at the mockup's default pick.
 	Pick = FNewGamePick();
 	Focus = ENewGameFocus::Class;
 	ResetPickCursor();
@@ -270,7 +264,7 @@ void UNewGameScreenWidget::NativeOnActivated()
 	Status = FText::GetEmpty();
 	HoveredIndex = INDEX_NONE;
 	Refresh();
-	ShowCursorNextTick(); // D-233
+	ShowCursorNextTick();  // D-233
 	UE_LOG(LogWoRUI, Log, TEXT("[NewGame] Opened"));
 }
 
@@ -293,7 +287,7 @@ void UNewGameScreenWidget::MovePickCursor(int32 Index)
 	PickCursor = Index;
 	if (Pick.Class == ECharacterClass::Caster)
 	{
-		WoRNewGame::TogglePick(Pick, Index); // one pick: it follows the cursor, as the element grid always did
+		WoRNewGame::TogglePick(Pick, Index);
 	}
 }
 
@@ -321,7 +315,7 @@ void UNewGameScreenWidget::StartTypingName()
 	Focus = ENewGameFocus::Name;
 	if (NameBox)
 	{
-		NameBox->SetKeyboardFocus(); // a pad on PC types through the system keyboard (Steam), as every PC game's name box
+		NameBox->SetKeyboardFocus();
 	}
 	Refresh();
 }
@@ -332,14 +326,14 @@ void UNewGameScreenWidget::HandleNameChanged(const FText &Text)
 	SetName(Typed);
 	if (NameBox && Typed.Len() > WoRNewGame::MAX_NAME_LENGTH)
 	{
-		NameBox->SetText(FText::FromString(Pick.Name)); // no longer than the limit
+		NameBox->SetText(FText::FromString(Pick.Name));
 	}
 }
 
 void UNewGameScreenWidget::HandleNameCommitted(const FText &Text, ETextCommit::Type CommitMethod)
 {
 	HandleNameChanged(Text);
-	SetFocus(); // every way out of the box (Enter, Esc, Tab, a click away) gives the keys back to the screen
+	SetFocus();
 	Focus = ENewGameFocus::Body;
 	Refresh();
 }
@@ -350,7 +344,7 @@ void UNewGameScreenWidget::MoveUp()
 	switch (Focus)
 	{
 	case ENewGameFocus::Body:
-		break; // D-228: the body pair is the top row now (no name box)
+		break;  // D-228
 	case ENewGameFocus::Class:
 		if (GetClassIndex() > 0)
 		{
@@ -426,11 +420,10 @@ void UNewGameScreenWidget::MoveSide(int32 Delta)
 		break;
 	case ENewGameFocus::Class:
 	case ENewGameFocus::Begin:
-		// The pick grid stands to the right of the class cards, the body cards to their left (B-539).
 		if (Delta > 0)
 		{
 			Focus = ENewGameFocus::Element;
-			ResetPickCursor(); // the cursor starts on the pick
+			ResetPickCursor();
 		}
 		else if (Delta < 0)
 		{
@@ -476,7 +469,7 @@ void UNewGameScreenWidget::Confirm()
 		}
 		else
 		{
-			WoRNewGame::TogglePick(Pick, PickCursor); // two picks: A takes or drops the lit one
+			WoRNewGame::TogglePick(Pick, PickCursor);
 			Status = FText::GetEmpty();
 		}
 		break;
@@ -487,13 +480,13 @@ void UNewGameScreenWidget::Confirm()
 			const USaveSubsystem *Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
 			if (Status.IsEmpty() && Saves && Saves->FindFreeSlot(WoRTitleScreen::GetMaxSlots()) == INDEX_NONE)
 			{
-				// B-563 (Q-561): a new character made to join keeps what it earns in a slot of its own.
+				// Q-561
 				Status = LOCTEXT("JoinSlotsFull", "Every character slot is in use: join as one of your characters, or delete one on the title.");
 			}
 			if (Status.IsEmpty())
 			{
 				APlayerController *PC = GetOwningPlayer();
-				DeactivateWidget(); // B-562: the host builds it and picks the seat (D-150)
+				DeactivateWidget();  // D-150
 				WoRTitleScreen::SendJoin(PC, Pick, INDEX_NONE);
 				return;
 			}
@@ -502,7 +495,6 @@ void UNewGameScreenWidget::Confirm()
 		Status = WoRNewGame::Begin(GetOwningPlayer(), Pick);
 		if (Status.IsEmpty())
 		{
-			// The hub opens next: the title stays closed in it.
 			UTitleScreenWidget::MarkLeftThisLaunch();
 			DeactivateWidget();
 			return;
@@ -543,11 +535,11 @@ void UNewGameScreenWidget::ClickPart(ENewGameFocus Part, int32 Index)
 			return;
 		}
 		PickCursor = Index;
-		WoRNewGame::TogglePick(Pick, Index); // a Refractor takes it; the others take or drop it
+		WoRNewGame::TogglePick(Pick, Index);
 		break;
 	case ENewGameFocus::Begin:
 		Focus = ENewGameFocus::Begin;
-		Confirm(); // the same path as A on Begin
+		Confirm();
 		return;
 	}
 	Focus = Part;
@@ -560,11 +552,11 @@ void UNewGameScreenWidget::Refresh()
 	using namespace NewGameScreenStyle;
 	if (!BeginCard)
 	{
-		return; // headless: no tree
+		return;
 	}
 	auto Fill = [this](bool bFocused, bool bPicked, ENewGameFocus Part, int32 Index)
 	{
-		const bool bHovered = HoveredIndex == Index && HoveredPart == Part; // D-233: the mouse is over it
+		const bool bHovered = HoveredIndex == Index && HoveredPart == Part;  // D-233
 		return bFocused ? FocusColor : bPicked ? TrackColor : bHovered ? HoverColor : PlateColor;
 	};
 	for (int32 Index = 0; Index < BodyCards.Num(); ++Index)
@@ -581,7 +573,7 @@ void UNewGameScreenWidget::Refresh()
 		ClassLines[Index]->SetColorAndOpacity(FSlateColor(bPicked ? TextColor : DimColor));
 	}
 	BeginCard->SetBrushColor(Fill(Focus == ENewGameFocus::Begin, false, ENewGameFocus::Begin, 0));
-	BeginText->SetText(WoRNewGame::GetBeginLabel(Pick)); // D-241: duplicates allowed again (D-229's one of each kind removed)
+	BeginText->SetText(WoRNewGame::GetBeginLabel(Pick));  // D-241, D-229
 	BodyLabel->SetColorAndOpacity(FSlateColor(Focus == ENewGameFocus::Body ? CyanColor : DimColor));
 	ClassLabel->SetColorAndOpacity(FSlateColor(Focus == ENewGameFocus::Class ? CyanColor : DimColor));
 	ElementLabel->SetColorAndOpacity(FSlateColor(Focus == ENewGameFocus::Element ? CyanColor : DimColor));
@@ -596,7 +588,6 @@ void UNewGameScreenWidget::Refresh()
 	PanelMark->SetBrushColor(MarkColor(Pick.Element));
 	PanelTitle->SetText(WoRNewGame::GetPanelTitle(Pick));
 	PanelAbout->SetText(WoRNewGame::GetAbout(Pick));
-	// A Refractor: the element's full-bar line, in its colour; the others: what they picked.
 	PanelElementLine->SetText(bRefractor ? (Pick.bBrokenDarkness ? FText::GetEmpty() : WoRNewGame::GetElementLine(Pick.Element)) : WoRNewGame::GetPicksLine(Pick));
 	PanelElementLine->SetColorAndOpacity(FSlateColor(bRefractor ? MarkColor(Pick.Element) : CyanColor));
 	SetShown(PanelElementLine, !PanelElementLine->GetText().IsEmpty());
@@ -644,7 +635,6 @@ FReply UNewGameScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const 
 	}
 	if (IsConfirmKey(Key))
 	{
-		// A fresh press only: the title's A, still held, doesn't walk the screen.
 		if (!InKeyEvent.IsRepeat())
 		{
 			Confirm();
@@ -653,7 +643,6 @@ FReply UNewGameScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const 
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -717,7 +706,7 @@ FReply UNewGameScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry
 {
 	if (!IsActivated())
 	{
-		return FReply::Handled(); // a double click after Begin: the game is already starting
+		return FReply::Handled();
 	}
 	ENewGameFocus Part = ENewGameFocus::Body;
 	int32 Index = INDEX_NONE;

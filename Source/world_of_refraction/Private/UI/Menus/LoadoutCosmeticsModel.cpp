@@ -1,4 +1,3 @@
-// LoadoutCosmeticsModel.cpp
 
 #include "UI/Menus/LoadoutCosmeticsModel.h"
 #include "Combat/Actions/ActionExecutor.h"
@@ -31,7 +30,7 @@ namespace
 
 	void AddSourceElement(TArray<ESpellElement> &Elements, const UActionExecutor &Executor, AActor *Actor, EInfusionSourceOption Source)
 	{
-		const ESpellElement Element = Executor.ResolveInfusionSource(Actor, Source).Element; // None when missing or broken
+		const ESpellElement Element = Executor.ResolveInfusionSource(Actor, Source).Element;
 		if (Element != ESpellElement::None)
 		{
 			Elements.AddUnique(Element);
@@ -83,7 +82,7 @@ TArray<FName> WoRLoadoutCosmetics::GetKeysForElements(const TArray<ESpellElement
 		Given.AddUnique(InfusionLook::GetLookKey(Element, false));
 		if (Element == ESpellElement::Water)
 		{
-			Given.AddUnique(InfusionLook::GetLookKey(Element, true)); // an Ice infusion is a Water source's (B-593)
+			Given.AddUnique(InfusionLook::GetLookKey(Element, true));
 		}
 	}
 	return GetLookKeys().FilterByPredicate([&Given](FName Key) { return Given.Contains(Key); });
@@ -106,7 +105,7 @@ TArray<ESpellElement> WoRLoadoutCosmetics::GetSourceElements(UWorld *World, cons
 		AddSourceElement(Elements, *Executor, Actor, EInfusionSourceOption::WeaponCrystal);
 		break;
 	case EInfusionLookKind::Ring:
-		// D-110: the adapter in use is a Resonator's active one, anyone else's only one (as the executor reads it).
+		// D-110
 		if (const URingData *Adapter = Loadout->GetActiveRing() ? Loadout->GetActiveRing() : Loadout->GetPrimaryRing(); Adapter && Adapter->Form == EAdapterForm::Ring)
 		{
 			AddSourceElement(Elements, *Executor, Actor, EInfusionSourceOption::ActiveRing);
@@ -164,7 +163,7 @@ bool WoRLoadoutCosmetics::PickChoice(UPoolSubsystem &Pool, FName CharacterKey, E
 	const UInfusionLookData *Look = Choice.Look.IsNull() ? nullptr : Cast<UInfusionLookData>(Choice.Look.TryLoad());
 	if (!Choice.Look.IsNull() && !Look)
 	{
-		return false; // the look's asset is gone
+		return false;
 	}
 	return Pool.PickInfusionLook(CharacterKey, Place, LookKey, Look);
 }

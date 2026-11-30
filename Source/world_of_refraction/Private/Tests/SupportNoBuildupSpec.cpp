@@ -1,6 +1,3 @@
-// SupportNoBuildupSpec.cpp
-// Rules page 03 (Crown, 2026-10-26; B-174): heals, buffs and support skills never build status,
-// on anyone. Unit cases for SupportSkillRules, then a real fight through ACombatOrchestrator.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,8 +15,6 @@ namespace
 	constexpr int32 SUPPORT_TEST_BUILDUP = 40;
 	constexpr int32 SUPPORT_TEST_DAMAGE = 10;
 	constexpr float SUPPORT_TEST_HEAL = 20.0f;
-	/** Test-world ticks are 0.01s; spans the executor's 10s timeout, which covers the defense
-	 *  window's 8s failsafe a montage-less ability waits on. */
 	constexpr int32 SUPPORT_SETTLE_FRAMES = 1100;
 
 	UEffectDefinition *SupportHealEffect()
@@ -67,7 +62,6 @@ BEGIN_DEFINE_SPEC(FSupportNoBuildupSpec, "WoR.Skills.SupportNoBuildup",
 	AActor *Ally = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Hero and Ally against Foe; returns the local-party member whose turn it is (nullptr on failure). */
 	AActor *StartFight()
 	{
 		Orchestrator = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
@@ -84,7 +78,6 @@ BEGIN_DEFINE_SPEC(FSupportNoBuildupSpec, "WoR.Skills.SupportNoBuildup",
 		return TestTrue(TEXT("A local-party member acts first"), Current == Hero || Current == Ally) ? Current : nullptr;
 	}
 
-	/** Uses Ability from the acting member on Target and lets it resolve. */
 	void UseAbility(UAbilityData *Ability, AActor *Target, ETargetType TargetType)
 	{
 		Ability->TargetType = TargetType;
@@ -176,4 +169,4 @@ void FSupportNoBuildupSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

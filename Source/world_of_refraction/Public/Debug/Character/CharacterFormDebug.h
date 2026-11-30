@@ -1,6 +1,3 @@
-// CharacterFormDebug.h
-// Debug utilities for the character-form meters (UCharacterFormSubsystem, B-279): every known form with
-// its progress. Console: wor.Forms.Print. Additive inspection only.
 
 #pragma once
 

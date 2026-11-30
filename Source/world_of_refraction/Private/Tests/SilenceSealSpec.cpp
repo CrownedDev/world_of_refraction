@@ -1,7 +1,4 @@
-// SilenceSealSpec.cpp
-// B-148 / D-038: Silenced no longer blocks spells; it seals SILENCE_SEALED_EP_FRACTION of max EP
-// while it lasts, and every EP spend validates and pays against the rest. 0-cost actions
-// (basic attack, which is a 0-cost Ability, and Defend) still work; the seal lifts when Silenced ends.
+// D-038
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +13,7 @@ namespace
 {
 	constexpr int32 SILENCE_TEST_MAX_EP = 100;
 	constexpr int32 SILENCE_TEST_CURRENT_EP = 80;
-	constexpr int32 SILENCE_TEST_SPENDABLE_EP = 30; // 80 − 50% of 100
+	constexpr int32 SILENCE_TEST_SPENDABLE_EP = 30;
 	constexpr int32 SILENCE_TEST_ABILITY_BASE_COST = 10;
 }
 
@@ -26,7 +23,6 @@ BEGIN_DEFINE_SPEC(FSilenceSealSpec, "WoR.Effects.SilenceSeal",
 	USkillEffectManager *EffectManager = nullptr;
 	UActionExecutor *Executor = nullptr;
 
-	/** A combatant at SILENCE_TEST_CURRENT_EP of SILENCE_TEST_MAX_EP, Silenced by a Darkness break. */
 	AActor *SpawnSilenced()
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());

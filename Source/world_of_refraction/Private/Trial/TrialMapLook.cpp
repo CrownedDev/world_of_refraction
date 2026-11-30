@@ -1,4 +1,3 @@
-// TrialMapLook.cpp
 
 #include "Trial/TrialMapLook.h"
 #include "Components/DirectionalLightComponent.h"
@@ -11,7 +10,6 @@
 
 namespace
 {
-	/** Each sun's intensity as the map authored it, so applying a look twice (wor.Trial.Look) doesn't stack. */
 	TMap<TWeakObjectPtr<UDirectionalLightComponent>, float> GAuthoredSunIntensity;
 
 	struct FElementLookRow
@@ -24,7 +22,7 @@ namespace
 		float SunIntensityScale;
 	};
 
-	// TODO: tune with Crown (placeholder values, B-189). Sky tint replaces the sky atmosphere's Rayleigh scattering.
+	// TODO: tune with Crown (placeholder values, B-189).
 	const FElementLookRow TRIAL_MAP_LOOKS[] = {
 		{ESpellElement::Fire,      FLinearColor(0.30f, 0.12f, 0.06f), FLinearColor(0.85f, 0.40f, 0.20f), 0.035f, FLinearColor(1.00f, 0.70f, 0.50f), 1.10f},
 		{ESpellElement::Water,     FLinearColor(0.10f, 0.22f, 0.45f), FLinearColor(0.35f, 0.55f, 0.80f), 0.045f, FLinearColor(0.80f, 0.90f, 1.00f), 0.85f},
@@ -69,7 +67,7 @@ FTrialMapLookResult TrialMapLook::ApplyTo(UWorld *World, ESpellElement Element)
 	{
 		if (!It.Key().IsValid())
 		{
-			It.RemoveCurrent(); // a map that unloaded
+			It.RemoveCurrent();
 		}
 	}
 	for (TActorIterator<AActor> It(World); It; ++It)
@@ -79,7 +77,7 @@ FTrialMapLookResult TrialMapLook::ApplyTo(UWorld *World, ESpellElement Element)
 		{
 			if (Sun->Mobility == EComponentMobility::Static)
 			{
-				continue; // a baked sun keeps its light
+				continue;
 			}
 			const float Authored = GAuthoredSunIntensity.FindOrAdd(Sun, Sun->Intensity);
 			Sun->SetLightColor(Look.SunColour);

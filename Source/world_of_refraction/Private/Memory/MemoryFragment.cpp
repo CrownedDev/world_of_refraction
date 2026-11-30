@@ -1,4 +1,3 @@
-// MemoryFragment.cpp
 
 #include "Memory/MemoryFragment.h"
 
@@ -28,8 +27,6 @@ AMemoryFragment::AMemoryFragment()
 void AMemoryFragment::BeginPlay()
 {
 	Super::BeginPlay();
-	// The trial level reloads after each fight; a fragment taken earlier this run stays gone, and
-	// one whose memory is already collected is gone for good (B-210).
 	if (IsTaken())
 	{
 		RemoveFromMap();
@@ -38,7 +35,6 @@ void AMemoryFragment::BeginPlay()
 
 bool AMemoryFragment::IsTaken() const
 {
-	// B-232d: the run state's copy (a client's run subsystem holds no run).
 	return URunStateComponent::HasFoundFeature(this, GetFeatureId()) || MemoryUnlock::IsCollected(GetGameInstance(), Memory);
 }
 
@@ -55,8 +51,7 @@ void AMemoryFragment::Interact(APawn * /*Pawn*/)
 		UE_LOG(LogWoR, Warning, TEXT("[MemoryFragment] %s has no Memory set - nothing to pick up"), *GetName());
 		return;
 	}
-	// B-209 (D-100 part 2): the pickup is an event; its memory needs its own conditions, and other
-	// memories at this fragment can unlock too. Unmet: the fragment stays for another party.
+	// D-100
 	FMemoryEvent Event = MemoryConditions::MakeEvent(GameInstance, EMemorySource::Fragment);
 	Event.Locations.Add(GetFeatureId());
 	Event.Named.Add(Memory);
@@ -78,7 +73,7 @@ FInteractPrompt AMemoryFragment::GetPrompt() const
 
 FString AMemoryFragment::GetHintText() const
 {
-	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString(); // B-491 (D-213): "E  Pick up · Memory fragment"; none once taken
+	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString();  // D-213
 }
 
 void AMemoryFragment::RefreshFromRun()

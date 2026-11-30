@@ -1,5 +1,3 @@
-// InfusionVFXComponent.cpp
-// Manages infusion VFX spawning based on weapon's display location setting
 
 #include "Infusion/InfusionVFXComponent.h"
 #include "WoRLog.h"
@@ -26,8 +24,6 @@
 
 namespace
 {
-    /** The display's own glow, else the default glow on DA_ImpactVisualDefaults (Raw's, Physical's or the element's);
-     *  null with neither. */
     UNiagaraSystem *FindGlowSystem(const UInfusionDisplayData *Display, ESpellElement Element, bool bRaw, bool bIce)
     {
         if (Display && Display->HasVFX())
@@ -56,7 +52,6 @@ void UInfusionVFXComponent::BeginPlay()
         return;
     }
 
-    // Cache component references
     CharacterDataComponent = Owner->FindComponentByClass<UCharacterDataComponent>();
     if (!CharacterDataComponent)
     {
@@ -89,7 +84,6 @@ void UInfusionVFXComponent::BeginPlay()
         }
     }
 
-    // Get skeletal mesh for body attachment
     if (ACharacter *Character = Cast<ACharacter>(Owner))
     {
         OwnerMesh = Character->GetMesh();
@@ -117,8 +111,6 @@ void UInfusionVFXComponent::SetInfusionLevel(int32 Level)
 
     CurrentInfusionLevel = FMath::Clamp(Level, 0, 2);
 
-    // Level 0 = no infusion = no VFX. Raw is a *source* choice paying HP cost
-    // at non-zero levels; it is unrelated to Level 0.
     if (CurrentInfusionLevel == 0)
     {
         DeactivateInfusion();
@@ -126,7 +118,6 @@ void UInfusionVFXComponent::SetInfusionLevel(int32 Level)
         return;
     }
 
-    // Activate if not already active
     if (!bIsInfusionActive)
     {
         ActivateCurrentSource();
@@ -142,10 +133,10 @@ void UInfusionVFXComponent::ApplyLevelToVFX()
         return;
     }
     const FInfusionLevelVisual Visual = UImpactVisualDefaults::ForInfusionLevel(CurrentInfusionLevel);
-    ForEachLook([this, &Visual](UNiagaraComponent &Look) // B-626: every stacked look plays the level
+    ForEachLook([this, &Visual](UNiagaraComponent &Look)
                 {
                     Look.SetVariableInt(InfusionLevelParameterName, CurrentInfusionLevel);
-                    if (const FPlacedLook *Placed = PlacedLooks.Find(&Look)) // B-626c: its own Level 2 rule and colours
+                    if (const FPlacedLook *Placed = PlacedLooks.Find(&Look))
                     {
                         InfusionLook::ApplyPlace(Look, Placed->Place, Placed->Element, Placed->bIce, CurrentInfusionLevel);
                         return;
@@ -202,7 +193,6 @@ void UInfusionVFXComponent::SetDealsIce(bool bIce)
 
 void UInfusionVFXComponent::HandleWeaponMeshRebuilt()
 {
-    // B-626: a weapon crystal's glow, or a stacked weapon look, rides the weapon too.
     if (bWeaponInfusion || CurrentSource == EInfusionSourceOption::WeaponCrystal || !StackLookComponents.IsEmpty())
     {
         RespawnKeepingLevel();
@@ -219,7 +209,6 @@ void UInfusionVFXComponent::RespawnKeepingLevel()
     SetInfusionLevel(CurrentInfusionLevel);
 }
 
-// ==================== PUBLIC API ====================
 void UInfusionVFXComponent::ActivateInfusion(EInfusionSourceOption Source)
 {
     if (bSuppressForImmuneAction)
@@ -228,38 +217,34 @@ void UInfusionVFXComponent::ActivateInfusion(EInfusionSourceOption Source)
         return;
     }
 
-    // None = no infusion VFX
     if (Source == EInfusionSourceOption::None)
     {
         DeactivateInfusion();
         return;
     }
 
-    // Check for character data
     if (!CharacterDataComponent || !CharacterDataComponent->CharacterData)
     {
         UE_LOG(LogTemp, Warning, TEXT("[InfusionVFX] No CharacterData"));
         return;
     }
 
-    // The display's own glow, else the element's default (Crown 2026-11-24)
     UInfusionDisplayData *InfusionDisplay = LoadoutComponent ? LoadoutComponent->GetInfusionDisplay() : nullptr;
     const ESpellElement Element = GetElementForSource(Source);
     const bool bRaw = Source == EInfusionSourceOption::Raw;
-    const bool bIcePicked = IsCurrentSourceIce() && CachedSources[CurrentSourceIndex] == Source; // B-593: the picker's Ice entry
+    const bool bIcePicked = IsCurrentSourceIce() && CachedSources[CurrentSourceIndex] == Source;
     const bool bIce = !bRaw && (bDealsIce || bIcePicked) && Element == ESpellElement::Water;
-    // B-626 (D-277): the source picks its look kind. A ring flame or an aura with no art yet plays the glow, as before.
+    // D-277
     const EInfusionLookKind Kind = InfusionLook::KindForSource(Source);
-    // B-626c: a weapon crystal's look data replaces the weapon glow too (without one the glow plays as before).
-    const bool bWeaponLookData = Kind == EInfusionLookKind::Weapon && ResolveLookPlace(Kind, Element, bIce, bRaw).IsSet(); // B-654: Raw too
-    ClearVFX(); // the looks below are recorded as they spawn
+    const bool bWeaponLookData = Kind == EInfusionLookKind::Weapon && ResolveLookPlace(Kind, Element, bIce, bRaw).IsSet();
+    ClearVFX();
     UNiagaraComponent *Look = (Kind == EInfusionLookKind::Ring || Kind == EInfusionLookKind::Aura || bWeaponLookData) ? SpawnLook(Kind, Element, bRaw, bIce) : nullptr;
     UNiagaraSystem *Glow = Look ? nullptr : FindGlowSystem(InfusionDisplay, Element, bRaw, bIce);
     if (!Look && !Glow)
     {
         UE_LOG(LogTemp, Warning, TEXT("[InfusionVFX] No glow: the display has no VFX and %s has no default glow"),
                bRaw ? TEXT("Raw") : (bIce ? TEXT("Ice") : *UEnum::GetValueAsString(Element)));
-        bIsInfusionActive = false; // the old looks were cleared above: nothing shows
+        bIsInfusionActive = false;
         return;
     }
 
@@ -268,13 +253,12 @@ void UInfusionVFXComponent::ActivateInfusion(EInfusionSourceOption Source)
 
     if (Look)
     {
-        ActiveVFXComponent = Look; // the old looks were cleared above
+        ActiveVFXComponent = Look;
     }
     else
     {
-        SpawnVFX(Glow, InfusionDisplay ? InfusionDisplay->DisplayLocation : EInfusionDisplayLocation::Weapon); // clears first
+        SpawnVFX(Glow, InfusionDisplay ? InfusionDisplay->DisplayLocation : EInfusionDisplayLocation::Weapon);
     }
-    // B-626: each other stacked source's kind shows too (a kind the glow above already covers isn't doubled).
     const bool bGlowOnWeapon = bWeaponInfusion || Source == EInfusionSourceOption::WeaponCrystal ||
                                !InfusionDisplay || InfusionDisplay->DisplayLocation == EInfusionDisplayLocation::Weapon;
     const EInfusionLookKind ShownKind = (Look || !bGlowOnWeapon) ? Kind : EInfusionLookKind::Weapon;
@@ -287,7 +271,6 @@ void UInfusionVFXComponent::ActivateInfusion(EInfusionSourceOption Source)
         }
     }
 
-    // Element color, brightened and sized by the level
     CurrentGlowColor = (InfusionDisplay && InfusionDisplay->bOverrideElementColor) ? InfusionDisplay->ColorOverride
                        : (bIce ? ElementColors::Ice : GetElementColor(CurrentElement));
     ApplyLevelToVFX();
@@ -321,13 +304,10 @@ void UInfusionVFXComponent::RefreshVFX()
         return;
     }
 
-    // Re-activate with current source to pick up new weapon data
     EInfusionSourceOption PreviousSource = CurrentSource;
     DeactivateInfusion();
     ActivateInfusion(PreviousSource);
 }
-
-// ==================== INTERNAL ====================
 
 void UInfusionVFXComponent::OnChargeLevelChanged(AActor *Actor, int32 OldLevel, int32 NewLevel)
 {
@@ -340,7 +320,6 @@ void UInfusionVFXComponent::OnChargeComplete(AActor *Actor, EChargeInfusionType 
 {
     if (Actor != GetOwner())
         return;
-    // VFX stays at final level - will be deactivated after spell completes
 }
 
 void UInfusionVFXComponent::OnChargeCancelled(AActor *Actor, int32 LevelAtCancel)
@@ -363,10 +342,9 @@ void UInfusionVFXComponent::SpawnVFX(UNiagaraSystem *VFXSystem, EInfusionDisplay
         return;
     }
 
-    // Clear any existing VFX first
     ClearVFX();
 
-    // B-626 (D-277): a weapon crystal's glow is on the weapon, whatever the action.
+    // D-277
     const bool bOnWeapon = bWeaponInfusion || CurrentSource == EInfusionSourceOption::WeaponCrystal;
     UMeshComponent *WeaponMesh = (bOnWeapon && WeaponMeshComponent) ? WeaponMeshComponent->GetWeaponVFXMesh() : nullptr;
     if (WeaponMesh)
@@ -426,7 +404,6 @@ void UInfusionVFXComponent::SpawnVFX(UNiagaraSystem *VFXSystem, EInfusionDisplay
         break;
     }
 
-    // Pass mesh reference for surface sampling
     if (ActiveVFXComponent)
     {
         SetMeshParameterForLocation(Location);
@@ -443,13 +420,12 @@ void UInfusionVFXComponent::ClearVFX()
 
 void UInfusionVFXComponent::ApplyColorToVFX(FLinearColor Color)
 {
-    // B-626: the ring flames and auras may be SoftTofu effects, which read User.Color_ (EffectTint, an element only).
     const bool bSoftTofu = EffectTint::ShouldSetSoftTofuColour(CurrentElement);
     ForEachLook([this, &Color, bSoftTofu](UNiagaraComponent &Look)
                 {
                     if (PlacedLooks.Contains(&Look))
                     {
-                        return; // B-626c: look data colours itself from the effect palette (ApplyLevelToVFX)
+                        return;
                     }
                     Look.SetVariableLinearColor(ColorParameterName, Color);
                     if (bSoftTofu)
@@ -481,8 +457,7 @@ TArray<EInfusionSourceOption> UInfusionVFXComponent::ResolveShownStack(EInfusion
     {
         return {Source};
     }
-    // shortcut: the stack as an infused ability's (every same-element source); a spell's origin rule (B-435b) isn't
-    // applied to the look. Resolve it from the pending action if a spell's look must match its stack exactly.
+    // shortcut: the stack as an infused ability's (every same-element source); a spell's origin rule (B-435b) isn't applied to the look.
     FAction Probe;
     Probe.ActionType = EActionType::Ability;
     Probe.SelectedSource = Source;
@@ -504,7 +479,6 @@ FInfusionLookPlace UInfusionVFXComponent::ResolveLookPlace(EInfusionLookKind Kin
 {
     if (bRaw)
     {
-        // B-654: Raw has no element to pick a look for: the Raw default's place, else unset (its glow plays).
         const UImpactVisualDefaults *RawDefaults = UImpactVisualDefaults::Get();
         const UInfusionLookData *RawLook = RawDefaults ? RawDefaults->GetDefaultInfusionLook(Element, false, true) : nullptr;
         return RawLook ? RawLook->GetPlace(Kind) : FInfusionLookPlace();
@@ -522,7 +496,7 @@ FInfusionLookPlace UInfusionVFXComponent::ResolveLookPlace(EInfusionLookKind Kin
         const FInfusionLookPlace Place = Picked->GetPlace(Kind);
         if (Place.IsSet())
         {
-            return Place; // D-279: the place's own pick; an empty place keeps the default
+            return Place;  // D-279
         }
     }
     const UImpactVisualDefaults *Defaults = UImpactVisualDefaults::Get();
@@ -544,7 +518,7 @@ UNiagaraComponent *UInfusionVFXComponent::SpawnPlace(EInfusionLookKind Kind, con
     case EInfusionLookKind::Weapon:
         Parent = WeaponMesh;
         break;
-    case EInfusionLookKind::Ring: // the hand (Crown: the palm and knuckles)
+    case EInfusionLookKind::Ring:
         Parent = OwnerMesh;
         Socket = Defaults ? Defaults->InfusionHandSocket : WeaponSocket;
         break;
@@ -565,7 +539,7 @@ UNiagaraComponent *UInfusionVFXComponent::SpawnPlace(EInfusionLookKind Kind, con
     {
         return nullptr;
     }
-    if (Place.bWorldUp) // B-626b: an effect's forces follow its component, so keep its up world-up
+    if (Place.bWorldUp)
     {
         Look->SetUsingAbsoluteRotation(true);
         Look->SetWorldRotation(FRotator::ZeroRotator);
@@ -584,7 +558,6 @@ UNiagaraComponent *UInfusionVFXComponent::SpawnPlace(EInfusionLookKind Kind, con
 
 UNiagaraComponent *UInfusionVFXComponent::SpawnLook(EInfusionLookKind Kind, ESpellElement Element, bool bRaw, bool bIce)
 {
-    // B-626c: the look data first. B-654: Raw's too (its default look); without one it keeps its glow below.
     const FInfusionLookPlace Place = ResolveLookPlace(Kind, Element, bIce, bRaw);
     if (UNiagaraComponent *Placed = Place.IsSet() ? SpawnPlace(Kind, Place) : nullptr)
     {
@@ -592,14 +565,13 @@ UNiagaraComponent *UInfusionVFXComponent::SpawnLook(EInfusionLookKind Kind, ESpe
         return Placed;
     }
     const UImpactVisualDefaults *Defaults = UImpactVisualDefaults::Get();
-    // A weapon look is the display's own glow (else the element's default), the same as the primary weapon glow.
     // shortcut: loads on first use, which may hitch once; preload with the fight's assets when the art lands.
     UNiagaraSystem *System = Kind == EInfusionLookKind::Weapon
                                  ? FindGlowSystem(LoadoutComponent ? LoadoutComponent->GetInfusionDisplay() : nullptr, Element, bRaw, bIce)
                                  : (Defaults ? Defaults->GetInfusionLookVFX(Kind, Element, bRaw, bIce).LoadSynchronous() : nullptr);
     if (!System)
     {
-        return nullptr; // no art for this kind yet (the editor worker fills DA_ImpactVisualDefaults)
+        return nullptr;
     }
     switch (Kind)
     {
@@ -652,7 +624,6 @@ void UInfusionVFXComponent::SetMeshParameterForLocation(EInfusionDisplayLocation
     switch (Location)
     {
     case EInfusionDisplayLocation::Weapon:
-        // Pass the weapon in hand's mesh (static or skeletal) for surface sampling
         if (UMeshComponent *WeaponMesh = WeaponMeshComponent ? WeaponMeshComponent->GetWeaponVFXMesh() : nullptr)
         {
             if (UStaticMeshComponent *WeaponStaticMesh = Cast<UStaticMeshComponent>(WeaponMesh))
@@ -669,7 +640,6 @@ void UInfusionVFXComponent::SetMeshParameterForLocation(EInfusionDisplayLocation
         break;
 
     case EInfusionDisplayLocation::Body:
-        // Pass skeletal mesh component for body surface sampling
         if (OwnerMesh)
         {
             UNiagaraFunctionLibrary::OverrideSystemUserVariableSkeletalMeshComponent(
@@ -680,8 +650,6 @@ void UInfusionVFXComponent::SetMeshParameterForLocation(EInfusionDisplayLocation
         break;
 
     case EInfusionDisplayLocation::Aura:
-        // Aura VFX follows character via attachment
-        // Aura doesn't need mesh reference - particles float freely
         break;
     }
 }
@@ -693,7 +661,6 @@ ESpellElement UInfusionVFXComponent::GetElementForSource(EInfusionSourceOption S
         return ESpellElement::None;
     }
 
-    // Use ActionExecutor to resolve element
     UGameInstance *GI = Cast<UGameInstance>(UGameplayStatics::GetGameInstance(this));
     if (GI)
     {
@@ -712,8 +679,6 @@ FLinearColor UInfusionVFXComponent::GetElementColor(ESpellElement Element) const
     return ElementColors::GetColorForElement(Element);
 }
 
-// ==================== DEBUG ====================
-
 void UInfusionVFXComponent::DebugLogVFXState()
 {
     UE_LOG(LogTemp, Display, TEXT("========== INFUSION VFX STATE =========="));
@@ -721,7 +686,7 @@ void UInfusionVFXComponent::DebugLogVFXState()
     UE_LOG(LogTemp, Display, TEXT("Current Source: %d"), (int32)CurrentSource);
     UE_LOG(LogTemp, Display, TEXT("Current Element: %d"), (int32)CurrentElement);
     UE_LOG(LogTemp, Display, TEXT("VFX Component: %s"), ActiveVFXComponent ? TEXT("Spawned") : TEXT("None"));
-    if (bIsInfusionActive) // B-626: the kinds the source and its stack show, and how many looks spawned (art present)
+    if (bIsInfusionActive)
     {
         UE_LOG(LogTemp, Display, TEXT("Look kinds: %s (%d stacked look(s) spawned)"),
                *FString::JoinBy(GetLookKindsFor(CurrentSource, CurrentInfusionLevel), TEXT(", "),
@@ -755,7 +720,7 @@ void UInfusionVFXComponent::DebugActivateWithElement(ESpellElement TestElement)
 {
     ClearVFX();
 
-    CurrentSource = EInfusionSourceOption::Innate; // Fake source for debug
+    CurrentSource = EInfusionSourceOption::Innate;
     CurrentElement = TestElement;
 
     UInfusionDisplayData *InfusionDisplay = LoadoutComponent ? LoadoutComponent->GetInfusionDisplay() : nullptr;
@@ -773,8 +738,6 @@ void UInfusionVFXComponent::DebugDeactivate()
     DeactivateInfusion();
     UE_LOG(LogTemp, Display, TEXT("[InfusionVFX Debug] Deactivated"));
 }
-
-// ==================== SOURCE CYCLING ====================
 
 void UInfusionVFXComponent::CacheAvailableSources()
 {
@@ -803,7 +766,7 @@ void UInfusionVFXComponent::CacheAvailableSources()
         return;
     }
 
-    // D-271 (B-593): each Water source is followed by its Ice entry (the same source, picked as Ice).
+    // D-271
     for (const EInfusionSourceOption Source : Executor->GetAvailableInfusionSources(Owner))
     {
         CachedSources.Add(Source);
@@ -828,7 +791,7 @@ void UInfusionVFXComponent::RestrictCachedSources(const TArray<EInfusionSourceOp
         if (Allowed.Contains(CachedSources[Index]))
         {
             Filtered.Add(CachedSources[Index]);
-            FilteredIce.Add(IsSourceIce(Index)); // a kept Water source keeps its Ice entry
+            FilteredIce.Add(IsSourceIce(Index));
         }
     }
     CachedSources = MoveTemp(Filtered);

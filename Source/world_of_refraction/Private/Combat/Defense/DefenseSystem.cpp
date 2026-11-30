@@ -1,5 +1,3 @@
-// DefenseSystem.cpp
-// Real-time defense system implementation
 
 #include "Combat/Defense/DefenseSystem.h"
 #include "Combat/CombatPresentationComponent.h"
@@ -48,10 +46,6 @@ void UDefenseSystem::ResetForCombat()
 	WindowTimerHandles.Empty();
 }
 
-// ========================================
-// DEFENSE WINDOW MANAGEMENT
-// ========================================
-
 void UDefenseSystem::OpenDefenseWindow(
 	AActor *Attacker,
 	AActor *Defender,
@@ -66,13 +60,11 @@ void UDefenseSystem::OpenDefenseWindow(
 		return;
 	}
 
-	// Close existing window if any
 	if (ActiveDefenseStates.Contains(Defender))
 	{
 		CloseDefenseWindow(Defender);
 	}
 
-	// Create new defense state
 	FDefenseState State;
 	State.Defender = Defender;
 	State.Attacker = Attacker;
@@ -88,11 +80,6 @@ void UDefenseSystem::OpenDefenseWindow(
 
 	ActiveDefenseStates.Add(Defender, State);
 
-	// Auto-close timer. For manual-close (count-based) windows the last landed hit
-	// closes the window externally (ActionExecutor's Hit-notify counter); the timer is
-	// armed at MaxWindowDuration as a FAILSAFE so a missing/miscounted hit can't hang
-	// the window open forever. For normal windows it stays the closer at the requested
-	// duration. State.WindowDuration is unchanged either way.
 	const float CloseTimerDuration = bManualClose ? MaxWindowDuration : State.WindowDuration;
 
 	FTimerHandle TimerHandle;
@@ -110,15 +97,12 @@ void UDefenseSystem::OpenDefenseWindow(
 		WindowTimerHandles.Add(Defender, TimerHandle);
 	}
 
-	// Broadcast event for UI
 	OnDefenseWindowOpened.Broadcast(Defender, AttackSize, State.WindowDuration);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense window opened for %s (Size: %.1f, Damage: %d, Reaction: %.2fs, Close: %s %.2fs)"),
 		   *Defender->GetName(), AttackSize, BaseDamage, State.WindowDuration,
 		   bManualClose ? TEXT("count-based, failsafe") : TEXT("timer"), CloseTimerDuration);
 
-	// AI defenders are synthesized per-impact at resolve time
-	// (see ActionExecutor::ResolveImpactDefense) — nothing to schedule here.
 }
 
 FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
@@ -130,7 +114,6 @@ FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
 		return Result;
 	}
 
-	// Get and remove state
 	FDefenseState *StatePtr = ActiveDefenseStates.Find(Defender);
 	if (!StatePtr)
 	{
@@ -142,7 +125,6 @@ FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
 	FDefenseState State = *StatePtr;
 	ActiveDefenseStates.Remove(Defender);
 
-	// Clear timer
 	if (FTimerHandle *TimerHandle = WindowTimerHandles.Find(Defender))
 	{
 		if (UWorld *World = GetWorld())
@@ -152,7 +134,6 @@ FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
 		WindowTimerHandles.Remove(Defender);
 	}
 
-	// Calculate result (dodge is timing-only — no attack-size/threshold gate)
 	Result = CalculateDefenseResult(
 		State.BaseDamage,
 		State.DefenseChosen,
@@ -160,10 +141,7 @@ FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
 
 	Result.bWasInWindow = State.bInputReceived;
 
-	// Unreachable since B-168 (no defense reflects, D-087; ReflectedDamage stays 0). Remove after PIE.
-	// Handle parry reflect — single-decision (non-melee) windows ONLY. Count-based (melee)
-	// windows resolve reflect PER IMPACT in ActionExecutor::ResolveImpactDefense (Stage 3);
-	// reflecting here too would double-reflect on the legacy lumped first-input decision.
+	// D-087
 	if (!State.bCountBasedClose && Result.bSuccess && State.DefenseChosen == EDefenseType::Parry && Result.ReflectedDamage > 0)
 	{
 		if (State.Attacker.IsValid())
@@ -173,7 +151,6 @@ FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
 		}
 	}
 
-	// Broadcast event
 	OnDefenseWindowClosed.Broadcast(Defender, Result);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense window closed for %s - Type: %d, Success: %s, Damage: %d → %d"),
@@ -192,7 +169,7 @@ void UDefenseSystem::SubmitDefenseInput(AActor *Defender, EDefenseType DefenseTy
 	{
 		return;
 	}
-	DefenseType = GuardRules::Normalize(DefenseType); // D-084: a Parry press is a Guard press
+	DefenseType = GuardRules::Normalize(DefenseType);  // D-084
 
 	FDefenseState *StatePtr = ActiveDefenseStates.Find(Defender);
 	if (!StatePtr)
@@ -209,22 +186,15 @@ void UDefenseSystem::SubmitDefenseInput(AActor *Defender, EDefenseType DefenseTy
 		return;
 	}
 
-	// Stage 3: NO "already received" reject — multiple presses APPEND to the buffer so each
-	// impact can be independently defended. Each press still plays its own anim (Expedition 33
-	// feel: you see every input).
-
-	// Validate dodge direction
 	if (DefenseType == EDefenseType::Dodge)
 	{
 		if (Direction != EDefenseDirection::Left && Direction != EDefenseDirection::Right)
 		{
 			UE_LOG(LogTemp, Warning, TEXT("[DefenseSystem] Dodge requires Left or Right direction"));
-			Direction = EDefenseDirection::Left; // Default to left
+			Direction = EDefenseDirection::Left;
 		}
 	}
 
-	// Stage 3: append a timestamped entry — the per-impact match-and-consume reads this.
-	// != 0.0, not > 0.0: an AI press anchored before an early impact can be negative.
 	FTimestampedDefenseInput Entry;
 	Entry.Type = DefenseType;
 	Entry.Direction = Direction;
@@ -232,8 +202,6 @@ void UDefenseSystem::SubmitDefenseInput(AActor *Defender, EDefenseType DefenseTy
 	Entry.bConsumed = false;
 	StatePtr->InputBuffer.Add(Entry);
 
-	// Legacy single fields — still read by the non-melee/tail close path. First input wins
-	// (mirrors the old reject-2nd behavior) so that path is byte-for-byte unchanged.
 	if (!StatePtr->bInputReceived)
 	{
 		StatePtr->DefenseChosen = DefenseType;
@@ -241,10 +209,8 @@ void UDefenseSystem::SubmitDefenseInput(AActor *Defender, EDefenseType DefenseTy
 		StatePtr->bInputReceived = true;
 	}
 
-	// Play defense animation
 	PlayDefenseAnimation(Defender, DefenseType, Direction);
 
-	// Broadcast event
 	OnDefenseInputReceived.Broadcast(Defender, DefenseType, Direction);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense input buffered: %s chose %d (Direction: %d, BufferSize: %d)"),
@@ -267,8 +233,6 @@ bool UDefenseSystem::IsDefenseWindowOpen(AActor *Defender) const
 
 AActor *UDefenseSystem::GetActiveDefenderForLocalPlayer() const
 {
-	// SINGLE-TARGET: first open-window defender that isn't AI-controlled. Multi-target
-	// routing (solo sequential / MP simultaneous) is Stage 6 — see RealTimeDefenseRework.md §13.
 	for (const TPair<TWeakObjectPtr<AActor>, FDefenseState> &Pair : ActiveDefenseStates)
 	{
 		if (!Pair.Value.bWindowOpen)
@@ -282,9 +246,6 @@ AActor *UDefenseSystem::GetActiveDefenderForLocalPlayer() const
 			continue;
 		}
 
-		// The LOCAL PLAYER's defender — a control question: possession, or a
-		// Player-controlled party member (B-071). An AI companion is correctly
-		// skipped here: the human is not the one defending with it.
 		const APawn *Pawn = Cast<APawn>(Defender);
 		if (Pawn && CombatControl::IsPlayerDriven(Pawn))
 		{
@@ -311,16 +272,8 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		return Match;
 	}
 
-	// Latest (most recent press) unconsumed entry inside the TWO-SIDED window around the impact.
-	// "Latest" = largest InputTime: the most recent press wins; older buffered presses stay
-	// unconsumed for an earlier/later impact. EffectiveWindow = the attacker→defender duel (base +
-	// defender Reflex − attacker speed, floored): attacker read from the live state, AttackType
-	// selects the attacker's speed stat. Hoisted once.
 	const float EffectiveWindow = GetEffectiveDefenseInputWindow(Defender, StatePtr->Attacker.Get(), AttackType);
 
-	// Per-type difficulty multiplier (cluster 4): concrete tiers (caller-resolved); all-Inherit guard
-	// triple → Easy ×1.0; None/unknown press type never tightens. Shared by the window test AND the
-	// perfect band so difficulty scales every timing axis uniformly.
 	auto TypeTier = [&Difficulty](EDefenseType Type) -> EDefenseDifficulty
 	{
 		return (Type == EDefenseType::Parry) ? Difficulty.Parry :
@@ -328,11 +281,6 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 			   (Type == EDefenseType::Block) ? Difficulty.Block :
 											   EDefenseDifficulty::Easy;
 	};
-	// TRIPWIRE (band-parity): the AI mirror UAIDecisionManager::CalculateDefenseDelta
-	// (AIDecisionManager.cpp) reads the SAME per-type field and the SAME Inherit/None -> Easy x1.0
-	// terminal as this lambda, so the AI aims at the band this matcher judges against. If real
-	// Inherit resolution is ever added here, mirror it on the AI side too — otherwise the bands
-	// diverge and Expert AI stops landing PERFECT.
 	auto TypeMult = [&TypeTier](EDefenseType Type) -> float
 	{
 		return DefenseDifficultyMultiplier(TypeTier(Type));
@@ -348,16 +296,8 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 			continue;
 		}
 
-		// Two-sided window (Phase 1), BOTH sides scaled by the same per-type difficulty Mult.
-		// Delta = ImpactTime − InputTime: Delta ≥ 0 = pressed BEFORE impact (anticipation, up to
-		// BeforeWindow = the lead-in × Mult, re-floored at MINIMUM_DEFENSE_WINDOW); Delta < 0 = pressed
-		// AFTER impact (late grace, up to AfterWindow = DEFENSE_AFTER_GRACE_SECONDS × Mult, smaller than
-		// the lead-in so anticipation stays primary). Outside [−AfterWindow, +BeforeWindow] → whiff.
 		const EDefenseDifficulty Tier = TypeTier(Entry.Type);
 		const float Mult = DefenseDifficultyMultiplier(Tier);
-		// Impossible floors at its OWN tiny floor (below the normal 0.1s min) so the window can go
-		// tiny-but-nonzero; every other tier floors at MINIMUM_DEFENSE_WINDOW. After-grace + perfect
-		// band stay unfloored — the ×0.1 Mult already shrinks them.
 		const float Floor = (Tier == EDefenseDifficulty::Impossible)
 								? CombatConstants::IMPOSSIBLE_WINDOW_FLOOR
 								: CombatConstants::MINIMUM_DEFENSE_WINDOW;
@@ -367,7 +307,7 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		const double Delta = ImpactTime - Entry.InputTime;
 		if (Delta > BeforeWindow || Delta < -static_cast<double>(AfterWindow))
 		{
-			continue; // outside both the lead-in and the after-grace → whiff
+			continue;
 		}
 
 		if (Entry.InputTime > BestInputTime)
@@ -379,7 +319,7 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 
 	if (BestIndex == INDEX_NONE)
 	{
-		return Match; // bMatched stays false — this impact is undefended
+		return Match;
 	}
 
 	FTimestampedDefenseInput &Hit = StatePtr->InputBuffer[BestIndex];
@@ -390,9 +330,6 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 	Match.Type = Hit.Type;
 	Match.Direction = Hit.Direction;
 
-	// Perfect band (Phase 1): TWO-SIDED (dead-on either side of the impact, hence Abs(Delta)) and
-	// scaled by the SAME per-type difficulty Mult as the success windows — Hard tightens the perfect
-	// band exactly as it tightens the match windows. A press exactly at impact (Delta = 0) is always perfect.
 	const float PerfectBand = PerfectThreshold * TypeMult(Hit.Type);
 	Match.bPerfect = (FMath::Abs(Delta) <= static_cast<double>(PerfectBand));
 
@@ -451,19 +388,8 @@ double UDefenseSystem::GetDefenseClockSeconds(const UObject *WorldContext)
 
 float UDefenseSystem::GetEffectiveDefenseInputWindow(AActor *Defender, AActor *Attacker, EActionType AttackType) const
 {
-	// Attacker→defender duel: base lead-in window (tuned on the subsystem) WIDENED by the
-	// defender's Reflex and NARROWED by the attacker's speed, floored at MINIMUM_DEFENSE_WINDOW.
-	//   window = max(MINIMUM_DEFENSE_WINDOW, base + defenderReflexBonus − attackerSpeedPenalty)
-	// Each per-character term is a STAT (raw, ≤0.25-capped) MULTIPLIED by that side's gear/buff factor
-	// (pillar + matched Bonus substat + matched stone + transient), bounded by WINDOW_GEAR_CEILING_SECONDS
-	// — matched gear pushes past the stat cap (defender widens, attacker narrows); inert (×1) with no gear.
-	// Null-safe on BOTH sides: a missing component / CharacterData simply drops that side's term.
 	float Window = DefenseInputWindow;
 
-	// Defender side — Reflex widens. Pattern P (cluster B-5): the STAT bonus (raw, ≤0.25-capped) is
-	// MULTIPLIED by the defender's Reflex-gear factor (Body pillar + BonusReflex + ReflexStone + transient
-	// ReflexBuff/Debuff), so matched Reflex gear widens the window past the stat cap, bounded by
-	// WINDOW_GEAR_CEILING_SECONDS. Inert (×1) with no Reflex gear — byte-identical to the pre-B-5 stat term.
 	UCharacterDataComponent *DefComp = GetCharacterDataComponent(Defender);
 	if (DefComp && DefComp->CharacterData)
 	{
@@ -472,11 +398,6 @@ float UDefenseSystem::GetEffectiveDefenseInputWindow(AActor *Defender, AActor *A
 		Window += FMath::Min(ReflexTerm, CombatConstants::WINDOW_GEAR_CEILING_SECONDS);
 	}
 
-	// Attacker side — speed narrows (type-aware: physical → ActionSpeed/Body, spell → SpellSpeed/Mind).
-	// NOTE: the spell branch is DORMANT until Stage 6 — per-impact resolution is melee-only today.
-	// Pattern P (cluster A1): the STAT penalty (raw, ±0.25-capped) is MULTIPLIED by the attacker's
-	// speed-gear factor (pillar + Bonus{Action,Spell}Speed + stone + transient), so matched gear narrows
-	// the window past the stat cap, bounded by WINDOW_GEAR_CEILING_SECONDS. Inert (×1) with no gear.
 	UCharacterDataComponent *AtkComp = GetCharacterDataComponent(Attacker);
 	if (AtkComp && AtkComp->CharacterData)
 	{
@@ -487,10 +408,6 @@ float UDefenseSystem::GetEffectiveDefenseInputWindow(AActor *Defender, AActor *A
 
 	return FMath::Max(CombatConstants::MINIMUM_DEFENSE_WINDOW, Window);
 }
-
-// ========================================
-// DAMAGE CALCULATION
-// ========================================
 
 FDefenseResult UDefenseSystem::CalculateDefenseResult(
 	int32 BaseDamage,
@@ -505,7 +422,6 @@ FDefenseResult UDefenseSystem::CalculateDefenseResult(
 	Result.ReflectedDamage = 0;
 	Result.bSuccess = false;
 
-	// No defense = full damage
 	if (DefenseType == EDefenseType::None || !bDefenseSuccessful)
 	{
 		Result.FailureReason = TEXT("No defense or missed timing");
@@ -515,15 +431,12 @@ FDefenseResult UDefenseSystem::CalculateDefenseResult(
 	switch (DefenseType)
 	{
 	case EDefenseType::Block:
-		// Guard (D-084): a block on normal timing, a Perfect Guard that takes nothing (Q-168).
-		// No reflect (D-087): that comes from "on Perfect Guard" effects.
+		// D-084, Q-168, D-087
 		Result.bSuccess = true;
 		Result.FinalDamage = FMath::RoundToInt(BaseDamage * (1.0f - (bPerfect ? PerfectGuardReduction : BlockReduction)));
 		break;
 
 	case EDefenseType::Dodge:
-		// Dodge: 100% avoidance on TIMING alone — the attack-size gate was removed, so any
-		// well-timed dodge fully avoids regardless of attack size (player + AI, uniform).
 		Result.bSuccess = true;
 		Result.FinalDamage = 0;
 		break;
@@ -547,7 +460,7 @@ void UDefenseSystem::PlayPerfectGuardFeedback(AActor *Defender)
 		return;
 	}
 
-	// Small assets, loaded on first use. TODO: preload with the fight's cosmetics if it hitches.
+	// TODO: preload with the fight's cosmetics if it hitches.
 	const FVector ImpactLocation = Defender->GetActorLocation();
 	if (UNiagaraSystem *Flash = Cosmetics->PerfectGuardFlashVFX.LoadSynchronous())
 	{
@@ -567,7 +480,6 @@ void UDefenseSystem::PlayDefenseAnimation(AActor *Defender, EDefenseType Defense
 		return;
 	}
 
-	// Get LoadoutComponent for animation references
 	ULoadoutComponent *LoadoutComp = Defender->FindComponentByClass<ULoadoutComponent>();
 	if (!LoadoutComp)
 	{
@@ -581,8 +493,7 @@ void UDefenseSystem::PlayDefenseAnimation(AActor *Defender, EDefenseType Defense
 
 	switch (DefenseType)
 	{
-	// B-202 (Q-182 changed by Crown): every Guard plays one montage, a legacy Parry press too, Perfect or not.
-	// B-392 (D-170): which one follows the guard: the weapon's guard or the character's unarmed one. Looks only.
+	// Q-182, D-170
 	case EDefenseType::Block:
 	case EDefenseType::Parry:
 		MontageToPlay = LoadoutComp->GetGuardMontage();
@@ -610,7 +521,6 @@ void UDefenseSystem::PlayDefenseAnimation(AActor *Defender, EDefenseType Defense
 		return;
 	}
 
-	// Get CombatAnimInstance and play
 	ACharacter *Character = Cast<ACharacter>(Defender);
 	if (!Character)
 	{
@@ -620,21 +530,15 @@ void UDefenseSystem::PlayDefenseAnimation(AActor *Defender, EDefenseType Defense
 	UCombatAnimInstance *CombatAnim = Cast<UCombatAnimInstance>(Character->GetMesh()->GetAnimInstance());
 	if (CombatAnim)
 	{
-		// Use PlayRate for direction (negative = reversed)
 		CombatAnim->PlayActionMontage(MontageToPlay, PlayRate);
 		UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Playing %s for %s (Rate: %.1f)"),
 			   *MontageToPlay->GetName(), *Defender->GetName(), PlayRate);
 	}
-	// B-231: a guard or dodge plays on the clients' copies too (defense resolves on the server).
 	if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Defender))
 	{
 		Presentation->SendMontage(MontageToPlay, PlayRate);
 	}
 }
-
-// ========================================
-// INTERNAL METHODS
-// ========================================
 
 void UDefenseSystem::OnWindowTimerExpired(AActor *Defender)
 {
@@ -646,7 +550,6 @@ void UDefenseSystem::OnWindowTimerExpired(AActor *Defender)
 	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense window timer expired for %s"),
 		   *Defender->GetName());
 
-	// Close window and apply result
 	CloseDefenseWindow(Defender);
 }
 

@@ -1,4 +1,3 @@
-// ReactionTrigger.cpp
 
 #include "Reaction/ReactionTrigger.h"
 
@@ -26,13 +25,12 @@
 
 namespace ReactionTriggerConstants
 {
-	/** Reaction effect ids: base + the trigger's index, packed with the effect and payload index. */
 	constexpr int32 REACTION_EFFECT_SOURCE_ID_BASE = 191000;
 	constexpr int32 MEMORY_BOSS_HP_EFFECT_ID = 191001;
 	constexpr int32 MEMORY_BOSS_DAMAGE_EFFECT_ID = 191002;
-	/** One memory step on a boss's max HP and damage. TODO: tune. */
+	// TODO: tune.
 	constexpr float MEMORY_BOSS_STEP_PERCENT = 15.0f;
-	/** Most steps memories can move one boss either way. TODO: tune. */
+	// TODO: tune.
 	constexpr int32 MAX_MEMORY_BOSS_STEPS = 3;
 }
 
@@ -50,9 +48,6 @@ namespace
 		return WoRFight::Get<USkillEffectManager>(GameInstance);
 	}
 
-	/** The wearer as the condition event's only party member: the memory view of them (evolution,
-	 *  slotted skills, worn gear with its tiers), plus any worn item that view misses (no inventory
-	 *  loadout behind it) at its authored tier. */
 	FMemoryEventMember MakeReactionMember(const AActor *Wearer)
 	{
 		FMemoryEventMember Member = MemoryConditions::MakeMember(Wearer);
@@ -77,7 +72,6 @@ namespace
 		return State;
 	}
 
-	/** Max HP may have changed: refresh the pools (current HP is left as it is). */
 	void RecomputeReactionPools(AActor *Actor)
 	{
 		if (UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr)
@@ -115,7 +109,6 @@ TArray<FReactionTrigger> ReactionTriggers::GatherTriggers()
 	const IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
 	TArray<FAssetData> Assets;
 	Registry.GetAssetsByClass(UReactionTriggerData::StaticClass()->GetClassPathName(), Assets, /*bSearchSubClasses=*/true);
-	// The registry's order isn't fixed; effect ids come from the index.
 	Assets.Sort([](const FAssetData &A, const FAssetData &B) { return A.GetSoftObjectPath().ToString() < B.GetSoftObjectPath().ToString(); });
 
 	TArray<FReactionTrigger> Triggers;
@@ -153,17 +146,17 @@ FWoRConditionSet ReactionTriggers::GetConditions(const FReactionTrigger &Trigger
 	FWoRConditionSet Set = Trigger.Conditions;
 	if (Trigger.RequiredItems.IsEmpty())
 	{
-		return Set; // the old fields need items: alone, FacingCharacter never fired
+		return Set;
 	}
 	for (const UEquipmentDataBase *Required : Trigger.RequiredItems)
 	{
 		FWoRCondition &Worn = Set.Conditions.AddDefaulted_GetRef();
 		Worn.Subject = EWoRConditionSubject::GearEquipped;
-		Worn.Item = const_cast<UEquipmentDataBase *>(Required); // a null item never holds, as before
+		Worn.Item = const_cast<UEquipmentDataBase *>(Required);
 	}
 	FWoRCondition &Facing = Set.Conditions.AddDefaulted_GetRef();
 	Facing.Subject = EWoRConditionSubject::FacingEnemy;
-	Facing.Enemy = Trigger.FacingCharacter; // unset: never holds, as before
+	Facing.Enemy = Trigger.FacingCharacter;
 	return Set;
 }
 
@@ -265,10 +258,9 @@ int32 ReactionTriggers::ApplyFired(const TArray<FFiredReaction> &Fired)
 				FActiveSkillEffect Runtime = FActiveSkillEffect::BuildRuntimeFromPayload(
 					Name, EffectIdentity::PackEffectID(SourceId, EffectIndex, PayloadIndex), Payload, Effect.Conditions,
 					Effect.bStackable, Effect.MaxStacks, Effect.bFiresOncePerMatch, Payload.Element);
-				// Comes from worn gear: no cleanse strips it (D-015).
+				// D-015
 				Runtime.bFromGear = true;
-				// The wearer's side sets a side-signed modifier's direction (D-054): slowing the faced enemy is a
-				// debuff on them. Only the team is passed, so the effect's identity (no source) is unchanged.
+				// D-054
 				Effects->ApplyEffect(Target, Runtime, nullptr, FString(), WearerTeam);
 				RecomputeReactionPools(Target);
 				++Applied;
@@ -292,7 +284,6 @@ int32 ReactionTriggers::ApplyMemoryBossModifiers(const TArray<TObjectPtr<UMemory
 		{
 			continue;
 		}
-		// Every memory naming this boss adds up to one net change: weaken -1, strengthen +1.
 		int32 NetSteps = 0;
 		for (const UMemoryData *Memory : RunMemories)
 		{
@@ -343,7 +334,7 @@ bool ReactionTriggers::ApplyBossSteps(AActor *Boss, int32 NetSteps, bool bBefore
 		return false;
 	}
 	UCharacterDataComponent *CharComp = Boss->FindComponentByClass<UCharacterDataComponent>();
-	// Mid-fight the boss keeps its share of HP (Q-212): a change never undoes the party's damage.
+	// Q-212
 	const float HPShare = CharComp && CharComp->MaxHP > 0 ? static_cast<float>(CharComp->CurrentHP) / CharComp->MaxHP : 1.0f;
 	const auto SettleHP = [CharComp, HPShare, bBeforeFight]()
 	{
@@ -352,12 +343,9 @@ bool ReactionTriggers::ApplyBossSteps(AActor *Boss, int32 NetSteps, bool bBefore
 			CharComp->RecomputeMaxPools();
 			if (bBeforeFight)
 			{
-				// Before the fight: the boss starts at its new full HP, like the trial's enemy strength.
 				CharComp->CurrentHP = CharComp->MaxHP;
 				return;
 			}
-			// Mid-fight through the setter, so HP bars and HP lines see it; a living boss never drops
-			// to 0 from rounding, a dead one stays dead.
 			const int32 Kept = FMath::RoundToInt(HPShare * CharComp->MaxHP);
 			CharComp->ServerSetHP(HPShare > 0.0f ? FMath::Max(1, Kept) : 0);
 		}

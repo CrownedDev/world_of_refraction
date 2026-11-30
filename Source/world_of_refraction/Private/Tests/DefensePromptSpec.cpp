@@ -1,7 +1,3 @@
-// DefensePromptSpec.cpp
-// B-661: the defend prompt. The window is the shield icon (the icon table's DefendPrompt, by default the shield
-// effect's texture) with no text and no key hint; the outcome reads "Guard!" / "Dodge!", or "Missed" on a failure;
-// with no icon set the window says "DEFEND!".
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,7 +20,7 @@ BEGIN_DEFINE_SPEC(FDefensePromptSpec, "WoR.UI.DefensePrompt", EAutomationTestFla
 		UDefensePromptWidget *Prompt = CreateWidget<UDefensePromptWidget>(TestWorld->GetWorld(), UDefensePromptWidget::StaticClass());
 		if (Prompt)
 		{
-			Prompt->TakeWidget(); // the native tree: the plate, the shield, the text
+			Prompt->TakeWidget();
 		}
 		return Prompt;
 	}

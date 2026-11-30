@@ -1,4 +1,3 @@
-// GearTierDebug.cpp
 
 #include "Debug/Inventory/GearTierDebug.h"
 #include "Engine/Engine.h"
@@ -18,7 +17,6 @@ namespace
 {
 	constexpr float GEAR_TIER_SCREEN_SECONDS = 6.0f;
 
-	/** B-612: the shown name, the asset's name (DA_Weapon_Sword) or, for a weapon, its type word ("Sword"). */
 	bool IsNamed(const UWeaponData &Weapon, const FString &NamePart)
 	{
 		return Weapon.Name.Contains(NamePart, ESearchCase::IgnoreCase) || Weapon.GetName().Contains(NamePart, ESearchCase::IgnoreCase) ||
@@ -30,8 +28,6 @@ namespace
 		return Ring.Name.Contains(NamePart, ESearchCase::IgnoreCase) || Ring.GetName().Contains(NamePart, ESearchCase::IgnoreCase);
 	}
 
-	/** Sets Entry.Tier when its asset is named NamePart; the GUID of every named piece (B-612: one already at Tier
-	 *  still refreshes its loadout copies, which may have drifted), or an invalid one. */
 	template <class TEntry, class TAsset>
 	FGuid SetTierIfNamed(TEntry &Entry, const TAsset *Asset, const FString &NamePart, EItemTier Tier, TArray<FString> &OutLines)
 	{
@@ -47,7 +43,6 @@ namespace
 		return Entry.PersistentID;
 	}
 
-	/** "Arming Sword (S), Hand Axe (F)": what the command could have matched, for a report that changed nothing. */
 	FString GetOwnedGearString(const UInventoryComponent &Inventory)
 	{
 		TArray<FString> Names;
@@ -99,7 +94,7 @@ namespace
 					GEngine->AddOnScreenDebugMessage(-1, GEAR_TIER_SCREEN_SECONDS, FColor::Cyan, Report);
 				}
 			}));
-#endif // !UE_BUILD_SHIPPING
+#endif
 }
 
 TArray<FString> WoRGearTier::SetOwnedGearTier(UInventoryComponent &Inventory, const FString &NamePart, EItemTier Tier)
@@ -118,7 +113,6 @@ TArray<FString> WoRGearTier::SetOwnedGearTier(UInventoryComponent &Inventory, co
 	{
 		Changed.Add(SetTierIfNamed(Entry, Entry.Ring, NamePart, Tier, Lines));
 	}
-	// After both loops: RefreshLoadoutsFromOwned reaches the pool, whose change event can rewrite the owned arrays.
 	for (const FGuid &ID : Changed)
 	{
 		if (ID.IsValid())

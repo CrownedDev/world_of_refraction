@@ -1,6 +1,3 @@
-// NotifyValidationDebug.cpp
-// B-368: wor.Presentation.Validate prints every skill asset whose montage notifies don't fit its arrays
-// (NotifyValidation::GetValidationReportString).
 
 #include "Combat/Presentation/NotifyValidation.h"
 #include "HAL/IConsoleManager.h"

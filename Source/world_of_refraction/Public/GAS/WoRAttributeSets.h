@@ -1,8 +1,4 @@
-// WoRAttributeSets.h
-// GAS stage 2 (B-041, Design/GASMigration.md): the combatant's stats as GAS attributes.
-// Until stage 3 (effects as GameplayEffects) these MIRROR the composed values the
-// UCharacterDataComponent / UDamageCalculator getters return (Q-041); UWoRAttributeSyncComponent
-// pushes them. Nothing reads them for gameplay yet. Debug: UWoRAttributeDebug (wor.Attributes.Compare).
+// Q-041
 
 #pragma once
 
@@ -31,13 +27,8 @@ class WORLD_OF_REFRACTION_API UWoRAttributeSet_Vitals : public UAttributeSet
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
 
-	/** MaxHealth / MaxEnergy are whole numbers: the pool sources multiply a fraction in, and
-	 *  RecomputeMaxPools rounds the product once (B-042u). */
 	virtual void PreAttributeChange(const FGameplayAttribute &Attribute, float &NewValue) override;
 
-	/** B-042y: with wor.Effects.UseGAS 1, a GE execution's Health change on a combatant with character data goes to the
-	 *  game's HP path (ServerTakeDamage / ServerHeal, so death runs as for any hit); Health keeps the real HP.
-	 *  B-042yd: an Energy change goes to ServerSpendEnergy / ServerGainEnergy the same way; Energy keeps the real EP. */
 	virtual void PostGameplayEffectExecute(const FGameplayEffectModCallbackData &Data) override;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Vitals", ReplicatedUsing = OnRep_Health)
@@ -88,14 +79,11 @@ class WORLD_OF_REFRACTION_API UWoRAttributeSet_Stats : public UAttributeSet
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
 
-	/** The composed stats and pillars: each one's compose clamp over its source layers (B-042p, B-042q, B-042t). */
 	virtual void PreAttributeChange(const FGameplayAttribute &Attribute, float &NewValue) override;
 
-	/** The attributes composed on GAS from a stat-sources effect, with their sub-stat; false for the rest. */
 	static bool GetComposedStat(const FGameplayAttribute &Attribute, ESubStat &OutStat);
 	static TConstArrayView<TPair<ESubStat, FGameplayAttribute>> GetComposedStats();
 
-	/** The pillars, composed on GAS from a pillar-sources effect over their world base (B-042t). */
 	static bool GetComposedPillar(const FGameplayAttribute &Attribute, EWorldPillar &OutPillar);
 	static TConstArrayView<TPair<EWorldPillar, FGameplayAttribute>> GetComposedPillars();
 
@@ -208,10 +196,7 @@ protected:
 	void OnRep_EfficiencyReduction(const FGameplayAttributeData &OldValue);
 };
 
-/** B-216 (ResistanceRedesign.md §3.2): resistance as fractions (0.15 = 15%). Resist_<type> is one
- *  damage type's resistance (WoRResistance::GetTypeResistance), uncapped; Resist_NonElemental the
- *  bucket for buffs keyed to no element; StatusResistance the general buildup resistance (#1-3) and
- *  StatusResistBonus its signed blanket term (#7-8). A mirror until GAS stage 3 (B-042). */
+/** Resistance as fractions (0.15 = 15%). */
 UCLASS()
 class WORLD_OF_REFRACTION_API UWoRAttributeSet_Resistance : public UAttributeSet
 {
@@ -220,10 +205,8 @@ class WORLD_OF_REFRACTION_API UWoRAttributeSet_Resistance : public UAttributeSet
 public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const override;
 
-	/** The attribute holding DamageType's resistance (None: Resist_NonElemental). */
 	static FGameplayAttribute GetTypeAttribute(EWoRDamageType DamageType);
 
-	/** StatusResistance: [0, RESISTANCE_MAX], as GetGeneralStatusResistance clamps its layers (B-042w). */
 	virtual void PreAttributeChange(const FGameplayAttribute &Attribute, float &NewValue) override;
 
 	UPROPERTY(BlueprintReadOnly, Category = "DamageType", ReplicatedUsing = OnRep_Resist_Fire)

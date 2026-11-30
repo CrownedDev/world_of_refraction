@@ -1,6 +1,4 @@
-// GearTierDebugSpec.cpp
-// B-609a: wor.Debug.SetGearTier sets the owned weapon's or adapter's tier where the truth lives (the owned entry) and
-// every loadout slot holding it follows; an S weapon then takes an S crystal (one S crystal per loadout, D-143).
+// D-143
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -143,10 +141,10 @@ void FGearTierDebugSpec::Define()
 	It("B-612: matches a weapon by its type word and mends a loadout copy that drifted from the owned piece", [this]()
 	{
 		if (!Inventory || !SwordId.IsValid()) return;
-		Inventory->Weapons[0].Weapon->Name = TEXT("Edgeblade"); // a shown name with no "Sword" in it
+		Inventory->Weapons[0].Weapon->Name = TEXT("Edgeblade");
 		TestEqual(TEXT("found by its type, Sword"), WoRGearTier::SetOwnedGearTier(*Inventory, TEXT("Sword"), EItemTier::B_Tier).Num(), 1);
 		TestEqual(TEXT("the slot follows"), SlotIn(0).Tier, EItemTier::B_Tier);
-		Inventory->SavedLoadouts[1].PrimaryWeapon.WeaponEntry.Tier = EItemTier::F_Tier; // a copy left behind
+		Inventory->SavedLoadouts[1].PrimaryWeapon.WeaponEntry.Tier = EItemTier::F_Tier;
 		TestEqual(TEXT("already B: no change listed"), WoRGearTier::SetOwnedGearTier(*Inventory, TEXT("Sword"), EItemTier::B_Tier).Num(), 0);
 		TestEqual(TEXT("but the drifted copy is mended"), SlotIn(1).Tier, EItemTier::B_Tier);
 	});
@@ -162,7 +160,7 @@ void FGearTierDebugSpec::Define()
 		UCharacterData *Leader = FWoRTestWorld::NewCharacterData();
 		Leader->CharacterClass = ECharacterClass::Generic;
 		Leader->Inventory = NewObject<UInventoryData>(GetTransientPackage());
-		Leader->Inventory->StartingGear.Pieces.AddDefaulted_GetRef().Piece = Sword; // the new-game pick: Sword + Axe
+		Leader->Inventory->StartingGear.Pieces.AddDefaulted_GetRef().Piece = Sword;
 		Leader->Inventory->StartingGear.Pieces.AddDefaulted_GetRef().Piece = Axe;
 		Party->Members.Empty();
 		FPartyMember &Member = Party->Members.AddDefaulted_GetRef();
@@ -212,9 +210,9 @@ void FGearTierDebugSpec::Define()
 		const FWeaponLoadoutEntry *Active = Loadout->GetActiveWeaponLoadout();
 		TestTrue(TEXT("the fight's active weapon is the S sword"), Active && Active->WeaponEntry.Weapon == Sword && Active->WeaponEntry.Tier == EItemTier::S_Tier);
 		TestEqual(TEXT("with an S sword's skill slots"), Active ? Active->GetSkillSlotCount() : 0, Active ? Active->GetTierSkillSlotCount() : -1);
-		Hub->DrawSharedGear(); // the hub visited again
+		Hub->DrawSharedGear();
 		TestTrue(TEXT("the next draw keeps it S"), SwordTiers().Num() > 0 && !SwordTiers().ContainsByPredicate([](EItemTier T) { return T != EItemTier::S_Tier; }));
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

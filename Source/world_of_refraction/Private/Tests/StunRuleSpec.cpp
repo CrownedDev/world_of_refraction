@@ -1,6 +1,4 @@
-// StunRuleSpec.cpp
-// D-001 stun rule (B-061): UActionExecutor::IsActionAllowedWhileStunned — only Defend and
-// the loadout's current basic attack get through.
+// D-001
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -82,4 +80,4 @@ void FStunRuleSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

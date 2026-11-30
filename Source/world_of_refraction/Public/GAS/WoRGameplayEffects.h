@@ -1,12 +1,4 @@
-// WoRGameplayEffects.h
-// GAS stage 3 (B-042): native GameplayEffect classes, one per effect family
-// (docs/analysis/EffectsOverhaul.md §10.2). Every lasting GE is Infinite with no Period: the turn
-// tracker (UWoRTurnEffectTracker) counts the holder's turns and removes it by handle, because GAS
-// counts seconds. GE components are created in the constructor and added to GEComponents, the
-// supported native pattern (UGameplayEffect::PostInitProperties checks it). Each class carries its
-// Effect.Family.* asset tag (Q-040b). FWoREffectSpecBuilder picks the class for an effect type.
-// The B-042c mirror applies them for every stored effect; B-042k gave every effect type a family.
-// Debug: `showdebug abilitysystem`, UWoRTurnEffectTracker::GetDebugString.
+// Q-040b
 
 #pragma once
 
@@ -26,10 +18,8 @@ class WORLD_OF_REFRACTION_API UWoRGameplayEffect : public UGameplayEffect
 	GENERATED_BODY()
 
 protected:
-	/** What this GE is (asset tags). Constructor only, once per class (fixed subobject name). */
 	void AddAssetTag(const FGameplayTag &Tag);
 
-	/** What the target owns while this GE is on it (granted tags). Constructor only, once per class. */
 	void AddGrantedTag(const FGameplayTag &Tag);
 };
 
@@ -74,9 +64,7 @@ public:
 	UWoRGE_Immunity();
 };
 
-/** A stat buff or debuff. It modifies no attribute yet: the effect type travels in the context
- *  and the value in SetByCaller.Magnitude, and FWoREffectSpecBuilder::SumMagnitude adds them up the way
- *  USkillEffectManager::GetTotalStatModifier does. B-042e feeds the sum into the stat MMCs. */
+/** A stat buff or debuff. */
 UCLASS()
 class WORLD_OF_REFRACTION_API UWoRGE_StatModifier : public UWoRGameplayEffect
 {
@@ -118,9 +106,7 @@ public:
 	UWoRGE_HealthTick();
 };
 
-/** One HOT payout: a HealthTick that doesn't land while the holder has Status.HealBlock, so the
- *  HOT goes dormant and resumes, as the enum path's per-tick HealBlock check does. The execution
- *  adds HealingReceivedBuff and rounds as the enum path's heal (B-042n). */
+/** One HOT payout: a HealthTick that doesn't land while the holder has Status.HealBlock, so the HOT goes dormant and resumes, as the enum path's per-tick HealBlock check does. */
 UCLASS()
 class WORLD_OF_REFRACTION_API UWoRGE_HealTick : public UWoRGE_HealthTick
 {
@@ -130,10 +116,7 @@ public:
 	UWoRGE_HealTick();
 };
 
-// B-042k (Q-042k): one class per role for the types whose effects run game code. They grant
-// nothing and modify nothing: readers ask HasEffectOfType / GetTotalStatModifier, and the enum
-// path still runs the game code until B-042h. Action and Periodic types mostly run at once and
-// are rarely stored.
+// Q-042k
 
 /** Reflect, Reflect Physical, Reflect Spell: a share of a hit sent back. */
 UCLASS()
@@ -145,8 +128,7 @@ public:
 	UWoRGE_Reflect();
 };
 
-/** B-042j (D-092): one absorber, Barrier / Shield / Ward. The verb's Status.Absorb.* tag is granted by the spec
- *  (dynamic), and its charges live on the holder's UWoRTurnEffectTracker under this GE's handle. */
+/** One absorber, Barrier / Shield / Ward. (D-092) */
 UCLASS()
 class WORLD_OF_REFRACTION_API UWoRGE_Absorb : public UWoRGameplayEffect
 {
@@ -216,9 +198,7 @@ public:
 	UWoRGE_Action();
 };
 
-/** B-043a (StatMathsRedesign.md §2.6, Q-043a): a skill's EP cost, Instant, one Additive modifier on
- *  Energy sized by SetByCaller.Cost.Energy (minus the cost UActionExecutor::CalculateActionEnergyCost
- *  gives). The Vitals set hands the change to ServerSpendEnergy, as the enum path pays it. */
+/** A skill's EP cost, Instant, one Additive modifier on Energy sized by SetByCaller.Cost.Energy (minus the cost UActionExecutor::CalculateActionEnergyCost gives). (Q-043a) */
 UCLASS()
 class WORLD_OF_REFRACTION_API UWoRGE_EnergyCost : public UWoRGameplayEffect
 {
@@ -228,9 +208,7 @@ public:
 	UWoRGE_EnergyCost();
 };
 
-/** B-043a: an infused skill's HP backlash (D-035), Instant, one Additive modifier on Health sized by
- *  SetByCaller.Cost.Health (minus the cost stored at commit). The Vitals set hands it to
- *  ServerTakeDamage, so a lethal backlash kills, as today. */
+/** An infused skill's HP backlash (D-035), Instant, one Additive modifier on Health sized by SetByCaller.Cost.Health (minus the cost stored at commit). */
 UCLASS()
 class WORLD_OF_REFRACTION_API UWoRGE_HPBacklash : public UWoRGameplayEffect
 {
@@ -240,20 +218,15 @@ public:
 	UWoRGE_HPBacklash();
 };
 
-/** B-042p (StatMathsRedesign.md §2.1, Q-042p): a composed stat's gear, stone and transient layers
- *  (FWoRStatLayers) as one Infinite effect of three MultiplyCompound modifiers on its attribute,
- *  each magnitude by SetByCaller.Stat.*. The attribute sync applies one per stat over the capped
- *  stat base; the attribute set clamps the result as Compose() does. */
+/** A composed stat's gear, stone and transient layers (FWoRStatLayers) as one Infinite effect of three MultiplyCompound modifiers on its attribute, each magnitude by SetByCaller.Stat.*. (Q-042p) */
 UCLASS(Abstract)
 class WORLD_OF_REFRACTION_API UWoRGE_StatSources : public UWoRGameplayEffect
 {
 	GENERATED_BODY()
 
 public:
-	/** The sources effect for Stat; null when Stat isn't composed (UWoRAttributeSet_Stats::GetComposedStats). */
 	static TSubclassOf<UGameplayEffect> GetClassFor(ESubStat Stat);
 
-	/** A pillar's sources effect (B-042t): gear = the equipment layer, stone = the crystal layer. */
 	static TSubclassOf<UGameplayEffect> GetClassFor(EWorldPillar Pillar);
 
 protected:
@@ -351,8 +324,7 @@ public:
 	UWoRGE_StatSources_Efficiency();
 };
 
-/** Turn speed (B-042v): the turn manager's cached base, the attached stone and the net buff; gear stays at 1 (it
- *  is inside the cached base). Not in GetComposedStats: its layers come from UTurnManager::GetTurnSpeedLayers. */
+/** Turn speed (B-042v): the turn manager's cached base, the attached stone and the net buff; gear stays at 1 (it is inside the cached base). */
 UCLASS()
 class WORLD_OF_REFRACTION_API UWoRGE_StatSources_TurnSpeed : public UWoRGE_StatSources
 {
@@ -400,20 +372,15 @@ public:
 	UWoRGE_StatSources_StatusResistance();
 };
 
-/** B-042w (Q-042w, ResistanceRedesign.md §3.2): one resistance source as one Infinite effect adding (AddBase) its
- *  bucket to every damage type's resistance, each magnitude by SetByCaller keyed by the type's DamageType.* tag
- *  (WoRTags::DamageTypeToTag); the buff and boss sources add to StatusResistBonus (SetByCaller.Magnitude). The
- *  resistance attributes' base is 0, so the sum of the sources is WoRResistance's sum. */
+/** One resistance source as one Infinite effect adding (AddBase) its bucket to every damage type's resistance, each magnitude by SetByCaller keyed by the type's DamageType.* tag (WoRTags::DamageTypeToTag); the buff and boss sources add to StatusResistBonus (SetByCaller.Magnitude). (Q-042w) */
 UCLASS(Abstract)
 class WORLD_OF_REFRACTION_API UWoRGE_ResistanceSources : public UWoRGameplayEffect
 {
 	GENERATED_BODY()
 
 public:
-	/** The four source effects, in the order WoRResistance adds them. */
 	static TConstArrayView<TSubclassOf<UGameplayEffect>> GetSourceClasses();
 
-	/** Whether Attribute is built from these sources (every type resistance and StatusResistBonus). */
 	static bool CoversAttribute(const FGameplayAttribute &Attribute);
 
 protected:
@@ -463,16 +430,13 @@ public:
 	UWoRGE_ResistanceSources_Boss();
 };
 
-/** B-042u (Q-042u): a max pool's layers (FWoRPoolLayers) as one Infinite effect on MaxHealth / MaxEnergy over
- *  the stat portion: the gear's flat amount added to the base (AddBase, SetByCaller.Stat.Gear), then one multiply
- *  (MultiplyCompound, SetByCaller.Stat.Stone: the stone and buff percents summed). The attribute set rounds it. */
+/** A max pool's layers (FWoRPoolLayers) as one Infinite effect on MaxHealth / MaxEnergy over the stat portion: the gear's flat amount added to the base (AddBase, SetByCaller.Stat.Gear), then one multiply (MultiplyCompound, SetByCaller.Stat.Stone: the stone and buff percents summed). (Q-042u) */
 UCLASS(Abstract)
 class WORLD_OF_REFRACTION_API UWoRGE_PoolSources : public UWoRGameplayEffect
 {
 	GENERATED_BODY()
 
 public:
-	/** The pool sources effect for Attribute (MaxHealth, MaxEnergy); null for any other. */
 	static TSubclassOf<UGameplayEffect> GetClassFor(const FGameplayAttribute &Attribute);
 
 protected:
@@ -497,22 +461,18 @@ public:
 	UWoRGE_PoolSources_MaxEnergy();
 };
 
-/** B-042s (Q-042s): a stat derived from other attributes, as one Infinite effect the attribute sync
- *  applies once. Each term is a magnitude calculation that captures its source live (not snapshot) and
- *  clamps it as the getter does (UWoRMMC_ClampedStatTerm), so the derived value follows it with no re-sync. */
+/** A stat derived from other attributes, as one Infinite effect the attribute sync applies once. (Q-042s) */
 UCLASS(Abstract)
 class WORLD_OF_REFRACTION_API UWoRGE_DerivedStat : public UWoRGameplayEffect
 {
 	GENERATED_BODY()
 
 public:
-	/** The derived-stat effect for Attribute (CritChance, Efficiency); null for any other. */
 	static TSubclassOf<UGameplayEffect> GetClassFor(const FGameplayAttribute &Attribute);
 
 protected:
 	UWoRGE_DerivedStat();
 
-	/** Target += the term's clamped source x coefficient, before the multipliers (AddBase). */
 	void AddClampedTerm(const FGameplayAttribute &Target, TSubclassOf<UWoRMMC_ClampedStatTerm> Term);
 };
 

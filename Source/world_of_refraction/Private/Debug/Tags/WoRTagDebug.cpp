@@ -1,4 +1,3 @@
-// WoRTagDebug.cpp
 
 #include "Debug/Tags/WoRTagDebug.h"
 #include "Tags/WoRGameplayTags.h"
@@ -23,7 +22,6 @@ namespace
 
 	const ECharacterClass TAG_DEBUG_CLASSES[] = {ECharacterClass::Generic, ECharacterClass::Caster, ECharacterClass::Resonator};
 
-	/** The enum queries that have a tag answer: an effect type and the tags that must say the same. */
 	struct FTagDebugImmunityCheck
 	{
 		ESkillEffectType IncomingType;
@@ -59,7 +57,6 @@ namespace
 		return Enum ? Enum->GetNameStringByValue(Value) : FString::Printf(TEXT("%lld"), Value);
 	}
 
-	/** The tag answer to IsImmuneToEffectType: Immunity.All, or the type's own immunity / block tag. */
 	bool TagDebugTagSaysImmune(const FGameplayTagContainer &Tags, ESkillEffectType IncomingType)
 	{
 		if (Tags.HasTagExact(WoRTags::Immunity_All))

@@ -1,5 +1,3 @@
-// ESkillTrigger.h
-// Trigger condition that activates a skill / passive effect.
 
 #pragma once
 
@@ -28,11 +26,7 @@ enum class ESkillTrigger : uint8
     OnAbilityUsed UMETA(DisplayName = "After Using Ability"),
     OnDodge UMETA(DisplayName = "On Dodge"),
     OnBlock UMETA(DisplayName = "On Block (legacy: On Guard)"),
-    // Defense-outcome triggers (append-only — values serialized into .uassets). Fired at
-    // impact (ResolveImpactDefense → OnDefenseResolved); a perfect outcome fires both its
-    // perfect trigger and the base (see SkillTriggerUtils::DefenseOutcomeToTriggers).
-    // Retired by Guard (D-084 / D-087, B-168): still fire, mapped onto Perfect Guard. Author On Guard /
-    // On Perfect Guard instead.
+    // Defense-outcome triggers (append-only — values serialized into .uassets). (D-084, D-087)
     OnParry UMETA(DisplayName = "On Parry (legacy: On Perfect Guard)"),
     OnPerfectParry UMETA(DisplayName = "On Perfect Parry (legacy: On Perfect Guard)"),
     OnPerfectBlock UMETA(DisplayName = "On Perfect Block (legacy: On Perfect Guard)"),
@@ -40,8 +34,6 @@ enum class ESkillTrigger : uint8
     // Guard (D-084): On Guard fires on every successful Guard, On Perfect Guard also on a Perfect one.
     OnGuard UMETA(DisplayName = "On Guard"),
     OnPerfectGuard UMETA(DisplayName = "On Perfect Guard"),
-    // B-337c (D-158, Q-365): every hit of one enemy attack or spell perfectly guarded or dodged, reported once
-    // at its last hit (UDefenseSystem::OnFlawlessParry). Its own trigger: a Flawless Parry also fires the
-    // last hit's On Perfect Guard / Dodge as usual.
+    // Every hit of one enemy attack or spell perfectly guarded or dodged, reported once at its last hit (UDefenseSystem::OnFlawlessParry). (D-158, Q-365)
     OnFlawlessParry UMETA(DisplayName = "On Flawless Parry")
 };

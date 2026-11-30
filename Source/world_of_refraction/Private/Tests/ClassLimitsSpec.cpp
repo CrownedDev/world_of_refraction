@@ -1,9 +1,4 @@
-// ClassLimitsSpec.cpp
-// B-303 (D-110 unified loadout): one class table. B-665 (D-287, Crown 2026-11-30, "lore accurate"; replaces D-206's
-// costs): every class has 5 cells; the gear costs by class (Generic weapon 1 / adapter 2, Resonator weapon 2 / adapter
-// 1, Refractor 2 / 2), an evolution 2 (in a socket or alone), a crystal, fusion or stone 0. The counts stay: Refractor
-// one item, Generic two weapons + one adapter, Resonator one weapon + at most 5 adapters. Each class at its exact limit
-// fits and one over is refused (and cleared); a Generic's full set can't also carry an evolution.
+// D-110, D-287, D-206
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -74,7 +69,7 @@ namespace
 		return Loadout;
 	}
 
-	/** A Generic's full set: two weapons and its adapter entry (D-210). */
+	// D-210
 	FCombatLoadout ClassLimitsGenericFullSet(const FRuntimeAttachedItem &FirstWeaponSocket = FRuntimeAttachedItem())
 	{
 		FCombatLoadout Loadout;
@@ -175,11 +170,11 @@ void FClassLimitsSpec::Define()
 
 		FCombatLoadout ExactFive;
 		ExactFive.PrimarySlotType = EPrimarySlotType::Weapon;
-		ExactFive.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution()); // 3
-		ExactFive.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestGem())); // 2: 5
+		ExactFive.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution());
+		ExactFive.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestGem()));
 		TestFalse(TEXT("an evolved weapon and an adapter: exactly 5 fits"), ClassLimitsHasBudgetFinding(Findings(ExactFive)));
 
-		const TArray<FInvalidSlotFinding> Over = Findings(ClassLimitsGenericFullSet(ClassLimitsTestEvolution())); // 3 + 1 + 2
+		const TArray<FInvalidSlotFinding> Over = Findings(ClassLimitsGenericFullSet(ClassLimitsTestEvolution()));
 		TestTrue(TEXT("the full set with an evolved weapon (6) is over 5"), ClassLimitsHasBudgetFinding(Over));
 		TestTrue(TEXT("... cleared by dropping the adapter entry first"), ClassLimitsClearsBy(Over, ELoadoutSlotType::RingOverflow));
 
@@ -187,7 +182,7 @@ void FClassLimitsSpec::Define()
 		TwoEvolved.PrimarySlotType = EPrimarySlotType::Weapon;
 		TwoEvolved.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution());
 		TwoEvolved.SecondarySlotType = ESecondarySlotType::Weapon;
-		TwoEvolved.SecondaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution()); // 3 + 3
+		TwoEvolved.SecondaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution());
 		TestTrue(TEXT("two evolved weapons (6) are cleared by the secondary weapon"), ClassLimitsClearsBy(Findings(TwoEvolved), ELoadoutSlotType::SecondaryWeapon));
 	});
 
@@ -195,21 +190,21 @@ void FClassLimitsSpec::Define()
 	{
 		FCombatLoadout Resonator;
 		Resonator.PrimarySlotType = EPrimarySlotType::Weapon;
-		Resonator.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestGem(), ClassLimitsTestStone()); // 2
+		Resonator.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestGem(), ClassLimitsTestStone());
 		for (int32 Index = 0; Index < 3; ++Index)
 		{
-			Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestGem())); // 1 each: 5
+			Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestGem()));
 		}
 		TestFalse(TEXT("5 fits"), ClassLimitsHasBudgetFinding(FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator)));
-		Resonator.RingLoadout.Add(ClassLimitsTestAdapter()); // 6
+		Resonator.RingLoadout.Add(ClassLimitsTestAdapter());
 		const TArray<FInvalidSlotFinding> Findings = FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator);
 		TestTrue(TEXT("6 is refused"), ClassLimitsHasBudgetFinding(Findings));
 		TestTrue(TEXT("as RingOverflow, clearable"), ClassLimitsClearsBy(Findings, ELoadoutSlotType::RingOverflow));
 
 		FCombatLoadout Evolved;
 		Evolved.PrimarySlotType = EPrimarySlotType::Weapon;
-		Evolved.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution()); // 4
-		Evolved.RingLoadout.Add(ClassLimitsTestAdapter()); // 1: 5
+		Evolved.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution());
+		Evolved.RingLoadout.Add(ClassLimitsTestAdapter());
 		TestFalse(TEXT("an evolved weapon and one adapter: 5 fits"), ClassLimitsHasBudgetFinding(FLoadoutRules::CollectClassLimitFindings(Evolved, ECharacterClass::Resonator)));
 	});
 
@@ -231,25 +226,24 @@ void FClassLimitsSpec::Define()
 	It("charges a primary weapon left with a None slot type, as the fight reads it (Q-303b)", [this]()
 	{
 		FCombatLoadout Resonator;
-		Resonator.PrimarySlotType = EPrimarySlotType::None; // as AutoPopulateLoadout leaves it
+		Resonator.PrimarySlotType = EPrimarySlotType::None;
 		Resonator.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestGem());
 		TestEqual(TEXT("the weapon is charged"), FLoadoutRules::NonAdapterCost(Resonator, ECharacterClass::Resonator),
 				  LoadoutClassTable::Get(ECharacterClass::Resonator).WeaponCost);
-		Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestEvolution())); // 3: 5
+		Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestEvolution()));
 		TestFalse(TEXT("5 fits"), ClassLimitsHasBudgetFinding(FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator)));
-		Resonator.RingLoadout.Add(ClassLimitsTestAdapter()); // 1: 6
+		Resonator.RingLoadout.Add(ClassLimitsTestAdapter());
 		TestTrue(TEXT("6 is refused"), ClassLimitsHasBudgetFinding(FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator)));
 	});
 
 	It("counts only the gear the fight reads for the class", [this]()
 	{
-		// A loadout authored for a Generic, worn by a Resonator: its secondary weapon isn't read, so it costs nothing.
 		FCombatLoadout Loadout;
 		Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
-		Loadout.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution(), ClassLimitsTestStone()); // 2 + 2
+		Loadout.PrimaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution(), ClassLimitsTestStone());
 		Loadout.SecondarySlotType = ESecondarySlotType::Weapon;
-		Loadout.SecondaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution()); // ignored for a Resonator
-		Loadout.RingLoadout.Add(ClassLimitsTestAdapter()); // 1: 5
+		Loadout.SecondaryWeapon = ClassLimitsTestWeapon(ClassLimitsTestEvolution());
+		Loadout.RingLoadout.Add(ClassLimitsTestAdapter());
 		TestEqual(TEXT("the weapon only"), FLoadoutRules::NonAdapterCost(Loadout, ECharacterClass::Resonator),
 				  LoadoutClassTable::Get(ECharacterClass::Resonator).WeaponCost + LoadoutConstants::LOADOUT_EVOLUTION_COST);
 		TestFalse(TEXT("no budget finding"), ClassLimitsHasBudgetFinding(FLoadoutRules::CollectClassLimitFindings(Loadout, ECharacterClass::Resonator)));
@@ -258,9 +252,9 @@ void FClassLimitsSpec::Define()
 	It("words a Resonator's budget finding as the old check did", [this]()
 	{
 		FCombatLoadout Resonator;
-		Resonator.PrimarySlotType = EPrimarySlotType::Evolution; // seat 2
-		Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestEvolution())); // 3
-		Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestEvolution())); // 3: 8
+		Resonator.PrimarySlotType = EPrimarySlotType::Evolution;
+		Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestEvolution()));
+		Resonator.RingLoadout.Add(ClassLimitsTestAdapter(ClassLimitsTestEvolution()));
 		const int32 AdapterCost = 2 * (LoadoutClassTable::Get(ECharacterClass::Resonator).AdapterCost + LoadoutConstants::LOADOUT_EVOLUTION_COST);
 		const FString Expected = FString::Printf(TEXT("Loadout exceeds budget: primary (cost %d) + adapters (cost %d) = %d, max is %d"),
 												 LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST, AdapterCost,
@@ -270,4 +264,4 @@ void FClassLimitsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,5 +1,3 @@
-// InfusionDisplayData.h
-// Base infusion display data asset - shared properties
 
 #pragma once
 
@@ -24,15 +22,12 @@ class WORLD_OF_REFRACTION_API UInfusionDisplayData : public UPrimaryDataAsset
     GENERATED_BODY()
 
 public:
-    // ==================== IDENTITY ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
     FString DisplayName = TEXT("Unnamed Infusion Display");
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity", meta = (MultiLine = true))
     FString Description = TEXT("");
-
-    // ==================== DISPLAY ====================
 
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Display")
     UNiagaraSystem *VFXSystem = nullptr;
@@ -51,24 +46,17 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Display", meta = (EditCondition = "bOverrideElementColor"))
     FLinearColor ColorOverride = FLinearColor::White;
 
-    // ==================== PRESENTATION ====================
-
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Presentation")
     UTexture2D *Icon = nullptr;
 
-    // ==================== UTILITY ====================
-
     UFUNCTION(BlueprintPure, Category = "InfusionDisplay")
     bool HasVFX() const { return VFXSystem != nullptr; }
-
-    // ==================== DEBUG ====================
 
     /** Logs UInfusionDisplayDataDebug::GetInfusionDisplayStatsString. */
     UFUNCTION(CallInEditor, Category = "Debug")
     void PrintInfusionDisplayData();
 
 #if WITH_EDITOR
-    /** Warning only: no VFX system (nothing shows). */
     virtual EDataValidationResult IsDataValid(FDataValidationContext &Context) const override;
 #endif
 };

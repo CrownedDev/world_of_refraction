@@ -1,6 +1,4 @@
-// LoadoutRulesSpec.cpp
-// One loadout rule set (B-028, D-073 = A): the editor check now gives the fight's answers, BD rules
-// follow the character, the cleaner-only checks are reported, and unset context checks pass.
+// D-073
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,13 +22,10 @@
 
 namespace
 {
-	/** S-tier innate spells: over the innate budget at full cost, under it with the full discount. */
 	constexpr int32 LOADOUT_RULES_TEST_HEAVY_INNATE_SPELLS = 4;
 
-	/** S-tier spells in each of a BD character's two pools: together over the BD budget. */
 	constexpr int32 LOADOUT_RULES_TEST_HEAVY_BD_POOL_SPELLS = 6;
 
-	/** An F-tier evolution holds 1 spell in the fight; the old editor check allowed 6. */
 	constexpr int32 LOADOUT_RULES_TEST_EVOLUTION_SPELLS = 3;
 
 	bool AnyReasonContains(const TArray<FString> &Reasons, const TCHAR *Text)
@@ -61,7 +56,7 @@ namespace
 		return Slot;
 	}
 
-	/** B-354: an equipped stack big enough to have been over D-072's A/B band (2). */
+	// D-072
 	constexpr int32 SEVERAL_A_CRYSTALS = 3;
 
 	FLoadoutRuleContext ContextFor(ECharacterClass Class)
@@ -175,7 +170,7 @@ void FLoadoutRulesSpec::Define()
 			Attached.Kind = EAttachedItemKind::Evolution;
 			Attached.Evolution.Item = NewObject<UEvolutionItemData>(GetTransientPackage());
 			Attached.Evolution.Tier = EItemTier::F_Tier;
-			Attached.Evolution.CurrentDurability = 1; // intact: a broken one offers no spells (D-083)
+			Attached.Evolution.CurrentDurability = 1;  // D-083
 			const int32 FCount = CrystalEffectTable::SlotsForContainerTier(EItemTier::F_Tier);
 			TestTrue(TEXT("the S holder alone would hold more"), CrystalEffectTable::SlotsForContainerTier(EItemTier::S_Tier) > FCount);
 
@@ -189,13 +184,13 @@ void FLoadoutRulesSpec::Define()
 			Ring.RingEntry.AttachedItem = Attached;
 			for (int32 i = 0; i < LoadoutConstants::MAX_SPELL_SLOTS; ++i)
 			{
-				Weapon.WeaponEntry.SpellPicks.Add(NewSpell(ESpellElement::Fire)); // B-518: the lists are the picks
+				Weapon.WeaponEntry.SpellPicks.Add(NewSpell(ESpellElement::Fire));
 				Ring.RingEntry.SpellPicks.Add(NewSpell(ESpellElement::Fire));
 			}
 
-			WeaponSpellRules::FScopedWeaponSpells OldWeaponSpells(true); // B-098: the old weapon-spell path, until the sweep
+			WeaponSpellRules::FScopedWeaponSpells OldWeaponSpells(true);
 			TestEqual(FString::Printf(TEXT("weapon lists the evolution's count: got %d"), Weapon.GetAllSpells().Num()), Weapon.GetAllSpells().Num(), FCount);
-			// D-226 (3): a ring's count comes from its socket, the F evolution, not the built average.
+			// D-226
 			TestEqual(FString::Printf(TEXT("ring lists the evolution's count: got %d"), Ring.GetAllSpells().Num()), Ring.GetAllSpells().Num(), FCount);
 			TestEqual(FString::Printf(TEXT("ring offers the evolution's count to fill: got %d"), Ring.GetCustomizableSpellCount()), Ring.GetCustomizableSpellCount(), FCount);
 		});
@@ -320,7 +315,6 @@ void FLoadoutRulesSpec::Define()
 
 	Describe("the spell cap (B-196)", [this]()
 	{
-		// An S holder with an intact F evolution: the fight keeps the F count and drops the rest.
 		auto FEvolution = []()
 		{
 			FRuntimeAttachedItem Attached;
@@ -343,7 +337,7 @@ void FLoadoutRulesSpec::Define()
 
 		It("never reports a spell over the cap: the one list holds only its slots (B-518)", [this, FEvolution, CountOverCap, FCount]()
 		{
-			WeaponSpellRules::FScopedWeaponSpells OldWeaponSpells(true); // B-098: the old weapon-spell path, until the sweep
+			WeaponSpellRules::FScopedWeaponSpells OldWeaponSpells(true);
 			FCombatLoadout Loadout;
 			Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
 			Loadout.PrimaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
@@ -470,4 +464,4 @@ void FLoadoutRulesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

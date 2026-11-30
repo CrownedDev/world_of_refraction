@@ -1,6 +1,3 @@
-// SignatureCameraCapSpec.cpp
-// B-407: a player or team skill's own CameraSequence is cut at the cap; an enemy's (a boss's) is not
-// (Combat/Camera/SignatureCameraCap.h).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +13,6 @@ namespace
 	constexpr float SIGNATURE_CAP_TEST_LONG_SECONDS = 4.0f;
 	constexpr float SIGNATURE_CAP_TEST_SHORT_SECONDS = 1.5f;
 
-	/** A transient sequence whose playback range is Seconds long. */
 	ULevelSequence *MakeSignatureTestSequence(float Seconds)
 	{
 		ULevelSequence *Sequence = NewObject<ULevelSequence>(GetTransientPackage());
@@ -61,4 +57,4 @@ void FSignatureCameraCapSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

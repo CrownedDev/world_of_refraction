@@ -1,13 +1,5 @@
-// DefeatSpec.cpp
-// B-362 (D-155, Q-155): losing a fight. A wipe takes up to 1 run pillar point from each member for a normal enemy,
-// 2 for a mini-boss, 0 for the main boss, from the pillar with the most run points (a tie goes Mind, Body, Spirit);
-// the run ends after 3 main-boss losses or 5 wipes in all; the counters are saved with the run.
-// B-362b (D-160): a wipe takes no points; the run's Prisms drop at the fight, beating that team recovers them, a
-// second wipe first loses the earlier drop for good, a boss loss drops too, and the drop is saved with the run.
-// B-362c (D-160 changed): one path. The drop lies as a pickup where the party stood when the fight started; taking
-// it puts the whole drop back once; a second wipe first removes the earlier pickup; a fight with no map spot drops
-// too (at the trial's start); the spot is saved with the run.
-// The rank-point cases below pin the OBSOLETE rules until they are deleted after PIE.
+// D-155, Q-155, D-160
+// OBSOLETE rules until they are deleted after PIE.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -45,7 +37,6 @@ namespace
 	const FVector DEFEAT_FALL_SPOT(1200.0f, -300.0f, 90.0f);
 	const FVector DEFEAT_LATER_FALL_SPOT(-800.0f, 450.0f, 90.0f);
 	constexpr float DEFEAT_SPOT_TOLERANCE = 1.0f;
-	/** B-428 (b): 11 Prisms between two players: 5 each, the odd one to the host. */
 	constexpr int32 DEFEAT_LEAVER_DROP = 11;
 	constexpr int32 DEFEAT_LEAVER_SHARE = 5;
 	constexpr int32 DEFEAT_LEAVER_HOST_SHARE = 6;
@@ -56,7 +47,6 @@ BEGIN_DEFINE_SPEC(FDefeatSpec, "WoR.Trial.Defeat", EAutomationTestFlags_Applicat
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	UTrialRunSubsystem *Run = nullptr;
 
-	/** A wallet holding RunPrisms of the run currency (ECurrencyType::Gold, shown as Prisms). */
 	UCurrencyComponent *MakeWallet(int32 RunPrisms)
 	{
 		AActor *Holder = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<AActor>() : nullptr;
@@ -99,7 +89,7 @@ void FDefeatSpec::Define()
 
 	It("sets the points a wipe costs by the enemy's rank: 1 normal, 2 mini-boss, 0 main boss", [this]()
 	{
-		// The literals pin D-155's ruling: changing a DefeatRules constant must fail here until Crown rules it.
+		// D-155
 		TestEqual(TEXT("normal"), DefeatRules::GetPointsLost(EEncounterRank::Normal), 1);
 		TestEqual(TEXT("elite counts as normal"), DefeatRules::GetPointsLost(EEncounterRank::Elite), 1);
 		TestEqual(TEXT("mini-boss"), DefeatRules::GetPointsLost(EEncounterRank::MiniBoss), 2);
@@ -124,7 +114,7 @@ void FDefeatSpec::Define()
 		TestTrue(TEXT("Body and Spirit tie: Body"), DefeatRules::PickPillarToLose(0, 2, 2, Pillar) && Pillar == EWorldPillar::Body);
 	});
 
-	// B-555 (D-237 replaces D-160's no-points rule): each member loses WIPE_POINTS_LOST run points per wipe, at any rank.
+	// D-237, D-160
 	It("a wipe at any rank takes two run points from each member while it has any, and counts the wipe (D-237)", [this]()
 	{
 		if (!TestNotNull(TEXT("Run"), Run)) return;
@@ -133,7 +123,6 @@ void FDefeatSpec::Define()
 		{
 			Taken.Add(WoRDefeat::ApplyWipe(TestWorld->GetWorld(), Rank, {DEFEAT_RICH_KEY, DEFEAT_POOR_KEY}).PointsTaken);
 		}
-		// Rich: 3 Mind -> 1 -> 0; poor: 1 Body -> 0. Each has one pillar to lose from, so the rolls can't miss.
 		TestEqual(TEXT("first wipe: two from the rich, the poor's last one"), Taken[0], DefeatRules::WIPE_POINTS_LOST + DEFEAT_POOR_MEMBER_BODY);
 		TestEqual(TEXT("second wipe: the rich member's last"), Taken[1], DEFEAT_RICH_MEMBER_MIND - DefeatRules::WIPE_POINTS_LOST);
 		TestEqual(TEXT("third wipe: nothing left to take"), Taken[2], 0);
@@ -164,7 +153,7 @@ void FDefeatSpec::Define()
 		World->SetGameState(GameState);
 		for (int32 Index = 0; Index < Players.Num(); ++Index)
 		{
-			Players[Index]->SetPlayerId(Index + 1); // distinct drop keys (no net ids headless)
+			Players[Index]->SetPlayerId(Index + 1);
 			GameState->AddPlayerState(Players[Index]);
 		}
 		AWoRPlayerState *Leaver = Players.Last();
@@ -346,7 +335,7 @@ void FDefeatSpec::Define()
 		}
 		Run->SetPendingFightSpot(DEFEAT_FALL_SPOT);
 		Run->DropPrisms(DEFEAT_RUN_PRISMS);
-		Run->DropPrismsForPlayer(TEXT("FriendWhoLeft"), DEFEAT_RUN_PRISMS + 1); // no such player in this world
+		Run->DropPrismsForPlayer(TEXT("FriendWhoLeft"), DEFEAT_RUN_PRISMS + 1);
 		TestEqual(TEXT("the local player's drop counts"), WoRDefeat::GetPresentDroppedPrisms(TestWorld->GetWorld()), DEFEAT_RUN_PRISMS);
 		Run->TakeDrop();
 		TestEqual(TEXT("nobody here has a drop"), WoRDefeat::GetPresentDroppedPrisms(TestWorld->GetWorld()), 0);
@@ -354,4 +343,4 @@ void FDefeatSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

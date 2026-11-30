@@ -1,9 +1,3 @@
-// DefenseMatchSpec.cpp
-// B-135: how a defense press is matched to an impact today (UDefenseSystem::MatchAndConsumeInput).
-// A press counts inside a two-sided window around the impact: up to the duel window before it, up
-// to DEFENSE_AFTER_GRACE_SECONDS after; inside PerfectThreshold it is perfect. Each press is used
-// once; with several in range the latest wins, so a multi-hit attack takes one press per impact. A
-// harder difficulty shrinks the window. The clock itself is WoR.Defense.Clock.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,11 +11,9 @@ namespace
 	constexpr float MATCH_TEST_WINDOW_SECONDS = 0.5f;
 	constexpr int32 MATCH_TEST_BASE_DAMAGE = 10;
 	constexpr float MATCH_TEST_ATTACK_SIZE = 1.0f;
-	/** Impacts sit well ahead of the clock, so no press time is 0 (0 means "now" to SubmitDefenseInput). */
 	constexpr double MATCH_TEST_IMPACT_LEAD_SECONDS = 10.0;
 	constexpr EActionType MATCH_TEST_ATTACK_TYPE = EActionType::Ability;
 	constexpr double MATCH_TEST_HALF = 0.5;
-	/** A press half a window past the window's edge. */
 	constexpr double MATCH_TEST_OUTSIDE = 1.5;
 }
 
@@ -32,7 +24,6 @@ BEGIN_DEFINE_SPEC(FDefenseMatchSpec, "WoR.Defense.Match",
 	AActor *Attacker = nullptr;
 	AActor *Defender = nullptr;
 	double Impact = 0.0;
-	/** The duel window before an Easy impact (base + Reflex − Speed, floored). */
 	double BeforeWindow = 0.0;
 
 	void Press(EDefenseType Type, double InputTime)
@@ -45,7 +36,6 @@ BEGIN_DEFINE_SPEC(FDefenseMatchSpec, "WoR.Defense.Match",
 		return DefenseSystem->MatchAndConsumeInput(Defender, ImpactTime, MATCH_TEST_ATTACK_TYPE, Difficulty);
 	}
 
-	/** Halfway between the perfect band and the window's edge: a normal (not perfect) press. */
 	static double Between(double PerfectBand, double Edge)
 	{
 		return PerfectBand + (Edge - PerfectBand) * MATCH_TEST_HALF;
@@ -64,7 +54,7 @@ void FDefenseMatchSpec::Define()
 		if (!TestNotNull(TEXT("DefenseSystem"), DefenseSystem) || !TestNotNull(TEXT("Attacker"), Attacker) ||
 			!TestNotNull(TEXT("Defender"), Defender))
 		{
-			DefenseSystem = nullptr; // each case returns early
+			DefenseSystem = nullptr;
 			return;
 		}
 		DefenseSystem->OpenDefenseWindow(Attacker, Defender, MATCH_TEST_ATTACK_SIZE, MATCH_TEST_BASE_DAMAGE, MATCH_TEST_WINDOW_SECONDS, true);
@@ -126,7 +116,6 @@ void FDefenseMatchSpec::Define()
 	{
 		if (!DefenseSystem) return;
 		const double SecondImpact = Impact + BeforeWindow + CombatConstants::DEFENSE_AFTER_GRACE_SECONDS;
-		// The dodge is dead-on; the block is later but further away, so "latest" and "closest" differ.
 		Press(EDefenseType::Dodge, Impact);
 		Press(EDefenseType::Block, Impact + DefenseSystem->PerfectThreshold * MATCH_TEST_HALF);
 		Press(EDefenseType::Block, SecondImpact);
@@ -171,4 +160,4 @@ void FDefenseMatchSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

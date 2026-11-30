@@ -1,6 +1,4 @@
-// BrokenSourceSpec.cpp
-// D-083 (B-163): a spell whose source's crystal breaks mid-fight stays in the menu, greyed out with
-// the reason, and can't be cast; a broken ring keeps its F-tier spells.
+// D-083
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +42,6 @@ namespace
 	{
 		FRuntimeAttachedItem Attached;
 		Attached.Kind = EAttachedItemKind::Crystal;
-		// B-518: an E gem, so its two spell slots hold the F- and C-tier picks (the list is capped at the slots).
 		Attached.Crystal = FCrystalAttachment(FCrystalId(ECrystalType::Garnet, EItemTier::E_Tier), Durability);
 		return Attached;
 	}
@@ -69,20 +66,18 @@ BEGIN_DEFINE_SPEC(FBrokenSourceSpec, "WoR.Combat.BrokenSources",
 		return Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 	}
 
-	/** A Resonator whose active ring holds an F-tier and a C-tier spell. */
 	void SpawnResonatorWithRing(int32 Durability)
 	{
 		FCombatLoadout &Active = Spawn(ECharacterClass::Resonator);
 		FRingLoadoutEntry Ring;
 		Ring.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
-		Ring.RingEntry.Tier = EItemTier::E_Tier; // B-519: an E ring with the E gem is built E, two slots
+		Ring.RingEntry.Tier = EItemTier::E_Tier;
 		Ring.RingEntry.AttachedItem = GarnetCrystal(Durability);
-		Ring.RingEntry.SpellPicks = {FTierSpell, CTierSpell}; // B-518: the ring's spells are its picks
+		Ring.RingEntry.SpellPicks = {FTierSpell, CTierSpell};
 		Active.RingLoadout = {Ring};
 		Active.ActiveRingIndex = 0;
 	}
 
-	/** A Generic whose primary slot is a ring holding an F-tier spell. */
 	void SpawnGenericWithPrimaryRing(int32 Durability, ECharacterClass CharacterClass = ECharacterClass::Generic)
 	{
 		FCombatLoadout &Active = Spawn(CharacterClass);
@@ -92,7 +87,6 @@ BEGIN_DEFINE_SPEC(FBrokenSourceSpec, "WoR.Combat.BrokenSources",
 		Active.PrimaryRing.RingEntry.SpellPicks = {FTierSpell};
 	}
 
-	/** A Generic whose primary weapon's crystal holds an F-tier spell. */
 	void SpawnGenericWithWeapon(int32 Durability)
 	{
 		FCombatLoadout &Active = Spawn(ECharacterClass::Generic);
@@ -106,7 +100,6 @@ BEGIN_DEFINE_SPEC(FBrokenSourceSpec, "WoR.Combat.BrokenSources",
 	{
 		return FCombatCapabilities::BuildFrom(Loadout, CharacterClass, FLinearColor::White, [](int32) { return FLinearColor::White; });
 	}
-	/** B-098: these cases prove the old weapon-spell path, kept until the sweep (wor.Loadout.WeaponSpells 1). */
 	TUniquePtr<WeaponSpellRules::FScopedWeaponSpells> OldWeaponSpells;
 END_DEFINE_SPEC(FBrokenSourceSpec)
 
@@ -141,7 +134,6 @@ void FBrokenSourceSpec::Define()
 			TestTrue(TEXT("F-tier offered to the AI"), Usable.Contains(FTierSpell));
 			TestFalse(TEXT("C-tier not offered"), Usable.Contains(CTierSpell));
 
-			// The AI casts it the way the player does: from the ring (free), not as a paid innate cast.
 			UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
 			if (!TestNotNull(TEXT("executor"), Executor))
 			{
@@ -212,7 +204,7 @@ void FBrokenSourceSpec::Define()
 			Cast.SelectedSource = EInfusionSourceOption::ActiveRing;
 			Cast.SpellInfusionLevel = 1;
 			const FActionValidationResult Result = Executor->ValidateAction(Loadout->GetOwner(), Cast);
-			// A broken ring is no infusion source (Q-163 = B).
+			// Q-163
 			TestFalse(TEXT("infused cast refused"), Result.bIsValid);
 		});
 
@@ -356,7 +348,7 @@ void FBrokenSourceSpec::Define()
 			SpawnGenericWithWeapon(BROKEN_SOURCE_BROKEN_DURABILITY);
 			TestFalse(TEXT("refused with a reason"), Loadout->GetBrokenSourceReason(FTierSpell).IsEmpty());
 
-			// B-518: the old weapon-spell path (off since D-027) lists only the one list, which a broken gem empties.
+			// D-027
 			const FCombatCapabilities Caps = Capabilities(ECharacterClass::Generic);
 			TestTrue(TEXT("Resonate Weapon still shown"), Caps.bHasWeaponCrystal);
 			TestEqual(TEXT("its spell not listed"), Caps.WeaponCrystalSpells.Num(), 0);
@@ -432,4 +424,4 @@ void FBrokenSourceSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

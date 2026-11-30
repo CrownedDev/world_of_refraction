@@ -1,4 +1,3 @@
-// CharacterFormDebug.cpp
 
 #include "Debug/Character/CharacterFormDebug.h"
 #include "Character/Forms/CharacterFormSubsystem.h"

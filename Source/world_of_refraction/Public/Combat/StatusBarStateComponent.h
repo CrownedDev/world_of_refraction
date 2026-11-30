@@ -1,9 +1,3 @@
-// StatusBarStateComponent.h
-// B-230 part 1 (Design/CoopStateOwnership.md: buildup is actor state, replicated for the HUD): a combatant's status
-// bar as the server's UStatusBuildupManager last reported it, replicated so a client's character panel shows it.
-// On the server it follows the manager's OnStatusBuildupChanged for its owner; on a client it broadcasts
-// OnBarChanged when the replicated bar arrives. The manager stays the source of truth (server-only).
-// Debug: GetDebugString.
 
 #pragma once
 
@@ -42,7 +36,6 @@ class WORLD_OF_REFRACTION_API UStatusBarStateComponent : public UActorComponent
 public:
 	UStatusBarStateComponent();
 
-	/** Server: the owner's bar changed (the manager's report); replicates it. Specs call it directly. */
 	void SetBar(float Current, float Max, ESpellElement PendingElement, AActor *Source);
 
 	const FReplicatedStatusBar &GetBar() const { return Bar; }

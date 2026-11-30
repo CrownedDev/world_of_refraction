@@ -1,4 +1,3 @@
-// ShopWindowWidget.cpp
 
 #include "UI/Shop/ShopWindowWidget.h"
 #include "WoRAuthority.h"
@@ -12,21 +11,21 @@
 #include "Currency/CurrencyComponent.h"
 #include "Currency/CurrencyWallet.h"
 #include "Currency/EconomyService.h"
-#include "Currency/EconomyYield.h" // scaling-grade letters for the detail panel
+#include "Currency/EconomyYield.h"
 #include "Engine/GameInstance.h"
-#include "Equipment/Crystals/CrystalDescription.h" // GetItemEffectText for the crystal Effect line
-#include "Equipment/Crystals/CrystalTypeHelpers.h" // GetElement for the gem and ring attached-crystal element lines
-#include "Equipment/Crystals/EvolutionItemData.h"  // single-owned cart-cap casts
+#include "Equipment/Crystals/CrystalDescription.h"
+#include "Equipment/Crystals/CrystalTypeHelpers.h"
+#include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "GameFramework/Pawn.h"
-#include "Inventory/ItemTier.h" // TierHelpers
+#include "Inventory/ItemTier.h"
 #include "Shop/MerchantShopSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Effects/EffectDefinition.h"
-#include "UI/Shop/ShopRowWidget.h" // shared per-entry display ladder (NameFor/TierFor/DescriptionFor)
+#include "UI/Shop/ShopRowWidget.h"
 #include "Skills/Definitions/SupportSkillRules.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "Character/CharacterData.h"
@@ -46,8 +45,6 @@ namespace ShopWindowConstants
 
 namespace
 {
-    /** B-333: same rule as Purchase — the money line always, each essence only when the cost needs it.
-     *  B-366c: the money line is paid in the place's currency (Place). */
     bool CanAffordCost(const UCurrencyComponent &Currency, const FPurchaseCost &Cost, ECurrencyType Place)
     {
         for (const ECurrencyType Balance : PurchaseCostBalances::CHARGED)
@@ -62,7 +59,6 @@ namespace
         return true;
     }
 
-    /** Cart-line identity for RemoveFromCart: same Asset, or same CrystalId. */
     bool SameShopLine(const FMerchantStockEntry &A, const FMerchantStockEntry &B)
     {
         if (A.IsAssetEntry() != B.IsAssetEntry())
@@ -72,17 +68,12 @@ namespace
         return A.IsAssetEntry() ? A.Asset == B.Asset : A.Crystal == B.Crystal;
     }
 
-    /** Per-type stat lines for the detail panel (3e). Effects show NAMES only —
-     *  never numbers or durations. Evolutions deliberately contribute nothing
-     *  (Name/Tier/Description only — no reveal). */
     FString BuildDetailStats(const FMerchantStockEntry &E)
     {
         TArray<FString> Lines;
 
         if (E.IsCrystalEntry())
         {
-            // Element line for elemental gems only (stones and Quartz have none, B-207). Effect is
-            // the full mechanical sentence (3j — numbers on stone effect text accepted per Crown).
             const ESpellElement CrystalElement = CrystalTypeHelpers::GetElement(E.Crystal.Type);
             if (CrystalElement != ESpellElement::None)
             {
@@ -96,7 +87,7 @@ namespace
             {
                 Lines.Add(FString::Printf(TEXT("Attack: %s"), *W->WeaponAttack->Name));
             }
-            // B-518 (D-224): gear carries no skills, so none are listed.
+            // D-224
         }
         else if (const URingData *R = Cast<URingData>(E.Asset))
         {
@@ -111,12 +102,10 @@ namespace
         }
         else if (const UEvolutionItemData *Ev = Cast<UEvolutionItemData>(E.Asset))
         {
-            // 3f #7: element IS shown for evolutions — Crown reversed the 3e
-            // deliberately-bare call. Still no effect reveal.
             Lines.Add(FString::Printf(TEXT("Element: %s"),
                                       *WoRGameNames::GetElementName(Ev->GetAssociatedElement()).ToString()));
         }
-        else if (const USkillDataBase *Skill = Cast<USkillDataBase>(E.Asset)) // spell + ability
+        else if (const USkillDataBase *Skill = Cast<USkillDataBase>(E.Asset))
         {
             if (const USpellData *S = Cast<USpellData>(Skill))
             {
@@ -183,7 +172,7 @@ void UShopWindowWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
-    SetIsFocusable(true); // FInputModeUIOnly focuses this widget
+    SetIsFocusable(true);
 
     if (ConfirmButton)
     {
@@ -206,8 +195,6 @@ void UShopWindowWidget::NativeConstruct()
         ToastText->SetVisibility(ESlateVisibility::Collapsed);
     }
 
-    // Self-resolve the data source: the subsystem stamps ActiveMerchant/ActivePawn BEFORE
-    // AddToViewport, so Construct reads them without the subsystem knowing this type.
     if (UMerchantShopSubsystem *Shop = GetShopSubsystem())
     {
         if (!ActiveMerchant && Shop->GetActiveMerchant())
@@ -226,7 +213,6 @@ void UShopWindowWidget::NativeDestruct()
     FTSTicker::GetCoreTicker().RemoveTicker(ToastTickerHandle);
     ToastTickerHandle.Reset();
 
-    // B-075: the window removed some other way (not the Close button) still unpauses the game.
     if (UMerchantShopSubsystem *Shop = GetShopSubsystem(); Shop && Shop->IsShowing(this))
     {
         Shop->HandleWindowDestroyed();
@@ -246,7 +232,7 @@ void UShopWindowWidget::SetMerchant(UMerchantData *Merchant, APawn *PurchaserPaw
     Purchaser = PurchaserPawn;
     BuyForKey = NAME_None;
     RefreshBuyFor();
-    PurchaserCurrency = CurrencyWallet::FindFor(PurchaserPawn); // D-046: the player's one wallet
+    PurchaserCurrency = CurrencyWallet::FindFor(PurchaserPawn);  // D-046
 
     if (UCurrencyComponent *Currency = PurchaserCurrency.Get())
     {
@@ -265,7 +251,6 @@ void UShopWindowWidget::SetMerchant(UMerchantData *Merchant, APawn *PurchaserPaw
     RefreshCartList();
     RefreshTotals();
 
-    // B-427: said once when the shop opens (RefreshTotals runs on every wallet change, and a guest's mirror changes often).
     const UCurrencyComponent *OpenedWallet = PurchaserCurrency.Get();
     if (OpenedWallet && !WoRAuthority::HasAuthority(OpenedWallet->GetOwner()))
     {
@@ -281,9 +266,6 @@ void UShopWindowWidget::AddToCart(const FMerchantStockEntry &Entry)
         return;
     }
 
-    // Coalesce: ONE cart line per distinct item, Count accumulates per click.
-    // Spells/abilities/evolutions cap at 1 — Purchase clamps their grant to a single
-    // unit per line, so a higher displayed count would be a lie at the till.
     const bool bSingleOwned = Cast<USpellData>(Entry.Asset) != nullptr ||
                               Cast<UAbilityData>(Entry.Asset) != nullptr ||
                               Cast<UEvolutionItemData>(Entry.Asset) != nullptr;
@@ -313,7 +295,6 @@ void UShopWindowWidget::RemoveFromCart(const FMerchantStockEntry &Entry)
     {
         return;
     }
-    // Decrement one unit per click; the line leaves the cart at zero.
     if (--Cart[Index].Count <= 0)
     {
         Cart.RemoveAt(Index);
@@ -346,8 +327,6 @@ void UShopWindowWidget::HandleConfirmClicked()
     }
     else
     {
-        // Shouldn't fire — Confirm disables while unaffordable; capacity/duplicate edge
-        // cases (e.g. inventory filled since the last refresh) land here.
         ShowToast(NSLOCTEXT("Shop", "PurchaseFailed", "Couldn't buy that."));
         RefreshTotals();
     }
@@ -363,8 +342,6 @@ void UShopWindowWidget::HandleCloseClicked()
 
 void UShopWindowWidget::RefreshHeader()
 {
-    // 3e: no asset-name line. The header splits the merchant-type display name —
-    // "Spell Shop (spells)" → name "Spell Shop", flavour "(spells)".
     FString HeaderName;
     FString TypeFlavour;
     if (ActiveMerchant)
@@ -389,7 +366,6 @@ void UShopWindowWidget::RefreshHeader()
     }
     if (MerchantType)
     {
-        // 3g: flavour line dropped — the header is just the merchant name.
         MerchantType->SetText(FText::GetEmpty());
     }
 }
@@ -405,21 +381,19 @@ void UShopWindowWidget::RefreshStockList()
     TArray<UObject *> Items;
     if (ActiveMerchant)
     {
-        // B-179: a trial vendor shows this run's rolled stock; at home the full list.
         const UTrialRunSubsystem *TrialRun = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
         const TArray<FMerchantStockEntry> Stock = TrialRun ? TrialRun->GetMerchantStock(ActiveMerchant) : ActiveMerchant->Stock;
         for (const FMerchantStockEntry &E : Stock)
         {
             UShopEntryObject *Obj = NewObject<UShopEntryObject>(this);
             Obj->Entry = E;
-            Obj->ParentWindow = this; // rows route AddToCart through this back-ref
+            Obj->ParentWindow = this;
             StockObjects.Add(Obj);
             Items.Add(Obj);
         }
     }
     StockList->SetListItems(Items);
 
-    // Default detail target on (re)population: the first stock entry, or clear.
     SetHoveredEntry(StockObjects.Num() > 0 ? StockObjects[0].Get() : nullptr);
 }
 
@@ -463,7 +437,6 @@ void UShopWindowWidget::RefreshDetail()
         UEconomyService *Economy = GetEconomyService();
         if (Obj && Economy)
         {
-            // Same builder Purchase charges with — one-entry cart, Count included.
             const FPurchaseCost Cost = Economy->PreviewCartCost({Obj->Entry});
             CostLine = FText::Format(NSLOCTEXT("Shop", "DetailCost", "Cost: {0}"),
                                      GetCostLineText(Cost, UEconomyService::GetPlaceCurrency(this)));
@@ -493,7 +466,7 @@ void UShopWindowWidget::RefreshCartList()
     {
         UShopEntryObject *Obj = NewObject<UShopEntryObject>(this);
         Obj->Entry = E;
-        Obj->ParentWindow = this; // rows route RemoveFromCart through this back-ref
+        Obj->ParentWindow = this;
         CartObjects.Add(Obj);
         Items.Add(Obj);
     }
@@ -507,7 +480,6 @@ void UShopWindowWidget::EnsureTotalsPool()
         return;
     }
 
-    // B-333: a header + one row per balance a purchase can charge (Prisms, Skill, Elemental, Pillar).
     constexpr int32 ChargedCount = static_cast<int32>(UE_ARRAY_COUNT(PurchaseCostBalances::CHARGED));
     const int32 RowCount = 1 /*header*/ + ChargedCount;
 
@@ -523,11 +495,9 @@ void UShopWindowWidget::EnsureTotalsPool()
         TotalsRows.Add(Row);
     }
 
-    // Static texts — header + currency labels never change after the build.
     TotalsRows[0].Label->SetText(NSLOCTEXT("Shop", "TotalsCurrency", "Currency"));
     TotalsRows[0].CostCell->SetText(NSLOCTEXT("Shop", "TotalsCost", "Cost"));
     TotalsRows[0].WalletCell->SetText(NSLOCTEXT("Shop", "TotalsWallet", "Wallet"));
-    // B-366c: the currency labels are set in RefreshTotals (the money line names the place's currency).
 }
 
 UTextBlock *UShopWindowWidget::MakeTotalsCell(UHorizontalBox *Row, float FillFraction)
@@ -546,7 +516,7 @@ void UShopWindowWidget::RefreshTotals()
     UEconomyService *Economy = GetEconomyService();
     const FPurchaseCost Cost = Economy ? Economy->PreviewCartCost(Cart) : FPurchaseCost();
     UCurrencyComponent *Currency = PurchaserCurrency.Get();
-    const ECurrencyType Place = UEconomyService::GetPlaceCurrency(this); // B-366c
+    const ECurrencyType Place = UEconomyService::GetPlaceCurrency(this);
 
     if (CartTotalsPanel)
     {
@@ -563,8 +533,6 @@ void UShopWindowWidget::RefreshTotals()
             const int32 WalletAmount = Currency ? Currency->GetBalance(Paid) : 0;
             Row.Label->SetText(WoRGameNames::GetCurrencyName(Paid));
 
-            // The Prisms row anchors the table whenever the cart has anything; other
-            // currencies appear only when the cart actually needs them.
             const bool bVisible = Cart.Num() > 0 && (CostAmount > 0 || i == 0);
             Row.Box->SetVisibility(bVisible ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
             if (!bVisible)
@@ -586,8 +554,6 @@ void UShopWindowWidget::RefreshTotals()
 
     if (ConfirmButton)
     {
-        // All-green requirement — identical math to the row coloring above.
-        // B-427: a co-op guest's wallet is the host's mirror, so its purchase is refused; say so instead of failing.
         // TODO: a purchase RPC so guests can buy (with the co-op screens).
         const bool bHostOnly = Currency && !WoRAuthority::HasAuthority(Currency->GetOwner());
         ConfirmButton->SetIsEnabled(Currency && !bHostOnly && Cart.Num() > 0 && CanAffordCost(*Currency, Cost, Place));
@@ -603,8 +569,6 @@ void UShopWindowWidget::ShowToast(const FText &Message)
     ToastText->SetText(Message);
     ToastText->SetVisibility(ESlateVisibility::HitTestInvisible);
 
-    // Core ticker, NOT a world timer: the hub is paused under the shop, so FTimerManager
-    // would never fire the auto-hide.
     FTSTicker::GetCoreTicker().RemoveTicker(ToastTickerHandle);
     ToastTickerHandle = FTSTicker::GetCoreTicker().AddTicker(
         FTickerDelegate::CreateWeakLambda(this, [this](float)
@@ -640,10 +604,9 @@ void UShopWindowWidget::HandleCurrencyChanged(ECurrencyType /*Currency*/, uint8 
 
 namespace
 {
-    /** B-316: buying for someone else needs the purchaser and at least one other member. */
     constexpr int32 BUY_FOR_MIN_PARTY = 2;
 
-    /** B-316 / B-360c (Q-360c): each party member's own key (a later copy of a character is its own) and its name. */
+    // Q-360c
     TArray<TPair<FName, FString>> ShopPartyMembers(const UUserWidget &Widget)
     {
         TArray<TPair<FName, FString>> Members;
@@ -665,13 +628,12 @@ namespace
     FName ShopPurchaserKey(const APawn *Pawn)
     {
         const UCharacterDataComponent *CharComp = Pawn ? Pawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-        return UPoolSubsystem::GetCharacterKey(CharComp); // B-360b: the pawn's member key
+        return UPoolSubsystem::GetCharacterKey(CharComp);
     }
 }
 
 void UShopWindowWidget::HandleBuyForClicked()
 {
-    // The cycle: each party member in order, the purchaser's own key standing for "yourself" (none).
     const FName Self = ShopPurchaserKey(Purchaser.Get());
     TArray<FName> Keys;
     for (const TPair<FName, FString> &Member : ShopPartyMembers(*this))
@@ -726,7 +688,7 @@ FString UShopWindowWidget::GetShopString() const
 
     UEconomyService *Economy = GetEconomyService();
     const FPurchaseCost Cost = Economy ? Economy->PreviewCartCost(Cart) : FPurchaseCost();
-    const ECurrencyType Place = UEconomyService::GetPlaceCurrency(this); // B-366c
+    const ECurrencyType Place = UEconomyService::GetPlaceCurrency(this);
     Result += FString::Printf(TEXT("\n  Cart (%d lines): %s"), Cart.Num(), *GetCostLineText(Cost, Place).ToString());
 
     const UCurrencyComponent *Currency = PurchaserCurrency.Get();
@@ -753,4 +715,4 @@ static FAutoConsoleCommandWithWorld GShopBuyForCommand(
             }
             UE_LOG(LogTemp, Warning, TEXT("[ShopWindow] wor.Shop.BuyFor: no shop window open"));
         }));
-#endif // !UE_BUILD_SHIPPING
+#endif

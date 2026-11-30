@@ -1,8 +1,4 @@
-// InfusedBuildupSpec.cpp
-// B-113 / Q-113: an infused hit's status buildup is authored × charge band × (1 + StatFraction(M))
-// in the executor, then × M again in AddStatusBuildup. That second use is the documented infusion
-// design (InfusionSystem.md "stat-scaled" bands, like damage), kept by Q-113 — these cases pin
-// each layer on its own so a change to either is a deliberate one.
+// Q-113
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -50,7 +46,6 @@ BEGIN_DEFINE_SPEC(FInfusedBuildupSpec, "WoR.Status.InfusedBuildup",
 		EffectManager->ApplyEffect(Actor, Effect);
 	}
 
-	/** Bar filled on a fresh target by INFUSED_TEST_BUILDUP from Source (no element, no physical type resolves no trigger). */
 	float BuildupFrom(AActor *Source)
 	{
 		AActor *Target = Spawn();

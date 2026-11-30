@@ -1,6 +1,4 @@
-// RecruitRowsSpec.cpp
-// B-557 (D-238, one-player stage 4b): the hub's recruits are the shared character built from a row of fixed picks on the
-// class table, each named by its element or class ("Fire Spirit"), under its own built name so it never takes the player's.
+// D-238
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -13,7 +11,7 @@
 
 namespace
 {
-	constexpr int32 DEFAULT_RECRUIT_COUNT = 12; // Generic, Resonator, nine elements, Broken Darkness (D-238)
+	constexpr int32 DEFAULT_RECRUIT_COUNT = 12;  // D-238
 }
 
 BEGIN_DEFINE_SPEC(FRecruitRowsSpec, "WoR.Party.RecruitRows", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)

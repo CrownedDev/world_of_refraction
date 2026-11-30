@@ -1,12 +1,4 @@
-// PerImpactDefenseSpec.cpp
-// B-032d (Q-032d): per-impact defense for every spell shape (the only path since B-032b). A spell's impacts are its
-// arrivals on each target, summed over its cast entries (SpellImpactPlan); each one is defended on its own, so a
-// guard on the first impact leaves the second untouched. A window that times out lands its impacts one by one, an
-// ability whose animation ends before its Impact notifies lands the rest as fallback impacts, and when nothing is
-// defended a support spell of several hits (timer close) lands the same hits at its close. A spell's window stays open past the cast
-// animation for projectiles still flying. Cast headless as in WoR.GAS.Abilities
-// (montage-less skills, wor.Combat.InstantImpacts 1); the foe is player-driven, so no defense is rolled for it.
-// Through the running ability (wor.Abilities.UseGAS 1) every arrival is still taken exactly once (B-043d/e).
+// Q-032d
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -38,7 +30,6 @@
 
 namespace
 {
-	/** Even, so a two-impact split is exact either way. */
 	constexpr int32 PER_IMPACT_SPEC_SPELL_DAMAGE = 40;
 	constexpr int32 PER_IMPACT_SPEC_SPELL_EP = 5;
 	constexpr int32 PER_IMPACT_SPEC_STRIKE_DAMAGE = 30;
@@ -46,34 +37,23 @@ namespace
 	constexpr int32 PER_IMPACT_SPEC_START_EP = 40;
 	constexpr int32 PER_IMPACT_SPEC_TWO_IMPACTS = 2;
 	constexpr int32 PER_IMPACT_SPEC_BURST_OF_THREE = 3;
-	/** One AOE entry and one Instant entry: one arrival each. */
 	constexpr int32 PER_IMPACT_SPEC_AOE_AND_INSTANT = 2;
 	constexpr int32 PER_IMPACT_SPEC_THREE_HITS = 3;
 	constexpr float PER_IMPACT_SPEC_BURST_INTERVAL = 0.05f;
 	constexpr int32 PER_IMPACT_SPEC_TOUGH_HP = 10000;
-	/** A 100% Crit Chance Debuff and Luck Debuff: no crit and no luck dodge, so both paths roll nothing that matters. */
 	constexpr float PER_IMPACT_SPEC_FULL_DEBUFF_PERCENT = 100.0f;
 	constexpr int32 PER_IMPACT_SPEC_EFFECT_TURNS = 3;
 	constexpr int32 PER_IMPACT_SPEC_NO_CRIT_ID = 0;
 	constexpr int32 PER_IMPACT_SPEC_NO_LUCK_ID = 1;
 	constexpr int32 PER_IMPACT_SPEC_BATTLE_SEED = 3204;
-	/** About 0.33 s of flight at the default projectile speed (as WoR.GAS.Abilities). */
 	constexpr float PER_IMPACT_SPEC_DUEL_RANGE = 500.0f;
-	/** About 0.1 s of flight: a press at the cast is inside the 0.5 s base window of the first impact. */
 	constexpr float PER_IMPACT_SPEC_CLOSE_RANGE = 150.0f;
-	/** A melee strike's foe stands where the hero does (as WoR.GAS.Abilities' Strike). */
 	constexpr float PER_IMPACT_SPEC_SAME_SPOT = 0.0f;
-	/** Spans the executor's 10 s action timeout at 0.01 s a frame; a run stops once the turn moves on. */
 	constexpr int32 PER_IMPACT_SPEC_SETTLE_FRAMES = 1100;
-	/** Frames a press may wait for the foe's window to open after the submit. */
 	constexpr int32 PER_IMPACT_SPEC_WINDOW_WAIT_FRAMES = 3;
-	/** Every projectile of the burst is out by frame 5 and none lands before frame 30 at the duel range. */
 	constexpr int32 PER_IMPACT_SPEC_SHOOT_DOWN_FRAMES = 20;
-	/** Keeps the 8 s window failsafe from closing first, so the action's 10 s timeout lands the impacts. */
 	constexpr float PER_IMPACT_SPEC_NO_FAILSAFE_SECONDS = 100.0f;
-	/** A few frames for a fallback impact's close to finish the action. */
 	constexpr int32 PER_IMPACT_SPEC_ACTION_FRAMES = 10;
-	/** DamageSplit table entries for the slice checks (percent). */
 	constexpr float PER_IMPACT_SPEC_HALF_PERCENT = 50.0f;
 	constexpr int32 PER_IMPACT_SPEC_ODD_BASE = 41;
 	constexpr int32 PER_IMPACT_SPEC_THIRDS_BASE = 50;
@@ -103,34 +83,26 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 	UAbilityData *Strike = nullptr;
 	USpellData *Spell = nullptr;
 
-	/** What one cast did to the foe. */
 	struct FCastOutcome
 	{
 		bool bRan = false;
 		FString Refusal;
 		int32 FoeDamage = 0;
-		/** Each hit's damage, in order (OnElementDamageDealt). */
 		TArray<int32> Hits;
-		/** The impacts resolved per impact on the foe, in order (OnDefenseResolved). */
 		TArray<int32> DefendedImpacts;
 		TArray<EDefenseType> Defenses;
 		bool bTurnMovedOn = false;
-		/** Arrivals the hero's running ability took (AOE resolves + projectile arrivals). */
 		int32 AbilityArrivals = 0;
 	};
 
 	enum class ECastTwist : uint8
 	{
 		None,
-		/** The foe presses Guard at the cast: in range of the first impact only. */
 		GuardAtCast,
-		/** Every projectile is destroyed in flight, so the action times out. */
 		ShootDown,
-		/** The cast animation ends (the Skill-end reconcile) while the projectiles still fly. */
 		AnimationEndsInFlight,
 	};
 
-	/** A rooted, montage-less Generic spell at an enemy (Generic: castable by the test character, a Caster). */
 	USpellData *MakeSpell(const TArray<FSkillCastEntry> &Entries, int32 HitCount)
 	{
 		USpellData *NewSpell = NewObject<USpellData>(GetTransientPackage());
@@ -150,13 +122,11 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		return NewSpell;
 	}
 
-	/** HitCount 2, delivered as a burst of two projectiles: the multi-hit spell B-032 left lumped. */
 	USpellData *MakeTwoHitSpell()
 	{
 		return MakeSpell({MakeCastEntry(ESpellDeliveryType::Projectile, PER_IMPACT_SPEC_TWO_IMPACTS)}, PER_IMPACT_SPEC_TWO_IMPACTS);
 	}
 
-	/** A combatant whose owned weapon's attack is Strike (as WoR.GAS.Abilities arms its fighters). */
 	AActor *SpawnArmed()
 	{
 		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
@@ -194,7 +164,6 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		Actor->SetActorLocation(Location);
 	}
 
-	/** Sum of Count over the instances of Actor's ability for Skill (as WoR.GAS.Abilities). */
 	template <typename CountType>
 	static int32 SumOverInstances(AActor *Actor, const USkillDataBase *Skill, CountType Count)
 	{
@@ -212,8 +181,6 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		return Total;
 	}
 
-	/** A fresh world with the hero to act against a tough, player-driven foe at Range; false when it isn't the hero's
-	 *  turn. bThroughAbility: the hero has an ASC and actions start through its skill abilities (wor.Abilities.UseGAS 1). */
 	bool StartDuel(float Range, AActor *&OutHero, AActor *&OutFoe, bool bThroughAbility = false)
 	{
 		if (Orchestrator && Orchestrator->GetCombatState() != ECombatState::Idle)
@@ -259,7 +226,6 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		return true;
 	}
 
-	/** Hero uses Skill on the foe, until the turn moves on. */
 	FCastOutcome RunCast(USkillDataBase *Skill, ECastTwist Twist = ECastTwist::None, float Range = PER_IMPACT_SPEC_DUEL_RANGE,
 						 bool bThroughAbility = false)
 	{
@@ -307,11 +273,11 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 			{
 				TestWorld->Tick();
 			}
-			Defense->SubmitDefenseInput(Foe, EDefenseType::Block); // stamped now
+			Defense->SubmitDefenseInput(Foe, EDefenseType::Block);
 		}
 		if (Twist == ECastTwist::AnimationEndsInFlight)
 		{
-			Executor->ReconcileDefenseWindowsAtAnimationEnd(); // what Skill-end runs
+			Executor->ReconcileDefenseWindowsAtAnimationEnd();
 		}
 		for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Orchestrator->GetCurrentActor() == Hero; ++Frame)
 		{
@@ -341,7 +307,6 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		return Outcome;
 	}
 
-	/** The cast happened and dealt damage (the refusal and the hit count say why not). */
 	bool TestCastLanded(const TCHAR *What, const FCastOutcome &Outcome)
 	{
 		return TestTrue(FString::Printf(TEXT("%s: cast and dealt damage (hits %d; refusal: %s)"), What, Outcome.Hits.Num(), *Outcome.Refusal),
@@ -361,7 +326,6 @@ void FPerImpactDefenseSpec::Define()
 		Strike->bIsAttack = true;
 		Strike->AddToRoot();
 		SetPerImpactSpecCVar(TEXT("wor.Combat.InstantImpacts"), 1);
-		// One battle seed for every run, so no roll left by an earlier spec decides a damage check.
 		SetPerImpactSpecCVar(TEXT("wor.Battle.Seed"), PER_IMPACT_SPEC_BATTLE_SEED);
 	});
 
@@ -435,11 +399,9 @@ void FPerImpactDefenseSpec::Define()
 		It("cuts the lumped path's slices when the table fits, and an exact even split otherwise", [this]()
 		{
 			const TArray<float> Halves = {PER_IMPACT_SPEC_HALF_PERCENT, PER_IMPACT_SPEC_HALF_PERCENT};
-			// The lumped tail floored FinalDamage x percent + 0.01 per hit: 41 -> 20 and 20.
 			const int32 LumpedHalf = PER_IMPACT_SPEC_ODD_BASE / PER_IMPACT_SPEC_TWO_IMPACTS;
 			TestEqual(TEXT("Table, impact 0"), SpellImpactPlan::ImpactBaseSlice(PER_IMPACT_SPEC_ODD_BASE, PER_IMPACT_SPEC_TWO_IMPACTS, Halves, 0), LumpedHalf);
 			TestEqual(TEXT("Table, impact 1"), SpellImpactPlan::ImpactBaseSlice(PER_IMPACT_SPEC_ODD_BASE, PER_IMPACT_SPEC_TWO_IMPACTS, Halves, 1), LumpedHalf);
-			// No table of the right size: 50 over 3 is 17, 17, 16.
 			int32 Sum = 0;
 			for (int32 Index = 0; Index < PER_IMPACT_SPEC_THREE_HITS; ++Index)
 			{
@@ -554,7 +516,7 @@ void FPerImpactDefenseSpec::Define()
 		{
 			Spell = MakeTwoHitSpell();
 			const FCastOutcome PerImpact = RunCast(Spell);
-			Spell->TargetType = ETargetType::Ally; // not widened: its window keeps the timer close
+			Spell->TargetType = ETargetType::Ally;
 			const FCastOutcome AtClose = RunCast(Spell);
 			if (!TestCastLanded(TEXT("Per impact"), PerImpact) || !TestCastLanded(TEXT("At the close"), AtClose))
 			{
@@ -571,10 +533,8 @@ void FPerImpactDefenseSpec::Define()
 		It("lands an ability's impacts that no Impact notify landed when its animation ends", [this]()
 		{
 			Strike->HitCount = PER_IMPACT_SPEC_TWO_IMPACTS;
-			// Each impact at once (InstantImpacts 1), as notifies would land them.
 			const FCastOutcome Notified = RunCast(Strike, ECastTwist::None, PER_IMPACT_SPEC_SAME_SPOT);
 
-			// No montage and no instant impacts: nothing lands until the animation-end reconcile.
 			SetPerImpactSpecCVar(TEXT("wor.Combat.InstantImpacts"), 0);
 			AActor *Hero = nullptr;
 			AActor *Foe = nullptr;
@@ -599,7 +559,7 @@ void FPerImpactDefenseSpec::Define()
 			TestWorld->Tick();
 			TestEqual(TEXT("Nothing landed before the animation's end"), CurrentHPOf(Foe), FoeHPBefore);
 
-			Executor->ReconcileDefenseWindowsAtAnimationEnd(); // what Skill-end runs
+			Executor->ReconcileDefenseWindowsAtAnimationEnd();
 			TestWorld->Tick(PER_IMPACT_SPEC_ACTION_FRAMES);
 
 			TestCastLanded(TEXT("Notified"), Notified);
@@ -610,4 +570,4 @@ void FPerImpactDefenseSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

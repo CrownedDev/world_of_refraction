@@ -1,7 +1,4 @@
-// TrialClassDefaultsSpec.cpp
-// B-512 (D-221 stage 1c): a trial starts on the class kit whatever the hub wore; the kit is reset each start (tier,
-// sockets with their crystals back to the inventory, skills); the character's own evolution and innate spells stay; home
-// gear stays owned at home. No kit, or a resumed run: the worn gear stays.
+// D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -52,7 +49,6 @@ BEGIN_DEFINE_SPEC(FTrialClassDefaultsSpec, "WoR.Trial.ClassDefaults", EAutomatio
 
 	FName Key() const { return UPoolSubsystem::GetCharacterKey(Member); }
 
-	/** The hub: the member owns and wears an S-tier home sword, with a wheel pick, its own evolution and innate spell. */
 	void WearHomeSword()
 	{
 		FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromWeapon(HomeAsset);
@@ -166,7 +162,7 @@ void FTrialClassDefaultsSpec::Define()
 		const FGuid KitID = KitSwordID();
 		const FWeaponInventoryEntry *Kept = Pool->FindWeaponInPool(KitID);
 		if (!TestNotNull(TEXT("the kit sword"), Kept)) return;
-		FWeaponInventoryEntry Changed = *Kept; // what a kept run left on it
+		FWeaponInventoryEntry Changed = *Kept;
 		Changed.Tier = KIT_TEST_RAISED_TIER;
 		Changed.AttachedItem = KitTestGem();
 		Pool->UpdateWeapon(Changed);
@@ -220,4 +216,4 @@ void FTrialClassDefaultsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

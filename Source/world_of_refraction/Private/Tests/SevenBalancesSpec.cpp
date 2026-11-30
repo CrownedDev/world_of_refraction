@@ -1,9 +1,4 @@
-// SevenBalancesSpec.cpp
-// B-333 (D-125): seven balances — Gold, Prisms, Diamond, Gear / Skill / Elemental / Pillar Essence.
-// Elemental pays for anything with an element, Pillar for stones, Skill for spells and abilities
-// (B-437, D-175: no ability stone); a spell costs Skill + Elemental, a non-elemental ability Skill only; gear levels on Gear.
-// Q-333: a crystal's buy price adds its essence at tier; a None spell is Skill only; the upgrade co-cost
-// is half Elemental on items with an element. The save version bump is pinned in SaveSpec.
+// D-125, D-175, Q-333
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,12 +20,11 @@
 namespace
 {
 	constexpr EItemTier SEVEN_BALANCES_TIER = EItemTier::D_Tier;
-	/** Today's numbers, as literals so a changed ladder fails here on purpose. */
-	constexpr int32 SEVEN_BALANCES_ESSENCE_D = 17; // TYPED_ESSENCE_BUY_D
-	constexpr int32 SEVEN_BALANCES_EVOLUTION_ELEMENTAL_D = 25; // 17 + half (8)
-	constexpr int32 SEVEN_BALANCES_STONE_YIELD_D = 9; // TYPED_ESSENCE_YIELD_D
-	constexpr int32 SEVEN_BALANCES_STEP_GEAR_F = 10; // F to E
-	constexpr int32 SEVEN_BALANCES_BALANCE_COUNT = 6; // B-550 (D-235): Gear and Skill are one Dormant Essence
+	constexpr int32 SEVEN_BALANCES_ESSENCE_D = 17;
+	constexpr int32 SEVEN_BALANCES_EVOLUTION_ELEMENTAL_D = 25;
+	constexpr int32 SEVEN_BALANCES_STONE_YIELD_D = 9;
+	constexpr int32 SEVEN_BALANCES_STEP_GEAR_F = 10;
+	constexpr int32 SEVEN_BALANCES_BALANCE_COUNT = 6;  // D-235
 	constexpr ECrystalType SEVEN_BALANCES_STAT_STONE = ECrystalType::DefenseStone;
 	constexpr ECrystalType SEVEN_BALANCES_GEM = ECrystalType::Garnet;
 }
@@ -62,7 +56,6 @@ BEGIN_DEFINE_SPEC(FSevenBalancesSpec, "WoR.Economy.SevenBalances",
 		return CostOfAsset(Spell);
 	}
 
-	/** An owner with every economy component (null with a failed check). */
 	AActor *SpawnOwner()
 	{
 		AActor *Owner = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
@@ -155,7 +148,7 @@ void FSevenBalancesSpec::Define()
 		if (!Economy) return;
 		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
 		Evolution->Tier = SEVEN_BALANCES_TIER;
-		Evolution->CrystalType = ECrystalType::Quartz; // Quartz carries no element
+		Evolution->CrystalType = ECrystalType::Quartz;
 		const FPurchaseCost Cost = CostOfAsset(Evolution);
 		TestEqual(TEXT("No Elemental"), Cost.ElementalEssence, 0);
 		TestTrue(TEXT("Still costs Prisms"), Cost.Prisms > 0);
@@ -191,4 +184,4 @@ void FSevenBalancesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

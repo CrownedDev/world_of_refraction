@@ -1,15 +1,3 @@
-// FItemLoadoutSlot.h
-// Runtime item slot inside FCombatLoadout::ItemSlots. Mirrors the (CrystalId,
-// Quantity) shape of the designer-authored FEquippedItemSlot.
-//
-// Empty slots persist in the array with their CrystalId identity and
-// Quantity = 0 so they can be refilled between combats. Cap enforcement
-// happens at the loadout level (max 6 slots, max 3 quantity per slot, unique
-// by ECrystalType).
-//
-// 9.5b migrates readers off the legacy (Crystal, RemainingUses, UsesConsumed)
-// shape and replaces helpers (UseOne / CanUse / etc.) with direct Quantity
-// reads/writes at the call sites.
 
 #pragma once
 

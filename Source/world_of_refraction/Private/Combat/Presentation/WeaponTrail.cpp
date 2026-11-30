@@ -1,4 +1,3 @@
-// WeaponTrail.cpp
 
 #include "Combat/Presentation/WeaponTrail.h"
 #include "Animation/AnimMontage.h"
@@ -34,7 +33,6 @@ namespace
 		return Weapon && WeaponTrail::HasTrail(Weapon->WeaponType);
 	}
 
-	/** The ribbon's ends in the mesh's local space; true when both came from the sockets. */
 	bool GetTrailPoints(const UMeshComponent &Mesh, FVector &OutStart, FVector &OutEnd)
 	{
 		if (Mesh.DoesSocketExist(WeaponTrail::START_SOCKET) && Mesh.DoesSocketExist(WeaponTrail::END_SOCKET))
@@ -181,7 +179,7 @@ void WeaponTrail::Stop(AActor *Owner)
 		UNiagaraComponent *Trail = Cast<UNiagaraComponent>(Child);
 		if (Trail && Trail->ComponentHasTag(COMPONENT_TAG))
 		{
-			Trail->Deactivate(); // the ribbon fades, then auto-destroys
+			Trail->Deactivate();
 		}
 	}
 }
@@ -198,7 +196,7 @@ void WeaponTrail::ScheduleFallback(AActor *Owner, const UAnimMontage *Montage, f
 	TArray<float> Times = GetImpactTimes(*Montage);
 	for (float &Time : Times)
 	{
-		Time /= Rate; // wall-clock, so the wind-up stays the same at any play rate
+		Time /= Rate;
 	}
 	float WindowStart = 0.0f, WindowEnd = 0.0f;
 	if (!FindFallbackWindow(Times, Defaults->TrailWindUpSeconds, WindowStart, WindowEnd))
@@ -215,7 +213,6 @@ void WeaponTrail::ScheduleFallback(AActor *Owner, const UAnimMontage *Montage, f
 		{
 			return;
 		}
-		// Stops this trail only, so a later one isn't cut short.
 		FTimerHandle StopHandle;
 		Actor->GetWorldTimerManager().SetTimer(StopHandle, FTimerDelegate::CreateLambda([WeakTrail = TWeakObjectPtr<UNiagaraComponent>(Trail)]()
 		{

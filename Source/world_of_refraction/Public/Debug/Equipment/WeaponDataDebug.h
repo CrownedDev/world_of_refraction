@@ -1,5 +1,3 @@
-// WeaponDataDebug.h
-// Debug utilities for WeaponData
 
 #pragma once
 

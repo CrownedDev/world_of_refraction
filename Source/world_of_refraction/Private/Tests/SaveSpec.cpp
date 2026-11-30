@@ -1,8 +1,4 @@
-// SaveSpec.cpp
-// B-090: the save keystone. The party (members, formation, control, carried HP/EP), the banked
-// wallet and the pool's owned items survive capture -> save bytes -> load -> restore; Gold is
-// never banked; a save below the minimum version is wiped (D-060). Headless: the slot is written
-// to memory, never to disk (a test world has no local player).
+// D-060
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +32,7 @@ namespace
 	constexpr int32 PRISMS = 5;
 	constexpr int32 ELEMENTAL_ESSENCE = 3;
 	constexpr int32 PILLAR_ESSENCE = 4;
-	/** B-333: the save version that brought the seven balances; anything older is wiped (D-060). */
+	// D-060
 	constexpr int32 SEVEN_BALANCES_SAVE_VERSION = 11;
 	constexpr int32 GOLD = 7;
 	constexpr int32 CRYSTAL_COUNT = 2;
@@ -44,10 +40,9 @@ namespace
 	constexpr int32 GEAR_ESSENCE = 8;
 	constexpr int32 SKILL_ESSENCE = 9;
 	constexpr int32 EVOLUTION_DURABILITY = 11;
-	/** B-348 (D-138): one below the current version is already too old. */
+	// D-138
 	constexpr int32 ONE_VERSION_BACK = 1;
 
-	/** Save bytes and load them back, as the slot on disk would. */
 	UWoRSaveGame *RoundTrip(UWoRSaveGame *Save)
 	{
 		TArray<uint8> Bytes;
@@ -98,17 +93,17 @@ void FSaveSpec::Define()
 		Party->Members[1].PreferredRow = ECombatRow::Back;
 		Party->Members[1].PreferredColumn = SAVED_COLUMN;
 		Party->Members[1].bPlayerControlled = false;
-		Party->Members[1].bAISeat = true; // B-346: the saved mirror of bPlayerControlled
+		Party->Members[1].bAISeat = true;
 		Party->Members[1].AISeatDifficulty = EAIDifficulty::Hard;
-		Party->Members[1].HeadStartMind = SAVED_HEAD_START_MIND; // B-348b
+		Party->Members[1].HeadStartMind = SAVED_HEAD_START_MIND;
 		Party->Members[1].HeadStartSpirit = SAVED_HEAD_START_SPIRIT;
-		Party->Members[1].bBrokenDarkness = true; // B-348c
+		Party->Members[1].bBrokenDarkness = true;
 		Party->Members[1].RunStrain = SAVED_RUN_STRAIN;
-		const FGuid SavedGuardWeapon = FGuid::NewGuid(); // B-392
+		const FGuid SavedGuardWeapon = FGuid::NewGuid();
 		Party->Members[1].GuardStyle = EGuardStyle::Unarmed;
 		Party->Members[1].GuardWeaponId = SavedGuardWeapon;
-		Party->Members[1].ParryElementPriority = EParryElementPriority::Magic; // B-393
-		// B-507 (D-221): the field skill is saved on the worn-gear record now (the case below).
+		Party->Members[1].ParryElementPriority = EParryElementPriority::Magic;
+		// D-221
 
 		UWoRSaveGame *Save = NewObject<UWoRSaveGame>();
 		Save->HandlePreSave();
@@ -165,11 +160,11 @@ void FSaveSpec::Define()
 		UCharacterData *Hero = FWoRTestWorld::NewCharacterData();
 		const FName Key = UPoolSubsystem::GetCharacterKey(Hero);
 		FWornGear Worn;
-		Worn.Equipment.SetNum(WornGearLayout::FIRST_ADAPTER_INDEX + 1); // a primary set, no secondary, one adapter
+		Worn.Equipment.SetNum(WornGearLayout::FIRST_ADAPTER_INDEX + 1);
 		Worn.Equipment[WornGearLayout::PRIMARY_INDEX].GearID = FGuid::NewGuid();
 		Worn.Equipment[WornGearLayout::PRIMARY_INDEX].OffHandID = FGuid::NewGuid();
 		Worn.Equipment[WornGearLayout::FIRST_ADAPTER_INDEX].GearID = FGuid::NewGuid();
-		// D-224 (B-517): each entry's picks, slot by slot, an empty slot kept.
+		// D-224
 		Worn.Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities = {nullptr, NewObject<UAbilityData>(GetTransientPackage())};
 		Worn.Equipment[WornGearLayout::FIRST_ADAPTER_INDEX].SpellOverrides = {NewObject<USpellData>(GetTransientPackage())};
 		Worn.ActiveGearID = Worn.Equipment[WornGearLayout::PRIMARY_INDEX].GearID;
@@ -182,12 +177,12 @@ void FSaveSpec::Define()
 			return;
 		}
 		BeforePool->SetWornGear(Key, Worn);
-		FSavedLoadout Custom; // B-517: a custom loadout (a preset) keeps its entries' picks too
+		FSavedLoadout Custom;
 		Custom.LoadoutName = TEXT("Preset");
 		Custom.EntryPicks = Worn.Equipment;
 		BeforePool->SetCustomLoadouts(Key, {Custom});
 		FWheelPick Pick;
-		Pick.FieldSkill.Source = EFieldSkillSource::Ring; // B-214a's field skill, moved onto the record
+		Pick.FieldSkill.Source = EFieldSkillSource::Ring;
 		Pick.FieldSkill.Type = EFieldMovementType::EnhancedSprint;
 		Pick.FieldAttackIndex = SAVED_COLUMN;
 		Pick.bPicked = true;
@@ -206,7 +201,7 @@ void FSaveSpec::Define()
 		{
 			return;
 		}
-		USaveSubsystem::RestorePool(Loaded->Data.Pool, *AfterPool); // party first, as LoadForPlayer
+		USaveSubsystem::RestorePool(Loaded->Data.Pool, *AfterPool);
 
 		const FWornGear *Back = AfterPool->GetWornGear(Key);
 		if (!TestNotNull(TEXT("The record is back"), Back))
@@ -363,14 +358,14 @@ void FSaveSpec::Define()
 	It("bumps the save version for the seven balances and wipes everything older (B-333, D-060)", [this]()
 	{
 		TestTrue(TEXT("Latest is at least the seven-balances version"), WoRSaveVersion::LATEST >= SEVEN_BALANCES_SAVE_VERSION);
-		// B-348 (D-138): the minimum is LATEST, so it is at least the seven-balances version.
+		// D-138
 		TestTrue(TEXT("Minimum is at least the seven-balances version"), WoRSaveVersion::MIN_SUPPORTED >= SEVEN_BALANCES_SAVE_VERSION);
 	});
 
 	It("wipes a save below the minimum version (D-060)", [this]()
 	{
 		UWoRSaveGame *Old = NewObject<UWoRSaveGame>();
-		Old->Data.Party.bHasParty = true; // never stamped: version 0
+		Old->Data.Party.bHasParty = true;
 		UWoRSaveGame *Loaded = RoundTrip(Old);
 		if (!TestNotNull(TEXT("Loaded"), Loaded))
 		{
@@ -437,7 +432,7 @@ void FSaveSpec::Define()
 		Wallet->Add(ECurrencyType::Diamond, DIAMONDS);
 		Wallet->AddGearEssence(GEAR_ESSENCE);
 		Wallet->AddSkillEssence(SKILL_ESSENCE);
-		Wallet->Add(ECurrencyType::ElementalEssence, ELEMENTAL_ESSENCE); // B-333: the typed essences are gone
+		Wallet->Add(ECurrencyType::ElementalEssence, ELEMENTAL_ESSENCE);
 		UPoolSubsystem *Pool = Before.GetSubsystem<UPoolSubsystem>();
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
 		UEvolutionItemData *EvolutionItem = NewObject<UEvolutionItemData>(GetTransientPackage());

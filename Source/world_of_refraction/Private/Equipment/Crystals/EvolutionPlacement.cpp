@@ -1,4 +1,3 @@
-// EvolutionPlacement.cpp
 
 #include "Equipment/Crystals/EvolutionPlacement.h"
 #include "Equipment/FRuntimeAttachedItem.h"

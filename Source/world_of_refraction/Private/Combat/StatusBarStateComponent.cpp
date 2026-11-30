@@ -1,4 +1,3 @@
-// StatusBarStateComponent.cpp
 
 #include "Combat/StatusBarStateComponent.h"
 #include "Combat/WoRFightSubsystem.h"
@@ -46,7 +45,7 @@ void UStatusBarStateComponent::HandleBuildupChanged(AActor *Target, float Curren
 
 void UStatusBarStateComponent::SetBar(float Current, float Max, ESpellElement PendingElement, AActor *Source)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority()) // review fix: replicated state is written on the server only
+	if (!GetOwner() || !GetOwner()->HasAuthority())
 	{
 		return;
 	}

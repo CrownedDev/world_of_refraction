@@ -1,8 +1,3 @@
-// BDFormSpec.cpp
-// B-255 (DRY audit A15): one "is this actor in Broken Darkness form" check, UBrokenDarknessManager::IsInBDForm,
-// read by the executor and the character panel alike. False with no BD manager or before the transformation;
-// true once a born-BD character's manager has flipped, false again after a revert. The panel reads the
-// manager's own flag; the character component's IsBrokenDarkness() moves with it (BrokenDarknessManager.cpp).
 
 #if WITH_DEV_AUTOMATION_TESTS
 

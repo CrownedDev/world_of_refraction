@@ -1,4 +1,3 @@
-// CombatCameraComponent.cpp
 
 #include "Combat/Camera/CombatCameraComponent.h"
 #include "Camera/CameraActor.h"
@@ -20,7 +19,6 @@ ACameraActor *UCombatCameraComponent::ShowView(ECombatCameraMode NewMode, const 
 		CameraActor = World->SpawnActor<ACameraActor>(ACameraActor::StaticClass(), View, Params);
 		if (CameraActor)
 		{
-			// Keep the viewport's aspect instead of letterboxing to the camera's default.
 			CameraActor->GetCameraComponent()->bConstrainAspectRatio = false;
 		}
 	}

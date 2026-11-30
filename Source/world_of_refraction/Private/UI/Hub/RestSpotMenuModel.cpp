@@ -1,5 +1,3 @@
-// RestSpotMenuModel.cpp
-// B-464: see RestSpotMenuModel.h. Written unbuilt in a cloud session.
 
 #include "UI/Hub/RestSpotMenuModel.h"
 
@@ -30,7 +28,7 @@ TArray<FRestMenuRow> WoRRestMenu::BuildRows(const FRestMenuInput &Input)
 	Rows.Add(MakeRow(ERestMenuRow::Inventory, LOCTEXT("Inventory", "Inventory")));
 	if (Input.bCanReviveBoss)
 	{
-		Rows.Add(MakeRow(ERestMenuRow::ReviveBoss, LOCTEXT("ReviveBoss", "Revive boss"))); // D-182; Q-450 may reword
+		Rows.Add(MakeRow(ERestMenuRow::ReviveBoss, LOCTEXT("ReviveBoss", "Revive boss")));  // D-182, Q-450
 	}
 	if (Input.bIsHost)
 	{
@@ -42,7 +40,7 @@ TArray<FRestMenuRow> WoRRestMenu::BuildRows(const FRestMenuInput &Input)
 	}
 	if (Input.bAtBossRestSpot)
 	{
-		Rows.Add(MakeRow(ERestMenuRow::Extract, LOCTEXT("Extract", "Extract"))); // D-186
+		Rows.Add(MakeRow(ERestMenuRow::Extract, LOCTEXT("Extract", "Extract")));  // D-186
 	}
 	return Rows;
 }

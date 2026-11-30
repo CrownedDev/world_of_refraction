@@ -1,6 +1,3 @@
-// CombatAnimInitSpec.cpp
-// UCombatAnimInstance's init can run more than once on one instance (a mesh swap re-inits it: WoRSpiritLook::Dress).
-// The montage notify must stay bound once: a second AddDynamic of the same function trips an engine ensure.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

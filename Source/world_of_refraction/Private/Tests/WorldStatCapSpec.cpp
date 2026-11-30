@@ -1,6 +1,3 @@
-// WorldStatCapSpec.cpp
-// B-222 (Crown, analysis/BaselineNumbers.md): a pillar can't pass 7 in a run, 21 in total. The asset level plus
-// head-start clamps at 7, and earned or bought levels stop there.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

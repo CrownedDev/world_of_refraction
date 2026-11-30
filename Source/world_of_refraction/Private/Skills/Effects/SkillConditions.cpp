@@ -1,4 +1,3 @@
-// SkillConditions.cpp
 
 #include "Skills/Effects/SkillConditions.h"
 
@@ -12,7 +11,6 @@
 
 namespace
 {
-	/** Every skill event the old actor-state check read as met whenever it was asked. */
 	const ESkillTrigger SKILL_CONDITION_STATE_EVENTS[] = {
 		ESkillTrigger::OnCrit, ESkillTrigger::OnHit, ESkillTrigger::OnTakeDamage, ESkillTrigger::OnKill,
 		ESkillTrigger::OnDodge, ESkillTrigger::OnBlock, ESkillTrigger::OnGuard, ESkillTrigger::OnTurnStart,
@@ -20,7 +18,6 @@ namespace
 		ESkillTrigger::OnStatusApplied, ESkillTrigger::OnStatusReceived,
 	};
 
-	/** The events an action's result can report (UActionExecutor). */
 	bool IsSkillActionResultEvent(ESkillTrigger Trigger)
 	{
 		return Trigger == ESkillTrigger::OnHit || Trigger == ESkillTrigger::OnCrit || Trigger == ESkillTrigger::OnKill;
@@ -31,7 +28,7 @@ namespace
 		FWoRCondition Out;
 		Out.Subject = Subject;
 		Out.Operator = Operator;
-		// Q-337d: a whole percent (every authored default is whole; a fraction rounds to the nearest).
+		// Q-337d
 		Out.Value = FMath::RoundToInt(Threshold);
 		return Out;
 	}
@@ -101,7 +98,6 @@ FWoRCondition SkillConditions::ToCondition(const FSkillCondition &Condition, ESk
 		break;
 	default:
 		Out.Trigger = TriggerFor(Condition.Trigger);
-		// The impact path asks whose defense it was; elsewhere an event holds whenever it counts.
 		if (Check == ESkillCheck::Defense && SkillTriggerUtils::IsDefenseOutcomeTrigger(Condition.Trigger))
 		{
 			Out.Subject = EWoRConditionSubject::Defender;
@@ -140,7 +136,7 @@ TArray<FWoRConditionSet> SkillConditions::ToSets(const TArray<FSkillCondition> &
 		{
 			Sets.Add(MoveTemp(Ands));
 		}
-		return Sets; // no sets: nothing to meet
+		return Sets;
 	}
 	for (const FWoRCondition &Or : Ors)
 	{
@@ -176,7 +172,6 @@ TArray<EWoRConditionTrigger> SkillConditions::GetFiring(ESkillCheck Check, const
 	{
 		for (const ESkillTrigger Event : SKILL_CONDITION_STATE_EVENTS)
 		{
-			// The impact path counts a defense outcome only when it is the one that happened.
 			if (Check == ESkillCheck::State || !SkillTriggerUtils::IsDefenseOutcomeTrigger(Event))
 			{
 				Out.AddUnique(TriggerFor(Event));
@@ -228,8 +223,6 @@ FString SkillConditions::GetGroupString(const TArray<FSkillCondition> &Condition
 	return FString::Join(SetStrings, TEXT(" | "));
 }
 
-// ==================== B-337e: the authored group ====================
-
 namespace
 {
 	bool IsOwnerSideWho(EWoRConditionWho Who)
@@ -237,7 +230,6 @@ namespace
 		return Who == EWoRConditionWho::Self || Who == EWoRConditionWho::SelfTeam;
 	}
 
-	/** One authored condition as Check reads it: the impact path asks whose defense a defense event was. */
 	FWoRCondition ForCheck(const FWoRCondition &Authored, ESkillCheck Check)
 	{
 		FWoRCondition Out = Authored;
@@ -272,7 +264,7 @@ void FSkillEffect::MigrateConditionGroup(bool bRebuild)
 {
 	if (bRebuild)
 	{
-		ConditionGroup = SkillConditions::ToAuthored(Conditions); // an edit of the old rows: the group follows
+		ConditionGroup = SkillConditions::ToAuthored(Conditions);
 		return;
 	}
 	if (!ConditionGroup.IsEmpty() || Conditions.IsEmpty())
@@ -348,7 +340,7 @@ TArray<FWoRConditionSet> SkillConditions::ToSets(const FSkillConditionGroup &Gro
 		{
 			Sets.Add(MoveTemp(Ands));
 		}
-		return Sets; // no sets: nothing to meet
+		return Sets;
 	}
 	for (const FWoRCondition &Or : Ors)
 	{
@@ -374,7 +366,7 @@ FString SkillConditions::GetUnmigratedEffectsString()
 	return TEXT("(editor only)");
 #else
 	IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-	Registry.WaitForCompletion(); // a half-scanned registry would read as "all resaved"
+	Registry.WaitForCompletion();
 	TArray<FAssetData> Assets;
 	Registry.GetAssetsByClass(UEffectDefinition::StaticClass()->GetClassPathName(), Assets, /*bSearchSubClasses=*/true);
 
@@ -393,7 +385,6 @@ FString SkillConditions::GetUnmigratedEffectsString()
 		}
 	}
 
-	// Review fix: reaction assets carry effects too (FReactionTrigger::Effects).
 	TArray<FAssetData> ReactionAssets;
 	Registry.GetAssetsByClass(UReactionTriggerData::StaticClass()->GetClassPathName(), ReactionAssets, /*bSearchSubClasses=*/true);
 	Out += FString::Printf(TEXT("%d reaction assets scanned\n"), ReactionAssets.Num());
@@ -420,8 +411,6 @@ FString SkillConditions::GetUnmigratedEffectsString()
 
 FString SkillConditions::GetConditionTreeString(const FSkillConditionGroup &Group)
 {
-	// The trigger on top: the first event among the All of checks (an event condition is the event). Review: events
-	// only in Any of are OR'd, so the header says so instead of naming one of them.
 	const auto IsEvent = [](const FWoRCondition &C) { return C.Trigger != EWoRConditionTrigger::Any; };
 	const FWoRCondition *Event = Group.AllOf.Conditions.FindByPredicate(IsEvent);
 	const bool bAnyOfEvents = !Event && Group.AnyOf.Conditions.ContainsByPredicate(IsEvent);
@@ -445,7 +434,6 @@ FString SkillConditions::GetConditionTreeString(const FSkillConditionGroup &Grou
 #if WITH_EDITOR
 namespace
 {
-	/** Every effect of every effect and reaction asset, with its asset path (editor only). */
 	void ForEachAuthoredEffect(TFunctionRef<void(const FString &AssetPath, const FSkillEffect &Effect)> Visit)
 	{
 		IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();

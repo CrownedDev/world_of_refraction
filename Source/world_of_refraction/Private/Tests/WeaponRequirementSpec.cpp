@@ -1,7 +1,4 @@
-// WeaponRequirementSpec.cpp
-// B-162 (D-082, Q-146c), B-326 (D-119): under a weapon's requirement, by any amount on any pillar, attacks and
-// abilities through it deal x0.6 on the weapon part with no scaling; at or over it nothing changes; spells ignore the
-// weapon's requirement. An ability or spell under its own requirement still works at x0.6 on its skill part.
+// D-082, Q-146c, D-119
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,7 +21,6 @@ namespace
 	constexpr int32 WEAPON_REQ_TEST_SMALL_GAP = 1;
 	constexpr int32 WEAPON_REQ_TEST_LARGE_GAP = 3;
 	constexpr int32 WEAPON_REQ_TEST_FAR_UNDER_GAP = 7;
-	/** B-220: the weapon's own part, which the requirement cuts (the skill part isn't). */
 	constexpr int32 WEAPON_REQ_TEST_POWER = 40;
 
 	UCharacterData *NewCharacterAt(int32 Mind, int32 Body, int32 Spirit)
@@ -50,8 +46,6 @@ TUniquePtr<FWoRTestWorld> TestWorld;
 UActionExecutor *Executor = nullptr;
 UWeaponData *Weapon = nullptr;
 
-/** Pre-defense damage of an ability (or spell) used by a character at the given Body level,
- *  holding Weapon. */
 int32 PreviewDamageAtBody(int32 BodyLevel, EActionType ActionType, int32 SkillRequiredBody = 0)
 {
 	ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(NewCharacterAt(0, BodyLevel, 0), Weapon);
@@ -144,7 +138,6 @@ void FWeaponRequirementSpec::Define()
 			Executor = TestWorld->GetSubsystem<UActionExecutor>();
 			Weapon = NewObject<UWeaponData>(GetTransientPackage());
 			Weapon->Requirements = BodyRequirement(WEAPON_REQ_TEST_REQUIRED_LEVEL);
-			// The copy SpawnCombatantWithLoadout makes is F; an F asset keeps Power unscaled (B-220).
 			Weapon->Tier = EItemTier::F_Tier;
 		});
 
@@ -173,7 +166,7 @@ void FWeaponRequirementSpec::Define()
 			{
 				return;
 			}
-			Weapon->Power = 0; // the skill part alone
+			Weapon->Power = 0;
 			const int32 Body = WEAPON_REQ_TEST_REQUIRED_LEVEL - WEAPON_REQ_TEST_SMALL_GAP;
 			for (const EActionType Type : {EActionType::Ability, EActionType::Spell})
 			{
@@ -219,4 +212,4 @@ void FWeaponRequirementSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

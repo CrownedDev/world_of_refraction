@@ -1,7 +1,4 @@
-// EEncounterRank.h
-// How big a fight is (D-091): you can flee a normal fight, not a mini-boss or boss. Elite (B-224,
-// Q-224: a beefier normal fight, x1.5 HP, fleeable) was appended after Boss, so compare ranks with
-// EncounterRankSeverity, not the enum value.
+// D-091, Q-224
 
 #pragma once
 
@@ -18,7 +15,6 @@ enum class EEncounterRank : uint8
     Elite UMETA(DisplayName = "Elite")
 };
 
-/** How hard a rank is, for "the hardest rank rules the fight": Normal < Elite < Mini-boss < Boss. */
 inline int32 EncounterRankSeverity(EEncounterRank Rank)
 {
     switch (Rank)
@@ -31,7 +27,6 @@ inline int32 EncounterRankSeverity(EEncounterRank Rank)
     }
 }
 
-/** The harder of two ranks by EncounterRankSeverity. */
 inline EEncounterRank HarderEncounterRank(EEncounterRank A, EEncounterRank B)
 {
     return EncounterRankSeverity(B) > EncounterRankSeverity(A) ? B : A;

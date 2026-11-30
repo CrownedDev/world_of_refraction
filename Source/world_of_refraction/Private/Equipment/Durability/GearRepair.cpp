@@ -1,4 +1,3 @@
-// GearRepair.cpp
 
 #include "Equipment/Durability/GearRepair.h"
 #include "Currency/CurrencyComponent.h"
@@ -28,7 +27,6 @@ namespace
 		return Evolution.Item ? Evolution.Item->MaxDurability : 0;
 	}
 
-	/** An unbreakable evolution never wears, and RepairBetweenCombats refuses it. */
 	bool IsUnbreakable(const FEvolutionAttachment &Evolution)
 	{
 		return Evolution.Item && Evolution.Item->Breakability == EBreakability::Unbreakable;
@@ -53,7 +51,6 @@ namespace
 			   (!Item.IsEvolution() || !IsUnbreakable(Item.Evolution));
 	}
 
-	/** Repairs every carried item to full; returns how many gained durability. */
 	int32 RepairAll(UParty &Party)
 	{
 		int32 Repaired = 0;
@@ -137,7 +134,6 @@ GearRepair::FRestorePlan GearRepair::PlanRestore(const FRuntimeAttachedItem &Gem
 	{
 		return Plan;
 	}
-	// Value units still missing, in the merge's F-units scaled to this gem's tier (TargetValue fills it).
 	const int32 Needed = FMath::DivideAndRoundUp((Plan.MaxDurability - Current) * TargetValue, Plan.MaxDurability);
 	int32 Gathered = 0;
 	for (int32 TierIndex = 0; TierIndex <= TierHelpers::GetTierValue(EItemTier::S_Tier) && Gathered < Needed; ++TierIndex)
@@ -153,7 +149,7 @@ GearRepair::FRestorePlan GearRepair::PlanRestore(const FRuntimeAttachedItem &Gem
 	Plan.NewDurability = FMath::Min(Plan.MaxDurability, Current + Plan.MaxDurability * Gathered / TargetValue);
 	if (Plan.NewDurability <= Current)
 	{
-		Plan.Uses.Reset(); // a share too small to add a point (one F on a big S gem) spends nothing
+		Plan.Uses.Reset();
 	}
 	return Plan;
 }
@@ -293,9 +289,9 @@ FText GearRepair::GetRefusal(const UCurrencyComponent *Wallet, int32 Cost)
 	}
 	if (!WoRAuthority::HasAuthority(Wallet->GetOwner()))
 	{
-		return LOCTEXT("HostOnly", "Only the host can buy for now."); // B-427: a guest's wallet is the host's mirror
+		return LOCTEXT("HostOnly", "Only the host can buy for now.");
 	}
-	const ECurrencyType Pays = UEconomyService::GetPlaceCurrency(Wallet->GetOwner()); // B-366e (Q-366 extended)
+	const ECurrencyType Pays = UEconomyService::GetPlaceCurrency(Wallet->GetOwner());  // Q-366
 	if (!Wallet->CanAfford(Pays, Cost))
 	{
 		return FText::Format(LOCTEXT("TooPoor", "Not enough {0}."), WoRGameNames::GetCurrencyName(Pays));
@@ -339,12 +335,12 @@ bool GearRepair::RepairPiece(UParty &Party, const FWornPiece &Piece, UCurrencyCo
 bool GearRepair::RepairParty(UParty &Party, UCurrencyComponent &Wallet, int32 &OutGoldSpent)
 {
 	OutGoldSpent = 0;
-	if (!UEconomyService::IsOutOfCombat(Wallet.GetOwner(), TEXT("RepairParty"))) // Q-252
+	if (!UEconomyService::IsOutOfCombat(Wallet.GetOwner(), TEXT("RepairParty")))  // Q-252
 	{
 		return false;
 	}
 	const int32 Cost = GetPartyRepairCost(Party);
-	const ECurrencyType Pays = UEconomyService::GetPlaceCurrency(Wallet.GetOwner()); // B-366e (Q-366 extended)
+	const ECurrencyType Pays = UEconomyService::GetPlaceCurrency(Wallet.GetOwner());  // Q-366
 	if (!GetRefusal(&Wallet, Cost).IsEmpty() || !Wallet.Spend(Pays, Cost))
 	{
 		return false;

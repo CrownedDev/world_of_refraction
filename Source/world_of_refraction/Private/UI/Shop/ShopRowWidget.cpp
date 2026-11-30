@@ -1,4 +1,3 @@
-// ShopRowWidget.cpp
 
 #include "UI/Shop/ShopRowWidget.h"
 
@@ -6,19 +5,18 @@
 #include "Components/TextBlock.h"
 #include "Currency/EconomyService.h"
 #include "Engine/GameInstance.h"
-#include "Equipment/Crystals/CrystalDescription.h" // crystal tooltip: flavor + effect text
+#include "Equipment/Crystals/CrystalDescription.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/EquipmentDataBase.h"
 #include "Inventory/ItemTier.h"
 #include "Skills/Definitions/SkillDataBase.h"
-#include "UI/Shop/ShopWindowWidget.h" // UShopEntryObject + UShopWindowWidget
+#include "UI/Shop/ShopWindowWidget.h"
 
 void UShopRowWidget::NativeConstruct()
 {
     Super::NativeConstruct();
 
-    // Once per pooled row instance; re-binds only refresh texts.
     if (AddButton)
     {
         AddButton->OnClicked.AddUniqueDynamic(this, &UShopRowWidget::HandleAddClicked);
@@ -45,23 +43,20 @@ void UShopRowWidget::NativeOnListItemObjectSet(UObject *ListItemObject)
 
 FText UShopRowWidget::NameFor(const FMerchantStockEntry &E)
 {
-    // Names stay tier-free — tier has its own column / detail line.
     if (E.IsCrystalEntry())
     {
         return FText::FromString(ItemIdentity::GetTypeName(E.Crystal.Type));
     }
-    if (const UEquipmentDataBase *Equipment = Cast<UEquipmentDataBase>(E.Asset)) // weapon + ring
+    if (const UEquipmentDataBase *Equipment = Cast<UEquipmentDataBase>(E.Asset))
     {
         return FText::FromString(Equipment->GetDisplayName());
     }
-    if (const USkillDataBase *Skill = Cast<USkillDataBase>(E.Asset)) // spell + ability
+    if (const USkillDataBase *Skill = Cast<USkillDataBase>(E.Asset))
     {
         return FText::FromString(Skill->Name);
     }
     if (const UEvolutionItemData *Evolution = Cast<UEvolutionItemData>(E.Asset))
     {
-        // Authored VARIANT name ("Cloaked Fist") — GetCrystalName returns the crystal
-        // TYPE ("Onyx"), which is not what a shop shelf should read (3f #6).
         return FText::FromString(Evolution->ItemName);
     }
     return E.Asset ? FText::FromString(E.Asset->GetName()) : FText::GetEmpty();
@@ -97,21 +92,19 @@ FText UShopRowWidget::DescriptionFor(const FMerchantStockEntry &E)
 {
     if (E.IsCrystalEntry())
     {
-        // Tier-flavor sentence only — the mechanical effect surfaces as a NAME in the
-        // detail panel's stats block, never as numbers (3e rule).
-        return CrystalDescription::GetCrystalText(E.Crystal); // B-460: FText already
+        return CrystalDescription::GetCrystalText(E.Crystal);
     }
-    if (const UEquipmentDataBase *Equipment = Cast<UEquipmentDataBase>(E.Asset)) // weapon + ring
+    if (const UEquipmentDataBase *Equipment = Cast<UEquipmentDataBase>(E.Asset))
     {
         return FText::FromString(Equipment->Description);
     }
-    if (const USkillDataBase *Skill = Cast<USkillDataBase>(E.Asset)) // spell + ability
+    if (const USkillDataBase *Skill = Cast<USkillDataBase>(E.Asset))
     {
         return FText::FromString(Skill->Description);
     }
     if (const UEvolutionItemData *Evolution = Cast<UEvolutionItemData>(E.Asset))
     {
-        return FText::FromString(Evolution->Description); // variant-flavored, auto-generated
+        return FText::FromString(Evolution->Description);
     }
     return FText::GetEmpty();
 }
@@ -149,10 +142,9 @@ FText UShopRowWidget::GetEntryCost() const
         return FText::GetEmpty();
     }
 
-    // One-entry cart through the SAME builder Purchase charges with — Count included.
     const FPurchaseCost Cost = Economy->PreviewCartCost({Obj->Entry});
 
-    // B-333: the balance names, as FText (D-061); B-366c: the money line in the place's currency.
+    // D-061
     return UShopWindowWidget::GetCostLineText(Cost, UEconomyService::GetPlaceCurrency(this));
 }
 
@@ -165,7 +157,6 @@ void UShopRowWidget::HandleAddClicked()
     }
     if (UShopWindowWidget *Window = Obj->ParentWindow.Get())
     {
-        // Window coalesces same-item lines and refreshes totals/Confirm.
         Window->AddToCart(Obj->Entry);
     }
     else
@@ -209,7 +200,6 @@ void UShopRowWidget::RefreshRowTexts()
     {
         RowCost->SetText(GetEntryCost());
     }
-    // 3e: no row tooltip — hover populates the window's detail panel instead.
 }
 
 void UShopRowWidget::NativeOnMouseEnter(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)

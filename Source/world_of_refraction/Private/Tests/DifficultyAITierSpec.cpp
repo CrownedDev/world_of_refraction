@@ -1,6 +1,4 @@
-// DifficultyAITierSpec.cpp
-// B-344 (D-136, D-044): the trial difficulty sets the enemy AI tier; an encounter's own tier wins only when it
-// overrides.
+// D-136, D-044
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,4 +27,4 @@ void FDifficultyAITierSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

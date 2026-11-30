@@ -1,4 +1,3 @@
-// PauseMenuWidget.cpp
 
 #include "UI/Menus/PauseMenuWidget.h"
 
@@ -41,7 +40,6 @@
 
 namespace PauseMenuStyle
 {
-	// This screen's own layout (B-632: screen_mockups/menus/pause/v2, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float HeaderGap = 48.0f;
 	constexpr float PagesWidth = 602.0f;
@@ -49,7 +47,6 @@ namespace PauseMenuStyle
 	constexpr float ColumnPadding = 24.0f;
 	constexpr float RowHeight = 78.0f;
 	constexpr float RowGap = 10.0f;
-	/** Leave trial sits apart from the pages above it. */
 	constexpr float QuitRowGap = 28.0f;
 	constexpr float RowTextInset = 24.0f;
 	constexpr float StatLabelWidth = 270.0f;
@@ -69,7 +66,7 @@ namespace PauseMenuStyle
 UPauseMenuWidget::UPauseMenuWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its rows are plain borders
+	SetIsFocusable(true);
 }
 
 UPauseMenuWidget *UPauseMenuWidget::Open(APlayerController *PC)
@@ -83,13 +80,11 @@ UPauseMenuWidget *UPauseMenuWidget::Open(APlayerController *PC)
 	}
 	if (Root->HasActiveScreen())
 	{
-		return nullptr; // one screen at a time: the menu is up already, or another screen is
+		return nullptr;
 	}
 	UPauseMenuWidget *Menu = Cast<UPauseMenuWidget>(Root->PushToMenu(UPauseMenuWidget::StaticClass()));
 	if (Menu)
 	{
-		// The stack may hand back a pooled instance, and may activate it only after its transition: a fresh
-		// open starts on Resume either way.
 		Menu->SelectedIndex = 0;
 		Menu->RefreshSelection();
 	}
@@ -116,21 +111,18 @@ void UPauseMenuWidget::BuildTree()
 	UVerticalBox *Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Screen->SetContent(Main);
 
-	// Top: "Paused" and the place under it (B-632: no balances).
 	TitleText = MakeText(WidgetTree, TitleFontSize, TextColor, true);
 	TitleText->SetText(LOCTEXT("Paused", "Paused"));
 	SubtitleText = MakeText(WidgetTree, SubtitleFontSize, DimColor);
 	AddToColumn(Main, TitleText);
 	AddToColumn(Main, SubtitleText);
 
-	// The two columns: the pages, and the run with the lit page's note.
 	UHorizontalBox *Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToColumn(Main, Body, FMargin(0.0f, HeaderGap, 0.0f, SectionGap))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	AddToRow(Body, MakeSized(WidgetTree, PagesWidth, 0.0f, BuildPagesColumn()), FMargin(0.0f), VAlign_Fill);
 	AddToRow(Body, BuildRunColumn(), FMargin(ColumnGap, 0.0f, 0.0f, 0.0f), VAlign_Fill)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	// Bottom right: the hints.
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Confirm}  Open        {Back}  Resume"));
 	AddToColumn(Main, Hints)->SetHorizontalAlignment(HAlign_Right);
 }
@@ -165,7 +157,6 @@ UWidget *UPauseMenuWidget::BuildPagesColumn()
 		PageRows.Add(Row);
 		PageLabels.Add(Label);
 		PageSubLines.Add(SubLine);
-		// The last row (Leave trial / Quit) stands apart.
 		const bool bQuitRow = MostRows[Index].Page == EPauseMenuPage::Quit;
 		AddToColumn(Column, MakeSized(WidgetTree, PagesWidth - ColumnPadding - ColumnPadding, RowHeight, Row),
 					FMargin(0.0f, bQuitRow ? QuitRowGap - RowGap : 0.0f, 0.0f, RowGap));
@@ -192,7 +183,6 @@ UWidget *UPauseMenuWidget::BuildRunColumn()
 		AddToColumn(Into, Box, FMargin(0.0f, SectionGap));
 	};
 
-	// This run: in a run only.
 	UVerticalBox *Run = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	RunBlock = Run;
 	UTextBlock *RunHeading = MakeText(WidgetTree, RowFontSize, TextColor, true);
@@ -218,7 +208,6 @@ UWidget *UPauseMenuWidget::BuildRunColumn()
 	AddDivider(Run);
 	AddToColumn(Column, Run);
 
-	// Each member's Mind, Body and Spirit now.
 	UTextBlock *PillarsHeading = MakeText(WidgetTree, LineFontSize, TextColor, true);
 	PillarsHeading->SetText(LOCTEXT("PillarsHeading", "Mind  ·  Body  ·  Spirit"));
 	AddToColumn(Column, PillarsHeading, FMargin(0.0f, 0.0f, 0.0f, LineGap));
@@ -230,13 +219,11 @@ UWidget *UPauseMenuWidget::BuildRunColumn()
 	AddToColumn(Column, Members);
 	AddDivider(Column);
 
-	// The lit page's note, why it can't open, or the quit question.
 	PanelHeading = MakeText(WidgetTree, LineFontSize, TextColor, true);
 	PanelBody = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	PanelRefusal = MakeWrappedText(WidgetTree, LineFontSize, WarnColor);
 	HoldHint = MakeHintText(WidgetTree, LineFontSize, WarnColor, true);
 	HoldHint->SetAutoWrapText(true);
-	// The hold / press hint is set in RefreshSelection (B-453c: it follows the setting).
 	HoldBar = MakeBar(WidgetTree, WarnColor);
 	AddToColumn(Column, PanelHeading);
 	AddToColumn(Column, PanelBody, FMargin(0.0f, LineGap, 0.0f, 0.0f));
@@ -284,7 +271,6 @@ UPauseMenuWidget::FMemberRow UPauseMenuWidget::BuildMemberRow(UVerticalBox *Into
 void UPauseMenuWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	// The selection is kept: coming back from a page (the loadout screen) lands on that page's row. Open resets it.
 	bConfirmingQuit = false;
 	RefreshData();
 	SelectedIndex = Pages.IsValidIndex(SelectedIndex) ? SelectedIndex : 0;
@@ -333,7 +319,7 @@ void UPauseMenuWidget::RefreshData()
 	}
 	for (int32 Index = 0; Index < PageLabels.Num(); ++Index)
 	{
-		PauseMenuStyle::SetShown(PageRows[Index], Pages.IsValidIndex(Index)); // B-562: the Join row is a guest's only
+		PauseMenuStyle::SetShown(PageRows[Index], Pages.IsValidIndex(Index));
 		if (Pages.IsValidIndex(Index))
 		{
 			PageLabels[Index]->SetText(Pages[Index].Label);
@@ -386,7 +372,6 @@ void UPauseMenuWidget::RefreshSelection()
 	for (int32 Index = 0; Index < PageRows.Num() && Index < Pages.Num(); ++Index)
 	{
 		PageRows[Index]->SetBrushColor(Index == SelectedIndex ? PauseMenuStyle::FocusColor : PauseMenuStyle::PlateColor);
-		// Mockup v2: Leave trial's name is amber (it ends the run); a refused page is greyed.
 		const bool bRunEnder = Pages[Index].Page == EPauseMenuPage::Quit && bInRun;
 		PageLabels[Index]->SetColorAndOpacity(FSlateColor(!Pages[Index].CanOpen() ? PauseMenuStyle::OffColor
 														  : bRunEnder			  ? PauseMenuStyle::WarnColor
@@ -397,13 +382,12 @@ void UPauseMenuWidget::RefreshSelection()
 	{
 		return;
 	}
-	// B-632 (mockup v2): the note always shows (B-543's Help toggle is gone), with a refusal or the quit question under it.
 	const FPauseMenuPage &Page = Pages[SelectedIndex];
 	PanelHeading->SetText(Page.Label);
 	PanelBody->SetText(Page.Preview);
 	PanelRefusal->SetText(Page.Refusal);
 	PauseMenuStyle::SetShown(PanelRefusal, !Page.CanOpen());
-	const bool bHold = IsHoldToConfirmOn(); // B-453c (D-190)
+	const bool bHold = IsHoldToConfirmOn();  // D-190
 	WoRKeyHints::SetHint(HoldHint, bHold ? LOCTEXT("HoldHint", "Hold {Confirm} to quit.")
 							: LOCTEXT("PressHint", "Press {Confirm} again to quit. {Back} goes back."));
 	PauseMenuStyle::SetShown(HoldHint, bConfirmingQuit);
@@ -413,7 +397,7 @@ void UPauseMenuWidget::RefreshSelection()
 bool UPauseMenuWidget::IsHoldToConfirmOn() const
 {
 	const USaveSubsystem *Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
-	return !Saves || Saves->IsHoldToConfirmOn(); // no save: the safe default, a hold
+	return !Saves || Saves->IsHoldToConfirmOn();
 }
 
 void UPauseMenuWidget::MoveSelection(int32 Delta)
@@ -464,36 +448,34 @@ void UPauseMenuWidget::OpenPage(const FPauseMenuPage &Page)
 		DeactivateWidget();
 		break;
 	case EPauseMenuPage::Loadout:
-		ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer()); // over this menu: Back returns here. D-249: the one screen, the loadout in
+		ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer());  // D-249
 		break;
 	case EPauseMenuPage::Character:
 		UCharacterSheetWidget::Open(GetOwningPlayer());
 		break;
 	case EPauseMenuPage::Forms:
-		UFormsScreenWidget::Open(GetOwningPlayer()); // B-536, over this menu: Back returns here
+		UFormsScreenWidget::Open(GetOwningPlayer());
 		break;
 	case EPauseMenuPage::Settings:
 		USettingsScreenWidget::Open(GetOwningPlayer());
 		break;
 	case EPauseMenuPage::Inventory:
-		// D-249: Inventory and Loadout are one screen; this page opens it with the loadout out.
-		// OBSOLETE (D-249; delete after Crown's PIE pass and pieces 2-3): UInventoryScreenWidget. Its Give / Store / Take
-		// are not on the merged screen yet; until then it opens with wor.UI.InventoryScreen.
+		// OBSOLETE (D-249; delete after Crown's PIE pass and pieces 2-3): UInventoryScreenWidget.
 		ULoadoutV2ScreenWidget::Open(GetOwningPlayer());
 		break;
 	case EPauseMenuPage::Journal:
 		UJournalScreenWidget::Open(GetOwningPlayer());
 		break;
 	case EPauseMenuPage::Party:
-		UPartyScreenWidget::Open(GetOwningPlayer()); // B-458, over this menu: Back returns here
+		UPartyScreenWidget::Open(GetOwningPlayer());
 		break;
 	case EPauseMenuPage::Join:
-		UTitleScreenWidget::OpenToJoin(GetOwningPlayer()); // B-562, over this menu: Back returns here
+		UTitleScreenWidget::OpenToJoin(GetOwningPlayer());
 		break;
 	case EPauseMenuPage::Quit:
 		if (bConfirmingQuit && !IsHoldToConfirmOn())
 		{
-			// B-453c: hold to confirm is off, so the press on the confirm quits (the confirm step stays, D-176).
+			// D-176
 			UE_LOG(LogWoRUI, Log, TEXT("[PauseMenu] Quit confirmed with a press (%s)"), bInRun ? TEXT("in a run: it is lost, D-176") : TEXT("hub"));
 			UWorld *World = GetWorld();
 			APlayerController *PC = GetOwningPlayer();
@@ -535,8 +517,6 @@ void UPauseMenuWidget::OpenPlaceholder(EPauseMenuPage Page)
 			break;
 		}
 	};
-	// The placeholders set their own input mode, so they open only after the root layout has let this screen go
-	// and handed input back; before DeactivateWidget, while the layout still counts this screen.
 	const AWoRHubController *Hub = Cast<AWoRHubController>(WeakPC.Get());
 	if (UWoRRootLayout *Root = Hub ? Hub->GetRootLayout() : nullptr)
 	{
@@ -587,7 +567,7 @@ void UPauseMenuWidget::TickQuitHold()
 	UWorld *World = GetWorld();
 	APlayerController *PC = GetOwningPlayer();
 	UE_LOG(LogWoRUI, Log, TEXT("[PauseMenu] Quit held to the end (%s)"), bInRun ? TEXT("in a run: it is lost, D-176") : TEXT("hub"));
-	DeactivateWidget(); // stops the hold
+	DeactivateWidget();
 	WoRPauseMenu::Quit(World, PC);
 }
 
@@ -613,9 +593,8 @@ FReply UPauseMenuWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKey
 		}
 		return FReply::Handled();
 	}
-	if (IsBackKey(Key) || Key == EKeys::Tab) // B-536: Tab opened it, Tab closes it (a quit question first, as Back)
+	if (IsBackKey(Key) || Key == EKeys::Tab)
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -637,7 +616,7 @@ FReply UPauseMenuWidget::NativeOnKeyUp(const FGeometry &InGeometry, const FKeyEv
 
 int32 UPauseMenuWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 {
-	for (int32 Index = 0; Index < PageRows.Num() && Index < Pages.Num(); ++Index) // a hidden row keeps its old geometry
+	for (int32 Index = 0; Index < PageRows.Num() && Index < Pages.Num(); ++Index)
 	{
 		if (PageRows[Index] && PageRows[Index]->GetCachedGeometry().IsUnderLocation(MouseEvent.GetScreenSpacePosition()))
 		{
@@ -649,7 +628,6 @@ int32 UPauseMenuWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 
 FReply UPauseMenuWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a row, so a resting cursor doesn't fight the keys; a quit hold keeps its row.
 	if (!InMouseEvent.GetCursorDelta().IsZero() && !IsHoldingQuit())
 	{
 		SelectIndex(FindRowUnder(InMouseEvent));
@@ -666,7 +644,6 @@ FReply UPauseMenuWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, co
 	}
 	SelectIndex(Row);
 	PressSelected();
-	// A quit hold ends when the button comes up, wherever the cursor is by then.
 	return IsHoldingQuit() ? FReply::Handled().CaptureMouse(TakeWidget()) : FReply::Handled();
 }
 
@@ -675,14 +652,13 @@ FReply UPauseMenuWidget::NativeOnMouseButtonUp(const FGeometry &InGeometry, cons
 	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
 		ReleaseSelected();
-		return FReply::Handled().ReleaseMouseCapture(); // always: a hold that already stopped must not keep the capture
+		return FReply::Handled().ReleaseMouseCapture();
 	}
 	return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
 }
 
 void UPauseMenuWidget::NativeOnRemovedFromFocusPath(const FFocusEvent &InFocusEvent)
 {
-	// With focus gone the key-up never arrives, so the hold must not run on to the end by itself.
 	StopQuitHold();
 	Super::NativeOnRemovedFromFocusPath(InFocusEvent);
 }

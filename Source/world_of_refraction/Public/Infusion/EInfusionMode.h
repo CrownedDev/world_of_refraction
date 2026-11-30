@@ -2,9 +2,7 @@
 #include "CoreMinimal.h"
 #include "EInfusionMode.generated.h"
 
-/** How an infusion splits its charge bonus between damage and status. Read from the equipment/character
- *  that owns the infusion source (weapon for raw/weapon-crystal, character for innate, ring for ring
- *  sources, evolution for primary-slot evolution). Append-only — never reorder/remove. */
+/** How an infusion splits its charge bonus between damage and status. */
 UENUM(BlueprintType)
 enum class EInfusionMode : uint8
 {
@@ -13,7 +11,6 @@ enum class EInfusionMode : uint8
     Balanced = 2  UMETA(DisplayName = "Balanced")    // the middle to both (default)
 };
 
-/** Debug/inspection string for an infusion mode. */
 inline FString GetInfusionModeString(EInfusionMode Mode)
 {
     switch (Mode)

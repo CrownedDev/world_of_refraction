@@ -1,7 +1,4 @@
-// LoadoutV2InventorySpec.cpp
-// B-531 (D-230): the loadout screen's Inventory tab lists what is owned and not worn, grouped Weapons, Adapters,
-// Evolutions, Crystals; exactly-same pieces show as one line with a count (five empty adapters: one line of 5; socket
-// one and it leaves the stack: 4 and its own line); a built piece keeps its own line.
+// D-230
 
 #if WITH_DEV_AUTOMATION_TESTS
 

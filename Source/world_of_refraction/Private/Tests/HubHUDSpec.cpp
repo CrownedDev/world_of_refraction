@@ -1,7 +1,4 @@
-// HubHUDSpec.cpp
-// B-443 (D-181): the hub HUD's model. When the money chip shows; the interact key's label per device; every prompt
-// verb has a word; a rest spot prompts "Rest" and a memory spot prompts nothing (it stays unannounced); nothing in
-// reach means no prompt. Where the prompt floats and how it looks is the PIE sheet (docs/PIE/B-443.md).
+// D-181
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -68,7 +65,7 @@ void FHubHUDSpec::Define()
 		Hurt->CharacterClass = ECharacterClass::Caster;
 		Hurt->InnateElement = ESpellElement::Fire;
 		Party->Members.Last().CurrentHP = Hurt->CalculateMaxHealth() / 2;
-		Party->Members.AddDefaulted(); // a member with no data shows no card
+		Party->Members.AddDefaulted();
 
 		Party->Members.Last(1).CurrentEP = 0;
 
@@ -112,12 +109,12 @@ void FHubHUDSpec::Define()
 			return Member;
 		};
 		AddCaster(TEXT("Born")).CharacterData->bBrokenDarknessInnate = true;
-		AddCaster(TEXT("Broken")).bBrokenDarkness = true; // broke in an earlier fight (B-348c)
+		AddCaster(TEXT("Broken")).bBrokenDarkness = true;
 		AddCaster(TEXT("Plain"));
 		FPartyMember &Carried = AddCaster(TEXT("Absorbed"));
 		Carried.CharacterData->bBrokenDarknessInnate = true;
 		Carried.CurrentHP = Carried.CharacterData->CalculateMaxHealth();
-		Carried.CurrentEP = 5; // absorbed in this run's last fight
+		Carried.CurrentEP = 5;
 
 		const TArray<FBattleHUDCard> Cards = WoRHubHUD::BuildPartyStrip(Party);
 		if (!TestEqual(TEXT("one card each"), Cards.Num(), 4))
@@ -135,7 +132,7 @@ void FHubHUDSpec::Define()
 		TestEqual(TEXT("anyone else reads full"), Cards[2].EPLine.ToString(), EPLine(Party->Members[2], Party->Members[2].CharacterData->CalculateMaxEnergy()));
 		TestEqual(TEXT("a carry shows what was absorbed"), Cards[3].EPLine.ToString(), EPLine(Party->Members[3], 5));
 		const int32 Max = Party->Members[3].CharacterData->CalculateMaxEnergy();
-		Party->Members[3].CurrentEP = Max + 8; // an overload past the max: the next fight reads it clamped
+		Party->Members[3].CurrentEP = Max + 8;
 		TestEqual(TEXT("an overloaded carry reads the max, as the fight clamps it"), Party->Members[3].GetShownEP(Max), Max);
 		TestTrue(TEXT("the member says it is in Broken Darkness"), Party->Members[0].IsBrokenDarkness() && Party->Members[1].IsBrokenDarkness() &&
 																	  !Party->Members[2].IsBrokenDarkness());
@@ -152,7 +149,6 @@ void FHubHUDSpec::Define()
 		Party->Members.AddDefaulted_GetRef().CharacterData = Player;
 		TestFalse(TEXT("the character has identity lines (the Character sheet shows them)"),
 				  WoRPlayerBuild::GetDetailLine(Player, Party->Members[0].MemberId, nullptr).IsEmpty());
-		// One strip builds the hub's and the trial's cards; the level only picks which parts are drawn.
 		const TArray<FBattleHUDCard> Cards = WoRHubHUD::BuildPartyStrip(Party);
 		if (TestEqual(TEXT("one card"), Cards.Num(), 1))
 		{
@@ -164,7 +160,6 @@ void FHubHUDSpec::Define()
 	It("fits a full party on one row (B-503i, B-503j; the chip's room is kept until it is deleted, B-503k)", [this]()
 	{
 		TestTrue(TEXT("the chip can grow past its minimum"), WoRHubHUD::FIELD_ATTACK_CHIP_MAX_WIDTH > WoRHubHUD::FIELD_ATTACK_CHIP_MIN_WIDTH);
-		// The strip starts at the screen's padding on the left and keeps the same padding clear on the right.
 		const float Room = WoRHubHUD::HUD_LAYOUT_WIDTH - 2.0f * WoRMenuStyle::ScreenPadding;
 		TestTrue(TEXT("four cards and the widest chip fit"), WoRHubHUD::GetPartyStripMaxWidth(PartyConstants::MAX_PARTY_MEMBERS) <= Room);
 	});
@@ -191,7 +186,7 @@ void FHubHUDSpec::Define()
 
 		UParty *Party = NewObject<UParty>(GetTransientPackage());
 		Party->Members.AddDefaulted_GetRef().CharacterData = FWoRTestWorld::NewCharacterData();
-		Party->Members.AddDefaulted(); // no data: no card
+		Party->Members.AddDefaulted();
 		Party->Members.AddDefaulted_GetRef().CharacterData = FWoRTestWorld::NewCharacterData();
 		TestEqual(TEXT("the first member's card"), WoRHubHUD::GetFieldAttackCardIndex(Party, 0), 0);
 		TestEqual(TEXT("B-503m4 (D-217): the played member's card is always the first"), WoRHubHUD::GetFieldAttackCardIndex(Party, 2), 0);
@@ -212,13 +207,13 @@ void FHubHUDSpec::Define()
 		}
 		FSoftObjectPtr *HubLevelValue = HubLevel->ContainerPtrToValuePtr<FSoftObjectPtr>(Run);
 		const FSoftObjectPtr AuthoredHub = *HubLevelValue;
-		*HubLevelValue = FSoftObjectPtr(World); // this test world plays the hub
+		*HubLevelValue = FSoftObjectPtr(World);
 		TestTrue(TEXT("the hub's cards"), WoRHubHUD::GetCardLevel(World) == EBattleCardLevel::Hub);
 		TestFalse(TEXT("no card strip in the hub (D-216)"), WoRHubHUD::ShowsFieldAttackStrip(WoRHubHUD::GetCardLevel(World)));
 		UHubHUDWidget *HUD = CreateWidget<UHubHUDWidget>(World, UHubHUDWidget::StaticClass());
 		if (TestNotNull(TEXT("HUD created"), HUD))
 		{
-			HUD->TakeWidget(); // builds the tree
+			HUD->TakeWidget();
 			TestTrue(TEXT("the quick strip is built"), HUD->GetFieldWheelCapacity() > 0);
 			FFieldAttackEntry Sword;
 			Sword.Kind = EFieldAttackKind::Weapon;
@@ -318,4 +313,4 @@ void FHubHUDSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// StatModifierDebug.cpp
 
 #include "Debug/Character/StatModifierDebug.h"
 #include "Combat/WoRFightSubsystem.h"
@@ -22,14 +21,11 @@ namespace
 {
 	constexpr float STAT_DEBUG_SCREEN_SECONDS = 8.0f;
 
-	/** Every sub-stat with a table row, in enum order (None excluded). */
 	const ESubStat STAT_DEBUG_SUB_STATS[] = {
 		ESubStat::Efficiency, ESubStat::SpellDamage, ESubStat::StatusMultiplier, ESubStat::CritDamage,
 		ESubStat::SpellSpeed, ESubStat::Defense, ESubStat::ActionSpeed, ESubStat::RawDamage,
 		ESubStat::Resistance, ESubStat::TurnSpeed, ESubStat::Luck, ESubStat::Reflex};
 
-	/** Last snapshot per actor name, saved under Saved/StatSnapshots/ so a before/after survives a
-	 *  rebuild and editor restart (snapshot, rebuild, snapshot again). */
 	FString StatDebugSnapshotPath(const FString &ActorName)
 	{
 		return FPaths::Combine(FPaths::ProjectSavedDir(), TEXT("StatSnapshots"), ActorName + TEXT(".txt"));
@@ -48,7 +44,7 @@ namespace
 	template <typename TSubsystem>
 	TSubsystem *StatDebugSubsystem(const AActor *Actor)
 	{
-		return WoRFight::Get<TSubsystem>(Actor); // world or game-instance subsystem (B-336)
+		return WoRFight::Get<TSubsystem>(Actor);
 	}
 
 	FString StatDebugName(ESubStat Stat)
@@ -116,7 +112,7 @@ FString UStatModifierDebug::GetStatsSnapshotString(AActor *Actor)
 	Add(TEXT("AbilityWindowFactor"), Char->SpeedWindowGearFactor(EActionType::Ability));
 	if (const UDamageCalculator *Calc = StatDebugSubsystem<UDamageCalculator>(Actor))
 	{
-		Add(TEXT("Defense"), Calc->GetDefenderFlatDefense(Actor)); // B-389 (D-168): the All resistance line
+		Add(TEXT("Defense"), Calc->GetDefenderFlatDefense(Actor));  // D-168
 		Add(TEXT("ResistPhysicalLine"), WoRResistance::GetScopeLineResistance(Actor, /*bHitIsSpell=*/false));
 		Add(TEXT("ResistSpellLine"), WoRResistance::GetScopeLineResistance(Actor, /*bHitIsSpell=*/true));
 		Add(TEXT("CritChance"), Calc->GetCriticalChance(Actor));
@@ -124,8 +120,6 @@ FString UStatModifierDebug::GetStatsSnapshotString(AActor *Actor)
 	}
 	if (const USkillEffectManager *SEM = StatDebugSubsystem<USkillEffectManager>(Actor))
 	{
-		// Turn order's stat x buff layer, as TurnManager::BuildTurnSpeedLayers composes it
-		// (the attached TurnSpeedStone is left out).
 		if (const UCharacterData *CharData = Char->CharacterData)
 		{
 			Add(TEXT("TurnSpeedBuffed"), CharData->CalculateTurnSpeedWithSpirit(Char->GetEvolutionModifiedSpirit()) *

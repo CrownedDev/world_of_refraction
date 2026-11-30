@@ -1,6 +1,4 @@
-// RunWearByGuidSpec.cpp
-// B-310 (D-111): run wear follows the owned item, not its asset. With two identical adapters on a Resonator, a cast's
-// wear lands on the active one, and the carried state goes back to the same item even when the two swap places.
+// D-111
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +42,6 @@ BEGIN_DEFINE_SPEC(FRunWearByGuidSpec, "WoR.Party.RunWearByGuid", EAutomationTest
 	FGuid FirstID;
 	FGuid SecondID;
 
-	/** A Resonator wearing two copies of one adapter, in the given order, the second (index 1) active. */
 	ULoadoutComponent *SpawnWith(const FGuid &InFirst, const FGuid &InSecond)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -100,7 +97,7 @@ void FRunWearByGuidSpec::Define()
 		if (!TestNotNull(TEXT("Loadout"), Loadout)) return;
 		FEquippedCrystalSlot Slot;
 		Slot.Holder = Ring;
-		Slot.GearID = FirstID; // the inactive copy
+		Slot.GearID = FirstID;
 		TestTrue(TEXT("the named copy, not the active one"),
 				 Loadout->FindAttachedItemForSlot(Slot) == &ActiveOf(Loadout).RingLoadout[0].RingEntry.AttachedItem);
 		Slot.GearID = FGuid::NewGuid();
@@ -113,11 +110,11 @@ void FRunWearByGuidSpec::Define()
 		if (!TestNotNull(TEXT("Loadout"), Before)) return;
 		if (FRuntimeAttachedItem *Worn = Before->FindAttachedItemByHolder(Ring))
 		{
-			*Worn = RunWearTestGem(RUN_WEAR_TEST_WORN); // the second (active) copy wore down
+			*Worn = RunWearTestGem(RUN_WEAR_TEST_WORN);
 		}
 		const FCarriedGearState Carried = Before->SnapshotCarriedGear();
 
-		ULoadoutComponent *After = SpawnWith(SecondID, FirstID); // the next fight lists them the other way round
+		ULoadoutComponent *After = SpawnWith(SecondID, FirstID);
 		if (!TestNotNull(TEXT("Loadout"), After)) return;
 		After->ApplyCarriedGear(Carried);
 		const FCombatLoadout &Active = ActiveOf(After);
@@ -126,4 +123,4 @@ void FRunWearByGuidSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,5 +1,3 @@
-// TierGapDamageDebug.h
-// Debug utilities for tier-gap damage multipliers
 
 #pragma once
 

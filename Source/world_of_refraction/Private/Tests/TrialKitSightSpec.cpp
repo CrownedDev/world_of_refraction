@@ -1,7 +1,4 @@
-// TrialKitSightSpec.cpp
-// B-572 (D-225, TrialPoolDesign §7, stage 8): seeing an enemy's kit. The rules, headless: which variation a character
-// has from its known skills, what the card shows in full and as the type's shared part, when the field use is refused,
-// and the run's memory of seen types. Unproven here: the use on a real map enemy and the card on screen (PIE sheet B-572).
+// D-225
 
 #if WITH_DEV_AUTOMATION_TESTS
 

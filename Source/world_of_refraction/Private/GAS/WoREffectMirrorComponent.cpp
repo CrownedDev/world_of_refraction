@@ -1,4 +1,3 @@
-// WoREffectMirrorComponent.cpp
 
 #include "GAS/WoREffectMirrorComponent.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
@@ -21,7 +20,6 @@
 
 namespace
 {
-	/** Stacked values are copied, not recomputed, so anything above rounding noise is a change. */
 	constexpr float MIRROR_MAGNITUDE_TOLERANCE = 0.001f;
 
 	int32 GWoREffectsUseGAS = 0;
@@ -37,8 +35,6 @@ namespace
 		return WoRFight::Get<USkillEffectManager>(GI);
 	}
 
-	/** Every stored effect of a ported type. Not IsInstant: a stored holder-turn span that counted
-	 *  its landing turn reads 0 turns but is held until the holder's next turn starts. */
 	bool IsMirrored(const FActiveSkillEffect &Effect)
 	{
 		return FWoREffectSpecBuilder::GetEffectClass(Effect.EffectType) != nullptr;
@@ -52,7 +48,6 @@ namespace
 		return Entry;
 	}
 
-	/** The stored effect's span as the tracker counts it (B-225: every timed effect counts holder turns). */
 	FTurnSpan SpanOf(const FActiveSkillEffect &Effect)
 	{
 		return Effect.bCountsHolderTurns ? Effect.HolderTurns : FTurnSpan::OfHolderTurns(Effect.RemainingTurns);
@@ -62,10 +57,10 @@ namespace
 bool FWoRMirroredEffect::Matches(const FWoRMirroredEffect &Other) const
 {
 	return Identity.IsSameIdentity(Other.Identity) && Identity.EffectType == Other.Identity.EffectType &&
-		   Identity.Element == Other.Identity.Element && Identity.DamageScope == Other.Identity.DamageScope && // B-385
+		   Identity.Element == Other.Identity.Element && Identity.DamageScope == Other.Identity.DamageScope &&
 		   Identity.bFromGear == Other.Identity.bFromGear &&
-		   Identity.PhysicalType == Other.Identity.PhysicalType && // B-042g: the per-effect readers match on these
-		   Identity.bKeyedIce == Other.Identity.bKeyedIce && // B-064c
+		   Identity.PhysicalType == Other.Identity.PhysicalType &&
+		   Identity.bKeyedIce == Other.Identity.bKeyedIce &&
 		   FMath::IsNearlyEqual(Identity.EffectValue, Other.Identity.EffectValue, MIRROR_MAGNITUDE_TOLERANCE) &&
 		   FMath::IsNearlyEqual(Magnitude, Other.Magnitude, MIRROR_MAGNITUDE_TOLERANCE);
 }
@@ -73,7 +68,7 @@ bool FWoRMirroredEffect::Matches(const FWoRMirroredEffect &Other) const
 UWoREffectMirrorComponent::UWoREffectMirrorComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
-	SetIsReplicatedByDefault(true); // B-318: the held-effects snapshot reaches co-op guests
+	SetIsReplicatedByDefault(true);
 }
 
 void UWoREffectMirrorComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &OutLifetimeProps) const
@@ -116,7 +111,7 @@ TArray<FWoRMirroredEffect> UWoREffectMirrorComponent::ReadEnumEffects(const AAct
 
 void UWoREffectMirrorComponent::SyncMirror()
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(WoR_SyncMirror); // B-266: Insights marker (PerfAudit_2026-10-28.md)
+	TRACE_CPUPROFILER_EVENT_SCOPE(WoR_SyncMirror);
 	AActor *Owner = GetOwner();
 	UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Owner);
 	const USkillEffectManager *SEM = MirrorEffectManager(this);
@@ -133,18 +128,16 @@ void UWoREffectMirrorComponent::SyncMirror()
 	++SyncCount;
 
 	UWoRTurnEffectTracker *Tracker = OwnsLifetime(Owner) ? GetTracker() : nullptr;
-	// Holder-turn spans only: an Immediate effect's teardown stays the enum path's (bPendingRemoval).
 	const auto ShouldTrack = [Tracker](const FActiveSkillEffect &Effect)
 	{
 		return Tracker && !Effect.bPermanent && Effect.bCountsHolderTurns;
 	};
 	if (!Tracker)
 	{
-		EndedByGAS.Reset(); // the enum path owns the lifetime again
+		EndedByGAS.Reset();
 	}
 
 	TArray<FActiveSkillEffect> Missing = SEM->GetActiveEffects(Owner).FilterByPredicate(IsMirrored);
-	// A GE that GAS ended stays off until ReleaseEndedCopies drops its stored copy.
 	EndedByGAS.RemoveAll([&Missing](const FWoREffectIdentity &Identity)
 	{
 		return !Missing.ContainsByPredicate([&Identity](const FActiveSkillEffect &Effect)
@@ -168,12 +161,11 @@ void UWoREffectMirrorComponent::SyncMirror()
 		const bool bLive = ASC->GetActiveGameplayEffect(Entry.Handle) != nullptr;
 		if (Index != INDEX_NONE && !bLive && Entry.bTracked && Tracker)
 		{
-			EndedByGAS.Add(Entry.Identity); // GAS ended it (the tracker's span): the copy follows
+			EndedByGAS.Add(Entry.Identity);
 			Missing.RemoveAt(Index);
 		}
 		else if (Index != INDEX_NONE && bLive && Entry.bTracked == ShouldTrack(Missing[Index]))
 		{
-			// A refresh in ApplyEffect restarts the stored span; the tracker takes it.
 			const FTurnSpan Span = SpanOf(Missing[Index]);
 			if (Entry.bTracked && Tracker->GetTurnsLeft(Entry.Handle) != Span.TurnsLeft)
 			{
@@ -195,8 +187,7 @@ void UWoREffectMirrorComponent::SyncMirror()
 		{
 			continue;
 		}
-		// Untracked when the enum path owns the lifetime (UseGAS 0, or no tracker) and for permanent
-		// effects. The tracker doesn't pay the tick: the effect manager's turn pass calls PayTick (Q-042y).
+		// Q-042y
 		FWoRMirroredEffect Entry = ToMirrored(Effect);
 		Entry.bTracked = ShouldTrack(Effect);
 		Entry.TickSpec = Built.TickSpec;
@@ -209,7 +200,6 @@ void UWoREffectMirrorComponent::SyncMirror()
 	}
 	Mirrored = MoveTemp(Kept);
 	SyncedFingerprint = GetSyncFingerprint();
-	// B-318: the read a client can't make itself, kept for replication (empty while the enum path reads).
 	bServerReadsFromGAS = ReadsFromGAS();
 	HeldSnapshot = bServerReadsFromGAS ? BuildHeld(SEM->GetActiveEffects(Owner)) : TArray<FActiveSkillEffect>();
 
@@ -228,7 +218,6 @@ uint32 UWoREffectMirrorComponent::GetSyncFingerprint() const
 	const USkillEffectManager *SEM = MirrorEffectManager(this);
 	uint32 Hash = HashCombineFast(GetTypeHash(ReadsFromGAS()), PointerHash(GetTracker()));
 	Hash = HashCombineFast(Hash, GetTypeHash(ASC ? ASC->GetActiveGameplayEffects().GetNumGameplayEffects() : INDEX_NONE));
-	// Which of our GEs are still live (one ending while another GE lands keeps the count).
 	for (const FWoRMirroredEffect &Entry : Mirrored)
 	{
 		Hash = HashCombineFast(Hash, ASC && ASC->GetActiveGameplayEffect(Entry.Handle) ? 1u : 0u);
@@ -240,13 +229,12 @@ uint32 UWoREffectMirrorComponent::GetSyncFingerprint() const
 	}
 	for (const FActiveSkillEffect &Effect : *Stored)
 	{
-		// Every field the sync's identity, magnitude and span checks read.
 		Hash = HashCombineFast(Hash, GetTypeHash(Effect.EffectID));
 		Hash = HashCombineFast(Hash, GetTypeHash(Effect.SourceKey));
 		Hash = HashCombineFast(Hash, GetTypeHash(static_cast<uint8>(Effect.EffectType)));
 		Hash = HashCombineFast(Hash, GetTypeHash(static_cast<uint8>(Effect.Element)));
-		Hash = HashCombineFast(Hash, GetTypeHash(static_cast<uint8>(Effect.DamageScope))); // B-385: Matches compares it
-		Hash = HashCombineFast(Hash, GetTypeHash(static_cast<uint8>(Effect.PhysicalType))); // B-042g: Matches compares these
+		Hash = HashCombineFast(Hash, GetTypeHash(static_cast<uint8>(Effect.DamageScope)));
+		Hash = HashCombineFast(Hash, GetTypeHash(static_cast<uint8>(Effect.PhysicalType)));
 		Hash = HashCombineFast(Hash, GetTypeHash(Effect.EffectValue));
 		Hash = HashCombineFast(Hash, GetTypeHash(Effect.GetStackedValue()));
 		Hash = HashCombineFast(Hash, GetTypeHash(Effect.RemainingTurns));
@@ -281,7 +269,7 @@ int32 UWoREffectMirrorComponent::GetTrackedTurnsLeft(const FActiveSkillEffect &E
 
 TArray<FActiveSkillEffect> UWoREffectMirrorComponent::ReadHeldEffects(const TArray<FActiveSkillEffect> &Stored)
 {
-	// B-318 (Q-318): a client reads the server's GAS read, replicated; its own stored list isn't the truth.
+	// Q-318
 	if (GetOwner() && !GetOwner()->HasAuthority())
 	{
 		if (ReadsFromGAS() != bServerReadsFromGAS)
@@ -292,7 +280,6 @@ TArray<FActiveSkillEffect> UWoREffectMirrorComponent::ReadHeldEffects(const TArr
 		return bServerReadsFromGAS ? HeldSnapshot : Stored;
 	}
 	UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
-	// Mid-sync, Mirrored is half-updated: the stored list is the safe answer.
 	if (!ASC || bSyncing)
 	{
 		return Stored;
@@ -315,16 +302,15 @@ TArray<FActiveSkillEffect> UWoREffectMirrorComponent::BuildHeld(const TArray<FAc
 		const FWoREffectIdentity Identity = FWoREffectSpecBuilder::MakeIdentity(Effect);
 		if (EndedByGAS.ContainsByPredicate([&Identity](const FWoREffectIdentity &Ended) { return Ended.IsSameIdentity(Identity); }))
 		{
-			continue; // GAS ended it; its stored copy goes at the next release (Q-042ye)
+			continue;
 		}
 		FActiveSkillEffect &Read = Held.Add_GetRef(Effect);
 		if (!IsMirrored(Effect))
 		{
-			continue; // no family GE: GAS doesn't hold this type yet
+			continue;
 		}
 		const FWoRMirroredEffect Wanted = ToMirrored(Effect);
 		const FWoRMirroredEffect *Entry = Mirrored.FindByPredicate([&Wanted](const FWoRMirroredEffect &Mirror) { return Mirror.Matches(Wanted); });
-		// A GE that didn't build or apply keeps its stored copy as it is.
 		const bool bLive = Entry && ASC->GetActiveGameplayEffect(Entry->Handle);
 		const int32 TurnsLeft = bLive && Entry->bTracked && Tracker ? Tracker->GetTurnsLeft(Entry->Handle) : INDEX_NONE;
 		if (TurnsLeft >= 0)
@@ -339,7 +325,6 @@ TArray<FActiveSkillEffect> UWoREffectMirrorComponent::BuildHeld(const TArray<FAc
 int32 UWoREffectMirrorComponent::PreviewDotTick(const FActiveSkillEffect &Effect)
 {
 	UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
-	// As PayTick: where GAS wouldn't pay the tick, the enum path's number is the one paid.
 	const UCharacterDataComponent *Char = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	if (!ASC || !GetOwner()->HasAuthority() || bSyncing || Effect.EffectType != ESkillEffectType::DOT ||
 		!ASC->HasAttributeSetForAttribute(UWoRAttributeSet_Vitals::GetHealthAttribute()) || !Char || !Char->CharacterData)
@@ -358,7 +343,6 @@ int32 UWoREffectMirrorComponent::PreviewDotTick(const FActiveSkillEffect &Effect
 		return INDEX_NONE;
 	}
 	const FWoRTickRequest &Request = *TickContext->TickRequest;
-	// The execution's Health change is -damage (a DOT only ever damages).
 	return FMath::RoundToInt(-UWoRTickExecution::GetHealthChange(Request, UWoRTickExecution::ReadAttributes(Request, ASC)));
 }
 
@@ -366,14 +350,12 @@ void UWoREffectMirrorComponent::ForgetEnded(const FActiveSkillEffect &Effect)
 {
 	const FWoREffectIdentity Identity = FWoREffectSpecBuilder::MakeIdentity(Effect);
 	EndedByGAS.RemoveAll([&Identity](const FWoREffectIdentity &Ended) { return Ended.IsSameIdentity(Identity); });
-	SyncedFingerprint.Reset(); // the sync reads EndedByGAS, which the fingerprint doesn't hash
+	SyncedFingerprint.Reset();
 }
 
 bool UWoREffectMirrorComponent::PayTick(const FActiveSkillEffect &Effect)
 {
 	UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
-	// Without the Vitals set the tick execution has no Health / Energy to change, and without character data
-	// the Vitals set has no HP / EP path to hand it to.
 	const UCharacterDataComponent *Char = GetOwner()->FindComponentByClass<UCharacterDataComponent>();
 	if (!ASC || !ASC->HasAttributeSetForAttribute(UWoRAttributeSet_Vitals::GetHealthAttribute()) || !Char ||
 		!Char->CharacterData)
@@ -383,17 +365,15 @@ bool UWoREffectMirrorComponent::PayTick(const FActiveSkillEffect &Effect)
 	FGameplayEffectSpecHandle Tick;
 	if (Effect.IsInstant())
 	{
-		// B-042yd: a one-shot is never stored, so never mirrored: its payout is a tick spec of its own.
 		Tick = FWoREffectSpecBuilder::Build(*ASC, Effect, Effect.SourceActor.Get(), true).TickSpec;
 	}
 	else
 	{
-		SyncMirror(); // a payout on landing comes before the applied event's sync (Q-063)
+		SyncMirror();  // Q-063
 		const FWoRMirroredEffect Wanted = ToMirrored(Effect);
 		const FWoRMirroredEffect *Entry = Mirrored.FindByPredicate([&Wanted](const FWoRMirroredEffect &Mirror) { return Mirror.Matches(Wanted); });
 		if (Entry && ASC->GetActiveGameplayEffect(Entry->Handle))
 		{
-			// A copy keeps the spec alive: a lethal tick's death path can resync (and rebuild) Mirrored mid-apply.
 			Tick = Entry->TickSpec;
 		}
 	}
@@ -409,10 +389,8 @@ bool UWoREffectMirrorComponent::PayTick(const FActiveSkillEffect &Effect)
 
 void UWoREffectMirrorComponent::ReleaseEndedCopies()
 {
-	SyncMirror(); // notes the GEs the tracker just ended
+	SyncMirror();
 	USkillEffectManager *SEM = MirrorEffectManager(this);
-	// A copy: each removal's sync must still see the others as ended (not re-apply them); it prunes
-	// each identity once its copy is gone.
 	const TArray<FWoREffectIdentity> Ended = EndedByGAS;
 	for (const FWoREffectIdentity &Identity : Ended)
 	{
@@ -436,8 +414,6 @@ const UAbilitySystemComponent *UWoREffectMirrorComponent::GetGASReadSource(const
 	{
 		return nullptr;
 	}
-	// The read may come between a change and its event (NotifySpeedChanged, another listener), so it checks
-	// what the sync reads rather than waiting for an event (B-261: it skips the sync when nothing changed).
 	if (!Mirror->SyncedFingerprint.IsSet() || Mirror->GetSyncFingerprint() != Mirror->SyncedFingerprint.GetValue())
 	{
 		Mirror->SyncMirror();
@@ -540,7 +516,6 @@ void UWoREffectMirrorComponent::BindSources()
 	{
 		SEM->OnEffectApplied.AddUniqueDynamic(this, &UWoREffectMirrorComponent::HandleEffectChanged);
 		SEM->OnEffectRemoved.AddUniqueDynamic(this, &UWoREffectMirrorComponent::HandleEffectChanged);
-		// A same-source replace reports through the duration event, with the new value stored.
 		SEM->OnEffectStacksChanged.AddUniqueDynamic(this, &UWoREffectMirrorComponent::HandleEffectCountChanged);
 		SEM->OnEffectDurationChanged.AddUniqueDynamic(this, &UWoREffectMirrorComponent::HandleEffectCountChanged);
 	}

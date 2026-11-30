@@ -1,8 +1,3 @@
-// EconomyPreambleSpec.cpp
-// Every UEconomyService entry point refuses a null owner and an owner missing its components,
-// and a well-formed owner gets through to the action (B-025). Written against the hand-copied
-// preambles first, so the shared helper must give the same results. Not covered: the "no
-// authority" refusal (a standalone test world always has authority).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -40,12 +35,9 @@ BEGIN_DEFINE_SPEC(FEconomyPreambleSpec, "WoR.Economy.Preamble",
 TUniquePtr<FWoRTestWorld> TestWorld;
 UEconomyService *Economy = nullptr;
 
-/** Runs every mutating entry point on Owner and expects each to refuse. */
 void ExpectAllRefuse(AActor *Owner, const FString &Context)
 {
 	const FGuid AnyId = FGuid::NewGuid();
-	// Real arguments, so the entry points with their own guards (null spell/ability, empty
-	// cart) reach the owner and component checks.
 	USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
 	UAbilityData *Ability = NewObject<UAbilityData>(GetTransientPackage());
 	const TArray<FMerchantStockEntry> Cart = {FMerchantStockEntry()};
@@ -77,7 +69,6 @@ void ExpectAllRefuse(AActor *Owner, const FString &Context)
 	}
 }
 
-/** An owner with every component the economy reads. */
 AActor *SpawnWellFormedOwner()
 {
 	AActor *Owner = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
@@ -151,9 +142,7 @@ void FEconomyPreambleSpec::Define()
 
 		Orchestrator->ForceEndCombat();
 		TestTrue(TEXT("after the fight: dismantle a crystal"), Economy->DismantleCrystal(Owner, ECONOMY_TEST_GEM, 1));
-		// Level-up and revert also need currency and a higher / lower tier; the weapon dismantle needs
-		// neither, so it proves the mid-fight refusal above came from the fight, not a missing input.
-		// D-116: the fight may have made one of them the primary; dismantle the other.
+		// D-116
 		const FGuid FreeId = Inventory->IsPrimaryInAnyLoadout(WeaponId) ? SpareId : WeaponId;
 		TestTrue(TEXT("after the fight: weapon dismantle"), Economy->DismantleWeapon(Owner, FreeId));
 	});
@@ -172,4 +161,4 @@ void FEconomyPreambleSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

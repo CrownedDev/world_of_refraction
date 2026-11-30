@@ -1,13 +1,3 @@
-// FAttachedItem.h
-// Design-time attachment slot for UEquipmentDataBase (weapons + rings).
-// Replaces SlottedCrystal after the storage-split commits land.
-//
-// Discriminated by Kind: when Refined, designer picks (Type, Tier) from the
-// dropdowns; when Evolution, designer picks an evolution item asset. Other
-// fields are hidden in the editor via EditConditionHides.
-//
-// Item is typed as UEvolutionItemData* during the transition window; the commit 3
-// rename retargets it to UEvolutionItemData*.
 
 #pragma once
 
@@ -35,9 +25,7 @@ struct WORLD_OF_REFRACTION_API FAttachedItem
                       GetRestrictedEnumValues = "GetRestrictedCrystalTypes"))
     ECrystalType CrystalType = ECrystalType::Garnet;
 
-    /** Tier of the attachment's crystal identity. Visible for Crystal and
-     *  AugmentStone — a augment stone carries identity FCrystalId{sub-type, Tier},
-     *  with the sub-type (Damage/Ability) picked via CrystalType above. */
+    /** Tier of the attachment's crystal identity. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attached Item",
               meta = (EditCondition = "Kind == EAttachedItemKind::Crystal || Kind == EAttachedItemKind::AugmentStone", EditConditionHides))
     EItemTier CrystalTier = EItemTier::F_Tier;
@@ -47,12 +35,6 @@ struct WORLD_OF_REFRACTION_API FAttachedItem
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attached Item",
               meta = (EditCondition = "Kind == EAttachedItemKind::Evolution", EditConditionHides))
     UEvolutionItemData *Evolution = nullptr;
-
-    // ---- Fusion authoring (flat). Visible only when Kind == Fusion. ----
-    // Authored here as flat fields (mirrors CrystalType/CrystalTier above) so each
-    // half's Type dropdown can grey out the wrong category via GetRestrictedEnumValues
-    // — a per-half affordance FFusionId's nested FCrystalId halves can't carry. The
-    // runtime pass maps these flat fields into FFusionId later (FFusionId is untouched).
 
     /** Fusion Half A — augment-stone only. Its Type dropdown greys gems (only stones
      *  selectable). Authoring convention: the stat-stone half. */
@@ -84,9 +66,7 @@ struct WORLD_OF_REFRACTION_API FAttachedItem
               meta = (EditCondition = "Kind == EAttachedItemKind::Fusion", EditConditionHides))
     EItemTier FusionHalfBTier = EItemTier::F_Tier;
 
-    /** The wired sub-stat the fusion bonus targets. The dropdown greys every sub-stat
-     *  no read-site queries (only the wired six are selectable); None is also greyed
-     *  and still rejected by validation as the backstop. */
+    /** The wired sub-stat the fusion bonus targets. */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attached Item",
               meta = (EditCondition = "Kind == EAttachedItemKind::Fusion", EditConditionHides,
                       GetRestrictedEnumValues = "GetRestrictedFusionBonusStats"))

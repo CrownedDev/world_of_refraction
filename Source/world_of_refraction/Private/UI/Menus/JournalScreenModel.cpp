@@ -1,4 +1,3 @@
-// JournalScreenModel.cpp
 
 #include "UI/Menus/JournalScreenModel.h"
 
@@ -38,7 +37,6 @@ namespace JournalScreenBuild
 		return FText::Join(LOCTEXT("NameSeparator", ", "), Names);
 	}
 
-	/** Paragraphs, a blank line between them. */
 	FText JoinLines(const TArray<FText> &Lines)
 	{
 		return FText::Join(FText::AsCultureInvariant(TEXT("\n\n")), Lines);
@@ -65,7 +63,6 @@ namespace JournalScreenBuild
 		return LOCTEXT("LoreInscription", "Inscription");
 	}
 
-	/** B-463c: one reward in player words; empty for one with nothing to name (a title, until titles exist). */
 	FText DescribeReward(const UGameInstance *GameInstance, const FMemoryReward &Reward)
 	{
 		const auto CurseName = [GameInstance, &Reward]()
@@ -106,8 +103,7 @@ namespace JournalScreenBuild
 		}
 	}
 
-	/** Q-397b: each found secret quest's mask number is its place in found order (oldest 1), so it keeps its number
-	 *  as more are found. */
+	// Q-397b
 	TMap<FName, int32> NumberSecrets(const TArray<FVisibleQuest> &Quests)
 	{
 		TArray<const FVisibleQuest *> ByFound;
@@ -136,7 +132,7 @@ namespace JournalScreenBuild
 		Row.bQuest = true;
 		Row.Kind = Quest.Kind;
 		Row.bDone = Quest.bFinished;
-		Row.Tag = WoRGameNames::GetQuestKindName(Quest.Kind); // D-062: a shared game word
+		Row.Tag = WoRGameNames::GetQuestKindName(Quest.Kind);  // D-062
 		Row.Kicker = FText::Format(LOCTEXT("QuestKicker", "{0} quest"), Row.Tag);
 		if (MaskNumber)
 		{
@@ -145,13 +141,13 @@ namespace JournalScreenBuild
 		const FText StatusLabel = LOCTEXT("FactStatus", "Status");
 		if (MaskNumber && !bShown)
 		{
-			Row.Title = FText::Format(LOCTEXT("MaskedQuestName", "Secret Quest {0}"), FText::AsNumber(*MaskNumber)); // D-196
+			Row.Title = FText::Format(LOCTEXT("MaskedQuestName", "Secret Quest {0}"), FText::AsNumber(*MaskNumber));  // D-196
 			Row.Subtitle = Quest.bFinished ? Done : LOCTEXT("MaskedQuestSubtitle", "hidden · X to show");
 			Row.Body = LOCTEXT("MaskedQuestBody", "Hidden.");
 			Row.Facts.Add({StatusLabel, LOCTEXT("FactHidden", "Hidden")});
 			return Row;
 		}
-		// B-630: a secret quest's step number would tell how far it goes (D-171): it reads "In progress".
+		// D-171
 		Row.Facts.Add({StatusLabel, Quest.bFinished ? LOCTEXT("FactDone", "Done")
 								  : MaskNumber	   ? LOCTEXT("FactInProgress", "In progress")
 												   : FText::Format(LOCTEXT("FactStep", "Step {0}"), FText::AsNumber(Quest.DoneGoals.Num() + 1))});
@@ -159,7 +155,7 @@ namespace JournalScreenBuild
 		Row.Subtitle = Quest.bFinished ? Done : Quest.Goal;
 		if (!MaskNumber && !Quest.bFinished)
 		{
-			// B-463b: A tracks one quest (not a secret one: its step would show on a shared screen, D-198).
+			// D-198
 			Row.SelectVerb = bTracked ? LOCTEXT("Untrack", "Stop tracking") : LOCTEXT("Track", "Track");
 			if (bTracked)
 			{
@@ -170,7 +166,7 @@ namespace JournalScreenBuild
 		}
 		if (MaskNumber)
 		{
-			// D-171: a secret quest shows that it was found and its current step, nothing else.
+			// D-171
 			Row.Steps.Add({LOCTEXT("SecretFound", "(found)"), true});
 		}
 		for (const FText &Goal : Quest.DoneGoals)
@@ -186,7 +182,7 @@ namespace JournalScreenBuild
 			{
 				Row.Steps.Add({Quest.Goal, false});
 			}
-			// D-199: later steps are not shown at all. Rewards stay hidden until earned (UIScreens #6).
+			// D-199
 			Row.Note = MaskNumber ? LOCTEXT("SecretNote", "What comes next stays hidden until you reach it.")
 								  : LOCTEXT("RewardNote", "Reward: shown when the quest is done.");
 			return Row;
@@ -236,7 +232,6 @@ namespace JournalScreenBuild
 		}
 	}
 
-	/** The characters Memory means something to, in a fixed order. */
 	TArray<const UCharacterData *> GetOwners(const UMemoryData &Memory)
 	{
 		TArray<const UCharacterData *> Owners;
@@ -257,8 +252,6 @@ namespace JournalScreenBuild
 		const TArray<TObjectPtr<UMemoryData>> NoMemories;
 		const TArray<TObjectPtr<UMemoryData>> &Found = Journal ? Journal->GetMemories() : NoMemories;
 
-		// The sub-tabs: everyone, then each character a found memory belongs to. Unfound memories are never
-		// listed or counted (pillar 10).
 		TArray<const UCharacterData *> Characters;
 		for (const UMemoryData *Memory : Found)
 		{
@@ -279,7 +272,7 @@ namespace JournalScreenBuild
 		const int32 Kept = FMath::Clamp(Filter, 0, View.Filters.Num() - 1);
 		const UCharacterData *Only = Kept > 0 ? Characters[Kept - 1] : nullptr;
 
-		for (int32 Index = Found.Num() - 1; Index >= 0; --Index) // newest first
+		for (int32 Index = Found.Num() - 1; Index >= 0; --Index)
 		{
 			const UMemoryData *Memory = Found[Index];
 			if (!Memory)
@@ -301,7 +294,6 @@ namespace JournalScreenBuild
 			Row.Title = Memory->Title.IsEmpty() ? FText::FromName(Row.Id) : Memory->Title;
 			Row.bNew = Journal->IsNew(Row.Id);
 			Row.Tag = Row.bNew ? GetNewTag() : FText::GetEmpty();
-			// B-463c: the place it was found (a memory from before places were kept has none).
 			const FText Place = Journal->GetPlace(Memory);
 			Row.Subtitle = Place.IsEmpty() ? JoinNames(Names) : Place;
 			Row.Kicker = Place.IsEmpty() ? JoinNames(Names)
@@ -327,8 +319,6 @@ namespace JournalScreenBuild
 		const TArray<FJournalLoreEntry> NoLore;
 		const TArray<FJournalLoreEntry> &Read = Journal ? Journal->GetLore() : NoLore;
 
-		// B-463c (UIScreens #6): sub-tabs by place, in the order first read there; only places something was read in.
-		// Places match by their text (two places worded the same share a tab).
 		TArray<FString> Places;
 		View.Filters.Add(LOCTEXT("FilterEverything", "Everything"));
 		for (const FJournalLoreEntry &Entry : Read)
@@ -341,7 +331,7 @@ namespace JournalScreenBuild
 		}
 		const int32 Kept = FMath::Clamp(Filter, 0, View.Filters.Num() - 1);
 
-		for (int32 Index = Read.Num() - 1; Index >= 0; --Index) // newest first
+		for (int32 Index = Read.Num() - 1; Index >= 0; --Index)
 		{
 			const FJournalLoreEntry &Entry = Read[Index];
 			if (Kept > 0 && Entry.Place.ToString() != Places[Kept - 1])
@@ -368,8 +358,6 @@ namespace JournalScreenBuild
 		View.CountLine = View.Rows.IsEmpty() ? FText::GetEmpty() : View.ListNote;
 	}
 
-	/** The conversation being played stays under Ready until another is started or the journal closes, so its
-	 *  last line can be read where it was played. */
 	bool IsReady(const FStoryConversation &Talk, const UMemoryJournalSubsystem &Journal, const FJournalState &State)
 	{
 		return Talk.ConversationId == State.TalkId || !Journal.HasPlayedConversation(Talk.ConversationId);
@@ -556,12 +544,11 @@ bool WoRJournalScreen::MarkOpened(UGameInstance *GameInstance, const FJournalRow
 FString WoRJournalScreen::GetJournalString(UGameInstance *GameInstance, const TArray<UStoryLinesData *> &Story)
 {
 	FString Out = TEXT("[Journal]");
-	const FJournalState Closed; // as the journal opens: secret quests masked, no talk playing
+	const FJournalState Closed;
 	for (int32 PageIndex = 0; PageIndex < PAGE_COUNT; ++PageIndex)
 	{
 		const EJournalPage Page = static_cast<EJournalPage>(PageIndex);
 		const int32 Filters = FMath::Max(BuildView(GameInstance, Page, 0, Closed, Story).Filters.Num(), 1);
-		// The first sub-tab of Quests and Memories is everything; Conversations has no such tab.
 		for (int32 Filter = 0; Filter < (Page == EJournalPage::Conversations ? Filters : 1); ++Filter)
 		{
 			const FJournalView View = BuildView(GameInstance, Page, Filter, Closed, Story);

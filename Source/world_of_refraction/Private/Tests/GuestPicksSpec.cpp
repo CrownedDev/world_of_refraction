@@ -1,7 +1,3 @@
-// GuestPicksSpec.cpp
-// B-561 (one-player stage 5): a co-op guest joins with its own character, sent as its picks and built on the host under
-// a guest name of its own, so it never takes the host player's built name and comes back to the same pool key.
-// Unproven here: the RPC and the seat over a real second client (PIE with two players; the PIE sheet B-561).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -78,7 +74,7 @@ void FGuestPicksSpec::Define()
 		RecruitPicks.bRecruit = true;
 		TArray<FPartyMember> Members = {MakeMember(MakePicks(TEXT("Water Refractor"))), MakeMember(RecruitPicks)};
 		FPartyMember Authored = MakeMember(MakePicks(TEXT("Water Refractor")));
-		Authored.CharacterData = NewObject<UCharacterData>(GetTransientPackage()); // not a built character: never renamed
+		Authored.CharacterData = NewObject<UCharacterData>(GetTransientPackage());
 		Members[1].CharacterData->Name = TEXT("Water Spirit");
 		TestFalse(TEXT("solo: no tag"), WoRPlayerBuild::RetagSameNames(Members, TEXT("Ash")));
 		Members.Add(MakeMember(GuestPicks));

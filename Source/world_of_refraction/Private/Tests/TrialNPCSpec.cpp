@@ -1,7 +1,4 @@
-// TrialNPCSpec.cpp
-// B-449 (D-186, Q-449): V, the trial NPC who extracts the party. The NPC's prompt and defaults; Extract is offered in a
-// run wherever V stands (not only where a beaten boss left a rest spot, B-448) and refused outside one.
-// The run's end itself (the half share, the travel home) is UTrialRunSubsystem::LeaveRunEarly's, checked in PIE.
+// D-186, Q-449
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -65,7 +62,7 @@ void FTrialNPCSpec::Define()
 		TestTrue(TEXT("V extracts all the same"), WoRTrialNPC::GetExtractRefusal(TestWorld->GetWorld()).IsEmpty());
 	});
 
-	// B-502 (D-214): the pillar-point seller moved to the shrine rest points (RestServiceSpec.cpp, WoR.Trial.RestService).
+	// D-214
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

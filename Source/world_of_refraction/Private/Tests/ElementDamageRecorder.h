@@ -1,6 +1,3 @@
-// ElementDamageRecorder.h
-// Test-only listener for UActionExecutor::OnElementDamageDealt (B-064): a dynamic delegate needs a
-// UFUNCTION target, so specs bind this and read back each hit's damage and element.
 
 #pragma once
 

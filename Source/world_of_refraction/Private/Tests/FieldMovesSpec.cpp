@@ -1,7 +1,3 @@
-// FieldMovesSpec.cpp
-// B-214c (Design/FieldAbilities.md): the ground and air moves. Glide (in the air only, paid once, slow fall capped, off
-// on landing), high jump and the one double jump per airtime, air dash (in the air, once per airtime; Lightning blinks),
-// and the wall-run rule (Enhanced Sprint, airborne, sprint speed, a wall, time left; once per airtime).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,7 +29,6 @@ BEGIN_DEFINE_SPEC(FFieldMovesSpec, "WoR.Field.Moves",
 	UFieldMovementComponent *Field = nullptr;
 	UFieldSkillUnlockSubsystem *Unlocks = nullptr;
 
-	/** A Caster of Element on the field with START_EP, Type unlocked for Element and picked. */
 	bool SpawnWithSkill(ESpellElement Element, EFieldMovementType Type)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();

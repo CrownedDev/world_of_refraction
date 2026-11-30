@@ -1,8 +1,4 @@
-// GateScreenSpec.cpp
-// B-466 (D-191, D-192): the Gate screen's model and its keys, headless. A trial row shows its name and line, never its
-// boss; a locked one is "???" with how it unlocks, and opens once its quest is finished; three difficulty cards;
-// Enter refuses a locked or missing trial and a gate with no level; an AI seat shows nothing for who plays it. The
-// screen's look is the PIE sheet (docs/PIE/B-466.md).
+// D-191, D-192
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +25,6 @@ namespace
 	constexpr int32 GATE_SCREEN_TEST_TRIALS = 3;
 	constexpr int32 GATE_SCREEN_TEST_LOCKED = 1;
 
-	/** Two open trials around one locked by the test quest; the boss is named so the spec can check it never shows. */
 	UTrialData *NewGate(const TCHAR *Name, bool bWithLevel)
 	{
 		UTrialData *Gate = NewObject<UTrialData>(GetTransientPackage());
@@ -53,7 +48,6 @@ namespace
 		return Gate;
 	}
 
-	/** One step at the test spot. */
 	UHiddenQuestData *NewUnlockQuest()
 	{
 		UHiddenQuestData *Quest = NewObject<UHiddenQuestData>(GetTransientPackage());
@@ -162,7 +156,7 @@ void FGateScreenSpec::Define()
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		UTrialData *GateA = NewGate(TEXT("GateSpecA"), true);
 		UTrialData *GateB = NewGate(TEXT("GateSpecB"), true);
-		GateB->Variations[0].UnlockQuestId = GATE_SCREEN_TEST_QUEST; // B's first open trial is its third
+		GateB->Variations[0].UnlockQuestId = GATE_SCREEN_TEST_QUEST;
 		Screen->SetGates({GateA, GateB}, GateB);
 		TestTrue(TEXT("opens on the door's gate"), Screen->GetGate() == GateB);
 		TestEqual(TEXT("its first open trial is picked and lit"), Screen->GetChosenTrial(), GATE_SCREEN_TEST_TRIALS - 1);
@@ -212,4 +206,4 @@ void FGateScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

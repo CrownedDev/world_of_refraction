@@ -1,7 +1,4 @@
-// TrialMapFeatureSpec.cpp
-// B-188 (RunStructure §4, Q-188): a chest rolls one item from its zone's loot pool (tag = filter,
-// seeded roll = selector) and opens once per run; lore is recorded once; a boss arena without a
-// boss starts nothing.
+// Q-188
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +17,6 @@ namespace
 {
 	constexpr int32 MAP_FEATURE_TEST_ITEMS = 4;
 	constexpr int32 MAP_FEATURE_TEST_SEED = 188;
-	/** No authored item carries this pool, so a chest using it opens empty. */
 	const TCHAR *MAP_FEATURE_TEST_POOL = TEXT("Source.Zone.Tier4");
 	const TCHAR *MAP_FEATURE_TEST_OTHER_POOL = TEXT("Source.Zone.Tier3");
 }
@@ -29,7 +25,6 @@ BEGIN_DEFINE_SPEC(FTrialMapFeatureSpec, "WoR.Trial.MapFeature",
 				  EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FWoRTestWorld> TestWorld;
 
-	/** A pawn with an inventory, like the exploration player. */
 	APawn *SpawnPlayerWithInventory()
 	{
 		APawn *Pawn = TestWorld->GetWorld()->SpawnActor<APawn>();

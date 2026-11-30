@@ -1,8 +1,3 @@
-// TurnSpeedSourcesSpec.cpp
-// GAS stage 3 (B-042v): turn speed on GAS. The attribute's base is the turn manager's cached base (the combatant
-// entry's in a fight, worked out the same way outside one), a UWoRGE_StatSources_TurnSpeed effect multiplies the
-// attached stone and the net buff, the attribute set rounds it and floors it at 1, and the current value equals
-// UTurnManager::GetEffectiveTurnSpeed.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -27,9 +22,7 @@ namespace
 {
 	constexpr int32 TURN_SPEED_SOURCES_BUFF_ID = 4831;
 	constexpr int32 TURN_SPEED_SOURCES_TURNS = 3;
-	/** A percent that leaves a fraction before the round. */
 	constexpr float TURN_SPEED_SOURCES_BUFF_PERCENT = 33.0f;
-	/** Past -100%, so only the floor of 1 holds it. */
 	constexpr float TURN_SPEED_SOURCES_HUGE_DEBUFF_PERCENT = 500.0f;
 	constexpr float TURN_SPEED_SOURCES_FLOOR = 1.0f;
 }
@@ -67,7 +60,6 @@ void FTurnSpeedSourcesSpec::Define()
 		TestWorld = MakeUnique<FWoRTestWorld>();
 		TestTrue(TEXT("Test world created"), TestWorld->Create());
 		Turns = TestWorld->GetSubsystem<UTurnManager>();
-		// The stone layer sits behind the loadout.
 		const ULoadoutComponent *Loadout =
 			TestWorld->SpawnCombatantWithLoadout(FWoRTestWorld::NewCharacterData(), NewObject<UWeaponData>(GetTransientPackage()));
 		Hero = Loadout ? Loadout->GetOwner() : nullptr;
@@ -79,7 +71,7 @@ void FTurnSpeedSourcesSpec::Define()
 		if (!TestNotNull(TEXT("ASC"), ASC) || !TestNotNull(TEXT("Sync"), Sync) || !TestNotNull(TEXT("Turn manager"), Turns) ||
 			!TestNotNull(TEXT("Skill effect manager"), TestWorld->GetSubsystem<USkillEffectManager>()))
 		{
-			ASC = nullptr; // each case returns early
+			ASC = nullptr;
 		}
 	});
 

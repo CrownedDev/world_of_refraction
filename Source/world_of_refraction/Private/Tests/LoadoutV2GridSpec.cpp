@@ -1,9 +1,4 @@
-// LoadoutV2GridSpec.cpp
-// D-248 step 1: the Equipment tab's picture grid, headless: which filter tabs show, where the keys go from a tile, the
-// "Type (Tier)" line under a piece's name, the grid as text; and on the screen with no party the grid is closed and
-// its keys do nothing. Step 2: a tile's place in the view, the scroll that shows a row, and where the pop-up card goes
-// (right of the tile, left or bottoms level near an edge, always inside the view). Unproven here: the grid and the card
-// on screen with a character's weapons (PIE sheets D-248-grid-step1, D-248-card-step2).
+// D-248
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -54,7 +49,7 @@ void FLoadoutV2GridSpec::Define()
 	It("moves tile to tile: left and right step one, up and down keep the column, a short last row is reached from above", [this]()
 	{
 		constexpr int32 Columns = 7;
-		constexpr int32 Count = 17; // rows of 7, 7 and 3
+		constexpr int32 Count = 17;
 		TestEqual(TEXT("right"), WoRLoadoutV2Grid::Move(0, Count, Columns, 1, 0), 1);
 		TestEqual(TEXT("right off a row's end: the next row's first"), WoRLoadoutV2Grid::Move(6, Count, Columns, 1, 0), 7);
 		TestEqual(TEXT("left off a row's start: the row before's last"), WoRLoadoutV2Grid::Move(7, Count, Columns, -1, 0), 6);
@@ -97,7 +92,7 @@ void FLoadoutV2GridSpec::Define()
 		TestTrue(TEXT("the fourth in the second row"), WoRLoadoutV2Grid::GetTilePosition(13, Columns, Pitch, Padding, 0.0f).Equals(FVector2D(345.0, 117.0)));
 		TestTrue(TEXT("scrolled down a row: it is a row higher"), WoRLoadoutV2Grid::GetTilePosition(13, Columns, Pitch, Padding, Pitch).Equals(FVector2D(345.0, 3.0)));
 
-		constexpr float ViewHeight = 300.0f; // two rows and a part of a third
+		constexpr float ViewHeight = 300.0f;
 		TestEqual(TEXT("a row in view: no move"), WoRLoadoutV2Grid::ScrollToRow(0.0f, 1, Pitch, ViewHeight), 0.0f);
 		TestEqual(TEXT("a row cut off at the bottom: down until its bottom shows"), WoRLoadoutV2Grid::ScrollToRow(0.0f, 2, Pitch, ViewHeight), 3.0f * Pitch - ViewHeight);
 		TestEqual(TEXT("a row above the view: up to its top"), WoRLoadoutV2Grid::ScrollToRow(400.0f, 1, Pitch, ViewHeight), Pitch);
@@ -123,11 +118,9 @@ void FLoadoutV2GridSpec::Define()
 		const WoRLoadoutV2Grid::FCardPlace Corner = WoRLoadoutV2Grid::PlaceCard(FVector2D(1029.0, 573.0), Tile, Card, View, Gap);
 		TestTrue(TEXT("the bottom right corner: left and up"), Corner.bLeft && Corner.bUp);
 
-		// A tile scrolled half out of the top: the card stays inside the view.
 		const WoRLoadoutV2Grid::FCardPlace Clipped = WoRLoadoutV2Grid::PlaceCard(FVector2D(117.0, -60.0), Tile, Card, View, Gap);
 		TestEqual(TEXT("not above the view"), Clipped.Position.Y, 0.0);
 
-		// A card taller and wider than the view starts at the view's corner.
 		const WoRLoadoutV2Grid::FCardPlace Huge = WoRLoadoutV2Grid::PlaceCard(FVector2D(117.0, 300.0), Tile, FVector2D(2000.0, 900.0), View, Gap);
 		TestTrue(TEXT("a card bigger than the view: its corner"), Huge.Position.Equals(FVector2D(0.0, 0.0)));
 
@@ -143,7 +136,6 @@ void FLoadoutV2GridSpec::Define()
 		TestTrue(TEXT("off hand"), ULoadoutV2ScreenWidget::HasSlotGrid(ELoadoutV2Slot::OffHand));
 		TestTrue(TEXT("the crystal socket: its fitting choices, not the inventory's All tab"), ULoadoutV2ScreenWidget::HasSlotGrid(ELoadoutV2Slot::Socket1));
 		TestTrue(TEXT("the stone socket"), ULoadoutV2ScreenWidget::HasSlotGrid(ELoadoutV2Slot::Socket2));
-		// B-614 (mockup v5: the owned pieces as a grid): the adapter and the evolution too (B-612 had them as lists).
 		TestTrue(TEXT("the adapter"), ULoadoutV2ScreenWidget::HasSlotGrid(ELoadoutV2Slot::Adapter));
 		TestTrue(TEXT("the evolution"), ULoadoutV2ScreenWidget::HasSlotGrid(ELoadoutV2Slot::Evolution));
 
@@ -185,4 +177,4 @@ void FLoadoutV2GridSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// LoadoutV2InventoryModel.cpp
 
 #include "UI/Menus/LoadoutV2InventoryModel.h"
 #include "Equipment/Crystals/CrystalTypeHelpers.h"
@@ -24,7 +23,6 @@ namespace LoadoutV2Inventory
 		return UInventoryComponent::StripFromLoadout(Probe, ID);
 	}
 
-	/** What a piece is apart from its asset: tier, quality and its rolled numbers (a roll makes it its own). */
 	template <typename TEntry>
 	FString PieceKey(const UObject *Asset, const TEntry &Entry)
 	{
@@ -48,7 +46,6 @@ namespace LoadoutV2Inventory
 		Header.Name = Name;
 	}
 
-	/** Each stack of Rows (one line per piece) as one line, its first piece's, under Header; nothing when empty. */
 	void AddGroup(FLoadoutV2InventoryPage &Page, const FText &Header, const TArray<FLoadoutV2InventoryRow> &Rows, const TArray<FString> &Keys)
 	{
 		if (Rows.IsEmpty())
@@ -160,19 +157,18 @@ FLoadoutV2InventoryPage WoRLoadoutV2::BuildInventoryPage(const FCombatLoadout &W
 		FLoadoutV2InventoryRow &Row = Rows.AddDefaulted_GetRef();
 		Row.Kind = ELoadoutV2InventoryRowKind::Evolution;
 		Row.Name = FText::FromString(Owned.Item->ItemName);
-		Row.Icon = WoRIcons::AsLoose(MakeSocketIcon(MakeEvolutionAttachment(Owned))); // B-584: none listed here is slotted
+		Row.Icon = WoRIcons::AsLoose(MakeSocketIcon(MakeEvolutionAttachment(Owned)));
 		Row.bHasTier = true;
 		Row.Tier = Owned.Tier;
 		Row.Evolution = Owned;
-		Keys.AddDefaulted(); // each evolution is its own (its roll and wear go with it)
+		Keys.AddDefaulted();
 	}
 	AddGroup(Page, LOCTEXT("GroupEvolutions", "Evolutions"), Rows, Keys);
 
-	// The pouch is stacks already: one line each, highest tier first, as the socket list sorts them.
 	TArray<TPair<FCrystalId, int32>> Stacks;
 	for (const TPair<FCrystalId, int32> &Stack : Pouch)
 	{
-		if (Stack.Value > 0 && Stack.Key.Type != ECrystalType::None && !CrystalTypeHelpers::IsPotionType(Stack.Key.Type)) // a potion fits no socket
+		if (Stack.Value > 0 && Stack.Key.Type != ECrystalType::None && !CrystalTypeHelpers::IsPotionType(Stack.Key.Type))
 		{
 			Stacks.Add(Stack);
 		}
@@ -189,11 +185,11 @@ FLoadoutV2InventoryPage WoRLoadoutV2::BuildInventoryPage(const FCombatLoadout &W
 		FLoadoutV2InventoryRow &Row = Page.Rows.AddDefaulted_GetRef();
 		Row.Kind = ELoadoutV2InventoryRowKind::Crystal;
 		Row.Crystal.Kind = bStone ? EAttachedItemKind::AugmentStone : EAttachedItemKind::Crystal;
-		Row.Crystal.Crystal.Id = StatStone::Normalize(Stack.Key); // as a socket holds it
+		Row.Crystal.Crystal.Id = StatStone::Normalize(Stack.Key);
 		Row.Crystal.Crystal.CurrentDurability = bStone ? 0 : ItemIdentity::GetMaxDurability(Stack.Key);
 		Row.Count = Stack.Value;
 		Row.Name = GetStackedName(WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Row.Crystal.Crystal.Id).Type), Stack.Value);
-		Row.Icon = WoRIcons::AsLoose(MakeSocketIcon(Row.Crystal)); // B-584: the pouch is loose
+		Row.Icon = WoRIcons::AsLoose(MakeSocketIcon(Row.Crystal));
 		Row.bHasTier = GetAttachmentTier(Row.Crystal, Row.Tier);
 	}
 	return Page;

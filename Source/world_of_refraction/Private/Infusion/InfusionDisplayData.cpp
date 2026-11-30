@@ -1,4 +1,3 @@
-// InfusionDisplayData.cpp
 
 #include "Infusion/InfusionDisplayData.h"
 #include "Debug/Infusion/InfusionDisplayDataDebug.h"

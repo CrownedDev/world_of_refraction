@@ -1,6 +1,3 @@
-// CombatOrchestratorDebug.cpp
-// B-033 (move-only): ACombatOrchestrator's debug buttons and commands, moved out of
-// CombatOrchestrator.cpp unchanged. Declarations stay on the class (CallInEditor / BlueprintCallable).
 
 #include "Combat/CombatOrchestrator.h"
 #include "GameFramework/Pawn.h"
@@ -12,8 +9,8 @@
 #include "Combat/Defense/DefenseSystem.h"
 #include "Infusion/InfusionChargeManager.h"
 #include "Character/CharacterDataComponent.h"
-#include "Combat/CombatConstants.h"   // WORLDSTAT_KILL_DIVISOR (§7 C3 earn faucet)
-#include "EngineUtils.h"              // TActorIterator for the wor.* world-stat debug commands
+#include "Combat/CombatConstants.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
@@ -52,14 +49,12 @@
 
 namespace CombatDebugAssetFallback
 {
-	// OBSOLETE (B-118): the debug commands below used to load a hard-coded test asset when the
-	// actor had no skill (one path is not in git). Off by default; remove this cvar and the
-	// paths after Crown's PIE pass.
+	// OBSOLETE (B-118): the debug commands below used to load a hard-coded test asset when the actor had no skill (one path is not in git).
 	TAutoConsoleVariable<bool> CVarAllowTestAssetFallback(
 		TEXT("wor.Debug.AllowTestAssetFallback"), false,
 		TEXT("OBSOLETE (B-118): let combat debug commands load a hard-coded test skill when the actor has none."));
 
-	/** The test asset when the obsolete fallback is on; otherwise null (the command logs the error). */
+	// obsolete fallback is on; otherwise null (the command logs the error).
 	template <class TSkill>
 	TSkill *LoadTestSkill(const TCHAR *Path)
 	{
@@ -69,9 +64,6 @@ namespace CombatDebugAssetFallback
 
 void ACombatOrchestrator::DebugApplyPendingWorldStats()
 {
-	// DEBUG-ONLY placeholder — dump the whole pending pool into Mind on the player team (LocalParty), to
-	// prove the pool->grant pipe in PIE. The REAL draft is the deferred 5-pick-3 UI on
-	// OnWorldStatDraftReady. Falls back to the first player pawn if LocalParty has emptied (post-combat).
 	int32 Applied = 0;
 	auto ApplyTo = [this, &Applied](AActor *Actor)
 	{
@@ -98,7 +90,7 @@ void ACombatOrchestrator::DebugApplyPendingWorldStats()
 
 	UE_LOG(LogTemp, Display, TEXT("[CombatOrchestrator] DEBUG: applied pending pool %d to Mind on %d actor(s)"),
 		   PendingWorldStatPool, Applied);
-	PendingWorldStatPool = 0; // consumed
+	PendingWorldStatPool = 0;
 }
 
 void ACombatOrchestrator::DebugPrintWorldStats() const
@@ -114,7 +106,6 @@ void ACombatOrchestrator::DebugPrintWorldStats() const
 	}
 }
 
-// ---- DEBUG console commands (PIE) — resolve the first ACombatOrchestrator in the world ----
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -195,11 +186,7 @@ namespace
 				}
 			}));
 }
-#endif // !UE_BUILD_SHIPPING
-
-// ========================================
-// DEBUG TOOLS
-// ========================================
+#endif
 
 void ACombatOrchestrator::DebugPrintCombatState()
 {
@@ -212,7 +199,6 @@ void ACombatOrchestrator::DebugPrintCombatState()
 		   bAutoAdvanceTurns ? TEXT("ON") : TEXT("OFF"), AutoAdvanceDelay);
 	UE_LOG(LogTemp, Display, TEXT("Waiting for Async: %s"), bWaitingForAsyncAction ? TEXT("Yes") : TEXT("No"));
 	{
-		// B-453e: the idle clock and whose turn the AI took over.
 		const UWorld *World = GetWorld();
 		const float Left = World ? World->GetTimerManager().GetTimerRemaining(IdleTurnTimer) : -1.0f;
 		UE_LOG(LogTemp, Display, TEXT("Idle clock: %s (%.1fs left); AI finishing the turn of: %s"), *GetNameSafe(IdleClockActor.Get()), Left,
@@ -305,8 +291,6 @@ void ACombatOrchestrator::DebugApplyStatusBuildup()
 	if (!BuildupManager)
 		return;
 
-	// Session Y: manager resolves trigger from (Element, PhysicalType).
-	// Fire + None → DOT (same trigger this debug menu used pre-Y).
 	for (AActor *Actor : LocalPartyCombatants)
 		BuildupManager->AddStatusBuildup(nullptr, Actor, DebugStatusBuildupAmount, ESpellElement::Fire, EPhysicalDamageType::None);
 
@@ -325,12 +309,9 @@ void ACombatOrchestrator::DebugKillActor(AActor *Actor)
 	UCharacterDataComponent *Comp = Actor->FindComponentByClass<UCharacterDataComponent>();
 	if (Comp)
 	{
-		// ServerTakeDamage -> CheckDeath -> OnDied; TurnManager's per-combat bind
-		// hears the broadcast — no explicit OnActorDied call (was a double-notify).
 		Comp->ServerTakeDamage(9999);
 		UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] DEBUG: Killed %s"), *Actor->GetName());
 
-		// Update facing for remaining actors
 		UCombatGridSubsystem *Grid = WoRFight::Get<UCombatGridSubsystem>(this);
 		if (Grid)
 		{
@@ -350,7 +331,6 @@ void ACombatOrchestrator::DebugHealAllTeam(int32 TeamIndex)
 		{
 			if (!Comp->bIsAlive)
 			{
-				// ServerResurrect broadcasts OnResurrected; TurnManager's bind hears it.
 				Comp->ServerResurrect(100);
 			}
 			else
@@ -371,7 +351,6 @@ void ACombatOrchestrator::DebugExecuteTestAction()
 		return;
 	}
 
-	// Find a living enemy target
 	TArray<AActor *> Enemies = GetEnemyTeam(CurrentActor);
 	AActor *Target = nullptr;
 	for (AActor *Enemy : Enemies)
@@ -390,7 +369,6 @@ void ACombatOrchestrator::DebugExecuteTestAction()
 		return;
 	}
 
-	// Create a Defend action (simplest - no data asset needed)
 	FAction TestAction;
 	TestAction.ActionType = EActionType::Defend;
 
@@ -410,7 +388,6 @@ void ACombatOrchestrator::DebugTestAttackMovement()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -419,12 +396,10 @@ void ACombatOrchestrator::DebugTestAttackMovement()
 		return;
 	}
 
-	// Build attack action
 	FAction AttackAction;
-	AttackAction.ActionType = EActionType::Ability; // attack/ability merge: attacks dispatch as Ability (SkillData + IsAttack)
+	AttackAction.ActionType = EActionType::Ability;
 	AttackAction.Targets.Add(Target);
 
-	// Get weapon attack data via GetActiveWeapon (respects bShowPrimary)
 	if (ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>())
 	{
 		UWeaponData *ActiveWeapon = Loadout->GetActiveWeapon();
@@ -446,7 +421,6 @@ void ACombatOrchestrator::DebugTestAttackMovement()
 	UE_LOG(LogTemp, Log, TEXT("[DebugTestAttackMovement] %s attacking %s"),
 		   *Actor->GetName(), *Target->GetName());
 
-	// Execute through ActionExecutor with callback
 	if (ActionExecutorRef)
 	{
 		ActionExecutorRef->ExecuteActionAsync(Actor, AttackAction,
@@ -462,7 +436,6 @@ void ACombatOrchestrator::DebugTestAbilityMovement()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -471,12 +444,10 @@ void ACombatOrchestrator::DebugTestAbilityMovement()
 		return;
 	}
 
-	// Build ability action
 	FAction AbilityAction;
 	AbilityAction.ActionType = EActionType::Ability;
 	AbilityAction.Targets.Add(Target);
 
-	// Get ability from LoadoutComponent
 	if (ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>())
 	{
 		TArray<UAbilityData *> AvailableAbilities = Loadout->GetAvailableAbilities();
@@ -505,7 +476,6 @@ void ACombatOrchestrator::DebugTestAbilityMovement()
 	UE_LOG(LogTemp, Log, TEXT("[DebugTestAbilityMovement] %s using %s on %s"),
 		   *Actor->GetName(), *AbilityAction.SkillData->Name, *Target->GetName());
 
-	// Execute through ActionExecutor with callback
 	if (ActionExecutorRef)
 	{
 		bWaitingForAsyncAction = true;
@@ -523,7 +493,6 @@ void ACombatOrchestrator::DebugTestSpellMovement()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -532,12 +501,10 @@ void ACombatOrchestrator::DebugTestSpellMovement()
 		return;
 	}
 
-	// Build spell action
 	FAction SpellAction;
 	SpellAction.ActionType = EActionType::Spell;
 	SpellAction.Targets.Add(Target);
 
-	// Get spell from active slot (respects bShowPrimary)
 	if (ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>())
 	{
 		TArray<USpellData *> ActiveSpells = Loadout->GetActiveSlotSpells();
@@ -550,7 +517,6 @@ void ACombatOrchestrator::DebugTestSpellMovement()
 		}
 		else
 		{
-			// Fallback to all available spells
 			TArray<USpellData *> AllSpells = Loadout->GetAvailableSpells();
 			if (AllSpells.Num() > 0)
 			{
@@ -578,7 +544,6 @@ void ACombatOrchestrator::DebugTestSpellMovement()
 	UE_LOG(LogTemp, Log, TEXT("[DebugTestSpellMovement] %s casting %s on %s"),
 		   *Actor->GetName(), *SpellAction.SpellData->Name, *Target->GetName());
 
-	// Execute through ActionExecutor with callback
 	if (ActionExecutorRef)
 	{
 		bWaitingForAsyncAction = true;
@@ -596,7 +561,6 @@ void ACombatOrchestrator::DebugTestItemOnEnemy()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -605,7 +569,6 @@ void ACombatOrchestrator::DebugTestItemOnEnemy()
 		return;
 	}
 
-	// Get loadout and find damage item (Garnet)
 	ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>();
 	if (!Loadout)
 	{
@@ -627,14 +590,12 @@ void ACombatOrchestrator::DebugTestItemOnEnemy()
 		}
 	}
 
-	// Fallback: a literal Garnet F when the loadout has no damage item.
 	if (!bFoundDamage)
 	{
 		DamageId = FCrystalId{ECrystalType::Garnet, EItemTier::F_Tier};
 		UE_LOG(LogTemp, Warning, TEXT("[DebugTestItemOnEnemy] No damage item in loadout, using fallback Garnet F"));
 	}
 
-	// Build item action
 	FAction ItemAction;
 	ItemAction.ActionType = EActionType::Item;
 	ItemAction.ItemData = DamageId;
@@ -643,7 +604,6 @@ void ACombatOrchestrator::DebugTestItemOnEnemy()
 	UE_LOG(LogTemp, Log, TEXT("[DebugTestItemOnEnemy] %s using %s on enemy %s"),
 		   *Actor->GetName(), *ItemIdentity::GetDisplayName(DamageId), *Target->GetName());
 
-	// Execute
 	if (ActionExecutorRef)
 	{
 		bWaitingForAsyncAction = true;
@@ -661,7 +621,6 @@ void ACombatOrchestrator::DebugTestItemOnSelf()
 		return;
 	}
 
-	// Get loadout and find healing item (Sapphire)
 	ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>();
 	if (!Loadout)
 	{
@@ -675,8 +634,7 @@ void ACombatOrchestrator::DebugTestItemOnSelf()
 
 	for (const FItemLoadoutSlot &Slot : UsableItems)
 	{
-		// An item that gives HP (RestoreHealth). None exists until the Health Potion (B-579): the Healing Stone is
-		// a boost (D-252) and Sapphire is DefyDeath.
+		// D-252
 		if (!Slot.IsEmpty() && ItemIdentity::GetItemEffectType(Slot.CrystalId) == EItemEffectType::RestoreHealth)
 		{
 			HealId = Slot.CrystalId;
@@ -685,24 +643,21 @@ void ACombatOrchestrator::DebugTestItemOnSelf()
 		}
 	}
 
-	// Fallback: a literal Healing Stone F when the loadout has no HP item. It tests an item use on the target;
-	// since D-252 it gives a Healing Boost, not HP.
+	// D-252
 	if (!bFoundHeal)
 	{
 		HealId = FCrystalId{ECrystalType::HealingStone, EItemTier::F_Tier};
 		UE_LOG(LogTemp, Warning, TEXT("[DebugTestItemOnSelf] No HP item in loadout, using fallback Healing Stone F (a Healing Boost, D-252)"));
 	}
 
-	// Build item action - target is self
 	FAction ItemAction;
 	ItemAction.ActionType = EActionType::Item;
 	ItemAction.ItemData = HealId;
-	ItemAction.Targets.Add(Actor); // Self-target
+	ItemAction.Targets.Add(Actor);
 
 	UE_LOG(LogTemp, Log, TEXT("[DebugTestItemOnSelf] %s using %s on SELF"),
 		   *Actor->GetName(), *ItemIdentity::GetDisplayName(HealId));
 
-	// Execute
 	if (ActionExecutorRef)
 	{
 		bWaitingForAsyncAction = true;
@@ -720,7 +675,6 @@ void ACombatOrchestrator::DebugTestItemOnAlly()
 		return;
 	}
 
-	// Find ally target (same team, different actor)
 	AActor *Ally = nullptr;
 	bool bActorInLocalParty = LocalPartyCombatants.Contains(Actor);
 	TArray<AActor *> &TeamArray = bActorInLocalParty ? LocalPartyCombatants : OpposingPartyCombatants;
@@ -740,7 +694,6 @@ void ACombatOrchestrator::DebugTestItemOnAlly()
 		return;
 	}
 
-	// Get loadout and find healing item (Sapphire)
 	ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>();
 	if (!Loadout)
 	{
@@ -754,8 +707,7 @@ void ACombatOrchestrator::DebugTestItemOnAlly()
 
 	for (const FItemLoadoutSlot &Slot : UsableItems)
 	{
-		// An item that gives HP (RestoreHealth). None exists until the Health Potion (B-579): the Healing Stone is
-		// a boost (D-252) and Sapphire is DefyDeath.
+		// D-252
 		if (!Slot.IsEmpty() && ItemIdentity::GetItemEffectType(Slot.CrystalId) == EItemEffectType::RestoreHealth)
 		{
 			HealId = Slot.CrystalId;
@@ -764,15 +716,13 @@ void ACombatOrchestrator::DebugTestItemOnAlly()
 		}
 	}
 
-	// Fallback: a literal Healing Stone F when the loadout has no HP item. It tests an item use on the target;
-	// since D-252 it gives a Healing Boost, not HP.
+	// D-252
 	if (!bFoundHeal)
 	{
 		HealId = FCrystalId{ECrystalType::HealingStone, EItemTier::F_Tier};
 		UE_LOG(LogTemp, Warning, TEXT("[DebugTestItemOnAlly] No HP item in loadout, using fallback Healing Stone F (a Healing Boost, D-252)"));
 	}
 
-	// Build item action - target is ally
 	FAction ItemAction;
 	ItemAction.ActionType = EActionType::Item;
 	ItemAction.ItemData = HealId;
@@ -781,7 +731,6 @@ void ACombatOrchestrator::DebugTestItemOnAlly()
 	UE_LOG(LogTemp, Log, TEXT("[DebugTestItemOnAlly] %s using %s on ally %s"),
 		   *Actor->GetName(), *ItemIdentity::GetDisplayName(HealId), *Ally->GetName());
 
-	// Execute
 	if (ActionExecutorRef)
 	{
 		bWaitingForAsyncAction = true;
@@ -799,7 +748,6 @@ void ACombatOrchestrator::DebugExecuteAsyncAttack()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -808,7 +756,6 @@ void ACombatOrchestrator::DebugExecuteAsyncAttack()
 		return;
 	}
 
-	// Get weapon attack data via GetActiveWeapon (respects bShowPrimary)
 	USkillDataBase *AttackData = nullptr;
 	if (ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>())
 	{
@@ -825,9 +772,8 @@ void ACombatOrchestrator::DebugExecuteAsyncAttack()
 		return;
 	}
 
-	// Build action
 	FAction AttackAction;
-	AttackAction.ActionType = EActionType::Ability; // attack/ability merge: attacks dispatch as Ability (SkillData + IsAttack)
+	AttackAction.ActionType = EActionType::Ability;
 	AttackAction.SkillData = AttackData;
 	AttackAction.Targets.Add(Target);
 
@@ -851,7 +797,6 @@ void ACombatOrchestrator::DebugExecuteAsyncSpell()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -860,7 +805,6 @@ void ACombatOrchestrator::DebugExecuteAsyncSpell()
 		return;
 	}
 
-	// Try to get a spell from LoadoutComponent
 	USpellData *SpellData = nullptr;
 	if (ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>())
 	{
@@ -915,7 +859,6 @@ void ACombatOrchestrator::DebugTestPrimarySpell()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -963,7 +906,6 @@ void ACombatOrchestrator::DebugTestSecondarySpell()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -1011,7 +953,6 @@ void ACombatOrchestrator::DebugExecuteAsyncAbility()
 		return;
 	}
 
-	// Find target from opposing team (B-256: GetDebugOpponent)
 	AActor *Target = GetDebugOpponent(Actor);
 
 	if (!Target)
@@ -1020,7 +961,6 @@ void ACombatOrchestrator::DebugExecuteAsyncAbility()
 		return;
 	}
 
-	// Try to get an ability from LoadoutComponent
 	UAbilityData *AbilityData = nullptr;
 	if (ULoadoutComponent *Loadout = Actor->FindComponentByClass<ULoadoutComponent>())
 	{
@@ -1069,16 +1009,12 @@ void ACombatOrchestrator::DebugDrawCombatGrid(float Duration)
 		return;
 	}
 
-	// Use world origin or this actor's location as arena center
 	FVector ArenaCenter = GetActorLocation();
 
-	// Draw the grid layout
 	Grid->DebugDrawGrid(ArenaCenter, Duration);
 
-	// Draw actor positions
 	Grid->DebugDrawActorPositions(ArenaCenter, Duration);
 
-	// Also log to output
 	Grid->DebugLogAllPositions();
 	Grid->DebugLogModifiers();
 }
@@ -1092,7 +1028,6 @@ void ACombatOrchestrator::DebugStartCombatWithLevelActors()
 		return;
 	}
 
-	// Find actors by tag
 	TArray<AActor *> LocalParty;
 	TArray<AActor *> OpposingParty;
 
@@ -1118,7 +1053,6 @@ void ACombatOrchestrator::DebugStartCombatWithLevelActors()
 		}
 	}
 
-	// Validate
 	if (LocalParty.Num() == 0)
 	{
 		UE_LOG(LogTemp, Error, TEXT("[CombatOrchestrator] No actors with 'LocalParty' tag found. Add tag to player characters."));
@@ -1132,10 +1066,8 @@ void ACombatOrchestrator::DebugStartCombatWithLevelActors()
 
 	UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] Starting combat: %d vs %d"), LocalParty.Num(), OpposingParty.Num());
 
-	// Start combat (handles grid assignment and actor placement)
 	StartCombat(LocalParty, OpposingParty);
 
-	// Draw debug visualization
 	DebugDrawCombatGrid(10.0f);
 
 	UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] Combat started and actors positioned!"));
@@ -1150,19 +1082,12 @@ AActor *ACombatOrchestrator::GetDebugOpponent(AActor *Actor) const
 
 AActor *ACombatOrchestrator::GetDebugActor() const
 {
-	// Use override if set, otherwise fall back to current turn actor
 	if (DebugOverrideActor)
 	{
 		return DebugOverrideActor;
 	}
 	return CurrentActor;
 }
-
-// SPIKE RETIRED (Stage 12 SC8): the throwaway fused-montage warp test
-// (DebugWarpSpike + the Spike* arrays/handlers) is deleted — the production
-// runner (ActionExecutor: BeginSkillExecution / OnCombatNotifyReceived /
-// DispatchSpellCast) reproduces its validated behavior. Spike branch:
-// spike/fused-montage-warp.
 
 void ACombatOrchestrator::DebugManualAdvanceTurn()
 {
@@ -1236,10 +1161,9 @@ void ACombatOrchestrator::DebugAttackSelectedTarget()
 	AActor *Target = EnemyTeam[DebugSelectedTargetIndex];
 
 	FAction AttackAction;
-	AttackAction.ActionType = EActionType::Ability; // attack/ability merge: attacks dispatch as Ability (SkillData + IsAttack)
+	AttackAction.ActionType = EActionType::Ability;
 	AttackAction.Targets.Add(Target);
 
-	// Get weapon attack from loadout
 	ULoadoutComponent *Loadout = CurrentActor->FindComponentByClass<ULoadoutComponent>();
 	if (Loadout)
 	{
@@ -1254,10 +1178,6 @@ void ACombatOrchestrator::DebugAttackSelectedTarget()
 
 	SubmitActionAsync(AttackAction);
 }
-
-// ========================================
-// CRYSTAL WEAR DEBUG BUTTONS
-// ========================================
 
 void ACombatOrchestrator::DebugCrystalState()
 {

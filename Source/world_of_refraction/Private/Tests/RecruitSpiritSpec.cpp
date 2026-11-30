@@ -1,6 +1,4 @@
-// RecruitSpiritSpec.cpp
-// B-558 (D-238, one-player stage 4b): a recruit wears its own spirit from the player's unlocks. The Spirit screen's page
-// shows the worn spirit and body it is given (the recruit's, on its party member); the member saves them.
+// D-238
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,9 +17,9 @@
 
 namespace
 {
-	constexpr int32 RECRUIT_SPIRIT_MALE_ROW = 0; // Male Nobody
-	constexpr int32 RECRUIT_SPIRIT_FEMALE_ROW = 1; // Female Nobody
-	constexpr int32 RECRUIT_SPIRIT_FORM_ROW = 2; // the one registered form
+	constexpr int32 RECRUIT_SPIRIT_MALE_ROW = 0;
+	constexpr int32 RECRUIT_SPIRIT_FEMALE_ROW = 1;
+	constexpr int32 RECRUIT_SPIRIT_FORM_ROW = 2;
 }
 
 BEGIN_DEFINE_SPEC(FRecruitSpiritSpec, "WoR.Party.RecruitSpirit", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)

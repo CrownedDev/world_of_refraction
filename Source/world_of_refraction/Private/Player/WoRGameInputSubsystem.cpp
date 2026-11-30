@@ -1,4 +1,3 @@
-// WoRGameInputSubsystem.cpp
 
 #include "Player/WoRGameInputSubsystem.h"
 
@@ -13,7 +12,6 @@
 void UWoRGameInputSubsystem::Initialize(FSubsystemCollectionBase &Collection)
 {
 	Super::Initialize(Collection);
-	// OpenLevel announces itself with PreLoadMap, seamless ServerTravel with OnSeamlessTravelStart.
 	FCoreUObjectDelegates::PreLoadMapWithContext.AddUObject(this, &UWoRGameInputSubsystem::HandlePreLoadMap);
 	FWorldDelegates::OnSeamlessTravelStart.AddUObject(this, &UWoRGameInputSubsystem::HandleSeamlessTravelStart);
 }
@@ -27,7 +25,6 @@ void UWoRGameInputSubsystem::Deinitialize()
 
 void UWoRGameInputSubsystem::ApplyGameOnly(UGameViewportClient &Viewport)
 {
-	// The viewport half of FInputModeGameOnly::ApplyInputMode.
 	Viewport.SetMouseLockMode(EMouseLockMode::LockOnCapture);
 	Viewport.SetIgnoreInput(false);
 	Viewport.SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently);
@@ -42,9 +39,8 @@ bool UWoRGameInputSubsystem::RestoreGameInput(const FWorldContext &WorldContext)
 	}
 	if (!Viewport->IgnoreInput())
 	{
-		return false; // no menu-only mode was left on: the level change is not ours to touch
+		return false;
 	}
-	// Focus and the mouse go back to the game through each player's own controller, as when a menu closes.
 	for (const ULocalPlayer *LocalPlayer : GetGameInstance()->GetLocalPlayers())
 	{
 		APlayerController *Controller = LocalPlayer ? LocalPlayer->GetPlayerController(WorldContext.World()) : nullptr;
@@ -53,7 +49,7 @@ bool UWoRGameInputSubsystem::RestoreGameInput(const FWorldContext &WorldContext)
 			Controller->SetInputMode(FInputModeGameOnly());
 		}
 	}
-	ApplyGameOnly(*Viewport); // also with no player or viewport widget to apply a mode through
+	ApplyGameOnly(*Viewport);
 	UE_LOG(LogWoR, Log, TEXT("[GameInput] A menu-only input mode was still on at a level change: game input given back"));
 	return true;
 }

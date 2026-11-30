@@ -1,4 +1,3 @@
-// WoRTestScreen.cpp
 
 #include "UI/WoRTestScreen.h"
 
@@ -22,7 +21,7 @@ namespace WoRTestScreenStyle
 
 UWoRTestScreen::UWoRTestScreen(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
-	bIsBackHandler = true; // Back deactivates it, and its stack removes it
+	bIsBackHandler = true;
 }
 
 TSharedRef<SWidget> UWoRTestScreen::RebuildWidget()

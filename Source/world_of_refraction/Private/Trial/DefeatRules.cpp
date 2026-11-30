@@ -1,4 +1,3 @@
-// DefeatRules.cpp
 
 #include "Trial/DefeatRules.h"
 
@@ -22,7 +21,6 @@ namespace
 		return GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	}
 
-	/** The local player's wallet: the run balance lives there (as USaveSubsystem carries it). */
 	UCurrencyComponent *DefeatLocalWallet(const UWorld *World)
 	{
 		const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
@@ -36,7 +34,7 @@ namespace WoRDefeat
 	FWipeResult ApplyWipe(UWorld *World, EEncounterRank Rank, const TArray<FName> &MemberKeys, const FText &LastBlowBy)
 	{
 		FWipeResult Result;
-		Result.LastBlowBy = LastBlowBy; // B-450 (D-187): the wipe card names the foe, not its rank
+		Result.LastBlowBy = LastBlowBy;  // D-187
 		UTrialRunSubsystem *Run = DefeatRun(World);
 		if (!Run || !Run->IsRunActive())
 		{
@@ -46,16 +44,15 @@ namespace WoRDefeat
 		Result.bRunEnds = Run->RecordWipe(Rank);
 		Result.Wipes = Run->GetRunWipes();
 		Result.MainBossLosses = Run->GetRunMainBossLosses();
-		// B-555 (D-237): each member loses run points at the wipe, so the rest of the run is played with fewer. Seeded by
-		// the run and the wipe, so every machine rolls the same pillars.
+		// D-237
 		FRandomStream Stream(HashCombine(GetTypeHash(Run->GetRunSeed()), GetTypeHash(Result.Wipes)));
 		for (const FName &Key : MemberKeys)
 		{
 			Result.PointsTaken += Run->TakeWipePoints(Key, DefeatRules::WIPE_POINTS_LOST, Stream);
 		}
-		// D-160: the run's Prisms drop here instead of pillar points (every rank alike, the main boss too).
+		// D-160
 		Result.PrismsDropped = DropPrisms(*Run, DefeatLocalWallet(World), Result.PrismsLostForGood);
-		// B-235 (D-160 co-op): every other player drops their own Prisms at the same spot.
+		// D-160
 		const AGameStateBase *GameState = World->GetGameState();
 		for (APlayerState *Player : GameState ? GameState->PlayerArray : TArray<TObjectPtr<APlayerState>>())
 		{
@@ -72,7 +69,7 @@ namespace WoRDefeat
 		}
 		if (!Result.bRunEnds)
 		{
-			// D-043: the rest spot revives the fallen; the whole party fell, so all of it comes back at full.
+			// D-043
 			UGameInstance *GI = World->GetGameInstance();
 			UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 			Result.Revived = PartySession ? PartySession->ReviveFallenMembers() : 0;
@@ -86,7 +83,6 @@ namespace WoRDefeat
 	int32 DropPrisms(UTrialRunSubsystem &Run, UCurrencyComponent *Wallet, int32 &OutLostForGood)
 	{
 		const int32 Balance = Wallet ? Wallet->GetBalance(ECurrencyType::Gold) : 0;
-		// Only what really left the wallet drops (Spend refuses without authority): nothing is doubled.
 		const int32 Dropped = Balance > 0 && Wallet->Spend(ECurrencyType::Gold, Balance) ? Balance : 0;
 		OutLostForGood = Run.DropPrisms(Dropped);
 		return Dropped;
@@ -96,7 +92,7 @@ namespace WoRDefeat
 	{
 		if (!Wallet)
 		{
-			return 0; // the drop waits: nowhere to put it
+			return 0;
 		}
 		const int32 Recovered = Run.TakeDropIfPendingFight();
 		if (Recovered > 0)
@@ -116,7 +112,7 @@ namespace WoRDefeat
 	{
 		if (!Wallet || Run.GetDroppedPrisms() <= 0)
 		{
-			return 0; // nowhere to put it, or nothing there: the drop stays as it is
+			return 0;
 		}
 		const int32 Taken = Run.TakeDrop();
 		Wallet->Add(ECurrencyType::Gold, Taken);
@@ -162,13 +158,13 @@ namespace WoRDefeat
 		}
 		if (Remaining.Num() == 0)
 		{
-			return 0; // nobody left to share it: the drop stays for the run
+			return 0;
 		}
 		const int32 Amount = Run->TakeDropForPlayer(LeaverKey);
 		UCurrencyComponent *HostWallet = DefeatLocalWallet(World);
 		if (!Remaining.Contains(HostWallet))
 		{
-			HostWallet = Remaining[0]; // no local host wallet (a dedicated server): the first player takes the remainder
+			HostWallet = Remaining[0];
 		}
 		int32 HandedOut = 0;
 		for (UCurrencyComponent *Wallet : Remaining)
@@ -191,7 +187,7 @@ namespace WoRDefeat
 		{
 			return 0;
 		}
-		int32 Total = Run->GetDroppedPrisms(); // the local (host / solo) player's
+		int32 Total = Run->GetDroppedPrisms();
 		const AGameStateBase *GameState = World->GetGameState();
 		if (!GameState)
 		{
@@ -199,8 +195,6 @@ namespace WoRDefeat
 		}
 		for (const APlayerState *Player : GameState->PlayerArray)
 		{
-			// A PlayerState with no controller (mid-travel) counts as absent; the pickup is only removed on a pickup,
-			// when every player is in the level.
 			const APlayerController *PC = Player ? Cast<APlayerController>(Player->GetOwner()) : nullptr;
 			if (PC && !PC->IsLocalController())
 			{
@@ -216,7 +210,7 @@ namespace WoRDefeat
 		const APlayerController *PC = Cast<APlayerController>(Controller);
 		if (!PC || PC->IsLocalController())
 		{
-			return PickUpDrop(World); // the local (host / solo) player: the saved drop, as before
+			return PickUpDrop(World);
 		}
 		UTrialRunSubsystem *Run = DefeatRun(World);
 		const AWoRPlayerState *Player = PC->GetPlayerState<AWoRPlayerState>();

@@ -1,7 +1,4 @@
-// ChestSpec.cpp
-// B-324 (D-117, Q-321): the shared home chest holds gear. A puts a spare sword in the chest (it leaves A's
-// armoury, the chest owns it, every member's draw leaves it alone); B takes it and owns it; worn gear can't be put
-// away; the chest survives a save. B-347b (Q-347): the chest stays at home while a run is open.
+// D-117, Q-321, Q-347
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -49,8 +46,6 @@ BEGIN_DEFINE_SPEC(FChestSpec, "WoR.Pool.Chest", EAutomationTestFlags_Application
 		return Loadout;
 	}
 
-	/** Spawns party member Index as each level does: the sword (its primary), the dagger when bBringsDagger
-	 *  (worn as secondary when bWearsDagger), then the draw. */
 	UInventoryComponent *SpawnMember(int32 Index, bool bBringsDagger, bool bWearsDagger)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -148,7 +143,6 @@ void FChestSpec::Define()
 		UInventoryComponent *A = SpawnMember(0, false, false);
 		UInventoryComponent *Recruit = SpawnMember(1, false, false);
 		if (!A || !Recruit) return;
-		// A finds its spare after the recruit's draw, so the recruit hears it but doesn't wear it.
 		A->AddWeapon(Dagger);
 		const FGuid DaggerID = OwnedID(A, Dagger);
 		TestEqual(TEXT("The recruit sees A's spare"), OwnedID(Recruit, Dagger), DaggerID);
@@ -213,7 +207,6 @@ void FChestSpec::Define()
 		const FGuid DaggerID = OwnedID(A, Dagger);
 		TestTrue(TEXT("Put"), WoRGive::TryPutInChest(TestWorld->GetWorld(), KeyOf(0), DaggerID).IsEmpty());
 
-		// A later level: a member's draw hands out unowned gear to the leader, but the chest's is owned by the chest.
 		UInventoryComponent *B = SpawnMember(1, false, false);
 		if (!B) return;
 		TestTrue(TEXT("Still in the chest after B's draw"), Pool->IsInChest(DaggerID));
@@ -230,4 +223,4 @@ void FChestSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

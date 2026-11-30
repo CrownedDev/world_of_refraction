@@ -1,4 +1,3 @@
-// CharacterFormData.cpp
 
 #include "Character/Forms/CharacterFormData.h"
 

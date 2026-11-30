@@ -1,8 +1,4 @@
-// SpellSchoolSpec.cpp
-// B-374 (D-163; was B-356 / B-356c, D-146): six spell schools, each a spell's identity. None is retired (Destruction
-// reads as itself again); every school has a name; the command menu lists only the schools a character has spells
-// in; a validator proposes each spell's school from its main effect and flags a mismatch (Q-374). The AI's spell
-// picks still read a spell's effects, never its school.
+// D-163, D-146, Q-374
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -48,7 +44,6 @@ namespace
 	constexpr float SCHOOL_TEST_MAGNITUDE = 10.0f;
 	constexpr int32 SCHOOL_COUNT = 6;
 
-	/** A 0-damage spell of School at Target carrying one payload of Type. */
 	USpellData *SchoolTestEffectSpell(ESpellSchool School, ETargetType Target, ESkillEffectType Type)
 	{
 		USpellData *Spell = SchoolTestSpell(School, Target, 0, false);
@@ -80,7 +75,7 @@ void FSpellSchoolSpec::Define()
 	{
 		const UEnum *SchoolEnum = StaticEnum<ESpellSchool>();
 		if (!TestNotNull(TEXT("ESpellSchool"), SchoolEnum)) return;
-		TestEqual(TEXT("six schools"), SchoolEnum->NumEnums() - 1, SCHOOL_COUNT); // minus the generated _MAX
+		TestEqual(TEXT("six schools"), SchoolEnum->NumEnums() - 1, SCHOOL_COUNT);
 		for (int32 Index = 0; Index < SchoolEnum->NumEnums() - 1; ++Index)
 		{
 			const ESpellSchool School = static_cast<ESpellSchool>(SchoolEnum->GetValueByIndex(Index));
@@ -153,7 +148,6 @@ void FSpellSchoolSpec::Define()
 		TestTrue(TEXT("a drain: Destruction"), Proposes(SchoolTestSpell(ESpellSchool::Restoration, ETargetType::Enemy, SCHOOL_TEST_DAMAGE, true), ESpellSchool::Destruction));
 		TestTrue(TEXT("a heal: Restoration"), Proposes(SchoolTestSpell(ESpellSchool::Enhancement, ETargetType::Ally, 0, true), ESpellSchool::Restoration));
 		TestTrue(TEXT("a cleanse: Restoration"), Proposes(SchoolTestEffectSpell(ESpellSchool::Enhancement, ETargetType::Ally, ESkillEffectType::CleanseAllies), ESpellSchool::Restoration));
-		// Crown 2026-11-08: stun / silence / skip are Impairment; Manipulation changes what the enemy does.
 		TestTrue(TEXT("a stun: Impairment"), Proposes(SchoolTestEffectSpell(ESpellSchool::Manipulation, ETargetType::Enemy, ESkillEffectType::Stun), ESpellSchool::Impairment));
 		TestTrue(TEXT("apply stun: Impairment"), Proposes(SchoolTestEffectSpell(ESpellSchool::Manipulation, ETargetType::Enemy, ESkillEffectType::ApplyStunToTarget), ESpellSchool::Impairment));
 		TestTrue(TEXT("a skip turn: Impairment"), Proposes(SchoolTestEffectSpell(ESpellSchool::Manipulation, ETargetType::Enemy, ESkillEffectType::SkipTurn), ESpellSchool::Impairment));
@@ -199,7 +193,6 @@ void FSpellSchoolSpec::Define()
 
 	It("reports the authored spells whose school disagrees with their effects (B-356b, informational)", [this]()
 	{
-		// Informational, never fails: the content findings are recorded in docs/PIE/B-356.md (editor step 2).
 		AddInfo(FString::Printf(TEXT("school vs effects (B-356b audit):\n%s"), *USpellDataDebug::GetSchoolEffectMismatchString()));
 	});
 
@@ -211,7 +204,7 @@ void FSpellSchoolSpec::Define()
 		{
 			Saved.InnateSpells.Add(FSpellRef(SchoolTestSpell(ESpellSchool::Conjuration, ETargetType::Enemy, SCHOOL_TEST_DAMAGE, false)));
 		}
-		const FString TooMany = FString::Printf(TEXT("Too many %s innate spells"), *UEnum::GetValueAsString(ESpellSchool::Conjuration)); // B-356b: the enum's own string
+		const FString TooMany = FString::Printf(TEXT("Too many %s innate spells"), *UEnum::GetValueAsString(ESpellSchool::Conjuration));
 		auto Flagged = [&]() {
 			return Saved.GetValidationErrors().ContainsByPredicate([&](const FString &R) { return R.Contains(TooMany); });
 		};
@@ -223,4 +216,4 @@ void FSpellSchoolSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

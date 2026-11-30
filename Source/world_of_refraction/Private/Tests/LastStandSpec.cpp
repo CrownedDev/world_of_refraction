@@ -1,8 +1,4 @@
-// LastStandSpec.cpp
-// B-282: Last Stand and the Sapphire revive (ET-37, PA-23, PA-24). A lethal blow on a Last Stand
-// holder leaves it at the effect's HP percent (Sapphire 50%; a 0 value falls back to 30%) and uses
-// one charge; with two Last Stands the highest fires. Sapphire's window F..S is 2,2,3,3,4,4,5 turns
-// with one charge, and Sapphire on a dead ally revives it at 30%.
+// ET-37, PA-23, PA-24
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,23 +14,21 @@
 
 namespace
 {
-	/** Round numbers so every percent of it is a whole HP value. */
 	constexpr int32 LAST_STAND_TEST_MAX_HP = 1000;
 
-	/** Rules page values (ET-37, PA-23, PA-24), as literals so a changed constant fails here. */
+	// ET-37, PA-23, PA-24
 	constexpr float LAST_STAND_TEST_RULE_HP_PERCENT = 50.0f;
 	constexpr float LAST_STAND_TEST_RULE_FALLBACK_FRACTION = 0.3f;
 	constexpr int32 LAST_STAND_TEST_RULE_HP_AT_50 = 500;
 	constexpr int32 LAST_STAND_TEST_RULE_HP_AT_30 = 300;
 	constexpr int32 LAST_STAND_TEST_RULE_SAPPHIRE_CHARGES = 1;
 
-	/** Sapphire's window by tier, F..S (ET-37). */
+	// ET-37
 	const EItemTier LAST_STAND_TEST_TIERS[] = {EItemTier::F_Tier, EItemTier::E_Tier, EItemTier::D_Tier,
 											   EItemTier::C_Tier, EItemTier::B_Tier, EItemTier::A_Tier,
 											   EItemTier::S_Tier};
 	const int32 LAST_STAND_TEST_RULE_WINDOWS[] = {2, 2, 3, 3, 4, 4, 5};
 
-	/** A hand-built ward: distinct ids so two of them are held side by side. */
 	constexpr int32 LAST_STAND_TEST_WARD_ID = 1;
 	constexpr int32 LAST_STAND_TEST_SECOND_WARD_ID = 2;
 	constexpr int32 LAST_STAND_TEST_WARD_TURNS = 3;
@@ -204,4 +198,4 @@ void FLastStandSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

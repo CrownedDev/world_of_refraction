@@ -1,5 +1,3 @@
-// DataAssetValidationSpec.cpp
-// B-120: editor validation and debug dumps for the data assets that had none.
 
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 
@@ -15,7 +13,6 @@
 namespace
 {
 	const TCHAR *TEST_LEVEL_PATH = TEXT("/Game/Maps/TestTrialLevel.TestTrialLevel");
-	// Mirrors the Expected[] list in UCosmeticsData::IsDataValid; update both together.
 	constexpr int32 COSMETICS_EXPECTED_FIELDS = 6;
 }
 
@@ -91,4 +88,4 @@ void FDataAssetValidationSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
+#endif

@@ -1,5 +1,3 @@
-// StanceDataDebug.h
-// Debug utilities for StanceData
 
 #pragma once
 

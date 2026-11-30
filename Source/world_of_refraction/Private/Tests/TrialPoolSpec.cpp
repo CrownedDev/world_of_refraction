@@ -1,6 +1,4 @@
-// TrialPoolSpec.cpp
-// B-566 (D-225, TrialPoolDesign stage 2): the pool's rules, headless. Unproven here: the authored tags on the real
-// items and trials (PIE sheet B-566, wor.Trial.Pool).
+// D-225
 
 #if WITH_DEV_AUTOMATION_TESTS
 

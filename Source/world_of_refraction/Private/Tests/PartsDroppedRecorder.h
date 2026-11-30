@@ -1,5 +1,3 @@
-// PartsDroppedRecorder.h
-// Test-only listener for ULoadoutComponent::OnPartsDropped (B-159).
 
 #pragma once
 

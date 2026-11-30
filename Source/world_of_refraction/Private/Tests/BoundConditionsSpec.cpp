@@ -1,9 +1,4 @@
-// BoundConditionsSpec.cpp
-// B-337c (D-130): a bound item's memory conditions check through the one evaluator. Old items read across
-// (MemoryUnlock::GetBoundConditions) and give the same answer as the old check (AreConditionsMet) over a grid of
-// owners, owner-wearing, facing, upgrade levels, level-ups and fight starts; authored Conditions replace the old
-// fields. The skill trigger On Flawless Parry (B-365's first reader) fires an armed effect on the Flawless Parry
-// event only, never on a lone perfect defense.
+// D-130
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,7 +27,6 @@ namespace
 
 	EItemTier BoundTierAt(int32 Steps) { return static_cast<EItemTier>(static_cast<int32>(EItemTier::F_Tier) + Steps); }
 
-	/** Gear that heals its wearer on Trigger. */
 	FGatheredEffect BoundHealOn(ESkillTrigger Trigger, int32 BundleIndex)
 	{
 		FSkillEffect Effect;
@@ -44,7 +38,7 @@ namespace
 		FSkillEffectPayload Heal;
 		Heal.EffectType = ESkillEffectType::HealthRestore;
 		Heal.Magnitude = BOUND_PARRY_HEAL;
-		Heal.Duration = BOUND_PARRY_TURNS; // turn-counted, so it is stored and can be counted
+		Heal.Duration = BOUND_PARRY_TURNS;
 		Heal.Target = ETargetType::Self;
 		Heal.TargetCount = ETargetCount::Single;
 		Effect.Payloads.Add(Heal);
@@ -62,7 +56,6 @@ BEGIN_DEFINE_SPEC(FBoundConditionsSpec, "WoR.Conditions.Bound", EAutomationTestF
 	AActor *OtherEnemyActor = nullptr;
 	UWeaponData *Item = nullptr;
 
-	/** The new answer at a level-up of Item to Steps. */
 	bool NewAtLevelUp(const FBoundMemory &Bound, int32 Steps) const
 	{
 		FMemoryEvent LevelUp;
@@ -72,7 +65,6 @@ BEGIN_DEFINE_SPEC(FBoundConditionsSpec, "WoR.Conditions.Bound", EAutomationTestF
 		return MemoryUnlock::IsBoundMet(Bound, *Item, WoRConditions::MakeContext(LevelUp, nullptr));
 	}
 
-	/** The new answer at a fight start: Wearer wears Item at Steps, facing Foe. */
 	bool NewAtFightStart(const FBoundMemory &Bound, const UCharacterData *Wearer, int32 Steps, const UCharacterData *Foe) const
 	{
 		FMemoryEvent FightStart;
@@ -161,7 +153,7 @@ void FBoundConditionsSpec::Define()
 	{
 		FBoundMemory Bound;
 		Bound.Memory = NewObject<UMemoryData>(GetTransientPackage());
-		Bound.UpgradeLevel = BOUND_MAX_STEPS + 1; // the old field alone would never hold
+		Bound.UpgradeLevel = BOUND_MAX_STEPS + 1;
 		FWoRCondition &Facing = Bound.Conditions.Conditions.AddDefaulted_GetRef();
 		Facing.Trigger = EWoRConditionTrigger::FightStart;
 		Facing.Subject = EWoRConditionSubject::FacingEnemy;
@@ -206,4 +198,4 @@ void FBoundConditionsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

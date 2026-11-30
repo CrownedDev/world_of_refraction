@@ -1,6 +1,3 @@
-// CastWearSpec.cpp
-// B-242 (DRY audit A5): the one crystal wear formula. With character data it is the substat formula over the
-// caster's composed stats; without, the base formula. Pins the numbers the three wear paths share.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

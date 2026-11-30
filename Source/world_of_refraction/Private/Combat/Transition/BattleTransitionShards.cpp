@@ -1,4 +1,3 @@
-// BattleTransitionShards.cpp
 
 #include "Combat/Transition/BattleTransitionShards.h"
 
@@ -22,20 +21,14 @@
 
 namespace
 {
-	/** Above the level's own post-process volumes, so the transition's lens wins while it plays. */
 	constexpr float LENS_PRIORITY = 1000.0f;
 
-	/** The camera's field of view is read inside this range (degrees), so the wall's size stays finite. */
 	constexpr float MIN_FIELD_OF_VIEW = 5.0f;
 	constexpr float MAX_FIELD_OF_VIEW = 170.0f;
 
-	/** Stand-in until the shard material is authored: shows the motion, not the frame. */
 	const TCHAR *FALLBACK_MATERIAL_PATH = TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial");
 	const FName FALLBACK_COLOR_PARAMETER = TEXT("Color");
 
-	/** B-503f: tan of the view's half angles (horizontal, vertical), from the local player's real projection, so the
-	 *  aspect-ratio axis rule (a camera may keep its vertical FOV) and the viewport's shape are both counted. With no
-	 *  projection (a headless world), the FOV is read as horizontal. */
 	FVector2D GetViewTangents(const UWorld *World, const FMinimalViewInfo &View, float Aspect)
 	{
 		const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
@@ -56,7 +49,7 @@ namespace
 ABattleTransitionShards::ABattleTransitionShards()
 {
 	PrimaryActorTick.bCanEverTick = true;
-	PrimaryActorTick.TickGroup = TG_PostUpdateWork; // after the camera has moved this frame, so the wall never lags it
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
 	PrimaryActorTick.bTickEvenWhenPaused = true;
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -87,11 +80,10 @@ void ABattleTransitionShards::CaptureFrame(UTextureRenderTarget2D *Target, const
 		return;
 	}
 	USceneCaptureComponent2D *Capture = NewObject<USceneCaptureComponent2D>(this);
-	Capture->bCaptureEveryFrame = false; // one picture, taken below
+	Capture->bCaptureEveryFrame = false;
 	Capture->bCaptureOnMovement = false;
 	Capture->CaptureSource = InData.FrameCaptureSource;
 	Capture->TextureTarget = Target;
-	// The capture's FOV is always horizontal: take the screen's real one, so the picture lines up with the world.
 	const float TargetAspect = static_cast<float>(Target->SizeX) / static_cast<float>(FMath::Max(Target->SizeY, 1));
 	Capture->FOVAngle = FMath::RadiansToDegrees(2.0 * FMath::Atan(GetViewTangents(GetWorld(), View, TargetAspect).X));
 	Capture->SetupAttachment(RootComponent);
@@ -116,7 +108,6 @@ void ABattleTransitionShards::Build(const UBattleTransitionData &InData, int32 S
 		{
 			Material->SetTextureParameterValue(BattleTransitionAsset::FRAME_PARAMETER, Frame);
 		}
-		// A material without the prism parameters ignores them and shows the plain frame.
 		Material->SetScalarParameterValue(BattleTransitionAsset::SHARD_COLOR_PARAMETER, InData.ShardColorStrength);
 		Material->SetScalarParameterValue(BattleTransitionAsset::WHITE_REACH_PARAMETER, InData.WhiteReach);
 	}
@@ -130,7 +121,6 @@ void ABattleTransitionShards::Build(const UBattleTransitionData &InData, int32 S
 	for (const BattleTransition::FShard &Shard : Shards)
 	{
 		const BattleTransition::FShardMesh Mesh = BattleTransition::BuildShardMesh(Shard, Aspect, InData);
-		// One component per shard: each moves by its own transform, which is what gives it motion blur.
 		UProceduralMeshComponent *Component = NewObject<UProceduralMeshComponent>(this);
 		Component->SetupAttachment(RootComponent);
 		Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -150,7 +140,7 @@ void ABattleTransitionShards::Build(const UBattleTransitionData &InData, int32 S
 	Settings.bOverride_MotionBlurMax = true;
 	Settings.MotionBlurMax = InData.MotionBlurMaxPercent;
 	Settings.bOverride_DepthOfFieldFocalDistance = true;
-	Settings.DepthOfFieldFocalDistance = InData.WallDistance; // sharp shards, soft world behind and soft near shards
+	Settings.DepthOfFieldFocalDistance = InData.WallDistance;
 	Settings.bOverride_DepthOfFieldFstop = true;
 	Settings.DepthOfFieldFstop = InData.FocusFstop;
 }
@@ -162,15 +152,12 @@ void ABattleTransitionShards::ApplyClock(float Elapsed, float ReleaseElapsed)
 	{
 		return;
 	}
-	// The actor sits on the camera, one unit = one screen width at the wall. The wall then fills the view on both
-	// axes (B-503f: from the real projection), and every motion value reads in screen widths.
 	const float WallX = static_cast<float>(BattleTransition::GetWallX(GetViewTangents(GetWorld(), View, Aspect), Aspect));
 	SetActorTransform(FTransform(View.Rotation, View.Location, FVector(Data->WallDistance / WallX)));
 
 	const float Look = BattleTransition::GetLookAlpha(*Data, Elapsed, ReleaseElapsed);
 	Lens->BlendWeight = Look;
 	// shortcut: the push in moves the wall toward the camera (the frame grows); the real camera stays put.
-	// Move the camera itself if the world behind should push in too.
 	const float PushedWallX = WallX * (1.0f - Data->PushIn * Look);
 	for (int32 Index = 0; Index < ShardMeshes.Num(); ++Index)
 	{
@@ -195,6 +182,6 @@ void ABattleTransitionShards::Tick(float DeltaSeconds)
 	UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this);
 	if (!Transition || !Transition->TickShards(*this, DeltaSeconds))
 	{
-		Destroy(); // the transition ended, or these shards are no longer its own
+		Destroy();
 	}
 }

@@ -1,4 +1,3 @@
-// CreditsScreenWidget.cpp
 
 #include "UI/Menus/CreditsScreenWidget.h"
 
@@ -16,16 +15,13 @@
 
 namespace CreditsScreenStyle
 {
-	// This screen's own layout (screen_mockups/front/credits, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
-	/** The column sits in the screen's left half, its text centred. */
 	constexpr float ColumnWidth = 816.0f;
 	constexpr int32 GameTitleFontSize = 44;
 	constexpr int32 CreditFontSize = 27;
 	constexpr float TitleGap = 72.0f;
 	constexpr float HeadingGap = 39.0f;
 	constexpr float NameGap = 9.0f;
-	/** Under the last line: a screen's height, so everything scrolls away before the screen closes. */
 	constexpr float TailHeight = 1080.0f;
 	constexpr float MaxScrollStepSeconds = 0.1f;
 }
@@ -33,7 +29,7 @@ namespace CreditsScreenStyle
 UCreditsScreenWidget::UCreditsScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself
+	SetIsFocusable(true);
 }
 
 UCreditsScreenWidget *UCreditsScreenWidget::Open(APlayerController *PC)
@@ -70,7 +66,7 @@ void UCreditsScreenWidget::BuildTree()
 
 	Scroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 	Scroll->SetScrollBarVisibility(ESlateVisibility::Collapsed);
-	Scroll->SetVisibility(ESlateVisibility::HitTestInvisible); // it scrolls on its own; the mouse wheel doesn't move it
+	Scroll->SetVisibility(ESlateVisibility::HitTestInvisible);
 	UVerticalBox *Column = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	auto AddCentred = [Column](UTextBlock *Text, float TopGap)
 	{
@@ -100,9 +96,9 @@ void UCreditsScreenWidget::BuildTree()
 	Scroll->AddChild(Column);
 	UVerticalBoxSlot *ScrollSlot = AddToColumn(Main, MakeSized(WidgetTree, ColumnWidth, 0.0f, Scroll));
 	ScrollSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-	ScrollSlot->SetHorizontalAlignment(HAlign_Left); // not stretched: the column keeps its width, in the left half
+	ScrollSlot->SetHorizontalAlignment(HAlign_Left);
 
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Confirm}  Hold: faster        {Back}  Back"));
 	AddToColumn(Main, Hints)->SetHorizontalAlignment(HAlign_Right);
 }
@@ -110,7 +106,6 @@ void UCreditsScreenWidget::BuildTree()
 void UCreditsScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	// The stack may hand back a pooled instance: every open starts at the top.
 	ScrollOffset = 0.0f;
 	bFaster = false;
 	if (Scroll)
@@ -118,7 +113,6 @@ void UCreditsScreenWidget::NativeOnActivated()
 		Scroll->SetScrollOffset(0.0f);
 	}
 	StopScroll();
-	// A ticker, not the world's timers: the credits move even while the game under them is paused.
 	ScrollTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float DeltaSeconds)
 	{
 		UpdateScroll(DeltaSeconds);
@@ -151,12 +145,12 @@ void UCreditsScreenWidget::UpdateScroll(float DeltaSeconds)
 {
 	if (!Scroll)
 	{
-		return; // headless: no tree
+		return;
 	}
 	const float End = Scroll->GetScrollOffsetOfEnd();
 	if (End <= 0.0f)
 	{
-		return; // not laid out yet
+		return;
 	}
 	ScrollOffset += WoRCredits::GetScrollStep(FMath::Min(DeltaSeconds, CreditsScreenStyle::MaxScrollStepSeconds), bFaster);
 	Scroll->SetScrollOffset(FMath::Min(ScrollOffset, End));
@@ -174,7 +168,6 @@ FReply UCreditsScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const 
 	const FKey Key = InKeyEvent.GetKey();
 	if (IsConfirmKey(Key))
 	{
-		// A fresh press only: the Enter that opened the credits, still held, doesn't start them fast.
 		if (!InKeyEvent.IsRepeat())
 		{
 			SetFaster(true);
@@ -183,7 +176,6 @@ FReply UCreditsScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const 
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -205,7 +197,7 @@ FReply UCreditsScreenWidget::NativeOnKeyUp(const FGeometry &InGeometry, const FK
 
 void UCreditsScreenWidget::NativeOnFocusLost(const FFocusEvent &InFocusEvent)
 {
-	SetFaster(false); // no key-up arrives once the keys go elsewhere
+	SetFaster(false);
 	Super::NativeOnFocusLost(InFocusEvent);
 }
 

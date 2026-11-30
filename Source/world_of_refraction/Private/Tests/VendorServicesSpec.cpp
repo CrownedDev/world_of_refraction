@@ -1,8 +1,4 @@
-// VendorServicesSpec.cpp
-// B-445 (D-177, D-193, Q-445): selling and dismantling are a vendor's. Which vendor does which; a sale removes the
-// piece and pays half its tier's buy price in the place's currency; the Blacksmith dismantles gear for Gear essence;
-// the Spiritualist's Dismantle doesn't take gear; dismantling is refused during a run, and so is selling a home
-// piece; a loadout's primary is refused for both. Takes over the Dismantle and Convert cases of InventoryVerbsSpec.
+// D-177, D-193, Q-445
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -43,7 +39,6 @@ BEGIN_DEFINE_SPEC(FVendorServicesSpec, "WoR.Shop.VendorServices", EAutomationTes
 		return Entry ? Entry->PersistentID : FGuid();
 	}
 
-	/** The member's row for GearID at Vendor's Service; unset when the vendor doesn't list it. */
 	TOptional<WoRVendorServices::FVendorRow> RowOf(EMerchantType Vendor, EVendorService Service, const FGuid &GearID) const
 	{
 		for (const WoRVendorServices::FVendorRow &Row : WoRVendorServices::GatherRows(World(), Vendor, Service, Key()))
@@ -78,7 +73,6 @@ void FVendorServicesSpec::Define()
 		PartyMember.PawnClass = ACombatCharacter::StaticClass();
 		PartyMember.CharacterData = Member;
 
-		// As each level spawns a party member: the sword as its loadout's primary, the dagger spare.
 		AActor *Actor = TestWorld->SpawnCombatant(Member);
 		if (!TestNotNull(TEXT("member actor"), Actor)) return;
 		FWoRTestWorld::AddComponent<UCrystalInventoryComponent>(Actor);
@@ -228,4 +222,4 @@ void FVendorServicesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

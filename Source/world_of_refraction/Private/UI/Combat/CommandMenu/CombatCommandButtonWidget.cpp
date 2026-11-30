@@ -1,5 +1,3 @@
-// CombatCommandButtonWidget.cpp
-// World of Refraction - Combat UI
 
 #include "UI/Combat/CommandMenu/CombatCommandButtonWidget.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
@@ -18,7 +16,7 @@ void UCombatCommandButtonWidget::NativeConstruct()
     if (CommandButton)
     {
         CommandButton->OnClicked.AddDynamic(this, &UCombatCommandButtonWidget::HandleClicked);
-        CommandButton->OnHovered.AddDynamic(this, &UCombatCommandButtonWidget::HandleHovered); // B-400
+        CommandButton->OnHovered.AddDynamic(this, &UCombatCommandButtonWidget::HandleHovered);
     }
     else
     {
@@ -46,7 +44,6 @@ void UCombatCommandButtonWidget::SetData(const FPieMenuButtonData &InData)
 
     if (LabelText)
     {
-        // B-436g: the count and the cost are data now (the new menu draws them apart); this menu keeps its one line.
         const FText Named = InData.Quantity > 0
                                 ? FText::Format(NSLOCTEXT("CombatCommandMenu", "ItemButton", "{0}x {1}"), FText::AsNumber(InData.Quantity), InData.DisplayName)
                                 : InData.DisplayName;
@@ -56,13 +53,9 @@ void UCombatCommandButtonWidget::SetData(const FPieMenuButtonData &InData)
 
     if (CommandButton)
     {
-        // Section headers are label-only dividers — never interactive,
-        // regardless of the incoming bEnabled flag.
         CommandButton->SetIsEnabled(!bIsSectionHeader && InData.bEnabled);
     }
 
-    // BP restyle hook — BP child can branch on Data.Category == SectionHeader
-    // to apply bold / divider styling.
     OnDataChanged(InData);
 }
 
@@ -84,8 +77,6 @@ void UCombatCommandButtonWidget::HandleClicked()
         return;
     }
 
-    // Section headers are non-interactive — guard against stray clicks
-    // defensively (the button is also disabled in SetData).
     if (CurrentData.Category == EPieMenuCategory::SectionHeader)
     {
         return;
@@ -116,7 +107,6 @@ void UCombatCommandButtonWidget::NativeOnAddedToFocusPath(const FFocusEvent &InF
 
 void UCombatCommandButtonWidget::HandleHovered()
 {
-    // B-400: a hovered target button takes focus too, so the target the camera frames is the one Enter confirms.
     if (HighlightOwnTarget() && CommandButton && !CommandButton->HasKeyboardFocus())
     {
         CommandButton->SetFocus();
@@ -125,8 +115,6 @@ void UCombatCommandButtonWidget::HandleHovered()
 
 bool UCombatCommandButtonWidget::HighlightOwnTarget()
 {
-    // Only a per-actor target button (a group confirm carries Targets instead); the menu ignores a target its open
-    // picker doesn't offer, so a stale pool slot does nothing.
     AActor *Target = Cast<AActor>(CurrentData.DataReference);
     if (!bHasData || CurrentData.Category != EPieMenuCategory::Target || !CurrentData.Targets.IsEmpty() || !Target)
     {

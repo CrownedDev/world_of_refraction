@@ -1,4 +1,3 @@
-// LoadoutRulesDebug.cpp
 
 #include "Debug/Inventory/LoadoutRulesDebug.h"
 #include "Debug/Inventory/InventoryDebug.h"
@@ -44,7 +43,6 @@ namespace
 				ULoadoutRulesDebug::CompareLoadoutSlots(World);
 			}));
 
-	// B-172: what wor.Loadout.CompareRules still gave the PIE sheets once the legacy validators went: the live findings.
 	FAutoConsoleCommandWithWorld GPrintLoadoutFindingsCmd(
 		TEXT("wor.Loadout.PrintFindings"),
 		TEXT("DEBUG: per character, what the loadout rules (FLoadoutRules) report on its active loadout, or 'none'."),
@@ -54,7 +52,7 @@ namespace
 				ULoadoutRulesDebug::PrintLoadoutFindings(World);
 			}));
 
-	// B-312 (Q-312): each member's gear copies against its view of the pool store; silence means the views are ready.
+	// Q-312
 	FAutoConsoleCommandWithWorld GCompareStoreCmd(
 		TEXT("wor.Inventory.CompareStore"),
 		TEXT("DEBUG: per character, its weapon / adapter / evolution copies against its view of the pool store (B-312)."),
@@ -81,7 +79,7 @@ namespace
 				UE_LOG(LogTemp, Log, TEXT("[CompareStore] %d member(s) drawing from the store, %d differ"), Members, Differing);
 			}));
 
-	// D-221 (B-505): what each character wears now, as the pool keeps it across maps and the save.
+	// D-221
 	FAutoConsoleCommandWithWorldAndArgs GPrintWornGearCmd(
 		TEXT("wor.Loadout.PrintWorn"),
 		TEXT("DEBUG: wor.Loadout.PrintWorn [member] - each character's worn-gear record in the pool (D-221), or only the keys containing [member]."),
@@ -117,9 +115,8 @@ namespace
 				}
 			}));
 
-	// ==================== B-351 (D-145): the one skill-slot list, from the console until the gear screen has it ====================
+	// D-145
 
-	/** The first player's inventory (its pawn's, else the first actor's with one). */
 	UInventoryComponent *PlayerInventory(UWorld *World)
 	{
 		if (const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr)
@@ -139,7 +136,6 @@ namespace
 		return nullptr;
 	}
 
-	/** The active loadout's primary weapon entry, or null (with a log line) when there is none. */
 	FWeaponLoadoutEntry *ActivePrimaryWeapon(UInventoryComponent *Inventory, const TCHAR *Command)
 	{
 		if (!Inventory || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
@@ -156,7 +152,6 @@ namespace
 		return &Active.PrimaryWeapon;
 	}
 
-	/** A learned ability, or one of the weapon's built-ins, by its Name (case-insensitive). */
 	UAbilityData *FindAbilityByName(const UInventoryComponent &Inventory, const FWeaponLoadoutEntry &Weapon, const FString &Name)
 	{
 		for (const FAbilityInstance &Instance : Inventory.Abilities.LearnedAbilities)
@@ -189,7 +184,6 @@ namespace
 		}
 	}
 
-	/** B-380: one combatant's loadout in a line: weapons, adapters, apparel (outside the budget) and gear HP / Defence. */
 	FString GetLoadoutPrintString(const ULoadoutComponent &Loadout)
 	{
 		const FCombatLoadout &Active = Loadout.GetActiveLoadout();
@@ -208,7 +202,6 @@ namespace
 							   *FString::Join(Adapters, TEXT(", ")), *ApparelRules::GetApparelString(Active), Gear.BonusMaxHP, Gear.BonusDefense);
 	}
 
-	// Merge B-351c + B-380: wor.Loadout.Print is B-351c's (the player's loadout); this one prints every combatant.
 	FAutoConsoleCommandWithWorld GPrintAllLoadoutsCmd(
 		TEXT("wor.Loadout.PrintAll"),
 		TEXT("DEBUG: wor.Loadout.PrintAll - every combatant's active loadout: weapons, adapters, apparel and gear HP / Defence (B-380)."),
@@ -243,17 +236,14 @@ namespace
 				FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 				if (Active.bLore)
 				{
-					// Review: a lore loadout is not saved (custom loadouts are), so apparel worn there would be lost on reload.
 					UE_LOG(LogWoRLoadout, Display, TEXT("[Loadout] the active loadout is a lore loadout (not saved): switch to a custom loadout first (B-380d saves lore apparel)"));
 					return;
 				}
 				FApparelEntry Entry = FApparelEntry::CreateFromApparel(Piece);
-				// B-380b: owned first (the pool mints its id), so it is saved with the store.
 				if (UPoolSubsystem *Pool = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr)
 				{
 					if (Active.Apparel.Num() < ApparelRules::MAX_APPAREL_SLOTS)
 					{
-						// B-380d review: the wearer owns the piece (the evolution owner check reads it).
 						const UCharacterDataComponent *Wearer = Inventory->GetOwner()->FindComponentByClass<UCharacterDataComponent>();
 						Entry.PersistentID = Pool->AddApparelToPool(Entry, UPoolSubsystem::GetCharacterKey(Wearer));
 					}
@@ -265,7 +255,7 @@ namespace
 				}
 				if (ULoadoutComponent *Loadout = Inventory->GetOwner()->FindComponentByClass<ULoadoutComponent>())
 				{
-					Loadout->NotifyApparelChanged(); // B-380c: pools and stat readers re-read it
+					Loadout->NotifyApparelChanged();
 					UE_LOG(LogWoRLoadout, Display, TEXT("[Loadout] %s"), *GetLoadoutPrintString(*Loadout));
 				}
 			}));
@@ -321,7 +311,6 @@ namespace
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
 			[](const TArray<FString> &, UWorld *World)
 			{
-				// Review fix: the same character the *Skill commands edit (the pawn, else the first with an inventory).
 				const UInventoryComponent *Inventory = PlayerInventory(World);
 				ULoadoutComponent *Loadout = Inventory && Inventory->GetOwner() ? Inventory->GetOwner()->FindComponentByClass<ULoadoutComponent>() : nullptr;
 				if (!Loadout)
@@ -360,7 +349,7 @@ namespace
 					return;
 				}
 				FText Refusal;
-				if (!Weapon->CanHoldSkill(Slot, Ability, &Refusal)) // B-410
+				if (!Weapon->CanHoldSkill(Slot, Ability, &Refusal))
 				{
 					UE_LOG(LogWoRLoadout, Display, TEXT("[ReplaceSkill] slot %d refused: %s"), Slot, *Refusal.ToString());
 					return;
@@ -401,7 +390,7 @@ namespace
 				ShowSkillSlots(*Weapon);
 			}));
 
-	// ==================== B-351d (D-145): the primary weapon crystal's one spell list ====================
+	// D-145
 
 	void ShowSpellSlots(const FWeaponLoadoutEntry &Weapon)
 	{
@@ -413,7 +402,7 @@ namespace
 		}
 	}
 
-	/** A loaded spell asset by its display name or asset name. TODO: the gear screen offers the learned spells only. */
+	// TODO: the gear screen offers the learned spells only.
 	USpellData *FindSpellByName(const FString &Name)
 	{
 		for (TObjectIterator<USpellData> It; It; ++It)
@@ -603,7 +592,7 @@ FString ULoadoutRulesDebug::GetWornGearString(FName CharacterKey, const FWornGea
 			}
 			return FString::Join(Names, TEXT(", "));
 		};
-		// D-224 (B-517): the entry's own picks, slot by slot ("-" an empty slot).
+		// D-224
 		Out += Slot->AssignedAbilities.IsEmpty() ? FString() : FString::Printf(TEXT(" skills {%s}"), *Picks(Slot->AssignedAbilities));
 		Out += Slot->SpellOverrides.IsEmpty() ? FString() : FString::Printf(TEXT(" spells {%s}"), *Picks(Slot->SpellOverrides));
 		return Out;

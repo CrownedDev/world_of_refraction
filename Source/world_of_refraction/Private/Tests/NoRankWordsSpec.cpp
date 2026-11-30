@@ -1,7 +1,4 @@
-// NoRankWordsSpec.cpp
-// B-450 (D-187): no enemy rank in player-facing text. The lines this job reworded name no rank ("boss", "mini-boss",
-// "elite"), and the wipe result carries the opponent that dealt the last blow, for the wipe card. The rest menu's
-// revive rows are Crown's label (Q-450, open) and are not checked here.
+// D-187, Q-450
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -46,4 +43,4 @@ void FNoRankWordsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

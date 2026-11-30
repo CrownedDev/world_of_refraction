@@ -1,5 +1,3 @@
-// ECombatRow.h
-// Defines combat grid row positions
 
 #pragma once
 
@@ -23,24 +21,18 @@ enum class ECombatRow : uint8
     Front   UMETA(DisplayName = "Front Row")
 };
 
-/**
- * Helper functions for ECombatRow
- */
 namespace CombatRowHelpers
 {
-    /** Get row index (0=Back, 1=Middle, 2=Front) */
     inline int32 GetRowIndex(ECombatRow Row)
     {
         return static_cast<int32>(Row);
     }
     
-    /** Get row from index */
     inline ECombatRow GetRowFromIndex(int32 Index)
     {
         return static_cast<ECombatRow>(FMath::Clamp(Index, 0, 2));
     }
     
-    /** Get display name */
     inline FString GetRowName(ECombatRow Row)
     {
         switch (Row)

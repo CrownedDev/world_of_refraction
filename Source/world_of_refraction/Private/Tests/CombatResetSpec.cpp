@@ -1,7 +1,3 @@
-// CombatResetSpec.cpp
-// Nothing from one fight survives into the next (B-030): leave a defense window open, an infusion
-// charging, a status bar part-filled and a turn-order preview built, force the fight to end, and every per-fight subsystem is
-// clean before the second fight starts.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -19,7 +15,6 @@ namespace
 	constexpr int32 COMBAT_RESET_TEST_PREVIEW_TURNS = 3;
 	constexpr float COMBAT_RESET_TEST_ATTACK_SIZE = 1.0f;
 	constexpr int32 COMBAT_RESET_TEST_DAMAGE = 10;
-	/** Small enough not to fill the bar and trigger a status. */
 	constexpr float COMBAT_RESET_TEST_BUILDUP = 1.0f;
 }
 
@@ -35,7 +30,6 @@ UStatusBuildupManager *Buildup = nullptr;
 AActor *Hero = nullptr;
 AActor *Foe = nullptr;
 
-/** No trace of a fight left on any per-fight subsystem. */
 void ExpectClean(const FString &When)
 {
 	TestFalse(*(When + TEXT(": defense window closed")), Defense->IsDefenseWindowOpen(Foe));
@@ -94,4 +88,4 @@ void FCombatResetSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

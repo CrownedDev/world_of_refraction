@@ -12,17 +12,7 @@ class UTurnStateComponent;
 class UPanelWidget;
 class UTurnOrderSlotWidget;
 
-/**
- * UTurnOrderStripWidget
- *
- * Native C++ base for WBP_TurnOrderStrip. Shows current actor + N upcoming turns.
- *
- * Pattern: pre-spawn (PreviewCount + 1) slot widgets at combat start, reuse them.
- * On each OnTurnStarted, refresh slot data from TurnManager::PreviewTurnOrder.
- *
- * Lesson from prior session: creating new slot widgets per turn caused TransBuffer
- * leaks. Pre-spawn pattern avoids this entirely.
- */
+/** UTurnOrderStripWidget Native C++ base for WBP_TurnOrderStrip. */
 UCLASS(Abstract)
 class WORLD_OF_REFRACTION_API UTurnOrderStripWidget : public UUserWidget
 {
@@ -55,7 +45,7 @@ protected:
 
 	UFUNCTION()
 	void HandleTurnStarted(AActor *Actor, int32 TurnNumber);
-	/** B-228: the GameState's turn state changed (server refresh or client replication). */
+	/** The GameState's turn state changed (server refresh or client replication). */
 	UFUNCTION()
 	void HandleTurnStateChanged();
 
@@ -64,16 +54,13 @@ private:
 	TArray<UTurnOrderSlotWidget *> Slots;
 
 	TWeakObjectPtr<UTurnManager> CachedTurnManager;
-	/** B-228: read first when the level has an AWoRGameState (every player sees the same); else CachedTurnManager. */
 	TWeakObjectPtr<UTurnStateComponent> CachedTurnState;
 
 	bool bInitialised = false;
 
 	int32 CurrentTurnNumber = 0;
 
-	/** Create PreviewCount+1 slot widgets and add them to SlotContainer. */
 	void SpawnSlots();
 
-	/** Pull current actor + preview from TurnManager and update each slot. */
 	void RefreshSlots();
 };

@@ -48,10 +48,6 @@ namespace
 		}));
 }
 
-// ========================================
-// SUBSYSTEM LIFECYCLE
-// ========================================
-
 void UStatusBuildupManager::Initialize(FSubsystemCollectionBase &Collection)
 {
 	Super::Initialize(Collection);
@@ -71,23 +67,14 @@ void UStatusBuildupManager::Deinitialize()
 	Super::Deinitialize();
 }
 
-// ========================================
-// CACHED CROSS-SUBSYSTEM REFERENCE
-// ========================================
-
 USkillEffectManager *UStatusBuildupManager::GetEffectManager() const
 {
 	if (!EffectManagerRef)
 	{
-		// Same world, so the cache lives exactly as long as this subsystem (B-336).
 		const_cast<UStatusBuildupManager *>(this)->EffectManagerRef = WoRFight::Get<USkillEffectManager>(this);
 	}
 	return EffectManagerRef;
 }
-
-// ========================================
-// STATUS BAR QUERIES
-// ========================================
 
 float UStatusBuildupManager::GetStatusBarPercent(AActor *Target) const
 {
@@ -143,8 +130,6 @@ ESkillEffectType UStatusBuildupManager::GetPendingTrigger(AActor *Target) const
 		return ESkillEffectType::None;
 	}
 
-	// Source-BD-ness from the recorded attacker (LastSource) — same Darkness->Drain
-	// vs Darkness->Silence branch as the live path, so the UI preview matches.
 	bool bSourceIsBrokenDarkness = false;
 	if (AActor *LastSrc = State->LastSource.Get())
 	{
@@ -167,10 +152,6 @@ ESpellElement UStatusBuildupManager::GetPendingElement(AActor *Target) const
 	return State ? State->PendingElement : ESpellElement::None;
 }
 
-// ========================================
-// RESISTANCE QUERY
-// ========================================
-
 float UStatusBuildupManager::GetTotalElementResistance(AActor *Target, ESpellElement Element, EPhysicalDamageType PhysicalType) const
 {
 	if (!Target)
@@ -184,17 +165,10 @@ float UStatusBuildupManager::GetTotalElementResistance(AActor *Target, ESpellEle
 		return 0.0f;
 	}
 
-	// Pull both effect types from the effect manager. The plumbing (ActiveEffects
-	// map) lives there; the axis filter + aggregation belong here, on the
-	// buildup-side query.
 	const TArray<FActiveSkillEffect> Buffs = EffectMgr->GetEffectsByType(Target, ESkillEffectType::ResistanceBuff);
 	const TArray<FActiveSkillEffect> Debuffs = EffectMgr->GetEffectsByType(Target, ESkillEffectType::ResistanceDebuff);
 
-	// Match per effect on EITHER axis: a physical-keyed effect (PhysicalType != None)
-	// matches any physical hit (B-358, D-148: one Physical resistance, the subtype only
-	// picks the break); otherwise the effect is element-keyed and matches the incoming
-	// element. With no physical-keyed effects in play every effect has PhysicalType ==
-	// None, so this reduces to the original element match.
+	// D-148
 	const auto MatchesAxis = [Element, PhysicalType](const FActiveSkillEffect &Effect) -> bool
 	{
 		return (Effect.PhysicalType != EPhysicalDamageType::None)
@@ -225,25 +199,13 @@ float UStatusBuildupManager::GetTotalElementResistance(AActor *Target, ESpellEle
 
 float UStatusBuildupManager::GetTotalStatusResistance(AActor *Target, ESpellElement Element, EPhysicalDamageType PhysicalType) const
 {
-	// B-216: one composition, per damage type (ResistanceQuery.h). The sources and their order are
-	// unchanged: General #1-3, the hit's types #4-6, the signed bonus #7-8, then the [-1, 1] clamp.
 	return WoRResistance::GetTotalStatusResistance(Target, Element, PhysicalType);
 }
-
-// ========================================
-// STATUS BAR MUTATION
-// ========================================
-
-// GetSourceStatusMultiplierFactor was RETIRED in the T3 consolidation. Its base-stat composition and
-// the AddStatusBuildup step-5b transient are now the single getter
-// UCharacterDataComponent::GetEffectiveStatusMultiplier (base + additive transient), which the live
-// buildup, the BD overload bake, and crystal-wear all read — lockstep by construction.
 
 bool UStatusBuildupManager::AddStatusBuildup(AActor *Source, AActor *Target, float Amount,
 											 ESpellElement Element, EPhysicalDamageType PhysicalType,
 											 bool bSkipBaseStatAmp)
 {
-	// B-273b: one path, by hit kind; FromPair keeps every pair caller's numbers.
 	return AddStatusBuildupForHit(Source, Target, Amount, FWoRHitKind::FromPair(Element, PhysicalType), bSkipBaseStatAmp);
 }
 
@@ -256,8 +218,7 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 	{
 		return false;
 	}
-	// D-253: death empties the status bar, and nothing fills it again on the dead (the buildup of the blow that
-	// killed, or of a tick that landed after its holder fell).
+	// D-253
 	if (const UCharacterDataComponent *TargetLife = Target->FindComponentByClass<UCharacterDataComponent>())
 	{
 		if (!TargetLife->bIsAlive)
@@ -266,11 +227,6 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 		}
 	}
 
-	// Source-BD-ness for the dispatch: a BD caster emits Darkness (post-collapse)
-	// but must apply EP-DRAIN, not Silence. Computed at entry so the corrected
-	// trigger feeds BOTH the immunity gate below AND the cap-fire reuse (:428).
-	// BD-ness is the SOURCE's (caster's) property — a dedicated lookup here, since
-	// the StatusMultiplier component fetch later is gated by bSkipBaseStatAmp.
 	bool bSourceIsBrokenDarkness = false;
 	if (Source)
 	{
@@ -280,14 +236,10 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 		}
 	}
 
-	// Resolve which trigger this hit would fire and check target immunities up-front.
-	// Buildup never accrues for immune targets (returns false and short-circuits the
-	// amplification, resistance, and bar-update steps).
 	const ESkillEffectType ResolvedTrigger =
 		BarCapTriggerResolver::ResolveTrigger(Hit, bSourceIsBrokenDarkness);
 	if (USkillEffectManager *EffectMgr = GetEffectManager())
 	{
-		// Global immunity — blocks any buildup.
 		if (EffectMgr->HasEffectOfType(Target, ESkillEffectType::GrantAllStatusImmunity))
 		{
 			UE_LOG(LogTemp, Verbose, TEXT("[StatusBuildupManager] %s has GrantAllStatusImmunity — buildup absorbed"),
@@ -295,9 +247,6 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 			return false;
 		}
 
-		// Per-trigger-type immunities — gated on the resolved bar-cap trigger.
-		// BarCapTriggerResolver maps Lightning/Impact -> Stun, Darkness -> Silenced,
-		// Fire/Slash -> DOT. GrantDOTImmunity blocks any DOT regardless of element.
 		const bool bImmuneStun =
 			(ResolvedTrigger == ESkillEffectType::Stun) &&
 			EffectMgr->HasEffectOfType(Target, ESkillEffectType::GrantStunImmunity);
@@ -317,10 +266,6 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 			return false;
 		}
 
-		// Per-element immunity — block when the incoming buildup Element matches
-		// a held GrantXxxImmunity for that element. Distinct from the per-trigger
-		// gates above; an actor with GrantFireImmunity blocks Fire-buildup
-		// regardless of whether it would resolve to DOT, Stun, or anything else.
 		const ESkillEffectType ElemImmunity = SkillEffectClassification::GetElementImmunityType(Element);
 		if (ElemImmunity != ESkillEffectType::None &&
 		    EffectMgr->HasEffectOfType(Target, ElemImmunity))
@@ -331,9 +276,6 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 		}
 	}
 
-	// Steps 5-6 (source amplification, then the target's resistance): WoRBuildupMath over the
-	// gathered inputs (B-042l). On GAS the buildup execution runs the same core onto the attribute.
-	// The state is looked up after the execution: applying its GE runs ASC listeners.
 	float OldBuildup = 0.0f;
 	if (UAbilitySystemComponent *BarASC = GetBarASC(Target))
 	{
@@ -349,14 +291,11 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 	FStatusBarState &State = StatusBarStates.FindOrAdd(Target);
 	State.CurrentBuildup = OldBuildup + Amount;
 
-	// Update bar state - most recent hit wins on element + physical type
 	State.PendingElement = Element;
 	State.PendingPhysicalType = PhysicalType;
 	State.PendingDamageType = Hit.DamageType;
 	State.LastSource = Source;
-	State.TurnsSinceLastHit = 0; // Reset decay counter
-
-	// ResolvedTrigger was computed at function entry for the immunity gate; reuse here.
+	State.TurnsSinceLastHit = 0;
 
 	OnStatusBuildupChanged.Broadcast(Target, State.CurrentBuildup,
 		CombatConstants::STATUS_EFFECT_THRESHOLD, Element, Source);
@@ -365,13 +304,8 @@ bool UStatusBuildupManager::AddStatusBuildupForHit(AActor *Source, AActor *Targe
 		   *Target->GetName(), OldBuildup, State.CurrentBuildup, Amount, *Hit.ToString(),
 		   *UEnum::GetValueAsString(ResolvedTrigger));
 
-	// Check if triggered
 	if (State.CurrentBuildup >= CombatConstants::STATUS_EFFECT_THRESHOLD)
 	{
-		// Only fire + reset if we have a real trigger. Otherwise the bar
-		// stays at/above cap, waiting for a hit with a real trigger to
-		// consume it. Prevents "phantom cap" where the bar fills,
-		// immediately empties, and nothing visible happens.
 		if (ResolvedTrigger != ESkillEffectType::None)
 		{
 			UE_LOG(LogTemp, Log, TEXT("[StatusBuildupManager] %s status bar FULL - Triggering %s"),
@@ -403,20 +337,12 @@ FBuildupMathInputs UStatusBuildupManager::GatherBuildupMathInputs(AActor *Source
 FBuildupMathInputs UStatusBuildupManager::GatherBuildupMathInputs(AActor *Source, AActor *Target, float Amount,
 																		 const FWoRHitKind &Hit, bool bSkipBaseStatAmp) const
 {
-	// The element keys the source-side amps (an Ice hit is keyed Water); the hit's types key the resistance.
 	const ESpellElement Element = Hit.Element;
 	FBuildupMathInputs Inputs;
 	Inputs.Amount = Amount;
 
 	if (Source)
 	{
-		// Step 5 (+ former 5b) — source StatusMultiplier amplification: base-stat AND transient
-		// buff/debuff, now a SINGLE factor from UCharacterDataComponent::GetEffectiveStatusMultiplier
-		// (T3 consolidation — GetSourceStatusMultiplierFactor was retired). Gated by bSkipBaseStatAmp
-		// for callers that already baked it into the incoming Amount (the BD overload aura: `released =
-		// BaseRelease × StatusMult × Efficiency` is the single coupled quantity feeding both drain and
-		// self-status — re-applying here would double-count). Steps 5c/6 still run below. 1.0 (no-op)
-		// when Source has no CharacterDataComponent.
 		if (!bSkipBaseStatAmp)
 		{
 			if (const UCharacterDataComponent *SrcComp = Source->FindComponentByClass<UCharacterDataComponent>())
@@ -424,16 +350,6 @@ FBuildupMathInputs UStatusBuildupManager::GatherBuildupMathInputs(AActor *Source
 				Inputs.SourceStatusMultiplier = SrcComp->GetEffectiveStatusMultiplier();
 			}
 
-			// 5b-element: element-KEYED StatusMultiplierBuff/Debuff. The generic (Element == None)
-			// layer is already folded into GetEffectiveStatusMultiplier above; this adds ONLY the
-			// element-match (non-None) contribution, so the two layers are additive — a matching-element
-			// buildup gets generic × element-keyed, a non-matching element gets generic only. Skipped for
-			// a None-element (generic / physical) buildup, which has no element to key on (and would
-			// otherwise re-read the generic None buffs, double-counting). Cast-driven for free: a
-			// spell-granted StatusMultiplierBuff is stamped with the resolved cast element, so e.g. a Fire
-			// spell's buff keys to Fire automatically.
-			// B-064c (the deckbuilder's Ice reach, as Water Amp since B-064a): a Water-keyed multiplier doesn't boost an
-			// Ice hit's buildup; the generic layer above still does.
 			if (Element != ESpellElement::None && Hit.DamageType != EWoRDamageType::Ice)
 			{
 				if (USkillEffectManager *EffectMgr = GetEffectManager())
@@ -445,26 +361,12 @@ FBuildupMathInputs UStatusBuildupManager::GatherBuildupMathInputs(AActor *Source
 			}
 		}
 
-		// 5c. BD absorption-stack amplification (matching-element only).
-		// Restores the stack→buildup link that went dead in sweep-3 (the only
-		// caller of the old DamageCalculator::GetBDStackStatusMultiplier was
-		// the deleted CalculateStatusBuildup). Stacks amplify STATUS BUILDUP
-		// on matching-alignment spells: 1×/1×/2×/4× at stacks 0-3. Separate
-		// from the StatusMultiplier-stat amplification above — both layers
-		// legitimately apply (stat amp = Spirit-driven, stack amp = absorption-
-		// driven). Element gate + transform gate live inside
-		// GetElementStackStatusMultiplier; non-BD sources and non-matching
-		// elements return 1.0 — safe to call unconditionally.
 		if (const UBrokenDarknessManager *SourceBD = Source->FindComponentByClass<UBrokenDarknessManager>())
 		{
 			Inputs.StackMultiplier = SourceBD->GetElementStackStatusMultiplier(Element);
 		}
 	}
 
-	// Step 6: the target's DEFENDER-side resistance — the full composition (base Spirit + equipment +
-	// attached stone + element/physical effects + class/innate profile + ModifyStatusResist), as its
-	// three layers; WoRBuildupMath clamps their sum. Offense-side amps stay out of it. All 0 when
-	// Target has no CharacterData (WoRResistance::GetTotalStatusResistance returns 0 then).
 	const UCharacterDataComponent *TargetComp = Target ? Target->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	if (TargetComp && TargetComp->CharacterData)
 	{
@@ -507,8 +409,6 @@ float UStatusBuildupManager::AddThroughExecution(UAbilitySystemComponent &Target
 												 const FWoRHitKind &Hit, bool bSkipBaseStatAmp)
 {
 	FWoRBuildupRequest Request = UWoRBuildupExecution::MakeRequest(*this, Source, Target, Amount, Hit, bSkipBaseStatAmp);
-	// The spec's source is the one whose StatusMultiplier the execution reads. A source with no ASC
-	// keeps the multiplier gathered above (not re-read from the target's ASC).
 	UAbilitySystemComponent *SourceASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Source);
 	if (!SourceASC)
 	{
@@ -559,8 +459,6 @@ void UStatusBuildupManager::ResetStatusBar(AActor *Target)
 		State->LastSource = nullptr;
 		State->TurnsSinceLastHit = 0;
 
-		// LastSource was just cleared above — broadcast null; the reset bar is
-		// neutral anyway (PendingElement == None).
 		OnStatusBuildupChanged.Broadcast(Target, 0.0f,
 			CombatConstants::STATUS_EFFECT_THRESHOLD, ESpellElement::None, nullptr);
 	}
@@ -582,8 +480,6 @@ void UStatusBuildupManager::ReduceStatusBuildup(AActor *Target, float Fraction)
 	Fraction = FMath::Clamp(Fraction, 0.0f, 1.0f);
 	SetBar(Target, *State, FMath::Max(0.0f, GetStatusBarBuildup(Target) * (1.0f - Fraction)));
 
-	// PendingElement + LastSource passthrough — UI keeps the current tint
-	// (including BD darkening) while the bar drops.
 	OnStatusBuildupChanged.Broadcast(Target, State->CurrentBuildup,
 		CombatConstants::STATUS_EFFECT_THRESHOLD, State->PendingElement, State->LastSource.Get());
 
@@ -607,9 +503,6 @@ void UStatusBuildupManager::ReduceStatusBuildupByAmount(AActor *Target, float Am
 	const float Before = GetStatusBarBuildup(Target);
 	SetBar(Target, *State, FMath::Max(0.0f, Before - Amount));
 
-	// PendingElement + LastSource passthrough — same UI behaviour as the
-	// fraction-based ReduceStatusBuildup above. The reduction is "negative
-	// buildup" by nature, so no Source is logged.
 	OnStatusBuildupChanged.Broadcast(Target, State->CurrentBuildup,
 		CombatConstants::STATUS_EFFECT_THRESHOLD, State->PendingElement, State->LastSource.Get());
 
@@ -632,7 +525,6 @@ void UStatusBuildupManager::ProcessStatusBarDecay(AActor *Target)
 
 	State->TurnsSinceLastHit++;
 
-	// Full reset after configured turn count
 	if (State->TurnsSinceLastHit >= CombatConstants::STATUS_DECAY_FULL_RESET_TURNS)
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[StatusBuildupManager] %s status bar decayed to 0 (%d turns)"),
@@ -641,12 +533,9 @@ void UStatusBuildupManager::ProcessStatusBarDecay(AActor *Target)
 		return;
 	}
 
-	// Per-turn decay
 	const float OldBuildup = GetStatusBarBuildup(Target);
 	SetBar(Target, *State, OldBuildup * (1.0f - CombatConstants::STATUS_DECAY_RATE));
 
-	// Element + LastSource passthrough on decay - UI keeps current tint
-	// (including BD darkening) while bar drops.
 	OnStatusBuildupChanged.Broadcast(Target, State->CurrentBuildup,
 		CombatConstants::STATUS_EFFECT_THRESHOLD, State->PendingElement, State->LastSource.Get());
 

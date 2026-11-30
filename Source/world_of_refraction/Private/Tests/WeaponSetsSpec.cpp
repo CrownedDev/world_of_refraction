@@ -1,9 +1,4 @@
-// WeaponSetsSpec.cpp
-// B-477 (D-209, D-210, D-211): a Generic's weapon sets. Two weapons of the same type, both pairable, make a set; a
-// pair of different types, or with a single-only weapon, or the same piece twice, can't; a dual-only weapon is refused
-// alone. A pair has one skill list sized by the average of its two tiers (rounded down), empty until filled (B-518:
-// no built-ins), takes dual-blade abilities, sums both weapons' stats and resistances in the fight, and goes
-// through the authored loadout and back. The loadout checks refuse a bad set and clear it to the main hand alone.
+// D-209, D-210, D-211
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,8 +19,8 @@ namespace
 {
 	constexpr int32 WEAPON_SETS_TEST_DEFENSE = 4;
 	constexpr int32 WEAPON_SETS_TEST_OFF_HAND_DEFENSE = 3;
-	constexpr int32 WEAPON_SETS_B_AND_C_SLOTS = 4; // (5 + 4) / 2, rounded down (D-211)
-	constexpr int32 WEAPON_SETS_S_AND_F_SLOTS = 3; // (6 + 1) / 2
+	constexpr int32 WEAPON_SETS_B_AND_C_SLOTS = 4;  // D-211
+	constexpr int32 WEAPON_SETS_S_AND_F_SLOTS = 3;
 
 	UWeaponData *WeaponSetsTestWeapon(EWeaponType Type, EWeaponHandling Handling, UAbilityData *BuiltIn = nullptr)
 	{
@@ -307,4 +302,4 @@ void FWeaponSetsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

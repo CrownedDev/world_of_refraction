@@ -1,8 +1,4 @@
-// RunEndGearSpec.cpp
-// B-509 (D-219, D-221 stage 1b): what each ending does to the gear itself. Every ending but a quit keeps a home piece's
-// socket as the run left it (at full wear); an extract or a boss win keeps worn found gear as hub gear (saved, never
-// sold); out of wipes keeps no found gear; a quit puts the home state back. A home gem taken out of its socket in the
-// run is not taken back as a find.
+// D-219, D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -53,8 +49,6 @@ BEGIN_DEFINE_SPEC(FRunEndGearSpec, "WoR.Run.EndGear", EAutomationTestFlags_Appli
 		Pool->UpdateWeapon(Entry);
 	}
 
-	/** A home sword with the home gem goes on a run; the run swaps in another (worn) gem, finds two swords and wears
-	 *  one of them. */
 	void PlayRun()
 	{
 		HomeID = AddWeapon(RunEndGem(RUN_END_HOME_GEM, ItemIdentity::GetMaxDurability(RUN_END_HOME_GEM)));
@@ -135,7 +129,7 @@ void FRunEndGearSpec::Define()
 	It("doesn't take back a home gem the run moved from its socket to the pouch when the party runs out of wipes", [this]()
 	{
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
-		SetSocket(HomeID, FRuntimeAttachedItem()); // the run's gem came off, and the home gem went into the pouch
+		SetSocket(HomeID, FRuntimeAttachedItem());
 		Pool->CarryOrStore(RUN_END_GEAR_KEY, RUN_END_HOME_GEM, 1);
 		Pool->CloseRun(EPoolRunEnding::Lost);
 		TestEqual(TEXT("the home gem is still held"),
@@ -156,4 +150,4 @@ void FRunEndGearSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

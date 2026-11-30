@@ -1,4 +1,3 @@
-// MemoryJournalSubsystem.cpp
 
 #include "Memory/MemoryJournalSubsystem.h"
 
@@ -26,7 +25,7 @@ bool UMemoryJournalSubsystem::RecordMemory(UMemoryData *Memory, EMemorySource So
 	NewEntries.Add(Memory->GetMemoryId());
 	UE_LOG(LogWoR, Log, TEXT("[MemoryJournal] Recorded %s from %s (%d in the journal)"), *Memory->GetMemoryId().ToString(),
 		   *UEnum::GetDisplayValueAsText(Source).ToString(), Memories.Num());
-	OnMemoryRecorded.Broadcast(Memory, Source); // B-377: hidden quests start here
+	OnMemoryRecorded.Broadcast(Memory, Source);
 	return true;
 }
 
@@ -73,7 +72,7 @@ void UMemoryJournalSubsystem::Restore(const FSavedJournal &Saved)
 		Memories.Add(Memory);
 		const uint8 Source = Saved.Sources.IsValidIndex(Index) ? Saved.Sources[Index] : 0;
 		Sources.Add(static_cast<EMemorySource>(Source));
-		Places.Add(Saved.MemoryPlaces.IsValidIndex(Index) ? Saved.MemoryPlaces[Index] : FText::GetEmpty()); // empty before B-463c
+		Places.Add(Saved.MemoryPlaces.IsValidIndex(Index) ? Saved.MemoryPlaces[Index] : FText::GetEmpty());
 	}
 	Lore.Reset();
 	for (const FSavedLore &Entry : Saved.Lore)
@@ -86,7 +85,7 @@ void UMemoryJournalSubsystem::Restore(const FSavedJournal &Saved)
 		Kept.Kind = StaticEnum<ELoreKind>()->IsValidEnumValue(Entry.Kind) ? static_cast<ELoreKind>(Entry.Kind) : ELoreKind::Inscription;
 	}
 	NewEntries.Reset();
-	NewEntries.Append(Saved.NewEntries); // a save from before B-463c has none: nothing shows NEW
+	NewEntries.Append(Saved.NewEntries);
 	HeardVLines.Reset();
 	HeardVLines.Append(Saved.HeardVLines);
 	PlayedConversations = Saved.PlayedConversations;
@@ -180,7 +179,6 @@ static FAutoConsoleCommandWithWorld GMemoryPrintCommand(
 		}
 		UE_LOG(LogWoR, Display, TEXT("This run: %d memories [%s]"), RunMemories.Num(), *FString::Join(RunMemories, TEXT(", ")));
 		UE_LOG(LogWoR, Display, TEXT("%s"), *Journal->GetJournalString());
-		// B-209: each memory with unlock conditions, met or not for the party now.
 		const FMemoryEvent Now = MemoryConditions::MakeEvent(GameInstance, EMemorySource::Fragment);
 		for (const UMemoryData *Memory : MemoryConditions::GatherConditional())
 		{

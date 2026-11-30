@@ -1,4 +1,3 @@
-// DuplicateGearWidget.cpp
 
 #include "UI/Hub/DuplicateGearWidget.h"
 
@@ -78,7 +77,6 @@ namespace DuplicateGearBuild
 		return Owner ? Owner->FindComponentByClass<UInventoryComponent>() : nullptr;
 	}
 
-	/** "Name (C-Tier, B-Quality)" for an owned weapon or ring, or empty when it is gone. */
 	FText DescribeCopy(const UInventoryComponent &Inv, const FGuid &ID, bool bRing)
 	{
 		// TODO: gear and tier names are FStrings; FText with B-127 (D-061).
@@ -154,7 +152,7 @@ void UDuplicateGearWidget::Refresh()
 {
 	if (!PairText || !StatusLine || !GoldButton || !DismantleButton)
 	{
-		return; // not built yet: NativeConstruct refreshes
+		return;
 	}
 	const UInventoryComponent *Inv = DuplicateGearBuild::InventoryOf(this);
 	const TArray<FDuplicateGearPair> Pairs = Inv ? Inv->FindDuplicateGear() : TArray<FDuplicateGearPair>();
@@ -200,7 +198,7 @@ void UDuplicateGearWidget::Resolve(bool bConvertToGold)
 	}
 	const FDuplicateGearPair &Pair = Pairs[SelectedIndex];
 	const FText Name = DuplicateGearBuild::DescribeCopy(*Inv, Pair.WeakerID, Pair.bRing);
-	// B-445 (D-193): dismantling is hub-only; in a run the copy can still be converted.
+	// D-193
 	if (!bConvertToGold && WoRVendorServices::IsInRun(GetWorld()))
 	{
 		StatusText = LOCTEXT("DismantleInHub", "Dismantling is done in the hub, not during a run");

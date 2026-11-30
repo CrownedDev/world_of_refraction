@@ -1,4 +1,3 @@
-// ElementTableDebug.cpp
 
 #include "Debug/Combat/ElementTableDebug.h"
 
@@ -19,7 +18,6 @@
 namespace
 {
 	constexpr float ELEMENTS_SCREEN_SECONDS = 8.0f;
-	/** The gems that carry an element (Quartz carries None); stones are not gems. */
 	constexpr ECrystalType FIRST_GEM = ECrystalType::Garnet;
 	constexpr ECrystalType LAST_GEM = ECrystalType::Quartz;
 

@@ -1,8 +1,3 @@
-// ElementBreakNameSpec.cpp
-// B-248 (DRY audit A8): every element's status break and its name come from one row: the trigger the bar cap
-// fires (BarCapTriggerResolver) shows the element's WoRGameNames::GetElementBreakName. Q-064a2 (Crown, 2026-11-12):
-// every break is "<Element> Break" and every damage over time "<Element> DoT", no special names; a plain DoT of
-// an element doesn't borrow its break's name. Dropped repeats still show the shared table's words.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -67,10 +62,8 @@ void FElementBreakNameSpec::Define()
 				TestFalse(Name, Name.Contains(TEXT("Frozen")) || Name.Contains(TEXT("Frost")));
 			}
 		}
-		// Fire's break fires a DOT: the break path says "Fire Break", a plain Fire DoT "Fire DoT".
 		TestNotEqual(TEXT("a Fire DoT is not its break"), SkillEffectDisplayNames::GetDisplayName(ESkillEffectType::DOT, ESpellElement::Fire),
 					 WoRGameNames::GetElementBreakName(ESpellElement::Fire).ToString());
-		// Q-064a3: a physical cap keeps its own name (no element).
 		TestEqual(TEXT("physical DoT keeps Bleed"), SkillEffectDisplayNames::GetDisplayName(ESkillEffectType::DOT, ESpellElement::Generic),
 				  FString(TEXT("Bleed")));
 	});

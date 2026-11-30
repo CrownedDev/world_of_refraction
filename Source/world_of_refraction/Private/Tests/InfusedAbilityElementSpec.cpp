@@ -1,6 +1,4 @@
-// InfusedAbilityElementSpec.cpp
-// B-080 (D-007): an ability starts Physical (no element) and an infusion gives it the selected
-// source's element: a Generic swinging through a fire (Garnet) weapon crystal deals Fire.
+// D-007
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -33,7 +31,6 @@ TUniquePtr<FWoRTestWorld> TestWorld;
 UActionExecutor *Executor = nullptr;
 AActor *User = nullptr;
 
-/** A combatant of the class and innate element, whose primary weapon holds a fire (Garnet) crystal. */
 void SpawnWithFireWeaponCrystal(ECharacterClass CharacterClass, ESpellElement InnateElement)
 {
 	UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -125,4 +122,4 @@ void FInfusedAbilityElementSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

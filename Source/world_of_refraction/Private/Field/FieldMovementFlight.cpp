@@ -1,9 +1,3 @@
-// FieldMovementFlight.cpp
-// B-214d (FieldAbilities choice 4, Crown 2026-10-27): UFieldMovementComponent's flight. Toggled by the double tap;
-// EP each second (hovering costs the same: it is still flying), a ceiling above the ground it took off from, and
-// Zone.NoFly volumes (any volume with that actor tag) that refuse it and bring a flyer down. FFieldFlightLimits lifts
-// each limit. Earth's magnetism and Fire's Phoenix Rising are looks only (later). Server side; bFlying replicates so
-// the owning client flies too.
 
 #include "Field/FieldMovementComponent.h"
 
@@ -48,7 +42,7 @@ EFieldSkillRefusal UFieldMovementComponent::ToggleFlight()
 	UCharacterMovementComponent *Movement = Character ? Character->GetCharacterMovement() : nullptr;
 	if (!Movement || !HasAuthority())
 	{
-		return EFieldSkillRefusal::NoMovement; // a client uses ActivateFieldSkill (its Server RPC)
+		return EFieldSkillRefusal::NoMovement;
 	}
 	if (bFlying)
 	{
@@ -68,7 +62,6 @@ EFieldSkillRefusal UFieldMovementComponent::ToggleFlight()
 		return Refusal;
 	}
 
-	// The ceiling counts from the ground under the take-off (the actor's own height when none is in reach).
 	const FVector Start = Character->GetActorLocation();
 	FHitResult Ground;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(FieldFlightGround), false, Character);
@@ -79,10 +72,9 @@ EFieldSkillRefusal UFieldMovementComponent::ToggleFlight()
 	SetGliding(false);
 	bFlying = true;
 	ApplyFlightMode();
-	DrainFlight(); // the first second is paid up front, as Enhanced Sprint's
+	DrainFlight();
 	if (bFlying)
 	{
-		// Not LaunchCharacter: a pending launch puts the pawn in falling mode, which would end the flight.
 		Movement->Velocity.Z = FieldSkillRules::FLIGHT_TAKEOFF_LIFT_SPEED;
 		GetWorld()->GetTimerManager().SetTimer(FlightDrainTimer, this, &UFieldMovementComponent::DrainFlight,
 											   FieldSkillRules::FLIGHT_DRAIN_INTERVAL, true);
@@ -121,12 +113,11 @@ void UFieldMovementComponent::ApplyFlightStep()
 	const ACharacter *Flyer = Cast<ACharacter>(GetOwner());
 	if (Flyer && Flyer->GetCharacterMovement() && Flyer->GetCharacterMovement()->MovementMode != MOVE_Flying)
 	{
-		// Something else took the movement (water, a script): flight ends rather than draining for nothing.
 		UE_LOG(LogWoR, Log, TEXT("%s %s: no longer in flying mode"), FieldFlightLog::TAG, *GetNameSafe(GetOwner()));
 		StopFlight();
 		return;
 	}
-	const FFieldFlightLimits Limits = GetEffectiveFlightLimits(); // B-214h: effects' and the evolution's
+	const FFieldFlightLimits Limits = GetEffectiveFlightLimits();
 	if (!Limits.bIgnoreNoFly && IsInNoFlyZone())
 	{
 		UE_LOG(LogWoR, Log, TEXT("%s %s: entered a no-fly zone"), FieldFlightLog::TAG, *GetNameSafe(GetOwner()));
@@ -146,8 +137,6 @@ void UFieldMovementComponent::ApplyFlightStep()
 	{
 		return;
 	}
-	// At the ceiling the rise stops (the owning client's own move may overshoot a little); only well over it is the
-	// pawn put back, so a co-op guest isn't pulled back every step.
 	Movement->Velocity.Z = FMath::Min<FVector::FReal>(Movement->Velocity.Z, 0.0);
 	if (Location.Z > CeilingZ + FieldSkillRules::FLIGHT_CEILING_SNAP_MARGIN)
 	{
@@ -216,7 +205,7 @@ void UFieldMovementComponent::ApplyFlightMode()
 	if (bFlying)
 	{
 		Movement->MaxFlySpeed = FieldSkillRules::FLIGHT_SPEED;
-		Movement->BrakingDecelerationFlying = FieldSkillRules::FLIGHT_HOVER_BRAKING; // still: hover in place
+		Movement->BrakingDecelerationFlying = FieldSkillRules::FLIGHT_HOVER_BRAKING;
 		Movement->SetMovementMode(MOVE_Flying);
 		return;
 	}

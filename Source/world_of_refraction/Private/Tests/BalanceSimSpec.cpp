@@ -1,7 +1,3 @@
-// BalanceSimSpec.cpp
-// B-292 (docs/Design/BalanceSimulator.md §5 clusters 5-7): the runner plays seeded all-AI fights to the end and records
-// turns, rounds, hits-to-kill and the win rate; a seed replays exactly; the quick preset runs with no stall.
-// Targets and tolerances are B-293.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -35,7 +31,7 @@ void FBalanceSimSpec::Define()
 
 	AfterEach([this]()
 	{
-		Runner.Reset(); // End() restores the console variables and log levels
+		Runner.Reset();
 	});
 
 	It("has an archetype for every party member and enemy of every preset", [this]()
@@ -100,4 +96,4 @@ void FBalanceSimSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

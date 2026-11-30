@@ -1,6 +1,4 @@
-// BattleTransitionSpec.cpp
-// B-500 (D-212): the battle transition's maths and clock, headless. The look itself (shards, lens, the held
-// picture over the map change) needs a viewport: docs/PIE/B-500.md.
+// D-212
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,21 +14,15 @@ namespace
 	constexpr int32 TRANSITION_TEST_SEED = 500;
 	constexpr float TRANSITION_TEST_ASPECT = 16.0f / 9.0f;
 	constexpr float TRANSITION_TEST_FRAME = 1.0f / 60.0f;
-	/** B-503f: a third-person camera's field of view, degrees. */
 	constexpr double TRANSITION_TEST_FOV = 90.0;
 	constexpr float TRANSITION_LONG_HOLD_SECONDS = 120.0f;
 	constexpr double TRANSITION_AREA_TOLERANCE = 1.0e-4;
-	/** B-500a: "slow" means behind an even pace at this share of the time. */
 	constexpr float TRANSITION_EARLY_SHARE = 0.25f;
 	constexpr float TRANSITION_HALF_SHARE = 0.5f;
 	constexpr int32 TRANSITION_BLOW_STEPS = 20;
-	/** The bevel leaves at least this share of a shard's area to its camera face (half its width, squared, with slack). */
 	constexpr double TRANSITION_MIN_FACE_SHARE = 0.2;
-	/** B-500b: the crack time is checked at this many moments. */
 	constexpr int32 TRANSITION_LIGHT_STEPS = 25;
-	/** A shard this close behind the light's front has tilted too little to tell from whole. */
 	constexpr float TRANSITION_LIGHT_SLACK = 0.01f;
-	/** The colour wheel in six bands: red, yellow, green, cyan, blue, magenta. */
 	constexpr int32 TRANSITION_HUE_BANDS = 6;
 	constexpr float TRANSITION_MAX_COLOR_BYTE = 255.0f;
 	const FVector2D TRANSITION_TEST_HIT(0.35, 0.6);
@@ -40,7 +32,6 @@ namespace
 		return 0.5 * FMath::Abs(FVector2D::CrossProduct(B - A, C - A));
 	}
 
-	/** Frames until the clock reports the blow-away finished; INDEX_NONE if it never does. */
 	int32 AdvanceUntilFinished(BattleTransition::FClock &Clock, const UBattleTransitionData &Data, int32 MaxFrames)
 	{
 		for (int32 Frame = 1; Frame <= MaxFrames; ++Frame)
@@ -63,8 +54,6 @@ void FBattleTransitionSpec::Define()
 	It("places the wall so it fills the view on both axes, whichever axis the FOV is kept on (B-503f)", [this]()
 	{
 		const double HalfTangent = FMath::Tan(FMath::DegreesToRadians(TRANSITION_TEST_FOV * 0.5));
-		// Horizontal FOV kept (the engine default), Vertical kept (the FOV is the vertical one), and a view whose
-		// pixels aren't square (a squeezed vertical): each must be covered edge to edge on both axes.
 		const FVector2D Views[] = {FVector2D(HalfTangent, HalfTangent / TRANSITION_TEST_ASPECT),
 								   FVector2D(HalfTangent * TRANSITION_TEST_ASPECT, HalfTangent),
 								   FVector2D(HalfTangent, HalfTangent)};
@@ -76,7 +65,6 @@ void FBattleTransitionSpec::Define()
 			TestTrue(FString::Printf(TEXT("covers %.3f x %.3f (covered %.3f x %.3f)"), Tangents.X, Tangents.Y, CoveredH, CoveredV),
 					 CoveredH >= Tangents.X - UE_KINDA_SMALL_NUMBER && CoveredV >= Tangents.Y - UE_KINDA_SMALL_NUMBER);
 		}
-		// The default view needs no more than it did: the wall sits where the old horizontal-only sum put it.
 		TestEqual(TEXT("horizontal FOV, square pixels: as before"), BattleTransition::GetWallX(Views[0], TRANSITION_TEST_ASPECT),
 				  1.0 / (2.0 * HalfTangent), TRANSITION_AREA_TOLERANCE);
 	});
@@ -99,7 +87,6 @@ void FBattleTransitionSpec::Define()
 			FarthestDelay = FMath::Max(FarthestDelay, Shard.Delay);
 			TestTrue(TEXT("Outward is a unit vector"), FMath::IsNearlyEqual(Shard.Outward.Size(), 1.0, 1.0e-3));
 		}
-		// No gap and no overlap: the areas add up to the screen plus its overscan.
 		TestTrue(TEXT("Shards cover the overscanned screen exactly"),
 				 FMath::IsNearlyEqual(Area, FMath::Square(1.0 + 2.0 * BattleTransition::OVERSCAN), TRANSITION_AREA_TOLERANCE));
 		TestTrue(TEXT("No empty shard"), SmallestArea > 0.0);
@@ -150,7 +137,6 @@ void FBattleTransitionSpec::Define()
 
 	It("with the shipped defaults, opens slowly inside the join window and finishes fast (B-500a)", [this]()
 	{
-		// Pinned to the C++ defaults on purpose: an even pace (an ease of 1) is a legal tuning in the asset, but not what ships.
 		const UBattleTransitionData &Data = *GetDefault<UBattleTransitionData>();
 		TestTrue(TEXT("The opening fits inside an encounter's join window, so the map change lands in the hold"),
 				 Data.CrackSeconds + Data.BreakSeconds < GetDefault<UEncounterComponent>()->JoinWindowSeconds);
@@ -164,7 +150,6 @@ void FBattleTransitionSpec::Define()
 				BattleTransition::EvaluatePose(Shard, Data, Data.CrackSeconds + Data.BreakSeconds * TRANSITION_EARLY_SHARE, 0.0f).TowardCamera;
 			TestTrue(TEXT("A quarter into the break: under a quarter of the way"), EarlyBreak < FullBreak * TRANSITION_EARLY_SHARE);
 
-			// The blow-away: little in the first half (the slow beat), most in the second, never backwards.
 			float Previous = BattleTransition::EvaluatePose(Shard, Data, TRANSITION_LONG_HOLD_SECONDS, 0.0f).TowardCamera;
 			const float Held = Previous;
 			bool bNeverBackwards = true;
@@ -204,7 +189,6 @@ void FBattleTransitionSpec::Define()
 			Previous = Light;
 			for (const BattleTransition::FShard &Shard : Shards)
 			{
-				// A shard the light hasn't reached is still whole in the wall; one well behind the light has tilted.
 				const bool bTilted = !BattleTransition::EvaluatePose(Shard, Data, Elapsed, 0.0f).Rotation.Equals(FQuat::Identity);
 				bLightArrivesWithTheCrack &= Shard.Delay > Light.LightReach ? !bTilted : (bTilted || Shard.Delay > Light.LightReach - TRANSITION_LIGHT_SLACK);
 			}
@@ -246,10 +230,9 @@ void FBattleTransitionSpec::Define()
 		}
 		TestFalse(TEXT("Every band of the spectrum is on some shard"), BandSeen.Contains(false));
 
-		// Storyboard D: red to the right of the hit, cyan to the left.
 		BattleTransition::FShard Right;
 		Right.Outward = FVector2D(1.0, 0.0);
-		Right.RandomB = 0.5f; // no jitter
+		Right.RandomB = 0.5f;
 		BattleTransition::FShard Left = Right;
 		Left.Outward = FVector2D(-1.0, 0.0);
 		TestTrue(TEXT("Right of the hit is red"), FMath::IsNearlyZero(BattleTransition::GetShardHue(Right), UE_KINDA_SMALL_NUMBER));
@@ -265,7 +248,6 @@ void FBattleTransitionSpec::Define()
 		{
 			const BattleTransition::FShardMesh Mesh = BattleTransition::BuildShardMesh(Shard, TRANSITION_TEST_ASPECT, Data);
 			const int32 VertexCount = Mesh.Vertices.Num();
-			// Two faces, three bevels and three sides of two triangles each; flat shading, so no shared vertices.
 			if (!TestEqual(TEXT("Vertices"), VertexCount, (2 + 3 * 2 + 3 * 2) * 3) ||
 				!TestTrue(TEXT("Every array matches"), Mesh.Triangles.Num() == VertexCount && Mesh.Normals.Num() == VertexCount &&
 														   Mesh.UVs.Num() == VertexCount && Mesh.Colors.Num() == VertexCount))
@@ -280,7 +262,6 @@ void FBattleTransitionSpec::Define()
 				bFacesOutward &= FVector::DotProduct(Mesh.Normals[Index], Middle) > 0.0;
 				if (Mesh.Normals[Index].Equals(FVector::BackwardVector, UE_KINDA_SMALL_NUMBER))
 				{
-					// The camera face is not an edge, and its UVs are the shard's own piece of the screen, less the bevel.
 					const double FaceShare = TriangleArea(Mesh.UVs[Index], Mesh.UVs[Index + 1], Mesh.UVs[Index + 2]) /
 											 TriangleArea(Shard.Corners[0], Shard.Corners[1], Shard.Corners[2]);
 					bCameraFaceCarriesFrame = Mesh.Colors[Index].R == 0 && FaceShare > TRANSITION_MIN_FACE_SHARE && FaceShare < 1.0;
@@ -308,7 +289,7 @@ void FBattleTransitionSpec::Define()
 		TestFalse(TEXT("Frozen: no release in place"), Clock.Release());
 
 		TestTrue(TEXT("Frozen arrives"), Clock.Arrive(Data));
-		Clock.Advance(10.0f, Data); // the first frame after a load can be seconds long: it counts as one short step
+		Clock.Advance(10.0f, Data);
 		TestTrue(TEXT("A long frame doesn't skip the settle"), Clock.State == BattleTransition::EState::Arriving);
 		TestEqual(TEXT("Arriving: the shards wait behind the picture"), Clock.Elapsed, ElapsedAtTravel);
 
@@ -348,4 +329,4 @@ void FBattleTransitionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

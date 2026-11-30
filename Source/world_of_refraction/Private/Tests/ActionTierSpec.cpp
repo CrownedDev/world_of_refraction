@@ -1,7 +1,4 @@
-// ActionTierSpec.cpp
-// B-245 (DRY audit A3, Q-245): one action tier for tier-gap damage and crystal wear. An ability reads its own
-// tier, not the weapon's; a spell reads the spell's. The wear paths (ApplyCommitCosts, ApplyCrystalWearOn)
-// pass ResolveActionTier, so pinning it pins both.
+// Q-245
 
 #if WITH_DEV_AUTOMATION_TESTS
 

@@ -1,10 +1,4 @@
-// VendorServiceWidget.h
-// PLACEHOLDER UI (B-445, D-177, D-193): a vendor's Sell and Dismantle, until the vendor screen (B-456) has them as
-// tabs. Plain buttons built in C++, opened with wor.UI.Vendor [Blacksmith|Jeweler|Spiritualist]. It walks the
-// vendor's services, the party's members and the member's things one at a time; the action asks first (what it
-// gives, and D-016's warning for a worn piece), then a second press does it. All rules are WoRVendorServices'.
-//
-// Built once in RebuildWidget; Refresh only rewrites the texts, so nothing is recreated inside the widget.
+// D-177, D-193, D-016
 
 #pragma once
 
@@ -22,13 +16,10 @@ class WORLD_OF_REFRACTION_API UVendorServiceWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Add a fresh one to PC's viewport for Vendor (UI-only input, cursor on). Null when PC is null. */
 	static UVendorServiceWidget *Open(APlayerController *PC, EMerchantType Vendor);
 
-	/** Re-read the rows and rewrite the texts. */
 	void Refresh();
 
-	/** Debug: the lines as shown. */
 	FString GetVendorServiceString() const;
 
 protected:
@@ -67,7 +58,6 @@ private:
 	int32 ServiceIndex = 0;
 	int32 MemberIndex = 0;
 	int32 ItemIndex = 0;
-	/** The action was pressed once and its confirm text is up; the next press runs it. */
 	bool bConfirming = false;
 	FText Status;
 };

@@ -1,4 +1,3 @@
-// RunRewards.cpp
 
 #include "Trial/RunRewards.h"
 #include "Currency/CurrencyComponent.h"
@@ -15,7 +14,7 @@
 
 namespace
 {
-	// TODO: tune (B-073 first guesses). Indexed by EEncounterRank: Normal, MiniBoss, Boss, Elite.
+	// TODO: tune (B-073 first guesses).
 	constexpr int32 WIN_RUN_PRISMS[] = {20, 60, 120, 35};
 	constexpr int32 TALLY_HUB_GOLD[] = {10, 40, 100, 15};
 	constexpr int32 TALLY_GEAR_ESSENCE[] = {1, 4, 8, 2};
@@ -23,12 +22,10 @@ namespace
 	constexpr int32 CHEST_HUB_GOLD = 15;
 	constexpr int32 CHEST_GEAR_ESSENCE = 2;
 	constexpr int32 CHEST_SKILL_ESSENCE = 2;
-	/** Indexed by ETrialDifficulty: Easy, Medium, Hard. */
 	constexpr float DIFFICULTY_SCALE[] = {0.75f, 1.0f, 1.5f};
-	/** The further you got (D-006): beating the run's boss adds this share to the whole tally. */
+	// D-006
 	constexpr float BOSS_BEATEN_BONUS = 0.25f;
 
-	// Review fix: a new rank or difficulty must get its own row, not Normal's / Medium's.
 	constexpr int32 RANK_COUNT = static_cast<int32>(EEncounterRank::Elite) + 1;
 	static_assert(UE_ARRAY_COUNT(WIN_RUN_PRISMS) == RANK_COUNT && UE_ARRAY_COUNT(TALLY_HUB_GOLD) == RANK_COUNT
 					  && UE_ARRAY_COUNT(TALLY_GEAR_ESSENCE) == RANK_COUNT && UE_ARRAY_COUNT(TALLY_SKILL_ESSENCE) == RANK_COUNT,
@@ -71,7 +68,6 @@ namespace
 		}
 		if (Paid == 0)
 		{
-			// No GameState player yet (a headless world): the local player's wallet.
 			const APlayerController *PC = World->GetFirstPlayerController();
 			const AWoRPlayerState *Local = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
 			if (UCurrencyComponent *Wallet = Local ? Local->GetWallet() : nullptr)
@@ -137,8 +133,8 @@ int32 RunRewards::PayRunEndToPlayers(UWorld *World, const FRunPayout &Payout)
 	}
 	const int32 Paid = ForEachPlayerWallet(World, [&Payout](UCurrencyComponent &Wallet)
 	{
-		const TPair<ECurrencyType, int32> Parts[] = {{ECurrencyType::Prisms, Payout.HubGold}, // hub Gold (D-159 naming)
-													 {ECurrencyType::GearEssence, Payout.GetDormantEssence()}}; // B-550
+		const TPair<ECurrencyType, int32> Parts[] = {{ECurrencyType::Prisms, Payout.HubGold},  // D-159
+													 {ECurrencyType::GearEssence, Payout.GetDormantEssence()}};
 		for (const TPair<ECurrencyType, int32> &Part : Parts)
 		{
 			if (Part.Value > 0)

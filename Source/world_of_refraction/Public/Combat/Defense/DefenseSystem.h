@@ -1,5 +1,3 @@
-// DefenseSystem.h
-// Real-time defense system for Block/Parry/Dodge mechanics
 
 #pragma once
 
@@ -15,10 +13,6 @@
 #include "DefenseSystem.generated.h"
 
 class UCharacterDataComponent;
-
-// ========================================
-// STRUCTS
-// ========================================
 
 /**
  * Result of a defense attempt
@@ -53,11 +47,7 @@ struct WORLD_OF_REFRACTION_API FDefenseResult
 	FString FailureReason;
 };
 
-/**
- * One timestamped defense input (Stage 3). The buffer replaces the one-shot
- * DefenseChosen/bInputReceived model: each press APPENDS an entry, and each impact
- * frame match-and-consumes the latest unconsumed entry whose timing falls in window.
- */
+/** One timestamped defense input (Stage 3). */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FTimestampedDefenseInput
 {
@@ -69,10 +59,8 @@ struct WORLD_OF_REFRACTION_API FTimestampedDefenseInput
 	UPROPERTY(BlueprintReadOnly, Category = "Defense")
 	EDefenseDirection Direction = EDefenseDirection::None;
 
-	/** GetDefenseClockSeconds() at the moment of the press. */
 	double InputTime = 0.0;
 
-	/** Set once an impact frame has matched-and-consumed this entry. */
 	bool bConsumed = false;
 };
 
@@ -135,28 +123,14 @@ struct WORLD_OF_REFRACTION_API FDefenseState
 	UPROPERTY(BlueprintReadOnly, Category = "Defense")
 	EDefenseDirection DodgeDirection = EDefenseDirection::None;
 
-	/** GetDefenseClockSeconds() when the window opened */
 	double WindowOpenTime = 0.0;
 
-	/** Duration of window */
 	float WindowDuration = 0.3f;
 
-	/** Has player already submitted defense input? */
 	bool bInputReceived = false;
 
-	/**
-	 * Stage 3 timestamped input buffer. SubmitDefenseInput appends here; each impact
-	 * frame match-and-consumes from it (MatchAndConsumeInput). The single fields above
-	 * (DefenseChosen/DodgeDirection/bInputReceived) are now LEGACY — read only by the
-	 * non-melee/tail close path; the per-impact melee path reads this buffer.
-	 */
 	TArray<FTimestampedDefenseInput> InputBuffer;
 
-	/**
-	 * True for count-based (melee, bManualClose) windows. Gates the close-time parry
-	 * reflect OFF — melee resolves reflect PER IMPACT (ResolveImpactDefense), so the
-	 * lumped close must not reflect again on the legacy first-input decision.
-	 */
 	bool bCountBasedClose = false;
 };
 
@@ -181,40 +155,22 @@ struct WORLD_OF_REFRACTION_API FDefenseWindowConfig
 	float CueLeadTime = 0.1f;
 };
 
-// ========================================
-// DELEGATES
-// ========================================
-
-/** Broadcast when defense window opens */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnDefenseWindowOpened, AActor *, Defender, float, AttackSize, float, WindowDuration);
 
-/** Broadcast when defense window closes */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDefenseWindowClosed, AActor *, Defender, const FDefenseResult &, Result);
 
-/** Broadcast when player submits defense input */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnDefenseInputReceived, AActor *, Defender, EDefenseType, DefenseType, EDefenseDirection, Direction);
 
-/** Broadcast when visual cue should show (before window opens) */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDefenseCueTriggered, AActor *, Defender, float, TimeUntilWindow);
 
-/** Broadcast when parry reflects damage */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnParryReflect, AActor *, Defender, AActor *, Attacker, int32, ReflectedDamage);
 
-/** Broadcast per impact once its defense is resolved (Stage 3). Payoffs are content (later).
- *  AttackEnergyCost is the attack's BASE (pre-efficiency, raw authored) energy cost — the inherent
- *  worth, NOT the post-efficiency paid cost — so a reactive effect can scale off it (e.g. "on parry,
- *  gain EP = X% of the attack's cost"). 0 when the cost can't be resolved. */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_SixParams(FOnDefenseResolved, AActor *, Defender, AActor *, Attacker, EDefenseType, DefenseType, bool, bPerfect, int32, ImpactIndex, float, AttackEnergyCost);
 
-/** Broadcast when an impact's defense lands inside the perfect-timing window (Stage 3). */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FiveParams(FOnDefensePerfect, AActor *, Defender, AActor *, Attacker, EDefenseType, DefenseType, bool, bPerfect, int32, ImpactIndex);
 
-/** B-365 (D-158): Defender Perfect Guarded every hit (B-367b: a dodge never counts) of Attacker's attack or spell; once, at its last hit. */
+// D-158
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFlawlessParry, AActor *, Defender, AActor *, Attacker);
-
-// ========================================
-// DEFENSE SYSTEM
-// ========================================
 
 /**
  * UDefenseSystem
@@ -242,10 +198,6 @@ class WORLD_OF_REFRACTION_API UDefenseSystem : public UWoRFightSubsystem
 public:
 	virtual void Initialize(FSubsystemCollectionBase &Collection) override;
 	virtual void Deinitialize() override;
-
-	// ========================================
-	// DEFENSE WINDOW MANAGEMENT
-	// ========================================
 
 	/**
 	 * Open a defense window for a defender
@@ -275,7 +227,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	FDefenseResult CloseDefenseWindow(AActor *Defender);
 
-	/** Drop every open window and its close timer without resolving it (B-030): called when a fight ends. */
 	void ResetForCombat();
 
 	/**
@@ -298,8 +249,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	void PlayDefenseAnimation(AActor *Defender, EDefenseType DefenseType, EDefenseDirection Direction = EDefenseDirection::None);
 
-	/** B-202 (Q-182): the Perfect Guard flash and sound at the defender, from its Cosmetics
-	 *  asset. The animation stays the Guard's block montage. */
+	/** The Perfect Guard flash and sound at the defender, from its Cosmetics asset. The animation stays the Guard's block montage. (Q-182) */
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	void PlayPerfectGuardFeedback(AActor *Defender);
 
@@ -309,44 +259,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Defense System")
 	bool IsDefenseWindowOpen(AActor *Defender) const;
 
-	/**
-	 * Resolve the local player's active defender — the actor with an OPEN window
-	 * whose CharacterData is NOT AI-controlled (the player's character currently
-	 * under attack). Returns nullptr if none (callers no-op safely).
-	 *
-	 * SINGLE-TARGET: returns the FIRST matching open-window player defender. This is
-	 * the seed for the multi-target model (solo sequential / MP simultaneous) — see
-	 * docs/Design/RealTimeDefenseRework.md §13. Multi-target routing is Stage 6.
-	 */
+	/** Resolve the local player's active defender — the actor with an OPEN window whose CharacterData is NOT AI-controlled (the player's character currently under attack). */
 	UFUNCTION(BlueprintPure, Category = "Defense System")
 	AActor *GetActiveDefenderForLocalPlayer() const;
 
-	/**
-	 * Match-and-consume one impact against the input buffer (Stage 3 mutator).
-	 *
-	 * Finds the LATEST unconsumed buffer entry whose delta = ImpactTime - InputTime
-	 * falls in [0, EffectiveWindow], marks it consumed, and returns the match
-	 * (bPerfect when delta <= PerfectThreshold). No in-window entry → {bMatched=false}.
-	 * EffectiveWindow is the attacker→defender duel (GetEffectiveDefenseInputWindow): the
-	 * attacker is read from the live state, AttackType selects the attacker's speed stat.
-	 *
-	 * Mutates the LIVE ActiveDefenseStates entry (GetDefenseState returns a copy and
-	 * cannot consume), so callers at the impact frame get an authoritative per-impact result.
-	 *
-	 * Window = duel × per-impact DIFFICULTY (cluster 4): each candidate press is tested against
-	 * EffectiveWindow × DefenseDifficultyMultiplier(Difficulty.<press's DefenseType>), re-floored at
-	 * MINIMUM_DEFENSE_WINDOW. Difficulty carries CONCRETE tiers resolved by the caller (DefenseSystem
-	 * stays asset-free); an all-Inherit triple resolves to Easy ×1.0 — unchanged, the empty/guard case.
-	 */
+	/** Match-and-consume one impact against the input buffer (Stage 3 mutator). */
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	FDefenseInputMatch MatchAndConsumeInput(AActor *Defender, double ImpactTime, EActionType AttackType,
 											const FDefenseDifficultyTriple &Difficulty);
 
-	/**
-	 * Apply a parry's reflected damage to the attacker and broadcast OnParryReflect.
-	 * Public so the per-impact resolver (ActionExecutor::ResolveImpactDefense) can reflect
-	 * each parried impact's own slice (Stage 3) instead of the lumped close.
-	 */
+	/** Apply a parry's reflected damage to the attacker and broadcast OnParryReflect. */
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	void ApplyParryReflect(AActor *Attacker, AActor *Defender, int32 ReflectedDamage);
 
@@ -362,33 +284,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Defense System")
 	float GetRemainingWindowTime(AActor *Defender) const;
 
-	/**
-	 * The one clock every defense timestamp uses (window open, press, impact): world time,
-	 * so it stops while the game is paused and follows time dilation like the window timers.
-	 * Returns 0.0 with no world.
-	 */
 	static double GetDefenseClockSeconds(const UObject *WorldContext);
 
-	// ========================================
-	// DEFENSE WINDOW DUEL
-	// ========================================
-
-	/**
-	 * Effective defense input window for this attacker→defender duel: the tuned base
-	 * DefenseInputWindow WIDENED by the defender's Reflex (CalculateReflexWindowBonus) and
-	 * NARROWED by the attacker's speed (CalculateSpeedWindowPenalty, type-aware: physical →
-	 * ActionSpeed/Body, spell → SpellSpeed/Mind), floored at MINIMUM_DEFENSE_WINDOW.
-	 *   window = max(MINIMUM_DEFENSE_WINDOW, base + defenderReflexBonus − attackerSpeedPenalty)
-	 * Base on the subsystem, per-character terms through CharacterData.
-	 * Null-safe on BOTH sides: a missing attacker / component / CharacterData simply drops that
-	 * side's term (no crash). Equal Reflex/ActionSpeed points + equal Body world level cancel to base.
-	 */
+	/** Effective defense input window for this attacker→defender duel: the tuned base DefenseInputWindow WIDENED by the defender's Reflex (CalculateReflexWindowBonus) and NARROWED by the attacker's speed (CalculateSpeedWindowPenalty, type-aware: physical → ActionSpeed/Body, spell → SpellSpeed/Mind), floored at MINIMUM_DEFENSE_WINDOW. window = max(MINIMUM_DEFENSE_WINDOW, base + defenderReflexBonus − attackerSpeedPenalty) Base on the subsystem, per-character terms through CharacterData. */
 	UFUNCTION(BlueprintPure, Category = "Defense System")
 	float GetEffectiveDefenseInputWindow(AActor *Defender, AActor *Attacker, EActionType AttackType) const;
-
-	// ========================================
-	// DAMAGE CALCULATION
-	// ========================================
 
 	/**
 	 * Calculate final damage after defense. Dodge succeeds on TIMING alone (the attack-size
@@ -404,10 +304,6 @@ public:
 		EDefenseType DefenseType,
 		bool bDefenseSuccessful,
 		bool bPerfect = false);
-
-	// ========================================
-	// EVENTS
-	// ========================================
 
 	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
 	FOnDefenseWindowOpened OnDefenseWindowOpened;
@@ -430,13 +326,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
 	FOnDefensePerfect OnDefensePerfect;
 
-	/** B-365: a Flawless Parry (FlawlessParry.h). A condition only, no built-in reward (D-158). */
+	/** A Flawless Parry (FlawlessParry.h). A condition only, no built-in reward (D-158). */
 	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
 	FOnFlawlessParry OnFlawlessParry;
-
-	// ========================================
-	// CONFIGURATION
-	// ========================================
 
 	/** Guard damage reduction on normal timing (0.5 = 50% reduction) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Defense System|Config")
@@ -471,34 +363,19 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Defense System|Config")
 	float AoeWindowDuration = 0.5f;
 
-	/** Max-duration FAILSAFE for manual-close (count-based) windows. Armed instead
-	 *  of DefaultWindowDuration when bManualClose is true: longer than any montage so
-	 *  the last-hit close pre-empts it on the happy path, shorter than the 10s action
-	 *  timeout so the window heals first if a Hit notify is missing/miscounted. */
+	/** Max-duration FAILSAFE for manual-close (count-based) windows. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Defense System|Config")
 	float MaxWindowDuration = 8.0f;
 
 private:
-	// ========================================
-	// INTERNAL STATE
-	// ========================================
 
-	/** Active defense states per defender */
 	TMap<TWeakObjectPtr<AActor>, FDefenseState> ActiveDefenseStates;
 
-	/** Timer handles for auto-closing windows */
 	TMap<TWeakObjectPtr<AActor>, FTimerHandle> WindowTimerHandles;
 
-	// ========================================
-	// INTERNAL METHODS
-	// ========================================
-
-	/** Called when window timer expires */
 	void OnWindowTimerExpired(AActor *Defender);
 
-	/** Apply reflected damage from parry */
 	void ApplyReflectedDamage(AActor *Attacker, int32 Damage);
 
-	/** Get CharacterDataComponent from actor */
 	UCharacterDataComponent *GetCharacterDataComponent(AActor *Actor) const;
 };

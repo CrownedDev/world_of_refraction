@@ -1,5 +1,3 @@
-// FCombatGridPosition.h
-// Combat grid position data structure
 
 #pragma once
 
@@ -30,8 +28,6 @@ struct FCombatGridPosition
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Grid", meta = (ClampMin = "0", ClampMax = "2"))
     int32 Column = 1;
     
-    // ==================== CONSTRUCTORS ====================
-    
     FCombatGridPosition() = default;
     
     FCombatGridPosition(int32 InTeamIndex, ECombatRow InRow, int32 InColumn)
@@ -41,9 +37,6 @@ struct FCombatGridPosition
     {
     }
     
-    // ==================== MODIFIER GETTERS ====================
-    
-    /** Get damage modifier based on row position */
     float GetDamageModifier() const
     {
         switch (Row)
@@ -55,7 +48,6 @@ struct FCombatGridPosition
         }
     }
     
-    /** Get defense modifier based on row position */
     float GetDefenseModifier() const
     {
         switch (Row)
@@ -67,28 +59,22 @@ struct FCombatGridPosition
         }
     }
     
-    // ==================== UTILITY ====================
-    
-    /** Get row index (0=Back, 1=Middle, 2=Front) */
     int32 GetRowIndex() const
     {
         return CombatRowHelpers::GetRowIndex(Row);
     }
     
-    /** Check if position is valid */
     bool IsValid() const
     {
         return TeamIndex >= 0 && TeamIndex <= 1 
             && Column >= 0 && Column < CombatGridConstants::GRID_COLUMNS;
     }
     
-    /** Get unique position ID for this team (0-8) */
     int32 GetPositionID() const
     {
         return GetRowIndex() * CombatGridConstants::GRID_COLUMNS + Column;
     }
     
-    /** Get formatted string for debugging */
     FString ToString() const
     {
         return FString::Printf(TEXT("Team%d [%s, Col%d]"), 
@@ -96,8 +82,6 @@ struct FCombatGridPosition
             *CombatRowHelpers::GetRowName(Row), 
             Column);
     }
-    
-    // ==================== OPERATORS ====================
     
     bool operator==(const FCombatGridPosition& Other) const
     {

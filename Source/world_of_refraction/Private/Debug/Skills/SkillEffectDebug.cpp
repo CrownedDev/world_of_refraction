@@ -1,12 +1,9 @@
-// SkillEffectDebug.cpp
 
 #include "Debug/Skills/SkillEffectDebug.h"
 #include "Skills/Effects/FSkillEffect.h"
 
 namespace
 {
-    // Mirrors FSkillEffect::GetDescription's StaticEnum usage so it compiles wherever
-    // FSkillEffect.h does. Returns the raw enumerator name for the value.
     template <typename TEnum>
     FString EnumName(TEnum Value)
     {
@@ -24,7 +21,6 @@ FString SkillEffectDebug::DescribeEffect(const FSkillEffect &Effect)
         Out += FString::Printf(TEXT("  Name=\"%s\"\n"), *Effect.EffectName);
     }
 
-    // ---- Conditions[] ----
     Out += FString::Printf(TEXT("  Conditions[%d]:\n"), Effect.Conditions.Num());
     for (int32 i = 0; i < Effect.Conditions.Num(); ++i)
     {
@@ -35,7 +31,6 @@ FString SkillEffectDebug::DescribeEffect(const FSkillEffect &Effect)
             *EnumName(C.Subject));
     }
 
-    // ---- Payloads[] ----
     Out += FString::Printf(TEXT("  Payloads[%d]:\n"), Effect.Payloads.Num());
     for (int32 i = 0; i < Effect.Payloads.Num(); ++i)
     {

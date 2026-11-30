@@ -1,4 +1,3 @@
-// CurseClearWidget.cpp
 
 #include "UI/Hub/CurseClearWidget.h"
 
@@ -69,7 +68,6 @@ namespace CurseClearBuild
 		return GI ? GI->GetSubsystem<UCurseSubsystem>() : nullptr;
 	}
 
-	/** The curse asset's title (Crown's text), else its id. */
 	FText NameOf(FName CurseId)
 	{
 		for (const UCurseData *Curse : UCurseData::GatherAll())
@@ -82,7 +80,7 @@ namespace CurseClearBuild
 		return FText::FromName(CurseId);
 	}
 
-	/** B-390 (D-169): "F-Tier, clearing costs 10 Pillar Essence" (the asset defaults when none is authored). */
+	// D-169
 	FText PriceOf(const UCurseSubsystem &Curses, FName CurseId)
 	{
 		const UCurseData *Curse = Curses.FindCurseAsset(CurseId);
@@ -117,7 +115,7 @@ bool UCurseClearWidget::CanClearHere(const UObject *Context)
 	const UWorld *World = Context ? Context->GetWorld() : nullptr;
 	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	return !(Run && Run->IsRunActive()); // no run subsystem (a test world, the menu): not in a run, so the hub's rule
+	return !(Run && Run->IsRunActive());
 }
 
 TSharedRef<SWidget> UCurseClearWidget::RebuildWidget()
@@ -207,7 +205,7 @@ void UCurseClearWidget::HandleClearClicked()
 	{
 		return;
 	}
-	// B-390 (D-169): paid in the curse's essence by its tier, from the player's wallet.
+	// D-169
 	const FName CurseId = Held[SelectedIndex];
 	FText Refusal;
 	if (Curses->PayToClearCurse(CurseId, CurrencyWallet::FindFor(GetOwningPlayerPawn()), Refusal))

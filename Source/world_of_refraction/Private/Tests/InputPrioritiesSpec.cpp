@@ -1,6 +1,3 @@
-// InputPrioritiesSpec.cpp
-// B-129: mapping-context priorities are named (WoRInputPriority), not literals; the combat menu keys sit above the
-// combat context, and the exploration controller's default comes from the same table.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,7 +18,6 @@ void FInputPrioritiesSpec::Define()
 
 	It("gives the exploration controller its named default", [this]()
 	{
-		// The field is protected (designer-tunable): read the class default through its UPROPERTY.
 		const AExplorationPlayerController *Defaults = GetDefault<AExplorationPlayerController>();
 		const FIntProperty *Priority = FindFProperty<FIntProperty>(AExplorationPlayerController::StaticClass(), TEXT("ExplorationMappingPriority"));
 		if (TestNotNull(TEXT("class default"), Defaults) && TestNotNull(TEXT("the priority property"), Priority))

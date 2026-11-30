@@ -1,6 +1,3 @@
-// BalanceSimRecorder.h
-// B-292: fills one FBalanceFightRecord from the fight's existing broadcasts (damage, kills, turns, rounds, status
-// breaks). Dynamic delegates need a UFUNCTION target, hence a UObject. Bind once per world, Begin() per fight.
 
 #pragma once
 
@@ -20,7 +17,6 @@ class UBalanceSimRecorder : public UObject
 
 public:
 	FBalanceFightRecord Record;
-	/** The fight's end state from its result (the orchestrator may already be Idle again when the tick returns). */
 	TOptional<ECombatState> FinalState;
 
 	void Listen(UActionExecutor *Executor, ACombatOrchestrator *Orchestrator, UTurnManager *Turns, UStatusBuildupManager *Buildup)
@@ -46,7 +42,6 @@ public:
 		}
 	}
 
-	/** A fresh record for the next fight; Party tells the sides apart. */
 	void Begin(FName MatchupId, int32 Seed, const TArray<AActor *> &InParty)
 	{
 		Record = FBalanceFightRecord();
@@ -68,7 +63,7 @@ public:
 		{
 			return;
 		}
-		if (Attacker) // no attacker (damage over time, status): counted as a hit, on neither side
+		if (Attacker)
 		{
 			const bool bParty = IsParty(Attacker);
 			(bParty ? Record.PartyDamage : Record.EnemyDamage) += Damage;

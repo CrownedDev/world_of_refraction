@@ -1,7 +1,3 @@
-// FieldMovementMoves.cpp
-// B-214c: UFieldMovementComponent's ground and air moves (glide, high / double jump, air dash, wall-run). Server side:
-// a client reaches them through ActivateFieldSkill (its Server RPC); the glide / wall-run state replicates so the
-// owning client's gravity matches.
 
 #include "Field/FieldMovementComponent.h"
 
@@ -26,7 +22,6 @@ namespace FieldMovesHelpers
 		return Character ? Character->GetCharacterMovement() : nullptr;
 	}
 
-	/** The aim: the controller's view (the camera), else the pawn's facing. */
 	FVector AimOf(const ACharacter *Character)
 	{
 		return Character->GetController() ? Character->GetControlRotation().Vector() : Character->GetActorForwardVector();
@@ -36,7 +31,7 @@ namespace FieldMovesHelpers
 bool UFieldMovementComponent::SpendFieldEP(int32 Amount)
 {
 	UCharacterDataComponent *CharComp = GetCharacterData();
-	const int32 Cost = GetFieldEPCost(Amount); // B-214h: the seated evolution's discount
+	const int32 Cost = GetFieldEPCost(Amount);
 	if (!CharComp || CharComp->CurrentEP < Cost)
 	{
 		return false;
@@ -50,7 +45,7 @@ EFieldSkillRefusal UFieldMovementComponent::ToggleGlide()
 	const UCharacterMovementComponent *Movement = FieldMovesHelpers::MovementOf(GetOwner());
 	if (!Movement || !HasAuthority())
 	{
-		return EFieldSkillRefusal::NoMovement; // a client uses ActivateFieldSkill (its Server RPC)
+		return EFieldSkillRefusal::NoMovement;
 	}
 	if (bGliding)
 	{
@@ -70,7 +65,7 @@ EFieldSkillRefusal UFieldMovementComponent::ToggleGlide()
 	}
 	SpendFieldEP(FieldSkillRules::GLIDE_EP_COST);
 	SetGliding(true);
-	StepMoves(); // the fall is capped at once
+	StepMoves();
 	return EFieldSkillRefusal::None;
 }
 
@@ -128,7 +123,7 @@ EFieldSkillRefusal UFieldMovementComponent::AirDash()
 	const FVector Aim = FieldMovesHelpers::AimOf(Character).GetSafeNormal();
 	if (FieldSkillRules::IsBlinkAirDash(GetSourceElement(GetActiveFieldSkill().Source)))
 	{
-		// Lightning: short swept blinks (stopping at a wall), then a hover: no fall speed carried. TODO: VFX per blink.
+		// TODO: VFX per blink.
 		int32 Blinks = 0;
 		for (; Blinks < FieldSkillRules::AIR_DASH_BLINK_COUNT; ++Blinks)
 		{
@@ -153,12 +148,12 @@ void UFieldMovementComponent::NotifyLanded()
 {
 	bAirJumpUsed = false;
 	bAirDashUsed = false;
-	bSuperLaunchGlidePending = false; // B-214e: landed before the top
+	bSuperLaunchGlidePending = false;
 	bWallRunSpent = false;
 	WallRunSeconds = 0.0f;
 	SetGliding(false);
 	SetWallRunning(false);
-	UpdateMoveStepTimer(); // the step timer may have run only for the super launch
+	UpdateMoveStepTimer();
 }
 
 void UFieldMovementComponent::HandleLanded(const FHitResult &Hit)
@@ -182,7 +177,7 @@ void UFieldMovementComponent::ApplyWallRunStep(bool bWallBeside, const FVector &
 	{
 		if (bWallRunning)
 		{
-			bWallRunSpent = true; // once per airtime: off the wall, or out of time
+			bWallRunSpent = true;
 			SetWallRunning(false);
 		}
 		return;
@@ -192,7 +187,6 @@ void UFieldMovementComponent::ApplyWallRunStep(bool bWallBeside, const FVector &
 		SetWallRunning(true);
 	}
 	WallRunSeconds += FieldSkillRules::MOVE_STEP_INTERVAL;
-	// Along the wall at the same speed, height held.
 	const FVector::FReal Speed = Movement->Velocity.Size2D();
 	const FVector Along = FVector::VectorPlaneProject(FVector(Movement->Velocity.X, Movement->Velocity.Y, 0.0f), WallNormal).GetSafeNormal2D();
 	Movement->Velocity = Along * Speed;
@@ -208,16 +202,16 @@ void UFieldMovementComponent::StepMoves()
 	}
 	if (bFlying)
 	{
-		ApplyFlightStep(); // B-214d
+		ApplyFlightStep();
 	}
 	if (bSuperLaunchGlidePending && Movement->IsFalling() && Movement->Velocity.Z <= 0.0)
 	{
-		bSuperLaunchGlidePending = false; // B-214e: the top of the launch: a free glide down
+		bSuperLaunchGlidePending = false;
 		SetGliding(true);
 	}
 	if (bGliding && !Movement->IsFalling())
 	{
-		SetGliding(false); // out of the air without a landing event (water, a teleport, a scripted mode)
+		SetGliding(false);
 	}
 	if (bGliding)
 	{
@@ -225,7 +219,6 @@ void UFieldMovementComponent::StepMoves()
 	}
 	if (bEnhancedSprintActive && Movement->IsFalling())
 	{
-		// A wall to the left or right of the facing.
 		const FVector Start = Character->GetActorLocation();
 		const FVector Side = Character->GetActorRightVector();
 		FCollisionQueryParams Params(SCENE_QUERY_STAT(FieldWallRun), false, Character);
@@ -284,7 +277,7 @@ void UFieldMovementComponent::SetWallRunning(bool bOn)
 	{
 		if (UCharacterMovementComponent *Movement = FieldMovesHelpers::MovementOf(GetOwner()))
 		{
-			Movement->Velocity.Z = 0.0f; // the height is held from here
+			Movement->Velocity.Z = 0.0f;
 		}
 	}
 	ApplyAirMoveState();

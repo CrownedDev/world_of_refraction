@@ -1,4 +1,3 @@
-// WoRActionCosts.cpp
 
 #include "GAS/WoRActionCosts.h"
 #include "AbilitySystemComponent.h"
@@ -13,7 +12,6 @@
 
 namespace
 {
-	/** A cost GE has no level: the amount is the SetByCaller. */
 	constexpr float COST_EFFECT_LEVEL = 1.0f;
 
 	int32 GWoRCostsUseGAS = 0;
@@ -57,7 +55,6 @@ namespace
 		}
 		if (!ASC->ApplyGameplayEffectSpecToSelf(*Spec.Data.Get()).WasSuccessfullyApplied())
 		{
-			// Something blocked the GE (a tag requirement, an immunity): pay the old way, never cast free.
 			UE_LOG(LogWoR, Log, TEXT("[Costs] %s: the %s cost GE did not apply; paying the old way"), *GetNameSafe(Payer), What);
 			return false;
 		}
@@ -84,7 +81,6 @@ bool WoRCosts::PaysThroughGAS(const AActor *Payer)
 	}
 	const UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Payer);
 	const UCharacterDataComponent *Char = Payer->FindComponentByClass<UCharacterDataComponent>();
-	// The Vitals set reads the character from the ASC's owner, so a cost is paid through GAS only when that is Payer.
 	return ASC && ASC->GetOwner() == Payer && ASC->GetSet<UWoRAttributeSet_Vitals>() && Char && Char->CharacterData;
 }
 

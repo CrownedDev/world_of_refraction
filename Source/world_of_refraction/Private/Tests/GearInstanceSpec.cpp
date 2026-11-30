@@ -1,7 +1,4 @@
-// GearInstanceSpec.cpp
-// B-301 (D-110 unified loadout, step 1): FGearInstance holds a weapon or an adapter once. Converting today's weapon or
-// ring entry to it and back keeps every field; the kind follows the asset; and the element rule is one for both kinds:
-// the attachment's element, None when it is broken (CL-24).
+// D-110, CL-24
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -107,4 +104,4 @@ void FGearInstanceSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

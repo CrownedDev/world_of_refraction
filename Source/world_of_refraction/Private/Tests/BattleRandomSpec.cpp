@@ -1,6 +1,3 @@
-// BattleRandomSpec.cpp
-// B-010: the per-battle random stream. Same seed, same draws and same crits; the seed
-// is set when combat starts, and wor.Battle.Seed forces it for a replay.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,7 +14,7 @@ namespace
 	constexpr int32 BATTLE_RANDOM_OTHER_SEED = 1337;
 	constexpr int32 BATTLE_RANDOM_FORCED_SEED = 777001;
 	constexpr int32 BATTLE_RANDOM_DRAWS = 32;
-	constexpr int32 BATTLE_RANDOM_DRAW_KINDS = 4; // FRand, RandRange, FRandRange, RandBool per round
+	constexpr int32 BATTLE_RANDOM_DRAW_KINDS = 4;
 	constexpr int32 BATTLE_RANDOM_INT_MAX = 9;
 	constexpr float BATTLE_RANDOM_FLOAT_MIN = -5.0f;
 	constexpr float BATTLE_RANDOM_FLOAT_MAX = 5.0f;
@@ -33,7 +30,6 @@ BEGIN_DEFINE_SPEC(FBattleRandomSpec, "WoR.Combat.BattleRandom",
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	UBattleRandomSubsystem *BattleRandom = nullptr;
 
-	/** One round of every draw kind, flattened to floats so two runs compare in one array. */
 	TArray<float> DrawSequence()
 	{
 		TArray<float> Draws;
@@ -48,8 +44,6 @@ BEGIN_DEFINE_SPEC(FBattleRandomSpec, "WoR.Combat.BattleRandom",
 		return Draws;
 	}
 
-	/** A run of coin-flip-crit hits between two fresh combatants: which ones crit, and the damage.
-	 *  Reseeds with Seed first unless Seed is 0 (then the stream is used as it stands). */
 	TArray<int32> CritRun(int32 Seed)
 	{
 		TArray<int32> Damage;
@@ -73,7 +67,6 @@ BEGIN_DEFINE_SPEC(FBattleRandomSpec, "WoR.Combat.BattleRandom",
 		for (int32 Hit = 0; Hit < BATTLE_RANDOM_HITS; ++Hit)
 		{
 			const FDamageCalculationResult Result = Calculator->CalculateDamage(Attacker, Defender, Input);
-			// Negative marks a crit, so one array carries both the crit pattern and the numbers.
 			Damage.Add(Result.bWasCritical ? -Result.FinalDamage : Result.FinalDamage);
 		}
 		return Damage;
@@ -193,7 +186,6 @@ void FBattleRandomSpec::Define()
 		}
 		SetSeedCVar(BATTLE_RANDOM_FORCED_SEED);
 
-		// Each fight: StartCombat seeds, then the fight's crit rolls run on that stream (no reseed).
 		TArray<int32> Fights[2];
 		for (TArray<int32> &FightRolls : Fights)
 		{
@@ -223,4 +215,4 @@ void FBattleRandomSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

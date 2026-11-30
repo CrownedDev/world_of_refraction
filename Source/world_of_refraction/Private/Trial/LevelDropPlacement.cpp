@@ -1,4 +1,3 @@
-// LevelDropPlacement.cpp
 
 #include "Trial/LevelDropPlacement.h"
 
@@ -82,9 +81,8 @@ int32 WoRLevelDrops::GetLiveLevel(const UWorld *World, const FPartyMember &Membe
 	}
 	const UTrialRunSubsystem *Run = LevelDropRun(World);
 	const int32 Earned = Run ? Run->GetRunEarnedLevels(UPoolSubsystem::GetCharacterKey(Member), Pillar) : 0;
-	// B-348b: the member's saved head-start is part of its live level too (UCharacterDataComponent::SeedWorldStats).
 	const int32 HeadStart = Pillar == EWorldPillar::Mind ? Member.HeadStartMind : Pillar == EWorldPillar::Body ? Member.HeadStartBody : Member.HeadStartSpirit;
-	// B-555 (D-237): outside a run the kept levels count, as on the pawn (SeedWorldStats).
+	// D-237
 	const int32 Kept = Run && Run->IsRunActive() ? 0 : Member.GetKept(Pillar);
 	return FMath::Min(AssetLevel(*Member.CharacterData, Pillar) + HeadStart + Earned + Kept, WorldStatConstants::LIVE_MAX);
 }
@@ -114,10 +112,8 @@ FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCur
 	{
 		return LOCTEXT("BuyNoRun", "No run to buy a point in");
 	}
-	// No check of the place here: the player's way in is the shrine that sells points this run
-	// (WoRRestSpot::TryBuyPointHere; B-502, D-214), which checks it. The point is placed at a rest spot (TryPlaceLevel).
+	// D-214
 	const FText Name = FText::FromString(Member.CharacterData->Name);
-	// B-364: a point at the cap goes over-cap, so buying stops only when every pillar is at 7 with 3 over-cap points.
 	const bool bAllFull = IsPillarFull(World, Member, EWorldPillar::Mind) && IsPillarFull(World, Member, EWorldPillar::Body)
 						  && IsPillarFull(World, Member, EWorldPillar::Spirit);
 	if (bAllFull)
@@ -133,7 +129,7 @@ FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCur
 		Wallet = Player ? Player->GetWallet() : nullptr;
 	}
 	const int32 Price = GetPointPrice(World, Member);
-	if (!Wallet || !Wallet->Spend(ECurrencyType::Gold, Price)) // the run currency (shown as Prisms, D-159)
+	if (!Wallet || !Wallet->Spend(ECurrencyType::Gold, Price))  // D-159
 	{
 		return FText::Format(LOCTEXT("BuyTooFew", "Not enough {1}."), FText::AsNumber(Price), WoRGameNames::GetCurrencyName(ECurrencyType::Gold));
 	}
@@ -151,19 +147,18 @@ FText WoRLevelDrops::TryPlaceLevel(UWorld *World, const FPartyMember &Member, EW
 	{
 		return LOCTEXT("NoRun", "No run to place a level in");
 	}
-	// B-363 (D-156): points are placed at a rest spot, not after the fight.
+	// D-156
 	if (!Run->IsAtRestSpot())
 	{
 		return LOCTEXT("NotAtRest", "Pillar levels are placed at a rest spot");
 	}
 	const FName MemberKey = UPoolSubsystem::GetCharacterKey(Member);
 	const FText Name = FText::FromString(Member.CharacterData->Name);
-	// B-223b: a character's levels go only to its own pillars.
 	if (Run->GetUnspentLevels(MemberKey) <= 0)
 	{
 		return FText::Format(LOCTEXT("NoneWaiting", "{0} has no pillar levels to place"), Name);
 	}
-	// B-364 (D-157): past the cap a point becomes an over-cap point (at most 3 per pillar, each +5 % to its sub-stats).
+	// D-157
 	if (GetLiveLevel(World, Member, Pillar) >= WorldStatConstants::LIVE_MAX)
 	{
 		if (!Run->AddRunOverCap(MemberKey, Pillar))
@@ -174,13 +169,12 @@ FText WoRLevelDrops::TryPlaceLevel(UWorld *World, const FPartyMember &Member, EW
 		Run->TakeUnspentLevel(MemberKey);
 		if (UCharacterDataComponent *Comp = FindSpawnedMember(World, Member))
 		{
-			Comp->RecomputeMaxPools(); // review: a Body or Spirit over-cap point lifts MaxHP / MaxEP now, not at the next spawn
+			Comp->RecomputeMaxPools();
 		}
 		UE_LOG(LogTemp, Log, TEXT("[LevelDrops] %s +1 over-cap %s (now %d; %d left to place)"), *MemberKey.ToString(),
 			   *GetPillarName(Pillar).ToString(), GetOverCap(World, Member, Pillar), Run->GetUnspentLevels(MemberKey));
 		return FText::GetEmpty();
 	}
-	// A spawned member records into the run itself (AddEarnedWorldStat); one not in the level reads it at its next spawn.
 	if (UCharacterDataComponent *Comp = FindSpawnedMember(World, Member))
 	{
 		Comp->AddEarnedWorldStat(Pillar, 1);

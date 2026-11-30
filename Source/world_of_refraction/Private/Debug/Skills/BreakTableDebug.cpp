@@ -1,5 +1,3 @@
-// BreakTableDebug.cpp
-// B-274: wor.Breaks.Print lists every status-break row (BreakTable::GetBreakTableString).
 
 #include "Skills/Effects/BreakTable.h"
 #include "HAL/IConsoleManager.h"

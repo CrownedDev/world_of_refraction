@@ -1,6 +1,4 @@
-// PillarsOnlySpec.cpp
-// B-330 (D-123): the player picks pillars only. A level-up raises a pillar and grants no sub-stat points; the
-// sub-stat budget is the same at every pillar level (Q-330).
+// D-123, Q-330
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -16,7 +14,6 @@ namespace
 	constexpr int32 PILLARS_TEST_ONE_LEVEL = 1;
 	constexpr int32 PILLARS_TEST_RAW_DAMAGE = 6;
 	constexpr int32 PILLARS_TEST_DEFENSE = 4;
-	/** The enemy caliber (World Stat Points per kill) is unchanged by B-330: 30 + 3 per pillar level. */
 	constexpr int32 PILLARS_TEST_CALIBER_AT_ZERO = 30;
 	constexpr int32 PILLARS_TEST_CALIBER_AT_MAX = 93;
 }

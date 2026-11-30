@@ -1,6 +1,3 @@
-// ElementTableDebug.h
-// Debug utilities for the element table (ElementTable, B-271): every row, and a comparison of each
-// row against the old per-element functions. Console: wor.Elements.Print, wor.Elements.Compare.
 
 #pragma once
 
@@ -18,7 +15,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Debug|Combat")
 	static FString GetElementTableString();
 
-	/** Every place the table disagrees with an old per-element function; empty when they all agree. */
 	static TArray<FString> CompareElements();
 
 	/** Logs CompareElements (or that every row agrees) and shows the count on screen. */

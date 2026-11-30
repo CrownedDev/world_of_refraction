@@ -1,21 +1,16 @@
-// InventoryData.cpp
-// Per-character inventory + saved loadouts. Validation cross-checks each
-// FSavedLoadout against the asset's ownership lists.
 
 #include "Inventory/InventoryData.h"
-#include "Equipment/Crystals/StatStone.h" // StatStone::RowType (B-353)
+#include "Equipment/Crystals/StatStone.h"
 #include "WoRLog.h"
 
 #include "Skills/Definitions/AbilityData.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
-#include "Equipment/Crystals/CrystalTypeHelpers.h" // IsGemType — split CrystalStock gem/stone for the cap check
+#include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Inventory/InventoryConstants.h"
 #include "Inventory/ItemTier.h"
 #include "Equipment/Rings/RingData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Equipment/Weapons/WeaponData.h"
-
-// ==================== VALIDATION ====================
 
 TArray<FString> UInventoryData::GetValidationErrors(TOptional<bool> bCharacterIsBrokenDarkness, int32 SpellDiscount,
                                                    bool bCheckSpellBudget) const
@@ -30,11 +25,6 @@ TArray<FString> UInventoryData::GetValidationErrors(TOptional<bool> bCharacterIs
             DefaultActiveLoadoutIndex, SavedLoadouts.Num()));
     }
 
-    // ---------- Authored crystal per-tier caps ----------
-    // CrystalStock is MIXED gem+stone; at load it splits to the runtime Crystals / Stones pools, each
-    // capped CRYSTAL_PER_TIER_CAP per tier INDEPENDENTLY. So validate the gem entries and the stone
-    // entries separately per tier — matching the runtime CanAddCount semantics (a tier can hold up
-    // to 20 gems AND 20 stones). Empty CrystalStock skips the loops entirely.
     {
         TMap<EItemTier, int32> GemByTier;
         TMap<EItemTier, int32> StoneByTier;
@@ -49,7 +39,7 @@ TArray<FString> UInventoryData::GetValidationErrors(TOptional<bool> bCharacterIs
                     static_cast<int32>(Pair.Key.StoneStat),
                     Pair.Value));
             }
-            // B-353 (D-142): a StatStone needs a sub-stat with a stone row, else it is inert (no bonus, no name).
+            // D-142
             if (Pair.Key.Type == ECrystalType::StatStone && StatStone::RowType(Pair.Key) == ECrystalType::StatStone)
             {
                 Errors.Add(FString::Printf(
@@ -93,14 +83,11 @@ TArray<FString> UInventoryData::GetValidationErrors(TOptional<bool> bCharacterIs
         const FString Prefix = FString::Printf(
             TEXT("Loadout[%d] '%s': "), LoadoutIdx, *Loadout.LoadoutName);
 
-        // Struct-internal errors (slot consistency, count caps, BD rules)
         for (const FString &Err : Loadout.GetValidationErrors(bCharacterIsBrokenDarkness, SpellDiscount, bCheckSpellBudget))
         {
             Errors.Add(Prefix + Err);
         }
 
-        // Cross-check: every referenced asset must appear in its
-        // ownership list.
         if (UWeaponData *Weapon = Loadout.GetPrimaryWeapon())
         {
             if (!Weapons.Contains(Weapon))
@@ -151,11 +138,6 @@ TArray<FString> UInventoryData::GetValidationErrors(TOptional<bool> bCharacterIs
             }
         }
 
-        // [9.5b] Inventory/EquippedItems cross-check removed: under the transfer
-        // model, equipped slots are debited from inventory at equip time, so
-        // consistency is invariant by construction — no runtime cross-validation
-        // needed.
-
         for (USpellData *Spell : Loadout.GetAllSpells())
         {
             if (Spell && !Spells.Contains(Spell))
@@ -198,8 +180,6 @@ void UInventoryData::GetStandaloneValidation(TArray<FString> &OutErrors, TArray<
     }
 }
 
-// ==================== EDITOR ====================
-
 #if WITH_EDITOR
 EDataValidationResult UInventoryData::IsDataValid(FDataValidationContext &Context) const
 {
@@ -225,8 +205,6 @@ void UInventoryData::PostEditChangeProperty(FPropertyChangedEvent &PropertyChang
 {
     Super::PostEditChangeProperty(PropertyChangedEvent);
 
-    // Auto-name empty entries as "Loadout N" (1-indexed). Designer-set
-    // names are preserved — only empties are filled.
     for (int32 i = 0; i < SavedLoadouts.Num(); ++i)
     {
         if (SavedLoadouts[i].LoadoutName.IsEmpty())
@@ -235,13 +213,8 @@ void UInventoryData::PostEditChangeProperty(FPropertyChangedEvent &PropertyChang
         }
     }
 
-    // Mirrors ULoadoutData::PostEditChangeProperty per-loadout clearing
-    // logic. USTRUCT-internal edits don't trigger PostEditChangeProperty on
-    // the owning UObject — so we sweep every SavedLoadouts entry on any
-    // edit. Editor-only, runs once per user interaction; perf is irrelevant.
     for (FSavedLoadout &Loadout : SavedLoadouts)
     {
-        // Class-based clears
         if (Loadout.RequiredClass != ECharacterClass::Generic)
         {
             Loadout.SecondarySlotType = ESecondarySlotType::None;
@@ -255,13 +228,12 @@ void UInventoryData::PostEditChangeProperty(FPropertyChangedEvent &PropertyChang
             Loadout.BDSpellPools.Empty();
         }
 
-        // B-480 (D-210): a Generic keeps its adapter entry beside its weapons; only a Refractor has none.
+        // D-210
         if (Loadout.RequiredClass == ECharacterClass::Caster)
         {
             Loadout.EquippedRings.Empty();
         }
 
-        // Resonator cannot use Ring primary
         if (Loadout.RequiredClass == ECharacterClass::Resonator &&
             Loadout.PrimarySlotType == EPrimarySlotType::Ring)
         {
@@ -269,7 +241,6 @@ void UInventoryData::PostEditChangeProperty(FPropertyChangedEvent &PropertyChang
             Loadout.PrimaryRing = nullptr;
         }
 
-        // Primary-slot-type based clears
         if (Loadout.PrimarySlotType != EPrimarySlotType::Weapon)
         {
             Loadout.PrimaryWeapon = nullptr;
@@ -286,7 +257,6 @@ void UInventoryData::PostEditChangeProperty(FPropertyChangedEvent &PropertyChang
             Loadout.PrimaryEvolution = nullptr;
         }
 
-        // Secondary slot type based clears
         if (Loadout.SecondarySlotType != ESecondarySlotType::Weapon)
         {
             Loadout.SecondaryWeapon = nullptr;
@@ -295,8 +265,6 @@ void UInventoryData::PostEditChangeProperty(FPropertyChangedEvent &PropertyChang
     }
 }
 #endif
-
-// ==================== DROPDOWN OPTIONS ====================
 
 TArray<FString> UInventoryData::GetActiveLoadoutOptions() const
 {
@@ -309,8 +277,6 @@ TArray<FString> UInventoryData::GetActiveLoadoutOptions() const
     return Options;
 }
 
-// ==================== DATA ASSET ====================
-
 FPrimaryAssetId UInventoryData::GetPrimaryAssetId() const
 {
     return FPrimaryAssetId(TEXT("InventoryData"), GetFName());
@@ -320,12 +286,7 @@ void UInventoryData::PostLoad()
 {
     Super::PostLoad();
 
-    // Gem-merge migration (§13.5): fold the deprecated ItemCrystals + RefinedCrystals into the
-    // unified CrystalStock so legacy .uasset files load without re-authoring. Idempotent — guarded
-    // on CrystalStock being empty, so a migrated / freshly-authored asset no-ops. Both old maps fold
-    // by FCrystalId (the bulk-load splits gem/stone later); the same Id in both maps SUMS (the two
-    // forms merge into the one dual-purpose stack). The old maps are cleared after folding so a
-    // re-save drops the duplicate. TODO: remove the deprecated maps + this fold after one save cycle.
+    // TODO: remove the deprecated maps + this fold after one save cycle.
     if (CrystalStock.Num() == 0 && (ItemCrystals.Num() > 0 || RefinedCrystals.Num() > 0))
     {
         for (const TPair<FCrystalId, int32> &Pair : ItemCrystals)

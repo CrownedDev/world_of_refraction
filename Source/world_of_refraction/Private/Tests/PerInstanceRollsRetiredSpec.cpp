@@ -1,7 +1,5 @@
-// PerInstanceRollsRetiredSpec.cpp
-// B-335 (D-127): per-instance random rolls retire (flagged OBSOLETE; deleted in the D-124 sweep). Gear keeps tier
-// and quality. The roll path is already off, so a fresh weapon, ring or evolution ships its authored stats unchanged:
-// no roll, no MaxPool seed. Every roll call (RerollSubstats / RerollPillars / RerollResistance) sits inside the
+// D-127
+// OBSOLETE; deleted in the D-124 sweep).
 // OBSOLETE path behind bRandomGenerateOnPickup or the editor preview buttons; this spec guards the default.
 
 #if WITH_DEV_AUTOMATION_TESTS

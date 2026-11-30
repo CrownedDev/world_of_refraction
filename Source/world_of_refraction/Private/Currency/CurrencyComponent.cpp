@@ -1,4 +1,3 @@
-// CurrencyComponent.cpp
 
 #include "Currency/CurrencyComponent.h"
 #include "Currency/CurrencyComponentDebug.h"
@@ -7,10 +6,6 @@
 #include "GameFramework/Actor.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
-
-// ============================================================
-// FCurrencyEntry / FCurrencyArray callbacks (need full UCurrencyComponent)
-// ============================================================
 
 void FCurrencyEntry::PostReplicatedAdd(const FCurrencyArray &InArray)
 {
@@ -30,19 +25,12 @@ void FCurrencyArray::NotifyEntryChanged(uint8 Key, int32 Amount) const
     }
 }
 
-// ============================================================
-// UCurrencyComponent
-// ============================================================
-
 UCurrencyComponent::UCurrencyComponent()
 {
     PrimaryComponentTick.bCanEverTick = false;
 
-    // Genuinely network-ready (the CharacterDataComponent reference omits this).
     SetIsReplicatedByDefault(true);
 
-    // Stamp wallet wiring once — runs on server AND clients, so client-side
-    // FastArray callbacks can route changes back to this component.
     EssenceWallet.OwnerComponent = this;
     EssenceWallet.WalletType = ECurrencyType::EssenceTyped;
 }
@@ -62,11 +50,8 @@ void UCurrencyComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty> &O
     DOREPLIFETIME(UCurrencyComponent, EssenceWallet);
 }
 
-// ==================== UNIFIED API ====================
-
 namespace CurrencyComponentInternal
 {
-    /** B-075: a balance stops at the int32 limit instead of wrapping negative. Not a design cap. */
     int32 SaturatingAdd(int32 Balance, int32 Amount)
     {
         return static_cast<int32>(FMath::Min<int64>(static_cast<int64>(Balance) + Amount, TNumericLimits<int32>::Max()));
@@ -95,10 +80,9 @@ bool UCurrencyComponent::Add(ECurrencyType Currency, int32 Amount, uint8 SubKey)
     }
     else
     {
-        return false; // not a currency this wallet holds
+        return false;
     }
 
-    // Server-side broadcast (OnRep_* / FastArray callbacks fire on clients only).
     NotifyChanged(Currency, SubKey, NewBalance);
     return true;
 }
@@ -110,7 +94,6 @@ bool UCurrencyComponent::Spend(ECurrencyType Currency, int32 Amount, uint8 SubKe
         return false;
     }
 
-    // All-or-nothing: no partial debit.
     if (!CanAfford(Currency, Amount, SubKey))
     {
         return false;
@@ -119,19 +102,19 @@ bool UCurrencyComponent::Spend(ECurrencyType Currency, int32 Amount, uint8 SubKe
     int32 NewBalance = 0;
     if (int32 *Scalar = FindScalar(Currency))
     {
-        *Scalar -= Amount; // CanAfford guaranteed >= Amount
+        *Scalar -= Amount;
         NewBalance = *Scalar;
     }
     else if (Currency == ECurrencyType::EssenceTyped) // OBSOLETE (B-333): the typed wallet
     {
         FCurrencyEntry &Entry = FindOrAddEntry(EssenceWallet, SubKey);
-        Entry.Amount -= Amount; // CanAfford guaranteed >= Amount
+        Entry.Amount -= Amount;
         EssenceWallet.MarkItemDirty(Entry);
         NewBalance = Entry.Amount;
     }
     else
     {
-        return false; // not a currency this wallet holds (CanAfford already refused it: balance 0)
+        return false;
     }
 
     NotifyChanged(Currency, SubKey, NewBalance);
@@ -169,7 +152,7 @@ const int32 *UCurrencyComponent::FindScalar(ECurrencyType Currency) const
         return &Diamond;
     case ECurrencyType::GearEssence:
         return &GearEssence;
-    case ECurrencyType::SkillEssence: // B-550 (D-235): Dormant Essence, one balance
+    case ECurrencyType::SkillEssence:  // D-235
         return &GearEssence;
     case ECurrencyType::ElementalEssence:
         return &ElementalEssence;
@@ -183,14 +166,10 @@ const int32 *UCurrencyComponent::FindScalar(ECurrencyType Currency) const
     return nullptr;
 }
 
-// ==================== EVENTS ====================
-
 void UCurrencyComponent::NotifyChanged(ECurrencyType Currency, uint8 SubKey, int32 NewBalance)
 {
     OnCurrencyChanged.Broadcast(CurrencyBalances::KeptIn(Currency), SubKey, NewBalance);
 }
-
-// ==================== DEBUG ====================
 
 void UCurrencyComponent::PrintWallet()
 {
@@ -201,8 +180,6 @@ void UCurrencyComponent::PrintWallet()
         GEngine->AddOnScreenDebugMessage(-1, 6.0f, FColor::Cyan, Dump);
     }
 }
-
-// ==================== REP CALLBACKS ====================
 
 void UCurrencyComponent::OnRep_Gold()
 {
@@ -243,8 +220,6 @@ void UCurrencyComponent::OnRep_MentorTokens()
 {
     NotifyChanged(ECurrencyType::MentorTokens, 0, MentorTokens);
 }
-
-// ==================== INTERNAL ====================
 
 bool UCurrencyComponent::HasServerAuthority() const
 {
@@ -288,7 +263,7 @@ void UCurrencyComponent::CopyBalancesFrom(const UCurrencyComponent &Other)
         if (Field != Value)
         {
             Field = Value;
-            NotifyChanged(Currency, 0, Field); // the listen server's own UI; clients get OnRep
+            NotifyChanged(Currency, 0, Field);
         }
     };
     CopyScalar(Gold, Other.Gold, ECurrencyType::Gold);
@@ -298,7 +273,6 @@ void UCurrencyComponent::CopyBalancesFrom(const UCurrencyComponent &Other)
     CopyScalar(ElementalEssence, Other.ElementalEssence, ECurrencyType::ElementalEssence);
     CopyScalar(PillarEssence, Other.PillarEssence, ECurrencyType::PillarEssence);
     CopyScalar(MentorTokens, Other.MentorTokens, ECurrencyType::MentorTokens);
-    // Entry by entry, so each gets this array's own replication ID (a copied ID could clash).
     for (const FCurrencyEntry &Entry : Other.EssenceWallet.Items)
     {
         FCurrencyEntry &Mine = FindOrAddEntry(EssenceWallet, Entry.Key);

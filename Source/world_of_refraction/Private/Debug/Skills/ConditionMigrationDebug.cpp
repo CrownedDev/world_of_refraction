@@ -1,7 +1,4 @@
-// ConditionMigrationDebug.cpp
-// B-337e: wor.Conditions.ListOld lists every effect asset still on the old conditions, i.e. filled from them on this
-// load and not resaved (SkillConditions::GetUnmigratedEffectsString). Empty after the editor resave pass.
-// Q-337e: wor.Conditions.ListAnyOf (the sweep's Any of list) and wor.Conditions.Tree (trigger, then indented checks).
+// Q-337e
 
 #include "Skills/Effects/SkillConditions.h"
 #include "HAL/IConsoleManager.h"

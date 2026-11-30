@@ -1,11 +1,4 @@
-// WoREffectContext.h
-// GAS stage 3 (B-042b): who an effect belongs to travels in the effect context (the standard GAS
-// extension, as Lyra does), so the tracker, cleanse and UI can read it from any active effect.
-// FWoREffectIdentity mirrors FActiveSkillEffect's identity (B-062: EffectID + SourceKey; D-012,
-// D-053) plus its type, element and gear origin (D-015), so both paths can be compared until the
-// enum storage retires (B-042g). UWoRAbilitySystemGlobals makes every context an FWoREffectContext
-// (set in DefaultGame.ini, [/Script/GameplayAbilities.AbilitySystemGlobals]).
-// Debug: FWoREffectIdentity::ToString, FWoREffectContext::ToString.
+// D-012, D-053, D-015
 
 #pragma once
 
@@ -34,7 +27,7 @@ struct WORLD_OF_REFRACTION_API FWoREffectIdentity
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	ESpellElement Element = ESpellElement::None;
 
-	/** B-383 (D-166): which hits a damage or defence boost counts for (the enum path's FActiveSkillEffect::DamageScope). */
+	/** Which hits a damage or defence boost counts for (the enum path's FActiveSkillEffect::DamageScope). (D-166) */
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	EDamageScope DamageScope = EDamageScope::All;
 
@@ -50,21 +43,18 @@ struct WORLD_OF_REFRACTION_API FWoREffectIdentity
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	bool bFromGear = false;
 
-	/** B-042g (part 1): the physical subtype a resistance buff or debuff is keyed to (FActiveSkillEffect::PhysicalType),
-	 *  so the per-effect readers can match on GAS. None for element-keyed or unkeyed effects. */
+	/** The physical subtype a resistance buff or debuff is keyed to (FActiveSkillEffect::PhysicalType), so the per-effect readers can match on GAS. None for element-keyed or unkeyed effects. */
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	EPhysicalDamageType PhysicalType = EPhysicalDamageType::None;
 
-	/** B-064c: keyed Ice (FActiveSkillEffect::bKeyedIce), so the resistance readers match it on GAS as on the enum path. */
+	/** Keyed Ice (FActiveSkillEffect::bKeyedIce), so the resistance readers match it on GAS as on the enum path. */
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	bool bKeyedIce = false;
 
-	/** B-042g (part 1): one application's value (FActiveSkillEffect::EffectValue, before stacks): the Ignore Defense
-	 *  flag test reads it per application (D-086). The GE's SetByCaller.Magnitude is the stacked value. */
+	/** One application's value (FActiveSkillEffect::EffectValue, before stacks): the Ignore Defense flag test reads it per application (D-086). */
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	float EffectValue = 0.0f;
 
-	/** Same identity as the enum path's (USkillEffectManager::FindEffectByIdentity): EffectID and source. */
 	bool IsSameIdentity(const FWoREffectIdentity &Other) const
 	{
 		return EffectID == Other.EffectID && SourceKey == Other.SourceKey;
@@ -82,16 +72,12 @@ struct WORLD_OF_REFRACTION_API FWoREffectContext : public FGameplayEffectContext
 
 	FWoREffectIdentity Identity;
 
-	/** A damage spec's gathered inputs (B-042e, UWoRDamageExecution). Authority only: not net serialized. */
 	TSharedPtr<const FWoRDamageRequest> DamageRequest;
 
-	/** A buildup spec's gathered inputs (B-042l, UWoRBuildupExecution). Authority only: not net serialized. */
 	TSharedPtr<const FWoRBuildupRequest> BuildupRequest;
 
-	/** A DOT / HOT tick spec's request (B-042n, UWoRTickExecution). Authority only: not net serialized. */
 	TSharedPtr<const FWoRTickRequest> TickRequest;
 
-	/** The WoR context behind a handle, or null when the handle holds another kind (or none). */
 	static const FWoREffectContext *Get(const FGameplayEffectContextHandle &Handle);
 	static FWoREffectContext *GetMutable(FGameplayEffectContextHandle &Handle);
 

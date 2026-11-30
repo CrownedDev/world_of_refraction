@@ -1,4 +1,3 @@
-// BossPhaseComponent.cpp
 
 #include "Combat/Boss/BossPhaseComponent.h"
 
@@ -22,13 +21,10 @@
 
 namespace BossPhaseConstants
 {
-	/** Status resistance gained per status break this fight (Elden Ring's rising resistance).
-	 *  TODO: tune. */
+	// TODO: tune.
 	constexpr float STATUS_RESIST_STEP_PER_BREAK = 0.1f;
 	constexpr float PERCENT_SCALE = 100.0f;
-	/** Phase effect ids: base + the phase's index (packed like gear ids). */
 	constexpr int32 PHASE_EFFECT_SOURCE_ID_BASE = 193000;
-	/** B-355: a guard on one evaluation's rule firings (each fires once, so a list never needs more). */
 	constexpr int32 MAX_RULE_FIRINGS_PER_EVALUATION = 64;
 }
 
@@ -45,8 +41,6 @@ void UBossPhaseComponent::Setup(UBossData *Data)
 	OwnTurnsTaken = 0;
 	StatusBreakCount = 0;
 	RuleState = FBossFightState();
-	// B-355: the authored state-change rules; fight-start rules fire from BossTriggers, moments from UFightTriggers
-	// (B-355b: from the one list too).
 	AuthoredRules.Reset();
 	for (const FBossRule &Rule : Data ? Data->Rules : TArray<FBossRule>())
 	{
@@ -169,24 +163,21 @@ bool UBossPhaseComponent::IsConditionMet(const FBossPhaseCondition &Condition) c
 
 void UBossPhaseComponent::EvaluatePhases()
 {
-	// Entering a phase can change HP (its effects), which re-enters through OnHPChanged.
 	if (bEvaluating)
 	{
 		return;
 	}
 	TGuardValue<bool> Guard(bEvaluating, true);
 	const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-	// A killing blow broadcasts HP 0 before the death flag is set: a dying boss reaches no phase.
 	if (CharComp && (!CharComp->bIsAlive || CharComp->CurrentHP <= 0))
 	{
 		return;
 	}
-	// Damage carries past a phase point (D-098): one hit can pass several phases. B-355: through the
-	// rule list: authored rules first (each once per fight), then the phases' rules, until none fires.
+	// D-098
 	for (int32 Firing = 0; Firing < BossPhaseConstants::MAX_RULE_FIRINGS_PER_EVALUATION; ++Firing)
 	{
 		const FWoRBossState BossState = MakeBossState();
-		// B-337c (Q-337b): the boss is the rules' Self, so the shared Hp subject reads it too.
+		// Q-337b
 		const FWoRFighterState BossSelf{BossState.CurrentHP, BossState.MaxHP};
 		FWoRConditionContext Context;
 		Context.Boss = &BossState;
@@ -211,7 +202,6 @@ void UBossPhaseComponent::EvaluatePhases()
 		{
 			return;
 		}
-		// A copy: its results may rebuild PhaseRules (skip / add phase).
 		const FBossRule Rule = *Fired;
 		if (BossRules::ApplyResults(GetOwner(), Rule, RuleState))
 		{
@@ -265,7 +255,6 @@ void UBossPhaseComponent::RebuildPhaseRules()
 
 void UBossPhaseComponent::EnterPhase(int32 PhaseIndex)
 {
-	// A copy: listeners may add or skip phases while this one is applied.
 	const FBossPhase Phase = Phases[PhaseIndex];
 	ReachedPhaseCount = PhaseIndex + 1;
 	AActor *Owner = GetOwner();
@@ -293,7 +282,7 @@ void UBossPhaseComponent::EnterPhase(int32 PhaseIndex)
 				for (FActiveSkillEffect Runtime :
 					 FActiveSkillEffect::CreateAllFromSkillEffect(Phase.PhaseId.ToString(), SourceId, Effect, EffectIndex))
 				{
-					Runtime.bFromGear = true; // part of the boss for the rest of the fight
+					Runtime.bFromGear = true;
 					Effects->ApplyEffect(Owner, Runtime);
 				}
 				++EffectIndex;
@@ -302,7 +291,6 @@ void UBossPhaseComponent::EnterPhase(int32 PhaseIndex)
 	}
 	if (UCharacterDataComponent *CharComp = Owner ? Owner->FindComponentByClass<UCharacterDataComponent>() : nullptr)
 	{
-		// Max HP may change; current HP stays (damage already dealt carries), at most the new max.
 		CharComp->RecomputeMaxPools();
 		if (CharComp->CurrentHP > CharComp->MaxHP)
 		{
@@ -331,7 +319,7 @@ void UBossPhaseComponent::SkipNextPhase()
 	{
 		UE_LOG(LogWoR, Log, TEXT("[BossPhase] %s: phase %s skipped"), *GetNameSafe(GetOwner()), *Phases[ReachedPhaseCount].PhaseId.ToString());
 		Phases.RemoveAt(ReachedPhaseCount);
-		RebuildPhaseRules(); // later phases moved down one index
+		RebuildPhaseRules();
 	}
 }
 
@@ -353,7 +341,6 @@ FString UBossPhaseComponent::GetBossPhaseString() const
 								  *GetNameSafe(GetOwner()), ReachedPhaseCount, Phases.Num(), *FString::Join(Names, TEXT(", ")),
 								  OwnTurnsTaken, StatusBreakCount, GetStatusResistanceBonus() * BossPhaseConstants::PERCENT_SCALE,
 								  GetAggressionSteps(), GetWeatherIntensity());
-	// B-355: the state-change rules (authored, then the phases').
 	for (int32 Index = 0; Index < AuthoredRules.Num(); ++Index)
 	{
 		Out += FString::Printf(TEXT("\n  rule %s%s"), *BossRules::GetRuleString(AuthoredRules[Index]), AuthoredRuleFired[Index] ? TEXT(" (fired)") : TEXT(""));
@@ -362,7 +349,6 @@ FString UBossPhaseComponent::GetBossPhaseString() const
 	{
 		Out += FString::Printf(TEXT("\n  rule %s"), *BossRules::GetRuleString(Rule));
 	}
-	// B-355b: the fight-start and moment rules of the one list (UFightTriggers says which have fired).
 	if (BossData)
 	{
 		for (const FBossRule &Rule : BossRules::GetRules(*BossData))

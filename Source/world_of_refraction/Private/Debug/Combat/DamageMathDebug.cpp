@@ -1,4 +1,3 @@
-// DamageMathDebug.cpp
 
 #include "Debug/Combat/DamageMathDebug.h"
 #include "Combat/Damage/DamageMath.h"

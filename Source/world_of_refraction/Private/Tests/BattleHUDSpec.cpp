@@ -1,12 +1,3 @@
-// BattleHUDSpec.cpp
-// B-391: the new placeholder battle HUD. Its text helpers (turn strip, pools, status chips, menu key hints), then the
-// two widgets built headless (not added to a viewport, so their plain-data state is what's checked) on a real duel:
-// a card's HP line follows damage, the turn strip leads with the acting character, the command menu lists the
-// subsystem's buttons with their keys and a row press acts. Layout and looks are PIE (docs/PIE/B-391.md).
-// B-391b: the Broken Darkness absorb line and overload tint; damage numbers pool, stack and drop a 0.
-// B-391c: the status buildup bar (fill, cracks, line, tint), the party gear line and tooltip, the durability header
-// and the "Negated" cue; on the duel, a card's buildup follows a hit's buildup.
-// B-170e: the party cards show the pips line live and the menu an End Turn row (B-170h2: every fight; the switch is gone).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -56,20 +47,19 @@ namespace
 	constexpr int32 BATTLE_HUD_HIT = 1;
 	constexpr int32 BATTLE_HUD_NUMBER = 45;
 	constexpr float BATTLE_HUD_WEAK = 1.5f;
-	constexpr float BATTLE_HUD_BUILDUP = 20.0f;  // well under the cap: no break
-	constexpr float BATTLE_HUD_CRACKED = 80.0f;  // past three of the four default cracks
+	constexpr float BATTLE_HUD_BUILDUP = 20.0f;
+	constexpr float BATTLE_HUD_CRACKED = 80.0f;
 	constexpr int32 BATTLE_HUD_RING_NOW = 3;
 	constexpr int32 BATTLE_HUD_RING_MAX = 5;
 	constexpr int32 BATTLE_HUD_WEAPON_NOW = 2;
 	constexpr int32 BATTLE_HUD_WEAPON_MAX = 4;
-	constexpr int32 BATTLE_HUD_GEM_DURABILITY = 7; // the hero's weapon gem in the durability header case
+	constexpr int32 BATTLE_HUD_GEM_DURABILITY = 7;
 	const FCrystalId BATTLE_HUD_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 	constexpr int32 BATTLE_HUD_ONE_ACTION = 1;
-	// B-592b: pools and an ability EP cost that give a Raw L2 infusion a visible, non-lethal HP cost.
 	constexpr int32 BATTLE_HUD_GHOST_POOL = 200;
 	constexpr int32 BATTLE_HUD_GHOST_ABILITY_EP = 40;
 	constexpr int32 BATTLE_HUD_GHOST_LEVEL = 2;
-	constexpr int32 BATTLE_HUD_MAX_SOURCE_PRESSES = 8; // more than any character's source count
+	constexpr int32 BATTLE_HUD_MAX_SOURCE_PRESSES = 8;
 
 	void BattleHUDAddLoadout(AActor *Actor)
 	{
@@ -92,7 +82,6 @@ BEGIN_DEFINE_SPEC(FBattleHUDSpec, "WoR.UI.BattleHUD",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** The test world, made once per case, so a case can set the save before StartDuel. False if setup failed. */
 	bool CreateTestWorld()
 	{
 		if (TestWorld)
@@ -103,7 +92,6 @@ BEGIN_DEFINE_SPEC(FBattleHUDSpec, "WoR.UI.BattleHUD",
 		return TestTrue(TEXT("Test world created"), TestWorld->Create());
 	}
 
-	/** Both sides player-controlled, so each turn opens the menu. False if setup failed. */
 	bool StartDuel()
 	{
 		if (!CreateTestWorld())
@@ -201,7 +189,7 @@ void FBattleHUDSpec::Define()
 							 !Card.Frame->GetToolTip());
 				TestEqual(TEXT("actions"), Card.ActionsText != nullptr, Parts.bActions);
 				TestEqual(TEXT("statuses"), Card.StatusText != nullptr, Parts.bStatus);
-				BattleHUDCard::Push(Card); // the parts it didn't build are skipped
+				BattleHUDCard::Push(Card);
 			}
 		});
 
@@ -241,7 +229,7 @@ void FBattleHUDSpec::Define()
 
 			FBattleHUDCard NoEP;
 			NoEP.bParty = true;
-			NoEP.bShowEP = false; // a Resonator with no EP use
+			NoEP.bShowEP = false;
 			BattleHUDCard::Build(Tree, NoEP, EBattleCardLevel::Battle);
 			BattleHUDCard::SetCompact(NoEP, false);
 			TestTrue(TEXT("full: a card with no EP keeps its EP row collapsed"), NoEP.EPRow && NoEP.EPRow->GetVisibility() == ESlateVisibility::Collapsed);
@@ -290,7 +278,7 @@ void FBattleHUDSpec::Define()
 			const TArray<FBattleUpcomingTurn> Upcoming = {{Enemy, false}, {Ally, false}, {nullptr, false}, {Enemy, false}};
 			const TArray<FBattleTurnSlot> Strip = BattleHUDView::MakeTurnStrip(Ally, false, 1, Upcoming, Upcoming.Num());
 			const auto IsParty = [Ally](const AActor *Actor) { return Actor == Ally; };
-			UTexture *EnemyFace = NewObject<UTexture2D>(GetTransientPackage()); // stands in for a captured face
+			UTexture *EnemyFace = NewObject<UTexture2D>(GetTransientPackage());
 			const auto FindFace = [Enemy, EnemyFace](const AActor *Actor) { return Actor == Enemy ? EnemyFace : nullptr; };
 
 			const TArray<FBattleTurnHex> All = BattleHUDView::MakeTurnHexes(Strip, BattleHUDView::MAX_TURNS_SHOWN, IsParty, FindFace);
@@ -478,7 +466,7 @@ void FBattleHUDSpec::Define()
 
 		It("gives each menu key to the row it presses, as PressMenuKey does", [this]()
 		{
-			// B-436g (D-258): the main menu is Attack, Skills, Items, then the corner hints; Back is a key past it.
+			// D-258
 			const TArray<EPieMenuCategory> Rows = {EPieMenuCategory::Attack, EPieMenuCategory::Skills, EPieMenuCategory::Items,
 												   EPieMenuCategory::Defend, EPieMenuCategory::Back};
 			const TArray<FCombatMenuKey> &Keys = ACombatPlayerController::GetMenuKeys();
@@ -530,14 +518,13 @@ void FBattleHUDSpec::Define()
 				HUD->Teardown();
 				return;
 			}
-			// Crown, 2026-11-23: "We don't need the tier on names".
 			const FString Name = HUD->GetCards()[0].Name.ToString();
 			const FString WithTier = FString::Printf(TEXT("%s (%s)"), *Name, *WoRGameNames::GetTierLetter(WoRCombatTier::GetCombatTier(Hero)).ToString());
 			TestTrue(TEXT("wor.UI.Print names the hero"), HUD->GetBattleHUDString().Contains(TEXT("party ") + Name));
 			TestFalse(TEXT("no tier letter beside the name"), HUD->GetBattleHUDString().Contains(WithTier));
 			TestFalse(TEXT("full HP: not low"), HUD->GetCards()[0].bLowHP);
 
-			int32 LowHP = FMath::FloorToInt(HeroData->MaxHP * BattleHUDView::LOW_HP_FRACTION); // the most HP the HUD's own rule calls low
+			int32 LowHP = FMath::FloorToInt(HeroData->MaxHP * BattleHUDView::LOW_HP_FRACTION);
 			while (LowHP > 0 && !BattleHUDView::IsLowHP(true, BattleHUDView::PoolFraction(LowHP, HeroData->MaxHP)))
 			{
 				--LowHP;
@@ -588,7 +575,6 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("the turn strip leads with the acting character"),
 					 !HUD->GetTurnLines().IsEmpty() && HUD->GetTurnLines()[0].ToString().Contains(BattleHUDView::GetCombatantName(Acting).ToString()));
 			TestTrue(TEXT("the acting card is marked"), HUD->GetCards()[0].bActing == (Acting == Hero));
-			// B-590: the hexagons follow the turn order and the settings, read on each refresh.
 			TestTrue(TEXT("the hexagons lead with the acting character"),
 					 !HUD->GetTurnHexes().IsEmpty() && HUD->GetTurnHexes()[0].bCurrent && HUD->GetTurnHexes()[0].Actor.Get() == Acting);
 			TestFalse(TEXT("a row by default"), HUD->IsTurnOrderColumn());
@@ -641,7 +627,7 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("no identity lines on the fight's card"), HUD->GetCards()[PLAYER_CARD].DetailLine.IsEmpty());
 			TestFalse(TEXT("closed to start"), HUD->IsIntelOpen() || HUD->IsStatusPanelOpen());
 
-			// D-261 (B-586): the card click opens Intel on that character's tab, not the status panel (D-254's inspect).
+			// D-261, D-254
 			HUD->InspectCard(PLAYER_CARD);
 			const auto OpenPage = [HUD]() -> const FBattleIntelPage & { return HUD->GetIntelPages()[HUD->GetIntelTab()]; };
 			if (!TestTrue(TEXT("a card click opens Intel on that character"), HUD->IsIntelOpen() && !HUD->IsStatusPanelOpen() &&
@@ -689,12 +675,12 @@ void FBattleHUDSpec::Define()
 			}
 			const bool bHiddenBefore = Save->IsEndTurnButtonHidden();
 			ON_SCOPE_EXIT { Save->SetEndTurnButtonHidden(bHiddenBefore); };
-			Save->SetEndTurnButtonHidden(false); // the End Turn row hands the turn to Foe below
+			Save->SetEndTurnButtonHidden(false);
 			if (!StartDuel())
 			{
 				return;
 			}
-			AActor *Bystander = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData()); // a party card that never acts
+			AActor *Bystander = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 			UBattleHUDWidget *HUD = CreateWidget<UBattleHUDWidget>(TestWorld->GetWorld(), UBattleHUDWidget::StaticClass());
 			if (!TestNotNull(TEXT("a second party member"), Bystander) || !TestNotNull(TEXT("battle HUD widget"), HUD))
 			{
@@ -859,7 +845,6 @@ void FBattleHUDSpec::Define()
 			{
 				return;
 			}
-			// Review fix: give the acting hero a gemmed weapon, so the header has a line to check (as CrystalBreakSpec).
 			UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>();
 			ULoadoutComponent *HeroLoadout = Hero->FindComponentByClass<ULoadoutComponent>();
 			UInventoryComponent *Inventory = FWoRTestWorld::AddComponent<UInventoryComponent>(Hero);
@@ -879,9 +864,9 @@ void FBattleHUDSpec::Define()
 			Active.PrimarySlotType = EPrimarySlotType::Weapon;
 			Active.PrimaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
 			Active.PrimaryWeapon.WeaponEntry.AttachedItem = Gem;
-			HeroLoadout->NotifyActiveWeaponChanged(); // a direct edit, so announce it (B-138)
+			HeroLoadout->NotifyActiveWeaponChanged();
 
-			MenuWidget->Initialise(); // replays the open menu, which reads the header
+			MenuWidget->Initialise();
 			const TArray<FText> &Lines = MenuWidget->GetDurabilityLines();
 			if (TestTrue(TEXT("Hero's menu, with a header line"), Menu->GetCurrentActor() == Hero && Lines.Num() > 0))
 			{
@@ -889,7 +874,7 @@ void FBattleHUDSpec::Define()
 				TestEqual(TEXT("the weapon gem's durability, its current value only (B-644)"), Lines.Last().ToString(), Expected);
 			}
 			TestTrue(TEXT("wor.UI.Print shows it"), MenuWidget->GetCommandMenuString().Contains(TEXT("WD ")));
-			const TSharedRef<SWidget> Built = MenuWidget->TakeWidget(); // builds the tabs; held, or its release tears it down
+			const TSharedRef<SWidget> Built = MenuWidget->TakeWidget();
 			TestTrue(TEXT("B-627: in its own tab beside the Act tab"), MenuWidget->IsDurabilityBesideActTab());
 			TestTrue(TEXT("B-627: a long title wraps inside the frame"), MenuWidget->DoesTitleWrap());
 			MenuWidget->Teardown();
@@ -906,8 +891,8 @@ void FBattleHUDSpec::Define()
 			{
 				return;
 			}
-			MenuWidget->Initialise(); // replays the open menu
-			// D-260: no "Your turn" title; the header is empty on the main menu.
+			MenuWidget->Initialise();
+			// D-260
 			TestTrue(TEXT("showing Hero's menu, with no title on the main menu"), MenuWidget->IsShowing() && MenuWidget->GetTitle().IsEmpty());
 			const int32 DefendRow = FindLabel(MenuWidget->GetRowLabels(), TEXT("Defend"));
 			if (!TestTrue(TEXT("a Defend row"), DefendRow != INDEX_NONE))
@@ -919,7 +904,7 @@ void FBattleHUDSpec::Define()
 
 			if (UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>())
 			{
-				HeroData->SpendActions(HeroData->CurrentActions - 1); // B-645: Defend costs 1 and ends the turn only at 0
+				HeroData->SpendActions(HeroData->CurrentActions - 1);
 			}
 			MenuWidget->PressRow(DefendRow);
 			TestTrue(TEXT("the turn moved on"), Orchestrator->GetCurrentActor() == Foe);
@@ -970,7 +955,7 @@ void FBattleHUDSpec::Define()
 
 			FPieMenuButtonData Attack;
 			Attack.Category = EPieMenuCategory::Attack;
-			Menu->HandleSelection(Attack); // the target picker
+			Menu->HandleSelection(Attack);
 			TestFalse(TEXT("the target screen has a header"), MenuWidget->GetTitle().IsEmpty());
 			const int32 BackRow = FindLabel(MenuWidget->GetRowLabels(), TEXT("Back"));
 			if (TestTrue(TEXT("Back is there"), BackRow != INDEX_NONE))
@@ -994,7 +979,7 @@ void FBattleHUDSpec::Define()
 			}
 			const bool bHiddenBefore = Save->IsEndTurnButtonHidden();
 			ON_SCOPE_EXIT { Save->SetEndTurnButtonHidden(bHiddenBefore); };
-			Save->SetEndTurnButtonHidden(false); // shown, the default (Crown, 2026-11-12), whatever a loaded slot held
+			Save->SetEndTurnButtonHidden(false);
 			if (!StartDuel())
 			{
 				return;
@@ -1008,7 +993,7 @@ void FBattleHUDSpec::Define()
 			HUD->Initialise({Hero}, {Foe});
 			const auto ExpectedLine = [HeroData]()
 			{
-				// D-254, D-259 (B-581): the card's line is the short one ("Act: ●●○"); the full line moved to inspect.
+				// D-254, D-259
 				return ActionPipsText::MakeCardActionsLine(HeroData->CurrentActions, HeroData->GetMaxActions()).ToString();
 			};
 			if (TestTrue(TEXT("two cards, the party's first"), HUD->GetCards().Num() == 2 && HUD->GetCards()[0].bParty))
@@ -1039,7 +1024,6 @@ void FBattleHUDSpec::Define()
 
 		It("highlights a hovered target row's enemy in the target picker (B-400b)", [this]()
 		{
-			// StartDuel's one foe, plus a second, so the picker offers two targets (B-400's target view).
 			TestWorld = MakeUnique<FWoRTestWorld>();
 			if (!TestTrue(TEXT("Test world created"), TestWorld->Create()))
 			{
@@ -1081,7 +1065,7 @@ void FBattleHUDSpec::Define()
 
 			FPieMenuButtonData Attack;
 			Attack.Category = EPieMenuCategory::Attack;
-			Menu->HandleSelection(Attack); // the widget follows the menu's rebroadcast
+			Menu->HandleSelection(Attack);
 			int32 FoeRow = INDEX_NONE;
 			int32 SecondFoeRow = INDEX_NONE;
 			for (int32 Row = 0; Row < MenuWidget->GetRowLabels().Num(); ++Row)
@@ -1128,7 +1112,7 @@ void FBattleHUDSpec::Define()
 				return;
 			}
 			HUD->Initialise({Hero}, {Foe, SecondFoe});
-			const TSharedRef<SWidget> Built = HUD->TakeWidget(); // builds the cards; held, or its release tears the HUD down
+			const TSharedRef<SWidget> Built = HUD->TakeWidget();
 			const TArray<FBattleHUDCard> &Cards = HUD->GetCards();
 			const auto CardOf = [&Cards](const AActor *Actor) { return Cards.IndexOfByPredicate([Actor](const FBattleHUDCard &Card) { return Card.Actor.Get() == Actor; }); };
 			const int32 FoeCard = CardOf(Foe);
@@ -1146,15 +1130,11 @@ void FBattleHUDSpec::Define()
 					  WoRCombatTier::GetCombatTierText(WoRCombatTier::GetCombatTier(Foe)).ToString());
 			TestTrue(TEXT("the tier names no rank"), Cards[FoeCard].TierLine.ToString().StartsWith(TEXT("Tier ")));
 			TestTrue(TEXT("still no HP number on it (Q-391)"), Cards[FoeCard].HPBar && !Cards[FoeCard].HPText);
-			// B-582c (Crown, 2026-11-23): the floating card keeps its HP bar, buildup bar and status line, not the tier line.
 			TestTrue(TEXT("no tier line drawn on any card"), !Cards[FoeCard].TierText && !Cards[CardOf(Hero)].TierText);
 			TestTrue(TEXT("the enemy card keeps its HP bar"), Cards[FoeCard].HPBar != nullptr);
-			// B-582c QA: a foe with no effects has no empty status row under its bars.
 			TestTrue(TEXT("the fresh foe has no effects"), Cards[FoeCard].StatusLine.IsEmpty());
 			TestTrue(TEXT("so its status row takes no space"),
 					 Cards[FoeCard].StatusText && Cards[FoeCard].StatusText->GetVisibility() == ESlateVisibility::Collapsed);
-			// B-582c (Crown): names centred with no "> " marker; whose turn it is shows as a frame on the acting party card,
-			// in its selector colour; no other card is framed.
 			const int32 HeroCard = CardOf(Hero);
 			const FByteProperty *Justify = CastField<FByteProperty>(UTextBlock::StaticClass()->FindPropertyByName(TEXT("Justification")));
 			for (const int32 Card : {HeroCard, FoeCard})
@@ -1173,7 +1153,6 @@ void FBattleHUDSpec::Define()
 				TestEqual(TEXT("in the hero's selector colour"), Frame.Color.GetSpecifiedColor(), Outline);
 			}
 			TestEqual(TEXT("the enemy card has no frame"), Cards[FoeCard].Frame->Background.OutlineSettings.Width, 0.0f);
-			// B-582c QA: the dark fill is drawn once and nothing tints the frame (the border's colour multiplier stays white).
 			for (const int32 Card : {HeroCard, FoeCard})
 			{
 				const UBorder *Frame = Cards.IsValidIndex(Card) ? Cards[Card].Frame.Get() : nullptr;
@@ -1232,7 +1211,7 @@ void FBattleHUDSpec::Define()
 			Stats->MaxEP = Stats->CurrentEP = BATTLE_HUD_GHOST_POOL;
 			Stats->MaxHP = Stats->CurrentHP = BATTLE_HUD_GHOST_POOL;
 			HUD->Initialise({Hero}, {Foe});
-			const TSharedRef<SWidget> Built = HUD->TakeWidget(); // builds the cards; held, or its release tears the HUD down
+			const TSharedRef<SWidget> Built = HUD->TakeWidget();
 			ON_SCOPE_EXIT { HUD->Teardown(); };
 			const TArray<FBattleHUDCard> &Cards = HUD->GetCards();
 			const int32 HeroCard = Cards.IndexOfByPredicate([this](const FBattleHUDCard &Card) { return Card.Actor.Get() == Hero; });
@@ -1254,7 +1233,6 @@ void FBattleHUDSpec::Define()
 				return VFX->GetCachedSources().IsValidIndex(VFX->GetCurrentSourceIndex()) &&
 					   VFX->GetCachedSources()[VFX->GetCurrentSourceIndex()] == EInfusionSourceOption::Raw;
 			};
-			// The ability's target step with Raw at L2, through the menu's own keys (each rebroadcasts the picker).
 			const auto OpenRawL2 = [this, &Use, &PickedRaw]()
 			{
 				Menu->HandleSelection(Use);
@@ -1283,7 +1261,7 @@ void FBattleHUDSpec::Define()
 
 			Menu->PressMenuKey(EPieMenuCategory::CycleLevel);
 			TestFalse(TEXT("the level wraps to L0: the ghost follows, gone"), Card.HPGhostFraction > 0.0f || GhostShown());
-			Stats->CurrentHP = Cost.HP; // the same cost now takes the hero to 0
+			Stats->CurrentHP = Cost.HP;
 			Menu->PressMenuKey(EPieMenuCategory::CycleLevel);
 			Menu->PressMenuKey(EPieMenuCategory::CycleLevel);
 			TestTrue(TEXT("back at L2, lethal: KILL red"), Card.bHPGhostKills && GhostShown());
@@ -1305,4 +1283,4 @@ void FBattleHUDSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

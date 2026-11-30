@@ -1,6 +1,3 @@
-// OutfitSpec.cpp
-// B-279c (Design/CharacterCustomisation.md): outfits. A swapped piece replaces only its own slot; a set saves and
-// loads (six soft paths); a skin comes with its authored outfit; pieces swap only where skins do.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -100,4 +97,4 @@ void FOutfitSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

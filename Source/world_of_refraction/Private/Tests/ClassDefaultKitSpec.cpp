@@ -1,7 +1,4 @@
-// ClassDefaultKitSpec.cpp
-// B-511 (D-221 stage 1c): a character's class default kit is minted into the store once, as its own: a second mint
-// reuses the pieces, a changed place replaces its piece, a removed place takes it out; kit pieces can't be given or put in
-// the chest, and the kit is saved.
+// D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +41,7 @@ void FClassDefaultKitSpec::Define()
 		Coat = NewObject<UApparelData>(GetTransientPackage());
 		Kit = FClassDefaultLoadout();
 		Kit.Pieces.AddDefaulted_GetRef().Piece = Sword;
-		Kit.Pieces.AddDefaulted(); // the Generic's second weapon place, empty
+		Kit.Pieces.AddDefaulted();
 		Kit.Pieces.AddDefaulted_GetRef().Piece = Ring;
 		Kit.Apparel.Add(Coat);
 	});
@@ -109,4 +106,4 @@ void FClassDefaultKitSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

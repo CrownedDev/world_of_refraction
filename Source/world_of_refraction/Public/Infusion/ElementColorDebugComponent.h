@@ -1,6 +1,3 @@
-// ElementColorDebugComponent.h
-// Debug component for visualizing character element via mesh color
-// Temporary testing tool - remove when proper character visuals are implemented
 
 #pragma once
 
@@ -32,8 +29,6 @@ class WORLD_OF_REFRACTION_API UElementColorDebugComponent : public UActorCompone
 public:
     UElementColorDebugComponent();
 
-    // ==================== CONFIG ====================
-
     /** Material parameter name for base color */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Debug|Config")
     FName ColorParameterName = FName("BaseColor");
@@ -49,8 +44,6 @@ public:
     /** Optional: Directly assign mesh (auto-finds if null) */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Debug|Config")
     UMeshComponent *TargetMesh;
-
-    // ==================== FUNCTIONS ====================
 
     /** Apply element color from CharacterDataComponent */
     UFUNCTION(BlueprintCallable, Category = "Debug|Element Color")
@@ -68,8 +61,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Debug|Element Color")
     FLinearColor GetCurrentColor() const { return CurrentColor; }
 
-    /** B-294: every element's hex as seen in normal, protan, deutan and tritan vision, and the closest pairs.
-     *  Console: wor.Elements.Palette. */
+    /** Every element's hex as seen in normal, protan, deutan and tritan vision, and the closest pairs. Console: wor.Elements.Palette. */
     UFUNCTION(BlueprintPure, Category = "Debug|Element Color")
     static FString GetElementPaletteString();
 
@@ -81,15 +73,11 @@ private:
     UPROPERTY()
     UMaterialInstanceDynamic *DynamicMaterial;
 
-    /** Current applied color */
     FLinearColor CurrentColor;
 
-    /** Find mesh component on owner */
     UMeshComponent *FindMeshComponent() const;
 
-    /** Create or get dynamic material instance */
     UMaterialInstanceDynamic *GetOrCreateDynamicMaterial();
 
-    /** Apply color to material */
     void ApplyColorToMaterial(FLinearColor Color);
 };

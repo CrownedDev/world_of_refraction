@@ -1,4 +1,3 @@
-// DamageNumberView.cpp
 
 #include "UI/Combat/Battle/DamageNumberView.h"
 
@@ -33,7 +32,7 @@ FLinearColor DamageNumberView::GetDamageTypeColour(EWoRDamageType DamageType)
 {
 	if (DamageType == EWoRDamageType::None || WoRDamageType::IsPhysical(DamageType))
 	{
-		return ElementColors::Physical; // the None row paints Generic brown, never a damage-number colour
+		return ElementColors::Physical;
 	}
 	return ElementTable::For(DamageType).Colour;
 }
@@ -54,7 +53,6 @@ float DamageNumberView::GetBrightness(float ElementMultiplier)
 
 namespace
 {
-	/** Above 1 moves the colour toward white; below 1 toward DIM_COLOUR, so dark elements stay readable. Alpha kept. */
 	FLinearColor BrightenDamageColour(const FLinearColor &Colour, float Brightness)
 	{
 		if (Brightness >= 1.0f)
@@ -104,7 +102,7 @@ FDamageNumberStyle DamageNumberView::MakeStyle(const FCombatHitShown &Hit, bool 
 		}
 		if (ElementColors::NeedsTextOutline(ElementTable::For(Hit.DamageType).Element))
 		{
-			Style.OutlineColour = ElementColors::TextOutline; // near-black Darkness needs its pale outline (D-106)
+			Style.OutlineColour = ElementColors::TextOutline;  // D-106
 		}
 		break;
 	}
@@ -127,9 +125,9 @@ FText DamageNumberView::AddElementLetter(const FText &Text, const FCombatHitShow
 {
 	if (Hit.DamageType == EWoRDamageType::None || WoRDamageType::IsPhysical(Hit.DamageType))
 	{
-		return Text; // one colour for every physical hit: nothing to tell apart
+		return Text;
 	}
-	// Ice has its own colour (D-106) but no element of its own in the table: it gets its own tag.
+	// D-106
 	const FText Letter = Hit.DamageType == EWoRDamageType::Ice ? LOCTEXT("IceLetter", "Ic")
 															   : WoRGameNames::GetElementLetter(ElementTable::For(Hit.DamageType).Element);
 	return Letter.IsEmpty() ? Text : FText::Format(LOCTEXT("WithElementLetter", "{0} {1}"), Text, Letter);
@@ -137,7 +135,7 @@ FText DamageNumberView::AddElementLetter(const FText &Text, const FCombatHitShow
 
 FText DamageNumberView::GetNegatedLabel()
 {
-	return LOCTEXT("Negated", "Negated"); // Crown, 2026-11-12 (Q-391c): not "Absorbed"
+	return LOCTEXT("Negated", "Negated");  // Q-391c
 }
 
 FDamageNumberStyle DamageNumberView::MakeNegatedStyle(const FCombatHitShown &Hit, bool bElementLetters)

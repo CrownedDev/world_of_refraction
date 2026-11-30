@@ -1,13 +1,3 @@
-// FFusionId.h
-// Design-time identity for a Fusion attachment (EAttachedItemKind::Fusion): two
-// crystal-identity halves plus the sub-stat the fusion bonus targets. Every valid
-// fusion is stat-stone + one contributor (stat-stone / gem crystal);
-// the half/pair rules are enforced by author-time validation (CrystalTypeHelpers
-// IsValidFusionPair / IsElementalFusion), not by editor grey-out.
-//
-// AUTHORING ONLY. Runtime resolution (both-halves-apply + the
-// (TierValue(A)+TierValue(B))/2 bonus + a FRuntimeAttachedItem Fusion branch) is a
-// separate follow-up.
 
 #pragma once
 
@@ -18,8 +8,7 @@
 
 namespace FusionRules
 {
-    /** B-352 (D-141): fusions retire. While true, nothing makes, buys or attaches a fusion; the old code stays
-     *  behind it until the D-124 sweep deletes it. */
+    // D-141, D-124
     constexpr bool RETIRED = true;
 }
 
@@ -43,9 +32,6 @@ struct WORLD_OF_REFRACTION_API FFusionId
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Fusion")
     ESubStat BonusStat = ESubStat::None;
 
-    /** Order-agnostic identity: same BonusStat AND the two halves match in either
-     *  order (A+B == B+A), so fusion stacking/countability treats half order as
-     *  irrelevant. Composes FCrystalId's own operator==. */
     bool operator==(const FFusionId &Other) const
     {
         return BonusStat == Other.BonusStat &&
@@ -56,9 +42,6 @@ struct WORLD_OF_REFRACTION_API FFusionId
     bool operator!=(const FFusionId &Other) const { return !(*this == Other); }
 };
 
-/** Symmetric hash — Min/Max of the two half hashes makes it order-independent
- *  (A+B and B+A hash identically), consistent with the order-agnostic
- *  operator==. Composes FCrystalId's GetTypeHash + the bonus sub-stat. */
 FORCEINLINE uint32 GetTypeHash(const FFusionId &Id)
 {
     const uint32 HashA = GetTypeHash(Id.HalfA);

@@ -1,11 +1,4 @@
-// WoRButtonBase.h
-// Shared base for every CommonUI button (B-103). A button states its JOB, and the
-// job picks its look from JobStyles, so the four kinds read the same on every
-// screen (D-024): Play (start or commit to an action), Confirm (accept), Danger
-// (destructive: dismantle, quit, discard) and Navigate (move between screens, Back).
-//
-// Styles are UCommonButtonStyle classes set on the WBP (or a shared parent WBP);
-// a job with no style uses the Style the button was authored with.
+// D-024
 
 #pragma once
 
@@ -35,10 +28,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "WoR Button")
 	EWoRButtonJob GetJob() const { return Job; }
 
-	/** The style a job uses; null when JobStyles has none for it. */
 	TSubclassOf<UCommonButtonStyle> GetStyleForJob(EWoRButtonJob ForJob) const;
 
-	/** Debug: the button's job and the style it resolved to. */
 	FString GetButtonString() const;
 
 protected:

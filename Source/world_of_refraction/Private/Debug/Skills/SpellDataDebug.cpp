@@ -56,19 +56,13 @@ FString USpellDataDebug::GetSpellStatsString(USpellData *Spell, UCharacterData *
     Output += FString::Printf(TEXT("CHARACTER: %s\n"), *Character->Name);
     Output += TEXT("===================================\n\n");
 
-    // Element & School
-    // Element & School
     FString ElementName = UEnum::GetValueAsString(Spell->Element);
     ElementName.RemoveFromStart(TEXT("ESpellElement::"));
 
     Output += TEXT("SPELL TYPE:\n");
     Output += FString::Printf(TEXT("  Element: %s\n"), *ElementName);
-    Output += FString::Printf(TEXT("  School:  %s\n"), *GetSchoolString(Spell)); // B-356b: the shown school
+    Output += FString::Printf(TEXT("  School:  %s\n"), *GetSchoolString(Spell));
 
-    // Check if character can cast
-    // NOTE: As of Reality element unlock, CanCharacterCast always returns
-    // true for valid characters. This branch is effectively unreachable —
-    // kept for historical reference / future per-spell gates.
     bool bCanCast = Spell->CanCharacterCast(Character);
     if (!bCanCast)
     {
@@ -77,7 +71,6 @@ FString USpellDataDebug::GetSpellStatsString(USpellData *Spell, UCharacterData *
         return Output;
     }
 
-    // Requirements
     Output += TEXT("REQUIREMENTS:\n");
     if (Spell->Requirements.HasRequirements())
     {
@@ -91,7 +84,6 @@ FString USpellDataDebug::GetSpellStatsString(USpellData *Spell, UCharacterData *
     Output += FString::Printf(TEXT("  Damage: %d\n"), Spell->CalculateDamage(Character));
     Output += FString::Printf(TEXT("  Energy: %d\n"), Spell->CalculateEnergyCost(Character));
 
-    // D8: 0 = fires this turn; N = arms now, fires N turns ahead (8b/8c mechanism).
     if (Spell->ActivationDelay > 0)
     {
         Output += FString::Printf(TEXT("  Activation Delay: %d turn(s)\n"), Spell->ActivationDelay);
@@ -113,7 +105,6 @@ FString USpellDataDebug::GetSpellStatsString(USpellData *Spell, UCharacterData *
         Output += TEXT("  Status Buildup: None\n\n");
     }
 
-    // Effects
     const TArray<FSkillEffect> All = Spell->GetAllEffects();
     if (All.Num() > 0)
     {
@@ -151,7 +142,6 @@ void USpellDataDebug::CompareSpellEffectiveness(USpellData *Spell, UCharacterDat
     Output += FString::Printf(TEXT("SPELL COMPARISON: %s\n"), *Spell->Name);
     Output += TEXT("===================================\n\n");
 
-    // Character 1
     Output += FString::Printf(TEXT("%s:\n"), *Character1->Name);
     if (Spell->CanCharacterCast(Character1))
     {
@@ -164,7 +154,6 @@ void USpellDataDebug::CompareSpellEffectiveness(USpellData *Spell, UCharacterDat
     }
     Output += TEXT("\n");
 
-    // Character 2
     Output += FString::Printf(TEXT("%s:\n"), *Character2->Name);
     if (Spell->CanCharacterCast(Character2))
     {
@@ -249,14 +238,12 @@ namespace
         }
     }
 
-    /** Changing what the target does (D-163 Manipulation, Crown 2026-11-08): confusion (Random Skill) today; taunt,
-     *  forced target, row swap and charm when they exist. */
+    // D-163
     bool IsManipulationPayload(ESkillEffectType Type)
     {
         return Type == ESkillEffectType::RandomSkill;
     }
 
-    /** Stopping or weakening the target (Impairment, Crown 2026-11-08): stun, apply stun, skip turn, silence. */
     bool IsImpairmentPayload(ESkillEffectType Type)
     {
         switch (Type)
@@ -281,7 +268,7 @@ bool USpellDataDebug::ProposeSchool(const USpellData *Spell, ESpellSchool &OutSc
     const bool bAimsAtEnemies = Spell->TargetType == ETargetType::Enemy || Spell->TargetType == ETargetType::Anyone;
     if (bAimsAtEnemies && Spell->BaseDamage > 0)
     {
-        OutSchool = ESpellSchool::Destruction; // a drain too (Q-356c: a drain is an attack)
+        OutSchool = ESpellSchool::Destruction;  // Q-356c
         return true;
     }
     if (UAIDecisionManager::IsHealPick(*Spell) || HasPayloadWhere(*Spell, [](ESkillEffectType Type) { return IsCleansePayload(Type); }))
@@ -324,7 +311,7 @@ FString USpellDataDebug::GetSchoolEffectMismatchString()
     return TEXT("(editor only)");
 #else
     IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
-    Registry.WaitForCompletion(); // a half-scanned registry would read as "all agree"
+    Registry.WaitForCompletion();
     TArray<FAssetData> Assets;
     Registry.GetAssetsByClass(USpellData::StaticClass()->GetClassPathName(), Assets, /*bSearchSubClasses=*/true);
 
@@ -338,8 +325,7 @@ FString USpellDataDebug::GetSchoolEffectMismatchString()
         }
         ESpellSchool Proposed = ESpellSchool::Destruction;
         const bool bProposed = ProposeSchool(Spell, Proposed);
-        // B-374 review: Conjuration was the damage school until D-163, so a Conjuration damage spell may be a
-        // conjured one or an old Destruction one; it is listed as a question, never as a mismatch.
+        // D-163
         const bool bConjuredOrDestruction = bProposed && Spell->GetSchool() == ESpellSchool::Conjuration
                                             && Proposed == ESpellSchool::Destruction;
         if (!IsSchoolMismatch(Spell) && !bConjuredOrDestruction)

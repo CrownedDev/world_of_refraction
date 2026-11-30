@@ -1,4 +1,3 @@
-// HiddenCounterSubsystem.cpp
 
 #include "Memory/HiddenCounterSubsystem.h"
 

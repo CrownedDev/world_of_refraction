@@ -1,4 +1,3 @@
-// WeaponSetRules.cpp
 
 #include "Loadout/WeaponSetRules.h"
 #include "Loadout/Entries/FWeaponLoadoutEntry.h"
@@ -31,7 +30,7 @@ WeaponSetRules::EPairRefusal WeaponSetRules::CheckPair(const FWeaponInventoryEnt
 	{
 		return EPairRefusal::NotPairable;
 	}
-	// B-515 (D-223): a shield goes with any one-handed (pairable) weapon; otherwise only a same-type pair.
+	// D-223
 	if (OffHand.Weapon->WeaponType != EWeaponType::Shield && Main.Weapon->WeaponType != OffHand.Weapon->WeaponType)
 	{
 		return EPairRefusal::DifferentTypes;
@@ -72,25 +71,24 @@ bool WeaponSetRules::IsShieldPair(const FWeaponLoadoutEntry &Set)
 bool WeaponSetRules::CanStandAlone(const FWeaponLoadoutEntry &Set)
 {
 	const UWeaponData *Weapon = Set.WeaponEntry.Weapon;
-	// B-515: a shield never stands alone, whatever its Handling says.
 	return !Weapon || Set.HasOffHand() || (Weapon->CanBeHeldAlone() && Weapon->WeaponType != EWeaponType::Shield);
 }
 
 int32 WeaponSetRules::GetPairTierSlots(EItemTier MainTier, EItemTier OffHandTier)
 {
-	// D-211 default (reference-backed): a half rounds down; integer division does it for these positive counts.
+	// D-211
 	return (CrystalEffectTable::SlotsForContainerTier(MainTier) + CrystalEffectTable::SlotsForContainerTier(OffHandTier)) / WEAPON_SET_PAIR_SIZE;
 }
 
 int32 WeaponSetRules::GetSetTierSlots(const FWeaponLoadoutEntry &Set)
 {
-	// B-515c (Crown, Q8): a shield pair counts as one weapon, so it keeps the main hand's own slots.
 	return IsValidPair(Set) && !IsShieldPair(Set) ? GetPairTierSlots(Set.WeaponEntry.Tier, Set.OffHandEntry.Tier) : CrystalEffectTable::SlotsForContainerTier(Set.WeaponEntry.Tier);
 }
 
 TArray<UAbilityData *> WeaponSetRules::GetSetBuiltIns(const FWeaponLoadoutEntry &Set)
 {
-	// B-518 (D-224): no skills on gear, so a set has no built-ins. OBSOLETE, deleted in stage 6.
+	// D-224
+	// OBSOLETE, deleted in stage 6.
 	return TArray<UAbilityData *>();
 }
 
@@ -112,8 +110,7 @@ UStanceData *WeaponSetRules::GetSetStance(const FWeaponLoadoutEntry &Set)
 	}
 	if (IsValidPair(Set) && !IsShieldPair(Set) && !Main->DualWieldStance.IsNull())
 	{
-		// Resolves without a load once loaded. TODO: B-477b: preload the stance when the set is equipped (a first read
-		// mid-fight could hitch).
+		// TODO: B-477b: preload the stance when the set is equipped (a first read mid-fight could hitch).
 		if (UStanceData *DualStance = Main->DualWieldStance.LoadSynchronous())
 		{
 			return DualStance;

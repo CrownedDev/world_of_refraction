@@ -1,5 +1,3 @@
-// InventoryDebug.cpp
-// Debug utilities implementation
 
 #include "Debug/Inventory/InventoryDebug.h"
 #include "Debug/Skills/SpellDataDebug.h"
@@ -23,8 +21,6 @@ void UInventoryDebug::LogSeparator(const FString &Title)
     UE_LOG(LogTemp, Display, TEXT(""));
     UE_LOG(LogTemp, Display, TEXT("========== %s =========="), *Title);
 }
-
-// ==================== INVENTORY LOGGING ====================
 
 void UInventoryDebug::LogInventory(UInventoryComponent *Inventory)
 {
@@ -61,7 +57,7 @@ void UInventoryDebug::LogSpells(UInventoryComponent *Inventory)
             UE_LOG(LogTemp, Display, TEXT("  - %s [%s] (School: %s, Tier: %d)"),
                    *Spell->Name,
                    *UEnum::GetValueAsString(Spell->Element),
-                   *USpellDataDebug::GetSchoolString(Spell), // B-356b: the shown school, retired flagged
+                   *USpellDataDebug::GetSchoolString(Spell),
                    static_cast<int32>(Spell->Tier));
         }
     }
@@ -82,7 +78,7 @@ void UInventoryDebug::LogAbilities(UInventoryComponent *Inventory)
         if (UAbilityData *Ability = Instance.Ability)
         {
             UE_LOG(LogTemp, Display, TEXT("  - %s [Needs: %s]"), *Ability->Name,
-                   *SkillRequirementRules::GetRequirementString(Ability)); // B-520 (D-224)
+                   *SkillRequirementRules::GetRequirementString(Ability));  // D-224
         }
     }
 }
@@ -154,10 +150,6 @@ void UInventoryDebug::LogItems(UInventoryComponent *Inventory)
     if (!Inventory)
         return;
 
-    // Counts come from the new count-based pool (item + refined). Capacity
-    // denominators still reflect the legacy tiered model (S=3..F=25); the new
-    // component uses a flat per-tier/per-pool cap, so these are dev-reference
-    // figures pending a debug-display follow-up.
     const UCrystalInventoryComponent *CrystalInv =
         Inventory->GetOwner() ? Inventory->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
 
@@ -166,7 +158,6 @@ void UInventoryDebug::LogItems(UInventoryComponent *Inventory)
            CrystalInv ? CrystalInv->GetTotalCount() : 0,
            InventoryConstants::ITEM_CAPACITY_TOTAL);
 
-    // Log by tier
     const EItemTier Tiers[] = {
         EItemTier::S_Tier, EItemTier::A_Tier, EItemTier::B_Tier,
         EItemTier::C_Tier, EItemTier::D_Tier, EItemTier::E_Tier, EItemTier::F_Tier};
@@ -182,8 +173,6 @@ void UInventoryDebug::LogItems(UInventoryComponent *Inventory)
         }
     }
 }
-
-// ==================== LOADOUT LOGGING ====================
 
 void UInventoryDebug::LogAllLoadouts(ULoadoutComponent *Loadout)
 {
@@ -226,7 +215,6 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
     UE_LOG(LogTemp, Display, TEXT("Ready for Battle: %s"),
            Loadout->IsReadyForBattle() ? TEXT("Yes") : TEXT("No"));
 
-    // Primary
     switch (Active.PrimarySlotType)
     {
     case EPrimarySlotType::Weapon:
@@ -234,18 +222,15 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
         {
             UE_LOG(LogTemp, Display, TEXT("Primary Weapon: %s"),
                    *Active.PrimaryWeapon.WeaponEntry.Weapon->Name);
-            // B-351c (D-145): the one skill-slot list (the old merge only until the list is edited), as combat reads it.
+            // D-145
             UE_LOG(LogTemp, Display, TEXT("  Abilities: %d"),
                    Active.PrimaryWeapon.GetSkillSlotAbilities().Num());
             UE_LOG(LogTemp, Display, TEXT("  Spells: %d"),
                    Active.PrimaryWeapon.GetAllSpells().Num());
-            // Slot capacity by container tier (ability cap = weapon tier; spell cap =
-            // effective ResolveSpellSlotCap, i.e. gem or evolution tier when one is attached, else weapon tier).
             if (const UWeaponData *W = Active.PrimaryWeapon.WeaponEntry.Weapon)
             {
-                // Display the INSTANCE (leveled) tier from the entry, not the base asset (W->Tier).
                 const EItemTier WTier = Active.PrimaryWeapon.WeaponEntry.Tier;
-                const int32 AbilityCap = Active.PrimaryWeapon.GetSkillSlotCount(); // B-351c: the tier's slots plus the crystal's (D-175: a stone adds none)
+                const int32 AbilityCap = Active.PrimaryWeapon.GetSkillSlotCount();  // D-175
                 const int32 SpellCap = CrystalEffectTable::ResolveSpellSlotCap( // TODO: B-351d: the crystals' spell slot list
                     Active.PrimaryWeapon.WeaponEntry.GetAttachedItem(),
                     CrystalEffectTable::SlotsForContainerTier(WTier));
@@ -254,7 +239,7 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
                        Active.PrimaryWeapon.GetSkillSlotAbilities().Num(), AbilityCap,
                        Active.PrimaryWeapon.GetAllSpells().Num(), SpellCap);
             }
-            // B-351c (D-141): both sockets and the list slot by slot (picks and the built-ins they hide).
+            // D-141
             const FWeaponInventoryEntry &Entry = Active.PrimaryWeapon.WeaponEntry;
             UE_LOG(LogTemp, Display, TEXT("  Element socket: %s | Stone socket: %s"),
                    Entry.AttachedItem.IsEmpty() ? TEXT("empty") : *UEnum::GetValueAsString(Entry.AttachedItem.Kind),
@@ -274,14 +259,12 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
                    *Active.PrimaryRing.RingEntry.Ring->Name);
             UE_LOG(LogTemp, Display, TEXT("  Spells: %d"),
                    Active.PrimaryRing.GetAllSpells().Num());
-            // Spell slot capacity by ring tier (effective cap = customisable + locked;
-            // a gem or evolution tier overrides the ring tier inside GetCustomizableSpellCount).
             if (const URingData *Rg = Active.PrimaryRing.RingEntry.Ring)
             {
                 const int32 SpellCap = Active.PrimaryRing.GetCustomizableSpellCount()
                                        + Active.PrimaryRing.GetLockedSpellCount();
                 UE_LOG(LogTemp, Display, TEXT("  Slots [%s]: spells %d/%d"),
-                       *TierHelpers::GetTierDisplayString(Active.PrimaryRing.RingEntry.Tier), // INSTANCE tier, not Rg->Tier (asset)
+                       *TierHelpers::GetTierDisplayString(Active.PrimaryRing.RingEntry.Tier),
                        Active.PrimaryRing.GetAllSpells().Num(), SpellCap);
             }
         }
@@ -292,13 +275,12 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
         break;
 
     case EPrimarySlotType::Evolution:
-        if (const FEvolutionAttachment Seat = Loadout->GetCharacterSlotEvolution(); Seat.Item) // B-357e: the one resolve path
+        if (const FEvolutionAttachment Seat = Loadout->GetCharacterSlotEvolution(); Seat.Item)
         {
             UE_LOG(LogTemp, Display, TEXT("Primary Evolution: %s"),
                    *Seat.Item->ItemName);
             UE_LOG(LogTemp, Display, TEXT("  Evolution Spells: %d"),
                    Active.EvolutionSpells.Num());
-            // Spell slot capacity by evolution tier (no attachment crystal — straight tier cap).
             const int32 SpellCap = CrystalEffectTable::SlotsForContainerTier(
                 Seat.Tier);
             UE_LOG(LogTemp, Display, TEXT("  Slots [%s]: spells %d/%d"),
@@ -316,14 +298,12 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
         break;
     }
 
-    // Secondary (Generic only - Weapon only now)
     if (Active.SecondarySlotType == ESecondarySlotType::Weapon && Active.SecondaryWeapon.IsValid())
     {
         UE_LOG(LogTemp, Display, TEXT("Secondary Weapon: %s"),
                *Active.SecondaryWeapon.WeaponEntry.Weapon->Name);
     }
 
-    // Ring loadout (Resonator)
     if (Active.RingLoadout.Num() > 0)
     {
         UE_LOG(LogTemp, Display, TEXT("Ring Loadout: %d rings"), Active.RingLoadout.Num());
@@ -338,21 +318,18 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
                 {
                     const int32 SpellCap = R.GetCustomizableSpellCount() + R.GetLockedSpellCount();
                     UE_LOG(LogTemp, Display, TEXT("      Slots [%s]: spells %d/%d"),
-                           *TierHelpers::GetTierDisplayString(R.RingEntry.Tier), // INSTANCE tier, not Rg->Tier (asset)
+                           *TierHelpers::GetTierDisplayString(R.RingEntry.Tier),
                            R.GetAllSpells().Num(), SpellCap);
                 }
             }
         }
     }
 
-    // Innate spells (Caster)
     if (Active.InnateSpells.Num() > 0)
     {
         UE_LOG(LogTemp, Display, TEXT("Innate Spells: %d"), Active.InnateSpells.Num());
     }
 
-    // Spell-pool budget readout (Cluster 2/3 — innate + BD weighted budget). Discount
-    // from the owner's raw world-pillar levels; no CharacterData -> discount 0, flagged.
     {
         UCharacterData *PoolCharData = Loadout->GetOwnerCharacterData();
         UCharacterDataComponent *PoolCharComp = Loadout->GetOwner()
@@ -367,7 +344,6 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
 
         if (bIsBD)
         {
-            // Darkness pool reuses InnateSpells; element pools are BDSpellPools.
             int32 Used = 0;
             UE_LOG(LogTemp, Display, TEXT("BD [Darkness]: %d/%d spells"),
                    Active.InnateSpells.Num(), SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL);
@@ -390,11 +366,10 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
         }
         else if (Active.InnateSpells.Num() > 0)
         {
-            // Normal Caster: per-school counts + total innate weight.
             TMap<ESpellSchool, int32> PerSchool;
             for (const USpellData *S : Active.InnateSpells)
             {
-                if (S) PerSchool.FindOrAdd(S->GetSchool())++; // B-356b: the cap counts the shown school
+                if (S) PerSchool.FindOrAdd(S->GetSchool())++;
             }
             for (const TPair<ESpellSchool, int32> &P : PerSchool)
             {
@@ -411,7 +386,6 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
         }
     }
 
-    // Items: B-313, what the fight can use (a member's pouch, else the loadout's item slots).
     int32 UsableItems = 0;
     int32 TotalUses = 0;
     for (const FItemLoadoutSlot &Slot : Loadout->GetUsableItems())
@@ -422,7 +396,6 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
     UE_LOG(LogTemp, Display, TEXT("Items (%s): %d stack(s), %d use(s) this fight"),
            Loadout->UsesPouchItems() ? TEXT("pouch") : TEXT("loadout slots"), UsableItems, TotalUses);
 
-    // Totals
     UE_LOG(LogTemp, Display, TEXT("---"));
     UE_LOG(LogTemp, Display, TEXT("Total Abilities: %d"), Active.GetAllAbilities().Num());
     UE_LOG(LogTemp, Display, TEXT("Total Spells: %d"), Active.GetAllSpells().Num());
@@ -453,8 +426,6 @@ void UInventoryDebug::LogValidation(ULoadoutComponent *Loadout, UInventoryCompon
     }
 }
 
-// ==================== TEST DATA GENERATION ====================
-
 void UInventoryDebug::PopulateTestInventory(UInventoryComponent *Inventory)
 {
     if (!Inventory)
@@ -468,7 +439,6 @@ void UInventoryDebug::PopulateTestInventory(UInventoryComponent *Inventory)
     UE_LOG(LogTemp, Display, TEXT("Use Content Browser to create SpellData, AbilityData, etc."));
     UE_LOG(LogTemp, Display, TEXT("Then call AddWeapon(), LearnSpell(), etc. with those assets."));
 
-    // Log current state
     UE_LOG(LogTemp, Display, TEXT("Current inventory state:"));
     UE_LOG(LogTemp, Display, TEXT("%s"), *Inventory->GetInventorySummary());
 }
@@ -483,7 +453,6 @@ void UInventoryDebug::CreateTestLoadout(ULoadoutComponent *Loadout, UInventoryCo
 
     LogSeparator(TEXT("CREATE TEST LOADOUT"));
 
-    // Auto-populate if we have inventory
     if (Inventory->GetWeaponCount() > 0)
     {
         Loadout->AutoPopulateLoadout(Loadout->GetActiveLoadoutIndex(), Inventory);
@@ -495,8 +464,6 @@ void UInventoryDebug::CreateTestLoadout(ULoadoutComponent *Loadout, UInventoryCo
     }
 }
 
-// ==================== CAPACITY TESTING ====================
-
 void UInventoryDebug::TestCapacityLimits(UInventoryComponent *Inventory)
 {
     if (!Inventory)
@@ -507,35 +474,30 @@ void UInventoryDebug::TestCapacityLimits(UInventoryComponent *Inventory)
 
     LogSeparator(TEXT("CAPACITY LIMIT TEST"));
 
-    // Test spell capacity
     UE_LOG(LogTemp, Display, TEXT("Spell Capacity:"));
     UE_LOG(LogTemp, Display, TEXT("  Current: %d/%d"),
            Inventory->Spells.GetCount(), InventoryConstants::MAX_LEARNED_SPELLS);
     UE_LOG(LogTemp, Display, TEXT("  Can Learn: %s"),
            Inventory->Spells.CanLearn() ? TEXT("Yes") : TEXT("No"));
 
-    // Test ability capacity
     UE_LOG(LogTemp, Display, TEXT("Ability Capacity:"));
     UE_LOG(LogTemp, Display, TEXT("  Current: %d/%d"),
            Inventory->Abilities.GetCount(), InventoryConstants::MAX_LEARNED_ABILITIES);
     UE_LOG(LogTemp, Display, TEXT("  Can Learn: %s"),
            Inventory->Abilities.CanLearn() ? TEXT("Yes") : TEXT("No"));
 
-    // Test weapon weighted capacity
     UE_LOG(LogTemp, Display, TEXT("Weapon Capacity (Weighted):"));
     UE_LOG(LogTemp, Display, TEXT("  Current Cost: %d/%d"),
            Inventory->GetWeaponSlotCostTotal(), InventoryConstants::MAX_WEAPON_INVENTORY_SLOTS);
     UE_LOG(LogTemp, Display, TEXT("  Remaining: %d slots"),
            Inventory->GetRemainingWeaponCapacity());
 
-    // Test ring weighted capacity
     UE_LOG(LogTemp, Display, TEXT("Ring Capacity (Weighted):"));
     UE_LOG(LogTemp, Display, TEXT("  Current Cost: %d/%d"),
            Inventory->GetRingSlotCostTotal(), InventoryConstants::MAX_RING_INVENTORY_SLOTS);
     UE_LOG(LogTemp, Display, TEXT("  Remaining: %d slots"),
            Inventory->GetRemainingRingCapacity());
 
-    // Test item tiered capacity
     const UCrystalInventoryComponent *CrystalInv =
         Inventory->GetOwner() ? Inventory->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
     UE_LOG(LogTemp, Display, TEXT("Item Capacity (Tiered):"));
@@ -550,7 +512,6 @@ void UInventoryDebug::LogCapacityStatus(UInventoryComponent *Inventory)
 
     LogSeparator(TEXT("CAPACITY STATUS"));
 
-    // Quick overview
     UE_LOG(LogTemp, Display, TEXT("Spells:    %3d / %3d  (%d remaining)"),
            Inventory->Spells.GetCount(),
            InventoryConstants::MAX_LEARNED_SPELLS,
@@ -581,8 +542,6 @@ void UInventoryDebug::LogCapacityStatus(UInventoryComponent *Inventory)
            Inventory->GetEvolutionCrystals().Num());
 }
 
-// ==================== VALIDATION TESTING ====================
-
 bool UInventoryDebug::RunValidationSuite(UInventoryComponent *Inventory, ULoadoutComponent *Loadout)
 {
     if (!Inventory || !Loadout)
@@ -597,7 +556,6 @@ bool UInventoryDebug::RunValidationSuite(UInventoryComponent *Inventory, ULoadou
     int32 TestsPassed = 0;
     int32 TestsFailed = 0;
 
-    // Test 1: Inventory has valid data
     UE_LOG(LogTemp, Display, TEXT("Test 1: Inventory data integrity..."));
     bool bTest1 = true;
     for (const FSpellInstance &Instance : Inventory->Spells.LearnedSpells)
@@ -614,7 +572,6 @@ bool UInventoryDebug::RunValidationSuite(UInventoryComponent *Inventory, ULoadou
         TestsFailed++;
     UE_LOG(LogTemp, Display, TEXT("  Result: %s"), bTest1 ? TEXT("PASS") : TEXT("FAIL"));
 
-    // Test 2: Weapon slot costs are correct
     UE_LOG(LogTemp, Display, TEXT("Test 2: Weapon slot cost calculation..."));
     int32 ManualCost = 0;
     for (const FWeaponInventoryEntry &W : Inventory->Weapons)
@@ -629,7 +586,6 @@ bool UInventoryDebug::RunValidationSuite(UInventoryComponent *Inventory, ULoadou
     UE_LOG(LogTemp, Display, TEXT("  Result: %s (Manual: %d, Reported: %d)"),
            bTest2 ? TEXT("PASS") : TEXT("FAIL"), ManualCost, Inventory->GetWeaponSlotCostTotal());
 
-    // Test 3: Loadout validation
     UE_LOG(LogTemp, Display, TEXT("Test 3: Active loadout validation..."));
     bool bTest3 = Loadout->ValidateActiveLoadout(Inventory);
     if (bTest3)
@@ -638,7 +594,6 @@ bool UInventoryDebug::RunValidationSuite(UInventoryComponent *Inventory, ULoadou
         TestsFailed++;
     UE_LOG(LogTemp, Display, TEXT("  Result: %s"), bTest3 ? TEXT("PASS") : TEXT("FAIL"));
 
-    // Summary
     bAllPassed = (TestsFailed == 0);
     UE_LOG(LogTemp, Display, TEXT("---"));
     UE_LOG(LogTemp, Display, TEXT("Suite Result: %s (%d passed, %d failed)"),

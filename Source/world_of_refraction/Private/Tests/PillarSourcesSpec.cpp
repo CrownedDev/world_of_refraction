@@ -1,8 +1,3 @@
-// PillarSourcesSpec.cpp
-// GAS stage 3 (B-042t): the pillars (UWoRAttributeSet_Stats::GetComposedPillars) on GAS. The attribute's base
-// is the world base, a UWoRGE_StatSources_<Pillar> effect multiplies in the equipment, crystal and pillar buff
-// layers, and the current value equals UCharacterDataComponent::GetEvolutionModified*, whose modifier is capped
-// alone (so the clamp is that cap times the base).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -26,11 +21,8 @@ namespace
 	constexpr int32 PILLAR_SOURCES_BUFF_ID = 4811;
 	constexpr int32 PILLAR_SOURCES_DEBUFF_ID = 4812;
 	constexpr int32 PILLAR_SOURCES_TURNS = 3;
-	/** Percents, as buff values are. */
 	constexpr float PILLAR_SOURCES_BUFF_PERCENT = 50.0f;
-	/** Far past the modifier cap, so the clamp decides. */
 	constexpr float PILLAR_SOURCES_HUGE_PERCENT = 500.0f;
-	/** The equipped weapon's Mind percent (the equipment layer). */
 	constexpr float PILLAR_SOURCES_GEAR_PERCENT = 30.0f;
 	constexpr float PILLAR_SOURCES_TOLERANCE = 1.0e-3f;
 }
@@ -44,7 +36,6 @@ BEGIN_DEFINE_SPEC(FPillarSourcesSpec, "WoR.GAS.PillarSources",
 	UWoRAttributeSyncComponent *Sync = nullptr;
 	ULoadoutComponent *Loadout = nullptr;
 
-	/** Each pillar with its attribute and getter. */
 	TArray<TTuple<EWorldPillar, FGameplayAttribute, float>> Pillars() const
 	{
 		return {
@@ -77,8 +68,6 @@ void FPillarSourcesSpec::Define()
 	{
 		TestWorld = MakeUnique<FWoRTestWorld>();
 		TestTrue(TEXT("Test world created"), TestWorld->Create());
-		// The pillar layers sit behind the loadout (ApplyEvolutionPillarModifier's early return); the
-		// weapon carries the equipment layer.
 		Loadout = TestWorld->SpawnCombatantWithLoadout(FWoRTestWorld::NewCharacterData(), NewObject<UWeaponData>(GetTransientPackage()));
 		Hero = Loadout ? Loadout->GetOwner() : nullptr;
 		if (Hero)
@@ -90,7 +79,7 @@ void FPillarSourcesSpec::Define()
 		if (!TestNotNull(TEXT("ASC"), ASC) || !TestNotNull(TEXT("Sync"), Sync) || !TestNotNull(TEXT("Character data"), Char) ||
 			!TestNotNull(TEXT("Skill effect manager"), TestWorld->GetSubsystem<USkillEffectManager>()))
 		{
-			ASC = nullptr; // each case returns early
+			ASC = nullptr;
 		}
 	});
 
@@ -147,7 +136,7 @@ void FPillarSourcesSpec::Define()
 		const float Before = Char->GetEvolutionModifiedMind();
 		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.StatBonus.BonusMindModifierPercent =
 			PILLAR_SOURCES_GEAR_PERCENT;
-		Loadout->NotifyActiveWeaponChanged(); // a direct edit, so announce it
+		Loadout->NotifyActiveWeaponChanged();
 		Sync->SyncAttributes();
 		FWoRStatLayers Layers;
 		TestTrue(TEXT("Mind has layers"), Char->GetPillarLayers(EWorldPillar::Mind, Layers));

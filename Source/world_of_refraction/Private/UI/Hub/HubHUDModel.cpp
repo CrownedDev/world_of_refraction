@@ -1,4 +1,3 @@
-// HubHUDModel.cpp
 
 #include "UI/Hub/HubHUDModel.h"
 
@@ -35,7 +34,6 @@ FHubHUDPrompt WoRHubHUD::BuildPrompt(APawn *Pawn)
 	{
 		return Prompt;
 	}
-	// The nearest only: it is what the interact key acts on (HubInteract::InteractWithNearest).
 	const HubInteract::FInteractCandidate &Nearest = Candidates[0];
 	Prompt.bNearVendor = Nearest.bVendor;
 	if (Nearest.Prompt.IsEmpty())
@@ -51,7 +49,6 @@ FHubHUDPrompt WoRHubHUD::BuildPrompt(APawn *Pawn)
 
 FText WoRHubHUD::GetInteractKeyLabel(bool bGamepad)
 {
-	// InputMap.md: Interact is E / X (Square). B-481: the key names live in one table (WoRKeyHints).
 	return WoRKeyHints::Format(FText::AsCultureInvariant(TEXT("{Interact}")), bGamepad);
 }
 
@@ -70,10 +67,9 @@ FText WoRHubHUD::FormatPromptLine(const FInteractPrompt &Prompt, bool bGamepad)
 
 FHubHUDMoney WoRHubHUD::BuildMoney(const UWorld *World)
 {
-	// The game menu's first chip is the place's money (Gold in the hub, Prisms in a run): one read for both.
 	const FPauseMenuHeader Header = WoRPauseMenu::BuildHeader(World);
 	FHubHUDMoney Money;
-	Money.Currency = Header.bInRun ? ECurrencyType::Gold : ECurrencyType::Prisms; // the names swap (D-159)
+	Money.Currency = Header.bInRun ? ECurrencyType::Gold : ECurrencyType::Prisms;  // D-159
 	if (Header.Chips.Num() > 0)
 	{
 		Money.Value = Header.Chips[0].Value;
@@ -102,7 +98,7 @@ TArray<FBattleHUDCard> WoRHubHUD::BuildPartyStrip(const UParty *Party, int32 Pla
 	TArray<const FPartyMember *> Order;
 	if (Party->Members.IsValidIndex(PlayedSlot))
 	{
-		Order.Add(&Party->Members[PlayedSlot]); // B-503m4 (D-217): the played character's card is always first
+		Order.Add(&Party->Members[PlayedSlot]);  // D-217
 	}
 	for (int32 Slot = 0; Slot < Party->Members.Num(); ++Slot)
 	{
@@ -121,18 +117,18 @@ TArray<FBattleHUDCard> WoRHubHUD::BuildPartyStrip(const UParty *Party, int32 Pla
 		}
 		FBattleHUDCard &Card = Cards.AddDefaulted_GetRef();
 		Card.bParty = true;
-		Card.Name = WoRPlayerBuild::GetCardName(Data, Member.MemberId, World); // D-229
-		// D-254: no Spirit of ... / Body of ... on the hub or trial card (Card.DetailLine stays empty); the Character sheet has them.
+		Card.Name = WoRPlayerBuild::GetCardName(Data, Member.MemberId, World);  // D-229
+		// D-254
 		Card.bAlive = !Member.IsFallen();
 		const int32 MaxHP = Data->CalculateMaxHealth();
 		const int32 MaxEP = Data->CalculateMaxEnergy();
 		const int32 HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? MaxHP : Member.CurrentHP;
-		const int32 EP = Member.GetShownEP(MaxEP); // B-658: a Broken Darkness member reads 0, as its next fight starts
+		const int32 EP = Member.GetShownEP(MaxEP);
 		Card.HPFraction = BattleHUDView::PoolFraction(HP, MaxHP);
 		Card.HPLine = BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), HP, MaxHP);
-		Card.EPFraction = BattleHUDView::PoolFraction(EP, MaxEP); // B-503m: the EP bar
+		Card.EPFraction = BattleHUDView::PoolFraction(EP, MaxEP);
 		Card.EPLine = BattleHUDView::FormatPool(BattleHUDView::GetEPLabel(), EP, MaxEP);
-		// The bar empties after every fight (SB-18, D-013), so between fights it reads 0 in no element's colour.
+		// SB-18, D-013
 		Card.BuildupColour = BattleHUDView::GetBuildupColour(ESpellElement::None, /*bSourceInBrokenDarkness=*/false);
 	}
 	return Cards;
@@ -140,8 +136,6 @@ TArray<FBattleHUDCard> WoRHubHUD::BuildPartyStrip(const UParty *Party, int32 Pla
 
 EBattleCardLevel WoRHubHUD::GetCardLevel(const UWorld *World)
 {
-	// B-503m: the map decides, not the run: a map played straight from the editor has no run, and the hub's first
-	// frame can still hold a closed run's restore (USaveSubsystem::SettleClosedRun ends it a tick later).
 	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
 	const UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	return TrialRun && !TrialRun->IsHubWorld(World) ? EBattleCardLevel::Trial : EBattleCardLevel::Hub;
@@ -149,7 +143,7 @@ EBattleCardLevel WoRHubHUD::GetCardLevel(const UWorld *World)
 
 int32 WoRHubHUD::GetFieldAttackCardIndex(const UParty *Party, int32 MemberSlot)
 {
-	// B-503m4 (D-217): the played member's card is the first (BuildPartyStrip with its slot).
+	// D-217
 	return Party && Party->Members.IsValidIndex(MemberSlot) && Party->Members[MemberSlot].CharacterData ? 0 : INDEX_NONE;
 }
 
@@ -189,7 +183,7 @@ FHubHUDFieldAttackChip WoRHubHUD::BuildFieldAttackChip(const FFieldAttackEntry &
 	case EFieldAttackKind::Weapon:
 		if (Entry.Name.IsEmpty())
 		{
-			return Chip; // the plain swing: no weapon, no icon
+			return Chip;
 		}
 		Chip.Icon.Kind = EWoRIconKind::WeaponType;
 		Chip.Icon.WeaponType = Entry.WeaponType;
@@ -204,7 +198,7 @@ FHubHUDFieldAttackChip WoRHubHUD::BuildFieldAttackChip(const FFieldAttackEntry &
 		break;
 	case EFieldAttackKind::Innate:
 	default:
-		break; // the name already says "Innate"
+		break;
 	}
 	if (Chip.bElemental)
 	{
@@ -237,7 +231,6 @@ FString WoRHubHUD::GetHubHUDString(const UWorld *World)
 	FString FieldAttack = TEXT("none");
 	if (FieldMovement)
 	{
-		// B-503k: the strip's text, the card it sits above, and whether this map shows it.
 		const FFieldAttackEntry Entry = FieldMovement->GetFieldAttackEntry();
 		FieldAttack = FString::Printf(TEXT("'%s' (%s) above card %d%s"), *Entry.Name.ToString(), Entry.IsSwing() ? TEXT("swing") : TEXT("pulse"),
 									  FindFieldAttackCard(Pawn), ShowsFieldAttackStrip(GetCardLevel(World)) ? TEXT("") : TEXT(", hidden in the hub"));

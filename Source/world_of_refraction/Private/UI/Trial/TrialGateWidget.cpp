@@ -1,4 +1,3 @@
-// TrialGateWidget.cpp
 
 #include "UI/Trial/TrialGateWidget.h"
 
@@ -68,7 +67,7 @@ UTrialGateWidget *UTrialGateWidget::Open(APlayerController *PC, UTrialData *Tria
 	Widget->Trial = Trial;
 	Widget->VariationIndex = Trial->Variations.IsEmpty() ? INDEX_NONE : 0;
 	Widget->AddToViewport(TrialGateStyle::ZOrder);
-	Widget->SetIsFocusable(true); // B-396: FInputModeUIOnly focuses this widget (logged an error when it couldn't)
+	Widget->SetIsFocusable(true);
 	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(Widget->TakeWidget());
 	PC->SetInputMode(InputMode);
@@ -174,7 +173,6 @@ void UTrialGateWidget::HandleEnterClicked()
 	UTrialData *ChosenTrial = Trial;
 	UE_LOG(LogTemp, Log, TEXT("%s"), *GetTrialGateString());
 	Close();
-	// A trial with no level can't be entered (EnterTrial refuses it), so it keeps no choice either.
 	if (TrialRun && ChosenTrial && !ChosenTrial->Level.IsNull())
 	{
 		TrialRun->SetGateChoice(VariationIndex, Difficulty);

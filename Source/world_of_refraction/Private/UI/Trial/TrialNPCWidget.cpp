@@ -1,4 +1,3 @@
-// TrialNPCWidget.cpp
 
 #include "UI/Trial/TrialNPCWidget.h"
 
@@ -88,7 +87,7 @@ TSharedRef<SWidget> UTrialNPCWidget::RebuildWidget()
 
 		NameText = TrialNPCStyle::AddText(WidgetTree, Box);
 		NoteText = TrialNPCStyle::AddText(WidgetTree, Box);
-		ExtractButton = TrialNPCStyle::AddButton(WidgetTree, Box, LOCTEXT("Extract", "Extract")); // D-186, as the rest spot's
+		ExtractButton = TrialNPCStyle::AddButton(WidgetTree, Box, LOCTEXT("Extract", "Extract"));  // D-186
 		ExtractButton->OnClicked.AddDynamic(this, &UTrialNPCWidget::HandleExtractClicked);
 		ConfirmText = TrialNPCStyle::AddText(WidgetTree, Box);
 		ConfirmButton = TrialNPCStyle::AddButton(WidgetTree, Box, LOCTEXT("ConfirmExtract", "Leave"));
@@ -120,7 +119,6 @@ void UTrialNPCWidget::Refresh()
 	}
 	if (NoteText)
 	{
-		// Why the offer is greyed (a client, no run), or that this character has nothing to offer.
 		const FText Note = bOffersExtract ? Refusal : LOCTEXT("NothingOffered", "Nothing to offer right now.");
 		NoteText->SetText(Note);
 		NoteText->SetVisibility(Note.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
@@ -132,7 +130,7 @@ void UTrialNPCWidget::Refresh()
 	}
 	if (ConfirmText)
 	{
-		ConfirmText->SetText(bConfirmingExtract ? WoRRestSpot::GetLeaveConfirmText() : FText::GetEmpty()); // one confirm text for Extract
+		ConfirmText->SetText(bConfirmingExtract ? WoRRestSpot::GetLeaveConfirmText() : FText::GetEmpty());
 	}
 	if (ConfirmButton)
 	{
@@ -150,10 +148,9 @@ void UTrialNPCWidget::HandleConfirmExtractClicked()
 {
 	if (WoRTrialNPC::Extract(GetWorld()))
 	{
-		CloseMenu(); // the run ends next tick
+		CloseMenu();
 		return;
 	}
-	// Refused (the run can't be left): the panel stays and says so.
 	bConfirmingExtract = false;
 	Refresh();
 	if (NoteText && WoRTrialNPC::GetExtractRefusal(GetWorld()).IsEmpty())

@@ -1,8 +1,3 @@
-// BalanceSimRunner.h
-// B-292 (docs/Design/BalanceSimulator.md §1): runs seeded all-AI fights headless in one reused test world. Each fight
-// spawns its combatants from archetypes, seeds the battle stream (wor.Battle.Seed), applies the trial difficulty x zone
-// strength (as BattleGameMode does) and the rank HP stand-in, then ticks to the end or the tick cap (Stalled).
-// The B-291 seams (instant impacts, no AI think delay) and quiet logging are on between Begin and End.
 
 #pragma once
 
@@ -19,27 +14,20 @@ class UBalanceSimRecorder;
 class FBalanceSimRunner
 {
 public:
-	/** About 3 ticks a turn with the seams on; a fight this long is stuck. */
 	static constexpr int32 FIGHT_TICK_CAP = 6000;
 
 	FBalanceSimRunner();
 	~FBalanceSimRunner();
 
-	/** Creates the world and turns the seams on. False when the world can't be made. */
 	bool Begin();
 
-	/** Restores the console variables and log levels and releases the world. Safe to call twice. */
 	void End();
 
-	/** B-293: run the next fights with the effect reads on GAS (wor.Effects.UseGAS 1) or the enum path. The value
-	 *  found at Begin is restored at End. */
 	void SetUseGAS(bool bEnabled);
 	bool UsesGAS() const { return bUseGAS; }
 
-	/** One fight of Matchup on Seed (non-zero: 0 asks the battle stream for a fresh seed). */
 	FBalanceFightRecord RunFight(const FBalanceMatchup &Matchup, int32 Seed);
 
-	/** Fights fights of Matchup on seeds BaseSeed + i. */
 	TArray<FBalanceFightRecord> RunMatchup(const FBalanceMatchup &Matchup, int32 Fights, int32 BaseSeed);
 
 private:
@@ -50,7 +38,6 @@ private:
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	ACombatOrchestrator *Orchestrator = nullptr;
 	TStrongObjectPtr<UBalanceSimRecorder> Recorder;
-	/** The transient assets of the current fight, kept from garbage collection until it ends. */
 	TArray<TStrongObjectPtr<UObject>> FightAssets;
 	TArray<AActor *> FightActors;
 
@@ -66,4 +53,4 @@ private:
 	bool bRunning = false;
 };
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

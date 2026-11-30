@@ -1,9 +1,3 @@
-// CombatCommandButtonWidget.h
-// Single button widget for the combat command menu.
-// Owns visuals + click forwarding only. NO subsystem binding logic.
-// This separation (no shared base with the container) is the key
-// architectural fix from the 2026-04-29 menu C++ migration postmortem.
-// World of Refraction - Combat UI
 
 #pragma once
 
@@ -40,7 +34,6 @@ public:
 protected:
     virtual void NativeConstruct() override;
     virtual void NativeDestruct() override;
-    /** B-400: keyboard / gamepad focus on a target button highlights its target (the camera follows). */
     virtual void NativeOnAddedToFocusPath(const FFocusEvent &InFocusEvent) override;
 
     UPROPERTY(meta = (BindWidget))
@@ -54,19 +47,16 @@ protected:
     void OnDataChanged(const FPieMenuButtonData &Data);
 
 private:
-    /** Current button data. Stored so HandleClicked knows what to forward. */
     FPieMenuButtonData CurrentData;
 
-    /** True after data has been set at least once. Prevents stale clicks on unused pool slots. */
     bool bHasData = false;
 
     UFUNCTION()
     void HandleClicked();
 
-    /** B-400: the mouse over a target button highlights its target (the camera follows). */
+    /** The mouse over a target button highlights its target (the camera follows). */
     UFUNCTION()
     void HandleHovered();
 
-    /** B-400: a per-actor target button's data tells the menu to highlight its target. */
-    bool HighlightOwnTarget(); // true for a per-actor target button
+    bool HighlightOwnTarget();
 };

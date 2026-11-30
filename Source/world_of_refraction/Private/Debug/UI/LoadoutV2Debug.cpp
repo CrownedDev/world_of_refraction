@@ -1,4 +1,3 @@
-// LoadoutV2Debug.cpp
 
 #include "Debug/UI/LoadoutV2Debug.h"
 #include "UI/Menus/LoadoutV2Model.h"

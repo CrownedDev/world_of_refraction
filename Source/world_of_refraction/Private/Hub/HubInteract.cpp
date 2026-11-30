@@ -1,4 +1,3 @@
-// HubInteract.cpp
 
 #include "Hub/HubInteract.h"
 #include "Trial/TrialRestSpot.h"
@@ -51,7 +50,7 @@ namespace HubInteract
         {
             AddCandidate(Candidates, FString::Printf(TEXT("Merchant %s"), *Merchant->GetName()), PawnLocation, Merchant,
                          [Merchant]() { Merchant->Interact(); },
-                         // D-178: a vendor is named by role ("Blacksmith").
+                         // D-178
                          Merchant->Merchant ? FInteractPrompt(EInteractVerb::Talk, WoRGameNames::GetMerchantTypeName(Merchant->Merchant->MerchantType)) : FInteractPrompt(),
                          /*bVendor=*/Merchant->Merchant != nullptr);
         }
@@ -66,11 +65,9 @@ namespace HubInteract
             AddCandidate(Candidates, FString::Printf(TEXT("Map feature %s"), *Feature->GetName()), PawnLocation, Feature,
                          [Feature, Pawn]()
                          {
-                             // B-235c: a chest, the Prism pickup or (B-187d) a rest spot lives on the host; a client's press goes there. Lore and
-                             // memory features keep running here until they show and record on the client's side (B-235e).
                              const UWorld *World = Pawn->GetWorld();
                              const bool bHostFeature = Feature->IsA<ATrialChest>() || Feature->IsA<APrismDropPickup>() ||
-                                                        Feature->IsA<ATrialRestSpot>(); // B-187d: the host rests the party
+                                                        Feature->IsA<ATrialRestSpot>();
                              AWoRPlayerState *Player = bHostFeature && World && World->GetNetMode() == NM_Client ? Pawn->GetPlayerState<AWoRPlayerState>() : nullptr;
                              if (Player)
                              {

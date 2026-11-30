@@ -1,9 +1,3 @@
-// TierPowerDebug.h
-// Debug utilities for tier-power scaling (TierPowerConstants.h) — the own-tier
-// multiplier applied to skills (damage/status/cost) and to gear per-point
-// conversion at aggregation. Mirrors UTierGapDamageDebug's BlueprintFunctionLibrary
-// pattern: BlueprintCallable statics invoked from a debug Blueprint/widget (and
-// callable directly in C++). Additive inspection only — touches no live system.
 
 #pragma once
 
@@ -32,12 +26,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Debug|Damage")
     static FString GetSkillPowerString(EItemTier Tier);
 
-    /** Per-equipped-item tier-power gear contribution for the loadout's active set:
-     *  item name, tier, GetTierPowerMultiplier(tier), and each non-zero substat
-     *  raw -> tier-scaled (so the 3a flat-budget × 3c per-point effect is visible,
-     *  including a cursed negative scaling harder at higher tier), then the
-     *  authoritative aggregated (tier-weighted) Combined totals the game reads.
-     *  Null-guards the loadout and each item pointer. */
+    /** Per-equipped-item tier-power gear contribution for the loadout's active set: item name, tier, GetTierPowerMultiplier(tier), and each non-zero substat raw -> tier-scaled (so the 3a flat-budget × 3c per-point effect is visible, including a cursed negative scaling harder at higher tier), then the authoritative aggregated (tier-weighted) Combined totals the game reads. */
     UFUNCTION(BlueprintCallable, Category = "Debug|Damage")
     static void PrintGearContribution(ULoadoutComponent *Loadout);
 };

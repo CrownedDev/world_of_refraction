@@ -1,4 +1,3 @@
-// InventoryVerbs.cpp
 
 #include "Inventory/InventoryVerbs.h"
 
@@ -35,7 +34,7 @@ namespace
 		return GI ? GI->GetSubsystem<UEconomyService>() : nullptr;
 	}
 
-	/** Q-321: a run-only member owns nothing, so it isn't given gear. */
+	// Q-321
 	bool InventoryVerbsIsRunOnly(const UWorld *World, FName Key)
 	{
 		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
@@ -58,13 +57,12 @@ namespace
 		return FText::Format(LOCTEXT("StackLabel", "{0} x{1}"), FText::FromString(ItemIdentity::GetDisplayName(Id)), Count);
 	}
 
-	/** True when GearID is the weaker copy of one of the member's duplicates (D-115). */
+	// D-115
 	bool InventoryVerbsIsWeakerCopy(const UInventoryComponent *Inventory, const FGuid &GearID)
 	{
 		return Inventory && Inventory->FindDuplicateGear().ContainsByPredicate([&GearID](const FDuplicateGearPair &Pair) { return Pair.WeakerID == GearID; });
 	}
 
-	/** The Gold a convert of GearID gives (UEconomyService::GetDuplicateGoldForTier of its tier). */
 	int32 InventoryVerbsConvertGold(const UPoolSubsystem &Pool, const FGuid &GearID)
 	{
 		const FWeaponInventoryEntry *Weapon = Pool.FindWeaponInPool(GearID);
@@ -77,14 +75,14 @@ namespace WoRInventoryVerbs
 {
 	const TArray<EInventoryVerb> &GetAllVerbs()
 	{
-		// B-445 (D-177): Give, Store, Take. Dismantle and Convert left the inventory for the vendors (WoRVendorServices).
+		// D-177
 		static const TArray<EInventoryVerb> Verbs = {EInventoryVerb::Give, EInventoryVerb::Store, EInventoryVerb::Take};
 		return Verbs;
 	}
 
 	const TArray<EInventoryVerb> &GetShownVerbs()
 	{
-		static const TArray<EInventoryVerb> Verbs = {EInventoryVerb::Give}; // B-575c: no chest, so no Store / Take
+		static const TArray<EInventoryVerb> Verbs = {EInventoryVerb::Give};
 		return Verbs;
 	}
 
@@ -147,7 +145,7 @@ namespace WoRInventoryVerbs
 			}
 			else
 			{
-				AddStacks(Pool->GetCarriedItems(WoRGive::GetPouchKey(World, Member))); // B-361: a recruit shows the host's
+				AddStacks(Pool->GetCarriedItems(WoRGive::GetPouchKey(World, Member)));
 			}
 		}
 		return Rows;
@@ -173,8 +171,7 @@ namespace WoRInventoryVerbs
 			}
 			return LOCTEXT("TakeIsForChest", "Only things in the chest can be taken.");
 		}
-		// B-441 (Q-441): no chest during a run, for stacks too. For gear it is the chest's own rule
-		// (WoRGive::TryPutInChest / TryTakeFromChest, Q-347), said before the press.
+		// Q-441, Q-347
 		if (Verb != EInventoryVerb::Give && Pool->IsRunLayerActive())
 		{
 			return LOCTEXT("ChestAtHome", "The chest stays at home until the run ends.");
@@ -204,7 +201,6 @@ namespace WoRInventoryVerbs
 			}
 			return FText::GetEmpty();
 		case EInventoryVerb::Take:
-			// B-441: MoveToCarried's own check, said before the press.
 			if (!Row.IsGear() && Pool->GetCarryRoom(WoRGive::GetPouchKey(World, Member), Row.Item) <= 0)
 			{
 				return LOCTEXT("PouchFull", "No room in the pouch.");
@@ -223,11 +219,11 @@ namespace WoRInventoryVerbs
 			return FText::Format(LOCTEXT("NotWeaker", "Only the weaker copy of a duplicate converts to {0}."),
 								 WoRGameNames::GetCurrencyName(UEconomyService::GetPlaceCurrency(World)));
 		}
-		if (Row.IsGear() && Pool->IsHubGear(Row.GearID)) // B-509 (D-221)
+		if (Row.IsGear() && Pool->IsHubGear(Row.GearID))  // D-221
 		{
 			return LOCTEXT("HubGear", "Gear kept from a run is just for the hub; it can't be sold or dismantled.");
 		}
-		if (Row.IsGear() && Pool->IsClassDefault(Row.GearID)) // B-511 (D-221)
+		if (Row.IsGear() && Pool->IsClassDefault(Row.GearID))  // D-221
 		{
 			return LOCTEXT("ClassDefault", "Starting gear can't be sold or dismantled.");
 		}
@@ -257,12 +253,12 @@ namespace WoRInventoryVerbs
 		}
 		if (Verb == EInventoryVerb::Dismantle)
 		{
-			// D-016: an equipped piece asks first; anything else goes at once.
+			// D-016
 			return UEconomyService::GetDismantleWarning(Inventory->GetOwner(), Row.GearID);
 		}
 		if (Verb == EInventoryVerb::Convert)
 		{
-			// Converting strips the copy from every loadout too, so a worn copy gets D-016's warning first.
+			// D-016
 			const FText Convert = FText::Format(LOCTEXT("ConfirmConvert", "Convert {0} to {1} {2}?"), Row.Label, InventoryVerbsConvertGold(*Pool, Row.GearID),
 												WoRGameNames::GetCurrencyName(UEconomyService::GetPlaceCurrency(World)));
 			const FText Worn = UEconomyService::GetDismantleWarning(Inventory->GetOwner(), Row.GearID);
@@ -302,7 +298,6 @@ namespace WoRInventoryVerbs
 			break;
 		}
 
-		// Dismantle and Convert go through the economy, which acts on the member's spawned actor (GetRefusal checked it).
 		UInventoryComponent *Inventory = WoRGive::FindMemberInventory(World, Member);
 		UEconomyService *Economy = InventoryVerbsEconomyOf(World);
 		AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
@@ -323,7 +318,6 @@ namespace WoRInventoryVerbs
 		{
 			bDone = Pool->FindRingInPool(Row.GearID) ? Economy->DismantleRing(Owner, Row.GearID) : Economy->DismantleWeapon(Owner, Row.GearID);
 		}
-		// A refusal the checks above don't foresee (e.g. during a fight) is logged by the economy with its reason.
 		return bDone ? FText::GetEmpty() : FText::Format(LOCTEXT("VerbFailed", "Couldn't {0} {1}."), GetVerbName(World, Verb), Row.Label);
 	}
 

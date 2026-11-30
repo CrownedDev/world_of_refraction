@@ -1,8 +1,3 @@
-// EffectTextDebug.h
-// Inspection for the generated descriptions (B-045, Skills/Effects/EffectText.h).
-// - GetEffectTextString: an effect list's tree and short form, with each condition's lighting.
-// - GetActorEffectTextString: an actor's active gear effects, lit against its state now.
-//   Console: wor.Effects.Describe (every combatant in the world).
 
 #pragma once
 
@@ -17,7 +12,6 @@ class WORLD_OF_REFRACTION_API UEffectTextDebug : public UBlueprintFunctionLibrar
 	GENERATED_BODY()
 
 public:
-	/** The tree (condition lines tagged [held] / [not held] once lit), then the short form. */
 	static FString GetEffectTextString(const TArray<FEffectTextLine> &Lines, const TArray<FText> &ShortForm);
 
 	/** The actor's active gear effects as text, lit by USkillEffectManager::IsConditionHeld. */

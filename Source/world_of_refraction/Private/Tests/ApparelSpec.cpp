@@ -1,6 +1,4 @@
-// ApparelSpec.cpp
-// B-380 (D-164, Q-380): an apparel piece adds its HP and Defence lines (nothing else) to the wearer's gear stats, takes
-// no loadout budget, holds at most two pieces, and its socket takes a refined crystal only.
+// D-164, Q-380
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -41,7 +39,7 @@ namespace
 		Piece->Tier = EItemTier::F_Tier;
 		Piece->BaseStatBonus.BonusMaxHP = APPAREL_TEST_HP;
 		Piece->BaseStatBonus.BonusDefense = APPAREL_TEST_DEFENSE;
-		Piece->BaseStatBonus.BonusLuck = APPAREL_TEST_LUCK; // not an apparel line: ignored
+		Piece->BaseStatBonus.BonusLuck = APPAREL_TEST_LUCK;
 		return Piece;
 	}
 }
@@ -190,7 +188,7 @@ void FApparelSpec::Define()
 
 		const int32 OwnedBefore = Pool->GetOwnedApparel().Num();
 		const FSavedPool Saved = USaveSubsystem::CapturePool(*Pool);
-		USaveSubsystem::RestorePool(Saved, *Pool); // restored beside the original
+		USaveSubsystem::RestorePool(Saved, *Pool);
 		TestEqual(TEXT("restored as apparel"), Pool->GetOwnedApparel().Num(), OwnedBefore * 2);
 		const FApparelEntry &Back = Pool->GetOwnedApparel().Last();
 		TestTrue(TEXT("same id"), Back.PersistentID == Id);
@@ -201,7 +199,6 @@ void FApparelSpec::Define()
 	It("keeps worn apparel through a saved loadout and follows a crystal set in play (B-380c)", [this]()
 	{
 		UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
-		// Review: a party member drawn from the store (DrawSharedGear binds the store's change event), as CustomLoadoutsSpec.
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
 		UParty *Party = PartySession ? PartySession->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;
 		if (!TestNotNull(TEXT("Pool"), Pool) || !TestNotNull(TEXT("Party"), Party))
@@ -224,7 +221,6 @@ void FApparelSpec::Define()
 		FCombatLoadout &Active = ActiveOf(Loadout);
 		TestTrue(TEXT("worn"), ApparelRules::AddApparel(Active, Piece));
 
-		// A crystal set in play reaches the worn copy, and its Fire resistance counts.
 		FRuntimeAttachedItem Gem;
 		Gem.Kind = EAttachedItemKind::Crystal;
 		Gem.Crystal = FCrystalAttachment(APPAREL_TEST_FIRE_GEM, APPAREL_TEST_DURABILITY);
@@ -232,7 +228,6 @@ void FApparelSpec::Define()
 		TestEqual(TEXT("the worn copy follows"), ActiveOf(Loadout).Apparel[0].GetElement(), ESpellElement::Fire);
 		TestFalse(TEXT("an unowned piece cannot be socketed"), Pool->AttachToApparel(FGuid::NewGuid(), Gem));
 
-		// Through a saved loadout and back: the same owned piece, with its crystal.
 		const UInventoryComponent *Inventory = Loadout->GetOwner()->FindComponentByClass<UInventoryComponent>();
 		const FSavedLoadout Saved = ActiveOf(Loadout).ToSavedLoadout(ECharacterClass::Generic);
 		TestEqual(TEXT("saved with its id"), Saved.ApparelInstances.Num(), 1);
@@ -306,10 +301,10 @@ void FApparelSpec::Define()
 		TestFalse(TEXT("another owner's evolution is refused"), Pool->AttachToApparel(Piece.PersistentID, Socketed));
 		Pool->SetGearOwner(Evolution.InstanceID, Wearer);
 		TestTrue(TEXT("the wearer's own evolution fits"), Pool->AttachToApparel(Piece.PersistentID, Socketed));
-		// D-250 (B-575): the old crystal goes back to the piece's owner, not to storage.
+		// D-250
 		TestEqual(TEXT("and the Fire crystal went back to the wearer"), Pool->GetCarriedCount(Wearer, APPAREL_TEST_FIRE_GEM), 1);
 		TestEqual(TEXT("not to storage"), Pool->GetStoredCount(APPAREL_TEST_FIRE_GEM), StoredBefore);
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

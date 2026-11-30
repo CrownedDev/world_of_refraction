@@ -1,7 +1,4 @@
-// LoadoutSlotsSpec.cpp
-// B-302 (D-110 unified loadout, step 2): FCombatLoadout::Slots mirrors the old weapon / ring fields. Order: primary,
-// secondary weapon, then the Resonator's adapters. The active weapon and adapter are the ones today's getters pick,
-// and on a live character the mirror agrees with them (wor.Loadout.CompareSlots says "match").
+// D-110
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -148,4 +145,4 @@ void FLoadoutSlotsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,4 @@
-// SkillGearRequirementSpec.cpp
-// B-520 (D-224, AssetOverhaulPlan §5.2): a skill names the gear it needs; SkillRequirementRules::IsMet checks it
-// against the piece the skill sits in. Unauthored skills read the old fields (an ability's RequiredWeaponType, a
-// spell's RequiredEvolutionCrystal), so nothing changes until the editor pass sets them.
+// D-224
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -116,7 +113,7 @@ void FSkillGearRequirementSpec::Define()
 		UEvolutionItemData *Phoenix = NewObject<UEvolutionItemData>(GetTransientPackage());
 		UEvolutionItemData *Gale = NewObject<UEvolutionItemData>(GetTransientPackage());
 		USpellData *Rebirth = NewObject<USpellData>(GetTransientPackage());
-		Rebirth->RequiredEvolutionCrystal = Phoenix; // the old field, read until the pass
+		Rebirth->RequiredEvolutionCrystal = Phoenix;
 		TestTrue(TEXT("Phoenix in the seat"), IsMet(Rebirth, FSkillGearHost::FromEvolutionSeat(Phoenix)));
 		TestTrue(TEXT("Phoenix in a ring"), IsMet(Rebirth, RingHost(EAdapterForm::Ring, Evolved(Phoenix))));
 		TestFalse(TEXT("another evolution"), IsMet(Rebirth, FSkillGearHost::FromEvolutionSeat(Gale)));

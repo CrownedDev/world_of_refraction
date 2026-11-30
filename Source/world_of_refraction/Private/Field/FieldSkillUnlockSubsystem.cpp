@@ -1,4 +1,3 @@
-// FieldSkillUnlockSubsystem.cpp
 
 #include "Field/FieldSkillUnlockSubsystem.h"
 
@@ -42,7 +41,6 @@ void UFieldSkillUnlockSubsystem::Deinitialize()
 
 void UFieldSkillUnlockSubsystem::BroadcastPendingUnlocks()
 {
-	// After the caller's loop: a listener may change the store's skills, which the scan iterates.
 	const TArray<TPair<EFieldMovementType, ESpellElement>> Unlocked = MoveTemp(PendingUnlocks);
 	PendingUnlocks.Reset();
 	for (const TPair<EFieldMovementType, ESpellElement> &Unlock : Unlocked)
@@ -72,7 +70,7 @@ TArray<EFieldMovementType> UFieldSkillUnlockSubsystem::GetUnlockedTypes(ESpellEl
 {
 	TArray<EFieldMovementType> Types;
 	const UEnum *TypeEnum = StaticEnum<EFieldMovementType>();
-	for (int32 Index = 0; Index < TypeEnum->NumEnums() - 1; ++Index) // the last entry is the generated _MAX
+	for (int32 Index = 0; Index < TypeEnum->NumEnums() - 1; ++Index)
 	{
 		const EFieldMovementType Type = static_cast<EFieldMovementType>(TypeEnum->GetValueByIndex(Index));
 		if (IsUnlocked(Type, Element))

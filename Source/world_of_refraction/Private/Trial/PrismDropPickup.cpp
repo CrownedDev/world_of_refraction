@@ -1,4 +1,3 @@
-// PrismDropPickup.cpp
 
 #include "Trial/PrismDropPickup.h"
 #include "Player/WoRPlayerState.h"
@@ -20,15 +19,12 @@
 
 namespace PrismDropPickupConstants
 {
-	/** Placeholder look: a small cube (the base feature's mesh scaled down). */
 	const FVector MESH_SCALE(0.3);
-	/** Overlaps this soon after placing come from a pawn spawned on top of it (the level's start). */
 	constexpr double ARRIVAL_GRACE_SECONDS = 1.0;
 }
 
 APrismDropPickup::APrismDropPickup()
 {
-	// Something to walk through, not a wall.
 	FeatureMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	FeatureMesh->SetRelativeScale3D(PrismDropPickupConstants::MESH_SCALE);
 	// TODO: a Prism look (soft mesh / Niagara on a data asset, D-057) once the art exists.
@@ -51,17 +47,15 @@ bool APrismDropPickup::PickUp(APawn *Pawn)
 {
 	if (!HasAuthority() || IsActorBeingDestroyed())
 	{
-		return false; // the server's pickup gives it back; a second overlap of the same pawn finds it gone
+		return false;
 	}
-	// B-235 (D-160 co-op): the pawn's player takes their own drop (no pawn: the local player, as before).
+	// D-160
 	const int32 Taken = Pawn ? WoRDefeat::PickUpDropFor(GetWorld(), Pawn) : WoRDefeat::PickUpDrop(GetWorld());
 	if (Taken <= 0)
 	{
-		// Verbose (review): a player with no drop of their own walks over it every time they pass.
 		UE_LOG(LogWoR, Verbose, TEXT("[PrismDrop] %s: nothing taken (no drop of this player's, or no wallet)"), *GetName());
 		return false;
 	}
-	// B-235 / B-235b: the message is for the player who picked up, on their own screen.
 	const FText Message = FText::Format(LOCTEXT("PickedUp", "You pick up your {0} {1}."), FText::AsNumber(Taken),
 										WoRGameNames::GetCurrencyName(ECurrencyType::Gold));
 	if (!Pawn || Pawn->IsLocallyControlled())
@@ -73,7 +67,6 @@ bool APrismDropPickup::PickUp(APawn *Pawn)
 		Player->Client_ShowFeatureMessage(Message);
 		UE_LOG(LogWoR, Log, TEXT("[PrismDrop] %s picked up their %d Prism(s)"), *Pawn->GetName(), Taken);
 	}
-	// B-235b: it stays while a player here still has a drop; a player who left doesn't keep it up.
 	if (WoRDefeat::GetPresentDroppedPrisms(GetWorld()) <= 0)
 	{
 		Destroy();
@@ -87,14 +80,10 @@ APrismDropPickup *APrismDropPickup::PlaceForRun(UWorld *World, UTrialRunSubsyste
 	{
 		return nullptr;
 	}
-	// Only the newest drop exists: an earlier pickup goes first.
 	for (TActorIterator<APrismDropPickup> It(World); It; ++It)
 	{
 		It->Destroy();
 	}
-	// B-235: anyone's drop. Not only the present players' (B-235b's removal rule): at level load the clients may
-	// still be travelling. A drop of a player who left can place an untakeable pickup; forgetting it when they
-	// leave is B-235c.
 	if (Run.GetTotalDroppedPrisms() <= 0)
 	{
 		return nullptr;
@@ -133,16 +122,14 @@ int32 APrismDropPickup::CountIn(const UWorld *World)
 
 FInteractPrompt APrismDropPickup::GetPrompt() const
 {
-	return FInteractPrompt(EInteractVerb::PickUp, WoRGameNames::GetCurrencyName(ECurrencyType::Gold)); // shown as Prisms (D-159)
+	return FInteractPrompt(EInteractVerb::PickUp, WoRGameNames::GetCurrencyName(ECurrencyType::Gold));  // D-159
 }
 
 FString APrismDropPickup::GetHintText() const
 {
 	const UTrialRunSubsystem *Run = GetTrialRun();
-	// B-235 (review): the hint shows this machine's player's own drop. Another player's drop (or a client, whose run
-	// holds no drops) gets the hint without an amount.
 	const int32 Amount = Run ? Run->GetDroppedPrisms() : 0;
-	// B-491 (D-213): the prompt's own line: "E  Pick up · Prisms", or with this player's amount "E  Pick up · 120 Prisms".
+	// D-213
 	FInteractPrompt Prompt = GetPrompt();
 	if (Amount > 0)
 	{

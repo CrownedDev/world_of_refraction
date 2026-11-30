@@ -1,4 +1,3 @@
-// CharacterFormWidget.cpp
 
 #include "UI/Hub/CharacterFormWidget.h"
 

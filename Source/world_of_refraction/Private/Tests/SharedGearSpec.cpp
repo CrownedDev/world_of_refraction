@@ -1,6 +1,4 @@
-// SharedGearSpec.cpp
-// B-091, changed by B-321 (D-117): one pool holds the party's gear, but each piece has an owner and a member's
-// armoury lists only its own; banking, saves and sold pieces still go through the pool.
+// D-117
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,7 +30,6 @@ BEGIN_DEFINE_SPEC(FSharedGearSpec, "WoR.Pool.SharedGear",
 	UWeaponData *Sword = nullptr;
 	TArray<UCharacterData *> Members;
 
-	/** A preset holding the sword (by asset; it links to an owned one). */
 	static FCombatLoadout SwordPreset(UWeaponData *Weapon)
 	{
 		FCombatLoadout Preset;
@@ -41,8 +38,6 @@ BEGIN_DEFINE_SPEC(FSharedGearSpec, "WoR.Pool.SharedGear",
 		return Preset;
 	}
 
-	/** Spawns party member Index as each level does: its authored gear first (the sword when it
-	 *  brings one), its presets (the first names the sword when bNamesSword), then the shared draw. */
 	UInventoryComponent *SpawnMember(int32 Index, bool bBringsSword, bool bNamesSword)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -284,7 +279,6 @@ void FSharedGearSpec::Define()
 		const FName FirstKey = UPoolSubsystem::GetCharacterKey(Members[0]);
 		TestEqual(TEXT("The first member wears it"), Pool->GetWearer(SwordID), FirstKey);
 
-		// The first steps out; a run recruit, who sees the whole armoury, joins in its place.
 		UParty *Party = TestWorld->GetSubsystem<UPartySessionSubsystem>()->GetLocalParty();
 		Party->Members.RemoveAt(0);
 		Party->Members[0].bRunOnly = true;
@@ -310,4 +304,4 @@ void FSharedGearSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

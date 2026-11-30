@@ -1,20 +1,3 @@
-// InventoryData.h
-// Per-character inventory ownership asset, plus the saved loadouts that
-// reference items from those ownership lists.
-//
-// REPLACES ULoadoutData over the 6-commit migration:
-// - Commit 1 (here): the asset type is added, no callers wire it up.
-// - Commit 2: UCharacterData gains a sibling Inventory field.
-// - Commit 3: UInventoryComponent owns SavedLoadouts at runtime.
-// - Commit 4: init paths read this asset; designer migrates per-character.
-// - Commit 5: UCharacterData::DefaultLoadout removed.
-// - Commit 6: ULoadoutData and ULoadoutData-shaped factories deleted.
-//
-// The ownership lists (Weapons / Rings / CrystalStock / EvolutionEquipment /
-// Spells / Abilities) are the source of truth for what
-// a character can equip. Each FSavedLoadout in SavedLoadouts[] references
-// assets that MUST also appear in the matching ownership list —
-// GetValidationErrors() flags any mismatch.
 
 #pragma once
 
@@ -49,7 +32,7 @@ class WORLD_OF_REFRACTION_API UInventoryData : public UPrimaryDataAsset
     GENERATED_BODY()
 
 public:
-    // ==================== STARTING GEAR (D-223, B-522) ====================
+    // D-223
 
     /** The gear the character first wears: minted into the store once (a new game, a new recruit), each piece with its
      *  Crystal socketed, and worn. Empty: the old SavedLoadouts seed it (OBSOLETE, asset overhaul stage 6). A piece here
@@ -62,8 +45,6 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "0. Starting Gear")
     TObjectPtr<UEvolutionItemData> StartingEvolution = nullptr;
 
-    // ==================== OWNED EQUIPMENT ====================
-
     /** Weapons the character owns. Every loadout's PrimaryWeapon /
      *  SecondaryWeapon must come from this list. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "1. Inventory|Equipment")
@@ -74,17 +55,7 @@ public:
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "1. Inventory|Equipment")
     TArray<URingData *> Rings;
 
-    // ==================== OWNED CRYSTALS ====================
-    // Per-tier cap CRYSTAL_PER_TIER_CAP enforced via IsDataValid;
-    // EvolutionEquipment hard cap MAX_EVOLUTION_ITEMS.
-
-    /** Authored crystal stock — the character's starting crystals (gems AND stones, MIXED; the
-     *  bulk-load splits them to the runtime Crystals / Stones pools by IsGemType). One map since the
-     *  gem-merge (§13.5) collapsed the item/refined split. Per-tier cap of 20 PER runtime pool —
-     *  gem entries and stone entries are capped separately per tier (see IsDataValid).
-     *  NAMING: deliberately NOT named "Crystals" — that is the runtime gem-family pool
-     *  (UCrystalInventoryComponent::Crystals). CrystalStock is the MIXED authored input that splits
-     *  to Crystals + Stones at load; the "Stock" suffix keeps the authored map and the pool distinct. */
+    /** Authored crystal stock — the character's starting crystals (gems AND stones, MIXED; the bulk-load splits them to the runtime Crystals / Stones pools by IsGemType). */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "1.5. Inventory|Crystals (New)",
               meta = (DisplayName = "Crystal Stock (counts)"))
     TMap<FCrystalId, int32> CrystalStock;
@@ -105,8 +76,6 @@ public:
               meta = (DisplayName = "Evolution Equipment"))
     TArray<UEvolutionItemData *> EvolutionEquipment;
 
-    // ==================== OWNED SPELLS / ABILITIES ====================
-
     /** Spells the character knows. Every loadout's InnateSpells /
      *  EvolutionSpells / per-ring assigned spells must come from this list. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "2. Inventory|Knowledge")
@@ -117,8 +86,6 @@ public:
      *  this list. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "2. Inventory|Knowledge")
     TArray<UAbilityData *> Abilities;
-
-    // ==================== SAVED LOADOUTS ====================
 
     /** Saved loadout configurations the character can switch between at
      *  combat start. Index 0 is the default active loadout (preset by
@@ -138,46 +105,27 @@ public:
     UFUNCTION()
     TArray<FString> GetActiveLoadoutOptions() const;
 
-    // ==================== VALIDATION ====================
-
-    /** Per-loadout struct validation plus cross-checks against the
-     *  ownership lists above. Returns one error string per violation.
-     *  bCharacterIsBrokenDarkness: the owning character's BD flag when known (UCharacterData).
-     *  SpellDiscount: that character's authored spell discount (D-080 = D); 0 with no character.
-     *  bCheckSpellBudget: false skips the spell weight budgets (Q-161). */
+    // D-080, Q-161
     TArray<FString> GetValidationErrors(TOptional<bool> bCharacterIsBrokenDarkness = TOptional<bool>(), int32 SpellDiscount = 0,
                                         bool bCheckSpellBudget = true) const;
 
-    /** This asset validated on its own (no character, Q-161 = D): the spell weight budgets are
-     *  OutWarnings, since a strong owner's discount may fit them; everything else is OutErrors.
-     *  The owning character's Validate stays the real budget check (D-080). */
+    // Q-161, D-080
     void GetStandaloneValidation(TArray<FString> &OutErrors, TArray<FString> &OutWarnings) const;
 
-    /** Quick strict check: any GetValidationErrors() at discount 0, spell budgets counted as errors
-     *  (unlike IsDataValid, which warns about them, Q-161). */
+    // Q-161
     bool HasValidationErrors() const;
 
-    // ==================== DEBUG ====================
-
-    /** Owned gear, knowledge, loadouts and standalone validation, one line each. */
     FString GetInventoryDataString() const;
 
     UFUNCTION(CallInEditor, Category = "Debug")
     void PrintInventoryData() const;
-
-    // ==================== EDITOR ====================
 
 #if WITH_EDITOR
     virtual EDataValidationResult IsDataValid(FDataValidationContext &Context) const override;
     virtual void PostEditChangeProperty(FPropertyChangedEvent &PropertyChangedEvent) override;
 #endif
 
-    // ==================== DATA ASSET ====================
-
     virtual FPrimaryAssetId GetPrimaryAssetId() const override;
 
-    /** Gem-merge migration (§13.5): folds the deprecated ItemCrystals + RefinedCrystals into
-     *  CrystalStock so legacy assets load without re-authoring. Idempotent — guards on CrystalStock
-     *  being empty, so a migrated / freshly-authored asset no-ops. */
     virtual void PostLoad() override;
 };

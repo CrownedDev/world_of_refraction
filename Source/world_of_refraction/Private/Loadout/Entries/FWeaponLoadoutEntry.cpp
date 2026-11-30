@@ -1,5 +1,3 @@
-// FWeaponLoadoutEntry.cpp
-// Weapon loadout entry implementation
 
 #include "Loadout/Entries/FWeaponLoadoutEntry.h"
 #include "Loadout/WeaponSetRules.h"
@@ -19,12 +17,11 @@
 
 int32 FWeaponLoadoutEntry::GetLockedAbilityCount() const
 {
-    return 0; // B-518 (D-224, Q7): a locked (conjured) weapon is an ordinary weapon with no built-ins
+    return 0;  // D-224
 }
 
 int32 FWeaponLoadoutEntry::GetCustomizableAbilityCount() const
 {
-    // Cap keys on the weapon's own tier; no weapon -> the flat ceiling.
     const int32 Cap = WeaponEntry.Weapon
                           ? CrystalEffectTable::SlotsForContainerTier(WeaponEntry.Tier)
                           : LoadoutConstants::MAX_WEAPON_ABILITIES;
@@ -34,9 +31,7 @@ int32 FWeaponLoadoutEntry::GetCustomizableAbilityCount() const
 int32 FWeaponLoadoutEntry::GetSkillSlotCount() const
 {
     const int32 TierSlots = GetTierSkillSlotCount();
-    // B-098 (Q-098, Crown 2026-11-12): a weapon's spell slots became ability slots. The attached gem / evolution adds
-    // what were its spell slots while it is attached, broken or not (no ceiling: any other attachment adds none).
-    // B-410: these slots take only None, Generic or the crystal's element (CanHoldSkill).
+    // Q-098
     constexpr int32 NO_SPELL_SOURCE_SLOTS = 0;
     const int32 ConvertedSpellSlots = WeaponSpellRules::WeaponsGiveSpells()
                                           ? 0
@@ -46,7 +41,7 @@ int32 FWeaponLoadoutEntry::GetSkillSlotCount() const
 
 int32 FWeaponLoadoutEntry::GetTierSkillSlotCount() const
 {
-    // D-175: a stone adds none. B-477 (D-211): a pair's slots are the average of its two tiers', rounded down.
+    // D-175, D-211
     return WeaponSetRules::GetSetTierSlots(*this);
 }
 
@@ -59,7 +54,7 @@ bool FWeaponLoadoutEntry::CanHoldSkill(int32 Slot, const UAbilityData *Ability, 
 {
     if (!Ability || !IsGemSkillSlot(Slot))
     {
-        return true; // emptying a slot, or a tier slot: no element limit
+        return true;
     }
     const ESpellElement GemElement = WeaponEntry.GetAttachedItem().GetElement();
     if (Ability->Element == ESpellElement::None || Ability->Element == ESpellElement::Generic || Ability->Element == GemElement)
@@ -82,7 +77,7 @@ FString FWeaponLoadoutEntry::GetSkillSlotString() const
     for (int32 Slot = 0; Slot < Slots.Num(); ++Slot)
     {
         Out += FString::Printf(TEXT("\n  [%d] %s%s"), Slot, Slots[Slot] ? *Slots[Slot]->Name : TEXT("-"),
-                               IsGemSkillSlot(Slot) ? *FString::Printf(TEXT(" [gem slot: %s, None or Generic]"), // B-410
+                               IsGemSkillSlot(Slot) ? *FString::Printf(TEXT(" [gem slot: %s, None or Generic]"),
                                                                        *UEnum::GetDisplayValueAsText(WeaponEntry.GetAttachedItem().GetElement()).ToString())
                                                     : TEXT(""));
     }
@@ -91,7 +86,7 @@ FString FWeaponLoadoutEntry::GetSkillSlotString() const
 
 TArray<UAbilityData *> FWeaponLoadoutEntry::GetSkillSlots() const
 {
-    // B-518 (D-224): the slots hold only the picks; nothing pre-fills them.
+    // D-224
     return SkillSlotList::Resolve(TArray<UAbilityData *>(), WeaponEntry.SkillPicks, GetSkillSlotCount());
 }
 
@@ -124,14 +119,14 @@ bool FWeaponLoadoutEntry::RestoreSkill(int32 Slot)
 
 TArray<UAbilityData *> FWeaponLoadoutEntry::GetAllAbilities() const
 {
-    return GetSkillSlotAbilities(); // B-518: every list is the one list (the preset merge went)
+    return GetSkillSlotAbilities();
 }
 
 TArray<USpellData *> FWeaponLoadoutEntry::GetAllSpells() const
 {
     if (!WeaponSpellRules::WeaponsGiveSpells())
     {
-        return TArray<USpellData *>(); // B-098 (D-027): weapons give no spells; the data stays, unread
+        return TArray<USpellData *>();  // D-027
     }
     TArray<USpellData *> Result = GetAllSpellsUncapped();
     if (Result.Num() > GetSpellSlotCap())
@@ -143,9 +138,7 @@ TArray<USpellData *> FWeaponLoadoutEntry::GetAllSpells() const
 
 int32 FWeaponLoadoutEntry::GetSpellSlotCap() const
 {
-    // Gem crystals and evolutions (Q-147) gate spell slots by their own tier; otherwise
-    // the cap falls through to the weapon's own tier (SlotsForContainerTier), MAX_SPELL_SLOTS only
-    // as the no-weapon ceiling.
+    // Q-147
     return CrystalEffectTable::ResolveSpellSlotCap(
         WeaponEntry.GetAttachedItem(),
         WeaponEntry.Weapon ? CrystalEffectTable::SlotsForContainerTier(WeaponEntry.Tier)
@@ -156,7 +149,7 @@ int32 FWeaponLoadoutEntry::GetSpellsOverCap() const
 {
     if (!WeaponSpellRules::WeaponsGiveSpells())
     {
-        return 0; // B-098: nothing is listed, so nothing is over the cap
+        return 0;
     }
     return FMath::Max(0, GetAllSpellsUncapped().Num() - GetSpellSlotCap());
 }
@@ -167,7 +160,7 @@ TArray<USpellData *> FWeaponLoadoutEntry::GetSpellSlots() const
     {
         return TArray<USpellData *>();
     }
-    return SkillSlotList::Resolve(TArray<USpellData *>(), WeaponEntry.SpellPicks, GetSpellSlotCap()); // B-518: picks only
+    return SkillSlotList::Resolve(TArray<USpellData *>(), WeaponEntry.SpellPicks, GetSpellSlotCap());
 }
 
 bool FWeaponLoadoutEntry::ReplaceSpell(int32 Slot, USpellData *Spell)
@@ -204,7 +197,6 @@ FString FWeaponLoadoutEntry::GetSpellSlotString() const
 
 TArray<USpellData *> FWeaponLoadoutEntry::GetAllSpellsUncapped() const
 {
-    // B-518: the one list is the list (the old AssignedSpells merge went).
     TArray<USpellData *> Spells = GetSpellSlots();
     Spells.RemoveAll([](const USpellData *Spell) { return Spell == nullptr; });
     return Spells;
@@ -237,42 +229,38 @@ bool FWeaponLoadoutEntry::ValidateAbilities(const FAbilityCollection &OwnedAbili
 {
     if (!WeaponEntry.Weapon)
     {
-        return true; // No weapon = nothing to validate
+        return true;
     }
 
     for (UAbilityData *Ability : AssignedAbilities)
     {
         if (!Ability)
         {
-            continue; // Empty slots are OK
+            continue;
         }
 
-        // Belt (step 6a): a basic attack (bIsAttack) can't be slotted as an ability.
         if (Ability->IsAttack())
         {
             return false;
         }
 
-        // Check ownership
         if (!OwnedAbilities.HasAbility(Ability))
         {
             return false;
         }
 
-        // D-224 (§5.2): the ability's gear requirement, met by this weapon
+        // D-224
         if (!SkillRequirementRules::IsMet(Ability, FSkillGearHost::FromWeapon(WeaponEntry)))
         {
             return false;
         }
 
-        // Wield-mode gate: abilities may require a specific off-hand configuration.
-        if (!Ability->AllowsWieldMode(WeaponSetRules::GetSetWieldMode(*this))) // B-515: the set's mode, as LoadoutRules
+        if (!Ability->AllowsWieldMode(WeaponSetRules::GetSetWieldMode(*this)))
         {
             return false;
         }
     }
 
-    // Check count
     if (AssignedAbilities.Num() > GetCustomizableAbilityCount())
     {
         return false;
@@ -283,9 +271,6 @@ bool FWeaponLoadoutEntry::ValidateAbilities(const FAbilityCollection &OwnedAbili
 
 bool FWeaponLoadoutEntry::ValidateSpells(const FSpellCollection &OwnedSpells) const
 {
-    // A augment stone grants no spells; its Generic element must not be read as a
-    // spell-element mismatch. Treat it like a no-spell attachment — valid only
-    // when nothing is assigned (same return as the !CanHaveSpells gate).
     const FRuntimeAttachedItem &Attachment = WeaponEntry.GetAttachedItem();
     const bool bIsAugmentStone = Attachment.IsAugmentStone();
 
@@ -316,8 +301,6 @@ bool FWeaponLoadoutEntry::ValidateSpells(const FSpellCollection &OwnedSpells) co
 
 void FWeaponLoadoutEntry::InitializeFromWeapon()
 {
-    // AssignedAbilities is a pure override list — it starts empty.
-    // Preset abilities are merged in at query time by GetAllAbilities().
     AssignedAbilities.Empty();
 }
 

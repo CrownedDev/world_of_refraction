@@ -57,7 +57,7 @@ void AHUDTestActor::SpawnCharacterPanel()
 		return;
 	}
 
-	Panel->AddToViewport(100); // Sit above existing HUD for testing
+	Panel->AddToViewport(100);
 	Panel->InitialiseForActor(ResolvedTarget);
 	SpawnedPanels.Add(Panel);
 
@@ -207,16 +207,14 @@ void AHUDTestActor::AddTestStatusBuildup()
 		return;
 	}
 
-	// Session Y: Fire + None resolves to DOT trigger (preserves prior test intent).
 	BuildupMgr->AddStatusBuildup(ResolvedTarget, ResolvedTarget, TestStatusBuildup, ESpellElement::Fire, EPhysicalDamageType::None);
 	UE_LOG(LogTemp, Log, TEXT("[HUDTest] Added %.1f status buildup to %s"), TestStatusBuildup, *ResolvedTarget->GetName());
 }
 #else
-// Shipping: UHT-generated exec thunks still reference every UFUNCTION, so keep empty definitions.
 void AHUDTestActor::SpawnCharacterPanel() {}
 void AHUDTestActor::ClearAllPanels() {}
 void AHUDTestActor::SpawnTurnOrderStrip() {}
 void AHUDTestActor::ApplyTestDamage() {}
 void AHUDTestActor::SpendTestEnergy() {}
 void AHUDTestActor::AddTestStatusBuildup() {}
-#endif // !UE_BUILD_SHIPPING
+#endif

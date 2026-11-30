@@ -1,4 +1,3 @@
-// WoRAttributeSets.cpp
 
 #include "GAS/WoRAttributeSets.h"
 #include "Character/CharacterDataComponent.h"
@@ -56,8 +55,7 @@ void UWoRAttributeSet_Vitals::PostGameplayEffectExecute(const FGameplayEffectMod
 	{
 		return;
 	}
-	// The game's HP / EP stay the truth (Q-042y, B-042yd): the attribute goes back to them, the change goes
-	// through their path (death for HP; the Broken Darkness and Resonator gain rules for EP).
+	// Q-042y
 	const int32 Change = FMath::RoundToInt(Data.EvaluatedData.Magnitude);
 	if (bHealth)
 	{
@@ -92,7 +90,7 @@ void UWoRAttributeSet_Vitals::PostGameplayEffectExecute(const FGameplayEffectMod
 void UWoRAttributeSet_Stats::PreAttributeChange(const FGameplayAttribute &Attribute, float &NewValue)
 {
 	Super::PreAttributeChange(Attribute, NewValue);
-	// As Lyra clamps Health here: the stat-sources effect multiplies these past the base (Q-042p).
+	// Q-042p
 	ESubStat Stat;
 	EWorldPillar Pillar;
 	if (GetComposedStat(Attribute, Stat))
@@ -101,17 +99,14 @@ void UWoRAttributeSet_Stats::PreAttributeChange(const FGameplayAttribute &Attrib
 	}
 	else if (GetComposedPillar(Attribute, Pillar))
 	{
-		// The pillar modifier is capped alone, so the clamp follows the world base the sync set.
 		NewValue = FWoRStatLayers::ForPillar(Attribute.GetGameplayAttributeData(this)->GetBaseValue()).Clamp(NewValue);
 	}
 	else if (Attribute == GetTurnSpeedAttribute())
 	{
-		// As turn order runs it (UTurnManager::GetEffectiveTurnSpeed): rounded, at least 1 (B-042v).
 		NewValue = FMath::Max(CombatConstants::TURN_SPEED_FLOOR, FMath::RoundToFloat(NewValue));
 	}
 	else if (Attribute == GetCritChanceAttribute())
 	{
-		// A chance; GetCriticalChance clamps the same.
 		NewValue = FMath::Clamp(NewValue, 0.0f, 1.0f);
 	}
 }

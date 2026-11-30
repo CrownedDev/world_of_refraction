@@ -1,27 +1,16 @@
-// FEquipmentStatBonus.cpp
-// Shared equipment stat-bonus implementation. Zero-sum broken-stick
-// distribution lets a single Spend call land both positive AND negative
-// values on individual substats, so long as the net signed sum equals the
-// points spent. See header comments for the capped-pool / reroll model.
 
 #include "Equipment/FEquipmentStatBonus.h"
 #include "Character/FPillarWeights.h"
 #include "Combat/CombatConstants.h"
-#include "Equipment/EquipmentBonusGenerator.h" // EquipmentBonusGen::GetSubstatBudget / GetPillarBudget
-#include "Equipment/ZeroSumBrokenStick.h"      // shared zero-sum core (also used by FResistanceBonus)
+#include "Equipment/EquipmentBonusGenerator.h"
+#include "Equipment/ZeroSumBrokenStick.h"
 
 namespace
 {
-    // ==================== PILLAR SUBSTAT TABLES ====================
-    // 4 Mind / 5 Body / 5 Spirit fields. Pointer-to-member-style accessors
-    // would be nicer but they're awkward across int32 + float fields, so we
-    // use small dispatch lambdas keyed by integer indices.
 
     enum class EPillar : uint8 { Mind, Body, Spirit };
 
     constexpr int32 MIND_SLOT_COUNT   = 4;
-    // BODY_SLOT_COUNT 4 -> 5 (Cluster B-2): rolled Body gear now spreads its substat
-    // budget across 5 slots (Reflex added) — each Body stat dilutes slightly. Accepted.
     constexpr int32 BODY_SLOT_COUNT   = 5;
     constexpr int32 SPIRIT_SLOT_COUNT = 5;
     constexpr int32 MAX_PILLAR_SLOTS  = 5;
@@ -74,8 +63,6 @@ namespace
         return 0;
     }
 
-    /** Apply a signed delta to the substat at (Pillar, SlotIndex). The
-     *  resulting field value is clamped to ±CRYSTAL_BONUS_MAX. */
     void ApplySubstatDelta(FEquipmentStatBonus &Bonus, EPillar Pillar, int32 SlotIndex, int32 Delta)
     {
         if (Delta == 0)
@@ -120,7 +107,6 @@ namespace
         }
     }
 
-    /** Zero all 14 substat bonus fields — used by reroll. */
     void WipeSubstats(FEquipmentStatBonus &Bonus)
     {
         Bonus.BonusRawDamage        = 0;
@@ -139,14 +125,6 @@ namespace
         Bonus.BonusLuck             = 0;
     }
 
-    /** Zero-sum distribute Share signed-net points across one pillar's
-     *  substat slots. Internally generates a random "negative offset" pool
-     *  on top of Share, then distributes (Share + Neg) positives and Neg
-     *  negatives via broken-stick. Each per-slot |delta| capped at
-     *  max(1, Share × SUBSTAT_CAP_FRACTION). Final field value clamped to
-     *  CRYSTAL_BONUS_MIN/MAX by ApplySubstatDelta. Returns the net signed
-     *  change actually applied (will equal Share unless cap pressure
-     *  caused points to drop). */
     int32 DistributePillarSubstatsZeroSum(FEquipmentStatBonus &Bonus, EPillar Pillar, int32 Share, FRandomStream &RNG)
     {
         if (Share <= 0)
@@ -156,9 +134,6 @@ namespace
         const int32 SlotCount  = SlotsInPillar(Pillar);
         const int32 PerSlotCap = FMath::Max(1, FMath::FloorToInt(Share * CombatConstants::SUBSTAT_CAP_FRACTION));
 
-        // Delta computation is the shared zero-sum core (same offset-pool + cap +
-        // RNG draw order as before — byte-identical for a given seed). Only the
-        // field application + CRYSTAL_BONUS clamp below is substat-specific.
         int32 SlotDeltas[MAX_PILLAR_SLOTS] = {0};
         ZeroSumRoll::Distribute(SlotCount, PerSlotCap, Share, RNG, SlotDeltas);
 
@@ -171,9 +146,6 @@ namespace
         return NetApplied;
     }
 
-    /** Internal substat distribution body — shared by the tier and explicit-
-     *  budget rerolls (wipe + redistribute the given points). Returns net
-     *  points distributed. */
     int32 SpendOrRerollSubstatsCore(FEquipmentStatBonus &Bonus, const FPillarWeights &Weights, int32 PointsToDistribute, FRandomStream &RNG)
     {
         if (PointsToDistribute <= 0)
@@ -186,7 +158,7 @@ namespace
 
         const int32 MindShare   = FMath::FloorToInt(PointsToDistribute * WMind);
         const int32 BodyShare   = FMath::FloorToInt(PointsToDistribute * WBody);
-        const int32 SpiritShare = PointsToDistribute - MindShare - BodyShare; // remainder absorbs rounding
+        const int32 SpiritShare = PointsToDistribute - MindShare - BodyShare;
 
         int32 Net = 0;
         Net += DistributePillarSubstatsZeroSum(Bonus, EPillar::Mind,   MindShare,   RNG);
@@ -195,9 +167,6 @@ namespace
         return Net;
     }
 
-    /** Zero-sum distribution across the 3 pillar percent fields. Mirrors
-     *  the substat algorithm but operates in floats and applies the
-     *  PILLAR_CAP_FRACTION / PILLAR_MODIFIER_MIN/MAX clamps. */
     float DistributePillarPercentsZeroSum(FEquipmentStatBonus &Bonus, float Share, FRandomStream &RNG)
     {
         if (Share <= 0.0f)
@@ -206,13 +175,10 @@ namespace
         }
         const float PerPillarCap = FMath::Max(SMALL_NUMBER, Share * CombatConstants::PILLAR_CAP_FRACTION);
 
-        // Random negative offset on top of Share so net signed sum = Share but
-        // individual pillars can flip negative.
         const float NegPool = RNG.FRandRange(0.0f, Share * 0.5f);
         float RemainingPos = Share + NegPool;
         float RemainingNeg = NegPool;
 
-        // Track per-pillar delta to enforce per-pillar |delta| cap.
         float Delta[3] = {0.0f, 0.0f, 0.0f};
 
         auto PickPillar = [&](int32 SignWanted) -> int32
@@ -241,8 +207,6 @@ namespace
             return -1;
         };
 
-        // Step size keeps things from running away in tiny float increments —
-        // 1/10th of cap or 0.5%, whichever is larger.
         const float Step = FMath::Max(0.5f, PerPillarCap * 0.10f);
 
         while (RemainingPos > Step * 0.5f)
@@ -261,7 +225,7 @@ namespace
             const int32 P = PickPillar(-1);
             if (P < 0) { break; }
             const float Sub = FMath::Min(Step, RemainingNeg);
-            const float Headroom = PerPillarCap + Delta[P]; // distance from -cap
+            const float Headroom = PerPillarCap + Delta[P];
             const float Applied = FMath::Min(Sub, Headroom);
             if (Applied <= 0.0f) { break; }
             Delta[P] -= Applied;
@@ -284,14 +248,10 @@ namespace
     }
 }
 
-// ==================== BUDGET QUERY ====================
-
 int32 FEquipmentStatBonus::GetSubstatBudget(EItemTier Tier)
 {
     return EquipmentBonusGen::GetSubstatBudget(Tier);
 }
-
-// ==================== REROLLS ====================
 
 int32 FEquipmentStatBonus::RerollSubstats(EItemTier Tier, const FPillarWeights &Weights)
 {
@@ -332,7 +292,7 @@ void FEquipmentStatBonus::Accumulate(const FEquipmentStatBonus &Other)
     BonusMindModifierPercent   += Other.BonusMindModifierPercent;
     BonusBodyModifierPercent   += Other.BonusBodyModifierPercent;
     BonusSpiritModifierPercent += Other.BonusSpiritModifierPercent;
-    Amp.Accumulate(Other.Amp); // B-382
+    Amp.Accumulate(Other.Amp);
 }
 
 float FEquipmentStatBonus::RerollPillars(EItemTier Tier)

@@ -1,8 +1,4 @@
-// WheelWeaponCarrySpec.cpp
-// B-503s2 (D-218): a weapon picked on the field wheel is the one in hand when the fight starts. Every map's pawn is
-// rebuilt from the pool, and a lore loadout from its asset, so the weapon in hand lives on the member's record
-// (FPartyMember::ActiveWeaponId) and each draw puts it back. The real spawn cascade runs: the components first, then
-// the character data component's BeginPlay (InitializeFromCharacterData, DrawSharedGear).
+// D-218
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -31,8 +27,6 @@ BEGIN_DEFINE_SPEC(FWheelWeaponCarrySpec, "WoR.Field.WheelWeaponCarry", EAutomati
 	UWeaponData *Axe = nullptr;
 	FGuid MemberId;
 
-	/** A member's pawn as a map spawns it: its components, then the character data (stamped with MemberId when
-	 *  bStamped, as the trial and battle game modes do) whose BeginPlay draws the loadout. */
 	AActor *SpawnMemberPawn(bool bStamped)
 	{
 		AActor *Actor = TestWorld->GetWorld()->SpawnActor<AActor>();
@@ -49,7 +43,7 @@ BEGIN_DEFINE_SPEC(FWheelWeaponCarrySpec, "WoR.Field.WheelWeaponCarry", EAutomati
 		CharComp->CharacterData = Data;
 		CharComp->PartyMemberId = bStamped ? MemberId : FGuid();
 		Actor->AddInstanceComponent(CharComp);
-		CharComp->RegisterComponent(); // BeginPlay: the spawn cascade
+		CharComp->RegisterComponent();
 		return Actor;
 	}
 
@@ -59,7 +53,6 @@ BEGIN_DEFINE_SPEC(FWheelWeaponCarrySpec, "WoR.Field.WheelWeaponCarry", EAutomati
 		return Loadout ? Loadout->GetActiveWeapon() : nullptr;
 	}
 
-	/** Picks the axe's own slice on the field wheel, as the player does. */
 	bool PickAxe(AActor *Actor)
 	{
 		const UInventoryComponent *Inventory = Actor->FindComponentByClass<UInventoryComponent>();
@@ -93,7 +86,7 @@ void FWheelWeaponCarrySpec::Define()
 		Data->CharacterClass = ECharacterClass::Generic;
 		UInventoryData *Inventory = NewObject<UInventoryData>(GetTransientPackage());
 		Inventory->Weapons = {Sword, Axe};
-		FSavedLoadout Lore; // the character's own loadout: rebuilt from this asset on every map
+		FSavedLoadout Lore;
 		Lore.LoadoutName = TEXT("Sword and axe");
 		Lore.RequiredClass = ECharacterClass::Generic;
 		Lore.PrimarySlotType = EPrimarySlotType::Weapon;
@@ -129,14 +122,14 @@ void FWheelWeaponCarrySpec::Define()
 		TestTrue(TEXT("the sword in hand at first"), InHand(Field) == Sword);
 		TestTrue(TEXT("the axe's slice is on the wheel"), PickAxe(Field));
 		TestTrue(TEXT("the pick puts the axe in hand on the map"), InHand(Field) == Axe);
-		// D-221 (B-506): the pick and the weapon in hand are one write on the worn-gear record (LA-1).
+		// D-221
 		const UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
 		const FWornGear *Worn = Pool ? Pool->GetWornGear(UPoolSubsystem::GetCharacterKey(Data)) : nullptr;
 		const UInventoryComponent *FieldInventory = Field->FindComponentByClass<UInventoryComponent>();
 		const FWeaponInventoryEntry *OwnedAxe = FieldInventory->Weapons.FindByPredicate([this](const FWeaponInventoryEntry &E) { return E.Weapon == Axe; });
 		TestTrue(TEXT("the record's ACTIVE entry is the axe"), Worn && OwnedAxe && Worn->ActiveGearID == OwnedAxe->PersistentID);
 		TestTrue(TEXT("and the record holds the pick"), Worn && Worn->WheelPick.bPicked);
-		Field->Destroy(); // the travel to the fight
+		Field->Destroy();
 
 		AActor *Battle = SpawnMemberPawn(/*bStamped=*/true);
 		if (!TestNotNull(TEXT("Battle pawn"), Battle)) return;
@@ -168,4 +161,4 @@ void FWheelWeaponCarrySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -31,6 +31,5 @@ public:
 	static FString GetCharacterStatsString(UCharacterData* Character);
 
 private:
-	// Helper to print weapon details
 	static void PrintWeaponDetails(FString& Output, UWeaponData* Weapon);
 };

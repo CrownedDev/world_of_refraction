@@ -1,13 +1,4 @@
-// EconomyRoundTripSpec.cpp
-// B-137: what the economy charges and pays back today. A cart costs the sum of its Prisms prices
-// (a crystal per unit, bare gear at its tier's base); a purchase spends exactly that or nothing.
-// B-333 (D-125): a crystal also costs its essence (a gem Elemental). Levelling a weapon costs the
-// tier-up price in Gear essence only (a weapon has no element, Q-333); reverting
-// the step refunds half the Gear essence only, and never below the weapon's authored tier.
-// Dismantling pays by the instance tier. Every entry point's owner checks are WoR.Economy.Preamble;
-// dismantling equipped gear is WoR.Economy.DismantleEquipped.
-// B-366c: a shop charges the currency of the place: the hub currency (ECurrencyType::Prisms, shown as Gold) at home,
-// the run currency (ECurrencyType::Gold, shown as Prisms) during a run; the other balance is untouched.
+// D-125, Q-333
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,15 +23,14 @@ namespace
 	constexpr int32 ECONOMY_TRIP_SHORT = 1;
 	constexpr EItemTier ECONOMY_TRIP_WEAPON_TIER = EItemTier::F_Tier;
 	constexpr EItemTier ECONOMY_TRIP_LEVELLED_TIER = EItemTier::E_Tier;
-	/** Today's prices, as literals so a changed ladder fails here on purpose. */
-	constexpr int32 ECONOMY_TRIP_CART_PRISMS = 100;  // 3 F gems x 25 + an F weapon 25
-	constexpr int32 ECONOMY_TRIP_CART_ELEMENTAL = 30; // B-333: 3 F gems x 10 Elemental
-	constexpr int32 ECONOMY_TRIP_STEP_GEAR = 10;     // F to E
-	constexpr int32 ECONOMY_TRIP_REVERT_REFUND = 5;  // half the step, Gear only
-	constexpr int32 ECONOMY_TRIP_E_WEAPON_YIELD = 15; // dismantling an E weapon
-	constexpr int32 ECONOMY_TRIP_GEMS_YIELD = 15;    // 3 F gems x 5
-	constexpr int32 ECONOMY_TRIP_GEMS_PRISMS = 75;   // B-366c: 3 F gems x 25, the money line
-	constexpr int32 ECONOMY_TRIP_OTHER_BALANCE = 500; // B-366c: the balance the place does not use
+	constexpr int32 ECONOMY_TRIP_CART_PRISMS = 100;
+	constexpr int32 ECONOMY_TRIP_CART_ELEMENTAL = 30;
+	constexpr int32 ECONOMY_TRIP_STEP_GEAR = 10;
+	constexpr int32 ECONOMY_TRIP_REVERT_REFUND = 5;
+	constexpr int32 ECONOMY_TRIP_E_WEAPON_YIELD = 15;
+	constexpr int32 ECONOMY_TRIP_GEMS_YIELD = 15;
+	constexpr int32 ECONOMY_TRIP_GEMS_PRISMS = 75;
+	constexpr int32 ECONOMY_TRIP_OTHER_BALANCE = 500;
 	constexpr int32 ECONOMY_TRIP_RUN_SEED = 7;
 }
 
@@ -59,7 +49,6 @@ BEGIN_DEFINE_SPEC(FEconomyRoundTripSpec, "WoR.Economy.RoundTrip",
 		return Weapon;
 	}
 
-	/** Adds a weapon and returns its inventory entry (null with a failed check). */
 	FWeaponInventoryEntry *GiveWeapon()
 	{
 		if (!TestTrue(TEXT("Weapon added"), Inventory->AddWeapon(NewWeapon())) || Inventory->Weapons.Num() == 0)
@@ -107,7 +96,7 @@ void FEconomyRoundTripSpec::Define()
 		if (!TestNotNull(TEXT("EconomyService"), Economy) || !TestNotNull(TEXT("Inventory"), Inventory) ||
 			!TestNotNull(TEXT("Wallet"), Wallet))
 		{
-			Economy = nullptr; // each case returns early
+			Economy = nullptr;
 		}
 	});
 
@@ -234,4 +223,4 @@ void FEconomyRoundTripSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

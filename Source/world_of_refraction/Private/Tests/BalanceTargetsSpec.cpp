@@ -1,13 +1,4 @@
-// BalanceTargetsSpec.cpp
-// B-293 (docs/Design/BalanceSimulator.md §3): the balance targets and the GAS parity check.
-// - WoR.Balance.Sim.Targets runs a preset named on the command line (-WoRBalance=nightly, full or quick, see
-//   Scripts/ue/test.sh). B-350 (D-140): with no preset named it is skipped, so the default test run carries no
-//   balance sim; the nightly preset runs it, writes Saved/Balance/<preset>_<stamp>.{csv,json,md} and checks every target: on quick only
-//   stalls are errors (3 fights can't carry a band); on nightly / full the error targets fail the test and the warn
-//   targets are reported.
-// - WoR.Balance.Sim.GASParity plays the same seed on the enum effect path and on GAS and expects the same record.
-//   It stays in the default run (Q-350: two seeds of the quick matchups, cheap; it guards the GAS migration until
-//   B-042g deletes the enum path, D-121); -WoRBalance=<preset> widens it to that preset's matchups.
+// D-140, Q-350, D-121
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,19 +15,16 @@ namespace
 	const TCHAR *BALANCE_PRESET_SWITCH = TEXT("WoRBalance=");
 	constexpr int32 BALANCE_TARGETS_BASE_SEED = 29300;
 	constexpr int32 BALANCE_PARITY_BASE_SEED = 29350;
-	/** Seeds per matchup the parity check replays on both paths. */
 	constexpr int32 BALANCE_PARITY_SEEDS = 2;
-	/** A run writes a .csv, a .json and a .md. */
 	constexpr int32 BALANCE_REPORT_FILES = 3;
 
-	/** B-350 (D-140): true when the command line names a balance preset; the default run skips the sim. */
+	// D-140
 	bool BalancePresetRequested()
 	{
 		FString Named;
 		return FParse::Value(FCommandLine::Get(), BALANCE_PRESET_SWITCH, Named);
 	}
 
-	/** The preset named on the command line, else quick. OutUnknown holds a named preset that doesn't exist. */
 	FName BalancePresetFromCommandLine(FString &OutUnknown)
 	{
 		FString Named;
@@ -66,7 +54,7 @@ void FBalanceTargetsSpec::Define()
 	{
 		if (!BalancePresetRequested())
 		{
-			return; // B-350 (D-140): no sim world in the default run
+			return;  // D-140
 		}
 		Runner = MakeUnique<FBalanceSimRunner>();
 		TestTrue(TEXT("runner started"), Runner->Begin());
@@ -100,7 +88,6 @@ void FBalanceTargetsSpec::Define()
 		{
 			Records.Append(Runner->RunMatchup(Matchup, Fights, BALANCE_TARGETS_BASE_SEED));
 		}
-		// B-293: the Resonator and Caster archetypes carry a spell; the AI must actually cast it.
 		int32 SpellCasts = 0;
 		for (const FBalanceFightRecord &Record : Records)
 		{
@@ -148,14 +135,14 @@ void FBalanceGASParitySpec::Define()
 {
 	BeforeEach([this]()
 	{
-		// Q-350: the parity check runs in the default suite too (quick matchups when no preset is named).
+		// Q-350
 		Runner = MakeUnique<FBalanceSimRunner>();
 		TestTrue(TEXT("runner started"), Runner->Begin());
 	});
 
 	AfterEach([this]()
 	{
-		Runner.Reset(); // End() restores wor.Effects.UseGAS with the other console variables
+		Runner.Reset();
 	});
 
 	It("plays the same seed on the enum path and on GAS and gets the same record", [this]()
@@ -214,4 +201,4 @@ void FBalanceGASParitySpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

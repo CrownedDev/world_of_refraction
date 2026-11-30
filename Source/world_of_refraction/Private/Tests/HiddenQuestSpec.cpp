@@ -1,9 +1,4 @@
-// HiddenQuestSpec.cpp
-// B-377 (MemoryCatalogue §3.6, Crown 2026-11-08): a hidden quest starts from its memory at the set depth, its steps
-// are done in order (a step can need several events in one run; that count resets at run end, steps done stay), the
-// last step unlocks its end memory, and progress round-trips through its save struct.
-// B-397 (D-171): started by its memory, it tells its player it was found (Q-397b: masked, never naming it); a quest with no Title
-// or step Goal shows placeholder text, never empty, and data validation warns for each.
+// D-171, Q-397b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -23,7 +18,6 @@ namespace
 {
 	const FName QUEST_TEST_LOCATION(TEXT("Spot_HiddenQuestSpec"));
 	constexpr int32 QUEST_TEST_TIMES = 2;
-	/** B-381 activations: the upgrade level a WornItemState case asks for. */
 	constexpr int32 QUEST_TEST_UPGRADE_LEVEL = 2;
 }
 
@@ -35,7 +29,6 @@ BEGIN_DEFINE_SPEC(FHiddenQuestSpec, "WoR.Memory.HiddenQuest", EAutomationTestFla
 	UMemoryData *EndMemory = nullptr;
 	UHiddenQuestData *Quest = nullptr;
 
-	/** An event at the test location (what every step here needs). */
 	static FMemoryEvent AtLocation()
 	{
 		FMemoryEvent Event;
@@ -149,7 +142,7 @@ void FHiddenQuestSpec::Define()
 	It("keeps steps done through its save struct (D-059)", [this]()
 	{
 		Quests->StartQuest(Quest);
-		Quests->CheckEvent(FMemoryEvent(), {Quest}); // the start's own event
+		Quests->CheckEvent(FMemoryEvent(), {Quest});
 		Quests->CheckEvent(AtLocation(), {Quest});
 		const FSavedHiddenQuests Saved = Quests->Capture();
 		Quests->Restore(FSavedHiddenQuests());
@@ -220,7 +213,6 @@ void FHiddenQuestSpec::Define()
 		TestEqual(TEXT("a Fire crystal: it starts"), Quests->StartGearQuests(WearingCloak(ESpellElement::Fire)), 1);
 		TestTrue(TEXT("started"), Quests->IsStarted(Quest->GetQuestId()));
 
-		// The same condition with no bound item (a memory's condition, not an item's quest) never holds.
 		FWoRConditionContext NoItem;
 		TestFalse(TEXT("no bound item: it fails"), WoRConditions::IsMet(FireSocket, NoItem));
 		FWornItemState Upgraded;
@@ -265,8 +257,8 @@ void FHiddenQuestSpec::Define()
 		TestEqual(TEXT("nor its count"), Quests->GetRunCount(Id), 0);
 		Quests->ApplyStepMetFromHost(Id, 1);
 		TestEqual(TEXT("step 2 met once (needs two this run)"), Quests->GetRunCount(Id), 1);
-		Quests->ApplyStepMetFromHost(TEXT("NotAQuest_HiddenQuestSpec"), 0); // ignored
+		Quests->ApplyStepMetFromHost(TEXT("NotAQuest_HiddenQuestSpec"), 0);
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

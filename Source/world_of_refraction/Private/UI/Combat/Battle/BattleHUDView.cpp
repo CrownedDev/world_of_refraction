@@ -1,4 +1,3 @@
-// BattleHUDView.cpp
 
 #include "UI/Combat/Battle/BattleHUDView.h"
 
@@ -28,10 +27,8 @@
 
 namespace
 {
-	/** "xN" shows from this many stacks. */
 	constexpr int32 MIN_STACKS_SHOWN = 2;
 
-	// B-391b: the old panel's overload tints (CharacterPanelWidget::RefreshEnergyBar).
 	const FLinearColor OVERLOAD_NONE_COLOUR = FLinearColor::White;
 	const FLinearColor OVERLOAD_YELLOW_COLOUR = FLinearColor::Yellow;
 	const FLinearColor OVERLOAD_ORANGE_COLOUR(1.0f, 0.5f, 0.0f);
@@ -97,7 +94,7 @@ TArray<FBattleTurnHex> BattleHUDView::MakeTurnHexes(const TArray<FBattleTurnSlot
 		const AActor *Actor = TurnSlot.Actor.Get();
 		if (!Actor)
 		{
-			continue; // an empty slot shows nothing
+			continue;
 		}
 		FBattleTurnHex &Hex = Hexes.AddDefaulted_GetRef();
 		Hex.Actor = TurnSlot.Actor;
@@ -198,7 +195,7 @@ FText BattleHUDView::GetCombatantName(const AActor *Actor)
 	const UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
 	if (CharComp && CharComp->CharacterData && !CharComp->CharacterData->Name.IsEmpty())
 	{
-		// D-229: a player character reads You or its player's tag; anyone else its own name.
+		// D-229
 		return WoRPlayerBuild::GetCardName(CharComp->CharacterData, CharComp->PartyMemberId, Actor->GetWorld());
 	}
 	return FText::FromString(Actor->GetName());
@@ -212,7 +209,7 @@ bool BattleHUDView::IsLowHP(bool bAlive, float HPFraction)
 float BattleHUDView::GetLowHPPulseOpacity(double Seconds)
 {
 	const double Phase = FMath::Fmod(Seconds, LOW_HP_PULSE_PERIOD_SECONDS) / LOW_HP_PULSE_PERIOD_SECONDS;
-	const float Brightness = 0.5f + 0.5f * FMath::Cos(static_cast<float>(Phase) * UE_TWO_PI); // 1 at 0, 0 half-way
+	const float Brightness = 0.5f + 0.5f * FMath::Cos(static_cast<float>(Phase) * UE_TWO_PI);
 	return FMath::Lerp(LOW_HP_PULSE_MIN_OPACITY, 1.0f, Brightness);
 }
 
@@ -283,7 +280,7 @@ TArray<int32> BattleHUDView::AssignMenuKeys(const TArray<EPieMenuCategory> &Cate
 {
 	TArray<int32> KeyForRow;
 	KeyForRow.Init(INDEX_NONE, Categories.Num());
-	TArray<int32> PickerRows; // B-588: the Position picker's rows, top to bottom
+	TArray<int32> PickerRows;
 	for (int32 Row = 0; bPositionPicker && Row < Categories.Num(); ++Row)
 	{
 		if (Categories[Row] == EPieMenuCategory::MoveRow)
@@ -305,7 +302,7 @@ TArray<int32> BattleHUDView::AssignMenuKeys(const TArray<EPieMenuCategory> &Cate
 			}
 			continue;
 		}
-		// B-592 (D-268): past the main menu the Skills / Items keys are the target panel's lines (rows only a target step has).
+		// D-268
 		const EPieMenuCategory PanelButton = bAtMainMenu ? EPieMenuCategory::None : CommandMenuRules::TargetPanelButtonForKey(KeyCategory);
 		if (CommandMenuRules::IsMainMenuKey(KeyCategory) && !bAtMainMenu && PanelButton == EPieMenuCategory::None)
 		{
@@ -317,7 +314,7 @@ TArray<int32> BattleHUDView::AssignMenuKeys(const TArray<EPieMenuCategory> &Cate
 			const bool bRowEnabled = Enabled.IsValidIndex(Row) && Enabled[Row];
 			if (bRowEnabled && CommandMenuRules::KeyPressesButton(Presses, Categories[Row]))
 			{
-				if (KeyForRow[Row] == INDEX_NONE) // B-436g: two keys for one row (Back: Backspace, Esc): the first one shows
+				if (KeyForRow[Row] == INDEX_NONE)
 				{
 					KeyForRow[Row] = KeyIndex;
 				}
@@ -327,10 +324,6 @@ TArray<int32> BattleHUDView::AssignMenuKeys(const TArray<EPieMenuCategory> &Cate
 	}
 	return KeyForRow;
 }
-
-// ========================================
-// B-391c: STATUS BUILDUP BAR
-// ========================================
 
 float BattleHUDView::BuildupFraction(float Current, float Max)
 {
@@ -370,17 +363,12 @@ FText BattleHUDView::FormatBuildupLine(float Current, float Max)
 
 FLinearColor BattleHUDView::GetBuildupColour(ESpellElement PendingElement, bool bSourceInBrokenDarkness)
 {
-	// As CharacterPanelWidget::ApplyStatusBarTint: physical-only hits keep the neutral colour, never darkened.
 	if (PendingElement == ESpellElement::None || PendingElement == ESpellElement::Generic || !bSourceInBrokenDarkness)
 	{
 		return ElementColors::GetColorForElement(PendingElement);
 	}
 	return UHybridSpellColors::GetHybridSpellColors(PendingElement).BlendedColor;
 }
-
-// ========================================
-// B-391c: GEAR LINE AND TOOLTIP
-// ========================================
 
 FBattleGearNames BattleHUDView::ReadGearNames(const AActor *Actor)
 {
@@ -395,7 +383,7 @@ FBattleGearNames BattleHUDView::ReadGearNames(const AActor *Actor)
 	{
 		Gear.WeaponName = Weapon->Name;
 	}
-	const URingData *Ring = Loadout->GetActiveRing(); // a Resonator's active ring; everyone else's is the primary one
+	const URingData *Ring = Loadout->GetActiveRing();
 	if (!Ring)
 	{
 		Ring = Loadout->GetPrimaryRing();
@@ -415,14 +403,10 @@ FText BattleHUDView::FormatGearLine(const FBattleGearNames &Gear)
 	}
 	if (!Gear.WeaponName.IsEmpty())
 	{
-		return FText::FromString(Gear.WeaponName); // authored name (data asset)
+		return FText::FromString(Gear.WeaponName);
 	}
 	return Gear.RingName.IsEmpty() ? FText::GetEmpty() : FText::FromString(Gear.RingName);
 }
-
-// ========================================
-// B-391c: DURABILITY HEADER (ported from UDurabilityHeaderWidget::RefreshForActor)
-// ========================================
 
 namespace
 {
@@ -445,8 +429,6 @@ FBattleDurability BattleHUDView::ReadDurability(const AActor *Actor)
 						  (Active.HasPrimaryRing() && BattleHUDIsUsableRing(Active.PrimaryRing));
 	if (Durability.bHasRing)
 	{
-		// Difference from the old header: it read GetActiveRing only, which answers for a Resonator alone since B-304,
-		// so a Generic / Caster ring showed "AD:0/0". Their ring is the primary one.
 		URingData *Ring = Loadout->GetActiveRing();
 		if (!Ring)
 		{
@@ -459,7 +441,6 @@ FBattleDurability BattleHUDView::ReadDurability(const AActor *Actor)
 			Durability.RingMax = Attachment.GetMaxDurability();
 		}
 	}
-	// The weapon's runtime attachment: the asset-side entry carries no durability (as the old header).
 	if (UWeaponData *Weapon = Loadout->GetActiveWeapon())
 	{
 		const FRuntimeAttachedItem Attachment = Loadout->GetCrystalEntryByHolder(Weapon);

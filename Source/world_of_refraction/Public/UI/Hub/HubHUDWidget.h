@@ -1,17 +1,4 @@
-// HubHUDWidget.h
-// B-443 (D-181, UIScreens #14, mockup screen_mockups/hub/hud/1_hub_hud_prompt.png): the hub and trial-map HUD's
-// pieces, and (B-503g) the party strip, bottom left: B-503j (D-216) the battle HUD's party card per member, at the
-// Hub level (names, the card fitted to them) or, in a run, the Trial level (HP, EP, the build-up bar). B-503k (D-217):
-// in a run, the field attack strip ("Fire Sword") above the played member's card. The old UPartyDisplayWidget (the debug cards) is hidden unless wor.UI.DebugPartyBox shows it.
-//   - The interact prompt: key + verb + what, floating above the thing the player faces.
-//   - The money chip, top right: only near a vendor, or for a few seconds after the balance changed.
-// A plain viewport widget (not a CommonUI screen: it takes no input), created by AWoRHubController for the local
-// player and hidden by the root layout while a menu screen is up. What it shows comes from WoRHubHUD
-// (HubHUDModel.h), which the specs read.
-//
-// What is in reach is read on a short timer (there is no "came into reach" event that covers every interactable).
-// NativeTick only keeps the prompt over its world spot as the camera moves: the field is real time, and a
-// world-anchored label has to follow the view each frame.
+// D-181, D-216, D-217
 // OBSOLETE once this passes PIE: the old on-screen debug hints ("Press E to ...", WoRInteract::ShowHint).
 
 #pragma once
@@ -37,7 +24,6 @@ class WORLD_OF_REFRACTION_API UHubHUDCardFrame : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Sets the fill and repaints (the field attack chip flashes with it). */
 	void SetFillColor(const FLinearColor &Color)
 	{
 		FillColor = Color;
@@ -62,7 +48,6 @@ class WORLD_OF_REFRACTION_API UHubHUDWheelRing : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Slice 0 at the top, clockwise; PickedSlice INDEX_NONE lights none. The disc fills the widget. */
 	void SetWheel(int32 InSliceCount, int32 InPickedSlice, float InHubRadius)
 	{
 		SliceCount = InSliceCount;
@@ -94,25 +79,15 @@ class WORLD_OF_REFRACTION_API UHubHUDWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	/** Reads what is in reach and the money, and updates both pieces. The timer calls it; so can a spec. */
 	void Refresh();
 
-	/** B-503k (D-217): the field attack just picked on the wheel: shows it on the strip (B-503m: no flash). The strip is
-	 *  up in a trial map while the pawn has a field attack with a name. */
+	// D-217
 	void ShowFieldAttack(const struct FFieldAttackEntry &Entry);
 
-	/** B-514 (D-222, mockup hub/hud/v2/3_trial_strip_open; was the B-503m4 wheel): the quick strip, a row of icon tiles
-	 *  through the screen's middle, one per slice (piece of gear), the world dimmed behind. The picked slice's tile is
-	 *  framed, with up / down arrows when it has more than one source; the InHand entry's tile is tagged IN HAND. Under
-	 *  the row: the piece's name and, quieter, its type and source ("Ring · Lightning"); one frame around it all.
-	 *  Key hints bottom right. The hub and a trial (B-528, D-218); false when there is nothing to show (not built, no
-	 *  entries). Call again to move the pick. */
+	// D-222, D-218
 	bool ShowFieldAttackWheel(const TArray<struct FFieldAttackEntry> &Entries, int32 Picked, int32 InHand = INDEX_NONE);
 	void HideFieldAttackWheel();
-	/** How many pieces the strip can show (0: no strip here). */
 	int32 GetFieldWheelCapacity() const { return StripTiles.Num(); }
-	/** B-514: the slice whose tile is under the mouse cursor; INDEX_NONE off the tiles (bOnWheel false) or before the
-	 *  strip's first paint. */
 	int32 GetFieldWheelSliceUnderCursor(bool &bOnWheel) const;
 
 	const FHubHUDPrompt &GetPrompt() const { return Prompt; }
@@ -134,10 +109,8 @@ private:
 
 	FHubHUDPrompt Prompt;
 	bool bMoneyShown = false;
-	/** World seconds when the place's money last changed; negative: not yet. */
 	float MoneyChangedAtSeconds = -1.0f;
 	FTimerHandle RefreshTimer;
-	/** B-463b: the tracked quest's line, read less often than the prompt (it builds the quest list). */
 	FTimerHandle QuestTimer;
 	void RefreshQuestLine();
 
@@ -155,26 +128,21 @@ private:
 	TObjectPtr<UTextBlock> MoneyValue;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MoneyLabel;
-	/** B-463b: the tracked quest's step, in a run. */
+	/** The tracked quest's step, in a run. */
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> QuestBox;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> QuestText;
-	/** B-503k (D-217): the field attack strip above each card, built at the Trial level only (none in the hub). */
+	/** The field attack strip above each card, built at the Trial level only (none in the hub). (D-217) */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> AttackStrips;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> AttackStripTexts;
-	/** The card whose strip shows (WoRHubHUD::FindFieldAttackCard); INDEX_NONE: none. */
 	int32 AttackStripCard = INDEX_NONE;
 	void SetFieldAttack(const struct FFieldAttackEntry &Entry);
-	/** Reads the pawn's current stop (on the slow timer: the stops read the loadout and the sources). */
 	void RefreshFieldAttack();
 
-	/** B-514 (D-222): the quick strip, built once on every map (B-528: the hub too), shown while it is open. Per tile: its
-	 *  outer frame (the hit-test), the inner ring and gap of the picked tile's double frame, the size box (the picked
-	 *  tile grows), the fill, the piece's icon and a pair's second icon, the name when there is no icon, the IN HAND
-	 *  tag, and the arrows above and below. */
+	/** The quick strip, built once on every map (B-528: the hub too), shown while it is open. (D-222) */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> StripTiles;
 	UPROPERTY(Transient)
@@ -187,7 +155,7 @@ private:
 	TArray<TObjectPtr<UBorder>> StripTileFills;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UImage>> StripIcons;
-	/** B-530 (D-229): on an adapter's tile (its socket frame in StripIcons), its crystal's badge. */
+	/** On an adapter's tile (its socket frame in StripIcons), its crystal's badge. (D-229) */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UImage>> StripIconCentres;
 	UPROPERTY(Transient)
@@ -216,11 +184,10 @@ private:
 	TObjectPtr<UTextBlock> WheelHints;
 	void BuildFieldAttackWheel(class UCanvasPanel *Canvas);
 
-	/** B-503g: the party strip's cards, built once (PartyConstants::MAX_PARTY_MEMBERS) at the map's level (B-503j),
-	 *  filled on Refresh. */
+	/** The party strip's cards, built once (PartyConstants::MAX_PARTY_MEMBERS) at the map's level (B-503j), filled on Refresh. */
 	UPROPERTY(Transient)
 	TArray<FBattleHUDCard> PartyCards;
-	/** B-503k: each card's column (its strip over it), shown and hidden whole so a hidden card leaves no gap. */
+	/** Each card's column (its strip over it), shown and hidden whole so a hidden card leaves no gap. */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UWidget>> PartyColumns;
 	void BuildPartyStrip(class UCanvasPanel *Canvas);

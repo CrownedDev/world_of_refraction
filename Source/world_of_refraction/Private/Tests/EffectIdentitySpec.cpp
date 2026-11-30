@@ -1,9 +1,4 @@
-// EffectIdentitySpec.cpp
-// Effect identity (B-062): an effect is (holder, EffectID, source).
-// - Fires-once is one use per holder and source (D-011); instants spend it too.
-// - Full bars: the same attacker refreshes, another attacker adds (D-012).
-// - Gear: the item is the source; two items with one definition add up (D-053),
-//   unless the effect doesn't stack. A same-source re-apply replaces (Q-044 A).
+// D-011, D-012, D-053, Q-044
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -47,7 +42,6 @@ BEGIN_DEFINE_SPEC(FEffectIdentitySpec, "WoR.Effects.Identity",
 			[Type](const FActiveSkillEffect &Effect) { return Effect.EffectType == Type; });
 	}
 
-	/** One gear effect from IDENTITY_TEST_DEF_ID, given by the item SourceKey. */
 	static FGatheredEffect GearEffect(int32 ItemSourceKey, bool bFiresOnce = false, bool bDoesNotStack = false)
 	{
 		FSkillEffectPayload Payload;

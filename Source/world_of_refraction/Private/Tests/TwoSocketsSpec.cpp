@@ -1,8 +1,4 @@
-// TwoSocketsSpec.cpp
-// B-351 (D-141): every weapon and adapter has an element socket (a gem or an evolution) and a stone socket (a stone).
-// A gem and a stone sit together; a second gem is refused; an adapter takes a stone; a save below the minimum version
-// (one from before the two sockets) is wiped (D-138). B-533 (D-231): each socket comes off alone (B-351b took both); a
-// stone authored in the element socket blocks a second; the carry and the run save keep the stone socket.
+// D-141, D-138, D-231
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,7 +38,6 @@ BEGIN_DEFINE_SPEC(FTwoSocketsSpec, "WoR.Inventory.TwoSockets", EAutomationTestFl
 	FGuid WeaponId;
 	FGuid RingId;
 
-	/** Sets an int UPROPERTY by name (the save's version fields are protected on ULocalPlayerSaveGame). */
 	static bool SetIntProperty(UObject *Object, FName Name, int32 Value)
 	{
 		FIntProperty *Property = FindFProperty<FIntProperty>(Object->GetClass(), Name);
@@ -145,7 +140,7 @@ void FTwoSocketsSpec::Define()
 	It("takes a second stone beside one authored in the element socket (B-480, D-210: two stones)", [this]()
 	{
 		if (!Inventory) return;
-		FRuntimeAttachedItem Authored; // the pre-B-351 shape: a stone in the element socket
+		FRuntimeAttachedItem Authored;
 		Authored.Kind = EAttachedItemKind::AugmentStone;
 		Authored.Crystal.Id = SOCKET_TEST_STONE;
 		Inventory->Weapons[0].AttachedItem = Authored;
@@ -161,7 +156,7 @@ void FTwoSocketsSpec::Define()
 		TestTrue(TEXT("second stone"), Inventory->AttachCrystalToWeapon(WeaponId, SOCKET_TEST_OTHER_STONE));
 		TestTrue(TEXT("the first in the stone socket"), Inventory->Weapons[0].StoneSocket.Crystal.Id == SOCKET_TEST_STONE);
 		TestTrue(TEXT("the second in the crystal socket"),
-				 Inventory->Weapons[0].AttachedItem.IsAugmentStone() && Inventory->Weapons[0].AttachedItem.Crystal.Id == StatStone::Normalize(SOCKET_TEST_OTHER_STONE)); // B-353: attach stores the StatStone form
+				 Inventory->Weapons[0].AttachedItem.IsAugmentStone() && Inventory->Weapons[0].AttachedItem.Crystal.Id == StatStone::Normalize(SOCKET_TEST_OTHER_STONE));
 		TestFalse(TEXT("a third is refused"), Inventory->AttachCrystalToWeapon(WeaponId, SOCKET_TEST_STONE));
 		TestFalse(TEXT("so is a gem"), Inventory->AttachCrystalToWeapon(WeaponId, SOCKET_TEST_GEM));
 	});
@@ -178,7 +173,6 @@ void FTwoSocketsSpec::Define()
 		const FSavedCarriedGear Saved = FSavedCarriedGear::Make(Carried);
 		if (!TestEqual(TEXT("one saved row"), Saved.Attachments.Num(), 1)) return;
 		TestTrue(TEXT("saved"), Saved.Attachments[0].StoneSocket.IsAugmentStone() && Saved.Attachments[0].StoneSocket.Crystal.Id == SOCKET_TEST_STONE);
-		// Restore resolves the holder by asset path; a transient weapon has none, so read the saved row directly.
 		TestTrue(TEXT("the element socket stays empty"), Saved.Attachments[0].Attached.IsEmpty());
 	});
 

@@ -1,5 +1,3 @@
-// ItemDataDebug.h
-// Debug utilities for testing the item system
 
 #pragma once
 
@@ -18,7 +16,6 @@ class UItemDataDebug : public UBlueprintFunctionLibrary
     GENERATED_BODY()
 
 public:
-    // ==================== VALIDATION ====================
 
     /**
      * Validates all 70 crystal/tier combinations
@@ -35,8 +32,6 @@ public:
      */
     UFUNCTION(BlueprintCallable, Category = "Item Debug", meta = (DevelopmentOnly))
     static bool ValidateItem(const UEvolutionItemData *Item);
-
-    // ==================== LOGGING ====================
 
     /**
      * Logs all computed values for a specific item
@@ -81,16 +76,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Item Debug", meta = (DevelopmentOnly))
     static void LogCrystalDurability(const UEvolutionItemData *Item);
 
-    /**
-     * Returns a single-line formatted design-time durability string for asset
-     * inspection. Format: "[Refined Crystal Name] Max 40 [Immune]" or
-     * "[Unrefined - no durability]". For live per-instance state use the
-     * runtime attachment (FRuntimeAttachedItem) via LoadoutComponent.
-     */
+    /** Returns a single-line formatted design-time durability string for asset inspection. */
     UFUNCTION(BlueprintPure, Category = "Item Debug")
     static FString GetDurabilityString(const UEvolutionItemData *Item);
-
-    // ==================== TESTING ====================
 
     /**
      * Creates a temporary item with specified crystal/tier for testing
@@ -117,12 +105,9 @@ public:
     static bool RunAllTests();
 
 private:
-    // Helper to get crystal type name for logging
     static FString GetCrystalTypeName(ECrystalType CrystalType);
 
-    // Helper to get tier name for logging
     static FString GetTierName(EItemTier Tier);
 
-    // Helper to get primary value for a crystal type (for progression testing)
     static float GetPrimaryValue(const UEvolutionItemData *Item);
 };

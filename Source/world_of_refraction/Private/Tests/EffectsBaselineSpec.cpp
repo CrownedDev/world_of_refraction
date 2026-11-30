@@ -1,16 +1,4 @@
-// EffectsBaselineSpec.cpp
-// B-134: today's effect lifecycle, pinned so B-042 (effects on the ASC) and later effect work can
-// prove an identical before/after: apply, stack, refresh, tick-down, expiry, the timing windows
-// (fire on application, bDelayFirstExecution, Immediate, Persistent), clear and reset, and the
-// re-entrancy regression (2405fa82: an effect whose logic removes or adds effects while a pass is
-// walking the same list). Each case records what the code does today, including the
-// surprising parts (a no-refresh re-apply still reports DurationRefreshed), so change a case only
-// on purpose. B-225 moved the cases to the ruled timings: every timed effect counts the holder's
-// turns and ends as the holder's turn after those starts (D-051); a DOT pays at the holder's turn
-// start, exactly N times (Q-044c). Cleanse's gear exclusion is
-// WoR.Effects.CleanseGear; holder-turn spans are WoR.Effects.StatusBreaks.
-// B-042c: both combatants carry an effect mirror, every case runs with wor.Effects.UseGAS 0 and 1,
-// and each case ends with the mirrored GameplayEffects matching the stored effects.
+// D-051, Q-044c
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -37,15 +25,12 @@ namespace
 	constexpr float BASELINE_DOT_DAMAGE = 5.0f;
 	constexpr int32 BASELINE_DURATION_TURNS = 3;
 	constexpr int32 BASELINE_MAX_STACKS = 2;
-	/** Far past the bar's threshold, whatever the holder's resistance (below RESISTANCE_MAX). */
 	constexpr float BASELINE_OVERWHELMING_FACTOR = 100.0f;
-	/** B-042f (stage 3 step 5): gear passives (item effects) on both paths. */
 	constexpr int32 BASELINE_GEAR_DEF_ID = 9406;
 	constexpr int32 BASELINE_GEAR_SOURCE_KEY = 9407;
 	constexpr int32 BASELINE_OTHER_GEAR_SOURCE_KEY = 9408;
 	constexpr int32 BASELINE_GEAR_VALUE = 10;
 	constexpr float BASELINE_OVERWHELMING_BUILDUP = CombatConstants::STATUS_EFFECT_THRESHOLD * BASELINE_OVERWHELMING_FACTOR;
-	/** A holder-turn span landing during the holder's own turn counts that turn. */
 	constexpr int32 BASELINE_LANDING_TURN = 1;
 }
 
@@ -57,7 +42,6 @@ BEGIN_DEFINE_SPEC(FEffectsBaselineSpec, "WoR.Effects.Baseline",
 	AActor *Foe = nullptr;
 	UCharacterDataComponent *HolderStats = nullptr;
 
-	/** GetActiveEffects returns copies, so a found effect is copied here; valid until the next Find. */
 	FActiveSkillEffect FoundEffect;
 
 	static FActiveSkillEffect Buff(float Value = BASELINE_BUFF_VALUE)
@@ -103,7 +87,6 @@ BEGIN_DEFINE_SPEC(FEffectsBaselineSpec, "WoR.Effects.Baseline",
 		return nullptr;
 	}
 
-	/** The effect's remaining turns, or INDEX_NONE (with a failed check) when it's gone. */
 	int32 TurnsLeft(int32 ID)
 	{
 		const FActiveSkillEffect *Effect = Find(ID);
@@ -111,7 +94,6 @@ BEGIN_DEFINE_SPEC(FEffectsBaselineSpec, "WoR.Effects.Baseline",
 		return Effect ? Effect->RemainingTurns : INDEX_NONE;
 	}
 
-	/** The actor's stun's remaining turns, or INDEX_NONE (with a failed check) when it has none. */
 	int32 StunTurnsLeft(AActor *Actor)
 	{
 		for (const FActiveSkillEffect &Effect : EffectManager->GetActiveEffects(Actor))
@@ -125,10 +107,8 @@ BEGIN_DEFINE_SPEC(FEffectsBaselineSpec, "WoR.Effects.Baseline",
 		return INDEX_NONE;
 	}
 
-	/** One of the holder's own turns ending: end-of-turn effects run, then durations tick. */
 	void EndHolderTurn() { EffectManager->ProcessEndOfTurnEffects(Holder); }
 
-	/** B-042f: a one-payload gear passive of Type from the item SourceKey, gathered the way equipping does. */
 	static FGatheredEffect GearPassive(ESkillEffectType Type, int32 SourceKey)
 	{
 		FSkillEffectPayload Payload;
@@ -138,7 +118,6 @@ BEGIN_DEFINE_SPEC(FEffectsBaselineSpec, "WoR.Effects.Baseline",
 		FSkillEffect Effect;
 		Effect.EffectName = TEXT("Baseline gear passive");
 		Effect.Payloads.Add(Payload);
-		// Bundle index = the type, so two passives of different types are two bundle slots (as CleanseGearSpec does).
 		return FGatheredEffect(BASELINE_GEAR_DEF_ID, static_cast<int32>(Type), Effect, SourceKey);
 	}
 
@@ -159,7 +138,7 @@ void FEffectsBaselineSpec::Define()
 		FWoRTestWorld::AddEffectMirror(Foe);
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Holder stats"), HolderStats))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 
@@ -190,8 +169,6 @@ void FEffectsBaselineSpec::Define()
 
 void FEffectsBaselineSpec::DefineCases()
 {
-	// B-042f (stage 3 step 5): item effects run through the same builder; AfterEach's effect compare must be empty on
-	// both paths. (Stones need an attribute sync component, which these combatants don't carry: WoR.GAS.StoneSources.)
 	Describe("Gear passives", [this]()
 	{
 		It("are held on both paths with the same totals", [this]()
@@ -447,7 +424,6 @@ void FEffectsBaselineSpec::DefineCases()
 			FActiveSkillEffect Cleanse = FActiveSkillEffect::CreateBuff(TEXT("Baseline cleanse"), BASELINE_CLEANSE_ID,
 																		ESkillEffectType::CleanseSelf, 0.0f, BASELINE_DURATION_TURNS);
 			Cleanse.bDelayFirstExecution = true;
-			// Order matters: the pass claims in insertion order, so the cleanse must come before the burn.
 			EffectManager->ApplyEffect(Holder, Debuff(BASELINE_DEBUFF_ID), Foe);
 			EffectManager->ApplyEffect(Holder, Cleanse, Holder);
 			FActiveSkillEffect LaterBurn = Burn(ESkillEffectTiming::StartOfOwnTurn);
@@ -474,7 +450,7 @@ void FEffectsBaselineSpec::DefineCases()
 			EffectManager->ApplyEffect(Holder, Charged, Foe);
 			const int32 StartHP = HolderStats->CurrentHP;
 
-			// The DOT pays at the holder's turn start (Q-044c); that turn's end then counts the stun.
+			// Q-044c
 			EffectManager->ProcessStartOfTurnEffects(Holder);
 			EndHolderTurn();
 			TestEqual(TEXT("The DOT ran once, not again on the rescan"), HolderStats->CurrentHP, StartHP - DotHit());
@@ -482,7 +458,6 @@ void FEffectsBaselineSpec::DefineCases()
 			TestNotNull(TEXT("The DOT is still there"), Find(BASELINE_DOT_ID));
 			TestEqual(TEXT("The DOT and the stun"), EffectManager->GetEffectCount(Holder), 2);
 
-			// The same bar cap off-turn, on the foe: a stun no holder turn has counted yet.
 			UStatusBuildupManager *Buildup = TestWorld->GetSubsystem<UStatusBuildupManager>();
 			if (!TestNotNull(TEXT("StatusBuildupManager"), Buildup)) return;
 			Buildup->AddStatusBuildup(nullptr, Foe, BASELINE_OVERWHELMING_BUILDUP, ESpellElement::Lightning, EPhysicalDamageType::None);
@@ -492,4 +467,4 @@ void FEffectsBaselineSpec::DefineCases()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

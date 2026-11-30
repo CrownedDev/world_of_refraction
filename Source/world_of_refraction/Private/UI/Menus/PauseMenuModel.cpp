@@ -1,4 +1,3 @@
-// PauseMenuModel.cpp
 
 #include "UI/Menus/PauseMenuModel.h"
 
@@ -77,7 +76,6 @@ TArray<FPauseMenuPage> WoRPauseMenu::BuildPages(bool bInRun, bool bCanEndRun, co
 {
 	const FText GuestCantQuit = LOCTEXT("GuestCantQuit", "Only the host can end the run.");
 
-	// B-632 (mockup menus/pause/v2): the Character and Body rows are gone (the hub Mirror still opens Body).
 	TArray<FPauseMenuPage> Pages;
 	Pages.Add(MakePauseMenuPage(EPauseMenuPage::Resume, LOCTEXT("Resume", "Resume"), LOCTEXT("ResumeSub", "Back to the game"),
 					   LOCTEXT("ResumePreview", "Back to the game.")));
@@ -135,11 +133,11 @@ FPauseMenuHeader WoRPauseMenu::BuildHeader(const UWorld *World)
 {
 	FPauseMenuHeader Header;
 	const UCurrencyComponent *Wallet = FindPauseMenuWallet(World);
-	// B-543 (Crown): every balance, the place's money first (Gold in the hub, Prisms in a run, D-159).
+	// D-159
 	const auto AddBalances = [&Header, Wallet, World]()
 	{
 		for (const ECurrencyType Currency : {UEconomyService::GetPlaceCurrency(World), ECurrencyType::Diamond, ECurrencyType::GearEssence,
-											 ECurrencyType::ElementalEssence, ECurrencyType::PillarEssence}) // B-550: one Dormant chip
+											 ECurrencyType::ElementalEssence, ECurrencyType::PillarEssence})
 		{
 			Header.Chips.Add({FText::AsNumber(Wallet ? Wallet->GetBalance(Currency) : 0), WoRGameNames::GetCurrencyName(Currency)});
 		}
@@ -148,7 +146,7 @@ FPauseMenuHeader WoRPauseMenu::BuildHeader(const UWorld *World)
 	const UTrialRunSubsystem *Run = FindPauseMenuRun(World);
 	if (!Run || !Run->IsRunActive())
 	{
-		Header.Title = WoRGameNames::GetHubPlaceName(); // no subtitle in the hub (D-236)
+		Header.Title = WoRGameNames::GetHubPlaceName();  // D-236
 		AddBalances();
 		return Header;
 	}
@@ -238,18 +236,17 @@ TArray<FPauseMenuMember> WoRPauseMenu::BuildParty(const UWorld *World)
 			continue;
 		}
 		FPauseMenuMember Row;
-		Row.Name = WoRPlayerBuild::GetCardName(Data, Member.MemberId, World); // D-229: You or the player's tag
+		Row.Name = WoRPlayerBuild::GetCardName(Data, Member.MemberId, World);  // D-229
 		Row.ClassLine = GetClassLine(Data);
-		Row.ClassName = WoRGameNames::GetCharacterClassName(Data->CharacterClass); // B-632
+		Row.ClassName = WoRGameNames::GetCharacterClassName(Data->CharacterClass);
 		Row.ElementIcon.Kind = EWoRIconKind::Element;
 		Row.ElementIcon.Element = Data->GetElement();
 		Row.ElementIcon.Name = WoRGameNames::GetElementName(Data->GetElement());
 		Row.SheetLine = GetSheetLine(Data, Member.MemberId, World);
-		// As the party strip: a member with no carried vitals (the hub) reads full.
 		Row.MaxHP = Data->CalculateMaxHealth();
 		Row.MaxEP = Data->CalculateMaxEnergy();
 		Row.HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? Row.MaxHP : Member.CurrentHP;
-		Row.EP = Member.GetShownEP(Row.MaxEP); // B-658: Broken Darkness reads 0
+		Row.EP = Member.GetShownEP(Row.MaxEP);
 		Row.Mind = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Mind);
 		Row.Body = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Body);
 		Row.Spirit = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Spirit);
@@ -298,7 +295,7 @@ FString WoRPauseMenu::GetPauseMenuString(const UWorld *World)
 	{
 		Out += FString::Printf(TEXT("\n  %s %s"), *Chip.Value.ToString(), *Chip.Label.ToString());
 	}
-	const FPauseMenuRunSummary Summary = BuildRunSummary(World); // B-632: what the menu shows now
+	const FPauseMenuRunSummary Summary = BuildRunSummary(World);
 	Out += FString::Printf(TEXT("\n  this run at %s: fights won %d, run gold %d, items found %d, time %s"), *Summary.Place.ToString(),
 						   Summary.FightsWon, Summary.RunGold, Summary.ItemsFound, *FormatRunTime(Summary.Seconds).ToString());
 	const bool bCanEndRun = !World || World->GetNetMode() != NM_Client;

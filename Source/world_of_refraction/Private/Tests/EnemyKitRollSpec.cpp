@@ -1,6 +1,4 @@
-// EnemyKitRollSpec.cpp
-// B-568 (D-225, TrialPoolDesign stage 4): an enemy's kit rolled from a made-up pool with a fixed seed, headless.
-// Unproven here: the real pool's assets and an enemy fighting with its kit (PIE sheet B-568).
+// D-225
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -78,7 +76,7 @@ void FEnemyKitRollSpec::Define()
 		Given.Tier = EItemTier::D_Tier;
 		Enemy->EnemyKit.Pieces = {Given};
 		Enemy->EnemyKit.Skills = {SwordSkill};
-		Enemy->EnemyKit.bLimitGear = true; // the design's example 2: most gear 1, weapons only
+		Enemy->EnemyKit.bLimitGear = true;
 		Enemy->EnemyKit.MostGear = 1;
 		Enemy->EnemyKit.Kinds = {EEnemyKitKind::Weapon};
 		for (int32 Occurrence = 0; Occurrence < TRIES; ++Occurrence)

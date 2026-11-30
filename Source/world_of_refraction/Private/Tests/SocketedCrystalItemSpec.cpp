@@ -1,7 +1,4 @@
-// SocketedCrystalItemSpec.cpp
-// B-612 (Crown: the Emerald went into the Hand Axe and still showed as "Emerald (S) x1" in the fight's Items): a crystal
-// socketed from the loadout leaves the pouch, so it is no fight item; a loose one still is (D-133, D-250). A crystal in a
-// class kit piece's socket goes back to the pouch when the kit resets at a trial start (D-221), and is an item again.
+// D-133, D-250, D-221
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -68,7 +65,7 @@ void FSocketedCrystalItemSpec::Define()
 		UCharacterData *Leader = FWoRTestWorld::NewCharacterData();
 		Leader->CharacterClass = ECharacterClass::Generic;
 		Leader->Inventory = NewObject<UInventoryData>(GetTransientPackage());
-		Leader->Inventory->StartingGear.Pieces.AddDefaulted_GetRef().Piece = Axe; // Crown's Hand Axe, home gear
+		Leader->Inventory->StartingGear.Pieces.AddDefaulted_GetRef().Piece = Axe;
 		Key = UPoolSubsystem::GetCharacterKey(Leader);
 		Party->Members.Empty();
 		FPartyMember &Member = Party->Members.AddDefaulted_GetRef();
@@ -87,7 +84,7 @@ void FSocketedCrystalItemSpec::Define()
 		FWoRTestWorld::AddComponent<UCurrencyComponent>(Pawn);
 		Inventory = FWoRTestWorld::AddComponent<UInventoryComponent>(Pawn);
 		Loadout = FWoRTestWorld::AddComponent<ULoadoutComponent>(Pawn);
-		Inventory->DrawSharedGear(); // binds the pouch
+		Inventory->DrawSharedGear();
 		TestTrue(TEXT("given as wor.Economy.GiveCrystal does"), Inventory->AddCrystals({SOCKETED_ITEM_EMERALD, SOCKETED_ITEM_GARNET}));
 	});
 
@@ -110,7 +107,7 @@ void FSocketedCrystalItemSpec::Define()
 		TestFalse(TEXT("no longer a fight item"), Pool->IsFightItem(Key, SOCKETED_ITEM_EMERALD));
 		TestFalse(TEXT("not offered in the fight"), IsOfferedInFight(SOCKETED_ITEM_EMERALD));
 		TestTrue(TEXT("the loose Garnet is still offered"), IsOfferedInFight(SOCKETED_ITEM_GARNET));
-		Inventory->DrawSharedGear(); // the hub visited again
+		Inventory->DrawSharedGear();
 		TestFalse(TEXT("and stays out after the next draw"), IsOfferedInFight(SOCKETED_ITEM_EMERALD));
 	});
 
@@ -125,7 +122,7 @@ void FSocketedCrystalItemSpec::Define()
 		if (!TestTrue(TEXT("the kit's Hand Axe owned too"), KitAxeID.IsValid())) return;
 		if (!TestTrue(TEXT("socketed in the kit axe"), Inventory->AttachCrystalToWeapon(KitAxeID, SOCKETED_ITEM_EMERALD))) return;
 		TestFalse(TEXT("not offered while socketed"), IsOfferedInFight(SOCKETED_ITEM_EMERALD));
-		Pool->ResetClassDefaultKit(Key, Kit); // what a trial start does to the kit
+		Pool->ResetClassDefaultKit(Key, Kit);
 		const FWeaponInventoryEntry *KitAxe = Pool->FindWeaponInPool(KitAxeID);
 		TestTrue(TEXT("the kit axe is empty again"), KitAxe && KitAxe->AttachedItem.IsEmpty());
 		TestEqual(TEXT("the Emerald is back in the pouch"), Pool->GetCarriedCount(Key, SOCKETED_ITEM_EMERALD), 1);
@@ -133,4 +130,4 @@ void FSocketedCrystalItemSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

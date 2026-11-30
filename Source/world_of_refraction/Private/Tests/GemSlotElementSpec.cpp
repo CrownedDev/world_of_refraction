@@ -1,7 +1,4 @@
-// GemSlotElementSpec.cpp
-// B-410 (Q-098, Crown 2026-11-12): the ability slots a weapon's gem adds (B-098) take only an ability with no element,
-// a Generic one or one of the gem's element; the weapon's tier slots take any. A wrong pick is refused with a reason,
-// and a pick the gem no longer takes (the crystal changed) is a clearable validation finding.
+// Q-098
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -18,7 +15,6 @@
 
 namespace
 {
-	/** An E-tier gem: it adds ability slots (B-098). */
 	const FCrystalId GEM_SLOT_TEST_GEM(ECrystalType::Garnet, EItemTier::E_Tier);
 	constexpr int32 GEM_SLOT_TEST_DURABILITY = 5;
 	constexpr int32 GEM_SLOT_TEST_TIER_SLOT = 0;
@@ -31,7 +27,6 @@ namespace
 		return Socket;
 	}
 
-	/** An element that is neither the gem's nor None / Generic. */
 	ESpellElement OtherElementThan(ESpellElement GemElement)
 	{
 		return GemElement == ESpellElement::Water ? ESpellElement::Fire : ESpellElement::Water;
@@ -63,7 +58,7 @@ void FGemSlotElementSpec::Define()
 {
 	BeforeEach([this]()
 	{
-		Rule = MakeUnique<WeaponSpellRules::FScopedWeaponSpells>(false); // the B-098 default: gem slots are ability slots
+		Rule = MakeUnique<WeaponSpellRules::FScopedWeaponSpells>(false);
 		Weapon = FWeaponLoadoutEntry();
 		Weapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
 		Weapon.WeaponEntry.AttachedItem = GemSlotTestGem();
@@ -104,7 +99,6 @@ void FGemSlotElementSpec::Define()
 
 	It("starts a pair's gem slots after the pair's average tier slots (D-211)", [this]()
 	{
-		// A B-tier and a C-tier sword: (5 + 4) / 2 = 4 tier slots, then the gem's.
 		const auto MakeHand = [](EItemTier Tier)
 		{
 			FWeaponInventoryEntry Hand;
@@ -137,7 +131,7 @@ void FGemSlotElementSpec::Define()
 		TestTrue(TEXT("a matching pick"), Loadout.PrimaryWeapon.ReplaceSkill(GemSlot, MakeAbility(GemElement)));
 		TestEqual(TEXT("clean"), CountGemSkillFindings(FLoadoutRules::CollectFindings(Loadout, FLoadoutRuleContext())), 0);
 
-		Loadout.PrimaryWeapon.WeaponEntry.SkillPicks[GemSlot] = MakeAbility(OtherElementThan(GemElement)); // the gem changed under it
+		Loadout.PrimaryWeapon.WeaponEntry.SkillPicks[GemSlot] = MakeAbility(OtherElementThan(GemElement));
 		const TArray<FInvalidSlotFinding> Findings = FLoadoutRules::CollectFindings(Loadout, FLoadoutRuleContext());
 		TestEqual(TEXT("one gem slot finding"), CountGemSkillFindings(Findings), 1);
 		for (const FInvalidSlotFinding &Finding : Findings)
@@ -151,4 +145,4 @@ void FGemSlotElementSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,4 +1,3 @@
-// InfusionLook.cpp
 
 #include "Infusion/InfusionLook.h"
 #include "Loadout/FLoadoutSlot.h"

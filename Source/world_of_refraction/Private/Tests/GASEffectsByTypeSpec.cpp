@@ -1,6 +1,3 @@
-// GASEffectsByTypeSpec.cpp
-// B-042g (part 1): USkillEffectManager::GetEffectsByType reads the GEs at UseGAS 1, and its views read the same as the
-// enum path's copies: keys (element), one application's value (the Ignore Defense flag test) and the stacked value.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,12 +12,11 @@ namespace
 {
 	constexpr int32 BY_TYPE_TEST_FLAG_ID = 9421;
 	constexpr int32 BY_TYPE_TEST_REFLECT_ID = 9422;
-	/** An Ignore Defense effect authored as a flag (D-086: 1 = on). */
+	// D-086
 	constexpr float BY_TYPE_TEST_FLAG_VALUE = 1.0f;
 	constexpr int32 BY_TYPE_TEST_STACKS = 2;
 	constexpr float BY_TYPE_TEST_REFLECT_VALUE = 20.0f;
 	constexpr int32 BY_TYPE_TEST_TURNS = 3;
-	/** A weaker application stacking onto a stronger one keeps the stacked value (20 x 1 = 10 x 2). */
 	constexpr float BY_TYPE_TEST_STRONG_VALUE = 20.0f;
 	constexpr float BY_TYPE_TEST_WEAK_VALUE = 10.0f;
 	constexpr int32 BY_TYPE_TEST_WEAK_ID = 9423;
@@ -106,7 +102,7 @@ void FGASEffectsByTypeSpec::Define()
 		Strong.MaxStacks = BY_TYPE_TEST_STACKS;
 		Effects->ApplyEffect(Holder, Strong);
 		UWoREffectMirrorComponent::SetReadsFromGAS(true);
-		Effects->GetEffectsByType(Holder, ESkillEffectType::ApplyDOTOnHit); // result unused: this read syncs the mirror so the GE exists before the weaker apply
+		Effects->GetEffectsByType(Holder, ESkillEffectType::ApplyDOTOnHit);
 		FActiveSkillEffect Weak = Strong;
 		Weak.EffectValue = BY_TYPE_TEST_WEAK_VALUE;
 		Effects->ApplyEffect(Holder, Weak);
@@ -122,4 +118,4 @@ void FGASEffectsByTypeSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,6 +1,3 @@
-// SkillSoundsSpec.cpp
-// B-618: a skill's SFXArray. Impact entries play on a landed hit (Hit or Crit, a projectile's arrival too), never on a
-// Guard, Perfect Guard or Dodge; Notify entries are left to their SFX notify; an entry with no sound plays nothing.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +26,6 @@ namespace
 		return Entry;
 	}
 
-	/** Release (Notify), Hit (Impact), Silent (Impact, no sound), Boom (Impact). */
 	UAbilityData *SkillWithSounds()
 	{
 		UAbilityData *Skill = NewObject<UAbilityData>(GetTransientPackage());

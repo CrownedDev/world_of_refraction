@@ -1,4 +1,3 @@
-// WoREffectSpecBuilder.cpp
 
 #include "GAS/WoREffectSpecBuilder.h"
 #include "AbilitySystemComponent.h"
@@ -15,7 +14,6 @@ namespace
 {
 	constexpr float BUILT_EFFECT_LEVEL = 1.0f;
 
-	/** Types whose value is summed by a reader (GetTotalStatModifier / GetNetStatModifier). */
 	const ESkillEffectType STAT_MODIFIER_TYPES[] = {
 		ESkillEffectType::MindBuff, ESkillEffectType::MindDebuff,
 		ESkillEffectType::BodyBuff, ESkillEffectType::BodyDebuff,
@@ -35,7 +33,7 @@ namespace
 		ESkillEffectType::TurnSpeedBuff, ESkillEffectType::TurnSpeedDebuff, ESkillEffectType::ModifyTurnSpeed,
 		ESkillEffectType::LuckBuff, ESkillEffectType::LuckDebuff,
 		ESkillEffectType::ReflexBuff, ESkillEffectType::ReflexDebuff,
-		ESkillEffectType::MaxActionsBuff, ESkillEffectType::MaxActionsDebuff, // B-170d
+		ESkillEffectType::MaxActionsBuff, ESkillEffectType::MaxActionsDebuff,
 		ESkillEffectType::ModifyStatusResist,
 		ESkillEffectType::DamageBuff, ESkillEffectType::DamageDebuff,
 		ESkillEffectType::ModifyDamageDealt, ESkillEffectType::ModifyCritChance, ESkillEffectType::ModifyEnergyCost,
@@ -47,7 +45,6 @@ namespace
 		ESkillEffectType::CritDebuff, ESkillEffectType::EnergyDebuff, ESkillEffectType::RandomDebuff, ESkillEffectType::ModifyHealing,
 	};
 
-	/** The Grant*Immunity types: tagged (WoRTags::EffectTypeToTag) and not one of the statuses. */
 	bool IsImmunityType(ESkillEffectType Type)
 	{
 		switch (Type)
@@ -67,7 +64,6 @@ namespace
 		return FWoREffectContext::Get(Active.Spec.GetContext());
 	}
 
-	/** Sum of SetByCaller.Magnitude over the active GEs whose identity matches. */
 	float SumWhere(const UAbilitySystemComponent &ASC, TFunction<bool(const FWoREffectIdentity &)> Matches)
 	{
 		const FGameplayEffectQuery Query(FActiveGameplayEffectQueryCustomMatch::CreateLambda(
@@ -119,14 +115,13 @@ TSubclassOf<UGameplayEffect> FWoREffectSpecBuilder::GetEffectClass(ESkillEffectT
 		return UWoRGE_DamageOverTime::StaticClass();
 	case ESkillEffectType::HealthRestore:
 		return UWoRGE_HealOverTime::StaticClass();
-	// B-042k: the families whose effects run game code; the enum path still runs it (until B-042h).
 	case ESkillEffectType::DamageReflect:
 	case ESkillEffectType::ReflectPhysicalDamage:
 	case ESkillEffectType::ReflectSpellDamage:
 		return UWoRGE_Reflect::StaticClass();
 	case ESkillEffectType::LastStand:
 		return UWoRGE_LastStand::StaticClass();
-	// B-042j2 (D-092): the authored absorbers; applied as charges by USkillEffectManager::ApplyEffect, the family is the absorb GE.
+	// D-092
 	case ESkillEffectType::NegateDamage:
 	case ESkillEffectType::NegatePhysical:
 	case ESkillEffectType::NegateElement:
@@ -159,7 +154,7 @@ TSubclassOf<UGameplayEffect> FWoREffectSpecBuilder::GetEffectClass(ESkillEffectT
 	case ESkillEffectType::DrainEnergy:
 	case ESkillEffectType::SelfDamage:
 	case ESkillEffectType::BurstDamage:
-	case ESkillEffectType::IceBreak: // B-064a: a break trigger, never stored by the break path; mirrored like Burst
+	case ESkillEffectType::IceBreak:
 	case ESkillEffectType::StatusIncrease:
 	case ESkillEffectType::StatusDecrease:
 		return UWoRGE_Periodic::StaticClass();
@@ -171,13 +166,12 @@ TSubclassOf<UGameplayEffect> FWoREffectSpecBuilder::GetEffectClass(ESkillEffectT
 	case ESkillEffectType::CleanseAllies:
 	case ESkillEffectType::PushBack:
 	case ESkillEffectType::PullForward:
-	case ESkillEffectType::GainActions: // B-170d: a change to the bank, never a lasting effect
+	case ESkillEffectType::GainActions:
 	case ESkillEffectType::LoseActions:
 		return UWoRGE_Action::StaticClass();
 	default:
 		break;
 	}
-	// B-275: an unresolved GrantElementImmunity has no element, so no tag: the immunity family, blocking nothing.
 	if (IsImmunityType(Type) || Type == ESkillEffectType::GrantElementImmunity)
 	{
 		return UWoRGE_Immunity::StaticClass();
@@ -197,12 +191,12 @@ FWoREffectIdentity FWoREffectSpecBuilder::MakeIdentity(const FActiveSkillEffect 
 	FWoREffectIdentity Identity;
 	Identity.EffectType = Effect.EffectType;
 	Identity.Element = Effect.Element;
-	Identity.DamageScope = Effect.DamageScope; // B-383
+	Identity.DamageScope = Effect.DamageScope;
 	Identity.EffectID = Effect.EffectID;
 	Identity.SourceKey = Effect.SourceKey;
 	Identity.bFromGear = Effect.bFromGear;
-	Identity.PhysicalType = Effect.PhysicalType; // B-042g: the per-effect readers' match on GAS
-	Identity.bKeyedIce = Effect.bKeyedIce;       // B-064c
+	Identity.PhysicalType = Effect.PhysicalType;
+	Identity.bKeyedIce = Effect.bKeyedIce;
 	Identity.EffectValue = Effect.EffectValue;
 	return Identity;
 }
@@ -235,9 +229,6 @@ FWoRBuiltEffect FWoREffectSpecBuilder::Build(UAbilitySystemComponent &TargetASC,
 		Built.Spec.Data->AddDynamicAssetTag(WoRTags::Effect_Origin_Gear);
 	}
 
-	// B-042n: each payout runs UWoRTickExecution over this request (WoRTickMath, as the enum path's tick). The
-	// tick's SetByCaller magnitude isn't read by the execution; it stays for GetDebugString-style inspection.
-	// B-042yd: every payout type gets one; a heal's (UWoRGE_HealTick) doesn't land while heal-blocked.
 	if (UWoRTickExecution::IsPaidByTick(Effect.EffectType))
 	{
 		const bool bHealTick =
@@ -283,7 +274,7 @@ FActiveGameplayEffectHandle FWoREffectSpecBuilder::Apply(AActor *Target, const F
 	const FActiveGameplayEffectHandle Existing = FindByIdentity(*ASC, MakeIdentity(Effect));
 	if (Existing.IsValid())
 	{
-		// Q-044 A: a re-apply of the same identity replaces it, with a fresh span.
+		// Q-044
 		if (!Tracker || !Tracker->RemoveTracked(Existing))
 		{
 			ASC->RemoveActiveGameplayEffect(Existing);
@@ -294,9 +285,7 @@ FActiveGameplayEffectHandle FWoREffectSpecBuilder::Apply(AActor *Target, const F
 	{
 		return ASC->ApplyGameplayEffectSpecToSelf(*Built.Spec.Data.Get());
 	}
-	// TODO: B-042g (was B-042i, narrowed by Q-042i-b): at UseGAS 1 the Vitals set hands every Health change to the HP path (Q-042y), so a GE
-	// applied here pays its ticks through the tracker on top of the effect manager's pass. Only specs call
-	// it today; a play caller must keep the effect off the enum store, or pass no tick spec.
+	// TODO: B-042g (was B-042i, narrowed by Q-042i-b): at UseGAS 1 the Vitals set hands every Health change to the HP path (Q-042y), so a GE applied here pays its ticks through the tracker on top of the effect manager's pass.
 	return Tracker->ApplySpecForHolderTurns(Built.Spec, Built.Turns, Built.TickSpec);
 }
 

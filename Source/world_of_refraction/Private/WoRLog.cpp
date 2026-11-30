@@ -1,4 +1,3 @@
-// WoRLog.cpp
 
 #include "WoRLog.h"
 

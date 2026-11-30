@@ -1,4 +1,3 @@
-// BreakTable.cpp
 
 #include "Skills/Effects/BreakTable.h"
 #include "Combat/CombatConstants.h"
@@ -11,8 +10,7 @@ namespace
 		using T = ESkillEffectTiming;
 		using Z = EBreakSize;
 		constexpr float GATE = BreakTable::BREAK_GATE_VALUE;
-		// B-170h2b: one table; the action-pips rows (B-170d, Q-170e) replaced the old timeline's Water, Wind and Ice.
-		// Trigger,              Applied,                SizeKind,                Size,                                                 Timing,             DelayFirst, AlsoApplied,         Damage, LostNow, LostNextTurn
+		// Q-170e
 		return {
 			{S::DOT,               S::DOT,               Z::ShareOfMaxHP,         CombatConstants::BURN_BREAK_MAX_HP_FRACTION,           T::StartOfOwnTurn,  true,       S::None},
 			{S::DefenseDebuff,     S::DefenseDebuff,     Z::Percent,              CombatConstants::EARTH_BREAK_DEFENSE_DOWN_PERCENT,     T::Persistent,      false,      S::None},
@@ -25,7 +23,7 @@ namespace
 			{S::ActionSpeedDebuff, S::SpellSpeedDebuff,  Z::Percent,              CombatConstants::WATER_BREAK_SPEED_SLOW_PERCENT,       T::Persistent,      false,      S::None},
 			{S::DrainEnergy,       S::DrainEnergy,       Z::ShareOfMaxEP,         CombatConstants::BD_BREAK_EP_DRAIN_FRACTION,           T::StartOfOwnTurn,  true,       S::None},
 			{S::BurstDamage,       S::BurstDamage,       Z::OneShotShareOfMaxHP,  CombatConstants::REALITY_BREAK_MAX_HP_FRACTION,        T::StartOfOwnTurn,  false,      S::None},
-			// B-064a (D-090): Ice's break slows both speeds and deals a one-off share of max HP; B-170d takes an action.
+			// D-090
 			{S::IceBreak,          S::ActionSpeedDebuff, Z::Percent,              CombatConstants::ICE_BREAK_SPEED_SLOW_PERCENT,         T::Persistent,      false,      S::SpellSpeedDebuff,
 			 CombatConstants::ICE_BREAK_DAMAGE_MAX_HP_FRACTION, CombatConstants::ICE_BREAK_ACTIONS_LOST, 0},
 		};

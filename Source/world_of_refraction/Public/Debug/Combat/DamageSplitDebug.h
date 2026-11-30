@@ -1,5 +1,3 @@
-// DamageSplitDebug.h
-// Debug utilities for the per-hit DamageSplit table (D1)
 
 #pragma once
 

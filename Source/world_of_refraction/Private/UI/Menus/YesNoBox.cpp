@@ -1,5 +1,3 @@
-// YesNoBox.cpp
-// B-660: see YesNoBox.h.
 
 #include "UI/Menus/YesNoBox.h"
 
@@ -21,7 +19,7 @@ void UWoRYesNoBox::Ask(const FText &InQuestion, FOnAnswer OnAnswer)
 	Question = InQuestion;
 	PendingAnswer = MoveTemp(OnAnswer);
 	bOpen = true;
-	bYesLit = false; // No first, so a stray press never destroys (B-546)
+	bYesLit = false;
 	PushToWidgets();
 }
 
@@ -48,7 +46,7 @@ void UWoRYesNoBox::Choose(bool bYes)
 		return;
 	}
 	FOnAnswer OnAnswer = MoveTemp(PendingAnswer);
-	Close(); // first: the answer may ask again
+	Close();
 	UE_LOG(LogWoRUI, Log, TEXT("[YesNoBox] %s: %s"), *Question.ToString(), bYes ? TEXT("Yes") : TEXT("No"));
 	if (OnAnswer)
 	{
@@ -90,7 +88,7 @@ TSharedRef<SWidget> UWoRYesNoBox::RebuildWidget()
 	using namespace YesNoBoxStyle;
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
-		ClearFlags(RF_Transactional); // TransBuffer rule: built once, data pushed after
+		ClearFlags(RF_Transactional);
 		UBorder *Plate = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("YesNoPlate"));
 		Plate->SetBrushColor(PanelColor);
 		Plate->SetPadding(FMargin(BoxPadding));
@@ -132,12 +130,12 @@ void UWoRYesNoBox::PushToWidgets()
 	SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 	if (!QuestionText)
 	{
-		return; // not built yet: NativeConstruct pushes
+		return;
 	}
 	QuestionText->SetText(Question);
 	YesBox->SetBrushColor(bYesLit ? FocusColor : PlateColor);
 	NoBox->SetBrushColor(bYesLit ? PlateColor : FocusColor);
-	WoRKeyHints::SetHint(HintText, LOCTEXT("Hints", "{Arrows}  Yes / No        {Confirm}  Choose        {Back}  No")); // as the title's (B-546)
+	WoRKeyHints::SetHint(HintText, LOCTEXT("Hints", "{Arrows}  Yes / No        {Confirm}  Choose        {Back}  No"));
 }
 
 int32 UWoRYesNoBox::FindAnswerUnder(const FPointerEvent &MouseEvent) const
@@ -162,7 +160,7 @@ FReply UWoRYesNoBox::NativeOnMouseButtonDown(const FGeometry &InGeometry, const 
 		{
 			Choose(Answered == 1);
 		}
-		return FReply::Handled(); // a click on the box never reaches the screen under it
+		return FReply::Handled();
 	}
 	return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 }

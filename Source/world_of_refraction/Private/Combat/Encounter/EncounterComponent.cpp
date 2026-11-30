@@ -1,4 +1,3 @@
-// EncounterComponent.cpp
 
 #include "Combat/Encounter/EncounterComponent.h"
 
@@ -31,7 +30,6 @@
 
 namespace EncounterConstants
 {
-	// /Engine/BasicShapes/Sphere is 100 uu in diameter.
 	constexpr float ENGINE_SPHERE_MESH_RADIUS = 50.0f;
 }
 
@@ -46,16 +44,14 @@ void UEncounterComponent::BeginPlay()
 
 	AActor *Owner = GetOwner();
 
-	// B-184: a team beaten earlier in this run stays beaten when the trial level reloads.
 	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	const UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	if (Owner && TrialRun && TrialRun->IsEncounterBeaten(GetEncounterId()))
 	{
 		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s was beaten earlier this run - removed"), *Owner->GetName());
-		// B-187b (RunStructure §4): a beaten mini-boss leaves a rest spot where it stood; its menu can revive it.
 		if (TrialRun->IsBeatenMiniBoss(GetEncounterId()) && Owner->HasAuthority())
 		{
-			// B-589 (Q-450): its revive names the team's leader (a mini-boss form leads, GetEnemyRoster).
+			// Q-450
 			const TArray<UCharacterData *> Team = GetOwnTeam();
 			const FText Leader = Team.IsEmpty() || !Team[0] ? FText::GetEmpty() : FText::FromString(Team[0]->Name);
 			ATrialRestSpot::SpawnForMiniBoss(GetWorld(), Owner->GetActorTransform(), GetEncounterId(), Leader);
@@ -70,8 +66,6 @@ void UEncounterComponent::BeginPlay()
 		return;
 	}
 
-	// The battle stage spawns the same enemy Blueprints: a melee dash into the trigger opened a new encounter there
-	// (the arena orb in the fight, B-424 PIE). The game state carries the mode class to clients too.
 	const AGameStateBase *GameState = GetWorld()->GetGameState();
 	if (GameState && GameState->GameModeClass && GameState->GameModeClass->IsChildOf(ABattleGameMode::StaticClass()))
 	{
@@ -79,8 +73,6 @@ void UEncounterComponent::BeginPlay()
 		return;
 	}
 
-	// Runtime-created trigger; collision profile mirrors ATrialDoor's
-	// pawn-only QueryOnly box.
 	USphereComponent *Trigger = NewObject<USphereComponent>(Owner, TEXT("EncounterTrigger"));
 	Trigger->SetupAttachment(Owner->GetRootComponent());
 	Trigger->SetSphereRadius(TriggerRadius);
@@ -103,7 +95,7 @@ void UEncounterComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ArenaSphere->Destroy();
 	}
-	ReleaseEngagedPlayer(); // an owner removed mid-window must not leave the player standing
+	ReleaseEngagedPlayer();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -169,13 +161,6 @@ UPartySessionSubsystem *UEncounterComponent::GetPartySession() const
 
 bool UEncounterComponent::IsPlayerCombatant(const AActor *Actor)
 {
-	// Combatant test is the component, never the pawn class. Enemy-origin
-	// combatants are excluded — an enemy wandering into the sphere must not open
-	// (or join the player side of) combat.
-	//
-	// This is an ORIGIN question, not a control one: an AI companion is a
-	// Player-origin character under a bot controller, and it must still be able to
-	// join its own party's encounter. A control check here would reject it.
 	const UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	return CharComp && CharComp->CharacterData && CharComp->CharacterData->IsPlayerOrigin();
 }
@@ -189,10 +174,6 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 		return;
 	}
 
-	// Trial Party (session-scoped) must exist before we can ask who belongs to it.
-	// Created HERE rather than at battle bootstrap: this is where the player is
-	// possessing their real character. The leader is the player who walked in (B-132); when an
-	// AI companion trips the sphere (an ACombatAIController), it is its party's leader.
 	// TODO(co-op): a second local player walking in takes the leadership here (RebindLeader).
 	UPartySessionSubsystem *PartySession = GetPartySession();
 	if (PartySession)
@@ -213,13 +194,6 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 		PartySession->EnsureLocalParty(Leader, TSoftClassPtr<ACombatCharacter>(OtherActor->GetClass()->GetPathName()));
 	}
 
-	// Battle Party = the subset of the Trial Party present when the window closes.
-	// Anyone else in the sphere is a spectator.
-	//
-	// ⚠️ POC: the Trial Party was just created FROM this pawn's class, so this test
-	// cannot fail yet. It is real code exercising an always-passing path until Arc 2
-	// ships hub party assembly and parties can contain classes that did not trigger
-	// the encounter.
 	if (PartySession && !PartySession->IsTrialPartyMember(OtherActor))
 	{
 		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s is not in the Trial Party - spectating, not engaging"),
@@ -230,7 +204,7 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 	bTriggered = true;
 	PendingBattleParty.Reset();
 	PendingBattleParty.Add(OtherActor);
-	// D-255: the player who made contact (walking in or a field hit) stands and looks near where it looked.
+	// D-255
 	if (const APawn *Engaged = Cast<APawn>(OtherActor))
 	{
 		HoldEngagedPlayer(Cast<APlayerController>(Engaged->GetController()));
@@ -238,20 +212,19 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 
 	ArenaCenter = (OtherActor->GetActorLocation() + GetOwner()->GetActorLocation()) * 0.5f;
 
-	// B-185: a walking team faces the way it walks.
 	const FVector TeamVelocity = GetOwner()->GetVelocity();
 	const FVector TeamFacing = TeamVelocity.IsNearlyZero() ? GetOwner()->GetActorForwardVector() : TeamVelocity;
 	PendingFirstStrike = JudgeFirstStrike(GetOwner()->GetActorLocation(), TeamFacing, OtherActor->GetActorLocation(),
 										  OtherActor->GetActorForwardVector(), NoticeHalfAngleDegrees);
 	if (PendingFieldStrike.IsSet())
 	{
-		PendingFirstStrike = EFirstStrike::Party; // B-214f: a field hit always strikes first
+		PendingFirstStrike = EFirstStrike::Party;
 	}
 	UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s: first strike %s"), *GetOwner()->GetName(),
 		   *UEnum::GetValueAsString(PendingFirstStrike));
 	SpawnArenaSphere(ArenaCenter);
 
-	// B-500 (D-212): the transition starts at contact, whoever started the fight; the join window runs under it.
+	// D-212
 	if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
 	{
 		Transition->Play(ArenaCenter);
@@ -281,7 +254,6 @@ void UEncounterComponent::SpawnArenaSphere(const FVector &Center)
 	}
 	Arena->SetActorScale3D(FVector(ArenaSphereMaxRadius / EncounterConstants::ENGINE_SPHERE_MESH_RADIUS));
 
-	// Overlap-only: join detection during the window. The swap destroys it.
 	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	Mesh->SetCollisionObjectType(ECC_WorldDynamic);
 	Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -289,8 +261,6 @@ void UEncounterComponent::SpawnArenaSphere(const FVector &Center)
 	Mesh->SetGenerateOverlapEvents(true);
 	Mesh->OnComponentBeginOverlap.AddDynamic(this, &UEncounterComponent::HandleJoin);
 
-	// Authored translucent material preferred; fallback = engine material MID
-	// tinted Void (opaque - dome only visible from outside, see header).
 	if (UMaterialInterface *AuthoredMaterial = ArenaSphereMaterial.LoadSynchronous())
 	{
 		Mesh->SetMaterial(0, AuthoredMaterial);
@@ -312,8 +282,6 @@ void UEncounterComponent::HandleJoin(UPrimitiveComponent *OverlappedComponent, A
 		return;
 	}
 
-	// Same Trial-Party gate as the trigger: only members join the Battle Party.
-	// A Player-origin character who is not on the roster is a spectator.
 	const UPartySessionSubsystem *PartySession = GetPartySession();
 	if (PartySession && !PartySession->IsTrialPartyMember(OtherActor))
 	{
@@ -337,26 +305,12 @@ void UEncounterComponent::HandleJoin(UPrimitiveComponent *OverlappedComponent, A
 
 void UEncounterComponent::OnJoinWindowExpired()
 {
-	// Roster extraction: the LOCAL side comes from the party, not from who was
-	// standing in the arena. Presence was only ever the player themselves — the
-	// party is the authored roster and is what the battle must spawn.
-	//
-	// TODO(multiplayer): remote players still join via the arena
-	// overlap window. The LOCAL party is roster-sourced and spawns
-	// with the player. Presence-authoritative solo (companion
-	// follow-AI) is the deferred alternative -- see banked note.
-	//
-	// Nothing above this line changed: the trigger, the join window, the arena
-	// sphere and PendingBattleParty all still run. They are the remote-join path
-	// and must stay warm; this function simply no longer reads them for the local
-	// roster. Dead members are filtered — a corpse does not re-enter combat.
+	// TODO(multiplayer): remote players still join via the arena overlap window.
 	UPartySessionSubsystem *PartySession = GetPartySession();
 	const UParty *LocalParty = PartySession ? PartySession->GetLocalParty() : nullptr;
 	const TArray<UCharacterData *> BattlePartyData =
 		LocalParty ? LocalParty->GetLivingMemberCharacterData() : TArray<UCharacterData *>();
 
-	// B-184: every team inside the arena joins: one fights whole, several send their strongest
-	// each. The hardest rank and AI level among them rule the fight; a win beats them all.
 	const TArray<UEncounterComponent *> Caught = GatherCaughtEncounters();
 	TArray<TArray<UCharacterData *>> CaughtTeams;
 	TArray<FName> CaughtIds;
@@ -374,16 +328,13 @@ void UEncounterComponent::OnJoinWindowExpired()
 	}
 	TArray<int32> TeamOfMember;
 	const TArray<UCharacterData *> OpposingPartyData = UEncounterData::BuildCaughtRoster(CaughtTeams, TeamOfMember);
-	// B-224b (Q-224c): each enemy's HP follows its own team's rank (a form alone is a mini-boss); the fight's
-	// hardest rank below still rules fleeing (D-091).
+	// Q-224c, D-091
 	TArray<EEncounterRank> MemberRanks;
 	for (int32 Index = 0; Index < OpposingPartyData.Num(); ++Index)
 	{
 		const UEncounterComponent *Team = Caught.IsValidIndex(TeamOfMember[Index]) ? Caught[TeamOfMember[Index]] : this;
 		MemberRanks.Add(UEncounterData::GetMemberRank(Team->EncounterData, Team->Rank, OpposingPartyData[Index]));
 	}
-	// B-279d: a fielded form makes the fight at least a mini-boss, and is known to the forms (so the
-	// battle dresses its character even when the asset manager didn't scan it).
 	UCharacterFormSubsystem *Forms = GetWorld()->GetGameInstance()->GetSubsystem<UCharacterFormSubsystem>();
 	for (const UEncounterComponent *Encounter : Caught)
 	{
@@ -397,12 +348,7 @@ void UEncounterComponent::OnJoinWindowExpired()
 	UTrialRunSubsystem *TrialRun = GetWorld()->GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
 	UTrialData *ActiveTrial = TrialRun ? TrialRun->GetActiveTrial() : nullptr;
 
-	// Party wipe is called out as its own cause: it is a legitimate run state, not a
-	// wiring fault, and it must NOT reach EnterEncounter — ABattleGameMode hard-aborts
-	// on an empty Battle Party, which would bounce through a level load to get back
-	// here. Re-arming leaves the trial playable.
-	//
-	// TODO: stopgap. Real defeat handling (run ends, return to hub) is banked.
+	// TODO: stopgap.
 	if (!ActiveTrial || OpposingPartyData.Num() == 0 || !LocalParty || BattlePartyData.Num() == 0)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("[EncounterComponent] %s - encounter aborted (%s) - re-arming"),
@@ -418,11 +364,7 @@ void UEncounterComponent::OnJoinWindowExpired()
 	UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] Join window closed - handing off %d v %d to battle stage (difficulty %s, %d team(s) caught)"),
 		   BattlePartyData.Num(), OpposingPartyData.Num(), *UEnum::GetValueAsString(FightDifficulty), Caught.Num());
 
-	// EnterEncounter OpenLevels to the trial's battle stage; this component,
-	// the arena, and every trial actor die with the swap. If it rejects
-	// (no EncounterLevel authored), re-arm so the trial stays playable.
-	// B-187b (Q-187b): a revived mini-boss's team is one tier stronger per revival (review: only that team's members),
-	// and only teams whose own rank is a mini-boss's leave a rest spot when beaten.
+	// Q-187b
 	TArray<int32> MemberTierSteps;
 	for (int32 Index = 0; Index < OpposingPartyData.Num(); ++Index)
 	{
@@ -442,8 +384,7 @@ void UEncounterComponent::OnJoinWindowExpired()
 	TrialRun->SetPendingEncounterSources(CaughtIds);
 	TrialRun->SetPendingEnemyRanks(MemberRanks);
 	TrialRun->SetPendingFirstStrike(PendingFirstStrike);
-	TrialRun->SetPendingFieldStrike(PendingFieldStrike); // B-214f
-	// B-186: the zone where the fight starts sets the enemies' strength and loot pool.
+	TrialRun->SetPendingFieldStrike(PendingFieldStrike);
 	TrialRun->SetPendingZone(AEnemyZone::FindZoneAt(GetWorld(), ArenaCenter));
 	TrialRun->EnterEncounter(ActiveTrial, BattlePartyData, OpposingPartyData, FightDifficulty, FightRank);
 	if (!TrialRun->HasPendingEncounter())
@@ -465,7 +406,6 @@ void UEncounterComponent::RearmEncounter()
 	{
 		ArenaSphere->Destroy();
 	}
-	// B-500: the fight didn't start, so the shards blow away here and the trial shows again.
 	if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
 	{
 		Transition->Release();
@@ -474,7 +414,7 @@ void UEncounterComponent::RearmEncounter()
 	PendingFirstStrike = EFirstStrike::None;
 	PendingFieldStrike = FFieldStrike();
 	bTriggered = false;
-	ReleaseEngagedPlayer(); // D-255 (d): the fight didn't start, so the player moves and looks freely again
+	ReleaseEngagedPlayer();  // D-255
 }
 
 void UEncounterComponent::HoldEngagedPlayer(APlayerController *Player)
@@ -518,10 +458,10 @@ bool UEncounterComponent::StrikeFromField(AActor *Attacker, const FFieldStrike &
 		return false;
 	}
 	PendingFieldStrike = Strike;
-	HandleOverlap(nullptr, Attacker, nullptr, INDEX_NONE, false, FHitResult()); // the same engagement as walking in
+	HandleOverlap(nullptr, Attacker, nullptr, INDEX_NONE, false, FHitResult());
 	if (!bTriggered)
 	{
-		PendingFieldStrike = FFieldStrike(); // refused: not a party pawn, or another window is open
+		PendingFieldStrike = FFieldStrike();
 		return false;
 	}
 	UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s struck on the field by %s: %s%s, %s, buildup %.0f"),

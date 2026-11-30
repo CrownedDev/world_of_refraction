@@ -1,11 +1,4 @@
-// TrialRecruitSpec.cpp
-// B-076 (D-026, Q-076): a character found during a trial joins for that run only. It arrives
-// ungeared (nothing of its own goes into the shared armoury), uses the armoury pieces it's given,
-// leaves when the run ends, and a saved run keeps it.
-// B-361 (D-152, D-153, Q-361, Q-361c): a recruit carries the host's pouch, banks and trades its skills like any
-// member, and leaves its skills with the host (one copy); skills never change hands between two players' members.
-// B-361c: a recruit and its skills survive a mid-run save; no item give inside the one pouch; gems bought for a
-// recruit land in the host's pouch; a leaving recruit's skills with a full host or no host ledger.
+// D-026, Q-076, D-152, D-153, Q-361, Q-361c
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -40,10 +33,9 @@ namespace
 	constexpr int32 TRIAL_RECRUIT_PICKUP_COUNT = 2;
 	constexpr int32 TRIAL_RECRUIT_HOST_ID = 1;
 	constexpr int32 TRIAL_RECRUIT_JOINER_ID = 2;
-	constexpr int32 TRIAL_RECRUIT_WALLET = 100000; // B-361c: enough Prisms and essence for any gem
+	constexpr int32 TRIAL_RECRUIT_WALLET = 100000;
 	constexpr int32 TRIAL_RECRUIT_LEADER_SLOT = 0;
 	constexpr int32 TRIAL_RECRUIT_PARTY_SIZE = 2;
-	/** WoRGive::TryGiveCarried's refusal when both carry one pouch (GearGive.cpp, SharedPouch). */
 	const TCHAR *const TRIAL_RECRUIT_SHARED_POUCH = TEXT("They share a pouch.");
 	const FCrystalId TRIAL_RECRUIT_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 
@@ -67,7 +59,6 @@ BEGIN_DEFINE_SPEC(FTrialRecruitSpec, "WoR.Party.TrialRecruit",
 	UCharacterData *Leader = nullptr;
 	UCharacterData *Recruit = nullptr;
 
-	/** Spawns a party member as each level does: its authored gear and a preset naming it, then the shared draw. */
 	UInventoryComponent *Spawn(UCharacterData *Data, bool bBringsSword, USpellData *InnateSpell = nullptr)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Data);
@@ -99,7 +90,6 @@ BEGIN_DEFINE_SPEC(FTrialRecruitSpec, "WoR.Party.TrialRecruit",
 		return Inventory;
 	}
 
-	/** B-361: a player in this world, as the co-op spec spawns one (its own controller; the first is the host). */
 	AWoRPlayerState *SpawnPlayer(AWoRGameState *GameState, int32 PlayerId)
 	{
 		UWorld *World = TestWorld->GetWorld();
@@ -298,7 +288,6 @@ void FTrialRecruitSpec::Define()
 		TestEqual(TEXT("Outside a run, the recruit isn't saved"), USaveSubsystem::CaptureParty(Party, false).Members.Num(), 1);
 		const FSavedParty Saved = USaveSubsystem::CaptureParty(Party, true);
 		if (!TestEqual(TEXT("With the run, both are saved"), Saved.Members.Num(), 2)) return;
-		// Restored in a fresh session, as after a restart: an existing party is never overwritten.
 		FWoRTestWorld After;
 		UPartySessionSubsystem *Resumed = After.Create() ? After.GetSubsystem<UPartySessionSubsystem>() : nullptr;
 		if (!TestNotNull(TEXT("Party session after"), Resumed)) return;
@@ -405,7 +394,6 @@ void FTrialRecruitSpec::Define()
 		TestTrue(FString::Printf(TEXT("Gear still goes (%s)"), *Refusal.ToString()), Refusal.IsEmpty());
 		TestEqual(TEXT("The host's now, for good"), Pool->GetGearOwner(RingID), LeaderKey);
 	});
-	// ---- B-361c (B-361 review): the gaps its specs left ----
 
 	It("keeps a recruit and its skills through a mid-run save capture and restore (B-361c; the byte round trip of skills is WoR.Pool.Skills)", [this]()
 	{
@@ -509,4 +497,4 @@ void FTrialRecruitSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

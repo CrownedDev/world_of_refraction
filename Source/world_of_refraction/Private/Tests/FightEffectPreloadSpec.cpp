@@ -1,6 +1,3 @@
-// FightEffectPreloadSpec.cpp
-// B-663: the fight gathers every effect it may play (its skills' VFX entries and cast trails, the shared impact / cast
-// / trail / infusion defaults), each once. The load and its timing line are PIE (docs/PIE/B-663.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +33,7 @@ void FFightEffectPreloadSpec::Define()
 		Strike->CastArray = {Bolt};
 
 		UAbilityData *Echo = NewObject<UAbilityData>(GetTransientPackage());
-		Echo->VFXArray = {Muzzle}; // the same effect as Strike's: gathered once
+		Echo->VFXArray = {Muzzle};
 
 		UImpactVisualDefaults *Defaults = NewObject<UImpactVisualDefaults>(GetTransientPackage());
 		Defaults->ElementHitVFX.Add(ESpellElement::Fire, FakeSystem(TEXT("NS_FireHit")));

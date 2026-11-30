@@ -37,10 +37,6 @@ class WORLD_OF_REFRACTION_API AHUDTestActor : public AActor
 public:
 	AHUDTestActor();
 
-	// ========================================
-	// Configuration (set in Details panel)
-	// ========================================
-
 	/** Widget class to spawn. Set to WBP_CharacterPanel_New. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD Test")
 	TSubclassOf<UCharacterPanelWidget> CharacterPanelClass;
@@ -52,10 +48,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD Test")
 	TSoftObjectPtr<AActor> TargetActor;
 
-	// ========================================
-	// CallInEditor actions
-	// ========================================
-
 	/** Spawn a character panel bound to TargetActor. Requires PIE. */
 	UFUNCTION(CallInEditor, BlueprintCallable, Category = "HUD Test|Actions")
 	void SpawnCharacterPanel();
@@ -66,10 +58,6 @@ public:
 
 	UFUNCTION(CallInEditor, BlueprintCallable, Category = "HUD Test|Actions")
 	void SpawnTurnOrderStrip();
-
-	// ========================================
-	// State manipulation (verify panel updates)
-	// ========================================
 
 	/** Damage amount applied per click of ApplyTestDamage. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "HUD Test|Test Values")

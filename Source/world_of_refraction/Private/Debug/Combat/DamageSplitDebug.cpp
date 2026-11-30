@@ -1,4 +1,3 @@
-// DamageSplitDebug.cpp
 
 #include "Debug/Combat/DamageSplitDebug.h"
 #include "Skills/Definitions/SkillDataBase.h"

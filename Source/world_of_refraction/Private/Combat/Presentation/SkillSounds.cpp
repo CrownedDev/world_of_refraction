@@ -1,5 +1,3 @@
-// SkillSounds.cpp
-// B-618: see SkillSounds.h.
 
 #include "Combat/Presentation/SkillSounds.h"
 #include "Combat/Presentation/ImpactVisuals.h"
@@ -19,7 +17,7 @@ namespace
 
 	USoundBase *LoadSound(const FSkillSFXEntry &Entry)
 	{
-		// Small assets, loaded on first use (as the impact visuals). TODO: preload with the fight if it hitches.
+		// TODO: preload with the fight if it hitches.
 		USoundBase *Sound = Entry.Sound.LoadSynchronous();
 		if (!Sound && !Entry.Sound.IsNull())
 		{

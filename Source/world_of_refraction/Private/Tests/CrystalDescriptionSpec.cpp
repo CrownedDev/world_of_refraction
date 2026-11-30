@@ -1,6 +1,4 @@
-// CrystalDescriptionSpec.cpp
-// B-460 (D-061): the crystal and stone description table is FText. Every crystal kind at every tier reads as a whole
-// sentence with no argument left unfilled; the flavor sentence keeps its old words.
+// D-061
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,4 +42,4 @@ void FCrystalDescriptionSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

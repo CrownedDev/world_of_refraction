@@ -1,4 +1,3 @@
-// Party.cpp
 
 #include "Party/Party.h"
 
@@ -48,7 +47,7 @@ TArray<UCharacterData *> UParty::GetLivingMemberCharacterData() const
 			continue;
 		}
 
-		// A fallen member (D-043) stays on the roster but sits the fight out.
+		// D-043
 		if (Member.IsFallen())
 		{
 			continue;
@@ -68,7 +67,7 @@ int32 FPartyMember::GetShownEP(int32 MaxEP) const
 {
 	if (CurrentEP != PartyConstants::NO_CARRIED_VITALS)
 	{
-		return FMath::Clamp(CurrentEP, 0, MaxEP); // as the fight reads a carry (a Broken Darkness overload can pass the max)
+		return FMath::Clamp(CurrentEP, 0, MaxEP);
 	}
 	return IsBrokenDarkness() ? 0 : MaxEP;
 }

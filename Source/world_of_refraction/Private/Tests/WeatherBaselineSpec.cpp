@@ -1,6 +1,4 @@
-// WeatherBaselineSpec.cpp
-// B-359 (D-149, Q-359): the battle's weather is the trial's element; a boss phase steps it toward the boss's element
-// and raises its intensity (D-098); the leaders' HP no longer moves it.
+// D-149, Q-359, D-098
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -109,4 +107,4 @@ void FWeatherBaselineSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

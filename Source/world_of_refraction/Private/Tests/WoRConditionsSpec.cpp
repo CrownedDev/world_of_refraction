@@ -1,8 +1,4 @@
-// WoRConditionsSpec.cpp
-// B-337 (D-130): the one condition evaluator. Every memory condition kind gives the same answer
-// through WoRConditions (after FromMemory) as through the old MemoryConditions::IsMet, met and not
-// met, including the "whose" filter, the upgrade level, the level-up routes and requirement fits.
-// Plus: a condition's trigger must match the event's, and a set needs all its conditions.
+// D-130
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,7 +20,7 @@ namespace
 	const FName WOR_CONDITIONS_TEST_ELSEWHERE(TEXT("Elsewhere_WoRConditionsSpec"));
 	constexpr int32 WOR_CONDITIONS_TEST_LEVEL = 2;
 	constexpr int32 WOR_CONDITIONS_TEST_TOO_HIGH = WOR_CONDITIONS_TEST_LEVEL + 1;
-	/** ER-59: Lord's Mind; one item asks for less (Lord is over by the gap), one for more (short by it). */
+	// ER-59
 	constexpr int32 WOR_CONDITIONS_TEST_LORD_MIND = 4;
 	constexpr int32 WOR_CONDITIONS_TEST_PILLAR_GAP = 2;
 	const int32 WOR_CONDITIONS_TEST_MARGINS[] = {0, WOR_CONDITIONS_TEST_PILLAR_GAP, WOR_CONDITIONS_TEST_PILLAR_GAP + 1};
@@ -43,9 +39,7 @@ BEGIN_DEFINE_SPEC(FWoRConditionsSpec, "WoR.Conditions",
 	UCharacterData *Lord = nullptr;
 	UCharacterData *Other = nullptr;
 	UWeaponData *Sword = nullptr;
-	/** Asks for Mind below Lord's: Lord meets it, over by the gap. */
 	UWeaponData *Demanding = nullptr;
-	/** Asks for Mind above Lord's: Lord is short by the gap. */
 	UWeaponData *OutOfReach = nullptr;
 	UEvolutionItemData *Evolution = nullptr;
 	USpellData *Spell = nullptr;
@@ -67,8 +61,6 @@ BEGIN_DEFINE_SPEC(FWoRConditionsSpec, "WoR.Conditions",
 		return Out;
 	}
 
-	/** Lord, wearing the sword and with the evolution at WOR_CONDITIONS_TEST_LEVEL, the spell slotted,
-	 *  and every fight usage recorded. */
 	FMemoryEvent FullEvent() const
 	{
 		FMemoryEvent Event;
@@ -91,7 +83,6 @@ BEGIN_DEFINE_SPEC(FWoRConditionsSpec, "WoR.Conditions",
 		return Event;
 	}
 
-	/** Lord alone, nothing worn, used or beaten; damage taken. */
 	FMemoryEvent BareEvent() const
 	{
 		FMemoryEvent Event;
@@ -102,7 +93,6 @@ BEGIN_DEFINE_SPEC(FWoRConditionsSpec, "WoR.Conditions",
 		return Event;
 	}
 
-	/** A level-up event: Item / evolution levelled by Lord, nobody wearing anything. */
 	FMemoryEvent UpgradeEvent() const
 	{
 		FMemoryEvent Event = BareEvent();
@@ -120,7 +110,6 @@ BEGIN_DEFINE_SPEC(FWoRConditionsSpec, "WoR.Conditions",
 		Cases.Add({FString::Printf(TEXT("%s, level-up event"), Name), Condition, UpgradeEvent()});
 	}
 
-	/** Every kind, with variations, each against the three events. */
 	void BuildCases()
 	{
 		FMemoryCondition C = Make(EMemoryConditionKind::Character);
@@ -128,17 +117,14 @@ BEGIN_DEFINE_SPEC(FWoRConditionsSpec, "WoR.Conditions",
 		Add(TEXT("Character Lord"), C);
 		C.Character = Other;
 		Add(TEXT("Character Other"), C);
-		// B-376: "party has" reads the whole team (Present), else the party, as Character does solo.
 		FMemoryCondition Has = Make(EMemoryConditionKind::PartyHas);
 		Has.Character = Lord;
 		Add(TEXT("PartyHas Lord"), Has);
 		Has.Character = Other;
 		Add(TEXT("PartyHas Other"), Has);
-		// B-378: the old evaluator has no curse state; with none held both say no (CurseSpec covers a held curse).
 		FMemoryCondition Curse = Make(EMemoryConditionKind::CurseHeld);
 		Curse.CurseId = TEXT("Curse.Parity");
 		Add(TEXT("CurseHeld, none held"), Curse);
-		// B-379: the old evaluator has no counters; with none counted both say no (HiddenCounterSpec covers a reached one).
 		FMemoryCondition Counter = Make(EMemoryConditionKind::CounterReached);
 		Counter.CounterId = TEXT("Counter.Parity");
 		Counter.CounterTarget = 1;
@@ -172,7 +158,7 @@ BEGIN_DEFINE_SPEC(FWoRConditionsSpec, "WoR.Conditions",
 			Add(*(TEXT("Skill slotted") + Suffix), Slotted);
 		}
 
-		// ER-59: the pillar maths, every fit and margin, on items with requirements.
+		// ER-59
 		for (const EMemoryRequirementFit Fit :
 			 {EMemoryRequirementFit::Any, EMemoryRequirementFit::Met, EMemoryRequirementFit::Above, EMemoryRequirementFit::Under})
 		{
@@ -274,7 +260,7 @@ void FWoRConditionsSpec::Define()
 			MetCount += bOld ? 1 : 0;
 		}
 		const UEnum *KindEnum = StaticEnum<EMemoryConditionKind>();
-		TestEqual(TEXT("every kind covered"), Kinds.Num(), static_cast<int32>(KindEnum->NumEnums() - 1)); // minus the generated _MAX
+		TestEqual(TEXT("every kind covered"), Kinds.Num(), static_cast<int32>(KindEnum->NumEnums() - 1));
 		TestTrue(TEXT("some cases met, some not"), MetCount > 0 && MetCount < Cases.Num());
 	});
 
@@ -332,4 +318,4 @@ void FWoRConditionsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

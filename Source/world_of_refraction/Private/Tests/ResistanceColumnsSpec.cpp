@@ -1,7 +1,3 @@
-// ResistanceColumnsSpec.cpp
-// B-272 (S7): the four resistance column structs read, copy, add and compare by damage type, and every
-// column lands in the field of the same name. B-358: ten columns, the one Physical column held in the three
-// physical fields. B-064c: Ice is the eleventh.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,10 +11,9 @@
 namespace
 {
 	constexpr int32 RESISTANCE_COLUMN_COUNT = 11;
-	constexpr float PHYSICAL_COLUMN_VALUE = 10.0f; // the tenth column's distinct value
-	constexpr float ICE_COLUMN_VALUE = 11.0f;      // B-064c: the last column's
+	constexpr float PHYSICAL_COLUMN_VALUE = 10.0f;
+	constexpr float ICE_COLUMN_VALUE = 11.0f;
 
-	/** Each column a different value (its position + 1) so a crossed field shows. */
 	FResistanceBonus DistinctColumns()
 	{
 		FResistanceBonus Bonus;

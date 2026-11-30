@@ -1,4 +1,3 @@
-// HiddenQuestData.cpp
 
 #include "Memory/HiddenQuestData.h"
 
@@ -8,7 +7,7 @@
 
 #define LOCTEXT_NAMESPACE "HiddenQuestData"
 
-/** B-397: shown in place of a hidden quest's text not written yet. TODO(Crown): content. */
+// TODO(Crown): content.
 namespace HiddenQuestPlaceholder
 {
 	static FText Title() { return LOCTEXT("UntitledHiddenQuest", "Unnamed secret quest"); }
@@ -89,7 +88,6 @@ FString UHiddenQuestData::GetQuestString() const
 									 Step.TimesInOneRun) +
 					 (Step.Goal.IsEmpty() ? FString() : FString::Printf(TEXT(" (goal: %s)"), *Step.Goal.ToString())));
 	}
-	// B-397: a hidden quest has a shown title too, once found.
 	const FString KindText = FString::Printf(TEXT(" [%s \"%s\"]"), *UEnum::GetDisplayValueAsText(Kind).ToString(), *GetDisplayTitle().ToString());
 	return FString::Printf(TEXT("%s%s: starts [%s]; steps [%s]; ends %s"), *GetQuestId().ToString(), *KindText, *FString::Join(StartText, TEXT(", ")),
 						   *FString::Join(StepText, TEXT("; ")), EndMemory ? *EndMemory->GetMemoryId().ToString() : TEXT("<none>"));

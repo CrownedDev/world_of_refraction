@@ -1,7 +1,4 @@
-// RunLayerSaveSpec.cpp
-// B-314b (Q-314, D-097, save v15): a run saved mid-way resumes with its run layer: gear found before the quit is still
-// run-only (gone at run end), a home piece still goes back to its home state, and the upgrade memory survives save and
-// load. Headless: the slot is written to memory, then restored into a second world.
+// Q-314, D-097
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -78,7 +75,6 @@ void FRunLayerSaveSpec::Define()
 		UWeaponData *Axe = NewObject<UWeaponData>(GetTransientPackage());
 		UTrialData *Trial = NewObject<UTrialData>(GetTransientPackage());
 
-		// An earlier run left the axe remembered; this run takes the home sword and finds a dagger.
 		TMap<FName, EItemTier> Memory;
 		Memory.Add(UPoolSubsystem::GetDefinitionKey(Axe), RUN_SAVE_REMEMBERED_TIER);
 		Pool->RestoreUpgradeMemory(Memory);
@@ -87,13 +83,12 @@ void FRunLayerSaveSpec::Define()
 		Running->RestoreRun(Trial, RUN_SAVE_SEED, RUN_SAVE_VARIATION, ETrialDifficulty::Medium, {}, {}, {});
 		if (!TestTrue(TEXT("The run layer is open"), Pool->IsRunLayerActive())) return;
 		TestTrue(TEXT("The home sword goes on the run"), Pool->TakeOnRun(Home.PersistentID));
-		Home.AttachedItem.Crystal.CurrentDurability = RUN_SAVE_WORN_DURABILITY; // worn in the run
+		Home.AttachedItem.Crystal.CurrentDurability = RUN_SAVE_WORN_DURABILITY;
 		Pool->UpdateWeapon(Home);
 		FWeaponInventoryEntry Found = RunSaveEntry(Dagger, 0);
 		Found.Tier = RUN_SAVE_FOUND_TIER;
 		Pool->UpdateWeapon(Found);
 		TestTrue(TEXT("The dagger is a run find"), Pool->MarkRunOnly(Found.PersistentID));
-		// B-439b: an item found before the save is still a find after it.
 		const FCrystalId FoundItem(ECrystalType::Emerald, EItemTier::D_Tier);
 		Pool->AddCrystalToPool(FoundItem, RUN_SAVE_FOUND_ITEMS);
 
@@ -137,4 +132,4 @@ void FRunLayerSaveSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
