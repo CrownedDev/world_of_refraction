@@ -1,4 +1,3 @@
-// OutfitComponent.cpp
 
 #include "Character/Outfit/OutfitComponent.h"
 #include "Character/Forms/CharacterFormSubsystem.h"

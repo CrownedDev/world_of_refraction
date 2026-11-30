@@ -1,4 +1,3 @@
-// StanceData.cpp
 
 #include "Character/StanceData.h"
 #include "Debug/Character/StanceDataDebug.h"

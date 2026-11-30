@@ -1,4 +1,3 @@
-// SpiritLook.cpp
 
 #include "Character/Forms/SpiritLook.h"
 

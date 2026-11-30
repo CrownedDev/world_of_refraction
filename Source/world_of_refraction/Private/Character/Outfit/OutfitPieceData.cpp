@@ -1,4 +1,3 @@
-// OutfitPieceData.cpp
 
 #include "Character/Outfit/OutfitPieceData.h"
 #include "Engine/SkeletalMesh.h"
