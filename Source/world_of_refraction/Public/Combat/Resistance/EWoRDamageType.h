@@ -1,10 +1,4 @@
-// EWoRDamageType.h
-// B-216 (ResistanceRedesign.md §3.1, D-037): what a hit's damage is, for resistance. One value per
-// damage type, so one resistance per type (UWoRAttributeSet_Resistance).
-// ESpellElement stays the identity (Generic = inherit) and EPhysicalDamageType the status axis;
-// convert only through ToDamageType / PhysicalToDamageType, never a raw cast: ESpellElement has
-// Generic = 0 and None = 10, and EPhysicalDamageType has Slash = 0.
-// Tags: WoRTags::DamageTypeToTag. Debug: UResistanceQueryDebug (wor.Resistance.Compare).
+// D-037
 
 #pragma once
 
@@ -35,7 +29,6 @@ enum class EWoRDamageType : uint8
 
 namespace WoRDamageType
 {
-	/** Every damage type, in enum order (attribute mirror, debug, specs). */
 	inline const TArray<EWoRDamageType> &All()
 	{
 		static const TArray<EWoRDamageType> Types = {
@@ -51,8 +44,7 @@ namespace WoRDamageType
 		return Type == EWoRDamageType::Slash || Type == EWoRDamageType::Pierce || Type == EWoRDamageType::Impact;
 	}
 
-	/** The element axis alone. Generic is resolved before a hit; a leftover Generic counts as
-	 *  non-elemental, like None (Q-216). */
+	// Q-216
 	inline EWoRDamageType ElementToDamageType(ESpellElement Element)
 	{
 		switch (Element)
@@ -73,7 +65,6 @@ namespace WoRDamageType
 		}
 	}
 
-	/** The physical axis alone; EPhysicalDamageType::None gives None. */
 	inline EWoRDamageType PhysicalToDamageType(EPhysicalDamageType PhysicalType)
 	{
 		switch (PhysicalType)
@@ -87,8 +78,6 @@ namespace WoRDamageType
 		}
 	}
 
-	/** A hit's damage type (§3.1): its element if it has one, else its physical subtype, else None.
-	 *  A Fire-infused swing is Fire; an uninfused swing is Slash. */
 	inline EWoRDamageType ToDamageType(ESpellElement Element, EPhysicalDamageType PhysicalType)
 	{
 		const EWoRDamageType ElementType = ElementToDamageType(Element);

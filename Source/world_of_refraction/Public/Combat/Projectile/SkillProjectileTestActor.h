@@ -1,5 +1,3 @@
-// SkillProjectileTestActor.h
-// Test actor for SkillProjectile spawning and behavior verification
 
 #pragma once
 
@@ -23,8 +21,6 @@ class WORLD_OF_REFRACTION_API ASkillProjectileTestActor : public AActor
 
 public:
 	ASkillProjectileTestActor();
-
-	// ==================== CONFIGURATION ====================
 
 	/** Target actor to fire at (assign in editor) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test Config")
@@ -54,8 +50,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Test Config")
 	int32 TestDamage = 50;
 
-	// ==================== TEST FUNCTIONS ====================
-
 	/** Spawn a projectile toward target */
 	UFUNCTION(CallInEditor, BlueprintCallable, Category = "Tests")
 	void SpawnTestProjectile();
@@ -79,7 +73,6 @@ private:
 	UFUNCTION()
 	void OnProjectileDodged(AActor* Target, FVector ImpactLocation);
 
-	/** Spawn count for burst */
 	int32 BurstCount;
 	FTimerHandle BurstTimerHandle;
 	void SpawnNextBurst();
