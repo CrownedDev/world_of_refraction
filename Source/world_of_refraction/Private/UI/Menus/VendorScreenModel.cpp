@@ -1080,13 +1080,17 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		{
 			return Refusal;
 		}
-		const FLoadoutScreenMember *Whose = nullptr;
 		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
-		Whose = Members.FindByPredicate([&Row](const FLoadoutScreenMember &Each) { return Each.Key == Row.Member; });
-		const FText Failure = Whose ? WoRLoadoutScreen::ReleaseEvolution(World, *Whose) : Failed;
-		if (Failure.IsEmpty())
+		const FLoadoutScreenMember *Whose = Members.FindByPredicate([&Row](const FLoadoutScreenMember &Each) { return Each.Key == Row.Member; });
+		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(World);
+		if (!Whose || !Wallet->Spend(Currency, EVOLUTION_RELEASE_PRICE)) // paid first: a refused spend releases nothing
 		{
-			Wallet->Spend(UEconomyService::GetPlaceCurrency(World), EVOLUTION_RELEASE_PRICE);
+			return Failed;
+		}
+		const FText Failure = WoRLoadoutScreen::ReleaseEvolution(World, *Whose);
+		if (!Failure.IsEmpty())
+		{
+			Wallet->Add(Currency, EVOLUTION_RELEASE_PRICE); // the bond stayed: the money goes back
 		}
 		return Failure;
 	}

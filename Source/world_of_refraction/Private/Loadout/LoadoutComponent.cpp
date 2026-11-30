@@ -3514,8 +3514,14 @@ bool ULoadoutComponent::ClearBrokenPrimaryEvolution()
     FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
     if (Loadout.PrimarySlotType == EPrimarySlotType::Evolution && Loadout.PrimaryEvolution.IsBroken())
     {
+        const FGuid Broken = Loadout.PrimaryEvolutionInstance;
         Loadout.PrimaryEvolution = FEvolutionAttachment();
         Loadout.PrimaryEvolutionInstance = FGuid(); // clear the instance ref too — no stale GUID (matches ClearPrimaryEvolution)
+        const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+        if (UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr)
+        {
+            Pool->ReleaseEvolutionBond(Broken); // B-656 (D-285): a broken evolution leaves its place, no Spiritualist needed
+        }
         return true;
     }
     return false;

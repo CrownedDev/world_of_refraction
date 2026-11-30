@@ -520,6 +520,10 @@ void FInventoryScreenSpec::Define()
 		Screen->PressA();
 		TestTrue(TEXT("swapping it out is refused"), Inventory->IsEvolutionInUse(EvolutionID) && !Inventory->IsEvolutionInUse(SpareID) && Pool->IsEvolutionBonded(EvolutionID));
 		TestTrue(FString::Printf(TEXT("... the screen says why (%s)"), *Screen->GetMessage().ToString()), Screen->GetMessage().ToString().Contains(Bonded.ToString()));
+
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability = 0;
+		TestTrue(TEXT("worn to nothing, it leaves its place"), Loadout->ClearBrokenPrimaryEvolution());
+		TestFalse(TEXT("... and its bond ends, no Spiritualist needed"), Pool->IsEvolutionBonded(EvolutionID));
 	});
 
 	It("B-656 (D-285, Q-656): the Spiritualist's Release, paid in the place's currency, frees the bonded evolution with wear", [this]()
