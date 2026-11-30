@@ -1540,6 +1540,13 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSchoolButtons(const
         Buttons.Add(Button);
     }
 
+    // S-6: an empty list says where its spells come from, instead of a dead end.
+    if (Buttons.IsEmpty())
+    {
+        Buttons.Add(FPieMenuButtonData::MakeDisabledButton(TEXT("NoSpells"), NSLOCTEXT("CombatCommandMenu", "NoSpellsName", "No spells"),
+                                                           NSLOCTEXT("CombatCommandMenu", "NoSpellsHere", "No spells in these slots. Fill them on the Loadout's Skills page, outside a fight."),
+                                                           EPieMenuCategory::Spell));
+    }
     Buttons.Add(FPieMenuButtonData::MakeBackButton());
     return Buttons;
 }

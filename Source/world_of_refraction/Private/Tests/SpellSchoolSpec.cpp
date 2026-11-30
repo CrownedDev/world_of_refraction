@@ -191,6 +191,15 @@ void FSpellSchoolSpec::Define()
 		TestTrue(TEXT("Back last"), Buttons[3].Category != EPieMenuCategory::School);
 	});
 
+	It("says where the spells come from when a list is empty, then Back (S-6)", [this]()
+	{
+		const TArray<FPieMenuButtonData> Buttons = UCombatCommandMenuSubsystem::BuildSchoolButtons({});
+		if (!TestEqual(TEXT("a message and Back"), Buttons.Num(), 2)) return;
+		TestFalse(TEXT("the message can't be picked"), Buttons[0].bEnabled);
+		TestTrue(TEXT("it names the Loadout's Skills page"), Buttons[0].Description.ToString().Contains(TEXT("Skills page")));
+		TestTrue(TEXT("Back last"), Buttons[1].Category != EPieMenuCategory::School && Buttons[1].Category != EPieMenuCategory::Spell);
+	});
+
 	It("reports the authored spells whose school disagrees with their effects (B-356b, informational)", [this]()
 	{
 		AddInfo(FString::Printf(TEXT("school vs effects (B-356b audit):\n%s"), *USpellDataDebug::GetSchoolEffectMismatchString()));
