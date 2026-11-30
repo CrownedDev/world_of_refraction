@@ -353,6 +353,10 @@ public:
      *  target". Empty on the main menu and when closed. */
     FText GetViewTitle() const;
 
+    /** B-574c (D-229): a target row's name, read as the cards and the turn order read it: You for the viewer's own
+     *  player character, another player's tag, anyone else the character's own name; the actor's name with no data. */
+    static FText GetTargetDisplayName(const AActor *Target);
+
     /** B-599: "Force Strike (Fire)" for an infused action, the bare name with no infusion (Source empty). */
     static FText MakeInfusedActionName(const FText &Action, const FText &Source);
     /** B-599: the infusion line's button, "Fire infusion" ("Fire infusion level" when only the level can change);

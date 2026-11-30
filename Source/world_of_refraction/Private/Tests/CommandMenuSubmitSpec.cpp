@@ -12,6 +12,9 @@
 #include "Skills/Effects/ActiveSkillEffect.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Loadout/LoadoutComponent.h"
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
+#include "Character/PlayerBuild.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
 #include "UI/Combat/PieMenuButtonData.h"
 
@@ -133,6 +136,25 @@ void FCommandMenuSubmitSpec::Define()
 		TestTrue(TEXT("The ability is running (async)"), Orchestrator->IsWaitingForAsyncAction());
 		TestTrue(TEXT("Still Hero's turn until it completes"), Orchestrator->GetCurrentActor() == Hero);
 		TestFalse(TEXT("Menu closed"), Menu->IsOpen());
+	});
+
+	It("names a target row as the cards do: You for a player character, the data's name for anyone else (B-574c, D-229)", [this]()
+	{
+		UPackage *Package = GetTransientPackage();
+		UCharacterData *Player = NewObject<UCharacterData>(Package, MakeUniqueObjectName(Package, UCharacterData::StaticClass(),
+																						  *(FString(WoRPlayerBuild::BUILT_NAME) + TEXT("_TargetNameSpec"))));
+		Player->Name = TEXT("Generic");
+		UCharacterData *Foe = FWoRTestWorld::NewCharacterData();
+		Foe->Name = TEXT("Goblin");
+		AActor *PlayerActor = TestWorld->SpawnCombatant(Player);
+		AActor *FoeActor = TestWorld->SpawnCombatant(Foe);
+		if (!TestTrue(TEXT("Both spawned"), PlayerActor && FoeActor))
+		{
+			return;
+		}
+		TestEqual(TEXT("a player character reads You"), UCombatCommandMenuSubsystem::GetTargetDisplayName(PlayerActor).ToString(), FString(TEXT("You")));
+		TestEqual(TEXT("an enemy reads its own name"), UCombatCommandMenuSubsystem::GetTargetDisplayName(FoeActor).ToString(), FString(TEXT("Goblin")));
+		TestTrue(TEXT("no actor reads empty"), UCombatCommandMenuSubsystem::GetTargetDisplayName(nullptr).IsEmpty());
 	});
 }
 

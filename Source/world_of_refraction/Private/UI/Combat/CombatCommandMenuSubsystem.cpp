@@ -35,6 +35,7 @@
 #include "Engine/GameInstance.h"
 #include "Misc/ScopeExit.h"
 #include "WoRGameNames.h"
+#include "Character/PlayerBuild.h"
 #include "Combat/Actions/ActionPipsText.h"
 #include "UI/WoRIconTable.h"
 #include "UI/Combat/CombatHUD.h"
@@ -2105,22 +2106,15 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetButtons(
     // when available, falling back to the actor name).
     auto MakeTargetButton = [](AActor *Target, const FLinearColor &Tint) -> FPieMenuButtonData
     {
-        FString TargetName = Target->GetName();
-        if (UCharacterDataComponent *CDC = Target->FindComponentByClass<UCharacterDataComponent>())
-        {
-            if (CDC->CharacterData && !CDC->CharacterData->Name.IsEmpty())
-            {
-                TargetName = CDC->CharacterData->Name;
-            }
-        }
+        const FText TargetName = UCombatCommandMenuSubsystem::GetTargetDisplayName(Target); // B-574c
 
         FPieMenuButtonData Button;
         Button.ButtonID = Target->GetName();
         // D-253: a dead ally is listed only for a revive (ResolveTargets); the button says it is down.
         const UCharacterDataComponent *Life = Target->FindComponentByClass<UCharacterDataComponent>();
         Button.DisplayName = (Life && !Life->bIsAlive)
-                                 ? FText::Format(NSLOCTEXT("CombatCommandMenu", "TargetDown", "{0} (down)"), FText::FromString(TargetName))
-                                 : FText::FromString(TargetName);
+                                 ? FText::Format(NSLOCTEXT("CombatCommandMenu", "TargetDown", "{0} (down)"), TargetName)
+                                 : TargetName;
         Button.Category = EPieMenuCategory::Target;
         Button.DataReference = Target;
         Button.ButtonTint = Tint;
@@ -2318,6 +2312,20 @@ void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonDa
         Infusion.Category = EPieMenuCategory::TargetPanelInfusion;
         Buttons.Add(Infusion);
     }
+}
+
+FText UCombatCommandMenuSubsystem::GetTargetDisplayName(const AActor *Target)
+{
+    if (!Target)
+    {
+        return FText::GetEmpty();
+    }
+    const UCharacterDataComponent *CDC = Target->FindComponentByClass<UCharacterDataComponent>();
+    if (CDC && CDC->CharacterData && !CDC->CharacterData->Name.IsEmpty())
+    {
+        return WoRPlayerBuild::GetCardName(CDC->CharacterData, CDC->PartyMemberId, Target->GetWorld());
+    }
+    return FText::FromString(Target->GetName());
 }
 
 FText UCombatCommandMenuSubsystem::MakeInfusedActionName(const FText &Action, const FText &Source)
