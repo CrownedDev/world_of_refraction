@@ -15,6 +15,7 @@
 #include "Combat/Actions/EActionType.h"
 #include "Combat/Camera/BossFraming.h"
 #include "Trial/EnemyKit.h"
+#include "Character/Outfit/OutfitPieceData.h"
 #include <Combat/CombatConstants.h>
 
 #if WITH_EDITOR
@@ -226,6 +227,11 @@ public:
 	 *  this asset directly. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
 	UCosmeticsData *Cosmetics = nullptr;
+
+	/** S-5: worn when the character spawns (V's suit on every mob, a hub NPC's clothes). Empty wears nothing.
+	 *  On a player's pawn the player's own outfit wins (WoRPlayerState). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
+	FOutfitSet Outfit;
 
 	/** Authored as a player-side character (party member, or a ghost built from a
 	 *  player run). Says nothing about who is driving it right now — for that, ask

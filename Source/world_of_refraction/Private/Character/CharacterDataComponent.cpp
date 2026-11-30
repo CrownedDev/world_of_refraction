@@ -10,6 +10,8 @@
 #include "Equipment/Weapons/EWeaponSlotType.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Character/StanceData.h"
+#include "Character/Outfit/OutfitComponent.h"
+#include "GameFramework/Character.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/ItemConstants.h"
 #include "Loadout/LoadoutComponent.h"
@@ -225,6 +227,12 @@ void UCharacterDataComponent::BeginPlay()
             if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
             {
                 Loadout->DropInvalidPartsFromAllLoadouts();
+            }
+
+            // S-5
+            if (const ACharacter *Body = Cast<ACharacter>(Owner))
+            {
+                UOutfitComponent::WearOutfit(*Owner, CharacterData->Outfit, Body->GetMesh());
             }
         }
     }
