@@ -1,4 +1,3 @@
-// RingData.cpp
 
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
@@ -15,26 +14,19 @@ EDataValidationResult URingData::IsDataValid(FDataValidationContext &Context) co
 {
     EDataValidationResult Result = Super::IsDataValid(Context);
 
-    // Crystal validation — reads the design-time AttachedItem struct (the slot
-    // discriminated by Kind).
     if (AttachedItem.Kind == EAttachedItemKind::None)
     {
         Context.AddWarning(FText::FromString(TEXT("Ring has no crystal - cannot be used in combat")));
     }
     else
     {
-        // B-351 (D-141): adapters take stones now, in their stone socket. The authored attachment is still one field
-        // (the element socket) until B-351b moves authored stones into the stone socket, so warn rather than refuse.
+        // D-141
         if (AttachedItem.Kind == EAttachedItemKind::AugmentStone)
         {
             Context.AddWarning(FText::FromString(TEXT(
                 "An authored stone on an adapter sits in its element socket until B-351b; it still gives its bonus")));
         }
 
-        // Fusion placement guard: augmented fusions (two stones) are weapon-only; a ring
-        // accepts only ELEMENTAL fusions (one crystal half). The base IsDataValid already
-        // checked well-formedness — this is the ring-specific loosening of the blanket
-        // stone reject above for the elemental case.
         if (AttachedItem.Kind == EAttachedItemKind::Fusion
             && !CrystalTypeHelpers::IsElementalFusion(AttachedItem.FusionHalfAType, AttachedItem.FusionHalfBType))
         {
@@ -43,16 +35,12 @@ EDataValidationResult URingData::IsDataValid(FDataValidationContext &Context) co
             Result = EDataValidationResult::Invalid;
         }
 
-        // Evolved ring validation: an Evolution-kind slot must carry an assigned
-        // evolution item that actually grants evolution.
         if (IsEvolved() && !AttachedItem.Evolution)
         {
             Context.AddError(FText::FromString(TEXT("Evolution crystal has no Evolution assigned")));
             Result = EDataValidationResult::Invalid;
         }
 
-        // Ring tier is informational only; warn on crystal tier mismatch. Refined
-        // carries (Type, Tier) directly; Evolution's tier lives on the asset.
         EItemTier CrystalTier = Tier;
         bool bHasCrystalTier = false;
         if (AttachedItem.Kind == EAttachedItemKind::Crystal)

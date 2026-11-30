@@ -1,4 +1,3 @@
-// WeaponMeshComponent.cpp
 
 #include "Equipment/Weapons/WeaponMeshComponent.h"
 #include "Character/CharacterDataComponent.h"
@@ -131,7 +130,6 @@ FName UWeaponMeshComponent::ChooseSocket(const UWeaponData &Piece, bool bRightHa
         return Grip;
     }
     bOutFellBack = bUseGrip;
-    // The older per-type sockets. A shield's is the one left-hand shield socket, in either hand.
     return bShield || !bRightHand ? GetLeftSocketForWeapon(&Piece) : GetRightSocketForWeapon(&Piece);
 }
 
@@ -163,7 +161,7 @@ FName UWeaponMeshComponent::ResolveSocket(const UWeaponData *Piece, bool bRightH
 
 void UWeaponMeshComponent::RefreshWeaponMesh()
 {
-    WarnedMissingSockets.Reset(); // the body or its sockets may have changed: warn afresh
+    WarnedMissingSockets.Reset();
     ClearWeaponMesh();
     UpdateWeaponMesh();
 }
@@ -183,7 +181,6 @@ FString UWeaponMeshComponent::GetSocketString() const
     return FString::Printf(TEXT("[WeaponSockets] %s: %s%s on %s: right %s, left %s"), *GetNameSafe(GetOwner()),
                            CachedWeapon ? *GetNameSafe(CachedWeapon) : TEXT("no weapon"), CachedOffHand ? *(TEXT(" + ") + GetNameSafe(CachedOffHand)) : TEXT(""),
                            Body ? *GetNameSafe(Body->GetSkeletalMeshAsset()) : TEXT("no body mesh"),
-                           // A hand with no mesh shown (a weapon with none assigned) names no socket.
                            *Hand(IsValid(PrimaryStaticMeshComp) || IsValid(PrimarySkeletalMeshComp) ? RightSocketUsed : FName()),
                            *Hand(IsValid(SecondaryStaticMeshComp) || IsValid(SecondarySkeletalMeshComp) ? LeftSocketUsed : FName()));
 }
@@ -220,7 +217,6 @@ FName UWeaponMeshComponent::GetLeftSocketForWeapon(const UWeaponData *Weapon)
         return NAME_None;
     }
 
-    // A shield always uses the same socket regardless of the right-hand weapon type: a shield piece (B-515), or the
     // OBSOLETE shield baked into the weapon.
     if (Weapon->WeaponType == EWeaponType::Shield || Weapon->WieldMode == EWeaponWieldMode::OffHandShield)
     {
@@ -257,8 +253,7 @@ void UWeaponMeshComponent::UpdateWeaponMesh()
     UWeaponData *ActiveWeapon = CharacterDataComponent->GetActiveWeapon();
     UWeaponData *OffHand = GetOffHandPiece(ActiveWeapon);
 
-    // shortcut: refreshes on OnActiveWeaponChanged only, so an off hand swapped under the same main hand shows on the
-    // next main-hand change; add an off-hand change event if PIE shows a stale left hand.
+    // shortcut: refreshes on OnActiveWeaponChanged only, so an off hand swapped under the same main hand shows on the next main-hand change; add an off-hand change event if PIE shows a stale left hand.
     if (ActiveWeapon == CachedWeapon && OffHand == CachedOffHand)
     {
         return;
@@ -285,7 +280,7 @@ void UWeaponMeshComponent::UpdateWeaponMesh()
 
     CachedWeapon = ActiveWeapon;
     CachedOffHand = OffHand;
-    ApplyWeaponHidden(); // B-503s: a new mesh keeps the field pick's put-away
+    ApplyWeaponHidden();
 
     UE_LOG(LogTemp, Verbose, TEXT("[WeaponMeshComponent] Updated weapon mesh: %s"),
            ActiveWeapon ? *ActiveWeapon->Name : TEXT("None"));
@@ -341,7 +336,7 @@ void UWeaponMeshComponent::SpawnWeaponMesh(UWeaponData *Weapon)
         return;
     }
 
-    const FName RightSocket = ResolveSocket(Weapon, /*bRightHand=*/true); // D-242: the grip, else the older per-type socket
+    const FName RightSocket = ResolveSocket(Weapon, /*bRightHand=*/true);  // D-242
     if (RightSocket.IsNone())
     {
         UE_LOG(LogTemp, Warning,
@@ -350,7 +345,6 @@ void UWeaponMeshComponent::SpawnWeaponMesh(UWeaponData *Weapon)
         return;
     }
 
-    // Check for Skeletal Mesh first, then Static Mesh
     if (Weapon->WeaponSkeletalMesh)
     {
         PrimarySkeletalMeshComp = NewObject<USkeletalMeshComponent>(GetOwner());
@@ -384,7 +378,6 @@ void UWeaponMeshComponent::SpawnWeaponMesh(UWeaponData *Weapon)
             FAttachmentTransformRules::SnapToTargetNotIncludingScale,
             RightSocket);
 
-        // Apply rotation offset
         PrimaryStaticMeshComp->SetRelativeLocationAndRotation(Weapon->MeshOffset, Weapon->MeshRotation);
 
         UE_LOG(LogTemp, Verbose, TEXT("[WeaponMeshComponent] Spawned static mesh '%s' at socket '%s'"),
@@ -400,12 +393,11 @@ void UWeaponMeshComponent::SpawnDualWeaponMesh(UWeaponData *Weapon)
         return;
     }
 
-    const FName RightSocket = ResolveSocket(Weapon, /*bRightHand=*/true); // D-242
+    const FName RightSocket = ResolveSocket(Weapon, /*bRightHand=*/true);  // D-242
     const FName LeftSocket = ResolveSocket(Weapon, /*bRightHand=*/false);
     const FAttachmentTransformRules AttachRules =
         FAttachmentTransformRules::SnapToTargetNotIncludingScale;
 
-    // ---- Right hand: skeletal preferred, then static ----
     if (RightSocket.IsNone())
     {
         UE_LOG(LogTemp, Warning,
@@ -437,9 +429,6 @@ void UWeaponMeshComponent::SpawnDualWeaponMesh(UWeaponData *Weapon)
         PrimaryStaticMeshComp->SetRelativeLocationAndRotation(Weapon->MeshOffset, Weapon->MeshRotation);
     }
 
-    // ---- Left hand: distinct skeletal preferred, then distinct static ----
-    // Explicit assignment required — no reuse of the right-hand mesh.
-    // Sockets handle handedness — no mirror scale is applied.
     if (LeftSocket.IsNone())
     {
         UE_LOG(LogTemp, Warning,
@@ -491,7 +480,7 @@ UWeaponData *UWeaponMeshComponent::GetOffHandPiece(const UWeaponData *ActiveWeap
 void UWeaponMeshComponent::SpawnOffHandMesh(UWeaponData *OffHand)
 {
     USkeletalMeshComponent *OwnerMesh = GetOwnerMesh();
-    const FName LeftSocket = OffHand ? ResolveSocket(OffHand, /*bRightHand=*/false) : NAME_None; // D-242
+    const FName LeftSocket = OffHand ? ResolveSocket(OffHand, /*bRightHand=*/false) : NAME_None;  // D-242
     if (!OwnerMesh || LeftSocket.IsNone())
     {
         return;
@@ -579,9 +568,8 @@ void UWeaponMeshComponent::DebugLogMeshState()
     UE_LOG(LogTemp, Display, TEXT("Secondary Skeletal: %s"),
            SecondarySkeletalMeshComp ? TEXT("Spawned") : TEXT("None"));
 
-    // D-242: the sockets in use (the grip ones, or the older per-type fallback).
+    // D-242
     UE_LOG(LogTemp, Display, TEXT("%s"), *GetSocketString());
-    // The older sockets derived from the weapon's EWeaponType (and WieldMode for the left hand).
     UE_LOG(LogTemp, Display, TEXT("Older Right Socket: %s"),
            *GetRightSocketForWeapon(CachedWeapon).ToString());
     UE_LOG(LogTemp, Display, TEXT("Older Left Socket: %s"),
@@ -591,12 +579,10 @@ void UWeaponMeshComponent::DebugLogMeshState()
            CachedWeapon ? *CachedWeapon->MeshRotation.ToString() : TEXT("N/A"));
     UE_LOG(LogTemp, Display, TEXT("Left Mesh Rotation: %s"),
            CachedWeapon ? *CachedWeapon->LeftMeshRotation.ToString() : TEXT("N/A"));
-    // The offsets on the socket (cm, the socket's axes); the off-hand piece's own left offset when one is held.
     UE_LOG(LogTemp, Display, TEXT("Mesh Offset (right): %s"), CachedWeapon ? *CachedWeapon->MeshOffset.ToString() : TEXT("N/A"));
     UE_LOG(LogTemp, Display, TEXT("Left Mesh Offset: %s"),
            CachedOffHand ? *CachedOffHand->LeftMeshOffset.ToString() : CachedWeapon ? *CachedWeapon->LeftMeshOffset.ToString() : TEXT("N/A"));
 
-    // Which fallback tier supplies the left-hand mesh.
     FString LeftMeshSource = TEXT("<none>");
     if (CachedWeapon && CachedWeapon->IsDualWielded())
     {
