@@ -251,7 +251,7 @@ void UInfusionVFXComponent::ActivateInfusion(EInfusionSourceOption Source)
     // B-626 (D-277): the source picks its look kind. A ring flame or an aura with no art yet plays the glow, as before.
     const EInfusionLookKind Kind = InfusionLook::KindForSource(Source);
     // B-626c: a weapon crystal's look data replaces the weapon glow too (without one the glow plays as before).
-    const bool bWeaponLookData = Kind == EInfusionLookKind::Weapon && !bRaw && ResolveLookPlace(Kind, Element, bIce).IsSet();
+    const bool bWeaponLookData = Kind == EInfusionLookKind::Weapon && ResolveLookPlace(Kind, Element, bIce, bRaw).IsSet(); // B-654: Raw too
     ClearVFX(); // the looks below are recorded as they spawn
     UNiagaraComponent *Look = (Kind == EInfusionLookKind::Ring || Kind == EInfusionLookKind::Aura || bWeaponLookData) ? SpawnLook(Kind, Element, bRaw, bIce) : nullptr;
     UNiagaraSystem *Glow = Look ? nullptr : FindGlowSystem(InfusionDisplay, Element, bRaw, bIce);
@@ -500,8 +500,15 @@ TArray<EInfusionLookKind> UInfusionVFXComponent::GetLookKindsFor(EInfusionSource
     return InfusionLook::KindsForStack(ResolveShownStack(Source, Level));
 }
 
-FInfusionLookPlace UInfusionVFXComponent::ResolveLookPlace(EInfusionLookKind Kind, ESpellElement Element, bool bIce) const
+FInfusionLookPlace UInfusionVFXComponent::ResolveLookPlace(EInfusionLookKind Kind, ESpellElement Element, bool bIce, bool bRaw) const
 {
+    if (bRaw)
+    {
+        // B-654: Raw has no element to pick a look for: the Raw default's place, else unset (its glow plays).
+        const UImpactVisualDefaults *RawDefaults = UImpactVisualDefaults::Get();
+        const UInfusionLookData *RawLook = RawDefaults ? RawDefaults->GetDefaultInfusionLook(Element, false, true) : nullptr;
+        return RawLook ? RawLook->GetPlace(Kind) : FInfusionLookPlace();
+    }
     if (Element == ESpellElement::None || Element == ESpellElement::Generic)
     {
         return FInfusionLookPlace();
@@ -577,14 +584,12 @@ UNiagaraComponent *UInfusionVFXComponent::SpawnPlace(EInfusionLookKind Kind, con
 
 UNiagaraComponent *UInfusionVFXComponent::SpawnLook(EInfusionLookKind Kind, ESpellElement Element, bool bRaw, bool bIce)
 {
-    if (!bRaw) // B-626c: the look data first; Raw keeps its glow
+    // B-626c: the look data first. B-654: Raw's too (its default look); without one it keeps its glow below.
+    const FInfusionLookPlace Place = ResolveLookPlace(Kind, Element, bIce, bRaw);
+    if (UNiagaraComponent *Placed = Place.IsSet() ? SpawnPlace(Kind, Place) : nullptr)
     {
-        const FInfusionLookPlace Place = ResolveLookPlace(Kind, Element, bIce);
-        if (UNiagaraComponent *Placed = Place.IsSet() ? SpawnPlace(Kind, Place) : nullptr)
-        {
-            PlacedLooks.Add(Placed, {Place, Element, bIce});
-            return Placed;
-        }
+        PlacedLooks.Add(Placed, {Place, Element, bIce});
+        return Placed;
     }
     const UImpactVisualDefaults *Defaults = UImpactVisualDefaults::Get();
     // A weapon look is the display's own glow (else the element's default), the same as the primary weapon glow.

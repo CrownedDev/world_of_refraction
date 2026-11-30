@@ -158,14 +158,20 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks|Defaults")
 	TSoftObjectPtr<UInfusionLookData> DefaultIceInfusionLook;
 
+	/** B-654: a Raw infusion's look (enhanced physical, paid in HP), whatever the element; never picked. Empty: Raw plays
+	 *  RawInfusionGlowVFX, as before. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks|Defaults")
+	TSoftObjectPtr<UInfusionLookData> DefaultRawInfusionLook;
+
 	/** The bone a hand look (an adapter's) rides: the Resonator's palm (Crown: right hand, palm and knuckles). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Looks|Defaults")
 	FName InfusionHandSocket = FName(TEXT("hand_r"));
 
 	UImpactVisualDefaults();
 
-	/** The default look for Element (bIce: Water's Ice; Ice falls back to Water's), loaded; null when none is set. */
-	const UInfusionLookData *GetDefaultInfusionLook(ESpellElement Element, bool bIce) const;
+	/** The default look for Element (bIce: Water's Ice; Ice falls back to Water's; B-654 bRaw: the Raw look, whatever
+	 *  the element), loaded; null when none is set. */
+	const UInfusionLookData *GetDefaultInfusionLook(ESpellElement Element, bool bIce, bool bRaw = false) const;
 
 	/** Kind's default look: Weapon is the glow (GetInfusionGlowVFX); Ring and Aura their set's element row, else its
 	 *  default (Raw and no element: the default; Ice: Water's row). Empty when the slot has none. */

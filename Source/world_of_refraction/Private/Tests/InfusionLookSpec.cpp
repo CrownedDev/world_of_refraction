@@ -15,6 +15,7 @@
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Infusion/InfusionLook.h"
+#include "Infusion/InfusionLookData.h"
 #include "Infusion/InfusionVFXComponent.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/FLoadoutSlot.h"
@@ -115,6 +116,24 @@ void FInfusionLookSpec::Define()
 		Active.PrimaryWeapon.WeaponEntry.AttachedItem = Gem;
 		TestTrue(TEXT("a Water gem doesn't join a Fire innate: the aura alone"),
 				 VFX->GetLookKindsFor(EInfusionSourceOption::Innate, LOOK_TEST_L1) == TArray<EInfusionLookKind>({EInfusionLookKind::Aura}));
+	});
+
+	It("B-654: a Raw source takes the Raw default look, whatever the element; with none set, none (Raw keeps its glow)", [this]()
+	{
+		UImpactVisualDefaults *Defaults = NewObject<UImpactVisualDefaults>(GetTransientPackage());
+		UInfusionLookData *FireLook = NewObject<UInfusionLookData>(GetTransientPackage());
+		UInfusionLookData *RawLook = NewObject<UInfusionLookData>(GetTransientPackage());
+		RawLook->Body.Effect = TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(TEXT("/Game/Tests/NS_RawLookTest.NS_RawLookTest")));
+		Defaults->DefaultInfusionLooks.Add(ESpellElement::Fire, FireLook);
+
+		TestNull(TEXT("no Raw look set: none, so Raw plays RawInfusionGlowVFX as before"), Defaults->GetDefaultInfusionLook(ESpellElement::Fire, false, true));
+		Defaults->DefaultRawInfusionLook = RawLook;
+		TestTrue(TEXT("Raw takes the Raw look, not its element's"), Defaults->GetDefaultInfusionLook(ESpellElement::Fire, false, true) == RawLook);
+		TestTrue(TEXT("... with no element too"), Defaults->GetDefaultInfusionLook(ESpellElement::None, false, true) == RawLook);
+		TestTrue(TEXT("Raw is an aura: the look's body place plays"),
+				 InfusionLook::KindForSource(EInfusionSourceOption::Raw) == EInfusionLookKind::Aura && RawLook->GetPlace(EInfusionLookKind::Aura).IsSet());
+		TestTrue(TEXT("an element keeps its own look"), Defaults->GetDefaultInfusionLook(ESpellElement::Fire, false) == FireLook);
+		TestTrue(TEXT("the debug line lists the Raw look"), Defaults->GetDefaultsString().Contains(FString::Printf(TEXT("Raw %s"), *RawLook->GetName())));
 	});
 }
 

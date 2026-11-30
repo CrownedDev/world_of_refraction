@@ -264,8 +264,9 @@ protected:
     TArray<EInfusionSourceOption> ResolveShownStack(EInfusionSourceOption Source, int32 Level) const;
 
     /** B-626c: Kind's look for this character: its picked look's place (UPoolSubsystem), else the default look's
-     *  (UImpactVisualDefaults::DefaultInfusionLooks); unset for none, Raw or no element. */
-    FInfusionLookPlace ResolveLookPlace(EInfusionLookKind Kind, ESpellElement Element, bool bIce) const;
+     *  (UImpactVisualDefaults::DefaultInfusionLooks); unset for none or no element. B-654 bRaw: the Raw default's
+     *  (DefaultRawInfusionLook), unset while none is set. */
+    FInfusionLookPlace ResolveLookPlace(EInfusionLookKind Kind, ESpellElement Element, bool bIce, bool bRaw = false) const;
 
     /** B-626c: Place's effect at Kind's place (the weapon in hand, the hand bone, the body), world-up when it asks.
      *  Null when there's nowhere to attach it. */

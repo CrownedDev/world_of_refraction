@@ -64,7 +64,8 @@ FString UImpactVisualDefaults::GetDefaultsString() const
 	{
 		Out += FString::Printf(TEXT(" %s %s;"), *UEnum::GetValueAsString(Row.Key), Row.Value.IsNull() ? TEXT("(none)") : *Row.Value.GetAssetName());
 	}
-	Out += FString::Printf(TEXT(" Ice %s"), DefaultIceInfusionLook.IsNull() ? TEXT("(none)") : *DefaultIceInfusionLook.GetAssetName());
+	Out += FString::Printf(TEXT(" Ice %s; Raw %s"), DefaultIceInfusionLook.IsNull() ? TEXT("(none)") : *DefaultIceInfusionLook.GetAssetName(),
+						   DefaultRawInfusionLook.IsNull() ? TEXT("(none: the Raw glow)") : *DefaultRawInfusionLook.GetAssetName());
 	for (int32 Row = 0; Row < InfusionLevelVisuals.Num(); ++Row)
 	{
 		Out += FString::Printf(TEXT("\n  Level %d: intensity x%.2f, size x%.2f"), Row + 1, InfusionLevelVisuals[Row].Intensity, InfusionLevelVisuals[Row].Size);
@@ -89,9 +90,13 @@ UImpactVisualDefaults::UImpactVisualDefaults()
 	RingFingerSockets = InfusionLook::GetDefaultRingFingerSockets();
 }
 
-const UInfusionLookData *UImpactVisualDefaults::GetDefaultInfusionLook(ESpellElement Element, bool bIce) const
+const UInfusionLookData *UImpactVisualDefaults::GetDefaultInfusionLook(ESpellElement Element, bool bIce, bool bRaw) const
 {
 	// shortcut: loads on first use, which may hitch once; preload with the fight's assets if it shows.
+	if (bRaw)
+	{
+		return DefaultRawInfusionLook.IsNull() ? nullptr : DefaultRawInfusionLook.LoadSynchronous(); // B-654: never an element's
+	}
 	if (bIce && Element == ESpellElement::Water && !DefaultIceInfusionLook.IsNull())
 	{
 		return DefaultIceInfusionLook.LoadSynchronous();
