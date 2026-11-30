@@ -1,13 +1,4 @@
-// ActionEffectsSpec.cpp
-// B-170d (ActionPips.md §1, §3.4; Q-170f, Q-170g, Q-170d2): effects that give or take banked actions.
-// - Gain / Lose Action now (Duration 0) change the bank at once; a gain may pass Max (for that turn, Q-170f2); a loss stops at 0.
-// - Timed ones (Duration N) wait on the holder and land at its Nth turn start: gains first, then losses.
-// - The "+1 now, -1 next turn" pair (Divinity: Original Sin 2's Adrenaline).
-// - Max Actions Buff / Debuff move Max for their span, never below the floor; the regain adds nothing over Max.
-// - Emerald in an action-pips fight: on an enemy, they lose their next turn; on yourself, actions by tier (Crown's
-//   ladder); with the switch off it is still a bonus turn.
-// - The turn-start order through a real orchestrator (MultiActionTurnSpec's deferred cases): a waiting loss that
-//   empties the bank skips the turn; a delayed gain landing with a loss counts before the check.
+// Q-170f, Q-170g
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -34,9 +25,7 @@ namespace
 	constexpr int32 ACTION_EFFECTS_ONE = 1;
 	constexpr int32 ACTION_EFFECTS_TWO = 2;
 	constexpr int32 ACTION_EFFECTS_BIG_DEBUFF = 10;
-	/** Test-world ticks are 0.01s; as MultiActionTurnSpec, long enough for a submitted action to settle. */
 	constexpr int32 ACTION_EFFECTS_SETTLE_FRAMES = 1100;
-	/** Tier indices into the Emerald ladder (F..S). */
 	constexpr int32 EMERALD_F_INDEX = 0;
 	constexpr int32 EMERALD_D_INDEX = 2;
 	constexpr int32 EMERALD_S_INDEX = 6;
@@ -51,7 +40,7 @@ BEGIN_DEFINE_SPEC(FActionEffectsSpec, "WoR.Combat.ActionEffects",
 	AActor *Foe = nullptr;
 	UCharacterDataComponent *Char = nullptr;
 
-	/** Hero and Foe; Hero starts the fight with a full bank (Max 2, B-645 / D-282) and spends one, so 1 is banked. */
+	// D-282
 	bool SpawnPair()
 	{
 		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterDataWithMaxActions(ActionPipsConstants::MAX_ACTIONS_LOW));
@@ -128,10 +117,10 @@ void FActionEffectsSpec::Define()
 			TestEqual(TEXT("Two waiting"), Char->GetWaitingActionChanges().Num(), 2);
 			TestFalse(TEXT("Not stored"), Effects->HasEffectOfType(Hero, ESkillEffectType::LoseActions));
 
-			Char->ApplyWaitingActionChanges(); // next turn start
+			Char->ApplyWaitingActionChanges();
 			TestEqual(TEXT("The loss lands next turn"), Char->CurrentActions, ACTIONS_REGAIN_BASE - ACTION_EFFECTS_ONE);
 			TestEqual(TEXT("The gain still waits"), Char->GetWaitingActionChanges().Num(), 1);
-			Char->ApplyWaitingActionChanges(); // the one after
+			Char->ApplyWaitingActionChanges();
 			TestEqual(TEXT("The gain lands in 2 turns"), Char->CurrentActions, ACTIONS_REGAIN_BASE);
 			TestEqual(TEXT("Nothing waits"), Char->GetWaitingActionChangesString(), FString(TEXT("none")));
 		});
@@ -184,7 +173,7 @@ void FActionEffectsSpec::Define()
 			TestEqual(TEXT("Max never below the floor"), Char->GetMaxActions(), MAX_ACTIONS_FLOOR);
 			TestEqual(TEXT("A lowered Max never trims the bank"), Char->CurrentActions, MAX_ACTIONS_BASE + ACTION_EFFECTS_ONE);
 
-			// Landed off the holder's turn: held through its next turn, gone as the one after starts (D-051).
+			// D-051
 			Effects->ProcessStartOfTurnEffects(Hero);
 			Effects->ProcessEndOfTurnEffects(Hero);
 			Effects->ProcessStartOfTurnEffects(Hero);
@@ -224,8 +213,6 @@ void FActionEffectsSpec::Define()
 
 	Describe("The turn-start order (orchestrator)", [this]()
 	{
-		// Starts Hero vs Foe, then ends Hero's first turn and lets Prepare queue Hero's changes on Foe's
-		// turn; Foe ends its turn and Hero's turn starts (regain, the changes, the check).
 		const auto RunToHeroSecondTurn = [this](TFunctionRef<void()> Prepare) -> ACombatOrchestrator *
 		{
 			ACombatOrchestrator *Fight = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
@@ -332,4 +319,4 @@ void FActionEffectsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,13 +1,5 @@
-// ActionPipsSpec.cpp
-// B-170a (ActionPips.md §2, §3.1; Q-170, Q-170g, Q-170h): the banked actions on the character. Max Actions
-// = 2 + one per whole 100 action points (progress shown), Reflex sets the regain (B-170i, Q-170i: 1 + one per
-// whole step of Reflex value, Body levels cancel, Body boosts count), the regain never fills past Max, a gain may pass
-// Max when it says so and the extra is lost at turn end (Q-170f2), a fight
-// starts with 1 action whatever the regain (D-274), and OnActionsChanged reports each change. Nothing reads the bank
-// for turns yet (B-170b / B-170c).
-// B-645 (D-282, Crown 2026-11-29): Max Actions comes from Reflex only, in three bands (2 / 4 / 6); the regain is +1; a
-// fight starts at full Max; Skills 2 and Utility 2 a turn, Defend and Position once. The action-point Max and the Reflex
-// regain stay as OBSOLETE functions, checked below until they are removed.
+// Q-170, Q-170g, Q-170h, Q-170i, D-274, D-282
+// OBSOLETE functions, checked below until they are removed.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,24 +24,19 @@ namespace
 	constexpr int32 ACTION_PIPS_ONE_AND_THREE_QUARTERS = 175;
 	constexpr int32 ACTION_PIPS_THREE_QUARTERS = 75;
 	constexpr int32 ACTION_PIPS_FAR_PAST_CAP = 10000;
-	/** Far past every regain step, so the regain is at the cap. */
 	constexpr int32 ACTION_PIPS_HUGE_REFLEX = 100000;
 	constexpr float ACTION_PIPS_JUST_UNDER = 0.01f;
-	/** B-170i: a light Reflex build (one step and a bit) and a focused one (two steps and a bit), at Body level 0. */
 	constexpr int32 ACTION_PIPS_LIGHT_REFLEX = 16;
 	constexpr int32 ACTION_PIPS_FOCUSED_REFLEX = 31;
 	constexpr int32 ACTION_PIPS_HIGH_BODY_LEVEL = 7;
-	/** "Regain 2 (Reflex 18.0 / 30.0)": value 18 with a step of 15. */
 	constexpr float ACTION_PIPS_REGAIN_PROGRESS_VALUE = 18.0f;
 	constexpr float ACTION_PIPS_REGAIN_STEP_SHOWN = 15.0f;
-	/** A regain of 3, for the bank rules (a plain number, not a Reflex threshold). */
 	constexpr int32 ACTION_PIPS_REGAIN_THREE = 3;
-	/** B-170i: Reflex points under one step alone, and a +50% Body buff that lifts them past it (11 x 1.5 = 16.5). */
 	constexpr int32 ACTION_PIPS_REFLEX_UNDER_STEP = 11;
 	constexpr float ACTION_PIPS_BODY_BUFF_PERCENT = 50.0f;
 	constexpr int32 ACTION_PIPS_BODY_BUFF_ID = 17001;
 	constexpr int32 ACTION_PIPS_BODY_BUFF_TURNS = 3;
-	/** B-645 (D-282 final): a Body 4 character with Reflex 14 reaches 5 and 12: Max 3 of 4, 20 the next threshold. */
+	// D-282
 	constexpr int32 ACTION_PIPS_BODY_FOUR = 4;
 	constexpr int32 ACTION_PIPS_REFLEX_FOURTEEN = 14;
 	constexpr int32 ACTION_PIPS_BODY_FIVE = 5;
@@ -238,7 +225,6 @@ void FActionPipsSpec::Define()
 		{
 			TestEqual(TEXT("A big gain stops 4 past Max"), ActionPipsRules::BankAfterGain(MAX_ACTIONS_CAP, MAX_ACTIONS_CAP, MAX_ACTIONS_CAP, /*bMayPassMax=*/true),
 					  MAX_ACTIONS_CAP + MAX_BONUS_ACTIONS);
-			// B-645: the old "at most 9 = three large skills" pairing ended with Max 6 and two skills a turn.
 			TestEqual(TEXT("At most 10 actions"), MAX_ACTIONS_CAP + MAX_BONUS_ACTIONS, MAX_ACTIONS_HIGH + MAX_BONUS_ACTIONS);
 			TestEqual(TEXT("A bank already past the ceiling keeps what it has"),
 					  ActionPipsRules::BankAfterGain(MAX_ACTIONS_BASE + MAX_BONUS_ACTIONS + 1, 1, MAX_ACTIONS_BASE, /*bMayPassMax=*/true),
@@ -269,7 +255,7 @@ void FActionPipsSpec::Define()
 		{
 			TestWorld = MakeUnique<FWoRTestWorld>();
 			TestTrue(TEXT("Test world created"), TestWorld->Create());
-			Data = FWoRTestWorld::NewCharacterDataWithMaxActions(MAX_ACTIONS_LOW); // Body 2, Reflex 5
+			Data = FWoRTestWorld::NewCharacterDataWithMaxActions(MAX_ACTIONS_LOW);
 			AActor *Hero = TestWorld->SpawnCombatant(Data);
 			Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 			TestNotNull(TEXT("Character data component"), Char);
@@ -341,7 +327,6 @@ void FActionPipsSpec::Define()
 
 		It("counts an external Body boost in the old Reflex value but not in the step, nor in Max", [this]()
 		{
-			// The pillar layers sit behind the loadout (ApplyEvolutionPillarModifier), so this combatant carries one.
 			UCharacterData *GearedData = FWoRTestWorld::NewCharacterData();
 			ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(GearedData, NewObject<UWeaponData>(GetTransientPackage()));
 			AActor *Geared = Loadout ? Loadout->GetOwner() : nullptr;
@@ -417,8 +402,8 @@ void FActionPipsSpec::Define()
 
 			Char->ResetActionsForFight();
 			Char->SpendActions(MAX_ACTIONS_LOW);
-			Char->LoseActions(1); // already 0: no change
-			Char->SpendActions(1); // refused: no change
+			Char->LoseActions(1);
+			Char->SpendActions(1);
 
 			if (TestEqual(TEXT("Two broadcasts"), Recorder->Broadcasts.Num(), 2))
 			{
