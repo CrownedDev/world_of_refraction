@@ -79,8 +79,16 @@ namespace CombatMenuKeys
 			{TEXT("IA_Combat_MenuForward"), EKeys::E, EBattleMenuNav::Forward, TEXT("open the lit row; in a target pick, pick the marked target")},
 			{TEXT("IA_Combat_MenuLeft"), EKeys::A, EBattleMenuNav::Left, TEXT("the previous chip of the lit chip line, wrapping; on the field, the previous target")},
 			{TEXT("IA_Combat_MenuRight"), EKeys::D, EBattleMenuNav::Right, TEXT("the next chip of the lit chip line, wrapping; on the field, the next target")},
-			{TEXT("IA_Combat_MenuTargetPrevPad"), EKeys::Gamepad_DPad_Up, EBattleMenuNav::TargetPrevious, TEXT("the previous target, in a target pick only")},
-			{TEXT("IA_Combat_MenuTargetNextPad"), EKeys::Gamepad_DPad_Down, EBattleMenuNav::TargetNext, TEXT("the next target, in a target pick only")},
+			// B-657 (Q-657): the pad past the main menu and the Position picker (there the D-pad and A are GetMenuKeys' keys).
+			// D-pad Up / Down were IA_Combat_MenuTargetPrevPad / NextPad (D-270, a target pick only). The left stick is free in
+			// a fight: Move is ignored there (D-255, IsMoveInputIgnored).
+			{TEXT("IA_Combat_MenuRowUpPad"), EKeys::Gamepad_DPad_Up, EBattleMenuNav::PadRowUp, TEXT("past the main menu, as W")},
+			{TEXT("IA_Combat_MenuRowDownPad"), EKeys::Gamepad_DPad_Down, EBattleMenuNav::PadRowDown, TEXT("past the main menu, as S")},
+			{TEXT("IA_Combat_MenuRowUpStick"), EKeys::Gamepad_LeftStick_Up, EBattleMenuNav::PadRowUp, TEXT("past the main menu, as W")},
+			{TEXT("IA_Combat_MenuRowDownStick"), EKeys::Gamepad_LeftStick_Down, EBattleMenuNav::PadRowDown, TEXT("past the main menu, as S")},
+			{TEXT("IA_Combat_MenuLeftPad"), EKeys::Gamepad_DPad_Left, EBattleMenuNav::PadLeft, TEXT("past the main menu, as A")},
+			{TEXT("IA_Combat_MenuRightPad"), EKeys::Gamepad_DPad_Right, EBattleMenuNav::PadRight, TEXT("past the main menu, as D")},
+			{TEXT("IA_Combat_MenuForwardPad"), EKeys::Gamepad_FaceButton_Bottom, EBattleMenuNav::PadAccept, TEXT("past the main menu, as E; on it and in the Position picker, the Attack key")},
 			// B-436d (Q-436d): Y is the infusion line and Tab skips the cinematic in a target step, so F and RT; L3 is Switch weapon, which also works in a target step (InputMap).
 			{TEXT("IA_Combat_MenuTargetSide"), EKeys::F, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
 			{TEXT("IA_Combat_MenuTargetSidePad"), EKeys::Gamepad_RightTrigger, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
@@ -664,9 +672,9 @@ void ACombatPlayerController::BuildMenuKeys()
 		// (priority 0) must still reach the defense window on an enemy's turn.
 		Action->bConsumeInput = false;
 		MenuKeysContext->MapKey(Action, Binding.Keyboard);
-		if (Binding.Gamepad.IsValid())
+		if (const FKey Gamepad = GetMappedGamepad(Binding); Gamepad.IsValid())
 		{
-			MenuKeysContext->MapKey(Action, Binding.Gamepad);
+			MenuKeysContext->MapKey(Action, Gamepad);
 		}
 		switch (Binding.Category)
 		{
@@ -758,39 +766,77 @@ void ACombatPlayerController::OnMenuNavKey(const FInputActionInstance &Instance)
 	}
 	const UInputAction *Pressed = Instance.GetSourceAction();
 	const int32 Index = MenuNavActions.IndexOfByPredicate([Pressed](const TObjectPtr<UInputAction> &Action) { return Action.Get() == Pressed; });
-	if (!MenuNavKinds.IsValidIndex(Index))
+	if (MenuNavKinds.IsValidIndex(Index))
 	{
-		return;
+		PressMenuNav(MenuView, WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()), MenuNavKinds[Index]);
 	}
-	switch (MenuNavKinds[Index])
+}
+
+FKey ACombatPlayerController::GetMappedGamepad(const FCombatMenuKey &Binding)
+{
+	// B-657 (Q-657): IA_Combat_MenuForwardPad presses Attack where A is Attack (PressMenuNav); two actions on A would press twice.
+	return Binding.Category == EPieMenuCategory::Attack ? FKey() : Binding.Gamepad;
+}
+
+bool ACombatPlayerController::PressMenuNav(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu, EBattleMenuNav Nav)
+{
+	if (!MenuView)
 	{
-	case EBattleMenuNav::RowUp:
-		MenuView->MoveLitRow(CombatMenuKeys::ROW_PREVIOUS);
-		break;
-	case EBattleMenuNav::RowDown:
-		MenuView->MoveLitRow(CombatMenuKeys::ROW_NEXT);
-		break;
-	case EBattleMenuNav::Forward:
-		MenuView->PressLitRow();
-		break;
-	case EBattleMenuNav::Left:
-	case EBattleMenuNav::Right:
-		MenuView->MoveAcross(MenuNavKinds[Index] == EBattleMenuNav::Right ? CombatMenuKeys::ROW_NEXT : CombatMenuKeys::ROW_PREVIOUS);
-		break;
-	case EBattleMenuNav::TargetPrevious:
-	case EBattleMenuNav::TargetNext:
-		// D-270: the pad's target cycle; nothing outside a single-target pick (the D-pad is Position / Flee there).
-		if (const UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()); Menu && Menu->IsSingleTargetPickerOpen())
+		return false;
+	}
+	// B-657 (Q-657): on the main menu the D-pad is Position / Flee / End Turn / Change ring and A is Attack; in the
+	// Position picker A / X / Y are its rows (B-588, D-263). The pad's keys move and press only past both.
+	const bool bPadKeysAreMenuKeys = !Menu || Menu->IsAtMainMenu() || Menu->IsPositionPickerOpen();
+	switch (Nav)
+	{
+	case EBattleMenuNav::PadAccept:
+		if (bPadKeysAreMenuKeys)
 		{
-			MenuView->MoveLitRow(MenuNavKinds[Index] == EBattleMenuNav::TargetNext ? CombatMenuKeys::ROW_NEXT : CombatMenuKeys::ROW_PREVIOUS);
+			// As the Attack row's A did before B-657 (PressMenuKey): Attack, the Front row, or why not.
+			if (Menu && Menu->PressMenuKey(EPieMenuCategory::Attack))
+			{
+				return true;
+			}
+			MenuView->ShowRefusalForKey(EPieMenuCategory::Attack);
+			return false;
+		}
+		return MenuView->PressLitRow(); // in a target pick, the marked target: the Attack picker's quick attack too (D-266)
+	case EBattleMenuNav::Forward:
+		return MenuView->PressLitRow();
+	case EBattleMenuNav::PadRowUp:
+	case EBattleMenuNav::PadRowDown:
+	case EBattleMenuNav::PadLeft:
+	case EBattleMenuNav::PadRight:
+		if (bPadKeysAreMenuKeys)
+		{
+			return false;
 		}
 		break;
 	case EBattleMenuNav::TargetSide:
-		if (UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()))
-		{
-			Menu->FlipTargetSide(); // B-436d: nothing unless an Anyone skill's pick is open
-		}
+		return Menu && Menu->FlipTargetSide(); // B-436d: nothing unless an Anyone skill's pick is open
+	default:
 		break;
+	}
+	switch (Nav)
+	{
+	case EBattleMenuNav::RowUp:
+	case EBattleMenuNav::PadRowUp:
+		MenuView->MoveLitRow(CombatMenuKeys::ROW_PREVIOUS);
+		return true;
+	case EBattleMenuNav::RowDown:
+	case EBattleMenuNav::PadRowDown:
+		MenuView->MoveLitRow(CombatMenuKeys::ROW_NEXT);
+		return true;
+	case EBattleMenuNav::Left:
+	case EBattleMenuNav::PadLeft:
+		MenuView->MoveAcross(CombatMenuKeys::ROW_PREVIOUS);
+		return true;
+	case EBattleMenuNav::Right:
+	case EBattleMenuNav::PadRight:
+		MenuView->MoveAcross(CombatMenuKeys::ROW_NEXT);
+		return true;
+	default:
+		return false;
 	}
 }
 
