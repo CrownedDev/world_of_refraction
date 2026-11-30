@@ -1,6 +1,3 @@
-// StatusBarStateSpec.cpp
-// B-230 part 1: a combatant's status bar is copied from the server's buildup manager into its replicated
-// UStatusBarStateComponent, for its owner only. (The client side, OnRep, needs a second machine: docs/PIE/B-230.md.)
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -42,7 +39,7 @@ void FStatusBarStateSpec::Define()
 		UStatusBarStateComponent *Bar = Hero->FindComponentByClass<UStatusBarStateComponent>();
 		if (!Bar)
 		{
-			Bar = FWoRTestWorld::AddComponent<UStatusBarStateComponent>(Hero); // registered after BeginPlay: binds now
+			Bar = FWoRTestWorld::AddComponent<UStatusBarStateComponent>(Hero);
 		}
 		if (!TestNotNull(TEXT("bar component"), Bar)) return;
 
@@ -57,4 +54,4 @@ void FStatusBarStateSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,8 +1,3 @@
-// StoneRowSpec.cpp
-// Every stat stone, at every tier, used on an ally and on an enemy (B-021): which item
-// effect it maps to, which sub-stat it amplifies when attached, its base percent, and the
-// exact effect its consumable applies. Written against the hand-written switches and
-// Execute*BuffEffect wrappers first, so the stone row table must give the same results.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,7 +20,6 @@ namespace
 		ESkillEffectType AllyEffect;
 		ESkillEffectType EnemyEffect;
 		const TCHAR *Label;
-		/** ResistanceStone encodes direction by sign on one effect type. */
 		bool bEnemyMagnitudeNegative;
 	};
 
@@ -49,7 +43,6 @@ namespace
 		{ECrystalType::ReflexStone, IE::BuffReflex, ESubStat::Reflex, SE::ReflexBuff, SE::ReflexDebuff, TEXT("Reflex"), false},
 	};
 
-	/** Stones that are not stat stones: no stat, no base percent. */
 	const ECrystalType NON_STAT_STONES[] = {ECrystalType::DurabilityStone, ECrystalType::HealingStone};
 
 	const EItemTier STONE_TEST_TIERS[] = {EItemTier::F_Tier, EItemTier::E_Tier, EItemTier::D_Tier, EItemTier::C_Tier,
@@ -63,11 +56,9 @@ BEGIN_DEFINE_SPEC(FStoneRowSpec, "WoR.Items.Stones",
 	USkillEffectManager *EffectManager = nullptr;
 	UItemExecutor *Executor = nullptr;
 
-	/** Uses the stone on Target and checks the single effect it leaves there. */
 	void ExpectUse(const FStoneExpectation &Row, EItemTier Tier, bool bOnAlly)
 	{
 		AActor *User = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
-		// No combat teams in the test world, so any other actor counts as an enemy.
 		AActor *Target = bOnAlly ? User : TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		const FCrystalId Id(Row.Type, Tier);
 		const FString Where = FString::Printf(TEXT("%s %s on %s"), *ItemIdentity::GetDisplayName(Id),
@@ -180,4 +171,4 @@ void FStoneRowSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

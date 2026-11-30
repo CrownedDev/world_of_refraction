@@ -1,12 +1,3 @@
-// StatusBuildupSpec.cpp
-// B-135: the status bar as it works today. A hit fills the bar by its amount less the target's
-// total status resistance; an element-matched resistance buff lowers only its own element; drains
-// take a fraction or a flat amount; the bar decays each quiet turn and resets after
-// STATUS_DECAY_FULL_RESET_TURNS; at STATUS_EFFECT_THRESHOLD it fires the element's status and
-// empties; an immunity blocks the hit. Source-side amplification and the infused path are
-// WoR.Status.InfusedBuildup; bar-cap break lengths are WoR.Effects.StatusBreaks.
-// B-042o: every case runs on the enum bar (wor.Effects.UseGAS 0) and on GAS (1: the target carries
-// an ASC with synced attributes and an effect mirror, so the bar is its Buildup attribute).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +27,6 @@ namespace
 	constexpr float BUILDUP_TEST_DOT_DAMAGE = 1.0f;
 	constexpr float BUILDUP_TEST_PER_TICK = 10.0f;
 	constexpr int32 BUILDUP_TEST_DURATION_TURNS = 3;
-	/** Far past the threshold, whatever the target's resistance (below RESISTANCE_MAX). */
 	constexpr float BUILDUP_TEST_OVERWHELMING_FACTOR = 100.0f;
 	constexpr float BUILDUP_TEST_OVERWHELMING_HIT = CombatConstants::STATUS_EFFECT_THRESHOLD * BUILDUP_TEST_OVERWHELMING_FACTOR;
 }
@@ -48,7 +38,6 @@ BEGIN_DEFINE_SPEC(FStatusBuildupSpec, "WoR.Status.Buildup",
 	USkillEffectManager *Effects = nullptr;
 	AActor *Target = nullptr;
 
-	/** What a source-less hit of Amount adds to Target today. */
 	float Landed(float Amount, ESpellElement Element) const
 	{
 		return Amount * (1.0f - Buildup->GetTotalStatusResistance(Target, Element, EPhysicalDamageType::None));
@@ -67,7 +56,6 @@ BEGIN_DEFINE_SPEC(FStatusBuildupSpec, "WoR.Status.Buildup",
 		Effects->ApplyEffect(Target, Effect, Target);
 	}
 
-	/** What a GAS bar needs: an ASC, the attribute sync and an effect mirror (tag reads). */
 	static void PutOnGAS(AActor *Actor)
 	{
 		FWoRTestWorld::AddEffectMirror(Actor);
@@ -89,7 +77,7 @@ void FStatusBuildupSpec::Define()
 		if (!TestNotNull(TEXT("StatusBuildupManager"), Buildup) || !TestNotNull(TEXT("SkillEffectManager"), Effects) ||
 			!TestNotNull(TEXT("Target"), Target))
 		{
-			Buildup = nullptr; // each case returns early
+			Buildup = nullptr;
 		}
 	});
 
@@ -232,7 +220,6 @@ void FStatusBuildupSpec::DefineCases()
 		Burn.BuildupPerTick = BUILDUP_TEST_PER_TICK;
 		Effects->ApplyEffect(Target, Burn, Target);
 		TestNearlyEqual(TEXT("Nothing on landing"), Buildup->GetStatusBarBuildup(Target), 0.0f, BUILDUP_TEST_TOLERANCE);
-		// The tick's source is the DOT's source (here the target itself), as the enum formula reads it.
 		const float PerTick = WoRBuildupMath::Compute(Buildup->GatherBuildupMathInputs(
 			Target, Target, FMath::RoundToInt(BUILDUP_TEST_PER_TICK), ESpellElement::Fire, EPhysicalDamageType::None, false));
 		Effects->ProcessStartOfTurnEffects(Target);
@@ -280,4 +267,4 @@ void FStatusBuildupSpec::DefineCases()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
