@@ -61,8 +61,7 @@ public:
     UFUNCTION(BlueprintPure, Category = "Infusion|Cost")
     static bool WouldKill(AActor *Actor, int32 InfusedEnergyCost);
 
-    /** D-271: BaseHP × HP_BACKLASH_MULTIPLIER × (1 − EfficiencyReduction capped to [0, EFFICIENCY_MAX])
-     *  × max(0, 1 − Resistance). Unrounded. */
+    // D-271
     static float ScaleHPBacklash(float BaseHP, float EfficiencyReduction, float Resistance);
 
     /**

@@ -21,28 +21,26 @@ enum class EInfusionPaletteShade : uint8
 
 namespace InfusionEffectPalette
 {
-	inline const FLinearColor FireDeep = FLinearColor(0.392f, 0.006f, 0.0f);      // #A81100
-	inline const FLinearColor FireCore = FLinearColor(1.0f, 0.010f, 0.0f);        // #FF1900
-	inline const FLinearColor WaterDeep = FLinearColor(0.0f, 0.067f, 0.392f);     // #0049A8
-	inline const FLinearColor WaterCore = FLinearColor(0.0f, 0.159f, 1.0f);       // #006FFF
-	inline const FLinearColor WindDeep = FLinearColor(0.0f, 0.392f, 0.147f);      // #00A86B jade
-	inline const FLinearColor WindCore = FLinearColor(0.0f, 1.0f, 0.361f);        // #00FFA2
-	inline const FLinearColor LightningDeep = FLinearColor(0.392f, 0.056f, 0.0f); // #A84300
-	inline const FLinearColor LightningCore = FLinearColor(1.0f, 0.133f, 0.0f);   // #FF6600 (Crown's swatch)
-	inline const FLinearColor EarthDeep = FLinearColor(0.392f, 0.392f, 0.007f);   // #A8A814
-	inline const FLinearColor EarthCore = FLinearColor(1.0f, 1.0f, 0.014f);       // #FFFF1F (Crown's swatch)
-	inline const FLinearColor IceDeep = FLinearColor(0.056f, 0.352f, 0.392f);     // #43A0A8
-	inline const FLinearColor IceCore = FLinearColor(0.133f, 0.888f, 1.0f);       // #66F2FF
-	inline const FLinearColor VoidDeep = FLinearColor(0.305f, 0.016f, 0.392f);    // #9622A8
-	inline const FLinearColor VoidCore = FLinearColor(0.776f, 0.033f, 1.0f);      // #E433FF
-	inline const FLinearColor RealityDeep = FLinearColor(0.012f, 0.0f, 0.392f);   // #1C00A8
-	inline const FLinearColor RealityCore = FLinearColor(0.023f, 0.0f, 1.0f);     // #2A00FF
-	inline const FLinearColor LightDeep = FLinearColor(0.578f, 0.578f, 0.578f);   // #C8C8C8 light grey
-	inline const FLinearColor LightCore = FLinearColor::White;                    // the only white (Crown)
-	inline const FLinearColor DarknessShade = FLinearColor::Black;                // both shades (Crown)
+	inline const FLinearColor FireDeep = FLinearColor(0.392f, 0.006f, 0.0f);
+	inline const FLinearColor FireCore = FLinearColor(1.0f, 0.010f, 0.0f);
+	inline const FLinearColor WaterDeep = FLinearColor(0.0f, 0.067f, 0.392f);
+	inline const FLinearColor WaterCore = FLinearColor(0.0f, 0.159f, 1.0f);
+	inline const FLinearColor WindDeep = FLinearColor(0.0f, 0.392f, 0.147f);
+	inline const FLinearColor WindCore = FLinearColor(0.0f, 1.0f, 0.361f);
+	inline const FLinearColor LightningDeep = FLinearColor(0.392f, 0.056f, 0.0f);
+	inline const FLinearColor LightningCore = FLinearColor(1.0f, 0.133f, 0.0f);
+	inline const FLinearColor EarthDeep = FLinearColor(0.392f, 0.392f, 0.007f);
+	inline const FLinearColor EarthCore = FLinearColor(1.0f, 1.0f, 0.014f);
+	inline const FLinearColor IceDeep = FLinearColor(0.056f, 0.352f, 0.392f);
+	inline const FLinearColor IceCore = FLinearColor(0.133f, 0.888f, 1.0f);
+	inline const FLinearColor VoidDeep = FLinearColor(0.305f, 0.016f, 0.392f);
+	inline const FLinearColor VoidCore = FLinearColor(0.776f, 0.033f, 1.0f);
+	inline const FLinearColor RealityDeep = FLinearColor(0.012f, 0.0f, 0.392f);
+	inline const FLinearColor RealityCore = FLinearColor(0.023f, 0.0f, 1.0f);
+	inline const FLinearColor LightDeep = FLinearColor(0.578f, 0.578f, 0.578f);
+	inline const FLinearColor LightCore = FLinearColor::White;
+	inline const FLinearColor DarknessShade = FLinearColor::Black;
 
-	/** Element's effect colour (bIce: Water's Ice). None and Generic have no effect colour: white, so a missing tint
-	 *  shows rather than hides. */
 	inline FLinearColor GetShade(ESpellElement Element, bool bIce, EInfusionPaletteShade Shade)
 	{
 		const bool bCore = Shade == EInfusionPaletteShade::Core;

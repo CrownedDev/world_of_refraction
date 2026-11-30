@@ -75,9 +75,6 @@ struct FChargeStatus
 	AActor *ChargingActor = nullptr;
 };
 
-/**
- * Delegate signatures
- */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnChargeStarted, AActor *, Actor, EChargeInfusionType, ChargeType, EInfusionSourceOption, Source, int32, InitialLevel);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnChargeLevelChanged, AActor *, Actor, int32, OldLevel, int32, NewLevel);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FourParams(FOnChargeComplete, AActor *, Actor, EChargeInfusionType, ChargeType, EInfusionSourceOption, Source, int32, FinalLevel);
@@ -123,10 +120,6 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase &Collection) override;
 	virtual void Deinitialize() override;
 
-	// ========================================
-	// CHARGING API
-	// ========================================
-
 	/**
 	 * Begin charging an infusion
 	 * HP cost is deducted immediately on charge start
@@ -153,7 +146,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Infusion Charge")
 	void CancelCharge();
 
-	/** Stop the charge timer and return to idle without broadcasting (B-030): called when a fight ends. */
 	void ResetForCombat();
 
 	/**
@@ -163,10 +155,6 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "Infusion Charge")
 	void UpdateCharge(float DeltaTime);
-
-	// ========================================
-	// QUERY
-	// ========================================
 
 	/**
 	 * Get current charge status (for UI/debugging)
@@ -204,10 +192,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Infusion Charge")
 	AActor *GetChargingActor() const;
 
-	// ========================================
-	// AI / DIRECT SET (bypasses timing)
-	// ========================================
-
 	/**
 	 * Directly set charge level (for AI or testing)
 	 * Bypasses hold-time requirement, still applies HP cost
@@ -226,10 +210,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Infusion Charge|AI")
 	void ApplyChargeToAction(UPARAM(ref) FAction &Action, EChargeInfusionType ChargeType, EInfusionSourceOption Source, int32 Level);
 
-	// ========================================
-	// EVENTS
-	// ========================================
-
 	/** Broadcast when charging begins */
 	UPROPERTY(BlueprintAssignable, Category = "Infusion Charge|Events")
 	FOnChargeStarted OnChargeStarted;
@@ -246,10 +226,6 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Infusion Charge|Events")
 	FOnChargeCancelled OnChargeCancelled;
 
-	// ========================================
-	// CONFIGURATION
-	// ========================================
-
 	/** Time to reach Level 1 (seconds) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Infusion Charge|Config")
 	float Level1Time = InfusionConstants::LEVEL_1_CHARGE_TIME;
@@ -262,54 +238,33 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Infusion Charge|Config")
 	bool bAutoUpdate = true;
 
-	// ========================================
-	// DEBUG
-	// ========================================
-
 	/** Print debug info to log */
 	UFUNCTION(BlueprintCallable, Category = "Infusion Charge|Debug", meta = (DevelopmentOnly))
 	void DebugPrintStatus() const;
 
 private:
-	// ========================================
-	// INTERNAL STATE
-	// ========================================
 
-	/** Current charge state */
 	EChargeState CurrentState = EChargeState::Idle;
 
 	/** Actor currently charging */
 	UPROPERTY()
 	TWeakObjectPtr<AActor> ChargingActor;
 
-	/** Type of charge (Spell or Ability) */
 	EChargeInfusionType ChargingType = EChargeInfusionType::None;
 
-	/** Selected source for ability charging */
 	EInfusionSourceOption ChargingSource = EInfusionSourceOption::None;
 
-	/** Current charge level */
 	int32 CurrentLevel = 0;
 
-	/** Time spent charging */
 	float ChargeTime = 0.0f;
 
-	/** Timer handle for auto-update */
 	FTimerHandle UpdateTimerHandle;
 
-	// ========================================
-	// INTERNAL METHODS
-	// ========================================
-
-	/** Calculate level from charge time */
 	int32 CalculateLevelFromTime(float Time) const;
 
-	/** Calculate progress to next level (0.0 - 1.0) */
 	float CalculateProgressToNextLevel() const;
 
-	/** Reset all state */
 	void ResetState();
 
-	/** Timer callback for auto-update */
 	void OnUpdateTimer();
 };
