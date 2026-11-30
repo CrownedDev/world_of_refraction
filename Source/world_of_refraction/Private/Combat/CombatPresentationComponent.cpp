@@ -1,4 +1,3 @@
-// CombatPresentationComponent.cpp
 
 #include "Combat/CombatPresentationComponent.h"
 #include "Animation/AnimMontage.h"
@@ -27,12 +26,11 @@ bool CombatPresentation::PlaysReceivedMontage(bool bHasAuthority)
 UCombatPresentationComponent::UCombatPresentationComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
-	SetIsReplicatedByDefault(true); // a component's multicast needs the component replicated
+	SetIsReplicatedByDefault(true);
 }
 
 UCombatPresentationComponent *UCombatPresentationComponent::Find(const AActor *Actor)
 {
-	// Review fix: every hit and montage asks, so a combat character answers from its cached default subobject.
 	if (const ACombatCharacter *Character = Cast<ACombatCharacter>(Actor))
 	{
 		return Character->CombatPresentation;
@@ -79,10 +77,10 @@ void UCombatPresentationComponent::SendShown(const FCombatHitShown &Hit)
 	}
 	if (CombatPresentation::SendsFromHere(World->GetNetMode()))
 	{
-		Multicast_ShowHit(Hit); // runs here too (a multicast runs on the server and every client)
+		Multicast_ShowHit(Hit);
 		return;
 	}
-	Multicast_ShowHit_Implementation(Hit); // standalone: just this machine
+	Multicast_ShowHit_Implementation(Hit);
 }
 
 void UCombatPresentationComponent::SendProjectile(const ASkillProjectile &Projectile)
@@ -101,7 +99,7 @@ void UCombatPresentationComponent::Multicast_LaunchProjectile_Implementation(con
 	UWorld *World = GetWorld();
 	if (!World || !GetOwner() || GetOwner()->HasAuthority() || !Launch.ProjectileClass)
 	{
-		return; // the server flies the real one
+		return;
 	}
 	FActorSpawnParameters Params;
 	Params.Owner = GetOwner();
@@ -131,7 +129,7 @@ void UCombatPresentationComponent::Multicast_SpawnVFX_Implementation(const FCosm
 {
 	if (!GetOwner() || GetOwner()->HasAuthority())
 	{
-		return; // the server's runner already spawned it
+		return;
 	}
 	if (SpawnLocally(VFX))
 	{
@@ -174,7 +172,7 @@ void UCombatPresentationComponent::Multicast_PlayMontage_Implementation(UAnimMon
 {
 	if (!CombatPresentation::PlaysReceivedMontage(GetOwner() && GetOwner()->HasAuthority()))
 	{
-		return; // the server already played it
+		return;
 	}
 	LastMontage = GetNameSafe(Montage);
 	++MontagesReceived;
@@ -193,7 +191,7 @@ void UCombatPresentationComponent::Multicast_ShowHit_Implementation(const FComba
 		bLastHitCritical = Hit.bCritical;
 		LastHitElementMultiplier = Hit.ElementMultiplier;
 		++HitsShown;
-		OnHitShown.Broadcast(GetOwner(), Hit.Amount, Hit.bCritical); // hits only, as before B-391b
+		OnHitShown.Broadcast(GetOwner(), Hit.Amount, Hit.bCritical);
 	}
 	OnHitDetailShown.Broadcast(GetOwner(), Hit);
 }
