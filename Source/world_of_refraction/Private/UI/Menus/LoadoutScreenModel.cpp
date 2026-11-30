@@ -135,7 +135,7 @@ namespace LoadoutScreenBuild
 		const int32 GearCost = bAdapter ? Limits.AdapterCost : Limits.WeaponCost;
 		if (GearCost > 0)
 		{
-			Parts.Add(FText::Format(LOCTEXT("CostPart", "{0} {1}"), bAdapter ? WoRGameNames::GetAdapterWord() : LOCTEXT("CostWeapon", "Weapon"),
+			Parts.Add(FText::Format(LOCTEXT("CostPart", "{0} {1}"), bAdapter ? WoRGameNames::GetAdapterWord() : WoRGameNames::GetWeaponWord(),
 									FText::AsNumber(GearCost)));
 		}
 		for (const FRuntimeAttachedItem *Socket : {&Slot.Gear.AttachedItem, &Slot.Gear.StoneSocket})

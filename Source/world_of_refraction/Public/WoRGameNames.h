@@ -89,6 +89,8 @@ namespace WoRGameNames
 
     /** D-107: the spell-channelling gear is an "Adapter" to the player (the code keeps its Ring names until B-299). */
     WORLD_OF_REFRACTION_API FText GetAdapterWord();
+    /** "Weapon" (B-665: the loadout cost line's gear part) */
+    WORLD_OF_REFRACTION_API FText GetWeaponWord();
     /** "Adapters" */
     WORLD_OF_REFRACTION_API FText GetAdapterWordPlural();
     /** "Active adapter" (the Resonator's one in use) */
