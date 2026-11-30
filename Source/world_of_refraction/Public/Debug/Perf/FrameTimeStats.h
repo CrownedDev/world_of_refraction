@@ -12,6 +12,7 @@
 
 namespace WoRFrameTime
 {
+	constexpr double MS_PER_SECOND = 1000.0;
 	/** A frame longer than this missed 60 fps (D-068). */
 	constexpr double TARGET_FRAME_MS = 16.7;
 	/** A frame longer than this is a stutter: three missed frames at 60 fps. */
@@ -35,7 +36,7 @@ namespace WoRFrameTime
 /** One frame: when it began (ms after the run's start), how long it took, and whether the tool's own screenshot or
  *  picture probe ran in it, so the cost of measuring is not reported as a stutter. */
 USTRUCT(BlueprintType)
-struct FWoRFrameSample
+struct WORLD_OF_REFRACTION_API FWoRFrameSample
 {
 	GENERATED_BODY()
 
@@ -52,7 +53,7 @@ struct FWoRFrameSample
 
 /** The frame times of a run, in numbers. */
 USTRUCT(BlueprintType)
-struct FWoRFrameTimeSummary
+struct WORLD_OF_REFRACTION_API FWoRFrameTimeSummary
 {
 	GENERATED_BODY()
 
@@ -88,7 +89,7 @@ struct FWoRFrameTimeSummary
 
 /** The time from one input to the first picture that changed. */
 USTRUCT(BlueprintType)
-struct FWoRInputAnswer
+struct WORLD_OF_REFRACTION_API FWoRInputAnswer
 {
 	GENERATED_BODY()
 
