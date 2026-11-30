@@ -52,6 +52,8 @@ struct FBattleIntelPage
 	FText Subline;
 	/** A party page's full actions line (pips, number, Max, progress): D-259 (d) kept it in inspect, which Intel replaced. */
 	FText ActionsLine;
+	/** B-645 (D-282 final): where Max comes from, "Actions 2/4 (Reflex 14/20 to the next)"; drawn under ActionsLine. */
+	FText ActionsSourceLine;
 	float HPFraction = 0.0f;
 	FText HPLine; // empty for an enemy (Q-391: its HP number stays hidden)
 	bool bShowEP = false;

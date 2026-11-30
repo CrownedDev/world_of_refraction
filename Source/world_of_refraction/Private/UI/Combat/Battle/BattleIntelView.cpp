@@ -316,6 +316,8 @@ FBattleIntelPage BattleIntelView::BuildPage(const FBattleHUDCard &Card, const TA
 		Page.Subline = WoRPlayerBuild::GetDetailLine(Character->CharacterData, Character->PartyMemberId, Actor ? Actor->GetWorld() : nullptr);
 		Page.ActionsLine = ActionPipsText::MakeActionsLine(Character->CurrentActions, Character->GetMaxActions(),
 														   Character->GetActionPointProgress(), Character->SkillsUsedThisTurn);
+		Page.ActionsSourceLine = ActionPipsText::MakeMaxActionsSourceText(Character->GetMaxActionsBase(), Character->GetMaxActionsCapacity(),
+																		  Character->GetReflexPointsForActions());
 		Page.Pillars = BuildPillars(*Character);
 	}
 	Page.Stats = BuildStats(Actor);
