@@ -1,4 +1,3 @@
-// EquipmentBonusGenerator.cpp
 
 #include "Equipment/EquipmentBonusGenerator.h"
 #include "Combat/CombatConstants.h"
@@ -30,7 +29,7 @@ void UEquipmentBonusGenerator::RerollPillars(FEquipmentStatBonus &Bonus, EItemTi
 
 FEquipmentStatBonus UEquipmentBonusGenerator::Reroll(const FEquipmentStatBonus &Current, EItemTier Tier)
 {
-    (void)Current; // No carry-over state remains on the struct — bonus fields are fully regenerated.
+    (void)Current;
     FEquipmentStatBonus Result;
     FPillarWeights EqualWeights;
     Result.RerollSubstats(Tier, EqualWeights);
