@@ -1,7 +1,4 @@
-// WoRSaveTypes.h
-// B-090: the explicit save structs (D-059: copied whole, no SaveGame tags). Asset references are
-// saved as an FPrimaryAssetId plus the asset's path, never a pointer: the id survives an asset
-// move, the path resolves a type the Asset Manager doesn't scan.
+// D-059
 
 #pragma once
 
@@ -16,9 +13,9 @@
 #include "Equipment/FEquipmentStatBonus.h"
 #include "Equipment/FResistanceBonus.h"
 #include "Equipment/Apparel/ApparelBonusLine.h"
-#include "Combat/Actions/ActionStatModifiers.h" // ESubStat::None (B-353)
+#include "Combat/Actions/ActionStatModifiers.h"
 #include "Equipment/FRuntimeAttachedItem.h"
-#include "Infusion/InfusionLook.h" // EInfusionLookKind (B-638)
+#include "Infusion/InfusionLook.h"
 #include "WoRSaveTypes.generated.h"
 
 /** A data asset by id and path. Resolve loads it (synchronously) or returns null. */
@@ -41,8 +38,7 @@ struct WORLD_OF_REFRACTION_API FSavedAssetRef
 	T *ResolveAs() const { return Cast<T>(Resolve()); }
 };
 
-/** B-208: one weapon's or ring's carried attachment. The holder and an evolution's item are
- *  saved as refs; the saved Attached has its evolution pointer cleared. */
+/** One weapon's or ring's carried attachment. The holder and an evolution's item are saved as refs; the saved Attached has its evolution pointer cleared. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCarriedAttachment
 {
@@ -51,14 +47,14 @@ struct WORLD_OF_REFRACTION_API FSavedCarriedAttachment
 	UPROPERTY()
 	FSavedAssetRef Holder;
 
-	/** B-310: the owned item the attachment sits on; invalid in saves made before it (then matched by Holder). */
+	/** The owned item the attachment sits on; invalid in saves made before it (then matched by Holder). */
 	UPROPERTY()
 	FGuid GearID;
 
 	UPROPERTY()
 	FRuntimeAttachedItem Attached;
 
-	/** B-351b (save v22): the item's stone socket as the fight left it. */
+	/** The item's stone socket as the fight left it. */
 	UPROPERTY()
 	FRuntimeAttachedItem StoneSocket;
 
@@ -66,7 +62,7 @@ struct WORLD_OF_REFRACTION_API FSavedCarriedAttachment
 	FSavedAssetRef EvolutionItem;
 };
 
-/** B-208: FCarriedGearState without pointers (D-059). */
+/** FCarriedGearState without pointers (D-059). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCarriedGear
 {
@@ -89,7 +85,6 @@ struct WORLD_OF_REFRACTION_API FSavedCarriedGear
 	FSavedAssetRef PrimaryEvolutionItem;
 
 	static FSavedCarriedGear Make(const FCarriedGearState &Carried);
-	/** The state back; an attachment whose holder can't be found is dropped (logged). */
 	FCarriedGearState Restore() const;
 };
 
@@ -118,7 +113,7 @@ struct WORLD_OF_REFRACTION_API FSavedPartyMember
 	UPROPERTY()
 	EAIDifficulty AISeatDifficulty = EAIDifficulty::Medium;
 
-	/** B-348b (save v21): the head-start pillar allocation (FPartyMember::HeadStart*). */
+	/** The head-start pillar allocation (FPartyMember::HeadStart*). */
 	UPROPERTY()
 	int32 HeadStartMind = 0;
 
@@ -128,7 +123,7 @@ struct WORLD_OF_REFRACTION_API FSavedPartyMember
 	UPROPERTY()
 	int32 HeadStartSpirit = 0;
 
-	/** B-555 (D-237, save v44 with B-554): the levels kept from the last run (FPartyMember::Kept*). */
+	/** The levels kept from the last run (FPartyMember::Kept*). (D-237) */
 	UPROPERTY()
 	int32 KeptMind = 0;
 
@@ -141,15 +136,14 @@ struct WORLD_OF_REFRACTION_API FSavedPartyMember
 	UPROPERTY()
 	bool bHasKeptLevels = false;
 
-	/** B-348c (save v21, shared with B-348b: both landed in dev together, before any v21 save existed): the member is in Broken Darkness (persistent until reverted, Q-348b), and the
-	 *  run's strain (written only with a saved run, like the carried vitals). */
+	/** The member is in Broken Darkness (persistent until reverted, Q-348b), and the run's strain (written only with a saved run, like the carried vitals). */
 	UPROPERTY()
 	bool bBrokenDarkness = false;
 
 	UPROPERTY()
 	float RunStrain = 0.0f;
 
-	/** B-076: a character found in the trial; written only with a saved run. */
+	/** A character found in the trial; written only with a saved run. */
 	UPROPERTY()
 	bool bRunOnly = false;
 
@@ -159,40 +153,36 @@ struct WORLD_OF_REFRACTION_API FSavedPartyMember
 	UPROPERTY()
 	FGuid RunRing;
 
-	/** B-360b (save v14): the member apart from other copies of its character, and whether the pool keys it by that id. */
+	/** The member apart from other copies of its character, and whether the pool keys it by that id. */
 	UPROPERTY()
 	FGuid MemberId;
 
 	UPROPERTY()
 	bool bKeyedByMember = false;
 
-	/** B-392 (D-170, save v32): the member's chosen guard and the weapon it put away (FPartyMember::GuardStyle /
-	 *  GuardWeaponId). */
+	/** The member's chosen guard and the weapon it put away (FPartyMember::GuardStyle / GuardWeaponId). (D-170) */
 	UPROPERTY()
 	EGuardStyle GuardStyle = EGuardStyle::Weapon;
 
 	UPROPERTY()
 	FGuid GuardWeaponId;
 
-	/** B-393 (D-170, save v33): which element colours the member's landed-parry effect
-	 *  (FPartyMember::ParryElementPriority). */
+	/** Which element colours the member's landed-parry effect (FPartyMember::ParryElementPriority). (D-170) */
 	UPROPERTY()
 	EParryElementPriority ParryElementPriority = EParryElementPriority::Weapon;
 
-	/** B-554 (D-228, save v44): the player's new-game picks (FPartyMember::Picks). Set: the load builds the character
-	 *  from them (CharacterData then holds the built copy's transient path, which is not read). */
+	/** The player's new-game picks (FPartyMember::Picks). Set: the load builds the character from them (CharacterData then holds the built copy's transient path, which is not read). (D-228) */
 	UPROPERTY()
 	FPlayerPicks Picks;
 
-	/** B-558 (D-238, no version change: absent reads as its own body): a recruit's worn spirit (FPartyMember). */
+	/** A recruit's worn spirit (FPartyMember). (D-238) */
 	UPROPERTY()
 	FName SpiritForm;
 
 	UPROPERTY()
 	EPlayerBaseForm SpiritBody = EPlayerBaseForm::Manny;
 
-	// D-221 (B-507, save v40): the field skill, the field attack pick and the weapon in hand moved to the member's
-	// worn-gear record (FSavedPool::WornGear).
+	// D-221
 
 	UPROPERTY()
 	int32 CurrentHP = PartyConstants::NO_CARRIED_VITALS;
@@ -224,13 +214,12 @@ struct WORLD_OF_REFRACTION_API FSavedCrystalStack
 	UPROPERTY()
 	int32 Count = 0;
 
-	/** B-353 (D-142): a StatStone's sub-stat (ESubStat); ESubStat::None otherwise (and for a stack saved before the
-	 *  field existed, so a gem never reads back with a sub-stat). */
+	/** A StatStone's sub-stat (ESubStat); ESubStat::None otherwise (and for a stack saved before the field existed, so a gem never reads back with a sub-stat). (D-142) */
 	UPROPERTY()
 	uint8 StoneStat = static_cast<uint8>(ESubStat::None);
 };
 
-/** B-311: a Broken Darkness element's spell pool in a custom loadout. */
+/** A Broken Darkness element's spell pool in a custom loadout. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCustomBDPool
 {
@@ -244,7 +233,7 @@ struct WORLD_OF_REFRACTION_API FSavedCustomBDPool
 	TArray<FSavedAssetRef> Spells;
 };
 
-/** D-221 (B-507, save v40): one entry of a worn-gear record (FLoadoutSlot): the owned piece and its set's off hand. */
+/** One entry of a worn-gear record (FLoadoutSlot): the owned piece and its set's off hand. (D-221) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedWornEntry
 {
@@ -256,17 +245,16 @@ struct WORLD_OF_REFRACTION_API FSavedWornEntry
 	UPROPERTY()
 	FGuid OffHandID;
 
-	/** D-224 (B-517, save v42): the entry's skill picks, one ref per slot (an unset ref is an empty slot). */
+	/** The entry's skill picks, one ref per slot (an unset ref is an empty slot). (D-224) */
 	UPROPERTY()
 	TArray<FSavedAssetRef> Abilities;
 
-	/** D-224 (B-517, save v42): the entry's spell picks, one ref per slot. */
+	/** The entry's spell picks, one ref per slot. (D-224) */
 	UPROPERTY()
 	TArray<FSavedAssetRef> Spells;
 };
 
-/** D-221 (B-507, save v40): one character's worn-gear record (FWornGear), by owned GUID; the wheel pick moved here
- *  from FSavedPartyMember. */
+/** One character's worn-gear record (FWornGear), by owned GUID; the wheel pick moved here from FSavedPartyMember. (D-221) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedWornGear
 {
@@ -310,7 +298,7 @@ struct WORLD_OF_REFRACTION_API FSavedWornGear
 	bool bFieldAttackPicked = false;
 };
 
-/** B-314b (Q-314, save v15): one piece's run mark (UPoolSubsystem's FPoolRunMark) and its home state, pointers as refs. */
+/** One piece's run mark (UPoolSubsystem's FPoolRunMark) and its home state, pointers as refs. (Q-314) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedRunMark
 {
@@ -362,7 +350,7 @@ struct WORLD_OF_REFRACTION_API FSavedRunLevels
 	UPROPERTY()
 	int32 Purchases = 0;
 
-	/** B-364 (D-157): over-cap points per pillar. */
+	/** Over-cap points per pillar. (D-157) */
 	UPROPERTY()
 	int32 OverMind = 0;
 
@@ -377,7 +365,7 @@ struct WORLD_OF_REFRACTION_API FSavedRunLevels
 	int32 Unspent = 0;
 };
 
-/** B-208 (Q-090, Q-208): the trial run as the last fight's exit left it; reloading resumes it. */
+/** The trial run as the last fight's exit left it; reloading resumes it. (Q-090, Q-208) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedRun
 {
@@ -408,19 +396,18 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	UPROPERTY()
 	TArray<FSavedAssetRef> RunMemories;
 
-	/** Q-208: the run's Gold rides with the run (never banked into the wallet). */
+	/** The run's Gold rides with the run (never banked into the wallet). (Q-208) */
 	UPROPERTY()
 	int32 RunGold = 0;
 
-	/** B-632: the Pause menu's Items found and run time. An older save has no such fields and reads 0, a fresh count:
-	 *  no save version bump (as B-170e). */
+	/** The Pause menu's Items found and run time. An older save has no such fields and reads 0, a fresh count: no save version bump (as B-170e). */
 	UPROPERTY()
 	int32 ItemsFound = 0;
 
 	UPROPERTY()
 	double RunSeconds = 0.0;
 
-	/** B-362 (D-155, save v18): the run's party wipes and losses to the main boss, and the last rest spot used. */
+	/** The run's party wipes and losses to the main boss, and the last rest spot used. (D-155) */
 	UPROPERTY()
 	int32 Wipes = 0;
 
@@ -430,7 +417,7 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	UPROPERTY()
 	FName LastRestSpot;
 
-	/** B-362b (D-160, save v19): the run's Prisms dropped at a fight, and that fight's map teams. */
+	/** The run's Prisms dropped at a fight, and that fight's map teams. (D-160) */
 	UPROPERTY()
 	int32 DroppedPrisms = 0;
 
@@ -438,14 +425,14 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	UPROPERTY()
 	TArray<FName> DropEncounters;
 
-	/** B-362c (D-160 changed, save v20): where the drop's pickup lies on the trial map; false = the trial's start. */
+	/** Where the drop's pickup lies on the trial map; false = the trial's start. (D-160) */
 	UPROPERTY()
 	bool bDropHasSpot = false;
 
 	UPROPERTY()
 	FVector DropSpot = FVector::ZeroVector;
 
-	/** B-073 (save v23; 21 / 22 are B-348b / B-351b: renumber if dev moved): the run's reward tally, paid at its end. */
+	/** The run's reward tally, paid at its end. */
 	UPROPERTY()
 	int32 TallyHubGold = 0;
 
@@ -455,34 +442,31 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	UPROPERTY()
 	int32 TallySkillEssence = 0;
 
-	/** B-073 (save v23, desktop review): the run's boss was beaten, so a resumed run's end still gets the boss bonus. */
+	/** The run's boss was beaten, so a resumed run's end still gets the boss bonus. */
 	UPROPERTY()
 	bool bTallyBossBeaten = false;
 
-	/** B-187c (save v24, on B-073's v23: renumber if dev moved): the beaten mini-bosses (each a rest spot) and the
-	 *  revivals per mini-boss encounter (Q-187b). */
+	/** The beaten mini-bosses (each a rest spot) and the revivals per mini-boss encounter (Q-187b). */
 	UPROPERTY()
 	TArray<FName> BeatenMiniBosses;
 
 	UPROPERTY()
 	TMap<FName, int32> EncounterRevivals;
 
-	/** B-314b (save v15): the run layer was open; its marks follow, so a resumed run keeps its found gear run-only and
-	 *  puts home gear back as it left home. */
+	/** The run layer was open; its marks follow, so a resumed run keeps its found gear run-only and puts home gear back as it left home. */
 	UPROPERTY()
 	bool bHasRunLayer = false;
 
 	UPROPERTY()
 	TArray<FSavedRunMark> RunMarks;
 
-	/** B-439b (no version bump: a save without it keeps what the resumed run holds as its start): the items held when
-	 *  the run began (UPoolSubsystem::GetRunStartItems), so a resumed run that is quit still loses its finds. */
+	/** The items held when the run began (UPoolSubsystem::GetRunStartItems), so a resumed run that is quit still loses its finds. */
 	UPROPERTY()
 	bool bHasRunStartItems = false;
 
 	UPROPERTY()
 	TArray<FSavedCrystalStack> RunStartItems;
-	/** B-508 (D-219, save v41): the run party's worn-gear records as the run began; a quit puts them back. */
+	/** The run party's worn-gear records as the run began; a quit puts them back. (D-219) */
 	UPROPERTY()
 	TArray<FSavedWornGear> RunStartWornGear;
 
@@ -539,9 +523,7 @@ struct WORLD_OF_REFRACTION_API FSavedWallet
 	TArray<FSavedBalance> Balances;
 };
 
-/** B-124 (D-059): the rest of an owned weapon or ring: its attached crystal or evolution, the
- *  spells on it and its rolls. Pointers are saved as refs; the saved Attached has its evolution
- *  pointer cleared. */
+/** The rest of an owned weapon or ring: its attached crystal or evolution, the spells on it and its rolls. Pointers are saved as refs; the saved Attached has its evolution pointer cleared. (D-059) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedGearDetail
 {
@@ -550,11 +532,11 @@ struct WORLD_OF_REFRACTION_API FSavedGearDetail
 	UPROPERTY()
 	FRuntimeAttachedItem Attached;
 
-	/** B-351 (D-141): the stone socket (an augment stone carries only its FCrystalId, no asset pointer). */
+	/** The stone socket (an augment stone carries only its FCrystalId, no asset pointer). (D-141) */
 	UPROPERTY()
 	FRuntimeAttachedItem StoneSocket;
 
-	/** D-231 (B-532, save v43): granted already built, and whether its own crystal may come out. */
+	/** Granted already built, and whether its own crystal may come out. (D-231) */
 	UPROPERTY()
 	bool bPrebuilt = false;
 
@@ -573,8 +555,7 @@ struct WORLD_OF_REFRACTION_API FSavedGearDetail
 	UPROPERTY()
 	FSavedAssetRef EvolutionItem;
 
-	/** B-098 (Q-098, save v37): this and the two spell fields below are written for an adapter only; a weapon gives
-	 *  no spells (D-027), so its spells are not saved. */
+	/** This and the two spell fields below are written for an adapter only; a weapon gives no spells (D-027), so its spells are not saved. (Q-098) */
 	UPROPERTY()
 	TArray<FSavedAssetRef> AssignedSpells;
 
@@ -605,7 +586,7 @@ struct WORLD_OF_REFRACTION_API FSavedGearDetail
 	UPROPERTY()
 	int32 ResistanceMaxPool = 0;
 
-	/** B-475 (D-208): an apparel piece's rolled bonus line. Added with no version bump: an older save loads none. */
+	/** An apparel piece's rolled bonus line. Added with no version bump: an older save loads none. (D-208) */
 	UPROPERTY()
 	FApparelBonusLine ApparelBonusLine;
 };
@@ -632,12 +613,12 @@ struct WORLD_OF_REFRACTION_API FSavedOwnedItem
 	UPROPERTY()
 	int32 Durability = 0;
 
-	/** B-124: weapons and rings only. */
+	/** Weapons and rings only. */
 	UPROPERTY()
 	FSavedGearDetail Gear;
 };
 
-/** B-091: a piece of shared gear and the character wearing it (UPoolSubsystem::GetCharacterKey). */
+/** A piece of shared gear and the character wearing it (UPoolSubsystem::GetCharacterKey). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedWearer
 {
@@ -650,7 +631,7 @@ struct WORLD_OF_REFRACTION_API FSavedWearer
 	FName Character;
 };
 
-/** B-655 (D-059): a set kept in the inventory (UPoolSubsystem::LinkGearSet): its main hand and off hand. */
+/** A set kept in the inventory (UPoolSubsystem::LinkGearSet): its main hand and off hand. (D-059) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedGearSet
 {
@@ -663,8 +644,7 @@ struct WORLD_OF_REFRACTION_API FSavedGearSet
 	FGuid OffHand;
 };
 
-/** B-311 (D-111): one custom loadout; each piece by its owned GUID and asset, the rest by asset. An adapter's spells
- *  ride on the adapter itself (FSavedGearDetail). */
+/** One custom loadout; each piece by its owned GUID and asset, the rest by asset. An adapter's spells ride on the adapter itself (FSavedGearDetail). (D-111) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCustomLoadout
 {
@@ -709,8 +689,7 @@ struct WORLD_OF_REFRACTION_API FSavedCustomLoadout
 	UPROPERTY()
 	TArray<FSavedAssetRef> SecondaryAbilities;
 
-	/** B-477 (D-209, save v39): each weapon set's off hand (dual wield), by asset and owned GUID; empty for a weapon
-	 *  alone. */
+	/** Each weapon set's off hand (dual wield), by asset and owned GUID; empty for a weapon alone. (D-209) */
 	UPROPERTY()
 	FSavedAssetRef PrimaryOffHand;
 
@@ -723,7 +702,7 @@ struct WORLD_OF_REFRACTION_API FSavedCustomLoadout
 	UPROPERTY()
 	FGuid SecondaryOffHandInstance;
 
-	/** D-224 (B-517, save v42): each entry's skill and spell picks by piece (FSavedLoadout::EntryPicks). */
+	/** Each entry's skill and spell picks by piece (FSavedLoadout::EntryPicks). (D-224) */
 	UPROPERTY()
 	TArray<FSavedWornEntry> EntryPicks;
 
@@ -740,7 +719,7 @@ struct WORLD_OF_REFRACTION_API FSavedCustomLoadout
 	UPROPERTY()
 	TArray<FSavedCustomBDPool> BDSpellPools;
 
-	/** B-380c (D-164, save v29): apparel worn with this loadout, and each piece's owned instance. */
+	/** Apparel worn with this loadout, and each piece's owned instance. (D-164) */
 	UPROPERTY()
 	TArray<FSavedAssetRef> Apparel;
 
@@ -748,7 +727,7 @@ struct WORLD_OF_REFRACTION_API FSavedCustomLoadout
 	TArray<FGuid> ApparelInstances;
 };
 
-/** B-311: one character's custom loadouts (UPoolSubsystem::GetCharacterKey). */
+/** One character's custom loadouts (UPoolSubsystem::GetCharacterKey). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCharacterLoadouts
 {
@@ -761,7 +740,7 @@ struct WORLD_OF_REFRACTION_API FSavedCharacterLoadouts
 	TArray<FSavedCustomLoadout> Loadouts;
 };
 
-/** B-316b (Q-316b, save v16): one character's learned skills (present once banked, even when empty). */
+/** One character's learned skills (present once banked, even when empty). (Q-316b) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCharacterSkills
 {
@@ -777,7 +756,7 @@ struct WORLD_OF_REFRACTION_API FSavedCharacterSkills
 	TArray<FSavedOwnedItem> Abilities;
 };
 
-/** B-322 (D-117, save v9): one character's pouch. */
+/** One character's pouch. (D-117) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedPouch
 {
@@ -793,12 +772,12 @@ struct WORLD_OF_REFRACTION_API FSavedPouch
 	UPROPERTY()
 	int32 SlotCount = 0;
 
-	/** B-575 (D-250, save v45): the fight-item pick, in pick order, as indexes into Stacks. */
+	/** The fight-item pick, in pick order, as indexes into Stacks. (D-250) */
 	UPROPERTY()
 	TArray<int32> FightItemStacks;
 };
 
-/** B-511 (D-221): a character's minted class default kit, place for place (UPoolSubsystem::MintClassDefaultKit). */
+/** A character's minted class default kit, place for place (UPoolSubsystem::MintClassDefaultKit). (D-221) */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedClassDefaultKit
 {
@@ -817,7 +796,7 @@ struct WORLD_OF_REFRACTION_API FSavedClassDefaultKit
 	TArray<FGuid> Apparel;
 };
 
-/** B-626c: one character's picked infusion look for one look key (an element, or Ice). */
+/** One character's picked infusion look for one look key (an element, or Ice). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedInfusionLookPick
 {
@@ -832,7 +811,7 @@ struct WORLD_OF_REFRACTION_API FSavedInfusionLookPick
 	UPROPERTY()
 	FSoftObjectPath Look;
 
-	/** D-279 (B-638): the place it is worn in. None: a B-626c save's pick, worn in all three places on load. */
+	/** The place it is worn in. None: a B-626c save's pick, worn in all three places on load. (D-279) */
 	UPROPERTY()
 	EInfusionLookKind Place = EInfusionLookKind::None;
 };
@@ -843,20 +822,19 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 {
 	GENERATED_BODY()
 
-	/** B-091: who wears each piece of the shared armoury. */
+	/** Who wears each piece of the shared armoury. */
 	UPROPERTY()
 	TArray<FSavedWearer> Wearers;
 
-	/** B-321 (D-117, save v7): who owns each piece (GearID -> character). Empty in an older save: each piece goes
-	 *  to its wearer, else the party leader, at the next draw. */
+	/** Who owns each piece (GearID -> character). Empty in an older save: each piece goes to its wearer, else the party leader, at the next draw. (D-117) */
 	UPROPERTY()
 	TArray<FSavedWearer> Owners;
 
-	/** B-091: characters whose starting gear is already in the pool (it isn't banked twice). */
+	/** Characters whose starting gear is already in the pool (it isn't banked twice). */
 	UPROPERTY()
 	TArray<FName> BankedCharacters;
 
-	/** B-308 (D-110, save v5): owned weapons and adapters in one list; the kind follows from the asset. */
+	/** Owned weapons and adapters in one list; the kind follows from the asset. (D-110) */
 	UPROPERTY()
 	TArray<FSavedOwnedItem> Gear;
 
@@ -873,23 +851,23 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	UPROPERTY()
 	TArray<FSavedCrystalStack> Crystals;
 
-	/** B-322 (D-117, save v9): each character's pouch. */
+	/** Each character's pouch. (D-117) */
 	UPROPERTY()
 	TArray<FSavedPouch> Pouches;
 
-	/** B-203: characters whose starting items are already carried or stored. */
+	/** Characters whose starting items are already carried or stored. */
 	UPROPERTY()
 	TArray<FName> BankedItemCharacters;
 
-	/** B-509 (D-221, save v41, no bump: a v41 save without it has none): found gear kept as hub gear. */
+	/** Found gear kept as hub gear. (D-221) */
 	UPROPERTY()
 	TArray<FGuid> HubGear;
 
-	/** B-655 (no bump: a save without it has no sets): pairs kept as one piece in the inventory. */
+	/** Pairs kept as one piece in the inventory. */
 	UPROPERTY()
 	TArray<FSavedGearSet> GearSets;
 
-	/** B-656 (D-285; no bump: a save without it has no bonds): the evolutions bonded to their character. */
+	/** The evolutions bonded to their character. (D-285) */
 	UPROPERTY()
 	TArray<FGuid> BondedEvolutions;
 
@@ -897,32 +875,31 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	UPROPERTY()
 	TArray<FSavedClassDefaultKit> ClassDefaultKits;
 
-	/** B-311 (save v6): each character's custom loadouts. */
+	/** Each character's custom loadouts. */
 	UPROPERTY()
 	TArray<FSavedCharacterLoadouts> CustomLoadouts;
 
-	/** D-221 (B-507, save v40): what each character wears now. */
+	/** What each character wears now. (D-221) */
 	UPROPERTY()
 	TArray<FSavedWornGear> WornGear;
 
-	/** B-314b (D-097, save v15): gear definition key -> the highest tier a run-only copy of it reached. */
+	/** Gear definition key -> the highest tier a run-only copy of it reached. (D-097) */
 	UPROPERTY()
 	TMap<FName, EItemTier> UpgradeMemory;
 
-	/** B-316b (save v16): each character's learned skills. */
+	/** Each character's learned skills. */
 	UPROPERTY()
 	TArray<FSavedCharacterSkills> CharacterSkills;
 
-	/** B-523 (D-224, no version bump: a save without it puts nothing back, and its run never swapped the lists): each
-	 *  hub list kept aside while a run uses its run list (UPoolSubsystem::GetRunStartSkills). */
+	/** Each hub list kept aside while a run uses its run list (UPoolSubsystem::GetRunStartSkills). (D-224) */
 	UPROPERTY()
 	TArray<FSavedCharacterSkills> RunStartSkills;
 
-	/** B-626c (no version bump: a save without them owns no look and picks none): the owned infusion looks. */
+	/** The owned infusion looks. */
 	UPROPERTY()
 	TArray<FSoftObjectPath> OwnedInfusionLooks;
 
-	/** B-626c: each character's picked look per look key. */
+	/** Each character's picked look per look key. */
 	UPROPERTY()
 	TArray<FSavedInfusionLookPick> InfusionLookPicks;
 
@@ -937,7 +914,7 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	}
 };
 
-/** B-279: each character form's loadout-match meter, by form asset name (0..1; 1 = unlocked). */
+/** Each character form's loadout-match meter, by form asset name (0..1; 1 = unlocked). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedForms
 {
@@ -946,20 +923,20 @@ struct WORLD_OF_REFRACTION_API FSavedForms
 	UPROPERTY()
 	TMap<FName, float> Progress;
 
-	/** B-279b (save v8): the worn skin's form asset name (None: no skin). */
+	/** The worn skin's form asset name (None: no skin). */
 	UPROPERTY()
 	FName WornForm;
 
-	/** B-279b: EPlayerBaseForm as a byte (0 Manny, 1 Quinn). */
+	/** EPlayerBaseForm as a byte (0 Manny, 1 Quinn). */
 	UPROPERTY()
 	uint8 BaseForm = 0;
 
-	/** B-279c (save v10): the current outfit, one soft path per EOutfitSlot (empty in an older save: no outfit). */
+	/** The current outfit, one soft path per EOutfitSlot (empty in an older save: no outfit). */
 	UPROPERTY()
 	TArray<FSoftObjectPath> CurrentOutfit;
 };
 
-/** B-377: one hidden quest's progress (MemoryCatalogue §3.6): steps done are kept across runs. */
+/** One hidden quest's progress (MemoryCatalogue §3.6): steps done are kept across runs. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedQuestProgress
 {
@@ -974,12 +951,12 @@ struct WORLD_OF_REFRACTION_API FSavedQuestProgress
 	UPROPERTY()
 	bool bFinished = false;
 
-	/** Q-397 (save v35): when this player found it (higher = newer), for the journal's newest-first order. */
+	/** When this player found it (higher = newer), for the journal's newest-first order. (Q-397) */
 	UPROPERTY()
 	int32 FoundOrder = 0;
 };
 
-/** B-377: this player's hidden quests (save v25). */
+/** This player's hidden quests (save v25). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedHiddenQuests
 {
@@ -988,12 +965,12 @@ struct WORLD_OF_REFRACTION_API FSavedHiddenQuests
 	UPROPERTY()
 	TArray<FSavedQuestProgress> Quests;
 
-	/** B-463b: the quest this player tracks (none: NAME_None; an older save tracks none, no version bump). */
+	/** The quest this player tracks (none: NAME_None; an older save tracks none, no version bump). */
 	UPROPERTY()
 	FName TrackedQuest;
 };
 
-/** B-378: the curses this player holds (save v26); they last across runs until removed. */
+/** The curses this player holds (save v26); they last across runs until removed. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCurses
 {
@@ -1007,7 +984,7 @@ struct WORLD_OF_REFRACTION_API FSavedCurses
 	TArray<FName> Lifted;
 };
 
-/** B-379: one hidden counter's count for a character (None: all characters). */
+/** One hidden counter's count for a character (None: all characters). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCounter
 {
@@ -1023,7 +1000,7 @@ struct WORLD_OF_REFRACTION_API FSavedCounter
 	int32 Count = 0;
 };
 
-/** B-379: this player's hidden counters (save v27); they keep counting across runs. */
+/** This player's hidden counters (save v27); they keep counting across runs. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCounters
 {
@@ -1033,7 +1010,7 @@ struct WORLD_OF_REFRACTION_API FSavedCounters
 	TArray<FSavedCounter> Counts;
 };
 
-/** B-377b: a lore entry the journal kept. */
+/** A lore entry the journal kept. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedLore
 {
@@ -1057,8 +1034,7 @@ struct WORLD_OF_REFRACTION_API FSavedLore
 	uint8 Kind = 0;
 };
 
-/** B-377b: this player's memory journal (save v28; it was transient before): memories in order with where each came
- *  from (EMemorySource as a byte), lore, V lines heard, conversations played. */
+/** This player's memory journal (save v28; it was transient before): memories in order with where each came from (EMemorySource as a byte), lore, V lines heard, conversations played. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedJournal
 {
@@ -1079,18 +1055,16 @@ struct WORLD_OF_REFRACTION_API FSavedJournal
 	UPROPERTY()
 	TArray<FName> PlayedConversations;
 
-	/** B-463c (no version bump: an older save loads none): where each memory was found, parallel to Memories. */
+	/** Where each memory was found, parallel to Memories. */
 	UPROPERTY()
 	TArray<FText> MemoryPlaces;
 
-	/** B-463c: memory and lore ids not opened in the journal yet. */
+	/** Memory and lore ids not opened in the journal yet. */
 	UPROPERTY()
 	TArray<FName> NewEntries;
 };
 
-/** B-398: the player's own settings (the settings save, D-024's screen later). They stay this player's on a host
- *  hand-over (USaveSubsystem::AdoptCheckpoint). Enums are kept as their byte; readers fall back to the default on an
- *  unknown value. */
+/** The player's own settings (the settings save, D-024's screen later). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedSettings
 {
@@ -1100,66 +1074,55 @@ struct WORLD_OF_REFRACTION_API FSavedSettings
 	UPROPERTY()
 	uint8 TurnViewStyle = 1;
 
-	/** B-600g: the player picked TurnViewStyle since B-600g. An older save has no such field and reads false, so a stored
-	 *  0 (the old default) gives way to the new one until the player picks again; any other stored style is kept. No
-	 *  save version bump. */
+	/** The player picked TurnViewStyle since B-600g. */
 	UPROPERTY()
 	bool bTurnViewStylePicked = false;
 
-	/** B-170e (Crown, 2026-11-12): hide the End Turn button; false = shown, the default. An older save has no such field
-	 *  and reads false, which is the default: no save version bump. */
+	/** Hide the End Turn button; false = shown, the default. An older save has no such field and reads false, which is the default: no save version bump. */
 	UPROPERTY()
 	bool bHideEndTurnButton = false;
 
-	/** B-474 (D-207): "Switch to the weapon of the skill you use": the battle menu offers the other weapon's skills too,
-	 *  and using one makes that weapon active. On by default; an older save has no such field and keeps the default
-	 *  (no save version bump). */
+	/** "Switch to the weapon of the skill you use": the battle menu offers the other weapon's skills too, and using one makes that weapon active. (D-207) */
 	UPROPERTY()
 	bool bSwitchToSkillWeapon = true;
-	/** B-453a (D-190): EScreenShakeLevel; 0 = Full, the default. An older save has no such field and reads 0, the
-	 *  default: no save version bump (as B-170e). */
+	/** EScreenShakeLevel; 0 = Full, the default. An older save has no such field and reads 0, the default: no save version bump (as B-170e). (D-190) */
 	UPROPERTY()
 	uint8 ScreenShake = 0;
 
-	/** B-453b (D-190, D-078): camera movement in fights off (the motion-sickness switch: one still view, no cinematics
-	 *  when they follow the movement); false = moving, the default. An older save reads false: no bump. */
+	/** Camera movement in fights off (the motion-sickness switch: one still view, no cinematics when they follow the movement); false = moving, the default. (D-190, D-078) */
 	UPROPERTY()
 	bool bFightCameraStill = false;
 
-	/** B-587 (Crown, D-262): the fight's Intel key (V / R3) opens and closes; false = Cycle (party, then enemies, then
-	 *  close), the default. An older save reads false: no bump. */
+	/** The fight's Intel key (V / R3) opens and closes; false = Cycle (party, then enemies, then close), the default. An older save reads false: no bump. (D-262) */
 	UPROPERTY()
 	bool bIntelKeyOpenClose = false;
 
-	/** B-453c (D-190): a press confirms what can't be undone (quit, start over) instead of a hold; false = hold, the
-	 *  default. An older save reads false: no bump. */
+	/** A press confirms what can't be undone (quit, start over) instead of a hold; false = hold, the default. An older save reads false: no bump. (D-190) */
 	UPROPERTY()
 	bool bPressToConfirm = false;
 
-	/** B-453d (D-190): ETextSizeLevel; 0 = Normal, the default. An older save reads 0: no bump. */
+	/** ETextSizeLevel; 0 = Normal, the default. An older save reads 0: no bump. (D-190) */
 	UPROPERTY()
 	uint8 TextSize = 0;
 
-	/** B-453e (D-190): "AI finishes my turn when I idle"; false = off, the default. An older save reads false: no bump. */
+	/** "AI finishes my turn when I idle"; false = off, the default. An older save reads false: no bump. (D-190) */
 	UPROPERTY()
 	bool bAIFinishesIdleTurn = false;
 
-	/** B-453f (D-190): "Element letters on colours"; false = off, the default. An older save reads false: no bump. */
+	/** "Element letters on colours"; false = off, the default. An older save reads false: no bump. (D-190) */
 	UPROPERTY()
 	bool bElementLetters = false;
 
-	/** B-590 (D-264): the fight's turn order runs down the right side; false = a row at the top right, the default. An
-	 *  older save reads false: no bump. */
+	/** The fight's turn order runs down the right side; false = a row at the top right, the default. An older save reads false: no bump. (D-264) */
 	UPROPERTY()
 	bool bTurnOrderColumn = false;
 
-	/** B-590 (D-264): how many turns the turn order shows, the current one included (1 to 6); 0 = the default, 6. An
-	 *  older save reads 0: no bump. */
+	/** How many turns the turn order shows, the current one included (1 to 6); 0 = the default, 6. An older save reads 0: no bump. (D-264) */
 	UPROPERTY()
 	uint8 TurnsShown = 0;
 };
 
-/** B-214b: the best rank an aura (EFieldAura as a byte) has reached in an element (ESpellElement as a byte). */
+/** The best rank an aura (EFieldAura as a byte) has reached in an element (ESpellElement as a byte). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedFieldAuraRank
 {
@@ -1175,8 +1138,7 @@ struct WORLD_OF_REFRACTION_API FSavedFieldAuraRank
 	int32 Rank = 0;
 };
 
-/** B-214b: the account's field skill unlocks (UFieldSkillUnlockSubsystem). Added with no version bump: an older 38
- *  loads none, which is right (nothing was unlocked before). */
+/** The account's field skill unlocks (UFieldSkillUnlockSubsystem). Added with no version bump: an older 38 loads none, which is right (nothing was unlocked before). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedFieldUnlocks
 {
@@ -1225,12 +1187,11 @@ struct WORLD_OF_REFRACTION_API FWoRSaveData
 	UPROPERTY()
 	FSavedFieldUnlocks FieldUnlocks; // B-214b
 
-	/** B-467: time played, in seconds, for the title's Continue line. Added with no version bump: an older 38 loads 0. */
+	/** Time played, in seconds, for the title's Continue line. Added with no version bump: an older 38 loads 0. */
 	UPROPERTY()
 	double PlaySeconds = 0.0;
 
-	/** B-639: the fingerprint of the test set last applied to this save (WoRTestSet::GetFingerprint). Added with no
-	 *  version bump: an older 45 loads empty, so the set applies once. */
+	/** The fingerprint of the test set last applied to this save (WoRTestSet::GetFingerprint). Added with no version bump: an older 45 loads empty, so the set applies once. */
 	UPROPERTY()
 	FString AppliedTestSet;
 };

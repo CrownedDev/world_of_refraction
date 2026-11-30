@@ -44,7 +44,6 @@ namespace WoRFrontEnd
 
     WORLD_OF_REFRACTION_API bool TravelToFrontEnd(UWorld *World);
 
-    /** B-662 (D-203, Crown's extension): from the menu level, puts the loading screen up and opens the hub (Continue; Begin
-     *  goes through UTrialRunSubsystem::ExitTrial, which already shows it). False, doing nothing, outside the menu level or with no hub level. */
+    // D-203
     WORLD_OF_REFRACTION_API bool TravelToHub(UWorld *World);
 }
