@@ -1,4 +1,3 @@
-// TrialDrops.cpp
 
 #include "Trial/TrialDrops.h"
 
@@ -75,7 +74,7 @@ FTrialDrop TrialDrops::Pick(TConstArrayView<UObject *> Pool, TConstArrayView<FTr
 	}
 	if (bHasTiers)
 	{
-		Candidates.Add(nullptr); // the crystal entry
+		Candidates.Add(nullptr);
 	}
 	float Total = 0.0f;
 	for (const UObject *Item : Candidates)
@@ -112,7 +111,6 @@ FTrialDrop TrialDrops::Pick(TConstArrayView<UObject *> Pool, TConstArrayView<FTr
 	}
 	else
 	{
-		// The tier an enemy wore it at; anything else from the zone (TrialPoolDesign §6).
 		Drop.Tier = Use && IsDropGearPiece(Chosen) ? Use->Tier : bHasTiers ? PickDropTier(Range, Roll) : EItemTier::F_Tier;
 	}
 	return Drop;
@@ -133,7 +131,7 @@ bool TrialDrops::Grant(AActor *Owner, const FTrialDrop &Drop)
 	{
 		return Inventory->AddDroppedGear(Cast<UEquipmentDataBase>(Drop.Item), Drop.Tier);
 	}
-	return TrialLoot::GrantTo(Owner, Drop.Item); // a skill, an evolution, a prebuilt find (D-231: as set up)
+	return TrialLoot::GrantTo(Owner, Drop.Item);  // D-231
 }
 
 FTrialDropView TrialDrops::MakeView(const FTrialDrop &Drop)

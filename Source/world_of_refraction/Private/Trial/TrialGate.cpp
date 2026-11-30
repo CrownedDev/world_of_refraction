@@ -1,4 +1,3 @@
-// TrialGate.cpp
 
 #include "Trial/TrialGate.h"
 #include "Combat/Tier/CombatTier.h"
@@ -19,17 +18,17 @@
 
 namespace TrialGateInternal
 {
-	// B-344 (D-136): the trial difficulty's enemy AI tier.
+	// D-136
 	constexpr EAIDifficulty ENEMY_AI_EASY = EAIDifficulty::Easy;
 	constexpr EAIDifficulty ENEMY_AI_MEDIUM = EAIDifficulty::Medium;
 	constexpr EAIDifficulty ENEMY_AI_HARD = EAIDifficulty::Hard;
 
-	// Enemy damage by difficulty (Q-183; B-293c: even steps, was 0.8 / 1 / 1.25). TODO: tune.
+	// Q-183
+	// TODO: tune.
 	constexpr float EASY_ENEMY_STRENGTH = 0.8f;
 	constexpr float MEDIUM_ENEMY_STRENGTH = 1.0f;
 	constexpr float HARD_ENEMY_STRENGTH = 1.2f;
-	/** B-293c (Q-293c): the difficulty leaves enemy HP alone (Expedition 33 scales enemy damage and the defence
-	 *  windows, not HP bars). */
+	// Q-293c
 	constexpr float ENEMY_HEALTH_BY_DIFFICULTY = 1.0f;
 	constexpr float EASY_PAYOUT = 0.75f;
 	constexpr float MEDIUM_PAYOUT = 1.0f;
@@ -129,7 +128,7 @@ bool TrialGate::ApplyEnemyStrength(AActor *Enemy, float HealthMultiplier, float 
 		return true;
 	}
 
-	// The level is part of the enemy, not a buff: no cleanse strips it (same rule as gear, D-015).
+	// D-015
 	if (bHealth)
 	{
 		FActiveSkillEffect HPEffect = FActiveSkillEffect::CreatePersistent(TEXT("Enemy strength (HP)"),
@@ -149,11 +148,10 @@ bool TrialGate::ApplyEnemyStrength(AActor *Enemy, float HealthMultiplier, float 
 		Effects->ApplyEffect(Enemy, DamageEffect);
 	}
 	CharComp->RecomputeMaxPools();
-	CharComp->ServerSetHP(CharComp->MaxHP); // B-131: server-only, and the HP change is broadcast
+	CharComp->ServerSetHP(CharComp->MaxHP);
 	return true;
 }
 
-// ENEMY_RANK_HEALTH is positional on the enum: Normal, Mini-boss, Boss, then Elite (appended).
 static_assert(static_cast<int32>(EEncounterRank::Normal) == 0 && static_cast<int32>(EEncounterRank::MiniBoss) == 1 &&
 				  static_cast<int32>(EEncounterRank::Boss) == 2 && static_cast<int32>(EEncounterRank::Elite) == 3 &&
 				  CombatBaseline::ENEMY_RANK_COUNT == 4,
@@ -167,7 +165,7 @@ float TrialGate::GetRankHealthMultiplier(EEncounterRank Rank)
 
 float TrialGate::GetEnemyTierHealthMultiplier(const AActor *Enemy)
 {
-	// B-325 (D-118): the enemy's Combat Tier (its gear and skills; EnemyTier only as the fallback).
+	// D-118
 	return TierPowerScaling::GetTierPowerMultiplier(WoRCombatTier::GetCombatTier(Enemy));
 }
 
@@ -193,14 +191,12 @@ bool TrialGate::ApplyEnemyRankHealth(AActor *Enemy, float StrengthMultiplier, EE
 	{
 		return true;
 	}
-	// Strength (the difficulty's HP share, x1 since B-293c; D-120: no zone HP) is already a +(S - 1) MaxHPBuff from
-	// ApplyEnemyStrength. MaxHPBuff percents add, so S x (rank x tier - 1) on top makes S x rank x tier (B-327,
-	// WoR.Trial.ZoneHealthOnce).
+	// D-120
 	const float Percent = StrengthMultiplier * (HealthMultiplier - 1.0f) * CombatConstants::STAT_PERCENT_DIVISOR;
 	FActiveSkillEffect HPEffect = FActiveSkillEffect::CreatePersistent(TEXT("Enemy rank (HP)"), TrialGateInternal::ENEMY_RANK_HP_EFFECT_ID,
 																	   Percent >= 0.0f ? ESkillEffectType::MaxHPBuff : ESkillEffectType::MaxHPDebuff,
 																	   FMath::Abs(Percent));
-	HPEffect.bFromGear = true; // part of the enemy, not a cleansable buff (D-015)
+	HPEffect.bFromGear = true;  // D-015
 	Effects->ApplyEffect(Enemy, HPEffect);
 	CharComp->RecomputeMaxPools();
 	CharComp->ServerSetHP(CharComp->MaxHP);

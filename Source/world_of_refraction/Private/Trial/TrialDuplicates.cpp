@@ -1,4 +1,3 @@
-// TrialDuplicates.cpp
 
 #include "Trial/TrialDuplicates.h"
 
@@ -81,7 +80,7 @@ FText TrialDuplicates::Resolve(UWorld *World, const FTrialDuplicate &Duplicate, 
 		   *Duplicate.NewID.ToString(), *Duplicate.HeldID.ToString());
 	if (Choice == EDuplicateChoice::Add || !Duplicate.IsSet())
 	{
-		return FText::GetEmpty(); // the drop is in the inventory already
+		return FText::GetEmpty();
 	}
 	UInventoryComponent *Inventory = WoRGive::FindMemberInventory(World, Duplicate.CharacterKey);
 	AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
@@ -91,11 +90,11 @@ FText TrialDuplicates::Resolve(UWorld *World, const FTrialDuplicate &Duplicate, 
 	}
 	if (Choice == EDuplicateChoice::Convert)
 	{
-		// The one place essence is made on a run (D-225 over D-177's vendor-only dismantle): the dropped copy only.
+		// D-225, D-177
 		UEconomyService *Economy = DuplicatesSubsystem<UEconomyService>(World);
 		return Economy && Economy->DismantleWeapon(Owner, Duplicate.NewID) ? FText::GetEmpty() : LOCTEXT("NotConverted", "It couldn't be converted.");
 	}
-	// As UEconomyService::ResolveDuplicate: the kept copy takes the other's places first, so no primary is left empty (D-116).
+	// D-116
 	const bool bActiveHeld = Inventory->GetLoadoutsUsing(Duplicate.HeldID).Contains(Inventory->ActiveLoadoutIndex);
 	if (Inventory->MoveLoadoutSlots(Duplicate.HeldID, Duplicate.NewID) > 0 && bActiveHeld)
 	{
@@ -105,7 +104,7 @@ FText TrialDuplicates::Resolve(UWorld *World, const FTrialDuplicate &Duplicate, 
 			Loadout->NotifyActiveWeaponChanged();
 		}
 	}
-	// The replaced one stays in the inventory, unworn: taking gear apart is the Blacksmith's, in the hub (D-177).
+	// D-177
 	return FText::GetEmpty();
 }
 
@@ -132,7 +131,6 @@ bool TrialDuplicates::OpenNextPrompt(APlayerController *PC)
 	UWorld *World = PC ? PC->GetWorld() : nullptr;
 	UTrialRunSubsystem *TrialRun = DuplicatesSubsystem<UTrialRunSubsystem>(World);
 	const UPoolSubsystem *Pool = DuplicatesSubsystem<UPoolSubsystem>(World);
-	// On a run only: the hub's controller opens nothing (a list left by a run that ended is cleared at the next entry).
 	while (TrialRun && Pool && Pool->IsRunLayerActive() && !TrialRun->GetPendingDuplicates().IsEmpty())
 	{
 		const FTrialDuplicate Duplicate = TrialRun->GetPendingDuplicates()[0];
@@ -140,7 +138,7 @@ bool TrialDuplicates::OpenNextPrompt(APlayerController *PC)
 		if (!MakeView(*Pool, Duplicate, View))
 		{
 			FTrialDuplicate Gone;
-			TrialRun->TakePendingDuplicate(Gone); // a piece is gone: nothing to choose
+			TrialRun->TakePendingDuplicate(Gone);
 			continue;
 		}
 		TWeakObjectPtr<APlayerController> WeakPC(PC);
@@ -149,16 +147,15 @@ bool TrialDuplicates::OpenNextPrompt(APlayerController *PC)
 			APlayerController *Chooser = WeakPC.Get();
 			if (!Chooser)
 			{
-				return; // the level is going: both are kept (Q-565)
+				return;  // Q-565
 			}
 			const FText Refusal = Resolve(Chooser->GetWorld(), Duplicate, Choice);
 			UE_CLOG(!Refusal.IsEmpty(), LogWoR, Warning, TEXT("[TrialDuplicates] %s; both are kept"), *Refusal.ToString());
-			// Next tick: this prompt is still closing, and the next one must not be pushed under it.
 			Chooser->GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(Chooser, [WeakPC]() { OpenNextPrompt(WeakPC.Get()); }));
 		});
 		if (!Prompt)
 		{
-			return false; // no root layout here: it stays first in line (wor.Trial.NextDuplicate)
+			return false;
 		}
 		FTrialDuplicate Shown;
 		TrialRun->TakePendingDuplicate(Shown);

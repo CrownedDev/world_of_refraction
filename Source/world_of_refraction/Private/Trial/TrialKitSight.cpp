@@ -1,4 +1,3 @@
-// TrialKitSight.cpp
 
 #include "Trial/TrialKitSight.h"
 
@@ -45,7 +44,6 @@ namespace
 		return GI ? GI->GetSubsystem<TSubsystem>() : nullptr;
 	}
 
-	/** The forced variation (wor.Trial.KitSight), else what the character knows. */
 	EKitSight GetSightOf(const UWorld *World, const UCharacterDataComponent *CharComp)
 	{
 		if (GForcedKitSight != KIT_SIGHT_FROM_SKILLS)
@@ -151,7 +149,6 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 	{
 		return LOCTEXT("NotInTrial", "There is no enemy to read here.");
 	}
-	// The nearest encounter still standing on this map.
 	const UEncounterComponent *Nearest = nullptr;
 	float NearestDistance = TNumericLimits<float>::Max();
 	for (TActorIterator<AActor> It(World); It; ++It)
@@ -168,7 +165,6 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 			NearestDistance = Distance;
 		}
 	}
-	// The team the fight builds (UEncounterComponent::GetOwnTeam): the roster, else the owner's own character.
 	const TArray<UCharacterData *> Team = Nearest ? Nearest->GetOwnTeam() : TArray<UCharacterData *>();
 	const FText Refusal = GetFieldRefusal(GetSightOf(World, CharComp), CharComp->CurrentEP, NearestDistance);
 	if (!Refusal.IsEmpty())
@@ -184,9 +180,7 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 		// TODO: co-op (D-103): a guest's use needs a server call to pay its EP; host only for now.
 		return LOCTEXT("HostOnly", "Only the host can read an enemy's kit for now.");
 	}
-	// The run's roll for that encounter fought on its own, from where the enemy stands (as wor.Trial.PrintEnemyKits).
-	// shortcut: a fight that catches a neighbouring encounter too, or starts across a zone border, rolls another key or
-	// zone and so another kit (Q-572); roll with the fight's caught set when the map can know it.
+	// shortcut: a fight that catches a neighbouring encounter too, or starts across a zone border, rolls another key or zone and so another kit (Q-572); roll with the fight's caught set when the map can know it.
 	const FEncounterZoneInfo Zone = AEnemyZone::FindZoneAt(World, Nearest->GetOwner()->GetActorLocation());
 	const TArray<FRolledEnemyKit> Kits = EnemyKitRoll::RollTeam(Team, EnemyKitRoll::MakeInput(TrialRun->GetActiveTrial(), Zone), TrialRun->GetRunSeed(),
 																EnemyKitRoll::MakeEncounterKey({Nearest->GetEncounterId()}));
@@ -195,8 +189,6 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 		return LOCTEXT("NoKitRolled", "There is nothing to read on that enemy.");
 	}
 	CharComp->ServerSpendEnergy(FIELD_EP_COST);
-	// The map pawn's vitals are read from the party session at each level load and only a fight writes them back, so
-	// the cost is written through here or the next fight would start with the EP unspent.
 	if (UPartySessionSubsystem *PartySession = KitSightSubsystem<UPartySessionSubsystem>(World))
 	{
 		PartySession->SetMemberVitals(PartySession->GetMemberSlotOf(CharComp), CharComp->CurrentHP, CharComp->CurrentEP);
