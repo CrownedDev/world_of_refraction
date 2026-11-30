@@ -1,9 +1,3 @@
-// FriendlyNoDamageSkillSpec.cpp
-// B-621: a no-damage ability aimed at the caster's own side (Self / Ally) lands no hit: no defend window (so no prompt),
-// no damage and no fallback impact, while its buff still applies. And a skill's Self / Ally target survives a save and
-// reload: the retired AbilityData / SpellData.TargetType redirect no longer sends it into LegacyTargetType, and a skill
-// re-saved while it did takes its target back from the legacy field in PostLoad. Headless and montage-less, as
-// WoR.Combat.PerImpactDefense.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -37,12 +31,9 @@ namespace
 	constexpr float FRIENDLY_SPEC_BUFF_PERCENT = 20.0f;
 	constexpr int32 FRIENDLY_SPEC_BUFF_TURNS = 3;
 	constexpr int32 FRIENDLY_SPEC_BATTLE_SEED = 621;
-	/** Spans the executor's 10 s action timeout at 0.01 s a frame; a run stops once the turn moves on. */
 	constexpr int32 FRIENDLY_SPEC_SETTLE_FRAMES = 1100;
-	/** Two impacts, so a fallback would have had something to land. */
 	constexpr int32 FRIENDLY_SPEC_TWO_HITS = 2;
 
-	/** Two shipped support spells whose Self / Ally target the redirect turned into Enemy on load. */
 	const TCHAR *FRIENDLY_SPEC_ALLY_SPELL = TEXT("/Game/Data/Pool/Generic/Spells/Enhancement/DA_Spell_Might.DA_Spell_Might");
 	const TCHAR *FRIENDLY_SPEC_SELF_SPELL = TEXT("/Game/Data/Spells/Fire/Restoration/DA_Spells_Fire_Cauterize.DA_Spells_Fire_Cauterize");
 
@@ -54,7 +45,6 @@ namespace
 		}
 	}
 
-	/** Saves Source's properties and loads them into a fresh object of its class, as a package save and reload does. */
 	template <typename TSkill>
 	TSkill *SaveAndReload(TSkill *Source)
 	{
@@ -73,7 +63,6 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 	UAbilityData *Strike = nullptr;
 	USkillDataBase *Buff = nullptr;
 
-	/** What one use of the buff did. */
 	struct FBuffOutcome
 	{
 		bool bRan = false;
@@ -86,8 +75,6 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 		bool bTurnMovedOn = false;
 	};
 
-	/** A montage-less buff ability or spell (Generic: castable by the test character, a Caster): no damage, one
-	 *  Defense Buff on its target. */
 	template <typename TSkill>
 	TSkill *MakeBuff(ETargetType Target)
 	{
@@ -99,7 +86,7 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 		FSkillEffect Effect;
 		Effect.Payloads.Add(Payload);
 		UEffectDefinition *Definition = NewObject<UEffectDefinition>(GetTransientPackage());
-		Definition->Effects.Add(Effect); // kept alive by the rooted skill's ReferencedEffects
+		Definition->Effects.Add(Effect);
 		TSkill *NewBuff = NewObject<TSkill>(GetTransientPackage());
 		NewBuff->Name = TEXT("Montage-less Guard Up");
 		NewBuff->BaseDamage = 0;
@@ -141,8 +128,6 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 		return Stats ? Stats->CurrentHP : 0;
 	}
 
-	/** The hero (with an ally beside him) uses Skill on Self or the ally, until the turn moves on. bInstantImpacts 0
-	 *  checks the window right after the submit and then runs the animation-end fallback, as a montage's end does. */
 	FBuffOutcome RunBuff(USkillDataBase *Skill, bool bOnAlly, bool bInstantImpacts)
 	{
 		FBuffOutcome Outcome;
@@ -197,7 +182,7 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 		{
 			TestWorld->Tick();
 			Outcome.bWindowOpenedOnTarget |= Defense->IsDefenseWindowOpen(Target);
-			Executor->ReconcileDefenseWindowsAtAnimationEnd(); // what Skill-end runs: the fallback impacts
+			Executor->ReconcileDefenseWindowsAtAnimationEnd();
 		}
 		for (int32 Frame = 0; Frame < FRIENDLY_SPEC_SETTLE_FRAMES && Orchestrator->GetCurrentActor() == Hero; ++Frame)
 		{
@@ -295,7 +280,7 @@ void FFriendlyNoDamageSkillSpec::Define()
 			Buff = MakeBuff<USpellData>(ETargetType::Self);
 			TestNoHit(TEXT("Self spell"), RunBuff(Buff, /*bOnAlly*/ false, /*bInstantImpacts*/ true));
 			Buff->RemoveFromRoot();
-			Buff = MakeBuff<USpellData>(ETargetType::Ally); // its payload at the ally too
+			Buff = MakeBuff<USpellData>(ETargetType::Ally);
 			TestNoHit(TEXT("Ally spell"), RunBuff(Buff, /*bOnAlly*/ true, /*bInstantImpacts*/ true));
 		});
 	});
@@ -332,7 +317,7 @@ void FFriendlyNoDamageSkillSpec::Define()
 			{
 				UAbilityData *Ability = NewObject<UAbilityData>(GetTransientPackage());
 				Ability->bTargetAxisMigrated = true;
-				Ability->TargetType = ETargetType::Enemy; // what a re-save under the redirect kept
+				Ability->TargetType = ETargetType::Enemy;
 				Ability->TargetCount = ETargetCount::All;
 				Ability->LegacyTargetType = Case.Key;
 				Ability->PostLoad();
@@ -347,7 +332,6 @@ void FFriendlyNoDamageSkillSpec::Define()
 			Kept->LegacyTargetType = ETargetType_Legacy::Self;
 			Kept->PostLoad();
 			TestEqual(TEXT("A target that loaded is never overwritten"), Kept->TargetType, ETargetType::Ally);
-			// Later set to Enemy on purpose and saved: the cleared legacy field no longer takes it back.
 			Kept->TargetType = ETargetType::Enemy;
 			UAbilityData *Resaved = SaveAndReload(Kept);
 			Resaved->PostLoad();
@@ -370,4 +354,4 @@ void FFriendlyNoDamageSkillSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
