@@ -6168,12 +6168,15 @@ void ULoadoutV2ScreenWidget::PickItem()
 	{
 		// B-648 (Q-648): a filled socket swaps on a second A; the first says what comes out (D-231: a gem is destroyed).
 		const FText Swap = GetSocketSwapWarning(Item);
-		if (!Swap.IsEmpty())
+		const FText Bond = GetBondAsk(Item); // B-656 (D-285): asked the same way, a second A bonds, B cancels
+		if (!Swap.IsEmpty() || !Bond.IsEmpty())
 		{
 			SwapArmedLine = Selected;
 			FFormatNamedArguments What;
-			What.Add(TEXT("What"), Swap);
-			Message = WoRKeyHints::Format(LOCTEXT("SwapAsk", "{What}  {Confirm} Swap   {Back} Cancel"), WoRKeyHints::IsGamepad(this), What);
+			What.Add(TEXT("What"), Swap.IsEmpty() ? Bond : Swap);
+			Message = WoRKeyHints::Format(Swap.IsEmpty() ? LOCTEXT("BondAskLine", "{What}  {Confirm} Bond   {Back} Cancel")
+														 : LOCTEXT("SwapAsk", "{What}  {Confirm} Swap   {Back} Cancel"),
+										  WoRKeyHints::IsGamepad(this), What);
 			RefreshView();
 			return;
 		}
@@ -6643,6 +6646,17 @@ void ULoadoutV2ScreenWidget::RemoveEquipped()
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: %s taken out (%s)"), *Members[MemberIndex].Name.ToString(), *Entry.Name.ToString(), bRemoved ? TEXT("done") : TEXT("nothing"));
 	Message = FText::Format(LOCTEXT("EntryRemoved", "{0} came out."), Entry.Name);
 	CloseWindow();
+}
+
+FText ULoadoutV2ScreenWidget::GetBondAsk(const FLoadoutV2WindowItem &Item) const
+{
+	const bool bSeat = Slots.IsValidIndex(SlotIndex) && Slots[SlotIndex] == ELoadoutV2Slot::Evolution;
+	if (!bSeat || Item.bEquipped || !Item.Evolution.InstanceID.IsValid() || !Members.IsValidIndex(MemberIndex))
+	{
+		return FText::GetEmpty();
+	}
+	const FText Evolution = Item.Evolution.Item ? FText::FromString(Item.Evolution.Item->ItemName) : Item.Name;
+	return FText::Format(LOCTEXT("BondAsk", "Bond {0} to {1}? Only a Spiritualist can undo this."), Evolution, Members[MemberIndex].Name);
 }
 
 FText ULoadoutV2ScreenWidget::GetSocketSwapWarning(const FLoadoutV2WindowItem &Item) const
