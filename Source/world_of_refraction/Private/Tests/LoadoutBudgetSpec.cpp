@@ -28,13 +28,13 @@ namespace
 {
 	// Rules-page numbers (CL-10, CL-34, CL-35).
 	constexpr int32 LOADOUT_BUDGET_RULE_TOTAL = 5;
-	// D-206 (Crown 2026-11-14): the gear is free, only what is in it costs.
-	constexpr int32 LOADOUT_BUDGET_RULE_BARE_WEAPON = 0;
-	constexpr int32 LOADOUT_BUDGET_RULE_CRYSTAL_WEAPON = 1;
-	constexpr int32 LOADOUT_BUDGET_RULE_EVOLVED_WEAPON = 2;
+	// D-287 (Crown 2026-11-30): a Resonator's weapon 2 and adapter 1, an evolution 2, a crystal 0.
+	constexpr int32 LOADOUT_BUDGET_RULE_BARE_WEAPON = 2;
+	constexpr int32 LOADOUT_BUDGET_RULE_CRYSTAL_WEAPON = 2;
+	constexpr int32 LOADOUT_BUDGET_RULE_EVOLVED_WEAPON = 4;
 	constexpr int32 LOADOUT_BUDGET_RULE_EVOLUTION_PRIMARY = 2;
 	constexpr int32 LOADOUT_BUDGET_RULE_RING = 1; // an adapter with a crystal
-	constexpr int32 LOADOUT_BUDGET_RULE_EVOLVED_RING = 2;
+	constexpr int32 LOADOUT_BUDGET_RULE_EVOLVED_RING = 3;
 	constexpr int32 LOADOUT_BUDGET_RULE_MAX_ADAPTERS = 5;
 	constexpr int32 LOADOUT_BUDGET_RULE_INNATE = 24;
 	constexpr int32 LOADOUT_BUDGET_RULE_BROKEN_DARKNESS = 48;
@@ -45,8 +45,8 @@ namespace
 	constexpr int32 LOADOUT_BUDGET_RULE_COST_FLOOR = 1;
 	constexpr int32 LOADOUT_BUDGET_RULE_TIER_COSTS[] = {1, 2, 3, 4, 5, 6, 7}; // F, E, D, C, B, A, S
 
-	/** A weapon with a crystal (1) fills the budget with this many crystal adapters (1 each). */
-	constexpr int32 LOADOUT_BUDGET_TEST_RINGS_TO_FILL = 4;
+	/** A Resonator's weapon (2) fills the budget with this many adapters (1 each). */
+	constexpr int32 LOADOUT_BUDGET_TEST_RINGS_TO_FILL = 3;
 
 	/** Far more rings than any count cap would allow (CL-12). */
 	constexpr int32 LOADOUT_BUDGET_TEST_MANY_RINGS = 8;
@@ -139,38 +139,38 @@ void FLoadoutBudgetSpec::Define()
 {
 	Describe("the Resonator budget", [this]()
 	{
-		It("is 5, with the slot costs on the rules page (CL-10, D-206)", [this]()
+		It("is 5, with the slot costs on the rules page (CL-10, D-287)", [this]()
 		{
 			TestEqual(TEXT("LOADOUT_TOTAL_BUDGET"), LoadoutConstants::LOADOUT_TOTAL_BUDGET, LOADOUT_BUDGET_RULE_TOTAL);
 			TestEqual(TEXT("EVOLUTION_PRIMARY_SLOT_COST"), LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST, LOADOUT_BUDGET_RULE_EVOLUTION_PRIMARY);
 			TestEqual(TEXT("MAX_RESONATOR_ADAPTERS"), LoadoutConstants::MAX_RESONATOR_ADAPTERS, LOADOUT_BUDGET_RULE_MAX_ADAPTERS);
 		});
 
-		It("costs each gear state as the rules page says (CL-10, D-206)", [this]()
+		It("costs each gear state as the rules page says (CL-10, D-287)", [this]()
 		{
 			const auto CostOf = [](const FCombatLoadout &Loadout) { return FLoadoutRules::NonAdapterCost(Loadout, ECharacterClass::Resonator); };
 			TestEqual(TEXT("bare weapon"), CostOf(LoadoutBudgetWeaponPrimary(ELoadoutBudgetTestWeapon::Bare)), LOADOUT_BUDGET_RULE_BARE_WEAPON);
 			TestEqual(TEXT("weapon with a crystal"), CostOf(LoadoutBudgetWeaponPrimary(ELoadoutBudgetTestWeapon::Crystal)), LOADOUT_BUDGET_RULE_CRYSTAL_WEAPON);
 			TestEqual(TEXT("weapon with an evolution"), CostOf(LoadoutBudgetWeaponPrimary(ELoadoutBudgetTestWeapon::Evolution)), LOADOUT_BUDGET_RULE_EVOLVED_WEAPON);
-			TestEqual(TEXT("adapter with a crystal"), FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(LoadoutBudgetRing(false))), LOADOUT_BUDGET_RULE_RING);
-			TestEqual(TEXT("evolved adapter"), FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(LoadoutBudgetRing(true))), LOADOUT_BUDGET_RULE_EVOLVED_RING);
+			TestEqual(TEXT("adapter with a crystal"), FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(LoadoutBudgetRing(false)), ECharacterClass::Resonator), LOADOUT_BUDGET_RULE_RING);
+			TestEqual(TEXT("evolved adapter"), FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(LoadoutBudgetRing(true)), ECharacterClass::Resonator), LOADOUT_BUDGET_RULE_EVOLVED_RING);
 		});
 
-		It("passes a crystal weapon and 4 crystal adapters (1 + 4 = 5) (CL-10)", [this]()
+		It("passes a crystal weapon and 3 crystal adapters (2 + 3 = 5) (CL-10, D-287)", [this]()
 		{
 			FCombatLoadout Loadout = LoadoutBudgetWeaponPrimary(ELoadoutBudgetTestWeapon::Crystal);
 			LoadoutBudgetAddRings(Loadout, LOADOUT_BUDGET_TEST_RINGS_TO_FILL);
 			TestFalse(TEXT("at the budget: passes"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 		});
 
-		It("refuses an evolved weapon and 4 crystal adapters (2 + 4 = 6) (CL-10)", [this]()
+		It("refuses an evolved weapon and 2 crystal adapters (4 + 2 = 6) (CL-10, D-287)", [this]()
 		{
 			FCombatLoadout Loadout = LoadoutBudgetWeaponPrimary(ELoadoutBudgetTestWeapon::Evolution);
-			LoadoutBudgetAddRings(Loadout, LOADOUT_BUDGET_TEST_RINGS_TO_FILL);
+			LoadoutBudgetAddRings(Loadout, LOADOUT_BUDGET_TEST_RINGS_TO_FILL - 1);
 			TestTrue(TEXT("one over: refused"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 		});
 
-		It("costs an evolution primary 2 (CL-10, D-206)", [this]()
+		It("costs an evolution primary 2 (CL-10, D-287)", [this]()
 		{
 			FCombatLoadout Loadout;
 			Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
@@ -180,27 +180,23 @@ void FLoadoutBudgetSpec::Define()
 			TestTrue(TEXT("2 + 4 adapters: refused"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 		});
 
-		It("costs an evolved adapter 2 (CL-10, D-206)", [this]()
+		It("costs an evolved adapter 3 (CL-10, D-287)", [this]()
 		{
-			// Crystal weapon 1 + two evolved adapters 4 = 5.
+			// Crystal weapon 2 + an evolved adapter 3 = 5.
 			FCombatLoadout Loadout = LoadoutBudgetWeaponPrimary(ELoadoutBudgetTestWeapon::Crystal);
-			LoadoutBudgetAddRings(Loadout, 2, /*bEvolved=*/true);
-			TestFalse(TEXT("1 + 2 + 2: passes"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
+			LoadoutBudgetAddRings(Loadout, 1, /*bEvolved=*/true);
+			TestFalse(TEXT("2 + 3: passes"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 			LoadoutBudgetAddRings(Loadout, 1);
-			TestTrue(TEXT("1 + 2 + 2 + 1: refused"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
+			TestTrue(TEXT("2 + 3 + 1: refused"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 		});
 
-		It("caps the adapters at 5 (CL-11, D-206)", [this]()
+		It("caps the adapters at 5 (CL-11, D-287)", [this]()
 		{
 			FCombatLoadout Loadout;
 			LoadoutBudgetAddRings(Loadout, LOADOUT_BUDGET_RULE_MAX_ADAPTERS);
 			TestFalse(TEXT("5 crystal adapters at 1 each: passes"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
-			for (FRingLoadoutEntry &Ring : Loadout.RingLoadout)
-			{
-				Ring.RingEntry.AttachedItem = FRuntimeAttachedItem(); // bare: free
-			}
-			Loadout.RingLoadout.Add(LoadoutBudgetRing(false)); // 6 adapters costing 1 in all
-			TestTrue(TEXT("a 6th adapter is refused by the count, not the budget"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
+			Loadout.RingLoadout.Add(LoadoutBudgetRing(false));
+			TestTrue(TEXT("a 6th adapter is refused (over the 5 and one too many)"), LoadoutBudgetOverBudget(Loadout, ECharacterClass::Resonator));
 		});
 
 		It("drops a Generic's adapters past its one entry, and never reads a Refractor's (CL-12, D-210)", [this]()
