@@ -197,7 +197,8 @@ void FVendorScreenSpec::Define()
 		TestFalse(TEXT("B-616: Upgrade is named"), WoRVendorScreen::GetTabName(EVendorScreenTab::Upgrade).IsEmpty());
 		const TArray<EVendorScreenTab> Jeweler = {EVendorScreenTab::Buy, EVendorScreenTab::Sell, EVendorScreenTab::ItemSlots};
 		const TArray<EVendorScreenTab> Spiritualist = {EVendorScreenTab::Buy,	 EVendorScreenTab::Sell,	  EVendorScreenTab::Repair,
-													   EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge};
+													   EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge,
+													   EVendorScreenTab::Release}; // B-656
 		TestTrue(TEXT("Blacksmith"), WoRVendorScreen::GetTabs(EMerchantType::Blacksmith) == Blacksmith);
 		TestTrue(TEXT("Jeweler"), WoRVendorScreen::GetTabs(EMerchantType::Jeweler) == Jeweler);
 		TestTrue(TEXT("Spiritualist"), WoRVendorScreen::GetTabs(EMerchantType::Spiritualist) == Spiritualist);
