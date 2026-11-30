@@ -3055,3 +3055,9 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 - **Parry timing** is identical in both guards: looks only (reference-backed default: Expedition 33's parry plays the same for every character).
 - **There is no separate parry-style cosmetic** beyond the unarmed guard's customisation (Crown changed this the same day).
 **Notes for Claude:** plan in `docs/Design/VisualGameplayPlan.md`; jobs B-391 to B-395.
+
+
+### Q-574a — The loadout title: raw default names and "(1 of 1)"
+**Question:** the loadout screen titles a loadout "Loadout0 (1 of 1)" (the engine's raw default name, and a count with nothing to count). What should it read?
+**Answer (reference-backed default, Claude cloud, 2026-11-30; Crown may veto):** a placeholder name (empty, "Default", or the raw "Loadout" + digits) reads "Loadout N" by its place; a lone loadout shows no "(1 of 1)"; with two or more, "{name} ({i} of {n})" stays. Reference: Persona 5 and Elden Ring's equipment presets show a number for an unnamed preset and no count for a single one. "Innate (1 of 1)" on a Generic is an authored name, left alone (data, not code).
+**Notes for Claude:** `WoRLoadoutScreen::FormatLoadoutTitle`; B-574a.
