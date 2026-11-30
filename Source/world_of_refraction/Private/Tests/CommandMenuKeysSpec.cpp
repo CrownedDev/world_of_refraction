@@ -35,6 +35,7 @@
 #include "UI/Combat/Battle/BattleHUDWidget.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
 #include "UI/Combat/PieMenuButtonData.h"
+#include "UI/Menus/MenuScreenStyle.h"
 #include "Save/SaveSubsystem.h"
 #include "Misc/ScopeExit.h"
 
@@ -56,6 +57,15 @@ namespace
 	constexpr int32 MENU_KEYS_GEM_DURABILITY = 5;
 	/** B-644: that Caster's element chips: None, Raw, Fire x2. */
 	constexpr int32 MENU_KEYS_STACKED_CHIPS = 3;
+
+	/** B-645 (D-282): spends Actor's bank down to its last action, so Defend (cost 1) empties it and ends the turn. */
+	void MenuKeysSpendToLastAction(AActor *Actor)
+	{
+		if (UCharacterDataComponent *Data = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr)
+		{
+			Data->SpendActions(Data->CurrentActions - 1);
+		}
+	}
 
 	/** B-620: Skill with one effect of Type (a heal by default) and no damage, aimed at Target. */
 	template <typename TSkill>
@@ -288,12 +298,13 @@ void FCommandMenuKeysSpec::Define()
 		TestWorld.Reset();
 	});
 
-	It("defends from the main menu and ends the turn", [this]()
+	It("defends from the main menu, and its cost 1 ends the turn at 0 (B-645)", [this]()
 	{
 		if (!StartDuel())
 		{
 			return;
 		}
+		MenuKeysSpendToLastAction(Hero);
 		TestTrue(TEXT("Defend key pressed the button"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestTrue(TEXT("The turn moved on"), Orchestrator->GetCurrentActor() == Foe);
 	});
@@ -373,6 +384,7 @@ void FCommandMenuKeysSpec::Define()
 			}
 			if (TestTrue(TEXT("back on the main menu"), Menu->IsAtMainMenu()))
 			{
+				MenuKeysSpendToLastAction(Hero); // B-645: Defend ends the turn only at 0
 				Menu->PressMenuKey(OnR[1]);
 				Menu->PressMenuKey(OnR[0]);
 				TestTrue(TEXT("R on the main menu: Defend, the turn moved on"), Orchestrator->GetCurrentActor() != Hero);
@@ -893,8 +905,11 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("on Skills"), LitLabel().Contains(TEXT("Skills")));
 
 		// A new turn starts fresh: both Defend round to the hero, whose menu opens on Attack, not the Skills it was left on.
+		// B-645: each spends down to its last action first, so Defend ends the turn at 0.
+		MenuKeysSpendToLastAction(Hero);
 		TestTrue(TEXT("the hero defends"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		MenuKeysSpendToLastAction(Foe);
 		TestTrue(TEXT("the foe defends"), Menu->GetCurrentActor() == Foe && Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
 		TestTrue(TEXT("the hero's next turn"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero && Menu->IsAtMainMenu());
@@ -950,7 +965,9 @@ void FCommandMenuKeysSpec::Define()
 		constexpr float MIN_WHITE_TEXT_LUMINANCE = 0.8f;
 		TestEqual(TEXT("the Act tag is the selector's colour"), View->GetActTabFill(), HeroFill);
 		TestTrue(TEXT("with white text and dots"), UBattleCommandMenuWidget::GetRelativeLuminance(View->GetActTabTextColour()) >= MIN_WHITE_TEXT_LUMINANCE);
+		TestEqual(TEXT("B-644b: the durability tab on the Caster's turn: the Act box's black panel"), View->GetDurabilityTabFill(), WoRMenuStyle::PanelColor);
 
+		MenuKeysSpendToLastAction(Hero); // B-645: Defend ends the turn only at 0
 		TestTrue(TEXT("the hero defends"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
 		TestTrue(TEXT("the foe's turn"), Menu->IsOpen() && Menu->GetCurrentActor() == Foe);
@@ -958,6 +975,8 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("a Generic has no element: its class colour, the brown"), View->GetSelectorFill(), Fill);
 		TestNotEqual(TEXT("the colour changed with the turn"), View->GetSelectorFill(), HeroFill);
 		TestEqual(TEXT("and the Act tag with it"), View->GetActTabFill(), Fill);
+		TestEqual(TEXT("B-644b: the durability tab keeps the Act box's black panel"), View->GetDurabilityTabFill(), WoRMenuStyle::PanelColor);
+		TestNotEqual(TEXT("B-644b: ... not the selector's colour"), View->GetDurabilityTabFill(), Fill);
 		TestTrue(TEXT("wor.UI.Print shows it"), View->GetCommandMenuString().Contains(TEXT("selector=")));
 
 		// Every element and class colour: white text on the fill at >= 4.5:1, and an outline that shows on the dark panel.

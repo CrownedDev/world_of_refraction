@@ -49,7 +49,8 @@ namespace CrystalTypeHelpers
                Type == ECrystalType::ResistanceStone || Type == ECrystalType::SpellSpeedStone ||
                Type == ECrystalType::ActionSpeedStone || Type == ECrystalType::DurabilityStone ||
                Type == ECrystalType::LuckStone || Type == ECrystalType::ReflexStone ||
-               Type == ECrystalType::HealingStone || Type == ECrystalType::StatStone; // StatStone: B-353 (D-142)
+               Type == ECrystalType::HealingStone || Type == ECrystalType::StatStone || // StatStone: B-353 (D-142)
+               Type == ECrystalType::ActionStone; // B-645 (D-282)
     }
 
     /** B-579 (D-253): the Health Potion and the Energy Potion. Neither a gem nor a stone: a potion has no tier,

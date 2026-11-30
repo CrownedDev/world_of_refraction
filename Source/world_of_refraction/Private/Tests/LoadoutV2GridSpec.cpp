@@ -19,6 +19,27 @@ END_DEFINE_SPEC(FLoadoutV2GridSpec)
 
 void FLoadoutV2GridSpec::Define()
 {
+	It("B-641b (Crown): a row's name has the whole row less the parts it shows, never under its minimum", [this]()
+	{
+		WoRLoadoutV2Grid::FRowSizes Sizes;
+		Sizes.RowWidth = 500.0f;
+		Sizes.TypeIcon = 45.0f;
+		Sizes.Badge = 37.0f;
+		Sizes.Detail = 160.0f;
+		Sizes.Tag = 110.0f;
+		Sizes.MinName = 120.0f;
+		WoRLoadoutV2Grid::FRowParts Parts;
+		TestEqual(TEXT("a bare row: all of it"), WoRLoadoutV2Grid::GetRowNameRoom(Parts, Sizes), 500.0f);
+		Parts.bTypeIcon = true;
+		Parts.bTierBadge = true;
+		Parts.SocketBadges = 2;
+		TestEqual(TEXT("an entry: less its icon, its tier and two sockets"), WoRLoadoutV2Grid::GetRowNameRoom(Parts, Sizes), 500.0f - 45.0f - 37.0f * 3.0f);
+		Parts.bTag = true;
+		TestEqual(TEXT("... and ACTIVE"), WoRLoadoutV2Grid::GetRowNameRoom(Parts, Sizes), 500.0f - 45.0f - 37.0f * 3.0f - 110.0f);
+		Parts.bDetail = true;
+		TestEqual(TEXT("too much beside it: the minimum"), WoRLoadoutV2Grid::GetRowNameRoom(Parts, Sizes), 120.0f);
+	});
+
 	It("lists a filter tab for each weapon type present, once, in the types' order", [this]()
 	{
 		const TArray<EWeaponType> Present = WoRLoadoutV2Grid::GetTypesPresent({EWeaponType::Shield, EWeaponType::Sword, EWeaponType::Shield, EWeaponType::Sword, EWeaponType::Greatsword});

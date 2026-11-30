@@ -8,6 +8,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Combat/Actions/ActionPipsRules.h"
 
 /** Whether a character can pay an action cost now (B-170c's two refusals, Q-170b). */
 enum class EActionCostState : uint8
@@ -44,9 +45,14 @@ namespace ActionPipsText
 	/** How many banked actions are bonus actions (above Max, lost at the holder's turn end); 0 at or below Max. */
 	WORLD_OF_REFRACTION_API int32 GetBonusActions(int32 CurrentActions, int32 MaxActions);
 
-	/** "Max 3 (+75/100)": Max Actions with the action points toward the next one (UCharacterDataComponent::
-	 *  GetActionPointProgress, Q-170); "Max 5" at ActionPipsConstants::MAX_ACTIONS_CAP, where more points add nothing. */
+	/** "Max 4". B-645 (D-282): Reflex sets Max, so the action-point progress is no longer shown; ActionPointProgress is
+	 *  OBSOLETE and ignored (kept so callers stay until PIE). */
 	WORLD_OF_REFRACTION_API FText MakeMaxActionsText(int32 MaxActions, int32 ActionPointProgress);
+
+	/** B-645 (D-282 final): where Max comes from, for inspect and the character sheet: "Actions 2/4 (Reflex 14/20 to
+	 *  the next)": Max before buffs / the Body capacity, and the Reflex points / the next threshold while Max is below
+	 *  the capacity; "Actions 4/4" at the capacity. */
+	WORLD_OF_REFRACTION_API FText MakeMaxActionsSourceText(int32 MaxActionsBase, int32 Capacity, int32 ReflexPoints);
 
 	/** The full line, shown when a party card is inspected (D-254; it was the card's line until B-581):
 	 *  "Actions ●●○ 2 · Max 3 (+75/100)" (the pips, then the number, as the deckbuilder's "ACT 2"). With bonus actions
@@ -62,10 +68,35 @@ namespace ActionPipsText
 	 *  while the holder has used one this turn (the limit is shown, never hidden). */
 	WORLD_OF_REFRACTION_API FText MakeSkillsUsedText(int32 SkillsUsed);
 
-	/** Defend's tooltip: "Ends your turn." (§3.5). */
+	/** B-645 (D-282): "Utility 1/2", the turn's Utility actions against UTILITY_PER_TURN_MAX. */
+	WORLD_OF_REFRACTION_API FText MakeUtilityUsedText(int32 UtilityUsed);
+
+	/** B-645 (D-282): the Act tab's line, the limits always shown: "Act: ●●○○ 2/4 · Skills 1/2 · Utility 0/2", and with
+	 *  an Action Stone in hand its countdown, " · Action Stone 1/3" (StoneEveryTurns 0: none). */
+	WORLD_OF_REFRACTION_API FText MakeActTabLine(int32 CurrentActions, int32 MaxActions, const FWoRTurnActionUse &Use,
+												 int32 StoneTurnsCounted = 0, int32 StoneEveryTurns = 0);
+
+	/** B-645 (D-282): why a greyed row can't be used this turn, empty when its category still fits:
+	 *  "Skills 2/2 used this turn.", "Utility 2/2 used this turn.", "Defend is once a turn.". */
+	WORLD_OF_REFRACTION_API FText GetCategoryRefusedReason(EWoRActionCategory Category, const FWoRTurnActionUse &Use);
+
+	/** B-645 (D-282): Position (a row move): "Already moved this turn." or the Utility limit; empty when it fits. */
+	WORLD_OF_REFRACTION_API FText GetPositionRefusedReason(const FWoRTurnActionUse &Use);
+
+	/** B-645 (D-282): the one reason an action is refused or its row greyed, empty when it can go: the category's
+	 *  limit first, then Flee's full bank, then the cost (GetCostRefusedReason). The orchestrator refuses with it and the
+	 *  command menu greys with it. */
+	WORLD_OF_REFRACTION_API FText GetActionRefusedReason(EWoRActionCategory Category, bool bFlee, int32 Cost, int32 CurrentActions,
+														 int32 MaxActions, const FWoRTurnActionUse &Use);
+
+	/** B-645 (D-282): "Flee needs a full bank (2/4).", empty at a full bank. */
+	WORLD_OF_REFRACTION_API FText GetFleeRefusedReason(int32 CurrentActions, int32 MaxActions);
+
+	/** Defend's tooltip (B-645, D-282): "Costs 1 action, once a turn; your turn ends only at 0 actions." */
 	WORLD_OF_REFRACTION_API FText GetDefendEndsTurnText();
 
-	/** End Turn's tooltip: "Ends your turn; the actions left stay banked." */
+	/** End Turn's tooltip: "Ends your turn; the actions left stay banked, up to Max." (B-645: bonus actions above Max
+	 *  are lost at turn end). */
 	WORLD_OF_REFRACTION_API FText GetEndTurnDescription();
 
 	/** B-170e (Crown, 2026-11-12): the main menu shows End Turn unless this machine's player hid it

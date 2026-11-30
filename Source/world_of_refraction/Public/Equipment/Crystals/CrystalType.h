@@ -92,5 +92,9 @@ enum class ECrystalType : uint8
     // IsPotionType): consume-only fight items with one strength, so no tier (stored as tier F, StatStone::Normalize),
     // no element, no status build-up, and they fit no socket. Kept with the stones where a store has two lists.
     HealthPotion UMETA(DisplayName = "Health Potion"),
-    EnergyPotion UMETA(DisplayName = "Energy Potion")
+    EnergyPotion UMETA(DisplayName = "Energy Potion"),
+    // B-645 (D-282): the Action Stone. Appended (append-only). In the stone socket of the weapon in hand it gives actions
+    // every few of the holder's turns (CrystalEffectTable::GetActionStoneGain); its combat use, Second Wind, gives +1
+    // action at each of the user's next turn starts and is used up (GetSecondWindTurns). No sub-stat.
+    ActionStone UMETA(DisplayName = "Action Stone")
 };

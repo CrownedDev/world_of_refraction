@@ -85,8 +85,10 @@ struct FLoadoutV2Entry
 	bool bActive = false;
 	/** A weapon entry's skill slots (D-211 for a pair), 0 otherwise. */
 	int32 SkillSlots = 0;
-	/** B-641: the evolution line's crystal, tier and element ("Emerald (S) · Wind"), the quiet line under its name. */
+	/** B-641: the evolution line's crystal, tier and element ("Emerald (S) · Wind"), its box's Crystal line. */
 	FText CrystalLine;
+	/** B-641b (Crown): the evolution line's quiet line under its name, as a weapon's "Sword (F)": "Evolution · Emerald (S)". */
+	FText TypeLine;
 };
 
 /** B-641 (Crown): what a line of the Equipment list is. The list has two sections, Gear and Items, each under a
@@ -264,6 +266,10 @@ namespace WoRLoadoutV2
 	/** B-641 (Crown): an evolution's crystal, tier and element, "Emerald (S) · Wind", read off its own data; empty with
 	 *  no evolution asset. */
 	WORLD_OF_REFRACTION_API FText GetEvolutionCrystalLine(const UEvolutionItemData *Evolution, EItemTier Tier);
+
+	/** B-641b (Crown): an evolution row's quiet line, its kind then its crystal and tier, "Evolution · Emerald (S)"; the
+	 *  kind alone with no evolution asset. */
+	WORLD_OF_REFRACTION_API FText GetEvolutionTypeLine(const UEvolutionItemData *Evolution, EItemTier Tier);
 
 	/** The Weapons tab for the class (only the gear the class fights with). */
 	WORLD_OF_REFRACTION_API FLoadoutV2WeaponsPage BuildWeaponsPage(const FCombatLoadout &Loadout, ECharacterClass Class);

@@ -37,6 +37,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDied, AActor *, DeadActor);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnResurrected, AActor *, ResurrectedActor);
 
 class USkillEffectManager;
+struct FCrystalId;
 
 /**
  * FEffectiveStats — a one-call snapshot of a character's effective (layered) stats,
@@ -151,9 +152,29 @@ public:
 
     /** Per-fight (Q-170j, Crown 2026-11-12): actions that cost actions used this turn, at most
      *  ActionPipsConstants::SKILLS_PER_TURN_MAX. Counted by the orchestrator, reset at the holder's turn start; the
-     *  HUD shows "Skills 2/3". Broadcasts OnActionsChanged. Not saved. */
+     *  HUD shows "Skills 2/2" (B-645: SKILLS_PER_TURN_MAX 2). Broadcasts OnActionsChanged. Not saved. */
     UPROPERTY(ReplicatedUsing = OnRep_SkillsUsedThisTurn, BlueprintReadOnly, Category = "Combat|Actions")
     int32 SkillsUsedThisTurn = 0;
+
+    /** Per-fight (B-645, D-282): Utility actions used this turn (items, Position, Flee), at most UTILITY_PER_TURN_MAX;
+     *  reset with SkillsUsedThisTurn. Not saved. */
+    UPROPERTY(ReplicatedUsing = OnRep_SkillsUsedThisTurn, BlueprintReadOnly, Category = "Combat|Actions")
+    int32 UtilityUsedThisTurn = 0;
+
+    /** Per-fight (B-645, D-282): Defend and Position (a row move) are once a turn. Reset with SkillsUsedThisTurn. */
+    UPROPERTY(ReplicatedUsing = OnRep_SkillsUsedThisTurn, BlueprintReadOnly, Category = "Combat|Actions")
+    bool bDefendedThisTurn = false;
+    UPROPERTY(ReplicatedUsing = OnRep_SkillsUsedThisTurn, BlueprintReadOnly, Category = "Combat|Actions")
+    bool bMovedThisTurn = false;
+
+    /** Per-fight (B-645, D-282): the holder's own turns counted toward the Action Stone in hand's next gain (its
+     *  countdown, "Action Stone 1/3"); it gains at the count's EveryTurns. Not saved. */
+    UPROPERTY(ReplicatedUsing = OnRep_SkillsUsedThisTurn, BlueprintReadOnly, Category = "Combat|Actions")
+    int32 ActionStoneTurnsCounted = 0;
+
+    /** Per-fight (B-645, D-282): turn starts left on Second Wind (+1 action each). Not saved. */
+    UPROPERTY(ReplicatedUsing = OnRep_SkillsUsedThisTurn, BlueprintReadOnly, Category = "Combat|Actions")
+    int32 SecondWindTurnsLeft = 0;
 
     UPROPERTY(ReplicatedUsing = OnRep_bIsAlive, BlueprintReadOnly, Category = "Combat")
     bool bIsAlive;
@@ -479,9 +500,22 @@ public:
     UFUNCTION(BlueprintPure, Category = "Combat|Actions")
     int32 GetActionPoints() const;
 
-    /** 2 + 1 per whole 100 action points, at most the safety cap (ActionPipsRules::MaxActionsForPoints). */
+    /** B-645 (D-282 final): GetMaxActionsBase with the Max Actions Buff / Debuff, within the floor and the cap. */
     UFUNCTION(BlueprintPure, Category = "Combat|Actions")
     int32 GetMaxActions() const;
+
+    /** B-645 (D-282 final): Max Actions before buffs: the Body pillar level's capacity, filled by the Reflex points
+     *  (ActionPipsRules::MaxActionsForBodyAndReflex, the one place the source is chosen). */
+    UFUNCTION(BlueprintPure, Category = "Combat|Actions")
+    int32 GetMaxActionsBase() const;
+
+    /** B-645 (D-282 final): Max Actions' capacity from the Body pillar level (GetWorldBody). */
+    UFUNCTION(BlueprintPure, Category = "Combat|Actions")
+    int32 GetMaxActionsCapacity() const;
+
+    /** B-645 (D-282 final): the character's Reflex points plus gear's at their tier worth (no Body multiplier). */
+    UFUNCTION(BlueprintPure, Category = "Combat|Actions")
+    int32 GetReflexPointsForActions() const;
 
     /** The action points toward the next Max Action (175 -> 75), for "Max 3 (+75/100)". */
     UFUNCTION(BlueprintPure, Category = "Combat|Actions")
@@ -520,7 +554,8 @@ public:
     // Server only, like the EP functions (B-131): plain calls run on the authority. Each broadcasts
     // OnActionsChanged when the count changes.
 
-    /** Fight start: 1 action, capped at Max (D-274; was the regain, Q-170). */
+    /** Fight start: a full bank, Max (B-645, D-282; was D-274's 1). Clears the per-turn counts, Second Wind and the
+     *  Action Stone count. */
     UFUNCTION(BlueprintCallable, Category = "Combat|Actions")
     void ResetActionsForFight();
 
@@ -536,8 +571,29 @@ public:
     /** Q-170j: one more action that cost actions this turn (SkillsUsedThisTurn). Server only. */
     void NoteSkillUsed();
 
-    /** Q-170j: the holder's turn starts (or a fight): no skills used yet. Server only. */
+    /** B-645 (D-282): one more action of Category this turn (Skill, Utility, Defend; Free counts nothing). Server only. */
+    void NoteActionUsed(EWoRActionCategory Category);
+
+    /** B-645 (D-282): a Position (row move) this turn: one Utility, once a turn. Server only. */
+    void NotePositionUsed();
+
+    /** B-645: what the holder used this turn, for ActionPipsRules::CanUseCategory. */
+    FWoRTurnActionUse GetTurnActionUse() const;
+
+    /** Q-170j: the holder's turn starts (or a fight): no skills used yet (B-645: nor Utility, Defend, Position). Server only. */
     void ResetSkillsUsedThisTurn();
+
+    /** B-645 (D-282): the Action Stone in the stone socket of the weapon in hand, if any (only the weapon in hand counts). */
+    bool GetActionStoneInHand(FCrystalId &OutStone) const;
+
+    /** B-645 (D-282): Second Wind for Turns of the holder's next turn starts (+1 action each); a second use restarts
+     *  the count, never stacks. Server only. */
+    void StartSecondWind(int32 Turns);
+
+    /** B-645 (D-282): the turn-start gains past the +1 regain: the Action Stone in hand counts one turn and gains at its
+     *  count; Second Wind gives its +1. The gains may pass Max (bonus actions, lost at turn end, as Gain Action's). The
+     *  orchestrator calls it after the regain and before the waiting changes. Server only. */
+    void ApplyTurnStartActionGains();
 
     /** Pays an action cost: false, and nothing spent, when Amount is not positive or above CurrentActions. */
     UFUNCTION(BlueprintCallable, Category = "Combat|Actions")

@@ -204,6 +204,8 @@ public:
 	/** B-582c: the Act tag's plate and text colours as drawn (debug, specs); transparent before the widget is built. */
 	FLinearColor GetActTabFill() const;
 	FLinearColor GetActTabTextColour() const;
+	/** B-644b (specs): the durability tab's plate as drawn: the Act box's black panel; transparent before the widget is built. */
+	FLinearColor GetDurabilityTabFill() const;
 	/** B-582c: Accent darkened until white text on it reads well (about the old violet's contrast), and an outline that
 	 *  shows on the dark panel (the pale crystal outline for a near-black colour such as Darkness). */
 	static void MakeSelectorColours(const FLinearColor &Accent, FLinearColor &OutFill, FLinearColor &OutOutline);
