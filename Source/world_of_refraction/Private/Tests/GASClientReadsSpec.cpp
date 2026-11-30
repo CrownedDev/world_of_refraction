@@ -1,8 +1,4 @@
-// GASClientReadsSpec.cpp
-// B-318 (Q-042ye, Q-318): co-op guests read effects from GAS. At UseGAS 1 the server's effect mirror keeps its GAS
-// read of the held effects (turns left from the tracker) in a replicated snapshot; an actor without authority (a
-// simulated proxy, as a guest sees another player's character) reads that snapshot, not its stored list, so it lists
-// the same effects and turns as the server. At UseGAS 0 nothing changes.
+// Q-318
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +25,6 @@ BEGIN_DEFINE_SPEC(FGASClientReadsSpec, "WoR.GAS.ClientReads",
 	AActor *Hero = nullptr;
 	AActor *Foe = nullptr;
 
-	/** A burn and a Defense debuff from the foe, then one holder turn (the tracker counts one down). */
 	void ApplyMix()
 	{
 		EffectManager->ApplyEffect(Hero, FActiveSkillEffect::CreateDOT(TEXT("Client burn"), CLIENT_READS_DOT_ID, CLIENT_READS_DOT_VALUE,
@@ -42,7 +37,6 @@ BEGIN_DEFINE_SPEC(FGASClientReadsSpec, "WoR.GAS.ClientReads",
 		EffectManager->ProcessEndOfTurnEffects(Hero);
 	}
 
-	/** Same effects (by ID) with the same turns left. */
 	void TestSameHeld(const TCHAR *What, const TArray<FActiveSkillEffect> &Expected, const TArray<FActiveSkillEffect> &Actual)
 	{
 		TestEqual(FString::Printf(TEXT("%s: same number of effects"), What), Actual.Num(), Expected.Num());
@@ -69,7 +63,7 @@ void FGASClientReadsSpec::Define()
 		Mirror = FWoRTestWorld::AddEffectMirror(Hero);
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Mirror"), Mirror))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 	});
 
@@ -92,7 +86,6 @@ void FGASClientReadsSpec::Define()
 		if (!EffectManager) return;
 		UWoREffectMirrorComponent::SetReadsFromGAS(true);
 		ApplyMix();
-		// Read before anything could resync: the effect events' syncs alone must have filled it.
 		const TArray<FActiveSkillEffect> Snapshot = Mirror->GetHeldSnapshot();
 		TestEqual(TEXT("both effects in the snapshot"), Snapshot.Num(), 2);
 		for (const FActiveSkillEffect &Held : Snapshot)
@@ -110,7 +103,7 @@ void FGASClientReadsSpec::Define()
 		UWoREffectMirrorComponent::SetReadsFromGAS(true);
 		ApplyMix();
 		const TArray<FActiveSkillEffect> ServerHeld = EffectManager->GetHeldEffects(Hero);
-		Hero->SetRole(ROLE_SimulatedProxy); // as a co-op guest sees another player's character
+		Hero->SetRole(ROLE_SimulatedProxy);
 		TestSameHeld(TEXT("client read, empty stored list"), ServerHeld, Mirror->ReadHeldEffects(TArray<FActiveSkillEffect>()));
 		TestSameHeld(TEXT("client read through the effect manager"), ServerHeld, EffectManager->GetHeldEffects(Hero));
 	});
@@ -122,7 +115,7 @@ void FGASClientReadsSpec::Define()
 		ApplyMix();
 		const TArray<FActiveSkillEffect> ServerHeld = EffectManager->GetHeldEffects(Hero);
 		Hero->SetRole(ROLE_SimulatedProxy);
-		UWoREffectMirrorComponent::SetReadsFromGAS(false); // this client's own switch; the server's snapshot says 1
+		UWoREffectMirrorComponent::SetReadsFromGAS(false);
 		TestSameHeld(TEXT("client follows the server through the effect manager"), ServerHeld, EffectManager->GetHeldEffects(Hero));
 	});
 
@@ -138,4 +131,4 @@ void FGASClientReadsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

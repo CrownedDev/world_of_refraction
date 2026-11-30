@@ -1,7 +1,4 @@
-// FrontEndSpec.cpp
-// B-537 (D-232): the title is its own level. The menu level exists once the default map is not the hub; Play pressed
-// straight in the hub or a trial with no save goes there; the game menu's Quit goes there outside a run. The travel
-// itself and the title opening in the level are the PIE sheet (docs/PIE/B-537.md).
+// D-232
 
 #if WITH_DEV_AUTOMATION_TESTS
 

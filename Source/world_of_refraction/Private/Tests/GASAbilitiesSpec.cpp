@@ -1,20 +1,6 @@
-// GASAbilitiesSpec.cpp
-// B-043b (Q-043b): a combatant's skills as granted UWoRGameplayAbility specs (one per skill, the skill as source
-// object, its Ability.Shape.* tags), granted at fight start and cleared at fight end; with
-// `wor.Abilities.UseGAS 1` an action starts through its skill's ability, which runs the same executor call, spends
-// the same EP once and ends when the action completes. The action runs headless as in WoR.Balance.Sim.OneFight
-// (a montage-less weapon attack, wor.Combat.InstantImpacts 1).
-// B-043c (Q-043c): through its ability, the attack's impacts arrive as Event.Combat.Impact at the ability's
-// WaitGameplayEvent task and resolve to the same damage as the old path (same battle seed); an impact on an actor
-// with no running ability takes the old path.
+// Q-043b, Q-043c
 
-// B-043e (Q-043e): an AOE spell, an Instant spell and a support (self) spell, cast the same headless way, each
-// resolve through one Event.Combat.SpellResolve.AOE / .Instant / .Support at their ability's WaitGameplayEvent task,
-// with the same result as the old path.
-// B-043f (Q-043f): through its ability, an action's EP is committed and paid by the ability (once, the same amount),
-// and an all-AI 1v1 runs to the same end at both switch values, every impact through an ability.
-// B-043g (Q-043g): a ritual arms and fires through its ability (two activations), paid once at the arm, with the
-// old path's damage and EP.
+// Q-043e, Q-043f, Q-043g
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,30 +30,18 @@ namespace
 	constexpr int32 ABILITIES_SPEC_STRIKE_DAMAGE = 30;
 	constexpr int32 ABILITIES_SPEC_STRIKE_EP = 6;
 	constexpr int32 ABILITIES_SPEC_START_EP = 40;
-	/** Next-tick timers only once the instant-impact seam is on: a few frames settle one action. */
 	constexpr int32 ABILITIES_SPEC_ACTION_FRAMES = 10;
-	/** B-043c: a multi-hit strike, so every impact's routing is checked. */
 	constexpr int32 ABILITIES_SPEC_MULTI_HIT_COUNT = 3;
-	/** B-043c: one battle seed for both paths, so their rolls match. */
 	constexpr int32 ABILITIES_SPEC_BATTLE_SEED = 4307;
-	/** B-043d: a projectile spell; a burst of three, spaced well inside the frame budget. */
 	constexpr int32 ABILITIES_SPEC_BOLT_DAMAGE = 24;
 	constexpr int32 ABILITIES_SPEC_BOLT_EP = 5;
 	constexpr int32 ABILITIES_SPEC_BURST_COUNT = 3;
 	constexpr float ABILITIES_SPEC_BURST_INTERVAL = 0.05f;
-	/** Test-world frames are 0.01 s: the combatants share a spot, so a projectile lands in a few frames and a
-	 *  burst's last spawn comes after 0.1 s; this budget is several times that. */
 	constexpr int32 ABILITIES_SPEC_PROJECTILE_FRAMES = 200;
-	/** Units between the duellists: about 0.33 s of flight at the default 1500 units/s. */
 	constexpr float ABILITIES_SPEC_DUEL_RANGE = 500.0f;
-	/** Inside the burst's first interval (5 frames): the first projectile is out, the second not yet. */
 	constexpr int32 ABILITIES_SPEC_BURST_CANCEL_FRAMES = 2;
-	/** B-043e: upper bound for one spell-shape action to settle (test ticks are 0.01s; spans the executor's 10s
-	 *  timeout, as WoR.Skills.SupportNoBuildup); the run stops as soon as the turn moves on. */
 	constexpr int32 ABILITIES_SPEC_SHAPE_SETTLE_FRAMES = 1100;
-	/** B-043f: a whole all-AI 1v1 at ~3 frames a turn (as WoR.Balance.Sim.OneFight); reaching it means a stall. */
 	constexpr int32 ABILITIES_SPEC_FIGHT_TICK_CAP = 3000;
-	/** B-043g: a ritual Strike fires one normal turn after its arm; turns played at most before calling it stalled. */
 	constexpr int32 ABILITIES_SPEC_RITUAL_DELAY_TURNS = 1;
 	constexpr int32 ABILITIES_SPEC_RITUAL_MAX_TURNS = 6;
 
@@ -86,14 +60,11 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 	ACombatOrchestrator *Orchestrator = nullptr;
 	UAbilityData *Strike = nullptr;
 	USpellData *Bolt = nullptr;
-	/** B-043e: the AOE / Instant / support spell of the current case. */
 	USpellData *ShapeSpell = nullptr;
 	int32 Activations = 0;
 	int32 Ends = 0;
-	/** B-043f: every ability instance that activated (fight end clears the specs, so the counts are read here). */
 	TArray<TStrongObjectPtr<UWoRGameplayAbility>> ActivatedAbilities;
 
-	/** An initialised ASC on Actor that counts its abilities' activations and ends. */
 	UAbilitySystemComponent *GiveASC(AActor *Actor)
 	{
 		if (!Actor)
@@ -115,7 +86,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		return ASC;
 	}
 
-	/** A combatant whose owned weapon's attack is Strike (as WoR.Balance.Sim.OneFight arms its fighters). */
 	AActor *SpawnArmed(bool bAIControlled)
 	{
 		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
@@ -137,7 +107,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		return Char ? Char->CurrentHP : 0;
 	}
 
-	/** Gives Actor a scene root (if it has none) and moves it to Location. */
 	static void PlaceAt(AActor *Actor, const FVector &Location)
 	{
 		if (!Actor)
@@ -153,7 +122,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		Actor->SetActorLocation(Location);
 	}
 
-	/** Sum of Count over the instances of Actor's ability for Skill. */
 	template <typename CountType>
 	static int32 SumOverInstances(AActor *Actor, const USkillDataBase *Skill, CountType Count)
 	{
@@ -171,7 +139,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		return Total;
 	}
 
-	/** Impacts Actor's Strike ability has taken as Event.Combat.Impact (B-043c). */
 	int32 ImpactEventsOf(AActor *Actor) const
 	{
 		return SumOverInstances(Actor, Strike, [](const UWoRGameplayAbility &Ability) { return Ability.GetImpactEventsResolved(); });
@@ -183,38 +150,30 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		int32 FoeDamage = 0;
 		int32 ImpactEvents = 0;
 		bool bStillListening = false;
-		/** B-043d */
 		int32 EPSpent = 0;
-		/** Why the executor refuses the action (empty when it is valid). */
 		FString Refusal;
 		int32 ProjectileEvents = 0;
 		int32 BurstSpawns = 0;
 		bool bStillListeningForProjectiles = false;
-		/** The turn moved on from the hero: the action completed. */
 		bool bTurnMovedOn = false;
-		/** B-043f: costs the hero's ability for the skill committed and paid. */
 		int32 CostsCommitted = 0;
 	};
 
-	/** B-043c: Hero's Strike on Foe in a fresh world (the battle seed set by the caller), one switch value. */
 	FStrikeOutcome RunStrike(bool bThroughAbility)
 	{
 		return RunSkill(bThroughAbility, Strike, /*bAIFoe*/ true, ABILITIES_SPEC_ACTION_FRAMES);
 	}
 
-	/** B-043d: Hero's Bolt on a foe that does not defend (no random defense roll), one switch value. */
 	FStrikeOutcome RunBolt(bool bThroughAbility)
 	{
 		return RunSkill(bThroughAbility, Bolt, /*bAIFoe*/ false, ABILITIES_SPEC_PROJECTILE_FRAMES);
 	}
 
-	/** B-043d review: Hero's Bolt through its ability, the ability cancelled CancelAfterFrames into the action. */
 	FStrikeOutcome RunBoltCancelled(int32 CancelAfterFrames)
 	{
 		return RunSkill(/*bThroughAbility*/ true, Bolt, /*bAIFoe*/ false, ABILITIES_SPEC_PROJECTILE_FRAMES, CancelAfterFrames);
 	}
 
-	/** Hero's Skill on Foe in a fresh world, one switch value; Frames ticked after the submit. */
 	FStrikeOutcome RunSkill(bool bThroughAbility, USkillDataBase *Skill, bool bAIFoe, int32 Frames, int32 CancelAfterFrames = INDEX_NONE)
 	{
 		FStrikeOutcome Outcome;
@@ -246,7 +205,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		HeroStats->MaxEP = ABILITIES_SPEC_START_EP;
 		HeroStats->CurrentEP = ABILITIES_SPEC_START_EP;
 		const int32 FoeHPBefore = CurrentHPOf(Foe);
-		// A projectile needs a distance to fly (the combatants have no root, so both sit at the origin).
 		if (Skill->IsA<USpellData>())
 		{
 			PlaceAt(Hero, FVector::ZeroVector);
@@ -307,8 +265,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		int32 CostsCommitted = 0;
 	};
 
-	/** B-043f: an all-AI 1v1 of Strike fighters, both with an ASC, in a fresh world at one switch value, run to its
-	 *  end (as WoR.Balance.Sim.OneFight; the caller sets wor.AI.ThinkDelayScale 0). */
 	FFightOutcome RunFight(bool bThroughAbility)
 	{
 		FFightOutcome Outcome;
@@ -358,15 +314,11 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		}
 		return Outcome;
 	}
-	/** B-043e: a montage-less Generic spell of one flightless shape (rooted; AfterEach removes it). AOE / Instant: one
-	 *  enemy-targeted cast entry of that delivery (as the sim's Instant spell, B-293). Support: a self-targeted spell
-	 *  with no cast entries and no damage (the loose path, SpawnSpellDelivery's support branch). */
 	USpellData *MakeShapeSpell(EWoRSpellResolveKind Kind)
 	{
 		USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
 		Spell->Name = TEXT("Montage-less Shape Spell");
 		Spell->BaseEnergyCost = ABILITIES_SPEC_BOLT_EP;
-		// Generic: castable by the test character (a Caster), as Bolt.
 		Spell->Element = ESpellElement::Generic;
 		if (Kind == EWoRSpellResolveKind::Support)
 		{
@@ -399,8 +351,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		bool bTurnMovedOn = false;
 	};
 
-	/** B-043e: Hero casts ShapeSpell in a fresh world (at Foe, or at itself for a support spell), one switch value,
-	 *  until the turn moves on. */
 	FShapeOutcome RunShape(bool bThroughAbility)
 	{
 		FShapeOutcome Outcome;
@@ -418,7 +368,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		WoRSkillAbilities::SetUsesAbilities(bThroughAbility);
 		AActor *Hero = SpawnArmed(false);
 		GiveASC(Hero);
-		// Not AI-driven: no defense is rolled, so every hit lands (as the bolt cases).
 		AActor *Foe = SpawnArmed(false);
 		UCharacterDataComponent *HeroStats = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!Orchestrator || !Foe || !HeroStats)
@@ -461,8 +410,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		return Outcome;
 	}
 
-	/** B-043e: one shape's case: the same result at wor.Abilities.UseGAS 0 and 1, and exactly one event of its kind
-	 *  through the ability (none on the old path). */
 	void CheckShapeParity(EWoRSpellResolveKind Kind)
 	{
 		ShapeSpell = MakeShapeSpell(Kind);
@@ -494,15 +441,11 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 	{
 		bool bRan = false;
 		FString Refusal;
-		/** The arm ended the hero's turn without striking. */
 		bool bArmed = false;
 		int32 FoeDamageAtArm = 0;
 		int32 FoeDamage = 0;
-		/** EP paid by the arm (read right after it). */
 		int32 EPSpent = 0;
-		/** EP when the run ends, after the turn-start refills (B-173). */
 		int32 EPAtEnd = 0;
-		/** EP never dropped below its after-arm value, so the fire paid nothing. */
 		bool bFirePaidNothing = false;
 		int32 Activations = 0;
 		int32 Ends = 0;
@@ -511,8 +454,6 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		int32 ImpactEvents = 0;
 	};
 
-	/** B-043g: Hero arms Strike as a ritual (ActivationDelay) on a foe that does not defend, in a fresh world at one
-	 *  switch value; normal turns are ended until the Execution turn has fired it (the foe took damage) or the cap. */
 	FRitualOutcome RunRitual(bool bThroughAbility)
 	{
 		FRitualOutcome Outcome;
@@ -562,14 +503,13 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		TestWorld->Tick(ABILITIES_SPEC_ACTION_FRAMES);
 		Outcome.bArmed = Orchestrator->GetCurrentActor() != Hero;
 		Outcome.FoeDamageAtArm = FoeHPBefore - CurrentHPOf(Foe);
-		// B-173: the hero's later turn starts refill EP, so the cost is read right after the arm.
 		Outcome.EPSpent = ABILITIES_SPEC_START_EP - HeroStats->CurrentEP;
 		const int32 EPAfterArm = HeroStats->CurrentEP;
 
 		for (int32 Turn = 0; Turn < ABILITIES_SPEC_RITUAL_MAX_TURNS && CurrentHPOf(Foe) == FoeHPBefore &&
 							 Orchestrator->GetCombatState() == ECombatState::InProgress; ++Turn)
 		{
-			Orchestrator->OnActionCompleted(); // ends the current normal turn; the Execution turn fires inside the advance
+			Orchestrator->OnActionCompleted();
 			for (int32 Frame = 0; Frame < ABILITIES_SPEC_SHAPE_SETTLE_FRAMES && TurnManager->GetCurrentTurnType() == ETurnType::Execution; ++Frame)
 			{
 				TestWorld->Tick();
@@ -580,7 +520,7 @@ BEGIN_DEFINE_SPEC(FGASAbilitiesSpec, "WoR.GAS.Abilities",
 		Outcome.bRan = true;
 		Outcome.FoeDamage = FoeHPBefore - CurrentHPOf(Foe);
 		Outcome.EPAtEnd = HeroStats->CurrentEP;
-		Outcome.bFirePaidNothing = HeroStats->CurrentEP >= EPAfterArm; // only refills since the arm
+		Outcome.bFirePaidNothing = HeroStats->CurrentEP >= EPAfterArm;
 		Outcome.Activations = Activations;
 		Outcome.Ends = Ends;
 		for (const TStrongObjectPtr<UWoRGameplayAbility> &Ability : ActivatedAbilities)
@@ -607,14 +547,12 @@ void FGASAbilitiesSpec::Define()
 		Strike->ExecutionType = EAbilityExecutionType::Melee;
 		Strike->bIsAttack = true;
 		Strike->AddToRoot();
-		// B-043d: an offensive projectile spell, one Projectile cast entry (a burst sets its Count).
 		Bolt = NewObject<USpellData>(GetTransientPackage());
 		Bolt->Name = TEXT("Montage-less Bolt");
 		Bolt->BaseDamage = ABILITIES_SPEC_BOLT_DAMAGE;
 		Bolt->BaseEnergyCost = ABILITIES_SPEC_BOLT_EP;
 		Bolt->ExecutionType = EAbilityExecutionType::Ranged;
 		Bolt->TargetType = ETargetType::Enemy;
-		// Generic (inherit) is castable by any Caster (the test character's class), so no element gate refuses it.
 		Bolt->Element = ESpellElement::Generic;
 		Bolt->DeliveryType = ESpellDeliveryType::Projectile;
 		FSkillCastEntry &BoltCast = Bolt->CastArray.AddDefaulted_GetRef();
@@ -624,7 +562,6 @@ void FGASAbilitiesSpec::Define()
 		Activations = 0;
 		Ends = 0;
 		SetAbilitiesSpecCVar(TEXT("wor.Combat.InstantImpacts"), 1);
-		// One battle seed for every case: no random roll (or a seed left by an earlier spec) decides a damage check.
 		SetAbilitiesSpecCVar(TEXT("wor.Battle.Seed"), ABILITIES_SPEC_BATTLE_SEED);
 	});
 
@@ -722,7 +659,6 @@ void FGASAbilitiesSpec::Define()
 			{
 				return;
 			}
-			// CheckCost prices the plain cast with no action: enough EP for it.
 			HeroStats->MaxEP = ABILITIES_SPEC_START_EP;
 			HeroStats->CurrentEP = ABILITIES_SPEC_START_EP;
 			ASC->TryActivateAbility(Handle);
@@ -767,8 +703,6 @@ void FGASAbilitiesSpec::Define()
 				WoRSkillAbilities::SetUsesAbilities(bThroughAbility);
 				AActor *Hero = SpawnArmed(false);
 				GiveASC(Hero);
-				// Not AI-driven: no defense is rolled for it, so the single hit always lands (an AI foe could block
-				// it on some seeds). Its turn then waits for input, far past these frames.
 				AActor *Foe = SpawnArmed(false);
 				UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
 				UCharacterDataComponent *HeroStats = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
@@ -776,7 +710,6 @@ void FGASAbilitiesSpec::Define()
 				{
 					return;
 				}
-				// Equal stats: the tie-break gives the local party (Hero) turn 1.
 				Orchestrator->StartCombat({Hero}, {Foe});
 				if (!TestTrue(TEXT("Turn 1 is Hero's"), Orchestrator->GetCurrentActor() == Hero))
 				{
@@ -1064,8 +997,6 @@ void FGASAbilitiesSpec::Define()
 			TestEqual(TEXT("No ability ran on the old path"), OldPath.Activations, 0);
 			TestTrue(TEXT("Abilities ran the fight"), ThroughAbility.Activations > 0);
 			TestEqual(TEXT("Every ability ended"), ThroughAbility.Ends, ThroughAbility.Activations);
-			// Strict on purpose: one battle seed, and Strike passes every gate, so each activation reaches its pay point;
-			// a mismatch means an action paid outside its ability or not at all.
 			TestEqual(TEXT("Every action's cost paid through its ability"), ThroughAbility.CostsCommitted, ThroughAbility.Activations);
 			TestTrue(TEXT("Impacts landed"), ThroughAbility.ImpactFrames > 0);
 			TestEqual(TEXT("Every impact through an ability"), ThroughAbility.ImpactEvents, ThroughAbility.ImpactFrames);
@@ -1102,4 +1033,4 @@ void FGASAbilitiesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
