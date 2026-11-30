@@ -43,6 +43,10 @@ struct FLoadoutV2SkillRowRef
 	/** B-643 (Q-643): the "+ Add skill" line after the filled slots; it points at the next free slot, or at no row
 	 *  (Row INDEX_NONE) when every slot is used. Innate spells has one per school, so its Tab is that school's. */
 	bool bAdd = false;
+	/** B-653: the entry (of the page's Entries) the line belongs to. */
+	int32 Entry = INDEX_NONE;
+	/** B-653 (Crown): the entry's section header ("Arming Sword  0/12"), no slot. */
+	bool bHeader = false;
 
 	bool IsFullAddRow() const { return bAdd && Row == INDEX_NONE; }
 };
@@ -71,6 +75,9 @@ namespace WoRLoadoutV2Skills
 	 *  next free slot (or, every slot used, an Add line that points at none). Innate spells: each school's filled
 	 *  spells, then that school's Add line (its picker offers only its school). Empty for a bad entry or no slots. */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2SkillRowRef> GetShownRows(const FLoadoutV2SkillsPage &Page, int32 Entry);
+
+	/** B-653 (Crown): the Skills page as B-647's sections: each entry's header, then (while open) its GetShownRows. */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV2SkillRowRef> GetSectionRows(const FLoadoutV2SkillsPage &Page, const TSet<int32> &ClosedEntries);
 
 	/** B-643: an Add line's right end: "2 of 3 free", or "all 3 slots used"; a school's starts with its name. */
 	WORLD_OF_REFRACTION_API FText GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry, const FLoadoutV2SkillRowRef &Add);
