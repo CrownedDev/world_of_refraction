@@ -715,6 +715,81 @@ void FInventoryScreenSpec::Define()
 			TestTrue(TEXT("the fixed crystal stays"), Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.Crystal.Id == Gem);
 			TestFalse(TEXT("the note says why"), Note.IsEmpty());
 		});
+
+		It("on the Inventory page: the set is one tile; Break down beside Sell asks, B cancels, again splits it; Strip sockets on a socketed piece", [this, MakeSet]()
+		{
+			if (!IsReady()) return;
+			FGuid Main, Off;
+			MakeSet(Main, Off);
+			UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+			UWeaponData *Spare = NewObject<UWeaponData>(GetTransientPackage());
+			Spare->Name = TEXT("Screen spare");
+			Inventory->AddWeapon(Spare);
+			const FGuid SpareID = IDOf(Spare);
+			const FCrystalId Gem(ECrystalType::Garnet, EItemTier::F_Tier);
+			Inventory->AddCrystal(Gem);
+			if (!TestTrue(TEXT("the Garnet in the spare"), Inventory->AttachCrystalToWeapon(SpareID, Gem))) return;
+
+			const FInventoryScreenPage Gear = PageOf(EInventoryScreenTab::Gear);
+			const int32 SetTile = FindGear(Gear, Main);
+			if (!TestTrue(TEXT("the set is one tile"), SetTile != INDEX_NONE && Gear.Tiles[SetTile].SetOffHandID == Off)) return;
+			TestEqual(TEXT("its off hand has no tile alone"), FindGear(Gear, Off), INDEX_NONE);
+
+			ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+			if (!TestNotNull(TEXT("screen"), Screen)) return;
+			Screen->ActivateWidget();
+			const auto LightTile = [Screen](const FGuid &ID)
+			{
+				const int32 Tile = FindGear(Screen->GetInventorySide(), ID);
+				while (Tile != INDEX_NONE && Screen->GetInventoryTile() < Tile) Screen->MoveInventoryTile(1, 0);
+				while (Tile != INDEX_NONE && Screen->GetInventoryTile() > Tile) Screen->MoveInventoryTile(-1, 0);
+				return Tile != INDEX_NONE;
+			};
+			const auto PieceButton = [Screen]()
+			{
+				const TArray<ULoadoutV2ScreenWidget::FInventoryAction> &Actions = Screen->GetInventoryActions();
+				return Actions.IsValidIndex(ULoadoutV2ScreenWidget::ACTION_PIECE) ? Actions[ULoadoutV2ScreenWidget::ACTION_PIECE].Label.ToString() : FString();
+			};
+			if (!TestTrue(TEXT("the set lit"), LightTile(Main))) return;
+			TestEqual(TEXT("Break down beside Sell"), PieceButton(), FString(TEXT("Break down")));
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestTrue(FString::Printf(TEXT("it asks first (%s)"), *Screen->GetMessage().ToString()),
+					 Screen->IsInventoryPieceAsked() && Screen->GetMessage().ToString().Contains(TEXT("will be destroyed")) && Pool->GetSetPartner(Main) == Off);
+			Screen->PressBack();
+			TestTrue(TEXT("B cancels; still a set, the screen stays"), !Screen->IsInventoryPieceAsked() && Pool->GetSetPartner(Main) == Off && Screen->IsActivated());
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestTrue(TEXT("again: the set is split"), Pool->GetGearSets().IsEmpty());
+			TestTrue(TEXT("both hands are tiles again"), FindGear(Screen->GetInventorySide(), Main) != INDEX_NONE && FindGear(Screen->GetInventorySide(), Off) != INDEX_NONE);
+			TestTrue(TEXT("an empty piece: no fourth button"), LightTile(Main) && PieceButton().IsEmpty());
+
+			if (!TestTrue(TEXT("the spare lit"), LightTile(SpareID))) return;
+			TestEqual(TEXT("Strip sockets beside Sell"), PieceButton(), FString(TEXT("Strip sockets")));
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestFalse(TEXT("asked, not done"), Inventory->FindOwnedWeapon(SpareID)->AttachedItem.IsEmpty());
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestTrue(TEXT("again: its sockets are empty"), Inventory->FindOwnedWeapon(SpareID)->AttachedItem.IsEmpty());
+		});
+
+		It("Equip on… a set from the Inventory page lights its tile on the main hand grid", [this, MakeSet]()
+		{
+			if (!IsReady()) return;
+			FGuid Main, Off;
+			MakeSet(Main, Off);
+			ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+			if (!TestNotNull(TEXT("screen"), Screen)) return;
+			Screen->ActivateWidget();
+			const int32 Tile = FindGear(Screen->GetInventorySide(), Main);
+			if (!TestTrue(TEXT("the set's tile"), Tile != INDEX_NONE)) return;
+			while (Screen->GetInventoryTile() < Tile) Screen->MoveInventoryTile(1, 0);
+			Screen->PressEquipOn();
+			if (!TestEqual(TEXT("the Equipment page"), Screen->GetPageIndex(), ULoadoutV2ScreenWidget::EQUIPMENT_PAGE)) return;
+			Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected());
+			Screen->PressA(); // + Add equipment: the main hand grid
+			const TArray<FLoadoutV2WindowItem> &Items = Screen->GetItems();
+			TestTrue(TEXT("the set's tile is lit"), Screen->IsGridOpen() && Items.IsValidIndex(Screen->GetSelected()) && Items[Screen->GetSelected()].IsSet() &&
+														Items[Screen->GetSelected()].Weapon.PersistentID == Main);
+		});
 	});
 
 	It("B-641 (Q-641): the Equipment list has a Gear and an Items section; A or a click on a header closes and opens it", [this]()

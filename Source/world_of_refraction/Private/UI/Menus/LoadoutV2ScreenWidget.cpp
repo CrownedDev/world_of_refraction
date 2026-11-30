@@ -49,6 +49,46 @@
 
 bool ULoadoutV2ScreenWidget::bSimpleView = false;
 
+namespace LoadoutV2PieceOptions
+{
+	/** Strip sockets has something to take off: a stone, or a crystal that isn't fixed (B-532). */
+	template <class TEntry>
+	bool HasStrippable(const TEntry &Gear)
+	{
+		return !Gear.StoneSocket.IsEmpty() || (!Gear.AttachedItem.IsEmpty() && !GearSockets::IsCrystalFixed(Gear));
+	}
+
+	FText GetName(ELoadoutV2PieceOption Option)
+	{
+		switch (Option)
+		{
+		case ELoadoutV2PieceOption::BreakDown:
+			return LOCTEXT("PieceOptionBreakDown", "Break down");
+		case ELoadoutV2PieceOption::StripSockets:
+			return LOCTEXT("PieceOptionStripSockets", "Strip sockets");
+		case ELoadoutV2PieceOption::Swap:
+		default:
+			return LOCTEXT("PieceOptionSwap", "Swap");
+		}
+	}
+
+	/** The member's owned weapon or adapter GearID has something Strip sockets takes off. */
+	bool CanStrip(const UInventoryComponent *Inventory, const FGuid &GearID)
+	{
+		if (!Inventory)
+		{
+			return false;
+		}
+		if (const FWeaponInventoryEntry *Weapon = Inventory->FindOwnedWeapon(GearID))
+		{
+			return HasStrippable(*Weapon);
+		}
+		const FRingInventoryEntry *Adapter = Inventory->FindOwnedRing(GearID);
+		return Adapter && HasStrippable(*Adapter);
+	}
+}
+
+
 namespace LoadoutV2ScreenStyle
 {
 	// This screen's own layout (mockups menus/loadout/v2, 1280x720, at 1080p); the shared look is WoRMenuStyle.
@@ -1109,6 +1149,18 @@ void ULoadoutV2ScreenWidget::RefreshInventoryActions()
 	const FInventoryScreenVerb *Give = Verbs.FindByPredicate([](const FInventoryScreenVerb &Verb) { return Verb.Verb == EInventoryVerb::Give; });
 	InvActions.Add({LOCTEXT("ActionGiveTo", "{Toggle}  Give to…"), Give ? Give->Refusal : LOCTEXT("GiveNone", "Nothing gives this yet.")});
 	InvActions.Add({LOCTEXT("ActionSell", "Sell"), LOCTEXT("SellAtBlacksmith", "Sold at the Blacksmith.")});
+	// B-655 (Q-655): Break down on a set, Strip sockets on a socketed piece; only where it applies (not worn).
+	if (!IsOnPouch() && !Tile.bWorn)
+	{
+		if (Tile.IsSet())
+		{
+			InvActions.Add({LOCTEXT("ActionBreakDown", "Break down"), FText::GetEmpty()});
+		}
+		else if (LoadoutV2PieceOptions::CanStrip(WoRGive::FindMemberInventory(GetWorld(), Member), Tile.Row.GearID))
+		{
+			InvActions.Add({LOCTEXT("ActionStripSockets", "Strip sockets"), FText::GetEmpty()});
+		}
+	}
 }
 
 void ULoadoutV2ScreenWidget::RefreshDetails()
@@ -1815,6 +1867,10 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 		if (bGiving)
 		{
 			return LOCTEXT("HintsInventoryGive", "{Arrows}  Pick        {Confirm}  Give        {Back}  Back");
+		}
+		if (IsInventoryPieceAsked())
+		{
+			return LOCTEXT("HintsInventoryPieceAsk", "{Confirm}  Yes        {Back}  Cancel"); // B-655
 		}
 		return bOnInvKinds ? LOCTEXT("HintsInventoryKinds", "{Arrows}  Gear / Pouch        {Tabs}  Page        {SubTabs}  Character        {Second}  Sort        {Back}  Back")
 			   : IsAboveInventoryTiles()
@@ -2995,6 +3051,39 @@ void ULoadoutV2ScreenWidget::PressGive()
 	RefreshView();
 }
 
+bool ULoadoutV2ScreenWidget::IsInventoryPieceAsked() const
+{
+	return InvAskedGear.IsValid() && IsInventoryBox() && InvPage.Tiles.IsValidIndex(InvSelected) && InvPage.Tiles[InvSelected].Row.GearID == InvAskedGear;
+}
+
+void ULoadoutV2ScreenWidget::PressInventoryPieceOption()
+{
+	if (!InvActions.IsValidIndex(ACTION_PIECE) || !InvPage.Tiles.IsValidIndex(InvSelected) || !Members.IsValidIndex(MemberIndex))
+	{
+		return;
+	}
+	const FInventoryScreenTile Tile = InvPage.Tiles[InvSelected];
+	if (!IsInventoryPieceAsked())
+	{
+		// D-231: its crystals and stones are destroyed, so the first press asks (A or the button again does it).
+		InvAskedGear = Tile.Row.GearID;
+		FFormatNamedArguments What;
+		What.Add(TEXT("What"), WoRLoadoutScreen::GetStripWarning());
+		Message = WoRKeyHints::Format(LOCTEXT("InventoryPieceAsk", "{What}  {Confirm} Yes   {Back} Cancel"), WoRKeyHints::IsGamepad(this), What);
+		RefreshView();
+		return;
+	}
+	InvAskedGear.Invalidate();
+	FText Note;
+	const FText Refusal = Tile.IsSet() ? WoRLoadoutScreen::BreakDownSet(GetWorld(), Members[MemberIndex], Tile.Row.GearID, Note)
+									   : WoRLoadoutScreen::StripSockets(GetWorld(), Members[MemberIndex], Tile.Row.GearID, Note);
+	Message = !Refusal.IsEmpty() ? Refusal
+			  : !Note.IsEmpty()	 ? Note
+			  : Tile.IsSet()	 ? LOCTEXT("PieceBrokenDown", "Broken down: both pieces are back, their sockets empty.")
+								 : LOCTEXT("PieceStripped", "Its sockets are emptied.");
+	RefreshData(); // the set's tile is two pieces now
+}
+
 void ULoadoutV2ScreenWidget::PressInventoryButton(int32 Button)
 {
 	if (!InvActions.IsValidIndex(Button) || !InvPage.Tiles.IsValidIndex(InvSelected) || !Members.IsValidIndex(MemberIndex))
@@ -3010,6 +3099,10 @@ void ULoadoutV2ScreenWidget::PressInventoryButton(int32 Button)
 		else if (Button == ACTION_GIVE)
 		{
 			PressGive();
+		}
+		else if (Button == ACTION_PIECE)
+		{
+			PressInventoryPieceOption();
 		}
 		else
 		{
@@ -3744,6 +3837,7 @@ void ULoadoutV2ScreenWidget::MoveInventoryTile(int32 DeltaX, int32 DeltaY)
 	}
 	const int32 Columns = GetGridColumns();
 	Message = FText::GetEmpty();
+	InvAskedGear.Invalidate(); // B-655: an asked Break down / Strip sockets is the lit tile's only
 	if (bGiving)
 	{
 		// The Give list: Up / Down pick the receiver; the tiles stay.
@@ -4841,6 +4935,12 @@ bool ULoadoutV2ScreenWidget::NativeOnHandleBackAction()
 		CancelRename(); // B-440e
 		return true;
 	}
+	if (InvAskedGear.IsValid())
+	{
+		InvAskedGear.Invalidate(); // B-655: B cancels the asked Break down / Strip sockets; nothing changed
+		RefreshView();
+		return true;
+	}
 	if (bGiving)
 	{
 		bGiving = false; // B-598c piece 2: out of the Give list, back to the piece's buttons
@@ -4998,7 +5098,7 @@ FReply ULoadoutV2ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 			else if (IsConfirmKey(Key) && InvPage.Tiles.IsValidIndex(InvSelected))
 			{
 				// B-598c piece 2: A is the Details column's first button (Equip on…), or gives to the lit receiver.
-				const int32 Button = bGiving ? GiveSelected : ACTION_PRIMARY;
+				const int32 Button = bGiving ? GiveSelected : IsInventoryPieceAsked() ? ACTION_PIECE : ACTION_PRIMARY; // B-655: A confirms the ask
 				const bool bRefused = !InvActions.IsValidIndex(Button) || !InvActions[Button].Refusal.IsEmpty();
 				UBorder *Pressed = bGiving && RightButtonPlates.IsValidIndex(Button) ? RightButtonPlates[Button].Get() : GetLitItem();
 				PressInventoryButton(Button);
@@ -5911,30 +6011,6 @@ void ULoadoutV2ScreenWidget::BuildItems()
 		}
 		return;
 	}
-	}
-}
-
-namespace LoadoutV2PieceOptions
-{
-	/** Strip sockets has something to take off: a stone, or a crystal that isn't fixed (B-532). */
-	template <class TEntry>
-	bool HasStrippable(const TEntry &Gear)
-	{
-		return !Gear.StoneSocket.IsEmpty() || (!Gear.AttachedItem.IsEmpty() && !GearSockets::IsCrystalFixed(Gear));
-	}
-
-	FText GetName(ELoadoutV2PieceOption Option)
-	{
-		switch (Option)
-		{
-		case ELoadoutV2PieceOption::BreakDown:
-			return LOCTEXT("PieceOptionBreakDown", "Break down");
-		case ELoadoutV2PieceOption::StripSockets:
-			return LOCTEXT("PieceOptionStripSockets", "Strip sockets");
-		case ELoadoutV2PieceOption::Swap:
-		default:
-			return LOCTEXT("PieceOptionSwap", "Swap");
-		}
 	}
 }
 

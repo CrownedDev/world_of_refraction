@@ -302,6 +302,8 @@ public:
 	/** A, Equip on…: to the page where the piece goes (Equipment; Apparel for apparel), with the piece lit once a
 	 *  slot's grid opens. A stack is refused (it goes in a socket, picked from the slot). */
 	void PressEquipOn();
+	/** A or a click on a Details-column button: Equip on…, Give to…, Sell, B-655 Break down / Strip sockets, or give to the lit receiver. */
+	void PressInventoryButton(int32 Button);
 	/** X, Give to…: the other members as the Details column's buttons (A gives, B back); refused with the reason. */
 	void PressGive();
 	/** B-598c piece 4 (D-250): the Inventory page's Pouch, where A picks the lit stack as a fight item or unpicks it. */
@@ -327,6 +329,10 @@ public:
 	static constexpr int32 ACTION_PRIMARY = 0;
 	static constexpr int32 ACTION_GIVE = 1;
 	static constexpr int32 ACTION_SELL = 2;
+	/** B-655 (Q-655): beside Sell, Break down on a set or Strip sockets on a socketed piece (when it applies). */
+	static constexpr int32 ACTION_PIECE = 3;
+	/** B-655: the lit tile's Break down / Strip sockets was asked; A (or the button again) does it, B cancels. */
+	bool IsInventoryPieceAsked() const;
 	EInventoryScreenTab GetInventoryTab() const { return InvTab; }
 	EInventoryScreenSort GetInventorySort() const { return InvSort; }
 	int32 GetInventoryTile() const { return InvSelected; }
@@ -693,8 +699,6 @@ private:
 	FGuid PendingEquipGear;
 	/** The lit tile's facts and buttons, read fresh (RefreshDetails). */
 	void RefreshInventoryActions();
-	/** A on the lit button: Equip on…, or give to the lit receiver. */
-	void PressInventoryButton(int32 Button);
 	int32 FindRightButtonUnder(const FVector2D &ScreenPosition) const;
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> BoxPictureFrame;
@@ -891,6 +895,9 @@ private:
 	bool bPieceOptionAsked = false;
 	/** B-655: the message line while the piece's options are open. */
 	FText GetPieceOptionsLine() const;
+	/** B-655: the Inventory page's tile whose Break down / Strip sockets was asked (invalid: none). */
+	FGuid InvAskedGear;
+	void PressInventoryPieceOption();
 	/** Options' Remove all gear asked; A again does it. */
 	bool bRemoveAllArmed = false;
 	FLoadoutSavedList Saved;
