@@ -1,8 +1,3 @@
-// HostHandOverScreensSpec.cpp
-// B-459a: the lost-host signal and what the host-lost card and the Hand over host? confirm show. The card follows the
-// hand-over's step (pips, lines, Stop waiting only while waiting on someone else); the confirm refuses off a listen
-// server or alone; the signal fires when a hand-over starts and when the player stops waiting. The screens are the PIE
-// sheet.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -63,7 +58,6 @@ void FHostHandOverScreensSpec::Define()
 		if (!TestNotNull(TEXT("hand-over subsystem"), HandOver)) return;
 		TArray<EHostHandOverStep> Seen;
 		const FDelegateHandle Handle = HandOver->OnStepChanged.AddLambda([&Seen](EHostHandOverStep Step) { Seen.Add(Step); });
-		// This machine (no net id here) is neither of these two, so it rejoins the second.
 		HandOver->NoteHostOrder({TEXT("host"), TEXT("friend")});
 		TestTrue(TEXT("the hand-over starts"), HandOver->BeginHandOver());
 		TestTrue(TEXT("the signal: rejoining"), Seen.Num() == 1 && Seen[0] == EHostHandOverStep::Rejoining);
@@ -75,4 +69,4 @@ void FHostHandOverScreensSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
