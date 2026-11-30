@@ -171,7 +171,8 @@ namespace InventoryScreenBuild
 		{
 			Slot.Gear = FGearInstance::FromRingEntry(*Adapter);
 		}
-		const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot); // the loadout screen's words for a piece
+		// The loadout screen's words for a piece; its cost (by class, D-287) isn't read here.
+		const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic);
 
 		FInventoryScreenTile Tile;
 		Tile.Row = Row;

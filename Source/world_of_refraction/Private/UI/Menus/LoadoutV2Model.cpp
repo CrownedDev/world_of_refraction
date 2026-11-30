@@ -87,7 +87,7 @@ namespace LoadoutV2Build
 		int32 Cells = Mirror.IsEvolutionLoadout() ? LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST : 0;
 		for (const FLoadoutSlot &Slot : Mirror.Slots)
 		{
-			Cells += FLoadoutRules::SlotCost(Slot);
+			Cells += FLoadoutRules::SlotCost(Slot, Class);
 		}
 		return Cells;
 	}
@@ -115,7 +115,8 @@ namespace LoadoutV2Build
 		return Loadout.IsEvolutionLoadout() ? LOCTEXT("RefuseOneEvolution", "One evolution at a time: pick another in its entry to swap.") : FText::GetEmpty();
 	}
 
-	/** B-650b (D-284, Crown; CL-03/04/05/22): empties the primary place for the evolution. A Generic's first weapon (its
+	/** B-650b (D-284, Crown; CL-03/04/05/22): empties the primary place for the evolution (B-665: and for a Refractor's
+	 *  new weapon or adapter). A Generic's first weapon (its
 	 *  pair with it) moves to the second weapon entry, and a second weapon there leaves; a Generic's adapter moves to its
 	 *  adapter entry (Q-650b); a Resonator's weapon or a Refractor's one piece leaves. What leaves is only off the
 	 *  loadout: the piece stays in the inventory with its sockets. */
@@ -594,7 +595,7 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 	const bool bAdapterRoom = Limits.MaxAdapters == LoadoutClassTable::NO_LIMIT || Adapters < Limits.MaxAdapters;
 	const int32 Items = WeaponEntries + Adapters + (Loadout.IsEvolutionLoadout() ? 1 : 0);
 	const bool bItemRoom = Limits.MaxItems == LoadoutClassTable::NO_LIMIT || Items < Limits.MaxItems;
-	Page.bCanAdd = bItemRoom && (bWeaponRoom || bAdapterRoom);
+	Page.bCanAdd = Class == ECharacterClass::Caster || (bItemRoom && (bWeaponRoom || bAdapterRoom)); // B-665: a Refractor's pick swaps
 	return Page;
 }
 
@@ -627,6 +628,15 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 			PutPiece(Loadout, Class, WornGearLayout::SECONDARY_INDEX, FLoadoutSlot::FromWeaponLoadoutEntry(Set));
 			return true;
 		}
+		if (Class == ECharacterClass::Caster)
+		{
+			// B-665 (D-287): a Refractor's one piece is swapped out to the inventory (a bonded evolution stays: the
+			// loadout change refuses it, D-285).
+			MakeRoomForEvolution(Loadout, Class);
+			Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
+			PutPiece(Loadout, Class, WornGearLayout::PRIMARY_INDEX, FLoadoutSlot::FromWeaponLoadoutEntry(Set));
+			return true;
+		}
 		OutRefusal = LOCTEXT("RefuseNoWeaponEntry", "No free weapon entry.");
 		return false;
 	}
@@ -643,11 +653,7 @@ bool WoRLoadoutV2::ApplyDraft(FCombatLoadout &Loadout, ECharacterClass Class, co
 		Ring.RingEntry.StoneSocket = Draft.Socket2;
 		if (Class == ECharacterClass::Caster)
 		{
-			if (!PrimaryIsFree(Loadout))
-			{
-				OutRefusal = LOCTEXT("RefuseRefractorOneEntry", "A Refractor carries one entry.");
-				return false;
-			}
+			MakeRoomForEvolution(Loadout, Class); // B-665 (D-287): its one piece is swapped out, as for a weapon
 			Loadout.PrimarySlotType = EPrimarySlotType::Ring;
 			PutPiece(Loadout, Class, WornGearLayout::PRIMARY_INDEX, FLoadoutSlot::FromRingLoadoutEntry(Ring));
 			return true;
@@ -835,7 +841,11 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	Weapon.Kind = ELoadoutV2DraftKind::Weapon;
 	Weapon.Name = LOCTEXT("KindWeapon", "Add a weapon");
 	const bool bWeaponPlace = PrimaryIsFree(Loadout) || (Class == ECharacterClass::Generic && !Loadout.SecondaryWeapon.IsValid());
-	if (!Page.bCanAdd)
+	if (Class == ECharacterClass::Caster)
+	{
+		// B-665 (D-287): no refusal, the pick swaps its one piece
+	}
+	else if (!Page.bCanAdd)
 	{
 		Weapon.Refusal = Full;
 	}
@@ -851,8 +861,8 @@ TArray<FLoadoutV2KindChoice> WoRLoadoutV2::BuildAddKinds(const FCombatLoadout &L
 	FLoadoutV2KindChoice &Adapter = Kinds.AddDefaulted_GetRef();
 	Adapter.Kind = ELoadoutV2DraftKind::Adapter;
 	Adapter.Name = FText::Format(LOCTEXT("KindAdapter", "Add an {0}"), WoRGameNames::GetAdapterWord().ToLower()); // the shared word (D-062)
-	const bool bAdapterRoom = Class == ECharacterClass::Caster ? PrimaryIsFree(Loadout)
-																: Limits.MaxAdapters == LoadoutClassTable::NO_LIMIT || CountAdapters(Loadout) < Limits.MaxAdapters;
+	const bool bAdapterRoom = Class == ECharacterClass::Caster // B-665: a Refractor's pick swaps
+								|| Limits.MaxAdapters == LoadoutClassTable::NO_LIMIT || CountAdapters(Loadout) < Limits.MaxAdapters;
 	if (!Page.bCanAdd)
 	{
 		Adapter.Refusal = Full;
