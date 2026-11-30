@@ -9,6 +9,8 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Blueprint/UserWidget.h"
+#include "CommonInputBaseTypes.h"
+#include "CommonInputSettings.h"
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
@@ -1034,6 +1036,51 @@ void FInventoryScreenSpec::Define()
 		TestEqual(TEXT("RB on past the last tab: All again"), Screen->GetGridTiles().Num(), 2);
 		Screen->PressBack();
 		TestTrue(TEXT("Back: the slots, no grid"), Screen->GetMode() == ELoadoutV2Mode::SkillRows && !Screen->IsPickGrid());
+	});
+
+	It("B-643 (Q-643): the slot list is the filled slots and one + Add skill line; a put skill gets its row, a taken-out one loses it; the grid packs left", [this]()
+	{
+		if (!IsReady()) return;
+		UAbilityData *Cleave = NewObject<UAbilityData>(GetTransientPackage());
+		Cleave->Name = TEXT("Cleave");
+		Cleave->RequiredWeaponType = EWeaponType::Sword;
+		Inventories[SCREEN_MEMBER]->Abilities.LearnAbility(Cleave);
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		// The game's CommonInput subsystem loads this; a headless world has no local player to, and building a Back handler without it ensures.
+		if (!TestNotNull(TEXT("CommonInput settings"), FCommonInputBase::GetInputSettings())) return;
+		FCommonInputBase::GetInputSettings()->LoadData();
+		const TSharedRef<SWidget> Built = Screen->TakeWidget(); // builds the grid; held, or its release tears it down
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->SwitchTab(1); // Skills, on the sword's slots
+		const TArray<FLoadoutV2SkillRowRef> &Rows = Screen->GetSkillRows();
+		const FLoadoutV2SkillsPage &SkillsPage = Screen->GetSkillsPage();
+		if (!TestTrue(TEXT("the sword's entry"), SkillsPage.Entries.IsValidIndex(Screen->GetSkillEntry()))) return;
+		const int32 Total = SkillsPage.Entries[Screen->GetSkillEntry()].Total;
+		const int32 FilledBefore = SkillsPage.Entries[Screen->GetSkillEntry()].Filled;
+		if (!TestTrue(TEXT("some slot free"), Total > FilledBefore)) return;
+		if (!TestEqual(TEXT("only the filled slots and the Add line, no empty-slot rows"), Rows.Num(), FilledBefore + 1)) return;
+		TestTrue(TEXT("+ Add skill last"), Rows.Last().bAdd && Screen->GetLineName(Rows.Num() - 1).ToString().StartsWith(TEXT("+ ")));
+		TestEqual(TEXT("its free count"), Screen->GetLineDetail(Rows.Num() - 1).ToString(),
+				  FString::Printf(TEXT("%d of %d free"), Total - FilledBefore, Total));
+
+		Screen->MoveSelection(Rows.Num() - 1 - Screen->GetSelected());
+		Screen->PressA(); // the Add line: the picker on the next free slot
+		if (!TestTrue(TEXT("the picker"), Screen->GetMode() == ELoadoutV2Mode::SkillPicker && Screen->IsSkillGrid())) return;
+		TestTrue(TEXT("its tiles pack left at their own size (Crown: no gaps)"), Screen->IsGridPackedLeft());
+		const TArray<FLoadoutV2GridTile> Tiles = Screen->GetGridTiles();
+		if (!TestEqual(TEXT("Cleave fits"), Tiles.Num(), 1)) return;
+		Screen->PressA(); // put it in
+		if (!TestTrue(TEXT("back on the slots"), Screen->GetMode() == ELoadoutV2Mode::SkillRows)) return;
+		TestEqual(TEXT("one more row"), Screen->GetSkillRows().Num(), FilledBefore + 2);
+		const int32 Lit = Screen->GetSelected();
+		const FLoadoutScreenRow *LitRow = Screen->GetSkillRows().IsValidIndex(Lit) ? WoRLoadoutV2Skills::FindRow(Screen->GetSkillsPage(), Screen->GetSkillRows()[Lit]) : nullptr;
+		TestTrue(TEXT("the lit row is the skill just put in"), LitRow && LitRow->Skill == Cleave);
+
+		Screen->PressConfirm(); // Y: take it out
+		TestEqual(TEXT("taking it out removes its row"), Screen->GetSkillRows().Num(), FilledBefore + 1);
+		Screen->PressBack();
 	});
 }
 
