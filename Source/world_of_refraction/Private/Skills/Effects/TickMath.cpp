@@ -1,4 +1,3 @@
-// TickMath.cpp
 
 #include "Skills/Effects/TickMath.h"
 #include "Combat/CombatConstants.h"
@@ -6,7 +5,6 @@
 
 namespace
 {
-	/** A DOT tick doesn't ignore any of the holder's resistance. */
 	constexpr float TICK_IGNORE_DEFENSE = 0.0f;
 }
 

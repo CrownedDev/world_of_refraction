@@ -19,16 +19,12 @@ void ASkillEffectManagerTestActor::BeginPlay()
 
 	if (bAutoRunTests)
 	{
-		// Delay to ensure subsystems are ready
 		FTimerHandle TimerHandle;
 		GetWorld()->GetTimerManager().SetTimer(TimerHandle, this, &ASkillEffectManagerTestActor::RunAllTests, 0.5f, false);
 	}
 }
 
 #if !UE_BUILD_SHIPPING
-// ========================================
-// TEST EXECUTION
-// ========================================
 
 void ASkillEffectManagerTestActor::RunAllTests()
 {
@@ -41,24 +37,20 @@ void ASkillEffectManagerTestActor::RunAllTests()
 	UE_LOG(LogTemp, Display, TEXT("SKILL EFFECT MANAGER TEST SUITE"));
 	UE_LOG(LogTemp, Display, TEXT("========================================"));
 
-	// Application Tests
 	Test_ApplyEffect();
 	Test_StackingBehavior();
 	Test_DurationRefresh();
 
-	// Removal Tests
 	Test_RemoveByID();
 	Test_RemoveByType();
 	Test_RemoveAllBuffs();
 	Test_RemoveAllDebuffs();
 
-	// Turn Processing Tests
 	Test_StartOfTurnProcessing();
 	Test_EndOfTurnProcessing();
 	Test_DOTDamage();
 	Test_DurationExpiration();
 
-	// Advanced Tests
 	Test_ConditionalTrigger();
 	Test_PermanentEffects();
 	Test_StatModifierQuery();
@@ -71,7 +63,6 @@ void ASkillEffectManagerTestActor::RunAllTests()
 	UE_LOG(LogTemp, Display, TEXT("========================================"));
 	UE_LOG(LogTemp, Display, TEXT(""));
 
-	// Final cleanup
 	CleanupTestActors();
 
 	if (USkillEffectManager *Manager = GetSkillEffectManager())
@@ -79,10 +70,6 @@ void ASkillEffectManagerTestActor::RunAllTests()
 		Manager->ClearAllEffects();
 	}
 }
-
-// ========================================
-// INDIVIDUAL TESTS
-// ========================================
 
 void ASkillEffectManagerTestActor::Test_ApplyEffect()
 {
@@ -96,7 +83,6 @@ void ASkillEffectManagerTestActor::Test_ApplyEffect()
 	if (!AssertTrue(TestActor != nullptr, TEXT("Test actor created")))
 		return;
 
-	// Create and apply a simple buff
 	FActiveSkillEffect Buff = FActiveSkillEffect::CreateBuff(TEXT("Test Buff"), 1001, ESkillEffectType::DamageBuff, 10.0f, 3);
 
 	EEffectApplicationResult Result = Manager->ApplyEffect(TestActor, Buff);
@@ -123,7 +109,6 @@ void ASkillEffectManagerTestActor::Test_StackingBehavior()
 	if (!TestActor)
 		return;
 
-	// Create stackable effect
 	FActiveSkillEffect StackableBuff;
 	StackableBuff.EffectName = TEXT("Stackable Buff");
 	StackableBuff.EffectID = 2001;
@@ -134,7 +119,6 @@ void ASkillEffectManagerTestActor::Test_StackingBehavior()
 	StackableBuff.MaxStacks = 3;
 	StackableBuff.ProcessTiming = ESkillEffectTiming::Persistent;
 
-	// Apply 4 times (should cap at 3)
 	Manager->ApplyEffect(TestActor, StackableBuff);
 	EEffectApplicationResult R2 = Manager->ApplyEffect(TestActor, StackableBuff);
 	EEffectApplicationResult R3 = Manager->ApplyEffect(TestActor, StackableBuff);
@@ -171,7 +155,6 @@ void ASkillEffectManagerTestActor::Test_DurationRefresh()
 	if (!TestActor)
 		return;
 
-	// Create non-stackable effect with refresh
 	FActiveSkillEffect Buff;
 	Buff.EffectName = TEXT("Refresh Buff");
 	Buff.EffectID = 3001;
@@ -184,14 +167,12 @@ void ASkillEffectManagerTestActor::Test_DurationRefresh()
 
 	Manager->ApplyEffect(TestActor, Buff);
 
-	// Simulate 2 turns passing
 	Manager->ProcessEndOfTurnEffects(TestActor);
 	Manager->ProcessEndOfTurnEffects(TestActor);
 
 	TArray<FActiveSkillEffect> EffectsBefore = Manager->GetActiveEffects(TestActor);
 	int32 DurationBefore = (EffectsBefore.Num() > 0) ? EffectsBefore[0].RemainingTurns : -1;
 
-	// Reapply - should refresh duration
 	EEffectApplicationResult Result = Manager->ApplyEffect(TestActor, Buff);
 
 	TArray<FActiveSkillEffect> EffectsAfter = Manager->GetActiveEffects(TestActor);
@@ -219,7 +200,6 @@ void ASkillEffectManagerTestActor::Test_RemoveByID()
 	if (!TestActor)
 		return;
 
-	// Apply two different effects
 	FActiveSkillEffect Buff1 = FActiveSkillEffect::CreateBuff(TEXT("Buff 1"), 4001, ESkillEffectType::DamageBuff, 10.0f, 3);
 	FActiveSkillEffect Buff2 = FActiveSkillEffect::CreateBuff(TEXT("Buff 2"), 4002, ESkillEffectType::SpeedBuff, 5.0f, 3);
 
@@ -229,7 +209,6 @@ void ASkillEffectManagerTestActor::Test_RemoveByID()
 	bool bPassed = true;
 	bPassed &= AssertEqual(2, Manager->GetEffectCount(TestActor), TEXT("Has 2 effects"));
 
-	// Remove first effect
 	bool bRemoved = Manager->RemoveEffectByID(TestActor, 4001);
 
 	bPassed &= AssertTrue(bRemoved, TEXT("RemoveEffectByID returned true"));
@@ -254,7 +233,6 @@ void ASkillEffectManagerTestActor::Test_RemoveByType()
 	if (!TestActor)
 		return;
 
-	// Apply mixed effects
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Damage 1"), 5001, ESkillEffectType::DamageBuff, 10.0f, 3));
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Damage 2"), 5002, ESkillEffectType::DamageBuff, 5.0f, 3));
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Speed"), 5003, ESkillEffectType::SpeedBuff, 10.0f, 3));
@@ -262,7 +240,6 @@ void ASkillEffectManagerTestActor::Test_RemoveByType()
 	bool bPassed = true;
 	bPassed &= AssertEqual(3, Manager->GetEffectCount(TestActor), TEXT("Has 3 effects"));
 
-	// Remove all damage buffs
 	int32 Removed = Manager->RemoveEffectsByType(TestActor, ESkillEffectType::DamageBuff);
 
 	bPassed &= AssertEqual(2, Removed, TEXT("Removed 2 damage buffs"));
@@ -286,7 +263,6 @@ void ASkillEffectManagerTestActor::Test_RemoveAllBuffs()
 	if (!TestActor)
 		return;
 
-	// Apply buffs and debuffs
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Damage Buff"), 6001, ESkillEffectType::DamageBuff, 10.0f, 3));
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Speed Buff"), 6002, ESkillEffectType::SpeedBuff, 10.0f, 3));
 
@@ -304,7 +280,6 @@ void ASkillEffectManagerTestActor::Test_RemoveAllBuffs()
 	bPassed &= AssertEqual(2, Manager->GetBuffCount(TestActor), TEXT("Has 2 buffs"));
 	bPassed &= AssertEqual(1, Manager->GetDebuffCount(TestActor), TEXT("Has 1 debuff"));
 
-	// Remove all buffs
 	int32 Removed = Manager->RemoveAllBuffs(TestActor);
 
 	bPassed &= AssertEqual(2, Removed, TEXT("Removed 2 buffs"));
@@ -329,7 +304,6 @@ void ASkillEffectManagerTestActor::Test_RemoveAllDebuffs()
 	if (!TestActor)
 		return;
 
-	// Apply buffs and debuffs
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Damage Buff"), 7001, ESkillEffectType::DamageBuff, 10.0f, 3));
 
 	FActiveSkillEffect Debuff1;
@@ -353,7 +327,6 @@ void ASkillEffectManagerTestActor::Test_RemoveAllDebuffs()
 	bool bPassed = true;
 	bPassed &= AssertEqual(3, Manager->GetEffectCount(TestActor), TEXT("Has 3 effects"));
 
-	// Remove all debuffs (simulates cleanse)
 	int32 Removed = Manager->RemoveAllDebuffs(TestActor);
 
 	bPassed &= AssertEqual(2, Removed, TEXT("Removed 2 debuffs"));
@@ -373,7 +346,7 @@ void ASkillEffectManagerTestActor::Test_StartOfTurnProcessing()
 	if (!Manager)
 		return;
 
-	AActor *TestActor = CreateTestActor(TEXT("StartTurnTest"), 100, 50); // MaxHP=100
+	AActor *TestActor = CreateTestActor(TEXT("StartTurnTest"), 100, 50);
 	if (!TestActor)
 		return;
 
@@ -381,10 +354,8 @@ void ASkillEffectManagerTestActor::Test_StartOfTurnProcessing()
 	if (!CharComp)
 		return;
 
-	// Damage first so we have room to heal
 	CharComp->CurrentHP = 50;
 
-	// Apply a heal-over-time at start of turn
 	FActiveSkillEffect HoT;
 	HoT.EffectName = TEXT("Regeneration");
 	HoT.EffectID = 8001;
@@ -398,7 +369,6 @@ void ASkillEffectManagerTestActor::Test_StartOfTurnProcessing()
 
 	int32 HPBefore = CharComp->CurrentHP;
 
-	// Process start of turn
 	Manager->ProcessStartOfTurnEffects(TestActor);
 
 	int32 HPAfter = CharComp->CurrentHP;
@@ -424,7 +394,6 @@ void ASkillEffectManagerTestActor::Test_EndOfTurnProcessing()
 	if (!TestActor)
 		return;
 
-	// Apply end-of-turn effect
 	FActiveSkillEffect EnergyDrain;
 	EnergyDrain.EffectName = TEXT("Energy Drain");
 	EnergyDrain.EffectID = 9001;
@@ -438,12 +407,10 @@ void ASkillEffectManagerTestActor::Test_EndOfTurnProcessing()
 	UCharacterDataComponent *CharComp = TestActor->FindComponentByClass<UCharacterDataComponent>();
 	int32 EPBefore = CharComp->CurrentEP;
 
-	// Process end of turn
 	Manager->ProcessEndOfTurnEffects(TestActor);
 
 	int32 EPAfter = CharComp->CurrentEP;
 
-	// Check duration ticked
 	TArray<FActiveSkillEffect> Effects = Manager->GetActiveEffects(TestActor);
 	int32 RemainingTurns = (Effects.Num() > 0) ? Effects[0].RemainingTurns : -1;
 
@@ -471,14 +438,12 @@ void ASkillEffectManagerTestActor::Test_DOTDamage()
 
 	UCharacterDataComponent *CharComp = TestActor->FindComponentByClass<UCharacterDataComponent>();
 
-	// Apply poison DOT
 	FActiveSkillEffect Poison = FActiveSkillEffect::CreateDOT(TEXT("Poison"), 10001, 15.0f, 3, ESpellElement::Earth);
 
 	Manager->ApplyEffect(TestActor, Poison);
 
 	int32 HPBefore = CharComp->CurrentHP;
 
-	// Process end of turn (DOTs process here)
 	Manager->ProcessEndOfTurnEffects(TestActor);
 
 	int32 HPAfter = CharComp->CurrentHP;
@@ -505,7 +470,6 @@ void ASkillEffectManagerTestActor::Test_DurationExpiration()
 	if (!TestActor)
 		return;
 
-	// Apply 2-turn buff
 	FActiveSkillEffect ShortBuff = FActiveSkillEffect::CreateBuff(TEXT("Short Buff"), 11001, ESkillEffectType::DamageBuff, 10.0f, 2);
 	ShortBuff.ProcessTiming = ESkillEffectTiming::StartOfOwnTurn;
 
@@ -514,11 +478,9 @@ void ASkillEffectManagerTestActor::Test_DurationExpiration()
 	bool bPassed = true;
 	bPassed &= AssertTrue(Manager->HasEffectByID(TestActor, 11001), TEXT("Has effect after apply"));
 
-	// Turn 1
 	Manager->ProcessEndOfTurnEffects(TestActor);
 	bPassed &= AssertTrue(Manager->HasEffectByID(TestActor, 11001), TEXT("Has effect after turn 1"));
 
-	// Turn 2
 	Manager->ProcessEndOfTurnEffects(TestActor);
 	bPassed &= AssertTrue(!Manager->HasEffectByID(TestActor, 11001), TEXT("Effect expired after turn 2"));
 	bPassed &= AssertEqual(0, Manager->GetEffectCount(TestActor), TEXT("No effects remaining"));
@@ -542,7 +504,6 @@ void ASkillEffectManagerTestActor::Test_ConditionalTrigger()
 
 	UCharacterDataComponent *CharComp = TestActor->FindComponentByClass<UCharacterDataComponent>();
 
-	// Apply HP threshold effect (activates below 30%)
 	FActiveSkillEffect AdrenalineRush;
 	AdrenalineRush.EffectName = TEXT("Adrenaline Rush");
 	AdrenalineRush.EffectID = 12001;
@@ -555,15 +516,12 @@ void ASkillEffectManagerTestActor::Test_ConditionalTrigger()
 
 	Manager->ApplyEffect(TestActor, AdrenalineRush);
 
-	// At 100 HP (100%), should not trigger
 	Manager->ProcessTriggerEffects(TestActor, ESkillTrigger::OnHPBelowThreshold);
 	TArray<FActiveSkillEffect> Effects = Manager->GetActiveEffects(TestActor);
 	bool bTriggeredAtFull = (Effects.Num() > 0) ? Effects[0].bTriggerActive : false;
 
-	// Drop HP to 25 (25%)
 	CharComp->ServerTakeDamage(75);
 
-	// Now should trigger
 	Manager->ProcessTriggerEffects(TestActor, ESkillTrigger::OnHPBelowThreshold);
 	Effects = Manager->GetActiveEffects(TestActor);
 	bool bTriggeredAtLow = (Effects.Num() > 0) ? Effects[0].bTriggerActive : false;
@@ -589,7 +547,6 @@ void ASkillEffectManagerTestActor::Test_PermanentEffects()
 	if (!TestActor)
 		return;
 
-	// Apply permanent effect
 	FActiveSkillEffect Permanent = FActiveSkillEffect::CreatePersistent(TEXT("Equipment Bonus"), 13001, ESkillEffectType::DamageBuff, 15.0f);
 
 	Manager->ApplyEffect(TestActor, Permanent);
@@ -597,7 +554,6 @@ void ASkillEffectManagerTestActor::Test_PermanentEffects()
 	bool bPassed = true;
 	bPassed &= AssertTrue(Manager->HasEffectByID(TestActor, 13001), TEXT("Has permanent effect"));
 
-	// Process many turns - should never expire
 	for (int32 i = 0; i < 10; ++i)
 	{
 		Manager->ProcessEndOfTurnEffects(TestActor);
@@ -622,7 +578,6 @@ void ASkillEffectManagerTestActor::Test_StatModifierQuery()
 	if (!TestActor)
 		return;
 
-	// Apply multiple damage buffs
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Buff 1"), 14001, ESkillEffectType::DamageBuff, 10.0f, 3));
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Buff 2"), 14002, ESkillEffectType::DamageBuff, 15.0f, 3));
 	Manager->ApplyEffect(TestActor, FActiveSkillEffect::CreateBuff(TEXT("Speed"), 14003, ESkillEffectType::SpeedBuff, 5.0f, 3));
@@ -654,7 +609,6 @@ void ASkillEffectManagerTestActor::Test_SourceTracking()
 	if (!Caster || !Target)
 		return;
 
-	// Apply effect with source tracking
 	FActiveSkillEffect Curse = FActiveSkillEffect::CreateBuff(TEXT("Curse"), 15001, ESkillEffectType::DamageDebuff, -20.0f, 3);
 
 	Manager->ApplyEffect(Target, Curse, Caster, TEXT("Dark Curse"), 1);
@@ -671,7 +625,6 @@ void ASkillEffectManagerTestActor::Test_SourceTracking()
 		bPassed &= AssertEqual(1, Effects[0].SourceTeamIndex, TEXT("Source team tracked"));
 	}
 
-	// Remove effects by source (simulates caster death)
 	int32 Removed = Manager->RemoveEffectsBySource(Caster);
 
 	bPassed &= AssertEqual(1, Removed, TEXT("Removed 1 effect from source"));
@@ -701,15 +654,14 @@ void ASkillEffectManagerTestActor::Test_PhysicalDamageEffects()
 
 	bool bPassed = true;
 
-	// Test 1: Slash → Bleed DOT
 	Manager->ApplyPhysicalDamageEffect(
 		Target,
 		TEXT("Iron Sword"),
-		2001, // WeaponID
-		0,	  // PhysicalType: 0 = Slash
-		10,	  // StatusBuildup
-		1.0f, // InfusionMultiplier
-		2,	  // HitCount (2 hits)
+		2001,
+		0,
+		10,
+		1.0f,
+		2,
 		Attacker,
 		0);
 
@@ -721,16 +673,15 @@ void ASkillEffectManagerTestActor::Test_PhysicalDamageEffects()
 	bPassed &= AssertTrue(HPAfter < HPBefore, TEXT("Bleed DOT dealt damage"));
 
 	Manager->RemoveAllEffects(Target);
-	CharComp->CurrentHP = 100; // Reset HP
+	CharComp->CurrentHP = 100;
 
-	// Test 2: Pierce → Armor Break (Defense Debuff)
 	Manager->ApplyPhysicalDamageEffect(
 		Target,
 		TEXT("Rapier"),
 		2002,
-		1, // PhysicalType: 1 = Pierce
+		1,
 		15,
-		1.2f, // Higher multiplier weapon
+		1.2f,
 		1,
 		Attacker,
 		0);
@@ -741,12 +692,11 @@ void ASkillEffectManagerTestActor::Test_PhysicalDamageEffects()
 
 	Manager->RemoveAllEffects(Target);
 
-	// Test 3: Impact → Stun (processed at start of turn)
 	Manager->ApplyPhysicalDamageEffect(
 		Target,
 		TEXT("Warhammer"),
 		2003,
-		2, // PhysicalType: 2 = Impact
+		2,
 		20,
 		1.0f,
 		1,
@@ -755,7 +705,6 @@ void ASkillEffectManagerTestActor::Test_PhysicalDamageEffects()
 
 	bPassed &= AssertEqual(1, Manager->GetEffectCount(Target), TEXT("Impact applied Stun effect"));
 
-	// Stun should process at start of turn
 	TArray<FActiveSkillEffect> Effects = Manager->GetActiveEffects(Target);
 	if (Effects.Num() > 0)
 	{
@@ -776,7 +725,6 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 	if (!Manager)
 		return;
 
-	// Get TurnManager to verify it exists
 	UTurnManager *TurnManager = nullptr;
 	if (UGameInstance *GI = GetGameInstance())
 	{
@@ -786,11 +734,10 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 	if (!TurnManager)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("    TurnManager not available - skipping integration test"));
-		LogTestResult(TEXT("Speed Buff TurnManager Notification"), true); // Pass if TurnManager not available
+		LogTestResult(TEXT("Speed Buff TurnManager Notification"), true);
 		return;
 	}
 
-	// Create test actors for combat
 	AActor *FastChar = CreateTestActor(TEXT("FastChar"), 100, 50);
 	AActor *SlowChar = CreateTestActor(TEXT("SlowChar"), 100, 50);
 	if (!FastChar || !SlowChar)
@@ -798,7 +745,6 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 
 	bool bPassed = true;
 
-	// Test 1: Apply speed buff - should notify TurnManager
 	FActiveSkillEffect HasteEffect;
 	HasteEffect.EffectName = TEXT("Haste");
 	HasteEffect.EffectID = 9001;
@@ -810,17 +756,14 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 
 	Manager->ApplyEffect(FastChar, HasteEffect, nullptr, TEXT("Haste Spell"), -1);
 
-	// Verify effect was applied
 	bPassed &= AssertTrue(Manager->HasEffectOfType(FastChar, ESkillEffectType::SpeedBuff),
 						  TEXT("Speed buff applied"));
 
-	// Query the speed modifier
 	float SpeedMod = Manager->GetTotalStatModifier(FastChar, ESkillEffectType::SpeedBuff);
 	bPassed &= AssertEqualFloat(10.0f, SpeedMod, TEXT("Speed modifier queryable (+10)"));
 
 	UE_LOG(LogTemp, Display, TEXT("    Speed buff applied - TurnManager should have been notified"));
 
-	// Test 2: Apply speed debuff - should also notify
 	FActiveSkillEffect SlowEffect;
 	SlowEffect.EffectName = TEXT("Slow");
 	SlowEffect.EffectID = 9002;
@@ -837,7 +780,6 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 
 	UE_LOG(LogTemp, Display, TEXT("    Speed debuff applied - TurnManager should have been notified"));
 
-	// Test 3: Remove speed effect - should notify TurnManager
 	Manager->RemoveEffectByID(FastChar, 9001);
 
 	float SpeedModAfterRemove = Manager->GetTotalStatModifier(FastChar, ESkillEffectType::SpeedBuff);
@@ -845,8 +787,6 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 
 	UE_LOG(LogTemp, Display, TEXT("    Speed buff removed - TurnManager should have been notified"));
 
-	// Test 4: Speed effect expiration - should notify TurnManager
-	// Apply new buff with 1 turn duration
 	FActiveSkillEffect ShortHaste;
 	ShortHaste.EffectName = TEXT("Quick Haste");
 	ShortHaste.EffectID = 9003;
@@ -860,7 +800,6 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 	bPassed &= AssertTrue(Manager->HasEffectOfType(FastChar, ESkillEffectType::SpeedBuff),
 						  TEXT("Short haste applied"));
 
-	// Process end of turn - should expire and notify
 	Manager->ProcessEndOfTurnEffects(FastChar);
 
 	bPassed &= AssertTrue(!Manager->HasEffectOfType(FastChar, ESkillEffectType::SpeedBuff),
@@ -873,10 +812,6 @@ void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification()
 	Manager->RemoveAllEffects(FastChar);
 	Manager->RemoveAllEffects(SlowChar);
 }
-
-// ========================================
-// TEST INFRASTRUCTURE
-// ========================================
 
 USkillEffectManager *ASkillEffectManagerTestActor::GetSkillEffectManager()
 {
@@ -895,14 +830,13 @@ AActor *ASkillEffectManagerTestActor::CreateTestActor(const FString &Name, int32
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Name = FName(*FString::Printf(TEXT("%s_%d"), *Name, TestActorCounter++));
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	SpawnParams.Owner = this; // Give spawned actors authority via ownership
+	SpawnParams.Owner = this;
 
 	AActor *TestActor = GetWorld()->SpawnActor<AActor>(AActor::StaticClass(), FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
 
 	if (TestActor)
 	{
 		UCharacterDataComponent *CharComp = NewObject<UCharacterDataComponent>(TestActor);
-		// Note: Name comes from CharacterData template, not needed for tests
 		CharComp->MaxHP = HP;
 		CharComp->CurrentHP = HP;
 		CharComp->MaxEP = EP;
@@ -979,7 +913,6 @@ bool ASkillEffectManagerTestActor::AssertEqualFloat(float Expected, float Actual
 	return true;
 }
 #else
-// Shipping: UHT-generated exec thunks still reference every UFUNCTION, so keep empty definitions.
 void ASkillEffectManagerTestActor::RunAllTests() {}
 void ASkillEffectManagerTestActor::Test_ApplyEffect() {}
 void ASkillEffectManagerTestActor::Test_StackingBehavior() {}
@@ -998,4 +931,4 @@ void ASkillEffectManagerTestActor::Test_StatModifierQuery() {}
 void ASkillEffectManagerTestActor::Test_SourceTracking() {}
 void ASkillEffectManagerTestActor::Test_PhysicalDamageEffects() {}
 void ASkillEffectManagerTestActor::Test_SpeedBuffTurnManagerNotification() {}
-#endif // !UE_BUILD_SHIPPING
+#endif
