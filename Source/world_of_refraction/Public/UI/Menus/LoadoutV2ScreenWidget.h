@@ -378,6 +378,7 @@ public:
 	 *  or the innate element's on its list row; empty elsewhere. */
 	TArray<FCharacterSheetChange> GetLitStatChanges() const;
 	ELoadoutV2Mode GetMode() const { return Mode; }
+	bool IsSwapAsked() const { return SwapArmedLine != INDEX_NONE; }
 	bool IsAdding() const { return Mode == ELoadoutV2Mode::WindowKind || Mode == ELoadoutV2Mode::WindowSlots || Mode == ELoadoutV2Mode::WindowItems || Mode == ELoadoutV2Mode::WindowAsk; }
 	const TArray<FLoadoutV2WindowItem> &GetItems() const { return Items; }
 	const TArray<ELoadoutV2Slot> &GetSlots() const { return Slots; }
@@ -578,6 +579,8 @@ private:
 	void CloseWindow();
 	/** Today's screen's row for the edited entry (its sockets, its place), from the member's gear page. */
 	bool FindScreenRow(FLoadoutScreenRow &OutRow) const;
+	/** B-648 (Q-648): what picking Item for the open filled socket destroys or sends back; empty when nothing comes out. */
+	FText GetSocketSwapWarning(const FLoadoutV2WindowItem &Item) const;
 	FText GetSlotName(ELoadoutV2Slot Slot) const;
 	FText GetSlotValue(ELoadoutV2Slot Slot) const;
 
@@ -846,6 +849,8 @@ private:
 	bool bComparing = false;
 	/** A Remove on a filled socket said what comes off; A again does it. */
 	bool bRemoveArmed = false;
+	/** B-648 (Q-648): the socket choice whose swap was asked (a second A swaps, B cancels); INDEX_NONE when none. */
+	int32 SwapArmedLine = INDEX_NONE;
 	/** Options' Remove all gear asked; A again does it. */
 	bool bRemoveAllArmed = false;
 	FLoadoutSavedList Saved;
