@@ -1,8 +1,4 @@
-// WeaponFollowsSkillSpec.cpp
-// B-474 (D-207): "Switch to the weapon of the skill you use". A Generic with two weapon entries lists the other
-// weapon's skills; using one of them makes that weapon active (as the menu's switch does, ET-19); the weapon in hand's
-// own skill, or a skill neither weapon has, switches nothing. The setting is on by default, and Switch Weapon sits on
-// L3 (keyboard 6), no longer D-pad Left.
+// D-207, ET-19
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -80,7 +76,6 @@ void FWeaponFollowsSkillSpec::Define()
 				Active.SecondarySlotType = ESecondarySlotType::Weapon;
 				Active.SecondaryWeapon.WeaponEntry.Weapon = Hammer;
 				Active.SecondaryWeapon.WeaponEntry.PersistentID = FGuid::NewGuid();
-				// B-518: each weapon's skill is its worn entry's pick (gear has no built-ins).
 				Active.PrimaryWeapon.ReplaceSkill(0, SwordSkill);
 				Active.SecondaryWeapon.ReplaceSkill(0, HammerSkill);
 			}
@@ -129,4 +124,4 @@ void FWeaponFollowsSkillSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
