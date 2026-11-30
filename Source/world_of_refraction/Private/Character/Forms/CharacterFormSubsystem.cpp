@@ -1,4 +1,3 @@
-// CharacterFormSubsystem.cpp
 
 #include "Character/Forms/CharacterFormSubsystem.h"
 

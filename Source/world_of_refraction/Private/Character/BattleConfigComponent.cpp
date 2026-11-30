@@ -1,4 +1,3 @@
-// BattleConfigComponent.cpp
 
 #include "Character/BattleConfigComponent.h"
 

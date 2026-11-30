@@ -1,4 +1,3 @@
-// CombatCharacter.cpp
 
 #include "Character/CombatCharacter.h"
 
