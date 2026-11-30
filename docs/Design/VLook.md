@@ -69,7 +69,12 @@
 - Retargeting at runtime (a MetaHuman body driven from Manny per mob) is the most expensive option per mob.
 - It also breaks D-114 (V stays on Manny / Quinn).
 
-**The chosen path (offline, once, by the editor worker):**
+**Placeholder now: the un-refit suit, refit later by hand (brain, 2026-11-30).**
+- `DA_Outfit_V_Suit` (`/Game/Data/Characters/Outfits`) uses the pack's `SKM_ConvertedBusinessSuit` and its `MI_BusinessSuit` as they are; `DA_Enemy_Generic` wears it in the Jacket slot. The pack is not committed, so the suit shows only on Crown's PC until V's own mesh and material replace it.
+- PIE in a trial fight: Leader Pose follows Manny in idle, attack and hit poses with no visible stretching. Manny's knee and wrists poke through, and `[Outfit]` logs the expected `uses another skeleton` warning.
+- unreal-mcp has no mesh fit or skin-weight tool, so the refit below waits for hands-on editor work.
+
+**The chosen path (offline, once, refit later by hand):**
 1. Duplicate `SKM_ConvertedBusinessSuit` (no physics asset, the same 15,934 vertices).
 2. Fit its shape over `SKM_Manny_Base` in Manny's bind pose: scale to Manny's height, then the shoulders, sleeves and hems. Use the Skeletal Mesh Editor's sculpt/deform tools, or Blender round-trip if the fit needs more.
 3. **Transfer Skin Weights** from `SKM_Manny_Base` onto the fitted suit (Skeletal Mesh Editor → Skin Weights → Transfer, or the Dataflow *Transfer Skin Weights* node), bound to V's `SK_Mannequin`.
