@@ -1,14 +1,3 @@
-// CombatResultsWidget.h
-// End-of-combat results screen. Shown by ABattleGameMode on OnCombatResultReady,
-// BEFORE the level swap back to the trial (previously the swap happened one tick
-// after the result, leaving no results beat).
-//
-// Native-first: with no WBP skin it builds its own full-screen dimmed overlay
-// (title / details / prompt) in RebuildWidget. A WBP subclass may supply
-// TitleText / DetailText / PromptText via BindWidgetOptional instead.
-//
-// Continue fires once: on any key / mouse press, or after AutoContinueSeconds.
-// World of Refraction - Combat UI
 
 #pragma once
 
@@ -44,11 +33,8 @@ public:
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Combat Results", meta = (ClampMin = 0))
     float InputGraceSeconds = 0.75f;
 
-    /** B-565 (TrialPoolDesign stage 1): what the fight dropped, one "Dropped: ..." line each
-     *  (WoRTrialPoolLook::GetDroppedLine). Empty hides the line. Stage 5 fills it from the real drop. */
     void SetDroppedLines(const TArray<FText> &Lines);
 
-    /** Debug: shown state + last result line. */
     FString GetResultsStateString() const;
 
 protected:

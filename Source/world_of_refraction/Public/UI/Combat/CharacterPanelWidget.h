@@ -5,7 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Skills/Definitions/ESpellElement.h"
-#include "Styling/SlateBrush.h" // FSlateBrush value member (portrait placeholder cache)
+#include "Styling/SlateBrush.h"
 #include "CharacterPanelWidget.generated.h"
 
 class AActor;
@@ -66,20 +66,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Character Panel")
 	void InitialiseForActor(AActor *InActor);
 
-	/** Roster mode: static template text from the asset alone — no actor, no
-	 *  delegate binds, bBound stays false. bIsLeader suffixes the name with
-	 *  " (You)" — slot 0 is the player per the design lock. Null Data routes to
-	 *  SetVacant rather than asserting.
-	 *
-	 *  HP/EP now RENDER in Roster: InCurrentHP/InCurrentEP carry the party slot's
-	 *  trial vitals. Pass PartyConstants::NO_CARRIED_VITALS (the -1 default) for
-	 *  no carry — the bars then fill from the asset's computed maxima, so a hub
-	 *  member reads full. Status stays collapsed either way: no buildup outside
-	 *  battle.
-	 *
-	 *  ⚠️ The defaults are literal -1, not PartyConstants::NO_CARRIED_VITALS —
-	 *  UHT cannot parse scope resolution in a UFUNCTION default argument. The
-	 *  two must stay in sync; the .cpp compares against the named constant. */
+	/** Roster mode: static template text from the asset alone — no actor, no delegate binds, bBound stays false. bIsLeader suffixes the name with " (You)" — slot 0 is the player per the design lock. */
 	UFUNCTION(BlueprintCallable, Category = "Character Panel")
 	void InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP = -1, int32 InCurrentEP = -1);
 
@@ -114,10 +101,6 @@ protected:
 	virtual void NativeOnMouseEnter(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
 	virtual void NativeOnMouseLeave(const FPointerEvent &InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
-
-	// ========================================
-	// BindWidget — match names in WBP_CharacterPanel
-	// ========================================
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional))
 	UProgressBar *HPBar;
@@ -155,20 +138,13 @@ protected:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional))
 	UTextBlock *WorldStatsText;
 
-	/** Container for active skill-effect rows. BP populates via RebuildEffectsList.
-	 *  Also receives a synthetic row for BD absorption stacks (StatusMultiplierBuff,
-	 *  element-aligned) — surfaces stacks through the same pipeline as real effects,
-	 *  no separate widget. */
+	/** Container for active skill-effect rows. */
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional))
 	UVerticalBox *EffectsList;
 
-	// ========================================
-	// Delegate handlers
-	// ========================================
-
 	UFUNCTION()
 	void HandleHPChanged(int32 CurrentHP, int32 MaxHP);
-	/** B-325: the Combat Tier on the class line follows gear and skill changes. */
+	/** The Combat Tier on the class line follows gear and skill changes. */
 	UFUNCTION()
 	void HandleLoadoutChanged(int32 NewLoadoutIndex);
 	UFUNCTION()
@@ -183,7 +159,7 @@ protected:
 	void HandleEffectRemoved(AActor *Target, const FActiveSkillEffect &Effect);
 	UFUNCTION()
 	void HandleEffectDurationChanged(AActor *Target, const FActiveSkillEffect &Effect, int32 RemainingTurns);
-	/** B-318: on a co-op guest, the server's held-effects snapshot arrived for the bound actor. */
+	/** On a co-op guest, the server's held-effects snapshot arrived for the bound actor. */
 	UFUNCTION()
 	void HandleHeldSnapshotChanged(AActor *Holder);
 	UFUNCTION()
@@ -205,16 +181,11 @@ protected:
 	UFUNCTION()
 	void HandleBDAlignmentChanged(AActor *Actor, ESpellElement OldElement, ESpellElement NewElement);
 
-	/** Called when a Darkness character transforms into Broken Darkness.
-	 *  Refreshes every BD-affected display on the panel immediately so the
-	 *  player doesn't have to wait for the next EP / status / stack broadcast
-	 *  for the panel to look right. */
+	/** Called when a Darkness character transforms into Broken Darkness. */
 	UFUNCTION()
 	void HandleBDTransformed(AActor *Actor);
 
-	/** Fills EffectsList each time the effect set changes. Native default writes a
-	 *  pre-spawned pool of text rows (never creates widgets per call — TransBuffer rule).
-	 *  A BP override replaces it; delete the WBP_CharacterPanel override to cut over. */
+	/** Fills EffectsList each time the effect set changes. */
 	UFUNCTION(BlueprintNativeEvent, Category = "Character Panel")
 	void RebuildEffectsList(const TArray<FActiveSkillEffect> &ActiveEffects);
 	virtual void RebuildEffectsList_Implementation(const TArray<FActiveSkillEffect> &ActiveEffects);
@@ -231,23 +202,19 @@ private:
 	TWeakObjectPtr<AActor> BoundActor;
 
 	TWeakObjectPtr<UCharacterDataComponent> BoundCharData;
-	TWeakObjectPtr<ULoadoutComponent> BoundLoadout; // B-325
+	TWeakObjectPtr<ULoadoutComponent> BoundLoadout;
 
 	TWeakObjectPtr<USkillEffectManager> BoundStatusManager;
 
-	/** Bound buildup manager — owns OnStatusBuildupChanged post-split. */
 	TWeakObjectPtr<UStatusBuildupManager> BoundBuildupManager;
 
-	/** Bound BD manager for absorption-energy display (when applicable) */
 	TWeakObjectPtr<UBrokenDarknessManager> BoundBDManager;
 	TWeakObjectPtr<class UWoREffectMirrorComponent> BoundEffectMirror;
 
-	/** B-230: on a client the bar follows the replicated state (the manager's events don't fire there). */
 	TWeakObjectPtr<class UStatusBarStateComponent> BoundStatusBarState;
 
 	bool bBound = false;
 
-	/** Upper bound on visible effect rows; overflow collapses into a "+N more" last row. */
 	static constexpr int32 MaxEffectRows = 8;
 
 	/** Native effect rows, spawned once into EffectsList (only when no BP override). */
@@ -262,62 +229,36 @@ private:
 	UPROPERTY()
 	TObjectPtr<UCharacterData> RosterData;
 
-	/** Roster-mode leader flag — drives the " (You)" name suffix. */
 	bool bRosterLeader = false;
 
-	/** The WBP-authored portrait placeholder brush, captured before the first C++
-	 *  write so a null Portrait and the Vacant state restore the designer's
-	 *  placeholder instead of a stale portrait (ported from PartyMemberCardWidget). */
 	FSlateBrush DefaultPortraitBrush;
 	bool bPortraitBrushCached = false;
 
 	void CachePortraitBrushOnce();
 
-	/** Portrait for Data (null = placeholder brush), full opacity. */
 	void UpdatePortrait(UCharacterData *Data);
 
-	/** The static-text data source for the current mode: Live = the bound
-	 *  component's asset, Roster = RosterData, Vacant = null. */
 	UCharacterData *GetDisplayData() const;
 
-	/** Collapse (Vacant) or restore (Live) ALL runtime rows. Roster drives the
-	 *  three groups separately — vitals and world stats on the carry sentinel,
-	 *  status always off — via the helpers below. */
 	void SetRuntimeRowsVisible(bool bVisible);
 
-	/** HP/EP bars + texts. Roster shows these only for a carried (in-trial) slot. */
 	void SetVitalsRowsVisible(bool bVisible);
 
-	/** Status bar/text ONLY. Roster keeps these collapsed in every case: buildup is
-	 *  battle-only and is cleared between battles. */
 	void SetStatusRowsVisible(bool bVisible);
 
-	/** World stats (MSB) row. Split out of SetStatusRowsVisible: it tracks the
-	 *  vitals, not status — a trial roster shows it, a hub roster does not. */
 	void SetWorldStatsRowVisible(bool bVisible);
 
-	/** Fill the HP/EP rows in Roster mode from the asset's computed maxima,
-	 *  overlaid with carried values when InCurrentHP is not NO_CARRIED_VITALS. */
 	void ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP);
 
 	void RefreshEffectsList();
 	void SetBarSafe(UProgressBar *Bar, float Percent);
 	void SetTextSafe(UTextBlock *Text, const FString &Value);
 
-	/** Refresh the energy bar — picks the correct source based on character class/state */
 	void RefreshEnergyBar();
 
-	/** Apply element-coloured tint to the energy bar based on the character's
-	 *  currently-displayed energy source */
 	void ApplyEnergyBarTint();
 
-	/** Tint the status buildup bar to the pending-cap element. A Broken Darkness
-	 *  attacker darkens the tint (BlendedColor); Generic (physical damage) falls
-	 *  back to a neutral fill. Called on every buildup change. */
 	void ApplyStatusBarTint(ESpellElement PendingElement, AActor *Source);
 
-	/** Apply EP-bar visibility rule for the currently bound character.
-	 *  Hides bar+text for Resonator-without-weapon; shows otherwise.
-	 *  Called once from InitialiseForActor. */
 	void RefreshEPBarVisibility();
 };
