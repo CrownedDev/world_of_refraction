@@ -1,4 +1,3 @@
-// TrialPool.cpp
 
 #include "Trial/TrialPool.h"
 
@@ -41,8 +40,7 @@ FGameplayTag TrialPool::GetPoolTag(const UTrialData *Trial, const FEncounterZone
 
 const TArray<ECrystalType> &TrialPool::GetPoolCrystals()
 {
-	// Q-566 (brain for Crown, D-225 "every element's crystals"): each element's gem. Quartz is no element's and no trial
-	// pickup gives it today (a merchant may stock it as a consumable), so it stays out.
+	// Q-566, D-225
 	static const TArray<ECrystalType> Crystals = {ECrystalType::Garnet, ECrystalType::Sapphire, ECrystalType::Citrine, ECrystalType::Emerald,
 												  ECrystalType::Amber,	ECrystalType::Opal,		ECrystalType::Onyx,	   ECrystalType::Amethyst,
 												  ECrystalType::Iolite};
@@ -66,7 +64,6 @@ float TrialPool::GetCrystalTierWeight(EItemTier Tier, const FTrialTierRange &Ran
 
 namespace
 {
-	/** Index into Weights, picked by weight; 0 when every weight is 0. */
 	int32 PickWeighted(TConstArrayView<float> Weights, FRandomStream &Roll)
 	{
 		float Total = 0.0f;
