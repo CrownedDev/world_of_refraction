@@ -1,4 +1,3 @@
-// TitleScreenModel.cpp
 
 #include "UI/Menus/TitleScreenModel.h"
 
@@ -67,12 +66,11 @@ TArray<FTitleScreenRow> WoRTitleScreen::BuildSlotRows(const TArray<FTitleSaveSum
 		{
 			continue;
 		}
-		// B-546 (Crown): a slot shows the name and the last run's levels, nothing else.
 		const FText Name = Save.LeaderName.IsEmpty() ? LOCTEXT("Continue", "Continue") : Save.LeaderName;
 		FTitleScreenRow Row{ETitleScreenRow::Continue, Name, GetRunLevelsText(Save)};
 		if (!Save.LeaderSpirit.IsEmpty())
 		{
-			// D-241 (Crown): Spirit of Fire, then Body of Male Nobody over the run's levels.
+			// D-241
 			Row.Label = WoRGameNames::FormatSpiritOf(Save.LeaderSpirit);
 			Row.Line = FText::Format(LOCTEXT("BodyAndLevels", "{0}\n{1}"), WoRGameNames::FormatBodyOf(Name), Row.Line);
 		}
@@ -130,7 +128,7 @@ bool WoRTitleScreen::SendJoin(APlayerController *PC, const FPlayerPicks &Picks, 
 	}
 	UGuestKeepSubsystem *Keep = PC->GetGameInstance() ? PC->GetGameInstance()->GetSubsystem<UGuestKeepSubsystem>() : nullptr;
 	FPlayerPicks Joining = Picks;
-	Joining.GuestKey = Player->GetPlayerName(); // D-228: as the host keys it (RequestJoinWithPicks), so the host copy finds it
+	Joining.GuestKey = Player->GetPlayerName();  // D-228
 	if (!Keep || !Keep->BeginJoin(Slot, Joining, Player->GetWallet()))
 	{
 		UE_LOG(LogWoRUI, Warning, TEXT("[Title] Join not sent: %s has no save slot to keep what it earns"), *Picks.Name);
@@ -147,30 +145,28 @@ FTitleSaveSummary WoRTitleScreen::Summarize(const FWoRSaveData &Data, bool bHasS
 	FTitleSaveSummary Summary;
 	Summary.bHasSave = bHasSave;
 	Summary.PlaySeconds = PlaySeconds;
-	// B-408a (D-172, Q-408): a run in the save is settled as a quit, never resumed: Continue is always the hub.
+	// D-172, Q-408
 	Summary.Place = WoRGameNames::GetHubPlaceName();
 	Summary.bLastRunLost = bHasSave && (Data.Run.bHasRun || bRunSettled);
 	for (const FSavedPartyMember &Member : Data.Party.Members)
 	{
-		// B-554 (D-228): a built player is named by its picks, its class and element (its saved path is the built copy's).
+		// D-228
 		const UCharacterData *Character = Member.Picks.IsSet() ? nullptr : Member.CharacterData.ResolveAs<UCharacterData>();
 		if (Character || Member.Picks.IsSet())
 		{
 			const FText Name = Member.Picks.IsSet() ? WoRNewGame::GetCharacterName(Member.Picks) : FText::FromString(Character->Name);
 			Summary.PartyNames.Add(Name);
-			if (Summary.LeaderName.IsEmpty()) // the first resolved member leads (B-529)
+			if (Summary.LeaderName.IsEmpty())
 			{
 				Summary.LeaderName = Name;
-				if (Member.Picks.IsSet() && !Member.Picks.bRecruit && !Member.Picks.bGuest) // the save's forms are its player's
+				if (Member.Picks.IsSet() && !Member.Picks.bRecruit && !Member.Picks.bGuest)
 				{
-					// D-241 (Crown): named by its body selection; "Spirit of Fire" says what it is.
+					// D-241
 					const UCharacterFormData *Worn = Forms && !Data.Forms.WornForm.IsNone() ? Forms->FindFormByName(Data.Forms.WornForm) : nullptr;
 					const EPlayerBaseForm Body = Data.Forms.BaseForm == static_cast<uint8>(EPlayerBaseForm::Quinn) ? EPlayerBaseForm::Quinn : EPlayerBaseForm::Manny;
 					Summary.LeaderName = Worn ? Worn->FormName : WoRGameNames::GetBaseFormName(Body);
 					Summary.LeaderSpirit = WoRPlayerBuild::GetSpiritName(Member.Picks.Class, Member.Picks.Element, Member.Picks.bBrokenDarkness);
 				}
-				// The run keys a character by its path, "#member id" after it for a copy (UPoolSubsystem::GetCharacterKey);
-				// a built player's path is its fixed built name (WoRPlayerBuild::BUILT_NAME).
 				// shortcut: the first entry for the leader's path.
 				const FString LeaderPath = Character ? Character->GetPathName() : Member.CharacterData.Path.ToString();
 				const FSavedRunLevels *Levels = Data.Run.bHasRun
@@ -182,8 +178,7 @@ FTitleSaveSummary WoRTitleScreen::Summarize(const FWoRSaveData &Data, bool bHasS
 					: nullptr;
 				if (Member.bHasKeptLevels)
 				{
-					// B-555 (D-237): the levels kept from the last finished run (a run left open is settled as a quit,
-					// which keeps these).
+					// D-237
 					Summary.bHasRunLevels = true;
 					Summary.RunMind = Member.KeptMind;
 					Summary.RunBody = Member.KeptBody;
@@ -209,7 +204,7 @@ FTitleSaveSummary WoRTitleScreen::SummarizeSave(const UGameInstance *GameInstanc
 	{
 		return FTitleSaveSummary();
 	}
-	// A handed-over copy's run resumes (Q-208), so it is not lost: only the own slot's run is settled as a quit.
+	// Q-208
 	const bool bOwnRunInSave = Saves->GetData().Run.bHasRun && !Saves->IsPlayingHostCopy();
 	FTitleSaveSummary Summary = Summarize(Saves->GetData(), Saves->HasSave(), Saves->GetPlaySeconds(), Saves->WasClosedRunSettled(),
 										  GameInstance->GetSubsystem<UCharacterFormSubsystem>());

@@ -1,4 +1,3 @@
-// TitleScreenWidget.cpp
 
 #include "UI/Menus/TitleScreenWidget.h"
 
@@ -8,7 +7,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Kismet/KismetSystemLibrary.h"
-#include "Misc/ConfigCacheIni.h"   // B-535: GameDefaultMap
+#include "Misc/ConfigCacheIni.h"
 #include "UObject/SoftObjectPath.h"
 #include "Player/WoRFrontEndGameMode.h"
 #include "Player/WoRHubController.h"
@@ -26,27 +25,20 @@
 
 namespace TitleScreenStyle
 {
-	// This screen's own layout (screen_mockups/front/title, 1280x720, at 1080p); the shared look is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr int32 GameTitleFontSize = 60;
 	constexpr int32 GameSubtitleFontSize = 24;
-	/** The subtitle's spread-out letters (1/1000 em). */
 	constexpr int32 SubtitleLetterSpacing = 600;
-	/** The mockup's left margin (72 px at 720p). */
 	constexpr float ScreenPaddingX = 108.0f;
 	constexpr float TitleGap = 36.0f;
 	constexpr float RowsTopGap = 96.0f;
-	/** B-546: the slots stand centred while there is nothing beside them. With a character figure (Crown: it goes on the
-	 *  right), set HAlign_Left and put the figure on the right of Main's slot row. */
 	constexpr EHorizontalAlignment SlotsAlignment = HAlign_Center;
 	constexpr float ListWidth = 720.0f;
 	constexpr float RowHeight = 96.0f;
 	constexpr float RowGap = 12.0f;
 	constexpr float RowPaddingX = 24.0f;
-	/** shortcut: room for the boxes one save file can fill (a slot and the +); stage 3 (a save per character) puts the
-	 *  slots in a ScrollBox of GetMaxSlots boxes. */
+	// shortcut: room for the boxes one save file can fill (a slot and the +); stage 3 (a save per character) puts the slots in a ScrollBox of GetMaxSlots boxes.
 	constexpr int32 MaxSlotBoxes = 4;
-	/** Settings, Credits, Quit. */
 	constexpr int32 MaxButtons = 3;
 	constexpr float ButtonWidth = 240.0f;
 	constexpr float ButtonHeight = 60.0f;
@@ -56,25 +48,20 @@ namespace TitleScreenStyle
 	constexpr float AnswerWidth = 180.0f;
 	constexpr float AnswerHeight = 56.0f;
 	constexpr float HoldBarHeight = 12.0f;
-	/** UIScreens #9: New Game over a save needs A held this long. OBSOLETE (B-546): a yes / no now. */
+	// OBSOLETE (B-546): a yes / no now.
 	constexpr float HOLD_TO_START_OVER_SECONDS = 2.0f;
 	constexpr float MaxHoldStepSeconds = 0.1f;
 	inline const FLinearColor DimLayerColor = FLinearColor(0.0f, 0.0f, 0.0f, 0.6f);
-	/** "Your save was reset": the mockup's amber title. */
 	inline const FLinearColor NoticeTitleColor = WarnColor;
 }
 
 namespace
 {
-	/** Set when the player leaves the title (Continue, or New Game with no save): it doesn't open again this launch. */
 	bool GTitleLeftThisLaunch = false; // OBSOLETE (B-535): no longer read; OpenAtLaunch keys on GTitleStartSeenFor. Retire after PIE
-	/** B-535: the play session whose first map load OpenAtLaunch has seen (weak: a PIE run's game instance goes). */
 	TWeakObjectPtr<const UGameInstance> GTitleStartSeenFor;
 	TAutoConsoleVariable<bool> CVarTitleAtStart(TEXT("wor.UI.TitleAtStart"), true,
 		TEXT("B-535: open the title on a play session's first map load (the default map only). 0 skips it, for testing."));
-	/** B-469: the save was deleted this launch (the title says so until the new game begins). */
 	bool GTitleSaveDeletedThisLaunch = false;
-	/** "Your save was reset" is said once a launch. */
 	bool GSaveResetNoticeShown = false;
 
 	FText GetSaveDeletedText()
@@ -86,7 +73,7 @@ namespace
 UTitleScreenWidget::UTitleScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its rows are plain borders
+	SetIsFocusable(true);
 }
 
 UTitleScreenWidget *UTitleScreenWidget::Open(APlayerController *PC)
@@ -108,7 +95,6 @@ UTitleScreenWidget *UTitleScreenWidget::OpenToJoin(APlayerController *PC)
 	{
 		Title->bJoining = true;
 		Title->SelectedRow = 0;
-		// A guest's join shows no reset notice or deleted-save line; the plain title still shows the notice later.
 		GSaveResetNoticeShown &= Title->Panel != ETitlePanel::SaveReset;
 		Title->Panel = ETitlePanel::None;
 		Title->Status = FText::GetEmpty();
@@ -120,10 +106,8 @@ UTitleScreenWidget *UTitleScreenWidget::OpenToJoin(APlayerController *PC)
 
 void UTitleScreenWidget::OpenAtLaunch(APlayerController *PC)
 {
-	// B-535: once per play session (the game instance: a new one each PIE run and each launch), on its first map load
-	// only, and only on the game's default map (the hub), so later loads and a trial test level never open it.
 	UWorld *World = PC && PC->IsLocalController() ? PC->GetWorld() : nullptr;
-	const UGameInstance *GameInstance = World && World->GetNetMode() != NM_Client ? World->GetGameInstance() : nullptr; // a friend joining lands in the host's hub
+	const UGameInstance *GameInstance = World && World->GetNetMode() != NM_Client ? World->GetGameInstance() : nullptr;
 	if (!GameInstance || GTitleStartSeenFor.Get() == GameInstance)
 	{
 		return;
@@ -181,9 +165,8 @@ void UTitleScreenWidget::BuildTree()
 	UVerticalBox *TitleBlock = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	AddToColumn(TitleBlock, GameTitle)->SetHorizontalAlignment(HAlign_Center);
 	AddToColumn(TitleBlock, GameSubtitle, FMargin(0.0f, TitleGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Center);
-	AddToColumn(Main, TitleBlock)->SetHorizontalAlignment(HAlign_Center); // B-546: the whole screen is centred
+	AddToColumn(Main, TitleBlock)->SetHorizontalAlignment(HAlign_Center);
 
-	// The slots: the character's name over its last run's levels ("Mind 3  ·  Body 2  ·  Spirit 1"), or "+" over "New character".
 	UVerticalBox *List = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	for (int32 Index = 0; Index < MaxSlotBoxes; ++Index)
 	{
@@ -209,7 +192,6 @@ void UTitleScreenWidget::BuildTree()
 	UVerticalBox *Spacer = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	AddToColumn(Main, Spacer)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
-	// B-546: Settings, Credits and Quit along the bottom, centred under the slots.
 	UHorizontalBox *Buttons = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	for (int32 Index = 0; Index < MaxButtons; ++Index)
 	{
@@ -223,10 +205,9 @@ void UTitleScreenWidget::BuildTree()
 		AddToRow(Buttons, MakeSized(WidgetTree, ButtonWidth, ButtonHeight, Button), FMargin(Index == 0 ? 0.0f : ButtonGap, 0.0f, 0.0f, 0.0f));
 	}
 	AddToColumn(Main, Buttons)->SetHorizontalAlignment(HAlign_Center);
-	HintsText = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	HintsText = MakeHintBar(WidgetTree);
 	AddToColumn(Main, HintsText, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 
-	// Over everything: the dimmed screen and one centred panel (the reset notice, or a yes / no).
 	UBorder *Dim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PanelLayer"));
 	Dim->SetBrushColor(DimLayerColor);
 	Dim->SetHorizontalAlignment(HAlign_Center);
@@ -271,7 +252,6 @@ void UTitleScreenWidget::BuildTree()
 	AddToColumn(PanelColumn, Hold);
 	HoldLines = Hold;
 
-	// B-546: Yes and No, No lit first.
 	UHorizontalBox *Answers = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	auto AddAnswer = [this, Answers](const FText &Word, float LeftGap) -> UBorder *
 	{
@@ -302,16 +282,16 @@ void UTitleScreenWidget::NativeOnActivated()
 	const bool bShowReset = Saves && Saves->WasWiped() && !GSaveResetNoticeShown;
 	GSaveResetNoticeShown |= bShowReset;
 	Panel = bShowReset ? ETitlePanel::SaveReset : ETitlePanel::None;
-	bSlotsRead = false; // B-554: the slots are read again each time the title opens
+	bSlotsRead = false;
 	Refresh();
-	ShowCursorNextTick(); // D-233
+	ShowCursorNextTick();  // D-233
 	UE_LOG(LogWoRUI, Log, TEXT("[Title] Opened%s"), bShowReset ? TEXT(" (the save was reset: notice shown)") : TEXT(""));
 }
 
 void UTitleScreenWidget::NativeOnDeactivated()
 {
 	StopHold();
-	bJoining = false; // the root layout may hand this widget out again as the plain title
+	bJoining = false;
 	Super::NativeOnDeactivated();
 }
 
@@ -386,7 +366,7 @@ void UTitleScreenWidget::Refresh()
 	}
 	if (!StatusText)
 	{
-		return; // headless: no tree
+		return;
 	}
 	StatusText->SetText(Status);
 	SetShown(StatusText, !Status.IsEmpty());
@@ -440,7 +420,7 @@ void UTitleScreenWidget::ShowPanel(ETitlePanel InPanel)
 {
 	StopHold();
 	Panel = InPanel;
-	bPanelYes = false; // a yes / no opens on No
+	bPanelYes = false;
 	Refresh();
 }
 
@@ -453,12 +433,11 @@ void UTitleScreenWidget::MoveSelection(int32 Delta)
 	const int32 Slots = GetSlotCount();
 	if (SelectedRow < Slots)
 	{
-		// Down past the last slot: the first button. Up from the first slot stays.
 		SelectRow(SelectedRow + Delta >= Slots ? Slots : FMath::Max(SelectedRow + Delta, 0));
 	}
 	else if (Delta < 0 && Slots > 0)
 	{
-		SelectRow(Slots - 1); // Up from a button: the last slot
+		SelectRow(Slots - 1);
 	}
 }
 
@@ -520,7 +499,7 @@ void UTitleScreenWidget::Confirm()
 			JoinAs(Row);
 			break;
 		}
-		// B-554 (D-229): the lit slot's character is loaded in place of the one in memory, then the hub opens.
+		// D-229
 		USaveSubsystem *Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
 		if (Saves && !Saves->SwitchToSlot(Row.Slot))
 		{
@@ -530,12 +509,12 @@ void UTitleScreenWidget::Confirm()
 		break;
 	}
 	case ETitleScreenRow::NewGame:
-		// B-554 (D-229): a new character gets its own slot (Begin finds a free one), so nothing is replaced. The
-		// NewGameConfirm panel (one save file, B-546) is no longer opened: OBSOLETE with StartOver.
+		// D-229
+		// OBSOLETE with StartOver.
 		if (bJoining)
 		{
 			APlayerController *PC = GetOwningPlayer();
-			DeactivateWidget(); // B-562: the new character's screen sends the join; Back there returns to the game
+			DeactivateWidget();
 			UNewGameScreenWidget::OpenToJoin(PC);
 			break;
 		}
@@ -561,14 +540,13 @@ void UTitleScreenWidget::JoinAs(const FTitleScreenRow &Row)
 	FPlayerPicks Picks;
 	if (!WoRTitleScreen::ReadSlotPicks(GetGameInstance(), Row.Slot, Picks))
 	{
-		// A save from before B-554 has no new-game picks to build the character from on the host.
 		UE_LOG(LogWoRUI, Warning, TEXT("[Title] Slot %d has no new-game picks: it can't join"), Row.Slot);
 		Status = LOCTEXT("NoPicksToJoin", "This character was made before characters could join. Make a new one with the +.");
 		Refresh();
 		return;
 	}
 	APlayerController *PC = GetOwningPlayer();
-	DeactivateWidget(); // the host picks the seat (D-150); its answer comes back as the seat, not to this screen
+	DeactivateWidget();  // D-150
 	WoRTitleScreen::SendJoin(PC, Picks, Row.Slot);
 }
 
@@ -602,11 +580,11 @@ void UTitleScreenWidget::Leave()
 {
 	GTitleLeftThisLaunch = true;
 	UE_LOG(LogWoRUI, Log, TEXT("[Title] Left: %s"), Save.bHasSave ? TEXT("continuing the save") : TEXT("a new game"));
-	// B-537 (D-232): from the menu level Continue goes to the hub, where the saved leader stands (B-529).
+	// D-232
 	UTrialRunSubsystem *TrialRun = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	if (TrialRun && TrialRun->HasHubLevel() && WoRFrontEnd::IsFrontEndWorld(GetWorld()))
 	{
-		UGameplayStatics::OpenLevel(this, FName(*TrialRun->GetHubLevelPackage())); // a saved run settles there (USaveSubsystem)
+		UGameplayStatics::OpenLevel(this, FName(*TrialRun->GetHubLevelPackage()));
 	}
 	DeactivateWidget();
 }
@@ -618,7 +596,6 @@ void UTitleScreenWidget::StartHold()
 		return;
 	}
 	HeldSeconds = 0.0f;
-	// A ticker, not the world's timers: the hold counts even while the game under the title is paused.
 	HoldTicker = FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateWeakLambda(this, [this](float DeltaSeconds)
 	{
 		UpdateHold(DeltaSeconds);
@@ -647,7 +624,7 @@ void UTitleScreenWidget::UpdateHold(float DeltaSeconds)
 	{
 		return;
 	}
-	HeldSeconds += FMath::Min(DeltaSeconds, MaxHoldStepSeconds); // a hitch can't finish the hold by itself
+	HeldSeconds += FMath::Min(DeltaSeconds, MaxHoldStepSeconds);
 	if (HoldBar)
 	{
 		HoldBar->SetPercent(FMath::Min(HeldSeconds / HOLD_TO_START_OVER_SECONDS, 1.0f));
@@ -658,16 +635,13 @@ void UTitleScreenWidget::UpdateHold(float DeltaSeconds)
 	}
 }
 
-// OBSOLETE (B-554, D-229): the + no longer asks to start over (a new character gets its own slot); delete with the
-// NewGameConfirm panel and the hold once Crown's PIE pass of B-554 is done.
+// OBSOLETE (B-554, D-229): the + no longer asks to start over (a new character gets its own slot); delete with the NewGameConfirm panel and the hold once Crown's PIE pass of B-554 is done.
 void UTitleScreenWidget::StartOver()
 {
 	USaveSubsystem *Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
 	if (Saves && Saves->IsBoundToPlayer())
 	{
-		// B-469: the new game screen's Begin resets the old game still in memory and starts the new one.
 		Saves->DeleteSave();
-		// Shown if the player backs out of the new game screen: the old game can't be continued now.
 		GTitleSaveDeletedThisLaunch = true;
 		Status = GetSaveDeletedText();
 		UE_LOG(LogWoRUI, Warning, TEXT("[Title] New character over the save: the save is deleted; the new game screen opens"));
@@ -682,7 +656,7 @@ void UTitleScreenWidget::DeleteCharacter()
 	USaveSubsystem *Saves = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
 	if (Saves && Saves->IsBoundToPlayer() && Save.Slot != INDEX_NONE)
 	{
-		Saves->DeleteSlot(Save.Slot); // B-554 (D-229): that character's own file
+		Saves->DeleteSlot(Save.Slot);  // D-229
 		Status = FText::Format(LOCTEXT("CharacterDeleted", "{0} is deleted."), Save.LeaderName);
 		UE_LOG(LogWoRUI, Warning, TEXT("[Title] Slot %d deleted: %s"), Save.Slot, *Save.LeaderName.ToString());
 	}
@@ -723,7 +697,6 @@ FReply UTitleScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FK
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -751,7 +724,6 @@ void UTitleScreenWidget::NativeOnFocusLost(const FFocusEvent &InFocusEvent)
 
 bool UTitleScreenWidget::NativeOnHandleBackAction()
 {
-	// The title never closes on Back; Back only takes a panel away (a yes / no's No). B-562: opened to join, it closes.
 	if (Panel != ETitlePanel::None)
 	{
 		ShowPanel(ETitlePanel::None);
@@ -792,7 +764,6 @@ int32 UTitleScreenWidget::FindAnswerUnder(const FPointerEvent &MouseEvent) const
 
 FReply UTitleScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a row, so a resting cursor doesn't fight the keys.
 	if (!InMouseEvent.GetCursorDelta().IsZero())
 	{
 		if (Panel == ETitlePanel::None)
@@ -817,7 +788,6 @@ FReply UTitleScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, 
 	const FKey Button = InMouseEvent.GetEffectingButton();
 	if (Button == EKeys::RightMouseButton && Panel == ETitlePanel::None)
 	{
-		// B-546: a right-click on a filled slot asks to delete it (as R / Y; the hint bar's key cap works too).
 		const int32 Row = FindRowUnder(InMouseEvent);
 		if (Row != INDEX_NONE && Rows[Row].Id == ETitleScreenRow::Continue)
 		{
