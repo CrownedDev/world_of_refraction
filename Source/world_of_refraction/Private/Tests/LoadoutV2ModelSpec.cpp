@@ -367,7 +367,8 @@ void FLoadoutV2ModelSpec::Define()
 		if (TestEqual(TEXT("two entries"), Page.Entries.Num(), 2))
 		{
 			TestTrue(TEXT("the evolution comes off"), WoRLoadoutV2::RemoveEntry(Loadout, ECharacterClass::Generic, Page.Entries[0], Refusal));
-			TestFalse(TEXT("the maul doesn't come back"), WoRLoadoutV2::GetLeftEntryNames(Before, Loadout, ECharacterClass::Generic).IsEmpty());
+			TestTrue(TEXT("the maul doesn't come back"), Loadout.PrimaryWeapon.WeaponEntry.PersistentID != Maul.PersistentID &&
+															 Loadout.SecondaryWeapon.WeaponEntry.PersistentID != Maul.PersistentID);
 		}
 
 		FCombatLoadout Adapter;

@@ -128,13 +128,20 @@ namespace LoadoutV2Build
 		const bool bWeaponFirst = Loadout.PrimarySlotType == EPrimarySlotType::Weapon || Loadout.PrimarySlotType == EPrimarySlotType::None;
 		const FWeaponLoadoutEntry FirstWeapon = Loadout.PrimaryWeapon;
 		const FRingLoadoutEntry FirstAdapter = Loadout.PrimaryRing;
+		const bool bAdapterFirst = Loadout.PrimarySlotType == EPrimarySlotType::Ring; // never a Resonator's (CL-05)
 		const bool bWeaponMoves = Class == ECharacterClass::Generic && bWeaponFirst && FirstWeapon.IsValid();
-		const bool bAdapterMoves = Class == ECharacterClass::Generic && Loadout.PrimarySlotType == EPrimarySlotType::Ring && FirstAdapter.IsValid();
+		const bool bAdapterMoves = Class == ECharacterClass::Generic && bAdapterFirst && FirstAdapter.IsValid();
 		Loadout.EditSlots(Class, [&](FCombatLoadout &Edited)
 		{
 			Edited.ClearSlotAt(WornGearLayout::PRIMARY_INDEX);
-			Edited.PrimaryWeapon.Clear();
-			Edited.PrimaryRing.Clear();
+			if (bWeaponFirst)
+			{
+				Edited.PrimaryWeapon.Clear();
+			}
+			if (bAdapterFirst)
+			{
+				Edited.PrimaryRing.Clear(); // only the piece in the place: an entry the old writers kept hidden stays
+			}
 			Edited.PrimarySlotType = EPrimarySlotType::None;
 			if (bWeaponMoves)
 			{
@@ -689,7 +696,7 @@ FText WoRLoadoutV2::GetLeftEntryNames(const FCombatLoadout &Before, const FComba
 		}
 		const FLoadoutV2Draft Piece = DraftFromEntry(Before, Entry);
 		const FGuid ID = Entry.Kind == ELoadoutV2EntryKind::Adapter ? Piece.Adapter.PersistentID : Piece.MainHand.PersistentID;
-		if (!HoldsPiece(After, ID))
+		if (ID.IsValid() && !HoldsPiece(After, ID)) // an old entry with no id can't be told apart: never named
 		{
 			Left.Add(Entry.Name);
 		}
