@@ -1,12 +1,4 @@
-// PoolRunLayerSpec.cpp
-// B-314 (D-111, D-097, Q-314): the run layer over the gear store. Going on a run marks the real home piece (no copy);
-// at run end its wear and anything attached in the run come off; gear found in the run is gone after it, and its tier
-// is remembered for its definition, so the next copy found arrives at that tier. One instance per item throughout.
-// Review fixes: a reloaded layer is discarded, not applied; a home piece on the run can't be dismantled (Q-314b); a
-// run-only piece dismantled before run end is still remembered (Q-314c).
-// B-347 (D-137): the run takes the worn loadout, free; unworn home pieces stay home.
-// B-347b (Q-347): a member drawn during a run sees only what the run brought and found; a piece left home is not its
-// to equip, hearing of it doesn't remove it from the store, and a home loadout naming it is kept as stored.
+// D-111, D-097, Q-314, Q-314b, Q-314c, D-137, Q-347
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -39,7 +31,6 @@ namespace
 	constexpr EItemTier RUN_LAYER_FOUND_TIER = EItemTier::F_Tier;
 	constexpr EItemTier RUN_LAYER_UPGRADED_TIER = EItemTier::C_Tier;
 	constexpr EItemTier RUN_LAYER_LOWER_TIER = EItemTier::E_Tier;
-	// B-439b: items carried and stored before the run, found in it, and used in it.
 	constexpr int32 RUN_LAYER_ITEMS_CARRIED = 2;
 	constexpr int32 RUN_LAYER_ITEMS_STORED = 4;
 	constexpr int32 RUN_LAYER_ITEMS_FOUND = 3;
@@ -72,7 +63,6 @@ BEGIN_DEFINE_SPEC(FPoolRunLayerSpec, "WoR.Pool.RunLayer", EAutomationTestFlags_A
 
 	TSet<FName> MemberKeys() const { return {UPoolSubsystem::GetCharacterKey(Member)}; }
 
-	/** A home piece in the store (owned and worn by the member), its sword carrying a gem at Durability (none when 0). */
 	FGuid AddHomeSword(int32 Durability)
 	{
 		FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromWeapon(Sword);
@@ -95,8 +85,6 @@ BEGIN_DEFINE_SPEC(FPoolRunLayerSpec, "WoR.Pool.RunLayer", EAutomationTestFlags_A
 		return Entry.PersistentID;
 	}
 
-	/** The party member as each level spawns it: the sword, then the draw. bLore: its sword loadout is a lore one, so
-	 *  the drawn custom loadouts line up with the store's (B-347b). */
 	UInventoryComponent *SpawnMember(bool bLore = false)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Member);
@@ -137,7 +125,7 @@ void FPoolRunLayerSpec::Define()
 		Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
 		if (UTrialRunSubsystem *TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>())
 		{
-			TrialRun->SetClassDefaultLoadouts(TSoftObjectPtr<UClassDefaultLoadoutData>()); // B-512: these runs keep the worn gear
+			TrialRun->SetClassDefaultLoadouts(TSoftObjectPtr<UClassDefaultLoadoutData>());
 		}
 		Sword = NewObject<UWeaponData>(GetTransientPackage());
 		Sword->Name = TEXT("Run layer sword");
@@ -201,10 +189,10 @@ void FPoolRunLayerSpec::Define()
 		Pool->TakeHomeGearOnRun(MemberKeys());
 
 		FWeaponInventoryEntry Worn = *Pool->FindWeaponInPool(SwordID);
-		Worn.AttachedItem = RunLayerGem(RUN_LAYER_WORN); // the run wore the gem down
+		Worn.AttachedItem = RunLayerGem(RUN_LAYER_WORN);
 		Pool->UpdateWeapon(Worn);
 		FRingInventoryEntry Socketed = *Pool->FindRingInPool(AdapterID);
-		Socketed.AttachedItem = RunLayerGem(RUN_LAYER_FULL); // a gem attached at a rest spot
+		Socketed.AttachedItem = RunLayerGem(RUN_LAYER_FULL);
 		Pool->UpdateRing(Socketed);
 
 		const FPoolRunEndResult Result = Pool->EndRunLayer();
@@ -227,7 +215,7 @@ void FPoolRunLayerSpec::Define()
 		Found.Tier = RUN_LAYER_FOUND_TIER;
 		Pool->UpdateWeapon(Found);
 		TestTrue(TEXT("found in the run: run-only"), Pool->MarkRunOnly(Found.PersistentID));
-		Found.Tier = RUN_LAYER_UPGRADED_TIER; // upgraded during the run
+		Found.Tier = RUN_LAYER_UPGRADED_TIER;
 		Pool->UpdateWeapon(Found);
 
 		const FPoolRunEndResult Result = Pool->EndRunLayer();
@@ -242,7 +230,6 @@ void FPoolRunLayerSpec::Define()
 		TestTrue(TEXT("the next copy found is raised"), Pool->ApplyUpgradeMemory(Again));
 		TestTrue(TEXT("to the remembered tier"), Again.Tier == RUN_LAYER_UPGRADED_TIER);
 
-		// A later run that leaves a copy lower doesn't lose the progress.
 		Pool->BeginRunLayer();
 		FWeaponInventoryEntry Lower = FWeaponInventoryEntry::CreateFromWeapon(Dagger);
 		Lower.PersistentID = FGuid::NewGuid();
@@ -263,7 +250,6 @@ void FPoolRunLayerSpec::Define()
 		Pool->TakeHomeGearOnRun(MemberKeys());
 		TestTrue(TEXT("the member's own sword goes on the run"), Pool->IsOnRun(SwordID));
 
-		// Run 1: the dagger is found and upgraded.
 		TestTrue(TEXT("loot given"), Inventory->AddWeapon(Dagger));
 		const FGuid FirstDagger = OwnedID(Inventory, Dagger);
 		TestTrue(TEXT("found loot is run-only"), Pool->IsRunOnly(FirstDagger));
@@ -277,7 +263,6 @@ void FPoolRunLayerSpec::Define()
 		TestEqual(TEXT("the member keeps its home sword"), CountInStore(*Pool, SwordID), 1);
 		TestTrue(TEXT("the member's sword is still its own"), OwnedID(Inventory, Sword) == SwordID);
 
-		// Run 2: the next dagger found arrives at the tier run 1 left it.
 		Pool->BeginRunLayer();
 		Pool->TakeHomeGearOnRun(MemberKeys());
 		TestTrue(TEXT("loot given again"), Inventory->AddWeapon(Dagger));
@@ -301,10 +286,10 @@ void FPoolRunLayerSpec::Define()
 		TestEqual(TEXT("no run: nothing to take"), Pool->TakeRunFoundItems(), 0);
 
 		Pool->BeginRunLayer();
-		Pool->CarryOrStore(Key, Owned, RUN_LAYER_ITEMS_FOUND); // a find of a kind already owned
+		Pool->CarryOrStore(Key, Owned, RUN_LAYER_ITEMS_FOUND);
 		const int32 Overflow = Pool->CarryOrStore(Key, FoundOnly, InventoryConstants::ITEM_STACK_MAX + RUN_LAYER_ITEMS_FOUND);
 		TestEqual(TEXT("a find past the old stack size is carried too (D-250)"), Overflow, 0);
-		Pool->TakeCarried(Key, Owned, RUN_LAYER_ITEMS_USED); // used in the run
+		Pool->TakeCarried(Key, Owned, RUN_LAYER_ITEMS_USED);
 		TestTrue(TEXT("the print names the finds"), Pool->GetRunLayerString().Contains(TEXT("found in the run")));
 
 		const int32 Taken = Pool->TakeRunFoundItems();
@@ -345,7 +330,7 @@ void FPoolRunLayerSpec::Define()
 		const FCrystalId Find(ECrystalType::Emerald, EItemTier::D_Tier);
 		Pool->BeginRunLayer();
 		Pool->CarryOrStore(Key, Find, RUN_LAYER_ITEMS_FOUND);
-		Pool->EndRunLayer(); // extracted, wiped or won: nothing is taken
+		Pool->EndRunLayer();
 		TestEqual(TEXT("the find is kept"), Pool->GetCarriedCount(Key, Find), RUN_LAYER_ITEMS_FOUND);
 		TestEqual(TEXT("the run is over: nothing to take"), Pool->TakeRunFoundItems(), 0);
 
@@ -366,10 +351,10 @@ void FPoolRunLayerSpec::Define()
 		Pool->BeginRunLayer();
 		Pool->TakeHomeGearOnRun(MemberKeys());
 		FWeaponInventoryEntry Worn = *Pool->FindWeaponInPool(SwordID);
-		Worn.AttachedItem = RunLayerGem(RUN_LAYER_WORN); // as a reloaded save would hold it
+		Worn.AttachedItem = RunLayerGem(RUN_LAYER_WORN);
 		Pool->UpdateWeapon(Worn);
 
-		Pool->BeginRunLayer(); // a still-open layer is discarded, not applied
+		Pool->BeginRunLayer();
 		TestTrue(TEXT("a new layer is open"), Pool->IsRunLayerActive());
 		TestFalse(TEXT("the old mark is gone"), Pool->IsOnRun(SwordID));
 		const FWeaponInventoryEntry *Kept = Pool->FindWeaponInPool(SwordID);
@@ -389,7 +374,7 @@ void FPoolRunLayerSpec::Define()
 		AActor *Owner = Inventory->GetOwner();
 		TestTrue(TEXT("a home dagger"), Inventory->AddWeapon(Dagger));
 		const FGuid DaggerID = OwnedID(Inventory, Dagger);
-		Pool->SetWearer(DaggerID, UPoolSubsystem::GetCharacterKey(Member)); // brought along
+		Pool->SetWearer(DaggerID, UPoolSubsystem::GetCharacterKey(Member));
 
 		Pool->BeginRunLayer();
 		Pool->TakeHomeGearOnRun(MemberKeys());
@@ -420,14 +405,14 @@ void FPoolRunLayerSpec::Define()
 		UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Inventory->GetOwner());
 		if (!TestNotNull(TEXT("Wallet"), Wallet)) return;
 		Wallet->Add(ECurrencyType::Prisms, RUN_LAYER_WALLET_PRISMS);
-		const FGuid SwordID = OwnedID(Inventory, Sword); // the active loadout's primary: worn since the draw
+		const FGuid SwordID = OwnedID(Inventory, Sword);
 		TestTrue(TEXT("an unworn home dagger"), Inventory->AddWeapon(Dagger));
 		const FGuid DaggerID = OwnedID(Inventory, Dagger);
 		TestTrue(TEXT("the sword is worn by the member"), Pool->GetWearer(SwordID) == UPoolSubsystem::GetCharacterKey(Member));
 		TestTrue(TEXT("the dagger is worn by nobody"), Pool->GetWearer(DaggerID).IsNone());
 		const int32 WeaponsBefore = Pool->GetOwnedWeapons().Num();
 
-		TrialRun->StartRunGearAndGold(); // what EnterTrial does, without the level travel
+		TrialRun->StartRunGearAndGold();
 		TestTrue(TEXT("the run layer is open"), Pool->IsRunLayerActive());
 		TestTrue(TEXT("the worn sword is on the run"), Pool->IsOnRun(SwordID));
 		TestFalse(TEXT("the unworn dagger stays home"), Pool->IsOnRun(DaggerID));
@@ -468,8 +453,8 @@ void FPoolRunLayerSpec::Define()
 
 		FWeaponInventoryEntry *Owned = Inventory->Weapons.FindByPredicate([&DaggerID](const FWeaponInventoryEntry &E) { return E.PersistentID == DaggerID; });
 		if (!TestNotNull(TEXT("the member's own dagger entry"), Owned)) { Pool->EndRunLayer(); return; }
-		Owned->AttachedItem = RunLayerGem(RUN_LAYER_WORN); // a gem socketed at a rest spot
-		Inventory->RefreshLoadoutsFromOwned(DaggerID);       // the member's change reaches the store (PushGearToPool)
+		Owned->AttachedItem = RunLayerGem(RUN_LAYER_WORN);
+		Inventory->RefreshLoadoutsFromOwned(DaggerID);
 		TestTrue(TEXT("it joins the run the first time it changes"), Pool->IsOnRun(DaggerID));
 		const FWeaponInventoryEntry *InStore = Pool->FindWeaponInPool(DaggerID);
 		TestTrue(TEXT("the store carries the run's gem"), InStore && !InStore->AttachedItem.IsEmpty());
@@ -490,19 +475,19 @@ void FPoolRunLayerSpec::Define()
 		TestTrue(TEXT("an unworn home dagger"), Home->AddWeapon(Dagger));
 		const FGuid DaggerID = OwnedID(Home, Dagger);
 		TrialRun->StartRunGearAndGold();
-		Home->GetOwner()->Destroy(); // the trial level: the member is spawned and draws again
+		Home->GetOwner()->Destroy();
 
 		UInventoryComponent *OnRun = SpawnMember();
 		if (!TestNotNull(TEXT("Member on the run"), OnRun)) { Pool->EndRunLayer(); return; }
 		TestEqual(TEXT("the worn sword is in the run armoury"), OwnedID(OnRun, Sword), SwordID);
 		TestFalse(TEXT("the dagger left home is not"), OwnedID(OnRun, Dagger).IsValid());
 		TestFalse(TEXT("nor the member's to equip"), OnRun->OwnsWeaponAsset(Dagger));
-		OnRun->RefreshLoadoutsFromOwned(DaggerID); // hearing of a piece it doesn't hold
+		OnRun->RefreshLoadoutsFromOwned(DaggerID);
 		TestEqual(TEXT("the store keeps the dagger"), CountInStore(*Pool, DaggerID), 1);
 		TestFalse(TEXT("and it doesn't join the run"), Pool->IsOnRun(DaggerID));
 
 		Pool->EndRunLayer();
-		OnRun->GetOwner()->Destroy(); // back in the hub
+		OnRun->GetOwner()->Destroy();
 		UInventoryComponent *Back = SpawnMember();
 		if (!TestNotNull(TEXT("Member back home"), Back)) return;
 		TestEqual(TEXT("the dagger is in the armoury again"), OwnedID(Back, Dagger), DaggerID);
@@ -518,14 +503,14 @@ void FPoolRunLayerSpec::Define()
 		FWeaponInventoryEntry HomeDagger = FWeaponInventoryEntry::CreateFromWeapon(Dagger);
 		HomeDagger.PersistentID = FGuid::NewGuid();
 		const FGuid DaggerID = HomeDagger.PersistentID;
-		Pool->SetGearOwner(DaggerID, Key); // an unworn home dagger
+		Pool->SetGearOwner(DaggerID, Key);
 		Pool->UpdateWeapon(HomeDagger);
 		FSavedLoadout DaggerLoadout;
 		DaggerLoadout.LoadoutName = TEXT("Dagger loadout");
 		DaggerLoadout.PrimarySlotType = EPrimarySlotType::Weapon;
 		DaggerLoadout.PrimaryWeapon = Dagger;
 		DaggerLoadout.PrimaryWeaponInstance = DaggerID;
-		Pool->SetCustomLoadouts(Key, {DaggerLoadout}); // the player's own loadout, made at home
+		Pool->SetCustomLoadouts(Key, {DaggerLoadout});
 		UInventoryComponent *Home = SpawnMember(/*bLore=*/true);
 		if (!TestNotNull(TEXT("Member"), Home)) return;
 		TrialRun->StartRunGearAndGold();
@@ -534,14 +519,14 @@ void FPoolRunLayerSpec::Define()
 
 		UInventoryComponent *OnRun = SpawnMember(/*bLore=*/true);
 		if (!TestNotNull(TEXT("Member on the run"), OnRun)) { Pool->EndRunLayer(); return; }
-		OnRun->PushCustomLoadoutsToPool(); // what a mid-run save does
+		OnRun->PushCustomLoadoutsToPool();
 		const TArray<FSavedLoadout> *Stored = Pool->GetCustomLoadouts(Key);
 		if (TestTrue(TEXT("one custom loadout stored"), Stored && Stored->Num() == 1))
 		{
 			TestEqual(TEXT("it still names the dagger"), (*Stored)[0].PrimaryWeaponInstance, DaggerID);
 		}
 		Pool->EndRunLayer();
-		OnRun->PushCustomLoadoutsToPool(); // ExitTrial's save, after the layer closed, with the member still there
+		OnRun->PushCustomLoadoutsToPool();
 		Stored = Pool->GetCustomLoadouts(Key);
 		if (TestTrue(TEXT("still one custom loadout after the run"), Stored && Stored->Num() == 1))
 		{
@@ -550,4 +535,4 @@ void FPoolRunLayerSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

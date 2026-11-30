@@ -1,9 +1,4 @@
-// PlayerWalletSpec.cpp
-// B-151 (D-046): one wallet per player. Every member of the player's party spends from and
-// earns into the wallet on the leader's AWoRPlayerState; an actor with no player behind it
-// keeps its own component. B-132: the leader is found again after OpenLevel through its local
-// player, and a leader who isn't player 0 still gets the party's money. B-425: a guest's reported save is applied once
-// on the host (a travel's re-report doesn't refill what was spent).
+// D-046
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -50,7 +45,6 @@ void FPlayerWalletSpec::Define()
 		TestTrue(TEXT("Test world created"), TestWorld->Create());
 		UWorld *World = TestWorld->GetWorld();
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
-		// Player 0 is someone else (another local player), so a player-0 lookup would pay them.
 		APlayerController *PlayerZero = World ? World->SpawnActor<APlayerController>() : nullptr;
 		AWoRPlayerState *PlayerZeroState = World ? World->SpawnActor<AWoRPlayerState>() : nullptr;
 		if (PlayerZero && PlayerZeroState)
@@ -67,7 +61,7 @@ void FPlayerWalletSpec::Define()
 			return;
 		}
 		PC->PlayerState = PlayerState;
-		PC->Player = NewObject<ULocalPlayer>(GEngine); // ULocalPlayer is ClassWithin UEngine
+		PC->Player = NewObject<ULocalPlayer>(GEngine);
 		LeaderController = PC;
 		Party->SetLeader(PC);
 		PlayerWallet = PlayerState->GetWallet();
@@ -81,7 +75,6 @@ void FPlayerWalletSpec::Define()
 			Member.CharacterData = Data;
 			Party->Members.Add(Member);
 		}
-		// The hero is the player's pawn (its PlayerState path); the ally is AI-played (no PlayerState).
 		APawn *HeroPawn = Cast<APawn>(TestWorld->SpawnCombatant(HeroData, true));
 		if (HeroPawn)
 		{
@@ -106,7 +99,7 @@ void FPlayerWalletSpec::Define()
 		Party = nullptr;
 		if (LeaderController)
 		{
-			LeaderController->Player = nullptr; // the stand-in local player isn't the engine's
+			LeaderController->Player = nullptr;
 			LeaderController = nullptr;
 		}
 		TestWorld.Reset();
@@ -147,7 +140,7 @@ void FPlayerWalletSpec::Define()
 	It("shares the essences too", [this]()
 	{
 		if (!PlayerWallet) return;
-		CurrencyWallet::FindFor(Ally)->Add(ECurrencyType::ElementalEssence, WALLET_TEST_ESSENCE); // B-333b: the seven balances
+		CurrencyWallet::FindFor(Ally)->Add(ECurrencyType::ElementalEssence, WALLET_TEST_ESSENCE);
 		TestEqual(TEXT("seen by the hero"), CurrencyWallet::FindFor(Hero)->GetBalance(ECurrencyType::ElementalEssence), WALLET_TEST_ESSENCE);
 	});
 
@@ -163,7 +156,6 @@ void FPlayerWalletSpec::Define()
 		Prisms.Amount = WALLET_TEST_PRISMS;
 		Saved.Balances.Add(Prisms);
 
-		// Standalone has authority, so the Server RPC runs here at once.
 		Guest->ServerReportWallet(Saved, WALLET_TEST_CARRIED_GOLD);
 		TestEqual(TEXT("the saved balance arrives"), PlayerWallet->GetBalance(ECurrencyType::Prisms), WALLET_TEST_PRISMS);
 		TestEqual(TEXT("the carried Gold arrives"), PlayerWallet->GetBalance(ECurrencyType::Gold), WALLET_TEST_CARRIED_GOLD);
@@ -183,4 +175,4 @@ void FPlayerWalletSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

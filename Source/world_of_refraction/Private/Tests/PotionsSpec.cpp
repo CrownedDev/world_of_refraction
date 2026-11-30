@@ -1,11 +1,4 @@
-// PotionsSpec.cpp
-// B-579 (D-253): the Health Potion gives 25% of max HP and the Energy Potion 25% of max EP, at one strength (no tier,
-// one stack), with no status build-up. The Healing Boost raises the Health Potion and not the Energy Potion. Both are
-// weaker than every Sapphire and Citrine tier, are fight items for the living (a dead target is refused unspent), cost
-// less than a tier F Sapphire or Citrine, are neither a gem nor a stone (no socket), and the AI's low-HP heal search
-// finds the Health Potion.
-// Unproven here: the fight menu, the tile and its text on screen, a merchant's shelf (no merchant asset stocks potions
-// yet), and the sell / dismantle refusal at a vendor (docs/PIE/B-579.md).
+// D-253
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -57,7 +50,6 @@ BEGIN_DEFINE_SPEC(FPotionsSpec, "WoR.Items.Potions", EAutomationTestFlags_Applic
 
 	int32 ShareOf(int32 Max, float Percent) const { return FMath::Max(1, FMath::RoundToInt(Max * Percent / 100.0f)); }
 
-	/** A party member with a pouch, spawned as each level does (OneInventorySpec's shape). */
 	AActor *SpawnPouchMember(UCharacterData *&OutData) const
 	{
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
@@ -107,7 +99,7 @@ void FPotionsSpec::Define()
 		Char = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 		if (!TestNotNull(TEXT("Effects"), Effects) || !TestNotNull(TEXT("Executor"), Executor) || !TestNotNull(TEXT("Char"), Char))
 		{
-			Effects = nullptr; // each case returns early
+			Effects = nullptr;
 		}
 	});
 
@@ -219,7 +211,6 @@ void FPotionsSpec::Define()
 	It("can't be dismantled, sold or socketed, where a gem beside it can be dismantled and socketed (Q-579)", [this]()
 	{
 		UEconomyService *Economy = TestWorld->GetSubsystem<UEconomyService>();
-		// A well-formed owner, as EconomyPreambleSpec and GearAttachSpec build one.
 		AActor *Owner = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		UCrystalInventoryComponent *Crystals = FWoRTestWorld::AddComponent<UCrystalInventoryComponent>(Owner);
 		FWoRTestWorld::AddComponent<UEvolutionInventoryComponent>(Owner);
@@ -240,7 +231,6 @@ void FPotionsSpec::Define()
 		TestEqual(TEXT("every potion is still carried"), Crystals->GetCount(POTION_TEST_HEALTH), POTION_TEST_CARRIED);
 		TestTrue(TEXT("the weapon's socket is still empty"), Inventory->Weapons[0].AttachedItem.IsEmpty());
 
-		// The same owner can do both with a gem, so the refusals above are the potion's.
 		TestTrue(TEXT("a gem is dismantled"), Economy->DismantleCrystal(Owner, Gem, 1));
 		TestTrue(TEXT("a gem is socketed"), Inventory->AttachCrystalToWeapon(WeaponId, Gem));
 	});
@@ -256,7 +246,7 @@ void FPotionsSpec::Define()
 		if (!TestNotNull(TEXT("Pool"), Pool) || !TestNotNull(TEXT("Loadout"), Loadout) || !TestNotNull(TEXT("Inventory"), Inventory)) return;
 		const FName Key = UPoolSubsystem::GetCharacterKey(Data);
 		Pool->CarryOrStore(Key, POTION_TEST_HEALTH, 1);
-		Pool->CarryOrStore(Key, FCrystalId(ECrystalType::HealthPotion, EItemTier::S_Tier), POTION_TEST_CARRIED - 1); // made at another tier
+		Pool->CarryOrStore(Key, FCrystalId(ECrystalType::HealthPotion, EItemTier::S_Tier), POTION_TEST_CARRIED - 1);
 		TestEqual(TEXT("one stack, whatever tier it was made with"), Pool->GetCarriedCount(Key, POTION_TEST_HEALTH), POTION_TEST_CARRIED);
 		TestTrue(TEXT("picked as a fight item"), Pool->IsFightItem(Key, POTION_TEST_HEALTH));
 		Inventory->ActiveLoadoutIndex = 0;
@@ -302,4 +292,4 @@ void FPotionsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
