@@ -1,8 +1,3 @@
-// StatLayers.h
-// B-042p (StatMathsRedesign.md §2.1, Pattern P): the four layers of a composed sub-stat, so the
-// getter and the GAS source effect build the same number. The stat-derived base is capped alone,
-// then gear, stone and buffs multiply it, bounded by the stat's compose clamp (B-042q).
-// Debug: FWoRStatLayers::ToString.
 
 #pragma once
 

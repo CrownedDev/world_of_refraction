@@ -1,9 +1,4 @@
-// PlayerPicks.h
-// B-554 (D-228, one-player stage 3): what a player chose at the new-game screen, saved with the player's party member and
-// locked for the game (D-227). The player's character data is built from these (WoRPlayerBuild), not from a character
-// asset of its own: the Starting spirit (D-234), the class, a Refractor's element (Broken Darkness and
-// Reality among them), a Generic's two weapons (a sword and a shield are two picks), a Resonator's two crystal types.
-// The Generic's and Resonator's picks set the starting gear from stage 4 (OnePlayerCharacterPlan.md section 3).
+// D-228, D-227, D-234
 
 #pragma once
 
@@ -47,15 +42,15 @@ struct WORLD_OF_REFRACTION_API FPlayerPicks
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	TArray<ECrystalType> Crystals;
 
-	/** B-557 (D-238): a hub recruit's fixed picks (UClassDefaultLoadoutData::Recruits), built under its own name. */
+	/** A hub recruit's fixed picks (UClassDefaultLoadoutData::Recruits), built under its own name. (D-238) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	bool bRecruit = false;
 
-	/** B-561 (stage 5): a co-op guest's character, built on the host under a guest name of its own (never the host's). */
+	/** A co-op guest's character, built on the host under a guest name of its own (never the host's). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	bool bGuest = false;
 
-	/** D-228 (2026-11-17): a guest's player name on the host (its online name), set when it joins: its build name in place of the typed name. */
+	/** A guest's player name on the host (its online name), set when it joins: its build name in place of the typed name. (D-228) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Picks")
 	FString GuestKey;
 

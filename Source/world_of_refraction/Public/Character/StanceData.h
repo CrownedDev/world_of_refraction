@@ -1,5 +1,3 @@
-// StanceData.h
-// Stance data asset - idle pose customization
 
 #pragma once
 

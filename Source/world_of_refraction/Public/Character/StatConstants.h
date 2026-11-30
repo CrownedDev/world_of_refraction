@@ -1,5 +1,3 @@
-// StatConstants.h
-// Centralized constants for World of Refraction stat systems
 
 #pragma once
 
