@@ -6651,7 +6651,8 @@ void ULoadoutV2ScreenWidget::RemoveEquipped()
 FText ULoadoutV2ScreenWidget::GetBondAsk(const FLoadoutV2WindowItem &Item) const
 {
 	const bool bSeat = Slots.IsValidIndex(SlotIndex) && Slots[SlotIndex] == ELoadoutV2Slot::Evolution;
-	if (!bSeat || Item.bEquipped || !Item.Evolution.InstanceID.IsValid() || !Members.IsValidIndex(MemberIndex))
+	if (!bSeat || Item.bEquipped || !Item.Evolution.InstanceID.IsValid() || !Members.IsValidIndex(MemberIndex) ||
+		WoRLoadoutScreen::FindBondedEvolution(GetWorld(), Members[MemberIndex]).IsValid()) // the seat's bonded one can't leave: the refusal says so at once
 	{
 		return FText::GetEmpty();
 	}
