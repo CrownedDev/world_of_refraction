@@ -1,8 +1,4 @@
-// GearVisitorSpec.cpp
-// B-306 (Q-244 A, D-110 unified loadout, step 6): one rule for which gear counts: the adapter in use and the weapon in
-// hand, for stats, resistances and effects alike. Checked: a primary weapon whose slot type is None (a fresh or
-// auto-filled loadout) counts; an evolution seat's secondary weapon gives its stats and effects; the adapter is
-// visited before the weapon; a Caster's ring and a Resonator's adapter plus weapon feed stats and effects alike.
+// Q-244, D-110
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -142,4 +138,4 @@ void FGearVisitorSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,8 +1,4 @@
-// GiveSpec.cpp
-// B-323 (D-117): giving between your own characters. A given sword leaves A and is B's (owner, armouries and
-// loadouts follow); giving A's primary is refused (D-116); a worn secondary comes off as it goes; a piece B
-// already owns a copy of wakes B's duplicate choice (D-115); a pouch stack moves; a stack to a full pouch is
-// refused.
+// D-117, D-116, D-115
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -29,7 +25,6 @@ namespace
 	constexpr int32 GIVE_STACK = 3;
 	constexpr int32 GIVE_PART = 2;
 
-	/** The Index-th gem type (Garnet first) at tier F: ten distinct item types fill ten slots. */
 	FCrystalId GiveItemType(int32 Index)
 	{
 		return FCrystalId(static_cast<ECrystalType>(static_cast<int32>(ECrystalType::Garnet) + Index), EItemTier::F_Tier);
@@ -46,7 +41,6 @@ BEGIN_DEFINE_SPEC(FGiveSpec, "WoR.Pool.Give", EAutomationTestFlags_ApplicationCo
 
 	FName KeyOf(int32 Index) const { return UPoolSubsystem::GetCharacterKey(Members[Index]); }
 
-	/** A loadout with the sword as primary and, when given, the dagger worn as the secondary weapon. */
 	static FCombatLoadout Preset(UWeaponData *Primary, UWeaponData *Secondary)
 	{
 		FCombatLoadout Loadout;
@@ -60,8 +54,6 @@ BEGIN_DEFINE_SPEC(FGiveSpec, "WoR.Pool.Give", EAutomationTestFlags_ApplicationCo
 		return Loadout;
 	}
 
-	/** Spawns party member Index as each level does: the sword (its primary), the dagger when bBringsDagger
-	 *  (worn as secondary when bWearsDagger), then the draw. */
 	UInventoryComponent *SpawnMember(int32 Index, bool bBringsDagger, bool bWearsDagger)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -223,7 +215,7 @@ void FGiveSpec::Define()
 		{
 			Pool->CarryOrStore(B, GiveItemType(Index), 1);
 		}
-		// D-250 (B-575): no pouch is full. B's ten fight-item slots are taken, and it still takes an 11th kind.
+		// D-250
 		TestEqual(TEXT("B's fight-item slots are all taken"), Pool->GetUsedItemSlots(B), InventoryConstants::ITEM_SLOTS_START);
 		Pool->CarryOrStore(A, GIVE_ELEVENTH, 1);
 		const FText Refusal = WoRGive::TryGiveCarried(TestWorld->GetWorld(), A, B, GIVE_ELEVENTH, 1);
@@ -235,4 +227,4 @@ void FGiveSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
