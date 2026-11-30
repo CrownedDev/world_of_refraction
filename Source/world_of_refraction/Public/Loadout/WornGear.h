@@ -1,7 +1,4 @@
-// WornGear.h
-// D-221 stage 1 (B-505): "wearing now", one record per character, kept in the pool (UPoolSubsystem::GetWornGear) and
-// read by every map's draw. The pawn's FCombatLoadout is built from it (FCombatLoadout::CreateFromWornGear) and written
-// back on every change (FCombatLoadout::ToWornGear). Plan: docs/Design/LoadoutRestructurePlan.md §1.
+// D-221
 
 #pragma once
 
@@ -15,14 +12,13 @@ class USpellData;
 
 namespace WornGearLayout
 {
-	// shortcut: until the readers move onto Equipment (stage 2), the list keeps the old fields' places so the old
-	// loadout can be rebuilt from it with no loss; stage 2 drops the fixed places for the player's order (D-220).
-	constexpr int32 PRIMARY_INDEX = 0;          // the primary weapon (with its off hand) or the primary adapter; empty for none or an evolution
-	constexpr int32 SECONDARY_INDEX = 1;        // the Generic's second weapon; empty for none
-	constexpr int32 FIRST_ADAPTER_INDEX = 2;    // then the adapter loadout (a Resonator's, or a Generic's one adapter, B-480)
+	// shortcut: until the readers move onto Equipment (stage 2), the list keeps the old fields' places so the old loadout can be rebuilt from it with no loss; stage 2 drops the fixed places for the player's order (D-220).
+	constexpr int32 PRIMARY_INDEX = 0;
+	constexpr int32 SECONDARY_INDEX = 1;
+	constexpr int32 FIRST_ADAPTER_INDEX = 2;
 }
 
-/** D-218: the field wheel's pick, moved off FPartyMember (same meaning). */
+/** The field wheel's pick, moved off FPartyMember (same meaning). (D-218) */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FWheelPick
 {
@@ -46,7 +42,7 @@ struct WORLD_OF_REFRACTION_API FWheelPick
 	}
 };
 
-/** D-221: what a character wears now. Pieces by their owned GUIDs; the slot's Gear is a cache, filled on each build. */
+/** What a character wears now. Pieces by their owned GUIDs; the slot's Gear is a cache, filled on each build. (D-221) */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FWornGear
 {
@@ -82,12 +78,9 @@ struct WORLD_OF_REFRACTION_API FWornGear
 	UPROPERTY(BlueprintReadOnly, Category = "Worn")
 	FWheelPick WheelPick;
 
-	/** The entry at a WornGearLayout place, or null when the list is shorter. */
 	const FLoadoutSlot *GetEntry(int32 Index) const { return Equipment.IsValidIndex(Index) ? &Equipment[Index] : nullptr; }
 
-	/** Every owned piece it names (main and off hands, adapters, the evolution, apparel). */
 	TArray<FGuid> GetPieceIDs() const;
 
-	/** Same pieces, places, spells and pick (the slot caches are not compared). */
 	bool SameAs(const FWornGear &Other) const;
 };
