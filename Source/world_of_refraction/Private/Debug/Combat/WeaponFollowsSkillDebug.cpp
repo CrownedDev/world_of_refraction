@@ -1,4 +1,3 @@
-// WeaponFollowsSkillDebug.cpp
 
 #include "Debug/Combat/WeaponFollowsSkillDebug.h"
 #include "Loadout/LoadoutComponent.h"

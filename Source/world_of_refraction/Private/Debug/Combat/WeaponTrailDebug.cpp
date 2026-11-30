@@ -1,6 +1,3 @@
-// WeaponTrailDebug.cpp
-// Crown 2026-11-24: play a weapon trail on demand, and print what it would use:
-// wor.Debug.WeaponTrail [Element=None] [ActorNameContains]
 
 #include "Combat/Presentation/WeaponTrail.h"
 #include "EngineUtils.h"
@@ -14,7 +11,6 @@ namespace WeaponTrailDebug
 {
 	constexpr float PLAY_SECONDS = 1.0f;
 
-	/** The first actor showing a weapon whose name contains Filter (any, with an empty one). */
 	AActor *FindArmedActor(UWorld &World, const FString &Filter)
 	{
 		for (TActorIterator<AActor> It(&World); It; ++It)

@@ -1,4 +1,3 @@
-// ApparelBonusLineDebug.cpp
 
 #include "Debug/Equipment/ApparelBonusLineDebug.h"
 #include "Equipment/Apparel/ApparelBonusLine.h"
