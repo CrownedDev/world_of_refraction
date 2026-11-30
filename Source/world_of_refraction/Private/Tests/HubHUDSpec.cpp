@@ -98,6 +98,46 @@ void FHubHUDSpec::Define()
 				 Played.Num() == 2 && Played[0].Name.ToString() == Hurt->Name && Played[1].Name.ToString() == Hub->Name);
 	});
 
+	It("B-658: a Broken Darkness member's card reads 0 EP of its max with no carry, as its next fight starts; a carry still shows", [this]()
+	{
+		UParty *Party = NewObject<UParty>(GetTransientPackage());
+		const auto AddCaster = [Party](const TCHAR *Name) -> FPartyMember &
+		{
+			UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+			Data->Name = Name;
+			Data->CharacterClass = ECharacterClass::Caster;
+			Data->InnateElement = ESpellElement::Darkness;
+			FPartyMember &Member = Party->Members.AddDefaulted_GetRef();
+			Member.CharacterData = Data;
+			return Member;
+		};
+		AddCaster(TEXT("Born")).CharacterData->bBrokenDarknessInnate = true;
+		AddCaster(TEXT("Broken")).bBrokenDarkness = true; // broke in an earlier fight (B-348c)
+		AddCaster(TEXT("Plain"));
+		FPartyMember &Carried = AddCaster(TEXT("Absorbed"));
+		Carried.CharacterData->bBrokenDarknessInnate = true;
+		Carried.CurrentHP = Carried.CharacterData->CalculateMaxHealth();
+		Carried.CurrentEP = 5; // absorbed in this run's last fight
+
+		const TArray<FBattleHUDCard> Cards = WoRHubHUD::BuildPartyStrip(Party);
+		if (!TestEqual(TEXT("one card each"), Cards.Num(), 4))
+		{
+			return;
+		}
+		const auto EPLine = [](const FPartyMember &Member, int32 EP)
+		{
+			return BattleHUDView::FormatPool(BattleHUDView::GetEPLabel(), EP, Member.CharacterData->CalculateMaxEnergy()).ToString();
+		};
+		TestTrue(TEXT("the pool has a size"), Party->Members[0].CharacterData->CalculateMaxEnergy() > 0);
+		TestEqual(TEXT("a born Broken Darkness reads 0 of its max"), Cards[0].EPLine.ToString(), EPLine(Party->Members[0], 0));
+		TestEqual(TEXT("its bar is empty"), Cards[0].EPFraction, 0.0f);
+		TestEqual(TEXT("one broken since reads 0 too"), Cards[1].EPLine.ToString(), EPLine(Party->Members[1], 0));
+		TestEqual(TEXT("anyone else reads full"), Cards[2].EPLine.ToString(), EPLine(Party->Members[2], Party->Members[2].CharacterData->CalculateMaxEnergy()));
+		TestEqual(TEXT("a carry shows what was absorbed"), Cards[3].EPLine.ToString(), EPLine(Party->Members[3], 5));
+		TestTrue(TEXT("the member says it is in Broken Darkness"), Party->Members[0].IsBrokenDarkness() && Party->Members[1].IsBrokenDarkness() &&
+																	  !Party->Members[2].IsBrokenDarkness());
+	});
+
 	It("shows no Spirit or Body line under a player character's name, in the hub or a trial (D-254)", [this]()
 	{
 		UPackage *Package = GetTransientPackage();
