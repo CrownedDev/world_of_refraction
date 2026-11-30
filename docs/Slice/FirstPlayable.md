@@ -21,7 +21,7 @@ Title → New game → **hub realm** (purple weather) → Loadout / vendors → 
 
 ## Assets to use (Crown's PC only, git-ignored)
 
-- Weather: SoStylized `DA_Weather_Void` / `DA_Weather_PlasmaStorm` (`/Game/SoStylized/Environment/Sky/Weather/`). Not a new weather system.
+- Weather: a new **area-weather asset** for the hub and each trial; a trial's weather starts its battles (Crown, 2026-11-30; Writer job S-3). The SoStylized `DA_Weather_*` are leader cosmetics tied to HP (`CosmeticsData.h:107`): not a place's weather.
 - Hub: `/Game/StylizedCrystals`, `/Game/Stylized_Landscape`, Floating Isles (`/Game/Fab/…`, importing).
 - Weapons: `/Game/Atris_swords`, `/Game/Stylized_Dark_Sword`, `/Game/Sword`, `/Game/Fab/*`.
 - Spell VFX: `/Game/FantasyRPGVFXPack`, `/Game/FantasyVFXPack`, `/Game/GemShader`.
