@@ -1,5 +1,3 @@
-// FRingLoadoutEntry.cpp
-// Ring loadout entry implementation
 
 #include "Loadout/Entries/FRingLoadoutEntry.h"
 #include "Equipment/Rings/RingData.h"
@@ -11,7 +9,7 @@
 
 int32 FRingLoadoutEntry::GetLockedSpellCount() const
 {
-    return 0; // B-518 (D-224, Q7): a locked (conjured) ring is an ordinary empty ring
+    return 0;  // D-224
 }
 
 int32 FRingLoadoutEntry::GetCustomizableSpellCount() const
@@ -31,8 +29,7 @@ TArray<USpellData *> FRingLoadoutEntry::GetAllSpells(bool bAsIfIntact) const
 
 int32 FRingLoadoutEntry::GetSpellSlotCap() const
 {
-    // D-226 (3): a ring's slots come from its socket's tier (a gem, a fusion's gem half or an evolution), not the built
-    // average (skill power keeps that); an empty ring keeps its own tier's. MAX_RING_SPELLS only as the no-ring ceiling.
+    // D-226
     if (RingEntry.Ring)
     {
         return CrystalEffectTable::SlotsForContainerTier(
@@ -51,14 +48,13 @@ int32 FRingLoadoutEntry::GetSpellsOverCap() const
 
 TArray<USpellData *> FRingLoadoutEntry::GetSpellSlots(bool bAsIfIntact) const
 {
-    // B-518 (D-224): the slots hold only the picks; a broken crystal gives none.
+    // D-224
     const bool bPicksPlay = RingEntry.AttachedItem.IsSpellSource() && (bAsIfIntact || RingEntry.AttachedItem.CanProvideSpells());
     return SkillSlotList::Resolve(TArray<USpellData *>(), bPicksPlay ? RingEntry.SpellPicks : TArray<USpellData *>(), GetSpellSlotCap());
 }
 
 bool FRingLoadoutEntry::ReplaceSpell(int32 Slot, USpellData *Spell)
 {
-    // Review: picks need a spell-giving crystal or evolution in the element socket (a broken one keeps its list).
     if (!RingEntry.AttachedItem.IsSpellSource() || Slot >= GetSpellSlotCap() ||
         !SkillSlotList::Replace(RingEntry.SpellPicks, Slot, Spell))
     {
@@ -91,7 +87,6 @@ FString FRingLoadoutEntry::GetSpellSlotString() const
 
 TArray<USpellData *> FRingLoadoutEntry::GetAllSpellsUncapped(bool bAsIfIntact) const
 {
-    // B-518: the one list is the list (the preset and AssignedSpells merge went).
     TArray<USpellData *> Spells = GetSpellSlots(bAsIfIntact);
     Spells.RemoveAll([](const USpellData *Spell) { return Spell == nullptr; });
     return Spells;
@@ -124,7 +119,7 @@ bool FRingLoadoutEntry::ValidateSpells(const FSpellCollection &OwnedSpells) cons
 {
     if (!IsValid())
     {
-        return true; // Invalid ring = nothing to validate
+        return true;
     }
 
     const ESpellElement RingElement = RingEntry.GetElement();
@@ -139,7 +134,6 @@ bool FRingLoadoutEntry::ValidateSpells(const FSpellCollection &OwnedSpells) cons
             return false;
     }
 
-    // Customisable count must fit in the unlocked partition.
     if (RingEntry.AssignedSpells.Num() > GetCustomizableSpellCount())
         return false;
     return true;
@@ -147,7 +141,5 @@ bool FRingLoadoutEntry::ValidateSpells(const FSpellCollection &OwnedSpells) cons
 
 void FRingLoadoutEntry::InitializeFromRing()
 {
-    // RingEntry.AssignedSpells is a pure override list — it starts empty.
-    // Preset spells are merged in at query time by GetAllSpells().
     RingEntry.AssignedSpells.Empty();
 }

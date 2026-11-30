@@ -1,4 +1,3 @@
-// ClassDefaultLoadoutData.cpp
 
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Equipment/Apparel/ApparelData.h"
@@ -218,14 +217,12 @@ FString UClassDefaultLoadoutData::GetDefaultsString() const
 			Out += TEXT("\n    WARNING: the ACTIVE place holds no piece");
 		}
 	}
-	// B-556: the pick tables.
 	Out += FString::Printf(TEXT("\n  Picks: adapter %s; %d weapon type(s)"), *GetNameSafe(PickAdapter.Get()), PickWeapons.Num());
 	for (const TPair<EWeaponType, TObjectPtr<UWeaponData>> &Pair : PickWeapons)
 	{
 		Out += FString::Printf(TEXT("\n    %s: %s (tier %s)"), *UEnum::GetDisplayValueAsText(Pair.Key).ToString(), *GetNameSafe(Pair.Value.Get()),
 							   Pair.Value ? *UEnum::GetDisplayValueAsText(Pair.Value->Tier).ToString() : TEXT("-"));
 	}
-	// B-557: the recruit rows.
 	Out += FString::Printf(TEXT("\n  Recruits: %d"), Recruits.Num());
 	for (const FPlayerPicks &Recruit : Recruits)
 	{
@@ -260,17 +257,13 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakePickedGear(const FPlayerPicks
 				Weapons.Add(Weapon);
 			}
 		}
-		// A shield is held in the off hand only (B-515): it goes after the weapon it pairs with.
 		Weapons.StableSort([](const UWeaponData &A, const UWeaponData &B) { return A.WeaponType != EWeaponType::Shield && B.WeaponType == EWeaponType::Shield; });
 		UE_CLOG(Weapons.Num() > WornGearLayout::SECONDARY_INDEX + 1, LogWoRLoadout, Warning,
 				TEXT("[ClassDefaults] %d weapons picked; only the first two are given"), Weapons.Num());
-		// Over a kit only the pieces change: the place's skill picks and crystal stay the kit's.
-		// The second place first: growing the list for it moves the first, so a reference taken before it would write
-		// the picks into freed memory (the Generic trial-entry crash, over a kit of one piece).
 		static_assert(WornGearLayout::SECONDARY_INDEX > WornGearLayout::PRIMARY_INDEX, "Place the higher index first");
 		FClassDefaultPiece &Second = Place(WornGearLayout::SECONDARY_INDEX);
 		FClassDefaultPiece &Main = Place(WornGearLayout::PRIMARY_INDEX);
-		Second = FClassDefaultPiece(); // filled again below when a second weapon takes it
+		Second = FClassDefaultPiece();
 		Main.OffHand = nullptr;
 		Main.Piece = Weapons.IsValidIndex(0) ? Weapons[0] : nullptr;
 		if (Weapons.IsValidIndex(1))
@@ -300,7 +293,7 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakePickedGear(const FPlayerPicks
 		for (int32 Count = 0; Count < ClassPickRules::PICK_ADAPTER_COUNT; ++Count)
 		{
 			FClassDefaultPiece &Adapter = Place(WornGearLayout::FIRST_ADAPTER_INDEX + Count);
-			Adapter.Piece = PickAdapter.Get(); // empty unless the kit socketed one: the player sockets the picked crystals
+			Adapter.Piece = PickAdapter.Get();
 		}
 		if (!Base)
 		{
