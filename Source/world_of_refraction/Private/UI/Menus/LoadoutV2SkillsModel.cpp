@@ -141,7 +141,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetRows(const FLoadoutV2Skills
 		}
 		for (int32 Row = 0; Row < Page.Source.Tabs[Tab].Rows.Num(); ++Row)
 		{
-			Rows.Add({Tab, Row});
+			Rows.Add({Tab, Row, false, Entry});
 		}
 	}
 	return Rows;
@@ -158,6 +158,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 	const bool bPerSchool = Page.Entries[Entry].bInnate; // a school's picker offers only its school
 	FLoadoutV2SkillRowRef Add;
 	Add.bAdd = true;
+	Add.Entry = Entry;
 	for (int32 Index = 0; Index < All.Num(); ++Index)
 	{
 		const FLoadoutV2SkillRowRef &Ref = All[Index];
@@ -180,6 +181,7 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 			Shown.Add(Add);
 			Add = FLoadoutV2SkillRowRef();
 			Add.bAdd = true;
+			Add.Entry = Entry;
 		}
 	}
 	if (!bPerSchool)
@@ -187,6 +189,23 @@ TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetShownRows(const FLoadoutV2S
 		Shown.Add(Add);
 	}
 	return Shown;
+}
+
+TArray<FLoadoutV2SkillRowRef> WoRLoadoutV2Skills::GetSectionRows(const FLoadoutV2SkillsPage &Page, const TSet<int32> &ClosedEntries)
+{
+	TArray<FLoadoutV2SkillRowRef> Rows;
+	for (int32 Entry = 0; Entry < Page.Entries.Num(); ++Entry)
+	{
+		FLoadoutV2SkillRowRef Header;
+		Header.Entry = Entry;
+		Header.bHeader = true;
+		Rows.Add(Header);
+		if (!ClosedEntries.Contains(Entry))
+		{
+			Rows.Append(GetShownRows(Page, Entry));
+		}
+	}
+	return Rows;
 }
 
 FText WoRLoadoutV2Skills::GetAddRowLine(const FLoadoutV2SkillsPage &Page, int32 Entry, const FLoadoutV2SkillRowRef &Add)

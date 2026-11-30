@@ -147,6 +147,30 @@ void FLoadoutV2SkillsSpec::Define()
 				  FString::Printf(TEXT("Destruction \u00B7 %d of %d free"), V2_SKILLS_SCHOOL_ROWS - 1, V2_SKILLS_SCHOOL_ROWS));
 	});
 
+	It("B-653 (Crown): the page as sections: each entry's header, then (while open) its B-643 lines, Innate spells' per-school Add lines kept", [this]()
+	{
+		FLoadoutSkillsPage Source;
+		Source.Tabs.Add(V2SkillsTab(ELoadoutSkillList::WeaponSkills, ELoadoutScreenPlace::Primary, INDEX_NONE, V2_SKILLS_WEAPON_ROWS, 0));
+		Source.Tabs.Add(V2SkillsTab(ELoadoutSkillList::Innate, ELoadoutScreenPlace::None, INDEX_NONE, V2_SKILLS_SCHOOL_ROWS, 0));
+		Source.Tabs.Add(V2SkillsTab(ELoadoutSkillList::Innate, ELoadoutScreenPlace::None, INDEX_NONE, V2_SKILLS_SCHOOL_ROWS, 0));
+		FLoadoutV2WeaponsPage Weapons;
+		Weapons.Entries.Add(V2SkillsEntry(ELoadoutV2EntryKind::Weapon, ELoadoutV2Place::Primary, INDEX_NONE, TEXT("Arming Sword")));
+		const FLoadoutV2SkillsPage Page = WoRLoadoutV2Skills::Build(Source, Weapons);
+		if (!TestEqual(TEXT("the sword and Innate spells"), Page.Entries.Num(), 2)) return;
+		TArray<FLoadoutV2SkillRowRef> Rows = WoRLoadoutV2Skills::GetSectionRows(Page, TSet<int32>());
+		if (!TestEqual(TEXT("sword header, its Add line, Innate header, two school Add lines"), Rows.Num(), 5)) return;
+		TestTrue(TEXT("the sword's header first"), Rows[0].bHeader && Rows[0].Entry == 0 && Rows[0].Tab == INDEX_NONE);
+		TestTrue(TEXT("... then its Add line, of its entry"), Rows[1].bAdd && Rows[1].Entry == 0);
+		TestTrue(TEXT("Innate spells' header"), Rows[2].bHeader && Rows[2].Entry == 1);
+		TestTrue(TEXT("... then one Add line per school"), Rows[3].bAdd && Rows[3].Tab == 1 && Rows[4].bAdd && Rows[4].Tab == 2 && Rows[4].Entry == 1);
+		TestTrue(TEXT("a header is no slot"), WoRLoadoutV2Skills::FindRow(Page, Rows[0]) == nullptr);
+
+		Rows = WoRLoadoutV2Skills::GetSectionRows(Page, TSet<int32>{0});
+		TestTrue(TEXT("closed: the sword's header alone, Innate spells' lines still under theirs"),
+				 Rows.Num() == 4 && Rows[0].bHeader && Rows[1].bHeader && Rows[1].Entry == 1 && Rows[2].bAdd);
+		TestTrue(TEXT("no entries: no lines"), WoRLoadoutV2Skills::GetSectionRows(FLoadoutV2SkillsPage(), TSet<int32>()).IsEmpty());
+	});
+
 	It("says what a skill does: its name, then EP", [this]()
 	{
 		TestTrue(TEXT("nothing without a skill"), WoRLoadoutV2Skills::BuildSkillDetails(nullptr, false).IsEmpty());
@@ -180,8 +204,7 @@ void FLoadoutV2SkillsSpec::Define()
 		TestFalse(TEXT("on Weapons"), Screen->IsOnSkillsTab());
 		Screen->SwitchTab(1);
 		TestTrue(TEXT("RB: Skills, on its slots (B-629)"), Screen->GetTab() == ELoadoutV2Tab::Skills && Screen->GetMode() == ELoadoutV2Mode::SkillRows);
-		Screen->TurnSkillEntry(1);
-		TestTrue(TEXT("no entries: nothing to turn"), Screen->GetSkillEntry() == 0 && Screen->GetMode() == ELoadoutV2Mode::SkillRows);
+		TestTrue(TEXT("no entries: no lines, not even a header (B-653)"), Screen->GetSkillRows().IsEmpty() && Screen->GetSkillEntry() == INDEX_NONE);
 		Screen->SwitchTab(1);
 		TestTrue(TEXT("RB: Apparel"), Screen->GetTab() == ELoadoutV2Tab::Apparel && Screen->GetMode() == ELoadoutV2Mode::List);
 		Screen->SwitchTab(-1);
