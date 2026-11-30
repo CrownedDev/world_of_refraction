@@ -1,5 +1,3 @@
-// ElementColorDebugComponent.cpp
-// Debug component for visualizing character element via mesh color
 
 #include "Infusion/ElementColorDebugComponent.h"
 #include "Character/CharacterDataComponent.h"

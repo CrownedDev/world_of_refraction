@@ -1,5 +1,3 @@
-// InfusionCostHelper.cpp
-// Implementations of pure cost calculations for the infusion system.
 
 #include "Infusion/InfusionCostHelper.h"
 #include "Infusion/InfusionConstants.h"

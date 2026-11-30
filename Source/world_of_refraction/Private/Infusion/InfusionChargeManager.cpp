@@ -1,5 +1,3 @@
-// InfusionChargeManager.cpp
-// Updated for EChargeInfusionType + HP Cost system
 
 #include "Infusion/InfusionChargeManager.h"
 #include "Combat/Actions/ActionStructs.h"

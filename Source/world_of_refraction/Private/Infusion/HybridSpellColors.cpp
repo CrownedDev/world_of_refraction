@@ -1,5 +1,3 @@
-// HybridSpellColors.cpp
-// Implementation for Broken Darkness hybrid spell color system
 
 #include "Infusion/HybridSpellColors.h"
 #include "Combat/Elements/ElementTable.h"

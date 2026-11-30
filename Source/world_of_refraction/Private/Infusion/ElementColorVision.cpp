@@ -1,5 +1,3 @@
-// ElementColorVision.cpp
-// B-294: see ElementColorVision.h.
 
 #include "Infusion/ElementColorVision.h"
 #include "Infusion/ElementColors.h"
