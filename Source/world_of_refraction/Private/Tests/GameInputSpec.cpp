@@ -1,8 +1,3 @@
-// GameInputSpec.cpp
-// B-578, headless: a menu-only input mode still on the game viewport when a level change starts is replaced by game
-// input (UWoRGameInputSubsystem), for this game's viewport only.
-// Unproven here: the real level change (OpenLevel after a fight's results screen) and keyboard focus, which need a
-// viewport widget and a local player (docs/PIE/B-578.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,8 +10,6 @@
 
 namespace
 {
-	/** What FInputModeUIOnly::ApplyInputMode leaves on the viewport. Set by hand: the mode itself needs a viewport
-	 *  widget, which a headless run has none of. */
 	void LeaveMenuOnly(UGameViewportClient &Viewport)
 	{
 		Viewport.SetIgnoreInput(true);
@@ -61,8 +54,6 @@ void FGameInputSpec::Define()
 		Context.GameViewport = Viewport;
 		ON_SCOPE_EXIT { Context.GameViewport = nullptr; };
 
-		// The project's own start-of-game mouse capture is not CapturePermanently: a level change that finds game
-		// input on must not change it.
 		Viewport->SetMouseCaptureMode(EMouseCaptureMode::CapturePermanently_IncludingInitialMouseDown);
 		FCoreUObjectDelegates::PreLoadMapWithContext.Broadcast(Context, FString());
 		TestTrue(TEXT("game input on: the capture mode is untouched"),
@@ -81,7 +72,7 @@ void FGameInputSpec::Define()
 		UWoRGameInputSubsystem *GameInput = TestWorld.GetSubsystem<UWoRGameInputSubsystem>();
 		if (!TestNotNull(TEXT("the game input subsystem"), GameInput)) return;
 
-		FWorldContext OtherGame; // a second PIE window's: not this subsystem's game instance
+		FWorldContext OtherGame;
 		UGameViewportClient *OtherViewport = NewObject<UGameViewportClient>(GEngine);
 		OtherGame.GameViewport = OtherViewport;
 		LeaveMenuOnly(*OtherViewport);
@@ -94,4 +85,4 @@ void FGameInputSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

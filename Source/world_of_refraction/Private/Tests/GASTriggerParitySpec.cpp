@@ -1,7 +1,4 @@
-// GASTriggerParitySpec.cpp
-// B-042i (Q-042i, Q-042i-b): a trigger's payload and a starting effect reach GAS through the spec builder in the same
-// call that stores them (ApplyEffect -> OnEffectApplied -> the mirror's sync), as one GE of the effect's identity, on
-// both paths (wor.Effects.UseGAS 0 and 1). A second fire replaces, never doubles. The stored copy stays until B-042g.
+// Q-042i
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,13 +29,12 @@ namespace
 		FSkillEffectPayload Payload;
 		Payload.EffectType = ESkillEffectType::HealthRestore;
 		Payload.Magnitude = TRIGGER_PARITY_HEAL;
-		Payload.Duration = TRIGGER_PARITY_TURNS; // turn-counted: a duration-0 heal is instant and never stored
+		Payload.Duration = TRIGGER_PARITY_TURNS;
 		Payload.Target = ETargetType::Self;
 		Payload.TargetCount = ETargetCount::Single;
 		return Payload;
 	}
 
-	/** Gear that heals its wearer when the wearer parries. */
 	FGatheredEffect ParryHealGear()
 	{
 		FSkillEffect Effect;
@@ -51,7 +47,6 @@ namespace
 		return FGatheredEffect(TRIGGER_PARITY_DEF_ID, 0, Effect, TRIGGER_PARITY_ITEM);
 	}
 
-	/** Gear whose heal is on from the start of the fight. */
 	FGatheredEffect StartingHealGear()
 	{
 		FSkillEffect Effect;
@@ -73,13 +68,11 @@ BEGIN_DEFINE_SPEC(FGASTriggerParitySpec, "WoR.GAS.TriggerParity", EAutomationTes
 		EffectManager->OnDefenseResolvedHandler(Holder, Foe, EDefenseType::Parry, true, 0, TRIGGER_PARITY_ATTACK_COST);
 	}
 
-	/** The holder's stored effects with this packed ID. */
 	TArray<FActiveSkillEffect> StoredWithID(int32 EffectID) const
 	{
 		return EffectManager->GetActiveEffects(Holder).FilterByPredicate([EffectID](const FActiveSkillEffect &E) { return E.EffectID == EffectID; });
 	}
 
-	/** Live GEs on the holder's ASC carrying this stored effect's identity. */
 	int32 LiveGEsOf(const FActiveSkillEffect &Effect) const
 	{
 		const UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(Holder);
@@ -97,7 +90,6 @@ BEGIN_DEFINE_SPEC(FGASTriggerParitySpec, "WoR.GAS.TriggerParity", EAutomationTes
 		return Count;
 	}
 
-	/** At UseGAS 1 the tracker owns the GE's turns (B-042h); at 0 the mirror holds it untracked. */
 	void CheckPathOwnership(const TCHAR *What, const FActiveSkillEffect &Stored, bool bReadsFromGAS)
 	{
 		const int32 TrackedTurns = Mirror->GetTrackedTurnsLeft(Stored);
@@ -138,7 +130,7 @@ void FGASTriggerParitySpec::Define()
 		Mirror = FWoRTestWorld::AddEffectMirror(Holder);
 		if (!TestNotNull(TEXT("SkillEffectManager"), EffectManager) || !TestNotNull(TEXT("Mirror"), Mirror))
 		{
-			EffectManager = nullptr; // each case returns early
+			EffectManager = nullptr;
 		}
 		else
 		{
@@ -176,7 +168,6 @@ void FGASTriggerParitySpec::Define()
 				if (!EffectManager) return;
 				EffectManager->ArmConditionalEffects(Holder, {ParryHealGear()});
 				Parry();
-				// A holder turn passes, then the second parry refreshes the span to its full length again.
 				EffectManager->ProcessStartOfTurnEffects(Holder);
 				Parry();
 				CheckOneHealOnGAS(TEXT("second parry"), EffectIdentity::PackEffectID(TRIGGER_PARITY_DEF_ID, 0, 0), bReadsFromGAS);
@@ -203,4 +194,4 @@ void FGASTriggerParitySpec::Define()
 	}
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,7 +1,4 @@
-// GASStoneSourcesSpec.cpp
-// B-042f (GAS stage 3 step 5, Q-042f): stones reach GAS through the spec builder on each stat's sources GE, and
-// wor.Effects.Compare's stone check (UWoRAttributeSyncComponent::GetStoneMismatchString) sees them: none without a
-// stone, none once a stone is synced, a difference while an attached stone hasn't reached GAS yet.
+// Q-042f
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -20,7 +17,6 @@ BEGIN_DEFINE_SPEC(FGASStoneSourcesSpec, "WoR.GAS.StoneSources", EAutomationTestF
 	AActor *Hero = nullptr;
 	UWoRAttributeSyncComponent *Sync = nullptr;
 
-	/** A Spell Damage stone in the primary weapon's socket (a stat stone the SpellDamage attribute composes). */
 	bool AttachStone()
 	{
 		UInventoryComponent *Inventory = Hero ? Hero->FindComponentByClass<UInventoryComponent>() : nullptr;
@@ -100,4 +96,4 @@ void FGASStoneSourcesSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
