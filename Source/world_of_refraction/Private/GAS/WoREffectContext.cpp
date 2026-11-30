@@ -1,4 +1,3 @@
-// WoREffectContext.cpp
 
 #include "GAS/WoREffectContext.h"
 

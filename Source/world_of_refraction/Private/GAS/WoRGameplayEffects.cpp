@@ -1,4 +1,3 @@
-// WoRGameplayEffects.cpp
 
 #include "GAS/WoRGameplayEffects.h"
 #include "GameplayEffectComponents/AssetTagsGameplayEffectComponent.h"

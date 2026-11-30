@@ -1,4 +1,3 @@
-// WoREffectMirrorComponent.cpp
 
 #include "GAS/WoREffectMirrorComponent.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"

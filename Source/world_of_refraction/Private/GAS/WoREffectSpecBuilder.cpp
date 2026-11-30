@@ -1,4 +1,3 @@
-// WoREffectSpecBuilder.cpp
 
 #include "GAS/WoREffectSpecBuilder.h"
 #include "AbilitySystemComponent.h"

@@ -1,4 +1,3 @@
-// WoRTickExecution.cpp
 
 #include "GAS/WoRTickExecution.h"
 #include "AbilitySystemComponent.h"
