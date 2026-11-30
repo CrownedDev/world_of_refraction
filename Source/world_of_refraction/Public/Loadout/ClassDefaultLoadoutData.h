@@ -28,6 +28,60 @@ namespace ClassPickRules
 	constexpr int32 PICK_ADAPTER_COUNT = 2;
 }
 
+namespace StartKitRules
+{
+	// D-288: what each class takes from the starter list at the Gate.
+	constexpr int32 GENERIC_SKILLS = 2;
+	constexpr int32 RESONATOR_ADAPTERS = 2;
+	constexpr int32 REFRACTOR_SPELLS = 3;
+}
+
+/** The fixed starter list the Gate picks from: the novice kit, all F tier (Design/CharacterDesigns/README.md). (D-288) */
+USTRUCT(BlueprintType)
+struct WORLD_OF_REFRACTION_API FClassStarterList
+{
+	GENERATED_BODY()
+
+	/** A Generic's one weapon. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<UWeaponData>> Weapons;
+
+	/** A Resonator's two rings. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<URingData>> Adapters;
+
+	/** A Generic's two slotted skills; the Gate offers those for the picked weapon's type. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<UAbilityData>> Abilities;
+
+	/** A Refractor's three spells, in its innate places. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<USpellData>> Spells;
+
+	/** Fight items and crystals (a Resonator's crystals count as its items). TODO: picked into the pouch in the Gate kit's items step (Q-S6b). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
+	TArray<FCrystalId> Items;
+};
+
+/** One member's picks at the Gate. (D-288) */
+USTRUCT(BlueprintType)
+struct WORLD_OF_REFRACTION_API FStartKitPick
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TObjectPtr<UWeaponData> Weapon = nullptr;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<URingData>> Adapters;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<UAbilityData>> Skills;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<USpellData>> Spells;
+};
+
 /** One kit piece: a weapon or an adapter, at its authored tier (the asset's). */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FClassDefaultPiece
@@ -77,6 +131,10 @@ struct WORLD_OF_REFRACTION_API FClassDefaultLoadout
 	 *  S3 reads it. TODO: tune the starting skills (D-224). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
 	TArray<TObjectPtr<USkillDataBase>> StartingSkills;
+
+	/** D-288: a Refractor's starting spells, worn in its innate places (empty: its own innate spells stay). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
+	TArray<TObjectPtr<USpellData>> InnateSpellPicks;
 };
 
 /** A character's minted kit: the owned GUIDs, place for place with FClassDefaultLoadout (invalid for an empty place). */
@@ -179,6 +237,21 @@ public:
 
 	// D-228
 	static TMap<FCrystalId, int32> GetPickedCrystals(const FPlayerPicks &Picks);
+
+	/** The starter list the Gate picks from (D-288). TODO: the editor fills it from the novice kit; the exact picks are trimmed later. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
+	FClassStarterList StarterList;
+
+	/** A class's starting loadout from its Gate picks, cut to StartKitRules' counts. (D-288) */
+	static FClassDefaultLoadout MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick);
+
+	/** The kit a run wears: Base (the picked or class kit) with Start's gear places and innate spells; Base's apparel and starting skills stay, and a place keeping the same piece keeps its crystal and pair. (D-288) */
+	static FClassDefaultLoadout ApplyStartKit(const FClassDefaultLoadout *Base, const FClassDefaultLoadout &Start);
+
+	FString GetStarterListString() const;
+
+	UFUNCTION(CallInEditor, Category = "Debug")
+	void PrintStarterList() const;
 
 	/** The hub's walk-up recruits, each the shared character with fixed picks (bRecruit set): name, Starting spirit, class, a Refractor's element, a Generic's weapons, a Resonator's crystals. (D-238) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Recruits", meta = (TitleProperty = "Name"))

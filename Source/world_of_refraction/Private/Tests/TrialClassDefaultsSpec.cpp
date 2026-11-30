@@ -197,6 +197,87 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("starts every run on the loadout set at the Gate, its skills slotted, until it is changed (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UWeaponData *PickedAsset = NewObject<UWeaponData>(GetTransientPackage());
+		UAbilityData *FirstSkill = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FClassDefaultLoadout StartKit;
+		FClassDefaultPiece &Picked = StartKit.Pieces.AddDefaulted_GetRef();
+		Picked.Piece = PickedAsset;
+		Picked.SkillPicks = {FirstSkill, SecondSkill};
+		TrialRun->SetStartKit(Key(), StartKit);
+
+		for (int32 Run = 0; Run < 2; ++Run)
+		{
+			TrialRun->StartRunGearAndGold();
+			const FWornGear *Worn = Pool->GetWornGear(Key());
+			if (!TestNotNull(TEXT("a record"), Worn)) return;
+			const FLoadoutSlot &Primary = Worn->Equipment[WornGearLayout::PRIMARY_INDEX];
+			const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Primary.GearID);
+			TestTrue(TEXT("the picked weapon, not the class table's"), Weapon && Weapon->Weapon == PickedAsset);
+			TestTrue(TEXT("its two skills slotted"), Primary.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({FirstSkill, SecondSkill}));
+			TestTrue(TEXT("on the run"), Pool->IsOnRun(Primary.GearID));
+			Pool->EndRunLayer();
+		}
+
+		Picked.Piece = KitAsset;
+		Picked.SkillPicks = {SecondSkill};
+		TrialRun->SetStartKit(Key(), StartKit);
+		TrialRun->StartRunGearAndGold();
+		const FLoadoutSlot &Changed = Pool->GetWornGear(Key())->Equipment[WornGearLayout::PRIMARY_INDEX];
+		const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Changed.GearID);
+		TestTrue(TEXT("a changed loadout swaps the weapon"), Weapon && Weapon->Weapon == KitAsset);
+		TestTrue(TEXT("and its skills"), Changed.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({SecondSkill}));
+		Pool->EndRunLayer();
+	});
+
+	It("puts a Refractor's three Gate spells in its innate places for the run (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		WearHomeSword();
+		FStartKitPick Pick;
+		for (int32 Index = 0; Index < StartKitRules::REFRACTOR_SPELLS; ++Index)
+		{
+			Pick.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
+		}
+		const FClassDefaultLoadout StartKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick);
+		TrialRun->SetStartKit(Key(), StartKit);
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		TestTrue(TEXT("its innate places hold the picks"), Worn && Worn->InnateSpells == StartKit.InnateSpellPicks);
+		const FWornGear *Start = Pool->GetRunStartWornGear().Find(Key());
+		TestTrue(TEXT("its home innate spells wait at home"), Start && Start->InnateSpells.Num() == 1 && !StartKit.InnateSpellPicks.Contains(Start->InnateSpells[0]));
+		const TArray<TObjectPtr<USpellData>> Home = Start ? Start->InnateSpells : TArray<TObjectPtr<USpellData>>();
+		Pool->CloseRun(EPoolRunEnding::Kept);
+		const FWornGear *After = Pool->GetWornGear(Key());
+		TestTrue(TEXT("a kept run gives its own innate spells back"), After && After->InnateSpells == Home);
+	});
+
+	It("keeps the class kit's starting skills and a same piece's crystal under a Gate kit; an empty Gate kit keeps the class gear (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		FClassDefaultLoadout &ClassKit = Kits->Defaults[ECharacterClass::Generic];
+		ClassKit.StartingSkills.Add(KitSkill);
+		ClassKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal = KIT_TEST_GEM;
+		UAbilityData *GateSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FStartKitPick Pick;
+		Pick.Weapon = KitAsset;
+		Pick.Skills = {GateSkill};
+		const FClassDefaultLoadout Applied = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TestTrue(TEXT("the class kit's starting skills stay"), Applied.StartingSkills == ClassKit.StartingSkills);
+		TestTrue(TEXT("the same sword keeps its crystal"), Applied.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == KIT_TEST_GEM);
+		TestTrue(TEXT("with the Gate's skills"), Applied.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == TArray<TObjectPtr<UAbilityData>>({GateSkill}));
+
+		Pick.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		const FClassDefaultLoadout Other = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TestFalse(TEXT("another weapon takes no crystal"), Other.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == KIT_TEST_GEM);
+
+		const FClassDefaultLoadout Empty = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, FStartKitPick()));
+		TestTrue(TEXT("an empty Gate kit keeps the class gear"), Empty.Pieces.Num() == ClassKit.Pieces.Num() && Empty.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
+	});
+
 	It("keeps the worn gear with no kit, and on a resumed run", [this]()
 	{
 		if (!Pool || !TrialRun) return;

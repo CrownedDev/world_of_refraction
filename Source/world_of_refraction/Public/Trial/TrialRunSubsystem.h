@@ -12,6 +12,7 @@
 #include "Trial/TrialDuplicates.h"
 #include "Trial/RunRewards.h"
 #include "Character/ECharacterClass.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "TrialRunSubsystem.generated.h"
@@ -76,6 +77,10 @@ public:
 
     // D-239, D-221
     bool StartRecruitOnKit(const UCharacterData *Data, FName CharacterKey);
+
+    /** D-288: the member's starting loadout set at the Gate; every run starts on it until it is changed (before the class table). */
+    void SetStartKit(FName CharacterKey, const FClassDefaultLoadout &Kit);
+    const FClassDefaultLoadout *GetStartKit(FName CharacterKey) const { return StartKits.Find(CharacterKey); }
 
     /** Return to the config-authored HubLevel and clear the active trial. Safe
      *  to call when no trial is active (it is just "go to the hub"). Ignored
@@ -424,6 +429,10 @@ private:
     /** The class default kits, authored in DefaultGame.ini. (D-221) */
     UPROPERTY(Config)
     TSoftObjectPtr<UClassDefaultLoadoutData> ClassDefaultLoadouts;
+
+    // D-288. TODO: saved with the party (D-059) in the Gate kit job's save step.
+    UPROPERTY(Transient)
+    TMap<FName, FClassDefaultLoadout> StartKits;
 
     /** The battle level a practice fight opens, and the enemy it puts there (DefaultGame.ini). */
     UPROPERTY(Config)

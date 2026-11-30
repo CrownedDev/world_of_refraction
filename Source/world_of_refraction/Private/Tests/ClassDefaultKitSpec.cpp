@@ -9,7 +9,10 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/GearGive.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "Loadout/WornGear.h"
 #include "Pool/PoolSubsystem.h"
+#include "Skills/Definitions/AbilityData.h"
+#include "Skills/Definitions/SpellData.h"
 #include "Save/SaveSubsystem.h"
 
 namespace
@@ -103,6 +106,39 @@ void FClassDefaultKitSpec::Define()
 		USaveSubsystem::RestorePool(Saved, *Pool);
 		const FClassDefaultKitIDs *Loaded = Pool->GetClassDefaultKit(CLASS_KIT_KEY);
 		TestTrue(TEXT("back after a load"), Loaded && Loaded->Pieces == Minted.Pieces && Loaded->Apparel == Minted.Apparel);
+	});
+
+	It("makes each class's starting loadout from its Gate picks, cut to its counts (D-288)", [this]()
+	{
+		FStartKitPick Pick;
+		Pick.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		for (int32 Index = 0; Index <= StartKitRules::REFRACTOR_SPELLS; ++Index)
+		{
+			Pick.Adapters.Add(NewObject<URingData>(GetTransientPackage()));
+			Pick.Skills.Add(NewObject<UAbilityData>(GetTransientPackage()));
+			Pick.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
+		}
+
+		const FClassDefaultLoadout Generic = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
+		if (TestEqual(TEXT("Generic: one weapon"), Generic.Pieces.Num(), WornGearLayout::PRIMARY_INDEX + 1))
+		{
+			TestTrue(TEXT("the picked weapon"), Generic.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == Pick.Weapon);
+			TestEqual(TEXT("two skills, slotted on it"), Generic.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks.Num(), StartKitRules::GENERIC_SKILLS);
+		}
+		TestTrue(TEXT("no innate spells"), Generic.InnateSpellPicks.IsEmpty());
+
+		const FClassDefaultLoadout Resonator = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick);
+		if (TestEqual(TEXT("Resonator: two rings in the adapter places"), Resonator.Pieces.Num(), WornGearLayout::FIRST_ADAPTER_INDEX + StartKitRules::RESONATOR_ADAPTERS))
+		{
+			TestNull(TEXT("no weapon"), Resonator.Pieces[WornGearLayout::PRIMARY_INDEX].Piece.Get());
+			TestTrue(TEXT("its first ring"), Resonator.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX].Piece == Pick.Adapters[0]);
+			TestEqual(TEXT("in hand"), Resonator.ActiveIndex, WornGearLayout::FIRST_ADAPTER_INDEX);
+		}
+
+		const FClassDefaultLoadout Refractor = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick);
+		TestTrue(TEXT("Refractor: no gear"), Refractor.Pieces.IsEmpty());
+		TestEqual(TEXT("three spells for its innate places"), Refractor.InnateSpellPicks.Num(), StartKitRules::REFRACTOR_SPELLS);
+		TestTrue(TEXT("in pick order"), Refractor.InnateSpellPicks[0] == Pick.Spells[0]);
 	});
 }
 

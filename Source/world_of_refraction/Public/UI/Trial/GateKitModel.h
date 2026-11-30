@@ -1,0 +1,47 @@
+// D-288: the Gate's starting kit page (placeholder until the CommonUI screen, D-024).
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Character/ECharacterClass.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
+
+class UGameInstance;
+class UWorld;
+
+struct FGateKitMember
+{
+	FName Key;
+	FText Name;
+	ECharacterClass Class = ECharacterClass::Generic;
+};
+
+namespace WoRGateKit
+{
+	/** The party members a starting kit can be set for (run-only joiners have none). */
+	WORLD_OF_REFRACTION_API TArray<FGateKitMember> GatherMembers(UWorld *World);
+
+	/** The starter list from the trial run's class table, or null when none is set up. */
+	WORLD_OF_REFRACTION_API const FClassStarterList *FindStarterList(const UGameInstance *GameInstance);
+
+	/** Generic: weapon + its skills; Resonator: its rings; Refractor: its spells. */
+	WORLD_OF_REFRACTION_API int32 GetRowCount(ECharacterClass Class);
+	WORLD_OF_REFRACTION_API TArray<FText> GetRowLines(ECharacterClass Class, const FStartKitPick &Pick);
+
+	/** The abilities a weapon of this type can slot. */
+	WORLD_OF_REFRACTION_API TArray<UAbilityData *> GetSkillChoices(const FClassStarterList &List, const UWeaponData *Weapon);
+
+	/** The first choices of each row, for a member with no kit set yet. */
+	WORLD_OF_REFRACTION_API FStartKitPick MakeDefaultPick(ECharacterClass Class, const FClassStarterList &List);
+
+	/** The picks back out of a saved starting kit. */
+	WORLD_OF_REFRACTION_API FStartKitPick PickFromKit(const FClassDefaultLoadout &Kit);
+
+	/** Steps one row to the next / previous choice; skills and spells skip what another row already holds. A new weapon keeps only the skills it can slot. */
+	WORLD_OF_REFRACTION_API void StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, int32 Row, int32 Delta);
+
+	/** Saves the member's starting kit; every run starts on it until it is changed. */
+	WORLD_OF_REFRACTION_API void Save(UGameInstance *GameInstance, const FGateKitMember &Member, const FStartKitPick &Pick);
+
+	WORLD_OF_REFRACTION_API FString GetGateKitString(UWorld *World);
+}
