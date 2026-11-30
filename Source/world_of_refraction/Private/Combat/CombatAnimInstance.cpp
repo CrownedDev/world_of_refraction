@@ -1,4 +1,3 @@
-// CombatAnimInstance.cpp
 
 #include "Combat/CombatAnimInstance.h"
 #include "Character/CharacterDataComponent.h"
@@ -18,9 +17,8 @@ void UCombatAnimInstance::NativeInitializeAnimation()
     Super::NativeInitializeAnimation();
     CacheReferences();
 
-    // Bind to montage notify events. Unique: a mesh swap (WoRSpiritLook::Dress, SetSkeletalMesh) runs this again on the same instance.
     OnPlayMontageNotifyBegin.AddUniqueDynamic(this, &UCombatAnimInstance::HandleMontageNotify);
-    UE_LOG(LogWoRCombat, Verbose, TEXT("[CombatAnimInstance] NativeInit ran, notify bound for %s"), *GetName()); // once per init: not a warning
+    UE_LOG(LogWoRCombat, Verbose, TEXT("[CombatAnimInstance] NativeInit ran, notify bound for %s"), *GetName());
 }
 
 void UCombatAnimInstance::HandleMontageNotify(FName NotifyName, const FBranchingPointNotifyPayload &BranchingPointPayload)
@@ -72,10 +70,6 @@ void UCombatAnimInstance::UpdateCombatState()
         return;
     }
 
-    // Combat-vs-hub gate: stance montages are a combat-only behavior. Query the
-    // TurnManager fresh (never cache subsystems across PIE). In the hub there is no
-    // active combat, so stop any lingering stance and let the locomotion state
-    // machine drive the pose.
     UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     UTurnManager *TurnMgr = WoRFight::Get<UTurnManager>(GI);
     if (!TurnMgr || !TurnMgr->IsCombatActive())
@@ -92,10 +86,8 @@ void UCombatAnimInstance::UpdateCombatState()
 
     bIsArmed = LoadoutComponent ? LoadoutComponent->IsArmed() : false;
 
-    // Get the stance we should be in
     UStanceData *DesiredStance = GetDesiredStance();
 
-    // Check if stance changed OR if correct montage isn't playing
     bool bStanceChanged = (DesiredStance != LastAppliedStance);
     bool bMontageNotPlaying = (CurrentStanceMontage && !Montage_IsPlaying(CurrentStanceMontage));
     bool bNoMontageButShouldHave = (!CurrentStanceMontage && DesiredStance && DesiredStance->IdleAnimMontage);
@@ -118,13 +110,11 @@ void UCombatAnimInstance::PlayStanceMontage()
         return;
     }
 
-    // Stop previous stance montage if different
     if (CurrentStanceMontage && CurrentStanceMontage != Stance->IdleAnimMontage)
     {
         Montage_Stop(0.2f, CurrentStanceMontage);
     }
 
-    // Play new stance montage
     CurrentStanceMontage = Stance->IdleAnimMontage;
     Montage_Play(CurrentStanceMontage, 1.0f);
 
@@ -158,7 +148,6 @@ void UCombatAnimInstance::StopActionMontage()
 
 void UCombatAnimInstance::ResumeStanceMontage()
 {
-    // Called after attack/ability montage finishes
     PlayStanceMontage();
 }
 
@@ -169,7 +158,6 @@ void UCombatAnimInstance::PlayActionMontage(UAnimMontage *Montage, float PlayRat
         return;
     }
 
-    // Stop current action
     if (CurrentActionMontage)
     {
         Montage_Stop(0.2f, CurrentActionMontage);
@@ -178,10 +166,8 @@ void UCombatAnimInstance::PlayActionMontage(UAnimMontage *Montage, float PlayRat
     CurrentActionMontage = Montage;
     bIsPlayingAction = true;
 
-    // Calculate duration accounting for play rate
     float Duration = Montage->GetPlayLength() / FMath::Abs(PlayRate);
 
-    // For reverse playback, start at the end
     float StartPosition = (PlayRate < 0.0f) ? Montage->GetPlayLength() : 0.0f;
 
     float PlayedDuration = Montage_Play(Montage, PlayRate, EMontagePlayReturnType::MontageLength, StartPosition);
@@ -191,7 +177,6 @@ void UCombatAnimInstance::PlayActionMontage(UAnimMontage *Montage, float PlayRat
         UE_LOG(LogTemp, Verbose, TEXT("[CombatAnimInstance] Playing action montage: %s (%.2fs at %.2fx)"),
                *Montage->GetName(), Duration, PlayRate);
 
-        // CRITICAL: Bind end callback to reset bIsPlayingAction
         FOnMontageEnded EndDelegate;
         EndDelegate.BindUObject(this, &UCombatAnimInstance::OnActionMontageEndedInternal);
         Montage_SetEndDelegate(EndDelegate, Montage);
@@ -215,11 +200,8 @@ void UCombatAnimInstance::OnActionMontageEndedInternal(UAnimMontage *Montage, bo
         bIsPlayingAction = false;
         CurrentActionMontage = nullptr;
 
-        // Broadcast for external listeners (VFX cleanup, damage finalization, etc.)
         OnActionMontageEnded.Broadcast(Montage, bInterrupted);
 
-        // Resume stance ONLY if not currently in movement
-        // (Broadcast may have started return movement)
         if (!bIsPlayingMovement)
         {
             ResumeStanceMontage();
@@ -234,7 +216,6 @@ void UCombatAnimInstance::PlayMovementMontage(UAnimMontage *MovementMontage)
         return;
     }
 
-    // Stop stance montage
     if (CurrentStanceMontage && Montage_IsPlaying(CurrentStanceMontage))
     {
         Montage_Stop(0.1f, CurrentStanceMontage);

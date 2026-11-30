@@ -1,4 +1,3 @@
-// CombatCinematicWindow.cpp
 
 #include "Combat/Camera/CombatCinematicWindow.h"
 
