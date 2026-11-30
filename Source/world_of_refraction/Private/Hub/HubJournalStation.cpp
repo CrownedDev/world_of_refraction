@@ -26,7 +26,7 @@ FInteractPrompt AHubJournalStation::GetPrompt() const
 
 FString AHubJournalStation::GetHintText() const
 {
-	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString(); // B-491 (D-213): "E  Open · Journal"
+	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString();  // D-213
 }
 
 #undef LOCTEXT_NAMESPACE

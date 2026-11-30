@@ -61,7 +61,7 @@ FInteractPrompt AHubTrainingDummy::GetPrompt() const
 
 FString AHubTrainingDummy::GetHintText() const
 {
-	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString(); // "E  Challenge · Training Dummy"
+	return WoRHubHUD::FormatPromptLine(GetPrompt()).ToString();
 }
 
 #if !UE_BUILD_SHIPPING
