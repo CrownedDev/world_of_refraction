@@ -15,8 +15,6 @@ void UBattleConfigComponent::SetBattleContext(UParty *InOwningParty, int32 InTea
 	TeamIndex = InTeamIndex;
 	DisplayContext = InDisplayContext;
 
-	// Keep the grid cell's own TeamIndex aligned even if the cell was assigned
-	// first — this component is the authority for which side the pawn is on.
 	GridPosition.TeamIndex = InTeamIndex;
 }
 

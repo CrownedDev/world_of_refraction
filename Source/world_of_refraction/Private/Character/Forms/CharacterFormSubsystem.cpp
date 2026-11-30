@@ -135,8 +135,6 @@ bool UCharacterFormSubsystem::IsInFight() const
 bool UCharacterFormSubsystem::IsAtSwitchSpot() const
 {
     const UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
-    // B-363 desktop review: a trial's rest spot is the run's own flag (cleared by a fight, a level change and the
-    // run's end); bAtRestSpot is only the debug override now.
     if (bAtRestSpot || (TrialRun && TrialRun->IsAtRestSpot()))
     {
         return true;
@@ -161,8 +159,6 @@ EFormSwitchRefusal UCharacterFormSubsystem::TryWearForm(UCharacterFormData *Form
     {
         WornForm = Form;
         UE_LOG(LogWoR, Log, TEXT("[CharacterForms] now wearing %s"), Form ? *Form->GetName() : TEXT("the base form"));
-        // B-279c: a skin comes with its authored outfit (CharacterCustomisation.md §3); taking it off keeps the outfit.
-        // The outfit is announced after the skin, so the look never pairs the new outfit with the old skin.
         const bool bOutfitChanges = Form && !Form->AuthoredOutfit.IsEmpty();
         if (bOutfitChanges)
         {
@@ -171,8 +167,8 @@ EFormSwitchRefusal UCharacterFormSubsystem::TryWearForm(UCharacterFormData *Form
         OnWornFormChanged.Broadcast(WornForm);
         if (bOutfitChanges)
         {
-            // TODO: the player state's ApplyFormLook already dresses the new outfit on the skin event; this second
-            // pass redresses it (six loads). Fold into one event when the look moves to the PlayerState (D-064).
+            // D-064
+            // TODO: the player state's ApplyFormLook already dresses the new outfit on the skin event; this second pass redresses it (six loads).
             OnOutfitChanged.Broadcast();
         }
     }
@@ -181,7 +177,6 @@ EFormSwitchRefusal UCharacterFormSubsystem::TryWearForm(UCharacterFormData *Form
 
 bool UCharacterFormSubsystem::TryWearOutfitPiece(UOutfitPieceData *Piece)
 {
-    // Outfits change where skins do (the hub, a rest spot), never in a fight.
     if (!Piece || CharacterFormSwitch::CanSwitch(true, IsInFight(), IsAtSwitchSpot()) != EFormSwitchRefusal::None)
     {
         UE_LOG(LogWoR, Log, TEXT("[Outfit] wear %s refused"), *GetNameSafe(Piece));
@@ -212,7 +207,7 @@ void UCharacterFormSubsystem::RestoreOutfit(const FOutfitSet &Outfit)
 
 bool UCharacterFormSubsystem::TrySetBaseForm(EPlayerBaseForm InBaseForm)
 {
-    // Q-279b: the base body changes where skins do (Elden Ring's mirror sits in the hub).
+    // Q-279b
     if (CharacterFormSwitch::CanSwitch(true, IsInFight(), IsAtSwitchSpot()) != EFormSwitchRefusal::None)
     {
         return false;
