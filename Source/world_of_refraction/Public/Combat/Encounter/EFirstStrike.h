@@ -1,6 +1,4 @@
-// EFirstStrike.h
-// B-185 (Enemies §2, Q-185): which side struck first on the map. That side takes its whole
-// opening round before the other side moves (Crown, 2026-10-26).
+// Q-185
 
 #pragma once
 

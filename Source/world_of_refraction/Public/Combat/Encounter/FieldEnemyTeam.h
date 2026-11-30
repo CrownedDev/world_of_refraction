@@ -1,8 +1,3 @@
-// FieldEnemyTeam.h
-// B-184 (Enemies §2-3): an enemy team placed on a trial map. It stands still or walks a waypoint
-// patrol; touching it starts the fight with its team (UEncounterComponent, whose EncounterData
-// holds the team, B-074). A team beaten in this run stays gone when the trial level reloads.
-// Placeholder look: an engine cylinder until enemy art lands.
 
 #pragma once
 
@@ -35,7 +30,6 @@ public:
 	UPROPERTY(EditAnywhere, Category = "Patrol", meta = (ClampMin = 1.0))
 	float PatrolSpeed = 150.0f;
 
-	/** Debug: team, patrol and whether it is beaten this run. */
 	FString GetFieldEnemyTeamString() const;
 
 protected:
@@ -48,6 +42,5 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Patrol")
 	TObjectPtr<UInterpToMovementComponent> Patrol;
 
-	/** Feed PatrolPoints to the movement component; idle when there are none. */
 	void StartPatrol();
 };
