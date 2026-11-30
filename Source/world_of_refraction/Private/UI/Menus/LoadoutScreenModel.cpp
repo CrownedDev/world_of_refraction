@@ -942,7 +942,18 @@ FText WoRLoadoutScreen::ApplySocketChoice(UWorld *World, const FLoadoutScreenMem
 	}
 	if (!Row.Sockets[Socket].bEmpty)
 	{
-		// B-648 (Q-648): a swap: what is in it comes out first (CL-28b: a gem or stone is destroyed, an evolution goes back).
+		// B-648 (Q-648): the take-off below destroys the old gem, so first make sure the pick is still ours to put in
+		// (the pouch or the evolutions may have changed since the grid was built).
+		const UGameInstance *GI = World->GetGameInstance();
+		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+		const bool bStillOurs = Choice.EvolutionID.IsValid()
+									? !Inventory->IsEvolutionInUse(Choice.EvolutionID)
+									: Pool && Pool->GetCarriedItems(WoRGive::GetPouchKey(World, Member.Key)).FindRef(Choice.Crystal) > 0;
+		if (!bStillOurs)
+		{
+			return LOCTEXT("RefuseSwapGone", "That isn't free to put in any more; nothing was taken out.");
+		}
+		// A swap: what is in it comes out first (CL-28b: a gem or stone is destroyed, an evolution goes back).
 		const FText Refusal = TakeOffSocket(World, Member, Row, Socket);
 		if (!Refusal.IsEmpty())
 		{

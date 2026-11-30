@@ -684,6 +684,7 @@ void ULoadoutV2ScreenWidget::RefreshData()
 {
 	SetHovered(INDEX_NONE, INDEX_NONE, INDEX_NONE); // B-482: the lines may have changed under the mouse; its next move lights again
 	HoveredGridTab = INDEX_NONE;
+	SwapArmedLine = INDEX_NONE; // B-648: the choices may move; a swap is asked again
 	Members = WoRLoadoutScreen::BuildMembers(GetWorld());
 	MemberIndex = Members.Num() > 0 ? FMath::Clamp(MemberIndex, 0, Members.Num() - 1) : 0;
 	RefreshInventorySide(); // D-249: the inventory's tab for the shown member
@@ -5792,12 +5793,12 @@ void ULoadoutV2ScreenWidget::BuildItems()
 		}
 		if (Items.Num() == (bRestoreLine ? 2 : 1) && Items[0].bEquipped)
 		{
-			// Today's socket rule: a full socket is emptied first (its gem goes, CL-28b), then filled.
+			// Only the worn one and nothing to swap in (B-648 lists every swap): A takes it off (its gem goes, CL-28b).
 			// B-627: the key name filled for the device (the line isn't a hint text, so "{Confirm}" showed as typed).
 			FFormatNamedArguments What;
 			What.Add(TEXT("What"), Items[0].Line);
 			Items[0].Line = bRemoveArmed ? Items[0].Line
-										 : WoRKeyHints::Format(LOCTEXT("SocketFullLine", "{What} · {Confirm} Remove to put another in"), WoRKeyHints::IsGamepad(this), What);
+										 : WoRKeyHints::Format(LOCTEXT("SocketFullLine", "{What} · {Confirm} Remove"), WoRKeyHints::IsGamepad(this), What);
 		}
 		return;
 	}
