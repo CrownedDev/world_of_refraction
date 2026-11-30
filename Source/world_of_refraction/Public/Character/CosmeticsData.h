@@ -23,7 +23,7 @@ class USoundBase;
 
 namespace CosmeticsPlaceholders
 {
-	// TODO: art. Engine content stand-ins (editor builds only) until the Perfect Guard art exists.
+	// TODO: art.
 	inline const TCHAR *PERFECT_GUARD_FLASH_VFX = TEXT("/Niagara/DefaultAssets/Templates/Systems/RadialBurst.RadialBurst");
 	inline const TCHAR *PERFECT_GUARD_SOUND = TEXT("/Engine/EditorSounds/Notifications/CompileSuccess_Cue.CompileSuccess_Cue");
 }
@@ -38,7 +38,6 @@ class WORLD_OF_REFRACTION_API UCosmeticsData : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
-	// ==================== DEFENSE ANIMATIONS ====================
 
 	/** Dodge left animation */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Defense")
@@ -65,9 +64,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Defense")
 	TSoftObjectPtr<USoundBase> PerfectGuardSound{FSoftObjectPath(CosmeticsPlaceholders::PERFECT_GUARD_SOUND)};
 
-	// ==================== DEFENCE VISUALS (B-369, Q-369b changed by Crown 2026-11-08) ====================
-	// The defence outcome is a cosmetic slot of the defender (a cosmetic can swap it, e.g. a transmutation circle when
-	// you land a parry; the parked skins / cosmetics work). Hit / Crit visuals are the skill's (ImpactVisuals.h).
+	// Q-369b
 	// TODO: art; empty plays nothing.
 
 	/** A normal Guard's steel spark (a Perfect Guard plays PerfectGuardFlashVFX instead). B-393 (D-170): the weapon
@@ -90,8 +87,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Defence Visuals")
 	TSoftObjectPtr<UNiagaraSystem> DodgeWhiffVFX;
 
-	// ==================== COSMETICS ====================
-
 	/** Default unarmed stance */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
 	UStanceData *UnarmedStance = nullptr;
@@ -104,8 +99,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Cosmetics")
 	UInfusionDisplayData *InfusionDisplay = nullptr;
 
-	// ==================== ITEM USE ====================
-
 	/** Animation for self-targeted item use (healing, energy, cleanse) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item Use")
 	UAnimMontage *ItemUseSelfMontage = nullptr;
@@ -114,14 +107,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Item Use")
 	UAnimMontage *ItemUseTargetMontage = nullptr;
 
-	// ==================== WEATHER ====================
-
 	/** Weather variant equipped for when this character is team leader.
 	 *  Leave null to use element default. Generic and Resonator classes ignore this. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Weather")
 	UPrimaryDataAsset *EquippedWeatherVariant = nullptr;
-
-	// ==================== DEBUG ====================
 
 	FString GetCosmeticsDataString() const;
 
@@ -129,8 +118,6 @@ public:
 	void PrintCosmeticsData() const;
 
 #if WITH_EDITOR
-	/** Warnings only, one per unset dodge, block, unarmed stance or item-use field (each plays nothing at runtime).
-	 *  Ring switch, infusion display and weather variant are optional and not checked. */
 	virtual EDataValidationResult IsDataValid(FDataValidationContext &Context) const override;
 #endif
 };

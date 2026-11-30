@@ -70,9 +70,7 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UEvolutionInventoryComponent> EvolutionInventoryComponent;
 
-    /** Declared last: its BeginPlay caches CharacterData / Loadout / WeaponMesh
-     *  pointers, so it reads cleanest once those exist. (Lookup itself is
-     *  order-safe — every component is registered before any BeginPlay runs.) */
+    /** Declared last: its BeginPlay caches CharacterData / Loadout / WeaponMesh pointers, so it reads cleanest once those exist. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UInfusionVFXComponent> InfusionVFXComponent;
 
@@ -82,16 +80,11 @@ public:
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<ULoadoutComponent> LoadoutComponent;
 
-    /** Present on every combat character, inert unless the owner is BD: all
-     *  behaviour gates on bIsFlipped, seeded from CharacterData->bBrokenDarknessInnate
-     *  via the cascade's InitializeBornBrokenDarkness call. Uniform contract beats
-     *  a conditionally-present component. */
+    /** Present on every combat character, inert unless the owner is BD: all behaviour gates on bIsFlipped, seeded from CharacterData->bBrokenDarknessInnate via the cascade's InitializeBornBrokenDarkness call. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UBrokenDarknessManager> BrokenDarknessComponent;
 
-    /** Per-encounter placement/ownership, set by ABattleGameMode at spawn. Reads
-     *  nothing from its siblings during init, so it is order-free and appends
-     *  last — unlike the components above, it has no cascade dependency. */
+    /** Per-encounter placement/ownership, set by ABattleGameMode at spawn. */
     UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character")
     TObjectPtr<UBattleConfigComponent> BattleConfigComponent;
 

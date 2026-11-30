@@ -33,33 +33,25 @@ enum class ECharacterClass : uint8
 	Resonator UMETA(DisplayName = "Resonator")
 };
 
-/**
- * Helper functions for character class checks
- */
 namespace CharacterClassHelpers
 {
-	// B-097 (D-027): no ability / spell gate by class: what a character can use comes from its slots
-	// (FCombatCapabilities::BuildFrom). The old CanUseAbilities / CanUseSpells helpers had no caller and are gone.
+	// D-027
 
-	/** Does this class have an innate element? */
 	inline bool HasInnateElement(ECharacterClass Class)
 	{
 		return Class == ECharacterClass::Caster;
 	}
 
-	/** Can this class equip multiple weapons? */
 	inline bool CanDualWield(ECharacterClass Class)
 	{
 		return Class == ECharacterClass::Generic;
 	}
 
-	/** Does this class use rings? */
 	inline bool UsesRings(ECharacterClass Class)
 	{
 		return Class == ECharacterClass::Resonator;
 	}
 
-	/** Get display name */
 	inline FString GetClassName(ECharacterClass Class)
 	{
 		switch (Class)
@@ -75,7 +67,6 @@ namespace CharacterClassHelpers
 		}
 	}
 
-	/** Get class description */
 	inline FString GetClassDescription(ECharacterClass Class)
 	{
 		switch (Class)
