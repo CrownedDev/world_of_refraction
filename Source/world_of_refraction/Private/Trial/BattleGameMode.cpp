@@ -872,8 +872,9 @@ void ABattleGameMode::ReturnToTrial()
 
     if (UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>())
     {
-        // D-155; D-189, RunStructure §1: beating the boss ends the run with the full payout
-        if (bWipeEndsRun || TrialRun->IsRunBossBeaten())
+        // D-155; D-189: beating the boss ends the run with the full payout (the fight's own rank, so a restored flag can't end a later fight)
+        const bool bBossJustBeaten = TrialRun->GetPendingRank() == EEncounterRank::Boss && TrialRun->IsRunBossBeaten();
+        if (bWipeEndsRun || bBossJustBeaten)
         {
             UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] The run is over (%s): back to the hub"),
                    bWipeEndsRun ? TEXT("out of wipes, D-155") : TEXT("the boss is beaten, D-189"));
