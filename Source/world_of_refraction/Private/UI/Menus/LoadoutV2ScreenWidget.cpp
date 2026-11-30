@@ -6235,6 +6235,7 @@ void ULoadoutV2ScreenWidget::CommitPick()
 {
 	const FText PickNote = Message; // PutPieceInDraft's note ("... came off the off hand") outlives the apply
 	Message = FText::GetEmpty();	// so a refusal from the apply is told apart (B-640b)
+	PushOutNote = FText::GetEmpty(); // B-665: as is the apply's own note
 	const FLoadoutV2WindowItem Picked = Items.IsValidIndex(Selected) ? Items[Selected] : FLoadoutV2WindowItem();
 	const FGuid PickedEvolution = Draft.Kind == ELoadoutV2DraftKind::Evolution ? Draft.EvolutionInstance : FGuid();
 	ULoadoutComponent *Loadout = nullptr;
@@ -6264,7 +6265,7 @@ void ULoadoutV2ScreenWidget::CommitPick()
 		EditEntry = WasEditing;
 	}
 	ResetDraftToLoadout(); // applied: no change; refused: the box shows only what is in the loadout
-	if (!Message.IsEmpty())
+	if (!Message.IsEmpty() && !Message.IdenticalTo(PushOutNote))
 	{
 		// B-640b (Q-640b): refused: the window stays on the grid, the same tile lit, the reason on the message line.
 		const FText Reason = Message;
@@ -6915,13 +6916,15 @@ void ULoadoutV2ScreenWidget::ApplyWindowDraft()
 	}
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: entry %s (%s)"), *Members[MemberIndex].Name.ToString(), bEdit ? TEXT("changed") : TEXT("added"), *GetNameSafe(Piece));
 	Message = FText::GetEmpty();
-	// B-650b (D-284): the evolution takes the primary place; a piece it pushed off the loadout is named.
-	const bool bEvolution = Applied.Kind == ELoadoutV2DraftKind::Evolution;
-	if (bEvolution && FindActive(Loadout, Inventory, Active))
+	// B-650b (D-284): the evolution takes the primary place; a piece it pushed off the loadout is named. B-665 (D-287):
+	// so is a Refractor's piece swapped out by a new entry.
+	const bool bPushesOut = Applied.Kind == ELoadoutV2DraftKind::Evolution || (Class == ECharacterClass::Caster && !bEdit);
+	if (bPushesOut && FindActive(Loadout, Inventory, Active))
 	{
 		if (const FText Left = WoRLoadoutV2::GetLeftEntryNames(Before, *Active, Class); !Left.IsEmpty())
 		{
 			Message = FText::Format(LOCTEXT("EvolutionPushedOut", "{0} moved to your inventory."), Left);
+			PushOutNote = Message;
 			UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s"), *Message.ToString());
 		}
 	}

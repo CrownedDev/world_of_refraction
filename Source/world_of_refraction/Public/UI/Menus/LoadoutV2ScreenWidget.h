@@ -881,6 +881,8 @@ private:
 	/** The list's line when Options or the window opened (back to it after). */
 	int32 ListSelected = 0;
 	FText Message;
+	/** B-665: the last apply's "... moved to your inventory." note, so a pick doesn't take it for a refusal. */
+	FText PushOutNote;
 	FText StandingNote;
 	/** B-440e: the loadout in use, shown top right before the cells (UIScreens #2). */
 	FText LoadoutName;
