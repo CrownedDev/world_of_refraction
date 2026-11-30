@@ -19,7 +19,6 @@
 
 namespace
 {
-	/** An enum value's name without its type prefix ("GearEquipped"). */
 	template <class TEnum>
 	FString ConditionEnumName(TEnum Value)
 	{
@@ -32,13 +31,11 @@ namespace
 		return Event.Party.ContainsByPredicate([Character](const FMemoryEventMember &Member) { return Member.Character == Character; });
 	}
 
-	/** B-376: Character is in the event's whole team (Present), or its party when Present was never filled. */
 	bool IsPresent(const UCharacterData *Character, const FMemoryEvent &Event)
 	{
 		return Event.Present.IsEmpty() ? IsMemberInParty(Character, Event) : Event.Present.Contains(Character);
 	}
 
-	/** Some party member (Condition.Character when set) satisfies Holds. */
 	template <class TPredicate>
 	bool AnyMember(const FWoRCondition &Condition, const FMemoryEvent &Event, TPredicate Holds)
 	{
@@ -48,19 +45,16 @@ namespace
 		});
 	}
 
-	/** A level-up's wearer can be Condition.Character: whoever levelled it, or (unknown) anyone in the party. */
 	bool IsUpgradedBy(const FWoRCondition &Condition, const FMemoryEvent &Event)
 	{
 		return !Condition.Character || (Event.UpgradedBy ? Event.UpgradedBy == Condition.Character : IsMemberInParty(Condition.Character, Event));
 	}
 
-	/** Who levelled it, as far as requirements go (unknown and no character named: null). */
 	const UCharacterData *GetUpgrader(const FWoRCondition &Condition, const FMemoryEvent &Event)
 	{
 		return Event.UpgradedBy ? Event.UpgradedBy : Condition.Character.Get();
 	}
 
-	/** B-381 activations: the bound item's socket, stone, tier and upgrade level against Condition (WornItemState). */
 	bool IsWornItemStateMet(const FWoRCondition &Condition, const FWornItemState &Item)
 	{
 		const bool bAnyElement = Condition.SocketElement == ESpellElement::None;
@@ -89,7 +83,6 @@ namespace
 					   WoRConditions::FitsRequirements(Condition, &Condition.Item->Requirements, Member.Character);
 			});
 		});
-		// A gear upgrade: the levelled item counts as worn by whoever levelled it (unknown: anyone).
 		return bWorn || (Event.UpgradedItem == Condition.Item && IsLevelled(Event.UpgradedTier) && IsUpgradedBy(Condition, Event) &&
 						 WoRConditions::FitsRequirements(Condition, &Condition.Item->Requirements, GetUpgrader(Condition, Event)));
 	}
@@ -113,12 +106,10 @@ namespace
 		{
 			return true;
 		}
-		// An evolution level-up, as for gear.
 		return Event.UpgradedEvolution == Condition.Evolution && IsLevelled(Event.UpgradedTier) && IsUpgradedBy(Condition, Event) &&
 			   WoRConditions::FitsRequirements(Condition, nullptr, GetUpgrader(Condition, Event));
 	}
 
-	/** B-355: the boss subjects; false without a boss state. */
 	bool IsBossSubjectMet(const FWoRCondition &Condition, const FWoRBossState *Boss)
 	{
 		constexpr int32 PERCENT_SCALE = 100;
@@ -151,7 +142,6 @@ namespace
 		return Subject >= EWoRConditionSubject::BossHPAtMostPercent && Subject <= EWoRConditionSubject::BossPhasesReached;
 	}
 
-	/** B-337b / B-337d: the subjects that read a fighter's state (FWoRConditionContext's Self / Target / teams). */
 	bool IsFighterSubject(EWoRConditionSubject Subject)
 	{
 		return Subject == EWoRConditionSubject::Hp || Subject == EWoRConditionSubject::HpPercent ||
@@ -175,7 +165,6 @@ namespace
 		}
 	}
 
-	/** Some fighter Who names holds (none in the context: false). */
 	template <class TPredicate>
 	bool AnyFighter(EWoRConditionWho Who, const FWoRConditionContext &Context, TPredicate Holds)
 	{
@@ -203,7 +192,7 @@ namespace
 		{
 			if (Context.KnownMemoryIds)
 			{
-				return Condition.PriorMemory && Context.KnownMemoryIds->Contains(Condition.PriorMemory->GetMemoryId()); // B-235e
+				return Condition.PriorMemory && Context.KnownMemoryIds->Contains(Condition.PriorMemory->GetMemoryId());
 			}
 			return Condition.PriorMemory && Context.Journal && Context.Journal->HasMemory(Condition.PriorMemory);
 		}
@@ -228,11 +217,11 @@ namespace
 		}
 		if (Condition.Subject == EWoRConditionSubject::WornItemState)
 		{
-			return Context.BoundItem && IsWornItemStateMet(Condition, *Context.BoundItem); // B-381: reads the item, not the event
+			return Context.BoundItem && IsWornItemStateMet(Condition, *Context.BoundItem);
 		}
 		if (!Context.Event)
 		{
-			return false; // every other subject reads the event
+			return false;
 		}
 		const FMemoryEvent &Event = *Context.Event;
 		switch (Condition.Subject)
@@ -297,7 +286,7 @@ namespace
 		case EMemoryConditionKind::CurseHeld:         return EWoRConditionSubject::CurseHeld;
 		case EMemoryConditionKind::CounterReached:    return EWoRConditionSubject::CounterReached;
 		}
-		return EWoRConditionSubject::Hidden; // an unknown kind never holds, as before
+		return EWoRConditionSubject::Hidden;
 	}
 
 	EWoRRequirementFit FitFor(EMemoryRequirementFit Fit)
@@ -333,7 +322,6 @@ bool WoRConditions::ComparePercent(int32 Current, int32 Max, EWoRConditionOperat
 	{
 		return Compare(0, Operator, Percent);
 	}
-	// Current / Max * 100 against Percent, cross-multiplied so no fraction rounds.
 	const int64 Scaled = static_cast<int64>(Current) * PERCENT_SCALE;
 	const int64 Bound = static_cast<int64>(Percent) * Max;
 	switch (Operator)
@@ -382,8 +370,7 @@ bool WoRConditions::FitsRequirements(const FWoRCondition &Condition, const FWorl
 	{
 		return Condition.RequirementFit == EWoRRequirementFit::Met;
 	}
-	// Per pillar: the wearer's world level and what is required. TODO: the asset's levels (the D-082
-	// gap); switch to the run's live stats so a pillar raised mid-run counts.
+	// TODO: the asset's levels (the D-082 gap); switch to the run's live stats so a pillar raised mid-run counts.
 	const TPair<int32, int32> Pillars[] = {{Wearer->WorldMindLevel, Requirements->RequiredWorldMind},
 										   {Wearer->WorldBodyLevel, Requirements->RequiredWorldBody},
 										   {Wearer->WorldSpiritLevel, Requirements->RequiredWorldSpirit}};
@@ -437,18 +424,17 @@ FWoRConditionContext WoRConditions::MakeContext(const FMemoryEvent &Event, const
 	Context.Trigger = TriggerFor(Event.Source);
 	Context.Event = &Event;
 	Context.Journal = Journal;
-	// B-378: this player's curses, from the same game instance as the journal.
 	const UGameInstance *GameInstance = Journal ? Journal->GetGameInstance() : nullptr;
 	const UCurseSubsystem *Curses = GameInstance ? GameInstance->GetSubsystem<UCurseSubsystem>() : nullptr;
 	Context.HeldCurses = Curses ? &Curses->GetHeldCurses() : nullptr;
-	Context.Counters = GameInstance ? GameInstance->GetSubsystem<UHiddenCounterSubsystem>() : nullptr; // B-379
+	Context.Counters = GameInstance ? GameInstance->GetSubsystem<UHiddenCounterSubsystem>() : nullptr;
 	return Context;
 }
 
 FWoRCondition WoRConditions::FromMemory(const FMemoryCondition &Condition)
 {
 	FWoRCondition Out;
-	Out.Trigger = EWoRConditionTrigger::Any; // a memory checks its conditions at every event
+	Out.Trigger = EWoRConditionTrigger::Any;
 	Out.Subject = SubjectFor(Condition.Kind);
 	Out.Character = Condition.Character;
 	Out.Item = Condition.Item;
@@ -457,12 +443,12 @@ FWoRCondition WoRConditions::FromMemory(const FMemoryCondition &Condition)
 	Out.Enemy = Condition.Enemy;
 	Out.PriorMemory = Condition.PriorMemory;
 	Out.LocationId = Condition.LocationId;
-	Out.CurseId = Condition.CurseId; // B-378
+	Out.CurseId = Condition.CurseId;
 	Out.Operator = EWoRConditionOperator::AtLeast;
 	Out.Value = Condition.UpgradeLevel;
 	if (Condition.Kind == EMemoryConditionKind::CounterReached)
 	{
-		Out.CounterId = Condition.CounterId; // B-379
+		Out.CounterId = Condition.CounterId;
 		Out.Value = Condition.CounterTarget;
 	}
 	Out.RequirementFit = FitFor(Condition.RequirementFit);
@@ -501,9 +487,9 @@ FString WoRConditions::GetConditionString(const FWoRCondition &Condition)
 	}
 	if (!Condition.CurseId.IsNone())
 	{
-		Out += TEXT(" ") + Condition.CurseId.ToString(); // B-378
+		Out += TEXT(" ") + Condition.CurseId.ToString();
 	}
-	if (Condition.Subject == EWoRConditionSubject::WornItemState) // B-381
+	if (Condition.Subject == EWoRConditionSubject::WornItemState)
 	{
 		Out += FString::Printf(TEXT(" socket %s, stone %s, tier >= %s, level %s %d"), *ConditionEnumName(Condition.SocketElement),
 							   *ConditionEnumName(Condition.StoneType), *ConditionEnumName(Condition.MinTier),
@@ -515,7 +501,7 @@ FString WoRConditions::GetConditionString(const FWoRCondition &Condition)
 	}
 	if (!Condition.CounterId.IsNone())
 	{
-		Out += FString::Printf(TEXT(" %s %s %d"), *Condition.CounterId.ToString(), *ConditionEnumName(Condition.Operator), Condition.Value); // B-379
+		Out += FString::Printf(TEXT(" %s %s %d"), *Condition.CounterId.ToString(), *ConditionEnumName(Condition.Operator), Condition.Value);
 	}
 	if (IsFighterSubject(Condition.Subject))
 	{
