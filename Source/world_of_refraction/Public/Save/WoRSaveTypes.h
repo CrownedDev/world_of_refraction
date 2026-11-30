@@ -16,9 +16,9 @@
 #include "Equipment/FEquipmentStatBonus.h"
 #include "Equipment/FResistanceBonus.h"
 #include "Equipment/Apparel/ApparelBonusLine.h"
-#include "Combat/Actions/ActionStatModifiers.h" // ESubStat::None (B-353)
+#include "Combat/Actions/ActionStatModifiers.h"
 #include "Equipment/FRuntimeAttachedItem.h"
-#include "Infusion/InfusionLook.h" // EInfusionLookKind (B-638)
+#include "Infusion/InfusionLook.h"
 #include "WoRSaveTypes.generated.h"
 
 /** A data asset by id and path. Resolve loads it (synchronously) or returns null. */
@@ -89,7 +89,6 @@ struct WORLD_OF_REFRACTION_API FSavedCarriedGear
 	FSavedAssetRef PrimaryEvolutionItem;
 
 	static FSavedCarriedGear Make(const FCarriedGearState &Carried);
-	/** The state back; an attachment whose holder can't be found is dropped (logged). */
 	FCarriedGearState Restore() const;
 };
 
@@ -141,8 +140,7 @@ struct WORLD_OF_REFRACTION_API FSavedPartyMember
 	UPROPERTY()
 	bool bHasKeptLevels = false;
 
-	/** B-348c (save v21, shared with B-348b: both landed in dev together, before any v21 save existed): the member is in Broken Darkness (persistent until reverted, Q-348b), and the
-	 *  run's strain (written only with a saved run, like the carried vitals). */
+	/** The member is in Broken Darkness (persistent until reverted, Q-348b), and the run's strain (written only with a saved run, like the carried vitals). */
 	UPROPERTY()
 	bool bBrokenDarkness = false;
 
@@ -191,8 +189,7 @@ struct WORLD_OF_REFRACTION_API FSavedPartyMember
 	UPROPERTY()
 	EPlayerBaseForm SpiritBody = EPlayerBaseForm::Manny;
 
-	// D-221 (B-507, save v40): the field skill, the field attack pick and the weapon in hand moved to the member's
-	// worn-gear record (FSavedPool::WornGear).
+	// D-221
 
 	UPROPERTY()
 	int32 CurrentHP = PartyConstants::NO_CARRIED_VITALS;
@@ -475,8 +472,7 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	UPROPERTY()
 	TArray<FSavedRunMark> RunMarks;
 
-	/** B-439b (no version bump: a save without it keeps what the resumed run holds as its start): the items held when
-	 *  the run began (UPoolSubsystem::GetRunStartItems), so a resumed run that is quit still loses its finds. */
+	/** The items held when the run began (UPoolSubsystem::GetRunStartItems), so a resumed run that is quit still loses its finds. */
 	UPROPERTY()
 	bool bHasRunStartItems = false;
 
@@ -1067,9 +1063,7 @@ struct WORLD_OF_REFRACTION_API FSavedJournal
 	TArray<FName> NewEntries;
 };
 
-/** B-398: the player's own settings (the settings save, D-024's screen later). They stay this player's on a host
- *  hand-over (USaveSubsystem::AdoptCheckpoint). Enums are kept as their byte; readers fall back to the default on an
- *  unknown value. */
+/** The player's own settings (the settings save, D-024's screen later). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedSettings
 {
@@ -1079,9 +1073,7 @@ struct WORLD_OF_REFRACTION_API FSavedSettings
 	UPROPERTY()
 	uint8 TurnViewStyle = 1;
 
-	/** B-600g: the player picked TurnViewStyle since B-600g. An older save has no such field and reads false, so a stored
-	 *  0 (the old default) gives way to the new one until the player picks again; any other stored style is kept. No
-	 *  save version bump. */
+	/** The player picked TurnViewStyle since B-600g. */
 	UPROPERTY()
 	bool bTurnViewStylePicked = false;
 
@@ -1090,9 +1082,7 @@ struct WORLD_OF_REFRACTION_API FSavedSettings
 	UPROPERTY()
 	bool bHideEndTurnButton = false;
 
-	/** B-474 (D-207): "Switch to the weapon of the skill you use": the battle menu offers the other weapon's skills too,
-	 *  and using one makes that weapon active. On by default; an older save has no such field and keeps the default
-	 *  (no save version bump). */
+	/** "Switch to the weapon of the skill you use": the battle menu offers the other weapon's skills too, and using one makes that weapon active. (D-207) */
 	UPROPERTY()
 	bool bSwitchToSkillWeapon = true;
 	/** B-453a (D-190): EScreenShakeLevel; 0 = Full, the default. An older save has no such field and reads 0, the
@@ -1100,8 +1090,7 @@ struct WORLD_OF_REFRACTION_API FSavedSettings
 	UPROPERTY()
 	uint8 ScreenShake = 0;
 
-	/** B-453b (D-190, D-078): camera movement in fights off (the motion-sickness switch: one still view, no cinematics
-	 *  when they follow the movement); false = moving, the default. An older save reads false: no bump. */
+	/** Camera movement in fights off (the motion-sickness switch: one still view, no cinematics when they follow the movement); false = moving, the default. (D-190, D-078) */
 	UPROPERTY()
 	bool bFightCameraStill = false;
 
