@@ -23,6 +23,7 @@ struct FMerchantStockEntry;
 class UTrialData;
 class UPrimaryDataAsset;
 class UClassDefaultLoadoutData;
+class UAreaWeatherData;
 struct FClassDefaultLoadout;
 class UWorld;
 struct FActorsInitializedParams;
@@ -415,6 +416,10 @@ private:
     /** The map ExitTrial returns to — authored in DefaultGame.ini. */
     UPROPERTY(Config)
     TSoftObjectPtr<UWorld> HubLevel;
+
+    /** The hub's own weather, applied when HubLevel loads; authored in DefaultGame.ini. (Q-S3) */
+    UPROPERTY(Config)
+    TSoftObjectPtr<UAreaWeatherData> HubWeather;
 
     /** The class default kits, authored in DefaultGame.ini. (D-221) */
     UPROPERTY(Config)
