@@ -983,13 +983,19 @@ bool ACombatOrchestrator::TryMoveToRow(AActor *Actor, ECombatRow Row, FText &Out
 	}
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] %s moved to the %s row"), *Actor->GetName(),
 		   *CombatRowHelpers::GetRowName(Row));
-	if (!CanContinueTurn(Actor))
+	// B-645: only the bank or the limits end the turn after a move; a stunned or Void-broken mover keeps its one action.
+	const auto MoveLeftNothing = [](const AActor *Mover)
+	{
+		const UCharacterDataComponent *Data = Mover ? Mover->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		return Data && (Data->CurrentActions <= 0 || !ActionPipsRules::CanActMore(Data->CurrentActions, Data->GetTurnActionUse()));
+	};
+	if (MoveLeftNothing(Actor))
 	{
 		// B-645: the move spent the last action (or the last category), so the turn ends as after any action. Next tick, as
 		// the idle clock's end (B-453e), so the caller's menu redraw runs first.
-		GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, Mover = TWeakObjectPtr<AActor>(Actor)]()
+		GetWorld()->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, MoveLeftNothing, Mover = TWeakObjectPtr<AActor>(Actor)]()
 		{
-			if (Mover.IsValid() && CurrentActor == Mover.Get() && !bWaitingForAsyncAction && !CanContinueTurn(Mover.Get()))
+			if (Mover.IsValid() && CurrentActor == Mover.Get() && !bWaitingForAsyncAction && MoveLeftNothing(Mover.Get()))
 			{
 				EndTurnByChoice();
 			}

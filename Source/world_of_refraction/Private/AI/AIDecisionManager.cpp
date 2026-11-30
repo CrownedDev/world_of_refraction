@@ -1917,7 +1917,7 @@ FAISpendOrBankDecision UAIDecisionManager::DecideSpendOrBank(AActor *Actor, cons
     In.PickActionCost = Pick.GetActionCost();
     In.PickScore = PickNotes.Score;
     In.bPickIsScored = PickNotes.bScored;
-    In.bPickEndsTurn = Pick.ActionType == EActionType::Defend;
+    // OBSOLETE (B-645, D-282): Defend no longer ends the turn, so bPickEndsTurn stays false; Defend spends as a pick by need.
     In.HeldActionCost = PickNotes.HeldActionCost;
     In.HeldScore = PickNotes.HeldScore;
     In.bEasy = GetDifficultyFor(Actor) == EAIDifficulty::Easy;
