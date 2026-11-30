@@ -109,7 +109,11 @@ enum class ELoadoutV2ListRowKind : uint8
 	AddApparel,
 	ItemsHeader,
 	/** Page.Items[Index]. */
-	Item
+	Item,
+	/** B-652 (Crown): the Cosmetics page's places as sections: a place's header (Index: of WoRLoadoutCosmetics::GetPlaces()),
+	 *  then its element rows (Index: of the screen's Cosmetics rows). */
+	CosmeticHeader,
+	Cosmetic
 };
 
 struct FLoadoutV2ListRow
@@ -120,7 +124,8 @@ struct FLoadoutV2ListRow
 
 inline bool IsLoadoutV2SectionHeader(ELoadoutV2ListRowKind Kind)
 {
-	return Kind == ELoadoutV2ListRowKind::GearHeader || Kind == ELoadoutV2ListRowKind::ApparelHeader || Kind == ELoadoutV2ListRowKind::ItemsHeader;
+	return Kind == ELoadoutV2ListRowKind::GearHeader || Kind == ELoadoutV2ListRowKind::ApparelHeader || Kind == ELoadoutV2ListRowKind::ItemsHeader ||
+		   Kind == ELoadoutV2ListRowKind::CosmeticHeader;
 }
 
 /** B-641: a fight item the character brings (a pouch pick, D-250), for the Items section. */
