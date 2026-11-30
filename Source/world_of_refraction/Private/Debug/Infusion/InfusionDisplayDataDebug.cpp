@@ -1,5 +1,3 @@
-// InfusionDisplayDataDebug.cpp
-// Debug utilities implementation
 
 #include "Debug/Infusion/InfusionDisplayDataDebug.h"
 #include "Infusion/InfusionDisplayData.h"
@@ -34,7 +32,6 @@ FString UInfusionDisplayDataDebug::GetInfusionDisplayStatsString(UInfusionDispla
         Output += FString::Printf(TEXT("Description: %s\n"), *InfusionDisplay->Description);
     }
 
-    // Display location
     Output += FString::Printf(TEXT("Location: %s\n"),
                               *UEnum::GetValueAsString(InfusionDisplay->DisplayLocation));
 
