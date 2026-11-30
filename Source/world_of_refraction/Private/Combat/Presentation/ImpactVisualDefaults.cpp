@@ -1,4 +1,3 @@
-// ImpactVisualDefaults.cpp
 
 #include "Combat/Presentation/ImpactVisualDefaults.h"
 #include "Infusion/InfusionLookData.h"
@@ -8,9 +7,6 @@
 
 const UImpactVisualDefaults *UImpactVisualDefaults::Get()
 {
-	// Review: kept alive once loaded (rooted: a soft load alone could be collected and reloaded mid-fight), and a missing
-	// asset is looked up only once, not on every impact (an asset authored later needs an editor restart).
-	// Desktop review: a weak pointer here, not a static TStrongObjectPtr, whose destructor would run after UObject shutdown.
 	static TWeakObjectPtr<UImpactVisualDefaults> Cached;
 	static bool bLookedUp = false;
 	if (!bLookedUp)
@@ -53,12 +49,10 @@ FString UImpactVisualDefaults::GetDefaultsString() const
 						   PhysicalInfusionGlowVFX.IsNull() ? TEXT("(none)") : *PhysicalInfusionGlowVFX.GetAssetName(),
 						   RawInfusionGlowVFX.IsNull() ? TEXT("(none)") : *RawInfusionGlowVFX.GetAssetName(),
 						   IceInfusionGlowVFX.IsNull() ? TEXT("(none)") : *IceInfusionGlowVFX.GetAssetName());
-	// B-626: the looks by source.
 	Out += FString::Printf(TEXT("\n  Ring flames: %d element(s), default %s; body auras: %d element(s), default %s; fingers: %s"),
 						   RingFlameLooks.ElementVFX.Num(), RingFlameLooks.DefaultVFX.IsNull() ? TEXT("(none)") : *RingFlameLooks.DefaultVFX.GetAssetName(),
 						   BodyAuraLooks.ElementVFX.Num(), BodyAuraLooks.DefaultVFX.IsNull() ? TEXT("(none)") : *BodyAuraLooks.DefaultVFX.GetAssetName(),
 						   *FString::JoinBy(RingFingerSockets, TEXT(", "), [](const FName &Socket) { return Socket.ToString(); }));
-	// B-626c: the default looks.
 	Out += FString::Printf(TEXT("\n  Default looks (%d element(s), hand on %s):"), DefaultInfusionLooks.Num(), *InfusionHandSocket.ToString());
 	for (const TPair<ESpellElement, TSoftObjectPtr<UInfusionLookData>> &Row : DefaultInfusionLooks)
 	{
@@ -74,7 +68,7 @@ FString UImpactVisualDefaults::GetDefaultsString() const
 
 UImpactVisualDefaults::UImpactVisualDefaults()
 {
-	// TODO: tune. Level 1 keeps the old 1.25x size at plain brightness; level 2 the old 1.5x, brighter.
+	// TODO: tune.
 	constexpr float LEVEL_ONE_INTENSITY = 1.0f;
 	constexpr float LEVEL_ONE_SIZE = 1.25f;
 	constexpr float LEVEL_TWO_INTENSITY = 1.5f;
@@ -107,7 +101,7 @@ TSoftObjectPtr<UNiagaraSystem> UImpactVisualDefaults::GetInfusionLookVFX(EInfusi
 	{
 		return Kind == EInfusionLookKind::Weapon ? GetInfusionGlowVFX(Element, bRaw, bIce) : TSoftObjectPtr<UNiagaraSystem>();
 	}
-	return bRaw ? Set->DefaultVFX : Set->GetVFX(Element); // Ice is Water's damage type: Water's row, tinted Ice
+	return bRaw ? Set->DefaultVFX : Set->GetVFX(Element);
 }
 
 TSoftObjectPtr<UNiagaraSystem> UImpactVisualDefaults::GetInfusionGlowVFX(ESpellElement Element, bool bRaw, bool bIce) const
