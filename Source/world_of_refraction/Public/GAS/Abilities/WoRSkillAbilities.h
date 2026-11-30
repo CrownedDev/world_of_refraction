@@ -40,89 +40,53 @@ struct FGameplayAbilitySpec;
 
 namespace WoRSkillAbilities
 {
-	/** The value of `wor.Abilities.UseGAS`; tests flip it with SetUsesAbilities. */
 	WORLD_OF_REFRACTION_API bool UsesAbilities();
 	WORLD_OF_REFRACTION_API void SetUsesAbilities(bool bEnabled);
 
-	/** Ability.Shape.<execution type>, plus Ability.Shape.<delivery> for each cast entry's delivery (a spell
-	 *  with no cast entries: its DeliveryType, as the orchestrator's async check reads it). */
 	WORLD_OF_REFRACTION_API FGameplayTagContainer GetShapeTags(const USkillDataBase &Skill);
 
-	/** The skill an action runs: the spell for a Spell action, the skill for an Ability action, else null. */
 	WORLD_OF_REFRACTION_API USkillDataBase *GetActionSkill(const FAction &Action);
 
-	/** The skill's plain cast (no infusion, innate source): what CheckCost and the debug print price
-	 *  a spec at when no action is being activated. */
 	WORLD_OF_REFRACTION_API FAction MakePlainAction(USkillDataBase *Skill);
 
-	/** The ASC skills are granted on: Actor's, authority only. Null otherwise. */
 	WORLD_OF_REFRACTION_API UAbilitySystemComponent *GetGrantingASC(AActor *Actor);
 
-	/** Actor's spec for Skill (a UWoRGameplayAbility spec whose source object is Skill), or null. */
 	WORLD_OF_REFRACTION_API FGameplayAbilitySpec *FindSkillSpec(AActor *Actor, const USkillDataBase *Skill);
 
-	/** Grants Skill unless Actor already has its spec; returns the spec's handle (invalid without an ASC). */
 	WORLD_OF_REFRACTION_API FGameplayAbilitySpecHandle GrantSkill(AActor *Actor, USkillDataBase *Skill);
 
-	/** Grants each skill (nulls and repeats skipped); returns how many new specs were given. */
 	WORLD_OF_REFRACTION_API int32 GrantSkills(AActor *Actor, const TArray<USkillDataBase *> &Skills);
 
-	/** The skills Actor's loadout can use now: weapon attacks, abilities, spells (ULoadoutComponent). */
 	WORLD_OF_REFRACTION_API TArray<USkillDataBase *> GetLoadoutSkills(const AActor *Actor);
 
-	/** GrantSkills(Actor, GetLoadoutSkills(Actor)). */
 	WORLD_OF_REFRACTION_API int32 GrantLoadoutSkills(AActor *Actor);
 
-	/** Cancels and removes every skill spec on Actor; returns how many were removed. */
 	WORLD_OF_REFRACTION_API int32 ClearSkills(AActor *Actor);
 
-	/** Every skill spec on Actor (copies, for inspection). */
 	WORLD_OF_REFRACTION_API TArray<FGameplayAbilitySpec> GetSkillSpecs(AActor *Actor);
 
-	/** With `wor.Abilities.UseGAS` 1: starts Action through its skill's ability (granted now if missing) and
-	 *  returns true; OnComplete runs when the action completes, after the ability has ended. False, with
-	 *  nothing started, when the caller must run UActionExecutor::ExecuteActionAsync itself. */
 	WORLD_OF_REFRACTION_API bool TryExecuteThroughAbility(AActor *Actor, const FAction &Action, const FOnActionComplete &OnComplete);
 
-	/** B-043c: Actor's skill ability that is running an action and waiting for its impacts, or null. */
 	WORLD_OF_REFRACTION_API UWoRGameplayAbility *FindImpactListener(AActor *Actor);
 
-	/** B-043c: with an impact listener on Actor, sends Event.Combat.Impact (EventMagnitude = Index) to Actor and
-	 *  returns true once the listener has resolved it. False, with nothing resolved, when the caller must resolve
-	 *  the impact itself (no listener, or the event did not reach it). */
 	WORLD_OF_REFRACTION_API bool SendImpactEvent(AActor *Actor, int32 Index);
 
-	/** B-043d: Actor's skill ability that is running an action and waiting for its projectiles, or null. */
 	WORLD_OF_REFRACTION_API UWoRGameplayAbility *FindProjectileListener(AActor *Actor);
 
-	/** B-043d: with a projectile listener on Actor (the caster), sends Event (Event.Combat.Projectile.Arrived or
-	 *  .Dodged; Target = Target, EventMagnitude = CastEntryIndex) and returns true once the listener has resolved it.
-	 *  False, with nothing resolved, when the caller must resolve the arrival itself. */
 	WORLD_OF_REFRACTION_API bool SendProjectileEvent(AActor *Actor, const FGameplayTag &Event, AActor *Target, int32 CastEntryIndex);
 
-	/** B-043d: hands a burst's stagger (one spawn per Interval) to Actor's projectile listener. False when there
-	 *  is none: the caller runs its own timer. */
 	WORLD_OF_REFRACTION_API bool StartBurstThroughAbility(AActor *Actor, float Interval);
 
-	/** B-043e: Event.Combat.SpellResolve.AOE / .Instant / .Support for Kind. */
 	WORLD_OF_REFRACTION_API FGameplayTag GetSpellResolveEventTag(EWoRSpellResolveKind Kind);
 
-	/** B-043e: the kind an Event.Combat.SpellResolve.* tag names; false for any other tag. */
 	WORLD_OF_REFRACTION_API bool GetSpellResolveKind(const FGameplayTag &EventTag, EWoRSpellResolveKind &OutKind);
 
-	/** B-043e: Actor's skill ability that is running an action and waiting for its spell resolutions, or null. */
 	WORLD_OF_REFRACTION_API UWoRGameplayAbility *FindSpellResolveListener(AActor *Actor);
 
-	/** B-043e: with a spell-resolve listener on Actor, sends Resolve's event to Actor (Target = the defender, or a
-	 *  support cast's first target; EventMagnitude = the cast entry index) and returns true once the listener has
-	 *  taken and resolved it. False when the caller must resolve it itself (no listener, or the event did not
-	 *  reach it). */
 	WORLD_OF_REFRACTION_API bool SendSpellResolveEvent(AActor *Actor, const FWoRSpellResolve &Resolve);
 
-	/** B-043f: Actor's skill ability that is running Action (the same skill), or null. */
 	WORLD_OF_REFRACTION_API UWoRGameplayAbility *FindActionRunner(AActor *Actor, const FAction &Action);
 
-	/** B-043f (Q-043f): has the ability running Action on Actor commit and pay Cost EP. True once paid; false,
-	 *  with nothing paid, when the caller must pay it itself (no such ability, or its commit failed). */
+	// Q-043f
 	WORLD_OF_REFRACTION_API bool CommitCostThroughAbility(AActor *Actor, const FAction &Action, int32 Cost);
 }

@@ -39,9 +39,7 @@ class UAbilityTask_WaitDelay;
 class UAbilityTask_WaitGameplayEvent;
 class USkillDataBase;
 
-/** While alive, an activation of Handle runs Action and reports to OnComplete. Lives on the caller's stack
- *  around one TryActivateAbility (WoRSkillAbilities::TryExecuteThroughAbility): TryActivateAbility carries
- *  no payload, and CheckCost (inside CanActivateAbility) never sees gameplay-event data (Q-043b). */
+// Q-043b
 struct WORLD_OF_REFRACTION_API FWoRSkillActivationScope
 {
 	FWoRSkillActivationScope(FGameplayAbilitySpecHandle InHandle, const FAction &InAction, FOnActionComplete InOnComplete);
@@ -50,13 +48,11 @@ struct WORLD_OF_REFRACTION_API FWoRSkillActivationScope
 	FWoRSkillActivationScope(const FWoRSkillActivationScope &) = delete;
 	FWoRSkillActivationScope &operator=(const FWoRSkillActivationScope &) = delete;
 
-	/** The innermost scope for Handle, or null. */
 	static FWoRSkillActivationScope *Find(FGameplayAbilitySpecHandle Handle);
 
 	FGameplayAbilitySpecHandle Handle;
 	const FAction &Action;
 	FOnActionComplete OnComplete;
-	/** Set by the ability once it took the action: the caller must not run it again. */
 	bool bConsumed = false;
 
 private:
@@ -72,68 +68,42 @@ class WORLD_OF_REFRACTION_API UWoRGameplayAbility : public UGameplayAbility
 public:
 	UWoRGameplayAbility();
 
-	/** The skill this spec was granted for (its source object), or null. */
 	USkillDataBase *GetSkill(FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *ActorInfo) const;
 
-	/** The action this instance is running, or null when idle. */
 	const FAction *GetRunningAction() const { return bActionRunning ? &RunningAction : nullptr; }
 
-	/** B-043c: true while this instance runs an action and its WaitGameplayEvent(Event.Combat.Impact) task waits. */
 	bool IsListeningForImpacts() const;
 
-	/** B-043c: impacts this instance took as Event.Combat.Impact and resolved, over its life (debug, spec). */
 	int32 GetImpactEventsResolved() const { return ImpactEventsResolved; }
 
-	/** B-043c: whether Action's impacts route through its ability: a non-spell action whose skill lands impacts. */
 	static bool ShouldListenForImpacts(const FAction &Action);
 
-	/** B-043d: whether Action's projectile arrivals route through its ability: its skill strikes an enemy and has
-	 *  a Projectile delivery (Ability.Shape.Projectile). */
 	static bool ShouldListenForProjectiles(const FAction &Action);
 
-	/** B-043d: true while this instance runs an action and its projectile tasks wait. */
 	bool IsListeningForProjectiles() const;
 
-	/** B-043d: projectile arrivals and dodges this instance took as events and resolved, over its life. */
 	int32 GetProjectileEventsResolved() const { return ProjectileEventsResolved; }
 
-	/** B-043d: burst projectiles this instance's WaitDelay chain spawned, over its life. */
 	int32 GetBurstSpawnsDriven() const { return BurstSpawnsDriven; }
 
-	/** B-043d: while listening for projectiles, runs the executor's burst stagger as a WaitDelay chain (one
-	 *  SpawnNextBurstProjectile per Interval while the executor's queue holds any). False when not listening:
-	 *  the executor runs its own timer. */
 	bool StartBurstChain(float Interval);
 
-	/** B-043e: true while this instance runs an action and its WaitGameplayEvent(Event.Combat.SpellResolve) task waits. */
 	bool IsListeningForSpellResolves() const;
 
-	/** B-043e: AOE / Instant / Support resolutions this instance took and resolved, over its life (debug, spec). */
 	int32 GetSpellResolvesResolved() const { return AOEResolves + InstantResolves + SupportResolves; }
 	int32 GetAOEResolves() const { return AOEResolves; }
 	int32 GetInstantResolves() const { return InstantResolves; }
 	int32 GetSupportResolves() const { return SupportResolves; }
 
-	/** B-043e: whether Action's flightless resolutions route through its ability: its skill (spell or not) has cast
-	 *  entries and is a support skill (not enemy-targeted) or has an AOE / Instant entry; or it is a spell with no
-	 *  cast entries that is a support spell or whose loose delivery is AOE / Instant. */
 	static bool ShouldListenForSpellResolves(const FAction &Action);
 
-	/** B-043f (Q-043f): commits the running action's cost from the executor's pay point (after its gates, as Lyra's
-	 *  ranged weapon commits once its target data is in): CommitAbility re-checks CheckCost, then ApplyCost pays
-	 *  Cost. True once paid; false with nothing paid (not running an action, ended, or it can't afford it). */
+	// Q-043f
 	bool CommitActionCost(int32 Cost);
 
-	/** B-043f: action costs this instance committed and paid, over its life (debug, spec). */
 	int32 GetCostsCommitted() const { return CostsCommitted; }
 
-	/** B-043g: ritual fires (deferred fires, paid at their arm) this instance ran, over its life (debug, spec). */
 	int32 GetRitualFiresRun() const { return RitualFiresRun; }
 
-	/** EP check only: the executor's spendable EP against the action's cost (the action being activated, else
-	 *  the skill's plain cast, WoRSkillAbilities::MakePlainAction). */
-	/** Refused while an earlier action still runs (the ability was cancelled before it finished): that action
-	 *  keeps its own caller, and the new one runs the old call. */
 	virtual bool CanActivateAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *ActorInfo,
 									const FGameplayTagContainer *SourceTags = nullptr,
 									const FGameplayTagContainer *TargetTags = nullptr,
@@ -142,8 +112,6 @@ public:
 	virtual bool CheckCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *ActorInfo,
 						   FGameplayTagContainer *OptionalRelevantTags = nullptr) const override;
 
-	/** B-043f: pays the EP CommitActionCost hands it (through UActionExecutor::SpendEnergy: B-043a's cost GE when
-	 *  wor.Costs.UseGAS is on); any other commit pays nothing. */
 	virtual void ApplyCost(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *ActorInfo,
 						   const FGameplayAbilityActivationInfo ActivationInfo) const override;
 
@@ -151,20 +119,15 @@ public:
 								 const FGameplayAbilityActivationInfo ActivationInfo,
 								 const FGameplayEventData *TriggerEventData) override;
 
-	/** B-043d: ended while its action still runs (cancelled) mid-burst: the executor's timer takes the burst back,
-	 *  so the rest still spawns and the action's windows can close. */
 	virtual void EndAbility(const FGameplayAbilitySpecHandle Handle, const FGameplayAbilityActorInfo *ActorInfo,
 							const FGameplayAbilityActivationInfo ActivationInfo, bool bReplicateEndAbility,
 							bool bWasCancelled) override;
 
 private:
-	/** The executor's completion: ends this ability, then hands the result on to whoever started the action. */
 	void HandleActionComplete(const FActionResult &Result);
 
-	/** Ends the ability with a failed result handed on (no executor, no action, the commit failed). */
 	void FailActivation(const FString &Reason);
 
-	/** B-043c: starts the WaitGameplayEvent(Event.Combat.Impact) task for the running action. */
 	void StartImpactListener();
 
 	/** B-043c: one impact (index in EventMagnitude), resolved by the executor as the Impact notify would. */
@@ -178,8 +141,6 @@ private:
 	FOnActionComplete ForwardOnComplete;
 	bool bActionRunning = false;
 
-	/** B-043f: the EP CommitActionCost is paying (INDEX_NONE outside it) and whether ApplyCost paid it. ApplyCost is
-	 *  const in UGameplayAbility. */
 	mutable int32 PendingCommitCost = INDEX_NONE;
 	mutable bool bCommitCostPaid = false;
 	int32 CostsCommitted = 0;
@@ -191,7 +152,6 @@ private:
 
 	int32 ImpactEventsResolved = 0;
 
-	/** B-043d: starts the Projectile.Arrived / Projectile.Dodged tasks for the running action. */
 	void StartProjectileListeners();
 
 	/** B-043d: one arrival (Target, cast entry index in EventMagnitude), resolved as the projectile's own
@@ -203,17 +163,14 @@ private:
 	UFUNCTION()
 	void HandleProjectileDodgedEvent(FGameplayEventData Payload);
 
-	/** B-043d: true when this instance should resolve Payload (the chosen listener, its own action running). */
 	bool AcceptsProjectileEvent(const FGameplayEventData &Payload) const;
 
-	/** B-043d: arms the next burst delay. */
 	void ArmBurstDelay();
 
 	/** B-043d: one burst spawn, then the next delay while the executor's queue holds any. */
 	UFUNCTION()
 	void HandleBurstDelayFinished();
 
-	/** Ends the running action's tasks (impact, projectile, burst). */
 	void EndActionTasks();
 
 	UPROPERTY(Transient)
@@ -229,7 +186,6 @@ private:
 	int32 ProjectileEventsResolved = 0;
 	int32 BurstSpawnsDriven = 0;
 
-	/** B-043e: starts the WaitGameplayEvent(Event.Combat.SpellResolve) task for the running action. */
 	void StartSpellResolveListener();
 
 	/** B-043e: one AOE / Instant / Support resolution (kind from the tag, Target = the event target), taken from the

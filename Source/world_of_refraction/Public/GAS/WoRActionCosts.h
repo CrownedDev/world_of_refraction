@@ -17,24 +17,16 @@ class UAbilitySystemComponent;
 
 namespace WoRCosts
 {
-	/** The value of `wor.Costs.UseGAS`; tests flip it with SetPaysThroughGAS. */
 	WORLD_OF_REFRACTION_API bool PaysThroughGASEnabled();
 	WORLD_OF_REFRACTION_API void SetPaysThroughGAS(bool bEnabled);
 
-	/** True when Payer's costs go through the GEs: both switches on, authority, an ASC owned by Payer
-	 *  with the Vitals set, and character data (what the Vitals set's hand-off needs). */
 	WORLD_OF_REFRACTION_API bool PaysThroughGAS(const AActor *Payer);
 
-	/** The EP cost spec, SetByCaller.Cost.Energy = -Amount. Invalid without an ASC. */
 	WORLD_OF_REFRACTION_API FGameplayEffectSpecHandle MakeEnergyCostSpec(UAbilitySystemComponent *ASC, int32 Amount);
 
-	/** The HP backlash spec, SetByCaller.Cost.Health = -Amount. Invalid without an ASC. */
 	WORLD_OF_REFRACTION_API FGameplayEffectSpecHandle MakeBacklashSpec(UAbilitySystemComponent *ASC, int32 Amount);
 
-	/** Pays Amount EP through UWoRGE_EnergyCost. False, with nothing paid, when PaysThroughGAS(Payer)
-	 *  is false: the caller pays the old way. Amount <= 0 pays nothing and returns true. */
 	WORLD_OF_REFRACTION_API bool TryPayEnergy(AActor *Payer, int32 Amount);
 
-	/** Pays Amount HP through UWoRGE_HPBacklash (it can kill); false as TryPayEnergy. */
 	WORLD_OF_REFRACTION_API bool TryPayBacklash(AActor *Payer, int32 Amount);
 }
