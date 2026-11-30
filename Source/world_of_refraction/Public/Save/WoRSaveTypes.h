@@ -650,6 +650,19 @@ struct WORLD_OF_REFRACTION_API FSavedWearer
 	FName Character;
 };
 
+/** B-655 (D-059): a set kept in the inventory (UPoolSubsystem::LinkGearSet): its main hand and off hand. */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FSavedGearSet
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FGuid MainHand;
+
+	UPROPERTY()
+	FGuid OffHand;
+};
+
 /** B-311 (D-111): one custom loadout; each piece by its owned GUID and asset, the rest by asset. An adapter's spells
  *  ride on the adapter itself (FSavedGearDetail). */
 USTRUCT()
@@ -871,6 +884,10 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	/** B-509 (D-221, save v41, no bump: a v41 save without it has none): found gear kept as hub gear. */
 	UPROPERTY()
 	TArray<FGuid> HubGear;
+
+	/** B-655 (no bump: a save without it has no sets): pairs kept as one piece in the inventory. */
+	UPROPERTY()
+	TArray<FSavedGearSet> GearSets;
 
 	/** B-511 (D-221, no bump: a save without it mints the kits again at the next trial start). */
 	UPROPERTY()

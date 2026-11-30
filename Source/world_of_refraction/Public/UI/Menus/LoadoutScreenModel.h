@@ -250,6 +250,19 @@ namespace WoRLoadoutScreen
 	/** Empties Row's Socket on the owned piece. Empty on success; else the reason. */
 	WORLD_OF_REFRACTION_API FText TakeOffSocket(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row, int32 Socket);
 
+	/** B-655 (Q-655): what Strip sockets and Break down ask before they are done (A confirms, B cancels). */
+	WORLD_OF_REFRACTION_API FText GetStripWarning();
+
+	/** B-655 (Q-655), Strip sockets: empties the owned weapon's or adapter's crystal and stone (D-231 path: a gem or stone
+	 *  is destroyed, an evolution goes back with wear). A prebuilt's fixed crystal stays (GearSockets::IsCrystalFixed, B-532):
+	 *  only its stone comes off. Empty on success; else the reason (nothing in its sockets, not owned here).
+	 *  OutNote: what stayed ("Its crystal is fixed: only the stone came off."), else empty. */
+	WORLD_OF_REFRACTION_API FText StripSockets(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote);
+
+	/** B-655 (Q-655), Break down: splits GearID's set (UPoolSubsystem::BreakGearSet) and strips both hands, so the two
+	 *  pieces are back to default. Empty on success; else the reason (not a set). OutNote as StripSockets. */
+	WORLD_OF_REFRACTION_API FText BreakDownSet(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote);
+
 	/** D-231 (B-534): Row's Socket lists a Restore line: a gem below full, or a locked prebuilt's gem at 0 (an unlocked
 	 *  one at 0 is destroyed at fight end). */
 	WORLD_OF_REFRACTION_API bool IsRestoreOffered(const FLoadoutScreenRow &Row, int32 Socket);

@@ -574,6 +574,225 @@ void FInventoryScreenSpec::Define()
 		TestEqual(TEXT("the Sapphire left the pouch"), Pouch->GetCount(Spare), 0);
 	});
 
+	Describe("B-655 (Q-655): a set kept in the inventory, and Y Options on a grid tile", [this]()
+	{
+		const auto MakeSet = [this](FGuid &OutMain, FGuid &OutOff)
+		{
+			MakeMemberGeneric();
+			Dagger->WeaponType = EWeaponType::Sword;
+			Dagger->Handling = EWeaponHandling::SingleOrDual; // a sword that takes a shield
+			UWeaponData *Shield = NewObject<UWeaponData>(GetTransientPackage());
+			Shield->Name = TEXT("Screen shield");
+			Shield->WeaponType = EWeaponType::Shield;
+			Shield->Handling = EWeaponHandling::DualOnly;
+			OutMain = AddDagger();
+			Inventories[SCREEN_MEMBER]->AddWeapon(Shield);
+			OutOff = IDOf(Shield);
+			Pool->LinkGearSet(OutMain, OutOff);
+		};
+		const auto OpenMainHandGrid = [this]()
+		{
+			ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+			if (!Screen)
+			{
+				return Screen;
+			}
+			Screen->ActivateWidget();
+			Screen->ToggleLoadout();
+			Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected());
+			Screen->PressA(); // + Add equipment: the main hand grid
+			return Screen;
+		};
+		const auto TileOf = [](const ULoadoutV2ScreenWidget *Screen, const FGuid &ID, bool bSet)
+		{
+			return Screen->GetItems().IndexOfByPredicate([&ID, bSet](const FLoadoutV2WindowItem &Item) { return Item.Weapon.PersistentID == ID && Item.IsSet() == bSet; });
+		};
+
+		It("shows the set as one tile; Y opens Swap and Break down, B closes them, and Swap puts both hands in", [this, MakeSet, OpenMainHandGrid, TileOf]()
+		{
+			if (!IsReady()) return;
+			FGuid Main, Off;
+			MakeSet(Main, Off);
+			ULoadoutV2ScreenWidget *Screen = OpenMainHandGrid();
+			if (!TestTrue(TEXT("a new entry's main hand grid"), Screen && Screen->IsGridOpen())) return;
+			const int32 SetTile = TileOf(Screen, Main, true);
+			if (!TestTrue(TEXT("the set is one tile"), SetTile != INDEX_NONE && Screen->GetItems()[SetTile].SetOffHand.PersistentID == Off)) return;
+			TestTrue(TEXT("its pieces have no tile alone"), TileOf(Screen, Main, false) == INDEX_NONE && TileOf(Screen, Off, false) == INDEX_NONE);
+			TestTrue(TEXT("named for both"), Screen->GetItems()[SetTile].Name.ToString().Contains(TEXT("+")));
+
+			Screen->ClickTile(SetTile);
+			Screen->PressConfirm();
+			TestTrue(TEXT("Y opens its options"), Screen->IsPieceOptionsOpen());
+			TestTrue(TEXT("Swap, then Break down"),
+					 Screen->GetPieceOptions() == TArray<ELoadoutV2PieceOption>({ELoadoutV2PieceOption::Swap, ELoadoutV2PieceOption::BreakDown}));
+			Screen->PressBack();
+			TestTrue(TEXT("B closes them; the grid stays"), !Screen->IsPieceOptionsOpen() && Screen->IsGridOpen() && Pool->GetSetPartner(Main) == Off);
+
+			Screen->PressConfirm();
+			Screen->PressA(); // Swap: the same as A
+			TestEqual(FString::Printf(TEXT("the main hand in (%s)"), *Screen->GetMessage().ToString()), Screen->GetDraft().MainHand.PersistentID, Main);
+			TestEqual(TEXT("the off hand with it"), Screen->GetDraft().OffHand.PersistentID, Off);
+		});
+
+		It("Break down asks first, B cancels, A again splits the set and destroys both hands' crystal and stone (D-231)", [this, MakeSet, OpenMainHandGrid, TileOf]()
+		{
+			if (!IsReady()) return;
+			FGuid Main, Off;
+			MakeSet(Main, Off);
+			UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+			const UCrystalInventoryComponent *Pouch = Inventory->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>();
+			const FCrystalId Gem(ECrystalType::Garnet, EItemTier::F_Tier);
+			Inventory->AddCrystal(Gem);
+			if (!TestTrue(TEXT("the Garnet in the main hand"), Pouch && Inventory->AttachCrystalToWeapon(Main, Gem))) return;
+			FRuntimeAttachedItem Stone;
+			Stone.Kind = EAttachedItemKind::AugmentStone;
+			Stone.Crystal = FCrystalAttachment(FCrystalId(ECrystalType::DamageStone, EItemTier::F_Tier), 0);
+			Inventory->FindOwnedWeapon(Off)->StoneSocket = Stone;
+
+			ULoadoutV2ScreenWidget *Screen = OpenMainHandGrid();
+			if (!TestTrue(TEXT("the grid"), Screen && Screen->IsGridOpen())) return;
+			Screen->ClickTile(TileOf(Screen, Main, true));
+			Screen->PressConfirm();
+			Screen->MoveInDirection(1, 0);
+			TestEqual(TEXT("Right lights Break down"), Screen->GetPieceOptionIndex(), 1);
+			Screen->PressA();
+			TestTrue(FString::Printf(TEXT("A asks first (%s)"), *Screen->GetMessage().ToString()), Screen->IsPieceOptionAsked());
+			TestTrue(TEXT("... nothing changed yet"), Pool->GetSetPartner(Main) == Off && !Inventory->FindOwnedWeapon(Main)->AttachedItem.IsEmpty());
+			Screen->PressBack();
+			TestTrue(TEXT("B cancels: still a set, the Garnet in"), !Screen->IsPieceOptionsOpen() && Pool->GetSetPartner(Main) == Off &&
+																	 !Inventory->FindOwnedWeapon(Main)->AttachedItem.IsEmpty());
+
+			Screen->PressConfirm();
+			Screen->MoveInDirection(1, 0);
+			Screen->PressA();
+			Screen->PressA();
+			TestTrue(TEXT("the set is split"), Pool->GetGearSets().IsEmpty());
+			TestTrue(TEXT("the main hand's crystal is gone"), Inventory->FindOwnedWeapon(Main)->AttachedItem.IsEmpty());
+			TestTrue(TEXT("the off hand's stone is gone"), Inventory->FindOwnedWeapon(Off)->StoneSocket.IsEmpty());
+			TestEqual(TEXT("destroyed, not back in the pouch"), Pouch->GetCount(Gem), 0);
+			TestTrue(TEXT("the main hand is a tile alone again"), TileOf(Screen, Main, false) != INDEX_NONE);
+		});
+
+		It("Strip sockets empties one piece; a prebuilt's fixed crystal stays and only its stone comes off (B-532)", [this, OpenMainHandGrid, TileOf]()
+		{
+			if (!IsReady()) return;
+			MakeMemberGeneric();
+			const FGuid DaggerID = AddDagger();
+			UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+			const UCrystalInventoryComponent *Pouch = Inventory->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>();
+			const FCrystalId Gem(ECrystalType::Garnet, EItemTier::F_Tier);
+			Inventory->AddCrystal(Gem);
+			if (!TestTrue(TEXT("the Garnet in the dagger"), Pouch && Inventory->AttachCrystalToWeapon(DaggerID, Gem))) return;
+
+			ULoadoutV2ScreenWidget *Screen = OpenMainHandGrid();
+			if (!TestTrue(TEXT("the grid"), Screen && Screen->IsGridOpen())) return;
+			Screen->ClickTile(TileOf(Screen, DaggerID, false));
+			TestTrue(TEXT("Swap, then Strip sockets"),
+					 Screen->GetPieceOptions() == TArray<ELoadoutV2PieceOption>({ELoadoutV2PieceOption::Swap, ELoadoutV2PieceOption::StripSockets}));
+			Screen->PressConfirm();
+			Screen->MoveInDirection(1, 0);
+			Screen->PressA();
+			TestTrue(TEXT("A asks first"), Screen->IsPieceOptionAsked() && !Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.IsEmpty());
+			Screen->PressA();
+			TestTrue(TEXT("A again empties it"), Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.IsEmpty());
+			TestEqual(TEXT("the Garnet is destroyed"), Pouch->GetCount(Gem), 0);
+			Screen->ClickTile(TileOf(Screen, DaggerID, false));
+			TestTrue(TEXT("empty: no Strip sockets"), Screen->GetPieceOptions() == TArray<ELoadoutV2PieceOption>({ELoadoutV2PieceOption::Swap}));
+
+			// A prebuilt with a fixed crystal and a stone: the stone comes off, the crystal stays.
+			Inventory->AddCrystal(Gem);
+			if (!TestTrue(TEXT("the Garnet back in"), Inventory->AttachCrystalToWeapon(DaggerID, Gem))) return;
+			FWeaponInventoryEntry *Prebuilt = Inventory->FindOwnedWeapon(DaggerID);
+			Prebuilt->bPrebuilt = true;
+			Prebuilt->bCrystalRemovable = false;
+			Prebuilt->StoneSocket.Kind = EAttachedItemKind::AugmentStone;
+			Prebuilt->StoneSocket.Crystal = FCrystalAttachment(FCrystalId(ECrystalType::DamageStone, EItemTier::F_Tier), 0);
+			FLoadoutScreenMember Member;
+			Member.Key = KeyOf(SCREEN_MEMBER);
+			FText Note;
+			TestTrue(TEXT("stripped"), WoRLoadoutScreen::StripSockets(World(), Member, DaggerID, Note).IsEmpty());
+			TestTrue(TEXT("the stone came off"), Inventory->FindOwnedWeapon(DaggerID)->StoneSocket.IsEmpty());
+			TestTrue(TEXT("the fixed crystal stays"), Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.Crystal.Id == Gem);
+			TestFalse(TEXT("the note says why"), Note.IsEmpty());
+			TestFalse(TEXT("a worn piece is refused"), WoRLoadoutScreen::StripSockets(World(), Member, IDOf(Sword), Note).IsEmpty());
+		});
+
+		It("on the Inventory page: the set is one tile; Break down beside Sell asks, B cancels, again splits it; Strip sockets on a socketed piece", [this, MakeSet]()
+		{
+			if (!IsReady()) return;
+			FGuid Main, Off;
+			MakeSet(Main, Off);
+			UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+			UWeaponData *Spare = NewObject<UWeaponData>(GetTransientPackage());
+			Spare->Name = TEXT("Screen spare");
+			Inventory->AddWeapon(Spare);
+			const FGuid SpareID = IDOf(Spare);
+			const FCrystalId Gem(ECrystalType::Garnet, EItemTier::F_Tier);
+			Inventory->AddCrystal(Gem);
+			if (!TestTrue(TEXT("the Garnet in the spare"), Inventory->AttachCrystalToWeapon(SpareID, Gem))) return;
+
+			const FInventoryScreenPage Gear = PageOf(EInventoryScreenTab::Gear);
+			const int32 SetTile = FindGear(Gear, Main);
+			if (!TestTrue(TEXT("the set is one tile"), SetTile != INDEX_NONE && Gear.Tiles[SetTile].SetOffHandID == Off)) return;
+			TestEqual(TEXT("its off hand has no tile alone"), FindGear(Gear, Off), INDEX_NONE);
+
+			ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+			if (!TestNotNull(TEXT("screen"), Screen)) return;
+			Screen->ActivateWidget();
+			const auto LightTile = [Screen](const FGuid &ID)
+			{
+				const int32 Tile = FindGear(Screen->GetInventorySide(), ID);
+				while (Tile != INDEX_NONE && Screen->GetInventoryTile() < Tile) Screen->MoveInventoryTile(1, 0);
+				while (Tile != INDEX_NONE && Screen->GetInventoryTile() > Tile) Screen->MoveInventoryTile(-1, 0);
+				return Tile != INDEX_NONE;
+			};
+			const auto PieceButton = [Screen]()
+			{
+				const TArray<ULoadoutV2ScreenWidget::FInventoryAction> &Actions = Screen->GetInventoryActions();
+				return Actions.IsValidIndex(ULoadoutV2ScreenWidget::ACTION_PIECE) ? Actions[ULoadoutV2ScreenWidget::ACTION_PIECE].Label.ToString() : FString();
+			};
+			if (!TestTrue(TEXT("the set lit"), LightTile(Main))) return;
+			TestEqual(TEXT("Break down beside Sell"), PieceButton(), FString(TEXT("Break down")));
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestTrue(FString::Printf(TEXT("it asks first (%s)"), *Screen->GetMessage().ToString()),
+					 Screen->IsInventoryPieceAsked() && Screen->GetMessage().ToString().Contains(TEXT("will be destroyed")) && Pool->GetSetPartner(Main) == Off);
+			Screen->PressBack();
+			TestTrue(TEXT("B cancels; still a set, the screen stays"), !Screen->IsInventoryPieceAsked() && Pool->GetSetPartner(Main) == Off && Screen->IsActivated());
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestTrue(TEXT("again: the set is split"), Pool->GetGearSets().IsEmpty());
+			TestTrue(TEXT("both hands are tiles again"), FindGear(Screen->GetInventorySide(), Main) != INDEX_NONE && FindGear(Screen->GetInventorySide(), Off) != INDEX_NONE);
+			TestTrue(TEXT("an empty piece: no fourth button"), LightTile(Main) && PieceButton().IsEmpty());
+
+			if (!TestTrue(TEXT("the spare lit"), LightTile(SpareID))) return;
+			TestEqual(TEXT("Strip sockets beside Sell"), PieceButton(), FString(TEXT("Strip sockets")));
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestFalse(TEXT("asked, not done"), Inventory->FindOwnedWeapon(SpareID)->AttachedItem.IsEmpty());
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestTrue(TEXT("again: its sockets are empty"), Inventory->FindOwnedWeapon(SpareID)->AttachedItem.IsEmpty());
+		});
+
+		It("Equip on… a set from the Inventory page lights its tile on the main hand grid", [this, MakeSet]()
+		{
+			if (!IsReady()) return;
+			FGuid Main, Off;
+			MakeSet(Main, Off);
+			ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+			if (!TestNotNull(TEXT("screen"), Screen)) return;
+			Screen->ActivateWidget();
+			const int32 Tile = FindGear(Screen->GetInventorySide(), Main);
+			if (!TestTrue(TEXT("the set's tile"), Tile != INDEX_NONE)) return;
+			while (Screen->GetInventoryTile() < Tile) Screen->MoveInventoryTile(1, 0);
+			Screen->PressEquipOn();
+			if (!TestEqual(TEXT("the Equipment page"), Screen->GetPageIndex(), ULoadoutV2ScreenWidget::EQUIPMENT_PAGE)) return;
+			Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected());
+			Screen->PressA(); // + Add equipment: the main hand grid
+			const TArray<FLoadoutV2WindowItem> &Items = Screen->GetItems();
+			TestTrue(TEXT("the set's tile is lit"), Screen->IsGridOpen() && Items.IsValidIndex(Screen->GetSelected()) && Items[Screen->GetSelected()].IsSet() &&
+														Items[Screen->GetSelected()].Weapon.PersistentID == Main);
+		});
+	});
+
 	It("B-641 (Q-641): the Equipment list has a Gear and an Items section; A or a click on a header closes and opens it", [this]()
 	{
 		if (!IsReady()) return;

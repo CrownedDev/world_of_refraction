@@ -155,6 +155,14 @@ enum class ELoadoutV2Option : uint8
 	CosmeticsShortcuts
 };
 
+/** B-655 (Q-655): Y Options on a weapon's or adapter's tile in the window's grid. */
+enum class ELoadoutV2PieceOption : uint8
+{
+	Swap,
+	BreakDown,
+	StripSockets
+};
+
 /** B-476c: one line of the window's piece list. */
 struct FLoadoutV2WindowItem
 {
@@ -171,6 +179,9 @@ struct FLoadoutV2WindowItem
 	/** B-534 (D-231): the crystal socket's Restore line: A tops the gem up (Line says what it spends). */
 	bool bRestore = false;
 	FWeaponInventoryEntry Weapon;
+	/** B-655 (Q-655): a set kept in the inventory: Weapon is its main hand, this its off hand; one tile, both hands go in. */
+	FWeaponInventoryEntry SetOffHand;
+	bool IsSet() const { return SetOffHand.IsValid(); }
 	FRingInventoryEntry Adapter;
 	FEvolutionInventoryEntry Evolution;
 	/** B-531 (D-230): how many exactly-same pieces the line stands for ("Adapter Ring x5"); picking it takes the first. */
@@ -292,6 +303,8 @@ public:
 	/** A, Equip on…: to the page where the piece goes (Equipment; Apparel for apparel), with the piece lit once a
 	 *  slot's grid opens. A stack is refused (it goes in a socket, picked from the slot). */
 	void PressEquipOn();
+	/** A or a click on a Details-column button: Equip on…, Give to…, Sell, B-655 Break down / Strip sockets, or give to the lit receiver. */
+	void PressInventoryButton(int32 Button);
 	/** X, Give to…: the other members as the Details column's buttons (A gives, B back); refused with the reason. */
 	void PressGive();
 	/** B-598c piece 4 (D-250): the Inventory page's Pouch, where A picks the lit stack as a fight item or unpicks it. */
@@ -317,6 +330,10 @@ public:
 	static constexpr int32 ACTION_PRIMARY = 0;
 	static constexpr int32 ACTION_GIVE = 1;
 	static constexpr int32 ACTION_SELL = 2;
+	/** B-655 (Q-655): beside Sell, Break down on a set or Strip sockets on a socketed piece (when it applies). */
+	static constexpr int32 ACTION_PIECE = 3;
+	/** B-655: the lit tile's Break down / Strip sockets was asked; A (or the button again) does it, B cancels. */
+	bool IsInventoryPieceAsked() const;
 	EInventoryScreenTab GetInventoryTab() const { return InvTab; }
 	EInventoryScreenSort GetInventorySort() const { return InvSort; }
 	int32 GetInventoryTile() const { return InvSelected; }
@@ -386,6 +403,16 @@ public:
 	TArray<FCharacterSheetChange> GetLitStatChanges() const;
 	ELoadoutV2Mode GetMode() const { return Mode; }
 	bool IsSwapAsked() const { return SwapArmedLine != INDEX_NONE; }
+	/** B-655 (Q-655): Y on the lit grid tile opens its options (Swap; Break down on a set; Strip sockets on a socketed
+	 *  piece); Left / Right turn them, A picks (Break down and Strip ask first), B or Y closes them. */
+	void OpenPieceOptions();
+	void ClosePieceOptions();
+	bool IsPieceOptionsOpen() const { return Mode == ELoadoutV2Mode::WindowItems && PieceOptionsLine != INDEX_NONE && PieceOptionsLine == Selected; }
+	TArray<ELoadoutV2PieceOption> GetPieceOptions() const;
+	int32 GetPieceOptionIndex() const { return PieceOption; }
+	bool IsPieceOptionAsked() const { return bPieceOptionAsked; }
+	void TurnPieceOption(int32 Delta);
+	void PickPieceOption();
 	bool IsAdding() const { return Mode == ELoadoutV2Mode::WindowKind || Mode == ELoadoutV2Mode::WindowSlots || Mode == ELoadoutV2Mode::WindowItems || Mode == ELoadoutV2Mode::WindowAsk; }
 	const TArray<FLoadoutV2WindowItem> &GetItems() const { return Items; }
 	const TArray<ELoadoutV2Slot> &GetSlots() const { return Slots; }
@@ -673,8 +700,6 @@ private:
 	FGuid PendingEquipGear;
 	/** The lit tile's facts and buttons, read fresh (RefreshDetails). */
 	void RefreshInventoryActions();
-	/** A on the lit button: Equip on…, or give to the lit receiver. */
-	void PressInventoryButton(int32 Button);
 	int32 FindRightButtonUnder(const FVector2D &ScreenPosition) const;
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> BoxPictureFrame;
@@ -859,6 +884,15 @@ private:
 	bool bRemoveArmed = false;
 	/** B-648 (Q-648): the socket choice whose swap was asked (a second A swaps, B cancels); INDEX_NONE when none. */
 	int32 SwapArmedLine = INDEX_NONE;
+	/** B-655: the grid line whose Y Options are open (INDEX_NONE: closed), the lit option, and whether A asked first. */
+	int32 PieceOptionsLine = INDEX_NONE;
+	int32 PieceOption = 0;
+	bool bPieceOptionAsked = false;
+	/** B-655: the message line while the piece's options are open. */
+	FText GetPieceOptionsLine() const;
+	/** B-655: the Inventory page's tile whose Break down / Strip sockets was asked (invalid: none). */
+	FGuid InvAskedGear;
+	void PressInventoryPieceOption();
 	/** Options' Remove all gear asked; A again does it. */
 	bool bRemoveAllArmed = false;
 	FLoadoutSavedList Saved;

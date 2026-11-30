@@ -1691,6 +1691,10 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 	}
 	Saved.BankedItemCharacters = Pool.GetBankedItemCharacters().Array();
 	Saved.HubGear = Pool.GetHubGear().Array(); // B-509
+	for (const TPair<FGuid, FGuid> &Set : Pool.GetGearSets()) // B-655
+	{
+		Saved.GearSets.Add({Set.Key, Set.Value});
+	}
 	for (const TPair<FName, FClassDefaultKitIDs> &Kit : Pool.GetAllClassDefaultKits()) // B-511
 	{
 		Saved.ClassDefaultKits.Add({Kit.Key, Kit.Value.Pieces, Kit.Value.OffHands, Kit.Value.Apparel});
@@ -2156,6 +2160,15 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 	}
 	Pool.RestorePouches(Pouches, Saved.BankedItemCharacters);
 	Pool.RestoreHubGear(TSet<FGuid>(Saved.HubGear)); // B-509
+	TMap<FGuid, FGuid> GearSets; // B-655: a set whose hand is gone is left out
+	for (const FSavedGearSet &Set : Saved.GearSets)
+	{
+		if (Pool.FindWeaponInPool(Set.MainHand) && Pool.FindWeaponInPool(Set.OffHand))
+		{
+			GearSets.Add(Set.MainHand, Set.OffHand);
+		}
+	}
+	Pool.RestoreGearSets(GearSets);
 	TMap<FName, FClassDefaultKitIDs> Kits; // B-511
 	for (const FSavedClassDefaultKit &Kit : Saved.ClassDefaultKits)
 	{

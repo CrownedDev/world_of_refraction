@@ -1035,6 +1035,115 @@ FText WoRLoadoutScreen::TakeOffSocket(UWorld *World, const FLoadoutScreenMember 
 	return bDone ? FText::GetEmpty() : LOCTEXT("RefuseSocketRemove", "Couldn't take that off.");
 }
 
+FText WoRLoadoutScreen::GetStripWarning()
+{
+	return LOCTEXT("StripWarning", "Its crystals and stones will be destroyed.");
+}
+
+namespace LoadoutScreenStrip
+{
+	/** Empties Gear[Index]'s stone, then its crystal unless fixed (an evolution goes back). False when nothing came off. */
+	template <class TEntry>
+	bool Strip(UInventoryComponent &Inventory, const TEntry &Gear, int32 Index, bool bAdapter, bool &bOutCrystalStayed)
+	{
+		const FGuid GearID = Gear.PersistentID;
+		const bool bHasStone = !Gear.StoneSocket.IsEmpty();
+		const bool bHasCrystal = !Gear.AttachedItem.IsEmpty();
+		const bool bEvolution = Gear.AttachedItem.Kind == EAttachedItemKind::Evolution;
+		bOutCrystalStayed = bHasCrystal && GearSockets::IsCrystalFixed(Gear);
+		bool bAny = false;
+		if (bHasStone) // the stone first: the crystal's removal can't move the index
+		{
+			bAny |= bAdapter ? Inventory.RemoveStoneFromRing(Index) : Inventory.RemoveStoneFromWeapon(Index);
+		}
+		if (bHasCrystal && !bOutCrystalStayed)
+		{
+			bAny |= bEvolution ? (bAdapter ? Inventory.RemoveEvolutionFromRing(GearID) : Inventory.RemoveEvolutionFromWeapon(GearID))
+							   : (bAdapter ? Inventory.RemoveCrystalFromRing(Index) : Inventory.RemoveCrystalFromWeapon(Index));
+		}
+		return bAny;
+	}
+
+	/** Strips the member's owned piece GearID; false when it isn't theirs or had nothing in it. */
+	bool StripOwned(UInventoryComponent &Inventory, const FGuid &GearID, bool &bOutCrystalStayed)
+	{
+		bOutCrystalStayed = false;
+		const int32 Weapon = Inventory.Weapons.IndexOfByPredicate([&GearID](const FWeaponInventoryEntry &Owned) { return Owned.PersistentID == GearID; });
+		if (Weapon != INDEX_NONE)
+		{
+			return Strip(Inventory, Inventory.Weapons[Weapon], Weapon, false, bOutCrystalStayed);
+		}
+		const int32 Adapter = Inventory.Rings.IndexOfByPredicate([&GearID](const FRingInventoryEntry &Owned) { return Owned.PersistentID == GearID; });
+		return Adapter != INDEX_NONE && Strip(Inventory, Inventory.Rings[Adapter], Adapter, true, bOutCrystalStayed);
+	}
+
+	FText FixedNote() { return LOCTEXT("StripFixedCrystal", "Its crystal is fixed (prebuilt): only the stone came off."); }
+
+	/** A loadout of the member wears GearID (either hand): Strip sockets and Break down leave it alone. */
+	bool IsWorn(const UInventoryComponent &Inventory, const FGuid &GearID)
+	{
+		return Inventory.SavedLoadouts.ContainsByPredicate([&GearID](const FCombatLoadout &Loadout)
+			{ return Loadout.Slots.ContainsByPredicate([&GearID](const FLoadoutSlot &Slot) { return Slot.GearID == GearID || Slot.OffHandID == GearID; }); });
+	}
+
+	bool IsOwned(const UInventoryComponent &Inventory, const FGuid &GearID) { return Inventory.FindOwnedWeapon(GearID) || Inventory.FindOwnedRing(GearID); }
+
+	FText WornRefusal() { return LOCTEXT("StripWorn", "Worn: take it off first."); }
+}
+
+FText WoRLoadoutScreen::StripSockets(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote)
+{
+	OutNote = FText::GetEmpty();
+	UInventoryComponent *Inventory = nullptr;
+	if (!LoadoutScreenBuild::FindMemberLoadout(World, Member, Inventory) || !Inventory)
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	if (LoadoutScreenStrip::IsWorn(*Inventory, GearID))
+	{
+		return LoadoutScreenStrip::WornRefusal();
+	}
+	bool bCrystalStayed = false;
+	const bool bStripped = LoadoutScreenStrip::StripOwned(*Inventory, GearID, bCrystalStayed);
+	OutNote = bCrystalStayed ? LoadoutScreenStrip::FixedNote() : FText::GetEmpty();
+	UE_LOG(LogWoRUI, Log, TEXT("[Loadout] B-655 Strip sockets on %s: %s%s"), *GearID.ToString(), bStripped ? TEXT("stripped") : TEXT("nothing to strip"),
+		   bCrystalStayed ? TEXT(" (fixed crystal stays)") : TEXT(""));
+	return bStripped ? FText::GetEmpty() : bCrystalStayed ? LoadoutScreenStrip::FixedNote() : LOCTEXT("StripNothing", "Its sockets are empty.");
+}
+
+FText WoRLoadoutScreen::BreakDownSet(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote)
+{
+	OutNote = FText::GetEmpty();
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	const FGuid Partner = Pool ? Pool->GetSetPartner(GearID) : FGuid();
+	UInventoryComponent *Inventory = nullptr;
+	if (!Partner.IsValid())
+	{
+		return LOCTEXT("BreakDownNotSet", "Only a set breaks down.");
+	}
+	if (!LoadoutScreenBuild::FindMemberLoadout(World, Member, Inventory) || !Inventory)
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	if (!LoadoutScreenStrip::IsOwned(*Inventory, GearID) || !LoadoutScreenStrip::IsOwned(*Inventory, Partner))
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member); // a hand isn't this member's: nothing changes
+	}
+	if (LoadoutScreenStrip::IsWorn(*Inventory, GearID) || LoadoutScreenStrip::IsWorn(*Inventory, Partner))
+	{
+		return LoadoutScreenStrip::WornRefusal();
+	}
+	Pool->BreakGearSet(GearID);
+	bool bCrystalStayed = false;
+	bool bPartnerCrystalStayed = false;
+	LoadoutScreenStrip::StripOwned(*Inventory, GearID, bCrystalStayed);
+	LoadoutScreenStrip::StripOwned(*Inventory, Partner, bPartnerCrystalStayed);
+	OutNote = bCrystalStayed || bPartnerCrystalStayed ? LoadoutScreenStrip::FixedNote() : FText::GetEmpty();
+	UE_LOG(LogWoRUI, Log, TEXT("[Loadout] B-655 Break down: %s and %s are two pieces again, sockets emptied"), *GearID.ToString(), *Partner.ToString());
+	return FText::GetEmpty();
+}
+
 namespace LoadoutScreenRestore
 {
 	/** B-534: the owned gem Restore would work on, and the member's crystal pouch; false when either is missing. */
