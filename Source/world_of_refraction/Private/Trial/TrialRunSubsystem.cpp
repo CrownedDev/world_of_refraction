@@ -244,7 +244,9 @@ void UTrialRunSubsystem::StartRunGearAndGold()
         TMap<FName, const FClassDefaultLoadout *> Kits;
         for (const TPair<FName, ECharacterClass> &Member : GetLocalPartyClasses(GetGameInstance()))
         {
-            const FClassDefaultLoadout *Kit = PickedKits.Find(Member.Key);
+            // D-288
+            const FClassDefaultLoadout *Kit = StartKits.Find(Member.Key);
+            Kit = Kit ? Kit : PickedKits.Find(Member.Key);
             if (Kit || (Kit = FindClassDefaults(Member.Value)) != nullptr)
             {
                 Pool->ResetClassDefaultKit(Member.Key, *Kit);
@@ -1493,6 +1495,16 @@ FRunPayout UTrialRunSubsystem::GetRunEndPayout() const
     // Q-187
     const float Multiplier = bLeavingEarly ? PayoutMultiplier * RunRewards::LEAVE_EARLY_SHARE : PayoutMultiplier;
     return RunRewards::ScalePayout(RunTally, TrialDifficulty, bRunBossBeaten && !bLeavingEarly, Multiplier);
+}
+
+void UTrialRunSubsystem::SetStartKit(FName CharacterKey, const FClassDefaultLoadout &Kit)
+{
+    if (CharacterKey.IsNone())
+    {
+        return;
+    }
+    StartKits.Add(CharacterKey, Kit);
+    UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s's starting loadout set at the Gate: %d piece(s) (D-288)"), *CharacterKey.ToString(), Kit.Pieces.Num());
 }
 
 const FClassDefaultLoadout *UTrialRunSubsystem::FindClassDefaults(ECharacterClass Class) const

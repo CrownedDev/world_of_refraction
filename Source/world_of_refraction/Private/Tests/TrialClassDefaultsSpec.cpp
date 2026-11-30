@@ -197,6 +197,42 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("starts every run on the loadout set at the Gate, its skills slotted, until it is changed (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UWeaponData *PickedAsset = NewObject<UWeaponData>(GetTransientPackage());
+		UAbilityData *FirstSkill = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FClassDefaultLoadout StartKit;
+		FClassDefaultPiece &Picked = StartKit.Pieces.AddDefaulted_GetRef();
+		Picked.Piece = PickedAsset;
+		Picked.SkillPicks = {FirstSkill, SecondSkill};
+		TrialRun->SetStartKit(Key(), StartKit);
+
+		for (int32 Run = 0; Run < 2; ++Run)
+		{
+			TrialRun->StartRunGearAndGold();
+			const FWornGear *Worn = Pool->GetWornGear(Key());
+			if (!TestNotNull(TEXT("a record"), Worn)) return;
+			const FLoadoutSlot &Primary = Worn->Equipment[WornGearLayout::PRIMARY_INDEX];
+			const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Primary.GearID);
+			TestTrue(TEXT("the picked weapon, not the class table's"), Weapon && Weapon->Weapon == PickedAsset);
+			TestTrue(TEXT("its two skills slotted"), Primary.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({FirstSkill, SecondSkill}));
+			TestTrue(TEXT("on the run"), Pool->IsOnRun(Primary.GearID));
+			Pool->EndRunLayer();
+		}
+
+		Picked.Piece = KitAsset;
+		Picked.SkillPicks = {SecondSkill};
+		TrialRun->SetStartKit(Key(), StartKit);
+		TrialRun->StartRunGearAndGold();
+		const FLoadoutSlot &Changed = Pool->GetWornGear(Key())->Equipment[WornGearLayout::PRIMARY_INDEX];
+		const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Changed.GearID);
+		TestTrue(TEXT("a changed loadout swaps the weapon"), Weapon && Weapon->Weapon == KitAsset);
+		TestTrue(TEXT("and its skills"), Changed.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({SecondSkill}));
+		Pool->EndRunLayer();
+	});
+
 	It("keeps the worn gear with no kit, and on a resumed run", [this]()
 	{
 		if (!Pool || !TrialRun) return;
