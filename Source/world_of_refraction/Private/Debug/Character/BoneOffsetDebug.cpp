@@ -1,6 +1,4 @@
-// BoneOffsetDebug.cpp
-// D-242: read where a bone sits against another in a skeletal mesh's reference pose (how a hero holds a baked-in weapon):
-// wor.Debug.PrintBoneOffset <SkeletalMeshAssetPath> <Bone> [RelativeToBone]
+// D-242
 
 #include "AnimationRuntime.h"
 #include "Engine/SkeletalMesh.h"
@@ -9,7 +7,6 @@
 
 namespace BoneOffsetDebug
 {
-	/** False with the reason in OutLine when the mesh or a bone isn't found. */
 	bool TryGetBoneOffsetString(const FString &MeshPath, const FName Bone, FName RelativeTo, FString &OutLine)
 	{
 		const USkeletalMesh *Mesh = LoadObject<USkeletalMesh>(nullptr, *MeshPath);
@@ -37,7 +34,6 @@ namespace BoneOffsetDebug
 			OutLine = FString::Printf(TEXT("[BoneOffset] %s has no bone %s"), *Mesh->GetName(), *RelativeTo.ToString());
 			return false;
 		}
-		// The root bone with no relative bone reads against the component.
 		const FTransform BoneSpace = FAnimationRuntime::GetComponentSpaceTransformRefPose(RefSkeleton, BoneIndex);
 		const FTransform RelativeSpace = RelativeIndex == INDEX_NONE ? FTransform::Identity : FAnimationRuntime::GetComponentSpaceTransformRefPose(RefSkeleton, RelativeIndex);
 		const FTransform Offset = BoneSpace.GetRelativeTransform(RelativeSpace);

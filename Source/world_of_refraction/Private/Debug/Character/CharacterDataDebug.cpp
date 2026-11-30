@@ -20,11 +20,10 @@ void UCharacterDataDebug::PrintCharacterStats(UCharacterData *Character, float D
 
 	if (GEngine)
 	{
-		// Print each line separately for better readability
 		TArray<FString> Lines;
 		StatsString.ParseIntoArray(Lines, TEXT("\n"));
 
-		for (int32 i = Lines.Num() - 1; i >= 0; --i) // Reverse order so it reads top to bottom
+		for (int32 i = Lines.Num() - 1; i >= 0; --i)
 		{
 			GEngine->AddOnScreenDebugMessage(-1, Duration, TextColor.ToFColor(true), Lines[i]);
 		}
@@ -50,11 +49,9 @@ FString UCharacterDataDebug::GetCharacterStatsString(UCharacterData *Character)
 		return TEXT("ERROR: Invalid Character Data");
 	}
 
-	// Get class name as string
 	FString ClassName = UEnum::GetValueAsString(Character->CharacterClass);
 	ClassName.RemoveFromStart(TEXT("ECharacterClass::"));
 
-	// Get element name as string (only relevant for Casters)
 	FString ElementName = TEXT("N/A");
 	if (Character->IsCaster())
 	{
@@ -67,29 +64,24 @@ FString UCharacterDataDebug::GetCharacterStatsString(UCharacterData *Character)
 	Output += FString::Printf(TEXT("CHARACTER: %s\n"), *Character->Name);
 	Output += TEXT("===================================\n\n");
 
-	// ==================== IDENTITY ====================
 	Output += TEXT("IDENTITY:\n");
 	Output += FString::Printf(TEXT("  Class: %s\n"), *ClassName);
 	if (Character->IsCaster())
 	{
 		Output += FString::Printf(TEXT("  Innate Element: %s\n"), *ElementName);
 	}
-	// Asset identity only. Who is DRIVING a spawned pawn is a runtime question
-	// (Pawn->IsPlayerControlled()) and is not knowable from the asset.
 	Output += FString::Printf(TEXT("  Origin: %s\n"), *UEnum::GetValueAsString(Character->Origin));
 	Output += FString::Printf(TEXT("  Inventory: %s\n"),
 							  Character->Inventory ? *Character->Inventory->GetName() : TEXT("None"));
 	Output += TEXT("\n");
 
-	// ==================== WORLD PROGRESSION ====================
 	Output += TEXT("WORLD PROGRESSION:\n");
 	Output += FString::Printf(TEXT("  Mind Level:   %d\n"), Character->WorldMindLevel);
 	Output += FString::Printf(TEXT("  Body Level:   %d\n"), Character->WorldBodyLevel);
 	Output += FString::Printf(TEXT("  Spirit Level: %d\n"), Character->WorldSpiritLevel);
 	Output += TEXT("\n");
 
-	// ==================== INITIAL STAT DISTRIBUTION ====================
-	// Authored sub-stats (D-123: pillar levels grant none) and the enemy caliber (GetTotalPool)
+	// D-123
 	Output += FString::Printf(TEXT("SUB-STATS (Authored: %d / %d, Caliber: %d) %s\n"),
 							  Character->GetTotalSpent(),
 							  Character->GetSubStatBudget(),
@@ -116,7 +108,6 @@ FString UCharacterDataDebug::GetCharacterStatsString(UCharacterData *Character)
 	Output += FString::Printf(TEXT("    Turn Speed:     %d (retired with action pips, B-170)\n"), Character->TurnSpeed);
 	Output += FString::Printf(TEXT("    Luck:           %d\n"), Character->Luck);
 
-	// ==================== CALCULATED COMBAT STATS ====================
 	Output += TEXT("CALCULATED STATS:\n");
 	Output += FString::Printf(TEXT("  Max Health:    %d\n"), Character->CalculateMaxHealth());
 	Output += FString::Printf(TEXT("  Max Energy:    %d\n"), Character->CalculateMaxEnergy());
@@ -129,7 +120,6 @@ FString UCharacterDataDebug::GetCharacterStatsString(UCharacterData *Character)
 	Output += FString::Printf(TEXT("  Turn Speed:    %.1f (no longer orders turns, B-170h2; goes with B-170h3)\n"), Character->CalculateTurnSpeed());
 	Output += TEXT("\n");
 
-	// ==================== LOADOUT REMINDER ====================
 	Output += TEXT("-----------------------------------\n");
 	Output += TEXT("Equipment info: Use LoadoutComponent\n");
 	Output += TEXT("===================================\n");
