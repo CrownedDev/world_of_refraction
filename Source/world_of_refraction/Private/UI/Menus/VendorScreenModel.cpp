@@ -701,20 +701,34 @@ FVendorScreenPage WoRVendorScreen::BuildCursesPage(UWorld *World, AActor *Payer)
 	return Page;
 }
 
+int32 WoRVendorScreen::GetReleasePrice(EItemTier Tier)
+{
+	return EconomyYield::GetPrismsBaseForTier(Tier);
+}
+
 namespace VendorScreenRelease
 {
-	/** Why Wallet can't pay a Release here; empty when it can. */
-	FText GetRefusal(const UCurrencyComponent *Wallet, const UObject *Context)
+	/** Why Wallet can't pay Price for a Release here; empty when it can. */
+	FText GetRefusal(const UCurrencyComponent *Wallet, const UObject *Context, int32 Price)
 	{
 		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(Context);
 		if (!Wallet)
 		{
 			return LOCTEXT("ReleaseNoWallet", "Can't pay right now.");
 		}
-		return Wallet->CanAfford(Currency, WoRVendorScreen::EVOLUTION_RELEASE_PRICE)
-				   ? FText::GetEmpty()
-				   : FText::Format(LOCTEXT("ReleaseShort", "Not enough {0}."), WoRGameNames::GetCurrencyName(Currency));
+		return Wallet->CanAfford(Currency, Price) ? FText::GetEmpty()
+												  : FText::Format(LOCTEXT("ReleaseShort", "Not enough {0}."), WoRGameNames::GetCurrencyName(Currency));
 	}
+
+	/** The owned evolution ID names, or null: with no evolution there is no tier, so no price (the release is refused). */
+	const FEvolutionInventoryEntry *FindEvolution(const UWorld *World, const FGuid &ID)
+	{
+		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+		return Pool && ID.IsValid() ? Pool->FindEvolutionInPool(ID) : nullptr;
+	}
+
+	FText GetMissing() { return LOCTEXT("ReleaseMissing", "That evolution can't be found."); }
 }
 
 FVendorScreenPage WoRVendorScreen::BuildReleasePage(UWorld *World, AActor *Payer)
@@ -723,12 +737,10 @@ FVendorScreenPage WoRVendorScreen::BuildReleasePage(UWorld *World, AActor *Payer
 
 	FVendorScreenPage Page;
 	const UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Payer);
-	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
-	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	for (const FLoadoutScreenMember &Member : WoRLoadoutScreen::BuildMembers(World))
 	{
 		const FGuid Bonded = WoRLoadoutScreen::FindBondedEvolution(World, Member);
-		const FEvolutionInventoryEntry *Evolution = Bonded.IsValid() && Pool ? Pool->FindEvolutionInPool(Bonded) : nullptr;
+		const FEvolutionInventoryEntry *Evolution = VendorScreenRelease::FindEvolution(World, Bonded);
 		if (!Bonded.IsValid())
 		{
 			continue;
@@ -739,9 +751,9 @@ FVendorScreenPage WoRVendorScreen::BuildReleasePage(UWorld *World, AActor *Payer
 		Line.Name = Evolution && Evolution->Item ? FText::FromString(Evolution->Item->ItemName) : LOCTEXT("ReleaseEvolution", "Evolution");
 		Line.Tier = Evolution ? WoRGameNames::GetTierLetter(Evolution->Tier) : FText::GetEmpty();
 		Line.KindLine = FText::Format(LOCTEXT("ReleaseKind", "Bonded to {0}"), Member.Name);
-		Line.Pay = MoneyText(EVOLUTION_RELEASE_PRICE, World);
+		Line.Pay = Evolution ? MoneyText(GetReleasePrice(Evolution->Tier), World) : FText::GetEmpty();
 		Line.Note = LOCTEXT("ReleaseNote", "The bond ends and the evolution comes off, with some wear.");
-		Line.Refusal = VendorScreenRelease::GetRefusal(Wallet, World);
+		Line.Refusal = Evolution ? VendorScreenRelease::GetRefusal(Wallet, World, GetReleasePrice(Evolution->Tier)) : VendorScreenRelease::GetMissing();
 	}
 	if (Page.Rows.IsEmpty())
 	{
@@ -1074,23 +1086,34 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 	}
 	if (Tab == EVendorScreenTab::Release)
 	{
+		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
+		const FLoadoutScreenMember *Whose = Members.FindByPredicate([&Row](const FLoadoutScreenMember &Each) { return Each.Key == Row.Member; });
+		if (!Whose)
+		{
+			return Failed;
+		}
+		// The price is read from the evolution bonded now, not the row: the row may be older than the loadout.
+		const FEvolutionInventoryEntry *Evolution = VendorScreenRelease::FindEvolution(World, WoRLoadoutScreen::FindBondedEvolution(World, *Whose));
+		if (!Evolution)
+		{
+			return VendorScreenRelease::GetMissing();
+		}
+		const int32 Price = GetReleasePrice(Evolution->Tier);
 		UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Payer);
-		const FText Refusal = VendorScreenRelease::GetRefusal(Wallet, World);
+		const FText Refusal = VendorScreenRelease::GetRefusal(Wallet, World, Price);
 		if (!Refusal.IsEmpty())
 		{
 			return Refusal;
 		}
-		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
-		const FLoadoutScreenMember *Whose = Members.FindByPredicate([&Row](const FLoadoutScreenMember &Each) { return Each.Key == Row.Member; });
 		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(World);
-		if (!Whose || !Wallet->Spend(Currency, EVOLUTION_RELEASE_PRICE)) // paid first: a refused spend releases nothing
+		if (!Wallet->Spend(Currency, Price)) // paid first: a refused spend releases nothing
 		{
 			return Failed;
 		}
 		const FText Failure = WoRLoadoutScreen::ReleaseEvolution(World, *Whose);
 		if (!Failure.IsEmpty())
 		{
-			Wallet->Add(Currency, EVOLUTION_RELEASE_PRICE); // the bond stayed: the money goes back
+			Wallet->Add(Currency, Price); // the bond stayed: the money goes back
 		}
 		return Failure;
 	}

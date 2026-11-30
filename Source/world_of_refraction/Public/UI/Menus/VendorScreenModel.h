@@ -204,8 +204,9 @@ namespace WoRVendorScreen
 	 *  price; greyed with the clear's own reason (and during a run, the hub-only rule). */
 	WORLD_OF_REFRACTION_API FVendorScreenPage BuildCursesPage(UWorld *World, AActor *Payer);
 
-	/** B-656 (Q-656): what a Release costs, in the place's currency (UEconomyService::GetPlaceCurrency). TODO: tune. */
-	constexpr int32 EVOLUTION_RELEASE_PRICE = 200;
+	/** B-656b (Q-656, Crown): what releasing an evolution of Tier costs, in the place's currency
+	 *  (UEconomyService::GetPlaceCurrency): the Prisms buy ladder, EconomyYield::GetPrismsBaseForTier. */
+	WORLD_OF_REFRACTION_API int32 GetReleasePrice(EItemTier Tier);
 
 	/** B-656 (D-285): the Release tab. A row per party member whose primary place holds a bonded evolution (Row.Member),
 	 *  with the price; greyed when Payer can't pay. Placeholder until the CommonUI screen (D-024). */
