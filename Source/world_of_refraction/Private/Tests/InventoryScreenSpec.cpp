@@ -729,6 +729,49 @@ void FInventoryScreenSpec::Define()
 		TestTrue(TEXT("... in the loadout: the window edits the new entry"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots);
 	});
 
+	It("B-660b: Remove on a filled crystal socket asks in the Yes / No box; No keeps the gem, Yes destroys it", [this]()
+	{
+		if (!IsReady()) return;
+		const FCrystalId Worn(ECrystalType::Garnet, EItemTier::F_Tier);
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		const UCrystalInventoryComponent *Pouch = Inventory->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>();
+		if (!TestNotNull(TEXT("the pouch"), Pouch)) return;
+		Inventory->AddCrystal(Worn);
+		if (!TestTrue(TEXT("the Garnet in the sword"), Inventory->AttachCrystalToWeapon(IDOf(Sword), Worn))) return;
+		const auto SwordHasGem = [Inventory, this]()
+		{
+			const FWeaponInventoryEntry *Owned = Inventory->FindOwnedWeapon(IDOf(Sword));
+			return Owned && !Owned->AttachedItem.IsEmpty();
+		};
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA();	 // the sword's entry: its main hand grid
+		Screen->PressBack(); // its slots
+		const int32 SocketLine = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket1);
+		if (!TestTrue(TEXT("the sword's slots, with the crystal socket"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots && SocketLine != INDEX_NONE)) return;
+		Screen->MoveSelection(SocketLine - Screen->GetSelected());
+		Screen->PressA();
+		const int32 WornTile = Screen->GetItems().IndexOfByPredicate([](const FLoadoutV2WindowItem &Item) { return Item.bEquipped; });
+		if (!TestTrue(TEXT("the worn Garnet's tile"), WornTile != INDEX_NONE)) return;
+		Screen->ClickTile(WornTile);
+
+		Screen->PressA();
+		TestTrue(FString::Printf(TEXT("A on the worn gem asks in the box, No lit (%s)"), *AskOf(Screen)),
+				 AskOf(Screen).Contains(TEXT("comes out and is destroyed")) && !Screen->GetYesNoBox()->IsYesLit());
+		TestTrue(TEXT("... the Garnet still in"), SwordHasGem());
+		Screen->PressA();
+		TestTrue(TEXT("A on No answers No: the box closed, the Garnet still in"), AskOf(Screen).IsEmpty() && SwordHasGem());
+		Screen->PressA();
+		Screen->PressBack();
+		TestTrue(TEXT("B is No too"), AskOf(Screen).IsEmpty() && SwordHasGem() && Screen->GetMode() == ELoadoutV2Mode::WindowItems);
+		Screen->PressA();
+		AnswerYes(Screen);
+		TestFalse(TEXT("Yes takes it off"), SwordHasGem());
+		TestEqual(TEXT("the Garnet is destroyed, not back in the pouch"), Pouch->GetCount(Worn), 0);
+	});
+
 	It("B-648 (Q-648): a filled crystal socket lists the other crystals beside the worn one; A asks first, B cancels, A again swaps and the worn gem is gone", [this]()
 	{
 		if (!IsReady()) return;

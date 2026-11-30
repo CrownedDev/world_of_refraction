@@ -366,7 +366,7 @@ namespace LoadoutV2ScreenStyle
 		return FText::Format(LOCTEXT("SocketCrystalNamed", "{0} ({1})"), WoRGameNames::GetCrystalTypeName(Shown.Type), WoRGameNames::GetTierLetter(Shown.Tier));
 	}
 
-	/** What A again on a filled socket takes off (today's rule, WoRLoadoutScreen::GetTakeOffSocketWarning, said for A):
+	/** What Remove on a filled socket takes off, asked in the Yes / No box (B-660b; today's rule, WoRLoadoutScreen::GetTakeOffSocketWarning):
 	 *  an evolution goes back with wear; a gem or a stone comes out alone and is used up (CL-28b, B-533). Empty with
 	 *  OutRefusal when the socket can't be emptied. */
 	FText SocketRemoveWarning(const FLoadoutScreenRow &Row, int32 Socket, FText &OutRefusal)
@@ -377,8 +377,8 @@ namespace LoadoutV2ScreenStyle
 		}
 		const FLoadoutScreenSocket &Taken = Row.Sockets[Socket];
 		return Socket == LoadoutScreenSockets::CRYSTAL && Taken.bEvolution
-				   ? FText::FormatNamed(LOCTEXT("WarnEvolutionOff", "{Confirm} again: {What} goes back to your evolutions with some wear (it breaks at none)."), TEXT("What"), Taken.Name)
-				   : FText::FormatNamed(LOCTEXT("WarnSocketOff", "{Confirm} again: {What} comes out and is destroyed. The other socket keeps its own."), TEXT("What"), Taken.Name);
+				   ? FText::FormatNamed(LOCTEXT("WarnEvolutionOff", "{What} goes back to your evolutions with some wear (it breaks at none)."), TEXT("What"), Taken.Name)
+				   : FText::FormatNamed(LOCTEXT("WarnSocketOff", "{What} comes out and is destroyed. The other socket keeps its own."), TEXT("What"), Taken.Name);
 	}
 
 	/** B-440f: an apparel piece's short line: its tier and what its socket holds ("B · Garnet", "C · empty"). */
@@ -4221,7 +4221,7 @@ void ULoadoutV2ScreenWidget::MoveSelection(int32 Delta)
 		bRemoveAllArmed = false;
 		if (bWasArmed && Mode == ELoadoutV2Mode::WindowItems)
 		{
-			RefreshData(); // the EQUIPPED line drops its "A again" warning
+			RefreshData(); // the worn line gets its "Remove" key back
 			return;
 		}
 		RefreshSelection(); // only the lit line moved
@@ -6037,12 +6037,7 @@ void ULoadoutV2ScreenWidget::BuildItems()
 			Equipped.Line = Row.Sockets[Socket].Label;
 			const FLoadoutV2Draft &Piece = bNewEntry ? Draft : Current;
 			Equipped.Socket.Attachment = Socket == LoadoutScreenSockets::CRYSTAL ? Piece.Socket1 : Piece.Socket2; // B-484: for the box
-			if (bRemoveArmed)
-			{
-				FText Refusal;
-				Equipped.Line = SocketRemoveWarning(Row, Socket, Refusal);
-				Equipped.Refusal = Refusal;
-			}
+			// B-660b: while its Remove is asked, the warning is the Yes / No box's question, not the line's.
 		}
 		const bool bRestoreLine = WoRLoadoutScreen::IsRestoreOffered(Row, Socket);
 		if (bRestoreLine)
@@ -6584,11 +6579,11 @@ void ULoadoutV2ScreenWidget::RemoveEquipped()
 		const bool bRestore = Items.IsValidIndex(Selected) && Items[Selected].bRestore; // B-534: the line says what it spends
 		if (!bRestore && !bRemoveArmed)
 		{
-			bRemoveArmed = true; // says what comes off first (Q-440c)
+			// Says what comes off first (Q-440c); B-660b: the Yes / No box asks it. No warning: the refusal says why.
 			FText Refusal;
-			const FText Warning = LoadoutV2ScreenStyle::SocketRemoveWarning(Row, Socket, Refusal);
-			Message = Warning.IsEmpty() ? Refusal : Warning;
-			bRemoveArmed = !Warning.IsEmpty();
+			RemoveAskText = LoadoutV2ScreenStyle::SocketRemoveWarning(Row, Socket, Refusal);
+			bRemoveArmed = !RemoveAskText.IsEmpty();
+			Message = bRemoveArmed ? FText::GetEmpty() : Refusal;
 			RefreshData();
 			return;
 		}
@@ -6715,7 +6710,8 @@ void ULoadoutV2ScreenWidget::SyncYesNoBox()
 {
 	const bool bSwapAsked = Mode == ELoadoutV2Mode::WindowItems && Items.IsValidIndex(SwapArmedLine);
 	const bool bPieceAsked = IsInventoryPieceAsked() || (bPieceOptionAsked && IsPieceOptionsOpen());
-	const bool bAsking = bSwapAsked || bPieceAsked;
+	const bool bRemoveAsked = Mode == ELoadoutV2Mode::WindowItems && bRemoveArmed && !RemoveAskText.IsEmpty(); // B-660b
+	const bool bAsking = bSwapAsked || bPieceAsked || bRemoveAsked;
 	if (!GetOrMakeYesNoBox() || bAsking == YesNoBox->IsOpen())
 	{
 		return;
@@ -6725,8 +6721,8 @@ void ULoadoutV2ScreenWidget::SyncYesNoBox()
 		YesNoBox->Close(); // the ask was dropped (another line, tile, mode or member)
 		return;
 	}
-	FText Question = WoRLoadoutScreen::GetStripWarning();
-	if (!bPieceAsked)
+	FText Question = bRemoveAsked ? RemoveAskText : WoRLoadoutScreen::GetStripWarning();
+	if (!bPieceAsked && !bRemoveAsked)
 	{
 		const FText Swap = GetSocketSwapWarning(Items[SwapArmedLine]);
 		Question = Swap.IsEmpty() ? GetBondAsk(Items[SwapArmedLine]) : Swap;
@@ -6749,16 +6745,22 @@ void ULoadoutV2ScreenWidget::AnswerAsk(bool bYes)
 {
 	const bool bInventoryPiece = IsInventoryPieceAsked();
 	const bool bPieceOption = bPieceOptionAsked && IsPieceOptionsOpen();
+	const bool bRemove = bRemoveArmed;
 	if (!bYes)
 	{
 		// As B was: nothing changes, the grid or page stays.
 		InvAskedGear.Invalidate();
 		SwapArmedLine = INDEX_NONE;
+		bRemoveArmed = false;
 		Message = FText::GetEmpty();
-		bPieceOption ? ClosePieceOptions() : RefreshView();
+		bPieceOption ? ClosePieceOptions() : bRemove ? RefreshData() : RefreshView(); // a Remove: the worn line drops its warning
 		return;
 	}
-	if (bInventoryPiece)
+	if (bRemove)
+	{
+		RemoveEquipped(); // B-660b: the lit worn line (the box held every key), bRemoveArmed still set: this does it
+	}
+	else if (bInventoryPiece)
 	{
 		PressInventoryPieceOption();
 	}
