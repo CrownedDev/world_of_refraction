@@ -25,14 +25,11 @@ class AActor;
 class UAbilitySystemComponent;
 struct FActiveSkillEffect;
 
-/** What a tick execution needs besides attributes. */
 struct FWoRTickRequest
 {
-	/** Gathered as the enum path does when the effect lands: the fallback when the holder's attributes aren't
-	 *  synced (then a DOT keeps the resistance it landed with, Q-042n). */
+	// Q-042n
 	FTickMathInputs Inputs;
 	ESpellElement Element = ESpellElement::None;
-	/** What the tick pays: a DOT, a HOT (HealthRestore) or another payout (B-042yd). */
 	ESkillEffectType PayoutType = ESkillEffectType::DOT;
 
 	bool IsHeal() const
@@ -41,14 +38,12 @@ struct FWoRTickRequest
 	}
 };
 
-/** The holder's max pools at the tick, from the game's character data (Q-042yc). */
 struct FWoRTickPools
 {
 	int32 MaxHP = 0;
 	int32 MaxEP = 0;
 };
 
-/** One tick's result: which Vitals attribute it changes and by how much (signed). */
 struct FWoRTickPayout
 {
 	FGameplayAttribute Attribute;
@@ -64,23 +59,16 @@ public:
 	virtual void Execute_Implementation(const FGameplayEffectCustomExecutionParameters &ExecutionParams,
 										FGameplayEffectCustomExecutionOutput &OutExecutionOutput) const override;
 
-	/** The effect types a tick spec pays (USkillEffectManager::IsPayoutType). */
 	static bool IsPaidByTick(ESkillEffectType Type);
 
-	/** Request's inputs with the holder's element resistance (DOT) or healing received (heals) read from Holder. */
 	static FTickMathInputs ReadAttributes(const FWoRTickRequest &Request, const UAbilitySystemComponent *Holder);
 
-	/** Holder's max HP / EP: the character data's, or the MaxHealth / MaxEnergy attributes on a bare ASC. */
 	static FWoRTickPools ReadPools(const UAbilitySystemComponent *Holder);
 
-	/** The request for Effect's tick on Holder, gathered as USkillEffectManager's tick does. */
 	static FWoRTickRequest MakeRequest(const FActiveSkillEffect &Effect, AActor *Holder);
 
-	/** The signed Health change one DOT / HOT tick makes: -damage or +heal. */
 	static float GetHealthChange(const FWoRTickRequest &Request, const FTickMathInputs &Inputs);
 
-	/** What one tick of any payout type changes, with the enum path's numbers (USkillEffectManager::ApplyEffectLogic).
-	 *  A gain never goes below 0 and a loss never above, as the game's Server* calls ignore those. */
 	static FWoRTickPayout GetPayout(const FWoRTickRequest &Request, const FTickMathInputs &Inputs, const FWoRTickPools &Pools);
 
 	static FString GetRequestString(const FWoRTickRequest &Request);
