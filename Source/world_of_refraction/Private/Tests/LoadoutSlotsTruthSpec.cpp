@@ -1,8 +1,3 @@
-// LoadoutSlotsTruthSpec.cpp
-// B-309d (piece 1): the slots can be the truth. FCombatLoadout::RebuildLegacyFromSlots rebuilds the old fields from
-// Slots by each slot's place with no loss (old fields -> slots -> old fields gives the same loadout, the mirror in
-// step), keeps an empty adapter place and the active adapter, and follows a slot taken out (the type fields with it).
-// Unproven here: the writers moving onto the slots (B-309d's later pieces).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -63,7 +58,6 @@ namespace
 		return A.RingEntry.Ring == B.RingEntry.Ring && A.RingEntry.PersistentID == B.RingEntry.PersistentID && A.RingEntry.SpellPicks == B.RingEntry.SpellPicks;
 	}
 
-	/** Old fields -> slots, the old fields wiped, then rebuilt from the slots alone. */
 	FCombatLoadout ThroughTheSlots(const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		FCombatLoadout Mirrored = Loadout;
@@ -95,7 +89,7 @@ void FLoadoutSlotsTruthSpec::Define()
 		FCombatLoadout Loadout;
 		Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
 		Loadout.PrimaryWeapon.WeaponEntry = OwnedWeapon(Sword);
-		Loadout.PrimaryWeapon.WeaponEntry.SkillPicks = {nullptr, Pick}; // an empty skill slot kept
+		Loadout.PrimaryWeapon.WeaponEntry.SkillPicks = {nullptr, Pick};
 		Loadout.PrimaryWeapon.WeaponEntry.SpellPicks = {Spell};
 		Loadout.PrimaryWeapon.WeaponEntry.AssignedSpells = {Spell};
 		Loadout.PrimaryWeapon.AssignedSpells = {Spell};
@@ -163,11 +157,11 @@ void FLoadoutSlotsTruthSpec::Define()
 		TestTrue(TEXT("the adapter primary"), Back.PrimarySlotType == EPrimarySlotType::Ring && SameRingEntry(Back.PrimaryRing, Loadout.PrimaryRing));
 
 		FCombatLoadout Emptied = Back;
-		Emptied.Slots.Reset(); // a writer takes the adapter out of its slot
+		Emptied.Slots.Reset();
 		Emptied.RebuildLegacyFromSlots(ECharacterClass::Caster);
 		TestTrue(TEXT("the old field follows, its type stays (an emptied adapter primary reads as none)"),
 				 !Emptied.PrimaryRing.IsValid() && Emptied.PrimarySlotType == EPrimarySlotType::Ring && Emptied.ActiveAdapterSlot == INDEX_NONE);
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
