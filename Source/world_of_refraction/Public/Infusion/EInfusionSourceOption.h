@@ -47,26 +47,18 @@ enum class EInfusionSourceOption : uint8
     Evolution UMETA(DisplayName = "Evolution")
 };
 
-/**
- * Helper functions for infusion source options
- */
 namespace InfusionSourceOptionHelpers
 {
-    /** Does this source provide an element?
-     *  False for None (no infusion) AND Raw (HP-cost infusion without element). */
     inline bool HasElement(EInfusionSourceOption Option)
     {
         return Option != EInfusionSourceOption::None && Option != EInfusionSourceOption::Raw;
     }
 
-    /** Is this an active infusion (Level > 0 valid)?
-     *  Equivalent to (Option != None). Raw and any element source qualify. */
     inline bool IsInfused(EInfusionSourceOption Option)
     {
         return Option != EInfusionSourceOption::None;
     }
 
-    /** Get display name for UI */
     inline FString GetDisplayName(EInfusionSourceOption Option)
     {
         switch (Option)
@@ -78,9 +70,9 @@ namespace InfusionSourceOptionHelpers
         case EInfusionSourceOption::Innate:
             return TEXT("Innate");
         case EInfusionSourceOption::ActiveRing:
-            return TEXT("Active Adapter"); // D-107
+            return TEXT("Active Adapter");  // D-107
         case EInfusionSourceOption::PrimaryRing:
-            return TEXT("Primary Adapter"); // D-107
+            return TEXT("Primary Adapter");  // D-107
         case EInfusionSourceOption::WeaponCrystal:
             return TEXT("Weapon Crystal");
         case EInfusionSourceOption::Evolution:
