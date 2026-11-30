@@ -35,6 +35,7 @@
 #include "UI/Combat/Battle/BattleHUDWidget.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
 #include "UI/Combat/PieMenuButtonData.h"
+#include "UI/Menus/MenuScreenStyle.h"
 #include "Save/SaveSubsystem.h"
 #include "Misc/ScopeExit.h"
 
@@ -958,6 +959,8 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("a Generic has no element: its class colour, the brown"), View->GetSelectorFill(), Fill);
 		TestNotEqual(TEXT("the colour changed with the turn"), View->GetSelectorFill(), HeroFill);
 		TestEqual(TEXT("and the Act tag with it"), View->GetActTabFill(), Fill);
+		TestEqual(TEXT("B-644b: the durability tab keeps the Act box's black panel"), View->GetDurabilityTabFill(), WoRMenuStyle::PanelColor);
+		TestNotEqual(TEXT("B-644b: ... not the selector's colour"), View->GetDurabilityTabFill(), Fill);
 		TestTrue(TEXT("wor.UI.Print shows it"), View->GetCommandMenuString().Contains(TEXT("selector=")));
 
 		// Every element and class colour: white text on the fill at >= 4.5:1, and an outline that shows on the dark panel.
