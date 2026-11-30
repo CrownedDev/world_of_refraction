@@ -1,0 +1,34 @@
+# PIE — S-6b: the starting kit is set at the Gate (D-288)
+
+**Branch:** `feature/S-6b-gate-start-kit` (first-playable slice).
+**Asked:** Crown, through the brain, 2026-11-30 (D-288): "the gate before you go in you can set your starting loadout which it stays the same until changed". The picked skills go straight into the battle loadout.
+**How it works:**
+- On the Gate, **R / Y** opens the **Starting kit** page (it opened the home loadout before). `wor.UI.GateKit` opens it too and logs every member's kit.
+- One card per member (Q / E to switch): a Generic has Weapon, Skill 1, Skill 2; a Resonator Ring 1, Ring 2; a Refractor Spell 1-3. Up / Down picks a row; Left / Right (or a click) changes it and **saves at once**.
+- At the trial start the saved kit is worn instead of the class kit: the weapon with its 2 skills **slotted**, the 2 rings, a Refractor's 3 spells in its **innate places** (its own come back in the hub).
+- A Generic's skill choices are the starter list's abilities for the picked weapon's type; changing the weapon keeps only skills it can slot.
+- Not built yet: items of choice (Q-S6b), and keeping the kit after a quit to the title (the save step). Until then the kit lasts the session.
+
+**Editor step first (the editor worker):** fill **Starter List** in `DA_Loadout_ClassDefaults` (Details > Starter) from the novice kit (`Design/CharacterDesigns/README.md`, "Starter (novice) kit"), all F tier:
+- **Weapons:** e.g. `DA_Weapon_Sword` and one simple weapon per type you want offered.
+- **Abilities:** 3-4 simplest per weapon type (e.g. Quick Strike, Force Strike, Rally for the sword).
+- **Adapters:** `DA_Ring_Generic` and plain element rings.
+- **Spells:** the Generic spells (Bolt, Missile, Storm, Warding, Mend, Rally…).
+- **Items:** leave for the items step (Q-S6b).
+Click **Print Starter List** (Details > Debug) to check, then save.
+
+**Already proven by tests:** `WoR.UI.GateKit` (rows, stepping, weapon change, save, read-back); `WoR.Pool.ClassDefaultKit` (`MakeStartKit` per class); `WoR.Trial.ClassDefaults` (a run starts on the Gate kit with its skills slotted, a changed kit swaps, a Refractor's spells fill its innate places).
+
+| # | Do this | You should see | Result |
+|---|---|---|---|
+| 1 | In the hub, walk to a trial door and open the Gate; press R (Y on a pad) | The Starting kit card: "< You (Generic) >", "Not set: trials start on the class kit…", rows Weapon, Skill 1, Skill 2 | [ ] |
+| 2 | Press Right on the Weapon row | The weapon changes; the skill rows show skills for that weapon; the line says "Saved: every trial starts with this…" | [ ] |
+| 3 | Down to Skill 1, press Right a few times | It steps through that weapon's skills, never the one in Skill 2 | [ ] |
+| 4 | Press E | The next member's card with its class's rows (Ring 1 / 2 or Spell 1-3) | [ ] |
+| 5 | Backspace, then enter the trial; start the first fight | The Generic attacks with the picked weapon; Skills lists the 2 picked skills, usable (not greyed for no slots) | [ ] |
+| 6 | A Refractor member's turn | Its spell list holds the 3 picked spells | [ ] |
+| 7 | Leave the trial, open the Gate and R again | The same picks, "Saved" | [ ] |
+| 8 | Type `wor.UI.GateKit` in the hub | The log lists each member: set / not set and its rows | [ ] |
+
+**Notes / what went wrong:**
+-

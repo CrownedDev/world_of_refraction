@@ -59,6 +59,6 @@ namespace WoRGateScreen
 
 	WORLD_OF_REFRACTION_API FString GetGateScreenString(UWorld *World);
 
-	// D-221, Q-615
+	// OBSOLETE (D-288: R / Y on the Gate opens the Starting kit page; no longer called, delete after PIE). D-221, Q-615
 	WORLD_OF_REFRACTION_API FText GetLoadoutKitNote();
 }
