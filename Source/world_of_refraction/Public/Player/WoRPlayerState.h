@@ -1,15 +1,4 @@
-// WoRPlayerState.h
-// The player's own state (D-046, B-151): one wallet per player, shared by every member of the
-// player's party (Gold, Prisms, Diamond, all essences). Set as PlayerStateClass by the C++ game
-// modes; a Blueprint game mode must pick it too (its Player State Class).
-//
-// B-227: on a listen server, levels change by seamless travel and CopyProperties carries every
-// player's wallet to the next level's PlayerState.
-// B-090: the banked balances ride across OpenLevel and into the save through USaveSubsystem:
-// the local player's PlayerState banks them at EndPlay and takes them back at BeginPlay. Gold rides
-// along as the save's carried run Gold (CarriedGold) and is cleared at run end.
-// B-279b: each player's form (skin + Manny / Quinn base) replicates here; the local player's comes
-// from UCharacterFormSubsystem (saved there) and every copy dresses its pawn.
+// D-046
 
 #pragma once
 
@@ -69,8 +58,7 @@ public:
 	// D-229
 	void RequestJoinWithPicks(const FPlayerPicks &Picks);
 
-	/** B-232e: a client asks the host to recruit the character RecruitOwner plays (a found character in a run; the
-	 *  host's UPartyInteractionComponent::InviteForClient runs it, invites only). */
+	/** A client asks the host to recruit the character RecruitOwner plays (a found character in a run; the host's UPartyInteractionComponent::InviteForClient runs it, invites only). */
 	UFUNCTION(Server, Reliable)
 	void ServerRecruit(AActor *RecruitOwner);
 
@@ -81,7 +69,7 @@ public:
 	void ServerSetParryPriority(AActor *Fighter, EParryElementPriority Priority);
 
 	bool CommandsFighter(const AActor *Fighter) const;
-	/** B-235b: a map feature's message for this player alone (a Prism pickup), shown on their own screen. */
+	/** A map feature's message for this player alone (a Prism pickup), shown on their own screen. */
 	UFUNCTION(Client, Reliable)
 	void Client_ShowFeatureMessage(const FText &Message);
 
@@ -93,21 +81,19 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerReviveMiniBoss();
 
-	/** B-187e (Q-187e): this player's answer to the open revive vote. */
+	/** This player's answer to the open revive vote. (Q-187e) */
 	UFUNCTION(Server, Reliable)
 	void ServerCastReviveVote(bool bYes);
 
-	/** B-235c: a client uses a map feature (a chest, a memory spot, the Prism pickup): the host runs it for this
-	 *  player's pawn, if it stands in the feature's trigger. */
+	/** A client uses a map feature (a chest, a memory spot, the Prism pickup): the host runs it for this player's pawn, if it stands in the feature's trigger. */
 	UFUNCTION(Server, Reliable)
 	void ServerInteractFeature(class ATrialMapFeature *Feature);
 
-	/** B-235d: the host's run unlocked Memory and it qualifies for this player: their own journal records it and only
-	 *  they see the notice (D-103: hidden unlocks are private). */
+	/** The host's run unlocked Memory and it qualifies for this player: their own journal records it and only they see the notice (D-103: hidden unlocks are private). */
 	UFUNCTION(Client, Reliable)
 	void Client_UnlockMemory(class UMemoryData *Memory, EMemorySource Source);
 
-	/** B-379: one of this player's characters added to a hidden counter in a fight the host ran; their own save counts it. */
+	/** One of this player's characters added to a hidden counter in a fight the host ran; their own save counts it. */
 	UFUNCTION(Client, Reliable)
 	void Client_AddCounter(FName Counter, class UCharacterData *Character);
 	const TArray<TObjectPtr<UCharacterData>> &GetClaimedCharacters() const { return ClaimedCharacters; }
@@ -129,7 +115,7 @@ public:
 	UFUNCTION(Server, Reliable)
 	void ServerReportWallet(const FSavedWallet &Saved, int32 CarriedGold);
 
-	/** B-377b: a client's hidden quest progress, for the host to check its steps (sent on joining and on each change). */
+	/** A client's hidden quest progress, for the host to check its steps (sent on joining and on each change). */
 	UFUNCTION(Server, Reliable)
 	void ServerReportQuests(const TArray<FSavedQuestProgress> &Quests);
 
@@ -138,16 +124,15 @@ public:
 	bool WasQuestOffered(FName QuestId) const { return OfferedQuests.Contains(QuestId); }
 	void MarkQuestOffered(FName QuestId) { OfferedQuests.Add(QuestId); }
 
-	/** B-377b: the host saw this player's own part of an event meet QuestId's current step. */
+	/** The host saw this player's own part of an event meet QuestId's current step. */
 	UFUNCTION(Client, Reliable)
 	void Client_QuestStepMet(FName QuestId, int32 StepIndex);
 
-	/** B-377b: this player's worn gear started Quest at an event the host ran. */
+	/** This player's worn gear started Quest at an event the host ran. */
 	UFUNCTION(Client, Reliable)
 	void Client_StartQuest(class UHiddenQuestData *Quest);
 
-	/** B-235e: a client found Memory itself (its own map spot, fragment or event): the host notes it, and shares one for
-	 *  every character (it lists none) with itself and the other friends (Q-235d rule 3). */
+	/** A client found Memory itself (its own map spot, fragment or event): the host notes it, and shares one for every character (it lists none) with itself and the other friends (Q-235d rule 3). */
 	UFUNCTION(Server, Reliable)
 	void ServerReportFoundMemory(class UMemoryData *Memory, EMemorySource Source);
 
@@ -165,7 +150,7 @@ public:
 	void SetJoinSequence(int32 InJoinSequence) { JoinSequence = InJoinSequence; }
 
 private:
-	/** B-234: one chunk of the host's save; the last one of a checkpoint writes the copy to WoRCheckpoint::SLOT_NAME. */
+	/** One chunk of the host's save; the last one of a checkpoint writes the copy to WoRCheckpoint::SLOT_NAME. */
 	UFUNCTION(Client, Reliable)
 	void Client_ReceiveCheckpointChunk(int32 CheckpointId, int32 ChunkIndex, int32 ChunkCount, int32 UncompressedSize, const TArray<uint8> &Chunk);
 
@@ -216,11 +201,11 @@ private:
 	FLinearColor DressedColour = FLinearColor::Transparent;
 	TWeakObjectPtr<USkeletalMesh> DressedMesh;
 
-	/** B-232: the characters this player commands. */
+	/** The characters this player commands. */
 	UPROPERTY(Replicated)
 	TArray<TObjectPtr<UCharacterData>> ClaimedCharacters;
 
-	/** B-360b: the party members this player commands, by FPartyMember::MemberId. */
+	/** The party members this player commands, by FPartyMember::MemberId. */
 	UPROPERTY(Replicated)
 	TArray<FGuid> ClaimedMembers;
 

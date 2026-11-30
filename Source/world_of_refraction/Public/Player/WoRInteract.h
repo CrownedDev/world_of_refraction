@@ -1,7 +1,3 @@
-// WoRInteract.h
-// B-256 (DRY audit A16): the shared part of the walk-up interactables (trial doors, merchants, trial map
-// features): the nearest one of a class overlapping the player's pawn, and (B-256b) the on-screen interact hint. Range is each actor's trigger volume, so
-// there's no distance parameter. The party interaction keeps its own (it filters by component and view cone).
 
 #pragma once
 

@@ -1,9 +1,3 @@
-// WoRGameState.h
-// B-227 (Design/CoopStateOwnership.md): the replicated state every player of a level shares. Set as
-// GameStateClass by the C++ game modes (a Blueprint game mode must pick it too). B-228: the turn state
-// (UTurnStateComponent); B-232 the run state. B-234b: the players' join order, host first (HostOrder), so a client
-// still knows who hosts next once the host drops (UWoRHostHandOverSubsystem).
-// Debug: GetDebugString, `wor.GameState.Print`.
 
 #pragma once
 

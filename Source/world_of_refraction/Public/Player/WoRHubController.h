@@ -1,15 +1,4 @@
-// WoRHubController.h
-// The one hub / trial controller (D-076 = A, B-158): C++ base for BP_HubPlayerController.
-//   - CommonUI root layout and the hub mode enum (F2a).
-//   - IA_Interact -> the nearest in-range interactable (trial door, merchant, recruit, map
-//     feature) -> Interact() (HubInteract; moved here from AExplorationPlayerController).
-//   - OnPossess -> UPartySessionSubsystem::EnsureLocalParty (creates the solo Trial Party on
-//     first possession, rebinds the leader after every level change), then gives the pawn its
-//     UFieldMovementComponent (B-214a). IA_Field_MovementSkill -> the pawn's active field skill.
-//
-// The Blueprint still owns its BeginPlay: the input mapping context and the party display.
-// Editor step (docs/PIE/B-158.md): delete the BP's IA_Interact and EnsureLocalParty nodes,
-// else E fires twice (EnsureLocalParty twice is harmless: it is a get-or-create).
+// D-076
 
 #pragma once
 
@@ -56,13 +45,11 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Hub|UI")
 	UWoRRootLayout *GetRootLayout() const { return RootLayout; }
 
-	/** B-439: opens the game menu (UPauseMenuWidget) on the menu layer; nothing when a screen is already up.
-	 *  IA_ToggleMenu calls it; also callable from BP / console (wor.UI.Pause). */
+	/** Opens the game menu (UPauseMenuWidget) on the menu layer; nothing when a screen is already up. IA_ToggleMenu calls it; also callable from BP / console (wor.UI.Pause). */
 	UFUNCTION(BlueprintCallable, Category = "Hub|UI")
 	void OpenGameMenu();
 
-	/** B-158: interact with the nearest in-range door / merchant / recruit / map feature.
-	 *  Also callable from BP / console. */
+	/** Interact with the nearest in-range door / merchant / recruit / map feature. Also callable from BP / console. */
 	UFUNCTION(BlueprintCallable, Category = "Hub|Interaction")
 	void InteractWithNearest();
 
@@ -85,8 +72,7 @@ protected:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Hub|Input")
 	TSoftObjectPtr<UInputAction> DefaultInteractAction;
 
-	/** B-214a: uses the possessed pawn's active field skill (double-tap sprint). Leave empty to use
-	 *  DefaultFieldMovementSkillAction. */
+	/** Uses the possessed pawn's active field skill (double-tap sprint). Leave empty to use DefaultFieldMovementSkillAction. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hub|Input")
 	TObjectPtr<UInputAction> FieldMovementSkillAction;
 
@@ -109,15 +95,14 @@ protected:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Hub|Input")
 	TSoftObjectPtr<UInputAction> DefaultFieldSwitchSourceAction;
 
-	/** B-214g: fly up (+) / down (-) while flying, a 1D axis. Leave empty to use DefaultFieldFlyVerticalAction
-	 *  (IA_Field_FlyVertical). */
+	/** Fly up (+) / down (-) while flying, a 1D axis. Leave empty to use DefaultFieldFlyVerticalAction (IA_Field_FlyVertical). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hub|Input")
 	TObjectPtr<UInputAction> FieldFlyVerticalAction;
 
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Hub|Input")
 	TSoftObjectPtr<UInputAction> DefaultFieldFlyVerticalAction;
 
-	/** B-439: opens the game menu. Leave empty to use DefaultToggleMenuAction. */
+	/** Opens the game menu. Leave empty to use DefaultToggleMenuAction. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hub|Input")
 	TObjectPtr<UInputAction> ToggleMenuAction;
 
@@ -145,14 +130,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UWoRRootLayout> RootLayout;
 
-	/** B-443: the interact prompt and the money chip (a viewport widget; local player only). */
+	/** The interact prompt and the money chip (a viewport widget; local player only). */
 	UPROPERTY(Transient)
 	TObjectPtr<class UHubHUDWidget> HubHUD;
 
 	EHubMode CurrentMode = EHubMode::Hub;
 
-	/** B-503e: the field keys made in code (attack, source cycle, fly up / down) when no asset is set; mapped
-	 *  at WoRInputPriority::FIELD_KEYS. */
+	/** The field keys made in code (attack, source cycle, fly up / down) when no asset is set; mapped at WoRInputPriority::FIELD_KEYS. */
 	UPROPERTY(Transient)
 	TObjectPtr<class UInputMappingContext> FieldKeysContext;
 
@@ -174,7 +158,7 @@ private:
 	/** The wheel's keys, made in code and mapped only while it is up (IMC_Field_Wheel, priority FIELD_WHEEL, eaten). (D-217, D-222) */
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> FieldWheelPickAction;
-	/** B-503m5: mapped only to eat the mouse's travel while the wheel is up; the cursor picks (FieldWheelHoverTimer). */
+	/** Mapped only to eat the mouse's travel while the wheel is up; the cursor picks (FieldWheelHoverTimer). */
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> FieldWheelMouseAction;
 	UPROPERTY(Transient)
