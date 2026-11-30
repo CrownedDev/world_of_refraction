@@ -1,4 +1,3 @@
-// LoadoutApparelModel.cpp
 
 #include "UI/Menus/LoadoutApparelModel.h"
 
@@ -28,7 +27,6 @@ namespace LoadoutApparelBuild
 		return GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	}
 
-	/** The member's loadout component and active loadout; OutRefusal says why not (gone, or a lore loadout). */
 	ULoadoutComponent *FindChangeable(UWorld *World, const FLoadoutScreenMember &Member, UInventoryComponent *&OutInventory, FText &OutRefusal)
 	{
 		ULoadoutComponent *Loadout = WoRLoadoutScreen::FindMemberLoadout(World, Member, OutInventory);
@@ -65,7 +63,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutApparel::BuildApparelChoices(const FComba
 		if (!Piece.Apparel || !Piece.PersistentID.IsValid() || Piece.PersistentID == Row.GearID ||
 			LoadoutApparelBuild::FindWorn(Loadout, Piece.PersistentID) != INDEX_NONE)
 		{
-			continue; // the row's own piece, or worn in the other slot
+			continue;
 		}
 		FLoadoutScreenChoice &Choice = Choices.AddDefaulted_GetRef();
 		Choice.Row = WoRLoadoutScreen::BuildApparelRow(Piece);
@@ -86,7 +84,7 @@ bool WoRLoadoutApparel::PutApparel(FCombatLoadout &Loadout, const FLoadoutScreen
 	const int32 Worn = LoadoutApparelBuild::FindWorn(Loadout, Row.GearID);
 	if (Worn == INDEX_NONE)
 	{
-		return ApparelRules::AddApparel(Loadout, Piece); // a free slot (MAX_APPAREL_SLOTS, no budget)
+		return ApparelRules::AddApparel(Loadout, Piece);
 	}
 	if (LoadoutApparelBuild::FindWorn(Loadout, Piece.PersistentID) != INDEX_NONE ||
 		(!Piece.AttachedItem.IsEmpty() && !ApparelRules::CanSocket(Piece.AttachedItem)))
@@ -153,7 +151,7 @@ FText WoRLoadoutApparel::ApplyApparelChoice(UWorld *World, const FLoadoutScreenM
 	{
 		return LOCTEXT("PieceGone", "That piece is no longer yours.");
 	}
-	const FApparelEntry Wearing = *Piece; // a copy: the lambda runs after the store may move
+	const FApparelEntry Wearing = *Piece;
 	FCombatLoadout Probe = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 	if (!PutApparel(Probe, Row, Wearing))
 	{
@@ -163,7 +161,7 @@ FText WoRLoadoutApparel::ApplyApparelChoice(UWorld *World, const FLoadoutScreenM
 	{
 		return Refusal;
 	}
-	Loadout->NotifyApparelChanged(); // B-380c: pools and stat readers re-read it
+	Loadout->NotifyApparelChanged();
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutApparel] %s wears %s"), *Member.Name.ToString(), *GetNameSafe(Wearing.Apparel.Get()));
 	return FText::GetEmpty();
 }

@@ -1,4 +1,3 @@
-// LoadoutSavedModel.cpp
 
 #include "UI/Menus/LoadoutSavedModel.h"
 
@@ -13,7 +12,6 @@
 
 namespace LoadoutSavedBuild
 {
-	/** "Loadout 1" is the first name tried. */
 	constexpr int32 FIRST_NEW_NAME_NUMBER = 1;
 
 	int32 CountCustom(const UInventoryComponent &Inventory)
@@ -147,7 +145,7 @@ FString WoRLoadoutSaved::MakeNewName(const UInventoryComponent &Inventory)
 		const FString Name = FText::Format(LOCTEXT("NewName", "Loadout {0}"), FText::AsNumber(Number)).ToString();
 		if (!LoadoutSavedBuild::NameInUse(Inventory, Name))
 		{
-			return Name; // ends: there are finitely many saved loadouts
+			return Name;
 		}
 	}
 }
