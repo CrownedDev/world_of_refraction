@@ -30,12 +30,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase &Collection) override;
 	virtual void Deinitialize() override;
 
-	/** Game input back for this game's viewport and local players, when the viewport is ignoring game input. Nothing
-	 *  for another game instance's context (a second PIE window), one with no viewport (a dedicated server), or a
-	 *  viewport that takes game input already. True when it gave input back. */
 	bool RestoreGameInput(const FWorldContext &WorldContext);
 
-	/** What FInputModeGameOnly puts on the viewport, without needing a player or a viewport widget. */
 	static void ApplyGameOnly(UGameViewportClient &Viewport);
 
 private:
