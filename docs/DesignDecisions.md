@@ -2879,6 +2879,7 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Status:** ANSWERED (Crown, 2026-11-14, via the desktop operator session) · **Raised:** 2026-11-14 · **Blocks:** B-468
 **Answer (Crown):** the loading screen shows a **spinning nebula** behind **one item or character the player has already met, with its description**. Never one they haven't met.
 **Notes for Claude:** **B-468**. "Met" reads from what the save already records (found items, met characters, the journal's found list); the words are the item's or character's own description. Mockup `front/title/4_loading.png` on `docs/ui-screens-redraw`.
+**Crown's extension (2026-11-30, B-662):** the same screen also covers the title's way into the hub (Continue from the menu level, `WoRFrontEnd::TravelToHub`; Begin already went through `UTrialRunSubsystem::ExitTrial`, which shows it). Fights still have the battle transition, never this screen (D-212).
 
 ### D-202 — Title screen: "WORLD OF REFRACTION", "TALES OF THE VOID"
 **Status:** ANSWERED (Crown, 2026-11-14, via the desktop operator session) · **Raised:** 2026-11-14 · **Blocks:** B-467
