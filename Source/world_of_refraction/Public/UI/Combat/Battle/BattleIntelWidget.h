@@ -1,10 +1,4 @@
-// BattleIntelWidget.h
-// PLACEHOLDER UI (B-586, D-261; refine_final/13_intel.png): the fight's Intel panel, plain C++ (no .uasset). B-587
-// (Crown, D-262): one title line, "◀ Q  name  E ▶" under its side ("You", "Party", "Enemy"), in place of B-586's tab row;
-// then the open page: subline, bars, and its sections
-// (party: Pillars, Stats, Effects; enemy: Weak to, Resists, Effects). Built once in RebuildWidget with fixed row pools;
-// Push only changes texts and visibility (TransBuffer rule). The rules are in BattleIntelView; UBattleHUDWidget owns the
-// open / tab state and pushes. CommonUI replaces it later (D-024).
+// D-261, D-262, D-024
 
 #pragma once
 
@@ -58,21 +52,16 @@ class WORLD_OF_REFRACTION_API UBattleIntelWidget : public UUserWidget
 	GENERATED_BODY()
 
 public:
-	// shortcut: fixed pools sized for today's fights (a party of four, a handful of enemies), upgrade to a scroll box
-	// if a fight outgrows them (extra effects fold into "+N more").
+	// shortcut: fixed pools sized for today's fights (a party of four, a handful of enemies), upgrade to a scroll box if a fight outgrows them (extra effects fold into "+N more").
 	static constexpr int32 MAX_EFFECT_ROWS = 8;
 	static constexpr int32 MAX_ELEMENT_ROWS = 10;
 	static constexpr int32 STAT_ROWS_PER_COLUMN = 6;
 	static constexpr int32 PILLAR_COUNT = 3;
 
-	/** Show Pages[Selected]; the arrows only when there is another page. bCycleKey: the V / R3 footer for the Cycle
-	 *  setting (party, then enemies, then close). Texts only; safe before the widget is built (no-op). */
 	void Push(const TArray<FBattleIntelPage> &Pages, int32 Selected, bool bCycleKey);
 
-	/** A click on an arrow: -1 or 1. The HUD binds it. */
 	FOnBattleIntelStepClicked OnStepClicked;
 
-	/** B-587: the title line's side label, name and footer as shown (specs, wor.UI.Print). */
 	FText GetSideText() const;
 	FText GetTitleText() const;
 	bool AreArrowsShown() const;
