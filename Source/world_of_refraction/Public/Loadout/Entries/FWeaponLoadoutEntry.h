@@ -1,11 +1,3 @@
-// FWeaponLoadoutEntry.h
-// Weapon loadout entry - weapon equipped for combat with assigned abilities and spells
-//
-// ARCHITECTURE:
-// FWeaponInventoryEntry = What you OWN (weapon + crystal state)
-// FWeaponLoadoutEntry = How you USE IT (which abilities/spells assigned)
-//
-// Same weapon can have different loadout configurations (multiple saved loadouts)
 
 #pragma once
 
@@ -34,9 +26,7 @@ struct WORLD_OF_REFRACTION_API FWeaponLoadoutEntry
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
     FWeaponInventoryEntry WeaponEntry;
 
-    /** B-477 (D-209, D-210): the off hand of a weapon set (dual wield), empty for a weapon alone. The entry's sockets
-     *  are the main hand's (WeaponEntry's) and serve the pair; this weapon's own sockets are not read. Which pairs are
-     *  allowed: WeaponSetRules::CheckPair. */
+    /** The off hand of a weapon set (dual wield), empty for a weapon alone. (D-209, D-210) */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
     FWeaponInventoryEntry OffHandEntry;
 
@@ -62,143 +52,96 @@ struct WORLD_OF_REFRACTION_API FWeaponLoadoutEntry
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Overrides")
     bool bUseWeaponParryAnimation = true;
 
-    // ==================== VALIDATION ====================
-
-    /** Check if this loadout entry is valid */
     bool IsValid() const
     {
         return WeaponEntry.IsValid();
     }
 
-    /** B-477: this set holds a second weapon (dual wield). */
     bool HasOffHand() const
     {
         return WeaponEntry.IsValid() && OffHandEntry.IsValid();
     }
 
-    /** Check if weapon can have spells (has crystal or evolution) */
     bool CanHaveSpells() const
     {
         return WeaponEntry.CanCastSpells();
     }
 
-    /** OBSOLETE (B-351, D-145; delete in the D-124 sweep): built-ins are never locked; the player can replace any.
-     *  Get number of locked ability slots (from weapon's preset) */
+    // OBSOLETE (B-351, D-145; delete in the D-124 sweep): built-ins are never locked; the player can replace any.
     int32 GetLockedAbilityCount() const;
 
-    // ==================== ONE SKILL-SLOT LIST (B-351, D-145) ====================
+    // D-145
 
-    /** Slots on this weapon: its tier's count (F 1 .. S 6) plus the attached crystal's (B-098); a stone adds none
-     *  (D-175), so 12 at most. */
+    // D-175
     int32 GetSkillSlotCount() const;
 
-    /** B-410: the tier's slots, which come first; the gem / evolution's slots (B-098) follow them. */
     int32 GetTierSkillSlotCount() const;
 
-    /** B-410: is Slot one the attached gem / evolution adds? */
     bool IsGemSkillSlot(int32 Slot) const;
 
-    /** B-410 (Q-098): may Ability go in Slot? A gem slot takes an ability with no element, a Generic one or one of the
-     *  attached gem's element; a tier slot takes any. On a refusal OutReason (if given) says why, for the player. */
+    // Q-098
     bool CanHoldSkill(int32 Slot, const UAbilityData *Ability, FText *OutReason = nullptr) const;
 
-    /** The list slot by slot (null = an empty slot): the pick, else the built-in at that position. */
     TArray<UAbilityData *> GetSkillSlots() const;
 
-    /** The abilities the weapon offers: the list's filled slots while it is active, else the pre-D-145 merge. */
+    // D-145
     TArray<UAbilityData *> GetSkillSlotAbilities() const;
 
-    /** Replace what Slot holds (a built-in or an empty slot) with Ability; activates the list. False past the count or
-     *  when CanHoldSkill refuses (B-410). */
     bool ReplaceSkill(int32 Slot, UAbilityData *Ability);
 
-    /** Bring back the built-in (or empty) Slot held before a replace; activates the list. False if nothing was replaced. */
     bool RestoreSkill(int32 Slot);
 
-    /** Debug: the list slot by slot, saying which are picks (and the built-in each one hides) and whether it is active. */
     FString GetSkillSlotString() const;
 
-    /** Get number of customizable ability slots. The cap keys on the weapon's own
-     *  tier (CrystalEffectTable::SlotsForContainerTier); MAX_WEAPON_ABILITIES is the
-     *  no-weapon fallback ceiling. Defined in the .cpp — keeps WeaponData +
-     *  CrystalEffectTable includes out of this header. */
     int32 GetCustomizableAbilityCount() const;
 
-    // ==================== ABILITY ACCESS ====================
-
-    /** OBSOLETE (B-351, D-145; delete in the D-124 sweep): the position merge. Get all abilities (locked + customizable) */
+    // OBSOLETE (B-351, D-145; delete in the D-124 sweep): the position merge.
     TArray<UAbilityData *> GetAllAbilities() const;
 
-    /** Get only the locked/preset abilities */
     TArray<UAbilityData *> GetLockedAbilities() const;
 
-    /** Get only the customizable abilities */
     TArray<UAbilityData *> GetCustomizableAbilities() const;
 
-    /** Check if ability slot is locked */
     bool IsAbilitySlotLocked(int32 SlotIndex) const
     {
         return SlotIndex < GetLockedAbilityCount();
     }
 
-    // ==================== SPELL ACCESS ====================
-
-    /** Get all spells: inventory-entry spells as the base list, with
-     *  AssignedSpells applied as a sequential override (replace base slots
-     *  in order, then append any remainder). Capped at MAX_SPELL_SLOTS. */
     TArray<USpellData *> GetAllSpells() const;
 
-    /** GetAllSpells before the slot cap: the spells over the cap are what a fight drops (B-196). */
     TArray<USpellData *> GetAllSpellsUncapped() const;
 
-    /** Spell slots the attached gem / evolution (Q-147) or the weapon's tier allows. */
+    // Q-147
     int32 GetSpellSlotCap() const;
 
-    /** Spells the cap drops. */
     int32 GetSpellsOverCap() const;
 
-    // ==================== ONE SPELL-SLOT LIST (B-351d, D-145) ====================
+    // D-145
 
-    /** The crystal's one spell list slot by slot (null = an empty slot): the pick, else the built-in (the item's crystal
-     *  spells) at that position; GetSpellSlotCap slots. Empty without a crystal that can give spells. */
     TArray<USpellData *> GetSpellSlots() const;
 
-    /** Replace what Slot holds with Spell; activates the list (the loadout's AssignedSpells then stop playing). False
-     *  without a spell-giving crystal or past the cap. */
     bool ReplaceSpell(int32 Slot, USpellData *Spell);
 
-    /** Bring back the built-in (or empty) Slot held before a replace; activates the list. False if nothing was replaced. */
     bool RestoreSpell(int32 Slot);
 
-    /** Debug: the spell list slot by slot (picks, the built-in each hides) and whether it is active. */
     FString GetSpellSlotString() const;
 
-    /** Get spell count (delegates to inventory entry) */
     int32 GetSpellCount() const
     {
         return WeaponEntry.GetSpellCount();
     }
 
-    // ==================== VALIDATION HELPERS ====================
-
-    /** Validate abilities match weapon type and are owned */
     bool ValidateAbilities(const struct FAbilityCollection &OwnedAbilities) const;
 
-    /** Validate spells match crystal element and are owned */
     bool ValidateSpells(const struct FSpellCollection &OwnedSpells) const;
 
-    /** Full validation */
     bool Validate(const FAbilityCollection &OwnedAbilities, const FSpellCollection &OwnedSpells) const
     {
         return ValidateAbilities(OwnedAbilities) && ValidateSpells(OwnedSpells);
     }
 
-    // ==================== INITIALIZATION ====================
-
-    /** Initialize from weapon, copying preset abilities */
     void InitializeFromWeapon();
 
-    /** Clear all assignments */
     void Clear()
     {
         WeaponEntry = FWeaponInventoryEntry();
