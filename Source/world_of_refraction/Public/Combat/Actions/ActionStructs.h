@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Combat/Actions/EActionType.h"
+#include "Combat/Actions/ActionPipsRules.h"
 #include "Skills/Definitions/ESpellElement.h"
 #include "Skills/Definitions/ESpellSource.h"
 #include "Skills/Effects/ESkillEffectType.h"
@@ -122,9 +123,14 @@ struct WORLD_OF_REFRACTION_API FAction
 	}
 
 	/** B-170c (Q-170b, Q-170c): the banked actions this costs. A skill or spell its asset's ActionCost, an item
-	 *  its table cost; Defend, End Turn, a switch and Flee are free, and so is a ritual's fire (paid at arming).
+	 *  its table cost; Defend DEFEND_COST (B-645); End Turn, a switch and a ritual's fire (paid at arming) are free;
+	 *  Flee is 0 here and spends the whole bank (D-282, ACombatOrchestrator::PayActionCost).
 	 *  Body in ActionStructs.cpp (needs the skill and item types). */
 	int32 GetActionCost() const;
+
+	/** B-645 (D-282): the category this counts toward (ActionPipsRules::CanUseCategory): Skill for an attack, ability or
+	 *  spell (arming a ritual too), Utility for an item or Flee, Defend for Defend, Free for the rest and a ritual's fire. */
+	EWoRActionCategory GetActionCategory() const;
 
 	// Body in ActionStructs.cpp — needs USkillDataBase's full type to call SkillData->IsAttack() for the
 	// "Basic Attack" vs "Ability" label (the forward declaration here can't reach the virtual).

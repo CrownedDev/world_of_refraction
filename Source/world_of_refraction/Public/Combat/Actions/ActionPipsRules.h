@@ -5,33 +5,74 @@
 // REGAIN_STEP of Reflex value (B-170i), which never fills the bank past Max. Pure maths, no actor: the character component
 // reads its sources and asks these functions. B-170c adds the action cost (ACTION_COST_DEFAULT, the cost check).
 // Debug: UActionPipsDebug (wor.Actions.Print).
+// B-645 (D-282, Crown 2026-11-29): Max Actions comes from Reflex only, in three bands (MaxActionsForReflexValue); the
+// regain is +1 a turn (ACTIONS_REGAIN_PER_TURN), plus effects and the Action Stone; a fight starts at full Max. Each
+// action belongs to a category (EWoRActionCategory) with its per-turn limit (CanUseCategory). The action-point Max and
+// the Reflex regain below are OBSOLETE, kept until PIE.
 
 #pragma once
 
 #include "CoreMinimal.h"
 
+/** B-645 (D-282): what an action counts as for the per-turn limits. Skill: Attack, Ability, Spell, arming a Ritual.
+ *  Utility: an item (a stone's combat use too), Position (a row move), Flee. Defend: its own, once a turn. Free: weapon
+ *  switch, End Turn, an infusion pick, a ritual's own fire turn. */
+enum class EWoRActionCategory : uint8
+{
+	Free,
+	Skill,
+	Utility,
+	Defend
+};
+
+/** B-645 (D-282): what the holder used this turn, for the per-turn limits (per-fight, on the character component). */
+struct FWoRTurnActionUse
+{
+	int32 Skills = 0;
+	int32 Utility = 0;
+	bool bDefended = false;
+	bool bMoved = false;
+};
+
 namespace ActionPipsConstants
 {
-	/** Max Actions with no action points (Crown, Q-170). */
+	/** OBSOLETE (B-645, D-282): Max Actions no longer reads action points. Max Actions with no action points (Q-170). */
 	constexpr int32 MAX_ACTIONS_BASE = 2; // TODO: tune
-	/** Action points per extra Max Action; only whole blocks count (Crown, Q-170). */
+	/** OBSOLETE (B-645, D-282), see above. Action points per extra Max Action (Q-170). */
 	constexpr int32 ACTION_POINTS_PER_ACTION = 100; // TODO: tune
-	/** Q-170j (Crown, 2026-11-12): the hard cap on Max Actions, buffs included: Max = min(2 + whole action points
-	 *  / 100, 5). Five small skills, or one large and one medium. Bonus actions above Max are capped separately. */
-	constexpr int32 MAX_ACTIONS_CAP = 5;
+	/** B-645 (D-282, Crown): Max Actions by Reflex band: low, medium, high. */
+	constexpr int32 MAX_ACTIONS_LOW = 2;
+	constexpr int32 MAX_ACTIONS_MEDIUM = 4;
+	constexpr int32 MAX_ACTIONS_HIGH = 6;
+	/** B-645 (Q-645): the Reflex value (in REGAIN_STEPs) where the medium and the high band start: below one step is low,
+	 *  one step medium, two steps high (the old regain's 2 and 3 breakpoints, so a build keeps its place). */
+	constexpr float REFLEX_STEPS_FOR_MEDIUM = 1.0f; // TODO: tune
+	constexpr float REFLEX_STEPS_FOR_HIGH = 2.0f; // TODO: tune
+	/** The hard cap on Max Actions, buffs included (Q-170j; B-645: the high band). Bonus actions above Max are capped
+	 *  separately. */
+	constexpr int32 MAX_ACTIONS_CAP = MAX_ACTIONS_HIGH;
 	/** Q-170j (Crown): bonus actions above Max (an S-tier Emerald, a Gain Action) stop this far past Max, so a bank
 	 *  never passes 5 + 4 = 9 (three large skills). */
 	constexpr int32 MAX_BONUS_ACTIONS = 4;
 	/** Q-170j (Crown): a skill's action cost is 1 (small), 2 (medium) or 3 (large). */
 	constexpr int32 ACTION_COST_MIN = 1;
 	constexpr int32 ACTION_COST_MAX = 3;
-	/** Q-170j (Crown): at most this many actions that cost actions per turn; End Turn, Defend and weapon
-	 *  switching don't count. The turn ends at the limit; the actions left stay banked (within the caps). */
-	constexpr int32 SKILLS_PER_TURN_MAX = 3;
+	/** B-645 (D-282, Crown): at most this many Skill actions a turn (was 3, Q-170j). */
+	constexpr int32 SKILLS_PER_TURN_MAX = 2;
+	/** B-645 (D-282, Crown): at most this many Utility actions a turn. */
+	constexpr int32 UTILITY_PER_TURN_MAX = 2;
+	/** B-645 (D-282, Crown): Defend costs 1, once a turn; Position (a row move) costs 1, once a turn. */
+	constexpr int32 DEFEND_COST = 1;
+	constexpr int32 POSITION_COST = 1;
+	/** B-645 (D-282, Crown): an item costs 1, an S-tier item 2. */
+	constexpr int32 ITEM_COST = 1;
+	constexpr int32 ITEM_COST_S_TIER = 2;
+	/** B-645 (D-282, Crown): the regain at each of the holder's own turn starts; effects and the Action Stone add more. */
+	constexpr int32 ACTIONS_REGAIN_PER_TURN = 1;
 
-	/** Actions regained per turn below the first Reflex threshold (Crown, Q-170). */
+	/** OBSOLETE (B-645): the Reflex regain's base, kept until PIE. Actions regained below the first threshold (Q-170). */
 	constexpr int32 ACTIONS_REGAIN_BASE = 1; // TODO: tune
-	/** D-274 (Crown, 2026-11-24): the bank every fighter starts a fight with, whatever its regain. */
+	/** OBSOLETE (B-645, D-282: a fight starts at full Max). D-274's fight-start bank. */
 	constexpr int32 ACTIONS_AT_FIGHT_START = 1;
 	/** B-170i (Crown, 2026-11-12): Reflex points per +1 regain, times the character's natural Body multiplier.
 	 *  15 = about a sixth of the 93-point stat budget: a light Reflex build (~15 points) regains 2, a focused one
@@ -103,7 +144,69 @@ struct FWoRActionPointLayers
 
 namespace ActionPipsRules
 {
-	/** MAX_ACTIONS_BASE + one per whole ACTION_POINTS_PER_ACTION, at most MAX_ACTIONS_CAP. */
+	/** B-645 (D-282, Q-645): Max Actions from the Reflex value (UCharacterDataComponent::GetRegainReflexValue) over its
+	 *  step (GetRegainReflexStep): low MAX_ACTIONS_LOW, medium MAX_ACTIONS_MEDIUM, high MAX_ACTIONS_HIGH. A step of 0
+	 *  or less reads low. */
+	inline int32 MaxActionsForReflexValue(float ReflexValue, float Step)
+	{
+		if (Step <= KINDA_SMALL_NUMBER)
+		{
+			return ActionPipsConstants::MAX_ACTIONS_LOW;
+		}
+		// The tolerance keeps an exact multiple reached through a Body boost on its band (as the old regain did).
+		const float Steps = FMath::Max(0.0f, ReflexValue) / Step + KINDA_SMALL_NUMBER;
+		if (Steps >= ActionPipsConstants::REFLEX_STEPS_FOR_HIGH)
+		{
+			return ActionPipsConstants::MAX_ACTIONS_HIGH;
+		}
+		return Steps >= ActionPipsConstants::REFLEX_STEPS_FOR_MEDIUM ? ActionPipsConstants::MAX_ACTIONS_MEDIUM
+																	 : ActionPipsConstants::MAX_ACTIONS_LOW;
+	}
+
+	/** B-645 (D-282): what an S-tier item costs over any other (ITEM_COST / ITEM_COST_S_TIER). */
+	inline int32 ItemCostForTier(bool bSTier)
+	{
+		return bSTier ? ActionPipsConstants::ITEM_COST_S_TIER : ActionPipsConstants::ITEM_COST;
+	}
+
+	/** B-645 (D-282): whether one more action of Category fits this turn's limits. */
+	inline bool CanUseCategory(EWoRActionCategory Category, const FWoRTurnActionUse &Use)
+	{
+		switch (Category)
+		{
+		case EWoRActionCategory::Skill:
+			return Use.Skills < ActionPipsConstants::SKILLS_PER_TURN_MAX;
+		case EWoRActionCategory::Utility:
+			return Use.Utility < ActionPipsConstants::UTILITY_PER_TURN_MAX;
+		case EWoRActionCategory::Defend:
+			return !Use.bDefended;
+		default:
+			return true;
+		}
+	}
+
+	/** B-645 (D-282): a Position (row move) fits: once a turn, and within the Utility limit. */
+	inline bool CanUsePosition(const FWoRTurnActionUse &Use)
+	{
+		return !Use.bMoved && CanUseCategory(EWoRActionCategory::Utility, Use);
+	}
+
+	/** B-645 (D-282): Flee only at a full bank (at or above Max), and it spends all of it. */
+	inline bool CanFlee(int32 CurrentActions, int32 MaxActions)
+	{
+		return CurrentActions > 0 && CurrentActions >= MaxActions;
+	}
+
+	/** B-645 (D-282): the turn may go on while actions are left and some category still fits. */
+	inline bool CanActMore(int32 CurrentActions, const FWoRTurnActionUse &Use)
+	{
+		return CurrentActions > 0 &&
+			   (CanUseCategory(EWoRActionCategory::Skill, Use) || CanUseCategory(EWoRActionCategory::Utility, Use) ||
+				CanUseCategory(EWoRActionCategory::Defend, Use));
+	}
+
+	/** OBSOLETE (B-645, D-282): Max Actions no longer reads action points; kept until PIE.
+	 *  MAX_ACTIONS_BASE + one per whole ACTION_POINTS_PER_ACTION, at most MAX_ACTIONS_CAP. */
 	inline int32 MaxActionsForPoints(int32 ActionPoints)
 	{
 		const int32 WholeActions = FMath::Max(0, ActionPoints) / ActionPipsConstants::ACTION_POINTS_PER_ACTION;
@@ -130,7 +233,8 @@ namespace ActionPipsRules
 							   ActionPipsConstants::ACTION_POINTS_PER_ACTION);
 	}
 
-	/** B-170i (Crown, 2026-11-12): the regain is 1 + one per whole Step of Reflex value (UCharacterDataComponent::
+	/** OBSOLETE (B-645, D-282: the regain is ACTIONS_REGAIN_PER_TURN; Reflex sets Max): kept until PIE.
+	 *  B-170i (Crown, 2026-11-12): the regain is 1 + one per whole Step of Reflex value (UCharacterDataComponent::
 	 *  GetRegainReflexValue / GetRegainReflexStep), at most MAX_ACTIONS_CAP; a Step of 0 or less gives the base. */
 	inline int32 RegainForReflexValue(float ReflexValue, float Step)
 	{
@@ -215,11 +319,11 @@ namespace ActionPipsRules
 		return FMath::Min(Current, FMath::Max(0, MaxActions));
 	}
 
-	/** D-274 (Crown, 2026-11-24): every fighter, party and enemy, starts a fight with ACTIONS_AT_FIGHT_START banked,
-	 *  capped at Max; the regain starts on its second turn (was: the regain, Q-170). */
+	/** B-645 (D-282, Crown 2026-11-29): every fighter, party and enemy, starts a fight with a full bank (Max); the
+	 *  regain starts on its second turn (replaces D-274's 1). */
 	inline int32 ActionsAtFightStart(int32 MaxActions)
 	{
-		return FMath::Clamp(ActionPipsConstants::ACTIONS_AT_FIGHT_START, 0, MaxActions);
+		return FMath::Max(0, MaxActions);
 	}
 
 	/** B-170c (Q-170b): a cost above Max Actions can never be paid, so the skill is unusable (greyed). */
