@@ -1,6 +1,4 @@
-// BoundGearSpec.cpp
-// B-192 (D-033, Q-192): an item can belong to a lord; anyone can wear it, only the lord gets its
-// bound bonus, and the bonus line is hidden from everyone else.
+// D-033, Q-192
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -36,7 +34,6 @@ BEGIN_DEFINE_SPEC(FBoundGearSpec, "WoR.Equipment.BoundGear",
 	UWeaponData *Sword = nullptr;
 	UCharacterData *Lord = nullptr;
 
-	/** Data's character, a Generic wearing Weapon as its primary. */
 	ULoadoutComponent *SpawnWearing(UCharacterData *Data, UWeaponData *Weapon)
 	{
 		Data->CharacterClass = ECharacterClass::Generic;

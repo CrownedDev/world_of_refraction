@@ -1,7 +1,4 @@
-// BossTriggersSpec.cpp
-// B-211 (D-100 part 1, Q-211): a boss's own trigger fires when every condition holds in the fight
-// (who is in the party, what they wear and its level): the right wearer and item weaken the boss,
-// the wrong wearer doesn't; steps add up; phases change; a memory no longer changes the boss.
+// D-100, Q-211
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -41,7 +38,6 @@ BEGIN_DEFINE_SPEC(FBossTriggersSpec, "WoR.Boss.Triggers",
 	UWeaponData *OldSword = nullptr;
 	UBossData *BossData = nullptr;
 
-	/** A party member for Data wearing Weapon as its primary. */
 	AActor *SpawnWearing(UCharacterData *Data, UWeaponData *Weapon)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Data);
@@ -54,7 +50,6 @@ BEGIN_DEFINE_SPEC(FBossTriggersSpec, "WoR.Boss.Triggers",
 		return Actor;
 	}
 
-	/** "If Lord wears the old sword -> Results". */
 	FBossTrigger LordWithOldSword(const TArray<EBossTriggerResult> &Results) const
 	{
 		FBossTriggerCondition Worn;
@@ -192,4 +187,4 @@ void FBossTriggersSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

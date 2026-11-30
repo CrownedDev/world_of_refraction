@@ -1,7 +1,4 @@
-// BrokenDarknessPersistSpec.cpp
-// B-348c (Q-348b, Crown 2026-11-08): Broken Darkness is persistent in and out of the run. A party member whose record
-// says it broke spawns in Broken Darkness; banking writes the state and strain back; the run's end clears the strain
-// only. The save round trip is in SaveSpec.
+// Q-348b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -24,8 +21,6 @@ TUniquePtr<FWoRTestWorld> TestWorld;
 UPartySessionSubsystem *PartySession = nullptr;
 UCharacterData *Member = nullptr;
 
-/** Review: as ACombatCharacter builds it: the character component first (its BeginPlay runs first and seeds the
- *  manager), then the Broken Darkness manager's own BeginPlay, which must not undo the seeding. */
 UBrokenDarknessManager *SpawnWithManager(UCharacterData *Data)
 {
 	UWorld *World = TestWorld->GetWorld();
@@ -39,8 +34,8 @@ UBrokenDarknessManager *SpawnWithManager(UCharacterData *Data)
 	UCharacterDataComponent *CharComp = NewObject<UCharacterDataComponent>(Actor);
 	CharComp->CharacterData = Data;
 	Actor->AddInstanceComponent(CharComp);
-	CharComp->RegisterComponent(); // BeginPlay: the init cascade (flip, absorption, strain)
-	Manager->RegisterComponent();  // then the manager's BeginPlay
+	CharComp->RegisterComponent();
+	Manager->RegisterComponent();
 	return Manager;
 }
 END_DEFINE_SPEC(FBrokenDarknessPersistSpec)
@@ -126,4 +121,4 @@ void FBrokenDarknessPersistSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
