@@ -125,6 +125,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [B-650](B-650.md) | `feature/B-650-evolution-goes-first` | An evolution picked in a gear entry goes in first; the weapon moves down (D-284) | Pending |
 | [B-651](B-651.md) | `fix/B-651-act-plate-actions-only` | The battle Act plate reads "Act 1/1", no Skills / Utility counters; the limits still refuse with a message | Pending |
 | [B-652](B-652.md) | `feature/B-652-cosmetics-sections` | The Cosmetics page's Weapon / Adapter / Evolution are collapsible sections, no selector | Pending |
+| [B-653](B-653.md) | `feature/B-653-skills-sections` | The Skills page's entries are collapsible sections ("Arming Sword  0/12 ▾"), no selector, title or Skill slots line | Pending |
 | [B-654](B-654.md) | `feature/B-654-raw-infusion-look` | A Raw infusion plays DA_InfusionLook_Raw (after the editor sets it on DA_ImpactVisualDefaults); none set: its old glow | Pending |
 | [B-650](B-650.md) (B-650b) | `feature/B-650b-evolution-displaces` | An evolution never refused for room: the piece it pushes out goes back to the inventory, named (rows 5, 7-9) | Pending |
 | [B-644](B-644.md) | `feature/B-644-combat-keys-infusion-chips` (built 2026-11-29) | Battle menu keys (E / Q / A / D), one chip per element with ×N, clickable chips, the W / S grid, the short durability tab | Pending |

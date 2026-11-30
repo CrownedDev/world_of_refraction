@@ -205,10 +205,11 @@ public:
 	 *  Skills | Apparel in a ring. */
 	void SwitchTab(int32 Delta = 1);
 	bool IsOnSkillsTab() const { return Mode == ELoadoutV2Mode::SkillRows || Mode == ELoadoutV2Mode::SkillPicker; }
-	/** B-629, Left / Right on the Skills tab's slots (and a click on its selector): the next entry (Delta > 0) or the one
-	 *  before, in a ring; its first slot lit. */
-	void TurnSkillEntry(int32 Delta);
-	int32 GetSkillEntry() const { return SkillEntry; }
+	/** B-653: the entry the lit Skills line belongs to (the picker's: its slot's), or INDEX_NONE. */
+	int32 GetSkillEntry() const;
+	/** B-653 (Crown): A or a click on a Skills entry's header opens or closes its section; the header stays lit. */
+	void ToggleSkillSection(int32 Entry);
+	bool IsSkillSectionOpen(int32 Entry) const { return !ClosedSkillEntries.Contains(Entry); }
 	/** B-629, Left / Right in the skill picker (and a click on its selector): Fits this slot, or All learned (the ones
 	 *  that can't go here too, greyed with the reason). The picker opens on Fits this slot. */
 	void SetSkillsAllLearned(bool bAll);
@@ -765,14 +766,8 @@ private:
 	/** Debug: the Skills tab as shown (WoRLoadoutV2Skills::GetSkillsString), logged when the tab opens. */
 	void LogSkillsTab() const;
 	FLoadoutV2SkillsPage SkillsPage;
-	/** The entry whose slots are shown (SkillRows, SkillPicker). */
-	int32 SkillEntry = 0;
-	// B-629: the ‹ entry › selector over the slots (one word: the lit entry; the title says which of how many).
-	WoRMenuStyle::FChipRow SkillEntryChips;
-	UPROPERTY(Transient)
-	TObjectPtr<UBorder> SkillEntryPlate;
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UWidget>> SkillEntryUnderlines;
+	/** B-653 (Crown): the closed Skills entries (of SkillsPage.Entries); every entry opens again for another character. */
+	TSet<int32> ClosedSkillEntries;
 	// B-629: the picker's ‹ Fits this slot  All learned › selector.
 	bool bSkillsAllLearned = false;
 	WoRMenuStyle::FChipRow SkillFitsChips;
@@ -892,8 +887,6 @@ private:
 	/** The loadout in use, top right ("Bruiser (2 of 5)"). */
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> LoadoutNameText;
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> CellsText;
 	/** B-482: the details box's frame, hidden when the box has nothing to say. */
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> DetailsBox;
