@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [B-574c](B-574c.md) | `fix/B-574c-target-rows-say-you` (written unbuilt, cloud) | The battle menu's target rows read You for your own character (item ally lists), the same as the cards | Pending |
 | [Weapon glow + trail](WeaponGlowTrail.md) | `feature/weapon-glow-trail` | An attack's infusion glow rides the weapon's own mesh and follows swaps; Slash / Thrust / Smash weapon trails (empty slots, editor steps listed), window or Impact fallback, element tint; `wor.Debug.WeaponTrail` | Pending |
 | [B-507](B-507.md) | `feature/B-505-worn-gear-record`, `feature/B-506-maps-wear-the-record`, `feature/B-507-save-worn-gear` (in dev, built 2026-11-15) | D-221 stage 1: a character's gear, the weapon in hand and the wheel pick are kept through hub → trial → fight → trial and a save and load (`wor.Loadout.PrintWorn`); old saves wiped (v40) | Pending |
 | [B-510](B-510.md) | `feature/B-508-run-start-snapshot`, `feature/B-509-kept-endings-hub-gear`, `feature/B-510-lost-run-tier-drop` (in dev, built 2026-11-15) | D-221 stage 1b: an extract or a boss win keeps the worn gear and worn finds (hub gear, not sellable); out of wipes keeps no finds and drops worn pieces 3 tiers; a quit or a closed game drops tier, then puts the run-start gear back; old saves wiped (v41) | Pending |
