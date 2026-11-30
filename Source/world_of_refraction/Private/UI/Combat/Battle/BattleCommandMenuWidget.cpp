@@ -396,13 +396,15 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		Tab->SetVisibility(ESlateVisibility::HitTestInvisible);
 		TabText = MakeText(WidgetTree, TabFontSize, WoRMenuStyle::CyanColor, /*bBold=*/true);
 		Tab->SetContent(TabText);
-		// B-627 (Crown: "a seperate box next to act so it looks like a seond tab"): the durability in its own tab, same plate
-		// and height as Act's, smaller text.
+		// B-627 (Crown: "a seperate box next to act so it looks like a seond tab"): the durability in its own tab, Act's
+		// height, smaller text; B-644b: on the Act box's black panel.
 		UHorizontalBox *Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Tabs"));
 		Tabs->SetVisibility(ESlateVisibility::SelfHitTestInvisible);
 		WoRMenuStyle::AddToRow(Tabs, Tab, FMargin(0.0f, 0.0f, RowGap, 0.0f))->SetVerticalAlignment(VAlign_Fill);
 		UBorder *DurabilityTab = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DurabilityTab"));
-		DurabilityTab->SetBrush(TabBrush);
+		// B-644b (Crown: the tan plate looked wrong): the Act box's black panel and quiet outline, never the selector's colour.
+		static const FSlateRoundedBoxBrush DurabilityBrush(WoRMenuStyle::PanelColor, BattleCommandMenuBuild::CutCorner(), WoRMenuStyle::OffColor, FrameOutline);
+		DurabilityTab->SetBrush(DurabilityBrush);
 		DurabilityTab->SetPadding(FMargin(RowPaddingX * 1.5f, RowPaddingY));
 		DurabilityTab->SetVerticalAlignment(VAlign_Center);
 		DurabilityTab->SetVisibility(ESlateVisibility::HitTestInvisible);
@@ -753,6 +755,12 @@ bool UBattleCommandMenuWidget::DoesTitleWrap() const
 FLinearColor UBattleCommandMenuWidget::GetActTabFill() const
 {
 	const UBorder *Tab = TabText ? Cast<UBorder>(TabText->GetParent()) : nullptr;
+	return Tab ? Tab->Background.TintColor.GetSpecifiedColor() : FLinearColor::Transparent;
+}
+
+FLinearColor UBattleCommandMenuWidget::GetDurabilityTabFill() const
+{
+	const UBorder *Tab = DurabilityText ? Cast<UBorder>(DurabilityText->GetParent()) : nullptr;
 	return Tab ? Tab->Background.TintColor.GetSpecifiedColor() : FLinearColor::Transparent;
 }
 
@@ -1186,11 +1194,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	if (DurabilityText)
 	{
 		DurabilityText->SetText(FText::Join(LOCTEXT("DurabilitySeparatorNow", "  "), DurabilityLines)); // B-644: "AD 100  WD 100"
-		WoRMenuStyle::SetShown(DurabilityText->GetParent(), bShowing && !DurabilityLines.IsEmpty());
-		if (UBorder *DurabilityTab = Cast<UBorder>(DurabilityText->GetParent()))
-		{
-			DurabilityTab->SetBrush(FSlateRoundedBoxBrush(SelectorFill, BattleCommandMenuBuild::CutCorner(), SelectorOutline, FrameOutline)); // Act's plate
-		}
+		WoRMenuStyle::SetShown(DurabilityText->GetParent(), bShowing && !DurabilityLines.IsEmpty()); // B-644b: its black plate is set once, at build
 	}
 	const int32 Lit = GetLitRow(); // B-582c: W / S's row, else the highlighted target's
 	for (int32 Index = 0; Index < RowButtons.Num(); ++Index)
