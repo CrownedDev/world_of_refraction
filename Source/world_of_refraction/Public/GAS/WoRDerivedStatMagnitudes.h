@@ -22,7 +22,6 @@ public:
 	virtual float CalculateBaseMagnitude_Implementation(const FGameplayEffectSpec &Spec) const override;
 
 protected:
-	/** Constructor only: the magnitude is ForStat(Stat).Clamp(From) x Coefficient. */
 	void Init(const FGameplayAttribute &From, ESubStat Stat, float Coefficient);
 
 private:

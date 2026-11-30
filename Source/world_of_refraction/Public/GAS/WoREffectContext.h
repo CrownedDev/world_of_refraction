@@ -59,12 +59,10 @@ struct WORLD_OF_REFRACTION_API FWoREffectIdentity
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	bool bKeyedIce = false;
 
-	/** B-042g (part 1): one application's value (FActiveSkillEffect::EffectValue, before stacks): the Ignore Defense
-	 *  flag test reads it per application (D-086). The GE's SetByCaller.Magnitude is the stacked value. */
+	/** One application's value (FActiveSkillEffect::EffectValue, before stacks): the Ignore Defense flag test reads it per application (D-086). */
 	UPROPERTY(BlueprintReadOnly, Category = "Effect")
 	float EffectValue = 0.0f;
 
-	/** Same identity as the enum path's (USkillEffectManager::FindEffectByIdentity): EffectID and source. */
 	bool IsSameIdentity(const FWoREffectIdentity &Other) const
 	{
 		return EffectID == Other.EffectID && SourceKey == Other.SourceKey;
@@ -82,16 +80,12 @@ struct WORLD_OF_REFRACTION_API FWoREffectContext : public FGameplayEffectContext
 
 	FWoREffectIdentity Identity;
 
-	/** A damage spec's gathered inputs (B-042e, UWoRDamageExecution). Authority only: not net serialized. */
 	TSharedPtr<const FWoRDamageRequest> DamageRequest;
 
-	/** A buildup spec's gathered inputs (B-042l, UWoRBuildupExecution). Authority only: not net serialized. */
 	TSharedPtr<const FWoRBuildupRequest> BuildupRequest;
 
-	/** A DOT / HOT tick spec's request (B-042n, UWoRTickExecution). Authority only: not net serialized. */
 	TSharedPtr<const FWoRTickRequest> TickRequest;
 
-	/** The WoR context behind a handle, or null when the handle holds another kind (or none). */
 	static const FWoREffectContext *Get(const FGameplayEffectContextHandle &Handle);
 	static FWoREffectContext *GetMutable(FGameplayEffectContextHandle &Handle);
 
