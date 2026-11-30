@@ -1,4 +1,3 @@
-// EffectDefinition.cpp
 
 #include "Skills/Effects/EffectDefinition.h"
 #include "Debug/Skills/SkillEffectDebug.h"
@@ -32,12 +31,10 @@ void UEffectDefinition::PostEditChangeChainProperty(FPropertyChangedChainEvent &
 {
     Super::PostEditChangeChainProperty(PropertyChangedEvent);
 
-    // Each bundled effect owns its threshold-visibility flags; sync them so the
-    // ConditionThreshold / SecondaryThreshold / TargetThreshold EditConditions stay live.
     for (FSkillEffect &Effect : Effects)
     {
         Effect.SyncThresholdFlags();
-        Effect.MigrateConditionGroup(/*bRebuild=*/true); // B-337e: the group follows the edited old rows
+        Effect.MigrateConditionGroup(/*bRebuild=*/true);
     }
 }
 
@@ -45,9 +42,6 @@ EDataValidationResult UEffectDefinition::IsDataValid(FDataValidationContext &Con
 {
     EDataValidationResult Result = Super::IsDataValid(Context);
 
-    // Sole stable-ID guard: this bundle's effects index 0..N-1 in its DefID*100 window, so
-    // the effect count must stay <= EFFECT_ID_SUBBAND_MAX + 1 (=10) and each effect's
-    // payloads <= MAX_PAYLOADS (=9), or packed cast/equipment EffectIDs collide.
     if (Effects.Num() > EffectIdentity::EFFECT_ID_SUBBAND_MAX + 1)
     {
         Context.AddError(FText::FromString(FString::Printf(
@@ -70,7 +64,7 @@ EDataValidationResult UEffectDefinition::IsDataValid(FDataValidationContext &Con
             const FString TypeName = UEnum::GetValueAsString(Payload.EffectType);
             if (SkillEffectClassification::IsRetired(Payload.EffectType))
             {
-                // D-056: the generic Speed Buff / Debuff do nothing.
+                // D-056
                 Context.AddError(FText::FromString(FString::Printf(
                     TEXT("Effect %d uses %s, which is retired (D-056) and does nothing. Pick a current type."),
                     i, *TypeName)));
@@ -78,8 +72,7 @@ EDataValidationResult UEffectDefinition::IsDataValid(FDataValidationContext &Con
             }
             else if (SkillEffectClassification::IsTurnSpeedFamily(Payload.EffectType))
             {
-                // B-170g (Q-170h, Q-170g2): retired with action pips. A warning, not an error, while the speed timeline
-                // still reads it (wor.Turns.ActionPips 0); B-170h deletes the reads.
+                // Q-170h
                 Context.AddWarning(FText::FromString(FString::Printf(
                     TEXT("Effect %d uses %s: Turn Speed is retired with action pips (B-170) and does nothing once they're on. "
                          "Use Gain / Lose Action or Max Actions Up / Down instead."),
@@ -98,8 +91,6 @@ EDataValidationResult UEffectDefinition::IsDataValid(FDataValidationContext &Con
             }
             else if (SkillEffectClassification::CountsWholeActions(Payload.EffectType))
             {
-                // B-170d (Q-170d2): the action effects count whole actions in Value; Duration is the timing (Gain / Lose:
-                // 0 = now, N = the Nth turn start) or the span (Max Actions); a permanent one is refused at runtime.
                 if (Payload.Value <= 0)
                 {
                     Context.AddWarning(FText::FromString(FString::Printf(
