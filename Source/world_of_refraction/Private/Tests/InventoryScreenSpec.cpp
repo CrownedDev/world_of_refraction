@@ -714,6 +714,7 @@ void FInventoryScreenSpec::Define()
 			TestTrue(TEXT("the stone came off"), Inventory->FindOwnedWeapon(DaggerID)->StoneSocket.IsEmpty());
 			TestTrue(TEXT("the fixed crystal stays"), Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.Crystal.Id == Gem);
 			TestFalse(TEXT("the note says why"), Note.IsEmpty());
+			TestFalse(TEXT("a worn piece is refused"), WoRLoadoutScreen::StripSockets(World(), Member, IDOf(Sword), Note).IsEmpty());
 		});
 
 		It("on the Inventory page: the set is one tile; Break down beside Sell asks, B cancels, again splits it; Strip sockets on a socketed piece", [this, MakeSet]()
