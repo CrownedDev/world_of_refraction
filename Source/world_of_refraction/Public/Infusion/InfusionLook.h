@@ -1,8 +1,4 @@
-// InfusionLook.h
-// B-626 (D-277, Crown 2026-11-25): an infusion's look depends on its source. A weapon crystal shows the weapon glow, an
-// adapter (ring) a flame on a finger, Innate or Evolution (and Raw, Q-626) an aura on the body. Stacked sources (B-435)
-// each show their own kind at once. Only the defaults exist now (UImpactVisualDefaults); a later look picker may
-// replace a kind's look with another of the same kind only (CanWear).
+// D-277, Q-626
 
 #pragma once
 

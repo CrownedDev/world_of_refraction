@@ -1,5 +1,3 @@
-// InfusionVFXComponent.h
-// Manages infusion VFX spawning based on weapon's display location setting
 
 #pragma once
 
@@ -221,7 +219,7 @@ protected:
 
     bool bDealsIce = false;
 
-    /** B-626: the other stacked sources' looks (a ring flame, an aura, a weapon glow), beside ActiveVFXComponent. */
+    /** The other stacked sources' looks (a ring flame, an aura, a weapon glow), beside ActiveVFXComponent. */
     UPROPERTY()
     TArray<TObjectPtr<UNiagaraComponent>> StackLookComponents;
 

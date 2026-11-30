@@ -1,7 +1,3 @@
-// InfusionEffectPalette.h
-// B-626c (Crown, 2026-11-25; docs/PIE/qa/2026-11-25/B-626b/README.md): the infusion effects' own colours, a deep shade and
-// a full-strength core per element, beside the UI's ElementColors (B-636). The hues are Crown's (red Fire, blue Water,
-// yellow Earth, jade Wind, orange Lightning); no white except Light; Darkness is black. Linear; sRGB in the comment.
 
 #pragma once
 

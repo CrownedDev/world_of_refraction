@@ -1,10 +1,4 @@
-// InfusionLookData.h
-// B-626c (Crown, 2026-11-25: "make infusion data assets we can use for cosmetics and they should be defaults behind the
-// scenes ... for now we will have them as items"). One look of one element in its three places (D-277): the weapon
-// (a weapon crystal), the body (Innate, Evolution) and the hand (an adapter, the Resonator's palm). Each place has its
-// effect, the user parameters it plays with, its Level 2 rule and its colours from the effect palette
-// (docs/Design/InfusionVisualDefaults.md). The defaults set (UImpactVisualDefaults::DefaultInfusionLooks) is what every
-// character shows; an owned look picked for a character replaces it, place by place (an empty place keeps the default).
+// D-277
 
 #pragma once
 
@@ -128,8 +122,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	bool bIce = false;
 
-	/** D-279: the one place a cosmetic look unlocks (Weapon Glow, Ring Flame = the hand, Body Aura). None: every place,
-	 *  as the defaults are (their places are filled in all three). */
+	/** The one place a cosmetic look unlocks (Weapon Glow, Ring Flame = the hand, Body Aura). None: every place, as the defaults are (their places are filled in all three). (D-279) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Infusion Look")
 	EInfusionLookKind Place = EInfusionLookKind::None;
 

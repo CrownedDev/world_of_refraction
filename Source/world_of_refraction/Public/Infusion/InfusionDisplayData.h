@@ -1,5 +1,3 @@
-// InfusionDisplayData.h
-// Base infusion display data asset - shared properties
 
 #pragma once
 
