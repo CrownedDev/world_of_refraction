@@ -49,6 +49,15 @@ namespace
 	/** B-620: the test buff's heal. */
 	constexpr float MENU_KEYS_BUFF_HEAL = 10.0f;
 
+	/** B-645 (D-282): spends Actor's bank down to its last action, so Defend (cost 1) empties it and ends the turn. */
+	void MenuKeysSpendToLastAction(AActor *Actor)
+	{
+		if (UCharacterDataComponent *Data = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr)
+		{
+			Data->SpendActions(Data->CurrentActions - 1);
+		}
+	}
+
 	/** B-620: Skill with one effect of Type (a heal by default) and no damage, aimed at Target. */
 	template <typename TSkill>
 	TSkill *MakeNoDamageSkill(ETargetType Target, ESkillEffectType Type = ESkillEffectType::HealthRestore)
@@ -234,12 +243,13 @@ void FCommandMenuKeysSpec::Define()
 		TestWorld.Reset();
 	});
 
-	It("defends from the main menu and ends the turn", [this]()
+	It("defends from the main menu, and its cost 1 ends the turn at 0 (B-645)", [this]()
 	{
 		if (!StartDuel())
 		{
 			return;
 		}
+		MenuKeysSpendToLastAction(Hero);
 		TestTrue(TEXT("Defend key pressed the button"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestTrue(TEXT("The turn moved on"), Orchestrator->GetCurrentActor() == Foe);
 	});
@@ -319,6 +329,7 @@ void FCommandMenuKeysSpec::Define()
 			}
 			if (TestTrue(TEXT("back on the main menu"), Menu->IsAtMainMenu()))
 			{
+				MenuKeysSpendToLastAction(Hero); // B-645: Defend ends the turn only at 0
 				Menu->PressMenuKey(OnR[1]);
 				Menu->PressMenuKey(OnR[0]);
 				TestTrue(TEXT("R on the main menu: Defend, the turn moved on"), Orchestrator->GetCurrentActor() != Hero);
@@ -758,8 +769,11 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("on Skills"), LitLabel().Contains(TEXT("Skills")));
 
 		// A new turn starts fresh: both Defend round to the hero, whose menu opens on Attack, not the Skills it was left on.
+		// B-645: each spends down to its last action first, so Defend ends the turn at 0.
+		MenuKeysSpendToLastAction(Hero);
 		TestTrue(TEXT("the hero defends"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		MenuKeysSpendToLastAction(Foe);
 		TestTrue(TEXT("the foe defends"), Menu->GetCurrentActor() == Foe && Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
 		TestTrue(TEXT("the hero's next turn"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero && Menu->IsAtMainMenu());
@@ -810,6 +824,7 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("the Act tag is the selector's colour"), View->GetActTabFill(), HeroFill);
 		TestTrue(TEXT("with white text and dots"), UBattleCommandMenuWidget::GetRelativeLuminance(View->GetActTabTextColour()) >= MIN_WHITE_TEXT_LUMINANCE);
 
+		MenuKeysSpendToLastAction(Hero); // B-645: Defend ends the turn only at 0
 		TestTrue(TEXT("the hero defends"), Menu->PressMenuKey(EPieMenuCategory::Defend));
 		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
 		TestTrue(TEXT("the foe's turn"), Menu->IsOpen() && Menu->GetCurrentActor() == Foe);
