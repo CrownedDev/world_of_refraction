@@ -434,7 +434,18 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
     {
         if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent())
         {
-            VFX->CycleToNextSource();
+            // B-644: the next element, not the next source: two sources of one element are one chip (ED-51).
+            constexpr int32 NEXT_ELEMENT = 1;
+            const TArray<TArray<int32>> Groups = GetInfusionElementGroups();
+            const int32 Next = CommandMenuRules::CycleIndex(FindInfusionElementGroup(Groups, VFX->GetCurrentSourceIndex()), NEXT_ELEMENT, Groups.Num());
+            if (Groups.IsValidIndex(Next))
+            {
+                VFX->SetSourceIndex(Groups[Next][0]);
+            }
+            else
+            {
+                VFX->CycleToNextSource(); // an empty cache: it fills it
+            }
             if (PendingInfusionLevel > 0)
             {
                 VFX->ActivateCurrentSource();
@@ -2334,9 +2345,59 @@ FText UCombatCommandMenuSubsystem::GetInfusionSourceName(int32 SourceIndex) cons
     {
         return SourceWord;
     }
-    // B-634: the element and the piece it comes from, so two sources of one element can be told apart.
-    return FText::Format(LOCTEXT("PanelSourceWithPiece", "{0} · {1}"),
-                         WoRGameNames::GetElementName(Exec->GetElementForSourceOption(CurrentActor.Get(), Source)), SourceWord);
+    // B-644 (Crown): the element only; its pieces are on the panel's sources line (B-634 named them here).
+    return WoRGameNames::GetElementName(Exec->GetElementForSourceOption(CurrentActor.Get(), Source));
+}
+
+TArray<TArray<int32>> UCombatCommandMenuSubsystem::GetInfusionElementGroups() const
+{
+    TArray<TArray<int32>> Groups;
+    const UInfusionVFXComponent *VFX = GetInfusionVFXComponent();
+    const UActionExecutor *Exec = WoRFight::Get<UActionExecutor>(this);
+    if (!VFX)
+    {
+        return Groups;
+    }
+    const TArray<EInfusionSourceOption> &Sources = VFX->GetCachedSources();
+    // None and Raw push no element, so they never share a chip (ED-51 stacks elements only).
+    const auto ElementOf = [&](int32 Index)
+    {
+        const EInfusionSourceOption Source = Sources[Index];
+        return Exec && Source != EInfusionSourceOption::None && Source != EInfusionSourceOption::Raw
+                   ? Exec->GetElementForSourceOption(CurrentActor.Get(), Source)
+                   : ESpellElement::None;
+    };
+    for (int32 Index = 0; Index < Sources.Num(); ++Index)
+    {
+        const ESpellElement Element = ElementOf(Index);
+        TArray<int32> *Same = Element == ESpellElement::None ? nullptr
+                                                              : Groups.FindByPredicate([&](const TArray<int32> &Group)
+                                                                                       { return ElementOf(Group[0]) == Element && VFX->IsSourceIce(Group[0]) == VFX->IsSourceIce(Index); });
+        if (Same)
+        {
+            Same->Add(Index);
+        }
+        else
+        {
+            Groups.Add({Index});
+        }
+    }
+    return Groups;
+}
+
+int32 UCombatCommandMenuSubsystem::FindInfusionElementGroup(const TArray<TArray<int32>> &Groups, int32 SourceIndex)
+{
+    return Groups.IndexOfByPredicate([SourceIndex](const TArray<int32> &Group) { return Group.Contains(SourceIndex); });
+}
+
+FText UCombatCommandMenuSubsystem::GetInfusionElementGroupName(const TArray<int32> &Group) const
+{
+    if (Group.IsEmpty())
+    {
+        return FText::GetEmpty();
+    }
+    const FText Name = GetInfusionSourceName(Group[0]);
+    return Group.Num() > 1 ? FText::Format(LOCTEXT("PanelElementStacked", "{0} ×{1}"), Name, FText::AsNumber(Group.Num())) : Name;
 }
 
 FText UCombatCommandMenuSubsystem::GetCurrentInfusionSourceName() const
@@ -2365,7 +2426,7 @@ bool UCombatCommandMenuSubsystem::CanChooseInfusionElement() const
     const bool bChoosableKind = PendingActionCategory == EPieMenuCategory::Attack || PendingActionCategory == EPieMenuCategory::Ability ||
                                 (PendingActionCategory == EPieMenuCategory::Spell &&
                                  (ActiveSubmenuSource == EPieMenuCategory::Breakthrough || (VFX && VFX->HasIceEntry())));
-    return CanInfusePendingAction() && bChoosableKind && VFX && VFX->GetCachedSources().Num() > 1;
+    return CanInfusePendingAction() && bChoosableKind && VFX && GetInfusionElementGroups().Num() > 1; // B-644: elements, not sources
 }
 
 FInfusionCostPreview UCombatCommandMenuSubsystem::GetTargetStepCostPreview() const
@@ -2415,6 +2476,8 @@ FTargetPanelView UCombatCommandMenuSubsystem::GetTargetPanel() const
         const auto LevelName = [](int32 Level) { return Level >= 0 && Level < static_cast<int32>(UE_ARRAY_COUNT(LevelNames)) ? LevelNames[Level] : FText::AsNumber(Level); };
         const bool bElement = CanChooseInfusionElement();
         const TArray<EInfusionSourceOption> &Sources = VFX->GetCachedSources();
+        const TArray<TArray<int32>> Groups = GetInfusionElementGroups(); // B-644: one chip per element
+        const int32 ActiveGroup = FindInfusionElementGroup(Groups, VFX->GetCurrentSourceIndex());
         // B-599: no infusion, no line (it was "No infusion"); the title names an infused action's element.
         // B-613: a kept infusion turned off for this action (not enough EP) says so.
         if (PendingInfusionLevel <= 0 && bStickyInfusionDropped)
@@ -2423,19 +2486,30 @@ FTargetPanelView UCombatCommandMenuSubsystem::GetTargetPanel() const
         }
         else if (PendingInfusionLevel > 0)
         {
-            if (bElement && Sources.IsValidIndex(VFX->GetCurrentSourceIndex()))
+            if (bElement && Groups.IsValidIndex(ActiveGroup))
             {
-                Parts.Add(GetInfusionSourceName(VFX->GetCurrentSourceIndex()));
+                Parts.Add(GetInfusionElementGroupName(Groups[ActiveGroup]));
             }
             Parts.Add(FText::Format(LOCTEXT("PanelLevel", "Lv {0}"), LevelName(PendingInfusionLevel)));
         }
         if (OpenTargetPanelLine == ETargetPanelLine::Infusion)
         {
-            for (int32 Index = 0; bElement && Index < Sources.Num(); ++Index)
+            for (int32 Index = 0; bElement && Index < Groups.Num(); ++Index)
             {
-                View.Elements.Add(GetInfusionSourceName(Index));
+                View.Elements.Add(GetInfusionElementGroupName(Groups[Index]));
             }
-            View.ActiveElement = bElement ? VFX->GetCurrentSourceIndex() : INDEX_NONE;
+            View.ActiveElement = bElement ? ActiveGroup : INDEX_NONE;
+            if (bElement && Groups.IsValidIndex(ActiveGroup))
+            {
+                // B-644 (Crown): where the lit element comes from, "Water: Adapter + Weapon crystal".
+                TArray<FText> Pieces;
+                for (const int32 Source : Groups[ActiveGroup])
+                {
+                    Pieces.Add(WoRGameNames::GetInfusionSourceWord(Sources[Source]));
+                }
+                View.ElementSources = FText::Format(LOCTEXT("PanelElementSources", "{0}: {1}"), GetInfusionSourceName(Groups[ActiveGroup][0]),
+                                                    FText::Join(LOCTEXT("PanelElementSourcesSeparator", " + "), Pieces));
+            }
             for (int32 Level = 0; Level <= InfusionConstants::MAX_INFUSION_LEVEL; ++Level)
             {
                 View.Levels.Add(LevelName(Level));
@@ -2465,7 +2539,8 @@ void UCombatCommandMenuSubsystem::PickTargetPanelChoice(ETargetPanelChoice Line,
     case ETargetPanelChoice::Element:
         if (UInfusionVFXComponent *VFX = GetInfusionVFXComponent(); VFX && View.Elements.IsValidIndex(Index))
         {
-            VFX->SetSourceIndex(Index);
+            const TArray<TArray<int32>> Groups = GetInfusionElementGroups(); // B-644: a chip is an element; its first source
+            VFX->SetSourceIndex(Groups.IsValidIndex(Index) ? Groups[Index][0] : Index);
             if (PendingInfusionLevel > 0)
             {
                 VFX->ActivateCurrentSource();

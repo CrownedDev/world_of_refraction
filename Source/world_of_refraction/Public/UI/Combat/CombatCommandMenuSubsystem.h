@@ -203,9 +203,12 @@ struct FTargetPanelView
 	FText Summary;
 	TArray<FText> Weapons;
 	int32 ActiveWeapon = INDEX_NONE;
-	/** Empty for an origin-bound skill or spell (one fixed element): only the level line shows. */
+	/** Empty for an origin-bound skill or spell (one fixed element): only the level line shows. B-644 (ED-51 / D-174):
+	 *  one chip per element, "Water ×2" when two sources share it (they stack when used). */
 	TArray<FText> Elements;
 	int32 ActiveElement = INDEX_NONE;
+	/** B-644: the lit element's sources, "Water: Adapter + Weapon crystal", under the chips while the line is open. */
+	FText ElementSources;
 	TArray<FText> Levels;
 	int32 ActiveLevel = INDEX_NONE;
 };
@@ -593,8 +596,16 @@ private:
     ULoadoutComponent *GetLoadoutComponent() const;
     FLinearColor GetElementColor(int32 ElementIndex) const;
     class UInfusionVFXComponent *GetInfusionVFXComponent() const;
-    /** B-599: a cached infusion source's name ("Fire", "Ice", "Raw", "None"); empty for an index that isn't one. */
+    /** B-599: a cached infusion source's name ("Fire", "Ice", "Raw", "None"); empty for an index that isn't one.
+     *  B-644: the element only (B-634's "Water · Adapter" moved to the panel's sources line). */
     FText GetInfusionSourceName(int32 SourceIndex) const;
+    /** B-644 (ED-51 / D-174): the cached sources grouped by what they push, one group per element chip (Ice apart from
+     *  Water; None and Raw each alone), in cache order; each group's first source is the one a pick sets. */
+    TArray<TArray<int32>> GetInfusionElementGroups() const;
+    /** B-644: the group SourceIndex is in; INDEX_NONE when none is. */
+    static int32 FindInfusionElementGroup(const TArray<TArray<int32>> &Groups, int32 SourceIndex);
+    /** B-644: a group's chip, "Water", or "Water ×2" for two sources of one element. */
+    FText GetInfusionElementGroupName(const TArray<int32> &Group) const;
     /** B-599: the chosen source's name for the title and the button; empty for None or no infusion component. */
     FText GetCurrentInfusionSourceName() const;
     /** D-001: a stunned actor's menu offers only Attack + Defend, with no infusion (D-023 A). */
