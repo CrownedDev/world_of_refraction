@@ -65,7 +65,7 @@ The queue of questions only Crown can answer.
 - C is ruled out by Crown: the cosmetics stay a leader's.
 **Answer:** **A**, by the reference-backed default (2026-11-30).
 - Stage 1, built: the hub (`TrialRunSubsystem::HubWeather`, applied in `HandleWorldActorsInitialized`).
-- Stage 2: `UTrialData` gets its own area weather, applied to the trial map and its battle map as the battle's start.
+- Stage 2, built: `UTrialData::Weather`, applied to the trial map and its battle map as the battle's start. A trial with a weather skips the per-element placeholder look (`TrialMapLook`).
 - The cosmetic and boss weather then take over once `BP_WeatherController` is placed. That placing is the editor's job.
 
 ### D-017 — Header bar style (UI)
