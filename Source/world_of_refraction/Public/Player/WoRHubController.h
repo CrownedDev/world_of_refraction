@@ -26,13 +26,7 @@ class UWoRRootLayout;
 struct FInputActionValue;
 class UFieldMovementComponent;
 
-/** Which non-combat context this controller is driving.
- *
- *  ⚠️ Combat is deliberately NOT a value here. Combat runs on a DIFFERENT
- *  controller (ACombatPlayerController) with its own mapping context, so
- *  "combat mode" on this class would describe a state it can never be in.
- *  Trial IS a value because the trial level uses this same controller — the
- *  trial GameMode names it as its PlayerControllerClass. */
+/** Which non-combat context this controller is driving. ⚠️ Combat is deliberately NOT a value here. */
 UENUM(BlueprintType)
 enum class EHubMode : uint8
 {
@@ -52,9 +46,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Hub")
 	void SetHubMode(EHubMode NewMode);
 
-	/** Push a widget onto the root layout's menu layer. Forwards to the layout;
-	 *  returns null (with a warning) when no layout exists. BlueprintCallable so
-	 *  the BP's toggle can drive it without knowing the layout type. */
+	/** Push a widget onto the root layout's menu layer. */
 	UFUNCTION(BlueprintCallable, Category = "Hub|UI")
 	UCommonActivatableWidget *PushMenu(TSubclassOf<UCommonActivatableWidget> WidgetClass);
 
@@ -82,9 +74,6 @@ protected:
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void OnPossess(APawn *InPawn) override;
-	/** B-545: with no pawn (the menu level, a level change) the controller's own input is off, so the Blueprint's
-	 *  look and move events never run on a missing pawn. Screens read keys through Slate and CommonUI, not this.
-	 *  SetPawn, not OnPossess: it also runs on a co-op client when its pawn arrives. */
 	virtual void SetPawn(APawn *InPawn) override;
 	virtual void SetupInputComponent() override;
 
@@ -106,16 +95,14 @@ protected:
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Hub|Input")
 	TSoftObjectPtr<UInputAction> DefaultFieldMovementSkillAction;
 
-	/** B-214g: the field attack, on release (left mouse, RB). B-503m4 (D-217): a hold of RB opens the wheel instead (the
-	 *  same key is on FieldSwitchSourceAction); no held attack. Leave empty to use DefaultFieldAttackAction (IA_Field_Attack). */
+	/** The field attack, on release (left mouse, RB). (D-217) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hub|Input")
 	TObjectPtr<UInputAction> FieldAttackAction;
 
 	UPROPERTY(Config, EditDefaultsOnly, Category = "Hub|Input")
 	TSoftObjectPtr<UInputAction> DefaultFieldAttackAction;
 
-	/** B-214g, B-503m4 (D-217): held, opens the field attack wheel (R, RB); a tap does nothing. Leave empty to use
-	 *  DefaultFieldSwitchSourceAction (IA_Field_SwitchSource; the name is kept so the asset and the ini line stand). */
+	/** Held, opens the field attack wheel (R, RB); a tap does nothing. (D-217) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Hub|Input")
 	TObjectPtr<UInputAction> FieldSwitchSourceAction;
 
@@ -169,30 +156,22 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class UInputMappingContext> FieldKeysContext;
 
-	/** B-503e: makes any field action still empty (no asset, no ini line) in code with its InputMap.md keys. */
 	void BuildCodeFieldActions();
 
-	/** B-536: a tap of Tab opens the game menu too (Esc ends PIE in the editor). Made in code: IA_UI_GameMenuTab in
-	 *  IMC_UI_GameMenuTab, at WoRInputPriority::FIELD_KEYS; a hold stays free for the join request card (B-459c). */
+	/** A tap of Tab opens the game menu too (Esc ends PIE in the editor). */
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> GameMenuTabAction;
 	UPROPERTY(Transient)
 	TObjectPtr<class UInputMappingContext> GameMenuTabContext;
 	void BuildGameMenuTabKey();
 
-	/** B-214g: the field attack's press (real time, for its hold); a release with no press (focus loss) does nothing. */
 	double FieldAttackPressTime = 0.0;
 	bool bFieldAttackPressed = false;
-	/** B-503m5 (D-218): R / RB's press: held FIELD_SOURCE_HOLD_SECONDS it opens the wheel (FieldWheelOpenTimer), which
-	 *  stays up after the release (a toggle); a tap does nothing here (RB's tap is the attack). */
+	// D-218
 	bool bFieldSourcePressed = false;
 	FTimerHandle FieldWheelOpenTimer;
 
-	/** B-503m4 (D-217): the wheel's keys, made in code and mapped only while it is up (IMC_Field_Wheel, priority
-	 *  FIELD_WHEEL, eaten). B-514 (D-222, the quick strip): left / right (D-pad, left stick, A / D, the mouse wheel)
-	 *  move along the pieces (IA_Field_StripMove); up / down (D-pad, left stick, W / S) step the piece's source
-	 *  (IA_Field_StripSource); the mouse cursor picks the tile under it. A or a click confirms and closes; B,
-	 *  Backspace, RB or R closes. */
+	/** The wheel's keys, made in code and mapped only while it is up (IMC_Field_Wheel, priority FIELD_WHEEL, eaten). (D-217, D-222) */
 	UPROPERTY(Transient)
 	TObjectPtr<UInputAction> FieldWheelPickAction;
 	/** B-503m5: mapped only to eat the mouse's travel while the wheel is up; the cursor picks (FieldWheelHoverTimer). */
@@ -212,32 +191,24 @@ private:
 	UPROPERTY(Transient)
 	TArray<FFieldAttackEntry> FieldWheelEntries;
 	int32 FieldWheelPick = INDEX_NONE;
-	/** The entry kept when the wheel opened (its slice comes back on it). */
 	int32 FieldWheelKept = INDEX_NONE;
-	/** B-503m5: the wheel opened on keyboard and mouse: the cursor shows, and is read on this timer while it is up. */
 	bool bFieldWheelCursor = false;
 	FTimerHandle FieldWheelHoverTimer;
-	/** B-514: where the cursor was at the last hover read; it picks only when it moves. */
 	FVector2f FieldWheelCursorAt = FVector2f::ZeroVector;
 
 	bool IsFieldWheelOpen() const { return FieldWheelPick != INDEX_NONE; }
 	void BuildFieldWheelKeys();
 	void OpenFieldWheel();
-	/** Hides the wheel and unmaps its keys, picking nothing. */
 	void CloseFieldWheel();
-	/** B-503m5: picks the wheel's current entry, shows it on the strip and closes the wheel. */
 	void ConfirmFieldWheel();
 	void HandleFieldWheelPick(const FInputActionValue &Value);
 	void HandleFieldWheelElement(const FInputActionValue &Value);
 	void HandleFieldWheelScroll(const FInputActionValue &Value);
 	void HandleFieldWheelConfirm(const FInputActionValue &Value);
 	void HandleFieldWheelClose(const FInputActionValue &Value);
-	/** B-503m5: the slice under the mouse cursor becomes the pick (the middle and off the wheel keep it). */
 	void UpdateFieldWheelHover();
-	/** Moves the pick to a slice (its first option, or the kept entry on its own slice) and redraws. */
 	void PickFieldWheelSlice(int32 Slice);
 	void StepFieldWheelElement(int32 Delta);
-	/** B-514: Delta pieces along the strip, wrapping at the ends. */
 	void StepFieldWheelPiece(int32 Delta);
 
 	void HandleInteractPressed(const FInputActionValue &Value);
@@ -250,10 +221,8 @@ private:
 	void HandleFieldSwitchSourceCanceled(const FInputActionValue &Value);
 	void HandleFieldFlyVertical(const FInputActionValue &Value);
 
-	/** The possessed pawn's field movement, or null. */
 	UFieldMovementComponent *GetFieldMovement() const;
 	void HandleToggleMenu(const FInputActionValue &Value);
 
-	/** B-214a: gives the field pawn its UFieldMovementComponent (once) and its party record's field skill. */
 	void EnsureFieldMovement(APawn *InPawn) const;
 };
