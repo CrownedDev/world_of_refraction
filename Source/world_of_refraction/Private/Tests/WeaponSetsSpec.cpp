@@ -219,11 +219,12 @@ void FWeaponSetsSpec::Define()
 																							  { return F.SlotType == ELoadoutSlotType::OffHandWeapon && F.SubIndex == LoadoutAbilityOverflowIndex::SECONDARY_WEAPON; }));
 	});
 
-	It("costs nothing for the off hand: the gear is free and the sockets are the main hand's (D-206, D-210)", [this]()
+	It("costs nothing for the off hand: a pair costs its one weapon, the sockets are the main hand's (D-287, D-210)", [this]()
 	{
 		const FWeaponInventoryEntry Sword = WeaponSetsTestHand(WeaponSetsTestWeapon(EWeaponType::Sword, EWeaponHandling::SingleOrDual));
 		FWeaponInventoryEntry Sword2 = WeaponSetsTestHand(WeaponSetsTestWeapon(EWeaponType::Sword, EWeaponHandling::SingleOrDual));
-		TestEqual(TEXT("a bare pair costs 0"), FLoadoutRules::NonAdapterCost(WeaponSetsPrimary(WeaponSetsTestSet(Sword, Sword2)), ECharacterClass::Generic), 0);
+		TestEqual(TEXT("a bare pair costs one weapon"), FLoadoutRules::NonAdapterCost(WeaponSetsPrimary(WeaponSetsTestSet(Sword, Sword2)), ECharacterClass::Generic),
+				  LoadoutClassTable::GENERIC.WeaponCost);
 	});
 
 	It("keeps each set's off hand through the authored loadout and back", [this]()
