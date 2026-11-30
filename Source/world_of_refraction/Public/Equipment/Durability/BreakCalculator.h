@@ -1,5 +1,3 @@
-// BreakCalculator.h
-// Durability wear calculations for equipment crystals
 
 #pragma once
 
@@ -68,9 +66,7 @@ struct WORLD_OF_REFRACTION_API FDurabilityWearWithSubstatsResult
 	UPROPERTY(BlueprintReadOnly, Category = "Wear")
 	int32 FinalWear = 0;
 
-	/** Authored wear as a FRACTION of max durability (0-1; 0.07 = 7%), BEFORE substat
-	 *  power/control modulation and the min-1 floor. Tier-independent (same on any crystal
-	 *  tier). For UI / WouldBreakCrystal preview. Applied amount after substats is FinalWear. */
+	/** Authored wear as a FRACTION of max durability (0-1; 0.07 = 7%), BEFORE substat power/control modulation and the min-1 floor. */
 	UPROPERTY(BlueprintReadOnly, Category = "Wear")
 	float WearPercentOfMax = 0.0f;
 
@@ -89,7 +85,6 @@ class WORLD_OF_REFRACTION_API UBreakCalculator : public UBlueprintFunctionLibrar
 	GENERATED_BODY()
 
 public:
-	// ==================== DURABILITY WEAR (new model) ====================
 
 	/**
 	 * Calculate durability wear from a single action.
@@ -111,12 +106,7 @@ public:
 		int32 InfusionLevel,
 		bool bIsSpell);
 
-	/**
-	 * Authored wear as a fraction of the crystal's max durability (0-1), BEFORE substat
-	 * power/control modulation and the min-1 floor. Single source of the wear percent —
-	 * CalculateDurabilityWear and the detailed/substat results all derive from this, so the
-	 * amount and the percent can never drift. For UI/preview. Tier-independent.
-	 */
+	/** Authored wear as a fraction of the crystal's max durability (0-1), BEFORE substat power/control modulation and the min-1 floor. */
 	UFUNCTION(BlueprintPure, Category = "Durability")
 	static float CalculateWearPercentOfMax(
 		EItemTier CrystalTier,
@@ -144,16 +134,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Durability")
 	static bool WouldBreakCrystal(int32 CurrentDurability, int32 ProposedWear);
 
-	// ==================== SUBSTAT-MODIFIED WEAR ====================
-	// Wraps CalculateDurabilityWear with a caster power/control modifier:
-	//   final = base x power_factor / control_factor
-	// with a floor of FLOOR_FRAC x base and (for tier_gap < ONE_SHOT_GAP) a
-	// ceiling of CEIL_FRAC x max_durability. Pure — no state, no CharacterData ref.
-	// Callers pass already-normalized fractions. Efficiency inversion: the live
-	// caller passes EfficiencyFrac = 1 - GetEffectiveEfficiencyMultiplier() — the
-	// COMPOSED multiplier (innate + equipment BonusEfficiency + attached
-	// EfficiencyStone + transients), so geared efficiency DOES reduce wear.
-
 	UFUNCTION(BlueprintPure, Category = "Durability")
 	static int32 CalculateDurabilityWearWithSubstats(
 		EItemTier CrystalTier,
@@ -176,10 +156,7 @@ public:
 		float EfficiencyFrac,
 		float ResistanceFrac);
 
-	/** D-224 (AssetOverhaulPlan §4): CalculateDurabilityWearWithSubstatsDetailed with the tier gap read against
-	 *  GapTier (a ring's built tier) while max durability stays CrystalTier's. GapTier == CrystalTier is the plain
-	 *  form. InfusionWearMultiplier scales only the infusion add-on (an Ice infusion's ICE_INFUSION_COST_MULTIPLIER,
-	 *  B-593b). C++ only. */
+	// D-224
 	static FDurabilityWearWithSubstatsResult CalculateGapWearWithSubstatsDetailed(
 		EItemTier CrystalTier,
 		EItemTier GapTier,
@@ -192,11 +169,9 @@ public:
 		float ResistanceFrac,
 		float InfusionWearMultiplier = 1.0f);
 
-	/** D-224: CalculateDurabilityWear with the gap read against GapTier; max durability stays CrystalTier's.
-	 *  InfusionWearMultiplier scales only the infusion add-on (B-593b). */
+	// D-224
 	static int32 CalculateGapDurabilityWear(EItemTier CrystalTier, EItemTier GapTier, EItemTier ActionTier, int32 InfusionLevel,
 											bool bIsSpell, float InfusionWearMultiplier = 1.0f);
 
-	/** The infusion add-on alone, as a fraction of max durability (0 uninfused). */
 	static float GetInfusionWearPercent(int32 InfusionLevel, bool bIsSpell);
 };
