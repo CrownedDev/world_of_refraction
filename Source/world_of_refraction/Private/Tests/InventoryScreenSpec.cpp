@@ -529,6 +529,51 @@ void FInventoryScreenSpec::Define()
 		TestTrue(TEXT("... in the loadout: the window edits the new entry"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots);
 	});
 
+	It("B-648 (Q-648): a filled crystal socket lists the other crystals beside the worn one; A asks first, B cancels, A again swaps and the worn gem is gone", [this]()
+	{
+		if (!IsReady()) return;
+		const FCrystalId Worn(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Spare(ECrystalType::Sapphire, EItemTier::F_Tier);
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		const UCrystalInventoryComponent *Pouch = Inventory->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>();
+		if (!TestNotNull(TEXT("the pouch"), Pouch)) return;
+		Inventory->AddCrystal(Worn);
+		if (!TestTrue(TEXT("the Garnet in the sword"), Inventory->AttachCrystalToWeapon(IDOf(Sword), Worn))) return;
+		Inventory->AddCrystal(Spare);
+		const auto SwordGem = [Inventory, this]()
+		{
+			const FWeaponInventoryEntry *Owned = Inventory->FindOwnedWeapon(IDOf(Sword));
+			return Owned ? Owned->AttachedItem.Crystal.Id : FCrystalId();
+		};
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA();	 // the sword's entry: its main hand grid
+		Screen->PressBack(); // its slots
+		const int32 SocketLine = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket1);
+		if (!TestTrue(TEXT("the sword's slots, with the crystal socket"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots && SocketLine != INDEX_NONE)) return;
+		Screen->MoveSelection(SocketLine - Screen->GetSelected());
+		Screen->PressA();
+		const int32 SpareTile = Screen->GetItems().IndexOfByPredicate([&Spare](const FLoadoutV2WindowItem &Item) { return !Item.bEquipped && Item.Socket.Crystal == Spare; });
+		if (!TestTrue(TEXT("the worn Garnet ticked, the Sapphire beside it"),
+					  Screen->GetItems().ContainsByPredicate([](const FLoadoutV2WindowItem &Item) { return Item.bEquipped; }) && SpareTile != INDEX_NONE)) return;
+		TestTrue(TEXT("the Sapphire can be picked"), Screen->GetItems()[SpareTile].Refusal.IsEmpty());
+
+		Screen->ClickTile(SpareTile);
+		Screen->PressA();
+		TestTrue(FString::Printf(TEXT("A asks first (%s)"), *Screen->GetMessage().ToString()),
+				 Screen->IsSwapAsked() && Screen->GetMessage().ToString().Contains(TEXT("will be destroyed")));
+		TestTrue(TEXT("... the Garnet still in"), SwordGem() == Worn);
+		Screen->PressBack();
+		TestTrue(TEXT("B cancels; the grid stays"), !Screen->IsSwapAsked() && Screen->GetMode() == ELoadoutV2Mode::WindowItems && SwordGem() == Worn);
+		Screen->PressA();
+		Screen->PressA();
+		TestTrue(TEXT("A again swaps: the Sapphire in the sword"), SwordGem() == Spare);
+		TestEqual(TEXT("the Garnet is destroyed, not back in the pouch"), Pouch->GetCount(Worn), 0);
+		TestEqual(TEXT("the Sapphire left the pouch"), Pouch->GetCount(Spare), 0);
+	});
+
 	It("B-641 (Q-641): the Equipment list has a Gear and an Items section; A or a click on a header closes and opens it", [this]()
 	{
 		if (!IsReady()) return;

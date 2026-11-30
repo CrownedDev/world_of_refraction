@@ -635,6 +635,7 @@ void ULoadoutV2ScreenWidget::NativeOnActivated()
 	PickedSocket = INDEX_NONE;
 	bComparing = false;
 	bRemoveArmed = false;
+	SwapArmedLine = INDEX_NONE;
 	bRemoveAllArmed = false;
 	bRenaming = false;
 	WoRMenuStyle::SetShown(NameBox, false);
@@ -683,6 +684,7 @@ void ULoadoutV2ScreenWidget::RefreshData()
 {
 	SetHovered(INDEX_NONE, INDEX_NONE, INDEX_NONE); // B-482: the lines may have changed under the mouse; its next move lights again
 	HoveredGridTab = INDEX_NONE;
+	SwapArmedLine = INDEX_NONE; // B-648: the choices may move; a swap is asked again
 	Members = WoRLoadoutScreen::BuildMembers(GetWorld());
 	MemberIndex = Members.Num() > 0 ? FMath::Clamp(MemberIndex, 0, Members.Num() - 1) : 0;
 	RefreshInventorySide(); // D-249: the inventory's tab for the shown member
@@ -3150,6 +3152,7 @@ void ULoadoutV2ScreenWidget::PickGridKind(int32 Index)
 		Selected = 0;
 		bComparing = false;
 		bRemoveArmed = false;
+		SwapArmedLine = INDEX_NONE;
 		PickedSocket = INDEX_NONE;
 		Message = FText::GetEmpty();
 		RefreshData();
@@ -3170,6 +3173,7 @@ void ULoadoutV2ScreenWidget::OpenSlot(int32 Index)
 	Selected = 0;
 	bComparing = false;
 	bRemoveArmed = false;
+	SwapArmedLine = INDEX_NONE;
 	bOnGridKinds = false;
 	PickedSocket = INDEX_NONE;
 	bGridFiltered = false; // D-248: a slot's grid opens on All
@@ -3340,6 +3344,7 @@ void ULoadoutV2ScreenWidget::ClickGridTab(int32 GridTab)
 	Selected = 0;
 	bComparing = false;
 	bRemoveArmed = false;
+	SwapArmedLine = INDEX_NONE;
 	Message = FText::GetEmpty();
 	RefreshData();
 	LogGrid();
@@ -4048,6 +4053,7 @@ void ULoadoutV2ScreenWidget::MoveSelection(int32 Delta)
 		Message = FText::GetEmpty();
 		const bool bWasArmed = bRemoveArmed;
 		bRemoveArmed = false;
+		SwapArmedLine = INDEX_NONE;
 		bRemoveAllArmed = false;
 		if (bWasArmed && Mode == ELoadoutV2Mode::WindowItems)
 		{
@@ -4854,6 +4860,13 @@ bool ULoadoutV2ScreenWidget::NativeOnHandleBackAction()
 		return true;
 	}
 	case ELoadoutV2Mode::WindowItems:
+		if (SwapArmedLine != INDEX_NONE)
+		{
+			SwapArmedLine = INDEX_NONE; // B-648 (Q-648): B cancels the asked swap; the grid stays
+			Message = FText::GetEmpty();
+			RefreshView();
+			return true;
+		}
 		SetHovered(INDEX_NONE, INDEX_NONE, INDEX_NONE); // D-248: a hovered tile's index is not a slot row's
 		HoveredGridTab = INDEX_NONE;
 		Mode = ELoadoutV2Mode::WindowSlots;
@@ -4862,6 +4875,7 @@ bool ULoadoutV2ScreenWidget::NativeOnHandleBackAction()
 		PickedSocket = INDEX_NONE;
 		bComparing = false;
 		bRemoveArmed = false;
+		SwapArmedLine = INDEX_NONE;
 		RefreshView();
 		return true;
 	case ELoadoutV2Mode::WindowKind:
@@ -5445,6 +5459,7 @@ void ULoadoutV2ScreenWidget::StartDraft(ELoadoutV2DraftKind Kind)
 	PickedSocket = INDEX_NONE;
 	bComparing = false;
 	bRemoveArmed = false;
+	SwapArmedLine = INDEX_NONE;
 	Mode = ELoadoutV2Mode::WindowSlots;
 	Selected = 0;
 	Message = FText::GetEmpty();
@@ -5815,12 +5830,12 @@ void ULoadoutV2ScreenWidget::BuildItems()
 		}
 		if (Items.Num() == (bRestoreLine ? 2 : 1) && Items[0].bEquipped)
 		{
-			// Today's socket rule: a full socket is emptied first (its gem goes, CL-28b), then filled.
+			// Only the worn one and nothing to swap in (B-648 lists every swap): A takes it off (its gem goes, CL-28b).
 			// B-627: the key name filled for the device (the line isn't a hint text, so "{Confirm}" showed as typed).
 			FFormatNamedArguments What;
 			What.Add(TEXT("What"), Items[0].Line);
 			Items[0].Line = bRemoveArmed ? Items[0].Line
-										 : WoRKeyHints::Format(LOCTEXT("SocketFullLine", "{What} · {Confirm} Remove to put another in"), WoRKeyHints::IsGamepad(this), What);
+										 : WoRKeyHints::Format(LOCTEXT("SocketFullLine", "{What} · {Confirm} Remove"), WoRKeyHints::IsGamepad(this), What);
 		}
 		return;
 	}
@@ -5840,6 +5855,21 @@ void ULoadoutV2ScreenWidget::PickItem()
 		RefreshView();
 		return;
 	}
+	if (SwapArmedLine != Selected)
+	{
+		// B-648 (Q-648): a filled socket swaps on a second A; the first says what comes out (D-231: a gem is destroyed).
+		const FText Swap = GetSocketSwapWarning(Item);
+		if (!Swap.IsEmpty())
+		{
+			SwapArmedLine = Selected;
+			FFormatNamedArguments What;
+			What.Add(TEXT("What"), Swap);
+			Message = WoRKeyHints::Format(LOCTEXT("SwapAsk", "{What}  {Confirm} Swap   {Back} Cancel"), WoRKeyHints::IsGamepad(this), What);
+			RefreshView();
+			return;
+		}
+	}
+	SwapArmedLine = INDEX_NONE;
 	Message = FText::GetEmpty();
 	if (!PutPieceInDraft(Slots[SlotIndex], Item))
 	{
@@ -6245,6 +6275,7 @@ void ULoadoutV2ScreenWidget::RemoveEquipped()
 			return;
 		}
 		bRemoveArmed = false;
+		SwapArmedLine = INDEX_NONE;
 		Message = bRestore ? WoRLoadoutScreen::RestoreSocket(GetWorld(), Members[MemberIndex], Row)
 						   : WoRLoadoutScreen::TakeOffSocket(GetWorld(), Members[MemberIndex], Row, Socket);
 		if (Message.IsEmpty())
@@ -6298,6 +6329,27 @@ void ULoadoutV2ScreenWidget::RemoveEquipped()
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: %s taken out (%s)"), *Members[MemberIndex].Name.ToString(), *Entry.Name.ToString(), bRemoved ? TEXT("done") : TEXT("nothing"));
 	Message = FText::Format(LOCTEXT("EntryRemoved", "{0} came out."), Entry.Name);
 	CloseWindow();
+}
+
+FText ULoadoutV2ScreenWidget::GetSocketSwapWarning(const FLoadoutV2WindowItem &Item) const
+{
+	if (!IsSocketSlot() || Item.bEquipped || Item.bRestore || !Members.IsValidIndex(MemberIndex) || !Slots.IsValidIndex(SlotIndex))
+	{
+		return FText::GetEmpty();
+	}
+	const int32 Socket = Slots[SlotIndex] == ELoadoutV2Slot::Socket1 ? LoadoutScreenSockets::CRYSTAL : LoadoutScreenSockets::STONE;
+	ULoadoutComponent *Loadout = nullptr;
+	UInventoryComponent *Inventory = nullptr;
+	const FCombatLoadout *Active = nullptr;
+	FLoadoutScreenRow Row;
+	FCombatLoadout Preview;
+	const bool bNewEntry = !FindScreenRow(Row);
+	if (!FindActive(Loadout, Inventory, Active) ||
+		(bNewEntry && !LoadoutV2DraftSocket::FindDraftRow(*Active, Members[MemberIndex].Class, Draft, bEditing ? &EditEntry : nullptr, Preview, Row).IsEmpty()))
+	{
+		return FText::GetEmpty();
+	}
+	return WoRLoadoutScreen::GetSwapSocketWarning(Row, Socket, Item.Socket);
 }
 
 void ULoadoutV2ScreenWidget::ConfirmWindow()
@@ -6432,6 +6484,7 @@ void ULoadoutV2ScreenWidget::CloseWindow()
 	PickedSocket = INDEX_NONE;
 	bComparing = false;
 	bRemoveArmed = false;
+	SwapArmedLine = INDEX_NONE;
 	Selected = ListSelected;
 	RefreshData();
 }

@@ -215,9 +215,10 @@ namespace WoRLoadoutScreen
 	/** X Unequip on the member's active loadout. Empty on success; else the reason. */
 	WORLD_OF_REFRACTION_API FText UnequipRow(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row);
 
-	/** B-440c: what can go in Row's empty Socket (LoadoutScreenSockets): carried gems (the crystal socket) or stones
+	/** B-440c: what can go in Row's Socket (LoadoutScreenSockets): carried gems (the crystal socket) or stones
 	 *  (the stone socket), and owned evolutions (the crystal socket), each with the budget after it. Refused lines
-	 *  stay: over the budget, a second S-tier (MAX_EQUIPPED_S_TIER_CRYSTALS), an evolution in use. */
+	 *  stay: over the budget, a second S-tier (MAX_EQUIPPED_S_TIER_CRYSTALS), an evolution in use. B-648 (Q-648): a
+	 *  filled socket offers the same, each as a swap for what is in it (a built-in crystal refuses them, CL-28d). */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutScreenChoice> BuildSocketChoices(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutScreenRow &Row,
 																		 int32 Socket, const TMap<FCrystalId, int32> &Carried,
 																		 const TArray<FEvolutionInventoryEntry> &Evolutions, const TSet<FGuid> &EvolutionsInUse);
@@ -233,13 +234,18 @@ namespace WoRLoadoutScreen
 																		 int32 Socket, const FCombatLoadout *Preview = nullptr);
 
 	/** Sockets Choice into the owned piece (UInventoryComponent::AttachCrystalTo* / AttachEvolutionTo*). Empty on
-	 *  success; else the reason. */
+	 *  success; else the reason. B-648 (Q-648): a filled socket is emptied first (TakeOffSocket: a gem or stone is
+	 *  destroyed, an evolution goes back), so the caller asks first (GetSwapSocketWarning). */
 	WORLD_OF_REFRACTION_API FText ApplySocketChoice(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row, int32 Socket,
 												   const FLoadoutScreenChoice &Choice);
 
 	/** What X on Row's Socket would do, said before it is done (Q-440c): a gem and the stone are destroyed together
 	 *  (CL-28b), an evolution goes back with wear. Empty when the socket can't be emptied; then OutRefusal says why. */
 	WORLD_OF_REFRACTION_API FText GetTakeOffSocketWarning(const FLoadoutScreenRow &Row, int32 Socket, FText &OutRefusal);
+
+	/** B-648 (Q-648): what picking Choice for Row's filled Socket does, asked before it is done: "Swap in Sapphire (F)?
+	 *  Garnet (S) will be destroyed." (an evolution: goes back to your evolutions with some wear). Empty for an empty socket. */
+	WORLD_OF_REFRACTION_API FText GetSwapSocketWarning(const FLoadoutScreenRow &Row, int32 Socket, const FLoadoutScreenChoice &Choice);
 
 	/** Empties Row's Socket on the owned piece. Empty on success; else the reason. */
 	WORLD_OF_REFRACTION_API FText TakeOffSocket(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row, int32 Socket);
