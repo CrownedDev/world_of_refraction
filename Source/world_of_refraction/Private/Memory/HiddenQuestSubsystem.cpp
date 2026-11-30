@@ -23,14 +23,11 @@
 
 #define LOCTEXT_NAMESPACE "HiddenQuest"
 
-/** The quest notices, all in one place. They are private (this player's screen only); how a hidden quest starts is
- *  never hinted (D-100). */
+// D-100
 namespace HiddenQuestNotice
 {
-	// Q-397b (Crown, 2026-11-12; replaces B-397's "Hidden quest discovered: <title>" and its named step / finish
-	// notices): a hidden quest's notices are masked, never naming it or its goal, so a shared screen spoils nothing; the
-	// journal shows it as "Secret Quest <n>" until the player shows it (D-196: "Secret" to the player, the code names
-	// stay). TODO: Crown's text (placeholders).
+	// Q-397b, D-196
+	// TODO: Crown's text (placeholders).
 	static FText HiddenFound()
 	{
 		return LOCTEXT("HiddenFoundMasked", "Secret quest found.");
@@ -43,13 +40,13 @@ namespace HiddenQuestNotice
 	{
 		return LOCTEXT("HiddenFinishedMasked", "Secret quest complete.");
 	}
-	// Crown (2026-11-12, Q-397b flag): the end memory a hidden quest earns is not named on screen either.
+	// Q-397b
 	static FText HiddenNewMemory()
 	{
 		return LOCTEXT("HiddenNewMemoryMasked", "New memory found.");
 	}
 
-	// B-388: a main or side quest is visible, so its notices name it and its next goal. TODO: Crown's text (placeholders).
+	// TODO: Crown's text (placeholders).
 	static FText VisibleStarted(const UHiddenQuestData &Quest)
 	{
 		return FText::Format(LOCTEXT("VisibleStarted", "New quest: {0}"), Quest.GetDisplayTitle());
@@ -57,7 +54,7 @@ namespace HiddenQuestNotice
 	static FText VisibleStepDone(const UHiddenQuestData &Quest, int32 StepsDone)
 	{
 		const FText Goal = Quest.GetGoalAfter(StepsDone);
-		return Goal.IsEmpty() ? FText::Format(LOCTEXT("VisibleStepDoneNoGoal", "{0}: next step"), Quest.GetDisplayTitle()) // goal not authored yet
+		return Goal.IsEmpty() ? FText::Format(LOCTEXT("VisibleStepDoneNoGoal", "{0}: next step"), Quest.GetDisplayTitle())
 							  : FText::Format(LOCTEXT("VisibleStepDone", "{0}: {1}"), Quest.GetDisplayTitle(), Goal);
 	}
 	static FText VisibleFinished(const UHiddenQuestData &Quest)
@@ -153,10 +150,10 @@ bool UHiddenQuestSubsystem::StartQuest(const UHiddenQuestData *Quest)
 	{
 		return false;
 	}
-	Progress.Add(Quest->GetQuestId()).FoundOrder = NextFoundOrder++; // Q-397: the journal lists newest first
-	KnownQuests.Add(Quest->GetQuestId(), const_cast<UHiddenQuestData *>(Quest)); // B-388: the journal shows its title and goal
-	JustStarted.Add(Quest->GetQuestId()); // Q-377: the event that started it does not also do its first step
-	ReportToHost(); // B-377b: a client's host checks its steps
+	Progress.Add(Quest->GetQuestId()).FoundOrder = NextFoundOrder++;  // Q-397
+	KnownQuests.Add(Quest->GetQuestId(), const_cast<UHiddenQuestData *>(Quest));
+	JustStarted.Add(Quest->GetQuestId());  // Q-377
+	ReportToHost();
 	ShowNotice(Quest->IsVisible() ? HiddenQuestNotice::VisibleStarted(*Quest) : HiddenQuestNotice::HiddenFound());
 	UE_LOG(LogWoR, Log, TEXT("[HiddenQuest] %s started (%d step(s))"), *Quest->GetQuestId().ToString(), Quest->Steps.Num());
 	if (Quest->Steps.IsEmpty())
@@ -170,7 +167,7 @@ bool UHiddenQuestSubsystem::StartQuest(const UHiddenQuestData *Quest)
 int32 UHiddenQuestSubsystem::CheckEvent(const FMemoryEvent &Event, const TArray<UHiddenQuestData *> &Quests)
 {
 	const UMemoryJournalSubsystem *Journal = GetGameInstance()->GetSubsystem<UMemoryJournalSubsystem>();
-	// B-377b: in co-op this player's steps read their own part of the event (Q-235d), with the team's memories.
+	// Q-235d
 	TArray<UCharacterData *> FriendsCharacters;
 	TArray<const TSet<FName> *> FriendsKnown;
 	for (const AWoRPlayerState *Friend : MemoryUnlock::GetRemotePlayers(GetGameInstance()))
@@ -183,13 +180,12 @@ int32 UHiddenQuestSubsystem::CheckEvent(const FMemoryEvent &Event, const TArray<
 	FWoRConditionContext Context = WoRConditions::MakeContext(OwnPart, Journal);
 	Context.KnownMemoryIds = FriendsKnown.IsEmpty() ? nullptr : &Team;
 	int32 StepsDoneNow = 0;
-	// Quests started by this event (or since the last one) wait for the next event; one this loop starts waits too.
 	const TSet<FName> StartedJustNow = MoveTemp(JustStarted);
 	JustStarted.Reset();
 	UCurseSubsystem *Curses = GetGameInstance()->GetSubsystem<UCurseSubsystem>();
 	if (Curses)
 	{
-		RegainCurses(*Curses, Context, Quests); // before this event moves any step on (a step done now gives it anyway)
+		RegainCurses(*Curses, Context, Quests);
 	}
 	for (const UHiddenQuestData *Quest : Quests)
 	{
@@ -222,15 +218,15 @@ bool UHiddenQuestSubsystem::CountStepMet(const UHiddenQuestData &Quest)
 	}
 	++Entry->StepsDone;
 	Entry->RunCount = 0;
-	GiveStepRewards(Quest, Step, GetGameInstance()->GetSubsystem<UCurseSubsystem>()); // Q-378: on this player's own machine
+	GiveStepRewards(Quest, Step, GetGameInstance()->GetSubsystem<UCurseSubsystem>());  // Q-378
 	UE_LOG(LogWoR, Log, TEXT("[HiddenQuest] %s: step %d of %d done"), *Quest.GetQuestId().ToString(), Entry->StepsDone, Quest.Steps.Num());
 	if (Entry->StepsDone >= Quest.Steps.Num())
 	{
-		Finish(Quest); // may start another quest (Progress grows): Entry is not used after this
+		Finish(Quest);
 	}
 	else
 	{
-		// B-388: the next goal; a hidden quest's notice is masked (Q-397b): its goal shows in the journal once revealed.
+		// Q-397b
 		ShowNotice(Quest.IsVisible() ? HiddenQuestNotice::VisibleStepDone(Quest, Entry->StepsDone) : HiddenQuestNotice::HiddenStepDone());
 	}
 	ReportToHost();
@@ -249,7 +245,7 @@ void UHiddenQuestSubsystem::CheckFriendsQuests(const FMemoryEvent &Event, const 
 		const FMemoryEvent FriendsPart = MemoryConditions::FilterParty(Event, Friend->GetOwnCharacters(), /*bKeep=*/true);
 		FWoRConditionContext Context = WoRConditions::MakeContext(FriendsPart, Journal);
 		Context.KnownMemoryIds = &Team;
-		Context.HeldCurses = nullptr; // not this machine's (their own curses and counters stay on their machine)
+		Context.HeldCurses = nullptr;
 		Context.Counters = nullptr;
 		for (const TPair<FName, int32> &Reported : Friend->GetReportedQuests())
 		{
@@ -260,7 +256,7 @@ void UHiddenQuestSubsystem::CheckFriendsQuests(const FMemoryEvent &Event, const 
 			const UHiddenQuestData *Quest = Found ? *Found : nullptr;
 			if (Quest && Quest->Steps.IsValidIndex(Reported.Value) && WoRConditions::IsMet(Quest->Steps[Reported.Value].Conditions, Context))
 			{
-				Friend->Client_QuestStepMet(Reported.Key, Reported.Value); // their machine counts it (for that step) and reports back
+				Friend->Client_QuestStepMet(Reported.Key, Reported.Value);
 			}
 		}
 	}
@@ -268,13 +264,11 @@ void UHiddenQuestSubsystem::CheckFriendsQuests(const FMemoryEvent &Event, const 
 
 void UHiddenQuestSubsystem::ApplyStepMetFromHost(FName QuestId, int32 StepIndex)
 {
-	// Review: the host checked the step it last heard of; a late message for a step already done is not counted on the next.
 	const FHiddenQuestProgress *Entry = Progress.Find(QuestId);
 	if (!Entry || Entry->StepsDone != StepIndex)
 	{
 		return;
 	}
-	// Merge fix: the same quest list a start reads (QuestsForStarts when set, else the catalogue).
 	TArray<UHiddenQuestData *> Quests(QuestsForStarts);
 	if (Quests.IsEmpty())
 	{
@@ -284,7 +278,6 @@ void UHiddenQuestSubsystem::ApplyStepMetFromHost(FName QuestId, int32 StepIndex)
 	{
 		if (Quest && Quest->GetQuestId() == QuestId)
 		{
-			// The host only checks quests this player reported before the event, so the starting event never counts.
 			JustStarted.Remove(QuestId);
 			CountStepMet(*Quest);
 			return;
@@ -309,8 +302,7 @@ void UHiddenQuestSubsystem::ReportToHost() const
 
 int32 UHiddenQuestSubsystem::CheckEvent(const FMemoryEvent &Event)
 {
-	StartGearQuests(Event); // started now: their steps wait for the next event (Q-377)
-	// Review: a friend's quests move even when this player has none started.
+	StartGearQuests(Event);  // Q-377
 	const bool bNothingToCheck = Progress.IsEmpty() && MemoryUnlock::GetRemotePlayers(GetGameInstance()).IsEmpty();
 	return bNothingToCheck ? 0 : CheckEvent(Event, GetAllQuests());
 }
@@ -320,7 +312,6 @@ int32 UHiddenQuestSubsystem::StartGearQuests(const FMemoryEvent &Event)
 	const UMemoryJournalSubsystem *Journal = GetGameInstance()->GetSubsystem<UMemoryJournalSubsystem>();
 	FWoRConditionContext Context = WoRConditions::MakeContext(Event, Journal);
 	int32 Started = 0;
-	// B-381 activations: each item's quests are checked with that item as BoundItem (a WornItemState condition reads it).
 	auto MetFor = [&Context](const FBoundQuest &Bound, const FWornItemState *Item)
 	{
 		Context.BoundItem = Item;
@@ -340,7 +331,6 @@ int32 UHiddenQuestSubsystem::StartGearQuests(const FMemoryEvent &Event)
 	};
 	for (const FMemoryEventMember &Member : Event.Party)
 	{
-		// Every worn item with its state; an event built without states (tests, older callers) reads Worn's tiers only.
 		TArray<FWornItemState> Items = Member.WornStates;
 		for (const TPair<const UEquipmentDataBase *, EItemTier> &Worn : Member.Worn)
 		{
@@ -354,7 +344,7 @@ int32 UHiddenQuestSubsystem::StartGearQuests(const FMemoryEvent &Event)
 		}
 		if (AWoRPlayerState *Friend = MemoryUnlock::FindRemotePlayerOf(GetGameInstance(), Member.Character))
 		{
-			// B-377b (Q-235d): a friend's worn gear starts the quest on their machine.
+			// Q-235d
 			auto TellFriend = [&](const TArray<FBoundQuest> &BoundQuests, const FWornItemState *Item)
 			{
 				for (const FBoundQuest &Bound : BoundQuests)
@@ -369,7 +359,7 @@ int32 UHiddenQuestSubsystem::StartGearQuests(const FMemoryEvent &Event)
 			};
 			for (const FWornItemState &Item : Items)
 			{
-				if (Item.Item) // review: a caller-filled state can lack its item
+				if (Item.Item)
 				{
 					TellFriend(Item.Item->BoundQuests, &Item);
 				}
@@ -382,14 +372,14 @@ int32 UHiddenQuestSubsystem::StartGearQuests(const FMemoryEvent &Event)
 		}
 		for (const FWornItemState &Item : Items)
 		{
-			if (Item.Item) // review: a caller-filled state can lack its item
+			if (Item.Item)
 			{
 				TryStart(Item.Item->BoundQuests, &Item);
 			}
 		}
 		if (Member.Evolution)
 		{
-			TryStart(Member.Evolution->BoundQuests, nullptr); // its own state is EvolutionEquipped's (not a bound item)
+			TryStart(Member.Evolution->BoundQuests, nullptr);
 		}
 	}
 	return Started;
@@ -408,8 +398,6 @@ TArray<UHiddenQuestData *> UHiddenQuestSubsystem::GetAllQuests()
 				KnownQuests.FindOrAdd(Quest->GetQuestId(), Quest);
 			}
 		}
-		// Once per game instance: the registry load is not repeated per event. B-377 review: but not while the
-		// registry is still scanning (an early memory would otherwise leave the list empty for the whole session).
 		bGatheredQuests = UHiddenQuestData::IsCatalogueReady();
 	}
 	TArray<UHiddenQuestData *> Quests;
@@ -432,14 +420,13 @@ void UHiddenQuestSubsystem::GiveStepRewards(const UHiddenQuestData &Quest, const
 	}
 	if (Curses)
 	{
-		Curses->ApplyRewards(Step.Rewards); // Q-378: a quest step gives (or lifts) a curse
+		Curses->ApplyRewards(Step.Rewards);  // Q-378
 	}
 }
 
 int32 UHiddenQuestSubsystem::RegainCurses(UCurseSubsystem &Curses, const FWoRConditionContext &Context, const TArray<UHiddenQuestData *> &Quests)
 {
-	// Q-378 (Crown, 2026-11-08): a curse a done step (or a finished quest's end memory) gave, cleared since, comes back
-	// when that step's conditions are met again. One meeting is enough (TimesInOneRun is the first time's count).
+	// Q-378
 	int32 Regained = 0;
 	for (const UHiddenQuestData *Quest : Quests)
 	{
@@ -474,17 +461,16 @@ void UHiddenQuestSubsystem::Finish(const UHiddenQuestData &Quest)
 	}
 	if (TrackedQuest == Quest.GetQuestId())
 	{
-		TrackedQuest = NAME_None; // B-463b: a finished quest has no step to follow
+		TrackedQuest = NAME_None;
 	}
 	UE_LOG(LogWoR, Log, TEXT("[HiddenQuest] %s finished"), *Quest.GetQuestId().ToString());
-	ShowNotice(Quest.IsVisible() ? HiddenQuestNotice::VisibleFinished(Quest) : HiddenQuestNotice::HiddenFinished()); // B-388; Q-397b masked
+	ShowNotice(Quest.IsVisible() ? HiddenQuestNotice::VisibleFinished(Quest) : HiddenQuestNotice::HiddenFinished());  // Q-397b
 	if (!Quest.EndMemory)
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[HiddenQuest] %s has no end memory"), *Quest.GetQuestId().ToString());
 		return;
 	}
-	// Review: the end memory is this player's alone (they did the quest, Q-235d), never shared with friends, and not
-	// refused on a client for whose character it is: recorded straight into this player's run and journal.
+	// Q-235d
 	UGameInstance *GI = GetGameInstance();
 	if (UTrialRunSubsystem *TrialRun = GI->GetSubsystem<UTrialRunSubsystem>())
 	{
@@ -493,7 +479,7 @@ void UHiddenQuestSubsystem::Finish(const UHiddenQuestData &Quest)
 	UMemoryJournalSubsystem *Journal = GI->GetSubsystem<UMemoryJournalSubsystem>();
 	if (Journal && Journal->RecordMemory(Quest.EndMemory, EMemorySource::HiddenQuest))
 	{
-		// Only once earned (D-171); a hidden quest's end memory is masked too (Q-397b, Crown 2026-11-12).
+		// D-171, Q-397b
 		ShowNotice(Quest.IsVisible() ? FText::Format(LOCTEXT("QuestEnded", "New memory: {0}"), Quest.EndMemory->Title)
 									 : HiddenQuestNotice::HiddenNewMemory());
 	}
@@ -503,7 +489,7 @@ void UHiddenQuestSubsystem::EndRun()
 {
 	for (TPair<FName, FHiddenQuestProgress> &Entry : Progress)
 	{
-		Entry.Value.RunCount = 0; // only the step in progress resets (Crown, MemoryCatalogue §3.6)
+		Entry.Value.RunCount = 0;
 	}
 }
 
@@ -537,7 +523,7 @@ FSavedHiddenQuests UHiddenQuestSubsystem::Capture() const
 		Out.FoundOrder = Entry.Value.FoundOrder;
 	}
 	const FHiddenQuestProgress *Tracked = Progress.Find(TrackedQuest);
-	Saved.TrackedQuest = Tracked && !Tracked->bFinished ? TrackedQuest : NAME_None; // a stale id isn't kept
+	Saved.TrackedQuest = Tracked && !Tracked->bFinished ? TrackedQuest : NAME_None;
 	return Saved;
 }
 
@@ -545,7 +531,7 @@ void UHiddenQuestSubsystem::Restore(const FSavedHiddenQuests &Saved)
 {
 	Progress.Reset();
 	NextFoundOrder = 1;
-	TrackedQuest = Saved.TrackedQuest; // checked when read (GetTrackedLine): the quest may be gone from the assets
+	TrackedQuest = Saved.TrackedQuest;
 	for (const FSavedQuestProgress &In : Saved.Quests)
 	{
 		if (!In.QuestId.IsNone())
@@ -554,7 +540,7 @@ void UHiddenQuestSubsystem::Restore(const FSavedHiddenQuests &Saved)
 			Entry.StepsDone = FMath::Max(In.StepsDone, 0);
 			Entry.bFinished = In.bFinished;
 			Entry.FoundOrder = FMath::Max(In.FoundOrder, 0);
-			NextFoundOrder = FMath::Max(NextFoundOrder, Entry.FoundOrder + 1); // a quest found after loading is the newest
+			NextFoundOrder = FMath::Max(NextFoundOrder, Entry.FoundOrder + 1);
 		}
 	}
 }
@@ -608,12 +594,12 @@ const UHiddenQuestData *UHiddenQuestSubsystem::FindKnownQuest(FName QuestId) con
 void UHiddenQuestSubsystem::ShowNotice(const FText &Notice)
 {
 	LastNotice = Notice;
-	ATrialMapFeature::ShowMessage(Notice); // this machine's screen: a co-op friend's quests run (and notify) on theirs
+	ATrialMapFeature::ShowMessage(Notice);
 }
 
 namespace HiddenQuestJournal
 {
-	/** The journal lists main quests first, then side, then hidden (B-397, Q-397); newest found first within each. */
+	// Q-397
 	constexpr int32 JOURNAL_RANK_MAIN = 0;
 	constexpr int32 JOURNAL_RANK_SIDE = 1;
 	constexpr int32 JOURNAL_RANK_HIDDEN = 2;
@@ -635,7 +621,6 @@ namespace HiddenQuestJournal
 
 TArray<FVisibleQuest> UHiddenQuestSubsystem::GetVisibleQuests()
 {
-	// A quest restored from the save is not known until the assets are gathered (once per game instance).
 	for (const TPair<FName, FHiddenQuestProgress> &Entry : Progress)
 	{
 		if (!FindKnownQuest(Entry.Key))
@@ -650,7 +635,7 @@ TArray<FVisibleQuest> UHiddenQuestSubsystem::GetVisibleQuests()
 		const UHiddenQuestData *Quest = FindKnownQuest(Entry.Key);
 		if (!Quest)
 		{
-			continue; // B-397 (D-171): a started hidden quest is listed; an unstarted one never is (not in Progress)
+			continue;  // D-171
 		}
 		FVisibleQuest &Row = Out.AddDefaulted_GetRef();
 		Row.QuestId = Entry.Key;
@@ -680,7 +665,7 @@ TArray<FVisibleQuest> UHiddenQuestSubsystem::GetVisibleQuests()
 	{
 		if (A.Kind != B.Kind)
 		{
-			return HiddenQuestJournal::GetListRank(A.Kind) < HiddenQuestJournal::GetListRank(B.Kind); // main, side, hidden
+			return HiddenQuestJournal::GetListRank(A.Kind) < HiddenQuestJournal::GetListRank(B.Kind);
 		}
 		if (A.bFinished != B.bFinished)
 		{
@@ -688,7 +673,7 @@ TArray<FVisibleQuest> UHiddenQuestSubsystem::GetVisibleQuests()
 		}
 		if (A.FoundOrder != B.FoundOrder)
 		{
-			return A.FoundOrder > B.FoundOrder; // Q-397 (Crown): the newest found first
+			return A.FoundOrder > B.FoundOrder;  // Q-397
 		}
 		return A.QuestId.LexicalLess(B.QuestId);
 	});
@@ -700,7 +685,7 @@ bool UHiddenQuestSubsystem::StartQuestById(FName QuestId)
 	const UHiddenQuestData *Quest = FindKnownQuest(QuestId);
 	if (!Quest)
 	{
-		GetAllQuests(); // fills KnownQuests from the asset registry
+		GetAllQuests();
 		Quest = FindKnownQuest(QuestId);
 	}
 	if (!Quest)
@@ -721,7 +706,6 @@ FString UHiddenQuestSubsystem::GetQuestsString() const
 	for (const TPair<FName, FHiddenQuestProgress> &Entry : Progress)
 	{
 		const UHiddenQuestData *Quest = FindKnownQuest(Entry.Key);
-		// B-397: a found hidden quest shows its title and current goal like the others.
 		const FString Visible = Quest
 									? FString::Printf(TEXT(" [%s \"%s\"%s]"), *UEnum::GetDisplayValueAsText(Quest->Kind).ToString(),
 													  *Quest->GetDisplayTitle().ToString(),

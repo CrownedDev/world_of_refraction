@@ -19,8 +19,7 @@ ECurrencyType UCurseData::GetClearCurrency() const
 
 int32 UCurseData::GetClearPrice() const
 {
-	// D-169: the item essence price ladder's step for this tier (starting values, tune in PIE).
-	// Review: never 0 (an unmapped tier); a zero spend is refused, so the curse could never clear.
+	// D-169
 	return FMath::Max(MIN_CLEAR_PRICE, EconomyYield::GetTypedEssencePurchaseCostForTier(Tier));
 }
 
