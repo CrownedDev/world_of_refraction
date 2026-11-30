@@ -1,4 +1,3 @@
-// GiveTestWeaponsDebug.cpp
 
 #include "Debug/Inventory/GiveTestWeaponsDebug.h"
 #include "Engine/Engine.h"
@@ -19,7 +18,6 @@ namespace
 
 int32 WoRGiveTestWeapons::GiveWeapons(UInventoryComponent &Inventory, const TArray<UWeaponData *> &Weapons, int32 Count, TArray<FString> &OutLines)
 {
-	// The duplicate prompt is for play; a test set of copies arrives quietly.
 	TGuardValue<bool> Quiet(Inventory.bSuppressDuplicateNotice, true);
 	int32 Total = 0;
 	for (UWeaponData *Weapon : Weapons)
@@ -100,4 +98,4 @@ namespace
 				}
 			}));
 }
-#endif // !UE_BUILD_SHIPPING
+#endif

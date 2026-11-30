@@ -1,4 +1,3 @@
-// InfusionLookDebug.cpp
 
 #include "Debug/Infusion/InfusionLookDebug.h"
 #include "AssetRegistry/IAssetRegistry.h"
@@ -153,7 +152,7 @@ FString WoRInfusionLookDebug::GetInfusionLooksString(UWorld *World)
 	Out += FString::Printf(TEXT("\n  %s's picks: %s"), *Character.ToString(), !Picks || Picks->IsEmpty() ? TEXT("none (every element the default)") : TEXT(""));
 	if (Picks)
 	{
-		for (const EInfusionLookKind Place : {EInfusionLookKind::Weapon, EInfusionLookKind::Ring, EInfusionLookKind::Aura}) // D-279
+		for (const EInfusionLookKind Place : {EInfusionLookKind::Weapon, EInfusionLookKind::Ring, EInfusionLookKind::Aura})  // D-279
 		{
 			for (const TPair<FName, FSoftObjectPath> &Pick : *Picks->ForPlace(Place))
 			{
