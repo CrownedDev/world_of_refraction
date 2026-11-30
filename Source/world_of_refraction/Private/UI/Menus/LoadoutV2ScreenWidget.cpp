@@ -467,13 +467,8 @@ TSharedRef<SWidget> ULoadoutV2ScreenWidget::RebuildWidget()
 		ListPanel->SetPadding(FMargin(BoxPadding));
 		UVerticalBox *ListColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		ListPanel->SetContent(ListColumn);
-		CellsText = MakeText(WidgetTree, RowFontSize, TextColor, true);
-		AddToColumn(ListColumn, CellsText, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 		TitleText = MakeText(WidgetTree, LineFontSize, DimColor, true);
 		AddToColumn(ListColumn, TitleText, FMargin(0.0f, 0.0f, 0.0f, LineGap));
-		// B-629 (mockup menus/skills/v1): the Skills tab's ‹ entry › selector, the lit entry's name between the arrows.
-		SkillEntryPlate = MakeKindSelector(WidgetTree, 1, SkillEntryChips, SkillEntryUnderlines);
-		AddToColumn(ListColumn, SkillEntryPlate, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 		// B-440e: the saved loadout's new name; shown only while renaming.
 		NameBox = WidgetTree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("LoadoutNameBox"));
 		NameBox->SetHintText(LOCTEXT("NameHint", "Loadout name"));
@@ -636,7 +631,7 @@ void ULoadoutV2ScreenWidget::NativeOnActivated()
 	bRemoveAllArmed = false;
 	bRenaming = false;
 	WoRMenuStyle::SetShown(NameBox, false);
-	SkillEntry = 0; // B-629: the Skills tab opens on its first entry's slots
+	ClosedSkillEntries.Reset(); // B-653: every Skills entry opens
 	SkillRowSelected = 0;
 	bOnInvFilters = false;
 	bOnInvKinds = false;
@@ -648,6 +643,7 @@ void ULoadoutV2ScreenWidget::NativeOnActivated()
 	{
 		Mode = ELoadoutV2Mode::SkillRows;
 		Selected = 0;
+		bLandOnPiece = true; // B-653: past the first entry's header
 	}
 	RefreshData();
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] Opened: %s; characters: %s; tabs: %s"), *WoRLoadoutV2::GetWeaponsPageString(Page),
@@ -816,6 +812,12 @@ void ULoadoutV2ScreenWidget::RefreshData()
 		const int32 Add = bCosmetics ? INDEX_NONE : FindListLine(ELoadoutV2ListRowKind::AddFrame);
 		Selected = Entry != INDEX_NONE ? Entry : Add != INDEX_NONE ? Add : Selected;
 	}
+	if (bLandOnPiece && Mode == ELoadoutV2Mode::SkillRows)
+	{
+		// B-653: the Skills tab just opened on its first entry's header: light that entry's first line instead.
+		const int32 First = SkillRows.IndexOfByPredicate([](const FLoadoutV2SkillRowRef &Ref) { return !Ref.bHeader; });
+		Selected = First != INDEX_NONE ? First : Selected;
+	}
 	bLandOnPiece = false; // one refresh only: a later return to the list (from Skills) keeps its own line
 	if (!Items.IsValidIndex(PickedSocket))
 	{
@@ -881,6 +883,30 @@ void ULoadoutV2ScreenWidget::ToggleSection(ELoadoutV2ListRowKind Header, int32 I
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] the %s section %s"), *Name, IsSectionOpen(Header, Index) ? TEXT("opens") : TEXT("closes"));
 }
 
+void ULoadoutV2ScreenWidget::ToggleSkillSection(int32 Entry)
+{
+	if (Mode != ELoadoutV2Mode::SkillRows || !SkillsPage.Entries.IsValidIndex(Entry))
+	{
+		return;
+	}
+	if (ClosedSkillEntries.Remove(Entry) == 0)
+	{
+		ClosedSkillEntries.Add(Entry);
+	}
+	Message = FText::GetEmpty();
+	RefreshData();
+	// B-653: the rows under it came or went: the header stays lit.
+	Selected = FMath::Max(0, SkillRows.IndexOfByPredicate([Entry](const FLoadoutV2SkillRowRef &Ref) { return Ref.bHeader && Ref.Entry == Entry; }));
+	RefreshView();
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] the %s skills section %s"), *SkillsPage.Entries[Entry].Name.ToString(), IsSkillSectionOpen(Entry) ? TEXT("opens") : TEXT("closes"));
+}
+
+int32 ULoadoutV2ScreenWidget::GetSkillEntry() const
+{
+	const int32 Line = Mode == ELoadoutV2Mode::SkillPicker ? SkillRowSelected : Selected;
+	return IsOnSkillsTab() && SkillRows.IsValidIndex(Line) ? SkillRows[Line].Entry : INDEX_NONE;
+}
+
 int32 ULoadoutV2ScreenWidget::GetWornApparelCount() const
 {
 	return ApparelRows.FilterByPredicate([](const FLoadoutScreenRow &Row) { return Row.Kind == ELoadoutScreenRowKind::Apparel; }).Num();
@@ -936,14 +962,8 @@ void ULoadoutV2ScreenWidget::RefreshSkills()
 	{
 		Message = SkillsPage.Source.Refusal; // why there are no entries (the member isn't in this level)
 	}
-	if (!SkillsPage.Entries.IsValidIndex(SkillEntry))
-	{
-		// B-629: the entry went (gear changed elsewhere): the first one's slots.
-		SkillEntry = 0;
-		Mode = ELoadoutV2Mode::SkillRows;
-		Selected = 0;
-	}
-	SkillRows = WoRLoadoutV2Skills::GetShownRows(SkillsPage, SkillEntry); // B-643 (Q-643): the filled slots, then + Add skill
+	// B-653 (Crown): each entry a section (its header, then B-643's filled slots and + Add skill lines).
+	SkillRows = WoRLoadoutV2Skills::GetSectionRows(SkillsPage, ClosedSkillEntries);
 	if (Mode != ELoadoutV2Mode::SkillPicker)
 	{
 		return;
@@ -1029,7 +1049,7 @@ void ULoadoutV2ScreenWidget::FilterSkillGrid()
 void ULoadoutV2ScreenWidget::LogSkillsTab() const
 {
 	// B-476d debug: the tab as shown; B-629: the entry shown and the picker's selector.
-	UE_LOG(LogWoRUI, Log, TEXT("%s; shown entry %d; picker %s"), *WoRLoadoutV2Skills::GetSkillsString(SkillsPage), SkillEntry,
+	UE_LOG(LogWoRUI, Log, TEXT("%s; shown entry %d; picker %s"), *WoRLoadoutV2Skills::GetSkillsString(SkillsPage), GetSkillEntry(),
 		   bSkillsAllLearned ? TEXT("all learned") : TEXT("fits this slot"));
 }
 
@@ -1302,6 +1322,12 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 	}
 	case ELoadoutV2Mode::SkillRows:
 	{
+		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bHeader && SkillsPage.Entries.IsValidIndex(SkillRows[Line].Entry))
+		{
+			// B-653 (Crown): the entry's name and its slots, as the Equipment list's "Gear  0/5"; the arrow ends the row.
+			const FLoadoutV2SkillEntry &Entry = SkillsPage.Entries[SkillRows[Line].Entry];
+			return FText::Format(LOCTEXT("SkillSectionName", "{0}  {1}/{2}"), Entry.Name, Entry.Filled, Entry.Total);
+		}
 		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bAdd)
 		{
 			return LOCTEXT("AddSkill", "+ Add skill"); // B-643 (Q-643), as the Equipment list's "+ Add equipment"
@@ -1476,9 +1502,13 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 		return LoadoutV2ScreenStyle::IsSlotFilled(Draft, Slots[Line]) ? FText::GetEmpty() : GetSlotValue(Slots[Line]); // D-257: filled, the piece says it
 	case ELoadoutV2Mode::SkillRows:
 	{
+		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bHeader)
+		{
+			return IsSkillSectionOpen(SkillRows[Line].Entry) ? LOCTEXT("SectionOpenMark", "▾") : LOCTEXT("SectionClosedMark", "▸"); // B-653: B-647's arrow
+		}
 		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bAdd)
 		{
-			return WoRLoadoutV2Skills::GetAddRowLine(SkillsPage, SkillEntry, SkillRows[Line]); // B-643: "2 of 3 free", "all 3 slots used"
+			return WoRLoadoutV2Skills::GetAddRowLine(SkillsPage, SkillRows[Line].Entry, SkillRows[Line]); // B-643: "2 of 3 free", "all 3 slots used"
 		}
 		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Line) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Line]) : nullptr;
 		return Row ? Row->KindLine : FText::GetEmpty();
@@ -1774,11 +1804,8 @@ FText ULoadoutV2ScreenWidget::GetTitle() const
 	}
 	if (IsOnSkillsTab())
 	{
-		// B-629: on the slots, which entry of how many (the selector has its name); picking, the slot's number.
-		const int32 EntryCount = SkillsPage.Entries.Num();
-		return Mode == ELoadoutV2Mode::SkillPicker ? FText::Format(LOCTEXT("TitlePicker", "Slot {0} \u00B7 pick a skill"), GetPickedSlotNumber())
-			 : EntryCount > 0					   ? FText::Format(LOCTEXT("TitleSkillEntry", "Entry {0} of {1}  \u00B7  one list for the whole entry"), SkillEntry + 1, EntryCount)
-												   : FText::GetEmpty();
+		// B-629: picking, the slot's number. B-653: on the slots, none (each entry's header names it).
+		return Mode == ELoadoutV2Mode::SkillPicker ? FText::Format(LOCTEXT("TitlePicker", "Slot {0} \u00B7 pick a skill"), GetPickedSlotNumber()) : FText::GetEmpty();
 	}
 	if (Mode == ELoadoutV2Mode::Saved)
 	{
@@ -1859,13 +1886,17 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 	case ELoadoutV2Mode::WindowAsk:
 		return LOCTEXT("HintsAsk", "{Confirm}  Attach        {Back}  Not now");
 	case ELoadoutV2Mode::SkillRows:
+		if (SkillRows.IsValidIndex(Selected) && SkillRows[Selected].bHeader)
+		{
+			return LOCTEXT("HintsSection", "{Confirm}  Open / close        {Tabs}  Page        {SubTabs}  Character        {Back}  Back"); // B-653
+		}
 		if (SkillRows.IsValidIndex(Selected) && SkillRows[Selected].bAdd)
 		{
 			// B-643: the Add line adds; nothing to take out.
-			return LOCTEXT("HintsSkillAdd", "{Confirm}  Add        {Arrows}  Entry        {Toggle}  {ViewName}        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
+			return LOCTEXT("HintsSkillAdd", "{Confirm}  Add        {Toggle}  {ViewName}        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
 		}
-		// X the view, as on Weapons; Y / R takes the lit skill out (B-488). B-629: the arrows' Left / Right turn the entry.
-		return LOCTEXT("HintsSkillRows", "{Confirm}  Change        {Arrows}  Entry        {Second}  Take out        {Toggle}  {ViewName}        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
+		// X the view, as on Weapons; Y / R takes the lit skill out (B-488).
+		return LOCTEXT("HintsSkillRows", "{Confirm}  Change        {Second}  Take out        {Toggle}  {ViewName}        {Tabs}  Page        {SubTabs}  Character        {Back}  Back");
 	case ELoadoutV2Mode::SkillPicker:
 		// B-629b: the arrows move on the tiles; Up from the top row reaches the Fits / all selector.
 		if (IsOnSkillFits())
@@ -1982,13 +2013,6 @@ void ULoadoutV2ScreenWidget::RefreshView()
 	}
 	GridKindsPlate->SetBrushColor(IsOnGridKinds() ? FocusColor : PlateColor);
 	LoadoutNameText->SetText(LoadoutName);
-	// B-629 (mockup menus/skills/v1): "Skill slots  5 / 7", then the ‹ entry › selector over the slots.
-	const FLoadoutV2SkillEntry *ShownSkillEntry = IsOnSkillsTab() && SkillsPage.Entries.IsValidIndex(SkillEntry) ? &SkillsPage.Entries[SkillEntry] : nullptr;
-	CellsText->SetText(!IsOnSkillsTab()	 ? FText::GetEmpty() // B-647 (Crown): the cells are on the Gear header ("Gear  0/5"), no title
-					   : ShownSkillEntry ? FText::Format(LOCTEXT("SkillSlotsCount", "Skill slots  {0} / {1}"), ShownSkillEntry->Filled, ShownSkillEntry->Total)
-										 : LOCTEXT("SkillSlots", "Skill slots"));
-	SetShown(CellsText, IsOnSkillsTab());
-	SetShown(SkillEntryPlate, ShownSkillEntry != nullptr && Mode == ELoadoutV2Mode::SkillRows);
 	SetShown(SkillFitsPlate, Mode == ELoadoutV2Mode::SkillPicker);
 	for (int32 Index = 0; Index < SkillFitsChips.Labels.Num(); ++Index)
 	{
@@ -2001,11 +2025,6 @@ void ULoadoutV2ScreenWidget::RefreshView()
 		SkillFitsUnderlines[Index]->SetVisibility(bLit ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	}
 	SkillFitsPlate->SetBrushColor(IsOnSkillFits() ? FocusColor : PlateColor); // B-629b: lit while the keys are on it
-	if (UTextBlock *EntryWord = SkillEntryChips.Labels.IsEmpty() ? nullptr : SkillEntryChips.Labels[0].Get())
-	{
-		EntryWord->SetText(ShownSkillEntry ? ShownSkillEntry->Name : FText::GetEmpty());
-		EntryWord->SetColorAndOpacity(FSlateColor(TextColor));
-	}
 	const FText Title = GetTitle();
 	TitleText->SetText(Title);
 	SetShown(TitleText, !Title.IsEmpty());
@@ -2521,7 +2540,10 @@ void ULoadoutV2ScreenWidget::RefreshBox()
 		if ((Mode == ELoadoutV2Mode::SkillRows || Mode == ELoadoutV2Mode::SkillPicker) && Details.IsEmpty())
 		{
 			const bool bFull = Mode == ELoadoutV2Mode::SkillRows && SkillRows.IsValidIndex(GetBoxLine()) && SkillRows[GetBoxLine()].IsFullAddRow();
-			BoxTitle = bFull ? GetSkillsFullMessage() : LOCTEXT("BoxEmptySlot", "Empty slot: pick a skill for it"); // B-643
+			const bool bHeader = Mode == ELoadoutV2Mode::SkillRows && SkillRows.IsValidIndex(GetBoxLine()) && SkillRows[GetBoxLine()].bHeader;
+			BoxTitle = bHeader ? GetLineName(GetBoxLine()) // B-653: an entry's header
+					   : bFull ? GetSkillsFullMessage()
+							   : LOCTEXT("BoxEmptySlot", "Empty slot: pick a skill for it"); // B-643
 		}
 		for (const FLoadoutV2DetailLine &Line : Details)
 		{
@@ -2792,11 +2814,11 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		}
 	}
 	else if (Mode == ELoadoutV2Mode::SkillPicker && !IsOnSkillFits() && SkillChoices.IsValidIndex(Selected) && SkillRows.IsValidIndex(SkillRowSelected) && // B-629b: not on the selector
-			 SkillsPage.Entries.IsValidIndex(SkillEntry))
+			 SkillsPage.Entries.IsValidIndex(GetSkillEntry()))
 	{
 		// B-629 (mockup menus/skills/v1 2): the slot's skill now against the lit one.
 		const FLoadoutScreenChoice &Choice = SkillChoices[Selected];
-		const FLoadoutV2SkillEntry &Shown = SkillsPage.Entries[SkillEntry];
+		const FLoadoutV2SkillEntry &Shown = SkillsPage.Entries[GetSkillEntry()];
 		const FLoadoutScreenRow *SlotRow = WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[SkillRowSelected]);
 		const USkillDataBase *Now = SlotRow ? SlotRow->Skill : nullptr;
 		const int32 Added = Now ? 0 : 1; // an empty slot filled
@@ -2819,11 +2841,11 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 			Rows.Emplace(LOCTEXT("RightCant", "Can't"), Choice.Refusal);
 		}
 	}
-	else if (Mode == ELoadoutV2Mode::SkillRows && SkillsPage.Entries.IsValidIndex(SkillEntry))
+	else if (Mode == ELoadoutV2Mode::SkillRows && SkillsPage.Entries.IsValidIndex(GetSkillEntry()))
 	{
-		// B-629 (mockup menus/skills/v1): the shown entry's slots; the buttons say what A, Y and X do to the lit one.
-		Sub = SkillsPage.Entries[SkillEntry].Name;
-		for (const FLoadoutScreenDetail &Fact : WoRLoadoutV2Skills::BuildEntryFacts(SkillsPage, SkillEntry))
+		// B-629 (mockup menus/skills/v1): the lit line's entry's slots; the buttons say what A, Y and X do to the lit one.
+		Sub = SkillsPage.Entries[GetSkillEntry()].Name;
+		for (const FLoadoutScreenDetail &Fact : WoRLoadoutV2Skills::BuildEntryFacts(SkillsPage, GetSkillEntry()))
 		{
 			Rows.Emplace(Fact.Label, Fact.Value);
 		}
@@ -2840,7 +2862,7 @@ void ULoadoutV2ScreenWidget::RefreshRightPanel()
 		Sub = FText::Format(LOCTEXT("RightLoadout", "{0}  ·  {1}"), Members[MemberIndex].Name, LoadoutName);
 	}
 	SkillButtons.Reset();
-	if (Mode == ELoadoutV2Mode::SkillRows && SkillRows.IsValidIndex(Selected))
+	if (Mode == ELoadoutV2Mode::SkillRows && SkillRows.IsValidIndex(Selected) && !SkillRows[Selected].bHeader) // B-653: a header has no slot
 	{
 		const FLoadoutScreenRow *Row = WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Selected]);
 		SkillButtons.SetNum(SKILL_BUTTON_VIEW + 1);
@@ -3853,7 +3875,7 @@ void ULoadoutV2ScreenWidget::PlayCue(EWoRMenuCue Cue)
 
 uint32 ULoadoutV2ScreenWidget::GetFocusKey() const
 {
-	const uint32 GridKindKey = HashCombine(HashCombine(GetTypeHash(IsOnGridKinds() || IsOnSkillFits()), HashCombine(GetTypeHash(SkillEntry), GetTypeHash(bSkillsAllLearned))), // B-629
+	const uint32 GridKindKey = HashCombine(HashCombine(GetTypeHash(IsOnGridKinds() || IsOnSkillFits()), HashCombine(GetTypeHash(GetSkillEntry()), GetTypeHash(bSkillsAllLearned))), // B-629
 										   HashCombine(GetTypeHash(static_cast<uint8>(GetGridKind())), GetTypeHash(SlotIndex))); // B-614
 	return HashCombine(HashCombine(HashCombine(HashCombine(GetTypeHash(Selected), GetTypeHash(InvSelected)), HashCombine(GetTypeHash(bOnLoadoutSide), GetTypeHash(bOnInvFilters))),
 								   HashCombine(HashCombine(GetTypeHash(static_cast<uint8>(InvFilter)), GetTypeHash(static_cast<uint8>(Mode))),
@@ -3948,11 +3970,6 @@ bool ULoadoutV2ScreenWidget::MoveInDirection(int32 DeltaX, int32 DeltaY)
 		MoveSelection(DeltaY);
 		return true;
 	}
-	if (Mode == ELoadoutV2Mode::SkillRows && SkillsPage.Entries.Num() > 1)
-	{
-		TurnSkillEntry(DeltaX); // B-629: ‹ › turn the entry
-		return true;
-	}
 	return false;
 }
 
@@ -3967,21 +3984,6 @@ void ULoadoutV2ScreenWidget::SetSkillsAllLearned(bool bAll)
 	Message = FText::GetEmpty();
 	RefreshData(); // the choices read again
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] skill picker: %s, %d choices"), bAll ? TEXT("all learned") : TEXT("fits this slot"), SkillChoices.Num());
-}
-
-void ULoadoutV2ScreenWidget::TurnSkillEntry(int32 Delta)
-{
-	const int32 Count = SkillsPage.Entries.Num();
-	if (!IsOnSkillsTab() || Count < 2 || Delta == 0)
-	{
-		return;
-	}
-	SkillEntry = ((SkillEntry + (Delta < 0 ? -1 : 1)) % Count + Count) % Count;
-	Mode = ELoadoutV2Mode::SkillRows; // the slots (a call from the picker leaves it: its slot was the other entry's)
-	Selected = 0;
-	Message = FText::GetEmpty();
-	RefreshData();
-	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] Skills entry %d of %d: %s"), SkillEntry + 1, Count, *SkillsPage.Entries[SkillEntry].Name.ToString());
 }
 
 void ULoadoutV2ScreenWidget::StartHold(const FKey &Key, int32 DeltaX, int32 DeltaY)
@@ -4097,7 +4099,7 @@ void ULoadoutV2ScreenWidget::MoveMember(int32 Delta)
 	MemberIndex = ((MemberIndex + Delta) % Members.Num() + Members.Num()) % Members.Num();
 	Selected = 0;
 	bLandOnPiece = true; // B-641: past the Gear header
-	SkillEntry = 0; // B-629: another character's entries, from the first
+	ClosedSkillEntries.Reset(); // B-653: another character's entries, all open
 	Message = FText::GetEmpty();
 	RefreshData();
 }
@@ -4135,6 +4137,13 @@ void ULoadoutV2ScreenWidget::ClickLine(int32 Line)
 	{
 		Selected = Line;
 		ToggleSection(Row->Kind, Row->Index); // B-641: one click on a header opens or closes it
+		PlayCue(EWoRMenuCue::Confirm);
+		return;
+	}
+	if (Mode == ELoadoutV2Mode::SkillRows && SkillRows.IsValidIndex(Line) && SkillRows[Line].bHeader)
+	{
+		Selected = Line;
+		ToggleSkillSection(SkillRows[Line].Entry); // B-653: a Skills entry's header, the same
 		PlayCue(EWoRMenuCue::Confirm);
 		return;
 	}
@@ -4311,12 +4320,6 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent); // typing a name: the box keeps the mouse
 	}
 	const FVector2D Position = InMouseEvent.GetScreenSpacePosition();
-	if (Mode == ELoadoutV2Mode::SkillRows && WoRMenuStyle::FindChipUnder(SkillEntryChips, Position) != INDEX_NONE)
-	{
-		TurnSkillEntry(1); // B-629: a click on the entry's name turns to the next one
-		PlayCue(EWoRMenuCue::Move);
-		return FReply::Handled();
-	}
 	if (const int32 FitsChip = Mode == ELoadoutV2Mode::SkillPicker ? WoRMenuStyle::FindChipUnder(SkillFitsChips, Position) : INDEX_NONE; FitsChip != INDEX_NONE)
 	{
 		SetSkillsAllLearned(FitsChip == LoadoutV2ScreenStyle::SKILL_PICKER_ALL); // B-629: a word of the picker's selector
@@ -4521,18 +4524,19 @@ void ULoadoutV2ScreenWidget::PutPickedSkill()
 
 FText ULoadoutV2ScreenWidget::GetSkillsFullMessage() const
 {
-	// A school's Add line counts its school's slots (Innate spells), any other the entry's.
-	const FLoadoutV2SkillRowRef *Add = SkillRows.FindByPredicate([this](const FLoadoutV2SkillRowRef &Ref)
-																 { return Ref.bAdd && (!SkillRows.IsValidIndex(Selected) || !SkillRows[Selected].bAdd || Ref.Tab == SkillRows[Selected].Tab); });
-	const bool bSchool = Add && SkillsPage.Entries.IsValidIndex(SkillEntry) && SkillsPage.Entries[SkillEntry].bInnate && SkillsPage.Source.Tabs.IsValidIndex(Add->Tab);
-	const int32 Total = bSchool ? SkillsPage.Source.Tabs[Add->Tab].Rows.Num() : SkillsPage.Entries.IsValidIndex(SkillEntry) ? SkillsPage.Entries[SkillEntry].Total : 0;
+	// A school's Add line counts its school's slots (Innate spells), any other the entry's (B-653: the lit line's entry).
+	const int32 Entry = GetSkillEntry();
+	const FLoadoutV2SkillRowRef *Add = SkillRows.FindByPredicate([this, Entry](const FLoadoutV2SkillRowRef &Ref)
+																 { return Ref.bAdd && Ref.Entry == Entry && (!SkillRows.IsValidIndex(Selected) || !SkillRows[Selected].bAdd || Ref.Tab == SkillRows[Selected].Tab); });
+	const bool bSchool = Add && SkillsPage.Entries.IsValidIndex(Entry) && SkillsPage.Entries[Entry].bInnate && SkillsPage.Source.Tabs.IsValidIndex(Add->Tab);
+	const int32 Total = bSchool ? SkillsPage.Source.Tabs[Add->Tab].Rows.Num() : SkillsPage.Entries.IsValidIndex(Entry) ? SkillsPage.Entries[Entry].Total : 0;
 	return FText::Format(LOCTEXT("SkillSlotsFull", "All {0} slots are used: take one out first."), Total);
 }
 
 int32 ULoadoutV2ScreenWidget::GetPickedSlotNumber() const
 {
 	// B-643: the shown list skips empty slots, so the picked line's place isn't its slot number.
-	return SkillRows.IsValidIndex(SkillRowSelected) ? WoRLoadoutV2Skills::GetSlotNumber(SkillsPage, SkillEntry, SkillRows[SkillRowSelected]) : INDEX_NONE;
+	return SkillRows.IsValidIndex(SkillRowSelected) ? WoRLoadoutV2Skills::GetSlotNumber(SkillsPage, GetSkillEntry(), SkillRows[SkillRowSelected]) : INDEX_NONE;
 }
 
 void ULoadoutV2ScreenWidget::PressA()
@@ -4548,6 +4552,11 @@ void ULoadoutV2ScreenWidget::PressA()
 	case ELoadoutV2Mode::SkillRows:
 		if (!SkillRows.IsValidIndex(Selected))
 		{
+			return;
+		}
+		if (SkillRows[Selected].bHeader)
+		{
+			ToggleSkillSection(SkillRows[Selected].Entry); // B-653: a Skills entry's header opens or closes
 			return;
 		}
 		if (SkillRows[Selected].IsFullAddRow())
@@ -4791,10 +4800,12 @@ bool ULoadoutV2ScreenWidget::JumpToEntrySkills()
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] %s: Equipment line %d -> its skill slots (Skills entry %d)"), *Members[MemberIndex].Name.ToString(), Line, Found);
 	ShowTab(ELoadoutV2Tab::Skills); // the Skills tab's own refresh (and its log)
 	SkillsReturnLine = Line;
-	SkillEntry = Found;
+	ClosedSkillEntries.Remove(Found); // B-653: its section open, its first line lit
 	Mode = ELoadoutV2Mode::SkillRows;
-	Selected = 0;
 	RefreshData();
+	const int32 Header = SkillRows.IndexOfByPredicate([Found](const FLoadoutV2SkillRowRef &Ref) { return Ref.bHeader && Ref.Entry == Found; });
+	Selected = SkillRows.IsValidIndex(Header + 1) && SkillRows[Header + 1].Entry == Found ? Header + 1 : FMath::Max(0, Header);
+	RefreshView();
 	return Mode == ELoadoutV2Mode::SkillRows;
 }
 

@@ -1140,18 +1140,21 @@ void FInventoryScreenSpec::Define()
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
 		Screen->SwitchTab(1); // Skills, on the sword's slots
-		const TArray<FLoadoutV2SkillRowRef> &Rows = Screen->GetSkillRows();
 		const FLoadoutV2SkillsPage &SkillsPage = Screen->GetSkillsPage();
-		if (!TestTrue(TEXT("the sword's entry"), SkillsPage.Entries.IsValidIndex(Screen->GetSkillEntry()))) return;
-		const int32 Total = SkillsPage.Entries[Screen->GetSkillEntry()].Total;
-		const int32 FilledBefore = SkillsPage.Entries[Screen->GetSkillEntry()].Filled;
+		const int32 Entry = Screen->GetSkillEntry();
+		if (!TestTrue(TEXT("the sword's entry"), SkillsPage.Entries.IsValidIndex(Entry))) return;
+		// B-653: the entry's lines sit under its header; count them alone (another entry may follow).
+		auto EntryLines = [Screen, Entry]() { return Screen->GetSkillRows().FilterByPredicate([Entry](const FLoadoutV2SkillRowRef &Ref) { return Ref.Entry == Entry && !Ref.bHeader; }); };
+		auto AddLine = [Screen, Entry]() { return Screen->GetSkillRows().FindLastByPredicate([Entry](const FLoadoutV2SkillRowRef &Ref) { return Ref.Entry == Entry && Ref.bAdd; }); };
+		const int32 Total = SkillsPage.Entries[Entry].Total;
+		const int32 FilledBefore = SkillsPage.Entries[Entry].Filled;
 		if (!TestTrue(TEXT("some slot free"), Total > FilledBefore)) return;
-		if (!TestEqual(TEXT("only the filled slots and the Add line, no empty-slot rows"), Rows.Num(), FilledBefore + 1)) return;
-		TestTrue(TEXT("+ Add skill last"), Rows.Last().bAdd && Screen->GetLineName(Rows.Num() - 1).ToString().StartsWith(TEXT("+ ")));
-		TestEqual(TEXT("its free count"), Screen->GetLineDetail(Rows.Num() - 1).ToString(),
-				  FString::Printf(TEXT("%d of %d free"), Total - FilledBefore, Total));
+		if (!TestEqual(TEXT("only the filled slots and the Add line, no empty-slot rows"), EntryLines().Num(), FilledBefore + 1)) return;
+		const int32 Add = AddLine();
+		TestTrue(TEXT("+ Add skill last"), Add != INDEX_NONE && Screen->GetLineName(Add).ToString().StartsWith(TEXT("+ ")));
+		TestEqual(TEXT("its free count"), Screen->GetLineDetail(Add).ToString(), FString::Printf(TEXT("%d of %d free"), Total - FilledBefore, Total));
 
-		Screen->MoveSelection(Rows.Num() - 1 - Screen->GetSelected());
+		Screen->MoveSelection(Add - Screen->GetSelected());
 		Screen->PressA(); // the Add line: the picker on the next free slot
 		if (!TestTrue(TEXT("the picker"), Screen->GetMode() == ELoadoutV2Mode::SkillPicker && Screen->IsSkillGrid())) return;
 		TestTrue(TEXT("its tiles pack left at their own size (Crown: no gaps)"), Screen->IsGridPackedLeft());
@@ -1159,13 +1162,48 @@ void FInventoryScreenSpec::Define()
 		if (!TestEqual(TEXT("Cleave fits"), Tiles.Num(), 1)) return;
 		Screen->PressA(); // put it in
 		if (!TestTrue(TEXT("back on the slots"), Screen->GetMode() == ELoadoutV2Mode::SkillRows)) return;
-		TestEqual(TEXT("one more row"), Screen->GetSkillRows().Num(), FilledBefore + 2);
+		TestEqual(TEXT("one more row"), EntryLines().Num(), FilledBefore + 2);
 		const int32 Lit = Screen->GetSelected();
 		const FLoadoutScreenRow *LitRow = Screen->GetSkillRows().IsValidIndex(Lit) ? WoRLoadoutV2Skills::FindRow(Screen->GetSkillsPage(), Screen->GetSkillRows()[Lit]) : nullptr;
 		TestTrue(TEXT("the lit row is the skill just put in"), LitRow && LitRow->Skill == Cleave);
 
 		Screen->PressConfirm(); // Y: take it out
-		TestEqual(TEXT("taking it out removes its row"), Screen->GetSkillRows().Num(), FilledBefore + 1);
+		TestEqual(TEXT("taking it out removes its row"), EntryLines().Num(), FilledBefore + 1);
+		Screen->PressBack();
+	});
+
+	It("B-653 (Crown): each Skills entry is a section: its header (name, count, arrow) opens and closes on A or a click; no entry selector, title or Skill slots line", [this]()
+	{
+		if (!IsReady()) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		if (!TestNotNull(TEXT("CommonInput settings"), FCommonInputBase::GetInputSettings())) return;
+		FCommonInputBase::GetInputSettings()->LoadData();
+		const TSharedRef<SWidget> Built = Screen->TakeWidget();
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->SwitchTab(1); // Skills
+		const FLoadoutV2SkillsPage &SkillsPage = Screen->GetSkillsPage();
+		if (!TestTrue(TEXT("an entry with slots"), SkillsPage.Entries.Num() > 0)) return;
+		const int32 HeaderCount = Screen->GetSkillRows().FilterByPredicate([](const FLoadoutV2SkillRowRef &Ref) { return Ref.bHeader; }).Num();
+		TestEqual(TEXT("one header per entry"), HeaderCount, SkillsPage.Entries.Num());
+		if (!TestTrue(TEXT("the first line is the first entry's header"), Screen->GetSkillRows().Num() > 1 && Screen->GetSkillRows()[0].bHeader && Screen->GetSkillRows()[0].Entry == 0)) return;
+		const FLoadoutV2SkillEntry First = SkillsPage.Entries[0]; // a copy: a refresh rebuilds the page
+		TestEqual(TEXT("... its name and count"), Screen->GetLineName(0).ToString(), FString::Printf(TEXT("%s  %d/%d"), *First.Name.ToString(), First.Filled, First.Total));
+		TestEqual(TEXT("... ending with the down arrow"), Screen->GetLineDetail(0).ToString(), FString(TEXT("▾")));
+		TestEqual(TEXT("the tab lands on the entry's first line, past its header"), Screen->GetSelected(), 1);
+		TestFalse(TEXT("Right turns no entry (no selector)"), Screen->MoveInDirection(1, 0));
+
+		Screen->MoveSelection(-Screen->GetSelected());
+		Screen->PressA();
+		TestFalse(TEXT("A on the header closes it"), Screen->IsSkillSectionOpen(0));
+		TestEqual(TEXT("... the header stays lit"), Screen->GetSelected(), 0);
+		TestEqual(TEXT("... its arrow turns"), Screen->GetLineDetail(0).ToString(), FString(TEXT("▸")));
+		TestFalse(TEXT("... its lines are gone"), Screen->GetSkillRows().ContainsByPredicate([](const FLoadoutV2SkillRowRef &Ref) { return Ref.Entry == 0 && !Ref.bHeader; }));
+		Screen->ClickLine(0);
+		TestTrue(TEXT("a click opens it again"), Screen->IsSkillSectionOpen(0) && Screen->GetSkillRows().IsValidIndex(1) && Screen->GetSkillRows()[1].Entry == 0);
+		Screen->PressConfirm(); // Y on the header: nothing to take out, nothing changes
+		TestEqual(TEXT("Y on a header changes no slot"), SkillsPage.Entries[0].Filled, First.Filled);
 		Screen->PressBack();
 	});
 }
