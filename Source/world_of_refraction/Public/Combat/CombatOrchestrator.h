@@ -24,6 +24,7 @@ class UActionExecutor;
 class UAnimMontage;
 class UCombatHUD;
 class UCombatCameraDirector;
+struct FStreamableHandle;
 
 /**
  * Combat state enum
@@ -679,6 +680,9 @@ private:
 	bool bHoldingForBossOpening = false;
 	bool bHoldingForBossCinematic = false;
 	int32 PendingOpeningTeam = INDEX_NONE;
+
+	/** B-663: the fight's effects, loaded at setup (WoRFightEffects::Preload) and held until the fight ends. */
+	TSharedPtr<FStreamableHandle> FightEffectsHandle;
 
 	/** B-170c (Q-170c): the action just paid for leaves the turn open (a skill, spell, item, ritual arming or
 	 *  switch in an action-pips fight). Read and cleared by OnActionCompleted, so every other way there (Defend,
