@@ -1,5 +1,3 @@
-// RestSpotMenuModelSpec.cpp
-// B-464: the rest spot menu's rows, pending badge and currency strip (headless, no world).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -84,4 +82,4 @@ void FRestSpotMenuModelSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

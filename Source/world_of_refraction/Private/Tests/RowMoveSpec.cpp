@@ -1,9 +1,4 @@
-// RowMoveSpec.cpp
-// D-096 (Crown, 2026-10-26; B-180): a character can step one row forward or back on their turn,
-// free and once per turn; skills can push or pull a target one row. Row bonuses (PA-30) apply from
-// the new row at once. B-342 (D-134): three rows, no columns, so an ally in the row never blocks.
-// B-588 (D-263): the Position command moves to any row, still once per turn; push and pull stay one row.
-// B-645 (D-282): Position is a Utility action costing 1, once a turn; Defend costs 1 and ends the turn only at 0.
+// D-096, PA-30, D-134, D-263, D-282
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -21,7 +16,6 @@ namespace
 {
 	constexpr bool ROW_MOVE_FORWARD = true;
 	constexpr bool ROW_MOVE_BACK = false;
-	/** Test-world ticks are 0.01s; plenty for the ally's and foe's turns to pass. */
 	constexpr int32 ROW_MOVE_NEXT_TURN_MAX_FRAMES = 2400;
 }
 
@@ -34,7 +28,6 @@ BEGIN_DEFINE_SPEC(FRowMoveSpec, "WoR.Combat.RowMove",
 	AActor *Ally = nullptr;
 	AActor *Foe = nullptr;
 
-	/** Equal stats: the tie-break gives the local party turn 1. */
 	bool StartFight()
 	{
 		Orchestrator = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
@@ -49,7 +42,7 @@ BEGIN_DEFINE_SPEC(FRowMoveSpec, "WoR.Combat.RowMove",
 		Orchestrator->StartCombat({Hero, Ally}, {Foe});
 		if (Orchestrator->GetCurrentActor() == Ally)
 		{
-			Swap(Hero, Ally); // "Hero" is whoever acts first
+			Swap(Hero, Ally);
 		}
 		return TestTrue(TEXT("a party member acts first"), Orchestrator->GetCurrentActor() == Hero);
 	}
@@ -66,7 +59,6 @@ BEGIN_DEFINE_SPEC(FRowMoveSpec, "WoR.Combat.RowMove",
 		return PositionOf(Actor).Row;
 	}
 
-	/** Puts Actor at Row / Column on its side (test setup, not a player move). */
 	void Place(AActor *Actor, ECombatRow Row, int32 Column)
 	{
 		FCombatGridPosition Position = PositionOf(Actor);
@@ -81,7 +73,7 @@ BEGIN_DEFINE_SPEC(FRowMoveSpec, "WoR.Combat.RowMove",
 		FActiveSkillEffect Effect;
 		Effect.EffectName = TEXT("Row move test");
 		Effect.EffectType = Type;
-		Effect.RemainingTurns = 0; // instant
+		Effect.RemainingTurns = 0;
 		Effects->ApplyEffect(Target, Effect, Hero);
 	}
 END_DEFINE_SPEC(FRowMoveSpec)
@@ -167,12 +159,12 @@ void FRowMoveSpec::Define()
 			TestTrue(TEXT("stepped forward"), Orchestrator->TryMoveRow(Hero, ROW_MOVE_FORWARD, Reason));
 			FAction Defend;
 			Defend.ActionType = EActionType::Defend;
-			Orchestrator->SubmitActionAsync(Defend); // B-645: the step and Defend spend the bank of 2, so the turn ends at 0
+			Orchestrator->SubmitActionAsync(Defend);
 			FAction EndTurn;
 			EndTurn.ActionType = EActionType::EndTurn;
 			for (int32 Frame = 0; Frame < ROW_MOVE_NEXT_TURN_MAX_FRAMES && Orchestrator->GetCurrentActor() != Hero; ++Frame)
 			{
-				Orchestrator->SubmitActionAsync(EndTurn); // the ally and the foe just end their turns (refused while one runs)
+				Orchestrator->SubmitActionAsync(EndTurn);
 				TestWorld->Tick(1);
 			}
 			if (!TestTrue(TEXT("hero's turn again"), Orchestrator->GetCurrentActor() == Hero))
@@ -194,13 +186,12 @@ void FRowMoveSpec::Define()
 			EndTurn.ActionType = EActionType::EndTurn;
 			const int32 StepTurn = Orchestrator->GetCurrentTurnNumber();
 			Orchestrator->SubmitActionAsync(EndTurn);
-			// The hero's NEXT turn: a later turn number, so a turn End Turn failed to end can't pass.
 			const auto IsHerosNextTurn = [&]() { return Orchestrator->GetCurrentActor() == Hero && Orchestrator->GetCurrentTurnNumber() > StepTurn; };
 			for (int32 Frame = 0; Frame < ROW_MOVE_NEXT_TURN_MAX_FRAMES && !IsHerosNextTurn(); ++Frame)
 			{
 				if (Orchestrator->GetCurrentActor() != Hero)
 				{
-					Orchestrator->SubmitActionAsync(EndTurn); // the ally and the foe just end theirs; the hero's turn only End Turn ends
+					Orchestrator->SubmitActionAsync(EndTurn);
 				}
 				TestWorld->Tick(1);
 			}
@@ -337,4 +328,4 @@ void FRowMoveSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
