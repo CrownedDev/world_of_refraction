@@ -14,18 +14,13 @@
 #include "Inventory/ItemQuality.h"
 #include "Loadout/Entries/FWeaponInventoryEntry.h"
 #include "Loadout/Entries/FRingInventoryEntry.h"
-#include "Loadout/Entries/FSpellCollection.h"   // FSpellInstance
-#include "Loadout/Entries/FAbilityCollection.h" // FAbilityInstance
+#include "Loadout/Entries/FSpellCollection.h"
+#include "Loadout/Entries/FAbilityCollection.h"
 #include "Equipment/Crystals/FEvolutionInventoryEntry.h"
 #include "Equipment/Crystals/FCrystalId.h"
 #include "PoolQueryTypes.generated.h"
 
-/**
- * EItemBucket — the locked 2-bucket BROWSE classification for the Items category. A
- * presentation grouping over the one crystal pile (storage stays the two TMaps — this is
- * NOT a storage split). Classified from ECrystalType via CrystalTypeHelpers: gems → Crystal;
- * everything non-gem (the stones) → AugmentStone.
- */
+/** EItemBucket — the locked 2-bucket BROWSE classification for the Items category. */
 UENUM(BlueprintType)
 enum class EItemBucket : uint8
 {
@@ -33,12 +28,7 @@ enum class EItemBucket : uint8
     AugmentStone UMETA(DisplayName = "Augment Stone")
 };
 
-/**
- * FPoolFilter — the fixed designed filter axes. Each axis is gated by a bUseX flag:
- * bUseX = false → that axis is a WILDCARD (not applied). This is the BlueprintType-friendly
- * stand-in for TOptional (which isn't a BP type). An axis a given item TYPE doesn't have
- * (e.g. school on a weapon) excludes that item when the axis is active — see PoolAccessors.
- */
+/** FPoolFilter — the fixed designed filter axes. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FPoolFilter
 {

@@ -18,19 +18,16 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Pool/PoolQueryTypes.h" // FPoolFilter + the entry/crystal types (complete)
+#include "Pool/PoolQueryTypes.h"
 
 namespace PoolAccessors
 {
-    // ── ELEMENT (unified ESpellElement; resolved from wherever each type keeps it) ──
-    ESpellElement GetElement(const FWeaponInventoryEntry &Entry);     // INSTANCE — slotted crystal
-    ESpellElement GetElement(const FRingInventoryEntry &Entry);       // INSTANCE — slotted crystal
-    ESpellElement GetElement(const FEvolutionInventoryEntry &Entry);  // ASSET — Item->GetAssociatedElement
-    ESpellElement GetElement(const FSpellInstance &Instance);         // ASSET — Spell->Element
-    ESpellElement GetElement(const FCrystalId &Id);                   // KEY — ItemIdentity::GetElement
-    // (abilities have NO element — intentionally no overload)
+    ESpellElement GetElement(const FWeaponInventoryEntry &Entry);
+    ESpellElement GetElement(const FRingInventoryEntry &Entry);
+    ESpellElement GetElement(const FEvolutionInventoryEntry &Entry);
+    ESpellElement GetElement(const FSpellInstance &Instance);
+    ESpellElement GetElement(const FCrystalId &Id);
 
-    // ── TIER (instance for gear/skills, key for crystals) ──
     EItemTier GetTier(const FWeaponInventoryEntry &Entry);
     EItemTier GetTier(const FRingInventoryEntry &Entry);
     EItemTier GetTier(const FEvolutionInventoryEntry &Entry);
@@ -38,24 +35,19 @@ namespace PoolAccessors
     EItemTier GetTier(const FAbilityInstance &Instance);
     EItemTier GetTier(const FCrystalId &Id);
 
-    // ── QUALITY (instance only — crystals are fungible, no quality) ──
     EItemQuality GetQuality(const FWeaponInventoryEntry &Entry);
     EItemQuality GetQuality(const FRingInventoryEntry &Entry);
     EItemQuality GetQuality(const FEvolutionInventoryEntry &Entry);
     EItemQuality GetQuality(const FSpellInstance &Instance);
     EItemQuality GetQuality(const FAbilityInstance &Instance);
 
-    // ── WEAPON-TYPE (weapon asset; ability's required weapon asset) ──
     EWeaponType GetWeaponType(const FWeaponInventoryEntry &Entry);
     EWeaponType GetWeaponType(const FAbilityInstance &Instance);
 
-    // ── SCHOOL (spell asset only) ──
     ESpellSchool GetSchool(const FSpellInstance &Instance);
 
-    // ── ITEMS BUCKET (browse classification: gem → Crystal, else → AugmentStone) ──
     EItemBucket GetBucket(const FCrystalId &Id);
 
-    // ── MATCH PREDICATES (the consumable API — encode each type's axis applicability) ──
     bool MatchesFilter(const FPoolFilter &F, const FWeaponInventoryEntry &Entry);
     bool MatchesFilter(const FPoolFilter &F, const FRingInventoryEntry &Entry);
     bool MatchesFilter(const FPoolFilter &F, const FEvolutionInventoryEntry &Entry);
