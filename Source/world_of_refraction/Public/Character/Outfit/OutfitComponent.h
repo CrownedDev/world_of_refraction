@@ -18,6 +18,9 @@ public:
 
 	int32 ApplyOutfit(const FOutfitSet &Outfit, USkeletalMeshComponent *Body);
 
+	/** S-5: puts an outfit on any actor (an enemy or NPC at spawn), adding the component when missing. Empty outfit: nothing added, nullptr. */
+	static UOutfitComponent *WearOutfit(AActor &Wearer, const FOutfitSet &Outfit, USkeletalMeshComponent *Body);
+
 	const UOutfitPieceData *GetWornPiece(EOutfitSlot Slot) const;
 
 	bool HidesHair() const;
