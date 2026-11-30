@@ -1,10 +1,4 @@
-// TwoGuardsSpec.cpp
-// B-392 (D-170): the two guards. With no weapon in hand a character guards unarmed (its Cosmetics BlockMontage); with
-// one it guards with the weapon (the weapon's ParryMontage) unless it chose Unarmed for that weapon; equipping another
-// weapon brings the weapon guard back (Q-392). A weapon with no guard montage yet falls back to the unarmed one. The
-// guard is looks only: the defense window is the same in both.
-// B-392b: a co-op guest's guard and parry colour priority reach the host (ServerSetGuard / ServerSetParryPriority) and
-// apply to its copy of the fighter, only from the player who commands that fighter.
+// D-170, Q-392
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -40,7 +34,6 @@ BEGIN_DEFINE_SPEC(FTwoGuardsSpec, "WoR.Defense.TwoGuards",
 		return Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
 	}
 
-	/** A Generic whose unarmed guard is BodyGuard; with bArmed, holding Sword (its guard SwordGuard, its own GUID). */
 	bool SpawnGuard(bool bArmed)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -63,7 +56,6 @@ BEGIN_DEFINE_SPEC(FTwoGuardsSpec, "WoR.Defense.TwoGuards",
 		return true;
 	}
 
-	/** Equips another weapon (its own GUID) in the primary slot, as a loadout edit does. */
 	UWeaponData *EquipAnotherWeapon(UAnimMontage *ItsGuard)
 	{
 		UWeaponData *Axe = NewObject<UWeaponData>(GetTransientPackage());
@@ -154,12 +146,12 @@ void FTwoGuardsSpec::Define()
 			AWoRPlayerState *Guest = World->SpawnActor<AWoRPlayerState>();
 			AWoRPlayerState *Other = World->SpawnActor<AWoRPlayerState>();
 			if (!TestNotNull(TEXT("character data"), CharComp) || !TestNotNull(TEXT("guest"), Guest) || !TestNotNull(TEXT("other"), Other)) return;
-			CharComp->PartyMemberId = FGuid::NewGuid(); // the guest's member, as stamped on the host's pawn
+			CharComp->PartyMemberId = FGuid::NewGuid();
 			Guest->ClaimMember(CharComp->PartyMemberId);
 			TestTrue(TEXT("the guest commands it"), Guest->CommandsFighter(Fighter));
 			TestFalse(TEXT("the other player does not"), Other->CommandsFighter(Fighter));
 
-			Other->ServerSetGuard(Fighter, EGuardStyle::Unarmed); // runs here: the test world is the host
+			Other->ServerSetGuard(Fighter, EGuardStyle::Unarmed);
 			TestTrue(TEXT("another player's guard is refused"), Loadout->GetGuardStyle() == EGuardStyle::Weapon);
 			Guest->ServerSetGuard(Fighter, EGuardStyle::Unarmed);
 			TestTrue(TEXT("the guest's own reaches the host"), Loadout->GetGuardStyle() == EGuardStyle::Unarmed);
@@ -172,7 +164,7 @@ void FTwoGuardsSpec::Define()
 			TestTrue(TEXT("another player's priority is refused"), Loadout->GetParryElementPriority() == EParryElementPriority::Weapon);
 			Guest->ServerSetParryPriority(Fighter, EParryElementPriority::Magic);
 			TestTrue(TEXT("the guest's priority reaches the host"), Loadout->GetParryElementPriority() == EParryElementPriority::Magic);
-			Guest->ServerSetGuard(nullptr, EGuardStyle::Unarmed); // a fighter that did not replicate: refused, no crash
+			Guest->ServerSetGuard(nullptr, EGuardStyle::Unarmed);
 		});
 
 		It("a pawn with no member id is commanded by the player who claims its character", [this]()
@@ -203,4 +195,4 @@ void FTwoGuardsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

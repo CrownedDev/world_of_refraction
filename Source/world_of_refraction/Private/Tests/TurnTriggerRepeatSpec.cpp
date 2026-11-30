@@ -1,7 +1,4 @@
-// TurnTriggerRepeatSpec.cpp
-// B-300 (ET-17): an "On Turn Start" / "On Turn End" triggered effect fires at every such event, not once for its
-// whole life. Before the fix the trigger latched on its first fire and only re-armed when its condition was
-// unmet, which never happens for an event trigger. A threshold trigger (HP below %) still fires once per crossing.
+// ET-17
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -15,7 +12,6 @@ namespace
 	constexpr int32 TURN_TRIGGER_TEST_EFFECT_ID = 9300;
 	constexpr int32 TURN_TRIGGER_TEST_CHARGES = 5;
 	constexpr float TURN_TRIGGER_TEST_HEAL = 1.0f;
-	/** HP threshold (percent) for the latch case; a fresh combatant is at full HP, so "above" is met. */
 	constexpr float TURN_TRIGGER_TEST_HP_THRESHOLD = 50.0f;
 }
 
@@ -25,7 +21,6 @@ BEGIN_DEFINE_SPEC(FTurnTriggerRepeatSpec, "WoR.Effects.TurnTriggerRepeat",
 	USkillEffectManager *Effects = nullptr;
 	AActor *Holder = nullptr;
 
-	/** A charged, permanent triggered effect: each fire spends one charge, so the charge count shows the fires. */
 	void ApplyTriggered(ESkillTrigger Trigger, float Threshold = 0.0f)
 	{
 		FActiveSkillEffect Effect = FActiveSkillEffect::CreatePersistent(TEXT("Turn trigger"), TURN_TRIGGER_TEST_EFFECT_ID,
@@ -88,4 +83,4 @@ void FTurnTriggerRepeatSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

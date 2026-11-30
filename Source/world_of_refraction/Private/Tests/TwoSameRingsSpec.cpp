@@ -1,7 +1,4 @@
-// TwoSameRingsSpec.cpp
-// B-516 (D-224, asset overhaul stage 2): every adapter can be one asset (DA_Ring_Adapter), so two Lightning rings are
-// two pieces of one asset. They read apart ("Lightning Ring", "Lightning Ring 2"), a cast reads the ring whose list
-// holds its spell, and a preset keeps both by their piece ids.
+// D-224
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -32,7 +29,7 @@ namespace
 		Entry.RingEntry.PersistentID = GearID;
 		Entry.RingEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
 		Entry.RingEntry.AttachedItem.Crystal = FCrystalAttachment(Gem, TWO_RINGS_TEST_DURABILITY);
-		Entry.RingEntry.SpellPicks = {Pick}; // B-518: the ring's spells are its picks
+		Entry.RingEntry.SpellPicks = {Pick};
 		return Entry;
 	}
 
@@ -55,7 +52,6 @@ BEGIN_DEFINE_SPEC(FTwoSameRingsSpec, "WoR.Loadout.TwoSameRings", EAutomationTest
 	FGuid FirstID;
 	FGuid SecondID;
 
-	/** Two Lightning rings of the one adapter asset: the first picks Bolt, the second Arc. */
 	FCombatLoadout TwoLightningRings() const
 	{
 		FCombatLoadout Loadout;
@@ -63,7 +59,6 @@ BEGIN_DEFINE_SPEC(FTwoSameRingsSpec, "WoR.Loadout.TwoSameRings", EAutomationTest
 		return Loadout;
 	}
 
-	/** A Resonator wearing Loadout, the second ring in use. */
 	ULoadoutComponent *SpawnWearing(const FCombatLoadout &Loadout)
 	{
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
@@ -120,7 +115,7 @@ void FTwoSameRingsSpec::Define()
 			TestEqual(TEXT("third gets 3"), Names[5].ToString(), FString(TEXT("Lightning Ring 3")));
 		});
 
-		// B-516b (D-223): the tier tells them apart first; a number only when the name and the tier both repeat.
+		// D-223
 		It("numbers only a name and tier that both repeat", [this]()
 		{
 			TArray<FText> Names = TwoRingsTestNames({TEXT("Lightning Ring"), TEXT("Lightning Ring"), TEXT("Lightning Ring")});
@@ -243,4 +238,4 @@ void FTwoSameRingsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
