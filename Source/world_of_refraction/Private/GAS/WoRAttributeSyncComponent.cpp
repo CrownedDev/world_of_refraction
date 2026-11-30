@@ -30,15 +30,12 @@ namespace
 	template <typename TSubsystem>
 	TSubsystem *AttributeSyncSubsystem(const UObject *WorldContext)
 	{
-		return WoRFight::Get<TSubsystem>(WorldContext); // world or game-instance subsystem (B-336)
+		return WoRFight::Get<TSubsystem>(WorldContext);
 	}
 
 	constexpr float STAT_SOURCES_EFFECT_LEVEL = 1.0f;
 
-	/** Set while ReadSourceValues runs: the getters compose on the game's side, so the sync and the debug
-	 *  compare read the composition, not the attribute it fills (B-042yb). */
 	bool GReadingSourceValues = false;
-	/** Efficiency's derived base: the full cost multiplier before its reduction. */
 	constexpr float EFFICIENCY_FULL_COST = 1.0f;
 
 	bool SameLayers(const FWoRStatLayers &A, const FWoRStatLayers &B)
@@ -65,9 +62,6 @@ UAbilitySystemComponent *UWoRAttributeSyncComponent::PrepareAbilitySystem(AActor
 	{
 		return nullptr;
 	}
-	// ACombatCharacter creates both sets as default subobjects (the ASC finds them itself). This
-	// fallback is for actors that add an ASC at runtime (tests), and only on the authority, so a
-	// client never makes its own copies beside the replicated ones.
 	if (!Owner->HasAuthority())
 	{
 		return ASC;
@@ -84,7 +78,6 @@ UAbilitySystemComponent *UWoRAttributeSyncComponent::PrepareAbilitySystem(AActor
 	{
 		ASC->AddAttributeSetSubobject(NewObject<UWoRAttributeSet_Resistance>(Owner));
 	}
-	// The ASC sets this in its own InitializeComponent; repeated for an ASC added after that ran.
 	ASC->InitAbilityActorInfo(Owner, Owner);
 	return ASC;
 }
@@ -115,7 +108,6 @@ bool UWoRAttributeSyncComponent::ReadComposedOnGAS(const AActor *Owner, const FG
 	{
 		return false;
 	}
-	// A layer change with no event yet (weather, a crystal breaking) reaches GAS before the read.
 	if (Owner->HasAuthority() && !Sync->RefreshComposed(*ASC, *Char, Attribute))
 	{
 		return false;
@@ -140,7 +132,6 @@ bool UWoRAttributeSyncComponent::RefreshComposed(UAbilitySystemComponent &ASC, c
 		SyncComposedStat(ASC, Attribute, Layers, UWoRGE_StatSources::GetClassFor(Pillar));
 		return true;
 	}
-	// B-042yc: the attributes SyncAttributes composes from other sources, each refreshed the same way.
 	if (Attribute == UWoRAttributeSet_Stats::GetTurnSpeedAttribute())
 	{
 		const UTurnManager *Turns = AttributeSyncSubsystem<UTurnManager>(this);
@@ -162,12 +153,10 @@ bool UWoRAttributeSyncComponent::RefreshComposed(UAbilitySystemComponent &ASC, c
 	}
 	if (UWoRGE_ResistanceSources::CoversAttribute(Attribute))
 	{
-		// TODO: B-042f - every type's sources are gathered per read (a buildup hit reads up to five); one refresh per
-		// query, or none once gear and effects write these GEs themselves. Cheap enough turn-based (no GE work unchanged).
+		// TODO: B-042f - every type's sources are gathered per read (a buildup hit reads up to five); one refresh per query, or none once gear and effects write these GEs themselves.
 		SyncResistanceSources(ASC);
 		return true;
 	}
-	// Crit chance derives from Luck (its effect captures the attribute), plus its own buff layer.
 	if (Attribute == UWoRAttributeSet_Stats::GetCritChanceAttribute())
 	{
 		if (!RefreshComposed(ASC, Char, UWoRAttributeSet_Stats::GetLuckAttribute()))
@@ -189,7 +178,7 @@ FString UWoRAttributeSyncComponent::GetStoneMismatchString() const
 	{
 		return FString();
 	}
-	TGuardValue<bool> ComposeOnGameSide(GReadingSourceValues, true); // the game-side layers, not GAS's own read
+	TGuardValue<bool> ComposeOnGameSide(GReadingSourceValues, true);
 	TArray<FString> Lines;
 	for (const TPair<FGameplayAttribute, FWoRAppliedStatSources> &Entry : AppliedStatSources)
 	{
@@ -201,9 +190,8 @@ FString UWoRAttributeSyncComponent::GetStoneMismatchString() const
 								(UWoRAttributeSet_Stats::GetComposedPillar(Entry.Key, Pillar) && Char->GetPillarLayers(Pillar, Layers));
 		if (!Live || !bHasLayers)
 		{
-			continue; // not a stat or pillar the stones feed, or no live GE to compare
+			continue;
 		}
-		// Merge review: a GE missing the Stone tag reads as the sentinel, so it shows as a difference (never as x1.0).
 		constexpr float MISSING_STONE_TAG = -1.0f;
 		const float OnGAS = Live->Spec.GetSetByCallerMagnitude(WoRTags::SetByCaller_Stat_Stone, /*WarnIfNotFound=*/false, MISSING_STONE_TAG);
 		if (!FMath::IsNearlyEqual(OnGAS, Layers.StoneFactor, KINDA_SMALL_NUMBER))
@@ -235,7 +223,6 @@ TArray<FWoRAttributeSourceValue> UWoRAttributeSyncComponent::ReadSourceValues(co
 		AActor *MutableActor = const_cast<AActor *>(Actor);
 		Add(UWoRAttributeSet_Vitals::GetBuildupAttribute(), Buildup->GetStatusBarBuildup(MutableActor));
 	}
-	// The bar's cap, as OnStatusBuildupChanged reports it (GetBuildupToTrigger is the amount still needed).
 	Add(UWoRAttributeSet_Vitals::GetMaxBuildupAttribute(), CombatConstants::STATUS_EFFECT_THRESHOLD);
 
 	Add(UWoRAttributeSet_Stats::GetMindAttribute(), Char->GetEvolutionModifiedMind());
@@ -258,13 +245,11 @@ TArray<FWoRAttributeSourceValue> UWoRAttributeSyncComponent::ReadSourceValues(co
 		Add(UWoRAttributeSet_Stats::GetCritChanceAttribute(), Calc->GetCriticalChance(MutableActor));
 		Add(UWoRAttributeSet_Stats::GetCritDamageAttribute(), Calc->GetCritDamageMultiplier(MutableActor));
 	}
-	// The speed turn order runs this actor at (B-042v).
 	if (const UTurnManager *Turns = AttributeSyncSubsystem<UTurnManager>(Actor))
 	{
 		Add(UWoRAttributeSet_Stats::GetTurnSpeedAttribute(), Turns->GetEffectiveTurnSpeed(Actor));
 	}
 
-	// B-216: one resistance per damage type (None is Resist_NonElemental), and the buildup layers.
 	AActor *ResistTarget = const_cast<AActor *>(Actor);
 	for (const EWoRDamageType DamageType : WoRDamageType::All())
 	{
@@ -277,9 +262,8 @@ TArray<FWoRAttributeSourceValue> UWoRAttributeSyncComponent::ReadSourceValues(co
 
 void UWoRAttributeSyncComponent::SyncAttributes()
 {
-	TRACE_CPUPROFILER_EVENT_SCOPE(WoR_SyncAttributes); // B-266: Insights marker (PerfAudit_2026-10-28.md)
+	TRACE_CPUPROFILER_EVENT_SCOPE(WoR_SyncAttributes);
 	bFullSyncQueued = false;
-	// The authority owns the values; clients receive them by replication.
 	UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner());
 	if (!ASC || !GetOwner()->HasAuthority())
 	{
@@ -294,7 +278,7 @@ void UWoRAttributeSyncComponent::SyncAttributes()
 	{
 		if (bResistanceSet && UWoRGE_ResistanceSources::CoversAttribute(Source.Attribute))
 		{
-			ASC->SetNumericAttributeBase(Source.Attribute, 0.0f); // the sources add it all (SyncResistanceSources)
+			ASC->SetNumericAttributeBase(Source.Attribute, 0.0f);
 			continue;
 		}
 		ESubStat Stat;
@@ -332,8 +316,6 @@ void UWoRAttributeSyncComponent::SyncAttributes()
 			SyncPoolStat(*ASC, Source.Attribute, PoolLayers, PoolClass);
 			continue;
 		}
-		// Not composed (or no layers, e.g. Defense without CharacterData, a max set another way): the
-		// getter's value, no sources.
 		if (bComposed || bPillar || PoolClass || bTurnSpeed || bStatusResistance)
 		{
 			RemoveStatSources(*ASC, Source.Attribute);
@@ -414,7 +396,6 @@ void UWoRAttributeSyncComponent::SyncResistanceSource(UAbilitySystemComponent &A
 	{
 		Spec.Data->SetSetByCallerMagnitude(Magnitude.Key, Magnitude.Value);
 	}
-	// Found again after the apply (as SyncComposedStat): a read during it may sync another source and grow the map.
 	const FActiveGameplayEffectHandle Handle = ASC.ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
 	AppliedResistanceSources.FindOrAdd(SourceClass.Get()) = {Handle, Magnitudes};
 	UE_LOG(LogWoR, Verbose, TEXT("[AttributeSync] %s %s applied"), *GetOwner()->GetName(), *SourceClass->GetName());
@@ -423,11 +404,9 @@ void UWoRAttributeSyncComponent::SyncResistanceSource(UAbilitySystemComponent &A
 void UWoRAttributeSyncComponent::SyncDerivedStat(UAbilitySystemComponent &ASC, const FGameplayAttribute &Attribute,
 												 TSubclassOf<UGameplayEffect> DerivedClass)
 {
-	// Crit chance = (CRIT_CHANCE_BASE + Luck x bonus) x buff layer; Efficiency = 1 - EfficiencyReduction.
-	// Without CharacterData GetCriticalChance skips the buff layer, so the GAS one stays at 1.
 	const bool bCritChance = Attribute == UWoRAttributeSet_Stats::GetCritChanceAttribute();
 	const float Base = bCritChance ? CombatConstants::CRIT_CHANCE_BASE : EFFICIENCY_FULL_COST;
-	if (ASC.GetNumericAttributeBase(Attribute) != Base) // B-042yc reads refresh crit chance: skip the re-evaluation
+	if (ASC.GetNumericAttributeBase(Attribute) != Base)
 	{
 		ASC.SetNumericAttributeBase(Attribute, Base);
 	}
@@ -459,7 +438,6 @@ void UWoRAttributeSyncComponent::SyncDerivedStat(UAbilitySystemComponent &ASC, c
 	{
 		Spec.Data->SetSetByCallerMagnitude(WoRTags::SetByCaller_Stat_Transient, Transient);
 	}
-	// Found again after the apply (as SyncComposedStat): a read during it may sync another stat and grow the map.
 	const FActiveGameplayEffectHandle Handle = ASC.ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
 	AppliedDerivedStats.FindOrAdd(Attribute) = {Handle, Transient};
 	UE_LOG(LogWoR, Verbose, TEXT("[AttributeSync] %s %s derived (buff layer %.4f)"), *GetOwner()->GetName(), *Attribute.GetName(),
@@ -502,17 +480,14 @@ void UWoRAttributeSyncComponent::SyncPoolStat(UAbilitySystemComponent &ASC, cons
 			   *Layers.ToString());
 		return;
 	}
-	// B-042f: stones and gear enter GAS through the one spec builder.
 	const FGameplayEffectSpecHandle Spec =
 		FWoREffectSpecBuilder::BuildPoolSources(ASC, PoolClass, STAT_SOURCES_EFFECT_LEVEL, Layers.GearAmount, Layers.PercentFactor);
 	if (!Spec.IsValid())
 	{
-		// No effect to carry the layers, so the base holds the composed max.
 		ASC.SetNumericAttributeBase(Attribute, Layers.Compose());
 		AppliedPoolSources.Remove(Attribute);
 		return;
 	}
-	// Found again after the apply (as SyncComposedStat): a read during it may sync another pool and grow the map.
 	const FActiveGameplayEffectHandle Handle = ASC.ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
 	AppliedPoolSources.FindOrAdd(Attribute) = {Handle, Layers};
 	UE_LOG(LogWoR, Verbose, TEXT("[AttributeSync] %s %s pool sources: %s"), *GetOwner()->GetName(), *Attribute.GetName(),
@@ -522,7 +497,6 @@ void UWoRAttributeSyncComponent::SyncPoolStat(UAbilitySystemComponent &ASC, cons
 void UWoRAttributeSyncComponent::SyncComposedStat(UAbilitySystemComponent &ASC, const FGameplayAttribute &Attribute,
 												  const FWoRStatLayers &Layers, TSubclassOf<UGameplayEffect> SourcesClass)
 {
-	// Unchanged most reads (B-042yb reads refresh first): skip the aggregator re-evaluation.
 	if (ASC.GetNumericAttributeBase(Attribute) != Layers.StatBase)
 	{
 		ASC.SetNumericAttributeBase(Attribute, Layers.StatBase);
@@ -546,7 +520,6 @@ void UWoRAttributeSyncComponent::SyncComposedStat(UAbilitySystemComponent &ASC, 
 			   *Layers.ToString());
 		return;
 	}
-	// B-042f: stones and gear enter GAS through the one spec builder.
 	const FGameplayEffectSpecHandle Spec = FWoREffectSpecBuilder::BuildStatSources(ASC, SourcesClass, STAT_SOURCES_EFFECT_LEVEL, Layers.GearFactor,
 																				   Layers.StoneFactor, Layers.TransientFactor);
 	if (!Spec.IsValid())
@@ -554,7 +527,6 @@ void UWoRAttributeSyncComponent::SyncComposedStat(UAbilitySystemComponent &ASC, 
 		Applied = FWoRAppliedStatSources();
 		return;
 	}
-	// Found again after the apply: a getter read during it may refresh another stat and grow the map.
 	const FActiveGameplayEffectHandle Handle = ASC.ApplyGameplayEffectSpecToSelf(*Spec.Data.Get());
 	AppliedStatSources.FindOrAdd(Attribute) = {Handle, Layers};
 	UE_LOG(LogWoR, Verbose, TEXT("[AttributeSync] %s %s sources: %s"), *GetOwner()->GetName(), *Attribute.GetName(),
@@ -575,7 +547,7 @@ void UWoRAttributeSyncComponent::BeginPlay()
 
 void UWoRAttributeSyncComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
-	bFullSyncQueued = false; // a queued sync must not re-apply the sources removed below
+	bFullSyncQueued = false;
 	UnbindSources();
 	if (UAbilitySystemComponent *ASC = UAbilitySystemGlobals::GetAbilitySystemComponentFromActor(GetOwner()))
 	{
@@ -627,14 +599,12 @@ void UWoRAttributeSyncComponent::BindSources()
 	if (UTurnManager *Turns = AttributeSyncSubsystem<UTurnManager>(this))
 	{
 		Turns->OnTurnStarted.AddUniqueDynamic(this, &UWoRAttributeSyncComponent::HandleTurnStarted);
-		// A loadout change re-caches turn speed after it broadcasts, and some re-caches have no loadout event.
 		Turns->OnSpeedChanged.AddUniqueDynamic(this, &UWoRAttributeSyncComponent::HandleSpeedChanged);
 	}
 }
 
 void UWoRAttributeSyncComponent::UnbindSources()
 {
-	// The subsystems outlive this actor; the owner's components go with it.
 	if (USkillEffectManager *SEM = AttributeSyncSubsystem<USkillEffectManager>(this))
 	{
 		SEM->OnEffectApplied.RemoveDynamic(this, &UWoRAttributeSyncComponent::HandleEffectChanged);

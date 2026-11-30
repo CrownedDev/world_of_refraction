@@ -8,7 +8,6 @@
 
 namespace
 {
-	/** Efficiency = 1 - the reduction. */
 	constexpr float REDUCTION_SUBTRACTS = -1.0f;
 }
 

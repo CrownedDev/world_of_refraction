@@ -37,7 +37,6 @@ FDamageMathInputs UWoRDamageExecution::ReadAttributes(const FWoRDamageRequest &R
 	}
 	if (Inputs.bApplyDefense)
 	{
-		// B-385: the synced Defense attribute counts every DefenseBuff; the gather's scope correction keeps this hit's scopes.
 		if (UWoRAttributeSyncComponent::ReadSyncedAttribute(Target, UWoRAttributeSet_Stats::GetDefenseAttribute(), Inputs.DefenderDefense))
 		{
 			Inputs.DefenderDefense = FMath::Clamp(Inputs.DefenderDefense + Inputs.DefenseScopeDelta, 0.0f, CombatConstants::DEFENSE_REDUCTION_CEILING);
@@ -65,7 +64,7 @@ bool UWoRDamageExecution::ReadHitDamageResistance(const UAbilitySystemComponent 
 	{
 		return false;
 	}
-	// Water adds Ice (Q-145b); an Ice hit's row adds nothing.
+	// Q-145b
 	const EWoRDamageType AlsoType = ElementTable::For(ElementType).AlsoResistedBy;
 	float AlsoResistance = 0.0f;
 	if (AlsoType != EWoRDamageType::None &&
