@@ -1,8 +1,4 @@
-// RowEffectSpec.cpp
-// B-342 (D-134, Q-342): three rows, no columns. The placeholder row effect: the front row deals and takes +20%, the
-// back row deals and takes -20%, the middle row neither. Checked on both sides (party and enemies) and through the
-// damage maths (WoRDamageMath::Compute), which multiplies by the attacker's damage modifier and divides by the
-// defender's defense modifier.
+// D-134, Q-342
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -39,7 +35,6 @@ BEGIN_DEFINE_SPEC(FRowEffectSpec, "WoR.Combat.RowEffect", EAutomationTestFlags_A
 		return Actor;
 	}
 
-	/** A plain hit of ROW_EFFECT_BASE_DAMAGE from Attacker to Defender, with only the grid modifiers set. */
 	int32 Hit(AActor *Attacker, AActor *Defender) const
 	{
 		FDamageMathInputs Inputs;
