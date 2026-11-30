@@ -90,6 +90,8 @@ struct FCharacterSheetPage
 	int32 ActionPointProgress = 0;
 	int32 PointsPerAction = 0;
 	int32 ActionRegain = 0;
+	/** B-645 (D-282 final): "Actions 2/4 (Reflex 14/20 to the next)", the Body capacity and the Reflex fill. */
+	FText ActionsSourceLine;
 	TArray<FCharacterSheetPillar> Pillars;
 	TArray<FCharacterSheetResistance> Resistances;
 	/** How many of Resistances are the scope lines (All, Physical, Spell) before the elements. */
