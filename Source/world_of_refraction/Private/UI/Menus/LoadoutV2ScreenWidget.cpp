@@ -40,6 +40,7 @@
 #include "Sound/SoundBase.h"
 #include "UI/Menus/LoadoutApparelModel.h"
 #include "UI/Menus/MenuScreenStyle.h"
+#include "UI/Menus/YesNoBox.h"
 #include "UI/WoRIconTable.h"
 #include "UI/WoRRootLayout.h"
 #include "WoRGameNames.h"
@@ -649,6 +650,7 @@ TSharedRef<SWidget> ULoadoutV2ScreenWidget::RebuildWidget()
 		MessageText = MakeHintText(WidgetTree, LineFontSize, WarnColor); // B-481: a message may name a key ("{Confirm} again: ...")
 		MessageText->SetAutoWrapText(true);
 		AddToColumn(Main, MessageText, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+		AddToColumn(Main, GetOrMakeYesNoBox(), FMargin(0.0f, LineGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Left); // B-660
 		// B-483b: the footer's bar hugs its hints (the shared hint bar draws it) and ends where the details box does.
 		HintsText = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
 		AddToColumn(Main, MakeSized(WidgetTree, ScreenWidth, 0.0f, HintsText), FMargin(0.0f, LineGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Left);
@@ -1902,7 +1904,7 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 		}
 		if (IsInventoryPieceAsked())
 		{
-			return LOCTEXT("HintsInventoryPieceAsk", "{Confirm}  Yes        {Back}  Cancel"); // B-655
+			return LOCTEXT("HintsInventoryPieceAsk", "{Arrows}  Yes / No        {Confirm}  Choose        {Back}  No"); // B-655, B-660: the box
 		}
 		return bOnInvKinds ? LOCTEXT("HintsInventoryKinds", "{Arrows}  Gear / Pouch        {Tabs}  Page        {SubTabs}  Character        {Second}  Sort        {Back}  Back")
 			   : IsAboveInventoryTiles()
@@ -1933,7 +1935,7 @@ FText ULoadoutV2ScreenWidget::GetHints() const
 		}
 		if (IsPieceOptionsOpen())
 		{
-			return bPieceOptionAsked ? LOCTEXT("HintsPieceOptionAsk", "{Confirm}  Yes        {Back}  Cancel")
+			return bPieceOptionAsked ? LOCTEXT("HintsPieceOptionAsk", "{Arrows}  Yes / No        {Confirm}  Choose        {Back}  No")
 									 : LOCTEXT("HintsPieceOptions", "{Arrows}  Option        {Confirm}  Choose        {Back}  Close"); // B-655
 		}
 		if (IsGridOpen() && !GetPieceOptions().IsEmpty())
@@ -2041,6 +2043,7 @@ void ULoadoutV2ScreenWidget::RefreshView()
 		PieceOptionsLine = INDEX_NONE; // B-655: another line lit (or the grid left) closes a piece's options and its ask
 		bPieceOptionAsked = false;
 	}
+	SyncYesNoBox();
 	ItemFades.Reset(); // the whole view gives every line and tile its colour outright
 	HoverChipKey = GetHoverChipKey(); // the chips and filter tabs are drawn as hovered now (RefreshHover)
 	if (!IsLoadoutAtTopLevel())
@@ -3097,11 +3100,9 @@ void ULoadoutV2ScreenWidget::PressInventoryPieceOption()
 	const FInventoryScreenTile Tile = InvPage.Tiles[InvSelected];
 	if (!IsInventoryPieceAsked())
 	{
-		// D-231: its crystals and stones are destroyed, so the first press asks (A or the button again does it).
+		// D-231: its crystals and stones are destroyed, so the first press asks; B-660: Yes in the box does it.
 		InvAskedGear = Tile.Row.GearID;
-		FFormatNamedArguments What;
-		What.Add(TEXT("What"), WoRLoadoutScreen::GetStripWarning());
-		Message = WoRKeyHints::Format(LOCTEXT("InventoryPieceAsk", "{What}  {Confirm} Yes   {Back} Cancel"), WoRKeyHints::IsGamepad(this), What);
+		Message = FText::GetEmpty();
 		RefreshView();
 		return;
 	}
@@ -3118,6 +3119,11 @@ void ULoadoutV2ScreenWidget::PressInventoryPieceOption()
 
 void ULoadoutV2ScreenWidget::PressInventoryButton(int32 Button)
 {
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Answer(); // B-660: the button again answers as A does
+		return;
+	}
 	if (!InvActions.IsValidIndex(Button) || !InvPage.Tiles.IsValidIndex(InvSelected) || !Members.IsValidIndex(MemberIndex))
 	{
 		return;
@@ -4339,6 +4345,10 @@ void ULoadoutV2ScreenWidget::DoubleClickTile(int32 Tile)
 
 FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDoubleClick(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		return FReply::Handled(); // B-660
+	}
 	if (bRenaming || InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
 		return Super::NativeOnMouseButtonDoubleClick(InGeometry, InMouseEvent);
@@ -4384,7 +4394,8 @@ bool ULoadoutV2ScreenWidget::SetHovered(int32 MemberChip, int32 TabChip, int32 L
 FReply ULoadoutV2ScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
 	// Only a moving mouse lights things, so a resting cursor doesn't fight the keys. Chips answer on the list only.
-	if (!bRenaming && !InMouseEvent.GetCursorDelta().IsZero())
+	// B-660: nothing lights under an open Yes / No box.
+	if (!bRenaming && !InMouseEvent.GetCursorDelta().IsZero() && !(YesNoBox && YesNoBox->IsOpen()))
 	{
 		const FVector2D Position = InMouseEvent.GetScreenSpacePosition();
 		const bool bList = IsLoadoutAtTopLevel(); // a tab's top level (B-476d)
@@ -4447,6 +4458,10 @@ FReply ULoadoutV2ScreenWidget::NativeOnMouseWheel(const FGeometry &InGeometry, c
 
 FReply ULoadoutV2ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		return FReply::Handled(); // B-660: only the box's answers take a click while it asks
+	}
 	if (bRenaming || InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
 	{
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent); // typing a name: the box keeps the mouse
@@ -4673,6 +4688,11 @@ int32 ULoadoutV2ScreenWidget::GetPickedSlotNumber() const
 
 void ULoadoutV2ScreenWidget::PressA()
 {
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Answer(); // B-660: the lit answer (No first)
+		return;
+	}
 	switch (Mode)
 	{
 	case ELoadoutV2Mode::ApparelItems:
@@ -4954,6 +4974,11 @@ bool ULoadoutV2ScreenWidget::JumpToEntrySkills()
 bool ULoadoutV2ScreenWidget::NativeOnHandleBackAction()
 {
 	PlayCue(EWoRMenuCue::Back);
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Choose(false); // B-660: Back is No
+		return true;
+	}
 	Message = FText::GetEmpty();
 	if (bRenaming)
 	{
@@ -5076,6 +5101,14 @@ FReply ULoadoutV2ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	if (bRenaming)
 	{
 		return Super::NativeOnKeyDown(InGeometry, InKeyEvent); // B-440e: typing a name; the box keeps Enter and Esc
+	}
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		if (!InKeyEvent.IsRepeat()) // a held A asks, and must not answer too
+		{
+			YesNoBox->HandleKey(Key);
+		}
+		return FReply::Handled(); // B-660: every key is the box's while it asks
 	}
 	// UI_Theme 5a: a held direction repeats on our own clock (StartHold, TickHold), the same on every PC; the
 	// system's key repeats are ignored.
@@ -6099,11 +6132,6 @@ FText ULoadoutV2ScreenWidget::GetPieceOptionsLine() const
 {
 	const bool bGamepad = WoRKeyHints::IsGamepad(this);
 	FFormatNamedArguments Arguments;
-	if (bPieceOptionAsked)
-	{
-		Arguments.Add(TEXT("What"), WoRLoadoutScreen::GetStripWarning());
-		return WoRKeyHints::Format(LOCTEXT("PieceOptionAskLine", "{What}  {Confirm} Yes   {Back} Cancel"), bGamepad, Arguments);
-	}
 	const TArray<ELoadoutV2PieceOption> Options = GetPieceOptions();
 	TArray<FText> Names;
 	for (int32 Index = 0; Index < Options.Num(); ++Index)
@@ -6132,7 +6160,7 @@ void ULoadoutV2ScreenWidget::PickPieceOption()
 	}
 	if (!bPieceOptionAsked)
 	{
-		bPieceOptionAsked = true; // D-231: its crystals and stones are destroyed, so A asks first
+		bPieceOptionAsked = true; // D-231: its crystals and stones are destroyed, so A asks first (B-660: the box)
 		RefreshView();
 		return;
 	}
@@ -6171,12 +6199,8 @@ void ULoadoutV2ScreenWidget::PickItem()
 		const FText Bond = GetBondAsk(Item); // B-656 (D-285): asked the same way, a second A bonds, B cancels
 		if (!Swap.IsEmpty() || !Bond.IsEmpty())
 		{
-			SwapArmedLine = Selected;
-			FFormatNamedArguments What;
-			What.Add(TEXT("What"), Swap.IsEmpty() ? Bond : Swap);
-			Message = WoRKeyHints::Format(Swap.IsEmpty() ? LOCTEXT("BondAskLine", "{What}  {Confirm} Bond   {Back} Cancel")
-														 : LOCTEXT("SwapAsk", "{What}  {Confirm} Swap   {Back} Cancel"),
-										  WoRKeyHints::IsGamepad(this), What);
+			SwapArmedLine = Selected; // B-660: the box asks (SyncYesNoBox), Yes comes back here
+			Message = FText::GetEmpty();
 			RefreshView();
 			return;
 		}
@@ -6431,35 +6455,8 @@ TArray<FCharacterSheetChange> ULoadoutV2ScreenWidget::GetLitStatChanges() const
 	{
 		return {};
 	}
-	// The draft with the lit piece in, as A would put it (CommitPick: an evolution swaps the worn one).
-	const FLoadoutV2WindowItem &Item = Items[Selected];
-	const ELoadoutV2Slot GearSlot = Slots[SlotIndex];
-	FLoadoutV2Draft Changed = Draft;
-	bool bOffHandOff = false;
-	if (GearSlot == ELoadoutV2Slot::Socket1)
-	{
-		Changed.Socket1 = Item.Socket.Attachment;
-	}
-	else if (GearSlot == ELoadoutV2Slot::Socket2)
-	{
-		Changed.Socket2 = Item.Socket.Attachment;
-	}
-	else
-	{
-		LoadoutV2PutPiece::PutPiece(Changed, GearSlot, Item, bOffHandOff);
-	}
-	FLoadoutV2Entry Target = EditEntry;
-	bool bReplace = bEditing;
-	FLoadoutV2Entry Worn;
-	if (GearSlot == ELoadoutV2Slot::Evolution && !(bEditing && EditEntry.Kind == ELoadoutV2EntryKind::Evolution) && FindWornEvolutionEntry(*Active, Worn))
-	{
-		Target = Worn;
-		bReplace = true;
-	}
-	FCombatLoadout After = *Active;
-	FText Refusal;
-	const ECharacterClass Class = Members[MemberIndex].Class;
-	if (!(bReplace ? WoRLoadoutV2::ReplaceEntry(After, Class, Target, Changed, Refusal) : WoRLoadoutV2::ApplyDraft(After, Class, Changed, Refusal)))
+	FCombatLoadout After;
+	if (!BuildLoadoutWithPick(Items[Selected], *Active, After))
 	{
 		return {};
 	}
@@ -6657,7 +6654,114 @@ FText ULoadoutV2ScreenWidget::GetBondAsk(const FLoadoutV2WindowItem &Item) const
 		return FText::GetEmpty();
 	}
 	const FText Evolution = Item.Evolution.Item ? FText::FromString(Item.Evolution.Item->ItemName) : Item.Name;
-	return FText::Format(LOCTEXT("BondAsk", "Bond {0} to {1}? Only a Spiritualist can undo this."), Evolution, Members[MemberIndex].Name);
+	// B-660 (#6): the piece it pushes off, named as B-650b's notice names it after.
+	ULoadoutComponent *Loadout = nullptr;
+	UInventoryComponent *Inventory = nullptr;
+	const FCombatLoadout *Active = nullptr;
+	FCombatLoadout After;
+	const FText Left = FindActive(Loadout, Inventory, Active) && BuildLoadoutWithPick(Item, *Active, After)
+						   ? WoRLoadoutV2::GetLeftEntryNames(*Active, After, Members[MemberIndex].Class)
+						   : FText::GetEmpty();
+	return Left.IsEmpty() ? FText::Format(LOCTEXT("BondAsk", "Bond {0} to {1}? Only a Spiritualist can undo this."), Evolution, Members[MemberIndex].Name)
+						  : FText::Format(LOCTEXT("BondAskPushOut", "Bond {0}? {1} goes back to the inventory. Only a Spiritualist can undo this."), Evolution, Left);
+}
+
+bool ULoadoutV2ScreenWidget::BuildLoadoutWithPick(const FLoadoutV2WindowItem &Item, const FCombatLoadout &Active, FCombatLoadout &OutAfter) const
+{
+	// The draft with the lit piece in, as A would put it (CommitPick: an evolution swaps the worn one).
+	const ELoadoutV2Slot GearSlot = Slots[SlotIndex];
+	FLoadoutV2Draft Changed = Draft;
+	bool bOffHandOff = false;
+	if (GearSlot == ELoadoutV2Slot::Socket1)
+	{
+		Changed.Socket1 = Item.Socket.Attachment;
+	}
+	else if (GearSlot == ELoadoutV2Slot::Socket2)
+	{
+		Changed.Socket2 = Item.Socket.Attachment;
+	}
+	else
+	{
+		LoadoutV2PutPiece::PutPiece(Changed, GearSlot, Item, bOffHandOff);
+	}
+	FLoadoutV2Entry Target = EditEntry;
+	bool bReplace = bEditing;
+	FLoadoutV2Entry Worn;
+	if (GearSlot == ELoadoutV2Slot::Evolution && !(bEditing && EditEntry.Kind == ELoadoutV2EntryKind::Evolution) && FindWornEvolutionEntry(Active, Worn))
+	{
+		Target = Worn;
+		bReplace = true;
+	}
+	OutAfter = Active;
+	FText Refusal;
+	const ECharacterClass Class = Members[MemberIndex].Class;
+	return bReplace ? WoRLoadoutV2::ReplaceEntry(OutAfter, Class, Target, Changed, Refusal) : WoRLoadoutV2::ApplyDraft(OutAfter, Class, Changed, Refusal);
+}
+
+UWoRYesNoBox *ULoadoutV2ScreenWidget::GetOrMakeYesNoBox()
+{
+	if (!YesNoBox)
+	{
+		YesNoBox = CreateWidget<UWoRYesNoBox>(this, UWoRYesNoBox::StaticClass());
+	}
+	return YesNoBox;
+}
+
+void ULoadoutV2ScreenWidget::SyncYesNoBox()
+{
+	const bool bSwapAsked = Mode == ELoadoutV2Mode::WindowItems && Items.IsValidIndex(SwapArmedLine);
+	const bool bPieceAsked = IsInventoryPieceAsked() || (bPieceOptionAsked && IsPieceOptionsOpen());
+	const bool bAsking = bSwapAsked || bPieceAsked;
+	if (!GetOrMakeYesNoBox() || bAsking == YesNoBox->IsOpen())
+	{
+		return;
+	}
+	if (!bAsking)
+	{
+		YesNoBox->Close(); // the ask was dropped (another line, tile, mode or member)
+		return;
+	}
+	FText Question = WoRLoadoutScreen::GetStripWarning();
+	if (!bPieceAsked)
+	{
+		const FText Swap = GetSocketSwapWarning(Items[SwapArmedLine]);
+		Question = Swap.IsEmpty() ? GetBondAsk(Items[SwapArmedLine]) : Swap;
+	}
+	YesNoBox->Ask(Question, [WeakThis = TWeakObjectPtr<ULoadoutV2ScreenWidget>(this)](bool bYes)
+	{
+		if (ULoadoutV2ScreenWidget *Screen = WeakThis.Get())
+		{
+			Screen->AnswerAsk(bYes);
+		}
+	});
+}
+
+void ULoadoutV2ScreenWidget::AnswerAsk(bool bYes)
+{
+	const bool bInventoryPiece = IsInventoryPieceAsked();
+	const bool bPieceOption = bPieceOptionAsked && IsPieceOptionsOpen();
+	if (!bYes)
+	{
+		// As B was: nothing changes, the grid or page stays.
+		InvAskedGear.Invalidate();
+		SwapArmedLine = INDEX_NONE;
+		Message = FText::GetEmpty();
+		bPieceOption ? ClosePieceOptions() : RefreshView();
+		return;
+	}
+	if (bInventoryPiece)
+	{
+		PressInventoryPieceOption();
+	}
+	else if (bPieceOption)
+	{
+		PickPieceOption();
+	}
+	else if (SwapArmedLine != INDEX_NONE)
+	{
+		Selected = SwapArmedLine; // the asked line is the lit one (the box held every key)
+		PickItem();
+	}
 }
 
 FText ULoadoutV2ScreenWidget::GetSocketSwapWarning(const FLoadoutV2WindowItem &Item) const
