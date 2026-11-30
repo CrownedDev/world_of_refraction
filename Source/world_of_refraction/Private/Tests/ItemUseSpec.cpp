@@ -1,7 +1,4 @@
-// ItemUseSpec.cpp
-// B-060: item use reports whether it landed. A use that fails (here a Garnet thrown at an actor
-// with no character data) reports failure; an area use counts as landed when at least one target
-// took it. B-201 (Q-060 changed): the failed use still spends its charge, like a missed throw.
+// Q-060
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,7 +14,6 @@ namespace
 {
 	const FCrystalId ITEM_USE_GARNET(ECrystalType::Garnet, EItemTier::F_Tier);
 
-	/** Garnets in the loaded slot; it sits after an empty slot so the raw slot index is tested. */
 	constexpr int32 ITEM_USE_GARNET_CHARGES = 2;
 	constexpr int32 ITEM_USE_GARNET_SLOT = 1;
 
@@ -37,7 +33,6 @@ BEGIN_DEFINE_SPEC(FItemUseSpec, "WoR.Items.Use",
 	UItemExecutor *Executor = nullptr;
 	AActor *User = nullptr;
 	AActor *Combatant = nullptr;
-	/** No UCharacterDataComponent: Garnet's damage handler refuses it. */
 	AActor *Bare = nullptr;
 	ULoadoutComponent *Loadout = nullptr;
 	UActionExecutor *Actions = nullptr;
@@ -135,4 +130,4 @@ void FItemUseSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

@@ -1,6 +1,4 @@
-// ItemSlotUpgradeSpec.cpp
-// B-239 (D-097, Q-239): the hub vendor sells one more item slot for a character's pouch: 10 to start, +1 per
-// purchase, a rising price in hub Gold, a cap; refused during a run, when too poor or at the cap (nothing spent).
+// D-097, Q-239
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -78,7 +76,6 @@ void FItemSlotUpgradeSpec::Define()
 			TestEqual(TEXT("11 slots"), Pool->GetItemSlotCount(ITEM_SLOT_TEST_KEY), InventoryConstants::ITEM_SLOTS_START + 1);
 			TestEqual(TEXT("paid"), Wallet->GetBalance(ItemSlotUpgrade::GetCurrency()), 0);
 
-			// Eleven item types (crystal type + tier) fit the pouch, none goes to storage.
 			int32 Stored = 0;
 			int32 Types = 0;
 			for (uint8 TypeIndex = static_cast<uint8>(ECrystalType::None) + 1; Types < InventoryConstants::ITEM_SLOTS_START + 1; ++TypeIndex)
