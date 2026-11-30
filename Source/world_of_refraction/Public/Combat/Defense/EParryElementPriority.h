@@ -1,9 +1,4 @@
-// EParryElementPriority.h
-// B-393 (D-170, Q-393): a landed parry's effect is coloured by the element behind it. When the weapon guard has two
-// sources (the weapon's crystal and the character's own magic: a Refractor's element, else its adapter's crystal), this
-// loadout setting says which colours it; the other is used when the first has no element. Looks only.
-// Resolved by ParryVisuals (Combat/Presentation/ParryVisuals.h). Saved as a byte (FSavedPartyMember): append-only,
-// explicit values.
+// D-170, Q-393
 
 #pragma once
 
