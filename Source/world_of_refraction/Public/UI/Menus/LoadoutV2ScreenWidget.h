@@ -68,6 +68,7 @@ class UTextBlock;
 class UUniformGridPanel;
 class UVerticalBox;
 class UWidget;
+class UWoRYesNoBox;
 
 /** B-476c: which part of the screen takes the keys. */
 enum class ELoadoutV2Mode : uint8
@@ -403,6 +404,8 @@ public:
 	TArray<FCharacterSheetChange> GetLitStatChanges() const;
 	ELoadoutV2Mode GetMode() const { return Mode; }
 	bool IsSwapAsked() const { return SwapArmedLine != INDEX_NONE; }
+	/** B-660: the Yes / No box the swap, bond, Break down and Strip sockets asks open (No lit first). */
+	UWoRYesNoBox *GetYesNoBox() const { return YesNoBox; }
 	/** B-655 (Q-655): Y on the lit grid tile opens its options (Swap; Break down on a set; Strip sockets on a socketed
 	 *  piece); Left / Right turn them, A picks (Break down and Strip ask first), B or Y closes them. */
 	void OpenPieceOptions();
@@ -619,8 +622,18 @@ private:
 	/** B-648 (Q-648): what picking Item for the open filled socket destroys or sends back; empty when nothing comes out. */
 	FText GetSocketSwapWarning(const FLoadoutV2WindowItem &Item) const;
 	/** B-656 (D-285): picking an evolution for the character's own place bonds it: the question ("Bond Gale Force to
-	 *  Garrick? Only a Spiritualist can undo this."); empty for any other pick. */
+	 *  Garrick? Only a Spiritualist can undo this."); empty for any other pick. B-660: names the piece it pushes back to
+	 *  the inventory (B-650b's notice, WoRLoadoutV2::GetLeftEntryNames); nothing when nothing leaves (D-284). */
 	FText GetBondAsk(const FLoadoutV2WindowItem &Item) const;
+	/** The active loadout as picking Item for the open slot would leave it (CommitPick: an evolution swaps the worn one).
+	 *  False when the pick is refused. Needs a valid member and slot. */
+	bool BuildLoadoutWithPick(const FLoadoutV2WindowItem &Item, const FCombatLoadout &Active, FCombatLoadout &OutAfter) const;
+	/** B-660: opens the box on the pending ask (swap / bond, piece option, Inventory piece) or closes it. */
+	void SyncYesNoBox();
+	/** B-660: Yes does what was asked (the ask's own press again); No cancels it as B did. */
+	void AnswerAsk(bool bYes);
+	/** Made on first use: a headless screen (no player, no tree) never runs NativeOnInitialized. */
+	UWoRYesNoBox *GetOrMakeYesNoBox();
 	FText GetSlotName(ELoadoutV2Slot Slot) const;
 	FText GetSlotValue(ELoadoutV2Slot Slot) const;
 
@@ -936,6 +949,8 @@ private:
 	TObjectPtr<UTextBlock> CompareText;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MessageText;
+	UPROPERTY(Transient)
+	TObjectPtr<UWoRYesNoBox> YesNoBox; // B-660
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HintsText;
 	UPROPERTY(Transient)

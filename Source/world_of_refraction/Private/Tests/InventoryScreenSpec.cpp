@@ -38,6 +38,7 @@
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
 #include "UI/Menus/VendorScreenModel.h"
+#include "UI/Menus/YesNoBox.h"
 #include "UI/WoRIconTable.h"
 
 namespace
@@ -51,6 +52,23 @@ namespace
 	const TArray<ECrystalType> SCREEN_FILLER_KINDS = {ECrystalType::Garnet, ECrystalType::Sapphire};
 	const TArray<EItemTier> SCREEN_TIERS = {EItemTier::F_Tier, EItemTier::E_Tier, EItemTier::D_Tier, EItemTier::C_Tier,
 											EItemTier::B_Tier, EItemTier::A_Tier, EItemTier::S_Tier};
+
+	/** B-660: the asked question, as the Yes / No box shows it (empty when it isn't open). */
+	FString AskOf(const ULoadoutV2ScreenWidget *Screen)
+	{
+		const UWoRYesNoBox *Box = Screen->GetYesNoBox();
+		return Box && Box->IsOpen() ? Box->GetQuestion().ToString() : FString();
+	}
+
+	/** B-660: Right lights Yes in the open box, then A picks it. */
+	void AnswerYes(ULoadoutV2ScreenWidget *Screen)
+	{
+		if (UWoRYesNoBox *Box = Screen->GetYesNoBox())
+		{
+			Box->Move();
+		}
+		Screen->PressA();
+	}
 }
 
 BEGIN_DEFINE_SPEC(FInventoryScreenSpec, "WoR.UI.InventoryScreen", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -425,7 +443,7 @@ void FInventoryScreenSpec::Define()
 		const FGuid EvolutionID = Screen->GetItems()[Tile].Evolution.InstanceID;
 		Screen->PressA();
 		TestTrue(TEXT("B-656: the bond is asked first"), Screen->IsSwapAsked());
-		Screen->PressA();
+		AnswerYes(Screen);
 		TestNotEqual(TEXT("no ask, no old cells list"), Screen->GetMode(), ELoadoutV2Mode::WindowAsk);
 		TestTrue(TEXT("the evolution is in the loadout at once"), Inventory->IsEvolutionInUse(EvolutionID));
 		TestTrue(TEXT("the window stays on the evolution's grid"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
@@ -458,9 +476,34 @@ void FInventoryScreenSpec::Define()
 		if (!TestEqual(TEXT("the spare lit"), Screen->GetSelected(), SpareTile)) return;
 		TestTrue(TEXT("B-656: a Spiritualist releases the bond first"), Pool->ReleaseEvolutionBond(EvolutionID));
 		Screen->PressA();
-		Screen->PressA(); // B-656: the spare's bond asked, then confirmed
+		AnswerYes(Screen); // B-656: the spare's bond asked, then confirmed (B-660: Yes in the box)
 		TestTrue(TEXT("A swaps them: the spare is in, the other out"), Inventory->IsEvolutionInUse(SpareID) && !Inventory->IsEvolutionInUse(EvolutionID));
 		TestTrue(TEXT("the grid stays"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
+	});
+
+	It("B-660 (#6): a Resonator's bond ask names the weapon its evolution pushes back to the inventory", [this]()
+	{
+		if (!IsReady()) return;
+		Members[SCREEN_MEMBER]->CharacterClass = ECharacterClass::Resonator;
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].BuildSlotsFromOldFields(ECharacterClass::Resonator);
+		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Evolution->ItemName = TEXT("Gale Force");
+		if (!TestTrue(TEXT("the evolution is owned"), Inventory->AddEvolutionInstance(Evolution))) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->ToggleLoadout();
+		Screen->PressA(); // Edit on the sword's entry (the primary place)
+		const int32 EvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
+		if (!TestTrue(TEXT("the grid with an Evolution kind"), Screen->IsGridOpen() && EvolutionKind != INDEX_NONE)) return;
+		Screen->PickGridKind(EvolutionKind);
+		Screen->MoveInDirection(0, 1); // its one tile, lit
+		Screen->PressA();
+		const FString Ask = AskOf(Screen);
+		TestEqual(TEXT("the ask names the sword going back"), Ask, FString(TEXT("Bond Gale Force? Screen sword goes back to the inventory. Only a Spiritualist can undo this.")));
+		Screen->PressA();
+		TestTrue(TEXT("A on No: the sword still in its place"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.IsValid() && Pool->GetBondedEvolutions().IsEmpty());
 	});
 
 	It("B-656 (D-285): an evolution put in the primary place asks first, B changes nothing, A bonds it, and bonded it stays", [this]()
@@ -489,15 +532,22 @@ void FInventoryScreenSpec::Define()
 		const FGuid EvolutionID = Screen->GetItems()[Tile].Evolution.InstanceID;
 
 		Screen->PressA();
-		const FString Ask = Screen->GetMessage().ToString();
-		TestTrue(FString::Printf(TEXT("A asks (%s)"), *Ask), Screen->IsSwapAsked() && Ask.Contains(TEXT("Bond Gale Force to Screen member 0? Only a Spiritualist can undo this.")));
+		const FString Ask = AskOf(Screen);
+		TestTrue(FString::Printf(TEXT("A asks in the Yes / No box (%s)"), *Ask), Screen->IsSwapAsked() && Ask.Contains(TEXT("Bond Gale Force? Screen sword goes back to the inventory. Only a Spiritualist can undo this."))); // B-660: its entry was the sword's
+		TestFalse(TEXT("B-660: No is lit first"), Screen->GetYesNoBox()->IsYesLit());
 		TestFalse(TEXT("nothing in yet"), Inventory->IsEvolutionInUse(EvolutionID) || Pool->IsEvolutionBonded(EvolutionID));
 		Screen->PressBack();
 		TestTrue(TEXT("B cancels: the grid stays, nothing in, no bond"), !Screen->IsSwapAsked() && Screen->IsGridOpen() &&
 																		  !Inventory->IsEvolutionInUse(EvolutionID) && !Pool->IsEvolutionBonded(EvolutionID));
 		Screen->PressA();
 		Screen->PressA();
-		TestTrue(TEXT("A, A: in and bonded"), Inventory->IsEvolutionInUse(EvolutionID) && Pool->IsEvolutionBonded(EvolutionID));
+		TestTrue(TEXT("B-660: A on No answers No: nothing in, no bond, the box closed"), !Screen->IsSwapAsked() && AskOf(Screen).IsEmpty() &&
+																						 !Inventory->IsEvolutionInUse(EvolutionID) && !Pool->IsEvolutionBonded(EvolutionID));
+		Screen->PressA();
+		AnswerYes(Screen);
+		TestTrue(TEXT("A, Yes: in and bonded"), Inventory->IsEvolutionInUse(EvolutionID) && Pool->IsEvolutionBonded(EvolutionID));
+		TestTrue(FString::Printf(TEXT("B-660: the notice after names what the ask named (%s)"), *Screen->GetMessage().ToString()),
+				 Screen->GetMessage().ToString().Contains(TEXT("Screen sword moved to your inventory.")));
 
 		const FText Bonded = FText::FromString(TEXT("Bonded: a Spiritualist can release it."));
 		ULoadoutComponent *Loadout = Inventory->GetOwner()->FindComponentByClass<ULoadoutComponent>();
@@ -548,7 +598,7 @@ void FInventoryScreenSpec::Define()
 		Screen->PickGridKind(Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution));
 		Screen->MoveInDirection(0, 1); // its one tile, lit
 		Screen->PressA();
-		Screen->PressA(); // the bond asked, then confirmed
+		AnswerYes(Screen); // the bond asked, then confirmed
 		if (!TestTrue(TEXT("in the primary place, bonded"), Inventory->IsEvolutionInUse(EvolutionID) && Pool->IsEvolutionBonded(EvolutionID))) return;
 		const int32 WornDurability = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability;
 
@@ -712,13 +762,15 @@ void FInventoryScreenSpec::Define()
 
 		Screen->ClickTile(SpareTile);
 		Screen->PressA();
-		TestTrue(FString::Printf(TEXT("A asks first (%s)"), *Screen->GetMessage().ToString()),
-				 Screen->IsSwapAsked() && Screen->GetMessage().ToString().Contains(TEXT("will be destroyed")));
+		TestTrue(FString::Printf(TEXT("A asks first (%s)"), *AskOf(Screen)), Screen->IsSwapAsked() && AskOf(Screen).Contains(TEXT("will be destroyed")));
 		TestTrue(TEXT("... the Garnet still in"), SwordGem() == Worn);
 		Screen->PressBack();
 		TestTrue(TEXT("B cancels; the grid stays"), !Screen->IsSwapAsked() && Screen->GetMode() == ELoadoutV2Mode::WindowItems && SwordGem() == Worn);
 		Screen->PressA();
 		Screen->PressA();
+		TestTrue(TEXT("B-660: A on No answers No; the Garnet still in"), !Screen->IsSwapAsked() && SwordGem() == Worn);
+		Screen->PressA();
+		AnswerYes(Screen);
 		TestTrue(TEXT("A again swaps: the Sapphire in the sword"), SwordGem() == Spare);
 		TestEqual(TEXT("the Garnet is destroyed, not back in the pouch"), Pouch->GetCount(Worn), 0);
 		TestEqual(TEXT("the Sapphire left the pouch"), Pouch->GetCount(Spare), 0);
@@ -815,7 +867,8 @@ void FInventoryScreenSpec::Define()
 			Screen->PressConfirm();
 			Screen->MoveInDirection(1, 0);
 			Screen->PressA();
-			Screen->PressA();
+			TestTrue(TEXT("B-660: asked in the Yes / No box"), AskOf(Screen).Contains(TEXT("will be destroyed")));
+			AnswerYes(Screen);
 			TestTrue(TEXT("the set is split"), Pool->GetGearSets().IsEmpty());
 			TestTrue(TEXT("the main hand's crystal is gone"), Inventory->FindOwnedWeapon(Main)->AttachedItem.IsEmpty());
 			TestTrue(TEXT("the off hand's stone is gone"), Inventory->FindOwnedWeapon(Off)->StoneSocket.IsEmpty());
@@ -844,6 +897,11 @@ void FInventoryScreenSpec::Define()
 			Screen->PressA();
 			TestTrue(TEXT("A asks first"), Screen->IsPieceOptionAsked() && !Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.IsEmpty());
 			Screen->PressA();
+			TestTrue(TEXT("B-660: A on No answers No: still socketed"), !Screen->IsPieceOptionAsked() && !Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.IsEmpty());
+			Screen->PressConfirm();
+			Screen->MoveInDirection(1, 0);
+			Screen->PressA();
+			AnswerYes(Screen);
 			TestTrue(TEXT("A again empties it"), Inventory->FindOwnedWeapon(DaggerID)->AttachedItem.IsEmpty());
 			TestEqual(TEXT("the Garnet is destroyed"), Pouch->GetCount(Gem), 0);
 			Screen->ClickTile(TileOf(Screen, DaggerID, false));
@@ -904,12 +962,15 @@ void FInventoryScreenSpec::Define()
 			if (!TestTrue(TEXT("the set lit"), LightTile(Main))) return;
 			TestEqual(TEXT("Break down beside Sell"), PieceButton(), FString(TEXT("Break down")));
 			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
-			TestTrue(FString::Printf(TEXT("it asks first (%s)"), *Screen->GetMessage().ToString()),
-					 Screen->IsInventoryPieceAsked() && Screen->GetMessage().ToString().Contains(TEXT("will be destroyed")) && Pool->GetSetPartner(Main) == Off);
+			TestTrue(FString::Printf(TEXT("it asks first (%s)"), *AskOf(Screen)),
+					 Screen->IsInventoryPieceAsked() && AskOf(Screen).Contains(TEXT("will be destroyed")) && Pool->GetSetPartner(Main) == Off);
 			Screen->PressBack();
 			TestTrue(TEXT("B cancels; still a set, the screen stays"), !Screen->IsInventoryPieceAsked() && Pool->GetSetPartner(Main) == Off && Screen->IsActivated());
 			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
 			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			TestTrue(TEXT("B-660: the button again on No answers No; still a set"), !Screen->IsInventoryPieceAsked() && Pool->GetSetPartner(Main) == Off);
+			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			AnswerYes(Screen);
 			TestTrue(TEXT("again: the set is split"), Pool->GetGearSets().IsEmpty());
 			TestTrue(TEXT("both hands are tiles again"), FindGear(Screen->GetInventorySide(), Main) != INDEX_NONE && FindGear(Screen->GetInventorySide(), Off) != INDEX_NONE);
 			TestTrue(TEXT("an empty piece: no fourth button"), LightTile(Main) && PieceButton().IsEmpty());
@@ -918,7 +979,7 @@ void FInventoryScreenSpec::Define()
 			TestEqual(TEXT("Strip sockets beside Sell"), PieceButton(), FString(TEXT("Strip sockets")));
 			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
 			TestFalse(TEXT("asked, not done"), Inventory->FindOwnedWeapon(SpareID)->AttachedItem.IsEmpty());
-			Screen->PressInventoryButton(ULoadoutV2ScreenWidget::ACTION_PIECE);
+			AnswerYes(Screen);
 			TestTrue(TEXT("again: its sockets are empty"), Inventory->FindOwnedWeapon(SpareID)->AttachedItem.IsEmpty());
 		});
 

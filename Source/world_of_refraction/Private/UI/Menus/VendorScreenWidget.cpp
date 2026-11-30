@@ -17,6 +17,7 @@
 #include "Player/WoRHubController.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/MenuScreenStyle.h"
+#include "UI/Menus/YesNoBox.h"
 #include "UI/WoRIconTable.h"
 #include "UI/WoRRootLayout.h"
 #include "WoRGameNames.h"
@@ -265,11 +266,7 @@ void UVendorScreenWidget::BuildTree()
 	BuyForText = MakeHintText(WidgetTree, LineFontSize, TextColor);
 	BuyForButton->SetContent(BuyForText);
 	AddToColumn(PanelColumn, BuyForButton, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
-	ConfirmText = MakeWrappedText(WidgetTree, LineFontSize, TextColor);
-	AddToColumn(PanelColumn, ConfirmText, FMargin(0.0f, 0.0f, 0.0f, LineGap));
-	ConfirmHint = MakeHintBar(WidgetTree, LineFontSize, CyanColor, /*bBar=*/false); // B-483: caps, clickable; no bar (it sits in the page)
-	WoRKeyHints::SetHint(ConfirmHint, LOCTEXT("ConfirmHint", "{Confirm}  Confirm        {Back}  Cancel"));
-	AddToColumn(PanelColumn, ConfirmHint, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	AddToColumn(PanelColumn, GetOrMakeYesNoBox(), FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	WholeStackText = MakeHintText(WidgetTree, LineFontSize, CyanColor);
 	AddToColumn(PanelColumn, WholeStackText, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	StatusText = MakeWrappedText(WidgetTree, LineFontSize, GoodColor);
@@ -474,6 +471,11 @@ bool UVendorScreenWidget::NativeOnHandleBackAction()
 	if (!bConfirming && !bConfirmingAll)
 	{
 		return Super::NativeOnHandleBackAction();
+	}
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Choose(false); // Back is No
+		return true;
 	}
 	bConfirming = false;
 	bConfirmingAll = false;
@@ -867,6 +869,7 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 			Frame->SetBrushColor(bLit ? FocusColor : PlateColor);
 		}
 	}
+	SyncYesNoBox();
 	if (!DetailTitle)
 	{
 		return; // headless: no tree
@@ -947,14 +950,6 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 
 	EVendorService Service = EVendorService::Sell;
 	const bool bService = WoRVendorScreen::GetService(GetTab(), Service);
-	const bool bAsking = bConfirmingAll || (bConfirming && Focused && (bSlots || bSpirit || bService));
-	ConfirmText->SetText(!bAsking		  ? FText::GetEmpty()
-						 : bConfirmingAll ? WoRVendorScreen::GetRepairAllConfirmText(Page)
-						 : bSlots		  ? WoRVendorScreen::GetItemSlotConfirmText(Row)
-						 : bSpirit		  ? WoRVendorScreen::GetConfirmText(GetTab(), Row)
-										  : WoRVendorServices::GetConfirmText(GetWorld(), Service, MemberKey(), Row.Row));
-	SetShown(ConfirmText, bAsking);
-	SetShown(ConfirmHint, bAsking);
 	// Sell and Dismantle: the whole-stack toggle. Repair: X repairs everything.
 	const bool bRepair = GetTab() == EVendorScreenTab::Repair;
 	const bool bStack = Focused && bService && Row.Row.Count > 1;
@@ -1118,9 +1113,14 @@ void UVendorScreenWidget::Confirm()
 		AddFocusedToCart(); // nothing is spent until Purchase: the cart is the question
 		return;
 	}
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Answer(); // B-660: the lit answer (No first), not "the second A does it"
+		return;
+	}
 	if (bConfirmingAll)
 	{
-		DoRepairAll(); // A answers "Repair everything?" as the second X does
+		DoRepairAll(); // Yes to "Repair everything?" (AnswerAsk)
 		return;
 	}
 	const FVendorScreenRow *Focused = FocusedRow();
@@ -1142,7 +1142,7 @@ void UVendorScreenWidget::Confirm()
 	}
 	if (!bConfirming)
 	{
-		// D-016: ask first; the second press does it.
+		// D-016: ask first; B-660: Yes in the box does it (AnswerAsk comes back here).
 		bConfirming = true;
 		Status = FText::GetEmpty();
 		RefreshSelection();
@@ -1188,9 +1188,9 @@ void UVendorScreenWidget::PressRepairAll()
 	{
 		return;
 	}
-	if (bConfirmingAll)
+	if (YesNoBox && YesNoBox->IsOpen())
 	{
-		DoRepairAll();
+		YesNoBox->Answer(); // B-660: X while asking answers as A does
 		return;
 	}
 	bConfirming = false;
@@ -1201,10 +1201,68 @@ void UVendorScreenWidget::PressRepairAll()
 	}
 	else
 	{
-		bConfirmingAll = true; // D-016: ask first; the second press does it
+		bConfirmingAll = true; // D-016: ask first; Yes in the box does it (B-660)
 		Status = FText::GetEmpty();
 	}
 	RefreshSelection(/*bScrollIntoView=*/false);
+}
+
+UWoRYesNoBox *UVendorScreenWidget::GetOrMakeYesNoBox()
+{
+	if (!YesNoBox)
+	{
+		YesNoBox = CreateWidget<UWoRYesNoBox>(this, UWoRYesNoBox::StaticClass());
+	}
+	return YesNoBox;
+}
+
+void UVendorScreenWidget::SyncYesNoBox()
+{
+	const FVendorScreenRow *Focused = FocusedRow();
+	const bool bSlots = IsItemSlots();
+	const bool bSpirit = IsSpiritualistService();
+	EVendorService Service = EVendorService::Sell;
+	const bool bService = WoRVendorScreen::GetService(GetTab(), Service);
+	const bool bAsking = bConfirmingAll || (bConfirming && Focused && (bSlots || bSpirit || bService));
+	if (!GetOrMakeYesNoBox() || bAsking == YesNoBox->IsOpen())
+	{
+		return;
+	}
+	if (!bAsking)
+	{
+		YesNoBox->Close(); // the question was dropped (another row, tab, member or amount)
+		return;
+	}
+	const FText Question = bConfirmingAll ? WoRVendorScreen::GetRepairAllConfirmText(Page)
+						   : bSlots		  ? WoRVendorScreen::GetItemSlotConfirmText(*Focused)
+						   : bSpirit	  ? WoRVendorScreen::GetConfirmText(GetTab(), *Focused)
+										  : WoRVendorServices::GetConfirmText(GetWorld(), Service, MemberKey(), Focused->Row);
+	YesNoBox->Ask(Question, [WeakThis = TWeakObjectPtr<UVendorScreenWidget>(this)](bool bYes)
+	{
+		if (UVendorScreenWidget *Screen = WeakThis.Get())
+		{
+			Screen->AnswerAsk(bYes);
+		}
+	});
+}
+
+void UVendorScreenWidget::AnswerAsk(bool bYes)
+{
+	if (!bYes)
+	{
+		bConfirming = false;
+		bConfirmingAll = false;
+		RefreshSelection(/*bScrollIntoView=*/false);
+		return;
+	}
+	if (bConfirmingAll)
+	{
+		DoRepairAll();
+	}
+	else
+	{
+		Confirm(); // the box is closed and bConfirming still set: this press does it
+	}
 }
 
 void UVendorScreenWidget::DoRepairAll()
@@ -1263,6 +1321,14 @@ FReply UVendorScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 {
 	using namespace WoRMenuStyle;
 	const FKey Key = InKeyEvent.GetKey();
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		if (!InKeyEvent.IsRepeat()) // a held A asks, and must not answer too
+		{
+			YesNoBox->HandleKey(Key);
+		}
+		return FReply::Handled(); // B-660: every key is the box's while it asks
+	}
 	// B-616b (Q-616b): on a tile grid all four arrows move (Buy's add / take back went to A and Y / R, Upgrade's tier to
 	// Y / R); a list keeps Up / Down.
 	if (IsUpKey(Key) || IsDownKey(Key) || (IsTileGrid() && (IsLeftKey(Key) || IsRightKey(Key))))
@@ -1350,8 +1416,8 @@ int32 UVendorScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 
 FReply UVendorScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks, so a resting cursor doesn't fight the keys.
-	if (!InMouseEvent.GetCursorDelta().IsZero())
+	// Only a moving mouse picks, so a resting cursor doesn't fight the keys. B-660: not under an open Yes / No box.
+	if (!InMouseEvent.GetCursorDelta().IsZero() && !(YesNoBox && YesNoBox->IsOpen()))
 	{
 		const int32 Over = FindRowUnder(InMouseEvent);
 		if (Over != INDEX_NONE && IsOnFilters())
@@ -1367,6 +1433,10 @@ FReply UVendorScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const
 
 FReply UVendorScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		return FReply::Handled(); // B-660: only the box's answers take a click while it asks
+	}
 	const bool bBuy = IsBuy();
 	if (bBuy && InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton && FindRowUnder(InMouseEvent) != INDEX_NONE)
 	{
