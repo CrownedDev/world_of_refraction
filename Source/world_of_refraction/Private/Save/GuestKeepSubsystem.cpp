@@ -24,7 +24,7 @@ namespace
 
 	bool SamePicksCharacter(const FPlayerPicks &A, const FPlayerPicks &B)
 	{
-		// D-228: the name is now the kind name, so two guests of one kind differ only by their player name (GuestKey).
+		// D-228
 		const bool bSameKey = A.GuestKey.IsEmpty() || B.GuestKey.IsEmpty() || A.GuestKey == B.GuestKey;
 		return bSameKey && A.Name == B.Name && A.Class == B.Class && A.Element == B.Element && A.bBrokenDarkness == B.bBrokenDarkness;
 	}
@@ -71,7 +71,6 @@ FSavedWallet UGuestKeepSubsystem::AddWalletDelta(const FSavedWallet &Own, const 
 			Mine->Currency = Key.Currency;
 			Mine->SubKey = Key.SubKey;
 		}
-		// Read from Own, not Out: a key in both lists is met twice and comes out the same.
 		Mine->Amount = FMath::Max(0, AmountIn(Own, Key) + AmountIn(Now, Key) - AmountIn(Before, Key));
 	}
 	Out.Balances.RemoveAll([](const FSavedBalance &Balance) { return Balance.Amount <= 0; });
@@ -93,7 +92,7 @@ bool UGuestKeepSubsystem::FoldKeptLevels(FWoRSaveData &Own, const FSavedPartyMem
 	{
 		return false;
 	}
-	// D-237: the last run's levels replace the ones kept before, as in the guest's own game.
+	// D-237
 	Mine->KeptMind = Member.KeptMind;
 	Mine->KeptBody = Member.KeptBody;
 	Mine->KeptSpirit = Member.KeptSpirit;
@@ -103,7 +102,6 @@ bool UGuestKeepSubsystem::FoldKeptLevels(FWoRSaveData &Own, const FSavedPartyMem
 
 FName UGuestKeepSubsystem::GetSavedMemberKey(const FSavedPartyMember &Member)
 {
-	// UPoolSubsystem::GetCharacterKey on the built or loaded character: its object path, #MemberId for a later copy.
 	const FString Path = Member.Picks.IsSet()
 		? FString::Printf(TEXT("%s.%s"), *GetTransientPackage()->GetPathName(), *WoRPlayerBuild::GetBuiltName(Member.Picks).ToString())
 		: Member.CharacterData.Path.ToString();
@@ -113,8 +111,7 @@ FName UGuestKeepSubsystem::GetSavedMemberKey(const FSavedPartyMember &Member)
 int32 UGuestKeepSubsystem::FoldGearAndSkills(FWoRSaveData &Own, const FWoRSaveData &HostCopy, FName GuestKey, FName OwnKey)
 {
 	int32 Moved = 0;
-	// D-219, D-221: found gear the run let the guest keep is the host's hub gear owned by the guest's member. The host
-	// built the guest fresh from its picks, so the rest it owns there is its starting kit, which its own save has.
+	// D-219, D-221
 	for (const FGuid &GearID : HostCopy.Pool.HubGear)
 	{
 		const FSavedWearer *Owner = HostCopy.Pool.Owners.FindByPredicate([&GearID](const FSavedWearer &Entry) { return Entry.GearID == GearID; });
@@ -123,7 +120,7 @@ int32 UGuestKeepSubsystem::FoldGearAndSkills(FWoRSaveData &Own, const FWoRSaveDa
 			: nullptr;
 		if (!Piece || Own.Pool.Gear.ContainsByPredicate([&GearID](const FSavedOwnedItem &Entry) { return Entry.InstanceID == GearID; }))
 		{
-			continue; // not the guest's, or kept by an earlier copy
+			continue;
 		}
 		Own.Pool.Gear.Add(*Piece);
 		FSavedWearer &Owned = Own.Pool.Owners.AddDefaulted_GetRef();
@@ -132,8 +129,6 @@ int32 UGuestKeepSubsystem::FoldGearAndSkills(FWoRSaveData &Own, const FWoRSaveDa
 		Own.Pool.HubGear.AddUnique(GearID);
 		++Moved;
 	}
-	// A kept found evolution is hub gear in the evolution list: the guest's when it owns it or one of its pieces holds
-	// it (a socket in its starting kit too: the evolution comes over loose then).
 	TSet<FGuid> SocketedInGuests;
 	for (const FSavedOwnedItem &Piece : HostCopy.Pool.Gear)
 	{
@@ -161,7 +156,7 @@ int32 UGuestKeepSubsystem::FoldGearAndSkills(FWoRSaveData &Own, const FWoRSaveDa
 		Own.Pool.HubGear.AddUnique(GearID);
 		++Moved;
 	}
-	// D-224: the skills the guest's member learned there (it started with none), added to its own character's.
+	// D-224
 	const FSavedCharacterSkills *Learned = HostCopy.Pool.CharacterSkills.FindByPredicate([GuestKey](const FSavedCharacterSkills &Entry) { return Entry.Character == GuestKey; });
 	if (Learned)
 	{
@@ -193,7 +188,7 @@ FWoRSaveData UGuestKeepSubsystem::MakeNewCharacterSave(const FPlayerPicks &Picks
 	FWoRSaveData Data;
 	FSavedPartyMember &Leader = Data.Party.Members.AddDefaulted_GetRef();
 	Leader.Picks = Picks;
-	Leader.Picks.bGuest = false; // its own game builds it as its player
+	Leader.Picks.bGuest = false;
 	Leader.Picks.bRecruit = false;
 	Leader.bPlayerControlled = true;
 	Leader.MemberId = FGuid::NewGuid();
@@ -216,7 +211,7 @@ bool UGuestKeepSubsystem::FoldIntoSlot(TFunctionRef<bool(FWoRSaveData &)> Fold)
 
 bool UGuestKeepSubsystem::BeginJoin(int32 Slot, const FPlayerPicks &Picks, const UCurrencyComponent *Wallet)
 {
-	FoldWallet(Wallet, /*bLeaving=*/false); // a delta owed to the character joined before goes to it
+	FoldWallet(Wallet, /*bLeaving=*/false);
 	USaveSubsystem *Saves = GetGameInstance()->GetSubsystem<USaveSubsystem>();
 	if (!Saves)
 	{
@@ -224,7 +219,7 @@ bool UGuestKeepSubsystem::BeginJoin(int32 Slot, const FPlayerPicks &Picks, const
 	}
 	if (Slot == INDEX_NONE)
 	{
-		// Q-561 (Crown 2026-11-17): a new character made to join is kept like any other.
+		// Q-561
 		Slot = Saves->FindFreeSlot(WoRTitleScreen::GetMaxSlots());
 		FWoRSaveData Fresh = MakeNewCharacterSave(Picks);
 		const UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
@@ -233,7 +228,7 @@ bool UGuestKeepSubsystem::BeginJoin(int32 Slot, const FPlayerPicks &Picks, const
 		{
 			UE_LOG(LogWoR, Warning, TEXT("[GuestKeep] No slot made for the new character %s: %s"), *Picks.Name,
 				   Slot == INDEX_NONE ? TEXT("every slot is in use") : TEXT("the write failed"));
-			return false; // the character joined before (if any) stays the one kept
+			return false;
 		}
 		UE_LOG(LogWoR, Log, TEXT("[GuestKeep] New character %s saved to slot %d"), *Picks.Name, Slot);
 	}
@@ -247,7 +242,7 @@ void UGuestKeepSubsystem::NoteReportedWallet(const FSavedWallet &Reported, const
 {
 	if (bHasCountedWallet && VisitConnection.Get() == Connection)
 	{
-		return; // a seamless travel inside the visit: the host applied the report once (bReportedWalletApplied)
+		return;
 	}
 	UE_CLOG(IsJoined(), LogWoR, Log, TEXT("[GuestKeep] A new visit: %s from the last one is let go"), *JoinedPicks.Name);
 	JoinedSlot = INDEX_NONE;
@@ -281,7 +276,7 @@ void UGuestKeepSubsystem::FoldWallet(const UCurrencyComponent *Wallet, bool bLea
 		UE_CLOG(IsJoined(), LogWoR, Log, TEXT("[GuestKeep] Left the friend's game as %s"), *JoinedPicks.Name);
 		JoinedSlot = INDEX_NONE;
 		JoinedPicks = FPlayerPicks();
-		bHasCountedWallet = false; // the next visit reports again
+		bHasCountedWallet = false;
 		VisitConnection.Reset();
 	}
 }
@@ -296,7 +291,7 @@ void UGuestKeepSubsystem::FoldCheckpoint(const FWoRSaveData &HostCopy, const UCu
 	const FSavedPartyMember *Member = FindGuestMember(HostCopy, JoinedPicks);
 	if (HostCopy.Run.bHasRun || !Member)
 	{
-		return; // a run still open settles nothing yet (D-219, D-237); no member: not seated
+		return;  // D-219, D-237
 	}
 	int32 Moved = 0;
 	const FName GuestKey = GetSavedMemberKey(*Member);
@@ -310,13 +305,12 @@ void UGuestKeepSubsystem::FoldCheckpoint(const FWoRSaveData &HostCopy, const UCu
 	{
 		UE_LOG(LogWoR, Log, TEXT("[GuestKeep] To slot %d: kept levels %s (Mind %d, Body %d, Spirit %d); %d gear piece(s) and skill(s)"),
 			   JoinedSlot, Member->bHasKeptLevels ? TEXT("yes") : TEXT("none"), Member->KeptMind, Member->KeptBody, Member->KeptSpirit, Moved);
-		// The slot in play: its party and pool in memory are captured on the next save, so they take it too.
 		USaveSubsystem *Saves = GetGameInstance()->GetSubsystem<USaveSubsystem>();
 		const bool bInPlay = Saves && Saves->GetActiveSlot() == JoinedSlot;
 		UPoolSubsystem *Pool = bInPlay && Moved > 0 ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
 		if (Pool)
 		{
-			Pool->ResetStore(); // as a return to the own save does (B-234d)
+			Pool->ResetStore();
 			USaveSubsystem::RestorePool(Saves->GetData().Pool, *Pool);
 		}
 		UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();

@@ -14,7 +14,6 @@ const TCHAR *WoRCheckpoint::SLOT_NAME = TEXT("WoRCoopCheckpoint");
 
 namespace
 {
-	/** Each send gets a new id, so a client never mixes two checkpoints' chunks. */
 	int32 GNextCheckpointId = 1;
 }
 
@@ -54,7 +53,7 @@ bool WoRCheckpoint::Compress(const TArray<uint8> &Bytes, TArray<uint8> &OutCompr
 
 bool WoRCheckpoint::Decompress(const TArray<uint8> &Compressed, int32 UncompressedSize, TArray<uint8> &OutBytes)
 {
-	if (UncompressedSize > MAX_UNCOMPRESSED_BYTES) // review fix: never allocate what a bad size asks for
+	if (UncompressedSize > MAX_UNCOMPRESSED_BYTES)
 	{
 		OutBytes.Reset();
 		return false;
@@ -73,7 +72,7 @@ int32 WoRCheckpoint::SendToClients(UWorld *World, USaveGame *Save)
 {
 	if (!World || !Save || World->GetNetMode() != NM_ListenServer)
 	{
-		return 0; // solo has no one to send to; a client never sends (B-234b: a dedicated host would send too)
+		return 0;
 	}
 	const AGameStateBase *GameState = World->GetGameState();
 	if (!GameState)
@@ -102,7 +101,7 @@ int32 WoRCheckpoint::SendToClients(UWorld *World, USaveGame *Save)
 		const APlayerController *PC = WoRPlayer ? Cast<APlayerController>(WoRPlayer->GetOwner()) : nullptr;
 		if (!PC || PC->IsLocalController())
 		{
-			continue; // the host keeps its own save
+			continue;
 		}
 		WoRPlayer->SendCheckpoint(CheckpointId, Compressed, Bytes.Num());
 		++Sent;
@@ -114,8 +113,6 @@ int32 WoRCheckpoint::SendToClients(UWorld *World, USaveGame *Save)
 
 bool FCoopCheckpointAssembler::Add(int32 InCheckpointId, int32 ChunkIndex, int32 ChunkCount, const TArray<uint8> &Chunk)
 {
-	// B-434: a count over MAX_CHUNKS is never sent (SendToClients refuses it), so a bigger one is refused before
-	// it sizes the chunk arrays.
 	if (ChunkCount <= 0 || ChunkCount > WoRCheckpoint::MAX_CHUNKS || ChunkIndex < 0 || ChunkIndex >= ChunkCount)
 	{
 		return false;
@@ -124,7 +121,7 @@ bool FCoopCheckpointAssembler::Add(int32 InCheckpointId, int32 ChunkIndex, int32
 	{
 		if (CheckpointId != INDEX_NONE && InCheckpointId < CheckpointId)
 		{
-			return false; // an older checkpoint's straggler
+			return false;
 		}
 		CheckpointId = InCheckpointId;
 		Chunks.Reset();
@@ -135,7 +132,7 @@ bool FCoopCheckpointAssembler::Add(int32 InCheckpointId, int32 ChunkIndex, int32
 	}
 	if (Chunks.Num() != ChunkCount || Have[ChunkIndex])
 	{
-		return false; // a count that disagrees, or a duplicate
+		return false;
 	}
 	Chunks[ChunkIndex] = Chunk;
 	Have[ChunkIndex] = true;
