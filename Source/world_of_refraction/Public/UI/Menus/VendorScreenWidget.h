@@ -120,6 +120,8 @@ public:
 
 	EMerchantType GetVendor() const { return Vendor; }
 	EVendorScreenTab GetTab() const { return Tabs.IsValidIndex(TabIndex) ? Tabs[TabIndex] : EVendorScreenTab::Buy; }
+	/** B-656b: how many service tabs the row can show (every vendor's tabs must fit). */
+	int32 GetServiceTabSlots() const { return ServiceTabs.Num(); }
 	int32 GetMemberIndex() const { return MemberIndex; }
 	int32 GetSelectedRow() const { return SelectedRow; }
 	bool IsConfirming() const { return bConfirming; }

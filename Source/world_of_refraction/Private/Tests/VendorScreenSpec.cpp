@@ -210,6 +210,17 @@ void FVendorScreenSpec::Define()
 		{
 			TestFalse(TEXT("every tab is named"), WoRVendorScreen::GetTabName(Tab).IsEmpty());
 		}
+		// B-656b: the service row has room for every vendor's tabs (the 7th, Release, was cut off at 6).
+		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::Release, EMerchantType::Spiritualist);
+		if (TestNotNull(TEXT("screen"), Screen))
+		{
+			const TSharedRef<SWidget> Built = Screen->TakeWidget(); // builds the tree (RebuildWidget); held while it is read
+			TestTrue(TEXT("the Spiritualist's screen reaches Release"), Screen->GetTab() == EVendorScreenTab::Release);
+			for (const EMerchantType Vendor : TEnumRange<EMerchantType>())
+			{
+				TestTrue(FString::Printf(TEXT("vendor %d's tabs fit the row"), static_cast<int32>(Vendor)), WoRVendorScreen::GetTabs(Vendor).Num() <= Screen->GetServiceTabSlots());
+			}
+		}
 		// B-456d: every tab D-193 names is built.
 		for (const EVendorScreenTab Tab : Spiritualist)
 		{
