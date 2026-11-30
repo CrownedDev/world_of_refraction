@@ -1,7 +1,4 @@
-// StoreViewsSpec.cpp
-// B-312 (D-117, Q-312): the pool is the one store of owned gear. Lookups by ID go through its GUID index (still right
-// after a removal shifts the arrays); a member's gear is a view over the store by owner; each member's copies agree
-// with its view after the draw, a give and a chest put (CompareWithStore is empty), so the views can replace them.
+// D-117, Q-312
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -48,8 +45,6 @@ BEGIN_DEFINE_SPEC(FStoreViewsSpec, "WoR.Pool.Store", EAutomationTestFlags_Applic
 		return Loadout;
 	}
 
-	/** Spawns party member Index as each level does: the sword (its primary), the dagger when bBringsDagger
-	 *  (worn as secondary when bWearsDagger), then the draw. */
 	UInventoryComponent *SpawnMember(int32 Index, bool bBringsDagger, bool bWearsDagger)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -177,7 +172,6 @@ void FStoreViewsSpec::Define()
 		UInventoryComponent *First = SpawnMember(0, false, false);
 		UInventoryComponent *Second = SpawnMember(1, false, false);
 		if (!TestNotNull(TEXT("first"), First) || !TestNotNull(TEXT("second"), Second)) return;
-		// The dagger goes straight into the store as the first member's; no copy is told.
 		FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromWeapon(Dagger);
 		Entry.PersistentID = FGuid::NewGuid();
 		Pool->AddWeaponToPool(Entry);
@@ -186,7 +180,6 @@ void FStoreViewsSpec::Define()
 		TestFalse(TEXT("the other member doesn't"), Second->OwnsWeaponAsset(Dagger));
 		TestTrue(TEXT("its own sword still owned"), First->OwnsWeaponAsset(Sword));
 		TestFalse(TEXT("no asset: not owned"), First->OwnsWeaponAsset(nullptr));
-		// In the chest it is nobody's (B-324).
 		Pool->SetGearOwner(Entry.PersistentID, UPoolSubsystem::GetChestKey());
 		TestFalse(TEXT("a chest piece isn't owned"), First->OwnsWeaponAsset(Dagger));
 	});
@@ -237,4 +230,4 @@ void FStoreViewsSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
