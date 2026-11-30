@@ -119,13 +119,14 @@ void FActionPipsTextSpec::Define()
 					  FString(TEXT("Act 2/4")));
 			TestEqual(TEXT("with the stone"), ActionPipsText::MakeActTabLine(PIPS_TEXT_TWO, PIPS_TEXT_FOUR, PIPS_TEXT_ONE, PIPS_TEXT_THREE).ToString(),
 					  FString(TEXT("Act 2/4 · Action Stone 1/3")));
-			TestEqual(TEXT("past the pips' bound: still the number"),
-					  ActionPipsText::MakeActTabLine(ActionPipsText::MAX_PIPS_SHOWN + 1, PIPS_TEXT_FOUR).ToString(),
-					  FString::Printf(TEXT("Act %d/4"), ActionPipsText::MAX_PIPS_SHOWN + 1));
+			TestEqual(TEXT("bonus actions above Max: have over max"), ActionPipsText::MakeActTabLine(PIPS_TEXT_FOUR, PIPS_TEXT_TWO).ToString(), FString(TEXT("Act 4/2")));
 			FWoRTurnActionUse Used;
 			Used.Skills = ActionPipsConstants::SKILLS_PER_TURN_MAX;
-			TestEqual(TEXT("the limit still says itself when hit"), ActionPipsText::GetCategoryRefusedReason(EWoRActionCategory::Skill, Used).ToString(),
+			Used.Utility = ActionPipsConstants::UTILITY_PER_TURN_MAX;
+			TestEqual(TEXT("the Skills limit still says itself when hit"), ActionPipsText::GetCategoryRefusedReason(EWoRActionCategory::Skill, Used).ToString(),
 					  FString::Printf(TEXT("Skills %d/%d used this turn."), ActionPipsConstants::SKILLS_PER_TURN_MAX, ActionPipsConstants::SKILLS_PER_TURN_MAX));
+			TestEqual(TEXT("and the Utility limit"), ActionPipsText::GetCategoryRefusedReason(EWoRActionCategory::Utility, Used).ToString(),
+					  FString::Printf(TEXT("Utility %d/%d used this turn."), ActionPipsConstants::UTILITY_PER_TURN_MAX, ActionPipsConstants::UTILITY_PER_TURN_MAX));
 		});
 
 		It("gives a greyed row its reason: the category limit, Flee's full bank, then the cost (B-645)", [this]()
