@@ -527,7 +527,7 @@ void UCombatCommandMenuSubsystem::HandleBack()
             OpenTargetPanelLine = ETargetPanelLine::None;
             OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
         }
-        else if (ResolvedTargetType != PendingTargetType)
+        else if (ResolvedTargetType != PendingTargetType && !UCombatHUD::WantsNewHUD()) // B-436d: the new HUD has no category step
         {
             // Entered the per-actor list via the Allies/Enemies category step —
             // Back steps out to that category view; the pending action stays alive.
@@ -661,6 +661,34 @@ bool UCombatCommandMenuSubsystem::ConfirmHighlightedTarget()
     }
     const FPieMenuButtonData Pressed = *Row; // HandleSelection rebuilds the menu
     HandleSelection(Pressed);
+    return true;
+}
+
+bool UCombatCommandMenuSubsystem::CanFlipTargetSide() const
+{
+    return IsSingleTargetPickerOpen() && PendingTargetType == ETargetType::Anyone && PendingTargetCount != ETargetCount::All &&
+           UCombatHUD::WantsNewHUD();
+}
+
+bool UCombatCommandMenuSubsystem::FlipTargetSide()
+{
+    if (!CanFlipTargetSide())
+    {
+        return false;
+    }
+    NoteTurnActivity(); // B-453e
+    const bool bOnEnemies = ResolvedTargetType == ETargetType::Enemy;
+    const ETargetType Other = bOnEnemies ? ETargetType::Ally : ETargetType::Enemy;
+    const ETargetType Flipped = CommandMenuRules::FlippedAnyoneSide(ResolvedTargetType, !ResolveTargets(Other).IsEmpty());
+    if (Flipped == ResolvedTargetType)
+    {
+        return false;
+    }
+    ResolvedTargetType = Flipped;
+    UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Target side flipped to %s for %s"), bOnEnemies ? TEXT("allies") : TEXT("enemies"),
+           *GetNameSafe(CurrentActor.Get()));
+    OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
+    RefreshTargetHighlight(); // the old side's highlight isn't offered now: the new side's first (or the last attack target)
     return true;
 }
 
@@ -1974,6 +2002,15 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
     // Anyone (single/double) spans both teams — drill in via an Allies / Enemies
     // category step first, then narrow to a single-team per-actor list on
     // selection. Anyone + All is a group ("Everyone") and skips the category step.
+    if (TargetType == ETargetType::Anyone && TargetCount != ETargetCount::All && UCombatHUD::WantsNewHUD())
+    {
+        // B-436d (Q-436d): no category step on the new HUD: the picker opens on one side and a key flips it (FlipTargetSide).
+        ResolvedTargetType = CommandMenuRules::DefaultAnyoneSide(!ResolveTargets(ETargetType::Enemy).IsEmpty(), !ResolveTargets(ETargetType::Ally).IsEmpty());
+        ResolvedTargetCount = ETargetCount::Single;
+        CurrentDepth = ECombatMenuDepth::TargetSelection;
+        OnCommandMenuReady.Broadcast(BuildTargetButtons(ResolveTargets(ResolvedTargetType)));
+        return;
+    }
     if (TargetType == ETargetType::Anyone && TargetCount != ETargetCount::All)
     {
         UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu]   Showing Allies/Enemies category step"));
