@@ -633,7 +633,7 @@ void FLoadoutV2ModelSpec::Define()
 				  FString::Printf(TEXT("%s (S) · %s"), *WoRGameNames::GetCrystalTypeName(ECrystalType::Emerald).ToString(), *WoRGameNames::GetElementName(ESpellElement::Wind).ToString()));
 		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Caster);
 		if (!TestEqual(TEXT("the evolution line"), Page.Entries.Num(), 1)) return;
-		TestEqual(TEXT("its row's quiet line"), Page.Entries[0].CrystalLine.ToString(), Expected.ToString());
+		TestEqual(TEXT("its box's Crystal line (B-641b: the row's quiet line is TypeLine)"), Page.Entries[0].CrystalLine.ToString(), Expected.ToString());
 		const TArray<FLoadoutV2DetailLine> Box = WoRLoadoutV2::BuildEntryDetails(Loadout, Page.Entries[0], false);
 		TestTrue(TEXT("its box has the Crystal line"),
 				 Box.ContainsByPredicate([&Expected](const FLoadoutV2DetailLine &Line) { return Line.Value.ToString() == Expected.ToString(); }));
