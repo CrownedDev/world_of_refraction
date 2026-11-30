@@ -1,9 +1,3 @@
-// HostLostCardWidget.h
-// B-459a (UIScreens #33, mockup screen_mockups/coop/session/3_host_lost.png): the "The host left" card, centred over
-// whatever world is up while the run moves to the next host. UHostLostCardPresenter shows it: it listens to the
-// lost-host signal (UWoRHostHandOverSubsystem::OnStepChanged) and to each new world, since the hand-over travels
-// between levels and a viewport widget goes with its world. B / Esc stops waiting when this machine waits on someone
-// else. What it shows comes from WoRHostHandOverScreens::BuildCard (HostHandOverModel.h), which the specs read.
 
 #pragma once
 
@@ -25,11 +19,9 @@ class WORLD_OF_REFRACTION_API UHostLostCardWidget : public UUserWidget
 public:
 	UHostLostCardWidget(const FObjectInitializer &ObjectInitializer);
 
-	/** Rewrites the texts and pips (built once, never rebuilt). */
 	void Refresh(const FHostLostCard &InCard);
 	const FHostLostCard &GetCard() const { return Card; }
 
-	/** B: stop waiting (only when the card allows it). */
 	void PressStop();
 
 protected:
@@ -63,10 +55,8 @@ public:
 	virtual void Initialize(FSubsystemCollectionBase &Collection) override;
 	virtual void Deinitialize() override;
 
-	/** The card in World now (null when hidden). */
 	UHostLostCardWidget *GetCard() const { return Card.Get(); }
 
-	/** Shows, refreshes or hides the card for the current hand-over step. */
 	void Sync();
 
 private:
@@ -74,7 +64,6 @@ private:
 	void Hide();
 
 	TWeakObjectPtr<UHostLostCardWidget> Card;
-	/** Looks at a world still waiting for its local player controller (reset per world). */
 	int32 PlayerRetries = 0;
 	FDelegateHandle StepChangedHandle;
 	FDelegateHandle WorldInitHandle;
