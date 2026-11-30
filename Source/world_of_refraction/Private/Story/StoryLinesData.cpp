@@ -1,4 +1,3 @@
-// StoryLinesData.cpp
 
 #include "Story/StoryLinesData.h"
 
