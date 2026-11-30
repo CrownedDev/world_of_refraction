@@ -36,6 +36,7 @@ In: anything on the route above. Parked: tutorials, term hints, text size (Crown
 - **Stage 2, the trial:** trial data, QA baseline, a boss win ends the run, enemy-turn pacing (S-2).
 - **Stage 3, the first themed map: "Rise of the Imperial Blades"** (Crown, 2026-11-30). Nightreign-sized open map, one map per theme shared by every class and lord (fits `RunStructure.md` §4, "one unified map", and pillar 5's 30-45 min run). Stage 2 proves the loop on the small test trial first. Lore (who the Imperial Blades are, the map's story) is Crown's.
   - **Main bosses (Crown, 2026-11-30):** Garnet, Amethyst (Prisma), Sapphire (Flowers), Eric (Citrine), Amber, Emerald (Sanctum), Orthos (Prisma). Sheet builds: `docs/Design/CharacterDesigns/*_VRoid.md`.
+  - **No timer** (Crown, 2026-11-30): no closing circle; pressure comes from wipes and resources (`RunStructure.md:19`).
   - **Mini-bosses:** Cosmica, Zandark, Maximus (Madman, two versions). Sheets on Drive (`Cosmica.JPG`, `Zandark.png`); no build notes yet.
 - Later stages follow the order below.
 
