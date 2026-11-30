@@ -1,4 +1,3 @@
-// PartyScreenWidget.cpp
 
 #include "UI/Party/PartyScreenWidget.h"
 
@@ -27,8 +26,6 @@
 
 namespace PartyScreenStyle
 {
-	// B-628 (mockup menus/party/v2, 1280x720 shown at 1080p): the loadout screen's three columns (v5); the shared look
-	// is WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float LeftWidth = 600.0f;
 	constexpr float MiddleWidth = 618.0f;
@@ -41,9 +38,8 @@ namespace PartyScreenStyle
 	constexpr float EntryPadding = 15.0f;
 	constexpr float EntryGap = 12.0f;
 	constexpr float SeatWidth = 120.0f;
-	/** B-628b: the seat card's HP / EP bars, after their label. */
 	constexpr float VitalLabelWidth = 51.0f;
-	constexpr float LowHPFraction = 0.3f; // as the game menu's cards were (B-439)
+	constexpr float LowHPFraction = 0.3f;
 	constexpr float CellSize = 78.0f;
 	constexpr float CellGap = 6.0f;
 	inline const FLinearColor EmptyCellColor = TrackColor;
@@ -53,7 +49,7 @@ namespace PartyScreenStyle
 UPartyScreenWidget::UPartyScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true); // the screen takes the keys itself; its cards are plain borders
+	SetIsFocusable(true);
 }
 
 UPartyScreenWidget *UPartyScreenWidget::Open(APlayerController *PC)
@@ -115,7 +111,6 @@ void UPartyScreenWidget::BuildTree()
 	AddToRow(Body, MakeSized(WidgetTree, MiddleWidth, 0.0f, MakePanel(Middle)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 	AddToRow(Body, MakeSized(WidgetTree, RightWidth, 0.0f, MakePanel(Right)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	// Left: the seats. No co-op line: who plays each seat already says it (Crown, mockup v2).
 	UHorizontalBox *LeftHead = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	UTextBlock *PartyHeading = MakeText(WidgetTree, RowFontSize, TextColor, true);
 	PartyHeading->SetText(LOCTEXT("PartyHeading", "Party"));
@@ -136,7 +131,7 @@ void UPartyScreenWidget::BuildTree()
 	BuildMiddle(Middle);
 	BuildRight(Right);
 
-	UTextBlock *Hints = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
+	UTextBlock *Hints = MakeHintBar(WidgetTree);
 	WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{Confirm}  Profile        {Toggle}  Move start        ‹ ›  Played by        {Second}  Loadout        {Back}  Back"));
 	AddToColumn(Main, Hints, FMargin(0.0f, SectionGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 }
@@ -155,7 +150,7 @@ UPartyScreenWidget::FSeatWidgets UPartyScreenWidget::BuildSeat()
 	UVerticalBox *Words = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	UTextBlock *Name = MakeText(WidgetTree, RowFontSize, TextColor, true);
 	UTextBlock *ClassLine = MakeText(WidgetTree, SmallFontSize, DimColor);
-	UTextBlock *Pillars = MakeText(WidgetTree, SmallFontSize, TextColor); // B-628b
+	UTextBlock *Pillars = MakeText(WidgetTree, SmallFontSize, TextColor);
 	UTextBlock *PlayedBy = MakeText(WidgetTree, LineFontSize, TextColor, true);
 	AddToColumn(Words, Name);
 	AddToColumn(Words, ClassLine, FMargin(0.0f, LineGap, 0.0f, 0.0f));
@@ -165,13 +160,12 @@ UPartyScreenWidget::FSeatWidgets UPartyScreenWidget::BuildSeat()
 	UVerticalBox *Corner = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	UTextBlock *Seat = MakeText(WidgetTree, SmallFontSize, OffColor, true);
 	Seat->SetJustification(ETextJustify::Right);
-	UTextBlock *Weapon = MakeWrappedText(WidgetTree, SmallFontSize, DimColor); // B-628b: the active loadout's piece
+	UTextBlock *Weapon = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
 	Weapon->SetJustification(ETextJustify::Right);
 	AddToColumn(Corner, Seat);
 	AddToColumn(Corner, Weapon, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 	AddToRow(Line, MakeSized(WidgetTree, SeatWidth, 0.0f, Corner), FMargin(0.0f), VAlign_Top);
 
-	// B-628b: HP and EP under the words, as the game menu's cards had them.
 	UVerticalBox *Vitals = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	const auto AddVital = [this, Vitals](const FText &Label, const FLinearColor &Color, TWeakObjectPtr<UProgressBar> &OutBar, TWeakObjectPtr<UTextBlock> &OutValue)
 	{
@@ -278,7 +272,6 @@ void UPartyScreenWidget::BuildGrid(UVerticalBox *Column)
 	using namespace PartyScreenStyle;
 	using namespace CombatGridConstants;
 
-	// Drawn columns are the combat rows, Back on the left, Front by the enemies (mockups 1_party, party/v2).
 	UHorizontalBox *Grid = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	UVerticalBox *Lines = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	GridCells.SetNum(POSITIONS_PER_TEAM);
@@ -321,14 +314,14 @@ void UPartyScreenWidget::BuildGrid(UVerticalBox *Column)
 void UPartyScreenWidget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
-	bDismissArmed = false; // an arm doesn't outlive a trip to another screen
-	RefreshData(); // also on the way back from the loadout screen (Y): what changed there shows
+	bDismissArmed = false;
+	RefreshData();
 	UE_LOG(LogWoRUI, Log, TEXT("[PartyScreen] Opened (%d member(s))"), Page.Members.Num());
 }
 
 UWidget *UPartyScreenWidget::NativeGetDesiredFocusTarget() const
 {
-	return const_cast<UPartyScreenWidget *>(this); // the screen itself takes the keys (NativeOnKeyDown)
+	return const_cast<UPartyScreenWidget *>(this);
 }
 
 void UPartyScreenWidget::SetMessage(const FText &Text)
@@ -377,10 +370,9 @@ void UPartyScreenWidget::RefreshData()
 		Widgets.ClassLine->SetText(Member.ClassName);
 		Widgets.PlayedBy->SetText(Member.PlayedBy);
 		Widgets.Seat->SetText(FText::Format(LOCTEXT("Seat", "Seat {0}"), Index + 1));
-		// B-628b: Mind / Body / Spirit, the active weapon, and HP / EP when their maximums can be read.
 		if (Widgets.Pillars.IsValid() && Widgets.Weapon.IsValid())
 		{
-			// D-200's "no level" is an AI seat's skill level (D-191), not its pillars: every seat shows them (the Pause mockup's cards).
+			// D-200, D-191
 			Widgets.Pillars->SetText(FText::Format(LOCTEXT("Pillars", "{0} {1}    {2} {3}    {4} {5}"),
 												   WoRGameNames::GetPillarName(EWorldPillar::Mind), Member.Mind,
 												   WoRGameNames::GetPillarName(EWorldPillar::Body), Member.Body,
@@ -439,7 +431,7 @@ void UPartyScreenWidget::RefreshSelection()
 		const int32 Cell = Member.Column * GRID_ROWS + static_cast<int32>(Member.Row);
 		if (!Member.bHasCell || !GridCells.IsValidIndex(Cell))
 		{
-			continue; // placed for you at the fight's start
+			continue;
 		}
 		if (UBorder *Border = GridCells[Cell].Get())
 		{
@@ -455,14 +447,13 @@ void UPartyScreenWidget::RefreshSelection()
 	if (!RightName)
 	{
 		RefreshButtons();
-		return; // headless
+		return;
 	}
 	const bool bMember = Page.Members.IsValidIndex(SelectedRow);
 	const FPartyScreenMember *Member = bMember ? &Page.Members[SelectedRow] : nullptr;
 	MiddleName->SetText(Member ? Member->Name : FText::GetEmpty());
 	MiddleClass->SetText(Member ? Member->ClassName : FText::GetEmpty());
 	RightName->SetText(Member ? Member->Name : FText::GetEmpty());
-	// The leader's seat stays yours (ToggleSeat): no arrows to turn.
 	PlayedByValue->SetText(!Member ? FText::GetEmpty()
 						   : Member->bLeader ? Member->PlayedBy
 											 : FText::Format(LOCTEXT("PlayedByTurn", "‹  {0}  ›"), Member->PlayedBy));
@@ -481,13 +472,12 @@ void UPartyScreenWidget::RefreshLoadout()
 	Loadout = Page.Members.IsValidIndex(SelectedRow) ? WoRPartyScreen::BuildLoadout(GetWorld(), SelectedRow) : FPartyScreenLoadout();
 	if (!LoadoutTitle)
 	{
-		return; // headless
+		return;
 	}
 	const bool bHasLoadout = !Loadout.Title.IsEmpty();
 	LoadoutTitle->SetText(bHasLoadout ? Loadout.Title : LOCTEXT("NoLoadout", "No loadout here"));
 	LoadoutTitle->SetColorAndOpacity(FSlateColor(bHasLoadout ? TextColor : DimColor));
 	SetShown(LoadoutInUse, bHasLoadout);
-	// Plates are made once, as many as the longest loadout shown so far, and refilled.
 	while (EntryWidgets.Num() < Loadout.Entries.Num())
 	{
 		UBorder *Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -566,11 +556,11 @@ void UPartyScreenWidget::RefreshButtons()
 		const FButtonWidgets &Widgets = Buttons[Index];
 		if (!Widgets.Plate.IsValid() || !Widgets.Verb.IsValid() || !Widgets.Reason.IsValid())
 		{
-			continue; // headless
+			continue;
 		}
 		const FText Refusal = GetButtonRefusal(static_cast<EPartyButton>(Index));
 		const bool bArmed = bDismissArmed && static_cast<EPartyButton>(Index) == EPartyButton::Dismiss;
-		const bool bPrimary = static_cast<EPartyButton>(Index) == EPartyButton::ViewProfile; // B-635: A's button is lit, as the mockup
+		const bool bPrimary = static_cast<EPartyButton>(Index) == EPartyButton::ViewProfile;
 		Widgets.Plate->SetBrushColor(bArmed || (bPrimary && Refusal.IsEmpty()) ? FocusColor : PlateColor);
 		WoRKeyHints::SetHint(Widgets.Verb.Get(), Labels[Index]);
 		Widgets.Verb->SetColorAndOpacity(FSlateColor(Refusal.IsEmpty() ? TextColor : OffColor));
@@ -598,7 +588,7 @@ void UPartyScreenWidget::SelectRow(int32 Index)
 	bDismissArmed = false;
 	if (!Message.IsEmpty())
 	{
-		SetMessage(FText::GetEmpty()); // a refusal belongs to the member it was about
+		SetMessage(FText::GetEmpty());
 	}
 	RefreshSelection();
 }
@@ -636,9 +626,8 @@ void UPartyScreenWidget::PressViewProfile()
 		SetMessage(Refusal);
 		return;
 	}
-	// The sheet's members skip one with no data: map the seat to its sheet index.
 	const int32 Target = WoRCharacterSheet::FindMemberIndex(GetWorld(), SelectedRow);
-	const UCharacterSheetWidget *Screen = UCharacterSheetWidget::Open(GetOwningPlayer(), Target); // over this screen: Back returns here
+	const UCharacterSheetWidget *Screen = UCharacterSheetWidget::Open(GetOwningPlayer(), Target);
 	UE_CLOG(!Screen, LogWoRUI, Warning, TEXT("[PartyScreen] View profile: the Profile didn't open"));
 	UE_CLOG(Screen, LogWoRUI, Log, TEXT("[PartyScreen] View profile of %s (sheet member %d, shown %d)"), *Page.Members[SelectedRow].Name.ToString(), Target,
 			Screen ? Screen->GetMemberIndex() : INDEX_NONE);
@@ -660,7 +649,6 @@ void UPartyScreenWidget::PressOpenLoadout()
 	{
 		return;
 	}
-	// Over this screen: Back returns here.
 	ULoadoutV2ScreenWidget::OpenWithLoadoutOn(GetOwningPlayer(), UPoolSubsystem::GetCharacterKey(Party->Members[SelectedRow]));
 }
 
@@ -674,7 +662,7 @@ void UPartyScreenWidget::PressDismiss()
 	}
 	if (!bDismissArmed)
 	{
-		bDismissArmed = true; // a second press dismisses: one stray press doesn't send a member away
+		bDismissArmed = true;
 		SetMessage(FText::GetEmpty());
 		RefreshButtons();
 		return;
@@ -724,11 +712,10 @@ FReply UPartyScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FK
 		{
 			if (IsLeftKey(Key) || IsRightKey(Key))
 			{
-				PressToggleSeat(); // two seats only (you / AI): either side turns it
+				PressToggleSeat();
 			}
 			else
 			{
-				// B-635: Dismiss has no key (its button, by the mouse).
 				PressButton(IsConfirmKey(Key) ? EPartyButton::ViewProfile : IsSecondActionKey(Key) ? EPartyButton::OpenLoadout : EPartyButton::MoveStart);
 			}
 		}
@@ -736,7 +723,6 @@ FReply UPartyScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FK
 	}
 	if (IsBackKey(Key))
 	{
-		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		if (!InKeyEvent.IsRepeat())
 		{
 			HandleBackAction();
@@ -748,7 +734,6 @@ FReply UPartyScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FK
 
 int32 UPartyScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 {
-	// B-602: the cards' places as scrolled now (a card scrolled out of view keeps its last drawn place).
 	return WoRMenuStyle::FindScrolledRowUnder(SeatList, Page.Members.Num(),
 											  [this](int32 Index) -> const UWidget *
 											  {
@@ -772,7 +757,6 @@ int32 UPartyScreenWidget::FindButtonUnder(const FPointerEvent &MouseEvent) const
 
 FReply UPartyScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	// Only a moving mouse picks a card, so a resting cursor doesn't fight the keys.
 	if (!InMouseEvent.GetCursorDelta().IsZero())
 	{
 		SelectRow(FindRowUnder(InMouseEvent));
@@ -790,7 +774,7 @@ FReply UPartyScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, 
 	if (Row != INDEX_NONE)
 	{
 		SelectRow(Row);
-		PressViewProfile(); // B-635: a click on a seat is View profile
+		PressViewProfile();
 		return FReply::Handled();
 	}
 	const int32 Button = FindButtonUnder(InMouseEvent);
