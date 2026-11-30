@@ -10,18 +10,7 @@ class AActor;
 class UBorder;
 class UTextBlock;
 
-/**
- * UTurnOrderSlotWidget
- *
- * Native C++ base for WBP_TurnOrderSlot. Single slot in the turn order strip.
- *
- * Pre-spawned by UTurnOrderStripWidget once at combat start. Reused per turn
- * via InitialiseSlot — no widget creation/destruction during combat.
- *
- * Display: actor name, turn number, active/inactive state, bonus-turn state.
- * Native default fills NameText / TurnNumberText and marks active/bonus slots
- * (scale + opacity + "+" badge on the number). A BP override replaces it.
- */
+/** UTurnOrderSlotWidget Native C++ base for WBP_TurnOrderSlot. */
 UCLASS(Abstract)
 class WORLD_OF_REFRACTION_API UTurnOrderSlotWidget : public UUserWidget
 {
@@ -41,10 +30,6 @@ public:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "Turn Order Slot")
 	void InitialiseSlot(AActor *InActor, int32 InTurnNumber, bool bIsActive, bool bIsBonus);
 	virtual void InitialiseSlot_Implementation(AActor *InActor, int32 InTurnNumber, bool bIsActive, bool bIsBonus);
-
-	// ========================================
-	// BindWidget — match names in WBP_TurnOrderSlot
-	// ========================================
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional))
 	UTextBlock *NameText;

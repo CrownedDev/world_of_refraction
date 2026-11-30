@@ -1,6 +1,3 @@
-// PieMenuButtonData.h
-// Data structures for Dynamic PIE Menu integration
-// World of Refraction - Combat UI
 
 #pragma once
 
@@ -11,11 +8,7 @@ class UTexture2D;
 class UObject;
 class AActor;
 
-/**
- * Spell schools for the Schools sub-menu
- * Six since D-163 (B-374), mirroring ESpellSchool; only schools the character has spells in get a button
- * (UCombatCommandMenuSubsystem::BuildSchoolButtons). Append only.
- */
+/** Spell schools for the Schools sub-menu Six since D-163 (B-374), mirroring ESpellSchool; only schools the character has spells in get a button (UCombatCommandMenuSubsystem::BuildSchoolButtons). */
 UENUM(BlueprintType)
 enum class EPieMenuSpellSchool : uint8
 {
@@ -47,8 +40,6 @@ enum class EPieMenuCategory : uint8
 	SwitchWeapon UMETA(DisplayName = "Switch Weapon"),	   // Toggles bUsePrimary (Generic dual-wield only)
 	CycleSource UMETA(DisplayName = "Cycle Source"),	   // Infusion submenu: cycle through sources
 	CycleLevel UMETA(DisplayName = "Cycle Level"),		   // Infusion submenu: cycle through levels (0/1/2)
-
-	// Sub-menu categories
 
 	// Sub-menu categories
 	School UMETA(DisplayName = "School"),				   // A spell school button
@@ -151,35 +142,28 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button")
 	int32 DataIndex = -1;
 
-	/** B-436g (D-260): what the action costs, drawn as pips at a row's right (0: none). DisplayName no longer carries it. */
+	/** What the action costs, drawn as pips at a row's right (0: none). DisplayName no longer carries it. (D-260) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button")
 	int32 ActionCost = 0;
 
-	/** B-436g (D-260): how many of an item this fight can still use, drawn beside its name (0: not an item). */
+	/** How many of an item this fight can still use, drawn beside its name (0: not an item). (D-260) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button")
 	int32 Quantity = 0;
 
-	// ==================== CONSTRUCTORS ====================
-
 	FPieMenuButtonData() = default;
 
-	/** Main menu button constructor */
 	FPieMenuButtonData(const FString &InID, const FText &InName, EPieMenuCategory InCategory)
 		: ButtonID(InID), DisplayName(InName), Category(InCategory)
 	{
 	}
 
-	/** Full constructor */
 	FPieMenuButtonData(const FString &InID, const FText &InName, const FText &InDesc,
 					   EPieMenuCategory InCategory, UTexture2D *InIcon = nullptr)
 		: ButtonID(InID), DisplayName(InName), Description(InDesc), Icon(InIcon), Category(InCategory)
 	{
 	}
 
-	// ==================== STATIC BUILDERS ====================
-
-	/** Create a school button. ID and tint only: the caller (UCombatCommandMenuSubsystem::BuildSchoolButtons)
-	 *  sets DisplayName and Description from the LOCTEXT name table (D-061 / D-062, B-356b). */
+	// D-061, D-062
 	static FPieMenuButtonData MakeSchoolButton(EPieMenuSpellSchool InSchool, int32 SpellCount)
 	{
 		FPieMenuButtonData Button;
@@ -191,7 +175,7 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 		{
 		case EPieMenuSpellSchool::Destruction:
 			Button.ButtonID = TEXT("School_Destruction");
-			Button.ButtonTint = FLinearColor(1.0f, 0.3f, 0.1f, 1.0f); // Orange-red: the damage school (D-163)
+			Button.ButtonTint = FLinearColor(1.0f, 0.3f, 0.1f, 1.0f);  // D-163
 			break;
 		case EPieMenuSpellSchool::Conjuration:
 			Button.ButtonID = TEXT("School_Conjuration");
@@ -199,11 +183,11 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 			break;
 		case EPieMenuSpellSchool::Enhancement:
 			Button.ButtonID = TEXT("School_Enhancement");
-			Button.ButtonTint = FLinearColor(0.2f, 0.8f, 0.3f, 1.0f); // Green
+			Button.ButtonTint = FLinearColor(0.2f, 0.8f, 0.3f, 1.0f);
 			break;
 		case EPieMenuSpellSchool::Restoration:
 			Button.ButtonID = TEXT("School_Restoration");
-			Button.ButtonTint = FLinearColor(0.9f, 0.9f, 0.5f, 1.0f); // Yellow
+			Button.ButtonTint = FLinearColor(0.9f, 0.9f, 0.5f, 1.0f);
 			break;
 		case EPieMenuSpellSchool::Manipulation:
 			Button.ButtonID = TEXT("School_Manipulation");
@@ -219,7 +203,6 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 		return Button;
 	}
 
-	/** Create a data-referenced button (spell, ability, item, ring) */
 	static FPieMenuButtonData MakeDataButton(const FString &InID, const FText &InName,
 											 EPieMenuCategory InCategory, UObject *InData,
 											 int32 InIndex = -1, UTexture2D *InIcon = nullptr)
@@ -234,7 +217,6 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 		return Button;
 	}
 
-	/** Create a disabled button with reason */
 	static FPieMenuButtonData MakeDisabledButton(const FString &InID, const FText &InName,
 												 const FText &InReason, EPieMenuCategory InCategory = EPieMenuCategory::None)
 	{
@@ -244,11 +226,10 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 		Button.Description = InReason;
 		Button.Category = InCategory;
 		Button.bEnabled = false;
-		Button.ButtonTint = FLinearColor(0.4f, 0.4f, 0.4f, 1.0f); // Greyed out
+		Button.ButtonTint = FLinearColor(0.4f, 0.4f, 0.4f, 1.0f);
 		return Button;
 	}
 
-	/** Create back button */
 	static FPieMenuButtonData MakeBackButton()
 	{
 		FPieMenuButtonData Button;
@@ -260,8 +241,6 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 		return Button;
 	}
 
-	/** Create a non-interactive section header — a label-only divider in a button
-	 *  list (e.g. "Allies" / "Enemies"). Always disabled; never routes a selection. */
 	static FPieMenuButtonData MakeSectionHeaderButton(const FString &InID, const FText &InLabel,
 													  const FLinearColor &InTint)
 	{
@@ -275,12 +254,6 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 	}
 };
 
-/**
- * Delegate fired when a pie menu button is selected
- */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPieMenuButtonSelected, const FPieMenuButtonData &, ButtonData);
 
-/**
- * Delegate fired when menu state changes
- */
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnPieMenuStateChanged, EPieMenuState, OldState, EPieMenuState, NewState);
