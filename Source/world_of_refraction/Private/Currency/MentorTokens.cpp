@@ -11,7 +11,6 @@
 
 namespace
 {
-	/** wor.Mentor.Print: each player's Mentor Tokens. */
 	FAutoConsoleCommandWithWorld GMentorPrintCmd(
 		TEXT("wor.Mentor.Print"),
 		TEXT("DEBUG: each player's Mentor Tokens (B-361b, D-154)."),

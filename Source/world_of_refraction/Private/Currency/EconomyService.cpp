@@ -1,54 +1,52 @@
 // EconomyService.cpp
 
 #include "Currency/EconomyService.h"
-#include "Equipment/Crystals/FFusionId.h" // FusionRules (B-352)
+#include "Equipment/Crystals/FFusionId.h"
 #include "Currency/EconomyYield.h"
 #include "Currency/CurrencyComponent.h"
 #include "Currency/CurrencyWallet.h"
 #include "WoRAuthority.h"
-#include "Character/CharacterDataComponent.h" // BuyWorldStat reach target (§7 C4)
-#include "Character/CharacterData.h"          // class + name for the dismantle warning
+#include "Character/CharacterDataComponent.h"
+#include "Character/CharacterData.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/ItemIdentity.h"
 #include "Inventory/InventoryComponent.h"
-#include "Inventory/InventoryConstants.h" // slot/cap constants for the Purchase pre-validation
-#include "Templates/Function.h"           // TFunction undo-thunks for Purchase rollback
+#include "Inventory/InventoryConstants.h"
+#include "Templates/Function.h"
 #include "Loadout/Entries/FWeaponInventoryEntry.h"
 #include "Loadout/Entries/FRingInventoryEntry.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/FEvolutionInventoryEntry.h"
-#include "Equipment/Crystals/EvolutionItemData.h" // GetAssociatedElement for the dismantle yield
-#include "Loadout/LoadoutComponent.h"              // ClearPrimaryEvolution for the primary-remove action
-#include "Combat/TurnManager.h"                     // gear dismantle waits until the fight is over
+#include "Equipment/Crystals/EvolutionItemData.h"
+#include "Loadout/LoadoutComponent.h"
+#include "Combat/TurnManager.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Equipment/Rings/RingData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "GameFramework/Actor.h"
-// --- Debug snapshot + wor.* console command ---
-#include "Currency/CurrencyComponentDebug.h" // GetWalletString — reuse the wallet formatter
+#include "Currency/CurrencyComponentDebug.h"
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
-#include "Engine/Engine.h" // GEngine on-screen debug
+#include "Engine/Engine.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "HAL/IConsoleManager.h"
 #include "Field/FieldSkillUnlockSubsystem.h"
 #include "Memory/MemoryConditions.h"
 #include "Memory/MemoryUnlock.h"
-#include "Pool/PoolSubsystem.h" // B-314: home pieces on the run can't be sold or dismantled
-#include "Inventory/GearGive.h"  // B-316: buy-for hands the bought gear over
+#include "Pool/PoolSubsystem.h"
+#include "Inventory/GearGive.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
-#include "Trial/TrialRunSubsystem.h" // B-366b: the place's currency
-#include "Trial/PrebuiltFindData.h"   // B-527: prebuilt adapters on the shelf
-#include "Trial/TrialLoot.h"          // B-527: given whole, socket filled (B-522b)
-#include "WoRGameNames.h"                // B-366c/d: log the place currency by its player-facing name
+#include "Trial/TrialRunSubsystem.h"
+#include "Trial/PrebuiltFindData.h"
+#include "Trial/TrialLoot.h"
+#include "WoRGameNames.h"
 
 namespace
 {
-    /** B-209 (D-100 part 2): a gear upgrade is an event that checks memory unlock conditions. Item
-     *  for a weapon or ring, Evolution for an evolution (Q-209d). */
+    // D-100, Q-209d
     void CheckUpgradeMemories(const AActor *Owner, const UEquipmentDataBase *Item, const UEvolutionItemData *Evolution, EItemTier Tier)
     {
         UGameInstance *GameInstance = Owner->GetGameInstance();
@@ -61,8 +59,6 @@ namespace
         MemoryConditions::CheckEvent(GameInstance, Event);
     }
 
-    /** Null + server-authority gate every mutating entry point starts with (WoRAuthority);
-     *  logs only the authority refusal, a null owner is refused silently. */
     bool EconomyHasAuthority(AActor *Owner, const TCHAR *Op)
     {
         if (!WoRAuthority::HasAuthority(Owner))
@@ -82,15 +78,13 @@ namespace
         return Owner->FindComponentByClass<TComponent>();
     }
 
-    /** D-046 (B-151): currency comes from the player's one wallet, not the character. */
+    // D-046
     template <>
     UCurrencyComponent *EconomyFindComponent<UCurrencyComponent>(AActor *Owner)
     {
         return CurrencyWallet::FindFor(Owner);
     }
 
-    /** Finds each required component on Owner (the service couples them; they don't couple
-     *  to each other). False, logging the missing ones, when any is absent. */
     template <class... TComponents>
     bool EconomyFindComponents(AActor *Owner, const TCHAR *Op, TComponents *&...OutComponents)
     {
@@ -105,19 +99,17 @@ namespace
         return false;
     }
 
-    /** How long the "not during a fight" refusal stays on screen. */
     constexpr float ECONOMY_REFUSAL_MESSAGE_SECONDS = 3.0f;
 
-    /** Players count loadouts from 1; SavedLoadouts from 0. */
     constexpr int32 LOADOUT_DISPLAY_OFFSET = 1;
 
-    /** B-252: the gate every economy action passes: the authority, then out of combat (Q-252). */
+    // Q-252
     bool EconomyMayAct(AActor *Owner, const TCHAR *Op)
     {
         return EconomyHasAuthority(Owner, Op) && UEconomyService::IsOutOfCombat(Owner, Op);
     }
 
-    /** D-116: a saved loadout's primary can't be dismantled until another primary is swapped in. */
+    // D-116
     bool EconomyRefusesPrimary(const UInventoryComponent &Inv, const FGuid &PersistentID, const TCHAR *Op)
     {
         if (!Inv.IsPrimaryInAnyLoadout(PersistentID))
@@ -129,20 +121,19 @@ namespace
         return true;
     }
 
-    /** B-314 (Q-314b) / B-347: while a run is open, only run-only gear can be sold or dismantled (B-509: hub gear never). A home piece, on the
-     *  run or left home (D-137 takes only the worn loadout), waits for the run's end (it comes back restored, D-111). */
+    // Q-314b, D-137, D-111
     bool EconomyRefusesOnRun(const AActor *Owner, const FGuid &GearID, const TCHAR *Op)
     {
         const UWorld *World = Owner ? Owner->GetWorld() : nullptr;
         const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
         const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
-        if (Pool && Pool->IsHubGear(GearID)) // B-509 (D-221): kept from a run, "just to have in the hub"
+        if (Pool && Pool->IsHubGear(GearID))  // D-221
         {
             UE_LOG(LogTemp, Warning, TEXT("[EconomyService] %s refused: GUID %s is hub gear (kept from a run) - it can't be sold or dismantled (D-221)"),
                    Op, *GearID.ToString());
             return true;
         }
-        if (Pool && Pool->IsClassDefault(GearID)) // B-511 (D-221): the class default kit is never sold or dismantled
+        if (Pool && Pool->IsClassDefault(GearID))  // D-221
         {
             UE_LOG(LogTemp, Warning, TEXT("[EconomyService] %s refused: GUID %s is a class default kit piece - it can't be sold or dismantled (D-221)"),
                    Op, *GearID.ToString());
@@ -157,7 +148,7 @@ namespace
         return true;
     }
 
-    /** D-016: take the instance out of every saved loadout; tell listeners when the active one changed. */
+    // D-016
     void EconomyStripFromLoadouts(AActor *Owner, UInventoryComponent *Inv, const FGuid &PersistentID)
     {
         const bool bActiveHeldIt = Inv->GetLoadoutsUsing(PersistentID).Contains(Inv->ActiveLoadoutIndex);
@@ -171,13 +162,11 @@ namespace
             if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
             {
                 Loadout->OnLoadoutChanged.Broadcast(Inv->ActiveLoadoutIndex);
-                Loadout->NotifyActiveWeaponChanged(); // the strip edits SavedLoadouts directly (B-138)
+                Loadout->NotifyActiveWeaponChanged();
             }
         }
     }
 
-    /** B-085: an owned evolution's new tier reaches the loadouts holding it (an owner with no
-     *  inventory facade has no loadouts). */
     void EconomyRefreshEvolutionInLoadouts(AActor *Owner, const FGuid &InstanceID)
     {
         if (UInventoryComponent *Inv = Owner->FindComponentByClass<UInventoryComponent>())
@@ -188,9 +177,7 @@ namespace
 }
 
 
-/** Q-252 (Crown): every economy action waits until the fight is over (dismantle, merge, level-up, revert,
- *  buy, repair); gear changes would also break B-081's armed effects mid-fight. The refusal is said on
- *  screen too (placeholder until the real UI, D-024). */
+// Q-252, D-024
 bool UEconomyService::IsOutOfCombat(const AActor *Owner, const TCHAR *Op)
 {
     const UWorld *World = Owner ? Owner->GetWorld() : nullptr;
@@ -217,23 +204,19 @@ bool UEconomyService::DismantleCrystal(AActor *Owner, const FCrystalId &Id, int3
     }
     if (CrystalTypeHelpers::IsPotionType(Id.Type))
     {
-        // B-579 (Q-579): a potion is bought with Prisms and no essence, so it has none to give back.
+        // Q-579
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] DismantleCrystal: a potion can't be dismantled"));
         return false;
     }
 
     UCrystalInventoryComponent *CrystalInv = nullptr;
     UCurrencyComponent *Currency = nullptr;
-    // Route the count mutation through the UInventoryComponent facade so the dismantle
-    // emits OnInventoryChanged; CrystalInv is retained for the read-only availability query.
-    // (The facade owns the signal; in well-formed actors it coexists with the sibling pools.)
     UInventoryComponent *Inv = nullptr;
     if (!EconomyFindComponents(Owner, TEXT("DismantleCrystal"), CrystalInv, Currency, Inv))
     {
         return false;
     }
 
-    // Availability in Id's pool (gem/stone dispatched inside the component).
     const int32 Available = CrystalInv->GetCount(Id);
     if (Available < Count)
     {
@@ -242,10 +225,9 @@ bool UEconomyService::DismantleCrystal(AActor *Owner, const FCrystalId &Id, int3
         return false;
     }
 
-    // B-333 (D-125): a gem pays Elemental, a stone Pillar.
+    // D-125
     const ECurrencyType Essence = EconomyYield::GetCrystalEssence(Id.Type);
 
-    // REMOVE FIRST — a failed/partial removal must never grant phantom essence.
     const int32 Removed = Inv->RemoveCrystal(Id, Count);
     if (Removed <= 0)
     {
@@ -254,8 +236,6 @@ bool UEconomyService::DismantleCrystal(AActor *Owner, const FCrystalId &Id, int3
         return false;
     }
 
-    // Grant essence sized to what was ACTUALLY removed (== Count after the availability check;
-    // using Removed keeps the grant honest if removal ever clamps below Count).
     const int32 Yield = EconomyYield::GetTypedEssenceYieldForTier(Id.Tier) * Removed;
     Currency->Add(Essence, Yield);
 
@@ -272,8 +252,6 @@ bool UEconomyService::MergeCrystals(AActor *Owner, ECrystalType Type, EItemTier 
         return false;
     }
 
-    // Every check (type, floor, components, authority, enough crystals, money, room for the output) and the
-    // lowest-first selection are GetMergeRefusal's, so the vendor screen's greyed rows can't disagree with this.
     FCrystalMergePlan Plan;
     const FText Refusal = GetMergeRefusal(Owner, Type, TargetTier, &Plan);
     if (!Refusal.IsEmpty())
@@ -286,7 +264,6 @@ bool UEconomyService::MergeCrystals(AActor *Owner, ECrystalType Type, EItemTier 
 
     UCrystalInventoryComponent *CrystalInv = nullptr;
     UCurrencyComponent *Currency = nullptr;
-    // Mutations route through the facade (emit OnInventoryChanged); CrystalInv kept for reads/caps.
     UInventoryComponent *Inv = nullptr;
     if (!EconomyFindComponents(Owner, TEXT("MergeCrystals"), CrystalInv, Currency, Inv))
     {
@@ -294,15 +271,12 @@ bool UEconomyService::MergeCrystals(AActor *Owner, ECrystalType Type, EItemTier 
     }
 
     const int32 MoneyCost = Plan.Price;
-    const ECurrencyType Pays = Plan.Pays; // B-366d (Q-366 extended): the currency of the place (hub or run)
-    const FString PaysName = WoRGameNames::GetCurrencyName(Pays).ToString(); // the player-facing name (D-159)
-    const int32 TargetTierIndex = TierHelpers::GetTierValue(TargetTier); // tiers [0, TargetTierIndex) are mergeable
+    const ECurrencyType Pays = Plan.Pays;  // Q-366
+    const FString PaysName = WoRGameNames::GetCurrencyName(Pays).ToString();  // D-159
+    const int32 TargetTierIndex = TierHelpers::GetTierValue(TargetTier);
     const FCrystalId OutputId(Type, TargetTier);
     const int32 *ConsumeCounts = Plan.Uses;
 
-    // Flatten the consumed inputs into a flat FCrystalId set (one entry per consumed crystal; the
-    // primitive tallies duplicates). The component dispatches gem/stone per Id. Reused verbatim for
-    // the consume AND the refund.
     TArray<FCrystalId> Inputs;
     for (int32 t = 0; t < TargetTierIndex; ++t)
     {
@@ -313,12 +287,10 @@ bool UEconomyService::MergeCrystals(AActor *Owner, ECrystalType Type, EItemTier 
         }
     }
 
-    // ---- Spend + REMOVE FIRST (a failed produce refunds below; never leave a phantom output) ----
     Currency->Spend(Pays, MoneyCost);
-    Inv->RemoveCrystals(Inputs); // ONE Removed (inputs are guaranteed present — counted above)
+    Inv->RemoveCrystals(Inputs);
 
-    // ER-28: the overshoot comes back as the fewest same-Type crystals below the target. Added with
-    // the output in one call, so change that doesn't fit (a full tier) refunds the whole merge.
+    // ER-28
     TArray<FCrystalId> Outputs = {OutputId};
     int32 ChangeValue = 0;
     for (const EItemTier ChangeTier : Plan.Change)
@@ -327,11 +299,10 @@ bool UEconomyService::MergeCrystals(AActor *Owner, ECrystalType Type, EItemTier 
         ChangeValue += EconomyYield::GetCrystalValue(ChangeTier);
     }
 
-    // ---- Produce 1 of the target tier (same Type, same pool); refund EVERYTHING on add-failure ----
-    const bool bAdded = Inv->AddCrystals(Outputs); // ONE Added
+    const bool bAdded = Inv->AddCrystals(Outputs);
     if (!bAdded)
     {
-        Inv->AddCrystals(Inputs); // ONE Added — re-add the exact consumed set (atomic; space just freed)
+        Inv->AddCrystals(Inputs);
         Currency->Add(Pays, MoneyCost);
         UE_LOG(LogTemp, Warning,
                TEXT("[EconomyService] MergeCrystals: add of %s + %d change crystal(s) failed (output or change tier at cap, Q-177) — refunded inputs + %d %s"),
@@ -339,7 +310,6 @@ bool UEconomyService::MergeCrystals(AActor *Owner, ECrystalType Type, EItemTier 
         return false;
     }
 
-    // Build the consumed-set string, e.g. "2xD + 1xE".
     FString ConsumedStr;
     for (int32 t = 0; t < TargetTierIndex; ++t)
     {
@@ -364,13 +334,11 @@ FText UEconomyService::GetMergeRefusal(AActor *Owner, ECrystalType Type, EItemTi
 {
     FCrystalMergePlan Plan;
     Plan.Price = EconomyYield::GetMergeCostForTier(TargetTier);
-    Plan.Pays = GetPlaceCurrency(Owner); // B-366d (Q-366 extended)
+    Plan.Pays = GetPlaceCurrency(Owner);  // Q-366
     if (OutPlan)
     {
         *OutPlan = Plan;
     }
-    // Item crystals and stones only (an evolution is no FCrystalId); F is the floor, nothing below it to merge from.
-    // B-579: a potion has no tier to merge up to.
     if (!Owner || Type == ECrystalType::None || TargetTier == EItemTier::F_Tier || CrystalTypeHelpers::IsPotionType(Type))
     {
         return NSLOCTEXT("EconomyService", "MergeNotPossible", "That can't be merged.");
@@ -386,8 +354,7 @@ FText UEconomyService::GetMergeRefusal(AActor *Owner, ECrystalType Type, EItemTi
         return NSLOCTEXT("EconomyService", "RefusedHostOnly", "Only the host can buy for now.");
     }
 
-    // Lowest first: whole crystals from the bottom up until the target's value is met (minimal-meets-or-exceeds);
-    // the overshoot comes back as change (ER-28).
+    // ER-28
     const int32 TargetValue = EconomyYield::GetCrystalValue(TargetTier);
     int32 Accumulated = 0;
     for (int32 t = 0; t < TierHelpers::GetTierValue(TargetTier) && Accumulated < TargetValue; ++t)
@@ -413,7 +380,7 @@ FText UEconomyService::GetMergeRefusal(AActor *Owner, ECrystalType Type, EItemTi
     {
         return FText::Format(NSLOCTEXT("EconomyService", "RefusedCantAfford", "Not enough {0}."), WoRGameNames::GetCurrencyName(Plan.Pays));
     }
-    // The output is a tier the inputs don't free, so its cap is checked first (the change's only on the add, Q-177).
+    // Q-177
     if (!CrystalInv->CanAddCount(FCrystalId(Type, TargetTier), 1))
     {
         return FText::Format(NSLOCTEXT("EconomyService", "MergeNoRoom", "No room for another {0} ({1})."), WoRGameNames::GetCrystalTypeName(Type),
@@ -421,10 +388,6 @@ FText UEconomyService::GetMergeRefusal(AActor *Owner, ECrystalType Type, EItemTi
     }
     return FText::GetEmpty();
 }
-
-// ==================== OWNED WEAPON / ADAPTER VERBS (B-252b) ====================
-// Weapons and rings (adapters) are dismantled, levelled and reverted the same way; only the owned list, the asset
-// field and the word in the log differ (OwnedGearOps).
 
 namespace
 {
@@ -449,7 +412,6 @@ namespace
         static const URingData *Asset(const FRingInventoryEntry &Entry) { return Entry.Ring; }
     };
 
-    /** The owned instance with this GUID and an asset, or null with a warning naming the verb. */
     template <class TEntry>
     TEntry *FindOwnedGearForVerb(AActor *Owner, UInventoryComponent &Inv, const FGuid &PersistentID, const TCHAR *Verb)
     {
@@ -479,9 +441,6 @@ bool UEconomyService::DismantleOwnedGear(AActor *Owner, FGuid PersistentID, cons
         return false;
     }
 
-    // Find the owned instance and capture its tier BEFORE removal - the entry pointer dangles once
-    // the array is mutated, so nothing past the remove dereferences it. Reads the INSTANCE Tier
-    // (cluster 2b read-flip): a leveled piece dismantles for its CURRENT tier, not its base.
     const TEntry *Entry = FindOwnedGearForVerb<TEntry>(Owner, *Inv, PersistentID, Verb);
     if (!Entry)
     {
@@ -494,17 +453,16 @@ bool UEconomyService::DismantleOwnedGear(AActor *Owner, FGuid PersistentID, cons
     const EItemTier Tier = Entry->Tier;
     const int32 Yield = EconomyYield::GetLevelingEssenceYieldForTier(Tier);
 
-    // D-016: no ghost copy left in a saved loadout. Doesn't touch the owned list, so Entry stays valid.
+    // D-016
     EconomyStripFromLoadouts(Owner, Inv, PersistentID);
 
-    // REMOVE FIRST - a failed removal must never grant phantom essence.
     if (!OwnedGearOps<TEntry>::Remove(*Inv, PersistentID))
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] %s: removal failed for GUID %s - no grant"), Verb, *PersistentID.ToString());
         return false;
     }
 
-    Currency->AddGearEssence(Yield); // weapons/rings -> Gear essence
+    Currency->AddGearEssence(Yield);
     UE_LOG(LogTemp, Log, TEXT("[EconomyService] Dismantled %s (GUID %s, tier %d) -> %d Gear essence"), OwnedGearOps<TEntry>::Noun,
            *PersistentID.ToString(), static_cast<int32>(Tier), Yield);
     return true;
@@ -525,15 +483,13 @@ bool UEconomyService::LevelUpOwnedGear(AActor *Owner, FGuid PersistentID, const 
         return false;
     }
 
-    // MUTABLE entry - the core writes Entry.Tier in place. Nothing mutates the owned list here, so
-    // the pointer stays valid across the currency spend inside TryLevelUpEntry.
     TEntry *Entry = FindOwnedGearForVerb<TEntry>(Owner, *Inv, PersistentID, Verb);
     if (!Entry || !TryLevelUpEntry(Currency, Entry->Tier))
     {
         return false;
     }
-    Inv->RefreshLoadoutsFromOwned(PersistentID); // B-085: the loadouts show the new tier
-    // B-209 (D-100): a bound piece's memories unlock bit by bit as it is levelled.
+    Inv->RefreshLoadoutsFromOwned(PersistentID);
+    // D-100
     MemoryUnlock::UnlockBoundOnLevelUp(Owner->GetGameInstance(), OwnedGearOps<TEntry>::Asset(*Entry), Entry->Tier);
     CheckUpgradeMemories(Owner, OwnedGearOps<TEntry>::Asset(*Entry), nullptr, Entry->Tier);
     return true;
@@ -554,13 +510,12 @@ bool UEconomyService::DowngradeOwnedGear(AActor *Owner, FGuid PersistentID, cons
         return false;
     }
 
-    // Floor = the asset's authored Tier (leveling only mutates the instance .Tier).
     TEntry *Entry = FindOwnedGearForVerb<TEntry>(Owner, *Inv, PersistentID, Verb);
     if (!Entry || !TryDowngradeEntry(Currency, Entry->Tier, OwnedGearOps<TEntry>::Asset(*Entry)->Tier, ECurrencyType::GearEssence))
     {
         return false;
     }
-    Inv->RefreshLoadoutsFromOwned(PersistentID); // B-085
+    Inv->RefreshLoadoutsFromOwned(PersistentID);
     return true;
 }
 
@@ -576,11 +531,9 @@ bool UEconomyService::DismantleRing(AActor *Owner, FGuid PersistentID)
 
 namespace
 {
-    /** Q-319: a duplicate converts for half its tier's buy price (the merge-cost rule's half). */
+    // Q-319
     constexpr int32 DUPLICATE_GOLD_DIVISOR = 2;
 
-    /** B-319: the weaker copy out of the loadouts and the owned list, then Gold. B-445: a vendor's sale is the same
-     *  removal and payout; Verb names the caller in the log. */
     template <class TEntry>
     bool ConvertOwnedGearToGold(AActor *Owner, UInventoryComponent &Inv, UCurrencyComponent &Currency, const FGuid &PersistentID, const TCHAR *Verb)
     {
@@ -590,7 +543,7 @@ namespace
             return false;
         }
         const int32 Gold = UEconomyService::GetDuplicateGoldForTier(Entry->Tier);
-        const ECurrencyType Pays = UEconomyService::GetPlaceCurrency(Owner); // B-366b
+        const ECurrencyType Pays = UEconomyService::GetPlaceCurrency(Owner);
         EconomyStripFromLoadouts(Owner, &Inv, PersistentID);
         if (!OwnedGearOps<TEntry>::Remove(Inv, PersistentID))
         {
@@ -638,19 +591,17 @@ bool UEconomyService::ResolveDuplicate(AActor *Owner, FGuid WeakerID, bool bConv
         return false;
     }
     const FDuplicateGearPair Chosen = *Pair;
-    // The kept copy takes the weaker one's place, so a primary is never left empty (D-116). The move
-    // stands even if the removal below fails: the kept copy is a valid piece.
+    // D-116
     const bool bActiveHeldWeaker = Inv->GetLoadoutsUsing(Chosen.WeakerID).Contains(Inv->ActiveLoadoutIndex);
     if (Inv->MoveLoadoutSlots(Chosen.WeakerID, Chosen.KeptID) > 0 && bActiveHeldWeaker)
     {
         if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
         {
             Loadout->OnLoadoutChanged.Broadcast(Inv->ActiveLoadoutIndex);
-            Loadout->NotifyActiveWeaponChanged(); // the move edits SavedLoadouts directly (B-138)
+            Loadout->NotifyActiveWeaponChanged();
         }
     }
-    // TODO: B-530 (D-223): no ring pair is made any more (FindDuplicateGear is weapons only); remove the ring branches
-    // after Crown's PIE pass.
+    // TODO: B-530 (D-223): no ring pair is made any more (FindDuplicateGear is weapons only); remove the ring branches after Crown's PIE pass.
     if (bConvertToGold)
     {
         return Chosen.bRing ? ConvertOwnedGearToGold<FRingInventoryEntry>(Owner, *Inv, *Currency, Chosen.WeakerID, Verb)
@@ -672,7 +623,7 @@ bool UEconomyService::SellGear(AActor *Owner, FGuid PersistentID)
     {
         return false;
     }
-    // The duplicate convert's removal and payout (Q-319: half the tier's buy price), for any owned piece.
+    // Q-319
     const bool bRing = Inv->Rings.ContainsByPredicate([&PersistentID](const FRingInventoryEntry &Entry) { return Entry.PersistentID == PersistentID; });
     return bRing ? ConvertOwnedGearToGold<FRingInventoryEntry>(Owner, *Inv, *Currency, PersistentID, Verb)
                  : ConvertOwnedGearToGold<FWeaponInventoryEntry>(Owner, *Inv, *Currency, PersistentID, Verb);
@@ -702,7 +653,6 @@ bool UEconomyService::SellCrystal(AActor *Owner, const FCrystalId &Id, int32 Cou
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] %s: %s has fewer than %d %s"), Verb, *Owner->GetName(), Count, *ItemIdentity::GetDisplayName(Id));
         return false;
     }
-    // REMOVE FIRST, as DismantleCrystal: a failed removal must never pay.
     const int32 Removed = Inv->RemoveCrystal(Id, Count);
     if (Removed <= 0)
     {
@@ -740,7 +690,6 @@ FText UEconomyService::GetDismantleWarning(const AActor *Owner, FGuid Persistent
                             Using.Num(), FText::Join(LOCTEXT("LoadoutListSeparator", ", "), LoadoutNumbers)));
     Lines.Add(LOCTEXT("DismantleLosesUpgrades", "You'll lose its upgrades."));
 
-    // The fight starts from the active loadout; a Caster fights on innate spells without gear.
     const UCharacterDataComponent *CharComp = Owner->FindComponentByClass<UCharacterDataComponent>();
     const UCharacterData *Data = CharComp ? CharComp->CharacterData : nullptr;
     if (Data && Data->CharacterClass != ECharacterClass::Caster && Using.Contains(Inv->ActiveLoadoutIndex))
@@ -767,15 +716,12 @@ bool UEconomyService::DismantleEvolution(AActor *Owner, FGuid InstanceID)
 
     UEvolutionInventoryComponent *EvoInv = nullptr;
     UCurrencyComponent *Currency = nullptr;
-    // Removal routes through the facade (emit OnInventoryChanged); EvoInv kept for the read.
     UInventoryComponent *Inv = nullptr;
     if (!EconomyFindComponents(Owner, TEXT("DismantleEvolution"), EvoInv, Currency, Inv))
     {
         return false;
     }
 
-    // Capture type + tier BEFORE removal — the entry pointer dangles once Entries mutates. Reads the
-    // INSTANCE Tier (leveled), so a leveled evolution dismantles for its CURRENT tier, not its base.
     const FEvolutionInventoryEntry *Entry = EvoInv->Entries.FindByPredicate(
         [&InstanceID](const FEvolutionInventoryEntry &E) { return E.InstanceID == InstanceID; });
     if (!Entry || !Entry->Item)
@@ -788,15 +734,13 @@ bool UEconomyService::DismantleEvolution(AActor *Owner, FGuid InstanceID)
     {
         return false;
     }
-    const EItemTier Tier = Entry->Tier; // INSTANCE tier (leveled), not Entry->Item->Tier (asset/base)
-    // HYBRID yield at the GEAR leveling AMOUNT (§3 gear curve, NOT the §4.2 crystal yield): Elemental
-    // Essence for an evolution with an element (B-333, Q-333), Gear Essence for an element-agnostic one.
+    const EItemTier Tier = Entry->Tier;
+    // Q-333
     const int32 Yield = EconomyYield::GetLevelingEssenceYieldForTier(Tier);
     const ECurrencyType Essence = EconomyYield::HasElement(Entry->Item->GetAssociatedElement())
                                       ? ECurrencyType::ElementalEssence
                                       : ECurrencyType::GearEssence;
 
-    // REMOVE FIRST — a failed removal must never grant phantom essence.
     if (!Inv->RemoveEvolutionInstance(InstanceID))
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] DismantleEvolution: removal failed for GUID %s — no grant"),
@@ -804,7 +748,7 @@ bool UEconomyService::DismantleEvolution(AActor *Owner, FGuid InstanceID)
         return false;
     }
 
-    Currency->Add(Essence, Yield); // hybrid: Elemental (or Gear), gear amount
+    Currency->Add(Essence, Yield);
     UE_LOG(LogTemp, Log, TEXT("[EconomyService] Dismantled evolution (GUID %s, tier %d) -> %d %s"),
            *InstanceID.ToString(), static_cast<int32>(Tier), Yield,
            *StaticEnum<ECurrencyType>()->GetAuthoredNameStringByValue(static_cast<int64>(Essence)));
@@ -824,9 +768,6 @@ bool UEconomyService::RemovePrimaryEvolution(AActor *Owner)
         return false;
     }
 
-    // 1. Self-resolve the slotted owned-entry identity from the runtime loadout (iii-b), BEFORE
-    //    clearing. Invalid GUID = the primary slot is not an instance-resolved evolution → nothing
-    //    to remove via this path.
     const FGuid InstanceID = LC->GetActivePrimaryEvolutionInstance();
     if (!InstanceID.IsValid())
     {
@@ -836,8 +777,7 @@ bool UEconomyService::RemovePrimaryEvolution(AActor *Owner)
         return false;
     }
 
-    // D-116: this always empties the primary, so it waits for another primary to be swapped in.
-    // B-314: refuse a home piece on the run here, before the slot is cleared, so the refusal is whole.
+    // D-116
     const UInventoryComponent *Inv = Owner->FindComponentByClass<UInventoryComponent>();
     if ((Inv && EconomyRefusesPrimary(*Inv, InstanceID, TEXT("RemovePrimaryEvolution"))) ||
         EconomyRefusesOnRun(Owner, InstanceID, TEXT("RemovePrimaryEvolution")))
@@ -845,10 +785,8 @@ bool UEconomyService::RemovePrimaryEvolution(AActor *Owner)
         return false;
     }
 
-    // 2. Clear the primary-slot reference so nothing points at the entry we're about to destroy.
     LC->ClearPrimaryEvolution();
 
-    // 3. Destroy the owned entry + yield the dust + free a cap slot. Authoritative result.
     return DismantleEvolution(Owner, InstanceID);
 }
 
@@ -866,11 +804,9 @@ bool UEconomyService::DismantleSpell(AActor *Owner, USpellData *Spell)
         return false;
     }
 
-    const EItemTier Tier = UInventoryComponent::ResolveSpellTier(Owner, Spell); // INSTANCE tier (leveled) — scrap a leveled spell for its current value; asset-fallback if somehow unowned
+    const EItemTier Tier = UInventoryComponent::ResolveSpellTier(Owner, Spell);
     const int32 Yield = EconomyYield::GetLevelingEssenceYieldForTier(Tier);
 
-    // REMOVE FIRST — UnlearnSpell's bool return IS the success signal: false = the spell was not
-    // known, so a not-owned spell never grants phantom essence (no HasSpell pre-check needed).
     if (!Inv->UnlearnSpell(Spell))
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] DismantleSpell: %s did not know %s — no grant"),
@@ -878,7 +814,7 @@ bool UEconomyService::DismantleSpell(AActor *Owner, USpellData *Spell)
         return false;
     }
 
-    Currency->AddSkillEssence(Yield); // spells/abilities → Skill essence
+    Currency->AddSkillEssence(Yield);
     UE_LOG(LogTemp, Log, TEXT("[EconomyService] Dismantled spell %s (tier %d) -> %d Skill essence"),
            *Spell->GetName(), static_cast<int32>(Tier), Yield);
     return true;
@@ -898,10 +834,9 @@ bool UEconomyService::DismantleAbility(AActor *Owner, UAbilityData *Ability)
         return false;
     }
 
-    const EItemTier Tier = UInventoryComponent::ResolveAbilityTier(Owner, Ability); // INSTANCE tier (leveled) — scrap a leveled ability for its current value; asset-fallback if somehow unowned
+    const EItemTier Tier = UInventoryComponent::ResolveAbilityTier(Owner, Ability);
     const int32 Yield = EconomyYield::GetLevelingEssenceYieldForTier(Tier);
 
-    // REMOVE FIRST — UnlearnAbility's bool return IS the success signal (false = not known).
     if (!Inv->UnlearnAbility(Ability))
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] DismantleAbility: %s did not know %s — no grant"),
@@ -909,19 +844,15 @@ bool UEconomyService::DismantleAbility(AActor *Owner, UAbilityData *Ability)
         return false;
     }
 
-    Currency->AddSkillEssence(Yield); // spells/abilities → Skill essence
+    Currency->AddSkillEssence(Yield);
     UE_LOG(LogTemp, Log, TEXT("[EconomyService] Dismantled ability %s (tier %d) -> %d Skill essence"),
            *Ability->GetName(), static_cast<int32>(Tier), Yield);
     return true;
 }
 
-// ==================== PURCHASE (spend-side) ====================
-
 namespace
 {
-    /** B-527 (D-226 (1)): a prebuilt piece on the shelf (a UPrebuiltFindData) is priced and checked as its parts: the
-     *  piece, then its gem or its evolution (the gem wins, as Q-522b). Every other entry passes through. The grant
-     *  still gives it whole, its socket filled (TrialLoot::GrantTo). */
+    // D-226, Q-522b
     TArray<FMerchantStockEntry> SplitPrebuilt(const TArray<FMerchantStockEntry> &Items)
     {
         TArray<FMerchantStockEntry> Parts;
@@ -957,17 +888,15 @@ namespace
 FPurchaseCost UEconomyService::BuildCartCost(const TArray<FMerchantStockEntry> &Items) const
 {
     FPurchaseCost Cost;
-    for (const FMerchantStockEntry &E : SplitPrebuilt(Items)) // B-527: the piece's price plus its socket's
+    for (const FMerchantStockEntry &E : SplitPrebuilt(Items))
     {
         if (E.IsCrystalEntry())
         {
-            // B-333 (D-125, Q-333): Prisms + its own essence at tier, per unit — a gem (Quartz too)
-            // Elemental, a stone Pillar.
+            // D-125, Q-333
             const int32 Units = FMath::Max(1, E.Count);
             if (CrystalTypeHelpers::IsPotionType(E.Crystal.Type))
             {
-                // B-579 (D-253, Q-579): a potion costs less than a tier F Sapphire or Citrine: a share of the F
-                // Prisms price and no essence.
+                // D-253, Q-579
                 Cost.Prisms += EconomyYield::GetPotionPrisms() * Units;
                 continue;
             }
@@ -978,30 +907,25 @@ FPurchaseCost UEconomyService::BuildCartCost(const TArray<FMerchantStockEntry> &
         }
         if (!E.IsAssetEntry())
         {
-            continue; // empty entry prices at 0 — Purchase rejects it separately
+            continue;
         }
 
         UPrimaryDataAsset *Asset = E.Asset;
         if (UWeaponData *W = Cast<UWeaponData>(Asset))
         {
-            // Equipment pricing: Prisms base by tier, per unit (quality = C placeholder until shop-roll). B-518 (D-224):
-            // gear carries no skills, so none are priced; B-521: a bought piece arrives empty, so its asset's baked
-            // crystal isn't priced. WeaponAttack is the weapon's identity, never priced.
+            // D-224
             const int32 PerUnit = EconomyYield::GetPrismsBaseForTier(W->Tier);
             Cost.Prisms += PerUnit * FMath::Max(1, E.Count);
         }
         else if (URingData *R = Cast<URingData>(Asset))
         {
-            const int32 PerUnit = EconomyYield::GetPrismsBaseForTier(R->Tier); // B-518, B-521: no skills or crystal priced
+            const int32 PerUnit = EconomyYield::GetPrismsBaseForTier(R->Tier);
             Cost.Prisms += PerUnit * FMath::Max(1, E.Count);
         }
         else if (USpellData *S = Cast<USpellData>(Asset))
         {
-            // Count clamps to 1 for all spells (a spell can't be owned twice).
             Cost.Prisms += EconomyYield::GetPrismsBaseForTier(S->Tier);
-            // B-333 (D-125): a spell costs Skill + Elemental at its tier; a None (non-elemental) spell
-            // Skill only (Q-333). Generic counts as elemental (Quartz folded into Elemental, changes D-105).
-            // The +50 Prisms per scaling grade stays; the pillar essence per grade retired.
+            // D-125, Q-333, D-105
             const int32 EssenceAtTier = EconomyYield::GetTypedEssencePurchaseCostForTier(S->Tier);
             Cost.SkillEssence += EssenceAtTier;
             if (EconomyYield::SpellHasElement(S->Element))
@@ -1025,26 +949,18 @@ FPurchaseCost UEconomyService::BuildCartCost(const TArray<FMerchantStockEntry> &
         }
         else if (UEvolutionItemData *Ev = Cast<UEvolutionItemData>(Asset))
         {
-            // 2× base — evolutions are the premium item class (3j). The multiplier sits
-            // HERE, not in a shared helper, so a future merge-cost reuse of the tier
-            // base can't accidentally double it.
             Cost.Prisms += 2 * EconomyYield::GetPrismsBaseForTier(Ev->Tier);
-            // B-333 (Q-333): an evolution with an element adds Elemental at tier + the ½ co-cost (was
-            // ½ Reality), mirroring leveling; an element-agnostic one is Prisms only.
+            // Q-333
             if (EconomyYield::HasElement(Ev->GetAssociatedElement()))
             {
                 const int32 ElementAmount = EconomyYield::GetTypedEssencePurchaseCostForTier(Ev->Tier);
                 Cost.ElementalEssence += ElementAmount + EconomyYield::GetElementalCoCost(ElementAmount);
             }
         }
-        // Unknown asset types price at 0 — Purchase rejects them separately.
     }
     return Cost;
 }
 
-/** B-456b: one refused purchase check, inside a function with OutRefusal and bCheckOnly. A purchase that was tried logs
- *  it; one that was only asked about (GetPurchaseRefusal) hands Why back unlogged, so a shop's greyed rows don't fill
- *  the log. */
 #define WOR_REFUSE_PURCHASE(Why, Format, ...)                 \
     {                                                         \
         if (OutRefusal)                                       \
@@ -1060,13 +976,11 @@ FPurchaseCost UEconomyService::BuildCartCost(const TArray<FMerchantStockEntry> &
 
 namespace
 {
-    /** B-456b: the refusals more than one purchase check gives. */
     FText PurchaseRefusalNoRoomForGear() { return NSLOCTEXT("EconomyService", "RefusedNoGearRoom", "No room for more gear."); }
     FText PurchaseRefusalUnavailable() { return NSLOCTEXT("EconomyService", "RefusedUnavailable", "This can't be bought right now."); }
     FText PurchaseRefusalKnown() { return NSLOCTEXT("EconomyService", "RefusedKnown", "Already known."); }
     FText PurchaseRefusalInCart() { return NSLOCTEXT("EconomyService", "RefusedInCart", "Already in the cart."); }
 
-    /** B-316: the local party member with Key, or null. */
     const FPartyMember *BuyForMemberOf(const AActor *Payer, FName Key)
     {
         const UWorld *World = Payer ? Payer->GetWorld() : nullptr;
@@ -1078,8 +992,6 @@ namespace
                      : nullptr;
     }
 
-    /** B-316: the receiver's armoury and pouch can take the whole cart (the purchase's own checks read the payer). Logs
-     *  the first shortfall. */
     bool BuyForReceiverHasRoom(const UPoolSubsystem &Pool, FName ForKey, const TArray<FMerchantStockEntry> &Items, FText *OutRefusal, bool bCheckOnly)
     {
         int32 WeaponCost = 0;
@@ -1117,7 +1029,7 @@ namespace
             WOR_REFUSE_PURCHASE(PurchaseRefusalNoRoomForGear(), TEXT("[EconomyService] PurchaseFor: %s has no room for the gear - refused, nothing spent"),
                                 *ForKey.ToString());
         }
-        // One item type per slot (D-097): each new type needs a free slot, and each type's stack its room.
+        // D-097
         int32 NewSlots = 0;
         for (const TPair<FCrystalId, int32> &Demand : ItemDemand)
         {
@@ -1137,7 +1049,6 @@ namespace
         return true;
     }
 
-    /** B-316: every weapon and adapter ID in the store. */
     TSet<FGuid> BuyForGearIDs(const UPoolSubsystem &Pool)
     {
         TSet<FGuid> IDs;
@@ -1163,15 +1074,13 @@ FText UEconomyService::GetPurchaseRefusal(AActor *Payer, FName ForKey, const TAr
     FText Refusal;
     if (!PurchaseForImpl(Payer, ForKey, Items, &Refusal, /*bCheckOnly=*/true) && Refusal.IsEmpty())
     {
-        Refusal = PurchaseRefusalUnavailable(); // a refusal with no words of its own (a missing component, an empty line)
+        Refusal = PurchaseRefusalUnavailable();
     }
     return Refusal;
 }
 
 FText UEconomyService::GetAffordRefusal(AActor *Owner, const FPurchaseCost &Cost)
 {
-    // B-333: the money line always (a zero-money cart is refused, as before); each essence only when charged.
-    // B-366c: the money line is paid in the currency of the place (hub or run).
     const UCurrencyComponent *Currency = CurrencyWallet::FindFor(Owner);
     const ECurrencyType Place = GetPlaceCurrency(Owner);
     for (const ECurrencyType Balance : PurchaseCostBalances::CHARGED)
@@ -1209,7 +1118,7 @@ bool UEconomyService::PurchaseForImpl(AActor *Payer, FName ForKey, const TArray<
         WOR_REFUSE_PURCHASE(NSLOCTEXT("EconomyService", "RefusedNotInParty", "They aren't in your party."),
                             TEXT("[EconomyService] PurchaseFor: %s is not a party member the payer can buy for - refused"), *ForKey.ToString());
     }
-    for (const FMerchantStockEntry &Entry : SplitPrebuilt(Items)) // B-527: a prebuilt piece's evolution counts too
+    for (const FMerchantStockEntry &Entry : SplitPrebuilt(Items))
     {
         const UPrimaryDataAsset *Asset = Entry.IsAssetEntry() ? Entry.Asset.Get() : nullptr;
         if (Cast<UEvolutionItemData>(Asset))
@@ -1234,7 +1143,7 @@ bool UEconomyService::PurchaseForImpl(AActor *Payer, FName ForKey, const TArray<
         }
     }
 
-    // B-361 (D-152): a run-only recruit carries the host's pouch; its skills are its own (banked like anyone's).
+    // D-152
     const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
     const FName ForPouch = PartySession ? PartySession->GetPouchKey(ForKey) : ForKey;
     const FName PayerPouch = PartySession ? PartySession->GetPouchKey(PayerKey) : PayerKey;
@@ -1244,21 +1153,20 @@ bool UEconomyService::PurchaseForImpl(AActor *Payer, FName ForKey, const TArray<
     }
     if (bCheckOnly)
     {
-        return PurchaseImpl(Payer, Items, ForKey, OutRefusal, bCheckOnly); // B-316b: the skills are checked against ForKey's
+        return PurchaseImpl(Payer, Items, ForKey, OutRefusal, bCheckOnly);
     }
 
     const TSet<FGuid> GearBefore = BuyForGearIDs(*Pool);
     const TMap<FCrystalId, int32> CarriedBefore = Pool->GetCarriedItems(PayerPouch);
-    // The goods pass through the payer: its own copy of one is no duplicate for it to resolve (the receiver's is).
     UInventoryComponent *PayerInv = Payer->FindComponentByClass<UInventoryComponent>();
     const bool bWasQuiet = PayerInv && PayerInv->bSuppressDuplicateNotice;
     const bool bWasPassing = PayerInv && PayerInv->bPassingGearThrough;
     if (PayerInv)
     {
         PayerInv->bSuppressDuplicateNotice = true;
-        PayerInv->bPassingGearThrough = true; // B-432: the payer's own room doesn't refuse the receiver's gear
+        PayerInv->bPassingGearThrough = true;
     }
-    const bool bBought = PurchaseImpl(Payer, Items, ForKey); // B-316b: skills are learned by ForKey
+    const bool bBought = PurchaseImpl(Payer, Items, ForKey);
     if (PayerInv)
     {
         PayerInv->bSuppressDuplicateNotice = bWasQuiet;
@@ -1269,7 +1177,6 @@ bool UEconomyService::PurchaseForImpl(AActor *Payer, FName ForKey, const TArray<
         return false;
     }
 
-    // The new pieces are the payer's (PushGearToPool): each becomes the receiver's.
     int32 GearMoved = 0;
     for (const FGuid &ID : BuyForGearIDs(*Pool).Difference(GearBefore))
     {
@@ -1280,14 +1187,11 @@ bool UEconomyService::PurchaseForImpl(AActor *Payer, FName ForKey, const TArray<
         }
         else
         {
-            // B-432: the payer's room wasn't checked, so the payer may now be over its armoury limit until it gives or dismantles.
             UE_LOG(LogTemp, Warning, TEXT("[EconomyService] PurchaseFor: %s stays with the payer (who may now be over its armoury limit): %s"),
                    *ID.ToString(), *Refusal.ToString());
         }
     }
-    // Crystals and stones the purchase put in the payer's pouch move to the receiver's, as many as fit.
     int32 ItemsMoved = 0;
-    // A host buying for its recruit (or the other way round): the items are already in the pouch they share.
     const bool bSharedPouch = ForPouch == PayerPouch;
     for (const TPair<FCrystalId, int32> &Stack : TMap<FCrystalId, int32>(Pool->GetCarriedItems(PayerPouch)))
     {
@@ -1331,20 +1235,18 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
     }
     if (bCheckOnly)
     {
-        // Asked about, not tried: the gate's own refusals log (and the fight one goes on screen), so the authority is
-        // read here instead. A fight is left to the purchase itself (no shop opens in one).
         if (!WoRAuthority::HasAuthority(Owner))
         {
             if (OutRefusal && Owner)
             {
-                // B-427: a co-op guest's wallet is the host's mirror. TODO: a purchase RPC so guests can buy.
+                // TODO: a purchase RPC so guests can buy.
                 *OutRefusal = NSLOCTEXT("EconomyService", "RefusedHostOnly", "Only the host can buy for now.");
             }
             return false;
         }
         if (!Owner->FindComponentByClass<UInventoryComponent>() || !CurrencyWallet::FindFor(Owner))
         {
-            return false; // EconomyFindComponents below would log the missing one on every ask
+            return false;
         }
     }
     else if (!EconomyMayAct(Owner, TEXT("Purchase")))
@@ -1358,8 +1260,6 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
     {
         return false;
     }
-    // B-316b: skills bought for another member are checked against, and learned into, that character's store copy;
-    // it is written back only once the whole cart is granted.
     UPoolSubsystem *ReceiverPool = nullptr;
     FSpellCollection ReceiverSpells;
     FAbilityCollection ReceiverAbilities;
@@ -1370,7 +1270,7 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
         const FPoolSkills *Skills = ReceiverPool ? ReceiverPool->FindSkills(SkillReceiver) : nullptr;
         if (!Skills)
         {
-            ReceiverPool = nullptr; // a cart without skills still goes ahead; a skill in it is refused by PurchaseFor
+            ReceiverPool = nullptr;
         }
         else
         {
@@ -1380,23 +1280,16 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
     }
     const FSpellCollection &SpellLearner = ReceiverPool ? ReceiverSpells : Inv->Spells;
     const FAbilityCollection &AbilityLearner = ReceiverPool ? ReceiverAbilities : Inv->Abilities;
-    // Sibling pools — only REQUIRED when the cart carries their goods (checked in validation).
     UCrystalInventoryComponent *CrystalInv = Owner->FindComponentByClass<UCrystalInventoryComponent>();
     UEvolutionInventoryComponent *EvolutionInv = Owner->FindComponentByClass<UEvolutionInventoryComponent>();
 
-    // ============ VALIDATION PASS — cost + cumulative-per-type demand, spend nothing ============
-    // Cost comes from the shared builder (also behind PreviewCartCost), so the charged numbers
-    // can never drift from what the shop UI displayed.
     const FPurchaseCost Cost = BuildCartCost(Items);
 
     int32 WeaponDemand = 0, RingDemand = 0, SpellDemand = 0, AbilityDemand = 0, EvolutionDemand = 0;
     TMap<FCrystalId, int32> CrystalDemand;
-    // Spells/abilities can't be owned twice — reject already-owned or in-cart duplicates so the
-    // grant loop can never no-op, keeping the charged cost matched to what is actually granted.
     TSet<const USpellData *> CartSpells;
     TSet<const UAbilityData *> CartAbilities;
 
-    // B-527: a prebuilt piece needs the room of its piece and of its gem or evolution (they pass through the pouch).
     const TArray<FMerchantStockEntry> Parts = SplitPrebuilt(Items);
     for (int32 i = 0; i < Parts.Num(); ++i)
     {
@@ -1460,8 +1353,6 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
                             *SkillReceiver.ToString());
     }
 
-    // ---- Cumulative capacity: fresh purchases are bare, so each costs its BASE slot ----
-    // B-432: gear bought for another member only passes through the payer; PurchaseFor checked the receiver's room.
     const bool bGearForReceiver = !SkillReceiver.IsNone();
     if (!bGearForReceiver && WeaponDemand > 0 && Inv->GetRemainingWeaponCapacity() < WeaponDemand * InventoryConstants::WEAPON_BASE_SLOT_COST)
     {
@@ -1514,7 +1405,6 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
         }
     }
 
-    // ============ AFFORDABILITY — every currency once, spend nothing if any is short ============
     const ECurrencyType Place = GetPlaceCurrency(Owner);
     if (const FText CantAfford = GetAffordRefusal(Owner, Cost); !CantAfford.IsEmpty())
     {
@@ -1523,27 +1413,22 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
     }
     if (bCheckOnly)
     {
-        return true; // B-456b: every check passed; spend and grant nothing
+        return true;
     }
 
-    // ============ SPEND — every currency once (all pre-cleared above) ============
     for (const ECurrencyType Balance : PurchaseCostBalances::CHARGED)
     {
-        Currency->Spend(PurchaseCostBalances::PaidFrom(Balance, Place), Cost.Get(Balance)); // a zero amount is a no-op
+        Currency->Spend(PurchaseCostBalances::PaidFrom(Balance, Place), Cost.Get(Balance));
     }
 
     auto RefundAll = [&]()
     {
         for (const ECurrencyType Balance : PurchaseCostBalances::CHARGED)
         {
-            Currency->Add(PurchaseCostBalances::PaidFrom(Balance, Place), Cost.Get(Balance)); // a zero amount is a no-op
+            Currency->Add(PurchaseCostBalances::PaidFrom(Balance, Place), Cost.Get(Balance));
         }
     };
 
-    // ============ GRANT — fully pre-validated, so this cannot fail on valid stock ============
-    // Undo thunks unwind LIFO on the (unreachable) defensive failure. Evolutions grant LAST:
-    // AddInstance mints an id we don't capture, so keeping them last means a rollback never has
-    // to remove one (pre-validation already guarantees every evolution in the cart fits).
     TArray<TFunction<void()>> Undo;
     bool bGrantOk = true;
     FString FailName;
@@ -1566,7 +1451,6 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
                     R.Init(Id, Count);
                     if (!Inv->RemoveCrystals(R))
                     {
-                        // B-203: part went to the party's storage (carried slots full); it stays there.
                         UE_LOG(LogTemp, Warning, TEXT("[Economy] Purchase undo: %s x%d not all carried, left where it landed"),
                                *ItemIdentity::GetDisplayName(Id), Count);
                     }
@@ -1583,7 +1467,7 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
         UPrimaryDataAsset *Asset = E.Asset;
         if (UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Asset))
         {
-            // B-527 (D-226 (1)): the piece with its socket filled, as a prebuilt find arrives (B-522b).
+            // D-226
             // shortcut: an undo removes the piece only; its gem or evolution isn't taken back (the cart was pre-checked).
             const bool bWeapon = Cast<UWeaponData>(Find->Piece) != nullptr;
             const int32 Count = FMath::Max(1, E.Count);
@@ -1609,7 +1493,6 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
             {
                 if (Inv->AddWeapon(W))
                 {
-                    // By instance, not last index: a duplicate listener may have reordered the list (B-319).
                     const FGuid AddedID = Inv->Weapons.Last().PersistentID;
                     Undo.Add([Inv, AddedID]() { Inv->RemoveWeaponByPersistentID(AddedID); });
                 }
@@ -1641,7 +1524,7 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
         {
             if (ReceiverPool ? ReceiverSpells.LearnSpell(S) : Inv->LearnSpell(S))
             {
-                if (!ReceiverPool) // the receiver's copy is only written back on success
+                if (!ReceiverPool)
                 {
                     Undo.Add([Inv, S]() { Inv->UnlearnSpell(S); });
                 }
@@ -1667,7 +1550,6 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
                 FailName = A->GetName();
             }
         }
-        // Evolutions handled in the trailing pass below (granted last).
     }
 
     if (bGrantOk)
@@ -1682,8 +1564,7 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
             {
                 if (UEvolutionItemData *Ev = Cast<UEvolutionItemData>(E.Asset))
                 {
-                    // Through the inventory, so a party member's purchase reaches the shared armoury (B-091).
-                    if (!Inv->AddEvolutionInstance(Ev)) // EvolutionInv non-null: guaranteed by the demand check
+                    if (!Inv->AddEvolutionInstance(Ev))
                     {
                         bGrantOk = false;
                         FailName = Ev->GetName();
@@ -1708,7 +1589,6 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
 
     if (ReceiverPool && SpellDemand + AbilityDemand > 0)
     {
-        // Fires OnPoolSkillsChanged: the receiver's spawned member reloads its skills.
         ReceiverPool->SetSkills(SkillReceiver, ReceiverSpells.LearnedSpells, ReceiverAbilities.LearnedAbilities);
     }
     UE_LOG(LogTemp, Log, TEXT("[EconomyService] Purchase: granted %d cart entries to %s for %d %s (+ essence)."),
@@ -1717,8 +1597,7 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
     return true;
 }
 
-// OBSOLETE (B-363, D-156, Q-156; B-502, D-214): points are bought at the shrine that sells them this run (WoRRestSpot::TryBuyPointHere); the vendor's
-// sale stays until Crown's PIE pass, then goes.
+// OBSOLETE (B-363, D-156, Q-156; B-502, D-214): points are bought at the shrine that sells them this run (WoRRestSpot::TryBuyPointHere); the vendor's sale stays until Crown's PIE pass, then goes.
 bool UEconomyService::BuyWorldStat(AActor *Owner, EWorldPillar Pillar)
 {
     if (!EconomyMayAct(Owner, TEXT("BuyWorldStat")))
@@ -1733,7 +1612,6 @@ bool UEconomyService::BuyWorldStat(AActor *Owner, EWorldPillar Pillar)
         return false;
     }
 
-    // Cap PRE-CHECK — don't charge for a stat that can't rise (cleaner than spend-then-refund).
     if (CharComp->GetWorldStat(Pillar) >= WorldStatConstants::LIVE_MAX)
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] BuyWorldStat: %s pillar already at cap (%d) — rejected"),
@@ -1741,8 +1619,6 @@ bool UEconomyService::BuyWorldStat(AActor *Owner, EWorldPillar Pillar)
         return false;
     }
 
-    // Escalating Gold cost: base + (this-run purchase count * step). The count resets per run via
-    // UCharacterDataComponent::ResetRunWorldStats, so the ramp is automatically per-run.
     const int32 Cost = EconomyYield::Constants::WORLDSTAT_BUY_BASE_COST +
                        CharComp->GetWorldStatPurchaseCount() * EconomyYield::Constants::WORLDSTAT_BUY_COST_STEP;
     if (!Currency->CanAfford(ECurrencyType::Gold, Cost))
@@ -1752,11 +1628,9 @@ bool UEconomyService::BuyWorldStat(AActor *Owner, EWorldPillar Pillar)
         return false;
     }
 
-    // Spend → grant (cap pre-checked, so AddEarnedWorldStat won't fail on cap) → escalate the next buy.
     Currency->Spend(ECurrencyType::Gold, Cost);
     if (!CharComp->AddEarnedWorldStat(Pillar, 1))
     {
-        // Defensive (shouldn't happen post pre-check): never take Gold for a failed grant.
         Currency->Add(ECurrencyType::Gold, Cost);
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] BuyWorldStat: grant failed post-spend — refunded %d Gold"), Cost);
         return false;
@@ -1768,8 +1642,6 @@ bool UEconomyService::BuyWorldStat(AActor *Owner, EWorldPillar Pillar)
     return true;
 }
 
-// ==================== LEVELING (instance tier-up, spend-side) ====================
-
 bool UEconomyService::TryLevelUpEntry(UCurrencyComponent *Currency, EItemTier &InOutTier,
                                       ECurrencyType LevelingEssence, bool bHasElement) const
 {
@@ -1780,20 +1652,16 @@ bool UEconomyService::TryLevelUpEntry(UCurrencyComponent *Currency, EItemTier &I
 
     const EItemTier CurrentTier = InOutTier;
 
-    // S-cap: S is the max tier — there is nothing above it to buy.
     if (CurrentTier == EItemTier::S_Tier)
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] TryLevelUpEntry: already S_Tier — cannot level past max"));
         return false;
     }
 
-    // Cost (§5.3): full leveling essence to reach the next tier. No Gold. LevelingEssence is the §3
-    // category currency — Gear (weapons/rings/evolution) or Skill (spells/abilities). B-333 (Q-333):
-    // an item with an element also pays HALF that in Elemental (was ½ Reality for everything).
+    // Q-333
     const int32 LevelingCost = EconomyYield::GetTierUpCostForTier(CurrentTier);
     const int32 ElementalCost = bHasElement ? EconomyYield::GetElementalCoCost(LevelingCost) : 0;
 
-    // CanAfford BOTH before spending anything — if either is short, spend nothing and bail.
     if (!Currency->CanAfford(LevelingEssence, LevelingCost))
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] TryLevelUpEntry: cannot afford %d leveling essence (from %s)"),
@@ -1807,14 +1675,9 @@ bool UEconomyService::TryLevelUpEntry(UCurrencyComponent *Currency, EItemTier &I
         return false;
     }
 
-    // Spend BOTH (the afford-checks above already cleared each component; a zero co-cost is a no-op).
     Currency->Spend(LevelingEssence, LevelingCost);
     Currency->Spend(ECurrencyType::ElementalEssence, ElementalCost);
 
-    // WRITE the instance tier one step UP. EItemTier is forward-ordered (F_Tier=0 .. S_Tier=6),
-    // so the next-stronger tier is value+1; GetTierFromValue clamps 0..6 so this never overruns S
-    // (and the S-cap above already guarantees CurrentTier < S here). This in-place write through
-    // the caller's tier-ref cannot fail, so no post-spend refund path is needed.
     const EItemTier NextTier = TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(CurrentTier) + 1);
     InOutTier = NextTier;
 
@@ -1833,8 +1696,6 @@ bool UEconomyService::TryDowngradeEntry(UCurrencyComponent *Currency, EItemTier 
 
     const EItemTier CurrentTier = InOutTier;
 
-    // Floor: can't revert below the item's AUTHORED base — you only refund tiers you leveled UP to,
-    // never the tier it shipped at. (At/below base → nothing to downgrade.)
     if (TierHelpers::GetTierValue(CurrentTier) <= TierHelpers::GetTierValue(FloorTier))
     {
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] TryDowngradeEntry: %s is at/below its base %s — nothing to revert"),
@@ -1842,10 +1703,6 @@ bool UEconomyService::TryDowngradeEntry(UCurrencyComponent *Currency, EItemTier 
         return false;
     }
 
-    // The step being reverted is DownTier -> CurrentTier; its level-up cost is
-    // GetTierUpCostForTier(DownTier) (exact mirror of TryLevelUpEntry). Refund HALF in the leveling
-    // essence ONLY — the ½-Elemental co-cost paid at level-up is gone (reverting costs the reshape
-    // currency). Write the lowered tier in place; neither the write nor the Add can fail.
     const EItemTier DownTier = TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(CurrentTier) - 1);
     const int32 StepCost = EconomyYield::GetTierUpCostForTier(DownTier);
     const int32 Refund = StepCost / 2;
@@ -1875,7 +1732,6 @@ bool UEconomyService::LevelUpEvolution(AActor *Owner, FGuid InstanceID)
         return false;
     }
 
-    // Evolution instances live on the dedicated UEvolutionInventoryComponent, NOT UInventoryComponent.
     UEvolutionInventoryComponent *EvoInv = nullptr;
     UCurrencyComponent *Currency = nullptr;
     if (!EconomyFindComponents(Owner, TEXT("LevelUpEvolution"), EvoInv, Currency))
@@ -1883,9 +1739,6 @@ bool UEconomyService::LevelUpEvolution(AActor *Owner, FGuid InstanceID)
         return false;
     }
 
-    // MUTABLE entry — identity is InstanceID (not PersistentID). The entry persists while
-    // primary-slotted, so leveling it here also lifts the slot on the next loadout inflation.
-    // Nothing mutates Entries here, so the pointer stays valid across the spend in TryLevelUpEntry.
     FEvolutionInventoryEntry *Entry = EvoInv->Entries.FindByPredicate(
         [&InstanceID](const FEvolutionInventoryEntry &E) { return E.InstanceID == InstanceID; });
     if (!Entry || !Entry->Item)
@@ -1895,13 +1748,13 @@ bool UEconomyService::LevelUpEvolution(AActor *Owner, FGuid InstanceID)
         return false;
     }
 
-    // B-333 (Q-333): an evolution with an element also pays the ½ Elemental co-cost.
+    // Q-333
     if (!TryLevelUpEntry(Currency, Entry->Tier, ECurrencyType::GearEssence,
                          EconomyYield::HasElement(Entry->Item->GetAssociatedElement())))
     {
         return false;
     }
-    EconomyRefreshEvolutionInLoadouts(Owner, InstanceID); // B-085
+    EconomyRefreshEvolutionInLoadouts(Owner, InstanceID);
     CheckUpgradeMemories(Owner, nullptr, Entry->Item, Entry->Tier);
     return true;
 }
@@ -1920,8 +1773,6 @@ bool UEconomyService::LevelUpSpell(AActor *Owner, const USpellData *Spell)
         return false;
     }
 
-    // Asset-keyed mutable lookup (owners hold <=1 instance per asset). Can't level a spell you
-    // don't own. Nothing mutates LearnedSpells here, so the pointer is valid across the spend.
     FSpellInstance *Instance = Inv->Spells.FindSpellInstanceMutable(Spell);
     if (!Instance)
     {
@@ -1930,13 +1781,12 @@ bool UEconomyService::LevelUpSpell(AActor *Owner, const USpellData *Spell)
         return false;
     }
 
-    // Spells level on SKILL essence, §3 category split; + ½ Elemental when the spell has an element (Q-333).
+    // Q-333
     if (!TryLevelUpEntry(Currency, Instance->Tier, ECurrencyType::SkillEssence,
                          Spell && EconomyYield::SpellHasElement(Spell->Element)))
     {
         return false;
     }
-    // B-214b: an aura spell's new rank may unlock a field skill for the account.
     if (UFieldSkillUnlockSubsystem *Unlocks = Owner->GetGameInstance() ? Owner->GetGameInstance()->GetSubsystem<UFieldSkillUnlockSubsystem>() : nullptr)
     {
         Unlocks->RecordSpellTier(Spell, Instance->Tier);
@@ -1983,7 +1833,6 @@ bool UEconomyService::LevelUpPoolSkill(AActor *Owner, FName CharacterKey, const 
         UE_LOG(LogTemp, Warning, TEXT("[EconomyService] LevelUpPoolSkill: no learned skills for %s"), *CharacterKey.ToString());
         return false;
     }
-    // A copy: the store changes through SetSkills, which tells the spawned member to reload.
     FPoolSkills Skills = *Stored;
     const USpellData *Spell = Cast<USpellData>(Skill);
     const UAbilityData *Ability = Cast<UAbilityData>(Skill);
@@ -2001,7 +1850,6 @@ bool UEconomyService::LevelUpPoolSkill(AActor *Owner, FName CharacterKey, const 
     }
     const EItemTier NewTier = *Tier;
     Pool->SetSkills(CharacterKey, Skills.Spells, Skills.Abilities);
-    // B-214b: an aura spell's new rank may unlock a field skill for the account (as LevelUpSpell).
     if (UFieldSkillUnlockSubsystem *Unlocks = Spell ? GameInstance->GetSubsystem<UFieldSkillUnlockSubsystem>() : nullptr)
     {
         Unlocks->RecordSpellTier(Spell, NewTier);
@@ -2047,7 +1895,7 @@ bool UEconomyService::DowngradeEvolution(AActor *Owner, FGuid InstanceID)
     {
         return false;
     }
-    EconomyRefreshEvolutionInLoadouts(Owner, InstanceID); // B-085
+    EconomyRefreshEvolutionInLoadouts(Owner, InstanceID);
     return true;
 }
 
@@ -2073,7 +1921,6 @@ bool UEconomyService::DowngradeSpell(AActor *Owner, const USpellData *Spell)
         return false;
     }
 
-    // Floor = the spell asset's authored Tier; Skill essence (spells level on Skill, §3).
     return TryDowngradeEntry(Currency, Instance->Tier, Instance->Spell->Tier, ECurrencyType::SkillEssence);
 }
 
@@ -2102,8 +1949,6 @@ bool UEconomyService::DowngradeAbility(AActor *Owner, const UAbilityData *Abilit
     return TryDowngradeEntry(Currency, Instance->Tier, Instance->Ability->Tier, ECurrencyType::SkillEssence);
 }
 
-// ==================== DEBUG ====================
-
 FString UEconomyService::GetEconomyString(AActor *Owner) const
 {
     if (!Owner)
@@ -2111,9 +1956,6 @@ FString UEconomyService::GetEconomyString(AActor *Owner) const
         return TEXT("[Economy] Owner=<null>");
     }
 
-    // Read-only resolution of the same components the dismantle / level / downgrade paths require.
-    // A missing component is the dominant cause of those calls returning false, so the checklist is
-    // the economy-specific diagnostic the wallet line alone does not give.
     UCurrencyComponent *Currency = CurrencyWallet::FindFor(Owner);
     UCrystalInventoryComponent *CrystalInv = Owner->FindComponentByClass<UCrystalInventoryComponent>();
     UInventoryComponent *Inv = Owner->FindComponentByClass<UInventoryComponent>();
@@ -2142,9 +1984,6 @@ void UEconomyService::PrintEconomy(AActor *Owner) const
     }
 }
 
-// FAutoConsoleCommandWithWorld — NOT UFUNCTION(Exec / CallInEditor). A UGameInstanceSubsystem is not
-// on the engine's FExec chain and has no Details panel, so neither trigger fires. Console commands
-// resolve from any class. "wor." prefix groups them. State is PIE-only, so the chain is null-checked.
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -2204,7 +2043,6 @@ namespace
                        *UEnum::GetValueAsString(Pillar), bOK ? TEXT("OK") : TEXT("FAILED (cap / can't afford / missing component)"));
             }));
 
-    /** A crystal type named by Args[Index] ("Garnet"), or INDEX_NONE (also for the hidden _MAX entry). */
     int64 EconomyDebugParseCrystalType(const TArray<FString> &Args, int32 Index)
     {
         const UEnum *Enum = StaticEnum<ECrystalType>();
@@ -2270,6 +2108,6 @@ namespace
                        bOK ? TEXT("OK") : TEXT("FAILED (see the warning above)"));
             }));
 }
-#endif // !UE_BUILD_SHIPPING
+#endif
 
 #undef WOR_REFUSE_PURCHASE

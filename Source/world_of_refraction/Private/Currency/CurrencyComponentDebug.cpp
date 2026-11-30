@@ -6,17 +6,13 @@
 
 namespace
 {
-    // "<Name>:<Amount>" for every NON-zero value across an enum's real entries (skipping
-    // the implicit _MAX), joined ", ". GetAuthoredNameStringByValue yields the short, build-
-    // config-independent enumerator name ("Fire", "Mind"); ReadBalance maps each value to
-    // the wallet's current amount via the component's typed getter.
     template <typename TEnum, typename TReadBalance>
     FString JoinNonZeroEntries(TReadBalance &&ReadBalance)
     {
         TArray<FString> Parts;
         if (const UEnum *EnumPtr = StaticEnum<TEnum>())
         {
-            for (int32 i = 0; i < EnumPtr->NumEnums() - 1; ++i) // -1 skips the implicit _MAX
+            for (int32 i = 0; i < EnumPtr->NumEnums() - 1; ++i)
             {
                 const int64 Value = EnumPtr->GetValueByIndex(i);
                 const int32 Balance = ReadBalance(static_cast<TEnum>(Value));
@@ -38,7 +34,7 @@ FString UCurrencyComponentDebug::GetWalletString(const UCurrencyComponent *Walle
         return TEXT("Wallet: <null>");
     }
 
-    // B-333 (D-125): the seven balances — ALWAYS shown, including zero balances; B-361b: and Mentor Tokens.
+    // D-125
     TArray<FString> Parts;
     for (const ECurrencyType Currency : CurrencyBalances::ALL)
     {
