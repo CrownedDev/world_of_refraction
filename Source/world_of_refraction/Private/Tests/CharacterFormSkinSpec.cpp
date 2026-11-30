@@ -1,7 +1,3 @@
-// CharacterFormSkinSpec.cpp
-// B-279b: skins. Only an unlocked form is worn, never in a fight, only in the hub or at a rest spot;
-// bound gear gives its bonus in its owner's skin; the worn skin survives save bytes; an unlock reveals
-// the full loadout.
 
 #if WITH_DEV_AUTOMATION_TESTS
 

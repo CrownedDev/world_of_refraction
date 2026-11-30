@@ -1,7 +1,4 @@
-// CharacterDataReplicationSpec.cpp
-// B-131 (co-op, D-103): UCharacterDataComponent replicates, with HP, EP, the max pools, alive and Broken
-// Darkness among its replicated properties. Seeing HP on a listen client needs two players in PIE
-// (docs/PIE/B-131.md).
+// D-103
 
 #if WITH_DEV_AUTOMATION_TESTS
 
