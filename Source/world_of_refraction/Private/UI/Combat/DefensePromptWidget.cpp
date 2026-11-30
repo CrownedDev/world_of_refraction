@@ -21,15 +21,13 @@
 
 namespace DefensePromptText
 {
-	// B-661 (D-061): the prompt's words. The window is the shield icon; its text only when no icon is set.
+	// D-061
 	FText Cue() { return LOCTEXT("Cue", "Get ready..."); }
 	FText Window() { return LOCTEXT("Window", "DEFEND!"); }
 	FText Missed() { return LOCTEXT("Missed", "Missed"); }
 	constexpr int32 NativeFontSize = 32; // TODO: style pass
-	/** B-661: the shield's size and its plate's padding. */
 	constexpr float ShieldIconSize = 96.0f;
 	constexpr float ShieldPlatePadding = 12.0f;
-	// B-604c: readable on a bright sky and over a fighter (the defend camera puts both behind it): a dark outline and shadow.
 	constexpr int32 NativeOutlineSize = 2;
 	const FLinearColor NativeBackingColor(0.0f, 0.0f, 0.0f, 0.85f);
 	const FVector2D NativeShadowOffset(2.0f, 2.0f);
@@ -37,12 +35,10 @@ namespace DefensePromptText
 
 TSharedRef<SWidget> UDefensePromptWidget::RebuildWidget()
 {
-	// Native fallback layout — only when no WBP skin supplied a tree.
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
 		UOverlay *Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PromptRoot"));
 		WidgetTree->RootWidget = Root;
-		// B-661: the window's shield on a dark plate, readable on a bright sky and over a fighter (B-604c).
 		IconPlate = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("IconPlate"));
 		IconPlate->SetBrushColor(DefensePromptText::NativeBackingColor);
 		IconPlate->SetPadding(FMargin(DefensePromptText::ShieldPlatePadding));
@@ -154,7 +150,6 @@ void UDefensePromptWidget::NativeDestruct()
 
 void UDefensePromptWidget::BeginDestroy()
 {
-	// GC path: don't reach for the world's timer manager — the world may be going too.
 	HideTimerHandle.Invalidate();
 	if (bBound)
 	{
@@ -196,14 +191,14 @@ void UDefensePromptWidget::ShowPrompt_Implementation(AActor *Defender, float Win
 {
 	if (!ShowShield())
 	{
-		SetPromptText(DefensePromptText::Window()); // no icon set: the word, still no key hint (B-661)
+		SetPromptText(DefensePromptText::Window());
 	}
 }
 
 void UDefensePromptWidget::HidePrompt_Implementation(const FDefenseResult &Result)
 {
 	SetPromptText(Result.bSuccess ? FText::Format(LOCTEXT("Success", "{0}!"), WoRGameNames::GetDefenseTypeName(Result.DefenseType))
-								  : DefensePromptText::Missed()); // Crown: a failure keeps "Missed"
+								  : DefensePromptText::Missed());
 	ClearHideTimer();
 	if (UWorld *World = GetWorld())
 	{
@@ -215,7 +210,7 @@ void UDefensePromptWidget::HidePrompt_Implementation(const FDefenseResult &Resul
 bool UDefensePromptWidget::IsLocallyControlledDefender(const AActor *Defender) const
 {
 	const APawn *Pawn = Cast<APawn>(Defender);
-	// Possessed and local, or a Player-controlled party member (local by B-071's TODO(co-op)).
+	// TODO(co-op)).
 	return Pawn && ((Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled()) || CombatControl::IsPlayerDriven(Pawn));
 }
 
