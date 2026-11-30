@@ -902,6 +902,10 @@ void FBattleHUDSpec::Define()
 			}
 			TestTrue(TEXT("its key hint"), MenuWidget->GetRowLabels()[DefendRow].ToString().StartsWith(TEXT("[")));
 
+			if (UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>())
+			{
+				HeroData->SpendActions(HeroData->CurrentActions - 1); // B-645: Defend costs 1 and ends the turn only at 0
+			}
 			MenuWidget->PressRow(DefendRow);
 			TestTrue(TEXT("the turn moved on"), Orchestrator->GetCurrentActor() == Foe);
 			TestTrue(TEXT("the widget shows the menu exactly while it is open"), MenuWidget->IsShowing() == Menu->IsOpen());
@@ -925,8 +929,9 @@ void FBattleHUDSpec::Define()
 				return;
 			}
 			MenuWidget->Initialise();
-			TestEqual(TEXT("the tab is Hero's short actions line (D-259 rules)"), MenuWidget->GetActionsLine().ToString(),
-					  ActionPipsText::MakeCardActionsLine(HeroData->CurrentActions, HeroData->GetMaxActions(), HeroData->SkillsUsedThisTurn).ToString());
+			TestEqual(TEXT("the tab is Hero's Act line: have / max only (B-651)"), MenuWidget->GetActionsLine().ToString(),
+					  ActionPipsText::MakeActTabLine(HeroData->CurrentActions, HeroData->GetMaxActions()).ToString());
+			TestFalse(TEXT("no Skills / Utility counters on it (B-651)"), MenuWidget->GetActionsLine().ToString().Contains(TEXT("Skills")));
 
 			const TArray<FText> &Labels = MenuWidget->GetRowLabels();
 			TArray<FString> HintLabels;

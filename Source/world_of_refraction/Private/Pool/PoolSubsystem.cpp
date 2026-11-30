@@ -1,34 +1,40 @@
+// PoolSubsystem.cpp
+// Phase 1c (all owned types, INERT) implementation. See PoolSubsystem.h.
 
 #include "Pool/PoolSubsystem.h"
 #include "Equipment/Apparel/ApparelData.h"
 #include "WoRLog.h"
 #include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
+#include "Loadout/FCombatLoadout.h" // B-655: RecordLeftSets reads the slots
 
-#include "Pool/PoolAccessors.h"
-#include "Equipment/Crystals/CrystalType.h"
-#include "Equipment/Crystals/CrystalTypeHelpers.h"
-#include "Equipment/Crystals/StatStone.h"
-#include "Inventory/ItemTier.h"
-#include "Engine/Engine.h"
-#include "Misc/Paths.h"
-#include "Equipment/Crystals/ItemIdentity.h"
+#include "Pool/PoolAccessors.h"             // the filter/translation layer
+#include "Equipment/Crystals/CrystalType.h" // StaticEnum<ECrystalType> for the debug dump
+#include "Equipment/Crystals/CrystalTypeHelpers.h" // IsGemType — item/refined gem/stone dispatch
+#include "Equipment/Crystals/StatStone.h"          // StatStone::Normalize (B-353)
+#include "Inventory/ItemTier.h"             // TierHelpers::GetTierName
+#include "Engine/Engine.h"                  // GEngine on-screen debug
+#include "Misc/Paths.h"                     // FPaths::GetBaseFilename for the wearer dump
+#include "Equipment/Crystals/ItemIdentity.h"  // item names for the slot dump
 
-#include "Inventory/InventoryData.h"
-#include "Skills/Definitions/SpellData.h"
-#include "Skills/Definitions/AbilityData.h"
-#include "Equipment/Crystals/EvolutionItemData.h"
+// --- Populate (authored → pool): the asset + the factories/types the populate dereferences ---
+#include "Inventory/InventoryData.h"               // UInventoryData (the authored source)
+#include "Skills/Definitions/SpellData.h"          // USpellData::Tier
+#include "Skills/Definitions/AbilityData.h"        // UAbilityData::Tier / IsAttack
+#include "Equipment/Crystals/EvolutionItemData.h"  // UEvolutionItemData::Tier / MaxDurability
 
+// --- Debug console (wor.* commands): world → game instance → subsystem, + the played-character source ---
 #include "Engine/World.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
-#include "Character/CharacterData.h"
-#include "Character/CharacterDataComponent.h"
-#include "Party/Party.h"
-#include "Party/PartySessionSubsystem.h"
-#include "Inventory/InventoryComponent.h"
+#include "Character/CharacterData.h"            // UCharacterData::Inventory
+#include "Character/CharacterDataComponent.h"   // UCharacterDataComponent::CharacterData
+#include "Party/Party.h"                        // FPartyMember (B-360b: the member's key)
+#include "Party/PartySessionSubsystem.h"        // the pawn's member (B-360b)
+#include "Inventory/InventoryComponent.h"       // wor.Pool.Draw target (step 2)
 
 namespace
 {
@@ -39,6 +45,8 @@ namespace
         return EnumPtr ? EnumPtr->GetAuthoredNameStringByValue(Value) : FString::FromInt(static_cast<int32>(Value));
     }
 }
+
+// ==================== ARMOURY ====================
 
 namespace
 {
@@ -52,6 +60,7 @@ void UPoolSubsystem::RebuildGearIndex() const
     WeaponIndex.Reset();
     AdapterIndex.Reset();
     EvolutionIndex.Reset();
+    // The first entry with an ID wins, as the old scan found it; a second with the same ID is a data fault.
     const auto AddFirst = [](TMap<FGuid, int32> &Map, const FGuid &ID, int32 Index, const TCHAR *Kind)
     {
         if (Map.Contains(ID))
@@ -90,12 +99,13 @@ int32 UPoolSubsystem::FindIndexed(const TArray<TEntry> &Entries, const TMap<FGui
     const int32 *Found = Index.Find(ID);
     if (!Found)
     {
-        return INDEX_NONE;
+        return INDEX_NONE; // the index is clean (every add and removal marks it dirty), so a miss is a real miss
     }
     if (Entries.IsValidIndex(*Found) && IdOf(Entries[*Found]) == ID)
     {
         return *Found;
     }
+    // A stale hit (an entry changed under the index): rebuild once and look again.
     RebuildGearIndex();
     Found = Index.Find(ID);
     return Found && Entries.IsValidIndex(*Found) ? *Found : INDEX_NONE;
@@ -140,8 +150,8 @@ FGuid UPoolSubsystem::AddApparelToPool(const FApparelEntry &Entry, FName OwnerKe
     FApparelEntry &Owned = OwnedApparel.Add_GetRef(Entry);
     if (!Owned.PersistentID.IsValid())
     {
-        Owned.PersistentID = FGuid::NewGuid();
-        // D-208
+        Owned.PersistentID = FGuid::NewGuid(); // B-380b: owned from here
+        // B-475 (D-208): a new piece (the drop) rolls its one bonus line; a loaded piece keeps its saved one.
         if (!Owned.BonusLine.IsSet())
         {
             Owned.BonusLine = ApparelBonusLine::RollFor(Owned.PersistentID);
@@ -151,7 +161,7 @@ FGuid UPoolSubsystem::AddApparelToPool(const FApparelEntry &Entry, FName OwnerKe
     }
     if (!OwnerKey.IsNone())
     {
-        SetGearOwner(Owned.PersistentID, OwnerKey);
+        SetGearOwner(Owned.PersistentID, OwnerKey); // B-380d review: whose piece it is (the evolution owner check reads it)
     }
     UE_LOG(LogWoR, Log, TEXT("[Pool] Apparel %s banked (%d owned)"), *GetNameSafe(Owned.Apparel.Get()), OwnedApparel.Num());
     return Owned.PersistentID;
@@ -199,10 +209,12 @@ bool UPoolSubsystem::AttachToApparel(const FGuid &PersistentID, const FRuntimeAt
     {
         return false;
     }
+    // B-380d review: the same attachment again is a no-op (overwriting would reset the worn crystal's durability).
     if (Owned->AttachedItem == Attachment)
     {
         return true;
     }
+    // B-380d: an evolution must be owned, belong to the piece's owner when both have one, and not sit in another socket.
     if (Attachment.IsEvolution())
     {
         const FGuid &EvolutionID = Attachment.Evolution.InstanceID;
@@ -225,20 +237,21 @@ bool UPoolSubsystem::AttachToApparel(const FGuid &PersistentID, const FRuntimeAt
             return false;
         }
     }
-    // Q-380d, D-097
-    // TODO: the gear screen takes the new crystal from the pouch or storage (the placeholder command makes one).
+    // B-380d (Q-380d): the crystal that was in the socket goes back to its owner as one crystal of its type and tier
+    // (D-097: items are never thrown away). An evolution taken out simply stays owned. TODO: the gear screen takes the
+    // new crystal from the pouch or storage (the placeholder command makes one).
     const FRuntimeAttachedItem Previous = Owned->AttachedItem;
     Owned->AttachedItem = Attachment;
     if (Previous.IsCrystal())
     {
-        // D-250
         // TODO: Q-380d: a worn or broken crystal comes back whole (carried crystals carry no wear): Crown's call.
+        // D-250: back to the piece owner's pouch (storage only when the piece is nobody's or the chest's).
         CarryOrStore(GetGearOwner(PersistentID), Previous.Crystal.Id, 1);
         UE_LOG(LogWoR, Log, TEXT("[Pool] Apparel socket: the old crystal went back to its owner"));
     }
     UE_LOG(LogWoR, Log, TEXT("[Pool] Apparel %s socket: %s"), *GetNameSafe(Owned->Apparel.Get()),
            *UEnum::GetDisplayValueAsText(Owned->GetElement()).ToString());
-    OnPoolGearChanged.Broadcast(PersistentID);
+    OnPoolGearChanged.Broadcast(PersistentID); // B-380c: worn copies follow (UInventoryComponent::HandlePoolGearChanged)
     return true;
 }
 
@@ -290,6 +303,83 @@ FPoolGearView UPoolSubsystem::GetOwnedGearOf(FName Owner) const
     return View;
 }
 
+void UPoolSubsystem::LinkGearSet(const FGuid &MainHand, const FGuid &OffHand)
+{
+    if (!MainHand.IsValid() || !OffHand.IsValid() || MainHand == OffHand)
+    {
+        return;
+    }
+    BreakGearSet(MainHand);
+    BreakGearSet(OffHand);
+    GearSets.Add(MainHand, OffHand);
+    UE_LOG(LogWoR, Log, TEXT("[Pool] B-655: %s and %s stay one set"), *GetNameSafe(FindWeaponInPool(MainHand) ? FindWeaponInPool(MainHand)->Weapon : nullptr),
+           *GetNameSafe(FindWeaponInPool(OffHand) ? FindWeaponInPool(OffHand)->Weapon : nullptr));
+}
+
+bool UPoolSubsystem::BreakGearSet(const FGuid &EitherHand)
+{
+    if (!EitherHand.IsValid())
+    {
+        return false;
+    }
+    const FGuid MainHand = GearSets.Contains(EitherHand) ? EitherHand : GetSetPartner(EitherHand);
+    return MainHand.IsValid() && GearSets.Remove(MainHand) > 0;
+}
+
+void UPoolSubsystem::BondEvolution(const FGuid &InstanceID)
+{
+    if (InstanceID.IsValid() && !BondedEvolutions.Contains(InstanceID))
+    {
+        BondedEvolutions.Add(InstanceID);
+        const FEvolutionInventoryEntry *Entry = FindEvolutionInPool(InstanceID);
+        UE_LOG(LogWoR, Log, TEXT("[Pool] B-656: %s is bonded (a Spiritualist can release it)"), *GetNameSafe(Entry ? Entry->Item : nullptr));
+    }
+}
+
+void UPoolSubsystem::ClearEvolutionBonds()
+{
+    if (!BondedEvolutions.IsEmpty())
+    {
+        UE_LOG(LogWoR, Log, TEXT("[Pool] B-656: a new run ends %d evolution bond(s)"), BondedEvolutions.Num());
+        BondedEvolutions.Reset();
+    }
+}
+
+FGuid UPoolSubsystem::GetSetPartner(const FGuid &EitherHand) const
+{
+    if (const FGuid *OffHand = GearSets.Find(EitherHand))
+    {
+        return *OffHand;
+    }
+    for (const TPair<FGuid, FGuid> &Set : GearSets)
+    {
+        if (Set.Value == EitherHand)
+        {
+            return Set.Key;
+        }
+    }
+    return FGuid();
+}
+
+void UPoolSubsystem::RecordLeftSets(const FCombatLoadout &Before, const FCombatLoadout &After)
+{
+    const auto IsWorn = [&After](const FGuid &ID)
+    { return After.Slots.ContainsByPredicate([&ID](const FLoadoutSlot &Slot) { return Slot.GearID == ID || Slot.OffHandID == ID; }); };
+    for (const FLoadoutSlot &Slot : After.Slots)
+    {
+        BreakGearSet(Slot.GearID);
+        BreakGearSet(Slot.OffHandID);
+    }
+    for (const FLoadoutSlot &Slot : Before.Slots)
+    {
+        if (Slot.GearID.IsValid() && Slot.OffHandID.IsValid() && !IsWorn(Slot.GearID) && !IsWorn(Slot.OffHandID) && FindWeaponInPool(Slot.GearID) &&
+            FindWeaponInPool(Slot.OffHandID))
+        {
+            LinkGearSet(Slot.GearID, Slot.OffHandID);
+        }
+    }
+}
+
 FString UPoolSubsystem::GetStoreString() const
 {
     TSet<FName> Owners;
@@ -322,8 +412,18 @@ FString UPoolSubsystem::GetStoreString() const
     {
         Out += FString::Printf(TEXT("\n  about %d piece(s) with no owner yet (AssignUnownedGear gives them out at the next draw)"), Unowned);
     }
+    for (const TPair<FGuid, FGuid> &Set : GearSets) // B-655
+    {
+        Out += FString::Printf(TEXT("\n  set %s + %s"), *Set.Key.ToString(), *Set.Value.ToString());
+    }
+    for (const FGuid &Bonded : BondedEvolutions) // B-656
+    {
+        Out += FString::Printf(TEXT("\n  bonded evolution %s"), *Bonded.ToString());
+    }
     return Out;
 }
+
+// ==================== SHARED GEAR (B-091) ====================
 
 FName UPoolSubsystem::GetCharacterKey(const UCharacterData *CharacterData)
 {
@@ -366,7 +466,7 @@ bool UPoolSubsystem::BankStartingGear(FName CharacterKey, const TArray<FWeaponIn
         return false;
     }
     BankedCharacters.Add(CharacterKey);
-    // D-117
+    // B-321 (D-117): a character's starting gear is its own (owner set first, so listeners see it).
     for (const FWeaponInventoryEntry &Entry : Weapons)
     {
         SetGearOwner(Entry.PersistentID, CharacterKey);
@@ -382,6 +482,7 @@ bool UPoolSubsystem::BankStartingGear(FName CharacterKey, const TArray<FWeaponIn
         SetGearOwner(Entry.InstanceID, CharacterKey);
         UpdateEvolution(Entry);
     }
+    // B-314: a first draw while a run is open banks home gear, so it joins the layer like the rest of home gear.
     if (bRunLayerActive)
     {
         for (const FWeaponInventoryEntry &Entry : Weapons) { TakeOnRun(Entry.PersistentID); }
@@ -446,18 +547,19 @@ void UPoolSubsystem::UpdateEvolution(const FEvolutionInventoryEntry &Entry)
 
 void UPoolSubsystem::RemoveGear(const FGuid &GearID)
 {
-    // Q-314c
+    // B-314: a run-only piece leaving mid-run keeps its tier in the upgrade memory (Q-314c).
     NoteRunGearRemoved(GearID);
     const auto MatchesWeapon = [&GearID](const FWeaponInventoryEntry &E) { return E.PersistentID == GearID; };
     const auto MatchesRing = [&GearID](const FRingInventoryEntry &E) { return E.PersistentID == GearID; };
     const auto MatchesEvolution = [&GearID](const FEvolutionInventoryEntry &E) { return E.InstanceID == GearID; };
-    const auto MatchesApparel = [&GearID](const FApparelEntry &E) { return E.PersistentID == GearID; };
+    const auto MatchesApparel = [&GearID](const FApparelEntry &E) { return E.PersistentID == GearID; }; // B-380b
     const int32 Removed = OwnedWeapons.RemoveAll(MatchesWeapon) + OwnedRings.RemoveAll(MatchesRing) +
                           OwnedEvolutions.RemoveAll(MatchesEvolution) + OwnedApparel.RemoveAll(MatchesApparel);
     MarkGearIndexDirty();
     Wearers.Remove(GearID);
     GearOwners.Remove(GearID);
-    HubGear.Remove(GearID);
+    HubGear.Remove(GearID); // B-509
+    BreakGearSet(GearID);   // B-655: a sold or dismantled hand ends its set first
     if (Removed > 0)
     {
         OnPoolGearChanged.Broadcast(GearID);
@@ -505,7 +607,7 @@ FName UPoolSubsystem::GetChestKey()
 
 bool UPoolSubsystem::GiveGear(const FGuid &GearID, FName ToKey)
 {
-    // Q-323
+    // Evolutions wait for Q-323 (attached / primary-slot detach): refused here too, so no caller can leave a slot dangling.
     const bool bInPool = FindWeaponInPool(GearID) || FindRingInPool(GearID);
     if (!bInPool || ToKey.IsNone() || GetGearOwner(GearID) == ToKey)
     {
@@ -513,6 +615,7 @@ bool UPoolSubsystem::GiveGear(const FGuid &GearID, FName ToKey)
     }
     const FName FromKey = GetGearOwner(GearID);
     SetGearOwner(GearID, ToKey);
+    BreakGearSet(GearID); // B-655: a hand given away leaves its set
     UE_LOG(LogTemp, Log, TEXT("[Pool] %s gave %s to %s"), *FPaths::GetBaseFilename(FromKey.ToString()), *GearID.ToString(),
            *FPaths::GetBaseFilename(ToKey.ToString()));
     OnPoolGearChanged.Broadcast(GearID);
@@ -586,11 +689,11 @@ void UPoolSubsystem::ResetStore()
     GearOwners.Reset();
     CustomLoadouts.Reset();
     WornGear.Reset();
-    HubGear.Reset();
-    ClassDefaultKits.Reset();
+    HubGear.Reset(); // B-509
+    ClassDefaultKits.Reset(); // B-511
     CharacterSkills.Reset();
-    RunStartSkills.Reset();
-    OwnedInfusionLooks.Reset();
+    RunStartSkills.Reset(); // B-523
+    OwnedInfusionLooks.Reset(); // B-626c: a new game starts with no cosmetic looks
     InfusionLookPicks.Reset();
     Clashes.Reset();
     Pouches.Reset();
@@ -600,6 +703,8 @@ void UPoolSubsystem::ResetStore()
     bPopulated = false;
     UE_LOG(LogTemp, Log, TEXT("[Pool] Store emptied for a reload (%d gear piece(s) dropped)"), GearBefore);
 }
+
+// ==================== CUSTOM LOADOUTS ====================
 
 void UPoolSubsystem::SetCustomLoadouts(FName CharacterKey, const TArray<FSavedLoadout> &Loadouts)
 {
@@ -624,7 +729,7 @@ const TArray<FSavedLoadout> *UPoolSubsystem::GetCustomLoadouts(FName CharacterKe
     return Found ? &Found->Loadouts : nullptr;
 }
 
-// D-221
+// ==================== WORN GEAR (D-221, B-505) ====================
 
 void UPoolSubsystem::SetWornGear(FName CharacterKey, const FWornGear &Worn)
 {
@@ -665,6 +770,8 @@ bool UPoolSubsystem::SetWheelPick(FName CharacterKey, const FWheelPick &Pick)
     return true;
 }
 
+// ==================== KNOWLEDGE ====================
+
 void UPoolSubsystem::AddSpellToPool(const FSpellInstance &Instance)
 {
     OwnedSpells.Add(Instance);
@@ -699,15 +806,20 @@ const FAbilityInstance *UPoolSubsystem::FindAbilityInPool(const FGuid &InstanceI
         [&InstanceID](const FAbilityInstance &I) { return I.InstanceID == InstanceID; });
 }
 
+// ==================== ITEMS ====================
+
 void UPoolSubsystem::AddCrystalToPool(const FCrystalId &InId, int32 Count)
 {
-    const FCrystalId Id = StatStone::Normalize(InId);
+    const FCrystalId Id = StatStone::Normalize(InId); // B-353: an old single-stat stone is its StatStone here too
     if (Count <= 0)
     {
         return;
     }
+    // gem/stone by IsGemType (mirrors the run component's PoolFor).
     (CrystalTypeHelpers::IsGemType(Id.Type) ? Crystals : Stones).FindOrAdd(Id) += Count;
 }
+
+// ==================== POUCHES AND STORAGE (B-203, B-322) ====================
 
 const FPoolPouch &UPoolSubsystem::GetPouch(FName CharacterKey) const
 {
@@ -723,25 +835,26 @@ FPoolPouch &UPoolSubsystem::FindOrAddPouch(FName CharacterKey)
 
 int32 UPoolSubsystem::GetCarriedCount(FName CharacterKey, const FCrystalId &InId) const
 {
-    const FCrystalId Id = StatStone::Normalize(InId);
+    const FCrystalId Id = StatStone::Normalize(InId); // B-353
     const int32 *Found = GetPouch(CharacterKey).Stacks.Find(Id);
     return Found ? *Found : 0;
 }
 
 int32 UPoolSubsystem::GetCarryRoom(FName CharacterKey, const FCrystalId &InId) const
 {
-    const FCrystalId Id = StatStone::Normalize(InId);
-    if (Id.Type == ECrystalType::None || CharacterKey.IsNone() || CharacterKey == GetChestKey())
+    const FCrystalId Id = StatStone::Normalize(InId); // B-353
+    if (Id.Type == ECrystalType::None || CharacterKey.IsNone() || CharacterKey == GetChestKey()) // the chest is no character
     {
         return 0;
     }
-    return InventoryConstants::UNLIMITED_CARRY_ROOM;  // D-250
+    return InventoryConstants::UNLIMITED_CARRY_ROOM; // D-250: no slot or stack limit on what is carried
 }
 
-// D-250
+// ---- The fight-item pick (D-250) ----
 
 bool UPoolSubsystem::CanBeFightItem(const FCrystalId &Id)
 {
+    // Anything with a use: every gem, the Healing Stone, every stat stone. Only the Durability Stone has none.
     return Id.Type != ECrystalType::None && ItemIdentity::GetItemEffectType(Id) != EItemEffectType::None;
 }
 
@@ -807,12 +920,12 @@ int32 UPoolSubsystem::RemoveCarried(FName CharacterKey, const FCrystalId &Id, in
 
 int32 UPoolSubsystem::CarryOrStore(FName CharacterKey, const FCrystalId &InId, int32 Count)
 {
-    const FCrystalId Id = StatStone::Normalize(InId);
+    const FCrystalId Id = StatStone::Normalize(InId); // B-353
     if (Count <= 0 || Id.Type == ECrystalType::None)
     {
         return 0;
     }
-    // D-250
+    // D-250: a character carries all of it. No character (an enemy, a debug add): it goes to the shared storage.
     const int32 Carried = FMath::Min(Count, GetCarryRoom(CharacterKey, Id));
     if (Carried > 0)
     {
@@ -830,7 +943,7 @@ int32 UPoolSubsystem::CarryOrStore(FName CharacterKey, const FCrystalId &InId, i
 
 int32 UPoolSubsystem::TakeCarried(FName CharacterKey, const FCrystalId &InId, int32 Count)
 {
-    const int32 Taken = RemoveCarried(CharacterKey, StatStone::Normalize(InId), Count);
+    const int32 Taken = RemoveCarried(CharacterKey, StatStone::Normalize(InId), Count); // B-353
     if (Taken > 0)
     {
         OnPoolItemsChanged.Broadcast();
@@ -840,14 +953,14 @@ int32 UPoolSubsystem::TakeCarried(FName CharacterKey, const FCrystalId &InId, in
 
 int32 UPoolSubsystem::GetStoredCount(const FCrystalId &InId) const
 {
-    const FCrystalId Id = StatStone::Normalize(InId);
+    const FCrystalId Id = StatStone::Normalize(InId); // B-353
     const int32 *Found = (CrystalTypeHelpers::IsGemType(Id.Type) ? Crystals : Stones).Find(Id);
     return Found ? *Found : 0;
 }
 
 int32 UPoolSubsystem::TakeStored(const FCrystalId &InId, int32 Count)
 {
-    const FCrystalId Id = StatStone::Normalize(InId);
+    const FCrystalId Id = StatStone::Normalize(InId); // B-353
     TMap<FCrystalId, int32> &Storage = CrystalTypeHelpers::IsGemType(Id.Type) ? Crystals : Stones;
     int32 *Stack = Storage.Find(Id);
     if (!Stack || Count <= 0)
@@ -869,6 +982,7 @@ bool UPoolSubsystem::MoveToStorage(FName CharacterKey, const FCrystalId &Id, int
     {
         return false;
     }
+    // Into storage first, so listeners to TakeCarried's broadcast find the items there.
     AddCrystalToPool(Id, Count);
     TakeCarried(CharacterKey, Id, Count);
     return true;
@@ -886,7 +1000,7 @@ int32 UPoolSubsystem::ReleasePouch(FName CharacterKey, FName HeirKey)
     {
         if (HeirKey.IsNone())
         {
-            AddCrystalToPool(Stack.Key, Stack.Value);  // D-097
+            AddCrystalToPool(Stack.Key, Stack.Value); // nobody to take it: kept, never thrown away (D-097)
         }
         else
         {
@@ -924,7 +1038,7 @@ bool UPoolSubsystem::BankStartingItems(FName CharacterKey, const TMap<FCrystalId
         CarryOrStore(CharacterKey, Pair.Key, Pair.Value);
         if (bRunLayerActive && Pair.Value > 0)
         {
-            // D-097
+            // B-439b (D-097): starting items banked mid-run are the character's own, not a run find: a quit keeps them.
             RunStartItems.FindOrAdd(StatStone::Normalize(Pair.Key)) += Pair.Value;
         }
     }
@@ -953,6 +1067,7 @@ void UPoolSubsystem::RestorePouches(const TMap<FName, FPoolPouch> &InPouches, co
     for (TPair<FName, FPoolPouch> &Pair : Pouches)
     {
         Pair.Value.SlotCount = FMath::Max(Pair.Value.SlotCount, InventoryConstants::ITEM_SLOTS_START);
+        // The pick as saved (v45), less what a damaged save can't back: not carried, no use in a fight, or past the slots.
         FPoolPouch &Pouch = Pair.Value;
         Pouch.FightItems.RemoveAll([&Pouch](const FCrystalId &Id) { return !Pouch.Stacks.Contains(Id) || !CanBeFightItem(Id); });
         Pouch.FightItems.SetNum(FMath::Min(Pouch.FightItems.Num(), Pouch.SlotCount));
@@ -967,7 +1082,7 @@ bool UPoolSubsystem::GiveCarried(FName FromKey, FName ToKey, const FCrystalId &I
     {
         return false;
     }
-    const FCrystalId Moved = StatStone::Normalize(Id);
+    const FCrystalId Moved = StatStone::Normalize(Id); // B-353: the key GetCarriedCount found it under
     RemoveCarried(FromKey, Moved, Count);
     AddCarried(ToKey, Moved, Count);
     UE_LOG(LogTemp, Log, TEXT("[Pool] %s gave %d %s to %s"), *FPaths::GetBaseFilename(FromKey.ToString()), Count,
@@ -982,7 +1097,7 @@ FString UPoolSubsystem::GetItemSlotsString() const
     int32 PouchNumber = 0;
     for (const TPair<FName, FPoolPouch> &Pouch : Pouches)
     {
-        // D-250
+        // D-250: the numbers are what wor.Inventory.SetFightItem takes.
         Out += FString::Printf(TEXT("\n  [%d] %s: %d of %d fight item slot(s) picked, %d kind(s) carried"), PouchNumber++,
                                *FPaths::GetBaseFilename(Pouch.Key.ToString()), Pouch.Value.FightItems.Num(), Pouch.Value.SlotCount,
                                Pouch.Value.Stacks.Num());
@@ -993,6 +1108,7 @@ FString UPoolSubsystem::GetItemSlotsString() const
                                    Pouch.Value.FightItems.Contains(Pair.Key) ? TEXT(" (fight item)") : TEXT(""));
         }
     }
+    // B-324: the chest's gear beside the stored items.
     int32 ChestGear = 0;
     for (const TPair<FGuid, FName> &Owner : GearOwners)
     {
@@ -1013,6 +1129,8 @@ FString UPoolSubsystem::GetItemSlotsString() const
     }
     return Out;
 }
+
+// ==================== CATEGORY GETTERS ====================
 
 FPoolKnowledgeView UPoolSubsystem::GetKnowledge(const FPoolFilter &Filter) const
 {
@@ -1065,13 +1183,16 @@ TArray<FPoolItemStack> UPoolSubsystem::GetItems(const FPoolFilter &Filter) const
 {
     TArray<FPoolItemStack> Out;
 
+    // The item/refined axis is gone (gem-merge) — every stack tags bRefined=false. The dormant
+    // FPoolFilter.bUseRefined / .bRefined and FPoolItemStack.bRefined fields are left in
+    // PoolQueryTypes for a later cleanup; the browse path is still inert.
     auto Gather = [&](const TMap<FCrystalId, int32> &Pool)
     {
         for (const TPair<FCrystalId, int32> &Pair : Pool)
         {
             if (Filter.bUseBucket && PoolAccessors::GetBucket(Pair.Key) != Filter.Bucket)
             {
-                continue;
+                continue; // browse-bucket narrowing (Crystal vs Augment Stone)
             }
             if (PoolAccessors::MatchesFilter(Filter, Pair.Key))
             {
@@ -1098,8 +1219,12 @@ FPoolQueryResult UPoolSubsystem::QueryAll(const FPoolFilter &Filter) const
     return Result;
 }
 
+// ==================== POPULATE (authored → pool) ====================
+
 void UPoolSubsystem::PopulateFromInventoryAsset(UInventoryData *Asset, AActor *OwnerContext)
 {
+    // One-time per session (GI-scoped). A flag, not an is-empty check, so a legitimately-empty
+    // authored asset can't re-trigger and double-bank.
     if (bPopulated)
     {
         UE_LOG(LogTemp, Log, TEXT("[Pool] PopulateFromInventoryAsset: already populated this session — skipping."));
@@ -1111,17 +1236,23 @@ void UPoolSubsystem::PopulateFromInventoryAsset(UInventoryData *Asset, AActor *O
         return;
     }
 
+    // ---------- Weapons ----------
+    // The old authored layout's factory (B-521): CreateFromAuthoredWeapon copies the baked crystal into
+    // AttachedItem + seeds Tier/Quality; the acquisition mint adds a fresh PersistentID (the factory
+    // deliberately leaves it invalid). NO pickup roll — authored banking is deterministic (the
+    // toggle-off path keeps the factory's C_Quality placeholder).
     for (UWeaponData *Weapon : Asset->Weapons)
     {
         if (!Weapon)
         {
             continue;
         }
-        FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromAuthoredWeapon(Weapon);
+        FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromAuthoredWeapon(Weapon); // B-521: the old authored layout
         Entry.PersistentID = FGuid::NewGuid();
         AddWeaponToPool(Entry);
     }
 
+    // ---------- Rings ----------
     for (URingData *Ring : Asset->Rings)
     {
         if (!Ring)
@@ -1133,6 +1264,9 @@ void UPoolSubsystem::PopulateFromInventoryAsset(UInventoryData *Asset, AActor *O
         AddRingToPool(Entry);
     }
 
+    // ---------- Spells ----------
+    // Learn-time mint (mirrors FSpellCollection::LearnSpell): ctor mints InstanceID; seed Tier from
+    // the asset + the C_Quality placeholder.
     for (USpellData *Spell : Asset->Spells)
     {
         if (!Spell)
@@ -1145,6 +1279,8 @@ void UPoolSubsystem::PopulateFromInventoryAsset(UInventoryData *Asset, AActor *O
         AddSpellToPool(Instance);
     }
 
+    // ---------- Abilities ----------
+    // Mirror FAbilityCollection::LearnAbility: basic attacks live on the weapon, never the bar — skip.
     for (UAbilityData *Ability : Asset->Abilities)
     {
         if (!Ability || Ability->IsAttack())
@@ -1157,11 +1293,20 @@ void UPoolSubsystem::PopulateFromInventoryAsset(UInventoryData *Asset, AActor *O
         AddAbilityToPool(Instance);
     }
 
+    // ---------- Crystals ----------
+    // Seed from the authored CrystalStock (mixed gem+stone); AddCrystalToPool routes gem→Crystals /
+    // stone→Stones by IsGemType. The asset's PostLoad already folded the deprecated ItemCrystals +
+    // RefinedCrystals into CrystalStock (and emptied them), so this reads the merged stock — the same
+    // source the run bulk-load reads, keeping pool-seed and run-seed consistent.
     for (const TPair<FCrystalId, int32> &Pair : Asset->CrystalStock)
     {
         AddCrystalToPool(Pair.Key, Pair.Value);
     }
 
+    // ---------- Evolutions ----------
+    // Mint an owned entry per authored item (mirrors UEvolutionInventoryComponent::AddInstance's seed:
+    // InstanceID via ctor, Tier from asset, C_Quality placeholder, full starting durability). No pickup
+    // roll (deterministic banking) and no run-cap gate — the pool is raw bank storage.
     for (UEvolutionItemData *Item : Asset->EvolutionEquipment)
     {
         if (!Item)
@@ -1183,6 +1328,8 @@ void UPoolSubsystem::PopulateFromInventoryAsset(UInventoryData *Asset, AActor *O
            OwnerContext ? *OwnerContext->GetName() : TEXT("none"),
            OwnedWeapons.Num(), OwnedRings.Num(), OwnedSpells.Num(), OwnedAbilities.Num(), OwnedEvolutions.Num());
 }
+
+// ==================== DEBUG ====================
 
 FString UPoolSubsystem::GetPoolString() const
 {
@@ -1230,6 +1377,7 @@ FString UPoolSubsystem::GetPoolString() const
                            Crystals.Num(), SumStacks(Crystals),
                            Stones.Num(), SumStacks(Stones));
 
+    // Crystal stacks grouped by BROWSE bucket (Crystal vs Augment Stone), each listing both pools.
     auto DumpBucket = [&](EItemBucket Bucket, const TCHAR *Label)
     {
         Out += FString::Printf(TEXT("\n    %s:"), Label);
@@ -1252,6 +1400,7 @@ FString UPoolSubsystem::GetPoolString() const
     DumpBucket(EItemBucket::Crystal, TEXT("Crystals"));
     DumpBucket(EItemBucket::AugmentStone, TEXT("Augment Stones"));
 
+    // Wallet.
     Out += FString::Printf(TEXT("\n  Wallet   : Gold=%d Prisms=%d Diamond=%d Gear=%d Skill=%d"),
                            PoolGold, PoolPrisms, PoolDiamond, PoolGearEssence, PoolSkillEssence);
     for (const FCurrencyEntry &E : PoolEssence.Items)
@@ -1275,6 +1424,13 @@ void UPoolSubsystem::PrintPoolState() const
         GEngine->AddOnScreenDebugMessage(-1, POOL_DEBUG_SCREEN_DURATION, FColor::Cyan, Dump);
     }
 }
+
+// ==================== DEBUG CONSOLE COMMANDS ====================
+// FAutoConsoleCommandWithWorld — NOT UFUNCTION(Exec). Exec only dispatches on PlayerController / Pawn /
+// GameMode / GameInstance / CheatManager / HUD; a UGameInstanceSubsystem is NOT on that list, so an Exec
+// here would silently no-op (the documented cause of "console commands never working" on the wrong class).
+// Console commands work from any class. The "wor." prefix groups them and avoids engine-command clashes.
+// Both resolve PIE-only state, so the whole world → game-instance → subsystem chain is null-checked.
 
 #if !UE_BUILD_SHIPPING
 namespace
@@ -1302,6 +1458,9 @@ namespace
                     return;
                 }
 
+                // Source the InventoryData from the PLAYED character: first player controller's pawn →
+                // CharacterDataComponent → CharacterData->Inventory. Cleanest testing source — it banks
+                // whatever character is being played, with no hardcoded asset path to keep in sync.
                 APlayerController *PC = World->GetFirstPlayerController();
                 APawn *Pawn = PC ? PC->GetPawn() : nullptr;
                 UCharacterDataComponent *CDC = Pawn ? Pawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
@@ -1385,6 +1544,9 @@ namespace
                 Pool->PrintPoolState();
             }));
 
+    // Step 2 — the first NON-INERT flip: DRAW the run inventory from the pool. Uncalled-first
+    // (not wired into InitializeFromCharacterData), so this debug command is the ONLY way to
+    // trigger a pool draw. PIE stays byte-identical until you type wor.Pool.Draw manually.
     static FAutoConsoleCommandWithWorld GDrawFromPoolCmd(
         TEXT("wor.Pool.Draw"),
         TEXT("Draw the played character's RUN inventory FROM the account pool (whole-entry, preserves instance identity), then print the pool (PIE debug). Owned inventory only — SavedLoadouts stay authored."),
@@ -1412,6 +1574,9 @@ namespace
                 Pool->PrintPoolState();
             }));
 
+    // The DIFF tool: dump the played character's RUN inventory per-INSTANCE (tiers / quality /
+    // attached crystals). Run after wor.Pool.Populate + wor.Pool.Draw and compare against
+    // wor.Pool.Print — matching tiers/crystals prove the whole-entry draw was lossless.
     static FAutoConsoleCommandWithWorld GPrintInventoryCmd(
         TEXT("wor.Inventory.Print"),
         TEXT("Dump the played character's run inventory per-instance (PersistentID/InstanceID, tier, quality, attached crystal) to log + screen (PIE debug)."),
@@ -1436,4 +1601,4 @@ namespace
                 }
             }));
 }
-#endif
+#endif // !UE_BUILD_SHIPPING

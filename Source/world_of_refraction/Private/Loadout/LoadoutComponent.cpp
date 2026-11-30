@@ -1,15 +1,17 @@
+// LoadoutComponent.cpp
+// Active combat loadout and runtime battle state implementation
 
 #include "Loadout/LoadoutComponent.h"
 #include "Loadout/WeaponSpellRules.h"
 #include "Loadout/WeaponSetRules.h"
-#include "Equipment/Apparel/ApparelData.h"
+#include "Equipment/Apparel/ApparelData.h" // B-380: the apparel loops read UApparelData
 #include "Memory/CurseSubsystem.h"
 #include "Pool/PoolSubsystem.h"
 #include "Algo/Count.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Loadout/SourceBreakRules.h"
 #include "Loadout/LoadoutConstants.h"
-#include "Loadout/WornGear.h"
+#include "Loadout/WornGear.h" // B-309d3: the slot places the writers edit
 #include "Inventory/InventoryConstants.h"
 #include "WoRLog.h"
 #include "Loadout/SpellPoolConstants.h"
@@ -25,7 +27,7 @@
 #include "Character/CharacterDataComponent.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
-#include "Player/WoRPlayerState.h"
+#include "Player/WoRPlayerState.h" // B-392b: a guest's guard settings go to the host
 #include "GameFramework/PlayerController.h"
 #include "Character/CosmeticsData.h"
 #include "Combat/Mechanics/BrokenDarknessManager.h"
@@ -34,7 +36,7 @@
 #include "Combat/TurnManager.h"
 #include "Skills/Effects/SkillEffectManager.h"
 #include "Equipment/Crystals/ItemIdentity.h"
-#include "Equipment/Crystals/StatStone.h"  // D-250
+#include "Equipment/Crystals/StatStone.h" // StatStone::Normalize: the pouch's key for a stone (D-250)
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/FRuntimeAttachedItem.h"
@@ -51,11 +53,13 @@
 
 namespace
 {
+    /** B-357b: fight-start reads see every evolution as not infused (charge level 0). */
     constexpr int32 LOADOUT_FIGHT_START_CHARGE_LEVEL = 0;
 }
 
 namespace LoadoutSlotWrites
 {
+    /** B-309d3: Edit on the weapon entry in a WornGearLayout place, through the slots (FCombatLoadout::EditGearEntries). */
     void EditWeaponAt(FCombatLoadout &Loadout, ECharacterClass Class, int32 Place, TFunctionRef<void(FWeaponLoadoutEntry &)> Edit)
     {
         Loadout.EditGearEntries(Class, [Place, &Edit](int32 At, FWeaponLoadoutEntry *Weapon, FRingLoadoutEntry *)
@@ -67,6 +71,7 @@ namespace LoadoutSlotWrites
         });
     }
 
+    /** B-309d3: Edit on the adapter entry in a place (the primary, or WornGearLayout::FIRST_ADAPTER_INDEX + its index). */
     void EditAdapterAt(FCombatLoadout &Loadout, ECharacterClass Class, int32 Place, TFunctionRef<void(FRingLoadoutEntry &)> Edit)
     {
         Loadout.EditGearEntries(Class, [Place, &Edit](int32 At, FWeaponLoadoutEntry *, FRingLoadoutEntry *Ring)
@@ -78,6 +83,7 @@ namespace LoadoutSlotWrites
         });
     }
 
+    /** The place of a finding's weapon: SubIndex SECONDARY_WEAPON names a Generic's secondary weapon (B-304). */
     int32 FindingWeaponPlace(int32 SubIndex)
     {
         return SubIndex == LoadoutAbilityOverflowIndex::SECONDARY_WEAPON ? WornGearLayout::SECONDARY_INDEX : WornGearLayout::PRIMARY_INDEX;
@@ -86,12 +92,17 @@ namespace LoadoutSlotWrites
 
 namespace
 {
-    // Q-159
+    /** Q-159 = A: utility crystals a loadout rule removes are not destroyed; they go back to the
+     *  inventory, as many as fit. An authored loadout's crystals were never taken from the
+     *  inventory, so this can add extra ones: a dev-time case Q-159 accepts while the inventory is
+     *  the member's own (it refills at each spawn). B-313 / B-317: a member with a pouch took nothing
+     *  from it into its preset's item slots, so nothing goes back (none are made up). */
     void LoadoutReturnDroppedCrystals(UInventoryComponent *Inv, const FCrystalId &Id, int32 Count)
     {
         const UCrystalInventoryComponent *CrystalInv = Inv->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>();
         if (!CrystalInv)
         {
+            // An enemy's authored loadout: no crystal inventory to return to.
             UE_LOG(LogWoRLoadout, Verbose, TEXT("No crystal inventory: %d dropped %s not returned"), Count, *ItemIdentity::GetDisplayName(Id));
             return;
         }
@@ -106,12 +117,13 @@ namespace
         }
         if (Returned < Count)
         {
-            // D-097
+            // Only an unshared inventory refuses (its tier cap); a shared one stores what doesn't fit (D-097).
             UE_LOG(LogWoRLoadout, Warning, TEXT("Inventory full: %d dropped %s lost (the member's own inventory is at its cap)"),
                    Count - Returned, *ItemIdentity::GetDisplayName(Id));
         }
     }
 
+    /** B-313: the pool and key of the owner's pouch; null when the owner carries none (enemies, unbound tests). */
     UPoolSubsystem *LoadoutFindPouch(const AActor *Owner, FName &OutKey)
     {
         const UCrystalInventoryComponent *CrystalInv = Owner ? Owner->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
@@ -120,6 +132,7 @@ namespace
         return Pool;
     }
 
+    /** B-138: announces an active-weapon change when the mutator it guards returns, on every path. */
     struct FActiveWeaponChangeScope
     {
         explicit FActiveWeaponChangeScope(ULoadoutComponent &InLoadout) : Loadout(InLoadout) {}
@@ -128,7 +141,7 @@ namespace
         ULoadoutComponent &Loadout;
     };
 
-    // D-111
+    /** B-311 (D-111): room for another custom loadout (lore loadouts don't count). */
     bool HasRoomForCustomLoadout(const UInventoryComponent &Inv)
     {
         const int32 Custom = Algo::CountIf(Inv.SavedLoadouts, [](const FCombatLoadout &Loadout) { return !Loadout.bLore; });
@@ -174,16 +187,18 @@ void ULoadoutComponent::HandleInventoryChanged(EInventoryChangeType ChangeType)
 
 void ULoadoutComponent::HandleGearSocketChanged(FGuid GearID)
 {
+    // What a socket change can break; other problems a loadout has wait for the pre-fight clean.
     static const TArray<ELoadoutSlotType> SocketBreakableSlots = {
         ELoadoutSlotType::WeaponSpell, ELoadoutSlotType::WeaponAbility, ELoadoutSlotType::RingSpell,
         ELoadoutSlotType::EvolutionOverflow, ELoadoutSlotType::RingOverflow, ELoadoutSlotType::AbilityOverflow,
-        ELoadoutSlotType::WeaponGemSkill};
+        ELoadoutSlotType::WeaponGemSkill}; // B-410: a new gem can refuse a pick's element
 
     const UInventoryComponent *Inv = GetInventoryComponent();
     if (!Inv)
     {
         return;
     }
+    // Mid-fight the loadout is in use; PrepareForBattle's ClearInvalidSlots cleans it before the next fight.
     const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     const UTurnManager *TurnManager = WoRFight::Get<UTurnManager>(GI);
     if (TurnManager && TurnManager->IsCombatActive())
@@ -210,11 +225,13 @@ void ULoadoutComponent::EnsureDefaultLoadout()
         FCombatLoadout DefaultLoadout;
         DefaultLoadout.LoadoutName = TEXT("Default");
         DefaultLoadout.InitializeForClass(GetCharacterClass());
-        DefaultLoadout.bLore = true;
+        DefaultLoadout.bLore = true; // B-311: a seed, not the player's own
         Inv->SavedLoadouts.Add(DefaultLoadout);
         Inv->ActiveLoadoutIndex = 0;
     }
 }
+
+// ==================== ACTIVE LOADOUT ====================
 
 const FCombatLoadout &ULoadoutComponent::GetActiveLoadout() const
 {
@@ -268,15 +285,19 @@ bool ULoadoutComponent::SetActiveLoadoutIndex(int32 Index)
         return false;
     }
 
+    // B-085: the outgoing loadout's wear reaches the owned gear (and the incoming one) first.
     if (Index != Inv->ActiveLoadoutIndex)
     {
         Inv->WriteLoadoutToOwned(Inv->ActiveLoadoutIndex);
     }
     Inv->ActiveLoadoutIndex = Index;
     ClaimSharedGear();
-    bIsReadyForBattle = false;
-    OnLoadoutChanged.Broadcast(Index);
+    bIsReadyForBattle = false; // local field, stays
+    OnLoadoutChanged.Broadcast(Index); // local delegate, broadcast preserved
 
+    // Notify TurnManager so cached BonusTurnSpeed re-reads for this actor.
+    // Out-of-combat / pre-combat case: actor isn't in Combatants, the loop in
+    // OnActorSpeedChanged simply finds no match and returns — safe no-op.
     if (UWorld *World = GetWorld())
     {
         if (UGameInstance *GI = World->GetGameInstance())
@@ -288,6 +309,9 @@ bool ULoadoutComponent::SetActiveLoadoutIndex(int32 Index)
         }
     }
 
+    // Active equipment changed → recompute the stat-derived pools (equipment
+    // BonusMaxHP/BonusMaxEnergy; the weapon's and ring's pool stones, B-082). Does NOT
+    // touch CurrentHP/EP (overcap-not-clamp) — see RecomputeMaxPools doc.
     if (UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr)
     {
         CharComp->RecomputeMaxPools();
@@ -317,6 +341,8 @@ FString ULoadoutComponent::GetActiveLoadoutName() const
     return TEXT("Invalid");
 }
 
+// ==================== LOADOUT MANAGEMENT ====================
+
 int32 ULoadoutComponent::CreateNewLoadout(const FString &LoadoutName)
 {
     UInventoryComponent *Inv = GetInventoryComponent();
@@ -325,14 +351,14 @@ int32 ULoadoutComponent::CreateNewLoadout(const FString &LoadoutName)
         UE_LOG(LogTemp, Warning, TEXT("[ULoadoutComponent::CreateNewLoadout] No InventoryComponent found on owner"));
         return -1;
     }
-    if (!HasRoomForCustomLoadout(*Inv))  // D-111
+    if (!HasRoomForCustomLoadout(*Inv)) // D-111: 5 custom loadouts plus the lore ones (MaxSavedLoadouts no longer caps these)
     {
         return -1;
     }
 
     FCombatLoadout NewLoadout;
     NewLoadout.InitializeForClass(GetCharacterClass());
-    NewLoadout.LoadoutName = LoadoutName;
+    NewLoadout.LoadoutName = LoadoutName; // after: InitializeForClass clears the name too (B-440e: a new one kept "Default Loadout")
 
     int32 NewIndex = Inv->SavedLoadouts.Add(NewLoadout);
     return NewIndex;
@@ -345,6 +371,7 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
     const TArray<UAbilityData *> &AbilitiesToAdd,
     const TArray<FEquippedItemSlot> &ItemsToAdd)
 {
+    // Validate inventory
     if (!Inventory)
     {
         UE_LOG(LogTemp, Error, TEXT("[LoadoutComponent] CreateAndConfigureLoadout: Null Inventory"));
@@ -358,6 +385,7 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
         return -1;
     }
 
+    // Create new empty loadout
     int32 NewIndex = CreateNewLoadout(LoadoutName);
     if (NewIndex < 0)
     {
@@ -370,6 +398,7 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
 
     UE_LOG(LogTemp, Verbose, TEXT("[LoadoutComponent] Created loadout '%s' at index %d"), *LoadoutName, NewIndex);
 
+    // Add spells (validate against inventory)
     int32 SpellsAdded = 0;
     for (USpellData *Spell : SpellsToAdd)
     {
@@ -386,6 +415,7 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
             continue;
         }
 
+        // Add to primary weapon or ring depending on class
         if (Loadout.PrimarySlotType != EPrimarySlotType::Ring && Loadout.PrimaryWeapon.IsValid())
         {
             LoadoutSlotWrites::EditWeaponAt(Loadout, GetCharacterClass(), WornGearLayout::PRIMARY_INDEX,
@@ -406,6 +436,7 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
         }
     }
 
+    // Add abilities (validate against inventory)
     int32 AbilitiesAdded = 0;
     for (UAbilityData *Ability : AbilitiesToAdd)
     {
@@ -422,6 +453,7 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
             continue;
         }
 
+        // Add to primary weapon
         if (Loadout.PrimarySlotType != EPrimarySlotType::Ring && Loadout.PrimaryWeapon.IsValid())
         {
             LoadoutSlotWrites::EditWeaponAt(Loadout, GetCharacterClass(), WornGearLayout::PRIMARY_INDEX,
@@ -435,6 +467,10 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
         }
     }
 
+    // Add items — runtime equip path. Each entry pairs a CrystalId with a
+    // requested Quantity; we debit what the crystal inventory actually holds
+    // and store the transferred amount on the slot (transfer model: you can't
+    // equip crystals you don't own). None/empty entries are skipped.
     UCrystalInventoryComponent *CrystalInv =
         Inventory->GetOwner() ? Inventory->GetOwner()->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
     if (!CrystalInv)
@@ -443,7 +479,8 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
                TEXT("[LoadoutComponent] CreateAndConfigureLoadout: no UCrystalInventoryComponent on inventory owner — items not debited/equipped"));
     }
 
-    // D-111
+    // B-313 (D-111): a member with a pouch fights with the pouch; a preset holds no items of its own, so the
+    // pick keeps only the identity (Quantity 0) and nothing leaves the pouch.
     const bool bPouchCarries = CrystalInv && CrystalInv->IsSharingItems();
     int32 ItemsAdded = 0;
     int32 SlotIndex = 0;
@@ -461,6 +498,9 @@ int32 ULoadoutComponent::CreateAndConfigureLoadout(
             break;
         }
 
+        // Route through the inventory facade so the equip-debit emits OnInventoryChanged.
+        // Behaviour-identical to the old CrystalInv-guarded debit: the facade returns 0
+        // when the owner has no crystal pool (same as the prior `CrystalInv ? ... : 0`).
         const int32 Debited = bPouchCarries ? 0 : Inventory->RemoveCrystal(Entry.CrystalId, Entry.Quantity);
         Loadout.ItemSlots[SlotIndex].CrystalId = Entry.CrystalId;
         Loadout.ItemSlots[SlotIndex].Quantity = Debited;
@@ -501,6 +541,7 @@ bool ULoadoutComponent::DeleteLoadout(int32 Index)
 
     Inv->SavedLoadouts.RemoveAt(Index);
 
+    // Adjust active index if needed
     if (Inv->ActiveLoadoutIndex >= Inv->SavedLoadouts.Num())
     {
         Inv->ActiveLoadoutIndex = Inv->SavedLoadouts.Num() - 1;
@@ -526,11 +567,12 @@ int32 ULoadoutComponent::DuplicateLoadout(int32 SourceIndex, const FString &NewN
         return -1;
     }
 
-    if (!HasRoomForCustomLoadout(*Inv))  // D-111
+    if (!HasRoomForCustomLoadout(*Inv)) // D-111: 5 custom loadouts plus the lore ones (MaxSavedLoadouts no longer caps these)
     {
         return -1;
     }
 
+    // B-311: a copy is the player's own, even of a lore loadout (the way to keep changes to one).
     FCombatLoadout NewLoadout = Inv->SavedLoadouts[SourceIndex];
     NewLoadout.LoadoutName = NewName;
     NewLoadout.bLore = false;
@@ -578,6 +620,8 @@ TArray<FString> ULoadoutComponent::GetLoadoutNames() const
     return Names;
 }
 
+// ==================== VALIDATION ====================
+
 bool ULoadoutComponent::ValidateActiveLoadout(UInventoryComponent *Inventory)
 {
     UInventoryComponent *Inv = GetInventoryComponent();
@@ -607,7 +651,7 @@ bool ULoadoutComponent::ValidateLoadout(int32 Index, UInventoryComponent *Invent
         return false;
     }
 
-    // D-116, Q-320
+    // D-116 (Q-320): flagged, not blocking - a member owning nothing usable has no primary to give.
     if (!UInventoryComponent::LoadoutHasPrimary(Inv->SavedLoadouts[Index]))
     {
         UE_LOG(LogWoRLoadout, Warning, TEXT("%s: loadout %d has no primary (D-116)"), *GetNameSafe(GetOwner()), Index);
@@ -629,6 +673,7 @@ bool ULoadoutComponent::ValidateLoadout(int32 Index, UInventoryComponent *Invent
 
 TArray<FString> ULoadoutComponent::GetValidationErrors(int32 Index, UInventoryComponent *Inventory) const
 {
+    // B-028: one rule set (FLoadoutRules); the reasons are the slot cleaner's findings.
     if (!Inventory)
     {
         return {TEXT("No inventory component")};
@@ -675,13 +720,15 @@ FLoadoutRuleContext ULoadoutComponent::BuildRuleContext(const UInventoryComponen
     UCharacterDataComponent *CharComp = OwnerActor ? OwnerActor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
     UBrokenDarknessManager *BDManager = OwnerActor ? OwnerActor->FindComponentByClass<UBrokenDarknessManager>() : nullptr;
     Context.bBrokenDarkness = CharComp && CharComp->IsBrokenDarkness();
+    // Discount from raw world-pillar levels; no CharacterData -> no discount (base costs).
     Context.SpellDiscount = (CharComp && CharComp->CharacterData)
         ? SpellPoolConstants::SpellSlotDiscount(CharComp->GetWorldMind(), CharComp->GetWorldBody(), CharComp->GetWorldSpirit())
         : 0;
-    Context.bItemsInPouch = UsesPouchItems();
+    Context.bItemsInPouch = UsesPouchItems(); // B-313b: a pouch member's item slots are inert; the rules skip them
 
     if (Inventory)
     {
+        // B-312b: owned means in the store's view of this member (OwnsWeaponAsset / OwnsRingAsset), not in its copy.
         Context.OwnsWeapon = [Inventory](const UWeaponData *Weapon)
         {
             return Inventory->OwnsWeaponAsset(Weapon);
@@ -698,6 +745,8 @@ FLoadoutRuleContext ULoadoutComponent::BuildRuleContext(const UInventoryComponen
         {
             return Inventory->HasSpell(const_cast<USpellData *>(Spell));
         };
+        // Evolution ownership lives in UEvolutionInventoryComponent; a missing one is a
+        // misconfiguration, treated as not owned (fail-safe).
         const UEvolutionInventoryComponent *EvolutionInv =
             Inventory->GetOwner() ? Inventory->GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>() : nullptr;
         Context.OwnsEvolution = [EvolutionInv](const UEvolutionItemData *Item)
@@ -711,6 +760,7 @@ FLoadoutRuleContext ULoadoutComponent::BuildRuleContext(const UInventoryComponen
         };
     }
 
+    // Element-capability check, shared with ActionExecutor::ValidateAction.
     Context.CanCastElement = [OwnerActor, CharComp, BDManager](ESpellElement Element)
     {
         return UBrokenDarknessManager::IsElementCastable(OwnerActor, CharComp, BDManager, Element);
@@ -779,6 +829,8 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         return Dropped;
     }
 
+    // Single-pass: validate once, then mutate the live persistent storage in
+    // place (not a by-value accessor copy — see LoadoutComponent.h:536).
     const TArray<FInvalidSlotFinding> Findings = CollectInvalidSlotFindings(Index);
     FCombatLoadout &Loadout = Inv->SavedLoadouts[Index];
 
@@ -790,6 +842,7 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         }
 
         FInvalidSlotFinding DroppedFinding = Finding;
+        // B-309d3: a weapon or adapter is changed in its slot by place (FCombatLoadout::EditGearEntries).
         using namespace LoadoutSlotWrites;
         const ECharacterClass Class = GetCharacterClass();
         switch (Finding.SlotType)
@@ -834,12 +887,14 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
             });
             break;
         }
-        case ELoadoutSlotType::WeaponGemSkill:
+        case ELoadoutSlotType::WeaponGemSkill: // B-410: the slot goes back to its built-in (or empty)
             EditWeaponAt(Loadout, Class, FindingWeaponPlace(Finding.SubIndex),
                          [&Finding](FWeaponLoadoutEntry &Weapon) { Weapon.RestoreSkill(Finding.SlotIndex); });
             break;
         case ELoadoutSlotType::RingSpell:
         {
+            // SlotIndex -1 = Generic/Caster primary ring; otherwise the Resonator
+            // ring-loadout index. SubIndex addresses the spell within the ring.
             if (Finding.SlotIndex < -1)
             {
                 break;
@@ -857,6 +912,7 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         }
         case ELoadoutSlotType::EvolutionOverflow:
         {
+            // Keep the first EvoCap (evolution-tier slot count), drop the rest.
             const int32 EvoCap = Loadout.PrimaryEvolution.Item
                 ? CrystalEffectTable::SlotsForContainerTier(Loadout.PrimaryEvolution.Tier)
                 : LoadoutConstants::MAX_EVOLUTION_SPELLS;
@@ -868,17 +924,21 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         }
         case ELoadoutSlotType::RingOverflow:
         {
-            // D-206
+            // Walk rings accumulating cost from the primary slot's cost; truncate
+            // from the first index where adding the next ring would exceed budget.
+            // B-303: the same cost and budget the finding used (FLoadoutRules over the slots the fight reads).
+            // B-472 (D-206): the loadout cost (FLoadoutRules::SlotCost, not the pouch's), and the class's adapter cap;
+            // B-665 (D-287): the class's costs.
             const int32 PrimaryCost = FLoadoutRules::NonAdapterCost(Loadout, GetCharacterClass());
             const FLoadoutClassLimits Limits = LoadoutClassTable::Get(GetCharacterClass());
 
             int32 RunningTotal = PrimaryCost;
             int32 AdapterCount = 0;
-            // D-210
+            // B-480 (D-210): a Generic's adapter primary is kept and counts first; its adapter entry is what goes.
             if (GetCharacterClass() != ECharacterClass::Resonator && Loadout.PrimarySlotType == EPrimarySlotType::Ring &&
                 Loadout.PrimaryRing.IsValid())
             {
-                RunningTotal += FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.PrimaryRing));
+                RunningTotal += FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.PrimaryRing), GetCharacterClass());
                 ++AdapterCount;
             }
             int32 TruncateFromIndex = INDEX_NONE;
@@ -888,7 +948,7 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
                 {
                     continue;
                 }
-                const int32 NextCost = FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.RingLoadout[i]));
+                const int32 NextCost = FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(Loadout.RingLoadout[i]), GetCharacterClass());
                 const bool bOverCount = Limits.MaxAdapters != LoadoutClassTable::NO_LIMIT && AdapterCount + 1 > Limits.MaxAdapters;
                 if (RunningTotal + NextCost > Limits.Budget || bOverCount)
                 {
@@ -904,19 +964,20 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
                 {
                     const int32 FirstPlace = WornGearLayout::FIRST_ADAPTER_INDEX + TruncateFromIndex;
                     Edited.Slots.RemoveAll([FirstPlace](const FLoadoutSlot &Slot) { return Slot.Place >= FirstPlace; });
-                    Edited.RingLoadout.SetNum(TruncateFromIndex);
+                    Edited.RingLoadout.SetNum(TruncateFromIndex); // what no slot mirrors (a Caster's adapters), which EditSlots keeps
                 });
             }
             break;
         }
         case ELoadoutSlotType::OffHandWeapon:
-            // D-209
+            // B-477 (D-209): the set goes back to its main hand alone.
             EditWeaponAt(Loadout, Class, FindingWeaponPlace(Finding.SubIndex),
                          [](FWeaponLoadoutEntry &Weapon) { Weapon.OffHandEntry = FWeaponInventoryEntry(); });
             break;
         case ELoadoutSlotType::GearEvolution:
         {
-            // D-210
+            // B-480 (D-210): the evolution comes off the gear its class may not evolve; it is a reference, so it is
+            // free again in the inventory once the owned piece is written.
             bool bTaken = false;
             const auto TakeEvolution = [&bTaken](FRuntimeAttachedItem &Socket)
             {
@@ -944,7 +1005,8 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         }
         case ELoadoutSlotType::PrimaryStone:
         {
-            // D-206, Q-159
+            // B-472 (D-206): a Refractor over 2 drops its one item's augment stone; Q-159 = A: it goes back to the
+            // inventory, and the owned item is written so the stone isn't on it and in the pouch at once.
             TOptional<FCrystalId> StoneId;
             const auto TakeStone = [&StoneId](FRuntimeAttachedItem &Stone)
             {
@@ -971,6 +1033,8 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         }
         case ELoadoutSlotType::DuplicateItems:
         {
+            // Keep the first occurrence of each crystal type; empty later ones
+            // in place so ItemSlots indices stay stable.
             TSet<ECrystalType> Seen;
             for (FItemLoadoutSlot &Slot : Loadout.ItemSlots)
             {
@@ -992,7 +1056,8 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         }
         case ELoadoutSlotType::AbilityOverflow:
         {
-            // Q-159b
+            // Close the gaps earlier drops left, keep the first abilities up to the cap, drop the
+            // rest (which ones go: Q-159b).
             FWeaponLoadoutEntry &Weapon = Finding.SlotIndex == LoadoutAbilityOverflowIndex::SECONDARY_WEAPON
                 ? Loadout.SecondaryWeapon
                 : Loadout.PrimaryWeapon;
@@ -1007,7 +1072,7 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
             Abilities.SetNum(FMath::Min(Abilities.Num(), Cap));
             if (Removed.IsEmpty())
             {
-                continue;
+                continue; // an earlier drop this pass already brought it under the cap
             }
             DroppedFinding.Reason += FString::Printf(TEXT(": %s"), *FString::Join(Removed, TEXT(", ")));
             break;
@@ -1024,7 +1089,7 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
         case ELoadoutSlotType::EquippedSTierCrystal:
         {
             const TArray<FItemLoadoutSlot> Untrimmed = Loadout.ItemSlots;
-            // D-143
+            // B-354 (D-143): only the item slots' S gems can be cleared (the attachments keep their S crystal).
             if (Finding.SlotType == ELoadoutSlotType::EquippedSTierCrystal)
             {
                 FLoadoutRules::TrimSTierItemCrystals(Loadout, GetCharacterClass());
@@ -1046,13 +1111,15 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
             }
             if (Removed.IsEmpty())
             {
-                continue;
+                continue; // an earlier finding's trim already removed them (one trim covers every band, and the S rule)
             }
             DroppedFinding.Reason += FString::Printf(TEXT(": %s"), *FString::Join(Removed, TEXT(", ")));
             break;
         }
         case ELoadoutSlotType::None:
         case ELoadoutSlotType::BDPoolSpell:
+            // Non-clearable categories (guard failures / BD pool) — never
+            // reach here because their findings are bClearable == false.
             break;
         }
 
@@ -1064,12 +1131,12 @@ TArray<FInvalidSlotFinding> ULoadoutComponent::DropInvalidParts(int32 Index, con
     }
     if (!UInventoryComponent::LoadoutHasPrimary(Loadout))
     {
-        Inv->RefillActivePrimary();  // D-116
+        Inv->RefillActivePrimary(); // D-116: a dropped primary is replaced, not left empty
     }
     return Dropped;
 }
 
-// D-081
+// ==================== PICKS (D-081) ====================
 
 bool ULoadoutComponent::TryChangeLoadout(int32 LoadoutIndex, bool bHasPick,
                                          TFunctionRef<FText(const FCombatLoadout &, ECharacterClass)> CheckTarget,
@@ -1112,6 +1179,8 @@ bool ULoadoutComponent::TryChangeLoadout(int32 LoadoutIndex, bool bHasPick,
 
 namespace
 {
+    // Mirrors which primary FLoadoutRules::CollectFindings checks: a pick into a part it skips
+    // would be accepted unchecked.
     bool UsesPrimaryWeapon(const FCombatLoadout &Loadout)
     {
         return Loadout.PrimarySlotType != EPrimarySlotType::Ring && Loadout.PrimaryWeapon.IsValid();
@@ -1123,6 +1192,7 @@ namespace
                Loadout.PrimaryRing.IsValid();
     }
 
+    /** Fills the first empty (dropped) entry, else appends. */
     template <class TPart>
     void AddToFirstGap(TArray<TPart *> &Parts, TPart *Part)
     {
@@ -1168,7 +1238,7 @@ bool ULoadoutComponent::TryAssignWeaponSpell(int32 LoadoutIndex, USpellData *Spe
 {
     if (!WeaponSpellRules::WeaponsGiveSpells())
     {
-        OutRefusal = LOCTEXT("WeaponsGiveNoSpells", "Weapons don't hold spells. Put it on an adapter or evolution.");  // D-027
+        OutRefusal = LOCTEXT("WeaponsGiveNoSpells", "Weapons don't hold spells. Put it on an adapter or evolution."); // B-098 (D-027)
         return false;
     }
     return TryChangeLoadout(LoadoutIndex, Spell != nullptr,
@@ -1220,6 +1290,15 @@ FText ULoadoutComponent::FindNewFinding(const FCombatLoadout &Before, const FCom
     return FText::GetEmpty();
 }
 
+namespace LoadoutBond
+{
+    /** B-656: the evolution in Loadout's primary place (invalid when the place holds none). */
+    FGuid PrimaryEvolutionOf(const FCombatLoadout &Loadout)
+    {
+        return Loadout.PrimarySlotType == EPrimarySlotType::Evolution ? Loadout.PrimaryEvolutionInstance : FGuid();
+    }
+}
+
 bool ULoadoutComponent::TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCombatLoadout &)> Change, FText &OutRefusal)
 {
     const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
@@ -1231,11 +1310,43 @@ bool ULoadoutComponent::TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCom
     }
     const FActiveWeaponChangeScope ActiveWeaponScope(*this);
     const TArray<FGatheredEffect> OldGearEffects = GetActiveEffectsGathered(GetOwner());
-    if (!TryChangeLoadout(LoadoutIndex, true, [](const FCombatLoadout &, ECharacterClass) { return FText::GetEmpty(); }, Change, OutRefusal))
+    const UInventoryComponent *Before = GetInventoryComponent();
+    const FCombatLoadout WornBefore = Before && Before->SavedLoadouts.IsValidIndex(LoadoutIndex) ? Before->SavedLoadouts[LoadoutIndex] : FCombatLoadout();
+    // B-656 (D-285): a bonded evolution stays in its place; the change is undone inside, so nothing is written.
+    UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+    const FGuid EvolutionBefore = LoadoutBond::PrimaryEvolutionOf(WornBefore);
+    const bool bBonded = Pool && Pool->IsEvolutionBonded(EvolutionBefore);
+    bool bMovesBonded = false;
+    const auto KeepBond = [&Change, &WornBefore, &EvolutionBefore, bBonded, &bMovesBonded](FCombatLoadout &Changed)
+    {
+        Change(Changed);
+        bMovesBonded = bBonded && LoadoutBond::PrimaryEvolutionOf(Changed) != EvolutionBefore;
+        if (bMovesBonded)
+        {
+            Changed = WornBefore;
+        }
+    };
+    if (!TryChangeLoadout(LoadoutIndex, true, [](const FCombatLoadout &, ECharacterClass) { return FText::GetEmpty(); }, KeepBond, OutRefusal))
     {
         return false;
     }
-    GetInventoryComponent()->SavedLoadouts[LoadoutIndex].RefreshActiveSlots(GetCharacterClass());
+    if (bMovesBonded)
+    {
+        OutRefusal = LOCTEXT("EvolutionBonded", "Bonded: a Spiritualist can release it.");
+        UE_LOG(LogWoRLoadout, Log, TEXT("%s: loadout %d keeps its bonded evolution"), *GetNameSafe(GetOwner()), LoadoutIndex);
+        return false;
+    }
+    GetInventoryComponent()->SavedLoadouts[LoadoutIndex].RefreshActiveSlots(GetCharacterClass()); // B-309d4: the change wrote the slots
+    if (Pool)
+    {
+        const FCombatLoadout &After = GetInventoryComponent()->SavedLoadouts[LoadoutIndex];
+        Pool->RecordLeftSets(WornBefore, After); // B-655: a set taken off stays one piece
+        const FGuid EvolutionAfter = LoadoutBond::PrimaryEvolutionOf(After);
+        if (EvolutionAfter.IsValid() && EvolutionAfter != EvolutionBefore)
+        {
+            Pool->BondEvolution(EvolutionAfter); // B-656 (D-285): put in the primary place, it is bonded (the screen asked)
+        }
+    }
     SwapGearEffects(OldGearEffects);
     if (UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr)
     {
@@ -1244,6 +1355,8 @@ bool ULoadoutComponent::TryChangeGear(int32 LoadoutIndex, TFunctionRef<void(FCom
     UE_LOG(LogWoRLoadout, Log, TEXT("%s: gear changed on loadout %d"), *GetNameSafe(GetOwner()), LoadoutIndex);
     return true;
 }
+
+// ==================== BATTLE PREPARATION ====================
 
 bool ULoadoutComponent::PrepareForBattle(UInventoryComponent *Inventory)
 {
@@ -1255,36 +1368,50 @@ bool ULoadoutComponent::PrepareForBattle(UInventoryComponent *Inventory)
         return false;
     }
 
+    // Not initialized yet - can't prepare
     if (Inv->SavedLoadouts.Num() == 0)
     {
         UE_LOG(LogTemp, Warning, TEXT("[LoadoutComponent] PrepareForBattle called before initialization"));
         return false;
     }
 
+    // B-091: a piece another party member wears leaves this loadout before the fight.
     ClaimSharedGear();
 
+    // Soft-fail: ValidateActiveLoadout broadcasts OnValidationFailed for each
+    // error but its return value is intentionally ignored. Combat proceeds
+    // with whatever's valid; validation surfaces warnings, not failures.
     ValidateActiveLoadout(Inventory);
 
+    // After surfacing the warnings, null every clearable invalidity so combat
+    // starts from a guaranteed-valid loadout. Runs before ApplyAutoEquip so the
+    // item-slot refill operates on the already-cleaned loadout.
     ClearInvalidSlots();
 
     BattleBandUses.Reset();
     FightItemUses.Reset();
     if (UsesPouchItems())
     {
-        // D-111, Q-155
-        // OBSOLETE (B-313)).
+        // B-313 (D-111, Q-155): a member's fight items are its pouch as it is; refills happen at rest spots.
+        // The preset's item slots are neither filled nor read (OBSOLETE (B-313)).
         UE_LOG(LogWoRLoadout, Verbose, TEXT("%s fights with its pouch: %d usable item stack(s)"), *GetNameSafe(GetOwner()),
                GetUsableItems().Num());
     }
     else if (Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex))
     {
-        // Q-313b
+        // Only an actor with no pouch (an enemy, an unbound test actor) still auto-equips its item slots: the
+        // enemies' own item list (Q-313b) is an editor move, so this stays until it lands (B-317c).
+        // Auto-equip refills item slots from the crystal inventory at combat
+        // start when the loadout's flag is set. Pass the LIVE loadout element
+        // (not a by-value accessor) so the Quantity writes persist.
         FCombatLoadout::ApplyAutoEquip(Inv->SavedLoadouts[Inv->ActiveLoadoutIndex], GetOwner());
     }
 
     bIsReadyForBattle = true;
     return true;
 }
+
+// ==================== RUNTIME COMBAT STATE ====================
 
 bool ULoadoutComponent::UseItem(int32 SlotIndex)
 {
@@ -1320,6 +1447,8 @@ bool ULoadoutComponent::UseItem(int32 SlotIndex)
 
     --Slot.Quantity;
 
+    // Combat use depletes the slot only — inventory is NOT touched (it was
+    // already debited at equip/auto-equip time under the transfer model).
     OnItemUsed.Broadcast(SlotIndex, Slot.CrystalId, Slot.Quantity);
     return true;
 }
@@ -1330,7 +1459,9 @@ bool ULoadoutComponent::UsesPouchItems() const
     return LoadoutFindPouch(GetOwner(), Key) != nullptr;
 }
 
-// OBSOLETE (B-354, D-143): Q-313's per-fight tier bands retired, so this only tells a gem (whole stack usable) from a stone or None (slot-only, 0).
+// OBSOLETE (B-354, D-143): Q-313's per-fight tier bands retired, so this only tells a gem (whole stack usable) from a
+// stone or None (slot-only, 0). Fold that check into CanUseCarriedItem / GetUsableItems and delete it with
+// BattleBandUses after Crown's PIE.
 int32 ULoadoutComponent::GetCarriedBandRoom(const FCrystalId &Id) const
 {
     return FLoadoutRules::GetUtilityBandIndex(Id) != INDEX_NONE ? MAX_int32 : 0;
@@ -1344,6 +1475,7 @@ int32 ULoadoutComponent::GetFightItemsLeft(const FCrystalId &Id) const
     {
         return 0;
     }
+    // Counted under the pouch's own key: an old single-stat stone is its StatStone there (B-353).
     const int32 BroughtLeft = InventoryConstants::ITEM_STACK_MAX - FightItemUses.FindRef(StatStone::Normalize(Id));
     return FMath::Clamp(Pool->GetCarriedCount(Key, Id), 0, FMath::Max(0, BroughtLeft));
 }
@@ -1360,6 +1492,7 @@ bool ULoadoutComponent::UseCarriedItem(const FCrystalId &Id)
         return false;
     }
     UInventoryComponent *Inv = GetInventoryComponent();
+    // The facade takes from the bound pouch only (UCrystalInventoryComponent::RemoveCount -> TakeCarried).
     if (!Inv || Inv->RemoveCrystal(Id, 1) <= 0)
     {
         return false;
@@ -1413,6 +1546,7 @@ TArray<USkillDataBase *> ULoadoutComponent::GetAllWeaponAttacks() const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // Primary weapon attack — OverrideAttack takes precedence over the asset attack.
     if (Loadout.HasPrimaryWeapon())
     {
         UWeaponData *Weapon = Loadout.PrimaryWeapon.WeaponEntry.Weapon;
@@ -1425,6 +1559,7 @@ TArray<USkillDataBase *> ULoadoutComponent::GetAllWeaponAttacks() const
         }
     }
 
+    // Secondary weapon attack (Generic only) — OverrideAttack takes precedence.
     if (GetCharacterClass() == ECharacterClass::Generic &&
         Loadout.SecondarySlotType == ESecondarySlotType::Weapon &&
         Loadout.SecondaryWeapon.IsValid())
@@ -1474,6 +1609,9 @@ TArray<USpellData *> ULoadoutComponent::GetAvailableSpells() const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // Broken Darkness (Model B): the castable set is the SINGLE active pool only —
+    // the base Darkness pool (InnateSpells) when Darkness is active, otherwise the
+    // matching absorbed-element pool. No always-on Darkness, no multi-pool append.
     if (AActor *OwnerActor = GetOwner())
     {
         UCharacterDataComponent *CharComp = OwnerActor->FindComponentByClass<UCharacterDataComponent>();
@@ -1503,6 +1641,7 @@ TArray<USpellData *> ULoadoutComponent::GetAvailableSpells() const
         }
     }
 
+    // Non-BD: the full equipped spell set (unchanged).
     TArray<USpellData *> Result = Loadout.GetAllSpells();
     UE_LOG(LogTemp, Verbose, TEXT("[GetAvailableSpells] Returning %d spells"), Result.Num());
     return Result;
@@ -1528,6 +1667,9 @@ ESpellSource ULoadoutComponent::ResolveSpellSource(USpellData *Spell) const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // 1. Innate pool — Caster InnateSpells plus BD per-element pools. BD-pool
+    //    spells are still Refraction-source (cast as Innate, just filtered by
+    //    absorption), so they belong here per the locked precedence.
     if (Loadout.InnateSpells.Contains(Spell))
     {
         return ESpellSource::Innate;
@@ -1540,6 +1682,7 @@ ESpellSource ULoadoutComponent::ResolveSpellSource(USpellData *Spell) const
         }
     }
 
+    // 2. Ring spells — primary ring (Generic/Caster) + Resonator ring loadout.
     if (Loadout.PrimarySlotType == EPrimarySlotType::Ring && Loadout.PrimaryRing.IsValid())
     {
         if (Loadout.PrimaryRing.GetAllSpells().Contains(Spell))
@@ -1555,12 +1698,14 @@ ESpellSource ULoadoutComponent::ResolveSpellSource(USpellData *Spell) const
         }
     }
 
-    // D-083
+    // A broken ring's F-tier spells stay castable (D-083) but drop out of its lists above (B-197).
     if (IsSpellFromBrokenRing(Spell))
     {
         return ESpellSource::RingCrystal;
     }
 
+    // 3. Weapon spells — primary weapon (when weapon-primary) + secondary
+    //    weapon (Generic only). Walks the same composition GetAllSpells uses.
     if (Loadout.HasPrimaryWeapon())
     {
         if (Loadout.PrimaryWeapon.GetAllSpells().Contains(Spell))
@@ -1576,11 +1721,15 @@ ESpellSource ULoadoutComponent::ResolveSpellSource(USpellData *Spell) const
         }
     }
 
+    // 4. Evolution spells (primary-slot evolution).
     if (Loadout.EvolutionSpells.Contains(Spell))
     {
         return ESpellSource::Evolution;
     }
 
+    // Default — the spell isn't in any loadout source. Either a stale reference
+    // or AI somehow picked a spell outside GetAvailableSpells. Log and default
+    // to Innate (matches prior hardcoded behaviour, so worst case is no regression).
     UE_LOG(LogTemp, Warning,
            TEXT("[ULoadoutComponent::ResolveSpellSource] Spell '%s' not in any loadout source list — defaulting to Innate (data inconsistency)"),
            *Spell->Name);
@@ -1602,6 +1751,8 @@ UObject *ULoadoutComponent::FindSpellCatalystHolder(USpellData *Spell) const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // 1. Innate pool wins first (matches ResolveSpellSource precedence) — no
+    //    catalyst holder for the caster's own refraction or BD-pool spells.
     if (Loadout.InnateSpells.Contains(Spell))
     {
         return nullptr;
@@ -1614,6 +1765,7 @@ UObject *ULoadoutComponent::FindSpellCatalystHolder(USpellData *Spell) const
         }
     }
 
+    // 2. Ring catalysts — primary ring (Generic/Caster) + Resonator ring loadout.
     if (Loadout.PrimarySlotType == EPrimarySlotType::Ring && Loadout.PrimaryRing.IsValid())
     {
         if (Loadout.PrimaryRing.GetAllSpells().Contains(Spell))
@@ -1629,6 +1781,8 @@ UObject *ULoadoutComponent::FindSpellCatalystHolder(USpellData *Spell) const
         }
     }
 
+    // 3. Weapon catalysts — primary weapon (when weapon-primary) + secondary
+    //    weapon (Generic only).
     if (Loadout.HasPrimaryWeapon())
     {
         if (Loadout.PrimaryWeapon.GetAllSpells().Contains(Spell))
@@ -1644,6 +1798,7 @@ UObject *ULoadoutComponent::FindSpellCatalystHolder(USpellData *Spell) const
         }
     }
 
+    // Evolution / Item / unmapped — no ring/weapon catalyst.
     return nullptr;
 }
 
@@ -1725,19 +1880,23 @@ TArray<USpellData *> ULoadoutComponent::GetPrimarySlotSpells() const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // Ring primary
     if (Loadout.PrimarySlotType == EPrimarySlotType::Ring && Loadout.PrimaryRing.IsValid())
     {
         Result = Loadout.PrimaryRing.GetAllSpells();
     }
+    // Evolution primary
     else if (Loadout.PrimarySlotType == EPrimarySlotType::Evolution)
     {
         Result = Loadout.EvolutionSpells;
     }
+    // Weapon primary with crystal
     else if (Loadout.HasPrimaryWeapon())
     {
         Result = Loadout.PrimaryWeapon.GetAllSpells();
     }
 
+    // Caster also has innate spells
     if (GetCharacterClass() == ECharacterClass::Caster)
     {
         Result.Append(Loadout.InnateSpells);
@@ -1763,11 +1922,13 @@ TArray<USpellData *> ULoadoutComponent::GetSecondarySlotSpells() const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // Only Generic has secondary
     if (GetCharacterClass() != ECharacterClass::Generic)
     {
         return Result;
     }
 
+    // Secondary weapon with crystal spells
     if (Loadout.SecondarySlotType == ESecondarySlotType::Weapon && Loadout.SecondaryWeapon.IsValid())
     {
         Result = Loadout.SecondaryWeapon.GetAllSpells();
@@ -1791,17 +1952,21 @@ TArray<USpellData *> ULoadoutComponent::GetActiveSlotSpells() const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // Resonator uses active ring
     if (GetCharacterClass() == ECharacterClass::Resonator)
     {
         return GetRingResonateSpells();
     }
 
+    // Generic dual-weapon: bShowPrimary IS a real gameplay toggle —
+    // only the shown weapon's spells are available.
     if (GetCharacterClass() == ECharacterClass::Generic && Loadout.HasPrimaryWeapon() &&
         Loadout.SecondarySlotType == ESecondarySlotType::Weapon)
     {
         return Loadout.bShowPrimary ? GetPrimarySlotSpells() : GetSecondarySlotSpells();
     }
 
+    // All other configurations: bShowPrimary is display-only, so all spells are available.
     return GetAvailableSpells();
 }
 
@@ -1810,7 +1975,7 @@ TArray<FItemLoadoutSlot> ULoadoutComponent::GetUsableItems() const
     FName PouchKey;
     if (const UPoolSubsystem *Pool = LoadoutFindPouch(GetOwner(), PouchKey))
     {
-        // D-111, D-117, D-250
+        // B-313 (D-111, D-117), D-250: the fight items picked from the member's pouch are its only item list.
         TArray<FItemLoadoutSlot> Carried;
         for (const FCrystalId &Picked : Pool->GetFightItems(PouchKey))
         {
@@ -1822,6 +1987,8 @@ TArray<FItemLoadoutSlot> ULoadoutComponent::GetUsableItems() const
                 Item.Quantity = Usable;
             }
         }
+        // A stable order for menus that index this list (the pick is in pick order).
+        // Stat stones share one type (B-353), so their stat breaks the tie.
         Carried.Sort([](const FItemLoadoutSlot &A, const FItemLoadoutSlot &B)
                      {
                          const FCrystalId &Left = A.CrystalId;
@@ -1850,12 +2017,16 @@ int32 ULoadoutComponent::GetUsableItemCount() const
     return GetUsableItems().Num();
 }
 
+// ==================== POST-BATTLE ====================
+
 void ULoadoutComponent::ResetBattleState()
 {
     bIsReadyForBattle = false;
     BattleBandUses.Reset();
     FightItemUses.Reset();
 }
+
+// ==================== QUICK SETUP ====================
 
 bool ULoadoutComponent::AutoPopulateLoadout(int32 LoadoutIndex, UInventoryComponent *Inventory)
 {
@@ -1875,17 +2046,19 @@ bool ULoadoutComponent::AutoPopulateLoadout(int32 LoadoutIndex, UInventoryCompon
     Loadout.Clear();
     Loadout.InitializeForClass(GetCharacterClass());
 
+    // Auto-assign first available weapon
     if (Inventory->Weapons.Num() > 0)
     {
         FWeaponLoadoutEntry Entry;
         Entry.WeaponEntry = Inventory->Weapons[0];
         Entry.InitializeFromWeapon();
-        Loadout.EditSlots(GetCharacterClass(), [&Entry](FCombatLoadout &Edited)
+        Loadout.EditSlots(GetCharacterClass(), [&Entry](FCombatLoadout &Edited) // B-309d3: through the slots
         {
             Edited.PutSlotAt(WornGearLayout::PRIMARY_INDEX, FLoadoutSlot::FromWeaponLoadoutEntry(Entry));
         });
     }
 
+    // Auto-assign items (one of each type, highest tier first)
     // TODO: Implement smarter auto-population
 
     return true;
@@ -1918,6 +2091,9 @@ void ULoadoutComponent::InitializeFromCharacterData(UCharacterData *CharacterDat
         return;
     }
 
+    // New path: InventoryComponent has already populated SavedLoadouts +
+    // ActiveLoadoutIndex from UInventoryData. LC just applies the
+    // BD pool runtime flag and returns.
     if (CharacterData->Inventory)
     {
         ApplyBDPoolsIfBroken();
@@ -1927,12 +2103,14 @@ void ULoadoutComponent::InitializeFromCharacterData(UCharacterData *CharacterDat
         return;
     }
 
+    // No Inventory - create empty loadout for manual setup
     UInventoryComponent *Inv = GetInventoryComponent();
     if (!Inv)
     {
         UE_LOG(LogTemp, Warning, TEXT("[ULoadoutComponent::InitializeFromCharacterData] No InventoryComponent found on owner — cannot seed empty loadout"));
         return;
     }
+    // B-311: the seed replaces the lore loadouts only; custom ones drawn from the pool stay.
     Inv->SavedLoadouts.RemoveAll([](const FCombatLoadout &Loadout) { return Loadout.bLore; });
     FCombatLoadout EmptyLoadout;
     EmptyLoadout.LoadoutName = TEXT("Default");
@@ -1945,11 +2123,19 @@ void ULoadoutComponent::InitializeFromCharacterData(UCharacterData *CharacterDat
     UE_LOG(LogTemp, Warning, TEXT("[LoadoutComponent] %s has no Inventory - created empty loadout. Assign UInventoryData on CharacterData."),
            *CharacterData->Name);
 
+    // Broken Darkness characters get their element-spell pools initialised.
     ApplyBDPoolsIfBroken();
 }
 
 void ULoadoutComponent::InitializeBDPools(FCombatLoadout &Loadout)
 {
+    // One pool per absorbable element other than Darkness. Darkness is the
+    // always-available default pool and lives in InnateSpells, not here.
+    // Idempotent — existing pools are kept, only missing ones are added.
+    // None is the upper sentinel: it sits just past the real absorbable elements,
+    // so iterating [0, None) covers Generic..Reality. The loop body skips Darkness
+    // and anything CanAbsorbElement rejects (Generic / None / Reality), leaving the
+    // 7 element pools (Fire/Water/Earth/Wind/Light/Lightning/Void).
     for (uint8 i = 0; i < static_cast<uint8>(ESpellElement::None); ++i)
     {
         const ESpellElement Elem = static_cast<ESpellElement>(i);
@@ -1991,26 +2177,32 @@ void ULoadoutComponent::ApplyBDPoolsIfBroken()
     }
     if (Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex))
     {
+        // Pass by reference into the live inventory array so InitializeBDPools'
+        // mutations land on the active loadout, not a copy.
         InitializeBDPools(Inv->SavedLoadouts[Inv->ActiveLoadoutIndex]);
     }
 }
+
+// ==================== COMBAT ACCESSORS ====================
 
 void ULoadoutComponent::NotifyApparelChanged()
 {
     if (UCharacterDataComponent *Data = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr)
     {
-        Data->RecomputeMaxPools();
+        Data->RecomputeMaxPools(); // gear HP
     }
     UInventoryComponent *Inv = GetInventoryComponent();
     if (Inv)
     {
-        Inv->WriteWornGear();  // D-221
+        Inv->WriteWornGear(); // D-221 (B-506): apparel is on the record too
     }
-    OnLoadoutChanged.Broadcast(Inv ? Inv->ActiveLoadoutIndex : 0);
+    OnLoadoutChanged.Broadcast(Inv ? Inv->ActiveLoadoutIndex : 0); // GAS stats and resistances re-sync on this
 }
 
 void ULoadoutComponent::NotifyActiveWeaponChanged()
 {
+    // B-302: every gear change announces here. B-309d4: the writers change the slots; the in-step check (not a full
+    // rebuild) catches a loadout authored in the old fields, for the readers of Slots that skip GetActiveLoadoutInStep.
     if (UInventoryComponent *Inv = GetInventoryComponent())
     {
         if (Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex))
@@ -2018,11 +2210,12 @@ void ULoadoutComponent::NotifyActiveWeaponChanged()
             Inv->SavedLoadouts[Inv->ActiveLoadoutIndex].EnsureSlotsInStep(GetCharacterClass());
         }
     }
+    // GetActiveWeapon warns when there is no inventory; with none there is no weapon to announce.
     UWeaponData *ActiveWeapon = GetInventoryComponent() ? GetActiveWeapon() : nullptr;
     RecordWeaponInHand();
     if (UInventoryComponent *Inv = GetInventoryComponent())
     {
-        Inv->WriteWornGear();  // D-221
+        Inv->WriteWornGear(); // D-221 (B-506): every gear change reaches the record at once (CS-8)
     }
     if (ActiveWeapon == LastNotifiedWeapon)
     {
@@ -2036,7 +2229,7 @@ void ULoadoutComponent::NotifyActiveWeaponChanged()
 
 UWeaponData *ULoadoutComponent::GetActiveWeapon() const
 {
-    // D-110
+    // B-304 (D-110): forwards to the one active-slot rule.
     const FLoadoutSlot *Slot = GetActiveSlot(EGearKind::Weapon);
     return Slot ? Slot->Gear.GetWeapon() : nullptr;
 }
@@ -2094,6 +2287,7 @@ UWeaponData *ULoadoutComponent::GetSecondaryWeapon() const
 
 URingData *ULoadoutComponent::GetPrimaryRing() const
 {
+    // B-304: a Generic's or Refractor's adapter is its active adapter (a Resonator's lives in its adapter loadout).
     if (GetCharacterClass() == ECharacterClass::Resonator)
     {
         return nullptr;
@@ -2104,6 +2298,7 @@ URingData *ULoadoutComponent::GetPrimaryRing() const
 
 URingData *ULoadoutComponent::GetActiveRing() const
 {
+    // B-304: the Resonator's active adapter (others answer through GetPrimaryRing, as before).
     if (GetCharacterClass() != ECharacterClass::Resonator)
     {
         return nullptr;
@@ -2114,7 +2309,7 @@ URingData *ULoadoutComponent::GetActiveRing() const
 
 UEvolutionItemData *ULoadoutComponent::GetPrimaryEvolution() const
 {
-    return GetCharacterSlotEvolution().Item;
+    return GetCharacterSlotEvolution().Item; // B-357e: through the one resolve path
 }
 
 TArray<FEquippedCrystalSlot> ULoadoutComponent::GetEquippedCrystals() const
@@ -2138,6 +2333,8 @@ TArray<FEquippedCrystalSlot> ULoadoutComponent::GetEquippedCrystals() const
         }
         else if (Attachment.IsAugmentStone())
         {
+            // A augment stone stores its FCrystalId{sub-type, Tier} in the Crystal
+            // slot — carry it so the emitted crystal slot keeps its identity.
             Slot.CrystalId = Attachment.Crystal.Id;
         }
         else if (Attachment.IsEvolution())
@@ -2148,6 +2345,11 @@ TArray<FEquippedCrystalSlot> ULoadoutComponent::GetEquippedCrystals() const
         Result.Add(Slot);
     };
 
+    // Weapons — read attachment from the runtime inventory entry, not the asset.
+    // The asset-side UWeaponData::AttachedItem field is a design-time default
+    // and carries no runtime durability/broken state; the runtime attachment
+    // preserves state across combats and is the actual source of truth for
+    // "what is attached to this weapon right now."
     if (const FWeaponLoadoutEntry *PrimaryLoadout = GetPrimaryWeaponLoadout())
     {
         AddAttachment(PrimaryLoadout->WeaponEntry.AttachedItem,
@@ -2159,6 +2361,7 @@ TArray<FEquippedCrystalSlot> ULoadoutComponent::GetEquippedCrystals() const
                       SecondaryLoadout->WeaponEntry.Weapon, SecondaryLoadout->WeaponEntry.PersistentID);
     }
 
+    // Primary ring (Generic / Caster) — runtime entry
     const FRingLoadoutEntry *PrimaryRingLoadout = GetPrimaryRingLoadout();
     if (PrimaryRingLoadout)
     {
@@ -2166,6 +2369,8 @@ TArray<FEquippedCrystalSlot> ULoadoutComponent::GetEquippedCrystals() const
                       PrimaryRingLoadout->RingEntry.Ring, PrimaryRingLoadout->RingEntry.PersistentID);
     }
 
+    // Resonator ring loadout — every ring in the array, runtime entry. B-480: a Generic's adapter entry can be the
+    // primary ring above (its adapter in use), so it is listed once.
     const FCombatLoadout &ActiveLoadout = GetActiveLoadout();
     for (const FRingLoadoutEntry &Entry : ActiveLoadout.RingLoadout)
     {
@@ -2175,6 +2380,7 @@ TArray<FEquippedCrystalSlot> ULoadoutComponent::GetEquippedCrystals() const
         }
     }
 
+    // Evolution crystal slot — no inventory entry, evolution IS the crystal.
     if (UEvolutionItemData *Evolution = GetPrimaryEvolution())
     {
         FEquippedCrystalSlot Slot;
@@ -2200,6 +2406,8 @@ bool ULoadoutComponent::HasEquippedSourceForElement(AActor *Actor, ESpellElement
         return false;
     }
 
+    // GetEquippedCrystals already covers weapon/ring crystals and the primary
+    // evolution slot. A crystal channels its associated element.
     for (const FEquippedCrystalSlot &Slot : Loadout->GetEquippedCrystals())
     {
         switch (Slot.Kind)
@@ -2290,6 +2498,9 @@ void ULoadoutComponent::ToggleEquipment()
     UE_LOG(LogTemp, Verbose, TEXT("[LoadoutComponent] Toggled equipment: bShowPrimary = %s"),
            Loadout.bShowPrimary ? TEXT("true") : TEXT("false"));
 
+    // Notify TurnManager so cached BonusTurnSpeed re-reads for this actor.
+    // Out-of-combat / pre-combat case: actor isn't in Combatants, the loop in
+    // OnActorSpeedChanged simply finds no match and returns — safe no-op.
     if (UWorld *World = GetWorld())
     {
         if (UGameInstance *GI = World->GetGameInstance())
@@ -2303,6 +2514,9 @@ void ULoadoutComponent::ToggleEquipment()
 
     SwapGearEffects(OldGearEffects);
 
+    // Active equipment changed → recompute the stat-derived pools (equipment
+    // BonusMaxHP/BonusMaxEnergy; the weapon's and ring's pool stones, B-082). Does NOT
+    // touch CurrentHP/EP (overcap-not-clamp) — see RecomputeMaxPools doc.
     if (UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr)
     {
         CharComp->RecomputeMaxPools();
@@ -2325,17 +2539,21 @@ bool ULoadoutComponent::HasWeaponAccess() const
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
     const bool bIsGeneric = GetCharacterClass() == ECharacterClass::Generic;
 
+    // Evolution primary = no weapon access
     if (Loadout.PrimarySlotType == EPrimarySlotType::Evolution)
     {
+        // Evolved Generic can still use secondary weapon
         if (bIsGeneric &&
             Loadout.SecondarySlotType == ESecondarySlotType::Weapon &&
             Loadout.SecondaryWeapon.IsValid())
         {
             return true;
         }
+        // Caster/Resonator lose all weapon access when evolved
         return false;
     }
 
+    // Ring primary - only Generic with secondary weapon has access
     if (Loadout.PrimarySlotType == EPrimarySlotType::Ring)
     {
         return bIsGeneric &&
@@ -2343,6 +2561,7 @@ bool ULoadoutComponent::HasWeaponAccess() const
                Loadout.SecondaryWeapon.IsValid();
     }
 
+    // Weapon primary - check if any weapon exists
     return Loadout.PrimaryWeapon.IsValid() ||
            (bIsGeneric &&
             Loadout.SecondarySlotType == ESecondarySlotType::Weapon &&
@@ -2351,6 +2570,7 @@ bool ULoadoutComponent::HasWeaponAccess() const
 
 bool ULoadoutComponent::IsArmed() const
 {
+    // Armed iff combat layer has a weapon. bShowPrimary controls stance display only.
     return GetActiveWeapon() != nullptr;
 }
 bool ULoadoutComponent::IsEvolved() const
@@ -2368,6 +2588,7 @@ bool ULoadoutComponent::IsEvolved() const
 
     return Inv->SavedLoadouts[Inv->ActiveLoadoutIndex].PrimarySlotType == EPrimarySlotType::Evolution;
 }
+// ==================== EQUIPMENT STATE HELPERS ====================
 
 bool ULoadoutComponent::HasSecondaryEquipment() const
 {
@@ -2389,7 +2610,8 @@ bool ULoadoutComponent::HasSecondaryEquipment() const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
-    // D-027
+    // B-099 (D-027): an evolution primary keeps the secondary weapon (GetActiveWeaponLoadout
+    // fights with it, FCombatCapabilities lists it).
     if (Loadout.SecondarySlotType == ESecondarySlotType::Weapon)
     {
         return Loadout.SecondaryWeapon.IsValid();
@@ -2400,8 +2622,11 @@ bool ULoadoutComponent::HasSecondaryEquipment() const
 
 bool ULoadoutComponent::HasRingInSecondary() const
 {
+    // The Generic secondary slot holds a weapon only (ESecondarySlotType), whatever the primary.
     return false;
 }
+
+// ==================== STANCE & ANIMATION ====================
 
 UStanceData *ULoadoutComponent::GetCurrentStance() const
 {
@@ -2411,12 +2636,13 @@ UStanceData *ULoadoutComponent::GetCurrentStance() const
         return nullptr;
     }
 
-    // OBSOLETE: the old bShowPrimary / PrimarySlotType walk that stood here.
+    // B-503p: the stance is the ACTIVE weapon's, the one the fight swings (an evolution primary leaves a Generic its
+    // secondary, a ring primary none: unarmed). OBSOLETE: the old bShowPrimary / PrimarySlotType walk that stood here.
     const FWeaponLoadoutEntry *ShownWeapon = GetActiveWeaponLoadout();
 
     if (ShownWeapon && ShownWeapon->WeaponEntry.Weapon)
     {
-        // D-209
+        // B-477 (D-209): a pair stands in its main hand's dual-wield stance (its own stance when unset).
         UStanceData *SetStance = IsWeaponSetPaired(*ShownWeapon) ? WeaponSetRules::GetSetStance(*ShownWeapon) : ShownWeapon->WeaponEntry.Weapon->WeaponStance;
         if (SetStance)
         {
@@ -2446,6 +2672,7 @@ USkillDataBase *ULoadoutComponent::GetCurrentAttack() const
         return nullptr;
     }
 
+    // Per-loadout attack override takes precedence over the weapon asset's attack.
     if (WeaponEntry->OverrideAttack)
     {
         return WeaponEntry->OverrideAttack;
@@ -2453,6 +2680,8 @@ USkillDataBase *ULoadoutComponent::GetCurrentAttack() const
 
     return WeaponEntry->WeaponEntry.Weapon ? WeaponEntry->WeaponEntry.Weapon->WeaponAttack : nullptr;
 }
+
+// ==================== SPELL ACCESS ====================
 
 TArray<USpellData *> ULoadoutComponent::GetWeaponResonateSpells() const
 {
@@ -2464,7 +2693,7 @@ TArray<USpellData *> ULoadoutComponent::GetWeaponResonateSpells() const
         return Result;
     }
 
-    // D-027
+    // Only evolved weapons have resonate spells; none since D-027 (B-098, WeaponSpellRules)
     if (!WeaponSpellRules::WeaponsGiveSpells() || !WeaponEntry->WeaponEntry.IsEvolved())
     {
         return Result;
@@ -2472,6 +2701,7 @@ TArray<USpellData *> ULoadoutComponent::GetWeaponResonateSpells() const
 
     if (!WeaponEntry->WeaponEntry.AttachedItem.IsEmpty())
     {
+        // Get spells from weapon's assigned spells (no longer from crystal)
         Result = WeaponEntry->WeaponEntry.AssignedSpells;
     }
     return Result;
@@ -2494,6 +2724,7 @@ TArray<USpellData *> ULoadoutComponent::GetRingResonateSpells() const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // Caster with ring primary
     if (GetCharacterClass() == ECharacterClass::Caster && Loadout.PrimarySlotType == EPrimarySlotType::Ring)
     {
         const FRingLoadoutEntry *RingEntry = GetPrimaryRingLoadout();
@@ -2503,6 +2734,7 @@ TArray<USpellData *> ULoadoutComponent::GetRingResonateSpells() const
         }
     }
 
+    // Resonator uses active ring
     if (GetCharacterClass() == ECharacterClass::Resonator)
     {
         const FRingLoadoutEntry *RingEntry = GetActiveRingLoadout();
@@ -2515,8 +2747,12 @@ TArray<USpellData *> ULoadoutComponent::GetRingResonateSpells() const
     return Result;
 }
 
+// ==================== LOADOUT ENTRY ACCESSORS ====================
+
 const FWeaponLoadoutEntry *ULoadoutComponent::GetActiveWeaponLoadout() const
 {
+    // B-304: the old entry behind the active weapon slot.
+    // One in-step walk, then the slot (B-304 review: the forwards used to walk twice).
     const FCombatLoadout *Loadout = GetActiveLoadoutInStep();
     const FLoadoutSlot *Slot = Loadout ? GetActiveSlotIn(*Loadout, EGearKind::Weapon) : nullptr;
     return Slot ? Loadout->GetLegacyWeaponEntry(static_cast<int32>(Slot - Loadout->Slots.GetData())) : nullptr;
@@ -2544,7 +2780,7 @@ const FRuntimeAttachedItem *ULoadoutComponent::GetStoneRingStoneSocket() const
 
 float ULoadoutComponent::GetAttachedStonePercent(ESubStat Stat) const
 {
-    // D-141
+    // B-351 (D-141): the stone sockets of the weapon and adapter in use, plus a pre-B-351 stone in an element socket.
     float Total = 0.0f;
     for (const FRuntimeAttachedItem *Attachment : {GetActiveWeaponAttachment(), GetStoneRingAttachment(),
                                                    GetActiveWeaponStoneSocket(), GetStoneRingStoneSocket()})
@@ -2567,6 +2803,9 @@ float ULoadoutComponent::GetAttachedStonePercentForType(ECrystalType StoneType) 
 
 const FRuntimeAttachedItem *ULoadoutComponent::GetActiveWeaponAttachment() const
 {
+    // Single source for the GetActiveWeaponLoadout()->WeaponEntry.GetAttachedItem() idiom.
+    // Returns a pointer into the live loadout entry, or nullptr when no active weapon — so
+    // callers null-check exactly where they previously guarded the active-weapon lookup.
     if (const FWeaponLoadoutEntry *ActiveWeapon = GetActiveWeaponLoadout())
     {
         return &ActiveWeapon->WeaponEntry.GetAttachedItem();
@@ -2617,6 +2856,7 @@ const FWeaponLoadoutEntry *ULoadoutComponent::GetSecondaryWeaponLoadout() const
 
 const FRingLoadoutEntry *ULoadoutComponent::GetPrimaryRingLoadout() const
 {
+    // B-304: the old entry behind a Generic's or Refractor's adapter.
     if (GetCharacterClass() == ECharacterClass::Resonator)
     {
         return nullptr;
@@ -2626,6 +2866,7 @@ const FRingLoadoutEntry *ULoadoutComponent::GetPrimaryRingLoadout() const
 
 const FRingLoadoutEntry *ULoadoutComponent::GetActiveRingLoadout() const
 {
+    // B-304: the old entry behind the Resonator's active adapter.
     if (GetCharacterClass() != ECharacterClass::Resonator)
     {
         return nullptr;
@@ -2648,7 +2889,7 @@ FCombatLoadout *ULoadoutComponent::GetActiveLoadoutInStep() const
         return nullptr;
     }
     FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
-    Loadout.EnsureSlotsInStep(GetCharacterClass());
+    Loadout.EnsureSlotsInStep(GetCharacterClass()); // a loadout authored in the old fields (a preset, a spec) reads right
     return &Loadout;
 }
 
@@ -2660,7 +2901,8 @@ bool ULoadoutComponent::IsWornByAnother(const FGuid &GearID) const
     }
     const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
     const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
-    // TODO: count only a wearer who is in the party, as ClaimActiveSharedGear does (its party lookup is private to the inventory); a stale wearer key would hide the piece.
+    // TODO: count only a wearer who is in the party, as ClaimActiveSharedGear does (its party lookup is private to the
+    // inventory); a stale wearer key would hide the piece. The clash step still strips worn pieces before a fight.
     const FName Wearer = Pool ? Pool->GetWearer(GearID) : NAME_None;
     if (Wearer.IsNone())
     {
@@ -2670,6 +2912,7 @@ bool ULoadoutComponent::IsWornByAnother(const FGuid &GearID) const
     if (WearerKeyData.Get() != Data)
     {
         WearerKeyData = Data;
+        // B-360b: the pawn's member key (a copy of a shared character wears under its own key).
         WearerKey = UPoolSubsystem::GetCharacterKey(GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr);
     }
     return Wearer != WearerKey;
@@ -2677,13 +2920,14 @@ bool ULoadoutComponent::IsWornByAnother(const FGuid &GearID) const
 
 bool ULoadoutComponent::IsWeaponSetPaired(const FWeaponLoadoutEntry &Weapon) const
 {
-    // D-209
+    // B-477 (D-209): only a Generic's valid pair counts; anything else waits for the pre-fight clean (OffHandWeapon).
     return GetCharacterClass() == ECharacterClass::Generic && WeaponSetRules::IsValidPair(Weapon);
 }
 
 void ULoadoutComponent::ForEachContributingGear(TFunctionRef<void(const FWeaponLoadoutEntry *, const FRingLoadoutEntry *)> Visit) const
 {
-    // Q-244, D-111
+    // Q-244 (A): the adapter in use, then the weapon in hand, for every class (the evolution seat is the caller's).
+    // Each is the live entry behind its slot, not the mirror's copy, so levels and rolls are current (D-111).
     const FRingLoadoutEntry *Adapter = GetActiveAdapterLegacyEntry();
     if (Adapter && Adapter->RingEntry.Ring)
     {
@@ -2704,6 +2948,7 @@ const FLoadoutSlot *ULoadoutComponent::GetActiveSlot(EGearKind Kind) const
 
 const FLoadoutSlot *ULoadoutComponent::GetActiveSlotIn(const FCombatLoadout &Loadout, EGearKind Kind) const
 {
+    // A Resonator's adapters are its adapter loadout only (GetActiveRing); a stray primary ring is never one in use.
     const bool bAdapterLoadoutOnly = Kind == EGearKind::Adapter && GetCharacterClass() == ECharacterClass::Resonator;
     const auto IsUsable = [this, &Loadout, Kind, bAdapterLoadoutOnly](int32 Index)
     {
@@ -2723,7 +2968,8 @@ const FLoadoutSlot *ULoadoutComponent::GetActiveSlotIn(const FCombatLoadout &Loa
     {
         return &Loadout.Slots[Active];
     }
-    // D-110
+    // D-110: no primary rule. With the active slot empty (or its piece worn by another member, B-221b), the first
+    // usable slot of the kind is the one in use.
     for (int32 Index = 0; Index < Loadout.Slots.Num(); ++Index)
     {
         if (IsUsable(Index))
@@ -2736,7 +2982,8 @@ const FLoadoutSlot *ULoadoutComponent::GetActiveSlotIn(const FCombatLoadout &Loa
 
 FText ULoadoutComponent::GetTurnSwitchRefusedReason() const
 {
-    // Q-170c, ET-19
+    // B-170c (Q-170c), B-170h2: a switch is always free, any number of times (ET-19 changes); the old timeline's
+    // one-switch-a-turn rule went with it.
     return FText::GetEmpty();
 }
 
@@ -2746,6 +2993,7 @@ bool ULoadoutComponent::TrySwitchActiveSlot(EGearKind Kind, FText &OutReason)
     {
         return TrySwitchSlotTo(Kind, INDEX_NONE, OutReason);
     }
+    // The next ring, wrapping over the valid ones (the command menu's rule; counts valid entries, indexes RingLoadout).
     const FCombatLoadout &Loadout = GetActiveLoadout();
     int32 RingCount = 0;
     for (const FRingLoadoutEntry &Entry : Loadout.RingLoadout)
@@ -2754,7 +3002,7 @@ bool ULoadoutComponent::TrySwitchActiveSlot(EGearKind Kind, FText &OutReason)
     }
     if (RingCount < 2)
     {
-        OutReason = FText::GetEmpty();
+        OutReason = FText::GetEmpty(); // nothing to switch to: no switch used, no re-equip side effects
         return false;
     }
     return TrySwitchSlotTo(Kind, (Loadout.ActiveRingIndex + 1) % RingCount, OutReason);
@@ -2769,6 +3017,7 @@ bool ULoadoutComponent::TrySwitchSlotTo(EGearKind Kind, int32 AdapterIndex, FTex
                Kind == EGearKind::Weapon ? TEXT("weapon") : TEXT("adapter"));
         return false;
     }
+    // A switch that changes nothing (no loadout, one adapter, a bad or the current index) doesn't use up the turn's switch.
     if (Kind == EGearKind::Weapon)
     {
         const bool bShowPrimaryBefore = GetActiveLoadout().bShowPrimary;
@@ -2811,7 +3060,8 @@ bool ULoadoutComponent::SwitchToWeaponOfSkill(const USkillDataBase *Skill)
     {
         return false;
     }
-    // D-207, ET-19
+    // D-207: the switch follows the skill as the menu's switch does (ET-19: free with action pips, the default; with
+    // them off, the turn's one switch).
     FText Refusal;
     const bool bSwitched = TrySwitchActiveSlot(EGearKind::Weapon, Refusal);
     UE_LOG(LogWoRLoadout, Log, TEXT("[LoadoutComponent] %s: '%s' is the other weapon's skill - %s"), *GetNameSafe(GetOwner()), *Skill->Name,
@@ -2842,6 +3092,7 @@ FText ULoadoutComponent::GetBrokenSourceReason(const USpellData *Spell) const
         return Spells.ContainsByPredicate([Spell](const USpellData *Assigned) { return Assigned == Spell; });
     };
 
+    // An innate spell is cast as innate even when a crystal also holds it (ResolveSpellSource's order).
     const UInventoryComponent *Inv = GetInventoryComponent();
     if (Inv && Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex))
     {
@@ -2852,11 +3103,12 @@ FText ULoadoutComponent::GetBrokenSourceReason(const USpellData *Spell) const
         {
             return FText::GetEmpty();
         }
-        // Q-159, D-083
+        // A broken primary evolution is kept (Q-159), so its Breakthrough spells grey out (D-083).
         if (GetCharacterSlotEvolution().IsBroken() && Lists(Loadout.EvolutionSpells))
         {
             return SourceBreakRules::BrokenEvolutionReason();
         }
+        // An intact ring is cast from before any weapon (ResolveSpellSource's order).
         const auto IntactRingLists = [&Lists](const FRingLoadoutEntry &Ring)
         {
             const FRuntimeAttachedItem &Attached = Ring.RingEntry.AttachedItem;
@@ -2869,11 +3121,16 @@ FText ULoadoutComponent::GetBrokenSourceReason(const USpellData *Spell) const
         }
     }
 
-    // Q-204, D-027
+    // B-204 (Q-204): the primary, then the secondary weapon (FCombatLoadout::GetAllSpells lists both);
+    // the first that holds the spell is the one the cast channels (FindSpellCatalystHolder's order).
+    // B-098 (D-027): weapons give no spells, so no weapon crystal channels (or greys out) one.
     for (const FWeaponLoadoutEntry *Weapon : WeaponSpellRules::WeaponsGiveSpells()
                                                  ? TArray<const FWeaponLoadoutEntry *>{GetPrimaryWeaponLoadout(), GetSecondaryWeaponLoadout()}
                                                  : TArray<const FWeaponLoadoutEntry *>())
     {
+        // B-197: the loadout's own overrides (FWeaponLoadoutEntry::AssignedSpells) come through the
+        // same crystal, so they grey out with it too.
+        // B-351d review: and the crystal's one-list picks.
         if (!Weapon || !(Lists(Weapon->WeaponEntry.AssignedSpells) || Lists(Weapon->AssignedSpells) || Lists(Weapon->WeaponEntry.SpellPicks)))
         {
             continue;
@@ -2908,6 +3165,7 @@ bool ULoadoutComponent::IsSpellFromBrokenRing(const USpellData *Spell) const
     {
         return Spells.ContainsByPredicate([Spell](const USpellData *Assigned) { return Assigned == Spell; });
     };
+    // An innate spell is cast as innate even when the ring also holds it (ResolveSpellSource's order).
     const UInventoryComponent *Inv = GetInventoryComponent();
     if (Inv && Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex))
     {
@@ -2918,6 +3176,7 @@ bool ULoadoutComponent::IsSpellFromBrokenRing(const USpellData *Spell) const
             return false;
         }
     }
+    // B-518: the ring's spells are its picks alone (its presets and the old AssignedSpells list don't play).
     return Lists(Ring->RingEntry.SpellPicks);
 }
 
@@ -2936,6 +3195,8 @@ FRuntimeAttachedItem *ULoadoutComponent::FindAttachedItemByHolder(UObject *Holde
 
     FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
+    // B-304: the piece the active-slot rule calls in use comes first, so wear lands where the getters say the
+    // character is fighting (a worn-elsewhere skip or a fallback can make that differ from the old fields' pick).
     if (const FWeaponLoadoutEntry *InHand = GetActiveWeaponLoadout(); InHand && InHand->WeaponEntry.Weapon == Holder)
     {
         return const_cast<FRuntimeAttachedItem *>(&InHand->WeaponEntry.AttachedItem);
@@ -2945,8 +3206,12 @@ FRuntimeAttachedItem *ULoadoutComponent::FindAttachedItemByHolder(UObject *Holde
         return const_cast<FRuntimeAttachedItem *>(&InUse->RingEntry.AttachedItem);
     }
 
+    // Weapon holder — match by Weapon pointer across primary/secondary slots,
+    // regardless of PrimarySlotType. A holder lookup is by identity, not slot.
     if (UWeaponData *Weapon = Cast<UWeaponData>(Holder))
     {
+        // B-310: a Generic showing its secondary is fighting with it, so with two identical weapons the wear goes
+        // there first (only a Generic has a secondary weapon).
         if (!Loadout.bShowPrimary && Loadout.SecondaryWeapon.WeaponEntry.Weapon == Weapon)
         {
             return &Loadout.SecondaryWeapon.WeaponEntry.AttachedItem;
@@ -2962,8 +3227,12 @@ FRuntimeAttachedItem *ULoadoutComponent::FindAttachedItemByHolder(UObject *Holde
         return nullptr;
     }
 
+    // Ring holder — primary ring slot (Generic/Caster), then Resonator
+    // RingLoadout array.
     if (URingData *Ring = Cast<URingData>(Holder))
     {
+        // B-310: the adapter in use first, so with two identical adapters the cast's wear lands on the one cast
+        // through, not on the first copy in the list.
         if (Loadout.RingLoadout.IsValidIndex(Loadout.ActiveRingIndex) && Loadout.RingLoadout[Loadout.ActiveRingIndex].RingEntry.Ring == Ring)
         {
             return &Loadout.RingLoadout[Loadout.ActiveRingIndex].RingEntry.AttachedItem;
@@ -3013,13 +3282,14 @@ FRuntimeAttachedItem *ULoadoutComponent::FindAttachedItemForSlot(const FEquipped
             return &Entry.RingEntry.AttachedItem;
         }
     }
-    // D-111
+    // A GUID that names nothing in the loadout: an asset match could be the other identical copy (D-111), so none.
     UE_LOG(LogTemp, Verbose, TEXT("[ULoadoutComponent::FindAttachedItemForSlot] GUID %s not in the active loadout"), *Slot.GearID.ToString());
     return nullptr;
 }
 
 FRuntimeAttachedItem ULoadoutComponent::GetCrystalEntryForSlot(const FEquippedCrystalSlot &Slot) const
 {
+    // const_cast as GetCrystalEntryByHolder: the lookup is shared with the mutating helpers; this only copies.
     const FRuntimeAttachedItem *Found = const_cast<ULoadoutComponent *>(this)->FindAttachedItemForSlot(Slot);
     return Found ? *Found : FRuntimeAttachedItem();
 }
@@ -3054,6 +3324,8 @@ int32 ULoadoutComponent::RepairCrystalEntryForSlot(const FEquippedCrystalSlot &S
 
 FRuntimeAttachedItem ULoadoutComponent::GetCrystalEntryByHolder(UObject *Holder) const
 {
+    // const_cast: the internal helper is non-const because it's shared with
+    // the mutating wrappers below. Get does not mutate — it takes a copy.
     FRuntimeAttachedItem *Entry = const_cast<ULoadoutComponent *>(this)->FindAttachedItemByHolder(Holder);
     return Entry ? *Entry : FRuntimeAttachedItem();
 }
@@ -3123,6 +3395,8 @@ int32 ULoadoutComponent::RepairActivePrimaryEvolution(int32 Amount)
 
 namespace LoadoutCarryInternal
 {
+    /** Every weapon and ring slot of Loadout that can hold an attachment, in a fixed order: its element socket and
+     *  (B-351b) its stone socket. */
     template <typename TLoadout, typename FFunc>
     void ForEachAttachmentSlot(TLoadout &Loadout, FFunc &&Func)
     {
@@ -3159,7 +3433,7 @@ FCarriedGearState ULoadoutComponent::SnapshotCarriedGear() const
             Entry.Holder = Holder;
             Entry.GearID = GearID;
             Entry.Attached = Attached;
-            Entry.StoneSocket = StoneSocket;
+            Entry.StoneSocket = StoneSocket; // B-351b
         }
     });
     Carried.bHasPrimaryEvolution = Loadout.PrimarySlotType == EPrimarySlotType::Evolution;
@@ -3181,7 +3455,9 @@ int32 ULoadoutComponent::ApplyCarriedGear(const FCarriedGearState &Carried)
     }
 
     FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
-    // D-111
+    // B-310 (D-111): matched by the owned item's GUID first, so an item gets its own wear wherever it sits. A slot
+    // with no GUID (asset-built gear) or an entry saved before B-310 falls back to the asset, in slot order, each
+    // carried entry used once.
     TBitArray<> Used(false, Carried.Attachments.Num());
     int32 Restored = 0;
     LoadoutCarryInternal::ForEachAttachmentSlot(Loadout, [&Carried, &Used, &Restored](UObject *Holder, const FGuid &GearID, FRuntimeAttachedItem &Attached,
@@ -3190,7 +3466,7 @@ int32 ULoadoutComponent::ApplyCarriedGear(const FCarriedGearState &Carried)
         const auto Take = [&](int32 i)
         {
             Attached = Carried.Attachments[i].Attached;
-            StoneSocket = Carried.Attachments[i].StoneSocket;
+            StoneSocket = Carried.Attachments[i].StoneSocket; // B-351b
             Used[i] = true;
             ++Restored;
         };
@@ -3219,7 +3495,7 @@ int32 ULoadoutComponent::ApplyCarriedGear(const FCarriedGearState &Carried)
     {
         Loadout.PrimaryEvolution = Carried.PrimaryEvolution;
     }
-    Inv->WriteLoadoutToOwned(Inv->ActiveLoadoutIndex);
+    Inv->WriteLoadoutToOwned(Inv->ActiveLoadoutIndex); // B-085: the owned gear starts the fight as carried
 
     UE_LOG(LogTemp, Verbose, TEXT("[ULoadoutComponent] %s: carried crystal state restored (%d of %d attachments%s)"),
            GetOwner() ? *GetOwner()->GetName() : TEXT("<null>"), Restored, Carried.Attachments.Num(),
@@ -3239,8 +3515,14 @@ bool ULoadoutComponent::ClearBrokenPrimaryEvolution()
     FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
     if (Loadout.PrimarySlotType == EPrimarySlotType::Evolution && Loadout.PrimaryEvolution.IsBroken())
     {
+        const FGuid Broken = Loadout.PrimaryEvolutionInstance;
         Loadout.PrimaryEvolution = FEvolutionAttachment();
-        Loadout.PrimaryEvolutionInstance = FGuid();
+        Loadout.PrimaryEvolutionInstance = FGuid(); // clear the instance ref too — no stale GUID (matches ClearPrimaryEvolution)
+        const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+        if (UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr)
+        {
+            Pool->ReleaseEvolutionBond(Broken); // B-656 (D-285): a broken evolution leaves its place, no Spiritualist needed
+        }
         return true;
     }
     return false;
@@ -3261,13 +3543,15 @@ bool ULoadoutComponent::ClearPrimaryEvolution()
         return false;
     }
 
+    // Unconditional empty (player-initiated removal) — slot type unchanged, like the broken sweep.
     Loadout.PrimaryEvolution = FEvolutionAttachment();
-    Loadout.PrimaryEvolutionInstance = FGuid();
+    Loadout.PrimaryEvolutionInstance = FGuid(); // clear the instance ref too — no stale GUID for an empty slot
     return true;
 }
 
 void ULoadoutComponent::SetActiveRingIndex(int32 NewIndex)
 {
+    // B-302: an adapter switch announces too, so the slot mirror's active adapter follows it.
     const FActiveWeaponChangeScope ActiveWeaponScope(*this);
     UInventoryComponent *Inv = GetInventoryComponent();
     if (!Inv)
@@ -3292,6 +3576,9 @@ void ULoadoutComponent::SetActiveRingIndex(int32 NewIndex)
 
     UE_LOG(LogTemp, Verbose, TEXT("[LoadoutComponent] Set ActiveRingIndex to %d"), NewIndex);
 
+    // Notify TurnManager so cached BonusTurnSpeed re-reads for this actor.
+    // Out-of-combat / pre-combat case: actor isn't in Combatants, the loop in
+    // OnActorSpeedChanged simply finds no match and returns — safe no-op.
     if (UWorld *World = GetWorld())
     {
         if (UGameInstance *GI = World->GetGameInstance())
@@ -3305,6 +3592,9 @@ void ULoadoutComponent::SetActiveRingIndex(int32 NewIndex)
 
     SwapGearEffects(OldGearEffects);
 
+    // Active equipment changed → recompute the stat-derived pools (equipment
+    // BonusMaxHP/BonusMaxEnergy; the weapon's and ring's pool stones, B-082). Does NOT
+    // touch CurrentHP/EP (overcap-not-clamp) — see RecomputeMaxPools doc.
     if (UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr)
     {
         CharComp->RecomputeMaxPools();
@@ -3317,6 +3607,7 @@ void ULoadoutComponent::SwapGearEffects(const TArray<FGatheredEffect> &OldGearEf
     UWorld *World = GetWorld();
     UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
     USkillEffectManager *Effects = WoRFight::Get<USkillEffectManager>(GI);
+    // Out of a fight, battle prep gathers the gear when the next one starts.
     if (!Owner || !Effects || !Effects->IsGearArmed(Owner))
     {
         return;
@@ -3340,7 +3631,7 @@ bool ULoadoutComponent::SwitchToNextUsableSlot(EGearKind Kind)
 {
     if (Kind == EGearKind::Weapon)
     {
-        return false;
+        return false; // weapons only switch when the player asks
     }
     const FCombatLoadout &Loadout = GetActiveLoadout();
     const int32 RingCount = Loadout.RingLoadout.Num();
@@ -3365,6 +3656,7 @@ bool ULoadoutComponent::SwitchToNextUsableSlot(EGearKind Kind)
 
 void ULoadoutComponent::HandleCrystalBroken(UObject *Holder, const FBrokenCrystalPayload &Payload)
 {
+    // Weapon crystals don't switch rings.
     if (!Cast<URingData>(Holder))
     {
         return;
@@ -3486,6 +3778,7 @@ void ULoadoutComponent::DebugClearAndReportValidation()
 
 bool ULoadoutComponent::ShouldUseWeaponParry() const
 {
+    // Read the per-weapon loadout-entry flag for the active weapon.
     if (const FWeaponLoadoutEntry *WeaponEntry = GetActiveWeaponLoadout())
     {
         return WeaponEntry->bUseWeaponParryAnimation;
@@ -3525,6 +3818,7 @@ UAnimMontage *ULoadoutComponent::GetBlockMontage() const
 
 UAnimMontage *ULoadoutComponent::GetParryMontage() const
 {
+    // Weapon-entry preference for the weapon's own parry animation.
     if (ShouldUseWeaponParry())
     {
         if (UWeaponData *Weapon = GetActiveWeapon())
@@ -3536,6 +3830,7 @@ UAnimMontage *ULoadoutComponent::GetParryMontage() const
         }
     }
 
+    // Fall back to the character's parry montage from the Cosmetics asset.
     UCharacterData *CharData = GetOwnerCharacterData();
     if (!CharData)
     {
@@ -3551,15 +3846,17 @@ EGuardStyle ULoadoutComponent::ResolveGuardStyle(bool bWeaponInHand, const FGuid
     {
         return EGuardStyle::Unarmed;
     }
-    // D-170, Q-392
-    // TODO: D-024 (the loadout screen's equip action): set Weapon there and drop the remembered weapon id.
+    // D-170: equipping a weapon makes the weapon guard the default, so Unarmed holds only for the weapon put away.
+    // TODO: D-024 (the loadout screen's equip action): set Weapon there and drop the remembered weapon id. Until one
+    // equip-commit path exists, re-equipping the same weapon keeps Unarmed (Q-392). A weapon with no id (enemy / test
+    // weapons) never matches, so any weapon in hand brings the weapon guard back.
     return (Chosen == EGuardStyle::Unarmed && ChosenWithWeaponId.IsValid() && ActiveWeaponId == ChosenWithWeaponId) ? EGuardStyle::Unarmed
                                                                                      : EGuardStyle::Weapon;
 }
 
 void ULoadoutComponent::RecordWeaponInHand() const
 {
-    // D-218
+    // B-503s2 (D-218): the next pool draw rebuilds the loadout, so the weapon in hand lives on the member's record.
     const FPartyMember *Record = GetOwner() && GetOwner()->HasAuthority() ? FindGuardRecord() : nullptr;
     const FWeaponLoadoutEntry *InHand = Record && GetInventoryComponent() && GetActiveWeapon() ? GetActiveWeaponLoadout() : nullptr;
     const FGuid WeaponId = InHand ? InHand->WeaponEntry.PersistentID : FGuid();
@@ -3599,7 +3896,7 @@ bool ULoadoutComponent::GetFieldAttackPick(FFieldAttackEntry &OutPick) const
     const FWeaponLoadoutEntry *WeaponEntry = GetInventoryComponent() && GetActiveWeapon() ? GetActiveWeaponLoadout() : nullptr;
     if (Entries[Index].WeaponId.IsValid() && (!WeaponEntry || WeaponEntry->WeaponEntry.PersistentID != Entries[Index].WeaponId))
     {
-        return false;
+        return false; // the fight changed the weapon in hand since the pick
     }
     OutPick = Entries[Index];
     return true;
@@ -3611,7 +3908,7 @@ EGuardStyle ULoadoutComponent::GetGuardStyle() const
     FFieldAttackEntry Pick;
     if (GetFieldAttackPick(Pick))
     {
-        return Pick.IsSwing() && WeaponEntry ? EGuardStyle::Weapon : EGuardStyle::Unarmed;  // D-218
+        return Pick.IsSwing() && WeaponEntry ? EGuardStyle::Weapon : EGuardStyle::Unarmed; // B-503s (D-218): the pick guards
     }
     const FGuid ActiveWeaponId = WeaponEntry ? WeaponEntry->WeaponEntry.PersistentID : FGuid();
     const FPartyMember *Record = FindGuardRecord();
@@ -3621,6 +3918,8 @@ EGuardStyle ULoadoutComponent::GetGuardStyle() const
 
 namespace LoadoutGuardSync
 {
+    /** B-392b: on a co-op guest, its own player state, which tells the host (the host plays the guard and picks the
+     *  parry visual); null on the host or alone. */
     AWoRPlayerState *GetGuestToTellHost(const UWorld *World)
     {
         if (!World || World->GetNetMode() != NM_Client)
@@ -3643,12 +3942,14 @@ bool ULoadoutComponent::SetGuardStyle(EGuardStyle Style)
     const FGuid GuardWeaponId = Style == EGuardStyle::Unarmed ? WeaponEntry->WeaponEntry.PersistentID : FGuid();
     if (Style == EGuardStyle::Unarmed && !GuardWeaponId.IsValid())
     {
+        // Unarmed holds only while the put-away weapon is in hand, found by its id; without one it would never hold.
         UE_LOG(LogWoRLoadout, Warning, TEXT("%s: the weapon in hand has no persistent id; Unarmed refused (B-392)"),
                *GetNameSafe(GetOwner()));
         return false;
     }
     LocalGuardStyle = Style;
     LocalGuardWeaponId = GuardWeaponId;
+    // B-348b's rule: only a pawn stamped with its member id writes the record, never an enemy sharing its asset.
     if (FindGuardRecord())
     {
         const UCharacterDataComponent *CharComp = GetOwner()->FindComponentByClass<UCharacterDataComponent>();
@@ -3660,7 +3961,7 @@ bool ULoadoutComponent::SetGuardStyle(EGuardStyle Style)
     }
     if (AWoRPlayerState *Guest = LoadoutGuardSync::GetGuestToTellHost(GetWorld()))
     {
-        Guest->ServerSetGuard(GetOwner(), Style);  // D-103
+        Guest->ServerSetGuard(GetOwner(), Style); // B-392b (D-103): the host applies it to its copy and its record
     }
     UE_LOG(LogWoRLoadout, Log, TEXT("%s: guard set to %s (B-392)"), *GetNameSafe(GetOwner()),
            *StaticEnum<EGuardStyle>()->GetNameStringByValue(static_cast<int64>(Style)));
@@ -3687,7 +3988,7 @@ void ULoadoutComponent::SetParryElementPriority(EParryElementPriority Priority)
     }
     if (AWoRPlayerState *Guest = LoadoutGuardSync::GetGuestToTellHost(GetWorld()))
     {
-        Guest->ServerSetParryPriority(GetOwner(), Priority);  // D-103
+        Guest->ServerSetParryPriority(GetOwner(), Priority); // B-392b (D-103): the host picks the parry visual
     }
     UE_LOG(LogWoRLoadout, Log, TEXT("%s: parry colour priority set to %s (B-393)"), *GetNameSafe(GetOwner()),
            *StaticEnum<EParryElementPriority>()->GetNameStringByValue(static_cast<int64>(Priority)));
@@ -3756,7 +4057,7 @@ UAnimMontage *ULoadoutComponent::GetItemUseAnimation(bool bIsSelfTarget) const
 
 namespace LoadoutBoundSkin
 {
-    // D-033
+    /** B-279b (D-033): the character whose skin Wearer wears, so its bound gear gets the bonus; null without one. */
     const UCharacterData *GetWornSkinFor(const UActorComponent &Component, const UCharacterData *Wearer)
     {
         const UWorld *World = Component.GetWorld();
@@ -3799,25 +4100,38 @@ UInventoryComponent *ULoadoutComponent::GetInventoryComponent() const
 
 namespace
 {
+	/** B-378b: the curse subsystem when this loadout's character is one its player's curses weaken; else null. */
 	const UCurseSubsystem *CursesFor(const ULoadoutComponent &Loadout)
 	{
 		const UGameInstance *GI = Loadout.GetOwner() ? Loadout.GetOwner()->GetGameInstance() : nullptr;
 		const UCurseSubsystem *Curses = GI ? GI->GetSubsystem<UCurseSubsystem>() : nullptr;
 		if (!Curses || Curses->GetHeldCurses().IsEmpty())
 		{
-			return nullptr;
+			return nullptr; // the usual case: no lookups past this
 		}
-		return Curses->IsCursedHere(Loadout.GetOwnerCharacterData()) ? Curses : nullptr;
+		return Curses->IsCursedHere(Loadout.GetOwnerCharacterData()) ? Curses : nullptr; // cached component
 	}
 }
 
+// ==================== EQUIPMENT STAT QUERIES ====================
+
 FEquipmentStatBonus ULoadoutComponent::GetActiveStatBonus(AActor *Actor) const
 {
-    TRACE_CPUPROFILER_EVENT_SCOPE(WoR_GetActiveStatBonus);
-    (void)Actor;
+    TRACE_CPUPROFILER_EVENT_SCOPE(WoR_GetActiveStatBonus); // B-266: Insights marker (PerfAudit_2026-10-28.md)
+    (void)Actor; // Always == GetOwner(); parameter kept for caller clarity.
 
     FEquipmentStatBonus Combined;
 
+    // TierPowerScaling §3 (cluster 3c): tier now scales the per-point VALUE, paired with 3a's flat
+    // ~20 budget. Each equipped item's 12 substat contributions are multiplied by
+    // GetTierPowerMultiplier(itemTier) BEFORE this (tierless) sum erases per-item tier. BOTH signs
+    // scale by magnitude — a −8 roll on an S item becomes ~−38 (×4.8) — so cursed gear scales harder
+    // at higher tier (that behaviour moved HERE from the old tier-scaled budget). EXCLUDED from tier
+    // scaling: BonusMaxHP/BonusMaxEnergy (pools — already got the 3.0/3.5 gear rate in 3b; scaling
+    // here would double-dip) and the pillar-percent fields (designer-tuned, not tier substat
+    // capacity). Substats accumulate as FLOAT and round ONCE at the end so multi-item rounding never
+    // compounds; consumers read the same int fields, now tier-weighted. F-tier (×1.0) stays
+    // byte-identical.
     float AccRawDamage = 0.0f, AccSpellDamage = 0.0f, AccEfficiency = 0.0f, AccStatusMultiplier = 0.0f,
           AccCritDamage = 0.0f, AccSpellSpeed = 0.0f, AccDefense = 0.0f, AccActionSpeed = 0.0f,
           AccReflex = 0.0f, AccResistance = 0.0f, AccTurnSpeed = 0.0f, AccLuck = 0.0f;
@@ -3837,21 +4151,26 @@ FEquipmentStatBonus ULoadoutComponent::GetActiveStatBonus(AActor *Actor) const
         AccResistance       += Src.BonusResistance       * F;
         AccTurnSpeed        += Src.BonusTurnSpeed        * F;
         AccLuck             += Src.BonusLuck             * F;
+        // Excluded from tier scaling — accumulate raw (pools get the 3b rate downstream; pillar
+        // percents are designer-tuned).
         Combined.BonusMaxHP                 += Src.BonusMaxHP;
         Combined.BonusMaxEnergy             += Src.BonusMaxEnergy;
         Combined.BonusMindModifierPercent   += Src.BonusMindModifierPercent;
         Combined.BonusBodyModifierPercent   += Src.BonusBodyModifierPercent;
         Combined.BonusSpiritModifierPercent += Src.BonusSpiritModifierPercent;
-        // Q-164b
+        // B-382 (Q-164b): Amp lines are flat adds to an action's base, which the skill's own tier power
+        // scales; scaling them by the item's tier too would double it, so they sum raw.
         Combined.Amp.Accumulate(Src.Amp);
     };
 
-    auto WeaponTier = [](const FWeaponInventoryEntry &E) { return E.Weapon ? E.Tier : EItemTier::F_Tier; };
-    auto RingTier   = [](const FRingInventoryEntry &E)   { return E.Ring   ? E.Tier : EItemTier::F_Tier; };
+    auto WeaponTier = [](const FWeaponInventoryEntry &E) { return E.Weapon ? E.Tier : EItemTier::F_Tier; }; // instance Tier (was E.Weapon->Tier)
+    auto RingTier   = [](const FRingInventoryEntry &E)   { return E.Ring   ? E.Tier : EItemTier::F_Tier; };  // instance Tier (was E.Ring->Tier)
 
     const FCombatLoadout &Loadout = GetActiveLoadout();
 
-    // Q-387, D-147, D-083
+    // B-387 (Q-387): a refined crystal in a worn socket grants Amp to its own element by its tier (the deckbuilder's
+    // ladder). An evolution in a gear socket gives passives only (D-147), so only a crystal counts here; a broken one
+    // gives none (as it loses its element key and spells, D-083).
     auto AddSocketCrystalAmp = [&Combined](const FRuntimeAttachedItem &Socket)
     {
         if (Socket.IsCrystal() && !Socket.IsBroken())
@@ -3860,14 +4179,14 @@ FEquipmentStatBonus ULoadoutComponent::GetActiveStatBonus(AActor *Actor) const
         }
     };
 
-    // Q-244
+    // B-306 (Q-244): the gear that counts, one rule for stats, resistances and effects.
     ForEachContributingGear([&](const FWeaponLoadoutEntry *Weapon, const FRingLoadoutEntry *Adapter)
     {
         if (Weapon)
         {
             AddScaled(Weapon->WeaponEntry.StatBonus, WeaponTier(Weapon->WeaponEntry));
             AddSocketCrystalAmp(Weapon->WeaponEntry.AttachedItem);
-            if (IsWeaponSetPaired(*Weapon))  // D-210
+            if (IsWeaponSetPaired(*Weapon)) // B-477 (D-210): a pair gives both weapons' stats; the sockets are the main hand's
             {
                 AddScaled(Weapon->OffHandEntry.StatBonus, WeaponTier(Weapon->OffHandEntry));
             }
@@ -3879,17 +4198,27 @@ FEquipmentStatBonus ULoadoutComponent::GetActiveStatBonus(AActor *Actor) const
         }
     });
 
-    // Q-244
-    const FEvolutionAttachment Seat = GetCharacterSlotEvolution();
+    // Innate (primary-slot) evolution — its flat substats are slot-level stats,
+    // summed like a weapon/ring entry's (asset Base + per-instance Generated roll).
+    // ATTACHED-to-gear evolutions stay infusion-only — deliberately not summed here.
+    // Sums with the gear ForEachContributingGear visits (a Generic's secondary weapon
+    // beside the seat, Q-244). Base + Generated
+    // are the SAME item, so both ride the evolution item's tier.
+    const FEvolutionAttachment Seat = GetCharacterSlotEvolution(); // B-357e: the one resolve path
     if (Seat.Item)
     {
         FEquipmentStatBonus EvoBonus = Seat.Item->BaseStatBonus;
         EvoBonus.Accumulate(Seat.GeneratedStatBonus);
+        // Pillar percents deliberately NOT summed: the evolution's pillar % already
+        // applies as ApplyEvolutionPillarModifier's CRYSTAL layer; leaving them in
+        // would double-apply through that function's EQUIPMENT layer, which reads
+        // this return value. (Zeroed before AddScaled, which would otherwise pass them through.)
         EvoBonus.BonusMindModifierPercent = 0.0f;
         EvoBonus.BonusBodyModifierPercent = 0.0f;
         EvoBonus.BonusSpiritModifierPercent = 0.0f;
         AddScaled(EvoBonus, Seat.Tier);
-        // Q-387, D-147
+        // B-387 (Q-387): the evolution in the character's own seat grants Amp to its element by its tier (on gear it
+        // gives passives only, D-147).
         if (!Seat.IsBroken())
         {
             AmpRules::AddElementLine(Combined.Amp, Seat.Item->GetAssociatedElement(),
@@ -3897,18 +4226,22 @@ FEquipmentStatBonus ULoadoutComponent::GetActiveStatBonus(AActor *Actor) const
         }
     }
 
-    // D-164
-    FEquipmentStatBonus ApparelBonusLines;  // D-208
+    // B-380 (D-164): every apparel piece worn adds its HP and Defence lines, tier-scaled like gear, and its Amp lines
+    // raw (B-386, through AddScaled);
+    // outside the budget, so it sits beside whatever ForEachContributingGear visits.
+    FEquipmentStatBonus ApparelBonusLines; // B-475 (D-208): flat, added after the tier-scaled sum
     for (const FApparelEntry &Piece : Loadout.Apparel)
     {
         if (Piece.Apparel)
         {
             AddScaled(Piece.GetStatLines(), Piece.Tier);
-            AddSocketCrystalAmp(Piece.AttachedItem);
+            AddSocketCrystalAmp(Piece.AttachedItem); // B-387
             ApparelBonusLines.Accumulate(Piece.GetBonusLineStats());
         }
     }
 
+    // Round the tier-scaled substat accumulators ONCE into Combined (BonusCritDamage is a float
+    // field — store directly). Pools + pillar percents were accumulated raw inside AddScaled.
     Combined.BonusRawDamage        = FMath::RoundToInt(AccRawDamage);
     Combined.BonusSpellDamage      = FMath::RoundToInt(AccSpellDamage);
     Combined.BonusEfficiency       = FMath::RoundToInt(AccEfficiency);
@@ -3922,9 +4255,11 @@ FEquipmentStatBonus ULoadoutComponent::GetActiveStatBonus(AActor *Actor) const
     Combined.BonusTurnSpeed        = FMath::RoundToInt(AccTurnSpeed);
     Combined.BonusLuck             = FMath::RoundToInt(AccLuck);
 
-    // D-208
+    // B-475 (D-208): each apparel piece's rolled line, flat, as its text says ("+2 Luck" at every tier; a pillar's +5%).
     Combined.Accumulate(ApparelBonusLines);
 
+    // B-378b (MemoryCatalogue §3.8, review): the player's held curses weaken their own party characters, flat (added
+    // after the tier-scaled sum, so a retuned tier ladder never scales them).
     if (const UCurseSubsystem *Curses = CursesFor(*this))
     {
         Combined.Accumulate(Curses->GetStatPenalty());
@@ -3935,21 +4270,24 @@ FEquipmentStatBonus ULoadoutComponent::GetActiveStatBonus(AActor *Actor) const
 
 FResistanceBonus ULoadoutComponent::GetActiveResistanceBonus(AActor *Actor) const
 {
-    (void)Actor;
+    (void)Actor; // Always == GetOwner(); parameter kept for caller clarity.
 
     FResistanceBonus Combined;
 
-    // Q-244
+    // B-306 (Q-244): the gear that counts, one rule for stats, resistances and effects.
     ForEachContributingGear([this, &Combined](const FWeaponLoadoutEntry *Weapon, const FRingLoadoutEntry *Adapter)
     {
         Combined.Accumulate(Weapon ? Weapon->WeaponEntry.ResistanceBonus : Adapter->RingEntry.ResistanceBonus);
-        if (Weapon && IsWeaponSetPaired(*Weapon))  // D-210
+        if (Weapon && IsWeaponSetPaired(*Weapon)) // B-477 (D-210): both weapons of a pair count
         {
             Combined.Accumulate(Weapon->OffHandEntry.ResistanceBonus);
         }
     });
 
-    // D-147
+    // Evolution resistance, a permanent equipped bonus while slotted: the asset's authored Base plus the slotted
+    // attachment's per-instance roll (the asset's GeneratedResistance is preview-only since U3c).
+    // B-357c (D-147): through the one resolve path; only the character's own slot's evolution gives resistance
+    // (asset Base + the slotted attachment's per-instance roll). A weapon's or adapter's gives only its passives.
     for (const FAttachedEvolution &Evolution : GatherAttachedEvolutions())
     {
         if (WoREvolutionPlacement::GivesStats(Evolution.Place))
@@ -3960,13 +4298,13 @@ FResistanceBonus ULoadoutComponent::GetActiveResistanceBonus(AActor *Actor) cons
         }
     }
 
-    if (const UCurseSubsystem *Curses = CursesFor(*this))
+    if (const UCurseSubsystem *Curses = CursesFor(*this)) // B-378b
     {
         Combined.Accumulate(Curses->GetResistancePenalty());
     }
 
-    // D-164
-    const FCombatLoadout &Loadout = GetActiveLoadout();
+    // B-380 (D-164): every apparel piece's resistance, with its crystal's element added (Crown).
+    const FCombatLoadout &Loadout = GetActiveLoadout(); // merge B-357c + B-380: B-357c dropped it, B-380's apparel reads it
     for (const FApparelEntry &Piece : Loadout.Apparel)
     {
         if (Piece.Apparel)
@@ -3980,12 +4318,18 @@ FResistanceBonus ULoadoutComponent::GetActiveResistanceBonus(AActor *Actor) cons
 
 TArray<FSkillEffect> ULoadoutComponent::GetActiveEffects(AActor *Actor) const
 {
-    (void)Actor;
+    (void)Actor; // Always == GetOwner(); parameter kept for caller clarity.
 
+    // STARTING effects only (no condition — FSkillEffect::IsConditionalEffect's
+    // complement), applied once at combat start. Coverage mirrors
+    // GetActiveStatBonus's per-class gear selection — if gear's stats count for
+    // you, its starting effects apply — EXCEPT evolutions ATTACHED to a
+    // weapon/ring contribute NO effects; only the innate (primary-slot)
+    // evolution does (the deliberate exception).
     TArray<FSkillEffect> Result;
 
 
-    // Q-244
+    // B-306 (Q-244): the gear that counts, one rule for stats, resistances and effects.
     ForEachContributingGear([&Result](const FWeaponLoadoutEntry *Weapon, const FRingLoadoutEntry *Adapter)
     {
         const UEquipmentDataBase *Asset = Weapon ? static_cast<const UEquipmentDataBase *>(Weapon->WeaponEntry.Weapon)
@@ -3993,20 +4337,23 @@ TArray<FSkillEffect> ULoadoutComponent::GetActiveEffects(AActor *Actor) const
         Result.Append(Asset->GetStartingEffects());
     });
 
-    // D-147
+    // B-357b (D-147): the attached evolutions whose passives act at fight start (charge 0): the character's own
+    // slot. Gear evolutions give theirs only to an action charged at L2 (B-357c), so none here, as before.
     for (const FAttachedEvolution &Evolution : WoREvolutionPlacement::FilterPassives(GatherAttachedEvolutions(), LOADOUT_FIGHT_START_CHARGE_LEVEL))
     {
         Result.Append(Evolution.Attachment.Item->GetStartingEffects());
     }
-    // D-164
-    const FCombatLoadout &Loadout = GetActiveLoadout();
+    // B-380 (D-164, Crown): apparel carries effects like the deckbuilder's vessels.
+    const FCombatLoadout &Loadout = GetActiveLoadout(); // merge B-357c + B-380: B-357c dropped it, B-380's apparel reads it
     for (const FApparelEntry &Piece : Loadout.Apparel)
     {
         if (Piece.Apparel)
         {
             Result.Append(Piece.Apparel->GetStartingEffects());
         }
-        // D-164, Q-380, D-147
+        // Crown, D-164: its passives. Merge B-357b + B-380 (Q-380): apparel is gear, so as a gear evolution's (D-147):
+        // only on an action charged to GEAR_PASSIVES_CHARGE_LEVEL, never at fight start (the L2 read:
+        // GetGearEvolutionPassivesForAction, B-357d).
         const UEvolutionItemData *Evolution = Piece.GetEvolution();
         if (Evolution && WoREvolutionPlacement::GivesPassives(EEvolutionPlace::Adapter, LOADOUT_FIGHT_START_CHARGE_LEVEL))
         {
@@ -4019,14 +4366,17 @@ TArray<FSkillEffect> ULoadoutComponent::GetActiveEffects(AActor *Actor) const
 
 TArray<FGatheredEffect> ULoadoutComponent::GetActiveEffectsGathered(AActor *Actor) const
 {
-    (void)Actor;
+    (void)Actor; // Always == GetOwner(); parameter kept for caller clarity.
 
+    // Def-identity mirror of GetActiveEffects: the same gear (ForEachContributingGear), but
+    // calls the ...Gathered() accessors so each effect carries its def id + bundle index.
     TArray<FGatheredEffect> Result;
 
+    // B-192: bound gear adds its bonus only on its owner (B-279b: or in the owner's skin).
     const UCharacterData *Wearer = GetOwnerCharacterData();
     const UCharacterData *WornSkin = LoadoutBoundSkin::GetWornSkinFor(*this, Wearer);
 
-    // Q-244
+    // B-306 (Q-244): the gear that counts, one rule for stats, resistances and effects.
     ForEachContributingGear([&Result, Wearer, WornSkin](const FWeaponLoadoutEntry *Weapon, const FRingLoadoutEntry *Adapter)
     {
         const UEquipmentDataBase *Asset = Weapon ? static_cast<const UEquipmentDataBase *>(Weapon->WeaponEntry.Weapon)
@@ -4034,18 +4384,19 @@ TArray<FGatheredEffect> ULoadoutComponent::GetActiveEffectsGathered(AActor *Acto
         Result.Append(Asset->GetStartingEffectsGathered(Wearer, WornSkin));
     });
 
+    // B-357b: the one resolve path, at fight start (charge 0).
     for (const FAttachedEvolution &Evolution : WoREvolutionPlacement::FilterPassives(GatherAttachedEvolutions(), LOADOUT_FIGHT_START_CHARGE_LEVEL))
     {
         Result.Append(Evolution.Attachment.Item->GetStartingEffectsGathered());
     }
-    const FCombatLoadout &Loadout = GetActiveLoadout();
-    for (const FApparelEntry &Piece : Loadout.Apparel)  // D-164
+    const FCombatLoadout &Loadout = GetActiveLoadout(); // merge B-357c + B-380: B-357c dropped it, B-380's apparel reads it
+    for (const FApparelEntry &Piece : Loadout.Apparel) // B-380 (D-164)
     {
         if (Piece.Apparel)
         {
             Result.Append(Piece.Apparel->GetStartingEffectsGathered(Wearer, WornSkin));
         }
-        const UEvolutionItemData *Evolution = Piece.GetEvolution();  // D-147
+        const UEvolutionItemData *Evolution = Piece.GetEvolution(); // gated as GetActiveEffects' (D-147)
         if (Evolution && WoREvolutionPlacement::GivesPassives(EEvolutionPlace::Adapter, LOADOUT_FIGHT_START_CHARGE_LEVEL))
         {
             Result.Append(Evolution->GetStartingEffectsGathered());
@@ -4057,14 +4408,17 @@ TArray<FGatheredEffect> ULoadoutComponent::GetActiveEffectsGathered(AActor *Acto
 
 TArray<FGatheredEffect> ULoadoutComponent::GetActiveConditionalEffectsGathered(AActor *Actor) const
 {
-    (void)Actor;
+    (void)Actor; // Always == GetOwner(); parameter kept for caller clarity.
 
+    // The same gear as GetActiveEffectsGathered (ForEachContributingGear), but the CONDITIONAL
+    // subset (effects gated by a trigger, fired on impact rather than at combat start).
     TArray<FGatheredEffect> Result;
 
+    // B-192: bound gear adds its bonus only on its owner (B-279b: or in the owner's skin).
     const UCharacterData *Wearer = GetOwnerCharacterData();
     const UCharacterData *WornSkin = LoadoutBoundSkin::GetWornSkinFor(*this, Wearer);
 
-    // Q-244
+    // B-306 (Q-244): the gear that counts, one rule for stats, resistances and effects.
     ForEachContributingGear([&Result, Wearer, WornSkin](const FWeaponLoadoutEntry *Weapon, const FRingLoadoutEntry *Adapter)
     {
         const UEquipmentDataBase *Asset = Weapon ? static_cast<const UEquipmentDataBase *>(Weapon->WeaponEntry.Weapon)
@@ -4072,18 +4426,19 @@ TArray<FGatheredEffect> ULoadoutComponent::GetActiveConditionalEffectsGathered(A
         Result.Append(Asset->GetConditionalEffectsGathered(Wearer, WornSkin));
     });
 
+    // B-357b: the one resolve path, armed at fight start (charge 0).
     for (const FAttachedEvolution &Evolution : WoREvolutionPlacement::FilterPassives(GatherAttachedEvolutions(), LOADOUT_FIGHT_START_CHARGE_LEVEL))
     {
         Result.Append(Evolution.Attachment.Item->GetConditionalEffectsGathered());
     }
-    const FCombatLoadout &Loadout = GetActiveLoadout();
-    for (const FApparelEntry &Piece : Loadout.Apparel)  // D-164
+    const FCombatLoadout &Loadout = GetActiveLoadout(); // merge B-357c + B-380: B-357c dropped it, B-380's apparel reads it
+    for (const FApparelEntry &Piece : Loadout.Apparel) // B-380 (D-164): its trigger-gated rows
     {
         if (Piece.Apparel)
         {
             Result.Append(Piece.Apparel->GetConditionalEffectsGathered(Wearer, WornSkin));
         }
-        const UEvolutionItemData *Evolution = Piece.GetEvolution();  // D-147
+        const UEvolutionItemData *Evolution = Piece.GetEvolution(); // gated as GetActiveEffects' (D-147)
         if (Evolution && WoREvolutionPlacement::GivesPassives(EEvolutionPlace::Adapter, LOADOUT_FIGHT_START_CHARGE_LEVEL))
         {
             Result.Append(Evolution->GetConditionalEffectsGathered());
@@ -4112,7 +4467,7 @@ TArray<FAttachedEvolution> ULoadoutComponent::GatherAttachedEvolutions() const
             WoREvolutionPlacement::AppendFrom(Adapter->RingEntry.AttachedItem, EEvolutionPlace::Adapter, Attached);
         }
     });
-    for (const FApparelEntry &Piece : Loadout.Apparel)  // D-164
+    for (const FApparelEntry &Piece : Loadout.Apparel) // B-357d (D-164): apparel is gear too
     {
         if (Piece.Apparel)
         {
@@ -4144,7 +4499,7 @@ TArray<FGatheredEffect> ULoadoutComponent::GetGearEvolutionPassivesForAction(EAc
     {
         if (Evolution.Place == EEvolutionPlace::Character)
         {
-            Counted.Add(Evolution.Attachment.Item);
+            Counted.Add(Evolution.Attachment.Item); // its effects are on all fight, under the same source key
         }
     }
     for (const FAttachedEvolution &Evolution : WoREvolutionPlacement::FilterForAction(Attached, ActionType, Source, ChargeLevel))
@@ -4155,7 +4510,8 @@ TArray<FGatheredEffect> ULoadoutComponent::GetGearEvolutionPassivesForAction(EAc
         {
             continue;
         }
-        // Q-081
+        // Only lasting passives (every payload permanent), the ones the gear-swap path puts on (Q-081), so the list
+        // is exactly what goes on and comes off (B-357d review).
         for (const FGatheredEffect &Effect : Evolution.Attachment.Item->GetStartingEffectsGathered())
         {
             if (Effect.Effect.IsLastingPassive())
@@ -4218,6 +4574,8 @@ FEvolutionAttachment ULoadoutComponent::GetActivePrimaryEvolutionAttachment(AAct
 {
     (void)Actor;
 
+    // Same resolution as GetActivePrimaryEvolutionCrystal, returning the whole
+    // attachment by value, so the result outlives a later loadout change.
     const FCombatLoadout &Loadout = GetActiveLoadout();
     if (Loadout.PrimarySlotType != EPrimarySlotType::Weapon || !Loadout.PrimaryWeapon.IsValid())
     {
@@ -4229,6 +4587,8 @@ FEvolutionAttachment ULoadoutComponent::GetActivePrimaryEvolutionAttachment(AAct
 
 FGuid ULoadoutComponent::GetActivePrimaryEvolutionInstance() const
 {
+    // The owned-entry identity retained on the runtime loadout (iii-b). Invalid when the primary
+    // slot is not an instance-resolved evolution (inflation only sets it in the Evolution case).
     return GetActiveLoadout().PrimaryEvolutionInstance;
 }
 

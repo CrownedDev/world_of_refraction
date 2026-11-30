@@ -36,7 +36,7 @@ namespace
 			return false;
 		}
 		const FSoftObjectPath Path(Look);
-		if (Defaults->DefaultIceInfusionLook.ToSoftObjectPath() == Path)
+		if (Defaults->DefaultIceInfusionLook.ToSoftObjectPath() == Path || Defaults->DefaultRawInfusionLook.ToSoftObjectPath() == Path) // B-654: Raw's too
 		{
 			return true;
 		}
@@ -126,8 +126,9 @@ FString WoRInfusionLookDebug::GetInfusionLooksString(UWorld *World)
 {
 	FString Out = TEXT("[InfusionLooks]");
 	const UImpactVisualDefaults *Defaults = UImpactVisualDefaults::Get();
-	Out += Defaults ? FString::Printf(TEXT("\n  Defaults: %d element(s), Ice %s, hand on %s"), Defaults->DefaultInfusionLooks.Num(),
+	Out += Defaults ? FString::Printf(TEXT("\n  Defaults: %d element(s), Ice %s, Raw %s, hand on %s"), Defaults->DefaultInfusionLooks.Num(),
 									  Defaults->DefaultIceInfusionLook.IsNull() ? TEXT("(none)") : *Defaults->DefaultIceInfusionLook.GetAssetName(),
+									  Defaults->DefaultRawInfusionLook.IsNull() ? TEXT("(none: the Raw glow)") : *Defaults->DefaultRawInfusionLook.GetAssetName(),
 									  *Defaults->InfusionHandSocket.ToString())
 					: FString(TEXT("\n  Defaults: no DA_ImpactVisualDefaults"));
 	if (Defaults)

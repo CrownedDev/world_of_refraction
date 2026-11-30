@@ -159,7 +159,7 @@ void FLoadoutCosmeticsSpec::Define()
 		}
 	});
 
-	It("on the screen: the place selector turns, each place lists its source's elements, A wears a look there only", [this]()
+	It("on the screen: each place is a section of its source's elements (B-652), A wears a look there only", [this]()
 	{
 		if (!IsReady()) return;
 		SpawnMember(0);
@@ -168,24 +168,40 @@ void FLoadoutCosmeticsSpec::Define()
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		Screen->ActivateWidget();
 		Screen->ClickTabChip(LoadoutV2Chip_Cosmetics);
-		TestTrue(TEXT("the Cosmetics page, on Weapon"), Screen->GetTab() == ELoadoutV2Tab::Cosmetics && Screen->GetCosmeticPlace() == EInfusionLookKind::Weapon);
-		TestTrue(TEXT("no weapon crystal: no weapon rows"), Screen->GetCosmeticRows().IsEmpty());
-
-		Screen->TurnCosmeticPlace(-1);
-		TestTrue(TEXT("Left from Weapon: round to Evolution"), Screen->GetCosmeticPlace() == EInfusionLookKind::Aura);
-		Screen->SetCosmeticPlace(COSMETICS_BODY_PLACE);
-		if (!TestTrue(TEXT("the Caster's Fire innate: one Fire row"), Screen->GetCosmeticRows().Num() == 1 && Screen->GetCosmeticRows()[0].LookKey == COSMETICS_FIRE)) return;
+		if (!TestTrue(TEXT("the Cosmetics page"), Screen->GetTab() == ELoadoutV2Tab::Cosmetics)) return;
+		const TArray<EInfusionLookKind> &Places = WoRLoadoutCosmetics::GetPlaces();
+		for (int32 Place = 0; Place < Places.Num(); ++Place)
+		{
+			const int32 Header = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, Place);
+			TestEqual(TEXT("B-652: the Weapon, Adapter and Evolution headers, in order"), Header, Place); // no weapon crystal, no adapter: empty
+			TestTrue(TEXT("each header is its place's name"), Screen->GetLineName(Header).EqualTo(WoRLoadoutCosmetics::GetPlaceName(Places[Place])));
+			TestTrue(TEXT("... ending with the open arrow"), Screen->GetLineDetail(Header).ToString() == TEXT("▾"));
+		}
+		const int32 BodyHeader = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, COSMETICS_BODY_PLACE);
+		const FLoadoutCosmeticRow *Fire = Screen->GetCosmeticRow(BodyHeader + 1);
+		if (!TestTrue(TEXT("the Caster's Fire innate: one Fire row under Evolution"), Fire && Fire->LookKey == COSMETICS_FIRE && Screen->GetCosmeticRows().Num() == 1)) return;
+		TestEqual(TEXT("the page opens on the first element row"), Screen->GetSelected(), BodyHeader + 1);
+		TestTrue(TEXT("its place is Evolution"), Screen->GetCosmeticPlace() == EInfusionLookKind::Aura);
 
 		Screen->PressA();
 		TestTrue(TEXT("A on Fire: Default and the look"), Screen->GetMode() == ELoadoutV2Mode::CosmeticChoices && Screen->GetCosmeticChoices().Num() == 2);
-		Screen->TurnCosmeticPlace(1);
-		TestTrue(TEXT("the place doesn't turn while choosing"), Screen->GetCosmeticPlace() == EInfusionLookKind::Aura);
+		TestTrue(TEXT("choosing keeps the place"), Screen->GetCosmeticPlace() == EInfusionLookKind::Aura);
 		Screen->MoveSelection(1);
 		Screen->PressA();
 		TestTrue(TEXT("worn on the body, back on the rows"), Screen->GetMode() == ELoadoutV2Mode::List &&
 																 Pool->GetPickedInfusionLook(KeyOf(0), EInfusionLookKind::Aura, COSMETICS_FIRE) == FireEveryPlace);
 		TestTrue(TEXT("the weapon keeps its default"), Pool->GetPickedInfusionLook(KeyOf(0), EInfusionLookKind::Weapon, COSMETICS_FIRE) == nullptr);
 		TestTrue(TEXT("the row shows it"), Screen->GetCosmeticRows()[0].Shown.EqualTo(FireEveryPlace->DisplayName));
+
+		Screen->ClickLine(BodyHeader);
+		TestFalse(TEXT("B-652: a click on its header closes Evolution"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::CosmeticHeader, COSMETICS_BODY_PLACE));
+		TestEqual(TEXT("... and its row with it, the header still lit"), Screen->FindListLine(ELoadoutV2ListRowKind::Cosmetic), INDEX_NONE);
+		TestEqual(TEXT("... the header lit"), Screen->GetSelected(), BodyHeader);
+		TestTrue(TEXT("... its arrow closed"), Screen->GetLineDetail(BodyHeader).ToString() == TEXT("▸"));
+		TestTrue(TEXT("the other places stay open"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::CosmeticHeader, 0));
+		Screen->PressA();
+		TestTrue(TEXT("A on the header opens it again"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::CosmeticHeader, COSMETICS_BODY_PLACE) &&
+															 Screen->GetCosmeticRow(BodyHeader + 1) != nullptr);
 		Screen->PressBack();
 	});
 
@@ -207,10 +223,12 @@ void FLoadoutCosmeticsSpec::Define()
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		Screen->ActivateWidget();
 		Screen->ClickTabChip(LoadoutV2Chip_Cosmetics);
-		Screen->TurnCosmeticPlace(1);
 		const FName GemKey = InfusionLook::GetLookKey(ItemIdentity::GetElement(COSMETICS_ADAPTER_GEM), false);
-		TestTrue(TEXT("the Adapter place"), Screen->GetCosmeticPlace() == EInfusionLookKind::Ring);
-		TestTrue(TEXT("one row, the adapter crystal's element"), Screen->GetCosmeticRows().Num() == 1 && Screen->GetCosmeticRows()[0].LookKey == GemKey);
+		const int32 GemLine = Screen->FindListLine(ELoadoutV2ListRowKind::CosmeticHeader, 1) + 1; // B-652: under the Adapter header
+		const FLoadoutCosmeticRow *Gem = Screen->GetCosmeticRow(GemLine);
+		TestTrue(TEXT("the adapter crystal's element, under Adapter"), Gem && Gem->LookKey == GemKey);
+		TestEqual(TEXT("no weapon crystal: the page opens on it"), Screen->GetSelected(), GemLine);
+		TestTrue(TEXT("its place is Adapter"), Screen->GetCosmeticPlace() == EInfusionLookKind::Ring);
 		Screen->PressBack();
 	});
 }

@@ -1,8 +1,14 @@
-// D-232
+// FrontEndSpec.cpp
+// B-537 (D-232): the title is its own level. The menu level exists once the default map is not the hub; Play pressed
+// straight in the hub or a trial with no save goes there; the game menu's Quit goes there outside a run. The travel
+// itself and the title opening in the level are the PIE sheet (docs/PIE/B-537.md).
+// B-662: Continue travels to the hub only from the menu level, under the loading screen; the screen itself needs
+// a game viewport, so seeing it is the PIE sheet (docs/PIE/B-662.md).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "WoRTestWorld.h"
 #include "Player/WoRFrontEndGameMode.h"
 #include "UI/Menus/PauseMenuModel.h"
 
@@ -40,6 +46,16 @@ void FFrontEndSpec::Define()
 		TestTrue(TEXT("no menu level yet"), WoRFrontEnd::GetQuitTarget(false, false) == WoRFrontEnd::EQuitTo::Desktop);
 		TestFalse(TEXT("the warning says where it goes"),
 				  WoRPauseMenu::GetQuitWarning(false, true).EqualTo(WoRPauseMenu::GetQuitWarning(false, false)));
+	});
+
+	It("B-662: travels to the hub (under the loading screen) only from the menu level", [this]()
+	{
+		TestFalse(TEXT("no world"), WoRFrontEnd::TravelToHub(nullptr));
+		FWoRTestWorld TestWorld;
+		if (!TestTrue(TEXT("Test world created"), TestWorld.Create())) return;
+		UWorld *World = TestWorld.GetWorld();
+		TestFalse(TEXT("not the menu level"), WoRFrontEnd::IsFrontEndWorld(World));
+		TestFalse(TEXT("so no travel (and no screen) from it"), WoRFrontEnd::TravelToHub(World));
 	});
 }
 

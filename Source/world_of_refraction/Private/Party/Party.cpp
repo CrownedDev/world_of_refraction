@@ -57,3 +57,17 @@ TArray<UCharacterData *> UParty::GetLivingMemberCharacterData() const
 	}
 	return Result;
 }
+
+bool FPartyMember::IsBrokenDarkness() const
+{
+	return bBrokenDarkness || (CharacterData && CharacterData->bBrokenDarknessInnate);
+}
+
+int32 FPartyMember::GetShownEP(int32 MaxEP) const
+{
+	if (CurrentEP != PartyConstants::NO_CARRIED_VITALS)
+	{
+		return FMath::Clamp(CurrentEP, 0, MaxEP); // as the fight reads a carry (a Broken Darkness overload can pass the max)
+	}
+	return IsBrokenDarkness() ? 0 : MaxEP;
+}

@@ -50,6 +50,17 @@ FText WoRLoadoutV2Grid::GetTypeTierLine(const FText &TypeName, EItemTier Tier)
 	return TypeName.IsEmpty() ? Letter : FText::Format(LOCTEXT("TypeTierLine", "{0} ({1})"), TypeName, Letter);
 }
 
+float WoRLoadoutV2Grid::GetRowNameRoom(const FRowParts &Parts, const FRowSizes &Sizes)
+{
+	float Room = Sizes.RowWidth;
+	Room -= Parts.bTypeIcon ? Sizes.TypeIcon : 0.0f;
+	Room -= Parts.bTierBadge ? Sizes.Badge : 0.0f;
+	Room -= FMath::Max(Parts.SocketBadges, 0) * Sizes.Badge;
+	Room -= Parts.bDetail ? Sizes.Detail : 0.0f;
+	Room -= Parts.bTag ? Sizes.Tag : 0.0f;
+	return FMath::Max(Room, Sizes.MinName);
+}
+
 FVector2D WoRLoadoutV2Grid::GetTilePosition(int32 Index, int32 Columns, float RowPitch, float Padding, float ScrollOffset)
 {
 	if (Index < 0 || Columns <= 0)

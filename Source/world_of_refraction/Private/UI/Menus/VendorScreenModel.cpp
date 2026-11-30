@@ -190,7 +190,7 @@ namespace VendorScreenBuild
 				Line.Name = FText::FromString(GetNameSafe(Asset));
 				return Line;
 			}
-			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot);
+			const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic); // its cost isn't read here
 			Line.Name = Prebuilt ? TrialLoot::GetItemName(Prebuilt) : Gear.Name;
 			Line.Tier = Gear.Tier;
 			Line.KindLine = Gear.KindLine;
@@ -254,7 +254,7 @@ TArray<EVendorScreenTab> WoRVendorScreen::GetTabs(EMerchantType Vendor)
 		return {EVendorScreenTab::Buy, EVendorScreenTab::Sell, EVendorScreenTab::ItemSlots};
 	case EMerchantType::Spiritualist:
 		return {EVendorScreenTab::Buy,	  EVendorScreenTab::Sell,	   EVendorScreenTab::Repair,
-				EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge};
+				EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge, EVendorScreenTab::Release}; // B-656
 	case EMerchantType::CombatMaster:
 		return {EVendorScreenTab::Buy, EVendorScreenTab::SkillUpgrade};
 	default:
@@ -280,6 +280,8 @@ FText WoRVendorScreen::GetTabName(EVendorScreenTab Tab)
 		return LOCTEXT("TabCurses", "Curses");
 	case EVendorScreenTab::Merge:
 		return LOCTEXT("TabMerge", "Merge");
+	case EVendorScreenTab::Release:
+		return LOCTEXT("TabRelease", "Release");
 	case EVendorScreenTab::Upgrade:
 	case EVendorScreenTab::SkillUpgrade:
 		return LOCTEXT("TabUpgrade", "Upgrade");
@@ -338,6 +340,10 @@ FVendorScreenPage WoRVendorScreen::BuildPage(UWorld *World, EMerchantType Vendor
 	if (Tab == EVendorScreenTab::Curses)
 	{
 		return BuildCursesPage(World, nullptr);
+	}
+	if (Tab == EVendorScreenTab::Release)
+	{
+		return BuildReleasePage(World, nullptr);
 	}
 	if (Tab == EVendorScreenTab::Merge)
 	{
@@ -678,6 +684,68 @@ FVendorScreenPage WoRVendorScreen::BuildCursesPage(UWorld *World, AActor *Payer)
 	return Page;
 }
 
+int32 WoRVendorScreen::GetReleasePrice(EItemTier Tier)
+{
+	return EconomyYield::GetPrismsBaseForTier(Tier);
+}
+
+namespace VendorScreenRelease
+{
+	/** Why Wallet can't pay Price for a Release here; empty when it can. */
+	FText GetRefusal(const UCurrencyComponent *Wallet, const UObject *Context, int32 Price)
+	{
+		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(Context);
+		if (!Wallet)
+		{
+			return LOCTEXT("ReleaseNoWallet", "Can't pay right now.");
+		}
+		return Wallet->CanAfford(Currency, Price) ? FText::GetEmpty()
+												  : FText::Format(LOCTEXT("ReleaseShort", "Not enough {0}."), WoRGameNames::GetCurrencyName(Currency));
+	}
+
+	/** The owned evolution ID names, or null: with no evolution there is no tier, so no price (the release is refused). */
+	const FEvolutionInventoryEntry *FindEvolution(const UWorld *World, const FGuid &ID)
+	{
+		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+		return Pool && ID.IsValid() ? Pool->FindEvolutionInPool(ID) : nullptr;
+	}
+
+	FText GetMissing() { return LOCTEXT("ReleaseMissing", "That evolution can't be found."); }
+}
+
+FVendorScreenPage WoRVendorScreen::BuildReleasePage(UWorld *World, AActor *Payer)
+{
+	using namespace VendorScreenSpiritualist;
+
+	FVendorScreenPage Page;
+	const UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Payer);
+	for (const FLoadoutScreenMember &Member : WoRLoadoutScreen::BuildMembers(World))
+	{
+		const FGuid Bonded = WoRLoadoutScreen::FindBondedEvolution(World, Member);
+		const FEvolutionInventoryEntry *Evolution = VendorScreenRelease::FindEvolution(World, Bonded);
+		if (!Bonded.IsValid())
+		{
+			continue;
+		}
+		FVendorScreenRow &Line = Page.Rows.AddDefaulted_GetRef();
+		Line.Member = Member.Key;
+		Line.Row.EvolutionID = Bonded;
+		Line.Name = Evolution && Evolution->Item ? FText::FromString(Evolution->Item->ItemName) : LOCTEXT("ReleaseEvolution", "Evolution");
+		Line.Tier = Evolution ? WoRGameNames::GetTierLetter(Evolution->Tier) : FText::GetEmpty();
+		Line.KindLine = FText::Format(LOCTEXT("ReleaseKind", "Bonded to {0}"), Member.Name);
+		Line.Pay = Evolution ? MoneyText(GetReleasePrice(Evolution->Tier), World) : FText::GetEmpty();
+		Line.Note = LOCTEXT("ReleaseNote", "The bond ends and the evolution comes off, with some wear.");
+		Line.Refusal = Evolution ? VendorScreenRelease::GetRefusal(Wallet, World, GetReleasePrice(Evolution->Tier)) : VendorScreenRelease::GetMissing();
+	}
+	if (Page.Rows.IsEmpty())
+	{
+		Page.EmptyNote = LOCTEXT("EmptyRelease", "No evolution is bonded.");
+	}
+	Page.Rule = LOCTEXT("RuleRelease", "An evolution in a character's own place is bonded to them. Only a Spiritualist can release it; a new run ends every bond.");
+	return Page;
+}
+
 EItemTier WoRVendorScreen::StepMergeTarget(EItemTier Current, int32 Delta)
 {
 	const int32 First = TierHelpers::GetTierValue(EItemTier::E_Tier);
@@ -961,6 +1029,8 @@ FText WoRVendorScreen::GetConfirmText(EVendorScreenTab Tab, const FVendorScreenR
 		return FText::Format(LOCTEXT("ConfirmRepair", "Repair {0} for {1}?"), Row.Name, Row.Pay);
 	case EVendorScreenTab::Curses:
 		return FText::Format(LOCTEXT("ConfirmCurse", "Clear {0} for {1}? It may come back."), Row.Name, Row.Pay);
+	case EVendorScreenTab::Release:
+		return FText::Format(LOCTEXT("ConfirmRelease", "Release {0} for {1}? It comes off with some wear."), Row.Name, Row.Pay);
 	case EVendorScreenTab::Merge:
 		return FText::Format(LOCTEXT("ConfirmMerge", "Merge into {0} ({1}) for {2}?"), Row.Name, Row.Tier, Row.Pay);
 	case EVendorScreenTab::Upgrade:
@@ -987,6 +1057,39 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Payer);
 		int32 Spent = 0;
 		return Party && Wallet && GearRepair::RepairPiece(*Party, Row.Piece, *Wallet, Spent) ? FText::GetEmpty() : Failed;
+	}
+	if (Tab == EVendorScreenTab::Release)
+	{
+		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
+		const FLoadoutScreenMember *Whose = Members.FindByPredicate([&Row](const FLoadoutScreenMember &Each) { return Each.Key == Row.Member; });
+		if (!Whose)
+		{
+			return Failed;
+		}
+		// The price is read from the evolution bonded now, not the row: the row may be older than the loadout.
+		const FEvolutionInventoryEntry *Evolution = VendorScreenRelease::FindEvolution(World, WoRLoadoutScreen::FindBondedEvolution(World, *Whose));
+		if (!Evolution)
+		{
+			return VendorScreenRelease::GetMissing();
+		}
+		const int32 Price = GetReleasePrice(Evolution->Tier);
+		UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Payer);
+		const FText Refusal = VendorScreenRelease::GetRefusal(Wallet, World, Price);
+		if (!Refusal.IsEmpty())
+		{
+			return Refusal;
+		}
+		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(World);
+		if (!Wallet->Spend(Currency, Price)) // paid first: a refused spend releases nothing
+		{
+			return Failed;
+		}
+		const FText Failure = WoRLoadoutScreen::ReleaseEvolution(World, *Whose);
+		if (!Failure.IsEmpty())
+		{
+			Wallet->Add(Currency, Price); // the bond stayed: the money goes back
+		}
+		return Failure;
 	}
 	if (Tab == EVendorScreenTab::Curses)
 	{
@@ -1056,6 +1159,8 @@ FText WoRVendorScreen::GetDoneText(EVendorScreenTab Tab, const FVendorScreenRow 
 		return FText::Format(LOCTEXT("DoneRepair", "{0} is repaired."), Row.Name);
 	case EVendorScreenTab::Curses:
 		return FText::Format(LOCTEXT("DoneCurse", "{0} is cleared. It may come back."), Row.Name);
+	case EVendorScreenTab::Release:
+		return FText::Format(LOCTEXT("DoneRelease", "{0} is released and back in the inventory."), Row.Name);
 	case EVendorScreenTab::Merge:
 		return FText::Format(LOCTEXT("DoneMerge", "Made {0} ({1})."), Row.Name, Row.Tier);
 	case EVendorScreenTab::Upgrade:
@@ -1316,10 +1421,11 @@ FString WoRVendorScreen::GetVendorScreenString(UWorld *World, EMerchantType Vend
 									   Row.Refusal.IsEmpty() ? *Row.Pay.ToString() : *FString::Printf(TEXT("no: %s"), *Row.Refusal.ToString()));
 			}
 		};
-		if (Tab == EVendorScreenTab::ItemSlots || Tab == EVendorScreenTab::Repair || Tab == EVendorScreenTab::Curses)
+		if (Tab == EVendorScreenTab::ItemSlots || Tab == EVendorScreenTab::Repair || Tab == EVendorScreenTab::Curses || Tab == EVendorScreenTab::Release)
 		{
 			AddRows(LOCTEXT("WholeParty", "the party"), Tab == EVendorScreenTab::ItemSlots ? BuildItemSlotsPage(World, Payer)
 														: Tab == EVendorScreenTab::Repair  ? BuildRepairPage(World, Payer)
+														: Tab == EVendorScreenTab::Release ? BuildReleasePage(World, Payer)
 																						   : BuildCursesPage(World, Payer));
 			continue;
 		}

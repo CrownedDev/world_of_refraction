@@ -1,3 +1,4 @@
+// InventoryScreenModel.cpp
 
 #include "UI/Menus/InventoryScreenModel.h"
 #include "Equipment/Weapons/WeaponData.h"
@@ -33,6 +34,7 @@ namespace InventoryScreenBuild
 		return GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	}
 
+	/** "Crystal · Fire"; the kind alone with no element. */
 	FText KindWithElement(const FText &Kind, ESpellElement Element)
 	{
 		return Element == ESpellElement::None ? Kind
@@ -51,12 +53,12 @@ namespace InventoryScreenBuild
 		Tile.Element = Entry.Item->GetAssociatedElement();
 		Tile.KindLine = KindWithElement(LOCTEXT("KindEvolution", "Evolution"), Tile.Element);
 		Tile.bWorn = Inventory.IsEvolutionInUse(Entry.InstanceID);
-		// D-256
+		// B-487: its element's diamond, and a tier badge. B-584 (D-256): framed only while it is slotted.
 		Tile.Icon.Kind = Tile.bWorn ? EWoRIconKind::Element : EWoRIconKind::LooseGem;
 		Tile.Icon.Element = Tile.Element;
 		Tile.Icon.Name = Tile.Name;
 		Tile.bTierBadge = true;
-		// D-231
+		// D-231: the wear number alone, no word
 		Tile.Details.Add({FText::GetEmpty(), FText::Format(LOCTEXT("DurabilityOfMax", "{0} / {1}"),
 																					 FText::AsNumber(Entry.CurrentDurability),
 																					 FText::AsNumber(Entry.Item->MaxDurability))});
@@ -82,7 +84,7 @@ namespace InventoryScreenBuild
 		{
 			Tile.Note = LOCTEXT("NoteWorn", "Equipped.");
 		}
-		// D-208
+		// B-475 (D-208): the piece's rolled bonus line, so two copies can be told apart and compared.
 		const FText Bonus = ApparelBonusLine::GetText(Entry.BonusLine);
 		if (!Bonus.IsEmpty())
 		{
@@ -91,12 +93,32 @@ namespace InventoryScreenBuild
 		return Tile;
 	}
 
+	/** B-655 (Q-655): a set kept in the inventory is one tile, its main hand's, named for both hands. */
+	void MergeGearSets(const UPoolSubsystem &Pool, TArray<FInventoryScreenTile> &Tiles)
+	{
+		TSet<FGuid> OffHands;
+		for (FInventoryScreenTile &Tile : Tiles)
+		{
+			const FGuid OffHand = Pool.IsSetMainHand(Tile.Row.GearID) ? Pool.GetSetPartner(Tile.Row.GearID) : FGuid();
+			const FInventoryScreenTile *Partner =
+				OffHand.IsValid() ? Tiles.FindByPredicate([&OffHand](const FInventoryScreenTile &Each) { return Each.Row.GearID == OffHand; }) : nullptr;
+			if (Partner && !Tile.bWorn && !Partner->bWorn) // a worn hand is shown as itself
+			{
+				Tile.SetOffHandID = OffHand;
+				Tile.Name = FText::Format(LOCTEXT("SetTileName", "{0} + {1}"), Tile.Name, Partner->Name);
+				OffHands.Add(OffHand);
+			}
+		}
+		Tiles.RemoveAll([&OffHands](const FInventoryScreenTile &Tile) { return OffHands.Contains(Tile.Row.GearID); });
+	}
+
+	/** The member's evolutions (its spawned store, as the Spiritualist lists them) and its apparel (the pool's, by owner). */
 	void AddEvolutionAndApparelTiles(const UPoolSubsystem &Pool, const UInventoryComponent *Inventory, FName Member, TArray<FInventoryScreenTile> &Tiles)
 	{
 		const AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
 		if (!Owner)
 		{
-			return;
+			return; // the member isn't in this level
 		}
 		if (const UEvolutionInventoryComponent *Evolutions = Owner->FindComponentByClass<UEvolutionInventoryComponent>())
 		{
@@ -149,7 +171,8 @@ namespace InventoryScreenBuild
 		{
 			Slot.Gear = FGearInstance::FromRingEntry(*Adapter);
 		}
-		const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot);
+		// The loadout screen's words for a piece; its cost (by class, D-287) isn't read here.
+		const FLoadoutScreenRow Gear = WoRLoadoutScreen::BuildGearRow(Slot, ECharacterClass::Generic);
 
 		FInventoryScreenTile Tile;
 		Tile.Row = Row;
@@ -161,18 +184,19 @@ namespace InventoryScreenBuild
 		Tile.Mark = Weapon ? LOCTEXT("MarkWeapon", "W") : LOCTEXT("MarkAdapter", "A");
 		if (Weapon && Weapon->Weapon)
 		{
-			Tile.Icon.Kind = EWoRIconKind::WeaponType;
+			Tile.Icon.Kind = EWoRIconKind::WeaponType; // B-487
 			Tile.Icon.WeaponType = Weapon->Weapon->WeaponType;
 			Tile.Icon.Name = WoRGameNames::GetWeaponTypeName(Weapon->Weapon->WeaponType);
 		}
 		Tile.Element = Slot.Gear.AttachedItem.GetElement();
 		if (Adapter)
 		{
-			Tile.Icon = WoRIcons::MakeAdapterIcon(Tile.Element, Tile.Name);
+			Tile.Icon = WoRIcons::MakeAdapterIcon(Tile.Element, Tile.Name); // B-543: the B-530 frame with its crystal, not "A"
 		}
 		Tile.bWorn = !Row.bInChest && Inventory && !Inventory->GetLoadoutsUsing(Row.GearID).IsEmpty();
 		Tile.Details = Gear.Details;
-		const FRuntimeAttachedItem *SocketItems[] = {&Slot.Gear.AttachedItem, &Slot.Gear.StoneSocket};
+		// B-487b: a filled socket's line carries its badge (drawn in its label's place) and its tier: "Garnet (F)".
+		const FRuntimeAttachedItem *SocketItems[] = {&Slot.Gear.AttachedItem, &Slot.Gear.StoneSocket}; // in LoadoutScreenSockets order
 		for (int32 Index = 0; Index < UE_ARRAY_COUNT(SocketItems) && Gear.Sockets.IsValidIndex(Index); ++Index)
 		{
 			EItemTier SocketTier = EItemTier::F_Tier;
@@ -192,7 +216,7 @@ namespace InventoryScreenBuild
 
 	FInventoryScreenTile MakeStackTile(const WoRInventoryVerbs::FInventoryRow &Row)
 	{
-		const FCrystalId Id = StatStone::AsRowId(Row.Item);
+		const FCrystalId Id = StatStone::AsRowId(Row.Item); // a StatStone reads as its sub-stat's stone (B-353)
 		const bool bStone = CrystalTypeHelpers::IsAugmentStoneType(Row.Item.Type);
 
 		FInventoryScreenTile Tile;
@@ -200,7 +224,7 @@ namespace InventoryScreenBuild
 		Tile.Kind = EInventoryScreenKind::Stack;
 		Tile.TierValue = Id.Tier;
 		Tile.Name = WoRGameNames::GetCrystalTypeName(Id.Type);
-		const bool bPotion = CrystalTypeHelpers::IsPotionType(Row.Item.Type);
+		const bool bPotion = CrystalTypeHelpers::IsPotionType(Row.Item.Type); // B-579: no tier, no element, the stone's plain icon
 		Tile.Tier = bPotion ? FText::GetEmpty() : WoRGameNames::GetTierLetter(Id.Tier);
 		Tile.Element = ItemIdentity::GetElement(Row.Item);
 		Tile.Mark = bPotion ? LOCTEXT("MarkPotion", "P") : bStone ? LOCTEXT("MarkStone", "S") : LOCTEXT("MarkCrystal", "C");
@@ -212,10 +236,12 @@ namespace InventoryScreenBuild
 		}
 		else
 		{
-			Tile.Details.Add({LOCTEXT("DetailStack", "Stack"), FText::AsNumber(Row.Count)});  // D-250
+			Tile.Details.Add({LOCTEXT("DetailStack", "Stack"), FText::AsNumber(Row.Count)}); // D-250: no stack limit
 		}
-		Tile.Note = CrystalDescription::GetItemEffectText(Row.Item);
-		Tile.Icon.Kind = (bStone || bPotion) ? EWoRIconKind::Stone : EWoRIconKind::LooseGem;  // D-256
+		Tile.Note = CrystalDescription::GetItemEffectText(Row.Item); // B-460
+		// B-487: a crystal is its element's diamond (Ice has none of its own: it is keyed Water), a stone the stone;
+		// its tier is a badge; its effect sentence gets the effect's icon.
+		Tile.Icon.Kind = (bStone || bPotion) ? EWoRIconKind::Stone : EWoRIconKind::LooseGem; // B-584 (D-256): a stack is in no socket
 		Tile.Icon.Element = Tile.Element;
 		Tile.Icon.Name = Tile.Name;
 		Tile.bTierBadge = !bPotion;
@@ -236,6 +262,7 @@ namespace InventoryScreenBuild
 		return !Row.bInChest && Row.IsGear() == (Tab == EInventoryScreenTab::Gear);
 	}
 
+	/** Why Tile can't be given to anyone; empty when at least one member can take it. */
 	FText GetGiveRefusal(UWorld *World, FName Member, const FInventoryScreenTile &Tile)
 	{
 		if (Tile.Row.bInChest)
@@ -254,9 +281,11 @@ namespace InventoryScreenBuild
 
 const TArray<EInventoryScreenTab> &WoRInventoryScreen::GetTabs()
 {
-	// D-250
-	// OBSOLETE (D-249; delete after Crown's PIE pass): EInventoryScreenTab::Loadout and what handles it here and in UInventoryScreenWidget (OpenLoadoutScreen).
-	// OBSOLETE: EInventoryScreenTab::Chest and its page code here, hidden until Crown's PIE pass, then deleted.
+	// D-249: the Loadout tab (B-543, next to Gear) is gone: the merged screen's Loadout button replaces it.
+	// OBSOLETE (D-249; delete after Crown's PIE pass): EInventoryScreenTab::Loadout and what handles it here and in
+	// UInventoryScreenWidget (OpenLoadoutScreen).
+	// B-575c (D-250): no Chest tab, items have no limit. OBSOLETE: EInventoryScreenTab::Chest and its page code here,
+	// hidden until Crown's PIE pass, then deleted.
 	static const TArray<EInventoryScreenTab> Tabs = {EInventoryScreenTab::Gear, EInventoryScreenTab::Pouch};
 	return Tabs;
 }
@@ -284,7 +313,8 @@ FInventoryScreenTile WoRInventoryScreen::BuildStackTile(const WoRInventoryVerbs:
 
 TArray<EInventoryScreenFilter> WoRInventoryScreen::GetFilters(EInventoryScreenTab Tab)
 {
-	// Q-461, Q-323
+	// Q-461: only the kinds the tab can hold. Stacks are carried in the pouch, so the Gear tab has no Crystals;
+	// evolutions and apparel aren't stored yet (Q-323), so the Chest has neither.
 	switch (Tab)
 	{
 	case EInventoryScreenTab::Gear:
@@ -366,6 +396,7 @@ FInventoryScreenPage WoRInventoryScreen::BuildPage(UWorld *World, FName Member, 
 	}
 	if (Tab == EInventoryScreenTab::Gear)
 	{
+		MergeGearSets(*Pool, Page.Tiles);
 		AddEvolutionAndApparelTiles(*Pool, Inventory, Member, Page.Tiles);
 	}
 	Page.Tiles.RemoveAll([Filter](const FInventoryScreenTile &Tile) { return !PassesFilter(Tile, Filter); });
@@ -384,10 +415,11 @@ FInventoryScreenPage WoRInventoryScreen::BuildPage(UWorld *World, FName Member, 
 		break;
 	case EInventoryScreenTab::Pouch:
 	{
-		const FName PouchKey = WoRGive::GetPouchKey(World, Member);
+		const FName PouchKey = WoRGive::GetPouchKey(World, Member); // a recruit carries the host's (B-361)
 		Page.Slots = Pool->GetItemSlotCount(PouchKey);
 		Page.LockedSlots = FMath::Max(0, InventoryConstants::ITEM_SLOTS_MAX - Page.Slots);
-		// D-250
+		// D-250: the counter is the fight-item pick, not how much is carried (that has no limit).
+		// B-598c piece 4 (mockup inventory/v4): "Fight items 3 / 10" over the bag's grid.
 		Page.Heading = FText::Format(LOCTEXT("PouchHeading", "Fight items {0} / {1}"), FText::AsNumber(Pool->GetUsedItemSlots(PouchKey)),
 									 FText::AsNumber(Page.Slots));
 		for (FInventoryScreenTile &Tile : Page.Tiles)
@@ -423,12 +455,12 @@ FInventoryScreenPage WoRInventoryScreen::BuildPage(UWorld *World, FName Member, 
 
 TArray<FInventoryScreenVerb> WoRInventoryScreen::BuildVerbs(UWorld *World, FName Member, EInventoryScreenTab Tab, const FInventoryScreenTile &Tile)
 {
-	// Q-323
+	// Q-323: nothing gives or stores an evolution or apparel yet, so their verbs are listed with that reason.
 	const FText NotYet = Tile.Kind == EInventoryScreenKind::Evolution ? LOCTEXT("EvolutionNoVerbs", "Evolutions can't be given or stored yet")
 						 : Tile.Kind == EInventoryScreenKind::Apparel ? LOCTEXT("ApparelNoVerbs", "Apparel can't be given or stored yet")
 																		 : FText::GetEmpty();
 	TArray<FInventoryScreenVerb> Verbs;
-	for (const EInventoryVerb Verb : WoRInventoryVerbs::GetShownVerbs())
+	for (const EInventoryVerb Verb : WoRInventoryVerbs::GetShownVerbs()) // B-575c: Give only, no Store / Take
 	{
 		FInventoryScreenVerb &Line = Verbs.AddDefaulted_GetRef();
 		Line.Verb = Verb;
@@ -468,6 +500,7 @@ TArray<FLoadoutScreenDetail> WoRInventoryScreen::BuildFacts(UWorld *World, FName
 	int32 Owned = Tile.IsStack() ? Tile.Row.Count : 0;
 	if (!Tile.IsStack())
 	{
+		// Copies of the same piece: the same kind, name and tier on the member's whole Gear tab.
 		for (const FInventoryScreenTile &Each : BuildPage(World, Member, EInventoryScreenTab::Gear).Tiles)
 		{
 			Owned += Each.Kind == Tile.Kind && Each.TierValue == Tile.TierValue && Each.Name.EqualTo(Tile.Name) ? 1 : 0;
@@ -477,7 +510,7 @@ TArray<FLoadoutScreenDetail> WoRInventoryScreen::BuildFacts(UWorld *World, FName
 	const FName PouchKey = WoRGive::GetPouchKey(World, Member);
 	if (Tile.IsStack() && Pool)
 	{
-		// D-250
+		// B-598c piece 4 (mockup inventory/v4): the fight-item pick (D-250).
 		const int32 Pick = Pool->GetFightItems(PouchKey).IndexOfByKey(Tile.Row.Item);
 		const int32 Picked = Pool->GetUsedItemSlots(PouchKey);
 		Facts.Add({LOCTEXT("FactFightItem", "Fight item"), Pick == INDEX_NONE ? LOCTEXT("FactNotPicked", "Not picked")
@@ -491,9 +524,9 @@ TArray<FLoadoutScreenDetail> WoRInventoryScreen::BuildFacts(UWorld *World, FName
 	}
 	if (const FLoadoutScreenDetail *Wear = Tile.Details.FindByPredicate([](const FLoadoutScreenDetail &Detail) { return Detail.Label.IsEmpty() && !Detail.Value.IsEmpty(); }))
 	{
-		Facts.Add({LOCTEXT("FactDurability", "Durability"), Wear->Value});  // D-231
+		Facts.Add({LOCTEXT("FactDurability", "Durability"), Wear->Value}); // D-231: the wear line has no word of its own
 	}
-	if (!Tile.Tier.IsEmpty())
+	if (!Tile.Tier.IsEmpty()) // B-579: a potion has no tier, and no price here
 	{
 		Facts.Add({LOCTEXT("FactSellsFor", "Sells for"), FText::Format(LOCTEXT("FactGold", "{0} Gold"), FText::AsNumber(UEconomyService::GetSellPriceForTier(Tile.TierValue)))});
 	}
@@ -510,7 +543,7 @@ FText WoRInventoryScreen::GetFightPickRefusal(UWorld *World, FName Member, const
 	const FName PouchKey = WoRGive::GetPouchKey(World, Member);
 	if (Pool->IsFightItem(PouchKey, Tile.Row.Item))
 	{
-		return FText::GetEmpty();
+		return FText::GetEmpty(); // unpicking is always open
 	}
 	if (!UPoolSubsystem::CanBeFightItem(Tile.Row.Item))
 	{
@@ -556,12 +589,13 @@ TArray<FInventoryScreenReceiver> WoRInventoryScreen::BuildReceivers(UWorld *Worl
 		{
 			continue;
 		}
+		// A stack: the receiver's pouch must have room (WoRGive::TryGiveCarried's own checks, said before the press).
 		const FName Pouch = WoRGive::GetPouchKey(World, Other.Key);
 		const int32 FreeSlots = Pool->GetItemSlotCount(Pouch) - Pool->GetUsedItemSlots(Pouch);
 		const bool bFull = Pool->GetCarryRoom(Pouch, Tile.Row.Item) <= 0;
 		Receiver.Note = bFull			  ? LOCTEXT("ReceiverFull", "full")
 						: FreeSlots > 0 ? FText::Format(LOCTEXT("ReceiverFree", "{0} fight item {0}|plural(one=slot,other=slots) free"), FreeSlots)
-										: FText::GetEmpty();  // D-250
+										: FText::GetEmpty(); // D-250: carrying has no limit; only free fight-item slots are worth saying
 		if (!Receiver.Refusal.IsEmpty())
 		{
 			continue;

@@ -642,6 +642,17 @@ The queue of questions only Crown can answer.
 **Answer:** all six, by the reference-backed default (2026-11-09). Crown may change any; the absorb cue is one switch.
 **Answer: Crown, 2026-11-12:** all six kept, with one change: the cue text is **"Negated", not "Absorbed"** ("Absorbed" reads as Broken Darkness's energy absorption); **on by default**. `LOCTEXT("Negated", "Negated")` in `DamageNumberView::GetNegatedLabel`; the code names follow the word (`EDamageNumberTier::Negated`, `SHOW_NEGATED_CUE`, `NEGATED_SCALE`, `IsNegatedHit`, `MakeNegatedStyle`).
 
+### Q-468 — Loading screen: which cards, which travels, and what is left for later
+**Status:** ANSWERED (reference-backed default, 2026-11-30; **for Crown to check**) · **Raised:** 2026-11-30 (B-468, D-203) · **Blocks:** —
+**Question:** D-203 says one item or character "already met", with its description, over a spinning nebula, for hub and trial travel only. It does not say what counts as met, whether the same card can come twice in a row, or what shows when nothing has been met.
+**Answer**, by the reference-backed default (Crown may change any):
+- **Met = what the journal has already recorded as read:** its lore entries (which include item descriptions, `ELoreKind::ItemDescription`) that have a title and a body. Their words are the card's words. Characters met are not recorded as lore, so **characters wait** until they have a "met" list of their own (a follow-up).
+- **Never the same card twice in a row** while another exists, and a random pick otherwise. Elden Ring's loading tips and Hades' loading-screen lines rotate and avoid immediate repeats.
+- **With nothing met there is no card**, only the nebula (never an unmet entry, D-203).
+- **Hub ↔ trial only:** `EnterTrial` and `ExitTrial` show it; encounters, the return from a fight and the practice dummy do not (the battle transition covers fights, D-212).
+- **Held at least 1.5 s** once shown, so a fast load does not flash an unreadable card; Hades and Elden Ring both hold a card for a moment on quick loads.
+- **Left out, for later:** the "Saving…" mark (needs a save-write event to follow, so it shows only while a write runs); the nebula image (an editor step: `SourceArt/UI/Title/title_nebula.png` imported as `/Game/UI/Title/T_TitleNebula`, shared with B-467b).
+
 ### Q-435 — Same-element stacking: spells too, or abilities and attacks only?
 **Status:** ANSWERED (Crown, 2026-11-14; replaces the reference-backed default A) · **Raised:** 2026-11-14 (B-435, cloud) · **Blocks:** —
 **Question:** D-174 says "an infused action uses every same-element source". A spell is origin-bound to one source (`GetAllowedInfusionSourcesForSpell`, D-110), and the battle HUD plan shows a spell's one lit source tab. Should a spell also stack (a free ring or weapon-crystal spell would then pay a stacked innate's full spell EP, and HP at L2)?
@@ -1396,6 +1407,30 @@ The queue of questions only Crown can answer.
 **Reference:** Destiny 2's Loadouts (2023) put a saved set of gear, mods and subclass on a character in one press and were widely praised for cutting setup time; Path of Exile's and Baldur's Gate 3's build swaps work the same way (a named set put on whole, the rest kept in storage).
 **Changed by B-642 (Crown, 2026-11-29: "its not an accurate test if we are bypassing things"):** the set no longer builds Garrick. Every piece is given loose with empty sockets (an owned copy is used again only when both its sockets are empty; a socketed one goes to the home chest with its crystal, nothing destroyed), the crystals and stone of point (4) go in the pouch, a Generic's worn gear comes off (the first entry never empties, D-116, so it takes the class kit's own weapon), and no skill slot is filled. Crown builds point (4) on the Loadout screens. Point (3)'s stop now happens when the worn gear can't come off.
 
+### Q-647 — The Loadout list's sections: header text, the arrow, and the Apparel page
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-647, from Crown's PIE: Gear, Apparel and Items as collapsible sections) · **Blocks:** nothing
+**Question:** What does a header read, how does the arrow show open and closed, what is in the Apparel section, and what happens to the Apparel page?
+**Answer (defaults):** (1) **A header is its name then its count**, as Crown wrote it: "Gear  0/5" (the cells, no word), "Apparel  1/2" (worn of places), "Items  9/10 slots". (2) **The arrow ends the row: down (▾) while open, right (▸) while closed**; a click on the row, or A / Enter on it, closes or opens it. (3) **Apparel lists the worn pieces, then "+ Add apparel · n/m left"** while a place is free, as Gear's "+ Add equipment"; A picks as the Apparel page does (change, remove, put on). (4) **All three start open**; what is closed stays closed across characters, and is not saved. (5) **The Apparel page stays in the page ring until Crown's PIE pass**, then retires (build new beside old, CLAUDE.md). (6) The Skills page keeps its "Skill slots n / m" title; the cells title is gone everywhere else.
+**Reference:** disclosure triangles (down open, right closed) are the standard collapsible-list mark in Windows Explorer, macOS Finder and VS Code; Diablo IV and Path of Exile list what is in use plus one add row (Q-643).
+### Q-648 — Swapping what is in a socket
+**Status:** ANSWERED (approved by the reference-backed default, brain 2026-11-30; Crown may change) · **Raised:** 2026-11-30 (B-648, from Crown's PIE: a filled socket showed 0 choices) · **Blocks:** nothing
+**Question:** A filled socket offered nothing (CL-28b: empty it first). Should it offer the other crystals as swaps, and what happens to the one in it?
+**Answer (default):** (1) **A filled socket lists every crystal, stone or evolution that fits, the worn one ticked.** (2) **Picking another asks first:** "Swap in Sapphire (F)? Garnet (F) will be destroyed." (an evolution in it: "goes back to your evolutions with some wear"); A swaps, B cancels and keeps the grid. (3) **D-231 stands:** the gem or stone taken out is destroyed, an evolution goes back; CL-28b's "empty first" becomes this one confirmed step. (4) A built-in crystal (CL-28d) refuses every swap, saying why.
+**Reference:** Diablo II / IV and Path of Exile let you socket over an item with a warning that the old one is destroyed (or must be removed at a cost); the warned one-step replace is the familiar pattern.
+
+### Q-645 — The Reflex bands, and the details D-282 left open
+**Status:** ANSWERED (approved by the reference-backed default, Code Writer 2026-11-30; Crown may change) · **Raised:** 2026-11-30 (B-645, from D-282) · **Blocks:** nothing
+**Question:** D-282 sets Max 2 / 4 / 6 by Reflex band but names no thresholds, and leaves a few details open.
+**Answer (defaults, built):**
+1. **Superseded by Crown's final answer (D-282):** Body capacity and Reflex thresholds (`MAX_ACTIONS_CAPACITY_BY_BODY`, `REFLEX_FILL_THRESHOLDS`, `MaxActionsForBodyAndReflex`, the one place the source is chosen). Built details: the Body level is the live pillar level (`GetWorldBody`), so a Body buff doesn't open capacity; Reflex points are the character's plus gear's at tier worth with no Body multiplier; the display shows Max before buffs over the capacity, with the Reflex progress only while Max is below the capacity ("Actions 4/4" at it). Crown's example "Actions 2/4 (Reflex 14/20)" reads 3/4 by the table (14 passes 5 and 12). (The first default, OBSOLETE: Reflex bands 2 / 4 / 6 at 1 and 2 regain steps.)
+2. **The stone's and Second Wind's gains may pass Max** as bonus actions, lost at turn end, like Gain Action (ET-15).
+3. **The stone's count** runs on its holder's own turns from the fight's start (1/3, 2/3, then 3/3 gains and it starts again); it shows on the Act tab only while the stone is in the weapon in hand, and starts again when the stone leaves the hand (a weapon switch or a swap). In an adapter's stone socket it does nothing.
+4. **Second Wind** is aimed at yourself, ends with the fight, and its +1 lands at turn start with the stone's.
+5. **Position is the row move** (cost 1, once a turn); a move that leaves nothing else to do ends the turn.
+6. **The AI** spends a full bank rather than banking at Max (`DecideSpendOrBank` rule 5), and ends its turn when nothing it can do fits the limits.
+7. **Gear EP on a perfect defence** is authored as Restore EP % with Magnitude as a share (0.1 = 10% of max EP), paid at once when the defence resolves.
+**Reference:** Divinity: Original Sin (2014) set each character's Max, start and recovery Action Points from an attribute in steps, and Original Sin 2 kept a Max of 6 with leftovers carried over, a well-liked economy (https://divinity.fandom.com/wiki/Action_Points). Expedition 33 gives AP for a perfect dodge or parry, widely praised. The deckbuilder has no Max-actions rule.
+
 ### Q-642 — A piece that comes with a fixed attachment
 **Status:** ANSWERED for later (approved by the reference-backed default, the brain 2026-11-29; Crown may change; not built) · **Raised:** 2026-11-29 (B-642) · **Blocks:** nothing
 **Question:** If a piece ever comes with a preset attachment the player can't change (a prebuilt's fixed crystal, D-231), how does the Loadout show it?
@@ -1500,11 +1535,42 @@ The queue of questions only Crown can answer.
 **Answer (default):** (1) **The right hand** (the weapon hand in most rigs), index finger first; the finger bones are data (`RingFingerSockets`) so the hand can change without code. (2) **Raw shows the body aura** (the character pushing past their limits is their own power, not gear). (3) **One look per kind:** Innate and Evolution stacked show one aura (same element, same place). (4) The look shows the stack as an ability's (every same-element source); a spell's origin rule (B-435b) isn't applied to the look.
 **Reference:** Katekyo Hitman Reborn's Dying Will flames burn from rings on the right hand (Tsuna's Vongola ring, Crown's own reference). Body auras for a character's own power are the anime and fighting-game standard (Dragon Ball's ki aura, Jujutsu Kaisen's cursed energy), widely liked as clear power-up feedback.
 
+### Q-643 — The Skills page's slot list: only the used slots, then an Add line
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-643, from Crown's PIE on 2026-11-29: 12 empty-slot rows and gaps in the picker grid) · **Blocks:** nothing
+**Question:** Should an entry's skill slots list every slot (most of them "Empty slot"), or only the used ones, and how is a new skill added?
+**Answer (default, written unbuilt):** (1) **Only the filled slots, in slot order, then one "+ Add skill" line** with "N of M free" at its right end, as the Equipment list's "+ Add equipment". (2) **A, or a click on the lit line, opens the picker for the next free slot**; the skill put in gets its own row and is lit. (3) **Taking a skill out removes its row.** (4) **Every slot used:** the Add line stays, dimmed, "all M slots used"; A says to take one out first. (5) The header keeps "Skill slots n / M". (6) The picker grid keeps its tile size and five columns and packs the tiles to the left and up, with no gaps, on the gear pickers and the bag too. (7) **Innate spells has one Add line per school** ("+ Add skill", "Destruction · 5 of 6 free"), each under that school's spells, because a school's picker offers only its own spells; the points stay in the header. (8) Titles keep the slot's own number ("Slot 2"), not its line in the shorter list.
+**Reference:** Diablo IV's and Path of Exile's lists show the entries in use plus one add row rather than a column of empty slots; players read what they have at a glance and add from one place.
+
 ### Q-644 — The battle menu's grid: chip lines, the field's target and what is lit
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-29 (B-644, from D-281) · **Blocks:** nothing
 **Question:** D-281 makes the target panel's chips rows of one W / S grid. Where does the grid go in a single-target pick (no target rows, D-270), what do A / D do off a chip line, and how does the lit line show?
 **Answer (defaults):** (1) **The shown chip lines sit above the targets:** an opened line is lit at once (the element chips, else the level or weapon chips); S goes down the lines, then to the target rows or, in a single-target pick, to the field's marked target; W comes back; both wrap. With no line open, W / S in a single-target pick still mark the next target (D-270). (2) **A / D on the field's target** mark the previous / next target; on a frame row they do nothing. (3) **A / D pick at once** (a step is a choice, as R / T and a click are). (4) **One lit row:** the lit line's chosen chip is filled in the selector colour; another line's chosen chip keeps only the outline; no frame row is drawn lit while a chip line is. (5) **E with a chip line lit:** in a single-target pick, the marked target; elsewhere it steps down to the rows (never presses a row it doesn't show lit). A click on a chip lights its line; the pointer on a row takes the light off the chips. (6) **The sources line** is the panel's quiet second line, shown while the infusion line is open ("Fire: Innate + Weapon crystal"). (7) **The Back hint keeps naming Backspace** (its first key, B-481); Q works the same.
 **Reference:** Expedition 33's skill menu and Final Fantasy X's target window move a single cursor through stacked rows, left / right along a row; Diablo IV's controller menus treat a row of tabs or chips as one line the stick moves along. Players read one highlight at a time.
+
+### Q-650b — A Generic whose first entry is an adapter, when an evolution goes in
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-650b: the brief names a Generic with weapons, a Resonator and a Refractor; CL-03 also lets a Generic's primary be an adapter) · **Blocks:** nothing (built)
+**Question:** The evolution takes a Generic's primary place. When that place holds an adapter, does the adapter leave the loadout or move?
+**Answer (default, built):** it **moves to the Generic's adapter entry** (CL-23c: a Generic has one adapter entry, beside its weapons), so nothing leaves and there is no notice. Its secondary weapon stays (CL-22).
+**Reference:** in Diablo IV and Baldur's Gate 3, equipping into a filled slot never destroys the old piece, and a piece that still has a valid place stays worn rather than going to the bag. Players like that it doesn't undo their setup. This matches B-650's move-down of the first weapon.
+
+### Q-657 — The gamepad in the battle menu's lists
+**Status:** ANSWERED (Crown, 2026-11-30, through the brain: D-pad / A / B, the console-RPG standard) · **Raised:** 2026-11-30 (B-657, assessment finding #1) · **Blocks:** nothing (built)
+**Question:** How does a gamepad move through the battle menu's lists (Skills, a kind, a target step's chip lines) and pick and confirm?
+**Answer (Crown):** the D-pad moves, A picks or confirms, B backs out. **Built (B-657, new battle HUD only):** past the main menu D-pad Up / Down and the left stick Up / Down move the lit row (in a single-target pick, the previous / next target, as D-270's D-pad was), D-pad Left / Right move along a chip line, A presses the lit row (in a target pick, the marked target; the Attack picker's quick attack is the same press, once). The main menu keeps its keys (D-pad Up Position, Down Flee, Left End Turn, Right Change ring; A Attack). **The Position picker keeps A / X / Y as its rows** (B-588, D-263): the D-pad doesn't move there. The left stick was free in a fight: Move is ignored there (D-255). Footer hints: past the main menu the pad's hint row already shows B Back (and X / Y, LB / RB in a target step); there is no move / pick hint for the keyboard either, so none was added.
+**Reference:** Final Fantasy X and Expedition 33 move a battle list with the D-pad or stick and pick with the confirm button; Persona 5 keeps face buttons as direct commands on its top menu, as this game's main menu does.
+
+### Q-656 — What the Spiritualist's Release costs, and what the place holds after
+**Status:** ANSWERED ((1) decided by Crown, 2026-11-30: by tier, the Prisms buy ladder, B-656b; the rest approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-656, D-285) · **Blocks:** nothing (built)
+**Question:** What does releasing a bonded evolution cost, in which currency, and what is in the primary place afterwards?
+**Answer (defaults, built):** (1) **Decided by Crown (B-656b): by the bonded evolution's tier, the Prisms buy ladder** (`EconomyYield::GetPrismsBaseForTier`: F 25, E 50, D 100, C 200, B 400, A 800, S 1,600; `WoRVendorScreen::GetReleasePrice`), in the place's currency (Prisms in the hub, Gold in a run, `UEconomyService::GetPlaceCurrency`); paid first and given back if the release is refused; greyed with the reason when you can't pay; refused when the evolution can't be found (no tier, no price). B-656's flat 200 is gone. (2) **The evolution comes off with its usual removal wear** (`EVOLUTION_REMOVAL_WEAR_FRACTION`, 10% of its max, as an evolution taken off a weapon) and goes back to the owner's evolutions. (3) **A Generic's second weapon moves up into the place; otherwise the place is left empty** (`PrimarySlotType` None, a valid loadout), so the weapon switch is free again; a piece pushed out by the evolution (B-650b) doesn't come back. (4) **It asks first** (D-016), as the Spiritualist's other services do.
+**Reference:** Elden Ring's rebirth at Rennala undoes a build choice only at one NPC and for a price (a Larval Tear), which keeps the choice weighty without locking a player in; Diablo IV's Occultist charges Gold to change an item's affixes, and players accept a fee for undoing a commitment. World of Warcraft's soulbound items can never be unbound, which players often call too harsh, so a paid undo is the friendlier middle.
+**Also built (review):** a primary evolution worn to nothing leaves its place on its own (`ULoadoutComponent::ClearBrokenPrimaryEvolution`) and its bond ends, no Spiritualist needed. **Known limit:** the ask is in the Loadout window grid only; the old loadout screen's assign path bonds without asking (it is being replaced by the v2 window).
+
+### Q-655 — A set kept in the inventory, and what Break down / Strip sockets take
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-655) · **Blocks:** nothing (built)
+**Question:** When does a pair or a sword and shield stay one set, what ends it, and what do Break down and Strip sockets take off?
+**Answer (defaults, built):** (1) **A set is made when both hands leave the loadout together** (taken off, replaced, or pushed out by an evolution, B-650b), recorded by `ULoadoutComponent::TryChangeGear`; a hand that stays worn makes no set. (2) **It ends when either hand is worn again alone, sold or dismantled (`UPoolSubsystem::RemoveGear`), given (`GiveGear`), or broken down.** (3) **The set's tile is the main hand's**, named for both; its hands have no tile alone. Give on the Inventory page gives the main hand and ends the set (the separate items, as the brief says). (4) **Strip sockets** takes the stone, then the crystal, both destroyed (D-231); **an evolution in the crystal socket goes back to the evolutions with its removal wear** (`RemoveEvolutionFromWeapon`), not destroyed, since an evolution is never destroyed by a socket change elsewhere (B-650b). **A prebuilt's fixed crystal stays** (`GearSockets::IsCrystalFixed`, B-532); only its stone comes off. (5) **Break down** splits the set and strips both hands. (6) **Neither is shown on a worn piece**, and Strip sockets only when something would come off.
+**Reference:** Diablo IV's and Path of Exile's item sets stay separate items you can trade or salvage one by one; Monster Hunter World's equipment loadouts swap a whole weapon setup in one pick, well liked for saving menu time. Removing socketed gems that destroys them always asks first in Diablo III and IV ("unsocket" confirm), so players don't lose a gem by accident.
 
 ### Q-641 — The Equipment list's sections, the innate row, and what Details shows
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-29 (B-641, Crown: "we should also have 2 dropdowns one called gear the other being items"; the column roles, same day) · **Blocks:** nothing
@@ -1653,12 +1719,64 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (defaults):** (1) **Only a highlighted enemy** gets the marker; an ally the picker highlights keeps its own card, and a group attack (no single highlight) shows none until piece 8b's preview on every marked target. (2) **Above the head,** 40 cm over the body's top (`TODO: tune`), following the camera. (3) **The enemy's own card** at card size (name, HP bar without a number per Q-391, build-up bar, effects, "Tier C" at the bottom) until the CommonUI style pass. (4) **Gone** on Back, when the action starts, and under Intel.
 **Reference:** Expedition 33 shows the targeted enemy's name and HP above it only while it is targeted; Final Fantasy X's target window names only the current target. The deckbuilder has no target marker.
 
+### Q-436d — Picking targets in the world: the allies / enemies flip and its keys
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-436d, cloud, unbuilt) · **Blocks:** nothing
+**Question:** The plan (piece 3b) wants one button to flip allies / enemies for "Anyone" skills, with no target rows, but names no side to open on and leaves the keyboard key as "TODO pick" (Tab skips the cinematic; Y is the infusion line in a target step since B-592).
+**Answer (defaults):** (1) **Opens on the enemies** (the allies when none is left to pick); a heal-style Anyone skill flips once. (2) **One flip key: F on the keyboard, RT (R2) on the pad** (brain, 2026-11-30: not L3, which is Switch weapon, also in a target step; the triggers switch groups in this game's menus); it does nothing outside an Anyone single / double pick, and nothing when the other side has nobody. (3) **The old Allies / Enemies step stays on the old HUD only;** on the new HUD Back from the flipped picker goes straight out of the target step. (4) Left / Right, W / S, D-pad Up / Down and the mouse already move the marker (D-270, B-582c): unchanged. (5) A corner hint for the flip key is not drawn yet (`// TODO:` in the PIE sheet).
+**Reference:** Persona 5 Royal and Octopath Traveler II open a mixed-target skill on the opposing side and switch groups with one dedicated button.
+### Q-576 — How the agent measures smoothness: what counts as a stutter, an answer, and a changed picture (D-251, built in B-576)
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-30 (B-576, cloud) · **Blocks:** nothing
+**Question:** `HandsOffPlan.md` gives the targets (60 fps, no frame over 50 ms, a key answered within 100 ms) but not how the tool decides a frame is slow, when the picture has "answered" an input, or whether its own screenshots count.
+**Answer (defaults):**
+1. **Frame time is begin-of-frame to begin-of-frame on the real clock.** Reported: average, fps from the average, worst, how many frames went over 16.7 ms and over 50 ms, and the ten slowest frames over 50 ms with their time. Reference: PresentMon and NVIDIA FrameView report frame times with the worst frames and counts over a line, not the average alone, since an average hides stutter.
+2. **The tool's own screenshots and picture probes are never counted.** A frame in which the tool took a picture is marked and left out (and listed as "left out"), because the capture's cost lands in that frame's length.
+3. **An input is answered by the first drawn picture that differs from the one before it:** at least 1% of a 32x18 grid of brightness points moved by more than 8 of 255. One blinking cursor does not answer a key. Reference: NVIDIA LDAT measures click-to-photon by the first change in the picture after the click.
+4. **Measured up to the frame drawn, not the monitor.** The screen's own delay is not seen; a high-speed camera or LDAT stays the way to see that. An input with no change in 500 ms is reported as unanswered, not as a number.
+5. **Frame times and answer times are separate passes.** Probing the picture every frame slows the game, so `MeasureResponse` is off by default.
+6. **Outside the editor:** `wor.Perf.Start`, `Stop`, `Print` in any non-shipping build (a packaged Development build at 1080p for checkpoint 6); `wor.Perf.Stall [ms]` forces a stall to prove it is reported.
+**Built:** B-576.
+
 ### Q-586 — Intel: how enemy details are learned, and its keys
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change) · **Raised:** 2026-11-22 (B-586, from D-261) · **Blocks:** nothing
 **Question:** D-261 shows "?" for what isn't learned and names no key. What fills a "?", and what opens Intel?
 **Answer (defaults):** (1) **A hit teaches its own type:** hitting an enemy with an element or a physical type shows that line's weakness or resistance; the rest stay "?". (2) **Kept for that enemy type until the run ends,** as Kit Sight's reads are (Q-572 point 4). (3) **Never hidden:** an enemy's bars and Effects, and everything about your own party. (4) **Keys:** V / R3 opens and closes Intel in a fight (`UIScreens.md`'s Details, `IA_UI_Details`); a click on a card opens it on that character's tab; Q / E and LB / RB move along the tabs while it is open, as in every tabbed menu.
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
+
+### D-287 — Loadout costs by class ("lore accurate")
+**Status:** DECIDED (Crown, 2026-11-30, lore, through the brain; replaces D-206's costs; the limits stay) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-665)
+**Answer (Crown):** each class pays for its gear in its 5 cells:
+
+| | Generic | Resonator | Refractor |
+|---|---|---|---|
+| Weapon | 1 | 2 | 2 |
+| Adapter | 2 | 1 | 2 |
+| Evolution (in a socket or alone) | 2 | 2 | 2 |
+| Crystal / stone | 0 | 0 | 0 |
+| Cells | 5 | 5 | 5 (was 2) |
+
+So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolution; a Resonator fits a weapon and 3 adapters. A Refractor's one piece always fits (at most 4): fitting a new weapon or adapter **swaps** its piece out to the inventory with a notice, but a bonded evolution is never swapped ("Bonded: a Spiritualist can release it.", D-285). A saved loadout over its cells loses the extra pieces on load, with a notice.
+**Built (B-665):** `FLoadoutClassLimits::WeaponCost` / `AdapterCost` (`Public/Loadout/LoadoutRules.h:160-181`); `FLoadoutRules::SlotCost(Slot, Class)` (`Private/Loadout/LoadoutRules.cpp:550`); the gem and evolution costs (`Public/Loadout/LoadoutConstants.h:41-52`). The pouch's capacity costs are unchanged. Q-159's Refractor stone drop (finding `PrimaryStone`) no longer fires: a Refractor can't go over (`LoadoutRules.cpp:614`). No Yes / No box for the swap: the swapped piece keeps its sockets, nothing is destroyed (Q-648 asks only when something is).
+
+### D-286 — No buyback: a sale is final
+**Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 (assessment) · **Blocks:** nothing (B-660)
+**Answer (Crown):** a vendor never buys back what it was sold. A sale is final; the Yes / No box asks first, with No lit (B-660).
+**Built:** nothing to build: there is no buyback. A sale removes the piece and pays (`UEconomyService::SellGear`, `Private/Currency/EconomyService.cpp:662`; `WoRVendorServices::Run`, `Private/Shop/VendorServices.cpp`). Rule ER-32c.
+
+### D-285 — An evolution in a character's own place is bonded to them
+**Status:** DECIDED (Crown, 2026-11-30, lore, through the brain) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-656)
+**Answer (Crown):** an evolution put in a character's primary place is **bonded** to that character. Putting it in asks first ("Bond Gale Force to Garrick? Only a Spiritualist can undo this."). A bonded evolution can't be taken off or swapped in the Loadout ("Bonded: a Spiritualist can release it."); only the Spiritualist's **Release** undoes it. Evolutions on weapons and adapters are not bonded and come off as before.
+**Built (B-656):** the bond is kept in the pool (`UPoolSubsystem::BondedEvolutions`) and saved (`FSavedPool::BondedEvolutions`, D-059); `ULoadoutComponent::TryChangeGear` refuses a change that moves a bonded evolution and bonds a newly placed one. **A new run ends every bond** (the brain's addition: `UTrialRunSubsystem::StartRunGearAndGold`). Release's price and what the place holds after: Q-656.
+
+### D-283 — The weapon switch in a target step is Attack's only
+**Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 · **Blocks:** nothing (B-649)
+**Answer (Crown):** in a target step the weapon switch (B-592's weapon line, 2 / X; 6 / L3 on the main menu) works only when the step comes from **Attack**. In a skill's target step (Ability, Spell, Ritual) it does nothing and its hint is not shown, because the skill belongs to its weapon.
+### D-284 — An evolution goes in as the first gear entry
+**Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 (Crown's PIE: "Free the first entry for the evolution.") · **Blocks:** nothing (B-650)
+**Answer (Crown):** picking an Evolution in a gear entry is no longer refused. The evolution goes in as the first gear entry and the others shift down; only a Refractor's innate row sits above it. The cells budget and the main / off-hand pairing stay valid.
+**Built (B-650), where nothing can shift (the loadout has fixed places, D-221):** a Generic's first weapon moves to its second weapon entry, its off hand with it; with two weapons, adding an evolution is refused ("... nothing here can move down to make room"), but picking it in the second weapon's entry replaces that weapon and moves the first down. A Resonator's one weapon and a Refractor's one entry have nowhere to go, so those still refuse, saying why.
+**Changed (B-650b, Crown, 2026-11-30; CL-03 / CL-04 / CL-05):** an evolution takes the **primary** place and is never refused for room: a piece it pushes out goes back to the inventory with a notice naming it ("Quarry Maul moved to your inventory."). A Generic with two weapons: the first moves to the second weapon entry, the old second weapon leaves (CL-22: a Generic with an evolution keeps its secondary weapon). A Resonator: its weapon leaves, its adapters stay. A Refractor: its one piece leaves. Only a second evolution is refused. Taking the evolution off doesn't bring a pushed-out piece back. A Generic's adapter first: Q-650b.
+**Crown's clarification (2026-11-30, through the brain, B-665 docs):** picking an evolution **inside a weapon's own entry replaces that weapon**, which goes back to the inventory ("why would it move down if we are replacing the weapon"). Only **Add an evolution** moves a lone weapon down. The code already does this: `WoRLoadoutV2::ReplaceEntry` takes the edited entry out before the evolution goes in (`Private/UI/Menus/LoadoutV2Model.cpp:1078-1097`).
 
 ### D-281 — Battle menu keys: E confirms, Q goes back, A / D move along a chip row
 **Status:** DECIDED (Crown, 2026-11-29, through the brain) · **Raised:** 2026-11-29 (Crown's PIE: the infusion chips couldn't be clicked or cycled) · **Blocks:** nothing (built in B-644)
@@ -1669,6 +1787,19 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 - Intel keeps Q / E as its previous / next tab only while it is open. R / T stay Element / Level.
 - The infusion chips name the element only ("Water", not "Water · Adapter"): one chip per element, "×N" when 2+ sources share it (ED-51 / D-174); the sources go on the panel's detail line.
 - The durability box beside Act reads "AD 100  WD 100", the current values only, and must fit.
+
+### D-282 — Actions: Max from Reflex, +1 regain, action categories, the Action Stone
+**Status:** DECIDED (Crown, 2026-11-29; thresholds and details by the reference-backed default, Q-645) · **Raised:** 2026-11-29 (Crown, brain session) · **Blocks:** nothing (built in B-645)
+**Answer (Crown):** changes D-254 (Max from action points), Q-170i (regain from Reflex), Q-170j (3 skills a turn; Defend ends the turn) and D-274 (fight start 1):
+- **Max Actions (FINAL, Crown 2026-11-30; replaces the first answer's Reflex bands 2 / 4 / 6):** the **Body pillar level sets the capacity**: Body 0–1 → 1, 2 → 2, 3 → 3, 4 → 4, 5 → 5, 6–7 → 6 (the first unlock is at Body 2). **Reflex points fill it:** Max = min(capacity, 1 + the Reflex thresholds reached), thresholds on total Reflex points (gear points at their tier worth): **5 → 2, 12 → 3, 20 → 4, 30 → 5, 42 → 6**. Shown as "Actions 3/4 (Reflex 14/20 to the next)" in inspect and the character sheet. Max Actions buffs still apply; the overall cap stays 6. Gear action points no longer raise Max (`MaxActionsForPoints` OBSOLETE).
+- **Regain +1 per own turn,** plus effects: Gain Action at turn start (ET-15; it can live on gear as an always-on effect), the Action Stone. Leftovers carry over up to Max (ET-18). The old Reflex regain is OBSOLETE.
+- **The Action Stone,** in a stone socket (only the weapon in hand counts; one per weapon): N actions every M own turns: F 1/4, E 1/3, D 1/2, C 2/3, B 1/1, A 2/2, S 2/1; the Act tab shows the count ("Action Stone 1/3"). **Used in a fight: Second Wind** (Utility; cost 1, S 2; the stone is used up): +1 action at the start of each of your next turns for F 2, E 3, D 4, C 5, B 6, A 7, S 8 turns; a second use restarts the timer and doesn't stack.
+- **A fight starts with a full Max** (replaces D-274's 1).
+- **Categories:** **Skill** (Attack, Ability, Spell, arming a Ritual; cost 1–3; 2 a turn). **Utility** (items 1, S-tier items 2, Position 1 once a turn, Flee only at a full Max and it uses all; 2 a turn). **Defend** (cost 1, once a turn; it ends the turn only at 0 actions). **Free** (switch, End Turn, the infusion pick). A greyed row says why.
+- **Perfect-defence EP:** effects "on Perfect Guard / Perfect Dodge / Flawless Parry: gain EP (% of max)", paid when the defence window ends, carried by gear, stones or buffs; no base amount on everyone. Broken Darkness ED-40 stays as it is.
+- **The Act tab:** pips have / max, "Skills n/2" and "Utility n/2".
+
+---
 
 ### D-280 — The one-S-tier cap counts only crystals used as items
 **Status:** DECIDED (Crown, 2026-11-29) · **Raised:** 2026-11-29 (Crown's PIE: an entry with only Gale Force S said "Too many S-tier crystals equipped: 2 (max 1)"; the Arming Sword with Garnet S and Damage Stone S was refused at 3) · **Blocks:** nothing (built in B-640c)
@@ -2733,6 +2864,7 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Rules kept:** the weapon's own passives work while it is active (CL-19); an evolution on gear gives its passives only to an action that gear powers at infusion level 2 (CL-28c). The weapon swap swaps passives and stance as today.
 
 ### D-206 — Loadout costs: the gear is free, only what is in it costs
+**Costs replaced by D-287 (Crown, 2026-11-30): gear costs by class, gems free. The limits below stand.**
 **Status:** ANSWERED (Crown, 2026-11-14; replaces Q-357's "frame + attachment" and changes D-110, CL-03, CL-04, CL-10, CL-11, CL-12) · **Raised:** 2026-11-14 · **Blocks:** B-472, B-473, B-476
 **Answer (Crown):**
 - **A weapon or adapter itself costs 0.** A crystal costs **1**, an augment stone **1**, an evolution **2** (it sits in the crystal socket). An evolution alone (a primary or the seat) costs **2**. So a weapon with a crystal costs 1, the same as an adapter with a crystal.
@@ -2764,6 +2896,7 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Status:** ANSWERED (Crown, 2026-11-14, via the desktop operator session) · **Raised:** 2026-11-14 · **Blocks:** B-468
 **Answer (Crown):** the loading screen shows a **spinning nebula** behind **one item or character the player has already met, with its description**. Never one they haven't met.
 **Notes for Claude:** **B-468**. "Met" reads from what the save already records (found items, met characters, the journal's found list); the words are the item's or character's own description. Mockup `front/title/4_loading.png` on `docs/ui-screens-redraw`.
+**Crown's extension (2026-11-30, B-662):** the same screen also covers the title's way into the hub (Continue from the menu level, `WoRFrontEnd::TravelToHub`; Begin already went through `UTrialRunSubsystem::ExitTrial`, which shows it). Fights still have the battle transition, never this screen (D-212).
 
 ### D-202 — Title screen: "WORLD OF REFRACTION", "TALES OF THE VOID"
 **Status:** ANSWERED (Crown, 2026-11-14, via the desktop operator session) · **Raised:** 2026-11-14 · **Blocks:** B-467
@@ -3023,3 +3156,9 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 - **Parry timing** is identical in both guards: looks only (reference-backed default: Expedition 33's parry plays the same for every character).
 - **There is no separate parry-style cosmetic** beyond the unarmed guard's customisation (Crown changed this the same day).
 **Notes for Claude:** plan in `docs/Design/VisualGameplayPlan.md`; jobs B-391 to B-395.
+
+
+### Q-574a — The loadout title: raw default names and "(1 of 1)"
+**Question:** the loadout screen titles a loadout "Loadout0 (1 of 1)" (the engine's raw default name, and a count with nothing to count). What should it read?
+**Answer (reference-backed default, Claude cloud, 2026-11-30; Crown may veto):** a placeholder name (empty, "Default", or the raw "Loadout" + digits) reads "Loadout N" by its place; a lone loadout shows no "(1 of 1)"; with two or more, "{name} ({i} of {n})" stays. Reference: Persona 5 and Elden Ring's equipment presets show a number for an unnamed preset and no count for a single one. "Innate (1 of 1)" on a Generic is an authored name, left alone (data, not code).
+**Notes for Claude:** `WoRLoadoutScreen::FormatLoadoutTitle`; B-574a.

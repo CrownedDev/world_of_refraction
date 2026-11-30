@@ -4,6 +4,8 @@
 // ("Max 3 (+75/100)", no progress at the cap), a button's cost label, and the two greyed reasons (above Max: never;
 // above the bank: not yet). Headless, no world.
 // B-581 (D-254, D-259): the fight card's short line ("Act: ●●○"); the full line is now what inspect shows.
+// B-645 (D-282): Max comes from Reflex, so the line reads "Max 4" (no action-point progress); the Act tab's line
+// ("Act: ●●○○ 2/4 · Skills 1/2 · Utility 0/2", the Action Stone's countdown), and the category / Flee reasons.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -106,10 +108,52 @@ void FActionPipsTextSpec::Define()
 
 	Describe("Max Actions", [this]()
 	{
-		It("shows the action-point progress below the cap", [this]()
+		It("shows Max alone, the action-point progress gone (B-645, D-282)", [this]()
 		{
-			TestEqual(TEXT("Max 3 (+75/100)"), ActionPipsText::MakeMaxActionsText(PIPS_TEXT_THREE, PIPS_TEXT_PROGRESS).ToString(),
-					  FString::Printf(TEXT("Max 3 (+75/%d)"), ActionPipsConstants::ACTION_POINTS_PER_ACTION));
+			TestEqual(TEXT("Max 3"), ActionPipsText::MakeMaxActionsText(PIPS_TEXT_THREE, PIPS_TEXT_PROGRESS).ToString(), FString(TEXT("Max 3")));
+		});
+
+		It("draws the Act tab: the actions only, have / max, and the Action Stone countdown in hand (B-651, was B-645)", [this]()
+		{
+			TestEqual(TEXT("the tab: no pips, no Skills / Utility counters"), ActionPipsText::MakeActTabLine(PIPS_TEXT_TWO, PIPS_TEXT_FOUR).ToString(),
+					  FString(TEXT("Act 2/4")));
+			TestEqual(TEXT("with the stone"), ActionPipsText::MakeActTabLine(PIPS_TEXT_TWO, PIPS_TEXT_FOUR, PIPS_TEXT_ONE, PIPS_TEXT_THREE).ToString(),
+					  FString(TEXT("Act 2/4 · Action Stone 1/3")));
+			TestEqual(TEXT("bonus actions above Max: have over max"), ActionPipsText::MakeActTabLine(PIPS_TEXT_FOUR, PIPS_TEXT_TWO).ToString(), FString(TEXT("Act 4/2")));
+			FWoRTurnActionUse Used;
+			Used.Skills = ActionPipsConstants::SKILLS_PER_TURN_MAX;
+			Used.Utility = ActionPipsConstants::UTILITY_PER_TURN_MAX;
+			TestEqual(TEXT("the Skills limit still says itself when hit"), ActionPipsText::GetCategoryRefusedReason(EWoRActionCategory::Skill, Used).ToString(),
+					  FString::Printf(TEXT("Skills %d/%d used this turn."), ActionPipsConstants::SKILLS_PER_TURN_MAX, ActionPipsConstants::SKILLS_PER_TURN_MAX));
+			TestEqual(TEXT("and the Utility limit"), ActionPipsText::GetCategoryRefusedReason(EWoRActionCategory::Utility, Used).ToString(),
+					  FString::Printf(TEXT("Utility %d/%d used this turn."), ActionPipsConstants::UTILITY_PER_TURN_MAX, ActionPipsConstants::UTILITY_PER_TURN_MAX));
+		});
+
+		It("gives a greyed row its reason: the category limit, Flee's full bank, then the cost (B-645)", [this]()
+		{
+			FWoRTurnActionUse Use;
+			TestTrue(TEXT("a fresh turn: nothing"), ActionPipsText::GetActionRefusedReason(EWoRActionCategory::Skill, false, PIPS_TEXT_ONE,
+																							PIPS_TEXT_TWO, PIPS_TEXT_TWO, Use).IsEmpty());
+			Use.Skills = ActionPipsConstants::SKILLS_PER_TURN_MAX;
+			Use.Utility = ActionPipsConstants::UTILITY_PER_TURN_MAX;
+			Use.bDefended = true;
+			TestEqual(TEXT("skills"), ActionPipsText::GetActionRefusedReason(EWoRActionCategory::Skill, false, PIPS_TEXT_ONE, PIPS_TEXT_TWO,
+																			   PIPS_TEXT_TWO, Use).ToString(), FString(TEXT("Skills 2/2 used this turn.")));
+			TestEqual(TEXT("utility"), ActionPipsText::GetActionRefusedReason(EWoRActionCategory::Utility, false, PIPS_TEXT_ONE, PIPS_TEXT_TWO,
+																				PIPS_TEXT_TWO, Use).ToString(), FString(TEXT("Utility 2/2 used this turn.")));
+			TestEqual(TEXT("defend"), ActionPipsText::GetActionRefusedReason(EWoRActionCategory::Defend, false, PIPS_TEXT_ONE, PIPS_TEXT_TWO,
+																			   PIPS_TEXT_TWO, Use).ToString(), FString(TEXT("Defend is once a turn.")));
+			TestEqual(TEXT("flee below a full bank"),
+					  ActionPipsText::GetActionRefusedReason(EWoRActionCategory::Utility, true, PIPS_TEXT_NONE, PIPS_TEXT_ONE, PIPS_TEXT_TWO,
+															 FWoRTurnActionUse()).ToString(), FString(TEXT("Flee needs a full bank (1/2).")));
+			TestTrue(TEXT("flee at a full bank"), ActionPipsText::GetActionRefusedReason(EWoRActionCategory::Utility, true, PIPS_TEXT_NONE,
+																						  PIPS_TEXT_TWO, PIPS_TEXT_TWO, FWoRTurnActionUse()).IsEmpty());
+			TestEqual(TEXT("then the cost"), ActionPipsText::GetActionRefusedReason(EWoRActionCategory::Skill, false, PIPS_TEXT_TWO, PIPS_TEXT_ONE,
+																					  PIPS_TEXT_TWO, FWoRTurnActionUse()).ToString(),
+					  ActionPipsText::GetCostRefusedReason(PIPS_TEXT_TWO, PIPS_TEXT_ONE, PIPS_TEXT_TWO).ToString());
+			FWoRTurnActionUse Moved;
+			Moved.bMoved = true;
+			TestEqual(TEXT("position"), ActionPipsText::GetPositionRefusedReason(Moved).ToString(), FString(TEXT("Already moved this turn.")));
 		});
 
 		It("drops the progress at the cap", [this]()
@@ -151,13 +195,13 @@ void FActionPipsTextSpec::Define()
 		It("puts the word, the pips, the number and Max on the full line (the card's until D-254, now inspect's)", [this]()
 		{
 			TestEqual(TEXT("the line"), ActionPipsText::MakeActionsLine(PIPS_TEXT_TWO, PIPS_TEXT_THREE, PIPS_TEXT_PROGRESS).ToString(),
-					  FString::Printf(TEXT("Actions ●●○ 2 · Max 3 (+75/%d)"), ActionPipsConstants::ACTION_POINTS_PER_ACTION));
+					  FString(TEXT("Actions ●●○ 2 · Max 3")));
 		});
 
 		It("says bonus actions must be used this turn (Q-170f3, Crown)", [this]()
 		{
 			TestEqual(TEXT("the line"), ActionPipsText::MakeActionsLine(PIPS_TEXT_FOUR, PIPS_TEXT_THREE, PIPS_TEXT_PROGRESS).ToString(),
-					  FString::Printf(TEXT("Actions ●●●◆ 4 · Max 3 (+75/%d) · 1 bonus, lost at turn end"), ActionPipsConstants::ACTION_POINTS_PER_ACTION));
+					  FString(TEXT("Actions ●●●◆ 4 · Max 3 · 1 bonus, lost at turn end")));
 		});
 
 		It("shows the turn's skills against the limit once one is used (Q-170j, Crown)", [this]()

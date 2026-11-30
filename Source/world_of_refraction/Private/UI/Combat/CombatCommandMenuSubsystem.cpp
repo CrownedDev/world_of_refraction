@@ -35,6 +35,7 @@
 #include "Engine/GameInstance.h"
 #include "Misc/ScopeExit.h"
 #include "WoRGameNames.h"
+#include "Character/PlayerBuild.h"
 #include "Combat/Actions/ActionPipsText.h"
 #include "UI/WoRIconTable.h"
 #include "UI/Combat/CombatHUD.h"
@@ -303,7 +304,11 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
     case EPieMenuCategory::Item:
     {
         UEvolutionItemData *Item = Cast<UEvolutionItemData>(ButtonData.DataReference);
-        const ETargetType TT = Item ? Item->GetItemTargetType() : ETargetType::Anyone;
+        ETargetType TT = Item ? Item->GetItemTargetType() : ETargetType::Anyone;
+        if (BuildActionFromButton(ButtonData).ItemData.Type == ECrystalType::ActionStone)
+        {
+            TT = ETargetType::Self; // B-645 (D-282): Second Wind is always on its user
+        }
         // Items target a single recipient by default (no per-item count axis yet).
         OpenTargetSelection(EPieMenuCategory::Item, ButtonData, TT, ETargetCount::Single);
         break;
@@ -523,7 +528,7 @@ void UCombatCommandMenuSubsystem::HandleBack()
             OpenTargetPanelLine = ETargetPanelLine::None;
             OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
         }
-        else if (ResolvedTargetType != PendingTargetType)
+        else if (ResolvedTargetType != PendingTargetType && !UCombatHUD::WantsNewHUD()) // B-436d: the new HUD has no category step
         {
             // Entered the per-actor list via the Allies/Enemies category step —
             // Back steps out to that category view; the pending action stays alive.
@@ -657,6 +662,34 @@ bool UCombatCommandMenuSubsystem::ConfirmHighlightedTarget()
     }
     const FPieMenuButtonData Pressed = *Row; // HandleSelection rebuilds the menu
     HandleSelection(Pressed);
+    return true;
+}
+
+bool UCombatCommandMenuSubsystem::CanFlipTargetSide() const
+{
+    return IsSingleTargetPickerOpen() && PendingTargetType == ETargetType::Anyone && PendingTargetCount != ETargetCount::All &&
+           UCombatHUD::WantsNewHUD();
+}
+
+bool UCombatCommandMenuSubsystem::FlipTargetSide()
+{
+    if (!CanFlipTargetSide())
+    {
+        return false;
+    }
+    NoteTurnActivity(); // B-453e
+    const bool bOnEnemies = ResolvedTargetType == ETargetType::Enemy;
+    const ETargetType Other = bOnEnemies ? ETargetType::Ally : ETargetType::Enemy;
+    const ETargetType Flipped = CommandMenuRules::FlippedAnyoneSide(ResolvedTargetType, !ResolveTargets(Other).IsEmpty());
+    if (Flipped == ResolvedTargetType)
+    {
+        return false;
+    }
+    ResolvedTargetType = Flipped;
+    UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu] Target side flipped to %s for %s"), bOnEnemies ? TEXT("allies") : TEXT("enemies"),
+           *GetNameSafe(CurrentActor.Get()));
+    OnCommandMenuReady.Broadcast(RebuildCurrentPicker());
+    RefreshTargetHighlight(); // the old side's highlight isn't offered now: the new side's first (or the last attack target)
     return true;
 }
 
@@ -1178,7 +1211,8 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateDefendButton() const
     Button.DisplayName = FText::FromString(TEXT("Defend"));
     Button.Category = EPieMenuCategory::Defend;
     Button.bEnabled = true;
-    Button.Description = ActionPipsText::GetDefendEndsTurnText(); // B-170e (Q-170c): Defend ends the turn
+    Button.Description = ActionPipsText::GetDefendEndsTurnText(); // B-645 (D-282): costs 1, once a turn
+    ShowActionCost(Button); // B-645: greyed with the reason once used, or with no action left
     return Button;
 }
 
@@ -1204,8 +1238,10 @@ void UCombatCommandMenuSubsystem::ShowActionCost(FPieMenuButtonData &Button) con
     FAction Plain = BuildActionFromButton(Button);
     const int32 Cost = Plain.GetActionCost();
     Button.ActionCost = Cost;
-    FText Reason = ActionPipsText::GetCostRefusedReason(Cost, CDC->CurrentActions, CDC->GetMaxActions());
-    if (Reason.IsEmpty())
+    // B-645 (D-282): the category's limit and Flee's full bank first, the same reason the orchestrator refuses with.
+    FText Reason = ActionPipsText::GetActionRefusedReason(Plain.GetActionCategory(), Plain.ActionType == EActionType::Flee, Cost,
+                                                          CDC->CurrentActions, CDC->GetMaxActions(), CDC->GetTurnActionUse());
+    if (Reason.IsEmpty() && Plain.ActionType != EActionType::Defend && Plain.ActionType != EActionType::Flee)
     {
         // B-625: its EP with no infusion (the target step greys a level that can't be paid, GreyTargetsShortOfEP).
         Plain.SelectedSource = EInfusionSourceOption::None;
@@ -1279,6 +1315,7 @@ FPieMenuButtonData UCombatCommandMenuSubsystem::CreateFleeButton() const
         Button.ButtonTint = Greyed.ButtonTint;
         Button.bEnabled = false;
     }
+    ShowActionCost(Button); // B-645 (D-282): Utility, only at a full bank (it uses all)
     return Button;
 }
 
@@ -1966,6 +2003,15 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
     // Anyone (single/double) spans both teams — drill in via an Allies / Enemies
     // category step first, then narrow to a single-team per-actor list on
     // selection. Anyone + All is a group ("Everyone") and skips the category step.
+    if (TargetType == ETargetType::Anyone && TargetCount != ETargetCount::All && UCombatHUD::WantsNewHUD())
+    {
+        // B-436d (Q-436d): no category step on the new HUD: the picker opens on one side and a key flips it (FlipTargetSide).
+        ResolvedTargetType = CommandMenuRules::DefaultAnyoneSide(!ResolveTargets(ETargetType::Enemy).IsEmpty(), !ResolveTargets(ETargetType::Ally).IsEmpty());
+        ResolvedTargetCount = ETargetCount::Single;
+        CurrentDepth = ECombatMenuDepth::TargetSelection;
+        OnCommandMenuReady.Broadcast(BuildTargetButtons(ResolveTargets(ResolvedTargetType)));
+        return;
+    }
     if (TargetType == ETargetType::Anyone && TargetCount != ETargetCount::All)
     {
         UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu]   Showing Allies/Enemies category step"));
@@ -2097,22 +2143,15 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildTargetButtons(
     // when available, falling back to the actor name).
     auto MakeTargetButton = [](AActor *Target, const FLinearColor &Tint) -> FPieMenuButtonData
     {
-        FString TargetName = Target->GetName();
-        if (UCharacterDataComponent *CDC = Target->FindComponentByClass<UCharacterDataComponent>())
-        {
-            if (CDC->CharacterData && !CDC->CharacterData->Name.IsEmpty())
-            {
-                TargetName = CDC->CharacterData->Name;
-            }
-        }
+        const FText TargetName = UCombatCommandMenuSubsystem::GetTargetDisplayName(Target); // B-574c
 
         FPieMenuButtonData Button;
         Button.ButtonID = Target->GetName();
         // D-253: a dead ally is listed only for a revive (ResolveTargets); the button says it is down.
         const UCharacterDataComponent *Life = Target->FindComponentByClass<UCharacterDataComponent>();
         Button.DisplayName = (Life && !Life->bIsAlive)
-                                 ? FText::Format(NSLOCTEXT("CombatCommandMenu", "TargetDown", "{0} (down)"), FText::FromString(TargetName))
-                                 : FText::FromString(TargetName);
+                                 ? FText::Format(NSLOCTEXT("CombatCommandMenu", "TargetDown", "{0} (down)"), TargetName)
+                                 : TargetName;
         Button.Category = EPieMenuCategory::Target;
         Button.DataReference = Target;
         Button.ButtonTint = Tint;
@@ -2310,6 +2349,20 @@ void UCombatCommandMenuSubsystem::AppendInfusionControls(TArray<FPieMenuButtonDa
         Infusion.Category = EPieMenuCategory::TargetPanelInfusion;
         Buttons.Add(Infusion);
     }
+}
+
+FText UCombatCommandMenuSubsystem::GetTargetDisplayName(const AActor *Target)
+{
+    if (!Target)
+    {
+        return FText::GetEmpty();
+    }
+    const UCharacterDataComponent *CDC = Target->FindComponentByClass<UCharacterDataComponent>();
+    if (CDC && CDC->CharacterData && !CDC->CharacterData->Name.IsEmpty())
+    {
+        return WoRPlayerBuild::GetCardName(CDC->CharacterData, CDC->PartyMemberId, Target->GetWorld());
+    }
+    return FText::FromString(Target->GetName());
 }
 
 FText UCombatCommandMenuSubsystem::MakeInfusedActionName(const FText &Action, const FText &Source)

@@ -55,6 +55,9 @@ Everything but the setup command lives in the editor-only module `world_of_refra
 - The member part's fallback puts another `UCharacterData` in the played character's body; it is only used when the level has no recruitable character.
 - An agent still can't hear, and judges feel poorly (HandsOffPlan, Limits).
 
+## Smoothness (B-576)
+`PlaySequence`'s report carries the frame times of the sequence; `MeasureResponse` adds each input's answer time. The maths is `WoRFrameTime` (`Debug/Perf/FrameTimeStats`), used by the tool and by `wor.Perf.*` (`Debug/Perf/FrameTimeDebug`, any non-shipping build, so checkpoint 6 can be measured in a packaged build). Rules and limits: Q-576 in `DesignDecisions.md`. Targets: `HandsOffPlan.md`, "Smoothness".
+
 ## Changelog
 | Date | Change | Branch |
 |---|---|---|
@@ -68,3 +71,4 @@ Everything but the setup command lives in the editor-only module `world_of_refra
 | 2026-11-24 | B-595b: `wor.Editor.BuildOverUnderMontage` (`LightHitMontageBuilder.cpp`): Over Under's dash + two cuts (Combo1 0.65 to 1.65 s), Impact0 and Impact1 on the contact frames; `AddCombatNotify` takes a notify index | `feature/B-595b-sword-over-under` |
 | 2026-11-24 | B-595c: `wor.Editor.BuildHeavyAttackMontages` (`LightHitMontageBuilder.cpp`): Heavy Attack's wind-up (the Buff gesture, its RitualCastMontage) and its strike (the dash + `Anim_SwordV2_HeavyAttack` 0.78 to 1.75 s, Impact0 at the lunge) | `feature/B-595c-sword-heavy-attack` |
 | 2026-11-24 | B-595d: `wor.Editor.BuildWhirlWindMontage` (`LightHitMontageBuilder.cpp`): WhirlWind's dash + `Anim_SwordV2_Slash3` (a full spin ending in a slam), Impact0 on the slam (0.9 s into the clip) | `feature/B-595d-sword-whirlwind` |
+| 2026-11-30 | B-576 (written unbuilt in a cloud session): smoothness. `PlaySequence` ends with `Smoothness` / `SmoothnessText` (frame times: average, fps, worst, frames over 16.7 and 50 ms, the slowest stalls; frames with the tool's own picture left out) and, with `MeasureResponse`, each key, press or wheel turn's time to the first changed picture. Shared pure maths in the game module: `Debug/Perf/FrameTimeStats`; `Debug/Perf/FrameTimeDebug` adds `wor.Perf.Start / Stop / Print / Stall [ms]` for numbers outside the editor. The editor module now depends on the game module. Spec `WoR.Perf.FrameTimeStats`. Q-576 | `feature/B-576-agent-measures-smoothness` |

@@ -1,15 +1,16 @@
+// SaveSubsystem.cpp
 
 #include "Save/SaveSubsystem.h"
 #include "Misc/PackageName.h"
 #include "Save/CoopCheckpoint.h"
-#include "Equipment/Crystals/FFusionId.h"
+#include "Equipment/Crystals/FFusionId.h" // FusionRules::RETIRED (B-352)
 #include "Save/WoRSaveGame.h"
-#include "Combat/Camera/CombatCameraTypes.h"
-#include "UI/Settings/TextSizeSetting.h"
-#include "UI/Combat/Battle/BattleHUDView.h"
+#include "Combat/Camera/CombatCameraTypes.h" // ETurnViewStyle (B-398)
+#include "UI/Settings/TextSizeSetting.h" // B-453d
+#include "UI/Combat/Battle/BattleHUDView.h" // B-590: the turns-shown range
 #include "Character/CharacterData.h"
-#include "Character/PlayerBuild.h"
-#include "Misc/ConfigCacheIni.h"
+#include "Character/PlayerBuild.h" // B-554
+#include "Misc/ConfigCacheIni.h" // B-554: the last played slot
 #include "Character/Forms/CharacterFormSubsystem.h"
 #include "Character/CombatCharacter.h"
 #include "Currency/CurrencyComponent.h"
@@ -45,17 +46,18 @@
 #include "Trial/TrialData.h"
 #include "Trial/TrialGate.h"
 #include "Trial/TrialRunSubsystem.h"
-#include "Inventory/ItemTier.h"
+#include "Inventory/ItemTier.h" // TierHelpers (B-234d: the run's upgrade memory)
 #include "WoRLog.h"
-#include <type_traits>
+#include <type_traits> // std::is_same_v (B-351), as InventoryComponent.cpp does
 
 const TCHAR *USaveSubsystem::SLOT_NAME = TEXT("WoR_Main");
 
 namespace
 {
-	// OBSOLETE EssenceTyped is per key.
+	/** The banked scalar currencies (B-333: six of the seven balances; B-361b: Mentor Tokens); Gold is run-only and
+	 *  the OBSOLETE EssenceTyped is per key. */
 	constexpr ECurrencyType BANKED_SCALARS[] = {ECurrencyType::Prisms, ECurrencyType::Diamond,
-												ECurrencyType::GearEssence,
+												ECurrencyType::GearEssence, // B-550: Skill essence is kept here
 												ECurrencyType::ElementalEssence, ECurrencyType::PillarEssence,
 												ECurrencyType::MentorTokens};
 
@@ -77,6 +79,7 @@ namespace
 		return Item;
 	}
 
+	/** B-314b: a run mark with its pointers as refs (the evolution as SaveGearDetail keeps it). */
 	FSavedRunMark SaveRunMark(const FGuid &GearID, const FPoolRunMark &Mark)
 	{
 		FSavedRunMark Out;
@@ -102,10 +105,10 @@ namespace
 		Mark.HomeAttached = In.HomeAttached;
 		if (FusionRules::RETIRED && Mark.HomeAttached.Kind == EAttachedItemKind::Fusion)
 		{
-			Mark.HomeAttached = FRuntimeAttachedItem();  // D-141
+			Mark.HomeAttached = FRuntimeAttachedItem(); // B-352 (D-141): as RestoreGearDetail, a retired fusion is an empty socket
 		}
 		Mark.HomeAttached.Evolution.Item = In.HomeEvolution.IsSet() ? In.HomeEvolution.ResolveAs<UEvolutionItemData>() : nullptr;
-		Mark.HomeAttached.Crystal.Id = StatStone::Normalize(Mark.HomeAttached.Crystal.Id);  // D-142
+		Mark.HomeAttached.Crystal.Id = StatStone::Normalize(Mark.HomeAttached.Crystal.Id); // B-353 (D-142)
 		for (const FSavedAssetRef &Ref : In.HomeSpells)
 		{
 			Mark.HomeSpells.Add(Ref.IsSet() ? Ref.ResolveAs<USpellData>() : nullptr);
@@ -114,6 +117,7 @@ namespace
 		return Mark;
 	}
 
+	/** B-124: a weapon or ring entry's attachment, spells and rolls. */
 	template <typename TGearEntry>
 	FSavedGearDetail SaveGearDetail(const TGearEntry &Entry)
 	{
@@ -121,24 +125,25 @@ namespace
 		Gear.Attached = Entry.AttachedItem;
 		Gear.EvolutionItem = FSavedAssetRef::Make(Entry.AttachedItem.Evolution.Item);
 		Gear.Attached.Evolution.Item = nullptr;
-		Gear.StoneSocket = Entry.StoneSocket;
-		Gear.bPrebuilt = Entry.bPrebuilt;  // D-231
+		Gear.StoneSocket = Entry.StoneSocket; // B-351
+		Gear.bPrebuilt = Entry.bPrebuilt;	  // D-231 (B-532)
 		Gear.bCrystalRemovable = Entry.bCrystalRemovable;
 		if constexpr (std::is_same_v<TGearEntry, FWeaponInventoryEntry>)
 		{
-			for (const UAbilityData *Pick : Entry.SkillPicks)  // D-145
+			for (const UAbilityData *Pick : Entry.SkillPicks) // B-351 (D-145), one ref per slot
 			{
 				Gear.SkillPicks.Add(FSavedAssetRef::Make(Pick));
 			}
 			Gear.bSkillSlotsActive = Entry.bSkillSlotsActive;
 		}
-		else  // D-027, Q-098
+		else // B-098 (D-027, Q-098 Crown: deleted): a weapon's spells are not saved; only an adapter's are
 		{
+			// One ref per spell slot, an empty slot as an unset ref, so slot positions survive.
 			for (const USpellData *Spell : Entry.AssignedSpells)
 			{
 				Gear.AssignedSpells.Add(FSavedAssetRef::Make(Spell));
 			}
-			for (const USpellData *Pick : Entry.SpellPicks)  // D-145
+			for (const USpellData *Pick : Entry.SpellPicks) // B-351d (D-145), one ref per slot
 			{
 				Gear.SpellPicks.Add(FSavedAssetRef::Make(Pick));
 			}
@@ -153,37 +158,38 @@ namespace
 		return Gear;
 	}
 
+	/** B-124: puts the saved detail on a freshly made entry. */
 	template <typename TGearEntry>
 	void RestoreGearDetail(const FSavedGearDetail &Gear, TGearEntry &Entry)
 	{
 		Entry.AttachedItem = Gear.Attached;
 		if (FusionRules::RETIRED && Entry.AttachedItem.Kind == EAttachedItemKind::Fusion)
 		{
-			Entry.AttachedItem = FRuntimeAttachedItem();  // D-141
+			Entry.AttachedItem = FRuntimeAttachedItem(); // B-352 (D-141): a fusion saved by an earlier dev build reads as an empty socket
 		}
 		Entry.AttachedItem.Evolution.Item = Gear.EvolutionItem.IsSet() ? Gear.EvolutionItem.ResolveAs<UEvolutionItemData>() : nullptr;
-		Entry.StoneSocket = Gear.StoneSocket;
-		Entry.bPrebuilt = Gear.bPrebuilt;  // D-231
+		Entry.StoneSocket = Gear.StoneSocket; // B-351
+		Entry.bPrebuilt = Gear.bPrebuilt;	  // D-231 (B-532)
 		Entry.bCrystalRemovable = Gear.bCrystalRemovable;
-		Entry.StoneSocket.Crystal.Id = StatStone::Normalize(Entry.StoneSocket.Crystal.Id);  // D-142
-		Entry.AttachedItem.Crystal.Id = StatStone::Normalize(Entry.AttachedItem.Crystal.Id);
+		Entry.StoneSocket.Crystal.Id = StatStone::Normalize(Entry.StoneSocket.Crystal.Id);   // B-353 (D-142)
+		Entry.AttachedItem.Crystal.Id = StatStone::Normalize(Entry.AttachedItem.Crystal.Id); // B-353: a pre-B-351 stone
 		if constexpr (std::is_same_v<TGearEntry, FWeaponInventoryEntry>)
 		{
 			Entry.SkillPicks.Reset();
-			for (const FSavedAssetRef &Ref : Gear.SkillPicks)  // D-145
+			for (const FSavedAssetRef &Ref : Gear.SkillPicks) // B-351 (D-145); a gone ability leaves its slot to the built-in
 			{
 				Entry.SkillPicks.Add(Ref.IsSet() ? Ref.ResolveAs<UAbilityData>() : nullptr);
 			}
 			Entry.bSkillSlotsActive = Gear.bSkillSlotsActive;
-			// D-027, Q-098
+			// B-098 (D-027, Q-098 Crown: deleted): a loaded weapon holds no spells, not even its asset's defaults.
 			Entry.AssignedSpells.Reset();
 			Entry.SpellPicks.Reset();
 			Entry.bSpellSlotsActive = false;
 		}
-		else
+		else // an adapter's spells
 		{
 			Entry.SpellPicks.Reset();
-			for (const FSavedAssetRef &Ref : Gear.SpellPicks)  // D-145
+			for (const FSavedAssetRef &Ref : Gear.SpellPicks) // B-351d (D-145); a gone spell leaves its slot to the built-in
 			{
 				Entry.SpellPicks.Add(Ref.IsSet() ? Ref.ResolveAs<USpellData>() : nullptr);
 			}
@@ -210,6 +216,7 @@ namespace
 
 namespace
 {
+/** B-311: asset lists to refs and back (a gone asset is dropped). */
 template <typename TAsset>
 TArray<FSavedAssetRef> SaveLoadoutRefs(const TArray<TAsset *> &Assets)
 {
@@ -253,7 +260,7 @@ TArray<FSpellRef> RestoreLoadoutSpellRefs(const TArray<FSavedAssetRef> &Refs)
 	return Spells;
 }
 
-// D-224
+/** D-224 (B-517): one worn or loadout entry, its picks one ref per slot (an empty slot kept). */
 FSavedWornEntry SaveWornEntry(const FLoadoutSlot &Entry)
 {
 	FSavedWornEntry Out;
@@ -270,6 +277,7 @@ FSavedWornEntry SaveWornEntry(const FLoadoutSlot &Entry)
 	return Out;
 }
 
+/** SaveWornEntry's way back; a gone skill leaves its slot empty. */
 FLoadoutSlot RestoreWornEntry(const FSavedWornEntry &In)
 {
 	FLoadoutSlot Entry;
@@ -316,7 +324,7 @@ FSavedCustomLoadout SaveCustomLoadout(const FSavedLoadout &Loadout)
 	Saved.SecondaryWeapon = FSavedAssetRef::Make(Loadout.SecondaryWeapon);
 	Saved.SecondaryInstance = Loadout.SecondaryWeaponInstance;
 	Saved.SecondaryAbilities = SaveLoadoutRefs(Loadout.SecondaryWeaponAbilities);
-	Saved.PrimaryOffHand = FSavedAssetRef::Make(Loadout.PrimaryOffHandWeapon);  // D-209
+	Saved.PrimaryOffHand = FSavedAssetRef::Make(Loadout.PrimaryOffHandWeapon); // B-477 (D-209)
 	Saved.PrimaryOffHandInstance = Loadout.PrimaryOffHandInstance;
 	Saved.SecondaryOffHand = FSavedAssetRef::Make(Loadout.SecondaryOffHandWeapon);
 	Saved.SecondaryOffHandInstance = Loadout.SecondaryOffHandInstance;
@@ -328,7 +336,7 @@ FSavedCustomLoadout SaveCustomLoadout(const FSavedLoadout &Loadout)
 			Saved.AdapterInstances.Add(Slot.RingInstance);
 		}
 	}
-	for (int32 Index = 0; Index < Loadout.Apparel.Num(); ++Index)
+	for (int32 Index = 0; Index < Loadout.Apparel.Num(); ++Index) // B-380c
 	{
 		if (Loadout.Apparel[Index])
 		{
@@ -369,7 +377,7 @@ FSavedLoadout RestoreCustomLoadout(const FSavedCustomLoadout &Saved)
 	Loadout.SecondaryWeapon = Saved.SecondaryWeapon.ResolveAs<UWeaponData>();
 	Loadout.SecondaryWeaponInstance = Saved.SecondaryInstance;
 	Loadout.SecondaryWeaponAbilities = RestoreLoadoutRefs<UAbilityData>(Saved.SecondaryAbilities);
-	Loadout.PrimaryOffHandWeapon = Saved.PrimaryOffHand.ResolveAs<UWeaponData>();  // D-209
+	Loadout.PrimaryOffHandWeapon = Saved.PrimaryOffHand.ResolveAs<UWeaponData>(); // B-477 (D-209)
 	Loadout.PrimaryOffHandInstance = Loadout.PrimaryOffHandWeapon ? Saved.PrimaryOffHandInstance : FGuid();
 	Loadout.SecondaryOffHandWeapon = Saved.SecondaryOffHand.ResolveAs<UWeaponData>();
 	Loadout.SecondaryOffHandInstance = Loadout.SecondaryOffHandWeapon ? Saved.SecondaryOffHandInstance : FGuid();
@@ -382,7 +390,7 @@ FSavedLoadout RestoreCustomLoadout(const FSavedCustomLoadout &Saved)
 			Slot.RingInstance = Saved.AdapterInstances.IsValidIndex(Index) ? Saved.AdapterInstances[Index] : FGuid();
 		}
 	}
-	for (int32 Index = 0; Index < Saved.Apparel.Num(); ++Index)
+	for (int32 Index = 0; Index < Saved.Apparel.Num(); ++Index) // B-380c
 	{
 		if (UApparelData *Piece = Saved.Apparel[Index].ResolveAs<UApparelData>())
 		{
@@ -404,7 +412,7 @@ FSavedLoadout RestoreCustomLoadout(const FSavedCustomLoadout &Saved)
 	return Loadout;
 }
 
-// D-221
+/** D-221 (B-507): a worn-gear record by owned GUID, its wheel pick included (the pool's and the run's start copy). */
 FSavedWornGear SaveWornGearRecord(FName Character, const FWornGear &Worn)
 {
 	FSavedWornGear Out;
@@ -431,6 +439,7 @@ FSavedWornGear SaveWornGearRecord(FName Character, const FWornGear &Worn)
 	return Out;
 }
 
+/** SaveWornGearRecord's way back, by character (a record with no character is dropped). */
 TMap<FName, FWornGear> RestoreWornGearRecords(const TArray<FSavedWornGear> &Saved)
 {
 	TMap<FName, FWornGear> WornGear;
@@ -485,20 +494,22 @@ void USaveSubsystem::Initialize(FSubsystemCollectionBase &Collection)
 
 void USaveSubsystem::Deinitialize()
 {
-	WoRTextSize::Restore(this);
+	// No save here: the subsystems deinitialise in creation order, so the party may already be
+	// gone. The shutdown save runs when the local player is removed, before any of them.
+	WoRTextSize::Restore(this); // B-453d: the project's own scale back (the editor keeps it across PIE)
 	UGameInstance *GI = GetGameInstance();
 	GI->OnLocalPlayerAddedEvent.Remove(LocalPlayerAddedHandle);
 	GI->OnLocalPlayerRemovedEvent.Remove(LocalPlayerRemovedHandle);
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldActorsInitializedHandle);
-	FWorldDelegates::OnWorldInitializedActors.Remove(OwnSaveReturnHandle);
+	FWorldDelegates::OnWorldInitializedActors.Remove(OwnSaveReturnHandle); // B-234d
 	Super::Deinitialize();
 }
 
 void USaveSubsystem::HandleLocalPlayerAdded(ULocalPlayer *LocalPlayer)
 {
-	if (!IsBoundToPlayer() && !bPlayingHostCopy)
+	if (!IsBoundToPlayer() && !bPlayingHostCopy) // B-234b review: a handed-over run keeps the host's copy
 	{
-		ActiveSlot = ReadLastSlot();  // D-229
+		ActiveSlot = ReadLastSlot(); // B-554 (D-229): the last played character
 		LoadForPlayer(LocalPlayer);
 	}
 }
@@ -507,6 +518,7 @@ void USaveSubsystem::HandleLocalPlayerRemoved(ULocalPlayer *LocalPlayer)
 {
 	if (IsBoundToPlayer() && SaveGame->GetLocalPlayer() == LocalPlayer)
 	{
+		// The PlayerState banked the wallet at EndPlay; the world is gone by now.
 		CaptureInto(nullptr);
 		WriteSlot(false);
 	}
@@ -521,7 +533,7 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 		UE_LOG(LogWoR, Error, TEXT("[Save] Could not load or create slot '%s'"), *GetSlotName(ActiveSlot));
 		return;
 	}
-	AddPlayTime();
+	AddPlayTime(); // the clock starts again for the loaded slot
 	SaveGame = Loaded;
 	if (!Loaded->WasLoaded())
 	{
@@ -532,6 +544,7 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 	const FWoRSaveData &Data = Loaded->Data;
 	UGameInstance *GI = GetGameInstance();
 	const bool bParty = Data.Party.bHasParty && RestoreParty(Data.Party, *GI->GetSubsystem<UPartySessionSubsystem>());
+	// B-554 review: a built player that could not be built again (no player asset) must not be saved away as an empty party.
 	auto CountBuilt = [](const auto &Members) { return Members.FilterByPredicate([](const auto &Member) { return Member.Picks.IsSet(); }).Num(); };
 	const UParty *Restored = GI->GetSubsystem<UPartySessionSubsystem>()->GetLocalParty();
 	if (CountBuilt(Data.Party.Members) > (Restored && bParty ? CountBuilt(Restored->Members) : 0))
@@ -544,23 +557,24 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 	UCharacterFormSubsystem *Forms = GI->GetSubsystem<UCharacterFormSubsystem>();
 	Forms->RestoreProgress(Data.Forms.Progress);
 	Forms->RestoreWorn(Data.Forms.WornForm, Data.Forms.BaseForm == static_cast<uint8>(EPlayerBaseForm::Quinn) ? EPlayerBaseForm::Quinn : EPlayerBaseForm::Manny);
-	Forms->RestoreOutfit(FOutfitSet::FromSaved(Data.Forms.CurrentOutfit));
-	GI->GetSubsystem<UMemoryJournalSubsystem>()->Restore(Data.Journal);
-	GI->GetSubsystem<UHiddenQuestSubsystem>()->Restore(Data.HiddenQuests);
-	GI->GetSubsystem<UCurseSubsystem>()->Restore(Data.Curses);
-	GI->GetSubsystem<UHiddenCounterSubsystem>()->Restore(Data.Counters);
-	GI->GetSubsystem<UFieldSkillUnlockSubsystem>()->Restore(Data.FieldUnlocks);
-	WoRTextSize::Apply(GetTextSizeLevel(), this);
+	Forms->RestoreOutfit(FOutfitSet::FromSaved(Data.Forms.CurrentOutfit)); // B-279c: after the skin, so its authored outfit does not overwrite it
+	GI->GetSubsystem<UMemoryJournalSubsystem>()->Restore(Data.Journal); // B-377b: before the quests that start from it
+	GI->GetSubsystem<UHiddenQuestSubsystem>()->Restore(Data.HiddenQuests); // B-377
+	GI->GetSubsystem<UCurseSubsystem>()->Restore(Data.Curses); // B-378
+	GI->GetSubsystem<UHiddenCounterSubsystem>()->Restore(Data.Counters); // B-379
+	GI->GetSubsystem<UFieldSkillUnlockSubsystem>()->Restore(Data.FieldUnlocks); // B-214b: after the store, which it scans
+	WoRTextSize::Apply(GetTextSizeLevel(), this); // B-453d: the player's text size from the start
 	UE_LOG(LogWoR, Log, TEXT("[Save] Loaded slot '%s' (version %d): party %s, %d pool entries, wallet %s"),
 		   *GetSlotName(ActiveSlot), Loaded->GetSavedDataVersion(), bParty ? TEXT("restored") : TEXT("not restored"), PoolEntries,
 		   Data.Wallet.bHasWallet ? TEXT("banked") : TEXT("empty"));
 
-	// Q-408, Q-208
+	// B-208: a saved run waits for the first game world. B-408a (Q-408): from the own slot it is settled as a quit there;
+	// a handed-over copy resumes from the hub (Q-208).
 	if (Data.Run.bHasRun)
 	{
 		PendingRun = Data.Run;
 		UWorld *World = GI->GetWorld();
-		if (World && World->IsGameWorld() && World->AreActorsInitialized() && !WoRFrontEnd::IsFrontEndWorld(World))
+		if (World && World->IsGameWorld() && World->AreActorsInitialized() && !WoRFrontEnd::IsFrontEndWorld(World)) // B-537: not in the menu level
 		{
 			TryResumeRun(World);
 		}
@@ -579,6 +593,7 @@ bool USaveSubsystem::AdoptCheckpoint(const FString &OldHostKey, const FString &N
 
 namespace
 {
+	/** B-428 review: a per-player feature's object name holds this (ATrialChest and its Blueprints, ContentNaming). */
 	const TCHAR *const PERSONAL_FEATURE_NAME_MARK = TEXT("Chest");
 }
 
@@ -588,7 +603,7 @@ void USaveSubsystem::RekeyRunForNewHost(FSavedRun &Run, const FString &OldHostKe
 	{
 		return;
 	}
-	const FString PlayerSeparator = TEXT("@");
+	const FString PlayerSeparator = TEXT("@"); // ATrialMapFeature::GetFeatureIdFor's "<id>@<player key>"
 	const FString NewHostSuffix = PlayerSeparator + NewHostKey;
 	TMap<FName, FText> Rekeyed;
 	int32 OldHostRecords = 0;
@@ -596,6 +611,8 @@ void USaveSubsystem::RekeyRunForNewHost(FSavedRun &Run, const FString &OldHostKe
 	for (const TPair<FName, FText> &Found : Run.FoundFeatures)
 	{
 		const FString Key = Found.Key.ToString();
+		// Review: only chests are per-player (B-235c); fragments, spots and lore keep shared plain keys, which stay.
+		// The chests aren't loaded at adoption (the run resumes in the hub), so the feature path's object name tells.
 		// TODO: a per-player flag on the record if a personal feature ever isn't a chest.
 		const FString ObjectName = FPackageName::ObjectPathToObjectName(Key.Contains(PlayerSeparator) ? Key.Left(Key.Find(PlayerSeparator)) : Key);
 		const bool bPersonal = ObjectName.Contains(PERSONAL_FEATURE_NAME_MARK, ESearchCase::IgnoreCase);
@@ -633,7 +650,9 @@ bool USaveSubsystem::AdoptCheckpointFrom(const FString &SlotName, const FString 
 							 : nullptr;
 	if (Copy)
 	{
-		// D-060
+		// The version check and migrations (D-060), as a loaded slot gets. InitializeSaveGame, not HandlePostLoad alone:
+		// only it reads the saved version, and it binds the copy to this player, so a local player joining later
+		// doesn't swap this player's own save in, and the shutdown save writes the copy (desktop review).
 		Copy->InitializeSaveGame(Local, SlotName, /*bWasLoaded=*/true);
 	}
 	if (!GI || !Copy || !Copy->Data.Run.bHasRun)
@@ -641,7 +660,7 @@ bool USaveSubsystem::AdoptCheckpointFrom(const FString &SlotName, const FString 
 		UE_LOG(LogWoR, Warning, TEXT("[Save] Hand-over: %s"), Copy ? TEXT("the copy holds no run") : TEXT("no checkpoint copy to host from"));
 		return false;
 	}
-	// Q-234b
+	// This player's own wallet, look and settings stay its own (Q-234b (2); settings B-398).
 	if (SaveGame)
 	{
 		Copy->Data.Wallet = SaveGame->Data.Wallet;
@@ -657,13 +676,15 @@ bool USaveSubsystem::AdoptCheckpointFrom(const FString &SlotName, const FString 
 	}
 	PartySession->ForgetLocalParty();
 	const bool bParty = Copy->Data.Party.bHasParty && RestoreParty(Copy->Data.Party, *PartySession);
+	// The old host's gear joins the pool until the run ends (party gear points into it); never written to this
+	// player's own slot. B-234d: the run's end gives this player its own pool back (ReturnToOwnSave).
 	const int32 PoolEntries = RestorePool(Copy->Data.Pool, *Pool);
-	AddPlayTime();
+	AddPlayTime(); // time played so far stays with this player's own save
 	SaveGame = Copy;
 	bPlayingHostCopy = true;
 	AdoptedSlotName = SlotName;
-	AdoptedUpgradeMemory = Copy->Data.Pool.UpgradeMemory;
-	RekeyRunForNewHost(Copy->Data.Run, OldHostKey, NewHostKey);
+	AdoptedUpgradeMemory = Copy->Data.Pool.UpgradeMemory; // B-234d review: what the run raises is told apart from this
+	RekeyRunForNewHost(Copy->Data.Run, OldHostKey, NewHostKey); // B-428 (a)
 	PendingRun = Copy->Data.Run;
 	FWorldDelegates::OnWorldInitializedActors.Remove(WorldActorsInitializedHandle);
 	WorldActorsInitializedHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &USaveSubsystem::HandleWorldActorsInitialized);
@@ -681,7 +702,7 @@ TMap<FName, EItemTier> USaveSubsystem::MergeRunUpgradeMemory(const TMap<FName, E
 		const EItemTier *Before = AtHandOver.Find(Entry.Key);
 		if (Before && TierHelpers::GetTierValue(Entry.Value) <= TierHelpers::GetTierValue(*Before))
 		{
-			continue;
+			continue; // the old host's memory, not raised in this run
 		}
 		EItemTier &Kept = Merged.FindOrAdd(Entry.Key, Entry.Value);
 		if (TierHelpers::GetTierValue(Entry.Value) > TierHelpers::GetTierValue(Kept))
@@ -705,7 +726,8 @@ UWoRSaveGame *USaveSubsystem::LoadOwnSaveGame(const FString &SlotName) const
 		UE_LOG(LogWoR, Error, TEXT("[Save] Handed-over run's end: this player's own save '%s' could not be read"), *SlotName);
 		return nullptr;
 	}
-	// D-060
+	// The version check and migrations (D-060) and bound to this player, as AdoptCheckpointFrom does. No own save (or
+	// one the version check wiped) gives this player a fresh party and pool, as a first start does.
 	Own->InitializeSaveGame(Local, SlotName, /*bWasLoaded=*/bOwnExists);
 	return Own;
 }
@@ -717,13 +739,16 @@ bool USaveSubsystem::BuildOwnSaveFrom(const FString &SlotName, FWoRSaveData &Out
 	{
 		return false;
 	}
-	// Q-234d, D-097
+	// Q-234d: only the party, the pool and the run came from the old host's copy. The rest (wallet with the run's
+	// payout, forms, journal, quests, curses, counters) was this player's own all along, and the exit save has just
+	// captured it, so it stays as played. The run is over. Review (D-097): the upgrade memory the run raised is kept.
 	OutData = SaveGame->Data;
 	OutData.Party = Own->Data.Party;
 	OutData.Pool = Own->Data.Pool;
 	OutData.Pool.UpgradeMemory = MergeRunUpgradeMemory(Own->Data.Pool.UpgradeMemory, AdoptedUpgradeMemory, SaveGame->Data.Pool.UpgradeMemory);
 	OutData.Run = FSavedRun();
-	// shortcut: the copy's play time is the old host's, so the own save keeps its own; the handed-over run's time is not added to it.
+	// shortcut: the copy's play time is the old host's, so the own save keeps its own; the handed-over run's time is
+	// not added to it. Upgrade if the title's hours must count a taken-over run.
 	OutData.PlaySeconds = Own->Data.PlaySeconds;
 	return true;
 }
@@ -734,12 +759,16 @@ void USaveSubsystem::EndHandedOverRun()
 	{
 		return;
 	}
+	// Review (save safety): the own slot is written now, so a quit or crash before the hub keeps the run's gains (the
+	// exit save and the shutdown save still go to the copy's slot). Memory is not touched until the hub.
 	UWoRSaveGame *Own = LoadOwnSaveGame(GetSlotName(ActiveSlot));
 	bool bWritten = false;
 	if (Own && BuildOwnSaveFrom(GetSlotName(ActiveSlot), Own->Data) && Own->GetLocalPlayer() && !bWritesStopped)
 	{
 		bWritten = Own->SaveGameToSlotForLocalPlayer();
 	}
+	// The in-memory return waits: the run's members still stand in this level and push their loadouts into the pool
+	// as it goes.
 	FWorldDelegates::OnWorldInitializedActors.Remove(OwnSaveReturnHandle);
 	OwnSaveReturnHandle = FWorldDelegates::OnWorldInitializedActors.AddUObject(this, &USaveSubsystem::HandleOwnSaveReturnWorld);
 	UE_LOG(LogWoR, Display, TEXT("[Save] Handed-over run ended: own save written %s; this player's own party and pool come back in the hub"),
@@ -763,6 +792,7 @@ void USaveSubsystem::HandleOwnSaveReturnWorld(const FActorsInitializedParams &Pa
 	{
 		return;
 	}
+	// Review: only the hub (ExitTrial's destination), never a transition map or a level reached some other way.
 	const UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
 	if (!TrialRun || !TrialRun->IsHubWorld(Params.World))
 	{
@@ -771,7 +801,7 @@ void USaveSubsystem::HandleOwnSaveReturnWorld(const FActorsInitializedParams &Pa
 	}
 	FWorldDelegates::OnWorldInitializedActors.Remove(OwnSaveReturnHandle);
 	OwnSaveReturnHandle.Reset();
-	ReturnToOwnSave();
+	ReturnToOwnSave(); // before the level's BeginPlay builds the party from it
 }
 
 bool USaveSubsystem::ReturnToOwnSave()
@@ -797,7 +827,7 @@ bool USaveSubsystem::ReturnToOwnSaveFrom(const FString &SlotName)
 	const bool bParty = Own->Data.Party.bHasParty && RestoreParty(Own->Data.Party, *PartySession);
 	Pool->ResetStore();
 	const int32 PoolEntries = RestorePool(Own->Data.Pool, *Pool);
-	AddPlayTime();
+	AddPlayTime(); // the handed-over run's time stays with the copy
 	SaveGame = Own;
 	bPlayingHostCopy = false;
 	AdoptedSlotName.Reset();
@@ -810,6 +840,7 @@ bool USaveSubsystem::ReturnToOwnSaveFrom(const FString &SlotName)
 
 void USaveSubsystem::HandleWorldActorsInitialized(const FActorsInitializedParams &Params)
 {
+	// B-537: the menu level is not where play starts; the saved run settles in the first map after it (the hub).
 	if (Params.World && Params.World->IsGameWorld() && Params.World->GetGameInstance() == GetGameInstance() &&
 		!WoRFrontEnd::IsFrontEndWorld(Params.World))
 	{
@@ -825,7 +856,7 @@ void USaveSubsystem::TryResumeRun(UWorld *World)
 	PendingRun = FSavedRun();
 
 	UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
-	// D-172, Q-408
+	// B-408a (D-172, Q-408): the player's own save never resumes a run: the game closed mid-run, so it counts as a quit.
 	if (!bPlayingHostCopy)
 	{
 		SettleClosedRun(Run, World);
@@ -844,10 +875,12 @@ void USaveSubsystem::TryResumeRun(UWorld *World)
 		return;
 	}
 	CarriedGold = Run.RunGold;
+	// Loaded after the PlayerState's BeginPlay: its wallet takes the run's Gold now.
 	if (UCurrencyComponent *Wallet = FindLocalWallet(World))
 	{
 		ApplyWalletTo(Wallet);
 	}
+	// Not inside world initialisation: open the trial on the next tick.
 	World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
 	{
 		if (UTrialRunSubsystem *Resumed = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>())
@@ -863,27 +896,30 @@ void USaveSubsystem::SettleClosedRun(const FSavedRun &Run, UWorld *World)
 	UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
 	if (TrialRun && World && RestoreRun(Run, *TrialRun))
 	{
-		// D-176
+		// Restored only to be ended as D-176's quit; not inside world initialisation, so on the next tick.
 		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
 			if (UTrialRunSubsystem *Settled = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>())
 			{
+				// No travel: the player is wherever the game started (the hub and its title in a real start).
 				Settled->SettleRunAsQuit(/*bTravelIfAway=*/false);
 			}
 		}));
 		return;
 	}
+	// The run can't be restored (its trial asset is gone, no seed): its store changes are settled all the same, so
+	// the run's finds don't stay as home gear (the survey's gap).
 	UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>();
 	if (Pool && Run.bHasRun && Run.bHasRunLayer)
 	{
 		RestoreSavedRunLayer(Run, *Pool);
-		Pool->CloseRun(EPoolRunEnding::Quit);
+		Pool->CloseRun(EPoolRunEnding::Quit); // B-508: as FinishRun's quit, the run-start gear included
 	}
-	// D-176
+	// The rest of FinishRun's quit (D-176): run recruits leave, a hidden quest's step in progress starts again.
 	if (UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>())
 	{
 		PartySession->DismissRunMembers();
-		PartySession->PullWheelPicksFromPool();
+		PartySession->PullWheelPicksFromPool(); // B-508: the picks follow the put-back records
 	}
 	if (UHiddenQuestSubsystem *Quests = GetGameInstance()->GetSubsystem<UHiddenQuestSubsystem>())
 	{
@@ -894,6 +930,7 @@ void USaveSubsystem::SettleClosedRun(const FSavedRun &Run, UWorld *World)
 		   *Run.Trial.Path.ToString());
 	if (World)
 	{
+		// The settled store and no run (PendingRun is cleared), so a close before the next save doesn't settle again.
 		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
 		{
 			if (UWorld *SaveWorld = GetGameInstance()->GetWorld())
@@ -906,8 +943,10 @@ void USaveSubsystem::SettleClosedRun(const FSavedRun &Run, UWorld *World)
 
 void USaveSubsystem::DropRunVitals()
 {
+	// The restored party carried the run's HP, wear and absorption; outside the run they start fresh.
 	if (UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>())
 	{
+		// B-076: and the characters found in that run leave with it.
 		PartySession->DismissRunMembers();
 		PartySession->ClearAllMemberVitals();
 	}
@@ -918,12 +957,15 @@ void USaveSubsystem::CaptureInto(UWorld *World)
 	UGameInstance *GI = GetGameInstance();
 	FWoRSaveData &Data = SaveGame->Data;
 	AddPlayTime();
+	// A level that never builds a party keeps the saved one.
 	const UTrialRunSubsystem *TrialRun = GI->GetSubsystem<UTrialRunSubsystem>();
+	// A loaded run not yet resumed is still a run: its vitals and recruits stay with it.
 	const bool bInRun = (TrialRun && TrialRun->IsRunActive()) || PendingRun.bHasRun;
 	if (const UParty *Party = GI->GetSubsystem<UPartySessionSubsystem>()->GetLocalParty())
 	{
 		Data.Party = CaptureParty(Party, bInRun);
 	}
+	// B-311: live edits to custom loadouts reach the pool before it is captured.
 	for (TObjectIterator<UInventoryComponent> It; It; ++It)
 	{
 		if (!It->IsTemplate() && It->GetWorld() == World)
@@ -937,16 +979,18 @@ void USaveSubsystem::CaptureInto(UWorld *World)
 	Data.Forms.WornForm = Forms->GetWornFormName();
 	Data.Forms.BaseForm = static_cast<uint8>(Forms->GetBaseForm());
 	Data.Forms.CurrentOutfit = Forms->GetCurrentOutfit().ToSaved();
-	Data.Journal = GI->GetSubsystem<UMemoryJournalSubsystem>()->Capture();
-	Data.HiddenQuests = GI->GetSubsystem<UHiddenQuestSubsystem>()->Capture();
-	Data.Curses = GI->GetSubsystem<UCurseSubsystem>()->Capture();
-	Data.Counters = GI->GetSubsystem<UHiddenCounterSubsystem>()->Capture();
-	Data.FieldUnlocks = GI->GetSubsystem<UFieldSkillUnlockSubsystem>()->Capture();
+	Data.Journal = GI->GetSubsystem<UMemoryJournalSubsystem>()->Capture(); // B-377b
+	Data.HiddenQuests = GI->GetSubsystem<UHiddenQuestSubsystem>()->Capture(); // B-377: steps done, kept across runs
+	Data.Curses = GI->GetSubsystem<UCurseSubsystem>()->Capture(); // B-378: held across runs until removed
+	Data.Counters = GI->GetSubsystem<UHiddenCounterSubsystem>()->Capture(); // B-379: counting across runs
+	Data.FieldUnlocks = GI->GetSubsystem<UFieldSkillUnlockSubsystem>()->Capture(); // B-214b: account-wide
+	// B-425: a co-op guest's wallet is the host's mirror; banking it would overwrite the guest's own balances.
 	const UCurrencyComponent *Wallet = FindLocalWallet(World);
 	if (Wallet && WoRAuthority::HasAuthority(Wallet->GetOwner()))
 	{
 		BankWallet(Wallet);
 	}
+	// A run still waiting to resume stays as loaded.
 	if (TrialRun && !PendingRun.bHasRun)
 	{
 		Data.Run = CaptureRun(*TrialRun, CarriedGold);
@@ -959,7 +1003,7 @@ bool USaveSubsystem::SaveNow(UWorld *World, bool bAsync)
 	const bool bWritten = WriteSlot(bAsync);
 	if (bWritten)
 	{
-		WoRCheckpoint::SendToClients(World, SaveGame);
+		WoRCheckpoint::SendToClients(World, SaveGame); // B-234: every other player keeps the host's checkpoint (review: only a written one)
 	}
 	return bWritten;
 }
@@ -968,6 +1012,7 @@ bool USaveSubsystem::WriteSlot(bool bAsync)
 {
 	if (bPlayingHostCopy && !bWritesStopped)
 	{
+		// B-234b: a handed-over run saves into the copy's slot; this player's own save is never overwritten.
 		const ULocalPlayer *Local = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
 		const int32 UserIndex = Local ? Local->GetPlatformUserIndex() : 0;
 		const bool bCopyWritten = UGameplayStatics::SaveGameToSlot(SaveGame, AdoptedSlotName, UserIndex);
@@ -1006,7 +1051,8 @@ bool USaveSubsystem::StartFreshGame(const FPartyMember &Leader, EPlayerBaseForm 
 		return false;
 	}
 
-	// D-229
+	// B-554 (D-229): the new character gets its own slot; the one played before keeps its file. The new slot is made
+	// first: if it can't be, nothing changes (writing the new game through the old slot's object would overwrite it).
 	const bool bNewSlot = Slot != INDEX_NONE && Slot != ActiveSlot;
 	const ULocalPlayer *Local = IsBoundToPlayer() ? SaveGame->GetLocalPlayer() : nullptr;
 	UWoRSaveGame *NewSlot = bNewSlot && Local
@@ -1017,6 +1063,7 @@ bool USaveSubsystem::StartFreshGame(const FPartyMember &Leader, EPlayerBaseForm 
 		UE_LOG(LogWoR, Error, TEXT("[Save] New game not started: slot '%s' could not be made"), *GetSlotName(Slot));
 		return false;
 	}
+	// The player's settings (text size, turn view...) go with them to the new character.
 	const FSavedSettings KeptSettings = SaveGame ? SaveGame->Data.Settings : FSavedSettings();
 
 	ResetGameInMemory(BaseForm);
@@ -1027,6 +1074,7 @@ bool USaveSubsystem::StartFreshGame(const FPartyMember &Leader, EPlayerBaseForm 
 	{
 		Member.MemberId = FGuid::NewGuid();
 	}
+	// No leader yet: the next level's CreateSoloParty / EnsureLocalParty binds the player and names the party.
 	const UParty *Party = PartySession->RestoreLocalParty(FText::GetEmpty(), /*bLetAIFinish=*/false, {Member});
 
 	if (bNewSlot)
@@ -1063,6 +1111,7 @@ void USaveSubsystem::ResetGameInMemory(EPlayerBaseForm BaseForm)
 	WorldActorsInitializedHandle.Reset();
 	PendingRun = FSavedRun();
 	CarriedGold = 0;
+	// The live wallet is banked again when its level ends: empty it, so the old balances don't come back.
 	if (UCurrencyComponent *Wallet = FindLocalWallet(GI->GetWorld()))
 	{
 		for (const FSavedBalance &Balance : CaptureWallet(Wallet).Balances)
@@ -1129,7 +1178,7 @@ bool USaveSubsystem::ReadSlot(int32 Index, FWoRSaveData &OutData, double &OutPla
 	const UWoRSaveGame *Read = Cast<UWoRSaveGame>(UGameplayStatics::LoadGameFromSlot(GetSlotName(Index), GetSlotUserIndex()));
 	if (!Read || Read->GetSavedDataVersion() < WoRSaveVersion::MIN_SUPPORTED)
 	{
-		return false;  // D-060
+		return false; // D-060: an out-of-date save is wiped when it is loaded
 	}
 	OutData = Read->Data;
 	OutPlaySeconds = Read->Data.PlaySeconds;
@@ -1184,13 +1233,16 @@ bool USaveSubsystem::SwitchToSlot(int32 Index)
 		WriteLastSlot(Index);
 		return true;
 	}
+	// The slot left behind was written as it stood (the title is reached at the start, or after the game menu's quit,
+	// which saves first: WoRPauseMenu::Quit).
 	AddPlayTime();
-	ResetGameInMemory(EPlayerBaseForm::Manny);
+	ResetGameInMemory(EPlayerBaseForm::Manny); // the load puts the slot's own body back
 	ActiveSlot = Index;
 	bWritesStopped = false;
 	LoadForPlayer(Local);
 	if (!SaveGame || SaveGame->GetSaveSlotName() != GetSlotName(Index))
 	{
+		// The load failed: SaveGame is still the slot left behind, and memory is empty; never write that over it.
 		bWritesStopped = true;
 		UE_LOG(LogWoR, Error, TEXT("[Save] Could not switch to slot '%s'; no automatic saves until the next start"), *GetSlotName(Index));
 		return false;
@@ -1258,6 +1310,8 @@ void USaveSubsystem::ApplyWalletTo(UCurrencyComponent *Wallet) const
 void USaveSubsystem::ClearRunGold(UWorld *World)
 {
 	CarriedGold = 0;
+	// The live wallets too: the local one is banked again at EndPlay, during the level change. B-426: every player's
+	// (as DefeatRules::ApplyWipe walks them), so a co-op guest doesn't carry run Gold into the next run.
 	TArray<UCurrencyComponent *, TInlineAllocator<4>> Wallets;
 	if (UCurrencyComponent *Local = FindLocalWallet(World))
 	{
@@ -1295,6 +1349,7 @@ ETurnViewStyle USaveSubsystem::GetTurnViewStyle() const
 ETurnViewStyle USaveSubsystem::ReadTurnViewStyle(const FSavedSettings &Settings)
 {
 	const bool bKnown = Settings.TurnViewStyle <= static_cast<uint8>(ETurnViewStyle::Tactical);
+	// Only an older save's 0 is ambiguous (the old default, picked or not); any other stored style was picked on purpose.
 	const bool bOldDefault = !Settings.bTurnViewStylePicked && Settings.TurnViewStyle == static_cast<uint8>(ETurnViewStyle::CentredWide);
 	return bKnown && !bOldDefault ? static_cast<ETurnViewStyle>(Settings.TurnViewStyle) : ETurnViewStyle::OverTheShoulder;
 }
@@ -1425,6 +1480,7 @@ bool USaveSubsystem::IsBoundToPlayer() const
 
 bool USaveSubsystem::HasSave() const
 {
+	// Bound first: the placeholder object made before a player joins has version 0, not the invalid one.
 	return IsBoundToPlayer() && SaveGame->GetSavedDataVersion() != SaveGame->GetInvalidDataVersion();
 }
 
@@ -1463,6 +1519,8 @@ void USaveSubsystem::SetAppliedTestSet(const FString &Fingerprint)
 	}
 }
 
+// ==================== CAPTURE ====================
+
 FSavedParty USaveSubsystem::CaptureParty(const UParty *Party, bool bKeepVitals)
 {
 	FSavedParty Saved;
@@ -1475,6 +1533,7 @@ FSavedParty USaveSubsystem::CaptureParty(const UParty *Party, bool bKeepVitals)
 	Saved.bLetAIFinish = Party->bLetAIFinish;
 	for (const FPartyMember &Member : Party->Members)
 	{
+		// B-076: a run-only member belongs to the run; without one it isn't kept.
 		if (Member.bRunOnly && !bKeepVitals)
 		{
 			continue;
@@ -1486,33 +1545,33 @@ FSavedParty USaveSubsystem::CaptureParty(const UParty *Party, bool bKeepVitals)
 		Out.PreferredColumn = Member.PreferredColumn;
 		Out.bPlayerControlled = Member.bPlayerControlled;
 		Out.AISeatDifficulty = Member.AISeatDifficulty;
-		Out.HeadStartMind = Member.HeadStartMind;
+		Out.HeadStartMind = Member.HeadStartMind; // B-348b
 		Out.HeadStartBody = Member.HeadStartBody;
 		Out.HeadStartSpirit = Member.HeadStartSpirit;
-		Out.KeptMind = Member.KeptMind;  // D-237
+		Out.KeptMind = Member.KeptMind; // B-555 (D-237)
 		Out.KeptBody = Member.KeptBody;
 		Out.KeptSpirit = Member.KeptSpirit;
 		Out.bHasKeptLevels = Member.bHasKeptLevels;
-		Out.bBrokenDarkness = Member.bBrokenDarkness;
+		Out.bBrokenDarkness = Member.bBrokenDarkness; // B-348c: beyond the run
 		Out.bRunOnly = Member.bRunOnly;
 		Out.RunWeapon = Member.RunWeapon;
 		Out.RunRing = Member.RunRing;
-		Out.MemberId = Member.MemberId;
+		Out.MemberId = Member.MemberId; // B-360b: the pool's keys for a copy name this id
 		Out.bKeyedByMember = Member.bKeyedByMember;
-		Out.GuardStyle = Member.GuardStyle;  // D-170
+		Out.GuardStyle = Member.GuardStyle; // B-392 (D-170)
 		Out.GuardWeaponId = Member.GuardWeaponId;
-		Out.ParryElementPriority = Member.ParryElementPriority;  // D-170
-		Out.Picks = Member.Picks;  // D-228
-		Out.SpiritForm = Member.SpiritForm;  // D-238
+		Out.ParryElementPriority = Member.ParryElementPriority; // B-393 (D-170)
+		Out.Picks = Member.Picks; // B-554 (D-228)
+		Out.SpiritForm = Member.SpiritForm; // B-558 (D-238)
 		Out.SpiritBody = Member.SpiritBody;
-		// D-221
+		// B-507 (D-221, v40): the field skill, the field attack pick and the weapon in hand are saved on the worn-gear record.
 		if (bKeepVitals)
 		{
 			Out.CurrentHP = Member.CurrentHP;
 			Out.CurrentEP = Member.CurrentEP;
 			Out.CarriedGear = FSavedCarriedGear::Make(Member.CarriedGear);
 			Out.CarriedAbsorption = Member.CarriedAbsorption;
-			Out.RunStrain = Member.RunStrain;
+			Out.RunStrain = Member.RunStrain; // B-348c: the run's strain goes with the run
 		}
 	}
 	return Saved;
@@ -1560,7 +1619,8 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 	{
 		Saved.Gear.Add_GetRef(SaveItem(E.Ring, E, E.PersistentID)).Gear = SaveGearDetail(E);
 	}
-	// D-164
+	// B-380b (D-164): owned apparel in the one gear list (the kind follows from the asset), with its socket; an
+	// evolution there is kept as a ref, as SaveGearDetail does.
 	for (const FApparelEntry &E : Pool.GetOwnedApparel())
 	{
 		FSavedOwnedItem &Item = Saved.Gear.Add_GetRef(SaveItem(E.Apparel.Get(), E, E.PersistentID));
@@ -1568,7 +1628,7 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 		Item.Gear.EvolutionItem = FSavedAssetRef::Make(E.AttachedItem.Evolution.Item);
 		Item.Gear.Attached.Evolution.Item = nullptr;
 		Item.Gear.StatBonus = E.StatBonus;
-		Item.Gear.ApparelBonusLine = E.BonusLine;
+		Item.Gear.ApparelBonusLine = E.BonusLine; // B-475
 	}
 	for (const FEvolutionInventoryEntry &E : Pool.GetOwnedEvolutions())
 	{
@@ -1590,7 +1650,7 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 			FSavedCrystalStack &Out = Saved.Crystals.AddDefaulted_GetRef();
 			Out.Type = static_cast<uint8>(Stack.Key.Type);
 			Out.Tier = Stack.Key.Tier;
-			Out.StoneStat = static_cast<uint8>(Stack.Key.StoneStat);
+			Out.StoneStat = static_cast<uint8>(Stack.Key.StoneStat); // B-353
 			Out.Count = Stack.Value;
 		}
 	}
@@ -1603,22 +1663,23 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 		Saved.Owners.Add({Owned.Key, Owned.Value});
 	}
 	Saved.BankedCharacters = Pool.GetBankedCharacters().Array();
+	// B-322: a pouch per character.
 	for (const TPair<FName, FPoolPouch> &Pouch : Pool.GetPouches())
 	{
 		FSavedPouch &Out = Saved.Pouches.AddDefaulted_GetRef();
 		Out.Character = Pouch.Key;
 		Out.SlotCount = Pouch.Value.SlotCount;
-		TArray<FCrystalId> StackIds;
+		TArray<FCrystalId> StackIds; // in the order written, so the pick can name its stacks by index
 		for (const TPair<FCrystalId, int32> &Stack : Pouch.Value.Stacks)
 		{
 			FSavedCrystalStack &OutStack = Out.Stacks.AddDefaulted_GetRef();
 			OutStack.Type = static_cast<uint8>(Stack.Key.Type);
 			OutStack.Tier = Stack.Key.Tier;
-			OutStack.StoneStat = static_cast<uint8>(Stack.Key.StoneStat);
+			OutStack.StoneStat = static_cast<uint8>(Stack.Key.StoneStat); // B-353
 			OutStack.Count = Stack.Value;
 			StackIds.Add(Stack.Key);
 		}
-		// D-250
+		// B-575 (D-250, v45): the fight-item pick, in pick order.
 		for (const FCrystalId &Picked : Pouch.Value.FightItems)
 		{
 			const int32 StackIndex = StackIds.IndexOfByKey(Picked);
@@ -1629,8 +1690,13 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 		}
 	}
 	Saved.BankedItemCharacters = Pool.GetBankedItemCharacters().Array();
-	Saved.HubGear = Pool.GetHubGear().Array();
-	for (const TPair<FName, FClassDefaultKitIDs> &Kit : Pool.GetAllClassDefaultKits())
+	Saved.HubGear = Pool.GetHubGear().Array(); // B-509
+	for (const TPair<FGuid, FGuid> &Set : Pool.GetGearSets()) // B-655
+	{
+		Saved.GearSets.Add({Set.Key, Set.Value});
+	}
+	Saved.BondedEvolutions = Pool.GetBondedEvolutions().Array(); // B-656
+	for (const TPair<FName, FClassDefaultKitIDs> &Kit : Pool.GetAllClassDefaultKits()) // B-511
 	{
 		Saved.ClassDefaultKits.Add({Kit.Key, Kit.Value.Pieces, Kit.Value.OffHands, Kit.Value.Apparel});
 	}
@@ -1643,11 +1709,11 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 			Out.Loadouts.Add(SaveCustomLoadout(Loadout));
 		}
 	}
-	for (const TPair<FName, FWornGear> &Record : Pool.GetAllWornGear())  // D-221
+	for (const TPair<FName, FWornGear> &Record : Pool.GetAllWornGear()) // D-221 (B-507, v40)
 	{
 		Saved.WornGear.Add(SaveWornGearRecord(Record.Key, Record.Value));
 	}
-	Saved.UpgradeMemory = Pool.GetUpgradeMemory();  // D-097
+	Saved.UpgradeMemory = Pool.GetUpgradeMemory(); // B-314b (D-097)
 	const auto SaveSkills = [](const TMap<FName, FPoolSkills> &From, TArray<FSavedCharacterSkills> &To)
 	{
 		for (const TPair<FName, FPoolSkills> &Skills : From)
@@ -1664,12 +1730,12 @@ FSavedPool USaveSubsystem::CapturePool(const UPoolSubsystem &Pool)
 			}
 		}
 	};
-	SaveSkills(Pool.GetCharacterSkills(), Saved.CharacterSkills);
-	SaveSkills(Pool.GetRunStartSkills(), Saved.RunStartSkills);
-	Saved.OwnedInfusionLooks = Pool.GetOwnedInfusionLookPaths();
+	SaveSkills(Pool.GetCharacterSkills(), Saved.CharacterSkills); // B-316b
+	SaveSkills(Pool.GetRunStartSkills(), Saved.RunStartSkills); // B-523
+	Saved.OwnedInfusionLooks = Pool.GetOwnedInfusionLookPaths(); // B-626c
 	for (const TPair<FName, FPoolLookPicks> &Character : Pool.GetAllInfusionLookPicks())
 	{
-		for (const EInfusionLookKind Place : {EInfusionLookKind::Weapon, EInfusionLookKind::Ring, EInfusionLookKind::Aura})  // D-279
+		for (const EInfusionLookKind Place : {EInfusionLookKind::Weapon, EInfusionLookKind::Ring, EInfusionLookKind::Aura}) // D-279
 		{
 			for (const TPair<FName, FSoftObjectPath> &Pick : *Character.Value.ForPlace(Place))
 			{
@@ -1694,24 +1760,25 @@ FSavedRun USaveSubsystem::CaptureRun(const UTrialRunSubsystem &TrialRun, int32 R
 	Saved.Difficulty = static_cast<uint8>(TrialRun.GetTrialDifficulty());
 	Saved.BeatenEncounters = TrialRun.GetBeatenEncounters().Array();
 	Saved.FoundFeatures = TrialRun.GetFoundFeatures();
-	Saved.ItemsFound = TrialRun.GetRunItemsFound();
+	Saved.ItemsFound = TrialRun.GetRunItemsFound(); // B-632
 	Saved.RunSeconds = TrialRun.GetRunSeconds();
 	for (const UMemoryData *Memory : TrialRun.GetRunMemories())
 	{
 		Saved.RunMemories.Add(FSavedAssetRef::Make(Memory));
 	}
 	Saved.RunGold = RunGold;
-	Saved.Wipes = TrialRun.GetRunWipes();
+	Saved.Wipes = TrialRun.GetRunWipes(); // B-362
 	Saved.MainBossLosses = TrialRun.GetRunMainBossLosses();
 	Saved.LastRestSpot = TrialRun.GetLastRestSpot();
-	Saved.DroppedPrisms = TrialRun.GetDroppedPrisms();
-	Saved.bDropHasSpot = TrialRun.GetDropSpot(Saved.DropSpot);
-	Saved.TallyHubGold = TrialRun.GetRunTally().HubGold;
+	Saved.DroppedPrisms = TrialRun.GetDroppedPrisms(); // B-362b
+	Saved.bDropHasSpot = TrialRun.GetDropSpot(Saved.DropSpot); // B-362c
+	Saved.TallyHubGold = TrialRun.GetRunTally().HubGold; // B-073
 	Saved.TallyGearEssence = TrialRun.GetRunTally().GearEssence;
 	Saved.TallySkillEssence = TrialRun.GetRunTally().SkillEssence;
 	Saved.bTallyBossBeaten = TrialRun.IsRunBossBeaten();
-	Saved.BeatenMiniBosses = TrialRun.GetBeatenMiniBosses();
+	Saved.BeatenMiniBosses = TrialRun.GetBeatenMiniBosses(); // B-187c
 	Saved.EncounterRevivals = TrialRun.GetEncounterRevivalCounts();
+	// CS-5 (audit clash 5): the run's levels, so a resumed run keeps them, the vendor's price step and the waiting ones.
 	TSet<FName> LevelKeys(TrialRun.GetRunLevelKeys());
 	for (const TPair<FName, int32> &Waiting : TrialRun.GetAllUnspentLevels())
 	{
@@ -1730,7 +1797,7 @@ FSavedRun USaveSubsystem::CaptureRun(const UTrialRunSubsystem &TrialRun, int32 R
 		Out.OverSpirit = TrialRun.GetRunOverCap(Key, EWorldPillar::Spirit);
 		Out.Unspent = TrialRun.GetUnspentLevels(Key);
 	}
-	// Q-314
+	// B-314b (Q-314): the open run layer, so a resumed run keeps its found gear run-only and its home gear's home state.
 	const UGameInstance *GI = TrialRun.GetGameInstance();
 	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	if (Pool && Pool->IsRunLayerActive())
@@ -1740,7 +1807,7 @@ FSavedRun USaveSubsystem::CaptureRun(const UTrialRunSubsystem &TrialRun, int32 R
 		{
 			Saved.RunMarks.Add(SaveRunMark(Mark.Key, Mark.Value));
 		}
-		Saved.bHasRunStartItems = true;
+		Saved.bHasRunStartItems = true; // B-439b
 		for (const TPair<FCrystalId, int32> &Stack : Pool->GetRunStartItems())
 		{
 			FSavedCrystalStack &Out = Saved.RunStartItems.AddDefaulted_GetRef();
@@ -1749,13 +1816,15 @@ FSavedRun USaveSubsystem::CaptureRun(const UTrialRunSubsystem &TrialRun, int32 R
 			Out.StoneStat = static_cast<uint8>(Stack.Key.StoneStat);
 			Out.Count = Stack.Value;
 		}
-		for (const TPair<FName, FWornGear> &Start : Pool->GetRunStartWornGear())  // D-219
+		for (const TPair<FName, FWornGear> &Start : Pool->GetRunStartWornGear()) // B-508 (D-219, v41)
 		{
 			Saved.RunStartWornGear.Add(SaveWornGearRecord(Start.Key, Start.Value));
 		}
 	}
 	return Saved;
 }
+
+// ==================== RESTORE ====================
 
 bool USaveSubsystem::RestoreRun(const FSavedRun &Saved, UTrialRunSubsystem &TrialRun)
 {
@@ -1791,10 +1860,10 @@ bool USaveSubsystem::RestoreRun(const FSavedRun &Saved, UTrialRunSubsystem &Tria
 		: TrialGate::DEFAULT_DIFFICULTY;
 	TrialRun.RestoreRun(Trial, Saved.RunSeed, Saved.VariationIndex, Difficulty, Saved.BeatenEncounters,
 						Saved.FoundFeatures, Memories);
-	TrialRun.RestoreRunLosses(Saved.Wipes, Saved.MainBossLosses, Saved.LastRestSpot);
-	TrialRun.RestoreRunStats(Saved.ItemsFound, Saved.RunSeconds);
-	TrialRun.RestoreDrop(Saved.DroppedPrisms, Saved.bDropHasSpot, Saved.DropSpot);
-	FRunPayout Tally;
+	TrialRun.RestoreRunLosses(Saved.Wipes, Saved.MainBossLosses, Saved.LastRestSpot); // B-362
+	TrialRun.RestoreRunStats(Saved.ItemsFound, Saved.RunSeconds); // B-632: after RestoreRun cleared them
+	TrialRun.RestoreDrop(Saved.DroppedPrisms, Saved.bDropHasSpot, Saved.DropSpot); // B-362b, B-362c: with its spot
+	FRunPayout Tally; // B-073: the run's reward tally, still to be paid at its end
 	Tally.HubGold = Saved.TallyHubGold;
 	Tally.GearEssence = Saved.TallyGearEssence;
 	Tally.SkillEssence = Saved.TallySkillEssence;
@@ -1803,8 +1872,8 @@ bool USaveSubsystem::RestoreRun(const FSavedRun &Saved, UTrialRunSubsystem &Tria
 	{
 		TrialRun.MarkRunBossBeaten();
 	}
-	TrialRun.RestoreMiniBossRevivals(Saved.BeatenMiniBosses, Saved.EncounterRevivals);
-	for (const FSavedRunLevels &Levels : Saved.RunLevels)
+	TrialRun.RestoreMiniBossRevivals(Saved.BeatenMiniBosses, Saved.EncounterRevivals); // B-187c: after RestoreRun cleared them
+	for (const FSavedRunLevels &Levels : Saved.RunLevels) // CS-5: after RestoreRun cleared them
 	{
 		const FName Key = Levels.CharacterKey;
 		TrialRun.AddRunEarnedLevels(Key, EWorldPillar::Mind, Levels.Mind);
@@ -1818,7 +1887,7 @@ bool USaveSubsystem::RestoreRun(const FSavedRun &Saved, UTrialRunSubsystem &Tria
 		{
 			for (int32 Point = 0; Point < Points; ++Point)
 			{
-				TrialRun.AddRunOverCap(Key, Pillar);
+				TrialRun.AddRunOverCap(Key, Pillar); // false at the cap: the rest are dropped
 			}
 		};
 		RestoreOverCap(EWorldPillar::Mind, Levels.OverMind);
@@ -1826,6 +1895,7 @@ bool USaveSubsystem::RestoreRun(const FSavedRun &Saved, UTrialRunSubsystem &Tria
 		RestoreOverCap(EWorldPillar::Spirit, Levels.OverSpirit);
 		TrialRun.AddUnspentLevels(Key, Levels.Unspent);
 	}
+	// B-314b: the saved layer replaces the fresh one RestoreRun opened (the store was loaded from this same save).
 	UGameInstance *GI = TrialRun.GetGameInstance();
 	UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	if (Pool && !Saved.bHasRunLayer)
@@ -1847,7 +1917,7 @@ void USaveSubsystem::RestoreSavedRunLayer(const FSavedRun &Saved, UPoolSubsystem
 		Marks.Add(In.GearID, RestoreRunMark(In));
 	}
 	Pool.RestoreRunLayer(Marks);
-	if (Saved.bHasRunStartItems)
+	if (Saved.bHasRunStartItems) // B-439b: else RestoreRunLayer's own count (what is held now) stands
 	{
 		TMap<FCrystalId, int32> StartItems;
 		for (const FSavedCrystalStack &Stack : Saved.RunStartItems)
@@ -1860,7 +1930,7 @@ void USaveSubsystem::RestoreSavedRunLayer(const FSavedRun &Saved, UPoolSubsystem
 		}
 		Pool.RestoreRunStartItems(StartItems);
 	}
-	Pool.RestoreRunStartWornGear(RestoreWornGearRecords(Saved.RunStartWornGear));  // D-219
+	Pool.RestoreRunStartWornGear(RestoreWornGearRecords(Saved.RunStartWornGear)); // B-508 (D-219, v41)
 }
 
 bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsystem &PartySession)
@@ -1869,8 +1939,8 @@ bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsyst
 	for (const FSavedPartyMember &In : Saved.Members)
 	{
 		FPartyMember Member;
-		Member.Picks = In.Picks;  // D-228
-		Member.SpiritForm = In.SpiritForm;  // D-238
+		Member.Picks = In.Picks; // B-554 (D-228): a built player is built again from its picks
+		Member.SpiritForm = In.SpiritForm; // B-558 (D-238)
 		Member.SpiritBody = In.SpiritBody;
 		Member.CharacterData = In.Picks.IsSet() ? WoRPlayerBuild::Build(In.Picks, PartySession.GetGameInstance())
 												: In.CharacterData.ResolveAs<UCharacterData>();
@@ -1885,24 +1955,24 @@ bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsyst
 		Member.PreferredColumn = In.PreferredColumn;
 		Member.bPlayerControlled = In.bPlayerControlled;
 		Member.AISeatDifficulty = In.AISeatDifficulty;
-		Member.HeadStartMind = In.HeadStartMind;
+		Member.HeadStartMind = In.HeadStartMind; // B-348b
 		Member.HeadStartBody = In.HeadStartBody;
 		Member.HeadStartSpirit = In.HeadStartSpirit;
-		Member.KeptMind = In.KeptMind;  // D-237
+		Member.KeptMind = In.KeptMind; // B-555 (D-237)
 		Member.KeptBody = In.KeptBody;
 		Member.KeptSpirit = In.KeptSpirit;
 		Member.bHasKeptLevels = In.bHasKeptLevels;
-		Member.bBrokenDarkness = In.bBrokenDarkness;
+		Member.bBrokenDarkness = In.bBrokenDarkness; // B-348c
 		Member.RunStrain = In.RunStrain;
 		Member.bRunOnly = In.bRunOnly;
 		Member.RunWeapon = In.RunWeapon;
 		Member.RunRing = In.RunRing;
-		Member.MemberId = In.MemberId;
+		Member.MemberId = In.MemberId; // B-360b (RestoreLocalParty mints one when invalid)
 		Member.bKeyedByMember = In.bKeyedByMember;
-		Member.GuardStyle = In.GuardStyle;  // D-170
+		Member.GuardStyle = In.GuardStyle; // B-392 (D-170)
 		Member.GuardWeaponId = In.GuardWeaponId;
-		Member.ParryElementPriority = In.ParryElementPriority;  // D-170
-		// D-221
+		Member.ParryElementPriority = In.ParryElementPriority; // B-393 (D-170)
+		// B-507 (D-221, v40): the wheel pick and weapon in hand come from the worn-gear record (RestorePool).
 		Member.CurrentHP = In.CurrentHP;
 		Member.CurrentEP = In.CurrentEP;
 		Member.CarriedGear = In.CarriedGear.Restore();
@@ -1918,7 +1988,7 @@ void USaveSubsystem::ApplyWallet(const FSavedWallet &Saved, UCurrencyComponent *
 	{
 		return;
 	}
-	// D-235
+	// B-550 (D-235): an older save's Gear and Skill essence are added together into Dormant Essence.
 	TMap<TPair<ECurrencyType, uint8>, int32> Kept;
 	for (const FSavedBalance &Balance : Saved.Balances)
 	{
@@ -1941,6 +2011,7 @@ void USaveSubsystem::ApplyWallet(const FSavedWallet &Saved, UCurrencyComponent *
 int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 {
 	int32 Restored = 0;
+	// B-308: one gear list; the kind follows from the asset.
 	for (const FSavedOwnedItem &In : Saved.Gear)
 	{
 		UObject *Asset = In.Def.Resolve();
@@ -1964,7 +2035,7 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 			Pool.AddRingToPool(Entry);
 			++Restored;
 		}
-		else if (UApparelData *Apparel = Cast<UApparelData>(Asset))
+		else if (UApparelData *Apparel = Cast<UApparelData>(Asset)) // B-380b
 		{
 			FApparelEntry Entry = FApparelEntry::CreateFromApparel(Apparel);
 			Entry.PersistentID = In.InstanceID;
@@ -1972,6 +2043,7 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 			Entry.Quality = In.Quality;
 			Entry.AttachedItem = In.Gear.Attached;
 			Entry.AttachedItem.Evolution.Item = In.Gear.EvolutionItem.ResolveAs<UEvolutionItemData>();
+			// Review: a socket apparel cannot hold (a corrupt or retired attachment) loads empty.
 			if (!Entry.AttachedItem.IsEmpty() && (!ApparelRules::CanSocket(Entry.AttachedItem) ||
 												  (Entry.AttachedItem.IsEvolution() && !Entry.AttachedItem.Evolution.Item)))
 			{
@@ -1979,7 +2051,7 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 				Entry.AttachedItem = FRuntimeAttachedItem();
 			}
 			Entry.StatBonus = In.Gear.StatBonus;
-			Entry.BonusLine = In.Gear.ApparelBonusLine;
+			Entry.BonusLine = In.Gear.ApparelBonusLine; // B-475: kept (an id is set, so the pool rolls none)
 			Pool.AddApparelToPool(Entry);
 			++Restored;
 		}
@@ -2028,7 +2100,7 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 		{
 			continue;
 		}
-		// D-142
+		// B-353 (D-142): a StatStone keeps its sub-stat; an old single-stat stone loads as the StatStone it now is.
 		const FCrystalId Id = StatStone::Normalize(FCrystalId(static_cast<ECrystalType>(In.Type), In.Tier, static_cast<ESubStat>(In.StoneStat)));
 		Pool.AddCrystalToPool(Id, In.Count);
 		++Restored;
@@ -2045,13 +2117,14 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 		Owners.Add(Owned.GearID, Owned.Character);
 	}
 	Pool.RestoreGearOwners(Owners);
+	// B-322: a pouch per character.
 	auto ReadStackId = [](const FSavedCrystalStack &Stack, FCrystalId &OutId)
 	{
 		if (Stack.Count <= 0 || !StaticEnum<ECrystalType>()->IsValidEnumValue(Stack.Type))
 		{
 			return false;
 		}
-		OutId = StatStone::Normalize(FCrystalId(static_cast<ECrystalType>(Stack.Type), Stack.Tier, static_cast<ESubStat>(Stack.StoneStat)));
+		OutId = StatStone::Normalize(FCrystalId(static_cast<ECrystalType>(Stack.Type), Stack.Tier, static_cast<ESubStat>(Stack.StoneStat))); // B-353
 		return true;
 	};
 	auto ReadStacks = [&Restored, &ReadStackId](const TArray<FSavedCrystalStack> &In, TMap<FCrystalId, int32> &Out)
@@ -2076,7 +2149,7 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 		FPoolPouch &Pouch = Pouches.FindOrAdd(In.Character);
 		Pouch.SlotCount = In.SlotCount;
 		ReadStacks(In.Stacks, Pouch.Stacks);
-		// D-250
+		// B-575 (D-250, v45): the pick, as saved. RestorePouches drops what a damaged save can't back.
 		for (const int32 StackIndex : In.FightItemStacks)
 		{
 			FCrystalId Picked;
@@ -2087,8 +2160,26 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 		}
 	}
 	Pool.RestorePouches(Pouches, Saved.BankedItemCharacters);
-	Pool.RestoreHubGear(TSet<FGuid>(Saved.HubGear));
-	TMap<FName, FClassDefaultKitIDs> Kits;
+	Pool.RestoreHubGear(TSet<FGuid>(Saved.HubGear)); // B-509
+	TMap<FGuid, FGuid> GearSets; // B-655: a set whose hand is gone is left out
+	for (const FSavedGearSet &Set : Saved.GearSets)
+	{
+		if (Pool.FindWeaponInPool(Set.MainHand) && Pool.FindWeaponInPool(Set.OffHand))
+		{
+			GearSets.Add(Set.MainHand, Set.OffHand);
+		}
+	}
+	Pool.RestoreGearSets(GearSets);
+	TSet<FGuid> Bonds; // B-656: a bond whose evolution is gone is left out
+	for (const FGuid &Bonded : Saved.BondedEvolutions)
+	{
+		if (Pool.FindEvolutionInPool(Bonded))
+		{
+			Bonds.Add(Bonded);
+		}
+	}
+	Pool.RestoreEvolutionBonds(Bonds);
+	TMap<FName, FClassDefaultKitIDs> Kits; // B-511
 	for (const FSavedClassDefaultKit &Kit : Saved.ClassDefaultKits)
 	{
 		Kits.Add(Kit.CharacterKey, {Kit.Pieces, Kit.OffHands, Kit.Apparel});
@@ -2103,18 +2194,19 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 		}
 		Pool.SetCustomLoadouts(Custom.Character, Loadouts);
 	}
-	// D-221
+	// D-221 (B-507, v40); a piece that's gone leaves its place empty at the next draw
 	const TMap<FName, FWornGear> WornGear = RestoreWornGearRecords(Saved.WornGear);
 	Pool.RestoreWornGear(WornGear);
+	// The wheel pick's home is the record: a party restored before the pool takes its members' picks from it.
 	UPartySessionSubsystem *PartySession = Pool.GetGameInstance() ? Pool.GetGameInstance()->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	if (PartySession && !WornGear.IsEmpty())
 	{
 		PartySession->PullWheelPicksFromPool();
 	}
-	Pool.RestoreUpgradeMemory(Saved.UpgradeMemory);  // D-097
+	Pool.RestoreUpgradeMemory(Saved.UpgradeMemory); // B-314b (D-097)
 	const auto RestoreSkills = [](const TArray<FSavedCharacterSkills> &From)
 	{
-		TMap<FName, FPoolSkills> CharacterSkills;
+		TMap<FName, FPoolSkills> CharacterSkills; // B-316b: a skill whose asset is gone is dropped
 		for (const FSavedCharacterSkills &In : From)
 		{
 			if (In.Character.IsNone())
@@ -2145,9 +2237,9 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 		}
 		return CharacterSkills;
 	};
-	Pool.RestoreRunStartSkills(RestoreSkills(Saved.RunStartSkills));
+	Pool.RestoreRunStartSkills(RestoreSkills(Saved.RunStartSkills)); // B-523: before the skills, whose listeners may read it
 	Pool.RestoreCharacterSkills(RestoreSkills(Saved.CharacterSkills));
-	TMap<FName, FPoolLookPicks> LookPicks;
+	TMap<FName, FPoolLookPicks> LookPicks; // B-626c: a pick whose look isn't owned is dropped
 	for (const FSavedInfusionLookPick &Pick : Saved.InfusionLookPicks)
 	{
 		if (!Saved.OwnedInfusionLooks.Contains(Pick.Look))
@@ -2155,7 +2247,7 @@ int32 USaveSubsystem::RestorePool(const FSavedPool &Saved, UPoolSubsystem &Pool)
 			continue;
 		}
 		FPoolLookPicks &Mine = LookPicks.FindOrAdd(Pick.Character);
-		if (Pick.Place == EInfusionLookKind::None)  // D-279
+		if (Pick.Place == EInfusionLookKind::None) // B-638 (D-279): a B-626c pick covered all three places
 		{
 			Mine.Weapon.Add(Pick.LookKey, Pick.Look);
 			Mine.Hand.Add(Pick.LookKey, Pick.Look);

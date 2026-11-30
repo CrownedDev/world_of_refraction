@@ -108,6 +108,13 @@ void FLoadoutV2ScreenSpec::Define()
 		Screen->PressBack();
 		TestFalse(TEXT("Back closes it"), Screen->IsActivated());
 	});
+
+	It("hides the worn / locked legend on the Pouch only, not on a pick grid or Gear (B-574b)", [this]()
+	{
+		TestTrue(TEXT("Gear shows it"), ULoadoutV2ScreenWidget::ShowsGridLegend(false, EInventoryScreenTab::Gear));
+		TestFalse(TEXT("the Pouch hides it"), ULoadoutV2ScreenWidget::ShowsGridLegend(false, EInventoryScreenTab::Pouch));
+		TestTrue(TEXT("a slot's choices show it whatever the bag tab"), ULoadoutV2ScreenWidget::ShowsGridLegend(true, EInventoryScreenTab::Pouch));
+	});
 }
 
 #endif

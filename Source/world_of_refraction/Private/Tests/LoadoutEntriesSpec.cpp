@@ -109,18 +109,19 @@ void FLoadoutEntriesSpec::Define()
 		TestTrue(TEXT("two adapters: the adapter entry goes"), EntriesHas(EntriesFindings(Loadout, ECharacterClass::Generic), ELoadoutSlotType::RingOverflow));
 	});
 
-	It("holds a Resonator to one weapon and five adapters, a Refractor to one entry (D-210)", [this]()
+	It("holds a Resonator to one weapon and three adapters in its cells, a Refractor to one entry (D-210, D-287)", [this]()
 	{
 		FCombatLoadout Resonator;
 		Resonator.PrimarySlotType = EPrimarySlotType::Weapon;
 		Resonator.PrimaryWeapon = EntriesTestWeapon();
-		for (int32 Index = 0; Index < LoadoutConstants::MAX_RESONATOR_ADAPTERS; ++Index)
+		const int32 AdaptersInCells = (LoadoutConstants::LOADOUT_TOTAL_BUDGET - LoadoutClassTable::RESONATOR.WeaponCost) / LoadoutClassTable::RESONATOR.AdapterCost;
+		for (int32 Index = 0; Index < AdaptersInCells; ++Index)
 		{
 			Resonator.RingLoadout.Add(EntriesTestAdapter());
 		}
-		TestEqual(TEXT("Resonator: a weapon and five adapters fit"), FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator).Num(), 0);
+		TestEqual(TEXT("Resonator: a weapon and three adapters fit (2 + 3)"), FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator).Num(), 0);
 		Resonator.RingLoadout.Add(EntriesTestAdapter());
-		TestTrue(TEXT("Resonator: a sixth adapter goes"), EntriesHas(FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator), ELoadoutSlotType::RingOverflow));
+		TestTrue(TEXT("Resonator: a fourth adapter goes"), EntriesHas(FLoadoutRules::CollectClassLimitFindings(Resonator, ECharacterClass::Resonator), ELoadoutSlotType::RingOverflow));
 
 		FCombatLoadout Refractor = Resonator;
 		TestEqual(TEXT("Refractor: only its one entry is read"), FLoadoutRules::CollectClassLimitFindings(Refractor, ECharacterClass::Caster).Num(), 0);
@@ -128,12 +129,12 @@ void FLoadoutEntriesSpec::Define()
 		TestEqual(TEXT("Refractor: one slot"), Refractor.Slots.Num(), 1);
 	});
 
-	It("costs two stones on one entry one each (D-206, D-210)", [this]()
+	It("costs two stones on one entry nothing, only the weapon (D-287, D-210)", [this]()
 	{
 		FWeaponLoadoutEntry Weapon = EntriesTestWeapon(EntriesTestStone());
 		Weapon.WeaponEntry.StoneSocket = EntriesTestStone();
-		TestEqual(TEXT("two stones: 2"), FLoadoutRules::SlotCost(FLoadoutSlot::FromWeaponLoadoutEntry(Weapon)),
-				  ENTRIES_TEST_STONES_ON_ONE_ENTRY * LoadoutConstants::LOADOUT_STONE_COST);
+		TestEqual(TEXT("two stones: the weapon's cost alone"), FLoadoutRules::SlotCost(FLoadoutSlot::FromWeaponLoadoutEntry(Weapon), ECharacterClass::Generic),
+				  LoadoutClassTable::GENERIC.WeaponCost + ENTRIES_TEST_STONES_ON_ONE_ENTRY * LoadoutConstants::LOADOUT_STONE_COST);
 	});
 
 	It("refuses an evolution on a Resonator's weapon and on a Generic's adapter; a Refractor may do either (D-210)", [this]()

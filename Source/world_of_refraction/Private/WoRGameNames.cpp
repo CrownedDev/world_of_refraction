@@ -581,6 +581,11 @@ FText GetInfusionSourceWord(EInfusionSourceOption Source)
     return FText::GetEmpty();
 }
 
+FText GetWeaponWord()
+{
+    return LOCTEXT("Weapon", "Weapon");
+}
+
 FText GetYourselfWord()
 {
     return LOCTEXT("Yourself", "yourself");
@@ -712,6 +717,8 @@ FText WoRGameNames::GetCrystalTypeName(ECrystalType Type)
         return LOCTEXT("ECrystalType_HealthPotion", "Health Potion");
     case ECrystalType::EnergyPotion:
         return LOCTEXT("ECrystalType_EnergyPotion", "Energy Potion");
+    case ECrystalType::ActionStone: // B-645 (D-282)
+        return LOCTEXT("ECrystalType_ActionStone", "Action Stone");
     // Retired single-stat kinds (B-353): still named, since an old asset can hold one until it is normalized.
     case ECrystalType::DefenseStone:
         return LOCTEXT("ECrystalType_DefenseStone", "Defence Stone");

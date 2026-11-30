@@ -6,6 +6,7 @@
 #include "Character/EWorldPillar.h"
 #include "Character/StatLayers.h"
 #include "Combat/Actions/ActionPipsRules.h"
+#include "Combat/Actions/ActionPipsText.h"
 #include "Combat/Actions/ActionStatModifiers.h"
 #include "Combat/CombatConstants.h"
 #include "Combat/Damage/DamageMath.h"
@@ -330,6 +331,8 @@ FCharacterSheetPage WoRCharacterSheet::BuildPage(UWorld *World, int32 MemberInde
 	Page.MaxActions = Character->GetMaxActions();
 	Page.ActionPointProgress = Character->GetActionPointProgress();
 	Page.ActionRegain = Character->GetActionRegain();
+	Page.ActionsSourceLine = ActionPipsText::MakeMaxActionsSourceText(Character->GetMaxActionsBase(), Character->GetMaxActionsCapacity(),
+																	  Character->GetReflexPointsForActions());
 	Page.Pillars = BuildPillars(*Character);
 	Page.Resistances = BuildResistances(Character->GetOwner(), Page.ScopeLineCount);
 

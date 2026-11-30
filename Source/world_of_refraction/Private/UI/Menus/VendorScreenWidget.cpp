@@ -1,3 +1,4 @@
+// VendorScreenWidget.cpp
 
 #include "UI/Menus/VendorScreenWidget.h"
 
@@ -11,10 +12,12 @@
 #include "HAL/IConsoleManager.h"
 #include "Infusion/ElementColors.h"
 #include "Inventory/InventoryConstants.h"
+#include "Merchant/MerchantData.h"
 #include "Party/Party.h"
 #include "Player/WoRHubController.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/MenuScreenStyle.h"
+#include "UI/Menus/YesNoBox.h"
 #include "UI/WoRIconTable.h"
 #include "UI/WoRRootLayout.h"
 #include "WoRGameNames.h"
@@ -24,27 +27,44 @@
 
 namespace VendorScreenStyle
 {
+	// This screen's own layout (B-616: screen_mockups/hub/vendors/v2, the v5 three columns, at 1080p); the shared look is
+	// WoRMenuStyle.
 	using namespace WoRMenuStyle;
 	constexpr float LeftWidth = 600.0f;
 	constexpr float MiddleWidth = 618.0f;
 	constexpr float RightWidth = 504.0f;
 	constexpr float PanelGap = 27.0f;
 	constexpr float PanelPadding = 24.0f;
+	// B-608: compact rows (name, tag, tier, count and price on one line); buttons keep the roomier padding.
 	constexpr float RowPaddingX = 15.0f;
 	constexpr float RowPaddingY = 7.0f;
 	constexpr float RowPadding = 15.0f;
 	constexpr float ElementMarkWidth = 9.0f;
 	constexpr float TierWidth = 60.0f;
+	// B-487: icon sizes (B-608: the row icon smaller, for the one-line row).
 	constexpr float RowIconSize = 28.0f;
+	/** B-608: the row's "+" (Buy). */
 	constexpr float AddButtonWidth = 42.0f;
+	/** B-608: the cart's lines scroll past this height, so Total, After purchase and Buy stay in view. */
 	constexpr float CartListMaxHeight = 190.0f; // TODO: tune in PIE (about six lines at 1080p)
 	constexpr float TierBadgeSize = 28.0f;
 	constexpr float CountWidth = 75.0f;
+	// 20 marks must fit the row's words column (the left column less the icon, tier, count and "+": about 320).
 	constexpr float PipSize = 12.0f;
 	constexpr float PipGap = 4.0f;
-	// D-193
-	constexpr int32 MaxServiceTabs = 6;
+	/** B-656b: the service row has room for the vendor with the most tabs (the Spiritualist's 7 since Release). */
+	int32 GetMaxServiceTabs()
+	{
+		int32 Most = 0;
+		for (const EMerchantType Vendor : TEnumRange<EMerchantType>())
+		{
+			Most = FMath::Max(Most, WoRVendorScreen::GetTabs(Vendor).Num());
+		}
+		return Most;
+	}
+	/** Between two money chips on the top line. */
 	const TCHAR *const ChipGap = TEXT("        ");
+	// B-616b: the v2 tile grid, in the loadout grid's look.
 	constexpr int32 GridColumns = WoRLoadoutV2Grid::COLUMNS;
 	constexpr float TileSize = 93.0f;
 	constexpr float TilePadding = 4.0f;
@@ -60,7 +80,7 @@ namespace VendorScreenStyle
 		{
 			return OffColor;
 		}
-		// D-106
+		// Darkness is near-black: on a dark row it takes the pale outline colour instead (D-106).
 		return ElementColors::NeedsTextOutline(Element) ? ElementColors::TextOutline : ElementColors::GetColorForElement(Element);
 	}
 }
@@ -68,7 +88,7 @@ namespace VendorScreenStyle
 UVendorScreenWidget::UVendorScreenWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
 {
 	bIsBackHandler = true;
-	SetIsFocusable(true);
+	SetIsFocusable(true); // the screen takes the keys itself; its rows and tabs are plain borders
 }
 
 UVendorScreenWidget *UVendorScreenWidget::Open(APlayerController *PC, EMerchantType InVendor, const UMerchantData *InMerchant)
@@ -113,6 +133,7 @@ void UVendorScreenWidget::BuildTree()
 	UVerticalBox *Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Screen->SetContent(Main);
 
+	// Top: the vendor and what it deals in, the money on the right.
 	UHorizontalBox *Header = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	UVerticalBox *Heading = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	TitleText = MakeText(WidgetTree, TitleFontSize, TextColor, true);
@@ -124,9 +145,10 @@ void UVendorScreenWidget::BuildTree()
 	AddToRow(Header, ChipsText);
 	AddToColumn(Main, Header);
 
+	// The service tabs, then the character tabs.
 	UHorizontalBox *ServiceRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToRow(ServiceRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyTabPrev", "{TabPrev}")), FMargin(0.0f, 0.0f, SectionGap, 0.0f));
-	for (int32 Index = 0; Index < MaxServiceTabs; ++Index)
+	for (int32 Index = 0, Count = GetMaxServiceTabs(); Index < Count; ++Index)
 	{
 		UTextBlock *Label = nullptr;
 		ServiceTabs.Add(MakeTab(WidgetTree, Label));
@@ -149,16 +171,19 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(Main, MemberRow, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 	MemberTabRow = MemberRow;
 
+	// The rows, and the focused row's details.
 	UHorizontalBox *Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToColumn(Main, Body, FMargin(0.0f, SectionGap, 0.0f, SectionGap))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
+	// The note above, then the rows; B-616b: on a grid tab the tile panel in the rows' place (the hidden one takes no room).
 	UVerticalBox *Left = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	EmptyText = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(Left, EmptyText, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	RowScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-	RowScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
+	RowScroll->SetScrollBarVisibility(ESlateVisibility::Visible); // B-608: a long list shows its bar
 	AddToColumn(Left, RowScroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
+	// B-616b: the tile panel: "Stock" and its count, the filters, the tiles, the legend.
 	UBorder *GridFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	GridFrame->SetBrushColor(PanelColor);
 	GridFrame->SetPadding(FMargin(PanelPadding));
@@ -195,6 +220,7 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(Left, GridFrame)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	AddToRow(Body, MakeSized(WidgetTree, LeftWidth, 0.0f, Left), FMargin(0.0f), VAlign_Fill);
 
+	// B-616 middle: the focused thing, what it is and does, and the tab's rule.
 	UBorder *Middle = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	Middle->SetBrushColor(PanelColor);
 	Middle->SetPadding(FMargin(PanelPadding));
@@ -206,6 +232,7 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(MiddleColumn, DetailKind, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	DetailLines = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(MiddleColumn, DetailLines, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	// B-487: the thing's effect sentence beside its effect icon.
 	DetailEffectIcon = MakeIcon(WidgetTree, TierBadgeSize);
 	DetailEffectText = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	UHorizontalBox *EffectRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -218,6 +245,7 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(MiddleColumn, RuleText);
 	AddToRow(Body, MakeSized(WidgetTree, MiddleWidth, 0.0f, Middle), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
+	// B-616 right, "Details": what the press costs or gives and what changes, the question, then (Buy) the cart.
 	UBorder *Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	Panel->SetBrushColor(PanelColor);
 	Panel->SetPadding(FMargin(PanelPadding));
@@ -238,17 +266,14 @@ void UVendorScreenWidget::BuildTree()
 	BuyForText = MakeHintText(WidgetTree, LineFontSize, TextColor);
 	BuyForButton->SetContent(BuyForText);
 	AddToColumn(PanelColumn, BuyForButton, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
-	ConfirmText = MakeWrappedText(WidgetTree, LineFontSize, TextColor);
-	AddToColumn(PanelColumn, ConfirmText, FMargin(0.0f, 0.0f, 0.0f, LineGap));
-	ConfirmHint = MakeHintBar(WidgetTree, LineFontSize, CyanColor, /*bBar=*/false);
-	WoRKeyHints::SetHint(ConfirmHint, LOCTEXT("ConfirmHint", "{Confirm}  Confirm        {Back}  Cancel"));
-	AddToColumn(PanelColumn, ConfirmHint, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	AddToColumn(PanelColumn, GetOrMakeYesNoBox(), FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	WholeStackText = MakeHintText(WidgetTree, LineFontSize, CyanColor);
 	AddToColumn(PanelColumn, WholeStackText, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	StatusText = MakeWrappedText(WidgetTree, LineFontSize, GoodColor);
 	AddToColumn(PanelColumn, StatusText);
 	DetailPanel = MakeSized(WidgetTree, RightWidth, 0.0f, Panel);
 
+	// Buy: the cart, under the details.
 	UBorder *CartFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	CartFrame->SetBrushColor(PanelColor);
 	CartFrame->SetPadding(FMargin(PanelPadding));
@@ -257,6 +282,7 @@ void UVendorScreenWidget::BuildTree()
 	UTextBlock *CartHeading = MakeText(WidgetTree, RowFontSize, DimColor, true);
 	CartHeading->SetText(LOCTEXT("CartHeading", "Cart"));
 	AddToColumn(CartColumn, CartHeading, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+	// B-608: the lines scroll in a box of their own; Total, After purchase and Buy stay under it.
 	CartLinesText = MakeWrappedText(WidgetTree, LineFontSize, TextColor);
 	UScrollBox *CartScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 	CartScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
@@ -276,6 +302,8 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(CartColumn, PurchaseButton);
 	CartPanel = MakeSized(WidgetTree, RightWidth, 0.0f, CartFrame);
 
+	// B-608: the side fills the body's height and no more: the details scroll in what the cart leaves, so nothing runs
+	// over the hint bar.
 	UVerticalBox *Side = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	DetailScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 	DetailScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
@@ -284,7 +312,7 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(Side, CartPanel, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
 	AddToRow(Body, Side, FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Fill);
 
-	HintsText = MakeHintBar(WidgetTree);
+	HintsText = MakeHintBar(WidgetTree); // B-481 / B-483: key caps of the device in use, each clickable
 	AddToColumn(Main, HintsText)->SetHorizontalAlignment(HAlign_Right);
 }
 
@@ -300,8 +328,9 @@ UVendorScreenWidget::FRowWidgets UVendorScreenWidget::BuildRow()
 
 	UBorder *ElementMark = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	AddToRow(Line, MakeSized(WidgetTree, ElementMarkWidth, 0.0f, ElementMark), FMargin(0.0f, 0.0f, RowPaddingX, 0.0f), VAlign_Fill);
-	UImage *Icon = MakeIcon(WidgetTree, RowIconSize);
+	UImage *Icon = MakeIcon(WidgetTree, RowIconSize); // B-487: a weapon's type, a crystal's element diamond
 	AddToRow(Line, Icon, FMargin(0.0f, 0.0f, RowPaddingX, 0.0f), VAlign_Center);
+	// B-608: the name, then its kind (or why it's refused: "Already known") as a small tag on the same line.
 	UVerticalBox *Words = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	UHorizontalBox *NameLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	UTextBlock *Name = MakeText(WidgetTree, RowFontSize, TextColor, true);
@@ -320,12 +349,13 @@ UVendorScreenWidget::FRowWidgets UVendorScreenWidget::BuildRow()
 	Widgets.PipRow = PipRow;
 	AddToRow(Line, Words, FMargin(0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UTextBlock *Tier = MakeText(WidgetTree, LineFontSize, DimColor, true);
-	UImage *TierBadge = MakeIcon(WidgetTree, TierBadgeSize);
+	UImage *TierBadge = MakeIcon(WidgetTree, TierBadgeSize); // B-487: in the tier letter's place when the icon table has it
 	UHorizontalBox *TierCell = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToRow(TierCell, TierBadge);
 	AddToRow(TierCell, Tier);
 	AddToRow(Line, MakeSized(WidgetTree, TierWidth, 0.0f, TierCell), FMargin(0.0f), VAlign_Center);
 	UTextBlock *Count = MakeText(WidgetTree, LineFontSize, CyanColor, true);
+	// B-616: no price column; the price is in Details (mockup v2).
 	AddToRow(Line, MakeSized(WidgetTree, CountWidth, 0.0f, Count), FMargin(0.0f, 0.0f, RowPaddingX, 0.0f), VAlign_Center);
 	UBorder *AddButton = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	AddButton->SetBrushColor(PlateColor);
@@ -370,7 +400,7 @@ UVendorScreenWidget::FTileWidgets UVendorScreenWidget::BuildTile(int32 Index)
 	UImage *Centre = nullptr;
 	AddLayer(MakeIconStack(WidgetTree, Icon, TileIconSize, Centre), HAlign_Center, VAlign_Center, 0.0f);
 	UTextBlock *Word = MakeText(WidgetTree, SmallFontSize, DimColor);
-	Word->SetAutoWrapText(true);
+	Word->SetAutoWrapText(true); // a thing with no picture shows its name, which may be two words
 	Word->SetJustification(ETextJustify::Center);
 	AddLayer(Word, HAlign_Center, VAlign_Center, TileMarkInset);
 	UImage *TierBadge = MakeIcon(WidgetTree, TierBadgeSize);
@@ -381,7 +411,7 @@ UVendorScreenWidget::FTileWidgets UVendorScreenWidget::BuildTile(int32 Index)
 	AddLayer(Count, HAlign_Right, VAlign_Bottom, TileMarkInset);
 	UWidget *InCart = MakeTileCorner(WidgetTree);
 	AddLayer(InCart, HAlign_Right, VAlign_Top, 0.0f);
-	UWidget *Lock = MakeTileLock(WidgetTree);
+	UWidget *Lock = MakeTileLock(WidgetTree); // a refused line never sits in the cart: the corner is free
 	AddLayer(Lock, HAlign_Right, VAlign_Top, TileMarkInset);
 	GridPanel->AddChildToUniformGrid(Frame, Index / GridColumns, Index % GridColumns);
 
@@ -420,7 +450,7 @@ void UVendorScreenWidget::ResetState()
 	SelectedRow = 0;
 	bConfirming = false;
 	bConfirmingAll = false;
-	bWholeStack = false;
+	bWholeStack = false; // the stack holds a pooled screen: nothing carries over from the last open
 	MergeTargets.Reset();
 	UpgradeTargets.Reset();
 	Cart.Reset();
@@ -435,12 +465,17 @@ bool UVendorScreenWidget::NativeOnHandleBackAction()
 {
 	if (IsOnFilters() && !bConfirming && !bConfirmingAll)
 	{
-		MoveInGrid(0, 1);
+		MoveInGrid(0, 1); // B-616b: Back on the filters goes down to the tiles, not out of the shop
 		return true;
 	}
 	if (!bConfirming && !bConfirmingAll)
 	{
 		return Super::NativeOnHandleBackAction();
+	}
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Choose(false); // Back is No
+		return true;
 	}
 	bConfirming = false;
 	bConfirmingAll = false;
@@ -471,7 +506,7 @@ void UVendorScreenWidget::RefreshData()
 	Members = WoRLoadoutScreen::BuildMembers(World);
 	MemberIndex = Members.Num() > 0 ? FMath::Clamp(MemberIndex, 0, Members.Num() - 1) : 0;
 	const bool bBuy = IsBuy();
-	const bool bMerge = GetTab() == EVendorScreenTab::Merge;
+	const bool bMerge = GetTab() == EVendorScreenTab::Merge; // its Row.Item is the target, not a stack
 	switch (GetTab())
 	{
 	case EVendorScreenTab::Buy:
@@ -486,6 +521,9 @@ void UVendorScreenWidget::RefreshData()
 	case EVendorScreenTab::Curses:
 		Page = WoRVendorScreen::BuildCursesPage(World, Payer.Get());
 		break;
+	case EVendorScreenTab::Release:
+		Page = WoRVendorScreen::BuildReleasePage(World, Payer.Get()); // B-656
+		break;
 	case EVendorScreenTab::Merge:
 		Page = WoRVendorScreen::BuildMergePage(World, MemberKey(), MergeTargets);
 		break;
@@ -497,6 +535,7 @@ void UVendorScreenWidget::RefreshData()
 		break;
 	}
 	SelectedRow = Page.Rows.Num() > 0 ? FMath::Clamp(SelectedRow, 0, Page.Rows.Num() - 1) : 0;
+	// B-616b: the filters are this page's kinds; the picked one stays while its kind is still here, else All.
 	const FVendorGridFilter Picked = Filters.IsValidIndex(FilterIndex) ? Filters[FilterIndex] : FVendorGridFilter();
 	Filters = IsTileGrid() ? WoRVendorScreen::GetGridFilters(Page.Rows) : TArray<FVendorGridFilter>();
 	FilterIndex = FMath::Max(0, Filters.IndexOfByKey(Picked));
@@ -505,7 +544,7 @@ void UVendorScreenWidget::RefreshData()
 
 	if (!TitleText || !RowScroll)
 	{
-		return;
+		return; // headless: no tree
 	}
 	RefreshCart();
 	SetShown(MemberTabRow, HasMemberTabs());
@@ -559,6 +598,9 @@ void UVendorScreenWidget::RefreshData()
 	case EVendorScreenTab::Curses:
 		Hints = LOCTEXT("HintsCurses", "{Tabs}  Service        {Confirm}  Clear        {Back}  Leave");
 		break;
+	case EVendorScreenTab::Release:
+		Hints = LOCTEXT("HintsRelease", "{Tabs}  Service        {Confirm}  Release        {Back}  Leave"); // B-656
+		break;
 	case EVendorScreenTab::Merge:
 		Hints = LOCTEXT("HintsMerge", "{SubTabs}  Character        {Tabs}  Service        Left / Right  Tier        {Confirm}  Merge        {Back}  Leave");
 		break;
@@ -566,7 +608,7 @@ void UVendorScreenWidget::RefreshData()
 		Hints = LOCTEXT("HintsUpgrade", "{SubTabs}  Character        {Tabs}  Service        {Second}  Tier        {Confirm}  Upgrade        {Back}  Leave");
 		break;
 	case EVendorScreenTab::SkillUpgrade:
-		Hints = LOCTEXT("HintsSkillUpgrade", "{SubTabs}  Character        {Tabs}  Service        {Confirm}  Upgrade        {Back}  Leave");
+		Hints = LOCTEXT("HintsSkillUpgrade", "{SubTabs}  Character        {Tabs}  Service        {Confirm}  Upgrade        {Back}  Leave"); // B-616c
 		break;
 	default:
 		Hints = FText::FormatNamed(LOCTEXT("Hints", "{SubTabs}  Character        {Tabs}  Service        {Confirm}  {Verb}        {Toggle}  Whole stack        {Back}  Leave"), TEXT("Verb"),
@@ -575,7 +617,7 @@ void UVendorScreenWidget::RefreshData()
 	}
 	if (IsOnFilters())
 	{
-		Hints = LOCTEXT("HintsFilters", "{Arrows}  Filter        {Confirm}  To the tiles        {Back}  Back");
+		Hints = LOCTEXT("HintsFilters", "{Arrows}  Filter        {Confirm}  To the tiles        {Back}  Back"); // B-616b
 	}
 	WoRKeyHints::SetHint(HintsText, Hints);
 	SetShown(RowScroll, !IsTileGrid());
@@ -611,13 +653,18 @@ void UVendorScreenWidget::RefreshData()
 				Mark->SetBrushColor(Pip < Row.Slots ? CyanColor : Pip < Row.SlotsMax ? TrackColor : FLinearColor::Transparent);
 			}
 		}
+		// B-487: the row's icon, and its tier as a badge when the icon table has it (else the letter, as before).
 		SetIcon(Widgets.Icon.Get(), WoRIcons::Find(Row.Icon));
 		const bool bTierBadge = SetIcon(Widgets.TierBadge.Get(), Row.bTierBadge ? WoRIcons::GetTierBadge(Row.TierValue) : nullptr);
 		Widgets.Tier->SetText(bTierBadge ? FText::GetEmpty() : Row.Tier);
+		// Sell and Dismantle: the stack's size. Buy: how many the cart holds, and a refused line still shows its price.
+		// Repair: how worn the piece is.
 		Widgets.Count->SetText(!Row.State.IsEmpty()						  ? Row.State
 							   : Row.Row.Count > (bBuy ? 0 : 1) && !bMerge ? FText::Format(LOCTEXT("StackCount", "x{0}"), FText::AsNumber(Row.Row.Count))
 																		   : FText::GetEmpty());
 		Widgets.Count->SetColorAndOpacity(FSlateColor(Row.bStateIsBad ? WarnColor : CyanColor));
+		// B-608: the "+" only on Buy; a refused line keeps its place (the columns stay lined up) but shows none, and
+		// a Hidden one takes no click.
 		if (UBorder *AddButton = Widgets.AddButton.Get())
 		{
 			AddButton->SetVisibility(!bBuy ? ESlateVisibility::Collapsed : bRefused ? ESlateVisibility::Hidden : ESlateVisibility::Visible);
@@ -648,12 +695,13 @@ void UVendorScreenWidget::RefreshGrid()
 
 	if (!GridPanel || !IsTileGrid())
 	{
-		return;
+		return; // headless, or the rows' tab
 	}
 	const bool bBuy = IsBuy();
 	GridTitleText->SetText(WoRVendorScreen::GetGridTitle(GetTab()));
 	GridCountText->SetText(WoRVendorScreen::GetGridCount(Vendor, GetTab(), ShownRows.Num()));
 
+	// The filters, made as they are first needed: All, then each kind on the page (a picture where the icon table has one).
 	SetShown(FilterRow, Filters.Num() > 1);
 	while (FilterTabs.Num() < Filters.Num())
 	{
@@ -685,6 +733,7 @@ void UVendorScreenWidget::RefreshGrid()
 		SetShown(FilterLabels[Index], !bPicture);
 	}
 
+	// The tiles, made as they are first needed and refilled after.
 	while (TileWidgets.Num() < ShownRows.Num())
 	{
 		TileWidgets.Add(BuildTile(TileWidgets.Num()));
@@ -706,9 +755,11 @@ void UVendorScreenWidget::RefreshGrid()
 		Tile.Word->SetText(Row.Name);
 		Tile.Word->SetColorAndOpacity(FSlateColor(bRefused ? OffColor : DimColor));
 		SetShown(Tile.Word.Get(), !bPicture);
+		// The tier as its badge where the row has one, else in letters (Upgrade: "F → E").
 		const bool bBadge = SetIcon(Tile.TierBadge.Get(), Row.bTierBadge ? WoRIcons::GetTierBadge(Row.TierValue) : nullptr);
 		Tile.TierText->SetText(Row.Tier);
 		SetShown(Tile.TierText.Get(), !bBadge && !Row.Tier.IsEmpty());
+		// Buy: how many the cart holds (the violet corner); elsewhere the stack's size.
 		Tile.Count->SetText(FText::Format(LOCTEXT("TileCount", "x{0}"), FText::AsNumber(Row.Row.Count)));
 		SetShown(Tile.Count.Get(), Row.Row.Count > 1);
 		SetShown(Tile.InCart.Get(), bBuy && Row.Row.Count > 0);
@@ -730,7 +781,7 @@ void UVendorScreenWidget::MoveInGrid(int32 DeltaX, int32 DeltaY)
 	using VendorScreenStyle::GridColumns;
 	if (!IsTileGrid())
 	{
-		MoveRow(DeltaY);
+		MoveRow(DeltaY); // a list: Up / Down only
 		return;
 	}
 	if (bOnFilters)
@@ -741,7 +792,7 @@ void UVendorScreenWidget::MoveInGrid(int32 DeltaX, int32 DeltaY)
 		}
 		else if (DeltaY > 0)
 		{
-			bOnFilters = false;
+			bOnFilters = false; // back down to the tiles
 			RefreshData();
 			RefreshSelection();
 		}
@@ -750,7 +801,7 @@ void UVendorScreenWidget::MoveInGrid(int32 DeltaX, int32 DeltaY)
 	const int32 At = ShownRows.IndexOfByKey(SelectedRow);
 	if (DeltaY < 0 && At != INDEX_NONE && At < GridColumns && Filters.Num() > 1)
 	{
-		bOnFilters = true;
+		bOnFilters = true; // Up off the top row
 		bConfirming = false;
 		RefreshData();
 		RefreshSelection();
@@ -809,6 +860,7 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 			Frame->SetBrushColor(Focused && Index == SelectedRow ? FocusColor : PlateColor);
 		}
 	}
+	// B-616b: on the filters no tile is lit (the keys are up there).
 	for (int32 Index = 0; Index < TileWidgets.Num(); ++Index)
 	{
 		if (UBorder *Frame = TileWidgets[Index].Frame.Get())
@@ -817,16 +869,17 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 			Frame->SetBrushColor(bLit ? FocusColor : PlateColor);
 		}
 	}
+	SyncYesNoBox();
 	if (!DetailTitle)
 	{
-		return;
+		return; // headless: no tree
 	}
 	SetShown(DetailPanel, Focused != nullptr || !Status.IsEmpty() || bConfirmingAll);
 	const bool bBuy = IsBuy();
 	const bool bSlots = IsItemSlots();
 	const bool bSpirit = IsSpiritualistService();
 	const FVendorScreenRow Row = Focused ? *Focused : FVendorScreenRow();
-	const int32 Count = bBuy || bSpirit ? 1 : WoRVendorScreen::GetTakeCount(Row, bWholeStack);
+	const int32 Count = bBuy || bSpirit ? 1 : WoRVendorScreen::GetTakeCount(Row, bWholeStack); // Buy's Row.Count is the cart's, not a stack
 	const FText What = Row.Tier.IsEmpty() ? Row.Name : FText::Format(LOCTEXT("NameAndTier", "{0} ({1})"), Row.Name, Row.Tier);
 	FText Title;
 	switch (GetTab())
@@ -853,13 +906,16 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	DetailPay->SetText(!Row.Refusal.IsEmpty() ? Row.Refusal : Count > 1 ? FText::Format(LOCTEXT("PayEach", "{0} each, for {1}"), Row.Pay, FText::AsNumber(Count)) : Row.Pay);
 	DetailPay->SetColorAndOpacity(FSlateColor(Row.Refusal.IsEmpty() ? TextColor : WarnColor));
 
+	// Buy: what the thing is and does, and who it is bought for. Item slots: the pouch now and after.
 	TArray<FText> Lines;
+	// B-487: with an effect icon in the icon table, the effect sentence gets its own line beside it; else it stays the
+	// last of the lines, as before.
 	UTexture2D *EffectIcon = (bBuy || bSlots || bSpirit) && Focused && !Row.Note.IsEmpty() ? WoRIcons::Find(Row.EffectIcon) : nullptr;
 	if ((bBuy || bSlots || bSpirit) && Focused)
 	{
 		if ((bBuy || bSpirit) && !Row.Refusal.IsEmpty() && !Row.Pay.IsEmpty())
 		{
-			Lines.Add(Row.Pay);
+			Lines.Add(Row.Pay); // the reason took the price's place
 		}
 		for (const FLoadoutScreenDetail &Detail : Row.Details)
 		{
@@ -874,6 +930,7 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	SetShown(DetailLines, !Lines.IsEmpty());
 	DetailKind->SetText(Focused ? Row.KindLine : FText::GetEmpty());
 	SetShown(DetailKind, Focused && !Row.KindLine.IsEmpty());
+	// B-616: what the press changes, "Tier:  C → A".
 	TArray<FText> Changes;
 	for (const FVendorScreenChange &Change : Row.Changes)
 	{
@@ -893,14 +950,7 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 
 	EVendorService Service = EVendorService::Sell;
 	const bool bService = WoRVendorScreen::GetService(GetTab(), Service);
-	const bool bAsking = bConfirmingAll || (bConfirming && Focused && (bSlots || bSpirit || bService));
-	ConfirmText->SetText(!bAsking		  ? FText::GetEmpty()
-						 : bConfirmingAll ? WoRVendorScreen::GetRepairAllConfirmText(Page)
-						 : bSlots		  ? WoRVendorScreen::GetItemSlotConfirmText(Row)
-						 : bSpirit		  ? WoRVendorScreen::GetConfirmText(GetTab(), Row)
-										  : WoRVendorServices::GetConfirmText(GetWorld(), Service, MemberKey(), Row.Row));
-	SetShown(ConfirmText, bAsking);
-	SetShown(ConfirmHint, bAsking);
+	// Sell and Dismantle: the whole-stack toggle. Repair: X repairs everything.
 	const bool bRepair = GetTab() == EVendorScreenTab::Repair;
 	const bool bStack = Focused && bService && Row.Row.Count > 1;
 	SetShown(WholeStackText, bStack || (bRepair && !Page.Rows.IsEmpty()));
@@ -943,7 +993,7 @@ void UVendorScreenWidget::RefreshCart()
 
 	if (!CartPanel)
 	{
-		return;
+		return; // headless: no tree
 	}
 	SetShown(CartPanel, IsBuy());
 	UWorld *World = GetWorld();
@@ -972,7 +1022,7 @@ void UVendorScreenWidget::AddFocusedToCart()
 	{
 		return;
 	}
-	const FVendorScreenRow Row = *Focused;
+	const FVendorScreenRow Row = *Focused; // a copy: the page is rebuilt below
 	Status = WoRVendorScreen::AddToCart(Payer.Get(), Row, Members[MemberIndex], Cart);
 	bStatusIsRefusal = !Status.IsEmpty();
 	RefreshData();
@@ -1012,7 +1062,7 @@ void UVendorScreenWidget::MoveRow(int32 Delta)
 
 void UVendorScreenWidget::SelectRow(int32 Index, bool bScrollIntoView)
 {
-	if (ShownRows.Contains(Index) && Index != SelectedRow)
+	if (ShownRows.Contains(Index) && Index != SelectedRow) // B-616b: a row its filter hides can't be lit
 	{
 		SelectedRow = Index;
 		bConfirming = false;
@@ -1030,7 +1080,7 @@ void UVendorScreenWidget::MoveTab(int32 Delta)
 	}
 	TabIndex = ((TabIndex + Delta) % Tabs.Num() + Tabs.Num()) % Tabs.Num();
 	SelectedRow = 0;
-	Filters.Reset();
+	Filters.Reset(); // another page: its own kinds, from All
 	bOnFilters = false;
 	bConfirming = false;
 	bConfirmingAll = false;
@@ -1043,13 +1093,13 @@ void UVendorScreenWidget::MoveMember(int32 Delta)
 {
 	if (Members.Num() < 2 || (!HasMemberTabs() && !IsBuy()))
 	{
-		return;
+		return; // Item slots and Repair: the rows name the members; curses are the player's
 	}
 	MemberIndex = ((MemberIndex + Delta) % Members.Num() + Members.Num()) % Members.Num();
-	SelectedRow = IsBuy() ? SelectedRow : 0;
+	SelectedRow = IsBuy() ? SelectedRow : 0; // Buy: the stock is the same list, whoever it is bought for
 	bConfirming = false;
 	bConfirmingAll = false;
-	MergeTargets.Reset();
+	MergeTargets.Reset(); // another member's crystals: each kind starts again at the highest it can make
 	UpgradeTargets.Reset();
 	Status = FText::GetEmpty();
 	RefreshData();
@@ -1060,12 +1110,17 @@ void UVendorScreenWidget::Confirm()
 {
 	if (IsBuy())
 	{
-		AddFocusedToCart();
+		AddFocusedToCart(); // nothing is spent until Purchase: the cart is the question
+		return;
+	}
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Answer(); // B-660: the lit answer (No first), not "the second A does it"
 		return;
 	}
 	if (bConfirmingAll)
 	{
-		DoRepairAll();
+		DoRepairAll(); // Yes to "Repair everything?" (AnswerAsk)
 		return;
 	}
 	const FVendorScreenRow *Focused = FocusedRow();
@@ -1087,7 +1142,7 @@ void UVendorScreenWidget::Confirm()
 	}
 	if (!bConfirming)
 	{
-		// D-016
+		// D-016: ask first; B-660: Yes in the box does it (AnswerAsk comes back here).
 		bConfirming = true;
 		Status = FText::GetEmpty();
 		RefreshSelection();
@@ -1133,9 +1188,9 @@ void UVendorScreenWidget::PressRepairAll()
 	{
 		return;
 	}
-	if (bConfirmingAll)
+	if (YesNoBox && YesNoBox->IsOpen())
 	{
-		DoRepairAll();
+		YesNoBox->Answer(); // B-660: X while asking answers as A does
 		return;
 	}
 	bConfirming = false;
@@ -1146,10 +1201,68 @@ void UVendorScreenWidget::PressRepairAll()
 	}
 	else
 	{
-		bConfirmingAll = true;  // D-016
+		bConfirmingAll = true; // D-016: ask first; Yes in the box does it (B-660)
 		Status = FText::GetEmpty();
 	}
 	RefreshSelection(/*bScrollIntoView=*/false);
+}
+
+UWoRYesNoBox *UVendorScreenWidget::GetOrMakeYesNoBox()
+{
+	if (!YesNoBox)
+	{
+		YesNoBox = CreateWidget<UWoRYesNoBox>(this, UWoRYesNoBox::StaticClass());
+	}
+	return YesNoBox;
+}
+
+void UVendorScreenWidget::SyncYesNoBox()
+{
+	const FVendorScreenRow *Focused = FocusedRow();
+	const bool bSlots = IsItemSlots();
+	const bool bSpirit = IsSpiritualistService();
+	EVendorService Service = EVendorService::Sell;
+	const bool bService = WoRVendorScreen::GetService(GetTab(), Service);
+	const bool bAsking = bConfirmingAll || (bConfirming && Focused && (bSlots || bSpirit || bService));
+	if (!GetOrMakeYesNoBox() || bAsking == YesNoBox->IsOpen())
+	{
+		return;
+	}
+	if (!bAsking)
+	{
+		YesNoBox->Close(); // the question was dropped (another row, tab, member or amount)
+		return;
+	}
+	const FText Question = bConfirmingAll ? WoRVendorScreen::GetRepairAllConfirmText(Page)
+						   : bSlots		  ? WoRVendorScreen::GetItemSlotConfirmText(*Focused)
+						   : bSpirit	  ? WoRVendorScreen::GetConfirmText(GetTab(), *Focused)
+										  : WoRVendorServices::GetConfirmText(GetWorld(), Service, MemberKey(), Focused->Row);
+	YesNoBox->Ask(Question, [WeakThis = TWeakObjectPtr<UVendorScreenWidget>(this)](bool bYes)
+	{
+		if (UVendorScreenWidget *Screen = WeakThis.Get())
+		{
+			Screen->AnswerAsk(bYes);
+		}
+	});
+}
+
+void UVendorScreenWidget::AnswerAsk(bool bYes)
+{
+	if (!bYes)
+	{
+		bConfirming = false;
+		bConfirmingAll = false;
+		RefreshSelection(/*bScrollIntoView=*/false);
+		return;
+	}
+	if (bConfirmingAll)
+	{
+		DoRepairAll();
+	}
+	else
+	{
+		Confirm(); // the box is closed and bConfirming still set: this press does it
+	}
 }
 
 void UVendorScreenWidget::DoRepairAll()
@@ -1172,7 +1285,7 @@ void UVendorScreenWidget::MoveMergeTarget(int32 Delta)
 		return;
 	}
 	MergeTargets.Add(Focused->Row.Item.Type, WoRVendorScreen::StepMergeTarget(Focused->Row.Item.Tier, Delta));
-	bConfirming = false;
+	bConfirming = false; // the question was about the other tier: ask again
 	Status = FText::GetEmpty();
 	RefreshData();
 	RefreshSelection(/*bScrollIntoView=*/false);
@@ -1186,7 +1299,7 @@ void UVendorScreenWidget::MoveUpgradeTarget(int32 Delta)
 		return;
 	}
 	UpgradeTargets.Add(Focused->Row.GearID, WoRVendorScreen::StepUpgradeTarget(Focused->Row.Tier, Focused->UpgradeTo, Delta));
-	bConfirming = false;
+	bConfirming = false; // the question was about the other tier: ask again
 	Status = FText::GetEmpty();
 	RefreshData();
 	RefreshSelection(/*bScrollIntoView=*/false);
@@ -1197,10 +1310,10 @@ void UVendorScreenWidget::ToggleWholeStack()
 	EVendorService Service;
 	if (!WoRVendorScreen::GetService(GetTab(), Service))
 	{
-		return;
+		return; // nothing here is a stack
 	}
 	bWholeStack = !bWholeStack;
-	bConfirming = false;
+	bConfirming = false; // the question was about the other amount: ask again
 	RefreshSelection(/*bScrollIntoView=*/false);
 }
 
@@ -1208,7 +1321,16 @@ FReply UVendorScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 {
 	using namespace WoRMenuStyle;
 	const FKey Key = InKeyEvent.GetKey();
-	// Q-616b
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		if (!InKeyEvent.IsRepeat()) // a held A asks, and must not answer too
+		{
+			YesNoBox->HandleKey(Key);
+		}
+		return FReply::Handled(); // B-660: every key is the box's while it asks
+	}
+	// B-616b (Q-616b): on a tile grid all four arrows move (Buy's add / take back went to A and Y / R, Upgrade's tier to
+	// Y / R); a list keeps Up / Down.
 	if (IsUpKey(Key) || IsDownKey(Key) || (IsTileGrid() && (IsLeftKey(Key) || IsRightKey(Key))))
 	{
 		MoveInGrid(IsLeftKey(Key) ? -1 : IsRightKey(Key) ? 1 : 0, IsDownKey(Key) ? 1 : IsUpKey(Key) ? -1 : 0);
@@ -1217,27 +1339,27 @@ FReply UVendorScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 	const bool bBuy = IsBuy();
 	if (GetTab() == EVendorScreenTab::Merge && (IsLeftKey(Key) || IsRightKey(Key)))
 	{
-		MoveMergeTarget(IsRightKey(Key) ? 1 : -1);
+		MoveMergeTarget(IsRightKey(Key) ? 1 : -1); // the tier to make
 		return FReply::Handled();
 	}
 	if (IsOnFilters() && (IsSecondActionKey(Key) || IsToggleKey(Key)))
 	{
-		return FReply::Handled();
+		return FReply::Handled(); // no tile is lit up there: nothing for them to act on
 	}
 	if (IsSecondActionKey(Key))
 	{
-		PressSecond();
+		PressSecond(); // Buy: take one back; Upgrade: the tier. Held, it repeats.
 		return FReply::Handled();
 	}
 	if (InKeyEvent.IsRepeat())
 	{
-		return FReply::Handled();
+		return FReply::Handled(); // the keys below act once per press
 	}
 	if (IsConfirmKey(Key))
 	{
 		if (IsOnFilters())
 		{
-			MoveInGrid(0, 1);
+			MoveInGrid(0, 1); // down to the tiles
 		}
 		else
 		{
@@ -1273,6 +1395,7 @@ FReply UVendorScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const F
 	}
 	if (IsBackKey(Key))
 	{
+		// Reached only when CommonUI's own Back action didn't take the key (BP_CommonInputData unset, B-103).
 		HandleBackAction();
 		return FReply::Handled();
 	}
@@ -1283,8 +1406,9 @@ int32 UVendorScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 {
 	if (IsTileGrid())
 	{
-		return FindTileUnder(MouseEvent);
+		return FindTileUnder(MouseEvent); // B-616b: the hidden rows keep their last places
 	}
+	// B-602: the rows' places as scrolled now (a click after a wheel scroll picked the row that had been there).
 	return WoRMenuStyle::FindScrolledRowUnder(RowScroll, FMath::Min(RowWidgets.Num(), Page.Rows.Num()),
 											  [this](int32 Index) -> const UWidget * { return RowWidgets[Index].Frame.Get(); },
 											  MouseEvent.GetScreenSpacePosition());
@@ -1292,27 +1416,32 @@ int32 UVendorScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) const
 
 FReply UVendorScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	if (!InMouseEvent.GetCursorDelta().IsZero())
+	// Only a moving mouse picks, so a resting cursor doesn't fight the keys. B-660: not under an open Yes / No box.
+	if (!InMouseEvent.GetCursorDelta().IsZero() && !(YesNoBox && YesNoBox->IsOpen()))
 	{
 		const int32 Over = FindRowUnder(InMouseEvent);
 		if (Over != INDEX_NONE && IsOnFilters())
 		{
-			bOnFilters = false;
+			bOnFilters = false; // B-616b: a tile under the mouse takes the keys back to the tiles
 			RefreshData();
 			RefreshSelection(/*bScrollIntoView=*/false);
 		}
-		SelectRow(Over, /*bScrollIntoView=*/false);
+		SelectRow(Over, /*bScrollIntoView=*/false); // the list mustn't move under the cursor
 	}
 	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
 }
 
 FReply UVendorScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (YesNoBox && YesNoBox->IsOpen())
+	{
+		return FReply::Handled(); // B-660: only the box's answers take a click while it asks
+	}
 	const bool bBuy = IsBuy();
 	if (bBuy && InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton && FindRowUnder(InMouseEvent) != INDEX_NONE)
 	{
 		SelectRow(FindRowUnder(InMouseEvent), /*bScrollIntoView=*/false);
-		RemoveFocusedFromCart();
+		RemoveFocusedFromCart(); // as Left
 		return FReply::Handled();
 	}
 	if (InMouseEvent.GetEffectingButton() != EKeys::LeftMouseButton)
@@ -1325,6 +1454,9 @@ FReply UVendorScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry,
 		Purchase();
 		return FReply::Handled();
 	}
+	// The line sits in the detail panel: hidden with it, it keeps the place it last had.
+	// B-608: the details scroll; the line counts only where its scroll box shows it (a scrolled-away line's place may lie
+	// over the cart).
 	if (bBuy && BuyForButton && DetailPanel && DetailPanel->IsVisible() && BuyForButton->GetCachedGeometry().IsUnderLocation(Position) &&
 		DetailScroll && DetailScroll->GetCachedGeometry().IsUnderLocation(Position))
 	{
@@ -1335,13 +1467,14 @@ FReply UVendorScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry,
 	{
 		if (ServiceTabs[Index] && ServiceTabs[Index]->GetCachedGeometry().IsUnderLocation(Position))
 		{
-			if (Index != TabIndex)
+			if (Index != TabIndex) // a click on the shown tab changes nothing
 			{
 				MoveTab(Index - TabIndex);
 			}
 			return FReply::Handled();
 		}
 	}
+	// Buy and Item slots hide the character tabs; a hidden tab keeps the place it last had.
 	for (int32 Index = 0; HasMemberTabs() && Index < MemberTabs.Num() && Index < Members.Num(); ++Index)
 	{
 		if (MemberTabs[Index] && MemberTabs[Index]->GetCachedGeometry().IsUnderLocation(Position))
@@ -1353,6 +1486,7 @@ FReply UVendorScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry,
 			return FReply::Handled();
 		}
 	}
+	// B-616b: a filter tab picks its filter.
 	for (int32 Index = 0; IsTileGrid() && Filters.Num() > 1 && Index < FilterTabs.Num() && Index < Filters.Num(); ++Index)
 	{
 		if (FilterTabs[Index] && FilterTabs[Index]->GetCachedGeometry().IsUnderLocation(Position))
@@ -1367,11 +1501,11 @@ FReply UVendorScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry,
 	{
 		if (bOnFilters)
 		{
-			bOnFilters = false;
+			bOnFilters = false; // the click takes the keys back to the tiles
 			RefreshData();
 			RefreshSelection(/*bScrollIntoView=*/false);
 		}
-		ClickRow(OverRow, bBuy && OverRow == SelectedRow);
+		ClickRow(OverRow, bBuy && OverRow == SelectedRow); // the lit tile is A (Buy: adds one)
 		return FReply::Handled();
 	}
 	if (OverRow != INDEX_NONE)
@@ -1387,7 +1521,7 @@ EVendorRowClick UVendorScreenWidget::GetRowClick(bool bBuy, bool bOnAddButton, b
 {
 	if (bBuy)
 	{
-		return bOnAddButton ? EVendorRowClick::Add : EVendorRowClick::Select;
+		return bOnAddButton ? EVendorRowClick::Add : EVendorRowClick::Select; // adding is A, Right or the "+"
 	}
 	return bAlreadySelected ? EVendorRowClick::Confirm : EVendorRowClick::Select;
 }

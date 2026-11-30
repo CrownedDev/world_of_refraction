@@ -15,6 +15,7 @@
 
 ## Working principles
 -  **ALWAY Create a new branch for every new session — never build directly on `main` or an unrelated working branch. Use descriptive prefixes (`feature/`, `refactor/`, `chore/`, `fix/`).**
+- **Code is law (Crown, 2026-11-30).** The code is the source of truth. Always check it before approving anything (a merge, a brief, a rule answer, a default): read the code path and its `docs/Rules/` row, and cite file:line and the rule id. Never pass on anyone's words, a report or a doc line as fact without checking the code; where they disagree, report the difference.
 - **Production-grade, not over-engineered.** Working game > perfect architecture. Push back on over-engineering. Prefer the simplest working solution.
 - **Incremental.** Build new alongside old. Verify behaviour. Wrap old paths during transition. Remove old code only after the new path is proven in PIE.
 - **Self-documenting code.** Names carry the meaning. Minimal comments. Use named constants — no magic numbers. Mark unresolved values with `// TODO:`.

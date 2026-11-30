@@ -324,6 +324,12 @@ void UCharacterDataComponent::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(UCharacterDataComponent, MaxEP);
     DOREPLIFETIME(UCharacterDataComponent, CurrentActions); // B-170a: co-op clients read the bank as they read EP
     DOREPLIFETIME(UCharacterDataComponent, SkillsUsedThisTurn); // Q-170j: the HUD's "Skills 2/3"
+    // B-645 (D-282): the Act tab's "Utility n/2" and the Action Stone countdown.
+    DOREPLIFETIME(UCharacterDataComponent, UtilityUsedThisTurn);
+    DOREPLIFETIME(UCharacterDataComponent, bDefendedThisTurn);
+    DOREPLIFETIME(UCharacterDataComponent, bMovedThisTurn);
+    DOREPLIFETIME(UCharacterDataComponent, ActionStoneTurnsCounted);
+    DOREPLIFETIME(UCharacterDataComponent, SecondWindTurnsLeft);
     // B-131: the server picks the template when it spawns the pawn; a client needs it for names and panels.
     DOREPLIFETIME(UCharacterDataComponent, CharacterData); // also a template set after spawn (recruit, swap)
     DOREPLIFETIME(UCharacterDataComponent, PartyMemberId); // B-360b: a client tells two copies apart by it
@@ -1631,7 +1637,35 @@ int32 UCharacterDataComponent::GetActionPoints() const
 
 int32 UCharacterDataComponent::GetMaxActions() const
 {
-    return ActionPipsRules::MaxActionsWithChange(ActionPipsRules::MaxActionsForPoints(GetActionPoints()), GetMaxActionsChange());
+    return ActionPipsRules::MaxActionsWithChange(GetMaxActionsBase(), GetMaxActionsChange());
+}
+
+int32 UCharacterDataComponent::GetMaxActionsBase() const
+{
+    // B-645 (D-282 final): Body sets the capacity, Reflex fills it (the Reflex bands and action points are OBSOLETE).
+    return ActionPipsRules::MaxActionsForBodyAndReflex(GetWorldBody(), GetReflexPointsForActions());
+}
+
+int32 UCharacterDataComponent::GetMaxActionsCapacity() const
+{
+    return ActionPipsRules::MaxActionsCapacityForBody(GetWorldBody());
+}
+
+int32 UCharacterDataComponent::GetReflexPointsForActions() const
+{
+    if (!CharacterData)
+    {
+        return 0;
+    }
+    int32 GearReflex = 0;
+    if (AActor *Owner = GetOwner())
+    {
+        if (ULoadoutComponent *Loadout = Owner->FindComponentByClass<ULoadoutComponent>())
+        {
+            GearReflex = Loadout->GetActiveStatBonus(Owner).BonusReflex; // per-point tier worth applied there (TierPowerScaling 3c)
+        }
+    }
+    return FMath::Max(0, CharacterData->GetTotalReflex() + GearReflex);
 }
 
 int32 UCharacterDataComponent::GetMaxActionsChange() const
@@ -1747,7 +1781,7 @@ float UCharacterDataComponent::GetRegainReflexValue() const
         }
     }
     const float ReflexPoints = static_cast<float>(CharacterData->GetTotalReflex() + GearReflex);
-    return FMath::Max(0.0f, ReflexPoints * GetEvolutionModifiedBody());
+    return FMath::Max(0.0f, ReflexPoints * GetEvolutionModifiedBody()); // OBSOLETE for Max since B-645 final (D-282)
 }
 
 float UCharacterDataComponent::GetRegainReflexStep() const
@@ -1758,7 +1792,7 @@ float UCharacterDataComponent::GetRegainReflexStep() const
 
 int32 UCharacterDataComponent::GetActionRegain() const
 {
-    return ActionPipsRules::RegainForReflexValue(GetRegainReflexValue(), GetRegainReflexStep());
+    return ActionPipsConstants::ACTIONS_REGAIN_PER_TURN; // B-645 (D-282): +1; RegainForReflexValue is OBSOLETE
 }
 
 FString UCharacterDataComponent::GetActionRegainString() const
@@ -1774,7 +1808,67 @@ void UCharacterDataComponent::ResetActionsForFight()
     }
     ClearWaitingActionChanges(); // B-170d: nothing waits across fights
     ResetSkillsUsedThisTurn();
-    SetCurrentActions(ActionPipsRules::ActionsAtFightStart(GetMaxActions())); // D-274: 1, whatever the regain
+    ActionStoneTurnsCounted = 0;
+    SecondWindTurnsLeft = 0;
+    SetCurrentActions(ActionPipsRules::ActionsAtFightStart(GetMaxActions())); // B-645 (D-282): full Max
+}
+
+bool UCharacterDataComponent::GetActionStoneInHand(FCrystalId &OutStone) const
+{
+    const ULoadoutComponent *Loadout = GetOwner() ? GetOwner()->FindComponentByClass<ULoadoutComponent>() : nullptr;
+    const FRuntimeAttachedItem *Socket = Loadout ? Loadout->GetActiveWeaponStoneSocket() : nullptr;
+    if (!Socket || !Socket->IsAugmentStone() || Socket->Crystal.Id.Type != ECrystalType::ActionStone)
+    {
+        return false;
+    }
+    OutStone = Socket->Crystal.Id;
+    return true;
+}
+
+void UCharacterDataComponent::StartSecondWind(int32 Turns)
+{
+    if (!HasServerAuthority() || Turns <= 0)
+    {
+        return;
+    }
+    SecondWindTurnsLeft = Turns; // a second use restarts the count, never stacks (D-282)
+    OnActionsChanged.Broadcast(CurrentActions, GetMaxActions());
+}
+
+void UCharacterDataComponent::ApplyTurnStartActionGains()
+{
+    if (!HasServerAuthority())
+    {
+        return;
+    }
+    int32 Gain = 0;
+    FCrystalId Stone;
+    if (GetActionStoneInHand(Stone))
+    {
+        const CrystalEffectTable::FActionStoneGain StoneGain = CrystalEffectTable::GetActionStoneGain(Stone.Tier);
+        if (StoneGain.EveryTurns > 0)
+        {
+            // The count shows EveryTurns on the turn it gains ("Action Stone 3/3"), then starts again.
+            ActionStoneTurnsCounted = ActionStoneTurnsCounted >= StoneGain.EveryTurns ? 1 : ActionStoneTurnsCounted + 1;
+            Gain += ActionStoneTurnsCounted >= StoneGain.EveryTurns ? StoneGain.Actions : 0;
+        }
+    }
+    else
+    {
+        ActionStoneTurnsCounted = 0; // B-645 review: a stone taken out of hand (or switched away) starts its count again
+    }
+    if (SecondWindTurnsLeft > 0)
+    {
+        --SecondWindTurnsLeft;
+        Gain += CrystalEffectTable::SECOND_WIND_ACTIONS;
+    }
+    if (Gain > 0)
+    {
+        GainActions(Gain, /*bMayPassMax=*/true);
+        UE_LOG(LogWoRCombat, Verbose, TEXT("[CharacterData] %s: +%d turn-start action(s) (Action Stone %d, Second Wind %d left)"),
+               *GetNameSafe(GetOwner()), Gain, ActionStoneTurnsCounted, SecondWindTurnsLeft);
+    }
+    OnActionsChanged.Broadcast(CurrentActions, GetMaxActions()); // the countdown moved even with no gain
 }
 
 void UCharacterDataComponent::RegainActions()
@@ -1805,13 +1899,58 @@ void UCharacterDataComponent::NoteSkillUsed()
     OnActionsChanged.Broadcast(CurrentActions, GetMaxActions());
 }
 
+void UCharacterDataComponent::NoteActionUsed(EWoRActionCategory Category)
+{
+    if (!HasServerAuthority())
+    {
+        return;
+    }
+    switch (Category)
+    {
+    case EWoRActionCategory::Skill:
+        NoteSkillUsed();
+        return;
+    case EWoRActionCategory::Utility:
+        ++UtilityUsedThisTurn;
+        break;
+    case EWoRActionCategory::Defend:
+        bDefendedThisTurn = true;
+        break;
+    default:
+        return;
+    }
+    OnActionsChanged.Broadcast(CurrentActions, GetMaxActions());
+}
+
+void UCharacterDataComponent::NotePositionUsed()
+{
+    if (!HasServerAuthority())
+    {
+        return;
+    }
+    bMovedThisTurn = true;
+    NoteActionUsed(EWoRActionCategory::Utility);
+}
+
+FWoRTurnActionUse UCharacterDataComponent::GetTurnActionUse() const
+{
+    FWoRTurnActionUse Use;
+    Use.Skills = SkillsUsedThisTurn;
+    Use.Utility = UtilityUsedThisTurn;
+    Use.bDefended = bDefendedThisTurn;
+    Use.bMoved = bMovedThisTurn;
+    return Use;
+}
+
 void UCharacterDataComponent::ResetSkillsUsedThisTurn()
 {
-    if (!HasServerAuthority() || SkillsUsedThisTurn == 0)
+    if (!HasServerAuthority() || (SkillsUsedThisTurn == 0 && UtilityUsedThisTurn == 0 && !bDefendedThisTurn && !bMovedThisTurn))
     {
         return;
     }
     SkillsUsedThisTurn = 0;
+    UtilityUsedThisTurn = 0;
+    bDefendedThisTurn = bMovedThisTurn = false;
     OnActionsChanged.Broadcast(CurrentActions, GetMaxActions());
 }
 

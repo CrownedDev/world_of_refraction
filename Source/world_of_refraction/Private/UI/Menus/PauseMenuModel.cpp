@@ -246,7 +246,7 @@ TArray<FPauseMenuMember> WoRPauseMenu::BuildParty(const UWorld *World)
 		Row.MaxHP = Data->CalculateMaxHealth();
 		Row.MaxEP = Data->CalculateMaxEnergy();
 		Row.HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? Row.MaxHP : Member.CurrentHP;
-		Row.EP = Member.CurrentEP == PartyConstants::NO_CARRIED_VITALS ? Row.MaxEP : Member.CurrentEP;
+		Row.EP = Member.GetShownEP(Row.MaxEP); // B-658: Broken Darkness reads 0
 		Row.Mind = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Mind);
 		Row.Body = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Body);
 		Row.Spirit = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Spirit);

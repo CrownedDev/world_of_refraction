@@ -7,6 +7,8 @@
 // nothing acts on its own). The "0 actions at turn start skips the turn" cases need B-170d's waiting losses
 // (nothing can empty a bank at turn start before them); they land with ActionEffectsSpec. B-430: a kill shot with
 // actions still banked wins the fight at once and asks for no second action.
+// B-645 (D-282): a fight starts at full Max; Defend costs 1, once a turn, and ends the turn only at 0; two skills a turn,
+// after which the turn goes on while Utility or Defend is left; Max comes from Reflex (a focused build: Max 6), regain +1.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -30,12 +32,11 @@ namespace
 	/** Test-world ticks are 0.01s; spans the executor's 10s timeout, which covers the defense window's 8s
 	 *  failsafe a montage-less ability waits on (as CombatRitualFireSpec). */
 	constexpr int32 MULTI_ACTION_SETTLE_FRAMES = 1100;
-	/** Every fighter's fight-start bank (D-274); a default character has no action points (Max 2). */
-	constexpr int32 MULTI_ACTION_FIGHT_START = ActionPipsConstants::ACTIONS_AT_FIGHT_START;
-	constexpr int32 MULTI_ACTION_MAX = 2;
-	/** B-605: a focused Reflex build (two steps and a bit at Body level 0): regain 3. */
-	constexpr int32 MULTI_ACTION_FOCUSED_REFLEX = 31;
-	constexpr int32 MULTI_ACTION_FOCUSED_REGAIN = 3;
+	/** A default character has no Reflex: the low band, Max 2 (B-645). Every fighter's fight-start bank is its Max (D-282). */
+	constexpr int32 MULTI_ACTION_MAX = ActionPipsConstants::MAX_ACTIONS_LOW;
+	constexpr int32 MULTI_ACTION_FIGHT_START = MULTI_ACTION_MAX;
+	/** B-645 (D-282 final): a Body 6 build with Reflex 42, Max 6 (the cap). */
+	constexpr int32 MULTI_ACTION_TOP_MAX = ActionPipsConstants::MAX_ACTIONS_CAP;
 	constexpr int32 MULTI_ACTION_COST_ONE = 1;
 	constexpr int32 MULTI_ACTION_COST_TWO = 2;
 	constexpr int32 MULTI_ACTION_COST_ABOVE_MAX = 3;
@@ -110,19 +111,17 @@ BEGIN_DEFINE_SPEC(FMultiActionTurnSpec, "WoR.Turns.MultiAction",
 	}
 
 	/** Spawns the duel (Hero with a loadout when asked) and starts the fight on Hero's turn, with both recorders
-	 *  listening. False (recorded) when the setup didn't hold. Reflex: both fighters' Reflex points (B-605: a build
-	 *  whose regain is above the fight-start bank). */
-	bool StartDuel(bool bHeroLoadout = false, int32 Reflex = 0)
+	 *  listening. False (recorded) when the setup didn't hold. MaxActions: both fighters' Max (B-645 final: from Body and
+	 *  Reflex, FWoRTestWorld::NewCharacterDataWithMaxActions; two by default, so a turn can hold two actions). */
+	bool StartDuel(bool bHeroLoadout = false, int32 MaxActions = MULTI_ACTION_MAX)
 	{
 		if (!Orchestrator || !TurnManager)
 		{
 			AddError(TEXT("Setup incomplete"));
 			return false;
 		}
-		UCharacterData *HeroData = FWoRTestWorld::NewCharacterData();
-		UCharacterData *FoeData = FWoRTestWorld::NewCharacterData();
-		HeroData->Reflex = Reflex;
-		FoeData->Reflex = Reflex;
+		UCharacterData *HeroData = FWoRTestWorld::NewCharacterDataWithMaxActions(MaxActions);
+		UCharacterData *FoeData = FWoRTestWorld::NewCharacterDataWithMaxActions(MaxActions);
 		if (bHeroLoadout)
 		{
 			const ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(HeroData);
@@ -148,16 +147,12 @@ BEGIN_DEFINE_SPEC(FMultiActionTurnSpec, "WoR.Turns.MultiAction",
 		return TestTrue(TEXT("Hero opens the duel"), Orchestrator->GetCurrentActor() == Hero);
 	}
 
-	/** Gives Hero a second action (fight start = 1, D-274), for the cases that need two. */
+	/** The cases that need two actions: Hero starts the fight with a full bank, Max 2 (B-645, D-282). */
 	bool GiveHeroTwoActions()
 	{
 		UCharacterDataComponent *Data = DataOf(Hero);
-		if (!TestNotNull(TEXT("Hero data"), Data) || !TestEqual(TEXT("A fight starts with 1 action"), Data->CurrentActions, ActionPipsConstants::ACTIONS_AT_FIGHT_START))
-		{
-			return false;
-		}
-		Data->GainActions(MULTI_ACTION_MAX - MULTI_ACTION_FIGHT_START, /*bMayPassMax=*/false);
-		return TestEqual(TEXT("Hero holds Max"), Data->CurrentActions, MULTI_ACTION_MAX);
+		return TestNotNull(TEXT("Hero data"), Data) &&
+			   TestEqual(TEXT("A fight starts with a full bank (B-645)"), Data->CurrentActions, MULTI_ACTION_MAX);
 	}
 
 	int32 CountSteps(ETurnStartStep Step) const
@@ -347,7 +342,7 @@ void FMultiActionTurnSpec::Define()
 			TestEqual(TEXT("Foe's own turn end trims to the lowered Max"), ActionsOf(Foe), LoweredMax);
 		});
 
-		It("ends the turn after three skills with actions left, which stay banked (Q-170j, Crown)", [this]()
+		It("refuses a third skill after two, keeps the turn for Utility and Defend, and banks the rest (B-645, D-282)", [this]()
 		{
 			if (!StartDuel())
 			{
@@ -360,14 +355,18 @@ void FMultiActionTurnSpec::Define()
 				return;
 			}
 			UAbilityData *Ability = NewAbility(MULTI_ACTION_COST_ONE);
-			for (int32 Used = 1; Used < ActionPipsConstants::SKILLS_PER_TURN_MAX; ++Used)
+			for (int32 Used = 1; Used <= ActionPipsConstants::SKILLS_PER_TURN_MAX; ++Used)
 			{
 				SubmitAndSettle(AbilityOn(Foe, Ability));
-				TestTrue(TEXT("Still Hero's turn below the limit"), Orchestrator->GetCurrentActor() == Hero);
 				TestEqual(TEXT("The skill is counted"), DataOf(Hero)->SkillsUsedThisTurn, Used);
 			}
-			SubmitAndSettle(AbilityOn(Foe, Ability));
-			TestTrue(TEXT("The third skill ends the turn: Foe's turn"), Orchestrator->GetCurrentActor() == Foe);
+			TestTrue(TEXT("Two skills leave Utility and Defend: still Hero's turn"), Orchestrator->GetCurrentActor() == Hero);
+			const FText Refusal = Orchestrator->GetActionCostRefusedReason(Hero, AbilityOn(Foe, Ability));
+			TestEqual(TEXT("A third skill is greyed with the limit"), Refusal.ToString(), FString(TEXT("Skills 2/2 used this turn.")));
+			TestFalse(TEXT("and refused"), Orchestrator->ValidateAction(AbilityOn(Foe, Ability)).bIsValid);
+			TestTrue(TEXT("Defend is still open"), Orchestrator->GetActionCostRefusedReason(Hero, Plain(EActionType::Defend)).IsEmpty());
+			Orchestrator->SubmitActionAsync(Plain(EActionType::EndTurn));
+			TestTrue(TEXT("End Turn: Foe's turn"), Orchestrator->GetCurrentActor() == Foe);
 			TestEqual(TEXT("The action left stays banked"), ActionsOf(Hero), Bank - ActionPipsConstants::SKILLS_PER_TURN_MAX);
 			TestEqual(TEXT("The count clears at the turn's end"), DataOf(Hero)->SkillsUsedThisTurn, 0);
 		});
@@ -378,7 +377,7 @@ void FMultiActionTurnSpec::Define()
 					  ActionPipsConstants::ACTION_COST_MAX);
 		});
 
-		It("ends the turn on Defend, which costs nothing", [this]()
+		It("charges Defend 1, once a turn, and ends the turn only at 0 actions (B-645, D-282)", [this]()
 		{
 			if (!StartDuel() || !GiveHeroTwoActions())
 			{
@@ -386,8 +385,13 @@ void FMultiActionTurnSpec::Define()
 			}
 			SubmitAndSettle(Plain(EActionType::Defend));
 			TestEqual(TEXT("Hero defended"), CountHeroActions(EActionType::Defend), 1);
-			TestTrue(TEXT("Defend ended the turn: Foe's turn"), Orchestrator->GetCurrentActor() == Foe);
-			TestEqual(TEXT("Defend spent nothing"), ActionsOf(Hero), MULTI_ACTION_MAX);
+			TestEqual(TEXT("Defend cost 1"), ActionsOf(Hero), MULTI_ACTION_MAX - ActionPipsConstants::DEFEND_COST);
+			TestTrue(TEXT("With an action left the turn goes on"), Orchestrator->GetCurrentActor() == Hero);
+			TestEqual(TEXT("A second Defend is greyed"), Orchestrator->GetActionCostRefusedReason(Hero, Plain(EActionType::Defend)).ToString(),
+					  FString(TEXT("Defend is once a turn.")));
+			SubmitAndSettle(AbilityOn(Foe, NewAbility(MULTI_ACTION_COST_ONE)));
+			TestEqual(TEXT("The bank is empty"), ActionsOf(Hero), 0);
+			TestTrue(TEXT("At 0 the turn ended: Foe's turn"), Orchestrator->GetCurrentActor() == Foe);
 		});
 
 		It("refuses a cost above Max, and makes a cost above the bank wait", [this]()
@@ -404,21 +408,27 @@ void FMultiActionTurnSpec::Define()
 			TestEqual(TEXT("It never ran"), CountHeroActions(EActionType::Ability), 0);
 			TestTrue(TEXT("Still Hero's turn (asked again)"), Orchestrator->GetCurrentActor() == Hero);
 			TestEqual(TEXT("Nothing spent"), ActionsOf(Hero), MULTI_ACTION_FIGHT_START);
+			SubmitAndSettle(AbilityOn(Foe, NewAbility(MULTI_ACTION_COST_ONE))); // B-645: the full bank of 2 down to 1
+			if (!TestEqual(TEXT("1 banked"), ActionsOf(Hero), MULTI_ACTION_FIGHT_START - MULTI_ACTION_COST_ONE))
+			{
+				return;
+			}
 
 			const FAction CostTwo = AbilityOn(Foe, NewAbility(MULTI_ACTION_COST_TWO));
 			const FText NeedsReason = Orchestrator->GetActionCostRefusedReason(Hero, CostTwo);
 			TestFalse(TEXT("A cost above the bank has a reason"), NeedsReason.IsEmpty());
 			TestFalse(TEXT("A different reason from above Max"), NeedsReason.EqualTo(AboveMaxReason));
 			SubmitAndSettle(CostTwo);
-			TestEqual(TEXT("It waits"), CountHeroActions(EActionType::Ability), 0);
+			TestEqual(TEXT("It waits (only the cost-1 skill ran)"), CountHeroActions(EActionType::Ability), 1);
 
-			if (!GiveHeroTwoActions()) // nothing was spent, so the bank is still the regain
+			DataOf(Hero)->GainActions(MULTI_ACTION_COST_ONE, /*bMayPassMax=*/false);
+			if (!TestEqual(TEXT("2 banked again"), ActionsOf(Hero), MULTI_ACTION_MAX))
 			{
 				return;
 			}
 			TestTrue(TEXT("With 2 banked it can be paid"), Orchestrator->GetActionCostRefusedReason(Hero, CostTwo).IsEmpty());
 			SubmitAndSettle(CostTwo);
-			TestEqual(TEXT("It ran"), CountHeroActions(EActionType::Ability), 1);
+			TestEqual(TEXT("It ran"), CountHeroActions(EActionType::Ability), 2);
 			TestEqual(TEXT("It took both actions"), ActionsOf(Hero), 0);
 			TestTrue(TEXT("The turn ended at 0"), Orchestrator->GetCurrentActor() == Foe);
 		});
@@ -462,7 +472,7 @@ void FMultiActionTurnSpec::Define()
 			{
 				return;
 			}
-			TestEqual(TEXT("First turn: the fight-start bank, no extra regain"), ActionsOf(Hero), MULTI_ACTION_FIGHT_START);
+			TestEqual(TEXT("First turn: the fight-start bank (full Max), no extra regain"), ActionsOf(Hero), MULTI_ACTION_FIGHT_START);
 			Orchestrator->SubmitActionAsync(Plain(EActionType::EndTurn));
 			if (!TestTrue(TEXT("Foe's turn"), Orchestrator->GetCurrentActor() == Foe))
 			{
@@ -474,27 +484,33 @@ void FMultiActionTurnSpec::Define()
 			TestEqual(TEXT("The banked action plus the regain, up to Max"), ActionsOf(Hero), MULTI_ACTION_MAX);
 		});
 
-		It("B-605 (D-274): starts party and enemy with 1 action even with a Reflex regain of 3; the regain from the second turn", [this]()
+		It("B-645 (D-282): starts party and enemy at their full Max (6 for a Body 6, Reflex 42 build); +1 from the second turn", [this]()
 		{
-			if (!StartDuel(false, MULTI_ACTION_FOCUSED_REFLEX))
+			if (!StartDuel(false, MULTI_ACTION_TOP_MAX))
 			{
 				return;
 			}
 			const UCharacterDataComponent *HeroData = DataOf(Hero);
-			if (!TestNotNull(TEXT("Hero data"), HeroData) || !TestEqual(TEXT("Precondition: a regain of 3"), HeroData->GetActionRegain(), MULTI_ACTION_FOCUSED_REGAIN))
+			if (!TestNotNull(TEXT("Hero data"), HeroData) ||
+				!TestEqual(TEXT("Precondition: Max 6"), HeroData->GetMaxActions(), MULTI_ACTION_TOP_MAX))
 			{
 				return;
 			}
-			TestEqual(TEXT("Hero's first turn: 1 action, not the regain"), ActionsOf(Hero), ActionPipsConstants::ACTIONS_AT_FIGHT_START);
+			TestEqual(TEXT("Hero's first turn: a full bank"), ActionsOf(Hero), MULTI_ACTION_TOP_MAX);
+			UAbilityData *Ability = NewAbility(MULTI_ACTION_COST_ONE);
+			SubmitAndSettle(AbilityOn(Foe, Ability));
+			SubmitAndSettle(AbilityOn(Foe, Ability));
+			const int32 Banked = MULTI_ACTION_TOP_MAX - 2 * MULTI_ACTION_COST_ONE;
+			TestEqual(TEXT("Two skills spent"), ActionsOf(Hero), Banked);
 			Orchestrator->SubmitActionAsync(Plain(EActionType::EndTurn));
 			if (!TestTrue(TEXT("Foe's turn"), Orchestrator->GetCurrentActor() == Foe))
 			{
 				return;
 			}
-			TestEqual(TEXT("The enemy's first turn: 1 action too"), ActionsOf(Foe), ActionPipsConstants::ACTIONS_AT_FIGHT_START);
+			TestEqual(TEXT("The enemy's first turn: its full bank too"), ActionsOf(Foe), MULTI_ACTION_TOP_MAX);
 			Orchestrator->SubmitActionAsync(Plain(EActionType::EndTurn));
 			TestTrue(TEXT("Hero's turn again"), Orchestrator->GetCurrentActor() == Hero);
-			TestEqual(TEXT("Second turn: the banked action plus the regain, up to Max (unchanged)"), ActionsOf(Hero), MULTI_ACTION_MAX);
+			TestEqual(TEXT("Second turn: the bank plus 1"), ActionsOf(Hero), Banked + ActionPipsConstants::ACTIONS_REGAIN_PER_TURN);
 		});
 	});
 }

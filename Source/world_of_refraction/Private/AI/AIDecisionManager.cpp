@@ -222,6 +222,14 @@ void UAIDecisionManager::ExecuteDecision()
                *Actor->GetName(), *Validation.ErrorMessage);
         Action = BuildFallbackAction(Actor);
         PickNotes.bScored = false; // the fallback is a pick by need
+        // B-645 (D-282): a fallback the limits refuse too (Defend once a turn, Skills 2/2) banks the rest instead.
+        if (!bStunned && !bRandomAction && !CurrentCombat->ValidateAction(Action).bIsValid)
+        {
+            FAction Bank;
+            Bank.ActionType = EActionType::EndTurn;
+            CurrentCombat->SubmitActionAsync(Bank);
+            return;
+        }
     }
 
     // B-170f (ActionPips.md §3.6): the AI is asked once per action and spends the pick or banks the rest (End Turn).
@@ -1883,6 +1891,10 @@ bool UAIDecisionManager::CanPayActionsOrHold(AActor *Actor, int32 ActionCost, fl
     {
         return true; // nothing banked: the orchestrator plays the turn as built
     }
+    if (!ActionPipsRules::CanUseCategory(EWoRActionCategory::Skill, CharComp->GetTurnActionUse()))
+    {
+        return false; // B-645 (D-282): Skills 2/2 this turn; asked only for skills, so nothing to hold for
+    }
     if (ActionPipsRules::CanAfford(ActionCost, CharComp->CurrentActions))
     {
         return true;
@@ -1905,7 +1917,7 @@ FAISpendOrBankDecision UAIDecisionManager::DecideSpendOrBank(AActor *Actor, cons
     In.PickActionCost = Pick.GetActionCost();
     In.PickScore = PickNotes.Score;
     In.bPickIsScored = PickNotes.bScored;
-    In.bPickEndsTurn = Pick.ActionType == EActionType::Defend;
+    // OBSOLETE (B-645, D-282): Defend no longer ends the turn, so bPickEndsTurn stays false; Defend spends as a pick by need.
     In.HeldActionCost = PickNotes.HeldActionCost;
     In.HeldScore = PickNotes.HeldScore;
     In.bEasy = GetDifficultyFor(Actor) == EAIDifficulty::Easy;

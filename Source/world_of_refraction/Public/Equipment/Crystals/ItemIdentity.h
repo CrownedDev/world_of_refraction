@@ -91,6 +91,9 @@ namespace ItemIdentity
         case ECrystalType::EnergyPotion:
             // B-579 (D-253): gives EP on use, through Citrine's handler at the potion's own percent, with no build-up.
             return EItemEffectType::EnergyRestore;
+        case ECrystalType::ActionStone:
+            // B-645 (D-282): Second Wind, +1 action at the user's next turn starts (ExecuteSecondWindEffect).
+            return EItemEffectType::SecondWind;
         default:
             return EItemEffectType::Damage;
         }
@@ -192,6 +195,8 @@ namespace ItemIdentity
             return TEXT("DurabilityStone");
         case ECrystalType::HealingStone:
             return TEXT("HealingStone");
+        case ECrystalType::ActionStone:
+            return TEXT("ActionStone");
         case ECrystalType::HealthPotion:
             return TEXT("Health Potion");
         case ECrystalType::EnergyPotion:

@@ -1,6 +1,8 @@
+// LoadoutScreenModel.cpp
 
 #include "UI/Menus/LoadoutScreenModel.h"
 
+#include "Algo/AllOf.h"
 #include "Character/CharacterData.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -43,6 +45,7 @@
 
 namespace LoadoutScreenBuild
 {
+	/** The detail panel names this many skills, then "+N". */
 	constexpr int32 MAX_NAMED_SKILLS = 3;
 
 	FText SocketLabel(const FRuntimeAttachedItem &Item, const FText &WhenEmpty)
@@ -74,7 +77,7 @@ namespace LoadoutScreenBuild
 		}
 		if (Item.IsFusion())
 		{
-			return LOCTEXT("FusionName", "Fusion");  // D-141
+			return LOCTEXT("FusionName", "Fusion"); // retired (D-141): only an old asset still holds one
 		}
 		return WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Item.Crystal.Id).Type);
 	}
@@ -84,7 +87,7 @@ namespace LoadoutScreenBuild
 		FLoadoutScreenSocket Socket;
 		Socket.bEmpty = Item.IsEmpty();
 		Socket.bEvolution = Item.IsEvolution();
-		Socket.bBroken = !Socket.bEmpty && Item.IsBroken();
+		Socket.bBroken = !Socket.bEmpty && Item.IsBroken(); // B-534
 		Socket.bWorn = Item.IsCrystal() && Item.GetCurrentDurability() < Item.GetMaxDurability();
 		Socket.Label = SocketLabel(Item, WhenEmpty);
 		if (!Socket.bEmpty)
@@ -123,10 +126,18 @@ namespace LoadoutScreenBuild
 		}
 	}
 
-	// D-206
-	FText FormatCostLine(const FLoadoutSlot &Slot, int32 Cost)
+	/** B-665 (D-287): the piece's own cost, then an evolution's: "Weapon 1", "Adapter 2 + Evolution 2 = 4". */
+	FText FormatCostLine(const FLoadoutSlot &Slot, ECharacterClass Class, int32 Cost)
 	{
 		TArray<FText> Parts;
+		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+		const bool bAdapter = Slot.Kind() == EGearKind::Adapter;
+		const int32 GearCost = bAdapter ? Limits.AdapterCost : Limits.WeaponCost;
+		if (GearCost > 0)
+		{
+			Parts.Add(FText::Format(LOCTEXT("CostPart", "{0} {1}"), bAdapter ? WoRGameNames::GetAdapterWord() : WoRGameNames::GetWeaponWord(),
+									FText::AsNumber(GearCost)));
+		}
 		for (const FRuntimeAttachedItem *Socket : {&Slot.Gear.AttachedItem, &Slot.Gear.StoneSocket})
 		{
 			const int32 SocketCost = FLoadoutRules::AttachmentCost(*Socket);
@@ -150,7 +161,7 @@ namespace LoadoutScreenBuild
 										  : FText::Format(LOCTEXT("Durability", "{0} / {1}"), FText::AsNumber(Item.GetCurrentDurability()), FText::AsNumber(Max));
 	}
 
-	FLoadoutScreenRow MakeGearRow(const FLoadoutSlot &Slot)
+	FLoadoutScreenRow MakeGearRow(const FLoadoutSlot &Slot, ECharacterClass Class)
 	{
 		const FGearInstance &Gear = Slot.Gear;
 		FLoadoutScreenRow Row;
@@ -160,15 +171,15 @@ namespace LoadoutScreenBuild
 		Row.Sockets.Add(MakeSocket(Gear.StoneSocket, LOCTEXT("SocketStone", "Stone")));
 		Row.bCrystalFixed = GearSockets::IsCrystalFixed(Gear);
 		Row.AcceptedCrystal = Gear.Asset ? Gear.Asset->AcceptedCrystalType : ECrystalType::None;
-		Row.Cost = FLoadoutRules::SlotCost(Slot);
-		Row.CostLine = FormatCostLine(Slot, Row.Cost);
+		Row.Cost = FLoadoutRules::SlotCost(Slot, Class);
+		Row.CostLine = FormatCostLine(Slot, Class, Row.Cost);
 
 		const FText KindFormat = LOCTEXT("KindAndType", "{0} · {1}");
 		if (const UWeaponData *Weapon = Gear.GetWeapon())
 		{
 			Row.Kind = ELoadoutScreenRowKind::Weapon;
 			Row.KindLine = FText::Format(KindFormat, LOCTEXT("KindWeapon", "Weapon"), WoRGameNames::GetWeaponTypeName(Weapon->WeaponType));
-			const FText Wield = WoRGameNames::GetWieldModeName(Weapon->WieldMode);  // D-180
+			const FText Wield = WoRGameNames::GetWieldModeName(Weapon->WieldMode); // D-180: the wield mode in the kind line
 			if (!Wield.IsEmpty())
 			{
 				Row.KindLine = FText::Format(KindFormat, Row.KindLine, Wield);
@@ -184,10 +195,11 @@ namespace LoadoutScreenBuild
 		}
 		const ESpellElement Element = Gear.AttachedItem.GetElement();
 		AddDetail(Row, LOCTEXT("DetailElement", "Element"), Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element));
-		AddDetail(Row, FText::GetEmpty(), FormatDurability(Gear.AttachedItem));  // D-231
+		AddDetail(Row, FText::GetEmpty(), FormatDurability(Gear.AttachedItem)); // D-231: the wear number alone, no word
 		return Row;
 	}
 
+	/** B-309d4: the screen place of a slot's WornGearLayout place. */
 	ELoadoutScreenPlace PlaceOf(int32 Place)
 	{
 		using namespace WornGearLayout;
@@ -203,11 +215,12 @@ namespace LoadoutScreenBuild
 		Row.Kind = ELoadoutScreenRowKind::EmptyGear;
 		Row.Name = Name;
 		Row.Place = Place;
-		Row.bCountsToBudget = false;
+		Row.bCountsToBudget = false; // nothing in it costs nothing; no number shown
 		Row.Note = LOCTEXT("NoteEmptyGear", "Empty.");
 		return Row;
 	}
 
+	/** Places the class's fight reads, as FCombatLoadout's slot mirror (ForEachReadLegacySlot). */
 	bool PlaceTakesWeapons(ELoadoutScreenPlace Place)
 	{
 		return Place == ELoadoutScreenPlace::Primary || Place == ELoadoutScreenPlace::Secondary;
@@ -215,9 +228,12 @@ namespace LoadoutScreenBuild
 
 	bool PlaceTakesAdapters(ELoadoutScreenPlace Place, ECharacterClass Class)
 	{
+		// RefillActivePrimary: a Resonator's adapters are its adapter loadout, never the primary.
 		return Place == ELoadoutScreenPlace::Adapter || (Place == ELoadoutScreenPlace::Primary && Class != ECharacterClass::Resonator);
 	}
 
+	/** Inside FCombatLoadout::EditSlots: the primary place emptied, and the evolution seat with it; also a weapon or
+	 *  adapter hidden under the primary's other type, which EditSlots would otherwise keep (as the old clear dropped it). */
 	void ClearPrimary(FCombatLoadout &Loadout)
 	{
 		Loadout.ClearSlotAt(WornGearLayout::PRIMARY_INDEX);
@@ -229,6 +245,7 @@ namespace LoadoutScreenBuild
 		Loadout.PrimarySlotType = EPrimarySlotType::None;
 	}
 
+	/** The owned pieces the class's fight reads from Loadout. */
 	TSet<FGuid> GearInLoadout(const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		FCombatLoadout Mirror = Loadout;
@@ -245,9 +262,9 @@ namespace LoadoutScreenBuild
 	}
 }
 
-FLoadoutScreenRow WoRLoadoutScreen::BuildGearRow(const FLoadoutSlot &Slot)
+FLoadoutScreenRow WoRLoadoutScreen::BuildGearRow(const FLoadoutSlot &Slot, ECharacterClass Class)
 {
-	return Slot.Gear.Asset ? LoadoutScreenBuild::MakeGearRow(Slot) : FLoadoutScreenRow();
+	return Slot.Gear.Asset ? LoadoutScreenBuild::MakeGearRow(Slot, Class) : FLoadoutScreenRow();
 }
 
 TArray<FLoadoutScreenMember> WoRLoadoutScreen::BuildMembers(const UWorld *World)
@@ -274,12 +291,14 @@ FLoadoutScreenPage WoRLoadoutScreen::BuildGearPage(const FCombatLoadout &Loadout
 {
 	using namespace LoadoutScreenBuild;
 
+	// The slots the fight reads, never stale (as FLoadoutRules::NonAdapterCost).
 	FCombatLoadout Mirror = Loadout;
 	Mirror.BuildSlotsFromOldFields(Class);
 
 	FLoadoutScreenPage Page;
 	Page.Budget = LoadoutClassTable::Get(Class).Budget;
 
+	// The seat counts whenever the slot is an evolution's, item or not, as the budget check charges it (NonAdapterCost).
 	if (Mirror.IsEvolutionLoadout())
 	{
 		FLoadoutScreenRow Seat;
@@ -308,7 +327,7 @@ FLoadoutScreenPage WoRLoadoutScreen::BuildGearPage(const FCombatLoadout &Loadout
 		{
 			continue;
 		}
-		FLoadoutScreenRow Row = MakeGearRow(Slot);
+		FLoadoutScreenRow Row = MakeGearRow(Slot, Class);
 		Row.Place = PlaceOf(Slot.Place);
 		Row.AdapterIndex = Row.Place == ELoadoutScreenPlace::Adapter ? Slot.Place - WornGearLayout::FIRST_ADAPTER_INDEX : INDEX_NONE;
 		Row.GearID = Slot.GearID;
@@ -328,6 +347,7 @@ FLoadoutScreenPage WoRLoadoutScreen::BuildGearPage(const FCombatLoadout &Loadout
 		Page.Spent += Row.Cost;
 	}
 
+	// B-440b: the free places A can fill.
 	const bool bHasPrimary = Mirror.IsEvolutionLoadout() || Page.Rows.ContainsByPredicate([](const FLoadoutScreenRow &Row)
 																						   { return Row.Place == ELoadoutScreenPlace::Primary; });
 	if (!bHasPrimary)
@@ -343,7 +363,7 @@ FLoadoutScreenPage WoRLoadoutScreen::BuildGearPage(const FCombatLoadout &Loadout
 		Page.Rows.Add(MakeEmptyGearRow(LOCTEXT("EmptyAdapter", "Empty adapter"), ELoadoutScreenPlace::Adapter));
 	}
 
-	// D-164
+	// Apparel: its own slots, outside the budget (D-164).
 	const FText OutsideBudget = LOCTEXT("OutsideBudget", "Outside budget");
 	Page.FirstApparelRow = Page.Rows.Num();
 	int32 ApparelShown = 0;
@@ -377,13 +397,13 @@ FLoadoutScreenRow WoRLoadoutScreen::BuildApparelRow(const FApparelEntry &Entry)
 	Row.Name = Entry.Apparel ? FText::FromString(Entry.Apparel->GetDisplayName()) : FText::GetEmpty();
 	Row.KindLine = LOCTEXT("KindApparel", "Apparel");
 	Row.Tier = WoRGameNames::GetTierLetter(Entry.Tier);
-	Row.GearID = Entry.PersistentID;
+	Row.GearID = Entry.PersistentID; // B-440f: the owned piece, so a change or take-off finds it
 	Row.Sockets.Add(MakeSocket(Entry.AttachedItem, LOCTEXT("SocketCrystal", "Crystal")));
 	Row.bCountsToBudget = false;
 	Row.CostLine = LOCTEXT("OutsideBudget", "Outside budget");
 	const ESpellElement Element = Entry.GetElement();
 	AddDetail(Row, LOCTEXT("DetailElement", "Element"), Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element));
-	AddDetail(Row, LOCTEXT("DetailBonusLine", "Bonus"), ApparelBonusLine::GetText(Entry.BonusLine));  // D-208
+	AddDetail(Row, LOCTEXT("DetailBonusLine", "Bonus"), ApparelBonusLine::GetText(Entry.BonusLine)); // B-475 (D-208)
 	return Row;
 }
 
@@ -452,7 +472,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildGearChoices(const FCombatLoa
 				FLoadoutScreenChoice Choice;
 				Choice.Weapon.WeaponEntry = Owned;
 				Choice.Weapon.InitializeFromWeapon();
-				Choice.Row = BuildGearRow(FLoadoutSlot::FromWeaponLoadoutEntry(Choice.Weapon));
+				Choice.Row = BuildGearRow(FLoadoutSlot::FromWeaponLoadoutEntry(Choice.Weapon), Class);
 				Finish(Choice, Owned.PersistentID);
 			}
 		}
@@ -466,7 +486,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildGearChoices(const FCombatLoa
 				FLoadoutScreenChoice Choice;
 				Choice.Adapter.RingEntry = Owned;
 				Choice.Adapter.InitializeFromRing();
-				Choice.Row = BuildGearRow(FLoadoutSlot::FromRingLoadoutEntry(Choice.Adapter));
+				Choice.Row = BuildGearRow(FLoadoutSlot::FromRingLoadoutEntry(Choice.Adapter), Class);
 				Finish(Choice, Owned.PersistentID);
 			}
 		}
@@ -484,7 +504,7 @@ bool WoRLoadoutScreen::PutGearChoice(FCombatLoadout &Loadout, ECharacterClass Cl
 		{
 			return false;
 		}
-		Loadout.bShowPrimary = Row.Place == ELoadoutScreenPlace::Primary;
+		Loadout.bShowPrimary = Row.Place == ELoadoutScreenPlace::Primary; // a Generic's weapon in hand (ToggleEquipment)
 		return true;
 	}
 	const bool bWeapon = Choice.Weapon.IsValid();
@@ -503,6 +523,7 @@ bool WoRLoadoutScreen::PutGearChoice(FCombatLoadout &Loadout, ECharacterClass Cl
 		Place = bWeapon ? WornGearLayout::SECONDARY_INDEX : INDEX_NONE;
 		break;
 	case ELoadoutScreenPlace::Adapter:
+		// The row's own place, or a new one after the last adapter entry (as the old list appended).
 		Place = bWeapon ? INDEX_NONE : WornGearLayout::FIRST_ADAPTER_INDEX + (Loadout.RingLoadout.IsValidIndex(Row.AdapterIndex) ? Row.AdapterIndex : Loadout.RingLoadout.Num());
 		break;
 	default:
@@ -516,7 +537,7 @@ bool WoRLoadoutScreen::PutGearChoice(FCombatLoadout &Loadout, ECharacterClass Cl
 	{
 		if (Place == WornGearLayout::PRIMARY_INDEX)
 		{
-			ClearPrimary(Edited);
+			ClearPrimary(Edited); // the evolution seat goes with what was there
 			Edited.PrimarySlotType = Piece.Gear.IsWeapon() ? EPrimarySlotType::Weapon : EPrimarySlotType::Ring;
 		}
 		Edited.PutSlotAt(Place, Piece);
@@ -539,12 +560,12 @@ bool WoRLoadoutScreen::TakeOffGear(FCombatLoadout &Loadout, ECharacterClass Clas
 	{
 		return true;
 	}
-	// D-116
+	// D-116: the primary is never left empty; a Generic's second weapon moves up into it.
 	if (Class == ECharacterClass::Generic && Loadout.SecondarySlotType == ESecondarySlotType::Weapon && Loadout.SecondaryWeapon.IsValid())
 	{
 		Loadout.EditSlots(Class, [](FCombatLoadout &Edited)
 		{
-			const FLoadoutSlot *Found = Edited.FindSlotAt(WornGearLayout::SECONDARY_INDEX);
+			const FLoadoutSlot *Found = Edited.FindSlotAt(WornGearLayout::SECONDARY_INDEX); // the mirror holds a Generic's valid second weapon
 			if (!ensure(Found))
 			{
 				return;
@@ -552,7 +573,7 @@ bool WoRLoadoutScreen::TakeOffGear(FCombatLoadout &Loadout, ECharacterClass Clas
 			const FLoadoutSlot Second = *Found;
 			ClearPrimary(Edited);
 			Edited.ClearSlotAt(WornGearLayout::SECONDARY_INDEX);
-			Edited.SecondaryWeapon.Clear();
+			Edited.SecondaryWeapon.Clear(); // its type goes to None below, so EditSlots would keep it as hidden
 			Edited.PutSlotAt(WornGearLayout::PRIMARY_INDEX, Second);
 			Edited.PrimarySlotType = EPrimarySlotType::Weapon;
 			Edited.SecondarySlotType = ESecondarySlotType::None;
@@ -579,6 +600,61 @@ namespace LoadoutScreenBuild
 	{
 		return FText::Format(LOCTEXT("MemberNotHereChange", "{0} isn't here."), Member.Name);
 	}
+}
+
+FGuid WoRLoadoutScreen::FindBondedEvolution(UWorld *World, const FLoadoutScreenMember &Member)
+{
+	UInventoryComponent *Inventory = nullptr;
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Pool || !FindMemberLoadout(World, Member, Inventory))
+	{
+		return FGuid();
+	}
+	const FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+	const FGuid Evolution = Active.PrimarySlotType == EPrimarySlotType::Evolution ? Active.PrimaryEvolutionInstance : FGuid();
+	return Pool->IsEvolutionBonded(Evolution) ? Evolution : FGuid();
+}
+
+FText WoRLoadoutScreen::ReleaseEvolution(UWorld *World, const FLoadoutScreenMember &Member)
+{
+	UInventoryComponent *Inventory = nullptr;
+	ULoadoutComponent *Loadout = FindMemberLoadout(World, Member, Inventory);
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Loadout || !Pool)
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	const FGuid Evolution = FindBondedEvolution(World, Member);
+	if (!Evolution.IsValid())
+	{
+		return LOCTEXT("ReleaseNothing", "No bonded evolution to release.");
+	}
+	const int32 WornDurability = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability;
+	Pool->ReleaseEvolutionBond(Evolution); // first: TryChangeGear keeps a bonded evolution in its place
+	FLoadoutScreenRow Seat;
+	Seat.Kind = ELoadoutScreenRowKind::EvolutionSeat;
+	Seat.Place = ELoadoutScreenPlace::Primary;
+	const ECharacterClass Class = Member.Class;
+	FText Refusal;
+	const bool bOff = Loadout->TryChangeGear(Inventory->ActiveLoadoutIndex, [&Seat, Class](FCombatLoadout &Changed)
+											 {
+												 FText Ignored;
+												 if (!TakeOffGear(Changed, Class, Seat, Ignored)) // a Generic's second weapon moves up
+												 {
+													 Changed.EditSlots(Class, [](FCombatLoadout &Edited) { LoadoutScreenBuild::ClearPrimary(Edited); });
+												 }
+											 },
+											 Refusal);
+	if (!bOff)
+	{
+		Pool->BondEvolution(Evolution); // nothing changed: the bond stays
+		return Refusal;
+	}
+	Inventory->ApplyEvolutionRemovalWear(Evolution, WornDurability);
+	UE_LOG(LogWoRUI, Log, TEXT("[Loadout] B-656 Release: %s's evolution %s is released and back in the inventory"), *Member.Name.ToString(), *Evolution.ToString());
+	return FText::GetEmpty();
 }
 
 TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildGearChoices(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row)
@@ -740,6 +816,7 @@ bool WoRLoadoutScreen::EditRowGear(FCombatLoadout &Loadout, ECharacterClass Clas
 
 namespace LoadoutScreenBuild
 {
+	/** Socket in the piece's entry, or null. */
 	FRuntimeAttachedItem *FindSocketItem(FWeaponLoadoutEntry *WeaponSlot, FRingLoadoutEntry *RingSlot, int32 Socket)
 	{
 		FWeaponInventoryEntry *Weapon = WeaponSlot ? &WeaponSlot->WeaponEntry : nullptr;
@@ -764,24 +841,34 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 	using namespace LoadoutScreenBuild;
 
 	TArray<FLoadoutScreenChoice> Choices;
-	if (!HasSocket(Row, Socket) || !Row.Sockets[Socket].bEmpty)
+	if (!HasSocket(Row, Socket))
 	{
 		return Choices;
 	}
+	// B-648 (Q-648): a filled socket offers the same choices as swaps; one that can't be emptied refuses them all.
+	FText CantEmpty;
+	if (!Row.Sockets[Socket].bEmpty)
+	{
+		GetTakeOffSocketWarning(Row, Socket, CantEmpty);
+	}
 	const FLoadoutScreenPage Before = BuildGearPage(Loadout, Class);
-	// D-280
+	// D-280: a socketed S crystal has no cap (only S gems used as items count), so a socket choice isn't refused for it.
 	const auto Finish = [&](FLoadoutScreenChoice &Choice, bool bInUse)
 	{
 		FCombatLoadout After = Loadout;
 		PutSocketChoice(After, Class, Row, Socket, Choice);
 		Choice.NewSpent = BuildGearPage(After, Class).Spent;
-		Choice.Row.bCountsToBudget = false;
+		Choice.Row.bCountsToBudget = false; // the line shows what it adds, not a cost of its own
 		Choice.Row.CostLine = FText::Format(LOCTEXT("SocketAdds", "+{0}"), FText::AsNumber(Choice.NewSpent - Before.Spent));
 		if (bInUse)
 		{
 			Choice.Refusal = LOCTEXT("RefuseEvolutionInUse", "Already in use.");
 		}
-		else if (!GearSockets::AcceptsCrystal(Row.AcceptedCrystal, Choice.Crystal.Type))  // D-231
+		else if (!CantEmpty.IsEmpty())
+		{
+			Choice.Refusal = CantEmpty;
+		}
+		else if (!GearSockets::AcceptsCrystal(Row.AcceptedCrystal, Choice.Crystal.Type)) // D-231 point 5 (B-540)
 		{
 			Choice.Refusal = FText::Format(LOCTEXT("RefuseCrystalType", "This piece takes only {0}."),
 										   WoRGameNames::GetCrystalTypeName(Row.AcceptedCrystal));
@@ -794,7 +881,9 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		Choices.Add(MoveTemp(Choice));
 	};
 
-	// D-210
+	// Carried gems (the crystal socket) or stones (the stone socket), highest tier first. B-480 (D-210): two stones may
+	// share an entry, so the crystal socket offers stones too once the stone socket holds one (UInventoryComponent puts
+	// a stone there only then).
 	const bool bWantStone = Socket == LoadoutScreenSockets::STONE;
 	const bool bStoneSocketFull = !bWantStone && Row.Sockets.IsValidIndex(LoadoutScreenSockets::STONE) && !Row.Sockets[LoadoutScreenSockets::STONE].bEmpty;
 	TArray<TPair<FCrystalId, int32>> Stacks;
@@ -802,7 +891,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 	{
 		const bool bGem = CrystalTypeHelpers::IsGemType(Stack.Key.Type);
 		const bool bFits = bWantStone ? !bGem : (bGem || bStoneSocketFull);
-		if (Stack.Value > 0 && Stack.Key.Type != ECrystalType::None && bFits && !CrystalTypeHelpers::IsPotionType(Stack.Key.Type))
+		if (Stack.Value > 0 && Stack.Key.Type != ECrystalType::None && bFits && !CrystalTypeHelpers::IsPotionType(Stack.Key.Type)) // a potion fits no socket
 		{
 			Stacks.Add(Stack);
 		}
@@ -815,7 +904,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		const bool bStone = !CrystalTypeHelpers::IsGemType(Stack.Key.Type);
 		Choice.Crystal = Stack.Key;
 		Choice.Attachment.Kind = bStone ? EAttachedItemKind::AugmentStone : EAttachedItemKind::Crystal;
-		Choice.Attachment.Crystal.Id = StatStone::Normalize(Stack.Key);
+		Choice.Attachment.Crystal.Id = StatStone::Normalize(Stack.Key); // as UInventoryComponent attaches it
 		Choice.Attachment.Crystal.CurrentDurability = bStone ? 0 : ItemIdentity::GetMaxDurability(Stack.Key);
 		Choice.Row.Name = AttachmentName(Choice.Attachment);
 		const ESpellElement Element = Choice.Attachment.GetElement();
@@ -823,12 +912,12 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		Choice.Row.KindLine = Element == ESpellElement::None ? Kind : FText::Format(LOCTEXT("KindAndType", "{0} · {1}"), Kind, WoRGameNames::GetElementName(Element));
 		Choice.Row.Tier = WoRGameNames::GetTierLetter(Stack.Key.Tier);
 		AddDetail(Choice.Row, LOCTEXT("DetailElement", "Element"), Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element));
-		AddDetail(Choice.Row, FText::GetEmpty(), FormatDurability(Choice.Attachment));  // D-231
+		AddDetail(Choice.Row, FText::GetEmpty(), FormatDurability(Choice.Attachment)); // D-231: the number alone
 		AddDetail(Choice.Row, LOCTEXT("DetailCarried", "Carried"), FText::AsNumber(Stack.Value));
 		Finish(Choice, false);
 	}
 
-	// Q-357
+	// Owned evolutions go in the crystal socket (an evolution on gear, Q-357).
 	if (!bWantStone)
 	{
 		for (const FEvolutionInventoryEntry &Owned : Evolutions)
@@ -892,6 +981,7 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(UWorld *World,
 			InUse.Add(Owned.InstanceID);
 		}
 	}
+	// AttachCrystalTo* spends from the pouch the member carries: a recruit carries the host's (B-361).
 	return BuildSocketChoices(Preview ? *Preview : Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex], Member.Class, Row, Socket,
 							  Pool->GetCarriedItems(WoRGive::GetPouchKey(World, Member.Key)),
 							  Evolutions, InUse);
@@ -909,9 +999,30 @@ FText WoRLoadoutScreen::ApplySocketChoice(UWorld *World, const FLoadoutScreenMem
 	{
 		return Choice.Refusal;
 	}
-	if (!LoadoutScreenBuild::HasSocket(Row, Socket) || !Row.Sockets[Socket].bEmpty)
+	if (!LoadoutScreenBuild::HasSocket(Row, Socket))
 	{
-		return LOCTEXT("RefuseSocketFull", "Take what's in this socket off first.");
+		return LOCTEXT("RefuseNoSocket", "This piece has no such socket.");
+	}
+	if (!Row.Sockets[Socket].bEmpty)
+	{
+		// B-648 (Q-648): the take-off below destroys the old gem, so first make sure the pick is still ours to put in
+		// (the pouch or the evolutions may have changed since the grid was built).
+		const UGameInstance *GI = World->GetGameInstance();
+		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+		const bool bStillOurs = Choice.EvolutionID.IsValid()
+									? !Inventory->IsEvolutionInUse(Choice.EvolutionID)
+									: Pool && Pool->GetCarriedItems(WoRGive::GetPouchKey(World, Member.Key)).FindRef(Choice.Crystal) > 0;
+		if (!bStillOurs)
+		{
+			return LOCTEXT("RefuseSwapGone", "That isn't free to put in any more; nothing was taken out.");
+		}
+		// A swap: what is in it comes out first (CL-28b: a gem or stone is destroyed, an evolution goes back).
+		const FText Refusal = TakeOffSocket(World, Member, Row, Socket);
+		if (!Refusal.IsEmpty())
+		{
+			return Refusal;
+		}
+		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutScreen] socket %d of %s emptied for the swap to %s"), Socket + 1, *Row.Name.ToString(), *Choice.Row.Name.ToString());
 	}
 	const bool bAdapter = Row.Kind == ELoadoutScreenRowKind::Adapter;
 	const bool bDone = Choice.EvolutionID.IsValid()
@@ -929,7 +1040,7 @@ FText WoRLoadoutScreen::GetTakeOffSocketWarning(const FLoadoutScreenRow &Row, in
 		return FText::GetEmpty();
 	}
 	const bool bFirstSocket = Socket == LoadoutScreenSockets::CRYSTAL;
-	if (bFirstSocket && Row.bCrystalFixed)  // D-231
+	if (bFirstSocket && Row.bCrystalFixed) // D-231 (B-532)
 	{
 		OutRefusal = LOCTEXT("RefuseFixedCrystal", "This prebuilt's crystal is built in: it can't be taken out.");
 		return FText::GetEmpty();
@@ -939,8 +1050,20 @@ FText WoRLoadoutScreen::GetTakeOffSocketWarning(const FLoadoutScreenRow &Row, in
 	{
 		return FText::Format(LOCTEXT("WarnEvolutionOff", "X again: {0} goes back to your evolutions with some wear (it breaks at none)."), Taken.Name);
 	}
-	// CL-28b, D-231
+	// CL-28b (B-533, D-231): only this socket empties; a socketed gem or stone is used up.
 	return FText::Format(LOCTEXT("WarnSocketOff", "X again: {0} comes out and is destroyed. The other socket keeps its own."), Taken.Name);
+}
+
+FText WoRLoadoutScreen::GetSwapSocketWarning(const FLoadoutScreenRow &Row, int32 Socket, const FLoadoutScreenChoice &Choice)
+{
+	if (!LoadoutScreenBuild::HasSocket(Row, Socket) || Row.Sockets[Socket].bEmpty)
+	{
+		return FText::GetEmpty();
+	}
+	const FLoadoutScreenSocket &Worn = Row.Sockets[Socket];
+	return Socket == LoadoutScreenSockets::CRYSTAL && Worn.bEvolution
+			   ? FText::Format(LOCTEXT("SwapEvolutionOut", "Swap in {0}? {1} goes back to your evolutions with some wear."), Choice.Row.Name, Worn.Name)
+			   : FText::Format(LOCTEXT("SwapDestroys", "Swap in {0}? {1} will be destroyed."), Choice.Row.Name, Worn.Name);
 }
 
 FText WoRLoadoutScreen::TakeOffSocket(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row, int32 Socket)
@@ -957,7 +1080,7 @@ FText WoRLoadoutScreen::TakeOffSocket(UWorld *World, const FLoadoutScreenMember 
 	}
 	const bool bAdapter = Row.Kind == ELoadoutScreenRowKind::Adapter;
 	bool bDone = false;
-	const bool bStone = Socket == LoadoutScreenSockets::STONE;
+	const bool bStone = Socket == LoadoutScreenSockets::STONE; // B-533: only the chosen socket
 	if (!bStone && Row.Sockets[LoadoutScreenSockets::CRYSTAL].bEvolution)
 	{
 		bDone = bAdapter ? Inventory->RemoveEvolutionFromRing(Row.GearID) : Inventory->RemoveEvolutionFromWeapon(Row.GearID);
@@ -975,8 +1098,118 @@ FText WoRLoadoutScreen::TakeOffSocket(UWorld *World, const FLoadoutScreenMember 
 	return bDone ? FText::GetEmpty() : LOCTEXT("RefuseSocketRemove", "Couldn't take that off.");
 }
 
+FText WoRLoadoutScreen::GetStripWarning()
+{
+	return LOCTEXT("StripWarning", "Its crystals and stones will be destroyed.");
+}
+
+namespace LoadoutScreenStrip
+{
+	/** Empties Gear[Index]'s stone, then its crystal unless fixed (an evolution goes back). False when nothing came off. */
+	template <class TEntry>
+	bool Strip(UInventoryComponent &Inventory, const TEntry &Gear, int32 Index, bool bAdapter, bool &bOutCrystalStayed)
+	{
+		const FGuid GearID = Gear.PersistentID;
+		const bool bHasStone = !Gear.StoneSocket.IsEmpty();
+		const bool bHasCrystal = !Gear.AttachedItem.IsEmpty();
+		const bool bEvolution = Gear.AttachedItem.Kind == EAttachedItemKind::Evolution;
+		bOutCrystalStayed = bHasCrystal && GearSockets::IsCrystalFixed(Gear);
+		bool bAny = false;
+		if (bHasStone) // the stone first: the crystal's removal can't move the index
+		{
+			bAny |= bAdapter ? Inventory.RemoveStoneFromRing(Index) : Inventory.RemoveStoneFromWeapon(Index);
+		}
+		if (bHasCrystal && !bOutCrystalStayed)
+		{
+			bAny |= bEvolution ? (bAdapter ? Inventory.RemoveEvolutionFromRing(GearID) : Inventory.RemoveEvolutionFromWeapon(GearID))
+							   : (bAdapter ? Inventory.RemoveCrystalFromRing(Index) : Inventory.RemoveCrystalFromWeapon(Index));
+		}
+		return bAny;
+	}
+
+	/** Strips the member's owned piece GearID; false when it isn't theirs or had nothing in it. */
+	bool StripOwned(UInventoryComponent &Inventory, const FGuid &GearID, bool &bOutCrystalStayed)
+	{
+		bOutCrystalStayed = false;
+		const int32 Weapon = Inventory.Weapons.IndexOfByPredicate([&GearID](const FWeaponInventoryEntry &Owned) { return Owned.PersistentID == GearID; });
+		if (Weapon != INDEX_NONE)
+		{
+			return Strip(Inventory, Inventory.Weapons[Weapon], Weapon, false, bOutCrystalStayed);
+		}
+		const int32 Adapter = Inventory.Rings.IndexOfByPredicate([&GearID](const FRingInventoryEntry &Owned) { return Owned.PersistentID == GearID; });
+		return Adapter != INDEX_NONE && Strip(Inventory, Inventory.Rings[Adapter], Adapter, true, bOutCrystalStayed);
+	}
+
+	FText FixedNote() { return LOCTEXT("StripFixedCrystal", "Its crystal is fixed (prebuilt): only the stone came off."); }
+
+	/** A loadout of the member wears GearID (either hand): Strip sockets and Break down leave it alone. */
+	bool IsWorn(const UInventoryComponent &Inventory, const FGuid &GearID)
+	{
+		return Inventory.SavedLoadouts.ContainsByPredicate([&GearID](const FCombatLoadout &Loadout)
+			{ return Loadout.Slots.ContainsByPredicate([&GearID](const FLoadoutSlot &Slot) { return Slot.GearID == GearID || Slot.OffHandID == GearID; }); });
+	}
+
+	bool IsOwned(const UInventoryComponent &Inventory, const FGuid &GearID) { return Inventory.FindOwnedWeapon(GearID) || Inventory.FindOwnedRing(GearID); }
+
+	FText WornRefusal() { return LOCTEXT("StripWorn", "Worn: take it off first."); }
+}
+
+FText WoRLoadoutScreen::StripSockets(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote)
+{
+	OutNote = FText::GetEmpty();
+	UInventoryComponent *Inventory = nullptr;
+	if (!LoadoutScreenBuild::FindMemberLoadout(World, Member, Inventory) || !Inventory)
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	if (LoadoutScreenStrip::IsWorn(*Inventory, GearID))
+	{
+		return LoadoutScreenStrip::WornRefusal();
+	}
+	bool bCrystalStayed = false;
+	const bool bStripped = LoadoutScreenStrip::StripOwned(*Inventory, GearID, bCrystalStayed);
+	OutNote = bCrystalStayed ? LoadoutScreenStrip::FixedNote() : FText::GetEmpty();
+	UE_LOG(LogWoRUI, Log, TEXT("[Loadout] B-655 Strip sockets on %s: %s%s"), *GearID.ToString(), bStripped ? TEXT("stripped") : TEXT("nothing to strip"),
+		   bCrystalStayed ? TEXT(" (fixed crystal stays)") : TEXT(""));
+	return bStripped ? FText::GetEmpty() : bCrystalStayed ? LoadoutScreenStrip::FixedNote() : LOCTEXT("StripNothing", "Its sockets are empty.");
+}
+
+FText WoRLoadoutScreen::BreakDownSet(UWorld *World, const FLoadoutScreenMember &Member, const FGuid &GearID, FText &OutNote)
+{
+	OutNote = FText::GetEmpty();
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	const FGuid Partner = Pool ? Pool->GetSetPartner(GearID) : FGuid();
+	UInventoryComponent *Inventory = nullptr;
+	if (!Partner.IsValid())
+	{
+		return LOCTEXT("BreakDownNotSet", "Only a set breaks down.");
+	}
+	if (!LoadoutScreenBuild::FindMemberLoadout(World, Member, Inventory) || !Inventory)
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member);
+	}
+	if (!LoadoutScreenStrip::IsOwned(*Inventory, GearID) || !LoadoutScreenStrip::IsOwned(*Inventory, Partner))
+	{
+		return LoadoutScreenBuild::MemberNotHere(Member); // a hand isn't this member's: nothing changes
+	}
+	if (LoadoutScreenStrip::IsWorn(*Inventory, GearID) || LoadoutScreenStrip::IsWorn(*Inventory, Partner))
+	{
+		return LoadoutScreenStrip::WornRefusal();
+	}
+	Pool->BreakGearSet(GearID);
+	bool bCrystalStayed = false;
+	bool bPartnerCrystalStayed = false;
+	LoadoutScreenStrip::StripOwned(*Inventory, GearID, bCrystalStayed);
+	LoadoutScreenStrip::StripOwned(*Inventory, Partner, bPartnerCrystalStayed);
+	OutNote = bCrystalStayed || bPartnerCrystalStayed ? LoadoutScreenStrip::FixedNote() : FText::GetEmpty();
+	UE_LOG(LogWoRUI, Log, TEXT("[Loadout] B-655 Break down: %s and %s are two pieces again, sockets emptied"), *GearID.ToString(), *Partner.ToString());
+	return FText::GetEmpty();
+}
+
 namespace LoadoutScreenRestore
 {
+	/** B-534: the owned gem Restore would work on, and the member's crystal pouch; false when either is missing. */
 	bool FindGem(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutScreenRow &Row, UInventoryComponent *&OutInventory,
 				 const FRuntimeAttachedItem *&OutGem, const UCrystalInventoryComponent *&OutPouch)
 	{
@@ -998,6 +1231,7 @@ namespace LoadoutScreenRestore
 		return OutGem && OutPouch;
 	}
 
+	/** "2 Garnet (F), 1 Garnet (E)": Uses grouped by tier, cheapest first (they arrive in that order). */
 	FText DescribeUses(const TArray<FCrystalId> &Uses)
 	{
 		TArray<FText> Parts;
@@ -1059,9 +1293,39 @@ FText WoRLoadoutScreen::RestoreSocket(UWorld *World, const FLoadoutScreenMember 
 	return Inventory && Inventory->RestoreCrystal(Row.GearID) ? FText::GetEmpty() : LOCTEXT("RefuseRestore", "Couldn't restore that.");
 }
 
+namespace LoadoutTitleStyle
+{
+	const TCHAR *const RawDefaultPrefix = TEXT("Loadout");
+	const TCHAR *const GenericDefaultName = TEXT("Default");
+	constexpr int32 SingleLoadoutCount = 1;
+
+	/** An empty name, the engine's raw "Loadout0" / "Loadout12", or the data's own "Default" are placeholders, not names. */
+	bool IsPlaceholderName(const FString &Name)
+	{
+		if (Name.IsEmpty() || Name.Equals(GenericDefaultName, ESearchCase::IgnoreCase))
+		{
+			return true;
+		}
+		if (!Name.StartsWith(RawDefaultPrefix, ESearchCase::CaseSensitive))
+		{
+			return false;
+		}
+		const FString Digits = Name.Mid(FCString::Strlen(RawDefaultPrefix));
+		return !Digits.IsEmpty() && Algo::AllOf(Digits, [](TCHAR Char) { return FChar::IsDigit(Char); });
+	}
+}
+
 FText WoRLoadoutScreen::FormatLoadoutTitle(const FString &LoadoutName, int32 Index, int32 Count)
 {
-	return FText::Format(LOCTEXT("LoadoutTitle", "{0} ({1} of {2})"), FText::FromString(LoadoutName), FText::AsNumber(Index), FText::AsNumber(Count));
+	// Q-574a: a placeholder name reads "Loadout N"; one loadout alone carries no place ("1 of 1").
+	const FText Name = LoadoutTitleStyle::IsPlaceholderName(LoadoutName)
+						   ? FText::Format(LOCTEXT("LoadoutPlaceholderName", "Loadout {0}"), FText::AsNumber(Index))
+						   : FText::FromString(LoadoutName);
+	if (Count <= LoadoutTitleStyle::SingleLoadoutCount)
+	{
+		return Name;
+	}
+	return FText::Format(LOCTEXT("LoadoutTitle", "{0} ({1} of {2})"), Name, FText::AsNumber(Index), FText::AsNumber(Count));
 }
 
 FString WoRLoadoutScreen::GetLoadoutScreenString(UWorld *World)
