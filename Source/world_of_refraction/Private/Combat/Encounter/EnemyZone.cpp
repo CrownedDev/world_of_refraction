@@ -1,4 +1,3 @@
-// EnemyZone.cpp
 
 #include "Combat/Encounter/EnemyZone.h"
 
@@ -14,9 +13,9 @@
 
 namespace EnemyZoneInternal
 {
-	// Q-186: one named multiplier per tier. TODO: tune (Q-186).
+	// TODO: tune (Q-186).
 	constexpr float TIER_STRENGTH[EnemyZoneConstants::MAX_ZONE_TIER + 1] = {1.0f, 1.15f, 1.3f, 1.5f, 1.75f};
-	/** Q-328: the lowest Combat Tier for a zone's enemies, two letters a zone at first, then one. */
+	// Q-328
 	constexpr EItemTier ENEMY_TIER_GUIDE[EnemyZoneConstants::MAX_ZONE_TIER + 1] = {EItemTier::F_Tier, EItemTier::D_Tier,
 																				 EItemTier::C_Tier, EItemTier::B_Tier,
 																				 EItemTier::A_Tier};
@@ -24,7 +23,6 @@ namespace EnemyZoneInternal
 	const FVector DEFAULT_ZONE_EXTENT(1000.0f, 1000.0f, 500.0f);
 }
 
-// FEncounterZoneInfo::Tier's ClampMax must be a literal for UHT; keep it equal to this.
 static_assert(EnemyZoneConstants::MAX_ZONE_TIER == 4, "Update FEncounterZoneInfo::Tier ClampMax and TIER_STRENGTH");
 
 AEnemyZone::AEnemyZone()
@@ -34,7 +32,6 @@ AEnemyZone::AEnemyZone()
 	Area = CreateDefaultSubobject<UBoxComponent>(TEXT("Area"));
 	RootComponent = Area;
 	Area->SetBoxExtent(EnemyZoneInternal::DEFAULT_ZONE_EXTENT);
-	// A marker only: fights ask it whether they started inside.
 	Area->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
 
@@ -115,7 +112,7 @@ TArray<FString> AEnemyZone::FindEncountersBelowGuide(const UWorld *World)
 		{
 			if (const UCharacterDataComponent *CharComp = It->FindComponentByClass<UCharacterDataComponent>(); CharComp && CharComp->CharacterData)
 			{
-				Roster.Add(CharComp->CharacterData); // the pawn fights alone (B-074)
+				Roster.Add(CharComp->CharacterData);
 			}
 		}
 		const FEncounterZoneInfo Zone = FindZoneAt(World, It->GetActorLocation());
@@ -124,7 +121,6 @@ TArray<FString> AEnemyZone::FindEncountersBelowGuide(const UWorld *World)
 		{
 			Lines.Add(Line);
 		}
-		// B-567 (TrialPoolDesign §10 note 5): an always-has piece outside the zone's tiers keeps its tier; warn.
 		const FString Outside = EnemyKitRules::DescribeOutsideZoneRange(It->GetName(), Zone, Roster);
 		if (!Outside.IsEmpty())
 		{

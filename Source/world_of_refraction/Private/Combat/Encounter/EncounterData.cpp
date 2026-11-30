@@ -1,4 +1,3 @@
-// EncounterData.cpp
 
 #include "Combat/Encounter/EncounterData.h"
 
@@ -15,7 +14,6 @@ TArray<UCharacterData *> UEncounterData::GetEnemyRoster() const
 	}
 	for (UCharacterData *Enemy : Enemies)
 	{
-		// The form's character takes the field once, even when it is also listed.
 		if (Enemy && !Roster.Contains(Enemy) && Roster.Num() < EncounterConstants::ENCOUNTER_MAX_ENEMIES)
 		{
 			Roster.Add(Enemy);
@@ -43,7 +41,7 @@ TArray<UCharacterData *> UEncounterData::BuildCaughtRoster(const TArray<TArray<U
 TArray<UCharacterData *> UEncounterData::BuildCaughtRoster(const TArray<TArray<UCharacterData *>> &CaughtTeams, TArray<int32> &OutTeamIndices)
 {
 	OutTeamIndices.Reset();
-	TArray<int32> Teams; // indices of the non-empty teams
+	TArray<int32> Teams;
 	for (int32 Index = 0; Index < CaughtTeams.Num(); ++Index)
 	{
 		if (CaughtTeams[Index].Num() > 0)
