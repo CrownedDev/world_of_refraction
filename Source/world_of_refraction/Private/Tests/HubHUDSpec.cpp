@@ -109,12 +109,12 @@ void FHubHUDSpec::Define()
 			return Member;
 		};
 		AddCaster(TEXT("Born")).CharacterData->bBrokenDarknessInnate = true;
-		AddCaster(TEXT("Broken")).bBrokenDarkness = true; // broke in an earlier fight (B-348c)
+		AddCaster(TEXT("Broken")).bBrokenDarkness = true;
 		AddCaster(TEXT("Plain"));
 		FPartyMember &Carried = AddCaster(TEXT("Absorbed"));
 		Carried.CharacterData->bBrokenDarknessInnate = true;
 		Carried.CurrentHP = Carried.CharacterData->CalculateMaxHealth();
-		Carried.CurrentEP = 5; // absorbed in this run's last fight
+		Carried.CurrentEP = 5;
 
 		const TArray<FBattleHUDCard> Cards = WoRHubHUD::BuildPartyStrip(Party);
 		if (!TestEqual(TEXT("one card each"), Cards.Num(), 4))
@@ -132,7 +132,7 @@ void FHubHUDSpec::Define()
 		TestEqual(TEXT("anyone else reads full"), Cards[2].EPLine.ToString(), EPLine(Party->Members[2], Party->Members[2].CharacterData->CalculateMaxEnergy()));
 		TestEqual(TEXT("a carry shows what was absorbed"), Cards[3].EPLine.ToString(), EPLine(Party->Members[3], 5));
 		const int32 Max = Party->Members[3].CharacterData->CalculateMaxEnergy();
-		Party->Members[3].CurrentEP = Max + 8; // an overload past the max: the next fight reads it clamped
+		Party->Members[3].CurrentEP = Max + 8;
 		TestEqual(TEXT("an overloaded carry reads the max, as the fight clamps it"), Party->Members[3].GetShownEP(Max), Max);
 		TestTrue(TEXT("the member says it is in Broken Darkness"), Party->Members[0].IsBrokenDarkness() && Party->Members[1].IsBrokenDarkness() &&
 																	  !Party->Members[2].IsBrokenDarkness());

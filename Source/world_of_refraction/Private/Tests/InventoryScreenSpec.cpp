@@ -49,14 +49,12 @@ namespace
 	const TArray<EItemTier> SCREEN_TIERS = {EItemTier::F_Tier, EItemTier::E_Tier, EItemTier::D_Tier, EItemTier::C_Tier,
 											EItemTier::B_Tier, EItemTier::A_Tier, EItemTier::S_Tier};
 
-	/** B-660: the asked question, as the Yes / No box shows it (empty when it isn't open). */
 	FString AskOf(const ULoadoutV2ScreenWidget *Screen)
 	{
 		const UWoRYesNoBox *Box = Screen->GetYesNoBox();
 		return Box && Box->IsOpen() ? Box->GetQuestion().ToString() : FString();
 	}
 
-	/** B-660: Right lights Yes in the open box, then A picks it. */
 	void AnswerYes(ULoadoutV2ScreenWidget *Screen)
 	{
 		if (UWoRYesNoBox *Box = Screen->GetYesNoBox())
@@ -467,7 +465,7 @@ void FInventoryScreenSpec::Define()
 		if (!TestEqual(TEXT("the spare lit"), Screen->GetSelected(), SpareTile)) return;
 		TestTrue(TEXT("B-656: a Spiritualist releases the bond first"), Pool->ReleaseEvolutionBond(EvolutionID));
 		Screen->PressA();
-		AnswerYes(Screen); // B-656: the spare's bond asked, then confirmed (B-660: Yes in the box)
+		AnswerYes(Screen);
 		TestTrue(TEXT("A swaps them: the spare is in, the other out"), Inventory->IsEvolutionInUse(SpareID) && !Inventory->IsEvolutionInUse(EvolutionID));
 		TestTrue(TEXT("the grid stays"), Screen->IsGridOpen() && Screen->GetSlots()[0] == ELoadoutV2Slot::Evolution);
 	});
@@ -485,11 +483,11 @@ void FInventoryScreenSpec::Define()
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
-		Screen->PressA(); // Edit on the sword's entry (the primary place)
+		Screen->PressA();
 		const int32 EvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
 		if (!TestTrue(TEXT("the grid with an Evolution kind"), Screen->IsGridOpen() && EvolutionKind != INDEX_NONE)) return;
 		Screen->PickGridKind(EvolutionKind);
-		Screen->MoveInDirection(0, 1); // its one tile, lit
+		Screen->MoveInDirection(0, 1);
 		Screen->PressA();
 		const FString Ask = AskOf(Screen);
 		TestEqual(TEXT("the ask names the sword going back"), Ask, FString(TEXT("Bond Gale Force? Screen sword goes back to the inventory. Only a Spiritualist can undo this.")));
@@ -524,7 +522,7 @@ void FInventoryScreenSpec::Define()
 
 		Screen->PressA();
 		const FString Ask = AskOf(Screen);
-		TestTrue(FString::Printf(TEXT("A asks in the Yes / No box (%s)"), *Ask), Screen->IsSwapAsked() && Ask.Contains(TEXT("Bond Gale Force? Screen sword goes back to the inventory. Only a Spiritualist can undo this."))); // B-660: its entry was the sword's
+		TestTrue(FString::Printf(TEXT("A asks in the Yes / No box (%s)"), *Ask), Screen->IsSwapAsked() && Ask.Contains(TEXT("Bond Gale Force? Screen sword goes back to the inventory. Only a Spiritualist can undo this.")));
 		TestFalse(TEXT("B-660: No is lit first"), Screen->GetYesNoBox()->IsYesLit());
 		TestFalse(TEXT("nothing in yet"), Inventory->IsEvolutionInUse(EvolutionID) || Pool->IsEvolutionBonded(EvolutionID));
 		Screen->PressBack();
@@ -569,7 +567,7 @@ void FInventoryScreenSpec::Define()
 
 	It("B-665 (D-287, D-285): a Refractor's bonded evolution is never swapped out by a new weapon", [this]()
 	{
-		if (!IsReady()) return; // the members spawn as Refractors (Casters)
+		if (!IsReady()) return;
 		const FGuid DaggerID = AddDagger();
 		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
 		UEvolutionItemData *Evolution = NewObject<UEvolutionItemData>(GetTransientPackage());
@@ -579,7 +577,7 @@ void FInventoryScreenSpec::Define()
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
-		Screen->PressA(); // the sword's entry
+		Screen->PressA();
 		const int32 EvolutionKind = Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution);
 		if (!TestTrue(TEXT("the grid with an Evolution kind"), Screen->IsGridOpen() && EvolutionKind != INDEX_NONE)) return;
 		Screen->PickGridKind(EvolutionKind);
@@ -628,14 +626,14 @@ void FInventoryScreenSpec::Define()
 		Screen->ToggleLoadout();
 		Screen->PressA();
 		Screen->PickGridKind(Screen->GetGridKinds().IndexOfByKey(ELoadoutV2PieceKind::Evolution));
-		Screen->MoveInDirection(0, 1); // its one tile, lit
+		Screen->MoveInDirection(0, 1);
 		Screen->PressA();
-		AnswerYes(Screen); // the bond asked, then confirmed
+		AnswerYes(Screen);
 		if (!TestTrue(TEXT("in the primary place, bonded"), Inventory->IsEvolutionInUse(EvolutionID) && Pool->IsEvolutionBonded(EvolutionID))) return;
 		const int32 WornDurability = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryEvolution.CurrentDurability;
 
 		const ECurrencyType Currency = UEconomyService::GetPlaceCurrency(World());
-		Wallet->Spend(Currency, Wallet->GetBalance(Currency)); // an empty wallet first
+		Wallet->Spend(Currency, Wallet->GetBalance(Currency));
 		FVendorScreenPage Page = WoRVendorScreen::BuildReleasePage(World(), Payer);
 		if (!TestEqual(TEXT("one row: the bonded member"), Page.Rows.Num(), 1)) return;
 		TestEqual(TEXT("the member's row"), Page.Rows[0].Member, KeyOf(SCREEN_MEMBER));
@@ -671,7 +669,7 @@ void FInventoryScreenSpec::Define()
 		Pool->BondEvolution(Entry.InstanceID);
 		FSavedPool Saved = USaveSubsystem::CapturePool(*Pool);
 		TestTrue(TEXT("the bond is saved"), Saved.BondedEvolutions.Contains(Entry.InstanceID));
-		Saved.BondedEvolutions.Add(FGuid::NewGuid()); // an evolution that is gone
+		Saved.BondedEvolutions.Add(FGuid::NewGuid());
 
 		FWoRTestWorld After;
 		if (!TestTrue(TEXT("second world"), After.Create())) return;
@@ -683,7 +681,7 @@ void FInventoryScreenSpec::Define()
 
 		UTrialRunSubsystem *TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>();
 		if (!TestNotNull(TEXT("trial run"), TrialRun)) return;
-		TrialRun->StartRunGearAndGold(); // what EnterTrial does
+		TrialRun->StartRunGearAndGold();
 		TestFalse(TEXT("a new run: no bond"), Pool->IsEvolutionBonded(Entry.InstanceID));
 	});
 
@@ -777,8 +775,8 @@ void FInventoryScreenSpec::Define()
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
-		Screen->PressA();	 // the sword's entry: its main hand grid
-		Screen->PressBack(); // its slots
+		Screen->PressA();
+		Screen->PressBack();
 		const int32 SocketLine = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket1);
 		if (!TestTrue(TEXT("the sword's slots, with the crystal socket"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots && SocketLine != INDEX_NONE)) return;
 		Screen->MoveSelection(SocketLine - Screen->GetSelected());
@@ -822,8 +820,8 @@ void FInventoryScreenSpec::Define()
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
-		Screen->PressA();	 // the sword's entry: its main hand grid
-		Screen->PressBack(); // its slots
+		Screen->PressA();
+		Screen->PressBack();
 		const int32 SocketLine = Screen->GetSlots().IndexOfByKey(ELoadoutV2Slot::Socket1);
 		if (!TestTrue(TEXT("the sword's slots, with the crystal socket"), Screen->GetMode() == ELoadoutV2Mode::WindowSlots && SocketLine != INDEX_NONE)) return;
 		Screen->MoveSelection(SocketLine - Screen->GetSelected());
@@ -855,7 +853,7 @@ void FInventoryScreenSpec::Define()
 		{
 			MakeMemberGeneric();
 			Dagger->WeaponType = EWeaponType::Sword;
-			Dagger->Handling = EWeaponHandling::SingleOrDual; // a sword that takes a shield
+			Dagger->Handling = EWeaponHandling::SingleOrDual;
 			UWeaponData *Shield = NewObject<UWeaponData>(GetTransientPackage());
 			Shield->Name = TEXT("Screen shield");
 			Shield->WeaponType = EWeaponType::Shield;
@@ -875,7 +873,7 @@ void FInventoryScreenSpec::Define()
 			Screen->ActivateWidget();
 			Screen->ToggleLoadout();
 			Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected());
-			Screen->PressA(); // + Add equipment: the main hand grid
+			Screen->PressA();
 			return Screen;
 		};
 		const auto TileOf = [](const ULoadoutV2ScreenWidget *Screen, const FGuid &ID, bool bSet)
@@ -904,7 +902,7 @@ void FInventoryScreenSpec::Define()
 			TestTrue(TEXT("B closes them; the grid stays"), !Screen->IsPieceOptionsOpen() && Screen->IsGridOpen() && Pool->GetSetPartner(Main) == Off);
 
 			Screen->PressConfirm();
-			Screen->PressA(); // Swap: the same as A
+			Screen->PressA();
 			TestEqual(FString::Printf(TEXT("the main hand in (%s)"), *Screen->GetMessage().ToString()), Screen->GetDraft().MainHand.PersistentID, Main);
 			TestEqual(TEXT("the off hand with it"), Screen->GetDraft().OffHand.PersistentID, Off);
 		});
@@ -980,7 +978,6 @@ void FInventoryScreenSpec::Define()
 			Screen->ClickTile(TileOf(Screen, DaggerID, false));
 			TestTrue(TEXT("empty: no Strip sockets"), Screen->GetPieceOptions() == TArray<ELoadoutV2PieceOption>({ELoadoutV2PieceOption::Swap}));
 
-			// A prebuilt with a fixed crystal and a stone: the stone comes off, the crystal stays.
 			Inventory->AddCrystal(Gem);
 			if (!TestTrue(TEXT("the Garnet back in"), Inventory->AttachCrystalToWeapon(DaggerID, Gem))) return;
 			FWeaponInventoryEntry *Prebuilt = Inventory->FindOwnedWeapon(DaggerID);
@@ -1070,7 +1067,7 @@ void FInventoryScreenSpec::Define()
 			Screen->PressEquipOn();
 			if (!TestEqual(TEXT("the Equipment page"), Screen->GetPageIndex(), ULoadoutV2ScreenWidget::EQUIPMENT_PAGE)) return;
 			Screen->MoveSelection(Screen->FindListLine(ELoadoutV2ListRowKind::AddFrame) - Screen->GetSelected());
-			Screen->PressA(); // + Add equipment: the main hand grid
+			Screen->PressA();
 			const TArray<FLoadoutV2WindowItem> &Items = Screen->GetItems();
 			TestTrue(TEXT("the set's tile is lit"), Screen->IsGridOpen() && Items.IsValidIndex(Screen->GetSelected()) && Items[Screen->GetSelected()].IsSet() &&
 														Items[Screen->GetSelected()].Weapon.PersistentID == Main);
@@ -1095,7 +1092,6 @@ void FInventoryScreenSpec::Define()
 		TestEqual(TEXT("it opens on the first piece, not the header"), Screen->GetSelected(), Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0));
 		const int32 ItemsHeader = Screen->FindListLine(ELoadoutV2ListRowKind::ItemsHeader);
 		if (!TestTrue(TEXT("Items' header after Gear's lines"), ItemsHeader > Screen->FindListLine(ELoadoutV2ListRowKind::Entry, 0))) return;
-		// B-647 (Crown): the count follows the section's name ("Gear  0/5"); the arrow ends the row.
 		TestEqual(TEXT("Gear's count and budget"), Screen->GetLineName(0).ToString(),
 				  FString::Printf(TEXT("Gear  %d/%d"), Screen->GetPage().CellsUsed, Screen->GetPage().CellsBudget));
 		TestEqual(TEXT("Items' count and budget"), Screen->GetLineName(ItemsHeader).ToString(),
@@ -1156,7 +1152,7 @@ void FInventoryScreenSpec::Define()
 		TestFalse(TEXT("a click on the header closes Apparel"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::ApparelHeader));
 		TestEqual(TEXT("... its lines are gone"), Screen->FindListLine(ELoadoutV2ListRowKind::Apparel), INDEX_NONE);
 		TestEqual(TEXT("closed: the right arrow"), Screen->GetLineDetail(Screen->FindListLine(ELoadoutV2ListRowKind::ApparelHeader)).ToString(), FString(TEXT("▸")));
-		Screen->PressA(); // the header stays lit
+		Screen->PressA();
 		TestTrue(TEXT("A opens it again"), Screen->IsSectionOpen(ELoadoutV2ListRowKind::ApparelHeader) &&
 											   Screen->FindListLine(ELoadoutV2ListRowKind::Apparel, WornBefore) != INDEX_NONE);
 	});
@@ -1629,17 +1625,15 @@ void FInventoryScreenSpec::Define()
 		Inventories[SCREEN_MEMBER]->Abilities.LearnAbility(Cleave);
 		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
 		if (!TestNotNull(TEXT("screen"), Screen)) return;
-		// The game's CommonInput subsystem loads this; a headless world has no local player to, and building a Back handler without it ensures.
 		if (!TestNotNull(TEXT("CommonInput settings"), FCommonInputBase::GetInputSettings())) return;
 		FCommonInputBase::GetInputSettings()->LoadData();
-		const TSharedRef<SWidget> Built = Screen->TakeWidget(); // builds the grid; held, or its release tears it down
+		const TSharedRef<SWidget> Built = Screen->TakeWidget();
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
-		Screen->SwitchTab(1); // Skills, on the sword's slots
+		Screen->SwitchTab(1);
 		const FLoadoutV2SkillsPage &SkillsPage = Screen->GetSkillsPage();
 		const int32 Entry = Screen->GetSkillEntry();
 		if (!TestTrue(TEXT("the sword's entry"), SkillsPage.Entries.IsValidIndex(Entry))) return;
-		// B-653: the entry's lines sit under its header; count them alone (another entry may follow).
 		auto EntryLines = [Screen, Entry]() { return Screen->GetSkillRows().FilterByPredicate([Entry](const FLoadoutV2SkillRowRef &Ref) { return Ref.Entry == Entry && !Ref.bHeader; }); };
 		auto AddLine = [Screen, Entry]() { return Screen->GetSkillRows().FindLastByPredicate([Entry](const FLoadoutV2SkillRowRef &Ref) { return Ref.Entry == Entry && Ref.bAdd; }); };
 		const int32 Total = SkillsPage.Entries[Entry].Total;
@@ -1651,19 +1645,19 @@ void FInventoryScreenSpec::Define()
 		TestEqual(TEXT("its free count"), Screen->GetLineDetail(Add).ToString(), FString::Printf(TEXT("%d of %d free"), Total - FilledBefore, Total));
 
 		Screen->MoveSelection(Add - Screen->GetSelected());
-		Screen->PressA(); // the Add line: the picker on the next free slot
+		Screen->PressA();
 		if (!TestTrue(TEXT("the picker"), Screen->GetMode() == ELoadoutV2Mode::SkillPicker && Screen->IsSkillGrid())) return;
 		TestTrue(TEXT("its tiles pack left at their own size (Crown: no gaps)"), Screen->IsGridPackedLeft());
 		const TArray<FLoadoutV2GridTile> Tiles = Screen->GetGridTiles();
 		if (!TestEqual(TEXT("Cleave fits"), Tiles.Num(), 1)) return;
-		Screen->PressA(); // put it in
+		Screen->PressA();
 		if (!TestTrue(TEXT("back on the slots"), Screen->GetMode() == ELoadoutV2Mode::SkillRows)) return;
 		TestEqual(TEXT("one more row"), EntryLines().Num(), FilledBefore + 2);
 		const int32 Lit = Screen->GetSelected();
 		const FLoadoutScreenRow *LitRow = Screen->GetSkillRows().IsValidIndex(Lit) ? WoRLoadoutV2Skills::FindRow(Screen->GetSkillsPage(), Screen->GetSkillRows()[Lit]) : nullptr;
 		TestTrue(TEXT("the lit row is the skill just put in"), LitRow && LitRow->Skill == Cleave);
 
-		Screen->PressConfirm(); // Y: take it out
+		Screen->PressConfirm();
 		TestEqual(TEXT("taking it out removes its row"), EntryLines().Num(), FilledBefore + 1);
 		Screen->PressBack();
 	});
@@ -1678,13 +1672,13 @@ void FInventoryScreenSpec::Define()
 		const TSharedRef<SWidget> Built = Screen->TakeWidget();
 		Screen->ActivateWidget();
 		Screen->ToggleLoadout();
-		Screen->SwitchTab(1); // Skills
+		Screen->SwitchTab(1);
 		const FLoadoutV2SkillsPage &SkillsPage = Screen->GetSkillsPage();
 		if (!TestTrue(TEXT("an entry with slots"), SkillsPage.Entries.Num() > 0)) return;
 		const int32 HeaderCount = Screen->GetSkillRows().FilterByPredicate([](const FLoadoutV2SkillRowRef &Ref) { return Ref.bHeader; }).Num();
 		TestEqual(TEXT("one header per entry"), HeaderCount, SkillsPage.Entries.Num());
 		if (!TestTrue(TEXT("the first line is the first entry's header"), Screen->GetSkillRows().Num() > 1 && Screen->GetSkillRows()[0].bHeader && Screen->GetSkillRows()[0].Entry == 0)) return;
-		const FLoadoutV2SkillEntry First = SkillsPage.Entries[0]; // a copy: a refresh rebuilds the page
+		const FLoadoutV2SkillEntry First = SkillsPage.Entries[0];
 		TestEqual(TEXT("... its name and count"), Screen->GetLineName(0).ToString(), FString::Printf(TEXT("%s  %d/%d"), *First.Name.ToString(), First.Filled, First.Total));
 		TestEqual(TEXT("... ending with the down arrow"), Screen->GetLineDetail(0).ToString(), FString(TEXT("▾")));
 		TestEqual(TEXT("the tab lands on the entry's first line, past its header"), Screen->GetSelected(), 1);
@@ -1699,7 +1693,7 @@ void FInventoryScreenSpec::Define()
 		Screen->ClickLine(0);
 		TestTrue(TEXT("a click opens it again"), Screen->IsSkillSectionOpen(0) && Screen->GetSkillRows().IsValidIndex(1) && Screen->GetSkillRows()[1].Entry == 0);
 		const int32 LinesBefore = Screen->GetSkillRows().Num();
-		Screen->PressConfirm(); // Y on the header: nothing to take out, nothing changes
+		Screen->PressConfirm();
 		TestEqual(TEXT("Y on a header changes no slot"), SkillsPage.Entries[0].Filled, First.Filled);
 		TestTrue(TEXT("... nor the lines, and the header stays lit and open"),
 				 Screen->GetSkillRows().Num() == LinesBefore && Screen->GetSelected() == 0 && Screen->IsSkillSectionOpen(0));
