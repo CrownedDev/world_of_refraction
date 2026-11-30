@@ -1,10 +1,3 @@
-// WoRTagDebug.h
-// Inspection for the GAS stage 1 tags (B-040, Tags/WoRGameplayTags.h).
-// - GetTagMapString: every enum value and its tag, with a round-trip check.
-// - GetActorTagsString: the Status / Immunity tags an actor's effects give it.
-// - GetTagMismatchString: where a tag query disagrees with the matching enum query (empty = agree).
-// - CompareTags: runs GetTagMismatchString on every combatant in the world.
-//   Console: wor.Tags.Print, wor.Tags.Compare.
 
 #pragma once
 
