@@ -154,7 +154,7 @@ void UPartyDisplayWidget::RefreshFromParty()
 			Panel->SetVisibility(ESlateVisibility::Visible);
 			// Carried trial vitals, or NO_CARRIED_VITALS — the panel falls back to
 			// the asset's computed maxima on the sentinel, so a hub member reads full.
-			Panel->InitialiseForData(Data, /*bIsLeader=*/i == 0, Member.CurrentHP, Member.CurrentEP);
+			Panel->InitialiseForData(Data, /*bIsLeader=*/i == 0, Member.CurrentHP, Member.CurrentEP, Member.IsBrokenDarkness()); // B-658
 			LastPanelNames[i] = Data ? Data->Name : FString();
 		}
 		else
