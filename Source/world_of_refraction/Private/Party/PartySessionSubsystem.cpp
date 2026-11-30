@@ -1302,7 +1302,7 @@ FString UPartySessionSubsystem::GetPartyStateString() const
 			// No carry: show what display would fall back to, so the two cases are
 			// comparable at a glance.
 			const int32 FallbackHP = Member.CharacterData ? Member.CharacterData->CalculateMaxHealth() : 0;
-			const int32 FallbackEP = Member.CharacterData ? Member.CharacterData->CalculateMaxEnergy() : 0;
+			const int32 FallbackEP = Member.CharacterData ? Member.GetShownEP(Member.CharacterData->CalculateMaxEnergy()) : 0; // B-658
 			Out += FString::Printf(TEXT("  [%d] %s - no carry (falls back to HP %d / EP %d) - formation %s - %s\n"),
 								   SlotIndex, *MemberName, FallbackHP, FallbackEP, *Formation, Control);
 		}

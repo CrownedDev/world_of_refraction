@@ -134,6 +134,9 @@ void FHubHUDSpec::Define()
 		TestEqual(TEXT("one broken since reads 0 too"), Cards[1].EPLine.ToString(), EPLine(Party->Members[1], 0));
 		TestEqual(TEXT("anyone else reads full"), Cards[2].EPLine.ToString(), EPLine(Party->Members[2], Party->Members[2].CharacterData->CalculateMaxEnergy()));
 		TestEqual(TEXT("a carry shows what was absorbed"), Cards[3].EPLine.ToString(), EPLine(Party->Members[3], 5));
+		const int32 Max = Party->Members[3].CharacterData->CalculateMaxEnergy();
+		Party->Members[3].CurrentEP = Max + 8; // an overload past the max: the next fight reads it clamped
+		TestEqual(TEXT("an overloaded carry reads the max, as the fight clamps it"), Party->Members[3].GetShownEP(Max), Max);
 		TestTrue(TEXT("the member says it is in Broken Darkness"), Party->Members[0].IsBrokenDarkness() && Party->Members[1].IsBrokenDarkness() &&
 																	  !Party->Members[2].IsBrokenDarkness());
 	});
