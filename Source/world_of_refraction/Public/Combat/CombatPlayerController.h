@@ -127,6 +127,7 @@ enum class EBattleMenuNav : uint8
 	Right,	 // B-644 (D-281): D
 	TargetPrevious, // D-270: the pad's D-pad Up / Down, in a single-target pick only
 	TargetNext,
+	TargetSide, // B-436d (Q-436d): F / L3, in an Anyone skill's single-target pick only: enemies <-> allies
 };
 
 UCLASS()

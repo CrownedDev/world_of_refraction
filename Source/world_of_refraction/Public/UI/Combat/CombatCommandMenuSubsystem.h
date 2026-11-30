@@ -161,6 +161,23 @@ namespace CommandMenuRules
 		return (Current + Step + Count) % Count;
 	}
 
+	/** B-436d (Q-436d): an "Anyone" skill opens on the enemies (the opposing side), or on the allies when no enemy is
+	 *  left to pick. */
+	inline ETargetType DefaultAnyoneSide(bool bEnemiesToPick, bool bAlliesToPick)
+	{
+		return (bEnemiesToPick || !bAlliesToPick) ? ETargetType::Enemy : ETargetType::Ally;
+	}
+
+	/** B-436d (Q-436d): the other side of Side, or Side itself when the other side has nobody to pick. */
+	inline ETargetType FlippedAnyoneSide(ETargetType Side, bool bOtherSideHasTargets)
+	{
+		if (!bOtherSideHasTargets)
+		{
+			return Side;
+		}
+		return Side == ETargetType::Enemy ? ETargetType::Ally : ETargetType::Enemy;
+	}
+
 	/** B-592 (D-268): in a target step the Skills key (2 / X) is the weapon line and the Items key (3 / Y) the
 	 *  infusion lines, as B-588's Position picker reuses 1-3; None for other keys. */
 	inline EPieMenuCategory TargetPanelButtonForKey(EPieMenuCategory Key)
@@ -263,6 +280,13 @@ public:
      *  on it. False (nothing done) when no such picker is open or the row is greyed. PressMenuKey(Target) is the
      *  confirm keys (Enter / Space); PressMenuKey(Attack) in the Attack picker is the second 1 / A. */
     bool ConfirmHighlightedTarget();
+
+    /** B-436d (Q-436d): the open single-target picker is an "Anyone" skill's (new HUD): one key flips its side between
+     *  enemies and allies, in place of the Allies / Enemies step. */
+    bool CanFlipTargetSide() const;
+    /** B-436d: flip that side and re-offer the other team's targets (the highlight moves to its first). False (nothing
+     *  done) when the picker isn't an Anyone pick or the other side has nobody to pick. */
+    bool FlipTargetSide();
 
     /** Call when the turn ends or combat closes the menu. */
     UFUNCTION(BlueprintCallable, Category = "Combat Command Menu")

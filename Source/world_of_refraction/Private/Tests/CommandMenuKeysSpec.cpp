@@ -298,6 +298,17 @@ void FCommandMenuKeysSpec::Define()
 		TestWorld.Reset();
 	});
 
+	It("an Anyone skill opens on the enemies, flips to the allies and back, and stays put when the other side is empty (B-436d)", [this]()
+	{
+		using namespace CommandMenuRules;
+		TestEqual(TEXT("both sides: the enemies first"), DefaultAnyoneSide(true, true), ETargetType::Enemy);
+		TestEqual(TEXT("no enemy left: the allies"), DefaultAnyoneSide(false, true), ETargetType::Ally);
+		TestEqual(TEXT("nobody: the enemies"), DefaultAnyoneSide(false, false), ETargetType::Enemy);
+		TestEqual(TEXT("enemies flip to allies"), FlippedAnyoneSide(ETargetType::Enemy, true), ETargetType::Ally);
+		TestEqual(TEXT("allies flip to enemies"), FlippedAnyoneSide(ETargetType::Ally, true), ETargetType::Enemy);
+		TestEqual(TEXT("an empty other side: no flip"), FlippedAnyoneSide(ETargetType::Enemy, false), ETargetType::Enemy);
+	});
+
 	It("defends from the main menu, and its cost 1 ends the turn at 0 (B-645)", [this]()
 	{
 		if (!StartDuel())
