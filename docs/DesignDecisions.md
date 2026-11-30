@@ -1718,6 +1718,11 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Final Fantasy XIII's enemy screen fills in as you fight that enemy, and Octopath Traveler 2 shows a weakness once you hit it (https://progameguides.com/octopath-traveler-2/octopath-traveler-2-weakness-order/). The deckbuilder has no rule for it: it isn't a match engine.
 **Built (B-586), with these build defaults (Crown may change):** only elements are listed under Weak to / Resists (a physical type carries no damage multiplier, Q-145, so (1)'s physical lines have nothing to show); a neutral element is never listed, it only leaves the "?" line; the enemy's HP number stays hidden though the picture shows one (Q-391); a heal or a hit on the party teaches nothing; what is learned is not in the save, so loading a run mid-way starts it blank again; while Intel is open every combat menu key stands down and Back closes it.
 
+### D-284 — An evolution goes in as the first gear entry
+**Status:** DECIDED (Crown, 2026-11-30, through the brain) · **Raised:** 2026-11-30 (Crown's PIE: "Free the first entry for the evolution.") · **Blocks:** nothing (B-650)
+**Answer (Crown):** picking an Evolution in a gear entry is no longer refused. The evolution goes in as the first gear entry and the others shift down; only a Refractor's innate row sits above it. The cells budget and the main / off-hand pairing stay valid.
+**Built (B-650), where nothing can shift (the loadout has fixed places, D-221):** a Generic's first weapon moves to its second weapon entry, its off hand with it; with two weapons, adding an evolution is refused ("... the weapon there has no free entry to move down to"), but picking it in the second weapon's entry replaces that weapon and moves the first down. A Resonator's one weapon and a Refractor's one entry have nowhere to go, so those still refuse, saying why.
+
 ### D-281 — Battle menu keys: E confirms, Q goes back, A / D move along a chip row
 **Status:** DECIDED (Crown, 2026-11-29, through the brain) · **Raised:** 2026-11-29 (Crown's PIE: the infusion chips couldn't be clicked or cycled) · **Blocks:** nothing (built in B-644)
 **Answer (Crown):** changes D-269:
