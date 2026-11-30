@@ -64,6 +64,21 @@ void FRunEndingsSpec::Define()
 		TestTrue(TEXT("a lost run"), Run->IsRunLost());
 	});
 
+	It("pays in full with the boss bonus once the boss is beaten, a kept run (D-189, S-1)", [this]()
+	{
+		if (!TestNotNull(TEXT("Run"), Run)) return;
+		const FRunPayout BeforeBoss = Run->GetRunEndPayout();
+		Run->RecordFightReward(TestWorld->GetWorld(), EEncounterRank::Boss);
+		Run->MarkRunBossBeaten();
+		TestTrue(TEXT("the boss is beaten"), Run->IsRunBossBeaten());
+		const FRunPayout Expected = RunRewards::ScalePayout(Run->GetRunTally(), ETrialDifficulty::Medium, true, Run->GetRunPayoutMultiplier());
+		const FRunPayout Won = Run->GetRunEndPayout();
+		TestEqual(TEXT("the full Gold with the boss bonus"), Won.HubGold, Expected.HubGold);
+		TestEqual(TEXT("the full Gear Essence"), Won.GearEssence, Expected.GearEssence);
+		TestTrue(TEXT("more than before the boss"), Won.HubGold > BeforeBoss.HubGold);
+		TestFalse(TEXT("not a lost run"), Run->IsRunLost());
+	});
+
 	It("remembers a found piece's upgrade level after a run that keeps its upgrades (the control)", [this]()
 	{
 		UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();

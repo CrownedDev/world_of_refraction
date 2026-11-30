@@ -872,9 +872,11 @@ void ABattleGameMode::ReturnToTrial()
 
     if (UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>())
     {
-        if (bWipeEndsRun)
+        // D-155; D-189, RunStructure §1: beating the boss ends the run with the full payout
+        if (bWipeEndsRun || TrialRun->IsRunBossBeaten())
         {
-            UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] The run is over (D-155): back to the hub"));
+            UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] The run is over (%s): back to the hub"),
+                   bWipeEndsRun ? TEXT("out of wipes, D-155") : TEXT("the boss is beaten, D-189"));
             TrialRun->ExitTrialNextTick();
         }
         else
