@@ -1,9 +1,4 @@
-// FightTriggers.h
-// B-212 (Q-191 changed by Crown, Q-212): reactions and boss triggers whose When is mid-fight. Who
-// matches is decided at fight start (as before); the trigger then waits here for its moment (a
-// turn start, a hit, damage taken, an HP line crossed, a boss phase) and fires once. Per fight
-// (D-064): owned by ABattleGameMode, made at fight start, unbound when the fight ends.
-// Debug: GetFightTriggersString (logged at fight start).
+// Q-191, Q-212, D-064
 
 #pragma once
 

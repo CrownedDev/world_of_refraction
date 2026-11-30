@@ -1,4 +1,3 @@
-// FightTriggers.cpp
 
 #include "Reaction/FightTriggers.h"
 

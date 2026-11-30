@@ -1,4 +1,3 @@
-// ReactionTrigger.cpp
 
 #include "Reaction/ReactionTrigger.h"
 

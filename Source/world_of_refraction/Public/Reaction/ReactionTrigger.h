@@ -1,12 +1,4 @@
-// ReactionTrigger.h
-// B-191 (RunStructure §5, D-032, Q-191): one structure for every reaction: if a party member wears
-// all of these items while facing this character, trigger effects, a quest, a dialogue. Checked
-// at encounter start (ABattleGameMode); since B-212 it fires then or at its When (UFightTriggers). Effects are ordinary FSkillEffects (the effects condition
-// model, B-044 / D-031): a payload aimed at Enemy lands on the faced character, any other on the
-// wearer. Boss changes come from each boss's own triggers since B-211 (BossTriggers).
-// B-337b (D-130): who matches is a FWoRConditionSet on the shared evaluator (WoRConditions); the old
-// RequiredItems / FacingCharacter map across on read (ReactionTriggers::GetConditions).
-// Debug: wor.Reaction.Print.
+// D-032, Q-191, D-031, D-130
 
 #pragma once
 
@@ -42,7 +34,7 @@ struct WORLD_OF_REFRACTION_API FReactionTrigger
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	TObjectPtr<UCharacterData> FacingCharacter = nullptr;
 
-	/** B-212 (Q-212): when it fires; who matches is still decided at fight start. */
+	/** When it fires; who matches is still decided at fight start. (Q-212) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	FFightMoment When;
 
@@ -57,7 +49,7 @@ struct WORLD_OF_REFRACTION_API FReactionTrigger
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	FName DialogueId;
 
-	/** B-209 (D-100): a memory this reaction unlocks when it fires; empty: none. */
+	/** A memory this reaction unlocks when it fires; empty: none. (D-100) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Reaction")
 	TObjectPtr<UMemoryData> UnlockMemory = nullptr;
 };
