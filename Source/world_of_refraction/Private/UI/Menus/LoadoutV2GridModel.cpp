@@ -1,4 +1,3 @@
-// LoadoutV2GridModel.cpp
 
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "WoRGameNames.h"
@@ -39,7 +38,6 @@ int32 WoRLoadoutV2Grid::Move(int32 Index, int32 Count, int32 Columns, int32 Delt
 		{
 			return Stepped;
 		}
-		// Below is the short last row, or nothing: its last tile when this row isn't the last already.
 		const int32 LastRow = (Count - 1) / Columns;
 		return Index / Columns < LastRow ? Count - 1 : Index;
 	}
