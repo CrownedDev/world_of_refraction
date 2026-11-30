@@ -31,7 +31,7 @@ namespace OutfitSlots
 {
 	constexpr int32 SLOT_COUNT = 6;
 
-	/** The slot's player-facing name. TODO: Crown's slot names (CharacterCustomisation.md §5); placeholders now. */
+	// TODO: Crown's slot names (CharacterCustomisation.md §5); placeholders now.
 	WORLD_OF_REFRACTION_API FText GetSlotName(EOutfitSlot Slot);
 }
 
@@ -67,7 +67,6 @@ public:
 
 	virtual FPrimaryAssetId GetPrimaryAssetId() const override;
 
-	/** Debug: name, slot, mesh, material and colour keys. */
 	FString GetPieceString() const;
 
 	UFUNCTION(CallInEditor, Category = "Debug")
@@ -88,20 +87,17 @@ struct WORLD_OF_REFRACTION_API FOutfitSet
 
 	TSoftObjectPtr<UOutfitPieceData> Get(EOutfitSlot Slot) const;
 
-	/** Puts Piece in its own slot, replacing only that slot. False (nothing changes) for a null piece. */
 	bool SetPiece(UOutfitPieceData *Piece);
 
-	/** Empties one slot. */
 	void ClearSlot(EOutfitSlot Slot);
 
 	bool IsEmpty() const;
 
-	/** D-059: the set as six soft paths for the save, and back (a path to an unknown or wrong-slot piece loads empty). */
+	// D-059
 	TArray<FSoftObjectPath> ToSaved() const;
 	static FOutfitSet FromSaved(const TArray<FSoftObjectPath> &Saved);
 
 	bool operator==(const FOutfitSet &Other) const { return Pieces == Other.Pieces; }
 
-	/** Debug: one line per slot. */
 	FString ToString() const;
 };

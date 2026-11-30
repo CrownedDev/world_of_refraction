@@ -21,17 +21,12 @@ class WORLD_OF_REFRACTION_API UOutfitComponent : public UActorComponent
 public:
 	UOutfitComponent();
 
-	/** Wears Outfit on Body: each filled slot gets its piece's mesh (following Body by Leader Pose), each empty slot
-	 *  is cleared. Returns how many slots show a mesh (a piece without a mesh is remembered but shows nothing). */
 	int32 ApplyOutfit(const FOutfitSet &Outfit, USkeletalMeshComponent *Body);
 
-	/** The piece worn in Slot (null for an empty slot). */
 	const UOutfitPieceData *GetWornPiece(EOutfitSlot Slot) const;
 
-	/** True when a worn piece hides the hair. */
 	bool HidesHair() const;
 
-	/** Debug: each slot's piece and whether it shows a mesh. */
 	FString GetOutfitString() const;
 
 private:
