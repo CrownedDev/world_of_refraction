@@ -32,12 +32,9 @@ namespace
 	const TCHAR *SIM_CVAR_BATTLE_SEED = TEXT("wor.Battle.Seed");
 
 	constexpr int32 SIM_ATTACK_HIT_COUNT = 1;
-	/** B-346: the sim party's AI seat setting; Hard = the fixed level the party played at before B-346. */
 	constexpr EAIDifficulty SIM_PARTY_AI_DIFFICULTY = EAIDifficulty::Hard;
-	/** The adapter's gem (B-293): a Garnet at the weapon's tier, intact, so the Resonator's spell has an element. */
 	constexpr ECrystalType SIM_ADAPTER_GEM_TYPE = ECrystalType::Garnet;
 	constexpr int32 SIM_ADAPTER_GEM_DURABILITY = 5;
-	/** Frames to let the end-of-fight timers settle before the next fight's actors spawn. */
 	constexpr int32 SIM_SETTLE_FRAMES = 2;
 
 	IConsoleVariable *SimCVar(const TCHAR *Name)
@@ -45,8 +42,6 @@ namespace
 		return IConsoleManager::Get().FindConsoleVariable(Name);
 	}
 
-	/** Writes at the variable's own priority (at least code): a value typed in the editor console doesn't outrank
-	 *  the runner, and the runner doesn't lift it above code, so specs that set it afterwards still can. */
 	EConsoleVariableFlags SimPriority(const IConsoleVariable *CVar)
 	{
 		const uint32 Current = static_cast<uint32>(CVar->GetFlags()) & ECVF_SetByMask;
@@ -89,7 +84,7 @@ bool FBalanceSimRunner::Begin()
 		return false;
 	}
 	Orchestrator = TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>();
-	// Every combatant is AI: when a party member falls, D-045 would hand the rest to a player who isn't there.
+	// D-045
 	if (UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>())
 	{
 		PartySession->RestoreLocalParty(FText::FromString(TEXT("Balance sim")), /*bLetAIFinish=*/true, {FPartyMember()});
@@ -113,7 +108,6 @@ bool FBalanceSimRunner::Begin()
 	{
 		SavedBattleSeed = CVar->GetInt();
 	}
-	// The executor and AI log every action; thousands of fights would flood the log (BalanceSimulator.md §1).
 	SavedLogTemp = LogTemp.GetVerbosity();
 	SavedLogCombat = LogWoRCombat.GetVerbosity();
 	SavedLogEffects = LogWoREffects.GetVerbosity();
@@ -206,13 +200,11 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 
 	if (IConsoleVariable *CVar = SimCVar(SIM_CVAR_BATTLE_SEED))
 	{
-		CVar->Set(Seed, SimPriority(CVar)); // StartCombat's BeginBattle seeds the stream from it
+		CVar->Set(Seed, SimPriority(CVar));
 	}
-	UWoREffectMirrorComponent::SetReadsFromGAS(bUseGAS); // B-293: the same seed on either path must give the same record
+	UWoREffectMirrorComponent::SetReadsFromGAS(bUseGAS);
 	Recorder->Begin(Matchup.Id, Seed, Party);
 	Orchestrator->SetEncounterRank(Matchup.Rank);
-	// B-346: the sim's party plays at the AI seat setting; Hard keeps the pre-B-346 numbers
-	// (the old fixed ALLY_AI_DIFFICULTY), so the baselines stay comparable.
 	for (AActor *Member : Party)
 	{
 		CombatControl::SetAISeatDifficulty(Member, SIM_PARTY_AI_DIFFICULTY);
@@ -263,15 +255,12 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 	Data->MaxHealth = Archetype.MaxHealth;
 	Data->Luck = Archetype.Luck;
 	Data->SpellDamage = Archetype.SpellDamage;
-	Data->EnemyTier = Archetype.WeaponTier; // B-224b: read only for enemies (rank health), so a party member is unaffected
-	// A Caster casts its own element (BalanceSimulator.md §4: "Caster (Fire)"); left Generic, combat start clears
-	// its innate spell as not castable.
+	Data->EnemyTier = Archetype.WeaponTier;
 	if (Archetype.Class == ECharacterClass::Caster)
 	{
 		Data->InnateElement = Archetype.SpellElement;
 	}
 
-	// Montage-less skills: with the instant-impacts seam each hit lands at once, defended.
 	UAbilityData *Attack = NewObject<UAbilityData>(GetTransientPackage());
 	Attack->Name = FString::Printf(TEXT("%s attack"), *Data->Name);
 	Attack->bIsAttack = true;
@@ -310,8 +299,6 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 	if (Actor)
 	{
 		FightActors.Add(Actor);
-		// B-293: the ability system, turn tracker and effect mirror an ACombatCharacter has; without them every GAS
-		// read falls back to the enum path and the parity check would compare the enum path with itself.
 		FWoRTestWorld::AddEffectMirror(Actor);
 	}
 	UInventoryComponent *Inventory = Actor ? Actor->FindComponentByClass<UInventoryComponent>() : nullptr;
@@ -319,10 +306,7 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 	{
 		return Actor;
 	}
-	// The weapon's instance tier is its archetype's (B-293d / B-325): left at F, an S weapon's Power is rescaled to
-	// F (WoRWeaponPower::GetScaledPower, 192 -> 40), the tier gap reads F, and an enemy's Combat Tier drops.
 	Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.Tier = Archetype.WeaponTier;
-	// Owned, or combat start clears it from the loadout.
 	FWeaponInventoryEntry Owned;
 	Owned.Weapon = Weapon;
 	Owned.Tier = Archetype.WeaponTier;
@@ -344,8 +328,6 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 	}
 	if (Archetype.SpellBase > 0)
 	{
-		// B-293: one Instant spell (montage-less: B-291 dispatches CastArray[0] at release). A Caster has it innate;
-		// anyone else casts it through an adapter holding an intact gem of the spell's element.
 		USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
 		Spell->Name = FString::Printf(TEXT("%s spell"), *Data->Name);
 		Spell->BaseDamage = Archetype.SpellBase;
@@ -384,8 +366,7 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 
 void FBalanceSimRunner::ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup)
 {
-	// The same multipliers as BattleGameMode's trial fights: the door's difficulty (damage only, B-293c), then rank x
-	// tier power (B-224 / B-224b). D-120: the zone scales nothing (ZoneTier stays in the matchup for its placement role).
+	// D-120
 	const float Strength = TrialGate::GetEnemyStrengthMultiplier(Matchup.TrialDifficulty);
 	const float Health = TrialGate::GetEnemyHealthMultiplier(Matchup.TrialDifficulty);
 	TrialGate::ApplyEnemyStrength(Enemy, Health, Strength);
@@ -405,4 +386,4 @@ void FBalanceSimRunner::ClearFight()
 	FightAssets.Reset();
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
