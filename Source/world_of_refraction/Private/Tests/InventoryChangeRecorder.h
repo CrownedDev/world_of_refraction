@@ -1,6 +1,3 @@
-// InventoryChangeRecorder.h
-// Test-only listener for UInventoryComponent::OnInventoryChanged: a dynamic delegate needs a
-// UFUNCTION target, so specs bind this and read back the change types it saw.
 
 #pragma once
 
@@ -26,7 +23,7 @@ public:
 	void Record(EInventoryChangeType ChangeType) { Changes.Add(ChangeType); }
 };
 
-/** B-323: listener for UInventoryComponent::OnDuplicateGearReceived (D-115), the same way. */
+/** Listener for UInventoryComponent::OnDuplicateGearReceived (D-115), the same way. */
 UCLASS(Transient)
 class UDuplicateGearRecorder : public UObject
 {

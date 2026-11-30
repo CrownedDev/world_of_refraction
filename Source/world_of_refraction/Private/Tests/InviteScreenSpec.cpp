@@ -1,7 +1,3 @@
-// InviteScreenSpec.cpp
-// B-459b: the Play together screen's model. Friends (one invited reads "invited · waiting"; no list says how a friend
-// finds the session), each seat's player (you as host, a friend by name, an AI seat, one held), the session row, and an
-// invite refused before hosting. The screen itself is the PIE sheet.
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -71,4 +67,4 @@ void FInviteScreenSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

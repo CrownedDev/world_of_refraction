@@ -1,9 +1,4 @@
-// InventoryVerbsSpec.cpp
-// B-339 (D-131): the one inventory screen's verbs route to the existing rules. Each row lists the verbs that apply
-// (own gear: Give, Store, Dismantle, and Convert for a duplicate's weaker copy; own stacks: Give, Store, Dismantle;
-// chest gear and stored stacks: Take), Run refuses a verb that doesn't apply, and each verb does what its old screen did.
-// Review cases: worn gear isn't stored, a primary isn't given (D-116), no gear goes to a run-only member (Q-321), and a
-// home piece isn't dismantled during a run (Q-314b), each with its reason.
+// D-131, D-116, Q-321, Q-314b
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +39,6 @@ BEGIN_DEFINE_SPEC(FInventoryVerbsSpec, "WoR.Inventory.Verbs", EAutomationTestFla
 	FName KeyOf(int32 Index) const { return UPoolSubsystem::GetCharacterKey(Members[Index]); }
 	UWorld *World() const { return Inventories[VERBS_MEMBER]->GetWorld(); }
 
-	/** Party member Index as each level spawns it: the sword as its primary, then the draw. */
 	UInventoryComponent *SpawnMember(int32 Index)
 	{
 		AActor *Actor = TestWorld->SpawnCombatant(Members[Index]);
@@ -68,7 +62,6 @@ BEGIN_DEFINE_SPEC(FInventoryVerbsSpec, "WoR.Inventory.Verbs", EAutomationTestFla
 		return Inventory;
 	}
 
-	/** The member's row for GearID, or for the stack Item on the given side; null when not listed. */
 	TOptional<WoRInventoryVerbs::FInventoryRow> FindRow(const FGuid &GearID, const FCrystalId &Item, bool bInChest) const
 	{
 		for (const WoRInventoryVerbs::FInventoryRow &Row : WoRInventoryVerbs::GatherRows(World(), KeyOf(VERBS_MEMBER)))
@@ -162,7 +155,7 @@ void FInventoryVerbsSpec::Define()
 		const TArray<EInventoryVerb> Verbs = VerbsOf(Own.GetValue());
 		TestTrue(TEXT("own gear: Give, Store"), Verbs.Contains(EInventoryVerb::Give) && Verbs.Contains(EInventoryVerb::Store));
 		TestFalse(TEXT("own gear: no Take"), Verbs.Contains(EInventoryVerb::Take));
-		// B-445 (D-177): Dismantle and Convert are a vendor's now (VendorServicesSpec).
+		// D-177
 		TestFalse(TEXT("no Dismantle in the inventory"), Verbs.Contains(EInventoryVerb::Dismantle));
 		TestFalse(TEXT("no Convert in the inventory"), Verbs.Contains(EInventoryVerb::Convert));
 		TestFalse(TEXT("Dismantle is refused here, with where it went"), RunOn(EInventoryVerb::Dismantle, Own.GetValue()).IsEmpty());
@@ -245,4 +238,4 @@ void FInventoryVerbsSpec::Define()
 
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

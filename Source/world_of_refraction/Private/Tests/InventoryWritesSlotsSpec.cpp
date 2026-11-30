@@ -1,9 +1,3 @@
-// InventoryWritesSlotsSpec.cpp
-// B-309d3: the inventory's and the loadout component's writers change FCombatLoadout::Slots by place and the old fields
-// are rebuilt from them: UInventoryComponent::StripFromLoadout (an off hand alone, a piece's slot, the adapter loadout
-// closing up as before), and FCombatLoadout::EditGearEntries (the walker behind the gear sync and the invalid-slot
-// clears), which edits a slot's entry in its place and an old entry no slot mirrors (a Caster's adapters) where it is.
-// Unproven here: RefillActivePrimary and the run preset need a spawned member (WoR.Inventory.AlwaysPrimary, WoR.Pool).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -30,7 +24,6 @@ namespace
 		return Entry;
 	}
 
-	/** The slots hold exactly what a fresh mirror of the old fields holds, place by place. */
 	bool WritesInStep(const FCombatLoadout &Loadout, ECharacterClass Class)
 	{
 		FCombatLoadout Fresh = Loadout;
