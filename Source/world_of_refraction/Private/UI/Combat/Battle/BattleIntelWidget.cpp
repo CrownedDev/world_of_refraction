@@ -250,7 +250,7 @@ void UBattleIntelWidget::Push(const TArray<FBattleIntelPage> &Pages, int32 Selec
 											   : LOCTEXT("FooterCycleParty", "{Details}  enemies        hold {Details}  close"));
 	Heading->SetText(Page.Heading);
 	SetTextShown(Subline, Page.Subline);
-	// B-645 (D-282 final): the Max source line sits under the actions line.
+	// D-282
 	SetTextShown(ActionsLine, Page.ActionsSourceLine.IsEmpty() ? Page.ActionsLine
 															   : FText::Join(FText::FromString(TEXT("\n")), TArray<FText>{Page.ActionsLine, Page.ActionsSourceLine}));
 	HPBar->SetPercent(Page.HPFraction);

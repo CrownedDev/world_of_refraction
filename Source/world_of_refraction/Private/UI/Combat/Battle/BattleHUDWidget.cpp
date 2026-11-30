@@ -841,7 +841,7 @@ FText UBattleHUDWidget::BuildInspectText(const FBattleHUDCard &Card) const
 		}
 		Lines.Add(ActionPipsText::MakeActionsLine(CharData->CurrentActions, CharData->GetMaxActions(), CharData->GetActionPointProgress(),
 												  CharData->SkillsUsedThisTurn));
-		// B-645 (D-282 final): where Max comes from, so the locked Body capacity shows.
+		// D-282
 		Lines.Add(ActionPipsText::MakeMaxActionsSourceText(CharData->GetMaxActionsBase(), CharData->GetMaxActionsCapacity(),
 														   CharData->GetReflexPointsForActions()));
 	}
