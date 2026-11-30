@@ -549,6 +549,7 @@ TSharedRef<SWidget> ULoadoutV2ScreenWidget::RebuildWidget()
 		UHorizontalBox *GridLegend = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		UTextBlock *WornWord = MakeText(WidgetTree, SmallFontSize, DimColor);
 		UTextBlock *LockWord = MakeText(WidgetTree, SmallFontSize, DimColor);
+		GridLegendRow = GridLegend;
 		GridLegendWorn = WornWord; // their words: RefreshGrid (a slot's, or the skill picker's)
 		GridLegendLock = LockWord;
 		AddToRow(GridLegend, MakeTick(WidgetTree), FMargin(0.0f, 0.0f, WordGap, 0.0f));
@@ -3275,6 +3276,7 @@ void ULoadoutV2ScreenWidget::RefreshGrid(bool bSlotGrid)
 	SetShown(GridKindsPlate, bSlotGrid);
 	const float AreaHeight = ListArea->GetCachedGeometry().GetLocalSize().Y;
 	GridSizer->SetMaxDesiredHeight(AreaHeight > 0.0f ? AreaHeight : ListMaxHeight); // as the list's panel
+	SetShown(GridLegendRow, ShowsGridLegend(bPickGrid, InvTab));
 	GridLegendWorn->SetText(bSkillGrid ? LOCTEXT("GridLegendSlotted", "slotted already") : LOCTEXT("GridLegendWorn", "worn"));
 	GridLegendLock->SetText(bSkillGrid ? LOCTEXT("GridLegendSkillLocked", "can't go here (why: in the details)") : LOCTEXT("GridLegendLocked", "can't go in this slot (why: in the details)"));
 
