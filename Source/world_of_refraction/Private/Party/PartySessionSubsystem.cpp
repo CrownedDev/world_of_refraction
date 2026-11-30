@@ -1,4 +1,3 @@
-// PartySessionSubsystem.cpp
 
 #include "Party/PartySessionSubsystem.h"
 #include "Party/SeatRules.h"

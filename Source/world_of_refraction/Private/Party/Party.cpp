@@ -1,4 +1,3 @@
-// Party.cpp
 
 #include "Party/Party.h"
 

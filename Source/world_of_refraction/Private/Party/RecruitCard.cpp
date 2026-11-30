@@ -1,4 +1,3 @@
-// RecruitCard.cpp
 
 #include "Party/RecruitCard.h"
 #include "Party/Party.h"

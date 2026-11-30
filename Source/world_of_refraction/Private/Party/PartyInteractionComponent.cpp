@@ -1,4 +1,3 @@
-// PartyInteractionComponent.cpp
 
 #include "Party/PartyInteractionComponent.h"
 

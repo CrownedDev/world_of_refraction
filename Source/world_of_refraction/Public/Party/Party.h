@@ -1,15 +1,3 @@
-// Party.h
-// UParty — the player-side roster that survives level transitions (Encounter
-// Composition, Arc 1 Foundation).
-//
-// A UObject rather than a USTRUCT so it has real identity: UBattleConfigComponent
-// holds a TWeakObjectPtr<UParty> back-reference, which a struct cannot provide, and
-// it gives the type somewhere to grow replication later.
-//
-// ⚠️ OUTER MUST BE THE GAMEINSTANCE. UPartySessionSubsystem creates parties with
-// GetGameInstance() as outer. A UObject outered to the world is destroyed by
-// OpenLevel — the same trap UTrialRunSubsystem documents for runtime-created
-// CharacterData — and the party would silently empty on the first hub→trial swap.
 
 #pragma once
 
@@ -64,12 +52,11 @@ struct FPartyMember
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	int32 CurrentEP = PartyConstants::NO_CARRIED_VITALS;
 
-	/** B-115 (D-013, D-093): crystal wear, the between-fight repair and destroyed gems, carried to
-	 *  the next fight of the run like the vitals. Cleared at trial entry and hub return. */
+	/** Crystal wear, the between-fight repair and destroyed gems, carried to the next fight of the run like the vitals. Cleared at trial entry and hub return. (D-013, D-093) */
 	UPROPERTY()
 	FCarriedGearState CarriedGear;
 
-	/** B-115 (Q-115): a born Broken Darkness member's absorption pool, carried the same way. */
+	/** A born Broken Darkness member's absorption pool, carried the same way. (Q-115) */
 	UPROPERTY()
 	FCarriedAbsorptionState CarriedAbsorption;
 
@@ -92,8 +79,7 @@ struct FPartyMember
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	bool bAISeat = false;
 
-	/** B-346: the AI seat's difficulty (the deckbuilder's AI seat setting, default Medium, §8 item 80).
-	 *  Saved since B-348 (`FSavedPartyMember::AISeatDifficulty`). */
+	/** The AI seat's difficulty (the deckbuilder's AI seat setting, default Medium, §8 item 80). Saved since B-348 (`FSavedPartyMember::AISeatDifficulty`). */
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	EAIDifficulty AISeatDifficulty = EAIDifficulty::Medium;
 
@@ -117,7 +103,7 @@ struct FPartyMember
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	int32 KeptSpirit = 0;
 
-	/** B-555: a run has ended for this member (before that the title slot shows a dash). */
+	/** A run has ended for this member (before that the title slot shows a dash). */
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	bool bHasKeptLevels = false;
 
@@ -127,17 +113,15 @@ struct FPartyMember
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	bool bBrokenDarkness = false;
 
-	/** B-348c: the strain this member has built up this run (UBrokenDarknessManager::AccruedStrain); it carries from
-	 *  fight to fight until the break, and the run's end clears it. */
+	/** The strain this member has built up this run (UBrokenDarknessManager::AccruedStrain); it carries from fight to fight until the break, and the run's end clears it. */
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	float RunStrain = 0.0f;
 
-	/** B-076 (D-026): found during a trial. Joins for that run only and leaves when it ends. */
+	/** Found during a trial. Joins for that run only and leaves when it ends. (D-026) */
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	bool bRunOnly = false;
 
-	/** B-076 (Q-076): the shared-armoury weapon and ring a run-only member was given (it arrives
-	 *  ungeared). Invalid: none. Written by UPartySessionSubsystem::SetRunMemberGear. */
+	/** The shared-armoury weapon and ring a run-only member was given (it arrives ungeared). Invalid: none. Written by UPartySessionSubsystem::SetRunMemberGear. (Q-076) */
 	UPROPERTY()
 	FGuid RunWeapon;
 
@@ -156,8 +140,7 @@ struct FPartyMember
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	EGuardStyle GuardStyle = EGuardStyle::Weapon;
 
-	/** B-392: the owned weapon (its PersistentID) put away when Unarmed was chosen. Unarmed holds only while that
-	 *  weapon is in hand: equipping another weapon brings the weapon guard back (D-170). */
+	/** The owned weapon (its PersistentID) put away when Unarmed was chosen. Unarmed holds only while that weapon is in hand: equipping another weapon brings the weapon guard back (D-170). */
 	UPROPERTY()
 	FGuid GuardWeaponId;
 
