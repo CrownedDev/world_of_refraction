@@ -60,7 +60,7 @@ struct FInventoryScreenTile
 	bool bFightItem = false;
 
 	bool IsStack() const { return Kind == EInventoryScreenKind::Stack; }
-	/** B-655 (Q-655): a set kept in the inventory is one tile, its main hand's (Row); this is its off hand. */
+	// Q-655
 	FGuid SetOffHandID;
 	bool IsSet() const { return SetOffHandID.IsValid(); }
 	TArray<FLoadoutScreenDetail> Details;
