@@ -206,6 +206,16 @@ namespace LoadoutV2ScreenStyle
 	// B-485: icon sizes (the mockups' 22 px at 720p, here at 1080p).
 	constexpr float RowIconSize = 36.0f;
 	constexpr float BadgeSize = 28.0f;
+	// B-641b (Crown): on the Equipment list a row's name has the row less what else it shows (GetRowNameRoom); the
+	// socket badges sit at its far right. The row's inner width: the list panel's less its padding, the scroll bar's
+	// room, the row's padding and the gap after the type icon (kept even when the icon is hidden).
+	constexpr float ListScrollBarRoom = 12.0f;
+	constexpr float ListRowWidth = LeftWidth - BoxPadding * 2.0f - ListScrollBarRoom - RowPadding * 2.0f - WordGap;
+	/** Room kept for a row's right-end text ("2/5 cells", "1/5 left") and for its tag (ACTIVE), each with its gap. */
+	constexpr float ListDetailRoom = 160.0f;
+	constexpr float ListTagRoom = 110.0f;
+	/** A name is never squeezed below this, whatever is beside it. */
+	constexpr float ListMinNameWidth = 120.0f;
 	constexpr float BoxIconSize = 28.0f;
 	constexpr float BoxLineGap = 3.0f; // B-487b: the box's rows sit close (Crown)
 	/** Spaces per depth of an effect-tree line in the details box. */
@@ -1337,7 +1347,7 @@ FText ULoadoutV2ScreenWidget::GetLineSubName(int32 Line) const
 		const FLoadoutV2Entry &Entry = *Found;
 		return Entry.Kind == ELoadoutV2EntryKind::Weapon	? WoRLoadoutV2Grid::GetTypeTierLine(Entry.TypeIcon.Name, Entry.Tier) // a pair: what the two make, the main hand's tier
 			 : Entry.Kind == ELoadoutV2EntryKind::Adapter ? WoRLoadoutV2Grid::GetTypeTierLine(WoRGameNames::GetAdapterWord(), Entry.Tier)
-														  : Entry.CrystalLine; // B-641: "Emerald (S) · Wind"
+														  : Entry.TypeLine; // B-641b: "Evolution · Emerald (S)"
 	}
 	return FText::GetEmpty();
 }
@@ -1956,20 +1966,25 @@ void ULoadoutV2ScreenWidget::RefreshView()
 		AddToColumn(NameStack, SubName);
 		UHorizontalBox *NameRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		AddToRow(NameRow, TypeStack, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Center);
-		AddToRow(NameRow, NameStack, FMargin(0.0f), VAlign_Center);
+		// B-641b (Crown): the name in a box as wide as it, up to the room the row gives it (RefreshView); the tier badge
+		// right after the name, the socket badges at the row's far right.
+		USizeBox *NameSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		NameSizer->AddChild(NameStack);
+		AddToRow(NameRow, NameSizer, FMargin(0.0f), VAlign_Center);
 		AddToRow(NameRow, TierIcon, FMargin(WordGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
-		AddToRow(NameRow, Socket1Icon, FMargin(WordGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
-		AddToRow(NameRow, Socket2Icon, FMargin(WordGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
 		USizeBox *NameColumn = MakeSized(WidgetTree, NameColumnWidth, 0.0f, NameRow);
 		NameColumn->SetClipping(EWidgetClipping::ClipToBounds);
 		AddToRow(Line, NameColumn, FMargin(0.0f), VAlign_Center);
 		AddToRow(Line, Detail, FMargin(SectionGap, 0.0f, 0.0f, 0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		AddToRow(Line, Tag, FMargin(SectionGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
+		AddToRow(Line, Socket1Icon, FMargin(WordGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
+		AddToRow(Line, Socket2Icon, FMargin(WordGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
 		AddToColumn(ListBox, Row, FMargin(0.0f, 0.0f, 0.0f, RowGap));
 		LineRows.Add(Row);
 		LineNames.Add(Name);
 		LineSubNames.Add(SubName);
 		LineNameColumns.Add(NameColumn);
+		LineNameSizers.Add(NameSizer);
 		LineDetails.Add(Detail);
 		LineTags.Add(Tag);
 		LineTypeIcons.Add(TypeIcon);
@@ -1995,8 +2010,8 @@ void ULoadoutV2ScreenWidget::RefreshView()
 		const FText SubName = GetLineSubName(Index);
 		LineSubNames[Index]->SetText(SubName);
 		SetShown(LineSubNames[Index], !SubName.IsEmpty());
-		LineNameColumns[Index]->SetWidthOverride(GridNameColumnWidth); // D-249: the list always has the narrow column beside the grid
-		WoRKeyHints::SetHint(LineDetails[Index], GetLineDetail(Index));
+		const FText Detail = GetLineDetail(Index);
+		WoRKeyHints::SetHint(LineDetails[Index], Detail);
 		// B-482b: on the entries list the detail is the row's right end ("ACTIVE", "1/5 left"), in the accent colour.
 		const bool bListMode = Mode == ELoadoutV2Mode::List;
 		LineDetails[Index]->SetJustification(bListMode ? ETextJustify::Right : ETextJustify::Left);
@@ -2011,10 +2026,38 @@ void ULoadoutV2ScreenWidget::RefreshView()
 		const bool bSocketBadge = SetIcon(LineSocket1Icons[Index], FindIcon(Icons.Socket1));
 		SetIcon(LineSocket2Icons[Index], bSocketBadge ? FindIcon(Icons.Socket2) : nullptr); // the pair shows together
 		const bool bTierBadge = SetIcon(LineTierIcons[Index], Icons.bHasTier ? WoRIcons::GetTierBadge(Icons.Tier) : nullptr);
+		// (The name sits in a stack with its quiet line, in its box: the box is what the row sizes.)
+		UHorizontalBoxSlot *NameSlot = Cast<UHorizontalBoxSlot>(LineNameSizers[Index]->Slot);
+		if (bListMode)
+		{
+			// B-641b (Crown): the name takes the whole row less what else it shows, and is only cut ("...") when it
+			// really doesn't fit; the tier badge sits right after it, the socket badges at the row's far right.
+			WoRLoadoutV2Grid::FRowParts Parts;
+			Parts.bTypeIcon = bTypeIcon;
+			Parts.bTierBadge = bTierBadge;
+			Parts.SocketBadges = bSocketBadge ? (LineSocket2Icons[Index]->GetVisibility() == ESlateVisibility::Collapsed ? 1 : 2) : 0;
+			Parts.bDetail = !Detail.IsEmpty();
+			Parts.bTag = !Tag.IsEmpty();
+			WoRLoadoutV2Grid::FRowSizes Sizes;
+			Sizes.RowWidth = ListRowWidth;
+			Sizes.TypeIcon = RowIconSize;
+			Sizes.Badge = BadgeSize + WordGap;
+			Sizes.Detail = ListDetailRoom;
+			Sizes.Tag = ListTagRoom;
+			Sizes.MinName = ListMinNameWidth;
+			LineNameColumns[Index]->ClearWidthOverride();
+			LineNameSizers[Index]->SetMaxDesiredWidth(WoRLoadoutV2Grid::GetRowNameRoom(Parts, Sizes));
+			if (NameSlot)
+			{
+				NameSlot->SetSize(FSlateChildSize(ESlateSizeRule::Automatic));
+			}
+			continue;
+		}
+		LineNameColumns[Index]->SetWidthOverride(GridNameColumnWidth); // D-249: the list always has the narrow column beside the grid
+		LineNameSizers[Index]->ClearMaxDesiredWidth();
 		// A name with a badge after it keeps its own width, so the badge sits right after it; with none it fills the
 		// column and a long one ends in "...", as before the icons.
-		// (The name sits in a stack with its quiet line: the stack is what the row sizes.)
-		if (UHorizontalBoxSlot *NameSlot = Cast<UHorizontalBoxSlot>(LineNames[Index]->GetParent()->Slot))
+		if (NameSlot)
 		{
 			NameSlot->SetSize(FSlateChildSize(bSocketBadge || bTierBadge ? ESlateSizeRule::Automatic : ESlateSizeRule::Fill));
 		}
