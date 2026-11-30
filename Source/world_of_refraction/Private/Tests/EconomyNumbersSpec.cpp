@@ -1,14 +1,4 @@
-// EconomyNumbersSpec.cpp
-// B-290: pins the economy numbers to the rules page (docs/Rules/05-economy-and-runs.md).
-// ER-24 / D-102: a run vendor's world-stat point costs 50 Gold, +25 for each one bought this run
-//                (base + N x bought), and the ramp restarts with the run; a buy is refused at the
-//                pillar cap of 7 (B-222).
-// ER-29: a merge costs half the produced tier's Prism price (E 25 ... S 800).
-// ER-23 (B-333, D-125): a spell costs Skill + Elemental essence at its tier (F 10 ... S 48) and
-//        +50 Prisms per scaling grade (F=1 ... S=7); no pillar essence. Quartz pays Elemental.
-// ER-38: fresh-pickup quality weights F 26 / E 22 / D 18 / C 14 / B 10 / A 6 / S 4; at maxed Luck
-//        S goes to about 7% (tilt 0.5). Rolled on a fixed seed.
-// Not pinned here: a Generic spell's Elemental price (GenericSpellPriceSpec pins it).
+// ER-24, D-102, ER-29, ER-23, D-125, ER-38
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -25,13 +15,13 @@
 
 namespace
 {
-	// ER-24 / D-102
+	// ER-24, D-102
 	constexpr int32 ECONOMY_NUMBERS_WORLDSTAT_FIRST = 50;
 	constexpr int32 ECONOMY_NUMBERS_WORLDSTAT_STEP = 25;
 	constexpr int32 ECONOMY_NUMBERS_WORLDSTAT_SECOND = 75;
 	constexpr int32 ECONOMY_NUMBERS_WORLDSTAT_PILLAR_CAP = 7;
 
-	// ER-29: E 25, D 50, C 100, B 200, A 400, S 800.
+	// ER-29
 	constexpr int32 ECONOMY_NUMBERS_MERGE_E = 25;
 	constexpr int32 ECONOMY_NUMBERS_MERGE_D = 50;
 	constexpr int32 ECONOMY_NUMBERS_MERGE_C = 100;
@@ -41,7 +31,7 @@ namespace
 	constexpr int32 ECONOMY_NUMBERS_MERGE_PRISMS = 1000;
 	constexpr ECrystalType ECONOMY_NUMBERS_MERGE_TYPE = ECrystalType::Garnet;
 
-	// ER-23 (and ER-22's D-tier Prism price 100).
+	// ER-23, ER-22
 	constexpr int32 ECONOMY_NUMBERS_ESSENCE_F = 10;
 	constexpr int32 ECONOMY_NUMBERS_ESSENCE_D = 17;
 	constexpr int32 ECONOMY_NUMBERS_ESSENCE_S = 48;
@@ -50,22 +40,17 @@ namespace
 	constexpr int32 ECONOMY_NUMBERS_GRADE_C_NUMBER = 4;
 
 	// ER-38
-	constexpr float ECONOMY_NUMBERS_QUALITY_WEIGHTS[] = {26.0f, 22.0f, 18.0f, 14.0f, 10.0f, 6.0f, 4.0f}; // F .. S
+	constexpr float ECONOMY_NUMBERS_QUALITY_WEIGHTS[] = {26.0f, 22.0f, 18.0f, 14.0f, 10.0f, 6.0f, 4.0f};
 	constexpr int32 ECONOMY_NUMBERS_QUALITY_GRADES = static_cast<int32>(UE_ARRAY_COUNT(ECONOMY_NUMBERS_QUALITY_WEIGHTS));
 	constexpr float ECONOMY_NUMBERS_LUCK_TILT = 0.5f;
 	constexpr float ECONOMY_NUMBERS_MAXED_LUCK = 1.0f;
-	/** At maxed Luck the 0.5 tilt makes S weigh 6 of 82.33 (13, 14.67, 15, 14, 11.67, 8, 6): 7.29%, the page's
-	 *  "about 7%". Pinned to the computed share so a halved tilt (about 5.5%) fails. */
 	constexpr float ECONOMY_NUMBERS_MAXED_LUCK_S_SHARE = 0.0729f;
-	/** About 3 standard deviations of a 7.3% share over 10 000 rolls. */
 	constexpr float ECONOMY_NUMBERS_S_SHARE_TOLERANCE = 0.008f;
 	constexpr int32 ECONOMY_NUMBERS_QUALITY_SEED = 2908;
 	constexpr int32 ECONOMY_NUMBERS_QUALITY_ROLLS = 10000;
-	/** Allowed gap per grade share: about 3 standard deviations of the widest share over 10 000 rolls. */
 	constexpr float ECONOMY_NUMBERS_SHARE_TOLERANCE = 0.015f;
 
-	/** Share of each quality grade over Rolls seeded rolls. RollQuality draws from FMath's global random, so it is
-	 *  seeded here. TODO: let RollQuality take an FRandomStream (like BattleRandom) so this needn't touch it. */
+	// TODO: let RollQuality take an FRandomStream (like BattleRandom) so this needn't touch it.
 	TArray<float> EconomyNumbersQualityShares(float NormalizedLuck)
 	{
 		TArray<int32> Counts;
@@ -79,7 +64,6 @@ namespace
 				++Counts[Grade];
 			}
 		}
-		// Not re-seeded from the clock afterwards: that would undo a -FixedSeed run for every later test.
 
 		TArray<float> Shares;
 		for (const int32 Count : Counts)
@@ -135,7 +119,7 @@ void FEconomyNumbersSpec::Define()
 			!TestNotNull(TEXT("CharacterData"), CharComp) || !TestNotNull(TEXT("Inventory"), Inventory) ||
 			!TestNotNull(TEXT("Crystals"), Crystals))
 		{
-			Economy = nullptr; // each case returns early
+			Economy = nullptr;
 		}
 	});
 
@@ -229,7 +213,7 @@ void FEconomyNumbersSpec::Define()
 			}
 			Wallet->Add(ECurrencyType::Prisms, ECONOMY_NUMBERS_MERGE_PRISMS);
 			TArray<FCrystalId> Ids;
-			Ids.Init(FCrystalId(ECONOMY_NUMBERS_MERGE_TYPE, EItemTier::D_Tier), 2); // 4 + 4 = one C (8)
+			Ids.Init(FCrystalId(ECONOMY_NUMBERS_MERGE_TYPE, EItemTier::D_Tier), 2);
 			TestTrue(TEXT("crystals given"), Inventory->AddCrystals(Ids));
 			TestTrue(TEXT("merged"), Economy->MergeCrystals(Owner, ECONOMY_NUMBERS_MERGE_TYPE, EItemTier::C_Tier));
 			TestEqual(TEXT("one C made"), Crystals->GetCount(FCrystalId(ECONOMY_NUMBERS_MERGE_TYPE, EItemTier::C_Tier)), 1);
@@ -270,7 +254,7 @@ void FEconomyNumbersSpec::Define()
 			}
 			USpellData *Spell = EconomyNumbersFireSpell(EItemTier::D_Tier);
 			FStatScaling Scaling;
-			Scaling.Stat = ESubStat::SpellDamage; // a Mind sub-stat
+			Scaling.Stat = ESubStat::SpellDamage;
 			Scaling.Tier = EScalingTier::C;
 			Spell->StatScaling.Add(Scaling);
 
@@ -322,4 +306,4 @@ void FEconomyNumbersSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif

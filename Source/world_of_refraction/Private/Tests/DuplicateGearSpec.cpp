@@ -1,7 +1,4 @@
-// DuplicateGearSpec.cpp
-// B-319 (D-115): a character keeps one copy of a weapon (B-530, D-223: adapters are each their own piece). The weaker copy converts to Gold or is dismantled, and its loadout slots move to the kept copy.
-// B-366b (Q-366): the convert pays the currency of the place: the hub currency (ECurrencyType::Prisms, shown as Gold)
-// at home, the run currency (ECurrencyType::Gold, shown as Prisms) during a run.
+// D-115, D-223, Q-366
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -44,7 +41,6 @@ BEGIN_DEFINE_SPEC(FDuplicateGearSpec, "WoR.Economy.DuplicateGear",
 	UInventoryComponent *Inventory = nullptr;
 	UCurrencyComponent *Currency = nullptr;
 
-	/** Two copies of one weapon; the second at Tier. The first is the active loadout's primary. */
 	void OwnTwoSwords(EItemTier SecondTier)
 	{
 		UWeaponData *Sword = NewObject<UWeaponData>(GetTransientPackage());
@@ -110,7 +106,7 @@ void FDuplicateGearSpec::Define()
 		{
 			Pool->BeginRunLayer();
 		}
-		Pool->MarkRunOnly(WeakerID); // found in this run, so it may go (Q-314b)
+		Pool->MarkRunOnly(WeakerID);  // Q-314b
 		TestEqual(TEXT("in a run the place pays the run currency"), UEconomyService::GetPlaceCurrency(Owner), ECurrencyType::Gold);
 		const int32 HubBefore = Currency->GetBalance(ECurrencyType::Prisms);
 		const int32 RunBefore = Currency->GetBalance(ECurrencyType::Gold);
@@ -123,7 +119,7 @@ void FDuplicateGearSpec::Define()
 
 	It("keeps the copy owned first on a tie", [this]()
 	{
-		OwnTwoSwords(EItemTier::E_Tier); // the asset's default tier, so both copies match
+		OwnTwoSwords(EItemTier::E_Tier);
 		const TArray<FDuplicateGearPair> Pairs = Inventory->FindDuplicateGear();
 		if (!TestEqual(TEXT("one pair"), Pairs.Num(), 1)) return;
 		TestEqual(TEXT("the first is kept"), Pairs[0].KeptID, Inventory->Weapons[0].PersistentID);
@@ -165,7 +161,7 @@ void FDuplicateGearSpec::Define()
 
 	It("owns several adapters of one asset with no duplicate choice (B-530, D-223)", [this]()
 	{
-		constexpr int32 SPARE_ADAPTERS = 5; // the Generic's start: five empty DA_Ring_Adapter
+		constexpr int32 SPARE_ADAPTERS = 5;
 		UDuplicateGearRecorder *Recorder = NewObject<UDuplicateGearRecorder>();
 		Recorder->Listen(Inventory);
 		URingData *Adapter = NewObject<URingData>(GetTransientPackage());
@@ -189,4 +185,4 @@ void FDuplicateGearSpec::Define()
 	});
 }
 
-#endif // WITH_DEV_AUTOMATION_TESTS
+#endif
