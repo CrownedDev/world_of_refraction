@@ -1,6 +1,3 @@
-// FlawlessParryRecorder.h
-// B-431: test-only listener for UDefenseSystem::OnFlawlessParry (one broadcast per defender per attack). A dynamic
-// delegate needs a UFUNCTION target, so specs bind this and read back who was reported.
 
 #pragma once
 

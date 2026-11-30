@@ -1,8 +1,4 @@
-// FirstStrikeSpec.cpp
-// B-185 (Enemies §2, Q-185): touching a team from outside its notice cone gives the party first
-// strike; a team reaching the player from behind gives it to the enemy. The side with first strike
-// takes its whole opening round before the other side moves.
-// B-170h2: runs on the fixed rotation (the speed timeline and its switch are deleted).
+// Q-185
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -17,7 +13,6 @@ namespace
 {
 	constexpr float FIRST_STRIKE_TEST_NOTICE_HALF_ANGLE = 60.0f;
 	constexpr float FIRST_STRIKE_TEST_DISTANCE = 100.0f;
-	/** Far past max investment — turn speed lands on its stat cap. */
 	constexpr int32 FIRST_STRIKE_TEST_FAST_SPEED = 500;
 }
 
@@ -26,7 +21,6 @@ BEGIN_DEFINE_SPEC(FFirstStrikeSpec, "WoR.Combat.FirstStrike",
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	UTurnManager *TurnManager = nullptr;
 
-	/** Actor of each of the first NumTurns turns. */
 	TArray<AActor *> RecordTurns(const TArray<AActor *> &Local, const TArray<AActor *> &Opposing, int32 OpeningTeam, int32 NumTurns)
 	{
 		TArray<AActor *> Order;
@@ -88,7 +82,7 @@ void FFirstStrikeSpec::Define()
 		const TArray<AActor *> Plain = RecordTurns({Local}, {EnemyA, EnemyB}, INDEX_NONE, 1);
 		TestTrue(TEXT("Without it the party wins the tie"), Plain.Num() == 1 && Plain[0] == Local);
 
-		// B-170h2 (the fixed rotation, Q-170f): the striking side's opening round, then the alternation it leads.
+		// Q-170f
 		const TArray<AActor *> Order = RecordTurns({Local}, {EnemyA, EnemyB}, TurnManagerTeams::OPPOSING_TEAM_INDEX, 4);
 		TestTrue(TEXT("Both enemies open, an enemy leads the alternation, then the party"),
 				 Order.Num() == 4 && Order[0] != Local && Order[1] != Local && Order[2] != Local && Order[3] == Local);
@@ -106,7 +100,6 @@ void FFirstStrikeSpec::Define()
 		TestTrue(TEXT("An enemy opens"), Opener != Local);
 		Other->FindComponentByClass<UCharacterDataComponent>()->bIsAlive = false;
 		TurnManager->AdvanceToNextTurn();
-		// B-170h2 (the fixed rotation): the opening is over; the striking side leads the alternation, then the party.
 		TestEqual(TEXT("The opener leads the alternation"), TurnManager->GetCurrentActor(), Opener);
 		TurnManager->AdvanceToNextTurn();
 		TestEqual(TEXT("The party acts next"), TurnManager->GetCurrentActor(), Local);
@@ -122,7 +115,6 @@ void FFirstStrikeSpec::Define()
 		AActor *LocalB = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
 		AActor *Fast = TestWorld->SpawnCombatant(FastData, true);
 
-		// B-170h2: speed orders no turn (the fixed rotation): without first strike the party leads anyway.
 		const TArray<AActor *> Plain = RecordTurns({LocalA, LocalB}, {Fast}, INDEX_NONE, 1);
 		TestTrue(TEXT("Without it the party still leads"), Plain.Num() == 1 && Plain[0] == LocalA);
 
