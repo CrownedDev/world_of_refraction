@@ -1,0 +1,44 @@
+# First playable slice
+
+Branch `slice/first-playable` (brain's, Crown 2026-11-30). Workers branch from it; the brain merges into it; Crown merges it to dev. No sound. Lore, story and final looks stay Crown's: placeholders are marked as such.
+
+## The route
+
+Title → New game → **hub realm** (purple weather) → Loadout / vendors → Gate → **one trial**: 2-3 fights → a boss → back to the hub **with loot** → spend it → go again.
+
+"Done" = Crown can play it start to finish on keyboard or pad, win it, with no hitch over 100 ms and nothing that needs the console.
+
+## Known gaps (code-checked or seen in the 2026-11-30 assessment)
+
+| # | Gap | Evidence | Owner |
+|---|---|---|---|
+| G1 | The Gate's trial list is empty ("Test Trial" only) | `docs/PIE/qa/2026-11-30/assessment-playthrough.md:41,154` | Writer + editor |
+| G2 | No win has been seen; no boss at the end of a trial; loot back to the hub unseen | assessment "Not reached" | QA baseline first |
+| G3 | Enemy's hit lands ~3.4 s after the hero's action | assessment, smaller findings | Writer (fight feel) |
+| G4 | The hub is a test map (`TestLevel_Nav`, `Config/DefaultGame.ini:39`) | code | Editor: hub realm dressing |
+| G5 | Hero has no name ("You" / "Generic" / "Transient") | assessment §9 | Lore: Crown names; placeholder only |
+| G6 | Spells with no or default looks | to list in the baseline | Editor: new VFX packs |
+
+## Assets to use (Crown's PC only, git-ignored)
+
+- Weather: SoStylized `DA_Weather_Void` / `DA_Weather_PlasmaStorm` (`/Game/SoStylized/Environment/Sky/Weather/`). Not a new weather system.
+- Hub: `/Game/StylizedCrystals`, `/Game/Stylized_Landscape`, Floating Isles (`/Game/Fab/…`, importing).
+- Weapons: `/Game/Atris_swords`, `/Game/Stylized_Dark_Sword`, `/Game/Sword`, `/Game/Fab/*`.
+- Spell VFX: `/Game/FantasyRPGVFXPack`, `/Game/FantasyVFXPack`, `/Game/GemShader`.
+
+## In / parked
+
+In: anything on the route above. Parked: tutorials, term hints, text size (Crown 2026-11-30), co-op, sound, any second trial, any new system the route doesn't touch. A parked backlog job stays `TODO`; the slice doesn't edit `Backlog.md` order.
+
+## Order
+
+1. QA baseline of the route (editor worker) → fills G2, G6.
+2. Hub realm: weather, then dressing, one piece at a time with screenshots.
+3. A real trial with fights and a boss (G1, G2).
+4. Fight feel (G3 and what the baseline finds).
+5. Spell looks, weapon meshes.
+6. Smoothness pass (D-068), then Crown's playtest.
+
+## Log
+
+- 2026-11-30: branch synced with dev (efe301b33). Plan written.
