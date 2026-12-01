@@ -42,7 +42,8 @@ def entry(d, y, name, kind=None, col=None, sub=None, focus=False, locked=None, s
 
 SET_ROWS = [("Main hand", "Arming Sword", SW, None, "Sword", None),
             ("Off hand", "Plain Shield", "Shield", None, "Shield", None),
-            ("Augment socket", "Ember Crystal", "Crystal", FIRE, "Crystal · Fire", None)]
+            ("Augment socket", "Ember Crystal", "Crystal", FIRE, "Crystal · Fire", None),
+            ("Augment socket", None, None, None, "Stone", None)]
 PICKED = ["Quick Strike", "Shield Bash", "Flame Arc"]
 
 
@@ -59,7 +60,7 @@ def opened_set(d, y, lit_slot):
 
 
 def set_entry(d, y, focus):
-    return entry(d, y, "Arming Sword + Plain Shield", SW, sub="Sword and shield · Fire · 3 skills", focus=focus)
+    return entry(d, y, "Arming Sword + Plain Shield", SW, sub="Sword and shield · Fire", focus=focus)
 
 
 def generic_list(d, focus):
@@ -72,29 +73,30 @@ def generic_list(d, focus):
     text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
 
 
-# ---- 1: the list. The set lit; the middle shows what is in it (read only); A opens it, Y its skills.
+# ---- 1: the list. The lit set shows its drop-down in place (every slot, both sockets); the middle lists only the
+#         skills picked for the set (Y edits them). A goes into the slots.
 def screen_list():
     im, d = canvas()
     top(d, 0, "Generic", 2)
-    generic_list(d, 0)
+    y = section(d, TOP, "Gear", "1 in the kit")
+    y = opened_set(d, y, -1)
+    y = entry(d, y, "+ Add gear", locked=VOID)
+    y = section(d, y + 6, "Items", "1 of 10")
+    entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 · for this run", sockets=0)
     panel(d, (MX0, TOP, MX1, BOTTOM))
-    text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
-    y = TOP + 50
-    for label, val, kind, col, _, _ in SET_ROWS:
-        cut(d, (MX0 + 18, y, MX0 + 62, y + 44), BG, STEEL, 5)
-        art(d, (MX0 + 23, y + 5, MX0 + 57, y + 39), kind, col)
-        text(d, (MX0 + 74, y + 4), label, 13, fill=DIM)
-        text(d, (MX0 + 74, y + 22), val, 16, True)
-        y += 54
-    text(d, (MX0 + 18, y + 8), "Skills  ·  3 picked", 15, True, DIM)
-    y += 36
-    for n, s in enumerate(PICKED, 1):
-        cut(d, (MX0 + 18, y, MX0 + 40, y + 22), TEAL, CYAN, 4)
-        text(d, (MX0 + 29, y + 11), str(n), 13, True, anchor="mm")
-        text(d, (MX0 + 52, y + 11), s, 16, True, anchor="lm")
-        y += 30
-    details(d, "Arming Sword", "E", "Weapon set 1 · Sword and shield", SW, None,
-            [("Power", "28"), ("Cells", "2")], "A plain soldier's blade, a shield, and a fire crystal in the socket.")
+    text(d, (MX0 + 18, TOP + 14), "Skills", 17, True)
+    text(d, (MX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
+    y = TOP + 52
+    for n, (sname, src, ep) in enumerate((("Quick Strike", "Sword", "8 EP"), ("Shield Bash", "Shield", "9 EP"), ("Flame Arc", "Fire", "6 EP")), 1):
+        cut(d, (MX0 + 18, y, MX1 - 18, y + 40), PLATE, STEEL, 6)
+        cut(d, (MX0 + 28, y + 9, MX0 + 50, y + 31), TEAL, CYAN, 4)
+        text(d, (MX0 + 39, y + 20), str(n), 13, True, anchor="mm")
+        text(d, (MX0 + 62, y + 20), sname, 16, True, anchor="lm")
+        text(d, (MX0 + 74 + d.textlength(sname, font=F(16, True)), y + 20), src, 13, fill=DIM, anchor="lm")
+        text(d, (MX1 - 30, y + 20), ep, 14, True, anchor="rm")
+        y += 48
+    details(d, "Weapon set 1", None, "Sword and shield · Fire", SW, None,
+            [("Power", "28"), ("Cells", "2")], "A plain soldier's blade, a shield, and a fire crystal.")
     footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Open"), ("Y", "Skills"), ("B", "Back")])
     return im
 
