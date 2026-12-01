@@ -8,6 +8,7 @@
 #include "UI/WoRIcon.h"
 
 class APawn;
+class UCharacterDataComponent;
 class UParty;
 class UTexture2D;
 class UWorld;
@@ -63,6 +64,9 @@ namespace WoRHubHUD
 	WORLD_OF_REFRACTION_API bool ShouldShowMoney(bool bNearVendor, float SecondsSinceChange);
 
 	WORLD_OF_REFRACTION_API FText BuildQuestLine(const UWorld *World);
+
+	/** S-24: the party member's body in this world (its live pools), or null when it has none here. */
+	WORLD_OF_REFRACTION_API const UCharacterDataComponent *FindLiveMember(const UWorld *World, const FGuid &MemberId);
 
 	// D-216, D-217, D-229, D-254
 	WORLD_OF_REFRACTION_API TArray<FBattleHUDCard> BuildPartyStrip(const UParty *Party, int32 PlayedSlot = INDEX_NONE,

@@ -15,6 +15,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "UObject/UObjectIterator.h"
 #include "Hub/HubInteract.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Combat/Battle/BattleHUDView.h"
@@ -95,6 +96,22 @@ FText WoRHubHUD::BuildQuestLine(const UWorld *World)
 	return WoRPauseMenu::IsInRun(World) ? WoRPauseMenu::GetTrackedLine(World) : FText::GetEmpty();
 }
 
+const UCharacterDataComponent *WoRHubHUD::FindLiveMember(const UWorld *World, const FGuid &MemberId)
+{
+	if (!World || !MemberId.IsValid())
+	{
+		return nullptr;
+	}
+	for (TObjectIterator<UCharacterDataComponent> It; It; ++It)
+	{
+		if (It->GetWorld() == World && It->PartyMemberId == MemberId && It->MaxHP > 0)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
 TArray<FBattleHUDCard> WoRHubHUD::BuildPartyStrip(const UParty *Party, int32 PlayedSlot, const UWorld *World)
 {
 	TArray<FBattleHUDCard> Cards;
@@ -127,9 +144,12 @@ TArray<FBattleHUDCard> WoRHubHUD::BuildPartyStrip(const UParty *Party, int32 Pla
 		Card.Name = WoRPlayerBuild::GetCardName(Data, Member.MemberId, World);  // D-229
 		// D-254
 		Card.bAlive = !Member.IsFallen();
-		const int32 MaxHP = Data->CalculateMaxHealth();
-		const int32 MaxEP = Data->CalculateMaxEnergy();
-		const int32 HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? MaxHP : Member.CurrentHP;
+		// S-24: a member standing in this world (the leader on the field) reads its live pools, as its fight will
+		// (world levels, gear, stones: RecomputeMaxPools); the asset's own figure only for a member with no body here.
+		const UCharacterDataComponent *Live = FindLiveMember(World, Member.MemberId);
+		const int32 MaxHP = Live ? Live->MaxHP : Data->CalculateMaxHealth();
+		const int32 MaxEP = Live ? Live->MaxEP : Data->CalculateMaxEnergy();
+		const int32 HP = Live ? Live->CurrentHP : Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? MaxHP : Member.CurrentHP;
 		const int32 EP = Member.GetShownEP(MaxEP);
 		Card.HPFraction = BattleHUDView::PoolFraction(HP, MaxHP);
 		Card.HPLine = BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), HP, MaxHP);

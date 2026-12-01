@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Character/PlayerBuild.h"
 #include "Field/FieldSkillTypes.h"
 #include "Infusion/ElementColors.h"
@@ -26,6 +27,7 @@ namespace
 	constexpr float HUB_HUD_TEST_JUST_CHANGED = 1.0f;
 	constexpr float HUB_HUD_TEST_NEVER_CHANGED = -1.0f;
 	constexpr int32 HUB_HUD_TEST_RUN_SEED = 503;
+	constexpr int32 HUB_HUD_TEST_GEAR_MAX_HP = 3;
 	const EInteractVerb HUB_HUD_TEST_VERBS[] = {EInteractVerb::Talk, EInteractVerb::Enter, EInteractVerb::Return,
 												EInteractVerb::Invite, EInteractVerb::Dismiss, EInteractVerb::Open,
 												EInteractVerb::Read, EInteractVerb::Challenge, EInteractVerb::PickUp,
@@ -93,6 +95,27 @@ void FHubHUDSpec::Define()
 		const TArray<FBattleHUDCard> Played = WoRHubHUD::BuildPartyStrip(Party, 1);
 		TestTrue(TEXT("B-503m4 (D-217): the played member first, then the rest in party order"),
 				 Played.Num() == 2 && Played[0].Name.ToString() == Hurt->Name && Played[1].Name.ToString() == Hub->Name);
+	});
+
+	It("S-24: a member with a body in the world reads its live max HP, as its fight does, not the asset's", [this]()
+	{
+		UParty *Party = NewObject<UParty>(GetTransientPackage());
+		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+		FPartyMember &Member = Party->Members.AddDefaulted_GetRef();
+		Member.CharacterData = Data;
+		Member.MemberId = FGuid::NewGuid();
+		const int32 LiveMax = Data->CalculateMaxHealth() + HUB_HUD_TEST_GEAR_MAX_HP;
+		Member.CurrentHP = LiveMax;
+		AActor *Body = TestWorld->SpawnCombatant(Data);
+		UCharacterDataComponent *Live = Body ? Body->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		if (!TestNotNull(TEXT("a body"), Live)) return;
+		Live->PartyMemberId = Member.MemberId;
+		Live->MaxHP = LiveMax;
+		Live->CurrentHP = LiveMax;
+
+		const TArray<FBattleHUDCard> Cards = WoRHubHUD::BuildPartyStrip(Party, INDEX_NONE, TestWorld->GetWorld());
+		TestTrue(TEXT("HP reads its live max, never over it"), Cards.Num() == 1 &&
+				 Cards[0].HPLine.ToString() == BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), LiveMax, LiveMax).ToString());
 	});
 
 	It("B-658: a Broken Darkness member's card reads 0 EP of its max with no carry, as its next fight starts; a carry still shows", [this]()
