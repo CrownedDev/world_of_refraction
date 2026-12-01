@@ -1777,6 +1777,12 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-294 — Broken Darkness absorbs much more from guarded hits (2026-12-01)
+**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain; Crown first chose a damage base, then raising the rates, then set the Guard at 50%) · **Changes:** ED-40 · **Job:** S-42
+The absorption still takes a share of the attacker's EP cost. Guard (block rate) 5% -> 50%; parry rate 10% -> 50%, so a Perfect Guard (parry rate x2) is 100% of the cost. Efficiency still multiplies it (rate x (1 + Efficiency factor x 8), `BrokenDarknessManager.cpp:939`, `ABSORPTION_EFFICIENCY_K`); overload, the no-absorb elements and the Reality drain stay as ED-40. A 30-EP fire spell gives 15 EP on a Guard, 30 on a Perfect, before Efficiency. A free (0-cost) attack still gives nothing. Crystals (ED-40b) are unchanged.
+**Why:** the boss rerun (editor job 34) gave 0 EP from guards all fight; 5% of a 30-EP spell is 1.5.
+**Known limit:** an enemy that only uses free attacks still feeds it nothing; the damage base is the fallback. Efficiency, the stat that grows absorption, comes from the authored spread and gear, not from pillar levels (pillars-only level-ups); the Broken Darkness Lord's Efficiency at a run start is to be measured.
+
 ### D-293 — Rule changes from the approved screen designs (2026-12-01)
 **Status:** DECIDED (Crown, 2026-12-01, approved in the design session `chore/ui-placeholder-designs`; recorded by the brain) · **Blocks:** S-29 to S-35
 Each item is detailed in its `BUILD.md` under `docs/Design/screen_mockups/`; the BUILD note is the spec.

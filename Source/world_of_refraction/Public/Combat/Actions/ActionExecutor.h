@@ -1339,6 +1339,25 @@ private:
 	FVector GridPosition = FVector::ZeroVector;
 	FRotator GridRotation = FRotator::ZeroRotator;
 	bool bHasGridPosition = false;
+	/** S-40: whose slot GridPosition is (an item use doesn't record one). */
+	TWeakObjectPtr<AActor> GridPositionOwner;
+
+	// ==================== FALLEN ACTOR HOME (S-40) ====================
+	/** How long a character that fell on its own action takes to move back to its slot. */
+	static constexpr float FALLEN_HOME_DASH_SECONDS = 0.3f; // TODO: tune with Crown in PIE
+	/** Closer than this to its slot counts as home (no move). */
+	static constexpr float FALLEN_HOME_TOLERANCE = 1.0f;
+
+	/** Every end of an action calls this for the actor: a fallen one away from its slot moves back quickly,
+	 *  then its downed pose plays there; anyone else just has its held fall released. */
+	void BringFallenHome(AActor *Actor);
+	void StepFallenHomeDash();
+	void EndFallenHomeDash();
+
+	TWeakObjectPtr<AActor> FallenDashActor;
+	FVector FallenDashStart = FVector::ZeroVector;
+	FVector FallenDashEnd = FVector::ZeroVector;
+	float FallenDashStartTime = 0.0f;
 
 protected:
 	/**
