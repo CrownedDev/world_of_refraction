@@ -324,12 +324,25 @@ void ABossArenaTrigger::Interact(APawn * /*Pawn*/)
 	GetWorldTimerManager().SetTimer(ChallengeTimer, this, &ABossArenaTrigger::ChallengeBoss, Look.CrackSeconds + Look.BreakSeconds, false);
 }
 
+void ABossArenaTrigger::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (GetWorldTimerManager().IsTimerActive(ChallengeTimer))
+	{
+		GetWorldTimerManager().ClearTimer(ChallengeTimer);
+		if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
+		{
+			Transition->Release();
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void ABossArenaTrigger::ChallengeBoss()
 {
 	UTrialRunSubsystem *TrialRun = GetTrialRun();
 	UCharacterData *Boss = GetBoss();
 	const TArray<UCharacterData *> BattleParty = GetLivingParty();
-	if (!TrialRun || !Boss || BattleParty.Num() == 0 || !TrialRun->GetActiveTrial())
+	if (!TrialRun || TrialRun->IsEncounterBeaten(GetFeatureId()) || !Boss || BattleParty.Num() == 0 || !TrialRun->GetActiveTrial())
 	{
 		UE_LOG(LogWoR, Warning, TEXT("[BossArena] %s - the run or party changed during the transition; not starting"), *GetName());
 		if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
