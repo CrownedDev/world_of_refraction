@@ -109,8 +109,9 @@ FRunPayout RunRewards::ScalePayout(const FRunPayout &Tally, ETrialDifficulty Dif
 	const float Scale = DifficultyScale(Difficulty) * (bBossBeaten ? 1.0f + BOSS_BEATEN_BONUS : 1.0f) * FMath::Max(Multiplier, 0.0f);
 	FRunPayout Paid;
 	Paid.HubGold = FMath::FloorToInt(Tally.HubGold * Scale);
-	Paid.GearEssence = FMath::FloorToInt(Tally.GearEssence * Scale);
 	Paid.SkillEssence = FMath::FloorToInt(Tally.SkillEssence * Scale);
+	// S-38: Dormant Essence (Gear + Skill, D-235) is floored once, so half of 7 + 7 is 7, not 3 + 3.
+	Paid.GearEssence = FMath::FloorToInt(Tally.GetDormantEssence() * Scale) - Paid.SkillEssence;
 	return Paid;
 }
 
