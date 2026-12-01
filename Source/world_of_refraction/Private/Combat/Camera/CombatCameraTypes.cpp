@@ -175,9 +175,10 @@ namespace CombatCameraTurnFit
 	// S-18 (D-074, Crown 2026-12-01: "see all of the characters at one time"): the turn view keeps its style's
 	// place when everything fits, else pulls its offset out by FIT_STEP at a time (rising as it goes) until every
 	// enemy and the hero are on screen; party mates join when that stays within MAX_MATE_FIT_SCALE. TODO: tune in PIE.
+	// TODO: the pulled-out place is not checked against walls (CameraFraming::IsCameraClear needs the world).
 	constexpr float FIT_STEP = 0.1f;
-	constexpr float MAX_ENEMY_FIT_SCALE = 6.0f;
-	constexpr float MAX_MATE_FIT_SCALE = 2.0f;
+	constexpr int32 MAX_ENEMY_FIT_STEPS = 50;  // 6x the style's offset
+	constexpr int32 MAX_MATE_FIT_STEPS = 10;   // 2x
 	constexpr float FIT_RISE_PER_SCALE = 80.0f;
 	constexpr float FIT_SCREEN_MARGIN = 0.1f;
 
@@ -191,25 +192,29 @@ namespace CombatCameraTurnFit
 	{
 		const FVector Offset = Location - Frame.Focus;
 		const FVector Flat(Offset.X, Offset.Y, 0.0f);
-		auto ViewAt = [&](float Scale)
-		{ return LookFrom(Frame.Focus + Flat * Scale + FVector::UpVector * (Offset.Z + (Scale - 1.0f) * FIT_RISE_PER_SCALE), LookAt); };
+		auto ViewAt = [&](int32 Steps)
+		{
+			const float Scale = 1.0f + Steps * FIT_STEP;
+			return LookFrom(Frame.Focus + Flat * Scale + FVector::UpVector * (Offset.Z + (Scale - 1.0f) * FIT_RISE_PER_SCALE), LookAt);
+		};
 
 		TArray<FVector> Needed = Frame.Enemies;
 		Needed.Add(Frame.Focus);
-		float Scale = 1.0f;
-		while (Scale < MAX_ENEMY_FIT_SCALE && !AllOnScreen(ViewAt(Scale), Needed))
+		int32 Steps = 0;
+		while (Steps < MAX_ENEMY_FIT_STEPS && !AllOnScreen(ViewAt(Steps), Needed))
 		{
-			Scale += FIT_STEP;
+			++Steps;
 		}
 		Needed.Append(Frame.PartyMates);
-		for (float WithMates = Scale; WithMates <= MAX_MATE_FIT_SCALE; WithMates += FIT_STEP)
+		for (int32 WithMates = Steps; WithMates <= MAX_MATE_FIT_STEPS; ++WithMates)
 		{
-			if (AllOnScreen(ViewAt(WithMates), Needed))
+			const FTransform View = ViewAt(WithMates);
+			if (AllOnScreen(View, Needed))
 			{
-				return ViewAt(WithMates);
+				return View;
 			}
 		}
-		return ViewAt(Scale);
+		return ViewAt(Steps);
 	}
 }
 
