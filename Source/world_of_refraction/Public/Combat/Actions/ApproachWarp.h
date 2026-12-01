@@ -35,4 +35,8 @@ namespace ApproachWarp
 													 float BurstSeconds = 0.0f);
 
 	WORLD_OF_REFRACTION_API FApproachBurst Measure(const UAnimMontage *Montage, float WarpDistance, float PlayRate, float BurstSeconds = 0.0f);
+
+	/** S-17b: when a moment PlainSeconds into the clip (its trigger time / play rate) really comes once the hop is slowed
+	 *  to the burst (StretchHop): unchanged before the window, later by the slowed part of the window inside or after it. */
+	WORLD_OF_REFRACTION_API float GetStretchedSeconds(const FApproachBurst &Burst, float PlainSeconds);
 }
