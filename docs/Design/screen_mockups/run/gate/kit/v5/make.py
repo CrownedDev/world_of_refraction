@@ -23,9 +23,9 @@ def top(d, member, cls, cells=None, saved=True):
     """v4's top without the cells strip: cells now sit on the Gear line (Crown)."""
     x = tabs(d, 48, 30, kv4.MEMBERS, member, lead="Q")
     text(d, (x + 4, 37), "E", 16, True, CYAN)
-    d.text((48, 84), "Starting kit", font=T(30), fill=TXT)
+    d.text((48, 84), "Starting equipment", font=T(30), fill=TXT)
     text(d, (290, 100), cls, 17, True, DIM)
-    text(d, (RX1, 34), "Saved: every trial starts with this." if saved else "Not set: trials start on the class kit.",
+    text(d, (RX1, 34), "Saved: every trial starts with this." if saved else "Not set: trials start on the class equipment.",
          15, True, GOOD if saved else WARN, anchor="ra")
 
 

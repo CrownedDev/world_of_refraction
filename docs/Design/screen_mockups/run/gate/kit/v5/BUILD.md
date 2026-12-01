@@ -1,4 +1,7 @@
-# Gate Starting kit v5: build note
+# Gate Starting equipment v5: build note
+
+**Player-facing word: "equipment", never "kit"** (Crown, 2026-12-01). Code names (`GateKit`, `Kit Sight`) stay; only
+on-screen text changes.
 
 Approved by Crown 2026-12-01 (the Generic screens `0_overview.png`, `1_gear.png`, `2_skills.png`). `make.py` redraws
 them. Replaces the plain row page `UGateKitWidget` (`Public/UI/Trial/GateKitWidget.h`, C++ placeholder, D-024). Same
@@ -24,8 +27,8 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 ## Screens
 
 ### 0. Overview (`0_overview.png`), where the page opens and where B returns
-- **Top:** member tabs (Q / E), "Starting kit", the class; top right the saved line (green "Saved: every trial starts
-  with this." / amber "Not set: trials start on the class kit.").
+- **Top:** member tabs (Q / E), "Starting equipment", the class; top right the saved line (green "Saved: every trial starts
+  with this." / amber "Not set: trials start on the class equipment.").
 - **Left:** "Gear" with **Cells** diamonds on the same line (used of budget). Entries, one line each: icon, set name,
   "kind · element", and a **"Skills n/m"** chip. Under them "+ Add gear" (no count). Then "Items · n of m slots":
   item rows (name, "xN of max M · from your inventory") and "+ Add item" (hidden when the slots are full).
