@@ -17,22 +17,31 @@ DARK = ELEMENT["Darkness"]
 PILLAR_C = (200, 170, 230)
 
 
+UP_C, DOWN_C = (110, 210, 130), (226, 96, 80)
+
+
 def screen_curses():
-    """Cleanse tab: the lit curse's penalty lines come from UCurseData StatPenalty / ResistancePenalty
-    (CurseData.h:40-44), added to every character the player owns while held (CurseSubsystem.cpp:296)."""
+    """Cleanse tab. Brands (Crown 2026-12-01: was "curses") can give and take: each line is one non-zero field of
+    UCurseData StatPenalty / ResistancePenalty (CurseData.h:40-44; today penalty only), added to every character the
+    player owns while held (CurseSubsystem.cpp:296)."""
     im, d = canvas("world")
-    vendor_top(d, "Spiritualist", "Cleanse a curse  ·  hub only", ["Buy", "Sell", "Repair", "Cleanse", "Dismantle", "Merge",
+    vendor_top(d, "Spiritualist", "Cleanse a brand  ·  hub only", ["Buy", "Sell", "Repair", "Cleanse", "Dismantle", "Merge",
                                                                      "Release"], 3,
                [("Gold", "1,240", GOLD_C), ("Pillar Essence", "340", PILLAR_C)])
     items = [dict(kind="Evolution", tier="E", col=DARK), dict(kind="Evolution", tier="D", col=ELEMENT["Fire"]),
              dict(kind="Evolution", tier="F", col=ELEMENT["Void"], locked=True)]
-    stock_left(d, "Your curses", "3 held", ["All"], items, 0, legend="can't cleanse (why: on the right)", cart=False)
-    middle_details(d, "Brittle Bones", "E", "Evolution", DARK, "Curse  ·  hits every character you own",
-                   [("Max HP", "−4"), ("Defence", "−2"), ("Fire resistance", "−5%"), ("Cleanse price", "40 Pillar Essence")],
-                   [], "While you hold it, these are taken from each of your characters. Cleansed, it can come back.")
+    stock_left(d, "Your brands", "3 held", ["All"], items, 0, legend="can't cleanse (why: on the right)", cart=False)
+    lines = [("Spell damage", "+6", UP_C), ("Max HP", "−4", DOWN_C), ("Defence", "−2", DOWN_C),
+             ("Fire resistance", "−5%", DOWN_C)]
+    middle_details(d, "Brittle Bones", "E", "Evolution", DARK, "Brand  ·  on every character you own",
+                   [(k, "") for k, _, _ in lines] + [("Cleanse price", "40 Pillar Essence")],
+                   [], "A brand gives and takes while you hold it. Cleansed, both go, and it can come back.")
+    for i, (_, v, c) in enumerate(lines):
+        text(d, (DX1 - 20, TOP + 250 + i * 24), v, 15, True, c, anchor="ra")
     details_right(d, "If you cleanse Brittle Bones (You)",
-                  [("Curses held", "3", "2", True), ("Max HP", "116", "120", True), ("Defence", "18", "20", True),
-                   ("Fire resistance", "−5%", "0%", True), ("Pillar Essence", "340", "300", None)], None, "", "")
+                  [("Brands held", "3", "2", None), ("Spell damage", "30", "24", False), ("Max HP", "116", "120", True),
+                   ("Defence", "18", "20", True), ("Fire resistance", "−5%", "0%", True),
+                   ("Pillar Essence", "340", "300", None)], None, "", "")
     footer(d, [("A", "Cleanse"), ("LB / RB", "Member"), ("Q / E", "Tab"), ("B", "Back")])
     return im
 
