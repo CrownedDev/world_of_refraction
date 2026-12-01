@@ -40,6 +40,24 @@ Water Lord (starter Bolt / Mend / Storm) casts Mend on the hero at 43/119:
 - Log: "Mend is a no-damage Ally spell: no hit, its effects go to 1 target(s)", then "restored 30 HP (25.0% of MaxHP) from Mend Effect".
 - On screen: a green **+30** over the hero; its card goes 43 → 73/119 (`heal2/cast/shot_step02_07000ms.png`).
 
+## Job 12: heals over time (after S-8, slice/trial 101b12aa8)
+Build OK, 2813 tests passed, 0 failed. S-8: a restore with Magnitude 0 reads Value (`ActionExecutor.cpp:6227-6236`). A per-turn payout ticks at the start of the holder's turn (`SkillEffectManager.cpp:1641-1647`).
+
+| Asset | Payload | Spell change |
+|---|---|---|
+| DA_Effect_Renewal (kept) | HealthRestore, Value 8, Magnitude 0, **Duration 4** (already > 0), Ally Single | none |
+| DA_Effect_Warmth (new) | HealthRestore, Value 8, Magnitude 0, Duration 3, Self Single | Warmth: BaseDamage 0, ReferencedEffects = Warmth |
+| DA_Effect_Hydration (new) | HealthRestore, Value 8, Magnitude 0, Duration 3, Self Single | Hydration: same |
+| DA_Effect_HealingSpring (new) | HealthRestore, Value 6, Magnitude 0, Duration 3, Ally All | Healing Spring: instant 15% (Heal_Group) replaced by this |
+
+The new effects are copies of Renewal, so their timing is also Persistent. The code switches a payout to StartOfOwnTurn anyway.
+
+**Validator:** I ran the DataValidation commandlet with the editor open. All 24 Restoration spells and effects "contain valid data", Cauterize included (it loads cleanly), with no warnings. Overall: 12 errors, 0 new.
+
+**PIE (Renewal):** I set the Water Lord's Gate kit spell 3 to Renewal, then cleared it again afterwards. The Water Lord cast Renewal on the hero in round 1. Log: "Applied Renewal Effect to BP_TestCharacterBase_C_1 (Duration: 4, Value: 8.0)", then at the hero's next turn start "healed 8 from Renewal Effect".
+- The hero was still at full HP at that turn start, so no number showed on screen.
+- When hurt, the hero is always hit again before its turn comes round: Generic Lord's Quick Strike does about 76, the enemy acts after each party member, and Defend didn't lower it. So a +8 on a hurt hero couldn't be seen in this fight. Shots are under `hot/`.
+
 ## Seen in passing
 - On loading the saved run: "Innate spell 'Healing Spring' not learned" (InnateSpell slots 13 and 16), twice.
 - The Water Lord's Skills now shows two kinds (Conjuration, Restoration), so S then S wraps back to Conjuration.
