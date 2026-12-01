@@ -144,4 +144,12 @@ protected:
 
 	UPROPERTY(EditInstanceOnly, Category = "Boss", meta = (EditCondition = "bOverrideAIDifficulty"))
 	EAIDifficulty Difficulty = EAIDifficulty::Hard;
+
+private:
+	// S-12 (D-212): the battle transition breaks the frame before the travel, as a field fight's join window lets it
+	void ChallengeBoss();
+
+	TArray<UCharacterData *> GetLivingParty() const;
+
+	FTimerHandle ChallengeTimer;
 };
