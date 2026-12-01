@@ -88,6 +88,7 @@ URestSpotWidget *URestSpotWidget::Open(APlayerController *PC)
 	InputMode.SetWidgetToFocus(Widget->TakeWidget());
 	PC->SetInputMode(InputMode);
 	PC->SetShowMouseCursor(true);
+	WoRMenuStyle::PaintButtonList(WoRMenuStyle::GatherButtons(Widget->WidgetTree), Widget->LitButton);  // S-25: focus on the lit row
 	return Widget;
 }
 

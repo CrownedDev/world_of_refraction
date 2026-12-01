@@ -237,7 +237,8 @@ namespace WoRMenuStyle
 		return Buttons;
 	}
 
-	/** Moves Lit off a hidden button (to the first shown) and tints the lit one. */
+	/** Moves Lit off a hidden button (to the first shown), tints the lit one and gives it Slate's focus.
+	 *  S-25: CommonUI turns pad A into a click on the focused widget (FCommonAnalogCursor), so focus must be the lit row. */
 	inline void PaintButtonList(TConstArrayView<UButton *> Buttons, int32 &Lit)
 	{
 		if (!Buttons.IsValidIndex(Lit) || !IsButtonShown(Buttons[Lit]))
@@ -247,6 +248,10 @@ namespace WoRMenuStyle
 		for (int32 Index = 0; Index < Buttons.Num(); ++Index)
 		{
 			Buttons[Index]->SetBackgroundColor(Index == Lit ? FocusColor : FLinearColor::White);
+		}
+		if (Buttons.IsValidIndex(Lit) && Buttons[Lit]->GetCachedWidget().IsValid() && Buttons[Lit]->GetOwningPlayer() && !Buttons[Lit]->HasAnyUserFocus())
+		{
+			Buttons[Lit]->SetFocus();
 		}
 	}
 
