@@ -127,7 +127,7 @@ FEnemyKitCard TrialKitSight::MakeCard(const UCharacterData &Enemy, const FRolled
 	return Card;
 }
 
-FAppraiseTag TrialKitSight::MakeAppraiseTag(const UCharacterData &Enemy, const FRolledEnemyKit &Kit, const FEnemyKitRollInput &Input)
+FAppraiseTag TrialKitSight::MakeAppraiseTag(const UCharacterData &Enemy, TConstArrayView<FRolledEnemyKit> TeamKits, const FEnemyKitRollInput &Input)
 {
 	FAppraiseTag Tag;
 	// TODO: character and gear names are FString assets; FText with B-127 (D-061).
@@ -141,7 +141,7 @@ FAppraiseTag TrialKitSight::MakeAppraiseTag(const UCharacterData &Enemy, const F
 												   : FText::Format(LOCTEXT("TierRange", "{0}–{1}"), WoRGameNames::GetTierLetter(Range.Min), WoRGameNames::GetTierLetter(Range.Max));
 	TSet<const UObject *> Listed;
 	bool bCrystalListed = false;
-	for (const FTrialDropUse &Use : TrialDrops::GatherUsed({Kit}))
+	for (const FTrialDropUse &Use : TrialDrops::GatherUsed(TeamKits))
 	{
 		FAppraiseTile Tile;
 		FText Kind;
@@ -292,8 +292,8 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 			UE_LOG(LogWoR, Log, TEXT("[KitSight]   also there: %s"), *WoRTrialPoolLook::GetKitCardString(MakeCard(*Team[Index], Kits[Index], /*bFull=*/true)));
 		}
 	}
-	// S-48: the Appraise tag over the enemy (replaces the kit card).
-	const FAppraiseTag Tag = MakeAppraiseTag(*Team[0], Kits[0], Input);
+	// S-48: the Appraise tag over the enemy (replaces the kit card); the whole team's kits, as the fight's drop roll (BattleGameMode FightUsed).
+	const FAppraiseTag Tag = MakeAppraiseTag(*Team[0], Kits, Input);
 	UE_LOG(LogWoR, Log, TEXT("[Appraise] %s"), *GetAppraiseTagString(Tag));
 	UAppraiseTagWidget::Open(PC, Tag, Nearest->GetOwner());
 	return FText::GetEmpty();

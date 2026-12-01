@@ -48,8 +48,8 @@ namespace TrialKitSight
 	// D-187
 	WORLD_OF_REFRACTION_API FEnemyKitCard MakeCard(const UCharacterData &Enemy, const FRolledEnemyKit &Kit, bool bFull);
 
-	/** S-48: the tiles are exactly what TrialDrops::Pick weights up for this enemy (TrialDrops::GatherUsed), kept only if the pool can drop it. */
-	WORLD_OF_REFRACTION_API FAppraiseTag MakeAppraiseTag(const UCharacterData &Enemy, const FRolledEnemyKit &Kit, const FEnemyKitRollInput &Input);
+	/** S-48: the tiles are exactly what TrialDrops::Pick weights up for this encounter (TrialDrops::GatherUsed over the team's kits), kept only if the pool can drop it. */
+	WORLD_OF_REFRACTION_API FAppraiseTag MakeAppraiseTag(const UCharacterData &Enemy, TConstArrayView<FRolledEnemyKit> TeamKits, const FEnemyKitRollInput &Input);
 	WORLD_OF_REFRACTION_API FString GetAppraiseTagString(const FAppraiseTag &Tag);
 
 	WORLD_OF_REFRACTION_API FText GetFieldRefusal(EKitSight Sight, int32 CurrentEP, float Distance);
