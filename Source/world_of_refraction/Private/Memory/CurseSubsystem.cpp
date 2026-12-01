@@ -286,8 +286,12 @@ void UCurseSubsystem::CountDown(EBrandDuration Kind)
 	}
 	for (const FName &CurseId : Ended)
 	{
+		const bool bLiftedThisEventBefore = LiftedThisEvent.Contains(CurseId);  // a cure this event keeps its mark
 		RemoveCurse(CurseId);
-		LiftedThisEvent.Remove(CurseId);
+		if (!bLiftedThisEventBefore)
+		{
+			LiftedThisEvent.Remove(CurseId);
+		}
 		UE_LOG(LogWoR, Log, TEXT("[Curse] %s ran out (D-296.1; it comes back if its giver's conditions are met again)"), *CurseId.ToString());
 	}
 }
