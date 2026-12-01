@@ -6,7 +6,14 @@
 #include "Loadout/LoadoutComponent.h"
 #include "Combat/TurnManager.h"
 #include "GameFramework/Character.h"
+#include "Animation/AnimMontage.h"
 #include "WoRLog.h"
+
+namespace
+{
+    /** S-22: how early before the enter montage's auto blend-out it is paused, so a frame step never misses it. */
+    constexpr float DOWNED_HOLD_MARGIN_SECONDS = 0.1f;
+}
 
 UCombatAnimInstance::UCombatAnimInstance()
 {
@@ -75,12 +82,19 @@ void UCombatAnimInstance::UpdateCombatState()
     if (!TurnMgr || !TurnMgr->IsCombatActive())
     {
         StopStanceMontage();
+        UpdateDowned(false);
         return;
     }
 
     if (!CharacterDataComponent || !CharacterDataComponent->CharacterData)
     {
         bIsArmed = false;
+        return;
+    }
+
+    UpdateDowned(!CharacterDataComponent->bIsAlive);
+    if (bShowingDowned)
+    {
         return;
     }
 
@@ -96,6 +110,61 @@ void UCombatAnimInstance::UpdateCombatState()
     {
         PlayStanceMontage();
         LastAppliedStance = DesiredStance;
+    }
+}
+
+void UCombatAnimInstance::UpdateDowned(bool bDown)
+{
+    if (!bDown)
+    {
+        if (bShowingDowned)
+        {
+            StopDownedMontage();
+            bShowingDowned = false;
+            UE_LOG(LogWoRCombat, Log, TEXT("[CombatAnimInstance] %s is up again - downed pose stopped"), *GetNameSafe(GetOwningActor()));
+        }
+        return;
+    }
+    const UCharacterData *Data = CharacterDataComponent ? CharacterDataComponent->CharacterData : nullptr;
+    if (!bShowingDowned)
+    {
+        bShowingDowned = true;
+        StopStanceMontage();
+        LastAppliedStance = nullptr;
+        CurrentDownedMontage = Data ? Data->DownedEnterMontage.LoadSynchronous() : nullptr;
+        if (CurrentDownedMontage)
+        {
+            Montage_Play(CurrentDownedMontage, 1.0f);
+        }
+        UE_LOG(LogWoRCombat, Log, TEXT("[CombatAnimInstance] %s is down - %s"), *GetNameSafe(GetOwningActor()),
+               CurrentDownedMontage ? *CurrentDownedMontage->GetName() : TEXT("no DownedEnterMontage set (stance idle stopped)"));
+        return;
+    }
+    if (CurrentDownedMontage && Montage_IsActive(CurrentDownedMontage))
+    {
+        // No downed idle set (e.g. an enemy's death clip): hold the enter's last pose instead of blending back to standing.
+        const float HoldAt = CurrentDownedMontage->GetPlayLength() - CurrentDownedMontage->BlendOut.GetBlendTime() - DOWNED_HOLD_MARGIN_SECONDS;
+        if (Data && Data->DownedIdleMontage.IsNull() && Montage_IsPlaying(CurrentDownedMontage) &&
+            Montage_GetPosition(CurrentDownedMontage) >= HoldAt)
+        {
+            Montage_Pause(CurrentDownedMontage);
+        }
+        return;
+    }
+    // The enter montage ended (or none is set): the downed idle, replayed each time it ends.
+    CurrentDownedMontage = Data ? Data->DownedIdleMontage.LoadSynchronous() : nullptr;
+    if (CurrentDownedMontage)
+    {
+        Montage_Play(CurrentDownedMontage, 1.0f);
+    }
+}
+
+void UCombatAnimInstance::StopDownedMontage()
+{
+    if (CurrentDownedMontage)
+    {
+        Montage_Stop(0.2f, CurrentDownedMontage);
+        CurrentDownedMontage = nullptr;
     }
 }
 
@@ -148,6 +217,10 @@ void UCombatAnimInstance::StopActionMontage()
 
 void UCombatAnimInstance::ResumeStanceMontage()
 {
+    if (CharacterDataComponent && !CharacterDataComponent->bIsAlive)
+    {
+        return; // S-22: a fallen character goes to its downed pose (UpdateDowned), never back to the stance idle
+    }
     PlayStanceMontage();
 }
 

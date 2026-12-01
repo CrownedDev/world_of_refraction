@@ -28,6 +28,7 @@ class USpellData;
 class UEvolutionItemData;
 class UInventoryData;
 class UCosmeticsData;
+class UAnimMontage;
 
 /**
  * Describes what a character loses/gains from evolution
@@ -135,6 +136,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Identity")
 	UTexture2D *Portrait = nullptr;
+
+	/** S-22: played once when the character falls in a fight (in place), then DownedIdleMontage holds the pose; both stop on a revive. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Downed")
+	TSoftObjectPtr<UAnimMontage> DownedEnterMontage;
+
+	/** S-22: plays after the enter montage, again each time it ends, while the character is down. Empty: the enter montage holds its last frame. A fallen character never plays its stance idle. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Downed")
+	TSoftObjectPtr<UAnimMontage> DownedIdleMontage;
 
 	/** What this character IS, not who is driving it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Origin")
