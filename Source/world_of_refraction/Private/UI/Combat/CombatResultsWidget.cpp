@@ -143,7 +143,7 @@ void UCombatResultsWidget::SetDroppedLines(const TArray<FText> &Lines)
         DroppedText->SetText(FText::Join(FText::FromString(CombatResultsStyle::DroppedLineBreak), Lines));
         DroppedText->SetVisibility(Lines.Num() > 0 ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
     }
-    UE_LOG(LogTemp, Log, TEXT("[CombatResults] Dropped: %s"), Lines.Num() > 0 ? *LastDroppedLines : TEXT("nothing"));
+    UE_LOG(LogTemp, Log, TEXT("[CombatResults] Drops: %s"), Lines.Num() > 0 ? *LastDroppedLines : TEXT("nothing"));
 }
 
 FString UCombatResultsWidget::GetResultsStateString() const
