@@ -131,6 +131,8 @@ void FBrokenDarknessSpec::Define()
 			if (!BD || !BDChar) return;
 			const float EfficiencyFactor = GetScalingFraction(ESubStat::Efficiency, BDChar->GetEffectiveEfficiencyMultiplier());
 			if (!TestEqual(TEXT("No Efficiency invested"), EfficiencyFactor, B287_NO_EFFICIENCY)) return;
+			if (!TestTrue(TEXT("The hit's full cost fits the EP pool, so overload doesn't clip the Perfect Guard"),
+						  BDChar->MaxEP >= B287_ED40_GUARDED_HIT_COST)) return;
 
 			TestEqual(TEXT("Guard: 50% of the cost"), EPFromOneGuard(false),
 					  FMath::RoundToInt(B287_ED40_GUARDED_HIT_COST * B287_ED40_GUARD_RATE));
