@@ -1,7 +1,7 @@
 # Combat Tier
 
 ## Overview
-Every combatant has a Combat Tier, F to S (D-118). It is the average tier of the gear that counts and of the skills the loadout offers, rounded down (Q-325, Destiny 2's Power). On an enemy it sets the tier-power HP (B-224b) and its level drops (B-223). On a player it is shown only: no stats, and the pillars are unchanged.
+Every combatant has a Combat Tier, F to S (D-118). It is the average tier of the gear that counts and of the skills the loadout offers, rounded down (Q-325, Destiny 2's Power). On an enemy it sets the tier-power HP (B-224b), its damage factor (Q-S9: Tier F x0.4) and its level drops (B-223). On a player it is shown only: no stats, and the pillars are unchanged.
 
 ## Architecture
 - `WoRCombatTier` (`Public/Combat/Tier/CombatTier.h`), free functions:
@@ -30,3 +30,4 @@ Every combatant has a Combat Tier, F to S (D-118). It is the average tier of the
 | Date | Change | Branch |
 |---|---|---|
 | 2026-11-03 | B-325 (D-118, Q-325): created. Enemies' HP and level drops read it; panels show it; spec `WoR.Combat.CombatTier`. Unbuilt (cloud). | feature/B-325-combat-tier |
+| 2026-12-01 | S-9b (Q-S9, ER-48): an enemy's damage follows its Combat Tier too: `TrialGate::GetEnemyTierDamageMultiplier` (Tier F x0.4, E..S x1.0, TODO: tune), applied in `ApplyEnemyRankHealth` as a persistent gear-flagged DamageDebuff. | `fix/S-9b-defend-damage-taken` |

@@ -96,6 +96,11 @@ namespace CombatConstants
     // ED-17
     constexpr float DAMAGE_TAKEN_DOWN_CAP_PERCENT = 90.0f;
 
+    // ET-20, Q-S9: Defend halves damage taken until the defender's next turn
+    constexpr int32 DEFEND_EFFECT_ID = 9999;
+    constexpr float DEFEND_DAMAGE_TAKEN_DOWN_PERCENT = 50.0f;
+    constexpr int32 DEFEND_TURNS = 1;
+
     constexpr float SPELL_SPEED_BASE = 1.0f;
     constexpr float SPELL_SPEED_PER_POINT = STAT_MULT_PER_POINT;
 

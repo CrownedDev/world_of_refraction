@@ -3142,16 +3142,16 @@ FActionResult UActionExecutor::ExecuteDefend(AActor *Defender)
 		return Result;
 	}
 
-	// Apply defense buff
+	// ET-20 (Q-S9): half damage taken until your next turn, not +50% of a Defense that is ~1% early on
 	USkillEffectManager *StatusManager = GetSkillEffectManager();
 	if (StatusManager)
 	{
 		FActiveSkillEffect DefendBuff = FActiveSkillEffect::CreateBuff(
 			TEXT("Defending"),
-			9999, // Special ID for defend
-			ESkillEffectType::DefenseBuff,
-			50.0f, // 50% defense boost
-			1);	   // Lasts until next turn
+			CombatConstants::DEFEND_EFFECT_ID,
+			ESkillEffectType::ReduceDamageTaken,
+			CombatConstants::DEFEND_DAMAGE_TAKEN_DOWN_PERCENT,
+			CombatConstants::DEFEND_TURNS);
 
 		StatusManager->ApplyEffect(Defender, DefendBuff, Defender, TEXT("Defend"), -1);
 		Result.StatusEffectsApplied = 1;

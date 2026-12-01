@@ -109,6 +109,22 @@ void FTrialGateSpec::Define()
 		TestTrue(TEXT("Damage raised"), Effects->GetTotalStatModifier(Hard->GetOwner(), ESkillEffectType::DamageBuff) > 0.0f);
 	});
 
+	It("Q-S9: a Tier F enemy deals x0.4 damage, a Tier E one is unchanged (ER-48)", [this]()
+	{
+		UCharacterDataComponent *TierF = SpawnEnemy();
+		UCharacterDataComponent *TierE = SpawnEnemy();
+		USkillEffectManager *Effects = TestWorld->GetSubsystem<USkillEffectManager>();
+		if (!TestTrue(TEXT("Enemies and effect manager"), TierF && TierE && Effects)) return;
+		TestEqual(TEXT("F table entry"), TrialGate::GetEnemyTierDamageMultiplier(EItemTier::F_Tier), 0.4f);
+		TestEqual(TEXT("E table entry"), TrialGate::GetEnemyTierDamageMultiplier(EItemTier::E_Tier), 1.0f);
+
+		TestTrue(TEXT("F applied"), TrialGate::ApplyEnemyRankHealth(TierF->GetOwner(), 1.0f, EEncounterRank::Normal));
+		TestEqual(TEXT("F: 60% damage down"), Effects->GetTotalStatModifier(TierF->GetOwner(), ESkillEffectType::DamageDebuff), 60.0f,
+				  KINDA_SMALL_NUMBER);
+		TestTrue(TEXT("E applied"), TrialGate::ApplyEnemyRankHealth(TierE->GetOwner(), 1.0f, EEncounterRank::Normal, /*TierSteps=*/1));
+		TestEqual(TEXT("E: no damage change"), Effects->GetTotalStatModifier(TierE->GetOwner(), ESkillEffectType::DamageDebuff), 0.0f);
+	});
+
 	It("can't be cleansed away", [this]()
 	{
 		UCharacterDataComponent *Hard = SpawnEnemy();
