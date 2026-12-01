@@ -309,9 +309,37 @@ void FTrialClassDefaultsSpec::Define()
 		const FWornGear *Start = Pool->GetRunStartWornGear().Find(Key());
 		TestTrue(TEXT("its home innate spells wait at home"), Start && Start->InnateSpells.Num() == 1 && !StartKit.InnateSpellPicks.Contains(Start->InnateSpells[0]));
 		const TArray<TObjectPtr<USpellData>> Home = Start ? Start->InnateSpells : TArray<TObjectPtr<USpellData>>();
+		TestEqual(TEXT("D-292: and 2 run-only Energy Potions"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()),
+				  StartKitRules::STARTER_ITEM_COUNT);
 		Pool->CloseRun(EPoolRunEnding::Kept);
 		const FWornGear *After = Pool->GetWornGear(Key());
 		TestTrue(TEXT("a kept run gives its own innate spells back"), After && After->InnateSpells == Home);
+		TestEqual(TEXT("D-292: the unused potions are taken back"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()), 0);
+	});
+
+	It("D-292: gives a Refractor with no Gate kit its Energy Potions through the starter list's picks, the Void Market's extra supply too", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UVoidMarketSubsystem *Market = UVoidMarketSubsystem::Get(TestWorld->GetWorld());
+		if (!TestNotNull(TEXT("market"), Market)) return;
+		FVoidMarketUpgrade Pouch;
+		Pouch.Id = TEXT("Pouch");
+		Pouch.Kind = EVoidUpgradeKind::StarterItemSupply;
+		Pouch.Amount = 1;
+		UVoidMarketData *Data = NewObject<UVoidMarketData>(GetTransientPackage());
+		Data->Upgrades = {Pouch};
+		Market->SetDataForTest(Data);
+		Market->GrantForDebug(Pouch.Id);
+
+		Member->CharacterClass = ECharacterClass::Caster;
+		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());
+		Kits->StarterList.Spells = {NewObject<USpellData>(GetTransientPackage())};
+		TrialRun->StartRunGearAndGold();
+		TestEqual(TEXT("2 potions plus the extra supply"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()),
+				  StartKitRules::STARTER_ITEM_COUNT + Pouch.Amount);
+		Pool->CloseRun(EPoolRunEnding::Quit);
+		Market->SetDataForTest(nullptr);
+		Market->ResetForDebug();
 	});
 
 	It("keeps the class kit's starting skills and a same piece's crystal under a Gate kit; an empty Gate kit keeps the class gear (D-288)", [this]()
