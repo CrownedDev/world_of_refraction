@@ -7,10 +7,12 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
+#include "Components/ScaleBox.h"
 #include "Components/ProgressBar.h"
 #include "Combat/Actions/ActionExecutor.h"
 #include "Infusion/InfusionVFXComponent.h"
 #include "Skills/Definitions/AbilityData.h"
+#include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Combat/CombatConstants.h"
@@ -45,6 +47,10 @@
 namespace
 {
 	constexpr int32 BATTLE_HUD_SETTLE_FRAMES = 3;
+	constexpr float BATTLE_HUD_TEST_EFFECT_PERCENT = 20.0f;
+	constexpr int32 BATTLE_HUD_TEST_EFFECT_TURNS = 2;
+	constexpr int32 BATTLE_HUD_TEST_EFFECT_STACKS = 3;
+	constexpr int32 BATTLE_HUD_TEST_SHORT_LETTERS = 3;
 	constexpr int32 BATTLE_HUD_HIT = 1;
 	constexpr int32 BATTLE_HUD_NUMBER = 45;
 	constexpr float BATTLE_HUD_WEAK = 1.5f;
@@ -157,13 +163,54 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("the battle card's width"), Parts.bFixedWidth);
 		});
 
+		It("S-24: keeps every card's name on one line, shrinking a long one to fit, never wrapping or cutting it", [this]()
+		{
+			UWidgetTree *Tree = NewObject<UWidgetTree>(GetTransientPackage());
+			for (const EBattleCardLevel Level : {EBattleCardLevel::Hub, EBattleCardLevel::Trial, EBattleCardLevel::Battle})
+			{
+				FBattleHUDCard Card;
+				Card.bParty = true;
+				BattleHUDCard::Build(Tree, Card, Level);
+				const UScaleBox *Fit = Card.NameText ? Cast<UScaleBox>(Card.NameText->GetParent()) : nullptr;
+				TestTrue(TEXT("the name sits in a shrink-only fit"), Fit && Fit->GetStretch() == EStretch::ScaleToFit &&
+							 Fit->GetStretchDirection() == EStretchDirection::DownOnly);
+				TestFalse(TEXT("and never wraps"), Card.NameText && Card.NameText->GetAutoWrapText());
+			}
+		});
+
+		It("S-24: draws each effect as a badge, tinted buff or debuff, with its stacks or turns", [this]()
+		{
+			FActiveSkillEffect Debuff;
+			Debuff.EffectType = ESkillEffectType::DefenseDebuff;
+			Debuff.EffectValue = BATTLE_HUD_TEST_EFFECT_PERCENT;
+			Debuff.RemainingTurns = BATTLE_HUD_TEST_EFFECT_TURNS;
+			FActiveSkillEffect Buff;
+			Buff.EffectType = ESkillEffectType::BodyBuff;
+			Buff.EffectValue = BATTLE_HUD_TEST_EFFECT_PERCENT;
+			Buff.bPermanent = true;
+			Buff.bCanStack = true;
+			Buff.CurrentStacks = BATTLE_HUD_TEST_EFFECT_STACKS;
+			const TArray<FBattleEffectBadge> Badges = BattleHUDView::MakeEffectBadges({Debuff, Buff});
+			if (!TestEqual(TEXT("one badge per effect"), Badges.Num(), 2)) return;
+			TestTrue(TEXT("a debuff: its kind, the debuff tint, its turns"), Badges[0].Type == ESkillEffectType::DefenseDebuff && !Badges[0].bBuff &&
+						 Badges[0].Count.ToString() == FString::FromInt(BATTLE_HUD_TEST_EFFECT_TURNS));
+			TestTrue(TEXT("a stacking buff: the buff tint, its stacks"), Badges[1].bBuff &&
+						 Badges[1].Count.ToString() == FString::Printf(TEXT("x%d"), BATTLE_HUD_TEST_EFFECT_STACKS));
+			TestFalse(TEXT("a fallback chip for a kind with no icon"), Badges[0].ShortLabel.IsEmpty());
+			TestTrue(TEXT("at most three letters"), Badges[0].ShortLabel.ToString().Len() <= BATTLE_HUD_TEST_SHORT_LETTERS);
+
+			TArray<FActiveSkillEffect> Many;
+			Many.Init(Debuff, BattleCardStyle::MaxEffectBadges + 1);
+			TestEqual(TEXT("no more badges than the card has room for"), BattleHUDView::MakeEffectBadges(Many).Num(), BattleCardStyle::MaxEffectBadges);
+		});
+
 		It("shows everything in a battle, and an enemy its bars and statuses (Q-391)", [this]()
 		{
 			const FBattleCardParts Party = BattleHUDCard::GetParts(EBattleCardLevel::Battle, /*bParty=*/true);
 			TestTrue(TEXT("a party card has every part"), Party.bHPBar && Party.bHPLine && Party.bEPLine && Party.bBuildupBar &&
 															  Party.bBuildupLine);
 			TestFalse(TEXT("but no action pips: they are on the command menu's tab (D-260)"), Party.bActions);
-			TestFalse(TEXT("and no statuses: they are in Intel (D-261)"), Party.bStatus);
+			TestTrue(TEXT("and its effect badges (S-24, Crown 2026-12-01; the names stay in Intel)"), Party.bStatus);
 			const FBattleCardParts Enemy = BattleHUDCard::GetParts(EBattleCardLevel::Battle, /*bParty=*/false);
 			TestTrue(TEXT("an enemy: the bars and statuses"), Enemy.bHPBar && Enemy.bBuildupBar && Enemy.bStatus);
 			TestFalse(TEXT("an enemy: no numbers or actions"), Enemy.bHPLine || Enemy.bEPLine || Enemy.bBuildupLine || Enemy.bActions);
@@ -189,7 +236,8 @@ void FBattleHUDSpec::Define()
 						 Card.Frame->GetVisibility() == ESlateVisibility::HitTestInvisible && Card.Frame->GetToolTipText().IsEmpty() &&
 							 !Card.Frame->GetToolTip());
 				TestEqual(TEXT("actions"), Card.ActionsText != nullptr, Parts.bActions);
-				TestEqual(TEXT("statuses"), Card.StatusText != nullptr, Parts.bStatus);
+				TestEqual(TEXT("effect badges (S-24)"), Card.BadgeRow != nullptr && Card.BadgePlates.Num() == BattleCardStyle::MaxEffectBadges, Parts.bStatus);
+				TestNull(TEXT("no effects text line (S-24)"), Card.StatusText.Get());
 				BattleHUDCard::Push(Card);
 			}
 		});
@@ -205,7 +253,7 @@ void FBattleHUDSpec::Define()
 			{
 				return;
 			}
-			TestNull(TEXT("no status line on a party card: its effects are in Intel (D-261)"), Card.StatusText.Get());
+			TestTrue(TEXT("a party card shows effect badges, not a status line (S-24)"), Card.BadgeRow && !Card.StatusText);
 			BattleHUDCard::Push(Card);
 			BattleHUDCard::SetCompact(Card, true);
 			TestEqual(TEXT("compact: the narrow width"), Card.WidthBox->GetWidthOverride(), BattleCardStyle::CompactCardWidth);
@@ -690,8 +738,24 @@ void FBattleHUDSpec::Define()
 			constexpr int32 HERO_CARD = 1;
 			HUD->Initialise({Bystander, Hero}, {Foe});
 			TestEqual(TEXT("Hero is acting: Hero's card is featured, not the first card"), HUD->GetFeaturedCardIndex(), HERO_CARD);
-			TestTrue(TEXT("wor.UI.Print marks the featured card and the compact one"),
-					 HUD->GetBattleHUDString().Contains(TEXT("featured (full card)")) && HUD->GetBattleHUDString().Contains(TEXT("| compact")));
+			TestTrue(TEXT("wor.UI.Print marks the featured card"), HUD->GetBattleHUDString().Contains(TEXT("featured (menu above)")));
+			// S-24 (Crown): every party card full and in party order, whoever acts
+			const auto CardLeft = [HUD](int32 Index)
+			{
+				const UBorder *Frame = HUD->GetCards()[Index].Frame;
+				const UOverlaySlot *CardSlot = Frame ? Cast<UOverlaySlot>(Frame->Slot) : nullptr;
+				return CardSlot ? CardSlot->GetPadding().Left : -1.0f;
+			};
+			const TSharedRef<SWidget> Built = HUD->TakeWidget();
+			const auto IsFullWidth = [HUD](int32 Index)
+			{
+				const USizeBox *WidthBox = HUD->GetCards()[Index].WidthBox;
+				return WidthBox && WidthBox->GetWidthOverride() == BattleCardStyle::CardWidth;
+			};
+			const float BystanderLeft = CardLeft(0);
+			const float HeroLeft = CardLeft(HERO_CARD);
+			TestTrue(TEXT("both cards full width, Bystander first, Hero after it"),
+					 IsFullWidth(0) && IsFullWidth(HERO_CARD) && BystanderLeft == 0.0f && HeroLeft > BystanderLeft);
 
 			UBattleCommandMenuWidget *MenuWidget = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
 			if (TestNotNull(TEXT("command menu widget"), MenuWidget))
@@ -704,6 +768,7 @@ void FBattleHUDSpec::Define()
 					TestTrue(TEXT("it is Foe's turn"), Orchestrator->GetCurrentActor() == Foe);
 					TestFalse(TEXT("Hero's card is no longer marked acting"), HUD->GetCards()[HERO_CARD].bActing);
 					TestEqual(TEXT("Hero's card stays featured through the enemy's turn"), HUD->GetFeaturedCardIndex(), HERO_CARD);
+					TestTrue(TEXT("no card moved on the turn change"), CardLeft(0) == BystanderLeft && CardLeft(HERO_CARD) == HeroLeft);
 				}
 				MenuWidget->Teardown();
 			}
@@ -1165,8 +1230,8 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("no tier line drawn on any card"), !Cards[FoeCard].TierText && !Cards[CardOf(Hero)].TierText);
 			TestTrue(TEXT("the enemy card keeps its HP bar"), Cards[FoeCard].HPBar != nullptr);
 			TestTrue(TEXT("the fresh foe has no effects"), Cards[FoeCard].StatusLine.IsEmpty());
-			TestTrue(TEXT("so its status row takes no space"),
-					 Cards[FoeCard].StatusText && Cards[FoeCard].StatusText->GetVisibility() == ESlateVisibility::Collapsed);
+			TestTrue(TEXT("so its badge row takes no space (S-24)"),
+					 Cards[FoeCard].BadgeRow && Cards[FoeCard].BadgeRow->GetVisibility() == ESlateVisibility::Collapsed);
 			const int32 HeroCard = CardOf(Hero);
 			const FByteProperty *Justify = CastField<FByteProperty>(UTextBlock::StaticClass()->FindPropertyByName(TEXT("Justification")));
 			for (const int32 Card : {HeroCard, FoeCard})

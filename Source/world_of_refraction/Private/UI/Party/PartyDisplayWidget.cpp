@@ -10,6 +10,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
+#include "Trial/LevelDropPlacement.h"
 #include "UI/Combat/CharacterPanelWidget.h"
 
 namespace PartyDisplayConstants
@@ -131,7 +132,8 @@ void UPartyDisplayWidget::RefreshFromParty()
 			const FPartyMember &Member = Party->Members[i];
 			UCharacterData *Data = Member.CharacterData;
 			Panel->SetVisibility(ESlateVisibility::Visible);
-			Panel->InitialiseForData(Data, /*bIsLeader=*/i == 0, Member.CurrentHP, Member.CurrentEP, Member.IsBrokenDarkness());
+			const WoRLevelDrops::FShownPools Pools = WoRLevelDrops::GetShownPools(GetWorld(), Member);  // S-24
+			Panel->InitialiseForData(Data, /*bIsLeader=*/i == 0, Member.CurrentHP, Member.CurrentEP, Member.IsBrokenDarkness(), Pools.MaxHP, Pools.MaxEP);
 			LastPanelNames[i] = Data ? Data->Name : FString();
 		}
 		else

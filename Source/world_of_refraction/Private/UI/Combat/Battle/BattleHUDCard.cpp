@@ -8,9 +8,13 @@
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
+#include "Components/Image.h"
+#include "Engine/Texture2D.h"
+#include "UI/WoRIconTable.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
+#include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
@@ -80,6 +84,92 @@ namespace
 			RowSlot->SetPadding(FMargin(RowPadding));
 		}
 		return BarSize;
+	}
+
+	// S-24
+	void BuildBadgeRow(UWidgetTree *Tree, FBattleHUDCard &Card, UVerticalBox *Rows)
+	{
+		using namespace BattleCardStyle;
+
+		Card.BadgeRow = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		Card.BadgeRow->SetVisibility(ESlateVisibility::Collapsed);
+		if (UVerticalBoxSlot *RowSlot = Rows->AddChildToVerticalBox(Card.BadgeRow))
+		{
+			RowSlot->SetPadding(FMargin(RowPadding));
+			RowSlot->SetHorizontalAlignment(HAlign_Center);
+		}
+		for (int32 Index = 0; Index < MaxEffectBadges; ++Index)
+		{
+			UBorder *Plate = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+			Plate->SetPadding(FMargin(BattleCardStyle::EffectBadgePadding));
+			USizeBox *Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+			Size->SetWidthOverride(EffectBadgeSize);
+			Size->SetHeightOverride(EffectBadgeSize);
+			Plate->SetContent(Size);
+			UOverlay *Layers = Tree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+			Size->AddChild(Layers);
+
+			UImage *Icon = Tree->ConstructWidget<UImage>(UImage::StaticClass());
+			if (UOverlaySlot *IconSlot = Layers->AddChildToOverlay(Icon))
+			{
+				IconSlot->SetHorizontalAlignment(HAlign_Fill);
+				IconSlot->SetVerticalAlignment(VAlign_Fill);
+			}
+			const auto AddLabel = [Tree, Layers](EHorizontalAlignment HAlign, EVerticalAlignment VAlign)
+			{
+				UTextBlock *Label = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+				FSlateFontInfo Font = Label->GetFont();
+				Font.Size = EffectBadgeFontSize;
+				Font.OutlineSettings.OutlineSize = BarTextOutlineSize;
+				Font.OutlineSettings.OutlineColor = BarTextOutlineColor;
+				Label->SetFont(Font);
+				Label->SetColorAndOpacity(FSlateColor(TextColor));
+				if (UOverlaySlot *LabelSlot = Layers->AddChildToOverlay(Label))
+				{
+					LabelSlot->SetHorizontalAlignment(HAlign);
+					LabelSlot->SetVerticalAlignment(VAlign);
+				}
+				return Label;
+			};
+			UTextBlock *Short = AddLabel(HAlign_Center, VAlign_Center);
+			UTextBlock *Count = AddLabel(HAlign_Right, VAlign_Bottom);
+
+			if (UHorizontalBoxSlot *PlateSlot = Card.BadgeRow->AddChildToHorizontalBox(Plate))
+			{
+				PlateSlot->SetPadding(FMargin(EffectBadgeGap, 0.0f));
+			}
+			Card.BadgePlates.Add(Plate);
+			Card.BadgeIcons.Add(Icon);
+			Card.BadgeLabels.Add(Short);
+			Card.BadgeCounts.Add(Count);
+		}
+	}
+
+	void PushBadges(const FBattleHUDCard &Card)
+	{
+		using namespace BattleCardStyle;
+
+		if (!Card.BadgeRow)
+		{
+			return;
+		}
+		Card.BadgeRow->SetVisibility(Card.Badges.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		for (int32 Index = 0; Index < Card.BadgePlates.Num(); ++Index)
+		{
+			const bool bShown = Card.Badges.IsValidIndex(Index);
+			Card.BadgePlates[Index]->SetVisibility(bShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			if (!bShown)
+			{
+				continue;
+			}
+			const FBattleEffectBadge &Badge = Card.Badges[Index];
+			Card.BadgePlates[Index]->SetBrush(FSlateColorBrush(Badge.bBuff ? BuffBadgeColor : DebuffBadgeColor));
+			UTexture2D *Texture = WoRIcons::GetEffectKind(Badge.Type, Badge.Element);
+			Card.BadgeIcons[Index]->SetBrushFromTexture(Texture);
+			Card.BadgeIcons[Index]->SetVisibility(Texture ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+			Card.BadgeLabels[Index]->SetText(Texture ? FText::GetEmpty() : Badge.ShortLabel);
+			Card.BadgeCounts[Index]->SetText(Badge.Count);
+		}
 	}
 
 	void BuildHPGhost(UWidgetTree *Tree, FBattleHUDCard &Card)
@@ -207,7 +297,7 @@ FBattleCardParts BattleHUDCard::GetParts(EBattleCardLevel Level, bool bParty)
 	Parts.bHPLine = Parts.bEPLine = Level != EBattleCardLevel::Hub && bParty;
 	Parts.bBuildupLine = Level == EBattleCardLevel::Battle && bParty;
 	Parts.bActions = false; // B-436g (D-260): the pips moved to the command menu's tab; OBSOLETE with ActionsText, kept until PIE (docs/PIE/Sweep.md)
-	Parts.bStatus = Level == EBattleCardLevel::Battle && !bParty;  // D-261
+	Parts.bStatus = Level == EBattleCardLevel::Battle;  // S-24 (Crown 2026-12-01): effect badges on every fight card; D-261's names stay in Intel
 	Parts.bTier = false;
 	Parts.bFixedWidth = Level != EBattleCardLevel::Hub;
 	return Parts;
@@ -247,9 +337,23 @@ UBorder *BattleHUDCard::Build(UWidgetTree *Tree, FBattleHUDCard &Card, EBattleCa
 	UVerticalBox *Rows = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Width->AddChild(Rows);
 
-	Card.NameText = AddText(Tree, Rows, NameFontSize);
-	Card.NameText->SetAutoWrapText(Parts.bFixedWidth);
+	// S-24 (Crown, 2026-12-01: "Names should be on one line"): never wrapped or cut; a name wider than the card shrinks to fit.
+	UScaleBox *NameFit = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
+	NameFit->SetStretch(EStretch::ScaleToFit);
+	NameFit->SetStretchDirection(EStretchDirection::DownOnly);
+	if (UVerticalBoxSlot *FitSlot = Rows->AddChildToVerticalBox(NameFit))
+	{
+		FitSlot->SetPadding(FMargin(RowPadding));
+		FitSlot->SetHorizontalAlignment(HAlign_Fill);
+	}
+	Card.NameText = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
+	FSlateFontInfo NameFont = Card.NameText->GetFont();
+	NameFont.Size = NameFontSize;
+	Card.NameText->SetFont(NameFont);
+	Card.NameText->SetColorAndOpacity(FSlateColor(TextColor));
+	Card.NameText->SetAutoWrapText(false);
 	Card.NameText->SetJustification(ETextJustify::Center);
+	NameFit->AddChild(Card.NameText);
 	Card.DetailText = AddText(Tree, Rows, LineFontSize);  // D-229
 
 	// Q-391
@@ -285,7 +389,7 @@ UBorder *BattleHUDCard::Build(UWidgetTree *Tree, FBattleHUDCard &Card, EBattleCa
 	}
 	if (Parts.bStatus)
 	{
-		Card.StatusText = AddText(Tree, Rows, LineFontSize);
+		BuildBadgeRow(Tree, Card, Rows);
 	}
 	if (Parts.bTier)
 	{
@@ -340,11 +444,7 @@ void BattleHUDCard::Push(const FBattleHUDCard &Card)
 		Card.EPText->SetColorAndOpacity(FSlateColor(Card.EPColour));
 	}
 	SetTextSafe(Card.ActionsText, Card.ActionsLine);
-	SetTextSafe(Card.StatusText, Card.StatusLine);
-	if (Card.StatusText)
-	{
-		Card.StatusText->SetVisibility(Card.StatusLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-	}
+	PushBadges(Card);
 	SetTextSafe(Card.TierText, Card.TierLine);
 	if (Card.Frame)
 	{
@@ -383,7 +483,6 @@ void BattleHUDCard::SetCompact(const FBattleHUDCard &Card, bool bCompact)
 	ShowIf(Card.DetailText, !bCompact && !Card.DetailLine.IsEmpty());
 	ShowIf(Card.EPRow, !bCompact && Card.bShowEP);
 	ShowIf(Card.ActionsText, !bCompact);
-	ShowIf(Card.StatusText, !bCompact && !Card.StatusLine.IsEmpty());
 }
 
 void BattleHUDCard::SetHPPulse(const FBattleHUDCard &Card, float Opacity)

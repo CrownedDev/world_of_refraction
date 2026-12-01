@@ -66,9 +66,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Character Panel")
 	void InitialiseForActor(AActor *InActor);
 
-	/** Roster mode: static template text from the asset alone — no actor, no delegate binds, bBound stays false. bIsLeader suffixes the name with " (You)" — slot 0 is the player per the design lock. */
+	/** Roster mode: static template text from the asset alone — no actor, no delegate binds, bBound stays false. bIsLeader suffixes the name with " (You)" — slot 0 is the player per the design lock.
+	 *  S-24: InMaxHP / InMaxEP are the member's shown max (WoRLevelDrops::GetShownPools); 0 reads the asset's formula. */
 	UFUNCTION(BlueprintCallable, Category = "Character Panel")
-	void InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP = -1, int32 InCurrentEP = -1, bool bInBrokenDarkness = false);
+	void InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP = -1, int32 InCurrentEP = -1, bool bInBrokenDarkness = false,
+						   int32 InMaxHP = 0, int32 InMaxEP = 0);
 
 	/** Ghost slot: "Empty" name, everything else blank/collapsed, portrait
 	 *  placeholder dimmed to GhostAlpha. */
@@ -248,7 +250,7 @@ private:
 
 	void SetWorldStatsRowVisible(bool bVisible);
 
-	void ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness);
+	void ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness, int32 InMaxHP, int32 InMaxEP);
 
 	void RefreshEffectsList();
 	void SetBarSafe(UProgressBar *Bar, float Percent);
