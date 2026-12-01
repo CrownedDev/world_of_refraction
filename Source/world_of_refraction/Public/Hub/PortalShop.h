@@ -17,6 +17,8 @@ namespace PortalShopRules
 	constexpr ECurrencyType PRICE_CURRENCY = ECurrencyType::Prisms;
 	// TODO: tune. One starter weapon or ring for one run.
 	constexpr int32 GEAR_PRICE = 100;
+	// D-289 (refined): one general point per hero, its pillar picked by the player.
+	constexpr int32 POINTS_PER_HERO = 1;
 }
 
 namespace WoRPortalShop

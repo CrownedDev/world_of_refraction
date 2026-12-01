@@ -20,10 +20,8 @@
 
 namespace
 {
-	int32 HeadStartOf(const FPartyMember &Member, EWorldPillar Pillar)
-	{
-		return Pillar == EWorldPillar::Body ? Member.HeadStartBody : Pillar == EWorldPillar::Spirit ? Member.HeadStartSpirit : Member.HeadStartMind;
-	}
+	static_assert(RunStartRules::PILLAR_LEVEL + WorldStatConstants::HEAD_START_BUDGET + PortalShopRules::POINTS_PER_HERO <= WorldStatConstants::LIVE_MAX,
+				  "a portal point must never take a run start past the cap (CL-37)");
 
 	/** The refusal shared by both buys, or empty when the shop may sell. */
 	FText CheckCanSell(const UTrialRunSubsystem &Run, const FPartyMember &Member)
@@ -64,11 +62,10 @@ FText WoRPortalShop::TryBuyPoint(UTrialRunSubsystem &Run, const FPartyMember &Me
 		return Refusal;
 	}
 	const FName Key = UPoolSubsystem::GetCharacterKey(Member);
-	// CL-37: the run start (1, the head start and what was bought) stays within the cap
-	if (Run.GetRunStartLevel(Key, Pillar) + HeadStartOf(Member, Pillar) >= WorldStatConstants::LIVE_MAX)
+	const FPortalBuys *Bought = Run.GetPortalBuys(Key);
+	if (Bought && Bought->GetPoints() >= PortalShopRules::POINTS_PER_HERO)
 	{
-		return FText::Format(LOCTEXT("AtCap", "{0}'s {1} already starts the run at {2}."), FText::FromString(Member.CharacterData->Name),
-							 WoRLevelDrops::GetPillarName(Pillar), FText::AsNumber(WorldStatConstants::LIVE_MAX));
+		return FText::Format(LOCTEXT("OnePoint", "{0} already has the next run's point."), FText::FromString(Member.CharacterData->Name));
 	}
 	const int32 Price = GetPointPrice(Run, Key);
 	if (!Pay(Wallet, Price))
