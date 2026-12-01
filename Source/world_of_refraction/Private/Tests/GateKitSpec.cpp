@@ -59,7 +59,28 @@ void FGateKitSpec::Define()
 		TestTrue(TEXT("its first two skills"), Generic.Skills.Num() == StartKitRules::GENERIC_SKILLS && Generic.Skills[0] == SwordSkills[0] && Generic.Skills[1] == SwordSkills[1]);
 		TestEqual(TEXT("Resonator: two rings"), WoRGateKit::MakeDefaultPick(ECharacterClass::Resonator, List).Adapters.Num(), StartKitRules::RESONATOR_ADAPTERS);
 		TestEqual(TEXT("Refractor: three spells"), WoRGateKit::MakeDefaultPick(ECharacterClass::Caster, List).Spells.Num(), StartKitRules::REFRACTOR_SPELLS);
-		TestEqual(TEXT("Generic rows: weapon and two skills"), WoRGateKit::GetRowLines(ECharacterClass::Generic, Generic).Num(), 1 + StartKitRules::GENERIC_SKILLS);
+		TestEqual(TEXT("Generic rows: weapon, two skills and + Add item"), WoRGateKit::GetRowLines(ECharacterClass::Generic, Generic).Num(), 1 + StartKitRules::GENERIC_SKILLS + 1);
+		TestEqual(TEXT("Refractor rows: three spells, no items"), WoRGateKit::GetRowCount(ECharacterClass::Caster, FStartKitPick()), StartKitRules::REFRACTOR_SPELLS);
+	});
+
+	It("adds, steps and removes items from the starter list; a member takes no kind twice (Q-S6b)", [this]()
+	{
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Sapphire(ECrystalType::Sapphire, EItemTier::F_Tier);
+		List.Items = {Garnet, Sapphire};
+		FStartKitPick Pick = WoRGateKit::MakeDefaultPick(ECharacterClass::Resonator, List);
+		TestTrue(TEXT("no items until picked"), Pick.Items.IsEmpty());
+		const int32 AddRow = StartKitRules::RESONATOR_ADAPTERS;
+		WoRGateKit::StepRow(Pick, ECharacterClass::Resonator, List, AddRow, 1);
+		TestTrue(TEXT("+ Add item takes the first"), Pick.Items == TArray<FCrystalId>({Garnet}));
+		TestEqual(TEXT("a new + Add item row"), WoRGateKit::GetRowCount(ECharacterClass::Resonator, Pick), AddRow + 2);
+		WoRGateKit::StepRow(Pick, ECharacterClass::Resonator, List, AddRow + 1, 1);
+		TestTrue(TEXT("the second row skips the kind the first holds"), Pick.Items == TArray<FCrystalId>({Garnet, Sapphire}));
+		WoRGateKit::StepRow(Pick, ECharacterClass::Resonator, List, AddRow, 1);
+		TestTrue(TEXT("stepping past the last choice removes the row"), Pick.Items == TArray<FCrystalId>({Sapphire}));
+		const FStartKitPick Back = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick));
+		TestTrue(TEXT("the kit keeps the items"), Back.Items == Pick.Items);
+		TestTrue(TEXT("a Refractor's kit takes none"), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick).ItemPicks.IsEmpty());
 	});
 
 	It("steps a skill to the next free one and wraps", [this]()
