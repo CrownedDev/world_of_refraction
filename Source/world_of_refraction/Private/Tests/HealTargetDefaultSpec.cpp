@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Character/CharacterDataComponent.h"
+#include "Inventory/ItemEffectType.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Effects/EffectDefinition.h"
@@ -64,12 +65,32 @@ void FHealTargetDefaultSpec::Define()
 		AActor *Drained = SpawnAlly(70, 10);
 		const TArray<TWeakObjectPtr<AActor>> Allies = {Hero, Hurt, Drained};
 
-		TestTrue(TEXT("a heal picks the lowest HP %"), CommandMenuRules::PickMostInNeed(MakeRestore(ESkillEffectType::HealthRestore), Allies) == Hurt);
-		TestTrue(TEXT("Heal counts too"), CommandMenuRules::PickMostInNeed(MakeRestore(ESkillEffectType::Heal), Allies) == Hurt);
-		TestTrue(TEXT("an EP restore picks the lowest EP %"), CommandMenuRules::PickMostInNeed(MakeRestore(ESkillEffectType::EnergyRestore), Allies) == Drained);
-		TestNull(TEXT("a buff keeps the old default"), CommandMenuRules::PickMostInNeed(MakeRestore(ESkillEffectType::DefenseBuff), Allies));
-		TestNull(TEXT("an attack keeps the old default"), CommandMenuRules::PickMostInNeed(NewObject<UAbilityData>(GetTransientPackage()), Allies));
-		TestTrue(TEXT("a restore is a restore"), CommandMenuRules::IsRestoreAction(MakeRestore(ESkillEffectType::EnergyRestore)));
+		using CommandMenuRules::GetRestoreNeed;
+		using CommandMenuRules::PickMostInNeed;
+		TestTrue(TEXT("a heal picks the lowest HP %"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::HealthRestore)), Allies) == Hurt);
+		TestTrue(TEXT("Heal counts too"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::Heal)), Allies) == Hurt);
+		TestTrue(TEXT("an EP restore picks the lowest EP %"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::EnergyRestore)), Allies) == Drained);
+		TestNull(TEXT("a buff keeps the old default"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::DefenseBuff)), Allies));
+		TestNull(TEXT("an attack keeps the old default"), PickMostInNeed(GetRestoreNeed(NewObject<UAbilityData>(GetTransientPackage())), Allies));
+	});
+
+	It("opens a health potion on the most hurt ally and an EP potion on the most drained (S-13b)", [this]()
+	{
+		TestWorld = MakeUnique<FWoRTestWorld>();
+		if (!TestTrue(TEXT("world"), TestWorld->Create()))
+		{
+			return;
+		}
+		AActor *Hero = SpawnAlly(HEAL_SPEC_MAX, 80);
+		AActor *Hurt = SpawnAlly(30, 90);
+		AActor *Drained = SpawnAlly(70, 10);
+		const TArray<TWeakObjectPtr<AActor>> Allies = {Hero, Hurt, Drained};
+
+		using CommandMenuRules::GetRestoreNeed;
+		using CommandMenuRules::PickMostInNeed;
+		TestTrue(TEXT("a health potion picks the lowest HP %"), PickMostInNeed(GetRestoreNeed(EItemEffectType::RestoreHealth), Allies) == Hurt);
+		TestTrue(TEXT("an EP potion picks the lowest EP %"), PickMostInNeed(GetRestoreNeed(EItemEffectType::EnergyRestore), Allies) == Drained);
+		TestNull(TEXT("a healing-boost stone keeps the old default"), PickMostInNeed(GetRestoreNeed(EItemEffectType::HealingBoost), Allies));
 	});
 }
 

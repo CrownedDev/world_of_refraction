@@ -570,45 +570,44 @@ int32 UCombatCommandMenuSubsystem::IndexOfHighlightTarget(const AActor *Target) 
                   : INDEX_NONE;
 }
 
-namespace
+CommandMenuRules::ERestoreNeed CommandMenuRules::GetRestoreNeed(const UObject *Skill)
 {
-    void GetRestoreKinds(const UObject *Action, bool &bOutHeals, bool &bOutRestoresEP)
+    const USkillDataBase *AsSkill = Cast<USkillDataBase>(Skill);
+    bool bRestoresEP = false;
+    for (const FSkillEffect &Effect : AsSkill ? AsSkill->GetAllEffects() : TArray<FSkillEffect>())
     {
-        bOutHeals = false;
-        bOutRestoresEP = false;
-        const USkillDataBase *Skill = Cast<USkillDataBase>(Action);
-        if (!Skill)
+        for (const FSkillEffectPayload &Payload : Effect.Payloads)
         {
-            return;
-        }
-        for (const FSkillEffect &Effect : Skill->GetAllEffects())
-        {
-            for (const FSkillEffectPayload &Payload : Effect.Payloads)
+            if (Payload.EffectType == ESkillEffectType::Heal || Payload.EffectType == ESkillEffectType::HealthRestore)
             {
-                bOutHeals |= Payload.EffectType == ESkillEffectType::Heal || Payload.EffectType == ESkillEffectType::HealthRestore;
-                bOutRestoresEP |= Payload.EffectType == ESkillEffectType::EnergyRestore;
+                return ERestoreNeed::Health;
             }
+            bRestoresEP |= Payload.EffectType == ESkillEffectType::EnergyRestore;
         }
+    }
+    return bRestoresEP ? ERestoreNeed::Energy : ERestoreNeed::None;
+}
+
+CommandMenuRules::ERestoreNeed CommandMenuRules::GetRestoreNeed(EItemEffectType ItemEffect)
+{
+    switch (ItemEffect)
+    {
+    case EItemEffectType::RestoreHealth:
+        return ERestoreNeed::Health;
+    case EItemEffectType::EnergyRestore:
+        return ERestoreNeed::Energy;
+    default:
+        return ERestoreNeed::None;
     }
 }
 
-bool CommandMenuRules::IsRestoreAction(const UObject *Action)
+AActor *CommandMenuRules::PickMostInNeed(ERestoreNeed Need, const TArray<TWeakObjectPtr<AActor>> &Targets)
 {
-    bool bHeals = false;
-    bool bRestoresEP = false;
-    GetRestoreKinds(Action, bHeals, bRestoresEP);
-    return bHeals || bRestoresEP;
-}
-
-AActor *CommandMenuRules::PickMostInNeed(const UObject *Action, const TArray<TWeakObjectPtr<AActor>> &Targets)
-{
-    bool bHeals = false;
-    bool bRestoresEP = false;
-    GetRestoreKinds(Action, bHeals, bRestoresEP);
-    if (!bHeals && !bRestoresEP)
+    if (Need == ERestoreNeed::None)
     {
         return nullptr;
     }
+    const bool bHeals = Need == ERestoreNeed::Health;
     AActor *MostInNeed = nullptr;
     float LowestShare = TNumericLimits<float>::Max();
     for (const TWeakObjectPtr<AActor> &Target : Targets)
@@ -644,7 +643,7 @@ void UCombatCommandMenuSubsystem::RefreshTargetHighlight()
     {
         // D-266
         AActor *Last = PendingActionCategory == EPieMenuCategory::Attack ? GetLastAttackTarget(CurrentActor.Get()) : nullptr;
-        AActor *InNeed = ResolvedTargetType != ETargetType::Enemy ? CommandMenuRules::PickMostInNeed(PendingActionData.Get(), HighlightTargets) : nullptr;
+        AActor *InNeed = ResolvedTargetType != ETargetType::Enemy ? CommandMenuRules::PickMostInNeed(PendingRestoreNeed, HighlightTargets) : nullptr;
         Keep = IndexOfHighlightTarget(Last) != INDEX_NONE ? Last : InNeed ? InNeed : (HighlightTargets.IsEmpty() ? nullptr : HighlightTargets[0].Get());
     }
     SetHighlightedTarget(Keep);
@@ -1803,7 +1802,10 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
     PendingActionID = ActionButton.ButtonID;
     PendingActionData = ActionButton.DataReference;
     PendingActionDataIndex = ActionButton.DataIndex;
-    if (CommandMenuRules::IsRestoreAction(PendingActionData.Get()))
+    PendingRestoreNeed = ActionCategory == EPieMenuCategory::Item
+                             ? CommandMenuRules::GetRestoreNeed(ItemIdentity::GetItemEffectType(BuildActionFromButton(ActionButton).ItemData))
+                             : CommandMenuRules::GetRestoreNeed(PendingActionData.Get());
+    if (PendingRestoreNeed != CommandMenuRules::ERestoreNeed::None)
     {
         HighlightedTarget.Reset();  // S-13: open on the ally most in need, not the last highlight
     }
