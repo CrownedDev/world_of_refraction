@@ -12,6 +12,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Inventory/InventoryConstants.h"
 #include "Inventory/ItemTier.h"
+#include "Party/PartySessionSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Misc/Paths.h"
@@ -724,11 +725,14 @@ void UPoolSubsystem::GiveRunSupply(FName CharacterKey, const FCrystalId &InId, i
     {
         return;
     }
-    CarryOrStore(CharacterKey, Id, Count);
+    // S-38: a run-only member fights from the host's pouch, so its supply goes there, not into a pouch it can't use.
+    const UPartySessionSubsystem *PartySession = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+    const FName PouchKey = PartySession ? PartySession->GetPouchKey(CharacterKey) : CharacterKey;
+    CarryOrStore(PouchKey, Id, Count);
     RunSupplyItems.FindOrAdd(Id) += Count;
-    SetFightItem(CharacterKey, Id, true);
-    UE_LOG(LogTemp, Log, TEXT("[Pool] %s takes %d %s as run supply (Q-S6d)"), *FPaths::GetBaseFilename(CharacterKey.ToString()), Count,
-           *ItemIdentity::GetDisplayName(Id));
+    SetFightItem(PouchKey, Id, true);
+    UE_LOG(LogTemp, Log, TEXT("[Pool] %s takes %d %s as run supply, into %s's pouch (Q-S6d)"), *FPaths::GetBaseFilename(CharacterKey.ToString()), Count,
+           *ItemIdentity::GetDisplayName(Id), *FPaths::GetBaseFilename(PouchKey.ToString()));
 }
 
 void UPoolSubsystem::UseRunSupply(const FCrystalId &InId, int32 Count)
