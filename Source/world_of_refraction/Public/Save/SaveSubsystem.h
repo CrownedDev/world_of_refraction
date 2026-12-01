@@ -166,6 +166,10 @@ public:
 	static bool RestoreRun(const FSavedRun &Saved, UTrialRunSubsystem &TrialRun);
 	static void RestoreSavedRunLayer(const FSavedRun &Saved, UPoolSubsystem &Pool);
 
+	// D-288: the Gate starting kits. Restoring replaces every kit, so a load drops the ones it doesn't hold.
+	static TArray<FSavedStartKit> CaptureStartKits(const UTrialRunSubsystem &TrialRun);
+	static void RestoreStartKits(const TArray<FSavedStartKit> &Saved, UTrialRunSubsystem &TrialRun);
+
 	// Q-408
 	bool WasClosedRunSettled() const { return bSettledClosedRun; }
 
