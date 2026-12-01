@@ -21,7 +21,7 @@ This doc covers three current widgets:
 **New battle HUD (B-391, `wor.UI.NewHUD` 1, the default; in dev, built 2026-11-12).**
 `UCombatHUD::Build` reads the cvar at each fight. At 1 it builds, with no WBP:
 - `UBattleHUDWidget` (`UI/Combat/Battle/`): one full-screen plain C++ widget. Party cards along the bottom from
-  the left, **every card full and in party order, never moved on a turn change** (S-24, Crown: "highlighting is
+  the left, **every card full and in party order, never moved on a turn change** (changed by Crown, 2026-12-01, S-24: "highlighting is
   enough"; replaces B-436a's featured-full / others-compact row): name on one line, HP and EP bars with their
   numbers, build-up bar, effect badges. The acting card shows its outline (`bActing`); the command menu stacks above
   the **featured** card (the party member acting, else the last one that acted, else the first;
@@ -457,8 +457,9 @@ CommonUI keeps the last screen's Menu input config once every screen has closed,
   hidden; the turn order stays (D-262 additions, Expedition 33's way). A tall party page with many effects at 1080p
   can reach close to the screen's bottom under the turn order (no scroll box yet). The cycle footer on a party page
   says "enemies" even with none left on the field (the tap then closes).
-- **Party row (B-436a; S-24):** ~~a compact card shows no status chips, EP or actions~~ since S-24 no card is
-  compact, so every party card shows EP. No card names its statuses (D-261): the names are in Intel or the
+- **Party row (B-436a; S-24):** ~~a compact card shows no status chips, EP or actions~~ **Changed by Crown,
+  2026-12-01 (S-24):** every party card full (260 px, the field strip's width), EP on every card, names on one line
+  (shrink-to-fit only as the fallback), in fixed party order; the active card shown only by its highlight. No card names its statuses (D-261): the names are in Intel or the
   Statuses panel; since S-24 each card shows them as icon badges (`FBattleEffectBadge`). The cards keep the placeholder sizes, about half the mockup's (the look
   is B-436b on). B-436g fixed the menu's fixed gap: the menu now stacks on the card's real height.
 - **Command menu (B-436g):** no keyboard or pad cursor on the rows (they take no focus; a list is picked by click,
