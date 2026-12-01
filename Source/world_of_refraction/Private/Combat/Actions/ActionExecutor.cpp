@@ -1583,6 +1583,8 @@ void UActionExecutor::ExecuteSpellAsync(AActor *Caster, const FAction &Action, U
 				{
 					FPendingDefenseContext Saved = *PDC;
 					CurrentExecutionContext->PendingDefenses.Remove(Target); // close-on-reopen → no-op
+					UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's window on %s reopens per impact (%d arrival(s)); its failsafe starts again"),
+						   *Spell->Name, *Target->GetName(), Plan.ImpactsPerTarget);
 					// bManualClose makes the real close the per-impact arrivals, with the 8s failsafe covering cast + flight.
 					DefenseSys->OpenDefenseWindow(Caster, Target, FinalSpellSize, FinalDamage,
 												 SPELL_WINDOW_REACTION_SEED_SECONDS, /*bManualClose=*/true);
