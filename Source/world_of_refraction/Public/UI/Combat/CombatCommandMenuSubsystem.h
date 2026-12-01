@@ -106,6 +106,10 @@ namespace CommandMenuRules
 	constexpr int32 MAIN_MENU_DEPTH = 0;
 	constexpr int32 SUBMENU_DEPTH = 1;
 
+	// S-13: a heal opens on the lowest HP %, an EP restore on the lowest EP % (Octopath, Dragon Quest); null for any other action
+	WORLD_OF_REFRACTION_API AActor *PickMostInNeed(const UObject *Action, const TArray<TWeakObjectPtr<AActor>> &Targets);
+	WORLD_OF_REFRACTION_API bool IsRestoreAction(const UObject *Action);
+
 	// Q-399
 	inline int32 CameraDepthFor(ECombatMenuDepth Depth, ECombatMenuDepth DepthBeforeTargets)
 	{
