@@ -25,7 +25,7 @@ SET = "Ashen Blade + Cinder Edge"
 def header(d):
     x = tabs(d, 48, 30, ["Sera", "Garrick", "Bram"], 1, lead="LT")
     text(d, (x + 4, 37), "RT", 16, True, CYAN)
-    x = tabs(d, 48, 78, ["Weapons", "Apparel"], 0, lead="LB")
+    x = tabs(d, 48, 78, ["Equipment", "Apparel"], 0, lead="LB")
     w = int(d.textlength("Cosmetics", font=F(18, True))) + 28
     cut(d, (x, 78, x + w, 112), BG, OFF, 8)
     text(d, (x + 14, 85), "Cosmetics", 18, True, OFF)
@@ -39,7 +39,13 @@ def left(d):
     y = entry(d, y, "Ironheart", "Evolution", None, sub="Garrick's evolution")
     y = entry(d, y, SET, SW, FIRE, sub="Dual blade · Fire · active", focus=True, count="Skills 4/9")
     y = entry(d, y, "Quarry Maul", "Greataxe", None, sub="Hammer · not active", count="Skills 2/4")
-    add_gear(d, y)
+    y = add_gear(d, y)
+    y = k5.section(d, y + 6, "Items", "3 of 10")  # the pouch's fight-item slots (InventoryConstants::ITEM_SLOTS_START)
+    y = entry(d, y, "Healing Draught", "Potion", k5.WATER, sub="x3", sockets=0)
+    y = entry(d, y, "Ember Shard", "Crystal", FIRE, sub="Crystal · x2", sockets=0)
+    y = entry(d, y, "Smoke Flask", "Potion", None, sub="x1", sockets=0)
+    cut(d, (LX0, y, LX1, y + 36), BG, OFF, 8)
+    text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
 
 
 def middle(d, right, labels, lit, filled, items, focus_i, note):
