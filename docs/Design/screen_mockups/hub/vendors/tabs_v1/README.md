@@ -1,6 +1,6 @@
 # Vendor tabs v1 (draft, 2026-12-01)
 
-Waiting for Crown's review. BUILD notes follow approval.
+Cleanse approved 2026-12-01 (BUILD_cleanse.md). Item slots waiting for review.
 
 - `1_cleanse.png`: Spiritualist > **Cleanse** (Crown: the tab is "Cleanse", not "Curses"; today `TabCurses`,
   `VendorScreenModel.cpp:280`). Replaces `UCurseClearWidget` (console only, `wor.UI.ClearCurse`). Model:
