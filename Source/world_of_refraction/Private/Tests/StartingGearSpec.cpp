@@ -116,6 +116,35 @@ void FStartingGearSpec::Define()
 			TestTrue(TEXT("trial kit: the shield is a kit piece"), Pool->IsClassDefault(KitSlot->OffHandID));
 		}
 	});
+
+	It("S-28: a kit with no gear (a Refractor's spells) leaves the worn ring in its place", [this]()
+	{
+		UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
+		if (!TestNotNull(TEXT("pool"), Pool))
+		{
+			return;
+		}
+		const FName Key(TEXT("StartingGearRefractor"));
+		FRingInventoryEntry Sapphire = FRingInventoryEntry::CreateFromRing(NewObject<URingData>(GetTransientPackage()));
+		Sapphire.PersistentID = FGuid::NewGuid();
+		Pool->SetGearOwner(Sapphire.PersistentID, Key);
+		Pool->UpdateRing(Sapphire);
+		FWornGear Hub;
+		Hub.Equipment.SetNum(WornGearLayout::FIRST_ADAPTER_INDEX);
+		Hub.Equipment[WornGearLayout::PRIMARY_INDEX].GearID = Sapphire.PersistentID;
+		Hub.ActiveGearID = Sapphire.PersistentID;
+		Pool->SetWornGear(Key, Hub);
+
+		FClassDefaultLoadout SpellsOnly;
+		SpellsOnly.InnateSpellPicks.Add(nullptr);
+		Pool->MintClassDefaultKit(Key, SpellsOnly);
+		Pool->WearClassDefaultKit(Key, SpellsOnly);
+		const FWornGear *Worn = Pool->GetWornGear(Key);
+		const FLoadoutSlot *Primary = Worn ? Worn->GetEntry(WornGearLayout::PRIMARY_INDEX) : nullptr;
+		TestTrue(TEXT("the ring still worn"), Primary && Primary->GearID == Sapphire.PersistentID);
+		TestTrue(TEXT("still in hand"), Worn && Worn->ActiveGearID == Sapphire.PersistentID);
+		TestTrue(TEXT("the kit's spells in the innate places"), Worn && Worn->InnateSpells.Num() == SpellsOnly.InnateSpellPicks.Num());
+	});
 }
 
 #endif
