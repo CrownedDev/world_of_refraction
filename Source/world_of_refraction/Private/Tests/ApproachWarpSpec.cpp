@@ -16,6 +16,7 @@ namespace
 	constexpr float FAST_PLAY_RATE = 1.2f;
 	constexpr float SLOWER_BURST_SECONDS = 0.45f;
 	constexpr float TOLERANCE = 0.01f;
+	constexpr float DASH_IMPACT_AFTER_WINDOW = 0.3f;
 }
 
 BEGIN_DEFINE_SPEC(FApproachWarpSpec, "WoR.Combat.ApproachWarp", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -65,6 +66,25 @@ void FApproachWarpSpec::Define()
 			TestEqual(TEXT("slower burst"), Burst.BurstSpeed, Burst.BurstDistance / SLOWER_BURST_SECONDS, TOLERANCE);
 			TestEqual(TEXT("0 keeps the clip's own hop"),
 					  ApproachWarp::MakeBurst(DASH_WINDOW_START, DASH_WINDOW_END, 0.0f, 0.0f, FRONT_ROW_DISTANCE, 1.0f, 0.0f).HopRateScale, 1.0f, TOLERANCE);
+		});
+
+		It("S-17b: moves a later moment by the slowed hop: none before the window, part inside it, all of it after", [this]()
+		{
+			const FApproachBurst Burst = ApproachWarp::MakeBurst(DASH_WINDOW_START, DASH_WINDOW_END, DASH_TRAVEL_BEFORE, DASH_TRAVEL_AFTER,
+																 FRONT_ROW_DISTANCE, FAST_PLAY_RATE, SLOWER_BURST_SECONDS);
+			const float ClipStart = DASH_WINDOW_START / FAST_PLAY_RATE;
+			const float ClipEnd = DASH_WINDOW_END / FAST_PLAY_RATE;
+			const float Added = SLOWER_BURST_SECONDS - (ClipEnd - ClipStart);
+			const float Impact = ClipEnd + DASH_IMPACT_AFTER_WINDOW;
+			TestEqual(TEXT("before the window: unchanged"), ApproachWarp::GetStretchedSeconds(Burst, ClipStart * 0.5f), ClipStart * 0.5f, TOLERANCE);
+			TestEqual(TEXT("the window's end comes at the burst's end"), ApproachWarp::GetStretchedSeconds(Burst, ClipEnd), Burst.WindowEnd, TOLERANCE);
+			TestEqual(TEXT("an impact after the window: later by the whole slowed part"), ApproachWarp::GetStretchedSeconds(Burst, Impact),
+					  Impact + Added, TOLERANCE);
+			const float Halfway = (ClipStart + ClipEnd) * 0.5f;
+			TestEqual(TEXT("halfway through the hop: halfway through the burst"), ApproachWarp::GetStretchedSeconds(Burst, Halfway),
+					  Burst.WindowStart + SLOWER_BURST_SECONDS * 0.5f, TOLERANCE);
+			const FApproachBurst NoWindow;
+			TestEqual(TEXT("no window: unchanged"), ApproachWarp::GetStretchedSeconds(NoWindow, Impact), Impact, TOLERANCE);
 		});
 
 		It("has no window for an empty range, nor without a montage", [this]()

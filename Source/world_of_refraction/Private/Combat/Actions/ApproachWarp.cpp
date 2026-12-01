@@ -63,6 +63,17 @@ namespace ApproachWarp
 		return Burst;
 	}
 
+	float GetStretchedSeconds(const FApproachBurst &Burst, float PlainSeconds)
+	{
+		if (!Burst.bHasWindow || PlainSeconds <= Burst.WindowStart || Burst.HopRateScale <= 0.0f)
+		{
+			return PlainSeconds;
+		}
+		const float ClipWindowSeconds = Burst.GetWindowSeconds() * Burst.HopRateScale;
+		const float PlainInWindow = FMath::Min(PlainSeconds - Burst.WindowStart, ClipWindowSeconds);
+		return PlainSeconds + PlainInWindow * (1.0f / Burst.HopRateScale - 1.0f);
+	}
+
 	FApproachBurst Measure(const UAnimMontage *Montage, float WarpDistance, float PlayRate, float BurstSeconds)
 	{
 		if (!Montage)

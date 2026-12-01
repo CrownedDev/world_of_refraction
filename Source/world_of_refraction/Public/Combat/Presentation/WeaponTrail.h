@@ -10,6 +10,7 @@
 class UAnimMontage;
 class UMeshComponent;
 class UNiagaraComponent;
+struct FApproachBurst;
 
 namespace WeaponTrail
 {
@@ -46,7 +47,9 @@ namespace WeaponTrail
 	void Stop(AActor *Owner);
 
 	// shortcut: runs where the executor runs (the server); a co-op client sees a trail only from an authored window.
-	void ScheduleFallback(AActor *Owner, const UAnimMontage *Montage, float PlayRate, TArray<FTimerHandle> &OutHandles);
+	// S-17b: Burst, when the hop is slowed to it, moves the impact times to when they really come.
+	void ScheduleFallback(AActor *Owner, const UAnimMontage *Montage, float PlayRate, TArray<FTimerHandle> &OutHandles,
+						  const FApproachBurst *Burst = nullptr);
 
 	FString GetTrailString(AActor *Owner);
 }

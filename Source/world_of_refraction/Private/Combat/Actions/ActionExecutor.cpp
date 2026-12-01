@@ -2463,6 +2463,7 @@ void UActionExecutor::FinalizeAsyncAction()
 		}
 	}
 	TelegraphTimerHandles.Empty();
+	PredictedImpactAt = -1.0;  // S-17b
 
 	// Get final result
 	FActionResult FinalResult = CurrentExecutionContext->PartialResult;
@@ -2735,6 +2736,7 @@ void UActionExecutor::CancelAsyncAction()
 	}
 	BurstSpawnQueue.Empty();
 	TelegraphTimerHandles.Empty();
+	PredictedImpactAt = -1.0;  // S-17b
 	ActiveBurstSpell = nullptr;
 
 	// Unbind animation + notify spine bindings
@@ -2863,6 +2865,7 @@ void UActionExecutor::InterruptAsyncAction(AActor *Attacker, USkillDataBase *Ski
 	}
 	BurstSpawnQueue.Empty();
 	TelegraphTimerHandles.Empty();
+	PredictedImpactAt = -1.0;  // S-17b
 	ActiveBurstSpell = nullptr;
 
 	// 2. Clear the pending contexts FIRST, then close their windows — so the close callbacks find no
@@ -5611,7 +5614,7 @@ UCombatAnimInstance *UActionExecutor::GetCombatAnimInstance(AActor *Actor) const
 	return nullptr;
 }
 
-void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Montage, float PlayRate)
+void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Montage, float PlayRate, const FApproachBurst *Burst)
 {
 	if (!Actor || !Montage)
 	{
@@ -5642,19 +5645,30 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 	// the warning). A lead longer than the time-to-notify fires the tell at montage start (clamp).
 	// Per-montage: each leg of the Ritual/Skill/Return chain scans its own notifies at its own start.
 	const float Rate = FMath::Max(0.1f, PlayRate);
+	PredictedImpactAt = -1.0;
+	PredictedImpactIndex = INDEX_NONE;
 	for (const FAnimNotifyEvent &Event : Montage->Notifies)
 	{
 		const UCombatNotify *CN = Cast<UCombatNotify>(Event.Notify);
+		const float PlainSeconds = Event.GetTriggerTime() / Rate;
+		const float NotifySeconds = Burst ? ApproachWarp::GetStretchedSeconds(*Burst, PlainSeconds) : PlainSeconds;  // S-17b
 		if (CN && IsDefendableNotify(*CN))
 		{
-			ScheduleDefenseCue(nullptr, Event.GetTriggerTime() / Rate);  // S-17
+			ScheduleDefenseCue(nullptr, NotifySeconds);  // S-17
+			if (PredictedImpactAt < 0.0 && CN->Family == ECombatNotifyFamily::Impact && GetWorld())
+			{
+				PredictedImpactAt = GetWorld()->GetTimeSeconds() + NotifySeconds;
+				PredictedImpactIndex = CN->Index;
+				UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] %s %s: impact due in %.2f s (%.2f s before the hop is slowed)"),
+					   *Actor->GetName(), *Montage->GetName(), NotifySeconds, PlainSeconds);
+			}
 		}
 		if (!CN || CN->TelegraphLeadSeconds <= 0.0f || CN->Telegraph.VFX.IsNull())
 		{
 			continue; // no telegraph authored on this notify
 		}
 
-		const float FireDelay = (Event.GetTriggerTime() / Rate) - CN->TelegraphLeadSeconds;
+		const float FireDelay = NotifySeconds - CN->TelegraphLeadSeconds;
 		if (FireDelay <= 0.0f)
 		{
 			// Lead exceeds the time before the notify — fire the tell now (montage start).
