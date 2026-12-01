@@ -433,9 +433,27 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
             WornNow.Append(Record.Value.GetPieceIDs());
         }
     }
+    TSet<FGuid> RunOnly;
+    for (const TPair<FGuid, FPoolRunMark> &Mark : RunMarks)
+    {
+        if (Mark.Value.bRunOnly)
+        {
+            RunOnly.Add(Mark.Key);
+        }
+    }
     EndRunLayer(/*bKeepUpgrades=*/bKept, /*bKeepRunSockets=*/Ending != EPoolRunEnding::Quit, WornNow);
     if (Ending != EPoolRunEnding::Quit)
     {
+        // S-25
+        TSet<FGuid> Dropped;
+        for (const FGuid &ID : RunOnly)
+        {
+            if (!FindWeaponInPool(ID) && !FindRingInPool(ID) && !FindEvolutionInPool(ID) && !FindApparelInPool(ID))
+            {
+                Dropped.Add(ID);
+            }
+        }
+        PutBackDroppedWornPieces(RunStart, Dropped);
         // D-288: the Gate's spells fill a Refractor's innate places for the run only.
         for (const FName &Key : RunInnatePicks)
         {
@@ -464,6 +482,86 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
         ++PutBack;
     }
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run quit: %d worn-gear record(s) put back as the run found them (D-219)"), PutBack);
+}
+
+int32 UPoolSubsystem::PutBackDroppedWornPieces(const TMap<FName, FWornGear> &RunStart, const TSet<FGuid> &Dropped)
+{
+    const auto IsOwned = [&Dropped](const FGuid &ID) { return !Dropped.Contains(ID); };
+    int32 Changed = 0;
+    TArray<FName> ChangedKeys;
+    for (TPair<FName, FWornGear> &Record : WornGear)
+    {
+        const FName Key = Record.Key;
+        FWornGear &Now = Record.Value;
+        const FWornGear *Start = RunStart.Find(Key);
+        const auto CanPutBack = [this, Key, &IsOwned](const FGuid &ID)
+        {
+            const FName Wearer = GetWearer(ID);
+            return ID.IsValid() && IsOwned(ID) && (Wearer.IsNone() || Wearer == Key);
+        };
+        TArray<FGuid> PutBack;
+        int32 ChangedHere = 0;
+        for (int32 Index = 0; Index < Now.Equipment.Num(); ++Index)
+        {
+            FLoadoutSlot &Place = Now.Equipment[Index];
+            if (IsOwned(Place.GearID) && IsOwned(Place.OffHandID))
+            {
+                continue;
+            }
+            const FLoadoutSlot *Before = Start ? Start->GetEntry(Index) : nullptr;
+            if (Before && CanPutBack(Before->GearID) && IsOwned(Before->OffHandID))
+            {
+                Place = *Before;
+                PutBack.Add(Before->GearID);
+            }
+            else if (IsOwned(Place.GearID))
+            {
+                Place.OffHandID.Invalidate();
+                Place.OffHand = FGearInstance();
+            }
+            else
+            {
+                Place = FLoadoutSlot();
+            }
+            ++ChangedHere;
+        }
+        if (!IsOwned(Now.EvolutionID))
+        {
+            const bool bBefore = Start && CanPutBack(Start->EvolutionID);
+            Now.EvolutionID = bBefore ? Start->EvolutionID : FGuid();
+            Now.EvolutionSpells = bBefore ? Start->EvolutionSpells : TArray<TObjectPtr<USpellData>>();
+            if (bBefore)
+            {
+                PutBack.Add(Start->EvolutionID);
+            }
+            ++ChangedHere;
+        }
+        ChangedHere += Now.Apparel.RemoveAll([&IsOwned](const FGuid &ID) { return !IsOwned(ID); });
+        if (!IsOwned(Now.ActiveGearID))
+        {
+            const FLoadoutSlot *Primary = Now.GetEntry(WornGearLayout::PRIMARY_INDEX);
+            Now.ActiveGearID = Primary ? Primary->GearID : FGuid();
+            ++ChangedHere;
+        }
+        if (ChangedHere == 0)
+        {
+            continue;
+        }
+        for (const FGuid &ID : PutBack)
+        {
+            SetWearer(ID, Key);
+        }
+        UE_LOG(LogTemp, Log, TEXT("[Pool] %s: %d worn place(s) named a dropped run piece; %d put back as the run began, the rest emptied (S-25)"),
+               *FPaths::GetBaseFilename(Key.ToString()), ChangedHere, PutBack.Num());
+        ChangedKeys.Add(Key);
+        Changed += ChangedHere;
+    }
+    // After the loop: a listener may write WornGear.
+    for (const FName &Key : ChangedKeys)
+    {
+        OnWornGearChanged.Broadcast(Key);
+    }
+    return Changed;
 }
 
 int32 UPoolSubsystem::SettleRunSkills(EPoolRunEnding Ending)
