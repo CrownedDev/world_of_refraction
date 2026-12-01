@@ -1103,6 +1103,9 @@ private:
 	/** Current async execution context */
 	TOptional<FActionExecutionContext> CurrentExecutionContext;
 
+	/** S-10: a spell re-opens its targets' timer windows as count-based ones; the old window's close is expected. */
+	bool bReopeningSpellWindows = false;
+
 	/** Callback for current async action */
 	FOnActionComplete AsyncActionCallback;
 
