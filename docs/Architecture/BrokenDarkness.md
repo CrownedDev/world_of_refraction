@@ -179,7 +179,7 @@ When transformed, a BD gains absorption energy from successful defends. The live
   not a no-op.
 - Energy gained (`CalculateAbsorptionEnergy`):
 
-      EnergyAbsorbed = AttackBaseEnergyCost × BaseRate × (1 + EfficiencyFactor × K) × (1 + 0.10 × Mind) × PerfectMultiplier
+      EnergyAbsorbed = AttackBaseEnergyCost × BaseRate × (1 + EfficiencyFactor × K) × (1 + ABSORPTION_PER_MIND_LEVEL × live Mind level) × PerfectMultiplier
 
   - **BaseRate** — `PARRY_BASE_RATE` (0.50, used for a Perfect Guard) / `BLOCK_BASE_RATE` (0.50, a Guard); D-294 (was 0.10 / 0.05).
   - **EfficiencyFactor** = `GetScalingFraction(ESubStat::Efficiency, owner's GetEffectiveEfficiencyMultiplier())`
