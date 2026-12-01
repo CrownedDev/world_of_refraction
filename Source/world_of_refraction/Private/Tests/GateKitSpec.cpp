@@ -83,6 +83,22 @@ void FGateKitSpec::Define()
 		TestTrue(TEXT("a Refractor's kit takes none"), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick).ItemPicks.IsEmpty());
 	});
 
+	It("gives a Broken Darkness member 2 absorbable element crystals from the starter list (D-289)", [this]()
+	{
+		const FCrystalId Quartz(ECrystalType::Quartz, EItemTier::F_Tier);
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Iolite(ECrystalType::Iolite, EItemTier::F_Tier);
+		const FCrystalId Sapphire(ECrystalType::Sapphire, EItemTier::F_Tier);
+		List.Items = {Quartz, Garnet, Iolite, Sapphire};
+		TestTrue(TEXT("None and Reality skipped, the first two element crystals taken"),
+				 WoRGateKit::PickBrokenDarknessCrystals(List) == TArray<FCrystalId>{Garnet, Sapphire});
+		List.Items = {Iolite, Garnet};
+		TestTrue(TEXT("one element crystal on the list: it is taken twice"),
+				 WoRGateKit::PickBrokenDarknessCrystals(List) == TArray<FCrystalId>{Garnet, Garnet});
+		List.Items = {Quartz, Iolite};
+		TestTrue(TEXT("no element crystal on the list: none"), WoRGateKit::PickBrokenDarknessCrystals(List).IsEmpty());
+	});
+
 	It("steps a skill to the next free one and wraps", [this]()
 	{
 		FStartKitPick Pick = WoRGateKit::MakeDefaultPick(ECharacterClass::Generic, List);
