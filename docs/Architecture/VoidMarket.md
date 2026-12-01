@@ -18,7 +18,7 @@ The hub's lasting-upgrades service (D-288): V as a shady dealer sells upgrades t
 - Debug: `UVoidMarketDebug::GetVoidMarketString` / `PrintVoidMarket`; `wor.VoidMarket.Print`, `wor.VoidMarket.Grant <Id>`, `wor.VoidMarket.Reset`.
 
 ## Known Limitations / TODOs
-- Editor step: `DA_VoidMarket` with the first rows (names `[Placeholder]`), the unlockable starter assets, a merchant asset of type VoidMarket and V's NPC in the hub.
+- First rows (placeholder, Crown can change): `UnlockHandAxe` targets `DA_Weapon_Axe_Hand_Starter` (an E-tier copy), `UnlockStarterRing` targets `DA_Ring_Kings`, and `UnlockStarterSpells` unlocks one spell, `DA_Spell_Storm`. A row has one Target, so it can't unlock three. **Storm moved from `DA_Loadout_ClassDefaults`' starter list to this unlock**, so the unlock adds something.
 - Costs are first guesses (TODO: tune). A Medium run that beats the boss brings home roughly 250-300 Gold.
 - Co-op: the host's market applies to the shared tally and payout until co-op payouts split per player (D-103).
 - `wor.Trial.PrintRewards` (`TrialRunSubsystem.cpp:1723`) prints the evolutions' multiplier without the market's %; the run-end payout it prints already includes it (`GetRunEndPayout`). Use `wor.VoidMarket.Print` for the market's share.
@@ -28,4 +28,5 @@ The hub's lasting-upgrades service (D-288): V as a shady dealer sells upgrades t
 | Date | Change | Branch |
 |---|---|---|
 | 2026-12-01 | Built: data asset, subsystem, save, debug, Gate / kit / tally / payout hooks, placeholder page, merchant routing (D-288). Priced in Gold after checking what the run end pays. | `feature/void-market` |
+| 2026-12-01 | Editor step: `DA_VoidMarket` (8 placeholder rows), `DA_Merchant_VoidMarket`, `DA_Weapon_Axe_Hand_Starter`, and V (`Hub_V_VoidMarket`) with the market's trigger in `L_HubRealm` at (150, -850), with its cube hidden in game. Storm taken off the starter list for the spell unlock. | `slice/trial` |
 | 2026-12-01 | S-15 (editor shot at 720p: the last row ran over the key hints): the rows sit in a `UScrollBox` filling the panel's leftover height; `Refresh` scrolls the lit row into view (Forms screen pattern). | `fix/S-15-void-market-scroll` |
