@@ -10,6 +10,7 @@
 #include "DefenseOutcomeRecorder.h"
 #include "ElementDamageRecorder.h"
 #include "Character/CharacterDataComponent.h"
+#include "Combat/CombatConstants.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/Defense/DefenseSystem.h"
@@ -314,8 +315,9 @@ void FFriendlyNoDamageSkillSpec::Define()
 			Heal.ProcessTiming = ESkillEffectTiming::Immediate;
 			const FBuffOutcome Instant = RunBuff(Buff, /*bOnAlly*/ false, /*bInstantImpacts*/ true);
 			TestTrue(FString::Printf(TEXT("the heal ran (refusal: %s)"), *Instant.Refusal), Instant.bRan && Instant.Refusal.IsEmpty());
-			TestEqual(TEXT("healed Value % of max HP (damage is negative)"), Instant.TargetDamage,
-					  -FMath::RoundToInt(Instant.TargetMaxHP * FRIENDLY_SPEC_HEAL_PERCENT / 100.0f));
+			const int32 PercentHeal = FMath::RoundToInt(Instant.TargetMaxHP * FRIENDLY_SPEC_HEAL_PERCENT / CombatConstants::STAT_PERCENT_DIVISOR);
+			TestEqual(TEXT("healed Value % of max HP, up to the HP lost (damage is negative)"), Instant.TargetDamage,
+					  -FMath::Min(PercentHeal, FRIENDLY_SPEC_HURT));
 
 			Buff->RemoveFromRoot();
 			Buff = MakeBuff<USpellData>(ETargetType::Ally);

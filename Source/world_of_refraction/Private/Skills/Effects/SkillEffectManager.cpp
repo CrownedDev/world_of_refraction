@@ -2256,7 +2256,8 @@ void USkillEffectManager::FireDefenseTriggerEffects(AActor *Defender, AActor *At
 						(Payload.EffectType == ESkillEffectType::StatusIncrease ||
 						 Payload.EffectType == ESkillEffectType::StatusDecrease ||
 						 Payload.EffectType == ESkillEffectType::DOT ||
-						 SkillEffectClassification::IsNegate(Payload.EffectType))
+						 SkillEffectClassification::IsNegate(Payload.EffectType) ||
+						 Payload.Magnitude <= 0.0f) // S-8: Magnitude 0 reads Value, as the cast path and card text do
 							? Payload.Value
 							: FMath::RoundToInt(Payload.Magnitude * 100.0f);
 
