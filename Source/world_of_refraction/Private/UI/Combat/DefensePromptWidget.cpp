@@ -14,6 +14,9 @@
 #include "GameFramework/Pawn.h"
 #include "TimerManager.h"
 #include "Combat/CombatControl.h"
+#include "Combat/Camera/CombatCameraDirector.h"
+#include "GameFramework/PlayerController.h"
+#include "WoRLog.h"
 #include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 
@@ -30,6 +33,10 @@ namespace DefensePromptText
 	constexpr int32 NativeOutlineSize = 2;
 	const FLinearColor NativeBackingColor(0.0f, 0.0f, 0.0f, 0.85f);
 	const FVector2D NativeShadowOffset(2.0f, 2.0f);
+	// S-17c. TODO: tune in PIE.
+	constexpr float OverHeadGap = 20.0f;         // world units above the head
+	constexpr float ScreenEdgeMargin = 120.0f;   // pixels: about the shield's height, so it never leaves the screen
+	const FVector2D OverHeadAlignment(0.5f, 1.0f);  // centred, its bottom at the point
 }
 
 TSharedRef<SWidget> UDefensePromptWidget::RebuildWidget()
@@ -161,8 +168,37 @@ void UDefensePromptWidget::HandleDefenseCueTriggered(AActor *Defender, float Tim
 {
 	if (IsLocallyControlledDefender(Defender))
 	{
+		PlaceOverDefender(Defender);
 		ShowCue(Defender, TimeUntilWindow);
 	}
+}
+
+void UDefensePromptWidget::PlaceOverDefender(const AActor *Defender)
+{
+	const APlayerController *PC = GetOwningPlayer();
+	if (!Defender || !PC)
+	{
+		return;
+	}
+	FVector Feet;
+	float Height = 0.0f;
+	UCombatCameraDirector::GetTargetShape(Defender, Feet, Height);
+	FVector2D Screen;
+	// Relative to this player's viewport, as GetViewportSize and SetPositionInViewport are (split-screen co-op too).
+	if (!PC->ProjectWorldLocationToScreen(Feet + FVector(0.0f, 0.0f, Height + DefensePromptText::OverHeadGap), Screen, /*bPlayerViewportRelative=*/true))
+	{
+		return;  // behind the camera: stays where it last was
+	}
+	int32 SizeX = 0;
+	int32 SizeY = 0;
+	PC->GetViewportSize(SizeX, SizeY);
+	const float Edge = DefensePromptText::ScreenEdgeMargin;
+	Screen.X = FMath::Clamp(Screen.X, Edge, FMath::Max(Edge, SizeX - Edge));
+	Screen.Y = FMath::Clamp(Screen.Y, Edge, FMath::Max(Edge, SizeY - Edge));
+	SetAnchorsInViewport(FAnchors(0.0f, 0.0f));
+	SetAlignmentInViewport(DefensePromptText::OverHeadAlignment);
+	SetPositionInViewport(Screen, /*bRemoveDPIScale=*/true);
+	UE_LOG(LogWoRUI, Verbose, TEXT("[DefensePromptWidget] cue placed over %s at (%.0f, %.0f)"), *Defender->GetName(), Screen.X, Screen.Y);
 }
 
 void UDefensePromptWidget::HandleDefenseWindowOpened(AActor *Defender, float AttackSize, float WindowDuration)
