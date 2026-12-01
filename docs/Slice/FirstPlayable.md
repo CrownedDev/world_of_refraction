@@ -18,6 +18,7 @@ Title → New game → **hub realm** (purple weather) → Loadout / vendors → 
 | G4 | The hub is a test map (`TestLevel_Nav`, `Config/DefaultGame.ini:39`) | code | Editor: hub realm dressing |
 | G5 | Hero has no name ("You" / "Generic" / "Transient") | assessment §9 | Lore: Crown names; placeholder only |
 | G6 | Spells with no or default looks | to list in the baseline | Editor: new VFX packs |
+| G7 | Trial walk: ~12 frames of 50-160 ms a few seconds after arrival, on a fresh editor (the battle preload's Niagara compiles) | `docs/PIE/S-7.md` check 8; editor-only (cooked builds compile no Niagara, NiagaraSystem.cpp:3826) | Verify in a packaged build at the D-068 check |
 
 ## Assets to use (Crown's PC only, git-ignored)
 
