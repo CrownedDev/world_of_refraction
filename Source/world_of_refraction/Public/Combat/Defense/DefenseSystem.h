@@ -138,6 +138,10 @@ struct WORLD_OF_REFRACTION_API FDefenseState
 
 	double WindowOpenTime = 0.0;
 
+	/** S-41: the window's number in the log, and the wall-clock open time beside the game clock. */
+	int32 WindowId = 0;
+	double WindowOpenRealTime = 0.0;
+
 	float WindowDuration = 0.3f;
 
 	bool bInputReceived = false;
@@ -387,7 +391,12 @@ private:
 
 	TMap<TWeakObjectPtr<AActor>, FTimerHandle> WindowTimerHandles;
 
+	int32 NextWindowId = 0;
+
 	void OnWindowTimerExpired(AActor *Defender);
+
+	/** S-41: CloseDefenseWindow with the reason logged (the action, a reopen, the failsafe timer). */
+	FDefenseResult CloseWindow(AActor *Defender, const TCHAR *Reason);
 
 	void ApplyReflectedDamage(AActor *Attacker, int32 Damage);
 
