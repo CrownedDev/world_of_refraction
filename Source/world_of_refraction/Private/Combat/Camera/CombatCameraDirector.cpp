@@ -1049,7 +1049,28 @@ FCombatCameraFrame UCombatCameraDirector::BuildFrame(AActor *Focus, const FVecto
 	Frame.TowardEnemies = (OtherSide - ViewerSide).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	Frame.EnemyCentre = OtherSide;
 	Frame.ArenaCentre = (ViewerSide + OtherSide) * 0.5f;
+	// S-18: a fallen or hidden body never pulls the camera out.
+	for (const AActor *Enemy : OpposingCombatants)
+	{
+		if (IsStandingForFraming(Enemy))
+		{
+			Frame.Enemies.Add(Enemy->GetActorLocation());
+		}
+	}
+	for (const AActor *Mate : LocalCombatants)
+	{
+		if (IsStandingForFraming(Mate) && Mate != Focus)
+		{
+			Frame.PartyMates.Add(Mate->GetActorLocation());
+		}
+	}
 	return Frame;
+}
+
+bool UCombatCameraDirector::IsStandingForFraming(const AActor *Actor)
+{
+	const UCharacterDataComponent *Data = IsValid(Actor) ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+	return IsValid(Actor) && !Actor->IsHidden() && (!Data || Data->bIsAlive);
 }
 
 bool UCombatCameraDirector::IsViewersCharacter(const AActor *Actor) const
