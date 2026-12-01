@@ -1777,6 +1777,12 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-291 — The party is empty in the hub after a run and at game start
+**Status:** DECIDED (Crown, 2026-12-01, through the brain; changes PA-02's "returning to the hub keeps the party you built") · **Raised:** 2026-12-01 · **Blocks:** S-23
+**Answer (Crown):** "when we return to hub or start the game our party should be empty." On every return to the hub (any run ending) and on starting or loading the game, the party is **only your own character** (the leader, slot 0); companions are picked again in the hub before each run. Recruited characters stay on the roster (only the party empties).
+**Reference:** Darkest Dungeon (the hamlet roster stays; each expedition's party is picked fresh before you set out) and Hades' companions chosen per run; both make the pre-run pick part of the loop.
+**Notes for Claude:** job S-23. Code today: `PartySessionSubsystem.cpp:25-94` keeps the party on hub load (PA-02); `DismissRunMembers` already removes run-only recruits (PA-16).
+
 ### D-290 — Void Market names; unlocks turn into per-item upgrades; two payout rows
 **Status:** DECIDED (Crown, 2026-12-01, through the brain; amends D-288's Void Market rows) · **Raised:** 2026-12-01 (naming the 8 placeholder rows) · **Blocks:** S-20
 **Answer (Crown):** shown names (Ids stay, they are save keys):

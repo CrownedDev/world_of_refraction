@@ -67,6 +67,9 @@ public:
 
 	static void GetTargetShape(const AActor *Target, FVector &OutFeet, float &OutHeight);
 
+	/** S-18: the turn view fits only these: alive and shown. */
+	static bool IsStandingForFraming(const AActor *Actor);
+
 	bool IsInCombat() const { return bInCombat; }
 	ETurnViewStyle GetTurnViewStyle() const { return TurnViewStyle; }
 	bool IsCameraMovementOff() const { return bCameraMovementOff; }

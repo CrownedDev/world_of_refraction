@@ -198,6 +198,9 @@ struct WORLD_OF_REFRACTION_API FCombatCameraFrame
 	FVector TowardEnemies = FVector::ForwardVector;
 	FVector EnemyCentre = FVector::ZeroVector;
 	FVector ArenaCentre = FVector::ZeroVector;
+	// S-18: the turn view fits these (FCombatCameraRules::ComputeTurnView); empty: only the hero is fitted.
+	TArray<FVector> Enemies;
+	TArray<FVector> PartyMates;
 };
 
 struct WORLD_OF_REFRACTION_API FCinematicWindowTiming
