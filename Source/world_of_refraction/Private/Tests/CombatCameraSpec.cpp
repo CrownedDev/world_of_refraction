@@ -11,6 +11,7 @@
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/Camera/CombatCameraDirector.h"
 #include "Combat/Camera/CombatCameraComponent.h"
+#include "Character/CharacterDataComponent.h"
 #include "Save/SaveSubsystem.h"
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/Actions/ActionStructs.h"
@@ -1103,6 +1104,24 @@ void FCombatCameraDirectorSpec::Define()
 		TestFalse(TEXT("out of combat"), Director->IsInCombat());
 		TestEqual(TEXT("no cameras left"), Director->GetCameraCount(), 0);
 		TestNull(TEXT("hero's camera removed"), Hero->FindComponentByClass<UCombatCameraComponent>());
+	});
+
+	It("fits only standing combatants in the turn view: never a fallen or hidden one (S-18)", [this]()
+	{
+		UCharacterDataComponent *FoeData = Foe ? Foe->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		if (!TestTrue(TEXT("setup"), FoeData != nullptr))
+		{
+			return;
+		}
+
+		FoeData->bIsAlive = true;
+		TestTrue(TEXT("a living, shown enemy is fitted"), UCombatCameraDirector::IsStandingForFraming(Foe));
+		FoeData->bIsAlive = false;
+		TestFalse(TEXT("a fallen enemy is not"), UCombatCameraDirector::IsStandingForFraming(Foe));
+		FoeData->bIsAlive = true;
+		Foe->SetActorHiddenInGame(true);
+		TestFalse(TEXT("a hidden enemy is not"), UCombatCameraDirector::IsStandingForFraming(Foe));
+		TestFalse(TEXT("nothing is not"), UCombatCameraDirector::IsStandingForFraming(nullptr));
 	});
 
 	It("fires the turn handover once per turn start, whoever acts (B-404, study R16)", [this]()
