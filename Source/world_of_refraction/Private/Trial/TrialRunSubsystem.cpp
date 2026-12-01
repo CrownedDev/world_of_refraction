@@ -351,8 +351,18 @@ void UTrialRunSubsystem::StartRunGearAndGold()
 
 void UTrialRunSubsystem::GivePortalGear(UPoolSubsystem &Pool)
 {
+    const UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
+    const UParty *RunParty = PartySession ? PartySession->GetLocalParty() : nullptr;
     for (TPair<FName, FPortalBuys> &Buys : PortalBuys)
     {
+        const bool bRuns = RunParty && RunParty->Members.ContainsByPredicate([&Buys](const FPartyMember &Member)
+        {
+            return UPoolSubsystem::GetCharacterKey(Member) == Buys.Key;
+        });
+        if (!bRuns)
+        {
+            continue;  // S-23: a benched companion's gear waits for the run it joins
+        }
         for (UEquipmentDataBase *Piece : Buys.Value.Gear)
         {
             FGuid ID;
@@ -463,8 +473,17 @@ void UTrialRunSubsystem::FinishRun()
         Quests->EndRun();
     }
 
+    // S-23: the portal shop's buys are spent by the characters who ran; a companion left on the bench keeps its buys for its next run.
+    TSet<FName> RanThisRun;
     if (UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>())
     {
+        if (const UParty *RunParty = PartySession->GetLocalParty())
+        {
+            for (const FPartyMember &Member : RunParty->Members)
+            {
+                RanThisRun.Add(UPoolSubsystem::GetCharacterKey(Member));
+            }
+        }
         // D-237
         if (!bAbandoned)
         {
@@ -477,6 +496,7 @@ void UTrialRunSubsystem::FinishRun()
         {
             PartySession->PullWheelPicksFromPool();
         }
+        PartySession->EmptyToLeader();  // D-291
     }
     if (USaveSubsystem *Save = GetGameInstance()->GetSubsystem<USaveSubsystem>())
     {
@@ -496,7 +516,10 @@ void UTrialRunSubsystem::FinishRun()
            *HubLevel.ToString());
     ReleaseBattlePreload();
     ActiveTrial = nullptr;
-    PortalBuys.Reset();  // D-289
+    for (const FName &Ran : RanThisRun)
+    {
+        PortalBuys.Remove(Ran);  // D-289
+    }
     TrialVendorPool.Reset();
     RunSeed = 0;
     VariationIndex = INDEX_NONE;
