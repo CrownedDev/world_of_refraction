@@ -1777,6 +1777,12 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-298 — Broken Darkness absorbs from the guarded hit's damage (2026-12-01)
+**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain) · **Changes:** D-294's base, ED-40 · **Job:** S-51
+Guard absorption takes its share from the damage the guarded elemental hit would have done before the guard, not the attacker's EP cost. D-294's rates stay (Guard 50%, Perfect Guard 100%), and so do D-295's Mind growth (+10% a level), Efficiency, overload (ET-30), the no-absorb elements and the Reality drain (same new base). A 70 fire hit gives 35 EP on a Guard (about 38 at Mind 1), 70 on a Perfect, capped by the overload. `TODO:` the rates may come down after the next boss test.
+**Why:** in the boss rerun (editor, 2026-12-01) two costed fire hits gave 25 EP each and every other fire hit gave 0, because the Fire Lord's attacks mostly cost 0 EP; D-297 also removed its free crystals. This is the fallback D-294 named.
+**Reference:** Final Fantasy's Limit gauge and fighting-game meters fill from damage taken.
+
 ### Q-S48 — Appraise tag details (2026-12-01)
 **Status:** ANSWERED (approved by the reference-backed default; Crown may change) · **Job:** S-48 · **Rule:** ER-65i
 Crystals an enemy wears show as one "A crystal" tile with the zone's tier range, since a crystal drop is a random crystal of the trial's element (none when the zone has no tiers). Esc, B or Backspace closes the tag (Esc does not open pause while it is open). The tag closes on its own when the enemy leaves field range. Reference: Elden Ring and Monster Hunter inspect prompts drop when you walk away, and a back button closes them.
