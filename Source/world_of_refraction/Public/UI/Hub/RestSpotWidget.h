@@ -1,4 +1,4 @@
-// D-024, D-214
+// D-024, D-214, S-29 (run/rest_spot/v2 BUILD.md §1, §3, §4)
 
 #pragma once
 
@@ -8,9 +8,13 @@
 
 class UTextBlock;
 class UButton;
+class UProgressBar;
+class UWidget;
+class UWoRYesNoBox;
 class APlayerController;
 class ATrialRestSpot;
 
+/** The rest menu: rows on the left, the party restored in the middle, the lit row described on the right. */
 UCLASS()
 class WORLD_OF_REFRACTION_API URestSpotWidget : public UUserWidget
 {
@@ -33,11 +37,21 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
-	/** S-19: keys and pad work the buttons (WoRMenuStyle::HandleButtonListKey); previewed so a clicked button can't take Confirm. */
+	/** S-19: keys and pad work the rows (WoRMenuStyle::HandleButtonListKey); previewed so a clicked button can't take Confirm. */
 	virtual FReply NativeOnPreviewKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent) override;
 
 private:
+	static constexpr int32 MAX_SIDE_LINES = 4;
+
 	void Refresh();
+	void RefreshParty();
+	void RefreshSide();
+	void SetSideLines(const TArray<TPair<FText, FText>> &Lines, const TArray<FLinearColor> &Colors);
+	bool IsLit(const UButton *Button) const;
+	bool IsVoteOpen() const;
+	bool IsMyVoteTurn() const;
+	int32 GetRevivalNumber() const;
+	FText GetReviveOpponent() const;
 	int32 LitButton = 0;
 
 	/** The level screen (place pillar points; B-447: they are bought from the trial NPC). */
@@ -47,24 +61,15 @@ private:
 	UFUNCTION()
 	void HandleInventoryClicked();
 
+	/** Opens the shared Yes / No box with the leave text and the take-home table. (S-29) */
 	UFUNCTION()
 	void HandleLeaveClicked();
 
-	UFUNCTION()
-	void HandleConfirmLeaveClicked();
+	void ConfirmLeave();
 
-	UFUNCTION()
-	void HandleCloseClicked();
-
-	/** Revive the mini-boss whose rest spot this is (shown only when it can be). (Q-187b) */
+	/** Revive the mini-boss whose rest spot this is; while its vote is open, A answers Yes. (Q-187b, Q-187e) */
 	UFUNCTION()
 	void HandleReviveClicked();
-
-	/** This player's answer to the open revive vote. (Q-187e) */
-	UFUNCTION()
-	void HandleVoteYesClicked();
-	UFUNCTION()
-	void HandleVoteNoClicked();
 
 	/** The revive vote changed (AWoRGameState::OnReviveVoteChanged): redraw. */
 	UFUNCTION()
@@ -80,16 +85,10 @@ private:
 	UFUNCTION()
 	void HandleServiceClicked();
 
+	void Close();
 	void CloseMenu();
 
 	TWeakObjectPtr<const ATrialRestSpot> Spot;
-
-	/** What the service says here (a shrine: whether it sells points this run). */
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> ServiceText;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> ServiceButton;
 
 	bool bConfirmingLeave = false;
 
@@ -98,38 +97,110 @@ private:
 	FText HostOpponentName;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> PayoutText;
+	TObjectPtr<UTextBlock> SubtitleText;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> ConfirmText;
+	TObjectPtr<UTextBlock> PrismsText;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UButton> ConfirmButton;
+	TObjectPtr<UButton> LevelUpButton;
 
-	/** Revive, with its label (which revival, how many left). */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> LevelUpBadge;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> InventoryButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> ServiceButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ServiceLabel;
+
+	/** Revive, with its label and its "n of 3" badge. */
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> ReviveButton;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> ReviveLabel;
 
-	/** The vote's line and this player's two answers (placeholder until the real screen). (Q-187e) */
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> VoteText;
+	TObjectPtr<UTextBlock> ReviveBadge;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> VoteYesButton;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> VoteNoButton;
-	/** Hand over host. */
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> HandOverButton;
 	/** Invite friends (the host only). */
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> InviteButton;
 
-	/** Leave, hidden on a client (with the run's earnings) until B-187e routes it to the host. */
+	/** Hand over host. */
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> HandOverButton;
+
+	/** Extract; a client's row reads Leave. */
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> LeaveButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> LeaveLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> PartyPanel;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> MemberRows;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> MemberNames;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProgressBar>> HPBars;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> HPValues;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProgressBar>> EPBars;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> EPValues;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SideHeading;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SideBody;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> SideLineRows;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SideLineLabels;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SideLineValues;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SideFoot;
+
+	/** The spot's points line (D-289), at the bottom of the Level up description. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SideNote;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> HintBar;
+
+	/** Extract / Leave: the leave text, the Earned / You get table (host), the shared Yes / No box. (D-286) */
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> ConfirmPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ConfirmText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> PayoutTable;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PayoutValues;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWoRYesNoBox> YesNoBox;
 };
