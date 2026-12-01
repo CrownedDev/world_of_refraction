@@ -27,8 +27,12 @@ public:
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
+	/** S-19: keys and pad work the buttons (WoRMenuStyle::HandleButtonListKey); previewed so a clicked button can't take Confirm. */
+	virtual FReply NativeOnPreviewKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent) override;
 
 private:
+	int32 LitButton = 0;
+
 	TArray<const FPartyMember *> GatherMembers() const;
 	const FPartyMember *SelectedMember() const;
 	// D-241
