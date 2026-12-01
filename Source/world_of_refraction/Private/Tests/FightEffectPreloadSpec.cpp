@@ -5,6 +5,7 @@
 #include "Combat/Presentation/FightEffectPreload.h"
 #include "Combat/Presentation/ImpactVisualDefaults.h"
 #include "Engine/StreamableManager.h"
+#include "Engine/World.h"
 #include "NiagaraSystem.h"
 #include "Skills/Definitions/AbilityData.h"
 
@@ -55,6 +56,19 @@ void FFightEffectPreloadSpec::Define()
 	It("loads nothing when there is nothing to load", [this]()
 	{
 		TestFalse(TEXT("no handle"), WoRFightEffects::Preload({}).IsValid());
+		TestFalse(TEXT("no battle preload handle"), WoRFightEffects::PreloadBattle({}).IsValid());
+		TestEqual(TEXT("no map: no assets"), WoRFightEffects::GatherLevelAssets(TSoftObjectPtr<UWorld>()).Num(), 0);
+	});
+
+	It("gathers a map's referenced assets, never the map itself (S-7b)", [this]()
+	{
+		const TSoftObjectPtr<UWorld> Map(FSoftObjectPath(TEXT("/Engine/Maps/Templates/Template_Default.Template_Default")));
+		const TArray<FSoftObjectPath> Paths = WoRFightEffects::GatherLevelAssets(Map);
+		TestTrue(WoRFightEffects::GetPathsString(Paths), Paths.Num() > 0);
+		TestFalse(TEXT("the map's own package is left out"), Paths.ContainsByPredicate([&Map](const FSoftObjectPath &Path)
+		{
+			return Path.GetLongPackageName() == Map.GetLongPackageName();
+		}));
 	});
 }
 

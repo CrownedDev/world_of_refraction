@@ -39,6 +39,10 @@
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/SpellData.h"
 #include "TimerManager.h"
+#include "Combat/Presentation/FightEffectPreload.h"
+#include "Combat/Presentation/ImpactVisualDefaults.h"
+#include "Engine/StreamableManager.h"
+#include "GAS/Abilities/WoRSkillAbilities.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialLoot.h"
 #include "Trial/TrialPool.h"
@@ -442,6 +446,7 @@ void UTrialRunSubsystem::FinishRun()
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] Exiting trial '%s' -> hub %s"),
            ActiveTrial ? *ActiveTrial->Name.ToString() : TEXT("<none>"),
            *HubLevel.ToString());
+    ReleaseBattlePreload();
     ActiveTrial = nullptr;
     TrialVendorPool.Reset();
     RunSeed = 0;
@@ -978,6 +983,7 @@ void UTrialRunSubsystem::Initialize(FSubsystemCollectionBase &Collection)
 
 void UTrialRunSubsystem::Deinitialize()
 {
+    ReleaseBattlePreload();
     FWorldDelegates::OnWorldInitializedActors.Remove(WorldActorsInitializedHandle);
     WorldActorsInitializedHandle.Reset();
     Super::Deinitialize();
@@ -996,6 +1002,17 @@ void UTrialRunSubsystem::HandleWorldActorsInitialized(const FActorsInitializedPa
     if (bTrialMap && ActiveTrial->Weather.IsNull())
     {
         TrialMapLook::ApplyTo(World, ActiveTrial->Element);
+    }
+    if (bTrialMap && !BattlePreload.IsValid())
+    {
+        // next tick: the party's pawns have begun play and hold their loadouts
+        World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this, WeakWorld = TWeakObjectPtr<UWorld>(World)]()
+        {
+            if (UWorld *TrialWorld = WeakWorld.Get(); TrialWorld && IsRunActive() && !BattlePreload.IsValid())
+            {
+                PreloadBattle(*TrialWorld);
+            }
+        }));
     }
     if ((bTrialMap || bTrialBattle) && !ActiveTrial->Weather.IsNull())
     {
@@ -1027,6 +1044,46 @@ int32 UTrialRunSubsystem::TakeDropIfPendingFight()
     DropEncounters.Reset();
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] %d dropped Prism(s) recovered"), Recovered);
     return Recovered;
+}
+
+void UTrialRunSubsystem::PreloadBattle(UWorld &TrialWorld)
+{
+    if (!ActiveTrial || ActiveTrial->EncounterLevel.IsNull())
+    {
+        return;
+    }
+    TArray<USkillDataBase *> Skills;
+    for (TActorIterator<APawn> It(&TrialWorld); It; ++It)
+    {
+        Skills.Append(WoRSkillAbilities::GetLoadoutSkills(*It));
+    }
+    TArray<FSoftObjectPath> Paths = WoRFightEffects::GatherLevelAssets(ActiveTrial->EncounterLevel);
+    const int32 LevelAssets = Paths.Num();
+    for (const FSoftObjectPath &Path : WoRFightEffects::GatherPaths(Skills, UImpactVisualDefaults::Get()))
+    {
+        Paths.AddUnique(Path);
+    }
+    BattlePreload = WoRFightEffects::PreloadBattle(Paths);
+    UE_LOG(LogWoR, Log, TEXT("[TrialRun] Preloading the battle map's %d asset(s) and %d fight effect(s) from %d skill(s) for this run (S-7b)"),
+           LevelAssets, Paths.Num() - LevelAssets, Skills.Num());
+}
+
+void UTrialRunSubsystem::ReleaseBattlePreload()
+{
+    if (!BattlePreload.IsValid())
+    {
+        return;
+    }
+    if (BattlePreload->IsLoadingInProgress())
+    {
+        BattlePreload->CancelHandle();
+    }
+    else
+    {
+        BattlePreload->ReleaseHandle();
+    }
+    BattlePreload.Reset();
+    UE_LOG(LogWoR, Log, TEXT("[TrialRun] Battle preload released"));
 }
 
 void UTrialRunSubsystem::RestoreDrop(int32 Amount, bool bHasSpot, const FVector &Spot)

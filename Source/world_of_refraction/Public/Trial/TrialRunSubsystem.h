@@ -28,6 +28,7 @@ class UAreaWeatherData;
 struct FClassDefaultLoadout;
 class UWorld;
 struct FActorsInitializedParams;
+struct FStreamableHandle;
 
 namespace MiniBossRevival
 {
@@ -552,6 +553,12 @@ private:
 
     void HandleWorldActorsInitialized(const FActorsInitializedParams &Params);
     FDelegateHandle WorldActorsInitializedHandle;
+
+    /** S-7b: the trial's battle map assets and the party's fight effects, loaded while the trial map is walked so the
+     *  first fight's map load is warm; held for the run, released when it ends. */
+    TSharedPtr<FStreamableHandle> BattlePreload;
+    void PreloadBattle(UWorld &TrialWorld);
+    void ReleaseBattlePreload();
 
     // D-065
     TMap<FName, FText> FoundFeatures;
