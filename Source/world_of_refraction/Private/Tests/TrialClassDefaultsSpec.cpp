@@ -506,8 +506,16 @@ void FTrialClassDefaultsSpec::Define()
 		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
 		Kits->StarterList.Weapons = {KitAsset};
 		Kits->StarterList.Abilities = {KitSkill, SecondSkill};
+		const FCrystalId FirstItem(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId SecondItem(ECrystalType::Sapphire, EItemTier::F_Tier);
+		const FCrystalId ThirdItem(ECrystalType::Emerald, EItemTier::F_Tier);
+		Kits->StarterList.Items = {FirstItem, SecondItem, ThirdItem};
 		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());  // banked from it at the start
 		TrialRun->StartRunGearAndGold();
+		const TMap<FCrystalId, int32> &Supply = Pool->GetRunSupplyItems();
+		TestEqual(TEXT("the first item kind as run supply"), Supply.FindRef(StatStone::Normalize(FirstItem)), StartKitRules::STARTER_ITEM_COUNT);
+		TestEqual(TEXT("and the second"), Supply.FindRef(StatStone::Normalize(SecondItem)), StartKitRules::STARTER_ITEM_COUNT);
+		TestEqual(TEXT("only the first two kinds"), Supply.Num(), StartKitRules::DEFAULT_ITEM_KINDS);
 		const FWornGear *Worn = Pool->GetWornGear(Key());
 		if (!TestNotNull(TEXT("a record"), Worn) || !TestTrue(TEXT("a primary"), Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX))) return;
 		const FLoadoutSlot &Primary = Worn->Equipment[WornGearLayout::PRIMARY_INDEX];
