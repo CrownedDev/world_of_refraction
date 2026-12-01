@@ -181,12 +181,12 @@ When transformed, a BD gains absorption energy from successful defends. The live
 
       EnergyAbsorbed = AttackBaseEnergyCost × BaseRate × (1 + EfficiencyFactor × K) × (1 + ABSORPTION_PER_MIND_LEVEL × live Mind level) × PerfectMultiplier
 
-  - **BaseRate** — `PARRY_BASE_RATE` (0.50, used for a Perfect Guard) / `BLOCK_BASE_RATE` (0.50, a Guard); D-294 (was 0.10 / 0.05).
+  - **BaseRate** — `PARRY_BASE_RATE` (0.25, used for a Perfect Guard) / `BLOCK_BASE_RATE` (0.25, a Guard); D-299 (D-294 had 0.50 / 0.50, before that 0.10 / 0.05).
   - **EfficiencyFactor** = `GetScalingFraction(ESubStat::Efficiency, owner's GetEffectiveEfficiencyMultiplier())`
     — 0 at no investment → 0.5 at max stat → ~0.9 with gear. Reuses the scaling-arc helper, which reads
     Efficiency *investment* (resolving the stat's lower-is-better inversion: more Efficiency → more absorption).
-  - **K** = `ABSORPTION_EFFICIENCY_K` (8.0) → max-stat reaches 5× the base rate (Guard 250% / Perfect Guard 500%
-    of the attack's base energy cost, before the 30% overload cap).
+  - **K** = `ABSORPTION_EFFICIENCY_K` (8.0) → max-stat reaches 5× the base rate (Guard 125% / Perfect Guard 250%
+    of the attack's base energy cost, before the overload cap).
   - **PerfectMultiplier** = `PERFECT_ABSORPTION_MULT` (2.0) on a perfect parry/block, else 1.0. Perfect is
     timing-based and type-agnostic (`FDefenseInputMatch::bPerfect`), threaded via
     `FPendingDefenseContext::bResolvedPerfect` → `OnDefenseResolved` → `CalculateAbsorptionEnergy` — so a
@@ -195,19 +195,19 @@ When transformed, a BD gains absorption energy from successful defends. The live
 Endpoints (% of the attack's base energy cost; **coefficients are TUNABLE** — Crown may adjust the
 zero-Efficiency floor / K / perfect multiplier):
 
-D-294 (S-42): Guard and Parry are one defense (D-084): a Guard reads the block rate, a Perfect Guard the parry rate x2.
+D-299 (S-51; D-294 / S-42 before it): Guard and Parry are one defense (D-084): a Guard reads the block rate, a Perfect Guard the parry rate x2.
 
 | Efficiency | Guard   | Perfect Guard |
 |------------|---------|---------------|
-| 0 invest   | 50%     | 100%          |
-| max stat   | 250%    | 500%          |
-| max + gear | ~410%   | ~820%         |
+| 0 invest   | 25%     | 50%           |
+| max stat   | 125%    | 250%          |
+| max + gear | ~205%   | ~410%         |
 
-Gains past Max EP stop at the 30% overload. The BDL's authored spread (Mind 1, Efficiency 3, dump of 2026-11-15)
+Gains past Max EP stop at the overload room (30% + 5% per live Spirit level, D-299). The BDL's authored spread (Mind 1, Efficiency 3, dump of 2026-11-15)
 gives an Efficiency factor of about 0.012, so about x1.09 on the rates at a run start.
 
 ⚠️ **History:** the pre-rework flat model was 30%/15%; the rework set 10%/5% (Perfect x2); D-294 raised it to
-50%/50% (Perfect x2). (The dead
+50%/50% (Perfect x2); D-299 set 25%/25% (Perfect x2). (The dead
 `OnSuccessfulParry` / `OnSuccessfulBlock` pair and their `ParryAbsorptionRate` / `BlockAbsorptionRate` fields
 were removed in this rework — zero callers.)
 
@@ -222,7 +222,7 @@ event-driven gain path is `CharacterDataComponent::ServerGainBrokenDarknessEnerg
 bypasses that early-out and permits `CurrentEP` to exceed `MaxEP` into overload.
 `AddAbsorptionEnergy` routes defense and crystal absorption through it; the ceiling is
 `MaxEP + GetOverloadCapacity()`, where `GetOverloadCapacity()` is derived as **30% of
-`MaxEP`** (`OVERLOAD_CAPACITY_FRACTION`) — no stored field, so the overload buffer scales
+`MaxEP` + 5% per live Spirit level** (`OVERLOAD_CAPACITY_FRACTION`, `OVERLOAD_ROOM_PER_SPIRIT_LEVEL`, D-299) — no stored field, so the overload buffer scales
 with the BD's energy pool. Crossing `MaxEP` enters **overload** — `UpdateOverloadState`
 is driven by a binding to `CharacterDataComponent::OnEPChanged` (`BeginPlay`), the single
 overload trigger, so absorption gain, cast spend, and overload drain all re-evaluate it.
@@ -237,9 +237,9 @@ release is pre-amplified, so the drain and the self-status read one value; gap 4
 `CharacterPanelWidget::RefreshEnergyBar` signals overload through the EP text colour:
 white below cap, yellow at ≥ 100%, orange at ≥ 110%, red at ≥ 120% (`CombatConstants::
 OVERLOAD_YELLOW_THRESHOLD` / `OVERLOAD_ORANGE_THRESHOLD` / `OVERLOAD_RED_THRESHOLD`).
-These thresholds sit **inside the real overload window of `[1.00, 1.30]`** — `CurrentEP`
-can never exceed `MaxEP × (1 + OVERLOAD_CAPACITY_FRACTION) = 1.30 × MaxEP`, so any
-future tweak must keep the bands within that range or they become dead.
+These thresholds sit **inside the smallest overload window, `[1.00, 1.30]`** (Spirit 0) — `CurrentEP`
+can never exceed `MaxEP × (1 + OVERLOAD_CAPACITY_FRACTION + 0.05 × Spirit)`, so any
+future tweak must keep the bands under 1.30 or they become dead at low Spirit.
 
 **Stacks & alignment** — `ProcessElementAbsorption` (`.cpp:588`) tracks `CurrentAlignmentElement`.
 Absorbing the same element consecutively raises `CurrentAbsorptionStacks` (max 3); absorbing
