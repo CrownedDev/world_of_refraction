@@ -216,6 +216,11 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Party")
 	TArray<FPartyMember> Members;
 
+	/** D-291: companions the party let go when it came back to the hub. Picking one again brings it back as it was
+	 *  (kept levels, Gate kit key, settings); saved with the party. */
+	UPROPERTY()
+	TArray<FPartyMember> Bench;
+
 	/** OBSOLETE (B-346): an AI seat stays AI all fight (Q-21-audit); nothing reads this any more.
 	 *  D-045 Gameplay setting. False (default, "Take over"): when every Player
 	 *  member has fallen you take over the AI members still standing. True ("Let AI

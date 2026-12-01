@@ -558,7 +558,7 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 	const bool bParty = Data.Party.bHasParty && RestoreParty(Data.Party, *GI->GetSubsystem<UPartySessionSubsystem>());
 	auto CountBuilt = [](const auto &Members) { return Members.FilterByPredicate([](const auto &Member) { return Member.Picks.IsSet(); }).Num(); };
 	const UParty *Restored = GI->GetSubsystem<UPartySessionSubsystem>()->GetLocalParty();
-	if (CountBuilt(Data.Party.Members) > (Restored && bParty ? CountBuilt(Restored->Members) : 0))
+	if (CountBuilt(Data.Party.Members) > (Restored && bParty ? CountBuilt(Restored->Members) + CountBuilt(Restored->Bench) : 0))
 	{
 		bWritesStopped = true;
 		UE_LOG(LogWoR, Error, TEXT("[Save] Slot '%s': a player built from picks could not be built again (UPartySessionSubsystem PlayerCharacter); no automatic saves, so the file is kept as it is"),
@@ -582,6 +582,11 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 		   *GetSlotName(ActiveSlot), Loaded->GetSavedDataVersion(), bParty ? TEXT("restored") : TEXT("not restored"), PoolEntries,
 		   Data.Wallet.bHasWallet ? TEXT("banked") : TEXT("empty"));
 
+	// D-291: a hub save starts with the leader alone (an older save may still hold companions)
+	if (bParty && !Data.Run.bHasRun)
+	{
+		GI->GetSubsystem<UPartySessionSubsystem>()->EmptyToLeader();
+	}
 	// Q-408, Q-208
 	if (Data.Run.bHasRun)
 	{
@@ -915,6 +920,7 @@ void USaveSubsystem::SettleClosedRun(const FSavedRun &Run, UWorld *World)
 	{
 		PartySession->DismissRunMembers();
 		PartySession->PullWheelPicksFromPool();
+		PartySession->EmptyToLeader();  // D-291
 	}
 	if (UHiddenQuestSubsystem *Quests = GetGameInstance()->GetSubsystem<UHiddenQuestSubsystem>())
 	{
@@ -941,6 +947,7 @@ void USaveSubsystem::DropRunVitals()
 	{
 		PartySession->DismissRunMembers();
 		PartySession->ClearAllMemberVitals();
+		PartySession->EmptyToLeader();  // D-291
 	}
 }
 
@@ -1510,13 +1517,18 @@ FSavedParty USaveSubsystem::CaptureParty(const UParty *Party, bool bKeepVitals)
 	Saved.bHasParty = true;
 	Saved.DisplayName = Party->DisplayName;
 	Saved.bLetAIFinish = Party->bLetAIFinish;
-	for (const FPartyMember &Member : Party->Members)
+	TArray<FPartyMember> ToSave = Party->Members;
+	const int32 Seated = ToSave.Num();
+	ToSave.Append(Party->Bench);  // D-291
+	for (int32 Index = 0; Index < ToSave.Num(); ++Index)
 	{
+		const FPartyMember &Member = ToSave[Index];
 		if (Member.bRunOnly && !bKeepVitals)
 		{
 			continue;
 		}
 		FSavedPartyMember &Out = Saved.Members.AddDefaulted_GetRef();
+		Out.bBenched = Index >= Seated;
 		Out.CharacterData = FSavedAssetRef::Make(Member.CharacterData);
 		Out.PawnClass = FSoftClassPath(Member.PawnClass.ToSoftObjectPath().ToString());
 		Out.PreferredRow = Member.PreferredRow;
@@ -2021,6 +2033,7 @@ void USaveSubsystem::RestorePortalBuys(const TArray<FSavedPortalBuys> &Saved, UT
 bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsystem &PartySession)
 {
 	TArray<FPartyMember> Members;
+	TArray<FPartyMember> Bench;
 	for (const FSavedPartyMember &In : Saved.Members)
 	{
 		FPartyMember Member;
@@ -2062,9 +2075,14 @@ bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsyst
 		Member.CurrentEP = In.CurrentEP;
 		Member.CarriedGear = In.CarriedGear.Restore();
 		Member.CarriedAbsorption = In.CarriedAbsorption;
-		Members.Add(Member);
+		(In.bBenched ? Bench : Members).Add(Member);
 	}
-	return PartySession.RestoreLocalParty(Saved.DisplayName, Saved.bLetAIFinish, Members) != nullptr;
+	UParty *Restored = PartySession.RestoreLocalParty(Saved.DisplayName, Saved.bLetAIFinish, Members);
+	if (Restored)
+	{
+		Restored->Bench = Bench;  // D-291
+	}
+	return Restored != nullptr;
 }
 
 void USaveSubsystem::ApplyWallet(const FSavedWallet &Saved, UCurrencyComponent *Wallet)

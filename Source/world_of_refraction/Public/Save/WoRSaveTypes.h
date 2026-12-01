@@ -147,6 +147,10 @@ struct WORLD_OF_REFRACTION_API FSavedPartyMember
 	UPROPERTY()
 	bool bRunOnly = false;
 
+	/** D-291: a companion on the party's bench (UParty::Bench), not in the party. */
+	UPROPERTY()
+	bool bBenched = false;
+
 	UPROPERTY()
 	FGuid RunWeapon;
 
