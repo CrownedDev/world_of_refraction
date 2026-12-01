@@ -1430,6 +1430,14 @@ void UActionExecutor::ExecuteSpellAsync(AActor *Caster, const FAction &Action, U
 		return;
 	}
 
+	// S-12: a cast that never reached its animation end (no SkillMontage, or a cut chain) left its notify bound
+	if (PendingSpellCaster)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[ActionExecutor] %s's last spell never reached its animation end; releasing its notify"),
+			   *GetNameSafe(PendingSpellCaster));
+		ClearPendingSpellData();
+	}
+
 	// Cache spell data for notify-triggered VFX
 	PendingSpellCaster = Caster;
 	PendingSpellData = Spell;
@@ -5823,6 +5831,10 @@ void UActionExecutor::UnbindSpellNotify(AActor *Actor)
 
 void UActionExecutor::ClearPendingSpellData()
 {
+	if (PendingSpellCaster)
+	{
+		UnbindSpellNotify(PendingSpellCaster);
+	}
 	PendingSpellCaster = nullptr;
 	PendingSpellData = nullptr;
 	PendingSpellTargets.Empty();

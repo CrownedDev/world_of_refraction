@@ -3,8 +3,17 @@
 
 #include "Inventory/ItemTier.h"
 #include "Misc/AutomationTest.h"
+#include "Trial/TrialData.h"
+#include "Trial/TrialGate.h"
 #include "Trial/TrialPoolLook.h"
+#include "Trial/TrialRunSubsystem.h"
 #include "UI/Trial/DuplicateDropWidget.h"
+#include "WoRTestWorld.h"
+
+namespace
+{
+	constexpr int32 TRIAL_POOL_LOOK_TEST_SEED = 573;
+}
 
 BEGIN_DEFINE_SPEC(FTrialPoolLookSpec, "WoR.Trial.PoolLook", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 END_DEFINE_SPEC(FTrialPoolLookSpec)
@@ -19,6 +28,24 @@ void FTrialPoolLookSpec::Define()
 		TestEqual(TEXT("built (D-231)"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Dropped: Arming Sword (D), built")));
 		Drop.bIsPiece = false;
 		TestEqual(TEXT("no word"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Dropped: Arming Sword (D)")));
+		Drop.bIsSkill = true;
+		TestEqual(TEXT("a found skill says to slot it (S-11, ER-65h)"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(),
+				  FString(TEXT("Dropped: Arming Sword (D). Slot it to keep it after the run.")));
+	});
+
+	It("adds the slot-to-keep note to a bought or taught skill only during a run (S-11)", [this]()
+	{
+		FWoRTestWorld TestWorld;
+		UTrialRunSubsystem *Run = TestWorld.Create() ? TestWorld.GetSubsystem<UTrialRunSubsystem>() : nullptr;
+		if (!TestNotNull(TEXT("trial run"), Run))
+		{
+			return;
+		}
+		const FText Taught = FText::FromString(TEXT("Taught Bolt."));
+		TestEqual(TEXT("in the hub: kept anyway, no note"), WoRTrialPoolLook::WithSlotToKeepNote(TestWorld.GetWorld(), Taught).ToString(), Taught.ToString());
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), TRIAL_POOL_LOOK_TEST_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
+		TestEqual(TEXT("in a run: the note"), WoRTrialPoolLook::WithSlotToKeepNote(TestWorld.GetWorld(), Taught).ToString(),
+				  FString(TEXT("Taught Bolt. Slot it to keep it after the run.")));
 	});
 
 	It("asks about a duplicate with both tiers and offers the three choices", [this]()

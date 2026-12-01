@@ -1392,7 +1392,8 @@ FString UTrialRunSubsystem::GetTrialRunString() const
                            *TrialGate::GetDifficultyName(TrialDifficulty).ToString(), GetEnemyStrengthMultiplier(),
                            GetPayoutMultiplier(), BeatenEncounters.Num(), Found.Num(),
                            *FString::Join(Found, TEXT("; ")), RunMemories.Num(), *UEnum::GetValueAsString(PendingFirstStrike), PendingZone.Tier,
-                           PendingZone.LootPool.IsValid() ? *PendingZone.LootPool.ToString() : TEXT("no loot pool"),
+                           PendingZone.LootPool.IsValid() ? *PendingZone.LootPool.ToString()
+                                                          : *FString::Printf(TEXT("the trial's pool %s"), *TrialPool::GetPoolTag(ActiveTrial, PendingZone).ToString()),
                            HubLevel.IsNull() ? TEXT("<UNSET>") : *HubLevel.ToString(),
                            PendingBattleParty.Num(), PendingOpposingParty.Num(),
                            *UEnum::GetValueAsString(PendingRank), *EnemyRanks,

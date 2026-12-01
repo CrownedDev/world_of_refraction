@@ -11,6 +11,8 @@
 #include "Combat/Encounter/EEncounterRank.h"
 #include "Combat/Encounter/EFirstStrike.h"
 #include "Combat/Encounter/EnemyZone.h"
+#include "Combat/Transition/BattleTransitionData.h"
+#include "Combat/Transition/BattleTransitionSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -22,7 +24,9 @@
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Trial/TrialGate.h"
+#include "Skills/Definitions/SkillDataBase.h"
 #include "Trial/TrialLoot.h"
+#include "Trial/TrialPoolLook.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Hub/HubHUDModel.h"
 #include "UObject/ConstructorHelpers.h"
@@ -215,7 +219,9 @@ void ATrialChest::Interact(APawn *Pawn)
 	}
 	TrialRun->RecordItemFound();
 	TrialRun->RecordFound(PlayerFeatureId, FText::Format(LOCTEXT("ChestFound", "Found {0}."), ItemName));
-	ShowMessageTo(Pawn, FText::Format(LOCTEXT("ChestFoundMessage", "Found {0}."), ItemName));
+	ShowMessageTo(Pawn, Cast<USkillDataBase>(Item)
+							? FText::Format(LOCTEXT("ChestFoundSkillMessage", "Found {0}. {1}"), ItemName, WoRTrialPoolLook::GetSlotToKeepNote())
+							: FText::Format(LOCTEXT("ChestFoundMessage", "Found {0}."), ItemName));
 	RefreshHint();
 }
 
@@ -281,16 +287,20 @@ UCharacterData *ABossArenaTrigger::GetBoss() const
 	return Variation && Variation->Boss ? Variation->Boss.Get() : FallbackBoss.Get();
 }
 
+TArray<UCharacterData *> ABossArenaTrigger::GetLivingParty() const
+{
+	const UGameInstance *GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UPartySessionSubsystem *PartySession = GameInstance ? GameInstance->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+	const UParty *LocalParty = PartySession ? PartySession->GetLocalParty() : nullptr;
+	return LocalParty ? LocalParty->GetLivingMemberCharacterData() : TArray<UCharacterData *>();
+}
+
 void ABossArenaTrigger::Interact(APawn * /*Pawn*/)
 {
 	UTrialRunSubsystem *TrialRun = GetTrialRun();
 	UCharacterData *Boss = GetBoss();
-	const UGameInstance *GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-	const UPartySessionSubsystem *PartySession = GameInstance ? GameInstance->GetSubsystem<UPartySessionSubsystem>() : nullptr;
-	const UParty *LocalParty = PartySession ? PartySession->GetLocalParty() : nullptr;
-	const TArray<UCharacterData *> BattleParty =
-		LocalParty ? LocalParty->GetLivingMemberCharacterData() : TArray<UCharacterData *>();
-	if (!TrialRun || TrialRun->IsEncounterBeaten(GetFeatureId()))
+	const TArray<UCharacterData *> BattleParty = GetLivingParty();
+	if (!TrialRun || TrialRun->IsEncounterBeaten(GetFeatureId()) || GetWorldTimerManager().IsTimerActive(ChallengeTimer))
 	{
 		return;
 	}
@@ -306,6 +316,41 @@ void ABossArenaTrigger::Interact(APawn * /*Pawn*/)
 
 	UE_LOG(LogWoR, Log, TEXT("[BossArena] %s - challenging %s (%d in the party)"), *GetName(), *Boss->Name,
 		   BattleParty.Num());
+	const UBattleTransitionData &Look = UBattleTransitionData::Get();
+	if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
+	{
+		Transition->Play(GetActorLocation());
+	}
+	GetWorldTimerManager().SetTimer(ChallengeTimer, this, &ABossArenaTrigger::ChallengeBoss, Look.CrackSeconds + Look.BreakSeconds, false);
+}
+
+void ABossArenaTrigger::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (GetWorldTimerManager().IsTimerActive(ChallengeTimer))
+	{
+		GetWorldTimerManager().ClearTimer(ChallengeTimer);
+		if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
+		{
+			Transition->Release();
+		}
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
+void ABossArenaTrigger::ChallengeBoss()
+{
+	UTrialRunSubsystem *TrialRun = GetTrialRun();
+	UCharacterData *Boss = GetBoss();
+	const TArray<UCharacterData *> BattleParty = GetLivingParty();
+	if (!TrialRun || TrialRun->IsEncounterBeaten(GetFeatureId()) || !Boss || BattleParty.Num() == 0 || !TrialRun->GetActiveTrial())
+	{
+		UE_LOG(LogWoR, Warning, TEXT("[BossArena] %s - the run or party changed during the transition; not starting"), *GetName());
+		if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
+		{
+			Transition->Release();
+		}
+		return;
+	}
 	TrialRun->SetPendingEncounterSources({GetFeatureId()});
 	TrialRun->SetPendingEnemyRanks({});
 	TrialRun->SetPendingFirstStrike(EFirstStrike::None);
@@ -316,6 +361,10 @@ void ABossArenaTrigger::Interact(APawn * /*Pawn*/)
 	{
 		TrialRun->SetPendingEncounterSources({});
 		TrialRun->SetPendingZone(FEncounterZoneInfo());
+		if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
+		{
+			Transition->Release();
+		}
 		ShowMessage(LOCTEXT("ArenaFightNotStarted", "The fight can't start."));
 	}
 }
