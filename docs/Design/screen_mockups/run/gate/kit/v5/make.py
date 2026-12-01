@@ -39,11 +39,12 @@ def gear_head(d, y, cells):
     return y + 22
 
 
-def add_gear(d, y, sub, focus=False):
+def add_gear(d, y, sub=None, focus=False):
     """Open while cells are left: any gear (weapon, adapter...) costs its cells."""
     cut(d, (LX0, y, LX1, y + 44), TEAL if focus else BG, CYAN if focus else OFF, 8)
     text(d, (LX0 + 16, y + 12), "+  Add gear", 15, True, DIM)
-    text(d, (LX1 - 14, y + 14), sub, 13, fill=DIM, anchor="ra")
+    if sub:
+        text(d, (LX1 - 14, y + 14), sub, 13, fill=DIM, anchor="ra")
     return y + 52
 
 
@@ -99,7 +100,7 @@ def set_entry(d, y, focus):
 def generic_list(d, focus):
     y = gear_head(d, TOP, 2)
     y = set_entry(d, y, focus == 0)
-    y = add_gear(d, y, "3 cells left", focus=focus == 1)
+    y = add_gear(d, y, focus=focus == 1)
     y = section(d, y + 6, "Items", "from your inventory")
     y = entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 · for this run", sockets=0, focus=focus == 3)
     cut(d, (LX0, y, LX1, y + 36), BG, OFF, 8)
@@ -204,8 +205,8 @@ def screen_overview():
         text(d, (RX1 - 18, y), v, 15, True, anchor="ra")
         y += 28
     d.line((RX0 + 18, y + 4, RX1 - 18, y + 4), fill=(52, 54, 62))
-    wrap(d, (RX0 + 18, y + 16), "A: change its pieces. Y: its skills.", RX1 - RX0 - 36, 14, DIM, gap=4)
-    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Pieces"), ("Y", "Skills")])
+    wrap(d, (RX0 + 18, y + 16), "A: select it to change its pieces and skills.", RX1 - RX0 - 36, 14, DIM, gap=4)
+    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Select")])
     return im
 
 
@@ -245,7 +246,7 @@ def screen_resonator():
     y = gear_head(d, TOP, 2)
     y = entry(d, y, "Tide Band", "Adapter", WATER, sub="Ring · Water · 1 Splash", focus=True)
     y = entry(d, y, "Plain Band", "Adapter", None, sub="Ring · spell slot empty")
-    y = add_gear(d, y, "3 cells left")
+    y = add_gear(d, y)
     y = section(d, y + 6, "Items", "from your inventory")
     entry(d, y, "Ember Shard", "Crystal", FIRE, sub="Crystal · x2 · for this run", sockets=0)
     rings = [dict(kind="Adapter", col=WATER, tier="F", worn=True), dict(kind="Adapter", tier="F", worn=True), dict(kind="Adapter", col=EARTH, tier="F")]
