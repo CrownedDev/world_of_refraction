@@ -16,7 +16,7 @@ OUT = HERE = os.path.dirname(os.path.abspath(__file__))
 def top(d):
     """No tabs: the shop only sells."""
     d.text((48, 28), "Portal Shop", font=T(30), fill=TXT)
-    text(d, (48, 66), "Entrance rest spot  ·  for this run  ·  buying for Garrick", 15, fill=DIM)
+    text(d, (48, 66), "Entrance rest spot  ·  for this run  ·  goes to the inventory", 15, fill=DIM)
     chip(d, 880, 34, "Prisms", "240", GOLD_C)
 
 
@@ -32,10 +32,10 @@ def screen_gear():
     stock_left(d, "Stock", "11 for sale", ["All", "Sword", "Adapter", "Potion", "Coat"], GEAR, 1, legend="can't buy (why: on the right)", cart=False)
     middle_details(d, "Hand Axe", "E", "Axe", None, "Axe  ·  one hand  ·  this run",
                    [("Power", "40"), ("Scaling", "Body C"), ("Speed", "Normal"), ("Cells", "1")], [],
-                   "Joins Garrick's gear now and leaves when the run ends.")
-    details_right(d, "If you buy the Hand Axe", [("For this run", "0", "1", True), ("Prisms", "240", "140", None)],
+                   "Goes to the party inventory; give it to anyone from there. Leaves when the run ends.")
+    details_right(d, "If you buy the Hand Axe", [("In the inventory", "0", "1", True), ("Prisms", "240", "140", None)],
                   None, "", "")
-    footer(d, [("A", "Buy"), ("R", "Buying for"), ("Y", "Sort"), ("B", "Back")])
+    footer(d, [("A", "Buy"), ("Y", "Sort"), ("B", "Back")])
     return im
 
 
