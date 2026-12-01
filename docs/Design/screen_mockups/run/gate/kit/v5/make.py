@@ -40,24 +40,31 @@ def entry(d, y, name, kind=None, col=None, sub=None, focus=False, locked=None, s
     return y + 58
 
 
-def opened_set(d, y, lit_slot, picks):
-    """The opened entry: loadout v4's open set, a frame with its slots."""
-    rows = [("Main hand", "Arming Sword", SW, None, "Sword · 2 skill slots", None),
-            ("Off hand", None, None, None, None, VOID),
-            ("Augment socket", None, None, None, None, "Found in the trial")]
-    h = 40 + 52 + 20 * len(picks) + 4 + 52 + 52 + 6
+SET_ROWS = [("Main hand", "Arming Sword", SW, None, "Sword", None),
+            ("Off hand", "Plain Shield", "Shield", None, "Shield", None),
+            ("Augment socket", "Ember Crystal", "Crystal", FIRE, "Crystal · Fire", None)]
+PICKED = ["Quick Strike", "Shield Bash", "Flame Arc"]
+
+
+def opened_set(d, y, lit_slot):
+    """A on an entry: its drop-down (loadout v4's open set), a frame with its slots."""
+    h = 40 + 52 * len(SET_ROWS) + 6
     cut(d, (LX0 - 6, y, LX1 + 6, y + h), PANEL, CYAN, 10)
-    text(d, (LX0 + 8, y + 10), "Arming Sword", 16, True)
+    text(d, (LX0 + 8, y + 10), "Arming Sword + Plain Shield", 16, True)
     text(d, (LX1 - 4, y + 12), "set 1", 13, fill=DIM, anchor="ra")
     y += 40
-    for i, (label, piece, kind, col, sub, locked) in enumerate(rows):
-        y = slot(d, y, label, piece, kind, col, sub=sub, focus=i == lit_slot, locked=locked, picks=list(picks) if i == 0 else None)
+    for i, (label, piece, kind, col, sub, locked) in enumerate(SET_ROWS):
+        y = slot(d, y, label, piece, kind, col, sub=sub, focus=i == lit_slot, locked=locked)
     return y + 12
+
+
+def set_entry(d, y, focus):
+    return entry(d, y, "Arming Sword + Plain Shield", SW, sub="Sword and shield · Fire · 3 skills", focus=focus)
 
 
 def generic_list(d, focus):
     y = section(d, TOP, "Gear", "1 in the kit")
-    y = entry(d, y, "Arming Sword", SW, sub="Sword · 1 Quick Strike · 2 Heavy Attack", focus=focus == 0)
+    y = set_entry(d, y, focus == 0)
     y = entry(d, y, "+ Add gear", locked=VOID, focus=focus == 1)
     y = section(d, y + 6, "Items", "1 of 10")
     y = entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 · for this run", sockets=0, focus=focus == 3)
@@ -65,63 +72,78 @@ def generic_list(d, focus):
     text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
 
 
-# ---- 1: the list. Set 1 lit; the middle shows what is in it (read only); A opens it.
+# ---- 1: the list. The set lit; the middle shows what is in it (read only); A opens it, Y its skills.
 def screen_list():
     im, d = canvas()
-    top(d, 0, "Generic", 1)
+    top(d, 0, "Generic", 2)
     generic_list(d, 0)
     panel(d, (MX0, TOP, MX1, BOTTOM))
     text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
     y = TOP + 50
-    for label, val, kind in (("Main hand", "Arming Sword", SW), ("Off hand", "locked", None), ("Augment socket", "locked", None)):
-        cut(d, (MX0 + 18, y, MX0 + 62, y + 44), BG, STEEL if kind else OFF, 5)
-        if kind:
-            art(d, (MX0 + 23, y + 5, MX0 + 57, y + 39), kind)
-        else:
-            lock(d, MX0 + 38, y + 22)
+    for label, val, kind, col, _, _ in SET_ROWS:
+        cut(d, (MX0 + 18, y, MX0 + 62, y + 44), BG, STEEL, 5)
+        art(d, (MX0 + 23, y + 5, MX0 + 57, y + 39), kind, col)
         text(d, (MX0 + 74, y + 4), label, 13, fill=DIM)
-        text(d, (MX0 + 74, y + 22), val, 16, True, TXT if kind else OFF)
+        text(d, (MX0 + 74, y + 22), val, 16, True)
         y += 54
-    text(d, (MX0 + 18, y + 8), "Skills  2 / 2", 15, True, DIM)
+    text(d, (MX0 + 18, y + 8), "Skills  ·  3 picked", 15, True, DIM)
     y += 36
-    for n, s in ((1, "Quick Strike"), (2, "Heavy Attack")):
+    for n, s in enumerate(PICKED, 1):
         cut(d, (MX0 + 18, y, MX0 + 40, y + 22), TEAL, CYAN, 4)
         text(d, (MX0 + 29, y + 11), str(n), 13, True, anchor="mm")
         text(d, (MX0 + 52, y + 11), s, 16, True, anchor="lm")
         y += 30
-    details(d, "Arming Sword", "E", "Weapon set 1 · Sword", SW, None,
-            [("Power", "28"), ("Skill slots", "2"), ("Cells", "1")], "A plain soldier's blade.")
+    details(d, "Arming Sword", "E", "Weapon set 1 · Sword and shield", SW, None,
+            [("Power", "28"), ("Cells", "2")], "A plain soldier's blade, a shield, and a fire crystal in the socket.")
     footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Open"), ("Y", "Skills"), ("B", "Back")])
     return im
 
 
-# ---- 2: set 1 opened (A): its slots; Main hand lit, the weapon grid in the middle.
+# ---- 2: A opened the set (its drop-down); Main hand lit, the weapon grid in the middle.
 def screen_open():
     im, d = canvas()
-    top(d, 0, "Generic", 1)
+    top(d, 0, "Generic", 2)
     y = section(d, TOP, "Gear", "1 in the kit")
-    y = opened_set(d, y, 0, ["Quick Strike", "Heavy Attack"])
-    y = entry(d, y, "+ Add gear", locked=VOID)
-    middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, 0, "A picks. Y: this weapon's skills.")
+    y = opened_set(d, y, 0)
+    entry(d, y, "+ Add gear", locked=VOID)
+    middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, 0, "A picks. Y: the whole set's skills.")
     details(d, "Arming Sword", "E", "Sword · one hand", SW, None,
-            [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Skill slots", "2"), ("Cells", "1")],
-            "A new weapon keeps only the skills it can use.")
+            [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")],
+            "Changing a piece keeps only the skills the set can still use.")
     footer(d, [("↑↓", "Slot"), ("A", "Pick"), ("Y", "Skills"), ("B", "Close set")])
     return im
 
 
-# ---- 3: Y: the set's skills, numbered.
+# ---- 3: Y: every skill the whole set gives (sword, shield, the crystal's element), filtered by source; no fixed limit
+#         on this screen. Picks are numbered in order.
 def screen_skills():
     im, d = canvas()
-    top(d, 0, "Generic", 1)
+    top(d, 0, "Generic", 2)
     y = section(d, TOP, "Gear", "1 in the kit")
-    y = opened_set(d, y, 0, ["Quick Strike", None])
+    y = opened_set(d, y, -1)
     entry(d, y, "+ Add gear", locked=VOID)
-    items = [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E"), dict(kind=SW, tier="E")]
-    middle_picks(d, "Skills", "Arming Sword", SW, None, items, 1, 1, 2, "Pick in the order you want them; A on a numbered one takes it out.")
-    details(d, "Heavy Attack", "F", "Sword skill · one target", SW, None,
-            [("EP", "14"), ("Power", "55"), ("Targets", "One")], "A slow, two-handed blow.", note="A: put in as 2")
-    footer(d, [("A", "Pick"), ("B", "Back to weapons")])
+    panel(d, (MX0, TOP, MX1, BOTTOM))
+    text(d, (MX0 + 18, TOP + 14), "Skills for this set", 17, True)
+    text(d, (MX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
+    x = MX0 + 18
+    for i, (lab, kind, col) in enumerate((("All", None, None), ("Sword", SW, None), ("Shield", "Shield", None), ("Fire", "Crystal", FIRE))):
+        w = 88 if kind else 50
+        cut(d, (x, TOP + 46, x + w, TOP + 80), TEAL if i == 0 else PLATE, CYAN if i == 0 else STEEL, 5)
+        if kind:
+            art(d, (x + 4, TOP + 50, x + 30, TOP + 76), kind, col)
+            text(d, (x + 34, TOP + 63), lab, 12, True, TXT if i == 0 else DIM, anchor="lm")
+        else:
+            text(d, (x + w / 2, TOP + 63), lab, 14, True, anchor="mm")
+        x += w + 6
+    items = [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E"),
+             dict(kind="Shield", tier="F", n=2), dict(kind="Shield", tier="F"),
+             dict(kind="Crystal", col=FIRE, tier="F", n=3), dict(kind="Crystal", col=FIRE, tier="F")]
+    kv4.grid_tiles(d, MX0 + 22, TOP + 98, items, 6, rows=4)
+    kv4.legend(d, "Everything the set gives. A on a numbered one takes it out.")
+    details(d, "Cinder Guard", "F", "Fire skill · from Ember Crystal", "Crystal", FIRE,
+            [("EP", "10"), ("Effect", "Fire Ward 15"), ("Targets", "Self")], "A burst of heat that turns the next blow.",
+            note="A: put in as 4")
+    footer(d, [("A", "Pick"), ("B", "Back to the set")])
     return im
 
 
