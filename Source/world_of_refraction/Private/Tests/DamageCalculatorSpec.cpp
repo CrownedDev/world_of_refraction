@@ -3,6 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "Combat/Actions/ActionExecutor.h"
 #include "Combat/Damage/DamageCalculator.h"
 #include "Combat/CombatConstants.h"
 #include "Skills/Definitions/EScalingTier.h"
@@ -147,6 +148,25 @@ void FDamageCalculatorSpec::Define()
 			const FDamageCalculationResult Result = Calculator->CalculateDamage(Attacker, Defender, Input);
 			TestEqual(TEXT("Reduction"), Result.DefenderFlatDefense, CombatConstants::DEFENSE_REDUCTION_CEILING, KINDA_SMALL_NUMBER);
 			TestEqual(TEXT("FinalDamage"), Result.FinalDamage, DamageConstants::MIN_DAMAGE);
+		});
+
+		It("halves the next hit on a defender who used Defend (ET-20, Q-S9)", [this]()
+		{
+			UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+			if (!TestNotNull(TEXT("ActionExecutor"), Executor) || !Calculator)
+			{
+				return;
+			}
+			AActor *Attacker = TestWorld->SpawnCombatant(AttackerData);
+			AActor *Defender = TestWorld->SpawnCombatant(DefenderData);
+			const FDamageCalculationInput Input = MakeInput(EActionType::Ability);
+			const int32 Open = Calculator->CalculateDamage(Attacker, Defender, Input).FinalDamage;
+
+			TestTrue(TEXT("Defend succeeds"), Executor->ExecuteDefend(Defender).bSuccess);
+			const int32 Defended = Calculator->CalculateDamage(Attacker, Defender, Input).FinalDamage;
+			const float Share = 1.0f - CombatConstants::DEFEND_DAMAGE_TAKEN_DOWN_PERCENT / CombatConstants::STAT_PERCENT_DIVISOR;
+			TestTrue(FString::Printf(TEXT("open %d, defended %d (within 1 of half)"), Open, Defended),
+					 FMath::Abs(Defended - FMath::RoundToInt(Open * Share)) <= 1);
 		});
 	});
 

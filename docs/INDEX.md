@@ -111,7 +111,7 @@ Superseded · Snapshot · Untracked. **Updated** = last-commit `MM-DD` (all 2026
 |---|---|---|---|---|
 | Abilities.md | DEC | Active | 07-03 | Attack/ability/spell taxonomy, player view |
 | CombatGrid.md | DEC | Active | 06-22 | 3×3 grid rows/columns, movement, modifiers |
-| Defend.md | DEC | Active | 06-22 | Brace: +50% DefenseBuff one turn |
+| Defend.md | DEC | Active | 06-22 | Brace: +50% DefenseBuff one turn (superseded by Q-S9: 50% damage taken down) |
 | DefenseResolution.md | DEC | Active | 06-22 | Per-impact defense resolver (shipped) |
 | Luck.md | DEC | Active | 06-22 | Crit chance/damage + chance outcomes |
 | ResourcePools.md | DEC | Active | 06-22 | HP/EP derived pools + action costs |

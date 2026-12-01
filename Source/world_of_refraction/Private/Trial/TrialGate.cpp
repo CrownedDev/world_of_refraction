@@ -37,6 +37,11 @@ namespace TrialGateInternal
 	constexpr int32 ENEMY_STRENGTH_HP_EFFECT_ID = 183001;
 	constexpr int32 ENEMY_STRENGTH_DAMAGE_EFFECT_ID = 183002;
 	constexpr int32 ENEMY_RANK_HP_EFFECT_ID = 224001;
+	constexpr int32 ENEMY_TIER_DAMAGE_EFFECT_ID = 224002;
+
+	// Q-S9: a Tier F enemy hits a starter for ~25% of HP, not ~64% (S-9 trace). TODO: tune E..S.
+	constexpr float ENEMY_TIER_DAMAGE[] = {0.4f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
+	static_assert(UE_ARRAY_COUNT(ENEMY_TIER_DAMAGE) == static_cast<int32>(EItemTier::S_Tier) + 1, "one entry per EItemTier");
 }
 
 float TrialGate::GetEnemyStrengthMultiplier(ETrialDifficulty Difficulty)
@@ -169,6 +174,11 @@ float TrialGate::GetEnemyTierHealthMultiplier(const AActor *Enemy)
 	return TierPowerScaling::GetTierPowerMultiplier(WoRCombatTier::GetCombatTier(Enemy));
 }
 
+float TrialGate::GetEnemyTierDamageMultiplier(EItemTier Tier)
+{
+	return TrialGateInternal::ENEMY_TIER_DAMAGE[FMath::Clamp(static_cast<int32>(Tier), 0, static_cast<int32>(EItemTier::S_Tier))];
+}
+
 EItemTier TrialGate::StepTier(EItemTier Tier, int32 Steps)
 {
 	return TierHelpers::GetTierFromValue(static_cast<int32>(Tier) + FMath::Max(0, Steps));
@@ -184,8 +194,20 @@ bool TrialGate::ApplyEnemyRankHealth(AActor *Enemy, float StrengthMultiplier, EE
 		return false;
 	}
 	const float RankMultiplier = GetRankHealthMultiplier(Rank);
-	const float TierMultiplier = TierSteps > 0 ? TierPowerScaling::GetTierPowerMultiplier(StepTier(WoRCombatTier::GetCombatTier(Enemy), TierSteps))
-											   : GetEnemyTierHealthMultiplier(Enemy);
+	const EItemTier CombatTier = StepTier(WoRCombatTier::GetCombatTier(Enemy), TierSteps);
+	const float TierMultiplier = TierPowerScaling::GetTierPowerMultiplier(CombatTier);
+	const float TierDamage = GetEnemyTierDamageMultiplier(CombatTier);
+	if (!FMath::IsNearlyEqual(TierDamage, 1.0f))
+	{
+		// ER-48, Q-S9: adds into the all-damage % with the door's difficulty (ED-50c)
+		FActiveSkillEffect DamageEffect = FActiveSkillEffect::CreatePersistent(TEXT("Enemy tier (damage)"),
+			TrialGateInternal::ENEMY_TIER_DAMAGE_EFFECT_ID, TierDamage > 1.0f ? ESkillEffectType::DamageBuff : ESkillEffectType::DamageDebuff,
+			FMath::Abs(TierDamage - 1.0f) * CombatConstants::STAT_PERCENT_DIVISOR);
+		DamageEffect.bFromGear = true;  // D-015
+		Effects->ApplyEffect(Enemy, DamageEffect);
+		UE_LOG(LogTemp, Log, TEXT("[TrialGate] %s: Tier %s damage x%.2f"), *GetNameSafe(Enemy),
+			   *TierHelpers::GetTierName(CombatTier), TierDamage);
+	}
 	const float HealthMultiplier = RankMultiplier * TierMultiplier;
 	if (FMath::IsNearlyEqual(HealthMultiplier, CombatBaseline::ENEMY_RANK_HEALTH_NORMAL))
 	{
