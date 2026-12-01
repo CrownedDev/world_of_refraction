@@ -2,6 +2,8 @@
 #include "Combat/CombatPresentationComponent.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/CombatAnimInstance.h"
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Combat/Presentation/EffectTint.h"
 #include "NiagaraComponent.h"
 #include "NiagaraFunctionLibrary.h"
@@ -50,13 +52,14 @@ void UCombatPresentationComponent::SendMontage(UAnimMontage *Montage, float Play
 	Multicast_PlayMontage(Montage, PlayRate);
 }
 
-void UCombatPresentationComponent::SendHit(int32 Damage, bool bCritical, float ElementMultiplier, EWoRDamageType DamageType)
+void UCombatPresentationComponent::SendHit(int32 Damage, bool bCritical, float ElementMultiplier, EWoRDamageType DamageType, EHitReaction Reaction)
 {
 	FCombatHitShown Hit;
 	Hit.Amount = Damage;
 	Hit.bCritical = bCritical;
 	Hit.ElementMultiplier = ElementMultiplier;
 	Hit.DamageType = DamageType;
+	Hit.Reaction = Reaction;
 	SendShown(Hit);
 }
 
@@ -191,9 +194,32 @@ void UCombatPresentationComponent::Multicast_ShowHit_Implementation(const FComba
 		bLastHitCritical = Hit.bCritical;
 		LastHitElementMultiplier = Hit.ElementMultiplier;
 		++HitsShown;
+		PlayHitReaction(Hit.Reaction);
 		OnHitShown.Broadcast(GetOwner(), Hit.Amount, Hit.bCritical);
 	}
 	OnHitDetailShown.Broadcast(GetOwner(), Hit);
+}
+
+void UCombatPresentationComponent::PlayHitReaction(EHitReaction Reaction)
+{
+	LastHitReaction = Reaction;
+	const ACharacter *Character = Cast<ACharacter>(GetOwner());
+	const UCharacterDataComponent *Stats = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+	UCombatAnimInstance *CombatAnim = Character && Character->GetMesh() ? Cast<UCombatAnimInstance>(Character->GetMesh()->GetAnimInstance()) : nullptr;
+	if (Reaction == EHitReaction::None || !CombatAnim || !Stats)
+	{
+		return;
+	}
+	const TSoftObjectPtr<UAnimMontage> Montage = HitReaction::GetMontage(Stats->CharacterData, Reaction);
+	if (Montage.IsNull())
+	{
+		UE_LOG(LogWoRCombat, Verbose, TEXT("[HitReact] %s: no %s hit montage set"), *GetNameSafe(GetOwner()), HitReaction::ToString(Reaction));
+		return;
+	}
+	if (CombatAnim->PlayHitReaction(Montage.LoadSynchronous()))
+	{
+		++HitReactionsPlayed;
+	}
 }
 
 void UCombatPresentationComponent::PlayLocally(UAnimMontage *Montage, float PlayRate)
@@ -213,10 +239,10 @@ void UCombatPresentationComponent::PlayLocally(UAnimMontage *Montage, float Play
 
 FString UCombatPresentationComponent::GetDebugString() const
 {
-	return FString::Printf(TEXT("%s: last montage %s (%d sent, %d received), %d hit(s) shown, last %d%s x%.2f; %d heal(s) shown; projectiles %d sent, %d flown; VFX %d sent, %d spawned"),
+	return FString::Printf(TEXT("%s: last montage %s (%d sent, %d received), %d hit(s) shown, last %d%s x%.2f; %d heal(s) shown; projectiles %d sent, %d flown; VFX %d sent, %d spawned; hit react last %s, %d played"),
 						   *GetNameSafe(GetOwner()), LastMontage.IsEmpty() ? TEXT("none") : *LastMontage, MontagesSent, MontagesReceived,
 						   HitsShown, LastHitDamage, bLastHitCritical ? TEXT(" (crit)") : TEXT(""), LastHitElementMultiplier, HealsShown,
-						   ProjectilesSent, ProjectilesFlown, VFXSent, VFXSpawned);
+						   ProjectilesSent, ProjectilesFlown, VFXSent, VFXSpawned, HitReaction::ToString(LastHitReaction), HitReactionsPlayed);
 }
 
 static FAutoConsoleCommandWithWorld GNetPrintPresentationCommand(
