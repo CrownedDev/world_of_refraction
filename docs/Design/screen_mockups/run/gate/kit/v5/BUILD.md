@@ -14,7 +14,8 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 2. **Starting items: a small limit, raised at the Void Market** (approved by the reference-backed default, Crown
    may change). Items are taken from what the player owns (found in runs and brought home). Start: **2 item slots**;
    each slot has a stack cap by tier (F tier 3, higher tiers fewer, **minimum 1**). The Void Market sells more slots
-   and higher caps; fully bought, the player brings whatever they own (up to the pouch's 10 fight-item slots).
+   and higher caps; fully bought, the player brings whatever they own. (The 10 → 20 are **inventory** slots, not a fight limit; D-296.4,
+   D-297.)
    Reference: Expedition 33's Tints start with few uses, raised by Tint Shards found in the world and upgraded at
    camp; widely liked as simple, earned growth. Today: the starter list, `STARTER_ITEM_KINDS` / `STARTER_ITEM_COUNT`
    (`ClassDefaultLoadoutData.h:39-41`, Q-S6d). `// TODO:` caps per tier above F, slot and cap prices.
@@ -57,14 +58,15 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
   Resonator screen, so it shows for whoever carries an adapter):** each **ring is a set** (an entry with "Spells n/m"). In this set: the ring, its crystal; the
   spells are the numbered slots (Y in the set flips to them, as `2_skills`). Items as the Generic.
 - **Caster (Refractor):** the **Innate** entry is always first ("Spells n/m"); In this set: its element; spells are
-  the numbered slots. "+ Add gear" and Items are locked rows saying why (no gear needed, no items).
+  the numbered slots. "+ Add gear" is a locked row saying why (no gear needed). **Items as the Generic** (D-297.6: every class can
+  bring starting items).
 - **Caster (`5_refractor.png`, approved by Crown 2026-12-01):** no "In this set" header; the middle is headed **Skills** with the numbered
   slots, and skill rows don't repeat the element.
 
 ### Broken Darkness (`6_broken_darkness.png`, approved by Crown 2026-12-01)
 - **Left:** one entry **"Innate: Darkness"** (Crown: the Innate entry always reads "Innate: <element>", the Caster's
-  too), "Skills n" across all pools; **Budget n / 48** (`BD_SPELL_BUDGET`) where the cells sit. Gear and items
-  locked as the Caster.
+  too), "Skills n" across all pools; **Budget n / 48** (`BD_SPELL_BUDGET`) where the cells sit. Gear locked as the Caster;
+  items as the Generic (D-297.6).
 - **Middle, "Skills": a list of element pools that open in place** (Crown). A fixed order, **Darkness first** (no
   "base" label, Crown), then the elements it can absorb (Fire, Water, Earth, Wind, Light, Lightning,
   Void; never Reality). The open one is lit (chevron up, "n / 6", `MAX_EQUIPPED_SLOT_POOL`) with its 6
