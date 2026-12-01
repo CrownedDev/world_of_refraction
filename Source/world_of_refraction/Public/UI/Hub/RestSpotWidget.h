@@ -37,7 +37,10 @@ public:
 	static FText GetSpotKindName(const ATrialRestSpot *Spot);
 
 	/** S-39: a screen opened from the rest menu comes back to it when the last screen closes (Back). */
-	static void ReturnHereAfterScreens(APlayerController *PC);
+	static void ReturnHereAfterScreens(APlayerController *PC, int32 TicksLeft = SCREEN_SHOW_WAIT_TICKS);
+
+	/** How many frames to wait for a pushed screen to show (its transition) before giving up the way back. */
+	static constexpr int32 SCREEN_SHOW_WAIT_TICKS = 120;
 
 	// Q-187e
 	static void CastReviveVoteFor(APlayerController *PC, bool bYes);

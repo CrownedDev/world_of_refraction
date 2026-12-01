@@ -12,6 +12,7 @@
 #include "Components/ScaleBoxSlot.h"
 #include "Components/Spacer.h"
 #include "Player/WoRHubController.h"
+#include "TimerManager.h"
 #include "UI/WoRRootLayout.h"
 #include "Currency/CurrencyComponent.h"
 #include "Engine/GameInstance.h"
@@ -843,14 +844,29 @@ void URestSpotWidget::HandleInviteClicked()
 	UInviteWidget::Open(PC);
 }
 
-void URestSpotWidget::ReturnHereAfterScreens(APlayerController *PC)
+void URestSpotWidget::ReturnHereAfterScreens(APlayerController *PC, int32 TicksLeft)
 {
 	const AWoRHubController *Hub = Cast<AWoRHubController>(PC);
 	UWoRRootLayout *Root = Hub ? Hub->GetRootLayout() : nullptr;
-	if (!Root)
+	if (Root && !Root->HasActiveScreen() && TicksLeft > 0)
 	{
+		// The stack shows a pushed screen only after its transition, so wait for it before asking to be told when all close.
+		PC->GetWorldTimerManager().SetTimerForNextTick([WeakPC = TWeakObjectPtr<APlayerController>(PC), TicksLeft]()
+		{
+			if (APlayerController *Again = WeakPC.Get())
+			{
+				ReturnHereAfterScreens(Again, TicksLeft - 1);
+			}
+		});
 		return;
 	}
+	if (!Root || !Root->HasActiveScreen())
+	{
+		UE_LOG(LogWoRUI, Warning, TEXT("[RestSpot] No screen showed after the rest menu: no way back, so the party steps away from the spot"));
+		WoRRestSpot::StepAway(PC ? PC->GetWorld() : nullptr);
+		return;
+	}
+	// shortcut: a later RunWhenAllClosed (pause menu, hand-over) replaces this one, and the party stays at the spot until it rests or leaves; queue the waiters if that ever matters.
 	Root->RunWhenAllClosed([WeakPC = TWeakObjectPtr<APlayerController>(PC)]()
 	{
 		APlayerController *Back = WeakPC.Get();
