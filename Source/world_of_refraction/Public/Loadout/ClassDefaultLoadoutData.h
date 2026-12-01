@@ -8,6 +8,7 @@
 #include "Character/PlayerPicks.h"
 #include "Equipment/Crystals/FCrystalId.h"
 #include "Equipment/Weapons/EWeaponType.h"
+#include "Inventory/InventoryConstants.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Skills/Definitions/ESpellElement.h"
 #include "ClassDefaultLoadoutData.generated.h"
@@ -34,6 +35,10 @@ namespace StartKitRules
 	constexpr int32 GENERIC_SKILLS = 2;
 	constexpr int32 RESONATOR_ADAPTERS = 2;
 	constexpr int32 REFRACTOR_SPELLS = 3;
+	// Q-S6b: a Generic's or Resonator's item kinds fill the pouch's starting fight-item slots.
+	constexpr int32 STARTER_ITEM_KINDS = InventoryConstants::ITEM_SLOTS_START;
+	// Q-S6d: each picked kind is a run-only supply of this many (Monster Hunter's supply box); what is left is taken back at run end. TODO: tune.
+	constexpr int32 STARTER_ITEM_COUNT = 2;
 }
 
 /** The fixed starter list the Gate picks from: the novice kit, all F tier (Design/CharacterDesigns/README.md). (D-288) */
@@ -80,6 +85,10 @@ struct WORLD_OF_REFRACTION_API FStartKitPick
 
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TArray<TObjectPtr<USpellData>> Spells;
+
+	/** Q-S6b: the item kinds a Generic or Resonator takes, from the starter list's Items. */
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TArray<FCrystalId> Items;
 };
 
 /** One kit piece: a weapon or an adapter, at its authored tier (the asset's). */
@@ -135,6 +144,10 @@ struct WORLD_OF_REFRACTION_API FClassDefaultLoadout
 	/** D-288: a Refractor's starting spells, worn in its innate places (empty: its own innate spells stay). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
 	TArray<TObjectPtr<USpellData>> InnateSpellPicks;
+
+	/** Q-S6b, Q-S6d: the Gate's item kinds, each given as a run-only supply and picked as a fight item at the run start (UPoolSubsystem::GiveRunSupply). */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Kit")
+	TArray<FCrystalId> ItemPicks;
 };
 
 /** A character's minted kit: the owned GUIDs, place for place with FClassDefaultLoadout (invalid for an empty place). */
