@@ -77,6 +77,9 @@ namespace TrialGate
 
 	float GetEnemyTierHealthMultiplier(const AActor *Enemy);
 
+	// ER-48, Q-S9: an enemy's damage by its own Combat Tier
+	float GetEnemyTierDamageMultiplier(EItemTier Tier);
+
 	bool ApplyEnemyRankHealth(AActor *Enemy, float StrengthMultiplier, EEncounterRank Rank, int32 TierSteps = 0);
 
 	// Q-187b
