@@ -661,6 +661,9 @@ struct WORLD_OF_REFRACTION_API FActionHitInput
 	/** B-293d: the share of the hit Guard let through (1 unguarded); BaseDamage is already guarded. */
 	float GuardFactor = 1.0f;
 
+	/** S-27: the defender Perfect Guarded this hit (it plays no hit reaction). */
+	bool bPerfectGuard = false;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action Hit|Damage")
 	bool bCanCrit = true;
 

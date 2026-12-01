@@ -97,6 +97,11 @@ void UCombatAnimInstance::UpdateCombatState()
     {
         return;
     }
+    if (CurrentHitMontage && !Montage_GetIsStopped(CurrentHitMontage))
+    {
+        return; // S-27: the stance idle resumes as the hit reaction starts blending out (no bare frame)
+    }
+    CurrentHitMontage = nullptr;
 
     bIsArmed = LoadoutComponent ? LoadoutComponent->IsArmed() : false;
 
@@ -130,6 +135,11 @@ void UCombatAnimInstance::UpdateDowned(bool bDown)
     {
         bShowingDowned = true;
         StopStanceMontage();
+        if (CurrentHitMontage)
+        {
+            Montage_Stop(0.1f, CurrentHitMontage); // S-27: the downed pose takes over, whatever slot the hit used
+            CurrentHitMontage = nullptr;
+        }
         LastAppliedStance = nullptr;
         CurrentDownedMontage = Data ? Data->DownedEnterMontage.LoadSynchronous() : nullptr;
         if (CurrentDownedMontage)
@@ -216,6 +226,25 @@ void UCombatAnimInstance::StopActionMontage()
         bIsPlayingAction = false;
     }
     ResumeStanceMontage();
+}
+
+bool UCombatAnimInstance::PlayHitReaction(UAnimMontage *Montage)
+{
+    const bool bDead = CharacterDataComponent && !CharacterDataComponent->bIsAlive;
+    if (!Montage || bIsPlayingAction || bIsPlayingMovement || bShowingDowned || bDead)
+    {
+        UE_LOG(LogWoRCombat, Verbose, TEXT("[HitReact] %s skips %s (action %d, move %d, downed %d, dead %d)"), *GetNameSafe(GetOwningActor()),
+               *GetNameSafe(Montage), bIsPlayingAction, bIsPlayingMovement, bShowingDowned, bDead);
+        return false;
+    }
+    if (CurrentStanceMontage && Montage_IsPlaying(CurrentStanceMontage))
+    {
+        Montage_Stop(0.1f, CurrentStanceMontage);
+    }
+    CurrentHitMontage = Montage;
+    Montage_Play(Montage, 1.0f);
+    UE_LOG(LogWoRCombat, Verbose, TEXT("[HitReact] %s plays %s"), *GetNameSafe(GetOwningActor()), *Montage->GetName());
+    return true;
 }
 
 void UCombatAnimInstance::ResumeStanceMontage()
