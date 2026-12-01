@@ -36,9 +36,9 @@ namespace BrokenDarknessConstants
 	constexpr float BREAK_CHANCE_L1_MULTIPLIER = 1.5f;
 	constexpr float BREAK_CHANCE_L2_MULTIPLIER = 2.0f;
 
-	// D-294 (Crown, 2026-12-01): a Guard gives half the attack's cost, a Perfect Guard (x2 below) all of it
-	constexpr float PARRY_BASE_RATE = 0.50f;
-	constexpr float BLOCK_BASE_RATE = 0.50f;
+	// D-299 (Crown, 2026-12-01; was D-294's 50%): a Guard gives a quarter of the attack's cost, a Perfect Guard (x2 below) half
+	constexpr float PARRY_BASE_RATE = 0.25f;
+	constexpr float BLOCK_BASE_RATE = 0.25f;
 	constexpr float ABSORPTION_EFFICIENCY_K = 8.0f;
 	/** D-295: each live Mind level adds this share to the guard absorption rate. */
 	constexpr float ABSORPTION_PER_MIND_LEVEL = 0.10f; // TODO: tune
@@ -50,6 +50,8 @@ namespace BrokenDarknessConstants
 	constexpr float STACK_3_MULT = 4.0f;
 
 	constexpr float OVERLOAD_CAPACITY_FRACTION = 0.30f;
+	/** D-299: each live Spirit level adds this share of MaxEP to the overload room. */
+	constexpr float OVERLOAD_ROOM_PER_SPIRIT_LEVEL = 0.05f; // TODO: tune
 
 	constexpr float AURA_RANGE_MIN = 2.0f;
 	constexpr float AURA_RANGE_MAX = 4.5f;
@@ -590,8 +592,10 @@ float UBrokenDarknessManager::GetOverloadEnergy() const
 float UBrokenDarknessManager::GetOverloadCapacity() const
 {
 	const UCharacterDataComponent *CharComp = GetCharComp();
-	const int32 MaxEP = CharComp ? CharComp->MaxEP : 0;
-	return MaxEP * BrokenDarknessConstants::OVERLOAD_CAPACITY_FRACTION;
+	if (!CharComp) return 0.0f;
+	const float RoomFraction = BrokenDarknessConstants::OVERLOAD_CAPACITY_FRACTION +
+		FMath::Max(0, CharComp->GetWorldSpirit()) * BrokenDarknessConstants::OVERLOAD_ROOM_PER_SPIRIT_LEVEL;
+	return CharComp->MaxEP * RoomFraction;
 }
 
 void UBrokenDarknessManager::UpdateOverloadState()
