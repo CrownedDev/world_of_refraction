@@ -323,12 +323,12 @@ def chevron(d, cx, cy, up, col):
     d.polygon(pts, fill=col)
 
 
-def pool_head(d, x0, x1, y, el, n, opened, base=False):
+def pool_head(d, x0, x1, y, el, n, opened):
     """One element's header row in the pool list: a chevron, the element, its count; the open one is lit."""
     cut(d, (x0, y, x1, y + 30), TEAL if opened else PLATE, CYAN if opened else STEEL, 5)
     chevron(d, x0 + 16, y + 15, opened, TXT if opened else DIM)
     d.regular_polygon((x0 + 36, y + 15, 7), 6, fill=ELEMENT[el])
-    text(d, (x0 + 52, y + 15), el + ("  (base)" if base else ""), 15, True, anchor="lm")
+    text(d, (x0 + 52, y + 15), el, 15, True, anchor="lm")
     text(d, (x1 - 12, y + 15), "%d / 6" % n, 13, True, TXT if n else DIM, anchor="rm")
     return y + 34
 
@@ -343,16 +343,14 @@ def pool_skill(d, x0, x1, y, n, name=None, ep=None):
 
 
 def pool_list(d, x0, x1, y, lit):
-    """Accordion (Crown): the open element on top with its 6 skill slots under it, then the other elements closed."""
-    el, n = BD_POOLS[lit]
-    y = pool_head(d, x0, x1, y, el, n, True, base=lit == 0)
-    picks = BD_SKILLS.get(el, [])
-    for k in range(1, 7):
-        y = pool_skill(d, x0, x1, y, k, *(picks[k - 1] if k <= len(picks) else (None, None)))
-    y += 6
+    """Accordion (Crown): pools in a fixed order, Darkness first; the open one shows its 6 skill slots under it."""
     for i, (e, c) in enumerate(BD_POOLS):
-        if i != lit:
-            y = pool_head(d, x0, x1, y, e, c, False, base=i == 0)
+        y = pool_head(d, x0, x1, y, e, c, i == lit)
+        if i == lit:
+            picks = BD_SKILLS.get(e, [])
+            for k in range(1, 7):
+                y = pool_skill(d, x0, x1, y, k, *(picks[k - 1] if k <= len(picks) else (None, None)))
+            y += 5
     return y
 
 

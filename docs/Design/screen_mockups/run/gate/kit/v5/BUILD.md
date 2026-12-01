@@ -65,12 +65,12 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 - **Left:** one entry **"Innate: Darkness"** (Crown: the Innate entry always reads "Innate: <element>", the Caster's
   too), "Skills n" across all pools; **Budget n / 48** (`BD_SPELL_BUDGET`) where the cells sit. Gear and items
   locked as the Caster.
-- **Middle, "Skills": a list of element pools that open in place** (Crown). The open element sits on top (lit,
-  chevron up, "n / 6", `MAX_EQUIPPED_SLOT_POOL`) with its 6 numbered skill slots under it; below it the other
-  elements closed: Darkness (the base) then the elements it can absorb (Fire, Water, Earth, Wind, Light, Lightning,
-  Void; never Reality).
+- **Middle, "Skills": a list of element pools that open in place** (Crown). A fixed order, **Darkness first** (no
+  "base" label, Crown), then the elements it can absorb (Fire, Water, Earth, Wind, Light, Lightning,
+  Void; never Reality). The open one is lit (chevron up, "n / 6", `MAX_EQUIPPED_SLOT_POOL`) with its 6
+  numbered skill slots under it, in place; the rest stay closed.
 - **Right:** the pool, "Castable while <element> is absorbed", budget used, and how absorbing works.
-- **Keys:** ↑↓ move through elements and skill slots; A on an element opens it (and moves it to the top), A on a
+- **Keys:** ↑↓ move through elements and skill slots; A on an element opens it (in place, closing the other), A on a
   slot picks its skill; B back.
 - Data: `FCombatLoadout::InnateSpells` (Darkness) and `BDSpellPools`; rules `docs/Architecture/BrokenDarkness.md`
   (BD Spell Pools); validation `FCombatLoadout::ValidateBDSpellLoadout`.
