@@ -1904,7 +1904,7 @@ void USaveSubsystem::RestoreStartKits(const TArray<FSavedStartKit> &Saved, UTria
 	for (const FSavedStartKit &In : Saved)
 	{
 		FClassDefaultLoadout &Kit = Kits.Add(In.CharacterKey);
-		Kit.ActiveIndex = In.ActiveIndex;
+		Kit.ActiveIndex = In.Pieces.IsValidIndex(In.ActiveIndex) ? In.ActiveIndex : 0;
 		Kit.InnateSpellPicks = RestoreLoadoutRefs<USpellData>(In.InnateSpellPicks);
 		for (const FSavedStartKitPiece &Place : In.Pieces)
 		{
