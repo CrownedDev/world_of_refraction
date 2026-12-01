@@ -21,9 +21,11 @@ enum class EMerchantType : uint8
     Spiritualist UMETA(DisplayName = "Spiritualist (evolutions, crystals, repairs)"),
     // Appended, keep the order. (D-048)
     StoneSmith UMETA(DisplayName = "Stone Smith (augment stones)"),
-    LoadoutVendor UMETA(DisplayName = "Loadout Vendor (purchase loadout)")
+    LoadoutVendor UMETA(DisplayName = "Loadout Vendor (purchase loadout)"),
+    // D-288: opens the Void Market's page, not the shop; its merchant asset needs no stock.
+    VoidMarket UMETA(DisplayName = "Void Market (lasting upgrades)")
 };
-ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::LoadoutVendor);
+ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::VoidMarket);
 
 /**
  * One shop-shelf line. EXACTLY ONE of Asset / Crystal identifies the goods:
