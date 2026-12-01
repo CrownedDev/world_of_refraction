@@ -14,6 +14,19 @@
 
 class UCharacterDataComponent;
 
+namespace DefenseCueRules
+{
+	// S-17 (Crown, 2026-12-01): the guard shield flashes this long before each impact and hides at it, so a
+	// press made on seeing it (reaction about 0.25 s) lands in the Perfect band (ED-37). TODO: tune.
+	constexpr float DEFENSE_ICON_LEAD_SECONDS = 0.35f;
+
+	/** Seconds from now until an impact SecondsToImpact away should show its cue (0: now). */
+	inline float GetCueDelay(float SecondsToImpact) { return FMath::Max(0.0f, SecondsToImpact - DEFENSE_ICON_LEAD_SECONDS); }
+
+	/** How long the cue shows: the lead, or less when the impact is nearer. */
+	inline float GetCueSeconds(float SecondsToImpact) { return FMath::Clamp(SecondsToImpact, 0.0f, DEFENSE_ICON_LEAD_SECONDS); }
+}
+
 /**
  * Result of a defense attempt
  */
@@ -314,6 +327,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
 	FOnDefenseInputReceived OnDefenseInputReceived;
 
+	/** S-17: an impact on Defender is TimeUntilWindow seconds away (the executor fires it once per impact, DefenseCueRules). */
 	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
 	FOnDefenseCueTriggered OnDefenseCueTriggered;
 
