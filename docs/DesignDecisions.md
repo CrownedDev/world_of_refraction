@@ -1768,8 +1768,14 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 ### Q-S6b — Which items count in the Gate's starting kit
 **Status:** ANSWERED (approved by the reference-backed default, Crown may change; the brain, 2026-11-30) · **Raised:** 2026-11-30 (D-288) · **Blocks:** nothing (the items step of the Gate kit)
 **Question:** D-288 gives a Generic "items of the player's choice" and a Resonator "crystals (count as its items)". Which items, and how many?
-**Answer (default):** fight items from the starter list (`FClassStarterList::Items`, the novice kit), up to the pouch's 10 fight-item slots; a Resonator's crystals take the same slots. Not built yet: the starter list holds them; the Gate page picks gear and skills only.
+**Answer (default):** fight items from the starter list (`FClassStarterList::Items`, the novice kit), up to the pouch's 10 fight-item slots; a Resonator's crystals take the same slots. Built on `feature/S-6d-gate-kit-items`: the Gate page lists a Generic's or Resonator's item rows and one "+ Add item" row (`StartKitRules::STARTER_ITEM_KINDS`); a Refractor has none (D-288's table). How many of each: Q-S6d.
 **Reference:** Slay the Spire and Hades start a run with a small fixed pick (a relic, a keepsake) beside the weapon, capped by a slot count rather than a weight; both keep the run-start choice short.
+
+### Q-S6d — How many of each Gate item, and are they kept
+**Status:** ANSWERED (approved by the reference-backed default, Crown may change; the Writer, 2026-12-01) · **Raised:** 2026-12-01 (Q-S6b's build) · **Blocks:** nothing
+**Question:** Q-S6b says which item kinds; how many of each does a run start with, and what happens to them after?
+**Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
+**Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
 ### D-288 — The run's starting kit is picked at the Gate
 **Status:** DECIDED (Crown, 2026-11-30, through the brain; changes D-221 / D-224, ER-65h) · **Raised:** 2026-11-30 (S-6: the hero entered the first fight with no skills) · **Blocks:** S-6

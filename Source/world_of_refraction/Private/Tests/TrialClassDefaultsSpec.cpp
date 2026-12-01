@@ -265,6 +265,31 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("brings the Gate kit's skills into the fight loadout built from the worn record, and back (D-288, S-6b check 5)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FStartKitPick Pick;
+		Pick.Weapon = KitAsset;
+		Pick.Skills = {KitSkill, SecondSkill};
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		if (!TestNotNull(TEXT("a record"), Worn)) return;
+		const FWeaponInventoryEntry *Sword = Pool->FindWeaponInPool(Worn->Equipment[WornGearLayout::PRIMARY_INDEX].GearID);
+		if (!TestNotNull(TEXT("the kit sword"), Sword)) return;
+		AActor *Actor = TestWorld->GetWorld()->SpawnActor<AActor>();
+		UInventoryComponent *Inventory = FWoRTestWorld::AddComponent<UInventoryComponent>(Actor);
+		Inventory->Weapons = {*Sword};
+		const FCombatLoadout Built = FCombatLoadout::CreateFromWornGear(*Worn, ECharacterClass::Generic, Inventory, nullptr);
+		TestEqual(TEXT("the fight's sword fills its skill slots"), Built.PrimaryWeapon.GetSkillSlotAbilities().Num(),
+				  FMath::Min(Pick.Skills.Num(), Built.PrimaryWeapon.GetSkillSlotCount()));
+		const FWornGear Back = Built.ToWornGear(ECharacterClass::Generic);
+		TestTrue(TEXT("and writing it back keeps the picks"), Back.Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX) &&
+																  !Back.Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.IsEmpty());
+		Pool->EndRunLayer();
+	});
+
 	It("puts a Refractor's three Gate spells in its innate places for the run (D-288)", [this]()
 	{
 		if (!Pool || !TrialRun) return;
@@ -310,12 +335,42 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("an empty Gate kit keeps the class gear"), Empty.Pieces.Num() == ClassKit.Pieces.Num() && Empty.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
 	});
 
+	It("gives the Gate's items as run supply; a run's end takes back only the unused supply, never home items or finds (Q-S6b, Q-S6d)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const int32 Home = 1;
+		const int32 Used = 1;
+		const int32 Found = 1;
+		const auto Total = [this]() { return Pool->GetCarriedCount(Key(), KIT_TEST_GEM) + Pool->GetStoredCount(KIT_TEST_GEM); };
+		Pool->CarryOrStore(Key(), KIT_TEST_GEM, Home);
+		FStartKitPick Pick;
+		Pick.Items = {KIT_TEST_GEM};
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+
+		for (const EPoolRunEnding Ending : {EPoolRunEnding::Kept, EPoolRunEnding::Quit})
+		{
+			TrialRun->StartRunGearAndGold();
+			TestEqual(TEXT("the supply is given"), Total(), Home + StartKitRules::STARTER_ITEM_COUNT);
+			TestEqual(TEXT("and counted"), Pool->GetRunSupplyItems().FindRef(KIT_TEST_GEM), StartKitRules::STARTER_ITEM_COUNT);
+			TestEqual(TEXT("picked as a fight item when it has a use"), Pool->IsFightItem(Key(), KIT_TEST_GEM), UPoolSubsystem::CanBeFightItem(KIT_TEST_GEM));
+			Pool->TakeCarried(Key(), KIT_TEST_GEM, Used);
+			Pool->UseRunSupply(KIT_TEST_GEM, Used);
+			Pool->CarryOrStore(Key(), KIT_TEST_GEM, Found);
+			Pool->CloseRun(Ending);
+			TestEqual(Ending == EPoolRunEnding::Kept ? TEXT("kept: the home item and the find stay, the unused supply goes") : TEXT("quit: only the home item stays"),
+					  Total(), Ending == EPoolRunEnding::Kept ? Home + Found : Home);
+			TestTrue(TEXT("no supply left counted"), Pool->GetRunSupplyItems().IsEmpty());
+			Pool->TakeCarried(Key(), KIT_TEST_GEM, Total() - Home);
+		}
+	});
+
 	It("keeps the Gate kits through a save and load; a load drops kits the save doesn't hold (D-288)", [this]()
 	{
 		if (!Pool || !TrialRun) return;
 		FStartKitPick SwordPick;
 		SwordPick.Weapon = KitAsset;
 		SwordPick.Skills = {KitSkill, NewObject<UAbilityData>(GetTransientPackage())};
+		SwordPick.Items = {KIT_TEST_GEM};
 		const FClassDefaultLoadout SwordKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, SwordPick);
 		FStartKitPick RingPick;
 		RingPick.Adapters = {NewObject<URingData>(GetTransientPackage()), NewObject<URingData>(GetTransientPackage())};
@@ -334,6 +389,7 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("its weapon"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
 		TestTrue(TEXT("its skills, in order"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks);
 		TestEqual(TEXT("its active place"), Sword->ActiveIndex, SwordKit.ActiveIndex);
+		TestTrue(TEXT("its items (Q-S6b)"), Sword->ItemPicks == SwordKit.ItemPicks && !Sword->ItemPicks.IsEmpty());
 		const FClassDefaultLoadout *Rings = TrialRun->GetStartKit(RingKey);
 		if (!TestTrue(TEXT("the ring kit keeps its places"), Rings && Rings->Pieces.Num() == RingKit.Pieces.Num())) return;
 		TestNull(TEXT("an empty place stays empty"), Rings->Pieces[WornGearLayout::PRIMARY_INDEX].Piece.Get());
@@ -344,8 +400,13 @@ void FTrialClassDefaultsSpec::Define()
 
 		FSavedRun SavedRun;
 		SavedRun.RunInnatePicks = {Key()};
+		FSavedCrystalStack &Supply = SavedRun.RunSupplyItems.AddDefaulted_GetRef();
+		Supply.Type = static_cast<uint8>(KIT_TEST_GEM.Type);
+		Supply.Tier = KIT_TEST_GEM.Tier;
+		Supply.Count = StartKitRules::STARTER_ITEM_COUNT;
 		USaveSubsystem::RestoreSavedRunLayer(SavedRun, *Pool);
 		TestTrue(TEXT("a resumed run still gives the Gate's innate spells back"), Pool->GetRunInnatePicks().Contains(Key()));
+		TestEqual(TEXT("and still takes its unused supply back (Q-S6d)"), Pool->GetRunSupplyItems().FindRef(KIT_TEST_GEM), StartKitRules::STARTER_ITEM_COUNT);
 		Pool->EndRunLayer();
 	});
 

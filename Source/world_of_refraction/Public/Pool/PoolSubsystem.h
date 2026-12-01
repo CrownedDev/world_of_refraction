@@ -532,6 +532,15 @@ public:
     const TMap<FCrystalId, int32> &GetRunStartItems() const { return RunStartItems; }
     void RestoreRunStartItems(const TMap<FCrystalId, int32> &Saved) { RunStartItems = Saved; }
     int32 TakeRunFoundItems();
+
+    /** Q-S6d: gives a run-only supply of an item kind and picks it as a fight item; EndRunLayer takes back what is left. */
+    void GiveRunSupply(FName CharacterKey, const FCrystalId &Id, int32 Count);
+    /** A carried item was used (a fight, a socket): the supply of that kind is used first. */
+    // shortcut: anything taken through a character's crystal inventory counts as use (a mid-run sale too); track the reason if that matters.
+    void UseRunSupply(const FCrystalId &Id, int32 Count);
+    int32 TakeBackRunSupply();
+    const TMap<FCrystalId, int32> &GetRunSupplyItems() const { return RunSupplyItems; }
+    void RestoreRunSupplyItems(const TMap<FCrystalId, int32> &Saved) { RunSupplyItems = Saved; }
     // D-097, Q-238b
     // OBSOLETE (D-250): a kept run's finds stay carried, so CloseRun no longer calls this.
     int32 StoreRunFoundItems();
@@ -715,6 +724,9 @@ private:
 
     /** Character keys whose innate places hold the Gate's spells this run; their own come back when it ends (D-288). */
     TSet<FName> RunInnatePicks;
+
+    /** Item kind -> how many the run gave as supply (Q-S6d), for the whole party. */
+    TMap<FCrystalId, int32> RunSupplyItems;
 
     /** Character key -> its hub skill list while a run uses its run list (BeginRunSkills). */
     UPROPERTY()

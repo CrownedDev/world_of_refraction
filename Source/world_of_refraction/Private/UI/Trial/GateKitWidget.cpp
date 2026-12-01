@@ -24,8 +24,8 @@ namespace GateKitStyle
 	using namespace WoRMenuStyle;
 	constexpr float CardWidth = 760.0f;
 	constexpr float CardPadding = 54.0f;
-	constexpr float RowPadding = 18.0f;
-	constexpr int32 MaxRows = FMath::Max(1 + StartKitRules::GENERIC_SKILLS, FMath::Max(StartKitRules::RESONATOR_ADAPTERS, StartKitRules::REFRACTOR_SPELLS));
+	constexpr float RowPadding = 10.0f;
+	constexpr int32 MaxRows = FMath::Max(1 + StartKitRules::GENERIC_SKILLS, FMath::Max(StartKitRules::RESONATOR_ADAPTERS, StartKitRules::REFRACTOR_SPELLS)) + StartKitRules::STARTER_ITEM_KINDS;
 }
 
 UGateKitWidget::UGateKitWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
@@ -93,7 +93,7 @@ void UGateKitWidget::MoveMember(int32 Delta)
 void UGateKitWidget::MoveRow(int32 Delta)
 {
 	const FGateKitMember *Member = GetMember();
-	const int32 Count = Member ? WoRGateKit::GetRowCount(Member->Class) : 0;
+	const int32 Count = Member ? WoRGateKit::GetRowCount(Member->Class, Pick) : 0;
 	if (Count > 0)
 	{
 		Row = (Row + Delta + Count) % Count;
@@ -111,13 +111,15 @@ void UGateKitWidget::ChangeRow(int32 Delta)
 	}
 	const FStartKitPick Before = Pick;
 	WoRGateKit::StepRow(Pick, Member->Class, *List, Row, Delta);
-	const bool bChanged = Pick.Weapon != Before.Weapon || Pick.Skills != Before.Skills || Pick.Adapters != Before.Adapters || Pick.Spells != Before.Spells;
+	const bool bChanged = Pick.Weapon != Before.Weapon || Pick.Skills != Before.Skills || Pick.Adapters != Before.Adapters || Pick.Spells != Before.Spells ||
+						  Pick.Items != Before.Items;
 	if (!bChanged)
 	{
 		return;
 	}
 	WoRGateKit::Save(GetGameInstance(), *Member, Pick);
 	bSet = true;
+	Row = FMath::Min(Row, WoRGateKit::GetRowCount(Member->Class, Pick) - 1);  // a removed item row shrinks the list
 	Refresh();
 }
 
