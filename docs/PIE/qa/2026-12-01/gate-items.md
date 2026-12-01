@@ -10,6 +10,9 @@ The hero's kit had been cleared (`wor.UI.GateKit.Clear`), so the card started "N
 | 12 | **Pass, with a note** | Log: "Transient takes 2 Energy Potion / 2 Sapphire (F) as run supply". Items lists Sapphire (F) x2 (`items/row12/shot_step03_10200ms.png`). Energy Potion shows **x7**, because this save already held 5 of its own and the supply was added on top (`items/row12b/shot_step01_00500ms.png`). |
 | 13 | **Pass** | Used one Sapphire (F); it then showed x1 (`items/click/shot_step03_01600ms.png`). `wor.Trial.EndRun extract`: "3 unused run supply item(s) taken back (Q-S6d)". Hub `wor.Loadout.Print`: 9 stacks, 47 uses (the 7 S stacks plus Health 5 and Energy 5); no Sapphire (F) left. |
 
+## 9a re-run after S-6e (slice/trial f4bff42f2)
+Build OK, 2812 tests passed, 0 failed. `wor.UI.GateKit.Clear` (2 kits cleared), then into the trial: **Pass.** All three members log "has no Gate kit: it starts on the starter list's first picks". The hero "starts the run with 1 spell(s), 2 ability(ies)" and gets 2 Health Potion + 2 Energy Potion as run supply. In fight 1, Skills > Abilities lists Quick Strike and Force Strike, both usable (`s6e/fight/shot_step02_09800ms.png`).
+
 ## Bug seen (for the Writer)
 Using an item from the Items list logs `[CombatCommandMenu] Item action has invalid DataIndex=-1 (usable items=10) — ItemData left empty`. It fires twice at the pick and once at the target confirm (`CombatCommandMenuSubsystem.cpp:2689`, reached from `HandleSelection` `:283` and `ConfirmActionWithTarget` `:2559`). `BuildItemButtons` sets the index (`:1449-1454`), so the row that reaches `HandleSelection` has lost it on the way. The item was still used (Sapphire (F) 2 → 1, the turn passed), so something else fills it in. There was no hit or heal number on screen.
 
