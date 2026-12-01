@@ -149,35 +149,19 @@ def screen_list():
     return im
 
 
-# ---- 2: inside the set (A): its drop-down on the left, a slot lit. Middle: that piece's stats. Right: the skills that
-#         piece gives (picked ones keep their number), so the right side matches the lit gear.
+# ---- 2: inside the set (A on the set): its drop-down on the left, a slot lit. Middle: the choices for that slot.
+#         Right: the lit piece's details. No skills here: skills belong to the whole set (Y on the set, Crown).
 def screen_inside():
     im, d = canvas()
     top(d, 0, "Generic", 2)
     y = gear_head(d, TOP, 2)
     y = opened_set(d, y, 0)
     add_gear(d, y, "3 cells left")
-    panel(d, (MX0, TOP, MX1, BOTTOM))
-    text(d, (MX0 + 18, TOP + 14), "Arming Sword", 21, True)
-    tier_badge(d, MX0 + 34 + d.textlength("Arming Sword", font=F(21, True)), TOP + 26, "E", 11)
-    text(d, (MX0 + 18, TOP + 44), "Main hand · Sword · one hand", 14, fill=DIM)
-    pic = (MX0 + 18, TOP + 70, MX1 - 18, TOP + 210)
-    cut(d, pic, BG, STEEL, 10)
-    art(d, ((pic[0] + pic[2]) / 2 - 60, pic[1] + 6, (pic[0] + pic[2]) / 2 + 60, pic[3] - 6), SW)
-    y = TOP + 228
-    for k, v in (("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")):
-        text(d, (MX0 + 18, y), k, 15, fill=DIM)
-        text(d, (MX1 - 18, y), v, 15, True, anchor="ra")
-        y += 26
-    d.line((MX0 + 18, y + 4, MX1 - 18, y + 4), fill=(52, 54, 62))
-    wrap(d, (MX0 + 18, y + 16), "A plain soldier's blade. A: change it.", MX1 - MX0 - 36, 15, DIM, gap=5)
-    panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
-    text(d, (RX0 + 18, TOP + 14), "Skills this sword gives", 17, True)
-    kv4.grid_tiles(d, RX0 + 22, TOP + 52, [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E")],
-                   -1, rows=2, cols=4)
-    y = TOP + 52 + 2 * 76
-    text(d, (RX0 + 18, y + 6), "Numbered: picked. Y: change skills.", 14, fill=DIM)
-    footer(d, [("↑↓", "Slot"), ("A", "Change"), ("Y", "Skills"), ("B", "Back to the list")])
+    middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, -1, "A on the slot moves here to change it.")
+    details(d, "Arming Sword", "E", "Main hand · Sword · one hand", SW, None,
+            [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")],
+            "A plain soldier's blade.")
+    footer(d, [("↑↓", "Slot"), ("A", "Change"), ("B", "Back to the list")])
     return im
 
 
@@ -188,11 +172,11 @@ def screen_open():
     y = gear_head(d, TOP, 2)
     y = opened_set(d, y, 0)
     add_gear(d, y, "3 cells left")
-    middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, 0, "A picks. Y: the whole set's skills.")
+    middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, 0, "A picks. Skills: Y on the set in the list.")
     details(d, "Arming Sword", "E", "Sword · one hand", SW, None,
             [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")],
             "Changing a piece keeps only the skills the set can still use.")
-    footer(d, [("↑↓", "Slot"), ("A", "Pick"), ("Y", "Skills"), ("B", "Close set")])
+    footer(d, [("←→↑↓", "Weapon"), ("A", "Pick"), ("B", "Back to the slot")])
     return im
 
 
