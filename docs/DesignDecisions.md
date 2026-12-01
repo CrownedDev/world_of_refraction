@@ -1783,7 +1783,7 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 2. **The rest of your inventory stays home:** in the trial you have no access to it and collect new items (Crown: "then i dont have access to my inventory in the trial and have to collect new items").
 3. **No free run supplies** (Crown, 2026-12-01: "Drop them"): the Refractor's 2 run-only Energy Potions (D-292) and Broken Darkness's 2 run-only crystals (D-289 point 5) go. A Refractor's 20% turn-start EP refill (D-292) stays; Broken Darkness still gains EP from crystals used on it (ED-40b), from what you bring or find.
 4. **Found items come home** (Crown: "then you find items in the run and take em back with you"; ER-15b). Shop buys and drops go into the inventory, and you hand them out from there (Crown, portal shop and drops).
-5. **Unused starting items come back home** at any run end, wipe included; used ones are gone (approved by the reference-backed default, not ruled by Crown: Monster Hunter's carried items stay in your pouch when a quest ends; a quit takes back only the finds, ER-65b).
+5. **Unused items come home** (Crown, 2026-12-01: "unused items in general come home"): at any run end, wipe included, every item not used up comes back, whether it was a starting item, found or bought in the run; used ones are gone. Not changed here: a quit takes back the run's finds (ER-65b), and gear bought in a run lasts the run only (D-293.3, S-19).
 6. **Every class can bring starting items** (reference-backed default; the design's "Casters carry no items" was not a ruling).
 
 ### D-296 — Rule changes from the approved placeholder designs (2026-12-01)
