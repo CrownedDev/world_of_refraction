@@ -281,4 +281,20 @@ static FAutoConsoleCommandWithWorld GGateKitOpenCommand(
 		}
 	}));
 
+static FAutoConsoleCommandWithWorld GGateKitClearCommand(
+	TEXT("wor.UI.GateKit.Clear"),
+	TEXT("D-288 QA: clear every member's saved starting kit (trials then start on the starter list's first picks). Saved with the next save."),
+	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
+	{
+		UTrialRunSubsystem *TrialRun = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+		if (!TrialRun)
+		{
+			UE_LOG(LogWoRUI, Warning, TEXT("[GateKit] wor.UI.GateKit.Clear: no trial run subsystem"));
+			return;
+		}
+		const int32 Cleared = TrialRun->GetAllStartKits().Num();
+		TrialRun->RestoreStartKits({});
+		UE_LOG(LogWoRUI, Log, TEXT("[GateKit] wor.UI.GateKit.Clear: %d starting kit(s) cleared"), Cleared);
+	}));
+
 #undef LOCTEXT_NAMESPACE
