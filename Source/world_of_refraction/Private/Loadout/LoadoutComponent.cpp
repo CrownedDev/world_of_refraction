@@ -1465,6 +1465,7 @@ TArray<USkillDataBase *> ULoadoutComponent::GetAllWeaponAttacks() const
         }
     }
 
+    // S-9c: two weapons sharing an attack (DA_Enemy_Generic's two swords) list it once
     if (GetCharacterClass() == ECharacterClass::Generic &&
         Loadout.SecondarySlotType == ESecondarySlotType::Weapon &&
         Loadout.SecondaryWeapon.IsValid())
@@ -1475,7 +1476,7 @@ TArray<USkillDataBase *> ULoadoutComponent::GetAllWeaponAttacks() const
                                         : (Weapon ? Weapon->WeaponAttack : nullptr);
         if (Attack)
         {
-            Result.Add(Attack);
+            Result.AddUnique(Attack);
         }
     }
 

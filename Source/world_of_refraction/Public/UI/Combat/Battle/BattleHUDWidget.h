@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Combat/Defense/EDefenseType.h"
 #include "Skills/Effects/ActiveSkillEffect.h"
 #include "UI/Combat/Battle/BattleHUDCard.h"
 #include "UI/Combat/PieMenuButtonData.h"
@@ -109,6 +110,9 @@ public:
 
 	void ShowDamageNumber(AActor *Target, const FCombatHitShown &Hit);
 
+	/** A damage number or a word (S-10: "Dodged") rising over Target from the shared pool. */
+	void ShowFloatingText(AActor *Target, const FCombatHitShown &Hit, const FDamageNumberStyle &Style);
+
 	int32 GetLiveDamageNumberCount() const;
 	const TArray<FBattleDamageNumber> &GetDamageNumbers() const { return DamageNumbers; }
 
@@ -194,6 +198,11 @@ private:
 
 	UFUNCTION()
 	void HandleDefenseWindowOpened(AActor *Defender, float AttackSize, float WindowDuration);
+
+	/** S-10: an enemy that dodged or guarded a hit shows the word where the damage number would be. */
+	UFUNCTION()
+	void HandleDefenseResolved(AActor *Defender, AActor *Attacker, EDefenseType DefenseType, bool bPerfect, int32 ImpactIndex,
+							   float AttackEnergyCost);
 
 	/** Victory, defeat, a draw or a flight. */
 	UFUNCTION()

@@ -72,6 +72,22 @@ void FActiveWeaponRuleSpec::Define()
 		TestTrue(TEXT("its attack is listed"), Loadout->GetAllWeaponAttacks().Contains(Primary->WeaponAttack));
 		TestTrue(TEXT("its slotted ability is listed"), ActiveOf(Loadout).GetAllAbilities().Contains(Slotted));
 	});
+
+	It("lists an attack both of a Generic's weapons share once, and two different attacks both (S-9c)", [this]()
+	{
+		UWeaponData *Primary = NewWeapon();
+		ULoadoutComponent *Loadout = SpawnGeneric(Primary);
+		if (!TestNotNull(TEXT("Loadout"), Loadout)) return;
+		UWeaponData *Twin = NewWeapon();
+		Twin->WeaponAttack = Primary->WeaponAttack;
+		ActiveOf(Loadout).SecondarySlotType = ESecondarySlotType::Weapon;
+		ActiveOf(Loadout).SecondaryWeapon.WeaponEntry.Weapon = Twin;
+		TestEqual(TEXT("a shared attack once"), Loadout->GetAllWeaponAttacks().Num(), 1);
+
+		UWeaponData *Other = NewWeapon();
+		ActiveOf(Loadout).SecondaryWeapon.WeaponEntry.Weapon = Other;
+		TestEqual(TEXT("two different attacks both"), Loadout->GetAllWeaponAttacks().Num(), 2);
+	});
 }
 
 #endif

@@ -38,6 +38,7 @@
 #include "Engine/Texture2D.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
 #include "WoRGameNames.h"
+#include "Combat/Defense/DefenseSystem.h"
 #include "Save/SaveSubsystem.h"
 #include "Misc/ScopeExit.h"
 
@@ -832,6 +833,37 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("Negated floats"), DamageNumberView::SHOW_NEGATED_CUE == (Negated != nullptr));
 			TestTrue(TEXT("styled Negated"), !Negated || Negated->Style.Tier == EDamageNumberTier::Negated);
 			HUD->Teardown();
+		});
+
+		It("floats Dodged or Guarded over an enemy that stopped a hit, never over the party (S-10)", [this]()
+		{
+			if (!StartDuel())
+			{
+				return;
+			}
+			UBattleHUDWidget *HUD = CreateWidget<UBattleHUDWidget>(TestWorld->GetWorld(), UBattleHUDWidget::StaticClass());
+			UDefenseSystem *Defense = TestWorld->GetSubsystem<UDefenseSystem>();
+			if (!TestTrue(TEXT("battle HUD widget and defence system"), HUD && Defense))
+			{
+				return;
+			}
+			HUD->Initialise({Hero}, {Foe});
+			Defense->OnDefenseResolved.Broadcast(Hero, Foe, EDefenseType::Dodge, false, 0, 0.0f);
+			Defense->OnDefenseResolved.Broadcast(Foe, Hero, EDefenseType::None, false, 0, 0.0f);
+			TestEqual(TEXT("a party dodge or no defence: nothing"), HUD->GetLiveDamageNumberCount(), 0);
+
+			Defense->OnDefenseResolved.Broadcast(Foe, Hero, EDefenseType::Dodge, false, 0, 0.0f);
+			const FBattleDamageNumber *Word = HUD->GetDamageNumbers().FindByPredicate(
+				[](const FBattleDamageNumber &Number) { return Number.bLive; });
+			TestTrue(TEXT("Dodged floats over the foe"), Word && Word->Target.Get() == Foe &&
+														 Word->Style.Text.EqualTo(WoRGameNames::GetDefendedName(EDefenseType::Dodge, false)));
+			TestEqual(TEXT("words"), WoRGameNames::GetDefendedName(EDefenseType::Dodge, false).ToString(), FString(TEXT("Dodged")));
+			TestEqual(TEXT("guard"), WoRGameNames::GetDefendedName(EDefenseType::Block, false).ToString(), FString(TEXT("Guarded")));
+			TestEqual(TEXT("perfect guard"), WoRGameNames::GetDefendedName(EDefenseType::Parry, true).ToString(), FString(TEXT("Perfect Guard")));
+			HUD->Teardown();
+			const int32 LiveAfterTeardown = HUD->GetLiveDamageNumberCount();
+			Defense->OnDefenseResolved.Broadcast(Foe, Hero, EDefenseType::Block, false, 0, 0.0f);
+			TestEqual(TEXT("unbound after Teardown"), HUD->GetLiveDamageNumberCount(), LiveAfterTeardown);
 		});
 
 		It("shows the acting character's durability header as the old header (B-391c)", [this]()

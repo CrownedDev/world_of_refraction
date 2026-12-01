@@ -220,6 +220,8 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 		BoundDefense = Defense;
 		Defense->OnDefenseCueTriggered.AddDynamic(this, &UBattleHUDWidget::HandleDefenseCue);
 		Defense->OnDefenseWindowOpened.AddDynamic(this, &UBattleHUDWidget::HandleDefenseWindowOpened);
+		// shortcut: server/solo only (the guest's HUD hears no defence events), until the co-op HUD replicates them
+		Defense->OnDefenseResolved.AddDynamic(this, &UBattleHUDWidget::HandleDefenseResolved);
 	}
 	for (TActorIterator<ACombatOrchestrator> It(GetWorld()); It; ++It)
 	{
@@ -416,6 +418,7 @@ void UBattleHUDWidget::Teardown()
 	{
 		Defense->OnDefenseCueTriggered.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseCue);
 		Defense->OnDefenseWindowOpened.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseWindowOpened);
+		Defense->OnDefenseResolved.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseResolved);
 	}
 	BoundDefense.Reset();
 	if (ACombatOrchestrator *Orchestrator = BoundOrchestrator.Get())
@@ -569,6 +572,18 @@ void UBattleHUDWidget::HandleDefenseCue(AActor *Defender, float TimeUntilWindow)
 void UBattleHUDWidget::HandleDefenseWindowOpened(AActor *Defender, float AttackSize, float WindowDuration)
 {
 	HandleDefenseCue(Defender, 0.0f);
+}
+
+void UBattleHUDWidget::HandleDefenseResolved(AActor *Defender, AActor *Attacker, EDefenseType DefenseType, bool bPerfect,
+											 int32 ImpactIndex, float AttackEnergyCost)
+{
+	// S-10: a party member's own guard has its prompt word (DefensePromptWidget); an enemy's showed nothing
+	const bool bParty = Cards.ContainsByPredicate([Defender](const FBattleHUDCard &Card) { return Card.bParty && Card.Actor.Get() == Defender; });
+	if (bParty || DefenseType == EDefenseType::None)
+	{
+		return;
+	}
+	ShowFloatingText(Defender, FCombatHitShown(), DamageNumberView::MakeDefendedStyle(DefenseType, bPerfect));
 }
 
 void UBattleHUDWidget::HandleCombatStateChanged(ECombatState NewState)
@@ -1544,6 +1559,19 @@ void UBattleHUDWidget::ShowDamageNumber(AActor *Target, const FCombatHitShown &H
 	{
 		return;
 	}
+	// D-190
+	const USaveSubsystem *Save = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
+	const bool bLetters = Save && Save->IsElementLettersOn();
+	ShowFloatingText(Target, Hit, bNegated ? DamageNumberView::MakeNegatedStyle(Hit, bLetters) : DamageNumberView::MakeStyle(Hit, bLetters));
+}
+
+void UBattleHUDWidget::ShowFloatingText(AActor *Target, const FCombatHitShown &Hit, const FDamageNumberStyle &Style)
+{
+	UWorld *World = GetWorld();
+	if (!Target || !World || Style.Text.IsEmpty())
+	{
+		return;
+	}
 	EnsureDamageNumberPool();
 
 	int32 SlotIndex = INDEX_NONE;
@@ -1574,10 +1602,7 @@ void UBattleHUDWidget::ShowDamageNumber(AActor *Target, const FCombatHitShown &H
 	FBattleDamageNumber &Number = DamageNumbers[SlotIndex];
 	Number.Target = Target;
 	Number.Hit = Hit;
-	// D-190
-	const USaveSubsystem *Save = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
-	const bool bLetters = Save && Save->IsElementLettersOn();
-	Number.Style = bNegated ? DamageNumberView::MakeNegatedStyle(Hit, bLetters) : DamageNumberView::MakeStyle(Hit, bLetters);
+	Number.Style = Style;
 	Number.WorldPoint = Target->GetActorLocation() + FVector(0.0f, 0.0f, Target->GetSimpleCollisionHalfHeight());
 	Number.SpawnTime = World->GetTimeSeconds();
 	Number.StackIndex = DamageNumberView::NextStackIndex(LiveStackIndices);

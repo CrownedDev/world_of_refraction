@@ -1566,6 +1566,7 @@ void UActionExecutor::ExecuteSpellAsync(AActor *Caster, const FAction &Action, U
 		}
 		if (UDefenseSystem *DefenseSys = GetDefenseSystem(); DefenseSys && CurrentExecutionContext.IsSet())
 		{
+			TGuardValue<bool> Reopening(bReopeningSpellWindows, true);
 			for (AActor *Target : ValidTargets)
 			{
 				if (FPendingDefenseContext *PDC = CurrentExecutionContext->PendingDefenses.Find(Target))
@@ -1944,8 +1945,10 @@ void UActionExecutor::OnDefenseWindowClosed(AActor *Defender, const FDefenseResu
 	FPendingDefenseContext *ContextPtr = CurrentExecutionContext->PendingDefenses.Find(Defender);
 	if (!ContextPtr)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("[ActionExecutor] Defense resolved for unknown target: %s"),
-			   *Defender->GetName());
+		if (!bReopeningSpellWindows)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[ActionExecutor] Defense resolved for unknown target: %s"), *Defender->GetName());
+		}
 		return;
 	}
 
