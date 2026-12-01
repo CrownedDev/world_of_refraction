@@ -7,7 +7,8 @@
 - One card per member (Q / E to switch): a Generic has Weapon, Skill 1, Skill 2; a Resonator Ring 1, Ring 2; a Refractor Spell 1-3. Up / Down picks a row; Left / Right (or a click) changes it and **saves at once**.
 - At the trial start the saved kit is worn instead of the class kit: the weapon with its 2 skills **slotted**, the 2 rings, a Refractor's 3 spells in its **innate places** (its own come back in the hub).
 - A Generic's skill choices are the starter list's abilities for the picked weapon's type; changing the weapon keeps only skills it can slot.
-- Not built yet: items of choice (Q-S6b), and keeping the kit after a quit to the title (the save step). Until then the kit lasts the session.
+- The kit is saved with the game (S-6c, `feature/S-6c-gate-kit-save`): it is still there after a quit to the title and Continue; a new game starts with none.
+- Not built yet: items of choice (Q-S6b).
 
 **Editor step first (the editor worker):** fill **Starter List** in `DA_Loadout_ClassDefaults` (Details > Starter) from the novice kit (`Design/CharacterDesigns/README.md`, "Starter (novice) kit"), all F tier:
 - **Weapons:** e.g. `DA_Weapon_Sword` and one simple weapon per type you want offered.
@@ -17,7 +18,7 @@
 - **Items:** leave for the items step (Q-S6b).
 Click **Print Starter List** (Details > Debug) to check, then save.
 
-**Already proven by tests:** `WoR.UI.GateKit` (rows, stepping, weapon change, save, read-back); `WoR.Pool.ClassDefaultKit` (`MakeStartKit` per class); `WoR.Trial.ClassDefaults` (a run starts on the Gate kit with its skills slotted, a changed kit swaps, a Refractor's spells fill its innate places).
+**Already proven by tests:** `WoR.UI.GateKit` (rows, stepping, weapon change, save, read-back); `WoR.Pool.ClassDefaultKit` (`MakeStartKit` per class); `WoR.Trial.ClassDefaults` (a run starts on the Gate kit with its skills slotted, a changed kit swaps, a Refractor's spells fill its innate places; the kits survive a save and load, a load drops kits the save doesn't hold, a resumed run still gives the innate spells back).
 
 | # | Do this | You should see | Result |
 |---|---|---|---|
@@ -29,6 +30,8 @@ Click **Print Starter List** (Details > Debug) to check, then save.
 | 6 | A Refractor member's turn | Its spell list holds the 3 picked spells | [ ] |
 | 7 | Leave the trial, open the Gate and R again | The same picks, "Saved" | [ ] |
 | 8 | Type `wor.UI.GateKit` in the hub | The log lists each member: set / not set and its rows | [ ] |
+| 9 | (S-6c) Quit to the title, Continue, open the Gate and R | The same picks, "Saved"; the log has "[Save] Restored N Gate starting kit(s)" | [ ] |
+| 10 | (S-6c) A Refractor on a Gate kit: save inside a trial, quit, Continue, then leave the trial | Back in the hub its own innate spells are back, not the 3 picks | [ ] |
 
 **Notes / what went wrong:**
 -
