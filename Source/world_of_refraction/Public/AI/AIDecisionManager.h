@@ -69,6 +69,9 @@ public:
     // D-083
     static TArray<USpellData *> GetUsableSpells(const ULoadoutComponent *Loadout);
 
+    /** S-36: Easy's random spell pick casts a heal (IsHealPick) only at or under HealThreshold, the survival path's gate. */
+    static TArray<USpellData *> GetEasySpellPicks(TArray<USpellData *> Spells, float HPFraction, float HealThreshold);
+
     // Q-063b, Q-199
     FAction BuildRandomAction(AActor *Actor) const;
 
