@@ -74,7 +74,9 @@ UAppraiseTagWidget *UAppraiseTagWidget::Open(APlayerController *PC, const FAppra
 
 void UAppraiseTagWidget::Close()
 {
-	if (APlayerController *PC = GetOwningPlayer())
+	// Another screen opened since owns the input mode; only hand input back to the game if the tag still has focus.
+	APlayerController *PC = GetOwningPlayer();
+	if (PC && HasAnyUserFocus())
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
@@ -209,7 +211,7 @@ void UAppraiseTagWidget::RefreshLit()
 bool UAppraiseTagWidget::PlaceOverEnemy()
 {
 	const AActor *Target = Enemy.Get();
-	const APlayerController *PC = GetOwningPlayer();
+	APlayerController *PC = GetOwningPlayer();
 	const APawn *Pawn = PC ? PC->GetPawn() : nullptr;
 	if (!Target || Target->IsHidden() || !Pawn || !TagSlot
 		|| FVector::Dist(Pawn->GetActorLocation(), Target->GetActorLocation()) > TrialKitSight::FIELD_RANGE)
@@ -221,7 +223,7 @@ bool UAppraiseTagWidget::PlaceOverEnemy()
 	Target->GetActorBounds(/*bOnlyCollidingComponents=*/true, Origin, Extent);
 	const FVector OverHead = Origin + FVector(0.0f, 0.0f, Extent.Z + AppraiseTagStyle::LiftAboveHead);
 	FVector2D Point;
-	const bool bOnScreen = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(const_cast<APlayerController *>(PC), OverHead, Point,
+	const bool bOnScreen = UWidgetLayoutLibrary::ProjectWorldLocationToWidgetPosition(PC, OverHead, Point,
 																					 /*bPlayerViewportRelative=*/false);
 	WoRMenuStyle::SetShown(TagSlot->Content, bOnScreen);
 	if (bOnScreen)
