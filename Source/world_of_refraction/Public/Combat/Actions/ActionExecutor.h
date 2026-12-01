@@ -899,7 +899,12 @@ private:
 	// ========================================
 
 	UCombatAnimInstance *GetCombatAnimInstance(AActor *Actor) const;
-	void PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Montage, float PlayRate = 1.0f);
+	/** S-17b: Burst, when the hop is slowed to it (StretchHop), moves the guard cue and telegraph timers to the real impact. */
+	void PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Montage, float PlayRate = 1.0f, const struct FApproachBurst *Burst = nullptr);
+
+	/** S-17b: when the first guarded impact of the playing montage is due (world seconds), to log against the real one; below 0: none. */
+	double PredictedImpactAt = -1.0;
+	int32 PredictedImpactIndex = INDEX_NONE;
 
 	ULoadoutComponent *GetLoadoutComponent(AActor *Actor) const;
 

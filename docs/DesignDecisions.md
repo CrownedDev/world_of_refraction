@@ -1777,6 +1777,11 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-292 — Refractors get energy potions and faster EP refill
+**Status:** DECIDED (Crown, 2026-12-01, through the brain; amends D-288's Refractor kit and ET-29) · **Raised:** 2026-12-01 (full-run PIE: the Water Lord, kit of 3 skills only, ran dry and could only Defend; boss lost at 364/800) · **Blocks:** S-26
+**Answer (Crown):** "Both". (1) A Refractor's Gate kit also gives **2 run-only energy potions** (the starter list's Energy Potion; same supply rules as Q-S6d). (2) A Refractor's turn-start EP refill is **20% of MaxEP** instead of 10% (ET-29's `TURN_START_EP_SHARE_OF_MAX`); other classes stay at 10%.
+**Reference:** Final Fantasy's ethers and Dragon Quest's magic water, standard refills that keep casters casting; Expedition 33 gives casters steady AP gain each turn.
+
 ### D-291 — The party is empty in the hub after a run and at game start
 **Status:** DECIDED (Crown, 2026-12-01, through the brain; changes PA-02's "returning to the hub keeps the party you built") · **Raised:** 2026-12-01 · **Blocks:** S-23
 **Answer (Crown):** "when we return to hub or start the game our party should be empty." On every return to the hub (any run ending) and on starting or loading the game, the party is **only your own character** (the leader, slot 0); companions are picked again in the hub before each run. Recruited characters stay on the roster (only the party empties).
