@@ -8,8 +8,13 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 1. **Cells buy starting gear.** The Void Market upgrade gives extra **cells** for the starting kit (not extra weapon
    entries). "+ Add gear" is open while cells are left; any gear (weapon, adapter, off hand, crystal) costs its cells
    (D-287 costs, budget `LoadoutConstants::LOADOUT_TOTAL_BUDGET` = 5, `LoadoutConstants.h:19`).
-2. **Items come from the player's inventory, no limit.** Today: the starter list, `STARTER_ITEM_KINDS` /
-   `STARTER_ITEM_COUNT` (`ClassDefaultLoadoutData.h:39-41`, Q-S6d).
+2. **Starting items: a small limit, raised at the Void Market** (approved by the reference-backed default, Crown
+   may change). Items are taken from what the player owns (found in runs and brought home). Start: **2 item slots**;
+   each slot has a stack cap by tier (F tier 3, higher tiers fewer, **minimum 1**). The Void Market sells more slots
+   and higher caps; fully bought, the player brings whatever they own (up to the pouch's 10 fight-item slots).
+   Reference: Expedition 33's Tints start with few uses, raised by Tint Shards found in the world and upgraded at
+   camp; widely liked as simple, earned growth. Today: the starter list, `STARTER_ITEM_KINDS` / `STARTER_ITEM_COUNT`
+   (`ClassDefaultLoadoutData.h:39-41`, Q-S6d). `// TODO:` caps per tier above F, slot and cap prices.
 3. **Skills belong to the whole set** (main hand + off hand + augments), picked into numbered skill slots, not two
    per weapon. Today: `GENERIC_SKILLS` = 2 (`ClassDefaultLoadoutData.h:35`), choices from `WoRGateKit::GetSkillChoices`
    (`GateKitModel.cpp:243`, the weapon's skills only). The slot count shown (4) is a stand-in: `// TODO:` the real
@@ -22,8 +27,8 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 - **Top:** member tabs (Q / E), "Starting kit", the class; top right the saved line (green "Saved: every trial starts
   with this." / amber "Not set: trials start on the class kit.").
 - **Left:** "Gear" with **Cells** diamonds on the same line (used of budget). Entries, one line each: icon, set name,
-  "kind · element", and a **"Skills n/m"** chip. Under them "+ Add gear" (no count). Then "Items · from your
-  inventory": item rows (name, xN, "for this run") and "+ Add item from your inventory".
+  "kind · element", and a **"Skills n/m"** chip. Under them "+ Add gear" (no count). Then "Items · n of m slots":
+  item rows (name, "xN of max M · from your inventory") and "+ Add item" (hidden when the slots are full).
 - **Middle, "In this set":** the lit entry's pieces (Main hand, Off hand, Augment ×2; an empty one dim), then
   "Skills n / m" with numbered rows (name, source, EP) and dim "Empty skill slot" rows.
 - **Right:** the set's name, "kind · element", its numbers (Power, Guard, Scaling, Element, Cells, Skills).

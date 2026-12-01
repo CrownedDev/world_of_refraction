@@ -101,10 +101,10 @@ def generic_list(d, focus):
     y = gear_head(d, TOP, 2)
     y = set_entry(d, y, focus == 0)
     y = add_gear(d, y, focus=focus == 1)
-    y = section(d, y + 6, "Items", "from your inventory")
-    y = entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 · for this run", sockets=0, focus=focus == 3)
+    y = section(d, y + 6, "Items", "1 of 2 slots")
+    y = entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 of max 3 · from your inventory", sockets=0, focus=focus == 3)
     cut(d, (LX0, y, LX1, y + 36), BG, OFF, 8)
-    text(d, (LX0 + 16, y + 18), "+  Add item from your inventory", 15, True, DIM, anchor="lm")
+    text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
 
 
 PICKS = (("Quick Strike", "Sword", "8 EP"), ("Shield Bash", "Shield", "9 EP"), ("Flame Arc", "Fire", "6 EP"))
@@ -247,8 +247,8 @@ def screen_resonator():
     y = entry(d, y, "Tide Band", "Adapter", WATER, sub="Ring · Water · 1 Splash", focus=True)
     y = entry(d, y, "Plain Band", "Adapter", None, sub="Ring · spell slot empty")
     y = add_gear(d, y)
-    y = section(d, y + 6, "Items", "from your inventory")
-    entry(d, y, "Ember Shard", "Crystal", FIRE, sub="Crystal · x2 · for this run", sockets=0)
+    y = section(d, y + 6, "Items", "1 of 2 slots")
+    entry(d, y, "Ember Shard", "Crystal", FIRE, sub="Crystal · x2 of max 3", sockets=0)
     rings = [dict(kind="Adapter", col=WATER, tier="F", worn=True), dict(kind="Adapter", tier="F", worn=True), dict(kind="Adapter", col=EARTH, tier="F")]
     middle_grid(d, "Adapter", "3 in the starter list", rings, 0, "A opens this ring. Y: its spells.")
     details(d, "Tide Band", "F", "Ring · Water", "Adapter", WATER,
