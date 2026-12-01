@@ -17,6 +17,7 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
+#include "Equipment/EquipmentDataBase.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "GameFramework/PlayerController.h"
@@ -541,6 +542,7 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 			   *GetSlotName(ActiveSlot));
 	}
 	const int32 PoolEntries = RestorePool(Data.Pool, *GI->GetSubsystem<UPoolSubsystem>());
+	RestoreStartKits(Data.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
 	UCharacterFormSubsystem *Forms = GI->GetSubsystem<UCharacterFormSubsystem>();
 	Forms->RestoreProgress(Data.Forms.Progress);
 	Forms->RestoreWorn(Data.Forms.WornForm, Data.Forms.BaseForm == static_cast<uint8>(EPlayerBaseForm::Quinn) ? EPlayerBaseForm::Quinn : EPlayerBaseForm::Manny);
@@ -658,6 +660,7 @@ bool USaveSubsystem::AdoptCheckpointFrom(const FString &SlotName, const FString 
 	PartySession->ForgetLocalParty();
 	const bool bParty = Copy->Data.Party.bHasParty && RestoreParty(Copy->Data.Party, *PartySession);
 	const int32 PoolEntries = RestorePool(Copy->Data.Pool, *Pool);
+	RestoreStartKits(Copy->Data.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
 	AddPlayTime();
 	SaveGame = Copy;
 	bPlayingHostCopy = true;
@@ -797,6 +800,7 @@ bool USaveSubsystem::ReturnToOwnSaveFrom(const FString &SlotName)
 	const bool bParty = Own->Data.Party.bHasParty && RestoreParty(Own->Data.Party, *PartySession);
 	Pool->ResetStore();
 	const int32 PoolEntries = RestorePool(Own->Data.Pool, *Pool);
+	RestoreStartKits(Own->Data.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
 	AddPlayTime();
 	SaveGame = Own;
 	bPlayingHostCopy = false;
@@ -932,6 +936,7 @@ void USaveSubsystem::CaptureInto(UWorld *World)
 		}
 	}
 	Data.Pool = CapturePool(*GI->GetSubsystem<UPoolSubsystem>());
+	Data.Pool.StartKits = CaptureStartKits(*GI->GetSubsystem<UTrialRunSubsystem>());
 	const UCharacterFormSubsystem *Forms = GI->GetSubsystem<UCharacterFormSubsystem>();
 	Data.Forms.Progress = Forms->GetProgressByName();
 	Data.Forms.WornForm = Forms->GetWornFormName();
@@ -1083,6 +1088,7 @@ void USaveSubsystem::ResetGameInMemory(EPlayerBaseForm BaseForm)
 	UPartySessionSubsystem *PartySession = GI->GetSubsystem<UPartySessionSubsystem>();
 	PartySession->ForgetLocalParty();
 	GI->GetSubsystem<UPoolSubsystem>()->ResetStore();
+	RestoreStartKits(Fresh.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
 	UCharacterFormSubsystem *Forms = GI->GetSubsystem<UCharacterFormSubsystem>();
 	Forms->RestoreProgress(Fresh.Forms.Progress);
 	Forms->RestoreWorn(NAME_None, BaseForm);
@@ -1758,6 +1764,7 @@ FSavedRun USaveSubsystem::CaptureRun(const UTrialRunSubsystem &TrialRun, int32 R
 		{
 			Saved.RunStartWornGear.Add(SaveWornGearRecord(Start.Key, Start.Value));
 		}
+		Saved.RunInnatePicks = Pool->GetRunInnatePicks().Array();  // D-288
 	}
 	return Saved;
 }
@@ -1866,6 +1873,50 @@ void USaveSubsystem::RestoreSavedRunLayer(const FSavedRun &Saved, UPoolSubsystem
 		Pool.RestoreRunStartItems(StartItems);
 	}
 	Pool.RestoreRunStartWornGear(RestoreWornGearRecords(Saved.RunStartWornGear));  // D-219
+	Pool.RestoreRunInnatePicks(TSet<FName>(Saved.RunInnatePicks));                // D-288
+}
+
+TArray<FSavedStartKit> USaveSubsystem::CaptureStartKits(const UTrialRunSubsystem &TrialRun)
+{
+	TArray<FSavedStartKit> Saved;
+	for (const TPair<FName, FClassDefaultLoadout> &Kit : TrialRun.GetAllStartKits())
+	{
+		FSavedStartKit &Out = Saved.AddDefaulted_GetRef();
+		Out.CharacterKey = Kit.Key;
+		Out.ActiveIndex = Kit.Value.ActiveIndex;
+		Out.InnateSpellPicks = SaveLoadoutRefs(ObjectPtrDecay(Kit.Value.InnateSpellPicks));
+		for (const FClassDefaultPiece &Piece : Kit.Value.Pieces)
+		{
+			FSavedStartKitPiece &Place = Out.Pieces.AddDefaulted_GetRef();
+			if (Piece.Piece)
+			{
+				Place.Piece = FSavedAssetRef::Make(Piece.Piece);
+			}
+			Place.SkillPicks = SaveLoadoutRefs(ObjectPtrDecay(Piece.SkillPicks));
+		}
+	}
+	return Saved;
+}
+
+void USaveSubsystem::RestoreStartKits(const TArray<FSavedStartKit> &Saved, UTrialRunSubsystem &TrialRun)
+{
+	TMap<FName, FClassDefaultLoadout> Kits;
+	for (const FSavedStartKit &In : Saved)
+	{
+		FClassDefaultLoadout &Kit = Kits.Add(In.CharacterKey);
+		Kit.ActiveIndex = In.Pieces.IsValidIndex(In.ActiveIndex) ? In.ActiveIndex : 0;
+		Kit.InnateSpellPicks = RestoreLoadoutRefs<USpellData>(In.InnateSpellPicks);
+		for (const FSavedStartKitPiece &Place : In.Pieces)
+		{
+			FClassDefaultPiece &Piece = Kit.Pieces.AddDefaulted_GetRef();
+			Piece.Piece = Place.Piece.ResolveAs<UEquipmentDataBase>();
+			Piece.SkillPicks = RestoreLoadoutRefs<UAbilityData>(Place.SkillPicks);
+			UE_CLOG(Place.Piece.IsSet() && !Piece.Piece, LogWoR, Warning, TEXT("[Save] %s's Gate kit: a saved piece no longer loads; its place starts empty"),
+					*In.CharacterKey.ToString());
+		}
+	}
+	TrialRun.RestoreStartKits(Kits);
+	UE_LOG(LogWoR, Log, TEXT("[Save] Restored %d Gate starting kit(s) (D-288)"), Kits.Num());
 }
 
 bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsystem &PartySession)

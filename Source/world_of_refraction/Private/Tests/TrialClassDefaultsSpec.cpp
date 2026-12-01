@@ -8,12 +8,14 @@
 #include "Character/CombatCharacter.h"
 #include "Equipment/Crystals/StatStone.h"
 #include "Equipment/FRuntimeAttachedItem.h"
+#include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Loadout/WornGear.h"
 #include "Pool/PoolSubsystem.h"
+#include "Save/SaveSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Trial/TrialData.h"
@@ -276,6 +278,45 @@ void FTrialClassDefaultsSpec::Define()
 
 		const FClassDefaultLoadout Empty = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, FStartKitPick()));
 		TestTrue(TEXT("an empty Gate kit keeps the class gear"), Empty.Pieces.Num() == ClassKit.Pieces.Num() && Empty.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
+	});
+
+	It("keeps the Gate kits through a save and load; a load drops kits the save doesn't hold (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		FStartKitPick SwordPick;
+		SwordPick.Weapon = KitAsset;
+		SwordPick.Skills = {KitSkill, NewObject<UAbilityData>(GetTransientPackage())};
+		const FClassDefaultLoadout SwordKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, SwordPick);
+		FStartKitPick RingPick;
+		RingPick.Adapters = {NewObject<URingData>(GetTransientPackage()), NewObject<URingData>(GetTransientPackage())};
+		const FClassDefaultLoadout RingKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, RingPick);
+		const FName RingKey(TEXT("Ring tester"));
+		TrialRun->SetStartKit(Key(), SwordKit);
+		TrialRun->SetStartKit(RingKey, RingKit);
+		const TArray<FSavedStartKit> Saved = USaveSubsystem::CaptureStartKits(*TrialRun);
+
+		const FName StaleKey(TEXT("Stale tester"));
+		TrialRun->SetStartKit(StaleKey, SwordKit);
+		USaveSubsystem::RestoreStartKits(Saved, *TrialRun);
+		TestNull(TEXT("a kit the save doesn't hold is gone"), TrialRun->GetStartKit(StaleKey));
+		const FClassDefaultLoadout *Sword = TrialRun->GetStartKit(Key());
+		if (!TestTrue(TEXT("the sword kit is back"), Sword && Sword->Pieces.Num() == SwordKit.Pieces.Num())) return;
+		TestTrue(TEXT("its weapon"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
+		TestTrue(TEXT("its skills, in order"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks);
+		TestEqual(TEXT("its active place"), Sword->ActiveIndex, SwordKit.ActiveIndex);
+		const FClassDefaultLoadout *Rings = TrialRun->GetStartKit(RingKey);
+		if (!TestTrue(TEXT("the ring kit keeps its places"), Rings && Rings->Pieces.Num() == RingKit.Pieces.Num())) return;
+		TestNull(TEXT("an empty place stays empty"), Rings->Pieces[WornGearLayout::PRIMARY_INDEX].Piece.Get());
+		TestTrue(TEXT("the second ring in its place"), Rings->Pieces[WornGearLayout::FIRST_ADAPTER_INDEX + 1].Piece == RingPick.Adapters[1]);
+
+		USaveSubsystem::RestoreStartKits({}, *TrialRun);
+		TestTrue(TEXT("a new game clears every kit"), TrialRun->GetAllStartKits().IsEmpty());
+
+		FSavedRun SavedRun;
+		SavedRun.RunInnatePicks = {Key()};
+		USaveSubsystem::RestoreSavedRunLayer(SavedRun, *Pool);
+		TestTrue(TEXT("a resumed run still gives the Gate's innate spells back"), Pool->GetRunInnatePicks().Contains(Key()));
+		Pool->EndRunLayer();
 	});
 
 	It("keeps the worn gear with no kit, and on a resumed run", [this]()
