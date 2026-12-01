@@ -6,6 +6,7 @@
 #include "WoRTestWorld.h"
 #include "Blueprint/UserWidget.h"
 #include "Character/CharacterData.h"
+#include "Combat/CombatConstants.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/PlayerBuild.h"
 #include "Combat/CombatOrchestrator.h"
@@ -32,7 +33,6 @@ namespace
 	constexpr int32 INTEL_STUN_ID = 5865;
 	constexpr int32 INTEL_RESTORE_ID = 5866;
 	constexpr int32 INTEL_PERSIST_ID = 5867;
-	constexpr int32 INTEL_DEFEND_ID = 5868;
 	constexpr int32 INTEL_NEGATIVE_TURNS = -1;
 	constexpr float INTEL_BUFF_PERCENT = 50.0f;
 	constexpr float INTEL_DEBUFF_PERCENT = 30.0f;
@@ -195,8 +195,9 @@ void FBattleIntelSpec::Define()
 		{
 			return;
 		}
-		FActiveSkillEffect Defend = FActiveSkillEffect::CreateBuff(TEXT("Defending"), INTEL_DEFEND_ID, ESkillEffectType::DefenseBuff,
-																	 INTEL_BUFF_PERCENT, INTEL_ONE_TURN);
+		// as UActionExecutor::ExecuteDefend (ET-20, Q-S9)
+		FActiveSkillEffect Defend = FActiveSkillEffect::CreateBuff(TEXT("Defending"), CombatConstants::DEFEND_EFFECT_ID, ESkillEffectType::ReduceDamageTaken,
+																	 CombatConstants::DEFEND_DAMAGE_TAKEN_DOWN_PERCENT, CombatConstants::DEFEND_TURNS);
 		Defend.StartHolderTurnSpan(INTEL_ONE_TURN);
 		TestEqual(TEXT("before its turn ends: 1 turn"), BattleIntelView::DescribeEffect(Hero, Defend).Turns.ToString(), FString(TEXT("1 turn")));
 		Defend.HolderTurns.CountHolderTurn();
