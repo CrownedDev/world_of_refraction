@@ -97,6 +97,11 @@ void UCombatAnimInstance::UpdateCombatState()
     {
         return;
     }
+    if (CurrentHitMontage && Montage_IsPlaying(CurrentHitMontage))
+    {
+        return; // S-27: the stance idle resumes when the hit reaction ends
+    }
+    CurrentHitMontage = nullptr;
 
     bIsArmed = LoadoutComponent ? LoadoutComponent->IsArmed() : false;
 
@@ -216,6 +221,25 @@ void UCombatAnimInstance::StopActionMontage()
         bIsPlayingAction = false;
     }
     ResumeStanceMontage();
+}
+
+bool UCombatAnimInstance::PlayHitReaction(UAnimMontage *Montage)
+{
+    const bool bDead = CharacterDataComponent && !CharacterDataComponent->bIsAlive;
+    if (!Montage || bIsPlayingAction || bIsPlayingMovement || bShowingDowned || bDead)
+    {
+        UE_LOG(LogWoRCombat, Verbose, TEXT("[HitReact] %s skips %s (action %d, move %d, downed %d, dead %d)"), *GetNameSafe(GetOwningActor()),
+               *GetNameSafe(Montage), bIsPlayingAction, bIsPlayingMovement, bShowingDowned, bDead);
+        return false;
+    }
+    if (CurrentStanceMontage && Montage_IsPlaying(CurrentStanceMontage))
+    {
+        Montage_Stop(0.1f, CurrentStanceMontage);
+    }
+    CurrentHitMontage = Montage;
+    Montage_Play(Montage, 1.0f);
+    UE_LOG(LogWoRCombat, Verbose, TEXT("[HitReact] %s plays %s"), *GetNameSafe(GetOwningActor()), *Montage->GetName());
+    return true;
 }
 
 void UCombatAnimInstance::ResumeStanceMontage()
