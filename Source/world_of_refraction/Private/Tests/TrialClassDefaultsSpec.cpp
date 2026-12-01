@@ -10,6 +10,7 @@
 #include "Equipment/FRuntimeAttachedItem.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Inventory/InventoryComponent.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
@@ -232,6 +233,31 @@ void FTrialClassDefaultsSpec::Define()
 		const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Changed.GearID);
 		TestTrue(TEXT("a changed loadout swaps the weapon"), Weapon && Weapon->Weapon == KitAsset);
 		TestTrue(TEXT("and its skills"), Changed.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({SecondSkill}));
+		Pool->EndRunLayer();
+	});
+
+	It("brings the Gate kit's skills into the fight loadout built from the worn record, and back (D-288, S-6b check 5)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FStartKitPick Pick;
+		Pick.Weapon = KitAsset;
+		Pick.Skills = {KitSkill, SecondSkill};
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		if (!TestNotNull(TEXT("a record"), Worn)) return;
+		const FWeaponInventoryEntry *Sword = Pool->FindWeaponInPool(Worn->Equipment[WornGearLayout::PRIMARY_INDEX].GearID);
+		if (!TestNotNull(TEXT("the kit sword"), Sword)) return;
+		AActor *Actor = TestWorld->GetWorld()->SpawnActor<AActor>();
+		UInventoryComponent *Inventory = FWoRTestWorld::AddComponent<UInventoryComponent>(Actor);
+		Inventory->Weapons = {*Sword};
+		const FCombatLoadout Built = FCombatLoadout::CreateFromWornGear(*Worn, ECharacterClass::Generic, Inventory, nullptr);
+		TestEqual(TEXT("the fight's sword fills its skill slots"), Built.PrimaryWeapon.GetSkillSlotAbilities().Num(),
+				  FMath::Min(Pick.Skills.Num(), Built.PrimaryWeapon.GetSkillSlotCount()));
+		const FWornGear Back = Built.ToWornGear(ECharacterClass::Generic);
+		TestTrue(TEXT("and writing it back keeps the picks"), Back.Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX) &&
+																  !Back.Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.IsEmpty());
 		Pool->EndRunLayer();
 	});
 
