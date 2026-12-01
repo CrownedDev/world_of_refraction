@@ -6,7 +6,6 @@
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/OverCapRules.h"
-#include "Components/ButtonSlot.h"
 #include "Components/Spacer.h"
 #include "Currency/CurrencyComponent.h"
 #include "Engine/GameInstance.h"
@@ -35,8 +34,6 @@ namespace LevelDropStyle
 	constexpr float RowsWidth = 700.0f;
 	constexpr float PanelWidth = 520.0f;
 	constexpr float PanelPadding = 24.0f;
-	constexpr float RowPaddingX = 21.0f;
-	constexpr float RowPaddingY = 12.0f;
 	constexpr float ChipPaddingX = 15.0f;
 	constexpr float ChipPaddingY = 6.0f;
 
@@ -54,25 +51,6 @@ namespace LevelDropStyle
 		default:
 			return LOCTEXT("ScalesSpirit", "Scales Resistance, Status Multiplier, Luck");
 		}
-	}
-
-	UButton *MakeRowButton(UWidgetTree *Tree, UWidget *Content)
-	{
-		UButton *Button = Tree->ConstructWidget<UButton>(UButton::StaticClass());
-		FButtonStyle Style = Button->GetStyle();
-		const FSlateColorBrush Flat(FLinearColor::White);
-		Style.SetNormal(Flat);
-		Style.SetHovered(Flat);
-		Style.SetPressed(Flat);
-		Style.SetNormalPadding(FMargin(RowPaddingX, RowPaddingY));
-		Style.SetPressedPadding(FMargin(RowPaddingX, RowPaddingY));
-		Button->SetStyle(Style);
-		if (UButtonSlot *ContentSlot = Cast<UButtonSlot>(Button->AddChild(Content)))
-		{
-			ContentSlot->SetHorizontalAlignment(HAlign_Fill);
-			ContentSlot->SetVerticalAlignment(VAlign_Center);
-		}
-		return Button;
 	}
 
 	UBorder *MakeChip(UWidgetTree *Tree, UTextBlock *Text)
@@ -157,7 +135,7 @@ TSharedRef<SWidget> ULevelDropWidget::RebuildWidget()
 			UTextBlock *Next = MakeText(WidgetTree, RowFontSize, CyanColor, true);
 			AddToRow(Content, Next, FMargin(WordGap, 0.0f, 0.0f, 0.0f));
 			PillarNextTexts.Add(Next);
-			UButton *Button = MakeRowButton(WidgetTree, Content);
+			UButton *Button = MakeRowPlate(WidgetTree, Content);
 			FScriptDelegate Click;
 			Click.BindUFunction(this, Handlers[Index]);
 			Button->OnClicked.Add(Click);
@@ -173,7 +151,7 @@ TSharedRef<SWidget> ULevelDropWidget::RebuildWidget()
 		AddToRow(RestContent, RestNames)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		RestPointPrice = MakeText(WidgetTree, RowFontSize, TextColor, true);
 		AddToRow(RestContent, RestPointPrice);
-		UButton *RestButton = MakeRowButton(WidgetTree, RestContent);
+		UButton *RestButton = MakeRowPlate(WidgetTree, RestContent);
 		RestButton->OnClicked.AddDynamic(this, &ULevelDropWidget::HandleBuyClicked);
 		AddToColumn(Rows, RestButton, FMargin(0.0f, SectionGap - LineGap, 0.0f, 0.0f));
 		AddToRow(Body, MakeSized(WidgetTree, RowsWidth, 0.0f, Rows), FMargin(0.0f), VAlign_Top);
@@ -302,12 +280,7 @@ FLevelUpInput ULevelDropWidget::MakeInput(const FPartyMember &Member, int32 Row)
 
 void ULevelDropWidget::PaintRows()
 {
-	const TArray<UButton *> Buttons = WoRMenuStyle::GatherButtons(WidgetTree);
-	WoRMenuStyle::PaintButtonList(Buttons, LitButton);
-	for (int32 Index = 0; Index < Buttons.Num(); ++Index)
-	{
-		Buttons[Index]->SetBackgroundColor(Index == LitButton ? WoRMenuStyle::FocusColor : WoRMenuStyle::PlateColor);
-	}
+	WoRMenuStyle::PaintRowPlates(WoRMenuStyle::GatherButtons(WidgetTree), LitButton);
 }
 
 void ULevelDropWidget::Refresh()
