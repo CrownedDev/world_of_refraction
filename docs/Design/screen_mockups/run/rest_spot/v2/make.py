@@ -92,9 +92,9 @@ footer(d, [("A", "Select"), ("B", "Close")])
 save(im, OUT, "1b_rest_menu_vendor.png")
 
 
-# ---- 2: Level up. One member at a time (LT / RT), three pillar rows. Top right, beside the Prisms: the member's points
-#         to place and points for sale here (Crown, 2026-12-01; start area 1 per hero, found spots no limit). With no
-#         points to place, A on a pillar buys one and places it there.
+# ---- 2: Level up. One member at a time (LT / RT), three pillar rows, then the Rest point row: points for sale here
+#         (Crown, 2026-12-01; start area 1 per hero, found spots no limit). Points to place sit beside the Prisms. A on
+#         the Rest point row buys a point; with no points to place, A on a pillar buys one and places it there.
 def counter(d, x, label, value):
     d.regular_polygon((x + 10, 56, 9), 4, rotation=45, fill=CYAN)
     d.text((x + 26, 56), value, font=F(18, True), fill=TXT, anchor="lm")
@@ -108,44 +108,68 @@ def level_up(lit, points, for_sale, prisms, price, afford=True):
     im, d = dim(im, 0.6)
     x = tabs(d, 48, 30, ["You", "Broken Darkness Lord", "Water Lord"], 0, lead="LT")
     text(d, (x + 4, 37), "RT", 16, True, CYAN)
-    x = counter(d, 800, "Points", str(points))
-    x = counter(d, x, "For sale", str(for_sale))
+    x = counter(d, 920, "Points", str(points))
     strip(d, prisms, x)
     title(d, "You", None, y=84)
     pillars = [("Mind", 1, "Efficiency, Spell Damage, Crit Damage, Spell Speed"),
                ("Body", 5, "Defence, Action Speed, Raw Damage, Reflex"),
                ("Spirit", 1, "Resistance, Status Multiplier, Luck")]
-    buying = points == 0 and for_sale > 0
-    can_act = points > 0 or (buying and afford)
+    on_rest = lit == 3
+    buying = (points == 0 or on_rest) and for_sale > 0
+    can_act = (points > 0 and not on_rest) or (buying and afford)
     for i, (p, v, subs) in enumerate(pillars):
-        y = 170 + i * 120
+        y = 150 + i * 112
         f = i == lit
-        cut(d, (48, y, 700, y + 108), TEAL if f else PLATE, CYAN if f else STEEL, 10)
-        text(d, (68, y + 14), p, 26, True)
-        text(d, (68, y + 54), "Scales " + subs, 15, fill=TXT if f else DIM)
-        text(d, (580, y + 24), "%d / 7" % v, 30, True, anchor="ra")
+        cut(d, (48, y, 700, y + 100), TEAL if f else PLATE, CYAN if f else STEEL, 10)
+        text(d, (68, y + 12), p, 26, True)
+        text(d, (68, y + 52), "Scales " + subs, 15, fill=TXT if f else DIM)
+        text(d, (580, y + 20), "%d / 7" % v, 30, True, anchor="ra")
         if f and can_act:
-            text(d, (598, y + 32), "%s %d" % (ARROW, v + 1), 24, True, CYAN)
-    p, v = pillars[lit][0], pillars[lit][1]
-    panel(d, (730, 170, 1232, 360), focus=True)
-    text(d, (750, 182), "%s %d %s %d" % (p, v, ARROW, v + 1) if can_act else p, 24, True)
-    d.line((750, 226, 1214, 226), fill=STEEL)
-    if buying:
-        d.regular_polygon((760, 254, 8), 4, rotation=45, fill=EP)
-        text(d, (776, 254), "Buy and place: %d Prisms" % price, 18, True, TXT if afford else OFF, anchor="lm")
-        if not afford:
-            text(d, (776, 282), "Not enough Prisms", 15, True, KILL, anchor="lm")
-    elif points == 0:
-        text(d, (750, 244), "No points to place, none for sale here.", 16, True, DIM)
-    wrap(d, (750, 306), "Points are for this run only. 7 is the cap; a point past it banks as +1 extra.", 464, 15, DIM)
-    keys = [("A", "Place")] if points else [("A", "Buy and place")] if buying and afford else []
+            text(d, (598, y + 28), "%s %d" % (ARROW, v + 1), 24, True, CYAN)
+    # The Rest point row: what this rest spot sells.
+    y = 150 + 3 * 112 + 8
+    sold_out = for_sale == 0
+    cut(d, (48, y, 700, y + 72), TEAL if on_rest else PLATE, CYAN if on_rest else STEEL, 10)
+    text(d, (68, y + 12), "Rest point", 22, True, OFF if sold_out else TXT)
+    text(d, (68, y + 44), "None for sale here" if sold_out else "%d for sale" % for_sale, 15, fill=OFF if sold_out else DIM)
+    if not sold_out:
+        d.regular_polygon((548, y + 36, 9), 4, rotation=45, fill=EP)
+        text(d, (680, y + 36), "%d Prisms" % price, 20, True, EP if afford else KILL, anchor="rm")
+    # Right panel: the lit row.
+    panel(d, (730, 150, 1232, 350), focus=True)
+    if on_rest:
+        text(d, (750, 162), "Rest point", 24, True)
+        d.line((750, 206, 1214, 206), fill=STEEL)
+        if sold_out:
+            text(d, (750, 224), "None for sale here.", 16, True, DIM)
+        else:
+            text(d, (750, 224), "Buy a point to place: %d Prisms" % price, 18, True, TXT if afford else OFF)
+            if not afford:
+                text(d, (750, 254), "Not enough Prisms", 15, True, KILL)
+    else:
+        p, v = pillars[lit][0], pillars[lit][1]
+        text(d, (750, 162), "%s %d %s %d" % (p, v, ARROW, v + 1) if can_act else p, 24, True)
+        d.line((750, 206, 1214, 206), fill=STEEL)
+        if buying:
+            d.regular_polygon((760, 234, 8), 4, rotation=45, fill=EP)
+            text(d, (776, 234), "Buy and place: %d Prisms" % price, 18, True, TXT if afford else OFF, anchor="lm")
+            if not afford:
+                text(d, (776, 262), "Not enough Prisms", 15, True, KILL, anchor="lm")
+        elif points == 0:
+            text(d, (750, 224), "No points to place.", 16, True, DIM)
+    wrap(d, (750, 296), "Points are for this run only. 7 is the cap; a point past it banks as +1 extra.", 464, 15, DIM)
+    if on_rest:
+        keys = [("A", "Buy")] if buying and afford else []
+    else:
+        keys = [("A", "Place")] if points else [("A", "Buy and place")] if buying and afford else []
     footer(d, keys + [("B", "Done")])
     return im
 
 
 save(level_up(1, 1, 1, "1,420", 20), OUT, "2_level_up.png")
 save(level_up(1, 0, 1, "1,420", 20), OUT, "2a_level_up_buy.png")
-save(level_up(1, 0, 1, "12", 20, afford=False), OUT, "2b_level_up_cant_afford.png")
+save(level_up(3, 0, 1, "1,420", 20), OUT, "2d_level_up_rest_point.png")
+save(level_up(3, 0, 1, "12", 20, afford=False), OUT, "2b_level_up_cant_afford.png")
 save(level_up(1, 0, 0, "1,400", 20), OUT, "2c_level_up_none_left.png")
 
 # ---- 3: co-op revive vote. Everyone outside a fight must agree.
