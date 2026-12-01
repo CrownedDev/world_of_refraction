@@ -1070,6 +1070,10 @@ void UTrialRunSubsystem::PreloadBattle(UWorld &TrialWorld)
     {
         Loading->Hold();
     }
+    else
+    {
+        UE_LOG(LogWoR, Warning, TEXT("[TrialRun] The loading screen was already gone; the battle preload warms in view"));
+    }
     BattlePreload = WoRFightEffects::PreloadBattle(Paths, [WeakLoading = TWeakObjectPtr<ULoadingScreenSubsystem>(Loading), bHold]()
     {
         if (ULoadingScreenSubsystem *Held = WeakLoading.Get(); Held && bHold)
