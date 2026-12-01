@@ -26,9 +26,9 @@ UPGRADES = [("Key", None, 1, 3),                      # starting cells +1 per ra
             ("Stone", ELEMENT["Fire"], 0, 3),         # starting Prisms for each run
             ("Key", ELEMENT["Water"], 0, 2),          # rerolls per run (Hades' Fated Persuasion)
             ("Coat", None, 0, 2),                     # safe leaving: early leave keeps more than 50%
-            ("Axe", None, 1, 1),                      # unlock: Hand Axe (Generic)
-            ("Adapter", LIGHT, 0, 1),                 # unlock: Storm Band (Resonator)
-            ("Crystal", ELEMENT["Water"], 0, 1)]      # unlock: more starter spells (Refractor)
+            ("Axe", None, 1, 1),                      # unlock: Hand Axe (everyone)
+            ("Adapter", LIGHT, 0, 1),                 # unlock: Storm Band (everyone)
+            ("Crystal", ELEMENT["Water"], 0, 1)]      # unlock: more starter spells (everyone)
 
 
 def chips(d, x, y, labels, lit):
@@ -97,10 +97,10 @@ def screen_unlock():
     im, d = canvas("world")
     top(d)
     upgrades_left(d, 13)
-    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  Resonator",
+    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  for everyone",
                    [("Adds", "Storm Band to the Gate's list"), ("Spells", "Spark, Chain Arc"), ("Cells", "1")], [],
-                   "A ring that hums before a storm. Once bought, any Resonator can start with it.")
-    details_right(d, "If you buy the Storm Band", [("Resonator starter rings", "2", "3", True), ("Gold", "1,240", "1,140", None)],
+                   "A ring that hums before a storm. Once bought, anyone can start with it.")
+    details_right(d, "If you buy the Storm Band", [("Starter rings", "2", "3", True), ("Gold", "1,240", "1,140", None)],
                   None, "", "")
     footer(d, [("A", "Buy"), ("LB / RB", "Group"), ("B", "Back")])
     return im

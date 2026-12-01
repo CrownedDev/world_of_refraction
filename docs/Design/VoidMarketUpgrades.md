@@ -33,13 +33,18 @@ hook.
 | Reroll | +1 reroll per run | 2 | Reroll a level-drop or reward choice | New | Hades' Fated Persuasion |
 | Safe leaving | +10% kept on an early leave | 2 | Extract keeps more than half (`LEAVE_EARLY_SHARE` 0.5, `RunRewards.h:47`) | New | Dead Cells' kept gold on death |
 
-## Unlocks (one buy)
+## Unlocks (one buy, for everyone)
 
-| Unlock (stand-in) | Class | Adds | Status |
-|---|---|---|---|
-| Hand Axe | Generic | The Hand Axe (and its skills) to the Gate's starter list | Built (`UnlockStarter`, `UnlockHandAxe`) |
-| Storm Band | Resonator | A ring to the starter list | Built (`UnlockStarterRing`) |
-| Starter spells | Refractor | More starter spells to pick from | Built (`UnlockStarterSpells`) |
+An unlock is not tied to a class (Crown, 2026-12-01): once bought, **every character** can pick it at the Gate, as long
+as their slots and cells allow it. The code already adds unlocks to the one shared starter list
+(`UVoidMarketSubsystem::AddUnlocks`, `VoidMarketSubsystem.cpp:129`; `UClassDefaultLoadoutData::StarterList`); the
+Gate shows each character what fits their slots.
+
+| Unlock (stand-in) | Adds | Status |
+|---|---|---|
+| Hand Axe | The Hand Axe (and its skills) to the Gate's starter list | Built (`UnlockStarter`, `UnlockHandAxe`) |
+| Storm Band | A ring to the starter list | Built (`UnlockStarterRing`) |
+| Starter spells | More spells to pick from | Built (`UnlockStarterSpells`) |
 
 ## Open (TODO)
 - Costs per rank; the Prisms per Starting-Prisms rank; the tier odds table for Better finds.
