@@ -1,5 +1,6 @@
 
 #include "Combat/Mechanics/TurnStartEnergy.h"
+#include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Combat/CombatConstants.h"
 #include "GameFramework/Actor.h"
@@ -12,8 +13,13 @@ int32 TurnStartEnergy::GetAmount(const AActor *Actor)
 	{
 		return 0;
 	}
-	return FMath::Max(CombatConstants::TURN_START_EP_MIN,
-					  FMath::RoundToInt(Char->MaxEP * CombatConstants::TURN_START_EP_SHARE_OF_MAX));
+	return FMath::Max(CombatConstants::TURN_START_EP_MIN, FMath::RoundToInt(Char->MaxEP * GetShareOfMax(Char)));
+}
+
+float TurnStartEnergy::GetShareOfMax(const UCharacterDataComponent *Char)
+{
+	const bool bRefractor = Char && Char->CharacterData && Char->CharacterData->CharacterClass == ECharacterClass::Caster;
+	return bRefractor ? CombatConstants::REFRACTOR_TURN_START_EP_SHARE_OF_MAX : CombatConstants::TURN_START_EP_SHARE_OF_MAX;  // D-292
 }
 
 int32 TurnStartEnergy::Apply(AActor *Actor)

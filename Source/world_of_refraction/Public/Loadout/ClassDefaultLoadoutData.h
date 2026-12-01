@@ -43,6 +43,8 @@ namespace StartKitRules
 	constexpr int32 DEFAULT_ITEM_KINDS = 2;
 	// D-289: a Broken Darkness member also starts with this many element crystals (run-only), so its first turn can absorb one.
 	constexpr int32 BROKEN_DARKNESS_CRYSTALS = 2;
+	// D-292: a Refractor's kit also carries the starter list's Energy Potion (F tier, as the whole list).
+	inline FCrystalId GetRefractorEnergyPotion() { return FCrystalId(ECrystalType::EnergyPotion, EItemTier::F_Tier); }
 }
 
 /** The fixed starter list the Gate picks from: the novice kit, all F tier (Design/CharacterDesigns/README.md). (D-288) */

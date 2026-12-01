@@ -179,6 +179,8 @@ namespace CombatConstants
     // D-089
     // TODO: tune
     constexpr float TURN_START_EP_SHARE_OF_MAX = 0.10f;
+    // D-292: a Refractor's (Caster) refill; its spells are its only actions. TODO: tune
+    constexpr float REFRACTOR_TURN_START_EP_SHARE_OF_MAX = 0.20f;
     constexpr int32 TURN_START_EP_MIN = 1;
 
     constexpr float STATUS_EFFECT_THRESHOLD = 100.0f;

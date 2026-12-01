@@ -57,7 +57,7 @@ FString UTurnStartEnergyDebug::GetEnergyString(AActor *Actor)
 	const FString Refusal = RefusalReason(*Char, Offer);
 	return FString::Printf(TEXT("%s: EP %d/%d; turn start offers +%d (%.0f%% of Max EP, at least %d)%s"), *Actor->GetName(),
 						   Char->CurrentEP, Char->MaxEP, Offer,
-						   CombatConstants::TURN_START_EP_SHARE_OF_MAX * ENERGY_DEBUG_PERCENT, CombatConstants::TURN_START_EP_MIN,
+						   TurnStartEnergy::GetShareOfMax(Char) * ENERGY_DEBUG_PERCENT, CombatConstants::TURN_START_EP_MIN,
 						   Refusal.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(", refused: %s"), *Refusal));
 }
 

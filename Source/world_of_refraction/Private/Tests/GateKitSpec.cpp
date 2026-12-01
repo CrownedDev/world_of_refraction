@@ -80,7 +80,8 @@ void FGateKitSpec::Define()
 		TestTrue(TEXT("stepping past the last choice removes the row"), Pick.Items == TArray<FCrystalId>({Sapphire}));
 		const FStartKitPick Back = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick));
 		TestTrue(TEXT("the kit keeps the items"), Back.Items == Pick.Items);
-		TestTrue(TEXT("a Refractor's kit takes none"), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick).ItemPicks.IsEmpty());
+		TestTrue(TEXT("a Refractor's kit takes none of the picked items, only its Energy Potion (D-292)"),
+				 UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick).ItemPicks == TArray<FCrystalId>({StartKitRules::GetRefractorEnergyPotion()}));
 	});
 
 	It("gives a Broken Darkness member 2 absorbable element crystals from the starter list (D-289)", [this]()
