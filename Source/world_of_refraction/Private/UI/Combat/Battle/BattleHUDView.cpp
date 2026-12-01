@@ -20,6 +20,8 @@
 #include "Player/TurnStateComponent.h"
 #include "Skills/Effects/ActiveSkillEffect.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
+#include "UI/Combat/Battle/BattleHUDCard.h"
+#include "UI/WoRIconTable.h"
 #include "Character/PlayerBuild.h"
 #include "WoRGameNames.h"
 
@@ -238,6 +240,64 @@ FText BattleHUDView::JoinStatusChips(const TArray<FActiveSkillEffect> &Effects)
 		Chips.Add(MakeStatusChip(Effect));
 	}
 	return FText::Join(LOCTEXT("ChipSeparator", " · "), Chips);
+}
+
+FText BattleHUDView::GetEffectShortLabel(ESkillEffectType Type)
+{
+	constexpr int32 MAX_SHORT_LETTERS = 3;
+	TArray<FString> Words;
+	WoRGameNames::GetSkillEffectTypeName(Type).ToString().ParseIntoArrayWS(Words);
+	FString Short;
+	for (const FString &Word : Words)
+	{
+		if (Short.Len() < MAX_SHORT_LETTERS && !Word.IsEmpty())
+		{
+			Short.AppendChar(FChar::ToUpper(Word[0]));
+		}
+	}
+	// shortcut: letters cut from the localised name; only shown while a kind has no icon (the editor's icon to-do).
+	return FText::AsCultureInvariant(Short);
+}
+
+TArray<FBattleEffectBadge> BattleHUDView::MakeEffectBadges(const TArray<FActiveSkillEffect> &Effects)
+{
+	TArray<FBattleEffectBadge> Badges;
+	for (const FActiveSkillEffect &Effect : Effects)
+	{
+		if (Badges.Num() >= BattleCardStyle::MaxEffectBadges)
+		{
+			break;  // shortcut: a ninth effect isn't drawn (Intel lists them all); add a "+N" badge if fights reach it.
+		}
+		FBattleEffectBadge &Badge = Badges.AddDefaulted_GetRef();
+		Badge.Type = Effect.EffectType;
+		Badge.Element = Effect.Element;
+		Badge.bBuff = !Effect.IsDebuff();
+		if (Effect.bCanStack && Effect.CurrentStacks >= MIN_STACKS_SHOWN)
+		{
+			Badge.Count = FText::Format(LOCTEXT("BadgeStacks", "x{0}"), FText::AsNumber(Effect.CurrentStacks));
+		}
+		else if (!Effect.bPermanent && Effect.RemainingTurns > 0)
+		{
+			Badge.Count = FText::AsNumber(Effect.RemainingTurns);
+		}
+		Badge.ShortLabel = GetEffectShortLabel(Effect.EffectType);
+	}
+	return Badges;
+}
+
+TArray<FString> BattleHUDView::GetEffectKindsWithoutIcon()
+{
+	TArray<FString> Missing;
+	const UEnum *Kinds = StaticEnum<ESkillEffectType>();
+	for (int32 Index = 0; Kinds && Index < Kinds->NumEnums() - 1; ++Index)
+	{
+		const ESkillEffectType Kind = static_cast<ESkillEffectType>(Kinds->GetValueByIndex(Index));
+		if (Kind != ESkillEffectType::None && !WoRIcons::GetEffectKind(Kind))
+		{
+			Missing.Add(Kinds->GetNameStringByIndex(Index));
+		}
+	}
+	return Missing;
 }
 
 FText BattleHUDView::DescribeStatus(const FActiveSkillEffect &Effect)

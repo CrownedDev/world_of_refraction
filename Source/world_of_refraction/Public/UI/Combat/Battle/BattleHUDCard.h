@@ -3,9 +3,12 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Skills/Definitions/ESpellElement.h"
+#include "Skills/Effects/ESkillEffectType.h"
 #include "BattleHUDCard.generated.h"
 
 class UBorder;
+class UImage;
 class UCharacterDataComponent;
 class UHorizontalBox;
 class ULoadoutComponent;
@@ -76,6 +79,30 @@ namespace BattleCardStyle
 	inline const FLinearColor BuildupLabelColor(1.0f, 1.0f, 1.0f, 0.55f);
 }
 
+/** S-24: one effect on a card, as an icon badge (the icon table's EffectKinds), tinted buff or debuff; a short
+ *  text chip when the kind has no icon. The name and the full line stay in Intel. */
+struct FBattleEffectBadge
+{
+	ESkillEffectType Type = ESkillEffectType(0);
+	ESpellElement Element = ESpellElement(0);
+	bool bBuff = false;
+	/** The stacks ("x3") when it stacks, else the turns left ("2"); empty when neither. */
+	FText Count;
+	/** The fallback chip: the kind's name in short. */
+	FText ShortLabel;
+};
+
+namespace BattleCardStyle
+{
+	// TODO: style pass. S-24 effect badges.
+	inline constexpr int32 MaxEffectBadges = 8;
+	inline constexpr float EffectBadgeSize = 22.0f;
+	inline constexpr float EffectBadgeGap = 2.0f;
+	inline constexpr int32 EffectBadgeFontSize = 9;
+	inline const FLinearColor BuffBadgeColor(0.08f, 0.42f, 0.3f, 0.9f);
+	inline const FLinearColor DebuffBadgeColor(0.55f, 0.08f, 0.1f, 0.9f);
+}
+
 /** One combatant's card: what it shows (plain data) and, once built, its text blocks. */
 USTRUCT()
 struct FBattleHUDCard
@@ -102,7 +129,9 @@ struct FBattleHUDCard
 	FText HPLine;
 	FText EPLine;
 	FText ActionsLine;
+	/** The effects as text, for wor.UI.Print and the status panel; the card shows Badges (S-24). */
 	FText StatusLine;
+	TArray<FBattleEffectBadge> Badges;
 	FText TierLine;
 
 	// Q-391
@@ -147,8 +176,21 @@ struct FBattleHUDCard
 	UPROPERTY()
 	TObjectPtr<UTextBlock> ActionsText;
 
+	/** OBSOLETE (S-24): the effects line, replaced by BadgeRow; no longer built. Delete after Crown's PIE pass. */
 	UPROPERTY()
 	TObjectPtr<UTextBlock> StatusText;
+
+	/** S-24: MaxEffectBadges slots built once; Push fills, shows or hides them (no widgets made per turn). */
+	UPROPERTY()
+	TObjectPtr<UHorizontalBox> BadgeRow;
+	UPROPERTY()
+	TArray<TObjectPtr<UBorder>> BadgePlates;
+	UPROPERTY()
+	TArray<TObjectPtr<UImage>> BadgeIcons;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> BadgeLabels;
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> BadgeCounts;
 
 	UPROPERTY()
 	TObjectPtr<UTextBlock> TierText;
