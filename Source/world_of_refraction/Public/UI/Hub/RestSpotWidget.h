@@ -30,6 +30,15 @@ public:
 
 	FText GetReviveRowText() const;
 
+	/** S-39: the header's "kind · trial" line. */
+	FText GetSubtitle() const;
+
+	/** S-39: the spot kind under the title: its service, else a mini-boss's spot, the entrance, or one in the wild. */
+	static FText GetSpotKindName(const ATrialRestSpot *Spot);
+
+	/** S-39: a screen opened from the rest menu comes back to it when the last screen closes (Back). */
+	static void ReturnHereAfterScreens(APlayerController *PC);
+
 	// Q-187e
 	static void CastReviveVoteFor(APlayerController *PC, bool bYes);
 
@@ -144,6 +153,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> PartyPanel;
+
+	/** S-39: the right panel, hidden with the party panel under the Extract confirm (BUILD.md §4). */
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> SidePanel;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UWidget>> MemberRows;
