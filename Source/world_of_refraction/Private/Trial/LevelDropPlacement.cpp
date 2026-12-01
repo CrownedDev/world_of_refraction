@@ -69,6 +69,25 @@ UCharacterDataComponent *WoRLevelDrops::FindSpawnedMember(const UWorld *World, c
 	return nullptr;
 }
 
+WoRLevelDrops::FShownPools WoRLevelDrops::GetShownPools(const UWorld *World, const FPartyMember &Member)
+{
+	FShownPools Pools;
+	const UCharacterDataComponent *Live = FindSpawnedMember(World, Member);
+	if (Live && Live->MaxHP > 0)
+	{
+		Pools.MaxHP = Live->MaxHP;
+		Pools.MaxEP = Live->MaxEP;
+	}
+	else if (Member.CharacterData)
+	{
+		Pools.MaxHP = Member.CharacterData->CalculateMaxHealth();
+		Pools.MaxEP = Member.CharacterData->CalculateMaxEnergy();
+	}
+	Pools.HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? Pools.MaxHP : FMath::Clamp(Member.CurrentHP, 0, Pools.MaxHP);
+	Pools.EP = Member.GetShownEP(Pools.MaxEP);
+	return Pools;
+}
+
 int32 WoRLevelDrops::GetLiveLevel(const UWorld *World, const FPartyMember &Member, EWorldPillar Pillar)
 {
 	if (!Member.CharacterData)

@@ -7,7 +7,11 @@
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/PlayerBuild.h"
+#include "Equipment/Weapons/WeaponData.h"
 #include "Field/FieldSkillTypes.h"
+#include "Inventory/InventoryComponent.h"
+#include "Loadout/LoadoutComponent.h"
+#include "Trial/LevelDropPlacement.h"
 #include "Infusion/ElementColors.h"
 #include "Party/Party.h"
 #include "Hub/InteractPrompt.h"
@@ -28,6 +32,7 @@ namespace
 	constexpr float HUB_HUD_TEST_NEVER_CHANGED = -1.0f;
 	constexpr int32 HUB_HUD_TEST_RUN_SEED = 503;
 	constexpr int32 HUB_HUD_TEST_GEAR_MAX_HP = 3;
+	constexpr int32 HUB_HUD_TEST_WORLD_LEVELS = 2;
 	const EInteractVerb HUB_HUD_TEST_VERBS[] = {EInteractVerb::Talk, EInteractVerb::Enter, EInteractVerb::Return,
 												EInteractVerb::Invite, EInteractVerb::Dismiss, EInteractVerb::Open,
 												EInteractVerb::Read, EInteractVerb::Challenge, EInteractVerb::PickUp,
@@ -97,25 +102,39 @@ void FHubHUDSpec::Define()
 				 Played.Num() == 2 && Played[0].Name.ToString() == Hurt->Name && Played[1].Name.ToString() == Hub->Name);
 	});
 
-	It("S-24: a member with a body in the world reads its live max HP, as its fight does, not the asset's", [this]()
+	It("S-24: a member with world levels and gear reads the same max HP and EP on the strip as in its fight; a carry over it is clamped", [this]()
 	{
 		UParty *Party = NewObject<UParty>(GetTransientPackage());
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
 		FPartyMember &Member = Party->Members.AddDefaulted_GetRef();
 		Member.CharacterData = Data;
-		Member.MemberId = FGuid::NewGuid();
-		const int32 LiveMax = Data->CalculateMaxHealth() + HUB_HUD_TEST_GEAR_MAX_HP;
-		Member.CurrentHP = LiveMax;
-		AActor *Body = TestWorld->SpawnCombatant(Data);
+		const ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, NewObject<UWeaponData>(GetTransientPackage()));
+		AActor *Body = Loadout ? Loadout->GetOwner() : nullptr;
 		UCharacterDataComponent *Live = Body ? Body->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-		if (!TestNotNull(TEXT("a body"), Live)) return;
-		Live->PartyMemberId = Member.MemberId;
-		Live->MaxHP = LiveMax;
-		Live->CurrentHP = LiveMax;
+		UInventoryComponent *Inventory = Body ? Body->FindComponentByClass<UInventoryComponent>() : nullptr;
+		if (!TestNotNull(TEXT("a body"), Live) || !TestNotNull(TEXT("an inventory"), Inventory) ||
+			!TestTrue(TEXT("an active loadout"), Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)))
+		{
+			return;
+		}
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.StatBonus.BonusMaxHP = HUB_HUD_TEST_GEAR_MAX_HP;
+		TestTrue(TEXT("a world level earned"), Live->AddEarnedWorldStat(EWorldPillar::Body, HUB_HUD_TEST_WORLD_LEVELS));
+		Live->RecomputeMaxPools();
+		TestTrue(TEXT("the fight's max HP is over the asset's"), Live->MaxHP > Data->CalculateMaxHealth());
 
-		const TArray<FBattleHUDCard> Cards = WoRHubHUD::BuildPartyStrip(Party, INDEX_NONE, TestWorld->GetWorld());
-		TestTrue(TEXT("HP reads its live max, never over it"), Cards.Num() == 1 &&
-				 Cards[0].HPLine.ToString() == BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), LiveMax, LiveMax).ToString());
+		const UWorld *World = TestWorld->GetWorld();
+		TArray<FBattleHUDCard> Cards = WoRHubHUD::BuildPartyStrip(Party, INDEX_NONE, World);
+		TestTrue(TEXT("HP and EP read the fight's max"), Cards.Num() == 1 &&
+				 Cards[0].HPLine.ToString() == BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), Live->MaxHP, Live->MaxHP).ToString() &&
+				 Cards[0].EPLine.ToString() == BattleHUDView::FormatPool(BattleHUDView::GetEPLabel(), Live->MaxEP, Live->MaxEP).ToString());
+
+		Member.CurrentHP = Live->MaxHP + HUB_HUD_TEST_GEAR_MAX_HP;
+		Cards = WoRHubHUD::BuildPartyStrip(Party, INDEX_NONE, World);
+		TestTrue(TEXT("a carry over the max reads the max"), Cards.Num() == 1 &&
+				 Cards[0].HPLine.ToString() == BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), Live->MaxHP, Live->MaxHP).ToString());
+
+		const WoRLevelDrops::FShownPools Benched = WoRLevelDrops::GetShownPools(/*World=*/nullptr, Member);
+		TestTrue(TEXT("with no body, the asset's formula"), Benched.MaxHP == Data->CalculateMaxHealth() && Benched.HP == Benched.MaxHP);
 	});
 
 	It("B-658: a Broken Darkness member's card reads 0 EP of its max with no carry, as its next fight starts; a carry still shows", [this]()
