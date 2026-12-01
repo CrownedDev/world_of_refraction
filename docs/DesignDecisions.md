@@ -1777,6 +1777,16 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-299 — Broken Darkness energy grows with the pillars; lower base (2026-12-01)
+**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain: "it should be [not] easy unless they have the right stats / timing on guards"; "Mind should be 10% and efficiency should further increase it") · **Changes:** D-294's rates, ED-40, ET-30 · **Job:** S-51
+Guard absorption stays a share of the attack's EP cost (D-294; D-298 withdrawn), built from the pillars:
+1. **Base** lowered: Guard (block rate) 50% -> **25%**; parry rate 50% -> **25%**, so a Perfect Guard (x2) is **50%** of the cost.
+2. **Mind** +10% per live level (D-295, as built in S-43), and **Efficiency** multiplies it further (the existing rate x (1 + Efficiency factor x 8), `BrokenDarknessManager.cpp:940`; a gear cap comes with Efficiency gear).
+3. **Body:** its Reflex already widens the guard window (`DefenseSystem.cpp:427`), so timing guards gets easier; unchanged.
+4. **Spirit (new):** each live Spirit level raises the overload room above MaxEP by +5% (30% base, `OVERLOAD_CAPACITY_FRACTION`; `TODO:` tune).
+5. **Timing:** a Perfect Guard doubles it (unchanged).
+**Why:** Crown: Broken Darkness is a tactical caster; energy should not come easy without the right build and timing, and with them it should.
+
 ### D-298 — Broken Darkness absorbs from the guarded hit's damage (2026-12-01)
 **Status:** WITHDRAWN (Crown, 2026-12-01, minutes later: "I don't think it should be damage based... it's based on stats and scaling"; not built). Absorption stays on the attack's cost (D-294); a stats-based growth (Efficiency, Spirit) is to be decided.
 Guard absorption takes its share from the damage the guarded elemental hit would have done before the guard, not the attacker's EP cost. D-294's rates stay (Guard 50%, Perfect Guard 100%), and so do D-295's Mind growth (+10% a level), Efficiency, overload (ET-30), the no-absorb elements and the Reality drain (same new base). A 70 fire hit gives 35 EP on a Guard (about 38 at Mind 1), 70 on a Perfect, capped by the overload. `TODO:` the rates may come down after the next boss test.
