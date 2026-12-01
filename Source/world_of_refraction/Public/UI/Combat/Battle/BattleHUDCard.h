@@ -99,6 +99,7 @@ namespace BattleCardStyle
 	inline constexpr float EffectBadgeSize = 22.0f;
 	inline constexpr float EffectBadgeGap = 2.0f;
 	inline constexpr int32 EffectBadgeFontSize = 9;
+	inline constexpr float EffectBadgePadding = 1.0f;
 	inline const FLinearColor BuffBadgeColor(0.08f, 0.42f, 0.3f, 0.9f);
 	inline const FLinearColor DebuffBadgeColor(0.55f, 0.08f, 0.1f, 0.9f);
 }

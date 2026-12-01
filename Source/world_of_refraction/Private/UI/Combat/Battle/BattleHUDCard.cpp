@@ -101,7 +101,7 @@ namespace
 		for (int32 Index = 0; Index < MaxEffectBadges; ++Index)
 		{
 			UBorder *Plate = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
-			Plate->SetPadding(FMargin(1.0f));
+			Plate->SetPadding(FMargin(BattleCardStyle::EffectBadgePadding));
 			USizeBox *Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 			Size->SetWidthOverride(EffectBadgeSize);
 			Size->SetHeightOverride(EffectBadgeSize);

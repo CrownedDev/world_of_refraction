@@ -6,6 +6,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "UObject/UObjectIterator.h"
 #include "HAL/IConsoleManager.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
@@ -58,10 +59,11 @@ UCharacterDataComponent *WoRLevelDrops::FindSpawnedMember(const UWorld *World, c
 	{
 		return nullptr;
 	}
-	for (TActorIterator<AActor> It(const_cast<UWorld *>(World)); It; ++It)
+	// S-24: walks the character components only, not every actor: the hub strip asks for each member every refresh
+	for (TObjectIterator<UCharacterDataComponent> It; It; ++It)
 	{
-		UCharacterDataComponent *Comp = It->FindComponentByClass<UCharacterDataComponent>();
-		if (Comp && UPoolSubsystem::GetCharacterKey(Comp) == MemberKey)
+		UCharacterDataComponent *Comp = *It;
+		if (IsValid(Comp) && IsValid(Comp->GetOwner()) && Comp->GetWorld() == World && UPoolSubsystem::GetCharacterKey(Comp) == MemberKey)
 		{
 			return Comp;
 		}
