@@ -799,6 +799,11 @@ int32 UPoolSubsystem::ReturnHomeHold()
             {
                 Returned += Back;
             }
+            else if (Back > 0)
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[Pool] %s: %d held %s could not go back into the pouch; they stay in home storage"),
+                       *FPaths::GetBaseFilename(Pouch.Key.ToString()), Back, *ItemIdentity::GetDisplayName(Stack.Key));
+            }
             UE_CLOG(Back < Stack.Value, LogTemp, Warning, TEXT("[Pool] %s: %d of %d held %s were not in storage to give back"),
                     *FPaths::GetBaseFilename(Pouch.Key.ToString()), Stack.Value - Back, Stack.Value, *ItemIdentity::GetDisplayName(Stack.Key));
         }

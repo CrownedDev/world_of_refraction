@@ -747,7 +747,8 @@ private:
     /** Item kind -> how many the run gave as supply (Q-S6d), for the whole party. */
     TMap<FCrystalId, int32> RunSupplyItems;
 
-    /** Pouch key -> the item kinds and counts waiting in home storage this run (D-297.2). */
+    /** Pouch key -> the item kinds and counts waiting in home storage this run (D-297.2).
+     *  TODO: per-run state on a game-instance subsystem (D-064); moves with the rest of the run layer in the co-op plumbing. */
     TMap<FName, TMap<FCrystalId, int32>> RunHomeHold;
 
     /** Character key -> its hub skill list while a run uses its run list (BeginRunSkills). */
