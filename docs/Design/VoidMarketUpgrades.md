@@ -31,6 +31,7 @@ hook.
 | Second wind | each hero back once per run | 1 | A hero who falls gets up once at low HP (separate from rest-spot revives, `MAX_REVIVALS` 3, `TrialRunSubsystem.h:38`) | New | Hades' Death Defiance |
 | Starting Prisms | +N run Prisms at the start | 3 | A run starts with Prisms, so the entrance Portal shop is usable (`run/portal_shop/v1/BUILD.md` rule 2) | New | Rogue Legacy / Dead Cells starting gold |
 | Reroll | +1 reroll per run | 2 | Reroll a level-drop or reward choice | New | Hades' Fated Persuasion |
+| Wide pouch | +2 item slots in your pouch | 5 | Your own pouch holds more item kinds (10 → 20, `InventoryConstants.h:33/37`). You only; moved here from the Jeweler, which sold slots per member (`ItemSlotUpgrade.h:16-19`) | New (Crown 2026-12-01) | Resident Evil's bag upgrades |
 | Safe leaving | +10% kept on an early leave | 2 | Extract keeps more than half (`LEAVE_EARLY_SHARE` 0.5, `RunRewards.h:47`) | New | Dead Cells' kept gold on death |
 
 ## Unlocks (one buy, for everyone)
