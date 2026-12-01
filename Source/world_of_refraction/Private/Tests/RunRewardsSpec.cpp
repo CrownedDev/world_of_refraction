@@ -15,6 +15,8 @@ namespace
 {
 	constexpr int32 RUN_REWARDS_TEST_SEED = 7;
 	constexpr float RUN_REWARDS_TEST_PASSIVE = 1.1f;
+	constexpr int32 RUN_REWARDS_TEST_ODD_ESSENCE = 7;
+	constexpr int32 RUN_REWARDS_TEST_HALF_OF_ODD_PAIR = 7;
 }
 
 BEGIN_DEFINE_SPEC(FRunRewardsSpec, "WoR.Trial.RunRewards", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -46,6 +48,17 @@ void FRunRewardsSpec::Define()
 		TestTrue(TEXT("a passive's multiplier pays more"),
 				 RunRewards::ScalePayout(Tally, ETrialDifficulty::Medium, false, RUN_REWARDS_TEST_PASSIVE).HubGold > Plain.HubGold);
 		TestTrue(TEXT("Easy pays less"), RunRewards::ScalePayout(Tally, ETrialDifficulty::Easy, false, RunRewards::BASE_PAYOUT_MULTIPLIER).HubGold < Plain.HubGold);
+	});
+
+	It("S-38: leaving early pays half the Dormant Essence, floored once on the total", [this]()
+	{
+		FRunPayout Tally;
+		Tally.GearEssence = RUN_REWARDS_TEST_ODD_ESSENCE;
+		Tally.SkillEssence = RUN_REWARDS_TEST_ODD_ESSENCE;
+		const FRunPayout Half = RunRewards::ScalePayout(Tally, ETrialDifficulty::Medium, false, RunRewards::LEAVE_EARLY_SHARE);
+		TestEqual(TEXT("half of 7 + 7 is 7, not 3 + 3"), Half.GetDormantEssence(), RUN_REWARDS_TEST_HALF_OF_ODD_PAIR);
+		TestEqual(TEXT("Skill floored on its own"), Half.SkillEssence, FMath::FloorToInt(RUN_REWARDS_TEST_ODD_ESSENCE * RunRewards::LEAVE_EARLY_SHARE));
+		TestEqual(TEXT("Gear takes the rest"), Half.GearEssence, RUN_REWARDS_TEST_HALF_OF_ODD_PAIR - Half.SkillEssence);
 	});
 
 	Describe("in a run", [this]()
