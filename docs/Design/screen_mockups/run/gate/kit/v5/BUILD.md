@@ -52,9 +52,11 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 - **Keys:** LB / RB skill slot, arrows skill, A put in (on a numbered skill: swaps it in), **Y gear view**, B back.
 
 ### Resonator / Caster (`4_resonator.png`, `5_refractor.png`)
-Older layout, not yet redrawn to this pattern: rings are entries (same three views; a ring's spells take the skill
-slots); a Caster's **Innate** entry is always first, its spells in the skills view, no items. Redraw before building
-those classes.
+**Redrawn to this pattern 2026-12-01 (draft, waiting for Crown's OK).** Same three views and keys as the Generic.
+- **Resonator:** each **ring is a set** (an entry with "Spells n/m"). In this set: the ring, its crystal; the
+  spells are the numbered slots (Y in the set flips to them, as `2_skills`). Items as the Generic.
+- **Caster (Refractor):** the **Innate** entry is always first ("Spells n/m"); In this set: its element; spells are
+  the numbered slots. "+ Add gear" and Items are locked rows saying why (no gear needed, no items).
 
 ## Data today (what the build reads)
 - Page: `UGateKitWidget::Open` (`GateKitWidget.h:22`), `Load` (`GateKitWidget.cpp:55`), `LoadMemberPick` (`:62`),

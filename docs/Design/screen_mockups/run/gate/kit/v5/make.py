@@ -24,7 +24,7 @@ def top(d, member, cls, cells=None, saved=True):
     x = tabs(d, 48, 30, kv4.MEMBERS, member, lead="Q")
     text(d, (x + 4, 37), "E", 16, True, CYAN)
     d.text((48, 84), "Starting equipment", font=T(30), fill=TXT)
-    text(d, (290, 100), cls, 17, True, DIM)
+    text(d, (48 + d.textlength("Starting equipment", font=T(30)) + 16, 100), cls, 17, True, DIM)
     text(d, (RX1, 34), "Saved: every trial starts with this." if saved else "Not set: trials start on the class equipment.",
          15, True, GOOD if saved else WARN, anchor="ra")
 
@@ -239,38 +239,69 @@ def screen_skills():
     return im
 
 
-# ---- 4: Resonator: rings are entries under Weapon sets (adapters), as on the Loadout screen.
+def overview_panels(d, title, sub, pieces, picks, slots, stats, word="Skills", hint="A: select it to change its pieces and skills."):
+    """The overview's middle (what the lit entry holds, then its numbered slots) and right (its numbers)."""
+    panel(d, (MX0, TOP, MX1, BOTTOM))
+    text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
+    x0, x1, y = MX0 + 18, MX1 - 18, TOP + 46
+    for lead, name, kind, col in pieces:
+        y = mini_row(d, x0, x1, y, lead, name, kind, col) if kind else mini_row(d, x0, x1, y, "+", name, empty=True)
+    text(d, (x0, y + 8), word, 15, True, DIM)
+    text(d, (x1, y + 10), "%d / %d" % (len(picks), slots), 13, True, DIM, anchor="ra")
+    y += 32
+    for n, (sname, src, ep) in enumerate(picks, 1):
+        y = mini_row(d, x0, x1, y, str(n), sname + "   " + src, right=ep)
+    for n in range(len(picks) + 1, slots + 1):
+        y = mini_row(d, x0, x1, y, str(n), "Empty %s slot" % word.lower()[:-1], empty=True)
+    panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
+    text(d, (RX0 + 18, TOP + 14), title, 17, True)
+    text(d, (RX0 + 18, TOP + 40), sub, 14, fill=DIM)
+    y = TOP + 76
+    for k, v in stats:
+        text(d, (RX0 + 18, y), k, 15, fill=DIM)
+        text(d, (RX1 - 18, y), v, 15, True, anchor="ra")
+        y += 28
+    d.line((RX0 + 18, y + 4, RX1 - 18, y + 4), fill=(52, 54, 62))
+    wrap(d, (RX0 + 18, y + 16), hint, RX1 - RX0 - 36, 14, DIM, gap=4)
+
+
+# ---- 4: Resonator, redrawn to the approved overview (2026-12-01): each ring is a set; its spells are the set's
+#         numbered slots (Y in the set flips to them, as 2_skills). Same keys as the Generic.
 def screen_resonator():
     im, d = canvas()
-    top(d, 2, "Resonator", 2, saved=False)
+    top(d, 2, "Resonator", saved=False)
     y = gear_head(d, TOP, 2)
-    y = entry(d, y, "Tide Band", "Adapter", WATER, sub="Ring · Water · 1 Splash", focus=True)
-    y = entry(d, y, "Plain Band", "Adapter", None, sub="Ring · spell slot empty")
+    y = entry(d, y, "Tide Band", "Adapter", WATER, sub="Ring · Water", focus=True, count="Spells 1/2")
+    y = entry(d, y, "Plain Band", "Adapter", None, sub="Ring · no crystal", count="Spells 0/1")
     y = add_gear(d, y)
     y = section(d, y + 6, "Items", "1 of 2 slots")
-    entry(d, y, "Ember Shard", "Crystal", FIRE, sub="Crystal · x2 of max 3", sockets=0)
-    rings = [dict(kind="Adapter", col=WATER, tier="F", worn=True), dict(kind="Adapter", tier="F", worn=True), dict(kind="Adapter", col=EARTH, tier="F")]
-    middle_grid(d, "Adapter", "3 in the starter list", rings, 0, "A opens this ring. Y: its spells.")
-    details(d, "Tide Band", "F", "Ring · Water", "Adapter", WATER,
-            [("Spell slots", "1"), ("Water Amp", "+1"), ("Cells", "1")], "A cold band that hums near water.")
-    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Open"), ("Y", "Spells"), ("B", "Back")])
+    entry(d, y, "Ember Shard", "Crystal", FIRE, sub="x2 of max 3 · from your inventory")
+    overview_panels(d, "Tide Band", "Ring · Water",
+                    [("Ring", "Tide Band", "Adapter", WATER), ("Crystal", "Tide Crystal", "Crystal", WATER)],
+                    [("Splash", "Water", "8 EP")], 2,
+                    [("Water Amp", "+1"), ("Element", "Water"), ("Cells", "2 of 5"), ("Spells", "1 of 2")], "Spells",
+                    "A: select it to change its crystal and spells.")
+    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Select")])
     return im
 
 
-# ---- 5: Refractor (Caster): Innate always sits at the top of Weapon sets (Crown); the gear entries under it.
+# ---- 5: Refractor (Caster), redrawn to the approved overview: Innate always sits at the top of Gear (Crown); its
+#         spells are the numbered slots. Casters bring no gear or items (the rows say why).
 def screen_refractor():
     im, d = canvas()
     dk = ELEMENT["Darkness"]
-    top(d, 1, "Caster", 0)
+    top(d, 1, "Caster")
     y = gear_head(d, TOP, 0)
-    y = entry(d, y, "Innate", "Crystal", dk, sub="Darkness · 1 Shade Bolt · 2 Gloom Ward", focus=True, sockets=0)
+    y = entry(d, y, "Innate", "Crystal", dk, sub="Darkness · cast from within", focus=True, count="Spells 2/3")
     y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
-    items = [dict(kind="Crystal", col=dk, tier="F", n=1), dict(kind="Crystal", col=dk, tier="F", n=2),
-             dict(kind="Crystal", col=dk, tier="F"), dict(kind="Crystal", col=dk, tier="E")]
-    middle_picks(d, "Innate spells", "Darkness", "Crystal", dk, items, 2, 2, 3, "Pick in the order you want them. Casters carry no items.")
-    details(d, "Night Veil", "F", "Darkness spell · all foes", "Crystal", dk,
-            [("EP", "12"), ("Effect", "Blind 1 turn")], "Shadow falls over the field.", note="A: put in as 3")
-    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Pick"), ("B", "Back")])
+    y = section(d, y + 6, "Items", "none")
+    entry(d, y, "Items", locked="Casters carry no items")
+    overview_panels(d, "Innate", "Darkness · the Caster's own element",
+                    [("Element", "Darkness", "Crystal", dk)],
+                    [("Shade Bolt", "Darkness", "8 EP"), ("Gloom Ward", "Darkness", "10 EP")], 3,
+                    [("Element", "Darkness"), ("Cells", "0 of 5"), ("Spells", "2 of 3")], "Spells",
+                    "A: select it to pick its spells (the spells view, as the Generic's skills).")
+    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Select")])
     return im
 
 
