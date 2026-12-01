@@ -2,6 +2,7 @@
 #include "Combat/Presentation/WeaponTrail.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/Actions/ActionExecutor.h"
+#include "Combat/Actions/ApproachWarp.h"
 #include "Combat/Actions/ActionStructs.h"
 #include "Combat/Camera/CombatCameraTypes.h"
 #include "Combat/CombatNotify.h"
@@ -184,7 +185,8 @@ void WeaponTrail::Stop(AActor *Owner)
 	}
 }
 
-void WeaponTrail::ScheduleFallback(AActor *Owner, const UAnimMontage *Montage, float PlayRate, TArray<FTimerHandle> &OutHandles)
+void WeaponTrail::ScheduleFallback(AActor *Owner, const UAnimMontage *Montage, float PlayRate, TArray<FTimerHandle> &OutHandles,
+								   const FApproachBurst *Burst)
 {
 	const UImpactVisualDefaults *Defaults = UImpactVisualDefaults::Get();
 	UWorld *World = Owner ? Owner->GetWorld() : nullptr;
@@ -196,7 +198,7 @@ void WeaponTrail::ScheduleFallback(AActor *Owner, const UAnimMontage *Montage, f
 	TArray<float> Times = GetImpactTimes(*Montage);
 	for (float &Time : Times)
 	{
-		Time /= Rate;
+		Time = Burst ? ApproachWarp::GetStretchedSeconds(*Burst, Time / Rate) : Time / Rate;  // S-17b
 	}
 	float WindowStart = 0.0f, WindowEnd = 0.0f;
 	if (!FindFallbackWindow(Times, Defaults->TrailWindUpSeconds, WindowStart, WindowEnd))
