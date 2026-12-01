@@ -9,6 +9,7 @@
 class APlayerController;
 class UBorder;
 class UCurrencyComponent;
+class UScrollBox;
 class UTextBlock;
 class UVoidMarketSubsystem;
 class UWoRYesNoBox;
@@ -53,6 +54,8 @@ private:
 	TObjectPtr<UTextBlock> MessageText;
 	UPROPERTY(Transient)
 	TObjectPtr<UWoRYesNoBox> YesNoBox;
+	UPROPERTY(Transient)
+	TObjectPtr<UScrollBox> RowList;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> RowFrames;
 	UPROPERTY(Transient)
