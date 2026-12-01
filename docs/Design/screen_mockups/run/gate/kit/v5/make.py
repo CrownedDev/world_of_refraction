@@ -317,28 +317,45 @@ BD_POOLS = [("Darkness", 2), ("Fire", 1), ("Water", 0), ("Earth", 0), ("Wind", 0
 BD_SKILLS = {"Fire": [("Ember Lash", "6 EP")]}
 
 
+def chevron(d, cx, cy, up, col):
+    w = 8
+    pts = [(cx - w, cy + 4), (cx + w, cy + 4), (cx, cy - 5)] if up else [(cx - w, cy - 4), (cx + w, cy - 4), (cx, cy + 5)]
+    d.polygon(pts, fill=col)
+
+
 def element_dropdown(d, x0, x1, y, lit, opened):
-    """The middle's element picker: closed it shows the lit pool; open it lists every pool with its count."""
+    """The middle's element picker, drawn as a real drop-down: a small "Element" label, a sunken field with the
+    chosen pool, and a separate chevron button on its right (with the X prompt). Open, a list hangs from the field,
+    with a shadow, over the skill rows."""
     el = BD_POOLS[lit][0]
-    cut(d, (x0, y, x1, y + 40), TEAL if opened else PLATE, CYAN, 6)
-    d.regular_polygon((x0 + 20, y + 20, 7), 6, fill=ELEMENT[el])
-    text(d, (x0 + 36, y + 20), el, 16, True, anchor="lm")
-    text(d, (x1 - 36, y + 20), "%d / 6" % BD_POOLS[lit][1], 13, True, DIM, anchor="rm")
-    text(d, (x1 - 14, y + 20), "▴" if opened else "▾", 16, True, CYAN, anchor="rm")
-    y += 44
+    text(d, (x0, y), "Element", 13, True, DIM)
+    fy = y + 20
+    field = (x0, fy, x1, fy + 42)
+    d.rectangle(field, fill=(8, 9, 13), outline=CYAN if opened else STEEL, width=2)
+    d.regular_polygon((x0 + 22, fy + 21, 8), 6, fill=ELEMENT[el])
+    text(d, (x0 + 40, fy + 21), el, 17, True, anchor="lm")
+    text(d, (x1 - 60, fy + 21), "%d / 6" % BD_POOLS[lit][1], 13, True, DIM, anchor="rm")
+    btn = (x1 - 44, fy + 2, x1 - 2, fy + 40)
+    d.rectangle(btn, fill=TEAL if opened else STEEL)
+    chevron(d, (btn[0] + btn[2]) / 2, (btn[1] + btn[3]) / 2, opened, TXT)
+    d.ellipse((x1 - 56, fy - 9, x1 - 36, fy + 11), fill=(70, 110, 220), outline=(20, 22, 30))
+    text(d, (x1 - 46, fy + 1), "X", 11, True, anchor="mm")
+    y = field[3] + 8
     if not opened:
-        return y
-    box = (x0, y, x1, y + len(BD_POOLS) * 34 + 8)
-    cut(d, box, BG, CYAN, 6)
-    ry = y + 4
+        return y, None
+    lb = (x0, field[3], x1, field[3] + len(BD_POOLS) * 34 + 8)
+    d.rectangle((lb[0] + 6, lb[1] + 6, lb[2] + 6, lb[3] + 6), fill=(4, 4, 6))
+    d.rectangle(lb, fill=(20, 22, 30), outline=CYAN, width=2)
+    ry = lb[1] + 4
     for i, (e, n) in enumerate(BD_POOLS):
         if i == lit:
             d.rectangle((x0 + 4, ry, x1 - 4, ry + 30), fill=TEAL)
-        d.regular_polygon((x0 + 20, ry + 15, 6), 6, fill=ELEMENT[e])
-        text(d, (x0 + 36, ry + 15), e + ("  (base)" if i == 0 else ""), 14, True, anchor="lm")
+            text(d, (x0 + 14, ry + 15), "▸", 14, True, anchor="lm")
+        d.regular_polygon((x0 + 34, ry + 15, 6), 6, fill=ELEMENT[e])
+        text(d, (x0 + 50, ry + 15), e + ("  (base)" if i == 0 else ""), 14, True, anchor="lm")
         text(d, (x1 - 16, ry + 15), "%d / 6" % n, 13, True, DIM if n == 0 else TXT, anchor="rm")
         ry += 34
-    return box[3] + 8
+    return y, lb
 
 
 def screen_broken_darkness(opened=False):
@@ -355,15 +372,15 @@ def screen_broken_darkness(opened=False):
     panel(d, (MX0, TOP, MX1, BOTTOM))
     x0, x1 = MX0 + 18, MX1 - 18
     text(d, (x0, TOP + 14), "Skills", 17, True)
-    text(d, (x1, TOP + 16), "Element pool", 13, True, DIM, anchor="ra")
-    y = element_dropdown(d, x0, x1, TOP + 44, 1, opened)
-    if not opened:
-        picks = BD_SKILLS["Fire"]
-        for n in range(1, 7):
-            if n <= len(picks):
-                y = mini_row(d, x0, x1, y, str(n), picks[n - 1][0], right=picks[n - 1][1])
-            else:
-                y = mini_row(d, x0, x1, y, str(n), "Empty skill slot", empty=True)
+    y = TOP + 44
+    picks = BD_SKILLS["Fire"]
+    sy = y + 70
+    for n in range(1, 7):
+        if n <= len(picks):
+            sy = mini_row(d, x0, x1, sy, str(n), picks[n - 1][0], right=picks[n - 1][1])
+        else:
+            sy = mini_row(d, x0, x1, sy, str(n), "Empty skill slot", empty=True)
+    element_dropdown(d, x0, x1, y, 1, opened)  # drawn last so the open list sits over the skill rows
     panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
     text(d, (RX0 + 18, TOP + 14), "Fire pool", 17, True)
     text(d, (RX0 + 18, TOP + 40), "Castable while Fire is absorbed", 14, fill=DIM)
