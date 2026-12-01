@@ -231,7 +231,15 @@ void UActionExecutor::PlayReturnStep(AActor *Actor, USkillDataBase *Skill)
 	}
 
 	const UCharacterDataComponent *ActorComp = GetCharacterDataComponent(Actor);
-	if (!Skill->ReturnMontage || (ActorComp && !ActorComp->bIsAlive))
+	const bool bFallen = ActorComp && !ActorComp->bIsAlive;
+	if (bFallen && bHasGridPosition)
+	{
+		// S-22: an attacker that falls mid-attack lies down at its own slot, not beside its target.
+		Actor->SetActorLocationAndRotation(GridPosition, GridRotation, false, nullptr, ETeleportType::TeleportPhysics);
+		UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s fell mid-attack - placed back at its slot %s"), *Actor->GetName(),
+			   *GridPosition.ToCompactString());
+	}
+	if (!Skill->ReturnMontage || bFallen)
 	{
 		FinishMontageChain(Actor);
 		return;
