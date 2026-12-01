@@ -1,4 +1,4 @@
-# Enemy tag v1 (draft, 2026-12-01)
+# Appraise tag v1: build note (approved by Crown 2026-12-01)
 
 Crown: the big enemy card (`../../drops/v1/2_enemy_kit_card.png`) takes too much space for something seen while
 roaming a trial. `1_enemy_tag.png` is a small tag over **the enemy you target** (one enemy, no
