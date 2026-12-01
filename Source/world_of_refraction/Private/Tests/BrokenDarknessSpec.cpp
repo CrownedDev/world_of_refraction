@@ -20,17 +20,21 @@ namespace
 	constexpr float B287_ED39_ELEMENT_RESISTANCE = -5.0f;
 	constexpr float B287_ED39_REALITY_RESISTANCE = -15.0f;
 	constexpr float B287_ED39_PHYSICAL_RESISTANCE = 0.0f;
-	constexpr float B287_ED40_GUARD_RATE = 0.50f; // D-294
-	constexpr float B287_ED40_PERFECT_GUARD_RATE = 0.50f; // D-294
+	constexpr float B287_ED40_GUARD_RATE = 0.25f; // D-299
+	constexpr float B287_ED40_PERFECT_GUARD_RATE = 0.25f; // D-299
 	constexpr float B287_ED40_PERFECT_MULTIPLIER = 2.0f;
 	constexpr float B287_ED40_OVERLOAD_FRACTION = 0.30f;
+	constexpr int32 B299_SPIRIT_LOW = 1;
+	constexpr int32 B299_SPIRIT_HIGH = 7;
+	constexpr float B299_ROOM_AT_SPIRIT_LOW = 0.35f;
+	constexpr float B299_ROOM_AT_SPIRIT_HIGH = 0.65f;
 	constexpr float B287_ED41_SELF_DAMAGE_FRACTION = 0.25f;
 	constexpr float B287_SB06_SELF_BUILDUP_FRACTION = 0.25f;
 	constexpr float B287_SB06_STACK_MULTIPLIERS[] = {1.0f, 1.0f, 2.0f, 4.0f};
 	constexpr float B287_NO_STACK_MULTIPLIER = 1.0f;
 
 	constexpr float B287_HIT_EP_COST = 100.0f;
-	/** D-294: small enough that a Perfect Guard's 100% fits the EP pool, so the overload cap (ET-30) doesn't clip the check. */
+	/** D-294: small enough that a Perfect Guard's share fits the EP pool, so the overload cap (ET-30) doesn't clip the check. */
 	constexpr float B287_ED40_GUARDED_HIT_COST = 40.0f;
 	constexpr int32 B295_MIND_LOW = 1;
 	constexpr int32 B295_MIND_HIGH = 7;
@@ -130,7 +134,7 @@ void FBrokenDarknessSpec::Define()
 			BD = nullptr;
 		});
 
-		It("absorbs 50% of a guarded hit's cost, 100% on a Perfect Guard (ED-40, D-294)", [this]()
+		It("absorbs 25% of a guarded hit's cost, 50% on a Perfect Guard (ED-40, D-299)", [this]()
 		{
 			if (!BD || !BDChar) return;
 			const float EfficiencyFactor = GetScalingFraction(ESubStat::Efficiency, BDChar->GetEffectiveEfficiencyMultiplier());
@@ -138,9 +142,9 @@ void FBrokenDarknessSpec::Define()
 			if (!TestTrue(TEXT("The hit's full cost fits the EP pool, so overload doesn't clip the Perfect Guard"),
 						  BDChar->MaxEP >= B287_ED40_GUARDED_HIT_COST)) return;
 
-			TestEqual(TEXT("Guard: 50% of the cost"), EPFromOneGuard(false),
+			TestEqual(TEXT("Guard: 25% of the cost"), EPFromOneGuard(false),
 					  FMath::RoundToInt(B287_ED40_GUARDED_HIT_COST * B287_ED40_GUARD_RATE));
-			TestEqual(TEXT("Perfect Guard: 50% x2 of the cost"), EPFromOneGuard(true),
+			TestEqual(TEXT("Perfect Guard: 25% x2 of the cost"), EPFromOneGuard(true),
 					  FMath::RoundToInt(B287_ED40_GUARDED_HIT_COST * B287_ED40_PERFECT_GUARD_RATE * B287_ED40_PERFECT_MULTIPLIER));
 		});
 
@@ -177,16 +181,31 @@ void FBrokenDarknessSpec::Define()
 			TestTrue(*FString::Printf(TEXT("Reality: no EP gained (%d -> %d)"), StartEP, BDChar->CurrentEP), BDChar->CurrentEP <= StartEP);
 		});
 
-		It("overfills EP by at most 30% of MaxEP and is then overloaded (ED-40)", [this]()
+		It("at Spirit 0 overfills EP by at most 30% of MaxEP and is then overloaded (ED-40, ET-30)", [this]()
 		{
 			if (!BD || !BDChar) return;
-			TestEqual(TEXT("Overload window is 30% of MaxEP"), BD->GetOverloadCapacity(), BDChar->MaxEP * B287_ED40_OVERLOAD_FRACTION);
+			BDChar->LiveWorldSpirit = 0;
+			TestEqual(TEXT("Spirit 0: overload window is 30% of MaxEP"), BD->GetOverloadCapacity(), BDChar->MaxEP * B287_ED40_OVERLOAD_FRACTION);
 
 			BDChar->CurrentEP = BDChar->MaxEP;
 			Guard(ESpellElement::Fire, false, B287_FLOODING_HIT_EP_COST);
-			TestEqual(TEXT("EP stops at MaxEP + 30%"), BDChar->CurrentEP,
+			TestEqual(TEXT("Spirit 0: EP stops at MaxEP + 30%"), BDChar->CurrentEP,
 					  BDChar->MaxEP + FMath::RoundToInt(BDChar->MaxEP * B287_ED40_OVERLOAD_FRACTION));
 			TestTrue(TEXT("Overloaded"), BD->IsOverloaded());
+		});
+
+		It("D-299: each live Spirit level adds 5% of MaxEP to the overload room (Spirit 1 35%, Spirit 7 65%)", [this]()
+		{
+			if (!BD || !BDChar) return;
+			BDChar->LiveWorldSpirit = B299_SPIRIT_LOW;
+			TestEqual(TEXT("Spirit 1: room is 35% of MaxEP"), BD->GetOverloadCapacity(), BDChar->MaxEP * B299_ROOM_AT_SPIRIT_LOW, KINDA_SMALL_NUMBER);
+			BDChar->LiveWorldSpirit = B299_SPIRIT_HIGH;
+			TestEqual(TEXT("Spirit 7: room is 65% of MaxEP"), BD->GetOverloadCapacity(), BDChar->MaxEP * B299_ROOM_AT_SPIRIT_HIGH, KINDA_SMALL_NUMBER);
+
+			BDChar->CurrentEP = BDChar->MaxEP;
+			Guard(ESpellElement::Fire, false, B287_FLOODING_HIT_EP_COST);
+			TestEqual(TEXT("Spirit 7: EP stops at MaxEP + 65%"), BDChar->CurrentEP,
+					  BDChar->MaxEP + FMath::RoundToInt(BDChar->MaxEP * B299_ROOM_AT_SPIRIT_HIGH));
 		});
 
 		It("pays 25% of a Light spell's base damage x Spell Damage as HP (ED-41)", [this]()

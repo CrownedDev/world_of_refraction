@@ -190,8 +190,8 @@ public:
 	float GetOverloadEnergy() const;
 
 	/** Overload capacity — how far CurrentEP may exceed MaxEP before the hard
-	 *  cap. Derived: MaxEP × OVERLOAD_CAPACITY_FRACTION (30%), so the overload
-	 *  window scales with the BD's stat-derived energy pool. */
+	 *  cap. Derived: MaxEP × (30% + 5% per live Spirit level, D-299), so the
+	 *  overload window scales with the BD's energy pool and its Spirit. */
 	UFUNCTION(BlueprintPure, Category = "BrokenDarkness|Overload")
 	float GetOverloadCapacity() const;
 

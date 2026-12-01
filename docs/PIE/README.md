@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-51](S-51.md) | `feature/S-51-bd-energy-pillars` | Broken Darkness guards give a quarter of the hit's cost (half on a Perfect); each Spirit level gives 5% more overload room | Pending |
 | [S-48](S-48.md) | `feature/S-48-appraise-tag` | Appraise opens a small tag over the enemy listing what it is likelier to drop; you keep moving, D-pad / arrows look through, B closes | Pending |
 | [S-46](S-46.md) | `feature/S-46-start-items-from-inventory` | Starting items come from your inventory (2 kinds, tier caps); the rest waits at home and comes back at any run end; no free potions or crystals; a wipe keeps the finds | Pending |
 | [B-574a](B-574a.md) | `fix/B-574a-loadout-title-label` (written unbuilt, cloud) | The loadout title reads "Loadout N" for an unnamed loadout and drops "(1 of 1)" for a lone one (Q-574a) | Pending |

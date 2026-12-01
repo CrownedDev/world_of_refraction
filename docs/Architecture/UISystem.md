@@ -237,7 +237,7 @@ controlled actor.
    `CombatConstants::OVERLOAD_YELLOW_THRESHOLD` /
    `OVERLOAD_ORANGE_THRESHOLD` / `OVERLOAD_RED_THRESHOLD`. These thresholds
    sit inside the **real overload window of `[1.00, 1.30]`** — `CurrentEP`
-   is hard-capped at `MaxEP + 30%` by `OVERLOAD_CAPACITY_FRACTION` on the
+   is hard-capped at `MaxEP + 30%` (+ 5% per live Spirit level, D-299) by `GetOverloadCapacity` on the
    BD side, so future tweaks must keep the bands within that range or
    they become dead bands above the cap. The bar percent itself is clamped
    at 1.0; the text colour is the only visual signal that the underlying
