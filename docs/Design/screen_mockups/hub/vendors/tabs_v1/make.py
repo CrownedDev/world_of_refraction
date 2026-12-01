@@ -34,7 +34,7 @@ def screen_curses():
     lines = [("Spell damage", "+6", UP_C), ("Max HP", "−4", DOWN_C), ("Defence", "−2", DOWN_C),
              ("Fire resistance", "−5%", DOWN_C)]
     middle_details(d, "Brittle Bones", "E", "Evolution", DARK, "Brand  ·  on every character you own",
-                   [(k, "") for k, _, _ in lines] + [("Cleanse price", "40 Pillar Essence")],
+                   [(k, "") for k, _, _ in lines] + [("Lasts", "3 more battles"), ("Cleanse price", "40 Pillar Essence")],
                    [], "A brand gives and takes while you hold it. Cleansed, both go, and it can come back.")
     for i, (_, v, c) in enumerate(lines):
         text(d, (DX1 - 20, TOP + 250 + i * 24), v, 15, True, c, anchor="ra")
