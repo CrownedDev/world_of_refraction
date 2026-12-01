@@ -293,14 +293,15 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             {
                 GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(Base ? Base : FindClassDefaults(Member.Value), *Start));
             }
-            else if (!Base && Table && !RunOnlyKeys.Contains(Member.Key))
+            else if (Table && !RunOnlyKeys.Contains(Member.Key))
             {
-                // D-288: no kit set, so the starter list's first picks: every run starts ready (a run-only recruit keeps its class kit).
-                const FClassDefaultLoadout Default =
-                    UClassDefaultLoadoutData::MakeStartKit(Member.Value, WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList));
+                // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit keeps its class kit).
+                FStartKitPick DefaultPick = WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList);
+                DefaultPick.Items.Append(Table->StarterList.Items.GetData(), FMath::Min(Table->StarterList.Items.Num(), StartKitRules::DEFAULT_ITEM_KINDS));
+                const FClassDefaultLoadout Default = UClassDefaultLoadoutData::MakeStartKit(Member.Value, DefaultPick);
                 if (HasKitContent(Default))
                 {
-                    GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(FindClassDefaults(Member.Value), Default));
+                    GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(Base ? Base : FindClassDefaults(Member.Value), Default));
                     UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s has no Gate kit: it starts on the starter list's first picks (D-288)"), *Member.Key.ToString());
                 }
             }

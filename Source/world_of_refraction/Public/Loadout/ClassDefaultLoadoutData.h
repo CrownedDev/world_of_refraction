@@ -39,6 +39,8 @@ namespace StartKitRules
 	constexpr int32 STARTER_ITEM_KINDS = InventoryConstants::ITEM_SLOTS_START;
 	// Q-S6d: each picked kind is a run-only supply of this many (Monster Hunter's supply box); what is left is taken back at run end. TODO: tune.
 	constexpr int32 STARTER_ITEM_COUNT = 2;
+	// D-288: a member with no Gate kit takes the starter list's first this many item kinds.
+	constexpr int32 DEFAULT_ITEM_KINDS = 2;
 }
 
 /** The fixed starter list the Gate picks from: the novice kit, all F tier (Design/CharacterDesigns/README.md). (D-288) */
