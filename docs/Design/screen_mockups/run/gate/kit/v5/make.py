@@ -297,7 +297,7 @@ def screen_refractor():
     dk = ELEMENT["Darkness"]
     top(d, 1, "Caster")
     y = gear_head(d, TOP, 0)
-    y = entry(d, y, "Innate", "Crystal", dk, sub="Darkness · cast from within", focus=True, count="Skills 2/3")
+    y = entry(d, y, "Innate: Darkness", "Crystal", dk, sub="Cast from within", focus=True, count="Skills 2/3")
     y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
     y = section(d, y + 6, "Items", "none")
     entry(d, y, "Items", locked="Casters carry no items")
@@ -313,31 +313,76 @@ def screen_refractor():
 # ---- 6: Broken Darkness (draft, 2026-12-01): a Darkness pool (Innate, the base) plus one pool per element it can
 #         absorb (Fire, Water, Earth, Wind, Light, Lightning, Void; not Reality), up to 6 skills each, all sharing one
 #         skill budget of 48 (BrokenDarkness.md:386-407, BD_SPELL_BUDGET, MAX_EQUIPPED_SLOT_POOL). No gear, no items.
-BD_POOLS = [("Darkness", "Innate · the base pool", 2), ("Fire", "absorbed from Fire hits", 1), ("Water", "", 0),
-            ("Earth", "", 0), ("Wind", "", 0), ("Light", "", 0), ("Lightning", "", 0), ("Void", "", 0)]
+BD_POOLS = [("Darkness", 2), ("Fire", 1), ("Water", 0), ("Earth", 0), ("Wind", 0), ("Light", 0), ("Lightning", 0), ("Void", 0)]
+BD_SKILLS = {"Fire": [("Ember Lash", "6 EP")]}
 
 
-def screen_broken_darkness():
+def element_dropdown(d, x0, x1, y, lit, opened):
+    """The middle's element picker: closed it shows the lit pool; open it lists every pool with its count."""
+    el = BD_POOLS[lit][0]
+    cut(d, (x0, y, x1, y + 40), TEAL if opened else PLATE, CYAN, 6)
+    d.regular_polygon((x0 + 20, y + 20, 7), 6, fill=ELEMENT[el])
+    text(d, (x0 + 36, y + 20), el, 16, True, anchor="lm")
+    text(d, (x1 - 36, y + 20), "%d / 6" % BD_POOLS[lit][1], 13, True, DIM, anchor="rm")
+    text(d, (x1 - 14, y + 20), "▴" if opened else "▾", 16, True, CYAN, anchor="rm")
+    y += 44
+    if not opened:
+        return y
+    box = (x0, y, x1, y + len(BD_POOLS) * 34 + 8)
+    cut(d, box, BG, CYAN, 6)
+    ry = y + 4
+    for i, (e, n) in enumerate(BD_POOLS):
+        if i == lit:
+            d.rectangle((x0 + 4, ry, x1 - 4, ry + 30), fill=TEAL)
+        d.regular_polygon((x0 + 20, ry + 15, 6), 6, fill=ELEMENT[e])
+        text(d, (x0 + 36, ry + 15), e + ("  (base)" if i == 0 else ""), 14, True, anchor="lm")
+        text(d, (x1 - 16, ry + 15), "%d / 6" % n, 13, True, DIM if n == 0 else TXT, anchor="rm")
+        ry += 34
+    return box[3] + 8
+
+
+def screen_broken_darkness(opened=False):
     im, d = canvas()
+    dk = ELEMENT["Darkness"]
     top(d, 1, "Caster · Broken Darkness")
-    text(d, (LX0, TOP), "Skill pools", 15, True, DIM)
+    text(d, (LX0, TOP), "Gear", 15, True, DIM)
     text(d, (LX1, TOP + 2), "Budget 18 / 48", 13, True, DIM, anchor="ra")
-    y = TOP + 22
-    for i, (el, sub, n) in enumerate(BD_POOLS):
-        y = entry(d, y, el, "Crystal", ELEMENT[el], sub=sub or "absorbed from %s hits" % el, focus=i == 1,
-                  count="Skills %d/6" % n)
-    overview_panels(d, "Fire pool", "Castable while Fire is absorbed",
-                    [], [("Ember Lash", "", "6 EP")], 6,
-                    [("Element", "Fire"), ("Skills", "1 of 6"), ("Budget used", "4 of 48")], "Skills",
-                    "Parry or block a Fire hit to absorb it: this pool becomes the one you cast from. "
-                    "A: select it to pick its skills.")
-    footer(d, [("Q / E", "Member"), ("↑↓", "Pool"), ("A", "Select")])
+    y = entry(d, TOP + 22, "Innate: Darkness", "Crystal", dk, sub="Broken Darkness · 8 skill pools", focus=True,
+              count="Skills 3")
+    y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
+    y = section(d, y + 6, "Items", "none")
+    entry(d, y, "Items", locked="Casters carry no items")
+    panel(d, (MX0, TOP, MX1, BOTTOM))
+    x0, x1 = MX0 + 18, MX1 - 18
+    text(d, (x0, TOP + 14), "Skills", 17, True)
+    text(d, (x1, TOP + 16), "Element pool", 13, True, DIM, anchor="ra")
+    y = element_dropdown(d, x0, x1, TOP + 44, 1, opened)
+    if not opened:
+        picks = BD_SKILLS["Fire"]
+        for n in range(1, 7):
+            if n <= len(picks):
+                y = mini_row(d, x0, x1, y, str(n), picks[n - 1][0], right=picks[n - 1][1])
+            else:
+                y = mini_row(d, x0, x1, y, str(n), "Empty skill slot", empty=True)
+    panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
+    text(d, (RX0 + 18, TOP + 14), "Fire pool", 17, True)
+    text(d, (RX0 + 18, TOP + 40), "Castable while Fire is absorbed", 14, fill=DIM)
+    yy = TOP + 76
+    for k, v in (("Element", "Fire"), ("Skills", "1 of 6"), ("Budget used", "4 of 48")):
+        text(d, (RX0 + 18, yy), k, 15, fill=DIM)
+        text(d, (RX1 - 18, yy), v, 15, True, anchor="ra")
+        yy += 28
+    d.line((RX0 + 18, yy + 4, RX1 - 18, yy + 4), fill=(52, 54, 62))
+    wrap(d, (RX0 + 18, yy + 16), "Parry or block a Fire hit to absorb it: this pool becomes the one you cast from.",
+         RX1 - RX0 - 36, 14, DIM, gap=4)
+    footer(d, [("↑↓", "Element"), ("A", "Choose"), ("B", "Close")] if opened else
+           [("X", "Element"), ("↑↓", "Skill"), ("A", "Put in"), ("B", "Back")])
     return im
-
 
 if __name__ == "__main__":
     save(screen_overview(), HERE, "0_overview.png")
     save(screen_broken_darkness(), HERE, "6_broken_darkness.png")
+    save(screen_broken_darkness(True), HERE, "6b_broken_darkness_elements.png")
     save(screen_gear(), HERE, "1_gear.png")
     save(screen_skills(), HERE, "2_skills.png")
     save(screen_resonator(), HERE, "4_resonator.png")

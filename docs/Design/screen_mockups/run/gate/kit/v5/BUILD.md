@@ -61,12 +61,16 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 - **Caster middle (Crown, 2026-12-01):** no "In this set" header; the middle is headed **Skills** with the numbered
   slots, and skill rows don't repeat the element.
 
-### Broken Darkness (`6_broken_darkness.png`, draft)
-- **Left, "Skill pools"** with **Budget n / 48** (`BD_SPELL_BUDGET`) where the cells sit: the **Darkness** pool first
-  (Innate, the base), then one pool per element it can absorb (Fire, Water, Earth, Wind, Light, Lightning, Void; never
-  Reality), each "Skills n/6" (`MAX_EQUIPPED_SLOT_POOL`). No gear or items rows.
-- **Middle:** the lit pool's skills, numbered 1-6. **Right:** the pool, "Castable while <element> is absorbed", budget
-  used, and how absorbing works (parry or block that element's hit).
+### Broken Darkness (`6_broken_darkness.png`, `6b_broken_darkness_elements.png`, draft)
+- **Left:** one entry **"Innate: Darkness"** (Crown: the Innate entry always reads "Innate: <element>", the Caster's
+  too), "Skills n" across all pools; **Budget n / 48** (`BD_SPELL_BUDGET`) where the cells sit. Gear and items
+  locked as the Caster.
+- **Middle, "Skills":** an **element drop-down** at the top (Crown): closed it shows the lit pool and "n / 6"; **X**
+  opens it, listing Darkness (the base) then every element it can absorb (Fire, Water, Earth, Wind, Light,
+  Lightning, Void; never Reality), each "n / 6" (`MAX_EQUIPPED_SLOT_POOL`); ↑↓ and A choose, B closes. Under it the
+  chosen pool's skills, numbered 1-6.
+- **Right:** the pool, "Castable while <element> is absorbed", budget used, and how absorbing works.
+- **Keys:** X element, ↑↓ skill, A put in, B back (open drop-down: ↑↓ element, A choose, B close).
 - Data: `FCombatLoadout::InnateSpells` (Darkness) and `BDSpellPools`; rules `docs/Architecture/BrokenDarkness.md`
   (BD Spell Pools); validation `FCombatLoadout::ValidateBDSpellLoadout`.
 
