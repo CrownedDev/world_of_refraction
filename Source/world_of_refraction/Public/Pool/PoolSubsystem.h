@@ -516,6 +516,8 @@ public:
     void SnapshotRunStartGear(const TSet<FName> &CharacterKeys);
     const TMap<FName, FWornGear> &GetRunStartWornGear() const { return RunStartWornGear; }
     void RestoreRunStartWornGear(const TMap<FName, FWornGear> &Saved) { RunStartWornGear = Saved; }
+    const TSet<FName> &GetRunInnatePicks() const { return RunInnatePicks; }
+    void RestoreRunInnatePicks(const TSet<FName> &Saved) { RunInnatePicks = Saved; }
 
     // D-250, D-219
     void CloseRun(EPoolRunEnding Ending);
@@ -712,7 +714,6 @@ private:
     TMap<FName, FWornGear> RunStartWornGear;
 
     /** Character keys whose innate places hold the Gate's spells this run; their own come back when it ends (D-288). */
-    // shortcut: not saved, so a run resumed from a save keeps the Gate's spells after it ends; save it with the Gate kit's save step.
     TSet<FName> RunInnatePicks;
 
     /** Character key -> its hub skill list while a run uses its run list (BeginRunSkills). */

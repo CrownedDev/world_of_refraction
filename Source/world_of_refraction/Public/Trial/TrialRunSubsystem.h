@@ -81,6 +81,9 @@ public:
     /** D-288: the member's starting loadout set at the Gate; every run starts on it until it is changed (before the class table). */
     void SetStartKit(FName CharacterKey, const FClassDefaultLoadout &Kit);
     const FClassDefaultLoadout *GetStartKit(FName CharacterKey) const { return StartKits.Find(CharacterKey); }
+    const TMap<FName, FClassDefaultLoadout> &GetAllStartKits() const { return StartKits; }
+    /** Replaces every Gate kit with the save's (a load or a new game clears the old ones). */
+    void RestoreStartKits(const TMap<FName, FClassDefaultLoadout> &Saved) { StartKits = Saved; }
 
     /** Return to the config-authored HubLevel and clear the active trial. Safe
      *  to call when no trial is active (it is just "go to the hub"). Ignored
@@ -430,7 +433,7 @@ private:
     UPROPERTY(Config)
     TSoftObjectPtr<UClassDefaultLoadoutData> ClassDefaultLoadouts;
 
-    // D-288. TODO: saved with the party (D-059) in the Gate kit job's save step.
+    // D-288. Saved in FSavedPool::StartKits (D-059).
     UPROPERTY(Transient)
     TMap<FName, FClassDefaultLoadout> StartKits;
 

@@ -470,6 +470,10 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	UPROPERTY()
 	TArray<FSavedWornGear> RunStartWornGear;
 
+	/** The members whose innate spells the Gate kit set this run; any ending gives theirs back. (D-288, no bump: an older save gives none back) */
+	UPROPERTY()
+	TArray<FName> RunInnatePicks;
+
 	/** CS-5 (no version bump: a save without it resumes with no run levels, as before): each character's levels
 	 *  earned this run, its vendor purchases, over-cap points and waiting levels. */
 	UPROPERTY()
@@ -796,6 +800,38 @@ struct WORLD_OF_REFRACTION_API FSavedClassDefaultKit
 	TArray<FGuid> Apparel;
 };
 
+/** One place of a Gate starting kit: the piece (empty keeps the place) and its slotted skills. (D-288) */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FSavedStartKitPiece
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FSavedAssetRef Piece;
+
+	UPROPERTY()
+	TArray<FSavedAssetRef> SkillPicks;
+};
+
+/** A member's Gate starting kit (UTrialRunSubsystem::SetStartKit). (D-288) */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FSavedStartKit
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName CharacterKey;
+
+	UPROPERTY()
+	TArray<FSavedStartKitPiece> Pieces;
+
+	UPROPERTY()
+	int32 ActiveIndex = 0;
+
+	UPROPERTY()
+	TArray<FSavedAssetRef> InnateSpellPicks;
+};
+
 /** One character's picked infusion look for one look key (an element, or Ice). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedInfusionLookPick
@@ -874,6 +910,10 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	/** B-511 (D-221, no bump: a save without it mints the kits again at the next trial start). */
 	UPROPERTY()
 	TArray<FSavedClassDefaultKit> ClassDefaultKits;
+
+	/** D-288 (no bump: a save without it starts runs from the class kits until a Gate kit is set). In the pool so an own save keeps its own kits under a host's copy. */
+	UPROPERTY()
+	TArray<FSavedStartKit> StartKits;
 
 	/** Each character's custom loadouts. */
 	UPROPERTY()
