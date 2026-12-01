@@ -29,3 +29,4 @@ The hub's lasting-upgrades service (D-288): V as a shady dealer sells upgrades t
 |---|---|---|
 | 2026-12-01 | Built: data asset, subsystem, save, debug, Gate / kit / tally / payout hooks, placeholder page, merchant routing (D-288). Priced in Gold after checking what the run end pays. | `feature/void-market` |
 | 2026-12-01 | Editor step: `DA_VoidMarket` (8 placeholder rows), `DA_Merchant_VoidMarket`, `DA_Weapon_Axe_Hand_Starter`, and V (`Hub_V_VoidMarket`) with the market's trigger in `L_HubRealm` at (150, -850), with its cube hidden in game. Storm taken off the starter list for the spell unlock. | `slice/trial` |
+| 2026-12-01 | S-15 (editor shot at 720p: the last row ran over the key hints): the rows sit in a `UScrollBox` filling the panel's leftover height; `Refresh` scrolls the lit row into view (Forms screen pattern). | `fix/S-15-void-market-scroll` |

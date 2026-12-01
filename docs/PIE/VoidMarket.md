@@ -17,3 +17,4 @@
 | 8 | Buy the fight Gold upgrade, win a fight, then finish the run | The run end pays more Gold than before (the log's run tally line shows the raised Gold) | [ ] |
 | 9 | Save, quit to the title, load | What you bought is still Bought | [ ] |
 | 10 | Start a trial and try `wor.VoidMarket.Open` inside it | Rows read "Only in the hub"; nothing can be bought | [ ] |
+| 11 | S-15: at 1280x720, `wor.VoidMarket.Open` with all 8 rows; press Down to the last row | The rows stay inside the panel (none over the key hints); the list scrolls so the lit row is always shown | [ ] |
