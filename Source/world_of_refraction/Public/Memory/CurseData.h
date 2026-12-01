@@ -18,6 +18,16 @@ enum class ECurseClearEssence : uint8
 	Elemental
 };
 
+/** D-296.1: how long a brand (a curse, on screen) lasts once given. */
+UENUM(BlueprintType)
+enum class EBrandDuration : uint8
+{
+	UntilCleansed,
+	Battles,
+	Runs,
+	UntilNextBoss
+};
+
 UCLASS(BlueprintType)
 class WORLD_OF_REFRACTION_API UCurseData : public UPrimaryDataAsset
 {
@@ -50,6 +60,20 @@ public:
 	/** D-169: the essence the hub's clear is paid in. TODO(Crown): each curse's essence. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curse|Clear")
 	ECurseClearEssence ClearEssence = ECurseClearEssence::Pillar;
+
+	/** D-296.1: won battles and runs count down; the next boss won ends it. TODO(Crown): which brands get which. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curse|Duration")
+	EBrandDuration Duration = EBrandDuration::UntilCleansed;
+
+	/** Battles or Runs: how many it lasts. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Curse|Duration",
+			  meta = (ClampMin = 1, EditCondition = "Duration == EBrandDuration::Battles || Duration == EBrandDuration::Runs"))
+	int32 DurationCount = 1;
+
+	bool IsCounted() const { return Duration == EBrandDuration::Battles || Duration == EBrandDuration::Runs; }
+
+	/** The "Lasts" line: "3 more battles", "2 more runs", "until the next boss", "until cleansed". */
+	FText GetLastsText(int32 CountLeft) const;
 
 	ECurrencyType GetClearCurrency() const;
 
