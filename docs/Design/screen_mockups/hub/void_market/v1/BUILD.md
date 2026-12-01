@@ -12,7 +12,8 @@ System: `docs/Architecture/VoidMarket.md`.
    starting tier E → D → C → B; its skills / spells rise with it. Any character can pick it at the Gate if their
    slots and cells allow (`AddUnlocks`, `VoidMarketSubsystem.cpp:129`, already one shared list).
 3. **New passives** (list doc): cells, item slots, item caps (from the Gate kit rules), loot chance (adds to Spirit's
-   Luck), better finds, second wind, starting Prisms, reroll, safe leaving. Each needs a kind in `EVoidUpgradeKind`
+   Luck), better finds, second wind, starting Prisms, reroll, safe leaving, wide pouch (`1b_pouch.png`: your own pouch's item slots, moved from the Jeweler; Crown
+   2026-12-01). Each needs a kind in `EVoidUpgradeKind`
    (`VoidMarketData.h:10`) and its hook.
 
 ## Screen

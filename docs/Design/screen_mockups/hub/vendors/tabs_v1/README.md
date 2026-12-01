@@ -1,6 +1,6 @@
 # Vendor tabs v1 (draft, 2026-12-01)
 
-Cleanse approved 2026-12-01 (BUILD_cleanse.md). Item slots waiting for review.
+Cleanse approved 2026-12-01 (BUILD_cleanse.md). Item slots moved to the Void Market.
 
 - `1_cleanse.png`: Spiritualist > **Cleanse** (Crown: the tab is "Cleanse", not "Curses"; today `TabCurses`,
   `VendorScreenModel.cpp:280`). Replaces `UCurseClearWidget` (console only, `wor.UI.ClearCurse`). Model:
@@ -13,7 +13,6 @@ Cleanse approved 2026-12-01 (BUILD_cleanse.md). Item slots waiting for review.
   (`CurseData.h:40-44`). They are added to every character the player owns while held (`CurseSubsystem.cpp:296`,
   `LoadoutComponent.cpp:3977/4012`). Today the row shows only `Description` (`VendorScreenModel.cpp:675`). The right
   panel shows the lit member's numbers now and after the cleanse (LB / RB changes the member).
-- `2_item_slots.png`: Jeweler > **Item slots**. Replaces `UItemSlotUpgradeWidget` (console only, `wor.UI.ItemSlots`).
-  Model: `BuildItemSlotsPage` (`VendorScreenModel.cpp:432`); price 200 + 100 per slot bought, paid in the hub money
-  (`ItemSlotUpgrade.h:16-19`, `ItemSlotUpgrade.cpp:19-22`); 10 to start, 20 at most (`InventoryConstants.h:33/37`).
-  Left is the party (not a grid); middle the pouch's 20 slots, the next one lit "+1".
+- **Item slots: dropped from the Jeweler** (Crown, 2026-12-01). Pouch slots are for you only and are bought at the Void
+  Market as the Wide Pouch passive (`../../void_market/v1/1b_pouch.png`). The Jeweler keeps Buy / Sell; its Item
+  slots tab (`BuildItemSlotsPage`, `VendorScreenModel.cpp:432`) and `UItemSlotUpgradeWidget` retire.

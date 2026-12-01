@@ -99,5 +99,4 @@ def screen_item_slots():
 
 if __name__ == "__main__":
     save(screen_curses(), OUT, "1_cleanse.png")
-    save(screen_item_slots(), OUT, "2_item_slots.png")
     print("ok")
