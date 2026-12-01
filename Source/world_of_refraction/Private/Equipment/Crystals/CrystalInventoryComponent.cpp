@@ -65,7 +65,9 @@ int32 UCrystalInventoryComponent::RemoveCount(FCrystalId Id, int32 Count)
     }
     if (UPoolSubsystem *Shared = SharedPool.Get())
     {
-        return Shared->TakeCarried(PouchKey, Id, Count);
+        const int32 Taken = Shared->TakeCarried(PouchKey, Id, Count);
+        Shared->UseRunSupply(Id, Taken);  // Q-S6d
+        return Taken;
     }
     TMap<FCrystalId, int32> &Pool = PoolFor(Id.Type);
     int32 *Found = Pool.Find(Id);

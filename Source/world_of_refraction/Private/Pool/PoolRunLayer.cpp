@@ -109,6 +109,7 @@ void UPoolSubsystem::BeginRunLayer()
     RunStartItems = CountHeldItems();
     RunStartWornGear.Reset();
     RunInnatePicks.Reset();
+    RunSupplyItems.Reset();
     bRunLayerActive = true;
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer open"));
 }
@@ -118,6 +119,7 @@ void UPoolSubsystem::DiscardRunLayer()
     if (bRunLayerActive)
     {
         UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer discarded: %d mark(s) dropped, nothing put back"), RunMarks.Num());
+        TakeBackRunSupply();  // Q-S6d
     }
     RunMarks.Reset();
     RunStartItems.Reset();
@@ -257,6 +259,7 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
     {
         return Result;
     }
+    TakeBackRunSupply();  // Q-S6d
     const TMap<FGuid, FPoolRunMark> Marks = MoveTemp(RunMarks);
     RunMarks.Reset();
     RunStartItems.Reset();
@@ -376,6 +379,7 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
         return;
     }
     const bool bKept = Ending == EPoolRunEnding::Kept;
+    TakeBackRunSupply();  // Q-S6d: before the finds are counted, so the supply is never a find
     if (Ending != EPoolRunEnding::Quit)
     {
         // shortcut: an item swapped out (destroyed, CL-28b) also counts, so one find of that item can stay; count destroyed items if that ever matters.
@@ -593,6 +597,66 @@ int32 UPoolSubsystem::TakeRunFoundItems()
         OnPoolItemsChanged.Broadcast();
     }
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer: the run was quit, %d item(s) found in it are taken back (D-176)"), Taken);
+    return Taken;
+}
+
+void UPoolSubsystem::GiveRunSupply(FName CharacterKey, const FCrystalId &InId, int32 Count)
+{
+    const FCrystalId Id = StatStone::Normalize(InId);
+    if (!bRunLayerActive || CharacterKey.IsNone() || Count <= 0 || Id.Type == ECrystalType::None)
+    {
+        return;
+    }
+    CarryOrStore(CharacterKey, Id, Count);
+    RunSupplyItems.FindOrAdd(Id) += Count;
+    SetFightItem(CharacterKey, Id, true);
+    UE_LOG(LogTemp, Log, TEXT("[Pool] %s takes %d %s as run supply (Q-S6d)"), *FPaths::GetBaseFilename(CharacterKey.ToString()), Count,
+           *ItemIdentity::GetDisplayName(Id));
+}
+
+void UPoolSubsystem::UseRunSupply(const FCrystalId &InId, int32 Count)
+{
+    int32 *Left = RunSupplyItems.Find(StatStone::Normalize(InId));
+    if (Left && Count > 0)
+    {
+        *Left = FMath::Max(0, *Left - Count);
+    }
+}
+
+int32 UPoolSubsystem::TakeBackRunSupply()
+{
+    if (!bRunLayerActive || RunSupplyItems.IsEmpty())
+    {
+        return 0;
+    }
+    TArray<FName> PouchKeys;
+    Pouches.GetKeys(PouchKeys);
+    const TMap<FCrystalId, int32> Held = CountHeldItems();
+    int32 Taken = 0;
+    bool bStorageChanged = false;
+    for (const TPair<FCrystalId, int32> &Supply : RunSupplyItems)
+    {
+        // Never below the run's start count: a supply item that left some other way doesn't cost a home item.
+        int32 Left = FMath::Min(Supply.Value, Held.FindRef(Supply.Key) - RunStartItems.FindRef(Supply.Key));
+        for (int32 Index = 0; Index < PouchKeys.Num() && Left > 0; ++Index)
+        {
+            const int32 FromPouch = TakeCarried(PouchKeys[Index], Supply.Key, Left);
+            Left -= FromPouch;
+            Taken += FromPouch;
+        }
+        if (Left > 0)
+        {
+            const int32 FromStorage = TakeStored(Supply.Key, Left);
+            Taken += FromStorage;
+            bStorageChanged |= FromStorage > 0;
+        }
+    }
+    RunSupplyItems.Reset();
+    if (bStorageChanged)
+    {
+        OnPoolItemsChanged.Broadcast();
+    }
+    UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer: %d unused run supply item(s) taken back (Q-S6d)"), Taken);
     return Taken;
 }
 

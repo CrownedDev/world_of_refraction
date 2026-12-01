@@ -2,6 +2,7 @@
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Crystals/ItemIdentity.h"
+#include "Equipment/Crystals/StatStone.h"
 #include "Equipment/EquipmentDataBase.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Equipment/Rings/RingData.h"
@@ -367,6 +368,17 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 	{
 		Kit.InnateSpellPicks = FirstSet(Pick.Spells, StartKitRules::REFRACTOR_SPELLS);
 	}
+	if (Class != ECharacterClass::Caster)
+	{
+		// Q-S6b
+		for (const FCrystalId &Item : Pick.Items)
+		{
+			if (Item.Type != ECrystalType::None && Kit.ItemPicks.Num() < StartKitRules::STARTER_ITEM_KINDS)
+			{
+				Kit.ItemPicks.AddUnique(StatStone::Normalize(Item));
+			}
+		}
+	}
 	return Kit;
 }
 
@@ -392,6 +404,7 @@ FClassDefaultLoadout UClassDefaultLoadoutData::ApplyStartKit(const FClassDefault
 	{
 		Kit.InnateSpellPicks = Start.InnateSpellPicks;
 	}
+	Kit.ItemPicks = Start.ItemPicks;
 	return Kit;
 }
 

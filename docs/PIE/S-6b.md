@@ -8,7 +8,8 @@
 - At the trial start the saved kit is worn instead of the class kit: the weapon with its 2 skills **slotted**, the 2 rings, a Refractor's 3 spells in its **innate places** (its own come back in the hub).
 - A Generic's skill choices are the starter list's abilities for the picked weapon's type; changing the weapon keeps only skills it can slot.
 - The kit is saved with the game (S-6c, `feature/S-6c-gate-kit-save`): it is still there after a quit to the title and Continue; a new game starts with none.
-- Not built yet: items of choice (Q-S6b).
+- Items (S-6d, `feature/S-6d-gate-kit-items`, Q-S6b / Q-S6d): a Generic or Resonator lists its picked items and a **+ Add item** row (up to 10). Right on it adds the next starter item; stepping a picked row past the last choice removes it. Each picked kind gives **2** at the trial start as a fight item; what is left goes back when the run ends.
+- **Editor step for items:** fill **Starter List > Items** in `DA_Loadout_ClassDefaults` with a few plain F-tier fight crystals.
 
 **Editor step first (the editor worker):** fill **Starter List** in `DA_Loadout_ClassDefaults` (Details > Starter) from the novice kit (`Design/CharacterDesigns/README.md`, "Starter (novice) kit"), all F tier:
 - **Weapons:** e.g. `DA_Weapon_Sword` and one simple weapon per type you want offered.
@@ -34,6 +35,9 @@ Click **Print Starter List** (Details > Debug) to check, then save.
 | 9a | (fix) Type `wor.UI.GateKit.Clear`, enter a trial, start the first fight | Log "[GateKit] … starting kit(s) cleared", then "has no Gate kit: it starts on the starter list's first picks"; the Generic holds the starter weapon with 2 skills, usable | [ ] |
 | 9b | (fix) A Refractor on a Gate kit (e.g. a QA-kit recruit), first fight | Its Refractions list the 3 picked spells (no "Innate spell … not learned" warning) | [ ] |
 | 10 | (S-6c) A Refractor on a Gate kit: save inside a trial, quit, Continue, then leave the trial | Back in the hub its own innate spells are back, not the 3 picks | [ ] |
+| 11 | (S-6d) On a Generic's card, Down to **+ Add item**, press Right twice | Item 1 and Item 2 rows (e.g. "Item 1: Garnet F x2"), a new + Add item row below; the line says "Saved" | [ ] |
+| 12 | (S-6d) Enter the trial, start the first fight, open Items | The 2 picked kinds, 2 of each | [ ] |
+| 13 | (S-6d) Use one, finish or leave the trial, check the hub inventory | The unused supply is gone; your own items and anything found are still there (log: "unused run supply item(s) taken back") | [ ] |
 
 **Notes / what went wrong:**
 -

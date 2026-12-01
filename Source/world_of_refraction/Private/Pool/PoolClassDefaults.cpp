@@ -292,6 +292,10 @@ TArray<FGuid> UPoolSubsystem::WearClassDefaultKit(FName CharacterKey, const FCla
 		Worn.InnateSpells = Kit.InnateSpellPicks;
 		RunInnatePicks.Add(CharacterKey);
 	}
+	for (const FCrystalId &Item : Kit.ItemPicks)
+	{
+		GiveRunSupply(CharacterKey, Item, StartKitRules::STARTER_ITEM_COUNT);  // Q-S6b, Q-S6d
+	}
 	SetWornGear(CharacterKey, Worn);
 	SetWheelPick(CharacterKey, FWheelPick());
 	UE_LOG(LogWoRLoadout, Log, TEXT("[ClassDefaults] %s wears its class kit (D-221): %d piece(s), the wheel pick cleared"),

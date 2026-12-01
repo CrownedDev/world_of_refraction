@@ -474,6 +474,10 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	UPROPERTY()
 	TArray<FName> RunInnatePicks;
 
+	/** The run supply not used yet (UPoolSubsystem::GetRunSupplyItems), taken back when the run ends. (Q-S6d, no bump: an older save takes none back) */
+	UPROPERTY()
+	TArray<FSavedCrystalStack> RunSupplyItems;
+
 	/** CS-5 (no version bump: a save without it resumes with no run levels, as before): each character's levels
 	 *  earned this run, its vendor purchases, over-cap points and waiting levels. */
 	UPROPERTY()
@@ -830,6 +834,10 @@ struct WORLD_OF_REFRACTION_API FSavedStartKit
 
 	UPROPERTY()
 	TArray<FSavedAssetRef> InnateSpellPicks;
+
+	/** Q-S6b: the picked item kinds, in order (Count unused). No bump: an older save picks none. */
+	UPROPERTY()
+	TArray<FSavedCrystalStack> ItemPicks;
 };
 
 /** One character's picked infusion look for one look key (an element, or Ice). */

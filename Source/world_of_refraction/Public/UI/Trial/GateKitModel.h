@@ -24,8 +24,8 @@ namespace WoRGateKit
 	/** The starter list from the trial run's class table, or null when none is set up. */
 	WORLD_OF_REFRACTION_API const FClassStarterList *FindStarterList(const UGameInstance *GameInstance);
 
-	/** Generic: weapon + its skills; Resonator: its rings; Refractor: its spells. */
-	WORLD_OF_REFRACTION_API int32 GetRowCount(ECharacterClass Class);
+	/** Generic: weapon + its skills; Resonator: its rings; Refractor: its spells. A Generic or Resonator then lists its items and one "+ Add item" row, up to the item slots (Q-S6b). */
+	WORLD_OF_REFRACTION_API int32 GetRowCount(ECharacterClass Class, const FStartKitPick &Pick);
 	WORLD_OF_REFRACTION_API TArray<FText> GetRowLines(ECharacterClass Class, const FStartKitPick &Pick);
 
 	/** The abilities a weapon of this type can slot. */
