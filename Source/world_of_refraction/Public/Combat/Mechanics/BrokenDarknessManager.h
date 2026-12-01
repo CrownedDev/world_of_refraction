@@ -176,6 +176,9 @@ public:
 
 	void DebugLogAbsorption(float AttackEnergyCost) const;
 
+	/** D-295: the guard absorption multiplier for a live Mind level, 1 + 10% per level (ED-40). */
+	static float GetMindAbsorptionFactor(int32 MindLevel);
+
 	void DebugLogStrain() const;
 
 	/** Check if currently in overload state (Energy > MaxEnergy) */

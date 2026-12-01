@@ -179,7 +179,7 @@ When transformed, a BD gains absorption energy from successful defends. The live
   not a no-op.
 - Energy gained (`CalculateAbsorptionEnergy`):
 
-      EnergyAbsorbed = AttackBaseEnergyCost × BaseRate × (1 + EfficiencyFactor × K) × PerfectMultiplier
+      EnergyAbsorbed = AttackBaseEnergyCost × BaseRate × (1 + EfficiencyFactor × K) × (1 + ABSORPTION_PER_MIND_LEVEL × live Mind level) × PerfectMultiplier
 
   - **BaseRate** — `PARRY_BASE_RATE` (0.50, used for a Perfect Guard) / `BLOCK_BASE_RATE` (0.50, a Guard); D-294 (was 0.10 / 0.05).
   - **EfficiencyFactor** = `GetScalingFraction(ESubStat::Efficiency, owner's GetEffectiveEfficiencyMultiplier())`
@@ -642,3 +642,4 @@ Files outside `UBrokenDarknessManager` that branch on BD state:
 | 2026-12-01 | S-16b (D-289 point 5): the existing crystal path (`ItemExecutor::ApplyBrokenDarknessBonus`, tier % of MaxEP) is kept as the rule and now has its Rules row, ED-40b; a Broken Darkness member also starts each run with 2 run-only element crystals from the starter list (`WoRGateKit::PickBrokenDarknessCrystals`, `StartKitRules::BROKEN_DARKNESS_CRYSTALS`). | feature/S-16b-bd-crystal-energy |
 | 2026-12-01 | S-19: the 2 run-only crystals go to every Broken Darkness member, not only one with a kit row (`StartRunGearAndGold` no longer checks `Kits.Contains`); spec `WoR.Trial.ClassDefaults`. | `fix/S-19-run-shop-fixes` |
 | 2026-12-01 | S-42 (D-294): guard absorption raised: `BrokenDarknessConstants::BLOCK_BASE_RATE` 0.05 to 0.50, `PARRY_BASE_RATE` 0.10 to 0.50 (a Perfect Guard keeps its x2, so 100% of the attack's EP cost). Cost base, Efficiency multiplier (`ABSORPTION_EFFICIENCY_K` 8), overload and the no-absorb elements unchanged. Spec `WoR.Combat.BrokenDarkness` ED-40 case on a 40-EP hit (fits the pool, so overload doesn't clip it). | fix/S-42-bd-absorb-rates |
+| 2026-12-01 | S-43 (D-295): `CalculateAbsorptionEnergy` multiplies the guard rate by `GetMindAbsorptionFactor(GetWorldMind())` = 1 + `ABSORPTION_PER_MIND_LEVEL` (0.10, TODO tune) x the live run Mind level (`LiveWorldMind`, `SeedWorldStats`). Stacks with D-294's rates and the Efficiency multiplier; crystals (ED-40b) unchanged; `DebugLogAbsorption` prints Mind and its factor. Spec: Mind 1 / 7 give x1.1 / x1.7. | fix/S-43-bd-mind-absorb |

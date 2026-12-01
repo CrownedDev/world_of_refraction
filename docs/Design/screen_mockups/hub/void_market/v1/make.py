@@ -26,11 +26,12 @@ UPGRADES = [("Key", None, 1, 3),                      # starting cells +1 per ra
             ("Stone", ELEMENT["Fire"], 0, 3),         # starting Prisms for each run
             ("Key", ELEMENT["Water"], 0, 2),          # rerolls per run (Hades' Fated Persuasion)
             ("Coat", None, 0, 2),                     # safe leaving: early leave keeps more than 50%
+            ("Potion", LIGHT, 1, 5),                  # inventory slots: +2 per rank, 10 -> 20, You only (Crown, 2026-12-01)
             ("Axe", None, 1, 5),                      # unlock: Hand Axe; ranks 2-4 raise its tier F -> E -> D -> C -> B
             ("Adapter", LIGHT, 0, 5),                 # unlock: Storm Band; then tier up to B
             ("Crystal", ELEMENT["Water"], 0, 5)]      # unlock: starter spells; then their tier up to B
 
-UNLOCKS_FROM = 12  # tiles from here are unlocks: rank 1 unlocks at F, ranks 2-5 raise the tier to B
+UNLOCKS_FROM = 13  # tiles from here are unlocks: rank 1 unlocks at F, ranks 2-5 raise the tier to B
 
 
 def chips(d, x, y, labels, lit):
@@ -51,7 +52,7 @@ def pips(d, cx, y, rank, ranks, r=4):
 def upgrades_left(d, focus):
     panel(d, (GX0, TOP, GX1, BOTTOM))
     text(d, (GX0 + 18, TOP + 14), "Upgrades", 17, True)
-    text(d, (GX1 - 16, TOP + 16), "3 of 44 ranks", 13, True, DIM, anchor="ra")
+    text(d, (GX1 - 16, TOP + 16), "4 of 49 ranks", 13, True, DIM, anchor="ra")
     chips(d, GX0 + 18, TOP + 46, ["All", "Passives", "Unlocks"], 0)
     cell, gap, cols = 62, 10, 5
     ty, tx = TOP + 92, GX0 + 20
@@ -96,10 +97,23 @@ def screen_passive():
     return im
 
 
+def screen_pouch():
+    """Pouch slots moved here from the Jeweler (Crown, 2026-12-01): only your own pouch; was ItemSlotUpgrade, per member."""
+    im, d = canvas("world")
+    top(d)
+    upgrades_left(d, 12)
+    middle_details(d, "Inventory Slots", None, "Potion", LIGHT, "Passive  ·  rank 1 of 5  ·  you only",
+                   [("Item slots", "12 of 20")], [], "Two more inventory slots per rank. How much each slot stacks doesn't change.")
+    pips(d, DX1 - 60, TOP + 26, 1, 5, r=6)
+    details_right(d, "", [("Item slots", "12", "14", True), ("Gold", "1,240", "840", None)], None, "", "")
+    footer(d, [("A", "Buy rank"), ("LB / RB", "Group"), ("B", "Back")])
+    return im
+
+
 def screen_unlock():
     im, d = canvas("world")
     top(d)
-    upgrades_left(d, 13)
+    upgrades_left(d, 14)
     middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  for everyone",
                    [("Spells", "Spark, Chain Arc"), ("Cells", "1")], [], "A ring that hums before a storm.")
     details_right(d, "", [("Unlock", "Locked", "F", True), ("Gold", "1,240", "1,140", None)],
@@ -111,7 +125,7 @@ def screen_unlock():
 def screen_unlock_tier():
     im, d = canvas("world")
     top(d)
-    upgrades_left(d, 12)
+    upgrades_left(d, 13)
     middle_details(d, "Hand Axe", "F", "Axe", None, "Unlock  ·  rank 1 of 5",
                    [("Power", "34"), ("Scaling", "Body C"), ("Speed", "Normal"), ("Cells", "1")], [],
                    "A short woodsman's axe.")
@@ -123,6 +137,7 @@ def screen_unlock_tier():
 
 if __name__ == "__main__":
     save(screen_passive(), OUT, "1_passive.png")
+    save(screen_pouch(), OUT, "1b_pouch.png")
     save(screen_unlock(), OUT, "2_unlock.png")
     save(screen_unlock_tier(), OUT, "2b_unlock_tier.png")
     print("ok")
