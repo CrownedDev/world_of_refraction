@@ -181,12 +181,12 @@ When transformed, a BD gains absorption energy from successful defends. The live
 
       EnergyAbsorbed = AttackBaseEnergyCost × BaseRate × (1 + EfficiencyFactor × K) × PerfectMultiplier
 
-  - **BaseRate** — `PARRY_BASE_RATE` (0.10) / `BLOCK_BASE_RATE` (0.05); parry is 2× block.
+  - **BaseRate** — `PARRY_BASE_RATE` (0.50, used for a Perfect Guard) / `BLOCK_BASE_RATE` (0.50, a Guard); D-294 (was 0.10 / 0.05).
   - **EfficiencyFactor** = `GetScalingFraction(ESubStat::Efficiency, owner's GetEffectiveEfficiencyMultiplier())`
     — 0 at no investment → 0.5 at max stat → ~0.9 with gear. Reuses the scaling-arc helper, which reads
     Efficiency *investment* (resolving the stat's lower-is-better inversion: more Efficiency → more absorption).
-  - **K** = `ABSORPTION_EFFICIENCY_K` (8.0) → max-stat reaches 5× the base rate (parry 50% / block 25% of the
-    attack's base energy cost).
+  - **K** = `ABSORPTION_EFFICIENCY_K` (8.0) → max-stat reaches 5× the base rate (Guard 250% / Perfect Guard 500%
+    of the attack's base energy cost, before the 30% overload cap).
   - **PerfectMultiplier** = `PERFECT_ABSORPTION_MULT` (2.0) on a perfect parry/block, else 1.0. Perfect is
     timing-based and type-agnostic (`FDefenseInputMatch::bPerfect`), threaded via
     `FPendingDefenseContext::bResolvedPerfect` → `OnDefenseResolved` → `CalculateAbsorptionEnergy` — so a
@@ -195,14 +195,19 @@ When transformed, a BD gains absorption energy from successful defends. The live
 Endpoints (% of the attack's base energy cost; **coefficients are TUNABLE** — Crown may adjust the
 zero-Efficiency floor / K / perfect multiplier):
 
-| Efficiency | Parry (normal / perfect) | Block (normal / perfect) |
-|------------|--------------------------|--------------------------|
-| 0 invest   | 10% / 20%                | 5% / 10%                 |
-| max stat   | 50% / 100%               | 25% / 50%                |
-| max + gear | ~82% / ~164%             | ~41% / ~82%              |
+D-294 (S-42): Guard and Parry are one defense (D-084): a Guard reads the block rate, a Perfect Guard the parry rate x2.
 
-⚠️ **Behavior shift vs the pre-rework flat model:** at zero Efficiency absorption is now 10%/5% (was a flat
-30%/15%) — the floor is intentionally lower, rising past the old rate with Efficiency investment. (The dead
+| Efficiency | Guard   | Perfect Guard |
+|------------|---------|---------------|
+| 0 invest   | 50%     | 100%          |
+| max stat   | 250%    | 500%          |
+| max + gear | ~410%   | ~820%         |
+
+Gains past Max EP stop at the 30% overload. The BDL's authored spread (Mind 1, Efficiency 3, dump of 2026-11-15)
+gives an Efficiency factor of about 0.012, so about x1.09 on the rates at a run start.
+
+⚠️ **History:** the pre-rework flat model was 30%/15%; the rework set 10%/5% (Perfect x2); D-294 raised it to
+50%/50% (Perfect x2). (The dead
 `OnSuccessfulParry` / `OnSuccessfulBlock` pair and their `ParryAbsorptionRate` / `BlockAbsorptionRate` fields
 were removed in this rework — zero callers.)
 
@@ -636,3 +641,4 @@ Files outside `UBrokenDarknessManager` that branch on BD state:
 | 2026-11-30 | B-658 (assessment finding #3): out of a fight a Broken Darkness member's EP reads what its next fight starts with: `FPartyMember::IsBrokenDarkness` (born, or `bBrokenDarkness` since a break: the pawn's seed) and `FPartyMember::GetShownEP` (the carry, else 0 for Broken Darkness, else MaxEP), used by the hub card, the game menu and the party screen. | `fix/B-658-hub-card-bd-ep` |
 | 2026-12-01 | S-16b (D-289 point 5): the existing crystal path (`ItemExecutor::ApplyBrokenDarknessBonus`, tier % of MaxEP) is kept as the rule and now has its Rules row, ED-40b; a Broken Darkness member also starts each run with 2 run-only element crystals from the starter list (`WoRGateKit::PickBrokenDarknessCrystals`, `StartKitRules::BROKEN_DARKNESS_CRYSTALS`). | feature/S-16b-bd-crystal-energy |
 | 2026-12-01 | S-19: the 2 run-only crystals go to every Broken Darkness member, not only one with a kit row (`StartRunGearAndGold` no longer checks `Kits.Contains`); spec `WoR.Trial.ClassDefaults`. | `fix/S-19-run-shop-fixes` |
+| 2026-12-01 | S-42 (D-294): guard absorption raised: `BrokenDarknessConstants::BLOCK_BASE_RATE` 0.05 to 0.50, `PARRY_BASE_RATE` 0.10 to 0.50 (a Perfect Guard keeps its x2, so 100% of the attack's EP cost). Cost base, Efficiency multiplier (`ABSORPTION_EFFICIENCY_K` 8), overload and the no-absorb elements unchanged. Spec `WoR.Combat.BrokenDarkness` ED-40 case on a 40-EP hit (fits the pool, so overload doesn't clip it). | fix/S-42-bd-absorb-rates |

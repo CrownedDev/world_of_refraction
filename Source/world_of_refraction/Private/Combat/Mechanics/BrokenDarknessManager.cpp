@@ -36,8 +36,9 @@ namespace BrokenDarknessConstants
 	constexpr float BREAK_CHANCE_L1_MULTIPLIER = 1.5f;
 	constexpr float BREAK_CHANCE_L2_MULTIPLIER = 2.0f;
 
-	constexpr float PARRY_BASE_RATE = 0.10f;
-	constexpr float BLOCK_BASE_RATE = 0.05f;
+	// D-294 (Crown, 2026-12-01): a Guard gives half the attack's cost, a Perfect Guard (x2 below) all of it
+	constexpr float PARRY_BASE_RATE = 0.50f;
+	constexpr float BLOCK_BASE_RATE = 0.50f;
 	constexpr float ABSORPTION_EFFICIENCY_K = 8.0f;
 	constexpr float PERFECT_ABSORPTION_MULT = 2.0f;
 

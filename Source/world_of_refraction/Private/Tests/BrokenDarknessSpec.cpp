@@ -20,8 +20,8 @@ namespace
 	constexpr float B287_ED39_ELEMENT_RESISTANCE = -5.0f;
 	constexpr float B287_ED39_REALITY_RESISTANCE = -15.0f;
 	constexpr float B287_ED39_PHYSICAL_RESISTANCE = 0.0f;
-	constexpr float B287_ED40_GUARD_RATE = 0.05f;
-	constexpr float B287_ED40_PERFECT_GUARD_RATE = 0.10f;
+	constexpr float B287_ED40_GUARD_RATE = 0.50f; // D-294
+	constexpr float B287_ED40_PERFECT_GUARD_RATE = 0.50f; // D-294
 	constexpr float B287_ED40_PERFECT_MULTIPLIER = 2.0f;
 	constexpr float B287_ED40_OVERLOAD_FRACTION = 0.30f;
 	constexpr float B287_ED41_SELF_DAMAGE_FRACTION = 0.25f;
@@ -30,6 +30,8 @@ namespace
 	constexpr float B287_NO_STACK_MULTIPLIER = 1.0f;
 
 	constexpr float B287_HIT_EP_COST = 100.0f;
+	/** D-294: small enough that a Perfect Guard's 100% fits the EP pool, so the overload cap (ET-30) doesn't clip the check. */
+	constexpr float B287_ED40_GUARDED_HIT_COST = 40.0f;
 	constexpr float B287_FLOODING_HIT_EP_COST = 100000.0f;
 	constexpr float B287_FORBIDDEN_SPELL_BASE_DAMAGE = 40.0f;
 	constexpr float B287_NO_EFFICIENCY = 0.0f;
@@ -72,7 +74,7 @@ BEGIN_DEFINE_SPEC(FBrokenDarknessSpec, "WoR.Combat.BrokenDarkness",
 	int32 EPFromOneGuard(bool bPerfect)
 	{
 		BDChar->CurrentEP = 0;
-		Guard(ESpellElement::Fire, bPerfect, B287_HIT_EP_COST);
+		Guard(ESpellElement::Fire, bPerfect, B287_ED40_GUARDED_HIT_COST);
 		return BDChar->CurrentEP;
 	}
 END_DEFINE_SPEC(FBrokenDarknessSpec)
@@ -124,16 +126,18 @@ void FBrokenDarknessSpec::Define()
 			BD = nullptr;
 		});
 
-		It("absorbs 5% of a guarded hit's cost, 20% on a Perfect Guard (ED-40)", [this]()
+		It("absorbs 50% of a guarded hit's cost, 100% on a Perfect Guard (ED-40, D-294)", [this]()
 		{
 			if (!BD || !BDChar) return;
 			const float EfficiencyFactor = GetScalingFraction(ESubStat::Efficiency, BDChar->GetEffectiveEfficiencyMultiplier());
 			if (!TestEqual(TEXT("No Efficiency invested"), EfficiencyFactor, B287_NO_EFFICIENCY)) return;
+			if (!TestTrue(TEXT("The hit's full cost fits the EP pool, so overload doesn't clip the Perfect Guard"),
+						  BDChar->MaxEP >= B287_ED40_GUARDED_HIT_COST)) return;
 
-			TestEqual(TEXT("Guard: 5% of the cost"), EPFromOneGuard(false),
-					  FMath::RoundToInt(B287_HIT_EP_COST * B287_ED40_GUARD_RATE));
-			TestEqual(TEXT("Perfect Guard: 10% x2 of the cost"), EPFromOneGuard(true),
-					  FMath::RoundToInt(B287_HIT_EP_COST * B287_ED40_PERFECT_GUARD_RATE * B287_ED40_PERFECT_MULTIPLIER));
+			TestEqual(TEXT("Guard: 50% of the cost"), EPFromOneGuard(false),
+					  FMath::RoundToInt(B287_ED40_GUARDED_HIT_COST * B287_ED40_GUARD_RATE));
+			TestEqual(TEXT("Perfect Guard: 50% x2 of the cost"), EPFromOneGuard(true),
+					  FMath::RoundToInt(B287_ED40_GUARDED_HIT_COST * B287_ED40_PERFECT_GUARD_RATE * B287_ED40_PERFECT_MULTIPLIER));
 		});
 
 		It("absorbs nothing from None, Generic or Reality hits (ED-40)", [this]()

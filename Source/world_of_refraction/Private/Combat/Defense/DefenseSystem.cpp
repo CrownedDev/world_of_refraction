@@ -6,6 +6,8 @@
 #include "Character/CharacterDataComponent.h"
 #include "Engine/World.h"
 #include "TimerManager.h"
+#include "HAL/PlatformTime.h"
+#include "WoRLog.h"
 #include "Combat/CombatAnimInstance.h"
 #include "Character/CharacterData.h"
 #include "Loadout/LoadoutComponent.h"
@@ -15,6 +17,12 @@
 #include "NiagaraSystem.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
+
+namespace
+{
+	/** S-41: a window closed because the same defender's window opens again (the spell's per-impact reopen). */
+	const TCHAR *const CLOSE_REASON_REOPENED = TEXT("reopened");
+}
 
 void UDefenseSystem::Initialize(FSubsystemCollectionBase &Collection)
 {
@@ -62,7 +70,7 @@ void UDefenseSystem::OpenDefenseWindow(
 
 	if (ActiveDefenseStates.Contains(Defender))
 	{
-		CloseDefenseWindow(Defender);
+		CloseWindow(Defender, CLOSE_REASON_REOPENED);
 	}
 
 	FDefenseState State;
@@ -74,6 +82,8 @@ void UDefenseSystem::OpenDefenseWindow(
 	State.DefenseChosen = EDefenseType::None;
 	State.DodgeDirection = EDefenseDirection::None;
 	State.WindowOpenTime = GetDefenseClockSeconds(this);
+	State.WindowId = ++NextWindowId;
+	State.WindowOpenRealTime = FPlatformTime::Seconds();
 	State.WindowDuration = WindowDuration > 0.0f ? WindowDuration : DefaultWindowDuration;
 	State.bInputReceived = false;
 	State.bCountBasedClose = bManualClose;
@@ -99,13 +109,17 @@ void UDefenseSystem::OpenDefenseWindow(
 
 	OnDefenseWindowOpened.Broadcast(Defender, AttackSize, State.WindowDuration);
 
-	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense window opened for %s (Size: %.1f, Damage: %d, Reaction: %.2fs, Close: %s %.2fs)"),
-		   *Defender->GetName(), AttackSize, BaseDamage, State.WindowDuration,
-		   bManualClose ? TEXT("count-based, failsafe") : TEXT("timer"), CloseTimerDuration);
-
+	UE_LOG(LogWoRCombat, Log, TEXT("[DefenseSystem] Window #%d open: %s attacks %s (Size: %.1f, Damage: %d, Reaction: %.2fs); %s timer %.2fs set at game %.2fs"),
+		   State.WindowId, *GetNameSafe(Attacker), *Defender->GetName(), AttackSize, BaseDamage, State.WindowDuration,
+		   bManualClose ? TEXT("count-based, failsafe") : TEXT("close"), CloseTimerDuration, State.WindowOpenTime);
 }
 
 FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
+{
+	return CloseWindow(Defender, TEXT("by the action"));
+}
+
+FDefenseResult UDefenseSystem::CloseWindow(AActor *Defender, const TCHAR *Reason)
 {
 	FDefenseResult Result;
 
@@ -125,13 +139,30 @@ FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
 	FDefenseState State = *StatePtr;
 	ActiveDefenseStates.Remove(Defender);
 
+	bool bTimerCleared = false;
 	if (FTimerHandle *TimerHandle = WindowTimerHandles.Find(Defender))
 	{
 		if (UWorld *World = GetWorld())
 		{
+			bTimerCleared = World->GetTimerManager().IsTimerActive(*TimerHandle);
 			World->GetTimerManager().ClearTimer(*TimerHandle);
 		}
 		WindowTimerHandles.Remove(Defender);
+	}
+	// S-41: both clocks, so a slowed game clock (an unfocused, throttled editor) shows apart from a stuck window.
+	const double OpenGameSeconds = GetDefenseClockSeconds(this) - State.WindowOpenTime;
+	const double OpenRealSeconds = FPlatformTime::Seconds() - State.WindowOpenRealTime;
+	const TCHAR *TimerState = bTimerCleared ? TEXT("cleared") : TEXT("already done");
+	if (FCString::Strcmp(Reason, CLOSE_REASON_REOPENED) == 0)
+	{
+		// the reopen logs its own line (spell path); this one only on Verbose
+		UE_LOG(LogWoRCombat, Verbose, TEXT("[DefenseSystem] Window #%d closed (%s) for %s after %.2fs game / %.2fs real; timer %s"),
+			   State.WindowId, Reason, *Defender->GetName(), OpenGameSeconds, OpenRealSeconds, TimerState);
+	}
+	else
+	{
+		UE_LOG(LogWoRCombat, Log, TEXT("[DefenseSystem] Window #%d closed (%s) for %s after %.2fs game / %.2fs real; timer %s"),
+			   State.WindowId, Reason, *Defender->GetName(), OpenGameSeconds, OpenRealSeconds, TimerState);
 	}
 
 	Result = CalculateDefenseResult(
@@ -547,10 +578,11 @@ void UDefenseSystem::OnWindowTimerExpired(AActor *Defender)
 		return;
 	}
 
-	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense window timer expired for %s"),
-		   *Defender->GetName());
+	UE_LOG(LogWoRCombat, Log, TEXT("[DefenseSystem] Window timer fired for %s at game %.2fs"), *Defender->GetName(),
+		   GetDefenseClockSeconds(this));
 
-	CloseDefenseWindow(Defender);
+	const FDefenseState *State = ActiveDefenseStates.Find(Defender);
+	CloseWindow(Defender, State && State->bCountBasedClose ? TEXT("failsafe timer") : TEXT("window timer"));
 }
 
 void UDefenseSystem::ApplyReflectedDamage(AActor *Attacker, int32 Damage)
