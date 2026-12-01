@@ -86,11 +86,9 @@ def screen_passive():
     top(d)
     upgrades_left(d, 4)
     middle_details(d, "Spoils", None, "Stone", GOLD_C, "Passive  ·  rank 1 of 2",
-                   [("Each rank", "+10% Gold from fights"), ("Now", "+10%")], [],
-                   "More from every won fight.")
+                   [], [], "More Gold from every won fight.")
     pips(d, DX1 - 40, TOP + 26, 1, 2, r=6)
-    details_right(d, "If you buy rank 2", [("Rank", "1", "2", True), ("Gold from fights", "+10%", "+20%", True),
-                                           ("Gold", "1,240", "940", None)], None, "", "")
+    details_right(d, "", [("Rank up", "+10%", "+20%", True), ("Gold", "1,240", "940", None)], None, "", "")
     footer(d, [("A", "Buy rank"), ("LB / RB", "Group"), ("B", "Back")])
     return im
 
@@ -99,10 +97,9 @@ def screen_unlock():
     im, d = canvas("world")
     top(d)
     upgrades_left(d, 13)
-    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  for everyone  ·  rank 0 of 5",
-                   [("Adds", "Storm Band to the Gate's list"), ("Spells", "Spark, Chain Arc"), ("Cells", "1")], [],
-                   "A ring that hums before a storm. Once bought, anyone can start with it.")
-    details_right(d, "If you buy the Storm Band", [("Starter rings", "2", "3", True), ("Gold", "1,240", "1,140", None)],
+    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  for everyone",
+                   [("Spells", "Spark, Chain Arc"), ("Cells", "1")], [], "A ring that hums before a storm.")
+    details_right(d, "", [("Unlock", "Locked", "F", True), ("Gold", "1,240", "1,140", None)],
                   None, "", "")
     footer(d, [("A", "Buy"), ("LB / RB", "Group"), ("B", "Back")])
     return im
@@ -112,12 +109,11 @@ def screen_unlock_tier():
     im, d = canvas("world")
     top(d)
     upgrades_left(d, 12)
-    middle_details(d, "Hand Axe", "F", "Axe", None, "Unlock  ·  for everyone  ·  rank 1 of 5",
-                   [("Each rank", "+1 tier, up to B"), ("Its skills", "rise with it")], [],
-                   "Starts every run one tier higher, skills included.")
+    middle_details(d, "Hand Axe", "F", "Axe", None, "Unlock  ·  rank 1 of 5",
+                   [("Power", "34"), ("Scaling", "Body C"), ("Speed", "Normal"), ("Cells", "1")], [],
+                   "A short woodsman's axe.")
     pips(d, DX1 - 60, TOP + 26, 1, 5, r=6)
-    details_right(d, "If you buy rank 2", [("Rank", "1", "2", True), ("Starting tier", "F", "E", True),
-                                           ("Gold", "1,240", "990", None)], None, "", "")
+    details_right(d, "", [("Rank up", "F", "E", True), ("Gold", "1,240", "990", None)], None, "", "")
     footer(d, [("A", "Buy rank"), ("LB / RB", "Group"), ("B", "Back")])
     return im
 
