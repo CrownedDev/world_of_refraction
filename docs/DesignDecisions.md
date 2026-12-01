@@ -1777,6 +1777,21 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-290 — Void Market names; unlocks turn into per-item upgrades; two payout rows
+**Status:** DECIDED (Crown, 2026-12-01, through the brain; amends D-288's Void Market rows) · **Raised:** 2026-12-01 (naming the 8 placeholder rows) · **Blocks:** S-20
+**Answer (Crown):** shown names (Ids stay, they are save keys):
+| Id | Name |
+|---|---|
+| UnlockHandAxe | Unlock: Hand Axe |
+| UnlockStarterRing | Unlock: King's Ring |
+| UnlockStarterSpells | Unlock: Storm |
+| Spoils1 / Spoils2 | Gold Gain I / Gold Gain II |
+| VoidsCut | Run Payout (+10% when the run is finished: boss beaten or extract) |
+| new | Slice of the Cut (+10% on the payout when the run ends in a wipe; "one for when you die / get a slice of the cut") |
+| DeepPouch | Extra Supplies |
+**Per-item upgrades (Crown: "after purchasing the unlock the equipment should change to upgrade, i.e. Upgrade: Axe"):** once an unlock is bought, its row becomes **"Upgrade: <item>"**, which raises that starter piece one tier. The default starters (the sword) have their Upgrade row from the start. This replaces HonedStart's one global +1 tier.
+**Defaults (brain, Crown may change):** an Upgrade row can be bought twice (E → D → C), at 300 then 600 Gold (TODO tune); it covers weapons and rings (spells have no tier on the starter path; Upgrade: Storm waits for Crown); Slice of the Cut costs 250, like Run Payout. The already-saved HonedStart purchase maps to one Upgrade on the sword. Reference: Hades' Wretched Broker / weapon aspects (buy a weapon, then level that weapon), widely liked because each upgrade is tied to the thing you use.
+
 ### D-289 — Runs start at 1/1/1; a portal shop; rest spots give or sell points
 **Status:** DECIDED (Crown, 2026-12-01, through the brain; changes D-156 / Q-156 and ER-61) · **Raised:** 2026-12-01 (the trial boss could not be won: hero 0/0/0, BDL 1/1/1 against a 3/3/3 boss, nothing gained on the way) · **Blocks:** S-16
 **Answer (Crown):**
