@@ -1,6 +1,7 @@
 
 #include "Trial/BattleGameMode.h"
 #include "Combat/WoRFightSubsystem.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Combat/Damage/WoRHitKind.h"
 #include "Skills/Effects/StatusBuildupManager.h"
 
@@ -70,6 +71,7 @@ void ABattleGameMode::BeginPlay()
 {
     Super::BeginPlay();
 
+    WoRFightEntryTiming::Mark(TEXT("battle map loaded"));
     GetWorldTimerManager().SetTimerForNextTick(this, &ABattleGameMode::BootstrapCombat);
 }
 
@@ -82,6 +84,7 @@ void ABattleGameMode::BootstrapCombat()
         return;
     }
 
+    WoRFightEntryTiming::Mark(TEXT("first battle frame"));
     UClass *PlayerPawnClass = DefaultPlayerPawnClass.LoadSynchronous();
     UClass *EnemyPawnClass = DefaultEnemyPawnClass.LoadSynchronous();
     UClass *LoadedOrchestratorClass = OrchestratorClass.LoadSynchronous();
@@ -234,6 +237,7 @@ void ABattleGameMode::BootstrapCombat()
                                      LocalParty.Num(), BattlePartyData.Num(), OpposingParty.Num(), OpposingPartyData.Num()));
         return;
     }
+    WoRFightEntryTiming::Mark(TEXT("party and enemies spawned"));
 
     if (PC)
     {
@@ -349,7 +353,9 @@ void ABattleGameMode::BootstrapCombat()
     WatchFightUsage(true);
     FightTriggers->Watch(true);
     ApplyFieldStrike(*TrialRun, LocalParty, OpposingParty);
+    WoRFightEntryTiming::Mark(TEXT("orchestrator, reactions and difficulty set"));
     SpawnedOrchestrator->StartCombat(LocalParty, OpposingParty, TrialRun->GetPendingDifficulty());
+    WoRFightEntryTiming::End();
 }
 
 int32 ABattleGameMode::ApplyFieldStrikeTo(UStatusBuildupManager &Buildup, AActor *Source, const TArray<AActor *> &Enemies,
