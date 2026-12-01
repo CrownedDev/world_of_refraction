@@ -1788,7 +1788,7 @@ Never "kit" on screen (D-293).
 
 ### D-295 — Mind grows Broken Darkness absorption (2026-12-01)
 **Status:** DECIDED (Crown, 2026-12-01, in chat with the brain) · **Changes:** ED-40 · **Job:** S-43
-Each live Mind level multiplies Broken Darkness's absorption rate (guard and Perfect Guard) by +10%: rate x (1 + 0.10 x Mind level) (`TODO: tune`; Mind 1 = x1.1, Mind 7 = x1.7), on top of D-294's base rates and the existing Efficiency multiplier. Balance is set without gear first (Crown: the character must be balanced with no gear; gear benefits it without breaking it); an Efficiency gear bonus to absorption is to be capped when that gear is made.
+Each live Mind level multiplies Broken Darkness's absorption rate (guard and Perfect Guard) by +10%: rate x (1 + 0.10 x Mind level) (`TODO: tune`; Mind 1 = x1.1, Mind 7 = x1.7; only the live run Mind level counts, clamped at the live max: over-cap and evolution Mind don't, S-43), on top of D-294's base rates and the existing Efficiency multiplier. Balance is set without gear first (Crown: the character must be balanced with no gear; gear benefits it without breaking it); an Efficiency gear bonus to absorption is to be capped when that gear is made.
 **Why:** with pillars-only level-ups, the Efficiency path gave about +0.6% per Mind level, so no build choice moved absorption.
 **Reference:** Mind (the casting pillar) powering a caster's resource is the same pattern as Intelligence growing mana or spell power in most RPGs (Dark Souls' Intelligence, Diablo's Energy); players read it at once.
 
