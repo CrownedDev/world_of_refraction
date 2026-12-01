@@ -591,12 +591,37 @@ void UInventoryComponent::WriteWornGear()
     KnownWornGear = Written ? TSharedPtr<const FWornGear>(MakeShared<const FWornGear>(*Written)) : nullptr;
 }
 
+void UInventoryComponent::HandleWornGearChanged(FName CharacterKey)
+{
+    const UPoolSubsystem *Pool = SharedPool.Get();
+    const FWornGear *Stored = Pool && CharacterKey == SharedGearKey ? Pool->GetWornGear(CharacterKey) : nullptr;
+    if (!Stored || !KnownWornGear.IsValid() || bSyncingWithPool || !GetOwner() || !GetOwner()->HasAuthority() ||
+        !SavedLoadouts.IsValidIndex(ActiveLoadoutIndex))
+    {
+        return;
+    }
+    FWornGear Known = *KnownWornGear;
+    Known.WheelPick = Stored->WheelPick;  // written apart from the gear (D-218)
+    if (Stored->SameAs(Known))
+    {
+        return;  // its own write, or a wheel pick
+    }
+    TGuardValue<bool> Syncing(bSyncingWithPool, true);
+    if (WearWornGear(SavedLoadouts[ActiveLoadoutIndex]))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: its worn record changed elsewhere; worn again so the pawn and the record agree (S-28)"),
+               *GetNameSafe(GetOwner()));
+        BroadcastInventoryChanged(EInventoryChangeType::Loaded);
+    }
+}
+
 void UInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
     PushCustomLoadoutsToPool();
     if (UPoolSubsystem *Pool = SharedPool.Get())
     {
         Pool->OnPoolGearChanged.RemoveDynamic(this, &UInventoryComponent::HandlePoolGearChanged);
+        Pool->OnWornGearChanged.RemoveDynamic(this, &UInventoryComponent::HandleWornGearChanged);
         Pool->OnPoolSkillsChanged.RemoveDynamic(this, &UInventoryComponent::HandlePoolSkillsChanged);
     }
     SharedPool.Reset();
@@ -1712,6 +1737,7 @@ bool UInventoryComponent::DrawSharedGear()
         KnownWornGear = Seeded ? TSharedPtr<const FWornGear>(MakeShared<const FWornGear>(*Seeded)) : nullptr;
     }
     Pool->OnPoolGearChanged.AddUniqueDynamic(this, &UInventoryComponent::HandlePoolGearChanged);
+    Pool->OnWornGearChanged.AddUniqueDynamic(this, &UInventoryComponent::HandleWornGearChanged);
     // Q-316, Q-316b, D-152
     bSkillsInStore = true;
     if (!Pool->BankSkills(Key, Spells.LearnedSpells, Abilities.LearnedAbilities))
