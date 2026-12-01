@@ -315,11 +315,7 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 		bWaitingForAnimationEnd = false;
 	}
 
-	if (PendingSpellCaster)
-	{
-		UnbindSpellNotify(PendingSpellCaster);
-		ClearPendingSpellData();
-	}
+	ClearPendingSpellData();
 
 	TryFinalizeAsyncAction();
 }
