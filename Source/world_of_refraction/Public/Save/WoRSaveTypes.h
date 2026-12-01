@@ -840,6 +840,28 @@ struct WORLD_OF_REFRACTION_API FSavedStartKit
 	TArray<FSavedCrystalStack> ItemPicks;
 };
 
+/** What the portal shop sold a member for the next run (UTrialRunSubsystem::PortalBuys). (D-289) */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FSavedPortalBuys
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName CharacterKey;
+
+	UPROPERTY()
+	int32 Mind = 0;
+
+	UPROPERTY()
+	int32 Body = 0;
+
+	UPROPERTY()
+	int32 Spirit = 0;
+
+	UPROPERTY()
+	TArray<FSavedAssetRef> Gear;
+};
+
 /** One character's picked infusion look for one look key (an element, or Ice). */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedInfusionLookPick
@@ -922,6 +944,10 @@ struct WORLD_OF_REFRACTION_API FSavedPool
 	/** D-288 (no bump: a save without it starts runs from the class kits until a Gate kit is set). In the pool so an own save keeps its own kits under a host's copy. */
 	UPROPERTY()
 	TArray<FSavedStartKit> StartKits;
+
+	/** D-289 (no bump: an older save has none). In the pool beside the Gate kits. */
+	UPROPERTY()
+	TArray<FSavedPortalBuys> PortalBuys;
 
 	/** Each character's custom loadouts. */
 	UPROPERTY()

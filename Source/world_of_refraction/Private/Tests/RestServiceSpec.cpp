@@ -4,8 +4,15 @@
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "Character/CharacterData.h"
+#include "Character/CombatCharacter.h"
+#include "Currency/CurrencyComponent.h"
 #include "Merchant/MerchantData.h"
+#include "Player/WoRPlayerState.h"
 #include "Party/Party.h"
+#include "Party/PartySessionSubsystem.h"
+#include "Pool/PoolSubsystem.h"
+#include "Trial/LevelDropPlacement.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialGate.h"
 #include "Trial/TrialRestSpot.h"
@@ -18,6 +25,7 @@ namespace
 	constexpr int32 REST_SERVICE_TEST_SEED = 502;
 	constexpr int32 REST_SERVICE_TEST_SHRINES = 3;
 	constexpr int32 REST_SERVICE_TEST_RUNS = 60;
+	constexpr int32 REST_SERVICE_TEST_RICH = 100000;
 	const FName REST_SERVICE_TEST_MINI_BOSS(TEXT("TestMiniBoss"));
 
 	ATrialRestSpot *SpawnRestSpot(UWorld *World, ERestService Service)
@@ -102,37 +110,91 @@ void FRestServiceSpec::Define()
 		TestTrue(TEXT("unchanged: rest only"), BossSpot->GetService() == ERestService::None);
 	});
 
-	It("has one of the placed shrines sell pillar points for the whole run, and only there", [this]()
+	It("sells pillar points at every found rest spot at twice the price, never where a mini-boss fell (D-289)", [this]()
 	{
 		UWorld *World = TestWorld->GetWorld();
-		const ATrialRestSpot *First = SpawnRestSpot(World, ERestService::PillarShrine);
-		const ATrialRestSpot *Second = SpawnRestSpot(World, ERestService::PillarShrine);
-		const ATrialRestSpot *Third = SpawnRestSpot(World, ERestService::PillarShrine);
+		const ATrialRestSpot *Plain = SpawnRestSpot(World, ERestService::None);
 		const ATrialRestSpot *Anvil = SpawnRestSpot(World, ERestService::Blacksmith);
-		if (!TestTrue(TEXT("setup"), First && Second && Third && Anvil && Run)) return;
-		TestNull(TEXT("no run: no shrine sells"), WoRRestSpot::FindAwakeShrine(World));
+		const ATrialRestSpot *BossSpot = ATrialRestSpot::SpawnForMiniBoss(World, FTransform::Identity, REST_SERVICE_TEST_MINI_BOSS);
+		if (!TestTrue(TEXT("setup"), Plain && Anvil && BossSpot && Run)) return;
 
 		StartRun();
-		const ATrialRestSpot *Awake = WoRRestSpot::FindAwakeShrine(World);
-		TestTrue(TEXT("one of the three shrines, never the anvil"), Awake == First || Awake == Second || Awake == Third);
-		TestTrue(TEXT("the same one when asked again"), WoRRestSpot::FindAwakeShrine(World) == Awake);
-		if (!Awake) return;
-
 		TestFalse(TEXT("not rested anywhere yet: no points here"), WoRRestSpot::SellsPointsHere(World));
-		const ATrialRestSpot *Quiet = Awake == First ? Second : First;
-		RestAt(Quiet);
-		TestFalse(TEXT("a quiet shrine sells none"), WoRRestSpot::SellsPointsHere(World));
-		TestTrue(TEXT("and refuses the buy"), WoRRestSpot::TryBuyPointHere(World, FPartyMember()).ToString().Contains(TEXT("No pillar points")));
+		RestAt(Plain);
+		TestTrue(TEXT("a found rest spot sells them"), WoRRestSpot::SellsPointsHere(World));
 		RestAt(Anvil);
-		TestFalse(TEXT("the anvil sells none"), WoRRestSpot::SellsPointsHere(World));
-		RestAt(Awake);
-		TestTrue(TEXT("this run's shrine sells them"), WoRRestSpot::SellsPointsHere(World));
-		TestTrue(TEXT("the debug string names it"), WoRRestSpot::GetRestSpotsString(World).Contains(TEXT("sells points this run")));
+		TestTrue(TEXT("so does a found one with a service"), WoRRestSpot::SellsPointsHere(World));
+		const FPartyMember NoOne;
+		TestEqual(TEXT("at twice the rising price"), WoRRestSpot::GetPointPriceHere(World, NoOne),
+				  WoRLevelDrops::GetPointPrice(World, NoOne) * WoRRestSpot::FOUND_SPOT_PRICE_SCALE);
+		TestTrue(TEXT("the debug string says so"), WoRRestSpot::GetRestSpotsString(World).Contains(TEXT("sells points x2")));
 
+		RestAt(BossSpot);
+		TestFalse(TEXT("where a mini-boss fell: none sold"), WoRRestSpot::SellsPointsHere(World));
+		TestTrue(TEXT("and the buy is refused"), WoRRestSpot::TryBuyPointHere(World, FPartyMember()).ToString().Contains(TEXT("No pillar points")));
+
+		RestAt(Plain);
 		WoRRestSpot::StepAway(World);
-		TestTrue(TEXT("still the last rest spot"), WoRRestSpot::FindLastRestSpot(World) == Awake);
+		TestTrue(TEXT("still the last rest spot"), WoRRestSpot::FindLastRestSpot(World) == Plain);
 		TestFalse(TEXT("stepped away: no points"), WoRRestSpot::SellsPointsHere(World));
 		TestTrue(TEXT("and the buy is refused"), WoRRestSpot::TryBuyPointHere(World, FPartyMember()).ToString().Contains(TEXT("No pillar points")));
+	});
+
+	It("gives each member a free point at the first rest where a beaten mini-boss fell, once a run (D-289)", [this]()
+	{
+		UWorld *World = TestWorld->GetWorld();
+		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;
+		if (!TestTrue(TEXT("setup"), Party && Run)) return;
+		Party->Members.Empty();
+		for (const TCHAR *Name : {TEXT("First"), TEXT("Second")})
+		{
+			UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+			Data->Name = Name;
+			Party->Members.AddDefaulted_GetRef().CharacterData = Data;
+		}
+		StartRun();
+		TestEqual(TEXT("an unbeaten foe's spot gives none"), WoRRestSpot::GiveFreePoints(World, REST_SERVICE_TEST_MINI_BOSS), 0);
+		Run->MarkEncounterBeaten(REST_SERVICE_TEST_MINI_BOSS, EEncounterRank::MiniBoss);
+		TestEqual(TEXT("a found rest spot gives none"), WoRRestSpot::GiveFreePoints(World, TEXT("FoundSpot")), 0);
+		TestEqual(TEXT("each member gets one"), WoRRestSpot::GiveFreePoints(World, REST_SERVICE_TEST_MINI_BOSS), Party->Members.Num());
+		TestEqual(TEXT("only the first rest there"), WoRRestSpot::GiveFreePoints(World, REST_SERVICE_TEST_MINI_BOSS), 0);
+		for (const FPartyMember &Member : Party->Members)
+		{
+			TestEqual(TEXT("one point to place"), Run->GetUnspentLevels(UPoolSubsystem::GetCharacterKey(Member)), WoRRestSpot::FREE_POINTS_PER_MEMBER);
+		}
+		StartRun();
+		Run->MarkEncounterBeaten(REST_SERVICE_TEST_MINI_BOSS, EEncounterRank::MiniBoss);
+		TestEqual(TEXT("a new run gives it again"), WoRRestSpot::GiveFreePoints(World, REST_SERVICE_TEST_MINI_BOSS), Party->Members.Num());
+	});
+
+	It("has the starting rest area give each hero a free point and sell one more at the normal price (D-289 refined)", [this]()
+	{
+		UWorld *World = TestWorld->GetWorld();
+		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;
+		ATrialRestSpot *Start = SpawnRestSpot(World, ERestService::None);
+		AWoRPlayerState *Player = World->SpawnActor<AWoRPlayerState>();
+		UCurrencyComponent *Wallet = Player ? Player->GetWallet() : nullptr;
+		if (!TestTrue(TEXT("setup"), Party && Run && Start && Wallet)) return;
+		Start->SetRunStartSpot(true);
+		Party->Members.Empty();
+		FPartyMember &Hero = Party->Members.AddDefaulted_GetRef();
+		Hero.CharacterData = FWoRTestWorld::NewCharacterData();
+		const FName Key = UPoolSubsystem::GetCharacterKey(Hero);
+		StartRun();
+
+		TestEqual(TEXT("the first rest: a free point each"), WoRRestSpot::GiveFreePoints(World, Start->GetRestSpotId()), Party->Members.Num());
+		TestEqual(TEXT("only the first"), WoRRestSpot::GiveFreePoints(World, Start->GetRestSpotId()), 0);
+		RestAt(Start);
+		TestTrue(TEXT("it sells points"), WoRRestSpot::SellsPointsHere(World));
+		const int32 Price = WoRRestSpot::GetPointPriceHere(World, Hero);
+		TestEqual(TEXT("at the normal price"), Price, WoRLevelDrops::GetPointPrice(World, Hero));
+		Wallet->Add(ECurrencyType::Gold, REST_SERVICE_TEST_RICH);  // D-159: rest spots take the run's money
+		TestTrue(TEXT("one bought"), WoRRestSpot::TryBuyPointHere(World, Hero, Wallet).IsEmpty());
+		TestFalse(TEXT("a second refused"), WoRRestSpot::TryBuyPointHere(World, Hero, Wallet).IsEmpty());
+		TestEqual(TEXT("the free point and the bought one wait"), Run->GetUnspentLevels(Key), WoRRestSpot::FREE_POINTS_PER_MEMBER + WoRRestSpot::RUN_START_SPOT_POINTS_FOR_SALE);
+		TestTrue(TEXT("the debug string names it"), WoRRestSpot::GetRestSpotsString(World).Contains(TEXT("run start")));
 	});
 
 	It("picks the shrine from the run's seed, inside the shrines placed; a lone shrine always sells", [this]()

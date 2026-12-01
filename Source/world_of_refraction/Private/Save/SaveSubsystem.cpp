@@ -564,6 +564,7 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 	}
 	const int32 PoolEntries = RestorePool(Data.Pool, *GI->GetSubsystem<UPoolSubsystem>());
 	RestoreStartKits(Data.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
+	RestorePortalBuys(Data.Pool.PortalBuys, *GI->GetSubsystem<UTrialRunSubsystem>());
 	UCharacterFormSubsystem *Forms = GI->GetSubsystem<UCharacterFormSubsystem>();
 	Forms->RestoreProgress(Data.Forms.Progress);
 	Forms->RestoreWorn(Data.Forms.WornForm, Data.Forms.BaseForm == static_cast<uint8>(EPlayerBaseForm::Quinn) ? EPlayerBaseForm::Quinn : EPlayerBaseForm::Manny);
@@ -683,6 +684,7 @@ bool USaveSubsystem::AdoptCheckpointFrom(const FString &SlotName, const FString 
 	const bool bParty = Copy->Data.Party.bHasParty && RestoreParty(Copy->Data.Party, *PartySession);
 	const int32 PoolEntries = RestorePool(Copy->Data.Pool, *Pool);
 	RestoreStartKits(Copy->Data.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
+	RestorePortalBuys(Copy->Data.Pool.PortalBuys, *GI->GetSubsystem<UTrialRunSubsystem>());
 	AddPlayTime();
 	SaveGame = Copy;
 	bPlayingHostCopy = true;
@@ -823,6 +825,7 @@ bool USaveSubsystem::ReturnToOwnSaveFrom(const FString &SlotName)
 	Pool->ResetStore();
 	const int32 PoolEntries = RestorePool(Own->Data.Pool, *Pool);
 	RestoreStartKits(Own->Data.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
+	RestorePortalBuys(Own->Data.Pool.PortalBuys, *GI->GetSubsystem<UTrialRunSubsystem>());
 	AddPlayTime();
 	SaveGame = Own;
 	bPlayingHostCopy = false;
@@ -959,6 +962,7 @@ void USaveSubsystem::CaptureInto(UWorld *World)
 	}
 	Data.Pool = CapturePool(*GI->GetSubsystem<UPoolSubsystem>());
 	Data.Pool.StartKits = CaptureStartKits(*GI->GetSubsystem<UTrialRunSubsystem>());
+	Data.Pool.PortalBuys = CapturePortalBuys(*GI->GetSubsystem<UTrialRunSubsystem>());
 	const UCharacterFormSubsystem *Forms = GI->GetSubsystem<UCharacterFormSubsystem>();
 	Data.Forms.Progress = Forms->GetProgressByName();
 	Data.Forms.WornForm = Forms->GetWornFormName();
@@ -1112,6 +1116,7 @@ void USaveSubsystem::ResetGameInMemory(EPlayerBaseForm BaseForm)
 	PartySession->ForgetLocalParty();
 	GI->GetSubsystem<UPoolSubsystem>()->ResetStore();
 	RestoreStartKits(Fresh.Pool.StartKits, *GI->GetSubsystem<UTrialRunSubsystem>());
+	RestorePortalBuys(Fresh.Pool.PortalBuys, *GI->GetSubsystem<UTrialRunSubsystem>());
 	UCharacterFormSubsystem *Forms = GI->GetSubsystem<UCharacterFormSubsystem>();
 	Forms->RestoreProgress(Fresh.Forms.Progress);
 	Forms->RestoreWorn(NAME_None, BaseForm);
@@ -1967,6 +1972,48 @@ void USaveSubsystem::RestoreStartKits(const TArray<FSavedStartKit> &Saved, UTria
 	}
 	TrialRun.RestoreStartKits(Kits);
 	UE_LOG(LogWoR, Log, TEXT("[Save] Restored %d Gate starting kit(s) (D-288)"), Kits.Num());
+}
+
+TArray<FSavedPortalBuys> USaveSubsystem::CapturePortalBuys(const UTrialRunSubsystem &TrialRun)
+{
+	TArray<FSavedPortalBuys> Saved;
+	for (const TPair<FName, FPortalBuys> &Buys : TrialRun.GetAllPortalBuys())
+	{
+		FSavedPortalBuys &Out = Saved.AddDefaulted_GetRef();
+		Out.CharacterKey = Buys.Key;
+		Out.Mind = Buys.Value.Mind;
+		Out.Body = Buys.Value.Body;
+		Out.Spirit = Buys.Value.Spirit;
+		for (const UEquipmentDataBase *Piece : Buys.Value.Gear)
+		{
+			Out.Gear.Add(FSavedAssetRef::Make(Piece));
+		}
+	}
+	return Saved;
+}
+
+void USaveSubsystem::RestorePortalBuys(const TArray<FSavedPortalBuys> &Saved, UTrialRunSubsystem &TrialRun)
+{
+	TMap<FName, FPortalBuys> All;
+	for (const FSavedPortalBuys &In : Saved)
+	{
+		FPortalBuys &Buys = All.Add(In.CharacterKey);
+		Buys.Mind = In.Mind;
+		Buys.Body = In.Body;
+		Buys.Spirit = In.Spirit;
+		for (const FSavedAssetRef &Ref : In.Gear)
+		{
+			if (UEquipmentDataBase *Piece = Ref.ResolveAs<UEquipmentDataBase>())
+			{
+				Buys.Gear.Add(Piece);
+			}
+			else
+			{
+				UE_LOG(LogWoR, Warning, TEXT("[Save] %s's portal gear no longer loads; it is dropped"), *In.CharacterKey.ToString());
+			}
+		}
+	}
+	TrialRun.RestorePortalBuys(All);
 }
 
 bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsystem &PartySession)
