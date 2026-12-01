@@ -187,9 +187,24 @@ FAppraiseTag TrialKitSight::MakeAppraiseTag(const UCharacterData &Enemy, TConstA
 				Tile.Icon.Kind = EWoRIconKind::Element;
 				Tile.Icon.Element = Spell->Element;
 			}
+			else if (const UAbilityData *Ability = Cast<UAbilityData>(Use.Item))
+			{
+				// S-52: an ability has no icon of its own; it shows the gear it sits in (D-224), like those tiles.
+				Kind = LOCTEXT("KindAbility", "Ability");
+				const FSkillGearRequirement Gear = Ability->GetGearRequirement();
+				if (Gear.Kind == ESkillGearKind::Adapter)
+				{
+					Tile.Icon = WoRIcons::MakeAdapterIcon(ESpellElement::None, Tile.Name);
+				}
+				else
+				{
+					Tile.Icon.Kind = EWoRIconKind::WeaponType;
+					Tile.Icon.WeaponType = Gear.bNeedsWeaponType ? Gear.WeaponType : Ability->RequiredWeaponType;
+				}
+			}
 			else
 			{
-				Kind = Cast<UAbilityData>(Use.Item) ? LOCTEXT("KindAbility", "Ability") : LOCTEXT("KindItem", "Item");
+				Kind = LOCTEXT("KindItem", "Item");
 			}
 		}
 		Tile.Icon.Name = Tile.Name;

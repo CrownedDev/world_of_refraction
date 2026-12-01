@@ -83,6 +83,7 @@ void FTrialKitSightSpec::Define()
 		UAbilityData *Skill = NewObject<UAbilityData>(GetTransientPackage());
 		Skill->Name = TEXT("Lunge");
 		Skill->Tier = EItemTier::B_Tier;
+		Skill->RequiredWeaponType = EWeaponType::Spear;
 		FRolledEnemyKit Kit;
 		for (UWeaponData *Weapon : {InPool, NotInPool, InPool})
 		{
@@ -113,6 +114,8 @@ void FTrialKitSightSpec::Define()
 		const FString CrystalLine = Tag.Tiles[1].Line.ToString();
 		TestTrue(TEXT("the crystal names the zone's tiers"), CrystalLine.Contains(TEXT("D"), ESearchCase::CaseSensitive) && CrystalLine.EndsWith(TEXT("C tier"), ESearchCase::CaseSensitive));
 		TestTrue(TEXT("the skill at its own tier"), Tag.Tiles[2].Tier == EItemTier::B_Tier);
+		TestTrue(TEXT("S-52: the skill shows its weapon kind's icon"),
+				 Tag.Tiles[2].Icon.Kind == EWoRIconKind::WeaponType && Tag.Tiles[2].Icon.WeaponType == EWeaponType::Spear);
 
 		UAbilityData *TeammateSkill = NewObject<UAbilityData>(GetTransientPackage());
 		TeammateSkill->Name = TEXT("Parry");
