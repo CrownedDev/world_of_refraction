@@ -3,7 +3,9 @@
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/CombatOrchestrator.h"
+#include "Combat/Damage/DamageCalculator.h"
 #include "Combat/Damage/DamageMath.h"
+#include "Skills/Definitions/WorldStatRequirements.h"
 #include "Combat/WoRFightSubsystem.h"
 #include "EngineUtils.h"
 #include "GAS/Abilities/WoRSkillAbilities.h"
@@ -36,7 +38,7 @@ namespace
 		FString Out = FString::Printf(TEXT("  %s: skill base %d + amp %d, charge x%.2f, requirement x%.2f -> %d pre-defense, %d hit(s)\n"),
 									  *Skill.Name, Preview.BaseDamage, Preview.AmpBonus, Preview.ChargeMultiplier, Preview.WeaponRequirementFactor,
 									  Preview.FinalDamage, Preview.HitCount);
-		if (Preview.FinalDamage <= 0)
+		if (Preview.FinalDamage <= 0 || Skill.TargetType == ETargetType::Self || Skill.TargetType == ETargetType::Ally)
 		{
 			return Out;
 		}
@@ -47,17 +49,25 @@ namespace
 			{
 				continue;
 			}
+			// as ActionExecutor's impact path: an even split per hit, the skill's scaling unless its requirement is unmet
+			const int32 Hits = FMath::Max(1, Preview.HitCount);
 			FDamageCalculationInput Input;
-			Input.BaseDamage = Preview.FinalDamage;
+			Input.BaseDamage = FMath::Max(1, FMath::RoundToInt(static_cast<float>(Preview.FinalDamage) / Hits));
 			Input.ActionType = Action.ActionType;
 			Input.Element = Preview.Element;
 			Input.bCanCrit = false;
+			Input.IgnoreDefensePercent = Skill.IgnoreDefensePercent;
+			if (!WeaponRequirement::IsUnmetFactor(Preview.WeaponRequirementFactor))
+			{
+				Input.StatScaling = Skill.StatScaling;
+			}
 			const FDamageMathInputs Inputs = Calculator.GatherDamageMathInputs(User, Foe, Input);
 			const FDamageCalculationResult Result = WoRDamageMath::Compute(Inputs);
-			Out += FString::Printf(TEXT("    -> %s (HP %d/%d): attacker x%.3f, before defense %d, defence %.3f blocks %d, final %d (%.0f%% of max HP)\n"),
+			const int32 Total = Result.FinalDamage * Hits;
+			Out += FString::Printf(TEXT("    -> %s (HP %d/%d): per hit attacker x%.3f, before defense %d, defence %.3f blocks %d, final %d; x%d = %d (%.0f%% of max HP)\n"),
 								   *Foe->GetName(), FoeStats->CurrentHP, FoeStats->MaxHP, Result.AttackerDamageMultiplier, Result.DamageBeforeDefense,
-								   Inputs.DefenderDefense, Result.DamageBlockedByDefense, Result.FinalDamage,
-								   FoeStats->MaxHP > 0 ? Result.FinalDamage * 100.0f / FoeStats->MaxHP : 0.0f);
+								   Inputs.DefenderDefense, Result.DamageBlockedByDefense, Result.FinalDamage, Hits, Total,
+								   FoeStats->MaxHP > 0 ? Total * 100.0f / FoeStats->MaxHP : 0.0f);
 		}
 		return Out;
 	}
@@ -74,7 +84,7 @@ namespace
 			UE_LOG(LogWoRCombat, Warning, TEXT("[DamageExplain] no fight running"));
 			return;
 		}
-		FString Out = TEXT("[DamageExplain] each loadout skill against each living foe (crit off, no guard)\n");
+		FString Out = TEXT("[DamageExplain] each loadout skill against each living foe (uncharged, crit off, no guard)\n");
 		for (const bool bParty : {true, false})
 		{
 			const TArray<AActor *> &Side = bParty ? Orchestrator->GetLocalParty() : Orchestrator->GetOpposingParty();
