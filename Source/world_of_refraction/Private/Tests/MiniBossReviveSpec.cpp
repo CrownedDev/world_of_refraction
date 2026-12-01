@@ -15,6 +15,8 @@
 #include "Blueprint/UserWidget.h"
 #include "Trial/ReviveVote.h"
 #include "UI/Hub/RestSpotWidget.h"
+#include "UI/Menus/MenuScreenStyle.h"
+#include "Components/Button.h"
 
 namespace
 {
@@ -120,6 +122,26 @@ void FMiniBossReviveSpec::Define()
 			TestFalse(FString::Printf(TEXT("no rank: %s"), *Said), Said.Contains(TEXT("boss"), ESearchCase::IgnoreCase));
 		}
 		TestTrue(TEXT("the ask names who started it"), ReviveVote::MakeLine(ELine::Ask, Opponent, Starter).ToString().StartsWith(TEXT("Seras wants")));
+	});
+
+	It("S-44: a long row label takes the size that fits as measured; Back lights the row a screen opened from", [this]()
+	{
+		// Drawn text grows wider than in proportion as it shrinks (S-39's revive row ran onto its count).
+		const auto DrawnWidth = [](int32 Size) { return Size * 12.0f + (WoRMenuStyle::RowFontSize - Size) * 3.0f; };
+		constexpr float Width = 220.0f;
+		constexpr int32 FitsAsMeasured = 17;  // 9 * 17 + 66 = 219; 18, the in-proportion guess, draws 228
+		TestEqual(TEXT("fits as measured"), URestSpotWidget::FitRowLabelFontSize(DrawnWidth, Width), FitsAsMeasured);
+		TestEqual(TEXT("short: full size"), URestSpotWidget::FitRowLabelFontSize(DrawnWidth, DrawnWidth(WoRMenuStyle::RowFontSize)), WoRMenuStyle::RowFontSize);
+		TestEqual(TEXT("far too long: the floor"), URestSpotWidget::FitRowLabelFontSize(DrawnWidth, 1.0f), URestSpotWidget::ROW_LABEL_MIN_FONT_SIZE);
+
+		URestSpotWidget *Menu = CreateWidget<URestSpotWidget>(TestWorld->GetWorld(), URestSpotWidget::StaticClass());
+		if (!TestNotNull(TEXT("rest menu"), Menu)) return;
+		const TSharedRef<SWidget> Built = Menu->TakeWidget();
+		const int32 InventoryRow = Menu->GetRowIndex(Menu->InventoryButton);
+		TestTrue(TEXT("Inventory is not the first row"), InventoryRow > 0);
+		Menu->LitButton = InventoryRow;  // as Open(PC, LitRow) sets it
+		Menu->Refresh();
+		TestTrue(TEXT("the Inventory row stays lit"), Menu->IsLit(Menu->InventoryButton));
 	});
 
 	It("says opponent for a rest spot with no name (B-589)", [this]()
