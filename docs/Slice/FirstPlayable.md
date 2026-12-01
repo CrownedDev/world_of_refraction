@@ -19,6 +19,7 @@ Title → New game → **hub realm** (purple weather) → Loadout / vendors → 
 | G5 | Hero has no name ("You" / "Generic" / "Transient") | assessment §9 | Lore: Crown names; placeholder only |
 | G6 | Spells with no or default looks | to list in the baseline | Editor: new VFX packs |
 | G7 | Trial walk: ~12 frames of 50-160 ms a few seconds after arrival, on a fresh editor (the battle preload's Niagara compiles) | `docs/PIE/S-7.md` check 8; editor-only (cooked builds compile no Niagara, NiagaraSystem.cpp:3826) | Verify in a packaged build at the D-068 check |
+| G8 | Tuning to revisit at Crown's playtest: a Medium enemy tries a defence on 45% of hits (PA-36), so two dodged Bolts in a row happen; S-10 now shows "Dodged" | `AIDecisionConstants.h:45`, tuning `AIDefenseAttemptMedium`; the brain, 2026-12-01: keep for now | Crown's playtest |
 
 ## Assets to use (Crown's PC only, git-ignored)
 

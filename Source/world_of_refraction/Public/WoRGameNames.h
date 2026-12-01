@@ -56,6 +56,9 @@ namespace WoRGameNames
 
     WORLD_OF_REFRACTION_API FText GetDefenseTypeName(EDefenseType DefenseType);
 
+    // S-10: the word over a defender that stopped a hit ("Dodged", "Guarded", "Perfect Guard"); empty for None
+    WORLD_OF_REFRACTION_API FText GetDefendedName(EDefenseType DefenseType, bool bPerfect);
+
     // D-158
     WORLD_OF_REFRACTION_API FText GetFlawlessParryName();
 
