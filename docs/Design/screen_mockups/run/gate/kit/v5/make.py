@@ -89,43 +89,40 @@ def skill_lines(d, x0, x1, y):
     return y
 
 
-# ---- 1: the list (entries closed). Middle: what is in the lit set and its picked skills. Right: the whole set's stats.
+DETAILS = {"Quick Strike": ("Sword · one target", "Power 30 · 1 hit", "A fast cut that opens a fight."),
+           "Shield Bash": ("Shield · one target", "Power 22 · Stagger 15", "A shove with the rim of the shield."),
+           "Flame Arc": ("Fire · a row", "Power 120% · Burn 20", "A sweep of flame across the front row.")}
+
+
+# ---- 1: the list (entries closed; B from inside comes back here). Middle: the set's picked skills. Right: their details.
 def screen_list():
     im, d = canvas()
     top(d, 0, "Generic", 2)
     generic_list(d, 0)
     panel(d, (MX0, TOP, MX1, BOTTOM))
     text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
-    y = TOP + 48
-    for label, val, kind, col, sub, _ in SET_ROWS:
-        cut(d, (MX0 + 18, y, MX0 + 58, y + 40), BG, STEEL if kind else OFF, 5)
-        if kind:
-            art(d, (MX0 + 22, y + 4, MX0 + 54, y + 36), kind, col)
-        else:
-            text(d, (MX0 + 38, y + 20), "+", 18, True, OFF, anchor="mm")
-        text(d, (MX0 + 70, y + 2), label, 13, fill=DIM)
-        text(d, (MX0 + 70, y + 19), val or "empty · " + sub, 16, True, TXT if val else OFF)
-        y += 48
-    text(d, (MX0 + 18, y + 6), "Skills  ·  3 picked", 15, True, DIM)
-    skill_lines(d, MX0 + 18, MX1 - 18, y + 32)
-    # right: the set as a whole
+    text(d, (MX1 - 16, TOP + 16), "3 skills picked", 13, True, DIM, anchor="ra")
+    skill_lines(d, MX0 + 18, MX1 - 18, TOP + 50)
     panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
-    text(d, (RX0 + 18, TOP + 14), "Weapon set 1", 21, True)
-    text(d, (RX0 + 18, TOP + 44), "Sword and shield · Fire", 14, fill=DIM)
-    y = TOP + 78
-    for k, v in (("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Defence", "+12"), ("Fire Amp", "+2"),
-                 ("Skills", "3 picked"), ("Cells", "2")):
-        text(d, (RX0 + 18, y), k, 15, fill=DIM)
-        text(d, (RX1 - 18, y), v, 15, True, anchor="ra")
-        y += 28
-    d.line((RX0 + 18, y + 4, RX1 - 18, y + 4), fill=(52, 54, 62))
-    wrap(d, (RX0 + 18, y + 16), "Totals for the set: the sword, the shield and the crystal together.", RX1 - RX0 - 36, 15, DIM, gap=5)
+    text(d, (RX0 + 18, TOP + 14), "Skill details", 17, True)
+    y = TOP + 50
+    for n, (sname, src, ep) in enumerate(PICKS, 1):
+        kind_line, nums, blurb = DETAILS[sname]
+        cut(d, (RX0 + 14, y + 2, RX0 + 34, y + 22), TEAL, CYAN, 4)
+        text(d, (RX0 + 24, y + 12), str(n), 12, True, anchor="mm")
+        text(d, (RX0 + 44, y + 12), sname, 16, True, anchor="lm")
+        text(d, (RX1 - 18, y + 12), ep, 14, True, anchor="rm")
+        text(d, (RX0 + 44, y + 30), kind_line, 13, fill=DIM)
+        text(d, (RX0 + 44, y + 50), nums, 14, True)
+        y = wrap(d, (RX0 + 44, y + 72), blurb, RX1 - RX0 - 64, 13, DIM, gap=4)
+        d.line((RX0 + 18, y + 6, RX1 - 18, y + 6), fill=(52, 54, 62))
+        y += 18
     footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Open"), ("Y", "Skills"), ("B", "Back")])
     return im
 
 
-# ---- 2: inside the set (A): its drop-down on the left, a slot lit. Middle: that piece's stats. Right: the set's
-#         skills (no set summary: we are inside it).
+# ---- 2: inside the set (A): its drop-down on the left, a slot lit. Middle: that piece's stats. Right: the skills that
+#         piece gives (picked ones keep their number), so the right side matches the lit gear.
 def screen_inside():
     im, d = canvas()
     top(d, 0, "Generic", 2)
@@ -145,13 +142,20 @@ def screen_inside():
         text(d, (MX1 - 18, y), v, 15, True, anchor="ra")
         y += 26
     d.line((MX0 + 18, y + 4, MX1 - 18, y + 4), fill=(52, 54, 62))
-    wrap(d, (MX0 + 18, y + 16), "A plain soldier's blade. A: change it (only the skills the set can still use stay).", MX1 - MX0 - 36, 15, DIM, gap=5)
+    wrap(d, (MX0 + 18, y + 16), "A plain soldier's blade. A: change it.", MX1 - MX0 - 36, 15, DIM, gap=5)
     panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
-    text(d, (RX0 + 18, TOP + 14), "Skills", 17, True)
-    text(d, (RX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
-    y = skill_lines(d, RX0 + 14, RX1 - 14, TOP + 52)
-    text(d, (RX0 + 18, y + 6), "Y: change the skills", 14, fill=DIM)
-    footer(d, [("↑↓", "Slot"), ("A", "Change"), ("Y", "Skills"), ("B", "Close set")])
+    text(d, (RX0 + 18, TOP + 14), "Skills this sword gives", 17, True)
+    y = TOP + 52
+    for sname, n, ep in (("Quick Strike", 1, "8 EP"), ("Heavy Attack", None, "14 EP"), ("Over Under", None, "18 EP")):
+        cut(d, (RX0 + 14, y, RX1 - 14, y + 40), PLATE if n else BG, STEEL if n else (70, 72, 80), 6)
+        if n:
+            cut(d, (RX0 + 24, y + 9, RX0 + 46, y + 31), TEAL, CYAN, 4)
+            text(d, (RX0 + 35, y + 20), str(n), 13, True, anchor="mm")
+        text(d, (RX0 + 58, y + 20), sname, 16, True, TXT if n else DIM, anchor="lm")
+        text(d, (RX1 - 26, y + 20), ep, 14, True, TXT if n else DIM, anchor="rm")
+        y += 48
+    text(d, (RX0 + 18, y + 6), "Numbered: picked. Y: change the set's skills.", 14, fill=DIM)
+    footer(d, [("↑↓", "Slot"), ("A", "Change"), ("Y", "Skills"), ("B", "Back to the list")])
     return im
 
 
