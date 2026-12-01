@@ -318,47 +318,45 @@ BD_SKILLS = {"Fire": [("Ember Lash", "6 EP")]}
 
 
 def chevron(d, cx, cy, up, col):
-    w = 8
-    pts = [(cx - w, cy + 4), (cx + w, cy + 4), (cx, cy - 5)] if up else [(cx - w, cy - 4), (cx + w, cy - 4), (cx, cy + 5)]
+    w = 6
+    pts = [(cx - w, cy + 3), (cx + w, cy + 3), (cx, cy - 4)] if up else [(cx - w, cy - 3), (cx + w, cy - 3), (cx, cy + 4)]
     d.polygon(pts, fill=col)
 
 
-def element_dropdown(d, x0, x1, y, lit, opened):
-    """The middle's element picker, drawn as a real drop-down: a small "Element" label, a sunken field with the
-    chosen pool, and a separate chevron button on its right (with the X prompt). Open, a list hangs from the field,
-    with a shadow, over the skill rows."""
-    el = BD_POOLS[lit][0]
-    text(d, (x0, y), "Element", 13, True, DIM)
-    fy = y + 20
-    field = (x0, fy, x1, fy + 42)
-    d.rectangle(field, fill=(8, 9, 13), outline=CYAN if opened else STEEL, width=2)
-    d.regular_polygon((x0 + 22, fy + 21, 8), 6, fill=ELEMENT[el])
-    text(d, (x0 + 40, fy + 21), el, 17, True, anchor="lm")
-    text(d, (x1 - 60, fy + 21), "%d / 6" % BD_POOLS[lit][1], 13, True, DIM, anchor="rm")
-    btn = (x1 - 44, fy + 2, x1 - 2, fy + 40)
-    d.rectangle(btn, fill=TEAL if opened else STEEL)
-    chevron(d, (btn[0] + btn[2]) / 2, (btn[1] + btn[3]) / 2, opened, TXT)
-    d.ellipse((x1 - 56, fy - 9, x1 - 36, fy + 11), fill=(70, 110, 220), outline=(20, 22, 30))
-    text(d, (x1 - 46, fy + 1), "X", 11, True, anchor="mm")
-    y = field[3] + 8
-    if not opened:
-        return y, None
-    lb = (x0, field[3], x1, field[3] + len(BD_POOLS) * 34 + 8)
-    d.rectangle((lb[0] + 6, lb[1] + 6, lb[2] + 6, lb[3] + 6), fill=(4, 4, 6))
-    d.rectangle(lb, fill=(20, 22, 30), outline=CYAN, width=2)
-    ry = lb[1] + 4
-    for i, (e, n) in enumerate(BD_POOLS):
-        if i == lit:
-            d.rectangle((x0 + 4, ry, x1 - 4, ry + 30), fill=TEAL)
-            text(d, (x0 + 14, ry + 15), "▸", 14, True, anchor="lm")
-        d.regular_polygon((x0 + 34, ry + 15, 6), 6, fill=ELEMENT[e])
-        text(d, (x0 + 50, ry + 15), e + ("  (base)" if i == 0 else ""), 14, True, anchor="lm")
-        text(d, (x1 - 16, ry + 15), "%d / 6" % n, 13, True, DIM if n == 0 else TXT, anchor="rm")
-        ry += 34
-    return y, lb
+def pool_head(d, x0, x1, y, el, n, opened, base=False):
+    """One element's header row in the pool list: a chevron, the element, its count; the open one is lit."""
+    cut(d, (x0, y, x1, y + 30), TEAL if opened else PLATE, CYAN if opened else STEEL, 5)
+    chevron(d, x0 + 16, y + 15, opened, TXT if opened else DIM)
+    d.regular_polygon((x0 + 36, y + 15, 7), 6, fill=ELEMENT[el])
+    text(d, (x0 + 52, y + 15), el + ("  (base)" if base else ""), 15, True, anchor="lm")
+    text(d, (x1 - 12, y + 15), "%d / 6" % n, 13, True, TXT if n else DIM, anchor="rm")
+    return y + 34
 
 
-def screen_broken_darkness(opened=False):
+def pool_skill(d, x0, x1, y, n, name=None, ep=None):
+    cut(d, (x0 + 20, y, x1, y + 26), PLATE if name else BG, STEEL if name else OFF, 4)
+    text(d, (x0 + 34, y + 13), str(n), 12, True, CYAN if name else OFF, anchor="mm")
+    text(d, (x0 + 50, y + 13), name or "Empty skill slot", 13, True, TXT if name else OFF, anchor="lm")
+    if ep:
+        text(d, (x1 - 12, y + 13), ep, 12, True, anchor="rm")
+    return y + 29
+
+
+def pool_list(d, x0, x1, y, lit):
+    """Accordion (Crown): the open element on top with its 6 skill slots under it, then the other elements closed."""
+    el, n = BD_POOLS[lit]
+    y = pool_head(d, x0, x1, y, el, n, True, base=lit == 0)
+    picks = BD_SKILLS.get(el, [])
+    for k in range(1, 7):
+        y = pool_skill(d, x0, x1, y, k, *(picks[k - 1] if k <= len(picks) else (None, None)))
+    y += 6
+    for i, (e, c) in enumerate(BD_POOLS):
+        if i != lit:
+            y = pool_head(d, x0, x1, y, e, c, False, base=i == 0)
+    return y
+
+
+def screen_broken_darkness():
     im, d = canvas()
     dk = ELEMENT["Darkness"]
     top(d, 1, "Caster · Broken Darkness")
@@ -372,15 +370,7 @@ def screen_broken_darkness(opened=False):
     panel(d, (MX0, TOP, MX1, BOTTOM))
     x0, x1 = MX0 + 18, MX1 - 18
     text(d, (x0, TOP + 14), "Skills", 17, True)
-    y = TOP + 44
-    picks = BD_SKILLS["Fire"]
-    sy = y + 70
-    for n in range(1, 7):
-        if n <= len(picks):
-            sy = mini_row(d, x0, x1, sy, str(n), picks[n - 1][0], right=picks[n - 1][1])
-        else:
-            sy = mini_row(d, x0, x1, sy, str(n), "Empty skill slot", empty=True)
-    element_dropdown(d, x0, x1, y, 1, opened)  # drawn last so the open list sits over the skill rows
+    pool_list(d, x0, x1, TOP + 44, 1)
     panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
     text(d, (RX0 + 18, TOP + 14), "Fire pool", 17, True)
     text(d, (RX0 + 18, TOP + 40), "Castable while Fire is absorbed", 14, fill=DIM)
@@ -392,14 +382,12 @@ def screen_broken_darkness(opened=False):
     d.line((RX0 + 18, yy + 4, RX1 - 18, yy + 4), fill=(52, 54, 62))
     wrap(d, (RX0 + 18, yy + 16), "Parry or block a Fire hit to absorb it: this pool becomes the one you cast from.",
          RX1 - RX0 - 36, 14, DIM, gap=4)
-    footer(d, [("↑↓", "Element"), ("A", "Choose"), ("B", "Close")] if opened else
-           [("X", "Element"), ("↑↓", "Skill"), ("A", "Put in"), ("B", "Back")])
+    footer(d, [("↑↓", "Move"), ("A", "Open element / put in skill"), ("B", "Back")])
     return im
 
 if __name__ == "__main__":
     save(screen_overview(), HERE, "0_overview.png")
     save(screen_broken_darkness(), HERE, "6_broken_darkness.png")
-    save(screen_broken_darkness(True), HERE, "6b_broken_darkness_elements.png")
     save(screen_gear(), HERE, "1_gear.png")
     save(screen_skills(), HERE, "2_skills.png")
     save(screen_resonator(), HERE, "4_resonator.png")
