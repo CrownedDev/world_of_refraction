@@ -41,6 +41,8 @@ namespace StartKitRules
 	constexpr int32 STARTER_ITEM_COUNT = 2;
 	// D-288: a member with no Gate kit takes the starter list's first this many item kinds.
 	constexpr int32 DEFAULT_ITEM_KINDS = 2;
+	// D-289: a Broken Darkness member also starts with this many element crystals (run-only), so its first turn can absorb one.
+	constexpr int32 BROKEN_DARKNESS_CRYSTALS = 2;
 }
 
 /** The fixed starter list the Gate picks from: the novice kit, all F tier (Design/CharacterDesigns/README.md). (D-288) */

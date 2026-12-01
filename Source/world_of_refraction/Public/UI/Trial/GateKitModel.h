@@ -34,6 +34,9 @@ namespace WoRGateKit
 	/** The first choices of each row, for a member with no kit set yet. */
 	WORLD_OF_REFRACTION_API FStartKitPick MakeDefaultPick(ECharacterClass Class, const FClassStarterList &List);
 
+	/** D-289: a Broken Darkness member's extra crystals, StartKitRules::BROKEN_DARKNESS_CRYSTALS of them, taken in turn from the list's absorbable element crystals (empty when it has none). */
+	WORLD_OF_REFRACTION_API TArray<FCrystalId> PickBrokenDarknessCrystals(const FClassStarterList &List);
+
 	/** The picks back out of a saved starting kit. */
 	WORLD_OF_REFRACTION_API FStartKitPick PickFromKit(const FClassDefaultLoadout &Kit);
 
