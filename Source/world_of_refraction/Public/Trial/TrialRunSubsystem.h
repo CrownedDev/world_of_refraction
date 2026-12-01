@@ -124,6 +124,8 @@ public:
     const TMap<FName, FPortalBuys> &GetAllPortalBuys() const { return PortalBuys; }
     /** Replaces every portal buy with the save's. */
     void RestorePortalBuys(const TMap<FName, FPortalBuys> &Saved) { PortalBuys = Saved; }
+    /** D-289: the portal shop's gear joins the open run layer as run-only gear, owned by its buyer (called at the run start). */
+    void GivePortalGear(class UPoolSubsystem &Pool);
 
     /** Return to the config-authored HubLevel and clear the active trial. Safe
      *  to call when no trial is active (it is just "go to the hub"). Ignored
@@ -255,6 +257,17 @@ public:
     // Q-187b
 
     bool IsBeatenMiniBoss(FName EncounterId) const { return BeatenMiniBosses.Contains(EncounterId); }
+
+    /** D-289: true the first time a rest spot's free points are claimed this run, false after. */
+    bool ClaimFreePoints(FName RestSpotId)
+    {
+        bool bClaimed = false;
+        FreePointSpots.Add(RestSpotId, &bClaimed);
+        return !bClaimed;
+    }
+    /** D-289 (refined): points a hero bought at the starting rest area this run. */
+    int32 GetRunStartSpotBuys(FName CharacterKey) const { return RunStartSpotBuys.FindRef(CharacterKey); }
+    void AddRunStartSpotBuy(FName CharacterKey) { ++RunStartSpotBuys.FindOrAdd(CharacterKey); }
 
     int32 GetEncounterRevivals(FName EncounterId) const { return EncounterRevivals.FindRef(EncounterId); }
 
@@ -481,9 +494,6 @@ private:
     UPROPERTY(Transient)
     TMap<FName, FPortalBuys> PortalBuys;
 
-    // D-289: the portal shop's gear joins the run as run-only gear, owned by its buyer.
-    void GivePortalGear(class UPoolSubsystem &Pool);
-
     /** The battle level a practice fight opens, and the enemy it puts there (DefaultGame.ini). */
     UPROPERTY(Config)
     TSoftObjectPtr<UWorld> PracticeLevel;
@@ -557,6 +567,10 @@ private:
     TSet<FName> BeatenEncounters;
 
     TSet<FName> BeatenMiniBosses;
+
+    // D-289. TODO: not in the save yet, like the unspent levels it gives (Q-223).
+    TSet<FName> FreePointSpots;
+    TMap<FName, int32> RunStartSpotBuys;
 
     TMap<FName, int32> EncounterRevivals;
 

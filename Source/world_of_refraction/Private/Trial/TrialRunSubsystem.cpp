@@ -192,6 +192,8 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
     GatherTrialVendorPool();
     BeatenEncounters.Reset();
     BeatenMiniBosses.Reset();
+    FreePointSpots.Reset();  // D-289
+    RunStartSpotBuys.Reset();
     EncounterRevivals.Reset();
     bHasRestStand = false;
     EndAbandonedPractice();
@@ -489,6 +491,8 @@ void UTrialRunSubsystem::FinishRun()
     TrialDifficulty = TrialGate::DEFAULT_DIFFICULTY;
     BeatenEncounters.Reset();
     BeatenMiniBosses.Reset();
+    FreePointSpots.Reset();  // D-289
+    RunStartSpotBuys.Reset();
     EncounterRevivals.Reset();
     bHasRestStand = false;
     bHasPendingReturnStand = false;
@@ -1358,6 +1362,8 @@ void UTrialRunSubsystem::RestoreRun(UTrialData *Trial, int32 InRunSeed, int32 In
     TrialDifficulty = InDifficulty;
     BeatenEncounters = TSet<FName>(Beaten);
     BeatenMiniBosses.Reset();
+    FreePointSpots.Reset();  // D-289
+    RunStartSpotBuys.Reset();
     EncounterRevivals.Reset();
     bHasRestStand = false;
     bHasPendingReturnStand = false;
