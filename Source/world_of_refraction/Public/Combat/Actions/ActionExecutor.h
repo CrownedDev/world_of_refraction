@@ -1437,6 +1437,11 @@ protected:
 	 *  impact that never lands. Cleared in FinalizeAsyncAction + CancelAsyncAction. */
 	TArray<FTimerHandle> TelegraphTimerHandles;
 
+	/** S-17: the guard cue for an impact SecondsToImpact away, on OnlyDefender or (null) every defender still waiting for a hit. */
+	void ScheduleDefenseCue(AActor *OnlyDefender, float SecondsToImpact);
+
+	bool IsDefendableNotify(const class UCombatNotify &Notify) const;
+
 	/** Spawn support skill VFX (Self/Ally - no defense window). B-043e: routed (RouteSpellResolve); the effect
 	 *  itself is ResolveSupportSpellEffect. */
 	void SpawnSupportSpellEffect(

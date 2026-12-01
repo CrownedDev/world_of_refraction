@@ -38,13 +38,12 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Defense Prompt", meta = (ClampMin = 0))
 	float ResultDisplaySeconds = 0.8f;
 
-	/** Cosmetic hook. Native default: show "Get ready" text.
-	 *  TODO: UDefenseSystem declares OnDefenseCueTriggered but never broadcasts it yet — inert until it does. */
+	/** Cosmetic hook, once per impact (S-17). Native default: the shield (or DEFEND!) until the impact, TimeUntilWindow seconds away. */
 	UFUNCTION(BlueprintNativeEvent, Category = "Defense Prompt")
 	void ShowCue(AActor* Defender, float TimeUntilWindow);
 	virtual void ShowCue_Implementation(AActor* Defender, float TimeUntilWindow);
 
-	/** Cosmetic hook. Native default: show the input prompt text. */
+	/** Cosmetic hook. Native default: clears the prompt; the impacts' cues show the shield (S-17). */
 	UFUNCTION(BlueprintNativeEvent, Category = "Defense Prompt")
 	void ShowPrompt(AActor* Defender, float WindowDuration, float AttackSize);
 	virtual void ShowPrompt_Implementation(AActor* Defender, float WindowDuration, float AttackSize);

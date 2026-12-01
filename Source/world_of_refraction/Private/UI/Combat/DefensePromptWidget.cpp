@@ -22,7 +22,6 @@
 namespace DefensePromptText
 {
 	// D-061
-	FText Cue() { return LOCTEXT("Cue", "Get ready..."); }
 	FText Window() { return LOCTEXT("Window", "DEFEND!"); }
 	FText Missed() { return LOCTEXT("Missed", "Missed"); }
 	constexpr int32 NativeFontSize = 32; // TODO: style pass
@@ -40,7 +39,7 @@ TSharedRef<SWidget> UDefensePromptWidget::RebuildWidget()
 		UOverlay *Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PromptRoot"));
 		WidgetTree->RootWidget = Root;
 		IconPlate = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("IconPlate"));
-		IconPlate->SetBrushColor(DefensePromptText::NativeBackingColor);
+		IconPlate->SetBrushColor(FLinearColor::Transparent);  // S-17: the shield alone, no black square (Crown, 2026-12-01)
 		IconPlate->SetPadding(FMargin(DefensePromptText::ShieldPlatePadding));
 		ShieldIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("ShieldIcon"));
 		ShieldIcon->SetDesiredSizeOverride(FVector2D(DefensePromptText::ShieldIconSize));
@@ -184,15 +183,26 @@ void UDefensePromptWidget::HandleDefenseWindowClosed(AActor *Defender, const FDe
 
 void UDefensePromptWidget::ShowCue_Implementation(AActor *Defender, float TimeUntilWindow)
 {
-	SetPromptText(DefensePromptText::Cue());
-}
-
-void UDefensePromptWidget::ShowPrompt_Implementation(AActor *Defender, float WindowDuration, float AttackSize)
-{
+	// S-17: one flash per impact, from the cue to the impact (DefenseCueRules).
+	if (TimeUntilWindow <= 0.0f)
+	{
+		return;
+	}
 	if (!ShowShield())
 	{
 		SetPromptText(DefensePromptText::Window());
 	}
+	if (UWorld *World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(HideTimerHandle, this, &UDefensePromptWidget::HideNow, TimeUntilWindow, /*bLoop=*/false);
+	}
+}
+
+void UDefensePromptWidget::ShowPrompt_Implementation(AActor *Defender, float WindowDuration, float AttackSize)
+{
+	// S-17: the window shows nothing; each impact's cue flashes the shield.
+	ClearHideTimer();
+	HideNow();
 }
 
 void UDefensePromptWidget::HidePrompt_Implementation(const FDefenseResult &Result)

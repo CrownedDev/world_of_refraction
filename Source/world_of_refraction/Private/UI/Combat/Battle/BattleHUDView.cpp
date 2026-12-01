@@ -147,11 +147,6 @@ FText BattleHUDView::GetEPLabel()
 	return LOCTEXT("EP", "EP");
 }
 
-FText BattleHUDView::GetAbsorbLabel()
-{
-	return LOCTEXT("Absorb", "Barrier");
-}
-
 bool BattleHUDView::IsOverloaded(int32 Current, int32 Max)
 {
 	return Max > 0 && Current > Max;
@@ -159,7 +154,8 @@ bool BattleHUDView::IsOverloaded(int32 Current, int32 Max)
 
 FText BattleHUDView::FormatAbsorbLine(int32 Current, int32 Max)
 {
-	const FText Pool = FormatPool(GetAbsorbLabel(), Current, Max);
+	// S-17: EP like everyone's; "Barrier" is the damage shield's name (Crown, 2026-12-01).
+	const FText Pool = FormatPool(GetEPLabel(), Current, Max);
 	if (!IsOverloaded(Current, Max))
 	{
 		return Pool;

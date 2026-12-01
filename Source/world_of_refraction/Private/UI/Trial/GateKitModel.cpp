@@ -3,6 +3,7 @@
 #include "UI/Trial/GateKitModel.h"
 
 #include "Character/CharacterData.h"
+#include "Combat/Elements/ElementTable.h"
 #include "Character/PlayerBuild.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -269,6 +270,18 @@ FStartKitPick WoRGateKit::MakeDefaultPick(ECharacterClass Class, const FClassSta
 		Pick.Spells.Append(List.Spells.GetData(), FMath::Min(List.Spells.Num(), StartKitRules::REFRACTOR_SPELLS));
 	}
 	return Pick;
+}
+
+TArray<FCrystalId> WoRGateKit::PickBrokenDarknessCrystals(const FClassStarterList &List)
+{
+	const TArray<FCrystalId> Absorbable = List.Items.FilterByPredicate([](const FCrystalId &Id)
+		{ return ElementTable::ForElement(ItemIdentity::GetElement(Id)).bBDAbsorbable; });
+	TArray<FCrystalId> Picked;
+	for (int32 Index = 0; !Absorbable.IsEmpty() && Index < StartKitRules::BROKEN_DARKNESS_CRYSTALS; ++Index)
+	{
+		Picked.Add(Absorbable[Index % Absorbable.Num()]);
+	}
+	return Picked;
 }
 
 FStartKitPick WoRGateKit::PickFromKit(const FClassDefaultLoadout &Kit)

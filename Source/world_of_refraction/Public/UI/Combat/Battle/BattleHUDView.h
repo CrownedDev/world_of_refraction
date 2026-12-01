@@ -98,8 +98,6 @@ namespace BattleHUDView
 	WORLD_OF_REFRACTION_API FText GetHPLabel();
 	WORLD_OF_REFRACTION_API FText GetEPLabel();
 
-	WORLD_OF_REFRACTION_API FText GetAbsorbLabel();
-
 	WORLD_OF_REFRACTION_API bool IsOverloaded(int32 Current, int32 Max);
 
 	WORLD_OF_REFRACTION_API FText FormatAbsorbLine(int32 Current, int32 Max);

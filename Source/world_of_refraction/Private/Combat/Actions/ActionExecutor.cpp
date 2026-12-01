@@ -3870,6 +3870,12 @@ void UActionExecutor::SpawnProjectileActor(
 		// 4. Launch (activates VFX and starts movement)
 		Projectile->Launch();
 		OnProjectileLaunched.Broadcast(Caster, Projectile); // B-371: the camera's Cast shot
+		const float FlightSpeed = Entry ? Entry->ProjectileSpeed : Skill->ProjectileSpeed;
+		if (FlightSpeed > 0.0f)
+		{
+			// S-17. shortcut: a straight flight at launch speed; a projectile that curves or changes speed lands off its cue.
+			ScheduleDefenseCue(Target, FVector::Dist(Caster->GetActorLocation(), Target->GetActorLocation()) / FlightSpeed);
+		}
 		// B-231b: the clients fly a cosmetic copy (the executor runs on the server only).
 		if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Caster))
 		{
@@ -5639,6 +5645,10 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 	for (const FAnimNotifyEvent &Event : Montage->Notifies)
 	{
 		const UCombatNotify *CN = Cast<UCombatNotify>(Event.Notify);
+		if (CN && IsDefendableNotify(*CN))
+		{
+			ScheduleDefenseCue(nullptr, Event.GetTriggerTime() / Rate);  // S-17
+		}
 		if (!CN || CN->TelegraphLeadSeconds <= 0.0f || CN->Telegraph.VFX.IsNull())
 		{
 			continue; // no telegraph authored on this notify
@@ -5669,6 +5679,56 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 			TelegraphTimerHandles.Add(Handle);
 		}
 	}
+}
+
+bool UActionExecutor::IsDefendableNotify(const UCombatNotify &Notify) const
+{
+	if (Notify.Family == ECombatNotifyFamily::Impact)
+	{
+		return true;
+	}
+	// A cast lands where it is cast, but a projectile lands on arrival: its cue is set at launch (SpawnProjectileActor).
+	const USkillDataBase *Skill = Notify.Family == ECombatNotifyFamily::Cast ? GetCurrentSkillData() : nullptr;
+	return Skill && Skill->CastArray.IsValidIndex(Notify.Index) && Skill->CastArray[Notify.Index].DeliveryType != ESpellDeliveryType::Projectile;
+}
+
+void UActionExecutor::ScheduleDefenseCue(AActor *OnlyDefender, float SecondsToImpact)
+{
+	UWorld *World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const float CueSeconds = DefenseCueRules::GetCueSeconds(SecondsToImpact);
+	const TWeakObjectPtr<AActor> Only = OnlyDefender;
+	const bool bOnlyOne = OnlyDefender != nullptr;
+	auto Fire = [this, Only, bOnlyOne, CueSeconds]()
+	{
+		UDefenseSystem *DefenseSys = GetDefenseSystem();
+		if (!DefenseSys || !CurrentExecutionContext.IsSet() || !CurrentExecutionContext->bInProgress)
+		{
+			return;
+		}
+		// Read at fire time: the windows may open after the montage starts, and a defender already hit for every impact needs no cue.
+		for (const TPair<TWeakObjectPtr<AActor>, FPendingDefenseContext> &Pair : CurrentExecutionContext->PendingDefenses)
+		{
+			AActor *Defender = Pair.Key.Get();
+			const bool bStillToBeHit = Pair.Value.ExpectedImpacts == 0 || Pair.Value.ImpactsLanded < Pair.Value.ExpectedImpacts;  // 0: a timer-closed window
+			if (Defender && bStillToBeHit && (!bOnlyOne || Defender == Only.Get()))
+			{
+				DefenseSys->OnDefenseCueTriggered.Broadcast(Defender, CueSeconds);
+			}
+		}
+	};
+	const float Delay = DefenseCueRules::GetCueDelay(SecondsToImpact);
+	if (Delay <= 0.0f)
+	{
+		Fire();
+		return;
+	}
+	FTimerHandle Handle;
+	World->GetTimerManager().SetTimer(Handle, FTimerDelegate::CreateLambda(Fire), Delay, false);
+	TelegraphTimerHandles.Add(Handle);  // cleared with the telegraphs when the action ends or is cancelled
 }
 
 void UActionExecutor::BindActionAnimationEnd(AActor *Actor)
