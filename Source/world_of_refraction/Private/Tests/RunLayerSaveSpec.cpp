@@ -120,6 +120,36 @@ void FRunLayerSaveSpec::Define()
 		TestTrue(TEXT("The dagger's tier is remembered"), PoolAfter->FindRememberedTier(Dagger, Remembered) && Remembered == RUN_SAVE_FOUND_TIER);
 	});
 
+	It("D-297.2: a saved run's home hold comes back on load, and the run's end puts it back in the pouch", [this]()
+	{
+		FWoRTestWorld World;
+		if (!TestTrue(TEXT("World"), World.Create())) return;
+		UPoolSubsystem *Pool = World.GetSubsystem<UPoolSubsystem>();
+		if (!TestNotNull(TEXT("Pool"), Pool)) return;
+		const FName Owner = TEXT("HoldTester");
+		const FCrystalId Gem(ECrystalType::Garnet, EItemTier::F_Tier);
+		const int32 Held = 4;
+		Pool->CarryOrStore(Owner, Gem, Held);
+		Pool->BeginRunLayer();
+		Pool->HoldHomeItems(Owner, {});
+		if (!TestEqual(TEXT("all held at home"), Pool->GetStoredCount(Gem), Held)) return;
+
+		FSavedRun Saved;
+		FSavedHomeHold &SavedHold = Saved.RunHomeHold.AddDefaulted_GetRef();
+		SavedHold.PouchKey = Owner;
+		FSavedCrystalStack &Stack = SavedHold.Stacks.AddDefaulted_GetRef();
+		Stack.Type = static_cast<uint8>(Gem.Type);
+		Stack.Tier = Gem.Tier;
+		Stack.Count = Held;
+		Pool->DiscardRunLayer();
+		TestTrue(TEXT("a discard forgets the hold, the items stay in storage"), Pool->GetRunHomeHold().IsEmpty() && Pool->GetStoredCount(Gem) == Held);
+		USaveSubsystem::RestoreSavedRunLayer(Saved, *Pool);
+		TestEqual(TEXT("the load brings the hold back"), Pool->GetRunHomeHold().FindRef(Owner).FindRef(Gem), Held);
+		Pool->EndRunLayer();
+		TestEqual(TEXT("the end puts it back in the pouch"), Pool->GetCarriedCount(Owner, Gem), Held);
+		TestEqual(TEXT("storage empty"), Pool->GetStoredCount(Gem), 0);
+	});
+
 	It("saves no run layer when none is open", [this]()
 	{
 		FWoRTestWorld World;

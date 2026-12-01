@@ -60,7 +60,7 @@ void FGateKitSpec::Define()
 		TestEqual(TEXT("Resonator: two rings"), WoRGateKit::MakeDefaultPick(ECharacterClass::Resonator, List).Adapters.Num(), StartKitRules::RESONATOR_ADAPTERS);
 		TestEqual(TEXT("Refractor: three spells"), WoRGateKit::MakeDefaultPick(ECharacterClass::Caster, List).Spells.Num(), StartKitRules::REFRACTOR_SPELLS);
 		TestEqual(TEXT("Generic rows: weapon, two skills and + Add item"), WoRGateKit::GetRowLines(ECharacterClass::Generic, Generic).Num(), 1 + StartKitRules::GENERIC_SKILLS + 1);
-		TestEqual(TEXT("Refractor rows: three spells, no items"), WoRGateKit::GetRowCount(ECharacterClass::Caster, FStartKitPick()), StartKitRules::REFRACTOR_SPELLS);
+		TestEqual(TEXT("Refractor rows: three spells and + Add item (D-297.6)"), WoRGateKit::GetRowCount(ECharacterClass::Caster, FStartKitPick()), StartKitRules::REFRACTOR_SPELLS + 1);
 	});
 
 	It("adds, steps and removes items from the starter list; a member takes no kind twice (Q-S6b)", [this]()
@@ -80,8 +80,11 @@ void FGateKitSpec::Define()
 		TestTrue(TEXT("stepping past the last choice removes the row"), Pick.Items == TArray<FCrystalId>({Sapphire}));
 		const FStartKitPick Back = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick));
 		TestTrue(TEXT("the kit keeps the items"), Back.Items == Pick.Items);
-		TestTrue(TEXT("a Refractor's kit takes none of the picked items, only its Energy Potion (D-292)"),
-				 UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick).ItemPicks == TArray<FCrystalId>({StartKitRules::GetRefractorEnergyPotion()}));
+		TestTrue(TEXT("a Refractor's kit takes the picked items too, and no free Energy Potion (D-297.3, D-297.6)"),
+				 UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick).ItemPicks == Pick.Items);
+		TestEqual(TEXT("2 item slots (D-297.1)"), StartKitRules::STARTER_ITEM_KINDS, 2);
+		TestTrue(TEXT("caps by tier: F 3, fewer above, S 1"), StartKitRules::GetStartItemCap(EItemTier::F_Tier) == 3 &&
+				 StartKitRules::GetStartItemCap(EItemTier::E_Tier) < 3 && StartKitRules::GetStartItemCap(EItemTier::S_Tier) == 1);
 	});
 
 	It("gives a Broken Darkness member 2 absorbable element crystals from the starter list (D-289)", [this]()

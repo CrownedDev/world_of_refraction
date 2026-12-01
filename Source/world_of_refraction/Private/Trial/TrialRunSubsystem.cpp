@@ -153,6 +153,7 @@ namespace
             }
             HomeWearers.Remove(Kit.Key);
             BeginKitRunSkills(Pool, Kit.Key, *Kit.Value);
+            Pool.HoldHomeItems(Kit.Key, Kit.Value->ItemPicks);  // D-297.1, D-297.2
         }
         Pool.TakeHomeGearOnRun(HomeWearers);
     }
@@ -308,7 +309,9 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             {
                 // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit keeps its class kit).
                 FStartKitPick DefaultPick = WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList);
-                DefaultPick.Items.Append(Table->StarterList.Items.GetData(), FMath::Min(Table->StarterList.Items.Num(), StartKitRules::DEFAULT_ITEM_KINDS));
+                // D-297.1: its items are its inventory's first kinds.
+                const TArray<FCrystalId> Owned = WoRGateKit::GetItemChoices(GetGameInstance(), Member.Key);
+                DefaultPick.Items.Append(Owned.GetData(), FMath::Min(Owned.Num(), StartKitRules::DEFAULT_ITEM_KINDS));
                 const FClassDefaultLoadout Default = UClassDefaultLoadoutData::MakeStartKit(Member.Value, DefaultPick);
                 if (HasKitContent(Default))
                 {
@@ -317,14 +320,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
                 }
             }
         }
-        // D-292: a Refractor's kit carries its Energy Potion; a Gate kit saved before S-26 has none.
-        for (TPair<FName, FClassDefaultLoadout> &Gate : GateKits)
-        {
-            if (PartyClasses.FindRef(Gate.Key) == ECharacterClass::Caster)
-            {
-                Gate.Value.ItemPicks.AddUnique(StartKitRules::GetRefractorEnergyPotion());
-            }
-        }
+        // OBSOLETE (D-297.3): D-292's free Refractor Energy Potions were added to every Caster's Gate kit here; gone, remove after PIE.
         TMap<FName, const FClassDefaultLoadout *> Kits;
         for (const TPair<FName, ECharacterClass> &Member : PartyClasses)
         {
@@ -337,18 +333,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             }
         }
         OpenRunLayerWithWornLoadouts(GetGameInstance(), *Pool, Kits);
-        // D-289 point 5: every Broken Darkness member takes element crystals to absorb, whatever kit it starts on (S-19: also with none).
-        for (const FPartyMember &Member : Table && KitParty ? KitParty->Members : TArray<FPartyMember>())
-        {
-            const FName Key = UPoolSubsystem::GetCharacterKey(Member);
-            if (Member.IsBrokenDarkness())
-            {
-                for (const FCrystalId &Crystal : WoRGateKit::PickBrokenDarknessCrystals(Table->StarterList))
-                {
-                    Pool->GiveRunSupply(Key, Crystal, 1);
-                }
-            }
-        }
+        // OBSOLETE (D-297.3): D-289 point 5's free Broken Darkness run crystals (WoRGateKit::PickBrokenDarknessCrystals + GiveRunSupply) were given here; gone, remove after PIE. ED-40b stays.
         GivePortalGear(*Pool);
         UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
         if (PartySession && !Kits.IsEmpty())
