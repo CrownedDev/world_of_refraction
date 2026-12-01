@@ -367,17 +367,13 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 	else if (Class == ECharacterClass::Caster)
 	{
 		Kit.InnateSpellPicks = FirstSet(Pick.Spells, StartKitRules::REFRACTOR_SPELLS);
-		Kit.ItemPicks.Add(StartKitRules::GetRefractorEnergyPotion());  // D-292: a run-only supply of STARTER_ITEM_COUNT (Q-S6d)
 	}
-	if (Class != ECharacterClass::Caster)
+	// D-297.1, D-297.6: every class brings item kinds from its inventory (D-292's free Energy Potion is gone, D-297.3).
+	for (const FCrystalId &Item : Pick.Items)
 	{
-		// Q-S6b
-		for (const FCrystalId &Item : Pick.Items)
+		if (Item.Type != ECrystalType::None && Kit.ItemPicks.Num() < StartKitRules::STARTER_ITEM_KINDS)
 		{
-			if (Item.Type != ECrystalType::None && Kit.ItemPicks.Num() < StartKitRules::STARTER_ITEM_KINDS)
-			{
-				Kit.ItemPicks.AddUnique(StatStone::Normalize(Item));
-			}
+			Kit.ItemPicks.AddUnique(StatStone::Normalize(Item));
 		}
 	}
 	return Kit;

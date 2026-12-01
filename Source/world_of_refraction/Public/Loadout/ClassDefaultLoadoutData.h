@@ -35,16 +35,25 @@ namespace StartKitRules
 	constexpr int32 GENERIC_SKILLS = 2;
 	constexpr int32 RESONATOR_ADAPTERS = 2;
 	constexpr int32 REFRACTOR_SPELLS = 3;
-	// Q-S6b: a Generic's or Resonator's item kinds fill the pouch's starting fight-item slots.
-	constexpr int32 STARTER_ITEM_KINDS = InventoryConstants::ITEM_SLOTS_START;
-	// Q-S6d: each picked kind is a run-only supply of this many (Monster Hunter's supply box); what is left is taken back at run end. TODO: tune.
+	// D-297.1: every class brings this many item stacks from its own inventory. TODO: more slots from the Void Market (Deep pouch, VoidMarketUpgrades.md).
+	constexpr int32 STARTER_ITEM_KINDS = 2;
+	// OBSOLETE (D-297): the run-only supply count (Q-S6d); starting items now come from the inventory, capped by GetStartItemCap.
 	constexpr int32 STARTER_ITEM_COUNT = 2;
-	// D-288: a member with no Gate kit takes the starter list's first this many item kinds.
+	// D-288: a member with no Gate kit takes its inventory's first this many item kinds (D-297.1).
 	constexpr int32 DEFAULT_ITEM_KINDS = 2;
-	// D-289: a Broken Darkness member also starts with this many element crystals (run-only), so its first turn can absorb one.
+	// OBSOLETE (D-297.3): Broken Darkness no longer gets free run crystals.
 	constexpr int32 BROKEN_DARKNESS_CRYSTALS = 2;
-	// D-292: a Refractor's kit also carries the starter list's Energy Potion (F tier, as the whole list).
+	// OBSOLETE (D-297.3): a Refractor no longer gets free run Energy Potions (D-292's 20% refill stays).
 	inline FCrystalId GetRefractorEnergyPotion() { return FCrystalId(ECrystalType::EnergyPotion, EItemTier::F_Tier); }
+
+	// D-297.1: how many of one starting item stack a member brings, by the item's tier: F 3 down to S 1. TODO: the caps between F and S (Crown).
+	constexpr int32 START_ITEM_CAP_F = 3;
+	constexpr int32 START_ITEM_CAP_E_TO_B = 2;
+	constexpr int32 START_ITEM_CAP_A_AND_S = 1;
+	inline int32 GetStartItemCap(EItemTier Tier)
+	{
+		return Tier == EItemTier::F_Tier ? START_ITEM_CAP_F : Tier >= EItemTier::A_Tier ? START_ITEM_CAP_A_AND_S : START_ITEM_CAP_E_TO_B;
+	}
 }
 
 /** The fixed starter list the Gate picks from: the novice kit, all F tier (Design/CharacterDesigns/README.md). (D-288) */
