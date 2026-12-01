@@ -185,3 +185,12 @@ void ABattleTransitionShards::Tick(float DeltaSeconds)
 		Destroy();
 	}
 }
+
+void ABattleTransitionShards::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
+	{
+		Transition->HandleShardsEnded(*this);  // S-14b: never leave the clock running with no shards
+	}
+	Super::EndPlay(EndPlayReason);
+}

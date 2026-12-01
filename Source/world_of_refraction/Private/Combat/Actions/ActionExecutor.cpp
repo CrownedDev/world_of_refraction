@@ -6191,14 +6191,14 @@ void UActionExecutor::ApplySkillEffects(
 
 			// [F] drain — restore that scales with damage dealt. Heals the USER; requires a
 			// valid target (gate above) and an OnHit source condition. Driven by Result.
-			const bool bPayloadRestore = (P.EffectType == ESkillEffectType::HealthRestore ||
-										  P.EffectType == ESkillEffectType::EnergyRestore);
+			const bool bPayloadRestore = SkillEffectClassification::IsHealthRestore(P.EffectType) ||
+										 SkillEffectClassification::IsEnergyRestore(P.EffectType);
 			if (bPayloadRestore && P.DrainPercent > 0.0f && bOnHitSource)
 			{
 				const int32 DrainAmount = FMath::RoundToInt(Result.TotalDamageDealt * P.DrainPercent);
 				if (UCharacterDataComponent *CharComp = User->FindComponentByClass<UCharacterDataComponent>())
 				{
-					if (P.EffectType == ESkillEffectType::HealthRestore)
+					if (SkillEffectClassification::IsHealthRestore(P.EffectType))
 					{
 						// The recipient's HealBlock, its healing-received boost and OnHealingDone (HealActor, B-247).
 						// StatusMgr null: no HealBlock or boost can exist, so heal as before.
@@ -6211,7 +6211,7 @@ void UActionExecutor::ApplySkillEffects(
 						UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Drain healed %s for %d HP (%.0f%% of %d damage)"),
 							   *User->GetName(), Healed, P.DrainPercent * 100.0f, Result.TotalDamageDealt);
 					}
-					else // EnergyRestore
+					else // an EP restore
 					{
 						CharComp->ServerGainEnergy(DrainAmount);
 						UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Drain restored %s for %d EP (%.0f%% of %d damage)"),
