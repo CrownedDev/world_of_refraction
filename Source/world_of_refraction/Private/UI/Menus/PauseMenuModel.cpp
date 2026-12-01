@@ -213,6 +213,15 @@ FText WoRPauseMenu::GetClassLine(const UCharacterData *Data)
 									: ClassName;
 }
 
+int32 WoRPauseMenu::FitFontSize(float WidthAtFull, float ColumnWidth, int32 FullSize, int32 FloorSize)
+{
+	if (WidthAtFull <= ColumnWidth || WidthAtFull <= 0.0f)
+	{
+		return FullSize;
+	}
+	return FMath::Clamp(FMath::FloorToInt(FullSize * ColumnWidth / WidthAtFull), FloorSize, FullSize);
+}
+
 FText WoRPauseMenu::GetSheetLine(const UCharacterData *Data, const FGuid &MemberId, const UWorld *World)
 {
 	return WoRPlayerBuild::IsPlayerCharacter(Data) ? WoRPlayerBuild::GetDetailLine(Data, MemberId, World) : GetClassLine(Data);

@@ -6,6 +6,7 @@
 #include "Brushes/SlateColorBrush.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/ButtonSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -288,6 +289,38 @@ namespace WoRMenuStyle
 			return true;
 		}
 		return false;
+	}
+
+	constexpr float RowPlatePaddingX = 21.0f;
+	constexpr float RowPlatePaddingY = 12.0f;
+
+	/** S-29: a menu row drawn as a flat plate; PaintRowPlates tints it (violet lit, plate grey otherwise). */
+	inline UButton *MakeRowPlate(UWidgetTree *Tree, UWidget *Content)
+	{
+		UButton *Button = Tree->ConstructWidget<UButton>(UButton::StaticClass());
+		FButtonStyle Style = Button->GetStyle();
+		const FSlateColorBrush Flat(FLinearColor::White);
+		Style.SetNormal(Flat);
+		Style.SetHovered(Flat);
+		Style.SetPressed(Flat);
+		Style.SetNormalPadding(FMargin(RowPlatePaddingX, RowPlatePaddingY));
+		Style.SetPressedPadding(FMargin(RowPlatePaddingX, RowPlatePaddingY));
+		Button->SetStyle(Style);
+		if (UButtonSlot *ContentSlot = Cast<UButtonSlot>(Button->AddChild(Content)))
+		{
+			ContentSlot->SetHorizontalAlignment(HAlign_Fill);
+			ContentSlot->SetVerticalAlignment(VAlign_Center);
+		}
+		return Button;
+	}
+
+	inline void PaintRowPlates(TConstArrayView<UButton *> Buttons, int32 &Lit)
+	{
+		PaintButtonList(Buttons, Lit);
+		for (int32 Index = 0; Index < Buttons.Num(); ++Index)
+		{
+			Buttons[Index]->SetBackgroundColor(Index == Lit ? FocusColor : PlateColor);
+		}
 	}
 
 	inline UImage *MakeIcon(UWidgetTree *Tree, float Size)

@@ -7,15 +7,20 @@
 #include "Player/WoRPlayerState.h"
 
 #include "Blueprint/WidgetTree.h"
-#include "Components/Border.h"
-#include "Components/Button.h"
-#include "Components/TextBlock.h"
-#include "Components/VerticalBox.h"
-#include "Components/VerticalBoxSlot.h"
+#include "Character/PlayerBuild.h"
+#include "Components/Spacer.h"
+#include "Currency/CurrencyComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
+#include "Party/Party.h"
+#include "Party/PartySessionSubsystem.h"
+#include "Player/RunStateComponent.h"
+#include "Pool/PoolSubsystem.h"
+#include "Trial/LevelDropPlacement.h"
 #include "Trial/RunRewards.h"
+#include "Trial/TrialData.h"
 #include "Trial/TrialRestSpot.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "Online/HostSuccession.h"
@@ -23,6 +28,8 @@
 #include "UI/Coop/InviteScreenWidget.h"
 #include "UI/Hub/InventoryWidget.h"
 #include "UI/Hub/LevelDropWidget.h"
+#include "UI/Menus/InventoryScreenWidget.h"
+#include "UI/Menus/YesNoBox.h"
 #include "UI/Party/InviteWidget.h"
 #include "Merchant/MerchantData.h"
 #include "Shop/MerchantShopSubsystem.h"
@@ -35,40 +42,91 @@
 
 namespace RestSpotStyle
 {
-	// TODO: style pass (placeholder until the CommonUI screens).
-	const FLinearColor OverlayColor(0.0f, 0.0f, 0.0f, 0.7f);
-	constexpr int32 FontSize = 22;
-	constexpr float RowPadding = 6.0f;
+	using namespace WoRMenuStyle;
+	// TODO: Crown's look pass (S-29, built to run/rest_spot/v2).
+	const FLinearColor OverlayColor(0.0f, 0.0f, 0.0f, 0.45f);
 	constexpr int32 ZOrder = 50;
-
-	UTextBlock *AddText(UWidgetTree *Tree, UVerticalBox *Box)
+	constexpr float RowsWidth = 420.0f;
+	constexpr float PartyWidth = 470.0f;
+	constexpr float SideWidth = 420.0f;
+	constexpr float ConfirmWidth = 640.0f;
+	constexpr float PanelPadding = 24.0f;
+	constexpr float PanelGap = 30.0f;
+	constexpr float MemberNameWidth = 170.0f;
+	constexpr float PoolBarWidth = 120.0f;
+	constexpr float PayoutColumnWidth = 160.0f;
+	constexpr float ChipPaddingX = 15.0f;
+	constexpr float ChipPaddingY = 6.0f;
+	/** A row button stays clickable (SetShown's SelfHitTestInvisible would block the mouse). */
+	void ShowRow(UButton *Button, bool bShown)
 	{
-		UTextBlock *Text = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		FSlateFontInfo Font = Text->GetFont();
-		Font.Size = FontSize;
-		Text->SetFont(Font);
-		Text->SetAutoWrapText(true);
-		if (UVerticalBoxSlot *BoxSlot = Box->AddChildToVerticalBox(Text))
+		if (Button)
 		{
-			BoxSlot->SetPadding(FMargin(RowPadding));
+			Button->SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
-		return Text;
 	}
 
-	UButton *AddButton(UWidgetTree *Tree, UVerticalBox *Box, const FText &Label)
+	UBorder *MakePanel(UWidgetTree *Tree, UWidget *Content)
 	{
-		UButton *Button = Tree->ConstructWidget<UButton>(UButton::StaticClass());
-		UTextBlock *Text = Tree->ConstructWidget<UTextBlock>(UTextBlock::StaticClass());
-		FSlateFontInfo Font = Text->GetFont();
-		Font.Size = FontSize;
-		Text->SetFont(Font);
-		Text->SetText(Label);
-		Button->AddChild(Text);
-		if (UVerticalBoxSlot *BoxSlot = Box->AddChildToVerticalBox(Button))
+		UBorder *Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Panel->SetBrushColor(PanelColor);
+		Panel->SetPadding(FMargin(PanelPadding));
+		Panel->SetContent(Content);
+		return Panel;
+	}
+
+	void AddFill(UWidgetTree *Tree, UHorizontalBox *Row)
+	{
+		AddToRow(Row, Tree->ConstructWidget<USpacer>(USpacer::StaticClass()))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
+	/** A left-column row: its label, and a badge on the right. */
+	UButton *MakeRow(UWidgetTree *Tree, UVerticalBox *Rows, const FText &Label, TObjectPtr<UTextBlock> *OutLabel = nullptr,
+					 TObjectPtr<UTextBlock> *OutBadge = nullptr)
+	{
+		UHorizontalBox *Content = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		UTextBlock *LabelText = MakeText(Tree, RowFontSize, TextColor, true);
+		LabelText->SetText(Label);
+		AddToRow(Content, LabelText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		UTextBlock *Badge = MakeText(Tree, LineFontSize, CyanColor, true);
+		AddToRow(Content, Badge, FMargin(WordGap, 0.0f, 0.0f, 0.0f));
+		UButton *Button = MakeRowPlate(Tree, Content);
+		AddToColumn(Rows, Button, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+		if (OutLabel)
 		{
-			BoxSlot->SetPadding(FMargin(RowPadding));
+			*OutLabel = LabelText;
+		}
+		if (OutBadge)
+		{
+			*OutBadge = Badge;
 		}
 		return Button;
+	}
+
+	TArray<const FPartyMember *> GatherMembers(const UGameInstance *GI)
+	{
+		TArray<const FPartyMember *> Members;
+		const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+		if (const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr)
+		{
+			for (const FPartyMember &Member : Party->Members)
+			{
+				if (Member.CharacterData)
+				{
+					Members.Add(&Member);
+				}
+			}
+		}
+		return Members;
+	}
+
+	FText MemberName(const UWorld *World, const FPartyMember &Member)
+	{
+		// D-241
+		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+		const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+		const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		return WoRPlayerBuild::GetMemberListName(Member, Party ? TConstArrayView<FPartyMember>(Party->Members) : TConstArrayView<FPartyMember>(), World);
 	}
 }
 
@@ -88,54 +146,161 @@ URestSpotWidget *URestSpotWidget::Open(APlayerController *PC)
 	InputMode.SetWidgetToFocus(Widget->TakeWidget());
 	PC->SetInputMode(InputMode);
 	PC->SetShowMouseCursor(true);
-	WoRMenuStyle::PaintButtonList(WoRMenuStyle::GatherButtons(Widget->WidgetTree), Widget->LitButton);  // S-25: focus on the lit row
+	WoRMenuStyle::PaintRowPlates(WoRMenuStyle::GatherButtons(Widget->WidgetTree), Widget->LitButton);  // S-25: focus on the lit row
 	return Widget;
 }
 
 TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 {
+	using namespace RestSpotStyle;
 	if (WidgetTree && !WidgetTree->RootWidget)
 	{
-		UBorder *Overlay = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Overlay"));
-		Overlay->SetBrushColor(RestSpotStyle::OverlayColor);
-		Overlay->SetHorizontalAlignment(HAlign_Center);
-		Overlay->SetVerticalAlignment(VAlign_Center);
-		WidgetTree->RootWidget = Overlay;
+		UOverlay *Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("Root"));
+		WidgetTree->RootWidget = Root;
+		UBorder *Screen = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Overlay"));
+		Screen->SetBrushColor(OverlayColor);
+		Screen->SetPadding(FMargin(ScreenPadding));
+		UOverlaySlot *ScreenSlot = Root->AddChildToOverlay(Screen);
+		ScreenSlot->SetHorizontalAlignment(HAlign_Fill);
+		ScreenSlot->SetVerticalAlignment(VAlign_Fill);
+		UVerticalBox *Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		Screen->SetContent(Main);
 
-		UVerticalBox *Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Rows"));
-		Overlay->SetContent(Box);
+		// Header: title and the spot kind · trial; the run wallet chip on the right.
+		UHorizontalBox *Top = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		UVerticalBox *Titles = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		UTextBlock *Title = MakeText(WidgetTree, TitleFontSize, TextColor, true);
+		Title->SetText(LOCTEXT("Title", "Rest spot"));
+		AddToColumn(Titles, Title);
+		SubtitleText = MakeText(WidgetTree, SubtitleFontSize, DimColor);
+		AddToColumn(Titles, SubtitleText);
+		AddToRow(Top, Titles);
+		AddFill(WidgetTree, Top);
+		UBorder *Chip = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Chip->SetBrushColor(PlateColor);
+		Chip->SetPadding(FMargin(ChipPaddingX, ChipPaddingY));
+		PrismsText = MakeText(WidgetTree, RowFontSize, CyanColor, true);
+		Chip->SetContent(PrismsText);
+		AddToRow(Top, Chip, FMargin(0.0f), VAlign_Top);
+		AddToColumn(Main, Top, FMargin(0.0f, 0.0f, 0.0f, SectionGap * 2.0f));
 
-		RestSpotStyle::AddText(WidgetTree, Box)->SetText(LOCTEXT("Rested", "The party is restored."));
-		ServiceText = RestSpotStyle::AddText(WidgetTree, Box);
-		PayoutText = RestSpotStyle::AddText(WidgetTree, Box);
-		UButton *LevelUpButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("LevelUp", "Level up"));
+		UHorizontalBox *Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		UVerticalBox *Rows = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		LevelUpButton = MakeRow(WidgetTree, Rows, LOCTEXT("LevelUp", "Level up"), nullptr, &LevelUpBadge);
 		LevelUpButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleLevelUpClicked);
-		// TODO: a server RPC so a client places its own pillar levels at the host's rest spot.
-		const bool bMenuOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
-		LevelUpButton->SetVisibility(bMenuOnClient ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-		RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Inventory", "Inventory"))
-			->OnClicked.AddDynamic(this, &URestSpotWidget::HandleInventoryClicked);
+		InventoryButton = MakeRow(WidgetTree, Rows, LOCTEXT("Inventory", "Inventory"));
+		InventoryButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleInventoryClicked);
 		// D-214
-		ServiceButton = RestSpotStyle::AddButton(WidgetTree, Box, FText::GetEmpty());
+		ServiceButton = MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ServiceLabel);
 		ServiceButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleServiceClicked);
-		ReviveButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Revive", "Revive"));
+		ReviveButton = MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ReviveLabel, &ReviveBadge);
 		ReviveButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleReviveClicked);
-		ReviveLabel = Cast<UTextBlock>(ReviveButton->GetChildAt(0));
-		VoteText = RestSpotStyle::AddText(WidgetTree, Box);
-		VoteYesButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("VoteYes", "Yes"));
-		VoteYesButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleVoteYesClicked);
-		VoteNoButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("VoteNo", "No"));
-		VoteNoButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleVoteNoClicked);
-		HandOverButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("HandOver", "Hand over host"));
-		HandOverButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleHandOverClicked);
-		InviteButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Invite", "Invite"));
+		InviteButton = MakeRow(WidgetTree, Rows, LOCTEXT("Invite", "Invite"));
 		InviteButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleInviteClicked);
-		LeaveButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Extract", "Extract"));  // D-186
+		HandOverButton = MakeRow(WidgetTree, Rows, LOCTEXT("HandOver", "Hand over host"));
+		HandOverButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleHandOverClicked);
+		LeaveButton = MakeRow(WidgetTree, Rows, LOCTEXT("Extract", "Extract"), &LeaveLabel);  // D-186
 		LeaveButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleLeaveClicked);
-		ConfirmText = RestSpotStyle::AddText(WidgetTree, Box);
-		ConfirmButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("ConfirmLeave", "Leave"));
-		ConfirmButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleConfirmLeaveClicked);
-		RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Close", "Close"))->OnClicked.AddDynamic(this, &URestSpotWidget::HandleCloseClicked);
+		AddToRow(Body, MakeSized(WidgetTree, RowsWidth, 0.0f, Rows), FMargin(0.0f), VAlign_Top);
+
+		// Middle: the party restored.
+		UVerticalBox *Party = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		UTextBlock *Restored = MakeText(WidgetTree, RowFontSize, CyanColor, true);
+		Restored->SetText(LOCTEXT("Rested", "The party is restored."));
+		AddToColumn(Party, Restored, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		for (int32 Index = 0; Index < PartyConstants::MAX_PARTY_MEMBERS; ++Index)
+		{
+			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			UTextBlock *Name = MakeText(WidgetTree, LineFontSize, TextColor, true);
+			Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+			AddToRow(Line, MakeSized(WidgetTree, MemberNameWidth, 0.0f, Name));
+			UProgressBar *HP = nullptr;
+			UTextBlock *HPValue = nullptr;
+			AddToRow(Line, MakeSized(WidgetTree, PoolBarWidth, BarWithValueHeight, MakeBarWithValue(WidgetTree, HPColor, HP, HPValue)),
+					 FMargin(WordGap, 0.0f));
+			UProgressBar *EP = nullptr;
+			UTextBlock *EPValue = nullptr;
+			AddToRow(Line, MakeSized(WidgetTree, PoolBarWidth, BarWithValueHeight, MakeBarWithValue(WidgetTree, EPColor, EP, EPValue)),
+					 FMargin(WordGap, 0.0f, 0.0f, 0.0f));
+			AddToColumn(Party, Line, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+			MemberRows.Add(Line);
+			MemberNames.Add(Name);
+			HPBars.Add(HP);
+			HPValues.Add(HPValue);
+			EPBars.Add(EP);
+			EPValues.Add(EPValue);
+		}
+		PartyPanel = MakeSized(WidgetTree, PartyWidth, 0.0f, MakePanel(WidgetTree, Party));
+		AddToRow(Body, PartyPanel, FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Top);
+
+		// Right: the lit row described (or the revive vote).
+		UVerticalBox *Side = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		SideHeading = MakeText(WidgetTree, NameFontSize, TextColor, true);
+		AddToColumn(Side, SideHeading, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+		SideBody = MakeWrappedText(WidgetTree, LineFontSize, TextColor);
+		AddToColumn(Side, SideBody, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		for (int32 Index = 0; Index < MAX_SIDE_LINES; ++Index)
+		{
+			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			UTextBlock *Label = MakeText(WidgetTree, LineFontSize, DimColor, true);
+			Label->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
+			AddToRow(Line, Label)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			UTextBlock *Value = MakeText(WidgetTree, LineFontSize, TextColor, true);
+			AddToRow(Line, Value, FMargin(WordGap, 0.0f, 0.0f, 0.0f));
+			AddToColumn(Side, Line, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+			SideLineRows.Add(Line);
+			SideLineLabels.Add(Label);
+			SideLineValues.Add(Value);
+		}
+		SideFoot = MakeText(WidgetTree, LineFontSize, CyanColor, true);
+		AddToColumn(Side, SideFoot, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+		SideNote = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
+		AddToColumn(Side, SideNote, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
+		AddToRow(Body, MakeSized(WidgetTree, SideWidth, 0.0f, MakePanel(WidgetTree, Side)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Top);
+		AddToColumn(Main, Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+
+		HintBar = MakeHintBar(WidgetTree);
+		AddToColumn(Main, HintBar)->SetHorizontalAlignment(HAlign_Right);
+
+		// Extract / Leave confirm, over the menu. (D-286)
+		UVerticalBox *Confirm = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		ConfirmText = MakeWrappedText(WidgetTree, LineFontSize, TextColor);
+		AddToColumn(Confirm, ConfirmText, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		UVerticalBox *Table = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		const FText Headers[] = {FText::GetEmpty(), LOCTEXT("Earned", "Earned"), LOCTEXT("YouGet", "You get")};
+		const FText Kinds[] = {LOCTEXT("Gold", "Gold"), LOCTEXT("DormantEssence", "Dormant Essence")};
+		for (int32 Line = 0; Line <= UE_ARRAY_COUNT(Kinds); ++Line)
+		{
+			UHorizontalBox *Cells = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			for (int32 Column = 0; Column < UE_ARRAY_COUNT(Headers); ++Column)
+			{
+				UTextBlock *Cell = MakeText(WidgetTree, LineFontSize, Line == 0 || Column == 1 ? DimColor : TextColor, Line == 0 || Column > 0);
+				Cell->SetJustification(Column == 0 ? ETextJustify::Left : ETextJustify::Right);
+				if (Line == 0)
+				{
+					Cell->SetText(Headers[Column]);
+				}
+				else if (Column == 0)
+				{
+					Cell->SetText(Kinds[Line - 1]);
+				}
+				else
+				{
+					PayoutValues.Add(Cell);
+				}
+				AddToRow(Cells, MakeSized(WidgetTree, Column == 0 ? PayoutColumnWidth * 1.5f : PayoutColumnWidth, 0.0f, Cell));
+			}
+			AddToColumn(Table, Cells, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+		}
+		PayoutTable = Table;
+		AddToColumn(Confirm, Table, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		YesNoBox = CreateWidget<UWoRYesNoBox>(this, UWoRYesNoBox::StaticClass());
+		AddToColumn(Confirm, YesNoBox);
+		ConfirmPanel = MakeSized(WidgetTree, ConfirmWidth, 0.0f, MakePanel(WidgetTree, Confirm));
+		UOverlaySlot *ConfirmSlot = Root->AddChildToOverlay(ConfirmPanel);
+		ConfirmSlot->SetHorizontalAlignment(HAlign_Center);
+		ConfirmSlot->SetVerticalAlignment(VAlign_Center);
+		SetShown(ConfirmPanel, false);
 		SetIsFocusable(true);
 	}
 	return Super::RebuildWidget();
@@ -150,7 +315,7 @@ void URestSpotWidget::NativeConstruct()
 	}
 	const bool bOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
 	Spot = bOnClient ? Cast<ATrialRestSpot>(ATrialMapFeature::FindNearestInRange(GetOwningPlayerPawn())) : WoRRestSpot::FindRestingSpot(GetWorld());
-	Refresh();
+	HandleReviveVoteChanged();
 }
 
 void URestSpotWidget::NativeDestruct()
@@ -164,27 +329,61 @@ void URestSpotWidget::NativeDestruct()
 
 void URestSpotWidget::HandleReviveVoteChanged()
 {
+	// A vote waiting on this player lights its row, so the vote panel and its A / X answers are in front.
+	if (IsMyVoteTurn())
+	{
+		LitButton = WoRMenuStyle::GatherButtons(WidgetTree).IndexOfByKey(ReviveButton);
+	}
 	Refresh();
 }
 
-void URestSpotWidget::HandleVoteYesClicked()
+bool URestSpotWidget::IsLit(const UButton *Button) const
 {
-	URestSpotWidget::CastReviveVoteFor(GetOwningPlayer(), true);
+	const TArray<UButton *> Buttons = WoRMenuStyle::GatherButtons(WidgetTree);
+	return Button && Buttons.IsValidIndex(LitButton) && Buttons[LitButton] == Button;
 }
 
-void URestSpotWidget::HandleVoteNoClicked()
+bool URestSpotWidget::IsVoteOpen() const
 {
-	URestSpotWidget::CastReviveVoteFor(GetOwningPlayer(), false);
+	const AWoRGameState *GameState = GetWorld() ? GetWorld()->GetGameState<AWoRGameState>() : nullptr;
+	return GameState && GameState->GetReviveVote().bOpen;
+}
+
+bool URestSpotWidget::IsMyVoteTurn() const
+{
+	// Q-187e
+	const AWoRGameState *GameState = GetWorld() ? GetWorld()->GetGameState<AWoRGameState>() : nullptr;
+	const APlayerState *Me = GetOwningPlayer() ? GetOwningPlayer()->PlayerState.Get() : nullptr;
+	return GameState && Me && GameState->GetReviveVote().bOpen && ReviveVote::IsWaitingFor(GameState->GetReviveVote(), Me->GetPlayerId());
+}
+
+int32 URestSpotWidget::GetRevivalNumber() const
+{
+	const bool bOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
+	return bOnClient ? HostRevivalNumber : WoRRestSpot::GetNextRevivalNumber(GetWorld());
+}
+
+FText URestSpotWidget::GetReviveOpponent() const
+{
+	// Q-450, D-187
+	const bool bOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
+	return bOnClient ? HostOpponentName : WoRRestSpot::GetReviveOpponentName(GetWorld());
 }
 
 void URestSpotWidget::Refresh()
 {
+	using namespace RestSpotStyle;
+	if (!LeaveButton || !SideHeading)
+	{
+		return;
+	}
+	const UWorld *World = GetWorld();
 	const UGameInstance *GI = GetGameInstance();
 	const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	// Q-187e
-	const bool bOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
+	const bool bOnClient = World && World->GetNetMode() == NM_Client;
 	// D-186
-	const bool bCanLeave = bOnClient || WoRRestSpot::CanExtractHere(GetWorld());
+	const bool bCanLeave = bOnClient || WoRRestSpot::CanExtractHere(World);
 	if (!bCanLeave)
 	{
 		bConfirmingLeave = false;
@@ -192,118 +391,228 @@ void URestSpotWidget::Refresh()
 	// D-214
 	const ATrialRestSpot *Here = Spot.Get();
 	const ERestService Service = Here ? Here->GetService() : ERestService::None;
-	if (ServiceText)
+	const UTrialData *Trial = Run ? Run->GetActiveTrial() : nullptr;
+	const FText TrialName = Trial && !Trial->Name.IsEmpty() ? Trial->Name : LOCTEXT("TrialTitle", "Trial");
+	const FText Kind = WoRGameNames::GetRestServiceName(Service);
+	SubtitleText->SetText(Kind.IsEmpty() ? TrialName : FText::Format(LOCTEXT("Subtitle", "{0} · {1}"), Kind, TrialName));
+	const APlayerController *PC = GetOwningPlayer();
+	const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
+	const UCurrencyComponent *Wallet = Player ? Player->GetWallet() : nullptr;
+	PrismsText->SetText(FText::Format(LOCTEXT("Prisms", "{0}  {1}"), FText::AsNumber(Wallet ? Wallet->GetBalance(ECurrencyType::Gold) : 0),
+									  WoRGameNames::GetCurrencyName(ECurrencyType::Gold)));  // D-159
+
+	// TODO: a server RPC so a client places its own pillar levels at the host's rest spot.
+	ShowRow(LevelUpButton, !bOnClient);
+	int32 Unspent = 0;
+	for (const FPartyMember *Member : GatherMembers(GI))
 	{
+		Unspent += URunStateComponent::GetUnspentLevels(this, UPoolSubsystem::GetCharacterKey(*Member));
+	}
+	LevelUpBadge->SetText(Unspent > 0 ? FText::Format(LOCTEXT("Badge", "+{0}"), FText::AsNumber(Unspent)) : FText::GetEmpty());
+	// D-178
+	EMerchantType Vendor = EMerchantType::Blacksmith;
+	const bool bIsVendor = WoRRestSpot::GetServiceVendor(Service, Vendor);
+	ShowRow(ServiceButton, bIsVendor);
+	ServiceLabel->SetText(bIsVendor ? WoRGameNames::GetMerchantTypeName(Vendor) : FText::GetEmpty());
+	const bool bCanRevive = bOnClient ? bHostCanRevive : WoRRestSpot::CanReviveHere(World);
+	const bool bVoteOpen = IsVoteOpen();
+	ShowRow(ReviveButton, bCanRevive || bVoteOpen);
+	ReviveLabel->SetText(bVoteOpen ? LOCTEXT("ReviveVoteOpen", "Revive: vote open")
+								   : FText::Format(LOCTEXT("ReviveLabel", "Revive the {0}"), GetReviveOpponent()));
+	ReviveBadge->SetText(bVoteOpen ? FText::GetEmpty()
+								   : FText::Format(LOCTEXT("ReviveBadge", "{0} of {1}"), FText::AsNumber(GetRevivalNumber()),
+												   FText::AsNumber(MiniBossRevival::MAX_REVIVALS)));
+	ShowRow(InviteButton, World && !bOnClient);
+	const UWoRHostHandOverSubsystem *HandOver = GI ? GI->GetSubsystem<UWoRHostHandOverSubsystem>() : nullptr;
+	ShowRow(HandOverButton, HandOver && World && WoRHostSuccession::CanHandOverFrom(World->GetNetMode(), HandOver->GetKnownOrder().Num()));
+	ShowRow(LeaveButton, bCanLeave);
+	LeaveLabel->SetText(bOnClient ? LOCTEXT("LeaveSession", "Leave") : LOCTEXT("Extract", "Extract"));
+
+	// Extract / Leave confirm: the leave text, the Earned / You get table for the host. (ER-65d, D-189)
+	SetShown(ConfirmPanel, bConfirmingLeave);
+	if (!bConfirmingLeave && YesNoBox && YesNoBox->IsOpen())
+	{
+		YesNoBox->Close();
+	}
+	ConfirmText->SetText(bOnClient ? LOCTEXT("LeaveSessionConfirm", "Leave your friends' run? You go back to your hub; this run's rewards stay with them.")
+								   : WoRRestSpot::GetLeaveConfirmText());
+	SetShown(PayoutTable, !bOnClient);
+	const FRunPayout Earned = Run ? Run->GetRunEndPayoutIf(false) : FRunPayout();
+	const FRunPayout YouGet = Run ? Run->GetRunEndPayoutIf(true) : FRunPayout();
+	const int32 Values[] = {Earned.HubGold, YouGet.HubGold, Earned.GetDormantEssence(), YouGet.GetDormantEssence()};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Values) && PayoutValues.IsValidIndex(Index); ++Index)
+	{
+		PayoutValues[Index]->SetText(FText::AsNumber(Values[Index]));
+	}
+
+	const TArray<UButton *> Buttons = WoRMenuStyle::GatherButtons(WidgetTree);
+	WoRMenuStyle::PaintRowPlates(Buttons, LitButton);
+	for (UButton *Button : Buttons)
+	{
+		// Under the confirm the rows take no mouse clicks (keys already go to the Yes / No box).
+		if (WoRMenuStyle::IsButtonShown(Button))
+		{
+			Button->SetVisibility(bConfirmingLeave ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Visible);
+		}
+	}
+	RefreshParty();
+	RefreshSide();
+}
+
+void URestSpotWidget::RefreshParty()
+{
+	using namespace RestSpotStyle;
+	const TArray<const FPartyMember *> Members = GatherMembers(GetGameInstance());
+	for (int32 Index = 0; Index < MemberRows.Num(); ++Index)
+	{
+		const bool bShown = Members.IsValidIndex(Index);
+		SetShown(MemberRows[Index], bShown);
+		if (!bShown)
+		{
+			continue;
+		}
+		const WoRLevelDrops::FShownPools Pools = WoRLevelDrops::GetShownPools(GetWorld(), *Members[Index]);
+		MemberNames[Index]->SetText(MemberName(GetWorld(), *Members[Index]));
+		HPBars[Index]->SetPercent(Pools.MaxHP > 0 ? static_cast<float>(Pools.HP) / Pools.MaxHP : 0.0f);
+		HPValues[Index]->SetText(FText::Format(LOCTEXT("Pool", "{0}/{1}"), FText::AsNumber(Pools.HP), FText::AsNumber(Pools.MaxHP)));
+		EPBars[Index]->SetPercent(Pools.MaxEP > 0 ? static_cast<float>(Pools.EP) / Pools.MaxEP : 0.0f);
+		EPValues[Index]->SetText(FText::Format(LOCTEXT("Pool", "{0}/{1}"), FText::AsNumber(Pools.EP), FText::AsNumber(Pools.MaxEP)));
+	}
+}
+
+void URestSpotWidget::SetSideLines(const TArray<TPair<FText, FText>> &Lines, const TArray<FLinearColor> &Colors)
+{
+	for (int32 Index = 0; Index < SideLineRows.Num(); ++Index)
+	{
+		const bool bShown = Lines.IsValidIndex(Index);
+		WoRMenuStyle::SetShown(SideLineRows[Index], bShown);
+		SideLineLabels[Index]->SetText(bShown ? Lines[Index].Key : FText::GetEmpty());
+		SideLineValues[Index]->SetText(bShown ? Lines[Index].Value : FText::GetEmpty());
+		SideLineValues[Index]->SetColorAndOpacity(FSlateColor(Colors.IsValidIndex(Index) ? Colors[Index] : WoRMenuStyle::TextColor));
+	}
+}
+
+void URestSpotWidget::RefreshSide()
+{
+	using namespace RestSpotStyle;
+	const UWorld *World = GetWorld();
+	const bool bOnClient = World && World->GetNetMode() == NM_Client;
+	const ATrialRestSpot *Here = Spot.Get();
+	const bool bVotePanel = IsLit(ReviveButton) && IsVoteOpen();
+	SetShown(PartyPanel, !bVotePanel);
+	TArray<TPair<FText, FText>> Lines;
+	TArray<FLinearColor> Colors;
+	FText Heading;
+	FText Body;
+	FText Foot;
+	FText Note;
+	const FText ReviveMeaning = FText::Format(LOCTEXT("ReviveMeaning", "It comes back one tier stronger, its level drops at the higher tier (revival {0} of {1})."),
+											  FText::AsNumber(GetRevivalNumber()), FText::AsNumber(MiniBossRevival::MAX_REVIVALS));  // ER-09c
+	if (bVotePanel)
+	{
+		// §3: the revive vote. (Q-187e)
+		const AWoRGameState *GameState = World->GetGameState<AWoRGameState>();
+		const FReviveVote &Vote = GameState->GetReviveVote();
+		Heading = FText::Format(LOCTEXT("VoteHeading", "Revive the {0}?"), GetReviveOpponent());
+		Body = FText::Format(LOCTEXT("VoteBody", "{0}\nEveryone must agree."), ReviveMeaning);
+		for (const int32 VoterId : Vote.VoterIds)
+		{
+			const TObjectPtr<APlayerState> *Voter = GameState->PlayerArray.FindByPredicate([VoterId](const APlayerState *Each) { return Each && Each->GetPlayerId() == VoterId; });
+			const bool bYes = Vote.YesIds.Contains(VoterId);
+			Lines.Add({Voter ? FText::FromString((*Voter)->GetPlayerName()) : FText::AsNumber(VoterId), bYes ? LOCTEXT("VotedYes", "Yes") : INVTEXT("…")});
+			Colors.Add(bYes ? GoodColor : DimColor);
+		}
+		Foot = FText::Format(LOCTEXT("VoteCount", "{0} of {1} said yes"), FText::AsNumber(Vote.YesIds.Num()), FText::AsNumber(Vote.VoterIds.Num()));
+	}
+	else if (IsLit(LevelUpButton))
+	{
+		Heading = LOCTEXT("LevelUp", "Level up");
+		Body = LOCTEXT("LevelUpBody", "Place the pillar points your party has banked.");
+		for (const FPartyMember *Member : GatherMembers(GetGameInstance()))
+		{
+			const int32 Points = URunStateComponent::GetUnspentLevels(this, UPoolSubsystem::GetCharacterKey(*Member));
+			Lines.Add({MemberName(World, *Member), Points > 0 ? FText::Format(LOCTEXT("Badge", "+{0}"), FText::AsNumber(Points)) : INVTEXT("—")});
+			Colors.Add(Points > 0 ? CyanColor : OffColor);
+		}
 		// D-289: replaces the one awake shrine per run
-		const FText Line = !Here ? FText::GetEmpty()
-						   : Here->IsMiniBossSpot() ? LOCTEXT("FreePoints", "Where a mini-boss fell: the first rest here gives each member a free pillar point, placed under Level up.")
-						   : Here->IsRunStartSpot() ? LOCTEXT("RunStartPoints", "The first rest here gives each member a free pillar point, and each can buy one more: under Level up.")
-						   : bOnClient ? LOCTEXT("PointsSoldGuest", "Pillar points are sold here, at a high price. Only the host can buy for now.")
-									   : LOCTEXT("PointsSold", "Pillar points are sold here, at a high price: under Level up.");
-		ServiceText->SetText(Line);
-		ServiceText->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+		Note = !Here ? FText::GetEmpty()
+			   : Here->IsMiniBossSpot() ? LOCTEXT("FreePoints", "Where a mini-boss fell: the first rest here gives each member a free pillar point, placed under Level up.")
+			   : Here->IsRunStartSpot() ? LOCTEXT("RunStartPoints", "The first rest here gives each member a free pillar point, and each can buy one more: under Level up.")
+			   : bOnClient				? LOCTEXT("PointsSoldGuest", "Pillar points are sold here, at a high price. Only the host can buy for now.")
+										: LOCTEXT("PointsSold", "Pillar points are sold here, at a high price: under Level up.");
 	}
-	if (ServiceButton)
+	else if (IsLit(InventoryButton))
 	{
-		// D-178
-		EMerchantType Vendor = EMerchantType::Blacksmith;
-		const bool bIsVendor = WoRRestSpot::GetServiceVendor(Service, Vendor);
-		ServiceButton->SetVisibility(bIsVendor ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		if (UTextBlock *ServiceLabel = bIsVendor ? Cast<UTextBlock>(ServiceButton->GetChildAt(0)) : nullptr)
-		{
-			ServiceLabel->SetText(WoRGameNames::GetMerchantTypeName(Vendor));
-		}
+		Heading = LOCTEXT("Inventory", "Inventory");
+		Body = LOCTEXT("InventoryBody", "Look at, use and give the party's items.");
 	}
-	if (UTextBlock *LeaveLabel = LeaveButton ? Cast<UTextBlock>(LeaveButton->GetChildAt(0)) : nullptr)
+	else if (IsLit(ServiceButton))
 	{
-		LeaveLabel->SetText(bOnClient ? LOCTEXT("LeaveSession", "Leave") : LOCTEXT("Extract", "Extract"));
+		Heading = ServiceLabel->GetText();
+		Body = FText::Format(LOCTEXT("VendorBody", "Opens the {0}'s screen."), Heading);
 	}
-	if (LeaveButton)
+	else if (IsLit(ReviveButton))
 	{
-		LeaveButton->SetVisibility(bCanLeave ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		Heading = ReviveLabel->GetText();
+		Body = FText::Format(LOCTEXT("ReviveBody", "{0}\nEveryone outside a fight must agree."), ReviveMeaning);
 	}
-	if (PayoutText)
+	else if (IsLit(InviteButton))
 	{
-		PayoutText->SetVisibility(bOnClient || !bCanLeave ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-		const FRunPayout Earned = Run ? Run->GetRunEndPayout() : FRunPayout();
-		PayoutText->SetText(FText::Format(LOCTEXT("EarnedDormant", "Earned so far: {0} Gold, {1} Dormant Essence (leaving now pays {2}%)."),
-										  FText::AsNumber(Earned.HubGold), FText::AsNumber(Earned.GetDormantEssence()),
-										  FText::AsNumber(FMath::RoundToInt(RunRewards::LEAVE_EARLY_SHARE * 100.0f))));
+		Heading = LOCTEXT("Invite", "Invite");
+		Body = LOCTEXT("InviteBody", "Invite friends into this run; the party waits here.");
 	}
-	if (ConfirmText)
+	else if (IsLit(HandOverButton))
 	{
-		const FText Confirm = bOnClient ? LOCTEXT("LeaveSessionConfirm", "Leave your friends' run? You go back to your hub; this run's rewards stay with them.")
-										: WoRRestSpot::GetLeaveConfirmText();
-		ConfirmText->SetText(bConfirmingLeave ? Confirm : FText::GetEmpty());
+		Heading = LOCTEXT("HandOver", "Hand over host");
+		Body = LOCTEXT("HandOverBody", "Hand the run to the next player.");
 	}
-	if (ConfirmButton)
+	else if (IsLit(LeaveButton))
 	{
-		ConfirmButton->SetVisibility(bConfirmingLeave ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		Heading = LeaveLabel->GetText();
+		Body = bOnClient ? LOCTEXT("LeaveBody", "Go back to your hub; this run's rewards stay with your friends.")
+						 : LOCTEXT("ExtractBody", "Leave the trial now and keep half of what you earned.");
 	}
-	if (HandOverButton)
-	{
-		const UWoRHostHandOverSubsystem *HandOver = GI ? GI->GetSubsystem<UWoRHostHandOverSubsystem>() : nullptr;
-		const UWorld *World = GetWorld();
-		const bool bCanHandOver = HandOver && World && WoRHostSuccession::CanHandOverFrom(World->GetNetMode(), HandOver->GetKnownOrder().Num());
-		HandOverButton->SetVisibility(bCanHandOver ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-	}
-	if (InviteButton)
-	{
-		const UWorld *World = GetWorld();
-		InviteButton->SetVisibility(World && World->GetNetMode() != NM_Client ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-	}
-	const bool bCanRevive = bOnClient ? bHostCanRevive : WoRRestSpot::CanReviveHere(GetWorld());
-	// Q-187e
-	const AWoRGameState *GameState = GetWorld() ? GetWorld()->GetGameState<AWoRGameState>() : nullptr;
-	const FReviveVote *Vote = GameState ? &GameState->GetReviveVote() : nullptr;
-	const APlayerState *Me = GetOwningPlayer() ? GetOwningPlayer()->PlayerState.Get() : nullptr;
-	const bool bVoteOpen = Vote && Vote->bOpen;
-	const bool bMyTurn = bVoteOpen && Me && ReviveVote::IsWaitingFor(*Vote, Me->GetPlayerId());
-	if (ReviveButton)
-	{
-		ReviveButton->SetVisibility(bCanRevive && !bVoteOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-	}
-	if (VoteText)
-	{
-		VoteText->SetVisibility(bVoteOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		if (bVoteOpen)
-		{
-			VoteText->SetText(FText::Format(LOCTEXT("VoteLine", "Revive vote: {0} of {1} said yes (everyone outside a fight must agree)"),
-											FText::AsNumber(Vote->YesIds.Num()), FText::AsNumber(Vote->VoterIds.Num())));
-		}
-	}
-	for (UButton *Answer : {VoteYesButton.Get(), VoteNoButton.Get()})
-	{
-		if (Answer)
-		{
-			Answer->SetVisibility(bMyTurn ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-		}
-	}
-	const int32 RevivalNumber = bOnClient ? HostRevivalNumber : WoRRestSpot::GetNextRevivalNumber(GetWorld());
-	if (ReviveLabel && bCanRevive)
-	{
-		// Q-450, D-187
-		const FText Opponent = bOnClient ? HostOpponentName : WoRRestSpot::GetReviveOpponentName(GetWorld());
-		ReviveLabel->SetText(WoRRestSpot::MakeReviveRowText(Opponent, RevivalNumber));
-	}
-	WoRMenuStyle::PaintButtonList(WoRMenuStyle::GatherButtons(WidgetTree), LitButton);
+	SideHeading->SetText(Heading);
+	SideBody->SetText(Body);
+	SetSideLines(Lines, Colors);
+	SideFoot->SetText(Foot);
+	SetShown(SideFoot, !Foot.IsEmpty());
+	SideNote->SetText(Note);
+	SetShown(SideNote, !Note.IsEmpty());
+	const bool bMyTurn = IsMyVoteTurn();
+	WoRKeyHints::SetHint(HintBar, bConfirmingLeave						  ? LOCTEXT("HintsConfirm", "{Arrows}  Yes / No        {Confirm}  Answer        {Back}  Stay")
+								  : bVotePanel && bMyTurn				  ? LOCTEXT("HintsVote", "{Confirm}  Yes        {Toggle}  No        {Back}  Back")
+								  : bVotePanel							  ? LOCTEXT("HintsVoted", "{Back}  Back")
+																		  : LOCTEXT("Hints", "{Confirm}  Select        {Back}  Close"));
 }
 
 FReply URestSpotWidget::NativeOnPreviewKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)
 {
-	if (WoRMenuStyle::HandleButtonListKey(WoRMenuStyle::GatherButtons(WidgetTree), LitButton, InKeyEvent.GetKey(), InKeyEvent.IsRepeat()))
+	const FKey Key = InKeyEvent.GetKey();
+	if (bConfirmingLeave && YesNoBox && YesNoBox->IsOpen())
 	{
+		if (!InKeyEvent.IsRepeat())
+		{
+			YesNoBox->HandleKey(Key);
+		}
 		return FReply::Handled();
 	}
-	if (WoRMenuStyle::IsBackKey(InKeyEvent.GetKey()) && !InKeyEvent.IsRepeat())
+	if (WoRMenuStyle::IsToggleKey(Key) && IsMyVoteTurn())
 	{
-		if (bConfirmingLeave)
+		if (!InKeyEvent.IsRepeat())
 		{
-			bConfirmingLeave = false;  // Back first takes back the leave question
-			Refresh();
-			return FReply::Handled();
+			CastReviveVoteFor(GetOwningPlayer(), false);
 		}
-		HandleCloseClicked();
+		return FReply::Handled();
+	}
+	if (WoRMenuStyle::HandleButtonListKey(WoRMenuStyle::GatherButtons(WidgetTree), LitButton, Key, InKeyEvent.IsRepeat()))
+	{
+		Refresh();
+		return FReply::Handled();
+	}
+	if (WoRMenuStyle::IsBackKey(Key) && !InKeyEvent.IsRepeat())
+	{
+		Close();
 		return FReply::Handled();
 	}
 	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
@@ -320,6 +629,14 @@ void URestSpotWidget::SetHostRevive(bool bCanRevive, int32 RevivalNumber, const 
 void URestSpotWidget::HandleReviveClicked()
 {
 	// Q-187e
+	if (IsVoteOpen())
+	{
+		if (IsMyVoteTurn())
+		{
+			CastReviveVoteFor(GetOwningPlayer(), true);
+		}
+		return;
+	}
 	UWorld *World = GetWorld();
 	APlayerController *PC = GetOwningPlayer();
 	AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
@@ -380,15 +697,20 @@ static FAutoConsoleCommandWithWorldAndArgs GTrialVoteCommand(
 
 FString URestSpotWidget::GetRestSpotWidgetString() const
 {
-	return FString::Printf(TEXT("[RestSpotMenu] %s | %s | host revive: %s (%d) | revive row: %s"), PayoutText ? *PayoutText->GetText().ToString() : TEXT("-"),
-						   bConfirmingLeave ? TEXT("confirming leave") : TEXT("menu"), bHostCanRevive ? TEXT("yes") : TEXT("no"), HostRevivalNumber,
-						   *GetReviveRowText().ToString());
+	FString Shown;
+	for (const UButton *Button : WoRMenuStyle::GatherButtons(WidgetTree))
+	{
+		Shown += WoRMenuStyle::IsButtonShown(Button) ? TEXT("#") : TEXT(".");
+	}
+	return FString::Printf(TEXT("[RestSpotMenu] rows %s lit %d | %s | %s | host revive: %s (%d) | revive row: %s"), *Shown, LitButton,
+						   SideHeading ? *SideHeading->GetText().ToString() : TEXT("-"), bConfirmingLeave ? TEXT("confirming leave") : TEXT("menu"),
+						   bHostCanRevive ? TEXT("yes") : TEXT("no"), HostRevivalNumber, *GetReviveRowText().ToString());
 }
 
 FText URestSpotWidget::GetReviveRowText() const
 {
-	const bool bShown = ReviveButton && ReviveButton->GetVisibility() == ESlateVisibility::Visible;
-	return bShown && ReviveLabel ? ReviveLabel->GetText() : FText::GetEmpty();
+	const bool bShown = WoRMenuStyle::IsButtonShown(ReviveButton) && !IsVoteOpen();
+	return bShown ? WoRRestSpot::MakeReviveRowText(GetReviveOpponent(), GetRevivalNumber()) : FText::GetEmpty();
 }
 
 void URestSpotWidget::HandleLevelUpClicked()
@@ -403,7 +725,11 @@ void URestSpotWidget::HandleInventoryClicked()
 	APlayerController *PC = GetOwningPlayer();
 	WoRRestSpot::StepAway(GetWorld());
 	CloseMenu();
-	UInventoryWidget::Open(PC);
+	// S-29: the approved inventory screen (B-441, has Give); the old page only where no root layout exists.
+	if (!UInventoryScreenWidget::Open(PC))
+	{
+		UInventoryWidget::Open(PC);
+	}
 }
 
 void URestSpotWidget::HandleServiceClicked()
@@ -432,11 +758,31 @@ void URestSpotWidget::HandleServiceClicked()
 
 void URestSpotWidget::HandleLeaveClicked()
 {
+	if (!YesNoBox)
+	{
+		return;
+	}
 	bConfirmingLeave = true;
+	// D-286: opens on No; the body above the box carries the question.
+	YesNoBox->Ask(FText::GetEmpty(), [WeakThis = TWeakObjectPtr<URestSpotWidget>(this)](bool bYes)
+	{
+		URestSpotWidget *Self = WeakThis.Get();
+		if (!Self)
+		{
+			return;
+		}
+		Self->bConfirmingLeave = false;
+		if (bYes)
+		{
+			Self->ConfirmLeave();
+			return;
+		}
+		Self->Refresh();
+	});
 	Refresh();
 }
 
-void URestSpotWidget::HandleConfirmLeaveClicked()
+void URestSpotWidget::ConfirmLeave()
 {
 	UWorld *World = GetWorld();
 	APlayerController *PC = GetOwningPlayer();
@@ -474,7 +820,7 @@ void URestSpotWidget::HandleInviteClicked()
 	}
 }
 
-void URestSpotWidget::HandleCloseClicked()
+void URestSpotWidget::Close()
 {
 	WoRRestSpot::StepAway(GetWorld());
 	CloseMenu();

@@ -315,7 +315,10 @@ public:
     // D-006
     const FRunPayout &GetRunTally() const { return RunTally; }
 
-    FRunPayout GetRunEndPayout() const;
+    FRunPayout GetRunEndPayout() const { return GetRunEndPayoutIf(bLeavingEarly); }
+
+    /** S-29: the run-end payout as if the party left early (bLeaving) or not: Extract's Earned / You get table. */
+    FRunPayout GetRunEndPayoutIf(bool bLeaving) const;
 
     int32 PayRunEnd(UWorld *World);
 
