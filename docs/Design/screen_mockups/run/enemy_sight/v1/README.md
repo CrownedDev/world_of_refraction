@@ -1,9 +1,10 @@
 # Enemy tag v1 (draft, 2026-12-01)
 
 Crown: the big enemy card (`../../drops/v1/2_enemy_kit_card.png`) takes too much space for something seen while
-roaming a trial. `1_enemy_tag.png` is a small tag over **the enemy you target** (Crown: one enemy, no
-"next enemy"): name, class, then **"You can gain"**, a short list of what it can give you (gear, crystal, skills;
-a tile, name and one line each). ↑↓ scrolls the list, B goes back. Today the card shows the encounter's first enemy
+roaming a trial. `1_enemy_tag.png` is a small tag over **the enemy you target** (one enemy, no
+"next enemy"): name, class, then one row of tiles for everything it has (gear, crystal, skills). The player keeps
+moving with the stick; **D-pad left / right** moves the lit tile, whose name and line show underneath with "n / m".
+B goes back (Crown, 2026-12-01). Today the card shows the encounter's first enemy
 only (`TrialKitSight.cpp:197`); `// TODO:` check the list matches what the enemy can really drop (D-225).
 
 **Player-facing words** (Crown, 2026-12-01): it's a **field skill** of the **utility** type; never "kit" on screen
