@@ -16,6 +16,7 @@
 #include "Combat/CombatControl.h"
 #include "Combat/Camera/CombatCameraDirector.h"
 #include "GameFramework/PlayerController.h"
+#include "WoRLog.h"
 #include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 
@@ -183,7 +184,8 @@ void UDefensePromptWidget::PlaceOverDefender(const AActor *Defender)
 	float Height = 0.0f;
 	UCombatCameraDirector::GetTargetShape(Defender, Feet, Height);
 	FVector2D Screen;
-	if (!PC->ProjectWorldLocationToScreen(Feet + FVector(0.0f, 0.0f, Height + DefensePromptText::OverHeadGap), Screen, /*bPlayerViewportRelative=*/false))
+	// Relative to this player's viewport, as GetViewportSize and SetPositionInViewport are (split-screen co-op too).
+	if (!PC->ProjectWorldLocationToScreen(Feet + FVector(0.0f, 0.0f, Height + DefensePromptText::OverHeadGap), Screen, /*bPlayerViewportRelative=*/true))
 	{
 		return;  // behind the camera: stays where it last was
 	}
@@ -196,7 +198,7 @@ void UDefensePromptWidget::PlaceOverDefender(const AActor *Defender)
 	SetAnchorsInViewport(FAnchors(0.0f, 0.0f));
 	SetAlignmentInViewport(DefensePromptText::OverHeadAlignment);
 	SetPositionInViewport(Screen, /*bRemoveDPIScale=*/true);
-	UE_LOG(LogTemp, Verbose, TEXT("[DefensePromptWidget] cue placed over %s at (%.0f, %.0f)"), *Defender->GetName(), Screen.X, Screen.Y);
+	UE_LOG(LogWoRUI, Verbose, TEXT("[DefensePromptWidget] cue placed over %s at (%.0f, %.0f)"), *Defender->GetName(), Screen.X, Screen.Y);
 }
 
 void UDefensePromptWidget::HandleDefenseWindowOpened(AActor *Defender, float AttackSize, float WindowDuration)
