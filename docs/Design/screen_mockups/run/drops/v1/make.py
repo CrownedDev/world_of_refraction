@@ -1,5 +1,5 @@
-"""After-fight drop prompts v1 (2026-12-01): the duplicate-drop choice (UDuplicateDropWidget, D-225, Q-565) and the
-enemy kit card (UEnemyKitCardWidget, D-225, D-187), drawn as small cards over the dimmed world, in the loadout /
+"""After-fight drop screens v1 (2026-12-01). The duplicate-drop choice (UDuplicateDropWidget, D-225, Q-565) is dropped
+(Crown): every drop goes to the inventory; the player equips or converts it there. Left: the enemy kit card (UEnemyKitCardWidget, D-225, D-187), drawn as small cards over the dimmed world, in the loadout /
 vendor look (cut-corner panels, violet focus, tiles from menus/loadout/v4). Values are stand-ins. Run: python make.py"""
 import importlib.util
 import os
@@ -78,6 +78,5 @@ def screen_kit_card():
 
 
 if __name__ == "__main__":
-    save(screen_duplicate(), HERE, "1_duplicate_drop.png")
     save(screen_kit_card(), HERE, "2_enemy_kit_card.png")
     print("ok")
