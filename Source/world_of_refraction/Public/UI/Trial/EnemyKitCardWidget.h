@@ -10,6 +10,7 @@
 class APlayerController;
 class UTextBlock;
 
+// OBSOLETE (S-48): the field use opens UAppraiseTagWidget; remove this card after Crown's PIE pass of the tag (wor.UI.PreviewKitCard still opens it).
 UCLASS()
 class WORLD_OF_REFRACTION_API UEnemyKitCardWidget : public UWoRActivatableWidget
 {

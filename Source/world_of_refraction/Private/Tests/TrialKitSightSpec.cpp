@@ -72,6 +72,51 @@ void FTrialKitSightSpec::Define()
 		TestTrue(TEXT("and no skills"), Shared.Skills.IsEmpty());
 	});
 
+	It("S-48 (D-225): the Appraise tag lists what this enemy raises the drop chance of, only what the pool can drop, one crystal tile", [this]()
+	{
+		UCharacterData *Enemy = NewObject<UCharacterData>(GetTransientPackage());
+		Enemy->Name = TEXT("Wandering Duelist");
+		UWeaponData *InPool = NewObject<UWeaponData>(GetTransientPackage());
+		InPool->Name = TEXT("Arming Sword");
+		UWeaponData *NotInPool = NewObject<UWeaponData>(GetTransientPackage());
+		NotInPool->Name = TEXT("Own Blade");
+		UAbilityData *Skill = NewObject<UAbilityData>(GetTransientPackage());
+		Skill->Name = TEXT("Lunge");
+		Skill->Tier = EItemTier::B_Tier;
+		FRolledEnemyKit Kit;
+		for (UWeaponData *Weapon : {InPool, NotInPool, InPool})
+		{
+			FRolledKitPiece &Piece = Kit.Pieces.AddDefaulted_GetRef();
+			Piece.Piece = Weapon;
+			Piece.Tier = EItemTier::E_Tier;
+			Piece.Crystal.Type = ECrystalType::Garnet;
+			Piece.Crystal.Tier = EItemTier::D_Tier;
+		}
+		Kit.Abilities.Add(Skill);
+		FEnemyKitRollInput Input;
+		Input.Pool = {InPool, Skill};
+		Input.TrialElement = ESpellElement::Fire;
+		Input.ZoneRange = {EItemTier::D_Tier, EItemTier::C_Tier};
+
+		FAppraiseTag Tag = TrialKitSight::MakeAppraiseTag(*Enemy, Kit, Input);
+		TestEqual(TEXT("its name"), Tag.Name.ToString(), FString(TEXT("Wandering Duelist")));
+		TestFalse(TEXT("a Mind / Body / Spirit line"), Tag.PillarLine.IsEmpty());
+		TArray<FString> Names;
+		for (const FAppraiseTile &Tile : Tag.Tiles)
+		{
+			Names.Add(Tile.Name.ToString());
+		}
+		TestEqual(TEXT("the pool weapon once, one crystal, the skill; not the weapon the pool cannot drop"), FString::Join(Names, TEXT(", ")),
+				  FString(TEXT("Arming Sword, A crystal, Lunge")));
+		TestTrue(TEXT("the weapon at its used tier"), Tag.Tiles[0].Tier == EItemTier::E_Tier && Tag.Tiles[0].Line.ToString().Contains(TEXT("E")));
+		TestTrue(TEXT("the crystal names the zone's tiers"), Tag.Tiles[1].Line.ToString().Contains(TEXT("D")) && Tag.Tiles[1].Line.ToString().Contains(TEXT("C")));
+		TestTrue(TEXT("the skill at its own tier"), Tag.Tiles[2].Tier == EItemTier::B_Tier);
+
+		Input.ZoneRange = {EItemTier::C_Tier, EItemTier::D_Tier};
+		Tag = TrialKitSight::MakeAppraiseTag(*Enemy, Kit, Input);
+		TestEqual(TEXT("no zone tiers: no crystal can drop, so no crystal tile"), Tag.Tiles.Num(), 2);
+	});
+
 	It("refuses the field use without the skill, out of range or short of EP; the run remembers a type until it ends", [this]()
 	{
 		const float Near = TrialKitSight::FIELD_RANGE * 0.5f;
