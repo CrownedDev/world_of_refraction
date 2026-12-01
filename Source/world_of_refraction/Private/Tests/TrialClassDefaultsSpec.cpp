@@ -447,6 +447,74 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->CloseRun(EPoolRunEnding::Quit);
 	});
 
+	It("S-38: a Refractor drinks both run potions in a fight; the extract keeps the hub potion", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const FCrystalId Potion = StartKitRules::GetRefractorEnergyPotion();
+		const int32 HubPotions = 1;
+		const auto Total = [this, &Potion]() { return Pool->GetCarriedCount(Key(), Potion) + Pool->GetStoredCount(Potion); };
+		Member->CharacterClass = ECharacterClass::Caster;
+		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());
+		Pool->CarryOrStore(Key(), Potion, HubPotions);
+		FStartKitPick Pick;
+		Pick.Spells = {NewObject<USpellData>(GetTransientPackage())};
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick));
+		TrialRun->StartRunGearAndGold();
+		TestEqual(TEXT("the run potions on top of the hub one"), Total(), HubPotions + StartKitRules::STARTER_ITEM_COUNT);
+		AActor *Fighter = SpawnMemberPawn();
+		UCrystalInventoryComponent *Crystals = Fighter ? Fighter->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
+		ULoadoutComponent *Loadout = Fighter ? Fighter->FindComponentByClass<ULoadoutComponent>() : nullptr;
+		if (!TestNotNull(TEXT("crystals"), Crystals) || !TestNotNull(TEXT("loadout"), Loadout)) return;
+		Crystals->BindSharedItems(Pool, Key());
+		for (int32 Drink = 0; Drink < StartKitRules::STARTER_ITEM_COUNT; ++Drink)
+		{
+			TestTrue(TEXT("drinks a potion from its pouch"), Loadout->UseCarriedItem(Potion));
+		}
+		TestEqual(TEXT("no run potion left counted"), Pool->GetRunSupplyItems().FindRef(Potion), 0);
+		Pool->CloseRun(EPoolRunEnding::Kept);
+		TestEqual(TEXT("the extract keeps the hub potion"), Total(), HubPotions);
+	});
+
+	It("S-38: a run-only Refractor's run potions go to the pouch it fights from; drinking both keeps the host's hub potion", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		if (!TestNotNull(TEXT("party"), Party)) return;
+		const FCrystalId Potion = StartKitRules::GetRefractorEnergyPotion();
+		const int32 HubPotions = 1;
+		UCharacterData *Recruit = FWoRTestWorld::NewCharacterData();
+		Recruit->Name = TEXT("Run-only Refractor");
+		Recruit->CharacterClass = ECharacterClass::Caster;
+		FPartyMember &Seat = Party->Members.AddDefaulted_GetRef();
+		Seat.PawnClass = ACombatCharacter::StaticClass();
+		Seat.CharacterData = Recruit;
+		Seat.MemberId = FGuid::NewGuid();
+		Seat.bRunOnly = true;
+		const FName RecruitKey = UPoolSubsystem::GetCharacterKey(Recruit);
+		const FName FightPouch = PartySession->GetPouchKey(RecruitKey);
+		TestEqual(TEXT("it fights from the host's pouch"), FightPouch, Key());
+		const auto Total = [this, &Potion, RecruitKey]()
+		{ return Pool->GetCarriedCount(Key(), Potion) + Pool->GetCarriedCount(RecruitKey, Potion) + Pool->GetStoredCount(Potion); };
+		Pool->CarryOrStore(Key(), Potion, HubPotions);
+		FStartKitPick Pick;
+		Pick.Spells = {NewObject<USpellData>(GetTransientPackage())};
+		TrialRun->SetStartKit(RecruitKey, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick));
+		TrialRun->StartRunGearAndGold();
+		TestEqual(TEXT("its run potions are in the pouch it fights from"), Pool->GetCarriedCount(FightPouch, Potion), HubPotions + StartKitRules::STARTER_ITEM_COUNT);
+		AActor *Fighter = SpawnMemberPawn();
+		UCrystalInventoryComponent *Crystals = Fighter ? Fighter->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
+		ULoadoutComponent *Loadout = Fighter ? Fighter->FindComponentByClass<ULoadoutComponent>() : nullptr;
+		if (!TestNotNull(TEXT("crystals"), Crystals) || !TestNotNull(TEXT("loadout"), Loadout)) return;
+		Crystals->BindSharedItems(Pool, FightPouch);
+		for (int32 Drink = 0; Drink < StartKitRules::STARTER_ITEM_COUNT; ++Drink)
+		{
+			TestTrue(TEXT("drinks a run potion"), Loadout->UseCarriedItem(Potion));
+		}
+		Pool->CloseRun(EPoolRunEnding::Kept);
+		TestEqual(TEXT("the extract keeps the host's hub potion"), Total(), HubPotions);
+	});
+
 	It("keeps the Gate kits through a save and load; a load drops kits the save doesn't hold (D-288)", [this]()
 	{
 		if (!Pool || !TrialRun) return;
