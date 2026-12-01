@@ -31,6 +31,8 @@ Click **Print Starter List** (Details > Debug) to check, then save.
 | 7 | Leave the trial, open the Gate and R again | The same picks, "Saved" | [ ] |
 | 8 | Type `wor.UI.GateKit` in the hub | The log lists each member: set / not set and its rows | [ ] |
 | 9 | (S-6c) Quit to the title, Continue, open the Gate and R | The same picks, "Saved"; the log has "[Save] Restored N Gate starting kit(s)" | [ ] |
+| 9a | (fix) Type `wor.UI.GateKit.Clear`, enter a trial, start the first fight | Log "[GateKit] … starting kit(s) cleared", then "has no Gate kit: it starts on the starter list's first picks"; the Generic holds the starter weapon with 2 skills, usable | [ ] |
+| 9b | (fix) A Refractor on a Gate kit (e.g. a QA-kit recruit), first fight | Its Refractions list the 3 picked spells (no "Innate spell … not learned" warning) | [ ] |
 | 10 | (S-6c) A Refractor on a Gate kit: save inside a trial, quit, Continue, then leave the trial | Back in the hub its own innate spells are back, not the 3 picks | [ ] |
 
 **Notes / what went wrong:**
