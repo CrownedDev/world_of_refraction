@@ -32,19 +32,20 @@ GAINS = [("Arming Sword", "Sword", "E", None, "Weapon  ·  Sword  ·  Power 28")
 def kit_tag(d, x, y, lit=0):
     """Appraise tag: one row of everything the targeted enemy has; the D-pad (left / right) moves the lit one, whose
     name and line show underneath. The stick still moves the player."""
-    box = (x - 170, y - 150, x + 170, y - 12)
+    box = (x - 170, y - 172, x + 170, y - 12)
     cut(d, box, PANEL, CYAN, 8)
     d.polygon([(x - 9, y - 13), (x + 9, y - 13), (x, y - 2)], fill=CYAN)
     text(d, (box[0] + 14, box[1] + 10), "Wandering Duelist", 16, True)
     text(d, (box[2] - 14, box[1] + 12), "Generic", 13, True, DIM, anchor="ra")
+    text(d, (box[0] + 14, box[1] + 34), "Mind 2  ·  Body 3  ·  Spirit 1", 13, fill=TXT)
     gx = box[0] + 14
     for i, (name, kind, tier, col, _) in enumerate(GAINS):
-        tile(d, (gx, box[1] + 38, gx + 52, box[1] + 90), kind, tier, 1, col, False, False, i == lit)
+        tile(d, (gx, box[1] + 60, gx + 52, box[1] + 112), kind, tier, 1, col, False, False, i == lit)
         gx += 62
     name, _, _, _, sub = GAINS[lit]
-    text(d, (box[0] + 14, box[1] + 100), name, 14, True)
-    text(d, (box[0] + 14, box[1] + 119), sub, 12, fill=DIM)
-    text(d, (box[2] - 14, box[1] + 119), "%d / %d" % (lit + 1, len(GAINS)), 12, True, DIM, anchor="ra")
+    text(d, (box[0] + 14, box[1] + 122), name, 14, True)
+    text(d, (box[0] + 14, box[1] + 141), sub, 12, fill=DIM)
+    text(d, (box[2] - 14, box[1] + 141), "%d / %d" % (lit + 1, len(GAINS)), 12, True, DIM, anchor="ra")
 
 
 def screen():

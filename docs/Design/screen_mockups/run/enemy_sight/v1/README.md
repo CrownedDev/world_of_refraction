@@ -2,7 +2,7 @@
 
 Crown: the big enemy card (`../../drops/v1/2_enemy_kit_card.png`) takes too much space for something seen while
 roaming a trial. `1_enemy_tag.png` is a small tag over **the enemy you target** (one enemy, no
-"next enemy"): name, class, then one row of tiles, **one per thing you can get** (each weapon, off hand, crystal and skill is its own
+"next enemy"): name, class, its **Mind / Body / Spirit levels** (Crown), then one row of tiles, **one per thing you can get** (each weapon, off hand, crystal and skill is its own
 entry; a weapon's line never lists its skills, Crown 2026-12-01). The player keeps
 moving with the stick; **D-pad left / right** moves the lit tile, whose name and line show underneath with "n / m".
 B goes back (Crown, 2026-12-01). Today the card shows the encounter's first enemy
