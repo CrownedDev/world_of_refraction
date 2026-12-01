@@ -1,5 +1,5 @@
 """Vendor tabs v1 (draft, 2026-12-01): the two vendor tabs that still had only a plain C++ page behind them, in the
-vendor screens' look (hub/vendors/v2). Spiritualist > Curses (was UCurseClearWidget; rows from
+vendor screens' look (hub/vendors/v2). Spiritualist > Cleanse (was UCurseClearWidget; rows from
 WoRVendorScreen::BuildCursesPage) and Jeweler > Item slots (was UItemSlotUpgradeWidget; rows from
 BuildItemSlotsPage). A asks in the Yes / No box (No lit), as the vendor screen does. Stand-in values.
 Run: python make.py"""
@@ -18,19 +18,22 @@ PILLAR_C = (200, 170, 230)
 
 
 def screen_curses():
+    """Cleanse tab: the lit curse's penalty lines come from UCurseData StatPenalty / ResistancePenalty
+    (CurseData.h:40-44), added to every character the player owns while held (CurseSubsystem.cpp:296)."""
     im, d = canvas("world")
-    vendor_top(d, "Spiritualist", "Clear a curse  ·  hub only", ["Buy", "Sell", "Repair", "Curses", "Dismantle", "Merge",
-                                                                   "Release"], 3,
+    vendor_top(d, "Spiritualist", "Cleanse a curse  ·  hub only", ["Buy", "Sell", "Repair", "Cleanse", "Dismantle", "Merge",
+                                                                     "Release"], 3,
                [("Gold", "1,240", GOLD_C), ("Pillar Essence", "340", PILLAR_C)])
     items = [dict(kind="Evolution", tier="E", col=DARK), dict(kind="Evolution", tier="D", col=ELEMENT["Fire"]),
              dict(kind="Evolution", tier="F", col=ELEMENT["Void"], locked=True)]
-    stock_left(d, "Your curses", "3 held", ["All"], items, 0, legend="can't clear (why: on the right)", cart=False)
-    middle_details(d, "Brittle Bones", "E", "Evolution", DARK, "Curse  ·  on the party  ·  held",
-                   [("Effect", "Body −1"), ("Clears with", "Pillar Essence"), ("Price", "40")], [],
-                   "Your bones ache before every fight. Clearing it may not last: it can come back.")
-    details_right(d, "If you clear Brittle Bones", [("Curses held", "3", "2", True), ("Pillar Essence", "340", "300", None)],
-                  None, "", "")
-    footer(d, [("A", "Clear"), ("Q / E", "Tab"), ("B", "Back")])
+    stock_left(d, "Your curses", "3 held", ["All"], items, 0, legend="can't cleanse (why: on the right)", cart=False)
+    middle_details(d, "Brittle Bones", "E", "Evolution", DARK, "Curse  ·  hits every character you own",
+                   [("Max HP", "−4"), ("Defence", "−2"), ("Fire resistance", "−5%"), ("Cleanse price", "40 Pillar Essence")],
+                   [], "While you hold it, these are taken from each of your characters. Cleansed, it can come back.")
+    details_right(d, "If you cleanse Brittle Bones (You)",
+                  [("Curses held", "3", "2", True), ("Max HP", "116", "120", True), ("Defence", "18", "20", True),
+                   ("Fire resistance", "−5%", "0%", True), ("Pillar Essence", "340", "300", None)], None, "", "")
+    footer(d, [("A", "Cleanse"), ("LB / RB", "Member"), ("Q / E", "Tab"), ("B", "Back")])
     return im
 
 
@@ -86,6 +89,6 @@ def screen_item_slots():
 
 
 if __name__ == "__main__":
-    save(screen_curses(), OUT, "1_curses.png")
+    save(screen_curses(), OUT, "1_cleanse.png")
     save(screen_item_slots(), OUT, "2_item_slots.png")
     print("ok")
