@@ -82,6 +82,8 @@ private:
 	bool IsLocallyControlledDefender(const AActor* Defender) const;
 	void SetPromptText(const FText& Text);
 	bool ShowShield();
+	/** S-17c: over the defender's head on screen, kept inside the screen edge, so the eye is where the hit lands. */
+	void PlaceOverDefender(const AActor* Defender);
 	void HideNow();
 	void ClearHideTimer();
 };

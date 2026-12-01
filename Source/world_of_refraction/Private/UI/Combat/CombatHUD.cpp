@@ -77,6 +77,7 @@ void UCombatHUD::Build(APlayerController *PC, const TArray<AActor *> &LocalParty
         if (DefensePrompt)
         {
             DefensePrompt->AddToViewport(CombatHUDLayout::PromptZOrder);
+            // The start place only: each guard cue moves it over its defender (S-17c, UDefensePromptWidget::PlaceOverDefender).
             PlaceInViewport(DefensePrompt, CombatHUDLayout::DefensePromptAnchor, FVector2D::ZeroVector);
             DefensePrompt->InitialiseForCombat();
         }
