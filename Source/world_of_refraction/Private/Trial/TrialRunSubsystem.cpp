@@ -11,6 +11,7 @@
 
 #include "Character/CharacterData.h"
 #include "Debug/Inventory/TestSetDebug.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -549,6 +550,7 @@ void UTrialRunSubsystem::EnterEncounter(UTrialData *Trial, const TArray<UCharact
 
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] Entering encounter %d v %d -> %s (return %s)"),
            BattleParty.Num(), OpposingParty.Num(), *Trial->EncounterLevel.ToString(), *EncounterReturnLevel.ToString());
+    WoRFightEntryTiming::Begin();
     TravelTo(Trial->EncounterLevel);
 }
 
