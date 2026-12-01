@@ -402,6 +402,61 @@ void FTrialClassDefaultsSpec::Define()
 		TestEqual(TEXT("and the record still holds them"), RecordPicks(), Pick.Skills.Num());
 		Pool->EndRunLayer();
 	});
+
+	It("teaches a Refractor's Gate spells for the run, banked from its asset when not spawned yet, so the fight keeps them (D-288, S-6b check 6)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		Member->CharacterClass = ECharacterClass::Caster;
+		UInventoryData *Authored = NewObject<UInventoryData>(GetTransientPackage());
+		USpellData *OwnSpell = NewObject<USpellData>(GetTransientPackage());
+		Authored->Spells = {OwnSpell};
+		FSavedLoadout Empty;
+		Empty.RequiredClass = ECharacterClass::Caster;
+		Authored->SavedLoadouts = {Empty};
+		Member->Inventory = Authored;
+		FStartKitPick Pick;
+		for (int32 Index = 0; Index < StartKitRules::REFRACTOR_SPELLS; ++Index)
+		{
+			Pick.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
+		}
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick));
+		TrialRun->StartRunGearAndGold();
+		AActor *Fighter = SpawnMemberPawn();
+		UInventoryComponent *Inventory = Fighter ? Fighter->FindComponentByClass<UInventoryComponent>() : nullptr;
+		ULoadoutComponent *Loadout = Fighter ? Fighter->FindComponentByClass<ULoadoutComponent>() : nullptr;
+		if (!TestNotNull(TEXT("inventory"), Inventory) || !TestNotNull(TEXT("loadout"), Loadout) ||
+			!TestTrue(TEXT("a loadout in use"), Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))) return;
+		for (USpellData *Spell : Pick.Spells)
+		{
+			TestTrue(TEXT("the pawn knows each Gate spell"), Inventory->HasSpell(Spell));
+		}
+		Loadout->PrepareForBattle(Inventory);
+		TestEqual(TEXT("the fight keeps the three in its innate places"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].InnateSpells.Num(),
+				  StartKitRules::REFRACTOR_SPELLS);
+		Pool->EndRunLayer();
+		const FPoolSkills *Home = Pool->GetCharacterSkills().Find(Key());
+		TestTrue(TEXT("its own spell, banked from its asset, is back when the run ends (D-224)"),
+				 Home && Home->Spells.ContainsByPredicate([OwnSpell](const FSpellInstance &I) { return I.Spell == OwnSpell; }));
+	});
+
+	It("starts a member with no Gate kit on the starter list's first picks, its skills known (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		Kits->StarterList.Weapons = {KitAsset};
+		Kits->StarterList.Abilities = {KitSkill, SecondSkill};
+		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());  // banked from it at the start
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		if (!TestNotNull(TEXT("a record"), Worn) || !TestTrue(TEXT("a primary"), Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX))) return;
+		const FLoadoutSlot &Primary = Worn->Equipment[WornGearLayout::PRIMARY_INDEX];
+		const FWeaponInventoryEntry *Sword = Pool->FindWeaponInPool(Primary.GearID);
+		TestTrue(TEXT("the starter weapon"), Sword && Sword->Weapon == KitAsset);
+		TestTrue(TEXT("with the first two skills slotted"), Primary.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({KitSkill, SecondSkill}));
+		const FPoolSkills *Skills = Pool->GetCharacterSkills().Find(Key());
+		TestTrue(TEXT("and known for the run"), Skills && Skills->Abilities.ContainsByPredicate([SecondSkill](const FAbilityInstance &I) { return I.Ability == SecondSkill; }));
+		Pool->EndRunLayer();
+	});
 }
 
 #endif
