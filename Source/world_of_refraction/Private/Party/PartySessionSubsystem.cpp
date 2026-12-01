@@ -35,6 +35,18 @@ namespace
 		}
 	}
 
+	/** D-291: kept as it was for the next pick, minus what a fight carried (vitals, as ClearAllMemberVitals). */
+	void BenchMember(UGameInstance *GI, UParty &Party, FPartyMember Member)
+	{
+		WritePickToRecord(GI, Member);
+		Member.CurrentHP = PartyConstants::NO_CARRIED_VITALS;
+		Member.CurrentEP = PartyConstants::NO_CARRIED_VITALS;
+		Member.CarriedGear = FCarriedGearState();
+		Member.CarriedAbsorption = FCarriedAbsorptionState();
+		Member.RunStrain = 0.0f;
+		Party.Bench.Add(Member);
+	}
+
 	bool PullPickFromRecord(const UGameInstance *GI, FPartyMember &Member)
 	{
 		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
@@ -423,8 +435,13 @@ bool UPartySessionSubsystem::InviteMemberInternal(TSoftClassPtr<ACombatCharacter
 	}
 
 	// D-291: a benched companion comes back as it was (kept levels, its member key for the Gate kit and gear).
-	const int32 BenchIndex = Party->Bench.IndexOfByPredicate([Data](const FPartyMember &Benched) { return Benched.CharacterData == Data; });
-	const bool bFromBench = BenchIndex != INDEX_NONE && GetMemberSlotByData(Data) == INDEX_NONE;
+	// A character already in the party only takes back a benched copy keyed by its own member (B-360b), never the plain one.
+	const bool bCopy = GetMemberSlotByData(Data) != INDEX_NONE;
+	const int32 BenchIndex = Party->Bench.IndexOfByPredicate([Data, bCopy](const FPartyMember &Benched)
+	{
+		return Benched.CharacterData == Data && Benched.bKeyedByMember == bCopy;
+	});
+	const bool bFromBench = BenchIndex != INDEX_NONE;
 	// D-150
 	FPartyMember Member;
 	if (bFromBench)
@@ -475,8 +492,7 @@ bool UPartySessionSubsystem::DismissMember(int32 SlotIndex)
 
 	if (!Party->Members[SlotIndex].bRunOnly)
 	{
-		WritePickToRecord(GetGameInstance(), Party->Members[SlotIndex]);
-		Party->Bench.Insert(Party->Members[SlotIndex], 0);  // D-291: kept as it was for the next pick
+		BenchMember(GetGameInstance(), *Party, Party->Members[SlotIndex]);
 	}
 	Party->Members.RemoveAt(SlotIndex);
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Dismissed slot %d (%d remaining)"),
@@ -633,8 +649,7 @@ int32 UPartySessionSubsystem::EmptyToLeader()
 		{
 			continue;
 		}
-		WritePickToRecord(GetGameInstance(), Party->Members[SlotIndex]);
-		Party->Bench.Insert(Party->Members[SlotIndex], 0);
+		BenchMember(GetGameInstance(), *Party, Party->Members[SlotIndex]);
 		Party->Members.RemoveAt(SlotIndex);
 		++Benched;
 	}
