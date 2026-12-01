@@ -112,6 +112,9 @@ namespace WoRPauseMenu
 	// D-254
 	WORLD_OF_REFRACTION_API FText GetClassLine(const UCharacterData *Data);
 
+	/** S-28: the font size a text measured WidthAtFull wide at FullSize needs to fit ColumnWidth, never below FloorSize. */
+	WORLD_OF_REFRACTION_API int32 FitFontSize(float WidthAtFull, float ColumnWidth, int32 FullSize, int32 FloorSize);
+
 	// D-254, D-241
 	WORLD_OF_REFRACTION_API FText GetSheetLine(const UCharacterData *Data, const FGuid &MemberId, const UWorld *World);
 

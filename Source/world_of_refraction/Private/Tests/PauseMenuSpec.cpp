@@ -186,6 +186,19 @@ void FPauseMenuSpec::Define()
 		TestTrue(TEXT("no character: nothing"), WoRPauseMenu::GetClassLine(nullptr).IsEmpty() && WoRPauseMenu::GetSheetLine(nullptr, FGuid(), nullptr).IsEmpty());
 	});
 
+	It("S-28: shrinks a name too wide for its column only as far as the floor", [this]()
+	{
+		constexpr int32 Full = 19;
+		constexpr int32 Floor = 15;
+		constexpr float Column = 200.0f;
+		constexpr int32 Shrunk = 17;
+		constexpr float FarTooWide = 3.0f;
+		TestEqual(TEXT("fits: full size"), WoRPauseMenu::FitFontSize(Column, Column, Full, Floor), Full);
+		TestEqual(TEXT("not measured: full size"), WoRPauseMenu::FitFontSize(0.0f, Column, Full, Floor), Full);
+		TestEqual(TEXT("a little wide: shrinks to fit"), WoRPauseMenu::FitFontSize(Column * Full / Shrunk, Column, Full, Floor), Shrunk);
+		TestEqual(TEXT("far too wide: the floor"), WoRPauseMenu::FitFontSize(Column * FarTooWide, Column, Full, Floor), Floor);
+	});
+
 	It("shows the hub outside a run and the run's wipes left inside one", [this]()
 	{
 		if (!TestNotNull(TEXT("run"), Run))
