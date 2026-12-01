@@ -14,6 +14,8 @@
 #include "Merchant/MerchantData.h"
 #include "Party/Party.h"
 #include "Player/WoRHubController.h"
+#include "Skills/Definitions/SkillDataBase.h"
+#include "Trial/TrialPoolLook.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/MenuScreenStyle.h"
 #include "UI/Menus/YesNoBox.h"
@@ -1006,9 +1008,11 @@ void UVendorScreenWidget::Purchase()
 		return;
 	}
 	const FText Total = WoRVendorScreen::BuildCartSummary(GetWorld(), Payer.Get(), Cart).Total;
+	const bool bBuysSkill = Cart.ContainsByPredicate([](const FVendorCartLine &Line) { return Cast<USkillDataBase>(Line.Stock.Asset) != nullptr; });
 	const FText Failure = WoRVendorScreen::PurchaseCart(GetWorld(), Payer.Get(), Cart);
 	bStatusIsRefusal = !Failure.IsEmpty();
-	Status = bStatusIsRefusal ? Failure : FText::Format(LOCTEXT("DoneBuy", "Bought for {0}."), Total);
+	const FText Bought = FText::Format(LOCTEXT("DoneBuy", "Bought for {0}."), Total);
+	Status = bStatusIsRefusal ? Failure : bBuysSkill ? WoRTrialPoolLook::WithSlotToKeepNote(GetWorld(), Bought) : Bought;
 	UE_LOG(LogWoRUI, Log, TEXT("[VendorScreen] Purchase: %s"), *Status.ToString());
 	RefreshData();
 	RefreshSelection(/*bScrollIntoView=*/false);
