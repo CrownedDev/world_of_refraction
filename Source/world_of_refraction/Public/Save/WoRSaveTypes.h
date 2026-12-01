@@ -223,6 +223,19 @@ struct WORLD_OF_REFRACTION_API FSavedCrystalStack
 	uint8 StoneStat = static_cast<uint8>(ESubStat::None);
 };
 
+/** D-297.2: one pouch's items waiting in home storage during a run (UPoolSubsystem::GetRunHomeHold). */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FSavedHomeHold
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FName PouchKey;
+
+	UPROPERTY()
+	TArray<FSavedCrystalStack> Stacks;
+};
+
 /** A Broken Darkness element's spell pool in a custom loadout. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FSavedCustomBDPool
@@ -485,6 +498,10 @@ struct WORLD_OF_REFRACTION_API FSavedRun
 	/** The run supply not used yet (UPoolSubsystem::GetRunSupplyItems), taken back when the run ends. (Q-S6d, no bump: an older save takes none back) */
 	UPROPERTY()
 	TArray<FSavedCrystalStack> RunSupplyItems;
+
+	/** The items held at home this run, put back in their pouches when it ends. (D-297.2, no bump: an older save holds none) */
+	UPROPERTY()
+	TArray<FSavedHomeHold> RunHomeHold;
 
 	/** CS-5 (no version bump: a save without it resumes with no run levels, as before): each character's levels
 	 *  earned this run, its vendor purchases, over-cap points and waiting levels. */

@@ -1086,6 +1086,14 @@ FString UPoolSubsystem::GetItemSlotsString() const
     {
         Out += FString::Printf(TEXT("\n  run supply: %s x%d left, taken back at run end"), *ItemIdentity::GetDisplayName(Supply.Key), Supply.Value);
     }
+    for (const TPair<FName, TMap<FCrystalId, int32>> &Hold : RunHomeHold)  // D-297.2
+    {
+        for (const TPair<FCrystalId, int32> &Stack : Hold.Value)
+        {
+            Out += FString::Printf(TEXT("\n  held at home for the run: %s's %s x%d, back at run end"), *FPaths::GetBaseFilename(Hold.Key.ToString()),
+                                   *ItemIdentity::GetDisplayName(Stack.Key), Stack.Value);
+        }
+    }
     int32 ChestGear = 0;
     for (const TPair<FGuid, FName> &Owner : GearOwners)
     {
