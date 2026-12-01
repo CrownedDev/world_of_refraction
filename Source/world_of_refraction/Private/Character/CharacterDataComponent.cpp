@@ -341,9 +341,12 @@ int32 UCharacterDataComponent::GetWorldStat(EWorldPillar Pillar) const
 
 void UCharacterDataComponent::SeedWorldStats()
 {
-    const int32 BaseMind   = CharacterData ? CharacterData->WorldMindLevel   : 0;
-    const int32 BaseBody   = CharacterData ? CharacterData->WorldBodyLevel   : 0;
-    const int32 BaseSpirit = CharacterData ? CharacterData->WorldSpiritLevel : 0;
+    FName RunKey;
+    const UTrialRunSubsystem *Run = FindRunLevelStore(RunKey);
+    // D-289: in a run a party member starts at 1 / 1 / 1 (plus the portal shop's points), whatever its asset says
+    const int32 BaseMind   = Run ? Run->GetRunStartLevel(RunKey, EWorldPillar::Mind)   : CharacterData ? CharacterData->WorldMindLevel   : 0;
+    const int32 BaseBody   = Run ? Run->GetRunStartLevel(RunKey, EWorldPillar::Body)   : CharacterData ? CharacterData->WorldBodyLevel   : 0;
+    const int32 BaseSpirit = Run ? Run->GetRunStartLevel(RunKey, EWorldPillar::Spirit) : CharacterData ? CharacterData->WorldSpiritLevel : 0;
 
     const FPartyMember *Member = PartyMemberId.IsValid() ? FindCarriedPartyMember() : nullptr;
     if (Member)
@@ -353,8 +356,6 @@ void UCharacterDataComponent::SeedWorldStats()
         HeadStartSpirit = Member->HeadStartSpirit;
     }
 
-    FName RunKey;
-    const UTrialRunSubsystem *Run = FindRunLevelStore(RunKey);
     const int32 RunMind   = Run ? Run->GetRunEarnedLevels(RunKey, EWorldPillar::Mind)   : 0;
     const int32 RunBody   = Run ? Run->GetRunEarnedLevels(RunKey, EWorldPillar::Body)   : 0;
     const int32 RunSpirit = Run ? Run->GetRunEarnedLevels(RunKey, EWorldPillar::Spirit) : 0;

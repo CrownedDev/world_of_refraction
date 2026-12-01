@@ -25,6 +25,7 @@ class UTrialData;
 class UPrimaryDataAsset;
 class UClassDefaultLoadoutData;
 class UAreaWeatherData;
+class UEquipmentDataBase;
 struct FClassDefaultLoadout;
 class UWorld;
 struct FActorsInitializedParams;
@@ -39,6 +40,32 @@ namespace MiniBossRevival
 	// Q-187b
 	constexpr int32 TIER_STEPS_PER_REVIVAL = 1;
 }
+
+namespace RunStartRules
+{
+	// D-289: every party member starts each run at Mind / Body / Spirit 1 / 1 / 1, whatever its asset or class row says.
+	constexpr int32 PILLAR_LEVEL = 1;
+}
+
+/** D-289: what the portal shop sold one character for the next run; the points last that run, the gear is given run-only at its start. */
+USTRUCT()
+struct FPortalBuys
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 Mind = 0;
+	UPROPERTY()
+	int32 Body = 0;
+	UPROPERTY()
+	int32 Spirit = 0;
+	UPROPERTY()
+	TArray<TObjectPtr<UEquipmentDataBase>> Gear;
+
+	int32 &For(EWorldPillar Pillar) { return Pillar == EWorldPillar::Body ? Body : Pillar == EWorldPillar::Spirit ? Spirit : Mind; }
+	int32 Get(EWorldPillar Pillar) const { return Pillar == EWorldPillar::Body ? Body : Pillar == EWorldPillar::Spirit ? Spirit : Mind; }
+	int32 GetPoints() const { return Mind + Body + Spirit; }
+};
 
 UCLASS(Config = Game)
 class WORLD_OF_REFRACTION_API UTrialRunSubsystem : public UGameInstanceSubsystem
@@ -85,6 +112,18 @@ public:
     const TMap<FName, FClassDefaultLoadout> &GetAllStartKits() const { return StartKits; }
     /** Replaces every Gate kit with the save's (a load or a new game clears the old ones). */
     void RestoreStartKits(const TMap<FName, FClassDefaultLoadout> &Saved) { StartKits = Saved; }
+
+    /** D-289: a member's pillar at the run start: 1, plus the points the portal shop sold it for this run. */
+    int32 GetRunStartLevel(FName CharacterKey, EWorldPillar Pillar) const
+    {
+        const FPortalBuys *Buys = PortalBuys.Find(CharacterKey);
+        return RunStartRules::PILLAR_LEVEL + (Buys ? Buys->Get(Pillar) : 0);
+    }
+    const FPortalBuys *GetPortalBuys(FName CharacterKey) const { return PortalBuys.Find(CharacterKey); }
+    FPortalBuys &EditPortalBuys(FName CharacterKey) { return PortalBuys.FindOrAdd(CharacterKey); }
+    const TMap<FName, FPortalBuys> &GetAllPortalBuys() const { return PortalBuys; }
+    /** Replaces every portal buy with the save's. */
+    void RestorePortalBuys(const TMap<FName, FPortalBuys> &Saved) { PortalBuys = Saved; }
 
     /** Return to the config-authored HubLevel and clear the active trial. Safe
      *  to call when no trial is active (it is just "go to the hub"). Ignored
@@ -437,6 +476,13 @@ private:
     // D-288. Saved in FSavedPool::StartKits (D-059).
     UPROPERTY(Transient)
     TMap<FName, FClassDefaultLoadout> StartKits;
+
+    // D-289. Saved in FSavedPool::PortalBuys (D-059); emptied at the run end.
+    UPROPERTY(Transient)
+    TMap<FName, FPortalBuys> PortalBuys;
+
+    // D-289: the portal shop's gear joins the run as run-only gear, owned by its buyer.
+    void GivePortalGear(class UPoolSubsystem &Pool);
 
     /** The battle level a practice fight opens, and the enemy it puts there (DefaultGame.ini). */
     UPROPERTY(Config)

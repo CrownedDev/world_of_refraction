@@ -17,6 +17,8 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/Crystals/ItemIdentity.h"
+#include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Inventory/InventoryData.h"
@@ -324,11 +326,42 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             }
         }
         OpenRunLayerWithWornLoadouts(GetGameInstance(), *Pool, Kits);
+        GivePortalGear(*Pool);
         UPartySessionSubsystem *PartySession = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
         if (PartySession && !Kits.IsEmpty())
         {
             PartySession->PullWheelPicksFromPool();
         }
+    }
+}
+
+void UTrialRunSubsystem::GivePortalGear(UPoolSubsystem &Pool)
+{
+    for (TPair<FName, FPortalBuys> &Buys : PortalBuys)
+    {
+        for (UEquipmentDataBase *Piece : Buys.Value.Gear)
+        {
+            FGuid ID;
+            if (UWeaponData *Weapon = Cast<UWeaponData>(Piece))
+            {
+                FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromWeapon(Weapon);
+                Entry.PersistentID = ID = FGuid::NewGuid();
+                Pool.SetGearOwner(ID, Buys.Key);
+                Pool.UpdateWeapon(Entry);
+            }
+            else if (URingData *Ring = Cast<URingData>(Piece))
+            {
+                FRingInventoryEntry Entry = FRingInventoryEntry::CreateFromRing(Ring);
+                Entry.PersistentID = ID = FGuid::NewGuid();
+                Pool.SetGearOwner(ID, Buys.Key);
+                Pool.UpdateRing(Entry);
+            }
+            if (ID.IsValid() && Pool.MarkRunOnly(ID))
+            {
+                UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s takes %s from the portal shop, run-only (D-289)"), *Buys.Key.ToString(), *GetNameSafe(Piece));
+            }
+        }
+        Buys.Value.Gear.Reset();
     }
 }
 
@@ -449,6 +482,7 @@ void UTrialRunSubsystem::FinishRun()
            *HubLevel.ToString());
     ReleaseBattlePreload();
     ActiveTrial = nullptr;
+    PortalBuys.Reset();  // D-289
     TrialVendorPool.Reset();
     RunSeed = 0;
     VariationIndex = INDEX_NONE;
