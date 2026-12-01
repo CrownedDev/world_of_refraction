@@ -1777,11 +1777,11 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
-### D-294 — Broken Darkness absorbs a share of the guarded hit's damage (2026-12-01)
-**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain) · **Changes:** ED-40 · **Job:** S-42
-A guarded elemental hit gives Broken Darkness EP as a share of the damage the hit would have done before the guard, not of the attacker's EP cost: Guard 5%, Perfect Guard 20% (rates, Efficiency scaling, overload, the no-absorb elements and the Reality drain stay as ED-40). A free attack now feeds it too; a 200 fire hit gives 10 EP, 40 on a Perfect. Crystals (ED-40b) are unchanged.
-**Why:** the boss rerun (editor job 34) gave 0 EP from guards all fight: the boss's attacks cost nothing, and 5% of a 30-EP spell is 1.5.
-**Reference:** Final Fantasy's Limit gauge and fighting-game meters fill from damage taken; widely liked because defending builds toward a payoff.
+### D-294 — Broken Darkness absorbs five times more from guarded hits (2026-12-01)
+**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain; Crown first chose a damage base, then changed to raising the rates) · **Changes:** ED-40 · **Job:** S-42
+The absorption still takes a share of the attacker's EP cost, but the rates go up five times: Guard (block rate) 5% -> 25%, parry rate 10% -> 50%, so a Perfect Guard (parry rate x2) is 100% of the cost. Efficiency scaling, overload, the no-absorb elements and the Reality drain stay as ED-40. A 30-EP fire spell gives 7.5 EP on a Guard, 30 on a Perfect. A free (0-cost) attack still gives nothing. Crystals (ED-40b) are unchanged.
+**Why:** the boss rerun (editor job 34) gave 0 EP from guards all fight; 5% of a 30-EP spell is 1.5.
+**Known limit:** an enemy that only uses free attacks still feeds it nothing; the damage base (Crown's first pick) is the fallback if that proves a problem in play.
 
 ### D-293 — Rule changes from the approved screen designs (2026-12-01)
 **Status:** DECIDED (Crown, 2026-12-01, approved in the design session `chore/ui-placeholder-designs`; recorded by the brain) · **Blocks:** S-29 to S-35
