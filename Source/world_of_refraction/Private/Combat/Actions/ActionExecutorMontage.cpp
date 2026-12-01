@@ -95,7 +95,7 @@ namespace
 	}
 
 	// shortcut: the server's copy only (co-op clients see the clip's own hop), until the presentation sends rate changes.
-	// TODO: B-424: telegraph leads (PlayActionMontageOnActor) don't count the stretch; fine while no warped montage has one.
+	// S-17b: timers set from the clip's notify times read ApproachWarp::GetStretchedSeconds with this same Burst.
 	void StretchHop(AActor *Actor, UAnimMontage *Montage, float PlayRate, const FApproachBurst &Burst)
 	{
 		const ACharacter *Character = Cast<ACharacter>(Actor);
@@ -215,11 +215,11 @@ void UActionExecutor::PlaySkillStep(AActor *Actor, USkillDataBase *Skill)
 	UE_LOG(LogTemp, Verbose, TEXT("[Montage] PlaySkill %s"),
 		   Skill->SkillMontage ? *Skill->SkillMontage->GetName() : TEXT("None"));
 	const FApproachBurst Burst = LogWarpBurst(Actor, Skill->SkillMontage, PendingMontagePlayRate, TEXT("approach"), ApproachWarp::GetApproachBurstSeconds());
-	PlayActionMontageOnActor(Actor, Skill->SkillMontage, PendingMontagePlayRate);
+	PlayActionMontageOnActor(Actor, Skill->SkillMontage, PendingMontagePlayRate, &Burst);
 	StretchHop(Actor, Skill->SkillMontage, PendingMontagePlayRate, Burst);
 	if (CurrentExecutionContext.IsSet() && CurrentExecutionContext->Action.ActionType == EActionType::Ability)
 	{
-		WeaponTrail::ScheduleFallback(Actor, Skill->SkillMontage, PendingMontagePlayRate, TelegraphTimerHandles);
+		WeaponTrail::ScheduleFallback(Actor, Skill->SkillMontage, PendingMontagePlayRate, TelegraphTimerHandles, &Burst);
 	}
 }
 
@@ -490,6 +490,12 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 
 	case ECombatNotifyFamily::Impact:
 	{
+		if (PredictedImpactAt >= 0.0 && GetWorld())  // S-17b
+		{
+			UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] impact %d landed %+.2f s from the cue's prediction"), Index,
+				   GetWorld()->GetTimeSeconds() - PredictedImpactAt);
+			PredictedImpactAt = -1.0;
+		}
 		RouteImpactFrame(Index);
 		return;
 	}
