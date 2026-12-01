@@ -1,4 +1,4 @@
-"""The Gate's Starting kit, v5 (Crown, 2026-12-01): everything sits under "Gear" (Crown) as on the Loadout screen
+"""The Gate's Starting kit, v5 (Crown, 2026-12-01): everything sits under "Gear" (Crown) as on the Loadout screen; one locked "+ Add gear" row for any extra gear (Crown)
 (rings are adapter entries, as in loadout v4), one closed line per entry; A opens an entry to change its slots
 (the slot's grid in the middle); B closes it. Y on an entry or a weapon slot shows its skills / spells, numbered as
 picked. A Refractor's Innate entry always sits at the top of Gear. Locked entries and slots say how they open. Builds on v4's helpers. Names are stand-ins. Run: python make.py"""
@@ -56,10 +56,9 @@ def opened_set(d, y, lit_slot, picks):
 
 
 def generic_list(d, focus):
-    y = section(d, TOP, "Gear", "1 of 2 · adapter locked")
+    y = section(d, TOP, "Gear", "1 in the kit")
     y = entry(d, y, "Arming Sword", SW, sub="Sword · 1 Quick Strike · 2 Heavy Attack", focus=focus == 0)
-    y = entry(d, y, "Weapon set 2", locked=VOID, focus=focus == 1)
-    y = entry(d, y, "Adapter", locked="Found in the trial", focus=focus == 2)
+    y = entry(d, y, "+ Add gear", locked=VOID, focus=focus == 1)
     y = section(d, y + 6, "Items", "1 of 10")
     y = entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 · for this run", sockets=0, focus=focus == 3)
     cut(d, (LX0, y, LX1, y + 36), BG, OFF, 8)
@@ -100,9 +99,9 @@ def screen_list():
 def screen_open():
     im, d = canvas()
     top(d, 0, "Generic", 1)
-    y = section(d, TOP, "Gear", "1 of 2 · adapter locked")
+    y = section(d, TOP, "Gear", "1 in the kit")
     y = opened_set(d, y, 0, ["Quick Strike", "Heavy Attack"])
-    y = entry(d, y, "Weapon set 2", locked=VOID)
+    y = entry(d, y, "+ Add gear", locked=VOID)
     middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, 0, "A picks. Y: this weapon's skills.")
     details(d, "Arming Sword", "E", "Sword · one hand", SW, None,
             [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Skill slots", "2"), ("Cells", "1")],
@@ -115,9 +114,9 @@ def screen_open():
 def screen_skills():
     im, d = canvas()
     top(d, 0, "Generic", 1)
-    y = section(d, TOP, "Gear", "1 of 2 · adapter locked")
+    y = section(d, TOP, "Gear", "1 in the kit")
     y = opened_set(d, y, 0, ["Quick Strike", None])
-    entry(d, y, "Weapon set 2", locked=VOID)
+    entry(d, y, "+ Add gear", locked=VOID)
     items = [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E"), dict(kind=SW, tier="E")]
     middle_picks(d, "Skills", "Arming Sword", SW, None, items, 1, 1, 2, "Pick in the order you want them; A on a numbered one takes it out.")
     details(d, "Heavy Attack", "F", "Sword skill · one target", SW, None,
@@ -130,11 +129,10 @@ def screen_skills():
 def screen_resonator():
     im, d = canvas()
     top(d, 2, "Resonator", 2, saved=False)
-    y = section(d, TOP, "Gear", "weapon locked · 2 of 5 adapters")
-    y = entry(d, y, "Weapon", locked="Found in the trial")
+    y = section(d, TOP, "Gear", "2 in the kit")
     y = entry(d, y, "Tide Band", "Adapter", WATER, sub="Ring · Water · 1 Splash", focus=True)
     y = entry(d, y, "Plain Band", "Adapter", None, sub="Ring · spell slot empty")
-    y = entry(d, y, "Adapters 3 to 5", locked=VOID)
+    y = entry(d, y, "+ Add gear", locked=VOID)
     y = section(d, y + 6, "Items", "1 of 10")
     entry(d, y, "Ember Shard", "Crystal", FIRE, sub="Crystal · x2 · for this run", sockets=0)
     rings = [dict(kind="Adapter", col=WATER, tier="F", worn=True), dict(kind="Adapter", tier="F", worn=True), dict(kind="Adapter", col=EARTH, tier="F")]
@@ -150,9 +148,9 @@ def screen_refractor():
     im, d = canvas()
     dk = ELEMENT["Darkness"]
     top(d, 1, "Caster", 0)
-    y = section(d, TOP, "Gear", "innate · gear locked")
+    y = section(d, TOP, "Gear", "innate")
     y = entry(d, y, "Innate", "Crystal", dk, sub="Darkness · 1 Shade Bolt · 2 Gloom Ward", focus=True, sockets=0)
-    y = entry(d, y, "Weapon or adapter", locked="Casters cast innate: no gear needed")
+    y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
     items = [dict(kind="Crystal", col=dk, tier="F", n=1), dict(kind="Crystal", col=dk, tier="F", n=2),
              dict(kind="Crystal", col=dk, tier="F"), dict(kind="Crystal", col=dk, tier="E")]
     middle_picks(d, "Innate spells", "Darkness", "Crystal", dk, items, 2, 2, 3, "Pick in the order you want them. Casters carry no items.")
