@@ -19,7 +19,12 @@
 #include "Skills/Definitions/SpellData.h"
 #include "Trial/EnemyKitRoll.h"
 #include "Trial/TrialRunSubsystem.h"
-#include "UI/Trial/EnemyKitCardWidget.h"
+#include "UI/Trial/AppraiseTagWidget.h"
+#include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
+#include "Trial/TrialDrops.h"
+#include "Trial/TrialLoot.h"
+#include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
 
@@ -122,11 +127,94 @@ FEnemyKitCard TrialKitSight::MakeCard(const UCharacterData &Enemy, const FRolled
 	return Card;
 }
 
+FAppraiseTag TrialKitSight::MakeAppraiseTag(const UCharacterData &Enemy, TConstArrayView<FRolledEnemyKit> TeamKits, const FEnemyKitRollInput &Input)
+{
+	FAppraiseTag Tag;
+	// TODO: character and gear names are FString assets; FText with B-127 (D-061).
+	Tag.Name = FText::FromString(Enemy.Name);
+	Tag.ClassName = WoRGameNames::GetCharacterClassName(Enemy.CharacterClass);
+	Tag.PillarLine = FText::Format(LOCTEXT("PillarLine", "Mind {0}  ·  Body {1}  ·  Spirit {2}"), FText::AsNumber(Enemy.WorldMindLevel),
+								   FText::AsNumber(Enemy.WorldBodyLevel), FText::AsNumber(Enemy.WorldSpiritLevel));
+	const FTrialTierRange &Range = Input.ZoneRange;
+	const bool bHasTiers = Range.Min <= Range.Max;
+	const FText RangeText = Range.Min == Range.Max ? WoRGameNames::GetTierLetter(Range.Min)
+												   : FText::Format(LOCTEXT("TierRange", "{0}–{1}"), WoRGameNames::GetTierLetter(Range.Min), WoRGameNames::GetTierLetter(Range.Max));
+	TSet<const UObject *> Listed;
+	bool bCrystalListed = false;
+	for (const FTrialDropUse &Use : TrialDrops::GatherUsed(TeamKits))
+	{
+		FAppraiseTile Tile;
+		FText Kind;
+		FText TierText = WoRGameNames::GetTierLetter(Use.Tier);
+		Tile.Tier = Use.Tier;
+		if (!Use.Item)
+		{
+			// TrialDrops::Pick: a used crystal raises the chance of a crystal of the trial's element and the zone's tiers, not that crystal.
+			if (!bHasTiers || bCrystalListed)
+			{
+				continue;
+			}
+			bCrystalListed = true;
+			Tile.Name = LOCTEXT("ACrystal", "A crystal");
+			Kind = LOCTEXT("KindCrystal", "Crystal");
+			TierText = RangeText;
+			Tile.Tier = Range.Max;
+			Tile.Icon.Kind = EWoRIconKind::LooseGem;
+			Tile.Icon.Element = Input.TrialElement;
+		}
+		else
+		{
+			if (Listed.Contains(Use.Item) || !Input.Pool.Contains(const_cast<UObject *>(Use.Item)) || !TrialLoot::CanGrant(Use.Item))
+			{
+				continue;
+			}
+			Listed.Add(Use.Item);
+			Tile.Name = TrialLoot::GetItemName(Use.Item);
+			if (const UWeaponData *Weapon = Cast<UWeaponData>(Use.Item))
+			{
+				Kind = WoRGameNames::GetWeaponTypeName(Weapon->WeaponType);
+				Tile.Icon.Kind = EWoRIconKind::WeaponType;
+				Tile.Icon.WeaponType = Weapon->WeaponType;
+			}
+			else if (Cast<URingData>(Use.Item))
+			{
+				Kind = LOCTEXT("KindAdapter", "Adapter");
+				Tile.Icon = WoRIcons::MakeAdapterIcon(ESpellElement::None, Tile.Name);
+			}
+			else if (const USpellData *Spell = Cast<USpellData>(Use.Item))
+			{
+				Kind = LOCTEXT("KindSpell", "Spell");
+				Tile.Icon.Kind = EWoRIconKind::Element;
+				Tile.Icon.Element = Spell->Element;
+			}
+			else
+			{
+				Kind = Cast<UAbilityData>(Use.Item) ? LOCTEXT("KindAbility", "Ability") : LOCTEXT("KindItem", "Item");
+			}
+		}
+		Tile.Icon.Name = Tile.Name;
+		Tile.Line = FText::Format(LOCTEXT("TileLine", "{0}  ·  {1} tier"), Kind, TierText);
+		Tag.Tiles.Add(MoveTemp(Tile));
+	}
+	return Tag;
+}
+
+FString TrialKitSight::GetAppraiseTagString(const FAppraiseTag &Tag)
+{
+	TArray<FString> Tiles;
+	for (const FAppraiseTile &Tile : Tag.Tiles)
+	{
+		Tiles.Add(FString::Printf(TEXT("%s (%s)"), *Tile.Name.ToString(), *Tile.Line.ToString()));
+	}
+	return FString::Printf(TEXT("%s, %s, %s: %s"), *Tag.Name.ToString(), *Tag.ClassName.ToString(), *Tag.PillarLine.ToString(),
+						   Tiles.IsEmpty() ? TEXT("nothing it uses can drop") : *FString::Join(Tiles, TEXT(", ")));
+}
+
 FText TrialKitSight::GetFieldRefusal(EKitSight Sight, int32 CurrentEP, float Distance)
 {
 	if (Sight == EKitSight::None)
 	{
-		return LOCTEXT("NoSight", "You don't know how to read an enemy's kit.");
+		return LOCTEXT("NoSight", "You don't know Appraise.");
 	}
 	if (Distance > FIELD_RANGE)
 	{
@@ -178,12 +266,12 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 	if (!Pawn->HasAuthority())
 	{
 		// TODO: co-op (D-103): a guest's use needs a server call to pay its EP; host only for now.
-		return LOCTEXT("HostOnly", "Only the host can read an enemy's kit for now.");
+		return LOCTEXT("HostOnly", "Only the host can appraise for now.");
 	}
 	// shortcut: a fight that catches a neighbouring encounter too, or starts across a zone border, rolls another key or zone and so another kit (Q-572); roll with the fight's caught set when the map can know it.
 	const FEncounterZoneInfo Zone = AEnemyZone::FindZoneAt(World, Nearest->GetOwner()->GetActorLocation());
-	const TArray<FRolledEnemyKit> Kits = EnemyKitRoll::RollTeam(Team, EnemyKitRoll::MakeInput(TrialRun->GetActiveTrial(), Zone), TrialRun->GetRunSeed(),
-																EnemyKitRoll::MakeEncounterKey({Nearest->GetEncounterId()}));
+	const FEnemyKitRollInput Input = EnemyKitRoll::MakeInput(TrialRun->GetActiveTrial(), Zone);
+	const TArray<FRolledEnemyKit> Kits = EnemyKitRoll::RollTeam(Team, Input, TrialRun->GetRunSeed(), EnemyKitRoll::MakeEncounterKey({Nearest->GetEncounterId()}));
 	if (!Kits.IsValidIndex(0))
 	{
 		return LOCTEXT("NoKitRolled", "There is nothing to read on that enemy.");
@@ -204,7 +292,10 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 			UE_LOG(LogWoR, Log, TEXT("[KitSight]   also there: %s"), *WoRTrialPoolLook::GetKitCardString(MakeCard(*Team[Index], Kits[Index], /*bFull=*/true)));
 		}
 	}
-	UEnemyKitCardWidget::Open(PC, Card);
+	// S-48: the Appraise tag over the enemy (replaces the kit card); the whole team's kits, as the fight's drop roll (BattleGameMode FightUsed).
+	const FAppraiseTag Tag = MakeAppraiseTag(*Team[0], Kits, Input);
+	UE_LOG(LogWoR, Log, TEXT("[Appraise] %s"), *GetAppraiseTagString(Tag));
+	UAppraiseTagWidget::Open(PC, Tag, Nearest->GetOwner());
 	return FText::GetEmpty();
 }
 

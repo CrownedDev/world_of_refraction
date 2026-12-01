@@ -1064,6 +1064,10 @@ struct WORLD_OF_REFRACTION_API FSavedCurses
 	/** Lifted before (Q-378 changed: a lifted curse can be regained; this list feeds logging and WasLifted). */
 	UPROPERTY()
 	TArray<FName> Lifted;
+
+	/** D-296.1: battles or runs left on a counted brand once one has passed (an older save: none passed). */
+	UPROPERTY()
+	TMap<FName, int32> CountsLeft;
 };
 
 /** One hidden counter's count for a character (None: all characters). */

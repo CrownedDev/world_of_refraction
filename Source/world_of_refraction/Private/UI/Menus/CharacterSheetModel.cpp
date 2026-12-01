@@ -378,8 +378,9 @@ TArray<FCharacterSheetGroup> WoRCharacterSheet::BuildGroups(const FCharacterShee
 	}
 	Groups.Add(MoveTemp(Resistances));
 
-	FCharacterSheetGroup Curses{LOCTEXT("GroupCurses", "Curses"), Page.Curses.IsEmpty() ? FText::GetEmpty() : FText::AsNumber(Page.Curses.Num()),
-								LOCTEXT("BlurbCurses", "Held by you; on every sheet"), LOCTEXT("SubtitleCurses", "Cleared at the Spiritualist")};
+	// D-296.1
+	FCharacterSheetGroup Curses{LOCTEXT("GroupCurses", "Brands"), Page.Curses.IsEmpty() ? FText::GetEmpty() : FText::AsNumber(Page.Curses.Num()),
+								LOCTEXT("BlurbCurses", "Held by you; on every sheet"), LOCTEXT("SubtitleCurses", "Cleansed at the Spiritualist")};
 	UE_CLOG(Page.Curses.Num() > MAX_GROUP_ENTRIES, LogWoRUI, Warning, TEXT("[CharacterSheet] %d curses held; the Profile lists the first %d"),
 			Page.Curses.Num(), MAX_GROUP_ENTRIES);
 	for (int32 Index = 0; Index < Page.Curses.Num() && Index < MAX_GROUP_ENTRIES; ++Index)

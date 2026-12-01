@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-48](S-48.md) | `feature/S-48-appraise-tag` | Appraise opens a small tag over the enemy listing what it is likelier to drop; you keep moving, D-pad / arrows look through, B closes | Pending |
 | [B-574a](B-574a.md) | `fix/B-574a-loadout-title-label` (written unbuilt, cloud) | The loadout title reads "Loadout N" for an unnamed loadout and drops "(1 of 1)" for a lone one (Q-574a) | Pending |
 | [B-574b](B-574b.md) | `fix/B-574b-pouch-legend` (written unbuilt, cloud) | The Inventory grid's worn / locked legend is gone on the Pouch, still there on Gear and the pick grids | Pending |
 | [B-574c](B-574c.md) | `fix/B-574c-target-rows-say-you` (written unbuilt, cloud) | The battle menu's target rows read You for your own character (item ally lists), the same as the cards | Pending |
@@ -45,6 +46,9 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-42](S-42.md) | `fix/S-42-bd-absorb-rates` | Broken Darkness: a Guard gives 50% of the attack's EP cost, a Perfect Guard 100% (D-294; was 5% / 20%) | Pending |
 | [S-40](S-40.md) | `fix/S-40-die-at-slot` | A character that falls on its own action goes back to its slot with a quick move first, then falls there (also when the attack is cut short, cancelled or aborted) | Pending |
 | [S-41](S-41.md) | `fix/S-41-defense-failsafe` | Defense windows log when they open, why they close and how long in game and real seconds, so a ~58 s stall shows whether the clock was slowed or a window was stuck | Pending |
+| [S-44](S-44.md) | `fix/S-44-rest-row-fixes` | Rest menu: "Revive the …" shrinks into the space left of its "1 of 3" count; Back from Inventory / Invite lights the row you opened it from | Pending |
+| [S-45](S-45.md) | `fix/S-45-text-fixes` | The Jeweler's item slot purchase line names whose pouch grew | Pending |
+| [S-47](S-47.md) | `feature/S-47-brands-cleanse` | Curses read Brands; the Spiritualist tab is Cleanse with each brand's stat lines, how long it lasts, and Brands held / essence after; a brand can last N battles, N runs or until the next boss | Pending |
 | [Weapon glow + trail](WeaponGlowTrail.md) | `feature/weapon-glow-trail` | An attack's infusion glow rides the weapon's own mesh and follows swaps; Slash / Thrust / Smash weapon trails (empty slots, editor steps listed), window or Impact fallback, element tint; `wor.Debug.WeaponTrail` | Pending |
 | [B-468](B-468.md) | `feature/B-468-loading-screen` (written unbuilt in a cloud session) | D-203: a loading screen over hub ↔ trial travel (a lore entry you have already read, the front-end backdrop, a turning nebula once its image is imported); never over a fight; Q-468 has the defaults | Pending |
 | [B-507](B-507.md) | `feature/B-505-worn-gear-record`, `feature/B-506-maps-wear-the-record`, `feature/B-507-save-worn-gear` (in dev, built 2026-11-15) | D-221 stage 1: a character's gear, the weapon in hand and the wheel pick are kept through hub → trial → fight → trial and a save and load (`wor.Loadout.PrintWorn`); old saves wiped (v40) | Pending |

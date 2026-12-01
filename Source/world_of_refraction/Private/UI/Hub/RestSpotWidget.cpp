@@ -11,6 +11,9 @@
 #include "Components/ScaleBox.h"
 #include "Components/ScaleBoxSlot.h"
 #include "Components/Spacer.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
 #include "Player/WoRHubController.h"
 #include "TimerManager.h"
 #include "UI/WoRRootLayout.h"
@@ -62,6 +65,10 @@ namespace RestSpotStyle
 	constexpr float PayoutColumnWidth = 160.0f;
 	constexpr float ChipPaddingX = 15.0f;
 	constexpr float ChipPaddingY = 6.0f;
+	// S-44: a row's count has its own column, so a label knows the width it must fit.
+	constexpr float RowBadgeWidth = 64.0f;
+	constexpr float ButtonSlotPaddingX = 4.0f;  // UButtonSlot's default, inside the plate's padding
+	constexpr float RowLabelWidth = RowsWidth - 2.0f * (RowPlatePaddingX + ButtonSlotPaddingX) - WordGap - RowBadgeWidth;
 	/** A row button stays clickable (SetShown's SelfHitTestInvisible would block the mouse). */
 	void ShowRow(UButton *Button, bool bShown)
 	{
@@ -105,9 +112,12 @@ namespace RestSpotStyle
 		UHorizontalBox *Content = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		UTextBlock *LabelText = MakeText(Tree, RowFontSize, TextColor, true);
 		LabelText->SetText(Label);
-		AddToRow(Content, MakeShrinkFit(Tree, LabelText))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		UScaleBox *LabelFit = MakeShrinkFit(Tree, LabelText);
+		LabelFit->SetClipping(EWidgetClipping::ClipToBounds);  // S-44: a label never paints over its count
+		AddToRow(Content, LabelFit)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		UTextBlock *Badge = MakeText(Tree, LineFontSize, CyanColor, true);
-		AddToRow(Content, Badge, FMargin(WordGap, 0.0f, 0.0f, 0.0f));
+		Badge->SetJustification(ETextJustify::Right);
+		AddToRow(Content, MakeSized(Tree, RowBadgeWidth, 0.0f, Badge), FMargin(WordGap, 0.0f, 0.0f, 0.0f));
 		UButton *Button = MakeRowPlate(Tree, Content);
 		AddToColumn(Rows, Button, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 		if (OutLabel)
@@ -119,6 +129,24 @@ namespace RestSpotStyle
 			*OutBadge = Badge;
 		}
 		return Button;
+	}
+
+	/** S-44: a long label takes a smaller font measured at that size; the scale box alone drew it wider than it measured. */
+	void FitRowLabel(UTextBlock *Label)
+	{
+		const FSlateRenderer *Renderer = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetRenderer() : nullptr;
+		if (!Label || !Renderer)
+		{
+			return;
+		}
+		const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
+		FSlateFontInfo Font = Label->GetFont();
+		Font.Size = URestSpotWidget::FitRowLabelFontSize([&](int32 Size)
+		{
+			Font.Size = Size;
+			return static_cast<float>(Measure->Measure(Label->GetText(), Font).X);
+		}, RowLabelWidth);
+		Label->SetFont(Font);
 	}
 
 	TArray<const FPartyMember *> GatherMembers(const UGameInstance *GI)
@@ -148,7 +176,7 @@ namespace RestSpotStyle
 	}
 }
 
-URestSpotWidget *URestSpotWidget::Open(APlayerController *PC)
+URestSpotWidget *URestSpotWidget::Open(APlayerController *PC, int32 LitRow)
 {
 	if (!PC)
 	{
@@ -159,6 +187,7 @@ URestSpotWidget *URestSpotWidget::Open(APlayerController *PC)
 	{
 		return nullptr;
 	}
+	Widget->LitButton = LitRow;
 	Widget->AddToViewport(RestSpotStyle::ZOrder);
 	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(Widget->TakeWidget());
@@ -437,6 +466,8 @@ void URestSpotWidget::Refresh()
 	ShowRow(ReviveButton, bCanRevive || bVoteOpen);
 	ReviveLabel->SetText(bVoteOpen ? LOCTEXT("ReviveVoteOpen", "Revive: vote open")
 								   : FText::Format(LOCTEXT("ReviveLabel", "Revive the {0}"), GetReviveOpponent()));
+	FitRowLabel(ServiceLabel);
+	FitRowLabel(ReviveLabel);
 	ReviveBadge->SetText(bVoteOpen ? FText::GetEmpty()
 								   : FText::Format(LOCTEXT("ReviveBadge", "{0} of {1}"), FText::AsNumber(GetRevivalNumber()),
 												   FText::AsNumber(MiniBossRevival::MAX_REVIVALS)));
@@ -743,11 +774,12 @@ void URestSpotWidget::HandleLevelUpClicked()
 void URestSpotWidget::HandleInventoryClicked()
 {
 	APlayerController *PC = GetOwningPlayer();
+	const int32 InventoryRow = GetRowIndex(InventoryButton);
 	CloseMenu();
 	// S-29: the approved inventory screen (B-441, has Give); the old page only where no root layout exists.
 	if (UInventoryScreenWidget::Open(PC))
 	{
-		ReturnHereAfterScreens(PC);  // S-39: still at the spot, so Back comes here
+		ReturnHereAfterScreens(PC, InventoryRow);  // S-39: still at the spot, so Back comes here (S-44: to this row)
 		return;
 	}
 	WoRRestSpot::StepAway(GetWorld());
@@ -835,27 +867,28 @@ void URestSpotWidget::HandleHandOverClicked()
 void URestSpotWidget::HandleInviteClicked()
 {
 	APlayerController *PC = GetOwningPlayer();
+	const int32 InviteRow = GetRowIndex(InviteButton);
 	CloseMenu();
 	if (UInviteScreenWidget::Open(PC))
 	{
-		ReturnHereAfterScreens(PC);  // S-39
+		ReturnHereAfterScreens(PC, InviteRow);  // S-39, S-44
 		return;
 	}
 	UInviteWidget::Open(PC);
 }
 
-void URestSpotWidget::ReturnHereAfterScreens(APlayerController *PC, int32 TicksLeft)
+void URestSpotWidget::ReturnHereAfterScreens(APlayerController *PC, int32 LitRow, int32 TicksLeft)
 {
 	const AWoRHubController *Hub = Cast<AWoRHubController>(PC);
 	UWoRRootLayout *Root = Hub ? Hub->GetRootLayout() : nullptr;
 	if (Root && !Root->HasActiveScreen() && TicksLeft > 0)
 	{
 		// The stack shows a pushed screen only after its transition, so wait for it before asking to be told when all close.
-		PC->GetWorldTimerManager().SetTimerForNextTick([WeakPC = TWeakObjectPtr<APlayerController>(PC), TicksLeft]()
+		PC->GetWorldTimerManager().SetTimerForNextTick([WeakPC = TWeakObjectPtr<APlayerController>(PC), LitRow, TicksLeft]()
 		{
 			if (APlayerController *Again = WeakPC.Get())
 			{
-				ReturnHereAfterScreens(Again, TicksLeft - 1);
+				ReturnHereAfterScreens(Again, LitRow, TicksLeft - 1);
 			}
 		});
 		return;
@@ -867,7 +900,7 @@ void URestSpotWidget::ReturnHereAfterScreens(APlayerController *PC, int32 TicksL
 		return;
 	}
 	// shortcut: a later RunWhenAllClosed (pause menu, hand-over) replaces this one, and the party stays at the spot until it rests or leaves; queue the waiters if that ever matters.
-	Root->RunWhenAllClosed([WeakPC = TWeakObjectPtr<APlayerController>(PC)]()
+	Root->RunWhenAllClosed([WeakPC = TWeakObjectPtr<APlayerController>(PC), LitRow]()
 	{
 		APlayerController *Back = WeakPC.Get();
 		const UGameInstance *GI = Back ? Back->GetGameInstance() : nullptr;
@@ -875,9 +908,24 @@ void URestSpotWidget::ReturnHereAfterScreens(APlayerController *PC, int32 TicksL
 		if (Run && Run->IsAtRestSpot())
 		{
 			UE_LOG(LogWoRUI, Log, TEXT("[RestSpot] The screen opened from the rest menu closed: back to the rest menu (S-39)"));
-			Open(Back);
+			Open(Back, LitRow);
 		}
 	});
+}
+
+int32 URestSpotWidget::FitRowLabelFontSize(TFunctionRef<float(int32 FontSize)> WidthAtSize, float Width)
+{
+	int32 Size = WoRMenuStyle::RowFontSize;
+	while (Size > ROW_LABEL_MIN_FONT_SIZE && WidthAtSize(Size) > Width)
+	{
+		--Size;
+	}
+	return Size;
+}
+
+int32 URestSpotWidget::GetRowIndex(const UButton *Row) const
+{
+	return WoRMenuStyle::GatherButtons(WidgetTree).IndexOfByKey(Row);
 }
 
 FText URestSpotWidget::GetSubtitle() const

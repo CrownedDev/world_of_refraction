@@ -7,6 +7,7 @@
 #include "Equipment/FEquipmentStatBonus.h"
 #include "Equipment/FResistanceBonus.h"
 #include "Memory/MemoryData.h"
+#include "Memory/CurseData.h"
 #include "Save/WoRSaveTypes.h"
 #include "Subsystems/GameInstanceSubsystem.h"
 #include "CurseSubsystem.generated.h"
@@ -48,6 +49,14 @@ public:
 
 	void BeginEvent() { LiftedThisEvent.Reset(); }
 
+	/** D-296.1: a battle won in a run counts down Battles brands; a boss won also ends the UntilNextBoss ones. */
+	void OnBattleWon(bool bBoss);
+	/** D-296.1: a run's end counts down Runs brands. */
+	void OnRunEnded();
+	/** Battles or runs left on a held counted brand (its asset's count until one passes). */
+	int32 GetCountLeft(FName CurseId) const;
+	FText GetLastsText(FName CurseId) const;
+
 	// D-059
 	FSavedCurses Capture() const;
 	void Restore(const FSavedCurses &Saved);
@@ -66,6 +75,8 @@ private:
 	void HandleMemoryRecorded(UMemoryData *Memory, EMemorySource Source);
 
 	TSet<FName> HeldCurses;
+	TMap<FName, int32> CountsLeft;
+	void CountDown(EBrandDuration Kind);
 
 	TArray<const class UCurseData *> GetHeldCurseAssets() const;
 	bool EnsureCurseAssetsGathered() const;

@@ -258,6 +258,52 @@ void FCurseSpec::Define()
 		TestTrue(TEXT("no asset: cleared at the default price"), Curses->PayToClearCurse(CURSE_TEST_ID, Wallet, Refusal));
 		TestEqual(TEXT("no asset: the F Pillar price spent"), Wallet->GetBalance(ECurrencyType::PillarEssence), 0);
 	});
+
+	It("S-47 (D-296.1): a brand lasts its battles, runs or until the next boss; what is left survives a save", [this]()
+	{
+		const FName Battles(TEXT("Brand_Battles")), Runs(TEXT("Brand_Runs")), Boss(TEXT("Brand_Boss")), Kept(TEXT("Brand_Kept"));
+		constexpr int32 BattleCount = 2;
+		constexpr int32 RunCount = 1;
+		auto NewBrand = [](FName Id, EBrandDuration Duration, int32 Count)
+		{
+			UCurseData *Brand = NewObject<UCurseData>(GetTransientPackage());
+			Brand->CurseId = Id;
+			Brand->Duration = Duration;
+			Brand->DurationCount = Count;
+			return Brand;
+		};
+		Curses->SetCurseAssets({NewBrand(Battles, EBrandDuration::Battles, BattleCount), NewBrand(Runs, EBrandDuration::Runs, RunCount),
+								NewBrand(Boss, EBrandDuration::UntilNextBoss, 1), NewBrand(Kept, EBrandDuration::UntilCleansed, 1)});
+		for (const FName Id : {Battles, Runs, Boss, Kept})
+		{
+			Curses->AddCurse(Id);
+		}
+		TestEqual(TEXT("lasts its battles"), Curses->GetLastsText(Battles).ToString(), FString(TEXT("2 more battles")));
+		TestEqual(TEXT("until the next boss"), Curses->GetLastsText(Boss).ToString(), FString(TEXT("until the next boss")));
+		TestEqual(TEXT("until cleansed"), Curses->GetLastsText(Kept).ToString(), FString(TEXT("until cleansed")));
+
+		Curses->OnBattleWon(false);
+		TestEqual(TEXT("a won battle counts it down"), Curses->GetLastsText(Battles).ToString(), FString(TEXT("1 more battle")));
+		TestTrue(TEXT("not a boss: the boss brand stays"), Curses->HasCurse(Boss));
+
+		const FSavedCurses Saved = Curses->Capture();
+		Curses->Restore(FSavedCurses());
+		Curses->Restore(Saved);
+		TestEqual(TEXT("the count left survives a save"), Curses->GetCountLeft(Battles), BattleCount - 1);
+
+		Curses->OnBattleWon(true);
+		TestFalse(TEXT("its last battle ends it"), Curses->HasCurse(Battles));
+		TestFalse(TEXT("a boss won ends the boss brand"), Curses->HasCurse(Boss));
+		TestTrue(TEXT("a battle doesn't count runs"), Curses->HasCurse(Runs));
+		TestTrue(TEXT("ran out, so it can be regained (Q-378)"), Curses->WasLifted(Battles));
+
+		Curses->OnRunEnded();
+		TestFalse(TEXT("its last run ends it"), Curses->HasCurse(Runs));
+		TestTrue(TEXT("until cleansed: still held"), Curses->HasCurse(Kept));
+
+		Curses->AddCurse(Battles);
+		TestEqual(TEXT("given again: its full count"), Curses->GetCountLeft(Battles), BattleCount);
+	});
 }
 
 #endif

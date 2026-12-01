@@ -6,6 +6,7 @@
 #include "Player/RunStateComponent.h"
 #include "Character/OverCapRules.h"
 #include "Memory/HiddenQuestSubsystem.h"
+#include "Memory/CurseSubsystem.h"
 #include "Memory/MemoryData.h"
 #include "Trial/DefeatRules.h"
 #include "WoRLog.h"
@@ -479,6 +480,10 @@ void UTrialRunSubsystem::FinishRun()
     if (UHiddenQuestSubsystem *Quests = GetGameInstance()->GetSubsystem<UHiddenQuestSubsystem>())
     {
         Quests->EndRun();
+    }
+    if (UCurseSubsystem *Curses = IsRunActive() ? GetGameInstance()->GetSubsystem<UCurseSubsystem>() : nullptr)
+    {
+        Curses->OnRunEnded();  // D-296.1
     }
 
     // S-23: the portal shop's buys are spent by the characters who ran; a companion left on the bench keeps its buys for its next run.
@@ -1633,6 +1638,10 @@ void UTrialRunSubsystem::RecordFightReward(UWorld *World, EEncounterRank Rank)
     }
     RunTally += Fight;
     UE_LOG(LogWoR, Log, TEXT("[TrialRun] Run tally now %s"), *RunRewards::GetPayoutString(RunTally));
+    if (UCurseSubsystem *Curses = GetGameInstance()->GetSubsystem<UCurseSubsystem>())
+    {
+        Curses->OnBattleWon(Rank == EEncounterRank::Boss);  // D-296.1
+    }
 }
 
 void UTrialRunSubsystem::RecordChestReward()

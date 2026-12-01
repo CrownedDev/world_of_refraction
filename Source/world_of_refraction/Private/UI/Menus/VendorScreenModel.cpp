@@ -277,7 +277,7 @@ FText WoRVendorScreen::GetTabName(EVendorScreenTab Tab)
 	case EVendorScreenTab::Repair:
 		return LOCTEXT("TabRepair", "Repair");
 	case EVendorScreenTab::Curses:
-		return LOCTEXT("TabCurses", "Curses");
+		return LOCTEXT("TabCurses", "Cleanse");  // D-296.1
 	case EVendorScreenTab::Merge:
 		return LOCTEXT("TabMerge", "Merge");
 	case EVendorScreenTab::Release:
@@ -499,6 +499,57 @@ namespace VendorScreenSpiritualist
 		return GI ? GI->GetSubsystem<UCurseSubsystem>() : nullptr;
 	}
 
+	/** S-47 (D-296.1): one line per field a brand changes, a gain with "+", a loss with "−" (BUILD_cleanse.md). */
+	TArray<FLoadoutScreenDetail> GetBrandLines(const UCurseData &Brand)
+	{
+		TArray<FLoadoutScreenDetail> Lines;
+		const auto Add = [&Lines](const FText &Label, float Value, bool bPercent = false)
+		{
+			if (!FMath::IsNearlyZero(Value))
+			{
+				const FText Sign = FText::FromString(Value > 0.0f ? TEXT("+") : TEXT("−"));
+				Lines.Add({Label, FText::Format(bPercent ? LOCTEXT("BrandPercent", "{0}{1}%") : LOCTEXT("BrandAmount", "{0}{1}"), Sign,
+												FText::AsNumber(FMath::Abs(Value)))});
+			}
+		};
+		const FEquipmentStatBonus &Stat = Brand.StatPenalty;
+		Add(LOCTEXT("BrandMaxHP", "Max HP"), Stat.BonusMaxHP);
+		Add(LOCTEXT("BrandMaxEP", "Max EP"), Stat.BonusMaxEnergy);
+		Add(LOCTEXT("BrandDefence", "Defence"), Stat.BonusDefense);
+		Add(LOCTEXT("BrandRawDamage", "Raw Damage"), Stat.BonusRawDamage);
+		Add(LOCTEXT("BrandSpellDamage", "Spell Damage"), Stat.BonusSpellDamage);
+		Add(LOCTEXT("BrandEfficiency", "Efficiency"), Stat.BonusEfficiency);
+		Add(LOCTEXT("BrandStatusMultiplier", "Status Multiplier"), Stat.BonusStatusMultiplier);
+		Add(LOCTEXT("BrandCritDamage", "Crit Damage"), Stat.BonusCritDamage);
+		Add(LOCTEXT("BrandSpellSpeed", "Spell Speed"), Stat.BonusSpellSpeed);
+		Add(LOCTEXT("BrandActionSpeed", "Action Speed"), Stat.BonusActionSpeed);
+		Add(LOCTEXT("BrandReflex", "Reflex"), Stat.BonusReflex);
+		Add(LOCTEXT("BrandResistance", "Resistance"), Stat.BonusResistance);
+		Add(LOCTEXT("BrandTurnSpeed", "Turn Speed"), Stat.BonusTurnSpeed);
+		Add(LOCTEXT("BrandLuck", "Luck"), Stat.BonusLuck);
+		Add(LOCTEXT("BrandMind", "Mind"), Stat.BonusMindModifierPercent, true);
+		Add(LOCTEXT("BrandBody", "Body"), Stat.BonusBodyModifierPercent, true);
+		Add(LOCTEXT("BrandSpirit", "Spirit"), Stat.BonusSpiritModifierPercent, true);
+		const FResistanceBonus &Resist = Brand.ResistancePenalty;
+		const auto AddResist = [&Add](const FText &Name, float Value) { Add(FText::Format(LOCTEXT("BrandResist", "{0} resistance"), Name), Value, true); };
+		const TPair<ESpellElement, float> Elements[] = {{ESpellElement::Fire, Resist.Fire}, {ESpellElement::Water, Resist.Water},
+														 {ESpellElement::Earth, Resist.Earth}, {ESpellElement::Wind, Resist.Wind},
+														 {ESpellElement::Light, Resist.Light}, {ESpellElement::Darkness, Resist.Darkness},
+														 {ESpellElement::Lightning, Resist.Lightning}, {ESpellElement::Void, Resist.Void},
+														 {ESpellElement::Reality, Resist.Reality}};
+		for (const TPair<ESpellElement, float> &Element : Elements)
+		{
+			AddResist(WoRGameNames::GetElementName(Element.Key), Element.Value);
+		}
+		AddResist(WoRGameNames::GetIceName(), Resist.Ice);
+		AddResist(LOCTEXT("BrandSlash", "Slash"), Resist.Slash);
+		AddResist(LOCTEXT("BrandPierce", "Pierce"), Resist.Pierce);
+		AddResist(LOCTEXT("BrandImpact", "Impact"), Resist.Impact);
+		AddResist(LOCTEXT("BrandPhysical", "Physical damage"), Resist.PhysicalDamage);
+		AddResist(LOCTEXT("BrandSpell", "Spell damage"), Resist.SpellDamage);
+		return Lines;
+	}
+
 	FText MoneyText(int32 Amount, const UObject *Context)
 	{
 		return FText::Format(LOCTEXT("Amount", "{0} {1}"), FText::AsNumber(Amount), WoRGameNames::GetCurrencyName(UEconomyService::GetPlaceCurrency(Context)));
@@ -671,16 +722,31 @@ FVendorScreenPage WoRVendorScreen::BuildCursesPage(UWorld *World, AActor *Payer)
 		Line.CurseId = CurseId;
 		Line.Name = Curse && !Curse->Title.IsEmpty() ? Curse->Title : FText::FromName(CurseId);
 		Line.Tier = WoRGameNames::GetTierLetter(Priced->Tier);
-		Line.KindLine = Curse && !Curse->Description.IsEmpty() ? Curse->Description : LOCTEXT("CurseHeld", "A curse you hold");
-		Line.Pay = FText::Format(LOCTEXT("Amount", "{0} {1}"), FText::AsNumber(Priced->GetClearPrice()), WoRGameNames::GetCurrencyName(Priced->GetClearCurrency()));
-		Line.Note = LOCTEXT("CurseNote", "It is cleared. It may come back.");
-		Line.Refusal = bHere ? Curses->GetClearRefusal(CurseId, Wallet) : LOCTEXT("CursesInRun", "Curses can be cleared in the hub, not during a run.");
+		Line.TierValue = Priced->Tier;
+		// S-47 (D-296.1, BUILD_cleanse.md): the brand's lines, how long it lasts, then its text.
+		Line.KindLine = LOCTEXT("CurseHeld", "Brand · on every character you own");
+		Line.Details = GetBrandLines(*Priced);
+		Line.Details.Add({LOCTEXT("BrandLasts", "Lasts"), Curses->GetLastsText(CurseId)});
+		if (Curse && !Curse->Description.IsEmpty())
+		{
+			Line.Details.Add({FText::GetEmpty(), Curse->Description});
+		}
+		const int32 Price = Priced->GetClearPrice();
+		Line.Pay = FText::Format(LOCTEXT("Amount", "{0} {1}"), FText::AsNumber(Price), WoRGameNames::GetCurrencyName(Priced->GetClearCurrency()));
+		Line.Note = LOCTEXT("CurseNote", "Cleansed, it may come back.");
+		Line.Refusal = bHere ? Curses->GetClearRefusal(CurseId, Wallet) : LOCTEXT("CursesInRun", "Brands can be cleansed in the hub, not during a run.");
+		Line.Changes.Add({LOCTEXT("ChangeBrands", "Brands held"), FText::AsNumber(Held.Num()), FText::AsNumber(Held.Num() - 1)});
+		if (Wallet)
+		{
+			const int32 Have = Wallet->GetBalance(Priced->GetClearCurrency());
+			Line.Changes.Add({WoRGameNames::GetCurrencyName(Priced->GetClearCurrency()), FText::AsNumber(Have), FText::AsNumber(Have - Price), false});
+		}
 	}
 	if (Page.Rows.IsEmpty())
 	{
-		Page.EmptyNote = LOCTEXT("EmptyCurses", "You hold no curses.");
+		Page.EmptyNote = LOCTEXT("EmptyCurses", "You hold no brands.");
 	}
-	Page.Rule = LOCTEXT("RuleCurses", "Curses can be cleared in the hub, not during a run.");
+	Page.Rule = LOCTEXT("RuleCurses", "Brands can be cleansed in the hub, not during a run.");
 	return Page;
 }
 
@@ -1026,7 +1092,7 @@ FText WoRVendorScreen::GetConfirmText(EVendorScreenTab Tab, const FVendorScreenR
 	case EVendorScreenTab::Repair:
 		return FText::Format(LOCTEXT("ConfirmRepair", "Repair {0} for {1}?"), Row.Name, Row.Pay);
 	case EVendorScreenTab::Curses:
-		return FText::Format(LOCTEXT("ConfirmCurse", "Clear {0} for {1}? It may come back."), Row.Name, Row.Pay);
+		return FText::Format(LOCTEXT("ConfirmCurse", "Cleanse {0} for {1}? It may come back."), Row.Name, Row.Pay);
 	case EVendorScreenTab::Release:
 		return FText::Format(LOCTEXT("ConfirmRelease", "Release {0} for {1}? It comes off with some wear."), Row.Name, Row.Pay);
 	case EVendorScreenTab::Merge:
@@ -1093,7 +1159,7 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		UCurseSubsystem *Curses = CursesOf(World);
 		if (!Curses || !UCurseClearWidget::CanClearHere(World))
 		{
-			return LOCTEXT("CursesInRun", "Curses can be cleared in the hub, not during a run.");
+			return LOCTEXT("CursesInRun", "Brands can be cleansed in the hub, not during a run.");
 		}
 		FText Refusal;
 		return Curses->PayToClearCurse(Row.CurseId, CurrencyWallet::FindFor(Payer), Refusal) ? FText::GetEmpty() : Refusal;
@@ -1155,7 +1221,7 @@ FText WoRVendorScreen::GetDoneText(EVendorScreenTab Tab, const FVendorScreenRow 
 	case EVendorScreenTab::Repair:
 		return FText::Format(LOCTEXT("DoneRepair", "{0} is repaired."), Row.Name);
 	case EVendorScreenTab::Curses:
-		return FText::Format(LOCTEXT("DoneCurse", "{0} is cleared. It may come back."), Row.Name);
+		return FText::Format(LOCTEXT("DoneCurse", "{0} is cleansed. It may come back."), Row.Name);
 	case EVendorScreenTab::Release:
 		return FText::Format(LOCTEXT("DoneRelease", "{0} is released and back in the inventory."), Row.Name);
 	case EVendorScreenTab::Merge:

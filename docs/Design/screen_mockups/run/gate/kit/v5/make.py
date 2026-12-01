@@ -299,8 +299,9 @@ def screen_refractor():
     y = gear_head(d, TOP, 0)
     y = entry(d, y, "Innate: Darkness", "Crystal", dk, sub="Cast from within", focus=True, count="Skills 2/3")
     y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
-    y = section(d, y + 6, "Items", "none")
-    entry(d, y, "Items", locked="Casters carry no items")
+    y = section(d, y + 6, "Items", "0 of 2 slots")
+    cut(d, (LX0, y, LX1, y + 36), BG, OFF, 8)
+    text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
     overview_panels(d, "Innate", "Darkness · the Caster's own element",
                     [],
                     [("Shade Bolt", "", "8 EP"), ("Gloom Ward", "", "10 EP")], 3,
@@ -363,8 +364,9 @@ def screen_broken_darkness():
     y = entry(d, TOP + 22, "Innate: Darkness", "Crystal", dk, sub="Broken Darkness · 8 skill pools", focus=True,
               count="Skills 3")
     y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
-    y = section(d, y + 6, "Items", "none")
-    entry(d, y, "Items", locked="Casters carry no items")
+    y = section(d, y + 6, "Items", "0 of 2 slots")
+    cut(d, (LX0, y, LX1, y + 36), BG, OFF, 8)
+    text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
     panel(d, (MX0, TOP, MX1, BOTTOM))
     x0, x1 = MX0 + 18, MX1 - 18
     text(d, (x0, TOP + 14), "Skills", 17, True)

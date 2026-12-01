@@ -21,6 +21,7 @@ Gamepad names are Xbox (PlayStation in brackets). `Built` = in code today; `Plan
 | Menu / pause | Esc; **tap Tab** (B-536) | Menu (Options) | `IA_ToggleMenu`; `IA_UI_GameMenuTab` (Tab, code-built) | Built (B-439: opens the game menu, see Menus; keys: check editor). B-536: Tab, see Menus |
 | Map | M | View (Touchpad) | `IA_Field_Map` | Proposed |
 | Journal (memories, lore) | J | D-pad Up | `IA_Field_Journal` | Proposed |
+| Appraise tag (open over an enemy, S-48): look through its tiles, close | Left / Right arrows; Back (Esc / Backspace) | D-pad Left / Right; B (Circle) | none (the tag's `NativeOnKeyDown`, code-built; other keys reach the game, so the player keeps moving) | Built (S-48). Opened by the Appraise field use (`wor.Trial.InspectEnemy`, no key bound yet, Q-572). A / D and the stick are not taken: they walk |
 
 ## Combat
 
@@ -301,3 +302,4 @@ Higher priority wins a key two contexts both map. The numbers live in `WoRInputP
 | 2026-11-30 | B-657 (Q-657, Crown: D-pad / A / B): the pad moves through the battle menu past the main menu and the Position picker: D-pad Up / Down and the left stick Up / Down (`IA_Combat_MenuRowUpPad` / `RowDownPad`, renamed from `TargetPrevPad` / `NextPad`; `IA_Combat_MenuRowUpStick` / `RowDownStick`), D-pad Left / Right (`IA_Combat_MenuLeftPad` / `RightPad`), A (`IA_Combat_MenuForwardPad`, now A's only action: Attack / the Front row where A was). Main menu unchanged | `feature/B-657-pad-battle-menu` |
 | 2026-11-30 | D-288: R / Y on the Gate opens the Starting kit page (was the loadout); the page reads Q / E, Up / Down, Left / Right and Back, as the Gate | feature/S-6b-gate-start-kit |
 | 2026-11-30 | B-664 (Crown, Expedition 33 style): Guard on RB and Dodge on B (Circle) in `IMC_Combat`; F and A unchanged | `chore/B-664-pad-guard-dodge` |
+| 2026-12-01 | S-48: the Appraise tag over an enemy takes D-pad / arrow Left and Right (the lit tile) and Back (close); every other key reaches the game | `feature/S-48-appraise-tag` |

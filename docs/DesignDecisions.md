@@ -1777,12 +1777,35 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-298 — Broken Darkness absorbs from the guarded hit's damage (2026-12-01)
+**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain) · **Changes:** D-294's base, ED-40 · **Job:** S-51
+Guard absorption takes its share from the damage the guarded elemental hit would have done before the guard, not the attacker's EP cost. D-294's rates stay (Guard 50%, Perfect Guard 100%), and so do D-295's Mind growth (+10% a level), Efficiency, overload (ET-30), the no-absorb elements and the Reality drain (same new base). A 70 fire hit gives 35 EP on a Guard (about 38 at Mind 1), 70 on a Perfect, capped by the overload. `TODO:` the rates may come down after the next boss test.
+**Why:** in the boss rerun (editor, 2026-12-01) two costed fire hits gave 25 EP each and every other fire hit gave 0, because the Fire Lord's attacks mostly cost 0 EP; D-297 also removed its free crystals. This is the fallback D-294 named.
+**Reference:** Final Fantasy's Limit gauge and fighting-game meters fill from damage taken.
+
+### Q-S48 — Appraise tag details (2026-12-01)
+**Status:** ANSWERED (approved by the reference-backed default; Crown may change) · **Job:** S-48 · **Rule:** ER-65i
+Crystals an enemy wears show as one "A crystal" tile with the zone's tier range, since a crystal drop is a random crystal of the trial's element (none when the zone has no tiers). Esc, B or Backspace closes the tag (Esc does not open pause while it is open). The tag closes on its own when the enemy leaves field range. Reference: Elden Ring and Monster Hunter inspect prompts drop when you walk away, and a back button closes them.
+
+### Q-S47 — How a brand's duration counts (2026-12-01)
+**Status:** ANSWERED (approved by the reference-backed default; Crown may change) · **Job:** S-47 · **Rule:** ER-12i
+Only battles **won** in a run count down a Battles brand; a boss win counts as a battle too. A run counts down a Runs brand however it ends (won, lost or quit). A brand gained again starts at its full count. Reference: Darkest Dungeon's quirks and Hades' Chaos curses count down only on finished encounters, so a lost fight never eats a curse's time.
+
+### D-297 — A trial starts only with the items you pick from your inventory (2026-12-01)
+**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain and in the design session; recorded by the brain) · **Changes:** ER-40 / ER-64c in a run, ER-65h's run supplies, D-292's potions, D-289 point 5's crystals · **Job:** S-46
+1. **Starting items come from your inventory.** At the Gate you pick them from what you own (Crown: "items should come from your inventory"; "i have 5 crystals in my inventory i can set them as my starting items"). You start with **2 item slots**; a stack is capped by tier: F 3, higher tiers fewer, S 1 (`TODO:` the caps between F and S). More slots and higher caps are bought at the Void Market (Deep pouch, Full pouch: stand-in numbers in `VoidMarketUpgrades.md:24-25`). Layout: `run/gate/kit/v5/BUILD.md:14-20, 33-34`. Reference: Expedition 33's Tints.
+2. **The rest of your inventory stays home:** in the trial you have no access to it and collect new items (Crown: "then i dont have access to my inventory in the trial and have to collect new items").
+3. **No free run supplies** (Crown, 2026-12-01: "Drop them"): the Refractor's 2 run-only Energy Potions (D-292) and Broken Darkness's 2 run-only crystals (D-289 point 5) go. A Refractor's 20% turn-start EP refill (D-292) stays; Broken Darkness still gains EP from crystals used on it (ED-40b), from what you bring or find.
+4. **Found items come home** (Crown: "then you find items in the run and take em back with you"; ER-15b). Shop buys and drops go into the inventory, and you hand them out from there (Crown, portal shop and drops).
+5. **Unused items come home** (Crown, 2026-12-01: "unused items in general come home"): at any run end, wipe included, every item not used up comes back, whether it was a starting item, found or bought in the run; used ones are gone. Not changed here: a quit takes back the run's finds (ER-65b), and gear bought in a run lasts the run only (D-293.3, S-19).
+6. **Every class can bring starting items** (reference-backed default; the design's "Casters carry no items" was not a ruling).
+
 ### D-296 — Rule changes from the approved placeholder designs (2026-12-01)
 **Status:** DECIDED (Crown, 2026-12-01, approved in the design session `chore/ui-placeholder-designs` at 2770c8e1f; recorded by the brain) · **Jobs:** to queue
 1. **Brands:** curses are called **Brands** on screen (code names stay). A brand can give and take. A brand has a duration: N battles, N runs, until a condition (e.g. the next boss) or until cleansed. The Spiritualist's tab is **Cleanse** (`hub/vendors/tabs_v1`, BUILD_cleanse.md; replaces `UCurseClearWidget`).
 2. **Inventory item slots are the player's only**, sold at the **Void Market** as a ranked passive (+2 per rank, 10 to 20; `hub/void_market/v1/1b_pouch.png`, `VoidMarketUpgrades.md`), not at the Jeweler, and not per member. The Jeweler's Item slots tab retires (`BuildItemSlotsPage`, `UItemSlotUpgradeWidget`).
 3. **Appraise** is a field skill of the **utility** type; field skills have types (the other types: to discuss with Crown). Its screen is a small tag over the targeted enemy (`run/enemy_sight/v1`), replacing `UEnemyKitCardWidget`; its list must match what the enemy can really drop (D-225).
-4. **Fight items:** Crown: you take **3 stacks of 3**, an S-tier item at 1. Code today: `MAX_ITEM_LOADOUT_SLOTS` 6, `MAX_QUANTITY_PER_ITEM_SLOT` 3 (`InventoryConstants.h:73-75`); D-293 point 1 said 2 item slots. This entry (3 slots) is the newest word.
+4. **Inventory slots, not fight items** (corrected 2026-12-01: Crown's "3 stacks of 3, S rank being one" was a question; Crown then said "what i meant was inventory slots i.e they have ten slots and they can increase it it doesnt matter how much they stack in that"): the player's inventory has **10 slots**, raised at the Void Market (item 2); a slot's stack has no limit. The fight-item pick is unchanged by this entry (`InventoryConstants.h:73-75`); starting items are D-297.
 5. **Gate starting equipment v5:** the adapter screen is shown for whoever carries an adapter (`4_resonator`); the Caster screen reads "Innate: <element>" with a Skills column and no element per row (`5_refractor`); Broken Darkness's pools open in place, Darkness first, 6 skills each, shared budget 48 (`6_broken_darkness`).
 Never "kit" on screen (D-293).
 
