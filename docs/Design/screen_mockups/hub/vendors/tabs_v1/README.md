@@ -13,6 +13,6 @@ Cleanse approved 2026-12-01 (BUILD_cleanse.md). Item slots moved to the Void Mar
   (`CurseData.h:40-44`). They are added to every character the player owns while held (`CurseSubsystem.cpp:296`,
   `LoadoutComponent.cpp:3977/4012`). Today the row shows only `Description` (`VendorScreenModel.cpp:675`). The right
   panel shows the lit member's numbers now and after the cleanse (LB / RB changes the member).
-- **Item slots: dropped from the Jeweler** (Crown, 2026-12-01). Pouch slots are for you only and are bought at the Void
-  Market as the Wide Pouch passive (`../../void_market/v1/1b_pouch.png`). The Jeweler keeps Buy / Sell; its Item
+- **Item slots: dropped from the Jeweler** (Crown, 2026-12-01). Inventory item slots are for you only and are bought at the
+  Void Market as the Inventory Slots passive (`../../void_market/v1/1b_pouch.png`). The Jeweler keeps Buy / Sell; its Item
   slots tab (`BuildItemSlotsPage`, `VendorScreenModel.cpp:432`) and `UItemSlotUpgradeWidget` retire.

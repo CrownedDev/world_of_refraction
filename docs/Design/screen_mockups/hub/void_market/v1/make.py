@@ -26,7 +26,7 @@ UPGRADES = [("Key", None, 1, 3),                      # starting cells +1 per ra
             ("Stone", ELEMENT["Fire"], 0, 3),         # starting Prisms for each run
             ("Key", ELEMENT["Water"], 0, 2),          # rerolls per run (Hades' Fated Persuasion)
             ("Coat", None, 0, 2),                     # safe leaving: early leave keeps more than 50%
-            ("Potion", LIGHT, 1, 5),                  # pouch: +2 item slots per rank, 10 -> 20, You only (Crown, 2026-12-01)
+            ("Potion", LIGHT, 1, 5),                  # inventory slots: +2 per rank, 10 -> 20, You only (Crown, 2026-12-01)
             ("Axe", None, 1, 5),                      # unlock: Hand Axe; ranks 2-4 raise its tier F -> E -> D -> C -> B
             ("Adapter", LIGHT, 0, 5),                 # unlock: Storm Band; then tier up to B
             ("Crystal", ELEMENT["Water"], 0, 5)]      # unlock: starter spells; then their tier up to B
@@ -102,8 +102,8 @@ def screen_pouch():
     im, d = canvas("world")
     top(d)
     upgrades_left(d, 12)
-    middle_details(d, "Wide Pouch", None, "Potion", LIGHT, "Passive  ·  rank 1 of 5  ·  you only",
-                   [("Item slots", "12 of 20")], [], "Your pouch holds two more kinds of item per rank.")
+    middle_details(d, "Inventory Slots", None, "Potion", LIGHT, "Passive  ·  rank 1 of 5  ·  you only",
+                   [("Item slots", "12 of 20")], [], "Two more inventory slots per rank. How much each slot stacks doesn't change.")
     pips(d, DX1 - 60, TOP + 26, 1, 5, r=6)
     details_right(d, "", [("Item slots", "12", "14", True), ("Gold", "1,240", "840", None)], None, "", "")
     footer(d, [("A", "Buy rank"), ("LB / RB", "Group"), ("B", "Back")])
