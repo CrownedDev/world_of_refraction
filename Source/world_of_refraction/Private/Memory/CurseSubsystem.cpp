@@ -43,6 +43,7 @@ bool UCurseSubsystem::AddCurse(FName CurseId)
 		return false;
 	}
 	HeldCurses.Add(CurseId);
+	CountsLeft.Remove(CurseId);  // D-296.1: given again, it lasts its full count
 	bPenaltyDirty = true;
 	UE_LOG(LogWoR, Log, TEXT("[Curse] %s now held%s (%d)"), *CurseId.ToString(), LiftedCurses.Contains(CurseId) ? TEXT(" again") : TEXT(""),
 		   HeldCurses.Num());
@@ -56,6 +57,7 @@ bool UCurseSubsystem::RemoveCurse(FName CurseId)
 		return false;
 	}
 	LiftedCurses.Add(CurseId);
+	CountsLeft.Remove(CurseId);
 	bPenaltyDirty = true;
 	LiftedThisEvent.Add(CurseId);
 	UE_LOG(LogWoR, Log, TEXT("[Curse] %s lifted (%d left)"), *CurseId.ToString(), HeldCurses.Num());
@@ -78,11 +80,11 @@ FText UCurseSubsystem::GetClearRefusal(FName CurseId, const UCurrencyComponent *
 {
 	if (!HasCurse(CurseId))
 	{
-		return LOCTEXT("NotHeld", "You don't hold that curse.");
+		return LOCTEXT("NotHeld", "You don't hold that brand.");
 	}
 	if (!EnsureCurseAssetsGathered())
 	{
-		return LOCTEXT("StillLoading", "The curse records are still loading. Try again in a moment.");
+		return LOCTEXT("StillLoading", "The brand records are still loading. Try again in a moment.");
 	}
 	const UCurseData *Curse = FindCurseAsset(CurseId);
 	const UCurseData *Priced = Curse ? Curse : GetDefault<UCurseData>();  // Q-390
@@ -206,6 +208,7 @@ FSavedCurses UCurseSubsystem::Capture() const
 	Saved.Held.Sort([](const FName &A, const FName &B) { return A.LexicalLess(B); });
 	Saved.Lifted = LiftedCurses.Array();
 	Saved.Lifted.Sort([](const FName &A, const FName &B) { return A.LexicalLess(B); });
+	Saved.CountsLeft = CountsLeft;
 	return Saved;
 }
 
@@ -221,6 +224,71 @@ void UCurseSubsystem::Restore(const FSavedCurses &Saved)
 		{
 			HeldCurses.Add(CurseId);
 		}
+	}
+	CountsLeft.Reset();
+	for (const TPair<FName, int32> &Left : Saved.CountsLeft)
+	{
+		if (HeldCurses.Contains(Left.Key))
+		{
+			CountsLeft.Add(Left.Key, Left.Value);
+		}
+	}
+}
+
+int32 UCurseSubsystem::GetCountLeft(FName CurseId) const
+{
+	if (const int32 *Left = CountsLeft.Find(CurseId))
+	{
+		return *Left;
+	}
+	const UCurseData *Curse = FindCurseAsset(CurseId);
+	return Curse && Curse->IsCounted() ? Curse->DurationCount : 0;
+}
+
+FText UCurseSubsystem::GetLastsText(FName CurseId) const
+{
+	const UCurseData *Curse = FindCurseAsset(CurseId);
+	return (Curse ? Curse : GetDefault<UCurseData>())->GetLastsText(GetCountLeft(CurseId));
+}
+
+void UCurseSubsystem::OnBattleWon(bool bBoss)
+{
+	CountDown(EBrandDuration::Battles);
+	if (bBoss)
+	{
+		CountDown(EBrandDuration::UntilNextBoss);
+	}
+}
+
+void UCurseSubsystem::OnRunEnded()
+{
+	CountDown(EBrandDuration::Runs);
+}
+
+void UCurseSubsystem::CountDown(EBrandDuration Kind)
+{
+	TArray<FName> Ended;
+	for (const FName &CurseId : HeldCurses)
+	{
+		const UCurseData *Curse = FindCurseAsset(CurseId);
+		if (!Curse || Curse->Duration != Kind)
+		{
+			continue;
+		}
+		const int32 Left = GetCountLeft(CurseId) - 1;  // UntilNextBoss has no count, so it ends here
+		if (Left > 0)
+		{
+			CountsLeft.Add(CurseId, Left);
+			UE_LOG(LogWoR, Log, TEXT("[Curse] %s: %d left"), *CurseId.ToString(), Left);
+			continue;
+		}
+		Ended.Add(CurseId);
+	}
+	for (const FName &CurseId : Ended)
+	{
+		RemoveCurse(CurseId);
+		LiftedThisEvent.Remove(CurseId);
+		UE_LOG(LogWoR, Log, TEXT("[Curse] %s ran out (D-296.1; it comes back if its giver's conditions are met again)"), *CurseId.ToString());
 	}
 }
 
@@ -243,7 +311,7 @@ FString UCurseSubsystem::GetCursesString() const
 	TArray<FString> Names;
 	for (const FName &CurseId : HeldCurses)
 	{
-		Names.Add(CurseId.ToString());
+		Names.Add(FString::Printf(TEXT("%s (lasts %s)"), *CurseId.ToString(), *GetLastsText(CurseId).ToString()));
 	}
 	Names.Sort();
 	return FString::Printf(TEXT("curses held: %s"), *FString::Join(Names, TEXT(", "))) + LiftedText;
