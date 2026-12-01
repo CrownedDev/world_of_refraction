@@ -6,6 +6,7 @@
 #include "Character/PlayerBuild.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Party/Party.h"
@@ -26,11 +27,31 @@ namespace
 		Weapon,
 		Skill,
 		Ring,
-		Spell
+		Spell,
+		Item
 	};
+
+	int32 GetGearRowCount(ECharacterClass Class)
+	{
+		switch (Class)
+		{
+		case ECharacterClass::Generic:
+			return 1 + StartKitRules::GENERIC_SKILLS;
+		case ECharacterClass::Resonator:
+			return StartKitRules::RESONATOR_ADAPTERS;
+		default:
+			return StartKitRules::REFRACTOR_SPELLS;
+		}
+	}
 
 	EGateKitRow GetRowKind(ECharacterClass Class, int32 Row, int32 &OutIndex)
 	{
+		const int32 GearRows = GetGearRowCount(Class);
+		if (Class != ECharacterClass::Caster && Row >= GearRows)
+		{
+			OutIndex = Row - GearRows;
+			return EGateKitRow::Item;
+		}
 		OutIndex = Row;
 		if (Class == ECharacterClass::Generic)
 		{
@@ -38,6 +59,40 @@ namespace
 			return Row == 0 ? EGateKitRow::Weapon : EGateKitRow::Skill;
 		}
 		return Class == ECharacterClass::Resonator ? EGateKitRow::Ring : EGateKitRow::Spell;
+	}
+
+	/** Q-S6b: steps an item row through the starter items another row doesn't hold, then "none" (which removes a picked row). */
+	void StepItem(TArray<FCrystalId> &Items, const TArray<FCrystalId> &Choices, int32 Index, int32 Delta)
+	{
+		const bool bPicked = Items.IsValidIndex(Index);
+		const int32 Count = Choices.Num() + 1;  // the last place is "none"
+		const int32 Direction = Delta > 0 ? 1 : -1;
+		int32 Place = bPicked ? Choices.IndexOfByKey(Items[Index]) : INDEX_NONE;
+		Place = Place != INDEX_NONE ? Place : Choices.Num();
+		for (int32 Step = 0; Step < Count; ++Step)
+		{
+			Place = (Place + Direction + Count) % Count;
+			if (Place == Choices.Num())
+			{
+				if (bPicked)
+				{
+					Items.RemoveAt(Index);
+				}
+				return;
+			}
+			if (!Items.Contains(Choices[Place]))
+			{
+				if (bPicked)
+				{
+					Items[Index] = Choices[Place];
+				}
+				else if (Items.Num() < StartKitRules::STARTER_ITEM_KINDS)
+				{
+					Items.Add(Choices[Place]);
+				}
+				return;
+			}
+		}
 	}
 
 	template <typename T>
@@ -138,23 +193,16 @@ const FClassStarterList *WoRGateKit::FindStarterList(const UGameInstance *GameIn
 	return Data ? &Data->StarterList : nullptr;
 }
 
-int32 WoRGateKit::GetRowCount(ECharacterClass Class)
+int32 WoRGateKit::GetRowCount(ECharacterClass Class, const FStartKitPick &Pick)
 {
-	switch (Class)
-	{
-	case ECharacterClass::Generic:
-		return 1 + StartKitRules::GENERIC_SKILLS;
-	case ECharacterClass::Resonator:
-		return StartKitRules::RESONATOR_ADAPTERS;
-	default:
-		return StartKitRules::REFRACTOR_SPELLS;
-	}
+	const int32 ItemRows = Class == ECharacterClass::Caster ? 0 : FMath::Min(Pick.Items.Num() + 1, StartKitRules::STARTER_ITEM_KINDS);
+	return GetGearRowCount(Class) + ItemRows;
 }
 
 TArray<FText> WoRGateKit::GetRowLines(ECharacterClass Class, const FStartKitPick &Pick)
 {
 	TArray<FText> Lines;
-	for (int32 Row = 0; Row < GetRowCount(Class); ++Row)
+	for (int32 Row = 0; Row < GetRowCount(Class, Pick); ++Row)
 	{
 		int32 Index = 0;
 		switch (GetRowKind(Class, Row, Index))
@@ -170,6 +218,11 @@ TArray<FText> WoRGateKit::GetRowLines(ECharacterClass Class, const FStartKitPick
 			break;
 		case EGateKitRow::Spell:
 			Lines.Add(FText::Format(LOCTEXT("SpellRow", "Spell {0}: {1}"), Index + 1, NameOf(GetAt(Pick.Spells, Index))));
+			break;
+		case EGateKitRow::Item:
+			Lines.Add(Pick.Items.IsValidIndex(Index) ? FText::Format(LOCTEXT("ItemRow", "Item {0}: {1} x{2}"), Index + 1,
+																	FText::FromString(ItemIdentity::GetDisplayName(Pick.Items[Index])), StartKitRules::STARTER_ITEM_COUNT)
+													 : LOCTEXT("AddItemRow", "+ Add item"));
 			break;
 		}
 	}
@@ -225,12 +278,13 @@ FStartKitPick WoRGateKit::PickFromKit(const FClassDefaultLoadout &Kit)
 		}
 	}
 	Pick.Spells = Kit.InnateSpellPicks;
+	Pick.Items = Kit.ItemPicks;
 	return Pick;
 }
 
 void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, int32 Row, int32 Delta)
 {
-	if (Delta == 0 || Row < 0 || Row >= GetRowCount(Class))
+	if (Delta == 0 || Row < 0 || Row >= GetRowCount(Class, Pick))
 	{
 		return;
 	}
@@ -258,6 +312,9 @@ void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClas
 																	[&Pick, Current](const USpellData *Spell) { return Spell != Current && Pick.Spells.Contains(Spell); }));
 		break;
 	}
+	case EGateKitRow::Item:
+		StepItem(Pick.Items, List.Items, Index, Delta);
+		break;
 	}
 }
 
