@@ -141,6 +141,7 @@ FTrialDropView TrialDrops::MakeView(const FTrialDrop &Drop)
 	View.ItemName = Drop.Item ? TrialLoot::GetItemName(Drop.Item) : WoRGameNames::GetCrystalTypeName(Drop.Crystal.Type);
 	View.bPrebuilt = Cast<UPrebuiltFindData>(Drop.Item) != nullptr;
 	View.bIsPiece = IsDropGearPiece(Drop.Item) || View.bPrebuilt;
+	View.bIsSkill = Cast<USkillDataBase>(Drop.Item) != nullptr;
 	return View;
 }
 
