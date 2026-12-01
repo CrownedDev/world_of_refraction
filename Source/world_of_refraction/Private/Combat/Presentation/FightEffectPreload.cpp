@@ -22,6 +22,9 @@ namespace
 
 	constexpr double SLOW_WARM_MS = 50.0;
 
+	// S-7d: the longest a warm step waits for a calm frame and the last compile; a slow machine still finishes
+	constexpr double MAX_WARM_WAIT_SECONDS = 2.0;
+
 	void AddPath(TArray<FSoftObjectPath> &Paths, const TSoftObjectPtr<UNiagaraSystem> &System)
 	{
 		if (!System.IsNull())
@@ -54,8 +57,10 @@ namespace
 		TWeakPtr<FStreamableHandle> Handle;
 		TArray<TWeakObjectPtr<UNiagaraSystem>> Systems;
 		int32 Next = 0;
+		TWeakObjectPtr<UNiagaraSystem> InFlight;
 		double StartSeconds = 0.0;
 		double LastTickSeconds = 0.0;
+		double LastWarmSeconds = 0.0;
 		TFunction<void()> OnDone;
 	};
 
@@ -91,6 +96,25 @@ namespace
 		return Names.IsEmpty() ? TEXT("none") : FString::Join(Names, TEXT(", "));
 	}
 
+	/** S-7d: in the editor each warm requests a Niagara compile whose results land on later frames (cooked builds compile
+	 *  nothing, NiagaraSystem.cpp RequestCompile); wait for a calm frame and the last compile before the next. */
+	bool ShouldWaitToWarm(const FWarmQueue &Queue, double Now, double FrameMs)
+	{
+		if (Now - Queue.LastWarmSeconds > MAX_WARM_WAIT_SECONDS)
+		{
+			return false;
+		}
+		if (FrameMs > SLOW_WARM_MS)
+		{
+			return true;
+		}
+#if WITH_EDITORONLY_DATA
+		return Queue.InFlight.IsValid() && Queue.InFlight->HasOutstandingCompilationRequests();
+#else
+		return false;
+#endif
+	}
+
 	void LogWarmed(const FWarmQueue &Queue)
 	{
 		UE_LOG(LogWoR, Log, TEXT("[FightEffects] %s: %d asset(s) loaded and %d effect(s) warmed in %.0f ms; still compiling in the background: %s"),
@@ -108,6 +132,7 @@ namespace
 			}
 		}
 		Queue.bLoaded = true;
+		Queue.LastWarmSeconds = FPlatformTime::Seconds();
 	}
 
 	bool StepQueueOnce(FWarmQueue &Queue)
@@ -130,11 +155,18 @@ namespace
 			UE_LOG(LogWoR, Log, TEXT("[FightEffects] %s: released before it finished loading"), Queue.Label);
 			return false;
 		}
+		// the fight-start preload needs its effects now; only the trial walk trades speed for smooth frames
+		if (Queue.bWatchFrames && Queue.Systems.IsValidIndex(Queue.Next) && ShouldWaitToWarm(Queue, Now, FrameMs))
+		{
+			return true;
+		}
 		while (Queue.Systems.IsValidIndex(Queue.Next))
 		{
 			if (UNiagaraSystem *System = Queue.Systems[Queue.Next++].Get())
 			{
 				WarmOne(*System);
+				Queue.InFlight = System;
+				Queue.LastWarmSeconds = FPlatformTime::Seconds();
 				return true;
 			}
 		}
@@ -142,7 +174,7 @@ namespace
 		return false;
 	}
 
-	/** One step a frame, from the request on: waits for the load, then warms one Niagara system a frame (S-7b); OnDone
+	/** One step a frame, from the request on: waits for the load, then warms one Niagara system at a time (S-7b, S-7d); OnDone
 	 *  runs once when it stops, warmed or released (S-7c). */
 	bool StepQueue(FWarmQueue &Queue)
 	{
