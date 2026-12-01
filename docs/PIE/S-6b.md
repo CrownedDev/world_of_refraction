@@ -35,7 +35,7 @@ Click **Print Starter List** (Details > Debug) to check, then save.
 | 9a | (fix) Type `wor.UI.GateKit.Clear`, enter a trial, start the first fight | Log "[GateKit] … starting kit(s) cleared", then "has no Gate kit: it starts on the starter list's first picks"; the Generic holds the starter weapon with 2 skills, usable | [ ] |
 | 9b | (fix) A Refractor on a Gate kit (e.g. a QA-kit recruit), first fight | Its Refractions list the 3 picked spells (no "Innate spell … not learned" warning) | [ ] |
 | 10 | (S-6c) A Refractor on a Gate kit: save inside a trial, quit, Continue, then leave the trial | Back in the hub its own innate spells are back, not the 3 picks | [ ] |
-| 11 | (S-6d) On a Generic's card, Down to **+ Add item**, press Right twice | Item 1 and Item 2 rows (e.g. "Item 1: Garnet F x2"), a new + Add item row below; the line says "Saved" | [ ] |
+| 11 | (S-6d) On a Generic's card, Down to **+ Add item**, press Right, Down, Right (a second Right on the same row changes that item) | Item 1 and Item 2 rows (e.g. "Item 1: Garnet F x2"), a new + Add item row below; the line says "Saved" | [ ] |
 | 12 | (S-6d) Enter the trial, start the first fight, open Items | The 2 picked kinds, 2 of each | [ ] |
 | 13 | (S-6d) Use one, finish or leave the trial, check the hub inventory | The unused supply is gone; your own items and anything found are still there (log: "unused run supply item(s) taken back") | [ ] |
 
