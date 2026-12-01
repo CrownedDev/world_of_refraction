@@ -109,6 +109,8 @@ void FMiniBossReviveSpec::Define()
 		if (!TestNotNull(TEXT("rest menu"), Menu)) return;
 		const TSharedRef<SWidget> Built = Menu->TakeWidget();
 		TestEqual(TEXT("the menu's row"), Menu->GetReviveRowText().ToString(), FString(TEXT("Revive the Ash Warden (1 of 3)")));
+		TestTrue(TEXT("S-39: the subtitle names the spot kind, its opponent, before the trial"), Menu->GetSubtitle().ToString().StartsWith(TEXT("Ash Warden · ")));
+		TestTrue(TEXT("S-39: no spot, no kind"), URestSpotWidget::GetSpotKindName(nullptr).IsEmpty());
 
 		using ReviveVote::ELine;
 		for (const ELine Line : {ELine::AlreadyWaits, ELine::Ask, ELine::Failed, ELine::Waits, ELine::Passed, ELine::RefusedLate, ELine::Refused})
