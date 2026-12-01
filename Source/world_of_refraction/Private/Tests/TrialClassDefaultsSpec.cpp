@@ -506,8 +506,16 @@ void FTrialClassDefaultsSpec::Define()
 		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
 		Kits->StarterList.Weapons = {KitAsset};
 		Kits->StarterList.Abilities = {KitSkill, SecondSkill};
+		const FCrystalId FirstItem(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId SecondItem(ECrystalType::Sapphire, EItemTier::F_Tier);
+		const FCrystalId ThirdItem(ECrystalType::Emerald, EItemTier::F_Tier);
+		Kits->StarterList.Items = {FirstItem, SecondItem, ThirdItem};
 		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());  // banked from it at the start
 		TrialRun->StartRunGearAndGold();
+		const TMap<FCrystalId, int32> &Supply = Pool->GetRunSupplyItems();
+		TestEqual(TEXT("the first item kind as run supply"), Supply.FindRef(StatStone::Normalize(FirstItem)), StartKitRules::STARTER_ITEM_COUNT);
+		TestEqual(TEXT("and the second"), Supply.FindRef(StatStone::Normalize(SecondItem)), StartKitRules::STARTER_ITEM_COUNT);
+		TestEqual(TEXT("only the first two kinds"), Supply.Num(), StartKitRules::DEFAULT_ITEM_KINDS);
 		const FWornGear *Worn = Pool->GetWornGear(Key());
 		if (!TestNotNull(TEXT("a record"), Worn) || !TestTrue(TEXT("a primary"), Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX))) return;
 		const FLoadoutSlot &Primary = Worn->Equipment[WornGearLayout::PRIMARY_INDEX];
@@ -516,6 +524,24 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("with the first two skills slotted"), Primary.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({KitSkill, SecondSkill}));
 		const FPoolSkills *Skills = Pool->GetCharacterSkills().Find(Key());
 		TestTrue(TEXT("and known for the run"), Skills && Skills->Abilities.ContainsByPredicate([SecondSkill](const FAbilityInstance &I) { return I.Ability == SecondSkill; }));
+		Pool->EndRunLayer();
+	});
+
+	It("puts the starter list's first picks over a new game's picked kit when no Gate kit is set (D-288: Gate kit > starter list > class kit)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		if (!TestNotNull(TEXT("party"), Party) || !TestEqual(TEXT("one member"), Party->Members.Num(), 1)) return;
+		Party->Members[0].Picks.Name = TEXT("Ash");  // D-228: a new game's picks
+		Party->Members[0].Picks.Class = ECharacterClass::Generic;
+		Party->Members[0].Picks.Weapons = {EWeaponType::Sword};
+		Kits->StarterList.Weapons = {HomeAsset};
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		const FWeaponInventoryEntry *Primary = Worn && Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX)
+			? Pool->FindWeaponInPool(Worn->Equipment[WornGearLayout::PRIMARY_INDEX].GearID) : nullptr;
+		TestTrue(TEXT("the starter list's weapon"), Primary && Primary->Weapon == HomeAsset);
 		Pool->EndRunLayer();
 	});
 
