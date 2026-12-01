@@ -28,6 +28,7 @@
 #include "UI/Combat/CombatHUD.h"
 #include "Combat/Camera/CombatCameraDirector.h"
 #include "Combat/Presentation/FightEffectPreload.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Combat/Presentation/ImpactVisualDefaults.h"
 #include "Engine/StreamableManager.h"
 #include "GameFramework/PlayerController.h"
@@ -280,6 +281,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 			WoRSkillAbilities::GrantLoadoutSkills(Actor);
 		}
 	}
+	WoRFightEntryTiming::Mark(TEXT("loadouts prepared"));
 
 	if (GetWorld() && GetWorld()->GetGameViewport())
 	{
@@ -292,6 +294,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 			}
 		}
 		FightEffectsHandle = WoRFightEffects::Preload(WoRFightEffects::GatherPaths(FightSkills, UImpactVisualDefaults::Get()));
+		WoRFightEntryTiming::Mark(TEXT("effect preload requested"));
 	}
 
 	if (UCombatGridSubsystem *Grid = WoRFight::Get<UCombatGridSubsystem>(this))
@@ -357,6 +360,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		CameraDirector->OnCinematicHudHidden.AddUniqueDynamic(this, &ACombatOrchestrator::HandleCinematicHudHidden);
 		CameraDirector->BeginCombat(LocalParty, OpposingParty, ActionExecutorRef);
 	}
+	WoRFightEntryTiming::Mark(TEXT("grid, weather and camera set"));
 
 	// Q-170
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
@@ -394,9 +398,11 @@ void ACombatOrchestrator::BeginFirstTurn(int32 OpeningTeam)
 {
 	TurnManagerRef->InitializeCombat(LocalPartyCombatants, OpposingPartyCombatants, OpeningTeam);
 
+	WoRFightEntryTiming::Mark(TEXT("turn order built"));
 	if (CombatState == ECombatState::InProgress)
 	{
 		OnCombatStartedUI(LocalPartyCombatants, OpposingPartyCombatants);
+		WoRFightEntryTiming::Mark(TEXT("combat HUD built"));
 	}
 }
 
