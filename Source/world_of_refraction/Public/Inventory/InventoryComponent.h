@@ -433,6 +433,10 @@ private:
     UFUNCTION()
     void HandlePoolSkillsChanged(FName CharacterKey);
 
+    /** S-28: this member's worn record changed elsewhere (a Gate kit, a run's end); wear it, so the pawn and the record agree. */
+    UFUNCTION()
+    void HandleWornGearChanged(FName CharacterKey);
+
     void PullSkillsFromPool();
     void PushSkillsToPool();
 

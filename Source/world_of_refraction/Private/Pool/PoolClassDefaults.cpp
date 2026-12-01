@@ -184,6 +184,11 @@ namespace
 
 	void FillWornPieces(const UPoolSubsystem &Pool, FWornGear &Worn, const FClassDefaultLoadout &Gear, const FClassDefaultKitIDs &IDs)
 	{
+		Worn.Apparel = IDs.Apparel.FilterByPredicate([](const FGuid &ID) { return ID.IsValid(); });
+		if (!Gear.Pieces.ContainsByPredicate([](const FClassDefaultPiece &Piece) { return Piece.Piece != nullptr; }))
+		{
+			return;  // S-28 (ER-65h): a kit with no gear (a Refractor's spells-only kit) leaves the gear places as worn, its ring with them
+		}
 		Worn.Equipment.Reset();
 		Worn.Equipment.SetNum(FMath::Max(IDs.Pieces.Num(), WornGearLayout::FIRST_ADAPTER_INDEX));
 		for (int32 Index = 0; Index < IDs.Pieces.Num(); ++Index)
@@ -205,7 +210,6 @@ namespace
 			}
 		}
 		Worn.ActiveGearID = IDs.Pieces.IsValidIndex(Gear.ActiveIndex) ? IDs.Pieces[Gear.ActiveIndex] : FGuid();
-		Worn.Apparel = IDs.Apparel.FilterByPredicate([](const FGuid &ID) { return ID.IsValid(); });
 	}
 
 	FGuid MintKitApparel(UPoolSubsystem &Pool, UApparelData *Apparel, FName CharacterKey)

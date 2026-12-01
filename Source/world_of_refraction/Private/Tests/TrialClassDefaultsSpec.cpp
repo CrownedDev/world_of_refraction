@@ -536,6 +536,10 @@ void FTrialClassDefaultsSpec::Define()
 			return Worn && Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX) ? Worn->Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.Num() : 0;
 		};
 		TestEqual(TEXT("the hub pawn leaves the Gate kit's picks in the record"), RecordPicks(), Pick.Skills.Num());
+		const UInventoryComponent *HubInventory = Hub->FindComponentByClass<UInventoryComponent>();
+		TestTrue(TEXT("S-28: the hub pawn wears the Gate kit's sword at once, as the record does"),
+				 HubInventory && HubInventory->SavedLoadouts.IsValidIndex(HubInventory->ActiveLoadoutIndex) &&
+					 HubInventory->SavedLoadouts[HubInventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.Weapon == KitAsset);
 		Hub->Destroy();
 		AActor *Trial = SpawnMemberPawn();
 		const UInventoryComponent *Inventory = Trial ? Trial->FindComponentByClass<UInventoryComponent>() : nullptr;
