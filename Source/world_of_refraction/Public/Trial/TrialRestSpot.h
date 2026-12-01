@@ -34,17 +34,28 @@ namespace WoRRestSpot
 	// D-155
 	WORLD_OF_REFRACTION_API const ATrialRestSpot *FindLastRestSpot(const UWorld *World);
 
+	WORLD_OF_REFRACTION_API const ATrialRestSpot *FindRestSpot(const UWorld *World, FName RestSpotId);
+
 	WORLD_OF_REFRACTION_API const ATrialRestSpot *FindRestingSpot(const UWorld *World);
 
 	WORLD_OF_REFRACTION_API bool GetServiceVendor(ERestService Service, EMerchantType &OutVendor);
 
+	// OBSOLETE (D-289, S-16): the one awake shrine per run is replaced by every found rest spot selling points; delete after Crown's PIE pass.
 	WORLD_OF_REFRACTION_API int32 PickShrineIndex(int32 RunSeed, int32 Count);
 
+	// OBSOLETE (D-289, S-16): see PickShrineIndex.
 	WORLD_OF_REFRACTION_API const ATrialRestSpot *FindAwakeShrine(const UWorld *World);
 
+	/** D-289: the rest spot rested at is one the party found (not one a beaten mini-boss left): it sells points, at FOUND_SPOT_PRICE_SCALE;
+	 *  the starting rest area sells RUN_START_SPOT_POINTS_FOR_SALE per hero at the normal price. */
 	WORLD_OF_REFRACTION_API bool SellsPointsHere(const UWorld *World);
 
+	WORLD_OF_REFRACTION_API int32 GetPointPriceHere(const UWorld *World, const FPartyMember &Member);
+
 	WORLD_OF_REFRACTION_API FText TryBuyPointHere(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet = nullptr);
+
+	/** D-289: the first rest at a beaten mini-boss's rest spot, or at the starting rest area, gives each party member 1 point to place. Returns how many got one. */
+	WORLD_OF_REFRACTION_API int32 GiveFreePoints(UWorld *World, FName RestSpotId);
 
 	WORLD_OF_REFRACTION_API FString GetRestSpotsString(const UWorld *World);
 
@@ -78,6 +89,15 @@ namespace WoRRestSpot
 	WORLD_OF_REFRACTION_API FText MakeReviveRowText(const FText &OpponentName, int32 RevivalNumber);
 
 	constexpr float CLIENT_REVIVE_REACH_CM = 600.f;
+
+	// D-289: a found rest spot's points cost this many times the rising price. TODO: tune.
+	constexpr int32 FOUND_SPOT_PRICE_SCALE = 2;
+
+	// D-289
+	constexpr int32 FREE_POINTS_PER_MEMBER = 1;
+
+	// D-289 (refined): the starting rest area sells each hero this many, at the normal price.
+	constexpr int32 RUN_START_SPOT_POINTS_FOR_SALE = 1;
 }
 
 UCLASS()
@@ -101,6 +121,12 @@ public:
 
 	FName GetRestSpotId() const { return MiniBossEncounterId.IsNone() ? GetFeatureId() : MiniBossEncounterId; }
 
+	/** Q-450: left where a mini-boss fell (SpawnForMiniBoss), not placed in the map. */
+	bool IsMiniBossSpot() const { return !MiniBossEncounterId.IsNone(); }
+
+	bool IsRunStartSpot() const { return bRunStartSpot && !IsMiniBossSpot(); }
+	void SetRunStartSpot(bool bInRunStartSpot) { bRunStartSpot = bInRunStartSpot; }
+
 protected:
 	virtual FString GetHintText() const override;
 
@@ -112,6 +138,10 @@ protected:
 	 *  trial its Buy tab shows the run's rolled part of that list (ER-18). */
 	UPROPERTY(EditInstanceOnly, Category = "Rest Spot", meta = (EditCondition = "Service == ERestService::Blacksmith || Service == ERestService::Spiritualist || Service == ERestService::Jeweler"))
 	TObjectPtr<UMerchantData> ServiceMerchant;
+
+	/** D-289 (refined): the trial's starting rest area. Its first rest gives each hero a free point, and it sells each hero one more at the normal price (not a found spot's high one). */
+	UPROPERTY(EditInstanceOnly, Category = "Rest Spot")
+	bool bRunStartSpot = false;
 
 private:
 	FName MiniBossEncounterId;

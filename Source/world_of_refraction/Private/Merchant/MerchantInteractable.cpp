@@ -15,6 +15,7 @@
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/PlayerController.h"
 #include "UI/Hub/HubHUDModel.h"
+#include "UI/Hub/PortalShopWidget.h"
 #include "UI/Hub/VoidMarketWidget.h"
 #include "WoRGameNames.h"
 
@@ -153,6 +154,11 @@ void AMerchantInteractable::Interact()
     if (Merchant->MerchantType == EMerchantType::VoidMarket)
     {
         UVoidMarketWidget::Open(Cast<APlayerController>(Pawn->GetController()));  // D-288
+        return;
+    }
+    if (Merchant->MerchantType == EMerchantType::PortalShop)
+    {
+        UPortalShopWidget::Open(Cast<APlayerController>(Pawn->GetController()));  // D-289
         return;
     }
 

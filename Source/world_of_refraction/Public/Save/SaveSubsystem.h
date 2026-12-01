@@ -170,6 +170,10 @@ public:
 	static TArray<FSavedStartKit> CaptureStartKits(const UTrialRunSubsystem &TrialRun);
 	static void RestoreStartKits(const TArray<FSavedStartKit> &Saved, UTrialRunSubsystem &TrialRun);
 
+	// D-289: the portal shop's buys for the next run. Restoring replaces them all, as the Gate kits.
+	static TArray<FSavedPortalBuys> CapturePortalBuys(const UTrialRunSubsystem &TrialRun);
+	static void RestorePortalBuys(const TArray<FSavedPortalBuys> &Saved, UTrialRunSubsystem &TrialRun);
+
 	// Q-408
 	bool WasClosedRunSettled() const { return bSettledClosedRun; }
 
