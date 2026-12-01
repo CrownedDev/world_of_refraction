@@ -195,7 +195,7 @@ void ULevelDropWidget::Refresh()
 		BuyButton->SetVisibility(bSoldHere ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		if (bSoldHere)
 		{
-			BuyLabel->SetText(FText::Format(LOCTEXT("BuyPrice", "Buy a point ({0} {1})"), FText::AsNumber(WoRLevelDrops::GetPointPrice(GetWorld(), *Member)),
+			BuyLabel->SetText(FText::Format(LOCTEXT("BuyPrice", "Buy a point ({0} {1})"), FText::AsNumber(WoRRestSpot::GetPointPriceHere(GetWorld(), *Member)),
 											WoRGameNames::GetCurrencyName(ECurrencyType::Gold)));  // D-159
 		}
 	}

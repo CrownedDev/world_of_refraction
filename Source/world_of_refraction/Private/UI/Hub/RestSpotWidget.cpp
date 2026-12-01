@@ -191,10 +191,12 @@ void URestSpotWidget::Refresh()
 	const ERestService Service = Here ? Here->GetService() : ERestService::None;
 	if (ServiceText)
 	{
-		const FText Line = Service != ERestService::PillarShrine ? FText::GetEmpty()
-						   : WoRRestSpot::FindAwakeShrine(GetWorld()) != Here ? LOCTEXT("ShrineQuiet", "The shrine is quiet this run.")
-						   : bOnClient ? LOCTEXT("ShrineAwakeGuest", "The shrine answers this run. Only the host can buy points for now.")
-									   : LOCTEXT("ShrineAwake", "The shrine answers this run: buy pillar points under Level up.");
+		// D-289: replaces the one awake shrine per run
+		const FText Line = !Here ? FText::GetEmpty()
+						   : Here->IsMiniBossSpot() ? LOCTEXT("FreePoints", "Where a mini-boss fell: the first rest here gives each member a free pillar point, placed under Level up.")
+						   : Here->IsRunStartSpot() ? LOCTEXT("RunStartPoints", "The first rest here gives each member a free pillar point, and each can buy one more: under Level up.")
+						   : bOnClient ? LOCTEXT("PointsSoldGuest", "Pillar points are sold here, at a high price. Only the host can buy for now.")
+									   : LOCTEXT("PointsSold", "Pillar points are sold here, at a high price: under Level up.");
 		ServiceText->SetText(Line);
 		ServiceText->SetVisibility(Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
 	}

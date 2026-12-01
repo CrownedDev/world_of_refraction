@@ -15,6 +15,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
+#include "Pool/PoolSubsystem.h"
 #include "Save/SaveSubsystem.h"
 #include "Character/Forms/CharacterFormSubsystem.h"
 #include "Trial/TrialData.h"
@@ -69,6 +70,7 @@ int32 WoRRestSpot::Rest(UWorld *World, FName RestSpotId, const AWoRPlayerState *
 														   { return RestsMember(Member, Presser, bPresserIsHost, Players); })
 								  : PartySession->RestMembersWhere([](const FPartyMember &) { return true; });
 	Run->NoteRestSpotUsed(RestSpotId);  // D-155
+	GiveFreePoints(World, RestSpotId);
 	if (bPresserIsHost)
 	{
 		Run->SetAtRestSpot(true);  // D-156
@@ -151,14 +153,18 @@ const ATrialRestSpot *WoRRestSpot::FindLastRestSpot(const UWorld *World)
 {
 	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	const FName LastId = Run && Run->IsRunActive() ? Run->GetLastRestSpot() : NAME_None;
-	if (LastId.IsNone())
+	return FindRestSpot(World, Run && Run->IsRunActive() ? Run->GetLastRestSpot() : NAME_None);
+}
+
+const ATrialRestSpot *WoRRestSpot::FindRestSpot(const UWorld *World, FName RestSpotId)
+{
+	if (!World || RestSpotId.IsNone())
 	{
 		return nullptr;
 	}
 	for (TActorIterator<ATrialRestSpot> It(World); It; ++It)
 	{
-		if (It->GetRestSpotId() == LastId)
+		if (It->GetRestSpotId() == RestSpotId)
 		{
 			return *It;
 		}
@@ -184,6 +190,7 @@ bool WoRRestSpot::GetServiceVendor(ERestService Service, EMerchantType &OutVendo
 	}
 }
 
+// OBSOLETE (D-289, S-16): nothing reads the awake shrine now; delete after Crown's PIE pass.
 int32 WoRRestSpot::PickShrineIndex(int32 RunSeed, int32 Count)
 {
 	return Count > 1 ? static_cast<int32>(HashCombine(GetTypeHash(RunSeed), FCrc::StrCrc32(RestSpotConstants::SHRINE_SALT)) % static_cast<uint32>(Count)) : 0;
@@ -211,7 +218,13 @@ const ATrialRestSpot *WoRRestSpot::FindAwakeShrine(const UWorld *World)
 bool WoRRestSpot::SellsPointsHere(const UWorld *World)
 {
 	const ATrialRestSpot *Spot = FindRestingSpot(World);
-	return Spot && Spot == FindAwakeShrine(World);
+	return Spot && !Spot->IsMiniBossSpot();  // D-289
+}
+
+int32 WoRRestSpot::GetPointPriceHere(const UWorld *World, const FPartyMember &Member)
+{
+	const ATrialRestSpot *Spot = FindRestingSpot(World);
+	return WoRLevelDrops::GetPointPrice(World, Member, Spot && Spot->IsRunStartSpot() ? 1 : FOUND_SPOT_PRICE_SCALE);
 }
 
 FText WoRRestSpot::TryBuyPointHere(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet)
@@ -224,7 +237,50 @@ FText WoRRestSpot::TryBuyPointHere(UWorld *World, const FPartyMember &Member, UC
 	{
 		return LOCTEXT("NoPointsHere", "No pillar points are sold here.");
 	}
-	return WoRLevelDrops::TryBuyPoint(World, Member, Wallet);
+	const ATrialRestSpot *Spot = FindRestingSpot(World);
+	UTrialRunSubsystem *Run = World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	const FName Key = UPoolSubsystem::GetCharacterKey(Member);
+	if (!Spot->IsRunStartSpot())
+	{
+		return WoRLevelDrops::TryBuyPoint(World, Member, Wallet, FOUND_SPOT_PRICE_SCALE);
+	}
+	// D-289 (refined)
+	if (!Run || Run->GetRunStartSpotBuys(Key) >= RUN_START_SPOT_POINTS_FOR_SALE)
+	{
+		return LOCTEXT("StartSpotSold", "This rest area's point is already bought.");
+	}
+	const FText Refusal = WoRLevelDrops::TryBuyPoint(World, Member, Wallet);
+	if (Refusal.IsEmpty())
+	{
+		Run->AddRunStartSpotBuy(Key);
+	}
+	return Refusal;
+}
+
+int32 WoRRestSpot::GiveFreePoints(UWorld *World, FName RestSpotId)
+{
+	UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+	const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+	const ATrialRestSpot *Spot = FindRestSpot(World, RestSpotId);
+	const bool bGives = (Run && Run->IsBeatenMiniBoss(RestSpotId)) || (Spot && Spot->IsRunStartSpot());
+	if (!Party || !Run || !Run->IsRunActive() || World->GetNetMode() == NM_Client || !bGives || !Run->ClaimFreePoints(RestSpotId))
+	{
+		return 0;
+	}
+	int32 Given = 0;
+	for (const FPartyMember &Member : Party->Members)
+	{
+		if (Member.CharacterData)
+		{
+			Run->AddUnspentLevels(UPoolSubsystem::GetCharacterKey(Member), FREE_POINTS_PER_MEMBER);
+			++Given;
+		}
+	}
+	UE_LOG(LogWoR, Log, TEXT("[RestSpot] First rest at %s (%s): %d member(s) get %d free point(s) to place (D-289)"), *RestSpotId.ToString(),
+		   Spot && Spot->IsRunStartSpot() ? TEXT("the starting rest area") : TEXT("where a mini-boss fell"), Given, FREE_POINTS_PER_MEMBER);
+	return Given;
 }
 
 FString WoRRestSpot::GetRestSpotsString(const UWorld *World)
@@ -232,13 +288,16 @@ FString WoRRestSpot::GetRestSpotsString(const UWorld *World)
 	TArray<FString> Lines;
 	if (World)
 	{
-		const ATrialRestSpot *Shrine = FindAwakeShrine(World);
 		const ATrialRestSpot *Last = FindLastRestSpot(World);
 		for (TActorIterator<ATrialRestSpot> It(World); It; ++It)
 		{
+			// D-289
 			Lines.Add(FString::Printf(TEXT("%s: %s%s%s at %s"), *It->GetRestSpotId().ToString(),
 									  *StaticEnum<ERestService>()->GetNameStringByValue(static_cast<int64>(It->GetService())),
-									  *It == Shrine ? TEXT(" (sells points this run)") : TEXT(""), *It == Last ? TEXT(" (last rested here)") : TEXT(""),
+									  It->IsMiniBossSpot()	  ? TEXT(" (a free point each, first rest)")
+									  : It->IsRunStartSpot() ? TEXT(" (run start: a free point each, one more sold)")
+															 : TEXT(" (sells points x2)"),
+									  *It == Last ? TEXT(" (last rested here)") : TEXT(""),
 									  *It->GetActorLocation().ToCompactString()));
 		}
 	}
