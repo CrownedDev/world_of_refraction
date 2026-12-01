@@ -313,8 +313,9 @@ UVendorScreenWidget::FRowWidgets UVendorScreenWidget::BuildRow()
 	UHorizontalBox *NameLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	UTextBlock *Name = MakeText(WidgetTree, RowFontSize, TextColor, true);
 	UTextBlock *Sub = MakeText(WidgetTree, SmallFontSize, DimColor);
+	Sub->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);  // S-52: a long line ran under the tier badge
 	AddToRow(NameLine, Name, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Center);
-	AddToRow(NameLine, Sub, FMargin(0.0f), VAlign_Center);
+	AddToRow(NameLine, Sub, FMargin(0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	AddToColumn(Words, NameLine);
 	UHorizontalBox *PipRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	for (int32 Index = 0; Index < InventoryConstants::ITEM_SLOTS_MAX; ++Index)
