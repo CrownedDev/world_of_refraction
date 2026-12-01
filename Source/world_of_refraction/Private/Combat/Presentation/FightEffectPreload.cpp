@@ -16,6 +16,8 @@ namespace
 {
 	constexpr double MILLISECONDS_PER_SECOND = 1000.0;
 
+	constexpr double SLOW_WARM_MS = 50.0;
+
 	void AddPath(TArray<FSoftObjectPath> &Paths, const TSoftObjectPtr<UNiagaraSystem> &System)
 	{
 		if (!System.IsNull())
@@ -49,6 +51,7 @@ namespace
 
 	void WarmOne(UNiagaraSystem &System)
 	{
+		const double StartSeconds = FPlatformTime::Seconds();
 #if WITH_EDITORONLY_DATA
 		if (System.HasOutstandingCompilationRequests())
 		{
@@ -56,6 +59,11 @@ namespace
 		}
 #endif
 		System.PrecacheAssetPSOs();
+		const double TookMs = (FPlatformTime::Seconds() - StartSeconds) * MILLISECONDS_PER_SECOND;
+		if (TookMs > SLOW_WARM_MS)
+		{
+			UE_LOG(LogWoR, Log, TEXT("[FightEffects] warming %s held the frame %.0f ms"), *System.GetName(), TookMs);
+		}
 	}
 
 	FString GetStillCompiling(const FWarmQueue &Queue)

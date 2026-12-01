@@ -95,4 +95,89 @@ void WoRFrameTimeDebug::ForceStall(int32 Ms)
 	UE_LOG(LogWoR, Log, TEXT("[Perf] a %d ms stall comes at the next frame"), GPendingStallMs);
 }
 
+namespace
+{
+	constexpr double FIGHT_OPENING_SECONDS = 5.0;
+
+	double GEntryStartSeconds = 0.0;
+	double GEntryLastSeconds = 0.0;
+	double GOpeningStartSeconds = 0.0;
+	double GOpeningLastFrameSeconds = 0.0;
+	double GOpeningWorstMs = 0.0;
+	double GOpeningSlowMs = 0.0;
+	int32 GOpeningSlowFrames = 0;
+	FDelegateHandle GOpeningHandle;
+
+	double MsBetween(double FromSeconds, double ToSeconds)
+	{
+		return (ToSeconds - FromSeconds) * WoRFrameTime::MS_PER_SECOND;
+	}
+
+	void WatchOpeningFrame()
+	{
+		const double Now = FPlatformTime::Seconds();
+		const double FrameMs = MsBetween(GOpeningLastFrameSeconds, Now);
+		GOpeningLastFrameSeconds = Now;
+		if (FrameMs > WoRFrameTime::STUTTER_FRAME_MS)
+		{
+			++GOpeningSlowFrames;
+			GOpeningSlowMs += FrameMs;
+			GOpeningWorstMs = FMath::Max(GOpeningWorstMs, FrameMs);
+			UE_LOG(LogWoR, Log, TEXT("[FightEntry] slow opening frame: %.0f ms, %.2f s after the fight start"), FrameMs,
+				   Now - GOpeningStartSeconds);
+		}
+		if (Now - GOpeningStartSeconds >= FIGHT_OPENING_SECONDS)
+		{
+			UE_LOG(LogWoR, Log, TEXT("[FightEntry] first %.0f s of the fight: %d frame(s) over %.0f ms, %.0f ms in all, worst %.0f ms"),
+				   FIGHT_OPENING_SECONDS, GOpeningSlowFrames, WoRFrameTime::STUTTER_FRAME_MS, GOpeningSlowMs, GOpeningWorstMs);
+			FCoreDelegates::OnBeginFrame.Remove(GOpeningHandle);
+			GOpeningHandle.Reset();
+		}
+	}
+}
+
+void WoRFightEntryTiming::Begin()
+{
+	GEntryStartSeconds = GEntryLastSeconds = FPlatformTime::Seconds();
+	UE_LOG(LogWoR, Log, TEXT("[FightEntry] encounter: timing the fight entry"));
+}
+
+void WoRFightEntryTiming::Mark(const TCHAR *Phase)
+{
+	if (GEntryStartSeconds <= 0.0)
+	{
+		return;
+	}
+	const double Now = FPlatformTime::Seconds();
+	UE_LOG(LogWoR, Log, TEXT("[FightEntry] %s: %.0f ms (%.0f ms since the encounter)"), Phase, MsBetween(GEntryLastSeconds, Now),
+		   MsBetween(GEntryStartSeconds, Now));
+	GEntryLastSeconds = Now;
+}
+
+void WoRFightEntryTiming::End()
+{
+	if (GEntryStartSeconds <= 0.0)
+	{
+		return;
+	}
+	Mark(TEXT("fight started"));
+	GEntryStartSeconds = 0.0;
+	if (GOpeningHandle.IsValid())
+	{
+		FCoreDelegates::OnBeginFrame.Remove(GOpeningHandle);
+	}
+	GOpeningStartSeconds = GOpeningLastFrameSeconds = FPlatformTime::Seconds();
+	GOpeningWorstMs = GOpeningSlowMs = 0.0;
+	GOpeningSlowFrames = 0;
+	GOpeningHandle = FCoreDelegates::OnBeginFrame.AddStatic(&WatchOpeningFrame);
+}
+
+#else
+
+void WoRFightEntryTiming::Begin() {}
+
+void WoRFightEntryTiming::Mark(const TCHAR *) {}
+
+void WoRFightEntryTiming::End() {}
+
 #endif

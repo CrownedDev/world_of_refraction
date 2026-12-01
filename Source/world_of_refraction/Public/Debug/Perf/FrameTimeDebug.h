@@ -4,6 +4,18 @@
 
 #include "CoreMinimal.h"
 
+/** Fight-entry timing (S-7): Begin at the encounter, Mark each phase, End once the fight is up. Each mark logs its own
+ *  "[FightEntry]" line; frames over the stutter mark in the fight's opening seconds are logged after End. A mark with no
+ *  entry begun (a test or debug fight) does nothing. Empty in Shipping. */
+namespace WoRFightEntryTiming
+{
+	WORLD_OF_REFRACTION_API void Begin();
+
+	WORLD_OF_REFRACTION_API void Mark(const TCHAR *Phase);
+
+	WORLD_OF_REFRACTION_API void End();
+}
+
 #if !UE_BUILD_SHIPPING
 
 namespace WoRFrameTimeDebug
