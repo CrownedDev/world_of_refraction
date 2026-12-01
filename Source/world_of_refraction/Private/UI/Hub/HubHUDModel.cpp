@@ -3,6 +3,7 @@
 
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
+#include "Combat/Transition/BattleTransitionSubsystem.h"
 #include "Currency/CurrencyTypes.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -29,6 +30,12 @@
 FHubHUDPrompt WoRHubHUD::BuildPrompt(APawn *Pawn)
 {
 	FHubHUDPrompt Prompt;
+	// S-14: no "E Challenge" over the battle transition's shatter
+	const UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(Pawn);
+	if (Transition && Transition->GetClock().State != BattleTransition::EState::Idle)
+	{
+		return Prompt;
+	}
 	const TArray<HubInteract::FInteractCandidate> Candidates = HubInteract::GatherCandidates(Pawn);
 	if (Candidates.Num() == 0)
 	{
