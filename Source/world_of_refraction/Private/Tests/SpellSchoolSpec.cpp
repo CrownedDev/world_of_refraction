@@ -19,6 +19,7 @@ namespace
 {
 	constexpr int32 SCHOOL_TEST_DAMAGE = 10;
 	constexpr float SCHOOL_TEST_HEAL = 20.0f;
+	constexpr float SCHOOL_TEST_HEAL_THRESHOLD = 0.25f;
 	constexpr int32 SCHOOL_TEST_BUILDUP = 15;
 
 	USpellData *SchoolTestSpell(ESpellSchool School, ETargetType Target, int32 BaseDamage, bool bWithHeal)
@@ -111,6 +112,19 @@ void FSpellSchoolSpec::Define()
 				 UAIDecisionManager::IsHealingSpell(*SchoolTestSpell(ESpellSchool::Conjuration, ETargetType::Ally, 0, true)));
 		TestFalse(TEXT("a Restoration-tagged spell without a heal is not"),
 				  UAIDecisionManager::IsHealingSpell(*SchoolTestSpell(ESpellSchool::Restoration, ETargetType::Ally, 0, false)));
+	});
+
+	It("an Easy enemy at full HP never picks its heal; at the threshold it may (S-36)", [this]()
+	{
+		USpellData *HealSpell = SchoolTestSpell(ESpellSchool::Restoration, ETargetType::Self, 0, true);
+		USpellData *Bolt = SchoolTestSpell(ESpellSchool::Destruction, ETargetType::Enemy, SCHOOL_TEST_DAMAGE, false);
+		const float Threshold = SCHOOL_TEST_HEAL_THRESHOLD;
+		const TArray<USpellData *> AtFull = UAIDecisionManager::GetEasySpellPicks({HealSpell, Bolt}, 1.0f, Threshold);
+		TestEqual(TEXT("full HP: only the bolt"), AtFull.Num(), 1);
+		TestTrue(TEXT("full HP: the bolt"), AtFull.Contains(Bolt));
+		TestTrue(TEXT("full HP, heal only: nothing (the basic attack)"),
+				 UAIDecisionManager::GetEasySpellPicks({HealSpell}, 1.0f, Threshold).IsEmpty());
+		TestTrue(TEXT("at the threshold: the heal is back"), UAIDecisionManager::GetEasySpellPicks({HealSpell, Bolt}, Threshold, Threshold).Contains(HealSpell));
 	});
 
 	It("never picks a drain as the heal (B-356b)", [this]()
