@@ -988,6 +988,14 @@ void UBrokenDarknessManager::DebugLogAbsorption(float AttackEnergyCost) const
 			   Type == EDefenseType::Parry ? TEXT("Perfect Guard rate") : TEXT("Guard rate"),
 			   BaseRate, Rate, NormalEnergy, PerfectEnergy, BrokenDarknessConstants::PERFECT_ABSORPTION_MULT);
 	}
+
+	if (const UCharacterDataComponent *CharComp = GetCharComp())
+	{
+		const float Room = GetOverloadCapacity();
+		UE_LOG(LogTemp, Display, TEXT("  Overload room (D-299): Spirit %d → %.0f%% of MaxEP → cap %d EP"),
+			   CharComp->GetWorldSpirit(), CharComp->MaxEP > 0 ? 100.0f * Room / CharComp->MaxEP : 0.0f,
+			   CharComp->MaxEP + FMath::RoundToInt(Room));
+	}
 }
 
 void UBrokenDarknessManager::DebugLogStrain() const

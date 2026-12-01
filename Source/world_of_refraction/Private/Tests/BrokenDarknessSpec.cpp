@@ -181,14 +181,15 @@ void FBrokenDarknessSpec::Define()
 			TestTrue(*FString::Printf(TEXT("Reality: no EP gained (%d -> %d)"), StartEP, BDChar->CurrentEP), BDChar->CurrentEP <= StartEP);
 		});
 
-		It("overfills EP by at most 30% of MaxEP and is then overloaded (ED-40)", [this]()
+		It("at Spirit 0 overfills EP by at most 30% of MaxEP and is then overloaded (ED-40, ET-30)", [this]()
 		{
 			if (!BD || !BDChar) return;
-			TestEqual(TEXT("Overload window is 30% of MaxEP"), BD->GetOverloadCapacity(), BDChar->MaxEP * B287_ED40_OVERLOAD_FRACTION);
+			BDChar->LiveWorldSpirit = 0;
+			TestEqual(TEXT("Spirit 0: overload window is 30% of MaxEP"), BD->GetOverloadCapacity(), BDChar->MaxEP * B287_ED40_OVERLOAD_FRACTION);
 
 			BDChar->CurrentEP = BDChar->MaxEP;
 			Guard(ESpellElement::Fire, false, B287_FLOODING_HIT_EP_COST);
-			TestEqual(TEXT("EP stops at MaxEP + 30%"), BDChar->CurrentEP,
+			TestEqual(TEXT("Spirit 0: EP stops at MaxEP + 30%"), BDChar->CurrentEP,
 					  BDChar->MaxEP + FMath::RoundToInt(BDChar->MaxEP * B287_ED40_OVERLOAD_FRACTION));
 			TestTrue(TEXT("Overloaded"), BD->IsOverloaded());
 		});
