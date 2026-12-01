@@ -19,6 +19,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Inventory/InventoryData.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "Loadout/Entries/FAbilityCollection.h"
+#include "Loadout/Entries/FSpellCollection.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/FSavedLoadout.h"
 #include "Loadout/LoadoutComponent.h"
@@ -29,6 +31,7 @@
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
 #include "UI/Menus/LoadingScreenSubsystem.h"
+#include "UI/Trial/GateKitModel.h"
 #include "Save/SaveSubsystem.h"
 #include "Shop/MerchantShopSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -88,7 +91,40 @@ namespace
         }
         TArray<const UObject *> Starting;
         Starting.Append(Kit.StartingSkills);
+        // D-288: the kit's slotted skills and a Gate kit's innate spells come from the fixed list, so they are known for the run.
+        for (const FClassDefaultPiece &Piece : Kit.Pieces)
+        {
+            Starting.Append(Piece.SkillPicks);
+        }
+        Starting.Append(Kit.InnateSpellPicks);
         Pool.BeginRunSkills(Key, Keep, Starting);
+    }
+
+    // D-288: a member not yet spawned (a QA or in-run recruit) is banked from its asset, so its run skill list starts from what it knows.
+    void BankAuthoredSkills(UPoolSubsystem &Pool, FName Key, const UInventoryData &Start)
+    {
+        FSpellCollection Spells;
+        for (USpellData *Spell : Start.Spells)
+        {
+            if (Spell)
+            {
+                Spells.LearnSpell(Spell);
+            }
+        }
+        FAbilityCollection Abilities;
+        for (UAbilityData *Ability : Start.Abilities)
+        {
+            if (Ability)
+            {
+                Abilities.LearnAbility(Ability);
+            }
+        }
+        Pool.BankSkills(Key, Spells.LearnedSpells, Abilities.LearnedAbilities);
+    }
+
+    bool HasKitContent(const FClassDefaultLoadout &Kit)
+    {
+        return !Kit.InnateSpellPicks.IsEmpty() || Kit.Pieces.ContainsByPredicate([](const FClassDefaultPiece &Piece) { return Piece.Piece != nullptr; });
     }
 
     // D-137, D-221
@@ -222,6 +258,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
                 Innate.WheelPick.FieldSkill = Member.FieldSkill;
                 Innate.WheelPick.FieldAttackIndex = Member.FieldAttackIndex;
                 Innate.WheelPick.bPicked = Member.bFieldAttackPicked;
+                BankAuthoredSkills(*Pool, UPoolSubsystem::GetCharacterKey(Member), *Start);
                 if (Pool->SeedStartingGear(UPoolSubsystem::GetCharacterKey(Member), Start, Innate))
                 {
                     UE_LOG(LogWoRLoadout, Warning, TEXT("[TrialRun] %s entered a trial with no worn record: its starting gear was seeded first"),
@@ -231,10 +268,15 @@ void UTrialRunSubsystem::StartRunGearAndGold()
         }
         // D-221, D-228
         TMap<FName, FClassDefaultLoadout> PickedKits;
+        TSet<FName> RunOnlyKeys;
         const UClassDefaultLoadoutData *Table = ClassDefaultLoadouts.IsNull() ? nullptr : ClassDefaultLoadouts.LoadSynchronous();
         const UParty *KitParty = Session ? Session->GetLocalParty() : nullptr;
         for (const FPartyMember &Member : Table && KitParty ? KitParty->Members : TArray<FPartyMember>())
         {
+            if (Member.bRunOnly)
+            {
+                RunOnlyKeys.Add(UPoolSubsystem::GetCharacterKey(Member));
+            }
             const FClassDefaultLoadout *ClassKit = Table->Defaults.Find(Member.Picks.Class);
             if (ClassKit && Member.Picks.IsSet() && !Member.bRunOnly)
             {
@@ -246,10 +288,21 @@ void UTrialRunSubsystem::StartRunGearAndGold()
         TMap<FName, FClassDefaultLoadout> GateKits;
         for (const TPair<FName, ECharacterClass> &Member : PartyClasses)
         {
+            const FClassDefaultLoadout *Base = PickedKits.Find(Member.Key);
             if (const FClassDefaultLoadout *Start = StartKits.Find(Member.Key))
             {
-                const FClassDefaultLoadout *Base = PickedKits.Find(Member.Key);
                 GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(Base ? Base : FindClassDefaults(Member.Value), *Start));
+            }
+            else if (!Base && Table && !RunOnlyKeys.Contains(Member.Key))
+            {
+                // D-288: no kit set, so the starter list's first picks: every run starts ready (a run-only recruit keeps its class kit).
+                const FClassDefaultLoadout Default =
+                    UClassDefaultLoadoutData::MakeStartKit(Member.Value, WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList));
+                if (HasKitContent(Default))
+                {
+                    GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(FindClassDefaults(Member.Value), Default));
+                    UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s has no Gate kit: it starts on the starter list's first picks (D-288)"), *Member.Key.ToString());
+                }
             }
         }
         TMap<FName, const FClassDefaultLoadout *> Kits;

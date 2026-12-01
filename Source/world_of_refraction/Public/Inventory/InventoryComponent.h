@@ -454,6 +454,9 @@ private:
     // D-221
     bool bWornGearHeld = false;
     bool bWoreRecord = false;
+    /** The record as this pawn last wore or wrote it; a different stored one was changed elsewhere (S-6b) and this pawn
+     *  stops writing it: the next pawn (a new map or fight) wears the new one. */
+    TSharedPtr<const FWornGear> KnownWornGear;
     bool IsMineInStore(const UPoolSubsystem &Pool, const FGuid &GearID) const;
     bool bSyncingWithPool = false;
 
