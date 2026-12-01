@@ -1063,7 +1063,28 @@ void UTrialRunSubsystem::PreloadBattle(UWorld &TrialWorld)
     {
         Paths.AddUnique(Path);
     }
-    BattlePreload = WoRFightEffects::PreloadBattle(Paths);
+    // S-7c: the warm-up hitches; hold the arrival's loading screen over it
+    ULoadingScreenSubsystem *Loading = GetGameInstance()->GetSubsystem<ULoadingScreenSubsystem>();
+    const bool bHold = Loading && Loading->IsShown();
+    if (bHold)
+    {
+        Loading->Hold();
+    }
+    else
+    {
+        UE_LOG(LogWoR, Warning, TEXT("[TrialRun] The loading screen was already gone; the battle preload warms in view"));
+    }
+    BattlePreload = WoRFightEffects::PreloadBattle(Paths, [WeakLoading = TWeakObjectPtr<ULoadingScreenSubsystem>(Loading), bHold]()
+    {
+        if (ULoadingScreenSubsystem *Held = WeakLoading.Get(); Held && bHold)
+        {
+            Held->Release();
+        }
+    });
+    if (bHold && !BattlePreload.IsValid())
+    {
+        Loading->Release();
+    }
     UE_LOG(LogWoR, Log, TEXT("[TrialRun] Preloading the battle map's %d asset(s) and %d fight effect(s) from %d skill(s) for this run (S-7b)"),
            LevelAssets, Paths.Num() - LevelAssets, Skills.Num());
 }

@@ -56,6 +56,7 @@ namespace
 		int32 Next = 0;
 		double StartSeconds = 0.0;
 		double LastTickSeconds = 0.0;
+		TFunction<void()> OnDone;
 	};
 
 	void WarmOne(UNiagaraSystem &System)
@@ -109,8 +110,7 @@ namespace
 		Queue.bLoaded = true;
 	}
 
-	/** One step a frame, from the request on: waits for the load, then warms one Niagara system a frame (S-7b). */
-	bool StepQueue(FWarmQueue &Queue)
+	bool StepQueueOnce(FWarmQueue &Queue)
 	{
 		const double Now = FPlatformTime::Seconds();
 		const double FrameMs = (Now - Queue.LastTickSeconds) * MILLISECONDS_PER_SECOND;
@@ -142,7 +142,24 @@ namespace
 		return false;
 	}
 
-	TSharedPtr<FStreamableHandle> LoadAndWarm(const TArray<FSoftObjectPath> &Paths, const TCHAR *Label, bool bWatchFrames)
+	/** One step a frame, from the request on: waits for the load, then warms one Niagara system a frame (S-7b); OnDone
+	 *  runs once when it stops, warmed or released (S-7c). */
+	bool StepQueue(FWarmQueue &Queue)
+	{
+		if (StepQueueOnce(Queue))
+		{
+			return true;
+		}
+		if (Queue.OnDone)
+		{
+			TFunction<void()> Done = MoveTemp(Queue.OnDone);
+			Done();
+		}
+		return false;
+	}
+
+	TSharedPtr<FStreamableHandle> LoadAndWarm(const TArray<FSoftObjectPath> &Paths, const TCHAR *Label, bool bWatchFrames,
+											  TFunction<void()> OnDone = nullptr)
 	{
 		if (Paths.IsEmpty() || !UAssetManager::IsInitialized())
 		{
@@ -153,6 +170,7 @@ namespace
 		Queue->bWatchFrames = bWatchFrames;
 		Queue->Paths = Paths;
 		Queue->StartSeconds = Queue->LastTickSeconds = FPlatformTime::Seconds();
+		Queue->OnDone = MoveTemp(OnDone);
 		TSharedPtr<FStreamableHandle> Handle =
 			UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate::CreateLambda([Queue]() { TakeLoaded(*Queue); }));
 		Queue->Handle = Handle;
@@ -265,9 +283,9 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherLevelAssets(const TSoftObjectPtr<
 	return Paths;
 }
 
-TSharedPtr<FStreamableHandle> WoRFightEffects::PreloadBattle(const TArray<FSoftObjectPath> &Paths)
+TSharedPtr<FStreamableHandle> WoRFightEffects::PreloadBattle(const TArray<FSoftObjectPath> &Paths, TFunction<void()> OnDone)
 {
-	return LoadAndWarm(Paths, TEXT("battle preload"), /*bWatchFrames=*/true);
+	return LoadAndWarm(Paths, TEXT("battle preload"), /*bWatchFrames=*/true, MoveTemp(OnDone));
 }
 
 FString WoRFightEffects::GetPathsString(const TArray<FSoftObjectPath> &Paths)
