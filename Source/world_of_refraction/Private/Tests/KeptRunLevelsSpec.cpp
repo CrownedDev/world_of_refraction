@@ -109,8 +109,9 @@ void FKeptRunLevelsSpec::Define()
 		TestEqual(TEXT("hub: the asset's Body plus the kept"), CharComp->GetWorldStat(EWorldPillar::Body), KEPT_ASSET_BODY + KEPT_EARLIER_BODY);
 		StartRun();
 		CharComp->SeedWorldStats();
-		TestEqual(TEXT("trial: the asset's Body alone"), CharComp->GetWorldStat(EWorldPillar::Body), KEPT_ASSET_BODY);
-		TestEqual(TEXT("trial: the run's Mind"), CharComp->GetWorldStat(EWorldPillar::Mind), KEPT_MIND);
+		// D-289: a run starts at 1 / 1 / 1, whatever the asset; the kept levels stay out
+		TestEqual(TEXT("trial: Body starts at 1"), CharComp->GetWorldStat(EWorldPillar::Body), RunStartRules::PILLAR_LEVEL);
+		TestEqual(TEXT("trial: the run's Mind on the run start"), CharComp->GetWorldStat(EWorldPillar::Mind), RunStartRules::PILLAR_LEVEL + KEPT_MIND);
 	});
 
 	It("saves the kept levels, and the title slot shows them", [this]()
