@@ -123,6 +123,7 @@ void ULoadingScreenSubsystem::Show()
 	LastShown = Card.Id;
 	ShownAtSeconds = FPlatformTime::Seconds();
 	bMapLoaded = false;
+	Holds = 0;
 	Widget = BuildScreen(Card, ShownAtSeconds);
 	ViewportClient->AddViewportWidgetContent(Widget.ToSharedRef(), LOADING_Z_ORDER);
 	ScheduleHide(MAX_SHOW_SECONDS);
@@ -156,8 +157,24 @@ void ULoadingScreenSubsystem::HandlePostLoadMap(UWorld *World)
 		return;
 	}
 	bMapLoaded = true;
-	const float Held = static_cast<float>(FPlatformTime::Seconds() - ShownAtSeconds);
+	MapLoadedSeconds = FPlatformTime::Seconds();
+	const float Held = static_cast<float>(MapLoadedSeconds - ShownAtSeconds);
 	ScheduleHide(FMath::Max(WoRLoadingScreen::MIN_SHOW_SECONDS - Held, 0.0f));
+}
+
+void ULoadingScreenSubsystem::Hold()
+{
+	++Holds;
+}
+
+void ULoadingScreenSubsystem::Release()
+{
+	Holds = FMath::Max(0, Holds - 1);
+	if (Holds == 0 && bMapLoaded && IsShown())
+	{
+		const float Held = static_cast<float>(FPlatformTime::Seconds() - ShownAtSeconds);
+		ScheduleHide(FMath::Max(WoRLoadingScreen::MIN_SHOW_SECONDS - Held, 0.0f));
+	}
 }
 
 void ULoadingScreenSubsystem::ScheduleHide(float AfterSeconds)
@@ -170,7 +187,16 @@ void ULoadingScreenSubsystem::ScheduleHide(float AfterSeconds)
 bool ULoadingScreenSubsystem::HandleHideTicker(float /*DeltaTime*/)
 {
 	HideHandle.Reset();
-	UE_LOG(LogWoRUI, Log, TEXT("[Loading] Hidden (%s)"), bMapLoaded ? TEXT("map loaded") : TEXT("timed out: no map load followed"));
+	const double HeldSeconds = bMapLoaded ? FPlatformTime::Seconds() - MapLoadedSeconds : 0.0;
+	if (Holds > 0 && bMapLoaded && HeldSeconds < MAX_HOLD_SECONDS)
+	{
+		ScheduleHide(HIDE_RECHECK_SECONDS);
+		return false;
+	}
+	UE_LOG(LogWoRUI, Log, TEXT("[Loading] Hidden (%s%s), %.2f s after the map load"),
+		   bMapLoaded ? TEXT("map loaded") : TEXT("timed out: no map load followed"),
+		   Holds > 0 ? TEXT("; a hold ran past its limit") : TEXT(""), HeldSeconds);
+	Holds = 0;
 	Hide();
 	return false;
 }

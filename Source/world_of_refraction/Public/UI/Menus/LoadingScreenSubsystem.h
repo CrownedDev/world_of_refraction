@@ -20,6 +20,9 @@ class WORLD_OF_REFRACTION_API ULoadingScreenSubsystem : public UGameInstanceSubs
 public:
 	static constexpr float MAX_SHOW_SECONDS = 30.0f;
 
+	/** S-7c: the longest a hold keeps the screen up past the map load. */
+	static constexpr float MAX_HOLD_SECONDS = 3.0f;
+
 	static ULoadingScreenSubsystem *Get(const UObject *WorldContext);
 
 	virtual void Initialize(FSubsystemCollectionBase &Collection) override;
@@ -32,6 +35,11 @@ public:
 	void Hide();
 
 	bool IsShown() const { return Widget.IsValid(); }
+
+	/** S-7c: keep the screen up past the map load (at most MAX_HOLD_SECONDS) until every Hold is Released, so work
+	 *  that hitches (the battle preload's warm-up) runs while the arrival is still covered. */
+	void Hold();
+	void Release();
 	FName GetLastShownCardId() const { return LastShown; }
 
 private:
@@ -42,6 +50,8 @@ private:
 	TSharedPtr<SWidget> Widget;
 	FTSTicker::FDelegateHandle HideHandle;
 	double ShownAtSeconds = 0.0;
+	double MapLoadedSeconds = 0.0;
 	bool bMapLoaded = false;
+	int32 Holds = 0;
 	FName LastShown;
 };
