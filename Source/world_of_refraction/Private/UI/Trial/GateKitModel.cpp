@@ -9,6 +9,7 @@
 #include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
@@ -185,12 +186,21 @@ TArray<FGateKitMember> WoRGateKit::GatherMembers(UWorld *World)
 	return Members;
 }
 
-const FClassStarterList *WoRGateKit::FindStarterList(const UGameInstance *GameInstance)
+TOptional<FClassStarterList> WoRGateKit::FindStarterList(const UGameInstance *GameInstance)
 {
 	const UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	const TSoftObjectPtr<UClassDefaultLoadoutData> &Table = TrialRun ? TrialRun->GetClassDefaultLoadouts() : TSoftObjectPtr<UClassDefaultLoadoutData>();
 	const UClassDefaultLoadoutData *Data = Table.IsNull() ? nullptr : Table.LoadSynchronous();
-	return Data ? &Data->StarterList : nullptr;
+	if (!Data)
+	{
+		return {};
+	}
+	FClassStarterList List = Data->StarterList;
+	if (const UVoidMarketSubsystem *Market = GameInstance->GetSubsystem<UVoidMarketSubsystem>())
+	{
+		Market->AddUnlocks(List);
+	}
+	return List;
 }
 
 int32 WoRGateKit::GetRowCount(ECharacterClass Class, const FStartKitPick &Pick)
@@ -333,7 +343,7 @@ FString WoRGateKit::GetGateKitString(UWorld *World)
 {
 	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	const UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	const FClassStarterList *List = FindStarterList(GI);
+	const TOptional<FClassStarterList> List = FindStarterList(GI);
 	FString Out = FString::Printf(TEXT("[GateKit] starter list: %s"), List ? TEXT("found") : TEXT("none (ClassDefaultLoadouts in DefaultGame.ini)"));
 	for (const FGateKitMember &Member : GatherMembers(World))
 	{

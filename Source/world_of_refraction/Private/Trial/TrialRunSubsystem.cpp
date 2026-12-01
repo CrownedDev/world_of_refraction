@@ -1,6 +1,7 @@
 
 #include "Trial/TrialRunSubsystem.h"
 #include "Trial/TrialMapLook.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Combat/Mechanics/AreaWeatherData.h"
 #include "Player/RunStateComponent.h"
 #include "Character/OverCapRules.h"
@@ -1541,7 +1542,13 @@ void UTrialRunSubsystem::RecordFightReward(UWorld *World, EEncounterRank Rank)
         return;
     }
     RunRewards::PayWinToPlayers(World, RunRewards::WinRunPrisms(Rank, TrialDifficulty));
-    RunTally += RunRewards::FightTally(Rank);
+    FRunPayout Fight = RunRewards::FightTally(Rank);
+    // shortcut: the host's Void Market applies to the shared tally; per-player when co-op payouts split (D-103)
+    if (const UVoidMarketSubsystem *Market = GetGameInstance()->GetSubsystem<UVoidMarketSubsystem>())
+    {
+        Fight.HubGold = Market->ApplyFightGold(Fight.HubGold);  // D-288
+    }
+    RunTally += Fight;
     UE_LOG(LogWoR, Log, TEXT("[TrialRun] Run tally now %s"), *RunRewards::GetPayoutString(RunTally));
 }
 
@@ -1632,13 +1639,15 @@ FRunPayout UTrialRunSubsystem::GetRunEndPayout() const
     {
         return FRunPayout();  // D-176
     }
+    const UVoidMarketSubsystem *Market = GetGameInstance()->GetSubsystem<UVoidMarketSubsystem>();
+    const float Payout = Market ? Market->ApplyRunPayout(PayoutMultiplier) : PayoutMultiplier;  // D-288
     if (IsRunLost())
     {
         // D-189
-        return RunRewards::ScalePayout(RunTally, TrialDifficulty, false, PayoutMultiplier * RunRewards::WIPED_OUT_SHARE);
+        return RunRewards::ScalePayout(RunTally, TrialDifficulty, false, Payout * RunRewards::WIPED_OUT_SHARE);
     }
     // Q-187
-    const float Multiplier = bLeavingEarly ? PayoutMultiplier * RunRewards::LEAVE_EARLY_SHARE : PayoutMultiplier;
+    const float Multiplier = bLeavingEarly ? Payout * RunRewards::LEAVE_EARLY_SHARE : Payout;
     return RunRewards::ScalePayout(RunTally, TrialDifficulty, bRunBossBeaten && !bLeavingEarly, Multiplier);
 }
 

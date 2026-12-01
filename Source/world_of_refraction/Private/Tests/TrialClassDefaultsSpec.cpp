@@ -17,6 +17,7 @@
 #include "Loadout/LoadoutComponent.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
@@ -362,6 +363,43 @@ void FTrialClassDefaultsSpec::Define()
 			TestTrue(TEXT("no supply left counted"), Pool->GetRunSupplyItems().IsEmpty());
 			Pool->TakeCarried(Key(), KIT_TEST_GEM, Total() - Home);
 		}
+	});
+
+	It("starts the kit with the Void Market's tier and item supply upgrades (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UVoidMarketSubsystem *Market = UVoidMarketSubsystem::Get(TestWorld->GetWorld());
+		if (!TestNotNull(TEXT("market"), Market)) return;
+		FVoidMarketUpgrade Honed;
+		Honed.Id = TEXT("Honed");
+		Honed.Kind = EVoidUpgradeKind::StarterTier;
+		Honed.Amount = 1;
+		FVoidMarketUpgrade Pouch;
+		Pouch.Id = TEXT("Pouch");
+		Pouch.Kind = EVoidUpgradeKind::StarterItemSupply;
+		Pouch.Amount = 1;
+		UVoidMarketData *Data = NewObject<UVoidMarketData>(GetTransientPackage());
+		Data->Upgrades = {Honed, Pouch};
+		Market->SetDataForTest(Data);
+		Market->GrantForDebug(Honed.Id);
+		Market->GrantForDebug(Pouch.Id);
+
+		FStartKitPick Pick;
+		Pick.Weapon = KitAsset;
+		Pick.Items = {KIT_TEST_GEM};
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TrialRun->StartRunGearAndGold();
+		TestEqual(TEXT("one more of each item kind"), Pool->GetRunSupplyItems().FindRef(KIT_TEST_GEM), StartKitRules::STARTER_ITEM_COUNT + Pouch.Amount);
+		const FClassDefaultKitIDs *IDs = Pool->GetClassDefaultKit(Key());
+		const FWeaponInventoryEntry *Weapon = IDs && IDs->Pieces.IsValidIndex(WornGearLayout::PRIMARY_INDEX) ? Pool->FindWeaponInPool(IDs->Pieces[WornGearLayout::PRIMARY_INDEX]) : nullptr;
+		if (TestNotNull(TEXT("the kit weapon"), Weapon))
+		{
+			const EItemTier Authored = FWeaponInventoryEntry::CreateFromWeapon(KitAsset).Tier;
+			TestEqual(TEXT("one tier up"), TierHelpers::GetTierValue(Weapon->Tier), TierHelpers::GetTierValue(Authored) + Honed.Amount);
+		}
+		Pool->CloseRun(EPoolRunEnding::Quit);
+		Market->SetDataForTest(nullptr);
+		Market->ResetForDebug();
 	});
 
 	It("keeps the Gate kits through a save and load; a load drops kits the save doesn't hold (D-288)", [this]()
