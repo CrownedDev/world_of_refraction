@@ -98,6 +98,7 @@ void WoRFrameTimeDebug::ForceStall(int32 Ms)
 namespace
 {
 	constexpr double FIGHT_OPENING_SECONDS = 5.0;
+	constexpr double MAX_ENTRY_SECONDS = 60.0;
 
 	double GEntryStartSeconds = 0.0;
 	double GEntryLastSeconds = 0.0;
@@ -144,11 +145,15 @@ void WoRFightEntryTiming::Begin()
 
 void WoRFightEntryTiming::Mark(const TCHAR *Phase)
 {
+	const double Now = FPlatformTime::Seconds();
+	if (GEntryStartSeconds > 0.0 && Now - GEntryStartSeconds > MAX_ENTRY_SECONDS)
+	{
+		GEntryStartSeconds = 0.0;  // an entry that never reached End (failed travel, aborted bootstrap)
+	}
 	if (GEntryStartSeconds <= 0.0)
 	{
 		return;
 	}
-	const double Now = FPlatformTime::Seconds();
 	UE_LOG(LogWoR, Log, TEXT("[FightEntry] %s: %.0f ms (%.0f ms since the encounter)"), Phase, MsBetween(GEntryLastSeconds, Now),
 		   MsBetween(GEntryStartSeconds, Now));
 	GEntryLastSeconds = Now;
