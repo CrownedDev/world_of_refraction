@@ -83,6 +83,7 @@ void UCombatAnimInstance::UpdateCombatState()
     {
         StopStanceMontage();
         UpdateDowned(false);
+        bHoldDowned = false;
         return;
     }
 
@@ -92,6 +93,12 @@ void UCombatAnimInstance::UpdateCombatState()
         return;
     }
 
+    if (bHoldDowned && !CharacterDataComponent->bIsAlive && !bShowingDowned)
+    {
+        StopStanceMontage(); // S-40: fell on its own action - it falls once it is back at its slot
+        LastAppliedStance = nullptr;
+        return;
+    }
     UpdateDowned(!CharacterDataComponent->bIsAlive);
     if (bShowingDowned)
     {

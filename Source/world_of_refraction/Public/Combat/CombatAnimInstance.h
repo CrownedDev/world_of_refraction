@@ -56,6 +56,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "Combat")
     bool IsPlayingAction() const { return bIsPlayingAction; }
 
+    /** S-40: while on, a fall waits: the downed pose plays only once the action executor has the actor back at its slot. */
+    void SetHoldDowned(bool bHold) { bHoldDowned = bHold; }
+
     DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnActionMontageEnded, UAnimMontage *, Montage, bool, bInterrupted);
 
     UPROPERTY(BlueprintAssignable, Category = "Combat")
@@ -103,6 +106,9 @@ private:
     void StopDownedMontage();
 
     bool bShowingDowned = false;
+
+    /** S-40: set by the action executor for the acting character's own action (BeginMontageChain to back at its slot). */
+    bool bHoldDowned = false;
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimMontage> CurrentDownedMontage;
