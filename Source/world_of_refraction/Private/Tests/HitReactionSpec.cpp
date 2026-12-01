@@ -39,8 +39,8 @@ void FHitReactionSpec::Define()
 		const int32 Big = FMath::CeilToInt(HIT_REACT_TEST_MAX_HP * HitReaction::HEAVY_SHARE_OF_MAX_HP);
 		TestEqual(TEXT("a small hit: light, by side"), HitReaction::Pick(EHitReaction::Left, HIT_REACT_TEST_SMALL_HIT, HIT_REACT_TEST_MAX_HP, false, false, false, false), EHitReaction::Left);
 		TestEqual(TEXT("a crit: heavy"), HitReaction::Pick(EHitReaction::Left, HIT_REACT_TEST_SMALL_HIT, HIT_REACT_TEST_MAX_HP, true, false, false, false), EHitReaction::Heavy);
-		TestEqual(TEXT("a quarter of Max HP: heavy"), HitReaction::Pick(EHitReaction::Back, Big, HIT_REACT_TEST_MAX_HP, false, false, false, false), EHitReaction::Heavy);
-		TestEqual(TEXT("just under a quarter: light"), HitReaction::Pick(EHitReaction::Back, Big - 1, HIT_REACT_TEST_MAX_HP, false, false, false, false), EHitReaction::Back);
+		TestEqual(TEXT("the heavy share of Max HP: heavy"), HitReaction::Pick(EHitReaction::Back, Big, HIT_REACT_TEST_MAX_HP, false, false, false, false), EHitReaction::Heavy);
+		TestEqual(TEXT("just under it: light"), HitReaction::Pick(EHitReaction::Back, Big - 1, HIT_REACT_TEST_MAX_HP, false, false, false, false), EHitReaction::Back);
 	});
 
 	It("skips no damage, a Perfect Guard and a fallen defender; a normal Guard is light", [this]()
