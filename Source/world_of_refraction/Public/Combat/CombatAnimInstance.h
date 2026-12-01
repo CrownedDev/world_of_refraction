@@ -93,6 +93,15 @@ private:
     void UpdateCombatState();
     UStanceData *GetDesiredStance() const;
 
+    /** S-22: a fallen character plays its downed montages (UCharacterData) instead of the stance idle; a revive stops them. */
+    void UpdateDowned(bool bDown);
+    void StopDownedMontage();
+
+    bool bShowingDowned = false;
+
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimMontage> CurrentDownedMontage;
+
     /** Currently playing stance montage */
     UPROPERTY()
     UAnimMontage *CurrentStanceMontage = nullptr;

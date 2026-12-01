@@ -30,6 +30,14 @@ namespace
 		return GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 	}
 
+	void SetPools(FPartyScreenMember &Row, const WoRLevelDrops::FShownPools &Pools)
+	{
+		Row.MaxHP = Pools.MaxHP;
+		Row.MaxEP = Pools.MaxEP;
+		Row.HP = Pools.HP;
+		Row.EP = Pools.EP;
+	}
+
 	FText GetStartPlaceName(int32 Column)
 	{
 		static_assert(CombatGridConstants::GRID_COLUMNS == 3, "one name per place down a row");
@@ -95,10 +103,7 @@ FPartyScreenPage WoRPartyScreen::BuildPage(const UParty *Party, bool bHosting)
 		Row.GuardLine = Member.GuardStyle == EGuardStyle::Unarmed ? LOCTEXT("UnarmedGuard", "Unarmed guard") : LOCTEXT("WeaponGuard", "Weapon guard");
 		if (Member.CharacterData)
 		{
-			Row.MaxHP = Member.CharacterData->CalculateMaxHealth();
-			Row.MaxEP = Member.CharacterData->CalculateMaxEnergy();
-			Row.HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? Row.MaxHP : Member.CurrentHP;
-			Row.EP = Member.GetShownEP(Row.MaxEP);
+			SetPools(Row, WoRLevelDrops::GetShownPools(/*World=*/nullptr, Member));
 		}
 	}
 	return Page;
@@ -118,6 +123,10 @@ FPartyScreenPage WoRPartyScreen::BuildPage(UWorld *World)
 		Row.Mind = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Mind);
 		Row.Body = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Body);
 		Row.Spirit = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Spirit);
+		if (Member.CharacterData)
+		{
+			SetPools(Row, WoRLevelDrops::GetShownPools(World, Member));  // S-24: the body's live pools
+		}
 		const FPartyScreenLoadout Loadout = BuildLoadout(World, SlotIndex);
 		Row.Weapon = Loadout.Entries.IsEmpty() ? FText::GetEmpty() : Loadout.Entries[0].Name;
 	}

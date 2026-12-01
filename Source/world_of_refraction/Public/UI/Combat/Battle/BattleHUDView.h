@@ -4,11 +4,13 @@
 #include "CoreMinimal.h"
 #include "InputCoreTypes.h"
 #include "Skills/Definitions/ESpellElement.h"
+#include "Skills/Effects/ESkillEffectType.h"
 #include "UI/Combat/PieMenuButtonData.h"
 
 class AActor;
 class UTexture;
 struct FActiveSkillEffect;
+struct FBattleEffectBadge;
 
 struct FBattleGearNames
 {
@@ -120,6 +122,15 @@ namespace BattleHUDView
 	WORLD_OF_REFRACTION_API FText MakeStatusChip(const FActiveSkillEffect &Effect);
 
 	WORLD_OF_REFRACTION_API FText JoinStatusChips(const TArray<FActiveSkillEffect> &Effects);
+
+	/** S-24: the card's effect badges, in the order held, at most BattleCardStyle::MaxEffectBadges. */
+	WORLD_OF_REFRACTION_API TArray<FBattleEffectBadge> MakeEffectBadges(const TArray<FActiveSkillEffect> &Effects);
+
+	/** S-24: an effect kind's fallback chip: the first letter of each word of its name, at most three ("Damage Down": "DD"). */
+	WORLD_OF_REFRACTION_API FText GetEffectShortLabel(ESkillEffectType Type);
+
+	/** S-24 debug: every effect kind with no icon in the active icon table, by name. */
+	WORLD_OF_REFRACTION_API TArray<FString> GetEffectKindsWithoutIcon();
 
 	WORLD_OF_REFRACTION_API FText DescribeStatus(const FActiveSkillEffect &Effect);
 

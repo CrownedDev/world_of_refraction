@@ -35,6 +35,18 @@ namespace
 		}
 	}
 
+	/** D-291: kept as it was for the next pick, minus what a fight carried (vitals, as ClearAllMemberVitals). */
+	void BenchMember(UGameInstance *GI, UParty &Party, FPartyMember Member)
+	{
+		WritePickToRecord(GI, Member);
+		Member.CurrentHP = PartyConstants::NO_CARRIED_VITALS;
+		Member.CurrentEP = PartyConstants::NO_CARRIED_VITALS;
+		Member.CarriedGear = FCarriedGearState();
+		Member.CarriedAbsorption = FCarriedAbsorptionState();
+		Member.RunStrain = 0.0f;
+		Party.Bench.Add(Member);
+	}
+
 	bool PullPickFromRecord(const UGameInstance *GI, FPartyMember &Member)
 	{
 		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
@@ -422,25 +434,42 @@ bool UPartySessionSubsystem::InviteMemberInternal(TSoftClassPtr<ACombatCharacter
 		return false;
 	}
 
+	// D-291: a benched companion comes back as it was (kept levels, its member key for the Gate kit and gear).
+	// A character already in the party only takes back a benched copy keyed by its own member (B-360b), never the plain one.
+	const bool bCopy = GetMemberSlotByData(Data) != INDEX_NONE;
+	const int32 BenchIndex = Party->Bench.IndexOfByPredicate([Data, bCopy](const FPartyMember &Benched)
+	{
+		return Benched.CharacterData == Data && Benched.bKeyedByMember == bCopy;
+	});
+	const bool bFromBench = BenchIndex != INDEX_NONE;
 	// D-150
 	FPartyMember Member;
+	if (bFromBench)
+	{
+		Member = Party->Bench[BenchIndex];
+		Party->Bench.RemoveAt(BenchIndex);
+	}
 	Member.PawnClass = PawnClass;
 	Member.CharacterData = Data;
 	// D-238
 	const FPlayerPicks *RecruitPicks = WoRPlayerBuild::IsBuilt(Data) ? WoRPlayerBuild::FindRecruitPicks(*Data, GetGameInstance()) : nullptr;
-	if (RecruitPicks && RecruitPicks->bRecruit && Data->GetFName() == WoRPlayerBuild::GetBuiltName(*RecruitPicks))
+	if (!bFromBench && RecruitPicks && RecruitPicks->bRecruit && Data->GetFName() == WoRPlayerBuild::GetBuiltName(*RecruitPicks))
 	{
 		Member.Picks = *RecruitPicks;
 		Member.SpiritBody = RecruitPicks->Body;
 	}
-	Member.MemberId = FGuid::NewGuid();
-	Member.bKeyedByMember = GetMemberSlotByData(Data) != INDEX_NONE;
+	if (!bFromBench)
+	{
+		Member.MemberId = FGuid::NewGuid();
+		Member.bKeyedByMember = GetMemberSlotByData(Data) != INDEX_NONE;
+	}
 	PullPickFromRecord(GetGameInstance(), Member);  // D-221
 	Party->Members.Add(Member);
 
-	UE_LOG(LogTemp, Log, TEXT("[PartySession] Invited %s (%d/%d)%s"),
+	UE_LOG(LogTemp, Log, TEXT("[PartySession] Invited %s (%d/%d)%s%s"),
 		   *Data->Name, Party->GetMemberCount(), PartyConstants::MAX_PARTY_MEMBERS,
-		   Member.bKeyedByMember ? TEXT(" as a separate copy of a character already here (B-360b)") : TEXT(""));
+		   Member.bKeyedByMember ? TEXT(" as a separate copy of a character already here (B-360b)") : TEXT(""),
+		   bFromBench ? TEXT(" back from the bench (D-291)") : TEXT(""));
 	return true;
 }
 
@@ -461,6 +490,10 @@ bool UPartySessionSubsystem::DismissMember(int32 SlotIndex)
 		return false;
 	}
 
+	if (!Party->Members[SlotIndex].bRunOnly)
+	{
+		BenchMember(GetGameInstance(), *Party, Party->Members[SlotIndex]);
+	}
 	Party->Members.RemoveAt(SlotIndex);
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Dismissed slot %d (%d remaining)"),
 		   SlotIndex, Party->GetMemberCount());
@@ -604,6 +637,28 @@ int32 UPartySessionSubsystem::DismissRunMembers()
 		OnPartyChanged.Broadcast(Party);
 	}
 	return Left;
+}
+
+int32 UPartySessionSubsystem::EmptyToLeader()
+{
+	UParty *Party = GetLocalParty();
+	int32 Benched = 0;
+	for (int32 SlotIndex = Party ? Party->Members.Num() - 1 : 0; SlotIndex > 0; --SlotIndex)
+	{
+		if (IsPlayerSlot(SlotIndex) || Party->Members[SlotIndex].bRunOnly)
+		{
+			continue;
+		}
+		BenchMember(GetGameInstance(), *Party, Party->Members[SlotIndex]);
+		Party->Members.RemoveAt(SlotIndex);
+		++Benched;
+	}
+	if (Benched > 0)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[PartySession] Back in the hub: %d companion(s) step back to the bench, the party is the leader (D-291)"), Benched);
+		OnPartyChanged.Broadcast(Party);
+	}
+	return Benched;
 }
 
 FName UPartySessionSubsystem::GetHostKey() const
@@ -1277,6 +1332,11 @@ FString UPartySessionSubsystem::GetPartyStateString() const
 			Out += FString::Printf(TEXT("      carried absorption: %d stacks, overload %d EP\n"),
 								   Member.CarriedAbsorption.AbsorptionStacks, Member.CarriedAbsorption.OverloadEP);
 		}
+	}
+	for (const FPartyMember &Benched : Party->Bench)
+	{
+		Out += FString::Printf(TEXT("  bench: %s - kept +%d/+%d/+%d (D-291)\n"), Benched.CharacterData ? *Benched.CharacterData->Name : TEXT("<no data>"),
+							   Benched.KeptMind, Benched.KeptBody, Benched.KeptSpirit);
 	}
 	Out += FString::Printf(TEXT("  When your fighters fall: %s\n"),
 						   Party->bLetAIFinish ? TEXT("let AI finish") : TEXT("take over"));

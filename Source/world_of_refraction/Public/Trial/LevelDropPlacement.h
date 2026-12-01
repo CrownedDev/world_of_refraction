@@ -16,6 +16,19 @@ namespace WoRLevelDrops
 
 	WORLD_OF_REFRACTION_API UCharacterDataComponent *FindSpawnedMember(const UWorld *World, const FPartyMember &Member);
 
+	struct FShownPools
+	{
+		int32 HP = 0;
+		int32 MaxHP = 0;
+		int32 EP = 0;
+		int32 MaxEP = 0;
+	};
+
+	/** S-24: a member's pools as every screen shows them. Max: its body's live pools when it has one in World (RecomputeMaxPools:
+	 *  world levels, gear, stones), as its fight reads them; the asset's formula only for a member with no body (benched).
+	 *  Current: the carried vitals, clamped to that max; full with no carry. */
+	WORLD_OF_REFRACTION_API FShownPools GetShownPools(const UWorld *World, const FPartyMember &Member);
+
 	WORLD_OF_REFRACTION_API int32 GetLiveLevel(const UWorld *World, const FPartyMember &Member, EWorldPillar Pillar);
 
 	WORLD_OF_REFRACTION_API int32 GetOverCap(const UWorld *World, const FPartyMember &Member, EWorldPillar Pillar);

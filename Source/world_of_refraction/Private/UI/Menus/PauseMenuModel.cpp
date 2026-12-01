@@ -243,10 +243,11 @@ TArray<FPauseMenuMember> WoRPauseMenu::BuildParty(const UWorld *World)
 		Row.ElementIcon.Element = Data->GetElement();
 		Row.ElementIcon.Name = WoRGameNames::GetElementName(Data->GetElement());
 		Row.SheetLine = GetSheetLine(Data, Member.MemberId, World);
-		Row.MaxHP = Data->CalculateMaxHealth();
-		Row.MaxEP = Data->CalculateMaxEnergy();
-		Row.HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? Row.MaxHP : Member.CurrentHP;
-		Row.EP = Member.GetShownEP(Row.MaxEP);
+		const WoRLevelDrops::FShownPools Pools = WoRLevelDrops::GetShownPools(World, Member);  // S-24
+		Row.MaxHP = Pools.MaxHP;
+		Row.MaxEP = Pools.MaxEP;
+		Row.HP = Pools.HP;
+		Row.EP = Pools.EP;
 		Row.Mind = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Mind);
 		Row.Body = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Body);
 		Row.Spirit = WoRLevelDrops::GetLiveLevel(World, Member, EWorldPillar::Spirit);

@@ -21,10 +21,11 @@ This doc covers three current widgets:
 **New battle HUD (B-391, `wor.UI.NewHUD` 1, the default; in dev, built 2026-11-12).**
 `UCombatHUD::Build` reads the cvar at each fight. At 1 it builds, with no WBP:
 - `UBattleHUDWidget` (`UI/Combat/Battle/`): one full-screen plain C++ widget. Party cards along the bottom from
-  the left (B-436a, D-254): the **featured** card (the party member acting, else the last one that acted, else
-  the first; `GetFeaturedCardIndex`) is full (name, HP and EP bars with their numbers, build-up bar, "Act: ●●○",
-  status chips), the others sit in a row to its right as compact cards (name, HP bar, build-up
-  bar; `BattleHUDCard::SetCompact`); the command menu stacks above the featured card (`GetCommandMenuOffset`).
+  the left, **every card full and in party order, never moved on a turn change** (changed by Crown, 2026-12-01, S-24: "highlighting is
+  enough"; replaces B-436a's featured-full / others-compact row): name on one line, HP and EP bars with their
+  numbers, build-up bar, effect badges. The acting card shows its outline (`bActing`); the command menu stacks above
+  the **featured** card (the party member acting, else the last one that acted, else the first;
+  `GetFeaturedCardIndex`; `LayoutPartyCards` sets the menu's left padding).
   D-254 (B-581): no card shows Spirit of ... / Body of ...; a click on a party card inspects it (`InspectCard`):
   the status panel shows that character alone (name, Spirit / Body, the full actions line with pips, Max, the
   action-point progress and the bonus warning, its statuses). The same card again closes it, another card
@@ -456,8 +457,10 @@ CommonUI keeps the last screen's Menu input config once every screen has closed,
   hidden; the turn order stays (D-262 additions, Expedition 33's way). A tall party page with many effects at 1080p
   can reach close to the screen's bottom under the turn order (no scroll box yet). The cycle footer on a party page
   says "enemies" even with none left on the field (the tap then closes).
-- **Party row (B-436a):** a compact card shows no status chips, EP or actions; since B-586 no party card names its
-  statuses (D-261): they are in Intel or the Statuses panel. The cards keep the placeholder sizes, about half the mockup's (the look
+- **Party row (B-436a; S-24):** ~~a compact card shows no status chips, EP or actions~~ **Changed by Crown,
+  2026-12-01 (S-24):** every party card full (260 px, the field strip's width), EP on every card, names on one line
+  (shrink-to-fit only as the fallback), in fixed party order; the active card shown only by its highlight. No card names its statuses (D-261): the names are in Intel or the
+  Statuses panel; since S-24 each card shows them as icon badges (`FBattleEffectBadge`). The cards keep the placeholder sizes, about half the mockup's (the look
   is B-436b on). B-436g fixed the menu's fixed gap: the menu now stacks on the card's real height.
 - **Command menu (B-436g):** no keyboard or pad cursor on the rows (they take no focus; a list is picked by click,
   Q-391); the frame follows today's card width, so it is narrower than the pictures until B-436b sizes the card; the
@@ -743,3 +746,4 @@ CommonUI keeps the last screen's Menu input config once every screen has closed,
 | 2026-12-01 | S-14: a % heal or % EP restore (`RestoreHPPercent` / `RestoreEnergyPercent`, e.g. Mend) counts too, through `SkillEffectClassification::IsHealthRestore` / `IsEnergyRestore` (also used by `UAIDecisionManager::IsHealingSpell`). `WoRHubHUD::BuildPrompt` shows no prompt while the battle transition plays; the boss arena hides its on-screen hint when challenged. | `fix/S-14-pie-pass-21` |
 | 2026-12-01 | S-17 (Crown): the Broken Darkness card line reads EP, not Barrier (`BattleHUDView::FormatAbsorbLine`; `GetAbsorbLabel` removed). The defence prompt shows the shield only on `OnDefenseCueTriggered`, now fired by the executor once per impact `DEFENSE_ICON_LEAD_SECONDS` (0.35 s) before it (`UActionExecutor::ScheduleDefenseCue`), hidden at the impact; the window opening shows nothing; the shield plate is transparent. Rules ED-37e. | fix/S-17-bd-label-defense-icon |
 | 2026-12-01 | S-19: the rest menu (`URestSpotWidget`) and the Level up page (`ULevelDropWidget`) work with keys and pad: `WoRMenuStyle::GatherButtons` / `PaintButtonList` / `HandleButtonListKey` in `NativeOnPreviewKeyDown` (Up / Down lights a shown button, Confirm presses it, Back closes). The portal shop goes back to the first row on a hero switch. | `fix/S-19-run-shop-fixes` |
+| 2026-12-01 | S-24 (Crown): effect icon badges replace the text chips on every fight card, party and enemy (`FBattleEffectBadge`, `BattleHUDView::MakeEffectBadges`: up to 8, the icon from `WoRIcons::GetEffectKind`, a green buff / red debuff plate, stacks "x2" or turns left, a short-initials chip when the kind has no icon; `GetEffectKindsWithoutIcon` lists those); the names stay in Intel (changes Q-436b (2) / D-261). A card's name is on one line, shrunk to fit only if it would not fit (`UScaleBox`, DownOnly). Party cards no longer move on a turn change: all full, in party order, the acting one outlined and the menu above it (`LayoutPartyCards`; `SetCompact` OBSOLETE). The field strip, pause menu, party screen and character panel show a member's max HP / EP from its body's live pools (`WoRLevelDrops::GetShownPools`, PA-20b), so the strip no longer reads 122 / 119. Specs `WoR.UI.BattleHUD`, `WoR.UI.HubHUD` | `feature/S-24-effect-icons-names` |

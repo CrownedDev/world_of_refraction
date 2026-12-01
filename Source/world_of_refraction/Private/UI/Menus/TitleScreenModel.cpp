@@ -150,6 +150,10 @@ FTitleSaveSummary WoRTitleScreen::Summarize(const FWoRSaveData &Data, bool bHasS
 	Summary.bLastRunLost = bHasSave && (Data.Run.bHasRun || bRunSettled);
 	for (const FSavedPartyMember &Member : Data.Party.Members)
 	{
+		if (Member.bBenched)
+		{
+			continue;  // D-291: on the bench, not in the party
+		}
 		// D-228
 		const UCharacterData *Character = Member.Picks.IsSet() ? nullptr : Member.CharacterData.ResolveAs<UCharacterData>();
 		if (Character || Member.Picks.IsSet())

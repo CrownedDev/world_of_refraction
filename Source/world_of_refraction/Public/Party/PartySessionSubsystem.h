@@ -112,6 +112,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Party")
 	int32 DismissRunMembers();
 
+	/** D-291: back in the hub (a run ended, or a hub save loaded) the party is the leader again. Every other member,
+	 *  except another player's own seat, moves to the bench; returns how many did. Call after DismissRunMembers. */
+	int32 EmptyToLeader();
+
 	// D-152, Q-361
 	FName GetHostKey() const;
 	// D-152

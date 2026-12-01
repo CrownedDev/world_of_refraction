@@ -15,6 +15,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Trial/LevelDropPlacement.h"
 #include "Hub/HubInteract.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Combat/Battle/BattleHUDView.h"
@@ -127,14 +128,11 @@ TArray<FBattleHUDCard> WoRHubHUD::BuildPartyStrip(const UParty *Party, int32 Pla
 		Card.Name = WoRPlayerBuild::GetCardName(Data, Member.MemberId, World);  // D-229
 		// D-254
 		Card.bAlive = !Member.IsFallen();
-		const int32 MaxHP = Data->CalculateMaxHealth();
-		const int32 MaxEP = Data->CalculateMaxEnergy();
-		const int32 HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? MaxHP : Member.CurrentHP;
-		const int32 EP = Member.GetShownEP(MaxEP);
-		Card.HPFraction = BattleHUDView::PoolFraction(HP, MaxHP);
-		Card.HPLine = BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), HP, MaxHP);
-		Card.EPFraction = BattleHUDView::PoolFraction(EP, MaxEP);
-		Card.EPLine = BattleHUDView::FormatPool(BattleHUDView::GetEPLabel(), EP, MaxEP);
+		const WoRLevelDrops::FShownPools Pools = WoRLevelDrops::GetShownPools(World, Member);  // S-24
+		Card.HPFraction = BattleHUDView::PoolFraction(Pools.HP, Pools.MaxHP);
+		Card.HPLine = BattleHUDView::FormatPool(BattleHUDView::GetHPLabel(), Pools.HP, Pools.MaxHP);
+		Card.EPFraction = BattleHUDView::PoolFraction(Pools.EP, Pools.MaxEP);
+		Card.EPLine = BattleHUDView::FormatPool(BattleHUDView::GetEPLabel(), Pools.EP, Pools.MaxEP);
 		// SB-18, D-013
 		Card.BuildupColour = BattleHUDView::GetBuildupColour(ESpellElement::None, /*bSourceInBrokenDarkness=*/false);
 	}

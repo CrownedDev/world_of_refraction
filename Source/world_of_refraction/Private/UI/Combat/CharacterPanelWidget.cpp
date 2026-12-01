@@ -235,7 +235,8 @@ void UCharacterPanelWidget::TeardownPanel()
 	bBound = false;
 }
 
-void UCharacterPanelWidget::InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness)
+void UCharacterPanelWidget::InitialiseForData(UCharacterData *Data, bool bIsLeader, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness,
+											  int32 InMaxHP, int32 InMaxEP)
 {
 	ClearFlags(RF_Transactional);
 
@@ -261,18 +262,19 @@ void UCharacterPanelWidget::InitialiseForData(UCharacterData *Data, bool bIsLead
 
 	SetWorldStatsRowVisible(bHasCarry);
 
-	ApplyRosterVitals(Data, InCurrentHP, InCurrentEP, bInBrokenDarkness);
+	ApplyRosterVitals(Data, InCurrentHP, InCurrentEP, bInBrokenDarkness, InMaxHP, InMaxEP);
 }
 
-void UCharacterPanelWidget::ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness)
+void UCharacterPanelWidget::ApplyRosterVitals(UCharacterData *Data, int32 InCurrentHP, int32 InCurrentEP, bool bInBrokenDarkness, int32 InMaxHP,
+											  int32 InMaxEP)
 {
 	if (!Data)
 	{
 		return;
 	}
 
-	const int32 MaxHP = Data->CalculateMaxHealth();
-	const int32 MaxEP = Data->CalculateMaxEnergy();
+	const int32 MaxHP = InMaxHP > 0 ? InMaxHP : Data->CalculateMaxHealth();
+	const int32 MaxEP = InMaxEP > 0 ? InMaxEP : Data->CalculateMaxEnergy();
 
 	const bool bHasCarry = (InCurrentHP != PartyConstants::NO_CARRIED_VITALS);
 
