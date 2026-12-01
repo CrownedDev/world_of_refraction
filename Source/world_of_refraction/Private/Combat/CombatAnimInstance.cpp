@@ -97,9 +97,9 @@ void UCombatAnimInstance::UpdateCombatState()
     {
         return;
     }
-    if (CurrentHitMontage && Montage_IsPlaying(CurrentHitMontage))
+    if (CurrentHitMontage && !Montage_GetIsStopped(CurrentHitMontage))
     {
-        return; // S-27: the stance idle resumes when the hit reaction ends
+        return; // S-27: the stance idle resumes as the hit reaction starts blending out (no bare frame)
     }
     CurrentHitMontage = nullptr;
 
@@ -135,6 +135,11 @@ void UCombatAnimInstance::UpdateDowned(bool bDown)
     {
         bShowingDowned = true;
         StopStanceMontage();
+        if (CurrentHitMontage)
+        {
+            Montage_Stop(0.1f, CurrentHitMontage); // S-27: the downed pose takes over, whatever slot the hit used
+            CurrentHitMontage = nullptr;
+        }
         LastAppliedStance = nullptr;
         CurrentDownedMontage = Data ? Data->DownedEnterMontage.LoadSynchronous() : nullptr;
         if (CurrentDownedMontage)
