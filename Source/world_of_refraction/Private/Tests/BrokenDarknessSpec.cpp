@@ -32,6 +32,10 @@ namespace
 	constexpr float B287_HIT_EP_COST = 100.0f;
 	/** D-294: small enough that a Perfect Guard's 100% fits the EP pool, so the overload cap (ET-30) doesn't clip the check. */
 	constexpr float B287_ED40_GUARDED_HIT_COST = 40.0f;
+	constexpr int32 B295_MIND_LOW = 1;
+	constexpr int32 B295_MIND_HIGH = 7;
+	constexpr float B295_FACTOR_AT_MIND_LOW = 1.1f;
+	constexpr float B295_FACTOR_AT_MIND_HIGH = 1.7f;
 	constexpr float B287_FLOODING_HIT_EP_COST = 100000.0f;
 	constexpr float B287_FORBIDDEN_SPELL_BASE_DAMAGE = 40.0f;
 	constexpr float B287_NO_EFFICIENCY = 0.0f;
@@ -138,6 +142,23 @@ void FBrokenDarknessSpec::Define()
 					  FMath::RoundToInt(B287_ED40_GUARDED_HIT_COST * B287_ED40_GUARD_RATE));
 			TestEqual(TEXT("Perfect Guard: 50% x2 of the cost"), EPFromOneGuard(true),
 					  FMath::RoundToInt(B287_ED40_GUARDED_HIT_COST * B287_ED40_PERFECT_GUARD_RATE * B287_ED40_PERFECT_MULTIPLIER));
+		});
+
+		It("D-295: each live Mind level adds 10% to a guard's absorption (Mind 1 x1.1, Mind 7 x1.7)", [this]()
+		{
+			if (!BD || !BDChar) return;
+			BDChar->LiveWorldMind = B295_MIND_LOW;
+			const int32 AtMindLow = EPFromOneGuard(false);
+			BDChar->LiveWorldMind = B295_MIND_HIGH;
+			const int32 AtMindHigh = EPFromOneGuard(false);
+			const float EfficiencyFactor = GetScalingFraction(ESubStat::Efficiency, BDChar->GetEffectiveEfficiencyMultiplier());
+			if (!TestEqual(TEXT("Still no Efficiency invested (the gain is Mind's alone)"), EfficiencyFactor, B287_NO_EFFICIENCY)) return;
+
+			const float GuardAtMindZero = B287_ED40_GUARDED_HIT_COST * B287_ED40_GUARD_RATE;
+			TestEqual(TEXT("Mind 1: x1.1"), AtMindLow, FMath::RoundToInt(GuardAtMindZero * B295_FACTOR_AT_MIND_LOW));
+			TestEqual(TEXT("Mind 7: x1.7"), AtMindHigh, FMath::RoundToInt(GuardAtMindZero * B295_FACTOR_AT_MIND_HIGH));
+			TestEqual(TEXT("The factor helper agrees at Mind 7"), UBrokenDarknessManager::GetMindAbsorptionFactor(B295_MIND_HIGH),
+					  B295_FACTOR_AT_MIND_HIGH);
 		});
 
 		It("absorbs nothing from None, Generic or Reality hits (ED-40)", [this]()
