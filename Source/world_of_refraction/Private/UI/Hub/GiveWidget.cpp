@@ -282,7 +282,7 @@ void UGiveWidget::GiveSelected(int32 Count)
 	const FText Refusal = Choice.IsGear()	 ? WoRGive::TryGiveGear(GetWorld(), GiverKey(), ReceiverKey(), Choice.GearID)
 						  : Choice.IsSkill() ? WoRGive::TryGiveSkill(GetWorld(), GiverKey(), ReceiverKey(), Choice.Skill.Get())
 											 : WoRGive::TryGiveCarried(GetWorld(), GiverKey(), ReceiverKey(), Choice.Item, FMath::Min(Count, Choice.Count));
-	const FText Gave = FText::Format(LOCTEXT("Given", "Gave {0}"), Choice.Label);
+	const FText Gave = FText::Format(LOCTEXT("Given", "Gave {0}."), Choice.Label);
 	StatusText = !Refusal.IsEmpty() ? Refusal : Choice.IsSkill() ? WoRTrialPoolLook::WithSlotToKeepNote(GetWorld(), Gave) : Gave;
 	Refresh();
 	UE_LOG(LogTemp, Log, TEXT("%s"), *GetGiveString());
@@ -297,7 +297,7 @@ void UGiveWidget::HandleRequestClicked()
 	}
 	const FGiveChoice Choice = Choices[SelectedIndex];
 	const FText Refusal = WoRGive::TryRequestSkill(GetWorld(), ReceiverKey(), GiverKey(), Choice.Skill.Get());
-	StatusText = Refusal.IsEmpty() ? WoRTrialPoolLook::WithSlotToKeepNote(GetWorld(), FText::Format(LOCTEXT("Requested", "Asked for {0}: given"), Choice.Label)) : Refusal;
+	StatusText = Refusal.IsEmpty() ? WoRTrialPoolLook::WithSlotToKeepNote(GetWorld(), FText::Format(LOCTEXT("Requested", "Asked for {0}: given."), Choice.Label)) : Refusal;
 	Refresh();
 	UE_LOG(LogTemp, Log, TEXT("%s"), *GetGiveString());
 }
@@ -311,7 +311,7 @@ void UGiveWidget::HandleTeachClicked()
 	}
 	const FGiveChoice Choice = Choices[SelectedIndex];
 	const FText Refusal = WoRGive::TryTeachSkill(GetWorld(), GiverKey(), ReceiverKey(), Choice.Skill.Get());
-	StatusText = Refusal.IsEmpty() ? WoRTrialPoolLook::WithSlotToKeepNote(GetWorld(), FText::Format(LOCTEXT("Taught", "Taught {0}"), Choice.Label)) : Refusal;
+	StatusText = Refusal.IsEmpty() ? WoRTrialPoolLook::WithSlotToKeepNote(GetWorld(), FText::Format(LOCTEXT("Taught", "Taught {0}."), Choice.Label)) : Refusal;
 	Refresh();
 	UE_LOG(LogTemp, Log, TEXT("%s"), *GetGiveString());
 }

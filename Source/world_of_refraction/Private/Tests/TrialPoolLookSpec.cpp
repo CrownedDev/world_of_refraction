@@ -41,11 +41,11 @@ void FTrialPoolLookSpec::Define()
 		{
 			return;
 		}
-		const FText Taught = FText::FromString(TEXT("Taught Bolt"));
+		const FText Taught = FText::FromString(TEXT("Taught Bolt."));
 		TestEqual(TEXT("in the hub: kept anyway, no note"), WoRTrialPoolLook::WithSlotToKeepNote(TestWorld.GetWorld(), Taught).ToString(), Taught.ToString());
 		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), TRIAL_POOL_LOOK_TEST_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
 		TestEqual(TEXT("in a run: the note"), WoRTrialPoolLook::WithSlotToKeepNote(TestWorld.GetWorld(), Taught).ToString(),
-				  FString(TEXT("Taught Bolt Slot it to keep it after the run.")));
+				  FString(TEXT("Taught Bolt. Slot it to keep it after the run.")));
 	});
 
 	It("asks about a duplicate with both tiers and offers the three choices", [this]()

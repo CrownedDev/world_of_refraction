@@ -50,7 +50,7 @@ namespace WoRTrialPoolLook
 	WORLD_OF_REFRACTION_API FText GetDroppedLine(const FTrialDropView &Drop);
 	// S-11 (ER-65h): told wherever a skill is found in a run
 	WORLD_OF_REFRACTION_API FText GetSlotToKeepNote();
-	// S-11: Line plus the note while a run is active (a skill bought or taught in the hub is kept anyway)
+	// S-11: Line (a full sentence) plus the note while a run is active (a skill bought or taught in the hub is kept anyway)
 	WORLD_OF_REFRACTION_API FText WithSlotToKeepNote(const UWorld *World, const FText &Line);
 	WORLD_OF_REFRACTION_API FText GetDuplicateQuestion(const FDuplicateDropView &View);
 	WORLD_OF_REFRACTION_API FText GetDuplicateChoiceText(EDuplicateChoice Choice, const FDuplicateDropView &View);
