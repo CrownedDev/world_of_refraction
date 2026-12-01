@@ -219,6 +219,8 @@ TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance,
 			Choices.Add(Stack.Key);
 		}
 	}
+	// A fixed order, so the rows and a member's default picks (its first kinds) don't depend on the pouch's map order.
+	Choices.Sort([](const FCrystalId &A, const FCrystalId &B) { return A.Type != B.Type ? A.Type < B.Type : A.Tier < B.Tier; });
 	return Choices;
 }
 

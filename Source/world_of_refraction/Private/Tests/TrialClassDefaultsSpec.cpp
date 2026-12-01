@@ -404,7 +404,6 @@ void FTrialClassDefaultsSpec::Define()
 			TestTrue(TEXT("no hold left"), Pool->GetRunHomeHold().IsEmpty());
 			const int32 OverOwned = Pool->GetCarriedCount(Key(), KIT_TEST_GEM) - Owned;  // back to Owned for the next ending
 			Pool->TakeCarried(Key(), KIT_TEST_GEM, OverOwned);
-			Pool->CarryOrStore(Key(), KIT_TEST_GEM, -OverOwned);
 		}
 	});
 
