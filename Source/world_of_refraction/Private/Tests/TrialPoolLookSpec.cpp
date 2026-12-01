@@ -19,6 +19,9 @@ void FTrialPoolLookSpec::Define()
 		TestEqual(TEXT("built (D-231)"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Dropped: Arming Sword (D), built")));
 		Drop.bIsPiece = false;
 		TestEqual(TEXT("no word"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Dropped: Arming Sword (D)")));
+		Drop.bIsSkill = true;
+		TestEqual(TEXT("a found skill says to slot it (S-11, ER-65h)"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(),
+				  FString(TEXT("Dropped: Arming Sword (D). Slot it to keep it after the run.")));
 	});
 
 	It("asks about a duplicate with both tiers and offers the three choices", [this]()
