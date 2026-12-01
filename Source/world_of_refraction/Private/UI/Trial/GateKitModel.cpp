@@ -49,7 +49,7 @@ namespace
 	EGateKitRow GetRowKind(ECharacterClass Class, int32 Row, int32 &OutIndex)
 	{
 		const int32 GearRows = GetGearRowCount(Class);
-		if (Class != ECharacterClass::Caster && Row >= GearRows)
+		if (Row >= GearRows)  // D-297.6: every class brings items
 		{
 			OutIndex = Row - GearRows;
 			return EGateKitRow::Item;
@@ -204,9 +204,27 @@ TOptional<FClassStarterList> WoRGateKit::FindStarterList(const UGameInstance *Ga
 	return List;
 }
 
+TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance, FName MemberKey)
+{
+	TArray<FCrystalId> Choices;
+	const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Pool)
+	{
+		return Choices;
+	}
+	for (const TPair<FCrystalId, int32> &Stack : Pool->GetPouch(MemberKey).Stacks)
+	{
+		if (Stack.Value > 0 && UPoolSubsystem::CanBeFightItem(Stack.Key))
+		{
+			Choices.Add(Stack.Key);
+		}
+	}
+	return Choices;
+}
+
 int32 WoRGateKit::GetRowCount(ECharacterClass Class, const FStartKitPick &Pick)
 {
-	const int32 ItemRows = Class == ECharacterClass::Caster ? 0 : FMath::Min(Pick.Items.Num() + 1, StartKitRules::STARTER_ITEM_KINDS);
+	const int32 ItemRows = FMath::Min(Pick.Items.Num() + 1, StartKitRules::STARTER_ITEM_KINDS);  // D-297.6
 	return GetGearRowCount(Class) + ItemRows;
 }
 
@@ -231,8 +249,10 @@ TArray<FText> WoRGateKit::GetRowLines(ECharacterClass Class, const FStartKitPick
 			Lines.Add(FText::Format(LOCTEXT("SpellRow", "Spell {0}: {1}"), Index + 1, NameOf(GetAt(Pick.Spells, Index))));
 			break;
 		case EGateKitRow::Item:
-			Lines.Add(Pick.Items.IsValidIndex(Index) ? FText::Format(LOCTEXT("ItemRow", "Item {0}: {1} x{2}"), Index + 1,
-																	FText::FromString(ItemIdentity::GetDisplayName(Pick.Items[Index])), StartKitRules::STARTER_ITEM_COUNT)
+			// shortcut: shows the tier cap without the Void Market's extra supply or how many you own; the v5 Gate screen (S-33) shows "xN of max M".
+			Lines.Add(Pick.Items.IsValidIndex(Index) ? FText::Format(LOCTEXT("ItemRow", "Item {0}: {1}, up to {2} from your inventory"), Index + 1,
+																	FText::FromString(ItemIdentity::GetDisplayName(Pick.Items[Index])),
+																	StartKitRules::GetStartItemCap(Pick.Items[Index].Tier))
 													 : LOCTEXT("AddItemRow", "+ Add item"));
 			break;
 		}

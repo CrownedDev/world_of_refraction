@@ -104,11 +104,12 @@ void UGateKitWidget::MoveRow(int32 Delta)
 void UGateKitWidget::ChangeRow(int32 Delta)
 {
 	const FGateKitMember *Member = GetMember();
-	const TOptional<FClassStarterList> List = WoRGateKit::FindStarterList(GetGameInstance());
+	TOptional<FClassStarterList> List = WoRGateKit::FindStarterList(GetGameInstance());
 	if (!Member || !List)
 	{
 		return;
 	}
+	List->Items = WoRGateKit::GetItemChoices(GetGameInstance(), Member->Key);  // D-297.1: items come from the member's inventory
 	const FStartKitPick Before = Pick;
 	WoRGateKit::StepRow(Pick, Member->Class, *List, Row, Delta);
 	const bool bChanged = Pick.Weapon != Before.Weapon || Pick.Skills != Before.Skills || Pick.Adapters != Before.Adapters || Pick.Spells != Before.Spells ||

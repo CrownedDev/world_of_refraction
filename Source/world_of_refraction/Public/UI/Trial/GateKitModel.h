@@ -24,7 +24,10 @@ namespace WoRGateKit
 	/** The starter list from the trial run's class table with the Void Market's unlocks added (D-288), or unset when none is set up. */
 	WORLD_OF_REFRACTION_API TOptional<FClassStarterList> FindStarterList(const UGameInstance *GameInstance);
 
-	/** Generic: weapon + its skills; Resonator: its rings; Refractor: its spells. A Generic or Resonator then lists its items and one "+ Add item" row, up to the item slots (Q-S6b). */
+	/** D-297.1: the item kinds a member can bring: the fight-usable stacks in its own pouch. */
+	WORLD_OF_REFRACTION_API TArray<FCrystalId> GetItemChoices(const UGameInstance *GameInstance, FName MemberKey);
+
+	/** Generic: weapon + its skills; Resonator: its rings; Refractor: its spells. Every class then lists its items and one "+ Add item" row, up to the item slots (Q-S6b, D-297.6). */
 	WORLD_OF_REFRACTION_API int32 GetRowCount(ECharacterClass Class, const FStartKitPick &Pick);
 	WORLD_OF_REFRACTION_API TArray<FText> GetRowLines(ECharacterClass Class, const FStartKitPick &Pick);
 
@@ -34,7 +37,7 @@ namespace WoRGateKit
 	/** The first choices of each row, for a member with no kit set yet. */
 	WORLD_OF_REFRACTION_API FStartKitPick MakeDefaultPick(ECharacterClass Class, const FClassStarterList &List);
 
-	/** D-289: a Broken Darkness member's extra crystals, StartKitRules::BROKEN_DARKNESS_CRYSTALS of them, taken in turn from the list's absorbable element crystals (empty when it has none). */
+	/** OBSOLETE (D-297.3): no caller since the free run crystals went. D-289: a Broken Darkness member's extra crystals, StartKitRules::BROKEN_DARKNESS_CRYSTALS of them, taken in turn from the list's absorbable element crystals (empty when it has none). */
 	WORLD_OF_REFRACTION_API TArray<FCrystalId> PickBrokenDarknessCrystals(const FClassStarterList &List);
 
 	/** The picks back out of a saved starting kit. */
