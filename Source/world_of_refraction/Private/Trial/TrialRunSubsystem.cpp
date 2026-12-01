@@ -328,11 +328,11 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             }
         }
         OpenRunLayerWithWornLoadouts(GetGameInstance(), *Pool, Kits);
-        // D-289: a Broken Darkness member's kit has no items, so it also takes element crystals to absorb.
+        // D-289 point 5: every Broken Darkness member takes element crystals to absorb, whatever kit it starts on (S-19: also with none).
         for (const FPartyMember &Member : Table && KitParty ? KitParty->Members : TArray<FPartyMember>())
         {
             const FName Key = UPoolSubsystem::GetCharacterKey(Member);
-            if (Member.IsBrokenDarkness() && Kits.Contains(Key))
+            if (Member.IsBrokenDarkness())
             {
                 for (const FCrystalId &Crystal : WoRGateKit::PickBrokenDarknessCrystals(Table->StarterList))
                 {
