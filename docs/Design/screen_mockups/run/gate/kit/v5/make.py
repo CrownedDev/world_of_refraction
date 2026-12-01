@@ -126,57 +126,63 @@ DETAILS = {"Quick Strike": ("Sword · one target", "Power 30 · 1 hit", "A fast 
            "Flame Arc": ("Fire · a row", "Power 120% · Burn 20", "A sweep of flame across the front row.")}
 
 
-# Every skill the set gives (sword, shield, the crystal's element); picked ones numbered in order.
+# Every skill the set gives (sword, shield, the crystal's element); picked ones carry their skill-slot number.
 SET_SKILLS = [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E"),
               dict(kind="Shield", tier="F", n=2), dict(kind="Shield", tier="F"),
               dict(kind="Crystal", col=FIRE, tier="F", n=3), dict(kind="Crystal", col=FIRE, tier="F")]
 
 
-# ---- 1: the list (entries closed; B from inside comes back here). Middle: the set's picked skills. Right: their details.
-def screen_list():
-    im, d = canvas()
-    top(d, 0, "Generic", 2)
-    generic_list(d, 0)
+def mid_tabs(d, labels, lit, filled):
+    """LB / RB cycle the set's slots (gear view) or its skill slots (skills view). Empty ones are dim."""
+    text(d, (MX0 + 18, TOP + 63), "LB", 14, True, CYAN, anchor="lm")
+    text(d, (MX1 - 18, TOP + 63), "RB", 14, True, CYAN, anchor="rm")
+    x, w = MX0 + 48, (MX1 - MX0 - 96 - 6 * (len(labels) - 1)) / len(labels)
+    for i, lab in enumerate(labels):
+        f = i == lit
+        cut(d, (x, TOP + 48, x + w, TOP + 78), TEAL if f else (PLATE if filled[i] else BG), CYAN if f else (STEEL if filled[i] else OFF), 5)
+        text(d, (x + w / 2, TOP + 63), lab, 12, True, TXT if f or filled[i] else OFF, anchor="mm")
+        x += w + 6
+
+
+def set_middle(d, title_r, labels, lit, filled, items, focus_i, note):
     panel(d, (MX0, TOP, MX1, BOTTOM))
-    text(d, (MX0 + 18, TOP + 14), "Skills in this set", 17, True)
-    text(d, (MX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
-    kv4.grid_tiles(d, MX0 + 22, TOP + 52, SET_SKILLS, 6, rows=4)
-    wrap(d, (MX0 + 18, BOTTOM - 40), "Numbered: picked, in that order. A picks or takes out.", MX1 - MX0 - 36, 14, DIM, gap=4)
+    text(d, (MX0 + 18, TOP + 14), "Arming Sword + Plain Shield", 17, True)
+    text(d, (MX1 - 16, TOP + 16), title_r, 13, True, DIM, anchor="ra")
+    mid_tabs(d, labels, lit, filled)
+    kv4.grid_tiles(d, MX0 + 22, TOP + 96, items, focus_i, rows=4)
+    wrap(d, (MX0 + 18, BOTTOM - 40), note, MX1 - MX0 - 36, 14, DIM, gap=4)
+
+
+GEAR_TABS = ["Main hand", "Off hand", "Augment", "Augment"]
+SKILL_TABS = ["Skill 1", "Skill 2", "Skill 3", "Skill 4"]
+
+
+# ---- 1: A on the set: its pieces sit in the middle. LB / RB cycle Main hand, Off hand, the augment sockets; the grid
+#         holds that slot's choices (ticked: in the set). Right: the piece under the cursor.
+def screen_gear():
+    im, d = canvas()
+    top(d, 0, "Generic")
+    generic_list(d, 0)
+    set_middle(d, "2 cells", GEAR_TABS, 0, [True, True, True, False], kv4.WEAPONS, 0,
+               "A puts the piece in this slot. Y: the set's skills.")
+    details(d, "Arming Sword", "E", "Main hand · Sword · one hand", SW, None,
+            [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")], "A plain soldier's blade.")
+    footer(d, [("LB / RB", "Slot"), ("←→↑↓", "Piece"), ("A", "Put in"), ("Y", "Skills"), ("B", "Back")])
+    return im
+
+
+# ---- 2: Y: the set's skill slots. LB / RB cycle Skill 1, 2, 3...; empty slots show dim. The grid holds every skill the
+#         whole set gives; numbered ones already sit in that slot. Right: the skill under the cursor.
+def screen_skills():
+    im, d = canvas()
+    top(d, 0, "Generic")
+    generic_list(d, 0)
+    set_middle(d, "3 / 4 skills", SKILL_TABS, 3, [True, True, True, False], SET_SKILLS, 6,
+               "Skill 4 is empty. A puts the skill here; on a numbered one, A swaps it in.")
     details(d, "Cinder Guard", "F", "Fire skill · from Ember Crystal", "Crystal", FIRE,
             [("EP", "10"), ("Effect", "Fire Ward 15"), ("Targets", "Self")], "A burst of heat that turns the next blow.",
-            note="A: put in as 4")
-    footer(d, [("←→↑↓", "Skill"), ("A", "Pick"), ("B", "Back to gear")])
-    return im
-
-
-# ---- 2: inside the set (A on the set): its drop-down on the left, a slot lit. Middle: the choices for that slot.
-#         Right: the lit piece's details. No skills here: skills belong to the whole set (Y on the set, Crown).
-def screen_inside():
-    im, d = canvas()
-    top(d, 0, "Generic", 2)
-    y = gear_head(d, TOP, 2)
-    y = opened_set(d, y, 0)
-    add_gear(d, y, "3 cells left")
-    middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, -1, "A on the slot moves here to change it.")
-    details(d, "Arming Sword", "E", "Main hand · Sword · one hand", SW, None,
-            [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")],
-            "A plain soldier's blade.")
-    footer(d, [("↑↓", "Slot"), ("A", "Change"), ("B", "Back to the list")])
-    return im
-
-
-# ---- 2b: A on a slot inside the set: the slot's picker (the weapon grid in the middle).
-def screen_open():
-    im, d = canvas()
-    top(d, 0, "Generic", 2)
-    y = gear_head(d, TOP, 2)
-    y = opened_set(d, y, 0)
-    add_gear(d, y, "3 cells left")
-    middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, 0, "A picks. Skills: Y on the set in the list.")
-    details(d, "Arming Sword", "E", "Sword · one hand", SW, None,
-            [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")],
-            "Changing a piece keeps only the skills the set can still use.")
-    footer(d, [("←→↑↓", "Weapon"), ("A", "Pick"), ("B", "Back to the slot")])
+            note="A: put in as Skill 4")
+    footer(d, [("LB / RB", "Skill slot"), ("←→↑↓", "Skill"), ("A", "Put in"), ("Y", "Gear"), ("B", "Back")])
     return im
 
 
@@ -216,9 +222,8 @@ def screen_refractor():
 
 
 if __name__ == "__main__":
-    save(screen_list(), HERE, "1_list.png")
-    save(screen_inside(), HERE, "2_inside_set.png")
-    save(screen_open(), HERE, "2b_slot_picker.png")
+    save(screen_gear(), HERE, "1_gear.png")
+    save(screen_skills(), HERE, "2_skills.png")
     save(screen_resonator(), HERE, "4_resonator.png")
     save(screen_refractor(), HERE, "5_refractor.png")
     print("ok")
