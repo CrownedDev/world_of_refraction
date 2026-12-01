@@ -143,8 +143,10 @@ void UCombatAnimInstance::UpdateDowned(bool bDown)
     if (CurrentDownedMontage && Montage_IsActive(CurrentDownedMontage))
     {
         // No downed idle set (e.g. an enemy's death clip): hold the enter's last pose instead of blending back to standing.
-        const float HoldAt = CurrentDownedMontage->GetPlayLength() - CurrentDownedMontage->BlendOut.GetBlendTime() - DOWNED_HOLD_MARGIN_SECONDS;
-        if (Data && Data->DownedIdleMontage.IsNull() && Montage_IsPlaying(CurrentDownedMontage) &&
+        const UAnimMontage *Enter = CurrentDownedMontage;
+        const float BlendOutLead = Enter->BlendOutTriggerTime >= 0.0f ? Enter->BlendOutTriggerTime : Enter->BlendOut.GetBlendTime();
+        const float HoldAt = FMath::Max(0.0f, Enter->GetPlayLength() - BlendOutLead - DOWNED_HOLD_MARGIN_SECONDS);
+        if (Enter->bEnableAutoBlendOut && Data && Data->DownedIdleMontage.IsNull() && Montage_IsPlaying(CurrentDownedMontage) &&
             Montage_GetPosition(CurrentDownedMontage) >= HoldAt)
         {
             Montage_Pause(CurrentDownedMontage);
@@ -152,7 +154,7 @@ void UCombatAnimInstance::UpdateDowned(bool bDown)
         return;
     }
     // The enter montage ended (or none is set): the downed idle, replayed each time it ends.
-    CurrentDownedMontage = Data ? Data->DownedIdleMontage.LoadSynchronous() : nullptr;
+    CurrentDownedMontage = Data && !Data->DownedIdleMontage.IsNull() ? Data->DownedIdleMontage.LoadSynchronous() : nullptr;
     if (CurrentDownedMontage)
     {
         Montage_Play(CurrentDownedMontage, 1.0f);
@@ -163,6 +165,7 @@ void UCombatAnimInstance::StopDownedMontage()
 {
     if (CurrentDownedMontage)
     {
+        Montage_Resume(CurrentDownedMontage); // a held (paused) enter pose must run again to blend out
         Montage_Stop(0.2f, CurrentDownedMontage);
         CurrentDownedMontage = nullptr;
     }
