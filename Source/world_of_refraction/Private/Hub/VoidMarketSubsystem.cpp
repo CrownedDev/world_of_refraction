@@ -10,6 +10,7 @@
 #include "Misc/PackageName.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
+#include "Trial/RunRewards.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
@@ -20,6 +21,7 @@ namespace VoidMarket
 {
 	// D-159: the hub Gold the player brings home from a run (the run-end payout).
 	constexpr ECurrencyType PRICE_CURRENCY = ECurrencyType::Prisms;
+	constexpr float PERCENT = 100.0f;
 }
 
 UVoidMarketSubsystem *UVoidMarketSubsystem::Get(const UObject *WorldContext)
@@ -175,6 +177,16 @@ float UVoidMarketSubsystem::GetRunPayoutPercent() const
 float UVoidMarketSubsystem::GetFightGoldPercent() const
 {
 	return SumAmount(EVoidUpgradeKind::FightGoldPercent);
+}
+
+int32 UVoidMarketSubsystem::ApplyFightGold(int32 Gold) const
+{
+	return FMath::FloorToInt(Gold * (1.0f + GetFightGoldPercent() / VoidMarket::PERCENT));
+}
+
+float UVoidMarketSubsystem::ApplyRunPayout(float Multiplier) const
+{
+	return FMath::Min(Multiplier + GetRunPayoutPercent() / VoidMarket::PERCENT, FMath::Max(Multiplier, RunRewards::MAX_PAYOUT_MULTIPLIER));
 }
 
 int32 UVoidMarketSubsystem::GetExtraItemSupply() const

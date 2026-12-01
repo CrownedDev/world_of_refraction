@@ -11,6 +11,7 @@
 #include "Hub/VoidMarketSubsystem.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Save/WoRSaveTypes.h"
+#include "Trial/RunRewards.h"
 
 namespace
 {
@@ -98,6 +99,27 @@ void FVoidMarketSpec::Define()
 		TestEqual(TEXT("a refused buy takes nothing"), Wallet->GetBalance(ECurrencyType::Prisms), MARKET_SPEC_START_GOLD - MARKET_SPEC_COST);
 		TestTrue(TEXT("an unknown id"), Market->Buy(TEXT("Nope"), Wallet) == EVoidBuyResult::Unknown);
 		TestEqual(TEXT("rank 1's gold bonus"), Market->GetFightGoldPercent(), static_cast<float>(MARKET_SPEC_PERCENT));
+	});
+
+	It("raises a fight's Gold and the run-end payout, under ER-09's cap", [this]()
+	{
+		if (!TestTrue(TEXT("setup"), Setup()))
+		{
+			return;
+		}
+		constexpr int32 FIGHT_GOLD = 40;
+		TestEqual(TEXT("nothing bought: a fight pays as before"), Market->ApplyFightGold(FIGHT_GOLD), FIGHT_GOLD);
+		TestEqual(TEXT("nothing bought: the payout as before"), Market->ApplyRunPayout(1.0f), 1.0f);
+
+		Market->Buy(SPOILS_1, Wallet);
+		TestEqual(TEXT("+10% of 40"), Market->ApplyFightGold(FIGHT_GOLD), 44);
+
+		UVoidMarketData *Data = NewObject<UVoidMarketData>(GetTransientPackage());
+		Data->Upgrades = {MakeRow(TEXT("Cut"), EVoidUpgradeKind::RunPayoutPercent, 0, MARKET_SPEC_PERCENT)};
+		Market->SetDataForTest(Data);
+		Market->Buy(TEXT("Cut"), Wallet);
+		TestEqual(TEXT("+10% on the run-end multiplier"), Market->ApplyRunPayout(1.0f), 1.1f, KINDA_SMALL_NUMBER);
+		TestEqual(TEXT("capped with the evolutions' bonus"), Market->ApplyRunPayout(RunRewards::MAX_PAYOUT_MULTIPLIER), RunRewards::MAX_PAYOUT_MULTIPLIER);
 	});
 
 	It("adds bought unlocks to the starter list and raises starter weapons' tier", [this]()

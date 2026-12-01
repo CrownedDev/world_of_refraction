@@ -42,6 +42,10 @@ public:
 	int32 GetStarterTierBonus(const UObject *Piece) const;
 	float GetRunPayoutPercent() const;
 	float GetFightGoldPercent() const;
+	/** A won fight's Gold for the run's tally, with the gold upgrades. */
+	int32 ApplyFightGold(int32 Gold) const;
+	/** ER-09's run-end multiplier with the payout upgrades added, under the same cap. */
+	float ApplyRunPayout(float Multiplier) const;
 	int32 GetExtraItemSupply() const;
 
 	TArray<FName> Capture() const;
