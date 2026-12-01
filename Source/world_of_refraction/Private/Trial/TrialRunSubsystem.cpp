@@ -370,7 +370,7 @@ void UTrialRunSubsystem::GivePortalGear(UPoolSubsystem &Pool)
                 Pool.SetGearOwner(ID, Buys.Key);
                 Pool.UpdateRing(Entry);
             }
-            if (ID.IsValid() && Pool.MarkRunOnly(ID))
+            if (ID.IsValid() && Pool.MarkRunOnly(ID) && Pool.MarkRunBought(ID))
             {
                 UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s takes %s from the portal shop, run-only (D-289)"), *Buys.Key.ToString(), *GetNameSafe(Piece));
             }

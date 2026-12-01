@@ -239,6 +239,18 @@ bool UPoolSubsystem::MarkRunOnly(const FGuid &GearID)
     return true;
 }
 
+bool UPoolSubsystem::MarkRunBought(const FGuid &GearID)
+{
+    FPoolRunMark *Mark = RunMarks.Find(GearID);
+    if (!Mark || !Mark->bRunOnly)
+    {
+        return false;
+    }
+    Mark->bBought = true;
+    UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer: %s was bought - it goes at run end, even worn (S-19)"), *GearID.ToString());
+    return true;
+}
+
 bool UPoolSubsystem::IsRunOnly(const FGuid &GearID) const
 {
     const FPoolRunMark *Mark = RunMarks.Find(GearID);
@@ -269,7 +281,7 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
     TSet<FGuid> Keep;
     for (const TPair<FGuid, FPoolRunMark> &Pair : Marks)
     {
-        const bool bKeptHere = Pair.Value.bRunOnly && KeepAsHubGear.Contains(Pair.Key);
+        const bool bKeptHere = Pair.Value.bRunOnly && !Pair.Value.bBought && KeepAsHubGear.Contains(Pair.Key);
         if (!bKeptHere && !(bKeepRunSockets && Pair.Value.bOnRun && KeepAsHubGear.Num() > 0))
         {
             continue;
@@ -281,7 +293,8 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
         const FWeaponInventoryEntry *Weapon = FindWeaponInPool(Pair.Key);
         const FRingInventoryEntry *Adapter = Weapon ? nullptr : FindRingInPool(Pair.Key);
         const FGuid Socketed = Weapon ? SocketedEvolutionID(Weapon->AttachedItem) : Adapter ? SocketedEvolutionID(Adapter->AttachedItem) : FGuid();
-        if (Socketed.IsValid())
+        const FPoolRunMark *SocketedMark = Socketed.IsValid() ? Marks.Find(Socketed) : nullptr;
+        if (Socketed.IsValid() && !(SocketedMark && SocketedMark->bBought))
         {
             Keep.Add(Socketed);
         }
