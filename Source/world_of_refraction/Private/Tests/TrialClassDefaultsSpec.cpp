@@ -527,6 +527,24 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("puts the starter list's first picks over a new game's picked kit when no Gate kit is set (D-288: Gate kit > starter list > class kit)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		if (!TestNotNull(TEXT("party"), Party) || !TestEqual(TEXT("one member"), Party->Members.Num(), 1)) return;
+		Party->Members[0].Picks.Name = TEXT("Ash");  // D-228: a new game's picks
+		Party->Members[0].Picks.Class = ECharacterClass::Generic;
+		Party->Members[0].Picks.Weapons = {EWeaponType::Sword};
+		Kits->StarterList.Weapons = {HomeAsset};
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		const FWeaponInventoryEntry *Primary = Worn && Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX)
+			? Pool->FindWeaponInPool(Worn->Equipment[WornGearLayout::PRIMARY_INDEX].GearID) : nullptr;
+		TestTrue(TEXT("the starter list's weapon"), Primary && Primary->Weapon == HomeAsset);
+		Pool->EndRunLayer();
+	});
+
 	It("keeps a run-only recruit with no Gate kit on its class kit, not the starter list (D-288)", [this]()
 	{
 		if (!Pool || !TrialRun) return;
