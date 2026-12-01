@@ -9,6 +9,8 @@
 #include "Equipment/GearSockets.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Engine/GameInstance.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Inventory/InventoryData.h"
 #include "Loadout/Entries/FApparelEntry.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -62,19 +64,29 @@ namespace
 		Pool.RemoveGear(ID);
 	}
 
+	// D-288: the Void Market's tier upgrades, on every mint and run-start reset
+	EItemTier KitTier(const UPoolSubsystem &Pool, const UObject *Asset, EItemTier AssetTier)
+	{
+		const UGameInstance *GI = Pool.GetGameInstance();
+		const UVoidMarketSubsystem *Market = GI ? GI->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+		return Market ? TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(AssetTier) + Market->GetStarterTierBonus(Asset)) : AssetTier;
+	}
+
 	// D-224
-	FWeaponInventoryEntry MakeKitWeapon(UWeaponData *Weapon, const FGuid &ID)
+	FWeaponInventoryEntry MakeKitWeapon(const UPoolSubsystem &Pool, UWeaponData *Weapon, const FGuid &ID)
 	{
 		FWeaponInventoryEntry Entry = FWeaponInventoryEntry::CreateFromWeapon(Weapon);
 		Entry.PersistentID = ID;
 		Entry.AttachedItem = FRuntimeAttachedItem();
 		Entry.StoneSocket = FRuntimeAttachedItem();
+		Entry.Tier = KitTier(Pool, Weapon, Entry.Tier);
 		return Entry;
 	}
 
-	FRingInventoryEntry MakeKitRing(URingData *Ring, const FGuid &ID)
+	FRingInventoryEntry MakeKitRing(const UPoolSubsystem &Pool, URingData *Ring, const FGuid &ID)
 	{
 		FRingInventoryEntry Entry = FRingInventoryEntry::CreateFromRing(Ring);
+		Entry.Tier = KitTier(Pool, Ring, Entry.Tier);
 		Entry.PersistentID = ID;
 		Entry.AttachedItem = FRuntimeAttachedItem();
 		Entry.StoneSocket = FRuntimeAttachedItem();
@@ -86,7 +98,7 @@ namespace
 		int32 Freed = 0;
 		if (const FWeaponInventoryEntry *Weapon = Pool.FindWeaponInPool(ID))
 		{
-			FWeaponInventoryEntry Reset = MakeKitWeapon(Weapon->Weapon, ID);
+			FWeaponInventoryEntry Reset = MakeKitWeapon(Pool, Weapon->Weapon, ID);
 			Reset.InstanceID = Weapon->InstanceID;
 			const FRuntimeAttachedItem Attached = Weapon->AttachedItem, Stone = Weapon->StoneSocket;
 			Freed = FreeKitSocket(Pool, ID, Attached) + FreeKitSocket(Pool, ID, Stone);
@@ -94,7 +106,7 @@ namespace
 		}
 		else if (const FRingInventoryEntry *Ring = Pool.FindRingInPool(ID))
 		{
-			FRingInventoryEntry Reset = MakeKitRing(Ring->Ring, ID);
+			FRingInventoryEntry Reset = MakeKitRing(Pool, Ring->Ring, ID);
 			Reset.InstanceID = Ring->InstanceID;
 			const FRuntimeAttachedItem Attached = Ring->AttachedItem, Stone = Ring->StoneSocket;
 			Freed = FreeKitSocket(Pool, ID, Attached) + FreeKitSocket(Pool, ID, Stone);
@@ -107,14 +119,14 @@ namespace
 	{
 		if (UWeaponData *Weapon = Cast<UWeaponData>(Asset))
 		{
-			const FWeaponInventoryEntry Entry = MakeKitWeapon(Weapon, FGuid::NewGuid());
+			const FWeaponInventoryEntry Entry = MakeKitWeapon(Pool, Weapon, FGuid::NewGuid());
 			Pool.SetGearOwner(Entry.PersistentID, CharacterKey);
 			Pool.UpdateWeapon(Entry);
 			return Entry.PersistentID;
 		}
 		if (URingData *Ring = Cast<URingData>(Asset))
 		{
-			const FRingInventoryEntry Entry = MakeKitRing(Ring, FGuid::NewGuid());
+			const FRingInventoryEntry Entry = MakeKitRing(Pool, Ring, FGuid::NewGuid());
 			Pool.SetGearOwner(Entry.PersistentID, CharacterKey);
 			Pool.UpdateRing(Entry);
 			return Entry.PersistentID;
@@ -292,9 +304,11 @@ TArray<FGuid> UPoolSubsystem::WearClassDefaultKit(FName CharacterKey, const FCla
 		Worn.InnateSpells = Kit.InnateSpellPicks;
 		RunInnatePicks.Add(CharacterKey);
 	}
+	const UVoidMarketSubsystem *Market = GetGameInstance() ? GetGameInstance()->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+	const int32 ExtraSupply = Market ? Market->GetExtraItemSupply() : 0;
 	for (const FCrystalId &Item : Kit.ItemPicks)
 	{
-		GiveRunSupply(CharacterKey, Item, StartKitRules::STARTER_ITEM_COUNT);  // Q-S6b, Q-S6d
+		GiveRunSupply(CharacterKey, Item, StartKitRules::STARTER_ITEM_COUNT + ExtraSupply);  // Q-S6b, Q-S6d; D-288
 	}
 	SetWornGear(CharacterKey, Worn);
 	SetWheelPick(CharacterKey, FWheelPick());
