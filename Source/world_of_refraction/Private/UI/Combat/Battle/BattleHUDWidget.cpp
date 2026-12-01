@@ -825,6 +825,7 @@ void UBattleHUDWidget::RefreshStatuses()
 	{
 		const TArray<FActiveSkillEffect> Statuses = GetStatusesOf(Card.Actor.Get());
 		Card.StatusLine = BattleHUDView::JoinStatusChips(Statuses);
+		Card.Badges = BattleHUDView::MakeEffectBadges(Statuses);  // S-24
 
 		PanelLines.Add(FText::Format(LOCTEXT("StatusPanelName", "{0}:"), Card.Name));
 		if (Statuses.IsEmpty())
