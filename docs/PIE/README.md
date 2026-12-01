@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-46](S-46.md) | `feature/S-46-start-items-from-inventory` | Starting items come from your inventory (2 kinds, tier caps); the rest waits at home and comes back at any run end; no free potions or crystals; a wipe keeps the finds | Pending |
 | [B-574a](B-574a.md) | `fix/B-574a-loadout-title-label` (written unbuilt, cloud) | The loadout title reads "Loadout N" for an unnamed loadout and drops "(1 of 1)" for a lone one (Q-574a) | Pending |
 | [B-574b](B-574b.md) | `fix/B-574b-pouch-legend` (written unbuilt, cloud) | The Inventory grid's worn / locked legend is gone on the Pouch, still there on Gear and the pick grids | Pending |
 | [B-574c](B-574c.md) | `fix/B-574c-target-rows-say-you` (written unbuilt, cloud) | The battle menu's target rows read You for your own character (item ally lists), the same as the cards | Pending |
