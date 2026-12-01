@@ -465,6 +465,8 @@ FText GetMerchantTypeName(EMerchantType MerchantType)
         return LOCTEXT("EMerchantType_StoneSmith", "Stone Smith");
     case EMerchantType::LoadoutVendor:
         return LOCTEXT("EMerchantType_LoadoutVendor", "Loadout Vendor");
+    case EMerchantType::VoidMarket:
+        return LOCTEXT("EMerchantType_VoidMarket", "Void Market");
     }
     return FText::GetEmpty();
 }

@@ -17,6 +17,7 @@ class ULoadoutComponent;
 struct FInfusionCostPreview;
 enum class ECombatFreeCommand : uint8;
 enum class ECombatRow : uint8;
+enum class EItemEffectType : uint8;
 class UCharacterData;
 class USpellData;
 class UAbilityData;
@@ -107,8 +108,16 @@ namespace CommandMenuRules
 	constexpr int32 SUBMENU_DEPTH = 1;
 
 	// S-13: a heal opens on the lowest HP %, an EP restore on the lowest EP % (Octopath, Dragon Quest); null for any other action
-	WORLD_OF_REFRACTION_API AActor *PickMostInNeed(const UObject *Action, const TArray<TWeakObjectPtr<AActor>> &Targets);
-	WORLD_OF_REFRACTION_API bool IsRestoreAction(const UObject *Action);
+	enum class ERestoreNeed : uint8
+	{
+		None,
+		Health,
+		Energy
+	};
+	WORLD_OF_REFRACTION_API ERestoreNeed GetRestoreNeed(const UObject *Skill);
+	// S-13b: potions the same way
+	WORLD_OF_REFRACTION_API ERestoreNeed GetRestoreNeed(EItemEffectType ItemEffect);
+	WORLD_OF_REFRACTION_API AActor *PickMostInNeed(ERestoreNeed Need, const TArray<TWeakObjectPtr<AActor>> &Targets);
 
 	// Q-399
 	inline int32 CameraDepthFor(ECombatMenuDepth Depth, ECombatMenuDepth DepthBeforeTargets)
@@ -363,6 +372,7 @@ private:
     FString PendingActionID;
     TWeakObjectPtr<UObject> PendingActionData;
     int32 PendingActionDataIndex = -1;
+    CommandMenuRules::ERestoreNeed PendingRestoreNeed = CommandMenuRules::ERestoreNeed::None;
     ETargetType PendingTargetType = ETargetType::Enemy;
     ETargetType ResolvedTargetType = ETargetType::Enemy;
     ETargetCount PendingTargetCount = ETargetCount::Single;

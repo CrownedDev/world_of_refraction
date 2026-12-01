@@ -13,7 +13,9 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "GameFramework/PlayerController.h"
 #include "UI/Hub/HubHUDModel.h"
+#include "UI/Hub/VoidMarketWidget.h"
 #include "WoRGameNames.h"
 
 namespace MerchantInteractableConstants
@@ -145,6 +147,12 @@ void AMerchantInteractable::Interact()
     if (!Pawn)
     {
         UE_LOG(LogTemp, Warning, TEXT("MerchantInteractable '%s': Interact with no pawn in range — ignored."), *GetName());
+        return;
+    }
+
+    if (Merchant->MerchantType == EMerchantType::VoidMarket)
+    {
+        UVoidMarketWidget::Open(Cast<APlayerController>(Pawn->GetController()));  // D-288
         return;
     }
 
