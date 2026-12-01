@@ -1,6 +1,14 @@
 
 #include "Debug/Combat/DamageMathDebug.h"
+#include "Character/CharacterDataComponent.h"
+#include "Combat/Actions/ActionExecutor.h"
+#include "Combat/CombatOrchestrator.h"
 #include "Combat/Damage/DamageMath.h"
+#include "Combat/WoRFightSubsystem.h"
+#include "EngineUtils.h"
+#include "GAS/Abilities/WoRSkillAbilities.h"
+#include "HAL/IConsoleManager.h"
+#include "Skills/Definitions/SpellData.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -9,6 +17,87 @@
 namespace
 {
 	constexpr float DAMAGE_MATH_DEBUG_SCREEN_SECONDS = 8.0f;
+
+	FString ExplainSkill(const UActionExecutor &Executor, const UDamageCalculator &Calculator, AActor *User, USkillDataBase &Skill,
+						 const TArray<AActor *> &Foes)
+	{
+		FAction Action;
+		if (USpellData *Spell = Cast<USpellData>(&Skill))
+		{
+			Action.ActionType = EActionType::Spell;
+			Action.SpellData = Spell;
+		}
+		else
+		{
+			Action.ActionType = EActionType::Ability;
+			Action.SkillData = &Skill;
+		}
+		const FActionDamagePreview Preview = Executor.PreviewActionDamage(User, Action, FActionStatModifiers());
+		FString Out = FString::Printf(TEXT("  %s: skill base %d + amp %d, charge x%.2f, requirement x%.2f -> %d pre-defense, %d hit(s)\n"),
+									  *Skill.Name, Preview.BaseDamage, Preview.AmpBonus, Preview.ChargeMultiplier, Preview.WeaponRequirementFactor,
+									  Preview.FinalDamage, Preview.HitCount);
+		if (Preview.FinalDamage <= 0)
+		{
+			return Out;
+		}
+		for (AActor *Foe : Foes)
+		{
+			const UCharacterDataComponent *FoeStats = Foe ? Foe->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+			if (!FoeStats || FoeStats->CurrentHP <= 0)
+			{
+				continue;
+			}
+			FDamageCalculationInput Input;
+			Input.BaseDamage = Preview.FinalDamage;
+			Input.ActionType = Action.ActionType;
+			Input.Element = Preview.Element;
+			Input.bCanCrit = false;
+			const FDamageMathInputs Inputs = Calculator.GatherDamageMathInputs(User, Foe, Input);
+			const FDamageCalculationResult Result = WoRDamageMath::Compute(Inputs);
+			Out += FString::Printf(TEXT("    -> %s (HP %d/%d): attacker x%.3f, before defense %d, defence %.3f blocks %d, final %d (%.0f%% of max HP)\n"),
+								   *Foe->GetName(), FoeStats->CurrentHP, FoeStats->MaxHP, Result.AttackerDamageMultiplier, Result.DamageBeforeDefense,
+								   Inputs.DefenderDefense, Result.DamageBlockedByDefense, Result.FinalDamage,
+								   FoeStats->MaxHP > 0 ? Result.FinalDamage * 100.0f / FoeStats->MaxHP : 0.0f);
+		}
+		return Out;
+	}
+
+	void ExplainFight(UWorld *World)
+	{
+		TActorIterator<ACombatOrchestrator> It(World);
+		ACombatOrchestrator *Orchestrator = It ? *It : nullptr;
+		const UActionExecutor *Executor = WoRFight::Get<UActionExecutor>(World);
+		const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+		const UDamageCalculator *Calculator = GameInstance ? GameInstance->GetSubsystem<UDamageCalculator>() : nullptr;
+		if (!Orchestrator || !Executor || !Calculator || Orchestrator->GetLocalParty().IsEmpty())
+		{
+			UE_LOG(LogWoRCombat, Warning, TEXT("[DamageExplain] no fight running"));
+			return;
+		}
+		FString Out = TEXT("[DamageExplain] each loadout skill against each living foe (crit off, no guard)\n");
+		for (const bool bParty : {true, false})
+		{
+			const TArray<AActor *> &Side = bParty ? Orchestrator->GetLocalParty() : Orchestrator->GetOpposingParty();
+			const TArray<AActor *> &Foes = bParty ? Orchestrator->GetOpposingParty() : Orchestrator->GetLocalParty();
+			for (AActor *User : Side)
+			{
+				Out += Executor->GetWeaponPartString(User) + TEXT("\n");
+				for (USkillDataBase *Skill : WoRSkillAbilities::GetLoadoutSkills(User))
+				{
+					if (Skill)
+					{
+						Out += ExplainSkill(*Executor, *Calculator, User, *Skill, Foes);
+					}
+				}
+			}
+		}
+		UE_LOG(LogWoRCombat, Log, TEXT("%s"), *Out);
+	}
+
+	FAutoConsoleCommandWithWorld GExplainCmd(TEXT("wor.Damage.Explain"),
+											 TEXT("DEBUG (S-9): in a fight, every combatant's weapon and loadout skills against each living foe: "
+												  "pre-defense damage and the hit after defence (crit off). Run again after Defend to see it."),
+											 FConsoleCommandWithWorldDelegate::CreateStatic(&ExplainFight));
 }
 
 FString UDamageMathDebug::GetDamageMathString(const UObject *WorldContext, AActor *Attacker, AActor *Defender,
