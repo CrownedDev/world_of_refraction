@@ -1,0 +1,200 @@
+#include "Hub/VoidMarketSubsystem.h"
+
+#include "Currency/CurrencyComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
+#include "Hub/VoidMarketData.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
+#include "Skills/Definitions/AbilityData.h"
+#include "Skills/Definitions/SpellData.h"
+#include "Trial/TrialRunSubsystem.h"
+#include "WoRGameNames.h"
+#include "WoRLog.h"
+
+#define LOCTEXT_NAMESPACE "VoidMarket"
+
+namespace VoidMarket
+{
+	// D-159: the hub Gold the player brings home from a run (the run-end payout).
+	constexpr ECurrencyType PRICE_CURRENCY = ECurrencyType::Prisms;
+}
+
+UVoidMarketSubsystem *UVoidMarketSubsystem::Get(const UObject *WorldContext)
+{
+	const UWorld *World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+}
+
+const UVoidMarketData *UVoidMarketSubsystem::GetData() const
+{
+	if (DataOverride)
+	{
+		return DataOverride;
+	}
+	return MarketData.IsNull() ? nullptr : MarketData.LoadSynchronous();
+}
+
+EVoidBuyResult UVoidMarketSubsystem::CanBuy(FName Id, const UCurrencyComponent *Wallet) const
+{
+	const UVoidMarketData *Data = GetData();
+	const FVoidMarketUpgrade *Upgrade = Data ? Data->Find(Id) : nullptr;
+	if (!Upgrade || !Wallet)
+	{
+		return EVoidBuyResult::Unknown;
+	}
+	if (IsBought(Id))
+	{
+		return EVoidBuyResult::AlreadyBought;
+	}
+	if (!Upgrade->Requires.IsNone() && !IsBought(Upgrade->Requires))
+	{
+		return EVoidBuyResult::NeedsFirst;
+	}
+	const UTrialRunSubsystem *Run = GetGameInstance() ? GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	if (Run && Run->IsRunActive())
+	{
+		return EVoidBuyResult::InRun;
+	}
+	return Wallet->CanAfford(VoidMarket::PRICE_CURRENCY, Upgrade->Cost) ? EVoidBuyResult::Ok : EVoidBuyResult::NotEnough;
+}
+
+EVoidBuyResult UVoidMarketSubsystem::Buy(FName Id, UCurrencyComponent *Wallet)
+{
+	const EVoidBuyResult Result = CanBuy(Id, Wallet);
+	if (Result != EVoidBuyResult::Ok)
+	{
+		UE_LOG(LogWoR, Log, TEXT("[VoidMarket] %s refused (%d)"), *Id.ToString(), static_cast<int32>(Result));
+		return Result;
+	}
+	const int32 Cost = GetData()->Find(Id)->Cost;
+	if (Cost > 0 && !Wallet->Spend(VoidMarket::PRICE_CURRENCY, Cost))
+	{
+		return EVoidBuyResult::NotEnough;
+	}
+	Bought.Add(Id);
+	UE_LOG(LogWoR, Log, TEXT("[VoidMarket] Bought %s for %d"), *Id.ToString(), Cost);
+	return EVoidBuyResult::Ok;
+}
+
+FText UVoidMarketSubsystem::GetRefusalText(EVoidBuyResult Result, FName Id) const
+{
+	const UVoidMarketData *Data = GetData();
+	const FVoidMarketUpgrade *Upgrade = Data ? Data->Find(Id) : nullptr;
+	const FVoidMarketUpgrade *First = Upgrade && Data ? Data->Find(Upgrade->Requires) : nullptr;
+	switch (Result)
+	{
+	case EVoidBuyResult::AlreadyBought:
+		return LOCTEXT("Bought", "Bought");
+	case EVoidBuyResult::NeedsFirst:
+		return FText::Format(LOCTEXT("NeedsFirst", "Needs {0} first"), First ? First->Name : FText::GetEmpty());
+	case EVoidBuyResult::InRun:
+		return LOCTEXT("InRun", "Only in the hub");
+	case EVoidBuyResult::NotEnough:
+		return FText::Format(LOCTEXT("NotEnough", "Not enough {0}"), WoRGameNames::GetCurrencyName(VoidMarket::PRICE_CURRENCY));
+	case EVoidBuyResult::Unknown:
+		return LOCTEXT("Unknown", "Not sold here");
+	default:
+		return FText::GetEmpty();
+	}
+}
+
+int32 UVoidMarketSubsystem::SumAmount(EVoidUpgradeKind Kind) const
+{
+	const UVoidMarketData *Data = GetData();
+	int32 Total = 0;
+	for (const FVoidMarketUpgrade &Upgrade : Data ? Data->Upgrades : TArray<FVoidMarketUpgrade>())
+	{
+		if (Upgrade.Kind == Kind && IsBought(Upgrade.Id))
+		{
+			Total += Upgrade.Amount;
+		}
+	}
+	return Total;
+}
+
+void UVoidMarketSubsystem::AddUnlocks(FClassStarterList &List) const
+{
+	const UVoidMarketData *Data = GetData();
+	for (const FVoidMarketUpgrade &Upgrade : Data ? Data->Upgrades : TArray<FVoidMarketUpgrade>())
+	{
+		if (Upgrade.Kind != EVoidUpgradeKind::UnlockStarter || !IsBought(Upgrade.Id))
+		{
+			continue;
+		}
+		if (UWeaponData *Weapon = Cast<UWeaponData>(Upgrade.Target))
+		{
+			List.Weapons.AddUnique(Weapon);
+		}
+		else if (URingData *Ring = Cast<URingData>(Upgrade.Target))
+		{
+			List.Adapters.AddUnique(Ring);
+		}
+		else if (UAbilityData *Ability = Cast<UAbilityData>(Upgrade.Target))
+		{
+			List.Abilities.AddUnique(Ability);
+		}
+		else if (USpellData *Spell = Cast<USpellData>(Upgrade.Target))
+		{
+			List.Spells.AddUnique(Spell);
+		}
+	}
+}
+
+int32 UVoidMarketSubsystem::GetStarterTierBonus(const UObject *Piece) const
+{
+	const UVoidMarketData *Data = GetData();
+	int32 Ranks = 0;
+	for (const FVoidMarketUpgrade &Upgrade : Data && Piece ? Data->Upgrades : TArray<FVoidMarketUpgrade>())
+	{
+		const bool bApplies = Upgrade.Target ? Upgrade.Target == Piece : Piece->IsA<UWeaponData>();
+		if (Upgrade.Kind == EVoidUpgradeKind::StarterTier && bApplies && IsBought(Upgrade.Id))
+		{
+			Ranks += Upgrade.Amount;
+		}
+	}
+	return Ranks;
+}
+
+float UVoidMarketSubsystem::GetRunPayoutPercent() const
+{
+	return SumAmount(EVoidUpgradeKind::RunPayoutPercent);
+}
+
+float UVoidMarketSubsystem::GetFightGoldPercent() const
+{
+	return SumAmount(EVoidUpgradeKind::FightGoldPercent);
+}
+
+int32 UVoidMarketSubsystem::GetExtraItemSupply() const
+{
+	return SumAmount(EVoidUpgradeKind::StarterItemSupply);
+}
+
+TArray<FName> UVoidMarketSubsystem::Capture() const
+{
+	TArray<FName> Saved = Bought.Array();
+	Saved.Sort(FNameLexicalLess());
+	return Saved;
+}
+
+void UVoidMarketSubsystem::Restore(const TArray<FName> &Saved)
+{
+	// An Id the asset no longer has is kept, so a renamed row doesn't erase a purchase.
+	Bought = TSet<FName>(Saved);
+}
+
+bool UVoidMarketSubsystem::GrantForDebug(FName Id)
+{
+	const UVoidMarketData *Data = GetData();
+	if (!Data || !Data->Find(Id))
+	{
+		return false;
+	}
+	Bought.Add(Id);
+	return true;
+}
+
+#undef LOCTEXT_NAMESPACE
