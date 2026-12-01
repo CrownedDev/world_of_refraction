@@ -1777,6 +1777,10 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### Q-S47 — How a brand's duration counts (2026-12-01)
+**Status:** ANSWERED (approved by the reference-backed default; Crown may change) · **Job:** S-47 · **Rule:** ER-12i
+Only battles **won** in a run count down a Battles brand; a boss win counts as a battle too. A run counts down a Runs brand however it ends (won, lost or quit). A brand gained again starts at its full count. Reference: Darkest Dungeon's quirks and Hades' Chaos curses count down only on finished encounters, so a lost fight never eats a curse's time.
+
 ### D-297 — A trial starts only with the items you pick from your inventory (2026-12-01)
 **Status:** DECIDED (Crown, 2026-12-01, in chat with the brain and in the design session; recorded by the brain) · **Changes:** ER-40 / ER-64c in a run, ER-65h's run supplies, D-292's potions, D-289 point 5's crystals · **Job:** S-46
 1. **Starting items come from your inventory.** At the Gate you pick them from what you own (Crown: "items should come from your inventory"; "i have 5 crystals in my inventory i can set them as my starting items"). You start with **2 item slots**; a stack is capped by tier: F 3, higher tiers fewer, S 1 (`TODO:` the caps between F and S). More slots and higher caps are bought at the Void Market (Deep pouch, Full pouch: stand-in numbers in `VoidMarketUpgrades.md:24-25`). Layout: `run/gate/kit/v5/BUILD.md:14-20, 33-34`. Reference: Expedition 33's Tints.
