@@ -21,6 +21,7 @@ The hub's lasting-upgrades service (D-288): V as a shady dealer sells upgrades t
 - Editor step: `DA_VoidMarket` with the first rows (names `[Placeholder]`), the unlockable starter assets, a merchant asset of type VoidMarket and V's NPC in the hub.
 - Costs are first guesses (TODO: tune). A Medium run that beats the boss brings home roughly 250-300 Gold.
 - Co-op: the host's market applies to the shared tally and payout until co-op payouts split per player (D-103).
+- `wor.Trial.PrintRewards` (`TrialRunSubsystem.cpp:1723`) prints the evolutions' multiplier without the market's %; the run-end payout it prints already includes it (`GetRunEndPayout`). Use `wor.VoidMarket.Print` for the market's share.
 - The page is a placeholder; the CommonUI screen and V's lines come later (lore is Crown's).
 
 ## Changelog
