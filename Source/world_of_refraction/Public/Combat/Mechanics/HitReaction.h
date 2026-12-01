@@ -22,8 +22,8 @@ enum class EHitReaction : uint8
 
 namespace HitReaction
 {
-	/** A hit at or above this share of the defender's Max HP is heavy. TODO: tune. */
-	constexpr float HEAVY_SHARE_OF_MAX_HP = 0.25f;
+	/** A hit at or above this share of the defender's Max HP is heavy (S-37: 0.25 made nearly every hit heavy). TODO: tune. */
+	constexpr float HEAVY_SHARE_OF_MAX_HP = 0.40f;
 
 	/** The side the attacker stands on, against the defender's facing (ground plane); Front when they overlap. */
 	WORLD_OF_REFRACTION_API EHitReaction PickSide(const FVector &DefenderForward, const FVector &DefenderLocation, const FVector &AttackerLocation);

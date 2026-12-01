@@ -247,7 +247,7 @@ void FHitPathSpec::Define()
 		TestTrue(TEXT("a Perfect Guard: none"), Shown->GetDebugString().Contains(TEXT("hit react last None")));
 		const UCombatPresentationComponent *SturdyShown = FWoRTestWorld::AddComponent<UCombatPresentationComponent>(Sturdy);
 		const int32 Dealt = Executor->ApplyHit(DamageOnlyHit(Sturdy, EActionType::Ability)).DamageDealt;
-		TestTrue(TEXT("a quarter of Max HP or more, survived"), Dealt >= HIT_PATH_TEST_HEAVY_HP * HitReaction::HEAVY_SHARE_OF_MAX_HP && Dealt < HIT_PATH_TEST_HEAVY_HP);
+		TestTrue(TEXT("the heavy share of Max HP or more, survived"), Dealt >= HIT_PATH_TEST_HEAVY_HP * HitReaction::HEAVY_SHARE_OF_MAX_HP && Dealt < HIT_PATH_TEST_HEAVY_HP);
 		TestTrue(TEXT("a big hit: heavy"), SturdyShown->GetDebugString().Contains(TEXT("hit react last Heavy")));
 	});
 }
