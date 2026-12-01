@@ -345,11 +345,11 @@ void FBattleHUDSpec::Define()
 
 		It("shows a Broken Darkness absorb line and its overload (B-391b)", [this]()
 		{
-			TestEqual(TEXT("absorb line"), BattleHUDView::FormatAbsorbLine(80, 100).ToString(), FString(TEXT("Barrier 80 / 100")));
+			TestEqual(TEXT("absorb line reads EP, not Barrier (S-17)"), BattleHUDView::FormatAbsorbLine(80, 100).ToString(), FString(TEXT("EP 80 / 100")));
 			TestFalse(TEXT("at max: not overloaded"), BattleHUDView::IsOverloaded(100, 100));
 			TestTrue(TEXT("past max: overloaded"), BattleHUDView::IsOverloaded(115, 100));
 			const FString Over = BattleHUDView::FormatAbsorbLine(130, 100).ToString();
-			TestTrue(TEXT("overload line"), Over.StartsWith(TEXT("Barrier 130 / 100 (+")) && Over.Contains(TEXT("130")));
+			TestTrue(TEXT("overload line"), Over.StartsWith(TEXT("EP 130 / 100 (+")) && Over.Contains(TEXT("130")));
 			TestTrue(TEXT("white below"), BattleHUDView::GetOverloadColour(80, 100).Equals(FLinearColor::White));
 			TestTrue(TEXT("yellow just past"), BattleHUDView::GetOverloadColour(105, 100).Equals(FLinearColor::Yellow));
 			TestTrue(TEXT("red near the cap"), BattleHUDView::GetOverloadColour(125, 100).Equals(FLinearColor::Red));
