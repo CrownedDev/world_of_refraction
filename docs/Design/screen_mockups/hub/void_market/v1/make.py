@@ -1,8 +1,7 @@
-"""Void Market v1 (2026-12-01): the hub's upgrade shop (UVoidMarketWidget, DA_VoidMarket) in the vendor screens' look
-(hub/vendors/v2). Upgrades are bought once with Gold (ECurrencyType::Prisms, D-159) and kept for good. Groups:
-Starting kit (unlocks, cells, item slots and caps: Crown 2026-12-01) and Earnings (fight gold, run payout).
-Bought: ticked; needs another first: locked. A buys after a Yes / No ask (No lit), as the code does. Stand-in values.
-Run: python make.py"""
+"""Void Market v1 (Crown, 2026-12-01): the hub's upgrade shop (UVoidMarketWidget, DA_VoidMarket) in the vendor screens'
+look (hub/vendors/v2), handled like Hades' Mirror of Night: each upgrade is a passive with ranks (pips on its tile),
+or an unlock (one buy). Groups: Passives | Unlocks. Paid in Gold (ECurrencyType::Prisms, D-159), kept for good.
+A buys the next rank after a Yes / No ask (No lit). Names are stand-ins (Crown's). Run: python make.py"""
 import importlib.util
 import os
 
@@ -14,16 +13,16 @@ globals().update({k: v for k, v in vars(v2).items() if not k.startswith("__")})
 OUT = HERE = _HERE
 
 LIGHT = ELEMENT["Lightning"] if "Lightning" in ELEMENT else CYAN
-UPGRADES = [dict(kind="Axe", worn=True),              # Unlock Hand Axe (Generic)
-            dict(kind="Adapter", col=LIGHT),          # Storm Band (Resonator)
-            dict(kind="Crystal", col=ELEMENT["Water"]),  # more starter spells (Refractor)
-            dict(kind="Key", worn=True),              # +1 starting cell (Crown, 2026-12-01)
-            dict(kind="Sword"),                       # starter weapons one tier up
-            dict(kind="Potion", col=ELEMENT["Water"]),  # +1 starting item slot (Crown, 2026-12-01)
-            dict(kind="Potion"),                      # higher item stack caps (Crown, 2026-12-01)
-            dict(kind="Stone", col=GOLD_C),           # Spoils I
-            dict(kind="Stone", col=GOLD_C, locked=True),  # Spoils II (needs Spoils I)
-            dict(kind="Evolution", col=GOLD_C)]       # run-end payout
+# (kind, col, rank, ranks): ranks 1 = an unlock. Passives first, then unlocks.
+UPGRADES = [("Key", None, 1, 3),                      # starting cells +1 per rank (Crown, 2026-12-01)
+            ("Potion", ELEMENT["Water"], 0, 3),       # starting item slots +1 per rank
+            ("Potion", None, 0, 3),                   # starting item caps +1 per rank
+            ("Sword", None, 0, 2),                    # starter weapons one tier up per rank
+            ("Stone", GOLD_C, 1, 2),                  # Gold from fights +10% per rank
+            ("Evolution", GOLD_C, 0, 2),              # run-end payout +10% per rank
+            ("Axe", None, 1, 1),                      # unlock: Hand Axe (Generic)
+            ("Adapter", LIGHT, 0, 1),                 # unlock: Storm Band (Resonator)
+            ("Crystal", ELEMENT["Water"], 0, 1)]      # unlock: more starter spells (Refractor)
 
 
 def chips(d, x, y, labels, lit):
@@ -34,28 +33,38 @@ def chips(d, x, y, labels, lit):
         x += w + 8
 
 
+def pips(d, cx, y, rank, ranks, r=4):
+    x = cx - (ranks - 1) * (r * 2 + 4) / 2
+    for i in range(ranks):
+        c = CYAN if i < rank else None
+        d.regular_polygon((x + i * (r * 2 + 4), y, r), 4, rotation=45, fill=c, outline=None if c else STEEL)
+
+
 def upgrades_left(d, focus):
     panel(d, (GX0, TOP, GX1, BOTTOM))
     text(d, (GX0 + 18, TOP + 14), "Upgrades", 17, True)
-    text(d, (GX1 - 16, TOP + 16), "2 of 10 bought", 13, True, DIM, anchor="ra")
-    chips(d, GX0 + 18, TOP + 46, ["All", "Starting kit", "Earnings"], 0)
+    text(d, (GX1 - 16, TOP + 16), "3 of 18 ranks", 13, True, DIM, anchor="ra")
+    chips(d, GX0 + 18, TOP + 46, ["All", "Passives", "Unlocks"], 0)
     cell, gap, cols = 62, 10, 5
     ty, tx = TOP + 92, GX0 + 20
     for i in range(cols * 6):
-        r, c = divmod(i, cols)
-        b = (tx + c * (cell + gap), ty + r * (cell + gap), tx + c * (cell + gap) + cell, ty + r * (cell + gap) + cell)
+        rr, c = divmod(i, cols)
+        b = (tx + c * (cell + gap), ty + rr * (cell + gap), tx + c * (cell + gap) + cell, ty + rr * (cell + gap) + cell)
         if b[3] > BOTTOM - 34:
             break
         if i >= len(UPGRADES):
             empty_tile(d, b)
             continue
-        it = UPGRADES[i]
-        tile(d, b, it["kind"], None, 1, it.get("col"), it.get("worn", False), it.get("locked", False), i == focus)
+        kind, col, rank, ranks = UPGRADES[i]
+        done = rank == ranks
+        tile(d, (b[0], b[1], b[2], b[3]), kind, None, 1, col, done, False, i == focus)
+        if ranks > 1:
+            pips(d, (b[0] + b[2]) / 2, b[3] - 8, rank, ranks)
     ly, lx = BOTTOM - 18, GX0 + 18
-    check_corner(d, lx, ly - 9, 14)
-    text(d, (lx + 20, ly), "bought", 13, fill=OFF, anchor="lm")
-    lock(d, lx + 84, ly - 3)
-    text(d, (lx + 96, ly), "needs another first", 13, fill=OFF, anchor="lm")
+    pips(d, lx + 6, ly, 1, 1)
+    text(d, (lx + 16, ly), "rank bought", 13, fill=OFF, anchor="lm")
+    check_corner(d, lx + 110, ly - 9, 14)
+    text(d, (lx + 130, ly), "all bought", 13, fill=OFF, anchor="lm")
 
 
 def top(d):
@@ -64,33 +73,34 @@ def top(d):
     chip(d, 880, 34, "Gold", "1,240", GOLD_C)
 
 
-def screen_buy():
+def screen_passive():
     im, d = canvas("world")
     top(d)
-    upgrades_left(d, 1)
-    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Starting kit  ·  Resonator  ·  unlock",
+    upgrades_left(d, 4)
+    middle_details(d, "Spoils", None, "Stone", GOLD_C, "Passive  ·  rank 1 of 2",
+                   [("Each rank", "+10% Gold from fights"), ("Now", "+10%")], [],
+                   "More from every won fight.")
+    pips(d, DX1 - 40, TOP + 26, 1, 2, r=6)
+    details_right(d, "If you buy rank 2", [("Rank", "1", "2", True), ("Gold from fights", "+10%", "+20%", True),
+                                           ("Gold", "1,240", "940", None)], None, "", "")
+    footer(d, [("A", "Buy rank"), ("LB / RB", "Group"), ("B", "Back")])
+    return im
+
+
+def screen_unlock():
+    im, d = canvas("world")
+    top(d)
+    upgrades_left(d, 7)
+    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  Resonator",
                    [("Adds", "Storm Band to the Gate's list"), ("Spells", "Spark, Chain Arc"), ("Cells", "1")], [],
                    "A ring that hums before a storm. Once bought, any Resonator can start with it.")
-    details_right(d, "If you buy the Storm Band", [("Gold", "1,240", "1,140", None), ("Resonator starter rings", "2", "3", True)],
+    details_right(d, "If you buy the Storm Band", [("Resonator starter rings", "2", "3", True), ("Gold", "1,240", "1,140", None)],
                   None, "", "")
     footer(d, [("A", "Buy"), ("LB / RB", "Group"), ("B", "Back")])
     return im
 
 
-def screen_locked():
-    im, d = canvas("world")
-    top(d)
-    upgrades_left(d, 8)
-    middle_details(d, "Spoils II", None, "Stone", GOLD_C, "Earnings  ·  rank 2",
-                   [("Gold from fights", "+10% more"), ("Needs", "Spoils I")], [],
-                   "More from every won fight. Buy Spoils I first.")
-    details_right(d, "Can't buy yet", [("Gold from fights", "+10%", "+20%", True)], None, "", "")
-    text(d, (SX0 + 18, TOP + 120), "Needs Spoils I first.", 15, True, WARN)
-    footer(d, [("LB / RB", "Group"), ("B", "Back")])
-    return im
-
-
 if __name__ == "__main__":
-    save(screen_buy(), OUT, "1_buy.png")
-    save(screen_locked(), OUT, "1b_needs_first.png")
+    save(screen_passive(), OUT, "1_passive.png")
+    save(screen_unlock(), OUT, "2_unlock.png")
     print("ok")
