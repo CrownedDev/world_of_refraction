@@ -25,11 +25,14 @@ namespace WoRLevelDrops
 	// D-157, D-156
 	WORLD_OF_REFRACTION_API FText TryPlaceLevel(UWorld *World, const FPartyMember &Member, EWorldPillar Pillar);
 
-	// Q-156, ER-24
-	WORLD_OF_REFRACTION_API int32 GetPointPrice(const UWorld *World, const FPartyMember &Member);
+	/** Q-156, ER-24: the price of the next point after Bought were bought (it rises per point; the portal shop's too, D-289). */
+	WORLD_OF_REFRACTION_API int32 GetPointPriceAfter(int32 Bought);
+
+	// Q-156, ER-24; PriceScale: D-289's found rest spots charge more.
+	WORLD_OF_REFRACTION_API int32 GetPointPrice(const UWorld *World, const FPartyMember &Member, int32 PriceScale = 1);
 
 	// D-156, Q-156, D-214
-	WORLD_OF_REFRACTION_API FText TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet = nullptr);
+	WORLD_OF_REFRACTION_API FText TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet = nullptr, int32 PriceScale = 1);
 
 	WORLD_OF_REFRACTION_API FString GetLevelDropString(const UWorld *World);
 }
