@@ -58,10 +58,10 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
   spells are the numbered slots (Y in the set flips to them, as `2_skills`). Items as the Generic.
 - **Caster (Refractor):** the **Innate** entry is always first ("Spells n/m"); In this set: its element; spells are
   the numbered slots. "+ Add gear" and Items are locked rows saying why (no gear needed, no items).
-- **Caster middle (Crown, 2026-12-01):** no "In this set" header; the middle is headed **Skills** with the numbered
+- **Caster (`5_refractor.png`, approved by Crown 2026-12-01):** no "In this set" header; the middle is headed **Skills** with the numbered
   slots, and skill rows don't repeat the element.
 
-### Broken Darkness (`6_broken_darkness.png`, draft)
+### Broken Darkness (`6_broken_darkness.png`, approved by Crown 2026-12-01)
 - **Left:** one entry **"Innate: Darkness"** (Crown: the Innate entry always reads "Innate: <element>", the Caster's
   too), "Skills n" across all pools; **Budget n / 48** (`BD_SPELL_BUDGET`) where the cells sit. Gear and items
   locked as the Caster.
