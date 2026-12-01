@@ -40,20 +40,21 @@ as their slots and cells allow it. The code already adds unlocks to the one shar
 (`UVoidMarketSubsystem::AddUnlocks`, `VoidMarketSubsystem.cpp:129`; `UClassDefaultLoadoutData::StarterList`); the
 Gate shows each character what fits their slots.
 
-**Unlocks have ranks too (Crown, 2026-12-01):** rank 1 unlocks the piece at **E**; ranks 2–4 raise the tier it
-starts at, **E → D → C → B** (B is the top a Void Market buy reaches). For a weapon or ring its skills / spells rise
+**Unlocks have ranks too (Crown, 2026-12-01):** rank 1 unlocks the piece at **F**; ranks 2–5 raise the tier it
+starts at, **F → E → D → C → B** (B is the top a Void Market buy reaches). For a weapon or ring its skills / spells rise
 with it; a spell unlock raises the spells' tier. Saved like the passives (`Id → rank`); `GetStarterTierBonus`
 (`VoidMarketSubsystem.cpp:157`) reads the unlock's rank for its own piece.
 
 | Unlock (stand-in) | Adds | Ranks | Status |
 |---|---|---|---|
-| Hand Axe | The Hand Axe (and its skills) to the Gate's starter list | 4 (unlock at E, then D, C, B) | Unlock built (`UnlockHandAxe`); tier ranks new |
-| Storm Band | A ring (and its spells) to the starter list | 4 | Unlock built (`UnlockStarterRing`); tier ranks new |
-| Starter spells | More spells to pick from | 4 | Unlock built (`UnlockStarterSpells`); tier ranks new |
+| Hand Axe | The Hand Axe (and its skills) to the Gate's starter list | 5 (unlock at F, then E, D, C, B) | Unlock built (`UnlockHandAxe`); tier ranks new |
+| Storm Band | A ring (and its spells) to the starter list | 5 | Unlock built (`UnlockStarterRing`); tier ranks new |
+| Starter spells | More spells to pick from | 5 | Unlock built (`UnlockStarterSpells`); tier ranks new |
 
 ## Open (TODO)
 - Costs per rank; the Prisms per Starting-Prisms rank; the tier odds table for Better finds.
 - Whether Second wind counts as one of the 3 revives or apart (written: apart).
+- `UnlockHandAxe` targets an E-tier copy today (`docs/Architecture/VoidMarket.md`): rank 1 must mint it at F.
 - Honed start (every starter weapon +1 tier) now overlaps the unlocks' own tier ranks: keep it for the base
   starter pieces only, or drop it. Written: base pieces only.
 - Names and V's lines (lore: Crown's).
