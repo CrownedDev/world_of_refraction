@@ -69,6 +69,10 @@ void FHealTargetDefaultSpec::Define()
 		using CommandMenuRules::PickMostInNeed;
 		TestTrue(TEXT("a heal picks the lowest HP %"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::HealthRestore)), Allies) == Hurt);
 		TestTrue(TEXT("Heal counts too"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::Heal)), Allies) == Hurt);
+		TestTrue(TEXT("S-14: a % heal (Mend) counts too"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::RestoreHPPercent)), Allies) == Hurt);
+		TestTrue(TEXT("S-14: a % EP restore counts too"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::RestoreEnergyPercent)), Allies) == Drained);
+		TestTrue(TEXT("S-14: a % heal is a heal for the AI too (IsHealingSpell)"), SkillEffectClassification::IsHealthRestore(ESkillEffectType::RestoreHPPercent));
+		TestFalse(TEXT("S-14: a % EP restore is not a heal"), SkillEffectClassification::IsHealthRestore(ESkillEffectType::RestoreEnergyPercent));
 		TestTrue(TEXT("an EP restore picks the lowest EP %"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::EnergyRestore)), Allies) == Drained);
 		TestNull(TEXT("a buff keeps the old default"), PickMostInNeed(GetRestoreNeed(MakeRestore(ESkillEffectType::DefenseBuff)), Allies));
 		TestNull(TEXT("an attack keeps the old default"), PickMostInNeed(GetRestoreNeed(NewObject<UAbilityData>(GetTransientPackage())), Allies));

@@ -1034,7 +1034,7 @@ bool UAIDecisionManager::IsHealingSpell(const USpellData &Spell)
     {
         for (const FSkillEffectPayload &P : Effect.Payloads)
         {
-            if (P.EffectType == ESkillEffectType::Heal || P.EffectType == ESkillEffectType::HealthRestore)
+            if (SkillEffectClassification::IsHealthRestore(P.EffectType))
             {
                 return true;
             }

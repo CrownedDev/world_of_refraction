@@ -227,6 +227,17 @@ enum class ESkillEffectType : uint8
 
 namespace SkillEffectClassification
 {
+    // S-14: every payload that gives HP back (a flat or a % restore), for the heal target and the AI's heal pick
+    inline bool IsHealthRestore(ESkillEffectType Type)
+    {
+        return Type == ESkillEffectType::Heal || Type == ESkillEffectType::HealthRestore || Type == ESkillEffectType::RestoreHPPercent;
+    }
+
+    inline bool IsEnergyRestore(ESkillEffectType Type)
+    {
+        return Type == ESkillEffectType::EnergyRestore || Type == ESkillEffectType::RestoreEnergyPercent;
+    }
+
     // D-092
     inline bool IsReflect(ESkillEffectType Type)
     {

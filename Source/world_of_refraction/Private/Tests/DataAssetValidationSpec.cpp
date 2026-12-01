@@ -8,6 +8,7 @@
 #include "Infusion/InfusionDisplayData.h"
 #include "Inventory/InventoryData.h"
 #include "Skills/Definitions/AbilityData.h"
+#include "Skills/Effects/EffectDefinition.h"
 #include "Trial/TrialData.h"
 
 namespace
@@ -74,6 +75,30 @@ void FDataAssetValidationSpec::Define()
 		NewObject<UInfusionDisplayData>()->IsDataValid(InfusionContext);
 		TestEqual(TEXT("Infusion: no errors"), InfusionContext.GetNumErrors(), 0u);
 		TestEqual(TEXT("Infusion: VFX warning"), InfusionContext.GetNumWarnings(), 1u);
+	});
+
+	It("warns about a drain on a % heal without an OnHit condition, like a flat one (S-14b)", [this]()
+	{
+		auto WarningsFor = [](ESkillEffectType Type, float DrainPercent)
+		{
+			FSkillEffectPayload Payload;
+			Payload.EffectType = Type;
+			Payload.DrainPercent = DrainPercent;
+			FSkillEffect Effect;
+			Effect.Payloads.Add(Payload);
+			UEffectDefinition *Definition = NewObject<UEffectDefinition>(GetTransientPackage());
+			Definition->Effects.Add(Effect);
+			UAbilityData *Ability = NewObject<UAbilityData>(GetTransientPackage());
+			Ability->ReferencedEffects.Add(Definition);
+			FDataValidationContext Context;
+			Ability->IsDataValid(Context);
+			return Context.GetNumWarnings();
+		};
+		constexpr float Drain = 0.5f;
+		TestEqual(TEXT("flat heal: the drain warning"), WarningsFor(ESkillEffectType::HealthRestore, Drain), WarningsFor(ESkillEffectType::HealthRestore, 0.0f) + 1u);
+		TestEqual(TEXT("% heal: the drain warning too"), WarningsFor(ESkillEffectType::RestoreHPPercent, Drain), WarningsFor(ESkillEffectType::RestoreHPPercent, 0.0f) + 1u);
+		TestEqual(TEXT("% EP restore: the drain warning too"), WarningsFor(ESkillEffectType::RestoreEnergyPercent, Drain), WarningsFor(ESkillEffectType::RestoreEnergyPercent, 0.0f) + 1u);
+		TestEqual(TEXT("a buff never drains"), WarningsFor(ESkillEffectType::DefenseBuff, Drain), WarningsFor(ESkillEffectType::DefenseBuff, 0.0f));
 	});
 
 	It("dumps skills and inventories without a character", [this]()

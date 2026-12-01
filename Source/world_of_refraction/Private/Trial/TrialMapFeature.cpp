@@ -317,6 +317,7 @@ void ABossArenaTrigger::Interact(APawn * /*Pawn*/)
 	UE_LOG(LogWoR, Log, TEXT("[BossArena] %s - challenging %s (%d in the party)"), *GetName(), *Boss->Name,
 		   BattleParty.Num());
 	const UBattleTransitionData &Look = UBattleTransitionData::Get();
+	WoRInteract::HideHint(*this);  // S-14: not drawn over the shatter
 	if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
 	{
 		Transition->Play(GetActorLocation());
@@ -349,6 +350,7 @@ void ABossArenaTrigger::ChallengeBoss()
 		{
 			Transition->Release();
 		}
+		RefreshHint();
 		return;
 	}
 	TrialRun->SetPendingEncounterSources({GetFeatureId()});
@@ -365,6 +367,7 @@ void ABossArenaTrigger::ChallengeBoss()
 		{
 			Transition->Release();
 		}
+		RefreshHint();
 		ShowMessage(LOCTEXT("ArenaFightNotStarted", "The fight can't start."));
 	}
 }
