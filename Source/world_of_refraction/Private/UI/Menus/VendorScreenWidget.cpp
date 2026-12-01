@@ -572,7 +572,7 @@ void UVendorScreenWidget::RefreshData()
 		Hints = LOCTEXT("HintsRepair", "{Tabs}  Service        {Confirm}  Repair this        {Toggle}  Repair all        {Back}  Leave");
 		break;
 	case EVendorScreenTab::Curses:
-		Hints = LOCTEXT("HintsCurses", "{Tabs}  Service        {Confirm}  Clear        {Back}  Leave");
+		Hints = LOCTEXT("HintsCurses", "{Tabs}  Service        {Confirm}  Cleanse        {Back}  Leave");
 		break;
 	case EVendorScreenTab::Release:
 		Hints = LOCTEXT("HintsRelease", "{Tabs}  Service        {Confirm}  Release        {Back}  Leave");
@@ -857,7 +857,7 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 		Title = LOCTEXT("DetailItemSlot", "Buy slot");
 		break;
 	case EVendorScreenTab::Curses:
-		Title = FText::Format(LOCTEXT("DetailCurse", "Clear {0}"), Row.Name);
+		Title = FText::Format(LOCTEXT("DetailCurse", "Cleanse {0}"), Row.Name);
 		break;
 	case EVendorScreenTab::Merge:
 		Title = FText::Format(LOCTEXT("DetailMerge", "Merge into {0}"), What);
