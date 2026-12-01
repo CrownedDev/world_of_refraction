@@ -578,11 +578,11 @@ CommandMenuRules::ERestoreNeed CommandMenuRules::GetRestoreNeed(const UObject *S
     {
         for (const FSkillEffectPayload &Payload : Effect.Payloads)
         {
-            if (Payload.EffectType == ESkillEffectType::Heal || Payload.EffectType == ESkillEffectType::HealthRestore)
+            if (SkillEffectClassification::IsHealthRestore(Payload.EffectType))
             {
                 return ERestoreNeed::Health;
             }
-            bRestoresEP |= Payload.EffectType == ESkillEffectType::EnergyRestore;
+            bRestoresEP |= SkillEffectClassification::IsEnergyRestore(Payload.EffectType);
         }
     }
     return bRestoresEP ? ERestoreNeed::Energy : ERestoreNeed::None;
