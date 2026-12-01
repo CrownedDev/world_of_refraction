@@ -157,6 +157,58 @@ GEAR_TABS = ["Main hand", "Off hand", "Augment", "Augment"]
 SKILL_TABS = ["Skill 1", "Skill 2", "Skill 3", "Skill 4"]
 
 
+def mini_row(d, x0, x1, y, lead, name, kind=None, col=None, right=None, empty=False):
+    cut(d, (x0, y, x1, y + 34), BG if empty else PLATE, OFF if empty else STEEL, 5)
+    if kind:
+        cut(d, (x0 + 6, y + 4, x0 + 32, y + 30), BG, STEEL, 3)
+        art(d, (x0 + 8, y + 6, x0 + 30, y + 28), kind, col)
+    else:
+        cut(d, (x0 + 6, y + 6, x0 + 28, y + 28), TEAL if lead.isdigit() and not empty else BG, CYAN if not empty else OFF, 3)
+        text(d, (x0 + 17, y + 17), lead, 12, True, TXT if not empty else OFF, anchor="mm")
+    nx = x0 + 42
+    if kind:
+        text(d, (nx, y + 17), lead, 12, fill=DIM, anchor="lm")
+        nx += 88
+    text(d, (nx, y + 17), name, 14, True, OFF if empty else TXT, anchor="lm")
+    if right:
+        text(d, (x1 - 10, y + 17), right, 13, True, OFF if empty else DIM, anchor="rm")
+    return y + 40
+
+
+# ---- 0: the entries overview (B from the gear or skills view lands here). The cursor is on the left; the middle shows
+#         what the lit entry holds (pieces, then skill slots), the right the whole set's numbers.
+def screen_overview():
+    im, d = canvas()
+    top(d, 0, "Generic")
+    generic_list(d, 0)
+    panel(d, (MX0, TOP, MX1, BOTTOM))
+    text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
+    x0, x1, y = MX0 + 18, MX1 - 18, TOP + 46
+    for lead, name, kind, col in (("Main hand", "Arming Sword", SW, None), ("Off hand", "Plain Shield", "Shield", None),
+                                  ("Augment", "Ember Crystal", "Crystal", FIRE)):
+        y = mini_row(d, x0, x1, y, lead, name, kind, col)
+    y = mini_row(d, x0, x1, y, "+", "Augment socket empty", empty=True)
+    text(d, (x0, y + 8), "Skills", 15, True, DIM)
+    text(d, (x1, y + 10), "3 / 4", 13, True, DIM, anchor="ra")
+    y += 32
+    for n, (sname, src, ep) in enumerate(PICKS, 1):
+        y = mini_row(d, x0, x1, y, str(n), sname + "   " + src, right=ep)
+    mini_row(d, x0, x1, y, "4", "Empty skill slot", empty=True)
+    panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
+    text(d, (RX0 + 18, TOP + 14), "Arming Sword + Plain Shield", 17, True)
+    text(d, (RX0 + 18, TOP + 40), "Sword and shield · Fire", 14, fill=DIM)
+    y = TOP + 76
+    for k, v in (("Power", "28"), ("Guard", "12"), ("Scaling", "Body D"), ("Element", "Fire"), ("Cells", "2 of 5"),
+                 ("Skills", "3 of 4")):
+        text(d, (RX0 + 18, y), k, 15, fill=DIM)
+        text(d, (RX1 - 18, y), v, 15, True, anchor="ra")
+        y += 28
+    d.line((RX0 + 18, y + 4, RX1 - 18, y + 4), fill=(52, 54, 62))
+    wrap(d, (RX0 + 18, y + 16), "A: change its pieces. Y: its skills.", RX1 - RX0 - 36, 14, DIM, gap=4)
+    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Pieces"), ("Y", "Skills")])
+    return im
+
+
 # ---- 1: A on the set: its pieces sit in the middle. LB / RB cycle Main hand, Off hand, the augment sockets; the grid
 #         holds that slot's choices (ticked: in the set). Right: the piece under the cursor.
 def screen_gear():
@@ -222,6 +274,7 @@ def screen_refractor():
 
 
 if __name__ == "__main__":
+    save(screen_overview(), HERE, "0_overview.png")
     save(screen_gear(), HERE, "1_gear.png")
     save(screen_skills(), HERE, "2_skills.png")
     save(screen_resonator(), HERE, "4_resonator.png")
