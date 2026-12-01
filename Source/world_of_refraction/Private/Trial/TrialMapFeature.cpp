@@ -22,7 +22,9 @@
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Trial/TrialGate.h"
+#include "Skills/Definitions/SkillDataBase.h"
 #include "Trial/TrialLoot.h"
+#include "Trial/TrialPoolLook.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Hub/HubHUDModel.h"
 #include "UObject/ConstructorHelpers.h"
@@ -215,7 +217,9 @@ void ATrialChest::Interact(APawn *Pawn)
 	}
 	TrialRun->RecordItemFound();
 	TrialRun->RecordFound(PlayerFeatureId, FText::Format(LOCTEXT("ChestFound", "Found {0}."), ItemName));
-	ShowMessageTo(Pawn, FText::Format(LOCTEXT("ChestFoundMessage", "Found {0}."), ItemName));
+	ShowMessageTo(Pawn, Cast<USkillDataBase>(Item)
+							? FText::Format(LOCTEXT("ChestFoundSkillMessage", "Found {0}. {1}"), ItemName, WoRTrialPoolLook::GetSlotToKeepNote())
+							: FText::Format(LOCTEXT("ChestFoundMessage", "Found {0}."), ItemName));
 	RefreshHint();
 }
 

@@ -16,12 +16,21 @@ namespace TrialPoolLookExample
 FText WoRTrialPoolLook::GetDroppedLine(const FTrialDropView &Drop)
 {
 	const FText Tier = WoRGameNames::GetTierLetter(Drop.Tier);
+	if (Drop.bIsSkill)
+	{
+		return FText::Format(LOCTEXT("DroppedSkill", "Dropped: {0} ({1}). {2}"), Drop.ItemName, Tier, GetSlotToKeepNote());
+	}
 	if (!Drop.bIsPiece)
 	{
 		return FText::Format(LOCTEXT("DroppedThing", "Dropped: {0} ({1})"), Drop.ItemName, Tier);
 	}
 	return FText::Format(Drop.bPrebuilt ? LOCTEXT("DroppedBuilt", "Dropped: {0} ({1}), built") : LOCTEXT("DroppedEmpty", "Dropped: {0} ({1}), empty"),
 						 Drop.ItemName, Tier);
+}
+
+FText WoRTrialPoolLook::GetSlotToKeepNote()
+{
+	return LOCTEXT("SlotToKeep", "Slot it to keep it after the run.");
 }
 
 FText WoRTrialPoolLook::GetDuplicateQuestion(const FDuplicateDropView &View)
