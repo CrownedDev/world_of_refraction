@@ -18,6 +18,12 @@
 #include "Kismet/GameplayStatics.h"
 #include "Sound/SoundBase.h"
 
+namespace
+{
+	/** S-41: a window closed because the same defender's window opens again (the spell's per-impact reopen). */
+	const TCHAR *const CLOSE_REASON_REOPENED = TEXT("reopened");
+}
+
 void UDefenseSystem::Initialize(FSubsystemCollectionBase &Collection)
 {
 	Super::Initialize(Collection);
@@ -64,7 +70,7 @@ void UDefenseSystem::OpenDefenseWindow(
 
 	if (ActiveDefenseStates.Contains(Defender))
 	{
-		CloseWindow(Defender, TEXT("reopened"));
+		CloseWindow(Defender, CLOSE_REASON_REOPENED);
 	}
 
 	FDefenseState State;
@@ -144,9 +150,20 @@ FDefenseResult UDefenseSystem::CloseWindow(AActor *Defender, const TCHAR *Reason
 		WindowTimerHandles.Remove(Defender);
 	}
 	// S-41: both clocks, so a slowed game clock (an unfocused, throttled editor) shows apart from a stuck window.
-	UE_LOG(LogWoRCombat, Log, TEXT("[DefenseSystem] Window #%d closed (%s) for %s after %.2fs game / %.2fs real; timer %s"), State.WindowId,
-		   Reason, *Defender->GetName(), GetDefenseClockSeconds(this) - State.WindowOpenTime,
-		   FPlatformTime::Seconds() - State.WindowOpenRealTime, bTimerCleared ? TEXT("cleared") : TEXT("already done"));
+	const double OpenGameSeconds = GetDefenseClockSeconds(this) - State.WindowOpenTime;
+	const double OpenRealSeconds = FPlatformTime::Seconds() - State.WindowOpenRealTime;
+	const TCHAR *TimerState = bTimerCleared ? TEXT("cleared") : TEXT("already done");
+	if (FCString::Strcmp(Reason, CLOSE_REASON_REOPENED) == 0)
+	{
+		// the reopen logs its own line (spell path); this one only on Verbose
+		UE_LOG(LogWoRCombat, Verbose, TEXT("[DefenseSystem] Window #%d closed (%s) for %s after %.2fs game / %.2fs real; timer %s"),
+			   State.WindowId, Reason, *Defender->GetName(), OpenGameSeconds, OpenRealSeconds, TimerState);
+	}
+	else
+	{
+		UE_LOG(LogWoRCombat, Log, TEXT("[DefenseSystem] Window #%d closed (%s) for %s after %.2fs game / %.2fs real; timer %s"),
+			   State.WindowId, Reason, *Defender->GetName(), OpenGameSeconds, OpenRealSeconds, TimerState);
+	}
 
 	Result = CalculateDefenseResult(
 		State.BaseDamage,
