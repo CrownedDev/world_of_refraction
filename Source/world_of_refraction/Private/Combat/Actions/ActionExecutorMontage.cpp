@@ -170,6 +170,10 @@ void UActionExecutor::BeginMontageChain(AActor *Actor, USkillDataBase *Skill, fl
 
 	ChainActor = Actor;
 	ChainSkill = Skill;
+	if (UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor))
+	{
+		Anim->SetHoldDowned(true); // S-40: a fall on this action waits until it is back at its slot
+	}
 
 	const bool bDeferredFire = CurrentExecutionContext.IsSet() &&
 							   CurrentExecutionContext->Action.bIsDeferredFire;
@@ -232,15 +236,9 @@ void UActionExecutor::PlayReturnStep(AActor *Actor, USkillDataBase *Skill)
 
 	const UCharacterDataComponent *ActorComp = GetCharacterDataComponent(Actor);
 	const bool bFallen = ActorComp && !ActorComp->bIsAlive;
-	if (bFallen && bHasGridPosition)
-	{
-		// S-22: an attacker that falls mid-attack lies down at its own slot, not beside its target.
-		Actor->SetActorLocationAndRotation(GridPosition, GridRotation, false, nullptr, ETeleportType::TeleportPhysics);
-		UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s fell mid-attack - placed back at its slot %s"), *Actor->GetName(),
-			   *GridPosition.ToCompactString());
-	}
 	if (!Skill->ReturnMontage || bFallen)
 	{
+		// S-22, S-40: an attacker that fell mid-attack skips the return animation; FinishMontageChain moves it back to its slot.
 		FinishMontageChain(Actor);
 		return;
 	}
@@ -268,6 +266,7 @@ void UActionExecutor::PlayReturnStep(AActor *Actor, USkillDataBase *Skill)
 void UActionExecutor::FinishArmTurn(AActor *Actor)
 {
 	bArmingRitual = false;
+	BringFallenHome(Actor);
 
 	if (Actor)
 	{
@@ -300,6 +299,8 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 		ReconcileCountBasedDefenseWindows(*CurrentExecutionContext, GetDefenseSystem());
 	}
 
+	BringFallenHome(Actor);
+
 	const UCharacterDataComponent *FacingComp = Actor ? GetCharacterDataComponent(Actor) : nullptr;
 	if (Actor && (!FacingComp || FacingComp->bIsAlive))
 	{
@@ -326,6 +327,66 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 	ClearPendingSpellData();
 
 	TryFinalizeAsyncAction();
+}
+
+void UActionExecutor::BringFallenHome(AActor *Actor)
+{
+	if (!Actor || FallenDashActor.Get() == Actor)
+	{
+		return; // its move back is already under way
+	}
+	const UCharacterDataComponent *ActorComp = GetCharacterDataComponent(Actor);
+	const bool bFallen = ActorComp && !ActorComp->bIsAlive;
+	const bool bAwayFromSlot = bHasGridPosition && GridPositionOwner.Get() == Actor &&
+							   !Actor->GetActorLocation().Equals(GridPosition, FALLEN_HOME_TOLERANCE);
+	if (!bFallen || !bAwayFromSlot)
+	{
+		if (UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor))
+		{
+			Anim->SetHoldDowned(false);
+		}
+		return;
+	}
+
+	EndFallenHomeDash(); // another fallen actor still on its way lands now
+	FallenDashActor = Actor;
+	FallenDashStart = Actor->GetActorLocation();
+	FallenDashEnd = GridPosition;
+	Actor->SetActorRotation(GridRotation); // it backs away facing the field, as the return animation does
+	const UWorld *World = GetWorld();
+	FallenDashStartTime = World ? World->GetTimeSeconds() : 0.0f;
+	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s fell %.0f away from its slot - moving it back to %s"), *Actor->GetName(),
+		   FVector::Dist(FallenDashStart, FallenDashEnd), *FallenDashEnd.ToCompactString());
+	StepFallenHomeDash();
+}
+
+void UActionExecutor::StepFallenHomeDash()
+{
+	AActor *Actor = FallenDashActor.Get();
+	UWorld *World = GetWorld();
+	const float Alpha = World ? (World->GetTimeSeconds() - FallenDashStartTime) / FALLEN_HOME_DASH_SECONDS : 1.0f;
+	if (!Actor || Alpha >= 1.0f)
+	{
+		EndFallenHomeDash();
+		return;
+	}
+	Actor->SetActorLocation(FMath::Lerp(FallenDashStart, FallenDashEnd, FMath::Max(Alpha, 0.0f)));
+	World->GetTimerManager().SetTimerForNextTick(this, &UActionExecutor::StepFallenHomeDash);
+}
+
+void UActionExecutor::EndFallenHomeDash()
+{
+	AActor *Actor = FallenDashActor.Get();
+	FallenDashActor = nullptr;
+	if (!Actor)
+	{
+		return;
+	}
+	Actor->SetActorLocation(FallenDashEnd, false, nullptr, ETeleportType::TeleportPhysics);
+	if (UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor))
+	{
+		Anim->SetHoldDowned(false); // home: the downed pose plays here
+	}
 }
 
 const FSkillVFXEntry *UActionExecutor::GetVFXEntryByRole(const USkillDataBase *Skill, EVFXRole Role)

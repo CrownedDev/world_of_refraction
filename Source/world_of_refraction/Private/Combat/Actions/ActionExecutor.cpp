@@ -1172,6 +1172,7 @@ void UActionExecutor::ExecuteActionAsync(AActor *Actor, const FAction &InAction,
 	GridPosition = Actor->GetActorLocation();
 	GridRotation = Actor->GetActorRotation();
 	bHasGridPosition = true;
+	GridPositionOwner = Actor;
 	BeginSkillExecution(Actor);
 }
 
@@ -2471,6 +2472,7 @@ void UActionExecutor::FinalizeAsyncAction()
 	FActionResult FinalResult = CurrentExecutionContext->PartialResult;
 	FAction Action = CurrentExecutionContext->Action;
 	AActor *Executor = CurrentExecutionContext->Executor.Get();
+	BringFallenHome(Executor); // S-40: also the cancel, the interrupt without a return animation and the timeout
 
 	// Apply post-action effects (status effects, etc.)
 	if (FinalResult.bSuccess && Executor)
