@@ -29,9 +29,10 @@ BEGIN_DEFINE_SPEC(FTurnStartEnergySpec, "WoR.Energy.TurnStart",
 		Stats->CurrentEP = Current;
 	}
 
-	int32 ExpectedShare(int32 Max) const
+	// The test hero is a Refractor (Caster): D-292's share unless told otherwise.
+	int32 ExpectedShare(int32 Max, float ShareOfMax = CombatConstants::REFRACTOR_TURN_START_EP_SHARE_OF_MAX) const
 	{
-		return FMath::Max(CombatConstants::TURN_START_EP_MIN, FMath::RoundToInt(Max * CombatConstants::TURN_START_EP_SHARE_OF_MAX));
+		return FMath::Max(CombatConstants::TURN_START_EP_MIN, FMath::RoundToInt(Max * ShareOfMax));
 	}
 END_DEFINE_SPEC(FTurnStartEnergySpec)
 
@@ -103,6 +104,23 @@ void FTurnStartEnergySpec::Define()
 		TestEqual(TEXT("nothing gained"), TurnStartEnergy::Apply(Hero), 0);
 		TestEqual(TEXT("EP unchanged"), Stats->CurrentEP, ENERGY_TEST_START_EP);
 		TestTrue(TEXT("debug line names the gate"), UTurnStartEnergyDebug::GetEnergyString(Hero).Contains(TEXT("Broken Darkness")));
+	});
+
+	It("D-292: refills a Refractor by its larger share and any other class by the base share", [this]()
+	{
+		if (!Stats || !TestNotNull(TEXT("data"), Stats->CharacterData))
+		{
+			return;
+		}
+		SetEP(0, ENERGY_TEST_MAX_EP);
+		TestEqual(TEXT("a Refractor: 20% of Max EP"), TurnStartEnergy::GetAmount(Hero), ExpectedShare(ENERGY_TEST_MAX_EP));
+		Stats->CharacterData->CharacterClass = ECharacterClass::Generic;
+		TestEqual(TEXT("a Generic: 10% of Max EP"), TurnStartEnergy::GetAmount(Hero),
+				  ExpectedShare(ENERGY_TEST_MAX_EP, CombatConstants::TURN_START_EP_SHARE_OF_MAX));
+		Stats->CharacterData->CharacterClass = ECharacterClass::Resonator;
+		TestEqual(TEXT("a Resonator: 10% of Max EP"), TurnStartEnergy::GetAmount(Hero),
+				  ExpectedShare(ENERGY_TEST_MAX_EP, CombatConstants::TURN_START_EP_SHARE_OF_MAX));
+		TestTrue(TEXT("the shares differ"), ExpectedShare(ENERGY_TEST_MAX_EP) > ExpectedShare(ENERGY_TEST_MAX_EP, CombatConstants::TURN_START_EP_SHARE_OF_MAX));
 	});
 
 	It("gives a dead holder nothing", [this]()
