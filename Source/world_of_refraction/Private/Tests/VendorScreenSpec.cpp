@@ -549,6 +549,14 @@ void FVendorScreenSpec::Define()
 		if (!TestEqual(TEXT("a row per held curse"), Page.Rows.Num(), 1)) return;
 		TestFalse(TEXT("an empty wallet is refused with the reason"), Page.Rows[0].Refusal.IsEmpty());
 		TestFalse(TEXT("and still shows the price"), Page.Rows[0].Pay.IsEmpty());
+		// S-47 (D-296.1)
+		TestTrue(TEXT("says how long it lasts"), Page.Rows[0].Details.ContainsByPredicate([](const FLoadoutScreenDetail &Detail)
+		{
+			return Detail.Value.ToString() == TEXT("until cleansed");
+		}));
+		TestTrue(TEXT("the brands held go down by one"), Page.Rows[0].Changes.Num() > 0 && Page.Rows[0].Changes[0].Old.ToString() == TEXT("1") &&
+														   Page.Rows[0].Changes[0].New.ToString() == TEXT("0"));
+		TestEqual(TEXT("the tab reads Cleanse"), WoRVendorScreen::GetTabName(EVendorScreenTab::Curses).ToString(), FString(TEXT("Cleanse")));
 
 		const UCurseData *Priced = GetDefault<UCurseData>();
 		Wallet()->Add(Priced->GetClearCurrency(), Priced->GetClearPrice());

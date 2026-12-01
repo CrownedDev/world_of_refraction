@@ -79,7 +79,7 @@ namespace JournalScreenBuild
 		case EMemoryRewardKind::Skill:
 			return Reward.Skill ? FText::FromString(Reward.Skill->Name) : FText::GetEmpty();
 		case EMemoryRewardKind::Curse:
-			return FText::Format(LOCTEXT("RewardCurse", "the curse {0}"), CurseName());
+			return FText::Format(LOCTEXT("RewardCurse", "the brand {0}"), CurseName());
 		case EMemoryRewardKind::RemoveCurse:
 			return FText::Format(LOCTEXT("RewardRemoveCurse", "{0} lifted"), CurseName());
 		case EMemoryRewardKind::Title:

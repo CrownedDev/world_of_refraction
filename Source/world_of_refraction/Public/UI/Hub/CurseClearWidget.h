@@ -9,6 +9,7 @@
 class UButton;
 class UTextBlock;
 
+// OBSOLETE (S-47, D-296.1): the page is replaced by the Spiritualist's Cleanse tab (WoRVendorScreen::BuildCursesPage); delete after Crown's PIE pass. CanClearHere stays (the tab uses it).
 UCLASS()
 class WORLD_OF_REFRACTION_API UCurseClearWidget : public UUserWidget
 {
