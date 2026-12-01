@@ -3212,3 +3212,9 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Question:** the loadout screen titles a loadout "Loadout0 (1 of 1)" (the engine's raw default name, and a count with nothing to count). What should it read?
 **Answer (reference-backed default, Claude cloud, 2026-11-30; Crown may veto):** a placeholder name (empty, "Default", or the raw "Loadout" + digits) reads "Loadout N" by its place; a lone loadout shows no "(1 of 1)"; with two or more, "{name} ({i} of {n})" stays. Reference: Persona 5 and Elden Ring's equipment presets show a number for an unnamed preset and no count for a single one. "Innate (1 of 1)" on a Generic is an authored name, left alone (data, not code).
 **Notes for Claude:** `WoRLoadoutScreen::FormatLoadoutTitle`; B-574a.
+
+### Q-S9 — Defend: how much it protects
+**Status:** ANSWERED (approved by the reference-backed default, 2026-12-01; the Operator checked Rules 02/04, no Crown ruling on its size; Crown may change) · **Raised:** 2026-12-01 (S-9 fight-balance trace) · **Blocks:** —
+**Question:** Defend gave +50% Defense for 1 turn (ET-20). A starter's Defense is about 1% (0.0036 a point), so it became about 1.6% and a 76 hit stayed 76 (`wor.Damage.Explain`, fight 1 of the first trial). How much should Defend protect?
+**Answer:** **50% less damage taken until your next turn**, through Damage Taken Down (ED-17, capped at 90% with other sources). Dragon Quest, Final Fantasy and Persona all halve the hit on a guard; a flat, readable promise, widely understood. The 1-turn duration (D-050) is unchanged.
+**Notes for Claude:** S-9b; `UActionExecutor::ExecuteDefend`, `CombatConstants::DEFEND_DAMAGE_TAKEN_DOWN_PERCENT`; rule ET-20.
