@@ -14,6 +14,7 @@ from wor_ui import *  # noqa: E402,F401,F403
 art, lock, slot, section, top = kv4.art, kv4.lock, kv4.slot, kv4.section, kv4.top
 middle_grid, middle_picks, details = kv4.middle_grid, kv4.middle_picks, kv4.details
 LX0, LX1, MX0, MX1, TOP, BOTTOM = kv4.LX0, kv4.LX1, kv4.MX0, kv4.MX1, kv4.TOP, kv4.BOTTOM
+RX0, RX1 = kv4.RX0, kv4.RX1
 SW, AX, BW, WATER, FIRE, EARTH, VOID = kv4.SW, kv4.AX, kv4.BW, kv4.WATER, kv4.FIRE, kv4.EARTH, kv4.VOID
 
 
@@ -73,35 +74,88 @@ def generic_list(d, focus):
     text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
 
 
-# ---- 1: the list. The lit set shows its drop-down in place (every slot, both sockets); the middle lists only the
-#         skills picked for the set (Y edits them). A goes into the slots.
+PICKS = (("Quick Strike", "Sword", "8 EP"), ("Shield Bash", "Shield", "9 EP"), ("Flame Arc", "Fire", "6 EP"))
+
+
+def skill_lines(d, x0, x1, y):
+    for n, (sname, src, ep) in enumerate(PICKS, 1):
+        cut(d, (x0, y, x1, y + 40), PLATE, STEEL, 6)
+        cut(d, (x0 + 10, y + 9, x0 + 32, y + 31), TEAL, CYAN, 4)
+        text(d, (x0 + 21, y + 20), str(n), 13, True, anchor="mm")
+        text(d, (x0 + 44, y + 20), sname, 16, True, anchor="lm")
+        text(d, (x0 + 56 + d.textlength(sname, font=F(16, True)), y + 20), src, 13, fill=DIM, anchor="lm")
+        text(d, (x1 - 12, y + 20), ep, 14, True, anchor="rm")
+        y += 48
+    return y
+
+
+# ---- 1: the list (entries closed). Middle: what is in the lit set and its picked skills. Right: the whole set's stats.
 def screen_list():
     im, d = canvas()
     top(d, 0, "Generic", 2)
-    y = section(d, TOP, "Gear", "1 in the kit")
-    y = opened_set(d, y, -1)
-    y = entry(d, y, "+ Add gear", locked=VOID)
-    y = section(d, y + 6, "Items", "1 of 10")
-    entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 · for this run", sockets=0)
+    generic_list(d, 0)
     panel(d, (MX0, TOP, MX1, BOTTOM))
-    text(d, (MX0 + 18, TOP + 14), "Skills", 17, True)
-    text(d, (MX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
-    y = TOP + 52
-    for n, (sname, src, ep) in enumerate((("Quick Strike", "Sword", "8 EP"), ("Shield Bash", "Shield", "9 EP"), ("Flame Arc", "Fire", "6 EP")), 1):
-        cut(d, (MX0 + 18, y, MX1 - 18, y + 40), PLATE, STEEL, 6)
-        cut(d, (MX0 + 28, y + 9, MX0 + 50, y + 31), TEAL, CYAN, 4)
-        text(d, (MX0 + 39, y + 20), str(n), 13, True, anchor="mm")
-        text(d, (MX0 + 62, y + 20), sname, 16, True, anchor="lm")
-        text(d, (MX0 + 74 + d.textlength(sname, font=F(16, True)), y + 20), src, 13, fill=DIM, anchor="lm")
-        text(d, (MX1 - 30, y + 20), ep, 14, True, anchor="rm")
+    text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
+    y = TOP + 48
+    for label, val, kind, col, sub, _ in SET_ROWS:
+        cut(d, (MX0 + 18, y, MX0 + 58, y + 40), BG, STEEL if kind else OFF, 5)
+        if kind:
+            art(d, (MX0 + 22, y + 4, MX0 + 54, y + 36), kind, col)
+        else:
+            text(d, (MX0 + 38, y + 20), "+", 18, True, OFF, anchor="mm")
+        text(d, (MX0 + 70, y + 2), label, 13, fill=DIM)
+        text(d, (MX0 + 70, y + 19), val or "empty · " + sub, 16, True, TXT if val else OFF)
         y += 48
-    details(d, "Weapon set 1", None, "Sword and shield · Fire", SW, None,
-            [("Power", "28"), ("Cells", "2")], "A plain soldier's blade, a shield, and a fire crystal.")
+    text(d, (MX0 + 18, y + 6), "Skills  ·  3 picked", 15, True, DIM)
+    skill_lines(d, MX0 + 18, MX1 - 18, y + 32)
+    # right: the set as a whole
+    panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
+    text(d, (RX0 + 18, TOP + 14), "Weapon set 1", 21, True)
+    text(d, (RX0 + 18, TOP + 44), "Sword and shield · Fire", 14, fill=DIM)
+    y = TOP + 78
+    for k, v in (("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Defence", "+12"), ("Fire Amp", "+2"),
+                 ("Skills", "3 picked"), ("Cells", "2")):
+        text(d, (RX0 + 18, y), k, 15, fill=DIM)
+        text(d, (RX1 - 18, y), v, 15, True, anchor="ra")
+        y += 28
+    d.line((RX0 + 18, y + 4, RX1 - 18, y + 4), fill=(52, 54, 62))
+    wrap(d, (RX0 + 18, y + 16), "Totals for the set: the sword, the shield and the crystal together.", RX1 - RX0 - 36, 15, DIM, gap=5)
     footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Open"), ("Y", "Skills"), ("B", "Back")])
     return im
 
 
-# ---- 2: A opened the set (its drop-down); Main hand lit, the weapon grid in the middle.
+# ---- 2: inside the set (A): its drop-down on the left, a slot lit. Middle: that piece's stats. Right: the set's
+#         skills (no set summary: we are inside it).
+def screen_inside():
+    im, d = canvas()
+    top(d, 0, "Generic", 2)
+    y = section(d, TOP, "Gear", "1 in the kit")
+    y = opened_set(d, y, 0)
+    entry(d, y, "+ Add gear", locked=VOID)
+    panel(d, (MX0, TOP, MX1, BOTTOM))
+    text(d, (MX0 + 18, TOP + 14), "Arming Sword", 21, True)
+    tier_badge(d, MX0 + 34 + d.textlength("Arming Sword", font=F(21, True)), TOP + 26, "E", 11)
+    text(d, (MX0 + 18, TOP + 44), "Main hand · Sword · one hand", 14, fill=DIM)
+    pic = (MX0 + 18, TOP + 70, MX1 - 18, TOP + 210)
+    cut(d, pic, BG, STEEL, 10)
+    art(d, ((pic[0] + pic[2]) / 2 - 60, pic[1] + 6, (pic[0] + pic[2]) / 2 + 60, pic[3] - 6), SW)
+    y = TOP + 228
+    for k, v in (("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")):
+        text(d, (MX0 + 18, y), k, 15, fill=DIM)
+        text(d, (MX1 - 18, y), v, 15, True, anchor="ra")
+        y += 26
+    d.line((MX0 + 18, y + 4, MX1 - 18, y + 4), fill=(52, 54, 62))
+    wrap(d, (MX0 + 18, y + 16), "A plain soldier's blade. A: change it (only the skills the set can still use stay).", MX1 - MX0 - 36, 15, DIM, gap=5)
+    panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
+    text(d, (RX0 + 18, TOP + 14), "Skills", 17, True)
+    text(d, (RX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
+    y = skill_lines(d, RX0 + 14, RX1 - 14, TOP + 52)
+    text(d, (RX0 + 18, y + 6), "Y: change the skills", 14, fill=DIM)
+    footer(d, [("↑↓", "Slot"), ("A", "Change"), ("Y", "Skills"), ("B", "Close set")])
+    return im
+
+
+# ---- 2b: A on a slot inside the set: the slot's picker (the weapon grid in the middle).
 def screen_open():
     im, d = canvas()
     top(d, 0, "Generic", 2)
@@ -186,7 +240,8 @@ def screen_refractor():
 
 if __name__ == "__main__":
     save(screen_list(), HERE, "1_list.png")
-    save(screen_open(), HERE, "2_set_opened.png")
+    save(screen_inside(), HERE, "2_inside_set.png")
+    save(screen_open(), HERE, "2b_slot_picker.png")
     save(screen_skills(), HERE, "3_skills.png")
     save(screen_resonator(), HERE, "4_resonator.png")
     save(screen_refractor(), HERE, "5_refractor.png")
