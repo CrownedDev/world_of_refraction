@@ -31,8 +31,9 @@ namespace WoRLevelDrops
 	// Q-156, ER-24; PriceScale: D-289's found rest spots charge more.
 	WORLD_OF_REFRACTION_API int32 GetPointPrice(const UWorld *World, const FPartyMember &Member, int32 PriceScale = 1);
 
-	// D-156, Q-156, D-214
-	WORLD_OF_REFRACTION_API FText TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet = nullptr, int32 PriceScale = 1);
+	// D-156, Q-156, D-214; FixedPrice above 0 replaces the rising price (S-19: the starting rest area's point).
+	WORLD_OF_REFRACTION_API FText TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet = nullptr, int32 PriceScale = 1,
+											  int32 FixedPrice = 0);
 
 	WORLD_OF_REFRACTION_API FString GetLevelDropString(const UWorld *World);
 }

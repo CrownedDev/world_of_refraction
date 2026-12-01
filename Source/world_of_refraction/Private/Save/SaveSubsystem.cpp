@@ -84,6 +84,7 @@ namespace
 		FSavedRunMark Out;
 		Out.GearID = GearID;
 		Out.bRunOnly = Mark.bRunOnly;
+		Out.bBought = Mark.bBought;
 		Out.bOnRun = Mark.bOnRun;
 		Out.HomeAttached = Mark.HomeAttached;
 		Out.HomeEvolution = FSavedAssetRef::Make(Mark.HomeAttached.Evolution.Item);
@@ -100,6 +101,7 @@ namespace
 	{
 		FPoolRunMark Mark;
 		Mark.bRunOnly = In.bRunOnly;
+		Mark.bBought = In.bBought;
 		Mark.bOnRun = In.bOnRun;
 		Mark.HomeAttached = In.HomeAttached;
 		if (FusionRules::RETIRED && Mark.HomeAttached.Kind == EAttachedItemKind::Fusion)

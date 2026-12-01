@@ -22,6 +22,7 @@
 #include "Trial/TrialRunSubsystem.h"
 #include "Currency/CurrencyTypes.h"
 #include "WoRGameNames.h"
+#include "UI/Menus/MenuScreenStyle.h"
 
 #define LOCTEXT_NAMESPACE "LevelDropWidget"
 
@@ -115,8 +116,23 @@ TSharedRef<SWidget> ULevelDropWidget::RebuildWidget()
 		BuyLabel = Cast<UTextBlock>(BuyButton->GetChildAt(0));
 		StatusLine = LevelDropBuild::AddText(WidgetTree, Box);
 		LevelDropBuild::AddButton(WidgetTree, Box, LOCTEXT("Close", "Close"))->OnClicked.AddDynamic(this, &ULevelDropWidget::HandleCloseClicked);
+		SetIsFocusable(true);
 	}
 	return Super::RebuildWidget();
+}
+
+FReply ULevelDropWidget::NativeOnPreviewKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)
+{
+	if (WoRMenuStyle::HandleButtonListKey(WoRMenuStyle::GatherButtons(WidgetTree), LitButton, InKeyEvent.GetKey(), InKeyEvent.IsRepeat()))
+	{
+		return FReply::Handled();
+	}
+	if (WoRMenuStyle::IsBackKey(InKeyEvent.GetKey()) && !InKeyEvent.IsRepeat())
+	{
+		HandleCloseClicked();
+		return FReply::Handled();
+	}
+	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
 }
 
 void ULevelDropWidget::NativeConstruct()
@@ -200,6 +216,7 @@ void ULevelDropWidget::Refresh()
 		}
 	}
 	StatusLine->SetText(StatusText);
+	WoRMenuStyle::PaintButtonList(WoRMenuStyle::GatherButtons(WidgetTree), LitButton);
 }
 
 void ULevelDropWidget::HandleBuyClicked()

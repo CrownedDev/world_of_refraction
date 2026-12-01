@@ -114,7 +114,7 @@ int32 WoRLevelDrops::GetPointPrice(const UWorld *World, const FPartyMember &Memb
 	return GetPointPriceAfter(Bought) * FMath::Max(1, PriceScale);
 }
 
-FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet, int32 PriceScale)
+FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet, int32 PriceScale, int32 FixedPrice)
 {
 	UTrialRunSubsystem *Run = LevelDropRun(World);
 	if (!Run || !Run->IsRunActive() || !Member.CharacterData)
@@ -137,7 +137,7 @@ FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCur
 		const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
 		Wallet = Player ? Player->GetWallet() : nullptr;
 	}
-	const int32 Price = GetPointPrice(World, Member, PriceScale);
+	const int32 Price = FixedPrice > 0 ? FixedPrice : GetPointPrice(World, Member, PriceScale);
 	if (!Wallet || !Wallet->Spend(ECurrencyType::Gold, Price))  // D-159
 	{
 		return FText::Format(LOCTEXT("BuyTooFew", "Not enough {1}."), FText::AsNumber(Price), WoRGameNames::GetCurrencyName(ECurrencyType::Gold));
