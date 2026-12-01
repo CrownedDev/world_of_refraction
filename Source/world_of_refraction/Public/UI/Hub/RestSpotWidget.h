@@ -19,9 +19,15 @@ UCLASS()
 class WORLD_OF_REFRACTION_API URestSpotWidget : public UUserWidget
 {
 	GENERATED_BODY()
+	friend class FMiniBossReviveSpec;
 
 public:
-	static URestSpotWidget *Open(APlayerController *PC);
+	/** S-44: LitRow is the row lit on open (Back from a screen lights the row it was opened from). */
+	static URestSpotWidget *Open(APlayerController *PC, int32 LitRow = 0);
+
+	/** S-44: the row font size, down to a floor, whose width at that size (WidthAtSize) fits Width. */
+	static int32 FitRowLabelFontSize(TFunctionRef<float(int32 FontSize)> WidthAtSize, float Width);
+	static constexpr int32 ROW_LABEL_MIN_FONT_SIZE = 14;
 
 	// Q-450
 	void SetHostRevive(bool bCanRevive, int32 RevivalNumber, const FText &OpponentName);
@@ -37,7 +43,7 @@ public:
 	static FText GetSpotKindName(const ATrialRestSpot *Spot);
 
 	/** S-39: a screen opened from the rest menu comes back to it when the last screen closes (Back). */
-	static void ReturnHereAfterScreens(APlayerController *PC, int32 TicksLeft = SCREEN_SHOW_WAIT_TICKS);
+	static void ReturnHereAfterScreens(APlayerController *PC, int32 LitRow = 0, int32 TicksLeft = SCREEN_SHOW_WAIT_TICKS);
 
 	/** How many frames to wait for a pushed screen to show (its transition) before giving up the way back. */
 	static constexpr int32 SCREEN_SHOW_WAIT_TICKS = 120;
@@ -64,6 +70,7 @@ private:
 	bool IsMyVoteTurn() const;
 	int32 GetRevivalNumber() const;
 	FText GetReviveOpponent() const;
+	int32 GetRowIndex(const UButton *Row) const;
 	int32 LitButton = 0;
 
 	/** The level screen (place pillar points; B-447: they are bought from the trial NPC). */
