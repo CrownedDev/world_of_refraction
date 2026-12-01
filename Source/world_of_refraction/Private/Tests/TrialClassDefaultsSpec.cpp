@@ -5,9 +5,16 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
+#include "Currency/CurrencyComponent.h"
+#include "Equipment/Crystals/CrystalInventoryComponent.h"
+#include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/StatStone.h"
 #include "Equipment/FRuntimeAttachedItem.h"
+#include "Inventory/InventoryComponent.h"
+#include "Inventory/InventoryData.h"
+#include "Loadout/LoadoutComponent.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
@@ -48,6 +55,7 @@ BEGIN_DEFINE_SPEC(FTrialClassDefaultsSpec, "WoR.Trial.ClassDefaults", EAutomatio
 	UAbilityData *KitSkill = nullptr;
 	UClassDefaultLoadoutData *Kits = nullptr;
 	FGuid HomeSwordID;
+	FGuid MemberId;
 
 	FName Key() const { return UPoolSubsystem::GetCharacterKey(Member); }
 
@@ -71,6 +79,26 @@ BEGIN_DEFINE_SPEC(FTrialClassDefaultsSpec, "WoR.Trial.ClassDefaults", EAutomatio
 		Pick.FieldAttackIndex = KIT_TEST_PICKED_ATTACK;
 		Pick.bPicked = true;
 		Pool->SetWheelPick(Key(), Pick);
+	}
+
+	AActor *SpawnMemberPawn()
+	{
+		AActor *Actor = TestWorld->GetWorld()->SpawnActor<AActor>();
+		if (!Actor)
+		{
+			return nullptr;
+		}
+		FWoRTestWorld::AddComponent<UCrystalInventoryComponent>(Actor);
+		FWoRTestWorld::AddComponent<UEvolutionInventoryComponent>(Actor);
+		FWoRTestWorld::AddComponent<UCurrencyComponent>(Actor);
+		FWoRTestWorld::AddComponent<UInventoryComponent>(Actor);
+		FWoRTestWorld::AddComponent<ULoadoutComponent>(Actor);
+		UCharacterDataComponent *CharComp = NewObject<UCharacterDataComponent>(Actor);
+		CharComp->CharacterData = Member;
+		CharComp->PartyMemberId = MemberId;
+		Actor->AddInstanceComponent(CharComp);
+		CharComp->RegisterComponent();
+		return Actor;
 	}
 
 	FGuid KitSwordID() const
@@ -106,6 +134,8 @@ void FTrialClassDefaultsSpec::Define()
 		FPartyMember &PartyMember = Party->Members.AddDefaulted_GetRef();
 		PartyMember.PawnClass = ACombatCharacter::StaticClass();
 		PartyMember.CharacterData = Member;
+		PartyMember.MemberId = FGuid::NewGuid();
+		MemberId = PartyMember.MemberId;
 		TrialRun->SetClassDefaultLoadouts(TSoftObjectPtr<UClassDefaultLoadoutData>(Kits));
 	});
 
@@ -334,6 +364,42 @@ void FTrialClassDefaultsSpec::Define()
 		TrialRun->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), KIT_TEST_RUN_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
 		TestEqual(TEXT("a resumed run wears what was saved"), Pool->GetWornGear(Key())->ActiveGearID, HomeSwordID);
 		TestNull(TEXT("and mints nothing"), Pool->GetClassDefaultKit(Key()));
+		Pool->EndRunLayer();
+	});
+
+	It("keeps the Gate kit's skills slotted with the hub pawn alive at the start, on the trial's pawn (D-288, S-6b check 5)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FStartKitPick Pick;
+		Pick.Weapon = KitAsset;
+		Pick.Skills = {KitSkill, SecondSkill};
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		UInventoryData *Authored = NewObject<UInventoryData>(GetTransientPackage());  // a real member's: without one the pawn gets an empty loadout
+		Authored->Weapons = {HomeAsset};
+		FSavedLoadout HomeLoadout;
+		HomeLoadout.RequiredClass = ECharacterClass::Generic;
+		HomeLoadout.PrimarySlotType = EPrimarySlotType::Weapon;
+		HomeLoadout.PrimaryWeapon = HomeAsset;
+		Authored->SavedLoadouts = {HomeLoadout};
+		Member->Inventory = Authored;
+		AActor *Hub = SpawnMemberPawn();
+		if (!TestNotNull(TEXT("hub pawn"), Hub)) return;
+		TrialRun->StartRunGearAndGold();
+		const auto RecordPicks = [this]()
+		{
+			const FWornGear *Worn = Pool->GetWornGear(Key());
+			return Worn && Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX) ? Worn->Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.Num() : 0;
+		};
+		TestEqual(TEXT("the hub pawn leaves the Gate kit's picks in the record"), RecordPicks(), Pick.Skills.Num());
+		Hub->Destroy();
+		AActor *Trial = SpawnMemberPawn();
+		const UInventoryComponent *Inventory = Trial ? Trial->FindComponentByClass<UInventoryComponent>() : nullptr;
+		if (!TestNotNull(TEXT("trial inventory"), Inventory) || !TestTrue(TEXT("a loadout"), Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))) return;
+		const FWeaponLoadoutEntry &Primary = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon;
+		TestEqual(TEXT("the trial pawn's sword has its skills slotted"), Primary.GetSkillSlotAbilities().Num(),
+				  FMath::Min(Pick.Skills.Num(), Primary.GetSkillSlotCount()));
+		TestEqual(TEXT("and the record still holds them"), RecordPicks(), Pick.Skills.Num());
 		Pool->EndRunLayer();
 	});
 }

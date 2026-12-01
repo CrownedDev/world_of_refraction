@@ -558,6 +558,7 @@ bool UInventoryComponent::WearWornGear(FCombatLoadout &Active)
     Pieces.RemoveAll([Worn](const FGuid &ID) { return Worn->Apparel.Contains(ID); });
     const FName Key = SharedGearKey;
     bWornGearHeld = Pieces.ContainsByPredicate([Pool, Key](const FGuid &ID) { return Pool->GetGearOwner(ID) == Key && !Pool->IsInRunView(ID); });
+    KnownWornGear = MakeShared<const FWornGear>(*Worn);
     UE_LOG(LogTemp, Log, TEXT("[Inventory] %s wears its record (D-221)%s"), *GetNameSafe(GetOwner()),
            bWornGearHeld ? TEXT(": it names gear left at home, kept as stored until the run ends") : TEXT(""));
     return true;
@@ -572,8 +573,22 @@ void UInventoryComponent::WriteWornGear()
     {
         return;
     }
+    // S-6b: a record changed elsewhere since this pawn wore it (a Gate kit, a run's end) is newer than its gear; never write over it.
+    if (const FWornGear *Stored = Pool->GetWornGear(SharedGearKey); Stored && KnownWornGear.IsValid())
+    {
+        FWornGear Known = *KnownWornGear;
+        Known.WheelPick = Stored->WheelPick;  // written apart from the gear (D-218)
+        if (!Stored->SameAs(Known))
+        {
+            UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: its worn record changed elsewhere; not written over (the next pawn wears it)"),
+                   *GetNameSafe(GetOwner()));
+            return;
+        }
+    }
     const ECharacterClass Class = CharComp->CharacterData ? CharComp->CharacterData->CharacterClass : ECharacterClass::Generic;
     Pool->SetWornGear(SharedGearKey, SavedLoadouts[ActiveLoadoutIndex].ToWornGear(Class));
+    const FWornGear *Written = Pool->GetWornGear(SharedGearKey);
+    KnownWornGear = Written ? TSharedPtr<const FWornGear>(MakeShared<const FWornGear>(*Written)) : nullptr;
 }
 
 void UInventoryComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -1693,6 +1708,7 @@ bool UInventoryComponent::DrawSharedGear()
             Seed.WheelPick.bPicked = RunMember->bFieldAttackPicked;
         }
         Pool->SetWornGear(Key, Seed);
+        KnownWornGear = MakeShared<const FWornGear>(*Pool->GetWornGear(Key));
     }
     Pool->OnPoolGearChanged.AddUniqueDynamic(this, &UInventoryComponent::HandlePoolGearChanged);
     // Q-316, Q-316b, D-152
