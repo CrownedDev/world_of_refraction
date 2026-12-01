@@ -24,9 +24,9 @@ def enemy_marker(d, x, y):
     d.rounded_rectangle((x - 26, y - 4, x + 26, y + 80), 12, fill=(40, 42, 52))
 
 
-GAINS = [("Arming Sword", "Sword", "E", None, "Sword  ·  Lunge, Heavy Strike"), ("Round Shield", "Shield", "F", None, "Off hand  ·  Block"),
-         ("Garnet", "Crystal", "F", ELEMENT["Fire"], "Crystal  ·  Fire"), ("Lunge", "Sword", None, None, "Sword skill"),
-         ("Heavy Strike", "Sword", None, None, "Sword skill")]
+GAINS = [("Arming Sword", "Sword", "E", None, "Weapon  ·  Sword  ·  Power 28"), ("Round Shield", "Shield", "F", None, "Off hand  ·  Shield  ·  Guard 12"),
+         ("Garnet", "Crystal", "F", ELEMENT["Fire"], "Crystal  ·  Fire"), ("Lunge", "Sword", "E", None, "Skill  ·  Sword  ·  18 EP"),
+         ("Heavy Strike", "Sword", "E", None, "Skill  ·  Sword  ·  24 EP")]
 
 
 def kit_tag(d, x, y, lit=0):
