@@ -1082,6 +1082,10 @@ FString UPoolSubsystem::GetItemSlotsString() const
                                    Pouch.Value.FightItems.Contains(Pair.Key) ? TEXT(" (fight item)") : TEXT(""));
         }
     }
+    for (const TPair<FCrystalId, int32> &Supply : RunSupplyItems)  // Q-S6d
+    {
+        Out += FString::Printf(TEXT("\n  run supply: %s x%d left, taken back at run end"), *ItemIdentity::GetDisplayName(Supply.Key), Supply.Value);
+    }
     int32 ChestGear = 0;
     for (const TPair<FGuid, FName> &Owner : GearOwners)
     {

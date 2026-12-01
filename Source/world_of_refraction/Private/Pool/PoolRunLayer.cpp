@@ -631,11 +631,13 @@ int32 UPoolSubsystem::TakeBackRunSupply()
     }
     TArray<FName> PouchKeys;
     Pouches.GetKeys(PouchKeys);
+    const TMap<FCrystalId, int32> Held = CountHeldItems();
     int32 Taken = 0;
     bool bStorageChanged = false;
     for (const TPair<FCrystalId, int32> &Supply : RunSupplyItems)
     {
-        int32 Left = Supply.Value;
+        // Never below the run's start count: a supply item that left some other way doesn't cost a home item.
+        int32 Left = FMath::Min(Supply.Value, Held.FindRef(Supply.Key) - RunStartItems.FindRef(Supply.Key));
         for (int32 Index = 0; Index < PouchKeys.Num() && Left > 0; ++Index)
         {
             const int32 FromPouch = TakeCarried(PouchKeys[Index], Supply.Key, Left);

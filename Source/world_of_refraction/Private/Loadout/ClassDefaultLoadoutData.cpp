@@ -2,6 +2,7 @@
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Crystals/ItemIdentity.h"
+#include "Equipment/Crystals/StatStone.h"
 #include "Equipment/EquipmentDataBase.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Equipment/Rings/RingData.h"
@@ -374,7 +375,7 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 		{
 			if (Item.Type != ECrystalType::None && Kit.ItemPicks.Num() < StartKitRules::STARTER_ITEM_KINDS)
 			{
-				Kit.ItemPicks.AddUnique(Item);
+				Kit.ItemPicks.AddUnique(StatStone::Normalize(Item));
 			}
 		}
 	}
