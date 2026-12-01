@@ -4,6 +4,8 @@
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "Equipment/Weapons/WeaponData.h"
+#include "Loadout/Entries/FWeaponInventoryEntry.h"
 #include "Pool/PoolSubsystem.h"
 #include "Save/SaveSubsystem.h"
 #include "Trial/TrialData.h"
@@ -98,6 +100,68 @@ void FRunEndLoadoutSpec::Define()
 		Pool->CloseRun(EPoolRunEnding::Lost);
 		const FWornGear *After = Pool->GetWornGear(RUN_END_LOADOUT_KEY);
 		TestTrue(TEXT("the run's gear and pick stay"), After && After->SameAs(RunWorn));
+	});
+
+	It("S-25: a worn place naming a bought or run-only piece the run end dropped gets back its run-start piece, else empties", [this]()
+	{
+		if (!TestNotNull(TEXT("Pool"), Pool)) return;
+		const auto AddSword = [this]()
+		{
+			FWeaponInventoryEntry Sword;
+			Sword.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+			Sword.PersistentID = FGuid::NewGuid();
+			Pool->AddWeaponToPool(Sword);
+			return Sword.PersistentID;
+		};
+		const FGuid Starter = AddSword();
+		const FName RecruitKey(TEXT("RunEndLoadoutRecruit"));
+		Pool->SetWornGear(RUN_END_LOADOUT_KEY, MakeRunEndWorn(Starter));
+		Pool->BeginRunLayer();
+		Pool->SnapshotRunStartGear({RUN_END_LOADOUT_KEY});
+		const FGuid Bought = AddSword();
+		const FGuid Found = AddSword();
+		TestTrue(TEXT("bought in the run"), Pool->MarkRunOnly(Bought) && Pool->MarkRunBought(Bought));
+		TestTrue(TEXT("found in the run"), Pool->MarkRunOnly(Found) && Pool->MarkRunBought(Found));
+		Pool->SetWornGear(RUN_END_LOADOUT_KEY, MakeRunEndWorn(Bought));
+		Pool->SetWornGear(RecruitKey, MakeRunEndWorn(Found));
+
+		Pool->CloseRun(EPoolRunEnding::Kept);
+		const FWornGear *Hero = Pool->GetWornGear(RUN_END_LOADOUT_KEY);
+		const FWornGear *Recruit = Pool->GetWornGear(RecruitKey);
+		TestFalse(TEXT("the bought sword is gone"), Pool->FindWeaponInPool(Bought) != nullptr);
+		TestTrue(TEXT("the hero wears its starter again, in hand"), Hero && Hero->GetEntry(WornGearLayout::PRIMARY_INDEX) &&
+				 Hero->GetEntry(WornGearLayout::PRIMARY_INDEX)->GearID == Starter && Hero->ActiveGearID == Starter);
+		TestTrue(TEXT("a character with no run-start record: the place is emptied"), Recruit && Recruit->GetPieceIDs().IsEmpty() &&
+				 !Recruit->ActiveGearID.IsValid());
+	});
+
+	It("S-25: a run-start piece the run moved to another place is not put back twice", [this]()
+	{
+		if (!TestNotNull(TEXT("Pool"), Pool)) return;
+		const auto AddSword = [this]()
+		{
+			FWeaponInventoryEntry Sword;
+			Sword.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+			Sword.PersistentID = FGuid::NewGuid();
+			Pool->AddWeaponToPool(Sword);
+			return Sword.PersistentID;
+		};
+		const FGuid Starter = AddSword();
+		Pool->SetWornGear(RUN_END_LOADOUT_KEY, MakeRunEndWorn(Starter));
+		Pool->BeginRunLayer();
+		Pool->SnapshotRunStartGear({RUN_END_LOADOUT_KEY});
+		const FGuid Bought = AddSword();
+		TestTrue(TEXT("bought in the run"), Pool->MarkRunOnly(Bought) && Pool->MarkRunBought(Bought));
+		FWornGear Moved = MakeRunEndWorn(Bought);
+		Moved.Equipment.AddDefaulted_GetRef().GearID = Starter;
+		Pool->SetWornGear(RUN_END_LOADOUT_KEY, Moved);
+
+		Pool->CloseRun(EPoolRunEnding::Kept);
+		const FWornGear *Hero = Pool->GetWornGear(RUN_END_LOADOUT_KEY);
+		if (!TestNotNull(TEXT("record"), Hero)) return;
+		TestEqual(TEXT("the starter is worn once"), Hero->GetPieceIDs().FilterByPredicate([&Starter](const FGuid &ID) { return ID == Starter; }).Num(), 1);
+		TestFalse(TEXT("the bought sword's place is emptied"), Hero->GetEntry(WornGearLayout::PRIMARY_INDEX) &&
+				  Hero->GetEntry(WornGearLayout::PRIMARY_INDEX)->GearID.IsValid());
 	});
 
 	It("settles a game closed mid-run as a quit: the run-start record comes back", [this]()

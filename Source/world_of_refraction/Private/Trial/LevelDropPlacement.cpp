@@ -82,8 +82,9 @@ WoRLevelDrops::FShownPools WoRLevelDrops::GetShownPools(const UWorld *World, con
 	}
 	else if (Member.CharacterData)
 	{
-		Pools.MaxHP = Member.CharacterData->CalculateMaxHealth();
-		Pools.MaxEP = Member.CharacterData->CalculateMaxEnergy();
+		// S-25: no body here, so the run's levels (as the fight's stat portion); gear and stones need a body.
+		Pools.MaxHP = Member.CharacterData->CalculateMaxHealthForLevel(GetLiveLevel(World, Member, EWorldPillar::Body));
+		Pools.MaxEP = Member.CharacterData->CalculateMaxEnergyForLevel(GetLiveLevel(World, Member, EWorldPillar::Spirit));
 	}
 	Pools.HP = Member.CurrentHP == PartyConstants::NO_CARRIED_VITALS ? Pools.MaxHP : FMath::Clamp(Member.CurrentHP, 0, Pools.MaxHP);
 	Pools.EP = Member.GetShownEP(Pools.MaxEP);

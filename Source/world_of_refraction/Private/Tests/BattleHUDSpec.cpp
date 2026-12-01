@@ -567,6 +567,9 @@ void FBattleHUDSpec::Define()
 				HUD->Teardown();
 				return;
 			}
+			TestFalse(TEXT("S-25: the test hero holds no weapon (a Refractor on innate spells)"), HeroData->HasUsableEPTarget());
+			TestTrue(TEXT("S-25: its party card still shows EP (S-24: EP on every party card)"), HUD->GetCards()[0].bShowEP);
+			TestFalse(TEXT("S-25: an enemy card shows no EP"), HUD->GetCards()[1].bShowEP);
 			const FString Name = HUD->GetCards()[0].Name.ToString();
 			const FString WithTier = FString::Printf(TEXT("%s (%s)"), *Name, *WoRGameNames::GetTierLetter(WoRCombatTier::GetCombatTier(Hero)).ToString());
 			TestTrue(TEXT("wor.UI.Print names the hero"), HUD->GetBattleHUDString().Contains(TEXT("party ") + Name));

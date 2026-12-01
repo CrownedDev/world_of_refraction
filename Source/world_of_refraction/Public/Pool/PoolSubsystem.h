@@ -534,6 +534,11 @@ public:
     // D-224, D-219
     int32 SettleRunSkills(EPoolRunEnding Ending);
 
+    /** S-25: after the run layer drops its run-only and bought pieces (Dropped), a worn place still naming one gets back
+     *  the piece worn there at the run's start (RunStart) if it was not dropped and nobody else wears it, else it is emptied.
+     *  Returns the number of places changed. */
+    int32 PutBackDroppedWornPieces(const TMap<FName, FWornGear> &RunStart, const TSet<FGuid> &Dropped);
+
     // Q-439, D-176, D-097
     const TMap<FCrystalId, int32> &GetRunStartItems() const { return RunStartItems; }
     void RestoreRunStartItems(const TMap<FCrystalId, int32> &Saved) { RunStartItems = Saved; }

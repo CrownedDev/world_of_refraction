@@ -24,6 +24,7 @@ namespace GateScreenStyle
 	constexpr float ListWidth = 1040.0f;
 	constexpr float TrialRowHeight = 69.0f;
 	constexpr float TrialNameWidth = 186.0f;
+	constexpr float TrialNameGap = 18.0f;  // TODO: tune in PIE.
 	constexpr float RowGap = 9.0f;
 	constexpr float RowPadding = 24.0f;
 	constexpr float CardHeight = 120.0f;
@@ -215,9 +216,15 @@ UGateScreenWidget::FRowWidgets UGateScreenWidget::BuildTrialRow()
 	Frame->SetVerticalAlignment(VAlign_Center);
 	UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	Frame->SetContent(Line);
+	// S-25: the name takes its own width (at least the column's), and the line wraps in what is left, so neither runs over the other.
+	Frame->SetClipping(EWidgetClipping::ClipToBounds);
 	UTextBlock *Name = MakeText(WidgetTree, RowFontSize, TextColor, true);
-	AddToRow(Line, MakeSized(WidgetTree, TrialNameWidth, 0.0f, Name), FMargin(0.0f), VAlign_Center);
+	USizeBox *NameBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	NameBox->SetMinDesiredWidth(TrialNameWidth);
+	NameBox->AddChild(Name);
+	AddToRow(Line, NameBox, FMargin(0.0f, 0.0f, TrialNameGap, 0.0f), VAlign_Center);
 	UTextBlock *Detail = MakeText(WidgetTree, LineFontSize, DimColor);
+	Detail->SetAutoWrapText(true);
 	AddToRow(Line, Detail, FMargin(0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UTextBlock *Mark = MakeText(WidgetTree, RowFontSize, CyanColor, true);
 	AddToRow(Line, MakeSized(WidgetTree, CheckWidth, 0.0f, Mark), FMargin(0.0f), VAlign_Center);

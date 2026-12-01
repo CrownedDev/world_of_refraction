@@ -575,17 +575,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Combat|Helpers")
 	int32 CalculateMaxHealth() const
 	{
-		float EffectiveBody = GetEffectiveBody();
-		int32 TotalPoints = GetTotalMaxHealth();
-		return FMath::RoundToInt(FMath::Min(CombatConstants::MAX_HEALTH_BASE + (EffectiveBody * TotalPoints * CombatConstants::MAX_HEALTH_PER_POINT), CombatConstants::MAX_HEALTH_CAP));
+		return CalculateMaxHealthForLevel(WorldBodyLevel);
+	}
+
+	/** S-25: at a world Body level other than the asset's (a run's), as the fight's stat portion counts it. */
+	int32 CalculateMaxHealthForLevel(int32 WorldBodyLvl) const
+	{
+		return FMath::RoundToInt(FMath::Min(CombatConstants::MAX_HEALTH_BASE + (GetEffectiveBodyForLevel(WorldBodyLvl) * GetTotalMaxHealth() * CombatConstants::MAX_HEALTH_PER_POINT), CombatConstants::MAX_HEALTH_CAP));
 	}
 
 	UFUNCTION(BlueprintPure, Category = "Combat|Helpers")
 	int32 CalculateMaxEnergy() const
 	{
-		float EffectiveSpirit = GetEffectiveSpirit();
-		int32 TotalPoints = GetTotalMaxEnergy();
-		return FMath::RoundToInt(FMath::Min(CombatConstants::MAX_ENERGY_BASE + (EffectiveSpirit * TotalPoints * CombatConstants::MAX_ENERGY_PER_POINT), CombatConstants::MAX_ENERGY_CAP));
+		return CalculateMaxEnergyForLevel(WorldSpiritLevel);
+	}
+
+	int32 CalculateMaxEnergyForLevel(int32 WorldSpiritLvl) const
+	{
+		return FMath::RoundToInt(FMath::Min(CombatConstants::MAX_ENERGY_BASE + (GetEffectiveSpiritForLevel(WorldSpiritLvl) * GetTotalMaxEnergy() * CombatConstants::MAX_ENERGY_PER_POINT), CombatConstants::MAX_ENERGY_CAP));
 	}
 
 	UFUNCTION(BlueprintPure, Category = "Combat|Helpers")
