@@ -78,10 +78,8 @@ TArray<USpellData *> UAIDecisionManager::GetUsableSpells(const ULoadoutComponent
 
 TArray<USpellData *> UAIDecisionManager::GetEasySpellPicks(TArray<USpellData *> Spells, float HPFraction, float HealThreshold)
 {
-    if (HPFraction > HealThreshold)
-    {
-        Spells.RemoveAll([](const USpellData *Spell) { return !Spell || IsHealPick(*Spell); });
-    }
+    const bool bMayHeal = HPFraction <= HealThreshold;
+    Spells.RemoveAll([bMayHeal](const USpellData *Spell) { return !Spell || (!bMayHeal && IsHealPick(*Spell)); });
     return Spells;
 }
 
@@ -426,9 +424,9 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
             const TArray<USpellData *> Spells = GetEasySpellPicks(GetUsableSpells(Loadout), HPFraction, WoRTuning::Get().AIHealHPThresholdEasy);
             if (Spells.Num() == 0)
             {
-                // S-36: only a heal was left, above the threshold: the basic attack.
-                Action.ActionType = EActionType::Ability;
+                // S-36: only a heal was left, above the threshold: the basic attack (Defend without one).
                 Action.SkillData = Loadout->GetCurrentAttack();
+                Action.ActionType = Action.SkillData ? EActionType::Ability : EActionType::Defend;
                 break;
             }
             Action.ActionType = EActionType::Spell;
