@@ -8,7 +8,12 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "Character/PlayerBuild.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/Spacer.h"
+#include "Player/WoRHubController.h"
+#include "TimerManager.h"
+#include "UI/WoRRootLayout.h"
 #include "Currency/CurrencyComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -80,6 +85,19 @@ namespace RestSpotStyle
 		AddToRow(Row, Tree->ConstructWidget<USpacer>(USpacer::StaticClass()))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
 
+	/** S-39 (as the battle cards, S-24): one line that shrinks to fit its place, never wraps or runs into the next panel. */
+	UScaleBox *MakeShrinkFit(UWidgetTree *Tree, UTextBlock *Text)
+	{
+		UScaleBox *Fit = Tree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
+		Fit->SetStretch(EStretch::ScaleToFit);
+		Fit->SetStretchDirection(EStretchDirection::DownOnly);
+		if (UScaleBoxSlot *TextSlot = Cast<UScaleBoxSlot>(Fit->AddChild(Text)))
+		{
+			TextSlot->SetHorizontalAlignment(HAlign_Left);
+		}
+		return Fit;
+	}
+
 	/** A left-column row: its label, and a badge on the right. */
 	UButton *MakeRow(UWidgetTree *Tree, UVerticalBox *Rows, const FText &Label, TObjectPtr<UTextBlock> *OutLabel = nullptr,
 					 TObjectPtr<UTextBlock> *OutBadge = nullptr)
@@ -87,7 +105,7 @@ namespace RestSpotStyle
 		UHorizontalBox *Content = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		UTextBlock *LabelText = MakeText(Tree, RowFontSize, TextColor, true);
 		LabelText->SetText(Label);
-		AddToRow(Content, LabelText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		AddToRow(Content, MakeShrinkFit(Tree, LabelText))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		UTextBlock *Badge = MakeText(Tree, LineFontSize, CyanColor, true);
 		AddToRow(Content, Badge, FMargin(WordGap, 0.0f, 0.0f, 0.0f));
 		UButton *Button = MakeRowPlate(Tree, Content);
@@ -212,8 +230,7 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		{
 			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 			UTextBlock *Name = MakeText(WidgetTree, LineFontSize, TextColor, true);
-			Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);
-			AddToRow(Line, MakeSized(WidgetTree, MemberNameWidth, 0.0f, Name));
+			AddToRow(Line, MakeSized(WidgetTree, MemberNameWidth, 0.0f, MakeShrinkFit(WidgetTree, Name)), FMargin(0.0f), VAlign_Center);
 			UProgressBar *HP = nullptr;
 			UTextBlock *HPValue = nullptr;
 			AddToRow(Line, MakeSized(WidgetTree, PoolBarWidth, BarWithValueHeight, MakeBarWithValue(WidgetTree, HPColor, HP, HPValue)),
@@ -256,7 +273,8 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		AddToColumn(Side, SideFoot, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 		SideNote = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
 		AddToColumn(Side, SideNote, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
-		AddToRow(Body, MakeSized(WidgetTree, SideWidth, 0.0f, MakePanel(WidgetTree, Side)), FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Top);
+		SidePanel = MakeSized(WidgetTree, SideWidth, 0.0f, MakePanel(WidgetTree, Side));
+		AddToRow(Body, SidePanel, FMargin(PanelGap, 0.0f, 0.0f, 0.0f), VAlign_Top);
 		AddToColumn(Main, Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 		HintBar = MakeHintBar(WidgetTree);
@@ -393,7 +411,7 @@ void URestSpotWidget::Refresh()
 	const ERestService Service = Here ? Here->GetService() : ERestService::None;
 	const UTrialData *Trial = Run ? Run->GetActiveTrial() : nullptr;
 	const FText TrialName = Trial && !Trial->Name.IsEmpty() ? Trial->Name : LOCTEXT("TrialTitle", "Trial");
-	const FText Kind = WoRGameNames::GetRestServiceName(Service);
+	const FText Kind = GetSpotKindName(Here);
 	SubtitleText->SetText(Kind.IsEmpty() ? TrialName : FText::Format(LOCTEXT("Subtitle", "{0} · {1}"), Kind, TrialName));
 	const APlayerController *PC = GetOwningPlayer();
 	const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
@@ -499,7 +517,9 @@ void URestSpotWidget::RefreshSide()
 	const bool bOnClient = World && World->GetNetMode() == NM_Client;
 	const ATrialRestSpot *Here = Spot.Get();
 	const bool bVotePanel = IsLit(ReviveButton) && IsVoteOpen();
-	SetShown(PartyPanel, !bVotePanel);
+	// S-39 (BUILD.md §4): the Extract confirm stands over the rows alone, so it covers neither panel.
+	SetShown(PartyPanel, !bVotePanel && !bConfirmingLeave);
+	SetShown(SidePanel, !bConfirmingLeave);
 	TArray<TPair<FText, FText>> Lines;
 	TArray<FLinearColor> Colors;
 	FText Heading;
@@ -723,13 +743,15 @@ void URestSpotWidget::HandleLevelUpClicked()
 void URestSpotWidget::HandleInventoryClicked()
 {
 	APlayerController *PC = GetOwningPlayer();
-	WoRRestSpot::StepAway(GetWorld());
 	CloseMenu();
 	// S-29: the approved inventory screen (B-441, has Give); the old page only where no root layout exists.
-	if (!UInventoryScreenWidget::Open(PC))
+	if (UInventoryScreenWidget::Open(PC))
 	{
-		UInventoryWidget::Open(PC);
+		ReturnHereAfterScreens(PC);  // S-39: still at the spot, so Back comes here
+		return;
 	}
+	WoRRestSpot::StepAway(GetWorld());
+	UInventoryWidget::Open(PC);
 }
 
 void URestSpotWidget::HandleServiceClicked()
@@ -814,10 +836,72 @@ void URestSpotWidget::HandleInviteClicked()
 {
 	APlayerController *PC = GetOwningPlayer();
 	CloseMenu();
-	if (!UInviteScreenWidget::Open(PC))
+	if (UInviteScreenWidget::Open(PC))
 	{
-		UInviteWidget::Open(PC);
+		ReturnHereAfterScreens(PC);  // S-39
+		return;
 	}
+	UInviteWidget::Open(PC);
+}
+
+void URestSpotWidget::ReturnHereAfterScreens(APlayerController *PC, int32 TicksLeft)
+{
+	const AWoRHubController *Hub = Cast<AWoRHubController>(PC);
+	UWoRRootLayout *Root = Hub ? Hub->GetRootLayout() : nullptr;
+	if (Root && !Root->HasActiveScreen() && TicksLeft > 0)
+	{
+		// The stack shows a pushed screen only after its transition, so wait for it before asking to be told when all close.
+		PC->GetWorldTimerManager().SetTimerForNextTick([WeakPC = TWeakObjectPtr<APlayerController>(PC), TicksLeft]()
+		{
+			if (APlayerController *Again = WeakPC.Get())
+			{
+				ReturnHereAfterScreens(Again, TicksLeft - 1);
+			}
+		});
+		return;
+	}
+	if (!Root || !Root->HasActiveScreen())
+	{
+		UE_LOG(LogWoRUI, Warning, TEXT("[RestSpot] No screen showed after the rest menu: no way back, so the party steps away from the spot"));
+		WoRRestSpot::StepAway(PC ? PC->GetWorld() : nullptr);
+		return;
+	}
+	// shortcut: a later RunWhenAllClosed (pause menu, hand-over) replaces this one, and the party stays at the spot until it rests or leaves; queue the waiters if that ever matters.
+	Root->RunWhenAllClosed([WeakPC = TWeakObjectPtr<APlayerController>(PC)]()
+	{
+		APlayerController *Back = WeakPC.Get();
+		const UGameInstance *GI = Back ? Back->GetGameInstance() : nullptr;
+		const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+		if (Run && Run->IsAtRestSpot())
+		{
+			UE_LOG(LogWoRUI, Log, TEXT("[RestSpot] The screen opened from the rest menu closed: back to the rest menu (S-39)"));
+			Open(Back);
+		}
+	});
+}
+
+FText URestSpotWidget::GetSubtitle() const
+{
+	return SubtitleText ? SubtitleText->GetText() : FText::GetEmpty();
+}
+
+FText URestSpotWidget::GetSpotKindName(const ATrialRestSpot *Spot)
+{
+	if (!Spot)
+	{
+		return FText::GetEmpty();
+	}
+	const FText Service = WoRGameNames::GetRestServiceName(Spot->GetService());
+	if (!Service.IsEmpty())
+	{
+		return Service;
+	}
+	if (Spot->IsMiniBossSpot())
+	{
+		// Q-450: the opponent's name, never its rank.
+		return Spot->GetOpponentName().IsEmpty() ? LOCTEXT("KindFoe", "A foe's spot") : Spot->GetOpponentName();
+	}
+	return Spot->IsRunStartSpot() ? LOCTEXT("KindEntrance", "Entrance") : LOCTEXT("KindWild", "In the wild");  // ER-09c3
 }
 
 void URestSpotWidget::Close()
