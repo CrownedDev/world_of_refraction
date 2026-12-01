@@ -86,13 +86,15 @@ def screen_points_bought():
 
 
 GEAR = [dict(kind="Sword", tier="E"), dict(kind="Axe", tier="E"), dict(kind="Bow", tier="E"),
-        dict(kind="Shield", tier="E"), dict(kind="Adapter", tier="F"), dict(kind="Adapter", tier="F", col=ELEMENT["Water"])]
+        dict(kind="Shield", tier="E"), dict(kind="Adapter", tier="F"), dict(kind="Adapter", tier="F", col=ELEMENT["Water"]),
+        dict(kind="Potion", tier="F", col=ELEMENT["Water"]), dict(kind="Potion", tier="F"), dict(kind="Crystal", tier="F", col=ELEMENT["Fire"]),
+        dict(kind="Coat", tier="F"), dict(kind="Coat", tier="E")]
 
 
 def screen_gear():
     im, d = canvas("world")
     top(d, 1)
-    stock_left(d, "Starter gear", "6 pieces", ["All", "Sword"], GEAR, 1, legend="can't buy (why: on the right)", cart=False)
+    stock_left(d, "For the next run", "11 for sale", ["All", "Sword", "Adapter", "Potion", "Coat"], GEAR, 1, legend="can't buy (why: on the right)", cart=False)
     middle_details(d, "Hand Axe", "E", "Axe", None, "Axe  ·  one hand  ·  next run only",
                    [("Power", "40"), ("Scaling", "Body C"), ("Speed", "Normal"), ("Cells", "1")], [],
                    "Lent for one run: it joins Garrick's gear at the trial's start and leaves when the run ends.")
