@@ -136,6 +136,33 @@ void FFallenAttackerHomeSpec::Define()
 		TestTrue(TEXT("still beside its target"), IsBesideTarget());
 	});
 
+	It("S-40: a fight reset mid-move lands the fallen attacker at its slot at once (nothing moves on into the next fight)", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		Fall();
+		Executor->PlayReturnStep(Attacker, NewObject<UAbilityData>(GetTransientPackage()));
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_HALFWAY);
+
+		Executor->ResetForCombat();
+
+		TestTrue(TEXT("at its home slot at once"), IsAtHomeSlot());
+		TestFalse(TEXT("no move back left running"), Executor->FallenDashActor.IsValid());
+	});
+
+	It("S-40: a revive mid-move lands the attacker at its slot and ends the move", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		Fall();
+		Executor->PlayReturnStep(Attacker, NewObject<UAbilityData>(GetTransientPackage()));
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_HALFWAY);
+
+		Attacker->FindComponentByClass<UCharacterDataComponent>()->bIsAlive = true;
+		TestWorld->Tick(1);
+
+		TestTrue(TEXT("at its home slot"), IsAtHomeSlot());
+		TestFalse(TEXT("the move ended"), Executor->FallenDashActor.IsValid());
+	});
+
 	It("S-40: never moves a fallen character to a slot recorded for someone else", [this]()
 	{
 		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;

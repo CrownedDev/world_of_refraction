@@ -143,6 +143,7 @@ void UActionExecutor::Deinitialize()
 	SkillEffectManagerRef = nullptr;
 	UnbindDefenseSystemEvents();
 	CancelAsyncAction(); // Clean up any pending action
+	EndFallenHomeDash(); // S-40: no move back runs on after the fight
 
 	Super::Deinitialize();
 }
@@ -2790,6 +2791,7 @@ void UActionExecutor::ResetForCombat()
 		CurrentExecutionContext->PendingInfusionHPCost = 0;
 		CancelAsyncAction();
 	}
+	EndFallenHomeDash(); // S-40: a fallen actor still on its way lands now, not in the next fight
 
 	if (UWorld *World = GetWorld())
 	{

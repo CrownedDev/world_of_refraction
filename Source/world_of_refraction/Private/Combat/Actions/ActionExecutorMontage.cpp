@@ -365,12 +365,15 @@ void UActionExecutor::StepFallenHomeDash()
 	AActor *Actor = FallenDashActor.Get();
 	UWorld *World = GetWorld();
 	const float Alpha = World ? (World->GetTimeSeconds() - FallenDashStartTime) / FALLEN_HOME_DASH_SECONDS : 1.0f;
-	if (!Actor || Alpha >= 1.0f)
+	const UCharacterDataComponent *ActorComp = Actor ? GetCharacterDataComponent(Actor) : nullptr;
+	const bool bRevived = ActorComp && ActorComp->bIsAlive;
+	if (!Actor || Alpha >= 1.0f || bRevived)
 	{
 		EndFallenHomeDash();
 		return;
 	}
-	Actor->SetActorLocation(FMath::Lerp(FallenDashStart, FallenDashEnd, FMath::Max(Alpha, 0.0f)));
+	Actor->SetActorLocation(FMath::Lerp(FallenDashStart, FallenDashEnd, FMath::Max(Alpha, 0.0f)), false, nullptr,
+							ETeleportType::TeleportPhysics);
 	World->GetTimerManager().SetTimerForNextTick(this, &UActionExecutor::StepFallenHomeDash);
 }
 
@@ -383,7 +386,8 @@ void UActionExecutor::EndFallenHomeDash()
 		return;
 	}
 	Actor->SetActorLocation(FallenDashEnd, false, nullptr, ETeleportType::TeleportPhysics);
-	if (UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor))
+	UCombatAnimInstance *Anim = ChainActor.Get() != Actor ? GetCombatAnimInstance(Actor) : nullptr; // a new action of its own keeps its hold
+	if (Anim)
 	{
 		Anim->SetHoldDowned(false); // home: the downed pose plays here
 	}
