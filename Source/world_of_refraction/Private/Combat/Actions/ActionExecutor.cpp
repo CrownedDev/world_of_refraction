@@ -6224,12 +6224,14 @@ void UActionExecutor::ApplySkillEffects(
 			// stat-modifier effects keep the Magnitude*100 percentage shape. Cluster 4: both
 			// halves scaled by the tier-gap effect-magnitude multiplier (EffMagMult).
 			// B-170d: the action effects count whole actions: authored Value, unscaled.
+			// S-8: Magnitude 0 reads Value, as the card text and item / reaction paths do (a heal over time of Value 8 heals 8).
 			const int32 RuntimeValue =
 				SkillEffectClassification::CountsWholeActions(P.EffectType) ? P.Value :
 				(P.EffectType == ESkillEffectType::StatusIncrease ||
 				 P.EffectType == ESkillEffectType::StatusDecrease ||
 				 P.EffectType == ESkillEffectType::DOT ||
-				 SkillEffectClassification::IsNegate(P.EffectType)) // B-042j2: Value = the damage negated
+				 SkillEffectClassification::IsNegate(P.EffectType) || // B-042j2: Value = the damage negated
+				 P.Magnitude <= 0.0f)
 					? FMath::RoundToInt(P.Value * EffMagMult)
 					: FMath::RoundToInt(P.Magnitude * 100.0f * EffMagMult);
 

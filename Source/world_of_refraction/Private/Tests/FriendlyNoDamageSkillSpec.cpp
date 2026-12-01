@@ -10,6 +10,7 @@
 #include "DefenseOutcomeRecorder.h"
 #include "ElementDamageRecorder.h"
 #include "Character/CharacterDataComponent.h"
+#include "Combat/CombatConstants.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/Defense/DefenseSystem.h"
@@ -33,6 +34,9 @@ namespace
 	constexpr int32 FRIENDLY_SPEC_BATTLE_SEED = 621;
 	constexpr int32 FRIENDLY_SPEC_SETTLE_FRAMES = 1100;
 	constexpr int32 FRIENDLY_SPEC_TWO_HITS = 2;
+	constexpr int32 FRIENDLY_SPEC_HEAL_PERCENT = 25;
+	constexpr int32 FRIENDLY_SPEC_HOT_PER_TURN = 8;
+	constexpr int32 FRIENDLY_SPEC_HURT = 60;
 
 	const TCHAR *FRIENDLY_SPEC_ALLY_SPELL = TEXT("/Game/Data/Pool/Generic/Spells/Enhancement/DA_Spell_Might.DA_Spell_Might");
 	const TCHAR *FRIENDLY_SPEC_SELF_SPELL = TEXT("/Game/Data/Spells/Fire/Restoration/DA_Spells_Fire_Cauterize.DA_Spells_Fire_Cauterize");
@@ -73,6 +77,8 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 		int32 DefendedImpacts = 0;
 		bool bTargetBuffed = false;
 		bool bTurnMovedOn = false;
+		int32 TargetMaxHP = 0;
+		float HealOverTimeValue = -1.0f;
 	};
 
 	template <typename TSkill>
@@ -157,6 +163,11 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 		HeroStats->MaxEP = FRIENDLY_SPEC_START_EP;
 		HeroStats->CurrentEP = FRIENDLY_SPEC_START_EP;
 		AActor *Target = bOnAlly ? Ally : Hero;
+		if (UCharacterDataComponent *TargetStats = Target->FindComponentByClass<UCharacterDataComponent>())
+		{
+			TargetStats->ServerTakeDamage(FRIENDLY_SPEC_HURT);
+			Outcome.TargetMaxHP = TargetStats->MaxHP;
+		}
 		TStrongObjectPtr<UDefenseOutcomeRecorder> Defenses(NewObject<UDefenseOutcomeRecorder>());
 		Defenses->Listen(Defense, Target);
 		TStrongObjectPtr<UElementDamageRecorder> Hits(NewObject<UElementDamageRecorder>());
@@ -194,6 +205,13 @@ BEGIN_DEFINE_SPEC(FFriendlyNoDamageSkillSpec, "WoR.Combat.FriendlyNoDamageSkill"
 		Outcome.Hits = Hits->Entries.Num();
 		Outcome.DefendedImpacts = Defenses->ImpactIndices.Num();
 		Outcome.bTargetBuffed = Effects->HasEffectOfType(Target, ESkillEffectType::DefenseBuff);
+		for (const FActiveSkillEffect &Held : Effects->GetActiveEffects(Target))
+		{
+			if (Held.EffectType == ESkillEffectType::HealthRestore)
+			{
+				Outcome.HealOverTimeValue = Held.EffectValue;
+			}
+		}
 		Outcome.bTurnMovedOn = Orchestrator->GetCurrentActor() != Hero;
 		return Outcome;
 	}
@@ -282,6 +300,34 @@ void FFriendlyNoDamageSkillSpec::Define()
 			Buff->RemoveFromRoot();
 			Buff = MakeBuff<USpellData>(ETargetType::Ally);
 			TestNoHit(TEXT("Ally spell"), RunBuff(Buff, /*bOnAlly*/ true, /*bInstantImpacts*/ true));
+		});
+	});
+
+	Describe("a heal payload authored with Value and Magnitude 0 (S-8)", [this]()
+	{
+		It("heals by Value: an instant percent heal and a heal over time", [this]()
+		{
+			Buff = MakeBuff<USpellData>(ETargetType::Self);
+			FSkillEffectPayload &Heal = Buff->ReferencedEffects[0]->Effects[0].Payloads[0];
+			Heal.EffectType = ESkillEffectType::RestoreHPPercent;
+			Heal.Value = FRIENDLY_SPEC_HEAL_PERCENT;
+			Heal.Duration = 0;
+			Heal.ProcessTiming = ESkillEffectTiming::Immediate;
+			const FBuffOutcome Instant = RunBuff(Buff, /*bOnAlly*/ false, /*bInstantImpacts*/ true);
+			TestTrue(FString::Printf(TEXT("the heal ran (refusal: %s)"), *Instant.Refusal), Instant.bRan && Instant.Refusal.IsEmpty());
+			const int32 PercentHeal = FMath::RoundToInt(Instant.TargetMaxHP * FRIENDLY_SPEC_HEAL_PERCENT / CombatConstants::STAT_PERCENT_DIVISOR);
+			TestEqual(TEXT("healed Value % of max HP, up to the HP lost (damage is negative)"), Instant.TargetDamage,
+					  -FMath::Min(PercentHeal, FRIENDLY_SPEC_HURT));
+
+			Buff->RemoveFromRoot();
+			Buff = MakeBuff<USpellData>(ETargetType::Ally);
+			FSkillEffectPayload &HoT = Buff->ReferencedEffects[0]->Effects[0].Payloads[0];
+			HoT.EffectType = ESkillEffectType::HealthRestore;
+			HoT.Value = FRIENDLY_SPEC_HOT_PER_TURN;
+			const FBuffOutcome OverTime = RunBuff(Buff, /*bOnAlly*/ true, /*bInstantImpacts*/ true);
+			TestTrue(FString::Printf(TEXT("the heal over time ran (refusal: %s)"), *OverTime.Refusal), OverTime.bRan && OverTime.Refusal.IsEmpty());
+			TestEqual(TEXT("the ally holds a heal over time of Value HP a turn"), OverTime.HealOverTimeValue,
+					  static_cast<float>(FRIENDLY_SPEC_HOT_PER_TURN));
 		});
 	});
 
