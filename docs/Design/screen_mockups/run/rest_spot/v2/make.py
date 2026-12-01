@@ -93,7 +93,7 @@ save(im, OUT, "1b_rest_menu_vendor.png")
 
 
 # ---- 2: Level up. One member at a time (LT / RT), three pillar rows, then the Rest point row: points for sale here
-#         (Crown, 2026-12-01; start area 1 per hero, found spots no limit). Points to place sit beside the Prisms. A on
+#         (Crown, 2026-12-01: "1 available", "None"; start area 1 per hero, found spots no limit, mini-boss spots none). Points to place sit beside the Prisms. A on
 #         the Rest point row buys a point; with no points to place, A on a pillar buys one and places it there.
 def counter(d, x, label, value):
     d.regular_polygon((x + 10, 56, 9), 4, rotation=45, fill=CYAN)
@@ -131,7 +131,7 @@ def level_up(lit, points, for_sale, prisms, price, afford=True):
     sold_out = for_sale == 0
     cut(d, (48, y, 700, y + 72), TEAL if on_rest else PLATE, CYAN if on_rest else STEEL, 10)
     text(d, (68, y + 12), "Rest point", 22, True, OFF if sold_out else TXT)
-    text(d, (68, y + 44), "None for sale here" if sold_out else "%d for sale" % for_sale, 15, fill=OFF if sold_out else DIM)
+    text(d, (68, y + 44), "None" if sold_out else "%d available" % for_sale, 15, fill=OFF if sold_out else DIM)
     if not sold_out:
         d.regular_polygon((548, y + 36, 9), 4, rotation=45, fill=EP)
         text(d, (680, y + 36), "%d Prisms" % price, 20, True, EP if afford else KILL, anchor="rm")
@@ -141,7 +141,7 @@ def level_up(lit, points, for_sale, prisms, price, afford=True):
         text(d, (750, 162), "Rest point", 24, True)
         d.line((750, 206, 1214, 206), fill=STEEL)
         if sold_out:
-            text(d, (750, 224), "None for sale here.", 16, True, DIM)
+            text(d, (750, 224), "None.", 16, True, DIM)
         else:
             text(d, (750, 224), "Buy a point to place: %d Prisms" % price, 18, True, TXT if afford else OFF)
             if not afford:
@@ -170,7 +170,8 @@ save(level_up(1, 1, 1, "1,420", 20), OUT, "2_level_up.png")
 save(level_up(1, 0, 1, "1,420", 20), OUT, "2a_level_up_buy.png")
 save(level_up(3, 0, 1, "1,420", 20), OUT, "2d_level_up_rest_point.png")
 save(level_up(3, 0, 1, "12", 20, afford=False), OUT, "2b_level_up_cant_afford.png")
-save(level_up(1, 0, 0, "1,400", 20), OUT, "2c_level_up_none_left.png")
+# A mini-boss spot sells none; its free point is already added to Points (GiveFreePoints, D-289).
+save(level_up(1, 1, 0, "1,400", 20), OUT, "2c_level_up_mini_boss.png")
 
 # ---- 3: co-op revive vote. Everyone outside a fight must agree.
 im, d = canvas("world")
