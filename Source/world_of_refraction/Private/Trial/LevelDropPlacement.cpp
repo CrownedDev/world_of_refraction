@@ -80,11 +80,15 @@ int32 WoRLevelDrops::GetLiveLevel(const UWorld *World, const FPartyMember &Membe
 		return Comp->GetWorldStat(Pillar);
 	}
 	const UTrialRunSubsystem *Run = LevelDropRun(World);
-	const int32 Earned = Run ? Run->GetRunEarnedLevels(UPoolSubsystem::GetCharacterKey(Member), Pillar) : 0;
+	const FName MemberKey = UPoolSubsystem::GetCharacterKey(Member);
+	const int32 Earned = Run ? Run->GetRunEarnedLevels(MemberKey, Pillar) : 0;
 	const int32 HeadStart = Pillar == EWorldPillar::Mind ? Member.HeadStartMind : Pillar == EWorldPillar::Body ? Member.HeadStartBody : Member.HeadStartSpirit;
+	const bool bInRun = Run && Run->IsRunActive();
 	// D-237
-	const int32 Kept = Run && Run->IsRunActive() ? 0 : Member.GetKept(Pillar);
-	return FMath::Min(AssetLevel(*Member.CharacterData, Pillar) + HeadStart + Earned + Kept, WorldStatConstants::LIVE_MAX);
+	const int32 Kept = bInRun ? 0 : Member.GetKept(Pillar);
+	// D-289
+	const int32 Base = bInRun ? Run->GetRunStartLevel(MemberKey, Pillar) : AssetLevel(*Member.CharacterData, Pillar);
+	return FMath::Min(Base + HeadStart + Earned + Kept, WorldStatConstants::LIVE_MAX);
 }
 
 int32 WoRLevelDrops::GetOverCap(const UWorld *World, const FPartyMember &Member, EWorldPillar Pillar)
@@ -98,14 +102,19 @@ bool WoRLevelDrops::IsPillarFull(const UWorld *World, const FPartyMember &Member
 	return GetLiveLevel(World, Member, Pillar) >= WorldStatConstants::LIVE_MAX && GetOverCap(World, Member, Pillar) >= OverCapRules::MAX_PER_PILLAR;
 }
 
-int32 WoRLevelDrops::GetPointPrice(const UWorld *World, const FPartyMember &Member)
+int32 WoRLevelDrops::GetPointPriceAfter(int32 Bought)
+{
+	return EconomyYield::Constants::WORLDSTAT_BUY_BASE_COST + FMath::Max(0, Bought) * EconomyYield::Constants::WORLDSTAT_BUY_COST_STEP;
+}
+
+int32 WoRLevelDrops::GetPointPrice(const UWorld *World, const FPartyMember &Member, int32 PriceScale)
 {
 	const UTrialRunSubsystem *Run = LevelDropRun(World);
 	const int32 Bought = Run ? Run->GetRunLevelPurchases(UPoolSubsystem::GetCharacterKey(Member)) : 0;
-	return EconomyYield::Constants::WORLDSTAT_BUY_BASE_COST + Bought * EconomyYield::Constants::WORLDSTAT_BUY_COST_STEP;
+	return GetPointPriceAfter(Bought) * FMath::Max(1, PriceScale);
 }
 
-FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet)
+FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet, int32 PriceScale)
 {
 	UTrialRunSubsystem *Run = LevelDropRun(World);
 	if (!Run || !Run->IsRunActive() || !Member.CharacterData)
@@ -128,7 +137,7 @@ FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCur
 		const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
 		Wallet = Player ? Player->GetWallet() : nullptr;
 	}
-	const int32 Price = GetPointPrice(World, Member);
+	const int32 Price = GetPointPrice(World, Member, PriceScale);
 	if (!Wallet || !Wallet->Spend(ECurrencyType::Gold, Price))  // D-159
 	{
 		return FText::Format(LOCTEXT("BuyTooFew", "Not enough {1}."), FText::AsNumber(Price), WoRGameNames::GetCurrencyName(ECurrencyType::Gold));
@@ -136,7 +145,7 @@ FText WoRLevelDrops::TryBuyPoint(UWorld *World, const FPartyMember &Member, UCur
 	const FName MemberKey = UPoolSubsystem::GetCharacterKey(Member);
 	Run->AddUnspentLevels(MemberKey, 1);
 	Run->AddRunLevelPurchase(MemberKey);
-	UE_LOG(LogTemp, Log, TEXT("[LevelDrops] %s bought a point for %d (next: %d)"), *MemberKey.ToString(), Price, GetPointPrice(World, Member));
+	UE_LOG(LogTemp, Log, TEXT("[LevelDrops] %s bought a point for %d (next: %d)"), *MemberKey.ToString(), Price, GetPointPrice(World, Member, PriceScale));
 	return FText::GetEmpty();
 }
 

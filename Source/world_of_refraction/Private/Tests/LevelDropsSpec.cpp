@@ -118,11 +118,12 @@ void FLevelDropsSpec::Define()
 		{
 			return;
 		}
-		TestEqual(TEXT("live mind +1"), Comp->GetWorldStat(EWorldPillar::Mind), LEVEL_DROPS_TEST_ASSET_MIND + 1);
-		TestEqual(TEXT("body untouched"), Comp->GetWorldStat(EWorldPillar::Body), 0);
+		// D-289: in a run the base is the run start, not the asset's Mind
+		TestEqual(TEXT("live mind +1"), Comp->GetWorldStat(EWorldPillar::Mind), RunStartRules::PILLAR_LEVEL + 1);
+		TestEqual(TEXT("body untouched"), Comp->GetWorldStat(EWorldPillar::Body), RunStartRules::PILLAR_LEVEL);
 		TestEqual(TEXT("none left"), Run->GetUnspentLevels(KeyOf(Member)), 0);
 		Comp->SeedWorldStats();
-		TestEqual(TEXT("re-seed keeps the run's level"), Comp->GetWorldStat(EWorldPillar::Mind), LEVEL_DROPS_TEST_ASSET_MIND + 1);
+		TestEqual(TEXT("re-seed keeps the run's level"), Comp->GetWorldStat(EWorldPillar::Mind), RunStartRules::PILLAR_LEVEL + 1);
 	});
 
 	It("places points only at a rest spot; the price climbs per character (B-363, Q-156)", [this]()
@@ -179,7 +180,7 @@ void FLevelDropsSpec::Define()
 		TestTrue(TEXT("placed"), WoRLevelDrops::TryPlaceLevel(TestWorld->GetWorld(), PartyOf(Absent), EWorldPillar::Spirit).IsEmpty());
 		TestNull(TEXT("not spawned"), WoRLevelDrops::FindSpawnedMember(TestWorld->GetWorld(), PartyOf(Absent)));
 		TestEqual(TEXT("run holds it"), Run->GetRunEarnedLevels(UPoolSubsystem::GetCharacterKey(Absent), EWorldPillar::Spirit), 1);
-		TestEqual(TEXT("live reads it"), WoRLevelDrops::GetLiveLevel(TestWorld->GetWorld(), PartyOf(Absent), EWorldPillar::Spirit), 1);
+		TestEqual(TEXT("live reads it"), WoRLevelDrops::GetLiveLevel(TestWorld->GetWorld(), PartyOf(Absent), EWorldPillar::Spirit), RunStartRules::PILLAR_LEVEL + 1);
 	});
 
 	It("refuses with nothing waiting", [this]()
@@ -294,7 +295,7 @@ void FLevelDropsSpec::Define()
 			return;
 		}
 		Comp->ResetRunWorldStats();
-		TestEqual(TEXT("body back to the asset"), Comp->GetWorldStat(EWorldPillar::Body), 0);
+		TestEqual(TEXT("body back to the run start (D-289)"), Comp->GetWorldStat(EWorldPillar::Body), RunStartRules::PILLAR_LEVEL);
 		TestEqual(TEXT("run forgot it"), Run->GetRunEarnedLevels(UPoolSubsystem::GetCharacterKey(Member), EWorldPillar::Body), 0);
 	});
 
