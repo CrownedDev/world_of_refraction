@@ -596,7 +596,7 @@ int32 UPoolSubsystem::TakeRunFoundItems()
     {
         OnPoolItemsChanged.Broadcast();
     }
-    UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer: the run was quit, %d item(s) found in it are taken back (D-176)"), Taken);
+    UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer: the run ended without its finds (a quit or out of wipes), %d item(s) found in it are taken back (D-176, D-189)"), Taken);
     return Taken;
 }
 

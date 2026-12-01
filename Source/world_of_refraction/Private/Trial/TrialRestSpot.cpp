@@ -266,7 +266,8 @@ bool WoRRestSpot::LeaveRun(UWorld *World)
 
 FText WoRRestSpot::GetLeaveConfirmText()
 {
-	return LOCTEXT("ExtractConfirm", "Extract? You keep part of what you earned. Full rewards only for finishing the trial or falling in battle.");
+	// ER-65d (D-189): boss beaten full, extract half, out of wipes a quarter
+	return LOCTEXT("ExtractConfirm", "Extract? You keep half of what you earned. Full rewards only for finishing the trial; falling in battle keeps a quarter.");
 }
 
 void ATrialRestSpot::Interact(APawn *Pawn)
