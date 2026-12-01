@@ -58,6 +58,17 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
   spells are the numbered slots (Y in the set flips to them, as `2_skills`). Items as the Generic.
 - **Caster (Refractor):** the **Innate** entry is always first ("Spells n/m"); In this set: its element; spells are
   the numbered slots. "+ Add gear" and Items are locked rows saying why (no gear needed, no items).
+- **Caster middle (Crown, 2026-12-01):** no "In this set" header; the middle is headed **Skills** with the numbered
+  slots, and skill rows don't repeat the element.
+
+### Broken Darkness (`6_broken_darkness.png`, draft)
+- **Left, "Skill pools"** with **Budget n / 48** (`BD_SPELL_BUDGET`) where the cells sit: the **Darkness** pool first
+  (Innate, the base), then one pool per element it can absorb (Fire, Water, Earth, Wind, Light, Lightning, Void; never
+  Reality), each "Skills n/6" (`MAX_EQUIPPED_SLOT_POOL`). No gear or items rows.
+- **Middle:** the lit pool's skills, numbered 1-6. **Right:** the pool, "Castable while <element> is absorbed", budget
+  used, and how absorbing works (parry or block that element's hit).
+- Data: `FCombatLoadout::InnateSpells` (Darkness) and `BDSpellPools`; rules `docs/Architecture/BrokenDarkness.md`
+  (BD Spell Pools); validation `FCombatLoadout::ValidateBDSpellLoadout`.
 
 ## Data today (what the build reads)
 - Page: `UGateKitWidget::Open` (`GateKitWidget.h:22`), `Load` (`GateKitWidget.cpp:55`), `LoadMemberPick` (`:62`),

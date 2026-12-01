@@ -240,17 +240,22 @@ def screen_skills():
 
 
 def overview_panels(d, title, sub, pieces, picks, slots, stats, word="Skills", hint="A: select it to change its pieces and skills."):
-    """The overview's middle (what the lit entry holds, then its numbered slots) and right (its numbers)."""
+    """The overview's middle (what the lit entry holds, then its numbered slots) and right (its numbers).
+    No pieces (the Caster): the middle is just the numbered slots, headed by the word."""
     panel(d, (MX0, TOP, MX1, BOTTOM))
-    text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
     x0, x1, y = MX0 + 18, MX1 - 18, TOP + 46
-    for lead, name, kind, col in pieces:
-        y = mini_row(d, x0, x1, y, lead, name, kind, col) if kind else mini_row(d, x0, x1, y, "+", name, empty=True)
-    text(d, (x0, y + 8), word, 15, True, DIM)
-    text(d, (x1, y + 10), "%d / %d" % (len(picks), slots), 13, True, DIM, anchor="ra")
-    y += 32
+    if pieces:
+        text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
+        for lead, name, kind, col in pieces:
+            y = mini_row(d, x0, x1, y, lead, name, kind, col) if kind else mini_row(d, x0, x1, y, "+", name, empty=True)
+        text(d, (x0, y + 8), word, 15, True, DIM)
+        text(d, (x1, y + 10), "%d / %d" % (len(picks), slots), 13, True, DIM, anchor="ra")
+        y += 32
+    else:
+        text(d, (MX0 + 18, TOP + 14), word, 17, True)
+        text(d, (x1, TOP + 16), "%d / %d" % (len(picks), slots), 13, True, DIM, anchor="ra")
     for n, (sname, src, ep) in enumerate(picks, 1):
-        y = mini_row(d, x0, x1, y, str(n), sname + "   " + src, right=ep)
+        y = mini_row(d, x0, x1, y, str(n), sname + ("   " + src if src else ""), right=ep)
     for n in range(len(picks) + 1, slots + 1):
         y = mini_row(d, x0, x1, y, str(n), "Empty %s slot" % word.lower()[:-1], empty=True)
     panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
@@ -292,21 +297,47 @@ def screen_refractor():
     dk = ELEMENT["Darkness"]
     top(d, 1, "Caster")
     y = gear_head(d, TOP, 0)
-    y = entry(d, y, "Innate", "Crystal", dk, sub="Darkness · cast from within", focus=True, count="Spells 2/3")
+    y = entry(d, y, "Innate", "Crystal", dk, sub="Darkness · cast from within", focus=True, count="Skills 2/3")
     y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
     y = section(d, y + 6, "Items", "none")
     entry(d, y, "Items", locked="Casters carry no items")
     overview_panels(d, "Innate", "Darkness · the Caster's own element",
-                    [("Element", "Darkness", "Crystal", dk)],
-                    [("Shade Bolt", "Darkness", "8 EP"), ("Gloom Ward", "Darkness", "10 EP")], 3,
-                    [("Element", "Darkness"), ("Cells", "0 of 5"), ("Spells", "2 of 3")], "Spells",
-                    "A: select it to pick its spells (the spells view, as the Generic's skills).")
+                    [],
+                    [("Shade Bolt", "", "8 EP"), ("Gloom Ward", "", "10 EP")], 3,
+                    [("Element", "Darkness"), ("Cells", "0 of 5"), ("Skills", "2 of 3")], "Skills",
+                    "A: select it to pick its skills (the skills view, as the Generic's).")
     footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Select")])
+    return im
+
+
+# ---- 6: Broken Darkness (draft, 2026-12-01): a Darkness pool (Innate, the base) plus one pool per element it can
+#         absorb (Fire, Water, Earth, Wind, Light, Lightning, Void; not Reality), up to 6 skills each, all sharing one
+#         skill budget of 48 (BrokenDarkness.md:386-407, BD_SPELL_BUDGET, MAX_EQUIPPED_SLOT_POOL). No gear, no items.
+BD_POOLS = [("Darkness", "Innate · the base pool", 2), ("Fire", "absorbed from Fire hits", 1), ("Water", "", 0),
+            ("Earth", "", 0), ("Wind", "", 0), ("Light", "", 0), ("Lightning", "", 0), ("Void", "", 0)]
+
+
+def screen_broken_darkness():
+    im, d = canvas()
+    top(d, 1, "Caster · Broken Darkness")
+    text(d, (LX0, TOP), "Skill pools", 15, True, DIM)
+    text(d, (LX1, TOP + 2), "Budget 18 / 48", 13, True, DIM, anchor="ra")
+    y = TOP + 22
+    for i, (el, sub, n) in enumerate(BD_POOLS):
+        y = entry(d, y, el, "Crystal", ELEMENT[el], sub=sub or "absorbed from %s hits" % el, focus=i == 1,
+                  count="Skills %d/6" % n)
+    overview_panels(d, "Fire pool", "Castable while Fire is absorbed",
+                    [], [("Ember Lash", "", "6 EP")], 6,
+                    [("Element", "Fire"), ("Skills", "1 of 6"), ("Budget used", "4 of 48")], "Skills",
+                    "Parry or block a Fire hit to absorb it: this pool becomes the one you cast from. "
+                    "A: select it to pick its skills.")
+    footer(d, [("Q / E", "Member"), ("↑↓", "Pool"), ("A", "Select")])
     return im
 
 
 if __name__ == "__main__":
     save(screen_overview(), HERE, "0_overview.png")
+    save(screen_broken_darkness(), HERE, "6_broken_darkness.png")
     save(screen_gear(), HERE, "1_gear.png")
     save(screen_skills(), HERE, "2_skills.png")
     save(screen_resonator(), HERE, "4_resonator.png")
