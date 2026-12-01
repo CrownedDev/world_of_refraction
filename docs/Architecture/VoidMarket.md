@@ -28,3 +28,4 @@ The hub's lasting-upgrades service (D-288): V as a shady dealer sells upgrades t
 | Date | Change | Branch |
 |---|---|---|
 | 2026-12-01 | Built: data asset, subsystem, save, debug, Gate / kit / tally / payout hooks, placeholder page, merchant routing (D-288). Priced in Gold after checking what the run end pays. | `feature/void-market` |
+| 2026-12-01 | S-15 (editor shot at 720p: the last row ran over the key hints): the rows sit in a `UScrollBox` filling the panel's leftover height; `Refresh` scrolls the lit row into view (Forms screen pattern). | `fix/S-15-void-market-scroll` |
