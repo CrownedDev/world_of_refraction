@@ -112,6 +112,7 @@ void UPortalShopWidget::MoveMember(int32 Delta)
 	if (Count > 0)
 	{
 		Member = (Member + Delta + Count) % Count;
+		Row = 0;  // S-19: a new hero starts at the first row
 		Message = FText::GetEmpty();
 		Refresh();
 	}

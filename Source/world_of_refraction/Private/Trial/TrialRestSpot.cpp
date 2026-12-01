@@ -224,7 +224,7 @@ bool WoRRestSpot::SellsPointsHere(const UWorld *World)
 int32 WoRRestSpot::GetPointPriceHere(const UWorld *World, const FPartyMember &Member)
 {
 	const ATrialRestSpot *Spot = FindRestingSpot(World);
-	return WoRLevelDrops::GetPointPrice(World, Member, Spot && Spot->IsRunStartSpot() ? 1 : FOUND_SPOT_PRICE_SCALE);
+	return Spot && Spot->IsRunStartSpot() ? RUN_START_SPOT_POINT_PRICE : WoRLevelDrops::GetPointPrice(World, Member, FOUND_SPOT_PRICE_SCALE);
 }
 
 FText WoRRestSpot::TryBuyPointHere(UWorld *World, const FPartyMember &Member, UCurrencyComponent *Wallet)
@@ -249,7 +249,7 @@ FText WoRRestSpot::TryBuyPointHere(UWorld *World, const FPartyMember &Member, UC
 	{
 		return LOCTEXT("StartSpotSold", "This rest area's point is already bought.");
 	}
-	const FText Refusal = WoRLevelDrops::TryBuyPoint(World, Member, Wallet);
+	const FText Refusal = WoRLevelDrops::TryBuyPoint(World, Member, Wallet, 1, RUN_START_SPOT_POINT_PRICE);
 	if (Refusal.IsEmpty())
 	{
 		Run->AddRunStartSpotBuy(Key);
