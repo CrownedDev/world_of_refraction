@@ -135,6 +135,35 @@ void FRunEndLoadoutSpec::Define()
 				 !Recruit->ActiveGearID.IsValid());
 	});
 
+	It("S-25: a run-start piece the run moved to another place is not put back twice", [this]()
+	{
+		if (!TestNotNull(TEXT("Pool"), Pool)) return;
+		const auto AddSword = [this]()
+		{
+			FWeaponInventoryEntry Sword;
+			Sword.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+			Sword.PersistentID = FGuid::NewGuid();
+			Pool->AddWeaponToPool(Sword);
+			return Sword.PersistentID;
+		};
+		const FGuid Starter = AddSword();
+		Pool->SetWornGear(RUN_END_LOADOUT_KEY, MakeRunEndWorn(Starter));
+		Pool->BeginRunLayer();
+		Pool->SnapshotRunStartGear({RUN_END_LOADOUT_KEY});
+		const FGuid Bought = AddSword();
+		TestTrue(TEXT("bought in the run"), Pool->MarkRunOnly(Bought) && Pool->MarkRunBought(Bought));
+		FWornGear Moved = MakeRunEndWorn(Bought);
+		Moved.Equipment.AddDefaulted_GetRef().GearID = Starter;
+		Pool->SetWornGear(RUN_END_LOADOUT_KEY, Moved);
+
+		Pool->CloseRun(EPoolRunEnding::Kept);
+		const FWornGear *Hero = Pool->GetWornGear(RUN_END_LOADOUT_KEY);
+		if (!TestNotNull(TEXT("record"), Hero)) return;
+		TestEqual(TEXT("the starter is worn once"), Hero->GetPieceIDs().FilterByPredicate([&Starter](const FGuid &ID) { return ID == Starter; }).Num(), 1);
+		TestFalse(TEXT("the bought sword's place is emptied"), Hero->GetEntry(WornGearLayout::PRIMARY_INDEX) &&
+				  Hero->GetEntry(WornGearLayout::PRIMARY_INDEX)->GearID.IsValid());
+	});
+
 	It("settles a game closed mid-run as a quit: the run-start record comes back", [this]()
 	{
 		UTrialRunSubsystem *Run = TestWorld->GetSubsystem<UTrialRunSubsystem>();

@@ -487,6 +487,8 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
 int32 UPoolSubsystem::PutBackDroppedWornPieces(const TMap<FName, FWornGear> &RunStart, const TSet<FGuid> &Dropped)
 {
     const auto IsOwned = [&Dropped](const FGuid &ID) { return !Dropped.Contains(ID); };
+    const auto InPool = [this](const FGuid &ID)
+    { return FindWeaponInPool(ID) || FindRingInPool(ID) || FindEvolutionInPool(ID) || FindApparelInPool(ID); };
     int32 Changed = 0;
     TArray<FName> ChangedKeys;
     for (TPair<FName, FWornGear> &Record : WornGear)
@@ -494,10 +496,12 @@ int32 UPoolSubsystem::PutBackDroppedWornPieces(const TMap<FName, FWornGear> &Run
         const FName Key = Record.Key;
         FWornGear &Now = Record.Value;
         const FWornGear *Start = RunStart.Find(Key);
-        const auto CanPutBack = [this, Key, &IsOwned](const FGuid &ID)
+        // Not if the run moved it to another of this character's places: one piece, one place.
+        const auto CanPutBack = [this, Key, &Now, &IsOwned, &InPool](const FGuid &ID)
         {
             const FName Wearer = GetWearer(ID);
-            return ID.IsValid() && IsOwned(ID) && (Wearer.IsNone() || Wearer == Key);
+            return ID.IsValid() && IsOwned(ID) && InPool(ID) && (Wearer.IsNone() || Wearer == Key) &&
+                   !Now.GetPieceIDs().Contains(ID);
         };
         TArray<FGuid> PutBack;
         int32 ChangedHere = 0;
@@ -509,7 +513,9 @@ int32 UPoolSubsystem::PutBackDroppedWornPieces(const TMap<FName, FWornGear> &Run
                 continue;
             }
             const FLoadoutSlot *Before = Start ? Start->GetEntry(Index) : nullptr;
-            if (Before && CanPutBack(Before->GearID) && IsOwned(Before->OffHandID))
+            const bool bOffHandBack = Before && (!Before->OffHandID.IsValid() || (Before->OffHandID == Place.OffHandID && IsOwned(Place.OffHandID)) ||
+                                                 CanPutBack(Before->OffHandID));
+            if (Before && CanPutBack(Before->GearID) && bOffHandBack)
             {
                 Place = *Before;
                 PutBack.Add(Before->GearID);
