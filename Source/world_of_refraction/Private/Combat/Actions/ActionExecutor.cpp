@@ -2257,6 +2257,7 @@ void UActionExecutor::ApplyOneImpact(AActor *Attacker, AActor *Target, const FPe
 	Input.ActionType = Context.ActionType;
 	Input.BaseDamage = Context.bIgnoreDamage ? 0 : ImpactDamage; // B1: per-hit no-damage moment
 	Input.GuardFactor = Context.ResolvedGuardFactor; // B-293d: the damage floor measures from the unguarded hit
+	Input.bPerfectGuard = Context.bResolvedSuccess && Context.bResolvedPerfect && GuardRules::IsGuard(Context.ResolvedDefenseType); // S-27
 	Input.bCanCrit = Context.bCanCrit;
 	Input.Element = Context.Element;
 	Input.InfusionLevel = Context.InfusionLevel;
@@ -3415,8 +3416,13 @@ FCombatHitResult UActionExecutor::ApplyHit(const FActionHitInput &Input)
 		OnDamageDealt.Broadcast(Input.Attacker, Input.Target, Result.DamageDealt, Result.bWasCritical);
 		if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Input.Target))
 		{
+			// S-27: the hit reaction, by the attacker's side; none on a Perfect Guard, 0 damage or a fall (the downed pose plays).
+			const EHitReaction Side = Input.Attacker ? HitReaction::PickSide(Input.Target->GetActorForwardVector(), Input.Target->GetActorLocation(),
+																			  Input.Attacker->GetActorLocation()) : EHitReaction::Front;
+			const EHitReaction Reaction = HitReaction::Pick(Side, Result.DamageDealt, TargetComp->MaxHP, Result.bWasCritical, Input.GuardFactor < 1.0f,
+															Input.bPerfectGuard, !TargetComp->bIsAlive);
 			// B-231: every machine's damage numbers; B-391b: styled by the element multiplier and damage type.
-			Presentation->SendHit(Result.DamageDealt, Result.bWasCritical, ShownElementMultiplier, ShownDamageType);
+			Presentation->SendHit(Result.DamageDealt, Result.bWasCritical, ShownElementMultiplier, ShownDamageType, Reaction);
 		}
 		OnElementDamageDealt.Broadcast(Input.Attacker, Input.Target, Result.DamageDealt, Result.bWasCritical, Input.Element);
 
