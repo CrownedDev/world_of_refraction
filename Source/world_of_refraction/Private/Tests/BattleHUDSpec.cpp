@@ -861,6 +861,9 @@ void FBattleHUDSpec::Define()
 			TestEqual(TEXT("guard"), WoRGameNames::GetDefendedName(EDefenseType::Block, false).ToString(), FString(TEXT("Guarded")));
 			TestEqual(TEXT("perfect guard"), WoRGameNames::GetDefendedName(EDefenseType::Parry, true).ToString(), FString(TEXT("Perfect Guard")));
 			HUD->Teardown();
+			const int32 LiveAfterTeardown = HUD->GetLiveDamageNumberCount();
+			Defense->OnDefenseResolved.Broadcast(Foe, Hero, EDefenseType::Block, false, 0, 0.0f);
+			TestEqual(TEXT("unbound after Teardown"), HUD->GetLiveDamageNumberCount(), LiveAfterTeardown);
 		});
 
 		It("shows the acting character's durability header as the old header (B-391c)", [this]()
