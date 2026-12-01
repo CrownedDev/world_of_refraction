@@ -130,10 +130,22 @@ void UBattleTransitionSubsystem::Release()
 
 void UBattleTransitionSubsystem::Cancel()
 {
-	if (ABattleTransitionShards *Actor = Shards.Get())
+	ABattleTransitionShards *Actor = Shards.Get();
+	Shards = nullptr;
+	if (Actor)
 	{
 		Actor->Destroy();
 	}
+	EndRun();
+}
+
+void UBattleTransitionSubsystem::HandleShardsEnded(const ABattleTransitionShards &Caller)
+{
+	if (Shards.Get(/*bEvenIfPendingKill=*/true) != &Caller || Clock.State == BattleTransition::EState::Frozen)
+	{
+		return;
+	}
+	UE_LOG(LogWoR, Warning, TEXT("[BattleTransition] Shards left play while %s - back to idle"), BattleTransition::GetStateName(Clock.State));
 	EndRun();
 }
 

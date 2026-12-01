@@ -36,6 +36,9 @@ public:
 
 	bool TickShards(ABattleTransitionShards &Caller, float DeltaSeconds);
 
+	/** The shards actor left play: back to Idle unless that was the planned hand-off to the picture (Frozen). */
+	void HandleShardsEnded(const ABattleTransitionShards &Caller);
+
 	const BattleTransition::FClock &GetClock() const { return Clock; }
 	int32 GetShardCount() const;
 	bool HasPicture() const { return PictureWidget.IsValid(); }
