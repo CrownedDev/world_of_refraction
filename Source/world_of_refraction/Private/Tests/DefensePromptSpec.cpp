@@ -6,14 +6,14 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
-
-// FTestWorldWrapper::TickTestWorld's default step.
-constexpr float DEFENSE_PROMPT_TEST_FRAME_SECONDS = 0.01f;
 #include "Combat/Defense/DefenseSystem.h"
 #include "Combat/Defense/EDefenseType.h"
 #include "Engine/Texture2D.h"
 #include "UI/Combat/DefensePromptWidget.h"
 #include "UI/WoRIconTable.h"
+
+// FTestWorldWrapper::TickTestWorld's default step.
+constexpr float DEFENSE_PROMPT_TEST_FRAME_SECONDS = 0.01f;
 
 BEGIN_DEFINE_SPEC(FDefensePromptSpec, "WoR.UI.DefensePrompt", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	TUniquePtr<FWoRTestWorld> TestWorld;

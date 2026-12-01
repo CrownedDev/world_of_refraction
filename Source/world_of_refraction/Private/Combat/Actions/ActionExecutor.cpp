@@ -5713,7 +5713,8 @@ void UActionExecutor::ScheduleDefenseCue(AActor *OnlyDefender, float SecondsToIm
 		for (const TPair<TWeakObjectPtr<AActor>, FPendingDefenseContext> &Pair : CurrentExecutionContext->PendingDefenses)
 		{
 			AActor *Defender = Pair.Key.Get();
-			if (Defender && Pair.Value.ImpactsLanded < Pair.Value.ExpectedImpacts && (!bOnlyOne || Defender == Only.Get()))
+			const bool bStillToBeHit = Pair.Value.ExpectedImpacts == 0 || Pair.Value.ImpactsLanded < Pair.Value.ExpectedImpacts;  // 0: a timer-closed window
+			if (Defender && bStillToBeHit && (!bOnlyOne || Defender == Only.Get()))
 			{
 				DefenseSys->OnDefenseCueTriggered.Broadcast(Defender, CueSeconds);
 			}
