@@ -58,7 +58,8 @@ EVoidBuyResult UVoidMarketSubsystem::CanBuy(FName Id, const UCurrencyComponent *
 	{
 		return EVoidBuyResult::InRun;
 	}
-	return Wallet->CanAfford(VoidMarket::PRICE_CURRENCY, Upgrade->Cost) ? EVoidBuyResult::Ok : EVoidBuyResult::NotEnough;
+	const bool bAffords = Upgrade->Cost <= 0 || Wallet->CanAfford(VoidMarket::PRICE_CURRENCY, Upgrade->Cost);  // CanAfford refuses 0
+	return bAffords ? EVoidBuyResult::Ok : EVoidBuyResult::NotEnough;
 }
 
 EVoidBuyResult UVoidMarketSubsystem::Buy(FName Id, UCurrencyComponent *Wallet)
