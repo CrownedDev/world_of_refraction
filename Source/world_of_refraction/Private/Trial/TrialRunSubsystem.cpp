@@ -1064,8 +1064,8 @@ void UTrialRunSubsystem::PreloadBattle(UWorld &TrialWorld)
         Paths.AddUnique(Path);
     }
     BattlePreload = WoRFightEffects::PreloadBattle(Paths);
-    UE_LOG(LogWoR, Log, TEXT("[TrialRun] Preloading the battle map's %d asset(s) and %d fight effect(s) for this run (S-7b)"), LevelAssets,
-           Paths.Num() - LevelAssets);
+    UE_LOG(LogWoR, Log, TEXT("[TrialRun] Preloading the battle map's %d asset(s) and %d fight effect(s) from %d skill(s) for this run (S-7b)"),
+           LevelAssets, Paths.Num() - LevelAssets, Skills.Num());
 }
 
 void UTrialRunSubsystem::ReleaseBattlePreload()

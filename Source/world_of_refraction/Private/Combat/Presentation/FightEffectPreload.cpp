@@ -235,7 +235,8 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherLevelAssets(const TSoftObjectPtr<
 	for (const FName Root : Roots)
 	{
 		TArray<FName> Dependencies;
-		Registry.GetDependencies(Root, Dependencies, UE::AssetRegistry::EDependencyCategory::Package, UE::AssetRegistry::EDependencyQuery::Hard);
+		Registry.GetDependencies(Root, Dependencies, UE::AssetRegistry::EDependencyCategory::Package,
+								UE::AssetRegistry::EDependencyQuery::Hard | UE::AssetRegistry::EDependencyQuery::Game);
 		for (const FName Dependency : Dependencies)
 		{
 			if (!Roots.Contains(Dependency))
