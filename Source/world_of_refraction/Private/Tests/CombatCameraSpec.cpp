@@ -56,6 +56,12 @@ namespace
 	constexpr float TURN_TEST_HALF_HEIGHT = 90.0f;
 	constexpr float TURN_TEST_HERO_SIZE_TOLERANCE = 0.05f;
 	constexpr float TURN_TEST_RANGES[] = {500.0f, 600.0f, 1000.0f, 1400.0f};
+	// S-18: an enemy line this far ahead, this far apart; mates this far beside the hero.
+	constexpr float FIT_TEST_ENEMY_RANGES[] = {400.0f, 700.0f};
+	constexpr float FIT_TEST_NEAR_RANGE = 400.0f;
+	constexpr float FIT_TEST_ENEMY_SPACING = 400.0f;
+	constexpr int32 FIT_TEST_MAX_ENEMIES = 5;
+	constexpr float FIT_TEST_MATE_SPACING = 250.0f;
 	const FVector WIDE_TEST_LEFT_MEMBER(0.0f, -250.0f, 0.0f);
 	const FVector WIDE_TEST_RIGHT_MEMBER(0.0f, 250.0f, 0.0f);
 	constexpr uint8 TURN_TEST_UNKNOWN_STYLE = 7;
@@ -315,6 +321,69 @@ void FCombatCameraSpec::Define()
 				}
 				TestTrue(Name + TEXT(": the same size at every range"), FMath::IsNearlyEqual(Share, FirstShare, TURN_TEST_HERO_SIZE_TOLERANCE));
 			}
+		});
+
+		It("fits every enemy and the hero in the turn view for 1 to 5 enemies, in every style; the hero stays left and low over the shoulder (S-18)", [this]()
+		{
+			const ETurnViewStyle Styles[] = {ETurnViewStyle::OverTheShoulder, ETurnViewStyle::CentredWide, ETurnViewStyle::Tactical};
+			for (const float Range : FIT_TEST_ENEMY_RANGES)
+			for (int32 Count = 1; Count <= FIT_TEST_MAX_ENEMIES; ++Count)
+			{
+				TArray<FVector> Line;
+				for (int32 Index = 0; Index < Count; ++Index)
+				{
+					Line.Add(FVector(Range, (Index - (Count - 1) * 0.5f) * FIT_TEST_ENEMY_SPACING, 0.0f));
+				}
+				FCombatCameraFrame Frame = TurnViewTestFrame(FVector::ZeroVector, Line);
+				Frame.Enemies = Line;
+				for (const ETurnViewStyle Style : Styles)
+				{
+					for (int32 Depth = 0; Depth <= FCombatCameraRules::MaxMenuDepth; ++Depth)
+					{
+						const FTransform View = FCombatCameraRules::ComputeTurnView(Style, Frame, Depth);
+						const FString Name = FString::Printf(TEXT("%d enemies at %.0f m, %s, depth %d"), Count, Range / 100.0f, *UEnum::GetValueAsString(Style), Depth);
+						for (const FVector &Enemy : Line)
+						{
+							TestTrue(Name + TEXT(": every enemy on screen"),
+									 CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Enemy));
+						}
+						TestTrue(Name + TEXT(": the hero on screen"),
+								 CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Frame.Focus));
+						if (Style == ETurnViewStyle::OverTheShoulder)
+						{
+							const FVector2D Hero = ProjectInTurnView(View, Frame.Focus);
+							TestTrue(Name + FString::Printf(TEXT(": the hero left and low (%s)"), *CameraFraming::GetThirdsCell(Hero)), Hero.X < 0.0f && Hero.Y < 0.0f);
+						}
+					}
+				}
+			}
+			FCombatCameraFrame Wide = TurnViewTestFrame(FVector::ZeroVector, {});
+			Wide.EnemyCentre = FVector(FIT_TEST_NEAR_RANGE, 0.0f, 0.0f);
+			for (int32 Index = 0; Index < FIT_TEST_MAX_ENEMIES; ++Index)
+			{
+				Wide.Enemies.Add(FVector(FIT_TEST_NEAR_RANGE, (Index - (FIT_TEST_MAX_ENEMIES - 1) * 0.5f) * FIT_TEST_ENEMY_SPACING, 0.0f));
+			}
+			FCombatCameraFrame Unfitted = Wide;
+			Unfitted.Enemies.Reset();
+			const FTransform Before = FCombatCameraRules::ComputeTurnView(ETurnViewStyle::OverTheShoulder, Unfitted);
+			TestFalse(TEXT("the check means something: the old fixed view loses an end of a 5-wide line 4 m ahead"),
+					  CameraFraming::IsOnScreen(Before, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Wide.Enemies[0]) &&
+						  CameraFraming::IsOnScreen(Before, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Wide.Enemies.Last()));
+		});
+
+		It("brings the party mates into the turn view when that stays close (S-18)", [this]()
+		{
+			FCombatCameraFrame Frame = TurnViewTestFrame(FVector::ZeroVector, {TURN_TEST_ONE_ENEMY});
+			Frame.Enemies = {TURN_TEST_ONE_ENEMY};
+			Frame.PartyMates = {FVector(0.0f, -FIT_TEST_MATE_SPACING, 0.0f), FVector(0.0f, FIT_TEST_MATE_SPACING, 0.0f)};
+			const FTransform View = FCombatCameraRules::ComputeTurnView(ETurnViewStyle::OverTheShoulder, Frame);
+			for (const FVector &Mate : Frame.PartyMates)
+			{
+				TestTrue(FString::Printf(TEXT("mate at %s on screen"), *Mate.ToCompactString()),
+						 CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Mate));
+			}
+			TestTrue(TEXT("the enemy still on screen"),
+					 CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, TURN_TEST_ONE_ENEMY));
 		});
 
 		It("keeps the centred-wide turn view where B-156 put it", [this]()
