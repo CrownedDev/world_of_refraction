@@ -3,6 +3,8 @@
 #include "UI/Hub/VoidMarketWidget.h"
 
 #include "Components/Border.h"
+#include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Currency/CurrencyComponent.h"
@@ -151,6 +153,9 @@ TSharedRef<SWidget> UVoidMarketWidget::RebuildWidget()
 		YesNoBox = CreateWidget<UWoRYesNoBox>(this, UWoRYesNoBox::StaticClass());
 		AddToColumn(Column, YesNoBox, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 
+		// S-15: the rows scroll inside the panel, so a long list never runs past it at 720p
+		RowList = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+		AddToColumn(Column, RowList)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		const UVoidMarketSubsystem *Market = UVoidMarketSubsystem::Get(this);
 		const UVoidMarketData *Data = Market ? Market->GetData() : nullptr;
 		const int32 Rows = Data ? Data->Upgrades.Num() : 0;
@@ -163,7 +168,10 @@ TSharedRef<SWidget> UVoidMarketWidget::RebuildWidget()
 			Frame->SetContent(Label);
 			RowFrames.Add(Frame);
 			RowTexts.Add(Label);
-			AddToColumn(Column, Frame, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+			if (UScrollBoxSlot *RowSlot = Cast<UScrollBoxSlot>(RowList->AddChild(Frame)))
+			{
+				RowSlot->SetPadding(FMargin(0.0f, LineGap, 0.0f, 0.0f));
+			}
 		}
 
 		UVerticalBoxSlot *CardSlot = AddToColumn(Main, MakeSized(WidgetTree, CardWidth, 0.0f, Panel));
@@ -202,6 +210,10 @@ void UVoidMarketWidget::Refresh()
 	{
 		RowTexts[Index]->SetText(Lines.IsValidIndex(Index) ? Lines[Index] : FText::GetEmpty());
 		RowFrames[Index]->SetBrushColor(Index == Row ? FocusColor : PlateColor);
+	}
+	if (RowList && RowFrames.IsValidIndex(Row))
+	{
+		RowList->ScrollWidgetIntoView(RowFrames[Row], /*AnimateScroll=*/false);
 	}
 }
 
