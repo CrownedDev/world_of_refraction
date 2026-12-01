@@ -18,7 +18,7 @@ RX0, RX1 = kv4.RX0, kv4.RX1
 SW, AX, BW, WATER, FIRE, EARTH, VOID = kv4.SW, kv4.AX, kv4.BW, kv4.WATER, kv4.FIRE, kv4.EARTH, kv4.VOID
 
 
-def entry(d, y, name, kind=None, col=None, sub=None, focus=False, locked=None, sockets=2, opened=False):
+def entry(d, y, name, kind=None, col=None, sub=None, focus=False, locked=None, sockets=0, opened=False, count=None):
     """A closed entry line (loadout v4's closed set): icon, name, type, its sockets as small boxes on the right."""
     box = (LX0, y, LX1, y + 52)
     cut(d, box, TEAL if focus else ((22, 24, 30) if locked else PLATE), CYAN if focus else ((52, 54, 62) if locked else STEEL), 8)
@@ -36,6 +36,9 @@ def entry(d, y, name, kind=None, col=None, sub=None, focus=False, locked=None, s
             sb = (LX1 - 64 + k * 28, y + 14, LX1 - 40 + k * 28, y + 38)
             cut(d, sb, BG, OFF, 4)
             lock(d, (sb[0] + sb[2]) / 2 - 2, y + 27)
+        if count:  # skill count (picked / slots), Crown: no lock icons on the entry
+            cut(d, (LX1 - 88, y + 26, LX1 - 10, y + 46), BG, CYAN if focus else STEEL, 4)
+            text(d, (LX1 - 49, y + 36), count, 12, True, anchor="mm")
     if focus:
         d.polygon([(LX1 + 2, y + 18), (LX1 + 12, y + 26), (LX1 + 2, y + 34)], fill=CYAN)
     return y + 58
@@ -61,7 +64,7 @@ def opened_set(d, y, lit_slot):
 
 
 def set_entry(d, y, focus):
-    return entry(d, y, "Arming Sword + Plain Shield", SW, sub="Sword and shield · Fire", focus=focus)
+    return entry(d, y, "Arming Sword + Plain Shield", SW, sub="Sword and shield · Fire", focus=focus, count="Skills 3/4")
 
 
 def generic_list(d, focus):
@@ -101,8 +104,9 @@ def screen_list():
     generic_list(d, 0)
     panel(d, (MX0, TOP, MX1, BOTTOM))
     text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
-    text(d, (MX1 - 16, TOP + 16), "3 skills picked", 13, True, DIM, anchor="ra")
-    skill_lines(d, MX0 + 18, MX1 - 18, TOP + 50)
+    text(d, (MX1 - 16, TOP + 16), "3 / 4 picked", 13, True, DIM, anchor="ra")
+    set_skills = [dict(kind=SW, tier="F", n=1), dict(kind="Shield", tier="F", n=2), dict(kind="Crystal", col=FIRE, tier="F", n=3)]
+    kv4.grid_tiles(d, MX0 + 22, TOP + 52, set_skills, -1, rows=2)
     panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
     text(d, (RX0 + 18, TOP + 14), "Skill details", 17, True)
     y = TOP + 50
@@ -145,16 +149,10 @@ def screen_inside():
     wrap(d, (MX0 + 18, y + 16), "A plain soldier's blade. A: change it.", MX1 - MX0 - 36, 15, DIM, gap=5)
     panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
     text(d, (RX0 + 18, TOP + 14), "Skills this sword gives", 17, True)
-    y = TOP + 52
-    for sname, n, ep in (("Quick Strike", 1, "8 EP"), ("Heavy Attack", None, "14 EP"), ("Over Under", None, "18 EP")):
-        cut(d, (RX0 + 14, y, RX1 - 14, y + 40), PLATE if n else BG, STEEL if n else (70, 72, 80), 6)
-        if n:
-            cut(d, (RX0 + 24, y + 9, RX0 + 46, y + 31), TEAL, CYAN, 4)
-            text(d, (RX0 + 35, y + 20), str(n), 13, True, anchor="mm")
-        text(d, (RX0 + 58, y + 20), sname, 16, True, TXT if n else DIM, anchor="lm")
-        text(d, (RX1 - 26, y + 20), ep, 14, True, TXT if n else DIM, anchor="rm")
-        y += 48
-    text(d, (RX0 + 18, y + 6), "Numbered: picked. Y: change the set's skills.", 14, fill=DIM)
+    kv4.grid_tiles(d, RX0 + 22, TOP + 52, [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E")],
+                   -1, rows=2, cols=4)
+    y = TOP + 52 + 2 * 76
+    text(d, (RX0 + 18, y + 6), "Numbered: picked. Y: change skills.", 14, fill=DIM)
     footer(d, [("↑↓", "Slot"), ("A", "Change"), ("Y", "Skills"), ("B", "Back to the list")])
     return im
 
