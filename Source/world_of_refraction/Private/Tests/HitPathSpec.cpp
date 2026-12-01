@@ -6,6 +6,7 @@
 #include "WoRTestWorld.h"
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Actions/ActionExecutor.h"
+#include "Combat/CombatPresentationComponent.h"
 #include "Combat/Damage/DamageCalculator.h"
 #include "ElementDamageRecorder.h"
 #include "Skills/Effects/ActiveSkillEffect.h"
@@ -20,6 +21,9 @@ namespace
 	constexpr float HIT_PATH_TEST_LAST_STAND_PERCENT = 50.0f;
 	constexpr int32 HIT_PATH_TEST_LAST_STAND_ID = 1;
 	constexpr int32 HIT_PATH_TEST_FRAIL_HP = 10;
+	constexpr int32 HIT_PATH_TEST_HEAVY_HP = 200;
+	constexpr float HIT_PATH_TEST_BEHIND = 300.0f;
+	constexpr float HIT_PATH_TEST_GUARD_FACTOR = 0.5f;
 }
 
 BEGIN_DEFINE_SPEC(FHitPathSpec, "WoR.Combat.HitPath",
@@ -221,6 +225,30 @@ void FHitPathSpec::Define()
 		TestEqual(TEXT("one hit on the killed target"), Recorder->Entries.Num(), 1);
 		Executor->ApplyHit(DamageOnlyHit(SpawnTough(), EActionType::None));
 		TestEqual(TEXT("a survivor still takes the second hit"), Recorder->Entries.Num(), 3);
+	});
+
+	It("S-27: a hit sends its reaction: by the attacker's side, heavy on a big hit, none on a Perfect Guard", [this]()
+	{
+		AActor *Target = SpawnTough();
+		AActor *Sturdy = SpawnWithHP(HIT_PATH_TEST_HEAVY_HP);
+		if (!TestTrue(TEXT("setup"), Executor && Attacker && Target && Sturdy))
+		{
+			return;
+		}
+		const UCombatPresentationComponent *Shown = FWoRTestWorld::AddComponent<UCombatPresentationComponent>(Target);
+		Attacker->SetRootComponent(FWoRTestWorld::AddComponent<USceneComponent>(Attacker));
+		Attacker->SetActorLocation(FVector(-HIT_PATH_TEST_BEHIND, 0.0f, 0.0f));
+		TestTrue(TEXT("hit"), Executor->ApplyHit(DamageOnlyHit(Target, EActionType::Ability)).DamageDealt > 0);
+		TestTrue(TEXT("from behind, a small hit: light back"), Shown->GetDebugString().Contains(TEXT("hit react last Back")));
+		FActionHitInput Perfect = DamageOnlyHit(Target, EActionType::Ability);
+		Perfect.GuardFactor = HIT_PATH_TEST_GUARD_FACTOR;
+		Perfect.bPerfectGuard = true;
+		Executor->ApplyHit(Perfect);
+		TestTrue(TEXT("a Perfect Guard: none"), Shown->GetDebugString().Contains(TEXT("hit react last None")));
+		const UCombatPresentationComponent *SturdyShown = FWoRTestWorld::AddComponent<UCombatPresentationComponent>(Sturdy);
+		const int32 Dealt = Executor->ApplyHit(DamageOnlyHit(Sturdy, EActionType::Ability)).DamageDealt;
+		TestTrue(TEXT("a quarter of Max HP or more, survived"), Dealt >= HIT_PATH_TEST_HEAVY_HP * HitReaction::HEAVY_SHARE_OF_MAX_HP && Dealt < HIT_PATH_TEST_HEAVY_HP);
+		TestTrue(TEXT("a big hit: heavy"), SturdyShown->GetDebugString().Contains(TEXT("hit react last Heavy")));
 	});
 }
 

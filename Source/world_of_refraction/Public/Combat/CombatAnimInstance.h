@@ -47,6 +47,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combat Animation")
     void StopActionMontage();
 
+    /** S-27: plays a hit reaction unless an action, a move or the downed pose is playing (or it is dead);
+     *  the stance idle resumes after. Returns whether it played. */
+    UFUNCTION(BlueprintCallable, Category = "Combat Animation")
+    bool PlayHitReaction(UAnimMontage *Montage);
+
     /** Check if currently playing any action */
     UFUNCTION(BlueprintPure, Category = "Combat")
     bool IsPlayingAction() const { return bIsPlayingAction; }
@@ -101,6 +106,10 @@ private:
 
     UPROPERTY(Transient)
     TObjectPtr<UAnimMontage> CurrentDownedMontage;
+
+    /** S-27: the hit reaction playing; the stance idle waits until it ends. */
+    UPROPERTY(Transient)
+    TObjectPtr<UAnimMontage> CurrentHitMontage;
 
     /** Currently playing stance montage */
     UPROPERTY()

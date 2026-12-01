@@ -6,6 +6,7 @@
 #include "Components/ActorComponent.h"
 #include "Combat/Projectile/SkillProjectile.h"
 #include "Combat/Resistance/EWoRDamageType.h"
+#include "Combat/Mechanics/HitReaction.h"
 #include "CombatPresentationComponent.generated.h"
 
 class UAnimMontage;
@@ -70,6 +71,10 @@ struct WORLD_OF_REFRACTION_API FCombatHitShown
 
 	UPROPERTY(BlueprintReadOnly, Category = "Combat|Presentation")
 	bool bHeal = false;
+
+	/** S-27: picked by the server (it knows the attacker and the guard); every machine plays it on the target. */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat|Presentation")
+	EHitReaction Reaction = EHitReaction::None;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCombatHitShown, AActor *, Target, int32, Damage, bool, bCritical);
@@ -92,7 +97,7 @@ public:
 
 	void SendMontage(UAnimMontage *Montage, float PlayRate);
 
-	void SendHit(int32 Damage, bool bCritical, float ElementMultiplier, EWoRDamageType DamageType);
+	void SendHit(int32 Damage, bool bCritical, float ElementMultiplier, EWoRDamageType DamageType, EHitReaction Reaction = EHitReaction::None);
 
 	void SendHeal(int32 Amount);
 
@@ -134,7 +139,11 @@ private:
 
 	void PlayLocally(UAnimMontage *Montage, float PlayRate);
 
+	void PlayHitReaction(EHitReaction Reaction);
+
 	FString LastMontage;
+	EHitReaction LastHitReaction = EHitReaction::None;
+	int32 HitReactionsPlayed = 0;
 	int32 LastHitDamage = 0;
 	bool bLastHitCritical = false;
 	float LastHitElementMultiplier = 1.0f;

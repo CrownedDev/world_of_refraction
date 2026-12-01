@@ -145,6 +145,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Downed")
 	TSoftObjectPtr<UAnimMontage> DownedIdleMontage;
 
+	/** S-27: a light hit taken from in front (in place). Also the fallback for any other side or a heavy hit left empty. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Hit Reaction")
+	TSoftObjectPtr<UAnimMontage> HitLightFrontMontage;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Hit Reaction")
+	TSoftObjectPtr<UAnimMontage> HitLightBackMontage;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Hit Reaction")
+	TSoftObjectPtr<UAnimMontage> HitLightLeftMontage;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Hit Reaction")
+	TSoftObjectPtr<UAnimMontage> HitLightRightMontage;
+
+	/** S-27: a crit or a big hit (HitReaction::HEAVY_SHARE_OF_MAX_HP): a short knockback, in place. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation|Hit Reaction")
+	TSoftObjectPtr<UAnimMontage> HitHeavyMontage;
+
 	/** What this character IS, not who is driving it. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Origin")
 	ECharacterOrigin Origin = ECharacterOrigin::Enemy;
