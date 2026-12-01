@@ -12,6 +12,7 @@
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Save/WoRSaveTypes.h"
 #include "Trial/RunRewards.h"
+#include "UI/Hub/VoidMarketWidget.h"
 
 namespace
 {
@@ -140,6 +141,23 @@ void FVoidMarketSpec::Define()
 		TestTrue(TEXT("the axe joins the Gate's list"), After.Weapons.Contains(Axe));
 		TestEqual(TEXT("an empty target raises every starter weapon"), Market->GetStarterTierBonus(Axe), 1);
 		TestEqual(TEXT("but not a ring"), Market->GetStarterTierBonus(NewObject<URingData>(GetTransientPackage())), 0);
+	});
+
+	It("lists each upgrade on the page with its price, Bought, or why it can't be bought", [this]()
+	{
+		if (!TestTrue(TEXT("setup"), Setup()))
+		{
+			return;
+		}
+		Market->Buy(SPOILS_1, Wallet);
+		const TArray<FText> Lines = UVoidMarketWidget::GetRowLines(*Market, Wallet);
+		if (!TestEqual(TEXT("one line per upgrade"), Lines.Num(), 4))
+		{
+			return;
+		}
+		TestTrue(FString::Printf(TEXT("bought: %s"), *Lines[0].ToString()), Lines[0].ToString().Contains(TEXT("Bought")));
+		TestTrue(FString::Printf(TEXT("too dear: %s"), *Lines[1].ToString()), Lines[1].ToString().Contains(TEXT("Not enough")));
+		TestTrue(FString::Printf(TEXT("free: %s"), *Lines[2].ToString()), Lines[2].ToString().Contains(TEXT("Buy (0")));
 	});
 
 	It("keeps what was bought through the save, even an id the asset lost", [this]()
