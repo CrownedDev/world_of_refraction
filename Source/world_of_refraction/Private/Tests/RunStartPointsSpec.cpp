@@ -178,6 +178,40 @@ void FRunStartPointsSpec::Define()
 		TestTrue(TEXT("given once"), Run->GetPortalBuys(KeyOf(Member))->Gear.IsEmpty());
 	});
 
+	It("takes bought gear away at the run's end even when worn, and keeps a worn find as hub gear (S-19, D-221)", [this]()
+	{
+		UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
+		UWeaponData *Bought = NewObject<UWeaponData>(GetTransientPackage());
+		UWeaponData *Found = NewObject<UWeaponData>(GetTransientPackage());
+		if (!TestTrue(TEXT("setup"), Run && Pool && Bought && Found))
+		{
+			return;
+		}
+		Run->EditPortalBuys(KeyOf(Member)).Gear.Add(Bought);
+		Pool->BeginRunLayer();
+		Run->GivePortalGear(*Pool);
+		FWeaponInventoryEntry Find = FWeaponInventoryEntry::CreateFromWeapon(Found);
+		Find.PersistentID = FGuid::NewGuid();
+		Pool->UpdateWeapon(Find);
+		Pool->MarkRunOnly(Find.PersistentID);
+		const FWeaponInventoryEntry *Given = Pool->GetOwnedWeapons().FindByPredicate([Bought](const FWeaponInventoryEntry &Entry) { return Entry.Weapon == Bought; });
+		if (!TestNotNull(TEXT("the bought piece is in the pool"), Given))
+		{
+			Pool->EndRunLayer();
+			return;
+		}
+		const FGuid BoughtID = Given->PersistentID;
+		TestTrue(TEXT("marked bought"), Pool->GetRunMarks().FindRef(BoughtID).bBought);
+		TestFalse(TEXT("a find is not"), Pool->GetRunMarks().FindRef(Find.PersistentID).bBought);
+
+		// An extract with both worn (CloseRun passes what is worn).
+		const FPoolRunEndResult Result = Pool->EndRunLayer(/*bKeepUpgrades=*/true, /*bKeepRunSockets=*/true, {BoughtID, Find.PersistentID});
+		TestFalse(TEXT("the bought piece is gone"), Pool->GetOwnedWeapons().ContainsByPredicate([BoughtID](const FWeaponInventoryEntry &Entry) { return Entry.PersistentID == BoughtID; }));
+		TestTrue(TEXT("the worn find stays as hub gear"), Pool->IsHubGear(Find.PersistentID));
+		TestEqual(TEXT("one dropped"), Result.Dropped, 1);
+		TestEqual(TEXT("one kept"), Result.KeptAsHubGear, 1);
+	});
+
 	It("keeps the buys through a save", [this]()
 	{
 		if (!TestNotNull(TEXT("run"), Run))

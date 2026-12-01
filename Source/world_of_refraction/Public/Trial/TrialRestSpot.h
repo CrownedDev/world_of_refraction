@@ -47,7 +47,7 @@ namespace WoRRestSpot
 	WORLD_OF_REFRACTION_API const ATrialRestSpot *FindAwakeShrine(const UWorld *World);
 
 	/** D-289: the rest spot rested at is one the party found (not one a beaten mini-boss left): it sells points, at FOUND_SPOT_PRICE_SCALE;
-	 *  the starting rest area sells RUN_START_SPOT_POINTS_FOR_SALE per hero at the normal price. */
+	 *  the starting rest area sells RUN_START_SPOT_POINTS_FOR_SALE per hero at RUN_START_SPOT_POINT_PRICE (S-19). */
 	WORLD_OF_REFRACTION_API bool SellsPointsHere(const UWorld *World);
 
 	WORLD_OF_REFRACTION_API int32 GetPointPriceHere(const UWorld *World, const FPartyMember &Member);
@@ -96,8 +96,11 @@ namespace WoRRestSpot
 	// D-289
 	constexpr int32 FREE_POINTS_PER_MEMBER = 1;
 
-	// D-289 (refined): the starting rest area sells each hero this many, at the normal price.
+	// D-289 (refined): the starting rest area sells each hero this many.
 	constexpr int32 RUN_START_SPOT_POINTS_FOR_SALE = 1;
+
+	// S-19: at this flat price in the run's Prisms (D-159). TODO: tune.
+	constexpr int32 RUN_START_SPOT_POINT_PRICE = 20;
 }
 
 UCLASS()

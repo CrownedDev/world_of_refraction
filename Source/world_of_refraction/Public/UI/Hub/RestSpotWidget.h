@@ -33,9 +33,12 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	/** S-19: keys and pad work the buttons (WoRMenuStyle::HandleButtonListKey); previewed so a clicked button can't take Confirm. */
+	virtual FReply NativeOnPreviewKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent) override;
 
 private:
 	void Refresh();
+	int32 LitButton = 0;
 
 	/** The level screen (place pillar points; B-447: they are bought from the trial NPC). */
 	UFUNCTION()

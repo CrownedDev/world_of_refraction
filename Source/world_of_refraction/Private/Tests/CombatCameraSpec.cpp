@@ -31,6 +31,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "UI/Combat/Battle/BattleHUDWidget.h"
+#include "Combat/Encounter/EncounterData.h"
+#include "Algo/AllOf.h"
+#include "Combat/Grid/CombatGridConstants.h"
 
 namespace
 {
@@ -60,8 +63,9 @@ namespace
 	// S-18: an enemy line this far ahead, this far apart; mates this far beside the hero.
 	constexpr float FIT_TEST_ENEMY_RANGES[] = {400.0f, 700.0f};
 	constexpr float FIT_TEST_NEAR_RANGE = 400.0f;
+	constexpr float FIT_TEST_CLOSE_RANGE = 200.0f;
 	constexpr float FIT_TEST_ENEMY_SPACING = 400.0f;
-	constexpr int32 FIT_TEST_MAX_ENEMIES = 5;
+	constexpr int32 FIT_TEST_MAX_ENEMIES = EncounterConstants::ENCOUNTER_MAX_ENEMIES;  // PA-08
 	constexpr float FIT_TEST_MATE_SPACING = 250.0f;
 	const FVector WIDE_TEST_LEFT_MEMBER(0.0f, -250.0f, 0.0f);
 	const FVector WIDE_TEST_RIGHT_MEMBER(0.0f, 250.0f, 0.0f);
@@ -324,7 +328,7 @@ void FCombatCameraSpec::Define()
 			}
 		});
 
-		It("fits every enemy and the hero in the turn view for 1 to 5 enemies, in every style; the hero stays left and low over the shoulder (S-18)", [this]()
+		It("fits every enemy and the hero in the turn view for 1 to the most a fight has (3), in every style; the hero stays left and low over the shoulder (S-18)", [this]()
 		{
 			const ETurnViewStyle Styles[] = {ETurnViewStyle::OverTheShoulder, ETurnViewStyle::CentredWide, ETurnViewStyle::Tactical};
 			for (const float Range : FIT_TEST_ENEMY_RANGES)
@@ -358,18 +362,37 @@ void FCombatCameraSpec::Define()
 					}
 				}
 			}
-			FCombatCameraFrame Wide = TurnViewTestFrame(FVector::ZeroVector, {});
-			Wide.EnemyCentre = FVector(FIT_TEST_NEAR_RANGE, 0.0f, 0.0f);
-			for (int32 Index = 0; Index < FIT_TEST_MAX_ENEMIES; ++Index)
+			// S-18 follow-up: a full fight (3) 4 m ahead already fits Over the Shoulder, at the grid's spacing and twice it, so it never pulls out there.
+			const auto FullLine = [](float Range, float Spacing)
 			{
-				Wide.Enemies.Add(FVector(FIT_TEST_NEAR_RANGE, (Index - (FIT_TEST_MAX_ENEMIES - 1) * 0.5f) * FIT_TEST_ENEMY_SPACING, 0.0f));
+				TArray<FVector> Line;
+				for (int32 Index = 0; Index < FIT_TEST_MAX_ENEMIES; ++Index)
+				{
+					Line.Add(FVector(Range, (Index - (FIT_TEST_MAX_ENEMIES - 1) * 0.5f) * Spacing, 0.0f));
+				}
+				return Line;
+			};
+			for (const float Spacing : {CombatGridConstants::CELL_SPACING, FIT_TEST_ENEMY_SPACING})
+			{
+				FCombatCameraFrame Fitted = TurnViewTestFrame(FVector::ZeroVector, {});
+				Fitted.EnemyCentre = FVector(FIT_TEST_NEAR_RANGE, 0.0f, 0.0f);
+				FCombatCameraFrame Unfitted = Fitted;
+				Fitted.Enemies = FullLine(FIT_TEST_NEAR_RANGE, Spacing);
+				TestTrue(FString::Printf(TEXT("3 enemies 4 m ahead, %.0f apart: Over the Shoulder keeps its own place"), Spacing),
+						 FCombatCameraRules::ComputeTurnView(ETurnViewStyle::OverTheShoulder, Fitted).Equals(FCombatCameraRules::ComputeTurnView(ETurnViewStyle::OverTheShoulder, Unfitted)));
 			}
-			FCombatCameraFrame Unfitted = Wide;
-			Unfitted.Enemies.Reset();
-			const FTransform Before = FCombatCameraRules::ComputeTurnView(ETurnViewStyle::OverTheShoulder, Unfitted);
-			TestFalse(TEXT("the check means something: the old fixed view loses an end of a 5-wide line 4 m ahead"),
-					  CameraFraming::IsOnScreen(Before, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Wide.Enemies[0]) &&
-						  CameraFraming::IsOnScreen(Before, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Wide.Enemies.Last()));
+			// The check means something: 2 m ahead, the old fixed view loses an end, and the fit brings it back.
+			FCombatCameraFrame Close = TurnViewTestFrame(FVector::ZeroVector, {});
+			Close.EnemyCentre = FVector(FIT_TEST_CLOSE_RANGE, 0.0f, 0.0f);
+			const FTransform Old = FCombatCameraRules::ComputeTurnView(ETurnViewStyle::OverTheShoulder, Close);
+			Close.Enemies = FullLine(FIT_TEST_CLOSE_RANGE, FIT_TEST_ENEMY_SPACING);
+			const FTransform New = FCombatCameraRules::ComputeTurnView(ETurnViewStyle::OverTheShoulder, Close);
+			const auto AllOn = [](const FTransform &View, const TArray<FVector> &Points)
+			{
+				return Algo::AllOf(Points, [&View](const FVector &Point) { return CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Point); });
+			};
+			TestFalse(TEXT("2 m ahead the old fixed view loses an end of a 3-wide line"), AllOn(Old, Close.Enemies));
+			TestTrue(TEXT("and the fitted view holds all three"), AllOn(New, Close.Enemies));
 		});
 
 		It("brings the party mates into the turn view when that stays close (S-18)", [this]()

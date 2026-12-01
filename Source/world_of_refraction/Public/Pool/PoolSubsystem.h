@@ -69,6 +69,10 @@ struct WORLD_OF_REFRACTION_API FPoolRunMark
     UPROPERTY()
     bool bRunOnly = false;
 
+    /** S-19: bought, not found: never kept as hub gear (D-221 keeps only worn finds). */
+    UPROPERTY()
+    bool bBought = false;
+
     /** A home piece taken on the run: at run end it goes back to the home state below (D-093 wear, D-111 attachments). */
     UPROPERTY()
     bool bOnRun = false;
@@ -464,6 +468,8 @@ public:
     int32 TakeHomeGearOnRun(const TSet<FName> &WearerKeys);
 
     bool MarkRunOnly(const FGuid &GearID);
+    /** S-19: a run-only piece that was bought (portal shop, a shop in the run): it goes at any run end, even worn. */
+    bool MarkRunBought(const FGuid &GearID);
     bool IsRunOnly(const FGuid &GearID) const;
     bool IsOnRun(const FGuid &GearID) const;
     // Q-347

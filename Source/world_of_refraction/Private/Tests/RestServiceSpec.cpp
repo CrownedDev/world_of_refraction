@@ -18,6 +18,7 @@
 #include "Trial/TrialRestSpot.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Hub/HubHUDModel.h"
+#include "UI/Menus/MenuScreenStyle.h"
 #include "WoRGameNames.h"
 
 namespace
@@ -68,6 +69,31 @@ void FRestServiceSpec::Define()
 	{
 		Run = nullptr;
 		TestWorld.Reset();
+	});
+
+	It("works the rest pages' buttons with keys: Up / Down skips hidden ones and wraps, Confirm is used (S-19)", [this]()
+	{
+		TArray<UButton *> Buttons;
+		for (int32 Index = 0; Index < 3; ++Index)
+		{
+			Buttons.Add(NewObject<UButton>(GetTransientPackage()));
+		}
+		Buttons[1]->SetVisibility(ESlateVisibility::Collapsed);
+		int32 Lit = 0;
+		WoRMenuStyle::PaintButtonList(Buttons, Lit);
+		TestEqual(TEXT("the first is lit"), Lit, 0);
+		TestTrue(TEXT("Down is used"), WoRMenuStyle::HandleButtonListKey(Buttons, Lit, EKeys::Down, false));
+		TestEqual(TEXT("Down skips the hidden one"), Lit, 2);
+		WoRMenuStyle::HandleButtonListKey(Buttons, Lit, EKeys::Gamepad_DPad_Down, false);
+		TestEqual(TEXT("and wraps (pad too)"), Lit, 0);
+		WoRMenuStyle::HandleButtonListKey(Buttons, Lit, EKeys::Up, false);
+		TestEqual(TEXT("Up wraps back"), Lit, 2);
+		TestEqual(TEXT("the lit one is tinted"), Buttons[2]->GetBackgroundColor(), WoRMenuStyle::FocusColor);
+		TestTrue(TEXT("Confirm is used"), WoRMenuStyle::HandleButtonListKey(Buttons, Lit, EKeys::Gamepad_FaceButton_Bottom, false));
+		TestFalse(TEXT("other keys are not"), WoRMenuStyle::HandleButtonListKey(Buttons, Lit, EKeys::Q, false));
+		Buttons[2]->SetVisibility(ESlateVisibility::Collapsed);
+		WoRMenuStyle::PaintButtonList(Buttons, Lit);
+		TestEqual(TEXT("a lit button that hides moves the light to the first shown"), Lit, 0);
 	});
 
 	It("names the service in the prompt; a plain rest spot only says Rest", [this]()
@@ -168,7 +194,7 @@ void FRestServiceSpec::Define()
 		TestEqual(TEXT("a new run gives it again"), WoRRestSpot::GiveFreePoints(World, REST_SERVICE_TEST_MINI_BOSS), Party->Members.Num());
 	});
 
-	It("has the starting rest area give each hero a free point and sell one more at the normal price (D-289 refined)", [this]()
+	It("has the starting rest area give each hero a free point and sell one more at a flat price (D-289 refined, S-19)", [this]()
 	{
 		UWorld *World = TestWorld->GetWorld();
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
@@ -189,9 +215,11 @@ void FRestServiceSpec::Define()
 		RestAt(Start);
 		TestTrue(TEXT("it sells points"), WoRRestSpot::SellsPointsHere(World));
 		const int32 Price = WoRRestSpot::GetPointPriceHere(World, Hero);
-		TestEqual(TEXT("at the normal price"), Price, WoRLevelDrops::GetPointPrice(World, Hero));
+		TestEqual(TEXT("at the flat start-area price (S-19)"), Price, WoRRestSpot::RUN_START_SPOT_POINT_PRICE);
 		Wallet->Add(ECurrencyType::Gold, REST_SERVICE_TEST_RICH);  // D-159: rest spots take the run's money
+		const int32 Before = Wallet->GetBalance(ECurrencyType::Gold);
 		TestTrue(TEXT("one bought"), WoRRestSpot::TryBuyPointHere(World, Hero, Wallet).IsEmpty());
+		TestEqual(TEXT("and that is what it cost"), Wallet->GetBalance(ECurrencyType::Gold), Before - WoRRestSpot::RUN_START_SPOT_POINT_PRICE);
 		TestFalse(TEXT("a second refused"), WoRRestSpot::TryBuyPointHere(World, Hero, Wallet).IsEmpty());
 		TestEqual(TEXT("the free point and the bought one wait"), Run->GetUnspentLevels(Key), WoRRestSpot::FREE_POINTS_PER_MEMBER + WoRRestSpot::RUN_START_SPOT_POINTS_FOR_SALE);
 		TestTrue(TEXT("the debug string names it"), WoRRestSpot::GetRestSpotsString(World).Contains(TEXT("run start")));

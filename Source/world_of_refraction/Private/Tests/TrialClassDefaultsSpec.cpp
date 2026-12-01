@@ -19,6 +19,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Hub/VoidMarketSubsystem.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "UI/Trial/GateKitModel.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Loadout/WornGear.h"
@@ -562,6 +563,29 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("with the first two skills slotted"), Primary.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({KitSkill, SecondSkill}));
 		const FPoolSkills *Skills = Pool->GetCharacterSkills().Find(Key());
 		TestTrue(TEXT("and known for the run"), Skills && Skills->Abilities.ContainsByPredicate([SecondSkill](const FAbilityInstance &I) { return I.Ability == SecondSkill; }));
+		Pool->EndRunLayer();
+	});
+
+	It("gives a Broken Darkness member with no Gate kit, and no kit at all, its element crystals to absorb (D-289 point 5, S-19)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		Member->CharacterClass = ECharacterClass::Caster;  // no class row and no starter picks: no kit of any kind
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Sapphire(ECrystalType::Sapphire, EItemTier::F_Tier);
+		Kits->StarterList.Items = {Garnet, Sapphire};
+		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		if (!TestTrue(TEXT("one member"), Party && Party->Members.Num() == 1)) return;
+		Party->Members[0].bBrokenDarkness = true;
+		const TArray<FCrystalId> Expected = WoRGateKit::PickBrokenDarknessCrystals(Kits->StarterList);
+		if (!TestEqual(TEXT("the list has crystals to give"), Expected.Num(), StartKitRules::BROKEN_DARKNESS_CRYSTALS)) return;
+		TrialRun->StartRunGearAndGold();
+		int32 Given = 0;
+		for (const FCrystalId &Crystal : Expected)
+		{
+			Given += Pool->GetRunSupplyItems().FindRef(StatStone::Normalize(Crystal));
+		}
+		TestEqual(TEXT("both crystals as run supply"), Given, StartKitRules::BROKEN_DARKNESS_CRYSTALS);
 		Pool->EndRunLayer();
 	});
 

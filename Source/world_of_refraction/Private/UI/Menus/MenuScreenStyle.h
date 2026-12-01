@@ -5,6 +5,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Brushes/SlateColorBrush.h"
 #include "Components/Border.h"
+#include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
@@ -211,6 +212,77 @@ namespace WoRMenuStyle
 		{
 			Widget->SetVisibility(bShown ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 		}
+	}
+
+	// S-19: a placeholder page of plain buttons worked like the other pages: Up / Down lights a shown button, Confirm presses it.
+	inline bool IsButtonShown(const UButton *Button)
+	{
+		return Button && Button->GetVisibility() != ESlateVisibility::Collapsed && Button->GetVisibility() != ESlateVisibility::Hidden;
+	}
+
+	/** The page's buttons in the order they are shown. */
+	inline TArray<UButton *> GatherButtons(UWidgetTree *Tree)
+	{
+		TArray<UButton *> Buttons;
+		if (Tree)
+		{
+			Tree->ForEachWidget([&Buttons](UWidget *Widget)
+			{
+				if (UButton *Button = Cast<UButton>(Widget))
+				{
+					Buttons.Add(Button);
+				}
+			});
+		}
+		return Buttons;
+	}
+
+	/** Moves Lit off a hidden button (to the first shown) and tints the lit one. */
+	inline void PaintButtonList(TConstArrayView<UButton *> Buttons, int32 &Lit)
+	{
+		if (!Buttons.IsValidIndex(Lit) || !IsButtonShown(Buttons[Lit]))
+		{
+			Lit = Buttons.IndexOfByPredicate([](const UButton *Button) { return IsButtonShown(Button); });
+		}
+		for (int32 Index = 0; Index < Buttons.Num(); ++Index)
+		{
+			Buttons[Index]->SetBackgroundColor(Index == Lit ? FocusColor : FLinearColor::White);
+		}
+	}
+
+	/** Returns true when the key was used. Confirm calls the lit button's OnClicked, as a click does. */
+	inline bool HandleButtonListKey(TConstArrayView<UButton *> Buttons, int32 &Lit, const FKey &Key, bool bRepeat)
+	{
+		const int32 Count = Buttons.Num();
+		if (Count == 0)
+		{
+			return false;
+		}
+		if (IsUpKey(Key) || IsDownKey(Key))
+		{
+			const int32 Direction = IsDownKey(Key) ? 1 : -1;
+			for (int32 Step = 1; Step <= Count; ++Step)
+			{
+				const int32 Next = ((Lit + Direction * Step) % Count + Count) % Count;
+				if (IsButtonShown(Buttons[Next]))
+				{
+					Lit = Next;
+					break;
+				}
+			}
+			PaintButtonList(Buttons, Lit);
+			return true;
+		}
+		if (IsConfirmKey(Key))
+		{
+			PaintButtonList(Buttons, Lit);
+			if (!bRepeat && Buttons.IsValidIndex(Lit))
+			{
+				Buttons[Lit]->OnClicked.Broadcast();
+			}
+			return true;
+		}
+		return false;
 	}
 
 	inline UImage *MakeIcon(UWidgetTree *Tree, float Size)
