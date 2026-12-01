@@ -1,4 +1,4 @@
-"""Kit Sight card v1 (draft, 2026-12-01). Crown: the v1 card (run/drops/v1/2_enemy_kit_card.png) is too big for
+"""Enemy tag v1 (code name: Kit Sight) (draft, 2026-12-01). Crown: the v1 card (run/drops/v1/2_enemy_kit_card.png) is too big for
 something seen while roaming a trial. This is a small tag floating over the enemy, shown while the field skill is in
 use: name, class, gear as small tiles, skills as small icons with one line of names. Replaces the big card of
 UEnemyKitCardWidget (opened by TrialKitSight.cpp:207). Stand-in values. Run: python make.py"""
@@ -53,5 +53,5 @@ def screen():
 
 
 if __name__ == "__main__":
-    save(screen(), HERE, "1_kit_tag.png")
+    save(screen(), HERE, "1_enemy_tag.png")
     print("ok")
