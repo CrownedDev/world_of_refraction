@@ -225,6 +225,26 @@ TArray<FSavedAssetRef> SaveLoadoutRefs(const TArray<TAsset *> &Assets)
 	return Refs;
 }
 
+FSavedCrystalStack SaveCrystalStack(const FCrystalId &Id, int32 Count)
+{
+	FSavedCrystalStack Out;
+	Out.Type = static_cast<uint8>(Id.Type);
+	Out.Tier = Id.Tier;
+	Out.StoneStat = static_cast<uint8>(Id.StoneStat);
+	Out.Count = Count;
+	return Out;
+}
+
+bool RestoreCrystalId(const FSavedCrystalStack &Stack, FCrystalId &OutId)
+{
+	if (!StaticEnum<ECrystalType>()->IsValidEnumValue(Stack.Type) || static_cast<ECrystalType>(Stack.Type) == ECrystalType::None)
+	{
+		return false;
+	}
+	OutId = StatStone::Normalize(FCrystalId(static_cast<ECrystalType>(Stack.Type), Stack.Tier, static_cast<ESubStat>(Stack.StoneStat)));
+	return true;
+}
+
 template <typename TAsset>
 TArray<TAsset *> RestoreLoadoutRefs(const TArray<FSavedAssetRef> &Refs)
 {
@@ -1765,6 +1785,10 @@ FSavedRun USaveSubsystem::CaptureRun(const UTrialRunSubsystem &TrialRun, int32 R
 			Saved.RunStartWornGear.Add(SaveWornGearRecord(Start.Key, Start.Value));
 		}
 		Saved.RunInnatePicks = Pool->GetRunInnatePicks().Array();  // D-288
+		for (const TPair<FCrystalId, int32> &Supply : Pool->GetRunSupplyItems())  // Q-S6d
+		{
+			Saved.RunSupplyItems.Add(SaveCrystalStack(Supply.Key, Supply.Value));
+		}
 	}
 	return Saved;
 }
@@ -1874,6 +1898,16 @@ void USaveSubsystem::RestoreSavedRunLayer(const FSavedRun &Saved, UPoolSubsystem
 	}
 	Pool.RestoreRunStartWornGear(RestoreWornGearRecords(Saved.RunStartWornGear));  // D-219
 	Pool.RestoreRunInnatePicks(TSet<FName>(Saved.RunInnatePicks));                // D-288
+	TMap<FCrystalId, int32> Supply;
+	for (const FSavedCrystalStack &Stack : Saved.RunSupplyItems)  // Q-S6d
+	{
+		FCrystalId Id;
+		if (Stack.Count > 0 && RestoreCrystalId(Stack, Id))
+		{
+			Supply.FindOrAdd(Id) += Stack.Count;
+		}
+	}
+	Pool.RestoreRunSupplyItems(Supply);
 }
 
 TArray<FSavedStartKit> USaveSubsystem::CaptureStartKits(const UTrialRunSubsystem &TrialRun)
@@ -1894,6 +1928,10 @@ TArray<FSavedStartKit> USaveSubsystem::CaptureStartKits(const UTrialRunSubsystem
 			}
 			Place.SkillPicks = SaveLoadoutRefs(ObjectPtrDecay(Piece.SkillPicks));
 		}
+		for (const FCrystalId &Item : Kit.Value.ItemPicks)  // Q-S6b
+		{
+			Out.ItemPicks.Add(SaveCrystalStack(Item, 0));
+		}
 	}
 	return Saved;
 }
@@ -1913,6 +1951,14 @@ void USaveSubsystem::RestoreStartKits(const TArray<FSavedStartKit> &Saved, UTria
 			Piece.SkillPicks = RestoreLoadoutRefs<UAbilityData>(Place.SkillPicks);
 			UE_CLOG(Place.Piece.IsSet() && !Piece.Piece, LogWoR, Warning, TEXT("[Save] %s's Gate kit: a saved piece no longer loads; its place starts empty"),
 					*In.CharacterKey.ToString());
+		}
+		for (const FSavedCrystalStack &Item : In.ItemPicks)  // Q-S6b
+		{
+			FCrystalId Id;
+			if (RestoreCrystalId(Item, Id))
+			{
+				Kit.ItemPicks.AddUnique(Id);
+			}
 		}
 	}
 	TrialRun.RestoreStartKits(Kits);
