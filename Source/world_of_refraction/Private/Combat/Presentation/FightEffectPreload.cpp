@@ -155,7 +155,8 @@ namespace
 			UE_LOG(LogWoR, Log, TEXT("[FightEffects] %s: released before it finished loading"), Queue.Label);
 			return false;
 		}
-		if (Queue.Systems.IsValidIndex(Queue.Next) && ShouldWaitToWarm(Queue, Now, FrameMs))
+		// the fight-start preload needs its effects now; only the trial walk trades speed for smooth frames
+		if (Queue.bWatchFrames && Queue.Systems.IsValidIndex(Queue.Next) && ShouldWaitToWarm(Queue, Now, FrameMs))
 		{
 			return true;
 		}
