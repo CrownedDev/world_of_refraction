@@ -2650,6 +2650,8 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
     UObject *DataRef = (ButtonData.Category == EPieMenuCategory::Target)
                            ? PendingActionData.Get()
                            : ButtonData.DataReference;
+    // A target-step button (the EP previews) stands for the pending action, its item index too.
+    const int32 DataIndex = (ButtonData.Category == EPieMenuCategory::Target) ? PendingActionDataIndex : ButtonData.DataIndex;
 
     switch (ResolvedCategory)
     {
@@ -2679,15 +2681,15 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
         if (ULoadoutComponent *LC = GetLoadoutComponent())
         {
             const TArray<FItemLoadoutSlot> Items = LC->GetUsableItems();
-            if (Items.IsValidIndex(ButtonData.DataIndex))
+            if (Items.IsValidIndex(DataIndex))
             {
-                Action.ItemData = Items[ButtonData.DataIndex].CrystalId;
+                Action.ItemData = Items[DataIndex].CrystalId;
             }
             else
             {
                 UE_LOG(LogTemp, Warning,
                        TEXT("[CombatCommandMenu] Item action has invalid DataIndex=%d (usable items=%d) — ItemData left empty"),
-                       ButtonData.DataIndex, Items.Num());
+                       DataIndex, Items.Num());
             }
         }
         break;
