@@ -170,6 +170,49 @@ namespace
 	}
 }
 
+namespace CombatCameraTurnFit
+{
+	// S-18 (D-074, Crown 2026-12-01: "see all of the characters at one time"): the turn view keeps its style's
+	// place when everything fits, else pulls its offset out by FIT_STEP at a time (rising as it goes) until every
+	// enemy and the hero are on screen; party mates join when that stays within MAX_MATE_FIT_SCALE. TODO: tune in PIE.
+	constexpr float FIT_STEP = 0.1f;
+	constexpr float MAX_ENEMY_FIT_SCALE = 6.0f;
+	constexpr float MAX_MATE_FIT_SCALE = 2.0f;
+	constexpr float FIT_RISE_PER_SCALE = 80.0f;
+	constexpr float FIT_SCREEN_MARGIN = 0.1f;
+
+	bool AllOnScreen(const FTransform &View, const TArray<FVector> &Points)
+	{
+		return !Points.ContainsByPredicate([&View](const FVector &Point)
+			{ return !CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Point, FIT_SCREEN_MARGIN); });
+	}
+
+	FTransform FitTurnView(const FCombatCameraFrame &Frame, const FVector &Location, const FVector &LookAt)
+	{
+		const FVector Offset = Location - Frame.Focus;
+		const FVector Flat(Offset.X, Offset.Y, 0.0f);
+		auto ViewAt = [&](float Scale)
+		{ return LookFrom(Frame.Focus + Flat * Scale + FVector::UpVector * (Offset.Z + (Scale - 1.0f) * FIT_RISE_PER_SCALE), LookAt); };
+
+		TArray<FVector> Needed = Frame.Enemies;
+		Needed.Add(Frame.Focus);
+		float Scale = 1.0f;
+		while (Scale < MAX_ENEMY_FIT_SCALE && !AllOnScreen(ViewAt(Scale), Needed))
+		{
+			Scale += FIT_STEP;
+		}
+		Needed.Append(Frame.PartyMates);
+		for (float WithMates = Scale; WithMates <= MAX_MATE_FIT_SCALE; WithMates += FIT_STEP)
+		{
+			if (AllOnScreen(ViewAt(WithMates), Needed))
+			{
+				return ViewAt(WithMates);
+			}
+		}
+		return ViewAt(Scale);
+	}
+}
+
 ECombatCameraMode FCombatCameraRules::SelectMode(bool bActorIsViewers, bool bSequencePlaying, bool bMovementOff)
 {
 	if (bMovementOff)
@@ -263,7 +306,7 @@ FTransform FCombatCameraRules::ComputeTurnView(ETurnViewStyle Style, const FComb
 		const FVector Horizontal(FromCharacter.X, FromCharacter.Y, 0.0f);
 		Location = Frame.Focus + Horizontal * (1.0f - MenuStepCloser) + FVector::UpVector * FromCharacter.Z * (1.0f - MenuStepLower);
 	}
-	return LookFrom(Location, LookAt);
+	return CombatCameraTurnFit::FitTurnView(Frame, Location, LookAt);
 }
 
 FVector FCombatCameraRules::GetTargetHealthBarPoint(const FVector &TargetFeet, float TargetHeight)

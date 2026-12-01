@@ -1049,6 +1049,21 @@ FCombatCameraFrame UCombatCameraDirector::BuildFrame(AActor *Focus, const FVecto
 	Frame.TowardEnemies = (OtherSide - ViewerSide).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	Frame.EnemyCentre = OtherSide;
 	Frame.ArenaCentre = (ViewerSide + OtherSide) * 0.5f;
+	// S-18
+	for (const AActor *Enemy : OpposingCombatants)
+	{
+		if (IsValid(Enemy))
+		{
+			Frame.Enemies.Add(Enemy->GetActorLocation());
+		}
+	}
+	for (const AActor *Mate : LocalCombatants)
+	{
+		if (IsValid(Mate) && Mate != Focus)
+		{
+			Frame.PartyMates.Add(Mate->GetActorLocation());
+		}
+	}
 	return Frame;
 }
 
