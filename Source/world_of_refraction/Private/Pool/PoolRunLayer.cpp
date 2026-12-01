@@ -812,7 +812,8 @@ FString UPoolSubsystem::GetRunLayerString() const
     {
         if (Pair.Value.bRunOnly)
         {
-            Out += FString::Printf(TEXT("\n  run-only: %s %s (dropped at run end)"), *NameOf(Pair.Key), *Pair.Key.ToString());
+            Out += FString::Printf(TEXT("\n  run-only: %s %s (%s)"), *NameOf(Pair.Key), *Pair.Key.ToString(),
+                                   Pair.Value.bBought ? TEXT("bought: goes at run end, even worn") : TEXT("found: kept as hub gear only if worn at an extract or boss win"));
         }
     }
     for (const TPair<FCrystalId, int32> &Held : CountHeldItems())

@@ -296,6 +296,12 @@ FReply URestSpotWidget::NativeOnPreviewKeyDown(const FGeometry &InGeometry, cons
 	}
 	if (WoRMenuStyle::IsBackKey(InKeyEvent.GetKey()) && !InKeyEvent.IsRepeat())
 	{
+		if (bConfirmingLeave)
+		{
+			bConfirmingLeave = false;  // Back first takes back the leave question
+			Refresh();
+			return FReply::Handled();
+		}
 		HandleCloseClicked();
 		return FReply::Handled();
 	}
