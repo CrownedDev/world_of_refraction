@@ -21,8 +21,8 @@ namespace WoRGateKit
 	/** The party members a starting kit can be set for (run-only joiners have none). */
 	WORLD_OF_REFRACTION_API TArray<FGateKitMember> GatherMembers(UWorld *World);
 
-	/** The starter list from the trial run's class table, or null when none is set up. */
-	WORLD_OF_REFRACTION_API const FClassStarterList *FindStarterList(const UGameInstance *GameInstance);
+	/** The starter list from the trial run's class table with the Void Market's unlocks added (D-288), or unset when none is set up. */
+	WORLD_OF_REFRACTION_API TOptional<FClassStarterList> FindStarterList(const UGameInstance *GameInstance);
 
 	/** Generic: weapon + its skills; Resonator: its rings; Refractor: its spells. A Generic or Resonator then lists its items and one "+ Add item" row, up to the item slots (Q-S6b). */
 	WORLD_OF_REFRACTION_API int32 GetRowCount(ECharacterClass Class, const FStartKitPick &Pick);

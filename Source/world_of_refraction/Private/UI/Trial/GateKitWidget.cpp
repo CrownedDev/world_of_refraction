@@ -68,7 +68,7 @@ void UGateKitWidget::LoadMemberPick()
 	const UGameInstance *GI = GetGameInstance();
 	const UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	const FClassDefaultLoadout *Kit = Member && TrialRun ? TrialRun->GetStartKit(Member->Key) : nullptr;
-	const FClassStarterList *List = WoRGateKit::FindStarterList(GI);
+	const TOptional<FClassStarterList> List = WoRGateKit::FindStarterList(GI);
 	if (Kit)
 	{
 		Pick = WoRGateKit::PickFromKit(*Kit);
@@ -104,7 +104,7 @@ void UGateKitWidget::MoveRow(int32 Delta)
 void UGateKitWidget::ChangeRow(int32 Delta)
 {
 	const FGateKitMember *Member = GetMember();
-	const FClassStarterList *List = WoRGateKit::FindStarterList(GetGameInstance());
+	const TOptional<FClassStarterList> List = WoRGateKit::FindStarterList(GetGameInstance());
 	if (!Member || !List)
 	{
 		return;
@@ -187,7 +187,7 @@ void UGateKitWidget::Refresh()
 	const FGateKitMember *Member = GetMember();
 	MemberText->SetText(Member ? FText::Format(LOCTEXT("Member", "< {0} ({1}) >"), Member->Name, WoRGameNames::GetCharacterClassName(Member->Class))
 							   : LOCTEXT("NoMembers", "No party members"));
-	const bool bHasList = WoRGateKit::FindStarterList(GetGameInstance()) != nullptr;
+	const bool bHasList = WoRGateKit::FindStarterList(GetGameInstance()).IsSet();
 	StateText->SetText(!bHasList ? LOCTEXT("NoList", "No starter list yet (an editor step): trials start on the class kit.")
 						: bSet	 ? LOCTEXT("Set", "Saved: every trial starts with this until you change it.")
 								 : LOCTEXT("NotSet", "Not set: trials start on the class kit. Change a row to set it."));
