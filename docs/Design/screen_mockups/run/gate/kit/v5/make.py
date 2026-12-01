@@ -11,11 +11,40 @@ kv4 = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(kv4)
 from wor_ui import *  # noqa: E402,F401,F403
 
-art, lock, slot, section, top = kv4.art, kv4.lock, kv4.slot, kv4.section, kv4.top
+art, lock, slot, section = kv4.art, kv4.lock, kv4.slot, kv4.section
 middle_grid, middle_picks, details = kv4.middle_grid, kv4.middle_picks, kv4.details
 LX0, LX1, MX0, MX1, TOP, BOTTOM = kv4.LX0, kv4.LX1, kv4.MX0, kv4.MX1, kv4.TOP, kv4.BOTTOM
 RX0, RX1 = kv4.RX0, kv4.RX1
-SW, AX, BW, WATER, FIRE, EARTH, VOID = kv4.SW, kv4.AX, kv4.BW, kv4.WATER, kv4.FIRE, kv4.EARTH, kv4.VOID
+SW, AX, BW, WATER, FIRE, EARTH = kv4.SW, kv4.AX, kv4.BW, kv4.WATER, kv4.FIRE, kv4.EARTH
+CELLS = 5  # starting budget (D-287); the Void Market buff adds cells (Crown, 2026-12-01)
+
+
+def top(d, member, cls, cells=None, saved=True):
+    """v4's top without the cells strip: cells now sit on the Gear line (Crown)."""
+    x = tabs(d, 48, 30, kv4.MEMBERS, member, lead="Q")
+    text(d, (x + 4, 37), "E", 16, True, CYAN)
+    d.text((48, 84), "Starting kit", font=T(30), fill=TXT)
+    text(d, (290, 100), cls, 17, True, DIM)
+    text(d, (RX1, 34), "Saved: every trial starts with this." if saved else "Not set: trials start on the class kit.",
+         15, True, GOOD if saved else WARN, anchor="ra")
+
+
+def gear_head(d, y, cells):
+    text(d, (LX0, y), "Gear", 15, True, DIM)
+    px = LX1 - CELLS * 18 + 4
+    text(d, (px - 10, y + 8), "Cells", 13, True, DIM, anchor="rm")
+    for i in range(CELLS):
+        c = CYAN if i < cells else None
+        d.regular_polygon((px + 6 + i * 18, y + 8, 6), 4, rotation=45, fill=c, outline=None if c else STEEL)
+    return y + 22
+
+
+def add_gear(d, y, sub, focus=False):
+    """Open while cells are left: any gear (weapon, adapter...) costs its cells."""
+    cut(d, (LX0, y, LX1, y + 44), TEAL if focus else BG, CYAN if focus else OFF, 8)
+    text(d, (LX0 + 16, y + 12), "+  Add gear", 15, True, DIM)
+    text(d, (LX1 - 14, y + 14), sub, 13, fill=DIM, anchor="ra")
+    return y + 52
 
 
 def entry(d, y, name, kind=None, col=None, sub=None, focus=False, locked=None, sockets=0, opened=False, count=None):
@@ -68,13 +97,13 @@ def set_entry(d, y, focus):
 
 
 def generic_list(d, focus):
-    y = section(d, TOP, "Gear", "1 in the kit")
+    y = gear_head(d, TOP, 2)
     y = set_entry(d, y, focus == 0)
-    y = entry(d, y, "+ Add gear", locked=VOID, focus=focus == 1)
-    y = section(d, y + 6, "Items", "1 of 10")
+    y = add_gear(d, y, "3 cells left", focus=focus == 1)
+    y = section(d, y + 6, "Items", "from your inventory")
     y = entry(d, y, "Healing Draught", "Potion", WATER, sub="x2 · for this run", sockets=0, focus=focus == 3)
     cut(d, (LX0, y, LX1, y + 36), BG, OFF, 8)
-    text(d, (LX0 + 16, y + 18), "+  Add item", 15, True, DIM, anchor="lm")
+    text(d, (LX0 + 16, y + 18), "+  Add item from your inventory", 15, True, DIM, anchor="lm")
 
 
 PICKS = (("Quick Strike", "Sword", "8 EP"), ("Shield Bash", "Shield", "9 EP"), ("Flame Arc", "Fire", "6 EP"))
@@ -97,31 +126,26 @@ DETAILS = {"Quick Strike": ("Sword · one target", "Power 30 · 1 hit", "A fast 
            "Flame Arc": ("Fire · a row", "Power 120% · Burn 20", "A sweep of flame across the front row.")}
 
 
+# Every skill the set gives (sword, shield, the crystal's element); picked ones numbered in order.
+SET_SKILLS = [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E"),
+              dict(kind="Shield", tier="F", n=2), dict(kind="Shield", tier="F"),
+              dict(kind="Crystal", col=FIRE, tier="F", n=3), dict(kind="Crystal", col=FIRE, tier="F")]
+
+
 # ---- 1: the list (entries closed; B from inside comes back here). Middle: the set's picked skills. Right: their details.
 def screen_list():
     im, d = canvas()
     top(d, 0, "Generic", 2)
     generic_list(d, 0)
     panel(d, (MX0, TOP, MX1, BOTTOM))
-    text(d, (MX0 + 18, TOP + 14), "In this set", 17, True)
-    text(d, (MX1 - 16, TOP + 16), "3 / 4 picked", 13, True, DIM, anchor="ra")
-    set_skills = [dict(kind=SW, tier="F", n=1), dict(kind="Shield", tier="F", n=2), dict(kind="Crystal", col=FIRE, tier="F", n=3)]
-    kv4.grid_tiles(d, MX0 + 22, TOP + 52, set_skills, -1, rows=2)
-    panel(d, (RX0, TOP, RX1, BOTTOM), focus=True)
-    text(d, (RX0 + 18, TOP + 14), "Skill details", 17, True)
-    y = TOP + 50
-    for n, (sname, src, ep) in enumerate(PICKS, 1):
-        kind_line, nums, blurb = DETAILS[sname]
-        cut(d, (RX0 + 14, y + 2, RX0 + 34, y + 22), TEAL, CYAN, 4)
-        text(d, (RX0 + 24, y + 12), str(n), 12, True, anchor="mm")
-        text(d, (RX0 + 44, y + 12), sname, 16, True, anchor="lm")
-        text(d, (RX1 - 18, y + 12), ep, 14, True, anchor="rm")
-        text(d, (RX0 + 44, y + 30), kind_line, 13, fill=DIM)
-        text(d, (RX0 + 44, y + 50), nums, 14, True)
-        y = wrap(d, (RX0 + 44, y + 72), blurb, RX1 - RX0 - 64, 13, DIM, gap=4)
-        d.line((RX0 + 18, y + 6, RX1 - 18, y + 6), fill=(52, 54, 62))
-        y += 18
-    footer(d, [("Q / E", "Member"), ("↑↓", "Entry"), ("A", "Open"), ("Y", "Skills"), ("B", "Back")])
+    text(d, (MX0 + 18, TOP + 14), "Skills in this set", 17, True)
+    text(d, (MX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
+    kv4.grid_tiles(d, MX0 + 22, TOP + 52, SET_SKILLS, 6, rows=4)
+    wrap(d, (MX0 + 18, BOTTOM - 40), "Numbered: picked, in that order. A picks or takes out.", MX1 - MX0 - 36, 14, DIM, gap=4)
+    details(d, "Cinder Guard", "F", "Fire skill · from Ember Crystal", "Crystal", FIRE,
+            [("EP", "10"), ("Effect", "Fire Ward 15"), ("Targets", "Self")], "A burst of heat that turns the next blow.",
+            note="A: put in as 4")
+    footer(d, [("←→↑↓", "Skill"), ("A", "Pick"), ("B", "Back to gear")])
     return im
 
 
@@ -130,9 +154,9 @@ def screen_list():
 def screen_inside():
     im, d = canvas()
     top(d, 0, "Generic", 2)
-    y = section(d, TOP, "Gear", "1 in the kit")
+    y = gear_head(d, TOP, 2)
     y = opened_set(d, y, 0)
-    entry(d, y, "+ Add gear", locked=VOID)
+    add_gear(d, y, "3 cells left")
     panel(d, (MX0, TOP, MX1, BOTTOM))
     text(d, (MX0 + 18, TOP + 14), "Arming Sword", 21, True)
     tier_badge(d, MX0 + 34 + d.textlength("Arming Sword", font=F(21, True)), TOP + 26, "E", 11)
@@ -161,9 +185,9 @@ def screen_inside():
 def screen_open():
     im, d = canvas()
     top(d, 0, "Generic", 2)
-    y = section(d, TOP, "Gear", "1 in the kit")
+    y = gear_head(d, TOP, 2)
     y = opened_set(d, y, 0)
-    entry(d, y, "+ Add gear", locked=VOID)
+    add_gear(d, y, "3 cells left")
     middle_grid(d, "Main hand", "4 in the starter list", kv4.WEAPONS, 0, "A picks. Y: the whole set's skills.")
     details(d, "Arming Sword", "E", "Sword · one hand", SW, None,
             [("Power", "28"), ("Scaling", "Body D"), ("Speed", "Normal"), ("Cells", "1")],
@@ -172,48 +196,15 @@ def screen_open():
     return im
 
 
-# ---- 3: Y: every skill the whole set gives (sword, shield, the crystal's element), filtered by source; no fixed limit
-#         on this screen. Picks are numbered in order.
-def screen_skills():
-    im, d = canvas()
-    top(d, 0, "Generic", 2)
-    y = section(d, TOP, "Gear", "1 in the kit")
-    y = opened_set(d, y, -1)
-    entry(d, y, "+ Add gear", locked=VOID)
-    panel(d, (MX0, TOP, MX1, BOTTOM))
-    text(d, (MX0 + 18, TOP + 14), "Skills for this set", 17, True)
-    text(d, (MX1 - 16, TOP + 16), "3 picked", 13, True, DIM, anchor="ra")
-    x = MX0 + 18
-    for i, (lab, kind, col) in enumerate((("All", None, None), ("Sword", SW, None), ("Shield", "Shield", None), ("Fire", "Crystal", FIRE))):
-        w = 88 if kind else 50
-        cut(d, (x, TOP + 46, x + w, TOP + 80), TEAL if i == 0 else PLATE, CYAN if i == 0 else STEEL, 5)
-        if kind:
-            art(d, (x + 4, TOP + 50, x + 30, TOP + 76), kind, col)
-            text(d, (x + 34, TOP + 63), lab, 12, True, TXT if i == 0 else DIM, anchor="lm")
-        else:
-            text(d, (x + w / 2, TOP + 63), lab, 14, True, anchor="mm")
-        x += w + 6
-    items = [dict(kind=SW, tier="F", n=1), dict(kind=SW, tier="F"), dict(kind=SW, tier="E"),
-             dict(kind="Shield", tier="F", n=2), dict(kind="Shield", tier="F"),
-             dict(kind="Crystal", col=FIRE, tier="F", n=3), dict(kind="Crystal", col=FIRE, tier="F")]
-    kv4.grid_tiles(d, MX0 + 22, TOP + 98, items, 6, rows=4)
-    kv4.legend(d, "Everything the set gives. A on a numbered one takes it out.")
-    details(d, "Cinder Guard", "F", "Fire skill · from Ember Crystal", "Crystal", FIRE,
-            [("EP", "10"), ("Effect", "Fire Ward 15"), ("Targets", "Self")], "A burst of heat that turns the next blow.",
-            note="A: put in as 4")
-    footer(d, [("A", "Pick"), ("B", "Back to the set")])
-    return im
-
-
 # ---- 4: Resonator: rings are entries under Weapon sets (adapters), as on the Loadout screen.
 def screen_resonator():
     im, d = canvas()
     top(d, 2, "Resonator", 2, saved=False)
-    y = section(d, TOP, "Gear", "2 in the kit")
+    y = gear_head(d, TOP, 2)
     y = entry(d, y, "Tide Band", "Adapter", WATER, sub="Ring · Water · 1 Splash", focus=True)
     y = entry(d, y, "Plain Band", "Adapter", None, sub="Ring · spell slot empty")
-    y = entry(d, y, "+ Add gear", locked=VOID)
-    y = section(d, y + 6, "Items", "1 of 10")
+    y = add_gear(d, y, "3 cells left")
+    y = section(d, y + 6, "Items", "from your inventory")
     entry(d, y, "Ember Shard", "Crystal", FIRE, sub="Crystal · x2 · for this run", sockets=0)
     rings = [dict(kind="Adapter", col=WATER, tier="F", worn=True), dict(kind="Adapter", tier="F", worn=True), dict(kind="Adapter", col=EARTH, tier="F")]
     middle_grid(d, "Adapter", "3 in the starter list", rings, 0, "A opens this ring. Y: its spells.")
@@ -228,7 +219,7 @@ def screen_refractor():
     im, d = canvas()
     dk = ELEMENT["Darkness"]
     top(d, 1, "Caster", 0)
-    y = section(d, TOP, "Gear", "innate")
+    y = gear_head(d, TOP, 0)
     y = entry(d, y, "Innate", "Crystal", dk, sub="Darkness · 1 Shade Bolt · 2 Gloom Ward", focus=True, sockets=0)
     y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
     items = [dict(kind="Crystal", col=dk, tier="F", n=1), dict(kind="Crystal", col=dk, tier="F", n=2),
@@ -244,7 +235,6 @@ if __name__ == "__main__":
     save(screen_list(), HERE, "1_list.png")
     save(screen_inside(), HERE, "2_inside_set.png")
     save(screen_open(), HERE, "2b_slot_picker.png")
-    save(screen_skills(), HERE, "3_skills.png")
     save(screen_resonator(), HERE, "4_resonator.png")
     save(screen_refractor(), HERE, "5_refractor.png")
     print("ok")
