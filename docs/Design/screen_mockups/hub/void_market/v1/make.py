@@ -20,6 +20,12 @@ UPGRADES = [("Key", None, 1, 3),                      # starting cells +1 per ra
             ("Sword", None, 0, 2),                    # starter weapons one tier up per rank
             ("Stone", GOLD_C, 1, 2),                  # Gold from fights +10% per rank
             ("Evolution", GOLD_C, 0, 2),              # run-end payout +10% per rank
+            ("Stone", None, 0, 3),                    # loot chance: more drops (adds to Spirit's Luck)
+            ("Crystal", GOLD_C, 0, 3),                # better finds: drops come at higher tiers (Dead Cells' Forge)
+            ("Evolution", ELEMENT["Water"], 0, 1),    # second wind: each hero back once per run (Hades' Death Defiance)
+            ("Stone", ELEMENT["Fire"], 0, 3),         # starting Prisms for each run
+            ("Key", ELEMENT["Water"], 0, 2),          # rerolls per run (Hades' Fated Persuasion)
+            ("Coat", None, 0, 2),                     # safe leaving: early leave keeps more than 50%
             ("Axe", None, 1, 1),                      # unlock: Hand Axe (Generic)
             ("Adapter", LIGHT, 0, 1),                 # unlock: Storm Band (Resonator)
             ("Crystal", ELEMENT["Water"], 0, 1)]      # unlock: more starter spells (Refractor)
@@ -43,7 +49,7 @@ def pips(d, cx, y, rank, ranks, r=4):
 def upgrades_left(d, focus):
     panel(d, (GX0, TOP, GX1, BOTTOM))
     text(d, (GX0 + 18, TOP + 14), "Upgrades", 17, True)
-    text(d, (GX1 - 16, TOP + 16), "3 of 18 ranks", 13, True, DIM, anchor="ra")
+    text(d, (GX1 - 16, TOP + 16), "3 of 32 ranks", 13, True, DIM, anchor="ra")
     chips(d, GX0 + 18, TOP + 46, ["All", "Passives", "Unlocks"], 0)
     cell, gap, cols = 62, 10, 5
     ty, tx = TOP + 92, GX0 + 20
@@ -90,7 +96,7 @@ def screen_passive():
 def screen_unlock():
     im, d = canvas("world")
     top(d)
-    upgrades_left(d, 7)
+    upgrades_left(d, 13)
     middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  Resonator",
                    [("Adds", "Storm Band to the Gate's list"), ("Spells", "Spark, Chain Arc"), ("Cells", "1")], [],
                    "A ring that hums before a storm. Once bought, any Resonator can start with it.")

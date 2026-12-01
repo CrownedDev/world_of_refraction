@@ -1,0 +1,47 @@
+# Void Market upgrades (design list)
+
+What the Void Market sells, as passives with ranks and one-buy unlocks (Crown, 2026-12-01, handled like Hades' Mirror
+of Night). The screen is `screen_mockups/hub/void_market/v1/`. How the code works today: `docs/Architecture/VoidMarket.md`.
+The rule: `docs/Rules/05-economy-and-runs.md` ER-54b (D-288).
+
+Bought with **Gold** (the hub money; `ECurrencyType::Prisms` in code, D-159), kept for good, all or nothing (ER-02),
+hub only. Each rank costs more than the last. **Names are stand-ins (Crown's).** Costs: `TODO: tune` (a Medium run
+that beats the boss brings home about 250–300 Gold; a first rank should cost about one run, as Hades' early talents).
+
+**Status:** *Built* = a kind in `EVoidUpgradeKind` (`Public/Hub/VoidMarketData.h:10`); *New* = needs a new kind and its
+hook.
+
+## Change to today's code
+- **Ranks replace chains.** Today a rank 2 is its own row that "needs" rank 1 (`Spoils1` → `Spoils2`, the `Requires`
+  field). Make one row with `MaxRank`; save the rank bought per Id (`FSavedVoidMarket` keeps names today: store
+  `Id → rank`). An old save with `Spoils2` bought reads as Spoils rank 2.
+
+## Passives (ranked)
+
+| Passive (stand-in) | Per rank | Ranks | What it does | Status | Reference |
+|---|---|---|---|---|---|
+| Cells | +1 starting cell | 3 | The Gate kit's cell budget (`LOADOUT_TOTAL_BUDGET` 5, `LoadoutConstants.h:19`) grows | New (Crown 2026-12-01, `run/gate/kit/v5/BUILD.md` rule 1) | Rogue Legacy's equip-weight upgrades |
+| Deep pouch | +1 starting item slot | 3 | More item kinds brought into a run (start 2) | New (kit rule 2) | Dead Cells' extra flask charge |
+| Full pouch | +1 stack cap per item | 3 | Each brought item stacks higher (F tier starts at 3) | New (kit rule 2); today `StarterItemSupply` is close | Expedition 33's Tint Shards |
+| Honed start | +1 tier on starter weapons | 2 | Starter pieces start higher (E → D → C) | Built (`StarterTier`) | Rogue Legacy blacksmith |
+| Spoils | +10% Gold from fights | 2 | Each won fight adds more to the run's tally | Built (`FightGoldPercent`) | Rogue Legacy gold gain |
+| Void's cut | +10% run-end payout | 2 | Shares ER-09's ×2.0 cap | Built (`RunPayoutPercent`) | Hades Mirror |
+| Loot chance | +5% drop chance | 3 | Enemies drop items and pillar levels more often (ER-61); adds to Spirit's **Luck**, so it stacks with the pillar, one idea not two | New | Diablo's magic find |
+| Better finds | higher tier odds | 3 | Drops roll at higher tiers (more D / C, fewer F / E) | New | Dead Cells' Forge (better item quality; among its most valued upgrades) |
+| Second wind | each hero back once per run | 1 | A hero who falls gets up once at low HP (separate from rest-spot revives, `MAX_REVIVALS` 3, `TrialRunSubsystem.h:38`) | New | Hades' Death Defiance |
+| Starting Prisms | +N run Prisms at the start | 3 | A run starts with Prisms, so the entrance Portal shop is usable (`run/portal_shop/v1/BUILD.md` rule 2) | New | Rogue Legacy / Dead Cells starting gold |
+| Reroll | +1 reroll per run | 2 | Reroll a level-drop or reward choice | New | Hades' Fated Persuasion |
+| Safe leaving | +10% kept on an early leave | 2 | Extract keeps more than half (`LEAVE_EARLY_SHARE` 0.5, `RunRewards.h:47`) | New | Dead Cells' kept gold on death |
+
+## Unlocks (one buy)
+
+| Unlock (stand-in) | Class | Adds | Status |
+|---|---|---|---|
+| Hand Axe | Generic | The Hand Axe (and its skills) to the Gate's starter list | Built (`UnlockStarter`, `UnlockHandAxe`) |
+| Storm Band | Resonator | A ring to the starter list | Built (`UnlockStarterRing`) |
+| Starter spells | Refractor | More starter spells to pick from | Built (`UnlockStarterSpells`) |
+
+## Open (TODO)
+- Costs per rank; the Prisms per Starting-Prisms rank; the tier odds table for Better finds.
+- Whether Second wind counts as one of the 3 revives or apart (written: apart).
+- Names and V's lines (lore: Crown's).
