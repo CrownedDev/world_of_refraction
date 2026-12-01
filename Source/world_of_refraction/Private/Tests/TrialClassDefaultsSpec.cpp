@@ -431,6 +431,22 @@ void FTrialClassDefaultsSpec::Define()
 		Market->ResetForDebug();
 	});
 
+	It("D-292: gives a Refractor its Energy Potions from a Gate kit saved before S-26 (no potion in it), once", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		Member->CharacterClass = ECharacterClass::Caster;
+		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());
+		FStartKitPick Pick;
+		Pick.Spells = {NewObject<USpellData>(GetTransientPackage())};
+		FClassDefaultLoadout OldKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick);
+		OldKit.ItemPicks.Reset();
+		TrialRun->SetStartKit(Key(), OldKit);
+		TrialRun->StartRunGearAndGold();
+		TestEqual(TEXT("2 potions, not 0 and not 4"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()),
+				  StartKitRules::STARTER_ITEM_COUNT);
+		Pool->CloseRun(EPoolRunEnding::Quit);
+	});
+
 	It("keeps the Gate kits through a save and load; a load drops kits the save doesn't hold (D-288)", [this]()
 	{
 		if (!Pool || !TrialRun) return;

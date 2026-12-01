@@ -316,6 +316,14 @@ void UTrialRunSubsystem::StartRunGearAndGold()
                 }
             }
         }
+        // D-292: a Refractor's kit carries its Energy Potion; a Gate kit saved before S-26 has none.
+        for (TPair<FName, FClassDefaultLoadout> &Gate : GateKits)
+        {
+            if (PartyClasses.FindRef(Gate.Key) == ECharacterClass::Caster)
+            {
+                Gate.Value.ItemPicks.AddUnique(StartKitRules::GetRefractorEnergyPotion());
+            }
+        }
         TMap<FName, const FClassDefaultLoadout *> Kits;
         for (const TPair<FName, ECharacterClass> &Member : PartyClasses)
         {
