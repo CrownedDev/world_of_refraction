@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "Combat/CombatPresentationComponent.h"
 
+enum class EDefenseType : uint8;
+
 enum class EDamageNumberTier : uint8
 {
 	Weak,
@@ -83,6 +85,9 @@ namespace DamageNumberView
 	WORLD_OF_REFRACTION_API FText GetNegatedLabel();
 
 	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeNegatedStyle(const FCombatHitShown &Hit, bool bElementLetters = false);
+
+	// S-10: "Dodged" / "Guarded" / "Perfect Guard" over an enemy that stopped a hit; empty text for no defence
+	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeDefendedStyle(EDefenseType DefenseType, bool bPerfect);
 
 	// D-190
 	WORLD_OF_REFRACTION_API FText AddElementLetter(const FText &Text, const FCombatHitShown &Hit);

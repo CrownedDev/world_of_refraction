@@ -349,6 +349,21 @@ FText GetDefenseTypeName(EDefenseType DefenseType)
     return FText::GetEmpty();
 }
 
+FText GetDefendedName(EDefenseType DefenseType, bool bPerfect)
+{
+    switch (DefenseType)
+    {
+    case EDefenseType::Block:
+    case EDefenseType::Parry:  // Q-182, D-084: one Guard
+        return bPerfect ? LOCTEXT("Defended_PerfectGuard", "Perfect Guard") : LOCTEXT("Defended_Guard", "Guarded");
+    case EDefenseType::Dodge:
+        return LOCTEXT("Defended_Dodge", "Dodged");
+    case EDefenseType::None:
+        break;
+    }
+    return FText::GetEmpty();
+}
+
 FText GetFlawlessParryName()
 {
     return LOCTEXT("FlawlessParry", "Flawless Parry");
