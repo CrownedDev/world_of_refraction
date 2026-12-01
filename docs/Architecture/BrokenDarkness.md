@@ -181,12 +181,12 @@ When transformed, a BD gains absorption energy from successful defends. The live
 
       EnergyAbsorbed = AttackBaseEnergyCost × BaseRate × (1 + EfficiencyFactor × K) × PerfectMultiplier
 
-  - **BaseRate** — `PARRY_BASE_RATE` (0.10) / `BLOCK_BASE_RATE` (0.05); parry is 2× block.
+  - **BaseRate** — `PARRY_BASE_RATE` (0.50, used for a Perfect Guard) / `BLOCK_BASE_RATE` (0.50, a Guard); D-294 (was 0.10 / 0.05).
   - **EfficiencyFactor** = `GetScalingFraction(ESubStat::Efficiency, owner's GetEffectiveEfficiencyMultiplier())`
     — 0 at no investment → 0.5 at max stat → ~0.9 with gear. Reuses the scaling-arc helper, which reads
     Efficiency *investment* (resolving the stat's lower-is-better inversion: more Efficiency → more absorption).
-  - **K** = `ABSORPTION_EFFICIENCY_K` (8.0) → max-stat reaches 5× the base rate (parry 50% / block 25% of the
-    attack's base energy cost).
+  - **K** = `ABSORPTION_EFFICIENCY_K` (8.0) → max-stat reaches 5× the base rate (Guard 250% / Perfect Guard 500%
+    of the attack's base energy cost, before the 30% overload cap).
   - **PerfectMultiplier** = `PERFECT_ABSORPTION_MULT` (2.0) on a perfect parry/block, else 1.0. Perfect is
     timing-based and type-agnostic (`FDefenseInputMatch::bPerfect`), threaded via
     `FPendingDefenseContext::bResolvedPerfect` → `OnDefenseResolved` → `CalculateAbsorptionEnergy` — so a
@@ -195,14 +195,19 @@ When transformed, a BD gains absorption energy from successful defends. The live
 Endpoints (% of the attack's base energy cost; **coefficients are TUNABLE** — Crown may adjust the
 zero-Efficiency floor / K / perfect multiplier):
 
-| Efficiency | Parry (normal / perfect) | Block (normal / perfect) |
-|------------|--------------------------|--------------------------|
-| 0 invest   | 10% / 20%                | 5% / 10%                 |
-| max stat   | 50% / 100%               | 25% / 50%                |
-| max + gear | ~82% / ~164%             | ~41% / ~82%              |
+D-294 (S-42): Guard and Parry are one defense (D-084): a Guard reads the block rate, a Perfect Guard the parry rate x2.
 
-⚠️ **Behavior shift vs the pre-rework flat model:** at zero Efficiency absorption is now 10%/5% (was a flat
-30%/15%) — the floor is intentionally lower, rising past the old rate with Efficiency investment. (The dead
+| Efficiency | Guard   | Perfect Guard |
+|------------|---------|---------------|
+| 0 invest   | 50%     | 100%          |
+| max stat   | 250%    | 500%          |
+| max + gear | ~410%   | ~820%         |
+
+Gains past Max EP stop at the 30% overload. The BDL's authored spread (Mind 1, Efficiency 3, dump of 2026-11-15)
+gives an Efficiency factor of about 0.012, so about x1.09 on the rates at a run start.
+
+⚠️ **History:** the pre-rework flat model was 30%/15%; the rework set 10%/5% (Perfect x2); D-294 raised it to
+50%/50% (Perfect x2). (The dead
 `OnSuccessfulParry` / `OnSuccessfulBlock` pair and their `ParryAbsorptionRate` / `BlockAbsorptionRate` fields
 were removed in this rework — zero callers.)
 
