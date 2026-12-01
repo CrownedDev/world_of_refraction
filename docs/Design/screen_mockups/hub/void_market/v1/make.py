@@ -65,7 +65,8 @@ def upgrades_left(d, focus):
             continue
         kind, col, rank, ranks = UPGRADES[i]
         done = rank == ranks
-        tile(d, (b[0], b[1], b[2], b[3]), kind, None, 1, col, done, False, i == focus)  # pips show the rank
+        not_yet = i >= UNLOCKS_FROM and rank == 0  # an unlock not bought yet: not usable, shown locked
+        tile(d, (b[0], b[1], b[2], b[3]), kind, None, 1, col, done, not_yet, i == focus)  # pips show the rank
         if ranks > 1:
             pips(d, (b[0] + b[2]) / 2, b[3] - 8, rank, ranks)
     ly, lx = BOTTOM - 18, GX0 + 18
@@ -73,6 +74,8 @@ def upgrades_left(d, focus):
     text(d, (lx + 16, ly), "rank bought", 13, fill=OFF, anchor="lm")
     check_corner(d, lx + 110, ly - 9, 14)
     text(d, (lx + 130, ly), "all bought", 13, fill=OFF, anchor="lm")
+    lock(d, lx + 216, ly - 3)
+    text(d, (lx + 228, ly), "not unlocked", 13, fill=OFF, anchor="lm")
 
 
 def top(d):
@@ -101,7 +104,7 @@ def screen_unlock():
                    [("Spells", "Spark, Chain Arc"), ("Cells", "1")], [], "A ring that hums before a storm.")
     details_right(d, "", [("Unlock", "Locked", "F", True), ("Gold", "1,240", "1,140", None)],
                   None, "", "")
-    footer(d, [("A", "Buy"), ("LB / RB", "Group"), ("B", "Back")])
+    footer(d, [("A", "Unlock"), ("LB / RB", "Group"), ("B", "Back")])
     return im
 
 
