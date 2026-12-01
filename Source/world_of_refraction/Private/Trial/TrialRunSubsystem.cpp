@@ -268,10 +268,15 @@ void UTrialRunSubsystem::StartRunGearAndGold()
         }
         // D-221, D-228
         TMap<FName, FClassDefaultLoadout> PickedKits;
+        TSet<FName> RunOnlyKeys;
         const UClassDefaultLoadoutData *Table = ClassDefaultLoadouts.IsNull() ? nullptr : ClassDefaultLoadouts.LoadSynchronous();
         const UParty *KitParty = Session ? Session->GetLocalParty() : nullptr;
         for (const FPartyMember &Member : Table && KitParty ? KitParty->Members : TArray<FPartyMember>())
         {
+            if (Member.bRunOnly)
+            {
+                RunOnlyKeys.Add(UPoolSubsystem::GetCharacterKey(Member));
+            }
             const FClassDefaultLoadout *ClassKit = Table->Defaults.Find(Member.Picks.Class);
             if (ClassKit && Member.Picks.IsSet() && !Member.bRunOnly)
             {
@@ -288,9 +293,9 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             {
                 GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(Base ? Base : FindClassDefaults(Member.Value), *Start));
             }
-            else if (!Base && Table)
+            else if (!Base && Table && !RunOnlyKeys.Contains(Member.Key))
             {
-                // D-288: no kit set, so the starter list's first picks: every run starts ready.
+                // D-288: no kit set, so the starter list's first picks: every run starts ready (a run-only recruit keeps its class kit).
                 const FClassDefaultLoadout Default =
                     UClassDefaultLoadoutData::MakeStartKit(Member.Value, WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList));
                 if (HasKitContent(Default))

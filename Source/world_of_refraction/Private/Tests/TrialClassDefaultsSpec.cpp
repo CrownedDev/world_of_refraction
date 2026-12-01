@@ -457,6 +457,21 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("and known for the run"), Skills && Skills->Abilities.ContainsByPredicate([SecondSkill](const FAbilityInstance &I) { return I.Ability == SecondSkill; }));
 		Pool->EndRunLayer();
 	});
+
+	It("keeps a run-only recruit with no Gate kit on its class kit, not the starter list (D-288)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		if (!TestNotNull(TEXT("party"), Party) || !TestEqual(TEXT("one member"), Party->Members.Num(), 1)) return;
+		Party->Members[0].bRunOnly = true;
+		Kits->StarterList.Weapons = {HomeAsset};
+		TrialRun->StartRunGearAndGold();
+		const FWeaponInventoryEntry *Worn = Pool->FindWeaponInPool(KitSwordID());
+		TestTrue(TEXT("the class kit's weapon"), Worn && Worn->Weapon == KitAsset);
+		TestTrue(TEXT("is the one worn"), Pool->GetWornGear(Key()) && Pool->GetWornGear(Key())->ActiveGearID == KitSwordID());
+		Pool->EndRunLayer();
+	});
 }
 
 #endif
