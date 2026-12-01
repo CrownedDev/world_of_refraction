@@ -23,9 +23,11 @@ enum class EMerchantType : uint8
     StoneSmith UMETA(DisplayName = "Stone Smith (augment stones)"),
     LoadoutVendor UMETA(DisplayName = "Loadout Vendor (purchase loadout)"),
     // D-288: opens the Void Market's page, not the shop; its merchant asset needs no stock.
-    VoidMarket UMETA(DisplayName = "Void Market (lasting upgrades)")
+    VoidMarket UMETA(DisplayName = "Void Market (lasting upgrades)"),
+    // D-289: opens the portal shop's page (run-only points and starter gear); its merchant asset needs no stock.
+    PortalShop UMETA(DisplayName = "Portal Shop (next run's points and gear)")
 };
-ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::VoidMarket);
+ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::PortalShop);
 
 /**
  * One shop-shelf line. EXACTLY ONE of Asset / Crystal identifies the goods:

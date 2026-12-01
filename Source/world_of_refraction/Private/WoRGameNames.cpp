@@ -467,6 +467,8 @@ FText GetMerchantTypeName(EMerchantType MerchantType)
         return LOCTEXT("EMerchantType_LoadoutVendor", "Loadout Vendor");
     case EMerchantType::VoidMarket:
         return LOCTEXT("EMerchantType_VoidMarket", "Void Market");
+    case EMerchantType::PortalShop:
+        return LOCTEXT("EMerchantType_PortalShop", "Portal Shop");
     }
     return FText::GetEmpty();
 }
