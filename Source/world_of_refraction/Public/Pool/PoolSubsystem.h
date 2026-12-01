@@ -544,7 +544,15 @@ public:
     void RestoreRunStartItems(const TMap<FCrystalId, int32> &Saved) { RunStartItems = Saved; }
     int32 TakeRunFoundItems();
 
-    /** Q-S6d: gives a run-only supply of an item kind and picks it as a fight item; EndRunLayer takes back what is left. */
+    /** D-297.1, D-297.2: at run start a member's pouch keeps only the picked kinds (each up to StartKitRules::GetStartItemCap plus the
+     *  Void Market's extra supply) and the rest waits in home storage; EndRunLayer puts it back in that pouch. A run-only member
+     *  fighting from another's pouch holds nothing (that pouch's owner does). */
+    void HoldHomeItems(FName CharacterKey, TConstArrayView<FCrystalId> Picks);
+    int32 ReturnHomeHold();
+    const TMap<FName, TMap<FCrystalId, int32>> &GetRunHomeHold() const { return RunHomeHold; }
+    void RestoreRunHomeHold(const TMap<FName, TMap<FCrystalId, int32>> &Saved) { RunHomeHold = Saved; }
+
+    /** OBSOLETE (D-297): starting items come from the inventory (HoldHomeItems); nothing gives run supply now. Q-S6d: gives a run-only supply of an item kind and picks it as a fight item; EndRunLayer takes back what is left. */
     void GiveRunSupply(FName CharacterKey, const FCrystalId &Id, int32 Count);
     /** A carried item was used (a fight, a socket): the supply of that kind is used first. */
     // shortcut: anything taken through a character's crystal inventory counts as use (a mid-run sale too); track the reason if that matters.
@@ -738,6 +746,9 @@ private:
 
     /** Item kind -> how many the run gave as supply (Q-S6d), for the whole party. */
     TMap<FCrystalId, int32> RunSupplyItems;
+
+    /** Pouch key -> the item kinds and counts waiting in home storage this run (D-297.2). */
+    TMap<FName, TMap<FCrystalId, int32>> RunHomeHold;
 
     /** Character key -> its hub skill list while a run uses its run list (BeginRunSkills). */
     UPROPERTY()

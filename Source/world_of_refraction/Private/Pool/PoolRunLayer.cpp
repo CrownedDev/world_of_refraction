@@ -10,8 +10,10 @@
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "HAL/IConsoleManager.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Inventory/InventoryConstants.h"
 #include "Inventory/ItemTier.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
@@ -111,6 +113,7 @@ void UPoolSubsystem::BeginRunLayer()
     RunStartWornGear.Reset();
     RunInnatePicks.Reset();
     RunSupplyItems.Reset();
+    RunHomeHold.Reset();
     bRunLayerActive = true;
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer open"));
 }
@@ -122,6 +125,9 @@ void UPoolSubsystem::DiscardRunLayer()
         UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer discarded: %d mark(s) dropped, nothing put back"), RunMarks.Num());
         TakeBackRunSupply();  // Q-S6d
     }
+    // D-297.2: a discarded layer (a reload, or a resumed run whose save brings its own hold) puts nothing back; held items stay in home storage.
+    UE_CLOG(!RunHomeHold.IsEmpty(), LogTemp, Log, TEXT("[Pool] Run layer discarded: %d pouch(es) of held items stay in home storage"), RunHomeHold.Num());
+    RunHomeHold.Reset();
     RunMarks.Reset();
     RunStartItems.Reset();
     RunStartWornGear.Reset();
@@ -273,6 +279,7 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
         return Result;
     }
     TakeBackRunSupply();  // Q-S6d
+    ReturnHomeHold();     // D-297.2: after CloseRun's quit take-back, so a held item is never counted as a find
     const TMap<FGuid, FPoolRunMark> Marks = MoveTemp(RunMarks);
     RunMarks.Reset();
     RunStartItems.Reset();
@@ -409,11 +416,10 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
             }
         }
     }
-    // D-250
-    // OBSOLETE and no longer called.
-    if (!bKept)
+    // D-297.5: only a quit takes the finds back (ER-65b); a wipe keeps every unused item, as a kept run does.
+    if (Ending == EPoolRunEnding::Quit)
     {
-        TakeRunFoundItems();  // Q-439, D-176, D-189
+        TakeRunFoundItems();  // Q-439, D-176
     }
     const TMap<FName, FWornGear> RunStart = MoveTemp(RunStartWornGear);
     if (!bKept)
@@ -714,7 +720,7 @@ int32 UPoolSubsystem::TakeRunFoundItems()
     {
         OnPoolItemsChanged.Broadcast();
     }
-    UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer: the run ended without its finds (a quit or out of wipes), %d item(s) found in it are taken back (D-176, D-189)"), Taken);
+    UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer: the run was quit, %d item(s) found in it are taken back (D-176)"), Taken);
     return Taken;
 }
 
@@ -733,6 +739,73 @@ void UPoolSubsystem::GiveRunSupply(FName CharacterKey, const FCrystalId &InId, i
     SetFightItem(PouchKey, Id, true);
     UE_LOG(LogTemp, Log, TEXT("[Pool] %s takes %d %s as run supply, into %s's pouch (Q-S6d)"), *FPaths::GetBaseFilename(CharacterKey.ToString()), Count,
            *ItemIdentity::GetDisplayName(Id), *FPaths::GetBaseFilename(PouchKey.ToString()));
+}
+
+void UPoolSubsystem::HoldHomeItems(FName CharacterKey, TConstArrayView<FCrystalId> Picks)
+{
+    const UGameInstance *GI = GetGameInstance();
+    const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+    if (!bRunLayerActive || CharacterKey.IsNone() || (PartySession && PartySession->GetPouchKey(CharacterKey) != CharacterKey))
+    {
+        return;
+    }
+    // D-297.1: each picked kind is capped by its tier, the Void Market's extra supply on top.
+    const UVoidMarketSubsystem *Market = GI ? GI->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+    const int32 ExtraSupply = Market ? Market->GetExtraItemSupply() : 0;
+    TMap<FCrystalId, int32> Bring;
+    for (const FCrystalId &Pick : Picks)
+    {
+        const FCrystalId Id = StatStone::Normalize(Pick);
+        Bring.Add(Id, StartKitRules::GetStartItemCap(Id.Tier) + ExtraSupply);
+    }
+    // shortcut: a stack moved home whole loses its fight-item pick and is re-picked on return only while the pouch has a free slot; keep the picks if that matters.
+    const TMap<FCrystalId, int32> Stacks = GetPouch(CharacterKey).Stacks;
+    TMap<FCrystalId, int32> &Held = RunHomeHold.FindOrAdd(CharacterKey);
+    int32 Brought = 0;
+    int32 HeldCount = 0;
+    for (const TPair<FCrystalId, int32> &Stack : Stacks)
+    {
+        const int32 Keep = FMath::Clamp(Bring.FindRef(Stack.Key), 0, Stack.Value);
+        const int32 Home = Stack.Value - Keep;
+        if (Home > 0 && MoveToStorage(CharacterKey, Stack.Key, Home))
+        {
+            Held.FindOrAdd(Stack.Key) += Home;
+            HeldCount += Home;
+        }
+        if (Keep > 0)
+        {
+            SetFightItem(CharacterKey, Stack.Key, true);
+            Brought += Keep;
+        }
+    }
+    if (Held.IsEmpty())
+    {
+        RunHomeHold.Remove(CharacterKey);
+    }
+    OnPoolItemsChanged.Broadcast();
+    UE_LOG(LogTemp, Log, TEXT("[Pool] %s brings %d starting item(s) from its inventory; %d wait at home (D-297)"),
+           *FPaths::GetBaseFilename(CharacterKey.ToString()), Brought, HeldCount);
+}
+
+int32 UPoolSubsystem::ReturnHomeHold()
+{
+    int32 Returned = 0;
+    for (const TPair<FName, TMap<FCrystalId, int32>> &Pouch : RunHomeHold)
+    {
+        for (const TPair<FCrystalId, int32> &Stack : Pouch.Value)
+        {
+            const int32 Back = FMath::Min(Stack.Value, GetStoredCount(Stack.Key));
+            if (Back > 0 && MoveToCarried(Pouch.Key, Stack.Key, Back))
+            {
+                Returned += Back;
+            }
+            UE_CLOG(Back < Stack.Value, LogTemp, Warning, TEXT("[Pool] %s: %d of %d held %s were not in storage to give back"),
+                    *FPaths::GetBaseFilename(Pouch.Key.ToString()), Stack.Value - Back, Stack.Value, *ItemIdentity::GetDisplayName(Stack.Key));
+        }
+    }
+    UE_CLOG(!RunHomeHold.IsEmpty(), LogTemp, Log, TEXT("[Pool] Run end: %d held item(s) back in their pouches (D-297)"), Returned);
+    RunHomeHold.Reset();
+    return Returned;
 }
 
 void UPoolSubsystem::UseRunSupply(const FCrystalId &InId, int32 Count)
