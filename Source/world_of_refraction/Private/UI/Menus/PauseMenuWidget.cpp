@@ -9,6 +9,7 @@
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
+#include "Components/ScaleBox.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
@@ -244,8 +245,17 @@ UPauseMenuWidget::FMemberRow UPauseMenuWidget::BuildMemberRow(UVerticalBox *Into
 	UTextBlock *Name = MakeText(WidgetTree, LineFontSize, TextColor, true);
 	UTextBlock *ClassName = MakeText(WidgetTree, SmallFontSize, DimColor);
 	AddToRow(Row, MakeSized(WidgetTree, BadgeSize, BadgeSize, Badge), FMargin(0.0f, 0.0f, LineGap, 0.0f));
-	AddToRow(Row, MakeSized(WidgetTree, MemberNameWidth, 0.0f, Name));
-	AddToRow(Row, MakeSized(WidgetTree, MemberClassWidth, 0.0f, ClassName));
+	// S-25: one line like the party cards (S-24): a name wider than its box shrinks instead of running over the class.
+	const auto FitOneLine = [this](UTextBlock *Text)
+	{
+		UScaleBox *Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
+		Fit->SetStretch(EStretch::ScaleToFit);
+		Fit->SetStretchDirection(EStretchDirection::DownOnly);
+		Fit->AddChild(Text);
+		return Fit;
+	};
+	AddToRow(Row, MakeSized(WidgetTree, MemberNameWidth, 0.0f, FitOneLine(Name)));
+	AddToRow(Row, MakeSized(WidgetTree, MemberClassWidth, 0.0f, FitOneLine(ClassName)));
 	const auto AddPillar = [this, Row](const FText &Label) -> UTextBlock *
 	{
 		UHorizontalBox *Pillar = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());

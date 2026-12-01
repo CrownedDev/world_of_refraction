@@ -275,7 +275,8 @@ void UBattleHUDWidget::AddCard(AActor *Actor, bool bParty)
 		CharData->OnEPChanged.AddDynamic(this, &UBattleHUDWidget::HandlePoolChanged);
 		CharData->OnDied.AddDynamic(this, &UBattleHUDWidget::HandleLifeChanged);
 		CharData->OnResurrected.AddDynamic(this, &UBattleHUDWidget::HandleLifeChanged);
-		Card.bShowEP = bParty && (CharData->HasUsableEPTarget() || CharData->IsBrokenDarkness());
+		// S-24 (Crown, 2026-12-01): EP on every party card. HasUsableEPTarget is the Resonator's gain rule; it hid a Refractor's EP (innate spells, no weapon).
+		Card.bShowEP = bParty;
 		if (bParty)
 		{
 			CharData->OnActionsChanged.AddDynamic(this, &UBattleHUDWidget::HandlePoolChanged);

@@ -33,6 +33,7 @@ namespace
 	constexpr int32 HUB_HUD_TEST_RUN_SEED = 503;
 	constexpr int32 HUB_HUD_TEST_GEAR_MAX_HP = 3;
 	constexpr int32 HUB_HUD_TEST_WORLD_LEVELS = 2;
+	constexpr int32 HUB_HUD_TEST_MAX_HEALTH_POINTS = 20;
 	const EInteractVerb HUB_HUD_TEST_VERBS[] = {EInteractVerb::Talk, EInteractVerb::Enter, EInteractVerb::Return,
 												EInteractVerb::Invite, EInteractVerb::Dismiss, EInteractVerb::Open,
 												EInteractVerb::Read, EInteractVerb::Challenge, EInteractVerb::PickUp,
@@ -135,6 +136,13 @@ void FHubHUDSpec::Define()
 
 		const WoRLevelDrops::FShownPools Benched = WoRLevelDrops::GetShownPools(/*World=*/nullptr, Member);
 		TestTrue(TEXT("with no body, the asset's formula"), Benched.MaxHP == Data->CalculateMaxHealth() && Benched.HP == Benched.MaxHP);
+
+		Data->MaxHealth = HUB_HUD_TEST_MAX_HEALTH_POINTS;
+		Member.HeadStartBody = HUB_HUD_TEST_WORLD_LEVELS;
+		const WoRLevelDrops::FShownPools Raised = WoRLevelDrops::GetShownPools(/*World=*/nullptr, Member);
+		TestEqual(TEXT("S-25: with no body, the formula at its live level"), Raised.MaxHP,
+				  Data->CalculateMaxHealthForLevel(Data->WorldBodyLevel + HUB_HUD_TEST_WORLD_LEVELS));
+		TestTrue(TEXT("S-25: not the asset's level"), Raised.MaxHP > Data->CalculateMaxHealth());
 	});
 
 	It("B-658: a Broken Darkness member's card reads 0 EP of its max with no carry, as its next fight starts; a carry still shows", [this]()
