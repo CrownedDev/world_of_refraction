@@ -99,8 +99,8 @@ EDataValidationResult UAbilityData::IsDataValid(FDataValidationContext &Context)
         bool bHasDrainPayload = false;
         for (const FSkillEffectPayload &P : Effect.Payloads)
         {
-            const bool bRestore = (P.EffectType == ESkillEffectType::HealthRestore ||
-                                   P.EffectType == ESkillEffectType::EnergyRestore);
+            const bool bRestore = SkillEffectClassification::IsHealthRestore(P.EffectType) ||
+                                  SkillEffectClassification::IsEnergyRestore(P.EffectType);
             if (bRestore && P.DrainPercent > 0.0f)
             {
                 bHasDrainPayload = true;
