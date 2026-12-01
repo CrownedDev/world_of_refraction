@@ -52,8 +52,9 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 - **Keys:** LB / RB skill slot, arrows skill, A put in (on a numbered skill: swaps it in), **Y gear view**, B back.
 
 ### Resonator / Caster (`4_resonator.png`, `5_refractor.png`)
-**Redrawn to this pattern 2026-12-01 (draft, waiting for Crown's OK).** Same three views and keys as the Generic.
-- **Resonator:** each **ring is a set** (an entry with "Spells n/m"). In this set: the ring, its crystal; the
+**Redrawn to this pattern 2026-12-01.** Same three views and keys as the Generic.
+- **Adapter sets (`4_resonator.png`, approved by Crown 2026-12-01; Crown: it's the adapter screen, not a
+  Resonator screen, so it shows for whoever carries an adapter):** each **ring is a set** (an entry with "Spells n/m"). In this set: the ring, its crystal; the
   spells are the numbered slots (Y in the set flips to them, as `2_skills`). Items as the Generic.
 - **Caster (Refractor):** the **Innate** entry is always first ("Spells n/m"); In this set: its element; spells are
   the numbered slots. "+ Add gear" and Items are locked rows saying why (no gear needed, no items).
