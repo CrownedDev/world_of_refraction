@@ -15,6 +15,9 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Engine/World.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
+#include "Rendering/SlateRenderer.h"
 #include "HAL/IConsoleManager.h"
 #include "InputCoreTypes.h"
 #include "Party/Party.h"
@@ -54,10 +57,12 @@ namespace PauseMenuStyle
 	constexpr float StatGap = 9.0f;
 	constexpr float DividerHeight = 2.0f;
 	constexpr float BadgeSize = 33.0f;
-	constexpr float MemberNameWidth = 132.0f;
-	constexpr float MemberClassWidth = 210.0f;
+	// S-28: the name column took the pillars' and the class line's spare room, so a long name keeps its size.
+	constexpr float MemberNameWidth = 252.0f;
+	constexpr float MemberClassWidth = 180.0f;
+	constexpr int32 MemberNameMinFontSize = 15;  // TODO: tune; past it the name ends in "..."
 	constexpr float PillarLabelWidth = 84.0f;
-	constexpr float PillarWidth = 165.0f;
+	constexpr float PillarWidth = 135.0f;
 	constexpr float HoldBarHeight = 15.0f;
 	constexpr float HoldBarWidth = 408.0f;
 
@@ -254,7 +259,8 @@ UPauseMenuWidget::FMemberRow UPauseMenuWidget::BuildMemberRow(UVerticalBox *Into
 		Fit->AddChild(Text);
 		return Fit;
 	};
-	AddToRow(Row, MakeSized(WidgetTree, MemberNameWidth, 0.0f, FitOneLine(Name)));
+	Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);  // S-28: shrinks to a floor in RefreshMembers, not by a scale box
+	AddToRow(Row, MakeSized(WidgetTree, MemberNameWidth, 0.0f, Name));
 	AddToRow(Row, MakeSized(WidgetTree, MemberClassWidth, 0.0f, FitOneLine(ClassName)));
 	const auto AddPillar = [this, Row](const FText &Label) -> UTextBlock *
 	{
@@ -360,6 +366,14 @@ void UPauseMenuWidget::RefreshData()
 		const FPauseMenuMember &Member = Members[Index];
 		PauseMenuStyle::SetIcon(Row.Badge.Get(), WoRIcons::Find(Member.ElementIcon), /*bKeepSpace=*/true);
 		Row.Name->SetText(Member.Name);
+		FSlateFontInfo NameFont = Row.Name->GetFont();
+		NameFont.Size = PauseMenuStyle::LineFontSize;
+		const float WidthAtFull = FSlateApplication::IsInitialized()
+									  ? FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Member.Name, NameFont).X
+									  : 0.0f;
+		NameFont.Size = WoRPauseMenu::FitFontSize(WidthAtFull, PauseMenuStyle::MemberNameWidth, PauseMenuStyle::LineFontSize,
+												  PauseMenuStyle::MemberNameMinFontSize);
+		Row.Name->SetFont(NameFont);
 		Row.ClassName->SetText(Member.ClassName);
 		Row.Mind->SetText(FText::AsNumber(Member.Mind));
 		Row.Body->SetText(FText::AsNumber(Member.Body));
