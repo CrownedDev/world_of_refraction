@@ -904,6 +904,7 @@ private:
 
 	/** S-17b: when the first guarded impact of the playing montage is due (world seconds), to log against the real one; below 0: none. */
 	double PredictedImpactAt = -1.0;
+	int32 PredictedImpactIndex = INDEX_NONE;
 
 	ULoadoutComponent *GetLoadoutComponent(AActor *Actor) const;
 

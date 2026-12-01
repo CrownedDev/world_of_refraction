@@ -490,7 +490,7 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 
 	case ECombatNotifyFamily::Impact:
 	{
-		if (PredictedImpactAt >= 0.0 && GetWorld())  // S-17b
+		if (PredictedImpactAt >= 0.0 && Index == PredictedImpactIndex && GetWorld())  // S-17b
 		{
 			UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] impact %d landed %+.2f s from the cue's prediction"), Index,
 				   GetWorld()->GetTimeSeconds() - PredictedImpactAt);
