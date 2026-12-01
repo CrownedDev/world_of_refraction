@@ -4,6 +4,11 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+
+// FTestWorldWrapper::TickTestWorld's default step.
+constexpr float DEFENSE_PROMPT_TEST_FRAME_SECONDS = 0.01f;
 #include "Combat/Defense/DefenseSystem.h"
 #include "Combat/Defense/EDefenseType.h"
 #include "Engine/Texture2D.h"
@@ -57,20 +62,32 @@ void FDefensePromptSpec::Define()
 		TestNotNull(TEXT("... and that texture loads (B-486's import)"), Table->GetDefendPrompt());
 	});
 
-	It("shows the shield and no text in the window; Guard! / Dodge! on a success and Missed on a failure", [this]()
+	It("shows the shield only from each impact's cue to the impact (S-17); Guard! / Dodge! on a success and Missed on a failure", [this]()
 	{
 		Table->DefendPrompt = Shield;
 		WoRIcons::SetActiveForTests(Table);
 		UDefensePromptWidget *Prompt = MakePrompt();
 		if (!TestNotNull(TEXT("the prompt"), Prompt)) return;
 
-		Prompt->ShowCue(nullptr, 1.0f);
-		TestFalse(TEXT("the cue is words, not the shield"), Prompt->IsShowingIcon());
-		TestFalse(TEXT("... it says get ready"), Prompt->GetShownText().IsEmpty());
-
 		Prompt->ShowPrompt(nullptr, 1.0f, 1.0f);
-		TestTrue(TEXT("the window shows the shield"), Prompt->IsShowingIcon());
+		TestFalse(TEXT("the window alone shows no shield"), Prompt->IsShowingIcon());
+		TestTrue(TEXT("... and no text"), Prompt->GetShownText().IsEmpty());
+
+		const float Lead = DefenseCueRules::DEFENSE_ICON_LEAD_SECONDS;
+		Prompt->ShowCue(nullptr, Lead);
+		TestTrue(TEXT("an impact's cue shows the shield"), Prompt->IsShowingIcon());
 		TestTrue(FString::Printf(TEXT("... and no text, no key hint (%s)"), *Prompt->GetShownText().ToString()), Prompt->GetShownText().IsEmpty());
+		const UBorder *Plate = Prompt->WidgetTree ? Cast<UBorder>(Prompt->WidgetTree->FindWidget(TEXT("IconPlate"))) : nullptr;
+		TestTrue(TEXT("... on no black square (S-17)"), Plate && Plate->GetBrushColor().A == 0.0f);
+		const int32 LeadFrames = FMath::CeilToInt(Lead / DEFENSE_PROMPT_TEST_FRAME_SECONDS);
+		TestWorld->Tick(LeadFrames / 2);
+		TestTrue(TEXT("still up before the impact"), Prompt->GetVisibility() != ESlateVisibility::Collapsed);
+		TestWorld->Tick(LeadFrames);
+		TestTrue(TEXT("gone at the impact"), Prompt->GetVisibility() == ESlateVisibility::Collapsed);
+		Prompt->ShowCue(nullptr, Lead);
+		TestTrue(TEXT("the next impact flashes it again"), Prompt->IsShowingIcon() && Prompt->GetVisibility() != ESlateVisibility::Collapsed);
+		Prompt->ShowCue(nullptr, 0.0f);
+		TestTrue(TEXT("a cue at the impact itself changes nothing"), Prompt->IsShowingIcon());
 
 		Prompt->HidePrompt(Outcome(false, EDefenseType::None));
 		TestFalse(TEXT("the outcome hides the shield"), Prompt->IsShowingIcon());
@@ -84,15 +101,24 @@ void FDefensePromptSpec::Define()
 		TestEqual(TEXT("a dodge reads Dodge!"), Prompt->GetShownText().ToString(), FString(TEXT("Dodge!")));
 	});
 
-	It("with no icon set the window says DEFEND!, with no key hint", [this]()
+	It("with no icon set the cue says DEFEND!, with no key hint", [this]()
 	{
 		Table->DefendPrompt.Reset();
 		WoRIcons::SetActiveForTests(Table);
 		UDefensePromptWidget *Prompt = MakePrompt();
 		if (!TestNotNull(TEXT("the prompt"), Prompt)) return;
-		Prompt->ShowPrompt(nullptr, 1.0f, 1.0f);
+		Prompt->ShowCue(nullptr, DefenseCueRules::DEFENSE_ICON_LEAD_SECONDS);
 		TestFalse(TEXT("no shield"), Prompt->IsShowingIcon());
 		TestEqual(TEXT("the word alone"), Prompt->GetShownText().ToString(), FString(TEXT("DEFEND!")));
+	});
+
+	It("times each cue so a press made on seeing it lands at the impact (S-17)", [this]()
+	{
+		const float Lead = DefenseCueRules::DEFENSE_ICON_LEAD_SECONDS;
+		TestEqual(TEXT("an impact 1 s away cues at 1 s minus the lead"), DefenseCueRules::GetCueDelay(1.0f), 1.0f - Lead, KINDA_SMALL_NUMBER);
+		TestEqual(TEXT("... and shows for the lead"), DefenseCueRules::GetCueSeconds(1.0f), Lead, KINDA_SMALL_NUMBER);
+		TestEqual(TEXT("a nearer impact cues now"), DefenseCueRules::GetCueDelay(Lead * 0.5f), 0.0f, KINDA_SMALL_NUMBER);
+		TestEqual(TEXT("... until it lands"), DefenseCueRules::GetCueSeconds(Lead * 0.5f), Lead * 0.5f, KINDA_SMALL_NUMBER);
 	});
 }
 
