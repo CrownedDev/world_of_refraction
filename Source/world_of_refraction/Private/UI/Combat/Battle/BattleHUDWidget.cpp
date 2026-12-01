@@ -1310,10 +1310,12 @@ FVector2D UBattleHUDWidget::GetCommandMenuOffset()
 
 void UBattleHUDWidget::LayoutPartyCards()
 {
+	// S-24 (Crown): every party card full, in party order, never moved on a turn change; the acting card is shown by
+	// its outline (bActing) and the command menu stacks above the featured card.
 	const int32 Featured = GetFeaturedCardIndex();
-	const float FullCardOuterWidth = BattleHUDStyle::CardWidth + 2.0f * BattleHUDStyle::CardPadding;
-	const float CompactCardOuterWidth = BattleHUDStyle::CompactCardWidth + 2.0f * BattleHUDStyle::CardPadding;
-	float CompactX = FullCardOuterWidth + BattleHUDStyle::CardGap;
+	const float CardStep = BattleHUDStyle::CardWidth + 2.0f * BattleHUDStyle::CardPadding + BattleHUDStyle::CardGap;
+	float CardX = 0.0f;
+	float MenuX = 0.0f;
 	for (int32 Index = 0; Index < Cards.Num(); ++Index)
 	{
 		const FBattleHUDCard &Card = Cards[Index];
@@ -1321,16 +1323,20 @@ void UBattleHUDWidget::LayoutPartyCards()
 		{
 			continue;
 		}
-		const bool bFeatured = Index == Featured;
-		BattleHUDCard::SetCompact(Card, !bFeatured);
+		BattleHUDCard::SetCompact(Card, false);
 		if (UOverlaySlot *CardSlot = Card.Frame ? Cast<UOverlaySlot>(Card.Frame->Slot) : nullptr)
 		{
-			CardSlot->SetPadding(FMargin(bFeatured ? 0.0f : CompactX, 0.0f, 0.0f, 0.0f));
+			CardSlot->SetPadding(FMargin(CardX, 0.0f, 0.0f, 0.0f));
 		}
-		if (!bFeatured)
+		if (Index == Featured)
 		{
-			CompactX += CompactCardOuterWidth + BattleHUDStyle::CardGap;
+			MenuX = CardX;
 		}
+		CardX += CardStep;
+	}
+	if (UVerticalBoxSlot *MenuSlot = MenuHolder ? Cast<UVerticalBoxSlot>(MenuHolder->Slot) : nullptr)
+	{
+		MenuSlot->SetPadding(FMargin(MenuX, 0.0f, 0.0f, BattleHUDStyle::MenuCardGap));
 	}
 }
 
@@ -1730,7 +1736,7 @@ FString UBattleHUDWidget::GetBattleHUDString() const
 		if (Card.bParty)
 		{
 			Out += FString::Printf(TEXT(" | gear: %s"), Card.GearLine.IsEmpty() ? TEXT("none") : *Card.GearLine.ToString());
-			Out += &Card == FeaturedCard ? TEXT(" | featured (full card)") : TEXT(" | compact");
+			Out += &Card == FeaturedCard ? TEXT(" | featured (menu above)") : TEXT("");
 			if (Card.HPGhostFraction > 0.0f)
 			{
 				Out += FString::Printf(TEXT(" | HP ghost %.0f%%%s"), Card.HPGhostFraction * 100.0f, Card.bHPGhostKills ? TEXT(" (would kill)") : TEXT(""));

@@ -12,6 +12,7 @@
 #include "Combat/Actions/ActionExecutor.h"
 #include "Infusion/InfusionVFXComponent.h"
 #include "Skills/Definitions/AbilityData.h"
+#include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Combat/CombatConstants.h"
@@ -737,8 +738,24 @@ void FBattleHUDSpec::Define()
 			constexpr int32 HERO_CARD = 1;
 			HUD->Initialise({Bystander, Hero}, {Foe});
 			TestEqual(TEXT("Hero is acting: Hero's card is featured, not the first card"), HUD->GetFeaturedCardIndex(), HERO_CARD);
-			TestTrue(TEXT("wor.UI.Print marks the featured card and the compact one"),
-					 HUD->GetBattleHUDString().Contains(TEXT("featured (full card)")) && HUD->GetBattleHUDString().Contains(TEXT("| compact")));
+			TestTrue(TEXT("wor.UI.Print marks the featured card"), HUD->GetBattleHUDString().Contains(TEXT("featured (menu above)")));
+			// S-24 (Crown): every party card full and in party order, whoever acts
+			const auto CardLeft = [HUD](int32 Index)
+			{
+				const UBorder *Frame = HUD->GetCards()[Index].Frame;
+				const UOverlaySlot *CardSlot = Frame ? Cast<UOverlaySlot>(Frame->Slot) : nullptr;
+				return CardSlot ? CardSlot->GetPadding().Left : -1.0f;
+			};
+			const TSharedRef<SWidget> Built = HUD->TakeWidget();
+			const auto IsFullWidth = [HUD](int32 Index)
+			{
+				const USizeBox *WidthBox = HUD->GetCards()[Index].WidthBox;
+				return WidthBox && WidthBox->GetWidthOverride() == BattleCardStyle::CardWidth;
+			};
+			const float BystanderLeft = CardLeft(0);
+			const float HeroLeft = CardLeft(HERO_CARD);
+			TestTrue(TEXT("both cards full width, Bystander first, Hero after it"),
+					 IsFullWidth(0) && IsFullWidth(HERO_CARD) && BystanderLeft == 0.0f && HeroLeft > BystanderLeft);
 
 			UBattleCommandMenuWidget *MenuWidget = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
 			if (TestNotNull(TEXT("command menu widget"), MenuWidget))
@@ -751,6 +768,7 @@ void FBattleHUDSpec::Define()
 					TestTrue(TEXT("it is Foe's turn"), Orchestrator->GetCurrentActor() == Foe);
 					TestFalse(TEXT("Hero's card is no longer marked acting"), HUD->GetCards()[HERO_CARD].bActing);
 					TestEqual(TEXT("Hero's card stays featured through the enemy's turn"), HUD->GetFeaturedCardIndex(), HERO_CARD);
+					TestTrue(TEXT("no card moved on the turn change"), CardLeft(0) == BystanderLeft && CardLeft(HERO_CARD) == HeroLeft);
 				}
 				MenuWidget->Teardown();
 			}

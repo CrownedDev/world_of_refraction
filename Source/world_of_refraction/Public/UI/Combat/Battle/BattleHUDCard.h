@@ -223,6 +223,7 @@ namespace BattleHUDCard
 
 	WORLD_OF_REFRACTION_API void Push(const FBattleHUDCard &Card);
 
+	// OBSOLETE (S-24): the battle HUD shows every party card full (SetCompact(false) only); delete the compact path after PIE.
 	WORLD_OF_REFRACTION_API void SetCompact(const FBattleHUDCard &Card, bool bCompact);
 
 	WORLD_OF_REFRACTION_API void SetHPPulse(const FBattleHUDCard &Card, float Opacity);
