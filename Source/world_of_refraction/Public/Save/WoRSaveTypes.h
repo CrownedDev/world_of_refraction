@@ -310,6 +310,10 @@ struct WORLD_OF_REFRACTION_API FSavedRunMark
 	UPROPERTY()
 	bool bRunOnly = false;
 
+	/** S-19: an older save has none, so its bought pieces count as found. */
+	UPROPERTY()
+	bool bBought = false;
+
 	UPROPERTY()
 	bool bOnRun = false;
 

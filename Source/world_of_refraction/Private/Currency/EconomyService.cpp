@@ -1415,6 +1415,25 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
         return true;
     }
 
+    // S-19: gear bought in a run goes at its end, even worn (only worn finds are kept, D-221).
+    const UGameInstance *OwnerGI = Owner->GetWorld() ? Owner->GetWorld()->GetGameInstance() : nullptr;
+    UPoolSubsystem *RunPool = OwnerGI ? OwnerGI->GetSubsystem<UPoolSubsystem>() : nullptr;
+    RunPool = RunPool && RunPool->IsRunLayerActive() ? RunPool : nullptr;
+    const auto RunGearIDs = [RunPool]()
+    {
+        if (!RunPool)
+        {
+            return TSet<FGuid>();
+        }
+        TSet<FGuid> IDs = BuyForGearIDs(*RunPool);
+        for (const FEvolutionInventoryEntry &Entry : RunPool->GetOwnedEvolutions())
+        {
+            IDs.Add(Entry.InstanceID);
+        }
+        return IDs;
+    };
+    const TSet<FGuid> RunGearBefore = RunGearIDs();
+
     for (const ECurrencyType Balance : PurchaseCostBalances::CHARGED)
     {
         Currency->Spend(PurchaseCostBalances::PaidFrom(Balance, Place), Cost.Get(Balance));
@@ -1589,6 +1608,13 @@ bool UEconomyService::PurchaseImpl(AActor *Owner, const TArray<FMerchantStockEnt
     if (ReceiverPool && SpellDemand + AbilityDemand > 0)
     {
         ReceiverPool->SetSkills(SkillReceiver, ReceiverSpells.LearnedSpells, ReceiverAbilities.LearnedAbilities);
+    }
+    if (RunPool)
+    {
+        for (const FGuid &ID : RunGearIDs().Difference(RunGearBefore))
+        {
+            RunPool->MarkRunBought(ID);
+        }
     }
     UE_LOG(LogTemp, Log, TEXT("[EconomyService] Purchase: granted %d cart entries to %s for %d %s (+ essence)."),
            Items.Num(), *Owner->GetName(), Cost.Prisms,
