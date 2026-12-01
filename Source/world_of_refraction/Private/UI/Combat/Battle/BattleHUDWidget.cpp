@@ -74,7 +74,7 @@ namespace BattleHUDStyle
 	constexpr float RightColumnGap = 16.0f;
 	// shortcut: the command menu sits a fixed height above the bottom margin, not the featured card's real height, upgrade to the card's measured height if its lines outgrow this.
 	// TODO: tune in PIE.
-	// OBSOLETE (B-436g): the menu stacks on the card in the party column (MenuCardGap); used only by GetCommandMenuOffset.
+	// OBSOLETE (B-436g): FeaturedCardReserve only; the menu stacks on the card in the party column (MenuCardGap); used only by GetCommandMenuOffset.
 	constexpr float FeaturedCardReserve = 250.0f;
 	// D-260
 	constexpr float MenuCardGap = 10.0f;
