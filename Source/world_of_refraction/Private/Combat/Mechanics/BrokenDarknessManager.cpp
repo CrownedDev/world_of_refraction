@@ -40,6 +40,8 @@ namespace BrokenDarknessConstants
 	constexpr float PARRY_BASE_RATE = 0.50f;
 	constexpr float BLOCK_BASE_RATE = 0.50f;
 	constexpr float ABSORPTION_EFFICIENCY_K = 8.0f;
+	/** D-295: each live Mind level adds this share to the guard absorption rate. */
+	constexpr float ABSORPTION_PER_MIND_LEVEL = 0.10f; // TODO: tune
 	constexpr float PERFECT_ABSORPTION_MULT = 2.0f;
 
 	constexpr float STACK_0_MULT = 1.0f;
@@ -929,35 +931,45 @@ float UBrokenDarknessManager::CalculateAbsorptionEnergy(EDefenseType DefenseType
 	}
 
 	float EfficiencyFactor = 0.0f;
+	float MindFactor = 1.0f;
 	if (AActor *Owner = GetOwner())
 	{
 		if (UCharacterDataComponent *CharComp = Owner->FindComponentByClass<UCharacterDataComponent>())
 		{
 			EfficiencyFactor = GetScalingFraction(ESubStat::Efficiency, CharComp->GetEffectiveEfficiencyMultiplier());
+			MindFactor = GetMindAbsorptionFactor(CharComp->GetWorldMind());
 		}
 	}
 
-	const float AbsorptionRate = BaseRate * (1.0f + EfficiencyFactor * BrokenDarknessConstants::ABSORPTION_EFFICIENCY_K);
+	const float AbsorptionRate = BaseRate * (1.0f + EfficiencyFactor * BrokenDarknessConstants::ABSORPTION_EFFICIENCY_K) * MindFactor;
 
 	const float PerfectMult = bPerfect ? BrokenDarknessConstants::PERFECT_ABSORPTION_MULT : 1.0f;
 	return AttackEnergyCost * AbsorptionRate * PerfectMult;
 }
 
+float UBrokenDarknessManager::GetMindAbsorptionFactor(int32 MindLevel)
+{
+	return 1.0f + FMath::Max(0, MindLevel) * BrokenDarknessConstants::ABSORPTION_PER_MIND_LEVEL;
+}
+
 void UBrokenDarknessManager::DebugLogAbsorption(float AttackEnergyCost) const
 {
 	float EffMult = 1.0f;
+	int32 MindLevel = 0;
 	if (const AActor *Owner = GetOwner())
 	{
 		if (const UCharacterDataComponent *CharComp = Owner->FindComponentByClass<UCharacterDataComponent>())
 		{
 			EffMult = CharComp->GetEffectiveEfficiencyMultiplier();
+			MindLevel = CharComp->GetWorldMind();
 		}
 	}
 	const float EffFactor = GetScalingFraction(ESubStat::Efficiency, EffMult);
+	const float MindFactor = GetMindAbsorptionFactor(MindLevel);
 
-	UE_LOG(LogTemp, Display, TEXT("=== AbsorptionSnapshot: %s (effMult %.3f → effFactor %.3f, K %.1f, cost %.1f) ==="),
+	UE_LOG(LogTemp, Display, TEXT("=== AbsorptionSnapshot: %s (effMult %.3f → effFactor %.3f, K %.1f, Mind %d → x%.2f, cost %.1f) ==="),
 		   GetOwner() ? *GetOwner()->GetName() : TEXT("?"),
-		   EffMult, EffFactor, BrokenDarknessConstants::ABSORPTION_EFFICIENCY_K, AttackEnergyCost);
+		   EffMult, EffFactor, BrokenDarknessConstants::ABSORPTION_EFFICIENCY_K, MindLevel, MindFactor, AttackEnergyCost);
 
 	const EDefenseType Types[] = {EDefenseType::Parry, EDefenseType::Block};
 	for (const EDefenseType Type : Types)
@@ -965,7 +977,7 @@ void UBrokenDarknessManager::DebugLogAbsorption(float AttackEnergyCost) const
 		const float BaseRate = (Type == EDefenseType::Parry)
 								   ? BrokenDarknessConstants::PARRY_BASE_RATE
 								   : BrokenDarknessConstants::BLOCK_BASE_RATE;
-		const float Rate = BaseRate * (1.0f + EffFactor * BrokenDarknessConstants::ABSORPTION_EFFICIENCY_K);
+		const float Rate = BaseRate * (1.0f + EffFactor * BrokenDarknessConstants::ABSORPTION_EFFICIENCY_K) * MindFactor;
 		const float NormalEnergy = CalculateAbsorptionEnergy(Type, AttackEnergyCost, /*bPerfect=*/false);
 		const float PerfectEnergy = CalculateAbsorptionEnergy(Type, AttackEnergyCost, /*bPerfect=*/true);
 		UE_LOG(LogTemp, Display, TEXT("  %s: base %.3f → rate %.3f → energy %.1f (normal) / %.1f (perfect ×%.1f)"),
