@@ -26,9 +26,11 @@ UPGRADES = [("Key", None, 1, 3),                      # starting cells +1 per ra
             ("Stone", ELEMENT["Fire"], 0, 3),         # starting Prisms for each run
             ("Key", ELEMENT["Water"], 0, 2),          # rerolls per run (Hades' Fated Persuasion)
             ("Coat", None, 0, 2),                     # safe leaving: early leave keeps more than 50%
-            ("Axe", None, 1, 1),                      # unlock: Hand Axe (everyone)
-            ("Adapter", LIGHT, 0, 1),                 # unlock: Storm Band (everyone)
-            ("Crystal", ELEMENT["Water"], 0, 1)]      # unlock: more starter spells (everyone)
+            ("Axe", None, 1, 4),                      # unlock: Hand Axe; ranks 2-4 raise its tier E -> D -> C -> B
+            ("Adapter", LIGHT, 0, 4),                 # unlock: Storm Band; then tier up to B
+            ("Crystal", ELEMENT["Water"], 0, 4)]      # unlock: starter spells; then their tier up to B
+
+UNLOCKS_FROM = 12  # tiles from here are unlocks: rank 1 unlocks at E, ranks 2-4 raise the tier to B
 
 
 def chips(d, x, y, labels, lit):
@@ -49,7 +51,7 @@ def pips(d, cx, y, rank, ranks, r=4):
 def upgrades_left(d, focus):
     panel(d, (GX0, TOP, GX1, BOTTOM))
     text(d, (GX0 + 18, TOP + 14), "Upgrades", 17, True)
-    text(d, (GX1 - 16, TOP + 16), "3 of 32 ranks", 13, True, DIM, anchor="ra")
+    text(d, (GX1 - 16, TOP + 16), "3 of 41 ranks", 13, True, DIM, anchor="ra")
     chips(d, GX0 + 18, TOP + 46, ["All", "Passives", "Unlocks"], 0)
     cell, gap, cols = 62, 10, 5
     ty, tx = TOP + 92, GX0 + 20
@@ -63,7 +65,7 @@ def upgrades_left(d, focus):
             continue
         kind, col, rank, ranks = UPGRADES[i]
         done = rank == ranks
-        tile(d, (b[0], b[1], b[2], b[3]), kind, None, 1, col, done, False, i == focus)
+        tile(d, (b[0], b[1], b[2], b[3]), kind, None, 1, col, done, False, i == focus)  # pips show the rank
         if ranks > 1:
             pips(d, (b[0] + b[2]) / 2, b[3] - 8, rank, ranks)
     ly, lx = BOTTOM - 18, GX0 + 18
@@ -97,7 +99,7 @@ def screen_unlock():
     im, d = canvas("world")
     top(d)
     upgrades_left(d, 13)
-    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  for everyone",
+    middle_details(d, "Storm Band", None, "Adapter", LIGHT, "Unlock  ·  for everyone  ·  rank 0 of 4",
                    [("Adds", "Storm Band to the Gate's list"), ("Spells", "Spark, Chain Arc"), ("Cells", "1")], [],
                    "A ring that hums before a storm. Once bought, anyone can start with it.")
     details_right(d, "If you buy the Storm Band", [("Starter rings", "2", "3", True), ("Gold", "1,240", "1,140", None)],
@@ -106,7 +108,22 @@ def screen_unlock():
     return im
 
 
+def screen_unlock_tier():
+    im, d = canvas("world")
+    top(d)
+    upgrades_left(d, 12)
+    middle_details(d, "Hand Axe", "E", "Axe", None, "Unlock  ·  for everyone  ·  rank 1 of 4",
+                   [("Each rank", "+1 tier, up to B"), ("Its skills", "rise with it")], [],
+                   "Starts every run one tier higher, skills included.")
+    pips(d, DX1 - 52, TOP + 26, 1, 4, r=6)
+    details_right(d, "If you buy rank 2", [("Rank", "1", "2", True), ("Starting tier", "E", "D", True),
+                                           ("Gold", "1,240", "990", None)], None, "", "")
+    footer(d, [("A", "Buy rank"), ("LB / RB", "Group"), ("B", "Back")])
+    return im
+
+
 if __name__ == "__main__":
     save(screen_passive(), OUT, "1_passive.png")
     save(screen_unlock(), OUT, "2_unlock.png")
+    save(screen_unlock_tier(), OUT, "2b_unlock_tier.png")
     print("ok")
