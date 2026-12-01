@@ -309,15 +309,13 @@ void FTrialClassDefaultsSpec::Define()
 		const FWornGear *Start = Pool->GetRunStartWornGear().Find(Key());
 		TestTrue(TEXT("its home innate spells wait at home"), Start && Start->InnateSpells.Num() == 1 && !StartKit.InnateSpellPicks.Contains(Start->InnateSpells[0]));
 		const TArray<TObjectPtr<USpellData>> Home = Start ? Start->InnateSpells : TArray<TObjectPtr<USpellData>>();
-		TestEqual(TEXT("D-292: and 2 run-only Energy Potions"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()),
-				  StartKitRules::STARTER_ITEM_COUNT);
+		TestEqual(TEXT("D-297.3: no free run Energy Potions"), Pool->GetCarriedCount(Key(), StartKitRules::GetRefractorEnergyPotion()), 0);
 		Pool->CloseRun(EPoolRunEnding::Kept);
 		const FWornGear *After = Pool->GetWornGear(Key());
 		TestTrue(TEXT("a kept run gives its own innate spells back"), After && After->InnateSpells == Home);
-		TestEqual(TEXT("D-292: the unused potions are taken back"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()), 0);
 	});
 
-	It("D-292: gives a Refractor with no Gate kit its Energy Potions through the starter list's picks, the Void Market's extra supply too", [this]()
+	It("D-297.3: a Refractor with no Gate kit gets no free potions; it brings its own from its inventory, the Void Market's extra supply on top", [this]()
 	{
 		if (!Pool || !TrialRun) return;
 		UVoidMarketSubsystem *Market = UVoidMarketSubsystem::Get(TestWorld->GetWorld());
@@ -334,10 +332,16 @@ void FTrialClassDefaultsSpec::Define()
 		Member->CharacterClass = ECharacterClass::Caster;
 		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());
 		Kits->StarterList.Spells = {NewObject<USpellData>(GetTransientPackage())};
+		const FCrystalId Potion = StartKitRules::GetRefractorEnergyPotion();
+		const int32 Owned = 6;
+		Pool->CarryOrStore(Key(), Potion, Owned);
 		TrialRun->StartRunGearAndGold();
-		TestEqual(TEXT("2 potions plus the extra supply"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()),
-				  StartKitRules::STARTER_ITEM_COUNT + Pouch.Amount);
+		const int32 Brought = StartKitRules::GetStartItemCap(Potion.Tier) + Pouch.Amount;
+		TestTrue(TEXT("no run supply is given"), Pool->GetRunSupplyItems().IsEmpty());
+		TestEqual(TEXT("its own potions, up to the tier cap plus the extra supply"), Pool->GetCarriedCount(Key(), Potion), Brought);
+		TestEqual(TEXT("the rest wait at home"), Pool->GetStoredCount(Potion), Owned - Brought);
 		Pool->CloseRun(EPoolRunEnding::Quit);
+		TestEqual(TEXT("all back in its pouch after a quit"), Pool->GetCarriedCount(Key(), Potion), Owned);
 		Market->SetDataForTest(nullptr);
 		Market->ResetForDebug();
 	});
@@ -365,32 +369,42 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("an empty Gate kit keeps the class gear"), Empty.Pieces.Num() == ClassKit.Pieces.Num() && Empty.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
 	});
 
-	It("gives the Gate's items as run supply; a run's end takes back only the unused supply, never home items or finds (Q-S6b, Q-S6d)", [this]()
+	It("D-297: brings the Gate's items from the inventory up to the tier cap, the rest waits at home; any end gives back what is unused, a quit takes the finds", [this]()
 	{
 		if (!Pool || !TrialRun) return;
-		const int32 Home = 1;
+		const int32 Owned = 5;
 		const int32 Used = 1;
-		const int32 Found = 1;
-		const auto Total = [this]() { return Pool->GetCarriedCount(Key(), KIT_TEST_GEM) + Pool->GetStoredCount(KIT_TEST_GEM); };
-		Pool->CarryOrStore(Key(), KIT_TEST_GEM, Home);
+		const int32 Found = 2;  // ER-65b counts: a quit takes back only what is held above the run's start, so one find replaces the used one
+		const FCrystalId Unpicked(ECrystalType::Sapphire, EItemTier::F_Tier);
+		const int32 UnpickedOwned = 2;
+		const int32 Cap = StartKitRules::GetStartItemCap(KIT_TEST_GEM.Tier);
+		if (!TestTrue(TEXT("the cap leaves some at home"), Cap < Owned)) return;
+		Pool->CarryOrStore(Key(), KIT_TEST_GEM, Owned);
+		Pool->CarryOrStore(Key(), Unpicked, UnpickedOwned);
 		FStartKitPick Pick;
 		Pick.Items = {KIT_TEST_GEM};
 		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
 
-		for (const EPoolRunEnding Ending : {EPoolRunEnding::Kept, EPoolRunEnding::Quit})
+		for (const EPoolRunEnding Ending : {EPoolRunEnding::Kept, EPoolRunEnding::Lost, EPoolRunEnding::Quit})
 		{
 			TrialRun->StartRunGearAndGold();
-			TestEqual(TEXT("the supply is given"), Total(), Home + StartKitRules::STARTER_ITEM_COUNT);
-			TestEqual(TEXT("and counted"), Pool->GetRunSupplyItems().FindRef(KIT_TEST_GEM), StartKitRules::STARTER_ITEM_COUNT);
+			TestEqual(TEXT("the picked kind up to its cap"), Pool->GetCarriedCount(Key(), KIT_TEST_GEM), Cap);
+			TestEqual(TEXT("its other copies at home"), Pool->GetStoredCount(KIT_TEST_GEM), Owned - Cap);
+			TestEqual(TEXT("an unpicked kind stays home"), Pool->GetCarriedCount(Key(), Unpicked), 0);
+			TestTrue(TEXT("no run supply is given"), Pool->GetRunSupplyItems().IsEmpty());
 			TestEqual(TEXT("picked as a fight item when it has a use"), Pool->IsFightItem(Key(), KIT_TEST_GEM), UPoolSubsystem::CanBeFightItem(KIT_TEST_GEM));
 			Pool->TakeCarried(Key(), KIT_TEST_GEM, Used);
-			Pool->UseRunSupply(KIT_TEST_GEM, Used);
 			Pool->CarryOrStore(Key(), KIT_TEST_GEM, Found);
 			Pool->CloseRun(Ending);
-			TestEqual(Ending == EPoolRunEnding::Kept ? TEXT("kept: the home item and the find stay, the unused supply goes") : TEXT("quit: only the home item stays"),
-					  Total(), Ending == EPoolRunEnding::Kept ? Home + Found : Home);
-			TestTrue(TEXT("no supply left counted"), Pool->GetRunSupplyItems().IsEmpty());
-			Pool->TakeCarried(Key(), KIT_TEST_GEM, Total() - Home);
+			const bool bQuit = Ending == EPoolRunEnding::Quit;
+			TestEqual(bQuit ? TEXT("quit: back to what it owned, the finds above that taken back") : TEXT("kept or wiped: the unused and the finds come home (D-297.5)"),
+					  Pool->GetCarriedCount(Key(), KIT_TEST_GEM), bQuit ? Owned : Owned - Used + Found);
+			TestEqual(TEXT("nothing left in storage"), Pool->GetStoredCount(KIT_TEST_GEM), 0);
+			TestEqual(TEXT("the unpicked kind is back in the pouch"), Pool->GetCarriedCount(Key(), Unpicked), UnpickedOwned);
+			TestTrue(TEXT("no hold left"), Pool->GetRunHomeHold().IsEmpty());
+			const int32 OverOwned = Pool->GetCarriedCount(Key(), KIT_TEST_GEM) - Owned;  // back to Owned for the next ending
+			Pool->TakeCarried(Key(), KIT_TEST_GEM, OverOwned);
+			Pool->CarryOrStore(Key(), KIT_TEST_GEM, -OverOwned);
 		}
 	});
 
@@ -416,9 +430,12 @@ void FTrialClassDefaultsSpec::Define()
 		FStartKitPick Pick;
 		Pick.Weapon = KitAsset;
 		Pick.Items = {KIT_TEST_GEM};
+		const int32 Owned = 9;
+		Pool->CarryOrStore(Key(), KIT_TEST_GEM, Owned);
 		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
 		TrialRun->StartRunGearAndGold();
-		TestEqual(TEXT("one more of each item kind"), Pool->GetRunSupplyItems().FindRef(KIT_TEST_GEM), StartKitRules::STARTER_ITEM_COUNT + Pouch.Amount);
+		TestEqual(TEXT("one more of each item kind over the tier cap (D-297.1)"), Pool->GetCarriedCount(Key(), KIT_TEST_GEM),
+				  StartKitRules::GetStartItemCap(KIT_TEST_GEM.Tier) + Pouch.Amount);
 		const FClassDefaultKitIDs *IDs = Pool->GetClassDefaultKit(Key());
 		const FWeaponInventoryEntry *Weapon = IDs && IDs->Pieces.IsValidIndex(WornGearLayout::PRIMARY_INDEX) ? Pool->FindWeaponInPool(IDs->Pieces[WornGearLayout::PRIMARY_INDEX]) : nullptr;
 		if (TestNotNull(TEXT("the kit weapon"), Weapon))
@@ -431,51 +448,56 @@ void FTrialClassDefaultsSpec::Define()
 		Market->ResetForDebug();
 	});
 
-	It("D-292: gives a Refractor its Energy Potions from a Gate kit saved before S-26 (no potion in it), once", [this]()
+	It("D-297.3: a Refractor's Gate kit without items gets no potions; its own potions wait at home", [this]()
 	{
 		if (!Pool || !TrialRun) return;
 		Member->CharacterClass = ECharacterClass::Caster;
 		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());
+		const FCrystalId Potion = StartKitRules::GetRefractorEnergyPotion();
+		const int32 HubPotions = 2;
+		Pool->CarryOrStore(Key(), Potion, HubPotions);
 		FStartKitPick Pick;
 		Pick.Spells = {NewObject<USpellData>(GetTransientPackage())};
-		FClassDefaultLoadout OldKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick);
-		OldKit.ItemPicks.Reset();
-		TrialRun->SetStartKit(Key(), OldKit);
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick));
 		TrialRun->StartRunGearAndGold();
-		TestEqual(TEXT("2 potions, not 0 and not 4"), Pool->GetRunSupplyItems().FindRef(StartKitRules::GetRefractorEnergyPotion()),
-				  StartKitRules::STARTER_ITEM_COUNT);
+		TestEqual(TEXT("no potion carried"), Pool->GetCarriedCount(Key(), Potion), 0);
+		TestTrue(TEXT("no run supply"), Pool->GetRunSupplyItems().IsEmpty());
 		Pool->CloseRun(EPoolRunEnding::Quit);
+		TestEqual(TEXT("its potions back after the run"), Pool->GetCarriedCount(Key(), Potion), HubPotions);
 	});
 
-	It("S-38: a Refractor drinks both run potions in a fight; the extract keeps the hub potion", [this]()
+	It("D-297: a Refractor drinks the potions it brought; the extract brings home its unused and held ones", [this]()
 	{
 		if (!Pool || !TrialRun) return;
 		const FCrystalId Potion = StartKitRules::GetRefractorEnergyPotion();
-		const int32 HubPotions = 1;
+		const int32 HubPotions = 5;
+		const int32 Brought = StartKitRules::GetStartItemCap(Potion.Tier);
+		const int32 Drinks = 2;
 		const auto Total = [this, &Potion]() { return Pool->GetCarriedCount(Key(), Potion) + Pool->GetStoredCount(Potion); };
 		Member->CharacterClass = ECharacterClass::Caster;
 		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());
 		Pool->CarryOrStore(Key(), Potion, HubPotions);
 		FStartKitPick Pick;
 		Pick.Spells = {NewObject<USpellData>(GetTransientPackage())};
+		Pick.Items = {Potion};
 		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick));
 		TrialRun->StartRunGearAndGold();
-		TestEqual(TEXT("the run potions on top of the hub one"), Total(), HubPotions + StartKitRules::STARTER_ITEM_COUNT);
+		TestEqual(TEXT("it brings its own potions up to the cap"), Pool->GetCarriedCount(Key(), Potion), Brought);
 		AActor *Fighter = SpawnMemberPawn();
 		UCrystalInventoryComponent *Crystals = Fighter ? Fighter->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
 		ULoadoutComponent *Loadout = Fighter ? Fighter->FindComponentByClass<ULoadoutComponent>() : nullptr;
 		if (!TestNotNull(TEXT("crystals"), Crystals) || !TestNotNull(TEXT("loadout"), Loadout)) return;
 		Crystals->BindSharedItems(Pool, Key());
-		for (int32 Drink = 0; Drink < StartKitRules::STARTER_ITEM_COUNT; ++Drink)
+		for (int32 Drink = 0; Drink < Drinks; ++Drink)
 		{
 			TestTrue(TEXT("drinks a potion from its pouch"), Loadout->UseCarriedItem(Potion));
 		}
-		TestEqual(TEXT("no run potion left counted"), Pool->GetRunSupplyItems().FindRef(Potion), 0);
 		Pool->CloseRun(EPoolRunEnding::Kept);
-		TestEqual(TEXT("the extract keeps the hub potion"), Total(), HubPotions);
+		TestEqual(TEXT("the drunk ones are gone, the rest are home"), Total(), HubPotions - Drinks);
+		TestEqual(TEXT("all in its pouch"), Pool->GetCarriedCount(Key(), Potion), HubPotions - Drinks);
 	});
 
-	It("S-38: a run-only Refractor's run potions go to the pouch it fights from; drinking both keeps the host's hub potion", [this]()
+	It("D-297 (S-38): a run-only Refractor fights from the host's pouch, which keeps the host's picks; it holds nothing itself", [this]()
 	{
 		if (!Pool || !TrialRun) return;
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
@@ -497,22 +519,18 @@ void FTrialClassDefaultsSpec::Define()
 		const auto Total = [this, &Potion, RecruitKey]()
 		{ return Pool->GetCarriedCount(Key(), Potion) + Pool->GetCarriedCount(RecruitKey, Potion) + Pool->GetStoredCount(Potion); };
 		Pool->CarryOrStore(Key(), Potion, HubPotions);
+		FStartKitPick HostPick;
+		HostPick.Items = {Potion};
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, HostPick));
 		FStartKitPick Pick;
 		Pick.Spells = {NewObject<USpellData>(GetTransientPackage())};
 		TrialRun->SetStartKit(RecruitKey, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick));
 		TrialRun->StartRunGearAndGold();
-		TestEqual(TEXT("its run potions are in the pouch it fights from"), Pool->GetCarriedCount(FightPouch, Potion), HubPotions + StartKitRules::STARTER_ITEM_COUNT);
-		AActor *Fighter = SpawnMemberPawn();
-		UCrystalInventoryComponent *Crystals = Fighter ? Fighter->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
-		ULoadoutComponent *Loadout = Fighter ? Fighter->FindComponentByClass<ULoadoutComponent>() : nullptr;
-		if (!TestNotNull(TEXT("crystals"), Crystals) || !TestNotNull(TEXT("loadout"), Loadout)) return;
-		Crystals->BindSharedItems(Pool, FightPouch);
-		for (int32 Drink = 0; Drink < StartKitRules::STARTER_ITEM_COUNT; ++Drink)
-		{
-			TestTrue(TEXT("drinks a run potion"), Loadout->UseCarriedItem(Potion));
-		}
+		TestEqual(TEXT("no free run potions"), Total(), HubPotions);
+		TestEqual(TEXT("the host's picked potion stays in the pouch it fights from"), Pool->GetCarriedCount(FightPouch, Potion), HubPotions);
+		TestFalse(TEXT("the run-only member holds nothing of its own"), Pool->GetRunHomeHold().Contains(RecruitKey));
 		Pool->CloseRun(EPoolRunEnding::Kept);
-		TestEqual(TEXT("the extract keeps the host's hub potion"), Total(), HubPotions);
+		TestEqual(TEXT("the extract keeps the host's potion"), Total(), HubPotions);
 	});
 
 	It("keeps the Gate kits through a save and load; a load drops kits the save doesn't hold (D-288)", [this]()
@@ -664,13 +682,17 @@ void FTrialClassDefaultsSpec::Define()
 		const FCrystalId FirstItem(ECrystalType::Garnet, EItemTier::F_Tier);
 		const FCrystalId SecondItem(ECrystalType::Sapphire, EItemTier::F_Tier);
 		const FCrystalId ThirdItem(ECrystalType::Emerald, EItemTier::F_Tier);
-		Kits->StarterList.Items = {FirstItem, SecondItem, ThirdItem};
 		Member->Inventory = NewObject<UInventoryData>(GetTransientPackage());  // banked from it at the start
+		for (const FCrystalId &Item : {FirstItem, SecondItem, ThirdItem})
+		{
+			Pool->CarryOrStore(Key(), Item, 1);  // D-297.1: the default items are its inventory's first kinds
+		}
 		TrialRun->StartRunGearAndGold();
-		const TMap<FCrystalId, int32> &Supply = Pool->GetRunSupplyItems();
-		TestEqual(TEXT("the first item kind as run supply"), Supply.FindRef(StatStone::Normalize(FirstItem)), StartKitRules::STARTER_ITEM_COUNT);
-		TestEqual(TEXT("and the second"), Supply.FindRef(StatStone::Normalize(SecondItem)), StartKitRules::STARTER_ITEM_COUNT);
-		TestEqual(TEXT("only the first two kinds"), Supply.Num(), StartKitRules::DEFAULT_ITEM_KINDS);
+		TestTrue(TEXT("no run supply"), Pool->GetRunSupplyItems().IsEmpty());
+		TestEqual(TEXT("the first item kind is brought"), Pool->GetCarriedCount(Key(), FirstItem), 1);
+		TestEqual(TEXT("and the second"), Pool->GetCarriedCount(Key(), SecondItem), 1);
+		TestEqual(TEXT("only the first two kinds: the third waits at home"), Pool->GetCarriedCount(Key(), ThirdItem), 0);
+		TestEqual(TEXT("in storage"), Pool->GetStoredCount(ThirdItem), 1);
 		const FWornGear *Worn = Pool->GetWornGear(Key());
 		if (!TestNotNull(TEXT("a record"), Worn) || !TestTrue(TEXT("a primary"), Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX))) return;
 		const FLoadoutSlot &Primary = Worn->Equipment[WornGearLayout::PRIMARY_INDEX];
@@ -682,7 +704,7 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
-	It("gives a Broken Darkness member with no Gate kit, and no kit at all, its element crystals to absorb (D-289 point 5, S-19)", [this]()
+	It("D-297.3: gives a Broken Darkness member no free run crystals (D-289 point 5 is gone)", [this]()
 	{
 		if (!Pool || !TrialRun) return;
 		Member->CharacterClass = ECharacterClass::Caster;  // no class row and no starter picks: no kit of any kind
@@ -693,15 +715,9 @@ void FTrialClassDefaultsSpec::Define()
 		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
 		if (!TestTrue(TEXT("one member"), Party && Party->Members.Num() == 1)) return;
 		Party->Members[0].bBrokenDarkness = true;
-		const TArray<FCrystalId> Expected = WoRGateKit::PickBrokenDarknessCrystals(Kits->StarterList);
-		if (!TestEqual(TEXT("the list has crystals to give"), Expected.Num(), StartKitRules::BROKEN_DARKNESS_CRYSTALS)) return;
 		TrialRun->StartRunGearAndGold();
-		int32 Given = 0;
-		for (const FCrystalId &Crystal : Expected)
-		{
-			Given += Pool->GetRunSupplyItems().FindRef(StatStone::Normalize(Crystal));
-		}
-		TestEqual(TEXT("both crystals as run supply"), Given, StartKitRules::BROKEN_DARKNESS_CRYSTALS);
+		TestTrue(TEXT("no run supply"), Pool->GetRunSupplyItems().IsEmpty());
+		TestEqual(TEXT("no crystal appears"), Pool->GetCarriedCount(Key(), Garnet) + Pool->GetCarriedCount(Key(), Sapphire), 0);
 		Pool->EndRunLayer();
 	});
 
