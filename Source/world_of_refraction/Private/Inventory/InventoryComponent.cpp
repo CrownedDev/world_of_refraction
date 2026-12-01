@@ -1708,7 +1708,8 @@ bool UInventoryComponent::DrawSharedGear()
             Seed.WheelPick.bPicked = RunMember->bFieldAttackPicked;
         }
         Pool->SetWornGear(Key, Seed);
-        KnownWornGear = MakeShared<const FWornGear>(*Pool->GetWornGear(Key));
+        const FWornGear *Seeded = Pool->GetWornGear(Key);
+        KnownWornGear = Seeded ? TSharedPtr<const FWornGear>(MakeShared<const FWornGear>(*Seeded)) : nullptr;
     }
     Pool->OnPoolGearChanged.AddUniqueDynamic(this, &UInventoryComponent::HandlePoolGearChanged);
     // Q-316, Q-316b, D-152
