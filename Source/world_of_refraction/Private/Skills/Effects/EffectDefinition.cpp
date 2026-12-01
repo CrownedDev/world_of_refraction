@@ -7,6 +7,17 @@
 #include "Loadout/LoadoutConstants.h"
 #include "Skills/Effects/ESkillEffectType.h"
 
+#if WITH_EDITOR
+namespace
+{
+    bool IsRestorePayload(ESkillEffectType Type)
+    {
+        return Type == ESkillEffectType::Heal || Type == ESkillEffectType::HealthRestore || Type == ESkillEffectType::RestoreHPPercent ||
+               Type == ESkillEffectType::EnergyRestore || Type == ESkillEffectType::RestoreEnergyPercent;
+    }
+}
+#endif
+
 void UEffectDefinition::LogEffect() const
 {
     const FString Label = DisplayName.IsEmpty() ? GetName() : DisplayName.ToString();
@@ -107,6 +118,22 @@ EDataValidationResult UEffectDefinition::IsDataValid(FDataValidationContext &Con
                 {
                     Context.AddWarning(FText::FromString(FString::Printf(
                         TEXT("Effect %d (%s) has Duration 0; a Max Actions change needs the turns it lasts."), i, *TypeName)));
+                }
+            }
+            else if (IsRestorePayload(Payload.EffectType))
+            {
+                // S-8
+                if (Payload.Value <= 0 && Payload.Magnitude <= 0.0f && Payload.DrainPercent <= 0.0f)
+                {
+                    Context.AddWarning(FText::FromString(FString::Printf(
+                        TEXT("Effect %d (%s) has Value 0 and Magnitude 0; it restores nothing. Set Value (HP / EP, or %% for a percent type)."),
+                        i, *TypeName)));
+                }
+                else if (Payload.Value > 0 && Payload.Magnitude > 0.0f)
+                {
+                    Context.AddWarning(FText::FromString(FString::Printf(
+                        TEXT("Effect %d (%s) sets both Value and Magnitude: a cast reads Magnitude x 100, the card text and items read Value. Set one."),
+                        i, *TypeName)));
                 }
             }
         }
