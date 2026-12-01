@@ -2,10 +2,14 @@
 #include "Combat/Presentation/FightEffectPreload.h"
 
 #include "Combat/Presentation/ImpactVisualDefaults.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Containers/Ticker.h"
 #include "Engine/AssetManager.h"
+#include "Engine/Level.h"
 #include "Engine/StreamableManager.h"
+#include "Engine/World.h"
 #include "HAL/PlatformTime.h"
+#include "Misc/PackageName.h"
 #include "Infusion/InfusionLook.h"
 #include "Infusion/InfusionLookData.h"
 #include "NiagaraSystem.h"
@@ -43,10 +47,15 @@ namespace
 
 	struct FWarmQueue
 	{
+		const TCHAR *Label = TEXT("");
+		bool bWatchFrames = false;
+		bool bLoaded = false;
+		TArray<FSoftObjectPath> Paths;
+		TWeakPtr<FStreamableHandle> Handle;
 		TArray<TWeakObjectPtr<UNiagaraSystem>> Systems;
 		int32 Next = 0;
-		int32 Requested = 0;
 		double StartSeconds = 0.0;
+		double LastTickSeconds = 0.0;
 	};
 
 	void WarmOne(UNiagaraSystem &System)
@@ -83,46 +92,72 @@ namespace
 
 	void LogWarmed(const FWarmQueue &Queue)
 	{
-		UE_LOG(LogWoR, Log, TEXT("[FightEffects] %d of %d effect(s) loaded and warmed in %.0f ms; still compiling in the background: %s"),
-			   Queue.Systems.Num(), Queue.Requested, (FPlatformTime::Seconds() - Queue.StartSeconds) * MILLISECONDS_PER_SECOND, *GetStillCompiling(Queue));
+		UE_LOG(LogWoR, Log, TEXT("[FightEffects] %s: %d asset(s) loaded and %d effect(s) warmed in %.0f ms; still compiling in the background: %s"),
+			   Queue.Label, Queue.Paths.Num(), Queue.Systems.Num(),
+			   (FPlatformTime::Seconds() - Queue.StartSeconds) * MILLISECONDS_PER_SECOND, *GetStillCompiling(Queue));
 	}
 
-	void WarmLoaded(const TArray<FSoftObjectPath> &Paths, double StartSeconds)
+	void TakeLoaded(FWarmQueue &Queue)
 	{
-		const TSharedRef<FWarmQueue> Queue = MakeShared<FWarmQueue>();
-		Queue->Requested = Paths.Num();
-		Queue->StartSeconds = StartSeconds;
-		for (const FSoftObjectPath &Path : Paths)
+		for (const FSoftObjectPath &Path : Queue.Paths)
 		{
 			if (UNiagaraSystem *System = Cast<UNiagaraSystem>(Path.ResolveObject()))
 			{
-				Queue->Systems.Add(System);
+				Queue.Systems.Add(System);
 			}
 		}
-#if WITH_EDITORONLY_DATA
-		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Queue](float)
+		Queue.bLoaded = true;
+	}
+
+	/** One step a frame, from the request on: waits for the load, then warms one Niagara system a frame (S-7b). */
+	bool StepQueue(FWarmQueue &Queue)
+	{
+		const double Now = FPlatformTime::Seconds();
+		const double FrameMs = (Now - Queue.LastTickSeconds) * MILLISECONDS_PER_SECOND;
+		Queue.LastTickSeconds = Now;
+		if (Queue.bWatchFrames && FrameMs > SLOW_WARM_MS)
 		{
-			while (Queue->Systems.IsValidIndex(Queue->Next))
+			UE_LOG(LogWoR, Log, TEXT("[FightEffects] %s: a %.0f ms frame while %s"), Queue.Label, FrameMs,
+				   Queue.bLoaded ? TEXT("warming") : TEXT("loading"));
+		}
+		if (!Queue.bLoaded)
+		{
+			const TSharedPtr<FStreamableHandle> Handle = Queue.Handle.Pin();
+			if (Handle && !Handle->WasCanceled())
 			{
-				if (UNiagaraSystem *System = Queue->Systems[Queue->Next++].Get())
-				{
-					WarmOne(*System);
-					return true;
-				}
+				return true;
 			}
-			LogWarmed(*Queue);
+			UE_LOG(LogWoR, Log, TEXT("[FightEffects] %s: released before it finished loading"), Queue.Label);
 			return false;
-		}));
-#else
-		for (const TWeakObjectPtr<UNiagaraSystem> &System : Queue->Systems)
+		}
+		while (Queue.Systems.IsValidIndex(Queue.Next))
 		{
-			if (UNiagaraSystem *Loaded = System.Get())
+			if (UNiagaraSystem *System = Queue.Systems[Queue.Next++].Get())
 			{
-				WarmOne(*Loaded);
+				WarmOne(*System);
+				return true;
 			}
 		}
-		LogWarmed(*Queue);
-#endif
+		LogWarmed(Queue);
+		return false;
+	}
+
+	TSharedPtr<FStreamableHandle> LoadAndWarm(const TArray<FSoftObjectPath> &Paths, const TCHAR *Label, bool bWatchFrames)
+	{
+		if (Paths.IsEmpty() || !UAssetManager::IsInitialized())
+		{
+			return nullptr;
+		}
+		const TSharedRef<FWarmQueue> Queue = MakeShared<FWarmQueue>();
+		Queue->Label = Label;
+		Queue->bWatchFrames = bWatchFrames;
+		Queue->Paths = Paths;
+		Queue->StartSeconds = Queue->LastTickSeconds = FPlatformTime::Seconds();
+		TSharedPtr<FStreamableHandle> Handle =
+			UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate::CreateLambda([Queue]() { TakeLoaded(*Queue); }));
+		Queue->Handle = Handle;
+		FTSTicker::GetCoreTicker().AddTicker(FTickerDelegate::CreateLambda([Queue](float) { return StepQueue(*Queue); }));
+		return Handle;
 	}
 }
 
@@ -175,15 +210,63 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherPaths(const TArray<USkillDataBase
 
 TSharedPtr<FStreamableHandle> WoRFightEffects::Preload(const TArray<FSoftObjectPath> &Paths)
 {
-	if (Paths.IsEmpty() || !UAssetManager::IsInitialized())
+	return LoadAndWarm(Paths, TEXT("fight start"), /*bWatchFrames=*/false);
+}
+
+TArray<FSoftObjectPath> WoRFightEffects::GatherLevelAssets(const TSoftObjectPtr<UWorld> &Level)
+{
+	TArray<FSoftObjectPath> Paths;
+	if (Level.IsNull())
 	{
-		return nullptr;
+		return Paths;
 	}
-	const double StartSeconds = FPlatformTime::Seconds();
-	return UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate::CreateLambda([Paths, StartSeconds]()
+	const IAssetRegistry &Registry = IAssetRegistry::GetChecked();
+	const FString LevelPackage = Level.GetLongPackageName();
+	// a One File Per Actor map keeps its actors (and what they reference) in their own packages
+	const FString ExternalActors = ULevel::GetExternalActorsPath(LevelPackage);
+	TArray<FName> Roots = {FName(*LevelPackage)};
+	TArray<FAssetData> ActorAssets;
+	Registry.GetAssetsByPath(FName(*ExternalActors), ActorAssets, /*bRecursive=*/true, /*bIncludeOnlyOnDiskAssets=*/true);
+	for (const FAssetData &Actor : ActorAssets)
 	{
-		WarmLoaded(Paths, StartSeconds);
-	}));
+		Roots.AddUnique(Actor.PackageName);
+	}
+	TArray<FName> Packages;
+	for (const FName Root : Roots)
+	{
+		TArray<FName> Dependencies;
+		Registry.GetDependencies(Root, Dependencies, UE::AssetRegistry::EDependencyCategory::Package, UE::AssetRegistry::EDependencyQuery::Hard);
+		for (const FName Dependency : Dependencies)
+		{
+			if (!Roots.Contains(Dependency))
+			{
+				Packages.AddUnique(Dependency);
+			}
+		}
+	}
+	for (const FName Package : Packages)
+	{
+		if (FPackageName::IsScriptPackage(Package.ToString()))
+		{
+			continue;
+		}
+		TArray<FAssetData> Assets;
+		Registry.GetAssetsByPackageName(Package, Assets);
+		for (const FAssetData &Asset : Assets)
+		{
+			// a held UWorld outlives its map and trips the engine's world-leak check on the next travel
+			if (!Asset.IsInstanceOf(UWorld::StaticClass()))
+			{
+				Paths.AddUnique(Asset.GetSoftObjectPath());
+			}
+		}
+	}
+	return Paths;
+}
+
+TSharedPtr<FStreamableHandle> WoRFightEffects::PreloadBattle(const TArray<FSoftObjectPath> &Paths)
+{
+	return LoadAndWarm(Paths, TEXT("battle preload"), /*bWatchFrames=*/true);
 }
 
 FString WoRFightEffects::GetPathsString(const TArray<FSoftObjectPath> &Paths)
