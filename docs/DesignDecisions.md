@@ -1777,6 +1777,10 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### Q-S48 — Appraise tag details (2026-12-01)
+**Status:** ANSWERED (approved by the reference-backed default; Crown may change) · **Job:** S-48 · **Rule:** ER-65i
+Crystals an enemy wears show as one "A crystal" tile with the zone's tier range, since a crystal drop is a random crystal of the trial's element (none when the zone has no tiers). Esc, B or Backspace closes the tag (Esc does not open pause while it is open). The tag closes on its own when the enemy leaves field range. Reference: Elden Ring and Monster Hunter inspect prompts drop when you walk away, and a back button closes them.
+
 ### Q-S47 — How a brand's duration counts (2026-12-01)
 **Status:** ANSWERED (approved by the reference-backed default; Crown may change) · **Job:** S-47 · **Rule:** ER-12i
 Only battles **won** in a run count down a Battles brand; a boss win counts as a battle too. A run counts down a Runs brand however it ends (won, lost or quit). A brand gained again starts at its full count. Reference: Darkest Dungeon's quirks and Hades' Chaos curses count down only on finished encounters, so a lost fight never eats a curse's time.
