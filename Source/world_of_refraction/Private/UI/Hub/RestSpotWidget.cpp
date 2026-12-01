@@ -29,6 +29,7 @@
 #include "UI/Menus/VendorScreenWidget.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
+#include "UI/Menus/MenuScreenStyle.h"
 
 #define LOCTEXT_NAMESPACE "RestSpotWidget"
 
@@ -134,6 +135,7 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		ConfirmButton = RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("ConfirmLeave", "Leave"));
 		ConfirmButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleConfirmLeaveClicked);
 		RestSpotStyle::AddButton(WidgetTree, Box, LOCTEXT("Close", "Close"))->OnClicked.AddDynamic(this, &URestSpotWidget::HandleCloseClicked);
+		SetIsFocusable(true);
 	}
 	return Super::RebuildWidget();
 }
@@ -283,6 +285,21 @@ void URestSpotWidget::Refresh()
 		const FText Opponent = bOnClient ? HostOpponentName : WoRRestSpot::GetReviveOpponentName(GetWorld());
 		ReviveLabel->SetText(WoRRestSpot::MakeReviveRowText(Opponent, RevivalNumber));
 	}
+	WoRMenuStyle::PaintButtonList(WoRMenuStyle::GatherButtons(WidgetTree), LitButton);
+}
+
+FReply URestSpotWidget::NativeOnPreviewKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)
+{
+	if (WoRMenuStyle::HandleButtonListKey(WoRMenuStyle::GatherButtons(WidgetTree), LitButton, InKeyEvent.GetKey(), InKeyEvent.IsRepeat()))
+	{
+		return FReply::Handled();
+	}
+	if (WoRMenuStyle::IsBackKey(InKeyEvent.GetKey()) && !InKeyEvent.IsRepeat())
+	{
+		HandleCloseClicked();
+		return FReply::Handled();
+	}
+	return Super::NativeOnPreviewKeyDown(InGeometry, InKeyEvent);
 }
 
 void URestSpotWidget::SetHostRevive(bool bCanRevive, int32 RevivalNumber, const FText &OpponentName)
