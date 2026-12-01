@@ -367,6 +367,7 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 	else if (Class == ECharacterClass::Caster)
 	{
 		Kit.InnateSpellPicks = FirstSet(Pick.Spells, StartKitRules::REFRACTOR_SPELLS);
+		Kit.ItemPicks.Add(StartKitRules::GetRefractorEnergyPotion());  // D-292: a run-only supply of STARTER_ITEM_COUNT (Q-S6d)
 	}
 	if (Class != ECharacterClass::Caster)
 	{
