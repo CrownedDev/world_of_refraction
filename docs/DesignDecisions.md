@@ -1778,7 +1778,7 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
 ### D-298 — Broken Darkness absorbs from the guarded hit's damage (2026-12-01)
-**Status:** DECIDED (Crown, 2026-12-01, in chat with the brain) · **Changes:** D-294's base, ED-40 · **Job:** S-51
+**Status:** WITHDRAWN (Crown, 2026-12-01, minutes later: "I don't think it should be damage based... it's based on stats and scaling"; not built). Absorption stays on the attack's cost (D-294); a stats-based growth (Efficiency, Spirit) is to be decided.
 Guard absorption takes its share from the damage the guarded elemental hit would have done before the guard, not the attacker's EP cost. D-294's rates stay (Guard 50%, Perfect Guard 100%), and so do D-295's Mind growth (+10% a level), Efficiency, overload (ET-30), the no-absorb elements and the Reality drain (same new base). A 70 fire hit gives 35 EP on a Guard (about 38 at Mind 1), 70 on a Perfect, capped by the overload. `TODO:` the rates may come down after the next boss test.
 **Why:** in the boss rerun (editor, 2026-12-01) two costed fire hits gave 25 EP each and every other fire hit gave 0, because the Fire Lord's attacks mostly cost 0 EP; D-297 also removed its free crystals. This is the fallback D-294 named.
 **Reference:** Final Fantasy's Limit gauge and fighting-game meters fill from damage taken.
