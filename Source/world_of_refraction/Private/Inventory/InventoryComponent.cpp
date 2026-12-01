@@ -595,10 +595,15 @@ void UInventoryComponent::HandleWornGearChanged(FName CharacterKey)
 {
     const UPoolSubsystem *Pool = SharedPool.Get();
     const FWornGear *Stored = Pool && CharacterKey == SharedGearKey ? Pool->GetWornGear(CharacterKey) : nullptr;
-    if (!Stored || !KnownWornGear.IsValid() || bSyncingWithPool || !GetOwner() || !GetOwner()->HasAuthority() ||
-        !SavedLoadouts.IsValidIndex(ActiveLoadoutIndex))
+    if (!Stored || !KnownWornGear.IsValid() || bSyncingWithPool || !IsValid(GetOwner()) || GetOwner()->IsActorBeingDestroyed() ||
+        !GetOwner()->HasAuthority() || !SavedLoadouts.IsValidIndex(ActiveLoadoutIndex))
     {
         return;
+    }
+    const UTurnManager *TurnManager = WoRFight::Get<UTurnManager>(GetWorld() ? GetWorld()->GetGameInstance() : nullptr);
+    if (TurnManager && TurnManager->IsCombatActive())
+    {
+        return;  // never swaps gear mid-fight; the next pawn wears the record
     }
     FWornGear Known = *KnownWornGear;
     Known.WheelPick = Stored->WheelPick;  // written apart from the gear (D-218)

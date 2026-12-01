@@ -185,7 +185,7 @@ namespace
 	void FillWornPieces(const UPoolSubsystem &Pool, FWornGear &Worn, const FClassDefaultLoadout &Gear, const FClassDefaultKitIDs &IDs)
 	{
 		Worn.Apparel = IDs.Apparel.FilterByPredicate([](const FGuid &ID) { return ID.IsValid(); });
-		if (!IDs.Pieces.ContainsByPredicate([](const FGuid &ID) { return ID.IsValid(); }))
+		if (!Gear.Pieces.ContainsByPredicate([](const FClassDefaultPiece &Piece) { return Piece.Piece != nullptr; }))
 		{
 			return;  // S-28 (ER-65h): a kit with no gear (a Refractor's spells-only kit) leaves the gear places as worn, its ring with them
 		}

@@ -259,7 +259,7 @@ UPauseMenuWidget::FMemberRow UPauseMenuWidget::BuildMemberRow(UVerticalBox *Into
 		Fit->AddChild(Text);
 		return Fit;
 	};
-	Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);  // S-28: shrinks to a floor in RefreshMembers, not by a scale box
+	Name->SetTextOverflowPolicy(ETextOverflowPolicy::Ellipsis);  // S-28: shrinks to a floor in RefreshData, not by a scale box
 	AddToRow(Row, MakeSized(WidgetTree, MemberNameWidth, 0.0f, Name));
 	AddToRow(Row, MakeSized(WidgetTree, MemberClassWidth, 0.0f, FitOneLine(ClassName)));
 	const auto AddPillar = [this, Row](const FText &Label) -> UTextBlock *
@@ -368,9 +368,8 @@ void UPauseMenuWidget::RefreshData()
 		Row.Name->SetText(Member.Name);
 		FSlateFontInfo NameFont = Row.Name->GetFont();
 		NameFont.Size = PauseMenuStyle::LineFontSize;
-		const float WidthAtFull = FSlateApplication::IsInitialized()
-									  ? FSlateApplication::Get().GetRenderer()->GetFontMeasureService()->Measure(Member.Name, NameFont).X
-									  : 0.0f;
+		const FSlateRenderer *Renderer = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetRenderer() : nullptr;
+		const float WidthAtFull = Renderer ? Renderer->GetFontMeasureService()->Measure(Member.Name, NameFont).X : 0.0f;
 		NameFont.Size = WoRPauseMenu::FitFontSize(WidthAtFull, PauseMenuStyle::MemberNameWidth, PauseMenuStyle::LineFontSize,
 												  PauseMenuStyle::MemberNameMinFontSize);
 		Row.Name->SetFont(NameFont);
