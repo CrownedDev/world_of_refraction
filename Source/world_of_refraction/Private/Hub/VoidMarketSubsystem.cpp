@@ -7,6 +7,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Hub/VoidMarketData.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "Misc/PackageName.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Trial/TrialRunSubsystem.h"
@@ -34,7 +35,14 @@ const UVoidMarketData *UVoidMarketSubsystem::GetData() const
 	{
 		return DataOverride;
 	}
-	return MarketData.IsNull() ? nullptr : MarketData.LoadSynchronous();
+	if (!bTriedLoad)
+	{
+		// Checked first so a run before the editor makes the asset reads "no market" quietly, not a load error per fight.
+		bTriedLoad = true;
+		LoadedData = !MarketData.IsNull() && FPackageName::DoesPackageExist(MarketData.GetLongPackageName()) ? MarketData.LoadSynchronous() : nullptr;
+		UE_CLOG(!LoadedData, LogWoR, Log, TEXT("[VoidMarket] no market asset at '%s': nothing is sold or applied"), *MarketData.ToString());
+	}
+	return LoadedData;
 }
 
 EVoidBuyResult UVoidMarketSubsystem::CanBuy(FName Id, const UCurrencyComponent *Wallet) const

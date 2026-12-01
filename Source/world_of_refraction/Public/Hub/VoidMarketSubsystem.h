@@ -60,5 +60,10 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UVoidMarketData> DataOverride;
 
+	UPROPERTY(Transient)
+	mutable TObjectPtr<UVoidMarketData> LoadedData;
+
+	mutable bool bTriedLoad = false;
+
 	TSet<FName> Bought;
 };
