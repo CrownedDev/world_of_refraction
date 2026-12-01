@@ -1716,7 +1716,7 @@ bool UTrialRunSubsystem::IsRunWipedOut() const
     return DefeatRules::RunEnds(RunWipes, RunMainBossLosses);
 }
 
-FRunPayout UTrialRunSubsystem::GetRunEndPayout() const
+FRunPayout UTrialRunSubsystem::GetRunEndPayoutIf(bool bLeaving) const
 {
     if (bAbandoned)
     {
@@ -1730,8 +1730,8 @@ FRunPayout UTrialRunSubsystem::GetRunEndPayout() const
         return RunRewards::ScalePayout(RunTally, TrialDifficulty, false, Payout * RunRewards::WIPED_OUT_SHARE);
     }
     // Q-187
-    const float Multiplier = bLeavingEarly ? Payout * RunRewards::LEAVE_EARLY_SHARE : Payout;
-    return RunRewards::ScalePayout(RunTally, TrialDifficulty, bRunBossBeaten && !bLeavingEarly, Multiplier);
+    const float Multiplier = bLeaving ? Payout * RunRewards::LEAVE_EARLY_SHARE : Payout;
+    return RunRewards::ScalePayout(RunTally, TrialDifficulty, bRunBossBeaten && !bLeaving, Multiplier);
 }
 
 void UTrialRunSubsystem::SetStartKit(FName CharacterKey, const FClassDefaultLoadout &Kit)

@@ -315,7 +315,7 @@ void URestSpotWidget::NativeConstruct()
 	}
 	const bool bOnClient = GetWorld() && GetWorld()->GetNetMode() == NM_Client;
 	Spot = bOnClient ? Cast<ATrialRestSpot>(ATrialMapFeature::FindNearestInRange(GetOwningPlayerPawn())) : WoRRestSpot::FindRestingSpot(GetWorld());
-	Refresh();
+	HandleReviveVoteChanged();
 }
 
 void URestSpotWidget::NativeDestruct()
@@ -329,6 +329,11 @@ void URestSpotWidget::NativeDestruct()
 
 void URestSpotWidget::HandleReviveVoteChanged()
 {
+	// A vote waiting on this player lights its row, so the vote panel and its A / X answers are in front.
+	if (IsMyVoteTurn())
+	{
+		LitButton = WoRMenuStyle::GatherButtons(WidgetTree).IndexOfByKey(ReviveButton);
+	}
 	Refresh();
 }
 
@@ -432,15 +437,24 @@ void URestSpotWidget::Refresh()
 	ConfirmText->SetText(bOnClient ? LOCTEXT("LeaveSessionConfirm", "Leave your friends' run? You go back to your hub; this run's rewards stay with them.")
 								   : WoRRestSpot::GetLeaveConfirmText());
 	SetShown(PayoutTable, !bOnClient);
-	const FRunPayout Earned = Run ? Run->GetRunEndPayout() : FRunPayout();
-	const int32 EarnedValues[] = {Earned.HubGold, Earned.GetDormantEssence()};
-	for (int32 Index = 0; Index < UE_ARRAY_COUNT(EarnedValues) && PayoutValues.IsValidIndex(Index * 2 + 1); ++Index)
+	const FRunPayout Earned = Run ? Run->GetRunEndPayoutIf(false) : FRunPayout();
+	const FRunPayout YouGet = Run ? Run->GetRunEndPayoutIf(true) : FRunPayout();
+	const int32 Values[] = {Earned.HubGold, YouGet.HubGold, Earned.GetDormantEssence(), YouGet.GetDormantEssence()};
+	for (int32 Index = 0; Index < UE_ARRAY_COUNT(Values) && PayoutValues.IsValidIndex(Index); ++Index)
 	{
-		PayoutValues[Index * 2]->SetText(FText::AsNumber(EarnedValues[Index]));
-		PayoutValues[Index * 2 + 1]->SetText(FText::AsNumber(FMath::FloorToInt(EarnedValues[Index] * RunRewards::LEAVE_EARLY_SHARE)));
+		PayoutValues[Index]->SetText(FText::AsNumber(Values[Index]));
 	}
 
-	WoRMenuStyle::PaintRowPlates(WoRMenuStyle::GatherButtons(WidgetTree), LitButton);
+	const TArray<UButton *> Buttons = WoRMenuStyle::GatherButtons(WidgetTree);
+	WoRMenuStyle::PaintRowPlates(Buttons, LitButton);
+	for (UButton *Button : Buttons)
+	{
+		// Under the confirm the rows take no mouse clicks (keys already go to the Yes / No box).
+		if (WoRMenuStyle::IsButtonShown(Button))
+		{
+			Button->SetVisibility(bConfirmingLeave ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Visible);
+		}
+	}
 	RefreshParty();
 	RefreshSide();
 }
@@ -583,7 +597,7 @@ FReply URestSpotWidget::NativeOnPreviewKeyDown(const FGeometry &InGeometry, cons
 		}
 		return FReply::Handled();
 	}
-	if (WoRMenuStyle::IsToggleKey(Key) && IsLit(ReviveButton) && IsMyVoteTurn())
+	if (WoRMenuStyle::IsToggleKey(Key) && IsMyVoteTurn())
 	{
 		if (!InKeyEvent.IsRepeat())
 		{
