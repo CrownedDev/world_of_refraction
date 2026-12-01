@@ -16,6 +16,9 @@ namespace
 	const FVector FALLEN_SPEC_BESIDE_TARGET(0.0f, 150.0f, 0.0f);
 	const FRotator FALLEN_SPEC_STRIKE_FACING(0.0f, 30.0f, 0.0f);
 	constexpr float FALLEN_SPEC_TOLERANCE = 1.0f;
+	/** The test world ticks 0.01 s a frame: 40 frames outlast the 0.3 s move back. */
+	constexpr int32 FALLEN_SPEC_FRAMES_PAST_MOVE = 40;
+	constexpr int32 FALLEN_SPEC_FRAMES_HALFWAY = 15;
 }
 
 BEGIN_DEFINE_SPEC(FFallenAttackerHomeSpec, "WoR.Combat.FallenAttackerHome",
@@ -44,8 +47,30 @@ BEGIN_DEFINE_SPEC(FFallenAttackerHomeSpec, "WoR.Combat.FallenAttackerHome",
 		Executor->GridPosition = FALLEN_SPEC_HOME_SLOT;
 		Executor->GridRotation = FALLEN_SPEC_HOME_FACING;
 		Executor->bHasGridPosition = true;
+		Executor->GridPositionOwner = Attacker;
 		Attacker->SetActorLocationAndRotation(FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_STRIKE_FACING);
 		return true;
+	}
+
+	void Fall()
+	{
+		Attacker->FindComponentByClass<UCharacterDataComponent>()->bIsAlive = false;
+	}
+
+	void StartAttack()
+	{
+		Executor->CurrentExecutionContext.Emplace();
+		Executor->CurrentExecutionContext->Executor = Attacker;
+	}
+
+	bool IsAtHomeSlot() const
+	{
+		return Attacker->GetActorLocation().Equals(FALLEN_SPEC_HOME_SLOT, FALLEN_SPEC_TOLERANCE);
+	}
+
+	bool IsBesideTarget() const
+	{
+		return Attacker->GetActorLocation().Equals(FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_TOLERANCE);
 	}
 END_DEFINE_SPEC(FFallenAttackerHomeSpec)
 
@@ -58,16 +83,70 @@ void FFallenAttackerHomeSpec::Define()
 		Attacker = nullptr;
 	});
 
-	It("places an attacker that fell mid-attack back at its own slot, facing as before", [this]()
+	It("moves an attacker that fell mid-attack back to its own slot (S-40: a quick move, not a jump), facing as before", [this]()
 	{
 		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
-		Attacker->FindComponentByClass<UCharacterDataComponent>()->bIsAlive = false;
+		Fall();
 
 		Executor->PlayReturnStep(Attacker, NewObject<UAbilityData>(GetTransientPackage()));
+		TestTrue(TEXT("not jumped home at once"), IsBesideTarget());
 
-		TestTrue(TEXT("at its home slot"), Attacker->GetActorLocation().Equals(FALLEN_SPEC_HOME_SLOT, FALLEN_SPEC_TOLERANCE));
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_HALFWAY);
+		TestFalse(TEXT("on its way: off the target"), IsBesideTarget());
+		TestFalse(TEXT("on its way: not home yet"), IsAtHomeSlot());
+
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+		TestTrue(TEXT("at its home slot"), IsAtHomeSlot());
 		TestTrue(TEXT("facing its home facing"),
 				 Attacker->GetActorRotation().Equals(FALLEN_SPEC_HOME_FACING, FALLEN_SPEC_TOLERANCE));
+	});
+
+	It("S-40: moves an attacker that fell mid-attack back to its slot when its action is cancelled", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		StartAttack();
+		Fall();
+
+		Executor->CancelAsyncAction();
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+
+		TestTrue(TEXT("at its home slot"), IsAtHomeSlot());
+	});
+
+	It("S-40: moves an attacker that fell mid-attack back to its slot when its attack is aborted with no return animation", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		StartAttack();
+		Fall();
+
+		Executor->InterruptAsyncAction(Attacker, nullptr);
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+
+		TestTrue(TEXT("at its home slot"), IsAtHomeSlot());
+	});
+
+	It("S-40: leaves a standing attacker where it is when its action is cancelled", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		StartAttack();
+
+		Executor->CancelAsyncAction();
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+
+		TestTrue(TEXT("still beside its target"), IsBesideTarget());
+	});
+
+	It("S-40: never moves a fallen character to a slot recorded for someone else", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		Executor->GridPositionOwner = nullptr;
+		StartAttack();
+		Fall();
+
+		Executor->CancelAsyncAction();
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+
+		TestTrue(TEXT("still where it fell"), IsBesideTarget());
 	});
 
 	It("leaves a standing attacker with no return animation where it is", [this]()
@@ -75,9 +154,9 @@ void FFallenAttackerHomeSpec::Define()
 		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
 
 		Executor->PlayReturnStep(Attacker, NewObject<UAbilityData>(GetTransientPackage()));
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
 
-		TestTrue(TEXT("still beside its target"),
-				 Attacker->GetActorLocation().Equals(FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_TOLERANCE));
+		TestTrue(TEXT("still beside its target"), IsBesideTarget());
 	});
 }
 
