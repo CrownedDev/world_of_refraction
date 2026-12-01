@@ -902,9 +902,11 @@ private:
 	/** S-17b: Burst, when the hop is slowed to it (StretchHop), moves the guard cue and telegraph timers to the real impact. */
 	void PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Montage, float PlayRate = 1.0f, const struct FApproachBurst *Burst = nullptr);
 
-	/** S-17b: when the first guarded impact of the playing montage is due (world seconds), to log against the real one; below 0: none. */
-	double PredictedImpactAt = -1.0;
-	int32 PredictedImpactIndex = INDEX_NONE;
+	/** S-17b, S-17c: when each guarded impact of the playing montage is due (world seconds, by impact index), to log against the real one. */
+	TMap<int32, double> PredictedImpacts;
+	/** S-17c: when each projectile is due at its target (world seconds), logged on arrival. shortcut: one per target; a second volley at the same target replaces it. */
+	TMap<TWeakObjectPtr<const AActor>, double> PredictedProjectileHits;
+	void LogPredictedProjectileHit(const AActor *Target);
 
 	ULoadoutComponent *GetLoadoutComponent(AActor *Actor) const;
 

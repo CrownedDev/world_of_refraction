@@ -2463,7 +2463,8 @@ void UActionExecutor::FinalizeAsyncAction()
 		}
 	}
 	TelegraphTimerHandles.Empty();
-	PredictedImpactAt = -1.0;  // S-17b
+	PredictedImpacts.Reset();  // S-17b
+	PredictedProjectileHits.Reset();
 
 	// Get final result
 	FActionResult FinalResult = CurrentExecutionContext->PartialResult;
@@ -2736,7 +2737,8 @@ void UActionExecutor::CancelAsyncAction()
 	}
 	BurstSpawnQueue.Empty();
 	TelegraphTimerHandles.Empty();
-	PredictedImpactAt = -1.0;  // S-17b
+	PredictedImpacts.Reset();  // S-17b
+	PredictedProjectileHits.Reset();
 	ActiveBurstSpell = nullptr;
 
 	// Unbind animation + notify spine bindings
@@ -2865,7 +2867,8 @@ void UActionExecutor::InterruptAsyncAction(AActor *Attacker, USkillDataBase *Ski
 	}
 	BurstSpawnQueue.Empty();
 	TelegraphTimerHandles.Empty();
-	PredictedImpactAt = -1.0;  // S-17b
+	PredictedImpacts.Reset();  // S-17b
+	PredictedProjectileHits.Reset();
 	ActiveBurstSpell = nullptr;
 
 	// 2. Clear the pending contexts FIRST, then close their windows — so the close callbacks find no
@@ -3877,7 +3880,13 @@ void UActionExecutor::SpawnProjectileActor(
 		if (FlightSpeed > 0.0f)
 		{
 			// S-17. shortcut: a straight flight at launch speed; a projectile that curves or changes speed lands off its cue.
-			ScheduleDefenseCue(Target, FVector::Dist(Caster->GetActorLocation(), Target->GetActorLocation()) / FlightSpeed);
+			const float FlightSeconds = FVector::Dist(Caster->GetActorLocation(), Target->GetActorLocation()) / FlightSpeed;
+			ScheduleDefenseCue(Target, FlightSeconds);
+			if (const UWorld *World = GetWorld())
+			{
+				PredictedProjectileHits.Add(Target, World->GetTimeSeconds() + FlightSeconds);  // S-17c
+				UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] %s projectile at %s: arrival due in %.2f s"), *Caster->GetName(), *Target->GetName(), FlightSeconds);
+			}
 		}
 		// B-231b: the clients fly a cosmetic copy (the executor runs on the server only).
 		if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Caster))
@@ -4382,6 +4391,7 @@ void UActionExecutor::OnProjectileImpact(AActor *Target, FVector ImpactLocation,
 	{
 		return;
 	}
+	LogPredictedProjectileHit(Target);  // S-17c
 
 	UDefenseSystem *DefenseSys = GetDefenseSystem();
 
@@ -4404,10 +4414,21 @@ void UActionExecutor::OnProjectileImpact(AActor *Target, FVector ImpactLocation,
 	}
 }
 
+void UActionExecutor::LogPredictedProjectileHit(const AActor *Target)
+{
+	double PredictedAt = 0.0;
+	if (Target && PredictedProjectileHits.RemoveAndCopyValue(Target, PredictedAt) && GetWorld())
+	{
+		UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] projectile at %s landed %+.2f s from the cue's prediction"), *Target->GetName(),
+			   GetWorld()->GetTimeSeconds() - PredictedAt);
+	}
+}
+
 void UActionExecutor::OnProjectileDodged(AActor *Target, FVector ImpactLocation)
 {
 	UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Projectile dodged by %s at %s"),
 		   Target ? *Target->GetName() : TEXT("None"), *ImpactLocation.ToString());
+	LogPredictedProjectileHit(Target);  // S-17c
 
 	// B-043d: through the caster's skill ability when it runs the action.
 	if (WoRSkillAbilities::SendProjectileEvent(GetExecutingActor(), WoRTags::Event_Combat_Projectile_Dodged, Target, INDEX_NONE))
@@ -5645,8 +5666,7 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 	// the warning). A lead longer than the time-to-notify fires the tell at montage start (clamp).
 	// Per-montage: each leg of the Ritual/Skill/Return chain scans its own notifies at its own start.
 	const float Rate = FMath::Max(0.1f, PlayRate);
-	PredictedImpactAt = -1.0;
-	PredictedImpactIndex = INDEX_NONE;
+	PredictedImpacts.Reset();
 	for (const FAnimNotifyEvent &Event : Montage->Notifies)
 	{
 		const UCombatNotify *CN = Cast<UCombatNotify>(Event.Notify);
@@ -5655,12 +5675,12 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 		if (CN && IsDefendableNotify(*CN))
 		{
 			ScheduleDefenseCue(nullptr, NotifySeconds);  // S-17
-			if (PredictedImpactAt < 0.0 && CN->Family == ECombatNotifyFamily::Impact && GetWorld())
+			// S-17c: every impact, not only the first (a multi-hit logs each)
+			if (CN->Family == ECombatNotifyFamily::Impact && !PredictedImpacts.Contains(CN->Index) && GetWorld())
 			{
-				PredictedImpactAt = GetWorld()->GetTimeSeconds() + NotifySeconds;
-				PredictedImpactIndex = CN->Index;
-				UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] %s %s: impact due in %.2f s (%.2f s before the hop is slowed)"),
-					   *Actor->GetName(), *Montage->GetName(), NotifySeconds, PlainSeconds);
+				PredictedImpacts.Add(CN->Index, GetWorld()->GetTimeSeconds() + NotifySeconds);
+				UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] %s %s: impact %d due in %.2f s (%.2f s before the hop is slowed)"),
+					   *Actor->GetName(), *Montage->GetName(), CN->Index, NotifySeconds, PlainSeconds);
 			}
 		}
 		if (!CN || CN->TelegraphLeadSeconds <= 0.0f || CN->Telegraph.VFX.IsNull())
