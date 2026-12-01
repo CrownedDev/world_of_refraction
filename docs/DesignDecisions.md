@@ -1777,6 +1777,15 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-296 — Rule changes from the approved placeholder designs (2026-12-01)
+**Status:** DECIDED (Crown, 2026-12-01, approved in the design session `chore/ui-placeholder-designs` at 2770c8e1f; recorded by the brain) · **Jobs:** to queue
+1. **Brands:** curses are called **Brands** on screen (code names stay). A brand can give and take. A brand has a duration: N battles, N runs, until a condition (e.g. the next boss) or until cleansed. The Spiritualist's tab is **Cleanse** (`hub/vendors/tabs_v1`, BUILD_cleanse.md; replaces `UCurseClearWidget`).
+2. **Inventory item slots are the player's only**, sold at the **Void Market** as a ranked passive (+2 per rank, 10 to 20; `hub/void_market/v1/1b_pouch.png`, `VoidMarketUpgrades.md`), not at the Jeweler, and not per member. The Jeweler's Item slots tab retires (`BuildItemSlotsPage`, `UItemSlotUpgradeWidget`).
+3. **Appraise** is a field skill of the **utility** type; field skills have types (the other types: to discuss with Crown). Its screen is a small tag over the targeted enemy (`run/enemy_sight/v1`), replacing `UEnemyKitCardWidget`; its list must match what the enemy can really drop (D-225).
+4. **Fight items:** Crown: you take **3 stacks of 3**, an S-tier item at 1. Code today: `MAX_ITEM_LOADOUT_SLOTS` 6, `MAX_QUANTITY_PER_ITEM_SLOT` 3 (`InventoryConstants.h:73-75`); D-293 point 1 said 2 item slots. This entry (3 slots) is the newest word.
+5. **Gate starting equipment v5:** the adapter screen is shown for whoever carries an adapter (`4_resonator`); the Caster screen reads "Innate: <element>" with a Skills column and no element per row (`5_refractor`); Broken Darkness's pools open in place, Darkness first, 6 skills each, shared budget 48 (`6_broken_darkness`).
+Never "kit" on screen (D-293).
+
 ### D-295 — Mind grows Broken Darkness absorption (2026-12-01)
 **Status:** DECIDED (Crown, 2026-12-01, in chat with the brain) · **Changes:** ED-40 · **Job:** S-43
 Each live Mind level multiplies Broken Darkness's absorption rate (guard and Perfect Guard) by +10%: rate x (1 + 0.10 x Mind level) (`TODO: tune`; Mind 1 = x1.1, Mind 7 = x1.7), on top of D-294's base rates and the existing Efficiency multiplier. Balance is set without gear first (Crown: the character must be balanced with no gear; gear benefits it without breaking it); an Efficiency gear bonus to absorption is to be capped when that gear is made.
