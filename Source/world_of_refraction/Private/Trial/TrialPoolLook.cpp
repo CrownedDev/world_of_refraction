@@ -1,7 +1,10 @@
 
 #include "Trial/TrialPoolLook.h"
 
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "Inventory/ItemTier.h"
+#include "Trial/TrialRunSubsystem.h"
 #include "WoRGameNames.h"
 
 #define LOCTEXT_NAMESPACE "WoRTrialPoolLook"
@@ -31,6 +34,13 @@ FText WoRTrialPoolLook::GetDroppedLine(const FTrialDropView &Drop)
 FText WoRTrialPoolLook::GetSlotToKeepNote()
 {
 	return LOCTEXT("SlotToKeep", "Slot it to keep it after the run.");
+}
+
+FText WoRTrialPoolLook::WithSlotToKeepNote(const UWorld *World, const FText &Line)
+{
+	const UGameInstance *Game = World ? World->GetGameInstance() : nullptr;
+	const UTrialRunSubsystem *Run = Game ? Game->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	return Run && Run->IsRunActive() ? FText::Format(LOCTEXT("WithSlotToKeep", "{0} {1}"), Line, GetSlotToKeepNote()) : Line;
 }
 
 FText WoRTrialPoolLook::GetDuplicateQuestion(const FDuplicateDropView &View)
