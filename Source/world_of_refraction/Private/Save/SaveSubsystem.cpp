@@ -46,6 +46,7 @@
 #include "Trial/TrialData.h"
 #include "Trial/TrialGate.h"
 #include "Trial/TrialRunSubsystem.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Inventory/ItemTier.h"
 #include "WoRLog.h"
 #include <type_traits>
@@ -572,6 +573,7 @@ void USaveSubsystem::LoadForPlayer(ULocalPlayer *LocalPlayer)
 	GI->GetSubsystem<UCurseSubsystem>()->Restore(Data.Curses);
 	GI->GetSubsystem<UHiddenCounterSubsystem>()->Restore(Data.Counters);
 	GI->GetSubsystem<UFieldSkillUnlockSubsystem>()->Restore(Data.FieldUnlocks);
+	GI->GetSubsystem<UVoidMarketSubsystem>()->Restore(Data.VoidMarket.Bought);
 	WoRTextSize::Apply(GetTextSizeLevel(), this);
 	UE_LOG(LogWoR, Log, TEXT("[Save] Loaded slot '%s' (version %d): party %s, %d pool entries, wallet %s"),
 		   *GetSlotName(ActiveSlot), Loaded->GetSavedDataVersion(), bParty ? TEXT("restored") : TEXT("not restored"), PoolEntries,
@@ -967,6 +969,7 @@ void USaveSubsystem::CaptureInto(UWorld *World)
 	Data.Curses = GI->GetSubsystem<UCurseSubsystem>()->Capture();
 	Data.Counters = GI->GetSubsystem<UHiddenCounterSubsystem>()->Capture();
 	Data.FieldUnlocks = GI->GetSubsystem<UFieldSkillUnlockSubsystem>()->Capture();
+	Data.VoidMarket.Bought = GI->GetSubsystem<UVoidMarketSubsystem>()->Capture();
 	const UCurrencyComponent *Wallet = FindLocalWallet(World);
 	if (Wallet && WoRAuthority::HasAuthority(Wallet->GetOwner()))
 	{
@@ -1118,6 +1121,7 @@ void USaveSubsystem::ResetGameInMemory(EPlayerBaseForm BaseForm)
 	GI->GetSubsystem<UCurseSubsystem>()->Restore(Fresh.Curses);
 	GI->GetSubsystem<UHiddenCounterSubsystem>()->Restore(Fresh.Counters);
 	GI->GetSubsystem<UFieldSkillUnlockSubsystem>()->Restore(Fresh.FieldUnlocks);
+	GI->GetSubsystem<UVoidMarketSubsystem>()->Restore(Fresh.VoidMarket.Bought);
 }
 
 FString USaveSubsystem::GetSlotName(int32 Index)

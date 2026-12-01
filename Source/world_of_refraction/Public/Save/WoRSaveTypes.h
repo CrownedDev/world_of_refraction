@@ -1196,6 +1196,16 @@ struct WORLD_OF_REFRACTION_API FSavedFieldUnlocks
 	TArray<FSavedFieldAuraRank> Ranks;
 };
 
+/** The Void Market upgrades this player bought (UVoidMarketSubsystem, D-288). Added with no version bump: an older save loads none bought, which is right. */
+USTRUCT()
+struct WORLD_OF_REFRACTION_API FSavedVoidMarket
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<FName> Bought;
+};
+
 /** Everything one save slot holds. */
 USTRUCT()
 struct WORLD_OF_REFRACTION_API FWoRSaveData
@@ -1234,6 +1244,9 @@ struct WORLD_OF_REFRACTION_API FWoRSaveData
 
 	UPROPERTY()
 	FSavedFieldUnlocks FieldUnlocks; // B-214b
+
+	UPROPERTY()
+	FSavedVoidMarket VoidMarket; // D-288
 
 	/** Time played, in seconds, for the title's Continue line. Added with no version bump: an older 38 loads 0. */
 	UPROPERTY()
