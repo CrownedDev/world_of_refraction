@@ -18,6 +18,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 |---|---|---|---|
 | [S-50](S-50.md) | `fix/S-50-bd-cast-keys` | A Broken Darkness member casts by keys (2, S, E, E, E) and pad (X, D-pad, A); it starts at 0 EP so spells are greyed until it absorbs; `wor.BrokenDarkness.Print` takes a name or index | Pending |
 | [S-51](S-51.md) | `feature/S-51-bd-energy-pillars` | Broken Darkness guards give a quarter of the hit's cost (half on a Perfect); each Spirit level gives 5% more overload room | Pending |
+| [S-54](S-54.md) | `fix/S-54-quit-keeps-tiers` | A quit (or the game closed mid-run) keeps worn gear and slotted skills at their run-start tiers; running out of wipes still drops 3 | Pending |
 | [S-52](S-52.md) | `fix/S-52-polish` | Polish: no toast behind the rest menu, the brand row line no longer runs under its badge, Yes / No hints whole on two rows, Appraise ability tiles have an icon | Pending |
 | [S-48](S-48.md) | `feature/S-48-appraise-tag` | Appraise opens a small tag over the enemy listing what it is likelier to drop; you keep moving, D-pad / arrows look through, B closes | Pending |
 | [S-46](S-46.md) | `feature/S-46-start-items-from-inventory` | Starting items come from your inventory (2 kinds, tier caps); the rest waits at home and comes back at any run end; no free potions or crystals; a wipe keeps the finds | Pending |
