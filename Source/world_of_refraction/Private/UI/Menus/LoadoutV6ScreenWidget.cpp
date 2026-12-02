@@ -3,17 +3,25 @@
 #include "UI/Menus/LoadoutV6ScreenWidget.h"
 
 #include "Algo/IndexOf.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/HorizontalBox.h"
+#include "Components/Image.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
 #include "Components/ScrollBox.h"
+#include "Components/ScrollBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
+#include "Party/Party.h"
 #include "Player/WoRHubController.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
 #include "UI/Menus/MenuScreenStyle.h"
+#include "UI/WoRIconTable.h"
 #include "UI/WoRRootLayout.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
@@ -22,38 +30,56 @@
 
 namespace LoadoutV6ScreenStyle
 {
-	// TODO: Crown's look pass against 1_overview.png (placeholder layout, built unseen).
+	// S-58 step 2b: the look of 1_overview.png in the shared menu style (no new art)
 	using namespace WoRMenuStyle;
 	constexpr float ListWidth = 560.0f;
 	constexpr float DetailsWidth = 480.0f;
 	constexpr float PanelPadding = 24.0f;
 	constexpr float RowPadding = 9.0f;
+	constexpr float RowGap = 6.0f;
 	constexpr float ChipGap = 12.0f;
-	// shortcut: fixed pools of lines, built once (the TransBuffer gotcha); raise them if a list ever runs past its pool
+	constexpr float ChipPaddingX = 9.0f;
+	constexpr float ChipPaddingY = 3.0f;
+	constexpr float IconBoxSize = 48.0f;
+	constexpr float PieceIconSize = 30.0f;
+	constexpr float PlaceWidth = 120.0f;
+	constexpr float ArrowWidth = 21.0f;
+	constexpr float CornerRadius = 3.0f;
+	constexpr float OutlineWidth = 1.0f;
+	constexpr float DividerHeight = 1.0f;
+	// shortcut: fixed pools, built once (the TransBuffer gotcha); raise them if a list ever runs past its pool
 	constexpr int32 MaxListRows = 32;
-	constexpr int32 MaxSetLines = 20;
-	constexpr int32 MaxDetailLines = 24;
+	constexpr int32 MaxSetPieces = 8;
+	constexpr int32 MaxSkillRows = 16;
+	constexpr int32 MaxStatRows = 16;
+	const TCHAR *const ArrowGlyph = TEXT("▶");
 
 	TAutoConsoleVariable<int32> CVarLoadoutV6(TEXT("wor.UI.LoadoutV6"), 0,
 											  TEXT("S-58: 1 opens the menus' Equipment page as Loadout v6 (BUILD.md); 0 keeps v2. Default 0 until Crown's PIE pass."));
 
-	UBorder *MakePanel(UWidgetTree *Tree, UWidget *Content)
+	FSlateRoundedBoxBrush MakeBox(const FLinearColor &Fill, const FLinearColor &Outline)
 	{
-		UBorder *Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
-		Panel->SetBrushColor(PanelColor);
-		Panel->SetPadding(FMargin(PanelPadding));
-		Panel->SetContent(Content);
-		return Panel;
+		return FSlateRoundedBoxBrush(Fill, CornerRadius, Outline, OutlineWidth);
 	}
 
-	void AddLinePool(UWidgetTree *Tree, UVerticalBox *Column, int32 Count, TArray<TObjectPtr<UTextBlock>> &OutLines)
+	UBorder *MakeBorder(UWidgetTree *Tree, const FLinearColor &Fill, const FLinearColor &Outline, const FMargin &Padding, UWidget *Content)
 	{
-		for (int32 Index = 0; Index < Count; ++Index)
-		{
-			UTextBlock *Line = MakeWrappedText(Tree, LineFontSize, TextColor);
-			AddToColumn(Column, Line, FMargin(0.0f, LineGap, 0.0f, 0.0f));
-			OutLines.Add(Line);
-		}
+		UBorder *Border = Tree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Border->SetBrush(MakeBox(Fill, Outline));
+		Border->SetPadding(Padding);
+		Border->SetVerticalAlignment(VAlign_Top);
+		Border->SetContent(Content);
+		return Border;
+	}
+
+	// A label left and a value right, as the details' stat rows and the section headers
+	UHorizontalBox *MakeSplitRow(UWidgetTree *Tree, UTextBlock *Left, UTextBlock *Right)
+	{
+		UHorizontalBox *Line = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		AddToRow(Line, Left)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		Right->SetJustification(ETextJustify::Right);
+		AddToRow(Line, Right);
+		return Line;
 	}
 }
 
@@ -152,6 +178,23 @@ ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2() const
 											 : ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer());
 }
 
+ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2OnLitRow()
+{
+	// S-58 step 2b (PIE 11, 12): v2 keeps its last page, so go to Equipment and land on the row lit here
+	ULoadoutV2ScreenWidget *V2 = OpenV2Page(ULoadoutV2ScreenWidget::EQUIPMENT_PAGE);
+	const FLoadoutV6Row *Lit = GetLitRow();
+	const int32 Line = !V2 || !Lit ? INDEX_NONE
+					   : Lit->Kind == ELoadoutV6RowKind::Entry ? V2->FindListLine(ELoadoutV2ListRowKind::Entry, Lit->Index)
+					   : Lit->Kind == ELoadoutV6RowKind::Item  ? V2->FindListLine(ELoadoutV2ListRowKind::Item, Lit->Index)
+					   : Lit->Kind == ELoadoutV6RowKind::AddGear ? V2->FindListLine(ELoadoutV2ListRowKind::AddFrame)
+																 : INDEX_NONE;
+	if (Line != INDEX_NONE)
+	{
+		V2->MoveSelection(Line - V2->GetSelected());
+	}
+	return V2;
+}
+
 void ULoadoutV6ScreenWidget::PressSelect()
 {
 	if (!GetLitRow())
@@ -160,22 +203,27 @@ void ULoadoutV6ScreenWidget::PressSelect()
 	}
 	// TODO: S-58 steps 3 and 5: the gear view and the item picker; v2's Equipment page does it until then
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page (the gear view and item picker are later steps)"), Row);
-	OpenV2();
+	OpenV2OnLitRow();
 }
 
 void ULoadoutV6ScreenWidget::PressOptions()
 {
-	// Q-S58 (b): v2's options list
-	OpenV2();
+	// Q-S58 (b): v2's options list for the lit row, as v2's own Y on its Equipment page
+	if (ULoadoutV2ScreenWidget *V2 = OpenV2OnLitRow())
+	{
+		V2->PressConfirm();
+	}
 }
 
-void ULoadoutV6ScreenWidget::OpenV2Page(int32 V2Page)
+ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2Page(int32 V2Page)
 {
 	ULoadoutV2ScreenWidget *V2 = OpenV2();
 	for (int32 Step = 0; V2 && V2->GetPageIndex() != V2Page && Step < ULoadoutV2ScreenWidget::PAGE_COUNT; ++Step)
 	{
 		V2->SwitchTab(1);
 	}
+	UE_CLOG(V2 && V2->GetPageIndex() != V2Page, LogWoRUI, Warning, TEXT("[LoadoutV6] v2 shows page %d, not %d"), V2->GetPageIndex(), V2Page);
+	return V2;
 }
 
 void ULoadoutV6ScreenWidget::PressSetActive()
@@ -211,49 +259,172 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		UVerticalBox *Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		Screen->SetContent(Main);
 
-		UHorizontalBox *Header = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-		MemberText = MakeText(WidgetTree, RowFontSize, TextColor, true);
-		AddToRow(Header, MemberText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		PageText = MakeText(WidgetTree, RowFontSize, CyanColor);
-		AddToRow(Header, PageText);
-		AddToColumn(Main, Header, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		// Header: boxed member tabs (LT / RT), "Class · n of N" at the right; boxed page tabs (LB / RB) below
+		UHorizontalBox *MemberRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		AddToRow(MemberRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeySubTabPrev", "{SubTabPrev}")), FMargin(0.0f, 0.0f, SectionGap, 0.0f));
+		for (int32 Index = 0; Index < PartyConstants::MAX_PARTY_MEMBERS; ++Index)
+		{
+			UTextBlock *Label = nullptr;
+			MemberTabs.Add(MakeTab(WidgetTree, Label));
+			MemberTabLabels.Add(Label);
+			AddToRow(MemberRow, MemberTabs.Last(), FMargin(0.0f, 0.0f, TabGap, 0.0f));
+		}
+		AddToRow(MemberRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeySubTabNext", "{SubTabNext}")), FMargin(TabGap, 0.0f, 0.0f, 0.0f));
+		PlaceText = MakeText(WidgetTree, NameFontSize, TextColor, true);
+		PlaceText->SetJustification(ETextJustify::Right);
+		AddToRow(MemberRow, PlaceText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		AddToColumn(Main, MemberRow);
 
+		UHorizontalBox *PageRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		AddToRow(PageRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyTabPrev", "{TabPrev}")), FMargin(0.0f, 0.0f, SectionGap, 0.0f));
+		for (const FText &PageName : {LOCTEXT("PageEquipment", "Equipment"), LOCTEXT("PageApparel", "Apparel"), LOCTEXT("PageCosmetics", "Cosmetics")})
+		{
+			UTextBlock *Label = nullptr;
+			PageTabs.Add(MakeTab(WidgetTree, Label));
+			PageTabLabels.Add(Label);
+			Label->SetText(PageName);
+			AddToRow(PageRow, PageTabs.Last(), FMargin(0.0f, 0.0f, TabGap, 0.0f));
+		}
+		UTextBlock *Later = MakeText(WidgetTree, SmallFontSize, OffColor);
+		Later->SetText(LOCTEXT("PageLater", "later"));
+		AddToRow(PageRow, Later, FMargin(0.0f, 0.0f, TabGap, 0.0f), VAlign_Top);
+		AddToRow(PageRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyTabNext", "{TabNext}")), FMargin(TabGap, 0.0f, 0.0f, 0.0f));
+		AddToColumn(Main, PageRow, FMargin(0.0f, LineGap, 0.0f, SectionGap));
+
+		// Three panels, full height and top-aligned, the same for every member
 		UHorizontalBox *Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-		UScrollBox *List = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+		ListBox = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 		for (int32 Index = 0; Index < MaxListRows; ++Index)
 		{
-			UBorder *Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
-			Frame->SetPadding(FMargin(RowPadding));
 			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			UImage *Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+			UBorder *IconBox = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(RowPadding), Icon);
+			IconBox->SetHorizontalAlignment(HAlign_Center);
+			IconBox->SetVerticalAlignment(VAlign_Center);
+			UWidget *SizedIconBox = MakeSized(WidgetTree, IconBoxSize, IconBoxSize, IconBox);
+			AddToRow(Line, SizedIconBox, FMargin(0.0f, 0.0f, ChipGap, 0.0f));
 			UVerticalBox *Words = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-			UTextBlock *Name = MakeText(WidgetTree, RowFontSize, TextColor);
+			UTextBlock *Name = MakeText(WidgetTree, RowFontSize, TextColor, true);
 			UTextBlock *Sub = MakeText(WidgetTree, SmallFontSize, DimColor);
 			AddToColumn(Words, Name);
 			AddToColumn(Words, Sub);
 			AddToRow(Line, Words)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			UTextBlock *Chip = MakeText(WidgetTree, SmallFontSize, CyanColor, true);
-			AddToRow(Line, Chip, FMargin(ChipGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
-			Frame->SetContent(Line);
-			List->AddChild(Frame);
+			UTextBlock *Chip = MakeText(WidgetTree, SmallFontSize, TextColor, true);
+			UBorder *ChipBox = MakeBorder(WidgetTree, ScreenColor, TextColor, FMargin(ChipPaddingX, ChipPaddingY), Chip);
+			AddToRow(Line, ChipBox, FMargin(ChipGap, 0.0f, 0.0f, 0.0f), VAlign_Bottom);
+			UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(RowPadding), Line);
+			Frame->SetVerticalAlignment(VAlign_Center);
+
+			UHorizontalBox *Box = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			AddToRow(Box, Frame)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			UTextBlock *Pointer = MakeText(WidgetTree, SmallFontSize, CyanColor);
+			Pointer->SetText(FText::AsCultureInvariant(ArrowGlyph));
+			AddToRow(Box, MakeSized(WidgetTree, ArrowWidth, 0.0f, Pointer), FMargin(LineGap * 0.5f, 0.0f, 0.0f, 0.0f));
+			ListBox->AddChild(Box);
+			UScrollBoxSlot *BoxSlot = Cast<UScrollBoxSlot>(Box->Slot);
+			if (BoxSlot)
+			{
+				BoxSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, RowGap));
+			}
+			RowBoxes.Add(Box);
 			RowFrames.Add(Frame);
+			RowIconBoxes.Add(SizedIconBox);
+			RowIcons.Add(Icon);
 			RowNames.Add(Name);
 			RowLines.Add(Sub);
+			RowChipBoxes.Add(ChipBox);
 			RowChips.Add(Chip);
+			RowArrows.Add(Pointer);
 		}
-		AddToRow(Body, MakeSized(WidgetTree, ListWidth, 0.0f, MakePanel(WidgetTree, List)));
+		AddToRow(Body, MakeSized(WidgetTree, ListWidth, 0.0f, ListBox), FMargin(0.0f), VAlign_Fill);
 
 		UVerticalBox *SetColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-		UTextBlock *SetTitle = MakeText(WidgetTree, SmallFontSize, DimColor, true);
+		UTextBlock *SetTitle = MakeText(WidgetTree, RowFontSize, TextColor, true);
 		SetTitle->SetText(LOCTEXT("SetTitle", "In this set"));
-		AddToColumn(SetColumn, SetTitle);
-		AddLinePool(WidgetTree, SetColumn, MaxSetLines, SetLines);
-		AddToRow(Body, MakePanel(WidgetTree, SetColumn), FMargin(SectionGap, 0.0f))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		AddToColumn(SetColumn, SetTitle, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+		for (int32 Index = 0; Index < MaxSetPieces; ++Index)
+		{
+			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			UOverlay *Holder = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+			UImage *Icon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass());
+			UTextBlock *Plus = MakeText(WidgetTree, LineFontSize, OffColor);
+			Plus->SetText(LOCTEXT("PiecePlus", "+"));
+			Holder->AddChildToOverlay(Icon);
+			UOverlaySlot *PlusSlot = Holder->AddChildToOverlay(Plus);
+			PlusSlot->SetHorizontalAlignment(HAlign_Center);
+			PlusSlot->SetVerticalAlignment(VAlign_Center);
+			UBorder *IconBox = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(2.0f), Holder);
+			AddToRow(Line, MakeSized(WidgetTree, PieceIconSize, PieceIconSize, IconBox), FMargin(0.0f, 0.0f, ChipGap, 0.0f));
+			UTextBlock *Place = MakeText(WidgetTree, SmallFontSize, DimColor);
+			AddToRow(Line, MakeSized(WidgetTree, PlaceWidth, 0.0f, Place));
+			UTextBlock *Name = MakeText(WidgetTree, LineFontSize, TextColor, true);
+			AddToRow(Line, Name)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(RowPadding, RowPadding * 0.5f), Line);
+			AddToColumn(SetColumn, Frame, FMargin(0.0f, RowGap, 0.0f, 0.0f));
+			PieceFrames.Add(Frame);
+			PieceIcons.Add(Icon);
+			PiecePluses.Add(Plus);
+			PiecePlaces.Add(Place);
+			PieceNames.Add(Name);
+		}
+		UTextBlock *SkillsTitle = MakeText(WidgetTree, LineFontSize, DimColor, true);
+		SkillsTitle->SetText(LOCTEXT("SkillsTitle", "Skills"));
+		SkillsCount = MakeText(WidgetTree, LineFontSize, DimColor, true);
+		SkillsHeader = MakeSplitRow(WidgetTree, SkillsTitle, SkillsCount);
+		AddToColumn(SetColumn, SkillsHeader, FMargin(0.0f, SectionGap, 0.0f, 0.0f));
+		for (int32 Index = 0; Index < MaxSkillRows; ++Index)
+		{
+			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			UTextBlock *Number = MakeText(WidgetTree, SmallFontSize, TextColor, true);
+			UBorder *NumberBox = MakeBorder(WidgetTree, FocusColor, CyanColor, FMargin(0.0f), Number);
+			NumberBox->SetHorizontalAlignment(HAlign_Center);
+			NumberBox->SetVerticalAlignment(VAlign_Center);
+			AddToRow(Line, MakeSized(WidgetTree, PieceIconSize, PieceIconSize, NumberBox), FMargin(0.0f, 0.0f, ChipGap, 0.0f));
+			UTextBlock *Name = MakeText(WidgetTree, LineFontSize, TextColor, true);
+			AddToRow(Line, Name, FMargin(0.0f, 0.0f, ChipGap, 0.0f));
+			UTextBlock *Source = MakeText(WidgetTree, LineFontSize, TextColor);
+			AddToRow(Line, Source)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			UTextBlock *Cost = MakeText(WidgetTree, SmallFontSize, DimColor, true);
+			AddToRow(Line, Cost, FMargin(ChipGap, 0.0f, 0.0f, 0.0f));
+			UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(RowPadding, RowPadding * 0.5f), Line);
+			AddToColumn(SetColumn, Frame, FMargin(0.0f, RowGap, 0.0f, 0.0f));
+			SkillFrames.Add(Frame);
+			SkillNumberBoxes.Add(NumberBox);
+			SkillNumbers.Add(Number);
+			SkillNames.Add(Name);
+			SkillSources.Add(Source);
+			SkillCosts.Add(Cost);
+		}
+		AddToRow(Body, MakeBorder(WidgetTree, PanelColor, OffColor, FMargin(PanelPadding), SetColumn), FMargin(SectionGap, 0.0f), VAlign_Fill)
+			->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 		UVerticalBox *DetailColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
-		DetailTitle = MakeWrappedText(WidgetTree, NameFontSize, TextColor, true);
+		DetailTitle = MakeWrappedText(WidgetTree, RowFontSize, TextColor, true);
 		AddToColumn(DetailColumn, DetailTitle);
-		AddLinePool(WidgetTree, DetailColumn, MaxDetailLines, DetailLines);
-		AddToRow(Body, MakeSized(WidgetTree, DetailsWidth, 0.0f, MakePanel(WidgetTree, DetailColumn)));
+		DetailSub = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
+		AddToColumn(DetailColumn, DetailSub, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		for (int32 Index = 0; Index < MaxStatRows; ++Index)
+		{
+			UTextBlock *Label = MakeText(WidgetTree, LineFontSize, DimColor);
+			UTextBlock *Value = MakeText(WidgetTree, LineFontSize, TextColor, true);
+			UHorizontalBox *Line = MakeSplitRow(WidgetTree, Label, Value);
+			AddToColumn(DetailColumn, Line, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+			StatRows.Add(Line);
+			StatLabels.Add(Label);
+			StatValues.Add(Value);
+		}
+		UBorder *Divider = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+		Divider->SetBrushColor(OffColor);
+		USizeBox *DividerBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+		DividerBox->SetHeightOverride(DividerHeight);
+		DividerBox->AddChild(Divider);
+		DetailDivider = DividerBox;
+		AddToColumn(DetailColumn, DetailDivider, FMargin(0.0f, SectionGap, 0.0f, LineGap));
+		DetailHint = MakeHintText(WidgetTree, SmallFontSize, DimColor);
+		DetailHint->SetAutoWrapText(true);
+		AddToColumn(DetailColumn, DetailHint);
+		AddToRow(Body, MakeSized(WidgetTree, DetailsWidth, 0.0f, MakeBorder(WidgetTree, PanelColor, CyanColor, FMargin(PanelPadding), DetailColumn)),
+				 FMargin(0.0f), VAlign_Fill);
 		AddToColumn(Main, Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 		MessageText = MakeWrappedText(WidgetTree, SmallFontSize, WarnColor);
@@ -282,92 +453,186 @@ UWidget *ULoadoutV6ScreenWidget::NativeGetDesiredFocusTarget() const
 	return const_cast<ULoadoutV6ScreenWidget *>(this);
 }
 
-void ULoadoutV6ScreenWidget::FillLines(const TArray<TObjectPtr<UTextBlock>> &Lines, const TArray<FText> &Texts, int32 DimFrom) const
-{
-	using namespace LoadoutV6ScreenStyle;
-	for (int32 Index = 0; Index < Lines.Num(); ++Index)
-	{
-		const bool bShown = Texts.IsValidIndex(Index) && !Texts[Index].IsEmpty();
-		Lines[Index]->SetVisibility(bShown ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
-		Lines[Index]->SetText(bShown ? Texts[Index] : FText::GetEmpty());
-		Lines[Index]->SetColorAndOpacity(FSlateColor(DimFrom != INDEX_NONE && Index >= DimFrom ? DimColor : TextColor));
-	}
-}
-
 void ULoadoutV6ScreenWidget::Refresh()
 {
-	using namespace LoadoutV6ScreenStyle;
-	if (!MemberText)
+	if (!PlaceText)
 	{
 		return;
 	}
-	const FLoadoutScreenMember *Member = Members.IsValidIndex(MemberIndex) ? &Members[MemberIndex] : nullptr;
-	FFormatNamedArguments MemberArgs;
-	MemberArgs.Add(TEXT("Name"), Member ? Member->Name : FText::GetEmpty());
-	MemberArgs.Add(TEXT("Class"), Member ? WoRGameNames::GetCharacterClassName(Member->Class) : FText::GetEmpty());
-	WoRKeyHints::SetHint(MemberText, Member ? LOCTEXT("Member", "{SubTabPrev}  {Name} · {Class}  {SubTabNext}") : LOCTEXT("NoMembers", "No party members"), MemberArgs);
-	WoRKeyHints::SetHint(PageText, LOCTEXT("Pages", "{TabPrev}  Equipment  ·  Apparel  ·  Cosmetics  {TabNext}"));
+	RefreshHeader();
+	RefreshList();
+	const FLoadoutV6Row *Lit = GetLitRow();
+	const bool bEntry = Lit && Lit->Kind == ELoadoutV6RowKind::Entry && Pages.Weapons.Entries.IsValidIndex(Lit->Index);
+	const FLoadoutV6SetView View = bEntry ? WoRLoadoutV6::BuildSetView(Pages.Loadout, Pages.Class, Pages.Weapons, Pages.Skills, Lit->Index) : FLoadoutV6SetView();
+	RefreshSet(bEntry ? &View : nullptr);
+	RefreshDetails(bEntry ? &View : nullptr);
+	MessageText->SetText(Message);
+	MessageText->SetVisibility(Message.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+}
 
-	for (int32 Index = 0; Index < RowFrames.Num(); ++Index)
+void ULoadoutV6ScreenWidget::RefreshHeader()
+{
+	using namespace LoadoutV6ScreenStyle;
+	UE_CLOG(Members.Num() > MemberTabs.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d members, %d tabs"), Members.Num(), MemberTabs.Num());
+	for (int32 Index = 0; Index < MemberTabs.Num(); ++Index)
+	{
+		const bool bShown = Members.IsValidIndex(Index);
+		SetShown(MemberTabs[Index], bShown);
+		if (bShown)
+		{
+			MemberTabLabels[Index]->SetText(Members[Index].Name);
+			MemberTabs[Index]->SetBrushColor(Index == MemberIndex ? FocusColor : PlateColor);
+			MemberTabLabels[Index]->SetColorAndOpacity(FSlateColor(Index == MemberIndex ? TextColor : DimColor));
+		}
+	}
+	// Equipment is this screen; Apparel opens v2's page; Cosmetics comes later (Q-S58 a)
+	for (int32 Index = 0; Index < PageTabs.Num(); ++Index)
+	{
+		PageTabs[Index]->SetBrushColor(Index == 0 ? FocusColor : PlateColor);
+		PageTabLabels[Index]->SetColorAndOpacity(FSlateColor(Index == 0 ? TextColor : Index == PageTabs.Num() - 1 ? OffColor : DimColor));
+	}
+	const FLoadoutScreenMember *Member = Members.IsValidIndex(MemberIndex) ? &Members[MemberIndex] : nullptr;
+	PlaceText->SetText(Member ? FText::Format(LOCTEXT("Place", "{0}  ·  {1} of {2}"), WoRGameNames::GetCharacterClassName(Member->Class), MemberIndex + 1, Members.Num())
+							  : LOCTEXT("NoMembers", "No party members"));
+}
+
+void ULoadoutV6ScreenWidget::RefreshList()
+{
+	using namespace LoadoutV6ScreenStyle;
+	for (int32 Index = 0; Index < RowBoxes.Num(); ++Index)
 	{
 		const FLoadoutV6Row *Each = Rows.IsValidIndex(Index) ? &Rows[Index] : nullptr;
-		RowFrames[Index]->SetVisibility(Each ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		SetShown(RowBoxes[Index], Each != nullptr);
 		if (!Each)
 		{
 			continue;
 		}
-		RowFrames[Index]->SetBrushColor(Index == Row ? FocusColor : Each->IsHeader() ? FLinearColor::Transparent : PlateColor);
+		const bool bLit = Index == Row;
+		const bool bAdd = Each->Kind == ELoadoutV6RowKind::AddGear || Each->Kind == ELoadoutV6RowKind::AddItem;
+		const bool bHeader = Each->IsHeader();
+		RowFrames[Index]->SetBrush(bHeader ? MakeBox(FLinearColor::Transparent, FLinearColor::Transparent)
+								   : bLit  ? MakeBox(FocusColor, CyanColor)
+								   : bAdd  ? MakeBox(FLinearColor::Transparent, OffColor)
+										   : MakeBox(PlateColor, OffColor));
+		RowFrames[Index]->SetPadding(bHeader ? FMargin(0.0f, RowPadding, 0.0f, 0.0f) : FMargin(RowPadding));
+		const bool bIcon = !bHeader && !bAdd && SetIcon(RowIcons[Index], WoRIcons::Find(Each->Icon));
+		SetShown(RowIconBoxes[Index], !bHeader && !bAdd && (bIcon || Each->Kind == ELoadoutV6RowKind::Entry || Each->Kind == ELoadoutV6RowKind::Item));
 		RowNames[Index]->SetText(Each->Name);
-		RowNames[Index]->SetColorAndOpacity(FSlateColor(Each->IsHeader() ? DimColor : Each->bDim ? OffColor : TextColor));
-		RowLines[Index]->SetText(Each->Line);
-		RowLines[Index]->SetVisibility(Each->Line.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		RowNames[Index]->SetColorAndOpacity(FSlateColor(bHeader ? DimColor : Each->bDim ? OffColor : TextColor));
+		RowLines[Index]->SetText(bHeader ? FText::GetEmpty() : Each->Line);
+		SetShown(RowLines[Index], !bHeader && !Each->Line.IsEmpty());
 		RowChips[Index]->SetText(Each->Chip);
-		RowChips[Index]->SetVisibility(Each->Chip.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		RowChips[Index]->SetColorAndOpacity(FSlateColor(bHeader ? DimColor : TextColor));
+		// the Skills chip is boxed; a header's right text (the cells, "3 of 10") is not
+		RowChipBoxes[Index]->SetBrush(bHeader ? MakeBox(FLinearColor::Transparent, FLinearColor::Transparent) : MakeBox(ScreenColor, TextColor));
+		SetShown(RowChipBoxes[Index], !Each->Chip.IsEmpty());
+		RowArrows[Index]->SetVisibility(bLit ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	}
+	// S-58 step 2b (PIE 8): the lit row stays in view, also when Up wraps to the bottom
+	if (RowBoxes.IsValidIndex(Row))
+	{
+		ListBox->ScrollWidgetIntoView(RowBoxes[Row], /*AnimateScroll=*/false);
+	}
+}
+
+void ULoadoutV6ScreenWidget::RefreshSet(const FLoadoutV6SetView *View)
+{
+	using namespace LoadoutV6ScreenStyle;
+	const TArray<FLoadoutV6SetPiece> NoPieces;
+	const TArray<FLoadoutV6SetPiece> &Pieces = View ? View->Pieces : NoPieces;
+	for (int32 Index = 0; Index < PieceFrames.Num(); ++Index)
+	{
+		const FLoadoutV6SetPiece *Piece = Pieces.IsValidIndex(Index) ? &Pieces[Index] : nullptr;
+		SetShown(PieceFrames[Index], Piece != nullptr);
+		if (!Piece)
+		{
+			continue;
+		}
+		// shortcut: the pieces have no icon of their own yet, so a filled place shows the entry's type icon; a piece icon when the set view carries one
+		const bool bIcon = !Piece->bEmpty && SetIcon(PieceIcons[Index], WoRIcons::Find(Pages.Weapons.Entries[GetLitRow()->Index].TypeIcon));
+		SetShown(PiecePluses[Index], Piece->bEmpty);
+		SetShown(PieceIcons[Index], bIcon);
+		PieceFrames[Index]->SetBrush(MakeBox(Piece->bEmpty ? FLinearColor::Transparent : PlateColor, OffColor));
+		PiecePlaces[Index]->SetText(Piece->bEmpty ? FText::GetEmpty() : Piece->Place);
+		PieceNames[Index]->SetText(Piece->bEmpty ? FText::Format(LOCTEXT("PieceEmptyLine", "{0} empty"), Piece->Place) : Piece->Name);
+		PieceNames[Index]->SetColorAndOpacity(FSlateColor(Piece->bEmpty ? OffColor : TextColor));
 	}
 
-	const FLoadoutV6Row *Lit = GetLitRow();
-	TArray<FText> Set;
-	int32 SetDimFrom = INDEX_NONE;
-	TArray<FText> Details;
-	FText Title = Lit ? Lit->Name : FText::GetEmpty();
-	if (Lit && Lit->Kind == ELoadoutV6RowKind::Entry && Pages.Weapons.Entries.IsValidIndex(Lit->Index))
+	const bool bSkills = View && View->SkillsTotal > 0;
+	SetShown(SkillsHeader, bSkills);
+	SkillsCount->SetText(bSkills ? FText::Format(LOCTEXT("SkillsCount", "{0} / {1}"), View->SkillsFilled, View->SkillsTotal) : FText::GetEmpty());
+	const int32 SkillCount = bSkills ? View->Skills.Num() : 0;
+	const bool bEmptyLine = bSkills && !View->EmptySlotsLine.IsEmpty();
+	UE_CLOG(SkillCount + (bEmptyLine ? 1 : 0) > SkillFrames.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d skill rows, the set shows %d"), SkillCount, SkillFrames.Num());
+	for (int32 Index = 0; Index < SkillFrames.Num(); ++Index)
 	{
-		const FLoadoutV6SetView View = WoRLoadoutV6::BuildSetView(Pages.Loadout, Pages.Class, Pages.Weapons, Pages.Skills, Lit->Index);
-		for (const FLoadoutV6SetPiece &Piece : View.Pieces)
+		const bool bSkill = Index < SkillCount;
+		const bool bEmpty = !bSkill && bEmptyLine && Index == SkillCount;
+		SetShown(SkillFrames[Index], bSkill || bEmpty);
+		if (!bSkill && !bEmpty)
 		{
-			Set.Add(FText::Format(LOCTEXT("SetPiece", "{0}    {1}"), Piece.Place, Piece.Name));
+			continue;
 		}
-		if (!View.SkillsLine.IsEmpty())
-		{
-			Set.Add(View.SkillsLine);
-		}
-		for (const FLoadoutV6SkillLine &Skill : View.Skills)
-		{
-			Set.Add(FText::Format(LOCTEXT("SetSkill", "{0}   {1} · {2} · {3} EP"), Skill.Number, Skill.Name, Skill.Source, Skill.EnergyCost));
-		}
-		if (!View.EmptySlotsLine.IsEmpty())
-		{
-			SetDimFrom = Set.Num();
-			Set.Add(View.EmptySlotsLine);
-		}
+		const FLoadoutV6SkillLine *Skill = bSkill ? &View->Skills[Index] : nullptr;
+		SkillFrames[Index]->SetBrush(MakeBox(bEmpty ? FLinearColor::Transparent : PlateColor, OffColor));
+		SkillNumberBoxes[Index]->SetBrush(bEmpty ? MakeBox(FLinearColor::Transparent, OffColor) : MakeBox(FocusColor, CyanColor));
+		SkillNumbers[Index]->SetText(Skill ? FText::AsNumber(Skill->Number) : FText::GetEmpty());
+		SkillNames[Index]->SetText(Skill ? Skill->Name : View->EmptySlotsLine);
+		SkillNames[Index]->SetColorAndOpacity(FSlateColor(bEmpty ? OffColor : TextColor));
+		SkillSources[Index]->SetText(Skill ? Skill->Source : FText::GetEmpty());
+		SkillCosts[Index]->SetText(Skill ? FText::Format(LOCTEXT("SkillCost", "{0} EP"), Skill->EnergyCost) : FText::GetEmpty());
+	}
+}
+
+void ULoadoutV6ScreenWidget::RefreshDetails(const FLoadoutV6SetView *View)
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FLoadoutV6Row *Lit = GetLitRow();
+	const FLoadoutScreenMember *Member = Members.IsValidIndex(MemberIndex) ? &Members[MemberIndex] : nullptr;
+	FText Title = Lit ? Lit->Name : FText::GetEmpty();
+	FText Hint;
+	TArray<TPair<FText, FText>> Stats;
+	if (View && Lit)
+	{
+		// label left, value right; the pieces are in the middle panel, so only the stats here
 		for (const FLoadoutV2DetailLine &Line : WoRLoadoutV2::BuildEntryDetails(Pages.Loadout, Pages.Weapons.Entries[Lit->Index], /*bSimple=*/true))
 		{
-			Details.Add(Line.Value.IsEmpty() ? Line.Label : FText::Format(LOCTEXT("DetailLine", "{0}   {1}"), Line.Label, Line.Value));
+			if ((Line.Kind == ELoadoutV2DetailKind::Stat || Line.Kind == ELoadoutV2DetailKind::SkillSlots) && !Line.Value.IsEmpty())
+			{
+				Stats.Emplace(Line.Label, Line.Value);
+			}
 		}
+		if (View->SkillsTotal > 0)
+		{
+			Stats.Emplace(LOCTEXT("StatSkills", "Skills"), FText::Format(LOCTEXT("StatSkillsValue", "{0} of {1}"), View->SkillsFilled, View->SkillsTotal));
+		}
+		Hint = LOCTEXT("HintEntry", "{Confirm}: select it to change its pieces and skills.");
 	}
 	else if (Lit && Lit->Kind == ELoadoutV6RowKind::Item)
 	{
-		Details.Add(Lit->Line);
+		Hint = LOCTEXT("HintItem", "{Confirm}: change the items carried into a fight.");
+	}
+	else if (Lit && (Lit->Kind == ELoadoutV6RowKind::AddGear || Lit->Kind == ELoadoutV6RowKind::AddItem))
+	{
+		Hint = Lit->bDim ? LOCTEXT("HintAddFull", "No room to add more.") : LOCTEXT("HintAdd", "{Confirm}: pick one to add.");
 	}
 	else if (!Pages.bFound && Member)
 	{
 		Title = FText::Format(LOCTEXT("NotHere", "{0} isn't here."), Member->Name);
 	}
-	FillLines(SetLines, Set, SetDimFrom);
+	UE_CLOG(Stats.Num() > StatRows.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d stats, the panel shows %d"), Stats.Num(), StatRows.Num());
 	DetailTitle->SetText(Title);
-	FillLines(DetailLines, Details);
-	MessageText->SetText(Message);
-	MessageText->SetVisibility(Message.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	DetailSub->SetText(Lit ? Lit->Line : FText::GetEmpty());
+	SetShown(DetailSub, Lit && !Lit->Line.IsEmpty());
+	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
+	{
+		SetShown(StatRows[Index], Stats.IsValidIndex(Index));
+		StatLabels[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Key : FText::GetEmpty());
+		StatValues[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Value : FText::GetEmpty());
+	}
+	SetShown(DetailDivider, !Hint.IsEmpty());
+	WoRKeyHints::SetHint(DetailHint, Hint);
+	SetShown(DetailHint, !Hint.IsEmpty());
 }
 
 FReply ULoadoutV6ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)

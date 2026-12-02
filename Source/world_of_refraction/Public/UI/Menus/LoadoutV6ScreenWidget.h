@@ -11,7 +11,10 @@
 
 class APlayerController;
 class UBorder;
+class UImage;
+class UScrollBox;
 class UTextBlock;
+class UWidget;
 class ULoadoutV2ScreenWidget;
 
 UCLASS()
@@ -34,7 +37,7 @@ public:
 	void PressSetActive();
 	void PressOptions();
 	/** Q-S58 (a): Apparel and Cosmetics are still v2's pages. */
-	void OpenV2Page(int32 V2Page);
+	ULoadoutV2ScreenWidget *OpenV2Page(int32 V2Page);
 
 	int32 GetMemberIndex() const { return MemberIndex; }
 	int32 GetRow() const { return Row; }
@@ -57,10 +60,14 @@ protected:
 private:
 	void RefreshData();
 	void Refresh();
-	void FillLines(const TArray<TObjectPtr<UTextBlock>> &Lines, const TArray<FText> &Texts, int32 DimFrom = INDEX_NONE) const;
+	void RefreshHeader();
+	void RefreshList();
+	void RefreshSet(const FLoadoutV6SetView *View);
+	void RefreshDetails(const FLoadoutV6SetView *View);
 	int32 FindRowUnder(const FPointerEvent &MouseEvent) const;
 	const FLoadoutV6Row *GetLitRow() const { return Rows.IsValidIndex(Row) ? &Rows[Row] : nullptr; }
 	ULoadoutV2ScreenWidget *OpenV2() const;
+	ULoadoutV2ScreenWidget *OpenV2OnLitRow();
 
 	TArray<FLoadoutScreenMember> Members;
 	int32 MemberIndex = 0;
@@ -69,24 +76,77 @@ private:
 	int32 Row = INDEX_NONE;
 	FText Message;
 
+	// S-58 step 2b: built once (the TransBuffer gotcha), filled per refresh
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> MemberText;
+	TArray<TObjectPtr<UBorder>> MemberTabs;
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> PageText;
+	TArray<TObjectPtr<UTextBlock>> MemberTabLabels;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> PageTabs;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PageTabLabels;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> PlaceText;
+	UPROPERTY(Transient)
+	TObjectPtr<UScrollBox> ListBox;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> RowBoxes;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UBorder>> RowFrames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> RowIconBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> RowIcons;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> RowNames;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> RowLines;
 	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> RowChipBoxes;
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> RowChips;
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> SetLines;
+	TArray<TObjectPtr<UTextBlock>> RowArrows;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> PieceFrames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> PieceIcons;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PiecePluses;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PiecePlaces;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PieceNames;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> SkillsHeader;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SkillsCount;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> SkillFrames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> SkillNumberBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillNumbers;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillNames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillSources;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillCosts;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> DetailTitle;
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UTextBlock>> DetailLines;
+	TObjectPtr<UTextBlock> DetailSub;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> StatRows;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> StatLabels;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> StatValues;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> DetailDivider;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailHint;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MessageText;
 };
