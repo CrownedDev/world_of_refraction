@@ -108,6 +108,11 @@ void ULoadoutV6ScreenWidget::RefreshData()
 {
 	Pages = Members.IsValidIndex(MemberIndex) ? WoRLoadoutV6::BuildMemberPages(GetWorld(), Members[MemberIndex]) : FLoadoutV6MemberPages();
 	Rows = Pages.bFound ? WoRLoadoutV6::BuildOverviewRows(Pages.Weapons, Pages.Skills) : TArray<FLoadoutV6Row>();
+	if (Rows.Num() > LoadoutV6ScreenStyle::MaxListRows)
+	{
+		UE_LOG(LogWoRUI, Warning, TEXT("[LoadoutV6] %d rows, the list shows %d (raise MaxListRows)"), Rows.Num(), LoadoutV6ScreenStyle::MaxListRows);
+		Rows.SetNum(LoadoutV6ScreenStyle::MaxListRows);
+	}
 	if (!Rows.IsValidIndex(Row) || Rows[Row].IsHeader())
 	{
 		Row = Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return !Each.IsHeader(); });
@@ -297,10 +302,11 @@ void ULoadoutV6ScreenWidget::Refresh()
 		return;
 	}
 	const FLoadoutScreenMember *Member = Members.IsValidIndex(MemberIndex) ? &Members[MemberIndex] : nullptr;
-	WoRKeyHints::SetHint(MemberText, Member ? FText::Format(LOCTEXT("Member", "{SubTabPrev}  {0} · {1}  {SubTabNext}"), Member->Name,
-														   WoRGameNames::GetCharacterClassName(Member->Class))
-										  : LOCTEXT("NoMembers", "No party members"));
-	WoRKeyHints::SetHint(PageText, LOCTEXT("Pages", "{TabPrev}  Equipment  ·  Apparel  ·  Cosmetics (later)  {TabNext}"));
+	FFormatNamedArguments MemberArgs;
+	MemberArgs.Add(TEXT("Name"), Member ? Member->Name : FText::GetEmpty());
+	MemberArgs.Add(TEXT("Class"), Member ? WoRGameNames::GetCharacterClassName(Member->Class) : FText::GetEmpty());
+	WoRKeyHints::SetHint(MemberText, Member ? LOCTEXT("Member", "{SubTabPrev}  {Name} · {Class}  {SubTabNext}") : LOCTEXT("NoMembers", "No party members"), MemberArgs);
+	WoRKeyHints::SetHint(PageText, LOCTEXT("Pages", "{TabPrev}  Equipment  ·  Apparel  ·  Cosmetics  {TabNext}"));
 
 	for (int32 Index = 0; Index < RowFrames.Num(); ++Index)
 	{
