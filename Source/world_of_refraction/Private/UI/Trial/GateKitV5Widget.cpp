@@ -14,6 +14,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/GameInstance.h"
+#include "Equipment/EquipmentDataBase.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -61,6 +62,27 @@ namespace GateKitV5ScreenStyle
 	constexpr int32 MaxSkillRows = 8;
 	constexpr int32 MaxStatRows = 10;
 	const TCHAR *const ArrowGlyph = TEXT("▶");
+	// S-33 step 3: 1_gear.png's slot tabs and the 5-wide piece grid, at Loadout v6's gear view sizes (S-58 3c)
+	constexpr int32 MaxGearTabs = 4;
+	constexpr int32 GearColumns = 5;
+	constexpr int32 MaxGearRows = 4;
+	constexpr int32 MinGridRows = 2;
+	constexpr float GearTabPaddingX = TabPaddingX * 0.5f;
+	constexpr float GearTabPaddingY = TabPaddingY * 0.5f;
+	constexpr float TileSize = 100.0f;
+	constexpr float TileIconSize = 60.0f;
+	constexpr float TileInset = 6.0f;
+	constexpr float TileGap = 14.0f;
+	constexpr float PictureSize = 160.0f;
+	constexpr float PictureInset = PanelPadding;
+	constexpr float PictureIconSize = PictureSize - 2.0f * PictureInset;
+	const TCHAR *const TickGlyph = TEXT("✓");
+
+	// the boxes the grid shows for Count pieces: whole rows, at least MinGridRows of them; none when there's nothing
+	int32 GetShownTiles(int32 Count)
+	{
+		return Count == 0 ? 0 : FMath::Min(MaxGearRows, FMath::Max(MinGridRows, FMath::DivideAndRoundUp(Count, GearColumns))) * GearColumns;
+	}
 
 	TAutoConsoleVariable<int32> CVarGateKitV5(TEXT("wor.UI.GateKitV5"), 0,
 											  TEXT("S-33: 1 opens the Gate's starting equipment page as v5 (BUILD.md); 0 keeps the old row page. Default 0 until Crown's PIE pass."));
@@ -167,6 +189,7 @@ void UGateKitV5Widget::MoveMember(int32 Delta)
 	{
 		MemberIndex = (MemberIndex + Delta + Members.Num()) % Members.Num();
 		Row = INDEX_NONE;
+		GearRow = INDEX_NONE;
 		RefreshData();
 	}
 }
@@ -194,6 +217,17 @@ void UGateKitV5Widget::PressSelect()
 	{
 		return;
 	}
+	// S-33 step 3: A on a gear entry opens its gear view (BUILD.md §1)
+	if (!WoRGateKitV5::BuildGearTabs(Member->Class, Pick, *Lit).IsEmpty())
+	{
+		GearRow = Row;
+		GearTab = 0;
+		GearTile = 0;
+		RefreshGearTiles();
+		UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] Gear view on %s: %d slots, %d choices"), *Lit->Name.ToString(), GearTabs.Num(), GearTiles.Num());
+		Refresh();
+		return;
+	}
 	UGateKitWidget *Old = UGateKitWidget::Open(GetOwningPlayer());
 	if (!Old)
 	{
@@ -205,6 +239,80 @@ void UGateKitV5Widget::PressSelect()
 	const int32 OldRow = WoRGateKitV5::GetOldRow(Member->Class, Pick, *Lit);
 	Old->MoveRow(OldRow - Old->GetRow());
 	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] Select on row %d: the old row page, row %d"), Row, OldRow);
+}
+
+void UGateKitV5Widget::RefreshGearTiles()
+{
+	const FGateKitMember *Member = GetMember();
+	const TOptional<FClassStarterList> List = Member ? WoRGateKit::FindStarterList(GetGameInstance()) : TOptional<FClassStarterList>();
+	const FLoadoutV6Row *Entry = Rows.IsValidIndex(GearRow) ? &Rows[GearRow] : nullptr;
+	GearTabs = Member && Entry ? WoRGateKitV5::BuildGearTabs(Member->Class, Pick, *Entry) : TArray<FLoadoutV6GearTab>();
+	GearTab = GearTabs.IsEmpty() ? 0 : FMath::Clamp(GearTab, 0, GearTabs.Num() - 1);
+	GearTiles = Member && Entry && List && GearTabs.IsValidIndex(GearTab) ? WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot)
+																		  : TArray<FGateKitV5Tile>();
+	GearTile = GearTiles.IsEmpty() ? 0 : FMath::Clamp(GearTile, 0, GearTiles.Num() - 1);
+}
+
+void UGateKitV5Widget::MoveGearTab(int32 Delta)
+{
+	if (!IsInGear() || GearTabs.Num() < 2)
+	{
+		return;
+	}
+	GearTab = (GearTab + Delta + GearTabs.Num()) % GearTabs.Num();
+	GearTile = 0;
+	RefreshGearTiles();
+	Refresh();
+}
+
+void UGateKitV5Widget::MoveGearTile(int32 DeltaX, int32 DeltaY)
+{
+	using namespace GateKitV5ScreenStyle;
+	if (!IsInGear() || GearTiles.IsEmpty())
+	{
+		return;
+	}
+	// arrows stay on the grid: Left / Right step, Up / Down a whole row (as Loadout v6's grid)
+	GearTile = FMath::Clamp(GearTile + DeltaX + DeltaY * GearColumns, 0, GearTiles.Num() - 1);
+	Refresh();
+}
+
+void UGateKitV5Widget::PressPut()
+{
+	const FGateKitMember *Member = IsInGear() ? GetMember() : nullptr;
+	const TOptional<FClassStarterList> List = Member ? WoRGateKit::FindStarterList(GetGameInstance()) : TOptional<FClassStarterList>();
+	if (!List || !GearTiles.IsValidIndex(GearTile) || !GearTabs.IsValidIndex(GearTab) || !Rows.IsValidIndex(GearRow))
+	{
+		return;
+	}
+	if (!WoRGateKitV5::PutPiece(Pick, Member->Class, *List, Rows[GearRow], GearTabs[GearTab].Slot, GearTiles[GearTile]))
+	{
+		return;
+	}
+	// saved at once, as the old row page (BUILD.md: saving stays immediate)
+	WoRGateKit::Save(GetGameInstance(), *Member, Pick);
+	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s: put %s in"), *Member->Key.ToString(), *GearTiles[GearTile].Name.ToString());
+	RefreshData();
+	RefreshGearTiles();
+	Refresh();
+}
+
+void UGateKitV5Widget::LeaveGear()
+{
+	GearRow = INDEX_NONE;
+	GearTabs.Reset();
+	GearTiles.Reset();
+	Refresh();
+}
+
+bool UGateKitV5Widget::NativeOnHandleBackAction()
+{
+	if (IsInGear())
+	{
+		LeaveGear();
+		return true;
+	}
+	return Super::NativeOnHandleBackAction();
 }
 
 TSharedRef<SWidget> UGateKitV5Widget::RebuildWidget()
@@ -348,7 +456,72 @@ TSharedRef<SWidget> UGateKitV5Widget::RebuildWidget()
 			SkillSources.Add(Source);
 			SkillCosts.Add(Cost);
 		}
-		UBorder *MiddleBox = MakeBorder(WidgetTree, PanelColor, OffColor, FMargin(PanelPadding), SetColumn);
+		// S-33 step 3 (1_gear.png): the set's name, the slot tabs (LB / RB), the starter choices 5 wide, the hint; shown instead of the set
+		UVerticalBox *GearColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		GearTitle = MakeText(WidgetTree, RowFontSize, TextColor, true);
+		AddToColumn(GearColumn, GearTitle, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		UHorizontalBox *GearTabRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		AddToRow(GearTabRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyGearPrev", "{TabPrev}")), FMargin(0.0f, 0.0f, TabGap, 0.0f), VAlign_Center);
+		for (int32 Index = 0; Index < MaxGearTabs; ++Index)
+		{
+			UTextBlock *Label = nullptr;
+			GearTabBoxes.Add(MakeTab(WidgetTree, Label));
+			GearTabBoxes.Last()->SetPadding(FMargin(GearTabPaddingX, GearTabPaddingY));
+			FSlateFontInfo TabFont = Label->GetFont();
+			TabFont.Size = SmallFontSize;
+			Label->SetFont(TabFont);
+			GearTabLabels.Add(Label);
+			AddToRow(GearTabRow, GearTabBoxes.Last(), FMargin(0.0f, 0.0f, TabGap, 0.0f));
+		}
+		AddToRow(GearTabRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyGearNext", "{TabNext}")), FMargin(0.0f), VAlign_Center);
+		AddToColumn(GearColumn, GearTabRow, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		for (int32 GridRow = 0; GridRow < MaxGearRows; ++GridRow)
+		{
+			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			for (int32 Column = 0; Column < GearColumns; ++Column)
+			{
+				UOverlay *Layers = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+				UImage *Icon = MakeIcon(WidgetTree, TileIconSize);
+				UOverlaySlot *IconSlot = Layers->AddChildToOverlay(MakeSized(WidgetTree, TileIconSize, TileIconSize, Icon));
+				IconSlot->SetHorizontalAlignment(HAlign_Center);
+				IconSlot->SetVerticalAlignment(VAlign_Center);
+				UTextBlock *Tier = MakeText(WidgetTree, SmallFontSize, DimColor, true);
+				UOverlaySlot *TierSlot = Layers->AddChildToOverlay(Tier);
+				TierSlot->SetHorizontalAlignment(HAlign_Left);
+				TierSlot->SetVerticalAlignment(VAlign_Bottom);
+				UTextBlock *Tick = MakeText(WidgetTree, LineFontSize, CyanColor, true);
+				Tick->SetText(FText::AsCultureInvariant(TickGlyph));
+				UOverlaySlot *TickSlot = Layers->AddChildToOverlay(Tick);
+				TickSlot->SetHorizontalAlignment(HAlign_Left);
+				TickSlot->SetVerticalAlignment(VAlign_Top);
+				// not MakeBorder: its top alignment would go into the content slot, and the tile's layers must fill it
+				UBorder *Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+				Frame->SetBrush(MakeBox(PlateColor, OffColor));
+				Frame->SetPadding(FMargin(TileInset));
+				Frame->SetContent(Layers);
+				UWidget *Box = MakeSized(WidgetTree, TileSize, TileSize, Frame);
+				AddToRow(Line, Box, FMargin(0.0f, 0.0f, TileGap, 0.0f));
+				TileBoxes.Add(Box);
+				TileFrames.Add(Frame);
+				TileIcons.Add(Icon);
+				TileTiers.Add(Tier);
+				TileTicks.Add(Tick);
+			}
+			AddToColumn(GearColumn, Line, FMargin(0.0f, 0.0f, 0.0f, TileGap));
+			GearGridRows.Add(Line);
+		}
+		GearEmpty = MakeWrappedText(WidgetTree, LineFontSize, OffColor);
+		AddToColumn(GearColumn, GearEmpty);
+		GearHintText = MakeHintText(WidgetTree, SmallFontSize, DimColor);
+		GearHintText->SetAutoWrapText(true);
+		AddToColumn(GearColumn, GearHintText, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+
+		UVerticalBox *Middle = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		AddToColumn(Middle, SetColumn);
+		AddToColumn(Middle, GearColumn);
+		SetPanel = SetColumn;
+		GearPanel = GearColumn;
+		UBorder *MiddleBox = MakeBorder(WidgetTree, PanelColor, OffColor, FMargin(PanelPadding), Middle);
 		MiddleBox->SetVerticalAlignment(VAlign_Fill);
 		AddToRow(Body, MiddleBox, FMargin(SectionGap, 0.0f), VAlign_Fill)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
@@ -358,6 +531,13 @@ TSharedRef<SWidget> UGateKitV5Widget::RebuildWidget()
 		AddToColumn(DetailColumn, DetailTitle);
 		DetailSub = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
 		AddToColumn(DetailColumn, DetailSub, FMargin(0.0f, RowGap, 0.0f, SectionGap));
+		// S-33 step 3: the gear view's picture of the piece under the cursor
+		DetailPicture = MakeIcon(WidgetTree, PictureIconSize);
+		UBorder *PictureFrame = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(PictureInset), DetailPicture);
+		PictureFrame->SetHorizontalAlignment(HAlign_Center);
+		PictureFrame->SetVerticalAlignment(VAlign_Center);
+		DetailPictureBox = MakeSized(WidgetTree, PictureSize, PictureSize, PictureFrame);
+		AddToColumn(DetailColumn, DetailPictureBox, FMargin(0.0f, 0.0f, 0.0f, SectionGap))->SetHorizontalAlignment(HAlign_Center);
 		for (int32 Index = 0; Index < MaxStatRows; ++Index)
 		{
 			UTextBlock *Label = MakeText(WidgetTree, LineFontSize, DimColor);
@@ -383,7 +563,6 @@ TSharedRef<SWidget> UGateKitV5Widget::RebuildWidget()
 		AddToColumn(Main, Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 		HintsBar = MakeHintBar(WidgetTree);
-		WoRKeyHints::SetHint(HintsBar, LOCTEXT("Hints", "{Tabs}  Member        Up / Down  Entry        {Confirm}  Select        {Back}  Back"));
 		AddToColumn(Main, HintsBar)->SetHorizontalAlignment(HAlign_Right);
 	}
 	TSharedRef<SWidget> Built = Super::RebuildWidget();
@@ -417,8 +596,20 @@ void UGateKitV5Widget::Refresh()
 	{
 		return;
 	}
+	using namespace GateKitV5ScreenStyle;
 	RefreshHeader();
 	RefreshList();
+	SetShown(SetPanel, !IsInGear());
+	SetShown(GearPanel, IsInGear());
+	// TODO: S-33 step 4: "{Second}  Skills" in the gear view once the skills view lands
+	WoRKeyHints::SetHint(HintsBar, IsInGear() ? LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Put in        {Back}  Back")
+											  : LOCTEXT("Hints", "{Tabs}  Member        Up / Down  Entry        {Confirm}  Select        {Back}  Back"));
+	if (IsInGear())
+	{
+		RefreshGear();
+		RefreshGearDetails();
+		return;
+	}
 	const FGateKitMember *Member = GetMember();
 	const FLoadoutV6Row *Lit = GetLitRow();
 	const bool bSetRow = Member && Lit && (Lit->Kind == ELoadoutV6RowKind::Entry || Lit->Kind == ELoadoutV6RowKind::Innate);
@@ -581,6 +772,78 @@ void UGateKitV5Widget::RefreshDetails(const FLoadoutV6SetView *View)
 		StatLabels[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Label : FText::GetEmpty());
 		StatValues[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Value : FText::GetEmpty());
 	}
+	SetShown(DetailPictureBox, false);  // the gear view shows it
+	SetShown(DetailDivider, !Hint.IsEmpty());
+	WoRKeyHints::SetHint(DetailHint, Hint);
+	SetShown(DetailHint, !Hint.IsEmpty());
+}
+
+void UGateKitV5Widget::RefreshGear()
+{
+	using namespace GateKitV5ScreenStyle;
+	GearTitle->SetText(Rows.IsValidIndex(GearRow) ? Rows[GearRow].Name : FText::GetEmpty());
+	for (int32 Index = 0; Index < GearTabBoxes.Num(); ++Index)
+	{
+		const FLoadoutV6GearTab *Tab = GearTabs.IsValidIndex(Index) ? &GearTabs[Index] : nullptr;
+		SetShown(GearTabBoxes[Index], Tab != nullptr);
+		if (!Tab)
+		{
+			continue;
+		}
+		const bool bLit = Index == GearTab;
+		GearTabLabels[Index]->SetText(Tab->Label);
+		GearTabBoxes[Index]->SetBrushColor(bLit ? FocusColor : PlateColor);
+		// an empty slot's tab dim (BUILD.md §1)
+		GearTabLabels[Index]->SetColorAndOpacity(FSlateColor(bLit ? TextColor : Tab->bEmpty ? OffColor : DimColor));
+	}
+	const int32 Shown = GetShownTiles(GearTiles.Num());
+	UE_CLOG(GearTiles.Num() > TileBoxes.Num(), LogWoRUI, Warning, TEXT("[GateKitV5] %d choices, the grid shows %d"), GearTiles.Num(), TileBoxes.Num());
+	for (int32 GridRow = 0; GridRow < GearGridRows.Num(); ++GridRow)
+	{
+		SetShown(GearGridRows[GridRow], GridRow * GearColumns < Shown);
+	}
+	for (int32 Index = 0; Index < TileBoxes.Num(); ++Index)
+	{
+		const FGateKitV5Tile *Tile = GearTiles.IsValidIndex(Index) ? &GearTiles[Index] : nullptr;
+		// boxes past the last choice stay as dim empty places, as 1_gear.png
+		TileBoxes[Index]->SetVisibility(Index < Shown ? ESlateVisibility::Visible : ESlateVisibility::Hidden);
+		const bool bLit = Tile && Index == GearTile;
+		TileFrames[Index]->SetBrush(bLit ? MakeBox(FocusColor, CyanColor) : MakeBox(Tile ? PlateColor : FLinearColor::Transparent, OffColor));
+		UTexture2D *Texture = Tile ? (Tile->Picture ? Tile->Picture : WoRIcons::Find(Tile->Icon)) : nullptr;
+		SetShown(TileIcons[Index], Tile && SetIcon(TileIcons[Index], Texture));
+		TileTiers[Index]->SetText(Tile ? WoRGameNames::GetTierLetter(Tile->Tier) : FText::GetEmpty());
+		SetShown(TileTicks[Index], Tile && Tile->bInSet);
+	}
+	const bool bEmptyTab = GearTiles.IsEmpty();
+	SetShown(GearEmpty, bEmptyTab);
+	GearEmpty->SetText(LOCTEXT("GearEmpty", "Nothing to pick for this place yet."));
+	WoRKeyHints::SetHint(GearHintText, bEmptyTab ? FText::GetEmpty() : LOCTEXT("GearHint", "{Confirm} puts the piece in; the ticked one is in the set. Saved at once."));
+	SetShown(GearHintText, !bEmptyTab);
+}
+
+void UGateKitV5Widget::RefreshGearDetails()
+{
+	using namespace GateKitV5ScreenStyle;
+	const FGateKitMember *Member = GetMember();
+	const FGateKitV5Tile *Tile = GearTiles.IsValidIndex(GearTile) ? &GearTiles[GearTile] : nullptr;
+	const FText SlotName = GearTabs.IsValidIndex(GearTab) ? GearTabs[GearTab].Label : FText::GetEmpty();
+	// BUILD.md §1 right: the piece under the cursor: name, tier, slot · type, picture, Power, Scaling, Speed, Cells, blurb
+	DetailTitle->SetText(Tile ? Tile->Name : SlotName);
+	DetailSub->SetText(Tile ? WoRGateKitV5::GetTileSubLine(*Tile, SlotName) : FText::GetEmpty());
+	SetShown(DetailSub, Tile != nullptr);
+	UTexture2D *Picture = Tile ? (Tile->Picture ? Tile->Picture : WoRIcons::Find(Tile->Icon)) : nullptr;
+	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, Picture));
+	const TArray<FLoadoutV6Stat> Stats = Tile && Member ? WoRGateKitV5::BuildTileStats(Member->Class, *Tile) : TArray<FLoadoutV6Stat>();
+	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
+	{
+		SetShown(StatRows[Index], Stats.IsValidIndex(Index));
+		StatLabels[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Label : FText::GetEmpty());
+		StatValues[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Value : FText::GetEmpty());
+	}
+	// the blurb: the piece's description; a place with no choices says when it comes
+	const FText Hint = !Tile						 ? LOCTEXT("GearNoTile", "Starting gear for this place comes later.")
+					   : Tile->Piece && !Tile->Piece->Description.IsEmpty() ? WoRKeyHints::Literal(FText::FromString(Tile->Piece->Description))
+																			: FText::GetEmpty();
 	SetShown(DetailDivider, !Hint.IsEmpty());
 	WoRKeyHints::SetHint(DetailHint, Hint);
 	SetShown(DetailHint, !Hint.IsEmpty());
@@ -590,6 +853,12 @@ FReply UGateKitV5Widget::NativeOnKeyDown(const FGeometry &InGeometry, const FKey
 {
 	using namespace WoRMenuStyle;
 	const FKey Key = InKeyEvent.GetKey();
+	// S-33 step 3: in the gear view the arrows move on the grid, LB / RB change the slot, A puts the piece in
+	if (IsInGear() && (IsUpKey(Key) || IsDownKey(Key) || IsLeftKey(Key) || IsRightKey(Key)))
+	{
+		MoveGearTile(IsLeftKey(Key) ? -1 : IsRightKey(Key) ? 1 : 0, IsUpKey(Key) ? -1 : IsDownKey(Key) ? 1 : 0);
+		return FReply::Handled();
+	}
 	if (IsUpKey(Key) || IsDownKey(Key))
 	{
 		MoveRow(IsDownKey(Key) ? 1 : -1);
@@ -599,7 +868,8 @@ FReply UGateKitV5Widget::NativeOnKeyDown(const FGeometry &InGeometry, const FKey
 	{
 		if (!InKeyEvent.IsRepeat())
 		{
-			MoveMember(IsTabNextKey(Key) ? 1 : -1);
+			const int32 Delta = IsTabNextKey(Key) ? 1 : -1;
+			IsInGear() ? MoveGearTab(Delta) : MoveMember(Delta);
 		}
 		return FReply::Handled();
 	}
@@ -607,7 +877,7 @@ FReply UGateKitV5Widget::NativeOnKeyDown(const FGeometry &InGeometry, const FKey
 	{
 		if (!InKeyEvent.IsRepeat())
 		{
-			PressSelect();
+			IsInGear() ? PressPut() : PressSelect();
 		}
 		return FReply::Handled();
 	}
@@ -635,8 +905,32 @@ int32 UGateKitV5Widget::FindRowUnder(const FPointerEvent &MouseEvent) const
 	return INDEX_NONE;
 }
 
+int32 UGateKitV5Widget::FindTileUnder(const FPointerEvent &MouseEvent) const
+{
+	for (int32 Index = 0; Index < GearTiles.Num() && Index < TileBoxes.Num(); ++Index)
+	{
+		const UWidget *Box = TileBoxes[Index];
+		if (Box && Box->IsVisible() && Box->GetCachedGeometry().IsUnderLocation(MouseEvent.GetScreenSpacePosition()))
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
+}
+
 FReply UGateKitV5Widget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (IsInGear())
+	{
+		// the list stays on the set while its gear view is open; hover lights a piece
+		const int32 Tile = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindTileUnder(InMouseEvent);
+		if (Tile != INDEX_NONE && Tile != GearTile)
+		{
+			GearTile = Tile;
+			Refresh();
+		}
+		return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+	}
 	const int32 Under = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindRowUnder(InMouseEvent);
 	if (Under != INDEX_NONE && Under != Row)
 	{
@@ -648,6 +942,25 @@ FReply UGateKitV5Widget::NativeOnMouseMove(const FGeometry &InGeometry, const FP
 
 FReply UGateKitV5Widget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (IsInGear())
+	{
+		// a click lights a piece; a click on the lit one puts it in (as A)
+		const int32 Tile = InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton ? FindTileUnder(InMouseEvent) : INDEX_NONE;
+		if (Tile == INDEX_NONE)
+		{
+			return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+		}
+		if (Tile == GearTile)
+		{
+			PressPut();
+		}
+		else
+		{
+			GearTile = Tile;
+			Refresh();
+		}
+		return FReply::Handled();
+	}
 	const int32 Under = InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton ? FindRowUnder(InMouseEvent) : INDEX_NONE;
 	if (Under == INDEX_NONE)
 	{
@@ -661,7 +974,7 @@ FReply UGateKitV5Widget::NativeOnMouseButtonDown(const FGeometry &InGeometry, co
 
 static FAutoConsoleCommandWithWorld GGateKitV5OpenCommand(
 	TEXT("wor.UI.GateKitV5.Open"),
-	TEXT("S-33: open the Gate's Starting equipment v5 page (whatever wor.UI.GateKitV5 says; Q / E member, Up / Down entry, A opens the old row page for now)."),
+	TEXT("S-33: open the Gate's Starting equipment v5 page (whatever wor.UI.GateKitV5 says; Q / E member, Up / Down entry, A on a gear entry its gear view, elsewhere the old row page for now)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
 	{
 		if (!UGateKitV5Widget::Open(World ? World->GetFirstPlayerController() : nullptr))

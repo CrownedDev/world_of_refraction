@@ -39,6 +39,15 @@ void FGateKitV5ScreenSpec::Define()
 		Screen->PressSelect();
 		TestEqual(TEXT("still none lit"), Screen->GetRow(), static_cast<int32>(INDEX_NONE));
 		TestEqual(TEXT("still the first member"), Screen->GetMemberIndex(), 0);
+		// S-33 step 3: A on no entry opens no gear view, and the gear view's keys do nothing outside it
+		TestFalse(TEXT("not in the gear view"), Screen->IsInGear());
+		Screen->MoveGearTab(1);
+		Screen->MoveGearTile(1, 1);
+		Screen->PressPut();
+		TestFalse(TEXT("still not in the gear view"), Screen->IsInGear());
+		TestTrue(TEXT("no slot tabs"), Screen->GetGearTabs().IsEmpty());
+		TestTrue(TEXT("no pieces"), Screen->GetGearTiles().IsEmpty());
+		TestTrue(TEXT("no weapon picked"), Screen->GetPick().Weapon == nullptr);
 		Screen->DeactivateWidget();
 		TestFalse(TEXT("closed"), Screen->IsActivated());
 	});
