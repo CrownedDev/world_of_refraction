@@ -86,6 +86,18 @@ namespace HubHUDStyle
 	const FLinearColor StripFrameColor = DimColor.CopyWithNewOpacity(0.6f);
 	const FAnchors BottomRight(1.0f, 1.0f);
 	const FVector2D BottomRightAlignment(1.0f, 1.0f);
+	// S-61: TODO: tune in PIE
+	constexpr float ToastSeconds = 4.0f;
+	constexpr float ToastAbovePartyStrip = 260.0f;
+	constexpr float ToastLineWidth = 720.0f;
+	const FAnchors BottomCentre(0.5f, 1.0f);
+	const FVector2D BottomCentreAlignment(0.5f, 1.0f);
+}
+
+namespace
+{
+	// The field HUD on screen; one per field level (S-61 toasts find it here).
+	TWeakObjectPtr<UHubHUDWidget> GShownHubHUD;
 }
 
 TSharedRef<SWidget> UHubHUDWidget::RebuildWidget()
@@ -157,12 +169,51 @@ void UHubHUDWidget::BuildTree()
 		QuestSlot->SetAutoSize(true);
 	}
 
+	ToastBox = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	ToastBox->SetBrushColor(PanelColor);
+	ToastBox->SetPadding(FMargin(ChipPaddingX, ChipPaddingY));
+	ToastText = MakeWrappedText(WidgetTree, RowFontSize, TextColor);
+	ToastText->SetJustification(ETextJustify::Center);
+	ToastBox->SetContent(MakeSized(WidgetTree, ToastLineWidth, 0.0f, ToastText));
+	if (UCanvasPanelSlot *ToastSlot = Canvas->AddChildToCanvas(ToastBox))
+	{
+		ToastSlot->SetAnchors(BottomCentre);
+		ToastSlot->SetAlignment(BottomCentreAlignment);
+		ToastSlot->SetPosition(FVector2D(0.0f, -ToastAbovePartyStrip));
+		ToastSlot->SetAutoSize(true);
+	}
+
 	BuildPartyStrip(Canvas);
 	BuildFieldAttackWheel(Canvas);  // D-218
 
 	SetShown(PromptBox, false);
 	SetShown(MoneyBox, false);
 	SetShown(QuestBox, false);
+	SetShown(ToastBox, false);
+}
+
+bool UHubHUDWidget::ShowToast(const FText &Message)
+{
+	UHubHUDWidget *HUD = GShownHubHUD.Get();
+	UWorld *World = HUD ? HUD->GetWorld() : nullptr;
+	if (!World || !HUD->ToastBox || !HUD->ToastText)
+	{
+		return false;
+	}
+	HUD->ToastText->SetText(Message);
+	WoRMenuStyle::SetShown(HUD->ToastBox, true);
+	World->GetTimerManager().SetTimer(HUD->ToastTimer, FTimerDelegate::CreateWeakLambda(HUD, [HUD]()
+	{
+		WoRMenuStyle::SetShown(HUD->ToastBox, false);
+	}),
+									  HubHUDStyle::ToastSeconds, /*bLoop=*/false);
+	UE_LOG(LogWoRUI, Log, TEXT("[HubHUD] Toast: %s"), *Message.ToString());
+	return true;
+}
+
+FText UHubHUDWidget::GetToastText() const
+{
+	return ToastBox && ToastText && ToastBox->GetVisibility() != ESlateVisibility::Collapsed ? ToastText->GetText() : FText::GetEmpty();
 }
 
 void UHubHUDWidget::BuildPartyStrip(UCanvasPanel *Canvas)
@@ -612,6 +663,7 @@ void UHubHUDWidget::NativeConstruct()
 {
 	Super::NativeConstruct();
 	SetVisibility(ESlateVisibility::HitTestInvisible);
+	GShownHubHUD = this;
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().SetTimer(RefreshTimer, FTimerDelegate::CreateUObject(this, &UHubHUDWidget::Refresh),
@@ -634,6 +686,11 @@ void UHubHUDWidget::NativeDestruct()
 	{
 		World->GetTimerManager().ClearTimer(RefreshTimer);
 		World->GetTimerManager().ClearTimer(QuestTimer);
+		World->GetTimerManager().ClearTimer(ToastTimer);
+	}
+	if (GShownHubHUD.Get() == this)
+	{
+		GShownHubHUD.Reset();
 	}
 	if (UCurrencyComponent *Wallet = BoundWallet.Get())
 	{

@@ -57,6 +57,8 @@ namespace WoRHubControllerConstants
 	const FName FIELD_APPRAISE_ACTION_NAME = TEXT("IA_Field_Appraise");  // S-49 (D-063: unique)
 	const FName FIELD_APPRAISE_CONTEXT_NAME = TEXT("IMC_Field_Appraise");
 	constexpr float FIELD_WHEEL_HOVER_SECONDS = 1.0f / 30.0f;
+	// S-61: F is Guard in a fight; a tap carried over from the fight's last moments must not Appraise on the way back
+	constexpr float FIELD_APPRAISE_SETTLE_SECONDS = 1.0f;
 }
 
 void AWoRHubController::BuildFieldWheelKeys()
@@ -197,6 +199,12 @@ void AWoRHubController::HandleFieldAppraise(const FInputActionValue & /*Value*/)
 {
 	if (IsFieldWheelOpen())
 	{
+		return;
+	}
+	// A fight is its own level, so the field's clock starts again at 0 when the party comes back.
+	if (GetWorld() && GetWorld()->GetTimeSeconds() < WoRHubControllerConstants::FIELD_APPRAISE_SETTLE_SECONDS)
+	{
+		UE_LOG(LogWoR, Verbose, TEXT("[KitSight] F ignored: the field has just opened (S-61)"));
 		return;
 	}
 	// A second press closes the tag instead of paying again.
