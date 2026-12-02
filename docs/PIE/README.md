@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-59](S-59.md) | `feature/S-59-player-spell-budget` | The innate spell budget grows with the pillars (3 + 1 per point, Broken Darkness 2); spells past it are greyed in fights; the skills page shows it | Pending |
 | [S-50](S-50.md) | `fix/S-50-bd-cast-keys` | A Broken Darkness member casts by keys (2, S, E, E, E) and pad (X, D-pad, A); it starts at 0 EP so spells are greyed until it absorbs; `wor.BrokenDarkness.Print` takes a name or index | Pending |
 | [S-52b](S-52b.md) | `fix/S-52b-rest-prompt-brand-row` | No E Rest prompt behind the open rest menu; the brand row line stops before its badge | Pending |
 | [S-61](S-61.md) | `fix/S-61-field-appraise-party-pages` | F after a fight doesn't Appraise; a menu closes the Appraise tag; field refusals on a HUD toast; `wor.BrokenDarkness.Print` shows the pools; Gate kit row and vendor lock fit; companions' menu pages open | Pending |

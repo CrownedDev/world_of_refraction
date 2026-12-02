@@ -95,8 +95,7 @@ struct WORLD_OF_REFRACTION_API FEnemyKit
 
 namespace EnemyKitRules
 {
-	// D-240
-	// TODO: move beside SpellPoolConstants when the player side lands.
+	// D-240; party members use the same math (ULoadoutComponent::GetSpellBudget, S-59)
 	inline constexpr int32 INNATE_BUDGET_BASE = 3;
 	inline constexpr int32 INNATE_BUDGET_PER_PILLAR_POINT = 1;
 	inline constexpr int32 BD_BUDGET_PER_PILLAR_POINT = 2;

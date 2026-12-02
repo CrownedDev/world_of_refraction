@@ -475,6 +475,13 @@ public:
     // D-083
     FText GetBrokenSourceReason(const USpellData *Spell) const;
 
+    /** D-240 (S-59): a party member's spell budget from its live pillar levels (run levels in a run); anyone
+     *  else (an enemy, whose kit is fitted when rolled) keeps the full 24, or 48 for Broken Darkness. */
+    int32 GetSpellBudget() const;
+
+    /** S-59 (Q-S59): why an equipped innate / pool spell past the budget can't be cast; empty when it can. */
+    FText GetOverBudgetReason(const USpellData *Spell) const;
+
     // Q-163b
     bool IsSpellFromBrokenRing(const USpellData *Spell) const;
 

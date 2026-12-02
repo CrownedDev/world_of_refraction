@@ -108,6 +108,9 @@ struct WORLD_OF_REFRACTION_API FLoadoutRuleContext
 	// Q-161
 	bool bCheckSpellBudget = true;
 
+	// D-240 (S-59): a party member's budget from its pillar levels; unset, the full 24 (48 for Broken Darkness)
+	TOptional<int32> SpellBudget;
+
 	// D-111, Q-313b
 	bool bItemsInPouch = false;
 
