@@ -223,6 +223,9 @@ struct WORLD_OF_REFRACTION_API FCombatLoadout
      */
     TArray<USpellData *> GetBDCastPool(ESpellElement Active, ESpellElement &OutPoolElement) const;
 
+    /** D-301 point 3: everything a Broken Darkness caster can cast now, its Darkness pool then the GetBDCastPool list (no repeats). */
+    TArray<USpellData *> GetBDCastableSpells(ESpellElement Active) const;
+
     TArray<FItemLoadoutSlot> GetUsableItemSlots() const;
 
     int32 GetTotalItemUses() const;

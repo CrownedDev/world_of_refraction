@@ -204,6 +204,24 @@ TArray<USpellData *> FCombatLoadout::GetBDCastPool(ESpellElement Active, ESpellE
     return InnateSpells;
 }
 
+TArray<USpellData *> FCombatLoadout::GetBDCastableSpells(ESpellElement Active) const
+{
+    TArray<USpellData *> Castable;
+    for (USpellData *Spell : InnateSpells)
+    {
+        if (Spell)
+        {
+            Castable.AddUnique(Spell);
+        }
+    }
+    ESpellElement CastPool = ESpellElement::Darkness;
+    for (USpellData *Spell : GetBDCastPool(Active, CastPool))
+    {
+        Castable.AddUnique(Spell);
+    }
+    return Castable;
+}
+
 TArray<USpellData *> FCombatLoadout::GetAllSpells() const
 {
     TArray<USpellData *> Result;

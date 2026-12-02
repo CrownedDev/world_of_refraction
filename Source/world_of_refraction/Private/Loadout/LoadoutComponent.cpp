@@ -1521,12 +1521,11 @@ TArray<USpellData *> ULoadoutComponent::GetAvailableSpells() const
         UBrokenDarknessManager *BDManager = OwnerActor->FindComponentByClass<UBrokenDarknessManager>();
         if (CharComp && CharComp->IsBrokenDarkness() && BDManager)
         {
-            // S-55
+            // S-55; D-301 point 3: the Darkness pool and the absorbed element's list are both castable
             const ESpellElement Active = BDManager->GetActivePool();
-            ESpellElement CastPool = ESpellElement::Darkness;
-            const TArray<USpellData *> BDResult = Loadout.GetBDCastPool(Active, CastPool);
-            UE_LOG(LogTemp, Verbose, TEXT("[GetAvailableSpells] BD active pool %s, casting from %s — returning %d spells"),
-                   *UEnum::GetValueAsString(Active), *UEnum::GetValueAsString(CastPool), BDResult.Num());
+            const TArray<USpellData *> BDResult = Loadout.GetBDCastableSpells(Active);
+            UE_LOG(LogTemp, Verbose, TEXT("[GetAvailableSpells] BD active pool %s — returning %d spells"),
+                   *UEnum::GetValueAsString(Active), BDResult.Num());
             return BDResult;
         }
     }
