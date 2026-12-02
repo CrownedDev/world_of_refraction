@@ -4,6 +4,7 @@
 #include "Components/Border.h"
 #include "Components/ScrollBox.h"
 #include "Components/ScrollBoxSlot.h"
+#include "Components/SizeBoxSlot.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "Engine/World.h"
@@ -385,6 +386,10 @@ UVendorScreenWidget::FTileWidgets UVendorScreenWidget::BuildTile(int32 Index)
 	// S-57: a long name (Damage Stone) stops above the tier badge and the count instead of running under them
 	USizeBox *WordBox = MakeSized(WidgetTree, TileSize - 2.0f * TileMarkInset, TileSize - 2.0f * TileMarkInset - TierBadgeSize, Word);
 	WordBox->SetClipping(EWidgetClipping::ClipToBounds);
+	if (USizeBoxSlot *WordSlot = Cast<USizeBoxSlot>(Word->Slot))
+	{
+		WordSlot->SetVerticalAlignment(VAlign_Center);  // a short name stays centred in the space above the marks
+	}
 	AddLayer(WordBox, HAlign_Center, VAlign_Top, TileMarkInset);
 	UImage *TierBadge = MakeIcon(WidgetTree, TierBadgeSize);
 	AddLayer(TierBadge, HAlign_Left, VAlign_Bottom, TileMarkInset);
