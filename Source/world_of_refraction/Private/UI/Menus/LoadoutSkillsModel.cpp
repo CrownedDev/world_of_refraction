@@ -171,7 +171,8 @@ FLoadoutSkillsPage WoRLoadoutSkills::BuildSkillsPage(const FCombatLoadout &Loado
 FLoadoutSkillsPage WoRLoadoutSkills::BuildSkillsPage(UWorld *World, const FLoadoutScreenMember &Member)
 {
 	UInventoryComponent *Inventory = nullptr;
-	if (!WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory))
+	const ULoadoutComponent *Loadout = WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory);
+	if (!Loadout)
 	{
 		FLoadoutSkillsPage Page;
 		Page.Refusal = FText::Format(LOCTEXT("NotHere", "{0} isn't here."), Member.Name);
@@ -186,7 +187,12 @@ FLoadoutSkillsPage WoRLoadoutSkills::BuildSkillsPage(UWorld *World, const FLoado
 	{
 		Learned.Add(Instance.Spell);
 	}
-	return BuildSkillsPage(Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex], Member.Class, Discount, Learned);
+	FLoadoutSkillsPage Page = BuildSkillsPage(Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex], Member.Class, Discount, Learned);
+	if (Member.Class == ECharacterClass::Caster)
+	{
+		Page.MaxPoints = Loadout->GetSpellBudget();  // D-240 (S-59)
+	}
+	return Page;
 }
 
 TArray<FLoadoutScreenChoice> WoRLoadoutSkills::BuildSkillChoices(const FLoadoutSkillsPage &Page, int32 TabIndex, const FLoadoutScreenRow &Row,
@@ -233,7 +239,8 @@ TArray<FLoadoutScreenChoice> WoRLoadoutSkills::BuildSkillChoices(const FLoadoutS
 			const int32 Points = InnateCost(CastChecked<USpellData>(Skill), Page.Discount);
 			Choice.Row = MakeSkillRow(Skill, Row.SkillSlot, true, Points, Page.Discount);
 			Choice.NewSpent = Page.Points - (Row.Skill ? Row.Cost : 0) + Points;
-			if (Choice.NewSpent > Page.MaxPoints)
+			// Q-S59: over the budget after a wipe, a swap that spends no more is allowed
+			if (Choice.NewSpent > Page.MaxPoints && Choice.NewSpent > Page.Points)
 			{
 				Choice.Refusal = FText::Format(LOCTEXT("OverPoints", "Over the points: {0} of {1}."), Choice.NewSpent, Page.MaxPoints);
 			}

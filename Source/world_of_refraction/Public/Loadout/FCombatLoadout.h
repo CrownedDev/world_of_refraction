@@ -210,7 +210,8 @@ struct WORLD_OF_REFRACTION_API FCombatLoadout
         const TArray<USpellData *> &InnateSpells,
         const TArray<FBDElementSpellPool> &BDSpellPools,
         int32 Discount = 0,
-        bool bCheckWeight = false);
+        bool bCheckWeight = false,
+        int32 Budget = INDEX_NONE);  // INDEX_NONE: the full BD_SPELL_BUDGET
 
     TArray<UAbilityData *> GetAllAbilities() const;
 
@@ -233,6 +234,13 @@ struct WORLD_OF_REFRACTION_API FCombatLoadout
     bool HasDuplicateItemTypes() const;
 
     int32 GetInnateSpellCountForSchool(ESpellSchool School) const;
+
+    /** D-240: the spell points its innate spells (and, for Broken Darkness, its pools) use, after Discount. */
+    int32 GetSpellPointsUsed(int32 Discount, bool bBrokenDarkness) const;
+
+    /** S-59 (Q-S59): the equipped innate (and Broken Darkness pool) spells past Budget, counted in equip order
+     *  (innate first, then each pool); a spell that also sits within the budget elsewhere is not over. */
+    TArray<USpellData *> GetSpellsOverBudget(int32 Discount, int32 Budget, bool bBrokenDarkness) const;
 
     bool IsEvolutionLoadout() const { return PrimarySlotType == EPrimarySlotType::Evolution; }
 

@@ -72,7 +72,7 @@ TArray<USpellData *> UAIDecisionManager::GetUsableSpells(const ULoadoutComponent
         }
     }
     Spells.RemoveAll([Loadout](const USpellData *Spell)
-                     { return !Loadout->GetBrokenSourceReason(Spell).IsEmpty(); });
+                     { return !Loadout->GetBrokenSourceReason(Spell).IsEmpty() || !Loadout->GetOverBudgetReason(Spell).IsEmpty(); });  // S-59
     return Spells;
 }
 

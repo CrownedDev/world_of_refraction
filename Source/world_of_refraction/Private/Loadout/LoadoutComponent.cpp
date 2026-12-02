@@ -13,6 +13,7 @@
 #include "Inventory/InventoryConstants.h"
 #include "WoRLog.h"
 #include "Loadout/SpellPoolConstants.h"
+#include "Trial/EnemyKit.h"
 #include "Inventory/InventoryComponent.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -678,6 +679,7 @@ FLoadoutRuleContext ULoadoutComponent::BuildRuleContext(const UInventoryComponen
     Context.SpellDiscount = (CharComp && CharComp->CharacterData)
         ? SpellPoolConstants::SpellSlotDiscount(CharComp->GetWorldMind(), CharComp->GetWorldBody(), CharComp->GetWorldSpirit())
         : 0;
+    Context.SpellBudget = GetSpellBudget();
     Context.bItemsInPouch = UsesPouchItems();
 
     if (Inventory)
@@ -1201,7 +1203,16 @@ bool ULoadoutComponent::TryAssignInnateSpell(int32 LoadoutIndex, USpellData *Spe
 
 FText ULoadoutComponent::FindNewFinding(const FCombatLoadout &Before, const FCombatLoadout &After) const
 {
-    const FLoadoutRuleContext Context = BuildRuleContext(GetInventoryComponent());
+    FLoadoutRuleContext Context = BuildRuleContext(GetInventoryComponent());
+    // Q-S59: a loadout over its budget (a wipe took pillar points) may still drop spells; only a change that
+    // uses more points while over is refused
+    const int32 Budget = Context.SpellBudget.Get(SpellPoolConstants::INNATE_SPELL_BUDGET);
+    const int32 UsedAfter = After.GetSpellPointsUsed(Context.SpellDiscount, Context.bBrokenDarkness);
+    if (Context.bCheckSpellBudget && UsedAfter > Budget && UsedAfter > Before.GetSpellPointsUsed(Context.SpellDiscount, Context.bBrokenDarkness))
+    {
+        return FText::Format(LOCTEXT("OverSpellBudget", "Over the spell budget: {0} of {1} points."), FText::AsNumber(UsedAfter), FText::AsNumber(Budget));
+    }
+    Context.bCheckSpellBudget = false;
     TMap<FString, int32> ReasonsBefore;
     for (const FString &Reason : FLoadoutRules::ToReasons(FLoadoutRules::CollectFindings(Before, Context)))
     {
@@ -2856,6 +2867,36 @@ void ULoadoutComponent::RevertSkillWeaponSwitch()
 void ULoadoutComponent::ResetTurnSwitch()
 {
     bUsedTurnSwitch = false;
+}
+
+int32 ULoadoutComponent::GetSpellBudget() const
+{
+    const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+    const bool bBrokenDarkness = CharComp && CharComp->IsBrokenDarkness();
+    if (!CharComp || !CharComp->PartyMemberId.IsValid())
+    {
+        return bBrokenDarkness ? SpellPoolConstants::BD_SPELL_BUDGET : SpellPoolConstants::INNATE_SPELL_BUDGET;
+    }
+    // Q-S59: the live levels, so a run counts its run levels and the hub the kept ones
+    return EnemyKitRules::GetInnateBudget(CharComp->GetWorldMind(), CharComp->GetWorldBody(), CharComp->GetWorldSpirit(), bBrokenDarkness);
+}
+
+FText ULoadoutComponent::GetOverBudgetReason(const USpellData *Spell) const
+{
+    const UInventoryComponent *Inv = GetInventoryComponent();
+    const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+    // an enemy's kit is fitted when it rolls (D-240); only party members are held to the budget in a fight
+    if (!Spell || !Inv || !Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex) || !CharComp || !CharComp->PartyMemberId.IsValid())
+    {
+        return FText::GetEmpty();
+    }
+    const int32 Discount = SpellPoolConstants::SpellSlotDiscount(CharComp->GetWorldMind(), CharComp->GetWorldBody(), CharComp->GetWorldSpirit());
+    const int32 Budget = GetSpellBudget();
+    if (!Inv->SavedLoadouts[Inv->ActiveLoadoutIndex].GetSpellsOverBudget(Discount, Budget, CharComp->IsBrokenDarkness()).Contains(Spell))
+    {
+        return FText::GetEmpty();
+    }
+    return FText::Format(LOCTEXT("SpellOverBudget", "Over the spell budget ({0} points): raise a pillar or unequip a spell."), FText::AsNumber(Budget));
 }
 
 FText ULoadoutComponent::GetBrokenSourceReason(const USpellData *Spell) const
