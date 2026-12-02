@@ -194,6 +194,11 @@ int32 UVoidMarketSubsystem::GetExtraItemSupply() const
 	return SumAmount(EVoidUpgradeKind::StarterItemSupply);
 }
 
+int32 UVoidMarketSubsystem::GetStartingRunPrisms() const
+{
+	return SumAmount(EVoidUpgradeKind::StartingRunPrisms);
+}
+
 TArray<FName> UVoidMarketSubsystem::Capture() const
 {
 	TArray<FName> Saved = Bought.Array();

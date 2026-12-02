@@ -29,7 +29,7 @@ hook.
 | Loot chance | +5% drop chance | 3 | Enemies drop items and pillar levels more often (ER-61); adds to Spirit's **Luck**, so it stacks with the pillar, one idea not two | New | Diablo's magic find |
 | Better finds | higher tier odds | 3 | Drops roll at higher tiers (more D / C, fewer F / E) | New | Dead Cells' Forge (better item quality; among its most valued upgrades) |
 | Second wind | each hero back once per run | 1 | A hero who falls gets up once at low HP (separate from rest-spot revives, `MAX_REVIVALS` 3, `TrialRunSubsystem.h:38`) | New | Hades' Death Defiance |
-| Starting Prisms | +N run Prisms at the start | 3 | A run starts with Prisms, so the entrance Portal shop is usable (`run/portal_shop/v1/BUILD.md` rule 2) | New | Rogue Legacy / Dead Cells starting gold |
+| Starting Prisms | +N run Prisms at the start | 3 | A run starts with Prisms, so the entrance Portal shop is usable (`run/portal_shop/v1/BUILD.md` rule 2) | Built (`StartingRunPrisms`, S-32, Q-S32: +50 a rank) | Rogue Legacy / Dead Cells starting gold |
 | Reroll | +1 reroll per run | 2 | Reroll a level-drop or reward choice | New | Hades' Fated Persuasion |
 | Inventory slots | +2 inventory item slots | 5 | Your own inventory holds more items (10 → 20, stacking unchanged; `InventoryConstants.h:33/37`). You only; moved here from the Jeweler, which sold slots per member (`ItemSlotUpgrade.h:16-19`) | New (Crown 2026-12-01) | Resident Evil's bag upgrades |
 | Safe leaving | +10% kept on an early leave | 2 | Extract keeps more than half (`LEAVE_EARLY_SHARE` 0.5, `RunRewards.h:47`) | New | Dead Cells' kept gold on death |
