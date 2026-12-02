@@ -1967,6 +1967,7 @@ void USkillEffectManager::ApplyEffectLogic(AActor *Actor, FActiveSkillEffect &Ef
 			   *Effect.EffectName, *Actor->GetName());
 		break;
 
+	case ESkillEffectType::Cleanse:  // ET-47 (S-60): every debuff off the one it lands on, as its effect text says
 	case ESkillEffectType::CleanseSelf:
 	{
 		const int32 Removed = RemoveAllDebuffs(Actor);

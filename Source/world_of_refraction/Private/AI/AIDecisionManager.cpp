@@ -243,7 +243,20 @@ void UAIDecisionManager::ExecuteDecision()
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s executing action type %d"),
            *Actor->GetName(), static_cast<int32>(Action.ActionType));
 
+    NoteIfSelfHeal(Actor, Action);
     CurrentCombat->SubmitActionAsync(Action);
+}
+
+void UAIDecisionManager::NoteIfSelfHeal(AActor *Actor, const FAction &Action) const
+{
+    // S-60: counted only once the heal passed validation and the spend-or-bank check, so a refused heal is not lost
+    const bool bOnSelf = Action.Targets.Num() == 1 && Action.Targets[0] == Actor;
+    const bool bHealSpell = Action.ActionType == EActionType::Spell && Action.SpellData && IsHealPick(*Action.SpellData);
+    const bool bHealItem = Action.ActionType == EActionType::Item && ItemIdentity::GetItemEffectType(Action.ItemData) == EItemEffectType::RestoreHealth;
+    if (CurrentCombat && bOnSelf && (bHealSpell || bHealItem))
+    {
+        CurrentCombat->NoteSelfHeal(Actor);
+    }
 }
 
 FAction UAIDecisionManager::BuildFallbackAction(AActor *AIActor) const
@@ -421,7 +434,10 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         case EAIActionChoice::Spell:
         {
             const float HPFraction = CharComp->MaxHP > 0 ? static_cast<float>(CharComp->CurrentHP) / CharComp->MaxHP : 0.0f;
-            const TArray<USpellData *> Spells = GetEasySpellPicks(GetUsableSpells(Loadout), HPFraction, WoRTuning::Get().AIHealHPThresholdEasy);
+            // S-60: a boss that has used its one self-heal gets no heal pick (a threshold no HP fraction reaches)
+            constexpr float NoHealThreshold = -1.0f;
+            const bool bMaySelfHeal = !CurrentCombat || CurrentCombat->CanSelfHeal(AIActor);
+            const TArray<USpellData *> Spells = GetEasySpellPicks(GetUsableSpells(Loadout), HPFraction, bMaySelfHeal ? WoRTuning::Get().AIHealHPThresholdEasy : NoHealThreshold);
             if (Spells.Num() == 0)
             {
                 // S-36: only a heal was left, above the threshold: the basic attack (Defend without one).
@@ -1283,9 +1299,12 @@ bool UAIDecisionManager::TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *L
     const UCombatTuningData &Tuning = WoRTuning::Get();
     float HealThreshold = (Difficulty == EAIDifficulty::Hard || Difficulty == EAIDifficulty::Expert) ? Tuning.AIHealHPThresholdHard : Tuning.AIHealHPThresholdEasy;
 
+    // S-60 (Q-S60): a boss heals itself at most once per fight; after it, it fights on instead of defending
+    const bool bMaySelfHeal = !CurrentCombat || CurrentCombat->CanSelfHeal(AIActor);
+
     if (HPPercent <= Tuning.AILastStandHPThreshold)
     {
-        if (HPPercent <= HealThreshold)
+        if (bMaySelfHeal && HPPercent <= HealThreshold)
         {
             USpellData *HealSpell = FindHealingSpell(Loadout);
             if (HealSpell)
@@ -1342,7 +1361,7 @@ bool UAIDecisionManager::TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *L
             }
         }
 
-        if (HPPercent <= HealThreshold)
+        if (bMaySelfHeal && HPPercent <= HealThreshold)
         {
             OutAction.ActionType = EActionType::Defend;
             UE_LOG(LogTemp, Verbose, TEXT("[AI Survival] No healing or ward available - defending"));
