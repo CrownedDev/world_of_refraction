@@ -149,6 +149,14 @@ private:
 	TObjectPtr<class UInputMappingContext> GameMenuTabContext;
 	void BuildGameMenuTabKey();
 
+	/** S-49: Appraise the nearest enemy (Kit Sight's field use, Q-572): F / D-pad Down, code-built, not eaten. */
+	UPROPERTY(Transient)
+	TObjectPtr<UInputAction> FieldAppraiseAction;
+	UPROPERTY(Transient)
+	TObjectPtr<class UInputMappingContext> FieldAppraiseContext;
+	void BuildFieldAppraiseKey();
+	void HandleFieldAppraise(const FInputActionValue &Value);
+
 	double FieldAttackPressTime = 0.0;
 	bool bFieldAttackPressed = false;
 	// D-218
