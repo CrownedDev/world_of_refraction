@@ -1294,10 +1294,11 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("Water is the active pool"), BD->GetActivePool(), ESpellElement::Water);
 		TestTrue(TEXT("it has EP"), HeroData->CurrentEP >= MENU_KEYS_STRIKE_EP);
 		TestEqual(TEXT("its kit spells stay listed"), Menu->GetCurrentCapabilities().RefractionSpells.Num(), MENU_KEYS_BD_KIT_SPELLS);
-		TestTrue(TEXT("a Darkness cast is allowed (it casts from the Darkness pool)"),
-				 UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Darkness));
-		TestFalse(TEXT("a Water cast is not (no Water spell to cast)"),
-				  UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Water));
+		// D-301 (S-56): the Generic kit spells are copied into the Water pool, so it casts them as Water now.
+		TestTrue(TEXT("a Water cast is allowed (the Generic copies)"),
+				 UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Water));
+		TestFalse(TEXT("a Darkness cast is not (one pool at a time)"),
+				  UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Darkness));
 
 		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
 		if (!TestNotNull(TEXT("menu widget"), View))
@@ -1324,9 +1325,14 @@ void FCommandMenuKeysSpec::Define()
 		WaterPool.Element = ESpellElement::Water;
 		WaterPool.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
 		ESpellElement CastPool = ESpellElement::None;
-		TestEqual(TEXT("Water's own pool is listed"), WithWater.GetBDCastPool(ESpellElement::Water, CastPool).Num(), 1);
+		TestEqual(TEXT("Water's own spell and the Generic copies are listed"), WithWater.GetBDCastPool(ESpellElement::Water, CastPool).Num(), 1 + MENU_KEYS_BD_KIT_SPELLS);
 		TestEqual(TEXT("and cast from"), CastPool, ESpellElement::Water);
-		TestEqual(TEXT("an empty Fire pool falls back to the Darkness pool"), WithWater.GetBDCastPool(ESpellElement::Fire, CastPool).Num(), MENU_KEYS_BD_KIT_SPELLS);
+		FCombatLoadout NoGeneric = WithWater;
+		NoGeneric.InnateSpells.Reset();
+		USpellData *DarkOnly = NewObject<USpellData>(GetTransientPackage());
+		DarkOnly->Element = ESpellElement::Darkness;
+		NoGeneric.InnateSpells.Add(DarkOnly);
+		TestEqual(TEXT("with no Generic spell, an empty Fire pool falls back to the Darkness pool"), NoGeneric.GetBDCastPool(ESpellElement::Fire, CastPool).Num(), 1);
 		TestEqual(TEXT("cast as Darkness"), CastPool, ESpellElement::Darkness);
 	});
 
