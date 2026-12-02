@@ -49,6 +49,8 @@ public:
 	int32 GetExtraItemSupply() const;
 	/** S-32: the run Prisms each player starts a run with. */
 	int32 GetStartingRunPrisms() const;
+	/** S-33f (D-293.1): the extra cells every member's Gate starting gear may spend. */
+	int32 GetExtraStartCells() const;
 
 	TArray<FName> Capture() const;
 	void Restore(const TArray<FName> &Saved);
