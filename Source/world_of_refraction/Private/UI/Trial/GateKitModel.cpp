@@ -361,8 +361,15 @@ void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClas
 		break;
 	case EGateKitRow::Skill:
 	{
+		// S-33f step 3: only what this place of the whole set takes; a place past the set's (an F weapon alone has one) offers nothing
+		TArray<UAbilityData *> Choices = GetSkillChoices(List, Pick.Weapon);
+		Choices.RemoveAll([&Pick, Index](const UAbilityData *Skill) { return !UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Index, Skill); });
+		if (Choices.IsEmpty() || Index > Pick.Skills.Num())
+		{
+			break;
+		}
 		const UAbilityData *Current = GetAt(Pick.Skills, Index);
-		SetAt<UAbilityData>(Pick.Skills, Index, StepChoice<UAbilityData>(GetSkillChoices(List, Pick.Weapon), Current, Delta,
+		SetAt<UAbilityData>(Pick.Skills, Index, StepChoice<UAbilityData>(Choices, Current, Delta,
 																		[&Pick, Current](const UAbilityData *Skill) { return Skill != Current && Pick.Skills.Contains(Skill); }));
 		break;
 	}
