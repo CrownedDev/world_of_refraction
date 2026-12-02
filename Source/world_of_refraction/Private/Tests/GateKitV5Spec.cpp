@@ -9,6 +9,7 @@
 #include "Loadout/LoadoutRules.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
+#include "UI/Trial/GateKitModel.h"
 #include "UI/Trial/GateKitV5Model.h"
 
 BEGIN_DEFINE_SPEC(FGateKitV5Spec, "WoR.UI.GateKitV5", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -164,11 +165,11 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("Main hand filled; Off hand, Augment, Augment dim"), Tabs.Num() == 4 && !Tabs[0].bEmpty && Tabs[1].bEmpty && Tabs[2].bEmpty && Tabs[3].bEmpty);
 		TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Entry, ELoadoutV6GearSlot::MainHand);
 		TestTrue(TEXT("both starter weapons, the sword ticked"), Tiles.Num() == 2 && Tiles[0].bInSet && !Tiles[1].bInSet);
-		TestTrue(TEXT("no choices for the off hand yet"), WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Entry, ELoadoutV6GearSlot::OffHand).IsEmpty());
+		TestTrue(TEXT("no off hand choices: these starter weapons can't pair (single only)"), WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Entry, ELoadoutV6GearSlot::OffHand).IsEmpty());
 		TestFalse(TEXT("putting in the one in the set changes nothing"), WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Entry, ELoadoutV6GearSlot::MainHand, Tiles[0]));
 		TestTrue(TEXT("the axe goes in"), WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Entry, ELoadoutV6GearSlot::MainHand, Tiles[1]));
 		TestTrue(TEXT("the axe in hand with the axe's skill only"), Pick.Weapon == Axe && Pick.Skills.Num() == 1 && Pick.Skills[0] == Chop);
-		const TArray<FLoadoutV6Stat> Stats = WoRGateKitV5::BuildTileStats(ECharacterClass::Generic, Tiles[1]);
+		const TArray<FLoadoutV6Stat> Stats = WoRGateKitV5::BuildTileStats(ECharacterClass::Generic, Tiles[1], ELoadoutV6GearSlot::MainHand);
 		TestTrue(TEXT("its numbers list Speed and Cells"), Stats.ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("Speed"); }) &&
 															 Stats.ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("Cells"); }));
 	});
@@ -375,6 +376,62 @@ void FGateKitV5Spec::Define()
 		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Caster, ESpellElement::Fire, Pick, Owned);
 		AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
 		TestTrue(TEXT("a Caster's + Add gear stays locked"), AddGear && AddGear->bDim && WoRGateKitV5::BuildGearTabs(ECharacterClass::Caster, Pick, *AddGear).IsEmpty());
+	});
+
+	It("S-33f step 2: a Generic set's Off hand lists the weapons that pair and its Augment the gems that fit; A puts one in or takes just it out", [this]()
+	{
+		UWeaponData *Sword = NewNamed<UWeaponData>(TEXT("Sword"));
+		Sword->WeaponType = EWeaponType::Sword;
+		Sword->Handling = EWeaponHandling::SingleOrDual;
+		Sword->AcceptedCrystalType = ECrystalType::Garnet;
+		UWeaponData *Axe = NewNamed<UWeaponData>(TEXT("Axe"));
+		Axe->WeaponType = EWeaponType::Axe;
+		Axe->Handling = EWeaponHandling::SingleOrDual;
+		Axe->AcceptedCrystalType = ECrystalType::Sapphire;
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Sapphire(ECrystalType::Sapphire, EItemTier::F_Tier);
+		const FCrystalId Potion(ECrystalType::HealthPotion, EItemTier::F_Tier);
+		FClassStarterList List;
+		List.Weapons = {Sword, Axe};
+		List.Items = {Garnet, Sapphire, Potion};
+		Pick.Weapon = Sword;
+		TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *Entry = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		if (!TestNotNull(TEXT("the weapon set"), Entry))
+		{
+			return;
+		}
+		const FLoadoutV6Row Set = *Entry;
+		TArray<FGateKitV5Tile> OffHands = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::OffHand);
+		if (!TestTrue(TEXT("Off hand: the sword pairs, the axe doesn't"), OffHands.Num() == 1 && OffHands[0].Piece == Sword && !OffHands[0].bInSet))
+		{
+			return;
+		}
+		TestTrue(TEXT("a Resonator's weapon set has no off hand"), WoRGateKitV5::BuildGearTiles(ECharacterClass::Resonator, List, Pick, Set, ELoadoutV6GearSlot::OffHand).IsEmpty());
+		TestTrue(TEXT("the off hand goes in"), WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, Set, ELoadoutV6GearSlot::OffHand, OffHands[0]) && Pick.OffHand == Sword);
+		TestTrue(TEXT("an off hand adds no cells"), WoRGateKitV5::GetCellsUsed(ECharacterClass::Generic, Pick) == LoadoutClassTable::Get(ECharacterClass::Generic).WeaponCost &&
+				 WoRGateKitV5::BuildTileStats(ECharacterClass::Generic, OffHands[0], ELoadoutV6GearSlot::OffHand).ContainsByPredicate([](const FLoadoutV6Stat &Stat)
+					 { return Stat.Label.ToString() == TEXT("Cells") && Stat.Value.ToString() == TEXT("0"); }));
+
+		TArray<FGateKitV5Tile> Gems = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::Augment1);
+		if (!TestTrue(TEXT("Augment: only the garnet (the socket's gem; no sapphire, no potion)"), Gems.Num() == 1 && Gems[0].Item == Garnet))
+		{
+			return;
+		}
+		TestTrue(TEXT("the garnet goes in"), WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, Set, ELoadoutV6GearSlot::Augment1, Gems[0]) && Pick.Crystal == Garnet);
+		const TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, Set);
+		TestTrue(TEXT("Off hand and the first Augment filled, the second dim"), Tabs.Num() == 4 && !Tabs[1].bEmpty && !Tabs[2].bEmpty && Tabs[3].bEmpty);
+		const FLoadoutV6SetView View = WoRGateKitV5::BuildSetView(ECharacterClass::Generic, ESpellElement::None, Pick, Set);
+		TestTrue(TEXT("In this set lists the off hand and the garnet"), View.Pieces.Num() == 4 && View.Pieces[1].Name.ToString() == TEXT("Sword") && !View.Pieces[2].bEmpty && View.Pieces[3].bEmpty);
+
+		Gems = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::Augment1);
+		TestTrue(TEXT("A on the ticked garnet takes just it out"), Gems.Num() == 1 && Gems[0].bInSet &&
+				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, Set, ELoadoutV6GearSlot::Augment1, Gems[0]) && Pick.Crystal.Type == ECrystalType::None && Pick.Weapon == Sword);
+		TestFalse(TEXT("an off hand or crystal is not the set"), WoRGateKitV5::TakesSetOut(ELoadoutV6GearSlot::OffHand) || WoRGateKitV5::TakesSetOut(ELoadoutV6GearSlot::Augment1));
+
+		Pick.Crystal = Garnet;
+		WoRGateKit::SetWeapon(Pick, List, Axe);
+		TestTrue(TEXT("a new main hand drops the off hand and crystal it can't keep"), Pick.OffHand == nullptr && Pick.Crystal.Type == ECrystalType::None);
 	});
 
 	It("S-33 step 2: maps each v5 row to the old row page's row for the same pick", [this]()
