@@ -89,6 +89,7 @@ private:
     friend class FAIInfusionLevelSpec;
     friend class FGASEffectReadsSpec;
     friend class FAIOneSkillPathSpec;
+    friend class FAIBossSelfHealSpec;
     friend class FSpellSchoolSpec;
     friend class FAIActionPipsSpec;
     friend class FInfusionSameElementStackSpec;
@@ -241,6 +242,9 @@ private:
     FAction BuildAction_Smart(AActor *AIActor, ULoadoutComponent *Loadout, UCharacterDataComponent *CharComp);
 
     bool TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
+
+    /** S-60: marks a boss's one self-heal when the heal is actually submitted (ExecuteDecision). */
+    void NoteIfSelfHeal(AActor *Actor, const FAction &Action) const;
 
     bool TryCleanseBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
 

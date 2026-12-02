@@ -22,6 +22,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-51](S-51.md) | `feature/S-51-bd-energy-pillars` | Broken Darkness guards give a quarter of the hit's cost (half on a Perfect); each Spirit level gives 5% more overload room | Pending |
 | [S-49](S-49.md) | `feature/S-49-appraise-key` | Appraise has a key, F / D-pad Down, and an "F  Appraise" hint over an enemy in range | Pending |
 | [S-55](S-55.md) | `fix/S-55-bd-cast-pool` | A Broken Darkness member keeps its Darkness spells after absorbing an element it has no spells for (the boss rerun's greyed Skills) | Pending |
+| [S-60](S-60.md) | `fix/S-60-boss-heal-cleanse-labels` | A boss heals itself once per fight, then fights on; the rest spot note says Where a strong foe fell; plain Cleanse removes every debuff | Pending |
 | [S-57](S-57.md) | `fix/S-57-pie-fixes` | An item's lit ally shows on its party card after F; vendor tile names and Gate kit rows stay inside their boxes; the rest line says The party has rested | Pending |
 | [S-56](S-56.md) | `feature/S-56-bd-generic-copies` | A Broken Darkness member's Refractions show Darkness and absorbed-element tabs; its Generic spells are in both and cast in the tab's element (D-301) | Pending |
 | [S-54](S-54.md) | `fix/S-54-quit-keeps-tiers` | A quit (or the game closed mid-run) keeps worn gear and slotted skills at their run-start tiers; running out of wipes still drops 3 | Pending |

@@ -244,6 +244,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 
 	PendingWorldStatPool = 0;
 	PendingLevelDropSources.Reset();
+	SelfHealedBosses.Reset();
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
 	{
 		for (AActor *Actor : *Team)
