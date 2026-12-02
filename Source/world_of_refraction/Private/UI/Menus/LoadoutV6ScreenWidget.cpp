@@ -1377,7 +1377,7 @@ void ULoadoutV6ScreenWidget::RefreshSkillDetails()
 	SetShown(DetailAction, !Action.IsEmpty());
 	DetailHint->SetColorAndOpacity(FSlateColor(bRefused ? WarnColor : DimColor));
 	WoRKeyHints::SetHint(DetailHint, Hint);
-	SetShown(DetailDivider, !Hint.IsEmpty());
+	SetShown(DetailDivider, !Hint.IsEmpty() || !Action.IsEmpty());
 	SetShown(DetailHint, !Hint.IsEmpty());
 }
 

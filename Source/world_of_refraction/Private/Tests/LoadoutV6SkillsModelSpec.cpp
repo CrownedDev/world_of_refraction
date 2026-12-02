@@ -193,6 +193,17 @@ void FLoadoutV6SkillsModelSpec::Define()
 		TestTrue(TEXT("A puts the new spell in the pool"), WoRLoadoutV6Skills::MakeEdit(FireView, FireView.Tiles.Last(), Edit, Refusal) &&
 																WoRLoadoutV6Skills::PutEdit(Changed, Pages.Class, Edit, Refusal));
 		TestTrue(TEXT("the Fire pool, not the innate list"), Changed.BDSpellPools[0].Spells.Num() == SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL && Changed.InnateSpells.Num() == 3);
+
+		// S-58 3c: a swap inside a pool trades the two pool places, the innate list untouched
+		FCombatLoadout Swapped = Pages.Loadout;
+		TArray<FLoadoutV6SkillEdit> Swap;
+		TestTrue(TEXT("pool places 1 and 2 swap"), WoRLoadoutV6Skills::MakeSwap(FireView, 1, 2, Swap, Refusal) &&
+													   WoRLoadoutV6Skills::PutEdit(Swapped, Pages.Class, Swap[0], Refusal) &&
+													   WoRLoadoutV6Skills::PutEdit(Swapped, Pages.Class, Swap[1], Refusal));
+		const TArray<USpellData *> &Before = Pages.Loadout.BDSpellPools[0].Spells;
+		TestTrue(TEXT("they traded in the pool"), Swapped.BDSpellPools[0].Spells[0] == Before[1] && Swapped.BDSpellPools[0].Spells[1] == Before[0] &&
+													  Swapped.InnateSpells == Pages.Loadout.InnateSpells);
+		TestFalse(TEXT("a copy's place isn't a numbered skill to swap"), WoRLoadoutV6Skills::MakeSwap(FireView, 1, Copy.Number, Swap, Refusal));
 		Pages.Loadout = Changed;
 		TestFalse(TEXT("a full pool shows no copies"), WoRLoadoutV6Skills::BuildView(Pages, WoRLoadoutV6Skills::INNATE_ENTRY, 1, 0, {}, {}).Tiles.ContainsByPredicate(
 														   [](const FLoadoutV6SkillTile &Tile) { return Tile.bCopy; }));
