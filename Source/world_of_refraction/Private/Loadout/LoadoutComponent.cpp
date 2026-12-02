@@ -1521,25 +1521,12 @@ TArray<USpellData *> ULoadoutComponent::GetAvailableSpells() const
         UBrokenDarknessManager *BDManager = OwnerActor->FindComponentByClass<UBrokenDarknessManager>();
         if (CharComp && CharComp->IsBrokenDarkness() && BDManager)
         {
+            // S-55
             const ESpellElement Active = BDManager->GetActivePool();
-            TArray<USpellData *> BDResult;
-            if (Active == ESpellElement::Darkness)
-            {
-                BDResult = Loadout.InnateSpells;
-            }
-            else
-            {
-                for (const FBDElementSpellPool &Pool : Loadout.BDSpellPools)
-                {
-                    if (Pool.Element == Active)
-                    {
-                        BDResult = Pool.Spells;
-                        break;
-                    }
-                }
-            }
-            UE_LOG(LogTemp, Verbose, TEXT("[GetAvailableSpells] BD active pool %s — returning %d spells"),
-                   *UEnum::GetValueAsString(Active), BDResult.Num());
+            ESpellElement CastPool = ESpellElement::Darkness;
+            const TArray<USpellData *> BDResult = Loadout.GetBDCastPool(Active, CastPool);
+            UE_LOG(LogTemp, Verbose, TEXT("[GetAvailableSpells] BD active pool %s, casting from %s — returning %d spells"),
+                   *UEnum::GetValueAsString(Active), *UEnum::GetValueAsString(CastPool), BDResult.Num());
             return BDResult;
         }
     }

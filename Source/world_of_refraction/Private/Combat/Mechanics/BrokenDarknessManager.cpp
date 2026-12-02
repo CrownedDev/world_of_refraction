@@ -843,7 +843,13 @@ bool UBrokenDarknessManager::IsElementCastable(AActor *Actor,
 
 	if (CharComp->IsBrokenDarkness() && BDManager)
 	{
-		return Element == BDManager->GetActivePool()
+		// S-55: the pool it casts from (an absorbed element with no spells of its own leaves the Darkness pool)
+		ESpellElement CastPool = BDManager->GetActivePool();
+		if (const ULoadoutComponent *Loadout = Actor ? Actor->FindComponentByClass<ULoadoutComponent>() : nullptr)
+		{
+			Loadout->GetActiveLoadout().GetBDCastPool(BDManager->GetActivePool(), CastPool);
+		}
+		return Element == CastPool
 			|| ULoadoutComponent::HasEquippedSourceForElement(Actor, Element);
 	}
 

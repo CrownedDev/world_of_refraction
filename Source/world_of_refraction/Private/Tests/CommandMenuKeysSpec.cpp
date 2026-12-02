@@ -44,6 +44,7 @@ namespace
 	constexpr int32 MENU_KEYS_INFUSION_LEVELS = 3;
 	constexpr int32 MENU_KEYS_PLENTY_EP = 100;
 	constexpr int32 MENU_KEYS_STRIKE_EP = 10;
+	constexpr int32 MENU_KEYS_BD_KIT_SPELLS = 3;  // S-55: the Refractor kit's Bolt, Mend, Missile
 	constexpr float MENU_KEYS_BUFF_HEAL = 10.0f;
 	const FCrystalId MENU_KEYS_FIRE_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 	constexpr int32 MENU_KEYS_GEM_DURABILITY = 5;
@@ -1241,6 +1242,82 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("pad: A reaches the target pick"), ForwardToTargetPick(EBattleMenuNav::PadAccept));
 		TestTrue(TEXT("pad: A casts on the marked foe"), Press(EBattleMenuNav::PadAccept));
 		TestFalse(TEXT("and leaves the pick"), Menu->IsSingleTargetPickerOpen());
+	});
+
+	It("S-55: a ringless, weaponless Broken Darkness Refractor keeps casting its Generic kit spells after absorbing an element it has no pool for",[this]()
+	{
+		if (!Orchestrator || !Menu)
+		{
+			return;
+		}
+		// The QA party's BD: a born Broken Darkness Refractor, no weapon, no ring, the Refractor kit's spells in its innate places.
+		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+		Data->CharacterClass = ECharacterClass::Caster;
+		Data->InnateElement = ESpellElement::Darkness;
+		Data->bBrokenDarknessInnate = true;
+		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data);
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("Combatants spawned"), Loadout && Foe))
+		{
+			return;
+		}
+		Hero = Loadout->GetOwner();
+		MenuKeysAddLoadout(Foe);
+		UBrokenDarknessManager *BD = Hero->FindComponentByClass<UBrokenDarknessManager>();
+		BD = BD ? BD : FWoRTestWorld::AddComponent<UBrokenDarknessManager>(Hero);
+		BD->InitializeBornBrokenDarkness();
+		UInventoryComponent *Inventory = Hero->FindComponentByClass<UInventoryComponent>();
+		if (!TestTrue(TEXT("a saved loadout"), Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)))
+		{
+			return;
+		}
+		FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+		TestTrue(TEXT("no weapon, no ring"), Active.PrimarySlotType != EPrimarySlotType::Weapon && Active.PrimarySlotType != EPrimarySlotType::Ring);
+		for (int32 Index = 0; Index < MENU_KEYS_BD_KIT_SPELLS; ++Index)
+		{
+			USpellData *KitSpell = NewObject<USpellData>(GetTransientPackage());
+			KitSpell->Element = ESpellElement::Generic;
+			KitSpell->BaseEnergyCost = MENU_KEYS_STRIKE_EP;
+			Active.InnateSpells.Add(KitSpell);
+		}
+		Menu->SetCombatOrchestrator(Orchestrator);
+		Orchestrator->StartCombat({Hero}, {Foe});
+		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>();
+		if (!TestTrue(TEXT("the BD's menu is open on turn 1"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero && HeroData))
+		{
+			return;
+		}
+
+		// A guarded Water hit: Water becomes the active pool, and the BD has no Water pool (the boss rerun).
+		BD->GrantAbsorptionEnergy(static_cast<float>(HeroData->MaxEP), ESpellElement::Water);
+		TestEqual(TEXT("Water is the active pool"), BD->GetActivePool(), ESpellElement::Water);
+		TestTrue(TEXT("it has EP"), HeroData->CurrentEP >= MENU_KEYS_STRIKE_EP);
+		TestEqual(TEXT("its kit spells stay listed"), Menu->GetCurrentCapabilities().RefractionSpells.Num(), MENU_KEYS_BD_KIT_SPELLS);
+		TestTrue(TEXT("a Darkness cast is allowed (it casts from the Darkness pool)"),
+				 UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Darkness));
+		TestFalse(TEXT("a Water cast is not (no Water spell to cast)"),
+				  UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Water));
+
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		TestTrue(TEXT("Skills opens"), Menu->PressMenuKey(EPieMenuCategory::Skills));
+		for (int32 Step = 0; Step < MENU_KEYS_MAX_FORWARD_STEPS && !Menu->IsSingleTargetPickerOpen(); ++Step)
+		{
+			if (!ACombatPlayerController::PressMenuNav(View, Menu, EBattleMenuNav::Forward))
+			{
+				break;
+			}
+		}
+		TestTrue(FString::Printf(TEXT("a kit spell reaches its target pick (%s)"), *View->GetCommandMenuString()), Menu->IsSingleTargetPickerOpen());
+		TestTrue(TEXT("E casts it"), ACombatPlayerController::PressMenuNav(View, Menu, EBattleMenuNav::Forward));
+		TestFalse(TEXT("and leaves the pick"), Menu->IsSingleTargetPickerOpen());
+
 	});
 
 	It("B-657 (Q-657): the pad's A is still Attack on the main menu, and the quick attack in its picker", [this]()
