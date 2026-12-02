@@ -1199,7 +1199,7 @@ void FCommandMenuKeysSpec::Define()
 		};
 		const auto OpenRefractions = [this, &Press, &LitLabel](EBattleMenuNav Down)
 		{
-			for (int32 Step = 0; Step < MENU_KEYS_MAX_FORWARD_STEPS && !Menu->IsAtMainMenu(); ++Step)
+			for (int32 Step = 0; Step <= MENU_KEYS_MAX_FORWARD_STEPS && !Menu->IsAtMainMenu(); ++Step)
 			{
 				Menu->PressMenuKey(EPieMenuCategory::Back);
 			}
@@ -1223,11 +1223,14 @@ void FCommandMenuKeysSpec::Define()
 			return Menu->IsSingleTargetPickerOpen();
 		};
 
+		TestEqual(TEXT("a born Broken Darkness member starts the fight at 0 EP (PA-18)"), HeroData->CurrentEP, 0);
 		HeroData->CurrentEP = 0;
 		Menu->RefreshMenu();
 		TestTrue(TEXT("no EP: Refractions still opens"), OpenRefractions(EBattleMenuNav::RowDown));
 		TestFalse(TEXT("no EP: no target pick"), ForwardToTargetPick(EBattleMenuNav::Forward));
-		TestTrue(TEXT("no EP: the spell is greyed (its row says Not enough EP)"), View->GetCommandMenuString().Contains(TEXT("(greyed)")));
+		const FString NoEPMenu = View->GetCommandMenuString();
+		TestTrue(FString::Printf(TEXT("no EP: the spell is greyed and says Not enough EP (%s)"), *NoEPMenu),
+				 NoEPMenu.Contains(TEXT("Not enough EP")) && NoEPMenu.Contains(TEXT("(greyed)")));
 
 		HeroData->CurrentEP = HeroData->MaxEP;
 		Menu->RefreshMenu();
