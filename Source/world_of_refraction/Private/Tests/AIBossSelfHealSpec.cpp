@@ -85,15 +85,21 @@ void FAIBossSelfHealSpec::Define()
 
 		FAction First;
 		TestTrue(TEXT("a boss near death heals itself"), AI->TrySurvivalBranch(Boss, Loadout, First) && First.SpellData == Mend);
+		TestTrue(TEXT("choosing the heal does not use it up"), Orchestrator->CanSelfHeal(Boss));
+		AI->NoteIfSelfHeal(Boss, First);  // what ExecuteDecision does when it submits the heal
+		TestFalse(TEXT("submitting it does"), Orchestrator->CanSelfHeal(Boss));
 		FAction Second;
-		const bool bSecondSurvival = AI->TrySurvivalBranch(Boss, Loadout, Second);
-		TestTrue(TEXT("the second time it neither heals nor defends: it fights on"),
-				 !bSecondSurvival || (Second.SpellData != Mend && Second.ActionType != EActionType::Defend));
-		TestFalse(TEXT("its Easy random pick has no heal either"), Orchestrator->CanSelfHeal(Boss));
+		TestFalse(TEXT("the second time the survival path neither heals nor defends (no ward or energy item): it fights on"),
+				  AI->TrySurvivalBranch(Boss, Loadout, Second));
+		constexpr float NoHealThreshold = -1.0f;  // the Easy pick's threshold once the heal is used
+		TestEqual(TEXT("its Easy random pick has no heal either"),
+				  UAIDecisionManager::GetEasySpellPicks({Mend}, static_cast<float>(BOSS_LOW_HP) / BossData->MaxHP, NoHealThreshold).Num(), 0);
 
 		Orchestrator->SetEnemyRank(Boss, EEncounterRank::MiniBoss);
 		FAction NotABoss;
 		TestTrue(TEXT("below Boss rank it heals as before"), AI->TrySurvivalBranch(Boss, Loadout, NotABoss) && NotABoss.SpellData == Mend);
+		Orchestrator->SetEncounterRank(EEncounterRank::Boss);
+		TestTrue(TEXT("an ally in a boss fight is never limited"), Orchestrator->CanSelfHeal(Hero) && !Orchestrator->IsBossEnemy(Hero));
 	});
 }
 
