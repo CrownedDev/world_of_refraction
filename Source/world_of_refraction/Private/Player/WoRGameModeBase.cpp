@@ -180,6 +180,10 @@ void AWoRGameModeBase::SyncMemberStandIns(UWorld &World, TArray<TObjectPtr<AComb
         if (!CharComp)
         {
             UE_LOG(LogWoR, Warning, TEXT("[WoRGameMode] No stand-in for %s: its page stays empty"), *Member.CharacterData->GetName());
+            if (StandIn)
+            {
+                StandIn->Destroy();
+            }
             continue;
         }
         CharComp->CharacterData = Member.CharacterData;
@@ -191,7 +195,12 @@ void AWoRGameModeBase::SyncMemberStandIns(UWorld &World, TArray<TObjectPtr<AComb
         StandIn->SetActorEnableCollision(false);
         StandIn->FinishSpawning(FTransform::Identity);
         StandIn->SetActorTickEnabled(false);
-        StandIn->GetCharacterMovement()->Deactivate();
+        if (UCharacterMovementComponent *Movement = StandIn->GetCharacterMovement())
+        {
+            Movement->Deactivate();
+        }
+        // a dressed stand-in (SpiritLook) is never drawn, so its pose never ticks
+        StandIn->GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
         StandIns.Add(StandIn);
         UE_LOG(LogWoR, Log, TEXT("[WoRGameMode] %s has no pawn here: a hidden stand-in %s holds its inventory for the menus (S-61)"),
                *Member.CharacterData->GetName(), *StandIn->GetName());
