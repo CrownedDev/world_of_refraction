@@ -64,6 +64,8 @@ struct FLoadoutV6SkillTab
 enum class ELoadoutV6RowKind : uint8
 {
 	GearHeader,
+	// S-58 step 4: a Refractor's innate spells (bd/1_skills_refractor.png), first under Gear
+	Innate,
 	Entry,
 	AddGear,
 	ItemsHeader,
@@ -117,6 +119,21 @@ namespace WoRLoadoutV6
 
 	// Gear and its cells, the entries, + Add gear, Items, the item rows, + Add item
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Row> BuildOverviewRows(const FLoadoutV2WeaponsPage &Weapons, const FLoadoutV2SkillsPage &Skills);
+
+	// S-58 step 4: the rows above, with the Innate row first under Gear for a member with skill tabs (a Refractor, Broken Darkness)
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Row> BuildOverviewRows(const FLoadoutV6MemberPages &Pages);
+
+	// "Innate: Fire" (the innate element; Darkness for Broken Darkness)
+	WORLD_OF_REFRACTION_API FText GetInnateName(const FLoadoutV6MemberPages &Pages);
+
+	// D-240: the points the innate spells use (and Broken Darkness's pools, CL-35), after the pillar discount
+	WORLD_OF_REFRACTION_API int32 GetInnatePoints(const FLoadoutV6MemberPages &Pages);
+
+	// "Innate · 18 / 24 points" against the live budget (ULoadoutComponent::GetSpellBudget, Q-S59)
+	WORLD_OF_REFRACTION_API FText GetInnatePointsLine(const FLoadoutV6MemberPages &Pages);
+
+	// The Innate row's middle panel: its spells numbered (the school or pool as the source), Element, Points, Skills
+	WORLD_OF_REFRACTION_API FLoadoutV6SetView BuildInnateSetView(const FLoadoutV6MemberPages &Pages);
 
 	WORLD_OF_REFRACTION_API FLoadoutV6SetView BuildSetView(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2WeaponsPage &Weapons,
 														  const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry);
