@@ -40,15 +40,26 @@ struct FVendorScreenChange
 	bool bBetter = true;
 };
 
+// S-31b: the portal shop's fixed chips (mockup): every weapon, every adapter, every item, every apparel
+enum class EVendorStockGroup : uint8
+{
+	None,
+	Weapon,
+	Adapter,
+	Item,
+	Apparel
+};
+
 struct FVendorGridFilter
 {
 	EWoRIconKind Kind = EWoRIconKind::None;
 	EWeaponType WeaponType = EWeaponType::Sword;
+	EVendorStockGroup Group = EVendorStockGroup::None;
 
-	bool IsAll() const { return Kind == EWoRIconKind::None; }
+	bool IsAll() const { return Kind == EWoRIconKind::None && Group == EVendorStockGroup::None; }
 	bool operator==(const FVendorGridFilter &Other) const
 	{
-		return Kind == Other.Kind && (Kind != EWoRIconKind::WeaponType || WeaponType == Other.WeaponType);
+		return Group == Other.Group && Kind == Other.Kind && (Kind != EWoRIconKind::WeaponType || WeaponType == Other.WeaponType);
 	}
 };
 
@@ -79,6 +90,8 @@ struct FVendorScreenRow
 	EItemTier UpgradeTo = EItemTier::F_Tier;
 	TArray<FVendorScreenChange> Changes;
 	TWeakObjectPtr<const USkillDataBase> Skill;
+	// S-31b: this row's own rule line, in place of the page's (an item comes home; bought gear doesn't)
+	FText Rule;
 };
 
 struct FVendorScreenPage
@@ -180,7 +193,8 @@ namespace WoRVendorScreen
 
 	WORLD_OF_REFRACTION_API int32 GetTakeCount(const FVendorScreenRow &Row, bool bWholeStack);
 
-	WORLD_OF_REFRACTION_API TArray<FPauseMenuChip> BuildChips(const UWorld *World);
+	// S-31b: the portal shop shows only the place's currency, with the diamond mark
+	WORLD_OF_REFRACTION_API TArray<FPauseMenuChip> BuildChips(const UWorld *World, EMerchantType Vendor);
 
 	WORLD_OF_REFRACTION_API FString GetVendorScreenString(UWorld *World, EMerchantType Vendor, AActor *Payer = nullptr);
 
@@ -188,7 +202,9 @@ namespace WoRVendorScreen
 
 	WORLD_OF_REFRACTION_API bool HasTileGrid(EVendorScreenTab Tab);
 
-	WORLD_OF_REFRACTION_API TArray<FVendorGridFilter> GetGridFilters(const TArray<FVendorScreenRow> &Rows);
+	WORLD_OF_REFRACTION_API TArray<FVendorGridFilter> GetGridFilters(const TArray<FVendorScreenRow> &Rows, EVendorScreenTab Tab);
+
+	WORLD_OF_REFRACTION_API EVendorStockGroup GetStockGroup(const FVendorScreenRow &Row);
 
 	WORLD_OF_REFRACTION_API bool PassesFilter(const FVendorScreenRow &Row, const FVendorGridFilter &Filter);
 

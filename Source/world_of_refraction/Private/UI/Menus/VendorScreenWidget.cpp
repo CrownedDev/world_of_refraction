@@ -64,6 +64,9 @@ namespace VendorScreenStyle
 	constexpr float TileSize = 93.0f;
 	constexpr float TilePadding = 4.0f;
 	constexpr float TileIconSize = 60.0f;
+	// S-31b: the portal shop's picture in the middle panel (mockup); TODO: tune in PIE
+	constexpr float DetailPictureSize = 120.0f;
+	constexpr float DetailPictureFrameHeight = 160.0f;
 	constexpr float TileMarkInset = 6.0f;
 	constexpr float TileLockRoom = WoRMenuStyle::TileLockBodyWidth + TileMarkInset;  // S-61: a locked tile's name stops left of the lock
 	constexpr float FilterIconSize = 36.0f;
@@ -251,6 +254,20 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(MiddleColumn, DetailTitle, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	DetailKind = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(MiddleColumn, DetailKind, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	UBorder *PictureFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+	PictureFrame->SetBrushColor(PlateColor);
+	PictureFrame->SetHorizontalAlignment(HAlign_Center);
+	PictureFrame->SetVerticalAlignment(VAlign_Center);
+	DetailPicture = MakeIcon(WidgetTree, DetailPictureSize);
+	UImage *PictureCentre = nullptr;
+	PictureFrame->SetContent(MakeIconStack(WidgetTree, DetailPicture, DetailPictureSize, PictureCentre));
+	DetailPictureCentre = PictureCentre;
+	USizeBox *PictureBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+	PictureBox->SetHeightOverride(DetailPictureFrameHeight);  // the panel's width, a fixed height
+	PictureBox->AddChild(PictureFrame);
+	DetailPictureFrame = PictureBox;
+	AddToColumn(MiddleColumn, DetailPictureFrame, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	SetShown(DetailPictureFrame, false);
 	DetailLines = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(MiddleColumn, DetailLines, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	DetailEffectIcon = MakeIcon(WidgetTree, TierBadgeSize);
@@ -279,6 +296,9 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(PanelColumn, DetailPay, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	DetailChanges = MakeWrappedText(WidgetTree, LineFontSize, TextColor);
 	AddToColumn(PanelColumn, DetailChanges, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	DetailShort = MakeWrappedText(WidgetTree, LineFontSize, WarnColor);
+	AddToColumn(PanelColumn, DetailShort, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	SetShown(DetailShort, false);
 	BuyForButton = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 	BuyForButton->SetBrushColor(PlateColor);
 	BuyForButton->SetPadding(FMargin(RowPadding));
@@ -562,7 +582,7 @@ void UVendorScreenWidget::RefreshData()
 	}
 	SelectedRow = Page.Rows.Num() > 0 ? FMath::Clamp(SelectedRow, 0, Page.Rows.Num() - 1) : 0;
 	const FVendorGridFilter Picked = Filters.IsValidIndex(FilterIndex) ? Filters[FilterIndex] : FVendorGridFilter();
-	Filters = IsTileGrid() ? WoRVendorScreen::GetGridFilters(Page.Rows) : TArray<FVendorGridFilter>();
+	Filters = IsTileGrid() ? WoRVendorScreen::GetGridFilters(Page.Rows, GetTab()) : TArray<FVendorGridFilter>();
 	FilterIndex = FMath::Max(0, Filters.IndexOfByKey(Picked));
 	bOnFilters = bOnFilters && Filters.Num() > 1;
 	UpdateShownRows();
@@ -576,7 +596,7 @@ void UVendorScreenWidget::RefreshData()
 	TitleText->SetText(WoRGameNames::GetMerchantTypeName(Vendor));
 	VendorLineText->SetText(WoRVendorScreen::GetVendorLine(Vendor));
 	TArray<FText> Chips;
-	for (const FPauseMenuChip &Chip : WoRVendorScreen::BuildChips(World))
+	for (const FPauseMenuChip &Chip : WoRVendorScreen::BuildChips(World, Vendor))
 	{
 		Chips.Add(FText::Format(LOCTEXT("Chip", "{0} {1}"), Chip.Value, Chip.Label));
 	}
@@ -770,8 +790,10 @@ void UVendorScreenWidget::RefreshGrid()
 		}
 		const FVendorScreenRow &Row = Page.Rows[ShownRows[Index]];
 		const bool bRefused = !Row.Refusal.IsEmpty();
-		const bool bPicture = SetIcon(Tile.Icon.Get(), WoRIcons::Find(Row.Icon));
-		SetIcon(Tile.IconCentre.Get(), bPicture ? WoRIcons::FindCentre(Row.Icon) : nullptr);
+		// S-31b: as the v6 grid's item tile (GetItemIcon), a potion without a picture of its own shows its effect's
+		UTexture2D *Own = WoRIcons::Find(Row.Icon);
+		const bool bPicture = SetIcon(Tile.Icon.Get(), Own ? Own : WoRIcons::Find(Row.EffectIcon));
+		SetIcon(Tile.IconCentre.Get(), Own ? WoRIcons::FindCentre(Row.Icon) : nullptr);
 		Tile.Icon->SetColorAndOpacity(FLinearColor(1.0f, 1.0f, 1.0f, bRefused ? LockedTileOpacity : 1.0f));
 		Tile.Word->SetText(Row.Name);
 		Tile.Word->SetColorAndOpacity(FSlateColor(bRefused ? OffColor : DimColor));
@@ -914,6 +936,7 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	switch (GetTab())
 	{
 	case EVendorScreenTab::Buy:
+	case EVendorScreenTab::PortalBuy:
 		Title = What;
 		break;
 	case EVendorScreenTab::ItemSlots:
@@ -957,12 +980,28 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	DetailKind->SetText(Focused ? Row.KindLine : FText::GetEmpty());
 	SetShown(DetailKind, Focused && !Row.KindLine.IsEmpty());
 	TArray<FText> Changes;
+	TArray<FText> Shorts;
 	for (const FVendorScreenChange &Change : Row.Changes)
 	{
+		// S-31b: a change with no after-value is a shortfall: orange, no arrow
+		if (Change.New.IsEmpty())
+		{
+			Shorts.Add(FText::Format(LOCTEXT("ShortLine", "{0}:  {1}"), Change.Label, Change.Old));
+			continue;
+		}
 		Changes.Add(FText::Format(LOCTEXT("ChangeLine", "{0}:  {1}  →  {2}"), Change.Label, Change.Old, Change.New));
 	}
 	DetailChanges->SetText(FText::Join(FText::FromString(TEXT("\n")), Changes));
 	SetShown(DetailChanges, Focused && !Changes.IsEmpty());
+	DetailShort->SetText(FText::Join(FText::FromString(TEXT("\n")), Shorts));
+	SetShown(DetailShort, Focused && !Shorts.IsEmpty());
+	// S-31b: the portal shop's big picture, as the tile's (a potion's is its effect's)
+	const bool bPictureTab = Focused && GetTab() == EVendorScreenTab::PortalBuy;
+	UTexture2D *OwnPicture = bPictureTab ? WoRIcons::Find(Row.Icon) : nullptr;
+	UTexture2D *Picture = OwnPicture ? OwnPicture : bPictureTab ? WoRIcons::Find(Row.EffectIcon) : nullptr;
+	SetIcon(DetailPicture, Picture);
+	SetIcon(DetailPictureCentre, OwnPicture ? WoRIcons::FindCentre(Row.Icon) : nullptr);
+	SetShown(DetailPictureFrame, Picture != nullptr);
 	SetIcon(DetailEffectIcon, EffectIcon);
 	DetailEffectText->SetText(EffectIcon ? Row.Note : FText::GetEmpty());
 	SetShown(DetailEffectRow, EffectIcon != nullptr);
@@ -988,8 +1027,9 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 		WoRKeyHints::SetHint(WholeStackText, bWholeStack ? FText::FormatNamed(LOCTEXT("WholeStackOn", "{Toggle}  Whole stack: on (all {Count})"), TEXT("Count"), FText::AsNumber(Row.Row.Count))
 											: LOCTEXT("WholeStackOff", "{Toggle}  Whole stack: off (one at a time)"));
 	}
-	RuleText->SetText(Page.Rule);
-	SetShown(RuleText, !Page.Rule.IsEmpty());
+	const FText &Rule = Focused && !Row.Rule.IsEmpty() ? Row.Rule : Page.Rule;  // S-31b
+	RuleText->SetText(Rule);
+	SetShown(RuleText, !Rule.IsEmpty());
 	StatusText->SetText(Status);
 	StatusText->SetColorAndOpacity(FSlateColor(bStatusIsRefusal ? WarnColor : GoodColor));
 	SetShown(StatusText, !Status.IsEmpty());
