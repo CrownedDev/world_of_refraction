@@ -1,7 +1,9 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Rings/RingData.h"
+#include "WoRGameNames.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/SpellPoolConstants.h"
@@ -157,6 +159,26 @@ void FLoadoutV6ModelSpec::Define()
 		const FLoadoutV6SetView Plain = WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Generic, Weapons, FLoadoutV2SkillsPage(), 1);
 		const FLoadoutV6Stat *PlainSpeed = Plain.Stats.FindByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("Speed"); });
 		TestTrue(TEXT("step 3 (2c PIE): a weapon with no speed bonus reads a dash, not 0"), PlainSpeed && PlainSpeed->Value.ToString() == TEXT("—"));
+	});
+
+	It("S-58 5b PIE: an evolution's overview row has its element gem and names its crystal once", [this]()
+	{
+		FCombatLoadout Loadout;
+		Loadout.PrimarySlotType = EPrimarySlotType::Evolution;
+		UEvolutionItemData *Ironheart = NewObject<UEvolutionItemData>(GetTransientPackage());
+		Ironheart->ItemName = TEXT("Ironheart");
+		Ironheart->CrystalType = ECrystalType::Citrine;
+		Loadout.PrimaryEvolution.Item = Ironheart;
+		Loadout.PrimaryEvolution.Tier = EItemTier::A_Tier;
+		const FLoadoutV2WeaponsPage Weapons = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Caster);
+		const TArray<FLoadoutV6Row> Rows = WoRLoadoutV6::BuildOverviewRows(Weapons, FLoadoutV2SkillsPage());
+		const FLoadoutV6Row *Row = Rows.FindByPredicate([](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::Entry; });
+		if (!TestNotNull(TEXT("the evolution row"), Row)) return;
+		TestTrue(TEXT("its element gem"), Row->Icon.Kind == ELoadoutV2IconKind::Element && Row->Icon.Element == Ironheart->GetAssociatedElement());
+		const FString Crystal = FString::Printf(TEXT("%s (%s)"), *WoRGameNames::GetCrystalTypeName(ECrystalType::Citrine).ToString(), *WoRGameNames::GetTierLetter(EItemTier::A_Tier).ToString());
+		const FString Line = Row->Line.ToString();
+		TestEqual(TEXT("the kind, then the crystal once, then the element"), Line,
+				  FString::Printf(TEXT("Evolution · %s · %s"), *Crystal, *WoRGameNames::GetElementName(Ironheart->GetAssociatedElement()).ToString()));
 	});
 
 	It("S-58 step 2: the overview's left list: Gear with its cells, entries with their chips, Add gear, Items, item rows, Add item", [this]()
