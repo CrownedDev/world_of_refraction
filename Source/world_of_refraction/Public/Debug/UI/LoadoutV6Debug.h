@@ -6,5 +6,6 @@ class UWorld;
 
 namespace LoadoutV6Debug
 {
-	WORLD_OF_REFRACTION_API void PrintOverviews(UWorld *World);
+	// Pick: a party slot number or part of a member's name; empty prints the whole party
+	WORLD_OF_REFRACTION_API void PrintOverviews(UWorld *World, const FString &Pick = FString());
 }
