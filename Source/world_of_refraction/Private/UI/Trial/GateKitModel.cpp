@@ -435,7 +435,8 @@ FString WoRGateKit::GetGateKitString(UWorld *World)
 	for (const FGateKitMember &Member : GatherMembers(World))
 	{
 		const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
-		const FStartKitPick Pick = Kit ? PickFromKit(*Kit) : (List ? MakeDefaultPick(Member.Class, *List) : FStartKitPick());
+		FStartKitPick Pick = Kit ? PickFromKit(*Kit) : (List ? MakeDefaultPick(Member.Class, *List) : FStartKitPick());
+		Pick.ExtraCells = GetExtraCells(GI);
 		TArray<FString> Lines;
 		for (const FText &Line : GetRowLines(Member.Class, Pick))
 		{

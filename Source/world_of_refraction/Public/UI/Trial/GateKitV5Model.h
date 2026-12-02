@@ -44,7 +44,7 @@ namespace WoRGateKitV5
 	/** The lit entry's "In this set" pieces and numbered skills, and the right panel's numbers. Row: a row of BuildOverviewRows. */
 	WORLD_OF_REFRACTION_API FLoadoutV6SetView BuildSetView(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
-	/** The cells the picked gear costs (D-287's gear costs; a start piece has no crystal yet), against LoadoutConstants::LOADOUT_TOTAL_BUDGET. */
+	/** The cells the picked gear costs (D-287's gear costs; a start piece has no crystal yet), against GetCellBudget. */
 	WORLD_OF_REFRACTION_API int32 GetCellsUsed(ECharacterClass Class, const FStartKitPick &Pick);
 
 	/** S-33f (D-293.1): the class's budget plus the Void Market's extra cells (Pick.ExtraCells). */

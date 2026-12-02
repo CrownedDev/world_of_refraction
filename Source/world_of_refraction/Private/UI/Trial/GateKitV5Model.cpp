@@ -885,7 +885,8 @@ static FAutoConsoleCommandWithWorld GGateKitV5PrintCommand(
 		for (const FGateKitMember &Member : WoRGateKit::GatherMembers(World))
 		{
 			const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
-			const FStartKitPick Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : List ? WoRGateKit::MakeDefaultPick(Member.Class, *List) : FStartKitPick();
+			FStartKitPick Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : List ? WoRGateKit::MakeDefaultPick(Member.Class, *List) : FStartKitPick();
+			Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
 			const TMap<FCrystalId, int32> Owned = Pool ? Pool->GetPouch(Member.Key).Stacks : TMap<FCrystalId, int32>();
 			Out += FString::Printf(TEXT("\n%s (%s, %s):%s"), *Member.Name.ToString(), *WoRGameNames::GetCharacterClassName(Member.Class).ToString(),
 								   Kit ? TEXT("set") : TEXT("not set"), *WoRGateKitV5::GetOverviewString(Member.Class, Member.InnateElement, Pick, Owned));
