@@ -167,6 +167,23 @@ TArray<UAbilityData *> FCombatLoadout::GetAllAbilities() const
     return Result;
 }
 
+const TArray<USpellData *> &FCombatLoadout::GetBDCastPool(ESpellElement Active, ESpellElement &OutPoolElement) const
+{
+    if (Active != ESpellElement::Darkness)
+    {
+        for (const FBDElementSpellPool &Pool : BDSpellPools)
+        {
+            if (Pool.Element == Active && Pool.Spells.ContainsByPredicate([](const USpellData *Spell) { return Spell != nullptr; }))
+            {
+                OutPoolElement = Active;
+                return Pool.Spells;
+            }
+        }
+    }
+    OutPoolElement = ESpellElement::Darkness;
+    return InnateSpells;
+}
+
 TArray<USpellData *> FCombatLoadout::GetAllSpells() const
 {
     TArray<USpellData *> Result;

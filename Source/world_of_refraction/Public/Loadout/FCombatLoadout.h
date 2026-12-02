@@ -216,6 +216,12 @@ struct WORLD_OF_REFRACTION_API FCombatLoadout
 
     TArray<USpellData *> GetAllSpells() const;
 
+    /**
+     * S-55: the pool a Broken Darkness caster casts from with Active as its active (last absorbed) element:
+     * that element's pool, or the Darkness pool (InnateSpells) when Active is Darkness or its pool has no spell.
+     */
+    const TArray<USpellData *> &GetBDCastPool(ESpellElement Active, ESpellElement &OutPoolElement) const;
+
     TArray<FItemLoadoutSlot> GetUsableItemSlots() const;
 
     int32 GetTotalItemUses() const;
