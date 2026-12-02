@@ -12,6 +12,7 @@
 #include "Engine/Texture2D.h"
 #include "Inventory/InventoryData.h"
 #include "Loadout/FSavedLoadout.h"
+#include "Loadout/LoadoutRules.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "WoRGameNames.h"
@@ -343,17 +344,34 @@ namespace
 FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick)
 {
 	FClassDefaultLoadout Kit;
-	if (Class == ECharacterClass::Generic && Pick.Weapon)
+	if (Class == ECharacterClass::Caster)
 	{
-		Kit.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
-		FClassDefaultPiece &Main = Kit.Pieces[WornGearLayout::PRIMARY_INDEX];
-		Main.Piece = Pick.Weapon;
-		Main.SkillPicks = FirstSet(Pick.Skills, StartKitRules::GENERIC_SKILLS);
-		Kit.ActiveIndex = WornGearLayout::PRIMARY_INDEX;
+		Kit.InnateSpellPicks = FirstSet(Pick.Spells, StartKitRules::REFRACTOR_SPELLS);
 	}
-	else if (Class == ECharacterClass::Resonator)
+	else
 	{
-		const TArray<TObjectPtr<URingData>> Adapters = FirstSet(Pick.Adapters, StartKitRules::RESONATOR_ADAPTERS);
+		// D-293.1: cells buy starting gear (D-287 costs): the weapon, then the rings, while the class carries more and the cells last.
+		// TODO: S-33f: the Void Market's extra cells (VoidMarketUpgrades.md, Cells) and a Generic's second weapon set (MaxWeapons 2)
+		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+		int32 CellsLeft = Limits.Budget;
+		if (Pick.Weapon && Limits.MaxWeapons > 0 && Limits.WeaponCost <= CellsLeft)
+		{
+			Kit.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
+			FClassDefaultPiece &Main = Kit.Pieces[WornGearLayout::PRIMARY_INDEX];
+			Main.Piece = Pick.Weapon;
+			Main.SkillPicks = FirstSet(Pick.Skills, StartKitRules::GENERIC_SKILLS);
+			Kit.ActiveIndex = WornGearLayout::PRIMARY_INDEX;
+			CellsLeft -= Limits.WeaponCost;
+		}
+		TArray<TObjectPtr<URingData>> Adapters;
+		for (const TObjectPtr<URingData> &Ring : FirstSet(Pick.Adapters, Limits.MaxAdapters))
+		{
+			if (Limits.AdapterCost <= CellsLeft)
+			{
+				Adapters.Add(Ring);
+				CellsLeft -= Limits.AdapterCost;
+			}
+		}
 		if (!Adapters.IsEmpty())
 		{
 			Kit.Pieces.SetNum(WornGearLayout::FIRST_ADAPTER_INDEX + Adapters.Num());
@@ -361,12 +379,12 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 			{
 				Kit.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX + Index].Piece = Adapters[Index];
 			}
-			Kit.ActiveIndex = WornGearLayout::FIRST_ADAPTER_INDEX;
+			// a Resonator starts with a ring in hand; a Generic with its weapon when it has one
+			if (Class == ECharacterClass::Resonator || !Kit.Pieces[WornGearLayout::PRIMARY_INDEX].Piece)
+			{
+				Kit.ActiveIndex = WornGearLayout::FIRST_ADAPTER_INDEX;
+			}
 		}
-	}
-	else if (Class == ECharacterClass::Caster)
-	{
-		Kit.InnateSpellPicks = FirstSet(Pick.Spells, StartKitRules::REFRACTOR_SPELLS);
 	}
 	// D-297.1, D-297.6: every class brings item kinds from its inventory (D-292's free Energy Potion is gone, D-297.3).
 	for (const FCrystalId &Item : Pick.Items)
