@@ -112,6 +112,27 @@ FLoadoutV6MemberPages WoRLoadoutV6::BuildMemberPages(UWorld *World, const FLoado
 	return Pages;
 }
 
+TArray<FInventoryScreenTile> WoRLoadoutV6::BuildItemTiles(UWorld *World, FName MemberKey)
+{
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Pool)
+	{
+		return {};
+	}
+	// the inventory screen's pouch page (its ticks, facts and notes), less what has no use in a fight
+	TArray<FInventoryScreenTile> Tiles = WoRInventoryScreen::BuildPage(World, MemberKey, EInventoryScreenTab::Pouch).Tiles;
+	Tiles.RemoveAll([](const FInventoryScreenTile &Tile) { return !Tile.IsStack() || !UPoolSubsystem::CanBeFightItem(Tile.Row.Item); });
+	const TArray<FCrystalId> &Picked = Pool->GetFightItems(WoRGive::GetPouchKey(World, MemberKey));
+	const auto PickOrder = [&Picked](const FInventoryScreenTile &Tile)
+	{
+		const int32 At = Picked.IndexOfByKey(Tile.Row.Item);
+		return At == INDEX_NONE ? Picked.Num() : At;
+	};
+	Tiles.StableSort([&PickOrder](const FInventoryScreenTile &A, const FInventoryScreenTile &B) { return PickOrder(A) < PickOrder(B); });
+	return Tiles;
+}
+
 FText WoRLoadoutV6::GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry)
 {
 	const int32 Entry = WoRLoadoutV2Skills::FindEntryFor(Skills, WeaponEntry);

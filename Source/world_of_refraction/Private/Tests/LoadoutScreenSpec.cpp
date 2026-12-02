@@ -352,6 +352,18 @@ void FLoadoutScreenSpec::Define()
 		const TArray<FLoadoutScreenChoice> Stones = WoRLoadoutScreen::BuildSocketChoices(Loadout, ECharacterClass::Generic, Hammer, LoadoutScreenSockets::STONE,
 																						Carried, {Free}, {});
 		TestTrue(TEXT("the stone socket takes the stone only"), Stones.Num() == 1 && Stones[0].Crystal == Stone);
+		// Q-S68: a consume-only stone is offered locked, with the reason, and the put rule refuses it
+		const FCrystalId Healing(ECrystalType::HealingStone, EItemTier::F_Tier);
+		const TMap<FCrystalId, int32> CarriedHealing = {{Stone, 1}, {Healing, 1}};
+		const TArray<FLoadoutScreenChoice> WithHealing = WoRLoadoutScreen::BuildSocketChoices(Loadout, ECharacterClass::Generic, Hammer, LoadoutScreenSockets::STONE,
+																							   CarriedHealing, {}, {});
+		const FLoadoutScreenChoice *HealingChoice = WithHealing.FindByPredicate([&Healing](const FLoadoutScreenChoice &Each) { return Each.Crystal == Healing; });
+		if (TestNotNull(TEXT("the Healing Stone is listed"), HealingChoice))
+		{
+			TestEqual(TEXT("locked: consume only"), HealingChoice->Refusal.ToString(), FString(TEXT("Consume only: use it in a fight")));
+			FCombatLoadout Tried = Loadout;
+			TestFalse(TEXT("the put rule refuses it"), WoRLoadoutScreen::PutSocketChoice(Tried, ECharacterClass::Generic, Hammer, LoadoutScreenSockets::STONE, *HealingChoice));
+		}
 		// Q-648
 		const FLoadoutScreenRow &Sword = Page.Rows[LOADOUT_SCREEN_TEST_FIRST];
 		const TArray<FLoadoutScreenChoice> Swaps =

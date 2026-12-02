@@ -44,6 +44,12 @@ namespace GearSockets
 		return Accepted == ECrystalType::None || !CrystalTypeHelpers::IsGemType(Crystal) || Crystal == Accepted;
 	}
 
+	// Q-S68 (D-252): a stone used up in a fight, never put in a weapon's or adapter's socket (apparel takes no stones, ApparelRules::CanSocket)
+	inline bool IsConsumeOnly(ECrystalType Type)
+	{
+		return Type == ECrystalType::HealingStone;
+	}
+
 	inline const TCHAR *GetSocketName(EGearSocket Socket)
 	{
 		switch (Socket)
