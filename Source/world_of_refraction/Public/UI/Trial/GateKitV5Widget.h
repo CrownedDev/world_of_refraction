@@ -1,11 +1,12 @@
 // S-33 step 2: the Gate's Starting equipment v5 overview (run/gate/kit/v5/BUILD.md §0, 0_overview.png), drawn from WoRGateKitV5.
 // Behind wor.UI.GateKitV5 (default 0: the Gate still opens the old row page) until Crown's PIE pass.
-// TODO: S-33 steps 3-5: the gear view, the skills view and the item picker; until then A on a row opens the old row page for that member.
+// Step 3: the gear view (§1, 1_gear.png), A on a gear entry.
+// TODO: S-33 steps 4-5: the skills view and the item picker; until then A on the Innate entry or an item opens the old row page.
 
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/Menus/LoadoutV6Model.h"
+#include "UI/Trial/GateKitV5Model.h"
 #include "UI/Trial/GateKitModel.h"
 #include "UI/WoRActivatableWidget.h"
 #include "GateKitV5Widget.generated.h"
@@ -33,8 +34,20 @@ public:
 	void Load();
 	void MoveMember(int32 Delta);
 	void MoveRow(int32 Delta);
-	/** Step 2: opens the old row page on this member (its gear, skill and item rows change there). */
+	/** Step 3: A on a gear entry opens its gear view; elsewhere (Innate, items) the old row page on this member, until steps 4-5. */
 	void PressSelect();
+
+	// S-33 step 3: the gear view (BUILD.md §1): LB / RB slot, arrows piece, A put in (saved at once), B back to the overview
+	bool IsInGear() const { return GearRow != INDEX_NONE; }
+	void MoveGearTab(int32 Delta);
+	void MoveGearTile(int32 DeltaX, int32 DeltaY);
+	void PressPut();
+	void LeaveGear();
+	const TArray<FLoadoutV6GearTab> &GetGearTabs() const { return GearTabs; }
+	int32 GetGearTab() const { return GearTab; }
+	const TArray<FGateKitV5Tile> &GetGearTiles() const { return GearTiles; }
+	int32 GetGearTile() const { return GearTile; }
+	const FStartKitPick &GetPick() const { return Pick; }
 
 	int32 GetMemberIndex() const { return MemberIndex; }
 	int32 GetRow() const { return Row; }
@@ -45,6 +58,8 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	/** Back from the old row page opened on top: its changes show here. */
 	virtual void NativeOnActivated() override;
+	/** B in the gear view goes back to the overview, not out of the screen. */
+	virtual bool NativeOnHandleBackAction() override;
 	virtual UWidget *NativeGetDesiredFocusTarget() const override;
 	virtual FReply NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
@@ -58,6 +73,10 @@ private:
 	void RefreshSet(const FLoadoutV6SetView *View);
 	void RefreshDetails(const FLoadoutV6SetView *View);
 	int32 FindRowUnder(const FPointerEvent &MouseEvent) const;
+	void RefreshGearTiles();
+	void RefreshGear();
+	void RefreshGearDetails();
+	int32 FindTileUnder(const FPointerEvent &MouseEvent) const;
 	const FGateKitMember *GetMember() const { return Members.IsValidIndex(MemberIndex) ? &Members[MemberIndex] : nullptr; }
 	const FLoadoutV6Row *GetLitRow() const { return Rows.IsValidIndex(Row) ? &Rows[Row] : nullptr; }
 
@@ -70,6 +89,13 @@ private:
 	int32 Row = INDEX_NONE;
 	// step 2: the old row page A opened, read back on return for its member
 	TWeakObjectPtr<class UGateKitWidget> OldPage;
+
+	// S-33 step 3: the gear view's entry row, its slot tabs and the lit slot's starter choices
+	int32 GearRow = INDEX_NONE;
+	TArray<FLoadoutV6GearTab> GearTabs;
+	int32 GearTab = 0;
+	TArray<FGateKitV5Tile> GearTiles;
+	int32 GearTile = 0;
 
 	// built once (the TransBuffer gotcha), filled per refresh
 	UPROPERTY(Transient)
@@ -146,4 +172,36 @@ private:
 	TObjectPtr<UTextBlock> DetailHint;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HintsBar;
+
+	// S-33 step 3: the gear view's middle panel (shown instead of the set) and the right panel's picture
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> SetPanel;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> GearPanel;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GearTitle;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> GearTabBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> GearTabLabels;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> GearGridRows;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> TileBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> TileFrames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> TileIcons;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> TileTiers;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> TileTicks;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GearEmpty;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GearHintText;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> DetailPictureBox;
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> DetailPicture;
 };

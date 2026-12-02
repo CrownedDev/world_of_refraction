@@ -7,7 +7,24 @@
 #include "CoreMinimal.h"
 #include "Character/ECharacterClass.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "UI/Menus/LoadoutV6GearModel.h"
 #include "UI/Menus/LoadoutV6Model.h"
+
+class UEquipmentDataBase;
+class UTexture2D;
+
+// S-33 step 3: one piece of the gear view's grid (BUILD.md §1): a starter list choice for the lit slot
+struct FGateKitV5Tile
+{
+	UEquipmentDataBase *Piece = nullptr;
+	FText Name;
+	// the piece's own picture; else Icon (its type or adapter frame)
+	UTexture2D *Picture = nullptr;
+	FWoRIcon Icon;
+	EItemTier Tier = EItemTier::F_Tier;
+	// in the set now: ticked
+	bool bInSet = false;
+};
 
 namespace WoRGateKitV5
 {
@@ -28,6 +45,23 @@ namespace WoRGateKitV5
 
 	/** S-33 step 2: the old row page's row (UGateKitWidget, WoRGateKit::GetRowKind) for a v5 row, so A lands on the same pick there. */
 	WORLD_OF_REFRACTION_API int32 GetOldRow(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
+
+	/** S-33 step 3: the gear view's slot tabs for an entry row: a Generic's Main hand, Off hand, Augment, Augment; a ring's Adapter and
+	 *  Crystal. A place the set has nothing in is dim (bEmpty). None for the Innate entry (it has no gear). */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTab> BuildGearTabs(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
+
+	/** The starter list's choices for the slot (BUILD.md §1), the one in the set ticked. Today only Main hand (the list's weapons) and
+	 *  Adapter (its rings) have choices. TODO: S-33 (D-293.1): off hands, augments and crystals once a start set has them. */
+	WORLD_OF_REFRACTION_API TArray<FGateKitV5Tile> BuildGearTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick,
+																 const FLoadoutV6Row &Row, ELoadoutV6GearSlot Slot);
+
+	/** Puts the tile's piece in the slot; a new weapon keeps only the skills it can slot. False when nothing changed. */
+	WORLD_OF_REFRACTION_API bool PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, const FLoadoutV6Row &Row,
+										  ELoadoutV6GearSlot Slot, const FGateKitV5Tile &Tile);
+
+	/** The right panel for a tile: "F  ·  Main hand  ·  Sword", then Power, Scaling, Speed, Cells. */
+	WORLD_OF_REFRACTION_API FText GetTileSubLine(const FGateKitV5Tile &Tile, const FText &SlotName);
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildTileStats(ECharacterClass Class, const FGateKitV5Tile &Tile);
 
 	WORLD_OF_REFRACTION_API FString GetOverviewString(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned);
 }

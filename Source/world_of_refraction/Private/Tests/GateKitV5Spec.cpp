@@ -138,6 +138,65 @@ void FGateKitV5Spec::Define()
 		TestEqual(TEXT("Items · 2 of 2 slots"), Header ? Header->Chip.ToString() : FString(), FString::Printf(TEXT("2 of %d slots"), StartKitRules::STARTER_ITEM_KINDS));
 	});
 
+	It("S-33 step 3: a Generic's gear view lists the starter weapons for Main hand, ticks the one in the set, and a new one keeps only its skills", [this]()
+	{
+		UWeaponData *Sword = NewNamed<UWeaponData>(TEXT("Sword"));
+		Sword->WeaponType = EWeaponType::Sword;
+		UWeaponData *Axe = NewNamed<UWeaponData>(TEXT("Axe"));
+		Axe->WeaponType = EWeaponType::Axe;
+		UAbilityData *Slash = NewNamed<UAbilityData>(TEXT("Slash"));
+		Slash->RequiredWeaponType = EWeaponType::Sword;
+		UAbilityData *Chop = NewNamed<UAbilityData>(TEXT("Chop"));
+		Chop->RequiredWeaponType = EWeaponType::Axe;
+		FClassStarterList List;
+		List.Weapons = {Sword, Axe};
+		List.Abilities = {Slash, Chop};
+		Pick.Weapon = Sword;
+		Pick.Skills = {Slash};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *Entry = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		if (!TestNotNull(TEXT("the weapon entry"), Entry))
+		{
+			return;
+		}
+		const TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *Entry);
+		TestTrue(TEXT("Main hand filled; Off hand, Augment, Augment dim"), Tabs.Num() == 4 && !Tabs[0].bEmpty && Tabs[1].bEmpty && Tabs[2].bEmpty && Tabs[3].bEmpty);
+		TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Entry, ELoadoutV6GearSlot::MainHand);
+		TestTrue(TEXT("both starter weapons, the sword ticked"), Tiles.Num() == 2 && Tiles[0].bInSet && !Tiles[1].bInSet);
+		TestTrue(TEXT("no choices for the off hand yet"), WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Entry, ELoadoutV6GearSlot::OffHand).IsEmpty());
+		TestFalse(TEXT("putting in the one in the set changes nothing"), WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Entry, ELoadoutV6GearSlot::MainHand, Tiles[0]));
+		TestTrue(TEXT("the axe goes in"), WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Entry, ELoadoutV6GearSlot::MainHand, Tiles[1]));
+		TestTrue(TEXT("the axe in hand with the axe's skill only"), Pick.Weapon == Axe && Pick.Skills.Num() == 1 && Pick.Skills[0] == Chop);
+		const TArray<FLoadoutV6Stat> Stats = WoRGateKitV5::BuildTileStats(ECharacterClass::Generic, Tiles[1]);
+		TestTrue(TEXT("its numbers list Speed and Cells"), Stats.ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("Speed"); }) &&
+															 Stats.ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("Cells"); }));
+	});
+
+	It("S-33 step 3: a ring's gear view swaps that ring only; the Innate entry has no gear view", [this]()
+	{
+		URingData *RingA = NewNamed<URingData>(TEXT("Ring A"));
+		URingData *RingB = NewNamed<URingData>(TEXT("Ring B"));
+		FClassStarterList List;
+		List.Adapters = {RingA, RingB};
+		Pick.Adapters = {RingA, RingA};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *Second = FindRow(Rows, ELoadoutV6RowKind::Entry, 1);
+		if (!TestNotNull(TEXT("the second ring"), Second))
+		{
+			return;
+		}
+		const TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildGearTabs(ECharacterClass::Resonator, Pick, *Second);
+		TestTrue(TEXT("Adapter, Crystal (dim)"), Tabs.Num() == 2 && Tabs[0].Slot == ELoadoutV6GearSlot::Adapter && Tabs[1].bEmpty);
+		const TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Resonator, List, Pick, *Second, ELoadoutV6GearSlot::Adapter);
+		TestTrue(TEXT("put in Ring B"), Tiles.Num() == 2 && WoRGateKitV5::PutPiece(Pick, ECharacterClass::Resonator, List, *Second, ELoadoutV6GearSlot::Adapter, Tiles[1]));
+		TestTrue(TEXT("only the second ring changed"), Pick.Adapters[0] == RingA && Pick.Adapters[1] == RingB);
+
+		Pick = FStartKitPick();
+		const TArray<FLoadoutV6Row> CasterRows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Caster, ESpellElement::Fire, Pick, Owned);
+		const FLoadoutV6Row *Innate = FindRow(CasterRows, ELoadoutV6RowKind::Innate);
+		TestTrue(TEXT("no tabs for the Innate entry"), Innate && WoRGateKitV5::BuildGearTabs(ECharacterClass::Caster, Pick, *Innate).IsEmpty());
+	});
+
 	It("S-33 step 2: maps each v5 row to the old row page's row for the same pick", [this]()
 	{
 		Pick.Items = {FCrystalId(ECrystalType::HealthPotion, EItemTier::F_Tier)};

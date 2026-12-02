@@ -382,6 +382,12 @@ void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClas
 	}
 }
 
+void WoRGateKit::SetWeapon(FStartKitPick &Pick, const FClassStarterList &List, UWeaponData *Weapon)
+{
+	Pick.Weapon = Weapon;
+	FillSkills(Pick, List);
+}
+
 void WoRGateKit::Save(UGameInstance *GameInstance, const FGateKitMember &Member, const FStartKitPick &Pick)
 {
 	UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
