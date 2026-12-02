@@ -365,6 +365,8 @@ private:
     ECombatMenuDepth CurrentDepth = ECombatMenuDepth::Closed;
     bool bIsOpen = false;
     EPieMenuCategory ActiveSubmenuSource = EPieMenuCategory::None;
+    /** D-301: the Broken Darkness pool tab open (None on a school), carried into the cast as FAction::BDCastPool. */
+    ESpellElement ActiveBDPool = ESpellElement::None;
 
     EPieMenuCategory ActiveSubmenuType = EPieMenuCategory::None;
     EPieMenuCategory PendingActionCategory = EPieMenuCategory::None;
@@ -452,7 +454,10 @@ private:
     TArray<FPieMenuButtonData> BuildAbilitySubmenu() const;
     TArray<FPieMenuButtonData> BuildAbilityButtonsFrom(const TArray<UAbilityData *> &Abilities) const;
     TArray<FPieMenuButtonData> BuildSpellButtons(const TArray<USpellData *> &Spells,
-                                                 EPieMenuSpellSchool School) const;
+                                                 EPieMenuSpellSchool School, ESpellElement BDPool = ESpellElement::None) const;
+    /** The school buttons, or a Broken Darkness caster's pool tabs on Refractions (D-301 point 3). */
+    TArray<FPieMenuButtonData> BuildSpellGroupButtons(EPieMenuCategory Source) const;
+    TArray<FPieMenuButtonData> BuildBDPoolButtons() const;
     TArray<FPieMenuButtonData> BuildItemsSubmenu() const;
 
     void OpenAbilitySubmenu();
