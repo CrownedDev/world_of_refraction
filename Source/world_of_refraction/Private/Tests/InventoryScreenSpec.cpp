@@ -34,6 +34,7 @@
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/LoadoutV2Model.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
+#include "UI/Menus/LoadoutV6ScreenWidget.h"
 #include "UI/Menus/VendorScreenModel.h"
 #include "UI/Menus/YesNoBox.h"
 #include "UI/WoRIconTable.h"
@@ -45,6 +46,9 @@ namespace
 	constexpr int32 SCREEN_RECEIVER = 1;
 	constexpr int32 SCREEN_GEM_COUNT = 3;
 	const FCrystalId SCREEN_GEM(ECrystalType::Quartz, EItemTier::F_Tier);
+	// S-58 step 5: the gem kinds from Garnet on, as OneInventorySpec's
+	constexpr int32 SCREEN_GEM_KINDS = 10;
+	const FCrystalId SCREEN_DURABILITY_STONE(ECrystalType::DurabilityStone, EItemTier::F_Tier);
 	const TArray<ECrystalType> SCREEN_FILLER_KINDS = {ECrystalType::Garnet, ECrystalType::Sapphire};
 	const TArray<EItemTier> SCREEN_TIERS = {EItemTier::F_Tier, EItemTier::E_Tier, EItemTier::D_Tier, EItemTier::C_Tier,
 											EItemTier::B_Tier, EItemTier::A_Tier, EItemTier::S_Tier};
@@ -1723,6 +1727,60 @@ void FInventoryScreenSpec::Define()
 			Screen->PressBack();
 			TestTrue(TEXT("Back from its own options goes to its list, the screen stays"), Screen->GetMode() == ELoadoutV2Mode::List && Screen->IsActivated());
 		}
+	});
+
+	It("S-58 step 5: Loadout v6's items view lists the pouch's fight items, picks through the pool and shows its refusal", [this]()
+	{
+		if (!IsReady()) return;
+		const FName Key = KeyOf(SCREEN_MEMBER);
+		// one more than the slots: the first ITEM_SLOTS_START are picked as they are carried, the last is not
+		const int32 Kinds = InventoryConstants::ITEM_SLOTS_START + 1;
+		TArray<FCrystalId> Gems;
+		for (int32 Index = 0; Index < Kinds; ++Index)
+		{
+			Gems.Add(FCrystalId(static_cast<ECrystalType>(static_cast<int32>(ECrystalType::Garnet) + Index % SCREEN_GEM_KINDS),
+								Index < SCREEN_GEM_KINDS ? EItemTier::F_Tier : EItemTier::E_Tier));
+			Pool->CarryOrStore(Key, Gems.Last(), 1);
+		}
+		Pool->CarryOrStore(Key, SCREEN_DURABILITY_STONE, 1);
+		if (!TestEqual(TEXT("every slot picked"), Pool->GetUsedItemSlots(Key), InventoryConstants::ITEM_SLOTS_START)) return;
+
+		const TArray<FInventoryScreenTile> Tiles = WoRLoadoutV6::BuildItemTiles(World(), Key);
+		TestEqual(TEXT("the gems, not the durability stone (no use in a fight)"), Tiles.Num(), Kinds);
+		TestTrue(TEXT("the picked ones first, in pick order"), Tiles.Num() == Kinds && Tiles[0].Row.Item == Pool->GetFightItems(Key)[0] && Tiles[0].bFightItem && !Tiles.Last().bFightItem);
+
+		ULoadoutV6ScreenWidget *Screen = CreateWidget<ULoadoutV6ScreenWidget>(World(), ULoadoutV6ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->ActivateWidget();
+		Screen->Load(Key);
+		if (!TestTrue(TEXT("the member's pages"), Screen->GetPages().bFound)) return;
+
+		// "+ Add item" lights the first not picked; with every slot taken the pool's pick refuses it, the reason shown
+		Screen->OpenItems(INDEX_NONE);
+		TestTrue(TEXT("the items view"), Screen->IsInItems() && !Screen->IsInGear() && !Screen->IsInSkills());
+		if (!TestEqual(TEXT("the eleventh lit"), Screen->GetItemTile(), Kinds - 1)) return;
+		const FCrystalId Eleventh = Screen->GetItemTiles()[Screen->GetItemTile()].Row.Item;
+		Screen->PressPick();
+		TestFalse(TEXT("refused: the slots are full"), Pool->IsFightItem(Key, Eleventh));
+		TestTrue(TEXT("the pool's own refusal shows"), Screen->GetMessage().EqualTo(WoRInventoryScreen::GetFightPickRefusal(World(), Key, Screen->GetItemTiles()[Screen->GetItemTile()])) && !Screen->GetMessage().IsEmpty());
+
+		// an item row lights its own tile; A unpicks it, the light stays on it and the list on "+ Add item"
+		Screen->OpenItems(0);
+		if (!TestEqual(TEXT("the first item row's tile"), Screen->GetItemTile(), 0)) return;
+		const FCrystalId First = Screen->GetItemTiles()[0].Row.Item;
+		Screen->PressPick();
+		TestFalse(TEXT("unpicked"), Pool->IsFightItem(Key, First));
+		TestTrue(TEXT("no refusal"), Screen->GetMessage().IsEmpty() && Screen->IsInItems());
+		TestTrue(TEXT("the light stays on it"), Screen->GetItemTiles().IsValidIndex(Screen->GetItemTile()) && Screen->GetItemTiles()[Screen->GetItemTile()].Row.Item == First);
+		TestTrue(TEXT("the list lights + Add item"), Screen->GetRows().IsValidIndex(Screen->GetRow()) && Screen->GetRows()[Screen->GetRow()].Kind == ELoadoutV6RowKind::AddItem);
+
+		// A again picks it back; the list lights its item row
+		Screen->PressPick();
+		TestTrue(TEXT("picked again"), Pool->IsFightItem(Key, First));
+		TestTrue(TEXT("the list lights its row"), Screen->GetRows().IsValidIndex(Screen->GetRow()) && Screen->GetRows()[Screen->GetRow()].Kind == ELoadoutV6RowKind::Item);
+		Screen->LeaveItems();
+		TestTrue(TEXT("Back: the overview"), !Screen->IsInItems() && Screen->GetItemTiles().IsEmpty());
+		Screen->DeactivateWidget();
 	});
 }
 
