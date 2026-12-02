@@ -250,6 +250,10 @@ void UGateKitV5Widget::RefreshGearTiles()
 	GearTab = GearTabs.IsEmpty() ? 0 : FMath::Clamp(GearTab, 0, GearTabs.Num() - 1);
 	GearTiles = Member && Entry && List && GearTabs.IsValidIndex(GearTab) ? WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot)
 																		  : TArray<FGateKitV5Tile>();
+	// the cursor and A only reach pieces the grid draws
+	const int32 MaxTiles = GateKitV5ScreenStyle::MaxGearRows * GateKitV5ScreenStyle::GearColumns;
+	UE_CLOG(GearTiles.Num() > MaxTiles, LogWoRUI, Warning, TEXT("[GateKitV5] %d choices, the grid shows %d"), GearTiles.Num(), MaxTiles);
+	GearTiles.SetNum(FMath::Min(GearTiles.Num(), MaxTiles));
 	GearTile = GearTiles.IsEmpty() ? 0 : FMath::Clamp(GearTile, 0, GearTiles.Num() - 1);
 }
 
@@ -797,7 +801,6 @@ void UGateKitV5Widget::RefreshGear()
 		GearTabLabels[Index]->SetColorAndOpacity(FSlateColor(bLit ? TextColor : Tab->bEmpty ? OffColor : DimColor));
 	}
 	const int32 Shown = GetShownTiles(GearTiles.Num());
-	UE_CLOG(GearTiles.Num() > TileBoxes.Num(), LogWoRUI, Warning, TEXT("[GateKitV5] %d choices, the grid shows %d"), GearTiles.Num(), TileBoxes.Num());
 	for (int32 GridRow = 0; GridRow < GearGridRows.Num(); ++GridRow)
 	{
 		SetShown(GearGridRows[GridRow], GridRow * GearColumns < Shown);
