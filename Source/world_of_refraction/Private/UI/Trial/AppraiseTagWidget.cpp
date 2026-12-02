@@ -89,6 +89,11 @@ void UAppraiseTagWidget::Close()
 	UE_LOG(LogWoRUI, Log, TEXT("[Appraise] Tag closed"));
 }
 
+UAppraiseTagWidget *UAppraiseTagWidget::GetOpen()
+{
+	return GOpenAppraiseTag.Get();
+}
+
 bool UAppraiseTagWidget::IsLookThroughLeftKey(const FKey &Key)
 {
 	// Not WoRMenuStyle::IsLeftKey: A and the stick walk.
