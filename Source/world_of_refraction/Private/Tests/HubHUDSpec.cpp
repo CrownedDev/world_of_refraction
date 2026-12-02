@@ -361,6 +361,21 @@ void FHubHUDSpec::Define()
 		TestFalse(TEXT("no prompt"), HUD->GetPrompt().bShown);
 		TestFalse(TEXT("no money chip"), HUD->IsMoneyShown());
 	});
+
+	It("S-61: a field message (an Appraise refusal) shows on the HUD's toast, in FText", [this]()
+	{
+		UHubHUDWidget *HUD = CreateWidget<UHubHUDWidget>(TestWorld->GetWorld(), UHubHUDWidget::StaticClass());
+		if (!TestNotNull(TEXT("HUD"), HUD))
+		{
+			return;
+		}
+		// Held like the viewport holds it: dropping the Slate widget runs NativeDestruct, which takes the HUD off screen.
+		const TSharedRef<SWidget> OnScreen = HUD->TakeWidget();
+		const FText Refusal = NSLOCTEXT("HubHUDSpec", "Refusal", "There is no enemy to read here.");
+		TestTrue(TEXT("the toast took the message"), UHubHUDWidget::ShowToast(Refusal));
+		TestEqual(TEXT("and shows it"), HUD->GetToastText().ToString(), Refusal.ToString());
+		HUD->ReleaseSlateResources(true);
+	});
 }
 
 #endif
