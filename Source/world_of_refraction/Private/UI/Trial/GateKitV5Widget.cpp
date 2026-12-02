@@ -15,6 +15,7 @@
 #include "Components/VerticalBox.h"
 #include "Engine/GameInstance.h"
 #include "Equipment/EquipmentDataBase.h"
+#include "Skills/Definitions/SkillDataBase.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
@@ -190,6 +191,7 @@ void UGateKitV5Widget::MoveMember(int32 Delta)
 		MemberIndex = (MemberIndex + Delta + Members.Num()) % Members.Num();
 		Row = INDEX_NONE;
 		GearRow = INDEX_NONE;
+		bSkills = false;
 		RefreshData();
 	}
 }
@@ -217,14 +219,19 @@ void UGateKitV5Widget::PressSelect()
 	{
 		return;
 	}
-	// S-33 step 3: A on a gear entry opens its gear view (BUILD.md §1)
-	if (!WoRGateKitV5::BuildGearTabs(Member->Class, Pick, *Lit).IsEmpty())
+	// S-33 step 3: A on a gear entry opens its gear view (BUILD.md §1); step 4: the Innate entry, with no gear, its skills view (§2)
+	const bool bGear = !WoRGateKitV5::BuildGearTabs(Member->Class, Pick, *Lit).IsEmpty();
+	if (bGear || !WoRGateKitV5::BuildSkillTabs(Member->Class, Pick, *Lit).IsEmpty())
 	{
 		GearRow = Row;
+		bSkills = !bGear;
 		GearTab = 0;
 		GearTile = 0;
 		RefreshGearTiles();
-		UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] Gear view on %s: %d slots, %d choices"), *Lit->Name.ToString(), GearTabs.Num(), GearTiles.Num());
+		// 2_skills.png: the first empty place is lit, so A fills it
+		const int32 Empty = bSkills ? GearTabs.IndexOfByPredicate([](const FLoadoutV6GearTab &Tab) { return Tab.bEmpty; }) : INDEX_NONE;
+		GearTab = Empty != INDEX_NONE ? Empty : GearTab;
+		UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s view on %s: %d tabs, %d choices"), bSkills ? TEXT("Skills") : TEXT("Gear"), *Lit->Name.ToString(), GearTabs.Num(), GearTiles.Num());
 		Refresh();
 		return;
 	}
@@ -246,10 +253,25 @@ void UGateKitV5Widget::RefreshGearTiles()
 	const FGateKitMember *Member = GetMember();
 	const TOptional<FClassStarterList> List = Member ? WoRGateKit::FindStarterList(GetGameInstance()) : TOptional<FClassStarterList>();
 	const FLoadoutV6Row *Entry = Rows.IsValidIndex(GearRow) ? &Rows[GearRow] : nullptr;
-	GearTabs = Member && Entry ? WoRGateKitV5::BuildGearTabs(Member->Class, Pick, *Entry) : TArray<FLoadoutV6GearTab>();
+	if (!Member || !Entry)
+	{
+		GearTabs.Reset();
+	}
+	else
+	{
+		GearTabs = bSkills ? WoRGateKitV5::BuildSkillTabs(Member->Class, Pick, *Entry) : WoRGateKitV5::BuildGearTabs(Member->Class, Pick, *Entry);
+	}
 	GearTab = GearTabs.IsEmpty() ? 0 : FMath::Clamp(GearTab, 0, GearTabs.Num() - 1);
-	GearTiles = Member && Entry && List && GearTabs.IsValidIndex(GearTab) ? WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot)
-																		  : TArray<FGateKitV5Tile>();
+	if (!List || !GearTabs.IsValidIndex(GearTab))
+	{
+		GearTiles.Reset();
+	}
+	else
+	{
+		// the skills view lists the set's whole choice on every place tab; the gear view the lit slot's
+		GearTiles = bSkills ? WoRGateKitV5::BuildSkillTiles(Member->Class, *List, Pick, *Entry)
+							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot);
+	}
 	// the cursor and A only reach pieces the grid draws
 	const int32 MaxTiles = GateKitV5ScreenStyle::MaxGearRows * GateKitV5ScreenStyle::GearColumns;
 	UE_CLOG(GearTiles.Num() > MaxTiles, LogWoRUI, Warning, TEXT("[GateKitV5] %d choices, the grid shows %d"), GearTiles.Num(), MaxTiles);
@@ -259,20 +281,49 @@ void UGateKitV5Widget::RefreshGearTiles()
 
 void UGateKitV5Widget::MoveGearTab(int32 Delta)
 {
-	if (!IsInGear() || GearTabs.Num() < 2)
+	if (!IsInSet() || GearTabs.Num() < 2)
 	{
 		return;
 	}
 	GearTab = (GearTab + Delta + GearTabs.Num()) % GearTabs.Num();
+	// the skills view keeps the cursor on its skill: the grid is the same on every place tab
+	GearTile = bSkills ? GearTile : 0;
+	RefreshGearTiles();
+	Refresh();
+}
+
+bool UGateKitV5Widget::HasGearView() const
+{
+	const FGateKitMember *Member = GetMember();
+	return Member && Rows.IsValidIndex(GearRow) && !WoRGateKitV5::BuildGearTabs(Member->Class, Pick, Rows[GearRow]).IsEmpty();
+}
+
+bool UGateKitV5Widget::HasSkillsView() const
+{
+	const FGateKitMember *Member = GetMember();
+	return Member && Rows.IsValidIndex(GearRow) && !WoRGateKitV5::BuildSkillTabs(Member->Class, Pick, Rows[GearRow]).IsEmpty();
+}
+
+void UGateKitV5Widget::FlipSkills()
+{
+	if (!IsInSet() || !(bSkills ? HasGearView() : HasSkillsView()))
+	{
+		return;
+	}
+	bSkills = !bSkills;
+	GearTab = 0;
 	GearTile = 0;
 	RefreshGearTiles();
+	// 2_skills.png: the first empty place is lit, so A fills it
+	const int32 Empty = bSkills ? GearTabs.IndexOfByPredicate([](const FLoadoutV6GearTab &Tab) { return Tab.bEmpty; }) : INDEX_NONE;
+	GearTab = Empty != INDEX_NONE ? Empty : GearTab;
 	Refresh();
 }
 
 void UGateKitV5Widget::MoveGearTile(int32 DeltaX, int32 DeltaY)
 {
 	using namespace GateKitV5ScreenStyle;
-	if (!IsInGear() || GearTiles.IsEmpty())
+	if (!IsInSet() || GearTiles.IsEmpty())
 	{
 		return;
 	}
@@ -283,19 +334,21 @@ void UGateKitV5Widget::MoveGearTile(int32 DeltaX, int32 DeltaY)
 
 void UGateKitV5Widget::PressPut()
 {
-	const FGateKitMember *Member = IsInGear() ? GetMember() : nullptr;
+	const FGateKitMember *Member = IsInSet() ? GetMember() : nullptr;
 	const TOptional<FClassStarterList> List = Member ? WoRGateKit::FindStarterList(GetGameInstance()) : TOptional<FClassStarterList>();
 	if (!List || !GearTiles.IsValidIndex(GearTile) || !GearTabs.IsValidIndex(GearTab) || !Rows.IsValidIndex(GearRow))
 	{
 		return;
 	}
-	if (!WoRGateKitV5::PutPiece(Pick, Member->Class, *List, Rows[GearRow], GearTabs[GearTab].Slot, GearTiles[GearTile]))
+	const bool bPut = bSkills ? WoRGateKitV5::PutSkill(Pick, Member->Class, Rows[GearRow], GearTab, GearTiles[GearTile])
+							  : WoRGateKitV5::PutPiece(Pick, Member->Class, *List, Rows[GearRow], GearTabs[GearTab].Slot, GearTiles[GearTile]);
+	if (!bPut)
 	{
 		return;
 	}
 	// saved at once, as the old row page (BUILD.md: saving stays immediate)
 	WoRGateKit::Save(GetGameInstance(), *Member, Pick);
-	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s: put %s in"), *Member->Key.ToString(), *GearTiles[GearTile].Name.ToString());
+	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s: put %s in %s"), *Member->Key.ToString(), *GearTiles[GearTile].Name.ToString(), *GearTabs[GearTab].Label.ToString());
 	RefreshData();
 	RefreshGearTiles();
 	Refresh();
@@ -304,6 +357,7 @@ void UGateKitV5Widget::PressPut()
 void UGateKitV5Widget::LeaveGear()
 {
 	GearRow = INDEX_NONE;
+	bSkills = false;
 	GearTabs.Reset();
 	GearTiles.Reset();
 	Refresh();
@@ -311,7 +365,7 @@ void UGateKitV5Widget::LeaveGear()
 
 bool UGateKitV5Widget::NativeOnHandleBackAction()
 {
-	if (IsInGear())
+	if (IsInSet())
 	{
 		LeaveGear();
 		return true;
@@ -603,12 +657,16 @@ void UGateKitV5Widget::Refresh()
 	using namespace GateKitV5ScreenStyle;
 	RefreshHeader();
 	RefreshList();
-	SetShown(SetPanel, !IsInGear());
-	SetShown(GearPanel, IsInGear());
-	// TODO: S-33 step 4: "{Second}  Skills" in the gear view once the skills view lands
-	WoRKeyHints::SetHint(HintsBar, IsInGear() ? LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Put in        {Back}  Back")
-											  : LOCTEXT("Hints", "{Tabs}  Member        Up / Down  Entry        {Confirm}  Select        {Back}  Back"));
-	if (IsInGear())
+	SetShown(SetPanel, !IsInSet());
+	SetShown(GearPanel, IsInSet());
+	// BUILD.md §1-2: Y flips between the set's gear and skills views where it has both (a ring has no skills yet, the Innate entry no gear)
+	const FText Hints = IsInSkills() ? (HasGearView() ? LOCTEXT("SkillsGearHints", "{Tabs}  Skill slot        ←→↑↓  Skill        {Confirm}  Put in        {Second}  Gear        {Back}  Back")
+													  : LOCTEXT("SkillsHints", "{Tabs}  Skill slot        ←→↑↓  Skill        {Confirm}  Put in        {Back}  Back"))
+					  : IsInGear() ? (HasSkillsView() ? LOCTEXT("GearSkillsHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Put in        {Second}  Skills        {Back}  Back")
+													  : LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Put in        {Back}  Back"))
+								   : LOCTEXT("Hints", "{Tabs}  Member        Up / Down  Entry        {Confirm}  Select        {Back}  Back");
+	WoRKeyHints::SetHint(HintsBar, Hints);
+	if (IsInSet())
 	{
 		RefreshGear();
 		RefreshGearDetails();
@@ -726,11 +784,11 @@ void UGateKitV5Widget::RefreshSet(const FLoadoutV6SetView *View)
 		PieceNames[Index]->SetColorAndOpacity(FSlateColor(Piece->bEmpty ? OffColor : TextColor));
 	}
 
-	const bool bSkills = View && View->SkillsTotal > 0;
-	SetShown(SkillsHeader, bSkills);
-	SkillsCount->SetText(bSkills ? FText::Format(LOCTEXT("SkillsCount", "{0} / {1}"), View->SkillsFilled, View->SkillsTotal) : FText::GetEmpty());
-	const int32 SkillCount = bSkills ? View->Skills.Num() : 0;
-	const bool bEmptyLine = bSkills && !View->EmptySlotsLine.IsEmpty();
+	const bool bHasSkills = View && View->SkillsTotal > 0;
+	SetShown(SkillsHeader, bHasSkills);
+	SkillsCount->SetText(bHasSkills ? FText::Format(LOCTEXT("SkillsCount", "{0} / {1}"), View->SkillsFilled, View->SkillsTotal) : FText::GetEmpty());
+	const int32 SkillCount = bHasSkills ? View->Skills.Num() : 0;
+	const bool bEmptyLine = bHasSkills && !View->EmptySlotsLine.IsEmpty();
 	UE_CLOG(SkillCount + (bEmptyLine ? 1 : 0) > SkillFrames.Num(), LogWoRUI, Warning, TEXT("[GateKitV5] %d skill rows, the set shows %d"), SkillCount, SkillFrames.Num());
 	for (int32 Index = 0; Index < SkillFrames.Num(); ++Index)
 	{
@@ -815,13 +873,27 @@ void UGateKitV5Widget::RefreshGear()
 		UTexture2D *Texture = Tile ? (Tile->Picture ? Tile->Picture : WoRIcons::Find(Tile->Icon)) : nullptr;
 		SetShown(TileIcons[Index], Tile && SetIcon(TileIcons[Index], Texture));
 		TileTiers[Index]->SetText(Tile ? WoRGameNames::GetTierLetter(Tile->Tier) : FText::GetEmpty());
-		SetShown(TileTicks[Index], Tile && Tile->bInSet);
+		// the gear view ticks the piece in the set; the skills view numbers each placed skill (2_skills.png)
+		TileTicks[Index]->SetText(bSkills && Tile ? FText::AsNumber(Tile->Number) : FText::AsCultureInvariant(TickGlyph));
+		SetShown(TileTicks[Index], Tile && (bSkills ? Tile->Number > 0 : Tile->bInSet));
 	}
 	const bool bEmptyTab = GearTiles.IsEmpty();
 	SetShown(GearEmpty, bEmptyTab);
-	GearEmpty->SetText(LOCTEXT("GearEmpty", "Nothing to pick for this place yet."));
-	WoRKeyHints::SetHint(GearHintText, bEmptyTab ? FText::GetEmpty() : LOCTEXT("GearHint", "{Confirm} puts the piece in; the ticked one is in the set. Saved at once."));
-	SetShown(GearHintText, !bEmptyTab);
+	GearEmpty->SetText(bSkills ? LOCTEXT("SkillsEmpty", "No starting skills for this set.") : LOCTEXT("GearEmpty", "Nothing to pick for this place yet."));
+	FText Hint;
+	if (!bEmptyTab && bSkills && GearTabs.IsValidIndex(GearTab))
+	{
+		// 2_skills.png: "Skill 4 is empty. A puts the skill here; on a numbered one, A swaps it in."
+		const FLoadoutV6GearTab &Place = GearTabs[GearTab];
+		Hint = Place.bEmpty ? FText::Format(LOCTEXT("SkillsHintEmpty", "{0} is empty. {Confirm} puts the skill here; on a numbered one, {Confirm} swaps it in. Saved at once."), Place.Label)
+							: FText::Format(LOCTEXT("SkillsHintFull", "{Confirm} puts the skill in as {0}; on a numbered one, {Confirm} swaps it in. Saved at once."), Place.Label);
+	}
+	else if (!bEmptyTab)
+	{
+		Hint = LOCTEXT("GearHint", "{Confirm} puts the piece in; the ticked one is in the set. Saved at once.");
+	}
+	WoRKeyHints::SetHint(GearHintText, Hint);
+	SetShown(GearHintText, !Hint.IsEmpty());
 }
 
 void UGateKitV5Widget::RefreshGearDetails()
@@ -832,21 +904,35 @@ void UGateKitV5Widget::RefreshGearDetails()
 	const FText SlotName = GearTabs.IsValidIndex(GearTab) ? GearTabs[GearTab].Label : FText::GetEmpty();
 	// BUILD.md §1 right: the piece under the cursor: name, tier, slot · type, picture, Power, Scaling, Speed, Cells, blurb
 	DetailTitle->SetText(Tile ? Tile->Name : SlotName);
-	DetailSub->SetText(Tile ? WoRGateKitV5::GetTileSubLine(*Tile, SlotName) : FText::GetEmpty());
+	// §2 right: a skill's "F  ·  Skill · from Arming Sword"
+	const FText SkillSub = Tile ? FText::Join(LOCTEXT("SkillSubJoin", "  ·  "), TArray<FText>{WoRGameNames::GetTierLetter(Tile->Tier), Tile->KindLine}) : FText::GetEmpty();
+	DetailSub->SetText(!Tile ? FText::GetEmpty() : bSkills ? SkillSub : WoRGateKitV5::GetTileSubLine(*Tile, SlotName));
 	SetShown(DetailSub, Tile != nullptr);
 	UTexture2D *Picture = Tile ? (Tile->Picture ? Tile->Picture : WoRIcons::Find(Tile->Icon)) : nullptr;
 	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, Picture));
-	const TArray<FLoadoutV6Stat> Stats = Tile && Member ? WoRGateKitV5::BuildTileStats(Member->Class, *Tile) : TArray<FLoadoutV6Stat>();
+	const TArray<FLoadoutV6Stat> Stats = !Tile || !Member ? TArray<FLoadoutV6Stat>()
+										 : bSkills		  ? WoRGateKitV5::BuildSkillStats(*Tile)
+														  : WoRGateKitV5::BuildTileStats(Member->Class, *Tile);
 	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
 	{
 		SetShown(StatRows[Index], Stats.IsValidIndex(Index));
 		StatLabels[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Label : FText::GetEmpty());
 		StatValues[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Value : FText::GetEmpty());
 	}
-	// the blurb: the piece's description; a place with no choices says when it comes
-	const FText Hint = !Tile						 ? LOCTEXT("GearNoTile", "Starting gear for this place comes later.")
-					   : Tile->Piece && !Tile->Piece->Description.IsEmpty() ? WoRKeyHints::Literal(FText::FromString(Tile->Piece->Description))
-																			: FText::GetEmpty();
+	// the blurb: the piece's or skill's description; a place with no choices says when it comes; a skill adds what A does (2_skills.png)
+	const FString Description = !Tile ? FString() : Tile->Skill ? Tile->Skill->Description : Tile->Piece ? Tile->Piece->Description : FString();
+	TArray<FText> Notes;
+	if (!Description.IsEmpty())
+	{
+		Notes.Add(WoRKeyHints::Literal(FText::FromString(Description)));
+	}
+	if (Tile && bSkills && GearTabs.IsValidIndex(GearTab) && Tile->Number != GearTab + 1)
+	{
+		Notes.Add(Tile->Number > 0 ? FText::Format(LOCTEXT("SkillSwap", "{Confirm}: swap it into {0}"), GearTabs[GearTab].Label)
+								   : FText::Format(LOCTEXT("SkillPut", "{Confirm}: put in as {0}"), GearTabs[GearTab].Label));
+	}
+	const FText Hint = !Tile ? (bSkills ? FText::GetEmpty() : LOCTEXT("GearNoTile", "Starting gear for this place comes later."))
+							 : FText::Join(FText::AsCultureInvariant(TEXT("\n")), Notes);
 	SetShown(DetailDivider, !Hint.IsEmpty());
 	WoRKeyHints::SetHint(DetailHint, Hint);
 	SetShown(DetailHint, !Hint.IsEmpty());
@@ -856,8 +942,8 @@ FReply UGateKitV5Widget::NativeOnKeyDown(const FGeometry &InGeometry, const FKey
 {
 	using namespace WoRMenuStyle;
 	const FKey Key = InKeyEvent.GetKey();
-	// S-33 step 3: in the gear view the arrows move on the grid, LB / RB change the slot, A puts the piece in
-	if (IsInGear() && (IsUpKey(Key) || IsDownKey(Key) || IsLeftKey(Key) || IsRightKey(Key)))
+	// S-33 steps 3-4: in the gear and skills views the arrows move on the grid, LB / RB change the slot or place, A puts in, Y flips the view
+	if (IsInSet() && (IsUpKey(Key) || IsDownKey(Key) || IsLeftKey(Key) || IsRightKey(Key)))
 	{
 		MoveGearTile(IsLeftKey(Key) ? -1 : IsRightKey(Key) ? 1 : 0, IsUpKey(Key) ? -1 : IsDownKey(Key) ? 1 : 0);
 		return FReply::Handled();
@@ -872,7 +958,7 @@ FReply UGateKitV5Widget::NativeOnKeyDown(const FGeometry &InGeometry, const FKey
 		if (!InKeyEvent.IsRepeat())
 		{
 			const int32 Delta = IsTabNextKey(Key) ? 1 : -1;
-			IsInGear() ? MoveGearTab(Delta) : MoveMember(Delta);
+			IsInSet() ? MoveGearTab(Delta) : MoveMember(Delta);
 		}
 		return FReply::Handled();
 	}
@@ -880,7 +966,15 @@ FReply UGateKitV5Widget::NativeOnKeyDown(const FGeometry &InGeometry, const FKey
 	{
 		if (!InKeyEvent.IsRepeat())
 		{
-			IsInGear() ? PressPut() : PressSelect();
+			IsInSet() ? PressPut() : PressSelect();
+		}
+		return FReply::Handled();
+	}
+	if (IsInSet() && IsSecondActionKey(Key))
+	{
+		if (!InKeyEvent.IsRepeat())
+		{
+			FlipSkills();
 		}
 		return FReply::Handled();
 	}
@@ -923,9 +1017,9 @@ int32 UGateKitV5Widget::FindTileUnder(const FPointerEvent &MouseEvent) const
 
 FReply UGateKitV5Widget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	if (IsInGear())
+	if (IsInSet())
 	{
-		// the list stays on the set while its gear view is open; hover lights a piece
+		// the list stays on the set while its gear or skills view is open; hover lights a piece or skill
 		const int32 Tile = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindTileUnder(InMouseEvent);
 		if (Tile != INDEX_NONE && Tile != GearTile)
 		{
@@ -945,9 +1039,9 @@ FReply UGateKitV5Widget::NativeOnMouseMove(const FGeometry &InGeometry, const FP
 
 FReply UGateKitV5Widget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	if (IsInGear())
+	if (IsInSet())
 	{
-		// a click lights a piece; a click on the lit one puts it in (as A)
+		// a click lights a piece or skill; a click on the lit one puts it in (as A)
 		const int32 Tile = InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton ? FindTileUnder(InMouseEvent) : INDEX_NONE;
 		if (Tile == INDEX_NONE)
 		{
@@ -977,7 +1071,7 @@ FReply UGateKitV5Widget::NativeOnMouseButtonDown(const FGeometry &InGeometry, co
 
 static FAutoConsoleCommandWithWorld GGateKitV5OpenCommand(
 	TEXT("wor.UI.GateKitV5.Open"),
-	TEXT("S-33: open the Gate's Starting equipment v5 page (whatever wor.UI.GateKitV5 says; Q / E member, Up / Down entry, A on a gear entry its gear view, elsewhere the old row page for now)."),
+	TEXT("S-33: open the Gate's Starting equipment v5 page (whatever wor.UI.GateKitV5 says; Q / E member, Up / Down entry, A on a gear entry its gear view (Y its skills view), on the Innate entry its skills view, on an item the old row page for now)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
 	{
 		if (!UGateKitV5Widget::Open(World ? World->GetFirstPlayerController() : nullptr))

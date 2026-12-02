@@ -1,7 +1,7 @@
 // S-33 step 2: the Gate's Starting equipment v5 overview (run/gate/kit/v5/BUILD.md §0, 0_overview.png), drawn from WoRGateKitV5.
 // Behind wor.UI.GateKitV5 (default 0: the Gate still opens the old row page) until Crown's PIE pass.
-// Step 3: the gear view (§1, 1_gear.png), A on a gear entry.
-// TODO: S-33 steps 4-5: the skills view and the item picker; until then A on the Innate entry or an item opens the old row page.
+// Step 3: the gear view (§1, 1_gear.png), A on a gear entry. Step 4: the skills view (§2, 2_skills.png), Y in the gear view or A on the Innate entry.
+// TODO: S-33 step 5: the item picker; until then A on an item opens the old row page.
 
 #pragma once
 
@@ -34,11 +34,14 @@ public:
 	void Load();
 	void MoveMember(int32 Delta);
 	void MoveRow(int32 Delta);
-	/** Step 3: A on a gear entry opens its gear view; elsewhere (Innate, items) the old row page on this member, until steps 4-5. */
+	/** A on a gear entry opens its gear view, on the Innate entry its skills view; on an item the old row page on this member, until step 5. */
 	void PressSelect();
 
 	// S-33 step 3: the gear view (BUILD.md §1): LB / RB slot, arrows piece, A put in (saved at once), B back to the overview
-	bool IsInGear() const { return GearRow != INDEX_NONE; }
+	// Step 4: the skills view (§2) shares its tabs and grid: LB / RB skill place, arrows skill, A put in or swap; Y flips between the two
+	bool IsInGear() const { return GearRow != INDEX_NONE && !bSkills; }
+	bool IsInSkills() const { return GearRow != INDEX_NONE && bSkills; }
+	void FlipSkills();
 	void MoveGearTab(int32 Delta);
 	void MoveGearTile(int32 DeltaX, int32 DeltaY);
 	void PressPut();
@@ -90,8 +93,12 @@ private:
 	// step 2: the old row page A opened, read back on return for its member
 	TWeakObjectPtr<class UGateKitWidget> OldPage;
 
-	// S-33 step 3: the gear view's entry row, its slot tabs and the lit slot's starter choices
+	// S-33 step 3: the gear view's entry row, its slot tabs and the lit slot's starter choices; step 4: in the skills view, its places and skills
+	bool IsInSet() const { return GearRow != INDEX_NONE; }
+	bool HasGearView() const;
+	bool HasSkillsView() const;
 	int32 GearRow = INDEX_NONE;
+	bool bSkills = false;
 	TArray<FLoadoutV6GearTab> GearTabs;
 	int32 GearTab = 0;
 	TArray<FGateKitV5Tile> GearTiles;
