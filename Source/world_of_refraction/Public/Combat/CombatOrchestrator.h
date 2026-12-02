@@ -337,6 +337,17 @@ public:
 		return OwnRank ? *OwnRank : EncounterRank;
 	}
 
+	/** S-60 (Q-S60): a Boss-rank enemy heals itself at most once per fight; other ranks always may. */
+	bool CanSelfHeal(const AActor *Enemy) const { return GetEnemyRank(Enemy) != EEncounterRank::Boss || !SelfHealedBosses.Contains(Enemy); }
+
+	void NoteSelfHeal(const AActor *Enemy)
+	{
+		if (GetEnemyRank(Enemy) == EEncounterRank::Boss)
+		{
+			SelfHealedBosses.Add(Enemy);
+		}
+	}
+
 	// Q-187b
 	void SetEnemyTierSteps(const AActor *Enemy, int32 Steps) { EnemyTierSteps.Add(Enemy, FMath::Max(0, Steps)); }
 
@@ -493,6 +504,8 @@ private:
 	TArray<TPair<EItemTier, EEncounterRank>> PendingLevelDropSources;
 
 	TMap<TWeakObjectPtr<const AActor>, EEncounterRank> EnemyRanks;
+
+	TSet<TWeakObjectPtr<const AActor>> SelfHealedBosses;
 
 	TMap<TWeakObjectPtr<const AActor>, int32> EnemyTierSteps;
 
