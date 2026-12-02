@@ -18,6 +18,8 @@
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Loadout/FSavedLoadout.h"
+#include "Loadout/SpellPoolConstants.h"
+#include "Trial/EnemyKit.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Player/WoRPlayerState.h"
@@ -122,7 +124,26 @@ UInventoryData *WoRPlayerBuild::MakeInventory(const FPlayerPicks &Picks, const U
 	}
 	FSavedLoadout Loadout;
 	Loadout.LoadoutName = TEXT("Innate");
-	for (USpellData *Spell : Numbers ? Numbers->InnateSpells : TArray<TObjectPtr<USpellData>>())
+	// S-65 (Q-S65, D-240): the class row's innate spells that fit the budget at the row's own levels, in authored order, as an
+	// enemy's kit (UInventoryComponent::ApplyRolledKit); a row authored over the budget no longer starts the member greyed
+	const int32 Mind = Numbers ? Numbers->WorldMindLevel : 0;
+	const int32 Body = Numbers ? Numbers->WorldBodyLevel : 0;
+	const int32 Spirit = Numbers ? Numbers->WorldSpiritLevel : 0;
+	// the same test as BuildFrom's bBrokenDarknessInnate, so a stale pick flag never gives a non-BD row the BD budget
+	const bool bBrokenDarkness = Picks.Class == ECharacterClass::Caster && Picks.bBrokenDarkness && Picks.Element == ESpellElement::Darkness;
+	const int32 Budget = EnemyKitRules::GetInnateBudget(Mind, Body, Spirit, bBrokenDarkness);
+	const int32 Discount = SpellPoolConstants::SpellSlotDiscount(Mind, Body, Spirit);
+	int32 Spent = 0;
+	int32 Authored = 0;
+	int32 Kept = 0;
+	const auto Fit = [&](const TArray<USpellData *> &Spells)
+	{
+		const TArray<USpellData *> Fitting = EnemyKitRules::FitInnateBudget(Spells, Budget, Discount, Spent);
+		Authored += Spells.Num();
+		Kept += Fitting.Num();
+		return Fitting;
+	};
+	for (USpellData *Spell : Fit(Numbers ? ToRawPtrTArrayUnsafe(Numbers->InnateSpells) : TArray<USpellData *>()))
 	{
 		Loadout.InnateSpells.Add(FSpellRef(Spell));
 	}
@@ -130,11 +151,13 @@ UInventoryData *WoRPlayerBuild::MakeInventory(const FPlayerPicks &Picks, const U
 	{
 		FSavedBDElementSpellPool &Saved = Loadout.BDSpellPools.AddDefaulted_GetRef();
 		Saved.Element = Pool.Element;
-		for (USpellData *Spell : Pool.Spells)
+		for (USpellData *Spell : Fit(Pool.Spells))
 		{
 			Saved.Spells.Add(FSpellRef(Spell));
 		}
 	}
+	UE_CLOG(Kept < Authored, LogWoR, Log, TEXT("[PlayerBuild] %s: %d of %d authored innate spells fit the budget %d (%d points used)"),
+			*UEnum::GetValueAsString(Picks.Class), Kept, Authored, Budget, Spent);
 	Inventory->SavedLoadouts.Add(Loadout);
 	Inventory->DefaultActiveLoadoutIndex = 0;
 	return Inventory;
