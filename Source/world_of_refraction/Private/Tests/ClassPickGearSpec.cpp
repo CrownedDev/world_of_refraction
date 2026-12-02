@@ -3,18 +3,22 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Character/CharacterData.h"
 #include "Character/PlayerBuild.h"
 #include "Character/PlayerPicks.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryData.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Loadout/FCombatLoadout.h"
+#include "Loadout/LoadoutComponent.h"
 #include "Loadout/WornGear.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Trial/EnemyKit.h"
 #include "UI/Menus/NewGameScreenModel.h"
+#include "WoRTestWorld.h"
 
 namespace
 {
@@ -139,7 +143,8 @@ void FClassPickGearSpec::Define()
 		TestTrue(TEXT("the innate spell is in its one loadout"), Inventory->SavedLoadouts.Num() == 1 &&
 				 Inventory->SavedLoadouts[0].InnateSpells.Num() == 1 && Inventory->SavedLoadouts[0].InnateSpells[0].Spell == Numbers.InnateSpells[0]);
 		TestTrue(TEXT("no other gear to bank"), Inventory->Weapons.IsEmpty() && Inventory->Rings.IsEmpty() && !Inventory->StartingEvolution);
-		TestTrue(TEXT("a class with no starting skills knows none"), Inventory->Spells.IsEmpty() && Inventory->Abilities.IsEmpty());
+		TestTrue(TEXT("a class with no starting skills knows only its kept innate spell (Q-S67 changes Q-245's not-known line)"),
+				 Inventory->Spells.Num() == 1 && Inventory->Spells[0] == Numbers.InnateSpells[0] && Inventory->Abilities.IsEmpty());
 	});
 
 	It("S-65 (Q-S65, D-240): a class row authored over the budget keeps its first innate spells that fit, as an enemy's kit", [this]()
@@ -228,6 +233,49 @@ void FClassPickGearSpec::Define()
 		const FCombatLoadout Combat = FCombatLoadout::CreateFromSavedLoadout(Inventory->SavedLoadouts[0]);
 		TestEqual(TEXT("its innate spells reach the combat loadout"), Combat.InnateSpells.Num(), InnateCount);
 		TestTrue(TEXT("its BD pool too"), Combat.BDSpellPools.Num() == 1 && Combat.BDSpellPools[0].Spells.Num() == PoolCount);
+	});
+
+	It("S-67 (Q-S67): a new-game Water Refractor and a Water recruit know their fitted innate spells, so all three stay after load and PrepareForBattle", [this]()
+	{
+		constexpr int32 KeptSpells = 3;
+		FClassElementNumbers Numbers;
+		for (int32 Index = 0; Index < KeptSpells; ++Index)
+		{
+			USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+			Spell->Tier = EItemTier::F_Tier;
+			Spell->Element = ESpellElement::Water;
+			Numbers.InnateSpells.Add(Spell);
+		}
+		for (const bool bRecruit : {false, true})
+		{
+			const FString Who = bRecruit ? TEXT("recruit") : TEXT("new-game player");
+			FPlayerPicks Picks = MakePicks(ECharacterClass::Caster);
+			Picks.Element = ESpellElement::Water;
+			Picks.bRecruit = bRecruit;
+			UInventoryData *Built = WoRPlayerBuild::MakeInventory(Picks, *Table, &Numbers);
+			if (!TestTrue(Who + TEXT(": one loadout with the three"), Built && Built->SavedLoadouts.Num() == 1 && Built->SavedLoadouts[0].InnateSpells.Num() == KeptSpells)) return;
+			TestEqual(Who + TEXT(": the three are known"), Built->Spells.Num(), KeptSpells);
+
+			FWoRTestWorld TestWorld;
+			if (!TestTrue(TEXT("world"), TestWorld.Create())) return;
+			UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+			Data->CharacterClass = ECharacterClass::Caster;
+			Data->InnateElement = ESpellElement::Water;
+			Data->Inventory = Built;
+			ULoadoutComponent *Loadout = TestWorld.SpawnCombatantWithLoadout(Data);
+			UInventoryComponent *Inventory = Loadout ? Loadout->GetOwner()->FindComponentByClass<UInventoryComponent>() : nullptr;
+			if (!TestNotNull(Who + TEXT(": spawned with an inventory"), Inventory)) return;
+			// as UCharacterDataComponent's start: the inventory from its asset, then the loadout
+			Inventory->InitializeFromCharacterData(Data);
+			Loadout->InitializeFromCharacterData(Data, Inventory);
+			if (!TestTrue(Who + TEXT(": its saved loadout"), Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))) return;
+			TestEqual(Who + TEXT(": after load the three stay (not cleared as not learned)"), Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].InnateSpells.Num(), KeptSpells);
+			if (!TestTrue(Who + TEXT(": ready for battle"), Loadout->PrepareForBattle(Inventory))) return;
+			for (USpellData *Spell : Numbers.InnateSpells)
+			{
+				TestTrue(Who + TEXT(": each castable after PrepareForBattle"), Loadout->GetAvailableSpells().Contains(Spell));
+			}
+		}
 	});
 
 	It("D-245: makes the class's starting skills the built player's own from the start", [this]()

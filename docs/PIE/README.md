@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-67](S-67.md) | `fix/S-67-learn-innate-kit` | S-66 PIE: a built Refractor learns its kept innate spells, so the learned check keeps them; the BD Darkness tab at 0 EP (Q-S67) | Pending |
 | [S-66](S-66.md) | `fix/S-66-recruit-innate-kit` | S-65 PIE: a recruited Refractor keeps its fitted innate spells (its loadout was read as a Generic's, Q-S66) | Pending |
 | [S-65](S-65.md) | `fix/S-65-built-kit-budget` | S-64 PIE: a built member's starting spells fit its budget (Q-S65); the level print names the body the hub levels come from | Pending |
 | [S-58](S-58.md) | `feature/S-58-loadout-v6` | Loadout v6 (Crown, 2026-12-01): step 1 the model (`wor.Loadout.PrintV6`), step 2 the overview screen behind `wor.UI.LoadoutV6` (`feature/S-58b-loadout-v6-shell`), step 2b its PIE fixes and look (`feature/S-58c-loadout-v6-look`, checks 16-23) | Pending |
