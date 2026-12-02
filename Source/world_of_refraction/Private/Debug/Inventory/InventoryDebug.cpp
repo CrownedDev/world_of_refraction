@@ -362,7 +362,7 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
                 }
             }
             UE_LOG(LogTemp, Display, TEXT("BD budget: %d/%d pts (discount -%d)%s"),
-                   Used, SpellPoolConstants::BD_SPELL_BUDGET, Discount, DiscountNote);
+                   Used, Loadout->GetSpellBudget(), Discount, DiscountNote);
         }
         else if (Active.InnateSpells.Num() > 0)
         {
@@ -382,7 +382,13 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
                 if (S) Used += SpellPoolConstants::SpellSlotEffectiveCost(S->Tier, Discount);
             }
             UE_LOG(LogTemp, Display, TEXT("Innate budget: %d/%d pts (discount -%d)%s"),
-                   Used, SpellPoolConstants::INNATE_SPELL_BUDGET, Discount, DiscountNote);
+                   Used, Loadout->GetSpellBudget(), Discount, DiscountNote);
+        }
+        // S-59 (Q-S59)
+        const int32 LiveDiscount = PoolCharComp ? SpellPoolConstants::SpellSlotDiscount(PoolCharComp->GetWorldMind(), PoolCharComp->GetWorldBody(), PoolCharComp->GetWorldSpirit()) : Discount;
+        for (const USpellData *S : Active.GetSpellsOverBudget(LiveDiscount, Loadout->GetSpellBudget()))
+        {
+            UE_LOG(LogTemp, Display, TEXT("Over the budget (greyed in fights): %s"), *S->Name);
         }
     }
 
