@@ -406,7 +406,11 @@ void BattleHUDCard::Push(const FBattleHUDCard &Card)
 	SetTextSafe(Card.NameText, Card.Name);
 	if (Card.Frame)
 	{
-		if (Card.bActing && Card.bParty)
+		if (Card.bTargeted && Card.bParty)
+		{
+			Card.Frame->SetBrush(FSlateRoundedBoxBrush(CardColor, 0.0f, TargetedOutline, ActingFrameWidth));
+		}
+		else if (Card.bActing && Card.bParty)
 		{
 			Card.Frame->SetBrush(FSlateRoundedBoxBrush(CardColor, 0.0f, Card.ActingOutline, ActingFrameWidth));
 		}

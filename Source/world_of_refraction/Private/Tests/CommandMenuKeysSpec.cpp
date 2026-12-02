@@ -1337,6 +1337,66 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("cast as Darkness"), CastPool, ESpellElement::Darkness);
 	});
 
+	It("S-57: after F flips an item's targets to the allies, an ally is lit and the keys move between allies", [this]()
+	{
+		if (!Orchestrator || !Menu)
+		{
+			return;
+		}
+		Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		AActor *Ally = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("combatants spawned"), Hero && Ally && Foe))
+		{
+			return;
+		}
+		for (AActor *Fighter : {Hero, Ally, Foe})
+		{
+			MenuKeysAddLoadout(Fighter);
+		}
+		Menu->SetCombatOrchestrator(Orchestrator);
+		Orchestrator->StartCombat({Hero, Ally}, {Foe});
+		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		AActor *Turn = Menu->GetCurrentActor();
+		if (!TestTrue(TEXT("a party member's menu is open"), Menu->IsOpen() && (Turn == Hero || Turn == Ally)))
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+
+		FPieMenuButtonData Item;
+		Item.Category = EPieMenuCategory::Item;
+		Item.DataIndex = 0;
+		Menu->HandleSelection(Item);
+		if (!TestTrue(TEXT("the item's target pick"), Menu->IsSingleTargetPickerOpen() && Menu->CanFlipTargetSide()))
+		{
+			return;
+		}
+		if (Menu->GetHighlightedTarget() == Foe)
+		{
+			TestTrue(TEXT("F flips to the allies"), ACombatPlayerController::PressMenuNav(View, Menu, EBattleMenuNav::TargetSide));
+		}
+		AActor *Lit = Menu->GetHighlightedTarget();
+		if (!TestTrue(FString::Printf(TEXT("an ally is lit (%s)"), *GetNameSafe(Lit)), Lit == Hero || Lit == Ally))
+		{
+			return;
+		}
+		for (const EBattleMenuNav Nav : {EBattleMenuNav::RowDown, EBattleMenuNav::Right, EBattleMenuNav::PadRowDown})
+		{
+			AActor *Before = Menu->GetHighlightedTarget();
+			ACombatPlayerController::PressMenuNav(View, Menu, Nav);
+			AActor *After = Menu->GetHighlightedTarget();
+			TestTrue(FString::Printf(TEXT("nav %d moves to the other ally (%s -> %s)"), static_cast<int32>(Nav), *GetNameSafe(Before), *GetNameSafe(After)),
+					 After != Before && (After == Hero || After == Ally));
+		}
+	});
+
 	It("D-301 point 3 (S-56): a Broken Darkness member's Refractions show a Darkness tab and the absorbed element's tab, and a Generic spell casts in the tab's element", [this]()
 	{
 		if (!Orchestrator || !Menu)

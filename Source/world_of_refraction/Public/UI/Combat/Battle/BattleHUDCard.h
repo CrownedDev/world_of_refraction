@@ -55,6 +55,8 @@ namespace BattleCardStyle
 	inline const FLinearColor CardColor(0.0f, 0.0f, 0.0f, 0.55f);
 	inline const FLinearColor TextColor = FLinearColor::White;
 	inline constexpr float ActingFrameWidth = 3.0f;
+	// S-57: the ally a target pick has lit (an enemy gets the marker over its head instead)
+	inline const FLinearColor TargetedOutline = FLinearColor::White;
 	inline const FLinearColor PartyHPColor(0.45f, 0.04f, 0.06f);
 	inline const FLinearColor LowHPColor(0.95f, 0.12f, 0.38f);
 	inline const FLinearColor EnemyHPColor(0.55f, 0.1f, 0.1f);
@@ -114,6 +116,7 @@ struct FBattleHUDCard
 	TWeakObjectPtr<UCharacterDataComponent> CharData;
 	bool bParty = false;
 	bool bActing = false;
+	bool bTargeted = false;  // S-57: a party card lit by the target pick
 	FLinearColor ActingOutline = FLinearColor::Transparent;
 	bool bAlive = true;
 	bool bShowEP = true;

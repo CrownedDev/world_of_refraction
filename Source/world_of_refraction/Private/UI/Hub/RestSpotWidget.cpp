@@ -266,7 +266,7 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		// Middle: the party restored.
 		UVerticalBox *Party = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		UTextBlock *Restored = MakeText(WidgetTree, RowFontSize, CyanColor, true);
-		Restored->SetText(LOCTEXT("Rested", "The party is restored."));
+		Restored->SetText(LOCTEXT("PartyRested", "The party has rested."));  // S-57: a Broken Darkness member keeps 0 EP (PA-18), so no promise of full EP
 		AddToColumn(Party, Restored, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 		for (int32 Index = 0; Index < PartyConstants::MAX_PARTY_MEMBERS; ++Index)
 		{
