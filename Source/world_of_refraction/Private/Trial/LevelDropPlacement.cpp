@@ -241,11 +241,16 @@ FString WoRLevelDrops::GetLevelDropString(const UWorld *World)
 	{
 		if (Member.CharacterData)
 		{
-			Out += FString::Printf(TEXT("\n  live %s: Mind %d (+%d over), Body %d (+%d over), Spirit %d (+%d over)%s"), *Member.CharacterData->Name,
-								   GetLiveLevel(World, Member, EWorldPillar::Mind), GetOverCap(World, Member, EWorldPillar::Mind),
+			// S-65: which body the levels come from, and the asset levels the hub starts from (Q-S59)
+			const UCharacterDataComponent *Body = FindSpawnedMember(World, Member);
+			const FString From = !Body ? FString(TEXT(" (not spawned: no head-start)"))
+									   : FString::Printf(TEXT(" (from %s%s)"), *GetNameSafe(Body->GetOwner()), Body->PartyMemberId.IsValid() ? TEXT("") : TEXT(", a look-alike"));
+			Out += FString::Printf(TEXT("\n  live %s: Mind %d (+%d over), Body %d (+%d over), Spirit %d (+%d over); asset %d/%d/%d, head start %d/%d/%d%s"),
+								   *Member.CharacterData->Name, GetLiveLevel(World, Member, EWorldPillar::Mind), GetOverCap(World, Member, EWorldPillar::Mind),
 								   GetLiveLevel(World, Member, EWorldPillar::Body), GetOverCap(World, Member, EWorldPillar::Body),
 								   GetLiveLevel(World, Member, EWorldPillar::Spirit), GetOverCap(World, Member, EWorldPillar::Spirit),
-								   FindSpawnedMember(World, Member) ? TEXT("") : TEXT(" (not spawned: no head-start)"));
+								   AssetLevel(*Member.CharacterData, EWorldPillar::Mind), AssetLevel(*Member.CharacterData, EWorldPillar::Body),
+								   AssetLevel(*Member.CharacterData, EWorldPillar::Spirit), Member.HeadStartMind, Member.HeadStartBody, Member.HeadStartSpirit, *From);
 		}
 	}
 	return Out;

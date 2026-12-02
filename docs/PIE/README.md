@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-65](S-65.md) | `fix/S-65-built-kit-budget` | S-64 PIE: a built member's starting spells fit its budget (Q-S65); the level print names the body the hub levels come from | Pending |
 | [S-58](S-58.md) | `feature/S-58-loadout-v6` | Loadout v6 (Crown, 2026-12-01): step 1 the model (`wor.Loadout.PrintV6`), step 2 the overview screen behind `wor.UI.LoadoutV6` (`feature/S-58b-loadout-v6-shell`) | Pending |
 | [S-64](S-64.md) | `fix/S-64-vendor-budget-pie-fixes` | S-63 PIE fails: a locked vendor tile's long name fits; the hub budget and `wor.WorldStat.Print` read the same body; the innate row isn't cut | Pending |
 | [S-63](S-63.md) | `fix/S-63-trial-loadout-pie-fixes` | A companion who stands in the hub as a recruit (Water Lord) gets its own stand-in, so its hub page edits it; a locked vendor tile's name isn't cut on the left; S-61 and S-56 checklist wording | Pending |
