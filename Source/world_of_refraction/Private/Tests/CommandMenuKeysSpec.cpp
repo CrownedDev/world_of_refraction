@@ -7,6 +7,7 @@
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/CombatPlayerController.h"
 #include "Combat/Grid/CombatGridSubsystem.h"
+#include "Combat/Mechanics/BrokenDarknessManager.h"
 #include "Infusion/InfusionVFXComponent.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Loadout/LoadoutComponent.h"
@@ -38,6 +39,8 @@ namespace
 {
 	constexpr int32 MENU_KEYS_SETTLE_FRAMES = 3;
 	constexpr int32 MENU_KEYS_MAX_BACK_STEPS = 3;
+	/** S-50: main menu > kinds > school > spells > target pick is at most this many steps either way. */
+	constexpr int32 MENU_KEYS_MAX_FORWARD_STEPS = 4;
 	constexpr int32 MENU_KEYS_INFUSION_LEVELS = 3;
 	constexpr int32 MENU_KEYS_PLENTY_EP = 100;
 	constexpr int32 MENU_KEYS_STRIKE_EP = 10;
@@ -113,7 +116,7 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		return TestTrue(TEXT("Hero's menu is open on turn 1"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero);
 	}
 
-	bool StartSkilledDuel(bool bTwoKinds)
+	bool StartSkilledDuel(bool bTwoKinds, bool bBrokenDarkness = false)
 	{
 		if (!Orchestrator || !Menu)
 		{
@@ -121,6 +124,12 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		}
 		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
 		Data->CharacterClass = ECharacterClass::Caster;
+		if (bBrokenDarkness)
+		{
+			// S-50: a born Broken Darkness caster, as BrokenDarknessSpec makes one
+			Data->InnateElement = ESpellElement::Darkness;
+			Data->bBrokenDarknessInnate = true;
+		}
 		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
 		Weapon->WeaponAttack = NewObject<UAbilityData>(GetTransientPackage());
 		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, Weapon);
@@ -131,6 +140,12 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		}
 		Hero = Loadout->GetOwner();
 		MenuKeysAddLoadout(Foe);
+		if (bBrokenDarkness)
+		{
+			UBrokenDarknessManager *BD = Hero->FindComponentByClass<UBrokenDarknessManager>();
+			BD = BD ? BD : FWoRTestWorld::AddComponent<UBrokenDarknessManager>(Hero);
+			BD->InitializeBornBrokenDarkness();
+		}
 		UInventoryComponent *Inventory = Hero->FindComponentByClass<UInventoryComponent>();
 		if (!TestTrue(TEXT("a saved loadout"), Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)))
 		{
@@ -145,7 +160,9 @@ BEGIN_DEFINE_SPEC(FCommandMenuKeysSpec, "WoR.UI.CommandMenu.Keys",
 		Active.PrimaryWeapon.ReplaceSkill(0, NewObject<UAbilityData>(GetTransientPackage()));
 		if (bTwoKinds)
 		{
-			Active.InnateSpells.Add(NewObject<USpellData>(GetTransientPackage()));
+			USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+			Spell->BaseEnergyCost = bBrokenDarkness ? MENU_KEYS_STRIKE_EP : Spell->BaseEnergyCost;
+			Active.InnateSpells.Add(Spell);
 		}
 		Menu->SetCombatOrchestrator(Orchestrator);
 		Orchestrator->StartCombat({Hero}, {Foe});
@@ -1154,6 +1171,76 @@ void FCommandMenuKeysSpec::Define()
 		{
 			TestTrue(FString::Printf(TEXT("%s is bound"), Name), Keys.Contains(Name));
 		}
+	});
+
+	It("S-50: a Broken Darkness caster with EP reaches a Refraction's target pick by keys (Skills, S, E to the pick, E casts) and by pad (X, D-pad, A); with no EP the spell is greyed", [this]()
+	{
+		if (!StartSkilledDuel(/*bTwoKinds=*/true, /*bBrokenDarkness=*/true))
+		{
+			return;
+		}
+		UCharacterDataComponent *HeroData = Hero->FindComponentByClass<UCharacterDataComponent>();
+		if (!TestTrue(TEXT("a Broken Darkness member"), HeroData && HeroData->IsBrokenDarkness()))
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		const auto Press = [this, View](EBattleMenuNav Nav) { return ACombatPlayerController::PressMenuNav(View, Menu, Nav); };
+		const auto LitLabel = [View]()
+		{
+			const int32 Lit = View->GetLitRow();
+			return View->GetRowLabels().IsValidIndex(Lit) ? View->GetRowLabels()[Lit].ToString() : FString();
+		};
+		const auto OpenRefractions = [this, &Press, &LitLabel](EBattleMenuNav Down)
+		{
+			for (int32 Step = 0; Step <= MENU_KEYS_MAX_FORWARD_STEPS && !Menu->IsAtMainMenu(); ++Step)
+			{
+				Menu->PressMenuKey(EPieMenuCategory::Back);
+			}
+			Menu->PressMenuKey(EPieMenuCategory::Skills);
+			// the kinds list re-lights the kind last opened, so step down until Refractions is lit
+			for (int32 Step = 0; Step < MENU_KEYS_MAX_FORWARD_STEPS && !LitLabel().Contains(TEXT("Refractions")); ++Step)
+			{
+				Press(Down);
+			}
+			return LitLabel().Contains(TEXT("Refractions"));
+		};
+		const auto ForwardToTargetPick = [this, &Press](EBattleMenuNav Forward)
+		{
+			for (int32 Step = 0; Step < MENU_KEYS_MAX_FORWARD_STEPS && !Menu->IsSingleTargetPickerOpen(); ++Step)
+			{
+				if (!Press(Forward))
+				{
+					break;
+				}
+			}
+			return Menu->IsSingleTargetPickerOpen();
+		};
+
+		TestEqual(TEXT("a born Broken Darkness member starts the fight at 0 EP (PA-18)"), HeroData->CurrentEP, 0);
+		HeroData->CurrentEP = 0;
+		Menu->RefreshMenu();
+		TestTrue(TEXT("no EP: Refractions still opens"), OpenRefractions(EBattleMenuNav::RowDown));
+		TestFalse(TEXT("no EP: no target pick"), ForwardToTargetPick(EBattleMenuNav::Forward));
+		const FString NoEPMenu = View->GetCommandMenuString();
+		TestTrue(FString::Printf(TEXT("no EP: the spell is greyed and says Not enough EP (%s)"), *NoEPMenu),
+				 NoEPMenu.Contains(TEXT("Not enough EP")) && NoEPMenu.Contains(TEXT("(greyed)")));
+
+		HeroData->CurrentEP = HeroData->MaxEP;
+		Menu->RefreshMenu();
+		TestTrue(TEXT("keys: Skills, then S lights Refractions"), OpenRefractions(EBattleMenuNav::RowDown));
+		TestTrue(TEXT("keys: E reaches the target pick"), ForwardToTargetPick(EBattleMenuNav::Forward));
+		TestEqual(TEXT("on the foe"), Menu->GetHighlightedTarget(), Foe);
+		TestTrue(TEXT("pad: back to the main menu, X, then D-pad Down lights Refractions"), OpenRefractions(EBattleMenuNav::PadRowDown));
+		TestTrue(TEXT("pad: A reaches the target pick"), ForwardToTargetPick(EBattleMenuNav::PadAccept));
+		TestTrue(TEXT("pad: A casts on the marked foe"), Press(EBattleMenuNav::PadAccept));
+		TestFalse(TEXT("and leaves the pick"), Menu->IsSingleTargetPickerOpen());
 	});
 
 	It("B-657 (Q-657): the pad's A is still Attack on the main menu, and the quick attack in its picker", [this]()
