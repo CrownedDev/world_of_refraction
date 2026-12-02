@@ -27,7 +27,9 @@ enum class EVendorScreenTab : uint8
 	Upgrade,
 	SkillUpgrade,
 	// D-285
-	Release
+	Release,
+	// S-31: the portal shop's buy, one piece at a time with a Yes / No ask, for the payer's inventory (no cart, no member)
+	PortalBuy
 };
 
 struct FVendorScreenChange
@@ -120,6 +122,9 @@ namespace WoRVendorScreen
 
 	WORLD_OF_REFRACTION_API FVendorScreenPage BuildBuyPage(UWorld *World, const UMerchantData *Merchant, AActor *Payer, FName Member,
 														   const TArray<FVendorCartLine> &Cart);
+
+	/** S-31 (D-293.3): WoRPortalShop::GetRunStock as rows; Changes say what a buy does ("In the inventory" and the wallet, before and after). */
+	WORLD_OF_REFRACTION_API FVendorScreenPage BuildPortalShopPage(UWorld *World, AActor *Payer);
 
 	WORLD_OF_REFRACTION_API FText AddToCart(AActor *Payer, const FVendorScreenRow &Row, const FLoadoutScreenMember &Member, TArray<FVendorCartLine> &Cart);
 
