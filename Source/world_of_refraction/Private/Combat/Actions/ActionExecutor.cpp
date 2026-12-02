@@ -5018,6 +5018,15 @@ ESpellElement UActionExecutor::ResolveSpellCastElement(AActor *Caster, const USp
 			if (ULoadoutComponent *LC = GetLoadoutComponent(Caster))
 			{
 				const FCombatLoadout &Loadout = LC->GetActiveLoadout();
+				// D-301: the pool it casts from now comes first, so a Generic starting spell's copy casts as the absorbed element
+				if (const UBrokenDarknessManager *BDManager = Caster->FindComponentByClass<UBrokenDarknessManager>())
+				{
+					ESpellElement CastPool = ESpellElement::Darkness;
+					if (Loadout.GetBDCastPool(BDManager->GetActivePool(), CastPool).Contains(MutableSpell))
+					{
+						return CastPool;
+					}
+				}
 				if (Loadout.InnateSpells.Contains(MutableSpell))
 				{
 					return ESpellElement::Darkness;
