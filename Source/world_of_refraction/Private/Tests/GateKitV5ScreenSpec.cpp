@@ -47,6 +47,7 @@ void FGateKitV5ScreenSpec::Define()
 		Screen->FlipSkills();
 		TestFalse(TEXT("still not in the gear view"), Screen->IsInGear());
 		TestFalse(TEXT("nor the skills view (S-33 step 4)"), Screen->IsInSkills());
+		TestFalse(TEXT("nor the item picker (S-33 step 5)"), Screen->IsInItems());
 		TestTrue(TEXT("no slot tabs"), Screen->GetGearTabs().IsEmpty());
 		TestTrue(TEXT("no pieces"), Screen->GetGearTiles().IsEmpty());
 		TestTrue(TEXT("no weapon picked"), Screen->GetPick().Weapon == nullptr);
