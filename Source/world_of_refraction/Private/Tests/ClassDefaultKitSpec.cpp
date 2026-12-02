@@ -5,6 +5,8 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Equipment/Apparel/ApparelData.h"
+#include "Equipment/Crystals/CrystalEffectTable.h"
+#include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/GearGive.h"
@@ -154,6 +156,50 @@ void FClassDefaultKitSpec::Define()
 		Pick.Crystal = FCrystalId();
 		const FClassDefaultLoadout Bare = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
 		TestTrue(TEXT("with none picked, the class kit's crystal stays"), Bare.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == ClassKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal);
+	});
+
+	It("S-33f step 3: a start set's skill places are the whole set's, as the loadout counts them (D-293.1 point 3, D-211, Q-098)", [this]()
+	{
+		UWeaponData *Sword = NewObject<UWeaponData>(GetTransientPackage());
+		Sword->WeaponType = EWeaponType::Sword;
+		Sword->Handling = EWeaponHandling::SingleOrDual;
+		Sword->Tier = EItemTier::F_Tier;
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const ESpellElement GemElement = ItemIdentity::GetElement(Garnet);
+		const auto MakeSkill = [](ESpellElement Element, EWeaponWieldMode Mode)
+		{
+			UAbilityData *Skill = NewObject<UAbilityData>(GetTransientPackage());
+			Skill->RequiredWeaponType = EWeaponType::Sword;
+			Skill->Element = Element;
+			Skill->RequiredWieldMode = Mode;
+			return Skill;
+		};
+		UAbilityData *Slash = MakeSkill(ESpellElement::Generic, EWeaponWieldMode::Single);
+		UAbilityData *GemSkill = MakeSkill(GemElement, EWeaponWieldMode::Single);
+		UAbilityData *OtherElement = MakeSkill(GemElement == ESpellElement::Water ? ESpellElement::Fire : ESpellElement::Water, EWeaponWieldMode::Single);
+		UAbilityData *DualOnly = MakeSkill(ESpellElement::Generic, EWeaponWieldMode::Dual);
+
+		FStartKitPick Pick;
+		Pick.Weapon = Sword;
+		const int32 Alone = CrystalEffectTable::SlotsForContainerTier(EItemTier::F_Tier);
+		TestEqual(TEXT("an F sword alone: its tier's places"), UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick), Alone);
+		TestFalse(TEXT("a dual skill needs the pair"), UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, 0, DualOnly));
+		Pick.Crystal = Garnet;
+		const int32 WithGem = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
+		TestEqual(TEXT("its gem adds the gem's places"), WithGem, Alone + CrystalEffectTable::GetAttachmentSlotsForTier(Garnet));
+		TestTrue(TEXT("a gem place takes the gem's element"), UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Alone, GemSkill));
+		TestTrue(TEXT("or no element"), UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Alone, Slash));
+		TestFalse(TEXT("not another element"), UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Alone, OtherElement));
+		Pick.OffHand = Sword;
+		TestTrue(TEXT("the pair takes a dual skill"), UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, 0, DualOnly));
+
+		Pick.OffHand = nullptr;
+		Pick.Skills = {OtherElement, Slash, GemSkill, DualOnly};
+		const TArray<TObjectPtr<UAbilityData>> Fitted = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
+		TestTrue(TEXT("fitted in order: each in the next place that takes it, up to the places"),
+				 Fitted.Num() == FMath::Min(WithGem, 2) && Fitted[0] == OtherElement && (WithGem < 2 || Fitted[1] == Slash));
+		const FClassDefaultLoadout Kit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
+		TestTrue(TEXT("the kit keeps the fitted skills"), Kit.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == Fitted);
 	});
 
 	It("makes each class's starting loadout from its Gate picks, cut to its counts (D-288)", [this]()

@@ -360,6 +360,56 @@ bool UClassDefaultLoadoutData::CanSocketStartCrystal(const UEquipmentDataBase *P
 	return Piece && CrystalTypeHelpers::IsGemType(Crystal.Type) && GearSockets::AcceptsCrystal(Piece->AcceptedCrystalType, Crystal.Type);
 }
 
+namespace
+{
+	// the pick's weapon set as the loadout holds it, for its skill places (S-33f step 3)
+	FWeaponLoadoutEntry MakeStartSet(const FStartKitPick &Pick)
+	{
+		FWeaponLoadoutEntry Set;
+		Set.WeaponEntry = FWeaponInventoryEntry::CreateFromWeapon(Pick.Weapon);
+		if (Pick.OffHand)
+		{
+			Set.OffHandEntry = FWeaponInventoryEntry::CreateFromWeapon(Pick.OffHand);
+		}
+		if (UClassDefaultLoadoutData::CanSocketStartCrystal(Pick.Weapon, Pick.Crystal))
+		{
+			Set.WeaponEntry.AttachedItem.Kind = EAttachedItemKind::Crystal;
+			Set.WeaponEntry.AttachedItem.Crystal = FCrystalAttachment(Pick.Crystal, ItemIdentity::GetMaxDurability(Pick.Crystal));
+		}
+		return Set;
+	}
+}
+
+int32 UClassDefaultLoadoutData::GetStartSetSkillSlots(const FStartKitPick &Pick)
+{
+	return Pick.Weapon ? MakeStartSet(Pick).GetSkillSlotCount() : 0;
+}
+
+bool UClassDefaultLoadoutData::CanStartSetHoldSkill(const FStartKitPick &Pick, int32 Slot, const UAbilityData *Skill)
+{
+	if (!Pick.Weapon || !Skill || Skill->IsAttack() || Skill->RequiredWeaponType != Pick.Weapon->WeaponType)
+	{
+		return false;
+	}
+	// as the hub fills a set (FWornGear, WornGear.cpp): its wield mode, then the place's own rule
+	const FWeaponLoadoutEntry Set = MakeStartSet(Pick);
+	return Slot >= 0 && Slot < Set.GetSkillSlotCount() && Skill->AllowsWieldMode(WeaponSetRules::GetSetWieldMode(Set)) && Set.CanHoldSkill(Slot, Skill);
+}
+
+TArray<TObjectPtr<UAbilityData>> UClassDefaultLoadoutData::FitStartSetSkills(const FStartKitPick &Pick)
+{
+	TArray<TObjectPtr<UAbilityData>> Fitted;
+	const int32 Places = GetStartSetSkillSlots(Pick);
+	for (const TObjectPtr<UAbilityData> &Skill : Pick.Skills)
+	{
+		if (Fitted.Num() < Places && !Fitted.Contains(Skill) && CanStartSetHoldSkill(Pick, Fitted.Num(), Skill))
+		{
+			Fitted.Add(Skill);
+		}
+	}
+	return Fitted;
+}
+
 FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick)
 {
 	FClassDefaultLoadout Kit;
@@ -378,10 +428,14 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 			Kit.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
 			FClassDefaultPiece &Main = Kit.Pieces[WornGearLayout::PRIMARY_INDEX];
 			Main.Piece = Pick.Weapon;
-			Main.SkillPicks = FirstSet(Pick.Skills, StartKitRules::GENERIC_SKILLS);
 			// D-293.1 point 4: the set's off hand and crystal (no cells: the pair is one slot, a crystal costs LOADOUT_CRYSTAL_COST)
 			Main.OffHand = CanPairStartOffHand(Class, Pick.Weapon, Pick.OffHand) ? Pick.OffHand.Get() : nullptr;
 			Main.Crystal = CanSocketStartCrystal(Pick.Weapon, Pick.Crystal) ? Pick.Crystal : FCrystalId();
+			// D-293.1 point 3: skills belong to the whole set, as many as its places (S-33f step 3)
+			FStartKitPick Set = Pick;
+			Set.OffHand = Main.OffHand;
+			Set.Crystal = Main.Crystal;
+			Main.SkillPicks = FitStartSetSkills(Set);
 			Kit.ActiveIndex = WornGearLayout::PRIMARY_INDEX;
 			CellsLeft -= Limits.WeaponCost;
 		}

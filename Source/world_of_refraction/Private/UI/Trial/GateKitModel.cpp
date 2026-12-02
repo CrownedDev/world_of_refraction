@@ -159,15 +159,14 @@ namespace
 
 	void FillSkills(FStartKitPick &Pick, const FClassStarterList &List)
 	{
-		const TArray<UAbilityData *> Choices = WoRGateKit::GetSkillChoices(List, Pick.Weapon);
-		Pick.Skills.RemoveAll([&Choices](const TObjectPtr<UAbilityData> &Skill) { return !Choices.Contains(Skill.Get()); });
-		for (UAbilityData *Skill : Choices)
+		// S-33f step 3 (D-293.1 point 3): the kept skills the whole set still takes, then its free places filled in list order
+		Pick.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
+		for (UAbilityData *Skill : WoRGateKit::GetSkillChoices(List, Pick.Weapon))
 		{
-			if (Pick.Skills.Num() >= StartKitRules::GENERIC_SKILLS)
+			if (!Pick.Skills.Contains(Skill) && UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Pick.Skills.Num(), Skill))
 			{
-				break;
+				Pick.Skills.Add(Skill);
 			}
-			Pick.Skills.AddUnique(Skill);
 		}
 	}
 }
@@ -368,8 +367,15 @@ void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClas
 		break;
 	case EGateKitRow::Skill:
 	{
+		// S-33f step 3: only what this place of the whole set takes; a place past the set's (an F weapon alone has one) offers nothing
+		TArray<UAbilityData *> Choices = GetSkillChoices(List, Pick.Weapon);
+		Choices.RemoveAll([&Pick, Index](const UAbilityData *Skill) { return !UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Index, Skill); });
+		if (Choices.IsEmpty() || Index > Pick.Skills.Num())
+		{
+			break;
+		}
 		const UAbilityData *Current = GetAt(Pick.Skills, Index);
-		SetAt<UAbilityData>(Pick.Skills, Index, StepChoice<UAbilityData>(GetSkillChoices(List, Pick.Weapon), Current, Delta,
+		SetAt<UAbilityData>(Pick.Skills, Index, StepChoice<UAbilityData>(Choices, Current, Delta,
 																		[&Pick, Current](const UAbilityData *Skill) { return Skill != Current && Pick.Skills.Contains(Skill); }));
 		break;
 	}
@@ -392,8 +398,8 @@ void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClas
 void WoRGateKit::SetWeapon(FStartKitPick &Pick, const FClassStarterList &List, UWeaponData *Weapon)
 {
 	Pick.Weapon = Weapon;
-	FillSkills(Pick, List);
-	// S-33f step 2: the off hand and crystal stay while the new weapon still pairs with / takes them (only a Generic picks an off hand)
+	// S-33f step 2: the off hand and crystal stay while the new weapon still pairs with / takes them (only a Generic picks an off hand;
+	// MakeStartKit drops another class's by its real class)
 	if (!UClassDefaultLoadoutData::CanPairStartOffHand(ECharacterClass::Generic, Weapon, Pick.OffHand))
 	{
 		Pick.OffHand = nullptr;
@@ -402,6 +408,8 @@ void WoRGateKit::SetWeapon(FStartKitPick &Pick, const FClassStarterList &List, U
 	{
 		Pick.Crystal = FCrystalId();
 	}
+	// after them: the set's skill places count its off hand and gem (S-33f step 3)
+	FillSkills(Pick, List);
 }
 
 void WoRGateKit::Save(UGameInstance *GameInstance, const FGateKitMember &Member, const FStartKitPick &Pick)

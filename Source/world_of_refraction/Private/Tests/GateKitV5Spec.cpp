@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/LoadoutConstants.h"
@@ -239,6 +240,60 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("Parry, Slash"), Pick.Skills.Num() == 2 && Pick.Skills[0] == Parry && Pick.Skills[1] == Slash);
 		TestFalse(TEXT("no place past the weapon's skills"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, *Entry, StartKitRules::GENERIC_SKILLS, Tiles[0]));
 		TestFalse(TEXT("the axe's skill is no choice here"), WoRGateKitV5::BuildSkillTiles(ECharacterClass::Generic, List, Pick, *Entry).ContainsByPredicate([Chop](const FGateKitV5Tile &Tile) { return Tile.Skill == Chop; }));
+	});
+
+	It("S-33f step 3: a set's skill places and choices are the whole set's; its gem's place takes its element; a piece out drops what no longer fits", [this]()
+	{
+		UWeaponData *Sword = NewNamed<UWeaponData>(TEXT("Sword"));
+		Sword->WeaponType = EWeaponType::Sword;
+		Sword->Tier = EItemTier::F_Tier;
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const ESpellElement GemElement = ItemIdentity::GetElement(Garnet);
+		UAbilityData *Slash = NewNamed<UAbilityData>(TEXT("Slash"));
+		Slash->RequiredWeaponType = EWeaponType::Sword;
+		UAbilityData *Flame = NewNamed<UAbilityData>(TEXT("Flame"));
+		Flame->RequiredWeaponType = EWeaponType::Sword;
+		Flame->Element = GemElement;
+		UAbilityData *Splash = NewNamed<UAbilityData>(TEXT("Splash"));
+		Splash->RequiredWeaponType = EWeaponType::Sword;
+		Splash->Element = GemElement == ESpellElement::Water ? ESpellElement::Fire : ESpellElement::Water;
+		FClassStarterList List;
+		List.Weapons = {Sword};
+		List.Abilities = {Slash, Flame, Splash};
+		Pick.Weapon = Sword;
+		Pick.Skills = {Splash};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *Entry = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		if (!TestNotNull(TEXT("the weapon entry"), Entry))
+		{
+			return;
+		}
+		const FLoadoutV6Row Set = *Entry;
+		const int32 Alone = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
+		TestEqual(TEXT("an F sword alone: one tab per place"), WoRGateKitV5::BuildSkillTabs(ECharacterClass::Generic, Pick, Set).Num(), Alone);
+		TestEqual(TEXT("the chip counts the set's places"), Set.Chip.ToString(), FString::Printf(TEXT("Skills 1/%d"), Alone));
+
+		Pick.Crystal = Garnet;
+		const int32 WithGem = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
+		TestTrue(TEXT("the gem adds a place"), WithGem > Alone && WoRGateKitV5::BuildSkillTabs(ECharacterClass::Generic, Pick, Set).Num() == WithGem);
+		TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildSkillTiles(ECharacterClass::Generic, List, Pick, Set);
+		const FGateKitV5Tile *FlameTile = Tiles.FindByPredicate([Flame](const FGateKitV5Tile &Tile) { return Tile.Skill == Flame; });
+		const FGateKitV5Tile *SplashTile = Tiles.FindByPredicate([Splash](const FGateKitV5Tile &Tile) { return Tile.Skill == Splash; });
+		if (!TestTrue(TEXT("the gem's element skill and the others are choices"), FlameTile && SplashTile))
+		{
+			return;
+		}
+		TestEqual(TEXT("the element skill comes from the gem"), FlameTile->KindLine.ToString(), FString::Printf(TEXT("Skill · from %s"), *ItemIdentity::GetDisplayName(Garnet)));
+		TestFalse(TEXT("another element can't go in the gem's place"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, Set, Alone, *SplashTile));
+		TestFalse(TEXT("nor swap into it"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, Set, Alone, *FlameTile) &&
+												  WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, Set, Alone, *SplashTile));
+		TestTrue(TEXT("the gem's element skill sits in the gem's place"), Pick.Skills.Num() == WithGem && Pick.Skills[Alone] == Flame);
+
+		FGateKitV5Tile GemTile;
+		GemTile.Item = Garnet;
+		GemTile.bInSet = true;
+		TestTrue(TEXT("taking the gem out drops the skill in its place"),
+				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, Set, ELoadoutV6GearSlot::Augment1, GemTile) && Pick.Skills.Num() == Alone && Pick.Skills[0] == Splash);
 	});
 
 	It("S-33 step 4: the Innate entry's skills view picks the starter spells; a ring has none yet", [this]()
