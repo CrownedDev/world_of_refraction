@@ -116,29 +116,30 @@ void FRunTierDropSpec::Define()
 		TestEqual(TEXT("the apparel keeps A"), TierOf(ApparelID), TIER_DROP_APPAREL_START);
 	});
 
-	It("on a quit drops what is worn at the quit, then puts the hub gear back", [this]()
+	It("S-54 (D-300): drops nothing on a quit and puts the hub gear back", [this]()
 	{
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
 		StartRun();
 		Pool->TakeOnRun(SpareID);
 		Wear(SpareID);
 		Pool->CloseRun(EPoolRunEnding::Quit);
-		TestEqual(TEXT("the sword worn at the quit drops"), TierOf(SpareID), TIER_DROP_AFTER);
-		TestEqual(TEXT("the sword taken off before the quit keeps S"), TierOf(WornID), TIER_DROP_START);
+		TestEqual(TEXT("the sword worn at the quit keeps S"), TierOf(SpareID), TIER_DROP_START);
+		TestEqual(TEXT("the sword worn at the run start keeps S"), TierOf(WornID), TIER_DROP_START);
+		TestEqual(TEXT("the apparel keeps A"), TierOf(ApparelID), TIER_DROP_APPAREL_START);
 		const FWornGear *After = Pool->GetWornGear(TIER_DROP_KEY);
 		TestTrue(TEXT("the hub record is back"), After && After->ActiveGearID == WornID);
 	});
 
-	It("drops tier once when a game closed mid-run is settled", [this]()
+	It("S-54 (D-300): drops nothing when a game closed mid-run is settled", [this]()
 	{
 		UTrialRunSubsystem *Run = TestWorld->GetSubsystem<UTrialRunSubsystem>();
 		if (!TestNotNull(TEXT("Pool"), Pool) || !TestNotNull(TEXT("Run"), Run)) return;
 		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), TIER_DROP_TEST_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
 		StartRun();
 		Run->SettleRunAsQuit(/*bTravelIfAway=*/false);
-		TestEqual(TEXT("S to C, once"), TierOf(WornID), TIER_DROP_AFTER);
+		TestEqual(TEXT("keeps S"), TierOf(WornID), TIER_DROP_START);
 		Run->SettleRunAsQuit(/*bTravelIfAway=*/false);
-		TestEqual(TEXT("no second drop"), TierOf(WornID), TIER_DROP_AFTER);
+		TestEqual(TEXT("still S after a second settle"), TierOf(WornID), TIER_DROP_START);
 	});
 }
 

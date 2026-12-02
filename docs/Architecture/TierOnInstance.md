@@ -114,7 +114,7 @@ op (`AttachEvolutionToWeapon/Ring`) writes the leveled instance tier + a valid `
 
 ## Known Limitations / TODOs
 
-- **The floor has one exception (B-510, D-219):** a lost run (out of wipes, a quit, a closed game) lowers each worn piece's instance tier by `GearTierLoss::RANKS_LOST_ON_LOST_RUN`, clamped at F, even below the asset's authored tier (`UPoolSubsystem::ApplyLostRunTierDrop`). Leveling down by hand (`TryDowngradeEntry`) still stops at the authored tier.
+- **The floor has one exception (B-510, D-219):** running out of wipes lowers each worn piece's instance tier by `GearTierLoss::RANKS_LOST_ON_LOST_RUN`, clamped at F, even below the asset's authored tier (`UPoolSubsystem::ApplyLostRunTierDrop`). A quit and a game closed mid-run drop nothing since D-300 (S-54). Leveling down by hand (`TryDowngradeEntry`) still stops at the authored tier.
 - **⚠️ `FSavedLoadout` re-save caveat:** the spell arrays' type changed (`TArray<USpellData*>` →
   `TArray<FSpellRef>` / `FSavedBDElementSpellPool`). UE tagged-property serialization can't auto-convert
   the old inner type, so **existing authored loadout assets load those spell arrays EMPTY** until

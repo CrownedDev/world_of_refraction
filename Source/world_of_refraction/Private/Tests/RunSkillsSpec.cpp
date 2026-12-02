@@ -156,13 +156,13 @@ void FRunSkillsSpec::Define()
 		TestEqual(TEXT("the innate spell is not a gear pick: kept as it was"), SpellTier(Innate), RUN_SKILLS_START_TIER);
 	});
 
-	It("drops found skills on a quit, and the owned slotted ones drop 3 tiers", [this]()
+	It("drops found skills on a quit, and the owned slotted ones keep their tier (D-300)", [this]()
 	{
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
 		StartRunAndSlot();
 		Pool->CloseRun(EPoolRunEnding::Quit);
 		TestFalse(TEXT("the found skill is lost"), Pool->KnowsSpell(RUN_SKILLS_KEY, Bought));
-		TestEqual(TEXT("the owned slotted one: S to C"), SpellTier(HubSpell), RUN_SKILLS_DROPPED_TIER);
+		TestEqual(TEXT("the owned slotted one keeps S"), SpellTier(HubSpell), RUN_SKILLS_START_TIER);
 	});
 
 	It("keeps the hub list aside through a save round trip", [this]()
