@@ -19,6 +19,7 @@
 #include "Hub/HubInteract.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Combat/Battle/BattleHUDView.h"
+#include "UI/Hub/RestSpotWidget.h"
 #include "UI/Menus/PauseMenuModel.h"
 #include "UI/WoRIconTable.h"
 #include "UI/WoRKeyHintText.h"
@@ -34,6 +35,11 @@ FHubHUDPrompt WoRHubHUD::BuildPrompt(APawn *Pawn)
 	// S-14: no "E Challenge" over the battle transition's shatter
 	const UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(Pawn);
 	if (Transition && Transition->GetClock().State != BattleTransition::EState::Idle)
+	{
+		return Prompt;
+	}
+	// S-52b: no "E Rest" showing through between the rest menu's panels; it comes back when the menu closes
+	if (URestSpotWidget::IsOpenFor(Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr))
 	{
 		return Prompt;
 	}
