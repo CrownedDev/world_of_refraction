@@ -117,6 +117,8 @@ enum class EBattleMenuNav : uint8
 	PadLeft,
 	PadRight,
 	PadAccept,
+	TabPrev,  // S-70 (D-302): a list's equipment tabs
+	TabNext,
 };
 
 UCLASS()
@@ -238,6 +240,8 @@ public:
 	static const TArray<FCombatMenuKey> &GetMenuKeys();
 	// Q-657
 	static bool PressMenuNav(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu, EBattleMenuNav Nav);
+	/** The key of a menu move on this device (S-70: the tab keys' hint). */
+	static FKey GetMenuNavKey(EBattleMenuNav Nav, bool bGamepad);
 	static FKey GetMappedGamepad(const FCombatMenuKey &Binding);
 	// Q-406b
 	static bool SkipBossCinematic(const UObject *WorldContext);

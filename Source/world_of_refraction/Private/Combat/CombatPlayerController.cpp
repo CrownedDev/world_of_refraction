@@ -84,6 +84,11 @@ namespace CombatMenuKeys
 			// Q-436d
 			{TEXT("IA_Combat_MenuTargetSide"), EKeys::F, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
 			{TEXT("IA_Combat_MenuTargetSidePad"), EKeys::Gamepad_RightTrigger, EBattleMenuNav::TargetSide, TEXT("flip an Anyone skill's targets between enemies and allies")},
+			// S-70 (D-302): LB / RB share the pad keys of Defend (main menu) and the infusion (target screen); tabs act only in a list
+			{TEXT("IA_Combat_MenuTabPrev"), EKeys::Z, EBattleMenuNav::TabPrev, TEXT("a list's previous equipment tab, wrapping")},
+			{TEXT("IA_Combat_MenuTabNext"), EKeys::C, EBattleMenuNav::TabNext, TEXT("a list's next equipment tab, wrapping")},
+			{TEXT("IA_Combat_MenuTabPrevPad"), EKeys::Gamepad_LeftShoulder, EBattleMenuNav::TabPrev, TEXT("as Z")},
+			{TEXT("IA_Combat_MenuTabNextPad"), EKeys::Gamepad_RightShoulder, EBattleMenuNav::TabNext, TEXT("as C")},
 		};
 		return Keys;
 	}
@@ -721,6 +726,13 @@ FKey ACombatPlayerController::GetMappedGamepad(const FCombatMenuKey &Binding)
 	return Binding.Category == EPieMenuCategory::Attack ? FKey() : Binding.Gamepad;
 }
 
+FKey ACombatPlayerController::GetMenuNavKey(EBattleMenuNav Nav, bool bGamepad)
+{
+	const CombatMenuKeys::FMenuNavKey *Found = CombatMenuKeys::GetMenuNavKeys().FindByPredicate(
+		[Nav, bGamepad](const CombatMenuKeys::FMenuNavKey &Each) { return Each.Nav == Nav && Each.Key.IsGamepadKey() == bGamepad; });
+	return Found ? Found->Key : FKey();
+}
+
 bool ACombatPlayerController::PressMenuNav(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu, EBattleMenuNav Nav)
 {
 	if (!MenuView)
@@ -755,6 +767,10 @@ bool ACombatPlayerController::PressMenuNav(UBattleCommandMenuWidget *MenuView, U
 		break;
 	case EBattleMenuNav::TargetSide:
 		return Menu && Menu->FlipTargetSide();
+	case EBattleMenuNav::TabPrev:
+		return Menu && Menu->SwitchTab(CombatMenuKeys::ROW_PREVIOUS);
+	case EBattleMenuNav::TabNext:
+		return Menu && Menu->SwitchTab(CombatMenuKeys::ROW_NEXT);
 	default:
 		break;
 	}
