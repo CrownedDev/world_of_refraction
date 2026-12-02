@@ -1,7 +1,15 @@
 #include "UI/Menus/LoadoutV6Model.h"
 
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Inventory/GearGive.h"
+#include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
+#include "Loadout/LoadoutComponent.h"
 #include "Loadout/SpellPoolConstants.h"
+#include "Pool/PoolSubsystem.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/SpellData.h"
 #include "WoRGameNames.h"
@@ -49,6 +57,37 @@ namespace LoadoutV6Build
 		Unique.Remove(nullptr);
 		return Unique.Num();
 	}
+}
+
+FLoadoutV6MemberPages WoRLoadoutV6::BuildMemberPages(UWorld *World, const FLoadoutScreenMember &Member)
+{
+	FLoadoutV6MemberPages Pages;
+	UInventoryComponent *Inventory = nullptr;
+	const ULoadoutComponent *LoadoutComp = WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory);
+	if (!LoadoutComp || !Inventory || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
+	{
+		return Pages;
+	}
+	Pages.bFound = true;
+	Pages.Loadout = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+	Pages.Class = Member.Class;
+	const UCharacterDataComponent *Character = Inventory->GetOwner()->FindComponentByClass<UCharacterDataComponent>();
+	Pages.bBrokenDarkness = Character && Character->IsBrokenDarkness();
+	// as ULoadoutV2ScreenWidget::RefreshData: the innate element (D-250) and the member's pouch
+	Pages.Weapons = WoRLoadoutV2::BuildWeaponsPage(Pages.Loadout, Pages.Class);
+	if (const UCharacterData *Data = Character ? Character->CharacterData : nullptr; Data && Data->HasInnateElement())
+	{
+		Pages.Weapons.bHasInnate = true;
+		Pages.Weapons.InnateElement = Data->GetElement();
+	}
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	if (const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr)
+	{
+		const FName PouchKey = WoRGive::GetPouchKey(World, Member.Key);
+		WoRLoadoutV2::AddFightItems(Pages.Weapons, Pool->GetFightItems(PouchKey), Pool->GetCarriedItems(PouchKey), Pool->GetItemSlotCount(PouchKey));
+	}
+	Pages.Skills = WoRLoadoutV2Skills::Build(WoRLoadoutSkills::BuildSkillsPage(World, Member), Pages.Weapons);
+	return Pages;
 }
 
 FText WoRLoadoutV6::GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry)
@@ -200,7 +239,8 @@ FString WoRLoadoutV6::GetOverviewString(const FCombatLoadout &Loadout, ECharacte
 	FString Out = FString::Printf(TEXT("Gear (cells %d/%d)"), Weapons.CellsUsed, Weapons.CellsBudget);
 	for (int32 Index = 0; Index < Weapons.Entries.Num(); ++Index)
 	{
-		Out += FString::Printf(TEXT("\n  %d. %s [%s]"), Index, *Weapons.Entries[Index].Name.ToString(), *GetSkillsChip(Skills, Index).ToString());
+		const FText Chip = GetSkillsChip(Skills, Index);
+		Out += FString::Printf(TEXT("\n  %d. %s%s"), Index, *Weapons.Entries[Index].Name.ToString(), Chip.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" [%s]"), *Chip.ToString()));
 		const FLoadoutV6SetView View = BuildSetView(Loadout, Class, Weapons, Skills, Index);
 		for (const FLoadoutV6SetPiece &Piece : View.Pieces)
 		{

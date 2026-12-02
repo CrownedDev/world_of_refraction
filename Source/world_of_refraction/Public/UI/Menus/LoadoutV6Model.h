@@ -3,6 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Loadout/FCombatLoadout.h"
 #include "UI/Menus/LoadoutV2SkillsModel.h"
 
 enum class ELoadoutV6SkillTabKind : uint8
@@ -48,8 +49,21 @@ struct FLoadoutV6SkillTab
 	FText Label;
 };
 
+// One member's pages as the screen shows them: the active loadout, its weapons page with the real pouch, its skills page with the real points
+struct FLoadoutV6MemberPages
+{
+	bool bFound = false;
+	FCombatLoadout Loadout;
+	ECharacterClass Class = ECharacterClass::Generic;
+	bool bBrokenDarkness = false;
+	FLoadoutV2WeaponsPage Weapons;
+	FLoadoutV2SkillsPage Skills;
+};
+
 namespace WoRLoadoutV6
 {
+	WORLD_OF_REFRACTION_API FLoadoutV6MemberPages BuildMemberPages(UWorld *World, const FLoadoutScreenMember &Member);
+
 	// "Skills 4/9"; empty for an entry with no skill slots (the evolution line)
 	WORLD_OF_REFRACTION_API FText GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry);
 
