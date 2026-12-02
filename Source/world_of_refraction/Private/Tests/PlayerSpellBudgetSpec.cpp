@@ -21,6 +21,7 @@ namespace
 	constexpr int32 BUDGET_AT_ONES = 6;
 	constexpr int32 BD_BUDGET_AT_ONE_SEVEN_ONE = 22;
 	constexpr int32 POINTS_TWO_F_ONE_C = 6;
+	constexpr int32 ENEMY_HEAVY_SPELLS = 4;  // 4 S spells: 28 points, over the full 24
 }
 
 BEGIN_DEFINE_SPEC(FPlayerSpellBudgetSpec, "WoR.Loadout.PlayerSpellBudget", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -128,12 +129,34 @@ void FPlayerSpellBudgetSpec::Define()
 	{
 		if (!Loadout) return;
 		Equip({SparkA, SparkB, Lance});
-		TestEqual(TEXT("2 F spells and a C spell use 6 points"), Inventory->SavedLoadouts[0].GetSpellPointsUsed(0), POINTS_TWO_F_ONE_C);
+		TestEqual(TEXT("2 F spells and a C spell use 6 points"), Inventory->SavedLoadouts[0].GetSpellPointsUsed(0, false), POINTS_TWO_F_ONE_C);
 		TestTrue(TEXT("the first F spell is castable"), Loadout->GetOverBudgetReason(SparkA).IsEmpty());
 		TestTrue(TEXT("the second F spell is castable"), Loadout->GetOverBudgetReason(SparkB).IsEmpty());
 		TestFalse(TEXT("the C spell past 3 points is greyed"), Loadout->GetOverBudgetReason(Lance).IsEmpty());
 		SetLevels(1, 1, 1);
 		TestTrue(TEXT("a pillar point later (budget 6) it fits again"), Loadout->GetOverBudgetReason(Lance).IsEmpty());
+	});
+
+	It("Q-S59: a spell within the budget in one place stays castable though it repeats past it", [this]()
+	{
+		if (!Loadout) return;
+		SetLevels(1, 1, 1);
+		Equip({Lance, SparkA, Lance});
+		TestTrue(TEXT("the C spell fits first"), Loadout->GetOverBudgetReason(Lance).IsEmpty());
+		TestTrue(TEXT("the F spell fits next"), Loadout->GetOverBudgetReason(SparkA).IsEmpty());
+	});
+
+	It("Q-S59: an enemy is never held to a budget in the fight (its kit is fitted when it rolls)", [this]()
+	{
+		if (!Loadout) return;
+		Character->PartyMemberId.Invalidate();
+		TArray<USpellData *> Heavy;
+		for (int32 Index = 0; Index < ENEMY_HEAVY_SPELLS; ++Index)
+		{
+			Heavy.Add(NewSpell(*FString::Printf(TEXT("Heavy %d"), Index), EItemTier::S_Tier));
+		}
+		Equip(Heavy);
+		TestTrue(TEXT("the last S spell past 24 points is still castable"), Loadout->GetOverBudgetReason(Heavy.Last()).IsEmpty());
 	});
 
 	It("Q-S59: over the budget, dropping or swapping down is allowed and spending more is refused", [this]()

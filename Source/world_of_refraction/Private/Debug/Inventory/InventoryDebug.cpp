@@ -386,7 +386,7 @@ void UInventoryDebug::LogActiveLoadout(ULoadoutComponent *Loadout)
         }
         // S-59 (Q-S59)
         const int32 LiveDiscount = PoolCharComp ? SpellPoolConstants::SpellSlotDiscount(PoolCharComp->GetWorldMind(), PoolCharComp->GetWorldBody(), PoolCharComp->GetWorldSpirit()) : Discount;
-        for (const USpellData *S : Active.GetSpellsOverBudget(LiveDiscount, Loadout->GetSpellBudget()))
+        for (const USpellData *S : Active.GetSpellsOverBudget(LiveDiscount, Loadout->GetSpellBudget(), bIsBD))
         {
             UE_LOG(LogTemp, Display, TEXT("Over the budget (greyed in fights): %s"), *S->Name);
         }
