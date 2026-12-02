@@ -31,7 +31,7 @@ namespace
 	constexpr float RANK_NORMAL = 1.0f;
 	constexpr float RANK_ELITE = 1.5f;
 	constexpr float RANK_MINIBOSS = 4.0f;  // Q-293d
-	constexpr float RANK_BOSS = 8.0f;
+	constexpr float RANK_BOSS = 6.0f;  // Q-S62
 
 	// D-119
 	constexpr float REQUIREMENT_UNMET = 0.6f;
@@ -94,7 +94,7 @@ void FCombatNumbersBaselineSpec::Define()
 		}
 	});
 
-	It("multiplies enemy HP by rank: Normal 1, Elite 1.5, Mini-boss 3, Boss 6", [this]()
+	It("multiplies enemy HP by rank: Normal 1, Elite 1.5, Mini-boss 4, Boss 6", [this]()
 	{
 		TestEqual(TEXT("Normal"), TrialGate::GetRankHealthMultiplier(EEncounterRank::Normal), RANK_NORMAL, BASELINE_TOLERANCE);
 		TestEqual(TEXT("Elite"), TrialGate::GetRankHealthMultiplier(EEncounterRank::Elite), RANK_ELITE, BASELINE_TOLERANCE);
