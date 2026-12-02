@@ -17,6 +17,7 @@
 #include "Skills/Definitions/SpellData.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Menus/LoadoutV2Model.h"
+#include "UI/Menus/LoadoutV2SkillsModel.h"
 #include "UI/Trial/GateKitModel.h"
 #include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
@@ -424,6 +425,145 @@ TArray<FLoadoutV6Stat> WoRGateKitV5::BuildTileStats(ECharacterClass Class, const
 		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.AdapterCost)});
 	}
 	return View.Stats;
+}
+
+namespace GateKitV5Build
+{
+	bool IsWeaponSet(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
+	{
+		return Class == ECharacterClass::Generic && Row.Kind == ELoadoutV6RowKind::Entry && Pick.Weapon;
+	}
+
+	template <typename T>
+	void AddSkillTabs(TArray<FLoadoutV6GearTab> &Tabs, const TArray<TObjectPtr<T>> &Picks, int32 Total, const FText &Word)
+	{
+		for (int32 Place = 0; Place < Total; ++Place)
+		{
+			const bool bEmpty = !Picks.IsValidIndex(Place) || !Picks[Place];
+			Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, FText::Format(LOCTEXT("SkillTab", "{0} {1}"), Word, Place + 1), bEmpty));
+		}
+	}
+
+	// as Loadout v6's skill tiles (S-58 step 4): its own icon, else a spell's element gem, else the stone socket
+	UTexture2D *GetSkillPicture(const USkillDataBase *Skill)
+	{
+		const USpellData *Spell = Cast<USpellData>(Skill);
+		UTexture2D *Texture = Skill->Icon.Get();
+		Texture = Texture ? Texture : Spell ? WoRIcons::GetLooseGem(Spell->Element) : nullptr;
+		Texture = Texture ? Texture : WoRIcons::GetStoneSocket();
+		return Texture ? Texture : WoRIcons::GetEmptySocket();
+	}
+
+	// Choices: T* or TObjectPtr<T> elements
+	template <typename T, typename ChoiceArray>
+	void AddSkillTiles(TArray<FGateKitV5Tile> &Tiles, const ChoiceArray &Choices, const TArray<TObjectPtr<T>> &Picks, TFunctionRef<FText(const T *)> KindOf)
+	{
+		for (T *Skill : Choices)
+		{
+			if (!Skill)
+			{
+				continue;
+			}
+			FGateKitV5Tile &Tile = Tiles.AddDefaulted_GetRef();
+			Tile.Skill = Skill;
+			// TODO: B-127: the skill's Name becomes FText on the asset.
+			Tile.Name = FText::FromString(Skill->Name);
+			Tile.Picture = GetSkillPicture(Skill);
+			Tile.Tier = Skill->Tier;
+			Tile.Number = Picks.IndexOfByKey(Skill) + 1;
+			Tile.KindLine = KindOf(Skill);
+		}
+	}
+
+	template <typename T>
+	bool PutInPlace(TArray<TObjectPtr<T>> &Picks, int32 Place, T *Skill)
+	{
+		const int32 From = Picks.IndexOfByKey(Skill);
+		if (!Skill || Place < 0 || From == Place)
+		{
+			return false;
+		}
+		if (Place >= Picks.Num())
+		{
+			// an empty place: next in line, as the saved kit keeps no gaps (FirstSet in MakeStartKit)
+			if (From != INDEX_NONE)
+			{
+				return false;
+			}
+			Picks.Add(Skill);
+			return true;
+		}
+		if (From != INDEX_NONE)
+		{
+			Picks[From] = Picks[Place];
+		}
+		Picks[Place] = Skill;
+		return true;
+	}
+}
+
+TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildSkillTabs(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
+{
+	using namespace GateKitV5Build;
+	TArray<FLoadoutV6GearTab> Tabs;
+	if (Row.Kind == ELoadoutV6RowKind::Innate)
+	{
+		AddSkillTabs(Tabs, Pick.Spells, StartKitRules::REFRACTOR_SPELLS, LOCTEXT("SpellWord", "Spell"));
+	}
+	else if (IsWeaponSet(Class, Pick, Row))
+	{
+		AddSkillTabs(Tabs, Pick.Skills, StartKitRules::GENERIC_SKILLS, LOCTEXT("SkillWord", "Skill"));
+	}
+	return Tabs;
+}
+
+TArray<FGateKitV5Tile> WoRGateKitV5::BuildSkillTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
+{
+	using namespace GateKitV5Build;
+	TArray<FGateKitV5Tile> Tiles;
+	if (Row.Kind == ELoadoutV6RowKind::Innate)
+	{
+		// 5_refractor.png: a spell's school is its source
+		AddSkillTiles<USpellData>(Tiles, List.Spells, Pick.Spells,
+								  [](const USpellData *Spell) { return FText::Format(LOCTEXT("SpellKind", "{0} spell"), WoRGameNames::GetSpellSchoolName(Spell->GetSchool())); });
+	}
+	else if (IsWeaponSet(Class, Pick, Row))
+	{
+		// 2_skills.png: "Fire skill · from Ember Crystal"; a start set's skills all come from its weapon today
+		const FText From = FText::FromString(Pick.Weapon->GetDisplayName());
+		AddSkillTiles<UAbilityData>(Tiles, WoRGateKit::GetSkillChoices(List, Pick.Weapon), Pick.Skills,
+									[&From](const UAbilityData *) { return FText::Format(LOCTEXT("SkillKind", "Skill · from {0}"), From); });
+	}
+	return Tiles;
+}
+
+bool WoRGateKitV5::PutSkill(FStartKitPick &Pick, ECharacterClass Class, const FLoadoutV6Row &Row, int32 Place, const FGateKitV5Tile &Tile)
+{
+	using namespace GateKitV5Build;
+	if (Row.Kind == ELoadoutV6RowKind::Innate)
+	{
+		USpellData *Spell = Cast<USpellData>(Tile.Skill);
+		return Place < StartKitRules::REFRACTOR_SPELLS && PutInPlace(Pick.Spells, Place, Spell);
+	}
+	UAbilityData *Skill = Cast<UAbilityData>(Tile.Skill);
+	return IsWeaponSet(Class, Pick, Row) && Place < StartKitRules::GENERIC_SKILLS && PutInPlace(Pick.Skills, Place, Skill);
+}
+
+TArray<FLoadoutV6Stat> WoRGateKitV5::BuildSkillStats(const FGateKitV5Tile &Tile)
+{
+	TArray<FLoadoutV6Stat> Stats;
+	for (const FLoadoutV2DetailLine &Line : WoRLoadoutV2Skills::BuildSkillDetails(Tile.Skill, /*bSimple=*/true, Tile.KindLine))
+	{
+		if (Line.Kind == ELoadoutV2DetailKind::Stat && !Line.Value.IsEmpty())
+		{
+			Stats.Add({Line.Label, Line.Value});
+		}
+		else if (Line.Kind == ELoadoutV2DetailKind::Effect)
+		{
+			Stats.Add({LOCTEXT("StatEffect", "Effect"), Line.Value});
+		}
+	}
+	return Stats;
 }
 
 FString WoRGateKitV5::GetOverviewString(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned)

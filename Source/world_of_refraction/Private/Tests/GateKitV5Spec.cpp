@@ -197,6 +197,80 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("no tabs for the Innate entry"), Innate && WoRGateKitV5::BuildGearTabs(ECharacterClass::Caster, Pick, *Innate).IsEmpty());
 	});
 
+	It("S-33 step 4: a weapon set's skills view lists the skills its weapon slots, numbered; A fills an empty place and swaps a numbered one", [this]()
+	{
+		UWeaponData *Sword = NewNamed<UWeaponData>(TEXT("Sword"));
+		Sword->WeaponType = EWeaponType::Sword;
+		UAbilityData *Slash = NewNamed<UAbilityData>(TEXT("Slash"));
+		Slash->RequiredWeaponType = EWeaponType::Sword;
+		UAbilityData *Parry = NewNamed<UAbilityData>(TEXT("Parry"));
+		Parry->RequiredWeaponType = EWeaponType::Sword;
+		UAbilityData *Chop = NewNamed<UAbilityData>(TEXT("Chop"));
+		Chop->RequiredWeaponType = EWeaponType::Axe;
+		FClassStarterList List;
+		List.Weapons = {Sword};
+		List.Abilities = {Slash, Chop, Parry};
+		Pick.Weapon = Sword;
+		Pick.Skills = {Slash};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *Entry = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		if (!TestNotNull(TEXT("the weapon entry"), Entry))
+		{
+			return;
+		}
+		const TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildSkillTabs(ECharacterClass::Generic, Pick, *Entry);
+		TestTrue(TEXT("Skill 1 filled, Skill 2 dim"), Tabs.Num() == StartKitRules::GENERIC_SKILLS && Tabs[0].Label.ToString() == TEXT("Skill 1") && !Tabs[0].bEmpty && Tabs[1].bEmpty);
+		TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildSkillTiles(ECharacterClass::Generic, List, Pick, *Entry);
+		if (!TestTrue(TEXT("the sword's two skills, not the axe's; Slash is number 1"), Tiles.Num() == 2 && Tiles[0].Skill == Slash && Tiles[0].Number == 1 &&
+															 Tiles[1].Skill == Parry && Tiles[1].Number == 0))
+		{
+			return;
+		}
+		TestEqual(TEXT("its kind line names the weapon"), Tiles[1].KindLine.ToString(), FString(TEXT("Skill · from Sword")));
+		TestTrue(TEXT("its numbers list EP"), WoRGateKitV5::BuildSkillStats(Tiles[1]).ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("EP"); }));
+
+		TestTrue(TEXT("Parry goes in Skill 2"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, *Entry, 1, Tiles[1]));
+		TestTrue(TEXT("Slash, Parry"), Pick.Skills.Num() == 2 && Pick.Skills[0] == Slash && Pick.Skills[1] == Parry);
+		Tiles = WoRGateKitV5::BuildSkillTiles(ECharacterClass::Generic, List, Pick, *Entry);
+		TestFalse(TEXT("Parry in its own place changes nothing"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, *Entry, 1, Tiles[1]));
+		TestTrue(TEXT("Parry swaps into Skill 1"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, *Entry, 0, Tiles[1]));
+		TestTrue(TEXT("Parry, Slash"), Pick.Skills.Num() == 2 && Pick.Skills[0] == Parry && Pick.Skills[1] == Slash);
+		TestFalse(TEXT("no place past the weapon's skills"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Generic, *Entry, StartKitRules::GENERIC_SKILLS, Tiles[0]));
+		TestFalse(TEXT("the axe's skill is no choice here"), WoRGateKitV5::BuildSkillTiles(ECharacterClass::Generic, List, Pick, *Entry).ContainsByPredicate([Chop](const FGateKitV5Tile &Tile) { return Tile.Skill == Chop; }));
+	});
+
+	It("S-33 step 4: the Innate entry's skills view picks the starter spells; a ring has none yet", [this]()
+	{
+		USpellData *Ember = NewNamed<USpellData>(TEXT("Ember"));
+		USpellData *Flare = NewNamed<USpellData>(TEXT("Flare"));
+		USpellData *Spark = NewNamed<USpellData>(TEXT("Spark"));
+		USpellData *Glow = NewNamed<USpellData>(TEXT("Glow"));
+		FClassStarterList List;
+		List.Spells = {Ember, Flare, Spark, Glow};
+		Pick.Spells = {Ember, Flare, Spark};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Caster, ESpellElement::Fire, Pick, Owned);
+		const FLoadoutV6Row *Innate = FindRow(Rows, ELoadoutV6RowKind::Innate);
+		if (!TestNotNull(TEXT("the Innate entry"), Innate))
+		{
+			return;
+		}
+		const TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildSkillTabs(ECharacterClass::Caster, Pick, *Innate);
+		TestTrue(TEXT("Spell 1 to Spell 3, all filled"), Tabs.Num() == StartKitRules::REFRACTOR_SPELLS && Tabs.Last().Label.ToString() == TEXT("Spell 3") && !Tabs.Last().bEmpty);
+		const TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildSkillTiles(ECharacterClass::Caster, List, Pick, *Innate);
+		if (!TestTrue(TEXT("every starter spell, the picked ones numbered"), Tiles.Num() == 4 && Tiles[2].Number == 3 && Tiles[3].Number == 0))
+		{
+			return;
+		}
+		TestTrue(TEXT("Glow takes Spell 3's place"), WoRGateKitV5::PutSkill(Pick, ECharacterClass::Caster, *Innate, 2, Tiles[3]));
+		TestTrue(TEXT("Ember, Flare, Glow"), Pick.Spells.Num() == 3 && Pick.Spells[2] == Glow);
+
+		Pick = FStartKitPick();
+		Pick.Adapters = {NewNamed<URingData>(TEXT("Ring A"))};
+		const TArray<FLoadoutV6Row> RingRows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *Ring = FindRow(RingRows, ELoadoutV6RowKind::Entry);
+		TestTrue(TEXT("a ring has no skills view yet"), Ring && WoRGateKitV5::BuildSkillTabs(ECharacterClass::Resonator, Pick, *Ring).IsEmpty());
+	});
+
 	It("S-33 step 2: maps each v5 row to the old row page's row for the same pick", [this]()
 	{
 		Pick.Items = {FCrystalId(ECrystalType::HealthPotion, EItemTier::F_Tier)};

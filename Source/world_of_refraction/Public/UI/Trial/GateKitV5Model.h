@@ -11,6 +11,7 @@
 #include "UI/Menus/LoadoutV6Model.h"
 
 class UEquipmentDataBase;
+class USkillDataBase;
 class UTexture2D;
 
 // S-33 step 3: one piece of the gear view's grid (BUILD.md §1): a starter list choice for the lit slot
@@ -24,6 +25,10 @@ struct FGateKitV5Tile
 	EItemTier Tier = EItemTier::F_Tier;
 	// in the set now: ticked
 	bool bInSet = false;
+	// S-33 step 4: a skills view tile (BUILD.md §2): the skill, its place from 1 (0 when it isn't in), "Skill · from Arming Sword"
+	USkillDataBase *Skill = nullptr;
+	int32 Number = 0;
+	FText KindLine;
 };
 
 namespace WoRGateKitV5
@@ -62,6 +67,20 @@ namespace WoRGateKitV5
 	/** The right panel for a tile: "F  ·  Main hand  ·  Sword", then Power, Scaling, Speed, Cells. */
 	WORLD_OF_REFRACTION_API FText GetTileSubLine(const FGateKitV5Tile &Tile, const FText &SlotName);
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildTileStats(ECharacterClass Class, const FGateKitV5Tile &Tile);
+
+	/** S-33 step 4: the skills view's place tabs (BUILD.md §2): a Generic weapon's "Skill 1", "Skill 2"; the Innate entry's "Spell 1".."Spell 3";
+	 *  an empty place dim (bEmpty). None for a ring: a start ring has no skill picks yet (Q-S33 point 2). */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTab> BuildSkillTabs(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
+
+	/** Every skill the set can take (a Generic: the starter skills its weapon slots; a Caster: the starter spells), each placed one numbered. */
+	WORLD_OF_REFRACTION_API TArray<FGateKitV5Tile> BuildSkillTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
+
+	/** Puts the tile's skill in place Place (from 0): a numbered one swaps with the place's; a place past the filled ones takes it next in line
+	 *  (the saved kit keeps no gaps). False when nothing changed. */
+	WORLD_OF_REFRACTION_API bool PutSkill(FStartKitPick &Pick, ECharacterClass Class, const FLoadoutV6Row &Row, int32 Place, const FGateKitV5Tile &Tile);
+
+	/** The right panel for a skill tile: EP, Power, Targets, then its effects ("Effect: Fire Ward 15"). */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildSkillStats(const FGateKitV5Tile &Tile);
 
 	WORLD_OF_REFRACTION_API FString GetOverviewString(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned);
 }
