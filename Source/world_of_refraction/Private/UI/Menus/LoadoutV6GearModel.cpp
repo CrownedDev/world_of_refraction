@@ -325,7 +325,7 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildTiles(UWorld *World, const FLo
 		FLoadoutV6GearTile &Equipped = Tiles.AddDefaulted_GetRef();
 		Equipped.bEquipped = true;
 		Equipped.Name = Row.Sockets[Socket].Name;
-		Equipped.Line = Row.Sockets[Socket].Label;
+		// S-58 step 5 (3c PIE): no Line: the socket's label ("Crystal", "Stone") read as a stray last line on the right
 		Equipped.Socket.Attachment = Socket == LoadoutScreenSockets::CRYSTAL ? Current.Socket1 : Current.Socket2;
 		SetAttachment(Equipped, Equipped.Socket.Attachment);
 	}

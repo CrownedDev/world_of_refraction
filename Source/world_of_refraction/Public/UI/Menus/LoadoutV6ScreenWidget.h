@@ -64,6 +64,16 @@ public:
 	const FLoadoutV6SkillsView &GetSkillsView() const { return SkillsView; }
 	int32 GetSkillTile() const { return SkillTile; }
 
+	// S-58 step 5: the items view (BUILD.md, Items): the pouch's fight items in the grid, A picks or unpicks one (D-117 / D-250), B back
+	bool IsInItems() const { return bInItems; }
+	/** ItemIndex: a Weapons page item row lit first, or INDEX_NONE ("+ Add item") for the first one not picked. */
+	void OpenItems(int32 ItemIndex);
+	void MoveItemTile(int32 DeltaX, int32 DeltaY);
+	void PressPick();
+	void LeaveItems();
+	const TArray<FInventoryScreenTile> &GetItemTiles() const { return ItemTiles; }
+	int32 GetItemTile() const { return ItemTile; }
+
 	int32 GetMemberIndex() const { return MemberIndex; }
 	int32 GetRow() const { return Row; }
 	const TArray<FLoadoutV6Row> &GetRows() const { return Rows; }
@@ -104,9 +114,14 @@ private:
 	void RefreshSkillsView();
 	void RefreshSkills();
 	void RefreshSkillDetails();
-	// the gear view and the skills view share the grid
-	bool IsInGrid() const { return IsInGear() || IsInSkills(); }
-	int32 GetGridCount() const { return IsInSkills() ? SkillsView.Tiles.Num() : GearTiles.Num(); }
+	void RefreshItemTiles();
+	void RefreshItems();
+	void RefreshItemDetails();
+	FText GetItemRefusal(const FInventoryScreenTile &Tile) const;
+	// the gear, skills and items views share the grid
+	bool IsInGrid() const { return IsInGear() || IsInSkills() || IsInItems(); }
+	int32 GetGridCount() const { return IsInItems() ? ItemTiles.Num() : IsInSkills() ? SkillsView.Tiles.Num() : GearTiles.Num(); }
+	int32 &GetLitTile() { return IsInItems() ? ItemTile : IsInSkills() ? SkillTile : GearTile; }
 	// S-58 3c: shows box Index and its grid row for Count tiles, dim and empty past the last one; true when it holds a tile
 	bool ShowGridSlot(int32 Index, int32 Count);
 
@@ -132,6 +147,11 @@ private:
 	int32 SkillsArmed = 0;
 	int32 SkillTile = 0;
 	FLoadoutV6SkillsView SkillsView;
+
+	// S-58 step 5: the items view's tiles (WoRLoadoutV6::BuildItemTiles) and the lit one
+	bool bInItems = false;
+	TArray<FInventoryScreenTile> ItemTiles;
+	int32 ItemTile = 0;
 
 	// S-58 step 2b: built once (the TransBuffer gotcha), filled per refresh
 	UPROPERTY(Transient)
@@ -246,6 +266,9 @@ private:
 	TArray<TObjectPtr<UWidget>> TileLocks;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> TileCounts;
+	// a placed skill's number, in an accent badge top-right (3_skills.png)
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> TileNumbers;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> GearEmpty;
 	UPROPERTY(Transient)

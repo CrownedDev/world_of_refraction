@@ -152,7 +152,7 @@ FText CrystalDescription::GetItemEffectText(const FCrystalId &InId)
                              ItemIdentity::GetDurabilityStoneBonus(Id.Tier));
     case ECrystalType::HealingStone:
         // D-252
-        return FText::Format(LOCTEXT("HealingStoneBoost", "Consume on a living target (ally or enemy): the healing they receive is raised by {0}% for {1} {1}|plural(one=turn,other=turns). It gives no HP itself. Consume-only: attaching it to a weapon does nothing."),
+        return FText::Format(LOCTEXT("HealingStoneBoost", "Consume on a living target (ally or enemy): the healing they receive is raised by {0}% for {1} {1}|plural(one=turn,other=turns). It gives no HP itself. Consume-only: it fits no socket."),
                              Whole(CrystalEffectTable::GetHealingBoostPercent(Id)), CrystalEffectTable::GetHealingBoostDuration(Id));
     case ECrystalType::HealthPotion:  // D-253
         return FText::Format(LOCTEXT("HealthPotion", "Drink or give to a living target: restores {0}% of their max HP, more while their healing is boosted. It fits no socket."),

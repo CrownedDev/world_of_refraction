@@ -851,6 +851,10 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 		{
 			Choice.Refusal = LOCTEXT("RefuseEvolutionInUse", "Already in use.");
 		}
+		else if (GearSockets::IsConsumeOnly(Choice.Crystal.Type))  // Q-S68
+		{
+			Choice.Refusal = LOCTEXT("RefuseConsumeOnly", "Consume only: use it in a fight");
+		}
 		else if (!CantEmpty.IsEmpty())
 		{
 			Choice.Refusal = CantEmpty;
@@ -930,7 +934,8 @@ TArray<FLoadoutScreenChoice> WoRLoadoutScreen::BuildSocketChoices(const FCombatL
 bool WoRLoadoutScreen::PutSocketChoice(FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutScreenRow &Row, int32 Socket,
 									   const FLoadoutScreenChoice &Choice)
 {
-	if (!LoadoutScreenBuild::HasSocket(Row, Socket) || Choice.Attachment.IsEmpty())
+	// Q-S68: a consume-only stone never goes in a socket, whatever the caller checked
+	if (!LoadoutScreenBuild::HasSocket(Row, Socket) || Choice.Attachment.IsEmpty() || GearSockets::IsConsumeOnly(Choice.Attachment.Crystal.Id.Type))
 	{
 		return false;
 	}
