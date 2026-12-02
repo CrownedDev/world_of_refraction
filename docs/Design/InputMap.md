@@ -165,6 +165,7 @@ Every player screen as of 2026-11-16. "Console only" means a player could not re
 | Credits | The title's Credits | `wor.UI.Credits` | **Yes** (checked B-553): a held click speeds it up (as A); the footer caps click Back; no rows to hover; no wheel on purpose (it rolls by itself; the keys and pad don't scroll it either) |
 | Game menu | Esc, **tap Tab** (B-536), gamepad Menu | `wor.UI.Pause` | Yes: hover + click; no list to wheel |
 | Loadout v2 (Equipment, with its Inventory tab, Skills, Apparel) | Game menu > Loadout; the Gate screen | `wor.UI.LoadoutV2` | Yes: hover + click on members, tabs and lines; the wheel moves the lit line, as Up / Down (B-553) |
+| Loadout v6 overview (S-58 step 2, `menus/loadout/v6` 1_overview): member; page; entry; select; set active; options; back | Z / C (member); Q / E (page: E Apparel, Q Cosmetics, both v2 for now, Q-S58 a); Up / Down; Enter / Space / left click (select); 6 (set active); R (options); Esc / Backspace | LT / RT; LB / RB; D-pad / left stick Up / Down; A (Cross); L3 click; Y (Triangle); B (Circle) | none (the screen's `NativeOnKeyDown`, code-built) | Built behind `wor.UI.LoadoutV6` (default 0). A and Y open v2's Equipment page on the member until S-58 steps 3-5 (gear view, skills view, item picker) |
 | Inventory | Game menu > Inventory | `wor.UI.InventoryScreen` | Yes: hover + click; wheel on the tiles |
 | Profile (the character sheet, B-635) | Party > A on a seat; Game menu > Character | `wor.UI.Sheet` | **Yes** (B-553, B-635): hover lights a member tab, a group or a stat; a click picks it; the wheel scrolls the stats |
 | **Body ("Body · {character}"; was Spirit, was Forms; D-241)** | **Game menu > Body (B-536; renamed B-541, D-241); the hub mirror (E)** | `wor.UI.Forms` | Yes: hover + click; wheel |
@@ -305,3 +306,4 @@ Higher priority wins a key two contexts both map. The numbers live in `WoRInputP
 | 2026-11-30 | B-664 (Crown, Expedition 33 style): Guard on RB and Dodge on B (Circle) in `IMC_Combat`; F and A unchanged | `chore/B-664-pad-guard-dodge` |
 | 2026-12-01 | S-48: the Appraise tag over an enemy takes D-pad / arrow Left and Right (the lit tile) and Back (close); every other key reaches the game | `feature/S-48-appraise-tag` |
 | 2026-12-02 | S-49: Appraise gets its field key, F / D-pad Down (`IA_Field_Appraise`), with a HUD hint over an enemy in range | `feature/S-49-appraise-key` |
+| 2026-12-02 | S-58 step 2: the Loadout v6 overview's keys (LT / RT member, LB / RB page, Up / Down, A, L3 / 6, Y, B), as v2's where they overlap | `feature/S-58b-loadout-v6-shell` |

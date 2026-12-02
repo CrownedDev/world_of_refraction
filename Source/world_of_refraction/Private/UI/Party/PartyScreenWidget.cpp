@@ -17,6 +17,7 @@
 #include "UI/Menus/CharacterSheetModel.h"
 #include "UI/Menus/CharacterSheetWidget.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
+#include "UI/Menus/LoadoutV6ScreenWidget.h"
 #include "UI/Menus/MenuScreenStyle.h"
 #include "UI/WoRRootLayout.h"
 #include "WoRGameNames.h"
@@ -649,7 +650,7 @@ void UPartyScreenWidget::PressOpenLoadout()
 	{
 		return;
 	}
-	ULoadoutV2ScreenWidget::OpenWithLoadoutOn(GetOwningPlayer(), UPoolSubsystem::GetCharacterKey(Party->Members[SelectedRow]));
+	ULoadoutV6ScreenWidget::OpenEquipment(GetOwningPlayer(), UPoolSubsystem::GetCharacterKey(Party->Members[SelectedRow]));  // S-58: v6 while wor.UI.LoadoutV6 is on
 }
 
 void UPartyScreenWidget::PressDismiss()

@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-58](S-58.md) | `feature/S-58-loadout-v6` | Loadout v6 (Crown, 2026-12-01): step 1 the model (`wor.Loadout.PrintV6`), step 2 the overview screen behind `wor.UI.LoadoutV6` (`feature/S-58b-loadout-v6-shell`) | Pending |
 | [S-64](S-64.md) | `fix/S-64-vendor-budget-pie-fixes` | S-63 PIE fails: a locked vendor tile's long name fits; the hub budget and `wor.WorldStat.Print` read the same body; the innate row isn't cut | Pending |
 | [S-58](S-58.md) | `feature/S-58-loadout-v6` | Loadout v6 (Crown, 2026-12-01): step 1 is the model only, checked with `wor.Loadout.PrintV6`; the screen comes in later steps | Pending |
 | [S-63](S-63.md) | `fix/S-63-trial-loadout-pie-fixes` | A companion who stands in the hub as a recruit (Water Lord) gets its own stand-in, so its hub page edits it; a locked vendor tile's name isn't cut on the left; S-61 and S-56 checklist wording | Pending |

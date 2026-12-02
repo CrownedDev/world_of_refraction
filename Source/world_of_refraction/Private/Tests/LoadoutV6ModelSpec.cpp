@@ -107,6 +107,42 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("Items line"), WoRLoadoutV6::GetItemsLine(Weapons).ToString(), FString(TEXT("Items · 3 of 10")));
 	});
 
+	It("S-58 step 2: the overview's left list: Gear with its cells, entries with their chips, Add gear, Items, item rows, Add item", [this]()
+	{
+		FLoadoutV2WeaponsPage Weapons;
+		FLoadoutV2SkillsPage Skills;
+		V6Pages(Weapons, Skills);
+		Weapons.Entries[1].bActive = true;
+		Weapons.Entries[1].TypeLine = FText::FromString(TEXT("Sword"));
+		Weapons.CellsUsed = 3;
+		Weapons.CellsBudget = 5;
+		Weapons.ItemSlots = V6_ITEM_SLOTS;
+		FLoadoutV2ItemRow &Potion = Weapons.Items.AddDefaulted_GetRef();
+		Potion.Name = FText::FromString(TEXT("Health Potion"));
+		Potion.Count = V6_ITEMS;
+
+		const TArray<FLoadoutV6Row> Rows = WoRLoadoutV6::BuildOverviewRows(Weapons, Skills);
+		const TArray<ELoadoutV6RowKind> Kinds = {ELoadoutV6RowKind::GearHeader, ELoadoutV6RowKind::Entry, ELoadoutV6RowKind::Entry, ELoadoutV6RowKind::AddGear,
+												 ELoadoutV6RowKind::ItemsHeader, ELoadoutV6RowKind::Item, ELoadoutV6RowKind::AddItem};
+		if (!TestEqual(TEXT("seven rows"), Rows.Num(), Kinds.Num()))
+		{
+			return;
+		}
+		for (int32 Index = 0; Index < Kinds.Num(); ++Index)
+		{
+			TestTrue(FString::Printf(TEXT("row %d's kind"), Index), Rows[Index].Kind == Kinds[Index]);
+		}
+		TestEqual(TEXT("Gear carries the cells"), Rows[0].Line.ToString(), FString(TEXT("Cells 3/5")));
+		TestTrue(TEXT("no chip on the evolution line"), Rows[1].Chip.IsEmpty());
+		TestEqual(TEXT("the blade's chip"), Rows[2].Chip.ToString(), FString(TEXT("Skills 2/4")));
+		TestEqual(TEXT("the blade's line: kind, active"), Rows[2].Line.ToString(), FString(TEXT("Sword · Active")));
+		TestTrue(TEXT("Add gear dim when nothing can be added"), Rows[3].bDim);
+		TestEqual(TEXT("Items line"), Rows[4].Name.ToString(), FString(TEXT("Items · 1 of 10")));
+		TestTrue(TEXT("the item row and its count"), Rows[5].Index == 0 && Rows[5].Line.ToString() == TEXT("x3"));
+		TestFalse(TEXT("Add item lit while the pouch has room"), Rows[6].bDim);
+		TestTrue(TEXT("headers aren't rows to land on"), Rows[0].IsHeader() && Rows[4].IsHeader() && !Rows[3].IsHeader());
+	});
+
 	It("S-58 (BUILD.md 3b): the skills view's tab row by class", [this]()
 	{
 		FCombatLoadout Loadout;

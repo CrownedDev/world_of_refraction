@@ -1,7 +1,15 @@
 #include "UI/Menus/LoadoutV6Model.h"
 
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
+#include "Inventory/GearGive.h"
+#include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
+#include "Loadout/LoadoutComponent.h"
 #include "Loadout/SpellPoolConstants.h"
+#include "Pool/PoolSubsystem.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/SpellData.h"
 #include "WoRGameNames.h"
@@ -51,6 +59,37 @@ namespace LoadoutV6Build
 	}
 }
 
+FLoadoutV6MemberPages WoRLoadoutV6::BuildMemberPages(UWorld *World, const FLoadoutScreenMember &Member)
+{
+	FLoadoutV6MemberPages Pages;
+	UInventoryComponent *Inventory = nullptr;
+	const ULoadoutComponent *LoadoutComp = WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory);
+	if (!LoadoutComp || !Inventory || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
+	{
+		return Pages;
+	}
+	Pages.bFound = true;
+	Pages.Loadout = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+	Pages.Class = Member.Class;
+	const UCharacterDataComponent *Character = Inventory->GetOwner()->FindComponentByClass<UCharacterDataComponent>();
+	Pages.bBrokenDarkness = Character && Character->IsBrokenDarkness();
+	// as ULoadoutV2ScreenWidget::RefreshData: the innate element (D-250) and the member's pouch
+	Pages.Weapons = WoRLoadoutV2::BuildWeaponsPage(Pages.Loadout, Pages.Class);
+	if (const UCharacterData *Data = Character ? Character->CharacterData : nullptr; Data && Data->HasInnateElement())
+	{
+		Pages.Weapons.bHasInnate = true;
+		Pages.Weapons.InnateElement = Data->GetElement();
+	}
+	const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	if (const UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr)
+	{
+		const FName PouchKey = WoRGive::GetPouchKey(World, Member.Key);
+		WoRLoadoutV2::AddFightItems(Pages.Weapons, Pool->GetFightItems(PouchKey), Pool->GetCarriedItems(PouchKey), Pool->GetItemSlotCount(PouchKey));
+	}
+	Pages.Skills = WoRLoadoutV2Skills::Build(WoRLoadoutSkills::BuildSkillsPage(World, Member), Pages.Weapons);
+	return Pages;
+}
+
 FText WoRLoadoutV6::GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry)
 {
 	const int32 Entry = WoRLoadoutV2Skills::FindEntryFor(Skills, WeaponEntry);
@@ -64,6 +103,53 @@ FText WoRLoadoutV6::GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 Weap
 FText WoRLoadoutV6::GetItemsLine(const FLoadoutV2WeaponsPage &Weapons)
 {
 	return FText::Format(LOCTEXT("ItemsLine", "Items · {0} of {1}"), Weapons.Items.Num(), Weapons.ItemSlots);
+}
+
+TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPage &Weapons, const FLoadoutV2SkillsPage &Skills)
+{
+	TArray<FLoadoutV6Row> Rows;
+	FLoadoutV6Row &Gear = Rows.AddDefaulted_GetRef();
+	Gear.Kind = ELoadoutV6RowKind::GearHeader;
+	Gear.Name = LOCTEXT("GearHeader", "Gear");
+	Gear.Line = FText::Format(LOCTEXT("GearCells", "Cells {0}/{1}"), Weapons.CellsUsed, Weapons.CellsBudget);
+	for (int32 Index = 0; Index < Weapons.Entries.Num(); ++Index)
+	{
+		const FLoadoutV2Entry &Entry = Weapons.Entries[Index];
+		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
+		Row.Kind = ELoadoutV6RowKind::Entry;
+		Row.Index = Index;
+		Row.Name = Entry.Name;
+		TArray<FText> Parts;
+		for (const FText &Part : {Entry.TypeLine, Entry.CrystalLine, Entry.bActive ? LOCTEXT("EntryActive", "Active") : FText::GetEmpty()})
+		{
+			if (!Part.IsEmpty())
+			{
+				Parts.Add(Part);
+			}
+		}
+		Row.Line = FText::Join(LOCTEXT("LineSeparator", " · "), Parts);
+		Row.Chip = GetSkillsChip(Skills, Index);
+	}
+	FLoadoutV6Row &AddGear = Rows.AddDefaulted_GetRef();
+	AddGear.Kind = ELoadoutV6RowKind::AddGear;
+	AddGear.Name = LOCTEXT("AddGear", "+ Add gear");
+	AddGear.bDim = !Weapons.bCanAdd;
+	FLoadoutV6Row &Items = Rows.AddDefaulted_GetRef();
+	Items.Kind = ELoadoutV6RowKind::ItemsHeader;
+	Items.Name = GetItemsLine(Weapons);
+	for (int32 Index = 0; Index < Weapons.Items.Num(); ++Index)
+	{
+		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
+		Row.Kind = ELoadoutV6RowKind::Item;
+		Row.Index = Index;
+		Row.Name = Weapons.Items[Index].Name;
+		Row.Line = FText::Format(LOCTEXT("ItemCount", "x{0}"), Weapons.Items[Index].Count);
+	}
+	FLoadoutV6Row &AddItem = Rows.AddDefaulted_GetRef();
+	AddItem.Kind = ELoadoutV6RowKind::AddItem;
+	AddItem.Name = LOCTEXT("AddItem", "+ Add item");
+	AddItem.bDim = Weapons.Items.Num() >= Weapons.ItemSlots;
+	return Rows;
 }
 
 FText WoRLoadoutV6::GetEmptySlotsLine(const TArray<int32> &EmptyNumbers)
@@ -200,7 +286,8 @@ FString WoRLoadoutV6::GetOverviewString(const FCombatLoadout &Loadout, ECharacte
 	FString Out = FString::Printf(TEXT("Gear (cells %d/%d)"), Weapons.CellsUsed, Weapons.CellsBudget);
 	for (int32 Index = 0; Index < Weapons.Entries.Num(); ++Index)
 	{
-		Out += FString::Printf(TEXT("\n  %d. %s [%s]"), Index, *Weapons.Entries[Index].Name.ToString(), *GetSkillsChip(Skills, Index).ToString());
+		const FText Chip = GetSkillsChip(Skills, Index);
+		Out += FString::Printf(TEXT("\n  %d. %s%s"), Index, *Weapons.Entries[Index].Name.ToString(), Chip.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" [%s]"), *Chip.ToString()));
 		const FLoadoutV6SetView View = BuildSetView(Loadout, Class, Weapons, Skills, Index);
 		for (const FLoadoutV6SetPiece &Piece : View.Pieces)
 		{
