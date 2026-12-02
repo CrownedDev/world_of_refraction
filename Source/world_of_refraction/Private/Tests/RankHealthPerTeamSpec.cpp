@@ -16,7 +16,7 @@ namespace
 	constexpr int32 RANK_HP_BOSS_TEAM = 0;
 	constexpr int32 RANK_HP_NORMAL_TEAM = 1;
 	constexpr int32 RANK_HP_NORMAL_TEAM_SIZE = 2;
-	constexpr float RANK_HP_BOSS = 8.0f;  // Q-293d
+	constexpr float RANK_HP_BOSS = 6.0f;  // Q-293d, Q-S62
 	constexpr float RANK_HP_TIER_C = 2.2f;
 	constexpr float RANK_HP_ROUNDING = 1.0f;
 	constexpr float NO_STRENGTH_CHANGE = 1.0f;
@@ -83,7 +83,7 @@ void FRankHealthPerTeamSpec::Define()
 		TestTrue(TEXT("a boss team's form stays Boss"), UEncounterData::GetMemberRank(Encounter, EEncounterRank::Boss, Form->Character) == EEncounterRank::Boss);
 	});
 
-	It("gives only the boss-ranked enemy the boss HP (x8)", [this]()
+	It("gives only the boss-ranked enemy the boss HP (x6)", [this]()
 	{
 		UCharacterDataComponent *Boss = SpawnEnemy();
 		UCharacterDataComponent *Normal = SpawnEnemy();
@@ -91,7 +91,7 @@ void FRankHealthPerTeamSpec::Define()
 		const int32 BaseMaxHP = Normal->MaxHP;
 		TestTrue(TEXT("boss applied"), TrialGate::ApplyEnemyRankHealth(Boss->GetOwner(), NO_STRENGTH_CHANGE, EEncounterRank::Boss));
 		TestTrue(TEXT("normal applied"), TrialGate::ApplyEnemyRankHealth(Normal->GetOwner(), NO_STRENGTH_CHANGE, EEncounterRank::Normal));
-		TestEqual(TEXT("the boss has x8"), static_cast<float>(Boss->MaxHP), BaseMaxHP * RANK_HP_BOSS, RANK_HP_ROUNDING);
+		TestEqual(TEXT("the boss has x6"), static_cast<float>(Boss->MaxHP), BaseMaxHP * RANK_HP_BOSS, RANK_HP_ROUNDING);
 		TestEqual(TEXT("the boss starts full"), Boss->CurrentHP, Boss->MaxHP);
 		TestEqual(TEXT("the normal enemy keeps its HP"), Normal->MaxHP, BaseMaxHP);
 	});
