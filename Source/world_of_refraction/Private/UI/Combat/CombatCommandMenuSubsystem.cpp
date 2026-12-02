@@ -336,14 +336,9 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
 
     case EPieMenuCategory::School:
     {
-        ActiveBDPool = ButtonData.BDPool;  // D-301 point 3
-        const TArray<USpellData *> &Spells = ActiveBDPool != ESpellElement::None
-                                                 ? CurrentCapabilities.GetBDPoolSpells(ActiveBDPool)
-                                                 : CurrentCapabilities.GetSpellsForCategory(ActiveSubmenuSource);
-        TArray<FPieMenuButtonData> SpellButtons =
-            BuildSpellButtons(Spells, ButtonData.School, ActiveBDPool);
-        ActiveSubmenuType = EPieMenuCategory::School;
-        OnCommandMenuReady.Broadcast(SpellButtons);
+        const int32 Tab = GetSpellTabs().IndexOfByPredicate([&ButtonData](const FPieMenuButtonData &Each) { return Each.ButtonID == ButtonData.ButtonID; });
+        ActiveTab = FMath::Max(Tab, 0);
+        OpenSpellTab(ButtonData);
         break;
     }
 
@@ -504,8 +499,7 @@ void UCombatCommandMenuSubsystem::HandleBack()
     {
         if (ActiveSubmenuType == EPieMenuCategory::School)
         {
-            OpenSpellSubmenu(ActiveSubmenuSource);
-            break;
+            ActiveSubmenuType = ActiveSubmenuSource;  // S-70: the schools are tabs now, so Back leaves the kind
         }
         const TArray<FPieMenuButtonData> Kinds = BuildSkillKindButtons();
         const EPieMenuCategory Open = ActiveSubmenuType;
@@ -993,6 +987,14 @@ bool UCombatCommandMenuSubsystem::BroadcastCurrentSubmenu()
 {
     if (ActiveSubmenuType == EPieMenuCategory::School)
     {
+        // S-70: back on the open tab's spells, or the kind's empty list when its tabs are gone
+        const TArray<FPieMenuButtonData> Tabs = GetSpellTabs();
+        if (!Tabs.IsEmpty())
+        {
+            ActiveTab = Tabs.IsValidIndex(ActiveTab) ? ActiveTab : 0;
+            OpenSpellTab(Tabs[ActiveTab]);
+            return true;
+        }
         ActiveSubmenuType = ActiveSubmenuSource;
     }
     switch (ActiveSubmenuType)
@@ -1421,8 +1423,82 @@ void UCombatCommandMenuSubsystem::OpenAbilitySubmenu()
 {
     CurrentDepth = ECombatMenuDepth::Submenu;
     ActiveSubmenuType = EPieMenuCategory::Abilities;
+    ActiveTab = 0;  // S-70: the weapon in hand
     TArray<FPieMenuButtonData> AbilityButtons = BuildAbilitySubmenu();
     OnCommandMenuReady.Broadcast(AbilityButtons);
+}
+
+TArray<FText> UCombatCommandMenuSubsystem::GetAbilityTabs() const
+{
+    // D-207: the other weapon's abilities are offered only with Switch to the skill's weapon on
+    const USaveSubsystem *Save = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
+    if (!Save || !Save->IsSwitchToSkillWeaponOn() || CurrentCapabilities.OtherWeaponAbilities.Num() == 0)
+    {
+        return {};
+    }
+    return {FText::FromString(CurrentCapabilities.ActiveWeaponName), FText::FromString(CurrentCapabilities.OtherWeaponName)};
+}
+
+TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::GetSpellTabs() const
+{
+    return BuildSpellGroupButtons(ActiveSubmenuSource).FilterByPredicate([](const FPieMenuButtonData &Group)
+                                                                         { return Group.Category == EPieMenuCategory::School; });
+}
+
+void UCombatCommandMenuSubsystem::OpenSpellTab(const FPieMenuButtonData &Tab)
+{
+    ActiveBDPool = Tab.BDPool;  // D-301 point 3
+    const TArray<USpellData *> &Spells = ActiveBDPool != ESpellElement::None ? CurrentCapabilities.GetBDPoolSpells(ActiveBDPool)
+                                                                             : CurrentCapabilities.GetSpellsForCategory(ActiveSubmenuSource);
+    ActiveSubmenuType = EPieMenuCategory::School;
+    OnCommandMenuReady.Broadcast(BuildSpellButtons(Spells, Tab.School, ActiveBDPool));
+}
+
+TArray<FText> UCombatCommandMenuSubsystem::GetViewTabs() const
+{
+    if (CurrentDepth != ECombatMenuDepth::Submenu)
+    {
+        return {};
+    }
+    if (ActiveSubmenuType == EPieMenuCategory::Abilities)
+    {
+        return GetAbilityTabs();
+    }
+    if (ActiveSubmenuType != EPieMenuCategory::School)
+    {
+        return {};
+    }
+    const TArray<FPieMenuButtonData> Tabs = GetSpellTabs();
+    if (Tabs.Num() < 2)
+    {
+        return {};
+    }
+    TArray<FText> Names;
+    for (const FPieMenuButtonData &Tab : Tabs)
+    {
+        Names.Add(Tab.DisplayName);
+    }
+    return Names;
+}
+
+bool UCombatCommandMenuSubsystem::SwitchTab(int32 Direction)
+{
+    const int32 Count = GetViewTabs().Num();
+    if (!bIsOpen || Count < 2 || Direction == 0)
+    {
+        return false;
+    }
+    NoteTurnActivity();
+    ActiveTab = CommandMenuRules::CycleIndex(ActiveTab, Direction > 0 ? 1 : -1, Count);
+    if (ActiveSubmenuType == EPieMenuCategory::Abilities)
+    {
+        OnCommandMenuReady.Broadcast(BuildAbilitySubmenu());
+    }
+    else
+    {
+        OpenSpellTab(GetSpellTabs()[ActiveTab]);
+    }
+    return true;
 }
 
 void UCombatCommandMenuSubsystem::OpenItemsSubmenu()
@@ -1439,6 +1515,14 @@ void UCombatCommandMenuSubsystem::OpenSpellSubmenu(EPieMenuCategory Source)
     ActiveSubmenuType = Source;
     ActiveBDPool = ESpellElement::None;
     CurrentDepth = ECombatMenuDepth::Submenu;
+    // S-70 (D-302): the first school or pool opens at once; the others are tabs (LB / RB)
+    ActiveTab = 0;
+    const TArray<FPieMenuButtonData> Tabs = GetSpellTabs();
+    if (!Tabs.IsEmpty())
+    {
+        OpenSpellTab(Tabs[0]);
+        return;
+    }
     OnCommandMenuReady.Broadcast(BuildSpellGroupButtons(Source));
 }
 
@@ -1478,23 +1562,21 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildBDPoolButtons() con
 
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildAbilitySubmenu() const
 {
-    TArray<FPieMenuButtonData> Buttons = BuildAbilityButtonsFrom(CurrentCapabilities.WeaponAbilities);
-    // D-207
-    const USaveSubsystem *Save = GetGameInstance() ? GetGameInstance()->GetSubsystem<USaveSubsystem>() : nullptr;
-    if (!Save || !Save->IsSwitchToSkillWeaponOn() || CurrentCapabilities.OtherWeaponAbilities.Num() == 0)
+    // S-70 (D-302): the other weapon's abilities (D-207) are its own tab, not tagged rows in one list
+    constexpr int32 OTHER_WEAPON_TAB = 1;
+    if (ActiveTab != OTHER_WEAPON_TAB || GetAbilityTabs().IsEmpty())
     {
-        return Buttons;
+        return BuildAbilityButtonsFrom(CurrentCapabilities.WeaponAbilities);
     }
     TArray<FPieMenuButtonData> Other = BuildAbilityButtonsFrom(CurrentCapabilities.OtherWeaponAbilities);
-    Other.Pop();
-    const FText WeaponName = FText::FromString(CurrentCapabilities.OtherWeaponName);
     for (FPieMenuButtonData &Button : Other)
     {
-        Button.ButtonID = TEXT("Other") + Button.ButtonID;
-        Button.DisplayName = FText::Format(NSLOCTEXT("CombatCommandMenu", "OtherWeaponSkill", "{0} ({1})"), Button.DisplayName, WeaponName);
+        if (Button.Category == EPieMenuCategory::Ability)
+        {
+            Button.ButtonID = TEXT("Other") + Button.ButtonID;
+        }
     }
-    Buttons.Insert(Other, FMath::Max(0, Buttons.Num() - 1));
-    return Buttons;
+    return Other;
 }
 
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildAbilityButtonsFrom(
