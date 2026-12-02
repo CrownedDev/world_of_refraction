@@ -13,6 +13,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Equipment/Apparel/ApparelData.h"
+#include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Rings/RingData.h"
 #include "GameFramework/Pawn.h"
@@ -73,12 +74,21 @@ namespace
 	FString GiveEvolutions(UInventoryComponent &Inventory)
 	{
 		const TArray<UEvolutionItemData *> Items = LoadKind<UEvolutionItemData>();
+		const UEvolutionInventoryComponent *Evolutions = Inventory.GetOwner() ? Inventory.GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>() : nullptr;
+		if (!Evolutions || Items.IsEmpty())
+		{
+			return Items.IsEmpty() ? TEXT("evolution: no evolution asset found") : TEXT("evolution: this pawn has no evolution inventory");
+		}
+		const int32 Before = Evolutions->CountRunEvolutions();
+		// S-58 5b PIE: a save at MAX_EVOLUTION_ITEMS still gets a free (unbonded, unsocketed) evolution to test a swap with
+		const bool bPastCap = Before >= InventoryConstants::MAX_EVOLUTION_ITEMS;
 		int32 Given = 0;
 		for (int32 Index = 0; Index < Items.Num() && Given < WoRAgentTestKit::EVOLUTIONS; ++Index)
 		{
-			Given += Inventory.AddEvolutionInstance(Items[Index]) ? 1 : 0;
+			Given += Inventory.AddEvolutionInstance(Items[Index], bPastCap) ? 1 : 0;
 		}
-		return FString::Printf(TEXT("evolution: %d given%s"), Given, Items.IsEmpty() ? TEXT(" (no evolution asset found)") : Given == 0 ? TEXT(" (no room)") : TEXT(""));
+		return FString::Printf(TEXT("evolution: %d given, %d owned%s"), Given, Evolutions->CountRunEvolutions(),
+							   bPastCap ? *FString::Printf(TEXT(" (past the %d cap: debug only)"), InventoryConstants::MAX_EVOLUTION_ITEMS) : TEXT(""));
 	}
 
 	FString LearnSkills(UPoolSubsystem &Pool, FName CharacterKey)
