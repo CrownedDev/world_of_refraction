@@ -106,42 +106,33 @@ def copy_badge(d, box):
     text(d, (box[2] - 21, box[3] - 10), "copy", 10, True, GOLD, anchor="mm")
 
 
-# The pool's own spells (any type; one placed as Skill 1), then the owned spells it could take.
-FIRE_POOL = [dict(kind="Crystal", col=FIRE, tier="E", n=1), dict(kind="Crystal", col=FIRE, tier="F"),
-             dict(kind="Crystal", col=FIRE, tier="D"), dict(kind="Crystal", col=ELEMENT["Water"], tier="F"),
-             dict(kind="Crystal", col=ELEMENT["Earth"], tier="E")]
-COPIES = [dict(kind="Crystal", col=DARK, tier="F"), dict(kind="Crystal", col=DARK, tier="F"),
-          dict(kind="Crystal", col=DARK, tier="E")]
-
-
-def copies_strip(d, focus_i):
-    """D-301 copies: shown under the grid, outside the pool's 6 slots (they cost no budget and no slot)."""
-    y = TOP + 268
-    text(d, (MX0 + 18, y), "Starting picks", 15, True, DIM)
-    text(d, (MX1 - 16, y + 2), "copied free · 3", 13, True, DIM, anchor="ra")
-    for i, it in enumerate(COPIES):
-        b = (MX0 + 22 + i * 76, y + 26, MX0 + 88 + i * 76, y + 92)
-        kv4.tile(d, b, it["kind"], it["tier"], 1, it["col"], False, False, i == focus_i)
-        copy_badge(d, b)
+# The Darkness pool's spells, laid out as the Refractor's Destruction grid. Slots 1-2 hold Generic starting picks,
+# so they are copies (D-301: copied free into every pool, can't be dismantled or traded).
+DARKNESS_POOL = [dict(kind="Crystal", col=DARK, tier="E", n=1, copy=True),
+                 dict(kind="Crystal", col=DARK, tier="F", n=2, copy=True), dict(kind="Crystal", col=DARK, tier="D", n=3),
+                 dict(kind="Crystal", col=DARK, tier="F"), dict(kind="Crystal", col=DARK, tier="C")]
 
 
 def screen_broken_darkness():
     im, d = canvas()
-    header(d, 1, "Broken Darkness  ·  2 of 5")
-    y = gear_head(d, TOP, 0)
-    y = entry(d, y, "Innate: Darkness", "Crystal", DARK, sub="Refractions · budget 18 / 48", focus=True,
-              count="Skills 4/48")
-    y = entry(d, y, "+ Add gear", locked="Casters cast innate: no gear needed")
+    header(d, 0, "Pyre  ·  1 of 5")
+    y = gear_head(d, TOP, 3)
+    y = entry(d, y, "Innate: Darkness", "Crystal", DARK, sub="Refractions · budget 18 / 24", focus=True,
+              count="Skills 7/36")
+    y = entry(d, y, "Ember Ring", "Adapter", FIRE, sub="Adapter · active", count="Skills 2/4")
+    y = add_gear(d, y)
     items_block(d, y)
-    middle(d, "Innate: Darkness", "Budget 18 / 48", [], 0, [], FIRE_POOL, -1,
-           "Starting picks: copied free into every pool, cast as its element. "
-           "Removing the original removes every copy.", rows=2)
-    school_tabs(d, 1, [n for _, n in POOLS], [e for e, _ in POOLS], step=17)
-    copies_strip(d, 0)
-    details(d, "Shade Bolt", "F", "Spell · copy of your starting pick", "Crystal", DARK,
-            [("EP", "8"), ("Power", "90%"), ("Targets", "One foe"), ("Builds", "Fire 15")],
-            "A bolt of the dark you hold, cast as the element you took in.",
-            note="A copy: can't be dismantled or traded.")
+    middle(d, "Innate: Darkness", "Budget 18 / 24", [], 0, [], DARKNESS_POOL, 3,
+           "Darkness 4 – 6 are empty. A puts the spell in the first empty one; on a numbered one, A swaps it.",
+           rows=3)
+    school_tabs(d, 0, [n for _, n in POOLS], [e for e, _ in POOLS], step=17)
+    for i, it in enumerate(DARKNESS_POOL):
+        if it.get("copy"):
+            x = MX0 + 22 + i * 76
+            copy_badge(d, (x, TOP + 96, x + 66, TOP + 162))
+    details(d, "Gloom Rain", "F", "Darkness spell · cost 1", "Crystal", DARK,
+            [("EP", "9"), ("Power", "60% x 3"), ("Targets", "All foes"), ("Builds", "Darkness 10")],
+            "Shadow falls on every foe.", note="A: put in as Darkness 4")
     footer(d, [("LB / RB", "Pool"), ("←→↑↓", "Spell"), ("A", "Put in"), ("B", "Back")])
     return im
 
