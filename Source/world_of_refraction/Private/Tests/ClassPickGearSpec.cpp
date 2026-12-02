@@ -12,6 +12,7 @@
 #include "Loadout/WornGear.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Definitions/AbilityData.h"
+#include "Trial/EnemyKit.h"
 #include "UI/Menus/NewGameScreenModel.h"
 
 namespace
@@ -138,6 +139,28 @@ void FClassPickGearSpec::Define()
 				 Inventory->SavedLoadouts[0].InnateSpells.Num() == 1 && Inventory->SavedLoadouts[0].InnateSpells[0].Spell == Numbers.InnateSpells[0]);
 		TestTrue(TEXT("no other gear to bank"), Inventory->Weapons.IsEmpty() && Inventory->Rings.IsEmpty() && !Inventory->StartingEvolution);
 		TestTrue(TEXT("a class with no starting skills knows none"), Inventory->Spells.IsEmpty() && Inventory->Abilities.IsEmpty());
+	});
+
+	It("S-65 (Q-S65, D-240): a class row authored over the budget keeps its first innate spells that fit, as an enemy's kit", [this]()
+	{
+		constexpr int32 RowLevel = 3;
+		constexpr int32 AuthoredSpells = 17;
+		FClassElementNumbers Numbers;
+		Numbers.WorldMindLevel = RowLevel;
+		Numbers.WorldBodyLevel = RowLevel;
+		Numbers.WorldSpiritLevel = RowLevel;
+		for (int32 Index = 0; Index < AuthoredSpells; ++Index)
+		{
+			USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+			Spell->Tier = EItemTier::F_Tier;
+			Numbers.InnateSpells.Add(Spell);
+		}
+		const int32 Budget = EnemyKitRules::GetInnateBudget(RowLevel, RowLevel, RowLevel, /*bBrokenDarkness=*/false);
+		const UInventoryData *Inventory = WoRPlayerBuild::MakeInventory(MakePicks(ECharacterClass::Caster), *Table, &Numbers);
+		if (!TestTrue(TEXT("one loadout"), Inventory && Inventory->SavedLoadouts.Num() == 1)) return;
+		const TArray<FSpellRef> &Kept = Inventory->SavedLoadouts[0].InnateSpells;
+		TestEqual(TEXT("as many 1-point spells as the budget at 3/3/3"), Kept.Num(), Budget);
+		TestTrue(TEXT("the first ones, in authored order"), Kept.Num() > 1 && Kept[0].Spell == Numbers.InnateSpells[0] && Kept[1].Spell == Numbers.InnateSpells[1]);
 	});
 
 	It("D-245: makes the class's starting skills the built player's own from the start", [this]()
