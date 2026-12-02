@@ -20,7 +20,7 @@ hook.
 
 | Passive (stand-in) | Per rank | Ranks | What it does | Status | Reference |
 |---|---|---|---|---|---|
-| Cells | +1 starting cell | 3 | The Gate kit's cell budget (`LOADOUT_TOTAL_BUDGET` 5, `LoadoutConstants.h:19`) grows | New (Crown 2026-12-01, `run/gate/kit/v5/BUILD.md` rule 1) | Rogue Legacy's equip-weight upgrades |
+| Cells | +1 starting cell | 3 | The Gate kit's cell budget (`LOADOUT_TOTAL_BUDGET` 5, `LoadoutConstants.h:19`) grows | Built (`StartingCells`, S-33f, Q-S33 point 12: +1 a rank; the `DA_VoidMarket` rows are an editor step) | Rogue Legacy's equip-weight upgrades |
 | Deep pouch | +1 starting item slot | 3 | More item kinds brought into a run (start 2) | New (kit rule 2) | Dead Cells' extra flask charge |
 | Full pouch | +1 stack cap per item | 3 | Each brought item stacks higher (F tier starts at 3) | New (kit rule 2); today `StarterItemSupply` is close | Expedition 33's Tint Shards |
 | Honed start | +1 tier on starter weapons | 2 | Starter pieces start higher (E → D → C) | Built (`StarterTier`) | Rogue Legacy blacksmith |
