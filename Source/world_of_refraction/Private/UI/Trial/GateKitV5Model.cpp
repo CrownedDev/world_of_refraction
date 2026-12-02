@@ -389,7 +389,7 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildGearTabs(ECharacterClass Class, con
 }
 
 TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick, const FLoadoutV6Row &Row,
-													ELoadoutV6GearSlot Slot)
+													ELoadoutV6GearSlot Slot, const TMap<FCrystalId, int32> &OwnedGems)
 {
 	using namespace GateKitV5Build;
 	TArray<FGateKitV5Tile> Tiles;
@@ -458,8 +458,12 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 	}
 	else if (Slot == ELoadoutV6GearSlot::Augment1 && !bAdd && IsWeaponEntry(Row))
 	{
-		// S-33f step 2: the starter list's gems the weapon's socket takes (D-231), minted at run start (D-223)
-		for (const FCrystalId &Crystal : List.Items)
+		// S-33f step 2, Q-S33 point 10: the member's own gems the weapon's socket takes (D-231), socketed from them at run start
+		TArray<FCrystalId> Gems;
+		OwnedGems.GetKeys(Gems);
+		Gems.AddUnique(Pick.Crystal);
+		Gems.Sort([](const FCrystalId &A, const FCrystalId &B) { return A.Type != B.Type ? A.Type < B.Type : A.Tier < B.Tier; });
+		for (const FCrystalId &Crystal : Gems)
 		{
 			if (!UClassDefaultLoadoutData::CanSocketStartCrystal(Pick.Weapon, Crystal))
 			{

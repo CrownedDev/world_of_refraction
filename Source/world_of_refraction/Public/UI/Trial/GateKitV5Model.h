@@ -72,10 +72,12 @@ namespace WoRGateKitV5
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTab> BuildGearTabs(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
 	/** The starter list's choices for the slot (BUILD.md §1), the one in the set ticked: Main hand the list's weapons, Adapter its rings;
-	 *  S-33f step 2: a weapon set's Off hand the weapons that pair (a Generic only), its first Augment the list's gems its socket takes.
+	 *  S-33f step 2: a weapon set's Off hand the weapons that pair (a Generic only), its first Augment the member's own gems its socket takes
+	 *  (OwnedGems: its pouch and home storage, Q-S33 point 10), the picked one kept so A can take it out.
 	 *  TODO: S-33f: the second Augment (the stone socket) and a ring's crystal. */
 	WORLD_OF_REFRACTION_API TArray<FGateKitV5Tile> BuildGearTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick,
-																 const FLoadoutV6Row &Row, ELoadoutV6GearSlot Slot);
+																 const FLoadoutV6Row &Row, ELoadoutV6GearSlot Slot,
+																 const TMap<FCrystalId, int32> &OwnedGems = {});
 
 	/** Puts the tile's piece in the slot; a new weapon keeps only the skills it can slot. On + Add gear it adds the piece as a new set;
 	 *  on the ticked piece it takes the set out (CanTakeOut). False when nothing changed. */

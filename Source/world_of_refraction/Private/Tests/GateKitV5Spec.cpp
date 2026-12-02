@@ -413,8 +413,11 @@ void FGateKitV5Spec::Define()
 				 WoRGateKitV5::BuildTileStats(ECharacterClass::Generic, OffHands[0], ELoadoutV6GearSlot::OffHand).ContainsByPredicate([](const FLoadoutV6Stat &Stat)
 					 { return Stat.Label.ToString() == TEXT("Cells") && Stat.Value.ToString() == TEXT("0"); }));
 
-		TArray<FGateKitV5Tile> Gems = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::Augment1);
-		if (!TestTrue(TEXT("Augment: only the garnet (the socket's gem; no sapphire, no potion)"), Gems.Num() == 1 && Gems[0].Item == Garnet))
+		TestTrue(TEXT("Q-S33 point 10: no gem owned, nothing to pick (the starter list's gems aren't offered)"),
+				 WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::Augment1).IsEmpty());
+		const TMap<FCrystalId, int32> OwnedGems = {{Garnet, 1}, {Sapphire, 2}, {Potion, 3}};
+		TArray<FGateKitV5Tile> Gems = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::Augment1, OwnedGems);
+		if (!TestTrue(TEXT("Augment: only the owned garnet (the socket's gem; no sapphire, no potion)"), Gems.Num() == 1 && Gems[0].Item == Garnet))
 		{
 			return;
 		}
@@ -425,7 +428,7 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("In this set lists the off hand and the garnet"), View.Pieces.Num() == 4 && View.Pieces[1].Name.ToString() == TEXT("Sword") && !View.Pieces[2].bEmpty && View.Pieces[3].bEmpty);
 
 		Gems = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::Augment1);
-		TestTrue(TEXT("A on the ticked garnet takes just it out"), Gems.Num() == 1 && Gems[0].bInSet &&
+		TestTrue(TEXT("the picked garnet stays listed once spent, and A on it takes just it out"), Gems.Num() == 1 && Gems[0].bInSet &&
 				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, Set, ELoadoutV6GearSlot::Augment1, Gems[0]) && Pick.Crystal.Type == ECrystalType::None && Pick.Weapon == Sword);
 		TestFalse(TEXT("an off hand or crystal is not the set"), WoRGateKitV5::TakesSetOut(ELoadoutV6GearSlot::OffHand) || WoRGateKitV5::TakesSetOut(ELoadoutV6GearSlot::Augment1));
 
