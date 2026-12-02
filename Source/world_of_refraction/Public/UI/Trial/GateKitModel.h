@@ -26,6 +26,9 @@ namespace WoRGateKit
 	/** The starter list from the trial run's class table with the Void Market's unlocks added (D-288), or unset when none is set up. */
 	WORLD_OF_REFRACTION_API TOptional<FClassStarterList> FindStarterList(const UGameInstance *GameInstance);
 
+	/** S-33f (D-293.1): the Void Market's extra cells for starting gear (0 without the market), for FStartKitPick::ExtraCells. */
+	WORLD_OF_REFRACTION_API int32 GetExtraCells(const UGameInstance *GameInstance);
+
 	/** D-297.1: the item kinds a member can bring: the fight-usable stacks in its own pouch. */
 	WORLD_OF_REFRACTION_API TArray<FCrystalId> GetItemChoices(const UGameInstance *GameInstance, FName MemberKey);
 

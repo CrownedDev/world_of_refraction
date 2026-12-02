@@ -13,6 +13,9 @@
 #include "Save/WoRSaveTypes.h"
 #include "Trial/RunRewards.h"
 #include "UI/Hub/VoidMarketWidget.h"
+#include "Loadout/LoadoutRules.h"
+#include "UI/Trial/GateKitModel.h"
+#include "UI/Trial/GateKitV5Model.h"
 
 namespace
 {
@@ -143,6 +146,47 @@ void FVoidMarketSpec::Define()
 		Market->Buy(Purse2, Wallet);
 		TestEqual(TEXT("rank 2 adds its own"), Market->GetStartingRunPrisms(), 2 * START_PRISMS);
 		TestEqual(TEXT("no other upgrade counts"), Market->GetFightGoldPercent(), 0.0f);
+	});
+
+	It("S-33f: Starting cells add up by rank and widen the Gate's budget for starting gear (D-293.1)", [this]()
+	{
+		if (!TestTrue(TEXT("setup"), Setup()))
+		{
+			return;
+		}
+		constexpr int32 CELLS_PER_RANK = 1;
+		const FName Cells1(TEXT("Cells1"));
+		const FName Cells2(TEXT("Cells2"));
+		UVoidMarketData *Data = NewObject<UVoidMarketData>(GetTransientPackage());
+		Data->Upgrades = {MakeRow(Cells1, EVoidUpgradeKind::StartingCells, 0, CELLS_PER_RANK),
+						  MakeRow(Cells2, EVoidUpgradeKind::StartingCells, 0, CELLS_PER_RANK, nullptr, Cells1)};
+		Market->SetDataForTest(Data);
+		const UGameInstance *GI = Market->GetGameInstance();
+		TestEqual(TEXT("nothing bought: no extra cells"), WoRGateKit::GetExtraCells(GI), 0);
+		Market->Buy(Cells1, Wallet);
+		Market->Buy(Cells2, Wallet);
+		TestEqual(TEXT("two ranks: two cells"), WoRGateKit::GetExtraCells(GI), 2 * CELLS_PER_RANK);
+		TestEqual(TEXT("no other upgrade counts"), Market->GetStartingRunPrisms(), 0);
+
+		// a Resonator: its weapon (2 cells) and rings at 1 each, up to its 5 rings
+		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(ECharacterClass::Resonator);
+		FStartKitPick Pick;
+		Pick.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		for (int32 Ring = 0; Ring < Limits.MaxAdapters; ++Ring)
+		{
+			Pick.Adapters.Add(NewObject<URingData>(GetTransientPackage()));
+		}
+		const auto CountRings = [](const FClassDefaultLoadout &Kit)
+		{ return Kit.Pieces.FilterByPredicate([](const FClassDefaultPiece &Piece) { return Cast<URingData>(Piece.Piece) != nullptr; }).Num(); };
+		const int32 Plain = CountRings(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick));
+		Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
+		const int32 Widened = CountRings(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick));
+		TestEqual(TEXT("the budget alone: the rings the cells left after the weapon buy"), Plain, (Limits.Budget - Limits.WeaponCost) / Limits.AdapterCost);
+		TestEqual(TEXT("the bought cells buy more rings"), Widened, FMath::Min(Limits.MaxAdapters, (Limits.Budget + Pick.ExtraCells - Limits.WeaponCost) / Limits.AdapterCost));
+		TestEqual(TEXT("the Gate page counts them"), WoRGateKitV5::GetCellBudget(ECharacterClass::Resonator, Pick), Limits.Budget + Pick.ExtraCells);
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, TMap<FCrystalId, int32>());
+		TestTrue(TEXT("and its Gear line shows the wider budget"),
+				 !Rows.IsEmpty() && Rows[0].Line.ToString().EndsWith(FString::Printf(TEXT("/%d"), Limits.Budget + Pick.ExtraCells)));
 	});
 
 	It("adds bought unlocks to the starter list and raises starter weapons' tier", [this]()

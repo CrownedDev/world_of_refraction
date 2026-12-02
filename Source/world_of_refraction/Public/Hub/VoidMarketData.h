@@ -20,7 +20,9 @@ enum class EVoidUpgradeKind : uint8
 	/** +Amount of each starter item kind (Q-S6d's run supply). */
 	StarterItemSupply UMETA(DisplayName = "Starter item supply"),
 	/** S-32: +Amount run Prisms (Gold underneath, D-159) at a run's start, for the entrance Portal shop (Q-S31.1). */
-	StartingRunPrisms UMETA(DisplayName = "Starting run Prisms")
+	StartingRunPrisms UMETA(DisplayName = "Starting run Prisms"),
+	/** S-33f: +Amount cells for the Gate's starting gear, on top of the class's budget (D-293.1, VoidMarketUpgrades.md Cells). */
+	StartingCells UMETA(DisplayName = "Starting cells")
 };
 
 USTRUCT(BlueprintType)

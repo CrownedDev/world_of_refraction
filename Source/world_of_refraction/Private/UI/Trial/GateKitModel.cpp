@@ -206,6 +206,12 @@ TOptional<FClassStarterList> WoRGateKit::FindStarterList(const UGameInstance *Ga
 	return List;
 }
 
+int32 WoRGateKit::GetExtraCells(const UGameInstance *GameInstance)
+{
+	const UVoidMarketSubsystem *Market = GameInstance ? GameInstance->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+	return Market ? Market->GetExtraStartCells() : 0;
+}
+
 TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance, FName MemberKey)
 {
 	TArray<FCrystalId> Choices;
@@ -414,7 +420,10 @@ void WoRGateKit::Save(UGameInstance *GameInstance, const FGateKitMember &Member,
 		UE_LOG(LogWoR, Warning, TEXT("[GateKit] %s's kit not saved: no trial run subsystem"), *Member.Key.ToString());
 		return;
 	}
-	TrialRun->SetStartKit(Member.Key, UClassDefaultLoadoutData::MakeStartKit(Member.Class, Pick));
+	// S-33f: the bought cells count on every save, so gear bought with them isn't cut (the old row page's pick doesn't carry them)
+	FStartKitPick Saved = Pick;
+	Saved.ExtraCells = GetExtraCells(GameInstance);
+	TrialRun->SetStartKit(Member.Key, UClassDefaultLoadoutData::MakeStartKit(Member.Class, Saved));
 }
 
 FString WoRGateKit::GetGateKitString(UWorld *World)
@@ -426,7 +435,8 @@ FString WoRGateKit::GetGateKitString(UWorld *World)
 	for (const FGateKitMember &Member : GatherMembers(World))
 	{
 		const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
-		const FStartKitPick Pick = Kit ? PickFromKit(*Kit) : (List ? MakeDefaultPick(Member.Class, *List) : FStartKitPick());
+		FStartKitPick Pick = Kit ? PickFromKit(*Kit) : (List ? MakeDefaultPick(Member.Class, *List) : FStartKitPick());
+		Pick.ExtraCells = GetExtraCells(GI);
 		TArray<FString> Lines;
 		for (const FText &Line : GetRowLines(Member.Class, Pick))
 		{

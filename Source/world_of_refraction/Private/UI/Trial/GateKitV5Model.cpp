@@ -153,10 +153,14 @@ int32 WoRGateKitV5::GetCellsUsed(ECharacterClass Class, const FStartKitPick &Pic
 	return (Pick.Weapon ? Limits.WeaponCost : 0) + GateKitV5Build::CountRings(Pick) * Limits.AdapterCost;
 }
 
+int32 WoRGateKitV5::GetCellBudget(ECharacterClass Class, const FStartKitPick &Pick)
+{
+	return LoadoutClassTable::Get(Class).Budget + Pick.ExtraCells;
+}
+
 int32 WoRGateKitV5::GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick)
 {
-	// TODO: S-33f: + the Void Market's extra cells (VoidMarketUpgrades.md, Cells: not built)
-	return FMath::Max(0, LoadoutClassTable::Get(Class).Budget - GetCellsUsed(Class, Pick));
+	return FMath::Max(0, GetCellBudget(Class, Pick) - GetCellsUsed(Class, Pick));
 }
 
 bool WoRGateKitV5::IsWeaponEntry(const FLoadoutV6Row &Row)
@@ -192,9 +196,10 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 	Gear.Kind = ELoadoutV6RowKind::GearHeader;
 	Gear.Name = LOCTEXT("GearHeader", "Gear");
 	const int32 Used = GetCellsUsed(Class, Pick);
-	Gear.Line = FText::Format(LOCTEXT("GearCells", "Cells {0}/{1}"), Used, LoadoutConstants::LOADOUT_TOTAL_BUDGET);
+	const int32 Budget = GetCellBudget(Class, Pick);
+	Gear.Line = FText::Format(LOCTEXT("GearCells", "Cells {0}/{1}"), Used, Budget);
 	FString Diamonds;  // glyphs only, as Loadout v6's Gear line (D-061)
-	for (int32 Cell = 0; Cell < LoadoutConstants::LOADOUT_TOTAL_BUDGET; ++Cell)
+	for (int32 Cell = 0; Cell < Budget; ++Cell)
 	{
 		Diamonds += Cell < Used ? TEXT("◆") : TEXT("◇");
 	}
@@ -880,7 +885,8 @@ static FAutoConsoleCommandWithWorld GGateKitV5PrintCommand(
 		for (const FGateKitMember &Member : WoRGateKit::GatherMembers(World))
 		{
 			const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
-			const FStartKitPick Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : List ? WoRGateKit::MakeDefaultPick(Member.Class, *List) : FStartKitPick();
+			FStartKitPick Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : List ? WoRGateKit::MakeDefaultPick(Member.Class, *List) : FStartKitPick();
+			Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
 			const TMap<FCrystalId, int32> Owned = Pool ? Pool->GetPouch(Member.Key).Stacks : TMap<FCrystalId, int32>();
 			Out += FString::Printf(TEXT("\n%s (%s, %s):%s"), *Member.Name.ToString(), *WoRGameNames::GetCharacterClassName(Member.Class).ToString(),
 								   Kit ? TEXT("set") : TEXT("not set"), *WoRGateKitV5::GetOverviewString(Member.Class, Member.InnateElement, Pick, Owned));

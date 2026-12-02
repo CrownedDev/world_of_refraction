@@ -199,6 +199,11 @@ int32 UVoidMarketSubsystem::GetStartingRunPrisms() const
 	return SumAmount(EVoidUpgradeKind::StartingRunPrisms);
 }
 
+int32 UVoidMarketSubsystem::GetExtraStartCells() const
+{
+	return SumAmount(EVoidUpgradeKind::StartingCells);
+}
+
 TArray<FName> UVoidMarketSubsystem::Capture() const
 {
 	TArray<FName> Saved = Bought.Array();

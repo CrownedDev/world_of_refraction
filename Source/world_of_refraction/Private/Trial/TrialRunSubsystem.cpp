@@ -316,6 +316,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             {
                 // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit keeps its class kit).
                 FStartKitPick DefaultPick = WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList);
+                DefaultPick.ExtraCells = WoRGateKit::GetExtraCells(GetGameInstance());  // S-33f
                 // D-297.1: its items are its inventory's first kinds.
                 const TArray<FCrystalId> Owned = WoRGateKit::GetItemChoices(GetGameInstance(), Member.Key);
                 DefaultPick.Items.Append(Owned.GetData(), FMath::Min(Owned.Num(), StartKitRules::DEFAULT_ITEM_KINDS));
