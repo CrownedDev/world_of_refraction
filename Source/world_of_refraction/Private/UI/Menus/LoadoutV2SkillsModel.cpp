@@ -109,7 +109,8 @@ FLoadoutV2SkillsPage WoRLoadoutV2Skills::Build(const FLoadoutSkillsPage &Source,
 	}
 	if (!Innate.Tabs.IsEmpty())
 	{
-		Innate.Header = FText::Format(LOCTEXT("InnateHeader", "Innate spells \u00B7 {0}/{1} points"), Source.Points, Source.MaxPoints);
+		// S-64: short enough for the section row's name column (GridNameColumnWidth) with two-digit points
+		Innate.Header = FText::Format(LOCTEXT("InnateHeader", "Innate \u00B7 {0}/{1} points"), Source.Points, Source.MaxPoints);
 		Page.Entries.Add(MoveTemp(Innate));
 	}
 	return Page;
