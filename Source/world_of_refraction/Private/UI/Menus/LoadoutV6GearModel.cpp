@@ -4,8 +4,10 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/Crystals/CrystalDescription.h"
+#include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Inventory/GearGive.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/LoadoutComponent.h"
@@ -64,6 +66,12 @@ namespace LoadoutV6GearBuild
 		Tile.bHasTier = WoRLoadoutV2::GetAttachmentTier(Item, Tile.Tier);
 	}
 
+	// S-58 3c: an evolution instance stacks with the same evolution at the same tier; a crystal or stone is already one tile per kind and tier
+	FString GetEvolutionKey(const FRuntimeAttachedItem &Item)
+	{
+		return Item.IsEvolution() ? FString::Printf(TEXT("V|%s|%d"), *GetPathNameSafe(Item.Evolution.Item), static_cast<int32>(Item.Evolution.Tier)) : FString();
+	}
+
 	// D-230, as v2's StackPieceLines: identical pieces with the same line and lock share one tile
 	void Stack(TArray<FLoadoutV6GearTile> &Tiles, int32 First, ELoadoutV6GearSlot Slot)
 	{
@@ -72,6 +80,7 @@ namespace LoadoutV6GearBuild
 		{
 			const FLoadoutV6GearTile &Tile = Tiles[Index];
 			const FString Key = Tile.bSet								 ? FString()
+								: IsAugment(Slot)						 ? GetEvolutionKey(Tile.Socket.Attachment)
 								: Slot == ELoadoutV6GearSlot::Adapter  ? WoRLoadoutV2::GetStackKey(Tile.Draft.Adapter)
 								: Slot == ELoadoutV6GearSlot::OffHand  ? WoRLoadoutV2::GetStackKey(Tile.Draft.OffHand)
 																		 : WoRLoadoutV2::GetStackKey(Tile.Draft.MainHand);
@@ -80,7 +89,9 @@ namespace LoadoutV6GearBuild
 		TArray<FLoadoutV6GearTile> Stacked(Tiles.GetData(), First);
 		for (const FLoadoutV2Stack &Each : WoRLoadoutV2::GroupStacks(Keys))
 		{
-			Stacked.Add_GetRef(Tiles[First + Each.First]).Count = Each.Count;
+			FLoadoutV6GearTile &Tile = Stacked.Add_GetRef(Tiles[First + Each.First]);
+			// an unstacked tile keeps its own count (a crystal's carried number)
+			Tile.Count = Each.Count > 1 ? Each.Count : Tile.Count;
 		}
 		Tiles = MoveTemp(Stacked);
 	}
@@ -327,6 +338,9 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildTiles(UWorld *World, const FLo
 		SetAttachment(Equipped, Equipped.Socket.Attachment);
 	}
 	// TODO: S-58: D-231's Restore line and taking a piece out (v2's options do both until the item picker, step 5)
+	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+	const int32 First = Tiles.Num();
 	for (const FLoadoutScreenChoice &Choice : WoRLoadoutScreen::BuildSocketChoices(World, Member, Row, Socket))
 	{
 		FLoadoutV6GearTile &Tile = Tiles.AddDefaulted_GetRef();
@@ -335,7 +349,10 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildTiles(UWorld *World, const FLo
 		Tile.Line = CellsLine(Choice.NewSpent, Budget);
 		Tile.Refusal = Choice.Refusal;
 		SetAttachment(Tile, Choice.Attachment);
+		// S-58 3c: a crystal or stone tile shows how many are carried, as the Items list does ("Garnet x7")
+		Tile.Count = Choice.Attachment.IsEvolution() || !Pool ? 1 : FMath::Max(1, Pool->GetCarriedItems(WoRGive::GetPouchKey(World, Member.Key)).FindRef(Choice.Crystal));
 	}
+	Stack(Tiles, First, Slot);
 	return Tiles;
 }
 
