@@ -95,6 +95,8 @@ inline bool IsLoadoutV2SectionHeader(ELoadoutV2ListRowKind Kind)
 struct FLoadoutV2ItemRow
 {
 	FText Name;
+	// S-58 step 2b: the name without the stack count (v6 shows the count on its own line)
+	FText PlainName;
 	int32 Count = 0;
 	FWoRIcon Icon;
 	bool bHasTier = false;

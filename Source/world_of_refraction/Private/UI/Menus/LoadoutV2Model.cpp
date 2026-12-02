@@ -1280,7 +1280,8 @@ void WoRLoadoutV2::AddFightItems(FLoadoutV2WeaponsPage &Page, const TArray<FCrys
 		Row.Piece.Kind = bStone ? EAttachedItemKind::AugmentStone : EAttachedItemKind::Crystal;
 		Row.Piece.Crystal.Id = StatStone::Normalize(Id);
 		Row.Count = Stacks.FindRef(Id);
-		Row.Name = GetStackedName(WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Row.Piece.Crystal.Id).Type), Row.Count);
+		Row.PlainName = WoRGameNames::GetCrystalTypeName(StatStone::AsRowId(Row.Piece.Crystal.Id).Type);
+		Row.Name = GetStackedName(Row.PlainName, Row.Count);
 		Row.Icon = MakeSocketIcon(Row.Piece);
 		Row.bHasTier = !CrystalTypeHelpers::IsPotionType(Id.Type) && GetAttachmentTier(Row.Piece, Row.Tier);
 	}
