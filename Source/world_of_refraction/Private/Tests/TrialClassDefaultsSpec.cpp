@@ -539,7 +539,10 @@ void FTrialClassDefaultsSpec::Define()
 		SwordPick.Weapon = KitAsset;
 		SwordPick.Skills = {KitSkill, NewObject<UAbilityData>(GetTransientPackage())};
 		SwordPick.Items = {KIT_TEST_GEM};
-		const FClassDefaultLoadout SwordKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, SwordPick);
+		FClassDefaultLoadout SwordKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, SwordPick);
+		// S-33f step 2: the set's off hand and crystal are saved too (set here directly: the pair and socket rules have their own spec)
+		SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].OffHand = KitAsset;
+		SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal = KIT_TEST_GEM;
 		FStartKitPick RingPick;
 		RingPick.Adapters = {NewObject<URingData>(GetTransientPackage()), NewObject<URingData>(GetTransientPackage())};
 		const FClassDefaultLoadout RingKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, RingPick);
@@ -556,6 +559,8 @@ void FTrialClassDefaultsSpec::Define()
 		if (!TestTrue(TEXT("the sword kit is back"), Sword && Sword->Pieces.Num() == SwordKit.Pieces.Num())) return;
 		TestTrue(TEXT("its weapon"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
 		TestTrue(TEXT("its skills, in order"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks);
+		TestTrue(TEXT("its off hand and crystal (S-33f step 2)"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].OffHand == KitAsset &&
+				 Sword->Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == KIT_TEST_GEM);
 		TestEqual(TEXT("its active place"), Sword->ActiveIndex, SwordKit.ActiveIndex);
 		TestTrue(TEXT("its items (Q-S6b)"), Sword->ItemPicks == SwordKit.ItemPicks && !Sword->ItemPicks.IsEmpty());
 		const FClassDefaultLoadout *Rings = TrialRun->GetStartKit(RingKey);
