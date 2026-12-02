@@ -36,6 +36,11 @@ void FLoadoutV6ScreenSpec::Define()
 		Screen->MoveMember(1);
 		TestEqual(TEXT("still none"), Screen->GetRow(), static_cast<int32>(INDEX_NONE));
 		Screen->PressSelect();
+		TestFalse(TEXT("S-58 step 3: no entry, no gear view"), Screen->IsInGear());
+		Screen->MoveGearTab(1);
+		Screen->MoveGearTile(1, 1);
+		Screen->PressEquip();
+		TestTrue(TEXT("the gear keys do nothing outside it"), !Screen->IsInGear() && Screen->GetGearTiles().IsEmpty() && Screen->GetGearTabs().IsEmpty());
 		Screen->PressSetActive();
 		TestFalse(TEXT("Set active says why"), Screen->GetMessage().IsEmpty());
 		Screen->DeactivateWidget();
