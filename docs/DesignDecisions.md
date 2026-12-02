@@ -1783,7 +1783,8 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 2. **Resonator** (not named in §3b): no tab row, like Generic; its spells sit on its adapter entries, each with its own slot numbers.
 3. **A Refractor's school tabs show all six schools**, empty ones too ("Conjuration 0/6"), so the player sees where there is room; v2's skills page showed only the schools held. Reference: Elden Ring's memorize-spell screen shows the empty memory slots too.
 4. **A Broken Darkness pool tab counts its own spells only** ("Fire 0/6" while the Darkness pool holds Generic spells); the D-301 free copies show in the grid, marked as copies, and fill only the free places (`FCombatLoadout::GetBDCastPool`, `FCombatLoadout.cpp:231`). This follows §3b's own example.
-Code: `LoadoutV6Model.cpp` `BuildSkillTabs`.
+5. **Step 2c: the right panel's Speed.** `1_overview.png` shows a weapon's Speed, but a weapon has no speed stat of its own (`WeaponData.h`); the panel shows its action speed bonus (`BaseStatBonus.BonusActionSpeed`, `FEquipmentStatBonus.h:56`), "+n" or "0", until gear gets a speed stat. A lone weapon entry reads "active": it is the one in hand, the same rule Set active reads (`WoRLoadoutV6::IsInHand`); v2 marks active only with two weapon entries (`LoadoutV2Model.cpp` `BuildWeaponsPage`).
+Code: `LoadoutV6Model.cpp` `BuildSkillTabs`, `BuildSetView`, `IsInHand`.
 
 ### Q-S65 — A built member's starting spells fit its budget (2026-12-02)
 **Status:** ANSWERED (approved by the reference-backed default; Crown may change) · **Job:** S-65 · **Rule:** CL-34, CL-35
