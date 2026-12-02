@@ -382,7 +382,10 @@ UVendorScreenWidget::FTileWidgets UVendorScreenWidget::BuildTile(int32 Index)
 	UTextBlock *Word = MakeText(WidgetTree, SmallFontSize, DimColor);
 	Word->SetAutoWrapText(true);
 	Word->SetJustification(ETextJustify::Center);
-	AddLayer(Word, HAlign_Center, VAlign_Center, TileMarkInset);
+	// S-57: a long name (Damage Stone) stops above the tier badge and the count instead of running under them
+	USizeBox *WordBox = MakeSized(WidgetTree, TileSize - 2.0f * TileMarkInset, TileSize - 2.0f * TileMarkInset - TierBadgeSize, Word);
+	WordBox->SetClipping(EWidgetClipping::ClipToBounds);
+	AddLayer(WordBox, HAlign_Center, VAlign_Top, TileMarkInset);
 	UImage *TierBadge = MakeIcon(WidgetTree, TierBadgeSize);
 	AddLayer(TierBadge, HAlign_Left, VAlign_Bottom, TileMarkInset);
 	UTextBlock *TierText = MakeText(WidgetTree, SmallFontSize, DimColor, true);

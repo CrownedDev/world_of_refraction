@@ -27,6 +27,7 @@ namespace GateKitStyle
 	constexpr float CardWidth = 760.0f;
 	constexpr float CardPadding = 54.0f;
 	constexpr float RowPadding = 10.0f;
+	constexpr float GlyphOverhangRoom = 6.0f;  // S-57: a last letter's tail (the "y") draws past the measured width
 	constexpr int32 MaxRows = FMath::Max(1 + StartKitRules::GENERIC_SKILLS, FMath::Max(StartKitRules::RESONATOR_ADAPTERS, StartKitRules::REFRACTOR_SPELLS)) + StartKitRules::STARTER_ITEM_KINDS;
 }
 
@@ -163,7 +164,9 @@ TSharedRef<SWidget> UGateKitWidget::RebuildWidget()
 			if (UScaleBoxSlot *LabelSlot = Cast<UScaleBoxSlot>(Fit->AddChild(Label)))
 			{
 				LabelSlot->SetHorizontalAlignment(HAlign_Left);
+				LabelSlot->SetPadding(FMargin(0.0f, 0.0f, GlyphOverhangRoom, 0.0f));
 			}
+			Frame->SetClipping(EWidgetClipping::ClipToBounds);
 			Frame->SetContent(Fit);
 			RowFrames.Add(Frame);
 			RowTexts.Add(Label);
