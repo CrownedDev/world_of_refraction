@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Loadout/FCombatLoadout.h"
+#include "UI/Menus/InventoryScreenModel.h"
 #include "UI/Menus/LoadoutV2SkillsModel.h"
 
 enum class ELoadoutV6SkillTabKind : uint8
@@ -104,6 +105,9 @@ struct FLoadoutV6MemberPages
 namespace WoRLoadoutV6
 {
 	WORLD_OF_REFRACTION_API FLoadoutV6MemberPages BuildMemberPages(UWorld *World, const FLoadoutScreenMember &Member);
+
+	// S-58 step 5: the items view's tiles: the pouch's stacks that can go in a fight (D-250), the picked ones first in pick order
+	WORLD_OF_REFRACTION_API TArray<FInventoryScreenTile> BuildItemTiles(UWorld *World, FName MemberKey);
 
 	// "Skills 4/9"; empty for an entry with no skill slots (the evolution line)
 	WORLD_OF_REFRACTION_API FText GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry);
