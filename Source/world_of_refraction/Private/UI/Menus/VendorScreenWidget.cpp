@@ -64,9 +64,10 @@ namespace VendorScreenStyle
 	constexpr float TileSize = 93.0f;
 	constexpr float TilePadding = 4.0f;
 	constexpr float TileIconSize = 60.0f;
-	// S-31b: the portal shop's picture in the middle panel (mockup); TODO: tune in PIE
-	constexpr float DetailPictureSize = 120.0f;
-	constexpr float DetailPictureFrameHeight = 160.0f;
+	// S-31b, S-31c: the portal shop's picture fills its box in the middle panel (mockup); TODO: tune in PIE
+	constexpr float DetailPictureSize = 200.0f;
+	constexpr float DetailPictureFrameHeight = 240.0f;
+	constexpr int32 DetailStatRowCount = 8;  // S-31c: the most labelled details a piece has (v2 stats, Speed, Cells)
 	constexpr float TileMarkInset = 6.0f;
 	constexpr float TileLockRoom = WoRMenuStyle::TileLockBodyWidth + TileMarkInset;  // S-61: a locked tile's name stops left of the lock
 	constexpr float FilterIconSize = 36.0f;
@@ -251,7 +252,11 @@ void UVendorScreenWidget::BuildTree()
 	UVerticalBox *MiddleColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 	Middle->SetContent(MiddleColumn);
 	DetailTitle = MakeWrappedText(WidgetTree, NameFontSize, TextColor, true);
-	AddToColumn(MiddleColumn, DetailTitle, FMargin(0.0f, 0.0f, 0.0f, LineGap));
+	DetailTitleBadge = MakeIcon(WidgetTree, TierBadgeSize);
+	UHorizontalBox *TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	AddToRow(TitleRow, DetailTitle, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Center);
+	AddToRow(TitleRow, DetailTitleBadge, FMargin(0.0f), VAlign_Center);
+	AddToColumn(MiddleColumn, TitleRow, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	DetailKind = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(MiddleColumn, DetailKind, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	UBorder *PictureFrame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -268,6 +273,19 @@ void UVendorScreenWidget::BuildTree()
 	DetailPictureFrame = PictureBox;
 	AddToColumn(MiddleColumn, DetailPictureFrame, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	SetShown(DetailPictureFrame, false);
+	for (int32 Index = 0; Index < DetailStatRowCount; ++Index)
+	{
+		UHorizontalBox *StatRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		UTextBlock *Label = MakeText(WidgetTree, LineFontSize, DimColor);
+		UTextBlock *Value = MakeText(WidgetTree, LineFontSize, TextColor, true);
+		AddToRow(StatRow, Label, FMargin(0.0f, 0.0f, WordGap, 0.0f))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		AddToRow(StatRow, Value, FMargin(0.0f));
+		AddToColumn(MiddleColumn, StatRow, FMargin(0.0f, 0.0f, 0.0f, Index + 1 < DetailStatRowCount ? 0.0f : SectionGap));
+		SetShown(StatRow, false);
+		DetailStatRows.Add(StatRow);
+		DetailStatLabels.Add(Label);
+		DetailStatValues.Add(Value);
+	}
 	DetailLines = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(MiddleColumn, DetailLines, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 	DetailEffectIcon = MakeIcon(WidgetTree, TierBadgeSize);
@@ -938,12 +956,15 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	const FVendorScreenRow Row = Focused ? *Focused : FVendorScreenRow();
 	const int32 Count = bBuy || bSpirit ? 1 : WoRVendorScreen::GetTakeCount(Row, bWholeStack);
 	const FText What = Row.Tier.IsEmpty() ? Row.Name : FText::Format(LOCTEXT("NameAndTier", "{0} ({1})"), Row.Name, Row.Tier);
+	bool bTitleBadge = false;
 	FText Title;
 	switch (GetTab())
 	{
 	case EVendorScreenTab::Buy:
 	case EVendorScreenTab::PortalBuy:
-		Title = What;
+		// S-31c: the tier as the hex badge beside the name, as on the tile
+		bTitleBadge = SetIcon(DetailTitleBadge, Focused && Row.bTierBadge ? WoRIcons::GetTierBadge(Row.TierValue) : nullptr);
+		Title = bTitleBadge ? Row.Name : What;
 		break;
 	case EVendorScreenTab::ItemSlots:
 		Title = LOCTEXT("DetailItemSlot", "Buy slot");
@@ -959,12 +980,14 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 		break;
 	}
 	DetailTitle->SetText(Focused ? Title : FText::GetEmpty());
+	SetShown(DetailTitleBadge, bTitleBadge);
 	PayLabel->SetText(bBuy || bSlots || bSpirit ? LOCTEXT("Price", "Price") : LOCTEXT("YouGet", "You get"));
 	SetShown(PayLabel, Focused != nullptr);
 	DetailPay->SetText(!Row.Refusal.IsEmpty() ? Row.Refusal : Count > 1 ? FText::Format(LOCTEXT("PayEach", "{0} each, for {1}"), Row.Pay, FText::AsNumber(Count)) : Row.Pay);
 	DetailPay->SetColorAndOpacity(FSlateColor(Row.Refusal.IsEmpty() ? TextColor : WarnColor));
 
 	TArray<FText> Lines;
+	int32 StatCount = 0;
 	UTexture2D *EffectIcon = (bBuy || bSlots || bSpirit) && Focused && !Row.Note.IsEmpty() ? WoRIcons::Find(Row.EffectIcon) : nullptr;
 	if ((bBuy || bSlots || bSpirit) && Focused)
 	{
@@ -974,12 +997,24 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 		}
 		for (const FLoadoutScreenDetail &Detail : Row.Details)
 		{
+			// S-31c: a labelled detail goes in the label and value columns while there's a row free
+			if (!Detail.Label.IsEmpty() && DetailStatRows.IsValidIndex(StatCount))
+			{
+				DetailStatLabels[StatCount]->SetText(Detail.Label);
+				DetailStatValues[StatCount]->SetText(Detail.Value);
+				++StatCount;
+				continue;
+			}
 			Lines.Add(Detail.Label.IsEmpty() ? Detail.Value : FText::Format(LOCTEXT("DetailLine", "{0}:  {1}"), Detail.Label, Detail.Value));
 		}
 		if (!Row.Note.IsEmpty() && !EffectIcon)
 		{
 			Lines.Add(Row.Note);
 		}
+	}
+	for (int32 Index = 0; Index < DetailStatRows.Num(); ++Index)
+	{
+		SetShown(DetailStatRows[Index], Index < StatCount);
 	}
 	DetailLines->SetText(FText::Join(FText::FromString(TEXT("\n")), Lines));
 	SetShown(DetailLines, !Lines.IsEmpty());
