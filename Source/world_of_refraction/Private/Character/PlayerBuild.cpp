@@ -129,7 +129,9 @@ UInventoryData *WoRPlayerBuild::MakeInventory(const FPlayerPicks &Picks, const U
 	const int32 Mind = Numbers ? Numbers->WorldMindLevel : 0;
 	const int32 Body = Numbers ? Numbers->WorldBodyLevel : 0;
 	const int32 Spirit = Numbers ? Numbers->WorldSpiritLevel : 0;
-	const int32 Budget = EnemyKitRules::GetInnateBudget(Mind, Body, Spirit, Picks.bBrokenDarkness);
+	// the same test as BuildFrom's bBrokenDarknessInnate, so a stale pick flag never gives a non-BD row the BD budget
+	const bool bBrokenDarkness = Picks.Class == ECharacterClass::Caster && Picks.bBrokenDarkness && Picks.Element == ESpellElement::Darkness;
+	const int32 Budget = EnemyKitRules::GetInnateBudget(Mind, Body, Spirit, bBrokenDarkness);
 	const int32 Discount = SpellPoolConstants::SpellSlotDiscount(Mind, Body, Spirit);
 	int32 Spent = 0;
 	int32 Authored = 0;

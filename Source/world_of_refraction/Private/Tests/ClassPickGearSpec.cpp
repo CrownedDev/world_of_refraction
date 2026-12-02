@@ -160,7 +160,46 @@ void FClassPickGearSpec::Define()
 		if (!TestTrue(TEXT("one loadout"), Inventory && Inventory->SavedLoadouts.Num() == 1)) return;
 		const TArray<FSpellRef> &Kept = Inventory->SavedLoadouts[0].InnateSpells;
 		TestEqual(TEXT("as many 1-point spells as the budget at 3/3/3"), Kept.Num(), Budget);
-		TestTrue(TEXT("the first ones, in authored order"), Kept.Num() > 1 && Kept[0].Spell == Numbers.InnateSpells[0] && Kept[1].Spell == Numbers.InnateSpells[1]);
+		for (int32 Index = 0; Index < Kept.Num(); ++Index)
+		{
+			TestTrue(FString::Printf(TEXT("kept spell %d is the authored spell %d"), Index, Index), Kept[Index].Spell == Numbers.InnateSpells[Index]);
+		}
+	});
+
+	It("S-65: a Broken Darkness row shares its BD budget between the innate spells and its pools, in order", [this]()
+	{
+		constexpr int32 RowLevel = 1;
+		constexpr int32 InnateCount = 6;
+		constexpr int32 PoolCount = 5;
+		const auto MakeSpells = [](int32 Count)
+		{
+			TArray<USpellData *> Spells;
+			for (int32 Index = 0; Index < Count; ++Index)
+			{
+				USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+				Spell->Tier = EItemTier::F_Tier;
+				Spells.Add(Spell);
+			}
+			return Spells;
+		};
+		FClassElementNumbers Numbers;
+		Numbers.WorldMindLevel = RowLevel;
+		Numbers.WorldBodyLevel = RowLevel;
+		Numbers.WorldSpiritLevel = RowLevel;
+		Numbers.InnateSpells.Append(MakeSpells(InnateCount));
+		FBDElementSpellPool &Pool = Numbers.BDSpellPools.AddDefaulted_GetRef();
+		Pool.Element = ESpellElement::Fire;
+		Pool.Spells = MakeSpells(PoolCount);
+		FPlayerPicks Picks = MakePicks(ECharacterClass::Caster);
+		Picks.Element = ESpellElement::Darkness;
+		Picks.bBrokenDarkness = true;
+		const int32 Budget = EnemyKitRules::GetInnateBudget(RowLevel, RowLevel, RowLevel, /*bBrokenDarkness=*/true);
+		const UInventoryData *Inventory = WoRPlayerBuild::MakeInventory(Picks, *Table, &Numbers);
+		if (!TestTrue(TEXT("one loadout with one pool"), Inventory && Inventory->SavedLoadouts.Num() == 1 && Inventory->SavedLoadouts[0].BDSpellPools.Num() == 1)) return;
+		const FSavedLoadout &Loadout = Inventory->SavedLoadouts[0];
+		TestEqual(TEXT("every innate spell fits first"), Loadout.InnateSpells.Num(), InnateCount);
+		TestEqual(TEXT("the pool gets what the BD budget has left (9 at 1/1/1, not the plain 6)"), Loadout.BDSpellPools[0].Spells.Num(), Budget - InnateCount);
+		TestTrue(TEXT("the pool keeps its first spells"), Loadout.BDSpellPools[0].Spells.Num() > 0 && Loadout.BDSpellPools[0].Spells[0].Spell == Pool.Spells[0]);
 	});
 
 	It("D-245: makes the class's starting skills the built player's own from the start", [this]()
