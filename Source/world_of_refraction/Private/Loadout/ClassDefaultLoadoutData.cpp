@@ -410,6 +410,37 @@ TArray<TObjectPtr<UAbilityData>> UClassDefaultLoadoutData::FitStartSetSkills(con
 	return Fitted;
 }
 
+FStartKitPick UClassDefaultLoadoutData::GetStartSet(const FStartKitPick &Pick, int32 SetIndex)
+{
+	FStartKitPick Set = Pick;
+	if (SetIndex == StartKitRules::SECOND_WEAPON_SET)
+	{
+		Set.Weapon = Pick.SecondSet.Weapon;
+		Set.OffHand = Pick.SecondSet.OffHand;
+		Set.Crystal = Pick.SecondSet.Crystal;
+		Set.Skills = Pick.SecondSet.Skills;
+	}
+	return Set;
+}
+
+void UClassDefaultLoadoutData::PutStartSet(FStartKitPick &Pick, int32 SetIndex, const FStartKitPick &Set)
+{
+	if (SetIndex == StartKitRules::SECOND_WEAPON_SET)
+	{
+		Pick.SecondSet.Weapon = Set.Weapon;
+		Pick.SecondSet.OffHand = Set.OffHand;
+		Pick.SecondSet.Crystal = Set.Crystal;
+		Pick.SecondSet.Skills = Set.Skills;
+	}
+	else if (SetIndex == StartKitRules::FIRST_WEAPON_SET)
+	{
+		Pick.Weapon = Set.Weapon;
+		Pick.OffHand = Set.OffHand;
+		Pick.Crystal = Set.Crystal;
+		Pick.Skills = Set.Skills;
+	}
+}
+
 FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick)
 {
 	FClassDefaultLoadout Kit;
@@ -419,24 +450,34 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 	}
 	else
 	{
-		// D-293.1: cells buy starting gear (D-287 costs): the weapon, then the rings, while the class carries more and the cells last,
-		// the Void Market's extra cells on top (Pick.ExtraCells). TODO: S-33f: a Generic's second weapon set (MaxWeapons 2)
+		// D-293.1: cells buy starting gear (D-287 costs): the weapon sets, then the rings, while the class carries more and the cells last,
+		// the Void Market's extra cells on top (Pick.ExtraCells)
 		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
 		int32 CellsLeft = Limits.Budget + Pick.ExtraCells;
-		if (Pick.Weapon && Limits.MaxWeapons > 0 && Limits.WeaponCost <= CellsLeft)
+		int32 WeaponsLeft = Limits.MaxWeapons;
+		bool bHasWeapon = false;
+		for (int32 SetIndex = StartKitRules::FIRST_WEAPON_SET; SetIndex < StartKitRules::WEAPON_SETS; ++SetIndex)
 		{
-			Kit.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
-			FClassDefaultPiece &Main = Kit.Pieces[WornGearLayout::PRIMARY_INDEX];
-			Main.Piece = Pick.Weapon;
+			FStartKitPick Set = GetStartSet(Pick, SetIndex);
+			if (!Set.Weapon || WeaponsLeft <= 0 || Limits.WeaponCost > CellsLeft)
+			{
+				continue;
+			}
+			// S-33f: the first set in the primary place, a Generic's second in its second weapon place
+			const int32 Place = SetIndex == StartKitRules::FIRST_WEAPON_SET ? WornGearLayout::PRIMARY_INDEX : WornGearLayout::SECONDARY_INDEX;
+			Kit.Pieces.SetNum(FMath::Max(Kit.Pieces.Num(), Place + 1));
+			FClassDefaultPiece &Main = Kit.Pieces[Place];
+			Main.Piece = Set.Weapon;
 			// D-293.1 point 4: the set's off hand and crystal (no cells: the pair is one slot, a crystal costs LOADOUT_CRYSTAL_COST)
-			Main.OffHand = CanPairStartOffHand(Class, Pick.Weapon, Pick.OffHand) ? Pick.OffHand.Get() : nullptr;
-			Main.Crystal = CanSocketStartCrystal(Pick.Weapon, Pick.Crystal) ? Pick.Crystal : FCrystalId();
+			Main.OffHand = CanPairStartOffHand(Class, Set.Weapon, Set.OffHand) ? Set.OffHand.Get() : nullptr;
+			Main.Crystal = CanSocketStartCrystal(Set.Weapon, Set.Crystal) ? Set.Crystal : FCrystalId();
 			// D-293.1 point 3: skills belong to the whole set, as many as its places (S-33f step 3)
-			FStartKitPick Set = Pick;
 			Set.OffHand = Main.OffHand;
 			Set.Crystal = Main.Crystal;
 			Main.SkillPicks = FitStartSetSkills(Set);
-			Kit.ActiveIndex = WornGearLayout::PRIMARY_INDEX;
+			Kit.ActiveIndex = bHasWeapon ? Kit.ActiveIndex : Place;
+			bHasWeapon = true;
+			--WeaponsLeft;
 			CellsLeft -= Limits.WeaponCost;
 		}
 		TArray<TObjectPtr<URingData>> Adapters;
@@ -456,7 +497,7 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 				Kit.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX + Index].Piece = Adapters[Index];
 			}
 			// a Resonator starts with a ring in hand; a Generic with its weapon when it has one
-			if (Class == ECharacterClass::Resonator || !Kit.Pieces[WornGearLayout::PRIMARY_INDEX].Piece)
+			if (Class == ECharacterClass::Resonator || !bHasWeapon)
 			{
 				Kit.ActiveIndex = WornGearLayout::FIRST_ADAPTER_INDEX;
 			}
