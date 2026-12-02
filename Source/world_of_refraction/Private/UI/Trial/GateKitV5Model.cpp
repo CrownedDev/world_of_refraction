@@ -573,6 +573,7 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildItemTabs(const FStartKitPick &Pick)
 	TArray<FLoadoutV6GearTab> Tabs;
 	for (int32 Place = 0; Place < StartKitRules::STARTER_ITEM_KINDS; ++Place)
 	{
+		// the slot field is the gear view's; an item tab never reads it
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, FText::Format(LOCTEXT("ItemTab", "Item {0}"), Place + 1), !Pick.Items.IsValidIndex(Place)));
 	}
 	return Tabs;
@@ -580,11 +581,9 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildItemTabs(const FStartKitPick &Pick)
 
 TArray<FGateKitV5Tile> WoRGateKitV5::BuildItemTiles(const TArray<FCrystalId> &Choices, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned)
 {
-	TArray<FCrystalId> Shown = Choices;
-	for (const FCrystalId &Picked : Pick.Items)
-	{
-		Shown.AddUnique(Picked);  // a pick spent since stays, so it can be taken out
-	}
+	// a pick spent since stays, first, so it can be taken out even when the owned items fill the grid; the owned ones keep their order
+	TArray<FCrystalId> Shown = Pick.Items.FilterByPredicate([&Choices](const FCrystalId &Picked) { return !Choices.Contains(Picked); });
+	Shown.Append(Choices);
 	TArray<FGateKitV5Tile> Tiles;
 	for (const FCrystalId &Item : Shown)
 	{

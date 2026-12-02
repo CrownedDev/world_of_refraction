@@ -284,15 +284,15 @@ void FGateKitV5Spec::Define()
 		TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildItemTabs(Pick);
 		TestTrue(TEXT("Item 1 filled, Item 2 dim"), Tabs.Num() == StartKitRules::STARTER_ITEM_KINDS && Tabs[0].Label.ToString() == TEXT("Item 1") && !Tabs[0].bEmpty && Tabs[1].bEmpty);
 		TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildItemTiles(Choices, Pick, Owned);
-		if (!TestTrue(TEXT("both owned items, then the spent pick numbered 1"), Tiles.Num() == 3 && Tiles[0].Item == Potion && Tiles[0].Number == 0 && Tiles[2].Item == Spent && Tiles[2].Number == 1))
+		if (!TestTrue(TEXT("the spent pick first, numbered 1, then both owned items"), Tiles.Num() == 3 && Tiles[0].Item == Spent && Tiles[0].Number == 1 && Tiles[1].Item == Potion && Tiles[1].Number == 0))
 		{
 			return;
 		}
-		TestEqual(TEXT("an owned one reads as the overview's row"), Tiles[0].KindLine.ToString(), FString::Printf(TEXT("x2 of max %d · from your inventory"), StartKitRules::START_ITEM_CAP_F));
-		TestEqual(TEXT("the spent pick reads none left"), Tiles[2].KindLine.ToString(), FString(TEXT("None left in your inventory")));
-		TestTrue(TEXT("its numbers list Brings and You own"), WoRGateKitV5::BuildItemStats(Tiles[1], Owned).ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("You own") && Stat.Value.ToString() == TEXT("5"); }));
+		TestEqual(TEXT("an owned one reads as the overview's row"), Tiles[1].KindLine.ToString(), FString::Printf(TEXT("x2 of max %d · from your inventory"), StartKitRules::START_ITEM_CAP_F));
+		TestEqual(TEXT("the spent pick reads none left"), Tiles[0].KindLine.ToString(), FString(TEXT("None left in your inventory")));
+		TestTrue(TEXT("its numbers list Brings and You own"), WoRGateKitV5::BuildItemStats(Tiles[2], Owned).ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("You own") && Stat.Value.ToString() == TEXT("5"); }));
 
-		TestTrue(TEXT("the potion replaces the spent pick in Item 1"), WoRGateKitV5::PutItem(Pick, 0, Tiles[0]));
+		TestTrue(TEXT("the potion replaces the spent pick in Item 1"), WoRGateKitV5::PutItem(Pick, 0, Tiles[1]));
 		TestTrue(TEXT("Item 1: potion"), Pick.Items.Num() == 1 && Pick.Items[0] == Potion);
 		Tiles = WoRGateKitV5::BuildItemTiles(Choices, Pick, Owned);
 		TestTrue(TEXT("the ether goes in the empty Item 2"), WoRGateKitV5::PutItem(Pick, 1, Tiles[1]));
