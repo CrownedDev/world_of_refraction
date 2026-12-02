@@ -5,14 +5,19 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/Crystals/CrystalTypeHelpers.h"
+#include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/GearGive.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
+#include "Loadout/FLoadoutSlot.h"
 #include "Loadout/LoadoutComponent.h"
+#include "Loadout/LoadoutConstants.h"
+#include "Loadout/LoadoutRules.h"
 #include "Loadout/SpellPoolConstants.h"
 #include "Pool/PoolSubsystem.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/SpellData.h"
+#include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 
 #define LOCTEXT_NAMESPACE "WoRLoadoutV6"
@@ -49,6 +54,22 @@ namespace LoadoutV6Build
 			}
 		}
 		return Generic.Num();
+	}
+
+	// the crystal socket's element; None for an empty socket or a stone
+	ESpellElement GetSocketElement(const FLoadoutV2Entry &Entry)
+	{
+		return Entry.Kind != ELoadoutV2EntryKind::Evolution && !Entry.SocketBadges.IsEmpty() && Entry.SocketBadges[0].Kind == ELoadoutV2IconKind::Element
+				   ? Entry.SocketBadges[0].Element
+				   : ESpellElement::None;
+	}
+
+	// a weapon's held type ("Sword", "Dual blade"), "Adapter" for a ring, an evolution's own type line
+	FText GetEntryTypeWord(const FLoadoutV2Entry &Entry)
+	{
+		return Entry.Kind == ELoadoutV2EntryKind::Weapon	? Entry.TypeIcon.Name
+			   : Entry.Kind == ELoadoutV2EntryKind::Adapter ? WoRGameNames::GetAdapterWord()
+															: Entry.TypeLine;
 	}
 
 	// Each spell once, as GetBDCastPool adds them (AddUnique)
@@ -106,8 +127,39 @@ FText WoRLoadoutV6::GetItemsLine(const FLoadoutV2WeaponsPage &Weapons)
 	return FText::Format(LOCTEXT("ItemsLine", "Items · {0} of {1}"), Weapons.Items.Num(), Weapons.ItemSlots);
 }
 
+bool WoRLoadoutV6::IsInHand(const FLoadoutV2WeaponsPage &Weapons, int32 WeaponEntry)
+{
+	const FLoadoutV2Entry *Entry = Weapons.Entries.IsValidIndex(WeaponEntry) ? &Weapons.Entries[WeaponEntry] : nullptr;
+	if (!Entry || Entry->Kind != ELoadoutV2EntryKind::Weapon)
+	{
+		return false;
+	}
+	// v2 marks active only with two weapon entries (LoadoutV2Model.cpp BuildWeaponsPage)
+	return Entry->bActive || !Weapons.Entries.ContainsByPredicate([](const FLoadoutV2Entry &Each) { return Each.bActive; });
+}
+
+int32 WoRLoadoutV6::GetEntryCells(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2Entry &Entry)
+{
+	switch (Entry.Kind)
+	{
+	case ELoadoutV2EntryKind::Evolution:
+		return LoadoutConstants::EVOLUTION_PRIMARY_SLOT_COST;
+	case ELoadoutV2EntryKind::Adapter:
+	{
+		const FRingLoadoutEntry *Ring = Entry.Place == ELoadoutV2Place::Primary				  ? &Loadout.PrimaryRing
+										: Loadout.RingLoadout.IsValidIndex(Entry.AdapterIndex) ? &Loadout.RingLoadout[Entry.AdapterIndex]
+																							   : nullptr;
+		return Ring ? FLoadoutRules::SlotCost(FLoadoutSlot::FromRingLoadoutEntry(*Ring), Class) : 0;
+	}
+	case ELoadoutV2EntryKind::Weapon:
+	default:
+		return FLoadoutRules::SlotCost(FLoadoutSlot::FromWeaponLoadoutEntry(Entry.Place == ELoadoutV2Place::Secondary ? Loadout.SecondaryWeapon : Loadout.PrimaryWeapon), Class);
+	}
+}
+
 TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPage &Weapons, const FLoadoutV2SkillsPage &Skills)
 {
+	using namespace LoadoutV6Build;
 	TArray<FLoadoutV6Row> Rows;
 	FLoadoutV6Row &Gear = Rows.AddDefaulted_GetRef();
 	Gear.Kind = ELoadoutV6RowKind::GearHeader;
@@ -128,11 +180,14 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 		Row.Index = Index;
 		Row.Name = Entry.Name;
 		Row.Icon = Entry.TypeIcon;
-		const FText Active = Entry.bActive								? LOCTEXT("EntryActive", "active")
-							 : Entry.Kind == ELoadoutV2EntryKind::Weapon ? LOCTEXT("EntryNotActive", "not active")
-																		 : FText::GetEmpty();
+		// S-58 step 2c: "type · element · active", e.g. "Dual blade · Fire · active"
+		const ESpellElement Element = GetSocketElement(Entry);
+		const FText ElementName = Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element);
+		const FText Active = Entry.Kind != ELoadoutV2EntryKind::Weapon ? FText::GetEmpty()
+							 : IsInHand(Weapons, Index)					? LOCTEXT("EntryActive", "active")
+																		: LOCTEXT("EntryNotActive", "not active");
 		TArray<FText> Parts;
-		for (const FText &Part : {Entry.TypeLine, Entry.CrystalLine, Active})
+		for (const FText &Part : {GetEntryTypeWord(Entry), ElementName, Entry.CrystalLine, Active})
 		{
 			if (!Part.IsEmpty())
 			{
@@ -159,6 +214,7 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 		// the count once, on the line (the v2 name carries it too)
 		Row.Name = Item.PlainName.IsEmpty() ? Item.Name : Item.PlainName;
 		Row.Icon = Item.Icon;
+		Row.FallbackIcon = WoRIcons::MakeItemEffectIcon(Item.Piece.Crystal.Id);
 		const FText Count = FText::Format(LOCTEXT("ItemCount", "x{0}"), Item.Count);
 		const ECrystalType Type = Item.Piece.Crystal.Id.Type;
 		const FText Kind = CrystalTypeHelpers::IsAugmentStoneType(Type) ? LOCTEXT("ItemKindStone", "Augment stone")
@@ -227,6 +283,27 @@ FLoadoutV6SetView WoRLoadoutV6::BuildSetView(const FCombatLoadout &Loadout, ECha
 		break;
 	}
 
+	// v2's numbers (Power, Scaling; an evolution's Element and Cells), not its skill slots: the Skills line below counts them
+	for (const FLoadoutV2DetailLine &Line : WoRLoadoutV2::BuildEntryDetails(Loadout, Entry, /*bSimple=*/true))
+	{
+		if (Line.Kind == ELoadoutV2DetailKind::Stat && !Line.Value.IsEmpty())
+		{
+			View.Stats.Add({Line.Label, Line.Value});
+		}
+	}
+	if (Entry.Kind != ELoadoutV2EntryKind::Evolution)
+	{
+		if (Entry.Kind == ELoadoutV2EntryKind::Weapon && Draft.MainHand.Weapon)
+		{
+			// shortcut: a weapon has no speed of its own; this is its action speed bonus (FEquipmentStatBonus), until gear gets a speed stat
+			const int32 Speed = Draft.MainHand.Weapon->BaseStatBonus.BonusActionSpeed;
+			View.Stats.Add({LOCTEXT("StatSpeed", "Speed"), Speed > 0 ? FText::Format(LOCTEXT("StatPlus", "+{0}"), Speed) : FText::AsNumber(Speed)});
+		}
+		const ESpellElement Element = GetSocketElement(Entry);
+		View.Stats.Add({LOCTEXT("StatElement", "Element"), Element == ESpellElement::None ? LOCTEXT("StatElementNone", "None") : WoRGameNames::GetElementName(Element)});
+		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(GetEntryCells(Loadout, Class, Entry))});
+	}
+
 	const int32 SkillEntry = WoRLoadoutV2Skills::FindEntryFor(Skills, WeaponEntry);
 	if (!Skills.Entries.IsValidIndex(SkillEntry))
 	{
@@ -235,6 +312,10 @@ FLoadoutV6SetView WoRLoadoutV6::BuildSetView(const FCombatLoadout &Loadout, ECha
 	View.SkillsFilled = Skills.Entries[SkillEntry].Filled;
 	View.SkillsTotal = Skills.Entries[SkillEntry].Total;
 	View.SkillsLine = FText::Format(LOCTEXT("SkillsLine", "Skills {0} / {1}"), View.SkillsFilled, View.SkillsTotal);
+	if (View.SkillsTotal > 0)
+	{
+		View.Stats.Add({LOCTEXT("StatSkills", "Skills"), FText::Format(LOCTEXT("StatSkillsValue", "{0} of {1}"), View.SkillsFilled, View.SkillsTotal)});
+	}
 	TArray<int32> EmptyNumbers;
 	int32 Number = 0;
 	for (const FLoadoutV2SkillRowRef &Ref : WoRLoadoutV2Skills::GetRows(Skills, SkillEntry))
@@ -258,6 +339,7 @@ FLoadoutV6SetView WoRLoadoutV6::BuildSetView(const FCombatLoadout &Loadout, ECha
 		Line.EnergyCost = Row->Skill->BaseEnergyCost;
 	}
 	View.EmptySlotsLine = GetEmptySlotsLine(EmptyNumbers);
+	View.FirstEmptyNumber = EmptyNumbers.IsEmpty() ? 0 : EmptyNumbers[0];
 	return View;
 }
 

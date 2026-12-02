@@ -97,6 +97,15 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("its source"), Generic.Skills[1].Source.ToString(), FString(TEXT("Ashen Blade")));
 		TestEqual(TEXT("its EP"), Generic.Skills[1].EnergyCost, V6_SKILL_EP);
 		TestEqual(TEXT("the empty slots"), Generic.EmptySlotsLine.ToString(), FString(TEXT("Skill slots 3 – 4 empty")));
+		TestEqual(TEXT("the empty line's number box: the first empty slot (step 2c)"), Generic.FirstEmptyNumber, 3);
+		TArray<FString> StatLabels;
+		for (const FLoadoutV6Stat &Stat : Generic.Stats)
+		{
+			StatLabels.Add(Stat.Label.ToString());
+		}
+		TestEqual(TEXT("an entry with no weapon in it: Element, Cells, Skills; no skill slots line (step 2c)"), FString::Join(StatLabels, TEXT(",")), FString(TEXT("Element,Cells,Skills")));
+		TestTrue(TEXT("... no element, no cells, the skills"), Generic.Stats.Num() == 3 && Generic.Stats[0].Value.ToString() == TEXT("None") &&
+																	Generic.Stats[1].Value.ToString() == TEXT("0") && Generic.Stats[2].Value.ToString() == TEXT("2 of 4"));
 
 		const FLoadoutV6SetView Evolution = WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Generic, Weapons, Skills, 0);
 		TestTrue(TEXT("the evolution: its seat, no skills"), Evolution.Pieces.Num() == 1 && Evolution.Skills.IsEmpty() && Evolution.SkillsLine.IsEmpty());
@@ -112,8 +121,10 @@ void FLoadoutV6ModelSpec::Define()
 		FLoadoutV2WeaponsPage Weapons;
 		FLoadoutV2SkillsPage Skills;
 		V6Pages(Weapons, Skills);
-		Weapons.Entries[1].bActive = true;
-		Weapons.Entries[1].TypeLine = FText::FromString(TEXT("Sword"));
+		Weapons.Entries[1].TypeIcon.Name = FText::FromString(TEXT("Dual blade"));
+		FLoadoutV2Icon &Crystal = Weapons.Entries[1].SocketBadges.AddDefaulted_GetRef();
+		Crystal.Kind = ELoadoutV2IconKind::Element;
+		Crystal.Element = ESpellElement::Fire;
 		Weapons.CellsUsed = 3;
 		Weapons.CellsBudget = 5;
 		Weapons.ItemSlots = V6_ITEM_SLOTS;
@@ -137,7 +148,9 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("Gear carries the cells"), Rows[0].Line.ToString(), FString(TEXT("Cells 3/5")));
 		TestTrue(TEXT("no chip on the evolution line"), Rows[1].Chip.IsEmpty());
 		TestEqual(TEXT("the blade's chip"), Rows[2].Chip.ToString(), FString(TEXT("Skills 2/4")));
-		TestEqual(TEXT("the blade's line: kind, active"), Rows[2].Line.ToString(), FString(TEXT("Sword · active")));
+		TestEqual(TEXT("the lone blade's line: type, element, active (step 2c: in hand though v2 marks none active)"), Rows[2].Line.ToString(), FString(TEXT("Dual blade · Fire · active")));
+		TestTrue(TEXT("... the same in hand Set active reads"), WoRLoadoutV6::IsInHand(Weapons, 1));
+		TestFalse(TEXT("the evolution line is never in hand"), WoRLoadoutV6::IsInHand(Weapons, 0));
 		TestEqual(TEXT("Gear's cells as diamonds (step 2b)"), Rows[0].Chip.ToString(), FString(TEXT("Cells ◆◆◆◇◇")));
 		TestTrue(TEXT("Add gear dim when nothing can be added"), Rows[3].bDim);
 		TestEqual(TEXT("Items header"), Rows[4].Name.ToString(), FString(TEXT("Items")));
@@ -146,6 +159,27 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("the count once: not in the name (step 2b)"), Rows[5].Name.ToString(), FString(TEXT("Health Potion")));
 		TestFalse(TEXT("Add item lit while the pouch has room"), Rows[6].bDim);
 		TestTrue(TEXT("headers aren't rows to land on"), Rows[0].IsHeader() && Rows[4].IsHeader() && !Rows[3].IsHeader());
+		TestTrue(TEXT("an item's fallback icon is its effect's (step 2c)"), Rows[5].FallbackIcon.Kind == EWoRIconKind::Effect);
+
+		// step 2c: with two weapons v2's mark rules; an adapter has its word and element, never active
+		FLoadoutV2Entry &Second = Weapons.Entries.AddDefaulted_GetRef();
+		Second.Kind = ELoadoutV2EntryKind::Weapon;
+		Second.Place = ELoadoutV2Place::Secondary;
+		Second.bActive = true;
+		FLoadoutV2Entry &Ring = Weapons.Entries.AddDefaulted_GetRef();
+		Ring.Kind = ELoadoutV2EntryKind::Adapter;
+		Ring.Place = ELoadoutV2Place::Adapter;
+		FLoadoutV2Icon &RingCrystal = Ring.SocketBadges.AddDefaulted_GetRef();
+		RingCrystal.Kind = ELoadoutV2IconKind::Element;
+		RingCrystal.Element = ESpellElement::Water;
+		TestFalse(TEXT("the blade not in hand when the other weapon is"), WoRLoadoutV6::IsInHand(Weapons, 1));
+		TestTrue(TEXT("the other weapon in hand"), WoRLoadoutV6::IsInHand(Weapons, 2));
+		const TArray<FLoadoutV6Row> Again = WoRLoadoutV6::BuildOverviewRows(Weapons, Skills);
+		if (TestTrue(TEXT("four entries"), Again.Num() > 4 && Again[4].Kind == ELoadoutV6RowKind::Entry))
+		{
+			TestEqual(TEXT("the blade not active"), Again[2].Line.ToString(), FString(TEXT("Dual blade · Fire · not active")));
+			TestEqual(TEXT("the adapter's line"), Again[4].Line.ToString(), FString(TEXT("Adapter · Water")));
+		}
 	});
 
 	It("S-58 (BUILD.md 3b): the skills view's tab row by class", [this]()
