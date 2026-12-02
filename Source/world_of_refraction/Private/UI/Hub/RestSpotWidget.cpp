@@ -255,7 +255,9 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		ServiceButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleServiceClicked);
 		PortalShopButton = MakeRow(WidgetTree, Rows, WoRGameNames::GetMerchantTypeName(EMerchantType::PortalShop));
 		PortalShopButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandlePortalShopClicked);
-		ReviveButton = MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ReviveLabel, &ReviveBadge);
+		UpgradeButton = MakeRow(WidgetTree, Rows, WoRGameNames::GetMerchantTypeName(EMerchantType::RunUpgrades));
+		UpgradeButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleUpgradeClicked);
+		ReviveButton =MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ReviveLabel, &ReviveBadge);
 		ReviveButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleReviveClicked);
 		InviteButton = MakeRow(WidgetTree, Rows, LOCTEXT("Invite", "Invite"));
 		InviteButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleInviteClicked);
@@ -477,6 +479,7 @@ void URestSpotWidget::Refresh()
 	ShowRow(ServiceButton, bIsVendor);
 	ServiceLabel->SetText(bIsVendor ? WoRGameNames::GetMerchantTypeName(Vendor) : FText::GetEmpty());
 	ShowRow(PortalShopButton, Here && Here->IsRunStartSpot());  // S-31
+	ShowRow(UpgradeButton, Here && Here->IsRunStartSpot());		// S-69 (D-303)
 	const bool bCanRevive = bOnClient ? bHostCanRevive : WoRRestSpot::CanReviveHere(World);
 	const bool bVoteOpen = IsVoteOpen();
 	ShowRow(ReviveButton, bCanRevive || bVoteOpen);
@@ -622,6 +625,11 @@ void URestSpotWidget::RefreshSide()
 	{
 		Heading = WoRGameNames::GetMerchantTypeName(EMerchantType::PortalShop);
 		Body = LOCTEXT("PortalShopBody", "Buy starting equipment and items for this run, with the run's Prisms. What you buy goes to the inventory.");
+	}
+	else if (IsLit(UpgradeButton))
+	{
+		Heading = WoRGameNames::GetMerchantTypeName(EMerchantType::RunUpgrades);
+		Body = LOCTEXT("UpgradeBody", "Upgrade any piece of gear or skill you own, or merge crystals, as in the hub and at its prices.");
 	}
 	else if (IsLit(ReviveButton))
 	{
@@ -839,6 +847,17 @@ void URestSpotWidget::HandlePortalShopClicked()
 	if (PC)
 	{
 		UVendorScreenWidget::Open(PC, EMerchantType::PortalShop);
+	}
+}
+
+void URestSpotWidget::HandleUpgradeClicked()
+{
+	APlayerController *PC = GetOwningPlayer();
+	WoRRestSpot::StepAway(GetWorld());
+	CloseMenu();
+	if (PC)
+	{
+		UVendorScreenWidget::Open(PC, EMerchantType::RunUpgrades);
 	}
 }
 
