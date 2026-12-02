@@ -9,6 +9,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/InventoryData.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "Loadout/FCombatLoadout.h"
 #include "Loadout/WornGear.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -200,6 +201,33 @@ void FClassPickGearSpec::Define()
 		TestEqual(TEXT("every innate spell fits first"), Loadout.InnateSpells.Num(), InnateCount);
 		TestEqual(TEXT("the pool gets what the BD budget has left (9 at 1/1/1, not the plain 6)"), Loadout.BDSpellPools[0].Spells.Num(), Budget - InnateCount);
 		TestTrue(TEXT("the pool keeps its first spells"), Loadout.BDSpellPools[0].Spells.Num() > 0 && Loadout.BDSpellPools[0].Spells[0].Spell == Pool.Spells[0]);
+	});
+
+	It("S-66: a built Refractor's fitted kit survives becoming a combat loadout (a recruit kept no spells)", [this]()
+	{
+		constexpr int32 InnateCount = 2;
+		constexpr int32 PoolCount = 1;
+		FClassElementNumbers Numbers;
+		for (int32 Index = 0; Index < InnateCount; ++Index)
+		{
+			USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+			Spell->Tier = EItemTier::F_Tier;
+			Numbers.InnateSpells.Add(Spell);
+		}
+		FBDElementSpellPool &Pool = Numbers.BDSpellPools.AddDefaulted_GetRef();
+		Pool.Element = ESpellElement::Fire;
+		Pool.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
+		Pool.Spells[0]->Tier = EItemTier::F_Tier;
+		FPlayerPicks Picks = MakePicks(ECharacterClass::Caster);
+		Picks.Element = ESpellElement::Darkness;
+		Picks.bBrokenDarkness = true;
+		Picks.bRecruit = true;
+		const UInventoryData *Inventory = WoRPlayerBuild::MakeInventory(Picks, *Table, &Numbers);
+		if (!TestTrue(TEXT("one loadout"), Inventory && Inventory->SavedLoadouts.Num() == 1)) return;
+		TestTrue(TEXT("the loadout is a Caster's"), Inventory->SavedLoadouts[0].RequiredClass == ECharacterClass::Caster);
+		const FCombatLoadout Combat = FCombatLoadout::CreateFromSavedLoadout(Inventory->SavedLoadouts[0]);
+		TestEqual(TEXT("its innate spells reach the combat loadout"), Combat.InnateSpells.Num(), InnateCount);
+		TestTrue(TEXT("its BD pool too"), Combat.BDSpellPools.Num() == 1 && Combat.BDSpellPools[0].Spells.Num() == PoolCount);
 	});
 
 	It("D-245: makes the class's starting skills the built player's own from the start", [this]()
