@@ -254,7 +254,8 @@ namespace
 		if (Context.bBrokenDarkness)
 		{
 			for (const FString &Err : FCombatLoadout::ValidateBDSpellLoadout(
-					 Loadout.InnateSpells, Loadout.BDSpellPools, Context.SpellDiscount, /*bCheckWeight=*/Context.bCheckSpellBudget))
+					 Loadout.InnateSpells, Loadout.BDSpellPools, Context.SpellDiscount, /*bCheckWeight=*/Context.bCheckSpellBudget,
+					 Context.SpellBudget.Get(SpellPoolConstants::BD_SPELL_BUDGET)))
 			{
 				Sink.Add(ELoadoutSlotType::BDPoolSpell, -1, false, Err);
 			}
@@ -306,11 +307,12 @@ namespace
 				Used += SpellPoolConstants::SpellSlotEffectiveCost(Spell->Tier, Context.SpellDiscount);
 			}
 		}
-		if (Context.bCheckSpellBudget && Used > SpellPoolConstants::INNATE_SPELL_BUDGET)
+		const int32 Budget = Context.SpellBudget.Get(SpellPoolConstants::INNATE_SPELL_BUDGET);
+		if (Context.bCheckSpellBudget && Used > Budget)
 		{
 			Sink.Add(ELoadoutSlotType::InnateSpell, -1, false,
 					 FString::Printf(TEXT("Innate spell budget exceeded: %d/%d points used (discount -%d)"),
-									 Used, SpellPoolConstants::INNATE_SPELL_BUDGET, Context.SpellDiscount));
+									 Used, Budget, Context.SpellDiscount));
 		}
 	}
 
