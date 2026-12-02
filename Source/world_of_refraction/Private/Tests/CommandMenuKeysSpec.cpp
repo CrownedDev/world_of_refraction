@@ -875,6 +875,60 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("the summary is the level alone"), View->GetPanel().Summary.ToString(), FString(TEXT("Lv II")));
 	});
 
+	It("S-70: a list shows 3 rows a page; Down crosses pages, A / D and the wheel flip them, wrapping; the page mark shows only past one page", [this]()
+	{
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		constexpr int32 ItemRows = 7;
+		constexpr int32 GreyedRow = 4;
+		TArray<FPieMenuButtonData> Buttons;
+		for (int32 Index = 0; Index < ItemRows; ++Index)
+		{
+			FPieMenuButtonData &Row = Buttons.AddDefaulted_GetRef();
+			Row.ButtonID = FString::Printf(TEXT("Item%d"), Index);
+			Row.DisplayName = FText::AsNumber(Index);
+			Row.Category = EPieMenuCategory::Item;
+			Row.bEnabled = Index != GreyedRow;
+		}
+		FPieMenuButtonData &Back = Buttons.AddDefaulted_GetRef();
+		Back.Category = EPieMenuCategory::Back;
+		Back.bEnabled = true;
+		View->ShowRowsForTest(Buttons);
+
+		TestEqual(TEXT("7 rows: 3 pages (Back is a corner hint)"), View->GetPageCount(), 3);
+		TestTrue(TEXT("the first page"), View->GetPageRows() == TArray<int32>({0, 1, 2}));
+		TestEqual(TEXT("its mark"), View->GetPageMark().ToString(), FString(TEXT("1/3")));
+		TestEqual(TEXT("the first row lit"), View->GetLitRow(), 0);
+		View->MoveLitRow(1);
+		View->MoveLitRow(1);
+		TestEqual(TEXT("Down stays on the page"), View->GetPage(), 0);
+		View->MoveLitRow(1);
+		TestTrue(TEXT("Down off the page's edge: the next page, its first row"), View->GetPage() == 1 && View->GetLitRow() == 3);
+		View->MoveLitRow(1);
+		TestTrue(TEXT("a greyed row is skipped"), View->GetLitRow() == 5 && View->GetPage() == 1);
+		View->MoveAcross(1);
+		TestTrue(TEXT("D: the last page, its first row"), View->GetPage() == 2 && View->GetLitRow() == 6 && View->GetPageRows() == TArray<int32>({6}));
+		TestEqual(TEXT("its mark"), View->GetPageMark().ToString(), FString(TEXT("3/3")));
+		View->MoveAcross(1);
+		TestTrue(TEXT("D past the last page wraps to the first"), View->GetPage() == 0 && View->GetLitRow() == 0);
+		View->MoveLitRow(-1);
+		TestTrue(TEXT("Up off the first row wraps to the last page"), View->GetPage() == 2 && View->GetLitRow() == 6);
+		View->FlipPage(-1);
+		TestEqual(TEXT("A: back a page"), View->GetPage(), 1);
+		TestTrue(TEXT("a row on another page isn't lit"), View->GetPageRows().Contains(View->GetLitRow()));
+		TestTrue(TEXT("wor.UI.Print shows the page"), View->GetCommandMenuString().Contains(TEXT("page=2/3")));
+
+		Buttons.SetNum(ItemRows - 4);
+		View->ShowRowsForTest(Buttons);
+		TestEqual(TEXT("3 rows: one page"), View->GetPageCount(), 1);
+		TestTrue(TEXT("no page mark"), View->GetPageMark().IsEmpty());
+		View->MoveAcross(1);
+		TestEqual(TEXT("A / D do nothing on one page"), View->GetPage(), 0);
+	});
+
 	It("keeps a greyed main-menu row's key chip and gives greyed Skills no reason line (B-582c, Crown)", [this]()
 	{
 		if (!StartDuel())
