@@ -16,7 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
-| [S-31](S-31.md) | `feature/S-31-portal-shop-v1` | Portal shop v1 (D-293.3): a Portal Shop row at the trial's starting rest area, the vendor screen's one-tab Buy with a Yes / No ask, into your inventory, in run Prisms (Q-S31); S-31b the mockup's look (`feature/S-31b-portal-shop-look`, checks 11-18); S-31c its polish and the 5b PIE fixes (`fix/S-31c-shop-polish`, checks 19-23 here and S-58's 87, 88, 94, 95) | Pending |
+| [S-31](S-31.md) | `feature/S-31-portal-shop-v1` | Portal shop v1 (D-293.3): a Portal Shop row at the trial's starting rest area, the vendor screen's one-tab Buy with a Yes / No ask, into your inventory, in run Prisms (Q-S31); S-31b the mockup's look (`feature/S-31b-portal-shop-look`, checks 11-18); S-31c its polish and the 5b PIE fixes (`fix/S-31c-shop-polish`, checks 19-24 here and S-58's 87, 88, 94, 95) | Pending |
 | [S-67](S-67.md) | `fix/S-67-learn-innate-kit` | S-66 PIE: a built Refractor learns its kept innate spells, so the learned check keeps them; the BD Darkness tab at 0 EP (Q-S67) | Pending |
 | [S-66](S-66.md) | `fix/S-66-recruit-innate-kit` | S-65 PIE: a recruited Refractor keeps its fitted innate spells (its loadout was read as a Generic's, Q-S66) | Pending |
 | [S-65](S-65.md) | `fix/S-65-built-kit-budget` | S-64 PIE: a built member's starting spells fit its budget (Q-S65); the level print names the body the hub levels come from | Pending |

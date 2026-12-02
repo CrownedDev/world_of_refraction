@@ -1358,7 +1358,7 @@ FString UPoolSubsystem::GetPoolString() const
     const UWorld *World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
     const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
     const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
-    Out += FString::Printf(TEXT("\n  Wallet   : %s"), *UCurrencyComponentDebug::GetWalletString(Player ? Player->GetWallet() : nullptr));
+    Out += FString::Printf(TEXT("\n  %s"), *UCurrencyComponentDebug::GetWalletString(Player ? Player->GetWallet() : nullptr));  // "Wallet: Gold: n, ..."
 
     return Out;
 }
