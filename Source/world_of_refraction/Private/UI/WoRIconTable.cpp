@@ -167,6 +167,7 @@ FString UWoRIconTable::GetIconTableString() const
 	Out += DescribeGroup(TEXT("Element badges"), ElementBadges);
 	Out += DescribeGroup(TEXT("Loose gems"), LooseGems);
 	Out += DescribeOne(TEXT("Empty socket"), EmptySocket);
+	Out += DescribeOne(TEXT("Ring"), Ring);
 	Out += DescribeOne(TEXT("Stone socket"), StoneSocket);
 	Out += DescribeOne(TEXT("Defend prompt"), DefendPrompt);
 	Out += DescribeGroup(TEXT("Tier badges"), TierBadges);
@@ -243,6 +244,11 @@ UTexture2D *WoRIcons::Find(const FWoRIcon &Icon)
 	case EWoRIconKind::EmptySocket:
 	case EWoRIconKind::Adapter:
 		return GetEmptySocket();
+	case EWoRIconKind::Ring:
+	{
+		const UWoRIconTable *Table = UWoRIconTable::GetActive();
+		return Table && !Table->Ring.IsNull() ? Table->Ring.LoadSynchronous() : GetEmptySocket();
+	}
 	case EWoRIconKind::Stone:
 		return GetStoneSocket();
 	case EWoRIconKind::Effect:
@@ -327,7 +333,8 @@ FWoRIcon WoRIcons::MakeItemEffectIcon(const FCrystalId &Item)
 
 UTexture2D *WoRIcons::FindCentre(const FWoRIcon &Icon)
 {
-	return Icon.Kind == EWoRIconKind::Adapter && Icon.Element != ESpellElement::None ? GetElementBadge(Icon.Element) : nullptr;
+	const bool bAdapter = Icon.Kind == EWoRIconKind::Adapter || Icon.Kind == EWoRIconKind::Ring;
+	return bAdapter && Icon.Element != ESpellElement::None ? GetElementBadge(Icon.Element) : nullptr;
 }
 
 FWoRIcon WoRIcons::MakeAdapterIcon(ESpellElement SocketElement, const FText &Name)

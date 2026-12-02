@@ -305,6 +305,12 @@ public:
     // D-270
     bool IsSingleTargetPickerOpen() const;
 
+    // S-70 (D-302): the list's equipment tabs (Abilities: each weapon; spells: the schools or Broken Darkness pools); empty below two
+    TArray<FText> GetViewTabs() const;
+    int32 GetActiveTab() const { return ActiveTab; }
+    /** LB / RB in a list: the previous / next tab, wrapping; false where the list has no tabs. */
+    bool SwitchTab(int32 Direction);
+
     // D-263
     TArray<FPieMenuButtonData> BuildPositionButtons() const;
 
@@ -462,6 +468,12 @@ private:
 
     void OpenAbilitySubmenu();
     void OpenSpellSubmenu(EPieMenuCategory Source);
+    // S-70
+    int32 ActiveTab = 0;
+    TArray<FText> GetAbilityTabs() const;
+    /** The open spell kind's school or pool buttons, the tabs' sources (no Back, no "No spells"). */
+    TArray<FPieMenuButtonData> GetSpellTabs() const;
+    void OpenSpellTab(const FPieMenuButtonData &Tab);
     void ExecuteSwitchWeapon();
     void ExecuteMoveRow(bool bForward); // OBSOLETE (B-588): ExecuteMoveToRow; kept until PIE
     void OpenPositionPicker();

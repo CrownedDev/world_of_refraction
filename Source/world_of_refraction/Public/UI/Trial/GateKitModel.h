@@ -14,6 +14,8 @@ struct FGateKitMember
 	FName Key;
 	FText Name;
 	ECharacterClass Class = ECharacterClass::Generic;
+	// S-33: the Innate entry's name ("Innate: Fire"), as UCharacterData::GetElement
+	ESpellElement InnateElement = ESpellElement::None;
 };
 
 namespace WoRGateKit
@@ -23,6 +25,9 @@ namespace WoRGateKit
 
 	/** The starter list from the trial run's class table with the Void Market's unlocks added (D-288), or unset when none is set up. */
 	WORLD_OF_REFRACTION_API TOptional<FClassStarterList> FindStarterList(const UGameInstance *GameInstance);
+
+	/** S-33f (D-293.1): the Void Market's extra cells for starting gear (0 without the market), for FStartKitPick::ExtraCells. */
+	WORLD_OF_REFRACTION_API int32 GetExtraCells(const UGameInstance *GameInstance);
 
 	/** D-297.1: the item kinds a member can bring: the fight-usable stacks in its own pouch. */
 	WORLD_OF_REFRACTION_API TArray<FCrystalId> GetItemChoices(const UGameInstance *GameInstance, FName MemberKey);
@@ -45,6 +50,9 @@ namespace WoRGateKit
 
 	/** Steps one row to the next / previous choice; skills and spells skip what another row already holds. A new weapon keeps only the skills it can slot. */
 	WORLD_OF_REFRACTION_API void StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, int32 Row, int32 Delta);
+
+	/** S-33 step 3: puts a Generic's weapon in; it keeps only the skills it can slot and fills its free slots, as stepping the weapon row does. */
+	WORLD_OF_REFRACTION_API void SetWeapon(FStartKitPick &Pick, const FClassStarterList &List, UWeaponData *Weapon);
 
 	/** Saves the member's starting kit; every run starts on it until it is changed. */
 	WORLD_OF_REFRACTION_API void Save(UGameInstance *GameInstance, const FGateKitMember &Member, const FStartKitPick &Pick);

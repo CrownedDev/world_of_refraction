@@ -438,12 +438,8 @@ void FCommandMenuKeysSpec::Define()
 		FPieMenuButtonData Kind;
 		Kind.Category = EPieMenuCategory::Refractions;
 		Menu->HandleSelection(Kind);
-		TestEqual(TEXT("its schools"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills > Refractions")));
-		FPieMenuButtonData School;
-		School.Category = EPieMenuCategory::School;
-		Menu->HandleSelection(School);
-		Menu->PressMenuKey(EPieMenuCategory::Back);
-		TestEqual(TEXT("back to the schools"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills > Refractions")));
+		// S-70 (D-302): the schools are tabs, so the kind opens on its first school's spells, and one Back leaves it
+		TestEqual(TEXT("its spells"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills > Refractions")));
 		Menu->PressMenuKey(EPieMenuCategory::Back);
 		TestEqual(TEXT("back to the kinds"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills")));
 		Menu->PressMenuKey(EPieMenuCategory::Back);
@@ -873,6 +869,85 @@ void FCommandMenuKeysSpec::Define()
 		TestFalse(TEXT("no element key hint"), HasHint(View, TEXT("Element"), EKeys::R));
 		Menu->PressMenuKey(EPieMenuCategory::Items);
 		TestEqual(TEXT("the summary is the level alone"), View->GetPanel().Summary.ToString(), FString(TEXT("Lv II")));
+	});
+
+	It("S-70: a list shows 3 rows a page; Down crosses pages, A / D and the wheel flip them, wrapping; the page mark shows only past one page", [this]()
+	{
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		constexpr int32 ItemRows = 7;
+		constexpr int32 GreyedRow = 4;
+		TArray<FPieMenuButtonData> Buttons;
+		for (int32 Index = 0; Index < ItemRows; ++Index)
+		{
+			FPieMenuButtonData &Row = Buttons.AddDefaulted_GetRef();
+			Row.ButtonID = FString::Printf(TEXT("Item%d"), Index);
+			Row.DisplayName = FText::AsNumber(Index);
+			Row.Category = EPieMenuCategory::Item;
+			Row.bEnabled = Index != GreyedRow;
+		}
+		FPieMenuButtonData &Back = Buttons.AddDefaulted_GetRef();
+		Back.Category = EPieMenuCategory::Back;
+		Back.bEnabled = true;
+		View->ShowRowsForTest(Buttons);
+
+		TestEqual(TEXT("7 rows: 3 pages (Back is a corner hint)"), View->GetPageCount(), 3);
+		TestTrue(TEXT("the first page"), View->GetPageRows() == TArray<int32>({0, 1, 2}));
+		TestEqual(TEXT("its mark"), View->GetPageMark().ToString(), FString(TEXT("1/3")));
+		TestEqual(TEXT("the first row lit"), View->GetLitRow(), 0);
+		View->MoveLitRow(1);
+		View->MoveLitRow(1);
+		TestEqual(TEXT("Down stays on the page"), View->GetPage(), 0);
+		View->MoveLitRow(1);
+		TestTrue(TEXT("Down off the page's edge: the next page, its first row"), View->GetPage() == 1 && View->GetLitRow() == 3);
+		View->MoveLitRow(1);
+		TestTrue(TEXT("a greyed row is skipped"), View->GetLitRow() == 5 && View->GetPage() == 1);
+		View->MoveAcross(1);
+		TestTrue(TEXT("D: the last page, its first row"), View->GetPage() == 2 && View->GetLitRow() == 6 && View->GetPageRows() == TArray<int32>({6}));
+		TestEqual(TEXT("its mark"), View->GetPageMark().ToString(), FString(TEXT("3/3")));
+		TestEqual(TEXT("two dim empty slots keep the short last page three rows tall"), View->GetEmptySlotCount(), 2);
+		View->MoveAcross(1);
+		TestEqual(TEXT("a full page has no empty slot"), View->GetEmptySlotCount(), 0);
+		TestTrue(TEXT("D past the last page wraps to the first"), View->GetPage() == 0 && View->GetLitRow() == 0);
+		View->MoveLitRow(-1);
+		TestTrue(TEXT("Up off the first row wraps to the last page"), View->GetPage() == 2 && View->GetLitRow() == 6);
+		View->FlipPage(-1);
+		TestEqual(TEXT("A: back a page"), View->GetPage(), 1);
+		TestTrue(TEXT("a row on another page isn't lit"), View->GetPageRows().Contains(View->GetLitRow()));
+		TestTrue(TEXT("wor.UI.Print shows the page"), View->GetCommandMenuString().Contains(TEXT("page=2/3")));
+
+		Buttons.SetNum(ItemRows - 4);
+		View->ShowRowsForTest(Buttons);
+		TestEqual(TEXT("3 rows: one page"), View->GetPageCount(), 1);
+		TestTrue(TEXT("no page mark"), View->GetPageMark().IsEmpty());
+		TestEqual(TEXT("and no empty slots"), View->GetEmptySlotCount(), 0);
+		View->MoveAcross(1);
+		TestEqual(TEXT("A / D do nothing on one page"), View->GetPage(), 0);
+
+		// a page of greyed rows (S-70 review)
+		constexpr int32 GreyedPageRows = 6;
+		Buttons.SetNum(GreyedPageRows);
+		for (int32 Index = 0; Index < GreyedPageRows; ++Index)
+		{
+			Buttons[Index].bEnabled = Index >= UBattleCommandMenuWidget::ROWS_PER_PAGE;
+		}
+		View->ShowRowsForTest(Buttons);
+		TestTrue(TEXT("a new list whose first page is all greyed lights the first row it can, on its page"), View->GetLitRow() == 3 && View->GetPage() == 1);
+		for (int32 Index = 0; Index < GreyedPageRows; ++Index)
+		{
+			Buttons[Index].bEnabled = Index < UBattleCommandMenuWidget::ROWS_PER_PAGE;
+		}
+		View->ShowRowsForTest(Buttons);
+		TestTrue(TEXT("a refresh that greys the lit row's page keeps that page, unlit"), View->GetPage() == 1 && View->GetLitRow() == INDEX_NONE);
+		View->FlipPage(1);
+		TestTrue(TEXT("a flip to the first page lights its first row"), View->GetPage() == 0 && View->GetLitRow() == 0);
+		View->FlipPage(1);
+		TestTrue(TEXT("flipped to a page of greyed rows: shown, none lit"), View->GetPage() == 1 && View->GetLitRow() == INDEX_NONE);
+		View->ShowRowsForTest(Buttons);
+		TestTrue(TEXT("a refresh keeps that page, unlit"), View->GetPage() == 1 && View->GetLitRow() == INDEX_NONE);
 	});
 
 	It("keeps a greyed main-menu row's key chip and gives greyed Skills no reason line (B-582c, Crown)", [this]()
@@ -1473,6 +1548,96 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("the Darkness-only spell stays castable"), Loadout->GetAvailableSpells().Contains(ShadeOnly));
 	});
 
+	It("S-70 (D-302): a Broken Darkness member's pools are tabs under Refractions' title; LB / RB and Z / C switch them, wrapping; Back leaves the kind; a target screen keeps LB / RB", [this]()
+	{
+		if (!Orchestrator || !Menu)
+		{
+			return;
+		}
+		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+		Data->CharacterClass = ECharacterClass::Caster;
+		Data->InnateElement = ESpellElement::Darkness;
+		Data->bBrokenDarknessInnate = true;
+		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data);
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("combatants"), Loadout && Foe))
+		{
+			return;
+		}
+		Hero = Loadout->GetOwner();
+		MenuKeysAddLoadout(Foe);
+		UBrokenDarknessManager *BD = Hero->FindComponentByClass<UBrokenDarknessManager>();
+		BD = BD ? BD : FWoRTestWorld::AddComponent<UBrokenDarknessManager>(Hero);
+		BD->InitializeBornBrokenDarkness();
+		UInventoryComponent *Inventory = Hero->FindComponentByClass<UInventoryComponent>();
+		if (!TestTrue(TEXT("a saved loadout"), Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)))
+		{
+			return;
+		}
+		USpellData *Bolt = NewObject<USpellData>(GetTransientPackage());
+		Bolt->Name = TEXT("Bolt");
+		Bolt->Element = ESpellElement::Generic;
+		USpellData *Shade = NewObject<USpellData>(GetTransientPackage());
+		Shade->Name = TEXT("Shade");
+		Shade->Element = ESpellElement::Darkness;
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].InnateSpells = {Bolt, Shade};
+		Menu->SetCombatOrchestrator(Orchestrator);
+		Orchestrator->StartCombat({Hero}, {Foe});
+		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		UCharacterDataComponent *Stats = Hero->FindComponentByClass<UCharacterDataComponent>();
+		if (!TestTrue(TEXT("the BD's menu is open"), Stats && Menu->IsOpen() && Menu->GetCurrentActor() == Hero))
+		{
+			return;
+		}
+		Stats->CurrentEP = Stats->MaxEP;
+		BD->GrantAbsorptionEnergy(static_cast<float>(MENU_KEYS_STRIKE_EP), ESpellElement::Fire);
+		Menu->RebuildCapabilities();
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		const auto Press = [this, View](EBattleMenuNav Nav) { return ACombatPlayerController::PressMenuNav(View, Menu, Nav); };
+		const auto Shows = [View](const TCHAR *Label)
+		{ return View->GetRowLabels().ContainsByPredicate([Label](const FText &Each) { return Each.ToString().Contains(Label); }); };
+
+		FPieMenuButtonData Refractions;
+		Refractions.Category = EPieMenuCategory::Refractions;
+		Menu->HandleSelection(Refractions);
+		const TArray<FText> &Tabs = View->GetTabs();
+		if (!TestEqual(TEXT("two tabs: Darkness and Fire"), Tabs.Num(), 2))
+		{
+			return;
+		}
+		TestTrue(TEXT("Darkness first, then Fire"), Tabs[0].ToString() == TEXT("Darkness") && Tabs[1].ToString() == TEXT("Fire"));
+		TestTrue(TEXT("opens straight on the Darkness tab's spells"), View->GetActiveTab() == 0 && Shows(TEXT("Shade")) && Shows(TEXT("Bolt")));
+		TestTrue(TEXT("wor.UI.Print names the tabs"), View->GetCommandMenuString().Contains(TEXT("tabs=Darkness | Fire (on 1)")));
+		TestTrue(TEXT("RB: the Fire tab"), Press(EBattleMenuNav::TabNext) && View->GetActiveTab() == 1);
+		TestTrue(TEXT("it lists only Bolt's Fire copy"), Shows(TEXT("Bolt")) && !Shows(TEXT("Shade")));
+		TestTrue(TEXT("its first row is lit"), View->GetLitRow() != INDEX_NONE);
+		TestTrue(TEXT("RB past the last tab wraps to Darkness"), Press(EBattleMenuNav::TabNext) && View->GetActiveTab() == 0 && Shows(TEXT("Shade")));
+		TestTrue(TEXT("LB wraps back to Fire"), Press(EBattleMenuNav::TabPrev) && View->GetActiveTab() == 1);
+		TestEqual(TEXT("the keyboard's tab keys are Z / C"), ACombatPlayerController::GetMenuNavKey(EBattleMenuNav::TabPrev, false), EKeys::Z);
+		TestEqual(TEXT("the pad's are LB / RB"), ACombatPlayerController::GetMenuNavKey(EBattleMenuNav::TabNext, true), EKeys::Gamepad_RightShoulder);
+
+		for (int32 Step = 0; Step < MENU_KEYS_MAX_FORWARD_STEPS && !Menu->IsSingleTargetPickerOpen(); ++Step)
+		{
+			Press(EBattleMenuNav::Forward);
+		}
+		if (TestTrue(TEXT("E reaches Bolt's target pick"), Menu->IsSingleTargetPickerOpen()))
+		{
+			TestFalse(TEXT("RB switches no tab on a target screen"), Press(EBattleMenuNav::TabNext));
+			TestTrue(TEXT("and the pick stays open"), Menu->IsSingleTargetPickerOpen());
+			Menu->PressMenuKey(EPieMenuCategory::Back);
+			TestTrue(TEXT("Back from the pick returns to the Fire tab"), View->GetActiveTab() == 1 && Shows(TEXT("Bolt")) && !Shows(TEXT("Shade")));
+		}
+		Menu->PressMenuKey(EPieMenuCategory::Back);
+		TestTrue(TEXT("Back from a tab leaves the kind, not to a list of pools"), View->GetTabs().IsEmpty() && !Shows(TEXT("Bolt")) && !Shows(TEXT("Darkness")));
+		TestFalse(TEXT("off a tabbed list, LB / RB switch nothing"), Press(EBattleMenuNav::TabNext));
+	});
+
 	It("S-67 (S-66 PIE): at 0 EP a Broken Darkness member's Darkness tab still opens from the menu, its spells greyed", [this]()
 	{
 		if (!Orchestrator || !Menu)
@@ -1525,10 +1690,9 @@ void FCommandMenuKeysSpec::Define()
 		Menu->HandleSelection(Refractions);
 		const auto Shows = [View](const TCHAR *Label)
 		{ return View->GetRowLabels().ContainsByPredicate([Label](const FText &Each) { return Each.ToString().Contains(Label); }); };
-		TestTrue(TEXT("the tabs show, Darkness lit"), Shows(TEXT("Darkness")) && View->GetRowLabels().IsValidIndex(View->GetLitRow()) &&
-														   View->GetRowLabels()[View->GetLitRow()].ToString().Contains(TEXT("Darkness")));
-		ACombatPlayerController::PressMenuNav(View, Menu, EBattleMenuNav::Forward);
-		TestTrue(TEXT("Enter opens the Darkness tab at 0 EP: Missile is listed (greyed)"), Shows(TEXT("Missile")));
+		// S-70 (D-302): the pools are tabs now, so Refractions opens straight on the first, Darkness
+		TestTrue(TEXT("Refractions opens the Darkness pool at 0 EP: Missile is listed (greyed)"), Shows(TEXT("Missile")));
+		TestTrue(TEXT("one pool: no tab row"), View->GetTabs().IsEmpty());
 	});
 
 	It("B-657 (Q-657): the pad's A is still Attack on the main menu, and the quick attack in its picker", [this]()

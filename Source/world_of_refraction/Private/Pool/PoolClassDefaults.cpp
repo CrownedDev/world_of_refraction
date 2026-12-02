@@ -279,6 +279,31 @@ void UPoolSubsystem::ResetClassDefaultKit(FName CharacterKey, const FClassDefaul
 		Freed += ResetKitPiece(*this, IDs.Pieces[Index]);
 		Freed += IDs.OffHands.IsValidIndex(Index) ? ResetKitPiece(*this, IDs.OffHands[Index]) : 0;
 	}
+	// Q-S33 point 10: the set's gem is the member's own, from its pouch else home storage, taken once every socket is freed;
+	// the run's end gives it back (FreeClassDefaultKitSockets)
+	for (int32 Index = 0; Index < IDs.Pieces.Num() && Kit.Pieces.IsValidIndex(Index); ++Index)
+	{
+		const FCrystalId &Gem = Kit.Pieces[Index].Crystal;
+		const FWeaponInventoryEntry *Weapon = Gem.Type != ECrystalType::None ? FindWeaponInPool(IDs.Pieces[Index]) : nullptr;
+		if (!Weapon || !Weapon->Weapon)
+		{
+			continue;
+		}
+		const bool bFits = CrystalTypeHelpers::IsGemType(Gem.Type) && GearSockets::AcceptsCrystal(Weapon->Weapon->AcceptedCrystalType, Gem.Type);
+		if (bFits && (TakeCarried(CharacterKey, Gem, 1) > 0 || TakeStored(Gem, 1) > 0))
+		{
+			FWeaponInventoryEntry Socketed = *Weapon;
+			Socketed.AttachedItem.Kind = EAttachedItemKind::Crystal;
+			Socketed.AttachedItem.Crystal = FCrystalAttachment(Gem, ItemIdentity::GetMaxDurability(Gem));
+			UpdateWeapon(Socketed);
+			UE_LOG(LogWoRLoadout, Log, TEXT("[ClassDefaults] %s: its own %s socketed in its kit weapon"), *CharacterKey.ToString(), *ItemIdentity::GetDisplayName(Gem));
+		}
+		else
+		{
+			UE_LOG(LogWoRLoadout, Warning, TEXT("[ClassDefaults] %s owns no %s its kit weapon takes: the socket stays empty"), *CharacterKey.ToString(),
+				   *ItemIdentity::GetDisplayName(Gem));
+		}
+	}
 	// shortcut: apparel only has its socket cleared (its crystal goes to storage, AttachToApparel), not its tier reset; kit apparel is F tier and a wipe can't drop it lower.
 	for (const FGuid &ID : IDs.Apparel)
 	{
@@ -290,6 +315,50 @@ void UPoolSubsystem::ResetClassDefaultKit(FName CharacterKey, const FClassDefaul
 	}
 	UE_LOG(LogWoRLoadout, Log, TEXT("[ClassDefaults] %s: kit reset to its authored state, %d socketed item(s) back to the inventory (D-221)"),
 		   *CharacterKey.ToString(), Freed);
+}
+
+int32 UPoolSubsystem::FreeClassDefaultKitSockets(const TSet<FGuid> &RunPieces)
+{
+	int32 Freed = 0;
+	for (const TPair<FName, FClassDefaultKitIDs> &Kit : ClassDefaultKits)
+	{
+		for (const TArray<FGuid> *Places : {&Kit.Value.Pieces, &Kit.Value.OffHands})
+		{
+			for (const FGuid &ID : *Places)
+			{
+				if (!RunPieces.Contains(ID))
+				{
+					continue;
+				}
+				if (const FWeaponInventoryEntry *Weapon = FindWeaponInPool(ID))
+				{
+					FWeaponInventoryEntry Emptied = *Weapon;
+					const int32 Back = FreeKitSocket(*this, ID, Emptied.AttachedItem) + FreeKitSocket(*this, ID, Emptied.StoneSocket);
+					Emptied.AttachedItem = FRuntimeAttachedItem();
+					Emptied.StoneSocket = FRuntimeAttachedItem();
+					if (Back > 0)
+					{
+						UpdateWeapon(Emptied);
+					}
+					Freed += Back;
+				}
+				else if (const FRingInventoryEntry *Ring = FindRingInPool(ID))
+				{
+					FRingInventoryEntry Emptied = *Ring;
+					const int32 Back = FreeKitSocket(*this, ID, Emptied.AttachedItem) + FreeKitSocket(*this, ID, Emptied.StoneSocket);
+					Emptied.AttachedItem = FRuntimeAttachedItem();
+					Emptied.StoneSocket = FRuntimeAttachedItem();
+					if (Back > 0)
+					{
+						UpdateRing(Emptied);
+					}
+					Freed += Back;
+				}
+			}
+		}
+	}
+	UE_CLOG(Freed > 0, LogWoRLoadout, Log, TEXT("[ClassDefaults] run end: %d kit socket item(s) back to their owners (Q-S33 point 10)"), Freed);
+	return Freed;
 }
 
 TArray<FGuid> UPoolSubsystem::WearClassDefaultKit(FName CharacterKey, const FClassDefaultLoadout &Kit)

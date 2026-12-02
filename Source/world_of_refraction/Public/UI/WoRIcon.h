@@ -17,7 +17,9 @@ enum class EWoRIconKind : uint8
 	// D-229
 	Adapter,
 	// D-256
-	LooseGem
+	LooseGem,
+	// S-31c: a ring (adapter) on sale, as a picture of the ring; unset in the table, the adapter's frame
+	Ring
 };
 
 struct FWoRIcon

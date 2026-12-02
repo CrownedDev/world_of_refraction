@@ -22,7 +22,8 @@ look as the loadout, vendor and inventory screens. Earlier tries: `../v1`–`../
 3. **Skills belong to the whole set** (main hand + off hand + augments), picked into numbered skill slots, not two
    per weapon. Today: `GENERIC_SKILLS` = 2 (`ClassDefaultLoadoutData.h:35`), choices from `WoRGateKit::GetSkillChoices`
    (`GateKitModel.cpp:243`, the weapon's skills only). The slot count shown (4) is a stand-in: `// TODO:` the real
-   number per set.
+   number per set. **Built (S-33f step 3, Q-S33 point 11):** the set's count is the hub loadout's and the fight's
+   (`FWeaponLoadoutEntry::GetSkillSlotCount`: tier places plus the gem's; an F weapon alone 1, with an F gem 2).
 4. **A Generic kit set has an off hand and augment sockets** (D-288's table has one weapon only).
 
 ## Screens

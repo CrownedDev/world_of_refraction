@@ -199,6 +199,16 @@ private:
 	TObjectPtr<UScrollBox> DetailScroll;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> DetailTitle;
+	// S-31c: the tier's hex badge beside a bought piece's name, in place of "(E)"
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> DetailTitleBadge;
+	// S-31c: labelled details as label and value columns, built once and filled per refresh
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> DetailStatRows;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> DetailStatLabels;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> DetailStatValues;
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> MemberTabRow;
 	UPROPERTY(Transient)

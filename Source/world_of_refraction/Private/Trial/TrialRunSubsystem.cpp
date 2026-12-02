@@ -54,6 +54,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Currency/MentorTokens.h"
+#include "Currency/CurrencyComponent.h"
+#include "Player/WoRPlayerState.h"
 
 namespace
 {
@@ -314,6 +316,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             {
                 // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit keeps its class kit).
                 FStartKitPick DefaultPick = WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList);
+                DefaultPick.ExtraCells = WoRGateKit::GetExtraCells(GetGameInstance());  // S-33f
                 // D-297.1: its items are its inventory's first kinds.
                 const TArray<FCrystalId> Owned = WoRGateKit::GetItemChoices(GetGameInstance(), Member.Key);
                 DefaultPick.Items.Append(Owned.GetData(), FMath::Min(Owned.Num(), StartKitRules::DEFAULT_ITEM_KINDS));
@@ -1675,7 +1678,12 @@ void UTrialRunSubsystem::AbandonRun()
         UE_LOG(LogWoR, Warning, TEXT("[TrialRun] Can't quit the run: no HubLevel (DefaultGame.ini)"));
         return;
     }
-    UE_LOG(LogWoR, Log, TEXT("[TrialRun] The run is quit: %s is lost, the end pays nothing (D-176)"), *RunRewards::GetPayoutString(GetRunEndPayout()));
+    // S-32 PIE: the tally is the run end's payout (hub Gold, D-159), not the wallet; the player's run Prisms are its Gold, cleared on the way home
+    const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
+    const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
+    const UCurrencyComponent *Wallet = Player ? Player->GetWallet() : nullptr;
+    UE_LOG(LogWoR, Log, TEXT("[TrialRun] The run is quit: the end's payout (%s) is lost, and the %d run Prism(s) in your wallet go (D-176)"),
+           *RunRewards::GetPayoutString(GetRunEndPayout()), Wallet ? Wallet->GetBalance(ECurrencyType::Gold) : 0);
     bAbandoned = true;
     ExitTrialNextTick();
 }

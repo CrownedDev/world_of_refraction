@@ -32,6 +32,7 @@
 #include "UI/Menus/VendorScreenModel.h"
 #include "UI/Menus/VendorScreenWidget.h"
 #include "UI/Menus/YesNoBox.h"
+#include "UI/WoRIconTable.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialGate.h"
@@ -470,6 +471,56 @@ void FVendorScreenSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("S-31c: an empty chip focuses nothing and A asks nothing; rings on sale use the Ring picture; Sell gear tiles have the tier badge", [this]()
+	{
+		UTrialRunSubsystem *Run = TestWorld->GetSubsystem<UTrialRunSubsystem>();
+		UClassDefaultLoadoutData *Table = NewObject<UClassDefaultLoadoutData>(GetTransientPackage());
+		UWoRIconTable *Icons = NewObject<UWoRIconTable>(GetTransientPackage());
+		if (!Inventory || !TestTrue(TEXT("setup"), Run && Table && Icons)) return;
+		UTexture2D *const Frame = NewObject<UTexture2D>(GetTransientPackage());
+		UTexture2D *const Badge = NewObject<UTexture2D>(GetTransientPackage());
+		Icons->EmptySocket = Frame;
+		Icons->ElementBadges.Add(ESpellElement::Fire, Badge);
+		WoRIcons::SetActiveForTests(Icons);
+		Table->StarterList.Weapons = {Spear};
+		Table->StarterList.Items = {VENDOR_SCREEN_GEM};
+		Run->SetClassDefaultLoadouts(Table);
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), VENDOR_SCREEN_RUN_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
+		Pool->BeginRunLayer();
+		Wallet()->Add(ECurrencyType::Gold, VENDOR_SCREEN_WALLET);
+
+		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::PortalBuy, EMerchantType::PortalShop);
+		if (!TestNotNull(TEXT("screen created"), Screen) || !TestEqual(TEXT("All, weapon, adapter, item, apparel"), Screen->GetFilters().Num(), 5))
+		{
+			Pool->EndRunLayer();
+			WoRIcons::SetActiveForTests(nullptr);
+			return;
+		}
+		Screen->SelectRow(VENDOR_SCREEN_SPEAR_ROW);
+		Screen->PickFilter(4);
+		TestTrue(TEXT("apparel: no tile shown"), Screen->GetShownRows().IsEmpty());
+		Screen->Confirm();
+		TestFalse(TEXT("A on nothing asks nothing (the old tile isn't focused)"), Screen->IsConfirming() || (Screen->GetYesNoBox() && Screen->GetYesNoBox()->IsOpen()));
+		TestFalse(TEXT("and buys nothing"), Owns(Key(), Spear));
+		TestTrue(TEXT("the Adapter chip shows the ring picture"),
+				 WoRVendorScreen::GetFilterIcon(Screen->GetFilters()[2]).Kind == EWoRIconKind::Ring);
+		Pool->EndRunLayer();
+
+		FWoRIcon Ring = WoRIcons::MakeAdapterIcon(ESpellElement::Fire, FText());
+		Ring.Kind = EWoRIconKind::Ring;
+		TestTrue(TEXT("no Ring picture in the table: the adapter frame"), WoRIcons::Find(Ring) == Frame);
+		UTexture2D *const RingPicture = NewObject<UTexture2D>(GetTransientPackage());
+		Icons->Ring = RingPicture;
+		TestTrue(TEXT("with one: the Ring picture"), WoRIcons::Find(Ring) == RingPicture);
+		TestTrue(TEXT("a ring keeps its element centre"), WoRIcons::FindCentre(Ring) == Badge);
+		TestTrue(TEXT("a ring is in the Adapter group"), WoRVendorScreen::GetStockGroup([&Ring]() { FVendorScreenRow Row; Row.Icon = Ring; return Row; }()) == EVendorStockGroup::Adapter);
+
+		const FVendorScreenPage Sell = WoRVendorScreen::BuildPage(World(), EMerchantType::Blacksmith, EVendorScreenTab::Sell, Key());
+		const int32 DaggerRow = FindGear(Sell, IdOf(Dagger));
+		TestTrue(TEXT("a Sell gear tile has the hex badge"), Sell.Rows.IsValidIndex(DaggerRow) && Sell.Rows[DaggerRow].bTierBadge);
+		WoRIcons::SetActiveForTests(nullptr);
+	});
+
 	It("B-608: a click on a Buy row only selects it, its + adds; on another service a click on the selected row is A", [this]()
 	{
 		TestTrue(TEXT("Buy, the row: select"), UVendorScreenWidget::GetRowClick(true, false, false) == EVendorRowClick::Select);
@@ -757,6 +808,43 @@ void FVendorScreenSpec::Define()
 		Page = WoRVendorScreen::BuildUpgradePage(World(), Key(), {});
 		Row = FindGear(Page, DaggerId);
 		TestTrue(TEXT("a piece at S is refused with the reason"), Row != INDEX_NONE && !Page.Rows[Row].Refusal.IsEmpty());
+	});
+
+	It("S-69 (D-303): the run-start rest spot's Upgrade service has the hub's gear Upgrade, Skill upgrade and Merge, and raises an owned piece at the hub's price", [this]()
+	{
+		if (!Inventory) return;
+		const TArray<EVendorScreenTab> Expected = {EVendorScreenTab::Upgrade, EVendorScreenTab::SkillUpgrade, EVendorScreenTab::Merge};
+		TestTrue(TEXT("three tabs, the hub's own pages"), WoRVendorScreen::GetTabs(EMerchantType::RunUpgrades) == Expected);
+		TestFalse(TEXT("the gear and skill tabs read apart"),
+				  WoRVendorScreen::GetTabName(EVendorScreenTab::Upgrade).EqualTo(WoRVendorScreen::GetTabName(EVendorScreenTab::SkillUpgrade)));
+		TestEqual(TEXT("its row and title read Upgrade"), WoRGameNames::GetMerchantTypeName(EMerchantType::RunUpgrades).ToString(), FString(TEXT("Upgrade")));
+		bool bInRange = false;
+		for (const EMerchantType Vendor : TEnumRange<EMerchantType>())
+		{
+			bInRange |= Vendor == EMerchantType::RunUpgrades;
+		}
+		TestFalse(TEXT("not a hub merchant: past the merchants' range"), bInRange);
+
+		const FGuid DaggerId = IdOf(Dagger);
+		const FWeaponInventoryEntry *Owned = Inventory->FindOwnedWeapon(DaggerId);
+		if (!TestTrue(TEXT("an owned dagger below S"), Owned && Owned->Tier != EItemTier::S_Tier)) return;
+		const EItemTier From = Owned->Tier;
+		const EItemTier Next = TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(From) + 1);
+		Wallet()->Add(ECurrencyType::GearEssence, VENDOR_SCREEN_WALLET);
+		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::Upgrade, EMerchantType::RunUpgrades);
+		if (!TestNotNull(TEXT("screen created"), Screen) || !TestTrue(TEXT("opens on Upgrade"), Screen->GetTab() == EVendorScreenTab::Upgrade)) return;
+		const int32 Row = FindGear(Screen->GetPage(), DaggerId);
+		if (!TestTrue(TEXT("the dagger is a row"), Row != INDEX_NONE)) return;
+		Screen->SelectRow(Row);
+		const int32 Before = Wallet()->GetBalance(ECurrencyType::GearEssence);
+		Screen->Confirm();
+		AnswerYes(Screen);
+		TestTrue(TEXT("raised one tier"), Inventory->FindOwnedWeapon(DaggerId)->Tier == Next);
+		TestEqual(TEXT("for the hub's price"), Wallet()->GetBalance(ECurrencyType::GearEssence), Before - WoRVendorScreen::GetUpgradeCost(From, Next));
+		Screen->MoveTab(1);
+		TestTrue(TEXT("then Skill upgrade"), Screen->GetTab() == EVendorScreenTab::SkillUpgrade);
+		Screen->MoveTab(1);
+		TestTrue(TEXT("then Merge"), Screen->GetTab() == EVendorScreenTab::Merge);
 	});
 
 	It("B-616b (Q-616b): Buy is a tile grid under filters; the arrows move, Up reaches the filters, A adds and Y / R takes one back", [this]()

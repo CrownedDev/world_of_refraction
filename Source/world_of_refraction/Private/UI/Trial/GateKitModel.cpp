@@ -159,15 +159,14 @@ namespace
 
 	void FillSkills(FStartKitPick &Pick, const FClassStarterList &List)
 	{
-		const TArray<UAbilityData *> Choices = WoRGateKit::GetSkillChoices(List, Pick.Weapon);
-		Pick.Skills.RemoveAll([&Choices](const TObjectPtr<UAbilityData> &Skill) { return !Choices.Contains(Skill.Get()); });
-		for (UAbilityData *Skill : Choices)
+		// S-33f step 3 (D-293.1 point 3): the kept skills the whole set still takes, then its free places filled in list order
+		Pick.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
+		for (UAbilityData *Skill : WoRGateKit::GetSkillChoices(List, Pick.Weapon))
 		{
-			if (Pick.Skills.Num() >= StartKitRules::GENERIC_SKILLS)
+			if (!Pick.Skills.Contains(Skill) && UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Pick.Skills.Num(), Skill))
 			{
-				break;
+				Pick.Skills.Add(Skill);
 			}
-			Pick.Skills.AddUnique(Skill);
 		}
 	}
 }
@@ -183,7 +182,8 @@ TArray<FGateKitMember> WoRGateKit::GatherMembers(UWorld *World)
 		const FName Key = UPoolSubsystem::GetCharacterKey(Member);
 		if (Member.CharacterData && !Member.bRunOnly && !Key.IsNone())
 		{
-			Members.Add({Key, WoRPlayerBuild::GetCardName(Member.CharacterData, Member.MemberId, World), Member.CharacterData->CharacterClass});
+			Members.Add({Key, WoRPlayerBuild::GetCardName(Member.CharacterData, Member.MemberId, World), Member.CharacterData->CharacterClass,
+						 Member.CharacterData->GetElement()});
 		}
 	}
 	return Members;
@@ -204,6 +204,12 @@ TOptional<FClassStarterList> WoRGateKit::FindStarterList(const UGameInstance *Ga
 		Market->AddUnlocks(List);
 	}
 	return List;
+}
+
+int32 WoRGateKit::GetExtraCells(const UGameInstance *GameInstance)
+{
+	const UVoidMarketSubsystem *Market = GameInstance ? GameInstance->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+	return Market ? Market->GetExtraStartCells() : 0;
 }
 
 TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance, FName MemberKey)
@@ -330,10 +336,15 @@ FStartKitPick WoRGateKit::PickFromKit(const FClassDefaultLoadout &Kit)
 	for (int32 Place = 0; Place < Kit.Pieces.Num(); ++Place)
 	{
 		const FClassDefaultPiece &Piece = Kit.Pieces[Place];
-		if (UWeaponData *Weapon = Cast<UWeaponData>(Piece.Piece); Weapon && !Pick.Weapon)
+		if (UWeaponData *Weapon = Cast<UWeaponData>(Piece.Piece); Weapon && (!Pick.Weapon || !Pick.SecondSet.Weapon))
 		{
-			Pick.Weapon = Weapon;
-			Pick.Skills = Piece.SkillPicks;
+			// S-33f: the first weapon is the first set, a Generic's next its second
+			FStartKitPick Set;
+			Set.Weapon = Weapon;
+			Set.Skills = Piece.SkillPicks;
+			Set.OffHand = Piece.OffHand;  // S-33f step 2
+			Set.Crystal = Piece.Crystal;
+			UClassDefaultLoadoutData::PutStartSet(Pick, Pick.Weapon ? StartKitRules::SECOND_WEAPON_SET : StartKitRules::FIRST_WEAPON_SET, Set);
 		}
 		else if (URingData *Ring = Cast<URingData>(Piece.Piece))
 		{
@@ -355,13 +366,19 @@ void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClas
 	switch (GetRowKind(Class, Row, Index))
 	{
 	case EGateKitRow::Weapon:
-		Pick.Weapon = StepChoice<UWeaponData>(Raw(List.Weapons), Pick.Weapon, Delta, [](const UWeaponData *) { return false; });
-		FillSkills(Pick, List);
+		SetWeapon(Pick, List, StepChoice<UWeaponData>(Raw(List.Weapons), Pick.Weapon, Delta, [](const UWeaponData *) { return false; }));
 		break;
 	case EGateKitRow::Skill:
 	{
+		// S-33f step 3: only what this place of the whole set takes; a place past the set's (an F weapon alone has one) offers nothing
+		TArray<UAbilityData *> Choices = GetSkillChoices(List, Pick.Weapon);
+		Choices.RemoveAll([&Pick, Index](const UAbilityData *Skill) { return !UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Index, Skill); });
+		if (Choices.IsEmpty() || Index > Pick.Skills.Num())
+		{
+			break;
+		}
 		const UAbilityData *Current = GetAt(Pick.Skills, Index);
-		SetAt<UAbilityData>(Pick.Skills, Index, StepChoice<UAbilityData>(GetSkillChoices(List, Pick.Weapon), Current, Delta,
+		SetAt<UAbilityData>(Pick.Skills, Index, StepChoice<UAbilityData>(Choices, Current, Delta,
 																		[&Pick, Current](const UAbilityData *Skill) { return Skill != Current && Pick.Skills.Contains(Skill); }));
 		break;
 	}
@@ -381,6 +398,23 @@ void WoRGateKit::StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClas
 	}
 }
 
+void WoRGateKit::SetWeapon(FStartKitPick &Pick, const FClassStarterList &List, UWeaponData *Weapon)
+{
+	Pick.Weapon = Weapon;
+	// S-33f step 2: the off hand and crystal stay while the new weapon still pairs with / takes them (only a Generic picks an off hand;
+	// MakeStartKit drops another class's by its real class)
+	if (!UClassDefaultLoadoutData::CanPairStartOffHand(ECharacterClass::Generic, Weapon, Pick.OffHand))
+	{
+		Pick.OffHand = nullptr;
+	}
+	if (!UClassDefaultLoadoutData::CanSocketStartCrystal(Weapon, Pick.Crystal))
+	{
+		Pick.Crystal = FCrystalId();
+	}
+	// after them: the set's skill places count its off hand and gem (S-33f step 3)
+	FillSkills(Pick, List);
+}
+
 void WoRGateKit::Save(UGameInstance *GameInstance, const FGateKitMember &Member, const FStartKitPick &Pick)
 {
 	UTrialRunSubsystem *TrialRun = GameInstance ? GameInstance->GetSubsystem<UTrialRunSubsystem>() : nullptr;
@@ -389,7 +423,10 @@ void WoRGateKit::Save(UGameInstance *GameInstance, const FGateKitMember &Member,
 		UE_LOG(LogWoR, Warning, TEXT("[GateKit] %s's kit not saved: no trial run subsystem"), *Member.Key.ToString());
 		return;
 	}
-	TrialRun->SetStartKit(Member.Key, UClassDefaultLoadoutData::MakeStartKit(Member.Class, Pick));
+	// S-33f: the bought cells count on every save, so gear bought with them isn't cut (the old row page's pick doesn't carry them)
+	FStartKitPick Saved = Pick;
+	Saved.ExtraCells = GetExtraCells(GameInstance);
+	TrialRun->SetStartKit(Member.Key, UClassDefaultLoadoutData::MakeStartKit(Member.Class, Saved));
 }
 
 FString WoRGateKit::GetGateKitString(UWorld *World)
@@ -401,7 +438,8 @@ FString WoRGateKit::GetGateKitString(UWorld *World)
 	for (const FGateKitMember &Member : GatherMembers(World))
 	{
 		const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
-		const FStartKitPick Pick = Kit ? PickFromKit(*Kit) : (List ? MakeDefaultPick(Member.Class, *List) : FStartKitPick());
+		FStartKitPick Pick = Kit ? PickFromKit(*Kit) : (List ? MakeDefaultPick(Member.Class, *List) : FStartKitPick());
+		Pick.ExtraCells = GetExtraCells(GI);
 		TArray<FString> Lines;
 		for (const FText &Line : GetRowLines(Member.Class, Pick))
 		{

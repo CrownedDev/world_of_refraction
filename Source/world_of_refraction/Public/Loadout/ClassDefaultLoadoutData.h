@@ -35,6 +35,10 @@ namespace StartKitRules
 	constexpr int32 GENERIC_SKILLS = 2;
 	constexpr int32 RESONATOR_ADAPTERS = 2;
 	constexpr int32 REFRACTOR_SPELLS = 3;
+	// S-33f (D-287): a pick's weapon sets: the first (FStartKitPick's own fields), a Generic's second (FStartKitPick::SecondSet)
+	constexpr int32 FIRST_WEAPON_SET = 0;
+	constexpr int32 SECOND_WEAPON_SET = 1;
+	constexpr int32 WEAPON_SETS = 2;
 	// D-297.1: every class brings this many item stacks from its own inventory. TODO: more slots from the Void Market (Deep pouch, VoidMarketUpgrades.md).
 	constexpr int32 STARTER_ITEM_KINDS = 2;
 	// OBSOLETE (D-297): the run-only supply count (Q-S6d); starting items now come from the inventory, capped by GetStartItemCap.
@@ -83,6 +87,25 @@ struct WORLD_OF_REFRACTION_API FClassStarterList
 	TArray<FCrystalId> Items;
 };
 
+/** S-33f (D-287 MaxWeapons 2, D-293.1): a Generic's second weapon set, held as FStartKitPick holds its first (UClassDefaultLoadoutData::GetStartSet). */
+USTRUCT(BlueprintType)
+struct WORLD_OF_REFRACTION_API FStartKitSet
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TObjectPtr<UWeaponData> Weapon = nullptr;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TObjectPtr<UWeaponData> OffHand = nullptr;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	FCrystalId Crystal;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TArray<TObjectPtr<UAbilityData>> Skills;
+};
+
 /** One member's picks at the Gate. (D-288) */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FStartKitPick
@@ -91,6 +114,18 @@ struct WORLD_OF_REFRACTION_API FStartKitPick
 
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TObjectPtr<UWeaponData> Weapon = nullptr;
+
+	/** D-293.1 point 4: the weapon set's off hand (a Generic's pair, D-209), from the starter list's weapons. */
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TObjectPtr<UWeaponData> OffHand = nullptr;
+
+	/** D-293.1 point 4: the gem in the weapon's crystal socket (its first augment): the member's own, socketed at trial start (Q-S33 point 10). */
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	FCrystalId Crystal;
+
+	/** S-33f (D-293.1): the Void Market's extra cells on top of the class's budget (UVoidMarketSubsystem::GetExtraStartCells);
+	 *  not saved: set where a pick is shown or saved (WoRGateKit::Save, the v5 page, the trial's default kit). */
+	int32 ExtraCells = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TArray<TObjectPtr<URingData>> Adapters;
@@ -104,6 +139,10 @@ struct WORLD_OF_REFRACTION_API FStartKitPick
 	/** Q-S6b: the item kinds a Generic or Resonator takes, from the starter list's Items. */
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TArray<FCrystalId> Items;
+
+	/** S-33f: a Generic's second weapon set, bought with cells (worn in WornGearLayout::SECONDARY_INDEX). */
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	FStartKitSet SecondSet;
 };
 
 /** One kit piece: a weapon or an adapter, at its authored tier (the asset's). */
@@ -270,7 +309,31 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
 	FClassStarterList StarterList;
 
-	/** A class's starting loadout from its Gate picks, cut to StartKitRules' counts. (D-288) */
+	/** S-33f step 2: a start set's off hand pairs with its main hand (a Generic only; D-209's pair rule, WeaponSetRules::CheckPair). */
+	static bool CanPairStartOffHand(ECharacterClass Class, UWeaponData *Main, UWeaponData *OffHand);
+
+	/** S-33f step 2: a gem the piece's crystal socket takes (D-231, GearSockets::AcceptsCrystal). */
+	static bool CanSocketStartCrystal(const UEquipmentDataBase *Piece, const FCrystalId &Crystal);
+
+	/** S-33f step 3 (D-293.1 point 3): the pick's weapon set's skill places, counted as the loadout and the fight count the whole set
+	 *  (FWeaponLoadoutEntry::GetSkillSlotCount: the pair's tier places, D-211, then its gem's, Q-098), at the pieces' own tiers.
+	 *  TODO: the Void Market's tier upgrade (D-288) can give the run's set more places than this; they start empty. */
+	static int32 GetStartSetSkillSlots(const FStartKitPick &Pick);
+
+	/** Place Slot (from 0) of the pick's weapon set takes Skill: the main hand's type, the set's wield mode, a gem place's element. */
+	static bool CanStartSetHoldSkill(const FStartKitPick &Pick, int32 Slot, const UAbilityData *Skill);
+
+	/** The picked skills, in order, that the set still takes, each in the next place, up to its places. */
+	static TArray<TObjectPtr<UAbilityData>> FitStartSetSkills(const FStartKitPick &Pick);
+
+	/** S-33f: weapon set SetIndex (StartKitRules::FIRST_WEAPON_SET or SECOND_WEAPON_SET) as a pick whose Weapon, OffHand, Crystal
+	 *  and Skills are that set's, so the set rules above apply to either set. Any other index: the pick as it is. */
+	static FStartKitPick GetStartSet(const FStartKitPick &Pick, int32 SetIndex);
+
+	/** Writes Set's Weapon, OffHand, Crystal and Skills back as weapon set SetIndex (GetStartSet's other half). */
+	static void PutStartSet(FStartKitPick &Pick, int32 SetIndex, const FStartKitPick &Set);
+
+	/** A class's starting loadout from its Gate picks, cut to StartKitRules' counts; gear within the class's limits and its cells (D-288, D-293.1). */
 	static FClassDefaultLoadout MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick);
 
 	/** The kit a run wears: Base (the picked or class kit) with Start's gear places and innate spells; Base's apparel and starting skills stay, and a place keeping the same piece keeps its crystal and pair. (D-288) */
