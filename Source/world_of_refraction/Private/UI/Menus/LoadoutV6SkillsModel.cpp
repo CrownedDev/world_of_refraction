@@ -51,6 +51,9 @@ namespace LoadoutV6SkillsBuild
 		return LOCTEXT("NoEmptyPlace", "No empty place: pick a numbered one to swap.");
 	}
 
+	// the edit that puts Skill (null: nothing) in place Number of the view
+	bool MakePlaceEdit(const FLoadoutV6SkillsView &View, int32 Number, USkillDataBase *Skill, FLoadoutV6SkillEdit &OutEdit, FText &OutRefusal);
+
 	// The innate list (a Refractor's school, Broken Darkness's Darkness pool) or an element pool: its own spells, then empty places to 6
 	void AddInnatePlaces(FLoadoutV6SkillsView &View, const FCombatLoadout &Loadout, const FLoadoutV6SkillTab &Lit, int32 Discount)
 	{
@@ -233,8 +236,9 @@ FLoadoutV6SkillsView WoRLoadoutV6Skills::BuildView(const FLoadoutV6MemberPages &
 	// named, so the key tokens ({Confirm}) stay for WoRKeyHints::SetHint (an ordered Format reads a name as a position)
 	FFormatNamedArguments Args;
 	Args.Add(TEXT("Place"), GetPlaceName(View, View.Armed > 0 ? View.Armed : View.Target));
-	View.Hint = View.Tiles.IsEmpty() ? LOCTEXT("HintNothing", "Nothing you know goes here.")
-				: View.Armed > 0	 ? FText::Format(LOCTEXT("HintArmed", "{Place} picked: {Confirm} on another puts it in its place; {Confirm} on it again takes it off."), Args)
+	// an empty list says so once, on the grid's own empty line (step 4 PIE: it showed twice)
+	View.Hint = View.Tiles.IsEmpty() ? FText::GetEmpty()
+				: View.Armed > 0	 ? FText::Format(LOCTEXT("HintArmed", "{Place} picked: {Confirm} on another puts it there (a numbered one swaps with it); {Confirm} on it again takes it off."), Args)
 				: View.Target > 0	 ? FText::Format(LOCTEXT("HintEmpty", "{Place} is empty. {Confirm} puts a skill there; on a numbered one, {Confirm} picks it to swap."), Args)
 									 : LOCTEXT("HintFull", "Every place is full. {Confirm} on a numbered one picks it to swap.");
 	return View;
@@ -273,14 +277,31 @@ bool WoRLoadoutV6Skills::MakeEdit(const FLoadoutV6SkillsView &View, const FLoado
 		OutRefusal = Tile.Refusal;
 		return false;
 	}
-	const int32 Number = Tile.IsPlaced() ? Tile.Number : View.Target;
+	return LoadoutV6SkillsBuild::MakePlaceEdit(View, Tile.IsPlaced() ? Tile.Number : View.Target, Tile.IsPlaced() ? nullptr : Tile.Skill, OutEdit, OutRefusal);
+}
+
+bool WoRLoadoutV6Skills::MakeSwap(const FLoadoutV6SkillsView &View, int32 Picked, int32 Other, TArray<FLoadoutV6SkillEdit> &OutEdits, FText &OutRefusal)
+{
+	OutEdits.Reset();
+	if (Picked == Other || !View.Places.IsValidIndex(Picked - 1) || !View.Places.IsValidIndex(Other - 1) || !View.Places[Picked - 1].Skill || !View.Places[Other - 1].Skill)
+	{
+		OutRefusal = LOCTEXT("SwapNeedsTwo", "Pick two numbered skills to swap.");
+		return false;
+	}
+	OutEdits.SetNum(2);
+	return LoadoutV6SkillsBuild::MakePlaceEdit(View, Picked, View.Places[Other - 1].Skill, OutEdits[0], OutRefusal) &&
+		   LoadoutV6SkillsBuild::MakePlaceEdit(View, Other, View.Places[Picked - 1].Skill, OutEdits[1], OutRefusal);
+}
+
+bool LoadoutV6SkillsBuild::MakePlaceEdit(const FLoadoutV6SkillsView &View, int32 Number, USkillDataBase *Skill, FLoadoutV6SkillEdit &OutEdit, FText &OutRefusal)
+{
 	if (!View.Places.IsValidIndex(Number - 1))
 	{
-		OutRefusal = LoadoutV6SkillsBuild::NoEmptyPlace();
+		OutRefusal = NoEmptyPlace();
 		return false;
 	}
 	const FLoadoutV6SkillPlace &Place = View.Places[Number - 1];
-	OutEdit.Skill = Tile.IsPlaced() ? nullptr : Tile.Skill;
+	OutEdit.Skill = Skill;
 	OutEdit.Pool = View.Pool;
 	if (View.bInnate)
 	{
@@ -294,7 +315,7 @@ bool WoRLoadoutV6Skills::MakeEdit(const FLoadoutV6SkillsView &View, const FLoado
 	}
 	if (!View.Source.Tabs.IsValidIndex(Place.SourceTab) || !View.Source.Tabs[Place.SourceTab].Rows.IsValidIndex(Place.SourceRow))
 	{
-		OutRefusal = LoadoutV6SkillsBuild::NoEmptyPlace();
+		OutRefusal = NoEmptyPlace();
 		return false;
 	}
 	OutEdit.Tab = View.Source.Tabs[Place.SourceTab];
@@ -358,6 +379,11 @@ FText WoRLoadoutV6Skills::Apply(UWorld *World, const FLoadoutScreenMember &Membe
 	{
 		return WoRLoadoutSkills::ApplySkill(World, Member, Edit.Tab, Edit.Row, Edit.Skill);
 	}
+	return ApplyAll(World, Member, {Edit});
+}
+
+FText WoRLoadoutV6Skills::ApplyAll(UWorld *World, const FLoadoutScreenMember &Member, const TArray<FLoadoutV6SkillEdit> &Edits)
+{
 	UInventoryComponent *Inventory = nullptr;
 	ULoadoutComponent *Loadout = WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory);
 	if (!Loadout || !Inventory || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
@@ -367,18 +393,32 @@ FText WoRLoadoutV6Skills::Apply(UWorld *World, const FLoadoutScreenMember &Membe
 	const int32 Index = Inventory->ActiveLoadoutIndex;
 	FText Refusal;
 	FCombatLoadout Probe = Inventory->SavedLoadouts[Index];
-	if (!PutEdit(Probe, Member.Class, Edit, Refusal))
+	for (const FLoadoutV6SkillEdit &Edit : Edits)
 	{
-		return Refusal;
+		if (!PutEdit(Probe, Member.Class, Edit, Refusal))
+		{
+			return Refusal;
+		}
 	}
-	// the rule check (the pool's element, its 6, the D-240 budget) refuses what it newly finds
-	const bool bChanged = Loadout->TryChangeGear(Index, [&Edit, &Member](FCombatLoadout &Changed)
+	// the rule check (the pool's element, its 6, the D-240 budget) refuses what it newly finds; every edit goes in as one change
+	const bool bChanged = Loadout->TryChangeGear(Index, [&Edits, &Member](FCombatLoadout &Changed)
 												 {
 													 FText Ignored;
-													 PutEdit(Changed, Member.Class, Edit, Ignored);
+													 for (const FLoadoutV6SkillEdit &Edit : Edits)
+													 {
+														 PutEdit(Changed, Member.Class, Edit, Ignored);
+													 }
 												 },
 												 Refusal);
-	UE_CLOG(bChanged, LogWoRLoadout, Log, TEXT("%s: %s pool %d place %d"), *Member.Key.ToString(), Edit.Skill ? TEXT("put in") : TEXT("took off"), Edit.Pool, Edit.Row.SkillSlot);
+	if (bChanged && Edits.ContainsByPredicate([](const FLoadoutV6SkillEdit &Edit) { return Edit.Pool == INDEX_NONE; }))
+	{
+		Inventory->WriteLoadoutToOwned(Index);  // D-224, as ApplySkill
+	}
+	for (const FLoadoutV6SkillEdit &Edit : Edits)
+	{
+		UE_CLOG(bChanged, LogWoRLoadout, Log, TEXT("%s: %s %s pool %d place %d"), *Member.Key.ToString(), Edit.Skill ? TEXT("put in") : TEXT("took off"),
+				*Edit.Tab.Title.ToString(), Edit.Pool, Edit.Row.SkillSlot);
+	}
 	return Refusal;
 }
 

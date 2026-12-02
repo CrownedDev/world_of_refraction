@@ -143,6 +143,16 @@ void FLoadoutV6SkillsModelSpec::Define()
 		TestTrue(TEXT("A on a placed one takes it off"), WoRLoadoutV6Skills::MakeEdit(Picked, Picked.Tiles[1], Edit, Refusal) &&
 															 WoRLoadoutV6Skills::PutEdit(Changed, Pages.Class, Edit, Refusal));
 		TestEqual(TEXT("one left"), Changed.InnateSpells.Num(), 1);
+
+		// S-58 3c (step 4 PIE check 50): with place 1 picked, A on place 2 swaps the two
+		Changed = Pages.Loadout;
+		TArray<FLoadoutV6SkillEdit> Swap;
+		TestTrue(TEXT("a swap is two edits"), WoRLoadoutV6Skills::MakeSwap(Picked, 1, 2, Swap, Refusal) && Swap.Num() == 2 &&
+												  WoRLoadoutV6Skills::PutEdit(Changed, Pages.Class, Swap[0], Refusal) &&
+												  WoRLoadoutV6Skills::PutEdit(Changed, Pages.Class, Swap[1], Refusal));
+		TestTrue(TEXT("the two traded places"), Changed.InnateSpells.Num() == 2 && Changed.InnateSpells[0] == Pages.Loadout.InnateSpells[1] &&
+													Changed.InnateSpells[1] == Pages.Loadout.InnateSpells[0]);
+		TestFalse(TEXT("a place can't swap with itself"), WoRLoadoutV6Skills::MakeSwap(Picked, 1, 1, Swap, Refusal));
 	});
 
 	It("S-58 step 4 (3b, Broken Darkness): pool tabs, D-301.2b copies only in free places, A puts a spell in a pool", [this]()
