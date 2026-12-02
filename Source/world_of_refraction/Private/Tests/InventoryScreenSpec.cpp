@@ -1758,10 +1758,10 @@ void FInventoryScreenSpec::Define()
 		// "+ Add item" lights the first not picked; with every slot taken the pool's pick refuses it, the reason shown
 		Screen->OpenItems(INDEX_NONE);
 		TestTrue(TEXT("the items view"), Screen->IsInItems() && !Screen->IsInGear() && !Screen->IsInSkills());
-		if (!TestEqual(TEXT("the eleventh lit"), Screen->GetItemTile(), Kinds - 1)) return;
-		const FCrystalId Eleventh = Screen->GetItemTiles()[Screen->GetItemTile()].Row.Item;
+		if (!TestEqual(TEXT("the one past the slots lit"), Screen->GetItemTile(), Kinds - 1)) return;
+		const FCrystalId PastSlots = Screen->GetItemTiles()[Screen->GetItemTile()].Row.Item;
 		Screen->PressPick();
-		TestFalse(TEXT("refused: the slots are full"), Pool->IsFightItem(Key, Eleventh));
+		TestFalse(TEXT("refused: the slots are full"), Pool->IsFightItem(Key, PastSlots));
 		TestTrue(TEXT("the pool's own refusal shows"), Screen->GetMessage().EqualTo(WoRInventoryScreen::GetFightPickRefusal(World(), Key, Screen->GetItemTiles()[Screen->GetItemTile()])) && !Screen->GetMessage().IsEmpty());
 
 		// an item row lights its own tile; A unpicks it, the light stays on it and the list on "+ Add item"

@@ -1621,13 +1621,13 @@ FReply ULoadoutV6ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	const bool bRepeat = InKeyEvent.IsRepeat();
 	if (IsInItems())
 	{
-		// S-58 step 5: arrows item, A pick or unpick; LB / RB and Y have nothing to do here
+		// S-58 step 5: arrows item, A pick or unpick; LB / RB, Y and Set active have nothing to do here
 		if (IsUpKey(Key) || IsDownKey(Key) || IsLeftKey(Key) || IsRightKey(Key))
 		{
 			MoveItemTile(IsLeftKey(Key) ? -1 : IsRightKey(Key) ? 1 : 0, IsUpKey(Key) ? -1 : IsDownKey(Key) ? 1 : 0);
 			return FReply::Handled();
 		}
-		if (IsTabPrevKey(Key) || IsTabNextKey(Key) || IsSecondActionKey(Key))
+		if (IsTabPrevKey(Key) || IsTabNextKey(Key) || IsSecondActionKey(Key) || Key == EKeys::Gamepad_LeftThumbstick || Key == EKeys::Six)
 		{
 			return FReply::Handled();
 		}
