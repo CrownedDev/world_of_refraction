@@ -416,8 +416,9 @@ void UGateKitV5Widget::PressPut()
 	RefreshData();
 	if (bSetsChange)
 	{
-		// the new set lit: a weapon set is listed first, a ring last among the entries
-		const int32 NewRow = !bNewSet ? INDEX_NONE
+		// the new set lit (a weapon set is listed first, a ring last among the entries); after a take out, the set above it
+		const bool bAbove = !bNewSet && Rows.IsValidIndex(Row - 1) && Rows[Row - 1].Kind == ELoadoutV6RowKind::Entry;
+		const int32 NewRow = !bNewSet ? (bAbove ? Row - 1 : INDEX_NONE)
 							 : Cast<UWeaponData>(Put.Piece) ? Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return WoRGateKitV5::IsWeaponEntry(Each); })
 															: Rows.FindLastByPredicate([](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::Entry; });
 		Row = NewRow != INDEX_NONE ? NewRow : Row;
