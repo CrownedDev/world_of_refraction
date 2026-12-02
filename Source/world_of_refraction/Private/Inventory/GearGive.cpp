@@ -161,24 +161,25 @@ namespace WoRGive
 		return PartySession ? PartySession->GetPouchKey(MemberKey) : MemberKey;
 	}
 
-	UInventoryComponent *FindMemberInventory(UWorld *World, FName Key)
+	UInventoryComponent *FindMemberInventory(UWorld *World, FName Key, bool bMemberBodyOnly)
 	{
 		if (!World || Key.IsNone())
 		{
 			return nullptr;
 		}
+		// S-63: a hub recruit of the same character (no member id) matches by its data; edits on it never reach the member's record.
+		UInventoryComponent *LookAlike = nullptr;
 		for (TActorIterator<AActor> It(World); It; ++It)
 		{
 			const UCharacterDataComponent *CharComp = It->FindComponentByClass<UCharacterDataComponent>();
-			if (CharComp && UPoolSubsystem::GetCharacterKey(CharComp) == Key)
+			UInventoryComponent *Inventory = CharComp && UPoolSubsystem::GetCharacterKey(CharComp) == Key ? It->FindComponentByClass<UInventoryComponent>() : nullptr;
+			if (Inventory && CharComp->PartyMemberId.IsValid())
 			{
-				if (UInventoryComponent *Inventory = It->FindComponentByClass<UInventoryComponent>())
-				{
-					return Inventory;
-				}
+				return Inventory;
 			}
+			LookAlike = LookAlike ? LookAlike : Inventory;
 		}
-		return nullptr;
+		return bMemberBodyOnly ? nullptr : LookAlike;
 	}
 
 	FText TryGiveGear(UWorld *World, FName FromKey, FName ToKey, const FGuid &GearID)
