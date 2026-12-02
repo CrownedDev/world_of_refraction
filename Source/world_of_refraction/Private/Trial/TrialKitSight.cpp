@@ -274,8 +274,8 @@ const AActor *TrialKitSight::FindAppraiseHintTarget(const APawn *Pawn)
 	const UCharacterDataComponent *CharComp = Pawn ? Pawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const UTrialRunSubsystem *TrialRun = KitSightSubsystem<UTrialRunSubsystem>(World);
 	const EKitSight Sight = GetSightOf(World, CharComp);
-	// Checked first so a character without Appraise never walks the actors; no hint under an open tag.
-	if (!CharComp || !TrialRun || !TrialRun->GetActiveTrial() || Sight == EKitSight::None || UAppraiseTagWidget::GetOpen())
+	// Checked first so a character without Appraise never walks the actors; no hint under an open tag, nor for a co-op guest (host only, UseOnNearestEnemy).
+	if (!CharComp || !TrialRun || !TrialRun->GetActiveTrial() || Sight == EKitSight::None || UAppraiseTagWidget::GetOpen() || !Pawn->HasAuthority())
 	{
 		return nullptr;
 	}
