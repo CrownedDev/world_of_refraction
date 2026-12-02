@@ -178,6 +178,7 @@ namespace RestSpotStyle
 
 namespace
 {
+	// shortcut: one open menu per process (each co-op client opens its own), so split-screen would share it; keep one per player if split-screen comes.
 	TWeakObjectPtr<URestSpotWidget> OpenRestMenu;  // S-52b: weak, so a PIE end or a closed menu reads as not open
 }
 
