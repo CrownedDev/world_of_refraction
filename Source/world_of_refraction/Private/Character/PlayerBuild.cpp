@@ -124,6 +124,9 @@ UInventoryData *WoRPlayerBuild::MakeInventory(const FPlayerPicks &Picks, const U
 	}
 	FSavedLoadout Loadout;
 	Loadout.LoadoutName = TEXT("Innate");
+	// S-66: FCombatLoadout::CreateFromSavedLoadout reads the innate spells and BD pools only from a Caster's loadout; left Generic, a built
+	// Refractor (a hub recruit, Q-S65) lost its whole kit
+	Loadout.RequiredClass = Picks.Class;
 	// S-65 (Q-S65, D-240): the class row's innate spells that fit the budget at the row's own levels, in authored order, as an
 	// enemy's kit (UInventoryComponent::ApplyRolledKit); a row authored over the budget no longer starts the member greyed
 	const int32 Mind = Numbers ? Numbers->WorldMindLevel : 0;
