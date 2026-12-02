@@ -162,6 +162,8 @@ public:
 	void PressA();
 	void PressCompare();
 	void PressConfirm();
+	/** S-58 step 2c: the lit line's options list (R / Y) for a screen that opens this one; held until activation, which resets to the list. */
+	void RequestOptions();
 	// D-207
 	void PressSetActive();
 	bool JumpToEntrySkills();
@@ -605,6 +607,7 @@ private:
 	bool bItemsOpen = true;
 	bool bApparelOpen = true;
 	bool bLandOnPiece = true;
+	bool bOptionsOnActivate = false;
 	TArray<FLoadoutV2DetailLine> Details;
 	ELoadoutV2Mode Mode = ELoadoutV2Mode::List;
 	int32 Selected = 0;

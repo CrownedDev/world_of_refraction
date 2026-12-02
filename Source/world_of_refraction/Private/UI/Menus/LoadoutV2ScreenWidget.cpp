@@ -614,6 +614,24 @@ void ULoadoutV2ScreenWidget::NativeOnActivated()
 	RefreshData();
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] Opened: %s; characters: %s; tabs: %s"), *WoRLoadoutV2::GetWeaponsPageString(Page),
 		   *WoRMenuStyle::GetChipRowString(MemberChips), *WoRMenuStyle::GetChipRowString(TabChips));
+	if (bOptionsOnActivate)
+	{
+		bOptionsOnActivate = false;
+		RequestOptions();
+	}
+}
+
+void ULoadoutV2ScreenWidget::RequestOptions()
+{
+	if (!IsActivated())
+	{
+		bOptionsOnActivate = true;
+		return;
+	}
+	if (Mode == ELoadoutV2Mode::List)
+	{
+		PressConfirm();
+	}
 }
 
 UWidget *ULoadoutV2ScreenWidget::NativeGetDesiredFocusTarget() const
