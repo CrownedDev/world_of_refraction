@@ -257,7 +257,7 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		PortalShopButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandlePortalShopClicked);
 		UpgradeButton = MakeRow(WidgetTree, Rows, WoRGameNames::GetMerchantTypeName(EMerchantType::RunUpgrades));
 		UpgradeButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleUpgradeClicked);
-		ReviveButton =MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ReviveLabel, &ReviveBadge);
+		ReviveButton = MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ReviveLabel, &ReviveBadge);
 		ReviveButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleReviveClicked);
 		InviteButton = MakeRow(WidgetTree, Rows, LOCTEXT("Invite", "Invite"));
 		InviteButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleInviteClicked);

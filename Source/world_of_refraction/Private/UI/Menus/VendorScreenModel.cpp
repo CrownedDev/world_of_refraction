@@ -1697,7 +1697,7 @@ FString WoRVendorScreen::GetVendorScreenString(UWorld *World, EMerchantType Vend
 #if !UE_BUILD_SHIPPING
 static FAutoConsoleCommandWithWorld GVendorScreenPrintCommand(
 	TEXT("wor.UI.PrintVendor"),
-	TEXT("DEBUG (B-456a to B-456d): what the vendor screen would show for the Blacksmith, the Jeweler and the Spiritualist: tabs, rows (Buy: the stock of the vendor in this level; Item slots: each member's pouch; Repair: each worn piece; Curses: each held curse; Merge: each crystal kind at its default tier), pay or refusal."),
+	TEXT("DEBUG (B-456a to B-456d): what the vendor screen would show for the Blacksmith, the Jeweler, the Spiritualist, the portal shop and the run-start Upgrade (S-69): tabs, rows (Buy: the stock of the vendor in this level; Item slots: each member's pouch; Repair: each worn piece; Curses: each held curse; Merge: each crystal kind at its default tier), pay or refusal."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
 	{
 		const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
