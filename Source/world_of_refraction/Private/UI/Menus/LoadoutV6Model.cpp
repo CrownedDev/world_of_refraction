@@ -67,9 +67,10 @@ namespace LoadoutV6Build
 	// a weapon's held type ("Sword", "Dual blade"), "Adapter" for a ring, an evolution's own type line
 	FText GetEntryTypeWord(const FLoadoutV2Entry &Entry)
 	{
+		// an evolution's crystal and tier are on its CrystalLine; its TypeLine names them again (S-58 5b PIE)
 		return Entry.Kind == ELoadoutV2EntryKind::Weapon	? Entry.TypeIcon.Name
 			   : Entry.Kind == ELoadoutV2EntryKind::Adapter ? WoRGameNames::GetAdapterWord()
-															: Entry.TypeLine;
+															: LOCTEXT("EntryEvolutionWord", "Evolution");
 	}
 
 	// Each spell once, as GetBDCastPool adds them (AddUnique)

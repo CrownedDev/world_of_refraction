@@ -351,6 +351,10 @@ public:
 
     int32 DebugBreakFixedCrystals();
 
+    /** wor.Crystal.Wear out of a fight (S-58 5b PIE): wears the active loadout's main weapon's socketed piece on its owned entry, as a fight's
+     *  wear would, so the loadout screens see it. Returns the durability after, or INDEX_NONE when there is nothing to wear. */
+    int32 DebugWearPrimaryCrystal(int32 Amount);
+
     /** Get all evolution crystals owned by this character.
      *  Reads UEvolutionInventoryComponent on the owner. */
     UFUNCTION(BlueprintPure, Category = "Inventory|Evolution")
@@ -374,9 +378,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Inventory|Crystals")
     bool AddCrystals(const TArray<FCrystalId> &Ids);
 
-    /** Add an evolution instance via the sibling component. Broadcasts Added on success. */
+    /** Add an evolution instance via the sibling component. Broadcasts Added on success. bPastCap: debug kits only (UEvolutionInventoryComponent::AddInstance). */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Evolution")
-    bool AddEvolutionInstance(UEvolutionItemData *Item);
+    bool AddEvolutionInstance(UEvolutionItemData *Item, bool bPastCap = false);
 
     /** Remove the owned evolution instance with this InstanceID. Broadcasts Removed on success. */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Evolution")

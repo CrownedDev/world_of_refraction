@@ -32,9 +32,9 @@ UEvolutionInventoryComponent::UEvolutionInventoryComponent()
     PrimaryComponentTick.bCanEverTick = false;
 }
 
-bool UEvolutionInventoryComponent::AddInstance(UEvolutionItemData *Item)
+bool UEvolutionInventoryComponent::AddInstance(UEvolutionItemData *Item, bool bPastCap)
 {
-    if (!Item || CountRunEvolutions() >= InventoryConstants::MAX_EVOLUTION_ITEMS)
+    if (!Item || (!bPastCap && CountRunEvolutions() >= InventoryConstants::MAX_EVOLUTION_ITEMS))
     {
         return false;
     }
