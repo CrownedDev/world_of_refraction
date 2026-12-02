@@ -9,6 +9,7 @@
 #include "Player/WoRHubController.h"
 #include "Pool/PoolSubsystem.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
+#include "UI/Menus/LoadoutV6ScreenWidget.h"
 #include "UI/Menus/MenuScreenStyle.h"
 #include "UI/WoRIconTable.h"
 #include "UI/WoRRootLayout.h"
@@ -540,7 +541,7 @@ void UCharacterSheetWidget::PressOpenLoadout()
 		UE_LOG(LogWoRUI, Log, TEXT("[CharacterSheet] Loadout: no member %d"), MemberIndex);
 		return;
 	}
-	ULoadoutV2ScreenWidget::OpenWithLoadoutOn(GetOwningPlayer(), UPoolSubsystem::GetCharacterKey(*Member));
+	ULoadoutV6ScreenWidget::OpenEquipment(GetOwningPlayer(), UPoolSubsystem::GetCharacterKey(*Member));  // S-58: v6 while wor.UI.LoadoutV6 is on
 }
 
 FReply UCharacterSheetWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)

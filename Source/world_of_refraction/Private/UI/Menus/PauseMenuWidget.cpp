@@ -33,6 +33,7 @@
 #include "UI/Menus/SettingsScreenWidget.h"
 #include "UI/Menus/TitleScreenWidget.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
+#include "UI/Menus/LoadoutV6ScreenWidget.h"
 #include "UI/Hub/FormsScreenWidget.h"
 #include "UI/Party/PartyControlWidget.h"
 #include "UI/Party/PartyScreenWidget.h"
@@ -471,7 +472,7 @@ void UPauseMenuWidget::OpenPage(const FPauseMenuPage &Page)
 		DeactivateWidget();
 		break;
 	case EPauseMenuPage::Loadout:
-		ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer());  // D-249
+		ULoadoutV6ScreenWidget::OpenEquipment(GetOwningPlayer());  // D-249; S-58: v6 while wor.UI.LoadoutV6 is on
 		break;
 	case EPauseMenuPage::Character:
 		UCharacterSheetWidget::Open(GetOwningPlayer());

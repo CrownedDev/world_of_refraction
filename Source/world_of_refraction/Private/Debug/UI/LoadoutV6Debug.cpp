@@ -1,48 +1,114 @@
 #include "Debug/UI/LoadoutV6Debug.h"
 #include "UI/Menus/LoadoutV6Model.h"
+#include "AssetRegistry/IAssetRegistry.h"
 #include "Character/CharacterDataComponent.h"
-#include "Loadout/LoadoutComponent.h"
+#include "Combat/Mechanics/BrokenDarknessManager.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
+#include "Inventory/InventoryComponent.h"
+#include "Loadout/SpellPoolConstants.h"
+#include "Skills/Definitions/SpellData.h"
 #include "WoRLog.h"
 
 namespace
 {
 	constexpr float LOADOUT_V6_SCREEN_SECONDS = 10.0f;
 
-	FAutoConsoleCommandWithWorld GPrintLoadoutV6Cmd(
+	// as wor.Loadout.Print (S-63): a party slot number or part of a member's name; empty picks everyone
+	bool IsPicked(const FString &Pick, int32 Slot, const FLoadoutScreenMember &Member)
+	{
+		return Pick.IsEmpty() || (Pick.IsNumeric() ? FCString::Atoi(*Pick) == Slot : Member.Name.ToString().Contains(Pick));
+	}
+
+	USpellData *FindSpellAsset(const FString &Name, ESpellElement Element)
+	{
+		TArray<FAssetData> Assets;
+		IAssetRegistry::GetChecked().GetAssetsByClass(USpellData::StaticClass()->GetClassPathName(), Assets, true);
+		for (const FAssetData &Asset : Assets)
+		{
+			if (Asset.AssetName.ToString().Contains(Name))
+			{
+				USpellData *Spell = Cast<USpellData>(Asset.GetAsset());
+				if (Spell && Spell->Element == Element)
+				{
+					return Spell;
+				}
+			}
+		}
+		return nullptr;
+	}
+
+	void AddBDPool(UWorld *World, const TArray<FString> &Args)
+	{
+		const UEnum *Elements = StaticEnum<ESpellElement>();
+		const int64 ElementValue = Args.Num() > 0 ? Elements->GetValueByNameString(Args[0]) : INDEX_NONE;
+		const ESpellElement Element = static_cast<ESpellElement>(ElementValue);
+		if (ElementValue == INDEX_NONE || !UBrokenDarknessManager::CanAbsorbElement(Element) || Element == ESpellElement::Darkness)
+		{
+			UE_LOG(LogWoRUI, Display, TEXT("[BDAddPool] usage: wor.Debug.BDAddPool <Element> [spell asset name part] [party slot | part of a name]; Element: one a Broken Darkness can absorb, not Darkness"));
+			return;
+		}
+		const FString Pick = Args.Num() > 2 ? Args[2] : FString();
+		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
+		for (int32 Slot = 0; Slot < Members.Num(); ++Slot)
+		{
+			UInventoryComponent *Inventory = nullptr;
+			WoRLoadoutScreen::FindMemberLoadout(World, Members[Slot], Inventory);
+			const UCharacterDataComponent *Character = Inventory ? Inventory->GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+			if (!IsPicked(Pick, Slot, Members[Slot]) || !Character || !Character->IsBrokenDarkness() || !Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex))
+			{
+				continue;
+			}
+			FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+			FBDElementSpellPool *Pool = Active.BDSpellPools.FindByPredicate([Element](const FBDElementSpellPool &Each) { return Each.Element == Element; });
+			if (!Pool)
+			{
+				Pool = &Active.BDSpellPools.AddDefaulted_GetRef();
+				Pool->Element = Element;
+			}
+			USpellData *Spell = Args.Num() > 1 ? FindSpellAsset(Args[1], Element) : nullptr;
+			if (Spell && Pool->Spells.Num() < SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL)
+			{
+				Pool->Spells.AddUnique(Spell);
+			}
+			UE_LOG(LogWoRUI, Display, TEXT("[BDAddPool] %s: %s pool %d/%d%s"), *Members[Slot].Name.ToString(), *Elements->GetNameStringByValue(ElementValue), Pool->Spells.Num(),
+				   SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL, Args.Num() > 1 && !Spell ? *FString::Printf(TEXT(" (no %s spell named like '%s')"), *Args[0], *Args[1]) : TEXT(""));
+		}
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GPrintLoadoutV6Cmd(
 		TEXT("wor.Loadout.PrintV6"),
-		TEXT("DEBUG (S-58): per character, the v6 loadout overview as its model builds it (entries, each set, Items, the skills view's tabs)."),
-		FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World) { LoadoutV6Debug::PrintOverviews(World); }));
+		TEXT("DEBUG (S-58): wor.Loadout.PrintV6 [party slot | part of a name] - each party member's v6 loadout overview as its model builds it (entries, each set, Items, the skills view's tabs)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World) { LoadoutV6Debug::PrintOverviews(World, FString::Join(Args, TEXT(" "))); }));
+
+	FAutoConsoleCommandWithWorldAndArgs GBDAddPoolCmd(
+		TEXT("wor.Debug.BDAddPool"),
+		TEXT("TEST ONLY (S-58): wor.Debug.BDAddPool <Element> [spell asset name part] [party slot | part of a name] - give a Broken Darkness member's active loadout that element's pool (and the spell), to see the v6 pool tabs and D-301 copies."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World) { AddBDPool(World, Args); }));
 }
 
-void LoadoutV6Debug::PrintOverviews(UWorld *World)
+void LoadoutV6Debug::PrintOverviews(UWorld *World, const FString &Pick)
 {
-	if (!World)
+	const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
+	if (Members.IsEmpty())
 	{
-		return;
+		UE_LOG(LogWoRUI, Display, TEXT("[LoadoutV6] no party"));
 	}
-	for (TActorIterator<AActor> It(World); It; ++It)
+	for (int32 Slot = 0; Slot < Members.Num(); ++Slot)
 	{
-		const ULoadoutComponent *Loadout = It->FindComponentByClass<ULoadoutComponent>();
-		if (!Loadout)
+		if (!IsPicked(Pick, Slot, Members[Slot]))
 		{
 			continue;
 		}
-		const FCombatLoadout &Active = Loadout->GetActiveLoadout();
-		const ECharacterClass Class = Loadout->GetCharacterClass();
-		const UCharacterDataComponent *Character = It->FindComponentByClass<UCharacterDataComponent>();
-		const bool bBrokenDarkness = Character && Character->IsBrokenDarkness();
-		const FLoadoutV2WeaponsPage Weapons = WoRLoadoutV2::BuildWeaponsPage(Active, Class);
-		// Discount and learned spells only change the points line, which the overview doesn't print
-		const FLoadoutV2SkillsPage Skills = WoRLoadoutV2Skills::Build(WoRLoadoutSkills::BuildSkillsPage(Active, Class, 0, {}), Weapons);
-		const FString Text = WoRLoadoutV6::GetOverviewString(Active, Class, bBrokenDarkness, Weapons, Skills);
-		UE_LOG(LogWoRUI, Display, TEXT("[LoadoutV6] %s:\n%s"), *GetNameSafe(*It), *Text);
+		const FLoadoutV6MemberPages Pages = WoRLoadoutV6::BuildMemberPages(World, Members[Slot]);
+		const FString Text = Pages.bFound ? WoRLoadoutV6::GetOverviewString(Pages.Loadout, Pages.Class, Pages.bBrokenDarkness, Pages.Weapons, Pages.Skills)
+										  : FString(TEXT("no loadout here"));
+		const FString Line = FString::Printf(TEXT("slot %d %s:\n%s"), Slot, *Members[Slot].Name.ToString(), *Text);
+		UE_LOG(LogWoRUI, Display, TEXT("[LoadoutV6] %s"), *Line);
 		if (GEngine)
 		{
-			GEngine->AddOnScreenDebugMessage(INDEX_NONE, LOADOUT_V6_SCREEN_SECONDS, FColor::Cyan, FString::Printf(TEXT("%s: %s"), *GetNameSafe(*It), *Text));
+			GEngine->AddOnScreenDebugMessage(INDEX_NONE, LOADOUT_V6_SCREEN_SECONDS, FColor::Cyan, Line);
 		}
 	}
 }
