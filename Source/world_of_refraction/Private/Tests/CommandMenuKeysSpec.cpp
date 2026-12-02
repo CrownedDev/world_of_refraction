@@ -1318,6 +1318,16 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("E casts it"), ACombatPlayerController::PressMenuNav(View, Menu, EBattleMenuNav::Forward));
 		TestFalse(TEXT("and leaves the pick"), Menu->IsSingleTargetPickerOpen());
 
+		// An absorbed element whose pool holds a spell is cast from, as before.
+		FCombatLoadout WithWater = Active;
+		FBDElementSpellPool &WaterPool = WithWater.BDSpellPools.AddDefaulted_GetRef();
+		WaterPool.Element = ESpellElement::Water;
+		WaterPool.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
+		ESpellElement CastPool = ESpellElement::None;
+		TestEqual(TEXT("Water's own pool is listed"), WithWater.GetBDCastPool(ESpellElement::Water, CastPool).Num(), 1);
+		TestEqual(TEXT("and cast from"), CastPool, ESpellElement::Water);
+		TestEqual(TEXT("an empty Fire pool falls back to the Darkness pool"), WithWater.GetBDCastPool(ESpellElement::Fire, CastPool).Num(), MENU_KEYS_BD_KIT_SPELLS);
+		TestEqual(TEXT("cast as Darkness"), CastPool, ESpellElement::Darkness);
 	});
 
 	It("B-657 (Q-657): the pad's A is still Attack on the main menu, and the quick attack in its picker", [this]()

@@ -145,14 +145,18 @@ void UGenericSpellResolveDebug::PrintBDPools(AActor *Caster, float Duration)
         if (LC)
         {
             const FCombatLoadout &Loadout = LC->GetActiveLoadout();
+            // S-55: the pool it casts from (Darkness when the active element's pool holds no spell)
+            ESpellElement CastPool = ESpellElement::Darkness;
+            Loadout.GetBDCastPool(Active, CastPool);
+            Output += FString::Printf(TEXT("  Casts from: %s\n"), *ElementToStr(CastPool));
             Output += FString::Printf(TEXT("    Darkness (base/InnateSpells): %d spell(s)%s\n"),
                                       Loadout.InnateSpells.Num(),
-                                      Active == ESpellElement::Darkness ? TEXT("  <- ACTIVE") : TEXT("  (dormant)"));
+                                      CastPool == ESpellElement::Darkness ? TEXT("  <- CASTS") : TEXT("  (dormant)"));
             for (const FBDElementSpellPool &Pool : Loadout.BDSpellPools)
             {
                 Output += FString::Printf(TEXT("    %s pool: %d spell(s)%s\n"),
                                           *ElementToStr(Pool.Element), Pool.Spells.Num(),
-                                          Pool.Element == Active ? TEXT("  <- ACTIVE") : TEXT("  (dormant)"));
+                                          Pool.Element == CastPool ? TEXT("  <- CASTS") : TEXT("  (dormant)"));
             }
         }
         else
