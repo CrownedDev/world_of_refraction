@@ -68,9 +68,17 @@ namespace LoadoutV6ScreenStyle
 	constexpr int32 GearColumns = WoRLoadoutV2Grid::COLUMNS;
 	constexpr int32 MaxGearRows = 8;
 	constexpr int32 MaxGearTiles = GearColumns * MaxGearRows;
-	constexpr float TileSize = 84.0f;
-	constexpr float TileIconSize = 48.0f;
+	// S-58 3c (step 3 PIE): 2_gear.png's sizes: smaller slot tabs that fit the panel, bigger tiles and pictures, the tier as a round chip,
+	// and at least four rows of boxes (dim past the last piece)
+	constexpr float GearTabPaddingX = TabPaddingX * 0.5f;
+	constexpr float GearTabPaddingY = TabPaddingY * 0.5f;
+	constexpr int32 GearTabFontSize = SmallFontSize;
+	constexpr float TileSize = 100.0f;
+	constexpr float TileIconSize = 60.0f;
 	constexpr float TileInset = 6.0f;
+	constexpr float TileGap = 14.0f;
+	constexpr float TierChipSize = 22.0f;
+	constexpr int32 MinGridRows = 4;
 	constexpr float PictureSize = 160.0f;
 	constexpr float PictureInset = PanelPadding;
 	constexpr float PictureIconSize = PictureSize - 2.0f * PictureInset;
@@ -83,7 +91,9 @@ namespace LoadoutV6ScreenStyle
 		const USpellData *Spell = Cast<USpellData>(Skill);
 		UTexture2D *Texture = Skill ? Skill->Icon.Get() : nullptr;
 		Texture = Texture ? Texture : Spell ? WoRIcons::GetLooseGem(Spell->Element) : nullptr;
-		return Texture ? Texture : WoRIcons::GetStoneSocket();
+		// S-58 3c: the stone socket has no picture in the table yet; the empty socket stands in
+		Texture = Texture ? Texture : WoRIcons::GetStoneSocket();
+		return Texture ? Texture : WoRIcons::GetEmptySocket();
 	}
 
 	UOverlaySlot *AddLayer(UOverlay *Overlay, UWidget *Layer, EHorizontalAlignment HAlign, EVerticalAlignment VAlign)
@@ -100,6 +110,12 @@ namespace LoadoutV6ScreenStyle
 	FSlateRoundedBoxBrush MakeBox(const FLinearColor &Fill, const FLinearColor &Outline)
 	{
 		return FSlateRoundedBoxBrush(Fill, CornerRadius, Outline, OutlineWidth);
+	}
+
+	// the boxes the grid shows for Count pieces: whole rows, at least MinGridRows of them; none when there's nothing
+	int32 GetShownTiles(int32 Count)
+	{
+		return Count == 0 ? 0 : FMath::Max(MinGridRows, FMath::DivideAndRoundUp(Count, GearColumns)) * GearColumns;
 	}
 
 	UBorder *MakeBorder(UWidgetTree *Tree, const FLinearColor &Fill, const FLinearColor &Outline, const FMargin &Padding, UWidget *Content)
@@ -724,6 +740,10 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		{
 			UTextBlock *Label = nullptr;
 			GearTabBoxes.Add(MakeTab(WidgetTree, Label));
+			GearTabBoxes.Last()->SetPadding(FMargin(GearTabPaddingX, GearTabPaddingY));
+			FSlateFontInfo TabFont = Label->GetFont();
+			TabFont.Size = GearTabFontSize;
+			Label->SetFont(TabFont);
 			GearTabLabels.Add(Label);
 			AddToRow(GearTabRow, GearTabBoxes.Last(), FMargin(0.0f, 0.0f, TabGap, 0.0f));
 		}
@@ -741,20 +761,27 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 				UOverlay *Layers = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
 				UImage *Icon = MakeIcon(WidgetTree, TileIconSize);
 				AddLayer(Layers, Icon, HAlign_Center, VAlign_Center);
-				UTextBlock *Tier = MakeText(WidgetTree, SmallFontSize, TextColor, true);
-				AddLayer(Layers, Tier, HAlign_Left, VAlign_Top);
+				UTextBlock *Tier = MakeText(WidgetTree, SmallFontSize, ScreenColor, true);
+				Tier->SetJustification(ETextJustify::Center);
+				UBorder *TierChip = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+				TierChip->SetBrush(FSlateRoundedBoxBrush(DimColor, TierChipSize * 0.5f));
+				TierChip->SetPadding(FMargin(0.0f));
+				TierChip->SetHorizontalAlignment(HAlign_Center);
+				TierChip->SetVerticalAlignment(VAlign_Center);
+				TierChip->SetContent(Tier);
+				AddLayer(Layers, MakeSized(WidgetTree, TierChipSize, TierChipSize, TierChip), HAlign_Left, VAlign_Bottom);
 				UTextBlock *Tick = MakeText(WidgetTree, LineFontSize, CyanColor, true);
 				Tick->SetText(FText::AsCultureInvariant(TickGlyph));
-				AddLayer(Layers, Tick, HAlign_Right, VAlign_Top);
+				AddLayer(Layers, Tick, HAlign_Left, VAlign_Top);
 				UWidget *Lock = MakeTileLock(WidgetTree);
-				AddLayer(Layers, Lock, HAlign_Left, VAlign_Bottom);
+				AddLayer(Layers, Lock, HAlign_Right, VAlign_Top);
 				UTextBlock *Count = MakeText(WidgetTree, SmallFontSize, TextColor, true);
 				AddLayer(Layers, Count, HAlign_Right, VAlign_Bottom);
 				UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(TileInset), Layers);
 				Frame->SetHorizontalAlignment(HAlign_Fill);
 				Frame->SetVerticalAlignment(VAlign_Fill);
 				UWidget *Box = MakeSized(WidgetTree, TileSize, TileSize, Frame);
-				AddToRow(Line, Box, FMargin(0.0f, 0.0f, TabGap, 0.0f));
+				AddToRow(Line, Box, FMargin(0.0f, 0.0f, TileGap, 0.0f));
 				TileBoxes.Add(Box);
 				TileFrames.Add(Frame);
 				TileIcons.Add(Icon);
@@ -766,7 +793,7 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			GearGrid->AddChild(Line);
 			if (UScrollBoxSlot *LineSlot = Cast<UScrollBoxSlot>(Line->Slot))
 			{
-				LineSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, TabGap));
+				LineSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, TileGap));
 			}
 			GearGridRows.Add(Line);
 		}
@@ -791,7 +818,8 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		DetailTitle = MakeWrappedText(WidgetTree, RowFontSize, TextColor, true);
 		AddToColumn(DetailColumn, DetailTitle);
 		DetailSub = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
-		AddToColumn(DetailColumn, DetailSub, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		// S-58 3c (step 3 PIE): a gap under the name, as 2_gear.png ("Main hand · Sword" sat cramped against it)
+		AddToColumn(DetailColumn, DetailSub, FMargin(0.0f, RowGap, 0.0f, SectionGap));
 		// S-58 step 3: the gear view's picture of the piece under the cursor
 		DetailPicture = MakeIcon(WidgetTree, PictureIconSize);
 		UBorder *PictureFrame = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(PictureInset), DetailPicture);
@@ -1077,7 +1105,7 @@ void ULoadoutV6ScreenWidget::RefreshGear()
 	using namespace LoadoutV6ScreenStyle;
 	const FLoadoutV2Entry *Entry = GetGearEntry();
 	GearTitle->SetText(Entry ? Entry->Name : FText::GetEmpty());
-	GearCells->SetText(Entry ? FText::Format(LOCTEXT("GearCells", "{0} cells"), WoRLoadoutV6::GetEntryCells(Pages.Loadout, Pages.Class, *Entry)) : FText::GetEmpty());
+	GearCells->SetText(Entry ? FText::Format(LOCTEXT("GearCells", "{0} {0}|plural(one=cell,other=cells)"), WoRLoadoutV6::GetEntryCells(Pages.Loadout, Pages.Class, *Entry)) : FText::GetEmpty());
 	// the grid is shared with the skills view: its tab row, tick, empty line and hint are set back here
 	SetShown(GearTabStrip, true);
 	SetShown(SkillPips, false);
@@ -1099,26 +1127,24 @@ void ULoadoutV6ScreenWidget::RefreshGear()
 	}
 	for (int32 Index = 0; Index < TileBoxes.Num(); ++Index)
 	{
-		const FLoadoutV6GearTile *Tile = GearTiles.IsValidIndex(Index) ? &GearTiles[Index] : nullptr;
-		SetShown(TileBoxes[Index], Tile != nullptr);
+		const FLoadoutV6GearTile *Tile = ShowGridSlot(Index, GearTiles.Num()) ? &GearTiles[Index] : nullptr;
 		if (!Tile)
 		{
 			continue;
 		}
 		const bool bLit = Index == GearTile;
 		TileFrames[Index]->SetBrush(bLit ? MakeBox(FocusColor, CyanColor) : Tile->IsLocked() ? MakeBox(ScreenColor, OffColor) : MakeBox(PlateColor, OffColor));
+		// S-58 3c: as the item rows, a stone with no picture shows its effect's; a piece with none (a shield's type) the socket, never a bare box
 		UTexture2D *Texture = WoRIcons::Find(Tile->Icon);
-		SetIcon(TileIcons[Index], Texture ? Texture : WoRIcons::GetStoneSocket());
+		Texture = Texture ? Texture : WoRIcons::Find(Tile->FallbackIcon);
+		SetIcon(TileIcons[Index], Texture ? Texture : WoRIcons::GetEmptySocket());
 		TileIcons[Index]->SetColorAndOpacity(Tile->IsLocked() ? LockedIconTint : FLinearColor::White);
 		TileTiers[Index]->SetText(Tile->bHasTier ? WoRGameNames::GetTierLetter(Tile->Tier) : FText::GetEmpty());
+		SetShown(TileTiers[Index]->GetParent(), Tile->bHasTier);
 		TileTicks[Index]->SetText(FText::AsCultureInvariant(TickGlyph));
 		SetShown(TileTicks[Index], Tile->bEquipped);
 		SetShown(TileLocks[Index], Tile->IsLocked());
 		TileCounts[Index]->SetText(Tile->Count > 1 ? FText::Format(LOCTEXT("TileCount", "x{0}"), Tile->Count) : FText::GetEmpty());
-	}
-	for (int32 GridRow = 0; GridRow < GearGridRows.Num(); ++GridRow)
-	{
-		SetShown(GearGridRows[GridRow], GridRow * GearColumns < GearTiles.Num());
 	}
 	SetShown(GearEmpty, GearTiles.IsEmpty());
 	if (GearGridRows.IsValidIndex(GearTile / GearColumns))
@@ -1178,7 +1204,9 @@ void ULoadoutV6ScreenWidget::RefreshGearDetails()
 	}
 	DetailSub->SetText(FText::Join(LOCTEXT("GearSubJoin", "  ·  "), Sub));
 	SetShown(DetailSub, true);
-	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, WoRIcons::Find(Tile->Icon)));
+	UTexture2D *Picture = Tile ? WoRIcons::Find(Tile->Icon) : nullptr;
+	Picture = Picture || !Tile ? Picture : WoRIcons::Find(Tile->FallbackIcon);
+	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, Picture));
 	UE_CLOG(Lines.Num() > StatRows.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d compare lines, the panel shows %d"), Lines.Num(), StatRows.Num());
 	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
 	{
@@ -1238,8 +1266,7 @@ void ULoadoutV6ScreenWidget::RefreshSkills()
 	const TArray<FLoadoutV6SkillTile> &Tiles = SkillsView.Tiles;
 	for (int32 Index = 0; Index < TileBoxes.Num(); ++Index)
 	{
-		const FLoadoutV6SkillTile *Tile = Tiles.IsValidIndex(Index) ? &Tiles[Index] : nullptr;
-		SetShown(TileBoxes[Index], Tile != nullptr);
+		const FLoadoutV6SkillTile *Tile = ShowGridSlot(Index, Tiles.Num()) ? &Tiles[Index] : nullptr;
 		if (!Tile)
 		{
 			continue;
@@ -1254,15 +1281,12 @@ void ULoadoutV6ScreenWidget::RefreshSkills()
 		SetIcon(TileIcons[Index], GetSkillIcon(Tile->Skill));
 		TileIcons[Index]->SetColorAndOpacity(bLocked ? LockedIconTint : FLinearColor::White);
 		TileTiers[Index]->SetText(Tile->Skill ? WoRGameNames::GetTierLetter(Tile->Skill->Tier) : FText::GetEmpty());
+		SetShown(TileTiers[Index]->GetParent(), Tile->Skill != nullptr);
 		// the place number where the gear view puts its tick; a copy is marked as one (D-301)
 		TileTicks[Index]->SetText(FText::AsNumber(Tile->Number));
 		SetShown(TileTicks[Index], Tile->IsPlaced());
 		SetShown(TileLocks[Index], bLocked);
 		TileCounts[Index]->SetText(Tile->bCopy ? LOCTEXT("TileCopy", "copy") : FText::GetEmpty());
-	}
-	for (int32 GridRow = 0; GridRow < GearGridRows.Num(); ++GridRow)
-	{
-		SetShown(GearGridRows[GridRow], GridRow * GearColumns < Tiles.Num());
 	}
 	GearEmpty->SetText(LOCTEXT("SkillsEmpty", "Nothing you know goes here."));
 	SetShown(GearEmpty, Tiles.IsEmpty());
@@ -1331,6 +1355,29 @@ void ULoadoutV6ScreenWidget::RefreshSkillDetails()
 	WoRKeyHints::SetHint(DetailHint, Hint);
 	SetShown(DetailDivider, !Hint.IsEmpty());
 	SetShown(DetailHint, !Hint.IsEmpty());
+}
+
+bool ULoadoutV6ScreenWidget::ShowGridSlot(int32 Index, int32 Count)
+{
+	using namespace LoadoutV6ScreenStyle;
+	const int32 Shown = GetShownTiles(Count);
+	if (Index % GearColumns == 0 && GearGridRows.IsValidIndex(Index / GearColumns))
+	{
+		SetShown(GearGridRows[Index / GearColumns], Index < Shown);
+	}
+	SetShown(TileBoxes[Index], Index < Shown);
+	const bool bFilled = Index < Count;
+	if (!bFilled)
+	{
+		// 2_gear.png: an empty box, outline only
+		TileFrames[Index]->SetBrush(MakeBox(FLinearColor::Transparent, OffColor));
+		SetIcon(TileIcons[Index], nullptr);
+		SetShown(TileTiers[Index]->GetParent(), false);
+		SetShown(TileTicks[Index], false);
+		SetShown(TileLocks[Index], false);
+		TileCounts[Index]->SetText(FText::GetEmpty());
+	}
+	return bFilled;
 }
 
 int32 ULoadoutV6ScreenWidget::FindTileUnder(const FPointerEvent &MouseEvent) const

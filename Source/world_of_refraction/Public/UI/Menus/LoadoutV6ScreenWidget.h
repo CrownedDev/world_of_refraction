@@ -107,6 +107,8 @@ private:
 	// the gear view and the skills view share the grid
 	bool IsInGrid() const { return IsInGear() || IsInSkills(); }
 	int32 GetGridCount() const { return IsInSkills() ? SkillsView.Tiles.Num() : GearTiles.Num(); }
+	// S-58 3c: shows box Index and its grid row for Count tiles, dim and empty past the last one; true when it holds a tile
+	bool ShowGridSlot(int32 Index, int32 Count);
 
 	TArray<FLoadoutScreenMember> Members;
 	int32 MemberIndex = 0;
