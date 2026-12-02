@@ -17,4 +17,6 @@
 | 8 | Buy the fight Gold upgrade, win a fight, then finish the run | The run end pays more Gold than before (the log's run tally line shows the raised Gold) | [ ] |
 | 9 | Save, quit to the title, load | What you bought is still Bought | [ ] |
 | 10 | Start a trial and try `wor.VoidMarket.Open` inside it | Rows read "Only in the hub"; nothing can be bought | [ ] |
+| 12 | S-32 (after the editor adds the `StartPrisms1`-`3` rows, Q-S32): `wor.VoidMarket.Grant StartPrisms1`, then start a trial | At the entrance the Prisms chip reads 50 (the log says "The run starts with 50 run Prism(s)"); the entrance Portal shop can sell a 50-Prisms piece | [ ] |
+| 13 | S-32: `wor.VoidMarket.Grant StartPrisms2`, finish or leave the run, start another | It starts with 100; the first run's leftover Prisms did not carry over (ER-03) | [ ] |
 | 11 | S-15: at 1280x720, `wor.VoidMarket.Open` with all 8 rows; press Down to the last row | The rows stay inside the panel (none over the key hints); the list scrolls so the lit row is always shown | [ ] |

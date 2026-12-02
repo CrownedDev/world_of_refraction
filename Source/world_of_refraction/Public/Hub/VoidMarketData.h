@@ -18,7 +18,9 @@ enum class EVoidUpgradeKind : uint8
 	/** +Amount % on the Gold each won fight adds to the run's tally. */
 	FightGoldPercent UMETA(DisplayName = "Gold from fights %"),
 	/** +Amount of each starter item kind (Q-S6d's run supply). */
-	StarterItemSupply UMETA(DisplayName = "Starter item supply")
+	StarterItemSupply UMETA(DisplayName = "Starter item supply"),
+	/** S-32: +Amount run Prisms (Gold underneath, D-159) at a run's start, for the entrance Portal shop (Q-S31.1). */
+	StartingRunPrisms UMETA(DisplayName = "Starting run Prisms")
 };
 
 USTRUCT(BlueprintType)

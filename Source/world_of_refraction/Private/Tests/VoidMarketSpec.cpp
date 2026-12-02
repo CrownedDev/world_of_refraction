@@ -123,6 +123,28 @@ void FVoidMarketSpec::Define()
 		TestEqual(TEXT("capped with the evolutions' bonus"), Market->ApplyRunPayout(RunRewards::MAX_PAYOUT_MULTIPLIER), RunRewards::MAX_PAYOUT_MULTIPLIER);
 	});
 
+	It("S-32: Starting Prisms adds up by rank, and a run with none bought pays nobody", [this]()
+	{
+		if (!TestTrue(TEXT("setup"), Setup()))
+		{
+			return;
+		}
+		constexpr int32 START_PRISMS = 50;
+		const FName Purse1(TEXT("Purse1"));
+		const FName Purse2(TEXT("Purse2"));
+		UVoidMarketData *Data = NewObject<UVoidMarketData>(GetTransientPackage());
+		Data->Upgrades = {MakeRow(Purse1, EVoidUpgradeKind::StartingRunPrisms, 0, START_PRISMS),
+						  MakeRow(Purse2, EVoidUpgradeKind::StartingRunPrisms, 0, START_PRISMS, nullptr, Purse1)};
+		Market->SetDataForTest(Data);
+		TestEqual(TEXT("nothing bought: no starting Prisms"), Market->GetStartingRunPrisms(), 0);
+		TestEqual(TEXT("so the run start pays nobody"), RunRewards::PayRunStartToPlayers(TestWorld->GetWorld(), Market->GetStartingRunPrisms()), 0);
+		Market->Buy(Purse1, Wallet);
+		TestEqual(TEXT("rank 1"), Market->GetStartingRunPrisms(), START_PRISMS);
+		Market->Buy(Purse2, Wallet);
+		TestEqual(TEXT("rank 2 adds its own"), Market->GetStartingRunPrisms(), 2 * START_PRISMS);
+		TestEqual(TEXT("no other upgrade counts"), Market->GetFightGoldPercent(), 0.0f);
+	});
+
 	It("adds bought unlocks to the starter list and raises starter weapons' tier", [this]()
 	{
 		if (!TestTrue(TEXT("setup"), Setup()))

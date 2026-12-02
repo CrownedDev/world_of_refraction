@@ -62,6 +62,9 @@ namespace RunRewards
 
 	WORLD_OF_REFRACTION_API int32 PayWinToPlayers(UWorld *World, int32 Amount);
 
+	// S-32: the Void Market's Starting Prisms, run Prisms (Gold) to each player's wallet as a run starts
+	WORLD_OF_REFRACTION_API int32 PayRunStartToPlayers(UWorld *World, int32 Amount);
+
 	// D-103
 	WORLD_OF_REFRACTION_API int32 PayRunEndToPlayers(UWorld *World, const FRunPayout &Payout);
 
