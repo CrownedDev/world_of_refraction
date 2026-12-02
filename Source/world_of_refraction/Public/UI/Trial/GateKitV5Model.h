@@ -57,6 +57,9 @@ namespace WoRGateKitV5
 	 *  Resonator's last ring), so the member always keeps a set. A Caster has no gear. */
 	WORLD_OF_REFRACTION_API bool CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
+	/** S-33f step 2: the slots whose ticked piece is the set itself (Main hand, a ring's Adapter); on Off hand or Augment, A takes out just that piece. */
+	WORLD_OF_REFRACTION_API bool TakesSetOut(ELoadoutV6GearSlot Slot);
+
 	/** How many of a picked item the run starts with: its tier cap (StartKitRules::GetStartItemCap), at most what is owned. */
 	WORLD_OF_REFRACTION_API int32 GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned);
 
@@ -68,8 +71,9 @@ namespace WoRGateKitV5
 	 *  S-33f: on + Add gear, one tab per kind of gear the class can still carry with the cells left (Weapon, Adapter). */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTab> BuildGearTabs(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
-	/** The starter list's choices for the slot (BUILD.md §1), the one in the set ticked. Today only Main hand (the list's weapons) and
-	 *  Adapter (its rings) have choices. TODO: S-33 (D-293.1): off hands, augments and crystals once a start set has them. */
+	/** The starter list's choices for the slot (BUILD.md §1), the one in the set ticked: Main hand the list's weapons, Adapter its rings;
+	 *  S-33f step 2: a weapon set's Off hand the weapons that pair (a Generic only), its first Augment the list's gems its socket takes.
+	 *  TODO: S-33f: the second Augment (the stone socket) and a ring's crystal. */
 	WORLD_OF_REFRACTION_API TArray<FGateKitV5Tile> BuildGearTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick,
 																 const FLoadoutV6Row &Row, ELoadoutV6GearSlot Slot);
 
@@ -80,7 +84,7 @@ namespace WoRGateKitV5
 
 	/** The right panel for a tile: "F  ·  Main hand  ·  Sword", then Power, Scaling, Speed, Cells. */
 	WORLD_OF_REFRACTION_API FText GetTileSubLine(const FGateKitV5Tile &Tile, const FText &SlotName);
-	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildTileStats(ECharacterClass Class, const FGateKitV5Tile &Tile);
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildTileStats(ECharacterClass Class, const FGateKitV5Tile &Tile, ELoadoutV6GearSlot Slot);
 
 	/** S-33 step 4: the skills view's place tabs (BUILD.md §2): a Generic weapon's "Skill 1", "Skill 2"; the Innate entry's "Spell 1".."Spell 3";
 	 *  an empty place dim (bEmpty). None for a ring: a start ring has no skill picks yet (Q-S33 point 2). */
