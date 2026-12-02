@@ -22,6 +22,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-51](S-51.md) | `feature/S-51-bd-energy-pillars` | Broken Darkness guards give a quarter of the hit's cost (half on a Perfect); each Spirit level gives 5% more overload room | Pending |
 | [S-49](S-49.md) | `feature/S-49-appraise-key` | Appraise has a key, F / D-pad Down, and an "F  Appraise" hint over an enemy in range | Pending |
 | [S-55](S-55.md) | `fix/S-55-bd-cast-pool` | A Broken Darkness member keeps its Darkness spells after absorbing an element it has no spells for (the boss rerun's greyed Skills) | Pending |
+| [S-57](S-57.md) | `fix/S-57-pie-fixes` | An item's lit ally shows on its party card after F; vendor tile names and Gate kit rows stay inside their boxes; the rest line says The party has rested | Pending |
 | [S-54](S-54.md) | `fix/S-54-quit-keeps-tiers` | A quit (or the game closed mid-run) keeps worn gear and slotted skills at their run-start tiers; running out of wipes still drops 3 | Pending |
 | [S-52](S-52.md) | `fix/S-52-polish` | Polish: no toast behind the rest menu, the brand row line no longer runs under its badge, Yes / No hints whole on two rows, Appraise ability tiles have an icon | Pending |
 | [S-48](S-48.md) | `feature/S-48-appraise-tag` | Appraise opens a small tag over the enemy listing what it is likelier to drop; you keep moving, D-pad / arrows look through, B closes | Pending |
