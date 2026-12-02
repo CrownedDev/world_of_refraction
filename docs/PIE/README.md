@@ -16,6 +16,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 
 | Job | Branch | What it covers | Status |
 |---|---|---|---|
+| [S-52b](S-52b.md) | `fix/S-52b-rest-prompt-brand-row` | No E Rest prompt behind the open rest menu; the brand row line stops before its badge | Pending |
 | [S-51](S-51.md) | `feature/S-51-bd-energy-pillars` | Broken Darkness guards give a quarter of the hit's cost (half on a Perfect); each Spirit level gives 5% more overload room | Pending |
 | [S-52](S-52.md) | `fix/S-52-polish` | Polish: no toast behind the rest menu, the brand row line no longer runs under its badge, Yes / No hints whole on two rows, Appraise ability tiles have an icon | Pending |
 | [S-48](S-48.md) | `feature/S-48-appraise-tag` | Appraise opens a small tag over the enemy listing what it is likelier to drop; you keep moving, D-pad / arrows look through, B closes | Pending |
