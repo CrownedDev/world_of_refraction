@@ -25,6 +25,9 @@ public:
 	/** S-44: LitRow is the row lit on open (Back from a screen lights the row it was opened from). */
 	static URestSpotWidget *Open(APlayerController *PC, int32 LitRow = 0);
 
+	/** S-52b: true while this player's rest menu is on screen, so the field's interact prompt hides behind it. */
+	static bool IsOpenFor(const APlayerController *PC);
+
 	/** S-44: the row font size, down to a floor, whose width at that size (WidthAtSize) fits Width. */
 	static int32 FitRowLabelFontSize(TFunctionRef<float(int32 FontSize)> WidthAtSize, float Width);
 	static constexpr int32 ROW_LABEL_MIN_FONT_SIZE = 14;
