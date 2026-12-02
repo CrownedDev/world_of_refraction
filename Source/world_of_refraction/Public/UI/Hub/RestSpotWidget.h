@@ -111,6 +111,10 @@ private:
 	UFUNCTION()
 	void HandlePortalShopClicked();
 
+	/** S-69 (D-303): the run's starting rest spot upgrades any owned gear or skill and merges crystals, through the hub's own pages. */
+	UFUNCTION()
+	void HandleUpgradeClicked();
+
 	void Close();
 	void CloseMenu();
 
@@ -145,6 +149,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> PortalShopButton;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> UpgradeButton;
 
 	/** Revive, with its label and its "n of 3" badge. */
 	UPROPERTY(Transient)

@@ -302,6 +302,9 @@ TArray<EVendorScreenTab> WoRVendorScreen::GetTabs(EMerchantType Vendor)
 		return {EVendorScreenTab::Buy, EVendorScreenTab::SkillUpgrade};
 	case EMerchantType::PortalShop:
 		return {EVendorScreenTab::PortalBuy};  // S-31
+	case EMerchantType::RunUpgrades:
+		// S-69 (D-303): the hub's own pages, as the Blacksmith (Q-609), the Combat Master (Q-616c) and the Spiritualist (merge) run them
+		return {EVendorScreenTab::Upgrade, EVendorScreenTab::SkillUpgrade, EVendorScreenTab::Merge};
 	default:
 		return {EVendorScreenTab::Buy};  // D-193
 	}
@@ -329,8 +332,9 @@ FText WoRVendorScreen::GetTabName(EVendorScreenTab Tab)
 	case EVendorScreenTab::Release:
 		return LOCTEXT("TabRelease", "Release");
 	case EVendorScreenTab::Upgrade:
-	case EVendorScreenTab::SkillUpgrade:
 		return LOCTEXT("TabUpgrade", "Upgrade");
+	case EVendorScreenTab::SkillUpgrade:
+		return LOCTEXT("TabSkillUpgrade", "Skill upgrade");  // S-69: told apart from gear's Upgrade where both show
 	}
 	return FText::GetEmpty();
 }
@@ -364,6 +368,8 @@ FText WoRVendorScreen::GetVendorLine(EMerchantType Vendor)
 		return LOCTEXT("LineCombatMaster", "skills, skill upgrades");
 	case EMerchantType::PortalShop:
 		return LOCTEXT("LinePortalShop", "Entrance rest spot · for this run · goes to the inventory");
+	case EMerchantType::RunUpgrades:
+		return LOCTEXT("LineRunUpgrades", "Entrance rest spot · upgrade gear and skills, merge crystals");
 	default:
 		return FText::GetEmpty();
 	}
@@ -1691,11 +1697,12 @@ FString WoRVendorScreen::GetVendorScreenString(UWorld *World, EMerchantType Vend
 #if !UE_BUILD_SHIPPING
 static FAutoConsoleCommandWithWorld GVendorScreenPrintCommand(
 	TEXT("wor.UI.PrintVendor"),
-	TEXT("DEBUG (B-456a to B-456d): what the vendor screen would show for the Blacksmith, the Jeweler and the Spiritualist: tabs, rows (Buy: the stock of the vendor in this level; Item slots: each member's pouch; Repair: each worn piece; Curses: each held curse; Merge: each crystal kind at its default tier), pay or refusal."),
+	TEXT("DEBUG (B-456a to B-456d): what the vendor screen would show for the Blacksmith, the Jeweler, the Spiritualist, the portal shop and the run-start Upgrade (S-69): tabs, rows (Buy: the stock of the vendor in this level; Item slots: each member's pouch; Repair: each worn piece; Curses: each held curse; Merge: each crystal kind at its default tier), pay or refusal."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
 	{
 		const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
-		for (const EMerchantType Vendor : {EMerchantType::Blacksmith, EMerchantType::Jeweler, EMerchantType::Spiritualist, EMerchantType::PortalShop})
+		for (const EMerchantType Vendor : {EMerchantType::Blacksmith, EMerchantType::Jeweler, EMerchantType::Spiritualist, EMerchantType::PortalShop,
+										   EMerchantType::RunUpgrades})
 		{
 			UE_LOG(LogWoRUI, Display, TEXT("%s"), *WoRVendorScreen::GetVendorScreenString(World, Vendor, PC ? PC->GetPawn() : nullptr));
 		}
