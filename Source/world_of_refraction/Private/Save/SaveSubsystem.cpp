@@ -135,6 +135,7 @@ namespace
 				Gear.SkillPicks.Add(FSavedAssetRef::Make(Pick));
 			}
 			Gear.bSkillSlotsActive = Entry.bSkillSlotsActive;
+			Gear.bGateStarter = Entry.bGateStarter;  // D-305
 		}
 		else  // D-027, Q-098
 		{
@@ -179,6 +180,7 @@ namespace
 				Entry.SkillPicks.Add(Ref.IsSet() ? Ref.ResolveAs<UAbilityData>() : nullptr);
 			}
 			Entry.bSkillSlotsActive = Gear.bSkillSlotsActive;
+			Entry.bGateStarter = Gear.bGateStarter;  // D-305
 			// D-027, Q-098
 			Entry.AssignedSpells.Reset();
 			Entry.SpellPicks.Reset();
