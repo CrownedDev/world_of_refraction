@@ -1638,7 +1638,7 @@ FText WoRVendorScreen::GetGridCount(EMerchantType Vendor, EVendorScreenTab Tab, 
 	{
 		return FText::Format(LOCTEXT("GridCountForSale", "{0} for sale"), Count);
 	}
-	const bool bSkills = Tab == EVendorScreenTab::SkillUpgrade ||(Tab == EVendorScreenTab::Buy && (Vendor == EMerchantType::CombatMaster || Vendor == EMerchantType::SpellShop));
+	const bool bSkills = Tab == EVendorScreenTab::SkillUpgrade || (Tab == EVendorScreenTab::Buy && (Vendor == EMerchantType::CombatMaster || Vendor == EMerchantType::SpellShop));
 	return bSkills ? FText::Format(LOCTEXT("GridCountSkills", "{0} {0}|plural(one=skill,other=skills)"), Count)
 				   : FText::Format(LOCTEXT("GridCountPieces", "{0} {0}|plural(one=piece,other=pieces)"), Count);
 }
