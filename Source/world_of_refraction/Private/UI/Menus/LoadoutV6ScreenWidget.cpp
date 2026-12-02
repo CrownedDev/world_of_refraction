@@ -49,9 +49,10 @@ namespace LoadoutV6ScreenStyle
 	constexpr float PieceIconSize = 30.0f;
 	constexpr float PlaceWidth = 120.0f;
 	// S-58 step 2c: the lit-row arrow and the cells diamonds at 1_overview.png's size
-	constexpr float ArrowWidth = 33.0f;
-	constexpr int32 ArrowFontSize = NameFontSize;
-	constexpr int32 CellsFontSize = NameFontSize;
+	// S-58 step 3 (2c PIE 28): the diamonds and the arrow larger again, the "Cells" word small
+	constexpr float ArrowWidth = 44.0f;
+	constexpr int32 ArrowFontSize = TitleFontSize;
+	constexpr int32 CellsFontSize = TitleFontSize;
 	constexpr float CornerRadius = 3.0f;
 	constexpr float OutlineWidth = 1.0f;
 	constexpr float DividerHeight = 1.0f;
@@ -64,11 +65,14 @@ namespace LoadoutV6ScreenStyle
 	// S-58 step 3: 2_gear.png's slot tabs, 5-wide piece grid and the compare panel's picture
 	constexpr int32 MaxGearTabs = 4;
 	constexpr int32 GearColumns = WoRLoadoutV2Grid::COLUMNS;
-	constexpr int32 MaxGearTiles = GearColumns * 8;
+	constexpr int32 MaxGearRows = 8;
+	constexpr int32 MaxGearTiles = GearColumns * MaxGearRows;
 	constexpr float TileSize = 84.0f;
 	constexpr float TileIconSize = 48.0f;
 	constexpr float TileInset = 6.0f;
 	constexpr float PictureSize = 160.0f;
+	constexpr float PictureInset = PanelPadding;
+	constexpr float PictureIconSize = PictureSize - 2.0f * PictureInset;
 	const TCHAR *const TickGlyph = TEXT("✓");
 	inline const FLinearColor LockedIconTint(1.0f, 1.0f, 1.0f, 0.35f);
 
@@ -158,7 +162,10 @@ void ULoadoutV6ScreenWidget::Load(FName CharacterKey)
 
 void ULoadoutV6ScreenWidget::RefreshData()
 {
-	Pages = Members.IsValidIndex(MemberIndex) ? WoRLoadoutV6::BuildMemberPages(GetWorld(), Members[MemberIndex]) : FLoadoutV6MemberPages();
+	// S-58 step 3: the gear view's entry is found again by kind and place, as v2's StayOnAppliedEntry, not by its index
+	const FLoadoutV2Entry *Before = GetGearEntry();
+	const TOptional<FLoadoutV2Entry> GearWas = Before ? TOptional<FLoadoutV2Entry>(*Before) : TOptional<FLoadoutV2Entry>();
+	Pages =Members.IsValidIndex(MemberIndex) ? WoRLoadoutV6::BuildMemberPages(GetWorld(), Members[MemberIndex]) : FLoadoutV6MemberPages();
 	Rows = Pages.bFound ? WoRLoadoutV6::BuildOverviewRows(Pages.Weapons, Pages.Skills) : TArray<FLoadoutV6Row>();
 	if (Rows.Num() > LoadoutV6ScreenStyle::MaxListRows)
 	{
@@ -169,10 +176,14 @@ void ULoadoutV6ScreenWidget::RefreshData()
 	{
 		Row = Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return !Each.IsHeader(); });
 	}
-	// S-58 step 3: the entry may have gone (a v2 page closed on top); else its pieces are read again
-	if (IsInGear() && !GetGearEntry())
+	// the entry may have gone (a v2 page closed on top): back to the overview; else its pieces are read again
+	if (GearWas.IsSet())
 	{
-		GearEntry = INDEX_NONE;
+		GearEntry = Pages.Weapons.Entries.IndexOfByPredicate([&GearWas](const FLoadoutV2Entry &Each)
+															 { return Each.Kind == GearWas->Kind && Each.Place == GearWas->Place && Each.AdapterIndex == GearWas->AdapterIndex; });
+		UE_CLOG(!IsInGear(), LogWoRUI, Log, TEXT("[LoadoutV6] %s is gone: back to the overview"), *GearWas->Name.ToString());
+		const int32 EntryRow = Rows.IndexOfByPredicate([this](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::Entry && Each.Index == GearEntry; });
+		Row = EntryRow != INDEX_NONE ? EntryRow : Row;
 	}
 	if (IsInGear())
 	{
@@ -478,6 +489,10 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			AddToColumn(Words, Name);
 			AddToColumn(Words, Sub);
 			AddToRow(Line, Words)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			UTextBlock *ChipLabel = MakeText(WidgetTree, SmallFontSize, DimColor, true);
+			ChipLabel->SetText(LOCTEXT("CellsLabel", "Cells"));
+			AddToRow(Line, ChipLabel, FMargin(ChipGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
+			RowChipLabels.Add(ChipLabel);
 			UTextBlock *Chip = MakeText(WidgetTree, SmallFontSize, TextColor, true);
 			UBorder *ChipBox = MakeBorder(WidgetTree, ScreenColor, TextColor, FMargin(ChipPaddingX, ChipPaddingY), Chip);
 			AddToRow(Line, ChipBox, FMargin(ChipGap, 0.0f, 0.0f, 0.0f), VAlign_Bottom);
@@ -581,7 +596,7 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		AddToRow(GearTabRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyGearNext", "{TabNext}")), FMargin(0.0f), VAlign_Center);
 		AddToColumn(GearColumn, GearTabRow, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 		GearGrid = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
-		for (int32 GridRow = 0; GridRow < MaxGearTiles / GearColumns; ++GridRow)
+		for (int32 GridRow = 0; GridRow < MaxGearRows; ++GridRow)
 		{
 			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 			for (int32 Column = 0; Column < GearColumns; ++Column)
@@ -642,8 +657,8 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		DetailSub = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
 		AddToColumn(DetailColumn, DetailSub, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
 		// S-58 step 3: the gear view's picture of the piece under the cursor
-		DetailPicture = MakeIcon(WidgetTree, PictureSize - 2.0f * PanelPadding);
-		UBorder *PictureFrame = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(PanelPadding), DetailPicture);
+		DetailPicture = MakeIcon(WidgetTree, PictureIconSize);
+		UBorder *PictureFrame = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(PictureInset), DetailPicture);
 		PictureFrame->SetHorizontalAlignment(HAlign_Center);
 		PictureFrame->SetVerticalAlignment(VAlign_Center);
 		DetailPictureBox = MakeSized(WidgetTree, PictureSize, PictureSize, PictureFrame);
@@ -776,6 +791,8 @@ void ULoadoutV6ScreenWidget::RefreshList()
 		UTexture2D *Texture = WoRIcons::Find(Each->Icon);
 		Texture = Texture ? Texture : WoRIcons::Find(Each->FallbackIcon);
 		Texture = Texture || Each->Kind != ELoadoutV6RowKind::Item ? Texture : WoRIcons::GetStoneSocket();
+		// S-58 step 3 (2c PIE 27): an item with no effect icon and no stone icon in the table (Healing Stone) shows the socket icon, never an empty box
+		Texture = Texture || Each->Kind != ELoadoutV6RowKind::Item ? Texture : WoRIcons::GetEmptySocket();
 		const bool bIcon = !bHeader && !bAdd && SetIcon(RowIcons[Index], Texture);
 		SetShown(RowIconBoxes[Index], !bHeader && !bAdd && (bIcon || Each->Kind == ELoadoutV6RowKind::Entry || Each->Kind == ELoadoutV6RowKind::Item));
 		RowNames[Index]->SetText(Each->Name);
@@ -788,6 +805,7 @@ void ULoadoutV6ScreenWidget::RefreshList()
 		FSlateFontInfo ChipFont = RowChips[Index]->GetFont();
 		ChipFont.Size = Each->Kind == ELoadoutV6RowKind::GearHeader ? CellsFontSize : SmallFontSize;
 		RowChips[Index]->SetFont(ChipFont);
+		SetShown(RowChipLabels[Index], Each->Kind == ELoadoutV6RowKind::GearHeader);
 		// the Skills chip is boxed; a header's right text (the cells, "3 of 10") is not
 		RowChipBoxes[Index]->SetBrush(bHeader ? MakeBox(FLinearColor::Transparent, FLinearColor::Transparent) : MakeBox(ScreenColor, TextColor));
 		SetShown(RowChipBoxes[Index], !Each->Chip.IsEmpty());

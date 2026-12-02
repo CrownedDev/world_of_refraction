@@ -135,6 +135,9 @@ private:
 	TArray<TObjectPtr<UBorder>> RowChipBoxes;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> RowChips;
+	// the small "Cells" before Gear's diamonds
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> RowChipLabels;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> RowArrows;
 	UPROPERTY(Transient)
