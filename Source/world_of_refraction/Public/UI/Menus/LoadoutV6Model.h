@@ -32,6 +32,8 @@ struct FLoadoutV6SetView
 {
 	TArray<FLoadoutV6SetPiece> Pieces;
 	FText SkillsLine;
+	int32 SkillsFilled = 0;
+	int32 SkillsTotal = 0;
 	TArray<FLoadoutV6SkillLine> Skills;
 	FText EmptySlotsLine;
 };
@@ -68,6 +70,7 @@ struct FLoadoutV6Row
 	FText Name;
 	FText Line;
 	FText Chip;
+	FLoadoutV2Icon Icon;
 	bool bDim = false;
 
 	bool IsHeader() const { return Kind == ELoadoutV6RowKind::GearHeader || Kind == ELoadoutV6RowKind::ItemsHeader; }
