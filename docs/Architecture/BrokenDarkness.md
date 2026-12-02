@@ -398,7 +398,8 @@ per-element pools.
   (a `Generic` spell is also accepted — it resolves to Darkness here). It is the **base
   pool**: seeded as the active pool on transform, and the rotation target when Darkness is
   re-absorbed. Castable only while it is the active pool — **not** always-on (see *single
-  active pool* below).
+  active pool* below) — or while the active element's pool holds no spell (S-55, Q-S55:
+  `FCombatLoadout::GetBDCastPool`).
 - **Element pools** — `FCombatLoadout::BDSpellPools`, a `TArray<FBDElementSpellPool>`
   (`FCombatLoadout.h`). Up to `MAX_BD_ELEMENT_POOLS` (7) pools — `Fire`, `Water`, `Earth`,
   `Wind`, `Light`, `Lightning`, `Void` — each holding up to `MAX_EQUIPPED_SLOT_POOL` (6)
