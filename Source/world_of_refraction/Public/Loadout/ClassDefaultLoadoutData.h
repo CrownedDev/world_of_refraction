@@ -96,9 +96,13 @@ struct WORLD_OF_REFRACTION_API FStartKitPick
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TObjectPtr<UWeaponData> OffHand = nullptr;
 
-	/** D-293.1 point 4: the gem in the weapon's crystal socket (its first augment), from the starter list's items; minted at run start (D-223). */
+	/** D-293.1 point 4: the gem in the weapon's crystal socket (its first augment): the member's own, socketed at trial start (Q-S33 point 10). */
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	FCrystalId Crystal;
+
+	/** S-33f (D-293.1): the Void Market's extra cells on top of the class's budget (UVoidMarketSubsystem::GetExtraStartCells);
+	 *  not saved: set where a pick is shown or saved (WoRGateKit::Save, the v5 page, the trial's default kit). */
+	int32 ExtraCells = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TArray<TObjectPtr<URingData>> Adapters;
