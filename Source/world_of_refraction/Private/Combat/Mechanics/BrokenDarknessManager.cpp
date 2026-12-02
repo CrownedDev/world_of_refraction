@@ -1052,7 +1052,10 @@ void UBrokenDarknessManager::DebugLogStrain() const
 #if !UE_BUILD_SHIPPING
 namespace
 {
-	UBrokenDarknessManager *FindCombatBDManager(UWorld *World, const TCHAR *Command, bool bTransformedOnly, const TCHAR *NoneMessage)
+	/** S-50: every combatant gets a manager (Character/CombatCharacter.cpp:34), so with no Pick a Broken Darkness member comes first;
+	 *  Pick is a combatant index (as listed) or part of an actor or character name. */
+	UBrokenDarknessManager *FindCombatBDManager(UWorld *World, const TCHAR *Command, bool bTransformedOnly, const TCHAR *NoneMessage,
+												const FString &Pick = FString())
 	{
 		if (!World)
 		{
@@ -1068,21 +1071,55 @@ namespace
 		}
 		TArray<AActor *> Combatants = Orchestrator->GetLocalParty();
 		Combatants.Append(Orchestrator->GetOpposingParty());
+		TArray<UBrokenDarknessManager *> Candidates;
+		FString List;
 		for (AActor *Actor : Combatants)
 		{
 			UBrokenDarknessManager *Mgr = Actor ? Actor->FindComponentByClass<UBrokenDarknessManager>() : nullptr;
 			if (Mgr && (!bTransformedOnly || Mgr->IsTransformed()))
 			{
-				return Mgr;
+				const UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>();
+				const UCharacterData *Data = CharComp ? CharComp->CharacterData : nullptr;
+				List += FString::Printf(TEXT(" [%d] %s (%s)%s"), Candidates.Num(), Data ? *Data->Name : TEXT("?"), *Actor->GetName(),
+										CharComp && CharComp->IsBrokenDarkness() ? TEXT(" BD") : TEXT(""));
+				Candidates.Add(Mgr);
 			}
 		}
-		UE_LOG(LogTemp, Warning, TEXT("[BrokenDarkness] %s: %s"), Command, NoneMessage);
+		UE_LOG(LogTemp, Display, TEXT("[BrokenDarkness] %s: combatants with a manager:%s"), Command, *List);
+		const auto IsPicked = [&Pick, &Candidates](int32 Index)
+		{
+			const UBrokenDarknessManager *Mgr = Candidates[Index];
+			const UCharacterDataComponent *CharComp = Mgr->GetOwner()->FindComponentByClass<UCharacterDataComponent>();
+			if (Pick.IsEmpty())
+			{
+				return CharComp && CharComp->IsBrokenDarkness();
+			}
+			if (Pick.IsNumeric())
+			{
+				return Index == FCString::Atoi(*Pick);
+			}
+			const UCharacterData *Data = CharComp ? CharComp->CharacterData : nullptr;
+			return Mgr->GetOwner()->GetName().Contains(Pick) || (Data && Data->Name.Contains(Pick));
+		};
+		for (int32 Index = 0; Index < Candidates.Num(); ++Index)
+		{
+			if (IsPicked(Index))
+			{
+				return Candidates[Index];
+			}
+		}
+		if (Pick.IsEmpty() && Candidates.Num() > 0)
+		{
+			return Candidates[0];
+		}
+		UE_LOG(LogTemp, Warning, TEXT("[BrokenDarkness] %s: %s"), Command, Pick.IsEmpty() ? NoneMessage : *FString::Printf(TEXT("no combatant matches '%s'"), *Pick));
 		return nullptr;
 	}
 
-	void RunAbsorptionSnapshotCommand(UWorld *World)
+	void RunAbsorptionSnapshotCommand(const TArray<FString> &Args, UWorld *World)
 	{
-		UBrokenDarknessManager *BDManager = FindCombatBDManager(World, TEXT("wor.BrokenDarkness.Print"), /*bTransformedOnly=*/false, TEXT("no BrokenDarknessManager among combatants"));
+		UBrokenDarknessManager *BDManager = FindCombatBDManager(World, TEXT("wor.BrokenDarkness.Print"), /*bTransformedOnly=*/false,
+																TEXT("no BrokenDarknessManager among combatants"), FString::Join(Args, TEXT(" ")));
 		if (!BDManager)
 		{
 			return;
@@ -1120,12 +1157,12 @@ namespace
 	}
 }
 
-static FAutoConsoleCommandWithWorld GAbsorptionSnapshotCommand(
+static FAutoConsoleCommandWithWorldAndArgs GAbsorptionSnapshotCommand(
 	TEXT("wor.BrokenDarkness.Print"),
-	TEXT("Log a Broken Darkness actor's absorption breakdown (base rate, Efficiency factor, rate, energy) ")
+	TEXT("[index | name] Log a Broken Darkness actor's absorption breakdown (base rate, Efficiency factor, rate, energy) ")
 	TEXT("for sample attack energy costs across parry + block — inspect the Efficiency-scaled curve without ")
-	TEXT("triggering an exact parry. Resolves the first BD among the active combat's combatants."),
-	FConsoleCommandWithWorldDelegate::CreateStatic(&RunAbsorptionSnapshotCommand));
+	TEXT("triggering an exact parry. Lists the combatants; with no argument picks the first Broken Darkness member (S-50)."),
+	FConsoleCommandWithWorldAndArgsDelegate::CreateStatic(&RunAbsorptionSnapshotCommand));
 
 static FAutoConsoleCommandWithWorld GTestBDRevertCommand(
 	TEXT("wor.BrokenDarkness.Revert"),
