@@ -245,6 +245,11 @@ void UTrialRunSubsystem::StartRunGearAndGold()
     {
         Save->ClearRunGold(GetGameInstance()->GetWorld());
     }
+    // S-32 (Q-S31.1): the Starting Prisms upgrade; the wallet carries it through the travel as any run Gold (BankWallet)
+    if (const UVoidMarketSubsystem *Market = GetGameInstance()->GetSubsystem<UVoidMarketSubsystem>())
+    {
+        RunRewards::PayRunStartToPlayers(GetGameInstance()->GetWorld(), Market->GetStartingRunPrisms());
+    }
     // D-111, Q-314, D-137
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {

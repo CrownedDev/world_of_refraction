@@ -126,6 +126,17 @@ int32 RunRewards::PayWinToPlayers(UWorld *World, int32 Amount)
 	return Paid;
 }
 
+int32 RunRewards::PayRunStartToPlayers(UWorld *World, int32 Amount)
+{
+	if (Amount <= 0)
+	{
+		return 0;
+	}
+	const int32 Paid = ForEachPlayerWallet(World, [Amount](UCurrencyComponent &Wallet) { Wallet.Add(ECurrencyType::Gold, Amount); });
+	UE_LOG(LogWoR, Log, TEXT("[RunRewards] The run starts with %d run Prism(s) for %d player(s) (Void Market, S-32)"), Amount, Paid);
+	return Paid;
+}
+
 int32 RunRewards::PayRunEndToPlayers(UWorld *World, const FRunPayout &Payout)
 {
 	if (Payout.IsEmpty())
