@@ -32,6 +32,7 @@
 #include "UI/Menus/VendorScreenModel.h"
 #include "UI/Menus/VendorScreenWidget.h"
 #include "UI/Menus/YesNoBox.h"
+#include "UI/WoRIconTable.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialGate.h"
@@ -468,6 +469,56 @@ void FVendorScreenSpec::Define()
 			TestFalse(TEXT("nothing on apparel yet"), WoRVendorScreen::PassesFilter(SpearRow, Filters[4]) || WoRVendorScreen::PassesFilter(*GemRow, Filters[4]));
 		}
 		Pool->EndRunLayer();
+	});
+
+	It("S-31c: an empty chip focuses nothing and A asks nothing; rings on sale use the Ring picture; Sell gear tiles have the tier badge", [this]()
+	{
+		UTrialRunSubsystem *Run = TestWorld->GetSubsystem<UTrialRunSubsystem>();
+		UClassDefaultLoadoutData *Table = NewObject<UClassDefaultLoadoutData>(GetTransientPackage());
+		UWoRIconTable *Icons = NewObject<UWoRIconTable>(GetTransientPackage());
+		if (!Inventory || !TestTrue(TEXT("setup"), Run && Table && Icons)) return;
+		UTexture2D *const Frame = NewObject<UTexture2D>(GetTransientPackage());
+		UTexture2D *const Badge = NewObject<UTexture2D>(GetTransientPackage());
+		Icons->EmptySocket = Frame;
+		Icons->ElementBadges.Add(ESpellElement::Fire, Badge);
+		WoRIcons::SetActiveForTests(Icons);
+		Table->StarterList.Weapons = {Spear};
+		Table->StarterList.Items = {VENDOR_SCREEN_GEM};
+		Run->SetClassDefaultLoadouts(Table);
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), VENDOR_SCREEN_RUN_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
+		Pool->BeginRunLayer();
+		Wallet()->Add(ECurrencyType::Gold, VENDOR_SCREEN_WALLET);
+
+		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::PortalBuy, EMerchantType::PortalShop);
+		if (!TestNotNull(TEXT("screen created"), Screen) || !TestEqual(TEXT("All, weapon, adapter, item, apparel"), Screen->GetFilters().Num(), 5))
+		{
+			Pool->EndRunLayer();
+			WoRIcons::SetActiveForTests(nullptr);
+			return;
+		}
+		Screen->SelectRow(VENDOR_SCREEN_SPEAR_ROW);
+		Screen->PickFilter(4);
+		TestTrue(TEXT("apparel: no tile shown"), Screen->GetShownRows().IsEmpty());
+		Screen->Confirm();
+		TestFalse(TEXT("A on nothing asks nothing (the old tile isn't focused)"), Screen->IsConfirming() || (Screen->GetYesNoBox() && Screen->GetYesNoBox()->IsOpen()));
+		TestFalse(TEXT("and buys nothing"), Owns(Key(), Spear));
+		TestTrue(TEXT("the Adapter chip shows the ring picture"),
+				 WoRVendorScreen::GetFilterIcon(Screen->GetFilters()[2]).Kind == EWoRIconKind::Ring);
+		Pool->EndRunLayer();
+
+		FWoRIcon Ring = WoRIcons::MakeAdapterIcon(ESpellElement::Fire, FText());
+		Ring.Kind = EWoRIconKind::Ring;
+		TestTrue(TEXT("no Ring picture in the table: the adapter frame"), WoRIcons::Find(Ring) == Frame);
+		UTexture2D *const RingPicture = NewObject<UTexture2D>(GetTransientPackage());
+		Icons->Ring = RingPicture;
+		TestTrue(TEXT("with one: the Ring picture"), WoRIcons::Find(Ring) == RingPicture);
+		TestTrue(TEXT("a ring keeps its element centre"), WoRIcons::FindCentre(Ring) == Badge);
+		TestTrue(TEXT("a ring is in the Adapter group"), WoRVendorScreen::GetStockGroup([&Ring]() { FVendorScreenRow Row; Row.Icon = Ring; return Row; }()) == EVendorStockGroup::Adapter);
+
+		const FVendorScreenPage Sell = WoRVendorScreen::BuildPage(World(), EMerchantType::Blacksmith, EVendorScreenTab::Sell, Key());
+		const int32 DaggerRow = FindGear(Sell, IdOf(Dagger));
+		TestTrue(TEXT("a Sell gear tile has the hex badge"), Sell.Rows.IsValidIndex(DaggerRow) && Sell.Rows[DaggerRow].bTierBadge);
+		WoRIcons::SetActiveForTests(nullptr);
 	});
 
 	It("B-608: a click on a Buy row only selects it, its + adds; on another service a click on the selected row is A", [this]()
