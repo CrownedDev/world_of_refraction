@@ -218,6 +218,39 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("Q-S33 point 10: sockets the Gate set's gem from the member's own, gives it back at the next start, and leaves the socket empty with none owned", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const FCrystalId Unowned(ECrystalType::Sapphire, EItemTier::F_Tier);
+		FClassDefaultLoadout StartKit;
+		FClassDefaultPiece &Picked = StartKit.Pieces.AddDefaulted_GetRef();
+		Picked.Piece = KitAsset;
+		Picked.Crystal = KIT_TEST_GEM;
+		TrialRun->SetStartKit(Key(), StartKit);
+		Pool->CarryOrStore(Key(), KIT_TEST_GEM, 1);
+		const auto OwnedGems = [this]() { return Pool->GetCarriedCount(Key(), KIT_TEST_GEM) + Pool->GetStoredCount(KIT_TEST_GEM); };
+		const int32 Before = OwnedGems();
+
+		for (int32 Run = 0; Run < 2; ++Run)
+		{
+			TrialRun->StartRunGearAndGold();
+			const FWeaponInventoryEntry *Kit = Pool->FindWeaponInPool(KitSwordID());
+			if (!TestNotNull(TEXT("the kit sword"), Kit)) return;
+			TestTrue(TEXT("its own garnet socketed"), Kit->AttachedItem.IsCrystal() && Kit->AttachedItem.Crystal.Id == KIT_TEST_GEM);
+			TestFalse(TEXT("as the member's own gem, not a prebuilt one"), Kit->bPrebuilt);
+			TestEqual(TEXT("taken from the inventory, once (the last start's given back first)"), OwnedGems(), Before - 1);
+			Pool->EndRunLayer();
+		}
+
+		Picked.Crystal = Unowned;
+		TrialRun->SetStartKit(Key(), StartKit);
+		TrialRun->StartRunGearAndGold();
+		const FWeaponInventoryEntry *Bare = Pool->FindWeaponInPool(KitSwordID());
+		TestTrue(TEXT("a gem it doesn't own: the socket stays empty"), Bare && Bare->AttachedItem.IsEmpty());
+		TestEqual(TEXT("and the garnet is back"), OwnedGems(), Before);
+		Pool->EndRunLayer();
+	});
+
 	It("keeps the character's own evolution and innate spells", [this]()
 	{
 		if (!Pool || !TrialRun) return;

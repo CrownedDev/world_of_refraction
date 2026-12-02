@@ -278,6 +278,27 @@ void UPoolSubsystem::ResetClassDefaultKit(FName CharacterKey, const FClassDefaul
 	{
 		Freed += ResetKitPiece(*this, IDs.Pieces[Index]);
 		Freed += IDs.OffHands.IsValidIndex(Index) ? ResetKitPiece(*this, IDs.OffHands[Index]) : 0;
+		// Q-S33 point 10: the set's gem is the member's own, from its pouch else home storage; the next reset gives it back (FreeKitSocket)
+		const FCrystalId &Gem = Kit.Pieces[Index].Crystal;
+		const FWeaponInventoryEntry *Weapon = Gem.Type != ECrystalType::None ? FindWeaponInPool(IDs.Pieces[Index]) : nullptr;
+		if (!Weapon || !Weapon->Weapon)
+		{
+			continue;
+		}
+		const bool bFits = CrystalTypeHelpers::IsGemType(Gem.Type) && GearSockets::AcceptsCrystal(Weapon->Weapon->AcceptedCrystalType, Gem.Type);
+		if (bFits && (TakeCarried(CharacterKey, Gem, 1) > 0 || TakeStored(Gem, 1) > 0))
+		{
+			FWeaponInventoryEntry Socketed = *Weapon;
+			Socketed.AttachedItem.Kind = EAttachedItemKind::Crystal;
+			Socketed.AttachedItem.Crystal = FCrystalAttachment(Gem, ItemIdentity::GetMaxDurability(Gem));
+			UpdateWeapon(Socketed);
+			UE_LOG(LogWoRLoadout, Log, TEXT("[ClassDefaults] %s: its own %s socketed in its kit weapon"), *CharacterKey.ToString(), *ItemIdentity::GetDisplayName(Gem));
+		}
+		else
+		{
+			UE_LOG(LogWoRLoadout, Warning, TEXT("[ClassDefaults] %s owns no %s its kit weapon takes: the socket stays empty"), *CharacterKey.ToString(),
+				   *ItemIdentity::GetDisplayName(Gem));
+		}
 	}
 	// shortcut: apparel only has its socket cleared (its crystal goes to storage, AttachToApparel), not its tier reset; kit apparel is F tier and a wipe can't drop it lower.
 	for (const FGuid &ID : IDs.Apparel)
