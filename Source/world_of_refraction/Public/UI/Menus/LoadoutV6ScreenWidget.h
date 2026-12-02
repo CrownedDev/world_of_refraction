@@ -266,6 +266,9 @@ private:
 	TArray<TObjectPtr<UWidget>> TileLocks;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> TileCounts;
+	// a placed skill's number, in an accent badge top-right (3_skills.png)
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> TileNumbers;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> GearEmpty;
 	UPROPERTY(Transient)

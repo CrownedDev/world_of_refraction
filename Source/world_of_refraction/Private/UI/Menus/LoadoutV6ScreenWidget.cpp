@@ -891,8 +891,9 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			for (int32 Column = 0; Column < GearColumns; ++Column)
 			{
 				UOverlay *Layers = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+				// S-58 step 5 (3c PIE 63): the icon in a box of its own size, centred in the whole tile
 				UImage *Icon = MakeIcon(WidgetTree, TileIconSize);
-				AddLayer(Layers, Icon, HAlign_Center, VAlign_Center);
+				AddLayer(Layers, MakeSized(WidgetTree, TileIconSize, TileIconSize, Icon), HAlign_Center, VAlign_Center);
 				UTextBlock *Tier = MakeText(WidgetTree, SmallFontSize, ScreenColor, true);
 				Tier->SetJustification(ETextJustify::Center);
 				UBorder *TierChip = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
@@ -909,9 +910,20 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 				AddLayer(Layers, Lock, HAlign_Right, VAlign_Top);
 				UTextBlock *Count = MakeText(WidgetTree, SmallFontSize, TextColor, true);
 				AddLayer(Layers, Count, HAlign_Right, VAlign_Bottom);
-				UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(TileInset), Layers);
-				Frame->SetHorizontalAlignment(HAlign_Fill);
-				Frame->SetVerticalAlignment(VAlign_Fill);
+				UTextBlock *Number = MakeText(WidgetTree, SmallFontSize, TextColor, true);
+				Number->SetJustification(ETextJustify::Center);
+				UBorder *NumberBadge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+				NumberBadge->SetBrush(MakeBox(FocusColor, CyanColor));
+				NumberBadge->SetPadding(FMargin(0.0f));
+				NumberBadge->SetHorizontalAlignment(HAlign_Center);
+				NumberBadge->SetVerticalAlignment(VAlign_Center);
+				NumberBadge->SetContent(Number);
+				AddLayer(Layers, MakeSized(WidgetTree, TierChipSize, TierChipSize, NumberBadge), HAlign_Right, VAlign_Top);
+				// not MakeBorder: its top alignment goes into the content slot as the content is set, and the tile's layers must fill it
+				UBorder *Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+				Frame->SetBrush(MakeBox(PlateColor, OffColor));
+				Frame->SetPadding(FMargin(TileInset));
+				Frame->SetContent(Layers);
 				UWidget *Box = MakeSized(WidgetTree, TileSize, TileSize, Frame);
 				AddToRow(Line, Box, FMargin(0.0f, 0.0f, TileGap, 0.0f));
 				TileBoxes.Add(Box);
@@ -921,6 +933,7 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 				TileTicks.Add(Tick);
 				TileLocks.Add(Lock);
 				TileCounts.Add(Count);
+				TileNumbers.Add(Number);
 			}
 			GearGrid->AddChild(Line);
 			if (UScrollBoxSlot *LineSlot = Cast<UScrollBoxSlot>(Line->Slot))
@@ -1425,9 +1438,10 @@ void ULoadoutV6ScreenWidget::RefreshSkills()
 		TileIcons[Index]->SetColorAndOpacity(bLocked ? LockedIconTint : FLinearColor::White);
 		TileTiers[Index]->SetText(Tile->Skill ? WoRGameNames::GetTierLetter(Tile->Skill->Tier) : FText::GetEmpty());
 		SetShown(TileTiers[Index]->GetParent(), Tile->Skill != nullptr);
-		// the place number where the gear view puts its tick; a copy is marked as one (D-301)
-		TileTicks[Index]->SetText(FText::AsNumber(Tile->Number));
-		SetShown(TileTicks[Index], Tile->IsPlaced());
+		// the place number in its badge top-right (3_skills.png; a placed skill is never locked); a copy is marked as one (D-301)
+		SetShown(TileTicks[Index], false);
+		TileNumbers[Index]->SetText(FText::AsNumber(Tile->Number));
+		SetShown(TileNumbers[Index]->GetParent(), Tile->IsPlaced());
 		SetShown(TileLocks[Index], bLocked);
 		TileCounts[Index]->SetText(Tile->bCopy ? LOCTEXT("TileCopy", "copy") : FText::GetEmpty());
 	}
@@ -1587,6 +1601,8 @@ bool ULoadoutV6ScreenWidget::ShowGridSlot(int32 Index, int32 Count)
 		SetShown(GearGridRows[Index / GearColumns], Index < Shown);
 	}
 	SetShown(TileBoxes[Index], Index < Shown);
+	// only the skills view shows a place number; it sets it after this
+	SetShown(TileNumbers[Index]->GetParent(), false);
 	const bool bFilled = Index < Count;
 	if (!bFilled)
 	{
