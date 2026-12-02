@@ -14,6 +14,18 @@ TOptional<FUIInputConfig> UWoRActivatableWidget::GetDesiredInputConfig() const
 						  /*bHideCursorDuringViewportCapture=*/false);
 }
 
+FReply UWoRActivatableWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
+{
+	const FReply Reply = Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+	if (Reply.IsEventHandled())
+	{
+		return Reply;
+	}
+	// S-31c: a click on empty screen space would bubble to the game viewport, which takes keyboard focus and the arrows stop working
+	UWidget *Target = GetDesiredFocusTarget();
+	return FReply::Handled().SetUserFocus(Target ? Target->TakeWidget() : TakeWidget(), EFocusCause::Mouse);
+}
+
 void UWoRActivatableWidget::ShowCursorNextTick()
 {
 	UWorld *World = GetWorld();
