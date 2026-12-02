@@ -1235,6 +1235,11 @@ FLoadoutV2Icon WoRLoadoutV2::MakeAdapterIcon(const FRingInventoryEntry &Adapter)
 	return WoRIcons::MakeAdapterIcon(Element, WoRGameNames::GetAdapterName(Adapter.Ring, Socket));
 }
 
+FText WoRLoadoutV2::GetAttachmentName(const FRuntimeAttachedItem &Item)
+{
+	return LoadoutV2Build::AttachmentName(Item);
+}
+
 bool WoRLoadoutV2::GetAttachmentTier(const FRuntimeAttachedItem &Item, EItemTier &OutTier)
 {
 	if (Item.IsEmpty())
