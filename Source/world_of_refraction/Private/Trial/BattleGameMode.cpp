@@ -821,8 +821,10 @@ void ABattleGameMode::NoteDroppedDuplicate(UTrialRunSubsystem &TrialRun, const U
         // TODO: co-op (D-103): a guest's duplicate keeps both (Add); its own prompt needs the choice sent to its machine.
         return;
     }
-    TrialRun.AddPendingDuplicate(Duplicate);
-    UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] %s already has a %s: the choice waits on the trial map (B-570)"), *Duplicate.CharacterKey.ToString(), *Weapon->GetName());
+    // S-35 (D-293.7): every drop goes to the inventory, where a run's copy can be converted to Essence; the duplicate prompt is retired.
+    // OBSOLETE: the queue (AddPendingDuplicate), TrialDuplicates::OpenNextPrompt and UDuplicateDropWidget stay until Crown's PIE pass.
+    UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] %s already has a %s: both are kept; Convert to Essence is in the inventory (S-35)"),
+           *Duplicate.CharacterKey.ToString(), *Weapon->GetName());
 }
 
 bool ABattleGameMode::ShowResults(const FCombatResult &Result)

@@ -34,6 +34,7 @@ namespace TrialDuplicates
 	WORLD_OF_REFRACTION_API int32 ConvertKnownSkill(AActor *Receiver, const USkillDataBase *Skill);
 	WORLD_OF_REFRACTION_API FText GetConvertedLine(const FTrialDropView &Drop, int32 Essence);
 
+	// OBSOLETE (S-35, D-293.7): nothing queues a duplicate now (every drop goes to the inventory); deleted after Crown's PIE pass.
 	WORLD_OF_REFRACTION_API bool OpenNextPrompt(APlayerController *PC);
 
 	WORLD_OF_REFRACTION_API FString GetDuplicatesString(const UTrialRunSubsystem &TrialRun, const UPoolSubsystem *Pool);
