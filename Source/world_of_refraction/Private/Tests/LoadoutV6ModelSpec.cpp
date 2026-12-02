@@ -1,6 +1,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/SpellPoolConstants.h"
 #include "Skills/Definitions/SpellData.h"
@@ -114,6 +116,44 @@ void FLoadoutV6ModelSpec::Define()
 		Weapons.Items.SetNum(V6_ITEMS);
 		Weapons.ItemSlots = V6_ITEM_SLOTS;
 		TestEqual(TEXT("Items line"), WoRLoadoutV6::GetItemsLine(Weapons).ToString(), FString(TEXT("Items · 3 of 10")));
+	});
+
+	It("S-58 step 2c: a weapon's numbers (Power, Speed, Element, Cells) and every entry's cells add up to the Gear total", [this]()
+	{
+		constexpr int32 V6_POWER = 12;
+		constexpr int32 V6_SPEED = 2;
+		UWeaponData *Blade = NewObject<UWeaponData>(GetTransientPackage());
+		Blade->Power = V6_POWER;
+		Blade->BaseStatBonus.BonusActionSpeed = V6_SPEED;
+		FCombatLoadout Loadout;
+		Loadout.PrimarySlotType = EPrimarySlotType::Weapon;
+		Loadout.PrimaryWeapon.WeaponEntry.Weapon = Blade;
+		Loadout.SecondarySlotType = ESecondarySlotType::Weapon;
+		Loadout.SecondaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		FRingLoadoutEntry &Ring = Loadout.RingLoadout.AddDefaulted_GetRef();
+		Ring.RingEntry.Ring = NewObject<URingData>(GetTransientPackage());
+		const FLoadoutV2WeaponsPage Weapons = WoRLoadoutV2::BuildWeaponsPage(Loadout, ECharacterClass::Generic);
+		if (!TestEqual(TEXT("two weapons and an adapter"), Weapons.Entries.Num(), 3))
+		{
+			return;
+		}
+		int32 Cells = 0;
+		for (const FLoadoutV2Entry &Entry : Weapons.Entries)
+		{
+			const int32 EntryCells = WoRLoadoutV6::GetEntryCells(Loadout, ECharacterClass::Generic, Entry);
+			TestTrue(TEXT("each entry costs cells"), EntryCells > 0);
+			Cells += EntryCells;
+		}
+		TestEqual(TEXT("the entries' cells are the Gear total (v2's CellsUsed)"), Cells, Weapons.CellsUsed);
+
+		const FLoadoutV6SetView View = WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Generic, Weapons, FLoadoutV2SkillsPage(), 0);
+		TArray<FString> Shown;
+		for (const FLoadoutV6Stat &Stat : View.Stats)
+		{
+			Shown.Add(FString::Printf(TEXT("%s=%s"), *Stat.Label.ToString(), *Stat.Value.ToString()));
+		}
+		TestEqual(TEXT("the main weapon's numbers, in the mockup's order"), FString::Join(Shown, TEXT(",")),
+				  FString::Printf(TEXT("Power=%d,Speed=+%d,Element=None,Cells=%d"), V6_POWER, V6_SPEED, WoRLoadoutV6::GetEntryCells(Loadout, ECharacterClass::Generic, Weapons.Entries[0])));
 	});
 
 	It("S-58 step 2: the overview's left list: Gear with its cells, entries with their chips, Add gear, Items, item rows, Add item", [this]()

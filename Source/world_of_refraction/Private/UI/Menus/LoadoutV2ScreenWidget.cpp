@@ -3957,6 +3957,8 @@ void ULoadoutV2ScreenWidget::NativeOnFocusLost(const FFocusEvent &InFocusEvent)
 
 void ULoadoutV2ScreenWidget::NativeOnDeactivated()
 {
+	// S-58 step 2c: an options request is for the next activation only, never a later unrelated one
+	bOptionsOnActivate = false;
 	StopHold();
 	for (const FItemFade &Fade : ItemFades)
 	{
