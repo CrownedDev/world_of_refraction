@@ -2712,18 +2712,42 @@ int32 UInventoryComponent::DebugBreakFixedCrystals()
 int32 UInventoryComponent::DebugWearPrimaryCrystal(int32 Amount)
 {
     const FCombatLoadout *Active = SavedLoadouts.IsValidIndex(ActiveLoadoutIndex) ? &SavedLoadouts[ActiveLoadoutIndex] : nullptr;
-    const FGuid GearID = Active ? Active->PrimaryWeapon.WeaponEntry.PersistentID : FGuid();
-    FWeaponInventoryEntry *Weapon = GearID.IsValid() ? Weapons.FindByPredicate([&GearID](const FWeaponInventoryEntry &Entry) { return Entry.PersistentID == GearID; }) : nullptr;
-    if (!Weapon || Weapon->AttachedItem.IsEmpty())
+    // 5b PIE 94: the active loadout's first piece with a socketed gem, whatever its kind (an evolution line first has no main weapon)
+    TArray<FGuid> Worn;
+    if (Active)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] DebugWearPrimaryCrystal: %s has no main weapon with a socketed piece in its active loadout."), *GetNameSafe(GetOwner()));
+        Worn = {Active->PrimaryWeapon.WeaponEntry.PersistentID, Active->PrimaryRing.RingEntry.PersistentID, Active->SecondaryWeapon.WeaponEntry.PersistentID};
+        for (const FRingLoadoutEntry &Ring : Active->RingLoadout)
+        {
+            Worn.Add(Ring.RingEntry.PersistentID);
+        }
+    }
+    FGuid GearID;
+    FRuntimeAttachedItem *Socket = nullptr;
+    UObject *Piece = nullptr;
+    for (const FGuid &Id : Worn)
+    {
+        FWeaponInventoryEntry *Weapon = Id.IsValid() ? Weapons.FindByPredicate([&Id](const FWeaponInventoryEntry &Entry) { return Entry.PersistentID == Id; }) : nullptr;
+        FRingInventoryEntry *Ring = Id.IsValid() && !Weapon ? Rings.FindByPredicate([&Id](const FRingInventoryEntry &Entry) { return Entry.PersistentID == Id; }) : nullptr;
+        FRuntimeAttachedItem *Attached = Weapon ? &Weapon->AttachedItem : Ring ? &Ring->AttachedItem : nullptr;
+        if (Attached && !Attached->IsEmpty())
+        {
+            GearID = Id;
+            Socket = Attached;
+            Piece = Weapon ? static_cast<UObject *>(Weapon->Weapon) : static_cast<UObject *>(Ring->Ring);
+            break;
+        }
+    }
+    if (!Socket)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] DebugWearPrimaryCrystal: %s has no worn weapon or adapter with a socketed piece in its active loadout."), *GetNameSafe(GetOwner()));
         return INDEX_NONE;
     }
-    const int32 Before = Weapon->AttachedItem.GetCurrentDurability();
-    Weapon->AttachedItem.ApplyWear(Amount);
-    const int32 After = Weapon->AttachedItem.GetCurrentDurability();
+    const int32 Before = Socket->GetCurrentDurability();
+    Socket->ApplyWear(Amount);
+    const int32 After = Socket->GetCurrentDurability();
     UE_LOG(LogTemp, Display, TEXT("[InventoryComponent] DebugWearPrimaryCrystal: %s's %s, %d -> %d of %d (asked %d)"), *GetNameSafe(GetOwner()),
-           *GetNameSafe(Weapon->Weapon), Before, After, Weapon->AttachedItem.GetMaxDurability(), Amount);
+           *GetNameSafe(Piece), Before, After, Socket->GetMaxDurability(), Amount);
     HandleGearSocketChanged(GearID);
     BroadcastInventoryChanged(EInventoryChangeType::Equipped);
     return After;

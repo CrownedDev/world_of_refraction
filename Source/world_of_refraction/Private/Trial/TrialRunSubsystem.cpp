@@ -54,6 +54,8 @@
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Currency/MentorTokens.h"
+#include "Currency/CurrencyComponent.h"
+#include "Player/WoRPlayerState.h"
 
 namespace
 {
@@ -1675,7 +1677,12 @@ void UTrialRunSubsystem::AbandonRun()
         UE_LOG(LogWoR, Warning, TEXT("[TrialRun] Can't quit the run: no HubLevel (DefaultGame.ini)"));
         return;
     }
-    UE_LOG(LogWoR, Log, TEXT("[TrialRun] The run is quit: %s is lost, the end pays nothing (D-176)"), *RunRewards::GetPayoutString(GetRunEndPayout()));
+    // S-32 PIE: the tally is the run end's payout (hub Gold, D-159), not the wallet; the player's run Prisms are its Gold, cleared on the way home
+    const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
+    const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
+    const UCurrencyComponent *Wallet = Player ? Player->GetWallet() : nullptr;
+    UE_LOG(LogWoR, Log, TEXT("[TrialRun] The run is quit: the end's payout (%s) is lost, and the %d run Prism(s) in your wallet go (D-176)"),
+           *RunRewards::GetPayoutString(GetRunEndPayout()), Wallet ? Wallet->GetBalance(ECurrencyType::Gold) : 0);
     bAbandoned = true;
     ExitTrialNextTick();
 }

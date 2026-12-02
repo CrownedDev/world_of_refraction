@@ -6,7 +6,6 @@
 #include "Combat/TurnManager.h"
 #include "Combat/WoRFightSubsystem.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
 #include "HAL/IConsoleManager.h"
 #include "Skills/Effects/ActiveSkillEffect.h"
 #include "Skills/Effects/SkillEffectManager.h"
@@ -63,12 +62,13 @@ namespace
 {
     constexpr float DEBUG_APPLY_EFFECT_VALUE = 10.0f;
     constexpr int32 DEBUG_APPLY_EFFECT_TURNS = 3;
+    constexpr int32 DEBUG_APPLY_EFFECT_ID_BASE = 990000;  // debug range; identity also keys on the source (D-053), so a real effect's copy isn't touched
 
     // S-30: put one effect kind on a fighter so the editor can screenshot its badge; testing only
     FAutoConsoleCommandWithWorldAndArgs GApplyEffectCmd(
         TEXT("wor.Debug.ApplyEffect"),
         TEXT("DEBUG (S-30 badges): wor.Debug.ApplyEffect <Kind> [target name] puts a 3-turn effect of that ESkillEffectType (e.g. DOT, SpeedDebuff, MindBuff) ")
-            TEXT("on a fighter in the current fight (default the acting one), through USkillEffectManager::ApplyEffect. Testing only."),
+            TEXT("on a fighter in the current fight (default the acting one; else its character or actor name, or 'enemy' for the first enemy), through USkillEffectManager::ApplyEffect. Testing only."),
         FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World)
         {
             const UEnum *Kinds = StaticEnum<ESkillEffectType>();
@@ -89,10 +89,20 @@ namespace
             }
             const FString Name = Args.Num() > 1 ? FString::Join(TArray<FString>(Args.GetData() + 1, Args.Num() - 1), TEXT(" ")) : FString();
             AActor *Target = Name.IsEmpty() ? Turns->GetCurrentActor() : nullptr;
-            for (TActorIterator<AActor> It(World); It && !Target && !Name.IsEmpty(); ++It)
+            // 5b PIE: "enemy" is the opposing team's first fighter; else a fighter's character name or its actor name
+            if (Name.Equals(TEXT("enemy"), ESearchCase::IgnoreCase))
             {
-                const UCharacterDataComponent *Data = It->FindComponentByClass<UCharacterDataComponent>();
-                Target = Data && Data->CharacterData && Data->CharacterData->Name.Equals(Name, ESearchCase::IgnoreCase) ? *It : nullptr;
+                const TArray<AActor *> Enemies = Turns->GetTeamMembers(TurnManagerTeams::OPPOSING_TEAM_INDEX);
+                Target = Enemies.IsEmpty() ? nullptr : Enemies[0];
+            }
+            for (int32 Team : {TurnManagerTeams::LOCAL_TEAM_INDEX, TurnManagerTeams::OPPOSING_TEAM_INDEX})
+            {
+                for (AActor *Fighter : Target || Name.IsEmpty() ? TArray<AActor *>() : Turns->GetTeamMembers(Team))
+                {
+                    const UCharacterDataComponent *Data = Fighter ? Fighter->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+                    const bool bNamed = Data && Data->CharacterData && Data->CharacterData->Name.Equals(Name, ESearchCase::IgnoreCase);
+                    Target = Target ? Target : bNamed || (Fighter && Fighter->GetName().Equals(Name, ESearchCase::IgnoreCase)) ? Fighter : nullptr;
+                }
             }
             if (!Target)
             {
@@ -100,6 +110,8 @@ namespace
                 return;
             }
             FActiveSkillEffect Effect;
+            // 5b PIE: each kind its own identity, so a second kind is added, not a refresh of the first (FindEffectByIdentity)
+            Effect.EffectID = DEBUG_APPLY_EFFECT_ID_BASE + static_cast<int32>(Kind);
             Effect.EffectName = Kinds->GetNameStringByValue(Kind);
             Effect.EffectType = static_cast<ESkillEffectType>(Kind);
             Effect.EffectValue = DEBUG_APPLY_EFFECT_VALUE;
