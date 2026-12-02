@@ -1204,7 +1204,11 @@ void FCommandMenuKeysSpec::Define()
 				Menu->PressMenuKey(EPieMenuCategory::Back);
 			}
 			Menu->PressMenuKey(EPieMenuCategory::Skills);
-			Press(Down);
+			// the kinds list re-lights the kind last opened, so step down until Refractions is lit
+			for (int32 Step = 0; Step < MENU_KEYS_MAX_FORWARD_STEPS && !LitLabel().Contains(TEXT("Refractions")); ++Step)
+			{
+				Press(Down);
+			}
 			return LitLabel().Contains(TEXT("Refractions"));
 		};
 		const auto ForwardToTargetPick = [this, &Press](EBattleMenuNav Forward)
