@@ -495,9 +495,17 @@ void UBattleHUDWidget::SetMarkedTarget(AActor *Target)
 	const int32 Marked = GetMarkedCardIndex();
 	for (int32 Index = 0; Index < Cards.Num(); ++Index)
 	{
-		if (!Cards[Index].bParty && Cards[Index].Frame)
+		FBattleHUDCard &Card = Cards[Index];
+		if (!Card.bParty && Card.Frame)
 		{
-			Cards[Index].Frame->SetVisibility(Index == Marked ? ESlateVisibility::Hidden : ESlateVisibility::Collapsed);
+			Card.Frame->SetVisibility(Index == Marked ? ESlateVisibility::Hidden : ESlateVisibility::Collapsed);
+		}
+		// S-57: a lit ally has no marker over its head (GetMarkedCardIndex is enemies only), so its party card lights
+		const bool bTargeted = Card.bParty && Target && Card.Actor.Get() == Target;
+		if (bTargeted != Card.bTargeted)
+		{
+			Card.bTargeted = bTargeted;
+			BattleHUDCard::Push(Card);
 		}
 	}
 	UWorld *World = GetWorld();
@@ -1724,6 +1732,8 @@ FString UBattleHUDWidget::GetBattleHUDString() const
 	Out += FString::Printf(TEXT("\n  target marker (%s): %s"), BoundMenu.IsValid() ? TEXT("follows the picker") : TEXT("no picker bound"), Cards.IsValidIndex(Marked) ? *FString::Printf(TEXT("%s (%s)"), *Cards[Marked].Name.ToString(),
 																									   *Cards[Marked].TierLine.ToString())
 																				  : TEXT("none"));
+	const FBattleHUDCard *LitAlly = Cards.FindByPredicate([](const FBattleHUDCard &Card) { return Card.bTargeted; });
+	Out += FString::Printf(TEXT("\n  lit ally card (S-57): %s"), LitAlly ? *LitAlly->Name.ToString() : TEXT("none"));
 	const int32 Featured = GetFeaturedCardIndex();
 	const FBattleHUDCard *FeaturedCard = Cards.IsValidIndex(Featured) ? &Cards[Featured] : nullptr;
 	for (const FBattleHUDCard &Card : Cards)
