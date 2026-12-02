@@ -156,6 +156,11 @@ bool WoRGateKitV5::IsWeaponEntry(const FLoadoutV6Row &Row)
 	return Row.Kind == ELoadoutV6RowKind::Entry && Row.Index == GateKitV5Build::WEAPON_ENTRY;
 }
 
+bool WoRGateKitV5::TakesSetOut(ELoadoutV6GearSlot Slot)
+{
+	return Slot == ELoadoutV6GearSlot::MainHand || Slot == ELoadoutV6GearSlot::Adapter;
+}
+
 bool WoRGateKitV5::CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
 {
 	const bool bWeapon = IsWeaponEntry(Row);
@@ -287,13 +292,15 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 	}
 	if (IsWeaponEntry(Row) && Pick.Weapon)
 	{
-		// TODO: S-33 (D-293.1 point 4): the off hand and augments are picked here once a Generic start set has them; shown empty until then
+		// S-33f step 2 (D-293.1 point 4): the off hand and the crystal (the first augment). TODO: S-33f: the stone socket (the second augment)
+		const bool bCrystal = Pick.Crystal.Type != ECrystalType::None;
 		AddPiece(View, LOCTEXT("PlaceMainHand", "Main hand"), FText::FromString(Pick.Weapon->GetDisplayName()));
-		AddPiece(View, LOCTEXT("PlaceOffHand", "Off hand"), FText::GetEmpty());
-		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), FText::GetEmpty());
+		AddPiece(View, LOCTEXT("PlaceOffHand", "Off hand"), Pick.OffHand ? FText::FromString(Pick.OffHand->GetDisplayName()) : FText::GetEmpty());
+		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), bCrystal ? FText::FromString(ItemIdentity::GetDisplayName(Pick.Crystal)) : FText::GetEmpty());
 		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), FText::GetEmpty());
 		AddStats(View, WoRLoadoutV2::BuildWeaponDetails(AsOwned(Pick.Weapon), /*bSimple=*/true));
-		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(ESpellElement::None)});
+		// the set's element is its crystal's (a start weapon has none of its own)
+		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(bCrystal ? ItemIdentity::GetElement(Pick.Crystal) : ESpellElement::None)});
 		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.WeaponCost)});
 		const FText Source = FText::FromString(Pick.Weapon->GetDisplayName());
 		AddSkills<UAbilityData>(View, Pick.Skills, StartKitRules::GENERIC_SKILLS, [&Source](const UAbilityData *) { return Source; });
@@ -369,8 +376,8 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildGearTabs(ECharacterClass Class, con
 	if (IsWeaponEntry(Row))
 	{
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, LOCTEXT("PlaceMainHand", "Main hand"), Pick.Weapon == nullptr));
-		Tabs.Add(MakeTab(ELoadoutV6GearSlot::OffHand, LOCTEXT("PlaceOffHand", "Off hand"), true));
-		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceAugment", "Augment"), true));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::OffHand, LOCTEXT("PlaceOffHand", "Off hand"), Pick.OffHand == nullptr));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceAugment", "Augment"), Pick.Crystal.Type == ECrystalType::None));
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment2, LOCTEXT("PlaceAugment", "Augment"), true));
 	}
 	else
@@ -382,7 +389,7 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildGearTabs(ECharacterClass Class, con
 }
 
 TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick, const FLoadoutV6Row &Row,
-													ELoadoutV6GearSlot Slot)
+													ELoadoutV6GearSlot Slot, const TMap<FCrystalId, int32> &OwnedGems)
 {
 	using namespace GateKitV5Build;
 	TArray<FGateKitV5Tile> Tiles;
@@ -429,6 +436,50 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 			Tile.bInSet = Ring == InSet;
 		}
 	}
+	else if (Slot == ELoadoutV6GearSlot::OffHand && !bAdd && IsWeaponEntry(Row))
+	{
+		// S-33f step 2: the starter weapons that pair with the main hand (D-209; a Generic only)
+		for (UWeaponData *Weapon : List.Weapons)
+		{
+			if (!UClassDefaultLoadoutData::CanPairStartOffHand(Class, Pick.Weapon, Weapon))
+			{
+				continue;
+			}
+			FGateKitV5Tile &Tile = Tiles.AddDefaulted_GetRef();
+			Tile.Piece = Weapon;
+			Tile.Name = FText::FromString(Weapon->GetDisplayName());
+			Tile.Picture = Weapon->Icon;
+			Tile.Icon.Kind = ELoadoutV2IconKind::WeaponType;
+			Tile.Icon.WeaponType = Weapon->WeaponType;
+			Tile.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon);
+			Tile.Tier = Weapon->Tier;
+			Tile.bInSet = Weapon == Pick.OffHand;
+		}
+	}
+	else if (Slot == ELoadoutV6GearSlot::Augment1 && !bAdd && IsWeaponEntry(Row))
+	{
+		// S-33f step 2, Q-S33 point 10: the member's own gems the weapon's socket takes (D-231), socketed from them at run start
+		TArray<FCrystalId> Gems;
+		OwnedGems.GetKeys(Gems);
+		if (Pick.Crystal.Type != ECrystalType::None)
+		{
+			Gems.AddUnique(Pick.Crystal);
+		}
+		Gems.Sort([](const FCrystalId &A, const FCrystalId &B) { return A.Type != B.Type ? A.Type < B.Type : A.Tier < B.Tier; });
+		for (const FCrystalId &Crystal : Gems)
+		{
+			if (!UClassDefaultLoadoutData::CanSocketStartCrystal(Pick.Weapon, Crystal))
+			{
+				continue;
+			}
+			FGateKitV5Tile &Tile = Tiles.AddDefaulted_GetRef();
+			Tile.Item = Crystal;
+			Tile.Name = FText::FromString(ItemIdentity::GetDisplayName(Crystal));
+			Tile.Icon = WoRIcons::MakeItemEffectIcon(Crystal);
+			Tile.Tier = Crystal.Tier;
+			Tile.bInSet = Crystal == Pick.Crystal;
+		}
+	}
 	return Tiles;
 }
 
@@ -457,9 +508,22 @@ bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FC
 	{
 		return false;
 	}
-	if (Tile.bInSet)
+	// S-33f step 2: the set's off hand and crystal: A puts one in; on the ticked one, takes just that piece out (the set stays)
+	if (Slot == ELoadoutV6GearSlot::OffHand && IsWeaponEntry(Row))
 	{
-		// S-33f: A on the ticked piece takes the set out, freeing its cells
+		const bool bPairs = Weapon && UClassDefaultLoadoutData::CanPairStartOffHand(Class, Pick.Weapon, Weapon);
+		Pick.OffHand = Tile.bInSet ? nullptr : bPairs ? Weapon : Pick.OffHand.Get();
+		return Tile.bInSet || bPairs;
+	}
+	if (Slot == ELoadoutV6GearSlot::Augment1 && IsWeaponEntry(Row))
+	{
+		const bool bFits = UClassDefaultLoadoutData::CanSocketStartCrystal(Pick.Weapon, Tile.Item);
+		Pick.Crystal = Tile.bInSet ? FCrystalId() : bFits ? Tile.Item : Pick.Crystal;
+		return Tile.bInSet || bFits;
+	}
+	if (Tile.bInSet && TakesSetOut(Slot))
+	{
+		// S-33f: A on the main piece's tick takes the set out, freeing its cells
 		if (!CanTakeOut(Class, Pick, Row))
 		{
 			return false;
@@ -498,7 +562,7 @@ FText WoRGateKitV5::GetTileSubLine(const FGateKitV5Tile &Tile, const FText &Slot
 	return FText::Join(LOCTEXT("TileSubJoin", "  ·  "), Parts);
 }
 
-TArray<FLoadoutV6Stat> WoRGateKitV5::BuildTileStats(ECharacterClass Class, const FGateKitV5Tile &Tile)
+TArray<FLoadoutV6Stat> WoRGateKitV5::BuildTileStats(ECharacterClass Class, const FGateKitV5Tile &Tile, ELoadoutV6GearSlot Slot)
 {
 	using namespace GateKitV5Build;
 	FLoadoutV6SetView View;  // AddStats fills its Stats
@@ -509,7 +573,14 @@ TArray<FLoadoutV6Stat> WoRGateKitV5::BuildTileStats(ECharacterClass Class, const
 		// as Loadout v6's set numbers: a weapon's action speed bonus, "—" when it has none
 		const int32 Speed = Weapon->BaseStatBonus.BonusActionSpeed;
 		View.Stats.Add({LOCTEXT("StatSpeed", "Speed"), Speed > 0 ? FText::Format(LOCTEXT("StatPlus", "+{0}"), Speed) : Speed < 0 ? FText::AsNumber(Speed) : LOCTEXT("StatSpeedNone", "—")});
-		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.WeaponCost)});
+		// an off hand adds no cells: the pair is one slot (FLoadoutRules::SlotCost)
+		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Slot == ELoadoutV6GearSlot::OffHand ? 0 : Limits.WeaponCost)});
+	}
+	else if (Tile.Item.Type != ECrystalType::None)
+	{
+		// S-33f step 2: a socket crystal's element and its cells (LoadoutConstants::LOADOUT_CRYSTAL_COST)
+		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(ItemIdentity::GetElement(Tile.Item))});
+		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(LoadoutConstants::LOADOUT_CRYSTAL_COST)});
 	}
 	else if (URingData *Ring = Cast<URingData>(Tile.Piece))
 	{

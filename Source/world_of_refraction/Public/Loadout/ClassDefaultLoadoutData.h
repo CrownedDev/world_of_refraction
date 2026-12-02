@@ -92,6 +92,14 @@ struct WORLD_OF_REFRACTION_API FStartKitPick
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TObjectPtr<UWeaponData> Weapon = nullptr;
 
+	/** D-293.1 point 4: the weapon set's off hand (a Generic's pair, D-209), from the starter list's weapons. */
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	TObjectPtr<UWeaponData> OffHand = nullptr;
+
+	/** D-293.1 point 4: the gem in the weapon's crystal socket (its first augment), from the starter list's items; minted at run start (D-223). */
+	UPROPERTY(BlueprintReadOnly, Category = "Starter")
+	FCrystalId Crystal;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TArray<TObjectPtr<URingData>> Adapters;
 
@@ -269,6 +277,12 @@ public:
 	/** The starter list the Gate picks from (D-288). TODO: the editor fills it from the novice kit; the exact picks are trimmed later. */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Starter")
 	FClassStarterList StarterList;
+
+	/** S-33f step 2: a start set's off hand pairs with its main hand (a Generic only; D-209's pair rule, WeaponSetRules::CheckPair). */
+	static bool CanPairStartOffHand(ECharacterClass Class, UWeaponData *Main, UWeaponData *OffHand);
+
+	/** S-33f step 2: a gem the piece's crystal socket takes (D-231, GearSockets::AcceptsCrystal). */
+	static bool CanSocketStartCrystal(const UEquipmentDataBase *Piece, const FCrystalId &Crystal);
 
 	/** A class's starting loadout from its Gate picks, cut to StartKitRules' counts; gear within the class's limits and its cells (D-288, D-293.1). */
 	static FClassDefaultLoadout MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick);

@@ -218,6 +218,45 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
+	It("Q-S33 point 10: sockets the Gate set's gem from the member's own, gives it back at the next start, and leaves the socket empty with none owned", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const FCrystalId Unowned(ECrystalType::Sapphire, EItemTier::F_Tier);
+		FClassDefaultLoadout StartKit;
+		FClassDefaultPiece &Picked = StartKit.Pieces.AddDefaulted_GetRef();
+		Picked.Piece = KitAsset;
+		Picked.Crystal = KIT_TEST_GEM;
+		TrialRun->SetStartKit(Key(), StartKit);
+		Pool->CarryOrStore(Key(), KIT_TEST_GEM, 1);
+		const auto OwnedGems = [this]() { return Pool->GetCarriedCount(Key(), KIT_TEST_GEM) + Pool->GetStoredCount(KIT_TEST_GEM); };
+		const int32 Before = OwnedGems();
+
+		for (int32 Run = 0; Run < 2; ++Run)
+		{
+			TrialRun->StartRunGearAndGold();
+			const FWeaponInventoryEntry *Kit = Pool->FindWeaponInPool(KitSwordID());
+			if (!TestNotNull(TEXT("the kit sword"), Kit)) return;
+			TestTrue(TEXT("its own garnet socketed"), Kit->AttachedItem.IsCrystal() && Kit->AttachedItem.Crystal.Id == KIT_TEST_GEM);
+			TestFalse(TEXT("as the member's own gem, not a prebuilt one"), Kit->bPrebuilt);
+			TestEqual(TEXT("taken from the inventory, once"), OwnedGems(), Before - 1);
+			Pool->EndRunLayer();
+			const FWeaponInventoryEntry *Home = Pool->FindWeaponInPool(KitSwordID());
+			TestTrue(TEXT("the run's end empties the kit socket"), Home && Home->AttachedItem.IsEmpty());
+			TestEqual(TEXT("and the garnet is home in the inventory between runs"), OwnedGems(), Before);
+		}
+		TrialRun->StartRunGearAndGold();
+		Pool->CloseRun(EPoolRunEnding::Lost);
+		TestEqual(TEXT("a lost run gives it back too"), OwnedGems(), Before);
+
+		Picked.Crystal = Unowned;
+		TrialRun->SetStartKit(Key(), StartKit);
+		TrialRun->StartRunGearAndGold();
+		const FWeaponInventoryEntry *Bare = Pool->FindWeaponInPool(KitSwordID());
+		TestTrue(TEXT("a gem it doesn't own: the socket stays empty"), Bare && Bare->AttachedItem.IsEmpty());
+		TestEqual(TEXT("and the garnet is back"), OwnedGems(), Before);
+		Pool->EndRunLayer();
+	});
+
 	It("keeps the character's own evolution and innate spells", [this]()
 	{
 		if (!Pool || !TrialRun) return;
@@ -539,7 +578,10 @@ void FTrialClassDefaultsSpec::Define()
 		SwordPick.Weapon = KitAsset;
 		SwordPick.Skills = {KitSkill, NewObject<UAbilityData>(GetTransientPackage())};
 		SwordPick.Items = {KIT_TEST_GEM};
-		const FClassDefaultLoadout SwordKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, SwordPick);
+		FClassDefaultLoadout SwordKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, SwordPick);
+		// S-33f step 2: the set's off hand and crystal are saved too (set here directly: the pair and socket rules have their own spec)
+		SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].OffHand = KitAsset;
+		SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal = KIT_TEST_GEM;
 		FStartKitPick RingPick;
 		RingPick.Adapters = {NewObject<URingData>(GetTransientPackage()), NewObject<URingData>(GetTransientPackage())};
 		const FClassDefaultLoadout RingKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, RingPick);
@@ -556,6 +598,8 @@ void FTrialClassDefaultsSpec::Define()
 		if (!TestTrue(TEXT("the sword kit is back"), Sword && Sword->Pieces.Num() == SwordKit.Pieces.Num())) return;
 		TestTrue(TEXT("its weapon"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].Piece == KitAsset);
 		TestTrue(TEXT("its skills, in order"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks);
+		TestTrue(TEXT("its off hand and crystal (S-33f step 2)"), Sword->Pieces[WornGearLayout::PRIMARY_INDEX].OffHand == KitAsset &&
+				 Sword->Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == KIT_TEST_GEM);
 		TestEqual(TEXT("its active place"), Sword->ActiveIndex, SwordKit.ActiveIndex);
 		TestTrue(TEXT("its items (Q-S6b)"), Sword->ItemPicks == SwordKit.ItemPicks && !Sword->ItemPicks.IsEmpty());
 		const FClassDefaultLoadout *Rings = TrialRun->GetStartKit(RingKey);

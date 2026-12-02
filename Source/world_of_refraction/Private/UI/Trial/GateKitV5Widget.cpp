@@ -303,9 +303,16 @@ void UGateKitV5Widget::RefreshGearTiles()
 	}
 	else
 	{
+		// Q-S33 point 10: a set's gem is the member's own, from its pouch or home storage
+		TMap<FCrystalId, int32> OwnedGems = Owned;
+		const UPoolSubsystem *Pool = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
+		for (const TPair<FCrystalId, int32> &Stored : Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())
+		{
+			OwnedGems.FindOrAdd(Stored.Key) += Stored.Value;
+		}
 		// the skills view lists the set's whole choice on every place tab; the gear view the lit slot's
 		GearTiles = bSkills ? WoRGateKitV5::BuildSkillTiles(Member->Class, *List, Pick, *Entry)
-							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot);
+							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot, OwnedGems);
 	}
 	ClampGearTiles();
 }
@@ -390,7 +397,8 @@ void UGateKitV5Widget::PressPut()
 	// S-33f: a set bought on + Add gear, or one taken out with A on its ticked piece, changes the entries: back to the overview
 	const FGateKitV5Tile Put = GearTiles[GearTile];
 	const bool bNewSet = !bItems && !bSkills && Rows.IsValidIndex(GearRow) && Rows[GearRow].Kind == ELoadoutV6RowKind::AddGear;
-	const bool bSetsChange = bNewSet || (!bItems && !bSkills && Put.bInSet);
+	// S-33f step 2: a ticked off hand or crystal comes out alone, the set and the view stay
+	const bool bSetsChange = bNewSet || (!bItems && !bSkills && Put.bInSet && WoRGateKitV5::TakesSetOut(GearTabs[GearTab].Slot));
 	if (bItems)
 	{
 		bPut = WoRGateKitV5::PutItem(Pick, GetTargetPlace(), GearTiles[GearTile]);
@@ -963,7 +971,10 @@ void UGateKitV5Widget::RefreshGear()
 	SetShown(GearEmpty, bEmptyTab);
 	GearEmpty->SetText(bItems	 ? LOCTEXT("ItemsEmpty", "No fight items in your inventory: find some in a run and bring them home.")
 					   : bSkills ? LOCTEXT("SkillsEmpty", "No starting skills for this set.")
-								 : LOCTEXT("GearEmpty", "Nothing to pick for this place yet."));
+					   : GearTabs.IsValidIndex(GearTab) && GearTabs[GearTab].Slot == ELoadoutV6GearSlot::Augment1 && Rows.IsValidIndex(GearRow) &&
+							   WoRGateKitV5::IsWeaponEntry(Rows[GearRow])
+						   ? LOCTEXT("GemsEmpty", "You own no gem this weapon takes: find one in a run. The set goes without one.")
+						   : LOCTEXT("GearEmpty", "Nothing to pick for this place yet."));
 	FText Hint;
 	if (!bEmptyTab && IsNumbered() && GearTabs.IsValidIndex(GearTab))
 	{
@@ -980,8 +991,11 @@ void UGateKitV5Widget::RefreshGear()
 	{
 		const FGateKitMember *Member = GetMember();
 		const FLoadoutV6Row *Set = Rows.IsValidIndex(GearRow) ? &Rows[GearRow] : nullptr;
-		// S-33f: + Add gear buys a new set; A on the ticked piece takes the set out (never the last)
+		// S-33f: + Add gear buys a new set; A on the ticked piece takes the set out (never the class's own); step 2: on an off hand or
+		// crystal tab, just that piece
+		const bool bSetTab = GearTabs.IsValidIndex(GearTab) && WoRGateKitV5::TakesSetOut(GearTabs[GearTab].Slot);
 		Hint = Set && Set->Kind == ELoadoutV6RowKind::AddGear ? LOCTEXT("GearHintAdd", "{Confirm} buys the piece as a new set with your cells. Saved at once.")
+			   : !bSetTab ? LOCTEXT("GearHintPiece", "{Confirm} puts the piece in; on the ticked one, {Confirm} takes it out. Saved at once.")
 			   : Member && Set && WoRGateKitV5::CanTakeOut(Member->Class, Pick, *Set)
 				   ? LOCTEXT("GearHintTakeOut", "{Confirm} puts the piece in; on the ticked one, {Confirm} takes the set out and frees its cells. Saved at once.")
 				   : LOCTEXT("GearHint", "{Confirm} puts the piece in; the ticked one is in the set. Saved at once.");
@@ -1006,7 +1020,7 @@ void UGateKitV5Widget::RefreshGearDetails()
 	const TArray<FLoadoutV6Stat> Stats = !Tile || !Member ? TArray<FLoadoutV6Stat>()
 										 : bItems		  ? WoRGateKitV5::BuildItemStats(*Tile, Owned)
 										 : bSkills		  ? WoRGateKitV5::BuildSkillStats(*Tile)
-														  : WoRGateKitV5::BuildTileStats(Member->Class, *Tile);
+														  : WoRGateKitV5::BuildTileStats(Member->Class, *Tile, GearTabs.IsValidIndex(GearTab) ? GearTabs[GearTab].Slot : ELoadoutV6GearSlot::MainHand);
 	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
 	{
 		SetShown(StatRows[Index], Stats.IsValidIndex(Index));
@@ -1016,7 +1030,7 @@ void UGateKitV5Widget::RefreshGearDetails()
 	// the blurb: the piece's or skill's description; a place with no choices says when it comes; a skill adds what A does (2_skills.png)
 	// an item's blurb is its effect (CrystalDescription, as the inventory)
 	const FText Description = !Tile			 ? FText::GetEmpty()
-							  : bItems		 ? CrystalDescription::GetItemEffectText(Tile->Item)
+							  : Tile->Item.Type != ECrystalType::None ? CrystalDescription::GetItemEffectText(Tile->Item)
 							  : Tile->Skill ? FText::FromString(Tile->Skill->Description)
 							  : Tile->Piece ? FText::FromString(Tile->Piece->Description)
 											 : FText::GetEmpty();
@@ -1041,6 +1055,10 @@ void UGateKitV5Widget::RefreshGearDetails()
 	if (Tile && !IsNumbered() && Set && Set->Kind == ELoadoutV6RowKind::AddGear)
 	{
 		Notes.Add(LOCTEXT("GearBuy", "{Confirm}: buy it as a new set"));
+	}
+	else if (Tile && !IsNumbered() && Tile->bInSet && GearTabs.IsValidIndex(GearTab) && !WoRGateKitV5::TakesSetOut(GearTabs[GearTab].Slot))
+	{
+		Notes.Add(LOCTEXT("ItemTakeOut", "{Confirm}: take it out"));  // S-33f step 2: an off hand or crystal alone
 	}
 	else if (Tile && !IsNumbered() && Tile->bInSet && Member && Set && WoRGateKitV5::CanTakeOut(Member->Class, Pick, *Set))
 	{

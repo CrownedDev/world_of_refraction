@@ -840,6 +840,13 @@ struct WORLD_OF_REFRACTION_API FSavedStartKitPiece
 
 	UPROPERTY()
 	TArray<FSavedAssetRef> SkillPicks;
+
+	/** S-33f step 2 (D-293.1; no bump: an older save has none): the set's off hand and the gem in its crystal socket (Count unused). */
+	UPROPERTY()
+	FSavedAssetRef OffHand;
+
+	UPROPERTY()
+	FSavedCrystalStack Crystal;
 };
 
 /** A member's Gate starting kit (UTrialRunSubsystem::SetStartKit). (D-288) */

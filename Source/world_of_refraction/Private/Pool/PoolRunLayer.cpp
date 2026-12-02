@@ -373,6 +373,9 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
         }
         // Q-314b
     }
+    TSet<FGuid> RunPieces;
+    Marks.GetKeys(RunPieces);
+    FreeClassDefaultKitSockets(RunPieces);  // Q-S33 point 10: after the home states are back
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer closed (%s): %d home piece(s) changed, %d run-only piece(s) dropped, %d kept as hub gear, %d tier(s) remembered"),
            bKeepRunSockets ? TEXT("the run's sockets stay") : TEXT("home states back"), Result.Restored, Result.Dropped,
            Result.KeptAsHubGear, Result.Remembered);

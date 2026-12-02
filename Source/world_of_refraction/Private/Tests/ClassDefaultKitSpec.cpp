@@ -109,6 +109,53 @@ void FClassDefaultKitSpec::Define()
 		TestTrue(TEXT("back after a load"), Loaded && Loaded->Pieces == Minted.Pieces && Loaded->Apparel == Minted.Apparel);
 	});
 
+	It("S-33f step 2: puts a Generic set's paired off hand and fitting crystal in its start kit, and keeps them over the class kit (D-293.1)", [this]()
+	{
+		UWeaponData *Sword = NewObject<UWeaponData>(GetTransientPackage());
+		Sword->WeaponType = EWeaponType::Sword;
+		Sword->Handling = EWeaponHandling::SingleOrDual;
+		Sword->AcceptedCrystalType = ECrystalType::Garnet;
+		UWeaponData *Axe = NewObject<UWeaponData>(GetTransientPackage());
+		Axe->WeaponType = EWeaponType::Axe;
+		Axe->Handling = EWeaponHandling::SingleOrDual;
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Sapphire(ECrystalType::Sapphire, EItemTier::F_Tier);
+		TestTrue(TEXT("a sword pairs with a sword"), UClassDefaultLoadoutData::CanPairStartOffHand(ECharacterClass::Generic, Sword, Sword));
+		TestFalse(TEXT("not with an axe"), UClassDefaultLoadoutData::CanPairStartOffHand(ECharacterClass::Generic, Sword, Axe));
+		TestFalse(TEXT("only a Generic dual wields"), UClassDefaultLoadoutData::CanPairStartOffHand(ECharacterClass::Resonator, Sword, Sword));
+		TestTrue(TEXT("the sword's socket takes a garnet"), UClassDefaultLoadoutData::CanSocketStartCrystal(Sword, Garnet));
+		TestFalse(TEXT("not a sapphire"), UClassDefaultLoadoutData::CanSocketStartCrystal(Sword, Sapphire));
+
+		FStartKitPick Pick;
+		Pick.Weapon = Sword;
+		Pick.OffHand = Sword;
+		Pick.Crystal = Garnet;
+		const FClassDefaultLoadout Kit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
+		if (!TestTrue(TEXT("the weapon set"), Kit.Pieces.IsValidIndex(WornGearLayout::PRIMARY_INDEX)))
+		{
+			return;
+		}
+		const FClassDefaultPiece &Main = Kit.Pieces[WornGearLayout::PRIMARY_INDEX];
+		TestTrue(TEXT("its off hand and its garnet"), Main.OffHand == Sword && Main.Crystal == Garnet);
+		Pick.OffHand = Axe;
+		Pick.Crystal = Sapphire;
+		const FClassDefaultLoadout RefusedKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
+		const FClassDefaultPiece &Refused = RefusedKit.Pieces[WornGearLayout::PRIMARY_INDEX];
+		TestTrue(TEXT("a pair or gem the rules refuse is left out"), Refused.OffHand == nullptr && Refused.Crystal.Type == ECrystalType::None);
+
+		FClassDefaultLoadout ClassKit;
+		ClassKit.Pieces.SetNum(WornGearLayout::PRIMARY_INDEX + 1);
+		ClassKit.Pieces[WornGearLayout::PRIMARY_INDEX].Piece = Sword;
+		ClassKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal = FCrystalId(ECrystalType::Garnet, EItemTier::E_Tier);
+		const FClassDefaultLoadout Applied = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, Kit);
+		TestTrue(TEXT("the Gate's off hand and crystal win over the class kit's"), Applied.Pieces[WornGearLayout::PRIMARY_INDEX].OffHand == Sword &&
+				 Applied.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == Garnet);
+		Pick.OffHand = nullptr;
+		Pick.Crystal = FCrystalId();
+		const FClassDefaultLoadout Bare = UClassDefaultLoadoutData::ApplyStartKit(&ClassKit, UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TestTrue(TEXT("with none picked, the class kit's crystal stays"), Bare.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal == ClassKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal);
+	});
+
 	It("makes each class's starting loadout from its Gate picks, cut to its counts (D-288)", [this]()
 	{
 		FStartKitPick Pick;

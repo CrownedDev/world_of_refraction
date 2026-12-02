@@ -1972,6 +1972,14 @@ TArray<FSavedStartKit> USaveSubsystem::CaptureStartKits(const UTrialRunSubsystem
 				Place.Piece = FSavedAssetRef::Make(Piece.Piece);
 			}
 			Place.SkillPicks = SaveLoadoutRefs(ObjectPtrDecay(Piece.SkillPicks));
+			if (Piece.OffHand)  // S-33f step 2
+			{
+				Place.OffHand = FSavedAssetRef::Make(Piece.OffHand);
+			}
+			if (Piece.Crystal.Type != ECrystalType::None)
+			{
+				Place.Crystal = SaveCrystalStack(Piece.Crystal, 0);
+			}
 		}
 		for (const FCrystalId &Item : Kit.Value.ItemPicks)  // Q-S6b
 		{
@@ -1994,6 +2002,9 @@ void USaveSubsystem::RestoreStartKits(const TArray<FSavedStartKit> &Saved, UTria
 			FClassDefaultPiece &Piece = Kit.Pieces.AddDefaulted_GetRef();
 			Piece.Piece = Place.Piece.ResolveAs<UEquipmentDataBase>();
 			Piece.SkillPicks = RestoreLoadoutRefs<UAbilityData>(Place.SkillPicks);
+			Piece.OffHand = Place.OffHand.ResolveAs<UWeaponData>();  // S-33f step 2
+			FCrystalId Crystal;
+			Piece.Crystal = RestoreCrystalId(Place.Crystal, Crystal) ? Crystal : FCrystalId();
 			UE_CLOG(Place.Piece.IsSet() && !Piece.Piece, LogWoR, Warning, TEXT("[Save] %s's Gate kit: a saved piece no longer loads; its place starts empty"),
 					*In.CharacterKey.ToString());
 		}
