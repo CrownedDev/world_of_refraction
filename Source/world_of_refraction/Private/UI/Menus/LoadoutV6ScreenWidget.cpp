@@ -1354,7 +1354,7 @@ void ULoadoutV6ScreenWidget::RefreshGearDetails()
 		Sub.Add(WoRGameNames::GetTierLetter(Tile->Tier));
 	}
 	Sub.Add(SlotName);
-	if (!TypeName.IsEmpty())
+	if (!TypeName.IsEmpty() && !TypeName.EqualTo(SlotName))  // S-58 5b PIE: an evolution's type is its slot's name
 	{
 		Sub.Add(TypeName);
 	}

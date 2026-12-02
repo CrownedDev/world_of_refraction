@@ -514,6 +514,13 @@ FLoadoutV2WeaponsPage WoRLoadoutV2::BuildWeaponsPage(const FCombatLoadout &Loado
 		Seat.Tier = Loadout.PrimaryEvolution.Tier;
 		Seat.CrystalLine = GetEvolutionCrystalLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
 		Seat.TypeLine = GetEvolutionTypeLine(Loadout.PrimaryEvolution.Item, Seat.Tier);
+		if (Loadout.PrimaryEvolution.Item)
+		{
+			// S-58 5b PIE: the row's icon box was empty; the element gem, as the gear view's evolution tiles (MakeSocketIcon)
+			Seat.TypeIcon.Kind = ELoadoutV2IconKind::Element;
+			Seat.TypeIcon.Element = Loadout.PrimaryEvolution.Item->GetAssociatedElement();
+			Seat.TypeIcon.Name = Seat.Name;
+		}
 		Page.Entries.Add(MoveTemp(Seat));
 	}
 	int32 WeaponEntries = 0;
