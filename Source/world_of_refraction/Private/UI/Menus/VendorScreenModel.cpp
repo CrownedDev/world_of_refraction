@@ -40,6 +40,9 @@
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Hub/CurseClearWidget.h"
 #include "UI/Menus/InventoryScreenModel.h"
+#include "UI/Menus/LoadoutV2Model.h"
+#include "UI/WoRIconTable.h"
+#include "Equipment/Apparel/ApparelData.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
 
@@ -130,7 +133,30 @@ namespace VendorScreenBuild
 		Line.EffectIcon = Tile.EffectIcon;
 	}
 
-	FVendorScreenRow MakeStockRow(UWorld *World, const FMerchantStockEntry &Entry, FName Member)
+	// S-31b: the mockup's rows as v6's gear view reads them (LoadoutV6Model.cpp, BuildTileView): v2's numbers, then Speed and Cells
+	TArray<FLoadoutScreenDetail> MakeGearStats(const TArray<FLoadoutV2DetailLine> &Lines, const UWeaponData *Weapon, int32 Cells)
+	{
+		TArray<FLoadoutScreenDetail> Stats;
+		for (const FLoadoutV2DetailLine &Line : Lines)
+		{
+			if (Line.Kind == ELoadoutV2DetailKind::Stat && !Line.Value.IsEmpty())
+			{
+				Stats.Add({Line.Label, Line.Value});
+			}
+		}
+		if (Weapon)
+		{
+			// shortcut: as v6, a weapon's speed is its action speed bonus; "—" without one, until gear gets a speed stat
+			const int32 Speed = Weapon->BaseStatBonus.BonusActionSpeed;
+			Stats.Add({LOCTEXT("StatSpeed", "Speed"), Speed > 0	  ? FText::Format(LOCTEXT("StatPlus", "+{0}"), Speed)
+													  : Speed < 0 ? FText::AsNumber(Speed)
+																  : LOCTEXT("StatSpeedNone", "—")});
+		}
+		Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Cells)});
+		return Stats;
+	}
+
+	FVendorScreenRow MakeStockRow(UWorld *World, const FMerchantStockEntry &Entry, FName Member, bool bGearStats = false)
 	{
 		FVendorScreenRow Line;
 		Line.Stock = Entry;
@@ -178,13 +204,17 @@ namespace VendorScreenBuild
 			UPrimaryDataAsset *Piece = Prebuilt ? Prebuilt->Piece.Get() : Asset;
 			FLoadoutSlot Slot;
 			UWeaponData *Weapon = Cast<UWeaponData>(Piece);
+			FWeaponInventoryEntry WeaponEntry;
+			FRingInventoryEntry AdapterEntry;
 			if (Weapon)
 			{
-				Slot.Gear = FGearInstance::FromWeaponEntry(FWeaponInventoryEntry::CreateFromWeapon(Weapon));
+				WeaponEntry = FWeaponInventoryEntry::CreateFromWeapon(Weapon);
+				Slot.Gear = FGearInstance::FromWeaponEntry(WeaponEntry);
 			}
 			else if (URingData *Adapter = Cast<URingData>(Piece))
 			{
-				Slot.Gear = FGearInstance::FromRingEntry(FRingInventoryEntry::CreateFromRing(Adapter));
+				AdapterEntry = FRingInventoryEntry::CreateFromRing(Adapter);
+				Slot.Gear = FGearInstance::FromRingEntry(AdapterEntry);
 			}
 			if (Slot.IsEmpty())
 			{
@@ -202,12 +232,22 @@ namespace VendorScreenBuild
 							   : Prebuilt->Evolution								? Prebuilt->Evolution->GetAssociatedElement()
 																					: Line.Element;
 			}
-			Line.Details = Gear.Details;
+			Line.Details = bGearStats ? MakeGearStats(Weapon ? WoRLoadoutV2::BuildWeaponPickDetails(WeaponEntry, /*bSimple=*/true)
+															 : WoRLoadoutV2::BuildAdapterDetails(AdapterEntry, /*bSimple=*/true),
+													  Weapon, Gear.Cost)
+									  : Gear.Details;
+			// S-31b: the v6 grid's tile, a picture and a tier badge (an adapter was a word)
+			Line.bTierBadge = true;
+			Line.TierValue = Slot.Gear.Tier;
 			if (Weapon)
 			{
 				Line.Icon.Kind = EWoRIconKind::WeaponType;
 				Line.Icon.WeaponType = Weapon->WeaponType;
 				Line.Icon.Name = WoRGameNames::GetWeaponTypeName(Weapon->WeaponType);
+			}
+			else
+			{
+				Line.Icon = WoRIcons::MakeAdapterIcon(Line.Element, Line.Name);
 			}
 			const FText Compared = Weapon ? ComparePower(World, *Weapon, Member) : FText::GetEmpty();
 			if (!Compared.IsEmpty())
@@ -476,20 +516,30 @@ FVendorScreenPage WoRVendorScreen::BuildPortalShopPage(UWorld *World, AActor *Pa
 		const int32 Balance = Wallet ? Wallet->GetBalance(Place) : 0;
 		for (const FMerchantStockEntry &Entry : WoRPortalShop::GetRunStock(*Run))
 		{
-			FVendorScreenRow &Line = Page.Rows.Add_GetRef(MakeStockRow(World, Entry, NAME_None));
+			FVendorScreenRow &Line = Page.Rows.Add_GetRef(MakeStockRow(World, Entry, NAME_None, /*bGearStats=*/true));
 			const FPurchaseCost Cost = Economy->PreviewCartCost({Entry});
 			Line.Pay = CostText(Cost, Place);
 			Line.Refusal = !Closed.IsEmpty() ? Closed : BuyRefusal(*Economy, Payer, Entry, NAME_None, {});
 			const int32 Owned = VendorScreenPortal::CountOwned(World, Payer, Entry);
 			Line.Changes.Add({LOCTEXT("ChangeInInventory", "In the inventory"), FText::AsNumber(Owned), FText::AsNumber(Owned + FMath::Max(1, Entry.Count))});
-			Line.Changes.Add({WoRGameNames::GetCurrencyName(Place), FText::AsNumber(Balance), FText::AsNumber(Balance - Cost.Prisms), Line.Refusal.IsEmpty()});
+			// S-31b: too few reads the shortfall (no arrow, the screen shows it orange), not a balance below 0
+			const int32 Short = Cost.Prisms - Balance;
+			Line.Changes.Add(Short > 0 ? FVendorScreenChange{WoRGameNames::GetCurrencyName(Place), FText::Format(LOCTEXT("ChangeShort", "{0} short"), FText::AsNumber(Short)),
+															 FText::GetEmpty(), false}
+									   : FVendorScreenChange{WoRGameNames::GetCurrencyName(Place), FText::AsNumber(Balance), FText::AsNumber(Balance - Cost.Prisms),
+															 Line.Refusal.IsEmpty()});
+			if (Entry.IsCrystalEntry())
+			{
+				// ER-15b (D-297.5): an item bought in the run comes home unless used up; gear bought here goes at the run's end (S-19)
+				Line.Rule = LOCTEXT("RulePortalShopItem", "Goes to the party inventory; give it to anyone from there. Comes home at the run's end unless it's used up.");
+			}
 		}
 	}
 	if (Page.Rows.IsEmpty())
 	{
 		Page.EmptyNote = LOCTEXT("EmptyBuy", "Nothing for sale.");
 	}
-	// Q-S31: the economy marks gear bought in a run to go at its end (S-19); items count as the run's finds (kept on an extract).
+	// Q-S31: the economy marks gear bought in a run to go at its end (S-19); an item row carries its own rule (above)
 	Page.Rule = LOCTEXT("RulePortalShop", "Goes to the party inventory; give it to anyone from there. Gear bought here leaves when the run ends.");
 	return Page;
 }
@@ -1452,11 +1502,30 @@ int32 WoRVendorScreen::GetTakeCount(const FVendorScreenRow &Row, bool bWholeStac
 	return Row.Row.IsGear() || Row.Row.IsEvolution() || !bWholeStack ? 1 : FMath::Max(1, Row.Row.Count);
 }
 
-TArray<FPauseMenuChip> WoRVendorScreen::BuildChips(const UWorld *World)
+TArray<FPauseMenuChip> WoRVendorScreen::BuildChips(const UWorld *World, EMerchantType Vendor)
 {
 	TArray<FPauseMenuChip> Chips = WoRPauseMenu::BuildHeader(World).Chips;
 	Chips.SetNum(FMath::Min(Chips.Num(), VendorScreenBuild::ChipCount));
+	if (Vendor == EMerchantType::PortalShop)
+	{
+		const FText Place = WoRGameNames::GetCurrencyName(UEconomyService::GetPlaceCurrency(World));
+		Chips.RemoveAll([&Place](const FPauseMenuChip &Chip) { return !Chip.Label.EqualTo(Place); });
+		for (FPauseMenuChip &Chip : Chips)
+		{
+			// the diamond is a glyph, not a word (culture-invariant, as v6's cell diamonds, D-061)
+			Chip.Value = FText::Format(LOCTEXT("ChipDiamond", "{0} {1}"), FText::AsCultureInvariant(TEXT("◆")), Chip.Value);
+		}
+	}
 	return Chips;
+}
+
+EVendorStockGroup WoRVendorScreen::GetStockGroup(const FVendorScreenRow &Row)
+{
+	return Row.Stock.IsCrystalEntry()								? EVendorStockGroup::Item
+		   : Row.Icon.Kind == EWoRIconKind::WeaponType				? EVendorStockGroup::Weapon
+		   : Row.Icon.Kind == EWoRIconKind::Adapter					? EVendorStockGroup::Adapter
+		   : Cast<UApparelData>(Row.Stock.Asset) != nullptr			? EVendorStockGroup::Apparel
+																	: EVendorStockGroup::None;
 }
 
 bool WoRVendorScreen::HasTileGrid(EVendorScreenTab Tab)
@@ -1465,9 +1534,19 @@ bool WoRVendorScreen::HasTileGrid(EVendorScreenTab Tab)
 		   Tab == EVendorScreenTab::SkillUpgrade || Tab == EVendorScreenTab::PortalBuy;
 }
 
-TArray<FVendorGridFilter> WoRVendorScreen::GetGridFilters(const TArray<FVendorScreenRow> &Rows)
+TArray<FVendorGridFilter> WoRVendorScreen::GetGridFilters(const TArray<FVendorScreenRow> &Rows, EVendorScreenTab Tab)
 {
 	TArray<FVendorGridFilter> Kinds;
+	if (Tab == EVendorScreenTab::PortalBuy)
+	{
+		// S-31b: the mockup's chips, always the same five
+		for (const EVendorStockGroup Group : {EVendorStockGroup::None, EVendorStockGroup::Weapon, EVendorStockGroup::Adapter, EVendorStockGroup::Item,
+											  EVendorStockGroup::Apparel})
+		{
+			Kinds.AddDefaulted_GetRef().Group = Group;
+		}
+		return Kinds;
+	}
 	for (const FVendorScreenRow &Row : Rows)
 	{
 		if (Row.Icon.Kind == EWoRIconKind::None)
@@ -1487,6 +1566,10 @@ TArray<FVendorGridFilter> WoRVendorScreen::GetGridFilters(const TArray<FVendorSc
 
 bool WoRVendorScreen::PassesFilter(const FVendorScreenRow &Row, const FVendorGridFilter &Filter)
 {
+	if (Filter.Group != EVendorStockGroup::None)
+	{
+		return GetStockGroup(Row) == Filter.Group;
+	}
 	return Filter.IsAll() || (Row.Icon.Kind == Filter.Kind && (Filter.Kind != EWoRIconKind::WeaponType || Row.Icon.WeaponType == Filter.WeaponType));
 }
 
@@ -1495,6 +1578,28 @@ FWoRIcon WoRVendorScreen::GetFilterIcon(const FVendorGridFilter &Filter)
 	FWoRIcon Icon;
 	Icon.Kind = Filter.Kind;
 	Icon.WeaponType = Filter.WeaponType;
+	switch (Filter.Group)
+	{
+	case EVendorStockGroup::Weapon:
+		Icon.Kind = EWoRIconKind::WeaponType;
+		Icon.Name = LOCTEXT("FilterWeapon", "Weapon");
+		return Icon;
+	case EVendorStockGroup::Adapter:
+		Icon.Kind = EWoRIconKind::Adapter;
+		Icon.Name = LOCTEXT("FilterAdapter", "Adapter");
+		return Icon;
+	case EVendorStockGroup::Item:
+		// shortcut: no "item" picture yet (an item's tile uses its effect's), so the word shows; add one with the icon table
+		Icon.Kind = EWoRIconKind::None;
+		Icon.Name = LOCTEXT("FilterItem", "Item");
+		return Icon;
+	case EVendorStockGroup::Apparel:
+		Icon.Kind = EWoRIconKind::None;  // no apparel picture yet: the word shows
+		Icon.Name = LOCTEXT("FilterApparel", "Apparel");
+		return Icon;
+	default:
+		break;
+	}
 	switch (Filter.Kind)
 	{
 	case EWoRIconKind::None:
@@ -1522,13 +1627,17 @@ FWoRIcon WoRVendorScreen::GetFilterIcon(const FVendorGridFilter &Filter)
 
 FText WoRVendorScreen::GetGridTitle(EVendorScreenTab Tab)
 {
-	return Tab == EVendorScreenTab::Buy			  ? LOCTEXT("GridTitleStock", "Stock")
+	return Tab == EVendorScreenTab::Buy || Tab == EVendorScreenTab::PortalBuy ? LOCTEXT("GridTitleStock", "Stock")
 		   : Tab == EVendorScreenTab::SkillUpgrade ? LOCTEXT("GridTitleSkills", "Learned skills")
 												   : LOCTEXT("GridTitleGear", "Your gear");
 }
 
 FText WoRVendorScreen::GetGridCount(EMerchantType Vendor, EVendorScreenTab Tab, int32 Count)
 {
+	if (Tab == EVendorScreenTab::PortalBuy)
+	{
+		return FText::Format(LOCTEXT("GridCountForSale", "{0} for sale"), Count);
+	}
 	const bool bSkills = Tab == EVendorScreenTab::SkillUpgrade || (Tab == EVendorScreenTab::Buy && (Vendor == EMerchantType::CombatMaster || Vendor == EMerchantType::SpellShop));
 	return bSkills ? FText::Format(LOCTEXT("GridCountSkills", "{0} {0}|plural(one=skill,other=skills)"), Count)
 				   : FText::Format(LOCTEXT("GridCountPieces", "{0} {0}|plural(one=piece,other=pieces)"), Count);
@@ -1538,7 +1647,7 @@ FString WoRVendorScreen::GetVendorScreenString(UWorld *World, EMerchantType Vend
 {
 	const UMerchantData *Merchant = FindMerchant(World, Vendor);
 	FString Out = FString::Printf(TEXT("[VendorScreen] %s (%s)"), *WoRGameNames::GetMerchantTypeName(Vendor).ToString(), *GetVendorLine(Vendor).ToString());
-	for (const FPauseMenuChip &Chip : BuildChips(World))
+	for (const FPauseMenuChip &Chip : BuildChips(World, Vendor))
 	{
 		Out += FString::Printf(TEXT("  %s %s"), *Chip.Value.ToString(), *Chip.Label.ToString());
 	}

@@ -212,6 +212,16 @@ private:
 	TObjectPtr<UTextBlock> DetailKind;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> DetailChanges;
+	// S-31b: a shortfall ("50 short"), orange and without the arrow
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailShort;
+	// S-31b: the portal shop's big picture of the focused piece (mockup)
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> DetailPictureFrame;
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> DetailPicture;
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> DetailPictureCentre;
 	// The thing's effect sentence beside its effect icon (shown when the icon table has that icon).
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> DetailEffectRow;

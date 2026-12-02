@@ -36,6 +36,7 @@
 #include "Trial/TrialData.h"
 #include "Trial/TrialGate.h"
 #include "Trial/TrialRunSubsystem.h"
+#include "WoRGameNames.h"
 
 namespace
 {
@@ -48,6 +49,7 @@ namespace
 	constexpr int32 VENDOR_SCREEN_STOCK_ROWS = 2;
 	constexpr int32 VENDOR_SCREEN_WORN = 1;
 	constexpr int32 VENDOR_SCREEN_MERGE_F_COUNT = 4;
+	constexpr int32 VENDOR_SCREEN_FOR_SALE = 11;  // the S-31b mockup's count
 	const FName VENDOR_SCREEN_CURSE(TEXT("Curse_VendorScreenSpec"));
 
 	void AnswerYes(UVendorScreenWidget *Screen)
@@ -411,6 +413,60 @@ void FVendorScreenSpec::Define()
 		const FWeaponInventoryEntry *Bought = Pool->GetOwnedWeapons().FindByPredicate([this](const FWeaponInventoryEntry &E) { return E.Weapon == Spear; });
 		TestTrue(TEXT("marked to go at the run's end (S-19)"), Bought && Pool->GetRunMarks().FindRef(Bought->PersistentID).bBought);
 		TestEqual(TEXT("the row now says 1 to 2"), Screen->GetPage().Rows[VENDOR_SCREEN_SPEAR_ROW].Changes[0].New.ToString(), FString(TEXT("2")));
+		Pool->EndRunLayer();
+	});
+
+	It("S-31b: the portal shop's look: Stock and n for sale, the five chips, badge tiles, Speed and Cells, the place's currency alone, a shortfall, an item's rule", [this]()
+	{
+		UTrialRunSubsystem *Run = TestWorld->GetSubsystem<UTrialRunSubsystem>();
+		UClassDefaultLoadoutData *Table = NewObject<UClassDefaultLoadoutData>(GetTransientPackage());
+		if (!Inventory || !TestTrue(TEXT("setup"), Run && Table)) return;
+		Table->StarterList.Weapons = {Spear};
+		Table->StarterList.Items = {VENDOR_SCREEN_GEM};
+		Run->SetClassDefaultLoadouts(Table);
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), VENDOR_SCREEN_RUN_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
+		Pool->BeginRunLayer();
+
+		TestEqual(TEXT("the grid is Stock"), WoRVendorScreen::GetGridTitle(EVendorScreenTab::PortalBuy).ToString(), FString(TEXT("Stock")));
+		TestEqual(TEXT("counted for sale"), WoRVendorScreen::GetGridCount(EMerchantType::PortalShop, EVendorScreenTab::PortalBuy, VENDOR_SCREEN_FOR_SALE).ToString(), FString(TEXT("11 for sale")));
+		const TArray<FPauseMenuChip> Chips = WoRVendorScreen::BuildChips(World(), EMerchantType::PortalShop);
+		if (TestEqual(TEXT("one header chip"), Chips.Num(), 1))
+		{
+			TestTrue(TEXT("the place's currency"), Chips[0].Label.EqualTo(WoRGameNames::GetCurrencyName(UEconomyService::GetPlaceCurrency(World()))));
+			TestTrue(TEXT("with the diamond mark"), Chips[0].Value.ToString().StartsWith(TEXT("◆")));
+		}
+
+		const FVendorScreenPage Broke = WoRVendorScreen::BuildPortalShopPage(World(), Payer());
+		if (!TestEqual(TEXT("the starter weapon and item"), Broke.Rows.Num(), VENDOR_SCREEN_STOCK_ROWS)) return;
+		const FVendorScreenRow &Short = Broke.Rows[VENDOR_SCREEN_SPEAR_ROW];
+		if (TestEqual(TEXT("two changes"), Short.Changes.Num(), 2))
+		{
+			TestTrue(TEXT("too few: no after-value (no arrow)"), Short.Changes[1].New.IsEmpty());
+			TestTrue(TEXT("the shortfall, not a balance below 0"), Short.Changes[1].Old.ToString().EndsWith(TEXT(" short")) && !Short.Changes[1].bBetter);
+		}
+
+		Wallet()->Add(ECurrencyType::Gold, VENDOR_SCREEN_WALLET);
+		const FVendorScreenPage Page = WoRVendorScreen::BuildPortalShopPage(World(), Payer());
+		const FVendorScreenRow &SpearRow = Page.Rows[VENDOR_SCREEN_SPEAR_ROW];
+		const FVendorScreenRow *GemRow = Page.Rows.FindByPredicate([](const FVendorScreenRow &Row) { return Row.Stock.IsCrystalEntry(); });
+		if (!TestNotNull(TEXT("the gem row"), GemRow)) return;
+		TestFalse(TEXT("with Prisms: the after-value again"), SpearRow.Changes[1].New.IsEmpty());
+		TestTrue(TEXT("a gear tile has its tier badge"), SpearRow.bTierBadge);
+		const auto HasDetail = [&SpearRow](const TCHAR *Label)
+		{ return SpearRow.Details.ContainsByPredicate([Label](const FLoadoutScreenDetail &Detail) { return Detail.Label.ToString() == Label; }); };
+		TestTrue(TEXT("a Speed row"), HasDetail(TEXT("Speed")));
+		TestTrue(TEXT("a Cells row"), HasDetail(TEXT("Cells")));
+		TestTrue(TEXT("gear keeps the page's rule"), SpearRow.Rule.IsEmpty() && !Page.Rule.IsEmpty());
+		TestTrue(TEXT("an item has its own come-home rule"), !GemRow->Rule.IsEmpty() && !GemRow->Rule.EqualTo(Page.Rule));
+
+		const TArray<FVendorGridFilter> Filters = WoRVendorScreen::GetGridFilters(Page.Rows, EVendorScreenTab::PortalBuy);
+		if (TestEqual(TEXT("All, weapon, adapter, item, apparel"), Filters.Num(), 5))
+		{
+			TestTrue(TEXT("All first"), Filters[0].IsAll());
+			TestTrue(TEXT("the spear is a weapon"), WoRVendorScreen::PassesFilter(SpearRow, Filters[1]) && !WoRVendorScreen::PassesFilter(SpearRow, Filters[3]));
+			TestTrue(TEXT("the gem is an item"), WoRVendorScreen::PassesFilter(*GemRow, Filters[3]) && !WoRVendorScreen::PassesFilter(*GemRow, Filters[1]));
+			TestFalse(TEXT("nothing on apparel yet"), WoRVendorScreen::PassesFilter(SpearRow, Filters[4]) || WoRVendorScreen::PassesFilter(*GemRow, Filters[4]));
+		}
 		Pool->EndRunLayer();
 	});
 
