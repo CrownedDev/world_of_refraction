@@ -4,6 +4,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/Crystals/CrystalDescription.h"
+#include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
@@ -88,6 +89,19 @@ namespace LoadoutV6GearBuild
 		Tiles = MoveTemp(Stacked);
 	}
 
+	// as v2's BuildItems: the entry's own check, then the loadout's findings (Rules null: the entry's check only)
+	FText CheckEdit(const FCombatLoadout &Active, ECharacterClass Class, const FLoadoutV2Entry &Entry, const ULoadoutComponent *Rules, const FLoadoutV2Draft &Changed,
+					int32 &OutCells)
+	{
+		FText Refusal = WoRLoadoutV2::CheckEntryEdit(Active, Class, Entry, Changed, OutCells);
+		if (!Refusal.IsEmpty() || !Rules)
+		{
+			return Refusal;
+		}
+		FCombatLoadout After = Active;
+		return WoRLoadoutV2::ReplaceEntry(After, Class, Entry, Changed, Refusal) ? Rules->FindNewFinding(Active, After) : Refusal;
+	}
+
 	// the draft with the tile's socket piece in, as v2's BuildLoadoutWithPick
 	FLoadoutV2Draft WithSocket(const FCombatLoadout &Active, const FLoadoutV2Entry &Entry, ELoadoutV6GearSlot Slot, const FLoadoutV6GearTile &Tile)
 	{
@@ -107,6 +121,8 @@ FText WoRLoadoutV6Gear::GetSlotName(ELoadoutV6GearSlot Slot)
 		return LOCTEXT("SlotOffHand", "Off hand");
 	case ELoadoutV6GearSlot::Adapter:
 		return LOCTEXT("SlotAdapter", "Adapter");
+	case ELoadoutV6GearSlot::Evolution:
+		return LOCTEXT("SlotEvolution", "Evolution");
 	case ELoadoutV6GearSlot::Augment1:
 	case ELoadoutV6GearSlot::Augment2:
 	default:
@@ -117,13 +133,15 @@ FText WoRLoadoutV6Gear::GetSlotName(ELoadoutV6GearSlot Slot)
 TArray<FLoadoutV6GearTab> WoRLoadoutV6Gear::BuildTabs(const FCombatLoadout &Loadout, const FLoadoutV2Entry &Entry)
 {
 	TArray<FLoadoutV6GearTab> Tabs;
-	if (Entry.Kind == ELoadoutV2EntryKind::Evolution)
-	{
-		// TODO: S-58: the evolution line's gear view; v2's entry window until then
-		return Tabs;
-	}
 	const FLoadoutV2Draft Draft = WoRLoadoutV2::DraftFromEntry(Loadout, Entry);
 	const auto Add = [&Tabs](ELoadoutV6GearSlot Slot, bool bEmpty) { Tabs.Add({Slot, GetSlotName(Slot), bEmpty}); };
+	// S-58 step 5b: the evolution line has one slot, the evolution (it has no sockets of its own)
+	if (Entry.Kind == ELoadoutV2EntryKind::Evolution)
+	{
+		// DraftFromEntry always marks the socket an evolution: empty means no item, as v2's slot check
+		Add(ELoadoutV6GearSlot::Evolution, !Draft.Socket1.IsEvolution() || !Draft.Socket1.Evolution.Item);
+		return Tabs;
+	}
 	const bool bWeapon = Entry.Kind == ELoadoutV2EntryKind::Weapon;
 	if (bWeapon)
 	{
@@ -151,17 +169,7 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildPieceTiles(const FCombatLoadou
 	TArray<FLoadoutV6GearTile> Tiles;
 	const FLoadoutV2Draft Current = WoRLoadoutV2::DraftFromEntry(Active, Entry);
 	const int32 Budget = WoRLoadoutV2::BuildWeaponsPage(Active, Class).CellsBudget;
-	// as v2's BuildItems: the entry's own check, then the loadout's findings
-	const auto Check = [&Active, Class, &Entry, Rules](const FLoadoutV2Draft &Changed, int32 &OutCells)
-	{
-		FText Refusal = WoRLoadoutV2::CheckEntryEdit(Active, Class, Entry, Changed, OutCells);
-		if (!Refusal.IsEmpty() || !Rules)
-		{
-			return Refusal;
-		}
-		FCombatLoadout After = Active;
-		return WoRLoadoutV2::ReplaceEntry(After, Class, Entry, Changed, Refusal) ? Rules->FindNewFinding(Active, After) : Refusal;
-	};
+	const auto Check = [&Active, Class, &Entry, Rules](const FLoadoutV2Draft &Changed, int32 &OutCells) { return CheckEdit(Active, Class, Entry, Rules, Changed, OutCells); };
 	const auto IsElsewhere = [&Active, &Current](const FGuid &ID)
 	{
 		if (!ID.IsValid() || ID == Current.MainHand.PersistentID || ID == Current.OffHand.PersistentID || ID == Current.Adapter.PersistentID)
@@ -275,6 +283,38 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildPieceTiles(const FCombatLoadou
 	return Tiles;
 }
 
+TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildEvolutionTiles(const FCombatLoadout &Active, ECharacterClass Class, const FLoadoutV2Entry &Entry,
+																  const TArray<FEvolutionInventoryEntry> &Evolutions, const TSet<FGuid> &InUse, const ULoadoutComponent *Rules)
+{
+	using namespace LoadoutV6GearBuild;
+	TArray<FLoadoutV6GearTile> Tiles;
+	if (Entry.Kind != ELoadoutV2EntryKind::Evolution)
+	{
+		return Tiles;
+	}
+	const FLoadoutV2Draft Current = WoRLoadoutV2::DraftFromEntry(Active, Entry);
+	const int32 Budget = WoRLoadoutV2::BuildWeaponsPage(Active, Class).CellsBudget;
+	// as v2's evolution window (Q-640): the line is the one being edited, so each free evolution is checked as a swap for the worn one
+	for (const FLoadoutV2PieceChoice &Choice : WoRLoadoutV2::BuildEvolutionChoices(Active, Class, Evolutions, InUse))
+	{
+		FLoadoutV6GearTile &Tile = Tiles.AddDefaulted_GetRef();
+		Tile.Name = Choice.Name;
+		Tile.Draft = Current;
+		Tile.Draft.Socket1 = WoRLoadoutV2::MakeEvolutionAttachment(Choice.Evolution);
+		Tile.Draft.EvolutionInstance = Choice.Evolution.InstanceID;
+		SetAttachment(Tile, Tile.Draft.Socket1);
+		Tile.bEquipped = Choice.Evolution.InstanceID == Current.EvolutionInstance;
+		int32 Cells = Choice.CellsAfter;
+		if (!Tile.bEquipped)
+		{
+			Tile.Refusal = InUse.Contains(Choice.Evolution.InstanceID) ? Choice.Refusal : CheckEdit(Active, Class, Entry, Rules, Tile.Draft, Cells);
+		}
+		Tile.Line = FText::Format(LOCTEXT("EvolutionTileLine", "{0} · {1}"), Choice.Line, CellsLine(Cells, Budget));
+	}
+	Tiles.StableSort([](const FLoadoutV6GearTile &A, const FLoadoutV6GearTile &B) { return A.bEquipped && !B.bEquipped; });
+	return Tiles;
+}
+
 bool WoRLoadoutV6Gear::FindScreenRow(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutV2Entry &Entry, FLoadoutScreenRow &OutRow)
 {
 	// as v2's FindScreenRow
@@ -306,6 +346,24 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildTiles(UWorld *World, const FLo
 		return {};
 	}
 	const FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+	if (Slot == ELoadoutV6GearSlot::Evolution)
+	{
+		const AActor *Owner = Inventory->GetOwner();
+		const UEvolutionInventoryComponent *Evolutions = Owner ? Owner->FindComponentByClass<UEvolutionInventoryComponent>() : nullptr;
+		if (!Evolutions)
+		{
+			return {};
+		}
+		TSet<FGuid> InUse;
+		for (const FEvolutionInventoryEntry &Owned : Evolutions->Entries)
+		{
+			if (Inventory->IsEvolutionInUse(Owned.InstanceID))
+			{
+				InUse.Add(Owned.InstanceID);
+			}
+		}
+		return BuildEvolutionTiles(Active, Member.Class, Entry, Evolutions->Entries, InUse, Rules);
+	}
 	if (!IsAugment(Slot))
 	{
 		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
@@ -329,7 +387,19 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildTiles(UWorld *World, const FLo
 		Equipped.Socket.Attachment = Socket == LoadoutScreenSockets::CRYSTAL ? Current.Socket1 : Current.Socket2;
 		SetAttachment(Equipped, Equipped.Socket.Attachment);
 	}
-	// TODO: S-58: D-231's Restore line and taking a piece out (v2's options do both until the item picker, step 5)
+	// D-231, as v2's Restore line: after the worn crystal, locked with the reason when there's nothing to spend
+	if (WoRLoadoutScreen::IsRestoreOffered(Row, Socket) && !Tiles.IsEmpty())
+	{
+		const FRuntimeAttachedItem Worn = Tiles[0].Socket.Attachment;
+		FLoadoutV6GearTile &Restore = Tiles.AddDefaulted_GetRef();
+		Restore.bRestore = true;
+		Restore.Name = LOCTEXT("RestoreTileName", "Restore");
+		Restore.Line = WoRLoadoutScreen::DescribeRestore(World, Member, Row, Restore.Refusal);
+		Restore.Socket.Attachment = Worn;
+		SetAttachment(Restore, Worn);
+		Restore.bHasTier = false;
+	}
+	// TODO: S-58: taking a piece out (v2's options do it until then)
 	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	for (const FLoadoutScreenChoice &Choice : WoRLoadoutScreen::BuildSocketChoices(World, Member, Row, Socket))
@@ -350,7 +420,7 @@ FText WoRLoadoutV6Gear::GetSwapWarning(UWorld *World, const FLoadoutScreenMember
 										const FLoadoutV6GearTile &Tile)
 {
 	FLoadoutScreenRow Row;
-	if (!LoadoutV6GearBuild::IsAugment(Slot) || Tile.bEquipped || !FindScreenRow(World, Member, Entry, Row))
+	if (!LoadoutV6GearBuild::IsAugment(Slot) || Tile.bEquipped || Tile.bRestore || !FindScreenRow(World, Member, Entry, Row))
 	{
 		return FText::GetEmpty();
 	}
@@ -370,8 +440,12 @@ FText WoRLoadoutV6Gear::Equip(UWorld *World, const FLoadoutScreenMember &Member,
 	if (LoadoutV6GearBuild::IsAugment(Slot))
 	{
 		FLoadoutScreenRow Row;
-		return FindScreenRow(World, Member, Entry, Row) ? WoRLoadoutScreen::ApplySocketChoice(World, Member, Row, LoadoutV6GearBuild::GetSocket(Slot), Tile.Socket)
-														: LOCTEXT("RefuseNoRow", "This entry has no sockets.");
+		if (!FindScreenRow(World, Member, Entry, Row))
+		{
+			return LOCTEXT("RefuseNoRow", "This entry has no sockets.");
+		}
+		return Tile.bRestore ? WoRLoadoutScreen::RestoreSocket(World, Member, Row)
+							 : WoRLoadoutScreen::ApplySocketChoice(World, Member, Row, LoadoutV6GearBuild::GetSocket(Slot), Tile.Socket);
 	}
 	UInventoryComponent *Inventory = nullptr;
 	ULoadoutComponent *Loadout = WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory);
@@ -403,8 +477,14 @@ TArray<FLoadoutV2DetailLine> WoRLoadoutV6Gear::BuildTileDetails(const FLoadoutV6
 	// TODO: D-061: Description is an FString on the asset; a localised FText field when the data assets get one
 	const auto PieceText = [](const UEquipmentDataBase *Piece) { return Piece ? FText::FromString(Piece->Description) : FText::GetEmpty(); };
 	const FRuntimeAttachedItem &Socket = Tile.Socket.Attachment;
+	if (Tile.bRestore)
+	{
+		return {WoRLoadoutV2::MakeNoteLine(LOCTEXT("RestoreNote", "Spends carried crystals of its kind to restore the socketed crystal's wear."))};
+	}
 	switch (Slot)
 	{
+	case ELoadoutV6GearSlot::Evolution:
+		return WoRLoadoutV2::BuildAttachmentDetails(Tile.Draft.Socket1, false);
 	case ELoadoutV6GearSlot::MainHand:
 		return WithText(WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.MainHand, false), PieceText(Tile.Draft.MainHand.Weapon));
 	case ELoadoutV6GearSlot::OffHand:
@@ -423,7 +503,7 @@ TArray<FCharacterSheetChange> WoRLoadoutV6Gear::BuildStatChanges(UWorld *World, 
 																 const FLoadoutV6GearTile &Tile)
 {
 	UInventoryComponent *Inventory = nullptr;
-	if (Tile.bEquipped || !WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory) || !Inventory)
+	if (Tile.bEquipped || Tile.bRestore || !WoRLoadoutScreen::FindMemberLoadout(World, Member, Inventory) || !Inventory)
 	{
 		return {};
 	}

@@ -338,8 +338,8 @@ void ULoadoutV6ScreenWidget::PressSelect()
 		OpenItems(Lit->Kind == ELoadoutV6RowKind::Item ? Lit->Index : INDEX_NONE);
 		return;
 	}
-	// TODO: S-58: the evolution line's gear view; v2's Equipment page does it until then
-	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page (the evolution line is a later step)"), Row);
+	// TODO: S-58: + Add gear's picker; v2's Equipment page does it until then (the evolution line has its gear view since step 5b)
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page"), Row);
 	bool bLanded = false;
 	OpenV2OnLitRow(bLanded);
 }

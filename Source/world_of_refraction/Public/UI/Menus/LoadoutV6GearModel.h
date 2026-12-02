@@ -17,7 +17,9 @@ enum class ELoadoutV6GearSlot : uint8
 	OffHand,
 	Adapter,
 	Augment1,
-	Augment2
+	Augment2,
+	// S-58 step 5b: the evolution line's one slot
+	Evolution
 };
 
 struct FLoadoutV6GearTab
@@ -51,14 +53,22 @@ struct FLoadoutV6GearTile
 	FLoadoutV2Draft Draft;
 	// augments: the screen model's socket choice
 	FLoadoutScreenChoice Socket;
+	// D-231: the crystal socket's Restore tile; A spends crystals to restore the socketed one's wear
+	bool bRestore = false;
 
 	bool IsLocked() const { return !Refusal.IsEmpty(); }
 };
 
 namespace WoRLoadoutV6Gear
 {
-	// Weapon entry: Main hand, Off hand, Augment, Augment; adapter entry: Adapter, Augment, Augment; the evolution line: none (v2 keeps it for now)
+	// Weapon entry: Main hand, Off hand, Augment, Augment; adapter entry: Adapter, Augment, Augment; the evolution line: Evolution
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTab> BuildTabs(const FCombatLoadout &Loadout, const FLoadoutV2Entry &Entry);
+
+	// The evolution line: the owned evolutions, as v2's entry window lists them (the worn one ticked first; one in use elsewhere locked).
+	// InUse: the instances worn anywhere (UInventoryComponent::IsEvolutionInUse). Rules may be null, as in BuildPieceTiles.
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTile> BuildEvolutionTiles(const FCombatLoadout &Active, ECharacterClass Class, const FLoadoutV2Entry &Entry,
+																		  const TArray<FEvolutionInventoryEntry> &Evolutions, const TSet<FGuid> &InUse,
+																		  const ULoadoutComponent *Rules);
 
 	// Main hand, off hand or adapter: the owned pieces, as v2's entry window lists them (Q-655 sets, D-248 worn elsewhere, D-230 stacks).
 	// Rules may be null (no loadout findings checked, as in a spec).
