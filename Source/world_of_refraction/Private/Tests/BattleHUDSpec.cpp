@@ -1277,6 +1277,68 @@ void FBattleHUDSpec::Define()
 			HUD->Teardown();
 		});
 
+		It("lights the ally a target pick highlights on its party card, and the keys move the light (S-57)", [this]()
+		{
+			TestWorld = MakeUnique<FWoRTestWorld>();
+			if (!TestTrue(TEXT("Test world created"), TestWorld->Create()))
+			{
+				return;
+			}
+			Orchestrator = TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>();
+			Menu = TestWorld->GetSubsystem<UCombatCommandMenuSubsystem>();
+			Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			AActor *Ally = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			if (!TestTrue(TEXT("Orchestrator, menu and combatants"), Orchestrator && Menu && Hero && Ally && Foe))
+			{
+				return;
+			}
+			for (AActor *Actor : {Hero, Ally, Foe})
+			{
+				BattleHUDAddLoadout(Actor);
+			}
+			Menu->SetCombatOrchestrator(Orchestrator);
+			Orchestrator->StartCombat({Hero, Ally}, {Foe});
+			TestWorld->Tick(BATTLE_HUD_SETTLE_FRAMES);
+			UBattleHUDWidget *HUD = CreateWidget<UBattleHUDWidget>(TestWorld->GetWorld(), UBattleHUDWidget::StaticClass());
+			if (!TestTrue(TEXT("a party menu is open"), Menu->IsOpen()) || !TestNotNull(TEXT("battle HUD"), HUD))
+			{
+				return;
+			}
+			HUD->Initialise({Hero, Ally}, {Foe});
+			const TSharedRef<SWidget> Built = HUD->TakeWidget();
+			const TArray<FBattleHUDCard> &Cards = HUD->GetCards();
+			const auto LitCount = [&Cards]() { return Cards.FilterByPredicate([](const FBattleHUDCard &Card) { return Card.bTargeted; }).Num(); };
+			const auto IsLit = [&Cards](const AActor *Actor)
+			{
+				const FBattleHUDCard *Card = Cards.FindByPredicate([Actor](const FBattleHUDCard &Candidate) { return Candidate.Actor.Get() == Actor; });
+				return Card && Card->bTargeted && Card->Frame && Card->Frame->Background.OutlineSettings.Color.GetSpecifiedColor() == BattleCardStyle::TargetedOutline;
+			};
+
+			FPieMenuButtonData Item;
+			Item.Category = EPieMenuCategory::Item;
+			Item.DataIndex = 0;
+			Menu->HandleSelection(Item);
+			TestEqual(TEXT("the item opens on the enemy: no party card lit"), LitCount(), 0);
+			if (!TestTrue(TEXT("F flips to the allies"), Menu->FlipTargetSide()))
+			{
+				return;
+			}
+			AActor *First = Menu->GetHighlightedTarget();
+			if (!TestTrue(TEXT("the lit ally's card is lit"), (First == Hero || First == Ally) && IsLit(First) && LitCount() == 1))
+			{
+				return;
+			}
+			const FBattleHUDCard *FirstCard = Cards.FindByPredicate([First](const FBattleHUDCard &Card) { return Card.Actor.Get() == First; });
+			TestTrue(TEXT("wor.UI.Print names it"), HUD->GetBattleHUDString().Contains(TEXT("lit ally card (S-57): ") + FirstCard->Name.ToString()));
+			Menu->CycleHighlightedTarget(1);
+			AActor *Second = Menu->GetHighlightedTarget();
+			TestTrue(TEXT("the light moves to the other ally"), Second != First && IsLit(Second) && !IsLit(First) && LitCount() == 1);
+			Menu->HandleBack();
+			TestEqual(TEXT("Back: no card lit"), LitCount(), 0);
+			HUD->Teardown();
+		});
+
 		It("ghosts the picked infusion's HP cost on the caster's HP bar, KILL red when lethal, gone when the step closes (B-592b)", [this]()
 		{
 			TestWorld = MakeUnique<FWoRTestWorld>();

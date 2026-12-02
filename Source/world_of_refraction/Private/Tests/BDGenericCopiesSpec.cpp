@@ -12,6 +12,7 @@
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/LoadoutComponent.h"
+#include "Loadout/SpellPoolConstants.h"
 #include "Skills/Definitions/SpellData.h"
 
 namespace
@@ -91,6 +92,39 @@ void FBDGenericCopiesSpec::Define()
 		// Removing the original removes every copy.
 		Active.InnateSpells.Remove(Bolt);
 		TestFalse(TEXT("the Fire copy is gone with it"), Loadout->GetAvailableSpells().Contains(Bolt));
+	});
+
+	It("D-301.2b: a pool holds 6 including copies; chosen spells push the copies out, the latest-picked copy first", [this]()
+	{
+		const auto NewSpell = [](ESpellElement Element)
+		{
+			USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+			Spell->Element = Element;
+			return Spell;
+		};
+		constexpr int32 OwnInPartPool = 4;
+		FCombatLoadout Loadout;
+		USpellData *FirstCopy = NewSpell(ESpellElement::Generic);
+		USpellData *SecondCopy = NewSpell(ESpellElement::Generic);
+		USpellData *LastCopy = NewSpell(ESpellElement::Generic);
+		Loadout.InnateSpells = {FirstCopy, SecondCopy, LastCopy};
+		FBDElementSpellPool &FirePool = Loadout.BDSpellPools.AddDefaulted_GetRef();
+		FirePool.Element = ESpellElement::Fire;
+		for (int32 Index = 0; Index < SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL; ++Index)
+		{
+			FirePool.Spells.Add(NewSpell(ESpellElement::Fire));
+		}
+		ESpellElement PoolElement = ESpellElement::None;
+		TArray<USpellData *> Listed = Loadout.GetBDCastPool(ESpellElement::Fire, PoolElement);
+		TestTrue(TEXT("a full pool lists its 6 chosen spells and no copy"), Listed == FirePool.Spells);
+		TestEqual(TEXT("cast as Fire"), PoolElement, ESpellElement::Fire);
+
+		FirePool.Spells.SetNum(OwnInPartPool);
+		Listed = Loadout.GetBDCastPool(ESpellElement::Fire, PoolElement);
+		TestEqual(TEXT("a pool of 4 lists 6"), Listed.Num(), SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL);
+		TestTrue(TEXT("the first two copies fill the free places"), Listed.Contains(FirstCopy) && Listed.Contains(SecondCopy));
+		TestFalse(TEXT("the latest-picked copy is pushed out"), Listed.Contains(LastCopy));
+		TestEqual(TEXT("own spells come first"), Listed[0], FirePool.Spells[0]);
 	});
 }
 

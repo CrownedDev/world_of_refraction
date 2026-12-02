@@ -187,8 +187,13 @@ TArray<USpellData *> FCombatLoadout::GetBDCastPool(ESpellElement Active, ESpellE
         }
         // D-301: each Generic starting spell is copied into every element pool. The copy lives only in this
         // returned list, never in the inventory, loadout or save, so it can't be sold, given or dismantled.
+        // D-301.2b: copies only fill the pool's free places, in pick order, so the latest-picked copy is the first pushed out.
         for (USpellData *Spell : InnateSpells)
         {
+            if (CastPool.Num() >= SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL)
+            {
+                break;
+            }
             if (Spell && Spell->Element == ESpellElement::Generic)
             {
                 CastPool.AddUnique(Spell);

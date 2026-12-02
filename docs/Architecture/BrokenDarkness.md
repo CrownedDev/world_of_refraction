@@ -402,7 +402,9 @@ per-element pools.
   `FCombatLoadout::GetBDCastPool`).
 - **Generic copies (D-301, S-56)** — `GetBDCastPool` adds each `Generic` spell of the Darkness
   pool to the active element's list, and `ResolveSpellCastElement` resolves a spell in that list
-  to its element first, so a copy casts as the absorbed element. The copies exist only in that
+  to its element first, so a copy casts as the absorbed element. D-301.2b (S-57): copies only
+  fill the list's free places up to `MAX_EQUIPPED_SLOT_POOL` (6), after the pool's own spells, in
+  pick order, so the latest-picked copy is pushed out first. The copies exist only in that
   returned list: never in `BDSpellPools`, the inventory or the save, so they cost no budget and
   can't be sold, given or dismantled; removing the original removes them. Only the Darkness
   pool's Generic spells are copied (the starting picks live there).
@@ -658,3 +660,4 @@ Files outside `UBrokenDarknessManager` that branch on BD state:
 | 2026-12-02 | S-55: `FCombatLoadout::GetBDCastPool` gives the pool a BD casts from: the active element's pool when it holds a spell, else the Darkness pool. `FCombatCapabilities::BuildFrom`, `ULoadoutComponent::GetAvailableSpells` and `UBrokenDarknessManager::IsElementCastable` read it. Before, absorbing an element with no authored pool (the QA party's ringless BD Refractor guarding the Water Lord) emptied the Refractions list and greyed Skills at 44 EP. Spec in `CommandMenuKeysSpec`. | `fix/S-55-bd-cast-pool` |
 | 2026-12-02 | S-56 (D-301 points 1-2): `GetBDCastPool` returns its list by value and adds a copy of each Generic Darkness-pool spell to the active element's list; `ResolveSpellCastElement` checks that list first, so a copy casts as the absorbed element (before, a Generic spell resolved by first match, Darkness pool first). Copies are never stored, so the 48 budget, inventory, give and dismantle see only the original. The S-55 It now expects the Water copies to cast as Water. Point 3 (menu groups) held for Crown. Spec `WoR.BrokenDarkness.GenericCopies`. | `feature/S-56-bd-generic-copies` |
 | 2026-12-02 | S-56 (D-301 point 3): the Darkness pool stays castable beside the absorbed element's list (`IsElementCastable`; `FCombatLoadout::GetBDCastableSpells` feeds `GetAvailableSpells`, the AI and `CanUseSpell`). `FAction::BDCastPool` (carried by `FCombatPickRequest`) is the pool tab a spell was picked from; `ResolveSpellCastElement` casts a Generic spell from the Darkness tab as Darkness, else the absorbed list first. | `feature/S-56-bd-generic-copies` |
+| 2026-12-02 | S-57 (D-301.2b): `GetBDCastPool` stops adding copies once the list holds `MAX_EQUIPPED_SLOT_POOL` (6); own spells first, copies in pick order, so a full pool shows none and the latest-picked copy goes first. Spec in `BDGenericCopiesSpec`. | `fix/S-57-pie-fixes` |
