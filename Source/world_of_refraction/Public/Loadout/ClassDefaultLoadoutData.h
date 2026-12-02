@@ -284,6 +284,17 @@ public:
 	/** S-33f step 2: a gem the piece's crystal socket takes (D-231, GearSockets::AcceptsCrystal). */
 	static bool CanSocketStartCrystal(const UEquipmentDataBase *Piece, const FCrystalId &Crystal);
 
+	/** S-33f step 3 (D-293.1 point 3): the pick's weapon set's skill places, counted as the loadout and the fight count the whole set
+	 *  (FWeaponLoadoutEntry::GetSkillSlotCount: the pair's tier places, D-211, then its gem's, Q-098), at the pieces' own tiers.
+	 *  TODO: the Void Market's tier upgrade (D-288) can give the run's set more places than this; they start empty. */
+	static int32 GetStartSetSkillSlots(const FStartKitPick &Pick);
+
+	/** Place Slot (from 0) of the pick's weapon set takes Skill: the main hand's type, the set's wield mode, a gem place's element. */
+	static bool CanStartSetHoldSkill(const FStartKitPick &Pick, int32 Slot, const UAbilityData *Skill);
+
+	/** The picked skills, in order, that the set still takes, each in the next place, up to its places. */
+	static TArray<TObjectPtr<UAbilityData>> FitStartSetSkills(const FStartKitPick &Pick);
+
 	/** A class's starting loadout from its Gate picks, cut to StartKitRules' counts; gear within the class's limits and its cells (D-288, D-293.1). */
 	static FClassDefaultLoadout MakeStartKit(ECharacterClass Class, const FStartKitPick &Pick);
 
