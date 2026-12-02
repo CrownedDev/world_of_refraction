@@ -11,6 +11,8 @@ class APlayerController;
 class UBorder;
 class UTextBlock;
 
+// OBSOLETE (S-35, D-293.7): the duplicate prompt is retired; every drop goes to the inventory, where a run's copy converts to Essence
+// (EInventoryVerb::ConvertToEssence). Nothing queues it now; deleted after Crown's PIE pass.
 UCLASS()
 class WORLD_OF_REFRACTION_API UDuplicateDropWidget : public UWoRActivatableWidget
 {

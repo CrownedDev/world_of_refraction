@@ -13,7 +13,9 @@ enum class EInventoryVerb : uint8
 	Store,
 	Take,
 	Dismantle,
-	Convert
+	Convert,
+	// S-35 (D-293.7): a copy dropped in this run becomes Dormant Essence (Gear essence), in the inventory (replaces the duplicate prompt)
+	ConvertToEssence
 };
 
 namespace WoRInventoryVerbs
@@ -44,6 +46,9 @@ namespace WoRInventoryVerbs
 	WORLD_OF_REFRACTION_API FText GetRefusal(UWorld *World, EInventoryVerb Verb, FName Member, FName Receiver, const FInventoryRow &Row);
 
 	WORLD_OF_REFRACTION_API TArray<EInventoryVerb> GetVerbsFor(UWorld *World, FName Member, FName Receiver, const FInventoryRow &Row);
+
+	/** S-35: the Dormant Essence ConvertToEssence gives for the row's piece (the dismantle yield for its tier, D-225); 0 for a stack. */
+	WORLD_OF_REFRACTION_API int32 GetConvertEssence(const UWorld *World, const FInventoryRow &Row);
 
 	// D-016
 	WORLD_OF_REFRACTION_API FText GetConfirmText(UWorld *World, EInventoryVerb Verb, FName Member, const FInventoryRow &Row);

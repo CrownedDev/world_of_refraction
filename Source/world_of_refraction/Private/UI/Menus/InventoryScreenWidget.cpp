@@ -2,6 +2,8 @@
 #include "UI/Menus/InventoryScreenWidget.h"
 
 #include "Components/Border.h"
+#include "Currency/CurrencyTypes.h"
+#include "WoRGameNames.h"
 #include "Components/ScrollBox.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
@@ -711,6 +713,7 @@ void UInventoryScreenWidget::RunVerb(EInventoryVerb Verb, const FInventoryScreen
 	const FInventoryScreenTile Tile = *Focused;
 	const FName ReceiverKey = Receiver ? Receiver->Key : NAME_None;
 	const int32 Count = WoRInventoryScreen::GetMoveCount(GetWorld(), Verb, MemberKey(), ReceiverKey, Tile, bWholeStack);
+	const int32 Essence = WoRInventoryVerbs::GetConvertEssence(GetWorld(), Tile.Row);  // read before the piece is gone
 	const FText Refusal = WoRInventoryVerbs::Run(GetWorld(), Verb, MemberKey(), ReceiverKey, Tile.Row, Count);
 	bStatusIsRefusal = !Refusal.IsEmpty();
 	if (bStatusIsRefusal)
@@ -727,6 +730,11 @@ void UInventoryScreenWidget::RunVerb(EInventoryVerb Verb, const FInventoryScreen
 			break;
 		case EInventoryVerb::Store:
 			Status = FText::Format(LOCTEXT("DoneStore", "Stored {0}."), What);
+			break;
+		case EInventoryVerb::ConvertToEssence:
+			// S-35 (D-293.7)
+			Status = FText::Format(LOCTEXT("DoneConvertToEssence", "Converted {0} to {1} {2}."), What, Essence,
+								   WoRGameNames::GetCurrencyName(ECurrencyType::GearEssence));
 			break;
 		default:
 			Status = FText::Format(LOCTEXT("DoneTake", "Took {0}."), What);

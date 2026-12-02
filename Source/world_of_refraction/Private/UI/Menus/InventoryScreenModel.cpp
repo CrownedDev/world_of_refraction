@@ -449,7 +449,16 @@ TArray<FInventoryScreenVerb> WoRInventoryScreen::BuildVerbs(UWorld *World, FName
 						 : Tile.Kind == EInventoryScreenKind::Apparel ? LOCTEXT("ApparelNoVerbs", "Apparel can't be given or stored yet")
 																		 : FText::GetEmpty();
 	TArray<FInventoryScreenVerb> Verbs;
-	for (const EInventoryVerb Verb : WoRInventoryVerbs::GetShownVerbs())
+	TArray<EInventoryVerb> Shown = WoRInventoryVerbs::GetShownVerbs();
+	// S-35 (D-293.7): on a run, a weapon or adapter also offers Convert to Essence (refused, with why, unless it is a dropped copy)
+	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+	const bool bGear = Tile.Kind == EInventoryScreenKind::Weapon || Tile.Kind == EInventoryScreenKind::Adapter;
+	if (bGear && Tile.Row.IsGear() && Pool && Pool->IsRunLayerActive())
+	{
+		Shown.Add(EInventoryVerb::ConvertToEssence);
+	}
+	for (const EInventoryVerb Verb : Shown)
 	{
 		FInventoryScreenVerb &Line = Verbs.AddDefaulted_GetRef();
 		Line.Verb = Verb;
