@@ -2,7 +2,11 @@
 #include "Player/WoRGameModeBase.h"
 
 #include "Character/CharacterDataComponent.h"
+#include "Character/CombatCharacter.h"
 #include "Engine/GameInstance.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Inventory/GearGive.h"
+#include "Pool/PoolSubsystem.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Party/Party.h"
@@ -108,4 +112,88 @@ void AWoRGameModeBase::RestartPlayer(AController *NewPlayer)
         return;
     }
     Super::RestartPlayer(NewPlayer);
+}
+
+void AWoRGameModeBase::BeginPlay()
+{
+    Super::BeginPlay();
+    UPartySessionSubsystem *PartySession = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+    if (!PartySession || IsA<AWoRFrontEndGameMode>())
+    {
+        return;
+    }
+    PartySession->OnPartyChanged.AddUniqueDynamic(this, &AWoRGameModeBase::HandlePartyChanged);
+    SyncMemberStandIns(*GetWorld(), MemberStandIns);
+}
+
+void AWoRGameModeBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+    if (UPartySessionSubsystem *PartySession = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPartySessionSubsystem>() : nullptr)
+    {
+        PartySession->OnPartyChanged.RemoveDynamic(this, &AWoRGameModeBase::HandlePartyChanged);
+    }
+    Super::EndPlay(EndPlayReason);
+}
+
+void AWoRGameModeBase::HandlePartyChanged(UParty *Party)
+{
+    if (GetWorld())
+    {
+        SyncMemberStandIns(*GetWorld(), MemberStandIns);
+    }
+}
+
+void AWoRGameModeBase::SyncMemberStandIns(UWorld &World, TArray<TObjectPtr<ACombatCharacter>> &StandIns)
+{
+    const UGameInstance *GI = World.GetGameInstance();
+    const UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+    const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+    for (int32 Index = StandIns.Num() - 1; Index >= 0; --Index)
+    {
+        ACombatCharacter *StandIn = StandIns[Index];
+        const UCharacterDataComponent *CharComp = IsValid(StandIn) ? StandIn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+        if (CharComp && Party && PartySession->GetMemberSlotOf(CharComp) > PartyConstants::LEADER_SLOT)
+        {
+            continue;
+        }
+        if (IsValid(StandIn))
+        {
+            UE_LOG(LogWoR, Log, TEXT("[WoRGameMode] %s left the party: its stand-in goes"), *GetNameSafe(CharComp ? CharComp->CharacterData : nullptr));
+            StandIn->Destroy();
+        }
+        StandIns.RemoveAt(Index);
+    }
+    if (!Party)
+    {
+        return;
+    }
+    for (int32 Slot = PartyConstants::LEADER_SLOT + 1; Slot < Party->Members.Num(); ++Slot)
+    {
+        const FPartyMember &Member = Party->Members[Slot];
+        if (!Member.CharacterData || WoRGive::FindMemberInventory(&World, UPoolSubsystem::GetCharacterKey(Member)))
+        {
+            continue;
+        }
+        ACombatCharacter *StandIn = World.SpawnActorDeferred<ACombatCharacter>(ACombatCharacter::StaticClass(), FTransform::Identity, nullptr, nullptr,
+                                                                              ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+        UCharacterDataComponent *CharComp = StandIn ? StandIn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+        if (!CharComp)
+        {
+            UE_LOG(LogWoR, Warning, TEXT("[WoRGameMode] No stand-in for %s: its page stays empty"), *Member.CharacterData->GetName());
+            continue;
+        }
+        CharComp->CharacterData = Member.CharacterData;
+        CharComp->PartyMemberId = Member.MemberId;
+        StandIn->AutoPossessAI = EAutoPossessAI::Disabled;
+        // TODO: co-op (D-103): host-only for now; a guest's menus have no stand-ins.
+        StandIn->SetReplicates(false);
+        StandIn->SetActorHiddenInGame(true);
+        StandIn->SetActorEnableCollision(false);
+        StandIn->FinishSpawning(FTransform::Identity);
+        StandIn->SetActorTickEnabled(false);
+        StandIn->GetCharacterMovement()->Deactivate();
+        StandIns.Add(StandIn);
+        UE_LOG(LogWoR, Log, TEXT("[WoRGameMode] %s has no pawn here: a hidden stand-in %s holds its inventory for the menus (S-61)"),
+               *Member.CharacterData->GetName(), *StandIn->GetName());
+    }
 }
