@@ -11,7 +11,8 @@ class UWorld;
 
 namespace WoRGive
 {
-	WORLD_OF_REFRACTION_API UInventoryComponent *FindMemberInventory(UWorld *World, FName FromKey);
+	/** The member's own body (a party member id) first, then a look-alike of the same character (S-63); bMemberBodyOnly skips look-alikes. */
+	WORLD_OF_REFRACTION_API UInventoryComponent *FindMemberInventory(UWorld *World, FName FromKey, bool bMemberBodyOnly = false);
 
 	// D-116
 	WORLD_OF_REFRACTION_API FText TryGiveGear(UWorld *World, FName FromKey, FName ToKey, const FGuid &GearID);

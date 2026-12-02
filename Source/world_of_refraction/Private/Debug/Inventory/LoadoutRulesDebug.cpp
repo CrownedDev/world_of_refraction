@@ -25,7 +25,11 @@
 #include "Equipment/FCrystalAttachment.h"
 #include "Equipment/Durability/DurabilityConstants.h"
 #include "Engine/GameInstance.h"
+#include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
+#include "Inventory/GearGive.h"
+#include "Party/Party.h"
+#include "Party/PartySessionSubsystem.h"
 #include "UObject/UObjectIterator.h"
 #include "HAL/IConsoleManager.h"
 #include "WoRLog.h"
@@ -131,6 +135,24 @@ namespace
 			if (UInventoryComponent *Inventory = It->FindComponentByClass<UInventoryComponent>())
 			{
 				return Inventory;
+			}
+		}
+		return nullptr;
+	}
+
+	// S-63: a party slot or part of a name; a companion outside a fight answers through its hidden stand-in (PA-09b)
+	UInventoryComponent *MemberInventory(UWorld *World, const FString &Pick)
+	{
+		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+		const UPartySessionSubsystem *Session = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+		const UParty *Party = Session ? Session->GetLocalParty() : nullptr;
+		for (int32 Slot = 0; Party && Slot < Party->Members.Num(); ++Slot)
+		{
+			const FPartyMember &Member = Party->Members[Slot];
+			const bool bPicked = Pick.IsNumeric() ? FCString::Atoi(*Pick) == Slot : Member.CharacterData && Member.CharacterData->Name.Contains(Pick);
+			if (bPicked)
+			{
+				return WoRGive::FindMemberInventory(World, UPoolSubsystem::GetCharacterKey(Member));
 			}
 		}
 		return nullptr;
@@ -307,15 +329,18 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs GPrintLoadoutCmd(
 		TEXT("wor.Loadout.Print"),
-		TEXT("DEBUG: wor.Loadout.Print - the player's active loadout: gear, both sockets, the one skill-slot list, spells, items (B-351c)."),
+		TEXT("DEBUG: wor.Loadout.Print [party slot | part of a name] - the active loadout of the player, or of that party member: gear, both sockets, ")
+		TEXT("the one skill-slot list, spells and the spell budget, items (B-351c, S-63)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
-			[](const TArray<FString> &, UWorld *World)
+			[](const TArray<FString> &Args, UWorld *World)
 			{
-				const UInventoryComponent *Inventory = PlayerInventory(World);
+				const FString Pick = FString::Join(Args, TEXT(" "));
+				const UInventoryComponent *Inventory = Pick.IsEmpty() ? PlayerInventory(World) : MemberInventory(World, Pick);
 				ULoadoutComponent *Loadout = Inventory && Inventory->GetOwner() ? Inventory->GetOwner()->FindComponentByClass<ULoadoutComponent>() : nullptr;
 				if (!Loadout)
 				{
-					UE_LOG(LogWoR, Warning, TEXT("[LoadoutDebug] Print: no character with a loadout"));
+					UE_LOG(LogWoR, Warning, TEXT("[LoadoutDebug] Print: no character with a loadout%s"),
+						   Pick.IsEmpty() ? TEXT("") : *FString::Printf(TEXT(" for '%s' (a party slot or part of a member's name)"), *Pick));
 					return;
 				}
 				UInventoryDebug::LogActiveLoadout(Loadout);

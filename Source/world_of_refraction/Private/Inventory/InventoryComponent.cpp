@@ -26,6 +26,7 @@
 #include "Pool/PoolSubsystem.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Party/Party.h"
+#include "Party/PartyInteractionComponent.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Equipment/EquipmentDataBase.h"
 #include "Inventory/ItemTier.h"
@@ -509,6 +510,12 @@ void UInventoryComponent::PushCustomLoadoutsToPool()
         return;
     }
     const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+    // S-63: a hub recruit standing in the hub is not the member's body (no member id); its stale copy never writes over the member's loadouts
+    // TODO: co-op (D-103): a guest playing a found recruit's body unstamped would never push; stamp it or key this off the stand-in when guests get companions.
+    if (CharComp && !CharComp->PartyMemberId.IsValid() && GetOwner()->FindComponentByClass<UPartyInteractionComponent>())
+    {
+        return;
+    }
     const ECharacterClass Class = CharComp && CharComp->CharacterData ? CharComp->CharacterData->CharacterClass : ECharacterClass::Generic;
     // Q-347
     TArray<FSavedLoadout> Custom;

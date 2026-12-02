@@ -170,7 +170,7 @@ void AWoRGameModeBase::SyncMemberStandIns(UWorld &World, TArray<TObjectPtr<AComb
     for (int32 Slot = PartyConstants::LEADER_SLOT + 1; Slot < Party->Members.Num(); ++Slot)
     {
         const FPartyMember &Member = Party->Members[Slot];
-        if (!Member.CharacterData || WoRGive::FindMemberInventory(&World, UPoolSubsystem::GetCharacterKey(Member)))
+        if (!Member.CharacterData || WoRGive::FindMemberInventory(&World, UPoolSubsystem::GetCharacterKey(Member), /*bMemberBodyOnly=*/true))
         {
             continue;
         }
