@@ -106,6 +106,14 @@ namespace GateKitV5Build
 		}
 	}
 
+	// S-33f step 3 (BUILD.md §2): a skill of the set's gem element comes from the gem, the rest from the main hand
+	FText GetSkillSource(const FStartKitPick &Pick, const UAbilityData *Skill)
+	{
+		const ESpellElement GemElement = Pick.Crystal.Type != ECrystalType::None ? ItemIdentity::GetElement(Pick.Crystal) : ESpellElement::None;
+		const bool bFromGem = Skill && GemElement != ESpellElement::None && Skill->Element == GemElement;
+		return FText::FromString(bFromGem ? ItemIdentity::GetDisplayName(Pick.Crystal) : Pick.Weapon ? Pick.Weapon->GetDisplayName() : FString());
+	}
+
 	/** Numbered skill lines for Total slots; Picks may be shorter or hold empty slots. */
 	template <typename T>
 	void AddSkills(FLoadoutV6SetView &View, const TArray<TObjectPtr<T>> &Picks, int32 Total, TFunctionRef<FText(const T *)> SourceOf)
@@ -204,7 +212,7 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 		Row.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Pick.Weapon);
 		// "kind · element": a start weapon has no crystal yet, so no element
 		Row.Line = WoRGameNames::GetHeldWeaponTypeName(Pick.Weapon);
-		Row.Chip = MakeChip(LOCTEXT("SkillsChip", "Skills {0}/{1}"), CountFilled(Pick.Skills), StartKitRules::GENERIC_SKILLS);
+		Row.Chip = MakeChip(LOCTEXT("SkillsChip", "Skills {0}/{1}"), CountFilled(Pick.Skills), UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick));
 	}
 	if (Class != ECharacterClass::Caster)
 	{
@@ -302,8 +310,8 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 		// the set's element is its crystal's (a start weapon has none of its own)
 		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(bCrystal ? ItemIdentity::GetElement(Pick.Crystal) : ESpellElement::None)});
 		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.WeaponCost)});
-		const FText Source = FText::FromString(Pick.Weapon->GetDisplayName());
-		AddSkills<UAbilityData>(View, Pick.Skills, StartKitRules::GENERIC_SKILLS, [&Source](const UAbilityData *) { return Source; });
+		AddSkills<UAbilityData>(View, Pick.Skills, UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick),
+								[&Pick](const UAbilityData *Skill) { return GetSkillSource(Pick, Skill); });
 		return View;
 	}
 	URingData *Ring = !IsWeaponEntry(Row) && Pick.Adapters.IsValidIndex(Row.Index) ? Pick.Adapters[Row.Index].Get() : nullptr;
@@ -513,12 +521,15 @@ bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FC
 	{
 		const bool bPairs = Weapon && UClassDefaultLoadoutData::CanPairStartOffHand(Class, Pick.Weapon, Weapon);
 		Pick.OffHand = Tile.bInSet ? nullptr : bPairs ? Weapon : Pick.OffHand.Get();
+		// S-33f step 3: the set's skill places follow its pieces; a skill it no longer takes drops
+		Pick.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
 		return Tile.bInSet || bPairs;
 	}
 	if (Slot == ELoadoutV6GearSlot::Augment1 && IsWeaponEntry(Row))
 	{
 		const bool bFits = UClassDefaultLoadoutData::CanSocketStartCrystal(Pick.Weapon, Tile.Item);
 		Pick.Crystal = Tile.bInSet ? FCrystalId() : bFits ? Tile.Item : Pick.Crystal;
+		Pick.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
 		return Tile.bInSet || bFits;
 	}
 	if (Tile.bInSet && TakesSetOut(Slot))
@@ -675,7 +686,7 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildSkillTabs(ECharacterClass Class, co
 	}
 	else if (IsWeaponSet(Class, Pick, Row))
 	{
-		AddSkillTabs(Tabs, Pick.Skills, StartKitRules::GENERIC_SKILLS, LOCTEXT("SkillWord", "Skill"));
+		AddSkillTabs(Tabs, Pick.Skills, UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick), LOCTEXT("SkillWord", "Skill"));
 	}
 	return Tabs;
 }
@@ -692,10 +703,22 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildSkillTiles(ECharacterClass Class, cons
 	}
 	else if (IsWeaponSet(Class, Pick, Row))
 	{
-		// 2_skills.png: "Fire skill · from Ember Crystal"; a start set's skills all come from its weapon today
-		const FText From = FText::FromString(Pick.Weapon->GetDisplayName());
-		AddSkillTiles<UAbilityData>(Tiles, WoRGateKit::GetSkillChoices(List, Pick.Weapon), Pick.Skills,
-									[&From](const UAbilityData *) { return FText::Format(LOCTEXT("SkillKind", "Skill · from {0}"), From); });
+		// 2_skills.png: "Skill · from Ember Crystal": every skill some place of the whole set takes (S-33f step 3, D-293.1 point 3)
+		const int32 Places = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
+		TArray<UAbilityData *> Choices = WoRGateKit::GetSkillChoices(List, Pick.Weapon);
+		Choices.RemoveAll([&Pick, Places](const UAbilityData *Skill)
+						  {
+							  for (int32 Place = 0; Place < Places; ++Place)
+							  {
+								  if (UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Place, Skill))
+								  {
+									  return false;
+								  }
+							  }
+							  return true;
+						  });
+		AddSkillTiles<UAbilityData>(Tiles, Choices, Pick.Skills,
+									[&Pick](const UAbilityData *Skill) { return FText::Format(LOCTEXT("SkillKind", "Skill · from {0}"), GetSkillSource(Pick, Skill)); });
 	}
 	return Tiles;
 }
@@ -709,7 +732,25 @@ bool WoRGateKitV5::PutSkill(FStartKitPick &Pick, ECharacterClass Class, const FL
 		return Spell && Place < StartKitRules::REFRACTOR_SPELLS && PutInPlace(Pick.Spells, Place, Spell);
 	}
 	UAbilityData *Skill = Cast<UAbilityData>(Tile.Skill);
-	return Skill && IsWeaponSet(Class, Pick, Row) && Place < StartKitRules::GENERIC_SKILLS && PutInPlace(Pick.Skills, Place, Skill);
+	if (!Skill || !IsWeaponSet(Class, Pick, Row) || Place >= UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick))
+	{
+		return false;
+	}
+	// S-33f step 3: a put or swap stands only when every place still takes its skill (a gem place takes its element's or none)
+	FStartKitPick Tried = Pick;
+	if (!PutInPlace(Tried.Skills, Place, Skill))
+	{
+		return false;
+	}
+	for (int32 Each = 0; Each < Tried.Skills.Num(); ++Each)
+	{
+		if (Tried.Skills[Each] && !UClassDefaultLoadoutData::CanStartSetHoldSkill(Tried, Each, Tried.Skills[Each]))
+		{
+			return false;
+		}
+	}
+	Pick.Skills = MoveTemp(Tried.Skills);
+	return true;
 }
 
 TArray<FLoadoutV6Stat> WoRGateKitV5::BuildSkillStats(const FGateKitV5Tile &Tile)
