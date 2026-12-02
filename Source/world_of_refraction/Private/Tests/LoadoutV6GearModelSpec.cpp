@@ -1,5 +1,6 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/FCombatLoadout.h"
@@ -66,7 +67,7 @@ void FLoadoutV6GearModelSpec::Define()
 		WoRLoadoutV2::ApplyDraft(Loadout, V6_GEAR_CLASS, V6WeaponDraft(Bow), Refusal);
 	});
 
-	It("S-58 step 3: a weapon entry's slot tabs, empty ones marked; an adapter's; none for the evolution line (v2 keeps it)", [this]()
+	It("S-58 step 3: a weapon entry's slot tabs, empty ones marked; an adapter's; the evolution line's one (step 5b)", [this]()
 	{
 		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Loadout, V6_GEAR_CLASS);
 		const FLoadoutV2Entry *Primary = V6FindEntry(Page, ELoadoutV2Place::Primary);
@@ -91,9 +92,57 @@ void FLoadoutV6GearModelSpec::Define()
 			TestEqual(TEXT("adapter tabs"), V6TabsString(WoRLoadoutV6Gear::BuildTabs(WithAdapter, *Ring)), FString(TEXT("Adapter, Augment (empty), Augment (empty)")));
 		}
 
+		// S-58 step 5b: the evolution line's one slot (it had none while v2 kept it)
 		FLoadoutV2Entry Evolution;
 		Evolution.Kind = ELoadoutV2EntryKind::Evolution;
-		TestTrue(TEXT("the evolution line has no tabs yet"), WoRLoadoutV6Gear::BuildTabs(Loadout, Evolution).IsEmpty());
+		TestEqual(TEXT("the evolution line's tab, empty with no evolution"), V6TabsString(WoRLoadoutV6Gear::BuildTabs(Loadout, Evolution)), FString(TEXT("Evolution (empty)")));
+	});
+
+	It("S-58 step 5b: the evolution line's grid: the worn one ticked first, a free one swaps in, one in use elsewhere locked", [this]()
+	{
+		const auto MakeEvolution = [](const TCHAR *Name)
+		{
+			FEvolutionInventoryEntry Owned;
+			Owned.Item = NewObject<UEvolutionItemData>(GetTransientPackage());
+			Owned.Item->ItemName = Name;
+			Owned.InstanceID = FGuid::NewGuid();
+			return Owned;
+		};
+		const FEvolutionInventoryEntry Elsewhere = MakeEvolution(TEXT("V6 elsewhere"));
+		const FEvolutionInventoryEntry Free = MakeEvolution(TEXT("V6 free"));
+		const FEvolutionInventoryEntry Worn = MakeEvolution(TEXT("V6 worn"));
+		FCombatLoadout Evolved;
+		FLoadoutV2Draft Draft;
+		Draft.Kind = ELoadoutV2DraftKind::Evolution;
+		Draft.Socket1 = WoRLoadoutV2::MakeEvolutionAttachment(Worn);
+		Draft.EvolutionInstance = Worn.InstanceID;
+		FText Refusal;
+		if (!TestTrue(TEXT("the worn evolution goes in"), WoRLoadoutV2::ApplyDraft(Evolved, V6_GEAR_CLASS, Draft, Refusal)))
+		{
+			return;
+		}
+		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Evolved, V6_GEAR_CLASS);
+		const FLoadoutV2Entry *Line = Page.Entries.FindByPredicate([](const FLoadoutV2Entry &Each) { return Each.Kind == ELoadoutV2EntryKind::Evolution; });
+		if (!TestNotNull(TEXT("the evolution line"), Line))
+		{
+			return;
+		}
+		TestEqual(TEXT("its tab"), V6TabsString(WoRLoadoutV6Gear::BuildTabs(Evolved, *Line)), FString(TEXT("Evolution")));
+		const TSet<FGuid> InUse{Worn.InstanceID, Elsewhere.InstanceID};
+		const TArray<FLoadoutV6GearTile> Tiles = WoRLoadoutV6Gear::BuildEvolutionTiles(Evolved, V6_GEAR_CLASS, *Line, {Elsewhere, Free, Worn}, InUse, nullptr);
+		AddInfo(WoRLoadoutV6Gear::GetTilesString(WoRLoadoutV6Gear::BuildTabs(Evolved, *Line), 0, Tiles));
+		if (!TestEqual(TEXT("three evolutions"), Tiles.Num(), 3))
+		{
+			return;
+		}
+		TestTrue(TEXT("the worn one first, ticked, open"), Tiles[0].bEquipped && Tiles[0].Draft.EvolutionInstance == Worn.InstanceID && !Tiles[0].IsLocked());
+		TestTrue(TEXT("the one in use elsewhere is locked"), Tiles[1].Draft.EvolutionInstance == Elsewhere.InstanceID && Tiles[1].IsLocked());
+		TestTrue(TEXT("the free one is open, with the cells after"), Tiles[2].Draft.EvolutionInstance == Free.InstanceID && !Tiles[2].IsLocked() &&
+																		 Tiles[2].Line.ToString().Contains(TEXT("Cells after: ")));
+		FCombatLoadout After = Evolved;
+		TestTrue(TEXT("equipping the free one replaces the worn one"), WoRLoadoutV2::ReplaceEntry(After, V6_GEAR_CLASS, *Line, Tiles[2].Draft, Refusal));
+		TestTrue(TEXT("the free one is the evolution now"), After.IsEvolutionLoadout() && After.PrimaryEvolutionInstance == Free.InstanceID);
+		TestFalse(TEXT("the compare panel has its lines"), WoRLoadoutV6Gear::BuildTileDetails(Tiles[2], ELoadoutV6GearSlot::Evolution).IsEmpty());
 	});
 
 	It("S-58 step 3: the main hand grid: the worn piece ticked first, a piece in another entry locked, identical pieces stacked", [this]()
