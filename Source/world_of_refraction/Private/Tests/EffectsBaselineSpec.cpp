@@ -440,6 +440,21 @@ void FEffectsBaselineSpec::DefineCases()
 			TestEqual(TEXT("Only the cleanse left"), EffectManager->GetEffectCount(Holder), 1);
 		});
 
+		It("ET-47 (S-60): plain Cleanse takes every debuff off the one it lands on and keeps the buffs", [this]()
+		{
+			if (!EffectManager) return;
+			FActiveSkillEffect Cleanse = FActiveSkillEffect::CreateBuff(TEXT("Baseline plain cleanse"), BASELINE_CLEANSE_ID,
+																		ESkillEffectType::Cleanse, 0.0f, BASELINE_DURATION_TURNS);
+			Cleanse.bDelayFirstExecution = true;
+			EffectManager->ApplyEffect(Holder, Debuff(BASELINE_DEBUFF_ID), Foe);
+			EffectManager->ApplyEffect(Holder, Buff(), Holder);
+			EffectManager->ApplyEffect(Holder, Cleanse, Foe);
+
+			EffectManager->ProcessStartOfTurnEffects(Holder);
+			TestNull(TEXT("the debuff is gone"), Find(BASELINE_DEBUFF_ID));
+			TestNotNull(TEXT("the buff stays"), Find(BASELINE_BUFF_ID));
+		});
+
 		It("survives a DOT tick whose buildup caps the bar and adds a stun mid-pass", [this]()
 		{
 			if (!EffectManager) return;
