@@ -1,0 +1,231 @@
+#include "UI/Menus/LoadoutV6Model.h"
+
+#include "Algo/Count.h"
+#include "Loadout/FCombatLoadout.h"
+#include "Loadout/SpellPoolConstants.h"
+#include "Skills/Definitions/SkillDataBase.h"
+#include "Skills/Definitions/SpellData.h"
+#include "WoRGameNames.h"
+
+#define LOCTEXT_NAMESPACE "WoRLoadoutV6"
+
+namespace LoadoutV6Build
+{
+	void AddPiece(FLoadoutV6SetView &View, const FText &Place, const FText &Name)
+	{
+		FLoadoutV6SetPiece &Piece = View.Pieces.AddDefaulted_GetRef();
+		Piece.Place = Place;
+		Piece.bEmpty = Name.IsEmpty();
+		Piece.Name = Piece.bEmpty ? LOCTEXT("PieceEmpty", "Empty") : Name;
+	}
+
+	void AddSockets(FLoadoutV6SetView &View, const FLoadoutV2Draft &Draft)
+	{
+		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), WoRLoadoutV2::GetAttachmentName(Draft.Socket1));
+		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), WoRLoadoutV2::GetAttachmentName(Draft.Socket2));
+	}
+
+	FText MakeTabLabel(const FText &Name, int32 Used, int32 Room)
+	{
+		return FText::Format(LOCTEXT("SkillTabLabel", "{0} {1}/{2}"), Name, Used, Room);
+	}
+
+	int32 CountGenericSpells(const TArray<USpellData *> &Spells)
+	{
+		TSet<const USpellData *> Generic;
+		for (const USpellData *Spell : Spells)
+		{
+			if (Spell && Spell->Element == ESpellElement::Generic)
+			{
+				Generic.Add(Spell);
+			}
+		}
+		return Generic.Num();
+	}
+
+	int32 CountSpells(const TArray<USpellData *> &Spells)
+	{
+		return Algo::CountIf(Spells, [](const USpellData *Spell) { return Spell != nullptr; });
+	}
+}
+
+FText WoRLoadoutV6::GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry)
+{
+	const int32 Entry = WoRLoadoutV2Skills::FindEntryFor(Skills, WeaponEntry);
+	if (!Skills.Entries.IsValidIndex(Entry) || Skills.Entries[Entry].Total <= 0)
+	{
+		return FText::GetEmpty();
+	}
+	return FText::Format(LOCTEXT("SkillsChip", "Skills {0}/{1}"), Skills.Entries[Entry].Filled, Skills.Entries[Entry].Total);
+}
+
+FText WoRLoadoutV6::GetItemsLine(const FLoadoutV2WeaponsPage &Weapons)
+{
+	return FText::Format(LOCTEXT("ItemsLine", "Items · {0} of {1}"), Weapons.Items.Num(), Weapons.ItemSlots);
+}
+
+FText WoRLoadoutV6::GetEmptySlotsLine(const TArray<int32> &EmptyNumbers)
+{
+	if (EmptyNumbers.IsEmpty())
+	{
+		return FText::GetEmpty();
+	}
+	TArray<FText> Runs;
+	for (int32 Start = 0; Start < EmptyNumbers.Num();)
+	{
+		int32 End = Start;
+		while (EmptyNumbers.IsValidIndex(End + 1) && EmptyNumbers[End + 1] == EmptyNumbers[End] + 1)
+		{
+			++End;
+		}
+		Runs.Add(Start == End ? FText::AsNumber(EmptyNumbers[Start])
+							  : FText::Format(LOCTEXT("SlotRun", "{0} – {1}"), EmptyNumbers[Start], EmptyNumbers[End]));
+		Start = End + 1;
+	}
+	const FText Numbers = FText::Join(LOCTEXT("SlotRunSeparator", ", "), Runs);
+	return EmptyNumbers.Num() == 1 ? FText::Format(LOCTEXT("EmptySlot", "Skill slot {0} empty"), Numbers)
+								   : FText::Format(LOCTEXT("EmptySlots", "Skill slots {0} empty"), Numbers);
+}
+
+FLoadoutV6SetView WoRLoadoutV6::BuildSetView(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2WeaponsPage &Weapons,
+											 const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry)
+{
+	using namespace LoadoutV6Build;
+	FLoadoutV6SetView View;
+	if (!Weapons.Entries.IsValidIndex(WeaponEntry))
+	{
+		return View;
+	}
+	const FLoadoutV2Entry &Entry = Weapons.Entries[WeaponEntry];
+	const FLoadoutV2Draft Draft = WoRLoadoutV2::DraftFromEntry(Loadout, Entry);
+	switch (Entry.Kind)
+	{
+	case ELoadoutV2EntryKind::Evolution:
+		AddPiece(View, LOCTEXT("PlaceEvolution", "Evolution"), Entry.Name);
+		break;
+	case ELoadoutV2EntryKind::Adapter:
+		AddPiece(View, LOCTEXT("PlaceAdapter", "Adapter"), WoRGameNames::GetAdapterName(Draft.Adapter.Ring, Draft.Socket1));
+		AddSockets(View, Draft);
+		break;
+	case ELoadoutV2EntryKind::Weapon:
+	default:
+		AddPiece(View, LOCTEXT("PlaceMainHand", "Main hand"), Draft.MainHand.Weapon ? WoRGameNames::GetHeldPiecesName(Draft.MainHand.Weapon) : FText::GetEmpty());
+		if (CharacterClassHelpers::CanDualWield(Class))
+		{
+			AddPiece(View, LOCTEXT("PlaceOffHand", "Off hand"), Draft.OffHand.Weapon ? WoRGameNames::GetHeldPiecesName(Draft.OffHand.Weapon) : FText::GetEmpty());
+		}
+		AddSockets(View, Draft);
+		break;
+	}
+
+	const int32 SkillEntry = WoRLoadoutV2Skills::FindEntryFor(Skills, WeaponEntry);
+	if (!Skills.Entries.IsValidIndex(SkillEntry))
+	{
+		return View;
+	}
+	View.SkillsLine = FText::Format(LOCTEXT("SkillsLine", "Skills {0} / {1}"), Skills.Entries[SkillEntry].Filled, Skills.Entries[SkillEntry].Total);
+	TArray<int32> EmptyNumbers;
+	int32 Number = 0;
+	for (const FLoadoutV2SkillRowRef &Ref : WoRLoadoutV2Skills::GetRows(Skills, SkillEntry))
+	{
+		const FLoadoutScreenRow *Row = WoRLoadoutV2Skills::FindRow(Skills, Ref);
+		if (!Row)
+		{
+			continue;
+		}
+		++Number;
+		if (!Row->Skill)
+		{
+			EmptyNumbers.Add(Number);
+			continue;
+		}
+		FLoadoutV6SkillLine &Line = View.Skills.AddDefaulted_GetRef();
+		Line.Number = Number;
+		Line.Name = Row->Name;
+		// TODO: S-58 step 4: the piece the skill comes from (the crystal's element or the off hand), once rows carry it
+		Line.Source = Skills.Source.Tabs[Ref.Tab].Title;
+		Line.EnergyCost = Row->Skill->BaseEnergyCost;
+	}
+	View.EmptySlotsLine = GetEmptySlotsLine(EmptyNumbers);
+	return View;
+}
+
+TArray<FLoadoutV6SkillTab> WoRLoadoutV6::BuildSkillTabs(const FCombatLoadout &Loadout, ECharacterClass Class, bool bBrokenDarkness)
+{
+	using namespace LoadoutV6Build;
+	TArray<FLoadoutV6SkillTab> Tabs;
+	const int32 Room = SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL;
+	if (bBrokenDarkness)
+	{
+		FLoadoutV6SkillTab &Darkness = Tabs.AddDefaulted_GetRef();
+		Darkness.Kind = ELoadoutV6SkillTabKind::Pool;
+		Darkness.Element = ESpellElement::Darkness;
+		Darkness.Used = CountSpells(Loadout.InnateSpells);
+		Darkness.Room = Room;
+		Darkness.Label = MakeTabLabel(WoRGameNames::GetElementName(ESpellElement::Darkness), Darkness.Used, Room);
+		const int32 GenericSpells = CountGenericSpells(Loadout.InnateSpells);
+		for (const FBDElementSpellPool &Pool : Loadout.BDSpellPools)
+		{
+			FLoadoutV6SkillTab &Tab = Tabs.AddDefaulted_GetRef();
+			Tab.Kind = ELoadoutV6SkillTabKind::Pool;
+			Tab.Element = Pool.Element;
+			Tab.Used = CountSpells(Pool.Spells);
+			Tab.Room = Room;
+			// D-301.2b, matching FCombatLoadout::GetBDCastPool: copies only fill the free places
+			Tab.Copies = FMath::Clamp(Room - Tab.Used, 0, GenericSpells);
+			Tab.Label = MakeTabLabel(WoRGameNames::GetElementName(Pool.Element), Tab.Used, Room);
+		}
+		return Tabs;
+	}
+	if (Class != ECharacterClass::Caster)
+	{
+		return Tabs;
+	}
+	for (uint8 SchoolIndex = 0; SchoolIndex <= static_cast<uint8>(ESpellSchool::Impairment); ++SchoolIndex)
+	{
+		FLoadoutV6SkillTab &Tab = Tabs.AddDefaulted_GetRef();
+		Tab.School = static_cast<ESpellSchool>(SchoolIndex);
+		Tab.Used = Loadout.GetInnateSpellCountForSchool(Tab.School);
+		Tab.Room = Room;
+		Tab.Label = MakeTabLabel(WoRGameNames::GetSpellSchoolName(Tab.School), Tab.Used, Room);
+	}
+	return Tabs;
+}
+
+FString WoRLoadoutV6::GetOverviewString(const FCombatLoadout &Loadout, ECharacterClass Class, bool bBrokenDarkness, const FLoadoutV2WeaponsPage &Weapons,
+										const FLoadoutV2SkillsPage &Skills)
+{
+	FString Out = FString::Printf(TEXT("Gear (cells %d/%d)"), Weapons.CellsUsed, Weapons.CellsBudget);
+	for (int32 Index = 0; Index < Weapons.Entries.Num(); ++Index)
+	{
+		Out += FString::Printf(TEXT("\n  %d. %s [%s]"), Index, *Weapons.Entries[Index].Name.ToString(), *GetSkillsChip(Skills, Index).ToString());
+		const FLoadoutV6SetView View = BuildSetView(Loadout, Class, Weapons, Skills, Index);
+		for (const FLoadoutV6SetPiece &Piece : View.Pieces)
+		{
+			Out += FString::Printf(TEXT("\n     %s: %s%s"), *Piece.Place.ToString(), *Piece.Name.ToString(), Piece.bEmpty ? TEXT(" (dim)") : TEXT(""));
+		}
+		if (!View.SkillsLine.IsEmpty())
+		{
+			Out += FString::Printf(TEXT("\n     %s"), *View.SkillsLine.ToString());
+		}
+		for (const FLoadoutV6SkillLine &Line : View.Skills)
+		{
+			Out += FString::Printf(TEXT("\n       %d %s · %s · %d EP"), Line.Number, *Line.Name.ToString(), *Line.Source.ToString(), Line.EnergyCost);
+		}
+		if (!View.EmptySlotsLine.IsEmpty())
+		{
+			Out += FString::Printf(TEXT("\n       %s"), *View.EmptySlotsLine.ToString());
+		}
+	}
+	Out += FString::Printf(TEXT("\n%s"), *GetItemsLine(Weapons).ToString());
+	const TArray<FLoadoutV6SkillTab> Tabs = BuildSkillTabs(Loadout, Class, bBrokenDarkness);
+	TArray<FString> Labels;
+	for (const FLoadoutV6SkillTab &Tab : Tabs)
+	{
+		Labels.Add(Tab.Copies > 0 ? FString::Printf(TEXT("%s (+%d copies)"), *Tab.Label.ToString(), Tab.Copies) : Tab.Label.ToString());
+	}
+	Out += FString::Printf(TEXT("\nSkill tabs: %s"), Labels.IsEmpty() ? TEXT("none") : *FString::Join(Labels, TEXT(" · ")));
+	return Out;
+}
+
+#undef LOCTEXT_NAMESPACE
