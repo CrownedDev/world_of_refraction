@@ -538,6 +538,11 @@ FName UVendorScreenWidget::MemberKey() const
 
 const FVendorScreenRow *UVendorScreenWidget::FocusedRow() const
 {
+	// S-31c: on a filter with nothing in it, nothing is focused (the old tile isn't on show)
+	if (IsTileGrid() && !ShownRows.Contains(SelectedRow))
+	{
+		return nullptr;
+	}
 	return Page.Rows.IsValidIndex(SelectedRow) ? &Page.Rows[SelectedRow] : nullptr;
 }
 
@@ -625,7 +630,8 @@ void UVendorScreenWidget::RefreshData()
 			MemberTabLabels[Index]->SetColorAndOpacity(FSlateColor(Index == MemberIndex ? TextColor : DimColor));
 		}
 	}
-	const FText AboveRows = Page.EmptyNote.IsEmpty() ? Page.Intro : Page.EmptyNote;
+	const bool bFilteredOut = IsTileGrid() && ShownRows.IsEmpty() && !Page.Rows.IsEmpty();
+	const FText AboveRows = bFilteredOut ? LOCTEXT("EmptyFilter", "None of this kind here.") : Page.EmptyNote.IsEmpty() ? Page.Intro : Page.EmptyNote;
 	EmptyText->SetText(AboveRows);
 	SetShown(EmptyText, !AboveRows.IsEmpty());
 	FText Hints;

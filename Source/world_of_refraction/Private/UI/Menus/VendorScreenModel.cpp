@@ -128,7 +128,8 @@ namespace VendorScreenBuild
 	void CopyIcons(const FInventoryScreenTile &Tile, FVendorScreenRow &Line)
 	{
 		Line.Icon = Tile.Icon;
-		Line.bTierBadge = Tile.bTierBadge;
+		// S-31c: gear shows the hex badge here as on the buy tabs (the Inventory screen's gear tiles keep their letter)
+		Line.bTierBadge = Tile.bTierBadge || Tile.Kind == EInventoryScreenKind::Weapon || Tile.Kind == EInventoryScreenKind::Adapter;
 		Line.TierValue = Tile.TierValue;
 		Line.EffectIcon = Tile.EffectIcon;
 	}
