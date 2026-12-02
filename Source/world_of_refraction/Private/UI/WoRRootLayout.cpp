@@ -7,6 +7,7 @@
 #include "Input/CommonUIActionRouterBase.h"
 #include "UI/Hub/HubHUDWidget.h"
 #include "UI/Party/PartyDisplayWidget.h"
+#include "UI/Trial/AppraiseTagWidget.h"
 #include "WoRLog.h"
 #include "Widgets/CommonActivatableWidgetContainer.h"
 
@@ -139,6 +140,11 @@ void UWoRRootLayout::HandleDisplayedWidgetChanged(UCommonActivatableWidget *Disp
 	SetPartyStripHidden(bAnyScreen);
 	if (bAnyScreen)
 	{
+		// S-61: the Appraise tag sits on the viewport, so it would stay drawn over a menu (the Equipment page)
+		if (UAppraiseTagWidget *Tag = UAppraiseTagWidget::GetOpen())
+		{
+			Tag->Close();
+		}
 		return;
 	}
 	if (UCommonUIActionRouterBase *Router = UCommonUIActionRouterBase::Get(*this))
