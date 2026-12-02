@@ -84,6 +84,19 @@ void FMemberStandInSpec::Define()
 		TestEqual(TEXT("Still one per companion"), StandIns.Num(), STAND_IN_COMPANIONS);
 	});
 
+	It("S-63: a look-alike of a companion (a hub recruit, no member id) doesn't take its place", [this]()
+	{
+		if (!Party) return;
+		AActor *LookAlike = TestWorld->SpawnCombatant(Party->Members[1].CharacterData);
+		if (!TestNotNull(TEXT("Look-alike spawned"), LookAlike)) return;
+		FWoRTestWorld::AddComponent<UInventoryComponent>(LookAlike);
+		TestNotNull(TEXT("Before: the page falls back to the look-alike"), FindPage(1));
+		AWoRGameModeBase::SyncMemberStandIns(*TestWorld->GetWorld(), StandIns);
+		TestEqual(TEXT("Still one stand-in per companion"), StandIns.Num(), STAND_IN_COMPANIONS);
+		const UInventoryComponent *Page = FindPage(1);
+		TestTrue(TEXT("The page finds the stand-in, not the look-alike"), Page && Page->GetOwner() != LookAlike);
+	});
+
 	It("S-61: a member who leaves the party loses its stand-in", [this]()
 	{
 		if (!Party) return;
