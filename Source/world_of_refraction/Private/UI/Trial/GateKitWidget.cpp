@@ -3,6 +3,8 @@
 #include "UI/Trial/GateKitWidget.h"
 
 #include "Components/Border.h"
+#include "Components/ScaleBox.h"
+#include "Components/ScaleBoxSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Engine/GameInstance.h"
@@ -154,7 +156,15 @@ TSharedRef<SWidget> UGateKitWidget::RebuildWidget()
 			Frame->SetBrushColor(PlateColor);
 			Frame->SetPadding(FMargin(RowPadding));
 			UTextBlock *Label = MakeText(WidgetTree, RowFontSize, TextColor, true);
-			Frame->SetContent(Label);
+			// S-53: a long row (an item with its cap and action note) shrinks to fit the card instead of running past its edge
+			UScaleBox *Fit = WidgetTree->ConstructWidget<UScaleBox>(UScaleBox::StaticClass());
+			Fit->SetStretch(EStretch::ScaleToFit);
+			Fit->SetStretchDirection(EStretchDirection::DownOnly);
+			if (UScaleBoxSlot *LabelSlot = Cast<UScaleBoxSlot>(Fit->AddChild(Label)))
+			{
+				LabelSlot->SetHorizontalAlignment(HAlign_Left);
+			}
+			Frame->SetContent(Fit);
 			RowFrames.Add(Frame);
 			RowTexts.Add(Label);
 			AddToColumn(Column, Frame, FMargin(0.0f, LineGap, 0.0f, 0.0f));

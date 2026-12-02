@@ -3,6 +3,8 @@
 #include "UI/Trial/GateKitModel.h"
 
 #include "Character/CharacterData.h"
+#include "Combat/Actions/ActionPipsRules.h"
+#include "Combat/Actions/ActionStructs.h"
 #include "Combat/Elements/ElementTable.h"
 #include "Character/PlayerBuild.h"
 #include "Engine/GameInstance.h"
@@ -230,6 +232,26 @@ int32 WoRGateKit::GetRowCount(ECharacterClass Class, const FStartKitPick &Pick)
 	return GetGearRowCount(Class) + ItemRows;
 }
 
+namespace
+{
+	FText GetItemRowLine(int32 Index, const FCrystalId &Item)
+	{
+		// shortcut: shows the tier cap without the Void Market's extra supply or how many you own; the v5 Gate screen (S-33) shows "xN of max M".
+		const FText Line = FText::Format(LOCTEXT("ItemRow", "Item {0}: {1}, up to {2} from your inventory"), Index + 1,
+										 FText::FromString(ItemIdentity::GetDisplayName(Item)), StartKitRules::GetStartItemCap(Item.Tier));
+		// S-53 (Crown): a costly item can still be picked, with a note; the fight menu's own cost (FAction::GetActionCost) so they agree.
+		FAction Use;
+		Use.ActionType = EActionType::Item;
+		Use.ItemData = Item;
+		const int32 Cost = Use.GetActionCost();
+		if (Cost <= ActionPipsRules::ItemCostForTier(/*bSTier=*/false))
+		{
+			return Line;
+		}
+		return FText::Format(LOCTEXT("ItemRowCost", "{0}, needs {1} {1}|plural(one=action,other=actions)"), Line, Cost);
+	}
+}
+
 TArray<FText> WoRGateKit::GetRowLines(ECharacterClass Class, const FStartKitPick &Pick)
 {
 	TArray<FText> Lines;
@@ -251,11 +273,7 @@ TArray<FText> WoRGateKit::GetRowLines(ECharacterClass Class, const FStartKitPick
 			Lines.Add(FText::Format(LOCTEXT("SpellRow", "Spell {0}: {1}"), Index + 1, NameOf(GetAt(Pick.Spells, Index))));
 			break;
 		case EGateKitRow::Item:
-			// shortcut: shows the tier cap without the Void Market's extra supply or how many you own; the v5 Gate screen (S-33) shows "xN of max M".
-			Lines.Add(Pick.Items.IsValidIndex(Index) ? FText::Format(LOCTEXT("ItemRow", "Item {0}: {1}, up to {2} from your inventory"), Index + 1,
-																	FText::FromString(ItemIdentity::GetDisplayName(Pick.Items[Index])),
-																	StartKitRules::GetStartItemCap(Pick.Items[Index].Tier))
-													 : LOCTEXT("AddItemRow", "+ Add item"));
+			Lines.Add(Pick.Items.IsValidIndex(Index) ? GetItemRowLine(Index, Pick.Items[Index]) : LOCTEXT("AddItemRow", "+ Add item"));
 			break;
 		}
 	}

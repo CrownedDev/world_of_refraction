@@ -4,6 +4,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "Combat/Actions/ActionStructs.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -143,6 +144,26 @@ void FGateKitSpec::Define()
 		WoRGateKit::Save(TrialRun->GetGameInstance(), Member, WoRGateKit::MakeDefaultPick(ECharacterClass::Generic, List));
 		const FClassDefaultLoadout *Kit = TrialRun->GetStartKit(Member.Key);
 		TestTrue(TEXT("saved with its weapon"), Kit && Kit->Pieces.Num() == 1 && Kit->Pieces[0].Piece == Sword);
+	});
+
+	It("S-53: an item row notes an action cost above one, the fight menu's own (FAction::GetActionCost)", [this]()
+	{
+		FStartKitPick Pick = WoRGateKit::MakeDefaultPick(ECharacterClass::Generic, List);
+		Pick.Items = {FCrystalId(ECrystalType::Garnet, EItemTier::F_Tier), FCrystalId(ECrystalType::Garnet, EItemTier::S_Tier)};
+		FAction FightUse;
+		FightUse.ActionType = EActionType::Item;
+		FightUse.ItemData = Pick.Items[1];
+		const FString Needs = FString::Printf(TEXT("needs %d actions"), FightUse.GetActionCost());
+		FString OneAction;
+		FString Costly;
+		for (const FText &Line : WoRGateKit::GetRowLines(ECharacterClass::Generic, Pick))
+		{
+			const FString Text = Line.ToString();
+			OneAction = Text.StartsWith(TEXT("Item 1")) ? Text : OneAction;
+			Costly = Text.StartsWith(TEXT("Item 2")) ? Text : Costly;
+		}
+		TestFalse(FString::Printf(TEXT("an F-tier item has no note (%s)"), *OneAction), OneAction.IsEmpty() || OneAction.Contains(TEXT("needs")));
+		TestTrue(FString::Printf(TEXT("an S-tier item notes the fight's cost (%s)"), *Costly), FightUse.GetActionCost() > 1 && Costly.EndsWith(Needs));
 	});
 }
 
