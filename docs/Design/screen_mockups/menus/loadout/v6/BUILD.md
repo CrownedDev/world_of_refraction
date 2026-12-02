@@ -37,6 +37,19 @@ in and out. The equipment picker look (`../v5`) is kept for the grid tiles.
   "A: put in as Skill n").
 - **Keys:** LB / RB skill slot, arrows skill, A put in (on a numbered one: swaps), **Y gear view**, B back.
 
+### 3b. Skills view by class (Crown, 2026-12-02; replaces the slot tabs above)
+Every class uses this same grid (skills in the middle, details right, A puts in; placed ones badged with their
+number). The **LB / RB tab row** changes by class:
+- **Generic:** no tab row. The slot numbers on the badges already show where each skill sits.
+- **Refractor:** the spell schools (Destruction · Enhancement · Impairment …), each tab with its space used,
+  e.g. "Destruction 3/6".
+- **Reality Refractor:** the same school tabs; its grid holds spells of any element.
+- **Broken Darkness:** its element pools instead of schools (it has none): "Darkness 3/6 · Fire 0/6 · …", up to 6
+  spells of any type each (`SpellPoolConstants.h:9`). A Generic spell put in one pool is copied free into every
+  pool (D-301), marked as a copy; copies can't be dismantled or traded.
+- Skill rows don't repeat the element (the tab or class says it); a status line uses the element's name
+  ("Builds Darkness").
+
 Selecting an item (A on an item row) follows the same pattern: the owned items in the middle grid, details right.
 Not drawn; build it the same way.
 
