@@ -508,6 +508,8 @@ public:
 
     const FClassDefaultKitIDs &MintClassDefaultKit(FName CharacterKey, const FClassDefaultLoadout &Kit);
     void ResetClassDefaultKit(FName CharacterKey, const FClassDefaultLoadout &Kit);
+    /** Q-S33 point 10: at the run's end, the run's kit pieces give their socketed gem or stone back to the owner, so a member's own gem is home between runs. */
+    int32 FreeClassDefaultKitSockets(const TSet<FGuid> &RunPieces);
     TArray<FGuid> WearClassDefaultKit(FName CharacterKey, const FClassDefaultLoadout &Kit);
     // D-223
     TArray<FGuid> WearStartingGear(FName CharacterKey, const FClassDefaultLoadout &Gear, UEvolutionItemData *Evolution, FWornGear Worn);
