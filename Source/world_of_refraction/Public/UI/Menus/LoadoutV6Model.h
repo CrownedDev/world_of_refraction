@@ -27,7 +27,13 @@ struct FLoadoutV6SkillLine
 	int32 EnergyCost = 0;
 };
 
-// The overview's middle panel, "In this set"
+struct FLoadoutV6Stat
+{
+	FText Label;
+	FText Value;
+};
+
+// The overview's middle panel, "In this set", and the right panel's numbers
 struct FLoadoutV6SetView
 {
 	TArray<FLoadoutV6SetPiece> Pieces;
@@ -36,6 +42,10 @@ struct FLoadoutV6SetView
 	int32 SkillsTotal = 0;
 	TArray<FLoadoutV6SkillLine> Skills;
 	FText EmptySlotsLine;
+	// the empty line's number box; 0 when no slot is empty
+	int32 FirstEmptyNumber = 0;
+	// 1_overview.png: Power, Scaling, Speed, Element, Cells, Skills (a ring: Element, Cells, Skills)
+	TArray<FLoadoutV6Stat> Stats;
 };
 
 // BUILD.md §3b: the skills view's LB / RB row
@@ -71,6 +81,8 @@ struct FLoadoutV6Row
 	FText Line;
 	FText Chip;
 	FLoadoutV2Icon Icon;
+	// an item's effect icon, as v2's inventory grid shows it, when Icon finds no texture
+	FLoadoutV2Icon FallbackIcon;
 	bool bDim = false;
 
 	bool IsHeader() const { return Kind == ELoadoutV6RowKind::GearHeader || Kind == ELoadoutV6RowKind::ItemsHeader; }
@@ -96,6 +108,12 @@ namespace WoRLoadoutV6
 
 	// "Items · 3 of 10"
 	WORLD_OF_REFRACTION_API FText GetItemsLine(const FLoadoutV2WeaponsPage &Weapons);
+
+	// D-207: the weapon entry in hand; a lone weapon is in hand though v2 marks none active (as SetRowActive reads it)
+	WORLD_OF_REFRACTION_API bool IsInHand(const FLoadoutV2WeaponsPage &Weapons, int32 WeaponEntry);
+
+	// D-287: the cells one entry costs (its gear and its sockets), as FLoadoutRules::SlotCost counts them
+	WORLD_OF_REFRACTION_API int32 GetEntryCells(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2Entry &Entry);
 
 	// Gear and its cells, the entries, + Add gear, Items, the item rows, + Add item
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Row> BuildOverviewRows(const FLoadoutV2WeaponsPage &Weapons, const FLoadoutV2SkillsPage &Skills);

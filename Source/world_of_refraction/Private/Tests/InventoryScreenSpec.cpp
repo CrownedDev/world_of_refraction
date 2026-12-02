@@ -1699,6 +1699,22 @@ void FInventoryScreenSpec::Define()
 				 Screen->GetSkillRows().Num() == LinesBefore && Screen->GetSelected() == 0 && Screen->IsSkillSectionOpen(0));
 		Screen->PressBack();
 	});
+
+	It("S-58 step 2c (PIE 18): options asked for before activation open once the screen is active, past its reset to the list", [this]()
+	{
+		if (!IsReady()) return;
+		ULoadoutV2ScreenWidget *Screen = CreateWidget<ULoadoutV2ScreenWidget>(World(), ULoadoutV2ScreenWidget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen)) return;
+		Screen->RequestOptions();
+		TestFalse(TEXT("nothing opens before activation"), Screen->GetMode() == ELoadoutV2Mode::Options);
+		Screen->ActivateWidget();
+		TestTrue(TEXT("activated: the options list is open"), Screen->GetMode() == ELoadoutV2Mode::Options);
+		Screen->DeactivateWidget();
+		Screen->ActivateWidget();
+		TestTrue(TEXT("held once only: a later activation opens the list"), Screen->GetMode() == ELoadoutV2Mode::List);
+		Screen->RequestOptions();
+		TestTrue(TEXT("on an active screen it opens at once"), Screen->GetMode() == ELoadoutV2Mode::Options);
+	});
 }
 
 #endif
