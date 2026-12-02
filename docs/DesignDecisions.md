@@ -1787,6 +1787,7 @@ The boss rerun's Broken Darkness Lord (no weapon, no ring, the Refractor kit's s
 2. **Guard against abuse:** the copies are not owned items. They can't be dismantled, sold, given, stored or moved; only the original pick exists in the inventory and save, and the copies are rebuilt from it. Removing the original removes every copy.
 3. **The fight menu shows only what it can cast now**, like switching weapons or adapters: Innate, then **Darkness**, then the **currently absorbed element's** pool. The other element pools are hidden until that element is absorbed.
 **Why:** after absorbing an element, a Broken Darkness member had nothing to cast in it unless that pool held a spell.
+**Built (S-56):** points 1 and 2 (`FCombatLoadout::GetBDCastPool` adds the copies; `ResolveSpellCastElement` casts them in the pool's element; nothing stores them). Point 3 is held until Crown explains the menu groups. The Gate v5 Broken Darkness page (`6_broken_darkness.png`, not built in code) still shows eight pools to fill against a 48 budget; under D-301 the picks are three, and the copies fill the element pools.
 
 ### D-300 — Quitting a run puts everyone back as they were before it (2026-12-02)
 **Status:** DECIDED (Crown, 2026-12-02, in chat with the brain: "Quitting a run shouldn't do that it just reverts to how they were prior to the run start meaning they lose anything they found") · **Changes:** ER-65g, D-219 for a quit · **Job:** S-54
