@@ -240,6 +240,11 @@ namespace LoadoutV6Build
 
 FText WoRLoadoutV6::GetInnateName(const FLoadoutV6MemberPages &Pages)
 {
+	// Crown, 2026-12-02: a Broken Darkness member's innate row reads "Innate: Broken" (its first tab is still Darkness)
+	if (Pages.bBrokenDarkness)
+	{
+		return LOCTEXT("InnateRowBroken", "Innate: Broken");
+	}
 	const ESpellElement Element = LoadoutV6Build::GetInnateElement(Pages);
 	return Element == ESpellElement::None ? LOCTEXT("InnateRowPlain", "Innate") : FText::Format(LOCTEXT("InnateRowName", "Innate: {0}"), WoRGameNames::GetElementName(Element));
 }

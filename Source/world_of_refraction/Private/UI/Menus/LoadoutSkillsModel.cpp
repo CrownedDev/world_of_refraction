@@ -187,10 +187,16 @@ FLoadoutSkillsPage WoRLoadoutSkills::BuildSkillsPage(UWorld *World, const FLoado
 	{
 		Learned.Add(Instance.Spell);
 	}
-	FLoadoutSkillsPage Page = BuildSkillsPage(Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex], Member.Class, Discount, Learned);
+	const FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+	FLoadoutSkillsPage Page = BuildSkillsPage(Active, Member.Class, Discount, Learned);
 	if (Member.Class == ECharacterClass::Caster)
 	{
 		Page.MaxPoints = Loadout->GetSpellBudget();  // D-240 (S-59)
+		// S-58 3c: a Broken Darkness member's pools count too, as the budget check counts them (CL-35)
+		if (Character && Character->IsBrokenDarkness())
+		{
+			Page.Points = Active.GetSpellPointsUsed(Discount, true);
+		}
 	}
 	return Page;
 }
