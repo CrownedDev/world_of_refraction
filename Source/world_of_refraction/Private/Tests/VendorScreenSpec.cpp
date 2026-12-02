@@ -810,6 +810,43 @@ void FVendorScreenSpec::Define()
 		TestTrue(TEXT("a piece at S is refused with the reason"), Row != INDEX_NONE && !Page.Rows[Row].Refusal.IsEmpty());
 	});
 
+	It("S-69 (D-303): the run-start rest spot's Upgrade service has the hub's gear Upgrade, Skill upgrade and Merge, and raises an owned piece at the hub's price", [this]()
+	{
+		if (!Inventory) return;
+		const TArray<EVendorScreenTab> Expected = {EVendorScreenTab::Upgrade, EVendorScreenTab::SkillUpgrade, EVendorScreenTab::Merge};
+		TestTrue(TEXT("three tabs, the hub's own pages"), WoRVendorScreen::GetTabs(EMerchantType::RunUpgrades) == Expected);
+		TestFalse(TEXT("the gear and skill tabs read apart"),
+				  WoRVendorScreen::GetTabName(EVendorScreenTab::Upgrade).EqualTo(WoRVendorScreen::GetTabName(EVendorScreenTab::SkillUpgrade)));
+		TestEqual(TEXT("its row and title read Upgrade"), WoRGameNames::GetMerchantTypeName(EMerchantType::RunUpgrades).ToString(), FString(TEXT("Upgrade")));
+		bool bInRange = false;
+		for (const EMerchantType Vendor : TEnumRange<EMerchantType>())
+		{
+			bInRange |= Vendor == EMerchantType::RunUpgrades;
+		}
+		TestFalse(TEXT("not a hub merchant: past the merchants' range"), bInRange);
+
+		const FGuid DaggerId = IdOf(Dagger);
+		const FWeaponInventoryEntry *Owned = Inventory->FindOwnedWeapon(DaggerId);
+		if (!TestTrue(TEXT("an owned dagger below S"), Owned && Owned->Tier != EItemTier::S_Tier)) return;
+		const EItemTier From = Owned->Tier;
+		const EItemTier Next = TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(From) + 1);
+		Wallet()->Add(ECurrencyType::GearEssence, VENDOR_SCREEN_WALLET);
+		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::Upgrade, EMerchantType::RunUpgrades);
+		if (!TestNotNull(TEXT("screen created"), Screen) || !TestTrue(TEXT("opens on Upgrade"), Screen->GetTab() == EVendorScreenTab::Upgrade)) return;
+		const int32 Row = FindGear(Screen->GetPage(), DaggerId);
+		if (!TestTrue(TEXT("the dagger is a row"), Row != INDEX_NONE)) return;
+		Screen->SelectRow(Row);
+		const int32 Before = Wallet()->GetBalance(ECurrencyType::GearEssence);
+		Screen->Confirm();
+		AnswerYes(Screen);
+		TestTrue(TEXT("raised one tier"), Inventory->FindOwnedWeapon(DaggerId)->Tier == Next);
+		TestEqual(TEXT("for the hub's price"), Wallet()->GetBalance(ECurrencyType::GearEssence), Before - WoRVendorScreen::GetUpgradeCost(From, Next));
+		Screen->MoveTab(1);
+		TestTrue(TEXT("then Skill upgrade"), Screen->GetTab() == EVendorScreenTab::SkillUpgrade);
+		Screen->MoveTab(1);
+		TestTrue(TEXT("then Merge"), Screen->GetTab() == EVendorScreenTab::Merge);
+	});
+
 	It("B-616b (Q-616b): Buy is a tile grid under filters; the arrows move, Up reaches the filters, A adds and Y / R takes one back", [this]()
 	{
 		if (!Inventory) return;
