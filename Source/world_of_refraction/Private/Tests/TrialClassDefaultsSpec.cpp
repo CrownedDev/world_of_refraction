@@ -23,6 +23,8 @@
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Loadout/WornGear.h"
+#include "Loadout/WeaponSetRules.h"
+#include "Equipment/Crystals/CrystalEffectTable.h"
 #include "Pool/PoolSubsystem.h"
 #include "Save/SaveSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -328,6 +330,41 @@ void FTrialClassDefaultsSpec::Define()
 		const FWornGear Back = Built.ToWornGear(ECharacterClass::Generic);
 		TestTrue(TEXT("and writing it back keeps the picks"), Back.Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX) &&
 																  !Back.Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.IsEmpty());
+		Pool->EndRunLayer();
+	});
+
+	It("gives an F Gate starting set two skill places, in the Gate, the worn record and the fight, and the fight uses both (D-305)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		KitAsset->Tier = EItemTier::F_Tier;
+		HomeAsset->Tier = EItemTier::F_Tier;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FStartKitPick Pick;
+		Pick.Weapon = KitAsset;
+		Pick.Skills = {KitSkill, SecondSkill};
+		TestEqual(TEXT("the Gate shows two places"), UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick), WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS);
+		TrialRun->SetStartKit(Key(), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick));
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		if (!TestNotNull(TEXT("a record"), Worn)) return;
+		const FLoadoutSlot &Primary = Worn->Equipment[WornGearLayout::PRIMARY_INDEX];
+		const FWeaponInventoryEntry *Sword = Pool->FindWeaponInPool(Primary.GearID);
+		if (!TestNotNull(TEXT("the kit sword"), Sword)) return;
+		TestTrue(TEXT("the minted kit sword is a Gate starter"), Sword->bGateStarter);
+		TestEqual(TEXT("at F"), Sword->Tier, EItemTier::F_Tier);
+		TestEqual(TEXT("the worn record keeps both picks"), Primary.AssignedAbilities.Num(), WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS);
+		AActor *Actor = TestWorld->GetWorld()->SpawnActor<AActor>();
+		UInventoryComponent *Inventory = FWoRTestWorld::AddComponent<UInventoryComponent>(Actor);
+		Inventory->Weapons = {*Sword};
+		const FCombatLoadout Built = FCombatLoadout::CreateFromWornGear(*Worn, ECharacterClass::Generic, Inventory, nullptr);
+		TestEqual(TEXT("the fight's sword has two places"), Built.PrimaryWeapon.GetSkillSlotCount(), WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS);
+		const TArray<UAbilityData *> InFight = Built.GetAllAbilities();
+		TestTrue(TEXT("the fight offers the first skill"), InFight.Contains(KitSkill));
+		TestTrue(TEXT("and the second"), InFight.Contains(SecondSkill));
+		FWeaponLoadoutEntry Home;
+		Home.WeaponEntry = FWeaponInventoryEntry::CreateFromWeapon(HomeAsset);
+		TestEqual(TEXT("an F weapon that is not a starter keeps D-175's one place"), Home.GetSkillSlotCount(),
+				  CrystalEffectTable::SlotsForContainerTier(EItemTier::F_Tier));
 		Pool->EndRunLayer();
 	});
 

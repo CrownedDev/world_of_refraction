@@ -13,6 +13,7 @@
 #include "Skills/Definitions/SpellData.h"
 #include "UI/Trial/GateKitModel.h"
 #include "UI/Trial/GateKitV5Model.h"
+#include "Loadout/WeaponSetRules.h"
 
 BEGIN_DEFINE_SPEC(FGateKitV5Spec, "WoR.UI.GateKitV5", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
 	FStartKitPick Pick;
@@ -262,7 +263,7 @@ void FGateKitV5Spec::Define()
 		List.Weapons = {Sword};
 		List.Abilities = {Slash, Flame, Splash};
 		Pick.Weapon = Sword;
-		Pick.Skills = {Splash};
+		Pick.Skills = {Splash, Slash};  // D-305: an F starting set's two tier places, so the gem's place comes next
 		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
 		const FLoadoutV6Row *Entry = FindRow(Rows, ELoadoutV6RowKind::Entry);
 		if (!TestNotNull(TEXT("the weapon entry"), Entry))
@@ -271,8 +272,9 @@ void FGateKitV5Spec::Define()
 		}
 		const FLoadoutV6Row Set = *Entry;
 		const int32 Alone = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
+		TestEqual(TEXT("D-305: an F starting set has the floor's places"), Alone, WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS);
 		TestEqual(TEXT("an F sword alone: one tab per place"), WoRGateKitV5::BuildSkillTabs(ECharacterClass::Generic, Pick, Set).Num(), Alone);
-		TestEqual(TEXT("the chip counts the set's places"), Set.Chip.ToString(), FString::Printf(TEXT("Skills 1/%d"), Alone));
+		TestEqual(TEXT("the chip counts the set's places"), Set.Chip.ToString(), FString::Printf(TEXT("Skills %d/%d"), Pick.Skills.Num(), Alone));
 
 		Pick.Crystal = Garnet;
 		const int32 WithGem = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
