@@ -266,6 +266,12 @@ bool UInventoryComponent::AttachCrystalToGear(TArray<TEntry> &Gear, FGuid GearID
         UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: %s fits no socket (a potion, D-253)"), Op, *ItemIdentity::GetDisplayName(Id));
         return false;
     }
+    // Q-S68
+    if (GearSockets::IsConsumeOnly(Id.Type))
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] %s: %s fits no socket (consume only, Q-S68)"), Op, *ItemIdentity::GetDisplayName(Id));
+        return false;
+    }
     const bool bIsStone = !CrystalTypeHelpers::IsGemType(Id.Type);
     const int32 Index = bIsStone ? FindGearIndex(Gear, GearID, Op) : FindEmptyGearSlot(Gear, GearID, Op);
     if (Index == INDEX_NONE)
