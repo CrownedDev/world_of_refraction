@@ -271,6 +271,40 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("a ring has no skills view yet"), Ring && WoRGateKitV5::BuildSkillTabs(ECharacterClass::Resonator, Pick, *Ring).IsEmpty());
 	});
 
+	It("S-33 step 5: the item picker lists the owned fight items numbered by slot; A puts in, swaps slots, or takes the lit slot's out", [this]()
+	{
+		const FCrystalId Potion(ECrystalType::HealthPotion, EItemTier::F_Tier);
+		const FCrystalId Ether(ECrystalType::EnergyPotion, EItemTier::F_Tier);
+		const FCrystalId Spent(ECrystalType::HealthPotion, EItemTier::D_Tier);
+		Owned.Add(Potion, 2);
+		Owned.Add(Ether, 5);
+		Pick.Items = {Spent};
+		const TArray<FCrystalId> Choices = {Potion, Ether};
+
+		TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildItemTabs(Pick);
+		TestTrue(TEXT("Item 1 filled, Item 2 dim"), Tabs.Num() == StartKitRules::STARTER_ITEM_KINDS && Tabs[0].Label.ToString() == TEXT("Item 1") && !Tabs[0].bEmpty && Tabs[1].bEmpty);
+		TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildItemTiles(Choices, Pick, Owned);
+		if (!TestTrue(TEXT("the spent pick first, numbered 1, then both owned items"), Tiles.Num() == 3 && Tiles[0].Item == Spent && Tiles[0].Number == 1 && Tiles[1].Item == Potion && Tiles[1].Number == 0))
+		{
+			return;
+		}
+		TestEqual(TEXT("an owned one reads as the overview's row"), Tiles[1].KindLine.ToString(), FString::Printf(TEXT("x2 of max %d · from your inventory"), StartKitRules::START_ITEM_CAP_F));
+		TestEqual(TEXT("the spent pick reads none left"), Tiles[0].KindLine.ToString(), FString(TEXT("None left in your inventory")));
+		TestTrue(TEXT("its numbers list Brings and You own"), WoRGateKitV5::BuildItemStats(Tiles[2], Owned).ContainsByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("You own") && Stat.Value.ToString() == TEXT("5"); }));
+
+		TestTrue(TEXT("the potion replaces the spent pick in Item 1"), WoRGateKitV5::PutItem(Pick, 0, Tiles[1]));
+		TestTrue(TEXT("Item 1: potion"), Pick.Items.Num() == 1 && Pick.Items[0] == Potion);
+		Tiles = WoRGateKitV5::BuildItemTiles(Choices, Pick, Owned);
+		TestTrue(TEXT("the ether goes in the empty Item 2"), WoRGateKitV5::PutItem(Pick, 1, Tiles[1]));
+		Tiles = WoRGateKitV5::BuildItemTiles(Choices, Pick, Owned);
+		TestTrue(TEXT("the ether, numbered 2, swaps into Item 1"), WoRGateKitV5::PutItem(Pick, 0, Tiles[1]));
+		TestTrue(TEXT("ether, potion"), Pick.Items.Num() == 2 && Pick.Items[0] == Ether && Pick.Items[1] == Potion);
+		Tiles = WoRGateKitV5::BuildItemTiles(Choices, Pick, Owned);
+		TestTrue(TEXT("A on the lit slot's own item takes it out"), WoRGateKitV5::PutItem(Pick, 0, Tiles[1]));
+		TestTrue(TEXT("potion left"), Pick.Items.Num() == 1 && Pick.Items[0] == Potion);
+		TestFalse(TEXT("no slot past the item slots"), WoRGateKitV5::PutItem(Pick, StartKitRules::STARTER_ITEM_KINDS, Tiles[1]));
+	});
+
 	It("S-33 step 2: maps each v5 row to the old row page's row for the same pick", [this]()
 	{
 		Pick.Items = {FCrystalId(ECrystalType::HealthPotion, EItemTier::F_Tier)};

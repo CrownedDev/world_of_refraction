@@ -1,7 +1,7 @@
 // S-33 step 2: the Gate's Starting equipment v5 overview (run/gate/kit/v5/BUILD.md §0, 0_overview.png), drawn from WoRGateKitV5.
 // Behind wor.UI.GateKitV5 (default 0: the Gate still opens the old row page) until Crown's PIE pass.
 // Step 3: the gear view (§1, 1_gear.png), A on a gear entry. Step 4: the skills view (§2, 2_skills.png), Y in the gear view or A on the Innate entry.
-// TODO: S-33 step 5: the item picker; until then A on an item opens the old row page.
+// Step 5: the item picker, A on an item row or + Add item (no mockup; laid out as the skills view, Q-S33 point 8).
 
 #pragma once
 
@@ -34,13 +34,15 @@ public:
 	void Load();
 	void MoveMember(int32 Delta);
 	void MoveRow(int32 Delta);
-	/** A on a gear entry opens its gear view, on the Innate entry its skills view; on an item the old row page on this member, until step 5. */
+	/** A on a gear entry opens its gear view, on the Innate entry its skills view, on an item row or + Add item the item picker. */
 	void PressSelect();
 
 	// S-33 step 3: the gear view (BUILD.md §1): LB / RB slot, arrows piece, A put in (saved at once), B back to the overview
 	// Step 4: the skills view (§2) shares its tabs and grid: LB / RB skill place, arrows skill, A put in or swap; Y flips between the two
-	bool IsInGear() const { return GearRow != INDEX_NONE && !bSkills; }
+	bool IsInGear() const { return GearRow != INDEX_NONE && !bSkills && !bItems; }
 	bool IsInSkills() const { return GearRow != INDEX_NONE && bSkills; }
+	// Step 5: the item picker, A on an item row or + Add item: LB / RB item slot, arrows item, A put in / swap / take out
+	bool IsInItems() const { return GearRow != INDEX_NONE && bItems; }
 	void FlipSkills();
 	void MoveGearTab(int32 Delta);
 	void MoveGearTile(int32 DeltaX, int32 DeltaY);
@@ -99,8 +101,14 @@ private:
 	bool HasSkillsView() const;
 	/** The skills view's place A fills: the lit one, or the first empty one when the lit empty one is further on. */
 	int32 GetTargetPlace() const;
+	// the skills view and the item picker: numbered places as tabs, one grid for all of them
+	bool IsNumbered() const { return bSkills || bItems; }
+	void ClampGearTiles();
 	int32 GearRow = INDEX_NONE;
 	bool bSkills = false;
+	bool bItems = false;
+	// the member's pouch stacks, for the item rows and the picker
+	TMap<FCrystalId, int32> Owned;
 	TArray<FLoadoutV6GearTab> GearTabs;
 	int32 GearTab = 0;
 	TArray<FGateKitV5Tile> GearTiles;

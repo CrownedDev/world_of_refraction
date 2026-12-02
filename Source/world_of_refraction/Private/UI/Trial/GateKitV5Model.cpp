@@ -2,6 +2,7 @@
 
 #include "UI/Trial/GateKitV5Model.h"
 
+#include "Combat/Actions/ActionStructs.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/Crystals/ItemIdentity.h"
@@ -475,29 +476,29 @@ namespace GateKitV5Build
 		}
 	}
 
-	template <typename T>
-	bool PutInPlace(TArray<TObjectPtr<T>> &Picks, int32 Place, T *Skill)
+	// a numbered pick swaps with the place's; an empty place takes it next in line, as the saved kit keeps no gaps (FirstSet in MakeStartKit)
+	template <typename ElementT, typename ValueT>
+	bool PutInPlace(TArray<ElementT> &Picks, int32 Place, const ValueT &Value)
 	{
-		const int32 From = Picks.IndexOfByKey(Skill);
-		if (!Skill || Place < 0 || From == Place)
+		const int32 From = Picks.IndexOfByKey(Value);
+		if (Place < 0 || From == Place)
 		{
 			return false;
 		}
 		if (Place >= Picks.Num())
 		{
-			// an empty place: next in line, as the saved kit keeps no gaps (FirstSet in MakeStartKit)
 			if (From != INDEX_NONE)
 			{
 				return false;
 			}
-			Picks.Add(Skill);
+			Picks.Add(Value);
 			return true;
 		}
 		if (From != INDEX_NONE)
 		{
 			Picks[From] = Picks[Place];
 		}
-		Picks[Place] = Skill;
+		Picks[Place] = Value;
 		return true;
 	}
 }
@@ -543,10 +544,10 @@ bool WoRGateKitV5::PutSkill(FStartKitPick &Pick, ECharacterClass Class, const FL
 	if (Row.Kind == ELoadoutV6RowKind::Innate)
 	{
 		USpellData *Spell = Cast<USpellData>(Tile.Skill);
-		return Place < StartKitRules::REFRACTOR_SPELLS && PutInPlace(Pick.Spells, Place, Spell);
+		return Spell && Place < StartKitRules::REFRACTOR_SPELLS && PutInPlace(Pick.Spells, Place, Spell);
 	}
 	UAbilityData *Skill = Cast<UAbilityData>(Tile.Skill);
-	return IsWeaponSet(Class, Pick, Row) && Place < StartKitRules::GENERIC_SKILLS && PutInPlace(Pick.Skills, Place, Skill);
+	return Skill && IsWeaponSet(Class, Pick, Row) && Place < StartKitRules::GENERIC_SKILLS && PutInPlace(Pick.Skills, Place, Skill);
 }
 
 TArray<FLoadoutV6Stat> WoRGateKitV5::BuildSkillStats(const FGateKitV5Tile &Tile)
@@ -563,6 +564,71 @@ TArray<FLoadoutV6Stat> WoRGateKitV5::BuildSkillStats(const FGateKitV5Tile &Tile)
 			Stats.Add({LOCTEXT("StatEffect", "Effect"), Line.Value});
 		}
 	}
+	return Stats;
+}
+
+TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildItemTabs(const FStartKitPick &Pick)
+{
+	using namespace GateKitV5Build;
+	TArray<FLoadoutV6GearTab> Tabs;
+	for (int32 Place = 0; Place < StartKitRules::STARTER_ITEM_KINDS; ++Place)
+	{
+		// the slot field is the gear view's; an item tab never reads it
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, FText::Format(LOCTEXT("ItemTab", "Item {0}"), Place + 1), !Pick.Items.IsValidIndex(Place)));
+	}
+	return Tabs;
+}
+
+TArray<FGateKitV5Tile> WoRGateKitV5::BuildItemTiles(const TArray<FCrystalId> &Choices, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned)
+{
+	// a pick spent since stays, first, so it can be taken out even when the owned items fill the grid; the owned ones keep their order
+	TArray<FCrystalId> Shown = Pick.Items.FilterByPredicate([&Choices](const FCrystalId &Picked) { return !Choices.Contains(Picked); });
+	Shown.Append(Choices);
+	TArray<FGateKitV5Tile> Tiles;
+	for (const FCrystalId &Item : Shown)
+	{
+		FGateKitV5Tile &Tile = Tiles.AddDefaulted_GetRef();
+		Tile.Item = Item;
+		Tile.Name = FText::FromString(ItemIdentity::GetDisplayName(Item));
+		Tile.Icon = WoRIcons::MakeItemEffectIcon(Item);
+		Tile.Tier = Item.Tier;
+		Tile.Number = Pick.Items.IndexOfByKey(Item) + 1;
+		const int32 Count = GetItemCount(Item, Owned);
+		// as the overview's item rows (BUILD.md §0)
+		Tile.KindLine = Count > 0 ? FText::Format(LOCTEXT("ItemTileLine", "x{0} of max {1} · from your inventory"), Count, StartKitRules::GetStartItemCap(Item.Tier))
+								  : LOCTEXT("ItemTileNone", "None left in your inventory");
+	}
+	return Tiles;
+}
+
+bool WoRGateKitV5::PutItem(FStartKitPick &Pick, int32 Place, const FGateKitV5Tile &Tile)
+{
+	using namespace GateKitV5Build;
+	if (Tile.Item.Type == ECrystalType::None || Place < 0 || Place >= StartKitRules::STARTER_ITEM_KINDS)
+	{
+		return false;
+	}
+	// the one in the lit slot comes out (the old row page's "none")
+	if (Tile.Number == Place + 1)
+	{
+		Pick.Items.RemoveAt(Place);
+		return true;
+	}
+	return PutInPlace(Pick.Items, Place, Tile.Item);
+}
+
+TArray<FLoadoutV6Stat> WoRGateKitV5::BuildItemStats(const FGateKitV5Tile &Tile, const TMap<FCrystalId, int32> &Owned)
+{
+	TArray<FLoadoutV6Stat> Stats;
+	const int32 *Have = Owned.Find(Tile.Item);
+	Stats.Add({LOCTEXT("StatBrings", "Brings"), FText::AsNumber(GetItemCount(Tile.Item, Owned))});
+	Stats.Add({LOCTEXT("StatMax", "Max"), FText::AsNumber(StartKitRules::GetStartItemCap(Tile.Item.Tier))});
+	Stats.Add({LOCTEXT("StatOwned", "You own"), FText::AsNumber(Have ? *Have : 0)});
+	// S-53 (Crown): a costly item can still be picked, with a note; the fight menu's own cost (FAction::GetActionCost), as the old row page
+	FAction Use;
+	Use.ActionType = EActionType::Item;
+	Use.ItemData = Tile.Item;
+	Stats.Add({LOCTEXT("StatActions", "Actions"), FText::AsNumber(Use.GetActionCost())});
 	return Stats;
 }
 

@@ -29,6 +29,8 @@ struct FGateKitV5Tile
 	USkillDataBase *Skill = nullptr;
 	int32 Number = 0;
 	FText KindLine;
+	// S-33 step 5: an item picker tile: the item kind (Number is its item slot)
+	FCrystalId Item;
 };
 
 namespace WoRGateKitV5
@@ -81,6 +83,20 @@ namespace WoRGateKitV5
 
 	/** The right panel for a skill tile: EP, Power, Targets, then its effects ("Effect: Fire Ward 15"). */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildSkillStats(const FGateKitV5Tile &Tile);
+
+	/** S-33 step 5: the item picker's slot tabs, "Item 1".."Item n" (StartKitRules::STARTER_ITEM_KINDS); an empty slot dim. */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTab> BuildItemTabs(const FStartKitPick &Pick);
+
+	/** The member's fight items (Choices: WoRGateKit::GetItemChoices) plus any picked one spent since, each picked one numbered by its slot,
+	 *  with "xN of max M · from your inventory" as the overview's item rows. */
+	WORLD_OF_REFRACTION_API TArray<FGateKitV5Tile> BuildItemTiles(const TArray<FCrystalId> &Choices, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned);
+
+	/** A on an item with slot Place (from 0) lit: the one in that slot comes out; another picked one swaps slots; a new one goes in (an empty
+	 *  slot past the filled ones takes it next in line). False when nothing changed. */
+	WORLD_OF_REFRACTION_API bool PutItem(FStartKitPick &Pick, int32 Place, const FGateKitV5Tile &Tile);
+
+	/** The right panel for an item tile: Brings (what the run starts with), Max (the tier cap), You own, Actions (its fight cost, S-53). */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildItemStats(const FGateKitV5Tile &Tile, const TMap<FCrystalId, int32> &Owned);
 
 	WORLD_OF_REFRACTION_API FString GetOverviewString(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned);
 }
