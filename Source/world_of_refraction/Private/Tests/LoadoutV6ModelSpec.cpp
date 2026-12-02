@@ -297,6 +297,7 @@ void FLoadoutV6ModelSpec::Define()
 		Fire.Element = ESpellElement::Fire;
 		Fire.Spells.Add(V6Spell(ESpellElement::Fire));
 		TestEqual(TEXT("D-240 / CL-35: a pool's spell uses points too"), WoRLoadoutV6::GetInnatePoints(Pages), 3);
+		TestEqual(TEXT("Crown's name for its row"), WoRLoadoutV6::GetInnateName(Pages).ToString(), FString(TEXT("Innate: Broken")));
 		TestEqual(TEXT("Broken Darkness's sources are its pools"), WoRLoadoutV6::BuildInnateSetView(Pages).Skills.Last().Source.ToString(), FString(TEXT("Fire")));
 
 		Pages.Class = ECharacterClass::Generic;

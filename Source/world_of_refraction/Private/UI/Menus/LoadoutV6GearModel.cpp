@@ -3,12 +3,17 @@
 #include "Character/CharacterDataComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Equipment/Crystals/CrystalDescription.h"
+#include "Equipment/Crystals/EvolutionItemData.h"
+#include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Inventory/GearGive.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Pool/PoolSubsystem.h"
 #include "UI/Menus/LoadoutV2InventoryModel.h"
+#include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
 
@@ -57,10 +62,12 @@ namespace LoadoutV6GearBuild
 	void SetAttachment(FLoadoutV6GearTile &Tile, const FRuntimeAttachedItem &Item)
 	{
 		Tile.Icon = WoRLoadoutV2::MakeSocketIcon(Item);
+		Tile.FallbackIcon = Item.IsEmpty() || Item.IsEvolution() ? FWoRIcon() : WoRIcons::MakeItemEffectIcon(Item.Crystal.Id);
 		Tile.bHasTier = WoRLoadoutV2::GetAttachmentTier(Item, Tile.Tier);
 	}
 
 	// D-230, as v2's StackPieceLines: identical pieces with the same line and lock share one tile
+	// (augments don't come here: a crystal or stone is one tile per kind and tier already, and each evolution has its own rolls)
 	void Stack(TArray<FLoadoutV6GearTile> &Tiles, int32 First, ELoadoutV6GearSlot Slot)
 	{
 		TArray<FString> Keys;
@@ -323,6 +330,8 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildTiles(UWorld *World, const FLo
 		SetAttachment(Equipped, Equipped.Socket.Attachment);
 	}
 	// TODO: S-58: D-231's Restore line and taking a piece out (v2's options do both until the item picker, step 5)
+	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	for (const FLoadoutScreenChoice &Choice : WoRLoadoutScreen::BuildSocketChoices(World, Member, Row, Socket))
 	{
 		FLoadoutV6GearTile &Tile = Tiles.AddDefaulted_GetRef();
@@ -331,6 +340,8 @@ TArray<FLoadoutV6GearTile> WoRLoadoutV6Gear::BuildTiles(UWorld *World, const FLo
 		Tile.Line = CellsLine(Choice.NewSpent, Budget);
 		Tile.Refusal = Choice.Refusal;
 		SetAttachment(Tile, Choice.Attachment);
+		// S-58 3c: a crystal or stone tile shows how many are carried, as the Items list does ("Garnet x7")
+		Tile.Count = Choice.Attachment.IsEvolution() || !Pool ? 1 : FMath::Max(1, Pool->GetCarriedItems(WoRGive::GetPouchKey(World, Member.Key)).FindRef(Choice.Crystal));
 	}
 	return Tiles;
 }
@@ -380,18 +391,31 @@ FText WoRLoadoutV6Gear::Equip(UWorld *World, const FLoadoutScreenMember &Member,
 
 TArray<FLoadoutV2DetailLine> WoRLoadoutV6Gear::BuildTileDetails(const FLoadoutV6GearTile &Tile, ELoadoutV6GearSlot Slot)
 {
+	// S-58 3c: 2_gear.png's blurb, the piece's own text, so a piece with no numbers (a stone, an unfilled asset) never shows a bare panel
+	const auto WithText = [](TArray<FLoadoutV2DetailLine> Lines, const FText &Text)
+	{
+		if (!Lines.IsEmpty() && !Text.IsEmpty())
+		{
+			Lines.Add(WoRLoadoutV2::MakeNoteLine(Text));
+		}
+		return Lines;
+	};
+	// TODO: D-061: Description is an FString on the asset; a localised FText field when the data assets get one
+	const auto PieceText = [](const UEquipmentDataBase *Piece) { return Piece ? FText::FromString(Piece->Description) : FText::GetEmpty(); };
+	const FRuntimeAttachedItem &Socket = Tile.Socket.Attachment;
 	switch (Slot)
 	{
 	case ELoadoutV6GearSlot::MainHand:
-		return WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.MainHand, false);
+		return WithText(WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.MainHand, false), PieceText(Tile.Draft.MainHand.Weapon));
 	case ELoadoutV6GearSlot::OffHand:
-		return WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.OffHand, false);
+		return WithText(WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.OffHand, false), PieceText(Tile.Draft.OffHand.Weapon));
 	case ELoadoutV6GearSlot::Adapter:
-		return WoRLoadoutV2::BuildAdapterDetails(Tile.Draft.Adapter, false);
+		return WithText(WoRLoadoutV2::BuildAdapterDetails(Tile.Draft.Adapter, false), PieceText(Tile.Draft.Adapter.Ring));
 	case ELoadoutV6GearSlot::Augment1:
 	case ELoadoutV6GearSlot::Augment2:
 	default:
-		return WoRLoadoutV2::BuildAttachmentDetails(Tile.Socket.Attachment, false);
+		return WithText(WoRLoadoutV2::BuildAttachmentDetails(Socket, false),
+						Socket.IsEmpty() || Socket.IsEvolution() ? FText::GetEmpty() : CrystalDescription::GetItemEffectText(Socket.Crystal.Id));
 	}
 }
 
