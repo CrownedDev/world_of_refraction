@@ -29,6 +29,7 @@
 #include "Trial/TrialPoolLook.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Hub/HubHUDModel.h"
+#include "UI/Hub/HubHUDWidget.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WoRLog.h"
 
@@ -43,6 +44,11 @@ namespace TrialMapFeatureConstants
 
 void ATrialMapFeature::ShowMessage(const FText &Message)
 {
+	// S-61: player text goes on the field HUD's toast; the debug line is only for a level with no field HUD
+	if (UHubHUDWidget::ShowToast(Message))
+	{
+		return;
+	}
 	if (GEngine)
 	{
 		GEngine->AddOnScreenDebugMessage(TrialMapFeatureConstants::MESSAGE_KEY, TrialMapFeatureConstants::MESSAGE_SECONDS,

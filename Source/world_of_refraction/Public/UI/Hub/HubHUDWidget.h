@@ -93,6 +93,10 @@ public:
 	const FHubHUDPrompt &GetPrompt() const { return Prompt; }
 	bool IsMoneyShown() const { return bMoneyShown; }
 
+	/** S-61: a short player message over the party strip (a refusal, a chest found empty). False when no field HUD is up. */
+	static bool ShowToast(const FText &Message);
+	FText GetToastText() const;
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
@@ -112,7 +116,13 @@ private:
 	float MoneyChangedAtSeconds = -1.0f;
 	FTimerHandle RefreshTimer;
 	FTimerHandle QuestTimer;
+	FTimerHandle ToastTimer;
 	void RefreshQuestLine();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> ToastBox;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ToastText;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> PromptBox;

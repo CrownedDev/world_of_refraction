@@ -9,7 +9,11 @@
 #include "Components/VerticalBox.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
+#include "Rendering/SlateRenderer.h"
+#include "UI/Hub/RestSpotWidget.h"
 #include "HAL/IConsoleManager.h"
 #include "Player/WoRHubController.h"
 #include "Trial/TrialRunSubsystem.h"
@@ -29,6 +33,25 @@ namespace GateKitStyle
 	constexpr float RowPadding = 10.0f;
 	constexpr float GlyphOverhangRoom = 6.0f;  // S-57: a last letter's tail (the "y") draws past the measured width
 	constexpr int32 MaxRows = FMath::Max(1 + StartKitRules::GENERIC_SKILLS, FMath::Max(StartKitRules::RESONATOR_ADAPTERS, StartKitRules::REFRACTOR_SPELLS)) + StartKitRules::STARTER_ITEM_KINDS;
+	constexpr float RowTextWidth = CardWidth - 2.0f * CardPadding - 2.0f * RowPadding - GlyphOverhangRoom;
+
+	/** S-61: the scale box alone drew the item row wider than it measured (as S-44 found at the rest spot), so a long row takes a smaller font measured at that size. */
+	void FitRowFont(UTextBlock *Label)
+	{
+		const FSlateRenderer *Renderer = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetRenderer() : nullptr;
+		if (!Label || !Renderer)
+		{
+			return;
+		}
+		const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
+		FSlateFontInfo Font = Label->GetFont();
+		Font.Size = URestSpotWidget::FitRowLabelFontSize([&](int32 Size)
+		{
+			Font.Size = Size;
+			return static_cast<float>(Measure->Measure(Label->GetText(), Font).X);
+		}, RowTextWidth);
+		Label->SetFont(Font);
+	}
 }
 
 UGateKitWidget::UGateKitWidget(const FObjectInitializer &ObjectInitializer) : Super(ObjectInitializer)
@@ -211,6 +234,7 @@ void UGateKitWidget::Refresh()
 		const bool bShown = Lines.IsValidIndex(Index);
 		RowFrames[Index]->SetVisibility(bShown ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		RowTexts[Index]->SetText(bShown ? Lines[Index] : FText::GetEmpty());
+		GateKitStyle::FitRowFont(RowTexts[Index]);
 		RowFrames[Index]->SetBrushColor(Index == Row ? FocusColor : PlateColor);
 	}
 }
