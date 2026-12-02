@@ -397,8 +397,8 @@ per-element pools.
   `SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL` (6) spells, every entry `Darkness` element
   (a `Generic` spell is also accepted — it resolves to Darkness here). It is the **base
   pool**: seeded as the active pool on transform, and the rotation target when Darkness is
-  re-absorbed. Castable only while it is the active pool — **not** always-on (see *single
-  active pool* below) — or while the active element's pool holds no spell (S-55, Q-S55:
+  re-absorbed. Always castable since D-301 point 3 (S-56); before, only while it was the
+  active pool or the active element's pool held no spell (S-55, Q-S55:
   `FCombatLoadout::GetBDCastPool`).
 - **Generic copies (D-301, S-56)** — `GetBDCastPool` adds each `Generic` spell of the Darkness
   pool to the active element's list, and `ResolveSpellCastElement` resolves a spell in that list
@@ -406,6 +406,9 @@ per-element pools.
   returned list: never in `BDSpellPools`, the inventory or the save, so they cost no budget and
   can't be sold, given or dismantled; removing the original removes them. Only the Darkness
   pool's Generic spells are copied (the starting picks live there).
+- **Two castable pools (D-301 point 3)** — the Darkness pool stays castable beside the active
+  element's list (`GetBDCastableSpells`); the fight menu shows them as two tabs, and the tab a
+  Generic spell is picked from sets its element (`FAction::BDCastPool`).
 - **Element pools** — `FCombatLoadout::BDSpellPools`, a `TArray<FBDElementSpellPool>`
   (`FCombatLoadout.h`). Up to `MAX_BD_ELEMENT_POOLS` (7) pools — `Fire`, `Water`, `Earth`,
   `Wind`, `Light`, `Lightning`, `Void` — each holding up to `MAX_EQUIPPED_SLOT_POOL` (6)
@@ -654,3 +657,4 @@ Files outside `UBrokenDarknessManager` that branch on BD state:
 | 2026-12-01 | S-50: `wor.BrokenDarkness.Print [index | name]` lists the combatants with a manager (every `ACombatCharacter` has one, `CombatCharacter.cpp:34`) and with no argument picks the first Broken Darkness member, not the first manager (it printed You); `FindCombatBDManager` takes the pick, so Revert / ShowStrain also prefer a Broken Darkness member. Spec `WoR.UI.CommandMenu.Keys`: a Broken Darkness caster reaches a Refraction target pick by keys and pad; at 0 EP (its fight start, `ResetToMax`) its spells are greyed. | `fix/S-50-bd-cast-keys` |
 | 2026-12-02 | S-55: `FCombatLoadout::GetBDCastPool` gives the pool a BD casts from: the active element's pool when it holds a spell, else the Darkness pool. `FCombatCapabilities::BuildFrom`, `ULoadoutComponent::GetAvailableSpells` and `UBrokenDarknessManager::IsElementCastable` read it. Before, absorbing an element with no authored pool (the QA party's ringless BD Refractor guarding the Water Lord) emptied the Refractions list and greyed Skills at 44 EP. Spec in `CommandMenuKeysSpec`. | `fix/S-55-bd-cast-pool` |
 | 2026-12-02 | S-56 (D-301 points 1-2): `GetBDCastPool` returns its list by value and adds a copy of each Generic Darkness-pool spell to the active element's list; `ResolveSpellCastElement` checks that list first, so a copy casts as the absorbed element (before, a Generic spell resolved by first match, Darkness pool first). Copies are never stored, so the 48 budget, inventory, give and dismantle see only the original. The S-55 It now expects the Water copies to cast as Water. Point 3 (menu groups) held for Crown. Spec `WoR.BrokenDarkness.GenericCopies`. | `feature/S-56-bd-generic-copies` |
+| 2026-12-02 | S-56 (D-301 point 3): the Darkness pool stays castable beside the absorbed element's list (`IsElementCastable`; `FCombatLoadout::GetBDCastableSpells` feeds `GetAvailableSpells`, the AI and `CanUseSpell`). `FAction::BDCastPool` (carried by `FCombatPickRequest`) is the pool tab a spell was picked from; `ResolveSpellCastElement` casts a Generic spell from the Darkness tab as Darkness, else the absorbed list first. | `feature/S-56-bd-generic-copies` |
