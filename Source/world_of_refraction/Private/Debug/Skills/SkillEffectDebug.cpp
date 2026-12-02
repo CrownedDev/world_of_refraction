@@ -1,6 +1,15 @@
 
 #include "Debug/Skills/SkillEffectDebug.h"
 #include "Skills/Effects/FSkillEffect.h"
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
+#include "Combat/TurnManager.h"
+#include "Combat/WoRFightSubsystem.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "HAL/IConsoleManager.h"
+#include "Skills/Effects/ActiveSkillEffect.h"
+#include "Skills/Effects/SkillEffectManager.h"
 
 namespace
 {
@@ -48,3 +57,56 @@ void SkillEffectDebug::LogEffect(const FSkillEffect &Effect)
 {
     UE_LOG(LogTemp, Display, TEXT("%s"), *DescribeEffect(Effect));
 }
+
+#if !UE_BUILD_SHIPPING
+namespace
+{
+    constexpr float DEBUG_APPLY_EFFECT_VALUE = 10.0f;
+    constexpr int32 DEBUG_APPLY_EFFECT_TURNS = 3;
+
+    // S-30: put one effect kind on a fighter so the editor can screenshot its badge; testing only
+    FAutoConsoleCommandWithWorldAndArgs GApplyEffectCmd(
+        TEXT("wor.Debug.ApplyEffect"),
+        TEXT("DEBUG (S-30 badges): wor.Debug.ApplyEffect <Kind> [target name] puts a 3-turn effect of that ESkillEffectType (e.g. DOT, SpeedDebuff, MindBuff) ")
+            TEXT("on a fighter in the current fight (default the acting one), through USkillEffectManager::ApplyEffect. Testing only."),
+        FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World)
+        {
+            const UEnum *Kinds = StaticEnum<ESkillEffectType>();
+            int64 Kind = Args.IsEmpty() ? INDEX_NONE : Kinds->GetValueByNameString(Args[0]);
+            Kind = Kind != INDEX_NONE || Args.IsEmpty() ? Kind : Kinds->GetValueByNameString(TEXT("ESkillEffectType::") + Args[0]);
+            if (Kind == INDEX_NONE || Kind == static_cast<int64>(ESkillEffectType::None))
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[SkillEffectDebug] Usage: wor.Debug.ApplyEffect <Kind> [target name]; '%s' is not an ESkillEffectType."),
+                       Args.IsEmpty() ? TEXT("") : *Args[0]);
+                return;
+            }
+            USkillEffectManager *Effects = WoRFight::Get<USkillEffectManager>(World);
+            UTurnManager *Turns = WoRFight::Get<UTurnManager>(World);
+            if (!Effects || !Turns)
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[SkillEffectDebug] wor.Debug.ApplyEffect: no fight on."));
+                return;
+            }
+            const FString Name = Args.Num() > 1 ? FString::Join(TArray<FString>(Args.GetData() + 1, Args.Num() - 1), TEXT(" ")) : FString();
+            AActor *Target = Name.IsEmpty() ? Turns->GetCurrentActor() : nullptr;
+            for (TActorIterator<AActor> It(World); It && !Target && !Name.IsEmpty(); ++It)
+            {
+                const UCharacterDataComponent *Data = It->FindComponentByClass<UCharacterDataComponent>();
+                Target = Data && Data->CharacterData && Data->CharacterData->Name.Equals(Name, ESearchCase::IgnoreCase) ? *It : nullptr;
+            }
+            if (!Target)
+            {
+                UE_LOG(LogTemp, Warning, TEXT("[SkillEffectDebug] wor.Debug.ApplyEffect: no fighter '%s' here."), *Name);
+                return;
+            }
+            FActiveSkillEffect Effect;
+            Effect.EffectName = Kinds->GetNameStringByValue(Kind);
+            Effect.EffectType = static_cast<ESkillEffectType>(Kind);
+            Effect.EffectValue = DEBUG_APPLY_EFFECT_VALUE;
+            Effect.RemainingTurns = DEBUG_APPLY_EFFECT_TURNS;
+            Effect.InitialDuration = DEBUG_APPLY_EFFECT_TURNS;
+            const EEffectApplicationResult Result = Effects->ApplyEffect(Target, Effect, nullptr, TEXT("wor.Debug.ApplyEffect"));
+            UE_LOG(LogTemp, Display, TEXT("[SkillEffectDebug] wor.Debug.ApplyEffect: %s on %s: %s"), *Effect.EffectName, *Target->GetName(), *EnumName(Result));
+        }));
+}
+#endif
