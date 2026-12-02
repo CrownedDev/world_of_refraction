@@ -14,6 +14,8 @@ struct FGateKitMember
 	FName Key;
 	FText Name;
 	ECharacterClass Class = ECharacterClass::Generic;
+	// S-33: the Innate entry's name ("Innate: Fire"), as UCharacterData::GetElement
+	ESpellElement InnateElement = ESpellElement::None;
 };
 
 namespace WoRGateKit
