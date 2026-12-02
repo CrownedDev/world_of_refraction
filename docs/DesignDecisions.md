@@ -1777,6 +1777,10 @@ Enemy attacks keep Standard. A skill set to Melee Rush, Ranged Release, Heavy Wi
 **Answer (default):** each picked kind is a **run-only supply of 2** (`StartKitRules::STARTER_ITEM_COUNT`, TODO tune), given at the trial start and picked as a fight item when it has a use. The supply is used first; whatever is left of it is **taken back when the run ends** (any ending), so it never builds up at home. The player's own items and the run's finds are never touched (`UPoolSubsystem::GiveRunSupply`, `UseRunSupply`, `TakeBackRunSupply`).
 **Reference:** Monster Hunter's supply box: free first-aid meds and rations at a quest's start that are taken back when the quest ends; well liked because the start is never empty and it can't be farmed.
 
+### D-300 — Quitting a run puts everyone back as they were before it (2026-12-02)
+**Status:** DECIDED (Crown, 2026-12-02, in chat with the brain: "Quitting a run shouldn't do that it just reverts to how they were prior to the run start meaning they lose anything they found") · **Changes:** ER-65g, D-219 for a quit · **Job:** S-54
+A quit no longer lowers worn gear by 3 tiers. It restores the party to its state at the run start: the gear and tiers it wore, its items, and no finds (ER-65b already takes the finds back). Running out of wipes still costs 3 tiers (D-219). Not ruled: a game closed mid-run keeps today's rule.
+
 ### D-299 — Broken Darkness energy grows with the pillars; lower base (2026-12-01)
 **Status:** DECIDED (Crown, 2026-12-01, in chat with the brain: "it should be [not] easy unless they have the right stats / timing on guards"; "Mind should be 10% and efficiency should further increase it") · **Changes:** D-294's rates, ED-40, ET-30 · **Job:** S-51
 Guard absorption stays a share of the attack's EP cost (D-294; D-298 withdrawn), built from the pillars:
