@@ -1714,6 +1714,15 @@ void FInventoryScreenSpec::Define()
 		TestTrue(TEXT("held once only: a later activation opens the list"), Screen->GetMode() == ELoadoutV2Mode::List);
 		Screen->RequestOptions();
 		TestTrue(TEXT("on an active screen it opens at once"), Screen->GetMode() == ELoadoutV2Mode::Options);
+		Screen->PressBack();
+		TestFalse(TEXT("S-58 step 3 (2c PIE): Back from asked-for options closes the screen, back to the one that asked"), Screen->IsActivated());
+		Screen->ActivateWidget();
+		Screen->PressConfirm();
+		if (TestTrue(TEXT("its own options (R)"), Screen->GetMode() == ELoadoutV2Mode::Options))
+		{
+			Screen->PressBack();
+			TestTrue(TEXT("Back from its own options goes to its list, the screen stays"), Screen->GetMode() == ELoadoutV2Mode::List && Screen->IsActivated());
+		}
 	});
 }
 

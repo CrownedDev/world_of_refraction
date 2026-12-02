@@ -608,6 +608,8 @@ private:
 	bool bApparelOpen = true;
 	bool bLandOnPiece = true;
 	bool bOptionsOnActivate = false;
+	// S-58 step 3 (2c PIE): options another screen asked for; Back from them closes this one, back to that screen
+	bool bBackClosesOptions = false;
 	TArray<FLoadoutV2DetailLine> Details;
 	ELoadoutV2Mode Mode = ELoadoutV2Mode::List;
 	int32 Selected = 0;
