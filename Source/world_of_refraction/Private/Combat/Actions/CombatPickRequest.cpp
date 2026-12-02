@@ -29,6 +29,7 @@ FCombatPickRequest FCombatPickRequest::FromAction(AActor *InActor, const FAction
 	Pick.SkillData = Action.SkillData;
 	Pick.ItemData = Action.ItemData;
 	Pick.SpellSource = Action.SpellSource;
+	Pick.BDCastPool = Action.BDCastPool;
 	Pick.Targets.Reserve(Action.Targets.Num());
 	for (AActor *Target : Action.Targets)
 	{
@@ -48,6 +49,7 @@ FAction FCombatPickRequest::ToAction() const
 	Action.SkillData = SkillData;
 	Action.ItemData = ItemData;
 	Action.SpellSource = SpellSource;
+	Action.BDCastPool = BDCastPool;
 	Action.Targets.Reserve(Targets.Num());
 	for (const TObjectPtr<AActor> &Target : Targets)
 	{

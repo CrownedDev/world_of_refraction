@@ -4755,7 +4755,7 @@ ESpellElement UActionExecutor::GetActionHitElement(AActor *User, const FAction &
 		}
 	}
 	// Cluster 3c: a Generic spell resolves to its source/pool element; fixed elements pass through.
-	return ResolveSpellCastElement(User, Action.SpellData);
+	return ResolveSpellCastElement(User, Action.SpellData, Action.BDCastPool);
 }
 
 ESpellElement UActionExecutor::GetElementForSourceOption(AActor *Actor, EInfusionSourceOption Option) const
@@ -4896,7 +4896,7 @@ TArray<EInfusionSourceOption> UActionExecutor::ResolveSameElementInfusionSources
 		}
 		if (Picked == Allowed[0])
 		{
-			SpellElement = ResolveSpellCastElement(Actor, Action.SpellData);
+			SpellElement = ResolveSpellCastElement(Actor, Action.SpellData, Action.BDCastPool);
 		}
 	}
 
@@ -4988,7 +4988,7 @@ FString UActionExecutor::GetSameElementStackString(AActor *Actor, const FAction 
 						   *FString::Join(Names, TEXT(", ")), InfusionConstants::SameElementBuildupMultiplier(Sources.Num()));
 }
 
-ESpellElement UActionExecutor::ResolveSpellCastElement(AActor *Caster, const USpellData *Spell) const
+ESpellElement UActionExecutor::ResolveSpellCastElement(AActor *Caster, const USpellData *Spell, ESpellElement PickedBDPool) const
 {
 	if (!Spell)
 	{
@@ -5018,7 +5018,12 @@ ESpellElement UActionExecutor::ResolveSpellCastElement(AActor *Caster, const USp
 			if (ULoadoutComponent *LC = GetLoadoutComponent(Caster))
 			{
 				const FCombatLoadout &Loadout = LC->GetActiveLoadout();
-				// D-301: the pool it casts from now comes first, so a Generic starting spell's copy casts as the absorbed element
+				// D-301: the pool tab it was picked from wins (a Generic spell is listed in both); with no pick, the
+				// absorbed element's list comes first, so a Generic starting spell's copy casts as the absorbed element
+				if (PickedBDPool == ESpellElement::Darkness && Loadout.InnateSpells.Contains(MutableSpell))
+				{
+					return ESpellElement::Darkness;
+				}
 				if (const UBrokenDarknessManager *BDManager = Caster->FindComponentByClass<UBrokenDarknessManager>())
 				{
 					ESpellElement CastPool = ESpellElement::Darkness;
