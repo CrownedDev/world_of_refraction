@@ -47,6 +47,15 @@ namespace WoRGateKitV5
 	/** The cells the picked gear costs (D-287's gear costs; a start piece has no crystal yet), against LoadoutConstants::LOADOUT_TOTAL_BUDGET. */
 	WORLD_OF_REFRACTION_API int32 GetCellsUsed(ECharacterClass Class, const FStartKitPick &Pick);
 
+	/** S-33f (D-293.1): the cells left for more starting gear (the class's budget less GetCellsUsed). */
+	WORLD_OF_REFRACTION_API int32 GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick);
+
+	/** S-33f: the weapon entry (a set with a main hand), as against a ring's entry (Row.Index is the ring's pick index). */
+	WORLD_OF_REFRACTION_API bool IsWeaponEntry(const FLoadoutV6Row &Row);
+
+	/** S-33f: in a set's gear view, A on its ticked piece takes the set out; never the member's last gear (a Caster has none). */
+	WORLD_OF_REFRACTION_API bool CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
+
 	/** How many of a picked item the run starts with: its tier cap (StartKitRules::GetStartItemCap), at most what is owned. */
 	WORLD_OF_REFRACTION_API int32 GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned);
 
@@ -54,7 +63,8 @@ namespace WoRGateKitV5
 	WORLD_OF_REFRACTION_API int32 GetOldRow(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
 	/** S-33 step 3: the gear view's slot tabs for an entry row: a Generic's Main hand, Off hand, Augment, Augment; a ring's Adapter and
-	 *  Crystal. A place the set has nothing in is dim (bEmpty). None for the Innate entry (it has no gear). */
+	 *  Crystal. A place the set has nothing in is dim (bEmpty). None for the Innate entry (it has no gear).
+	 *  S-33f: on + Add gear, one tab per kind of gear the class can still carry with the cells left (Weapon, Adapter). */
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV6GearTab> BuildGearTabs(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
 	/** The starter list's choices for the slot (BUILD.md §1), the one in the set ticked. Today only Main hand (the list's weapons) and
@@ -62,7 +72,8 @@ namespace WoRGateKitV5
 	WORLD_OF_REFRACTION_API TArray<FGateKitV5Tile> BuildGearTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick,
 																 const FLoadoutV6Row &Row, ELoadoutV6GearSlot Slot);
 
-	/** Puts the tile's piece in the slot; a new weapon keeps only the skills it can slot. False when nothing changed. */
+	/** Puts the tile's piece in the slot; a new weapon keeps only the skills it can slot. On + Add gear it adds the piece as a new set;
+	 *  on the ticked piece it takes the set out (CanTakeOut). False when nothing changed. */
 	WORLD_OF_REFRACTION_API bool PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, const FLoadoutV6Row &Row,
 										  ELoadoutV6GearSlot Slot, const FGateKitV5Tile &Tile);
 
