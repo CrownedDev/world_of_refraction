@@ -212,7 +212,11 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 		Row.Index = Index;
 		Row.Name = FText::FromString(ItemIdentity::GetDisplayName(Item));
 		Row.FallbackIcon = WoRIcons::MakeItemEffectIcon(Item);
-		Row.Line = FText::Format(LOCTEXT("ItemLine", "x{0} of max {1} · from your inventory"), GetItemCount(Item, Owned), StartKitRules::GetStartItemCap(Item.Tier));
+		const int32 Count = GetItemCount(Item, Owned);
+		// a saved pick spent since: the run starts with none of it (MakeStartKit keeps the pick)
+		Row.Line = Count > 0 ? FText::Format(LOCTEXT("ItemLine", "x{0} of max {1} · from your inventory"), Count, StartKitRules::GetStartItemCap(Item.Tier))
+							 : LOCTEXT("ItemLineNone", "None left in your inventory");
+		Row.bDim = Count == 0;
 	}
 	if (Pick.Items.Num() < StartKitRules::STARTER_ITEM_KINDS)  // BUILD.md §0: hidden when the slots are full
 	{
@@ -247,7 +251,7 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), FText::GetEmpty());
 		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), FText::GetEmpty());
 		AddStats(View, WoRLoadoutV2::BuildWeaponDetails(AsOwned(Pick.Weapon), /*bSimple=*/true));
-		View.Stats.Add({LOCTEXT("StatElement", "Element"), LOCTEXT("StatElementNone", "None")});
+		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(ESpellElement::None)});
 		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.WeaponCost)});
 		const FText Source = FText::FromString(Pick.Weapon->GetDisplayName());
 		AddSkills<UAbilityData>(View, Pick.Skills, StartKitRules::GENERIC_SKILLS, [&Source](const UAbilityData *) { return Source; });

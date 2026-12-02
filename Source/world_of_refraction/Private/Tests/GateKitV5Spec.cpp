@@ -129,6 +129,11 @@ void FGateKitV5Spec::Define()
 		Pick.Items = {Potion, Rare};
 		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
 		TestNull(TEXT("no + Add item when full"), FindRow(Rows, ELoadoutV6RowKind::AddItem));
+
+		Owned.Remove(Potion);
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		Item = FindRow(Rows, ELoadoutV6RowKind::Item);
+		TestTrue(TEXT("a pick no longer owned reads none left, dim"), Item && Item->bDim && Item->Line.ToString() == TEXT("None left in your inventory"));
 		const FLoadoutV6Row *Header = FindRow(Rows, ELoadoutV6RowKind::ItemsHeader);
 		TestEqual(TEXT("Items · 2 of 2 slots"), Header ? Header->Chip.ToString() : FString(), FString::Printf(TEXT("2 of %d slots"), StartKitRules::STARTER_ITEM_KINDS));
 	});
