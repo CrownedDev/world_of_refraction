@@ -268,6 +268,23 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 	return View;
 }
 
+int32 WoRGateKitV5::GetOldRow(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
+{
+	// the old page: the class's gear rows (with no items picked, one item row follows them), then one row per item, then + Add item
+	const int32 GearRows = WoRGateKit::GetRowCount(Class, FStartKitPick()) - 1;
+	switch (Row.Kind)
+	{
+	case ELoadoutV6RowKind::Item:
+		return GearRows + Row.Index;
+	case ELoadoutV6RowKind::AddItem:
+		return GearRows + Pick.Items.Num();
+	case ELoadoutV6RowKind::Entry:
+		return Class == ECharacterClass::Resonator ? Row.Index : 0;  // a Generic's weapon row; a Resonator's ring rows by pick
+	default:
+		return 0;
+	}
+}
+
 FString WoRGateKitV5::GetOverviewString(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned)
 {
 	FString Out;

@@ -137,6 +137,26 @@ void FGateKitV5Spec::Define()
 		const FLoadoutV6Row *Header = FindRow(Rows, ELoadoutV6RowKind::ItemsHeader);
 		TestEqual(TEXT("Items · 2 of 2 slots"), Header ? Header->Chip.ToString() : FString(), FString::Printf(TEXT("2 of %d slots"), StartKitRules::STARTER_ITEM_KINDS));
 	});
+
+	It("S-33 step 2: maps each v5 row to the old row page's row for the same pick", [this]()
+	{
+		Pick.Items = {FCrystalId(ECrystalType::HealthPotion, EItemTier::F_Tier)};
+		FLoadoutV6Row Row;
+		// the old page: Generic weapon + GENERIC_SKILLS, Resonator RESONATOR_ADAPTERS, Caster REFRACTOR_SPELLS gear rows, then the items
+		Row.Kind = ELoadoutV6RowKind::Item;
+		Row.Index = 0;
+		TestEqual(TEXT("a Generic's first item"), WoRGateKitV5::GetOldRow(ECharacterClass::Generic, Pick, Row), 1 + StartKitRules::GENERIC_SKILLS);
+		TestEqual(TEXT("a Caster's first item"), WoRGateKitV5::GetOldRow(ECharacterClass::Caster, Pick, Row), StartKitRules::REFRACTOR_SPELLS);
+		Row.Kind = ELoadoutV6RowKind::AddItem;
+		TestEqual(TEXT("+ Add item after the one item"), WoRGateKitV5::GetOldRow(ECharacterClass::Resonator, Pick, Row), StartKitRules::RESONATOR_ADAPTERS + 1);
+		Row.Kind = ELoadoutV6RowKind::Entry;
+		Row.Index = 1;
+		TestEqual(TEXT("a Resonator's second ring"), WoRGateKitV5::GetOldRow(ECharacterClass::Resonator, Pick, Row), 1);
+		Row.Index = 0;
+		TestEqual(TEXT("a Generic's weapon"), WoRGateKitV5::GetOldRow(ECharacterClass::Generic, Pick, Row), 0);
+		Row.Kind = ELoadoutV6RowKind::Innate;
+		TestEqual(TEXT("a Caster's first spell"), WoRGateKitV5::GetOldRow(ECharacterClass::Caster, Pick, Row), 0);
+	});
 }
 
 #endif
