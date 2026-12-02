@@ -41,7 +41,10 @@ namespace WeaponSetRules
 	// D-211, CL-20
 	WORLD_OF_REFRACTION_API int32 GetPairTierSlots(EItemTier MainTier, EItemTier OffHandTier);
 
-	// CL-20, D-211
+	// D-305: a Gate starting set (its weapon's bGateStarter) has at least this many skill places, its gem's on top
+	constexpr int32 STARTER_SET_MIN_SKILL_SLOTS = 2;
+
+	// CL-20, D-211; D-305's floor for a Gate starting set
 	WORLD_OF_REFRACTION_API int32 GetSetTierSlots(const FWeaponLoadoutEntry &Set);
 
 	// OBSOLETE (B-518, D-224: no skills on gear): always empty; deleted in stage 6.
