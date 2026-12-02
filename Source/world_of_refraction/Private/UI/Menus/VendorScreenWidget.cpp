@@ -8,7 +8,10 @@
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "Engine/World.h"
+#include "Fonts/FontMeasure.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/Pawn.h"
+#include "Rendering/SlateRenderer.h"
 #include "HAL/IConsoleManager.h"
 #include "Infusion/ElementColors.h"
 #include "Inventory/InventoryConstants.h"
@@ -75,6 +78,37 @@ namespace VendorScreenStyle
 		}
 		// D-106
 		return ElementColors::NeedsTextOutline(Element) ? ElementColors::TextOutline : ElementColors::GetColorForElement(Element);
+	}
+
+	constexpr int32 TileWordMinFontSize = 12;
+	constexpr float TileWordOverhangRoom = 4.0f;  // a first or last letter draws a little past its measured width
+
+	/** S-64: a word wider than the name box (Health beside a lock) can't wrap, so the name shrinks until its widest word fits. */
+	void FitTileWord(UTextBlock *Word, float BoxWidth)
+	{
+		const FSlateRenderer *Renderer = FSlateApplication::IsInitialized() ? FSlateApplication::Get().GetRenderer() : nullptr;
+		FSlateFontInfo Font = Word->GetFont();
+		Font.Size = SmallFontSize;
+		if (Renderer)
+		{
+			const TSharedRef<FSlateFontMeasure> Measure = Renderer->GetFontMeasureService();
+			TArray<FString> Words;
+			Word->GetText().ToString().ParseIntoArrayWS(Words);
+			const auto WidestWord = [&]()
+			{
+				float Widest = 0.0f;
+				for (const FString &Each : Words)
+				{
+					Widest = FMath::Max(Widest, static_cast<float>(Measure->Measure(Each, Font).X));
+				}
+				return Widest;
+			};
+			while (Font.Size > TileWordMinFontSize && WidestWord() > BoxWidth - TileWordOverhangRoom)
+			{
+				--Font.Size;
+			}
+		}
+		Word->SetFont(Font);
 	}
 }
 
@@ -748,6 +782,7 @@ void UVendorScreenWidget::RefreshGrid()
 		{
 			const float LockRoom = bRefused ? TileLockRoom : 0.0f;
 			WordBox->SetWidthOverride(TileSize - 2.0f * TileMarkInset - LockRoom);
+			FitTileWord(Tile.Word.Get(), TileSize - 2.0f * TileMarkInset - LockRoom);
 			if (UOverlaySlot *WordLayer = Cast<UOverlaySlot>(WordBox->Slot))
 			{
 				WordLayer->SetPadding(FMargin(TileMarkInset, TileMarkInset, TileMarkInset + LockRoom, TileMarkInset));

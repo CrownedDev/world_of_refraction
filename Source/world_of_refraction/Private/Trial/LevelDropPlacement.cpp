@@ -60,15 +60,21 @@ UCharacterDataComponent *WoRLevelDrops::FindSpawnedMember(const UWorld *World, c
 		return nullptr;
 	}
 	// S-24: walks the character components only, not every actor: the hub strip asks for each member every refresh
+	// S-64: the member's own body (a party member id) first, as WoRGive::FindMemberInventory (S-63); a hub recruit is only a look-alike
+	UCharacterDataComponent *LookAlike = nullptr;
 	for (TObjectIterator<UCharacterDataComponent> It; It; ++It)
 	{
 		UCharacterDataComponent *Comp = *It;
 		if (IsValid(Comp) && IsValid(Comp->GetOwner()) && Comp->GetWorld() == World && UPoolSubsystem::GetCharacterKey(Comp) == MemberKey)
 		{
-			return Comp;
+			if (Comp->PartyMemberId.IsValid())
+			{
+				return Comp;
+			}
+			LookAlike = LookAlike ? LookAlike : Comp;
 		}
 	}
-	return nullptr;
+	return LookAlike;
 }
 
 WoRLevelDrops::FShownPools WoRLevelDrops::GetShownPools(const UWorld *World, const FPartyMember &Member)

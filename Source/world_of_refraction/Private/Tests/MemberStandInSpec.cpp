@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
 #include "Inventory/GearGive.h"
 #include "Inventory/InventoryComponent.h"
@@ -12,6 +13,7 @@
 #include "Party/PartySessionSubsystem.h"
 #include "Player/WoRGameModeBase.h"
 #include "Pool/PoolSubsystem.h"
+#include "Trial/LevelDropPlacement.h"
 
 namespace
 {
@@ -95,6 +97,8 @@ void FMemberStandInSpec::Define()
 		TestEqual(TEXT("Still one stand-in per companion"), StandIns.Num(), STAND_IN_COMPANIONS);
 		const UInventoryComponent *Page = FindPage(1);
 		TestTrue(TEXT("The page finds the stand-in, not the look-alike"), Page && Page->GetOwner() != LookAlike);
+		const UCharacterDataComponent *Body = WoRLevelDrops::FindSpawnedMember(TestWorld->GetWorld(), Party->Members[1]);
+		TestTrue(TEXT("S-64: its live levels (budget, stat print) read the stand-in too"), Body && Body->GetOwner() != LookAlike);
 	});
 
 	It("S-61: a member who leaves the party loses its stand-in", [this]()
