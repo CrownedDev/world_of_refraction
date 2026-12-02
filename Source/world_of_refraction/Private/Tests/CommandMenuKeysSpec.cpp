@@ -1473,6 +1473,64 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("the Darkness-only spell stays castable"), Loadout->GetAvailableSpells().Contains(ShadeOnly));
 	});
 
+	It("S-67 (S-66 PIE): at 0 EP a Broken Darkness member's Darkness tab still opens from the menu, its spells greyed", [this]()
+	{
+		if (!Orchestrator || !Menu)
+		{
+			return;
+		}
+		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+		Data->CharacterClass = ECharacterClass::Caster;
+		Data->InnateElement = ESpellElement::Darkness;
+		Data->bBrokenDarknessInnate = true;
+		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data);
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("combatants"), Loadout && Foe))
+		{
+			return;
+		}
+		Hero = Loadout->GetOwner();
+		MenuKeysAddLoadout(Foe);
+		UBrokenDarknessManager *BD = Hero->FindComponentByClass<UBrokenDarknessManager>();
+		BD = BD ? BD : FWoRTestWorld::AddComponent<UBrokenDarknessManager>(Hero);
+		BD->InitializeBornBrokenDarkness();
+		UInventoryComponent *Inventory = Hero->FindComponentByClass<UInventoryComponent>();
+		if (!TestTrue(TEXT("a saved loadout"), Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)))
+		{
+			return;
+		}
+		USpellData *Missile = NewObject<USpellData>(GetTransientPackage());
+		Missile->Name = TEXT("Missile");
+		Missile->Element = ESpellElement::Darkness;
+		Missile->BaseEnergyCost = MENU_KEYS_STRIKE_EP;
+		Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].InnateSpells = {Missile};
+		Menu->SetCombatOrchestrator(Orchestrator);
+		Orchestrator->StartCombat({Hero}, {Foe});
+		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		UCharacterDataComponent *Stats = Hero->FindComponentByClass<UCharacterDataComponent>();
+		if (!TestTrue(TEXT("the BD's menu is open"), Stats && Menu->IsOpen() && Menu->GetCurrentActor() == Hero))
+		{
+			return;
+		}
+		Stats->CurrentEP = 0;
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		FPieMenuButtonData Refractions;
+		Refractions.Category = EPieMenuCategory::Refractions;
+		Menu->HandleSelection(Refractions);
+		const auto Shows = [View](const TCHAR *Label)
+		{ return View->GetRowLabels().ContainsByPredicate([Label](const FText &Each) { return Each.ToString().Contains(Label); }); };
+		TestTrue(TEXT("the tabs show, Darkness lit"), Shows(TEXT("Darkness")) && View->GetRowLabels().IsValidIndex(View->GetLitRow()) &&
+														   View->GetRowLabels()[View->GetLitRow()].ToString().Contains(TEXT("Darkness")));
+		ACombatPlayerController::PressMenuNav(View, Menu, EBattleMenuNav::Forward);
+		TestTrue(TEXT("Enter opens the Darkness tab at 0 EP: Missile is listed (greyed)"), Shows(TEXT("Missile")));
+	});
+
 	It("B-657 (Q-657): the pad's A is still Attack on the main menu, and the quick attack in its picker", [this]()
 	{
 		if (!StartSkilledDuel(/*bTwoKinds=*/false))
