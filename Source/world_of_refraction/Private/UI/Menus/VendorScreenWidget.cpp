@@ -62,6 +62,7 @@ namespace VendorScreenStyle
 	constexpr float TilePadding = 4.0f;
 	constexpr float TileIconSize = 60.0f;
 	constexpr float TileMarkInset = 6.0f;
+	constexpr float TileLockRoom = WoRMenuStyle::TileLockBodyWidth + TileMarkInset;  // S-61: a locked tile's name stops left of the lock
 	constexpr float FilterIconSize = 36.0f;
 	constexpr float FilterPadding = 9.0f;
 	constexpr float LockedTileOpacity = 0.35f;
@@ -742,6 +743,10 @@ void UVendorScreenWidget::RefreshGrid()
 		SetShown(Tile.Count.Get(), Row.Row.Count > 1);
 		SetShown(Tile.InCart.Get(), bBuy && Row.Row.Count > 0);
 		SetShown(Tile.Lock.Get(), bRefused);
+		if (UOverlaySlot *WordLayer = Tile.Word->GetParent() ? Cast<UOverlaySlot>(Tile.Word->GetParent()->Slot) : nullptr)
+		{
+			WordLayer->SetPadding(FMargin(TileMarkInset, TileMarkInset, TileMarkInset + (bRefused ? TileLockRoom : 0.0f), TileMarkInset));
+		}
 	}
 	SetShown(LegendCart, bBuy);
 }
