@@ -2709,6 +2709,26 @@ int32 UInventoryComponent::DebugBreakFixedCrystals()
     return Broken.Num();
 }
 
+int32 UInventoryComponent::DebugWearPrimaryCrystal(int32 Amount)
+{
+    const FCombatLoadout *Active = SavedLoadouts.IsValidIndex(ActiveLoadoutIndex) ? &SavedLoadouts[ActiveLoadoutIndex] : nullptr;
+    const FGuid GearID = Active ? Active->PrimaryWeapon.WeaponEntry.PersistentID : FGuid();
+    FWeaponInventoryEntry *Weapon = GearID.IsValid() ? Weapons.FindByPredicate([&GearID](const FWeaponInventoryEntry &Entry) { return Entry.PersistentID == GearID; }) : nullptr;
+    if (!Weapon || Weapon->AttachedItem.IsEmpty())
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[InventoryComponent] DebugWearPrimaryCrystal: %s has no main weapon with a socketed piece in its active loadout."), *GetNameSafe(GetOwner()));
+        return INDEX_NONE;
+    }
+    const int32 Before = Weapon->AttachedItem.GetCurrentDurability();
+    Weapon->AttachedItem.ApplyWear(Amount);
+    const int32 After = Weapon->AttachedItem.GetCurrentDurability();
+    UE_LOG(LogTemp, Display, TEXT("[InventoryComponent] DebugWearPrimaryCrystal: %s's %s, %d -> %d of %d (asked %d)"), *GetNameSafe(GetOwner()),
+           *GetNameSafe(Weapon->Weapon), Before, After, Weapon->AttachedItem.GetMaxDurability(), Amount);
+    HandleGearSocketChanged(GearID);
+    BroadcastInventoryChanged(EInventoryChangeType::Equipped);
+    return After;
+}
+
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -2782,7 +2802,7 @@ int32 UInventoryComponent::RemoveCrystal(FCrystalId Id, int32 Count)
     return Removed;
 }
 
-bool UInventoryComponent::AddEvolutionInstance(UEvolutionItemData *Item)
+bool UInventoryComponent::AddEvolutionInstance(UEvolutionItemData *Item, bool bPastCap)
 {
     UEvolutionInventoryComponent *EvolutionInv =
         GetOwner() ? GetOwner()->FindComponentByClass<UEvolutionInventoryComponent>() : nullptr;
@@ -2790,7 +2810,7 @@ bool UInventoryComponent::AddEvolutionInstance(UEvolutionItemData *Item)
     {
         return false;
     }
-    const bool bAdded = EvolutionInv->AddInstance(Item);
+    const bool bAdded = EvolutionInv->AddInstance(Item, bPastCap);
     if (bAdded)
     {
         PushGearToPool(EvolutionInv->Entries.Last().InstanceID);

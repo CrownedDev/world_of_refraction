@@ -16,6 +16,10 @@
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
 #include "Trial/TrialRunSubsystem.h"
+#include "EngineUtils.h"
+#include "GameFramework/Pawn.h"
+#include "GameFramework/PlayerController.h"
+#include "Inventory/InventoryComponent.h"
 
 void UCrystalManager::Initialize(FSubsystemCollectionBase &Collection)
 {
@@ -513,7 +517,8 @@ namespace
 
     static FAutoConsoleCommandWithWorldAndArgs GWearCrystalCmd(
         TEXT("wor.Crystal.Wear"),
-        TEXT("Apply raw wear to the active character's primary weapon crystal. Usage: wor.Crystal.Wear <amount> (default 10)."),
+        TEXT("Apply raw wear to a primary weapon crystal. Usage: wor.Crystal.Wear <amount> (default 10) [member name]. In a fight: the acting character's; "
+             "out of one (S-58 5b PIE): the named member's (default the played character), on its owned weapon, so the loadout screens see it."),
         FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
             [](const TArray<FString> &Args, UWorld *World)
             {
@@ -524,7 +529,27 @@ namespace
                     return;
                 }
                 const int32 Amount = Args.Num() > 0 ? FCString::Atoi(*Args[0]) : 10;
-                Mgr->DebugForceWearActiveCrystal(Amount);
+                const UTurnManager *TurnMgr = WoRFight::Get<UTurnManager>(Mgr);
+                if (TurnMgr && TurnMgr->GetCurrentActor())
+                {
+                    Mgr->DebugForceWearActiveCrystal(Amount);
+                    return;
+                }
+                const FString Name = Args.Num() > 1 ? FString::Join(TArray<FString>(Args.GetData() + 1, Args.Num() - 1), TEXT(" ")) : FString();
+                const APlayerController *PC = World->GetFirstPlayerController();
+                AActor *Member = Name.IsEmpty() && PC ? PC->GetPawn() : nullptr;
+                for (TActorIterator<AActor> It(World); It && !Member; ++It)
+                {
+                    const UCharacterDataComponent *Data = It->FindComponentByClass<UCharacterDataComponent>();
+                    Member = Data && Data->CharacterData && Data->CharacterData->Name.Equals(Name, ESearchCase::IgnoreCase) ? *It : nullptr;
+                }
+                UInventoryComponent *Inventory = Member ? Member->FindComponentByClass<UInventoryComponent>() : nullptr;
+                if (!Inventory)
+                {
+                    UE_LOG(LogTemp, Warning, TEXT("[CrystalManager] wor.Crystal.Wear: no fight on and no member '%s' with an inventory here."), *Name);
+                    return;
+                }
+                Inventory->DebugWearPrimaryCrystal(Amount);
             }));
 }
 #endif
