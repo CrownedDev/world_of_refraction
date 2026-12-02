@@ -97,8 +97,14 @@ namespace WoRLoadoutV6Skills
 
 	WORLD_OF_REFRACTION_API bool PutEdit(FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV6SkillEdit &Edit, FText &OutRefusal);
 
+	// S-58 3c (step 4 PIE check 50): the picked place and another numbered one trade skills (two edits, one change)
+	WORLD_OF_REFRACTION_API bool MakeSwap(const FLoadoutV6SkillsView &View, int32 Picked, int32 Other, TArray<FLoadoutV6SkillEdit> &OutEdits, FText &OutRefusal);
+
 	// through the loadout's rule check (TryChangeGear); the refusal, empty when done
 	WORLD_OF_REFRACTION_API FText Apply(UWorld *World, const FLoadoutScreenMember &Member, const FLoadoutV6SkillEdit &Edit);
+
+	// every edit in one rule-checked change (a swap)
+	WORLD_OF_REFRACTION_API FText ApplyAll(UWorld *World, const FLoadoutScreenMember &Member, const TArray<FLoadoutV6SkillEdit> &Edits);
 
 	// v2's skill details (EP, Power, Targets, effects) and the points it costs
 	WORLD_OF_REFRACTION_API TArray<FLoadoutV2DetailLine> BuildTileDetails(const FLoadoutV6SkillTile &Tile);

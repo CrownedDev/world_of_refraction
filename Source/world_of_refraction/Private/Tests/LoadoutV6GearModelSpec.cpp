@@ -122,8 +122,12 @@ void FLoadoutV6GearModelSpec::Define()
 		TestTrue(TEXT("equipping the axe tile replaces the main hand"), WoRLoadoutV2::ReplaceEntry(After, V6_GEAR_CLASS, *Primary, Tiles[2].Draft, Refusal));
 		TestTrue(TEXT("the axe in hand, the bow kept"), After.PrimaryWeapon.WeaponEntry.PersistentID == AxeA.PersistentID &&
 															 After.SecondaryWeapon.WeaponEntry.PersistentID == Bow.PersistentID);
+		AxeA.Weapon->Description = TEXT("A test axe.");
 		const TArray<FLoadoutV2DetailLine> Details = WoRLoadoutV6Gear::BuildTileDetails(Tiles[2], ELoadoutV6GearSlot::MainHand);
 		TestTrue(TEXT("the compare panel opens on the piece's own line"), Details.Num() > 0 && Details[0].Kind == ELoadoutV2DetailKind::Piece);
+		// S-58 3c: an axe with no numbers (power 0, no scaling, as DA_Weapon_BeardedAxe) still shows its text
+		TestTrue(TEXT("its description as a note"), Details.ContainsByPredicate([](const FLoadoutV2DetailLine &Line)
+																				 { return Line.Kind == ELoadoutV2DetailKind::Effect && Line.Value.ToString() == TEXT("A test axe."); }));
 	});
 
 	It("S-58 step 3: a plain one-hander takes no off hand, so every off-hand tile is locked", [this]()
