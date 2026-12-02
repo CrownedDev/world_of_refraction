@@ -303,9 +303,16 @@ void UGateKitV5Widget::RefreshGearTiles()
 	}
 	else
 	{
+		// Q-S33 point 10: a set's gem is the member's own, from its pouch or home storage
+		TMap<FCrystalId, int32> OwnedGems = Owned;
+		const UPoolSubsystem *Pool = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
+		for (const TPair<FCrystalId, int32> &Stored : Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())
+		{
+			OwnedGems.FindOrAdd(Stored.Key) += Stored.Value;
+		}
 		// the skills view lists the set's whole choice on every place tab; the gear view the lit slot's
 		GearTiles = bSkills ? WoRGateKitV5::BuildSkillTiles(Member->Class, *List, Pick, *Entry)
-							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot);
+							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot, OwnedGems);
 	}
 	ClampGearTiles();
 }
@@ -964,7 +971,10 @@ void UGateKitV5Widget::RefreshGear()
 	SetShown(GearEmpty, bEmptyTab);
 	GearEmpty->SetText(bItems	 ? LOCTEXT("ItemsEmpty", "No fight items in your inventory: find some in a run and bring them home.")
 					   : bSkills ? LOCTEXT("SkillsEmpty", "No starting skills for this set.")
-								 : LOCTEXT("GearEmpty", "Nothing to pick for this place yet."));
+					   : GearTabs.IsValidIndex(GearTab) && GearTabs[GearTab].Slot == ELoadoutV6GearSlot::Augment1 && Rows.IsValidIndex(GearRow) &&
+							   WoRGateKitV5::IsWeaponEntry(Rows[GearRow])
+						   ? LOCTEXT("GemsEmpty", "You own no gem this weapon takes: find one in a run. The set goes without one.")
+						   : LOCTEXT("GearEmpty", "Nothing to pick for this place yet."));
 	FText Hint;
 	if (!bEmptyTab && IsNumbered() && GearTabs.IsValidIndex(GearTab))
 	{
