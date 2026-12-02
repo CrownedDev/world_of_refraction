@@ -158,9 +158,11 @@ bool WoRGateKitV5::IsWeaponEntry(const FLoadoutV6Row &Row)
 
 bool WoRGateKitV5::CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
 {
-	const int32 Sets = (Pick.Weapon ? 1 : 0) + GateKitV5Build::CountRings(Pick);
-	const bool bHasSet = IsWeaponEntry(Row) ? Pick.Weapon != nullptr : Row.Kind == ELoadoutV6RowKind::Entry && Pick.Adapters.IsValidIndex(Row.Index) && Pick.Adapters[Row.Index];
-	return Class != ECharacterClass::Caster && bHasSet && Sets > 1;
+	const bool bWeapon = IsWeaponEntry(Row);
+	const bool bHasSet = bWeapon ? Pick.Weapon != nullptr : Row.Kind == ELoadoutV6RowKind::Entry && Pick.Adapters.IsValidIndex(Row.Index) && Pick.Adapters[Row.Index];
+	// the class's own gear stays: a Generic's weapon set, a Resonator's last ring (so the member always keeps a set)
+	const bool bClassGear = bWeapon ? Class == ECharacterClass::Generic : Class == ECharacterClass::Resonator && GateKitV5Build::CountRings(Pick) == 1;
+	return Class != ECharacterClass::Caster && bHasSet && !bClassGear;
 }
 
 int32 WoRGateKitV5::GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned)

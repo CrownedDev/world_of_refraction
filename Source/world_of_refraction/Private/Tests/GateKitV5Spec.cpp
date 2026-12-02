@@ -344,16 +344,25 @@ void FGateKitV5Spec::Define()
 		}
 		TestTrue(TEXT("a Generic's ring set shows Adapter and Crystal"), WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *Ring).Num() == 2);
 		const TArray<FGateKitV5Tile> WeaponTiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Weapon, ELoadoutV6GearSlot::MainHand);
-		TestTrue(TEXT("A on the ticked sword takes the weapon set out"), WeaponTiles.Num() == 1 && WeaponTiles[0].bInSet &&
-				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Weapon, ELoadoutV6GearSlot::MainHand, WeaponTiles[0]));
-		TestTrue(TEXT("the ring stays, the weapon and its skills go"), Pick.Weapon == nullptr && Pick.Skills.IsEmpty() && Pick.Adapters.Num() == 1);
-		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
-		Ring = FindRow(Rows, ELoadoutV6RowKind::Entry);
-		TestFalse(TEXT("the last set can't be taken out"), Ring && WoRGateKitV5::CanTakeOut(ECharacterClass::Generic, Pick, *Ring));
+		TestFalse(TEXT("a Generic's weapon set can't be taken out"), WeaponTiles.Num() == 1 && WeaponTiles[0].bInSet &&
+				  WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Weapon, ELoadoutV6GearSlot::MainHand, WeaponTiles[0]));
+		const TArray<FGateKitV5Tile> RingTiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Ring, ELoadoutV6GearSlot::Adapter);
+		TestTrue(TEXT("A on the ticked ring takes the ring set out"), RingTiles.Num() == 1 && RingTiles[0].bInSet &&
+				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Ring, ELoadoutV6GearSlot::Adapter, RingTiles[0]));
+		TestTrue(TEXT("the weapon stays, the ring goes, its cells free"), Pick.Weapon == Sword && Pick.Adapters.IsEmpty() &&
+				 WoRGateKitV5::GetCellsLeft(ECharacterClass::Generic, Pick) == Generic.Budget - Generic.WeaponCost);
 
-		// a Resonator: rings at one cell each until the cells run out
+		// a Resonator: rings at one cell each until the cells run out; its weapon may go, its last ring stays
 		Pick = FStartKitPick();
 		const FLoadoutClassLimits Resonator = LoadoutClassTable::Get(ECharacterClass::Resonator);
+		Pick.Weapon = Sword;
+		Pick.Adapters = {RingA};
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, Owned);
+		Weapon = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		Ring = FindRow(Rows, ELoadoutV6RowKind::Entry, 1);
+		TestTrue(TEXT("a Resonator's weapon set can go, its last ring can't"), Weapon && Ring && WoRGateKitV5::CanTakeOut(ECharacterClass::Resonator, Pick, *Weapon) &&
+				 !WoRGateKitV5::CanTakeOut(ECharacterClass::Resonator, Pick, *Ring));
+		Pick = FStartKitPick();
 		while (Pick.Adapters.Num() < Resonator.Budget)
 		{
 			Pick.Adapters.Add(RingA);

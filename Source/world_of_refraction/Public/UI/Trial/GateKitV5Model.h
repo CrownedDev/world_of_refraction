@@ -53,7 +53,8 @@ namespace WoRGateKitV5
 	/** S-33f: the weapon entry (a set with a main hand), as against a ring's entry (Row.Index is the ring's pick index). */
 	WORLD_OF_REFRACTION_API bool IsWeaponEntry(const FLoadoutV6Row &Row);
 
-	/** S-33f: in a set's gear view, A on its ticked piece takes the set out; never the member's last gear (a Caster has none). */
+	/** S-33f: in a set's gear view, A on its ticked piece takes the set out; never the class's own gear (a Generic's weapon set, a
+	 *  Resonator's last ring), so the member always keeps a set. A Caster has no gear. */
 	WORLD_OF_REFRACTION_API bool CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
 	/** How many of a picked item the run starts with: its tier cap (StartKitRules::GetStartItemCap), at most what is owned. */
