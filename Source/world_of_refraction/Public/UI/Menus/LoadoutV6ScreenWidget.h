@@ -1,6 +1,6 @@
-// S-58: Loadout v6 (docs/Design/screen_mockups/menus/loadout/v6/BUILD.md). Step 2: the overview; step 3: the gear view (A on an entry).
-// Behind wor.UI.LoadoutV6 until Crown's PIE pass.
-// TODO: S-58 steps 4-5: the skills view (Y inside an entry), the item picker; until then they open v2.
+// S-58: Loadout v6 (docs/Design/screen_mockups/menus/loadout/v6/BUILD.md). Step 2: the overview; step 3: the gear view (A on an entry);
+// step 4: the skills view (Y in the gear view, A on the Innate row). Behind wor.UI.LoadoutV6 until Crown's PIE pass.
+// TODO: S-58 step 5: the item picker; until then A on an item opens v2.
 
 #pragma once
 
@@ -8,6 +8,7 @@
 #include "UI/Menus/LoadoutScreenModel.h"
 #include "UI/Menus/LoadoutV6GearModel.h"
 #include "UI/Menus/LoadoutV6Model.h"
+#include "UI/Menus/LoadoutV6SkillsModel.h"
 #include "UI/WoRActivatableWidget.h"
 #include "LoadoutV6ScreenWidget.generated.h"
 
@@ -42,7 +43,7 @@ public:
 	ULoadoutV2ScreenWidget *OpenV2Page(int32 V2Page);
 
 	// S-58 step 3: the gear view (BUILD.md §2): LB / RB slot, arrows piece, A equip, Y skills, B back to the overview
-	bool IsInGear() const { return GearEntry != INDEX_NONE; }
+	bool IsInGear() const { return GearEntry != INDEX_NONE && !bInSkills; }
 	void MoveGearTab(int32 Delta);
 	void MoveGearTile(int32 DeltaX, int32 DeltaY);
 	void PressEquip();
@@ -51,6 +52,17 @@ public:
 	int32 GetGearTab() const { return GearTab; }
 	const TArray<FLoadoutV6GearTile> &GetGearTiles() const { return GearTiles; }
 	int32 GetGearTile() const { return GearTile; }
+
+	// S-58 step 4: the skills view (BUILD.md §3b): LB / RB school or pool, arrows skill, A put in (on a numbered one: pick it to swap), Y gear, B back
+	bool IsInSkills() const { return bInSkills; }
+	/** WeaponEntry: a Weapons page entry, or WoRLoadoutV6Skills::INNATE_ENTRY for the innate list. */
+	void OpenSkills(int32 WeaponEntry);
+	void MoveSkillTab(int32 Delta);
+	void MoveSkillTile(int32 DeltaX, int32 DeltaY);
+	void PressPut();
+	void LeaveSkills();
+	const FLoadoutV6SkillsView &GetSkillsView() const { return SkillsView; }
+	int32 GetSkillTile() const { return SkillTile; }
 
 	int32 GetMemberIndex() const { return MemberIndex; }
 	int32 GetRow() const { return Row; }
@@ -89,6 +101,12 @@ private:
 	void RefreshGear();
 	void RefreshGearDetails();
 	int32 FindTileUnder(const FPointerEvent &MouseEvent) const;
+	void RefreshSkillsView();
+	void RefreshSkills();
+	void RefreshSkillDetails();
+	// the gear view and the skills view share the grid
+	bool IsInGrid() const { return IsInGear() || IsInSkills(); }
+	int32 GetGridCount() const { return IsInSkills() ? SkillsView.Tiles.Num() : GearTiles.Num(); }
 
 	TArray<FLoadoutScreenMember> Members;
 	int32 MemberIndex = 0;
@@ -105,6 +123,13 @@ private:
 	int32 GearTile = 0;
 	// Q-648: the first A on a swap that loses a socketed piece only asks
 	int32 SwapArmedTile = INDEX_NONE;
+
+	// S-58 step 4: the skills view of GearEntry (INDEX_NONE: the innate list); its lit tab, the picked place, the lit tile
+	bool bInSkills = false;
+	int32 SkillsTab = 0;
+	int32 SkillsArmed = 0;
+	int32 SkillTile = 0;
+	FLoadoutV6SkillsView SkillsView;
 
 	// S-58 step 2b: built once (the TransBuffer gotcha), filled per refresh
 	UPROPERTY(Transient)
@@ -218,6 +243,13 @@ private:
 	TArray<TObjectPtr<UTextBlock>> TileCounts;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> GearEmpty;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GearHintText;
+	// S-58 step 4 (bd/): one pip per school or pool beside the lit tab; the row hides for a list with no tabs
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SkillPips;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> GearTabStrip;
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> DetailPictureBox;
 	UPROPERTY(Transient)

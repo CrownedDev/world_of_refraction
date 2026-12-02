@@ -265,6 +265,45 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("a full pool takes no copies"), Pools[3].Copies, 0);
 		TestTrue(TEXT("pools, not schools"), Pools[2].Kind == ELoadoutV6SkillTabKind::Pool && Pools[2].Element == ESpellElement::Water);
 	});
+
+	It("S-58 step 4: a Refractor's Innate row first under Gear, its D-240 points and its set; Broken Darkness counts its pools", [this]()
+	{
+		constexpr int32 Budget = 24;
+		FLoadoutV6MemberPages Pages;
+		Pages.Class = ECharacterClass::Caster;
+		Pages.Weapons.bHasInnate = true;
+		Pages.Weapons.InnateElement = ESpellElement::Fire;
+		Pages.Skills.Source.MaxPoints = Budget;
+		Pages.Loadout.InnateSpells = {V6Spell(ESpellElement::Fire), V6Spell(ESpellElement::Fire, ESpellSchool::Enhancement)};
+		TArray<FLoadoutV6Row> Rows = WoRLoadoutV6::BuildOverviewRows(Pages);
+		if (!TestTrue(TEXT("the Innate row right under Gear"), Rows.Num() > 1 && Rows[1].Kind == ELoadoutV6RowKind::Innate))
+		{
+			return;
+		}
+		// two F-tier spells cost 1 point each (SPELL_SLOT_COST[0]); six schools of 6
+		TestEqual(TEXT("its name"), Rows[1].Name.ToString(), FString(TEXT("Innate: Fire")));
+		TestEqual(TEXT("its points"), Rows[1].Line.ToString(), FString(TEXT("Refractions · 2 / 24 points")));
+		TestEqual(TEXT("its chip counts every school's room"), Rows[1].Chip.ToString(), FString(TEXT("Skills 2/36")));
+		TestEqual(TEXT("the skills view's points line"), WoRLoadoutV6::GetInnatePointsLine(Pages).ToString(), FString(TEXT("Innate · 2 / 24 points")));
+		const FLoadoutV6SetView Set = WoRLoadoutV6::BuildInnateSetView(Pages);
+		if (TestEqual(TEXT("both spells numbered"), Set.Skills.Num(), 2))
+		{
+			TestEqual(TEXT("the school is the source"), Set.Skills[1].Source.ToString(), FString(TEXT("Enhancement")));
+			TestEqual(TEXT("numbered from 1"), Set.Skills[1].Number, 2);
+		}
+
+		Pages.bBrokenDarkness = true;
+		FBDElementSpellPool &Fire = Pages.Loadout.BDSpellPools.AddDefaulted_GetRef();
+		Fire.Element = ESpellElement::Fire;
+		Fire.Spells.Add(V6Spell(ESpellElement::Fire));
+		TestEqual(TEXT("D-240 / CL-35: a pool's spell uses points too"), WoRLoadoutV6::GetInnatePoints(Pages), 3);
+		TestEqual(TEXT("Broken Darkness's sources are its pools"), WoRLoadoutV6::BuildInnateSetView(Pages).Skills.Last().Source.ToString(), FString(TEXT("Fire")));
+
+		Pages.Class = ECharacterClass::Generic;
+		Pages.bBrokenDarkness = false;
+		TestFalse(TEXT("a Generic member has no Innate row"),
+				  WoRLoadoutV6::BuildOverviewRows(Pages).ContainsByPredicate([](const FLoadoutV6Row &Row) { return Row.Kind == ELoadoutV6RowKind::Innate; }));
+	});
 }
 
 #endif

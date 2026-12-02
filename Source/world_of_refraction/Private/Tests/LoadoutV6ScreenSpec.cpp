@@ -41,6 +41,15 @@ void FLoadoutV6ScreenSpec::Define()
 		Screen->MoveGearTile(1, 1);
 		Screen->PressEquip();
 		TestTrue(TEXT("the gear keys do nothing outside it"), !Screen->IsInGear() && Screen->GetGearTiles().IsEmpty() && Screen->GetGearTabs().IsEmpty());
+		// S-58 step 4: the innate skills view with no member is empty; its keys do nothing, Back leaves it
+		Screen->OpenSkills(WoRLoadoutV6Skills::INNATE_ENTRY);
+		TestTrue(TEXT("the skills view opens empty"), Screen->IsInSkills() && Screen->GetSkillsView().Tiles.IsEmpty() && !Screen->IsInGear());
+		Screen->MoveSkillTab(1);
+		Screen->MoveSkillTile(1, 1);
+		Screen->PressPut();
+		TestEqual(TEXT("nothing lit"), Screen->GetSkillTile(), 0);
+		Screen->LeaveSkills();
+		TestFalse(TEXT("Back leaves it"), Screen->IsInSkills());
 		Screen->PressSetActive();
 		TestFalse(TEXT("Set active says why"), Screen->GetMessage().IsEmpty());
 		Screen->DeactivateWidget();

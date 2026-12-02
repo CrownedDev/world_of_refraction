@@ -1,5 +1,6 @@
 #include "Debug/UI/LoadoutV6Debug.h"
 #include "UI/Menus/LoadoutV6Model.h"
+#include "UI/Menus/LoadoutV6SkillsModel.h"
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Mechanics/BrokenDarknessManager.h"
@@ -79,7 +80,7 @@ namespace
 
 	FAutoConsoleCommandWithWorldAndArgs GPrintLoadoutV6Cmd(
 		TEXT("wor.Loadout.PrintV6"),
-		TEXT("DEBUG (S-58): wor.Loadout.PrintV6 [party slot | part of a name] - each party member's v6 loadout overview as its model builds it (entries, each set, Items, the skills view's tabs)."),
+		TEXT("DEBUG (S-58): wor.Loadout.PrintV6 [party slot | part of a name] - each party member's v6 loadout overview as its model builds it (entries, each set, Items, the skills view's tabs, each skills view's grid)."),
 		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World) { LoadoutV6Debug::PrintOverviews(World, FString::Join(Args, TEXT(" "))); }));
 
 	FAutoConsoleCommandWithWorldAndArgs GBDAddPoolCmd(
@@ -102,8 +103,21 @@ void LoadoutV6Debug::PrintOverviews(UWorld *World, const FString &Pick)
 			continue;
 		}
 		const FLoadoutV6MemberPages Pages = WoRLoadoutV6::BuildMemberPages(World, Members[Slot]);
-		const FString Text = Pages.bFound ? WoRLoadoutV6::GetOverviewString(Pages.Loadout, Pages.Class, Pages.bBrokenDarkness, Pages.Weapons, Pages.Skills)
-										  : FString(TEXT("no loadout here"));
+		FString Text = Pages.bFound ? WoRLoadoutV6::GetOverviewString(Pages.Loadout, Pages.Class, Pages.bBrokenDarkness, Pages.Weapons, Pages.Skills)
+									: FString(TEXT("no loadout here"));
+		// S-58 step 4: each skills view as the screen builds it: the innate list per school or pool, then each entry's list
+		const int32 InnateTabs = Pages.bFound ? WoRLoadoutV6::BuildSkillTabs(Pages.Loadout, Pages.Class, Pages.bBrokenDarkness).Num() : 0;
+		for (int32 Tab = 0; Tab < InnateTabs; ++Tab)
+		{
+			Text += TEXT("\nSkills view: ") + WoRLoadoutV6Skills::GetViewString(WoRLoadoutV6Skills::BuildView(World, Members[Slot], Pages, WoRLoadoutV6Skills::INNATE_ENTRY, Tab, 0));
+		}
+		for (int32 Entry = 0; Pages.bFound && Entry < Pages.Weapons.Entries.Num(); ++Entry)
+		{
+			if (Pages.Weapons.Entries[Entry].Kind != ELoadoutV2EntryKind::Evolution)
+			{
+				Text += TEXT("\nSkills view: ") + WoRLoadoutV6Skills::GetViewString(WoRLoadoutV6Skills::BuildView(World, Members[Slot], Pages, Entry, 0, 0));
+			}
+		}
 		const FString Line = FString::Printf(TEXT("slot %d %s:\n%s"), Slot, *Members[Slot].Name.ToString(), *Text);
 		UE_LOG(LogWoRUI, Display, TEXT("[LoadoutV6] %s"), *Line);
 		if (GEngine)
