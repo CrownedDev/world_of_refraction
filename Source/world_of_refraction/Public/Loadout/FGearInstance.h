@@ -70,6 +70,10 @@ struct WORLD_OF_REFRACTION_API FGearInstance
 	UPROPERTY(BlueprintReadOnly, Category = "Gear")
 	bool bCrystalRemovable = false;
 
+	/** Mirrored from a weapon entry: a Gate starting set's weapon (D-305). */
+	UPROPERTY(BlueprintReadOnly, Category = "Gear")
+	bool bGateStarter = false;
+
 	/** OBSOLETE (D-224, B-517; deleted in stage 6): the picks live on the worn entry (FLoadoutSlot), so an owned piece's
 	 *  are empty. B-351 (D-145): a weapon's skill-slot picks and whether its one list is active. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gear")

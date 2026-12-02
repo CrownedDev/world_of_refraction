@@ -67,6 +67,7 @@ FGearInstance FGearInstance::FromWeaponEntry(const FWeaponInventoryEntry &Entry)
 		Gear.SkillPicks.Add(Pick);
 	}
 	Gear.bSkillSlotsActive = Entry.bSkillSlotsActive;
+	Gear.bGateStarter = Entry.bGateStarter;  // D-305
 	return Gear;
 }
 
@@ -92,6 +93,7 @@ FWeaponInventoryEntry FGearInstance::ToWeaponEntry() const
 			Entry.SkillPicks.Add(Pick);
 		}
 		Entry.bSkillSlotsActive = bSkillSlotsActive;
+		Entry.bGateStarter = bGateStarter;  // D-305
 	}
 	return Entry;
 }
