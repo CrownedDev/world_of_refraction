@@ -600,7 +600,7 @@ void URestSpotWidget::RefreshSide()
 		}
 		// D-289: replaces the one awake shrine per run
 		Note = !Here ? FText::GetEmpty()
-			   : Here->IsMiniBossSpot() ? LOCTEXT("FreePoints", "Where a mini-boss fell: the first rest here gives each member a free pillar point, placed under Level up.")
+			   : Here->IsMiniBossSpot() ? LOCTEXT("FreePoints", "Where a strong foe fell: the first rest here gives each member a free pillar point, placed under Level up.")
 			   : Here->IsRunStartSpot() ? LOCTEXT("RunStartPoints", "The first rest here gives each member a free pillar point, and each can buy one more: under Level up.")
 			   : bOnClient				? LOCTEXT("PointsSoldGuest", "Pillar points are sold here, at a high price. Only the host can buy for now.")
 										: LOCTEXT("PointsSold", "Pillar points are sold here, at a high price: under Level up.");
