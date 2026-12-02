@@ -119,12 +119,17 @@ int32 FCombatLoadout::GetInnateSpellCountForSchool(ESpellSchool School) const
 
 namespace
 {
+    // the pools count only for Broken Darkness (CL-35), as the rule checks do
     template <class TVisit>
-    void ForEachBudgetSpell(const FCombatLoadout &Loadout, TVisit Visit)
+    void ForEachBudgetSpell(const FCombatLoadout &Loadout, bool bBrokenDarkness, TVisit Visit)
     {
         for (USpellData *Spell : Loadout.InnateSpells)
         {
             Visit(Spell);
+        }
+        if (!bBrokenDarkness)
+        {
+            return;
         }
         for (const FBDElementSpellPool &Pool : Loadout.BDSpellPools)
         {
@@ -136,22 +141,22 @@ namespace
     }
 }
 
-int32 FCombatLoadout::GetSpellPointsUsed(int32 Discount) const
+int32 FCombatLoadout::GetSpellPointsUsed(int32 Discount, bool bBrokenDarkness) const
 {
     int32 Used = 0;
-    ForEachBudgetSpell(*this, [&Used, Discount](const USpellData *Spell)
+    ForEachBudgetSpell(*this, bBrokenDarkness, [&Used, Discount](const USpellData *Spell)
     {
         Used += Spell ? SpellPoolConstants::SpellSlotEffectiveCost(Spell->Tier, Discount) : 0;
     });
     return Used;
 }
 
-TArray<USpellData *> FCombatLoadout::GetSpellsOverBudget(int32 Discount, int32 Budget) const
+TArray<USpellData *> FCombatLoadout::GetSpellsOverBudget(int32 Discount, int32 Budget, bool bBrokenDarkness) const
 {
     int32 Used = 0;
     TSet<USpellData *> Within;
     TArray<USpellData *> Over;
-    ForEachBudgetSpell(*this, [&](USpellData *Spell)
+    ForEachBudgetSpell(*this, bBrokenDarkness, [&](USpellData *Spell)
     {
         if (!Spell)
         {

@@ -1207,8 +1207,8 @@ FText ULoadoutComponent::FindNewFinding(const FCombatLoadout &Before, const FCom
     // Q-S59: a loadout over its budget (a wipe took pillar points) may still drop spells; only a change that
     // uses more points while over is refused
     const int32 Budget = Context.SpellBudget.Get(SpellPoolConstants::INNATE_SPELL_BUDGET);
-    const int32 UsedAfter = After.GetSpellPointsUsed(Context.SpellDiscount);
-    if (Context.bCheckSpellBudget && UsedAfter > Budget && UsedAfter > Before.GetSpellPointsUsed(Context.SpellDiscount))
+    const int32 UsedAfter = After.GetSpellPointsUsed(Context.SpellDiscount, Context.bBrokenDarkness);
+    if (Context.bCheckSpellBudget && UsedAfter > Budget && UsedAfter > Before.GetSpellPointsUsed(Context.SpellDiscount, Context.bBrokenDarkness))
     {
         return FText::Format(LOCTEXT("OverSpellBudget", "Over the spell budget: {0} of {1} points."), FText::AsNumber(UsedAfter), FText::AsNumber(Budget));
     }
@@ -2884,13 +2884,15 @@ int32 ULoadoutComponent::GetSpellBudget() const
 FText ULoadoutComponent::GetOverBudgetReason(const USpellData *Spell) const
 {
     const UInventoryComponent *Inv = GetInventoryComponent();
-    if (!Spell || !Inv || !Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex))
+    const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+    // an enemy's kit is fitted when it rolls (D-240); only party members are held to the budget in a fight
+    if (!Spell || !Inv || !Inv->SavedLoadouts.IsValidIndex(Inv->ActiveLoadoutIndex) || !CharComp || !CharComp->PartyMemberId.IsValid())
     {
         return FText::GetEmpty();
     }
-    const FLoadoutRuleContext Context = BuildRuleContext(nullptr);
+    const int32 Discount = SpellPoolConstants::SpellSlotDiscount(CharComp->GetWorldMind(), CharComp->GetWorldBody(), CharComp->GetWorldSpirit());
     const int32 Budget = GetSpellBudget();
-    if (!Inv->SavedLoadouts[Inv->ActiveLoadoutIndex].GetSpellsOverBudget(Context.SpellDiscount, Budget).Contains(Spell))
+    if (!Inv->SavedLoadouts[Inv->ActiveLoadoutIndex].GetSpellsOverBudget(Discount, Budget, CharComp->IsBrokenDarkness()).Contains(Spell))
     {
         return FText::GetEmpty();
     }

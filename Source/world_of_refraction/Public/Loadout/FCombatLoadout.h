@@ -235,12 +235,12 @@ struct WORLD_OF_REFRACTION_API FCombatLoadout
 
     int32 GetInnateSpellCountForSchool(ESpellSchool School) const;
 
-    /** D-240: the spell points its innate spells and Broken Darkness pools use, after Discount. */
-    int32 GetSpellPointsUsed(int32 Discount) const;
+    /** D-240: the spell points its innate spells (and, for Broken Darkness, its pools) use, after Discount. */
+    int32 GetSpellPointsUsed(int32 Discount, bool bBrokenDarkness) const;
 
-    /** S-59 (Q-S59): the equipped innate / pool spells past Budget, counted in equip order (innate first,
-     *  then each pool); a spell that also sits within the budget elsewhere is not over. */
-    TArray<USpellData *> GetSpellsOverBudget(int32 Discount, int32 Budget) const;
+    /** S-59 (Q-S59): the equipped innate (and Broken Darkness pool) spells past Budget, counted in equip order
+     *  (innate first, then each pool); a spell that also sits within the budget elsewhere is not over. */
+    TArray<USpellData *> GetSpellsOverBudget(int32 Discount, int32 Budget, bool bBrokenDarkness) const;
 
     bool IsEvolutionLoadout() const { return PrimarySlotType == EPrimarySlotType::Evolution; }
 
