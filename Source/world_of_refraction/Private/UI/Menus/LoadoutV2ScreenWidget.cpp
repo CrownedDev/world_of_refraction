@@ -631,6 +631,7 @@ void ULoadoutV2ScreenWidget::RequestOptions()
 	if (Mode == ELoadoutV2Mode::List)
 	{
 		PressConfirm();
+		bBackClosesOptions = Mode == ELoadoutV2Mode::Options;
 	}
 }
 
@@ -1926,6 +1927,8 @@ void ULoadoutV2ScreenWidget::RefreshView()
 {
 	using namespace LoadoutV2ScreenStyle;
 	++FullRefreshCount;
+	// a request's options only: once the player leaves them (a pick, Saved loadouts and back), Back works as usual
+	bBackClosesOptions = bBackClosesOptions && Mode == ELoadoutV2Mode::Options;
 	if (!IsPieceOptionsOpen())
 	{
 		PieceOptionsLine = INDEX_NONE;
@@ -3959,6 +3962,7 @@ void ULoadoutV2ScreenWidget::NativeOnDeactivated()
 {
 	// S-58 step 2c: an options request is for the next activation only, never a later unrelated one
 	bOptionsOnActivate = false;
+	bBackClosesOptions = false;
 	StopHold();
 	for (const FItemFade &Fade : ItemFades)
 	{
@@ -4763,6 +4767,11 @@ bool ULoadoutV2ScreenWidget::NativeOnHandleBackAction()
 	switch (Mode)
 	{
 	case ELoadoutV2Mode::Options:
+		if (bBackClosesOptions)
+		{
+			bBackClosesOptions = false;
+			return Super::NativeOnHandleBackAction();
+		}
 		Mode = ELoadoutV2Mode::List;
 		Selected = ListSelected;
 		bRemoveAllArmed = false;
