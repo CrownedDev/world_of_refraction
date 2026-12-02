@@ -37,6 +37,10 @@ namespace LoadoutV6ScreenStyle
 	constexpr float PanelPadding = 24.0f;
 	constexpr float RowPadding = 9.0f;
 	constexpr float RowGap = 6.0f;
+	// the set's piece and skill rows are slimmer than the list's
+	constexpr float SlimRowPaddingY = RowPadding * 0.5f;
+	constexpr float PieceIconInset = 2.0f;
+	constexpr float ArrowGap = 4.0f;
 	constexpr float ChipGap = 12.0f;
 	constexpr float ChipPaddingX = 9.0f;
 	constexpr float ChipPaddingY = 3.0f;
@@ -178,8 +182,9 @@ ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2() const
 											 : ULoadoutV2ScreenWidget::OpenWithLoadout(GetOwningPlayer());
 }
 
-ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2OnLitRow()
+ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2OnLitRow(bool &bOutLanded)
 {
+	bOutLanded = false;
 	// S-58 step 2b (PIE 11, 12): v2 keeps its last page, so go to Equipment and land on the row lit here
 	ULoadoutV2ScreenWidget *V2 = OpenV2Page(ULoadoutV2ScreenWidget::EQUIPMENT_PAGE);
 	const FLoadoutV6Row *Lit = GetLitRow();
@@ -191,7 +196,9 @@ ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2OnLitRow()
 	if (Line != INDEX_NONE)
 	{
 		V2->MoveSelection(Line - V2->GetSelected());
+		bOutLanded = true;
 	}
+	UE_CLOG(V2 && Lit && Line == INDEX_NONE, LogWoRUI, Log, TEXT("[LoadoutV6] row %d has no v2 line: v2 opens on its first line"), Row);
 	return V2;
 }
 
@@ -203,13 +210,16 @@ void ULoadoutV6ScreenWidget::PressSelect()
 	}
 	// TODO: S-58 steps 3 and 5: the gear view and the item picker; v2's Equipment page does it until then
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page (the gear view and item picker are later steps)"), Row);
-	OpenV2OnLitRow();
+	bool bLanded = false;
+	OpenV2OnLitRow(bLanded);
 }
 
 void ULoadoutV6ScreenWidget::PressOptions()
 {
-	// Q-S58 (b): v2's options list for the lit row, as v2's own Y on its Equipment page
-	if (ULoadoutV2ScreenWidget *V2 = OpenV2OnLitRow())
+	// Q-S58 (b): v2's options list for the lit row, as v2's own Y on its Equipment page; only on a row v2 has, so it never acts on another
+	bool bLanded = false;
+	ULoadoutV2ScreenWidget *V2 = OpenV2OnLitRow(bLanded);
+	if (V2 && bLanded)
 	{
 		V2->PressConfirm();
 	}
@@ -319,7 +329,7 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			AddToRow(Box, Frame)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 			UTextBlock *Pointer = MakeText(WidgetTree, SmallFontSize, CyanColor);
 			Pointer->SetText(FText::AsCultureInvariant(ArrowGlyph));
-			AddToRow(Box, MakeSized(WidgetTree, ArrowWidth, 0.0f, Pointer), FMargin(LineGap * 0.5f, 0.0f, 0.0f, 0.0f));
+			AddToRow(Box, MakeSized(WidgetTree, ArrowWidth, 0.0f, Pointer), FMargin(ArrowGap, 0.0f, 0.0f, 0.0f));
 			ListBox->AddChild(Box);
 			UScrollBoxSlot *BoxSlot = Cast<UScrollBoxSlot>(Box->Slot);
 			if (BoxSlot)
@@ -353,13 +363,13 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			UOverlaySlot *PlusSlot = Holder->AddChildToOverlay(Plus);
 			PlusSlot->SetHorizontalAlignment(HAlign_Center);
 			PlusSlot->SetVerticalAlignment(VAlign_Center);
-			UBorder *IconBox = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(2.0f), Holder);
+			UBorder *IconBox = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(PieceIconInset), Holder);
 			AddToRow(Line, MakeSized(WidgetTree, PieceIconSize, PieceIconSize, IconBox), FMargin(0.0f, 0.0f, ChipGap, 0.0f));
 			UTextBlock *Place = MakeText(WidgetTree, SmallFontSize, DimColor);
 			AddToRow(Line, MakeSized(WidgetTree, PlaceWidth, 0.0f, Place));
 			UTextBlock *Name = MakeText(WidgetTree, LineFontSize, TextColor, true);
 			AddToRow(Line, Name)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(RowPadding, RowPadding * 0.5f), Line);
+			UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(RowPadding, SlimRowPaddingY), Line);
 			AddToColumn(SetColumn, Frame, FMargin(0.0f, RowGap, 0.0f, 0.0f));
 			PieceFrames.Add(Frame);
 			PieceIcons.Add(Icon);
@@ -386,7 +396,7 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			AddToRow(Line, Source)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 			UTextBlock *Cost = MakeText(WidgetTree, SmallFontSize, DimColor, true);
 			AddToRow(Line, Cost, FMargin(ChipGap, 0.0f, 0.0f, 0.0f));
-			UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(RowPadding, RowPadding * 0.5f), Line);
+			UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(RowPadding, SlimRowPaddingY), Line);
 			AddToColumn(SetColumn, Frame, FMargin(0.0f, RowGap, 0.0f, 0.0f));
 			SkillFrames.Add(Frame);
 			SkillNumberBoxes.Add(NumberBox);
@@ -540,6 +550,9 @@ void ULoadoutV6ScreenWidget::RefreshSet(const FLoadoutV6SetView *View)
 	using namespace LoadoutV6ScreenStyle;
 	const TArray<FLoadoutV6SetPiece> NoPieces;
 	const TArray<FLoadoutV6SetPiece> &Pieces = View ? View->Pieces : NoPieces;
+	UE_CLOG(Pieces.Num() > PieceFrames.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d pieces, the set shows %d"), Pieces.Num(), PieceFrames.Num());
+	// shortcut: the pieces have no icon of their own yet, so a filled place shows the entry's type icon; a piece icon when the set view carries one
+	UTexture2D *EntryIcon = View ? WoRIcons::Find(Pages.Weapons.Entries[GetLitRow()->Index].TypeIcon) : nullptr;
 	for (int32 Index = 0; Index < PieceFrames.Num(); ++Index)
 	{
 		const FLoadoutV6SetPiece *Piece = Pieces.IsValidIndex(Index) ? &Pieces[Index] : nullptr;
@@ -548,8 +561,7 @@ void ULoadoutV6ScreenWidget::RefreshSet(const FLoadoutV6SetView *View)
 		{
 			continue;
 		}
-		// shortcut: the pieces have no icon of their own yet, so a filled place shows the entry's type icon; a piece icon when the set view carries one
-		const bool bIcon = !Piece->bEmpty && SetIcon(PieceIcons[Index], WoRIcons::Find(Pages.Weapons.Entries[GetLitRow()->Index].TypeIcon));
+		const bool bIcon = !Piece->bEmpty && SetIcon(PieceIcons[Index], EntryIcon);
 		SetShown(PiecePluses[Index], Piece->bEmpty);
 		SetShown(PieceIcons[Index], bIcon);
 		PieceFrames[Index]->SetBrush(MakeBox(Piece->bEmpty ? FLinearColor::Transparent : PlateColor, OffColor));

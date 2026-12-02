@@ -113,7 +113,7 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 	Gear.Kind = ELoadoutV6RowKind::GearHeader;
 	Gear.Name = LOCTEXT("GearHeader", "Gear");
 	Gear.Line = FText::Format(LOCTEXT("GearCells", "Cells {0}/{1}"), Weapons.CellsUsed, Weapons.CellsBudget);
-	// 1_overview.png: the cells as diamonds, filled for the used ones
+	// 1_overview.png: the cells as diamonds, filled for the used ones (glyphs only, no words, so a culture-invariant FText is right, D-061)
 	FString Diamonds;
 	for (int32 Cell = 0; Cell < Weapons.CellsBudget; ++Cell)
 	{

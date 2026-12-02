@@ -67,7 +67,7 @@ private:
 	int32 FindRowUnder(const FPointerEvent &MouseEvent) const;
 	const FLoadoutV6Row *GetLitRow() const { return Rows.IsValidIndex(Row) ? &Rows[Row] : nullptr; }
 	ULoadoutV2ScreenWidget *OpenV2() const;
-	ULoadoutV2ScreenWidget *OpenV2OnLitRow();
+	ULoadoutV2ScreenWidget *OpenV2OnLitRow(bool &bOutLanded);
 
 	TArray<FLoadoutScreenMember> Members;
 	int32 MemberIndex = 0;
