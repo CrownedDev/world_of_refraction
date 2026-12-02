@@ -59,6 +59,27 @@ namespace
 		return Pool && CharComp ? TrialKitSight::GetKnownSight(*Pool, UPoolSubsystem::GetCharacterKey(CharComp)) : EKitSight::None;
 	}
 
+	const UEncounterComponent *FindNearestEncounter(UWorld *World, const UTrialRunSubsystem &TrialRun, const APawn &Pawn, float &OutDistance)
+	{
+		const UEncounterComponent *Nearest = nullptr;
+		OutDistance = TNumericLimits<float>::Max();
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			const UEncounterComponent *Encounter = It->FindComponentByClass<UEncounterComponent>();
+			if (!Encounter || TrialRun.IsEncounterBeaten(Encounter->GetEncounterId()))
+			{
+				continue;
+			}
+			const float Distance = static_cast<float>(FVector::Dist(It->GetActorLocation(), Pawn.GetActorLocation()));
+			if (Distance < OutDistance)
+			{
+				Nearest = Encounter;
+				OutDistance = Distance;
+			}
+		}
+		return Nearest;
+	}
+
 	const TCHAR *KitSightName(EKitSight Sight)
 	{
 		switch (Sight)
@@ -242,6 +263,28 @@ FText TrialKitSight::GetFieldRefusal(EKitSight Sight, int32 CurrentEP, float Dis
 	return FText::GetEmpty();
 }
 
+bool TrialKitSight::ShouldHintAppraise(EKitSight Sight, float Distance)
+{
+	return Sight != EKitSight::None && Distance <= FIELD_RANGE;
+}
+
+const AActor *TrialKitSight::FindAppraiseHintTarget(const APawn *Pawn)
+{
+	UWorld *World = Pawn ? Pawn->GetWorld() : nullptr;
+	const UCharacterDataComponent *CharComp = Pawn ? Pawn->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+	const UTrialRunSubsystem *TrialRun = KitSightSubsystem<UTrialRunSubsystem>(World);
+	const EKitSight Sight = GetSightOf(World, CharComp);
+	// Checked first so a character without Appraise never walks the actors; no hint under an open tag.
+	if (!CharComp || !TrialRun || !TrialRun->GetActiveTrial() || Sight == EKitSight::None || UAppraiseTagWidget::GetOpen())
+	{
+		return nullptr;
+	}
+	// shortcut: walks every actor on each HUD refresh (10 a second) for a character with Appraise; keep a list of the map's encounters if that shows in a profile.
+	float Distance = 0.0f;
+	const UEncounterComponent *Nearest = FindNearestEncounter(World, *TrialRun, *Pawn, Distance);
+	return Nearest && ShouldHintAppraise(Sight, Distance) ? Nearest->GetOwner() : nullptr;
+}
+
 FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 {
 	UWorld *World = PC ? PC->GetWorld() : nullptr;
@@ -252,22 +295,8 @@ FText TrialKitSight::UseOnNearestEnemy(APlayerController *PC)
 	{
 		return LOCTEXT("NotInTrial", "There is no enemy to read here.");
 	}
-	const UEncounterComponent *Nearest = nullptr;
-	float NearestDistance = TNumericLimits<float>::Max();
-	for (TActorIterator<AActor> It(World); It; ++It)
-	{
-		const UEncounterComponent *Encounter = It->FindComponentByClass<UEncounterComponent>();
-		if (!Encounter || TrialRun->IsEncounterBeaten(Encounter->GetEncounterId()))
-		{
-			continue;
-		}
-		const float Distance = static_cast<float>(FVector::Dist(It->GetActorLocation(), Pawn->GetActorLocation()));
-		if (Distance < NearestDistance)
-		{
-			Nearest = Encounter;
-			NearestDistance = Distance;
-		}
-	}
+	float NearestDistance = 0.0f;
+	const UEncounterComponent *Nearest = FindNearestEncounter(World, *TrialRun, *Pawn, NearestDistance);
 	const TArray<UCharacterData *> Team = Nearest ? Nearest->GetOwnTeam() : TArray<UCharacterData *>();
 	const FText Refusal = GetFieldRefusal(GetSightOf(World, CharComp), CharComp->CurrentEP, NearestDistance);
 	if (!Refusal.IsEmpty())
@@ -328,7 +357,7 @@ FString TrialKitSight::GetKitSightString(const UWorld *World)
 #if !UE_BUILD_SHIPPING
 static FAutoConsoleCommandWithWorld GInspectEnemyCommand(
 	TEXT("wor.Trial.InspectEnemy"),
-	TEXT("PLACEHOLDER (B-572): use the kit-sight field variation on the nearest enemy on the trial map (no key bound yet, Q-572)."),
+	TEXT("PLACEHOLDER (B-572): use the kit-sight field variation on the nearest enemy on the trial map (the field key F / D-pad Down does the same, S-49)."),
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
 	{
 		const FText Refusal = TrialKitSight::UseOnNearestEnemy(World ? World->GetFirstPlayerController() : nullptr);
