@@ -285,6 +285,147 @@ int32 WoRGateKitV5::GetOldRow(ECharacterClass Class, const FStartKitPick &Pick, 
 	}
 }
 
+namespace GateKitV5Build
+{
+	FLoadoutV6GearTab MakeTab(ELoadoutV6GearSlot Slot, const FText &Label, bool bEmpty)
+	{
+		FLoadoutV6GearTab Tab;
+		Tab.Slot = Slot;
+		Tab.Label = Label;
+		Tab.bEmpty = bEmpty;
+		return Tab;
+	}
+
+	URingData *GetRing(const FStartKitPick &Pick, const FLoadoutV6Row &Row)
+	{
+		return Pick.Adapters.IsValidIndex(Row.Index) ? Pick.Adapters[Row.Index].Get() : nullptr;
+	}
+}
+
+TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildGearTabs(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
+{
+	using namespace GateKitV5Build;
+	TArray<FLoadoutV6GearTab> Tabs;
+	if (Row.Kind != ELoadoutV6RowKind::Entry)
+	{
+		return Tabs;
+	}
+	if (Class == ECharacterClass::Generic)
+	{
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, LOCTEXT("PlaceMainHand", "Main hand"), Pick.Weapon == nullptr));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::OffHand, LOCTEXT("PlaceOffHand", "Off hand"), true));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceAugment", "Augment"), true));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment2, LOCTEXT("PlaceAugment", "Augment"), true));
+	}
+	else if (Class == ECharacterClass::Resonator)
+	{
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Adapter, LOCTEXT("PlaceAdapter", "Adapter"), GetRing(Pick, Row) == nullptr));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceCrystal", "Crystal"), true));
+	}
+	return Tabs;
+}
+
+TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const FClassStarterList &List, const FStartKitPick &Pick, const FLoadoutV6Row &Row,
+													ELoadoutV6GearSlot Slot)
+{
+	using namespace GateKitV5Build;
+	TArray<FGateKitV5Tile> Tiles;
+	if (Row.Kind != ELoadoutV6RowKind::Entry)
+	{
+		return Tiles;
+	}
+	if (Class == ECharacterClass::Generic && Slot == ELoadoutV6GearSlot::MainHand)
+	{
+		for (UWeaponData *Weapon : List.Weapons)
+		{
+			if (!Weapon)
+			{
+				continue;
+			}
+			FGateKitV5Tile &Tile = Tiles.AddDefaulted_GetRef();
+			Tile.Piece = Weapon;
+			Tile.Name = FText::FromString(Weapon->GetDisplayName());
+			Tile.Picture = Weapon->Icon;
+			Tile.Icon.Kind = ELoadoutV2IconKind::WeaponType;
+			Tile.Icon.WeaponType = Weapon->WeaponType;
+			Tile.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon);
+			Tile.Tier = Weapon->Tier;
+			Tile.bInSet = Weapon == Pick.Weapon;
+		}
+	}
+	else if (Class == ECharacterClass::Resonator && Slot == ELoadoutV6GearSlot::Adapter)
+	{
+		const URingData *InSet = GetRing(Pick, Row);
+		for (URingData *Ring : List.Adapters)
+		{
+			if (!Ring)
+			{
+				continue;
+			}
+			FGateKitV5Tile &Tile = Tiles.AddDefaulted_GetRef();
+			Tile.Piece = Ring;
+			Tile.Name = FText::FromString(Ring->GetDisplayName());
+			Tile.Picture = Ring->Icon;
+			Tile.Icon = WoRLoadoutV2::MakeAdapterIcon(AsOwned(Ring));
+			Tile.Tier = Ring->Tier;
+			Tile.bInSet = Ring == InSet;
+		}
+	}
+	return Tiles;
+}
+
+bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, const FLoadoutV6Row &Row, ELoadoutV6GearSlot Slot,
+							const FGateKitV5Tile &Tile)
+{
+	if (Tile.bInSet || Row.Kind != ELoadoutV6RowKind::Entry)
+	{
+		return false;
+	}
+	if (UWeaponData *Weapon = Cast<UWeaponData>(Tile.Piece); Weapon && Class == ECharacterClass::Generic && Slot == ELoadoutV6GearSlot::MainHand)
+	{
+		WoRGateKit::SetWeapon(Pick, List, Weapon);
+		return true;
+	}
+	if (URingData *Ring = Cast<URingData>(Tile.Piece); Ring && Class == ECharacterClass::Resonator && Slot == ELoadoutV6GearSlot::Adapter &&
+														  Pick.Adapters.IsValidIndex(Row.Index))
+	{
+		Pick.Adapters[Row.Index] = Ring;
+		return true;
+	}
+	return false;
+}
+
+FText WoRGateKitV5::GetTileSubLine(const FGateKitV5Tile &Tile, const FText &SlotName)
+{
+	TArray<FText> Parts = {WoRGameNames::GetTierLetter(Tile.Tier), SlotName};
+	if (const UWeaponData *Weapon = Cast<UWeaponData>(Tile.Piece))
+	{
+		Parts.Add(WoRGameNames::GetHeldWeaponTypeName(Weapon));
+	}
+	return FText::Join(LOCTEXT("TileSubJoin", "  ·  "), Parts);
+}
+
+TArray<FLoadoutV6Stat> WoRGateKitV5::BuildTileStats(ECharacterClass Class, const FGateKitV5Tile &Tile)
+{
+	using namespace GateKitV5Build;
+	FLoadoutV6SetView View;  // AddStats fills its Stats
+	const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+	if (UWeaponData *Weapon = Cast<UWeaponData>(Tile.Piece))
+	{
+		AddStats(View, WoRLoadoutV2::BuildWeaponDetails(AsOwned(Weapon), /*bSimple=*/true));
+		// as Loadout v6's set numbers: a weapon's action speed bonus, "—" when it has none
+		const int32 Speed = Weapon->BaseStatBonus.BonusActionSpeed;
+		View.Stats.Add({LOCTEXT("StatSpeed", "Speed"), Speed > 0 ? FText::Format(LOCTEXT("StatPlus", "+{0}"), Speed) : Speed < 0 ? FText::AsNumber(Speed) : LOCTEXT("StatSpeedNone", "—")});
+		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.WeaponCost)});
+	}
+	else if (URingData *Ring = Cast<URingData>(Tile.Piece))
+	{
+		AddStats(View, WoRLoadoutV2::BuildAdapterDetails(AsOwned(Ring), /*bSimple=*/true));
+		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.AdapterCost)});
+	}
+	return View.Stats;
+}
+
 FString WoRGateKitV5::GetOverviewString(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned)
 {
 	FString Out;
