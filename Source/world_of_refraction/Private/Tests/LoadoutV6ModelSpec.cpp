@@ -1,0 +1,152 @@
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Loadout/FCombatLoadout.h"
+#include "Loadout/SpellPoolConstants.h"
+#include "Skills/Definitions/SpellData.h"
+#include "UI/Menus/LoadoutV6Model.h"
+
+namespace
+{
+	constexpr int32 V6_SKILL_ROWS = 4;
+	constexpr int32 V6_SKILL_EP = 25;
+	constexpr int32 V6_ITEMS = 3;
+	constexpr int32 V6_ITEM_SLOTS = 10;
+	constexpr int32 V6_SCHOOLS = 6;
+	constexpr int32 V6_FIRE_OWN = 5;
+
+	USpellData *V6Spell(ESpellElement Element, ESpellSchool School = ESpellSchool::Destruction)
+	{
+		USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+		Spell->Element = Element;
+		Spell->School = School;
+		Spell->BaseEnergyCost = V6_SKILL_EP;
+		return Spell;
+	}
+
+	// The evolution line, then a primary weapon whose tab has two skills in four slots
+	void V6Pages(FLoadoutV2WeaponsPage &Weapons, FLoadoutV2SkillsPage &Skills)
+	{
+		FLoadoutV2Entry &Evolution = Weapons.Entries.AddDefaulted_GetRef();
+		Evolution.Kind = ELoadoutV2EntryKind::Evolution;
+		Evolution.Place = ELoadoutV2Place::Seat;
+		Evolution.Name = FText::FromString(TEXT("Ironheart"));
+		FLoadoutV2Entry &Blade = Weapons.Entries.AddDefaulted_GetRef();
+		Blade.Kind = ELoadoutV2EntryKind::Weapon;
+		Blade.Place = ELoadoutV2Place::Primary;
+		Blade.Name = FText::FromString(TEXT("Ashen Blade"));
+
+		FLoadoutSkillsPage Source;
+		FLoadoutSkillTab &Tab = Source.Tabs.AddDefaulted_GetRef();
+		Tab.List = ELoadoutSkillList::WeaponSkills;
+		Tab.Gear.Place = ELoadoutScreenPlace::Primary;
+		Tab.Title = Blade.Name;
+		Tab.Rows.SetNum(V6_SKILL_ROWS);
+		for (int32 Row = 0; Row < 2; ++Row)
+		{
+			Tab.Rows[Row].Kind = ELoadoutScreenRowKind::Skill;
+			Tab.Rows[Row].Name = FText::FromString(Row == 0 ? TEXT("Quick Strike") : TEXT("Cleave"));
+			Tab.Rows[Row].Skill = V6Spell(ESpellElement::Generic);
+		}
+		for (int32 Row = 2; Row < V6_SKILL_ROWS; ++Row)
+		{
+			Tab.Rows[Row].Kind = ELoadoutScreenRowKind::EmptySkill;
+		}
+		Tab.Filled = 2;
+		Skills = WoRLoadoutV2Skills::Build(Source, Weapons);
+	}
+}
+
+BEGIN_DEFINE_SPEC(FLoadoutV6ModelSpec, "WoR.UI.LoadoutV6Model", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+END_DEFINE_SPEC(FLoadoutV6ModelSpec)
+
+void FLoadoutV6ModelSpec::Define()
+{
+	It("S-58: the empty skill slots read as one dim line, with runs", [this]()
+	{
+		TestTrue(TEXT("none, no line"), WoRLoadoutV6::GetEmptySlotsLine({}).IsEmpty());
+		TestEqual(TEXT("one"), WoRLoadoutV6::GetEmptySlotsLine({3}).ToString(), FString(TEXT("Skill slot 3 empty")));
+		TestEqual(TEXT("a run"), WoRLoadoutV6::GetEmptySlotsLine({5, 6, 7, 8, 9}).ToString(), FString(TEXT("Skill slots 5 – 9 empty")));
+		TestEqual(TEXT("a single and a run"), WoRLoadoutV6::GetEmptySlotsLine({2, 5, 6}).ToString(), FString(TEXT("Skill slots 2, 5 – 6 empty")));
+	});
+
+	It("S-58: an entry's chip, its set (pieces, numbered skills, empty slots) and the Items line", [this]()
+	{
+		FLoadoutV2WeaponsPage Weapons;
+		FLoadoutV2SkillsPage Skills;
+		V6Pages(Weapons, Skills);
+		const FCombatLoadout Loadout;
+
+		TestTrue(TEXT("the evolution line has no chip"), WoRLoadoutV6::GetSkillsChip(Skills, 0).IsEmpty());
+		TestEqual(TEXT("the blade's chip"), WoRLoadoutV6::GetSkillsChip(Skills, 1).ToString(), FString(TEXT("Skills 2/4")));
+
+		const FLoadoutV6SetView Generic = WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Generic, Weapons, Skills, 1);
+		if (!TestEqual(TEXT("Generic: main hand, off hand, two augments"), Generic.Pieces.Num(), 4))
+		{
+			return;
+		}
+		TestTrue(TEXT("an empty piece is dim"), Generic.Pieces[1].bEmpty && Generic.Pieces[1].Place.ToString() == TEXT("Off hand"));
+		TestEqual(TEXT("a caster has no off hand"), WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Caster, Weapons, Skills, 1).Pieces.Num(), 3);
+		TestEqual(TEXT("skills line"), Generic.SkillsLine.ToString(), FString(TEXT("Skills 2 / 4")));
+		if (!TestEqual(TEXT("two skill lines"), Generic.Skills.Num(), 2))
+		{
+			return;
+		}
+		TestEqual(TEXT("numbered from 1"), Generic.Skills[1].Number, 2);
+		TestEqual(TEXT("its name"), Generic.Skills[1].Name.ToString(), FString(TEXT("Cleave")));
+		TestEqual(TEXT("its source"), Generic.Skills[1].Source.ToString(), FString(TEXT("Ashen Blade")));
+		TestEqual(TEXT("its EP"), Generic.Skills[1].EnergyCost, V6_SKILL_EP);
+		TestEqual(TEXT("the empty slots"), Generic.EmptySlotsLine.ToString(), FString(TEXT("Skill slots 3 – 4 empty")));
+
+		const FLoadoutV6SetView Evolution = WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Generic, Weapons, Skills, 0);
+		TestTrue(TEXT("the evolution: its seat, no skills"), Evolution.Pieces.Num() == 1 && Evolution.Skills.IsEmpty() && Evolution.SkillsLine.IsEmpty());
+		TestTrue(TEXT("a bad entry is empty"), WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Generic, Weapons, Skills, 2).Pieces.IsEmpty());
+
+		Weapons.Items.SetNum(V6_ITEMS);
+		Weapons.ItemSlots = V6_ITEM_SLOTS;
+		TestEqual(TEXT("Items line"), WoRLoadoutV6::GetItemsLine(Weapons).ToString(), FString(TEXT("Items · 3 of 10")));
+	});
+
+	It("S-58 (BUILD.md 3b): the skills view's tab row by class", [this]()
+	{
+		FCombatLoadout Loadout;
+		Loadout.InnateSpells = {V6Spell(ESpellElement::Generic), V6Spell(ESpellElement::Generic, ESpellSchool::Restoration), V6Spell(ESpellElement::Darkness)};
+		TestTrue(TEXT("Generic: no tab row"), WoRLoadoutV6::BuildSkillTabs(Loadout, ECharacterClass::Generic, false).IsEmpty());
+		TestTrue(TEXT("Resonator: no tab row"), WoRLoadoutV6::BuildSkillTabs(Loadout, ECharacterClass::Resonator, false).IsEmpty());
+
+		const TArray<FLoadoutV6SkillTab> Schools = WoRLoadoutV6::BuildSkillTabs(Loadout, ECharacterClass::Caster, false);
+		if (!TestEqual(TEXT("Refractor: every school"), Schools.Num(), V6_SCHOOLS))
+		{
+			return;
+		}
+		TestEqual(TEXT("Destruction first, with its space used"), Schools[0].Label.ToString(), FString(TEXT("Destruction 2/6")));
+		TestEqual(TEXT("an empty school still shows"), Schools[3].Used, 0);
+
+		FBDElementSpellPool &Fire = Loadout.BDSpellPools.AddDefaulted_GetRef();
+		Fire.Element = ESpellElement::Fire;
+		for (int32 Index = 0; Index < V6_FIRE_OWN; ++Index)
+		{
+			Fire.Spells.Add(V6Spell(ESpellElement::Fire));
+		}
+		Loadout.BDSpellPools.AddDefaulted_GetRef().Element = ESpellElement::Water;
+		FBDElementSpellPool &Earth = Loadout.BDSpellPools.AddDefaulted_GetRef();
+		Earth.Element = ESpellElement::Earth;
+		for (int32 Index = 0; Index < SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL; ++Index)
+		{
+			Earth.Spells.Add(V6Spell(ESpellElement::Earth));
+		}
+		const TArray<FLoadoutV6SkillTab> Pools = WoRLoadoutV6::BuildSkillTabs(Loadout, ECharacterClass::Caster, true);
+		if (!TestEqual(TEXT("Broken Darkness: Darkness, then each pool"), Pools.Num(), 1 + Loadout.BDSpellPools.Num()))
+		{
+			return;
+		}
+		TestEqual(TEXT("Darkness counts its own"), Pools[0].Label.ToString(), FString(TEXT("Darkness 3/6")));
+		TestEqual(TEXT("Fire counts its own, not the copies"), Pools[1].Label.ToString(), FString(TEXT("Fire 5/6")));
+		TestEqual(TEXT("D-301.2b: copies fill only Fire's free place"), Pools[1].Copies, 1);
+		TestEqual(TEXT("both Generic spells copied into the empty Water pool"), Pools[2].Copies, 2);
+		TestEqual(TEXT("a full pool takes no copies"), Pools[3].Copies, 0);
+		TestTrue(TEXT("pools, not schools"), Pools[2].Kind == ELoadoutV6SkillTabKind::Pool && Pools[2].Element == ESpellElement::Water);
+	});
+}
+
+#endif

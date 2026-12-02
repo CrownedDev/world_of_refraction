@@ -211,6 +211,9 @@ namespace WoRLoadoutV2
 
 	WORLD_OF_REFRACTION_API bool GetAttachmentTier(const FRuntimeAttachedItem &Item, EItemTier &OutTier);
 
+	// S-58: the evolution's name or the crystal's type; empty for an empty socket
+	WORLD_OF_REFRACTION_API FText GetAttachmentName(const FRuntimeAttachedItem &Item);
+
 	WORLD_OF_REFRACTION_API FText GetEvolutionCrystalLine(const UEvolutionItemData *Evolution, EItemTier Tier);
 
 	WORLD_OF_REFRACTION_API FText GetEvolutionTypeLine(const UEvolutionItemData *Evolution, EItemTier Tier);

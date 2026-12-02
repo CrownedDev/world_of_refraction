@@ -1,0 +1,70 @@
+// S-58: Loadout v6 (docs/Design/screen_mockups/menus/loadout/v6/BUILD.md), built on the v2 models
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/Menus/LoadoutV2SkillsModel.h"
+
+enum class ELoadoutV6SkillTabKind : uint8
+{
+	School,
+	Pool
+};
+
+struct FLoadoutV6SetPiece
+{
+	FText Place;
+	FText Name;
+	bool bEmpty = false;
+};
+
+struct FLoadoutV6SkillLine
+{
+	int32 Number = 0;
+	FText Name;
+	FText Source;
+	int32 EnergyCost = 0;
+};
+
+// The overview's middle panel, "In this set"
+struct FLoadoutV6SetView
+{
+	TArray<FLoadoutV6SetPiece> Pieces;
+	FText SkillsLine;
+	TArray<FLoadoutV6SkillLine> Skills;
+	FText EmptySlotsLine;
+};
+
+// BUILD.md §3b: the skills view's LB / RB row
+struct FLoadoutV6SkillTab
+{
+	ELoadoutV6SkillTabKind Kind = ELoadoutV6SkillTabKind::School;
+	ESpellSchool School = ESpellSchool::Destruction;
+	ESpellElement Element = ESpellElement::None;
+	int32 Used = 0;
+	int32 Room = 0;
+	// D-301: free Generic copies from the Darkness pool, filling this pool's free places
+	int32 Copies = 0;
+	FText Label;
+};
+
+namespace WoRLoadoutV6
+{
+	// "Skills 4/9"; empty for an entry with no skill slots (the evolution line)
+	WORLD_OF_REFRACTION_API FText GetSkillsChip(const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry);
+
+	// "Items · 3 of 10"
+	WORLD_OF_REFRACTION_API FText GetItemsLine(const FLoadoutV2WeaponsPage &Weapons);
+
+	WORLD_OF_REFRACTION_API FLoadoutV6SetView BuildSetView(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2WeaponsPage &Weapons,
+														  const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry);
+
+	// "Skill slots 5 – 9 empty"; several runs are joined ("2, 5 – 9")
+	WORLD_OF_REFRACTION_API FText GetEmptySlotsLine(const TArray<int32> &EmptyNumbers);
+
+	// Generic and Resonator: none; Refractor: every school; Broken Darkness: Darkness, then each element pool
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6SkillTab> BuildSkillTabs(const FCombatLoadout &Loadout, ECharacterClass Class, bool bBrokenDarkness);
+
+	WORLD_OF_REFRACTION_API FString GetOverviewString(const FCombatLoadout &Loadout, ECharacterClass Class, bool bBrokenDarkness,
+													   const FLoadoutV2WeaponsPage &Weapons, const FLoadoutV2SkillsPage &Skills);
+}
