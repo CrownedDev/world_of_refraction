@@ -129,10 +129,12 @@ private:
 	void RefreshCart();
 	bool IsBuy() const { return GetTab() == EVendorScreenTab::Buy; }
 	bool IsItemSlots() const { return GetTab() == EVendorScreenTab::ItemSlots; }
-	bool IsSpiritualistService() const
+	/** One row at a time, after a Yes / No ask, through WoRVendorScreen::RunService: the Spiritualist's and Blacksmith's services and the portal shop's buy (S-31). */
+	bool IsAskedService() const
 	{
 		return GetTab() == EVendorScreenTab::Repair || GetTab() == EVendorScreenTab::Curses || GetTab() == EVendorScreenTab::Merge ||
-			   GetTab() == EVendorScreenTab::Upgrade || GetTab() == EVendorScreenTab::SkillUpgrade || GetTab() == EVendorScreenTab::Release;
+			   GetTab() == EVendorScreenTab::Upgrade || GetTab() == EVendorScreenTab::SkillUpgrade || GetTab() == EVendorScreenTab::Release ||
+			   GetTab() == EVendorScreenTab::PortalBuy;
 	}
 	bool HasMemberTabs() const
 	{
