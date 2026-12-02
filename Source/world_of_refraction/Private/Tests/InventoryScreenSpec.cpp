@@ -16,6 +16,7 @@
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
+#include "Equipment/Crystals/ItemIdentity.h"
 #include "Equipment/FRuntimeAttachedItem.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
@@ -34,6 +35,7 @@
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/LoadoutV2Model.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
+#include "UI/Menus/LoadoutV6GearModel.h"
 #include "UI/Menus/LoadoutV6ScreenWidget.h"
 #include "UI/Menus/VendorScreenModel.h"
 #include "UI/Menus/YesNoBox.h"
@@ -49,6 +51,8 @@ namespace
 	// S-58 step 5: the gem kinds from Garnet on, as OneInventorySpec's
 	constexpr int32 SCREEN_GEM_KINDS = 10;
 	const FCrystalId SCREEN_DURABILITY_STONE(ECrystalType::DurabilityStone, EItemTier::F_Tier);
+	// S-58 step 5b: a half-worn gem, so D-231's Restore is offered
+	constexpr int32 SCREEN_RESTORE_HALF_DIVISOR = 2;
 	const TArray<ECrystalType> SCREEN_FILLER_KINDS = {ECrystalType::Garnet, ECrystalType::Sapphire};
 	const TArray<EItemTier> SCREEN_TIERS = {EItemTier::F_Tier, EItemTier::E_Tier, EItemTier::D_Tier, EItemTier::C_Tier,
 											EItemTier::B_Tier, EItemTier::A_Tier, EItemTier::S_Tier};
@@ -1781,6 +1785,44 @@ void FInventoryScreenSpec::Define()
 		Screen->LeaveItems();
 		TestTrue(TEXT("Back: the overview"), !Screen->IsInItems() && Screen->GetItemTiles().IsEmpty());
 		Screen->DeactivateWidget();
+	});
+
+	It("S-58 step 5b: Loadout v6's crystal Augment tab offers D-231's Restore after a worn gem; locked with nothing to spend, A restores it", [this]()
+	{
+		if (!IsReady()) return;
+		const FCrystalId Gem(ECrystalType::Garnet, EItemTier::F_Tier);
+		UInventoryComponent *Inventory = Inventories[SCREEN_MEMBER];
+		Inventory->AddCrystal(Gem);
+		if (!TestTrue(TEXT("the Garnet in the sword"), Inventory->AttachCrystalToWeapon(IDOf(Sword), Gem))) return;
+		const int32 Max = ItemIdentity::GetMaxDurability(Gem);
+		Inventory->FindOwnedWeapon(IDOf(Sword))->AttachedItem.Crystal.CurrentDurability = Max / SCREEN_RESTORE_HALF_DIVISOR;
+		FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+		Active.PrimaryWeapon.WeaponEntry.AttachedItem.Crystal.CurrentDurability = Max / SCREEN_RESTORE_HALF_DIVISOR;
+		FLoadoutScreenMember Member;
+		Member.Key = KeyOf(SCREEN_MEMBER);
+		Member.Class = Members[SCREEN_MEMBER]->CharacterClass;
+		const FLoadoutV2WeaponsPage Page = WoRLoadoutV2::BuildWeaponsPage(Active, Member.Class);
+		const FLoadoutV2Entry *Primary = Page.Entries.FindByPredicate([](const FLoadoutV2Entry &Each)
+																	  { return Each.Kind == ELoadoutV2EntryKind::Weapon && Each.Place == ELoadoutV2Place::Primary; });
+		if (!TestNotNull(TEXT("the sword's entry"), Primary)) return;
+		const auto Build = [this, &Member, Primary]() { return WoRLoadoutV6Gear::BuildTiles(World(), Member, *Primary, ELoadoutV6GearSlot::Augment1); };
+		const auto IsRestore = [](const FLoadoutV6GearTile &Tile) { return Tile.bRestore; };
+
+		TArray<FLoadoutV6GearTile> Tiles = Build();
+		AddInfo(WoRLoadoutV6Gear::GetTilesString({}, 0, Tiles));
+		if (!TestEqual(TEXT("Restore right after the worn Garnet"), Tiles.IndexOfByPredicate(IsRestore), 1) || !TestTrue(TEXT("the Garnet ticked first"), Tiles[0].bEquipped)) return;
+		TestTrue(FString::Printf(TEXT("no Garnet carried: locked with the reason (%s)"), *Tiles[1].Refusal.ToString()),
+				 Tiles[1].IsLocked() && Tiles[1].Refusal.ToString().Contains(TEXT("you have none")));
+		TestTrue(TEXT("no swap warning on it"), WoRLoadoutV6Gear::GetSwapWarning(World(), Member, *Primary, ELoadoutV6GearSlot::Augment1, Tiles[1]).IsEmpty());
+
+		Inventory->AddCrystal(Gem);
+		Tiles = Build();
+		if (!TestTrue(TEXT("one carried: open, saying what it spends"), Tiles.IsValidIndex(1) && Tiles[1].bRestore && !Tiles[1].IsLocked() &&
+																			 Tiles[1].Line.ToString().Contains(TEXT("back to")))) return;
+		const FText Refusal = WoRLoadoutV6Gear::Equip(World(), Member, *Primary, ELoadoutV6GearSlot::Augment1, Tiles[1]);
+		TestTrue(FString::Printf(TEXT("A restores it (%s)"), *Refusal.ToString()), Refusal.IsEmpty());
+		TestEqual(TEXT("full again"), Inventory->FindOwnedWeapon(IDOf(Sword))->AttachedItem.GetCurrentDurability(), Max);
+		TestFalse(TEXT("full: no Restore tile"), Build().ContainsByPredicate(IsRestore));
 	});
 }
 
