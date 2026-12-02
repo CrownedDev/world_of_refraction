@@ -23,6 +23,7 @@
 #include "Engine/GameInstance.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Combat/Tuning/CombatTuningData.h"
+#include "Debug/Skills/GenericSpellResolveDebug.h"
 
 namespace BrokenDarknessConstants
 {
@@ -1137,6 +1138,7 @@ namespace
 		{
 			BDManager->DebugLogAbsorption(Cost);
 		}
+		UGenericSpellResolveDebug::PrintBDPools(BDManager->GetOwner());  // S-61: the pools and the "Casts from" line (S-56 check 7)
 	}
 
 	void RunBDRevertCommand(UWorld *World)
