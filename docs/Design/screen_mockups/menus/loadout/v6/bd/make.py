@@ -117,12 +117,12 @@ def screen_broken_darkness():
     im, d = canvas()
     header(d, 0, "Pyre  ·  1 of 5")
     y = gear_head(d, TOP, 3)
-    y = entry(d, y, "Innate: Broken", "Crystal", DARK, sub="Refractions · budget 18 / 24", focus=True,
+    y = entry(d, y, "Innate: Broken", "Crystal", DARK, sub="Refractions · budget 18 / 48", focus=True,
               count="Skills 7/36")
     y = entry(d, y, "Ember Ring", "Adapter", FIRE, sub="Adapter · active", count="Skills 2/4")
     y = add_gear(d, y)
     items_block(d, y)
-    middle(d, "Innate: Broken", "Budget 18 / 24", [], 0, [], DARKNESS_POOL, 3,
+    middle(d, "Innate: Broken", "Budget 18 / 48", [], 0, [], DARKNESS_POOL, 3,
            "Darkness 4 – 6 are empty. A puts the spell in the first empty one; on a numbered one, A swaps it.",
            rows=3)
     school_tabs(d, 0, [n for _, n in POOLS], [e for e, _ in POOLS], step=17)

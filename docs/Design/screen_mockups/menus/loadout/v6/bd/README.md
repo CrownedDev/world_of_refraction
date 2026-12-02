@@ -12,5 +12,4 @@ Stand-in names and looks; lore and final looks are Crown's.
   type each (`MAX_EQUIPPED_SLOT_POOL`, `SpellPoolConstants.h:9`). The grid holds the lit pool's spells. The kind
   line reads "Darkness spell · cost 1", and the footer reads "LB / RB Pool". Generic starting picks (D-301 copies)
   sit in the grid with a small gold "copy" badge; they can't be dismantled or traded.
-  Placeholder numbers (budget, the ring) are as on the Refractor screen. `// TODO:` real BD budget is 48
-  (`BD_SPELL_BUDGET`).
+  Budget 18 / 48 (`BD_SPELL_BUDGET`, double the Refractor's; `SpellPoolConstants.h:11-13`). The ring is a placeholder as on the Refractor screen.
