@@ -243,6 +243,9 @@ private:
 
     bool TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
 
+    /** S-60: marks a boss's one self-heal when the heal is actually submitted (ExecuteDecision). */
+    void NoteIfSelfHeal(AActor *Actor, const FAction &Action) const;
+
     bool TryCleanseBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
 
     FAction BuildOffensiveAction(AActor *AIActor, ULoadoutComponent *Loadout, UCharacterDataComponent *CharComp);

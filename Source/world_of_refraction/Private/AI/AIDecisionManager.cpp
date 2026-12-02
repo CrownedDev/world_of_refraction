@@ -243,7 +243,20 @@ void UAIDecisionManager::ExecuteDecision()
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s executing action type %d"),
            *Actor->GetName(), static_cast<int32>(Action.ActionType));
 
+    NoteIfSelfHeal(Actor, Action);
     CurrentCombat->SubmitActionAsync(Action);
+}
+
+void UAIDecisionManager::NoteIfSelfHeal(AActor *Actor, const FAction &Action) const
+{
+    // S-60: counted only once the heal passed validation and the spend-or-bank check, so a refused heal is not lost
+    const bool bOnSelf = Action.Targets.Num() == 1 && Action.Targets[0] == Actor;
+    const bool bHealSpell = Action.ActionType == EActionType::Spell && Action.SpellData && IsHealPick(*Action.SpellData);
+    const bool bHealItem = Action.ActionType == EActionType::Item && ItemIdentity::GetItemEffectType(Action.ItemData) == EItemEffectType::RestoreHealth;
+    if (CurrentCombat && bOnSelf && (bHealSpell || bHealItem))
+    {
+        CurrentCombat->NoteSelfHeal(Actor);
+    }
 }
 
 FAction UAIDecisionManager::BuildFallbackAction(AActor *AIActor) const
@@ -437,10 +450,6 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
             if (IsHealPick(*Action.SpellData))
             {
                 Action.Targets = {AIActor};  // as TrySurvivalBranch heals itself
-                if (CurrentCombat)
-                {
-                    CurrentCombat->NoteSelfHeal(AIActor);
-                }
             }
             break;
         }
@@ -1319,10 +1328,6 @@ bool UAIDecisionManager::TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *L
                     OutAction.Targets.Add(AIActor);
                     OutAction.SpellSource = HealSource;
                     UE_LOG(LogTemp, Verbose, TEXT("[AI Survival] Using healing spell"));
-                    if (CurrentCombat)
-                    {
-                        CurrentCombat->NoteSelfHeal(AIActor);
-                    }
                     return true;
                 }
             }
@@ -1336,10 +1341,6 @@ bool UAIDecisionManager::TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *L
                 OutAction.ItemData = HealId;
                 OutAction.Targets.Add(AIActor);
                 UE_LOG(LogTemp, Verbose, TEXT("[AI Survival] Using healing item (%s)"), *ItemIdentity::GetDisplayName(HealId));
-                if (CurrentCombat)
-                {
-                    CurrentCombat->NoteSelfHeal(AIActor);
-                }
                 return true;
             }
         }

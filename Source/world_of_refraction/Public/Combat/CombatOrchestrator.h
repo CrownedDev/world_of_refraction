@@ -338,14 +338,22 @@ public:
 	}
 
 	/** S-60 (Q-S60): a Boss-rank enemy heals itself at most once per fight; other ranks always may. */
-	bool CanSelfHeal(const AActor *Enemy) const { return GetEnemyRank(Enemy) != EEncounterRank::Boss || !SelfHealedBosses.Contains(Enemy); }
+	bool CanSelfHeal(const AActor *Enemy) const { return !IsBossEnemy(Enemy) || !SelfHealedBosses.Contains(Enemy); }
 
 	void NoteSelfHeal(const AActor *Enemy)
 	{
-		if (GetEnemyRank(Enemy) == EEncounterRank::Boss)
+		if (IsBossEnemy(Enemy))
 		{
 			SelfHealedBosses.Add(Enemy);
+			UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] %s used its one self-heal this fight (S-60)"), *GetNameSafe(Enemy));
 		}
+	}
+
+	/** Only the opposing side: an AI ally in a boss fight falls back to the fight's rank, which must not limit it. */
+	bool IsBossEnemy(const AActor *Enemy) const
+	{
+		return Enemy && GetEnemyRank(Enemy) == EEncounterRank::Boss
+			&& OpposingPartyCombatants.ContainsByPredicate([Enemy](const AActor *Each) { return Each == Enemy; });
 	}
 
 	// Q-187b
