@@ -25,8 +25,11 @@ enum class EMerchantType : uint8
     // D-288: opens the Void Market's page, not the shop; its merchant asset needs no stock.
     VoidMarket UMETA(DisplayName = "Void Market (lasting upgrades)"),
     // D-289: opens the portal shop's page (run-only points and starter gear); its merchant asset needs no stock.
-    PortalShop UMETA(DisplayName = "Portal Shop (next run's points and gear)")
+    PortalShop UMETA(DisplayName = "Portal Shop (next run's points and gear)"),
+    // S-69 (D-303): the run's starting rest spot's Upgrade row (the hub's gear upgrade, skill upgrade and crystal merge); no merchant asset
+    RunUpgrades UMETA(DisplayName = "Upgrade (run-start rest spot)")
 };
+// RunUpgrades sits past the range on purpose: it is no hub merchant, so nothing that walks the merchants should want an asset for it.
 ENUM_RANGE_BY_FIRST_AND_LAST(EMerchantType, EMerchantType::Blacksmith, EMerchantType::PortalShop);
 
 /**

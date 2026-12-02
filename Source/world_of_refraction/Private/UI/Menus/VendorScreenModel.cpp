@@ -302,6 +302,9 @@ TArray<EVendorScreenTab> WoRVendorScreen::GetTabs(EMerchantType Vendor)
 		return {EVendorScreenTab::Buy, EVendorScreenTab::SkillUpgrade};
 	case EMerchantType::PortalShop:
 		return {EVendorScreenTab::PortalBuy};  // S-31
+	case EMerchantType::RunUpgrades:
+		// S-69 (D-303): the hub's own pages, as the Blacksmith (Q-609), the Combat Master (Q-616c) and the Spiritualist (merge) run them
+		return {EVendorScreenTab::Upgrade, EVendorScreenTab::SkillUpgrade, EVendorScreenTab::Merge};
 	default:
 		return {EVendorScreenTab::Buy};  // D-193
 	}
@@ -329,8 +332,9 @@ FText WoRVendorScreen::GetTabName(EVendorScreenTab Tab)
 	case EVendorScreenTab::Release:
 		return LOCTEXT("TabRelease", "Release");
 	case EVendorScreenTab::Upgrade:
-	case EVendorScreenTab::SkillUpgrade:
 		return LOCTEXT("TabUpgrade", "Upgrade");
+	case EVendorScreenTab::SkillUpgrade:
+		return LOCTEXT("TabSkillUpgrade", "Skill upgrade");  // S-69: told apart from gear's Upgrade where both show
 	}
 	return FText::GetEmpty();
 }
@@ -364,6 +368,8 @@ FText WoRVendorScreen::GetVendorLine(EMerchantType Vendor)
 		return LOCTEXT("LineCombatMaster", "skills, skill upgrades");
 	case EMerchantType::PortalShop:
 		return LOCTEXT("LinePortalShop", "Entrance rest spot · for this run · goes to the inventory");
+	case EMerchantType::RunUpgrades:
+		return LOCTEXT("LineRunUpgrades", "Entrance rest spot · upgrade gear and skills, merge crystals");
 	default:
 		return FText::GetEmpty();
 	}
