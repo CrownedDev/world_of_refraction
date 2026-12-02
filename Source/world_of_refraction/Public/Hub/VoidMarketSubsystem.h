@@ -47,6 +47,8 @@ public:
 	/** ER-09's run-end multiplier with the payout upgrades added, under the same cap. */
 	float ApplyRunPayout(float Multiplier) const;
 	int32 GetExtraItemSupply() const;
+	/** S-32: the run Prisms each player starts a run with. */
+	int32 GetStartingRunPrisms() const;
 
 	TArray<FName> Capture() const;
 	void Restore(const TArray<FName> &Saved);
