@@ -47,7 +47,10 @@ namespace LoadoutV6ScreenStyle
 	constexpr float IconBoxSize = 48.0f;
 	constexpr float PieceIconSize = 30.0f;
 	constexpr float PlaceWidth = 120.0f;
-	constexpr float ArrowWidth = 21.0f;
+	// S-58 step 2c: the lit-row arrow and the cells diamonds at 1_overview.png's size
+	constexpr float ArrowWidth = 33.0f;
+	constexpr int32 ArrowFontSize = NameFontSize;
+	constexpr int32 CellsFontSize = NameFontSize;
 	constexpr float CornerRadius = 3.0f;
 	constexpr float OutlineWidth = 1.0f;
 	constexpr float DividerHeight = 1.0f;
@@ -216,12 +219,13 @@ void ULoadoutV6ScreenWidget::PressSelect()
 
 void ULoadoutV6ScreenWidget::PressOptions()
 {
-	// Q-S58 (b): v2's options list for the lit row, as v2's own Y on its Equipment page; only on a row v2 has, so it never acts on another
+	// Q-S58 (b): v2's options list for the lit row, as v2's own R / Y on its Equipment page; only on a row v2 has, so it never acts on another
 	bool bLanded = false;
 	ULoadoutV2ScreenWidget *V2 = OpenV2OnLitRow(bLanded);
 	if (V2 && bLanded)
 	{
-		V2->PressConfirm();
+		// S-58 step 2c (PIE 18): v2's activation comes after this and resets to its list, so v2 opens the options once it is active
+		V2->RequestOptions();
 	}
 }
 
@@ -250,7 +254,7 @@ void ULoadoutV6ScreenWidget::PressSetActive()
 	FLoadoutScreenRow ActiveRow;
 	ActiveRow.Kind = ELoadoutScreenRowKind::Weapon;
 	ActiveRow.Place = Entry->Place == ELoadoutV2Place::Secondary ? ELoadoutScreenPlace::Secondary : ELoadoutScreenPlace::Primary;
-	ActiveRow.bActive = Entry->bActive || !Pages.Weapons.Entries.ContainsByPredicate([](const FLoadoutV2Entry &Each) { return Each.bActive; });
+	ActiveRow.bActive = WoRLoadoutV6::IsInHand(Pages.Weapons, Lit->Index);
 	const FText Name = Entry->Name;
 	Message = WoRLoadoutScreen::SetRowActive(GetWorld(), Members[MemberIndex], ActiveRow);
 	UE_CLOG(Message.IsEmpty(), LogWoRUI, Log, TEXT("[LoadoutV6] %s: %s set active"), *Members[MemberIndex].Name.ToString(), *Name.ToString());
@@ -299,7 +303,7 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		Later->SetText(LOCTEXT("PageLater", "later"));
 		AddToRow(PageRow, Later, FMargin(0.0f, 0.0f, TabGap, 0.0f), VAlign_Top);
 		AddToRow(PageRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyTabNext", "{TabNext}")), FMargin(TabGap, 0.0f, 0.0f, 0.0f));
-		AddToColumn(Main, PageRow, FMargin(0.0f, LineGap, 0.0f, SectionGap));
+		AddToColumn(Main, PageRow, FMargin(0.0f, SectionGap, 0.0f, SectionGap));
 
 		// Three panels, full height and top-aligned, the same for every member
 		UHorizontalBox *Body = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -327,7 +331,7 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 
 			UHorizontalBox *Box = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 			AddToRow(Box, Frame)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			UTextBlock *Pointer = MakeText(WidgetTree, SmallFontSize, CyanColor);
+			UTextBlock *Pointer = MakeText(WidgetTree, ArrowFontSize, CyanColor);
 			Pointer->SetText(FText::AsCultureInvariant(ArrowGlyph));
 			AddToRow(Box, MakeSized(WidgetTree, ArrowWidth, 0.0f, Pointer), FMargin(ArrowGap, 0.0f, 0.0f, 0.0f));
 			ListBox->AddChild(Box);
@@ -525,7 +529,11 @@ void ULoadoutV6ScreenWidget::RefreshList()
 								   : bAdd  ? MakeBox(FLinearColor::Transparent, OffColor)
 										   : MakeBox(PlateColor, OffColor));
 		RowFrames[Index]->SetPadding(bHeader ? FMargin(0.0f, RowPadding, 0.0f, 0.0f) : FMargin(RowPadding));
-		const bool bIcon = !bHeader && !bAdd && SetIcon(RowIcons[Index], WoRIcons::Find(Each->Icon));
+		// S-58 step 2c: an item with no icon of its own shows its effect's (v2's inventory grid), else the stone socket as the kind's
+		UTexture2D *Texture = WoRIcons::Find(Each->Icon);
+		Texture = Texture ? Texture : WoRIcons::Find(Each->FallbackIcon);
+		Texture = Texture || Each->Kind != ELoadoutV6RowKind::Item ? Texture : WoRIcons::GetStoneSocket();
+		const bool bIcon = !bHeader && !bAdd && SetIcon(RowIcons[Index], Texture);
 		SetShown(RowIconBoxes[Index], !bHeader && !bAdd && (bIcon || Each->Kind == ELoadoutV6RowKind::Entry || Each->Kind == ELoadoutV6RowKind::Item));
 		RowNames[Index]->SetText(Each->Name);
 		RowNames[Index]->SetColorAndOpacity(FSlateColor(bHeader ? DimColor : Each->bDim ? OffColor : TextColor));
@@ -533,13 +541,22 @@ void ULoadoutV6ScreenWidget::RefreshList()
 		SetShown(RowLines[Index], !bHeader && !Each->Line.IsEmpty());
 		RowChips[Index]->SetText(Each->Chip);
 		RowChips[Index]->SetColorAndOpacity(FSlateColor(bHeader ? DimColor : TextColor));
+		// S-58 step 2c: the cells diamonds as large as 1_overview.png's
+		FSlateFontInfo ChipFont = RowChips[Index]->GetFont();
+		ChipFont.Size = Each->Kind == ELoadoutV6RowKind::GearHeader ? CellsFontSize : SmallFontSize;
+		RowChips[Index]->SetFont(ChipFont);
 		// the Skills chip is boxed; a header's right text (the cells, "3 of 10") is not
 		RowChipBoxes[Index]->SetBrush(bHeader ? MakeBox(FLinearColor::Transparent, FLinearColor::Transparent) : MakeBox(ScreenColor, TextColor));
 		SetShown(RowChipBoxes[Index], !Each->Chip.IsEmpty());
 		RowArrows[Index]->SetVisibility(bLit ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
 	}
-	// S-58 step 2b (PIE 8): the lit row stays in view, also when Up wraps to the bottom
-	if (RowBoxes.IsValidIndex(Row))
+	// S-58 step 2b (PIE 8): the lit row stays in view, also when Up wraps to the bottom; 2c: the first entry brings the Gear header back too
+	const int32 FirstRow = Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return !Each.IsHeader(); });
+	if (Row != INDEX_NONE && Row == FirstRow)
+	{
+		ListBox->ScrollToStart();
+	}
+	else if (RowBoxes.IsValidIndex(Row))
 	{
 		ListBox->ScrollWidgetIntoView(RowBoxes[Row], /*AnimateScroll=*/false);
 	}
@@ -588,7 +605,9 @@ void ULoadoutV6ScreenWidget::RefreshSet(const FLoadoutV6SetView *View)
 		const FLoadoutV6SkillLine *Skill = bSkill ? &View->Skills[Index] : nullptr;
 		SkillFrames[Index]->SetBrush(MakeBox(bEmpty ? FLinearColor::Transparent : PlateColor, OffColor));
 		SkillNumberBoxes[Index]->SetBrush(bEmpty ? MakeBox(FLinearColor::Transparent, OffColor) : MakeBox(FocusColor, CyanColor));
-		SkillNumbers[Index]->SetText(Skill ? FText::AsNumber(Skill->Number) : FText::GetEmpty());
+		// S-58 step 2c: the empty line's box shows the first empty slot's number
+		SkillNumbers[Index]->SetText(FText::AsNumber(Skill ? Skill->Number : View->FirstEmptyNumber));
+		SkillNumbers[Index]->SetColorAndOpacity(FSlateColor(bEmpty ? OffColor : TextColor));
 		SkillNames[Index]->SetText(Skill ? Skill->Name : View->EmptySlotsLine);
 		SkillNames[Index]->SetColorAndOpacity(FSlateColor(bEmpty ? OffColor : TextColor));
 		SkillSources[Index]->SetText(Skill ? Skill->Source : FText::GetEmpty());
@@ -603,21 +622,11 @@ void ULoadoutV6ScreenWidget::RefreshDetails(const FLoadoutV6SetView *View)
 	const FLoadoutScreenMember *Member = Members.IsValidIndex(MemberIndex) ? &Members[MemberIndex] : nullptr;
 	FText Title = Lit ? Lit->Name : FText::GetEmpty();
 	FText Hint;
-	TArray<TPair<FText, FText>> Stats;
+	// label left, value right; the pieces are in the middle panel, so only the numbers here
+	const TArray<FLoadoutV6Stat> NoStats;
+	const TArray<FLoadoutV6Stat> &Stats = View && Lit ? View->Stats : NoStats;
 	if (View && Lit)
 	{
-		// label left, value right; the pieces are in the middle panel, so only the stats here
-		for (const FLoadoutV2DetailLine &Line : WoRLoadoutV2::BuildEntryDetails(Pages.Loadout, Pages.Weapons.Entries[Lit->Index], /*bSimple=*/true))
-		{
-			if ((Line.Kind == ELoadoutV2DetailKind::Stat || Line.Kind == ELoadoutV2DetailKind::SkillSlots) && !Line.Value.IsEmpty())
-			{
-				Stats.Emplace(Line.Label, Line.Value);
-			}
-		}
-		if (View->SkillsTotal > 0)
-		{
-			Stats.Emplace(LOCTEXT("StatSkills", "Skills"), FText::Format(LOCTEXT("StatSkillsValue", "{0} of {1}"), View->SkillsFilled, View->SkillsTotal));
-		}
 		Hint = LOCTEXT("HintEntry", "{Confirm}: select it to change its pieces and skills.");
 	}
 	else if (Lit && Lit->Kind == ELoadoutV6RowKind::Item)
@@ -639,7 +648,7 @@ void ULoadoutV6ScreenWidget::RefreshDetails(const FLoadoutV6SetView *View)
 	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
 	{
 		SetShown(StatRows[Index], Stats.IsValidIndex(Index));
-		StatLabels[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Key : FText::GetEmpty());
+		StatLabels[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Label : FText::GetEmpty());
 		StatValues[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Value : FText::GetEmpty());
 	}
 	SetShown(DetailDivider, !Hint.IsEmpty());
