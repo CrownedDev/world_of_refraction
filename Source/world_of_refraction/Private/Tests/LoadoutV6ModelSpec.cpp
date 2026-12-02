@@ -2,6 +2,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "Loadout/FCombatLoadout.h"
+#include "Loadout/SpellPoolConstants.h"
 #include "Skills/Definitions/SpellData.h"
 #include "UI/Menus/LoadoutV6Model.h"
 
@@ -128,8 +129,14 @@ void FLoadoutV6ModelSpec::Define()
 			Fire.Spells.Add(V6Spell(ESpellElement::Fire));
 		}
 		Loadout.BDSpellPools.AddDefaulted_GetRef().Element = ESpellElement::Water;
+		FBDElementSpellPool &Earth = Loadout.BDSpellPools.AddDefaulted_GetRef();
+		Earth.Element = ESpellElement::Earth;
+		for (int32 Index = 0; Index < SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL; ++Index)
+		{
+			Earth.Spells.Add(V6Spell(ESpellElement::Earth));
+		}
 		const TArray<FLoadoutV6SkillTab> Pools = WoRLoadoutV6::BuildSkillTabs(Loadout, ECharacterClass::Caster, true);
-		if (!TestEqual(TEXT("Broken Darkness: Darkness, then each pool"), Pools.Num(), 3))
+		if (!TestEqual(TEXT("Broken Darkness: Darkness, then each pool"), Pools.Num(), 1 + Loadout.BDSpellPools.Num()))
 		{
 			return;
 		}
@@ -137,6 +144,7 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("Fire counts its own, not the copies"), Pools[1].Label.ToString(), FString(TEXT("Fire 5/6")));
 		TestEqual(TEXT("D-301.2b: copies fill only Fire's free place"), Pools[1].Copies, 1);
 		TestEqual(TEXT("both Generic spells copied into the empty Water pool"), Pools[2].Copies, 2);
+		TestEqual(TEXT("a full pool takes no copies"), Pools[3].Copies, 0);
 		TestTrue(TEXT("pools, not schools"), Pools[2].Kind == ELoadoutV6SkillTabKind::Pool && Pools[2].Element == ESpellElement::Water);
 	});
 }

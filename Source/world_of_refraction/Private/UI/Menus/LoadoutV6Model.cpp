@@ -1,6 +1,5 @@
 #include "UI/Menus/LoadoutV6Model.h"
 
-#include "Algo/Count.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/SpellPoolConstants.h"
 #include "Skills/Definitions/SkillDataBase.h"
@@ -43,9 +42,12 @@ namespace LoadoutV6Build
 		return Generic.Num();
 	}
 
+	// Each spell once, as GetBDCastPool adds them (AddUnique)
 	int32 CountSpells(const TArray<USpellData *> &Spells)
 	{
-		return Algo::CountIf(Spells, [](const USpellData *Spell) { return Spell != nullptr; });
+		TSet<const USpellData *> Unique(Spells);
+		Unique.Remove(nullptr);
+		return Unique.Num();
 	}
 }
 
