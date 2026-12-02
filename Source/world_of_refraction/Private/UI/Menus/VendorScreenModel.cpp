@@ -1701,7 +1701,8 @@ static FAutoConsoleCommandWithWorld GVendorScreenPrintCommand(
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
 	{
 		const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
-		for (const EMerchantType Vendor : {EMerchantType::Blacksmith, EMerchantType::Jeweler, EMerchantType::Spiritualist, EMerchantType::PortalShop})
+		for (const EMerchantType Vendor : {EMerchantType::Blacksmith, EMerchantType::Jeweler, EMerchantType::Spiritualist, EMerchantType::PortalShop,
+										   EMerchantType::RunUpgrades})
 		{
 			UE_LOG(LogWoRUI, Display, TEXT("%s"), *WoRVendorScreen::GetVendorScreenString(World, Vendor, PC ? PC->GetPawn() : nullptr));
 		}
