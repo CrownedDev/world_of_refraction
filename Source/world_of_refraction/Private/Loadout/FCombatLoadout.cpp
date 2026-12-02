@@ -28,8 +28,10 @@ TArray<FString> FCombatLoadout::ValidateBDSpellLoadout(
     const TArray<USpellData *> &InnateSpells,
     const TArray<FBDElementSpellPool> &BDSpellPools,
     int32 Discount,
-    bool bCheckWeight)
+    bool bCheckWeight,
+    int32 Budget)
 {
+    const int32 MaxPoints = Budget == INDEX_NONE ? SpellPoolConstants::BD_SPELL_BUDGET : Budget;
     TArray<FString> Errors;
 
     if (InnateSpells.Num() > SpellPoolConstants::MAX_EQUIPPED_SLOT_POOL)
@@ -91,11 +93,11 @@ TArray<FString> FCombatLoadout::ValidateBDSpellLoadout(
                 }
             }
         }
-        if (Used > SpellPoolConstants::BD_SPELL_BUDGET)
+        if (Used > MaxPoints)
         {
             Errors.Add(FString::Printf(
                 TEXT("Broken Darkness spell budget exceeded: %d/%d points used (discount -%d)"),
-                Used, SpellPoolConstants::BD_SPELL_BUDGET, Discount));
+                Used, MaxPoints, Discount));
         }
     }
 
@@ -113,6 +115,60 @@ int32 FCombatLoadout::GetInnateSpellCountForSchool(ESpellSchool School) const
         }
     }
     return Count;
+}
+
+namespace
+{
+    template <class TVisit>
+    void ForEachBudgetSpell(const FCombatLoadout &Loadout, TVisit Visit)
+    {
+        for (USpellData *Spell : Loadout.InnateSpells)
+        {
+            Visit(Spell);
+        }
+        for (const FBDElementSpellPool &Pool : Loadout.BDSpellPools)
+        {
+            for (USpellData *Spell : Pool.Spells)
+            {
+                Visit(Spell);
+            }
+        }
+    }
+}
+
+int32 FCombatLoadout::GetSpellPointsUsed(int32 Discount) const
+{
+    int32 Used = 0;
+    ForEachBudgetSpell(*this, [&Used, Discount](const USpellData *Spell)
+    {
+        Used += Spell ? SpellPoolConstants::SpellSlotEffectiveCost(Spell->Tier, Discount) : 0;
+    });
+    return Used;
+}
+
+TArray<USpellData *> FCombatLoadout::GetSpellsOverBudget(int32 Discount, int32 Budget) const
+{
+    int32 Used = 0;
+    TSet<USpellData *> Within;
+    TArray<USpellData *> Over;
+    ForEachBudgetSpell(*this, [&](USpellData *Spell)
+    {
+        if (!Spell)
+        {
+            return;
+        }
+        Used += SpellPoolConstants::SpellSlotEffectiveCost(Spell->Tier, Discount);
+        if (Used <= Budget)
+        {
+            Within.Add(Spell);
+        }
+        else
+        {
+            Over.AddUnique(Spell);
+        }
+    });
+    Over.RemoveAll([&Within](const USpellData *Spell) { return Within.Contains(Spell); });
+    return Over;
 }
 
 bool FCombatLoadout::HasDuplicateItemTypes() const
