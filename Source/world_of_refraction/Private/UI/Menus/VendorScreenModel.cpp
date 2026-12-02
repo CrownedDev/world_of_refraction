@@ -249,6 +249,7 @@ namespace VendorScreenBuild
 			else
 			{
 				Line.Icon = WoRIcons::MakeAdapterIcon(Line.Element, Line.Name);
+				Line.Icon.Kind = EWoRIconKind::Ring;  // S-31c: on the shelf, a picture of the ring
 			}
 			const FText Compared = Weapon ? ComparePower(World, *Weapon, Member) : FText::GetEmpty();
 			if (!Compared.IsEmpty())
@@ -1524,7 +1525,7 @@ EVendorStockGroup WoRVendorScreen::GetStockGroup(const FVendorScreenRow &Row)
 {
 	return Row.Stock.IsCrystalEntry()								? EVendorStockGroup::Item
 		   : Row.Icon.Kind == EWoRIconKind::WeaponType				? EVendorStockGroup::Weapon
-		   : Row.Icon.Kind == EWoRIconKind::Adapter					? EVendorStockGroup::Adapter
+		   : Row.Icon.Kind == EWoRIconKind::Adapter || Row.Icon.Kind == EWoRIconKind::Ring ? EVendorStockGroup::Adapter
 		   : Cast<UApparelData>(Row.Stock.Asset) != nullptr			? EVendorStockGroup::Apparel
 																	: EVendorStockGroup::None;
 }
@@ -1586,7 +1587,7 @@ FWoRIcon WoRVendorScreen::GetFilterIcon(const FVendorGridFilter &Filter)
 		Icon.Name = LOCTEXT("FilterWeapon", "Weapon");
 		return Icon;
 	case EVendorStockGroup::Adapter:
-		Icon.Kind = EWoRIconKind::Adapter;
+		Icon.Kind = EWoRIconKind::Ring;
 		Icon.Name = LOCTEXT("FilterAdapter", "Adapter");
 		return Icon;
 	case EVendorStockGroup::Item:
@@ -1610,6 +1611,7 @@ FWoRIcon WoRVendorScreen::GetFilterIcon(const FVendorGridFilter &Filter)
 		Icon.Name = WoRGameNames::GetWeaponTypeName(Filter.WeaponType);
 		break;
 	case EWoRIconKind::Adapter:
+	case EWoRIconKind::Ring:
 		Icon.Name = LOCTEXT("FilterAdapter", "Adapter");
 		break;
 	case EWoRIconKind::Stone:
