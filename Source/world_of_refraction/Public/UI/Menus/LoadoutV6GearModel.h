@@ -37,6 +37,8 @@ struct FLoadoutV6GearTile
 	// not empty: locked, with the reason on the right
 	FText Refusal;
 	FWoRIcon Icon;
+	// a socket piece: its effect's icon, shown when the table has no picture for Icon
+	FWoRIcon FallbackIcon;
 	bool bHasTier = false;
 	EItemTier Tier = EItemTier::F_Tier;
 	// in this slot now: ticked, first

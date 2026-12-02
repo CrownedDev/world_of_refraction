@@ -3,12 +3,15 @@
 #include "Character/CharacterDataComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Equipment/Crystals/CrystalDescription.h"
+#include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Pool/PoolSubsystem.h"
 #include "UI/Menus/LoadoutV2InventoryModel.h"
+#include "UI/WoRIconTable.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
 
@@ -57,6 +60,7 @@ namespace LoadoutV6GearBuild
 	void SetAttachment(FLoadoutV6GearTile &Tile, const FRuntimeAttachedItem &Item)
 	{
 		Tile.Icon = WoRLoadoutV2::MakeSocketIcon(Item);
+		Tile.FallbackIcon = Item.IsEmpty() ? FWoRIcon() : WoRIcons::MakeItemEffectIcon(Item.Crystal.Id);
 		Tile.bHasTier = WoRLoadoutV2::GetAttachmentTier(Item, Tile.Tier);
 	}
 
@@ -380,18 +384,30 @@ FText WoRLoadoutV6Gear::Equip(UWorld *World, const FLoadoutScreenMember &Member,
 
 TArray<FLoadoutV2DetailLine> WoRLoadoutV6Gear::BuildTileDetails(const FLoadoutV6GearTile &Tile, ELoadoutV6GearSlot Slot)
 {
+	// S-58 3c: 2_gear.png's blurb, the piece's own text, so a piece with no numbers (a stone, an unfilled asset) never shows a bare panel
+	const auto WithText = [](TArray<FLoadoutV2DetailLine> Lines, const FText &Text)
+	{
+		if (!Lines.IsEmpty() && !Text.IsEmpty())
+		{
+			Lines.Add(WoRLoadoutV2::MakeNoteLine(Text));
+		}
+		return Lines;
+	};
+	const auto PieceText = [](const UEquipmentDataBase *Piece) { return Piece ? FText::FromString(Piece->Description) : FText::GetEmpty(); };
+	const FRuntimeAttachedItem &Socket = Tile.Socket.Attachment;
 	switch (Slot)
 	{
 	case ELoadoutV6GearSlot::MainHand:
-		return WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.MainHand, false);
+		return WithText(WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.MainHand, false), PieceText(Tile.Draft.MainHand.Weapon));
 	case ELoadoutV6GearSlot::OffHand:
-		return WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.OffHand, false);
+		return WithText(WoRLoadoutV2::BuildWeaponPickDetails(Tile.Draft.OffHand, false), PieceText(Tile.Draft.OffHand.Weapon));
 	case ELoadoutV6GearSlot::Adapter:
-		return WoRLoadoutV2::BuildAdapterDetails(Tile.Draft.Adapter, false);
+		return WithText(WoRLoadoutV2::BuildAdapterDetails(Tile.Draft.Adapter, false), PieceText(Tile.Draft.Adapter.Ring));
 	case ELoadoutV6GearSlot::Augment1:
 	case ELoadoutV6GearSlot::Augment2:
 	default:
-		return WoRLoadoutV2::BuildAttachmentDetails(Tile.Socket.Attachment, false);
+		return WithText(WoRLoadoutV2::BuildAttachmentDetails(Socket, false),
+						Socket.IsEmpty() || Socket.IsEvolution() ? FText::GetEmpty() : CrystalDescription::GetItemEffectText(Socket.Crystal.Id));
 	}
 }
 

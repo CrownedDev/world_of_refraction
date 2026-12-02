@@ -225,7 +225,9 @@ UTexture2D *WoRIcons::GetWeaponType(EWeaponType Type)
 UTexture2D *WoRIcons::GetEffectKind(ESkillEffectType Type, ESpellElement Element)
 {
 	const UWoRIconTable *Table = UWoRIconTable::GetActive();
-	return Table ? Table->GetEffectKind(Type, Element) : nullptr;
+	UTexture2D *Texture = Table ? Table->GetEffectKind(Type, Element) : nullptr;
+	// S-58 3c: a healing boost (D-252's Healing Stone) with no picture of its own borrows the heal's
+	return Texture || Type != ESkillEffectType::HealingReceivedBuff ? Texture : GetEffectKind(ESkillEffectType::Heal, Element);
 }
 
 UTexture2D *WoRIcons::Find(const FWoRIcon &Icon)
