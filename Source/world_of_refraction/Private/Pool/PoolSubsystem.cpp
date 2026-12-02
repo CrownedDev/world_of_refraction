@@ -25,6 +25,8 @@
 #include "GameFramework/Actor.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
+#include "Currency/CurrencyComponentDebug.h"
+#include "Player/WoRPlayerState.h"
 #include "HAL/IConsoleManager.h"
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
@@ -1288,7 +1290,6 @@ void UPoolSubsystem::PopulateFromInventoryAsset(UInventoryData *Asset, AActor *O
 FString UPoolSubsystem::GetPoolString() const
 {
     const UEnum *CrystalEnum = StaticEnum<ECrystalType>();
-    const UEnum *EssenceEnum = StaticEnum<EEssenceType>();
 
     auto SumStacks = [](const TMap<FCrystalId, int32> &Pool)
     {
@@ -1353,16 +1354,11 @@ FString UPoolSubsystem::GetPoolString() const
     DumpBucket(EItemBucket::Crystal, TEXT("Crystals"));
     DumpBucket(EItemBucket::AugmentStone, TEXT("Augment Stones"));
 
-    Out += FString::Printf(TEXT("\n  Wallet   : Gold=%d Prisms=%d Diamond=%d Gear=%d Skill=%d"),
-                           PoolGold, PoolPrisms, PoolDiamond, PoolGearEssence, PoolSkillEssence);
-    for (const FCurrencyEntry &E : PoolEssence.Items)
-    {
-        if (E.Amount != 0)
-        {
-            Out += FString::Printf(TEXT("\n      Essence[%s]=%d"),
-                                   *EnumName(EssenceEnum, static_cast<int64>(E.Key)), E.Amount);
-        }
-    }
+    // S-32 PIE: the local player's wallet (D-046), not the pool's dead currency fields (B-348), which always read 0
+    const UWorld *World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
+    const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
+    const AWoRPlayerState *Player = PC ? PC->GetPlayerState<AWoRPlayerState>() : nullptr;
+    Out += FString::Printf(TEXT("\n  Wallet   : %s"), *UCurrencyComponentDebug::GetWalletString(Player ? Player->GetWallet() : nullptr));
 
     return Out;
 }
