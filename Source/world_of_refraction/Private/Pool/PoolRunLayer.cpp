@@ -422,9 +422,9 @@ void UPoolSubsystem::CloseRun(EPoolRunEnding Ending)
         TakeRunFoundItems();  // Q-439, D-176
     }
     const TMap<FName, FWornGear> RunStart = MoveTemp(RunStartWornGear);
-    if (!bKept)
+    if (Ending == EPoolRunEnding::Lost)
     {
-        // D-219
+        // D-219; D-300: a quit restores the run-start gear instead
         for (const TPair<FName, FWornGear> &Start : RunStart)
         {
             ApplyLostRunTierDrop(Start.Key);
@@ -580,7 +580,7 @@ int32 UPoolSubsystem::PutBackDroppedWornPieces(const TMap<FName, FWornGear> &Run
 int32 UPoolSubsystem::SettleRunSkills(EPoolRunEnding Ending)
 {
     const bool bKeepsFound = Ending != EPoolRunEnding::Quit;
-    const bool bDropsTier = Ending != EPoolRunEnding::Kept;
+    const bool bDropsTier = Ending == EPoolRunEnding::Lost;  // D-300: a quit keeps the run-start tiers
     int32 Kept = 0;
     int32 Lowered = 0;
     for (TPair<FName, FPoolSkills> &Pair : RunStartSkills)
