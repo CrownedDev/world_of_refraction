@@ -547,6 +547,9 @@ void UVendorScreenWidget::RefreshData()
 	case EVendorScreenTab::Release:
 		Page = WoRVendorScreen::BuildReleasePage(World, Payer.Get());
 		break;
+	case EVendorScreenTab::PortalBuy:
+		Page = WoRVendorScreen::BuildPortalShopPage(World, Payer.Get());
+		break;
 	case EVendorScreenTab::Merge:
 		Page = WoRVendorScreen::BuildMergePage(World, MemberKey(), MergeTargets);
 		break;
@@ -622,6 +625,9 @@ void UVendorScreenWidget::RefreshData()
 		break;
 	case EVendorScreenTab::Release:
 		Hints = LOCTEXT("HintsRelease", "{Tabs}  Service        {Confirm}  Release        {Back}  Leave");
+		break;
+	case EVendorScreenTab::PortalBuy:
+		Hints = LOCTEXT("HintsPortalBuy", "{Arrows}  Move        {Confirm}  Buy        {Back}  Leave");
 		break;
 	case EVendorScreenTab::Merge:
 		Hints = LOCTEXT("HintsMerge", "{SubTabs}  Character        {Tabs}  Service        Left / Right  Tier        {Confirm}  Merge        {Back}  Leave");
@@ -900,7 +906,7 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	SetShown(DetailPanel, Focused != nullptr || !Status.IsEmpty() || bConfirmingAll);
 	const bool bBuy = IsBuy();
 	const bool bSlots = IsItemSlots();
-	const bool bSpirit = IsSpiritualistService();
+	const bool bSpirit = IsAskedService();
 	const FVendorScreenRow Row = Focused ? *Focused : FVendorScreenRow();
 	const int32 Count = bBuy || bSpirit ? 1 : WoRVendorScreen::GetTakeCount(Row, bWholeStack);
 	const FText What = Row.Tier.IsEmpty() ? Row.Name : FText::Format(LOCTEXT("NameAndTier", "{0} ({1})"), Row.Name, Row.Tier);
@@ -1145,7 +1151,7 @@ void UVendorScreenWidget::Confirm()
 	}
 	const FVendorScreenRow *Focused = FocusedRow();
 	const bool bSlots = IsItemSlots();
-	const bool bSpirit = IsSpiritualistService();
+	const bool bSpirit = IsAskedService();
 	EVendorService Service = EVendorService::Sell;
 	if (!Focused || (!bSlots && !bSpirit && !WoRVendorScreen::GetService(GetTab(), Service)))
 	{
@@ -1240,7 +1246,7 @@ void UVendorScreenWidget::SyncYesNoBox()
 {
 	const FVendorScreenRow *Focused = FocusedRow();
 	const bool bSlots = IsItemSlots();
-	const bool bSpirit = IsSpiritualistService();
+	const bool bSpirit = IsAskedService();
 	EVendorService Service = EVendorService::Sell;
 	const bool bService = WoRVendorScreen::GetService(GetTab(), Service);
 	const bool bAsking = bConfirmingAll || (bConfirming && Focused && (bSlots || bSpirit || bService));

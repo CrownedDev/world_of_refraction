@@ -253,6 +253,8 @@ TSharedRef<SWidget> URestSpotWidget::RebuildWidget()
 		// D-214
 		ServiceButton = MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ServiceLabel);
 		ServiceButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleServiceClicked);
+		PortalShopButton = MakeRow(WidgetTree, Rows, WoRGameNames::GetMerchantTypeName(EMerchantType::PortalShop));
+		PortalShopButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandlePortalShopClicked);
 		ReviveButton = MakeRow(WidgetTree, Rows, FText::GetEmpty(), &ReviveLabel, &ReviveBadge);
 		ReviveButton->OnClicked.AddDynamic(this, &URestSpotWidget::HandleReviveClicked);
 		InviteButton = MakeRow(WidgetTree, Rows, LOCTEXT("Invite", "Invite"));
@@ -474,6 +476,7 @@ void URestSpotWidget::Refresh()
 	const bool bIsVendor = WoRRestSpot::GetServiceVendor(Service, Vendor);
 	ShowRow(ServiceButton, bIsVendor);
 	ServiceLabel->SetText(bIsVendor ? WoRGameNames::GetMerchantTypeName(Vendor) : FText::GetEmpty());
+	ShowRow(PortalShopButton, Here && Here->IsRunStartSpot());  // S-31
 	const bool bCanRevive = bOnClient ? bHostCanRevive : WoRRestSpot::CanReviveHere(World);
 	const bool bVoteOpen = IsVoteOpen();
 	ShowRow(ReviveButton, bCanRevive || bVoteOpen);
@@ -614,6 +617,11 @@ void URestSpotWidget::RefreshSide()
 	{
 		Heading = ServiceLabel->GetText();
 		Body = FText::Format(LOCTEXT("VendorBody", "Opens the {0}'s screen."), Heading);
+	}
+	else if (IsLit(PortalShopButton))
+	{
+		Heading = WoRGameNames::GetMerchantTypeName(EMerchantType::PortalShop);
+		Body = LOCTEXT("PortalShopBody", "Buy starting equipment and items for this run, with the run's Prisms. What you buy goes to the inventory.");
 	}
 	else if (IsLit(ReviveButton))
 	{
@@ -820,6 +828,17 @@ void URestSpotWidget::HandleServiceClicked()
 	else
 	{
 		UVendorScreenWidget::Open(PC, Vendor);
+	}
+}
+
+void URestSpotWidget::HandlePortalShopClicked()
+{
+	APlayerController *PC = GetOwningPlayer();
+	WoRRestSpot::StepAway(GetWorld());
+	CloseMenu();
+	if (PC)
+	{
+		UVendorScreenWidget::Open(PC, EMerchantType::PortalShop);
 	}
 }
 

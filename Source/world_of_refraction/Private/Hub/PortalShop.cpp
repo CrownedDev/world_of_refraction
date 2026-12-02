@@ -112,6 +112,30 @@ TArray<UEquipmentDataBase *> WoRPortalShop::GetGearForSale(const UTrialRunSubsys
 	return Gear;
 }
 
+TArray<FMerchantStockEntry> WoRPortalShop::GetRunStock(const UTrialRunSubsystem &Run)
+{
+	TArray<FMerchantStockEntry> Stock;
+	for (UEquipmentDataBase *Piece : GetGearForSale(Run))
+	{
+		Stock.AddDefaulted_GetRef().Asset = Piece;
+	}
+	const UClassDefaultLoadoutData *Table = Run.GetClassDefaultLoadouts().IsNull() ? nullptr : Run.GetClassDefaultLoadouts().LoadSynchronous();
+	for (const FCrystalId &Item : Table ? Table->StarterList.Items : TArray<FCrystalId>())
+	{
+		if (Item.Type != ECrystalType::None)
+		{
+			Stock.AddDefaulted_GetRef().Crystal = Item;
+		}
+	}
+	// TODO: apparel once the economy can sell it (no apparel buy path yet; Q-S31).
+	return Stock;
+}
+
+FText WoRPortalShop::GetRunRefusal(const UTrialRunSubsystem *Run)
+{
+	return Run && Run->IsRunActive() ? FText::GetEmpty() : LOCTEXT("OnlyInRun", "The portal shop sells during a run, at its entrance.");
+}
+
 FString WoRPortalShop::GetPortalShopString(const UTrialRunSubsystem &Run)
 {
 	TArray<FString> Lines;

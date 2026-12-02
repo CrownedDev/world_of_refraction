@@ -34,6 +34,7 @@
 #include "Trial/PrebuiltFindData.h"
 #include "Trial/TrialLoot.h"
 #include "Pool/PoolSubsystem.h"
+#include "Hub/PortalShop.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Trial/TrialRunSubsystem.h"
@@ -257,6 +258,8 @@ TArray<EVendorScreenTab> WoRVendorScreen::GetTabs(EMerchantType Vendor)
 				EVendorScreenTab::Curses, EVendorScreenTab::Dismantle, EVendorScreenTab::Merge, EVendorScreenTab::Release};
 	case EMerchantType::CombatMaster:
 		return {EVendorScreenTab::Buy, EVendorScreenTab::SkillUpgrade};
+	case EMerchantType::PortalShop:
+		return {EVendorScreenTab::PortalBuy};  // S-31
 	default:
 		return {EVendorScreenTab::Buy};  // D-193
 	}
@@ -267,6 +270,7 @@ FText WoRVendorScreen::GetTabName(EVendorScreenTab Tab)
 	switch (Tab)
 	{
 	case EVendorScreenTab::Buy:
+	case EVendorScreenTab::PortalBuy:
 		return LOCTEXT("TabBuy", "Buy");
 	case EVendorScreenTab::Sell:
 		return WoRGameNames::GetVendorServiceName(EVendorService::Sell);
@@ -316,6 +320,8 @@ FText WoRVendorScreen::GetVendorLine(EMerchantType Vendor)
 		return LOCTEXT("LineSpiritualist", "evolutions, crystals, repairs");
 	case EMerchantType::CombatMaster:
 		return LOCTEXT("LineCombatMaster", "skills, skill upgrades");
+	case EMerchantType::PortalShop:
+		return LOCTEXT("LinePortalShop", "Entrance rest spot · for this run · goes to the inventory");
 	default:
 		return FText::GetEmpty();
 	}
@@ -328,6 +334,10 @@ FVendorScreenPage WoRVendorScreen::BuildPage(UWorld *World, EMerchantType Vendor
 	if (Tab == EVendorScreenTab::Buy)
 	{
 		return BuildBuyPage(World, nullptr, nullptr, Member, {});
+	}
+	if (Tab == EVendorScreenTab::PortalBuy)
+	{
+		return BuildPortalShopPage(World, nullptr);
 	}
 	if (Tab == EVendorScreenTab::ItemSlots)
 	{
@@ -426,6 +436,61 @@ FVendorScreenPage WoRVendorScreen::BuildBuyPage(UWorld *World, const UMerchantDa
 	{
 		Page.EmptyNote = LOCTEXT("EmptyBuy", "Nothing for sale.");
 	}
+	return Page;
+}
+
+namespace VendorScreenPortal
+{
+	/** Copies of a stock line now: gear in the party's shared store; an item where a buy puts it (the payer's crystal inventory). */
+	int32 CountOwned(const UWorld *World, const AActor *Payer, const FMerchantStockEntry &Entry)
+	{
+		if (Entry.IsCrystalEntry())
+		{
+			const UCrystalInventoryComponent *Items = Payer ? Payer->FindComponentByClass<UCrystalInventoryComponent>() : nullptr;
+			return Items ? Items->GetCount(Entry.Crystal) : 0;
+		}
+		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+		if (!Pool)
+		{
+			return 0;
+		}
+		const UObject *Asset = Entry.Asset;
+		return Pool->GetOwnedWeapons().FilterByPredicate([Asset](const FWeaponInventoryEntry &Owned) { return Owned.Weapon == Asset; }).Num() +
+			   Pool->GetOwnedRings().FilterByPredicate([Asset](const FRingInventoryEntry &Owned) { return Owned.Ring == Asset; }).Num();
+	}
+}
+
+FVendorScreenPage WoRVendorScreen::BuildPortalShopPage(UWorld *World, AActor *Payer)
+{
+	using namespace VendorScreenBuild;
+
+	FVendorScreenPage Page;
+	UEconomyService *Economy = EconomyOf(World);
+	const UTrialRunSubsystem *Run = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	if (Economy && Run)
+	{
+		const FText Closed = WoRPortalShop::GetRunRefusal(Run);
+		const ECurrencyType Place = UEconomyService::GetPlaceCurrency(World);
+		const UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Payer);
+		const int32 Balance = Wallet ? Wallet->GetBalance(Place) : 0;
+		for (const FMerchantStockEntry &Entry : WoRPortalShop::GetRunStock(*Run))
+		{
+			FVendorScreenRow &Line = Page.Rows.Add_GetRef(MakeStockRow(World, Entry, NAME_None));
+			const FPurchaseCost Cost = Economy->PreviewCartCost({Entry});
+			Line.Pay = CostText(Cost, Place);
+			Line.Refusal = !Closed.IsEmpty() ? Closed : BuyRefusal(*Economy, Payer, Entry, NAME_None, {});
+			const int32 Owned = VendorScreenPortal::CountOwned(World, Payer, Entry);
+			Line.Changes.Add({LOCTEXT("ChangeInInventory", "In the inventory"), FText::AsNumber(Owned), FText::AsNumber(Owned + FMath::Max(1, Entry.Count))});
+			Line.Changes.Add({WoRGameNames::GetCurrencyName(Place), FText::AsNumber(Balance), FText::AsNumber(Balance - Cost.Prisms), Line.Refusal.IsEmpty()});
+		}
+	}
+	if (Page.Rows.IsEmpty())
+	{
+		Page.EmptyNote = LOCTEXT("EmptyBuy", "Nothing for sale.");
+	}
+	// Q-S31: the economy marks gear bought in a run to go at its end (S-19); items count as the run's finds (kept on an extract).
+	Page.Rule = LOCTEXT("RulePortalShop", "Goes to the party inventory; give it to anyone from there. Gear bought here leaves when the run ends.");
 	return Page;
 }
 
@@ -1101,6 +1166,8 @@ FText WoRVendorScreen::GetConfirmText(EVendorScreenTab Tab, const FVendorScreenR
 	case EVendorScreenTab::SkillUpgrade:
 		return FText::Format(LOCTEXT("ConfirmUpgrade", "Upgrade {0} from {1} to {2} for {3}?"), Row.Name, WoRGameNames::GetTierLetter(Row.Row.Tier),
 							 WoRGameNames::GetTierLetter(Row.UpgradeTo), Row.Pay);
+	case EVendorScreenTab::PortalBuy:
+		return FText::Format(LOCTEXT("ConfirmPortalBuy", "Buy {0} for {1}?"), Row.Name, Row.Pay);
 	default:
 		return FText::GetEmpty();
 	}
@@ -1115,6 +1182,11 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		return Row.Refusal;
 	}
 	const FText Failed = LOCTEXT("ServiceDidntGoThrough", "Couldn't do that.");
+	if (Tab == EVendorScreenTab::PortalBuy)
+	{
+		UEconomyService *Economy = VendorScreenBuild::EconomyOf(World);
+		return Economy && Economy->Purchase(Payer, {Row.Stock}) ? FText::GetEmpty() : Failed;  // S-31: the payer's inventory, the run's Prisms
+	}
 	if (Tab == EVendorScreenTab::Repair)
 	{
 		UParty *Party = PartyOf(World);
@@ -1229,6 +1301,8 @@ FText WoRVendorScreen::GetDoneText(EVendorScreenTab Tab, const FVendorScreenRow 
 	case EVendorScreenTab::Upgrade:
 	case EVendorScreenTab::SkillUpgrade:
 		return FText::Format(LOCTEXT("DoneUpgrade", "{0} is now {1}."), Row.Name, WoRGameNames::GetTierLetter(Row.UpgradeTo));
+	case EVendorScreenTab::PortalBuy:
+		return LOCTEXT("DonePortalBuy", "Bought. It's in the inventory.");
 	default:
 		return FText::GetEmpty();
 	}
@@ -1388,7 +1462,7 @@ TArray<FPauseMenuChip> WoRVendorScreen::BuildChips(const UWorld *World)
 bool WoRVendorScreen::HasTileGrid(EVendorScreenTab Tab)
 {
 	return Tab == EVendorScreenTab::Buy || Tab == EVendorScreenTab::Sell || Tab == EVendorScreenTab::Dismantle || Tab == EVendorScreenTab::Upgrade ||
-		   Tab == EVendorScreenTab::SkillUpgrade;
+		   Tab == EVendorScreenTab::SkillUpgrade || Tab == EVendorScreenTab::PortalBuy;
 }
 
 TArray<FVendorGridFilter> WoRVendorScreen::GetGridFilters(const TArray<FVendorScreenRow> &Rows)
@@ -1484,11 +1558,13 @@ FString WoRVendorScreen::GetVendorScreenString(UWorld *World, EMerchantType Vend
 									   Row.Refusal.IsEmpty() ? *Row.Pay.ToString() : *FString::Printf(TEXT("no: %s"), *Row.Refusal.ToString()));
 			}
 		};
-		if (Tab == EVendorScreenTab::ItemSlots || Tab == EVendorScreenTab::Repair || Tab == EVendorScreenTab::Curses || Tab == EVendorScreenTab::Release)
+		if (Tab == EVendorScreenTab::ItemSlots || Tab == EVendorScreenTab::Repair || Tab == EVendorScreenTab::Curses || Tab == EVendorScreenTab::Release ||
+			Tab == EVendorScreenTab::PortalBuy)
 		{
 			AddRows(LOCTEXT("WholeParty", "the party"), Tab == EVendorScreenTab::ItemSlots ? BuildItemSlotsPage(World, Payer)
 														: Tab == EVendorScreenTab::Repair  ? BuildRepairPage(World, Payer)
 														: Tab == EVendorScreenTab::Release ? BuildReleasePage(World, Payer)
+														: Tab == EVendorScreenTab::PortalBuy ? BuildPortalShopPage(World, Payer)
 																						   : BuildCursesPage(World, Payer));
 			continue;
 		}
@@ -1507,7 +1583,7 @@ static FAutoConsoleCommandWithWorld GVendorScreenPrintCommand(
 	FConsoleCommandWithWorldDelegate::CreateLambda([](UWorld *World)
 	{
 		const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
-		for (const EMerchantType Vendor : {EMerchantType::Blacksmith, EMerchantType::Jeweler, EMerchantType::Spiritualist})
+		for (const EMerchantType Vendor : {EMerchantType::Blacksmith, EMerchantType::Jeweler, EMerchantType::Spiritualist, EMerchantType::PortalShop})
 		{
 			UE_LOG(LogWoRUI, Display, TEXT("%s"), *WoRVendorScreen::GetVendorScreenString(World, Vendor, PC ? PC->GetPawn() : nullptr));
 		}

@@ -32,12 +32,17 @@
 #include "UI/Menus/VendorScreenModel.h"
 #include "UI/Menus/VendorScreenWidget.h"
 #include "UI/Menus/YesNoBox.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
+#include "Trial/TrialData.h"
+#include "Trial/TrialGate.h"
+#include "Trial/TrialRunSubsystem.h"
 
 namespace
 {
 	constexpr int32 VENDOR_SCREEN_GEM_COUNT = 3;
 	const FCrystalId VENDOR_SCREEN_GEM(ECrystalType::Garnet, EItemTier::F_Tier);
 	constexpr int32 VENDOR_SCREEN_WALLET = 100000;
+	constexpr int32 VENDOR_SCREEN_RUN_SEED = 31;
 	constexpr int32 VENDOR_SCREEN_SPEAR_ROW = 0;
 	constexpr int32 VENDOR_SCREEN_GEM_ROW = 1;
 	constexpr int32 VENDOR_SCREEN_STOCK_ROWS = 2;
@@ -361,6 +366,52 @@ void FVendorScreenSpec::Define()
 		TestTrue(TEXT("paid"), Money() < Before);
 		TestTrue(TEXT("the spear is the member's"), Owns(Key(), Spear));
 		TestFalse(TEXT("the screen says what happened"), Screen->GetStatus().IsEmpty());
+	});
+
+	It("S-31: the portal shop sells the starter list in a run only; A asks (No lit), Yes buys one into the payer's inventory, marked to go at run end", [this]()
+	{
+		UTrialRunSubsystem *Run = TestWorld->GetSubsystem<UTrialRunSubsystem>();
+		UClassDefaultLoadoutData *Table = NewObject<UClassDefaultLoadoutData>(GetTransientPackage());
+		if (!Inventory || !TestTrue(TEXT("setup"), Run && Table)) return;
+		Table->StarterList.Weapons = {Spear};
+		Table->StarterList.Items = {VENDOR_SCREEN_GEM};
+		Run->SetClassDefaultLoadouts(Table);
+		TestTrue(TEXT("one tab, the portal buy"), WoRVendorScreen::GetTabs(EMerchantType::PortalShop) == TArray<EVendorScreenTab>({EVendorScreenTab::PortalBuy}));
+		TestTrue(TEXT("a tile grid"), WoRVendorScreen::HasTileGrid(EVendorScreenTab::PortalBuy));
+
+		const FVendorScreenPage Hub = WoRVendorScreen::BuildPortalShopPage(World(), Payer());
+		if (!TestEqual(TEXT("the starter weapon and item"), Hub.Rows.Num(), VENDOR_SCREEN_STOCK_ROWS)) return;
+		TestFalse(TEXT("outside a run: refused, with the reason"), Hub.Rows[VENDOR_SCREEN_SPEAR_ROW].Refusal.IsEmpty());
+
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), VENDOR_SCREEN_RUN_SEED, INDEX_NONE, ETrialDifficulty::Medium, {}, {}, {});
+		Pool->BeginRunLayer();
+		Wallet()->Add(ECurrencyType::Gold, VENDOR_SCREEN_WALLET);
+		const FVendorScreenPage InRun = WoRVendorScreen::BuildPortalShopPage(World(), Payer());
+		const FVendorScreenRow &SpearRow = InRun.Rows[VENDOR_SCREEN_SPEAR_ROW];
+		TestTrue(TEXT("in a run with Prisms: open"), SpearRow.Refusal.IsEmpty());
+		TestFalse(TEXT("priced"), SpearRow.Pay.IsEmpty());
+		if (!TestEqual(TEXT("two changes: the inventory and the wallet"), SpearRow.Changes.Num(), 2)) return;
+		TestEqual(TEXT("in the inventory 0"), SpearRow.Changes[0].Old.ToString(), FString(TEXT("0")));
+		TestEqual(TEXT("to 1"), SpearRow.Changes[0].New.ToString(), FString(TEXT("1")));
+		TestEqual(TEXT("the wallet now"), SpearRow.Changes[1].Old.ToString(), FText::AsNumber(VENDOR_SCREEN_WALLET).ToString());
+
+		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::PortalBuy, EMerchantType::PortalShop);
+		if (!TestNotNull(TEXT("screen created"), Screen)) return;
+		TestTrue(TEXT("opens on the portal buy"), Screen->GetTab() == EVendorScreenTab::PortalBuy);
+		const int32 Before = Wallet()->GetBalance(ECurrencyType::Gold);
+		Screen->SelectRow(VENDOR_SCREEN_SPEAR_ROW);
+		Screen->Confirm();
+		TestTrue(TEXT("A asks with the Yes / No box, No lit"), Screen->IsConfirming() && Screen->GetYesNoBox() && Screen->GetYesNoBox()->IsOpen() && !Screen->GetYesNoBox()->IsYesLit());
+		TestTrue(TEXT("no cart"), Screen->GetCart().IsEmpty());
+		TestFalse(TEXT("nothing bought yet"), Owns(Key(), Spear));
+		AnswerYes(Screen);
+		TestTrue(TEXT("Yes buys it for the payer"), Owns(Key(), Spear));
+		TestTrue(TEXT("paid in the run's Prisms"), Wallet()->GetBalance(ECurrencyType::Gold) < Before);
+		TestEqual(TEXT("says it is in the inventory"), Screen->GetStatus().ToString(), FString(TEXT("Bought. It's in the inventory.")));
+		const FWeaponInventoryEntry *Bought = Pool->GetOwnedWeapons().FindByPredicate([this](const FWeaponInventoryEntry &E) { return E.Weapon == Spear; });
+		TestTrue(TEXT("marked to go at the run's end (S-19)"), Bought && Pool->GetRunMarks().FindRef(Bought->PersistentID).bBought);
+		TestEqual(TEXT("the row now says 1 to 2"), Screen->GetPage().Rows[VENDOR_SCREEN_SPEAR_ROW].Changes[0].New.ToString(), FString(TEXT("2")));
+		Pool->EndRunLayer();
 	});
 
 	It("B-608: a click on a Buy row only selects it, its + adds; on another service a click on the selected row is A", [this]()
