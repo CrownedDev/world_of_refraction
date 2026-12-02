@@ -130,6 +130,16 @@ void FTrialKitSightSpec::Define()
 		TestEqual(TEXT("no zone tiers: no crystal can drop, so no crystal tile"), Tag.Tiles.Num(), 2);
 	});
 
+	It("S-49: the Appraise hint shows only with the skill and an enemy in range; no pawn, no target",[this]()
+	{
+		const float Near = TrialKitSight::FIELD_RANGE * 0.5f;
+		TestFalse(TEXT("no skill: no hint"), TrialKitSight::ShouldHintAppraise(EKitSight::None, Near));
+		TestFalse(TEXT("too far: no hint"), TrialKitSight::ShouldHintAppraise(EKitSight::Field, TrialKitSight::FIELD_RANGE + 1.0f));
+		TestTrue(TEXT("in range at the edge"), TrialKitSight::ShouldHintAppraise(EKitSight::Field, TrialKitSight::FIELD_RANGE));
+		TestTrue(TEXT("always on hints too"), TrialKitSight::ShouldHintAppraise(EKitSight::AlwaysOn, Near));
+		TestNull(TEXT("no pawn: no target"), TrialKitSight::FindAppraiseHintTarget(nullptr));
+	});
+
 	It("refuses the field use without the skill, out of range or short of EP; the run remembers a type until it ends", [this]()
 	{
 		const float Near = TrialKitSight::FIELD_RANGE * 0.5f;

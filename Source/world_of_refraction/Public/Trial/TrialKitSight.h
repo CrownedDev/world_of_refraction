@@ -9,6 +9,7 @@
 #include "UI/WoRIcon.h"
 
 class AActor;
+class APawn;
 class APlayerController;
 class UCharacterData;
 class UPoolSubsystem;
@@ -54,6 +55,10 @@ namespace TrialKitSight
 
 	WORLD_OF_REFRACTION_API FText GetFieldRefusal(EKitSight Sight, int32 CurrentEP, float Distance);
 
+	/** S-49: the field hint shows for a character with Appraise near an unbeaten enemy; EP is checked when it is used. */
+	WORLD_OF_REFRACTION_API bool ShouldHintAppraise(EKitSight Sight, float Distance);
+	/** S-49: the enemy the Appraise hint shows over (the nearest unbeaten one in range), else null. */
+	WORLD_OF_REFRACTION_API const AActor *FindAppraiseHintTarget(const APawn *Pawn);
 	WORLD_OF_REFRACTION_API FText UseOnNearestEnemy(APlayerController *PC);
 
 	WORLD_OF_REFRACTION_API FString GetKitSightString(const UWorld *World);

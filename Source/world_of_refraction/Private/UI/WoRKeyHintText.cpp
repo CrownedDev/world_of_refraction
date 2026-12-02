@@ -48,6 +48,7 @@ namespace WoRKeyHintsTable
 			{TEXT("Skills"), LOCTEXT("SkillsPad", "R3"), LOCTEXT("SkillsKey", "K"), EWoRKeyCapStyle::Framed, EKeys::K},
 			{TEXT("Arrows"), LOCTEXT("ArrowsPad", "D-pad"), LOCTEXT("ArrowsKey", "Arrows"), EWoRKeyCapStyle::Framed, EKeys::Invalid},
 			{TEXT("Interact"), LOCTEXT("InteractPad", "X"), LOCTEXT("InteractKey", "E"), EWoRKeyCapStyle::FaceX, EKeys::Invalid},
+			{TEXT("Appraise"), LOCTEXT("AppraisePad", "D-pad Down"), LOCTEXT("AppraiseKey", "F"), EWoRKeyCapStyle::Framed, EKeys::Invalid},  // S-49
 			{TEXT("ViewButton"), LOCTEXT("ViewButtonPad", "View"), LOCTEXT("ViewButtonKey", "Tab"), EWoRKeyCapStyle::Framed, EKeys::Invalid},
 			{TEXT("Help"), LOCTEXT("HelpPad", "View"), LOCTEXT("HelpKey", "H"), EWoRKeyCapStyle::Framed, EKeys::H},
 			{TEXT("Details"), LOCTEXT("DetailsPad", "R3"), LOCTEXT("DetailsKey", "V"), EWoRKeyCapStyle::Framed, EKeys::V},

@@ -28,6 +28,9 @@ public:
 	/** Replaces a tag already open. Enemy: the actor the tag floats over. */
 	static UAppraiseTagWidget *Open(APlayerController *PC, const FAppraiseTag &Tag, AActor *Enemy);
 
+	/** S-49: the tag open now, else null (the Appraise key closes it; the hint hides under it). */
+	static UAppraiseTagWidget *GetOpen();
+
 	void Close();
 	void MoveLit(int32 Step);
 	int32 GetLit() const { return Lit; }
