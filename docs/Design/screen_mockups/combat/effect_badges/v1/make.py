@@ -99,19 +99,21 @@ def glyph(name, colour, h):
     return solid
 
 
-def mark(d, x, y, kind):
-    d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=(12, 13, 18, 245), outline=(70, 74, 86, 255))
+def mark(d, x, y, kind, k=1):
+    d.ellipse((x - 9 * k, y - 9 * k, x + 9 * k, y + 9 * k), fill=(12, 13, 18, 245), outline=(70, 74, 86, 255), width=k)
     if kind in ("up", "down"):
-        s, c = 5, UP if kind == "up" else DOWN
-        pts = [(x - s, y + 3), (x + s, y + 3), (x, y - 4)] if kind == "up" else [(x - s, y - 3), (x + s, y - 3), (x, y + 4)]
+        s, c = 5 * k, UP if kind == "up" else DOWN
+        pts = [(x - s, y + 3 * k), (x + s, y + 3 * k), (x, y - 4 * k)] if kind == "up" else \
+            [(x - s, y - 3 * k), (x + s, y - 3 * k), (x, y + 4 * k)]
         d.polygon(pts, fill=c + (255,))
     elif kind in ("plus", "minus"):
-        d.text((x, y - 1), "+" if kind == "plus" else "−", font=F(16, True), fill=(UP if kind == "plus" else DOWN) + (255,),
+        d.text((x, y - k), "+" if kind == "plus" else "−", font=F(16 * k, True), fill=(UP if kind == "plus" else DOWN) + (255,),
                anchor="mm")
     elif kind == "immune":
-        d.polygon([(x - 5, y - 5), (x + 5, y - 5), (x + 5, y), (x, y + 6), (x - 5, y)], fill=GUARD + (255,))
+        d.polygon([(x - 5 * k, y - 5 * k), (x + 5 * k, y - 5 * k), (x + 5 * k, y), (x, y + 6 * k), (x - 5 * k, y)],
+                  fill=GUARD + (255,))
     elif kind == "clear":
-        d.text((x, y - 1), "×", font=F(16, True), fill=HEAL + (255,), anchor="mm")
+        d.text((x, y - k), "×", font=F(16 * k, True), fill=HEAL + (255,), anchor="mm")
 
 
 def pop(im, cx, cy, icon, tint, kind):
@@ -154,6 +156,38 @@ def sheet():
     return im
 
 
+BAKE_DIR = os.path.join(HERE, "..", "..", "..", "..", "..", "..", "SourceArt", "UI", "Deckbuilder", "icons")
+BAKE_SIZE, BAKE_SCALE, MARK_SCALE = 128, 3, 2  # existing effect_* icons are 96 px tall; mark kept readable at 20 px
+
+
+def snake(kind):
+    return "".join("_" + c.lower() if c.isupper() and i else c.lower() for i, c in enumerate(kind))
+
+
+def bake():
+    """One PNG per (icon, tint, mark), named after the first kind using it; returns {kind: file stem}.
+    Only the baked PNGs are committed (brain, 2026-12-02), not the pack's source icons."""
+    files, by_kind = {}, {}
+    for _, kinds in FAMILIES:
+        for kind, icon, tint, mk in kinds:
+            key = (icon, tint, mk)
+            if key not in files:
+                files[key] = "effect_" + snake(kind)
+                im = Image.new("RGBA", (BAKE_SIZE, BAKE_SIZE), (0, 0, 0, 0))
+                g = glyph(icon, tint, 32 * BAKE_SCALE)
+                im.alpha_composite(g, ((BAKE_SIZE - g.width) // 2, BAKE_SIZE - g.height - 4))
+                if mk:
+                    r = 9 * MARK_SCALE
+                    mark(ImageDraw.Draw(im), BAKE_SIZE - r - 1, r + 1, mk, MARK_SCALE)
+                im.save(os.path.join(BAKE_DIR, files[key] + ".png"))
+            by_kind[kind] = files[key]
+    return by_kind
+
+
 if __name__ == "__main__":
-    sheet().convert("RGB").save(os.path.join(HERE, "effects_options.png"))
-    print("ok")
+    if sys.argv[1:] == ["bake"]:
+        for k, v in bake().items():
+            print(k, v)
+    else:
+        sheet().convert("RGB").save(os.path.join(HERE, "effects_options.png"))
+        print("ok")
