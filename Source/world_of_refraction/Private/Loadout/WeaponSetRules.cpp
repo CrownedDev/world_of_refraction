@@ -84,7 +84,8 @@ int32 WeaponSetRules::GetSetTierSlots(const FWeaponLoadoutEntry &Set)
 {
 	const int32 TierSlots = IsValidPair(Set) && !IsShieldPair(Set) ? GetPairTierSlots(Set.WeaponEntry.Tier, Set.OffHandEntry.Tier)
 																	: CrystalEffectTable::SlotsForContainerTier(Set.WeaponEntry.Tier);
-	// D-305: the D-175 table stays (it also sets every F weapon's attachments); only a Gate starting set gets the floor
+	// D-305: the D-175 table stays (it also sets every F weapon's attachments); only a Gate starting set gets the floor,
+	// read from its main hand (the kit mints a set's pieces together)
 	return Set.WeaponEntry.Weapon && Set.WeaponEntry.bGateStarter ? FMath::Max(TierSlots, STARTER_SET_MIN_SKILL_SLOTS) : TierSlots;
 }
 

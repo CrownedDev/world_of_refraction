@@ -22,8 +22,9 @@ int32 FWeaponLoadoutEntry::GetLockedAbilityCount() const
 
 int32 FWeaponLoadoutEntry::GetCustomizableAbilityCount() const
 {
+    const int32 StarterFloor = WeaponEntry.bGateStarter ? WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS : 0;  // D-305
     const int32 Cap = WeaponEntry.Weapon
-                          ? CrystalEffectTable::SlotsForContainerTier(WeaponEntry.Tier)
+                          ? FMath::Max(CrystalEffectTable::SlotsForContainerTier(WeaponEntry.Tier), StarterFloor)
                           : LoadoutConstants::MAX_WEAPON_ABILITIES;
     return Cap - GetLockedAbilityCount();
 }
