@@ -66,7 +66,8 @@ void FGateKitV5Spec::Define()
 		TestEqual(TEXT("its name"), Entry->Name.ToString(), FString(TEXT("Starter Sword")));
 		TestEqual(TEXT("one of two skills picked"), Entry->Chip.ToString(), FString::Printf(TEXT("Skills 1/%d"), StartKitRules::GENERIC_SKILLS));
 		const FLoadoutV6Row *AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
-		TestTrue(TEXT("+ Add gear is dim until cells buy starting gear"), AddGear && AddGear->bDim);
+		// S-33f (D-293.1): cells buy starting gear; a ring still fits a Generic's cells left
+		TestTrue(TEXT("+ Add gear is open while the cells buy more gear"), AddGear && !AddGear->bDim);
 
 		const FLoadoutV6SetView View = WoRGateKitV5::BuildSetView(ECharacterClass::Generic, ESpellElement::None, Pick, *Entry);
 		TestEqual(TEXT("Main hand, Off hand, Augment, Augment"), View.Pieces.Num(), 4);
@@ -303,6 +304,77 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("A on the lit slot's own item takes it out"), WoRGateKitV5::PutItem(Pick, 0, Tiles[1]));
 		TestTrue(TEXT("potion left"), Pick.Items.Num() == 1 && Pick.Items[0] == Potion);
 		TestFalse(TEXT("no slot past the item slots"), WoRGateKitV5::PutItem(Pick, StartKitRules::STARTER_ITEM_KINDS, Tiles[1]));
+	});
+
+	It("S-33f: + Add gear buys a set with the cells left, within the class's limits; A on a set's ticked piece takes it out, never the last", [this]()
+	{
+		UWeaponData *Sword = NewNamed<UWeaponData>(TEXT("Sword"));
+		URingData *RingA = NewNamed<URingData>(TEXT("Ring A"));
+		FClassStarterList List;
+		List.Weapons = {Sword};
+		List.Adapters = {RingA};
+		Pick.Weapon = Sword;
+		const FLoadoutClassLimits Generic = LoadoutClassTable::Get(ECharacterClass::Generic);
+		TestEqual(TEXT("cells left: the budget less the sword"), WoRGateKitV5::GetCellsLeft(ECharacterClass::Generic, Pick), Generic.Budget - Generic.WeaponCost);
+
+		TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		if (!TestNotNull(TEXT("+ Add gear"), AddGear))
+		{
+			return;
+		}
+		TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *AddGear);
+		if (!TestTrue(TEXT("one tab: Adapter (the weapon place is taken)"), Tabs.Num() == 1 && Tabs[0].Slot == ELoadoutV6GearSlot::Adapter))
+		{
+			return;
+		}
+		const TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *AddGear, ELoadoutV6GearSlot::Adapter);
+		TestTrue(TEXT("the starter ring, not ticked"), Tiles.Num() == 1 && !Tiles[0].bInSet);
+		TestTrue(TEXT("the ring is bought"), Tiles.Num() == 1 && WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *AddGear, ELoadoutV6GearSlot::Adapter, Tiles[0]));
+		TestEqual(TEXT("its cells spent"), WoRGateKitV5::GetCellsUsed(ECharacterClass::Generic, Pick), Generic.WeaponCost + Generic.AdapterCost);
+
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		TestTrue(TEXT("+ Add gear dims: a Generic carries one ring and no second weapon yet"), AddGear && AddGear->bDim && !AddGear->Line.IsEmpty());
+		const FLoadoutV6Row *Weapon = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		const FLoadoutV6Row *Ring = FindRow(Rows, ELoadoutV6RowKind::Entry, 1);
+		if (!TestTrue(TEXT("the weapon set, then the ring set"), Weapon && Ring && WoRGateKitV5::IsWeaponEntry(*Weapon) && !WoRGateKitV5::IsWeaponEntry(*Ring)))
+		{
+			return;
+		}
+		TestTrue(TEXT("a Generic's ring set shows Adapter and Crystal"), WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *Ring).Num() == 2);
+		const TArray<FGateKitV5Tile> WeaponTiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Weapon, ELoadoutV6GearSlot::MainHand);
+		TestFalse(TEXT("a Generic's weapon set can't be taken out"), WeaponTiles.Num() == 1 && WeaponTiles[0].bInSet &&
+				  WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Weapon, ELoadoutV6GearSlot::MainHand, WeaponTiles[0]));
+		const TArray<FGateKitV5Tile> RingTiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Ring, ELoadoutV6GearSlot::Adapter);
+		TestTrue(TEXT("A on the ticked ring takes the ring set out"), RingTiles.Num() == 1 && RingTiles[0].bInSet &&
+				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Ring, ELoadoutV6GearSlot::Adapter, RingTiles[0]));
+		TestTrue(TEXT("the weapon stays, the ring goes, its cells free"), Pick.Weapon == Sword && Pick.Adapters.IsEmpty() &&
+				 WoRGateKitV5::GetCellsLeft(ECharacterClass::Generic, Pick) == Generic.Budget - Generic.WeaponCost);
+
+		// a Resonator: rings at one cell each until the cells run out; its weapon may go, its last ring stays
+		Pick = FStartKitPick();
+		const FLoadoutClassLimits Resonator = LoadoutClassTable::Get(ECharacterClass::Resonator);
+		Pick.Weapon = Sword;
+		Pick.Adapters = {RingA};
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, Owned);
+		Weapon = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		Ring = FindRow(Rows, ELoadoutV6RowKind::Entry, 1);
+		TestTrue(TEXT("a Resonator's weapon set can go, its last ring can't"), Weapon && Ring && WoRGateKitV5::CanTakeOut(ECharacterClass::Resonator, Pick, *Weapon) &&
+				 !WoRGateKitV5::CanTakeOut(ECharacterClass::Resonator, Pick, *Ring));
+		Pick = FStartKitPick();
+		while (Pick.Adapters.Num() < Resonator.Budget)
+		{
+			Pick.Adapters.Add(RingA);
+		}
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, Owned);
+		AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		TestEqual(TEXT("no cells left"), WoRGateKitV5::GetCellsLeft(ECharacterClass::Resonator, Pick), 0);
+		TestTrue(TEXT("+ Add gear dims with no tabs"), AddGear && AddGear->bDim && WoRGateKitV5::BuildGearTabs(ECharacterClass::Resonator, Pick, *AddGear).IsEmpty());
+		Pick = FStartKitPick();
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Caster, ESpellElement::Fire, Pick, Owned);
+		AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		TestTrue(TEXT("a Caster's + Add gear stays locked"), AddGear && AddGear->bDim && WoRGateKitV5::BuildGearTabs(ECharacterClass::Caster, Pick, *AddGear).IsEmpty());
 	});
 
 	It("S-33 step 2: maps each v5 row to the old row page's row for the same pick", [this]()

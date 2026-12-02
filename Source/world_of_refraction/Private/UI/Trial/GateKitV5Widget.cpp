@@ -16,6 +16,7 @@
 #include "Engine/GameInstance.h"
 #include "Equipment/Crystals/CrystalDescription.h"
 #include "Equipment/EquipmentDataBase.h"
+#include "Equipment/Weapons/WeaponData.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -225,13 +226,13 @@ void UGateKitV5Widget::PressSelect()
 {
 	const FGateKitMember *Member = GetMember();
 	const FLoadoutV6Row *Lit = GetLitRow();
-	// + Add gear has nothing to open yet; a dim item (none left) still opens, to change it
-	if (!Member || !Lit || Lit->Kind == ELoadoutV6RowKind::AddGear)
+	// a dim item (none left) still opens, to change it
+	if (!Member || !Lit)
 	{
 		return;
 	}
 	// S-33 step 3: A on a gear entry opens its gear view (BUILD.md §1); step 4: the Innate entry, with no gear, its skills view (§2);
-	// step 5: an item row or + Add item the item picker on that slot
+	// step 5: an item row or + Add item the item picker on that slot; S-33f: + Add gear the gear view of what the cells still buy
 	const bool bItemRow = Lit->Kind == ELoadoutV6RowKind::Item || Lit->Kind == ELoadoutV6RowKind::AddItem;
 	const bool bGear = !bItemRow && !WoRGateKitV5::BuildGearTabs(Member->Class, Pick, *Lit).IsEmpty();
 	if (bItemRow || bGear || !WoRGateKitV5::BuildSkillTabs(Member->Class, Pick, *Lit).IsEmpty())
@@ -251,6 +252,11 @@ void UGateKitV5Widget::PressSelect()
 		UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s view on %s: %d tabs, %d choices"), bItems ? TEXT("Items") : bSkills ? TEXT("Skills") : TEXT("Gear"), *Lit->Name.ToString(),
 			   GearTabs.Num(), GearTiles.Num());
 		Refresh();
+		return;
+	}
+	// a dim + Add gear (no cells, or a Caster's) has nothing to open
+	if (Lit->Kind == ELoadoutV6RowKind::AddGear)
+	{
 		return;
 	}
 	// OBSOLETE (S-33 step 5): every row but + Add gear has its v5 view now; the old row page stays reachable here, and v5's
@@ -381,6 +387,10 @@ void UGateKitV5Widget::PressPut()
 		return;
 	}
 	bool bPut = false;
+	// S-33f: a set bought on + Add gear, or one taken out with A on its ticked piece, changes the entries: back to the overview
+	const FGateKitV5Tile Put = GearTiles[GearTile];
+	const bool bNewSet = !bItems && !bSkills && Rows.IsValidIndex(GearRow) && Rows[GearRow].Kind == ELoadoutV6RowKind::AddGear;
+	const bool bSetsChange = bNewSet || (!bItems && !bSkills && Put.bInSet);
 	if (bItems)
 	{
 		bPut = WoRGateKitV5::PutItem(Pick, GetTargetPlace(), GearTiles[GearTile]);
@@ -401,8 +411,20 @@ void UGateKitV5Widget::PressPut()
 	}
 	// saved at once, as the old row page (BUILD.md: saving stays immediate)
 	WoRGateKit::Save(GetGameInstance(), *Member, Pick);
-	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s: put %s in %s"), *Member->Key.ToString(), *GearTiles[GearTile].Name.ToString(), *GearTabs[GearTab].Label.ToString());
+	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s: %s %s in %s"), *Member->Key.ToString(), bSetsChange && !bNewSet ? TEXT("took out the set of") : TEXT("put"),
+		   *Put.Name.ToString(), *GearTabs[GearTab].Label.ToString());
 	RefreshData();
+	if (bSetsChange)
+	{
+		// the new set lit (a weapon set is listed first, a ring last among the entries); after a take out, the set above it
+		const bool bAbove = !bNewSet && Rows.IsValidIndex(Row - 1) && Rows[Row - 1].Kind == ELoadoutV6RowKind::Entry;
+		const int32 NewRow = !bNewSet ? (bAbove ? Row - 1 : INDEX_NONE)
+							 : Cast<UWeaponData>(Put.Piece) ? Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return WoRGateKitV5::IsWeaponEntry(Each); })
+															: Rows.FindLastByPredicate([](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::Entry; });
+		Row = NewRow != INDEX_NONE ? NewRow : Row;
+		LeaveGear();
+		return;
+	}
 	RefreshGearTiles();
 	Refresh();
 }
@@ -871,7 +893,11 @@ void UGateKitV5Widget::RefreshDetails(const FLoadoutV6SetView *View)
 	using namespace GateKitV5ScreenStyle;
 	const FLoadoutV6Row *Lit = GetLitRow();
 	FText Hint;
-	if (Lit && Lit->Kind != ELoadoutV6RowKind::AddGear)
+	if (Lit && Lit->Kind == ELoadoutV6RowKind::AddGear)
+	{
+		Hint = Lit->bDim ? FText::GetEmpty() : LOCTEXT("HintAddGear", "{Confirm}: buy starting gear with your cells.");
+	}
+	else if (Lit)
 	{
 		Hint = View												   ? LOCTEXT("HintEntry", "{Confirm}: change its pieces and skills.")
 			   : Lit->Kind == ELoadoutV6RowKind::Item || Lit->Kind == ELoadoutV6RowKind::AddItem ? LOCTEXT("HintItem", "{Confirm}: change the items you start with.")
@@ -952,7 +978,13 @@ void UGateKitV5Widget::RefreshGear()
 	}
 	else if (!bEmptyTab)
 	{
-		Hint = LOCTEXT("GearHint", "{Confirm} puts the piece in; the ticked one is in the set. Saved at once.");
+		const FGateKitMember *Member = GetMember();
+		const FLoadoutV6Row *Set = Rows.IsValidIndex(GearRow) ? &Rows[GearRow] : nullptr;
+		// S-33f: + Add gear buys a new set; A on the ticked piece takes the set out (never the last)
+		Hint = Set && Set->Kind == ELoadoutV6RowKind::AddGear ? LOCTEXT("GearHintAdd", "{Confirm} buys the piece as a new set with your cells. Saved at once.")
+			   : Member && Set && WoRGateKitV5::CanTakeOut(Member->Class, Pick, *Set)
+				   ? LOCTEXT("GearHintTakeOut", "{Confirm} puts the piece in; on the ticked one, {Confirm} takes the set out and frees its cells. Saved at once.")
+				   : LOCTEXT("GearHint", "{Confirm} puts the piece in; the ticked one is in the set. Saved at once.");
 	}
 	WoRKeyHints::SetHint(GearHintText, Hint);
 	SetShown(GearHintText, !Hint.IsEmpty());
@@ -1003,6 +1035,16 @@ void UGateKitV5Widget::RefreshGearDetails()
 		Notes.Add(Tile->Number == Target + 1 ? LOCTEXT("ItemTakeOut", "{Confirm}: take it out")
 				  : Tile->Number > 0		 ? FText::Format(LOCTEXT("SkillSwap", "{Confirm}: swap it into {Place}"), Args)
 											 : FText::Format(LOCTEXT("SkillPut", "{Confirm}: put in as {Place}"), Args));
+	}
+	// S-33f: what A does in the gear view of + Add gear, and on a set's ticked piece
+	const FLoadoutV6Row *Set = Rows.IsValidIndex(GearRow) ? &Rows[GearRow] : nullptr;
+	if (Tile && !IsNumbered() && Set && Set->Kind == ELoadoutV6RowKind::AddGear)
+	{
+		Notes.Add(LOCTEXT("GearBuy", "{Confirm}: buy it as a new set"));
+	}
+	else if (Tile && !IsNumbered() && Tile->bInSet && Member && Set && WoRGateKitV5::CanTakeOut(Member->Class, Pick, *Set))
+	{
+		Notes.Add(LOCTEXT("GearTakeOut", "{Confirm}: take this set out"));
 	}
 	const FText Hint = !Tile ? (IsNumbered() ? FText::GetEmpty() : LOCTEXT("GearNoTile", "Starting gear for this place comes later."))
 							 : FText::Join(FText::AsCultureInvariant(TEXT("\n")), Notes);

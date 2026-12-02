@@ -28,8 +28,27 @@
 
 namespace GateKitV5Build
 {
-	// A Generic's one weapon set, a Resonator's ring by its pick index, a Caster's innate spells
-	constexpr int32 WEAPON_ENTRY = 0;
+	// The weapon set's entry; a ring's entry is its pick index (0 up), so this is neither that nor INDEX_NONE
+	constexpr int32 WEAPON_ENTRY = -2;
+
+	int32 CountRings(const FStartKitPick &Pick)
+	{
+		return Pick.Adapters.FilterByPredicate([](const TObjectPtr<URingData> &Ring) { return Ring != nullptr; }).Num();
+	}
+
+	// D-293.1: + Add gear buys what the class can still carry (LoadoutClassTable) with the cells left; a Caster's gear stays locked (BUILD.md)
+	bool CanAddWeapon(ECharacterClass Class, const FStartKitPick &Pick)
+	{
+		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+		// TODO: S-33f: a Generic's second weapon set (MaxWeapons 2) needs a second weapon in FStartKitPick
+		return Class != ECharacterClass::Caster && !Pick.Weapon && Limits.MaxWeapons > 0 && Limits.WeaponCost <= WoRGateKitV5::GetCellsLeft(Class, Pick);
+	}
+
+	bool CanAddAdapter(ECharacterClass Class, const FStartKitPick &Pick)
+	{
+		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+		return Class != ECharacterClass::Caster && CountRings(Pick) < Limits.MaxAdapters && Limits.AdapterCost <= WoRGateKitV5::GetCellsLeft(Class, Pick);
+	}
 
 	FWeaponInventoryEntry AsOwned(UWeaponData *Weapon)
 	{
@@ -117,16 +136,33 @@ namespace GateKitV5Build
 
 int32 WoRGateKitV5::GetCellsUsed(ECharacterClass Class, const FStartKitPick &Pick)
 {
-	const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
-	switch (Class)
+	if (Class == ECharacterClass::Caster)
 	{
-	case ECharacterClass::Generic:
-		return Pick.Weapon ? Limits.WeaponCost : 0;
-	case ECharacterClass::Resonator:
-		return Pick.Adapters.FilterByPredicate([](const TObjectPtr<URingData> &Ring) { return Ring != nullptr; }).Num() * Limits.AdapterCost;
-	default:
 		return 0;  // a Caster's spells cost points, not cells (D-240)
 	}
+	// as UClassDefaultLoadoutData::MakeStartKit takes it (D-293.1): the weapon, then the rings
+	const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
+	return (Pick.Weapon ? Limits.WeaponCost : 0) + GateKitV5Build::CountRings(Pick) * Limits.AdapterCost;
+}
+
+int32 WoRGateKitV5::GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick)
+{
+	// TODO: S-33f: + the Void Market's extra cells (VoidMarketUpgrades.md, Cells: not built)
+	return FMath::Max(0, LoadoutClassTable::Get(Class).Budget - GetCellsUsed(Class, Pick));
+}
+
+bool WoRGateKitV5::IsWeaponEntry(const FLoadoutV6Row &Row)
+{
+	return Row.Kind == ELoadoutV6RowKind::Entry && Row.Index == GateKitV5Build::WEAPON_ENTRY;
+}
+
+bool WoRGateKitV5::CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
+{
+	const bool bWeapon = IsWeaponEntry(Row);
+	const bool bHasSet = bWeapon ? Pick.Weapon != nullptr : Row.Kind == ELoadoutV6RowKind::Entry && Pick.Adapters.IsValidIndex(Row.Index) && Pick.Adapters[Row.Index];
+	// the class's own gear stays: a Generic's weapon set, a Resonator's last ring (so the member always keeps a set)
+	const bool bClassGear = bWeapon ? Class == ECharacterClass::Generic : Class == ECharacterClass::Resonator && GateKitV5Build::CountRings(Pick) == 1;
+	return Class != ECharacterClass::Caster && bHasSet && !bClassGear;
 }
 
 int32 WoRGateKitV5::GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned)
@@ -151,7 +187,8 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 	}
 	Gear.Chip = FText::AsCultureInvariant(Diamonds);
 
-	if (Class == ECharacterClass::Generic && Pick.Weapon)
+	// D-293.1: any class but a Caster may carry a weapon set and rings, as its cells allow
+	if (Class != ECharacterClass::Caster && Pick.Weapon)
 	{
 		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
 		Row.Kind = ELoadoutV6RowKind::Entry;
@@ -164,7 +201,7 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 		Row.Line = WoRGameNames::GetHeldWeaponTypeName(Pick.Weapon);
 		Row.Chip = MakeChip(LOCTEXT("SkillsChip", "Skills {0}/{1}"), CountFilled(Pick.Skills), StartKitRules::GENERIC_SKILLS);
 	}
-	else if (Class == ECharacterClass::Resonator)
+	if (Class != ECharacterClass::Caster)
 	{
 		for (int32 Index = 0; Index < Pick.Adapters.Num(); ++Index)
 		{
@@ -182,7 +219,7 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 			// TODO: S-33: the ring's "Spells n/m" chip (4_resonator.png) once the Gate picks a ring's crystal and spells
 		}
 	}
-	else if (Class == ECharacterClass::Caster)
+	else
 	{
 		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
 		Row.Kind = ELoadoutV6RowKind::Innate;
@@ -197,10 +234,13 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 	FLoadoutV6Row &AddGear = Rows.AddDefaulted_GetRef();
 	AddGear.Kind = ELoadoutV6RowKind::AddGear;
 	AddGear.Name = LOCTEXT("AddGear", "+ Add gear");
-	// TODO: S-33 (D-293.1): open while cells are left, once cells buy starting gear; today a class's start gear is fixed (D-288)
-	AddGear.bDim = true;
+	// BUILD.md §0 / D-293.1: open while the cells buy something the class can still carry
+	AddGear.bDim = !CanAddWeapon(Class, Pick) && !CanAddAdapter(Class, Pick);
+	const int32 CellsLeft = GetCellsLeft(Class, Pick);
 	AddGear.Line = Class == ECharacterClass::Caster ? LOCTEXT("AddGearCaster", "No gear needed: your spells come from your innate element")
-												   : LOCTEXT("AddGearLater", "More starting gear comes later");
+				   : !AddGear.bDim				   ? FText::Format(LOCTEXT("AddGearOpen", "{0} {0}|plural(one=cell,other=cells) left to spend"), CellsLeft)
+				   : CellsLeft == 0				   ? LOCTEXT("AddGearNoCells", "No cells left: take a set out to free some")
+												   : LOCTEXT("AddGearFull", "Your class carries no more gear for the cells left");
 
 	FLoadoutV6Row &Items = Rows.AddDefaulted_GetRef();
 	Items.Kind = ELoadoutV6RowKind::ItemsHeader;
@@ -245,7 +285,7 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 	{
 		return View;
 	}
-	if (Class == ECharacterClass::Generic && Pick.Weapon)
+	if (IsWeaponEntry(Row) && Pick.Weapon)
 	{
 		// TODO: S-33 (D-293.1 point 4): the off hand and augments are picked here once a Generic start set has them; shown empty until then
 		AddPiece(View, LOCTEXT("PlaceMainHand", "Main hand"), FText::FromString(Pick.Weapon->GetDisplayName()));
@@ -259,7 +299,7 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 		AddSkills<UAbilityData>(View, Pick.Skills, StartKitRules::GENERIC_SKILLS, [&Source](const UAbilityData *) { return Source; });
 		return View;
 	}
-	URingData *Ring = Class == ECharacterClass::Resonator && Pick.Adapters.IsValidIndex(Row.Index) ? Pick.Adapters[Row.Index].Get() : nullptr;
+	URingData *Ring = !IsWeaponEntry(Row) && Pick.Adapters.IsValidIndex(Row.Index) ? Pick.Adapters[Row.Index].Get() : nullptr;
 	if (Ring)
 	{
 		AddPiece(View, LOCTEXT("PlaceAdapter", "Adapter"), FText::FromString(Ring->GetDisplayName()));
@@ -281,7 +321,8 @@ int32 WoRGateKitV5::GetOldRow(ECharacterClass Class, const FStartKitPick &Pick, 
 	case ELoadoutV6RowKind::AddItem:
 		return GearRows + Pick.Items.Num();
 	case ELoadoutV6RowKind::Entry:
-		return Class == ECharacterClass::Resonator ? Row.Index : 0;  // a Generic's weapon row; a Resonator's ring rows by pick
+		// a Resonator's ring rows by pick; a Generic's weapon row (the old page has no rows for gear bought with cells, S-33f)
+		return Class == ECharacterClass::Resonator && !IsWeaponEntry(Row) ? Row.Index : 0;
 	default:
 		return 0;
 	}
@@ -308,18 +349,31 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildGearTabs(ECharacterClass Class, con
 {
 	using namespace GateKitV5Build;
 	TArray<FLoadoutV6GearTab> Tabs;
+	if (Row.Kind == ELoadoutV6RowKind::AddGear)
+	{
+		// S-33f (D-293.1): a tab per kind of gear the cells still buy
+		if (CanAddWeapon(Class, Pick))
+		{
+			Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, LOCTEXT("AddWeaponTab", "Weapon"), false));
+		}
+		if (CanAddAdapter(Class, Pick))
+		{
+			Tabs.Add(MakeTab(ELoadoutV6GearSlot::Adapter, LOCTEXT("AddAdapterTab", "Adapter"), false));
+		}
+		return Tabs;
+	}
 	if (Row.Kind != ELoadoutV6RowKind::Entry)
 	{
 		return Tabs;
 	}
-	if (Class == ECharacterClass::Generic)
+	if (IsWeaponEntry(Row))
 	{
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, LOCTEXT("PlaceMainHand", "Main hand"), Pick.Weapon == nullptr));
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::OffHand, LOCTEXT("PlaceOffHand", "Off hand"), true));
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceAugment", "Augment"), true));
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment2, LOCTEXT("PlaceAugment", "Augment"), true));
 	}
-	else if (Class == ECharacterClass::Resonator)
+	else
 	{
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Adapter, LOCTEXT("PlaceAdapter", "Adapter"), GetRing(Pick, Row) == nullptr));
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceCrystal", "Crystal"), true));
@@ -332,11 +386,13 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 {
 	using namespace GateKitV5Build;
 	TArray<FGateKitV5Tile> Tiles;
-	if (Row.Kind != ELoadoutV6RowKind::Entry)
+	// + Add gear lists the same starter pieces, none ticked: a pick there adds a new set
+	const bool bAdd = Row.Kind == ELoadoutV6RowKind::AddGear;
+	if (!bAdd && Row.Kind != ELoadoutV6RowKind::Entry)
 	{
 		return Tiles;
 	}
-	if (Class == ECharacterClass::Generic && Slot == ELoadoutV6GearSlot::MainHand)
+	if (Slot == ELoadoutV6GearSlot::MainHand && (bAdd || IsWeaponEntry(Row)))
 	{
 		for (UWeaponData *Weapon : List.Weapons)
 		{
@@ -352,12 +408,12 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 			Tile.Icon.WeaponType = Weapon->WeaponType;
 			Tile.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon);
 			Tile.Tier = Weapon->Tier;
-			Tile.bInSet = Weapon == Pick.Weapon;
+			Tile.bInSet = !bAdd && Weapon == Pick.Weapon;
 		}
 	}
-	else if (Class == ECharacterClass::Resonator && Slot == ELoadoutV6GearSlot::Adapter)
+	else if (Slot == ELoadoutV6GearSlot::Adapter && (bAdd || !IsWeaponEntry(Row)))
 	{
-		const URingData *InSet = GetRing(Pick, Row);
+		const URingData *InSet = bAdd ? nullptr : GetRing(Pick, Row);
 		for (URingData *Ring : List.Adapters)
 		{
 			if (!Ring)
@@ -379,17 +435,52 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, const FLoadoutV6Row &Row, ELoadoutV6GearSlot Slot,
 							const FGateKitV5Tile &Tile)
 {
-	if (Tile.bInSet || Row.Kind != ELoadoutV6RowKind::Entry)
+	using namespace GateKitV5Build;
+	UWeaponData *Weapon = Cast<UWeaponData>(Tile.Piece);
+	URingData *Ring = Cast<URingData>(Tile.Piece);
+	if (Row.Kind == ELoadoutV6RowKind::AddGear)
+	{
+		// S-33f (D-293.1): the cells buy a new set
+		if (Weapon && Slot == ELoadoutV6GearSlot::MainHand && CanAddWeapon(Class, Pick))
+		{
+			WoRGateKit::SetWeapon(Pick, List, Weapon);
+			return true;
+		}
+		if (Ring && Slot == ELoadoutV6GearSlot::Adapter && CanAddAdapter(Class, Pick))
+		{
+			Pick.Adapters.Add(Ring);
+			return true;
+		}
+		return false;
+	}
+	if (Row.Kind != ELoadoutV6RowKind::Entry)
 	{
 		return false;
 	}
-	if (UWeaponData *Weapon = Cast<UWeaponData>(Tile.Piece); Weapon && Class == ECharacterClass::Generic && Slot == ELoadoutV6GearSlot::MainHand)
+	if (Tile.bInSet)
+	{
+		// S-33f: A on the ticked piece takes the set out, freeing its cells
+		if (!CanTakeOut(Class, Pick, Row))
+		{
+			return false;
+		}
+		if (IsWeaponEntry(Row))
+		{
+			Pick.Weapon = nullptr;
+			Pick.Skills.Reset();
+		}
+		else
+		{
+			Pick.Adapters.RemoveAt(Row.Index);
+		}
+		return true;
+	}
+	if (Weapon && Slot == ELoadoutV6GearSlot::MainHand && IsWeaponEntry(Row))
 	{
 		WoRGateKit::SetWeapon(Pick, List, Weapon);
 		return true;
 	}
-	if (URingData *Ring = Cast<URingData>(Tile.Piece); Ring && Class == ECharacterClass::Resonator && Slot == ELoadoutV6GearSlot::Adapter &&
-														  Pick.Adapters.IsValidIndex(Row.Index))
+	if (Ring && Slot == ELoadoutV6GearSlot::Adapter && !IsWeaponEntry(Row) && Pick.Adapters.IsValidIndex(Row.Index))
 	{
 		Pick.Adapters[Row.Index] = Ring;
 		return true;
@@ -432,7 +523,7 @@ namespace GateKitV5Build
 {
 	bool IsWeaponSet(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
 	{
-		return Class == ECharacterClass::Generic && Row.Kind == ELoadoutV6RowKind::Entry && Pick.Weapon;
+		return Class != ECharacterClass::Caster && WoRGateKitV5::IsWeaponEntry(Row) && Pick.Weapon;
 	}
 
 	template <typename T>

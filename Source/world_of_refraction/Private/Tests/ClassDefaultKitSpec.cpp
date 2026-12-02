@@ -9,6 +9,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/GearGive.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "Loadout/LoadoutRules.h"
 #include "Loadout/WornGear.h"
 #include "Pool/PoolSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -119,21 +120,31 @@ void FClassDefaultKitSpec::Define()
 			Pick.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
 		}
 
+		// D-293.1: cells buy starting gear: the weapon, then rings, within the class's limits and cells (D-287 costs)
+		const FLoadoutClassLimits GenericLimits = LoadoutClassTable::Get(ECharacterClass::Generic);
 		const FClassDefaultLoadout Generic = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
-		if (TestEqual(TEXT("Generic: one weapon"), Generic.Pieces.Num(), WornGearLayout::PRIMARY_INDEX + 1))
+		if (TestEqual(TEXT("Generic: its weapon, then one ring (its adapter limit)"), Generic.Pieces.Num(), WornGearLayout::FIRST_ADAPTER_INDEX + GenericLimits.MaxAdapters))
 		{
 			TestTrue(TEXT("the picked weapon"), Generic.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == Pick.Weapon);
 			TestEqual(TEXT("two skills, slotted on it"), Generic.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks.Num(), StartKitRules::GENERIC_SKILLS);
+			TestTrue(TEXT("its first ring"), Generic.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX].Piece == Pick.Adapters[0]);
+			TestEqual(TEXT("the weapon in hand"), Generic.ActiveIndex, WornGearLayout::PRIMARY_INDEX);
 		}
 		TestTrue(TEXT("no innate spells"), Generic.InnateSpellPicks.IsEmpty());
 
+		const FLoadoutClassLimits ResonatorLimits = LoadoutClassTable::Get(ECharacterClass::Resonator);
+		const int32 RingsForCellsLeft = (ResonatorLimits.Budget - ResonatorLimits.WeaponCost) / ResonatorLimits.AdapterCost;
 		const FClassDefaultLoadout Resonator = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick);
-		if (TestEqual(TEXT("Resonator: two rings in the adapter places"), Resonator.Pieces.Num(), WornGearLayout::FIRST_ADAPTER_INDEX + StartKitRules::RESONATOR_ADAPTERS))
+		if (TestEqual(TEXT("Resonator: the weapon, then rings while the cells last"), Resonator.Pieces.Num(), WornGearLayout::FIRST_ADAPTER_INDEX + RingsForCellsLeft))
 		{
-			TestNull(TEXT("no weapon"), Resonator.Pieces[WornGearLayout::PRIMARY_INDEX].Piece.Get());
+			TestTrue(TEXT("the weapon"), Resonator.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == Pick.Weapon);
 			TestTrue(TEXT("its first ring"), Resonator.Pieces[WornGearLayout::FIRST_ADAPTER_INDEX].Piece == Pick.Adapters[0]);
-			TestEqual(TEXT("in hand"), Resonator.ActiveIndex, WornGearLayout::FIRST_ADAPTER_INDEX);
+			TestEqual(TEXT("a ring in hand"), Resonator.ActiveIndex, WornGearLayout::FIRST_ADAPTER_INDEX);
 		}
+		FStartKitPick RingsOnly;
+		RingsOnly.Adapters = Pick.Adapters;
+		TestEqual(TEXT("rings alone: one per cell, up to the Resonator's limit"), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, RingsOnly).Pieces.Num(),
+				  WornGearLayout::FIRST_ADAPTER_INDEX + FMath::Min(Pick.Adapters.Num(), FMath::Min(ResonatorLimits.MaxAdapters, ResonatorLimits.Budget / ResonatorLimits.AdapterCost)));
 
 		const FClassDefaultLoadout Refractor = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Caster, Pick);
 		TestTrue(TEXT("Refractor: no gear"), Refractor.Pieces.IsEmpty());
