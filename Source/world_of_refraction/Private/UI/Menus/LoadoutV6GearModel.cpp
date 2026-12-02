@@ -117,7 +117,8 @@ TArray<FLoadoutV6GearTab> WoRLoadoutV6Gear::BuildTabs(const FCombatLoadout &Load
 	}
 	const FLoadoutV2Draft Draft = WoRLoadoutV2::DraftFromEntry(Loadout, Entry);
 	const auto Add = [&Tabs](ELoadoutV6GearSlot Slot, bool bEmpty) { Tabs.Add({Slot, GetSlotName(Slot), bEmpty}); };
-	if (Entry.Kind == ELoadoutV2EntryKind::Weapon)
+	const bool bWeapon = Entry.Kind == ELoadoutV2EntryKind::Weapon;
+	if (bWeapon)
 	{
 		Add(ELoadoutV6GearSlot::MainHand, !Draft.MainHand.IsValid());
 		Add(ELoadoutV6GearSlot::OffHand, !Draft.OffHand.IsValid());
@@ -126,8 +127,12 @@ TArray<FLoadoutV6GearTab> WoRLoadoutV6Gear::BuildTabs(const FCombatLoadout &Load
 	{
 		Add(ELoadoutV6GearSlot::Adapter, !Draft.Adapter.IsValid());
 	}
-	Add(ELoadoutV6GearSlot::Augment1, Draft.Socket1.IsEmpty());
-	Add(ELoadoutV6GearSlot::Augment2, Draft.Socket2.IsEmpty());
+	// as v2's GetDraftSlots: the sockets once the piece is in
+	if (bWeapon ? Draft.MainHand.PersistentID.IsValid() : Draft.Adapter.PersistentID.IsValid())
+	{
+		Add(ELoadoutV6GearSlot::Augment1, Draft.Socket1.IsEmpty());
+		Add(ELoadoutV6GearSlot::Augment2, Draft.Socket2.IsEmpty());
+	}
 	return Tabs;
 }
 

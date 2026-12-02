@@ -154,6 +154,9 @@ void FLoadoutV6ModelSpec::Define()
 		}
 		TestEqual(TEXT("the main weapon's numbers, in the mockup's order"), FString::Join(Shown, TEXT(",")),
 				  FString::Printf(TEXT("Power=%d,Speed=+%d,Element=None,Cells=%d"), V6_POWER, V6_SPEED, WoRLoadoutV6::GetEntryCells(Loadout, ECharacterClass::Generic, Weapons.Entries[0])));
+		const FLoadoutV6SetView Plain = WoRLoadoutV6::BuildSetView(Loadout, ECharacterClass::Generic, Weapons, FLoadoutV2SkillsPage(), 1);
+		const FLoadoutV6Stat *PlainSpeed = Plain.Stats.FindByPredicate([](const FLoadoutV6Stat &Stat) { return Stat.Label.ToString() == TEXT("Speed"); });
+		TestTrue(TEXT("step 3 (2c PIE): a weapon with no speed bonus reads a dash, not 0"), PlainSpeed && PlainSpeed->Value.ToString() == TEXT("—"));
 	});
 
 	It("S-58 step 2: the overview's left list: Gear with its cells, entries with their chips, Add gear, Items, item rows, Add item", [this]()
@@ -191,7 +194,7 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("the lone blade's line: type, element, active (step 2c: in hand though v2 marks none active)"), Rows[2].Line.ToString(), FString(TEXT("Dual blade · Fire · active")));
 		TestTrue(TEXT("... the same in hand Set active reads"), WoRLoadoutV6::IsInHand(Weapons, 1));
 		TestFalse(TEXT("the evolution line is never in hand"), WoRLoadoutV6::IsInHand(Weapons, 0));
-		TestEqual(TEXT("Gear's cells as diamonds (step 2b)"), Rows[0].Chip.ToString(), FString(TEXT("Cells ◆◆◆◇◇")));
+		TestEqual(TEXT("Gear's cells as diamonds (step 2b), alone: the screen labels them (step 3)"), Rows[0].Chip.ToString(), FString(TEXT("◆◆◆◇◇")));
 		TestTrue(TEXT("Add gear dim when nothing can be added"), Rows[3].bDim);
 		TestEqual(TEXT("Items header"), Rows[4].Name.ToString(), FString(TEXT("Items")));
 		TestEqual(TEXT("Items header's count"), Rows[4].Chip.ToString(), FString(TEXT("1 of 10")));
