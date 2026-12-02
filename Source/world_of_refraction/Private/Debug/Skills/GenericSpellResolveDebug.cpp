@@ -145,10 +145,10 @@ void UGenericSpellResolveDebug::PrintBDPools(AActor *Caster, float Duration)
         if (LC)
         {
             const FCombatLoadout &Loadout = LC->GetActiveLoadout();
-            // S-55: the pool it casts from (Darkness when the active element's pool holds no spell)
+            // S-55: the pool it casts from (Darkness when the active element's list is empty); D-301 adds the Generic copies
             ESpellElement CastPool = ESpellElement::Darkness;
-            Loadout.GetBDCastPool(Active, CastPool);
-            Output += FString::Printf(TEXT("  Casts from: %s\n"), *ElementToStr(CastPool));
+            const int32 CastCount = Loadout.GetBDCastPool(Active, CastPool).Num();
+            Output += FString::Printf(TEXT("  Casts from: %s (%d spell(s), Generic copies included)\n"), *ElementToStr(CastPool), CastCount);
             Output += FString::Printf(TEXT("    Darkness (base/InnateSpells): %d spell(s)%s\n"),
                                       Loadout.InnateSpells.Num(),
                                       CastPool == ESpellElement::Darkness ? TEXT("  <- CASTS") : TEXT("  (dormant)"));

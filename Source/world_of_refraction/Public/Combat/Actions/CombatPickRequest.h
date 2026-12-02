@@ -35,6 +35,10 @@ struct WORLD_OF_REFRACTION_API FCombatPickRequest
 	UPROPERTY(BlueprintReadOnly, Category = "Combat Pick")
 	ESpellSource SpellSource = ESpellSource::Innate;
 
+	/** D-301: the Broken Darkness pool tab it was picked from (FAction::BDCastPool). */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat Pick")
+	ESpellElement BDCastPool = ESpellElement::None;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Combat Pick")
 	TArray<TObjectPtr<AActor>> Targets;
 
