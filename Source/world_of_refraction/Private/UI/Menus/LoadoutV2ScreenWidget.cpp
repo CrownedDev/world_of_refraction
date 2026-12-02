@@ -614,6 +614,24 @@ void ULoadoutV2ScreenWidget::NativeOnActivated()
 	RefreshData();
 	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] Opened: %s; characters: %s; tabs: %s"), *WoRLoadoutV2::GetWeaponsPageString(Page),
 		   *WoRMenuStyle::GetChipRowString(MemberChips), *WoRMenuStyle::GetChipRowString(TabChips));
+	if (bOptionsOnActivate)
+	{
+		bOptionsOnActivate = false;
+		RequestOptions();
+	}
+}
+
+void ULoadoutV2ScreenWidget::RequestOptions()
+{
+	if (!IsActivated())
+	{
+		bOptionsOnActivate = true;
+		return;
+	}
+	if (Mode == ELoadoutV2Mode::List)
+	{
+		PressConfirm();
+	}
 }
 
 UWidget *ULoadoutV2ScreenWidget::NativeGetDesiredFocusTarget() const
@@ -3939,6 +3957,8 @@ void ULoadoutV2ScreenWidget::NativeOnFocusLost(const FFocusEvent &InFocusEvent)
 
 void ULoadoutV2ScreenWidget::NativeOnDeactivated()
 {
+	// S-58 step 2c: an options request is for the next activation only, never a later unrelated one
+	bOptionsOnActivate = false;
 	StopHold();
 	for (const FItemFade &Fade : ItemFades)
 	{
