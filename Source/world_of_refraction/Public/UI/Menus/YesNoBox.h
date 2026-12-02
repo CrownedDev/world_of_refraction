@@ -55,4 +55,7 @@ private:
 	TObjectPtr<UBorder> NoBox;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> HintText;
+	/** S-52: the hints take two rows, so a narrow panel doesn't cut them off. */
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ChooseHintText;
 };

@@ -114,6 +114,8 @@ TSharedRef<SWidget> UWoRYesNoBox::RebuildWidget()
 		AddToColumn(Column, Answers)->SetHorizontalAlignment(HAlign_Right);
 		HintText = MakeHintBar(WidgetTree, SmallFontSize, DimColor, /*bBar=*/false);
 		AddToColumn(Column, HintText, FMargin(0.0f, LineGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
+		ChooseHintText = MakeHintBar(WidgetTree, SmallFontSize, DimColor, /*bBar=*/false);
+		AddToColumn(Column, ChooseHintText, FMargin(0.0f, LineGap, 0.0f, 0.0f))->SetHorizontalAlignment(HAlign_Right);
 	}
 	return Super::RebuildWidget();
 }
@@ -135,7 +137,8 @@ void UWoRYesNoBox::PushToWidgets()
 	QuestionText->SetText(Question);
 	YesBox->SetBrushColor(bYesLit ? FocusColor : PlateColor);
 	NoBox->SetBrushColor(bYesLit ? PlateColor : FocusColor);
-	WoRKeyHints::SetHint(HintText, LOCTEXT("Hints", "{Arrows}  Yes / No        {Confirm}  Choose        {Back}  No"));
+	WoRKeyHints::SetHint(HintText, LOCTEXT("HintMove", "{Arrows}  Yes / No"));
+	WoRKeyHints::SetHint(ChooseHintText, LOCTEXT("HintChoose", "{Confirm}  Choose        {Back}  No"));
 }
 
 int32 UWoRYesNoBox::FindAnswerUnder(const FPointerEvent &MouseEvent) const

@@ -340,7 +340,8 @@ void ATrialRestSpot::Interact(APawn *Pawn)
 	{
 		Run->NoteRestStand(Pawn->GetActorTransform());
 	}
-	ShowMessageTo(Pawn, LOCTEXT("Rested", "The party is restored."));
+	// OBSOLETE (S-52): the field toast showed through behind the rest menu, which already says "The party is restored."
+	// ShowMessageTo(Pawn, LOCTEXT("Rested", "The party is restored."));
 	APlayerController *PC = Pawn ? Cast<APlayerController>(Pawn->GetController()) : nullptr;
 	if (PC && PC->IsLocalController())
 	{
