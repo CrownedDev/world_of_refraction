@@ -164,6 +164,39 @@ void FInventoryVerbsSpec::Define()
 		TestTrue(TEXT("and changes nothing"), Pool->GetGearOwner(DaggerID) == KeyOf(VERBS_MEMBER));
 	});
 
+	It("S-35: Convert to Essence takes a copy dropped in this run for Dormant Essence; never home gear or a lone find", [this]()
+	{
+		if (!Pool || Inventories.Num() < VERBS_PARTY_SIZE || Inventories.Contains(nullptr)) return;
+		UInventoryComponent *Inventory = Inventories[VERBS_MEMBER];
+		const FGuid HomeSword = SwordID();
+		Inventory->AddWeapon(Sword);
+		const FWeaponInventoryEntry *Copy = Inventory->Weapons.FindByPredicate([HomeSword, this](const FWeaponInventoryEntry &E) { return E.Weapon == Sword && E.PersistentID != HomeSword; });
+		const FGuid DaggerID = AddDagger();
+		if (!TestNotNull(TEXT("a second sword"), Copy)) return;
+		const FGuid CopyID = Copy->PersistentID;
+		const TOptional<WoRInventoryVerbs::FInventoryRow> CopyRow = GearRow(CopyID);
+		if (!TestTrue(TEXT("listed"), CopyRow.IsSet())) return;
+		TestFalse(TEXT("at home nothing converts to Essence"), VerbsOf(CopyRow.GetValue()).Contains(EInventoryVerb::ConvertToEssence));
+
+		Pool->BeginRunLayer();
+		TestFalse(TEXT("a home copy doesn't, even on a run"), VerbsOf(CopyRow.GetValue()).Contains(EInventoryVerb::ConvertToEssence));
+		TestTrue(TEXT("the copy and the dagger are run finds"), Pool->MarkRunOnly(CopyID) && Pool->MarkRunOnly(DaggerID));
+		TestTrue(TEXT("the run's copy converts"), VerbsOf(CopyRow.GetValue()).Contains(EInventoryVerb::ConvertToEssence));
+		const TOptional<WoRInventoryVerbs::FInventoryRow> DaggerRow = GearRow(DaggerID);
+		TestTrue(TEXT("a lone find isn't a copy, with the reason"), DaggerRow.IsSet() && !VerbsOf(DaggerRow.GetValue()).Contains(EInventoryVerb::ConvertToEssence) &&
+				 !WoRInventoryVerbs::GetRefusal(World(), EInventoryVerb::ConvertToEssence, KeyOf(VERBS_MEMBER), NAME_None, DaggerRow.GetValue()).IsEmpty());
+		const TOptional<WoRInventoryVerbs::FInventoryRow> HomeRow = GearRow(HomeSword);
+		TestTrue(TEXT("the worn home sword stays"), HomeRow.IsSet() && !VerbsOf(HomeRow.GetValue()).Contains(EInventoryVerb::ConvertToEssence));
+
+		const UCurrencyComponent *Wallet = Inventory->GetOwner()->FindComponentByClass<UCurrencyComponent>();
+		const int32 Essence = WoRInventoryVerbs::GetConvertEssence(World(), CopyRow.GetValue());
+		const int32 Before = Wallet ? Wallet->GetBalance(ECurrencyType::GearEssence) : 0;
+		TestTrue(TEXT("converted"), Essence > 0 && RunOn(EInventoryVerb::ConvertToEssence, CopyRow.GetValue()).IsEmpty());
+		TestNull(TEXT("the copy is gone"), Pool->FindWeaponInPool(CopyID));
+		TestTrue(TEXT("its tier's Dormant Essence is paid"), Wallet && Wallet->GetBalance(ECurrencyType::GearEssence) - Before == Essence);
+		TestNotNull(TEXT("the home sword is kept"), Pool->FindWeaponInPool(HomeSword));
+	});
+
 	It("Give moves the piece to the receiver", [this]()
 	{
 		if (!Pool || Inventories.Num() < VERBS_PARTY_SIZE || Inventories.Contains(nullptr)) return;
