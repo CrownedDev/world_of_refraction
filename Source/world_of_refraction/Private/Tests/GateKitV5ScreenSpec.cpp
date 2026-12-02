@@ -1,0 +1,47 @@
+// S-33 step 2: the Gate Starting equipment v5 overview widget
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Blueprint/UserWidget.h"
+#include "UI/Trial/GateKitV5Widget.h"
+#include "WoRTestWorld.h"
+
+BEGIN_DEFINE_SPEC(FGateKitV5ScreenSpec, "WoR.UI.GateKitV5Screen", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+END_DEFINE_SPEC(FGateKitV5ScreenSpec)
+
+void FGateKitV5ScreenSpec::Define()
+{
+	It("keeps the old row page as the Gate's page until the switch is on", [this]()
+	{
+		TestFalse(TEXT("wor.UI.GateKitV5 is off by default"), UGateKitV5Widget::IsOn());
+	});
+
+	It("with no party shows no rows, its keys do nothing, the saved line says not set, and Back closes it", [this]()
+	{
+		FWoRTestWorld TestWorld;
+		if (!TestTrue(TEXT("world"), TestWorld.Create()))
+		{
+			return;
+		}
+		UGateKitV5Widget *Screen = CreateWidget<UGateKitV5Widget>(TestWorld.GetWorld(), UGateKitV5Widget::StaticClass());
+		if (!TestNotNull(TEXT("screen"), Screen))
+		{
+			return;
+		}
+		Screen->ActivateWidget();
+		Screen->Load();
+		TestTrue(TEXT("no rows"), Screen->GetRows().IsEmpty());
+		TestEqual(TEXT("no row lit"), Screen->GetRow(), static_cast<int32>(INDEX_NONE));
+		TestFalse(TEXT("not set"), Screen->IsSet());
+		Screen->MoveRow(1);
+		Screen->MoveMember(1);
+		Screen->PressSelect();
+		TestEqual(TEXT("still none lit"), Screen->GetRow(), static_cast<int32>(INDEX_NONE));
+		TestEqual(TEXT("still the first member"), Screen->GetMemberIndex(), 0);
+		Screen->DeactivateWidget();
+		TestFalse(TEXT("closed"), Screen->IsActivated());
+	});
+}
+
+#endif

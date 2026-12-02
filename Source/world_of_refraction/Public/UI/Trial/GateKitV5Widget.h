@@ -1,0 +1,149 @@
+// S-33 step 2: the Gate's Starting equipment v5 overview (run/gate/kit/v5/BUILD.md §0, 0_overview.png), drawn from WoRGateKitV5.
+// Behind wor.UI.GateKitV5 (default 0: the Gate still opens the old row page) until Crown's PIE pass.
+// TODO: S-33 steps 3-5: the gear view, the skills view and the item picker; until then A on a row opens the old row page for that member.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "UI/Menus/LoadoutV6Model.h"
+#include "UI/Trial/GateKitModel.h"
+#include "UI/WoRActivatableWidget.h"
+#include "GateKitV5Widget.generated.h"
+
+class APlayerController;
+class UBorder;
+class UImage;
+class UScrollBox;
+class UTextBlock;
+class UWidget;
+
+UCLASS()
+class WORLD_OF_REFRACTION_API UGateKitV5Widget : public UWoRActivatableWidget
+{
+	GENERATED_BODY()
+
+public:
+	UGateKitV5Widget(const FObjectInitializer &ObjectInitializer);
+
+	static bool IsOn();
+	static UGateKitV5Widget *Open(APlayerController *PC);
+	/** The Gate's starting equipment page: v5 while wor.UI.GateKitV5 is on, else the old row page (OBSOLETE once v5 is the default). */
+	static UObject *OpenStartingEquipment(APlayerController *PC);
+
+	void Load();
+	void MoveMember(int32 Delta);
+	void MoveRow(int32 Delta);
+	/** Step 2: opens the old row page on this member (its gear, skill and item rows change there). */
+	void PressSelect();
+
+	int32 GetMemberIndex() const { return MemberIndex; }
+	int32 GetRow() const { return Row; }
+	const TArray<FLoadoutV6Row> &GetRows() const { return Rows; }
+	bool IsSet() const { return bSet; }
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	/** Back from the old row page opened on top: its changes show here. */
+	virtual void NativeOnActivated() override;
+	virtual UWidget *NativeGetDesiredFocusTarget() const override;
+	virtual FReply NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
+
+private:
+	void RefreshData();
+	void Refresh();
+	void RefreshHeader();
+	void RefreshList();
+	void RefreshSet(const FLoadoutV6SetView *View);
+	void RefreshDetails(const FLoadoutV6SetView *View);
+	int32 FindRowUnder(const FPointerEvent &MouseEvent) const;
+	const FGateKitMember *GetMember() const { return Members.IsValidIndex(MemberIndex) ? &Members[MemberIndex] : nullptr; }
+	const FLoadoutV6Row *GetLitRow() const { return Rows.IsValidIndex(Row) ? &Rows[Row] : nullptr; }
+
+	TArray<FGateKitMember> Members;
+	int32 MemberIndex = 0;
+	FStartKitPick Pick;
+	bool bSet = false;
+	bool bHasList = false;
+	TArray<FLoadoutV6Row> Rows;
+	int32 Row = INDEX_NONE;
+	// step 2: the old row page A opened, read back on return for its member
+	TWeakObjectPtr<class UGateKitWidget> OldPage;
+
+	// built once (the TransBuffer gotcha), filled per refresh
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> MemberTabs;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> MemberTabLabels;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> ClassText;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SavedText;
+	UPROPERTY(Transient)
+	TObjectPtr<UScrollBox> ListBox;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> RowBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> RowFrames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> RowIconBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> RowIcons;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> RowNames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> RowLines;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> RowChipBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> RowChips;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> RowChipLabels;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> RowArrows;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SetTitle;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> PieceFrames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> PieceIcons;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PiecePluses;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PiecePlaces;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> PieceNames;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> SkillsHeader;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> SkillsCount;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> SkillFrames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> SkillNumberBoxes;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillNumbers;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillNames;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillSources;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> SkillCosts;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailTitle;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailSub;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> StatRows;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> StatLabels;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> StatValues;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> DetailDivider;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailHint;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> HintsBar;
+};
