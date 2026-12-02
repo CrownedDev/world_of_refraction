@@ -31,6 +31,7 @@ namespace
 	const FCrystalId GEAR_TEST_OTHER_GEM(ECrystalType::Sapphire, EItemTier::F_Tier);
 	const FCrystalId GEAR_TEST_STAT_STONE(ECrystalType::DamageStone, EItemTier::F_Tier);
 	const FCrystalId GEAR_TEST_OTHER_STONE(ECrystalType::MaxHPStone, EItemTier::F_Tier);
+	const FCrystalId GEAR_TEST_HEALING_STONE(ECrystalType::HealingStone, EItemTier::F_Tier);
 	constexpr int32 GEAR_TEST_STACK = 3;
 	constexpr int32 GEAR_TEST_EVO_MAX_DURABILITY = 100;
 	constexpr int32 GEAR_TEST_EVO_AFTER_REMOVAL = 90;
@@ -127,6 +128,16 @@ void FGearAttachSpec::Define()
 			TestTrue(TEXT("element socket left empty"), Inventory->Weapons[0].AttachedItem.IsEmpty());
 			TestEqual(TEXT("stone never wears"), Inventory->Weapons[0].StoneSocket.Crystal.CurrentDurability, 0);
 			TestEqual(TEXT("stone debited"), Crystals->GetCount(GEAR_TEST_STAT_STONE), GEAR_TEST_STACK - 1);
+		});
+
+		It("Q-S68: a consume-only stone (the Healing Stone) goes in no weapon or ring socket, debiting nothing", [this]()
+		{
+			TestTrue(TEXT("healing stones carried"), Inventory->AddCrystal(GEAR_TEST_HEALING_STONE, GEAR_TEST_STACK));
+			TestFalse(TEXT("the weapon refuses it"), Inventory->AttachCrystalToWeapon(WeaponId, GEAR_TEST_HEALING_STONE));
+			TestFalse(TEXT("the ring refuses it"), Inventory->AttachCrystalToRing(RingId, GEAR_TEST_HEALING_STONE));
+			TestTrue(TEXT("both stone sockets stay empty"), Inventory->Weapons[0].StoneSocket.IsEmpty() && Inventory->Rings[0].StoneSocket.IsEmpty());
+			TestEqual(TEXT("nothing debited"), Crystals->GetCount(GEAR_TEST_HEALING_STONE), GEAR_TEST_STACK);
+			TestTrue(TEXT("a stat stone still goes in"), Inventory->AttachCrystalToWeapon(WeaponId, GEAR_TEST_STAT_STONE));
 		});
 
 		It("sockets a stone on a ring too: D-141 gives every adapter a stone socket (B-351)", [this]()
