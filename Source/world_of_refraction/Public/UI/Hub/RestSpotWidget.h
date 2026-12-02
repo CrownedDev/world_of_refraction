@@ -107,6 +107,10 @@ private:
 	UFUNCTION()
 	void HandleServiceClicked();
 
+	/** S-31 (D-293.3): the run's starting rest spot sells the portal shop's goods, for the run. */
+	UFUNCTION()
+	void HandlePortalShopClicked();
+
 	void Close();
 	void CloseMenu();
 
@@ -138,6 +142,9 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> ServiceLabel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> PortalShopButton;
 
 	/** Revive, with its label and its "n of 3" badge. */
 	UPROPERTY(Transient)
