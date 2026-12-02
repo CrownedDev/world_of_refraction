@@ -19,6 +19,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Party/Party.h"
 #include "Player/WoRHubController.h"
+#include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
 #include "UI/Menus/MenuScreenStyle.h"
 #include "UI/WoRIconTable.h"
@@ -48,9 +49,10 @@ namespace LoadoutV6ScreenStyle
 	constexpr float PieceIconSize = 30.0f;
 	constexpr float PlaceWidth = 120.0f;
 	// S-58 step 2c: the lit-row arrow and the cells diamonds at 1_overview.png's size
-	constexpr float ArrowWidth = 33.0f;
-	constexpr int32 ArrowFontSize = NameFontSize;
-	constexpr int32 CellsFontSize = NameFontSize;
+	// S-58 step 3 (2c PIE 28): the diamonds and the arrow larger again, the "Cells" word small
+	constexpr float ArrowWidth = 44.0f;
+	constexpr int32 ArrowFontSize = TitleFontSize;
+	constexpr int32 CellsFontSize = TitleFontSize;
 	constexpr float CornerRadius = 3.0f;
 	constexpr float OutlineWidth = 1.0f;
 	constexpr float DividerHeight = 1.0f;
@@ -60,6 +62,27 @@ namespace LoadoutV6ScreenStyle
 	constexpr int32 MaxSkillRows = 16;
 	constexpr int32 MaxStatRows = 16;
 	const TCHAR *const ArrowGlyph = TEXT("▶");
+	// S-58 step 3: 2_gear.png's slot tabs, 5-wide piece grid and the compare panel's picture
+	constexpr int32 MaxGearTabs = 4;
+	constexpr int32 GearColumns = WoRLoadoutV2Grid::COLUMNS;
+	constexpr int32 MaxGearRows = 8;
+	constexpr int32 MaxGearTiles = GearColumns * MaxGearRows;
+	constexpr float TileSize = 84.0f;
+	constexpr float TileIconSize = 48.0f;
+	constexpr float TileInset = 6.0f;
+	constexpr float PictureSize = 160.0f;
+	constexpr float PictureInset = PanelPadding;
+	constexpr float PictureIconSize = PictureSize - 2.0f * PictureInset;
+	const TCHAR *const TickGlyph = TEXT("✓");
+	inline const FLinearColor LockedIconTint(1.0f, 1.0f, 1.0f, 0.35f);
+
+	UOverlaySlot *AddLayer(UOverlay *Overlay, UWidget *Layer, EHorizontalAlignment HAlign, EVerticalAlignment VAlign)
+	{
+		UOverlaySlot *LayerSlot = Overlay->AddChildToOverlay(Layer);
+		LayerSlot->SetHorizontalAlignment(HAlign);
+		LayerSlot->SetVerticalAlignment(VAlign);
+		return LayerSlot;
+	}
 
 	TAutoConsoleVariable<int32> CVarLoadoutV6(TEXT("wor.UI.LoadoutV6"), 0,
 											  TEXT("S-58: 1 opens the menus' Equipment page as Loadout v6 (BUILD.md); 0 keeps v2. Default 0 until Crown's PIE pass."));
@@ -139,7 +162,10 @@ void ULoadoutV6ScreenWidget::Load(FName CharacterKey)
 
 void ULoadoutV6ScreenWidget::RefreshData()
 {
-	Pages = Members.IsValidIndex(MemberIndex) ? WoRLoadoutV6::BuildMemberPages(GetWorld(), Members[MemberIndex]) : FLoadoutV6MemberPages();
+	// S-58 step 3: the gear view's entry is found again by kind and place, as v2's StayOnAppliedEntry, not by its index
+	const FLoadoutV2Entry *Before = GetGearEntry();
+	const TOptional<FLoadoutV2Entry> GearWas = Before ? TOptional<FLoadoutV2Entry>(*Before) : TOptional<FLoadoutV2Entry>();
+	Pages =Members.IsValidIndex(MemberIndex) ? WoRLoadoutV6::BuildMemberPages(GetWorld(), Members[MemberIndex]) : FLoadoutV6MemberPages();
 	Rows = Pages.bFound ? WoRLoadoutV6::BuildOverviewRows(Pages.Weapons, Pages.Skills) : TArray<FLoadoutV6Row>();
 	if (Rows.Num() > LoadoutV6ScreenStyle::MaxListRows)
 	{
@@ -150,6 +176,19 @@ void ULoadoutV6ScreenWidget::RefreshData()
 	{
 		Row = Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return !Each.IsHeader(); });
 	}
+	// the entry may have gone (a v2 page closed on top): back to the overview; else its pieces are read again
+	if (GearWas.IsSet())
+	{
+		GearEntry = Pages.Weapons.Entries.IndexOfByPredicate([&GearWas](const FLoadoutV2Entry &Each)
+															 { return Each.Kind == GearWas->Kind && Each.Place == GearWas->Place && Each.AdapterIndex == GearWas->AdapterIndex; });
+		UE_CLOG(!IsInGear(), LogWoRUI, Log, TEXT("[LoadoutV6] %s is gone: back to the overview"), *GearWas->Name.ToString());
+		const int32 EntryRow = Rows.IndexOfByPredicate([this](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::Entry && Each.Index == GearEntry; });
+		Row = EntryRow != INDEX_NONE ? EntryRow : Row;
+	}
+	if (IsInGear())
+	{
+		RefreshGearTiles();
+	}
 	Refresh();
 }
 
@@ -159,6 +198,7 @@ void ULoadoutV6ScreenWidget::MoveMember(int32 Delta)
 	{
 		MemberIndex = (MemberIndex + Delta + Members.Num()) % Members.Num();
 		Row = INDEX_NONE;
+		GearEntry = INDEX_NONE;
 		Message = FText::GetEmpty();
 		RefreshData();
 	}
@@ -207,14 +247,140 @@ ULoadoutV2ScreenWidget *ULoadoutV6ScreenWidget::OpenV2OnLitRow(bool &bOutLanded)
 
 void ULoadoutV6ScreenWidget::PressSelect()
 {
-	if (!GetLitRow())
+	const FLoadoutV6Row *Lit = GetLitRow();
+	if (!Lit)
 	{
 		return;
 	}
-	// TODO: S-58 steps 3 and 5: the gear view and the item picker; v2's Equipment page does it until then
-	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page (the gear view and item picker are later steps)"), Row);
+	// S-58 step 3: A on an entry opens its gear view (BUILD.md §2)
+	const bool bEntry = Lit->Kind == ELoadoutV6RowKind::Entry && Pages.Weapons.Entries.IsValidIndex(Lit->Index);
+	if (bEntry && !WoRLoadoutV6Gear::BuildTabs(Pages.Loadout, Pages.Weapons.Entries[Lit->Index]).IsEmpty())
+	{
+		GearEntry = Lit->Index;
+		GearTab = 0;
+		GearTile = 0;
+		Message = FText::GetEmpty();
+		RefreshGearTiles();
+		UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Gear view on %s: %d slots"), *Pages.Weapons.Entries[GearEntry].Name.ToString(), GearTabs.Num());
+		Refresh();
+		return;
+	}
+	// TODO: S-58: the evolution line's gear view and the item picker (step 5); v2's Equipment page does them until then
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page (the evolution line and the item picker are later steps)"), Row);
 	bool bLanded = false;
 	OpenV2OnLitRow(bLanded);
+}
+
+const FLoadoutV2Entry *ULoadoutV6ScreenWidget::GetGearEntry() const
+{
+	return Pages.Weapons.Entries.IsValidIndex(GearEntry) ? &Pages.Weapons.Entries[GearEntry] : nullptr;
+}
+
+void ULoadoutV6ScreenWidget::RefreshGearTiles()
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FLoadoutV2Entry *Entry = GetGearEntry();
+	const FLoadoutScreenMember *Member = GetMember();
+	GearTabs = Entry ? WoRLoadoutV6Gear::BuildTabs(Pages.Loadout, *Entry) : TArray<FLoadoutV6GearTab>();
+	GearTab = GearTabs.IsEmpty() ? 0 : FMath::Clamp(GearTab, 0, GearTabs.Num() - 1);
+	GearTiles = Entry && Member && GearTabs.IsValidIndex(GearTab) ? WoRLoadoutV6Gear::BuildTiles(GetWorld(), *Member, *Entry, GearTabs[GearTab].Slot) : TArray<FLoadoutV6GearTile>();
+	if (GearTiles.Num() > MaxGearTiles)
+	{
+		UE_LOG(LogWoRUI, Warning, TEXT("[LoadoutV6] %d pieces, the grid shows %d (raise MaxGearTiles)"), GearTiles.Num(), MaxGearTiles);
+		GearTiles.SetNum(MaxGearTiles);
+	}
+	GearTile = GearTiles.IsEmpty() ? 0 : FMath::Clamp(GearTile, 0, GearTiles.Num() - 1);
+	SwapArmedTile = INDEX_NONE;
+	UE_LOG(LogWoRUI, Verbose, TEXT("[LoadoutV6] %s"), *WoRLoadoutV6Gear::GetTilesString(GearTabs, GearTab, GearTiles));
+}
+
+void ULoadoutV6ScreenWidget::MoveGearTab(int32 Delta)
+{
+	if (!IsInGear() || GearTabs.Num() < 2)
+	{
+		return;
+	}
+	GearTab = (GearTab + Delta + GearTabs.Num()) % GearTabs.Num();
+	GearTile = 0;
+	Message = FText::GetEmpty();
+	RefreshGearTiles();
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::MoveGearTile(int32 DeltaX, int32 DeltaY)
+{
+	if (!IsInGear() || GearTiles.IsEmpty())
+	{
+		return;
+	}
+	GearTile = WoRLoadoutV2Grid::Move(GearTile, GearTiles.Num(), LoadoutV6ScreenStyle::GearColumns, DeltaX, DeltaY);
+	SwapArmedTile = INDEX_NONE;
+	Message = FText::GetEmpty();
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::PressEquip()
+{
+	const FLoadoutV2Entry *Entry = GetGearEntry();
+	const FLoadoutScreenMember *Member = GetMember();
+	if (!Entry || !Member || !GearTiles.IsValidIndex(GearTile) || !GearTabs.IsValidIndex(GearTab))
+	{
+		return;
+	}
+	const FLoadoutV6GearTile Tile = GearTiles[GearTile];
+	const ELoadoutV6GearSlot GearSlot = GearTabs[GearTab].Slot;
+	if (Tile.IsLocked() || Tile.bEquipped)
+	{
+		Message = Tile.bEquipped ? LOCTEXT("AlreadyInSlot", "It's in this slot.") : Tile.Refusal;
+		Refresh();
+		return;
+	}
+	if (SwapArmedTile != GearTile)
+	{
+		// Q-648, as v2: a swap that loses the socketed piece asks first
+		const FText Warning = WoRLoadoutV6Gear::GetSwapWarning(GetWorld(), *Member, *Entry, GearSlot, Tile);
+		if (!Warning.IsEmpty())
+		{
+			SwapArmedTile = GearTile;
+			Message = FText::Format(LOCTEXT("SwapAgain", "{0} Equip again to swap."), Warning);
+			Refresh();
+			return;
+		}
+	}
+	SwapArmedTile = INDEX_NONE;
+	const FText EntryName = Entry->Name;
+	Message = WoRLoadoutV6Gear::Equip(GetWorld(), *Member, *Entry, GearSlot, Tile);
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] %s: %s into %s's %s%s"), *Member->Name.ToString(), *Tile.Name.ToString(), *EntryName.ToString(),
+		   *WoRLoadoutV6Gear::GetSlotName(GearSlot).ToString(), Message.IsEmpty() ? TEXT("") : *(TEXT(" refused: ") + Message.ToString()));
+	const FText Kept = Message;
+	RefreshData();
+	Message = Kept;
+	if (Kept.IsEmpty())
+	{
+		// the piece just put in is the slot's ticked tile, first
+		GearTile = 0;
+	}
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::LeaveGear()
+{
+	GearEntry = INDEX_NONE;
+	GearTabs.Reset();
+	GearTiles.Reset();
+	SwapArmedTile = INDEX_NONE;
+	Message = FText::GetEmpty();
+	Refresh();
+}
+
+bool ULoadoutV6ScreenWidget::NativeOnHandleBackAction()
+{
+	if (IsInGear())
+	{
+		LeaveGear();
+		return true;
+	}
+	return Super::NativeOnHandleBackAction();
 }
 
 void ULoadoutV6ScreenWidget::PressOptions()
@@ -323,6 +489,10 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			AddToColumn(Words, Name);
 			AddToColumn(Words, Sub);
 			AddToRow(Line, Words)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			UTextBlock *ChipLabel = MakeText(WidgetTree, SmallFontSize, DimColor, true);
+			ChipLabel->SetText(LOCTEXT("CellsLabel", "Cells"));
+			AddToRow(Line, ChipLabel, FMargin(ChipGap, 0.0f, 0.0f, 0.0f), VAlign_Center);
+			RowChipLabels.Add(ChipLabel);
 			UTextBlock *Chip = MakeText(WidgetTree, SmallFontSize, TextColor, true);
 			UBorder *ChipBox = MakeBorder(WidgetTree, ScreenColor, TextColor, FMargin(ChipPaddingX, ChipPaddingY), Chip);
 			AddToRow(Line, ChipBox, FMargin(ChipGap, 0.0f, 0.0f, 0.0f), VAlign_Bottom);
@@ -409,14 +579,90 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			SkillSources.Add(Source);
 			SkillCosts.Add(Cost);
 		}
-		AddToRow(Body, MakeBorder(WidgetTree, PanelColor, OffColor, FMargin(PanelPadding), SetColumn), FMargin(SectionGap, 0.0f), VAlign_Fill)
-			->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		// S-58 step 3 (2_gear.png): the entry's name and cells, the slot tabs (LB / RB), the owned pieces 5 wide, the hint; shown instead of the set
+		UVerticalBox *GearColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		GearTitle = MakeText(WidgetTree, RowFontSize, TextColor, true);
+		GearCells = MakeText(WidgetTree, LineFontSize, DimColor, true);
+		AddToColumn(GearColumn, MakeSplitRow(WidgetTree, GearTitle, GearCells), FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		UHorizontalBox *GearTabRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		AddToRow(GearTabRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyGearPrev", "{TabPrev}")), FMargin(0.0f, 0.0f, TabGap, 0.0f), VAlign_Center);
+		for (int32 Index = 0; Index < MaxGearTabs; ++Index)
+		{
+			UTextBlock *Label = nullptr;
+			GearTabBoxes.Add(MakeTab(WidgetTree, Label));
+			GearTabLabels.Add(Label);
+			AddToRow(GearTabRow, GearTabBoxes.Last(), FMargin(0.0f, 0.0f, TabGap, 0.0f));
+		}
+		AddToRow(GearTabRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyGearNext", "{TabNext}")), FMargin(0.0f), VAlign_Center);
+		AddToColumn(GearColumn, GearTabRow, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		GearGrid = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+		for (int32 GridRow = 0; GridRow < MaxGearRows; ++GridRow)
+		{
+			UHorizontalBox *Line = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+			for (int32 Column = 0; Column < GearColumns; ++Column)
+			{
+				UOverlay *Layers = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass());
+				UImage *Icon = MakeIcon(WidgetTree, TileIconSize);
+				AddLayer(Layers, Icon, HAlign_Center, VAlign_Center);
+				UTextBlock *Tier = MakeText(WidgetTree, SmallFontSize, TextColor, true);
+				AddLayer(Layers, Tier, HAlign_Left, VAlign_Top);
+				UTextBlock *Tick = MakeText(WidgetTree, LineFontSize, CyanColor, true);
+				Tick->SetText(FText::AsCultureInvariant(TickGlyph));
+				AddLayer(Layers, Tick, HAlign_Right, VAlign_Top);
+				UWidget *Lock = MakeTileLock(WidgetTree);
+				AddLayer(Layers, Lock, HAlign_Left, VAlign_Bottom);
+				UTextBlock *Count = MakeText(WidgetTree, SmallFontSize, TextColor, true);
+				AddLayer(Layers, Count, HAlign_Right, VAlign_Bottom);
+				UBorder *Frame = MakeBorder(WidgetTree, PlateColor, OffColor, FMargin(TileInset), Layers);
+				Frame->SetHorizontalAlignment(HAlign_Fill);
+				Frame->SetVerticalAlignment(VAlign_Fill);
+				UWidget *Box = MakeSized(WidgetTree, TileSize, TileSize, Frame);
+				AddToRow(Line, Box, FMargin(0.0f, 0.0f, TabGap, 0.0f));
+				TileBoxes.Add(Box);
+				TileFrames.Add(Frame);
+				TileIcons.Add(Icon);
+				TileTiers.Add(Tier);
+				TileTicks.Add(Tick);
+				TileLocks.Add(Lock);
+				TileCounts.Add(Count);
+			}
+			GearGrid->AddChild(Line);
+			if (UScrollBoxSlot *LineSlot = Cast<UScrollBoxSlot>(Line->Slot))
+			{
+				LineSlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, TabGap));
+			}
+			GearGridRows.Add(Line);
+		}
+		AddToColumn(GearColumn, GearGrid)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		GearEmpty = MakeText(WidgetTree, LineFontSize, OffColor);
+		GearEmpty->SetText(LOCTEXT("GearEmpty", "Nothing you own goes here."));
+		AddToColumn(GearColumn, GearEmpty);
+		UTextBlock *GearHint = MakeHintText(WidgetTree, SmallFontSize, DimColor);
+		GearHint->SetAutoWrapText(true);
+		WoRKeyHints::SetHint(GearHint, LOCTEXT("GearHint", "{Confirm} equips. Locked: can't go in this slot (why: on the right)."));
+		AddToColumn(GearColumn, GearHint, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+
+		UVerticalBox *Middle = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
+		AddToColumn(Middle, SetColumn);
+		AddToColumn(Middle, GearColumn)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		SetPanel = SetColumn;
+		GearPanel = GearColumn;
+		UBorder *MiddleBox = MakeBorder(WidgetTree, PanelColor, OffColor, FMargin(PanelPadding), Middle);
+		MiddleBox->SetVerticalAlignment(VAlign_Fill);
+		AddToRow(Body, MiddleBox, FMargin(SectionGap, 0.0f), VAlign_Fill)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 
 		UVerticalBox *DetailColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		DetailTitle = MakeWrappedText(WidgetTree, RowFontSize, TextColor, true);
 		AddToColumn(DetailColumn, DetailTitle);
 		DetailSub = MakeWrappedText(WidgetTree, SmallFontSize, DimColor);
 		AddToColumn(DetailColumn, DetailSub, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		// S-58 step 3: the gear view's picture of the piece under the cursor
+		DetailPicture = MakeIcon(WidgetTree, PictureIconSize);
+		UBorder *PictureFrame = MakeBorder(WidgetTree, ScreenColor, OffColor, FMargin(PictureInset), DetailPicture);
+		PictureFrame->SetHorizontalAlignment(HAlign_Center);
+		PictureFrame->SetVerticalAlignment(VAlign_Center);
+		DetailPictureBox = MakeSized(WidgetTree, PictureSize, PictureSize, PictureFrame);
+		AddToColumn(DetailColumn, DetailPictureBox, FMargin(0.0f, 0.0f, 0.0f, SectionGap))->SetHorizontalAlignment(HAlign_Center);
 		for (int32 Index = 0; Index < MaxStatRows; ++Index)
 		{
 			UTextBlock *Label = MakeText(WidgetTree, LineFontSize, DimColor);
@@ -443,9 +689,8 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 
 		MessageText = MakeWrappedText(WidgetTree, SmallFontSize, WarnColor);
 		AddToColumn(Main, MessageText, FMargin(0.0f, LineGap, 0.0f, 0.0f));
-		UTextBlock *Hints = MakeHintBar(WidgetTree);
-		WoRKeyHints::SetHint(Hints, LOCTEXT("Hints", "{SubTabs}  Member        {Tabs}  Page        Up / Down  Entry        {Confirm}  Select        {SetActive}  Set active        {Second}  Options        {Back}  Back"));
-		AddToColumn(Main, Hints)->SetHorizontalAlignment(HAlign_Right);
+		HintsBar = MakeHintBar(WidgetTree);
+		AddToColumn(Main, HintsBar)->SetHorizontalAlignment(HAlign_Right);
 	}
 	TSharedRef<SWidget> Built = Super::RebuildWidget();
 	Refresh();
@@ -469,17 +714,30 @@ UWidget *ULoadoutV6ScreenWidget::NativeGetDesiredFocusTarget() const
 
 void ULoadoutV6ScreenWidget::Refresh()
 {
+	using namespace LoadoutV6ScreenStyle;
 	if (!PlaceText)
 	{
 		return;
 	}
 	RefreshHeader();
 	RefreshList();
-	const FLoadoutV6Row *Lit = GetLitRow();
-	const bool bEntry = Lit && Lit->Kind == ELoadoutV6RowKind::Entry && Pages.Weapons.Entries.IsValidIndex(Lit->Index);
-	const FLoadoutV6SetView View = bEntry ? WoRLoadoutV6::BuildSetView(Pages.Loadout, Pages.Class, Pages.Weapons, Pages.Skills, Lit->Index) : FLoadoutV6SetView();
-	RefreshSet(bEntry ? &View : nullptr);
-	RefreshDetails(bEntry ? &View : nullptr);
+	SetShown(SetPanel, !IsInGear());
+	SetShown(GearPanel, IsInGear());
+	WoRKeyHints::SetHint(HintsBar, IsInGear() ? LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Equip        {Second}  Skills        {Back}  Back")
+											  : LOCTEXT("Hints", "{SubTabs}  Member        {Tabs}  Page        Up / Down  Entry        {Confirm}  Select        {SetActive}  Set active        {Second}  Options        {Back}  Back"));
+	if (IsInGear())
+	{
+		RefreshGear();
+		RefreshGearDetails();
+	}
+	else
+	{
+		const FLoadoutV6Row *Lit = GetLitRow();
+		const bool bEntry = Lit && Lit->Kind == ELoadoutV6RowKind::Entry && Pages.Weapons.Entries.IsValidIndex(Lit->Index);
+		const FLoadoutV6SetView View = bEntry ? WoRLoadoutV6::BuildSetView(Pages.Loadout, Pages.Class, Pages.Weapons, Pages.Skills, Lit->Index) : FLoadoutV6SetView();
+		RefreshSet(bEntry ? &View : nullptr);
+		RefreshDetails(bEntry ? &View : nullptr);
+	}
 	MessageText->SetText(Message);
 	MessageText->SetVisibility(Message.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 }
@@ -533,6 +791,8 @@ void ULoadoutV6ScreenWidget::RefreshList()
 		UTexture2D *Texture = WoRIcons::Find(Each->Icon);
 		Texture = Texture ? Texture : WoRIcons::Find(Each->FallbackIcon);
 		Texture = Texture || Each->Kind != ELoadoutV6RowKind::Item ? Texture : WoRIcons::GetStoneSocket();
+		// S-58 step 3 (2c PIE 27): an item with no effect icon and no stone icon in the table (Healing Stone) shows the socket icon, never an empty box
+		Texture = Texture || Each->Kind != ELoadoutV6RowKind::Item ? Texture : WoRIcons::GetEmptySocket();
 		const bool bIcon = !bHeader && !bAdd && SetIcon(RowIcons[Index], Texture);
 		SetShown(RowIconBoxes[Index], !bHeader && !bAdd && (bIcon || Each->Kind == ELoadoutV6RowKind::Entry || Each->Kind == ELoadoutV6RowKind::Item));
 		RowNames[Index]->SetText(Each->Name);
@@ -545,6 +805,7 @@ void ULoadoutV6ScreenWidget::RefreshList()
 		FSlateFontInfo ChipFont = RowChips[Index]->GetFont();
 		ChipFont.Size = Each->Kind == ELoadoutV6RowKind::GearHeader ? CellsFontSize : SmallFontSize;
 		RowChips[Index]->SetFont(ChipFont);
+		SetShown(RowChipLabels[Index], Each->Kind == ELoadoutV6RowKind::GearHeader);
 		// the Skills chip is boxed; a header's right text (the cells, "3 of 10") is not
 		RowChipBoxes[Index]->SetBrush(bHeader ? MakeBox(FLinearColor::Transparent, FLinearColor::Transparent) : MakeBox(ScreenColor, TextColor));
 		SetShown(RowChipBoxes[Index], !Each->Chip.IsEmpty());
@@ -650,10 +911,157 @@ void ULoadoutV6ScreenWidget::RefreshDetails(const FLoadoutV6SetView *View)
 		SetShown(StatRows[Index], Stats.IsValidIndex(Index));
 		StatLabels[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Label : FText::GetEmpty());
 		StatValues[Index]->SetText(Stats.IsValidIndex(Index) ? Stats[Index].Value : FText::GetEmpty());
+		StatValues[Index]->SetColorAndOpacity(FSlateColor(TextColor));  // the gear view colours its changes
 	}
+	SetShown(DetailPictureBox, false);
 	SetShown(DetailDivider, !Hint.IsEmpty());
+	DetailHint->SetColorAndOpacity(FSlateColor(DimColor));
 	WoRKeyHints::SetHint(DetailHint, Hint);
 	SetShown(DetailHint, !Hint.IsEmpty());
+}
+
+void ULoadoutV6ScreenWidget::RefreshGear()
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FLoadoutV2Entry *Entry = GetGearEntry();
+	GearTitle->SetText(Entry ? Entry->Name : FText::GetEmpty());
+	GearCells->SetText(Entry ? FText::Format(LOCTEXT("GearCells", "{0} cells"), WoRLoadoutV6::GetEntryCells(Pages.Loadout, Pages.Class, *Entry)) : FText::GetEmpty());
+	for (int32 Index = 0; Index < GearTabBoxes.Num(); ++Index)
+	{
+		const FLoadoutV6GearTab *Tab = GearTabs.IsValidIndex(Index) ? &GearTabs[Index] : nullptr;
+		SetShown(GearTabBoxes[Index], Tab != nullptr);
+		if (!Tab)
+		{
+			continue;
+		}
+		// the lit slot boxed in focus; an empty slot dim (BUILD.md §2)
+		const bool bLit = Index == GearTab;
+		GearTabBoxes[Index]->SetBrushColor(bLit ? FocusColor : PlateColor);
+		GearTabLabels[Index]->SetText(Tab->Label);
+		GearTabLabels[Index]->SetColorAndOpacity(FSlateColor(bLit ? TextColor : Tab->bEmpty ? OffColor : DimColor));
+	}
+	for (int32 Index = 0; Index < TileBoxes.Num(); ++Index)
+	{
+		const FLoadoutV6GearTile *Tile = GearTiles.IsValidIndex(Index) ? &GearTiles[Index] : nullptr;
+		SetShown(TileBoxes[Index], Tile != nullptr);
+		if (!Tile)
+		{
+			continue;
+		}
+		const bool bLit = Index == GearTile;
+		TileFrames[Index]->SetBrush(bLit ? MakeBox(FocusColor, CyanColor) : Tile->IsLocked() ? MakeBox(ScreenColor, OffColor) : MakeBox(PlateColor, OffColor));
+		UTexture2D *Texture = WoRIcons::Find(Tile->Icon);
+		SetIcon(TileIcons[Index], Texture ? Texture : WoRIcons::GetStoneSocket());
+		TileIcons[Index]->SetColorAndOpacity(Tile->IsLocked() ? LockedIconTint : FLinearColor::White);
+		TileTiers[Index]->SetText(Tile->bHasTier ? WoRGameNames::GetTierLetter(Tile->Tier) : FText::GetEmpty());
+		SetShown(TileTicks[Index], Tile->bEquipped);
+		SetShown(TileLocks[Index], Tile->IsLocked());
+		TileCounts[Index]->SetText(Tile->Count > 1 ? FText::Format(LOCTEXT("TileCount", "x{0}"), Tile->Count) : FText::GetEmpty());
+	}
+	for (int32 GridRow = 0; GridRow < GearGridRows.Num(); ++GridRow)
+	{
+		SetShown(GearGridRows[GridRow], GridRow * GearColumns < GearTiles.Num());
+	}
+	SetShown(GearEmpty, GearTiles.IsEmpty());
+	if (GearGridRows.IsValidIndex(GearTile / GearColumns))
+	{
+		GearGrid->ScrollWidgetIntoView(GearGridRows[GearTile / GearColumns], /*AnimateScroll=*/false);
+	}
+}
+
+void ULoadoutV6ScreenWidget::RefreshGearDetails()
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FLoadoutV2Entry *Entry = GetGearEntry();
+	const FLoadoutScreenMember *Member = GetMember();
+	const FLoadoutV6GearTile *Tile = GearTiles.IsValidIndex(GearTile) ? &GearTiles[GearTile] : nullptr;
+	const ELoadoutV6GearSlot GearSlot = GearTabs.IsValidIndex(GearTab) ? GearTabs[GearTab].Slot : ELoadoutV6GearSlot::MainHand;
+	const FText SlotName = WoRLoadoutV6Gear::GetSlotName(GearSlot);
+	// 2_gear.png: the piece's own numbers, then what it would change ("Attack power 52 → 47", ups green, downs red)
+	TArray<FLoadoutV6Stat> Lines;
+	TArray<FLinearColor> Colors;
+	TArray<FText> Notes;
+	FText TypeName;
+	if (Tile)
+	{
+		for (const FLoadoutV2DetailLine &Line : WoRLoadoutV6Gear::BuildTileDetails(*Tile, GearSlot))
+		{
+			if (Line.Kind == ELoadoutV2DetailKind::Piece)
+			{
+				TypeName = Line.TypeName;
+			}
+			else if (Line.Kind == ELoadoutV2DetailKind::Effect)
+			{
+				Notes.Add(Line.Value);
+			}
+			else if (!Line.Value.IsEmpty())
+			{
+				Lines.Add({Line.Label, Line.Value});
+				Colors.Add(TextColor);
+			}
+		}
+		const TArray<FCharacterSheetChange> Changes = Entry && Member ? WoRLoadoutV6Gear::BuildStatChanges(GetWorld(), *Member, *Entry, GearSlot, *Tile) : TArray<FCharacterSheetChange>();
+		for (const FCharacterSheetChange &Change : Changes)
+		{
+			Lines.Add({Change.Label, Change.Text});
+			Colors.Add(Change.bBetter ? GoodColor : BadColor);
+		}
+	}
+	DetailTitle->SetText(Tile ? Tile->Name : SlotName);
+	TArray<FText> Sub;
+	if (Tile && Tile->bHasTier)
+	{
+		Sub.Add(WoRGameNames::GetTierLetter(Tile->Tier));
+	}
+	Sub.Add(SlotName);
+	if (!TypeName.IsEmpty())
+	{
+		Sub.Add(TypeName);
+	}
+	DetailSub->SetText(FText::Join(LOCTEXT("GearSubJoin", "  ·  "), Sub));
+	SetShown(DetailSub, true);
+	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, WoRIcons::Find(Tile->Icon)));
+	UE_CLOG(Lines.Num() > StatRows.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d compare lines, the panel shows %d"), Lines.Num(), StatRows.Num());
+	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
+	{
+		const bool bShown = Lines.IsValidIndex(Index);
+		SetShown(StatRows[Index], bShown);
+		StatLabels[Index]->SetText(bShown ? Lines[Index].Label : FText::GetEmpty());
+		StatValues[Index]->SetText(bShown ? Lines[Index].Value : FText::GetEmpty());
+		StatValues[Index]->SetColorAndOpacity(FSlateColor(bShown ? Colors[Index] : TextColor));
+	}
+	// the blurb: why a locked piece can't go here, else its notes and the cells after
+	FText Hint;
+	if (!Tile)
+	{
+		Hint = LOCTEXT("GearNoTile", "Nothing you own goes in this slot.");
+	}
+	else if (Tile->IsLocked())
+	{
+		Hint = Tile->Refusal;
+	}
+	else
+	{
+		Notes.Add(Tile->Line);
+		Hint = FText::Join(FText::AsCultureInvariant(TEXT("\n")), Notes);
+	}
+	DetailHint->SetColorAndOpacity(FSlateColor(Tile && Tile->IsLocked() ? WarnColor : DimColor));
+	WoRKeyHints::SetHint(DetailHint, Hint);
+	SetShown(DetailDivider, !Hint.IsEmpty());
+	SetShown(DetailHint, !Hint.IsEmpty());
+}
+
+int32 ULoadoutV6ScreenWidget::FindTileUnder(const FPointerEvent &MouseEvent) const
+{
+	for (int32 Index = 0; Index < TileFrames.Num() && Index < GearTiles.Num(); ++Index)
+	{
+		const UBorder *Frame = TileFrames[Index];
+		if (Frame && Frame->IsVisible() && Frame->GetCachedGeometry().IsUnderLocation(MouseEvent.GetScreenSpacePosition()))
+		{
+			return Index;
+		}
+	}
+	return INDEX_NONE;
 }
 
 FReply ULoadoutV6ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKeyEvent &InKeyEvent)
@@ -661,6 +1069,37 @@ FReply ULoadoutV6ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	using namespace WoRMenuStyle;
 	const FKey Key = InKeyEvent.GetKey();
 	const bool bRepeat = InKeyEvent.IsRepeat();
+	if (IsInGear())
+	{
+		// S-58 step 3 (BUILD.md §2): inside an entry LB / RB cycle its slots, not pages
+		if (IsUpKey(Key) || IsDownKey(Key) || IsLeftKey(Key) || IsRightKey(Key))
+		{
+			MoveGearTile(IsLeftKey(Key) ? -1 : IsRightKey(Key) ? 1 : 0, IsUpKey(Key) ? -1 : IsDownKey(Key) ? 1 : 0);
+			return FReply::Handled();
+		}
+		if (IsTabPrevKey(Key) || IsTabNextKey(Key))
+		{
+			if (!bRepeat)
+			{
+				MoveGearTab(IsTabNextKey(Key) ? 1 : -1);
+			}
+			return FReply::Handled();
+		}
+		if (IsConfirmKey(Key) || IsSecondActionKey(Key))
+		{
+			if (!bRepeat && IsConfirmKey(Key))
+			{
+				PressEquip();
+			}
+			else if (!bRepeat)
+			{
+				// TODO: S-58 step 4: the skills view; v2's Equipment page on this entry until then
+				bool bLanded = false;
+				OpenV2OnLitRow(bLanded);
+			}
+			return FReply::Handled();
+		}
+	}
 	if (IsUpKey(Key) || IsDownKey(Key))
 	{
 		MoveRow(IsDownKey(Key) ? 1 : -1);
@@ -724,6 +1163,19 @@ int32 ULoadoutV6ScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) cons
 
 FReply ULoadoutV6ScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
+	if (IsInGear())
+	{
+		// the list keeps the entry lit; the cursor lights a piece
+		const int32 Tile = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindTileUnder(InMouseEvent);
+		if (Tile != INDEX_NONE && Tile != GearTile)
+		{
+			GearTile = Tile;
+			SwapArmedTile = INDEX_NONE;
+			Message = FText::GetEmpty();
+			Refresh();
+		}
+		return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+	}
 	const int32 Under = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindRowUnder(InMouseEvent);
 	if (Under != INDEX_NONE && Under != Row)
 	{
@@ -736,7 +1188,23 @@ FReply ULoadoutV6ScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, co
 
 FReply ULoadoutV6ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	const int32 Under = InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton ? FindRowUnder(InMouseEvent) : INDEX_NONE;
+	const bool bLeft = InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton;
+	if (IsInGear())
+	{
+		const int32 Tile = bLeft ? FindTileUnder(InMouseEvent) : INDEX_NONE;
+		if (Tile == INDEX_NONE)
+		{
+			return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+		}
+		if (Tile != GearTile)
+		{
+			GearTile = Tile;
+			SwapArmedTile = INDEX_NONE;
+		}
+		PressEquip();
+		return FReply::Handled();
+	}
+	const int32 Under = bLeft ? FindRowUnder(InMouseEvent) : INDEX_NONE;
 	if (Under == INDEX_NONE)
 	{
 		return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
@@ -748,7 +1216,7 @@ FReply ULoadoutV6ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 
 static FAutoConsoleCommandWithWorldAndArgs GLoadoutV6OpenCommand(
 	TEXT("wor.UI.LoadoutV6.Open"),
-	TEXT("S-58: wor.UI.LoadoutV6.Open [party slot] - open Loadout v6's overview whatever wor.UI.LoadoutV6 says (LT / RT member, Up / Down entry, L3 / 6 set active; A, Y, LB / RB open v2 until steps 3-5)."),
+	TEXT("S-58: wor.UI.LoadoutV6.Open [party slot] - open Loadout v6's overview whatever wor.UI.LoadoutV6 says (LT / RT member, Up / Down entry, L3 / 6 set active, A the gear view; Y, LB / RB open v2 until steps 4-5)."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World)
 	{
 		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);

@@ -171,7 +171,8 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 	{
 		Diamonds += Cell < Weapons.CellsUsed ? TEXT("◆") : TEXT("◇");
 	}
-	Gear.Chip = FText::Format(LOCTEXT("GearCellsChip", "Cells {0}"), FText::AsCultureInvariant(Diamonds));
+	// S-58 step 3 (2c PIE 28): the diamonds alone; the screen sets a small "Cells" label before them
+	Gear.Chip = FText::AsCultureInvariant(Diamonds);
 	for (int32 Index = 0; Index < Weapons.Entries.Num(); ++Index)
 	{
 		const FLoadoutV2Entry &Entry = Weapons.Entries[Index];
@@ -297,7 +298,10 @@ FLoadoutV6SetView WoRLoadoutV6::BuildSetView(const FCombatLoadout &Loadout, ECha
 		{
 			// shortcut: a weapon has no speed of its own; this is its action speed bonus (FEquipmentStatBonus), until gear gets a speed stat
 			const int32 Speed = Draft.MainHand.Weapon->BaseStatBonus.BonusActionSpeed;
-			View.Stats.Add({LOCTEXT("StatSpeed", "Speed"), Speed > 0 ? FText::Format(LOCTEXT("StatPlus", "+{0}"), Speed) : FText::AsNumber(Speed)});
+			// S-58 step 3 (2c PIE): no bonus reads "—", not 0 (weapon types carry no speed word to show)
+			View.Stats.Add({LOCTEXT("StatSpeed", "Speed"), Speed > 0	 ? FText::Format(LOCTEXT("StatPlus", "+{0}"), Speed)
+														   : Speed < 0 ? FText::AsNumber(Speed)
+																	   : LOCTEXT("StatSpeedNone", "—")});
 		}
 		const ESpellElement Element = GetSocketElement(Entry);
 		View.Stats.Add({LOCTEXT("StatElement", "Element"), Element == ESpellElement::None ? LOCTEXT("StatElementNone", "None") : WoRGameNames::GetElementName(Element)});
