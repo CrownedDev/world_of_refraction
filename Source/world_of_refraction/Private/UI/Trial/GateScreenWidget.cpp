@@ -11,6 +11,7 @@
 #include "Player/WoRHubController.h"
 #include "Trial/TrialData.h"
 #include "UI/Menus/MenuScreenStyle.h"
+#include "UI/Trial/GateKitV5Widget.h"
 #include "UI/Trial/GateKitWidget.h"
 #include "UI/Party/PartyScreenWidget.h"
 #include "UI/WoRRootLayout.h"
@@ -467,7 +468,7 @@ FReply UGateScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, const FKe
 		else if (bFresh)
 		{
 			// D-288: the run's starting kit is set here (was the home loadout with the D-221 note, GetLoadoutKitNote).
-			Opened = UGateKitWidget::Open(GetOwningPlayer());
+			Opened = UGateKitV5Widget::OpenStartingEquipment(GetOwningPlayer());  // S-33: v5 behind wor.UI.GateKitV5, else the old row page
 		}
 		if (bFresh && !Opened)
 		{
