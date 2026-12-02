@@ -1461,9 +1461,12 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 		}
 		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Line) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Line]) : nullptr;
 		// S-63: the cost leads the line, so a long school name is what gets cut, never the EP (it used to be a tag drawn over this text)
-		return !Row ? FText::GetEmpty()
-			   : Row->Skill ? FText::Format(LOCTEXT("SkillRowDetail", "{0} EP · {1}"), Row->Skill->BaseEnergyCost, Row->KindLine)
-							: Row->KindLine;
+		if (!Row || !Row->Skill)
+		{
+			return Row ? Row->KindLine : FText::GetEmpty();
+		}
+		const FText Cost = FText::Format(LOCTEXT("SkillRowCost", "{0} EP"), Row->Skill->BaseEnergyCost);
+		return Row->KindLine.IsEmpty() ? Cost : FText::Format(LOCTEXT("SkillRowDetail", "{0} · {1}"), Cost, Row->KindLine);
 	}
 	case ELoadoutV2Mode::SkillPicker:
 		if (!SkillChoices.IsValidIndex(Line))
