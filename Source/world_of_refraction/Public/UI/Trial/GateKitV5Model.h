@@ -47,7 +47,10 @@ namespace WoRGateKitV5
 	/** The cells the picked gear costs (D-287's gear costs; a start piece has no crystal yet), against LoadoutConstants::LOADOUT_TOTAL_BUDGET. */
 	WORLD_OF_REFRACTION_API int32 GetCellsUsed(ECharacterClass Class, const FStartKitPick &Pick);
 
-	/** S-33f (D-293.1): the cells left for more starting gear (the class's budget less GetCellsUsed). */
+	/** S-33f (D-293.1): the class's budget plus the Void Market's extra cells (Pick.ExtraCells). */
+	WORLD_OF_REFRACTION_API int32 GetCellBudget(ECharacterClass Class, const FStartKitPick &Pick);
+
+	/** S-33f (D-293.1): the cells left for more starting gear (GetCellBudget less GetCellsUsed). */
 	WORLD_OF_REFRACTION_API int32 GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick);
 
 	/** S-33f: the weapon entry (a set with a main hand), as against a ring's entry (Row.Index is the ring's pick index). */

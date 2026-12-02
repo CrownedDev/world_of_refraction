@@ -186,6 +186,7 @@ void UGateKitV5Widget::RefreshData()
 	bSet = Kit != nullptr;
 	// as UGateKitWidget::LoadMemberPick: the saved kit, else the class's first picks
 	Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : Member && List ? WoRGateKit::MakeDefaultPick(Member->Class, *List) : FStartKitPick();
+	Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);  // S-33f: the Void Market's cells
 	Owned = Member && Pool ? Pool->GetPouch(Member->Key).Stacks : TMap<FCrystalId, int32>();
 	Rows = Member ? WoRGateKitV5::BuildOverviewRows(Member->Class, Member->InnateElement, Pick, Owned) : TArray<FLoadoutV6Row>();
 	if (!Rows.IsValidIndex(Row) || Rows[Row].IsHeader())
