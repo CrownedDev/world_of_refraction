@@ -336,12 +336,15 @@ FStartKitPick WoRGateKit::PickFromKit(const FClassDefaultLoadout &Kit)
 	for (int32 Place = 0; Place < Kit.Pieces.Num(); ++Place)
 	{
 		const FClassDefaultPiece &Piece = Kit.Pieces[Place];
-		if (UWeaponData *Weapon = Cast<UWeaponData>(Piece.Piece); Weapon && !Pick.Weapon)
+		if (UWeaponData *Weapon = Cast<UWeaponData>(Piece.Piece); Weapon && (!Pick.Weapon || !Pick.SecondSet.Weapon))
 		{
-			Pick.Weapon = Weapon;
-			Pick.Skills = Piece.SkillPicks;
-			Pick.OffHand = Piece.OffHand;  // S-33f step 2
-			Pick.Crystal = Piece.Crystal;
+			// S-33f: the first weapon is the first set, a Generic's next its second
+			FStartKitPick Set;
+			Set.Weapon = Weapon;
+			Set.Skills = Piece.SkillPicks;
+			Set.OffHand = Piece.OffHand;  // S-33f step 2
+			Set.Crystal = Piece.Crystal;
+			UClassDefaultLoadoutData::PutStartSet(Pick, Pick.Weapon ? StartKitRules::SECOND_WEAPON_SET : StartKitRules::FIRST_WEAPON_SET, Set);
 		}
 		else if (URingData *Ring = Cast<URingData>(Piece.Piece))
 		{

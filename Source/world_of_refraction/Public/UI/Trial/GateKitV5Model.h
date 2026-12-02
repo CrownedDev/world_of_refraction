@@ -53,10 +53,13 @@ namespace WoRGateKitV5
 	/** S-33f (D-293.1): the cells left for more starting gear (GetCellBudget less GetCellsUsed). */
 	WORLD_OF_REFRACTION_API int32 GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick);
 
-	/** S-33f: the weapon entry (a set with a main hand), as against a ring's entry (Row.Index is the ring's pick index). */
+	/** S-33f: a weapon set's entry (a set with a main hand), as against a ring's entry (Row.Index is the ring's pick index). */
 	WORLD_OF_REFRACTION_API bool IsWeaponEntry(const FLoadoutV6Row &Row);
 
-	/** S-33f: in a set's gear view, A on its ticked piece takes the set out; never the class's own gear (a Generic's weapon set, a
+	/** S-33f: which weapon set a weapon entry shows (StartKitRules::FIRST_WEAPON_SET, a Generic's SECOND_WEAPON_SET); INDEX_NONE for any other row. */
+	WORLD_OF_REFRACTION_API int32 GetWeaponSet(const FLoadoutV6Row &Row);
+
+	/** S-33f: in a set's gear view, A on its ticked piece takes the set out; never the class's own gear (a Generic's first weapon set, a
 	 *  Resonator's last ring), so the member always keeps a set. A Caster has no gear. */
 	WORLD_OF_REFRACTION_API bool CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
 
