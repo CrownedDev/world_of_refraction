@@ -28,7 +28,8 @@
 
 namespace GateKitV5Build
 {
-	// The weapon set's entry; a ring's entry is its pick index (0 up), so this is neither that nor INDEX_NONE
+	// The first weapon set's entry, a Generic's second one below it (WEAPON_ENTRY - set); a ring's entry is its pick index (0 up),
+	// so these are neither that nor INDEX_NONE
 	constexpr int32 WEAPON_ENTRY = -2;
 
 	int32 CountRings(const FStartKitPick &Pick)
@@ -36,12 +37,23 @@ namespace GateKitV5Build
 		return Pick.Adapters.FilterByPredicate([](const TObjectPtr<URingData> &Ring) { return Ring != nullptr; }).Num();
 	}
 
+	int32 CountWeapons(const FStartKitPick &Pick)
+	{
+		return (Pick.Weapon ? 1 : 0) + (Pick.SecondSet.Weapon ? 1 : 0);
+	}
+
+	// the set + Add gear's weapon goes in: the first while it's empty (a Resonator's), else a Generic's second (S-33f)
+	int32 GetFreeSet(const FStartKitPick &Pick)
+	{
+		return Pick.Weapon ? StartKitRules::SECOND_WEAPON_SET : StartKitRules::FIRST_WEAPON_SET;
+	}
+
 	// D-293.1: + Add gear buys what the class can still carry (LoadoutClassTable) with the cells left; a Caster's gear stays locked (BUILD.md)
 	bool CanAddWeapon(ECharacterClass Class, const FStartKitPick &Pick)
 	{
 		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
-		// TODO: S-33f: a Generic's second weapon set (MaxWeapons 2) needs a second weapon in FStartKitPick
-		return Class != ECharacterClass::Caster && !Pick.Weapon && Limits.MaxWeapons > 0 && Limits.WeaponCost <= WoRGateKitV5::GetCellsLeft(Class, Pick);
+		const bool bFreeSet = !UClassDefaultLoadoutData::GetStartSet(Pick, GetFreeSet(Pick)).Weapon;
+		return Class != ECharacterClass::Caster && bFreeSet && CountWeapons(Pick) < Limits.MaxWeapons && Limits.WeaponCost <= WoRGateKitV5::GetCellsLeft(Class, Pick);
 	}
 
 	bool CanAddAdapter(ECharacterClass Class, const FStartKitPick &Pick)
@@ -150,7 +162,7 @@ int32 WoRGateKitV5::GetCellsUsed(ECharacterClass Class, const FStartKitPick &Pic
 	}
 	// as UClassDefaultLoadoutData::MakeStartKit takes it (D-293.1): the weapon, then the rings
 	const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
-	return (Pick.Weapon ? Limits.WeaponCost : 0) + GateKitV5Build::CountRings(Pick) * Limits.AdapterCost;
+	return GateKitV5Build::CountWeapons(Pick) * Limits.WeaponCost + GateKitV5Build::CountRings(Pick) * Limits.AdapterCost;
 }
 
 int32 WoRGateKitV5::GetCellBudget(ECharacterClass Class, const FStartKitPick &Pick)
@@ -165,7 +177,14 @@ int32 WoRGateKitV5::GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pic
 
 bool WoRGateKitV5::IsWeaponEntry(const FLoadoutV6Row &Row)
 {
-	return Row.Kind == ELoadoutV6RowKind::Entry && Row.Index == GateKitV5Build::WEAPON_ENTRY;
+	return GetWeaponSet(Row) != INDEX_NONE;
+}
+
+int32 WoRGateKitV5::GetWeaponSet(const FLoadoutV6Row &Row)
+{
+	const int32 SetIndex = GateKitV5Build::WEAPON_ENTRY - Row.Index;
+	const bool bWeaponSet = SetIndex >= StartKitRules::FIRST_WEAPON_SET && SetIndex < StartKitRules::WEAPON_SETS;
+	return Row.Kind == ELoadoutV6RowKind::Entry && bWeaponSet ? SetIndex : INDEX_NONE;
 }
 
 bool WoRGateKitV5::TakesSetOut(ELoadoutV6GearSlot Slot)
@@ -175,10 +194,13 @@ bool WoRGateKitV5::TakesSetOut(ELoadoutV6GearSlot Slot)
 
 bool WoRGateKitV5::CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
 {
-	const bool bWeapon = IsWeaponEntry(Row);
-	const bool bHasSet = bWeapon ? Pick.Weapon != nullptr : Row.Kind == ELoadoutV6RowKind::Entry && Pick.Adapters.IsValidIndex(Row.Index) && Pick.Adapters[Row.Index];
-	// the class's own gear stays: a Generic's weapon set, a Resonator's last ring (so the member always keeps a set)
-	const bool bClassGear = bWeapon ? Class == ECharacterClass::Generic : Class == ECharacterClass::Resonator && GateKitV5Build::CountRings(Pick) == 1;
+	const int32 SetIndex = GetWeaponSet(Row);
+	const bool bWeapon = SetIndex != INDEX_NONE;
+	const bool bHasSet = bWeapon ? UClassDefaultLoadoutData::GetStartSet(Pick, SetIndex).Weapon != nullptr
+								 : Row.Kind == ELoadoutV6RowKind::Entry && Pick.Adapters.IsValidIndex(Row.Index) && Pick.Adapters[Row.Index];
+	// the class's own gear stays: a Generic's first weapon set (its bought second may go), a Resonator's last ring (so the member always keeps a set)
+	const bool bClassGear = bWeapon ? Class == ECharacterClass::Generic && SetIndex == StartKitRules::FIRST_WEAPON_SET
+									: Class == ECharacterClass::Resonator && GateKitV5Build::CountRings(Pick) == 1;
 	return Class != ECharacterClass::Caster && bHasSet && !bClassGear;
 }
 
@@ -205,19 +227,24 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 	}
 	Gear.Chip = FText::AsCultureInvariant(Diamonds);
 
-	// D-293.1: any class but a Caster may carry a weapon set and rings, as its cells allow
-	if (Class != ECharacterClass::Caster && Pick.Weapon)
+	// D-293.1: any class but a Caster may carry weapon sets (a Generic two, S-33f) and rings, as its cells allow
+	for (int32 SetIndex = StartKitRules::FIRST_WEAPON_SET; Class != ECharacterClass::Caster && SetIndex < StartKitRules::WEAPON_SETS; ++SetIndex)
 	{
+		const FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, SetIndex);
+		if (!Set.Weapon)
+		{
+			continue;
+		}
 		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
 		Row.Kind = ELoadoutV6RowKind::Entry;
-		Row.Index = WEAPON_ENTRY;
-		Row.Name = FText::FromString(Pick.Weapon->GetDisplayName());
+		Row.Index = WEAPON_ENTRY - SetIndex;
+		Row.Name = FText::FromString(Set.Weapon->GetDisplayName());
 		Row.Icon.Kind = ELoadoutV2IconKind::WeaponType;
-		Row.Icon.WeaponType = Pick.Weapon->WeaponType;
-		Row.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Pick.Weapon);
+		Row.Icon.WeaponType = Set.Weapon->WeaponType;
+		Row.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Set.Weapon);
 		// "kind · element": a start weapon has no crystal yet, so no element
-		Row.Line = WoRGameNames::GetHeldWeaponTypeName(Pick.Weapon);
-		Row.Chip = MakeChip(LOCTEXT("SkillsChip", "Skills {0}/{1}"), CountFilled(Pick.Skills), UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick));
+		Row.Line = WoRGameNames::GetHeldWeaponTypeName(Set.Weapon);
+		Row.Chip = MakeChip(LOCTEXT("SkillsChip", "Skills {0}/{1}"), CountFilled(Set.Skills), UClassDefaultLoadoutData::GetStartSetSkillSlots(Set));
 	}
 	if (Class != ECharacterClass::Caster)
 	{
@@ -303,20 +330,21 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 	{
 		return View;
 	}
-	if (IsWeaponEntry(Row) && Pick.Weapon)
+	const FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, GetWeaponSet(Row));
+	if (IsWeaponEntry(Row) && Set.Weapon)
 	{
 		// S-33f step 2 (D-293.1 point 4): the off hand and the crystal (the first augment). TODO: S-33f: the stone socket (the second augment)
-		const bool bCrystal = Pick.Crystal.Type != ECrystalType::None;
-		AddPiece(View, LOCTEXT("PlaceMainHand", "Main hand"), FText::FromString(Pick.Weapon->GetDisplayName()));
-		AddPiece(View, LOCTEXT("PlaceOffHand", "Off hand"), Pick.OffHand ? FText::FromString(Pick.OffHand->GetDisplayName()) : FText::GetEmpty());
-		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), bCrystal ? FText::FromString(ItemIdentity::GetDisplayName(Pick.Crystal)) : FText::GetEmpty());
+		const bool bCrystal = Set.Crystal.Type != ECrystalType::None;
+		AddPiece(View, LOCTEXT("PlaceMainHand", "Main hand"), FText::FromString(Set.Weapon->GetDisplayName()));
+		AddPiece(View, LOCTEXT("PlaceOffHand", "Off hand"), Set.OffHand ? FText::FromString(Set.OffHand->GetDisplayName()) : FText::GetEmpty());
+		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), bCrystal ? FText::FromString(ItemIdentity::GetDisplayName(Set.Crystal)) : FText::GetEmpty());
 		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), FText::GetEmpty());
-		AddStats(View, WoRLoadoutV2::BuildWeaponDetails(AsOwned(Pick.Weapon), /*bSimple=*/true));
+		AddStats(View, WoRLoadoutV2::BuildWeaponDetails(AsOwned(Set.Weapon), /*bSimple=*/true));
 		// the set's element is its crystal's (a start weapon has none of its own)
-		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(bCrystal ? ItemIdentity::GetElement(Pick.Crystal) : ESpellElement::None)});
+		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(bCrystal ? ItemIdentity::GetElement(Set.Crystal) : ESpellElement::None)});
 		View.Stats.Add({LOCTEXT("StatCells", "Cells"), FText::AsNumber(Limits.WeaponCost)});
-		AddSkills<UAbilityData>(View, Pick.Skills, UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick),
-								[&Pick](const UAbilityData *Skill) { return GetSkillSource(Pick, Skill); });
+		AddSkills<UAbilityData>(View, Set.Skills, UClassDefaultLoadoutData::GetStartSetSkillSlots(Set),
+								[&Set](const UAbilityData *Skill) { return GetSkillSource(Set, Skill); });
 		return View;
 	}
 	URingData *Ring = !IsWeaponEntry(Row) && Pick.Adapters.IsValidIndex(Row.Index) ? Pick.Adapters[Row.Index].Get() : nullptr;
@@ -388,9 +416,10 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildGearTabs(ECharacterClass Class, con
 	}
 	if (IsWeaponEntry(Row))
 	{
-		Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, LOCTEXT("PlaceMainHand", "Main hand"), Pick.Weapon == nullptr));
-		Tabs.Add(MakeTab(ELoadoutV6GearSlot::OffHand, LOCTEXT("PlaceOffHand", "Off hand"), Pick.OffHand == nullptr));
-		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceAugment", "Augment"), Pick.Crystal.Type == ECrystalType::None));
+		const FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, GetWeaponSet(Row));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::MainHand, LOCTEXT("PlaceMainHand", "Main hand"), Set.Weapon == nullptr));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::OffHand, LOCTEXT("PlaceOffHand", "Off hand"), Set.OffHand == nullptr));
+		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment1, LOCTEXT("PlaceAugment", "Augment"), Set.Crystal.Type == ECrystalType::None));
 		Tabs.Add(MakeTab(ELoadoutV6GearSlot::Augment2, LOCTEXT("PlaceAugment", "Augment"), true));
 	}
 	else
@@ -412,6 +441,9 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 	{
 		return Tiles;
 	}
+	// S-33f: the lit weapon set (a Generic's first or second)
+	const int32 SetIndex = GetWeaponSet(Row);
+	const FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, SetIndex);
 	if (Slot == ELoadoutV6GearSlot::MainHand && (bAdd || IsWeaponEntry(Row)))
 	{
 		for (UWeaponData *Weapon : List.Weapons)
@@ -428,7 +460,7 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 			Tile.Icon.WeaponType = Weapon->WeaponType;
 			Tile.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon);
 			Tile.Tier = Weapon->Tier;
-			Tile.bInSet = !bAdd && Weapon == Pick.Weapon;
+			Tile.bInSet = !bAdd && Weapon == Set.Weapon;
 		}
 	}
 	else if (Slot == ELoadoutV6GearSlot::Adapter && (bAdd || !IsWeaponEntry(Row)))
@@ -454,7 +486,7 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 		// S-33f step 2: the starter weapons that pair with the main hand (D-209; a Generic only)
 		for (UWeaponData *Weapon : List.Weapons)
 		{
-			if (!UClassDefaultLoadoutData::CanPairStartOffHand(Class, Pick.Weapon, Weapon))
+			if (!UClassDefaultLoadoutData::CanPairStartOffHand(Class, Set.Weapon, Weapon))
 			{
 				continue;
 			}
@@ -466,7 +498,7 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 			Tile.Icon.WeaponType = Weapon->WeaponType;
 			Tile.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Weapon);
 			Tile.Tier = Weapon->Tier;
-			Tile.bInSet = Weapon == Pick.OffHand;
+			Tile.bInSet = Weapon == Set.OffHand;
 		}
 	}
 	else if (Slot == ELoadoutV6GearSlot::Augment1 && !bAdd && IsWeaponEntry(Row))
@@ -474,14 +506,19 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 		// S-33f step 2, Q-S33 point 10: the member's own gems the weapon's socket takes (D-231), socketed from them at run start
 		TArray<FCrystalId> Gems;
 		OwnedGems.GetKeys(Gems);
-		if (Pick.Crystal.Type != ECrystalType::None)
+		if (Set.Crystal.Type != ECrystalType::None)
 		{
-			Gems.AddUnique(Pick.Crystal);
+			Gems.AddUnique(Set.Crystal);
 		}
 		Gems.Sort([](const FCrystalId &A, const FCrystalId &B) { return A.Type != B.Type ? A.Type < B.Type : A.Tier < B.Tier; });
+		// S-33f: a gem the other weapon set holds counts against what is owned (each set sockets its own at run start)
+		const int32 OtherSet = SetIndex == StartKitRules::FIRST_WEAPON_SET ? StartKitRules::SECOND_WEAPON_SET : StartKitRules::FIRST_WEAPON_SET;
+		const FCrystalId OtherGem = UClassDefaultLoadoutData::GetStartSet(Pick, OtherSet).Crystal;
 		for (const FCrystalId &Crystal : Gems)
 		{
-			if (!UClassDefaultLoadoutData::CanSocketStartCrystal(Pick.Weapon, Crystal))
+			const int32 *Have = OwnedGems.Find(Crystal);
+			const bool bAllTaken = Crystal != Set.Crystal && (Have ? *Have : 0) <= (Crystal == OtherGem ? 1 : 0);
+			if (bAllTaken || !UClassDefaultLoadoutData::CanSocketStartCrystal(Set.Weapon, Crystal))
 			{
 				continue;
 			}
@@ -490,7 +527,7 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 			Tile.Name = FText::FromString(ItemIdentity::GetDisplayName(Crystal));
 			Tile.Icon = WoRIcons::MakeItemEffectIcon(Crystal);
 			Tile.Tier = Crystal.Tier;
-			Tile.bInSet = Crystal == Pick.Crystal;
+			Tile.bInSet = Crystal == Set.Crystal;
 		}
 	}
 	return Tiles;
@@ -504,10 +541,13 @@ bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FC
 	URingData *Ring = Cast<URingData>(Tile.Piece);
 	if (Row.Kind == ELoadoutV6RowKind::AddGear)
 	{
-		// S-33f (D-293.1): the cells buy a new set
+		// S-33f (D-293.1): the cells buy a new set (a Generic's second weapon set)
 		if (Weapon && Slot == ELoadoutV6GearSlot::MainHand && CanAddWeapon(Class, Pick))
 		{
-			WoRGateKit::SetWeapon(Pick, List, Weapon);
+			const int32 NewSet = GetFreeSet(Pick);
+			FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, NewSet);
+			WoRGateKit::SetWeapon(Set, List, Weapon);
+			UClassDefaultLoadoutData::PutStartSet(Pick, NewSet, Set);
 			return true;
 		}
 		if (Ring && Slot == ELoadoutV6GearSlot::Adapter && CanAddAdapter(Class, Pick))
@@ -521,20 +561,25 @@ bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FC
 	{
 		return false;
 	}
+	// S-33f: the lit weapon set (a Generic's first or second), changed as a whole and put back
+	const int32 SetIndex = GetWeaponSet(Row);
+	FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, SetIndex);
 	// S-33f step 2: the set's off hand and crystal: A puts one in; on the ticked one, takes just that piece out (the set stays)
 	if (Slot == ELoadoutV6GearSlot::OffHand && IsWeaponEntry(Row))
 	{
-		const bool bPairs = Weapon && UClassDefaultLoadoutData::CanPairStartOffHand(Class, Pick.Weapon, Weapon);
-		Pick.OffHand = Tile.bInSet ? nullptr : bPairs ? Weapon : Pick.OffHand.Get();
+		const bool bPairs = Weapon && UClassDefaultLoadoutData::CanPairStartOffHand(Class, Set.Weapon, Weapon);
+		Set.OffHand = Tile.bInSet ? nullptr : bPairs ? Weapon : Set.OffHand.Get();
 		// S-33f step 3: the set's skill places follow its pieces; a skill it no longer takes drops
-		Pick.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
+		Set.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Set);
+		UClassDefaultLoadoutData::PutStartSet(Pick, SetIndex, Set);
 		return Tile.bInSet || bPairs;
 	}
 	if (Slot == ELoadoutV6GearSlot::Augment1 && IsWeaponEntry(Row))
 	{
-		const bool bFits = UClassDefaultLoadoutData::CanSocketStartCrystal(Pick.Weapon, Tile.Item);
-		Pick.Crystal = Tile.bInSet ? FCrystalId() : bFits ? Tile.Item : Pick.Crystal;
-		Pick.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
+		const bool bFits = UClassDefaultLoadoutData::CanSocketStartCrystal(Set.Weapon, Tile.Item);
+		Set.Crystal = Tile.bInSet ? FCrystalId() : bFits ? Tile.Item : Set.Crystal;
+		Set.Skills = UClassDefaultLoadoutData::FitStartSetSkills(Set);
+		UClassDefaultLoadoutData::PutStartSet(Pick, SetIndex, Set);
 		return Tile.bInSet || bFits;
 	}
 	if (Tile.bInSet && TakesSetOut(Slot))
@@ -546,8 +591,7 @@ bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FC
 		}
 		if (IsWeaponEntry(Row))
 		{
-			Pick.Weapon = nullptr;
-			Pick.Skills.Reset();
+			UClassDefaultLoadoutData::PutStartSet(Pick, SetIndex, FStartKitPick());
 		}
 		else
 		{
@@ -557,7 +601,8 @@ bool WoRGateKitV5::PutPiece(FStartKitPick &Pick, ECharacterClass Class, const FC
 	}
 	if (Weapon && Slot == ELoadoutV6GearSlot::MainHand && IsWeaponEntry(Row))
 	{
-		WoRGateKit::SetWeapon(Pick, List, Weapon);
+		WoRGateKit::SetWeapon(Set, List, Weapon);
+		UClassDefaultLoadoutData::PutStartSet(Pick, SetIndex, Set);
 		return true;
 	}
 	if (Ring && Slot == ELoadoutV6GearSlot::Adapter && !IsWeaponEntry(Row) && Pick.Adapters.IsValidIndex(Row.Index))
@@ -610,7 +655,8 @@ namespace GateKitV5Build
 {
 	bool IsWeaponSet(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row)
 	{
-		return Class != ECharacterClass::Caster && WoRGateKitV5::IsWeaponEntry(Row) && Pick.Weapon;
+		return Class != ECharacterClass::Caster && WoRGateKitV5::IsWeaponEntry(Row) &&
+			   UClassDefaultLoadoutData::GetStartSet(Pick, WoRGateKitV5::GetWeaponSet(Row)).Weapon;
 	}
 
 	template <typename T>
@@ -691,7 +737,8 @@ TArray<FLoadoutV6GearTab> WoRGateKitV5::BuildSkillTabs(ECharacterClass Class, co
 	}
 	else if (IsWeaponSet(Class, Pick, Row))
 	{
-		AddSkillTabs(Tabs, Pick.Skills, UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick), LOCTEXT("SkillWord", "Skill"));
+		const FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, GetWeaponSet(Row));
+		AddSkillTabs(Tabs, Set.Skills, UClassDefaultLoadoutData::GetStartSetSkillSlots(Set), LOCTEXT("SkillWord", "Skill"));
 	}
 	return Tabs;
 }
@@ -709,21 +756,22 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildSkillTiles(ECharacterClass Class, cons
 	else if (IsWeaponSet(Class, Pick, Row))
 	{
 		// 2_skills.png: "Skill · from Ember Crystal": every skill some place of the whole set takes (S-33f step 3, D-293.1 point 3)
-		const int32 Places = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
-		TArray<UAbilityData *> Choices = WoRGateKit::GetSkillChoices(List, Pick.Weapon);
-		Choices.RemoveAll([&Pick, Places](const UAbilityData *Skill)
+		const FStartKitPick Set = UClassDefaultLoadoutData::GetStartSet(Pick, GetWeaponSet(Row));
+		const int32 Places = UClassDefaultLoadoutData::GetStartSetSkillSlots(Set);
+		TArray<UAbilityData *> Choices = WoRGateKit::GetSkillChoices(List, Set.Weapon);
+		Choices.RemoveAll([&Set, Places](const UAbilityData *Skill)
 						  {
 							  for (int32 Place = 0; Place < Places; ++Place)
 							  {
-								  if (UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, Place, Skill))
+								  if (UClassDefaultLoadoutData::CanStartSetHoldSkill(Set, Place, Skill))
 								  {
 									  return false;
 								  }
 							  }
 							  return true;
 						  });
-		AddSkillTiles<UAbilityData>(Tiles, Choices, Pick.Skills,
-									[&Pick](const UAbilityData *Skill) { return FText::Format(LOCTEXT("SkillKind", "Skill · from {0}"), GetSkillSource(Pick, Skill)); });
+		AddSkillTiles<UAbilityData>(Tiles, Choices, Set.Skills,
+									[&Set](const UAbilityData *Skill) { return FText::Format(LOCTEXT("SkillKind", "Skill · from {0}"), GetSkillSource(Set, Skill)); });
 	}
 	return Tiles;
 }
@@ -737,12 +785,13 @@ bool WoRGateKitV5::PutSkill(FStartKitPick &Pick, ECharacterClass Class, const FL
 		return Spell && Place < StartKitRules::REFRACTOR_SPELLS && PutInPlace(Pick.Spells, Place, Spell);
 	}
 	UAbilityData *Skill = Cast<UAbilityData>(Tile.Skill);
-	if (!Skill || !IsWeaponSet(Class, Pick, Row) || Place >= UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick))
+	const int32 SetIndex = GetWeaponSet(Row);
+	FStartKitPick Tried = UClassDefaultLoadoutData::GetStartSet(Pick, SetIndex);
+	if (!Skill || !IsWeaponSet(Class, Pick, Row) || Place >= UClassDefaultLoadoutData::GetStartSetSkillSlots(Tried))
 	{
 		return false;
 	}
 	// S-33f step 3: a put or swap stands only when every place still takes its skill (a gem place takes its element's or none)
-	FStartKitPick Tried = Pick;
 	if (!PutInPlace(Tried.Skills, Place, Skill))
 	{
 		return false;
@@ -754,7 +803,7 @@ bool WoRGateKitV5::PutSkill(FStartKitPick &Pick, ECharacterClass Class, const FL
 			return false;
 		}
 	}
-	Pick.Skills = MoveTemp(Tried.Skills);
+	UClassDefaultLoadoutData::PutStartSet(Pick, SetIndex, Tried);
 	return true;
 }
 

@@ -8,6 +8,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Loadout/LoadoutConstants.h"
 #include "Loadout/LoadoutRules.h"
+#include "Loadout/WornGear.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "UI/Trial/GateKitModel.h"
@@ -380,7 +381,9 @@ void FGateKitV5Spec::Define()
 			return;
 		}
 		TArray<FLoadoutV6GearTab> Tabs = WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *AddGear);
-		if (!TestTrue(TEXT("one tab: Adapter (the weapon place is taken)"), Tabs.Num() == 1 && Tabs[0].Slot == ELoadoutV6GearSlot::Adapter))
+		// S-33f: a Generic carries 2 weapon sets (D-287), so Weapon buys its second
+		if (!TestTrue(TEXT("two tabs: Weapon (a second set), Adapter"), Tabs.Num() == 2 && Tabs[0].Slot == ELoadoutV6GearSlot::MainHand &&
+					  Tabs[1].Slot == ELoadoutV6GearSlot::Adapter))
 		{
 			return;
 		}
@@ -391,7 +394,9 @@ void FGateKitV5Spec::Define()
 
 		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
 		AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
-		TestTrue(TEXT("+ Add gear dims: a Generic carries one ring and no second weapon yet"), AddGear && AddGear->bDim && !AddGear->Line.IsEmpty());
+		TestTrue(TEXT("+ Add gear stays open for the second weapon set only: a Generic carries one ring"), AddGear && !AddGear->bDim &&
+				 WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *AddGear).Num() == 1 &&
+				 WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *AddGear)[0].Slot == ELoadoutV6GearSlot::MainHand);
 		const FLoadoutV6Row *Weapon = FindRow(Rows, ELoadoutV6RowKind::Entry);
 		const FLoadoutV6Row *Ring = FindRow(Rows, ELoadoutV6RowKind::Entry, 1);
 		if (!TestTrue(TEXT("the weapon set, then the ring set"), Weapon && Ring && WoRGateKitV5::IsWeaponEntry(*Weapon) && !WoRGateKitV5::IsWeaponEntry(*Ring)))
@@ -490,6 +495,86 @@ void FGateKitV5Spec::Define()
 		Pick.Crystal = Garnet;
 		WoRGateKit::SetWeapon(Pick, List, Axe);
 		TestTrue(TEXT("a new main hand drops the off hand and crystal it can't keep"), Pick.OffHand == nullptr && Pick.Crystal.Type == ECrystalType::None);
+	});
+
+	It("S-33f: a Generic buys a second weapon set with + Add gear, with its own pieces and skills; it can go, the first can't", [this]()
+	{
+		UWeaponData *Sword = NewNamed<UWeaponData>(TEXT("Sword"));
+		Sword->WeaponType = EWeaponType::Sword;
+		UWeaponData *Axe = NewNamed<UWeaponData>(TEXT("Axe"));
+		Axe->WeaponType = EWeaponType::Axe;
+		UAbilityData *Slash = NewNamed<UAbilityData>(TEXT("Slash"));
+		Slash->RequiredWeaponType = EWeaponType::Sword;
+		UAbilityData *Chop = NewNamed<UAbilityData>(TEXT("Chop"));
+		Chop->RequiredWeaponType = EWeaponType::Axe;
+		FClassStarterList List;
+		List.Weapons = {Sword, Axe};
+		List.Abilities = {Slash, Chop};
+		Pick.Weapon = Sword;
+		Pick.Skills = {Slash};
+		const FLoadoutClassLimits Generic = LoadoutClassTable::Get(ECharacterClass::Generic);
+
+		TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		if (!TestNotNull(TEXT("+ Add gear"), AddGear))
+		{
+			return;
+		}
+		const TArray<FGateKitV5Tile> Tiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *AddGear, ELoadoutV6GearSlot::MainHand);
+		const FGateKitV5Tile *AxeTile = Tiles.FindByPredicate([Axe](const FGateKitV5Tile &Tile) { return Tile.Piece == Axe; });
+		TestTrue(TEXT("the axe is bought as a second set"), AxeTile && !AxeTile->bInSet &&
+				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *AddGear, ELoadoutV6GearSlot::MainHand, *AxeTile));
+		TestTrue(TEXT("the first set stays, the second has the axe and its own skills"), Pick.Weapon == Sword && Pick.Skills.Num() == 1 && Pick.Skills[0] == Slash &&
+				 Pick.SecondSet.Weapon == Axe && Pick.SecondSet.Skills.Contains(Chop) && !Pick.SecondSet.Skills.Contains(Slash));
+		TestEqual(TEXT("both weapons' cells"), WoRGateKitV5::GetCellsUsed(ECharacterClass::Generic, Pick), 2 * Generic.WeaponCost);
+
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *First = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		const FLoadoutV6Row *Second = FindRow(Rows, ELoadoutV6RowKind::Entry, 1);
+		if (!TestTrue(TEXT("two weapon entries, the sword first"), First && Second && WoRGateKitV5::GetWeaponSet(*First) == StartKitRules::FIRST_WEAPON_SET &&
+					  WoRGateKitV5::GetWeaponSet(*Second) == StartKitRules::SECOND_WEAPON_SET && Second->Name.ToString() == TEXT("Axe")))
+		{
+			return;
+		}
+		AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		TestTrue(TEXT("no third weapon: + Add gear offers no Weapon tab"), AddGear && !WoRGateKitV5::BuildGearTabs(ECharacterClass::Generic, Pick, *AddGear).ContainsByPredicate(
+			[](const FLoadoutV6GearTab &Tab) { return Tab.Slot == ELoadoutV6GearSlot::MainHand; }));
+		const FLoadoutV6SetView View = WoRGateKitV5::BuildSetView(ECharacterClass::Generic, ESpellElement::None, Pick, *Second);
+		TestTrue(TEXT("the second set's view shows the axe and Chop"), !View.Pieces.IsEmpty() && View.Pieces[0].Name.ToString() == TEXT("Axe") &&
+				 View.Skills.ContainsByPredicate([](const FLoadoutV6SkillLine &Line) { return Line.Name.ToString() == TEXT("Chop"); }));
+		const TArray<FGateKitV5Tile> SkillTiles = WoRGateKitV5::BuildSkillTiles(ECharacterClass::Generic, List, Pick, *Second);
+		TestTrue(TEXT("its skills view lists the axe's skills only"), SkillTiles.Num() == 1 && SkillTiles[0].Skill == Chop && SkillTiles[0].Number == 1);
+
+		// the start kit wears it in the second weapon place, and the pick reads back the same
+		const FClassDefaultLoadout Kit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
+		TestTrue(TEXT("the kit: the sword first, the axe second"), Kit.Pieces.IsValidIndex(WornGearLayout::SECONDARY_INDEX) &&
+				 Kit.Pieces[WornGearLayout::PRIMARY_INDEX].Piece == Sword && Kit.Pieces[WornGearLayout::SECONDARY_INDEX].Piece == Axe &&
+				 Kit.Pieces[WornGearLayout::SECONDARY_INDEX].SkillPicks.Contains(Chop) && Kit.ActiveIndex == WornGearLayout::PRIMARY_INDEX);
+		const FStartKitPick Back = WoRGateKit::PickFromKit(Kit);
+		TestTrue(TEXT("a saved kit reads back both sets"), Back.Weapon == Sword && Back.SecondSet.Weapon == Axe && Back.SecondSet.Skills == Pick.SecondSet.Skills);
+
+		// one gem owned: the set holding it keeps it listed, the other set doesn't offer it
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		Sword->AcceptedCrystalType = ECrystalType::Garnet;
+		Axe->AcceptedCrystalType = ECrystalType::Garnet;
+		Pick.Crystal = Garnet;
+		const TMap<FCrystalId, int32> OneGem = {{Garnet, 1}};
+		const auto Offers = [&](const FLoadoutV6Row &Row)
+		{
+			return WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Row, ELoadoutV6GearSlot::Augment1, OneGem)
+				.ContainsByPredicate([&Garnet](const FGateKitV5Tile &Tile) { return Tile.Item == Garnet; });
+		};
+		TestTrue(TEXT("the sword's set still lists its gem"), Offers(*First));
+		TestFalse(TEXT("the axe's set can't take the one gem the sword holds"), Offers(*Second));
+		Pick.Crystal = FCrystalId();
+		TestTrue(TEXT("once the sword gives it up, the axe's set may take it"), Offers(*Second));
+
+		TestFalse(TEXT("the first set can't go"), WoRGateKitV5::CanTakeOut(ECharacterClass::Generic, Pick, *First));
+		const TArray<FGateKitV5Tile> SecondTiles = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, *Second, ELoadoutV6GearSlot::MainHand);
+		const FGateKitV5Tile *Ticked = SecondTiles.FindByPredicate([](const FGateKitV5Tile &Tile) { return Tile.bInSet; });
+		TestTrue(TEXT("A on the ticked axe takes the second set out, its cells free"), Ticked && Ticked->Piece == Axe &&
+				 WoRGateKitV5::PutPiece(Pick, ECharacterClass::Generic, List, *Second, ELoadoutV6GearSlot::MainHand, *Ticked) && !Pick.SecondSet.Weapon &&
+				 Pick.SecondSet.Skills.IsEmpty() && Pick.Weapon == Sword && WoRGateKitV5::GetCellsUsed(ECharacterClass::Generic, Pick) == Generic.WeaponCost);
 	});
 
 	It("S-33 step 2: maps each v5 row to the old row page's row for the same pick", [this]()
