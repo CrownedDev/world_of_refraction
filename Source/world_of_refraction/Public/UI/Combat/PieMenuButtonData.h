@@ -2,6 +2,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Skills/Definitions/ESpellElement.h"
 #include "PieMenuButtonData.generated.h"
 
 class UTexture2D;
@@ -124,6 +125,10 @@ struct WORLD_OF_REFRACTION_API FPieMenuButtonData
 	/** Spell school (when Category == School) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button")
 	EPieMenuSpellSchool School = EPieMenuSpellSchool::Conjuration;
+
+	/** D-301 point 3: a Broken Darkness pool tab in place of a school (Category School): Darkness or the absorbed element. None on a school. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button")
+	ESpellElement BDPool = ESpellElement::None;
 
 	/** Reference to underlying data asset (spell, ability, item, ring, weapon) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Button")

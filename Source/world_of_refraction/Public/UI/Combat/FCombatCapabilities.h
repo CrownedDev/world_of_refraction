@@ -71,6 +71,27 @@ struct WORLD_OF_REFRACTION_API FCombatCapabilities
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
     TArray<USpellData *> RefractionSpells;
 
+    /** D-301 point 3: a Broken Darkness caster's Refractions show pool tabs, not schools: Darkness (its Darkness pool)
+     *  and, while an absorbed element has a list (FCombatLoadout::GetBDCastPool), that element. */
+    UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
+    bool bBDPoolTabs = false;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
+    TArray<USpellData *> BDDarknessSpells;
+
+    /** None when nothing is absorbed (or the absorbed element's list is empty): only the Darkness tab shows. */
+    UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
+    ESpellElement BDAbsorbedElement = ESpellElement::None;
+
+    UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
+    TArray<USpellData *> BDAbsorbedSpells;
+
+    /** The spells a pool tab lists (empty for any other element). */
+    const TArray<USpellData *> &GetBDPoolSpells(ESpellElement Pool) const
+    {
+        return Pool == ESpellElement::Darkness ? BDDarknessSpells : Pool == BDAbsorbedElement ? BDAbsorbedSpells : EmptySpells;
+    }
+
     /** Spells for Breakthrough submenu (Evolution) */
     UPROPERTY(BlueprintReadOnly, Category = "Capabilities|Spells")
     TArray<USpellData *> BreakthroughSpells;

@@ -57,6 +57,11 @@ struct WORLD_OF_REFRACTION_API FAction
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Spell")
 	ESpellSource SpellSource = ESpellSource::Innate;
 
+	/** D-301 point 3: the Broken Darkness pool tab the spell was picked from (Darkness or the absorbed element), so a
+	 *  Generic spell listed in both casts in that tab's element. None: not picked from a tab (the AI). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Action|Spell")
+	ESpellElement BDCastPool = ESpellElement::None;
+
 	/** Unified skill data for attacks AND abilities (the merged pointer; base type — every instance is a
 	 *  UAbilityData, with bIsAttack=true for basic attacks). The sole non-spell skill pointer after the
 	 *  attack/ability merge; USkillDataBase::IsAttack() distinguishes a basic attack from a slottable

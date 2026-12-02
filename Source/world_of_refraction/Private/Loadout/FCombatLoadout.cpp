@@ -167,21 +167,59 @@ TArray<UAbilityData *> FCombatLoadout::GetAllAbilities() const
     return Result;
 }
 
-const TArray<USpellData *> &FCombatLoadout::GetBDCastPool(ESpellElement Active, ESpellElement &OutPoolElement) const
+TArray<USpellData *> FCombatLoadout::GetBDCastPool(ESpellElement Active, ESpellElement &OutPoolElement) const
 {
     if (Active != ESpellElement::Darkness)
     {
+        TArray<USpellData *> CastPool;
         for (const FBDElementSpellPool &Pool : BDSpellPools)
         {
-            if (Pool.Element == Active && Pool.Spells.ContainsByPredicate([](const USpellData *Spell) { return Spell != nullptr; }))
+            if (Pool.Element == Active)
             {
-                OutPoolElement = Active;
-                return Pool.Spells;
+                for (USpellData *Spell : Pool.Spells)
+                {
+                    if (Spell)
+                    {
+                        CastPool.AddUnique(Spell);
+                    }
+                }
             }
+        }
+        // D-301: each Generic starting spell is copied into every element pool. The copy lives only in this
+        // returned list, never in the inventory, loadout or save, so it can't be sold, given or dismantled.
+        for (USpellData *Spell : InnateSpells)
+        {
+            if (Spell && Spell->Element == ESpellElement::Generic)
+            {
+                CastPool.AddUnique(Spell);
+            }
+        }
+        if (CastPool.Num() > 0)
+        {
+            OutPoolElement = Active;
+            return CastPool;
         }
     }
     OutPoolElement = ESpellElement::Darkness;
     return InnateSpells;
+}
+
+TArray<USpellData *> FCombatLoadout::GetBDCastableSpells(ESpellElement Active) const
+{
+    TArray<USpellData *> Castable;
+    for (USpellData *Spell : InnateSpells)
+    {
+        if (Spell)
+        {
+            Castable.AddUnique(Spell);
+        }
+    }
+    ESpellElement CastPool = ESpellElement::Darkness;
+    for (USpellData *Spell : GetBDCastPool(Active, CastPool))
+    {
+        Castable.AddUnique(Spell);
+    }
+    return Castable;
 }
 
 TArray<USpellData *> FCombatLoadout::GetAllSpells() const

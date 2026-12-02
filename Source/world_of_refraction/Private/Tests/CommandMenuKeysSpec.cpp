@@ -6,6 +6,7 @@
 #include "WoRTestWorld.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/CombatPlayerController.h"
+#include "Combat/Actions/ActionExecutor.h"
 #include "Combat/Grid/CombatGridSubsystem.h"
 #include "Combat/Mechanics/BrokenDarknessManager.h"
 #include "Infusion/InfusionVFXComponent.h"
@@ -1294,10 +1295,11 @@ void FCommandMenuKeysSpec::Define()
 		TestEqual(TEXT("Water is the active pool"), BD->GetActivePool(), ESpellElement::Water);
 		TestTrue(TEXT("it has EP"), HeroData->CurrentEP >= MENU_KEYS_STRIKE_EP);
 		TestEqual(TEXT("its kit spells stay listed"), Menu->GetCurrentCapabilities().RefractionSpells.Num(), MENU_KEYS_BD_KIT_SPELLS);
-		TestTrue(TEXT("a Darkness cast is allowed (it casts from the Darkness pool)"),
+		// D-301 (S-56): the Generic kit spells are copied into the Water pool, so it casts them as Water now.
+		TestTrue(TEXT("a Water cast is allowed (the Generic copies)"),
+				 UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Water));
+		TestTrue(TEXT("a Darkness cast still is (D-301 point 3: its Darkness tab)"),
 				 UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Darkness));
-		TestFalse(TEXT("a Water cast is not (no Water spell to cast)"),
-				  UBrokenDarknessManager::IsElementCastable(Hero, HeroData, BD, ESpellElement::Water));
 
 		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
 		if (!TestNotNull(TEXT("menu widget"), View))
@@ -1324,10 +1326,91 @@ void FCommandMenuKeysSpec::Define()
 		WaterPool.Element = ESpellElement::Water;
 		WaterPool.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
 		ESpellElement CastPool = ESpellElement::None;
-		TestEqual(TEXT("Water's own pool is listed"), WithWater.GetBDCastPool(ESpellElement::Water, CastPool).Num(), 1);
+		TestEqual(TEXT("Water's own spell and the Generic copies are listed"), WithWater.GetBDCastPool(ESpellElement::Water, CastPool).Num(), 1 + MENU_KEYS_BD_KIT_SPELLS);
 		TestEqual(TEXT("and cast from"), CastPool, ESpellElement::Water);
-		TestEqual(TEXT("an empty Fire pool falls back to the Darkness pool"), WithWater.GetBDCastPool(ESpellElement::Fire, CastPool).Num(), MENU_KEYS_BD_KIT_SPELLS);
+		FCombatLoadout NoGeneric = WithWater;
+		NoGeneric.InnateSpells.Reset();
+		USpellData *DarkOnly = NewObject<USpellData>(GetTransientPackage());
+		DarkOnly->Element = ESpellElement::Darkness;
+		NoGeneric.InnateSpells.Add(DarkOnly);
+		TestEqual(TEXT("with no Generic spell, an empty Fire pool falls back to the Darkness pool"), NoGeneric.GetBDCastPool(ESpellElement::Fire, CastPool).Num(), 1);
 		TestEqual(TEXT("cast as Darkness"), CastPool, ESpellElement::Darkness);
+	});
+
+	It("D-301 point 3 (S-56): a Broken Darkness member's Refractions show a Darkness tab and the absorbed element's tab, and a Generic spell casts in the tab's element", [this]()
+	{
+		if (!Orchestrator || !Menu)
+		{
+			return;
+		}
+		UCharacterData *Data = FWoRTestWorld::NewCharacterData();
+		Data->CharacterClass = ECharacterClass::Caster;
+		Data->InnateElement = ESpellElement::Darkness;
+		Data->bBrokenDarknessInnate = true;
+		ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data);
+		Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		if (!TestTrue(TEXT("combatants and executor"), Loadout && Foe && Executor))
+		{
+			return;
+		}
+		Hero = Loadout->GetOwner();
+		MenuKeysAddLoadout(Foe);
+		UBrokenDarknessManager *BD = Hero->FindComponentByClass<UBrokenDarknessManager>();
+		BD = BD ? BD : FWoRTestWorld::AddComponent<UBrokenDarknessManager>(Hero);
+		BD->InitializeBornBrokenDarkness();
+		UInventoryComponent *Inventory = Hero->FindComponentByClass<UInventoryComponent>();
+		if (!TestTrue(TEXT("a saved loadout"), Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)))
+		{
+			return;
+		}
+		FCombatLoadout &Active = Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex];
+		USpellData *Bolt = NewObject<USpellData>(GetTransientPackage());
+		Bolt->Element = ESpellElement::Generic;
+		USpellData *ShadeOnly = NewObject<USpellData>(GetTransientPackage());
+		ShadeOnly->Element = ESpellElement::Darkness;
+		Active.InnateSpells = {Bolt, ShadeOnly};
+		Menu->SetCombatOrchestrator(Orchestrator);
+		Orchestrator->StartCombat({Hero}, {Foe});
+		TestWorld->Tick(MENU_KEYS_SETTLE_FRAMES);
+		if (!TestTrue(TEXT("the BD's menu is open"), Menu->IsOpen() && Menu->GetCurrentActor() == Hero))
+		{
+			return;
+		}
+
+		FPieMenuButtonData Refractions;
+		Refractions.Category = EPieMenuCategory::Refractions;
+		Menu->HandleSelection(Refractions);
+		TArray<FPieMenuButtonData> Tabs = Menu->BuildBDPoolButtons();
+		TestEqual(TEXT("nothing absorbed: the Darkness tab and Back"), Tabs.Num(), 2);
+		TestEqual(TEXT("the Darkness tab"), Tabs[0].BDPool, ESpellElement::Darkness);
+
+		BD->GrantAbsorptionEnergy(static_cast<float>(MENU_KEYS_STRIKE_EP), ESpellElement::Fire);
+		Menu->RebuildCapabilities();
+		Menu->HandleSelection(Refractions);
+		Tabs = Menu->BuildBDPoolButtons();
+		if (!TestEqual(TEXT("Fire absorbed: Darkness, Fire, Back"), Tabs.Num(), 3))
+		{
+			return;
+		}
+		TestEqual(TEXT("Darkness first"), Tabs[0].BDPool, ESpellElement::Darkness);
+		TestEqual(TEXT("then Fire"), Tabs[1].BDPool, ESpellElement::Fire);
+		TestEqual(TEXT("no school names: the tab is the element"), Tabs[1].DisplayName.ToString(), FString(TEXT("Fire")));
+
+		const auto CastElementFromTab = [this, Executor](const FPieMenuButtonData &Tab, const USpellData *Spell, int32 &OutListed)
+		{
+			Menu->HandleSelection(Tab);
+			const TArray<FPieMenuButtonData> Rows = Menu->BuildSpellButtons(Menu->GetCurrentCapabilities().GetBDPoolSpells(Tab.BDPool), Tab.School, Tab.BDPool);
+			OutListed = Rows.FilterByPredicate([](const FPieMenuButtonData &Row) { return Row.Category == EPieMenuCategory::Spell; }).Num();
+			const FPieMenuButtonData *Row = Rows.FindByPredicate([Spell](const FPieMenuButtonData &Candidate) { return Candidate.DataReference == Spell; });
+			return Row ? Executor->GetActionHitElement(Hero, Menu->BuildActionFromButton(*Row)) : ESpellElement::None;
+		};
+		int32 Listed = 0;
+		TestEqual(TEXT("Bolt from the Darkness tab casts Darkness"), CastElementFromTab(Tabs[0], Bolt, Listed), ESpellElement::Darkness);
+		TestEqual(TEXT("the Darkness tab lists Bolt and the Darkness-only spell"), Listed, 2);
+		TestEqual(TEXT("Bolt from the Fire tab casts Fire (its D-301 copy)"), CastElementFromTab(Tabs[1], Bolt, Listed), ESpellElement::Fire);
+		TestEqual(TEXT("the Fire tab lists only the copy"), Listed, 1);
+		TestTrue(TEXT("the Darkness-only spell stays castable"), Loadout->GetAvailableSpells().Contains(ShadeOnly));
 	});
 
 	It("B-657 (Q-657): the pad's A is still Attack on the main menu, and the quick attack in its picker", [this]()
