@@ -118,8 +118,10 @@ void FLoadoutV6ModelSpec::Define()
 		Weapons.CellsBudget = 5;
 		Weapons.ItemSlots = V6_ITEM_SLOTS;
 		FLoadoutV2ItemRow &Potion = Weapons.Items.AddDefaulted_GetRef();
-		Potion.Name = FText::FromString(TEXT("Health Potion"));
+		Potion.Name = FText::FromString(TEXT("Health Potion x3"));
+		Potion.PlainName = FText::FromString(TEXT("Health Potion"));
 		Potion.Count = V6_ITEMS;
+		Potion.Piece.Crystal.Id.Type = ECrystalType::HealthPotion;
 
 		const TArray<FLoadoutV6Row> Rows = WoRLoadoutV6::BuildOverviewRows(Weapons, Skills);
 		const TArray<ELoadoutV6RowKind> Kinds = {ELoadoutV6RowKind::GearHeader, ELoadoutV6RowKind::Entry, ELoadoutV6RowKind::Entry, ELoadoutV6RowKind::AddGear,
@@ -135,10 +137,13 @@ void FLoadoutV6ModelSpec::Define()
 		TestEqual(TEXT("Gear carries the cells"), Rows[0].Line.ToString(), FString(TEXT("Cells 3/5")));
 		TestTrue(TEXT("no chip on the evolution line"), Rows[1].Chip.IsEmpty());
 		TestEqual(TEXT("the blade's chip"), Rows[2].Chip.ToString(), FString(TEXT("Skills 2/4")));
-		TestEqual(TEXT("the blade's line: kind, active"), Rows[2].Line.ToString(), FString(TEXT("Sword · Active")));
+		TestEqual(TEXT("the blade's line: kind, active"), Rows[2].Line.ToString(), FString(TEXT("Sword · active")));
+		TestEqual(TEXT("Gear's cells as diamonds (step 2b)"), Rows[0].Chip.ToString(), FString(TEXT("Cells ◆◆◆◇◇")));
 		TestTrue(TEXT("Add gear dim when nothing can be added"), Rows[3].bDim);
-		TestEqual(TEXT("Items line"), Rows[4].Name.ToString(), FString(TEXT("Items · 1 of 10")));
+		TestEqual(TEXT("Items header"), Rows[4].Name.ToString(), FString(TEXT("Items")));
+		TestEqual(TEXT("Items header's count"), Rows[4].Chip.ToString(), FString(TEXT("1 of 10")));
 		TestTrue(TEXT("the item row and its count"), Rows[5].Index == 0 && Rows[5].Line.ToString() == TEXT("x3"));
+		TestEqual(TEXT("the count once: not in the name (step 2b)"), Rows[5].Name.ToString(), FString(TEXT("Health Potion")));
 		TestFalse(TEXT("Add item lit while the pouch has room"), Rows[6].bDim);
 		TestTrue(TEXT("headers aren't rows to land on"), Rows[0].IsHeader() && Rows[4].IsHeader() && !Rows[3].IsHeader());
 	});

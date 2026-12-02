@@ -4,6 +4,7 @@
 #include "Character/CharacterDataComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Inventory/GearGive.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/FCombatLoadout.h"
@@ -112,6 +113,13 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 	Gear.Kind = ELoadoutV6RowKind::GearHeader;
 	Gear.Name = LOCTEXT("GearHeader", "Gear");
 	Gear.Line = FText::Format(LOCTEXT("GearCells", "Cells {0}/{1}"), Weapons.CellsUsed, Weapons.CellsBudget);
+	// 1_overview.png: the cells as diamonds, filled for the used ones (glyphs only, no words, so a culture-invariant FText is right, D-061)
+	FString Diamonds;
+	for (int32 Cell = 0; Cell < Weapons.CellsBudget; ++Cell)
+	{
+		Diamonds += Cell < Weapons.CellsUsed ? TEXT("◆") : TEXT("◇");
+	}
+	Gear.Chip = FText::Format(LOCTEXT("GearCellsChip", "Cells {0}"), FText::AsCultureInvariant(Diamonds));
 	for (int32 Index = 0; Index < Weapons.Entries.Num(); ++Index)
 	{
 		const FLoadoutV2Entry &Entry = Weapons.Entries[Index];
@@ -119,8 +127,12 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 		Row.Kind = ELoadoutV6RowKind::Entry;
 		Row.Index = Index;
 		Row.Name = Entry.Name;
+		Row.Icon = Entry.TypeIcon;
+		const FText Active = Entry.bActive								? LOCTEXT("EntryActive", "active")
+							 : Entry.Kind == ELoadoutV2EntryKind::Weapon ? LOCTEXT("EntryNotActive", "not active")
+																		 : FText::GetEmpty();
 		TArray<FText> Parts;
-		for (const FText &Part : {Entry.TypeLine, Entry.CrystalLine, Entry.bActive ? LOCTEXT("EntryActive", "Active") : FText::GetEmpty()})
+		for (const FText &Part : {Entry.TypeLine, Entry.CrystalLine, Active})
 		{
 			if (!Part.IsEmpty())
 			{
@@ -136,14 +148,23 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 	AddGear.bDim = !Weapons.bCanAdd;
 	FLoadoutV6Row &Items = Rows.AddDefaulted_GetRef();
 	Items.Kind = ELoadoutV6RowKind::ItemsHeader;
-	Items.Name = GetItemsLine(Weapons);
+	Items.Name = LOCTEXT("ItemsHeader", "Items");
+	Items.Chip = FText::Format(LOCTEXT("ItemsHeaderChip", "{0} of {1}"), Weapons.Items.Num(), Weapons.ItemSlots);
 	for (int32 Index = 0; Index < Weapons.Items.Num(); ++Index)
 	{
+		const FLoadoutV2ItemRow &Item = Weapons.Items[Index];
 		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
 		Row.Kind = ELoadoutV6RowKind::Item;
 		Row.Index = Index;
-		Row.Name = Weapons.Items[Index].Name;
-		Row.Line = FText::Format(LOCTEXT("ItemCount", "x{0}"), Weapons.Items[Index].Count);
+		// the count once, on the line (the v2 name carries it too)
+		Row.Name = Item.PlainName.IsEmpty() ? Item.Name : Item.PlainName;
+		Row.Icon = Item.Icon;
+		const FText Count = FText::Format(LOCTEXT("ItemCount", "x{0}"), Item.Count);
+		const ECrystalType Type = Item.Piece.Crystal.Id.Type;
+		const FText Kind = CrystalTypeHelpers::IsAugmentStoneType(Type) ? LOCTEXT("ItemKindStone", "Augment stone")
+						   : CrystalTypeHelpers::IsGemType(Type)		   ? LOCTEXT("ItemKindCrystal", "Crystal")
+																		   : FText::GetEmpty();
+		Row.Line = Kind.IsEmpty() ? Count : FText::Format(LOCTEXT("ItemKindLine", "{0} · {1}"), Kind, Count);
 	}
 	FLoadoutV6Row &AddItem = Rows.AddDefaulted_GetRef();
 	AddItem.Kind = ELoadoutV6RowKind::AddItem;
@@ -211,7 +232,9 @@ FLoadoutV6SetView WoRLoadoutV6::BuildSetView(const FCombatLoadout &Loadout, ECha
 	{
 		return View;
 	}
-	View.SkillsLine = FText::Format(LOCTEXT("SkillsLine", "Skills {0} / {1}"), Skills.Entries[SkillEntry].Filled, Skills.Entries[SkillEntry].Total);
+	View.SkillsFilled = Skills.Entries[SkillEntry].Filled;
+	View.SkillsTotal = Skills.Entries[SkillEntry].Total;
+	View.SkillsLine = FText::Format(LOCTEXT("SkillsLine", "Skills {0} / {1}"), View.SkillsFilled, View.SkillsTotal);
 	TArray<int32> EmptyNumbers;
 	int32 Number = 0;
 	for (const FLoadoutV2SkillRowRef &Ref : WoRLoadoutV2Skills::GetRows(Skills, SkillEntry))
