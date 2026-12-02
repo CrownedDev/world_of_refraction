@@ -14,6 +14,7 @@ class AActor;
 class UBorder;
 class UButton;
 class UImage;
+class USizeBox;
 class UTextBlock;
 class UCombatCommandMenuSubsystem;
 class UCommonInputSubsystem;
@@ -117,8 +118,20 @@ public:
 	int32 GetLitRow() const;
 	// D-281, D-270
 	void MoveLitRow(int32 Direction);
-	// D-281
+	// D-281; S-70: in a plain list, flips the page
 	void MoveAcross(int32 Direction);
+
+	// S-70: every list shows three rows a page; Up / Down cross pages, Left / Right and the wheel flip them, wrapping
+	static constexpr int32 ROWS_PER_PAGE = 3;
+	void FlipPage(int32 Direction);
+	int32 GetPage() const { return Page; }
+	int32 GetPageCount() const;
+	/** The rows shown on the current page, in order. */
+	TArray<int32> GetPageRows() const;
+	/** "1/3" on the frame's title line; empty when the list fits one page. */
+	FText GetPageMark() const;
+	/** Tests: show these rows as the menu would, without a fight. */
+	void ShowRowsForTest(const TArray<FPieMenuButtonData> &Buttons) { HandleMenuReady(Buttons); }
 	// D-281, Q-644
 	bool PressLitRow();
 	int32 GetLitChipLine() const { return LitChipLine; }
@@ -160,8 +173,20 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual FReply NativeOnMouseWheel(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent) override;
 
 private:
+	// S-70
+	int32 Page = 0;
+	/** The rows the list draws (not corner hints, not picked on the field), in order. */
+	TArray<int32> GetListRows() const;
+	int32 GetPageOfRow(int32 RowIndex) const;
+	bool IsOnShownPage(int32 RowIndex) const;
+	void SyncPageToLitRow();
+
+	UPROPERTY()
+	TObjectPtr<USizeBox> ListBox;
+
 	UFUNCTION()
 	void HandleMenuReady(const TArray<FPieMenuButtonData> &Buttons);
 

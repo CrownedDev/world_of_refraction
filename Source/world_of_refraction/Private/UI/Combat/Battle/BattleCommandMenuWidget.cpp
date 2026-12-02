@@ -52,6 +52,8 @@ namespace BattleCommandMenuStyle
 	constexpr float IconSize = 20.0f;
 	constexpr float InnerGap = 8.0f;
 	constexpr float MaxListHeight = 600.0f;
+	// S-70: a paged list keeps three rows' height on a short last page (a row: key cap, padding, gap); TODO: tune in PIE
+	constexpr float PagedRowHeight = 36.0f;
 	constexpr float HintGap = 6.0f;
 	constexpr float PanelLineGap = 6.0f;
 	constexpr float ChipPaddingY = 2.5f;
@@ -438,6 +440,7 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		ListHeight->SetMaxDesiredHeight(MaxListHeight);
 		ListHeight->AddChild(Scroll);
 		WoRMenuStyle::AddToColumn(Body, ListHeight);
+		ListBox = ListHeight;
 
 		for (int32 Index = 0; Index < MAX_ROWS; ++Index)
 		{
@@ -540,6 +543,7 @@ void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> 
 		}
 		const int32 *Left = LitRowByTitle.Find(ViewKey(NewTitle, Buttons.Num()));
 		LitRow = Left ? *Left : INDEX_NONE;
+		Page = 0;  // S-70
 	}
 	Rows = Buttons;
 	if (Rows.Num() > MAX_ROWS)
@@ -553,10 +557,21 @@ void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> 
 	Title = Menu ? Menu->GetViewTitle() : FText::GetEmpty();
 	RefreshDurability();
 	bShowing = true;
+	SyncPageToLitRow();
+	// S-70: an unlit list lights the first row it can on the page shown, else the first anywhere
+	for (const int32 Index : GetLitRow() == INDEX_NONE ? GetPageRows() : TArray<int32>())
+	{
+		if (IsNavigableRow(Index))
+		{
+			LitRow = Index;
+			break;
+		}
+	}
 	for (int32 Index = 0; GetLitRow() == INDEX_NONE && Index < Rows.Num(); ++Index)
 	{
 		LitRow = IsNavigableRow(Index) ? Index : INDEX_NONE;
 	}
+	SyncPageToLitRow();
 	RefreshActionsLine();
 	PushToWidgets();
 }
@@ -768,7 +783,7 @@ bool UBattleCommandMenuWidget::IsNavigableRow(int32 RowIndex) const
 
 int32 UBattleCommandMenuWidget::GetLitRow() const
 {
-	if (IsNavigableRow(LitRow))
+	if (IsNavigableRow(LitRow) && IsOnShownPage(LitRow))  // S-70: a row on another page isn't lit
 	{
 		return LitRow;
 	}
@@ -827,6 +842,7 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 				LitRow = bFieldPick ? LitRow : (Step > 0 ? FirstRow : LastRow);
 				if (!bFieldPick)
 				{
+					SyncPageToLitRow();
 					HoverRow(LitRow);
 				}
 			}
@@ -853,7 +869,9 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 		return;
 	}
 	const int32 From = GetLitRow();
-	int32 Index = From != INDEX_NONE ? From : (Step > 0 ? Count - 1 : 0);
+	// S-70: with nothing lit (a page of greyed rows), start from the page shown; Up / Down then cross into the next page
+	const TArray<int32> Shown = GetPageRows();
+	int32 Index = From != INDEX_NONE ? From : Shown.IsEmpty() ? (Step > 0 ? Count - 1 : 0) : (Step > 0 ? Shown[0] - 1 : Shown.Last() + 1);
 	for (int32 Tried = 0; Tried < Count; ++Tried)
 	{
 		Index = (Index + Step + Count) % Count;
@@ -861,11 +879,99 @@ void UBattleCommandMenuWidget::MoveLitRow(int32 Direction)
 		{
 			LitRow = Index;
 			Refusal = FText::GetEmpty();
+			SyncPageToLitRow();
 			HoverRow(Index);
 			PushToWidgets();
 			return;
 		}
 	}
+}
+
+TArray<int32> UBattleCommandMenuWidget::GetListRows() const
+{
+	TArray<int32> List;
+	for (int32 Index = 0; bShowing && Index < Rows.Num(); ++Index)
+	{
+		if (!IsCornerHint(Rows[Index].Category, bAtMainMenu) && !IsPickedOnField(Index))
+		{
+			List.Add(Index);
+		}
+	}
+	return List;
+}
+
+int32 UBattleCommandMenuWidget::GetPageOfRow(int32 RowIndex) const
+{
+	const int32 At = GetListRows().IndexOfByKey(RowIndex);
+	return At == INDEX_NONE ? INDEX_NONE : At / ROWS_PER_PAGE;
+}
+
+bool UBattleCommandMenuWidget::IsOnShownPage(int32 RowIndex) const
+{
+	const int32 RowPage = GetPageOfRow(RowIndex);
+	return RowPage == INDEX_NONE || RowPage == Page;
+}
+
+int32 UBattleCommandMenuWidget::GetPageCount() const
+{
+	return FMath::DivideAndRoundUp(GetListRows().Num(), ROWS_PER_PAGE);
+}
+
+TArray<int32> UBattleCommandMenuWidget::GetPageRows() const
+{
+	const TArray<int32> List = GetListRows();
+	TArray<int32> Shown;
+	for (int32 At = Page * ROWS_PER_PAGE; At < List.Num() && Shown.Num() < ROWS_PER_PAGE; ++At)
+	{
+		Shown.Add(List[At]);
+	}
+	return Shown;
+}
+
+FText UBattleCommandMenuWidget::GetPageMark() const
+{
+	const int32 Pages = GetPageCount();
+	return Pages > 1 ? FText::Format(LOCTEXT("PageMark", "{0}/{1}"), FText::AsNumber(Page + 1), FText::AsNumber(Pages)) : FText::GetEmpty();
+}
+
+void UBattleCommandMenuWidget::SyncPageToLitRow()
+{
+	const int32 LitPage = GetPageOfRow(LitRow);
+	Page = FMath::Clamp(LitPage != INDEX_NONE ? LitPage : Page, 0, FMath::Max(0, GetPageCount() - 1));
+}
+
+void UBattleCommandMenuWidget::FlipPage(int32 Direction)
+{
+	const int32 Pages = GetPageCount();
+	if (!bShowing || Pages <= 1 || Direction == 0)
+	{
+		return;
+	}
+	Page = (Page + (Direction > 0 ? 1 : -1) + Pages) % Pages;
+	LitChipLine = INDEX_NONE;
+	Refusal = FText::GetEmpty();
+	LitRow = INDEX_NONE;  // a page of greyed rows lights none, and stays shown
+	for (const int32 Index : GetPageRows())
+	{
+		if (IsNavigableRow(Index))
+		{
+			LitRow = Index;
+			HoverRow(Index);
+			break;
+		}
+	}
+	PushToWidgets();
+}
+
+FReply UBattleCommandMenuWidget::NativeOnMouseWheel(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
+{
+	// S-70: the wheel flips pages, up to the previous one
+	if (bShowing && GetPageCount() > 1 && InMouseEvent.GetWheelDelta() != 0.0f)
+	{
+		FlipPage(InMouseEvent.GetWheelDelta() > 0.0f ? -1 : 1);
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseWheel(InGeometry, InMouseEvent);
 }
 
 bool UBattleCommandMenuWidget::PressLitRow()
@@ -893,11 +999,16 @@ bool UBattleCommandMenuWidget::PressLitRow()
 void UBattleCommandMenuWidget::MoveAcross(int32 Direction)
 {
 	UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
-	if (!bShowing || !Menu || Direction == 0)
+	if (!bShowing || Direction == 0)
 	{
 		return;
 	}
 	const int32 Step = Direction > 0 ? 1 : -1;
+	if (!Menu)
+	{
+		FlipPage(Step);  // S-70: a list without the fight's menu behind it (tests)
+		return;
+	}
 	if (GetShownChipLines().Contains(LitChipLine))
 	{
 		const int32 To = CommandMenuRules::CycleIndex(GetChipActive(LitChipLine), Step, GetChipChoices(LitChipLine).Num());
@@ -911,7 +1022,9 @@ void UBattleCommandMenuWidget::MoveAcross(int32 Direction)
 	if (Menu->IsSingleTargetPickerOpen())
 	{
 		Menu->CycleHighlightedTarget(Step);
+		return;
 	}
+	FlipPage(Step);  // S-70
 }
 
 const TArray<FText> &UBattleCommandMenuWidget::GetChipChoices(int32 Line) const
@@ -1088,13 +1201,22 @@ void UBattleCommandMenuWidget::PushToWidgets()
 			Tab->SetBrush(FSlateRoundedBoxBrush(SelectorFill, BattleCommandMenuBuild::CutCorner(), SelectorOutline, FrameOutline));
 		}
 	}
+	// S-70: the page mark ends the title line
+	const FText PageMark = bShowing ? GetPageMark() : FText::GetEmpty();
+	const FText TitleLine = PageMark.IsEmpty() ? Title
+							: Title.IsEmpty()  ? PageMark
+											   : FText::Format(LOCTEXT("TitleAndPage", "{0}    {1}"), Title, PageMark);
 	if (TitleText)
 	{
-		TitleText->SetText(Title);
+		TitleText->SetText(TitleLine);
 	}
 	if (HeaderBlock)
 	{
-		HeaderBlock->SetVisibility(Title.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		HeaderBlock->SetVisibility(TitleLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	}
+	if (ListBox)
+	{
+		ListBox->SetMinDesiredHeight(PageMark.IsEmpty() ? 0.0f : ROWS_PER_PAGE * PagedRowHeight);
 	}
 	// D-268
 	const bool bPanel = bShowing && Panel.bShown;
@@ -1137,6 +1259,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		WoRMenuStyle::SetShown(DurabilityText->GetParent(), bShowing && !DurabilityLines.IsEmpty());
 	}
 	const int32 Lit = GetLitRow();
+	const TArray<int32> PageRows = GetPageRows();
 	for (int32 Index = 0; Index < RowButtons.Num(); ++Index)
 	{
 		UButton *Button = RowButtons[Index];
@@ -1151,7 +1274,7 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		{
 			continue;
 		}
-		if (!bShowing || !Rows.IsValidIndex(Index) || IsCornerHint(Rows[Index].Category, bAtMainMenu) || IsPickedOnField(Index))
+		if (!bShowing || !PageRows.Contains(Index))  // S-70: the page's rows only (corner hints and field picks are never list rows)
 		{
 			Button->SetVisibility(ESlateVisibility::Collapsed);
 			continue;
@@ -1214,7 +1337,7 @@ FString UBattleCommandMenuWidget::GetCommandMenuString() const
 								  Rows.Num(), *ActionsLine.ToString(), *Title.ToString(),
 								  DurabilityLines.IsEmpty() ? TEXT("none")
 															: *FText::Join(FText::FromString(TEXT(", ")), DurabilityLines).ToString());
-	Out += FString::Printf(TEXT(" lit=%d selector=%s"), GetLitRow(), *SelectorFill.ToFColor(true).ToHex());
+	Out += FString::Printf(TEXT(" lit=%d selector=%s page=%d/%d"), GetLitRow(), *SelectorFill.ToFColor(true).ToHex(), Page + 1, FMath::Max(1, GetPageCount()));
 	if (!Refusal.IsEmpty())
 	{
 		Out += FString::Printf(TEXT(" refusal=\"%s\""), *Refusal.ToString());
