@@ -89,6 +89,7 @@ private:
     friend class FAIInfusionLevelSpec;
     friend class FGASEffectReadsSpec;
     friend class FAIOneSkillPathSpec;
+    friend class FAIBossSelfHealSpec;
     friend class FSpellSchoolSpec;
     friend class FAIActionPipsSpec;
     friend class FInfusionSameElementStackSpec;
