@@ -21,6 +21,8 @@ struct FHubHUDPrompt
 	FText What;
 	FVector WorldLocation = FVector::ZeroVector;
 	bool bNearVendor = false;
+	/** S-49: the Appraise hint over an enemy (its own key), shown when nothing is in reach to interact with. */
+	bool bAppraise = false;
 };
 
 // OBSOLETE (B-503k, D-217): the strip above the card replaced the chip; delete with BuildFieldAttackChip after PIE.
@@ -53,6 +55,8 @@ namespace WoRHubHUD
 	WORLD_OF_REFRACTION_API FHubHUDPrompt BuildPrompt(APawn *Pawn);
 
 	WORLD_OF_REFRACTION_API FText GetInteractKeyLabel(bool bGamepad);
+	/** S-49: the prompt's key: Appraise's for the Appraise hint, else Interact's. */
+	WORLD_OF_REFRACTION_API FText GetPromptKeyLabel(const FHubHUDPrompt &Prompt, bool bGamepad);
 
 	// D-213
 	WORLD_OF_REFRACTION_API FText FormatPromptLine(const FInteractPrompt &Prompt, bool bGamepad = false);

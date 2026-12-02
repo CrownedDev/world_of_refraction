@@ -17,6 +17,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Trial/LevelDropPlacement.h"
 #include "Hub/HubInteract.h"
+#include "Trial/TrialKitSight.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Combat/Battle/BattleHUDView.h"
 #include "UI/Hub/RestSpotWidget.h"
@@ -44,26 +45,35 @@ FHubHUDPrompt WoRHubHUD::BuildPrompt(APawn *Pawn)
 		return Prompt;
 	}
 	const TArray<HubInteract::FInteractCandidate> Candidates = HubInteract::GatherCandidates(Pawn);
-	if (Candidates.Num() == 0)
+	const HubInteract::FInteractCandidate *Nearest = Candidates.Num() > 0 ? &Candidates[0] : nullptr;
+	Prompt.bNearVendor = Nearest && Nearest->bVendor;
+	if (!Nearest || Nearest->Prompt.IsEmpty())
 	{
-		return Prompt;
-	}
-	const HubInteract::FInteractCandidate &Nearest = Candidates[0];
-	Prompt.bNearVendor = Nearest.bVendor;
-	if (Nearest.Prompt.IsEmpty())
-	{
+		// S-49: with nothing to interact with, the Appraise key's hint over an enemy in range
+		if (const AActor *Enemy = TrialKitSight::FindAppraiseHintTarget(Pawn))
+		{
+			Prompt.bShown = true;
+			Prompt.bAppraise = true;
+			Prompt.Verb = LOCTEXT("AppraiseVerb", "Appraise");
+			Prompt.WorldLocation = Enemy->GetActorLocation() + FVector(0.0f, 0.0f, PROMPT_HEIGHT_CM);
+		}
 		return Prompt;
 	}
 	Prompt.bShown = true;
-	Prompt.Verb = WoRGameNames::GetInteractVerbName(Nearest.Prompt.Verb);
-	Prompt.What = Nearest.Prompt.What;
-	Prompt.WorldLocation = Nearest.Location + FVector(0.0f, 0.0f, PROMPT_HEIGHT_CM);
+	Prompt.Verb = WoRGameNames::GetInteractVerbName(Nearest->Prompt.Verb);
+	Prompt.What = Nearest->Prompt.What;
+	Prompt.WorldLocation = Nearest->Location + FVector(0.0f, 0.0f, PROMPT_HEIGHT_CM);
 	return Prompt;
 }
 
 FText WoRHubHUD::GetInteractKeyLabel(bool bGamepad)
 {
 	return WoRKeyHints::Format(FText::AsCultureInvariant(TEXT("{Interact}")), bGamepad);
+}
+
+FText WoRHubHUD::GetPromptKeyLabel(const FHubHUDPrompt &Prompt, bool bGamepad)
+{
+	return Prompt.bAppraise ? WoRKeyHints::Format(FText::AsCultureInvariant(TEXT("{Appraise}")), bGamepad) : GetInteractKeyLabel(bGamepad);
 }
 
 FText WoRHubHUD::FormatPromptLine(const FInteractPrompt &Prompt, bool bGamepad)
