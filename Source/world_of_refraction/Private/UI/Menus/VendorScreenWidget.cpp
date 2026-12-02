@@ -743,9 +743,15 @@ void UVendorScreenWidget::RefreshGrid()
 		SetShown(Tile.Count.Get(), Row.Row.Count > 1);
 		SetShown(Tile.InCart.Get(), bBuy && Row.Row.Count > 0);
 		SetShown(Tile.Lock.Get(), bRefused);
-		if (UOverlaySlot *WordLayer = Tile.Word->GetParent() ? Cast<UOverlaySlot>(Tile.Word->GetParent()->Slot) : nullptr)
+		// S-63: the name's box itself narrows beside the lock; a fixed-width box in a narrower padding spilled past both edges
+		if (USizeBox *WordBox = Cast<USizeBox>(Tile.Word->GetParent()))
 		{
-			WordLayer->SetPadding(FMargin(TileMarkInset, TileMarkInset, TileMarkInset + (bRefused ? TileLockRoom : 0.0f), TileMarkInset));
+			const float LockRoom = bRefused ? TileLockRoom : 0.0f;
+			WordBox->SetWidthOverride(TileSize - 2.0f * TileMarkInset - LockRoom);
+			if (UOverlaySlot *WordLayer = Cast<UOverlaySlot>(WordBox->Slot))
+			{
+				WordLayer->SetPadding(FMargin(TileMarkInset, TileMarkInset, TileMarkInset + LockRoom, TileMarkInset));
+			}
 		}
 	}
 	SetShown(LegendCart, bBuy);

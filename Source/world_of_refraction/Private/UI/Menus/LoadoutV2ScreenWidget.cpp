@@ -1280,7 +1280,8 @@ FText ULoadoutV2ScreenWidget::GetLineName(int32 Line) const
 		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bHeader && SkillsPage.Entries.IsValidIndex(SkillRows[Line].Entry))
 		{
 			const FLoadoutV2SkillEntry &Entry = SkillsPage.Entries[SkillRows[Line].Entry];
-			return FText::Format(LOCTEXT("SkillSectionName", "{0}  {1}/{2}"), Entry.Name, Entry.Filled, Entry.Total);
+			// S-63: innate spells are bought with points (D-240), so their section counts points, not places
+			return Entry.bInnate ? Entry.Header : FText::Format(LOCTEXT("SkillSectionName", "{0}  {1}/{2}"), Entry.Name, Entry.Filled, Entry.Total);
 		}
 		if (SkillRows.IsValidIndex(Line) && SkillRows[Line].bAdd)
 		{
@@ -1459,7 +1460,13 @@ FText ULoadoutV2ScreenWidget::GetLineDetail(int32 Line) const
 			return WoRLoadoutV2Skills::GetAddRowLine(SkillsPage, SkillRows[Line].Entry, SkillRows[Line]);
 		}
 		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Line) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Line]) : nullptr;
-		return Row ? Row->KindLine : FText::GetEmpty();
+		// S-63: the cost leads the line, so a long school name is what gets cut, never the EP (it used to be a tag drawn over this text)
+		if (!Row || !Row->Skill)
+		{
+			return Row ? Row->KindLine : FText::GetEmpty();
+		}
+		const FText Cost = FText::Format(LOCTEXT("SkillRowCost", "{0} EP"), Row->Skill->BaseEnergyCost);
+		return Row->KindLine.IsEmpty() ? Cost : FText::Format(LOCTEXT("SkillRowDetail", "{0} · {1}"), Cost, Row->KindLine);
 	}
 	case ELoadoutV2Mode::SkillPicker:
 		if (!SkillChoices.IsValidIndex(Line))
@@ -1633,11 +1640,6 @@ FText ULoadoutV2ScreenWidget::GetLineTag(int32 Line) const
 	{
 		const FLoadoutV2Entry *Entry = GetRowEntry(Line);
 		return Entry && Entry->bActive ? LOCTEXT("ActiveTag", "ACTIVE") : FText::GetEmpty();
-	}
-	case ELoadoutV2Mode::SkillRows:
-	{
-		const FLoadoutScreenRow *Row = SkillRows.IsValidIndex(Line) ? WoRLoadoutV2Skills::FindRow(SkillsPage, SkillRows[Line]) : nullptr;
-		return Row && Row->Skill ? FText::Format(LOCTEXT("SkillEPTag", "{0} EP"), Row->Skill->BaseEnergyCost) : FText::GetEmpty();
 	}
 	case ELoadoutV2Mode::SkillPicker:
 		return SkillChoices.IsValidIndex(Line) && SkillChoices[Line].bSlotted ? LOCTEXT("SlottedTag", "✓ SLOTTED") : FText::GetEmpty();

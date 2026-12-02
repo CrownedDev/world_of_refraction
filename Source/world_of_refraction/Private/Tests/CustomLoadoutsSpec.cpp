@@ -13,6 +13,7 @@
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Party/Party.h"
+#include "Party/PartyInteractionComponent.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
 #include "Save/SaveSubsystem.h"
@@ -112,6 +113,22 @@ void FCustomLoadoutsSpec::Define()
 			TestTrue(TEXT("Room"), LoadoutOf(Inventory)->DuplicateLoadout(0, CUSTOM_LOADOUT_NAME) != INDEX_NONE);
 		}
 		TestEqual(TEXT("No sixth"), LoadoutOf(Inventory)->DuplicateLoadout(0, CUSTOM_LOADOUT_NAME), static_cast<int32>(INDEX_NONE));
+	});
+
+	It("S-63: a hub recruit of the same character never writes over the member's loadouts", [this]()
+	{
+		UInventoryComponent *Body = SpawnMember();
+		if (!TestNotNull(TEXT("Member"), Body)) return;
+		LoadoutOf(Body)->DuplicateLoadout(0, CUSTOM_LOADOUT_NAME);
+		Body->PushCustomLoadoutsToPool();
+		UInventoryComponent *Recruit = SpawnMember();
+		if (!TestNotNull(TEXT("Recruit"), Recruit)) return;
+		Recruit->GetOwner()->AddInstanceComponent(NewObject<UPartyInteractionComponent>(Recruit->GetOwner()));
+		LoadoutOf(Body)->DuplicateLoadout(0, CUSTOM_LOADOUT_NAME);
+		Body->PushCustomLoadoutsToPool();
+		Recruit->PushCustomLoadoutsToPool();
+		const TArray<FSavedLoadout> *Kept = Pool->GetCustomLoadouts(Key());
+		TestTrue(TEXT("The member's second loadout stays"), Kept && Kept->Num() == 2);
 	});
 
 	It("keeps a custom loadout through the pool and the next spawn, the sword by its GUID", [this]()
