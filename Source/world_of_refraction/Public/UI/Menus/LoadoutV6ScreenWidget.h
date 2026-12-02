@@ -207,6 +207,9 @@ private:
 	TObjectPtr<UWidget> DetailDivider;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> DetailHint;
+	// S-58 3c: the skills view's "A: put in as Darkness 4", in the accent colour under the blurb (bd/ mockups)
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DetailAction;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> MessageText;
 	UPROPERTY(Transient)

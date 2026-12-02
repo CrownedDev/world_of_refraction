@@ -481,8 +481,9 @@ void ULoadoutV6ScreenWidget::PressPut()
 		return;
 	}
 	const FLoadoutV6SkillTile Tile = SkillsView.Tiles[SkillTile];
-	// BUILD.md §3b: A on a numbered one picks it to swap; A on the picked one again takes it off
-	if (Tile.IsPlaced() && SkillsArmed != Tile.Number)
+	// BUILD.md §3b: A on a numbered one picks it; with one picked, A on another numbered one swaps the two (step 4 PIE check 50);
+	// A on the picked one again takes it off
+	if (Tile.IsPlaced() && SkillsArmed == 0)
 	{
 		SkillsArmed = Tile.Number;
 		Message = FText::GetEmpty();
@@ -490,15 +491,27 @@ void ULoadoutV6ScreenWidget::PressPut()
 		Refresh();
 		return;
 	}
-	const FText Place = WoRLoadoutV6Skills::GetPlaceName(SkillsView, Tile.IsPlaced() ? Tile.Number : SkillsView.Target);
-	FLoadoutV6SkillEdit Edit;
+	const bool bSwap = Tile.IsPlaced() && SkillsArmed != Tile.Number;
+	const FText Place = WoRLoadoutV6Skills::GetPlaceName(SkillsView, bSwap ? SkillsArmed : Tile.IsPlaced() ? Tile.Number : SkillsView.Target);
 	FText Refusal;
-	if (WoRLoadoutV6Skills::MakeEdit(SkillsView, Tile, Edit, Refusal))
+	if (bSwap)
 	{
-		Refusal = WoRLoadoutV6Skills::Apply(GetWorld(), *Member, Edit);
+		TArray<FLoadoutV6SkillEdit> Edits;
+		if (WoRLoadoutV6Skills::MakeSwap(SkillsView, SkillsArmed, Tile.Number, Edits, Refusal))
+		{
+			Refusal = WoRLoadoutV6Skills::ApplyAll(GetWorld(), *Member, Edits);
+		}
 	}
-	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] %s: %s %s %s%s"), *Member->Name.ToString(), *Tile.Name.ToString(), Tile.IsPlaced() ? TEXT("off") : TEXT("into"), *Place.ToString(),
-		   Refusal.IsEmpty() ? TEXT("") : *(TEXT(" refused: ") + Refusal.ToString()));
+	else
+	{
+		FLoadoutV6SkillEdit Edit;
+		if (WoRLoadoutV6Skills::MakeEdit(SkillsView, Tile, Edit, Refusal))
+		{
+			Refusal = WoRLoadoutV6Skills::Apply(GetWorld(), *Member, Edit);
+		}
+	}
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] %s: %s %s %s%s"), *Member->Name.ToString(), *Tile.Name.ToString(), bSwap ? TEXT("swaps with") : Tile.IsPlaced() ? TEXT("off") : TEXT("into"),
+		   *Place.ToString(), Refusal.IsEmpty() ? TEXT("") : *(TEXT(" refused: ") + Refusal.ToString()));
 	SkillsArmed = Refusal.IsEmpty() ? 0 : SkillsArmed;
 	RefreshData();
 	Message = Refusal;
@@ -847,6 +860,10 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		DetailHint = MakeHintText(WidgetTree, SmallFontSize, DimColor);
 		DetailHint->SetAutoWrapText(true);
 		AddToColumn(DetailColumn, DetailHint);
+		DetailAction = MakeHintText(WidgetTree, SmallFontSize, CyanColor);
+		DetailAction->SetAutoWrapText(true);
+		AddToColumn(DetailColumn, DetailAction, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+		SetShown(DetailAction, false);
 		AddToRow(Body, MakeSized(WidgetTree, DetailsWidth, 0.0f, MakeBorder(WidgetTree, PanelColor, CyanColor, FMargin(PanelPadding), DetailColumn)),
 				 FMargin(0.0f), VAlign_Fill);
 		AddToColumn(Main, Body)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -895,6 +912,7 @@ void ULoadoutV6ScreenWidget::Refresh()
 	WoRKeyHints::SetHint(HintsBar, IsInSkills() ? SkillsHints
 								   : IsInGear() ? LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Equip        {Second}  Skills        {Back}  Back")
 												: LOCTEXT("Hints", "{SubTabs}  Member        {Tabs}  Page        Up / Down  Entry        {Confirm}  Select        {SetActive}  Set active        {Second}  Options        {Back}  Back"));
+	SetShown(DetailAction, false);  // the skills view shows it
 	if (IsInGear())
 	{
 		RefreshGear();
@@ -1176,7 +1194,7 @@ void ULoadoutV6ScreenWidget::RefreshGearDetails()
 			}
 			else if (Line.Kind == ELoadoutV2DetailKind::Effect)
 			{
-				Notes.Add(Line.Value);
+				Notes.Add(WoRKeyHints::Literal(Line.Value));
 			}
 			else if (!Line.Value.IsEmpty())
 			{
@@ -1308,9 +1326,10 @@ void ULoadoutV6ScreenWidget::RefreshSkillDetails()
 	{
 		for (const FLoadoutV2DetailLine &Line : WoRLoadoutV6Skills::BuildTileDetails(*Tile))
 		{
+			// S-58 3c: notes are the asset's own text, never key-hint patterns (DetailHint formats its text)
 			if (Line.Kind == ELoadoutV2DetailKind::Effect)
 			{
-				Notes.Add(Line.Value);
+				Notes.Add(WoRKeyHints::Literal(Line.Value));
 			}
 			else if (Line.Kind == ELoadoutV2DetailKind::Stat && !Line.Value.IsEmpty())
 			{
@@ -1319,7 +1338,7 @@ void ULoadoutV6ScreenWidget::RefreshSkillDetails()
 		}
 		if (!Tile->Skill->Description.IsEmpty())
 		{
-			Notes.Add(FText::FromString(Tile->Skill->Description));
+			Notes.Add(WoRKeyHints::Literal(FText::FromString(Tile->Skill->Description)));
 		}
 	}
 	DetailTitle->SetText(Tile ? Tile->Name : SkillsView.Title);
@@ -1338,6 +1357,7 @@ void ULoadoutV6ScreenWidget::RefreshSkillDetails()
 	// why it can't go in (orange), else its blurb and what A does: "A: put in as Destruction 4" (bd/)
 	const bool bRefused = Tile && (Tile->bCopy || (!Tile->IsPlaced() && !Tile->Refusal.IsEmpty()));
 	FText Hint;
+	FText Action;
 	if (bRefused)
 	{
 		Hint = Tile->Refusal;
@@ -1346,11 +1366,15 @@ void ULoadoutV6ScreenWidget::RefreshSkillDetails()
 	{
 		FFormatNamedArguments Args;
 		Args.Add(TEXT("Place"), WoRLoadoutV6Skills::GetPlaceName(SkillsView, SkillsView.Target));
-		Notes.Add(!Tile->IsPlaced()						  ? FText::Format(LOCTEXT("ActionPut", "{Confirm}: put in as {Place}"), Args)
-				  : Tile->Number == SkillsView.Armed ? LOCTEXT("ActionTakeOff", "{Confirm}: take it off")
-													 : LOCTEXT("ActionPick", "{Confirm}: pick it to swap"));
+		Args.Add(TEXT("Picked"), WoRLoadoutV6Skills::GetPlaceName(SkillsView, SkillsView.Armed));
+		Action = !Tile->IsPlaced()						? FText::Format(LOCTEXT("ActionPut", "{Confirm}: put in as {Place}"), Args)
+				 : Tile->Number == SkillsView.Armed ? LOCTEXT("ActionTakeOff", "{Confirm}: take it off")
+				 : SkillsView.Armed > 0				? FText::Format(LOCTEXT("ActionSwap", "{Confirm}: swap with {Picked}"), Args)
+													: LOCTEXT("ActionPick", "{Confirm}: pick it to swap");
 		Hint = FText::Join(FText::AsCultureInvariant(TEXT("\n")), Notes);
 	}
+	WoRKeyHints::SetHint(DetailAction, Action);
+	SetShown(DetailAction, !Action.IsEmpty());
 	DetailHint->SetColorAndOpacity(FSlateColor(bRefused ? WarnColor : DimColor));
 	WoRKeyHints::SetHint(DetailHint, Hint);
 	SetShown(DetailDivider, !Hint.IsEmpty());
