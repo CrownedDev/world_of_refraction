@@ -68,6 +68,8 @@ private:
 	bool bHasList = false;
 	TArray<FLoadoutV6Row> Rows;
 	int32 Row = INDEX_NONE;
+	// step 2: the old row page A opened, read back on return for its member
+	TWeakObjectPtr<class UGateKitWidget> OldPage;
 
 	// built once (the TransBuffer gotcha), filled per refresh
 	UPROPERTY(Transient)

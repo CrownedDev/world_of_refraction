@@ -189,22 +189,20 @@ void UGateKitV5Widget::PressSelect()
 {
 	const FGateKitMember *Member = GetMember();
 	const FLoadoutV6Row *Lit = GetLitRow();
-	if (!Member || !Lit || Lit->bDim)
+	// + Add gear has nothing to open yet; a dim item (none left) still opens, to change it
+	if (!Member || !Lit || Lit->Kind == ELoadoutV6RowKind::AddGear)
 	{
 		return;
 	}
 	UGateKitWidget *Old = UGateKitWidget::Open(GetOwningPlayer());
 	if (!Old)
 	{
+		UE_LOG(LogWoRUI, Warning, TEXT("[GateKitV5] Select on row %d: the old row page didn't open"), Row);
 		return;
 	}
+	OldPage = Old;
 	Old->MoveMember(MemberIndex - Old->GetMemberIndex());
-	// the old page's rows: the class's gear rows (with no items picked, one item row follows them), then one row per item, then + Add item
-	const int32 GearRows = WoRGateKit::GetRowCount(Member->Class, FStartKitPick()) - 1;
-	const int32 OldRow = Lit->Kind == ELoadoutV6RowKind::Item	 ? GearRows + Lit->Index
-						 : Lit->Kind == ELoadoutV6RowKind::AddItem ? GearRows + Pick.Items.Num()
-						 : Lit->Kind == ELoadoutV6RowKind::Entry && Member->Class == ECharacterClass::Resonator ? Lit->Index
-																												: 0;
+	const int32 OldRow = WoRGateKitV5::GetOldRow(Member->Class, Pick, *Lit);
 	Old->MoveRow(OldRow - Old->GetRow());
 	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] Select on row %d: the old row page, row %d"), Row, OldRow);
 }
@@ -396,6 +394,12 @@ TSharedRef<SWidget> UGateKitV5Widget::RebuildWidget()
 void UGateKitV5Widget::NativeOnActivated()
 {
 	Super::NativeOnActivated();
+	// back from the old page: stay on the member it was left on (Q / E there)
+	if (const UGateKitWidget *Old = OldPage.Get(); Old && Members.IsValidIndex(Old->GetMemberIndex()))
+	{
+		MemberIndex = Old->GetMemberIndex();
+	}
+	OldPage.Reset();
 	if (!Members.IsEmpty())
 	{
 		RefreshData();
@@ -559,7 +563,7 @@ void UGateKitV5Widget::RefreshDetails(const FLoadoutV6SetView *View)
 	using namespace GateKitV5ScreenStyle;
 	const FLoadoutV6Row *Lit = GetLitRow();
 	FText Hint;
-	if (Lit && !Lit->bDim)
+	if (Lit && Lit->Kind != ELoadoutV6RowKind::AddGear)
 	{
 		Hint = View												   ? LOCTEXT("HintEntry", "{Confirm}: change its pieces and skills.")
 			   : Lit->Kind == ELoadoutV6RowKind::Item || Lit->Kind == ELoadoutV6RowKind::AddItem ? LOCTEXT("HintItem", "{Confirm}: change the items you start with.")
