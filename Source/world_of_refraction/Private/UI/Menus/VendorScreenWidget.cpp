@@ -326,7 +326,9 @@ UVendorScreenWidget::FRowWidgets UVendorScreenWidget::BuildRow()
 	}
 	AddToColumn(Words, PipRow, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 	Widgets.PipRow = PipRow;
-	AddToRow(Line, Words, FMargin(0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	// S-52b: the words stop a gap before the tier badge's column and never draw into it
+	Words->SetClipping(EWidgetClipping::ClipToBounds);
+	AddToRow(Line, Words, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UTextBlock *Tier = MakeText(WidgetTree, LineFontSize, DimColor, true);
 	UImage *TierBadge = MakeIcon(WidgetTree, TierBadgeSize);
 	UHorizontalBox *TierCell = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
