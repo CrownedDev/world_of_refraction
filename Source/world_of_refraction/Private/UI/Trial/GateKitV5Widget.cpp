@@ -304,6 +304,13 @@ bool UGateKitV5Widget::HasSkillsView() const
 	return Member && Rows.IsValidIndex(GearRow) && !WoRGateKitV5::BuildSkillTabs(Member->Class, Pick, Rows[GearRow]).IsEmpty();
 }
 
+int32 UGateKitV5Widget::GetTargetPlace() const
+{
+	// a lit empty place past the filled ones takes the skill next in line (the saved kit keeps no gaps)
+	const int32 FirstEmpty = GearTabs.IndexOfByPredicate([](const FLoadoutV6GearTab &Tab) { return Tab.bEmpty; });
+	return GearTabs.IsValidIndex(GearTab) && GearTabs[GearTab].bEmpty && FirstEmpty != INDEX_NONE ? FMath::Min(GearTab, FirstEmpty) : GearTab;
+}
+
 void UGateKitV5Widget::FlipSkills()
 {
 	if (!IsInSet() || !(bSkills ? HasGearView() : HasSkillsView()))
@@ -340,7 +347,7 @@ void UGateKitV5Widget::PressPut()
 	{
 		return;
 	}
-	const bool bPut = bSkills ? WoRGateKitV5::PutSkill(Pick, Member->Class, Rows[GearRow], GearTab, GearTiles[GearTile])
+	const bool bPut = bSkills ? WoRGateKitV5::PutSkill(Pick, Member->Class, Rows[GearRow], GetTargetPlace(), GearTiles[GearTile])
 							  : WoRGateKitV5::PutPiece(Pick, Member->Class, *List, Rows[GearRow], GearTabs[GearTab].Slot, GearTiles[GearTile]);
 	if (!bPut)
 	{
@@ -884,9 +891,11 @@ void UGateKitV5Widget::RefreshGear()
 	if (!bEmptyTab && bSkills && GearTabs.IsValidIndex(GearTab))
 	{
 		// 2_skills.png: "Skill 4 is empty. A puts the skill here; on a numbered one, A swaps it in."
-		const FLoadoutV6GearTab &Place = GearTabs[GearTab];
-		Hint = Place.bEmpty ? FText::Format(LOCTEXT("SkillsHintEmpty", "{0} is empty. {Confirm} puts the skill here; on a numbered one, {Confirm} swaps it in. Saved at once."), Place.Label)
-							: FText::Format(LOCTEXT("SkillsHintFull", "{Confirm} puts the skill in as {0}; on a numbered one, {Confirm} swaps it in. Saved at once."), Place.Label);
+		const FLoadoutV6GearTab &Place = GearTabs[GetTargetPlace()];
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("Place"), Place.Label);
+		Hint = Place.bEmpty ? FText::Format(LOCTEXT("SkillsHintEmpty", "{Place} is empty. {Confirm} puts the skill there. Saved at once."), Args)
+							: FText::Format(LOCTEXT("SkillsHintFull", "{Confirm} puts the skill in as {Place}; on a numbered one, {Confirm} swaps it in. Saved at once."), Args);
 	}
 	else if (!bEmptyTab)
 	{
@@ -926,10 +935,14 @@ void UGateKitV5Widget::RefreshGearDetails()
 	{
 		Notes.Add(WoRKeyHints::Literal(FText::FromString(Description)));
 	}
-	if (Tile && bSkills && GearTabs.IsValidIndex(GearTab) && Tile->Number != GearTab + 1)
+	// what A does (as WoRGateKitV5::PutSkill): an empty place takes a new skill; a filled one takes any skill, a numbered one swapping
+	const int32 Target = bSkills ? GetTargetPlace() : INDEX_NONE;
+	if (Tile && GearTabs.IsValidIndex(Target) && Tile->Number != Target + 1 && !(GearTabs[Target].bEmpty && Tile->Number > 0))
 	{
-		Notes.Add(Tile->Number > 0 ? FText::Format(LOCTEXT("SkillSwap", "{Confirm}: swap it into {0}"), GearTabs[GearTab].Label)
-								   : FText::Format(LOCTEXT("SkillPut", "{Confirm}: put in as {0}"), GearTabs[GearTab].Label));
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("Place"), GearTabs[Target].Label);
+		Notes.Add(Tile->Number > 0 ? FText::Format(LOCTEXT("SkillSwap", "{Confirm}: swap it into {Place}"), Args)
+								   : FText::Format(LOCTEXT("SkillPut", "{Confirm}: put in as {Place}"), Args));
 	}
 	const FText Hint = !Tile ? (bSkills ? FText::GetEmpty() : LOCTEXT("GearNoTile", "Starting gear for this place comes later."))
 							 : FText::Join(FText::AsCultureInvariant(TEXT("\n")), Notes);

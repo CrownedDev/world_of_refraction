@@ -97,6 +97,8 @@ private:
 	bool IsInSet() const { return GearRow != INDEX_NONE; }
 	bool HasGearView() const;
 	bool HasSkillsView() const;
+	/** The skills view's place A fills: the lit one, or the first empty one when the lit empty one is further on. */
+	int32 GetTargetPlace() const;
 	int32 GearRow = INDEX_NONE;
 	bool bSkills = false;
 	TArray<FLoadoutV6GearTab> GearTabs;
