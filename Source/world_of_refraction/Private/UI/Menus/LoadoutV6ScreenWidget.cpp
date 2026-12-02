@@ -19,6 +19,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Party/Party.h"
 #include "Player/WoRHubController.h"
+#include "Skills/Definitions/SpellData.h"
 #include "UI/Menus/LoadoutV2GridModel.h"
 #include "UI/Menus/LoadoutV2ScreenWidget.h"
 #include "UI/Menus/MenuScreenStyle.h"
@@ -75,6 +76,15 @@ namespace LoadoutV6ScreenStyle
 	constexpr float PictureIconSize = PictureSize - 2.0f * PictureInset;
 	const TCHAR *const TickGlyph = TEXT("✓");
 	inline const FLinearColor LockedIconTint(1.0f, 1.0f, 1.0f, 0.35f);
+
+	// S-58 step 4: a skill's own icon, else a spell's element gem, else the stone socket (skills have little art yet)
+	UTexture2D *GetSkillIcon(const USkillDataBase *Skill)
+	{
+		const USpellData *Spell = Cast<USpellData>(Skill);
+		UTexture2D *Texture = Skill ? Skill->Icon.Get() : nullptr;
+		Texture = Texture ? Texture : Spell ? WoRIcons::GetLooseGem(Spell->Element) : nullptr;
+		return Texture ? Texture : WoRIcons::GetStoneSocket();
+	}
 
 	UOverlaySlot *AddLayer(UOverlay *Overlay, UWidget *Layer, EHorizontalAlignment HAlign, EVerticalAlignment VAlign)
 	{
@@ -166,7 +176,7 @@ void ULoadoutV6ScreenWidget::RefreshData()
 	const FLoadoutV2Entry *Before = GetGearEntry();
 	const TOptional<FLoadoutV2Entry> GearWas = Before ? TOptional<FLoadoutV2Entry>(*Before) : TOptional<FLoadoutV2Entry>();
 	Pages =Members.IsValidIndex(MemberIndex) ? WoRLoadoutV6::BuildMemberPages(GetWorld(), Members[MemberIndex]) : FLoadoutV6MemberPages();
-	Rows = Pages.bFound ? WoRLoadoutV6::BuildOverviewRows(Pages.Weapons, Pages.Skills) : TArray<FLoadoutV6Row>();
+	Rows = Pages.bFound ? WoRLoadoutV6::BuildOverviewRows(Pages) : TArray<FLoadoutV6Row>();
 	if (Rows.Num() > LoadoutV6ScreenStyle::MaxListRows)
 	{
 		UE_LOG(LogWoRUI, Warning, TEXT("[LoadoutV6] %d rows, the list shows %d (raise MaxListRows)"), Rows.Num(), LoadoutV6ScreenStyle::MaxListRows);
@@ -181,13 +191,25 @@ void ULoadoutV6ScreenWidget::RefreshData()
 	{
 		GearEntry = Pages.Weapons.Entries.IndexOfByPredicate([&GearWas](const FLoadoutV2Entry &Each)
 															 { return Each.Kind == GearWas->Kind && Each.Place == GearWas->Place && Each.AdapterIndex == GearWas->AdapterIndex; });
-		UE_CLOG(!IsInGear(), LogWoRUI, Log, TEXT("[LoadoutV6] %s is gone: back to the overview"), *GearWas->Name.ToString());
+		UE_CLOG(GearEntry == INDEX_NONE, LogWoRUI, Log, TEXT("[LoadoutV6] %s is gone: back to the overview"), *GearWas->Name.ToString());
+		bInSkills = bInSkills && GearEntry != INDEX_NONE;
 		const int32 EntryRow = Rows.IndexOfByPredicate([this](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::Entry && Each.Index == GearEntry; });
 		Row = EntryRow != INDEX_NONE ? EntryRow : Row;
+	}
+	else if (bInSkills)
+	{
+		// S-58 step 4: the innate list's skills view stays on the Innate row while the member has one
+		const int32 InnateRow = Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::Innate; });
+		bInSkills = InnateRow != INDEX_NONE;
+		Row = bInSkills ? InnateRow : Row;
 	}
 	if (IsInGear())
 	{
 		RefreshGearTiles();
+	}
+	else if (IsInSkills())
+	{
+		RefreshSkillsView();
 	}
 	Refresh();
 }
@@ -199,6 +221,7 @@ void ULoadoutV6ScreenWidget::MoveMember(int32 Delta)
 		MemberIndex = (MemberIndex + Delta + Members.Num()) % Members.Num();
 		Row = INDEX_NONE;
 		GearEntry = INDEX_NONE;
+		bInSkills = false;
 		Message = FText::GetEmpty();
 		RefreshData();
 	}
@@ -250,6 +273,12 @@ void ULoadoutV6ScreenWidget::PressSelect()
 	const FLoadoutV6Row *Lit = GetLitRow();
 	if (!Lit)
 	{
+		return;
+	}
+	// S-58 step 4: the innate list has no gear: A opens its skills view (bd/1_skills_refractor.png)
+	if (Lit->Kind == ELoadoutV6RowKind::Innate)
+	{
+		OpenSkills(WoRLoadoutV6Skills::INNATE_ENTRY);
 		return;
 	}
 	// S-58 step 3: A on an entry opens its gear view (BUILD.md §2)
@@ -373,8 +402,113 @@ void ULoadoutV6ScreenWidget::LeaveGear()
 	Refresh();
 }
 
+void ULoadoutV6ScreenWidget::OpenSkills(int32 WeaponEntry)
+{
+	GearEntry = WeaponEntry;
+	bInSkills = true;
+	SkillsTab = 0;
+	SkillsArmed = 0;
+	SkillTile = 0;
+	Message = FText::GetEmpty();
+	RefreshSkillsView();
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Skills view on %s: %d tabs, %d skills"), *SkillsView.Title.ToString(), SkillsView.Tabs.Num(), SkillsView.Tiles.Num());
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::RefreshSkillsView()
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FLoadoutScreenMember *Member = GetMember();
+	SkillsView = Member ? WoRLoadoutV6Skills::BuildView(GetWorld(), *Member, Pages, GearEntry, SkillsTab, SkillsArmed) : FLoadoutV6SkillsView();
+	SkillsTab = SkillsView.Tab;
+	SkillsArmed = SkillsView.Armed;
+	if (SkillsView.Tiles.Num() > MaxGearTiles)
+	{
+		UE_LOG(LogWoRUI, Warning, TEXT("[LoadoutV6] %d skills, the grid shows %d (raise MaxGearRows)"), SkillsView.Tiles.Num(), MaxGearTiles);
+		SkillsView.Tiles.SetNum(MaxGearTiles);
+	}
+	SkillTile = SkillsView.Tiles.IsEmpty() ? 0 : FMath::Clamp(SkillTile, 0, SkillsView.Tiles.Num() - 1);
+	UE_LOG(LogWoRUI, Verbose, TEXT("[LoadoutV6] %s"), *WoRLoadoutV6Skills::GetViewString(SkillsView));
+}
+
+void ULoadoutV6ScreenWidget::MoveSkillTab(int32 Delta)
+{
+	if (!IsInSkills() || SkillsView.Tabs.Num() < 2)
+	{
+		return;
+	}
+	SkillsTab = (SkillsTab + Delta + SkillsView.Tabs.Num()) % SkillsView.Tabs.Num();
+	SkillsArmed = 0;
+	SkillTile = 0;
+	Message = FText::GetEmpty();
+	RefreshSkillsView();
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::MoveSkillTile(int32 DeltaX, int32 DeltaY)
+{
+	if (!IsInSkills() || SkillsView.Tiles.IsEmpty())
+	{
+		return;
+	}
+	// the picked place stays picked while the light moves to the skill to swap in
+	SkillTile = WoRLoadoutV2Grid::Move(SkillTile, SkillsView.Tiles.Num(), LoadoutV6ScreenStyle::GearColumns, DeltaX, DeltaY);
+	Message = FText::GetEmpty();
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::PressPut()
+{
+	const FLoadoutScreenMember *Member = GetMember();
+	if (!IsInSkills() || !Member || !SkillsView.Tiles.IsValidIndex(SkillTile))
+	{
+		return;
+	}
+	const FLoadoutV6SkillTile Tile = SkillsView.Tiles[SkillTile];
+	// BUILD.md §3b: A on a numbered one picks it to swap; A on the picked one again takes it off
+	if (Tile.IsPlaced() && SkillsArmed != Tile.Number)
+	{
+		SkillsArmed = Tile.Number;
+		Message = FText::GetEmpty();
+		RefreshSkillsView();
+		Refresh();
+		return;
+	}
+	const FText Place = WoRLoadoutV6Skills::GetPlaceName(SkillsView, Tile.IsPlaced() ? Tile.Number : SkillsView.Target);
+	FLoadoutV6SkillEdit Edit;
+	FText Refusal;
+	if (WoRLoadoutV6Skills::MakeEdit(SkillsView, Tile, Edit, Refusal))
+	{
+		Refusal = WoRLoadoutV6Skills::Apply(GetWorld(), *Member, Edit);
+	}
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] %s: %s %s %s%s"), *Member->Name.ToString(), *Tile.Name.ToString(), Tile.IsPlaced() ? TEXT("off") : TEXT("into"), *Place.ToString(),
+		   Refusal.IsEmpty() ? TEXT("") : *(TEXT(" refused: ") + Refusal.ToString()));
+	SkillsArmed = Refusal.IsEmpty() ? 0 : SkillsArmed;
+	RefreshData();
+	Message = Refusal;
+	// the light follows the skill to its new place
+	const int32 Moved = SkillsView.Tiles.IndexOfByPredicate([&Tile](const FLoadoutV6SkillTile &Each) { return Each.Skill == Tile.Skill && !Each.bCopy; });
+	SkillTile = Moved != INDEX_NONE ? Moved : SkillTile;
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::LeaveSkills()
+{
+	bInSkills = false;
+	GearEntry = INDEX_NONE;
+	SkillsArmed = 0;
+	SkillsView = FLoadoutV6SkillsView();
+	Message = FText::GetEmpty();
+	Refresh();
+}
+
 bool ULoadoutV6ScreenWidget::NativeOnHandleBackAction()
 {
+	if (IsInSkills())
+	{
+		LeaveSkills();
+		return true;
+	}
 	if (IsInGear())
 	{
 		LeaveGear();
@@ -593,8 +727,11 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 			GearTabLabels.Add(Label);
 			AddToRow(GearTabRow, GearTabBoxes.Last(), FMargin(0.0f, 0.0f, TabGap, 0.0f));
 		}
+		SkillPips = MakeText(WidgetTree, LineFontSize, DimColor);
+		AddToRow(GearTabRow, SkillPips, FMargin(0.0f, 0.0f, TabGap, 0.0f), VAlign_Center);
 		AddToRow(GearTabRow, MakeKeyLabel(WidgetTree, LOCTEXT("KeyGearNext", "{TabNext}")), FMargin(0.0f), VAlign_Center);
 		AddToColumn(GearColumn, GearTabRow, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+		GearTabStrip = GearTabRow;
 		GearGrid = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 		for (int32 GridRow = 0; GridRow < MaxGearRows; ++GridRow)
 		{
@@ -637,10 +774,9 @@ TSharedRef<SWidget> ULoadoutV6ScreenWidget::RebuildWidget()
 		GearEmpty = MakeText(WidgetTree, LineFontSize, OffColor);
 		GearEmpty->SetText(LOCTEXT("GearEmpty", "Nothing you own goes here."));
 		AddToColumn(GearColumn, GearEmpty);
-		UTextBlock *GearHint = MakeHintText(WidgetTree, SmallFontSize, DimColor);
-		GearHint->SetAutoWrapText(true);
-		WoRKeyHints::SetHint(GearHint, LOCTEXT("GearHint", "{Confirm} equips. Locked: can't go in this slot (why: on the right)."));
-		AddToColumn(GearColumn, GearHint, FMargin(0.0f, LineGap, 0.0f, 0.0f));
+		GearHintText = MakeHintText(WidgetTree, SmallFontSize, DimColor);
+		GearHintText->SetAutoWrapText(true);
+		AddToColumn(GearColumn, GearHintText, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 
 		UVerticalBox *Middle = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass());
 		AddToColumn(Middle, SetColumn);
@@ -721,22 +857,36 @@ void ULoadoutV6ScreenWidget::Refresh()
 	}
 	RefreshHeader();
 	RefreshList();
-	SetShown(SetPanel, !IsInGear());
-	SetShown(GearPanel, IsInGear());
-	WoRKeyHints::SetHint(HintsBar, IsInGear() ? LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Equip        {Second}  Skills        {Back}  Back")
-											  : LOCTEXT("Hints", "{SubTabs}  Member        {Tabs}  Page        Up / Down  Entry        {Confirm}  Select        {SetActive}  Set active        {Second}  Options        {Back}  Back"));
+	SetShown(SetPanel, !IsInGrid());
+	SetShown(GearPanel, IsInGrid());
+	// S-58 step 4: the skills view's footer (3_skills.png, bd/): LB / RB names the school or pool; the innate list has no gear for Y
+	const bool bPools = !SkillsView.Tabs.IsEmpty() && SkillsView.Tabs[0].Kind == ELoadoutV6SkillTabKind::Pool;
+	const FText SkillsHints = SkillsView.Tabs.IsEmpty() ? LOCTEXT("SkillsHints", "←→↑↓  Skill        {Confirm}  Put in        {Second}  Gear        {Back}  Back")
+							  : bPools					? LOCTEXT("PoolHints", "{Tabs}  Pool        ←→↑↓  Spell        {Confirm}  Put in        {Back}  Back")
+													: LOCTEXT("SchoolHints", "{Tabs}  School        ←→↑↓  Spell        {Confirm}  Put in        {Back}  Back");
+	WoRKeyHints::SetHint(HintsBar, IsInSkills() ? SkillsHints
+								   : IsInGear() ? LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Equip        {Second}  Skills        {Back}  Back")
+												: LOCTEXT("Hints", "{SubTabs}  Member        {Tabs}  Page        Up / Down  Entry        {Confirm}  Select        {SetActive}  Set active        {Second}  Options        {Back}  Back"));
 	if (IsInGear())
 	{
 		RefreshGear();
 		RefreshGearDetails();
 	}
+	else if (IsInSkills())
+	{
+		RefreshSkills();
+		RefreshSkillDetails();
+	}
 	else
 	{
 		const FLoadoutV6Row *Lit = GetLitRow();
 		const bool bEntry = Lit && Lit->Kind == ELoadoutV6RowKind::Entry && Pages.Weapons.Entries.IsValidIndex(Lit->Index);
-		const FLoadoutV6SetView View = bEntry ? WoRLoadoutV6::BuildSetView(Pages.Loadout, Pages.Class, Pages.Weapons, Pages.Skills, Lit->Index) : FLoadoutV6SetView();
-		RefreshSet(bEntry ? &View : nullptr);
-		RefreshDetails(bEntry ? &View : nullptr);
+		const bool bInnate = Lit && Lit->Kind == ELoadoutV6RowKind::Innate;
+		const FLoadoutV6SetView View = bEntry	 ? WoRLoadoutV6::BuildSetView(Pages.Loadout, Pages.Class, Pages.Weapons, Pages.Skills, Lit->Index)
+									   : bInnate ? WoRLoadoutV6::BuildInnateSetView(Pages)
+												 : FLoadoutV6SetView();
+		RefreshSet(bEntry || bInnate ? &View : nullptr);
+		RefreshDetails(bEntry || bInnate ? &View : nullptr);
 	}
 	MessageText->SetText(Message);
 	MessageText->SetVisibility(Message.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
@@ -830,7 +980,8 @@ void ULoadoutV6ScreenWidget::RefreshSet(const FLoadoutV6SetView *View)
 	const TArray<FLoadoutV6SetPiece> &Pieces = View ? View->Pieces : NoPieces;
 	UE_CLOG(Pieces.Num() > PieceFrames.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d pieces, the set shows %d"), Pieces.Num(), PieceFrames.Num());
 	// shortcut: the pieces have no icon of their own yet, so a filled place shows the entry's type icon; a piece icon when the set view carries one
-	UTexture2D *EntryIcon = View ? WoRIcons::Find(Pages.Weapons.Entries[GetLitRow()->Index].TypeIcon) : nullptr;
+	const FLoadoutV6Row *Lit = GetLitRow();
+	UTexture2D *EntryIcon = View && Lit && Pages.Weapons.Entries.IsValidIndex(Lit->Index) ? WoRIcons::Find(Pages.Weapons.Entries[Lit->Index].TypeIcon) : nullptr;
 	for (int32 Index = 0; Index < PieceFrames.Num(); ++Index)
 	{
 		const FLoadoutV6SetPiece *Piece = Pieces.IsValidIndex(Index) ? &Pieces[Index] : nullptr;
@@ -888,7 +1039,8 @@ void ULoadoutV6ScreenWidget::RefreshDetails(const FLoadoutV6SetView *View)
 	const TArray<FLoadoutV6Stat> &Stats = View && Lit ? View->Stats : NoStats;
 	if (View && Lit)
 	{
-		Hint = LOCTEXT("HintEntry", "{Confirm}: select it to change its pieces and skills.");
+		Hint = Lit->Kind == ELoadoutV6RowKind::Innate ? LOCTEXT("HintInnate", "{Confirm}: choose its spells.")
+													  : LOCTEXT("HintEntry", "{Confirm}: select it to change its pieces and skills.");
 	}
 	else if (Lit && Lit->Kind == ELoadoutV6RowKind::Item)
 	{
@@ -926,6 +1078,11 @@ void ULoadoutV6ScreenWidget::RefreshGear()
 	const FLoadoutV2Entry *Entry = GetGearEntry();
 	GearTitle->SetText(Entry ? Entry->Name : FText::GetEmpty());
 	GearCells->SetText(Entry ? FText::Format(LOCTEXT("GearCells", "{0} cells"), WoRLoadoutV6::GetEntryCells(Pages.Loadout, Pages.Class, *Entry)) : FText::GetEmpty());
+	// the grid is shared with the skills view: its tab row, tick, empty line and hint are set back here
+	SetShown(GearTabStrip, true);
+	SetShown(SkillPips, false);
+	GearEmpty->SetText(LOCTEXT("GearEmpty", "Nothing you own goes here."));
+	WoRKeyHints::SetHint(GearHintText, LOCTEXT("GearHint", "{Confirm} equips. Locked: can't go in this slot (why: on the right)."));
 	for (int32 Index = 0; Index < GearTabBoxes.Num(); ++Index)
 	{
 		const FLoadoutV6GearTab *Tab = GearTabs.IsValidIndex(Index) ? &GearTabs[Index] : nullptr;
@@ -954,6 +1111,7 @@ void ULoadoutV6ScreenWidget::RefreshGear()
 		SetIcon(TileIcons[Index], Texture ? Texture : WoRIcons::GetStoneSocket());
 		TileIcons[Index]->SetColorAndOpacity(Tile->IsLocked() ? LockedIconTint : FLinearColor::White);
 		TileTiers[Index]->SetText(Tile->bHasTier ? WoRGameNames::GetTierLetter(Tile->Tier) : FText::GetEmpty());
+		TileTicks[Index]->SetText(FText::AsCultureInvariant(TickGlyph));
 		SetShown(TileTicks[Index], Tile->bEquipped);
 		SetShown(TileLocks[Index], Tile->IsLocked());
 		TileCounts[Index]->SetText(Tile->Count > 1 ? FText::Format(LOCTEXT("TileCount", "x{0}"), Tile->Count) : FText::GetEmpty());
@@ -1051,9 +1209,133 @@ void ULoadoutV6ScreenWidget::RefreshGearDetails()
 	SetShown(DetailHint, !Hint.IsEmpty());
 }
 
+void ULoadoutV6ScreenWidget::RefreshSkills()
+{
+	using namespace LoadoutV6ScreenStyle;
+	GearTitle->SetText(SkillsView.Title);
+	GearCells->SetText(SkillsView.Count);
+	// bd/: the lit school or pool boxed with its count, then one pip per tab (lit ◉, holding spells ●, empty ○); no row for an entry's list (3b)
+	const FLoadoutV6SkillTab *LitTab = SkillsView.Tabs.IsValidIndex(SkillsView.Tab) ? &SkillsView.Tabs[SkillsView.Tab] : nullptr;
+	SetShown(GearTabStrip, LitTab != nullptr);
+	for (int32 Index = 0; Index < GearTabBoxes.Num(); ++Index)
+	{
+		SetShown(GearTabBoxes[Index], Index == 0 && LitTab);
+	}
+	FString Pips;
+	if (LitTab)
+	{
+		GearTabBoxes[0]->SetBrushColor(FocusColor);
+		GearTabLabels[0]->SetText(LitTab->Label);
+		GearTabLabels[0]->SetColorAndOpacity(FSlateColor(TextColor));
+		for (int32 Index = 0; Index < SkillsView.Tabs.Num(); ++Index)
+		{
+			Pips += Index == SkillsView.Tab ? TEXT("◉") : SkillsView.Tabs[Index].Used > 0 ? TEXT("●") : TEXT("○");
+		}
+	}
+	SkillPips->SetText(FText::AsCultureInvariant(Pips));
+	SetShown(SkillPips, !Pips.IsEmpty());
+
+	const TArray<FLoadoutV6SkillTile> &Tiles = SkillsView.Tiles;
+	for (int32 Index = 0; Index < TileBoxes.Num(); ++Index)
+	{
+		const FLoadoutV6SkillTile *Tile = Tiles.IsValidIndex(Index) ? &Tiles[Index] : nullptr;
+		SetShown(TileBoxes[Index], Tile != nullptr);
+		if (!Tile)
+		{
+			continue;
+		}
+		const bool bLit = Index == SkillTile;
+		const bool bLocked = !Tile->IsPlaced() && !Tile->bCopy && !Tile->Refusal.IsEmpty();
+		const bool bPicked = Tile->IsPlaced() && Tile->Number == SkillsView.Armed;
+		TileFrames[Index]->SetBrush(bLit	  ? MakeBox(FocusColor, CyanColor)
+									: bPicked ? MakeBox(PlateColor, CyanColor)
+									: bLocked ? MakeBox(ScreenColor, OffColor)
+											  : MakeBox(PlateColor, OffColor));
+		SetIcon(TileIcons[Index], GetSkillIcon(Tile->Skill));
+		TileIcons[Index]->SetColorAndOpacity(bLocked ? LockedIconTint : FLinearColor::White);
+		TileTiers[Index]->SetText(Tile->Skill ? WoRGameNames::GetTierLetter(Tile->Skill->Tier) : FText::GetEmpty());
+		// the place number where the gear view puts its tick; a copy is marked as one (D-301)
+		TileTicks[Index]->SetText(FText::AsNumber(Tile->Number));
+		SetShown(TileTicks[Index], Tile->IsPlaced());
+		SetShown(TileLocks[Index], bLocked);
+		TileCounts[Index]->SetText(Tile->bCopy ? LOCTEXT("TileCopy", "copy") : FText::GetEmpty());
+	}
+	for (int32 GridRow = 0; GridRow < GearGridRows.Num(); ++GridRow)
+	{
+		SetShown(GearGridRows[GridRow], GridRow * GearColumns < Tiles.Num());
+	}
+	GearEmpty->SetText(LOCTEXT("SkillsEmpty", "Nothing you know goes here."));
+	SetShown(GearEmpty, Tiles.IsEmpty());
+	WoRKeyHints::SetHint(GearHintText, SkillsView.Hint);
+	if (GearGridRows.IsValidIndex(SkillTile / GearColumns))
+	{
+		GearGrid->ScrollWidgetIntoView(GearGridRows[SkillTile / GearColumns], /*AnimateScroll=*/false);
+	}
+}
+
+void ULoadoutV6ScreenWidget::RefreshSkillDetails()
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FLoadoutV6SkillTile *Tile = SkillsView.Tiles.IsValidIndex(SkillTile) ? &SkillsView.Tiles[SkillTile] : nullptr;
+	// 3_skills.png: name, "Fire skill · from Garnet", the picture, EP / Power / Targets (and the points), the blurb, what A does
+	TArray<FLoadoutV6Stat> Lines;
+	TArray<FText> Notes;
+	if (Tile)
+	{
+		for (const FLoadoutV2DetailLine &Line : WoRLoadoutV6Skills::BuildTileDetails(*Tile))
+		{
+			if (Line.Kind == ELoadoutV2DetailKind::Effect)
+			{
+				Notes.Add(Line.Value);
+			}
+			else if (Line.Kind == ELoadoutV2DetailKind::Stat && !Line.Value.IsEmpty())
+			{
+				Lines.Add({Line.Label, Line.Value});
+			}
+		}
+		if (!Tile->Skill->Description.IsEmpty())
+		{
+			Notes.Add(FText::FromString(Tile->Skill->Description));
+		}
+	}
+	DetailTitle->SetText(Tile ? Tile->Name : SkillsView.Title);
+	DetailSub->SetText(Tile ? Tile->KindLine : FText::GetEmpty());
+	SetShown(DetailSub, Tile != nullptr);
+	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, GetSkillIcon(Tile->Skill)));
+	UE_CLOG(Lines.Num() > StatRows.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d skill lines, the panel shows %d"), Lines.Num(), StatRows.Num());
+	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
+	{
+		const bool bShown = Lines.IsValidIndex(Index);
+		SetShown(StatRows[Index], bShown);
+		StatLabels[Index]->SetText(bShown ? Lines[Index].Label : FText::GetEmpty());
+		StatValues[Index]->SetText(bShown ? Lines[Index].Value : FText::GetEmpty());
+		StatValues[Index]->SetColorAndOpacity(FSlateColor(TextColor));
+	}
+	// why it can't go in (orange), else its blurb and what A does: "A: put in as Destruction 4" (bd/)
+	const bool bRefused = Tile && (Tile->bCopy || (!Tile->IsPlaced() && !Tile->Refusal.IsEmpty()));
+	FText Hint;
+	if (bRefused)
+	{
+		Hint = Tile->Refusal;
+	}
+	else if (Tile)
+	{
+		FFormatNamedArguments Args;
+		Args.Add(TEXT("Place"), WoRLoadoutV6Skills::GetPlaceName(SkillsView, SkillsView.Target));
+		Notes.Add(!Tile->IsPlaced()						  ? FText::Format(LOCTEXT("ActionPut", "{Confirm}: put in as {Place}"), Args)
+				  : Tile->Number == SkillsView.Armed ? LOCTEXT("ActionTakeOff", "{Confirm}: take it off")
+													 : LOCTEXT("ActionPick", "{Confirm}: pick it to swap"));
+		Hint = FText::Join(FText::AsCultureInvariant(TEXT("\n")), Notes);
+	}
+	DetailHint->SetColorAndOpacity(FSlateColor(bRefused ? WarnColor : DimColor));
+	WoRKeyHints::SetHint(DetailHint, Hint);
+	SetShown(DetailDivider, !Hint.IsEmpty());
+	SetShown(DetailHint, !Hint.IsEmpty());
+}
+
 int32 ULoadoutV6ScreenWidget::FindTileUnder(const FPointerEvent &MouseEvent) const
 {
-	for (int32 Index = 0; Index < TileFrames.Num() && Index < GearTiles.Num(); ++Index)
+	for (int32 Index = 0; Index < TileFrames.Num() && Index < GetGridCount(); ++Index)
 	{
 		const UBorder *Frame = TileFrames[Index];
 		if (Frame && Frame->IsVisible() && Frame->GetCachedGeometry().IsUnderLocation(MouseEvent.GetScreenSpacePosition()))
@@ -1069,6 +1351,39 @@ FReply ULoadoutV6ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	using namespace WoRMenuStyle;
 	const FKey Key = InKeyEvent.GetKey();
 	const bool bRepeat = InKeyEvent.IsRepeat();
+	if (IsInSkills())
+	{
+		// S-58 step 4 (BUILD.md §3b): LB / RB school or pool, arrows skill, A put in, Y back to the entry's gear view
+		if (IsUpKey(Key) || IsDownKey(Key) || IsLeftKey(Key) || IsRightKey(Key))
+		{
+			MoveSkillTile(IsLeftKey(Key) ? -1 : IsRightKey(Key) ? 1 : 0, IsUpKey(Key) ? -1 : IsDownKey(Key) ? 1 : 0);
+			return FReply::Handled();
+		}
+		if (IsTabPrevKey(Key) || IsTabNextKey(Key))
+		{
+			if (!bRepeat)
+			{
+				MoveSkillTab(IsTabNextKey(Key) ? 1 : -1);
+			}
+			return FReply::Handled();
+		}
+		if (IsConfirmKey(Key) || IsSecondActionKey(Key))
+		{
+			if (!bRepeat && IsConfirmKey(Key))
+			{
+				PressPut();
+			}
+			else if (!bRepeat && GearEntry != INDEX_NONE)
+			{
+				bInSkills = false;
+				SkillsArmed = 0;
+				Message = FText::GetEmpty();
+				RefreshGearTiles();
+				Refresh();
+			}
+			return FReply::Handled();
+		}
+	}
 	if (IsInGear())
 	{
 		// S-58 step 3 (BUILD.md §2): inside an entry LB / RB cycle its slots, not pages
@@ -1093,9 +1408,7 @@ FReply ULoadoutV6ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 			}
 			else if (!bRepeat)
 			{
-				// TODO: S-58 step 4: the skills view; v2's Equipment page on this entry until then
-				bool bLanded = false;
-				OpenV2OnLitRow(bLanded);
+				OpenSkills(GearEntry);
 			}
 			return FReply::Handled();
 		}
@@ -1163,13 +1476,14 @@ int32 ULoadoutV6ScreenWidget::FindRowUnder(const FPointerEvent &MouseEvent) cons
 
 FReply ULoadoutV6ScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
-	if (IsInGear())
+	if (IsInGrid())
 	{
-		// the list keeps the entry lit; the cursor lights a piece
+		// the list keeps the entry lit; the cursor lights a piece or a skill
 		const int32 Tile = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindTileUnder(InMouseEvent);
-		if (Tile != INDEX_NONE && Tile != GearTile)
+		int32 &Lit = IsInSkills() ? SkillTile : GearTile;
+		if (Tile != INDEX_NONE && Tile != Lit)
 		{
-			GearTile = Tile;
+			Lit = Tile;
 			SwapArmedTile = INDEX_NONE;
 			Message = FText::GetEmpty();
 			Refresh();
@@ -1189,12 +1503,18 @@ FReply ULoadoutV6ScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, co
 FReply ULoadoutV6ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
 	const bool bLeft = InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton;
-	if (IsInGear())
+	if (IsInGrid())
 	{
 		const int32 Tile = bLeft ? FindTileUnder(InMouseEvent) : INDEX_NONE;
 		if (Tile == INDEX_NONE)
 		{
 			return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
+		}
+		if (IsInSkills())
+		{
+			SkillTile = Tile;
+			PressPut();
+			return FReply::Handled();
 		}
 		if (Tile != GearTile)
 		{
@@ -1216,7 +1536,7 @@ FReply ULoadoutV6ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 
 static FAutoConsoleCommandWithWorldAndArgs GLoadoutV6OpenCommand(
 	TEXT("wor.UI.LoadoutV6.Open"),
-	TEXT("S-58: wor.UI.LoadoutV6.Open [party slot] - open Loadout v6's overview whatever wor.UI.LoadoutV6 says (LT / RT member, Up / Down entry, L3 / 6 set active, A the gear view; Y, LB / RB open v2 until steps 4-5)."),
+	TEXT("S-58: wor.UI.LoadoutV6.Open [party slot] - open Loadout v6's overview whatever wor.UI.LoadoutV6 says (LT / RT member, Up / Down entry, L3 / 6 set active, A the gear view or the Innate row's skills view, Y there the skills view; Y on the overview and LB / RB open v2)."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World)
 	{
 		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);

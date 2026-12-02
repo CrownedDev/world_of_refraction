@@ -230,6 +230,106 @@ TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPag
 	return Rows;
 }
 
+namespace LoadoutV6Build
+{
+	ESpellElement GetInnateElement(const FLoadoutV6MemberPages &Pages)
+	{
+		return Pages.Weapons.bHasInnate ? Pages.Weapons.InnateElement : Pages.bBrokenDarkness ? ESpellElement::Darkness : ESpellElement::None;
+	}
+}
+
+FText WoRLoadoutV6::GetInnateName(const FLoadoutV6MemberPages &Pages)
+{
+	const ESpellElement Element = LoadoutV6Build::GetInnateElement(Pages);
+	return Element == ESpellElement::None ? LOCTEXT("InnateRowPlain", "Innate") : FText::Format(LOCTEXT("InnateRowName", "Innate: {0}"), WoRGameNames::GetElementName(Element));
+}
+
+int32 WoRLoadoutV6::GetInnatePoints(const FLoadoutV6MemberPages &Pages)
+{
+	return Pages.Loadout.GetSpellPointsUsed(Pages.Skills.Source.Discount, Pages.bBrokenDarkness);
+}
+
+FText WoRLoadoutV6::GetInnatePointsLine(const FLoadoutV6MemberPages &Pages)
+{
+	return FText::Format(LOCTEXT("InnatePointsLine", "Innate · {0} / {1} points"), GetInnatePoints(Pages), Pages.Skills.Source.MaxPoints);
+}
+
+TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV6MemberPages &Pages)
+{
+	using namespace LoadoutV6Build;
+	TArray<FLoadoutV6Row> Rows = BuildOverviewRows(Pages.Weapons, Pages.Skills);
+	const TArray<FLoadoutV6SkillTab> Tabs = BuildSkillTabs(Pages.Loadout, Pages.Class, Pages.bBrokenDarkness);
+	if (Tabs.IsEmpty())
+	{
+		return Rows;
+	}
+	int32 Used = 0;
+	int32 Room = 0;
+	for (const FLoadoutV6SkillTab &Tab : Tabs)
+	{
+		Used += Tab.Used;
+		Room += Tab.Room;
+	}
+	const ESpellElement Element = GetInnateElement(Pages);
+	FLoadoutV6Row Innate;
+	Innate.Kind = ELoadoutV6RowKind::Innate;
+	Innate.Name = GetInnateName(Pages);
+	Innate.Line = FText::Format(LOCTEXT("InnateRowLine", "Refractions · {0} / {1} points"), GetInnatePoints(Pages), Pages.Skills.Source.MaxPoints);
+	Innate.Chip = FText::Format(LOCTEXT("InnateRowChip", "Skills {0}/{1}"), Used, Room);
+	Innate.Icon.Kind = ELoadoutV2IconKind::Element;
+	Innate.Icon.Element = Element;
+	Innate.Icon.Name = WoRGameNames::GetElementName(Element);
+	// first under the Gear header, as bd/1_skills_refractor.png
+	Rows.Insert(Innate, 1);
+	return Rows;
+}
+
+FLoadoutV6SetView WoRLoadoutV6::BuildInnateSetView(const FLoadoutV6MemberPages &Pages)
+{
+	using namespace LoadoutV6Build;
+	FLoadoutV6SetView View;
+	for (const FLoadoutV6SkillTab &Tab : BuildSkillTabs(Pages.Loadout, Pages.Class, Pages.bBrokenDarkness))
+	{
+		View.SkillsFilled += Tab.Used;
+		View.SkillsTotal += Tab.Room;
+	}
+	const auto AddLine = [&View](const USpellData *Spell, const FText &Source)
+	{
+		if (Spell)
+		{
+			FLoadoutV6SkillLine &Line = View.Skills.AddDefaulted_GetRef();
+			Line.Number = View.Skills.Num();
+			Line.Name = FText::FromString(Spell->Name);
+			Line.Source = Source;
+			Line.EnergyCost = Spell->BaseEnergyCost;
+		}
+	};
+	// the school (a Refractor) or the pool (Broken Darkness) is the spell's source
+	for (const USpellData *Spell : Pages.Loadout.InnateSpells)
+	{
+		AddLine(Spell, Pages.bBrokenDarkness ? WoRGameNames::GetElementName(ESpellElement::Darkness) : Spell ? WoRGameNames::GetSpellSchoolName(Spell->GetSchool()) : FText::GetEmpty());
+	}
+	if (Pages.bBrokenDarkness)
+	{
+		for (const FBDElementSpellPool &Pool : Pages.Loadout.BDSpellPools)
+		{
+			for (const USpellData *Spell : Pool.Spells)
+			{
+				AddLine(Spell, WoRGameNames::GetElementName(Pool.Element));
+			}
+		}
+	}
+	View.SkillsLine = GetInnatePointsLine(Pages);
+	const ESpellElement Element = GetInnateElement(Pages);
+	if (Element != ESpellElement::None)
+	{
+		View.Stats.Add({LOCTEXT("StatElement", "Element"), WoRGameNames::GetElementName(Element)});
+	}
+	View.Stats.Add({LOCTEXT("StatPoints", "Points"), FText::Format(LOCTEXT("StatPointsValue", "{0} / {1}"), GetInnatePoints(Pages), Pages.Skills.Source.MaxPoints)});
+	View.Stats.Add({LOCTEXT("StatSkills", "Skills"), FText::Format(LOCTEXT("StatSkillsValue", "{0} of {1}"), View.SkillsFilled, View.SkillsTotal)});
+	return View;
+}
+
 FText WoRLoadoutV6::GetEmptySlotsLine(const TArray<int32> &EmptyNumbers)
 {
 	if (EmptyNumbers.IsEmpty())
