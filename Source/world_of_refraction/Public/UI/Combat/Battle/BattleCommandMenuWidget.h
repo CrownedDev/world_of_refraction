@@ -14,7 +14,6 @@ class AActor;
 class UBorder;
 class UButton;
 class UImage;
-class USizeBox;
 class UTextBlock;
 class UCombatCommandMenuSubsystem;
 class UCommonInputSubsystem;
@@ -132,6 +131,11 @@ public:
 	FText GetPageMark() const;
 	/** Tests: show these rows as the menu would, without a fight. */
 	void ShowRowsForTest(const TArray<FPieMenuButtonData> &Buttons) { HandleMenuReady(Buttons); }
+	/** Dim empty slots filling a short last page to three rows. */
+	int32 GetEmptySlotCount() const;
+	// S-70 (D-302): the equipment tabs under the title, LB / RB; empty below two
+	const TArray<FText> &GetTabs() const { return EquipmentTabs; }
+	int32 GetActiveTab() const { return ActiveTab; }
 	// D-281, Q-644
 	bool PressLitRow();
 	int32 GetLitChipLine() const { return LitChipLine; }
@@ -183,9 +187,24 @@ private:
 	int32 GetPageOfRow(int32 RowIndex) const;
 	bool IsOnShownPage(int32 RowIndex) const;
 	void SyncPageToLitRow();
+	TArray<FText> EquipmentTabs;
+	int32 ActiveTab = 0;
+	static constexpr int32 MAX_TABS = 6;
 
 	UPROPERTY()
-	TObjectPtr<USizeBox> ListBox;
+	TObjectPtr<UTextBlock> PageText;
+
+	UPROPERTY()
+	TObjectPtr<UWidget> TabRow;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UTextBlock>> TabTexts;
+
+	UPROPERTY()
+	TObjectPtr<UTextBlock> TabKeysText;
+
+	UPROPERTY()
+	TArray<TObjectPtr<UWidget>> EmptySlots;
 
 	UFUNCTION()
 	void HandleMenuReady(const TArray<FPieMenuButtonData> &Buttons);

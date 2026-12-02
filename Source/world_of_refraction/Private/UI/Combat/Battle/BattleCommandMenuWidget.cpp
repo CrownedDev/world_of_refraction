@@ -52,8 +52,6 @@ namespace BattleCommandMenuStyle
 	constexpr float IconSize = 20.0f;
 	constexpr float InnerGap = 8.0f;
 	constexpr float MaxListHeight = 600.0f;
-	// S-70: a paged list keeps three rows' height on a short last page (a row: key cap, padding, gap); TODO: tune in PIE
-	constexpr float PagedRowHeight = 36.0f;
 	constexpr float HintGap = 6.0f;
 	constexpr float PanelLineGap = 6.0f;
 	constexpr float ChipPaddingY = 2.5f;
@@ -390,9 +388,27 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		WoRMenuStyle::AddToColumn(Column, WoRMenuStyle::MakeSized(WidgetTree, FrameWidth, 0.0f, Frame))->SetHorizontalAlignment(HAlign_Left);
 
 		UVerticalBox *Header = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Header"));
+		UHorizontalBox *TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 		TitleText = MakeText(WidgetTree, HeaderFontSize, WoRMenuStyle::DimColor, /*bBold=*/true);
 		TitleText->SetAutoWrapText(true);
-		WoRMenuStyle::AddToColumn(Header, TitleText, FMargin(RowPaddingX, RowPaddingY * 0.5f));
+		WoRMenuStyle::AddToRow(TitleRow, TitleText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		// S-70: the page mark at the title line's right end
+		PageText = MakeText(WidgetTree, HeaderFontSize, WoRMenuStyle::DimColor, /*bBold=*/true);
+		WoRMenuStyle::AddToRow(TitleRow, PageText, FMargin(InnerGap, 0.0f, 0.0f, 0.0f));
+		WoRMenuStyle::AddToColumn(Header, TitleRow, FMargin(RowPaddingX, RowPaddingY * 0.5f));
+		// S-70 (D-302): the equipment tabs under the title, then their keys
+		UHorizontalBox *TabLine = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+		for (int32 Index = 0; Index < MAX_TABS; ++Index)
+		{
+			UTextBlock *TabWord = MakeText(WidgetTree, HeaderFontSize, WoRMenuStyle::DimColor, /*bBold=*/true);
+			WoRMenuStyle::AddToRow(TabLine, TabWord, FMargin(0.0f, 0.0f, InnerGap, 0.0f));
+			TabTexts.Add(TabWord);
+		}
+		TabKeysText = MakeText(WidgetTree, SmallFontSize, WoRMenuStyle::DimColor);
+		WoRMenuStyle::AddToRow(TabLine, TabKeysText)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		TabKeysText->SetJustification(ETextJustify::Right);
+		WoRMenuStyle::AddToColumn(Header, TabLine, FMargin(RowPaddingX, 0.0f, RowPaddingX, RowPaddingY * 0.5f));
+		TabRow = TabLine;
 		UBorder *Rule = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
 		Rule->SetBrushColor(WoRMenuStyle::TrackColor);
 		USizeBox *RuleHeight = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
@@ -440,7 +456,6 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 		ListHeight->SetMaxDesiredHeight(MaxListHeight);
 		ListHeight->AddChild(Scroll);
 		WoRMenuStyle::AddToColumn(Body, ListHeight);
-		ListBox = ListHeight;
 
 		for (int32 Index = 0; Index < MAX_ROWS; ++Index)
 		{
@@ -505,6 +520,24 @@ TSharedRef<SWidget> UBattleCommandMenuWidget::RebuildWidget()
 			RowCostTexts.Add(Cost);
 			RowRelays.Add(Relay);
 		}
+		// S-70: a short last page keeps three rows, the missing ones as dim empty slots
+		// shortcut: a dim solid outline stands in for the mockup's dashed one; a dashed brush when the CommonUI screen comes (D-024)
+		static const FSlateRoundedBoxBrush EmptySlotBrush(FLinearColor::Transparent, CornerRadius, WoRMenuStyle::TrackColor, FrameOutline);
+		for (int32 Index = 0; Index < ROWS_PER_PAGE - 1; ++Index)
+		{
+			UBorder *Empty = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass());
+			Empty->SetBrush(EmptySlotBrush);
+			Empty->SetVisibility(ESlateVisibility::HitTestInvisible);
+			USizeBox *EmptyHeight = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
+			EmptyHeight->SetHeightOverride(KeyCapSize + 2.0f * RowPaddingY);
+			EmptyHeight->AddChild(Empty);
+			if (UScrollBoxSlot *EmptySlot = Cast<UScrollBoxSlot>(Scroll->AddChild(EmptyHeight)))
+			{
+				EmptySlot->SetPadding(FMargin(0.0f, 0.0f, 0.0f, RowGap));
+				EmptySlot->SetHorizontalAlignment(HAlign_Fill);
+			}
+			EmptySlots.Add(EmptyHeight);
+		}
 	}
 	return Super::RebuildWidget();
 }
@@ -532,19 +565,24 @@ void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> 
 		UE_LOG(LogWoRUI, Warning, TEXT("[BattleCommandMenu] %d infusion sources but %d chips: the rest are not shown"), Panel.Elements.Num(), MAX_CHIPS);
 	}
 	const FText NewTitle = Menu ? Menu->GetViewTitle() : FText::GetEmpty();
-	if (!NewTitle.EqualTo(Title) || Buttons.Num() != Rows.Num() || !bShowing)
+	const TArray<FText> NewTabs = Menu ? Menu->GetViewTabs() : TArray<FText>();
+	const int32 NewTab = NewTabs.IsEmpty() ? 0 : Menu->GetActiveTab();
+	const bool bNewView = !NewTitle.EqualTo(Title) || Buttons.Num() != Rows.Num() || !bShowing || NewTab != ActiveTab;
+	if (bNewView)
 	{
-		const auto ViewKey = [](const FText &ViewTitle, int32 RowCount)
-		{ return FString::Printf(TEXT("%s#%d"), *ViewTitle.ToString(), FMath::Min(RowCount, MAX_ROWS)); };
+		const auto ViewKey = [](const FText &ViewTitle, int32 RowCount, int32 Tab)
+		{ return FString::Printf(TEXT("%s#%d#%d"), *ViewTitle.ToString(), FMath::Min(RowCount, MAX_ROWS), Tab); };
 		const int32 Leaving = bShowing ? GetLitRow() : INDEX_NONE;
 		if (Leaving != INDEX_NONE && !GetRowTarget(Leaving))
 		{
-			LitRowByTitle.Add(ViewKey(Title, Rows.Num()), Leaving);
+			LitRowByTitle.Add(ViewKey(Title, Rows.Num(), ActiveTab), Leaving);
 		}
-		const int32 *Left = LitRowByTitle.Find(ViewKey(NewTitle, Buttons.Num()));
+		const int32 *Left = LitRowByTitle.Find(ViewKey(NewTitle, Buttons.Num(), NewTab));
 		LitRow = Left ? *Left : INDEX_NONE;
 		Page = 0;  // S-70
 	}
+	EquipmentTabs = NewTabs;
+	ActiveTab = NewTab;
 	Rows = Buttons;
 	if (Rows.Num() > MAX_ROWS)
 	{
@@ -567,9 +605,14 @@ void UBattleCommandMenuWidget::HandleMenuReady(const TArray<FPieMenuButtonData> 
 			break;
 		}
 	}
-	for (int32 Index = 0; GetLitRow() == INDEX_NONE && Index < Rows.Num(); ++Index)
+	// A refresh keeps a flipped-to page of greyed rows shown, unlit
+	for (int32 Index = 0; bNewView && GetLitRow() == INDEX_NONE && Index < Rows.Num(); ++Index)
 	{
-		LitRow = IsNavigableRow(Index) ? Index : INDEX_NONE;
+		if (IsNavigableRow(Index))
+		{
+			LitRow = Index;
+			break;
+		}
 	}
 	SyncPageToLitRow();
 	RefreshActionsLine();
@@ -589,6 +632,8 @@ void UBattleCommandMenuWidget::HandleMenuClosed()
 	Panel = FTargetPanelView();
 	LitChipLine = INDEX_NONE;
 	Refusal = FText::GetEmpty();
+	EquipmentTabs.Reset();
+	ActiveTab = 0;
 	bShowing = false;
 	PushToWidgets();
 }
@@ -934,6 +979,11 @@ FText UBattleCommandMenuWidget::GetPageMark() const
 	return Pages > 1 ? FText::Format(LOCTEXT("PageMark", "{0}/{1}"), FText::AsNumber(Page + 1), FText::AsNumber(Pages)) : FText::GetEmpty();
 }
 
+int32 UBattleCommandMenuWidget::GetEmptySlotCount() const
+{
+	return bShowing && GetPageCount() > 1 ? ROWS_PER_PAGE - GetPageRows().Num() : 0;
+}
+
 void UBattleCommandMenuWidget::SyncPageToLitRow()
 {
 	const int32 LitPage = GetPageOfRow(LitRow);
@@ -966,7 +1016,9 @@ void UBattleCommandMenuWidget::FlipPage(int32 Direction)
 FReply UBattleCommandMenuWidget::NativeOnMouseWheel(const FGeometry &InGeometry, const FPointerEvent &InMouseEvent)
 {
 	// S-70: the wheel flips pages, up to the previous one
-	if (bShowing && GetPageCount() > 1 && InMouseEvent.GetWheelDelta() != 0.0f)
+	const UCombatCommandMenuSubsystem *Menu = BoundMenu.Get();
+	const bool bPickingOnField = Menu && Menu->IsSingleTargetPickerOpen();
+	if (bShowing && !bPickingOnField && GetPageCount() > 1 && InMouseEvent.GetWheelDelta() != 0.0f)
 	{
 		FlipPage(InMouseEvent.GetWheelDelta() > 0.0f ? -1 : 1);
 		return FReply::Handled();
@@ -1122,6 +1174,7 @@ void UBattleCommandMenuWidget::PressRow(int32 RowIndex)
 	if (IsNavigableRow(RowIndex))
 	{
 		LitRow = RowIndex;
+		SyncPageToLitRow();  // S-70: a row key works off its page too
 	}
 	if (UCombatCommandMenuSubsystem *Menu = BoundMenu.Get())
 	{
@@ -1201,22 +1254,49 @@ void UBattleCommandMenuWidget::PushToWidgets()
 			Tab->SetBrush(FSlateRoundedBoxBrush(SelectorFill, BattleCommandMenuBuild::CutCorner(), SelectorOutline, FrameOutline));
 		}
 	}
-	// S-70: the page mark ends the title line
+	// S-70: the page mark ends the title line; the tabs sit under it
 	const FText PageMark = bShowing ? GetPageMark() : FText::GetEmpty();
-	const FText TitleLine = PageMark.IsEmpty() ? Title
-							: Title.IsEmpty()  ? PageMark
-											   : FText::Format(LOCTEXT("TitleAndPage", "{0}    {1}"), Title, PageMark);
+	const bool bTabs = bShowing && EquipmentTabs.Num() > 1;
 	if (TitleText)
 	{
-		TitleText->SetText(TitleLine);
+		TitleText->SetText(Title);
+	}
+	if (PageText)
+	{
+		PageText->SetText(PageMark);
+		WoRMenuStyle::SetShown(PageText, !PageMark.IsEmpty());
 	}
 	if (HeaderBlock)
 	{
-		HeaderBlock->SetVisibility(TitleLine.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		const bool bHeader = !Title.IsEmpty() || !PageMark.IsEmpty() || bTabs;
+		HeaderBlock->SetVisibility(bHeader ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
-	if (ListBox)
+	if (TabRow)
 	{
-		ListBox->SetMinDesiredHeight(PageMark.IsEmpty() ? 0.0f : ROWS_PER_PAGE * PagedRowHeight);
+		WoRMenuStyle::SetShown(TabRow, bTabs);
+	}
+	for (int32 Index = 0; Index < TabTexts.Num(); ++Index)
+	{
+		UTextBlock *Word = TabTexts[Index];
+		WoRMenuStyle::SetShown(Word, bTabs && EquipmentTabs.IsValidIndex(Index));
+		if (Word && EquipmentTabs.IsValidIndex(Index))
+		{
+			const bool bActive = Index == ActiveTab;
+			Word->SetText(Index == 0 ? EquipmentTabs[Index] : FText::Format(LOCTEXT("TabAfterBar", "|  {0}"), EquipmentTabs[Index]));
+			Word->SetColorAndOpacity(FSlateColor(bActive ? WoRMenuStyle::TextColor : WoRMenuStyle::OffColor));
+		}
+	}
+	if (TabKeysText && bTabs)
+	{
+		const bool bPad = WoRKeyHints::IsGamepad(this);
+		TabKeysText->SetText(FText::Format(LOCTEXT("TabKeys", "{0} / {1}"),
+										   BattleCommandMenuBuild::ShortKeyName(ACombatPlayerController::GetMenuNavKey(EBattleMenuNav::TabPrev, bPad)),
+										   BattleCommandMenuBuild::ShortKeyName(ACombatPlayerController::GetMenuNavKey(EBattleMenuNav::TabNext, bPad))));
+	}
+	const int32 EmptyCount = GetEmptySlotCount();
+	for (int32 Index = 0; Index < EmptySlots.Num(); ++Index)
+	{
+		WoRMenuStyle::SetShown(EmptySlots[Index], Index < EmptyCount);
 	}
 	// D-268
 	const bool bPanel = bShowing && Panel.bShown;
@@ -1338,6 +1418,10 @@ FString UBattleCommandMenuWidget::GetCommandMenuString() const
 								  DurabilityLines.IsEmpty() ? TEXT("none")
 															: *FText::Join(FText::FromString(TEXT(", ")), DurabilityLines).ToString());
 	Out += FString::Printf(TEXT(" lit=%d selector=%s page=%d/%d"), GetLitRow(), *SelectorFill.ToFColor(true).ToHex(), Page + 1, FMath::Max(1, GetPageCount()));
+	if (EquipmentTabs.Num() > 1)
+	{
+		Out += FString::Printf(TEXT(" tabs=%s (on %d)"), *FText::Join(FText::FromString(TEXT(" | ")), EquipmentTabs).ToString(), ActiveTab + 1);
+	}
 	if (!Refusal.IsEmpty())
 	{
 		Out += FString::Printf(TEXT(" refusal=\"%s\""), *Refusal.ToString());
