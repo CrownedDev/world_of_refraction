@@ -149,6 +149,9 @@ UInventoryData *WoRPlayerBuild::MakeInventory(const FPlayerPicks &Picks, const U
 	for (USpellData *Spell : Fit(Numbers ? ToRawPtrTArrayUnsafe(Numbers->InnateSpells) : TArray<USpellData *>()))
 	{
 		Loadout.InnateSpells.Add(FSpellRef(Spell));
+		// S-67 (Q-S67, D-240): a kept innate spell is known, as D-245's StartingSkills, so the learned check (LoadoutRules.cpp
+		// CheckCasterSpells) keeps it at load and in PrepareForBattle; a BD's pools skip that check and stay unlearned
+		Inventory->Spells.AddUnique(Spell);
 	}
 	for (const FBDElementSpellPool &Pool : Numbers ? Numbers->BDSpellPools : TArray<FBDElementSpellPool>())
 	{
