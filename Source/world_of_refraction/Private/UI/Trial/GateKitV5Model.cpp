@@ -461,7 +461,10 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildGearTiles(ECharacterClass Class, const
 		// S-33f step 2, Q-S33 point 10: the member's own gems the weapon's socket takes (D-231), socketed from them at run start
 		TArray<FCrystalId> Gems;
 		OwnedGems.GetKeys(Gems);
-		Gems.AddUnique(Pick.Crystal);
+		if (Pick.Crystal.Type != ECrystalType::None)
+		{
+			Gems.AddUnique(Pick.Crystal);
+		}
 		Gems.Sort([](const FCrystalId &A, const FCrystalId &B) { return A.Type != B.Type ? A.Type < B.Type : A.Tier < B.Tier; });
 		for (const FCrystalId &Crystal : Gems)
 		{

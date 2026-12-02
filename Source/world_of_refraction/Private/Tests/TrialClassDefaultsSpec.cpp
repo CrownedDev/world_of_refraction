@@ -238,9 +238,15 @@ void FTrialClassDefaultsSpec::Define()
 			if (!TestNotNull(TEXT("the kit sword"), Kit)) return;
 			TestTrue(TEXT("its own garnet socketed"), Kit->AttachedItem.IsCrystal() && Kit->AttachedItem.Crystal.Id == KIT_TEST_GEM);
 			TestFalse(TEXT("as the member's own gem, not a prebuilt one"), Kit->bPrebuilt);
-			TestEqual(TEXT("taken from the inventory, once (the last start's given back first)"), OwnedGems(), Before - 1);
+			TestEqual(TEXT("taken from the inventory, once"), OwnedGems(), Before - 1);
 			Pool->EndRunLayer();
+			const FWeaponInventoryEntry *Home = Pool->FindWeaponInPool(KitSwordID());
+			TestTrue(TEXT("the run's end empties the kit socket"), Home && Home->AttachedItem.IsEmpty());
+			TestEqual(TEXT("and the garnet is home in the inventory between runs"), OwnedGems(), Before);
 		}
+		TrialRun->StartRunGearAndGold();
+		Pool->CloseRun(EPoolRunEnding::Lost);
+		TestEqual(TEXT("a lost run gives it back too"), OwnedGems(), Before);
 
 		Picked.Crystal = Unowned;
 		TrialRun->SetStartKit(Key(), StartKit);
