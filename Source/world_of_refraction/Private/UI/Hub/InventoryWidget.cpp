@@ -124,6 +124,8 @@ TSharedRef<SWidget> UInventoryWidget::RebuildWidget()
 			case EInventoryVerb::Convert:
 				Button->OnClicked.AddDynamic(this, &UInventoryWidget::HandleConvertClicked);
 				break;
+			case EInventoryVerb::ConvertToEssence:
+				break;  // S-35: the inventory screen's verb (UInventoryScreenWidget); this OBSOLETE page never shows it
 			}
 			VerbButtons.Add(Button);
 		}

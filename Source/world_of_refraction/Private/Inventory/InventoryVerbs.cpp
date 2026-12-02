@@ -78,7 +78,8 @@ namespace
 	// S-35 (D-293.7, Q-S35): only a copy dropped in this run converts; the rest is the player's to keep or sell at a vendor (D-177)
 	FText InventoryVerbsEssenceRefusal(UWorld *World, const UPoolSubsystem &Pool, FName Member, const WoRInventoryVerbs::FInventoryRow &Row)
 	{
-		if (!Row.IsGear() || Row.bInChest || !Pool.IsRunLayerActive() || !Pool.IsRunOnly(Row.GearID) || Pool.IsClassDefault(Row.GearID))
+		if (!Row.IsGear() || Row.bInChest || !Pool.IsRunLayerActive() || !Pool.IsRunOnly(Row.GearID) || Pool.IsClassDefault(Row.GearID) ||
+			Pool.IsHubGear(Row.GearID))
 		{
 			return LOCTEXT("EssenceRunDrops", "Only gear dropped in this run converts to Essence.");
 		}
@@ -91,8 +92,8 @@ namespace
 		{
 			return LOCTEXT("NotHere", "That character isn't here to do it.");
 		}
-		return Inventory->IsPrimaryInAnyLoadout(Row.GearID) ? LOCTEXT("PrimaryStays", "Every loadout needs a weapon or adapter. Put another in first.")
-															: FText::GetEmpty();
+		// a worn copy is refused, not quietly taken off (D-016): the player unequips it first
+		return Inventory->GetLoadoutsUsing(Row.GearID).IsEmpty() ? FText::GetEmpty() : LOCTEXT("StoreWorn", "Equipped. Unequip it first.");
 	}
 
 	int32 InventoryVerbsConvertGold(const UPoolSubsystem &Pool, const FGuid &GearID)
