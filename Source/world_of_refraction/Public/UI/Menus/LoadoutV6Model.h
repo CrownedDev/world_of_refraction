@@ -49,6 +49,30 @@ struct FLoadoutV6SkillTab
 	FText Label;
 };
 
+enum class ELoadoutV6RowKind : uint8
+{
+	GearHeader,
+	Entry,
+	AddGear,
+	ItemsHeader,
+	Item,
+	AddItem
+};
+
+// One line of the overview's left list (BUILD.md §1)
+struct FLoadoutV6Row
+{
+	ELoadoutV6RowKind Kind = ELoadoutV6RowKind::Entry;
+	// the Weapons page entry or item
+	int32 Index = INDEX_NONE;
+	FText Name;
+	FText Line;
+	FText Chip;
+	bool bDim = false;
+
+	bool IsHeader() const { return Kind == ELoadoutV6RowKind::GearHeader || Kind == ELoadoutV6RowKind::ItemsHeader; }
+};
+
 // One member's pages as the screen shows them: the active loadout, its weapons page with the real pouch, its skills page with the real points
 struct FLoadoutV6MemberPages
 {
@@ -69,6 +93,9 @@ namespace WoRLoadoutV6
 
 	// "Items · 3 of 10"
 	WORLD_OF_REFRACTION_API FText GetItemsLine(const FLoadoutV2WeaponsPage &Weapons);
+
+	// Gear and its cells, the entries, + Add gear, Items, the item rows, + Add item
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Row> BuildOverviewRows(const FLoadoutV2WeaponsPage &Weapons, const FLoadoutV2SkillsPage &Skills);
 
 	WORLD_OF_REFRACTION_API FLoadoutV6SetView BuildSetView(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutV2WeaponsPage &Weapons,
 														  const FLoadoutV2SkillsPage &Skills, int32 WeaponEntry);

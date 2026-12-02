@@ -105,6 +105,53 @@ FText WoRLoadoutV6::GetItemsLine(const FLoadoutV2WeaponsPage &Weapons)
 	return FText::Format(LOCTEXT("ItemsLine", "Items · {0} of {1}"), Weapons.Items.Num(), Weapons.ItemSlots);
 }
 
+TArray<FLoadoutV6Row> WoRLoadoutV6::BuildOverviewRows(const FLoadoutV2WeaponsPage &Weapons, const FLoadoutV2SkillsPage &Skills)
+{
+	TArray<FLoadoutV6Row> Rows;
+	FLoadoutV6Row &Gear = Rows.AddDefaulted_GetRef();
+	Gear.Kind = ELoadoutV6RowKind::GearHeader;
+	Gear.Name = LOCTEXT("GearHeader", "Gear");
+	Gear.Line = FText::Format(LOCTEXT("GearCells", "Cells {0}/{1}"), Weapons.CellsUsed, Weapons.CellsBudget);
+	for (int32 Index = 0; Index < Weapons.Entries.Num(); ++Index)
+	{
+		const FLoadoutV2Entry &Entry = Weapons.Entries[Index];
+		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
+		Row.Kind = ELoadoutV6RowKind::Entry;
+		Row.Index = Index;
+		Row.Name = Entry.Name;
+		TArray<FText> Parts;
+		for (const FText &Part : {Entry.TypeLine, Entry.CrystalLine, Entry.bActive ? LOCTEXT("EntryActive", "Active") : FText::GetEmpty()})
+		{
+			if (!Part.IsEmpty())
+			{
+				Parts.Add(Part);
+			}
+		}
+		Row.Line = FText::Join(LOCTEXT("LineSeparator", " · "), Parts);
+		Row.Chip = GetSkillsChip(Skills, Index);
+	}
+	FLoadoutV6Row &AddGear = Rows.AddDefaulted_GetRef();
+	AddGear.Kind = ELoadoutV6RowKind::AddGear;
+	AddGear.Name = LOCTEXT("AddGear", "+ Add gear");
+	AddGear.bDim = !Weapons.bCanAdd;
+	FLoadoutV6Row &Items = Rows.AddDefaulted_GetRef();
+	Items.Kind = ELoadoutV6RowKind::ItemsHeader;
+	Items.Name = GetItemsLine(Weapons);
+	for (int32 Index = 0; Index < Weapons.Items.Num(); ++Index)
+	{
+		FLoadoutV6Row &Row = Rows.AddDefaulted_GetRef();
+		Row.Kind = ELoadoutV6RowKind::Item;
+		Row.Index = Index;
+		Row.Name = Weapons.Items[Index].Name;
+		Row.Line = FText::Format(LOCTEXT("ItemCount", "x{0}"), Weapons.Items[Index].Count);
+	}
+	FLoadoutV6Row &AddItem = Rows.AddDefaulted_GetRef();
+	AddItem.Kind = ELoadoutV6RowKind::AddItem;
+	AddItem.Name = LOCTEXT("AddItem", "+ Add item");
+	AddItem.bDim = Weapons.Items.Num() >= Weapons.ItemSlots;
+	return Rows;
+}
+
 FText WoRLoadoutV6::GetEmptySlotsLine(const TArray<int32> &EmptyNumbers)
 {
 	if (EmptyNumbers.IsEmpty())
