@@ -353,7 +353,7 @@ public:
 	 *  Pure read-only rule helper. NOT yet wired into the cast path — Cluster 3c
 	 *  substitutes this at the cast boundary (and feeds the display-name prefix).
 	 */
-	ESpellElement ResolveSpellCastElement(AActor *Caster, const USpellData *Spell) const;
+	ESpellElement ResolveSpellCastElement(AActor *Caster, const USpellData *Spell, ESpellElement PickedBDPool = ESpellElement::None) const;
 
 	// ==================== MOVEMENT ====================
 	/** Set arena center for movement calculations */

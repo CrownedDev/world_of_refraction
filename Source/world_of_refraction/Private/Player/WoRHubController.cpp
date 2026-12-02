@@ -25,6 +25,9 @@
 #include "UI/Hub/HubHUDWidget.h"
 #include "UI/Menus/PauseMenuWidget.h"
 #include "Trial/TrialDuplicates.h"
+#include "Trial/TrialKitSight.h"
+#include "Trial/TrialMapFeature.h"
+#include "UI/Trial/AppraiseTagWidget.h"
 #include "UI/Menus/TitleScreenWidget.h"
 #include "UI/WoRKeyHintText.h"
 #include "UI/WoRRootLayout.h"
@@ -51,6 +54,8 @@ namespace WoRHubControllerConstants
 	const FName FIELD_WHEEL_CONTEXT_NAME = TEXT("IMC_Field_Wheel");
 	const FName GAME_MENU_TAB_ACTION_NAME = TEXT("IA_UI_GameMenuTab");
 	const FName GAME_MENU_TAB_CONTEXT_NAME = TEXT("IMC_UI_GameMenuTab");
+	const FName FIELD_APPRAISE_ACTION_NAME = TEXT("IA_Field_Appraise");  // S-49 (D-063: unique)
+	const FName FIELD_APPRAISE_CONTEXT_NAME = TEXT("IMC_Field_Appraise");
 	constexpr float FIELD_WHEEL_HOVER_SECONDS = 1.0f / 30.0f;
 }
 
@@ -170,8 +175,55 @@ void AWoRHubController::BuildGameMenuTabKey()
 	Mappings->AddMappingContext(GameMenuTabContext, WoRInputPriority::FIELD_KEYS);
 }
 
+void AWoRHubController::BuildFieldAppraiseKey()
+{
+	UEnhancedInputLocalPlayerSubsystem *Mappings =
+		ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer());
+	if (FieldAppraiseContext || !Mappings)
+	{
+		return;
+	}
+	using namespace WoRHubControllerConstants;
+	FieldAppraiseAction = NewObject<UInputAction>(this, FIELD_APPRAISE_ACTION_NAME);
+	FieldAppraiseAction->ValueType = EInputActionValueType::Boolean;
+	FieldAppraiseAction->bConsumeInput = false;
+	FieldAppraiseContext = NewObject<UInputMappingContext>(this, FIELD_APPRAISE_CONTEXT_NAME);
+	FieldAppraiseContext->MapKey(FieldAppraiseAction, EKeys::F);
+	FieldAppraiseContext->MapKey(FieldAppraiseAction, EKeys::Gamepad_DPad_Down);
+	Mappings->AddMappingContext(FieldAppraiseContext, WoRInputPriority::FIELD_KEYS);
+}
+
+void AWoRHubController::HandleFieldAppraise(const FInputActionValue & /*Value*/)
+{
+	if (IsFieldWheelOpen())
+	{
+		return;
+	}
+	// A second press closes the tag instead of paying again.
+	if (UAppraiseTagWidget *Open = UAppraiseTagWidget::GetOpen())
+	{
+		Open->Close();
+		return;
+	}
+	const FText Refusal = TrialKitSight::UseOnNearestEnemy(this);
+	if (!Refusal.IsEmpty())
+	{
+		UE_LOG(LogWoR, Display, TEXT("[KitSight] %s"), *Refusal.ToString());
+		ATrialMapFeature::ShowMessageTo(GetPawn(), Refusal);
+	}
+}
+
 void AWoRHubController::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (FieldAppraiseContext)
+	{
+		if (UEnhancedInputLocalPlayerSubsystem *Mappings =
+				ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(GetLocalPlayer()))
+		{
+			Mappings->RemoveMappingContext(FieldAppraiseContext);
+		}
+		FieldAppraiseContext = nullptr;
+	}
 	if (GameMenuTabContext)
 	{
 		if (UEnhancedInputLocalPlayerSubsystem *Mappings =
@@ -372,6 +424,11 @@ void AWoRHubController::SetupInputComponent()
 	if (GameMenuTabAction)
 	{
 		EnhancedInput->BindAction(GameMenuTabAction, ETriggerEvent::Triggered, this, &AWoRHubController::HandleToggleMenu);
+	}
+	BuildFieldAppraiseKey();
+	if (FieldAppraiseAction)
+	{
+		EnhancedInput->BindAction(FieldAppraiseAction, ETriggerEvent::Started, this, &AWoRHubController::HandleFieldAppraise);
 	}
 }
 

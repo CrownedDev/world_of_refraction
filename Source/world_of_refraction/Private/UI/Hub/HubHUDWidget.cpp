@@ -700,7 +700,7 @@ void UHubHUDWidget::Refresh()
 	}
 	if (Prompt.bShown)
 	{
-		PromptKey->SetText(WoRHubHUD::GetInteractKeyLabel(WoRKeyHints::IsGamepad(this)));
+		PromptKey->SetText(WoRHubHUD::GetPromptKeyLabel(Prompt, WoRKeyHints::IsGamepad(this)));
 		PromptVerb->SetText(Prompt.Verb);
 		PromptWhat->SetText(Prompt.What);
 		SetShown(PromptWhat, !Prompt.What.IsEmpty());

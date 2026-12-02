@@ -336,10 +336,12 @@ void UCombatCommandMenuSubsystem::HandleSelection(const FPieMenuButtonData &Butt
 
     case EPieMenuCategory::School:
     {
-        const TArray<USpellData *> &Spells =
-            CurrentCapabilities.GetSpellsForCategory(ActiveSubmenuSource);
+        ActiveBDPool = ButtonData.BDPool;  // D-301 point 3
+        const TArray<USpellData *> &Spells = ActiveBDPool != ESpellElement::None
+                                                 ? CurrentCapabilities.GetBDPoolSpells(ActiveBDPool)
+                                                 : CurrentCapabilities.GetSpellsForCategory(ActiveSubmenuSource);
         TArray<FPieMenuButtonData> SpellButtons =
-            BuildSpellButtons(Spells, ButtonData.School);
+            BuildSpellButtons(Spells, ButtonData.School, ActiveBDPool);
         ActiveSubmenuType = EPieMenuCategory::School;
         OnCommandMenuReady.Broadcast(SpellButtons);
         break;
@@ -1015,7 +1017,7 @@ bool UCombatCommandMenuSubsystem::BroadcastCurrentSubmenu()
     case EPieMenuCategory::Breakthrough:
     case EPieMenuCategory::ResonateWeapon:
     case EPieMenuCategory::ResonateRing:
-        OnCommandMenuReady.Broadcast(BuildSchoolButtons(CurrentCapabilities.GetSpellsForCategory(ActiveSubmenuSource)));
+        OnCommandMenuReady.Broadcast(BuildSpellGroupButtons(ActiveSubmenuSource));
         return true;
     default:
         return false;
@@ -1435,11 +1437,43 @@ void UCombatCommandMenuSubsystem::OpenSpellSubmenu(EPieMenuCategory Source)
 {
     ActiveSubmenuSource = Source;
     ActiveSubmenuType = Source;
+    ActiveBDPool = ESpellElement::None;
     CurrentDepth = ECombatMenuDepth::Submenu;
+    OnCommandMenuReady.Broadcast(BuildSpellGroupButtons(Source));
+}
 
-    const TArray<USpellData *> &Spells = CurrentCapabilities.GetSpellsForCategory(Source);
-    TArray<FPieMenuButtonData> SchoolButtons = BuildSchoolButtons(Spells);
-    OnCommandMenuReady.Broadcast(SchoolButtons);
+TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellGroupButtons(EPieMenuCategory Source) const
+{
+    return Source == EPieMenuCategory::Refractions && CurrentCapabilities.bBDPoolTabs
+               ? BuildBDPoolButtons()
+               : BuildSchoolButtons(CurrentCapabilities.GetSpellsForCategory(Source));
+}
+
+TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildBDPoolButtons() const
+{
+    TArray<FPieMenuButtonData> Buttons;
+    // D-301 point 3: Darkness first, then the absorbed element; any spell type sits in a pool, so no schools
+    for (const ESpellElement Pool : {ESpellElement::Darkness, CurrentCapabilities.BDAbsorbedElement})
+    {
+        const int32 Count = CurrentCapabilities.GetBDPoolSpells(Pool).Num();
+        if (Pool == ESpellElement::None || Count == 0)
+        {
+            continue;
+        }
+        FPieMenuButtonData Button(FString::Printf(TEXT("BDPool_%d"), static_cast<int32>(Pool)), WoRGameNames::GetElementName(Pool),
+                                  EPieMenuCategory::School);
+        Button.BDPool = Pool;
+        Button.DataIndex = static_cast<int32>(Pool);
+        Button.ButtonTint = GetElementColor(static_cast<int32>(Pool));
+        Button.Description = FText::Format(NSLOCTEXT("CombatCommandMenu", "SchoolSpellCount", "{0} {0}|plural(one=spell,other=spells)"), Count);
+        Buttons.Add(Button);
+    }
+    if (Buttons.IsEmpty())
+    {
+        return BuildSchoolButtons({});  // S-6's "No spells" row and Back
+    }
+    Buttons.Add(FPieMenuButtonData::MakeBackButton());
+    return Buttons;
 }
 
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildAbilitySubmenu() const
@@ -1611,7 +1645,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSchoolButtons(const
 }
 
 TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellButtons(
-    const TArray<USpellData *> &Spells, EPieMenuSpellSchool School) const
+    const TArray<USpellData *> &Spells, EPieMenuSpellSchool School, ESpellElement BDPool) const
 {
     TArray<FPieMenuButtonData> Buttons;
     int32 Index = 0;
@@ -1623,7 +1657,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellButtons(
 
         const EPieMenuSpellSchool SpellSchool = ToPieMenuSchool(*Spell);
 
-        if (SpellSchool != School)
+        if (BDPool == ESpellElement::None && SpellSchool != School)
             continue;
         if (Index >= 6)
             break;
@@ -1634,7 +1668,7 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildSpellButtons(
         {
             if (UActionExecutor *Exec = WoRFight::Get<UActionExecutor>(this))
             {
-                ResolvedElement = Exec->ResolveSpellCastElement(CurrentActor.Get(), Spell);
+                ResolvedElement = Exec->ResolveSpellCastElement(CurrentActor.Get(), Spell, BDPool);
             }
             if (UCharacterDataComponent *CDC = CurrentActor->FindComponentByClass<UCharacterDataComponent>())
             {
@@ -2740,6 +2774,7 @@ FAction UCombatCommandMenuSubsystem::BuildActionFromButton(
         Action.ActionType = EActionType::Spell;
         Action.SpellData = Cast<USpellData>(DataRef);
         Action.SpellSource = MapCategoryToSpellSource(ActiveSubmenuSource);
+        Action.BDCastPool = ActiveSubmenuSource == EPieMenuCategory::Refractions ? ActiveBDPool : ESpellElement::None;  // D-301
         break;
     case EPieMenuCategory::Item:
     {

@@ -849,7 +849,8 @@ bool UBrokenDarknessManager::IsElementCastable(AActor *Actor,
 		{
 			Loadout->GetActiveLoadout().GetBDCastPool(BDManager->GetActivePool(), CastPool);
 		}
-		return Element == CastPool
+		// D-301 point 3: its Darkness pool stays castable beside the absorbed element's list
+		return Element == CastPool || Element == ESpellElement::Darkness
 			|| ULoadoutComponent::HasEquippedSourceForElement(Actor, Element);
 	}
 

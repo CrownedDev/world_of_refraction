@@ -75,9 +75,18 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
             UBrokenDarknessManager *BDManager = OwnerActor->FindComponentByClass<UBrokenDarknessManager>();
             if (CharComp && CharComp->IsBrokenDarkness() && BDManager)
             {
-                // S-55: an absorbed element with no spells of its own leaves the Darkness pool listed
+                // S-55; D-301 point 3: a Darkness tab, and a tab for the absorbed element's list when it has one
+                const ESpellElement Active = BDManager->GetActivePool();
                 ESpellElement CastPool = ESpellElement::Darkness;
-                Out.RefractionSpells = Loadout.GetBDCastPool(BDManager->GetActivePool(), CastPool);
+                TArray<USpellData *> AbsorbedSpells = Loadout.GetBDCastPool(Active, CastPool);
+                Out.bBDPoolTabs = true;
+                Out.BDDarknessSpells = Loadout.InnateSpells.FilterByPredicate([](const USpellData *Spell) { return Spell != nullptr; });
+                if (CastPool != ESpellElement::Darkness)
+                {
+                    Out.BDAbsorbedElement = CastPool;
+                    Out.BDAbsorbedSpells = MoveTemp(AbsorbedSpells);
+                }
+                Out.RefractionSpells = Loadout.GetBDCastableSpells(Active);
             }
         }
 
