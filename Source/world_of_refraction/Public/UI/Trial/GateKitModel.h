@@ -48,6 +48,9 @@ namespace WoRGateKit
 	/** Steps one row to the next / previous choice; skills and spells skip what another row already holds. A new weapon keeps only the skills it can slot. */
 	WORLD_OF_REFRACTION_API void StepRow(FStartKitPick &Pick, ECharacterClass Class, const FClassStarterList &List, int32 Row, int32 Delta);
 
+	/** S-33 step 3: puts a Generic's weapon in; it keeps only the skills it can slot and fills its free slots, as stepping the weapon row does. */
+	WORLD_OF_REFRACTION_API void SetWeapon(FStartKitPick &Pick, const FClassStarterList &List, UWeaponData *Weapon);
+
 	/** Saves the member's starting kit; every run starts on it until it is changed. */
 	WORLD_OF_REFRACTION_API void Save(UGameInstance *GameInstance, const FGateKitMember &Member, const FStartKitPick &Pick);
 
