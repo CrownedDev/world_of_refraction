@@ -96,6 +96,15 @@ namespace LoadoutV6ScreenStyle
 		return Texture ? Texture : WoRIcons::GetEmptySocket();
 	}
 
+	// S-58 step 5: as the item rows: its own picture, else its effect's, else the stone socket, else the empty socket
+	UTexture2D *GetItemIcon(const FInventoryScreenTile &Tile)
+	{
+		UTexture2D *Texture = WoRIcons::Find(Tile.Icon);
+		Texture = Texture ? Texture : WoRIcons::Find(Tile.EffectIcon);
+		Texture = Texture ? Texture : WoRIcons::GetStoneSocket();
+		return Texture ? Texture : WoRIcons::GetEmptySocket();
+	}
+
 	UOverlaySlot *AddLayer(UOverlay *Overlay, UWidget *Layer, EHorizontalAlignment HAlign, EVerticalAlignment VAlign)
 	{
 		UOverlaySlot *LayerSlot = Overlay->AddChildToOverlay(Layer);
@@ -219,6 +228,18 @@ void ULoadoutV6ScreenWidget::RefreshData()
 		bInSkills = InnateRow != INDEX_NONE;
 		Row = bInSkills ? InnateRow : Row;
 	}
+	else if (bInItems)
+	{
+		// S-58 step 5: the light stays on its item; the list lights that item's row, or "+ Add item" for one not picked
+		RefreshItemTiles();
+		const FCrystalId *Id = ItemTiles.IsValidIndex(ItemTile) ? &ItemTiles[ItemTile].Row.Item : nullptr;
+		const int32 ItemRow = !Id ? INDEX_NONE
+								  : Rows.IndexOfByPredicate([this, Id](const FLoadoutV6Row &Each)
+															{ return Each.Kind == ELoadoutV6RowKind::Item && Pages.Weapons.Items.IsValidIndex(Each.Index) &&
+																	 Pages.Weapons.Items[Each.Index].Piece.Crystal.Id == *Id; });
+		const int32 AddRow = Rows.IndexOfByPredicate([](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::AddItem; });
+		Row = ItemRow != INDEX_NONE ? ItemRow : AddRow != INDEX_NONE ? AddRow : Row;
+	}
 	if (IsInGear())
 	{
 		RefreshGearTiles();
@@ -238,6 +259,7 @@ void ULoadoutV6ScreenWidget::MoveMember(int32 Delta)
 		Row = INDEX_NONE;
 		GearEntry = INDEX_NONE;
 		bInSkills = false;
+		bInItems = false;
 		Message = FText::GetEmpty();
 		RefreshData();
 	}
@@ -310,8 +332,14 @@ void ULoadoutV6ScreenWidget::PressSelect()
 		Refresh();
 		return;
 	}
-	// TODO: S-58: the evolution line's gear view and the item picker (step 5); v2's Equipment page does them until then
-	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page (the evolution line and the item picker are later steps)"), Row);
+	// S-58 step 5: A on an item row or "+ Add item" opens the items view (BUILD.md, Items)
+	if (Lit->Kind == ELoadoutV6RowKind::Item || Lit->Kind == ELoadoutV6RowKind::AddItem)
+	{
+		OpenItems(Lit->Kind == ELoadoutV6RowKind::Item ? Lit->Index : INDEX_NONE);
+		return;
+	}
+	// TODO: S-58: the evolution line's gear view; v2's Equipment page does it until then
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Select on row %d: v2's Equipment page (the evolution line is a later step)"), Row);
 	bool bLanded = false;
 	OpenV2OnLitRow(bLanded);
 }
@@ -531,8 +559,99 @@ void ULoadoutV6ScreenWidget::LeaveSkills()
 	Refresh();
 }
 
+void ULoadoutV6ScreenWidget::OpenItems(int32 ItemIndex)
+{
+	GearEntry = INDEX_NONE;
+	bInSkills = false;
+	bInItems = true;
+	Message = FText::GetEmpty();
+	ItemTiles.Reset();
+	ItemTile = 0;
+	RefreshItemTiles();
+	// the item row's own tile lit, or for "+ Add item" the first not picked
+	const FCrystalId *Lit = Pages.Weapons.Items.IsValidIndex(ItemIndex) ? &Pages.Weapons.Items[ItemIndex].Piece.Crystal.Id : nullptr;
+	const int32 Found = Lit ? ItemTiles.IndexOfByPredicate([Lit](const FInventoryScreenTile &Each) { return Each.Row.Item == *Lit; })
+							: ItemTiles.IndexOfByPredicate([](const FInventoryScreenTile &Each) { return !Each.bFightItem; });
+	ItemTile = Found != INDEX_NONE ? Found : 0;
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] Items view: %d item(s), %d of %d slot(s) picked"), ItemTiles.Num(), Pages.Weapons.Items.Num(), Pages.Weapons.ItemSlots);
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::RefreshItemTiles()
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FLoadoutScreenMember *Member = GetMember();
+	const TOptional<FCrystalId> Was = ItemTiles.IsValidIndex(ItemTile) ? TOptional<FCrystalId>(ItemTiles[ItemTile].Row.Item) : TOptional<FCrystalId>();
+	ItemTiles = Member ? WoRLoadoutV6::BuildItemTiles(GetWorld(), Member->Key) : TArray<FInventoryScreenTile>();
+	if (ItemTiles.Num() > MaxGearTiles)
+	{
+		UE_LOG(LogWoRUI, Warning, TEXT("[LoadoutV6] %d items, the grid shows %d (raise MaxGearRows)"), ItemTiles.Num(), MaxGearTiles);
+		ItemTiles.SetNum(MaxGearTiles);
+	}
+	const int32 Found = Was.IsSet() ? ItemTiles.IndexOfByPredicate([&Was](const FInventoryScreenTile &Each) { return Each.Row.Item == *Was; }) : INDEX_NONE;
+	ItemTile = Found != INDEX_NONE ? Found : ItemTiles.IsEmpty() ? 0 : FMath::Clamp(ItemTile, 0, ItemTiles.Num() - 1);
+	TArray<FString> Names;
+	for (const FInventoryScreenTile &Each : ItemTiles)
+	{
+		Names.Add(FString::Printf(TEXT("%s x%d%s"), *Each.Name.ToString(), Each.Row.Count, Each.bFightItem ? TEXT(" (picked)") : TEXT("")));
+	}
+	UE_LOG(LogWoRUI, Verbose, TEXT("[LoadoutV6] Items: %s"), *FString::Join(Names, TEXT(", ")));
+}
+
+void ULoadoutV6ScreenWidget::MoveItemTile(int32 DeltaX, int32 DeltaY)
+{
+	if (!IsInItems() || ItemTiles.IsEmpty())
+	{
+		return;
+	}
+	ItemTile = WoRLoadoutV2Grid::Move(ItemTile, ItemTiles.Num(), LoadoutV6ScreenStyle::GearColumns, DeltaX, DeltaY);
+	Message = FText::GetEmpty();
+	Refresh();
+}
+
+FText ULoadoutV6ScreenWidget::GetItemRefusal(const FInventoryScreenTile &Tile) const
+{
+	const FLoadoutScreenMember *Member = GetMember();
+	return Member ? WoRInventoryScreen::GetFightPickRefusal(GetWorld(), Member->Key, Tile) : FText::GetEmpty();
+}
+
+void ULoadoutV6ScreenWidget::PressPick()
+{
+	const FLoadoutScreenMember *Member = GetMember();
+	if (!IsInItems() || !Member || !ItemTiles.IsValidIndex(ItemTile))
+	{
+		return;
+	}
+	const FInventoryScreenTile Tile = ItemTiles[ItemTile];
+	// D-117 / D-250: the pouch's own pick, as the inventory page's; a refusal shows on the right
+	const FText Refusal = GetItemRefusal(Tile);
+	const bool bChanged = Refusal.IsEmpty() && WoRInventoryScreen::ToggleFightPick(GetWorld(), Member->Key, Tile);
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV6] %s: %s %s%s"), *Member->Name.ToString(), *Tile.Name.ToString(), Tile.bFightItem ? TEXT("left in the bag") : TEXT("picked for a fight"),
+		   Refusal.IsEmpty() ? (bChanged ? TEXT("") : TEXT(" (no change)")) : *(TEXT(" refused: ") + Refusal.ToString()));
+	if (bChanged)
+	{
+		RefreshData();
+	}
+	Message = Refusal;
+	Refresh();
+}
+
+void ULoadoutV6ScreenWidget::LeaveItems()
+{
+	bInItems = false;
+	ItemTiles.Reset();
+	ItemTile = 0;
+	Message = FText::GetEmpty();
+	Refresh();
+}
+
 bool ULoadoutV6ScreenWidget::NativeOnHandleBackAction()
 {
+	if (IsInItems())
+	{
+		LeaveItems();
+		return true;
+	}
 	if (IsInSkills())
 	{
 		LeaveSkills();
@@ -909,7 +1028,8 @@ void ULoadoutV6ScreenWidget::Refresh()
 	const FText SkillsHints = SkillsView.Tabs.IsEmpty() ? LOCTEXT("SkillsHints", "←→↑↓  Skill        {Confirm}  Put in        {Second}  Gear        {Back}  Back")
 							  : bPools					? LOCTEXT("PoolHints", "{Tabs}  Pool        ←→↑↓  Spell        {Confirm}  Put in        {Back}  Back")
 													: LOCTEXT("SchoolHints", "{Tabs}  School        ←→↑↓  Spell        {Confirm}  Put in        {Back}  Back");
-	WoRKeyHints::SetHint(HintsBar, IsInSkills() ? SkillsHints
+	WoRKeyHints::SetHint(HintsBar, IsInItems()	  ? LOCTEXT("ItemsHints", "←→↑↓  Item        {Confirm}  Pick        {Back}  Back")
+								   : IsInSkills() ? SkillsHints
 								   : IsInGear() ? LOCTEXT("GearHints", "{Tabs}  Slot        ←→↑↓  Piece        {Confirm}  Equip        {Second}  Skills        {Back}  Back")
 												: LOCTEXT("Hints", "{SubTabs}  Member        {Tabs}  Page        Up / Down  Entry        {Confirm}  Select        {SetActive}  Set active        {Second}  Options        {Back}  Back"));
 	SetShown(DetailAction, false);  // the skills view shows it
@@ -922,6 +1042,11 @@ void ULoadoutV6ScreenWidget::Refresh()
 	{
 		RefreshSkills();
 		RefreshSkillDetails();
+	}
+	else if (IsInItems())
+	{
+		RefreshItems();
+		RefreshItemDetails();
 	}
 	else
 	{
@@ -1381,6 +1506,78 @@ void ULoadoutV6ScreenWidget::RefreshSkillDetails()
 	SetShown(DetailHint, !Hint.IsEmpty());
 }
 
+void ULoadoutV6ScreenWidget::RefreshItems()
+{
+	using namespace LoadoutV6ScreenStyle;
+	// the overview's Items header: "Items", "3 of 10"
+	const FLoadoutV6Row *Header = Rows.FindByPredicate([](const FLoadoutV6Row &Each) { return Each.Kind == ELoadoutV6RowKind::ItemsHeader; });
+	GearTitle->SetText(Header ? Header->Name : FText::GetEmpty());
+	GearCells->SetText(Header ? Header->Chip : FText::GetEmpty());
+	SetShown(GearTabStrip, false);
+	SetShown(SkillPips, false);
+	for (int32 Index = 0; Index < TileBoxes.Num(); ++Index)
+	{
+		const FInventoryScreenTile *Tile = ShowGridSlot(Index, ItemTiles.Num()) ? &ItemTiles[Index] : nullptr;
+		if (!Tile)
+		{
+			continue;
+		}
+		const bool bLit = Index == ItemTile;
+		const bool bLocked = !GetItemRefusal(*Tile).IsEmpty();
+		TileFrames[Index]->SetBrush(bLit ? MakeBox(FocusColor, CyanColor) : bLocked ? MakeBox(ScreenColor, OffColor) : MakeBox(PlateColor, OffColor));
+		SetIcon(TileIcons[Index], GetItemIcon(*Tile));
+		TileIcons[Index]->SetColorAndOpacity(bLocked ? LockedIconTint : FLinearColor::White);
+		TileTiers[Index]->SetText(Tile->bTierBadge ? WoRGameNames::GetTierLetter(Tile->TierValue) : FText::GetEmpty());
+		SetShown(TileTiers[Index]->GetParent(), Tile->bTierBadge);
+		// picked for a fight: ticked, as the gear view's piece in its slot
+		TileTicks[Index]->SetText(FText::AsCultureInvariant(TickGlyph));
+		SetShown(TileTicks[Index], Tile->bFightItem);
+		SetShown(TileLocks[Index], bLocked);
+		TileCounts[Index]->SetText(Tile->Row.Count > 1 ? FText::Format(LOCTEXT("TileCount", "x{0}"), Tile->Row.Count) : FText::GetEmpty());
+	}
+	GearEmpty->SetText(LOCTEXT("ItemsEmpty", "You carry nothing for a fight."));
+	SetShown(GearEmpty, ItemTiles.IsEmpty());
+	WoRKeyHints::SetHint(GearHintText, LOCTEXT("ItemsHint", "{Confirm} picks it for a fight, or leaves it in the bag. Locked: can't be picked (why: on the right)."));
+	if (GearGridRows.IsValidIndex(ItemTile / GearColumns))
+	{
+		GearGrid->ScrollWidgetIntoView(GearGridRows[ItemTile / GearColumns], /*AnimateScroll=*/false);
+	}
+}
+
+void ULoadoutV6ScreenWidget::RefreshItemDetails()
+{
+	using namespace LoadoutV6ScreenStyle;
+	const FInventoryScreenTile *Tile = ItemTiles.IsValidIndex(ItemTile) ? &ItemTiles[ItemTile] : nullptr;
+	const FLoadoutScreenMember *Member = GetMember();
+	// the inventory page's facts: Fight item, Brings into a fight, Owned, Slots, Sells for
+	const TArray<FLoadoutScreenDetail> Facts = Tile && Member ? WoRInventoryScreen::BuildFacts(GetWorld(), Member->Key, *Tile) : TArray<FLoadoutScreenDetail>();
+	DetailTitle->SetText(Tile ? Tile->Name : LOCTEXT("ItemsTitle", "Items"));
+	DetailSub->SetText(!Tile ? FText::GetEmpty() : Tile->Tier.IsEmpty() ? Tile->KindLine : FText::Format(LOCTEXT("ItemSub", "{0}  ·  {1}"), Tile->Tier, Tile->KindLine));
+	SetShown(DetailSub, Tile != nullptr);
+	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, GetItemIcon(*Tile)));
+	UE_CLOG(Facts.Num() > StatRows.Num(), LogWoRUI, Warning, TEXT("[LoadoutV6] %d item facts, the panel shows %d"), Facts.Num(), StatRows.Num());
+	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
+	{
+		const bool bShown = Facts.IsValidIndex(Index);
+		SetShown(StatRows[Index], bShown);
+		StatLabels[Index]->SetText(bShown ? Facts[Index].Label : FText::GetEmpty());
+		StatValues[Index]->SetText(bShown ? Facts[Index].Value : FText::GetEmpty());
+		StatValues[Index]->SetColorAndOpacity(FSlateColor(TextColor));
+	}
+	// why it can't be picked (orange), else its note and what A does
+	const FText Refusal = Tile ? GetItemRefusal(*Tile) : FText::GetEmpty();
+	const FText Hint = !Tile ? LOCTEXT("ItemsNoTile", "You carry nothing for a fight.") : !Refusal.IsEmpty() ? Refusal : WoRKeyHints::Literal(Tile->Note);
+	const FText Action = !Tile || !Refusal.IsEmpty() ? FText::GetEmpty()
+						 : Tile->bFightItem			 ? LOCTEXT("ActionUnpick", "{Confirm}: leave it in the bag")
+													 : LOCTEXT("ActionPickItem", "{Confirm}: pick it for a fight");
+	WoRKeyHints::SetHint(DetailAction, Action);
+	SetShown(DetailAction, !Action.IsEmpty());
+	DetailHint->SetColorAndOpacity(FSlateColor(Refusal.IsEmpty() ? DimColor : WarnColor));
+	WoRKeyHints::SetHint(DetailHint, Hint);
+	SetShown(DetailDivider, !Hint.IsEmpty() || !Action.IsEmpty());
+	SetShown(DetailHint, !Hint.IsEmpty());
+}
+
 bool ULoadoutV6ScreenWidget::ShowGridSlot(int32 Index, int32 Count)
 {
 	using namespace LoadoutV6ScreenStyle;
@@ -1422,6 +1619,27 @@ FReply ULoadoutV6ScreenWidget::NativeOnKeyDown(const FGeometry &InGeometry, cons
 	using namespace WoRMenuStyle;
 	const FKey Key = InKeyEvent.GetKey();
 	const bool bRepeat = InKeyEvent.IsRepeat();
+	if (IsInItems())
+	{
+		// S-58 step 5: arrows item, A pick or unpick; LB / RB and Y have nothing to do here
+		if (IsUpKey(Key) || IsDownKey(Key) || IsLeftKey(Key) || IsRightKey(Key))
+		{
+			MoveItemTile(IsLeftKey(Key) ? -1 : IsRightKey(Key) ? 1 : 0, IsUpKey(Key) ? -1 : IsDownKey(Key) ? 1 : 0);
+			return FReply::Handled();
+		}
+		if (IsTabPrevKey(Key) || IsTabNextKey(Key) || IsSecondActionKey(Key))
+		{
+			return FReply::Handled();
+		}
+		if (IsConfirmKey(Key))
+		{
+			if (!bRepeat)
+			{
+				PressPick();
+			}
+			return FReply::Handled();
+		}
+	}
 	if (IsInSkills())
 	{
 		// S-58 step 4 (BUILD.md §3b): LB / RB school or pool, arrows skill, A put in, Y back to the entry's gear view
@@ -1549,9 +1767,9 @@ FReply ULoadoutV6ScreenWidget::NativeOnMouseMove(const FGeometry &InGeometry, co
 {
 	if (IsInGrid())
 	{
-		// the list keeps the entry lit; the cursor lights a piece or a skill
+		// the list keeps the entry lit; the cursor lights a piece, a skill or an item
 		const int32 Tile = InMouseEvent.GetCursorDelta().IsZero() ? INDEX_NONE : FindTileUnder(InMouseEvent);
-		int32 &Lit = IsInSkills() ? SkillTile : GearTile;
+		int32 &Lit = GetLitTile();
 		if (Tile != INDEX_NONE && Tile != Lit)
 		{
 			Lit = Tile;
@@ -1581,6 +1799,12 @@ FReply ULoadoutV6ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 		{
 			return Super::NativeOnMouseButtonDown(InGeometry, InMouseEvent);
 		}
+		if (IsInItems())
+		{
+			ItemTile = Tile;
+			PressPick();
+			return FReply::Handled();
+		}
 		if (IsInSkills())
 		{
 			SkillTile = Tile;
@@ -1607,7 +1831,7 @@ FReply ULoadoutV6ScreenWidget::NativeOnMouseButtonDown(const FGeometry &InGeomet
 
 static FAutoConsoleCommandWithWorldAndArgs GLoadoutV6OpenCommand(
 	TEXT("wor.UI.LoadoutV6.Open"),
-	TEXT("S-58: wor.UI.LoadoutV6.Open [party slot] - open Loadout v6's overview whatever wor.UI.LoadoutV6 says (LT / RT member, Up / Down entry, L3 / 6 set active, A the gear view or the Innate row's skills view, Y there the skills view; Y on the overview and LB / RB open v2)."),
+	TEXT("S-58: wor.UI.LoadoutV6.Open [party slot] - open Loadout v6's overview whatever wor.UI.LoadoutV6 says (LT / RT member, Up / Down entry, L3 / 6 set active, A the gear view, the Innate row's skills view or an item row's items view, Y there the skills view; Y on the overview and LB / RB open v2)."),
 	FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World)
 	{
 		const TArray<FLoadoutScreenMember> Members = WoRLoadoutScreen::BuildMembers(World);
