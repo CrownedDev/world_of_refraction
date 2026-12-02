@@ -639,6 +639,9 @@ FText GetInventoryVerbName(EInventoryVerb Verb, ECurrencyType ConvertPays)
     case EInventoryVerb::Convert:
         // Q-366, D-159
         return FText::Format(LOCTEXT("VerbConvert", "Convert to {0}"), GetCurrencyName(ConvertPays));
+    case EInventoryVerb::ConvertToEssence:
+        // S-35 (D-293.7)
+        return LOCTEXT("VerbConvertToEssence", "Convert to Essence");
     }
     return FText::GetEmpty();
 }

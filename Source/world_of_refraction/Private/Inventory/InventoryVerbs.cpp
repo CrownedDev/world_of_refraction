@@ -3,6 +3,7 @@
 
 #include "Character/CharacterData.h"
 #include "Currency/EconomyService.h"
+#include "Currency/EconomyYield.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/Crystals/ItemIdentity.h"
@@ -63,6 +64,37 @@ namespace
 		return Inventory && Inventory->FindDuplicateGear().ContainsByPredicate([&GearID](const FDuplicateGearPair &Pair) { return Pair.WeakerID == GearID; });
 	}
 
+	// S-35 (D-293.7): the member owns another piece of the same weapon or adapter
+	bool InventoryVerbsHasOtherCopy(const UPoolSubsystem &Pool, FName Member, const FGuid &GearID)
+	{
+		const FWeaponInventoryEntry *Weapon = Pool.FindWeaponInPool(GearID);
+		const FRingInventoryEntry *Adapter = Weapon ? nullptr : Pool.FindRingInPool(GearID);
+		const auto IsOtherCopy = [&Pool, Member, &GearID](const UObject *Asset, const UObject *Same, const FGuid &ID)
+		{ return Asset && Asset == Same && ID != GearID && Pool.GetGearOwner(ID) == Member; };
+		return (Weapon && Pool.GetOwnedWeapons().ContainsByPredicate([&](const FWeaponInventoryEntry &Each) { return IsOtherCopy(Each.Weapon, Weapon->Weapon, Each.PersistentID); })) ||
+			   (Adapter && Pool.GetOwnedRings().ContainsByPredicate([&](const FRingInventoryEntry &Each) { return IsOtherCopy(Each.Ring, Adapter->Ring, Each.PersistentID); }));
+	}
+
+	// S-35 (D-293.7, Q-S35): only a copy dropped in this run converts; the rest is the player's to keep or sell at a vendor (D-177)
+	FText InventoryVerbsEssenceRefusal(UWorld *World, const UPoolSubsystem &Pool, FName Member, const WoRInventoryVerbs::FInventoryRow &Row)
+	{
+		if (!Row.IsGear() || Row.bInChest || !Pool.IsRunLayerActive() || !Pool.IsRunOnly(Row.GearID) || Pool.IsClassDefault(Row.GearID))
+		{
+			return LOCTEXT("EssenceRunDrops", "Only gear dropped in this run converts to Essence.");
+		}
+		if (!InventoryVerbsHasOtherCopy(Pool, Member, Row.GearID))
+		{
+			return LOCTEXT("EssenceCopies", "Only a copy of gear you already have converts to Essence.");
+		}
+		const UInventoryComponent *Inventory = WoRGive::FindMemberInventory(World, Member);
+		if (!Inventory)
+		{
+			return LOCTEXT("NotHere", "That character isn't here to do it.");
+		}
+		return Inventory->IsPrimaryInAnyLoadout(Row.GearID) ? LOCTEXT("PrimaryStays", "Every loadout needs a weapon or adapter. Put another in first.")
+															: FText::GetEmpty();
+	}
+
 	int32 InventoryVerbsConvertGold(const UPoolSubsystem &Pool, const FGuid &GearID)
 	{
 		const FWeaponInventoryEntry *Weapon = Pool.FindWeaponInPool(GearID);
@@ -76,7 +108,8 @@ namespace WoRInventoryVerbs
 	const TArray<EInventoryVerb> &GetAllVerbs()
 	{
 		// D-177
-		static const TArray<EInventoryVerb> Verbs = {EInventoryVerb::Give, EInventoryVerb::Store, EInventoryVerb::Take};
+		// S-35 (D-293.7): Convert to Essence for a run's dropped copies
+		static const TArray<EInventoryVerb> Verbs = {EInventoryVerb::Give, EInventoryVerb::Store, EInventoryVerb::Take, EInventoryVerb::ConvertToEssence};
 		return Verbs;
 	}
 
@@ -163,6 +196,10 @@ namespace WoRInventoryVerbs
 			// OBSOLETE (B-445, D-177): the two verbs and their code below stay until the vendor path passes PIE (D-124 sweep).
 			return LOCTEXT("AtAVendor", "That is done at a vendor now.");
 		}
+		if (Verb == EInventoryVerb::ConvertToEssence)
+		{
+			return InventoryVerbsEssenceRefusal(World, *Pool, Member, Row);
+		}
 		if (Row.bInChest != (Verb == EInventoryVerb::Take))
 		{
 			if (Row.bInChest)
@@ -208,6 +245,7 @@ namespace WoRInventoryVerbs
 			return FText::GetEmpty();
 		case EInventoryVerb::Dismantle:
 		case EInventoryVerb::Convert:
+		case EInventoryVerb::ConvertToEssence:
 			break;
 		}
 		if (!Inventory)
@@ -241,6 +279,14 @@ namespace WoRInventoryVerbs
 	TArray<EInventoryVerb> GetVerbsFor(UWorld *World, FName Member, FName Receiver, const FInventoryRow &Row)
 	{
 		return GetAllVerbs().FilterByPredicate([&](EInventoryVerb Verb) { return GetRefusal(World, Verb, Member, Receiver, Row).IsEmpty(); });
+	}
+
+	int32 GetConvertEssence(const UWorld *World, const FInventoryRow &Row)
+	{
+		const UPoolSubsystem *Pool = InventoryVerbsPoolOf(World);
+		const FWeaponInventoryEntry *Weapon = Pool && Row.IsGear() ? Pool->FindWeaponInPool(Row.GearID) : nullptr;
+		const FRingInventoryEntry *Adapter = Pool && Row.IsGear() && !Weapon ? Pool->FindRingInPool(Row.GearID) : nullptr;
+		return Weapon || Adapter ? EconomyYield::GetLevelingEssenceYieldForTier(Weapon ? Weapon->Tier : Adapter->Tier) : 0;
 	}
 
 	FText GetConfirmText(UWorld *World, EInventoryVerb Verb, FName Member, const FInventoryRow &Row)
@@ -295,6 +341,7 @@ namespace WoRInventoryVerbs
 			return Pool->MoveToCarried(WoRGive::GetPouchKey(World, Member), Row.Item, Moving) ? FText::GetEmpty() : LOCTEXT("PouchFull", "No room in the pouch.");
 		case EInventoryVerb::Dismantle:
 		case EInventoryVerb::Convert:
+		case EInventoryVerb::ConvertToEssence:  // S-35: a piece's dismantle below (Gear essence, D-225)
 			break;
 		}
 
