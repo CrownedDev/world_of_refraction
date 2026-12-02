@@ -183,7 +183,8 @@ TArray<FGateKitMember> WoRGateKit::GatherMembers(UWorld *World)
 		const FName Key = UPoolSubsystem::GetCharacterKey(Member);
 		if (Member.CharacterData && !Member.bRunOnly && !Key.IsNone())
 		{
-			Members.Add({Key, WoRPlayerBuild::GetCardName(Member.CharacterData, Member.MemberId, World), Member.CharacterData->CharacterClass});
+			Members.Add({Key, WoRPlayerBuild::GetCardName(Member.CharacterData, Member.MemberId, World), Member.CharacterData->CharacterClass,
+						 Member.CharacterData->GetElement()});
 		}
 	}
 	return Members;

@@ -1,0 +1,142 @@
+// S-33 step 1: the Gate Starting equipment v5 model (run/gate/kit/v5/BUILD.md) over today's start-kit rules
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Equipment/Rings/RingData.h"
+#include "Equipment/Weapons/WeaponData.h"
+#include "Loadout/LoadoutConstants.h"
+#include "Loadout/LoadoutRules.h"
+#include "Skills/Definitions/AbilityData.h"
+#include "Skills/Definitions/SpellData.h"
+#include "UI/Trial/GateKitV5Model.h"
+
+BEGIN_DEFINE_SPEC(FGateKitV5Spec, "WoR.UI.GateKitV5", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+	FStartKitPick Pick;
+	TMap<FCrystalId, int32> Owned;
+
+	const FLoadoutV6Row *FindRow(const TArray<FLoadoutV6Row> &Rows, ELoadoutV6RowKind Kind, int32 Nth = 0)
+	{
+		for (const FLoadoutV6Row &Row : Rows)
+		{
+			if (Row.Kind == Kind && Nth-- == 0)
+			{
+				return &Row;
+			}
+		}
+		return nullptr;
+	}
+
+	template <typename T>
+	T *NewNamed(const TCHAR *Name)
+	{
+		T *Asset = NewObject<T>(GetTransientPackage());
+		Asset->Name = Name;
+		return Asset;
+	}
+END_DEFINE_SPEC(FGateKitV5Spec)
+
+void FGateKitV5Spec::Define()
+{
+	BeforeEach([this]()
+	{
+		Pick = FStartKitPick();
+		Owned.Reset();
+	});
+
+	It("shows a Generic's weapon set: its cells, Skills n/m, the set's pieces and numbered skills", [this]()
+	{
+		UWeaponData *Sword = NewNamed<UWeaponData>(TEXT("Starter Sword"));
+		Sword->WeaponType = EWeaponType::Sword;
+		Pick.Weapon = Sword;
+		Pick.Skills = {NewNamed<UAbilityData>(TEXT("Slash")), nullptr};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+
+		const int32 WeaponCells = LoadoutClassTable::Get(ECharacterClass::Generic).WeaponCost;
+		TestEqual(TEXT("the weapon's cells"), WoRGateKitV5::GetCellsUsed(ECharacterClass::Generic, Pick), WeaponCells);
+		const FLoadoutV6Row *Gear = FindRow(Rows, ELoadoutV6RowKind::GearHeader);
+		TestTrue(TEXT("Gear is the first row"), Gear == &Rows[0]);
+		TestEqual(TEXT("one diamond per cell of the budget"), Gear ? Gear->Chip.ToString().Len() : 0, LoadoutConstants::LOADOUT_TOTAL_BUDGET);
+
+		const FLoadoutV6Row *Entry = FindRow(Rows, ELoadoutV6RowKind::Entry);
+		if (!TestNotNull(TEXT("the weapon entry"), Entry))
+		{
+			return;
+		}
+		TestEqual(TEXT("its name"), Entry->Name.ToString(), FString(TEXT("Starter Sword")));
+		TestEqual(TEXT("one of two skills picked"), Entry->Chip.ToString(), FString::Printf(TEXT("Skills 1/%d"), StartKitRules::GENERIC_SKILLS));
+		const FLoadoutV6Row *AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		TestTrue(TEXT("+ Add gear is dim until cells buy starting gear"), AddGear && AddGear->bDim);
+
+		const FLoadoutV6SetView View = WoRGateKitV5::BuildSetView(ECharacterClass::Generic, ESpellElement::None, Pick, *Entry);
+		TestEqual(TEXT("Main hand, Off hand, Augment, Augment"), View.Pieces.Num(), 4);
+		TestTrue(TEXT("the main hand holds the sword, the rest are empty"), View.Pieces.Num() == 4 && !View.Pieces[0].bEmpty && View.Pieces[1].bEmpty && View.Pieces[2].bEmpty && View.Pieces[3].bEmpty);
+		TestTrue(TEXT("skill 1 is Slash, from the sword"), View.Skills.Num() == 1 && View.Skills[0].Number == 1 && View.Skills[0].Name.ToString() == TEXT("Slash") &&
+															 View.Skills[0].Source.ToString() == TEXT("Starter Sword"));
+		TestEqual(TEXT("the empty slot's line"), View.EmptySlotsLine.ToString(), FString(TEXT("Skill slot 2 empty")));
+		TestTrue(TEXT("the numbers list the cells"), View.Stats.ContainsByPredicate([WeaponCells](const FLoadoutV6Stat &Stat)
+			{ return Stat.Label.ToString() == TEXT("Cells") && Stat.Value.ToString() == FString::FromInt(WeaponCells); }));
+	});
+
+	It("shows each of a Resonator's rings as a set with its crystal place", [this]()
+	{
+		Pick.Adapters = {NewNamed<URingData>(TEXT("Ring A")), NewNamed<URingData>(TEXT("Ring B"))};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, Owned);
+		TestEqual(TEXT("two adapters' cells"), WoRGateKitV5::GetCellsUsed(ECharacterClass::Resonator, Pick), 2 * LoadoutClassTable::Get(ECharacterClass::Resonator).AdapterCost);
+		const FLoadoutV6Row *Second = FindRow(Rows, ELoadoutV6RowKind::Entry, 1);
+		if (!TestNotNull(TEXT("the second ring's entry"), Second))
+		{
+			return;
+		}
+		TestEqual(TEXT("its pick index"), Second->Index, 1);
+		const FLoadoutV6SetView View = WoRGateKitV5::BuildSetView(ECharacterClass::Resonator, ESpellElement::None, Pick, *Second);
+		TestTrue(TEXT("Adapter: Ring B, Crystal empty"), View.Pieces.Num() == 2 && View.Pieces[0].Name.ToString() == TEXT("Ring B") && View.Pieces[1].bEmpty);
+	});
+
+	It("shows a Caster's Innate entry first with its spells numbered and no gear cells", [this]()
+	{
+		Pick.Spells = {NewNamed<USpellData>(TEXT("Ember")), NewNamed<USpellData>(TEXT("Flare"))};
+		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Caster, ESpellElement::Fire, Pick, Owned);
+		TestEqual(TEXT("spells cost no cells"), WoRGateKitV5::GetCellsUsed(ECharacterClass::Caster, Pick), 0);
+		if (!TestTrue(TEXT("the Innate entry right under Gear"), Rows.Num() > 1 && Rows[1].Kind == ELoadoutV6RowKind::Innate))
+		{
+			return;
+		}
+		TestEqual(TEXT("Innate: Fire"), Rows[1].Name.ToString(), FString(TEXT("Innate: Fire")));
+		TestEqual(TEXT("two of three spells"), Rows[1].Chip.ToString(), FString::Printf(TEXT("Spells 2/%d"), StartKitRules::REFRACTOR_SPELLS));
+		const FLoadoutV6Row *AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		TestTrue(TEXT("+ Add gear is locked, saying why"), AddGear && AddGear->bDim && !AddGear->Line.IsEmpty());
+		const FLoadoutV6SetView View = WoRGateKitV5::BuildSetView(ECharacterClass::Caster, ESpellElement::Fire, Pick, Rows[1]);
+		TestTrue(TEXT("no pieces, the spells numbered 1 and 2"), View.Pieces.IsEmpty() && View.Skills.Num() == 2 && View.Skills[1].Number == 2);
+		TestEqual(TEXT("slot 3 empty"), View.EmptySlotsLine.ToString(), FString(TEXT("Skill slot 3 empty")));
+	});
+
+	It("shows a picked item's count capped by its tier and by what is owned, and hides + Add item when the slots are full", [this]()
+	{
+		const FCrystalId Potion(ECrystalType::HealthPotion, EItemTier::F_Tier);
+		const FCrystalId Rare(ECrystalType::EnergyPotion, EItemTier::S_Tier);
+		Owned.Add(Potion, 1);
+		Owned.Add(Rare, 5);
+		TestEqual(TEXT("owned 1 of a cap 3: brings 1"), WoRGateKitV5::GetItemCount(Potion, Owned), 1);
+		TestEqual(TEXT("owned 5 of an S cap: brings the cap"), WoRGateKitV5::GetItemCount(Rare, Owned), StartKitRules::GetStartItemCap(EItemTier::S_Tier));
+
+		Pick.Items = {Potion};
+		TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *Item = FindRow(Rows, ELoadoutV6RowKind::Item);
+		TestTrue(TEXT("the line reads x1 of max 3"), Item && Item->Line.ToString().StartsWith(FString::Printf(TEXT("x1 of max %d"), StartKitRules::START_ITEM_CAP_F)));
+		TestNotNull(TEXT("+ Add item while a slot is free"), FindRow(Rows, ELoadoutV6RowKind::AddItem));
+
+		Pick.Items = {Potion, Rare};
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		TestNull(TEXT("no + Add item when full"), FindRow(Rows, ELoadoutV6RowKind::AddItem));
+
+		Owned.Remove(Potion);
+		Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		Item = FindRow(Rows, ELoadoutV6RowKind::Item);
+		TestTrue(TEXT("a pick no longer owned reads none left, dim"), Item && Item->bDim && Item->Line.ToString() == TEXT("None left in your inventory"));
+		const FLoadoutV6Row *Header = FindRow(Rows, ELoadoutV6RowKind::ItemsHeader);
+		TestEqual(TEXT("Items · 2 of 2 slots"), Header ? Header->Chip.ToString() : FString(), FString::Printf(TEXT("2 of %d slots"), StartKitRules::STARTER_ITEM_KINDS));
+	});
+}
+
+#endif
