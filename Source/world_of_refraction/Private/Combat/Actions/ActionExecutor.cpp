@@ -310,6 +310,12 @@ FActionValidationResult UActionExecutor::ValidateAction(AActor *Actor, const FAc
 					{
 						return FActionValidationResult(false, BrokenReason.ToString());
 					}
+					// S-59 (Q-S59)
+					const FText OverBudgetReason = SpellLoadout->GetOverBudgetReason(Action.SpellData);
+					if (!OverBudgetReason.IsEmpty())
+					{
+						return FActionValidationResult(false, OverBudgetReason.ToString());
+					}
 				}
 			}
 

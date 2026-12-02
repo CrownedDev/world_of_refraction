@@ -207,6 +207,19 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
         }
     }
 
+    // S-59 (Q-S59)
+    for (const TArray<USpellData *> *Pool : {&Out.RefractionSpells, &Out.BDDarknessSpells, &Out.BDAbsorbedSpells})
+    {
+        for (USpellData *Spell : *Pool)
+        {
+            const FText Reason = LC->GetOverBudgetReason(Spell);
+            if (!Reason.IsEmpty())
+            {
+                Out.BlockedSpellReasons.Add(Spell, Reason);
+            }
+        }
+    }
+
     Out.bCanSwitchWeapon =
         Loadout.PrimarySlotType == EPrimarySlotType::Weapon &&
         Loadout.SecondarySlotType == ESecondarySlotType::Weapon &&
