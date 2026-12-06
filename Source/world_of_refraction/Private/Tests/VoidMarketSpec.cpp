@@ -232,6 +232,8 @@ void FVoidMarketSpec::Define()
 		}
 		TestTrue(FString::Printf(TEXT("bought: %s"), *Lines[0].ToString()), Lines[0].ToString().Contains(TEXT("Bought")));
 		TestTrue(FString::Printf(TEXT("too dear: %s"), *Lines[1].ToString()), Lines[1].ToString().Contains(TEXT("Not enough")));
+		TestTrue(FString::Printf(TEXT("too dear still shows its price (S-81): %s"), *Lines[1].ToString()),
+				 Lines[1].ToString().Contains(FText::AsNumber(MARKET_SPEC_SECOND_COST).ToString()));
 		TestTrue(FString::Printf(TEXT("free: %s"), *Lines[2].ToString()), Lines[2].ToString().Contains(TEXT("Buy (0")));
 	});
 

@@ -18,6 +18,7 @@
 #include "GameFramework/PlayerController.h"
 #include "WoRLog.h"
 #include "UI/WoRIconTable.h"
+#include "UI/Combat/Battle/DamageNumberView.h"
 #include "WoRGameNames.h"
 
 #define LOCTEXT_NAMESPACE "DefensePrompt"
@@ -37,6 +38,8 @@ namespace DefensePromptText
 	constexpr float OverHeadGap = 20.0f;         // world units above the head
 	constexpr float ScreenEdgeMargin = 120.0f;   // pixels: about the shield's height, so it never leaves the screen
 	const FVector2D OverHeadAlignment(0.5f, 1.0f);  // centred, its bottom at the point
+	// S-82: above a damage number's full rise and one stacked number. TODO: tune in PIE.
+	constexpr float ResultLiftPixels = DamageNumberView::RISE_DISTANCE + DamageNumberView::STACK_SPACING;
 }
 
 TSharedRef<SWidget> UDefensePromptWidget::RebuildWidget()
@@ -173,7 +176,7 @@ void UDefensePromptWidget::HandleDefenseCueTriggered(AActor *Defender, float Tim
 	}
 }
 
-void UDefensePromptWidget::PlaceOverDefender(const AActor *Defender)
+void UDefensePromptWidget::PlaceOverDefender(const AActor *Defender, float ExtraLiftPixels)
 {
 	const APlayerController *PC = GetOwningPlayer();
 	if (!Defender || !PC)
@@ -193,6 +196,7 @@ void UDefensePromptWidget::PlaceOverDefender(const AActor *Defender)
 	int32 SizeY = 0;
 	PC->GetViewportSize(SizeX, SizeY);
 	const float Edge = DefensePromptText::ScreenEdgeMargin;
+	Screen.Y -= ExtraLiftPixels;
 	Screen.X = FMath::Clamp(Screen.X, Edge, FMath::Max(Edge, SizeX - Edge));
 	Screen.Y = FMath::Clamp(Screen.Y, Edge, FMath::Max(Edge, SizeY - Edge));
 	SetAnchorsInViewport(FAnchors(0.0f, 0.0f));
@@ -213,6 +217,8 @@ void UDefensePromptWidget::HandleDefenseWindowClosed(AActor *Defender, const FDe
 {
 	if (IsLocallyControlledDefender(Defender))
 	{
+		// S-82: the outcome word sits above where the hit's damage number rises, not on it
+		PlaceOverDefender(Defender, DefensePromptText::ResultLiftPixels);
 		HidePrompt(Result);
 	}
 }

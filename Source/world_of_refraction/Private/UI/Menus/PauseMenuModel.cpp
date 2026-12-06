@@ -182,6 +182,7 @@ FPauseMenuRunSummary WoRPauseMenu::BuildRunSummary(const UWorld *World)
 	Summary.FightsWon = Run->GetBeatenEncounterCount();
 	const UCurrencyComponent *Wallet = FindPauseMenuWallet(World);
 	Summary.RunGold = Wallet ? Wallet->GetBalance(ECurrencyType::Gold) : 0;
+	Summary.GoldEarned = Run->GetRunEndPayoutIf(/*bLeaving=*/false).HubGold;
 	Summary.ItemsFound = Run->GetRunItemsFound();
 	Summary.Seconds = Run->GetRunSeconds();
 	return Summary;
@@ -306,8 +307,8 @@ FString WoRPauseMenu::GetPauseMenuString(const UWorld *World)
 		Out += FString::Printf(TEXT("\n  %s %s"), *Chip.Value.ToString(), *Chip.Label.ToString());
 	}
 	const FPauseMenuRunSummary Summary = BuildRunSummary(World);
-	Out += FString::Printf(TEXT("\n  this run at %s: fights won %d, run gold %d, items found %d, time %s"), *Summary.Place.ToString(),
-						   Summary.FightsWon, Summary.RunGold, Summary.ItemsFound, *FormatRunTime(Summary.Seconds).ToString());
+	Out += FString::Printf(TEXT("\n  this run at %s: fights won %d, Prisms %d, Gold earned %d, items found %d, time %s"), *Summary.Place.ToString(),
+						   Summary.FightsWon, Summary.RunGold, Summary.GoldEarned, Summary.ItemsFound, *FormatRunTime(Summary.Seconds).ToString());
 	const bool bCanEndRun = !World || World->GetNetMode() != NM_Client;
 	const FText Tracked = GetTrackedLine(World);
 	if (!Tracked.IsEmpty())
