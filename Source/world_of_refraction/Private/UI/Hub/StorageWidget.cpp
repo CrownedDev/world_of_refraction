@@ -215,8 +215,10 @@ TArray<UStorageWidget::FStorageChoice> UStorageWidget::GatherChoices() const
 		}
 		else
 		{
-			const TMap<FCrystalId, int32> FreeCrystals = Pool->GetFreeStoredCrystals();  // S-73: not a pouch's items held at home for the run
-			for (const TMap<FCrystalId, int32> *Storage : {&FreeCrystals, &Pool->GetStones()})
+			// S-73, S-77: not a pouch's items held at home for the run
+			const TMap<FCrystalId, int32> FreeCrystals = Pool->GetFreeStoredCrystals();
+			const TMap<FCrystalId, int32> FreeStones = Pool->GetFreeStoredStones();
+			for (const TMap<FCrystalId, int32> *Storage : {&FreeCrystals, &FreeStones})
 			{
 				for (const TPair<FCrystalId, int32> &Stack : *Storage)
 				{

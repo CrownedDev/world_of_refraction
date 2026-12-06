@@ -10,6 +10,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "Equipment/Crystals/ItemIdentity.h"
+#include "Equipment/Crystals/StatStone.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Hub/VoidMarketSubsystem.h"
@@ -212,6 +213,12 @@ int32 WoRGateKit::GetExtraCells(const UGameInstance *GameInstance)
 	return Market ? Market->GetExtraStartCells() : 0;
 }
 
+int32 WoRGateKit::GetExtraItems(const UGameInstance *GameInstance)
+{
+	const UVoidMarketSubsystem *Market = GameInstance ? GameInstance->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+	return Market ? Market->GetExtraItemSupply() : 0;
+}
+
 TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance, FName MemberKey)
 {
 	TArray<FCrystalId> Choices;
@@ -220,8 +227,8 @@ TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance,
 	{
 		return Choices;
 	}
-	// S-71 (D-297.1): what it owns is its pouch and home storage; HoldHomeItems brings from both
-	// shortcut: home storage is shared, so two members can each pick its last stack and the later one starts short; split it per member if that matters.
+	// S-71 (D-297.1): what it owns is its pouch and home storage; HoldHomeItems brings from both. A kind the others' picks take
+	// up stays a choice and shows "None left" (S-76, GetOwnedItems).
 	for (const TMap<FCrystalId, int32> *Stacks : {&Pool->GetPouch(MemberKey).Stacks, &Pool->GetCrystals()})
 	{
 		for (const TPair<FCrystalId, int32> &Stack : *Stacks)
@@ -235,6 +242,72 @@ TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance,
 	// A fixed order, so the rows and a member's default picks (its first kinds) don't depend on the pouch's map order.
 	Choices.Sort([](const FCrystalId &A, const FCrystalId &B) { return A.Type != B.Type ? A.Type < B.Type : A.Tier < B.Tier; });
 	return Choices;
+}
+
+TMap<FCrystalId, int32> WoRGateKit::GetOwnedItems(const UPoolSubsystem &Pool, TConstArrayView<TPair<FName, TArray<FCrystalId>>> PartyPicks,
+												  FName MemberKey, int32 ExtraSupply)
+{
+	// as HoldHomeItems: each pick wants its cap from the pouch first, the rest from what storage has left, member by member
+	TMap<FCrystalId, int32> StorageLeft = Pool.GetCrystals();
+	TMap<FCrystalId, int32> TakenByOthers;
+	for (const TPair<FName, TArray<FCrystalId>> &Member : PartyPicks)
+	{
+		const TMap<FCrystalId, int32> &Pouch = Pool.GetPouch(Member.Key).Stacks;
+		TSet<FCrystalId> Seen;  // a kind picked twice is brought once, as HoldHomeItems' map
+		for (const FCrystalId &Pick : Member.Value)
+		{
+			const FCrystalId Id = StatStone::Normalize(Pick);
+			bool bAlreadySeen = false;
+			Seen.Add(Id, &bAlreadySeen);
+			int32 *Left = bAlreadySeen ? nullptr : StorageLeft.Find(Id);
+			const int32 Take = Left ? FMath::Clamp(StartKitRules::GetStartItemCap(Id.Tier) + ExtraSupply - Pouch.FindRef(Id), 0, *Left) : 0;
+			if (Take > 0)
+			{
+				*Left -= Take;
+				if (Member.Key != MemberKey)
+				{
+					TakenByOthers.FindOrAdd(Id) += Take;
+				}
+			}
+		}
+	}
+	TMap<FCrystalId, int32> Owned = Pool.GetPouch(MemberKey).Stacks;
+	for (const TPair<FCrystalId, int32> &Stored : Pool.GetCrystals())
+	{
+		const int32 Free = Stored.Value - TakenByOthers.FindRef(Stored.Key);
+		if (Free > 0)
+		{
+			Owned.FindOrAdd(Stored.Key) += Free;
+		}
+	}
+	return Owned;
+}
+
+TMap<FCrystalId, int32> WoRGateKit::GetOwnedItems(UWorld *World, FName MemberKey, const FStartKitPick &MemberPick)
+{
+	const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
+	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Pool)
+	{
+		return {};
+	}
+	const UTrialRunSubsystem *TrialRun = GI->GetSubsystem<UTrialRunSubsystem>();
+	const TOptional<FClassStarterList> List = FindStarterList(GI);
+	TArray<TPair<FName, TArray<FCrystalId>>> PartyPicks;
+	for (const FGateKitMember &Member : GatherMembers(World))
+	{
+		// as the run start: the saved Gate kit's items (TrialRunSubsystem's StartKits, D-288)
+		const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
+		TArray<FCrystalId> Items = Member.Key == MemberKey ? MemberPick.Items : Kit ? PickFromKit(*Kit).Items : TArray<FCrystalId>();
+		if (Member.Key != MemberKey && !Kit && List)
+		{
+			// D-297.1: no kit set, so the run brings its inventory's first kinds (TrialRunSubsystem's default pick)
+			const TArray<FCrystalId> Choices = GetItemChoices(GI, Member.Key);
+			Items.Append(Choices.GetData(), FMath::Min(Choices.Num(), StartKitRules::DEFAULT_ITEM_KINDS));
+		}
+		PartyPicks.Emplace(Member.Key, MoveTemp(Items));
+	}
+	return GetOwnedItems(*Pool, PartyPicks, MemberKey, GetExtraItems(GI));
 }
 
 int32 WoRGateKit::GetRowCount(ECharacterClass Class, const FStartKitPick &Pick)

@@ -814,18 +814,30 @@ int32 UPoolSubsystem::GetRunHeldCount(const FCrystalId &Id) const
     return Held;
 }
 
+namespace PoolRunLayerStorage
+{
+    TMap<FCrystalId, int32> LessRunHeld(const UPoolSubsystem &Pool, TMap<FCrystalId, int32> Free)
+    {
+        for (TMap<FCrystalId, int32>::TIterator It = Free.CreateIterator(); It; ++It)
+        {
+            It.Value() -= Pool.GetRunHeldCount(It.Key());
+            if (It.Value() <= 0)
+            {
+                It.RemoveCurrent();
+            }
+        }
+        return Free;
+    }
+}
+
 TMap<FCrystalId, int32> UPoolSubsystem::GetFreeStoredCrystals() const
 {
-    TMap<FCrystalId, int32> Free = GetCrystals();
-    for (TMap<FCrystalId, int32>::TIterator It = Free.CreateIterator(); It; ++It)
-    {
-        It.Value() -= GetRunHeldCount(It.Key());
-        if (It.Value() <= 0)
-        {
-            It.RemoveCurrent();
-        }
-    }
-    return Free;
+    return PoolRunLayerStorage::LessRunHeld(*this, GetCrystals());
+}
+
+TMap<FCrystalId, int32> UPoolSubsystem::GetFreeStoredStones() const
+{
+    return PoolRunLayerStorage::LessRunHeld(*this, Stones);
 }
 
 int32 UPoolSubsystem::ReturnHomeHold()

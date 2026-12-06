@@ -560,6 +560,8 @@ public:
     void RestoreRunStoragePull(const TMap<FName, TMap<FCrystalId, int32>> &Saved) { RunStoragePull = Saved; }
     /** S-73: home storage less what the run holds there for the pouches (RunHomeHold): what storage lists show during a run. */
     TMap<FCrystalId, int32> GetFreeStoredCrystals() const;
+    /** S-77: the same for stones and potions (held pouch potions wait in the Stones map). */
+    TMap<FCrystalId, int32> GetFreeStoredStones() const;
     int32 GetRunHeldCount(const FCrystalId &Id) const;
 
     /** OBSOLETE (D-297): starting items come from the inventory (HoldHomeItems); nothing gives run supply now. Q-S6d: gives a run-only supply of an item kind and picks it as a fight item; EndRunLayer takes back what is left. */
