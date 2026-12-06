@@ -220,11 +220,15 @@ TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance,
 	{
 		return Choices;
 	}
-	for (const TPair<FCrystalId, int32> &Stack : Pool->GetPouch(MemberKey).Stacks)
+	// S-71 (D-297.1): what it owns is its pouch and home storage; HoldHomeItems brings from both
+	for (const TMap<FCrystalId, int32> *Stacks : {&Pool->GetPouch(MemberKey).Stacks, &Pool->GetCrystals()})
 	{
-		if (Stack.Value > 0 && UPoolSubsystem::CanBeFightItem(Stack.Key))
+		for (const TPair<FCrystalId, int32> &Stack : *Stacks)
 		{
-			Choices.Add(Stack.Key);
+			if (Stack.Value > 0 && UPoolSubsystem::CanBeFightItem(Stack.Key))
+			{
+				Choices.AddUnique(Stack.Key);
+			}
 		}
 	}
 	// A fixed order, so the rows and a member's default picks (its first kinds) don't depend on the pouch's map order.

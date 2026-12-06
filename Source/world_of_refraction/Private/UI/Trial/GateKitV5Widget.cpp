@@ -189,6 +189,11 @@ void UGateKitV5Widget::RefreshData()
 	Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : Member && List ? WoRGateKit::MakeDefaultPick(Member->Class, *List) : FStartKitPick();
 	Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);  // S-33f: the Void Market's cells
 	Owned = Member && Pool ? Pool->GetPouch(Member->Key).Stacks : TMap<FCrystalId, int32>();
+	// Q-S33 point 10, S-71 (D-297.1): a member owns its pouch and home storage; run start brings items and gems from both
+	for (const TPair<FCrystalId, int32> &Stored : Member && Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())
+	{
+		Owned.FindOrAdd(Stored.Key) += Stored.Value;
+	}
 	Rows = Member ? WoRGateKitV5::BuildOverviewRows(Member->Class, Member->InnateElement, Pick, Owned) : TArray<FLoadoutV6Row>();
 	if (!Rows.IsValidIndex(Row) || Rows[Row].IsHeader())
 	{
@@ -305,16 +310,9 @@ void UGateKitV5Widget::RefreshGearTiles()
 	}
 	else
 	{
-		// Q-S33 point 10: a set's gem is the member's own, from its pouch or home storage
-		TMap<FCrystalId, int32> OwnedGems = Owned;
-		const UPoolSubsystem *Pool = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
-		for (const TPair<FCrystalId, int32> &Stored : Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())
-		{
-			OwnedGems.FindOrAdd(Stored.Key) += Stored.Value;
-		}
 		// the skills view lists the set's whole choice on every place tab; the gear view the lit slot's
 		GearTiles = bSkills ? WoRGateKitV5::BuildSkillTiles(Member->Class, *List, Pick, *Entry)
-							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot, OwnedGems);
+							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot, Owned);
 	}
 	ClampGearTiles();
 }
