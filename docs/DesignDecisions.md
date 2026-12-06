@@ -1833,6 +1833,13 @@ Reference: Loadout v6 was built the same way (S-58 steps 1-5, Q-S58), which kept
 4. D-177 stands for everything else: Dismantle and Convert to Gold stay at the vendors.
 **Reference:** Diablo III and IV let the player salvage unwanted copies into crafting materials in a few presses from the bag, with no prompt per drop; a quick, well-liked cleanup.
 
+### D-306 — Every class starts the Gate with 1 cell (2026-12-06)
+**Status:** DECIDED (Crown, in chat with the brain: "they should all start at 1 cell for their starting gear so the rank up would allow them to have a full set of 5 cells for a full loadout"; the brain approved the build, 2026-12-06) · **Changes:** D-293.1's budget, Q-S33 point 12 · **Job:** S-33h · **Rule:** ER-65j
+1. **The Gate's cell budget is 1 for every class**, plus the Void Market's **Starting Cells** (4 ranks, +1 each), so at most **5**, the class's loadout budget (`StartKitRules::GATE_BASE_CELLS`, `GetGateCellBudget`, used by `UClassDefaultLoadoutData::MakeStartKit` and `WoRGateKitV5::GetCellBudget`). The budget never goes past the class's (CL-10), so the Gate can't buy more than the run can wear (S-33 PIE check 60: a Resonator bought a weapon and 4 rings and wore 3).
+2. **No free first piece:** 1 cell already buys a start. D-287's costs: a Generic's weapon costs 1, a Resonator's ring 1, a Refractor's innate spells 0 cells. A Resonator's weapon (2) needs a bought rank; until then it starts on a ring. The brain's lean was a free first piece; the code check showed it isn't needed.
+3. A kit saved under the old budget of 5 keeps only what the cells buy, in MakeStartKit's order (the weapon sets, then the rings); the Gate page shows the same, fitted on load.
+**Reference:** Hades' Mirror and Dead Cells' unlocks start the player with little and let meta upgrades widen the start, a widely liked roguelite loop; the DA_VoidMarket ranks StartCells1-4 are already authored.
+
 ### D-305 — A Gate starting set has at least 2 skill places (2026-12-02)
 **Status:** DECIDED (Crown, 2026-12-02, in chat with the brain: "starting skills keep them at 2") · **Job:** S-33g · **Rule:** CL-20
 1. The starters stay **F tier** (D-303). D-175 gives an F weapon 1 skill place (`ATTACHMENT_SLOTS[0]`, `AugmentStoneConstants.h:15`), so a **Gate starting set** (the weapon set picked at the Gate and minted as the class default kit, D-221) has a floor of **2 skill places**, in the Gate, the hub loadout and the fight alike. A gem's places come **on top** (Q-098).

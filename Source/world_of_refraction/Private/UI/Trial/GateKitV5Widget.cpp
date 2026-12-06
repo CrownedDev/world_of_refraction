@@ -188,6 +188,12 @@ void UGateKitV5Widget::RefreshData()
 	// as UGateKitWidget::LoadMemberPick: the saved kit, else the class's first picks
 	Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : Member && List ? WoRGateKit::MakeDefaultPick(Member->Class, *List) : FStartKitPick();
 	Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);  // S-33f: the Void Market's cells
+	if (Member && WoRGateKitV5::GetCellsUsed(Member->Class, Pick) > WoRGateKitV5::GetCellBudget(Member->Class, Pick))
+	{
+		// D-306: over its cells, show what they buy, as the run takes it (a kit saved under the old budget of 5 keeps only what fits)
+		Pick = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(Member->Class, Pick));
+		Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
+	}
 	Owned = Member && Pool ? Pool->GetPouch(Member->Key).Stacks : TMap<FCrystalId, int32>();
 	// Q-S33 point 10, S-71 (D-297.1): a member owns its pouch and home storage; run start brings items and gems from both
 	for (const TPair<FCrystalId, int32> &Stored : Member && Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())

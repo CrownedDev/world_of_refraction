@@ -178,15 +178,24 @@ void FVoidMarketSpec::Define()
 		}
 		const auto CountRings = [](const FClassDefaultLoadout &Kit)
 		{ return Kit.Pieces.FilterByPredicate([](const FClassDefaultPiece &Piece) { return Cast<URingData>(Piece.Piece) != nullptr; }).Num(); };
-		const int32 Plain = CountRings(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick));
+		const auto HasWeapon = [](const FClassDefaultLoadout &Kit)
+		{ return Kit.Pieces.ContainsByPredicate([](const FClassDefaultPiece &Piece) { return Cast<UWeaponData>(Piece.Piece) != nullptr; }); };
+		// D-306: the Gate's 1 cell alone buys a ring (1), not the weapon (2)
+		const FClassDefaultLoadout Plain = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick);
+		TestTrue(TEXT("D-306: 1 cell alone buys one ring and no weapon"),
+				 !HasWeapon(Plain) && CountRings(Plain) == StartKitRules::GATE_BASE_CELLS / Limits.AdapterCost);
 		Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
-		const int32 Widened = CountRings(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick));
-		TestEqual(TEXT("the budget alone: the rings the cells left after the weapon buy"), Plain, (Limits.Budget - Limits.WeaponCost) / Limits.AdapterCost);
-		TestEqual(TEXT("the bought cells buy more rings"), Widened, FMath::Min(Limits.MaxAdapters, (Limits.Budget + Pick.ExtraCells - Limits.WeaponCost) / Limits.AdapterCost));
-		TestEqual(TEXT("the Gate page counts them"), WoRGateKitV5::GetCellBudget(ECharacterClass::Resonator, Pick), Limits.Budget + Pick.ExtraCells);
+		const int32 Budget = StartKitRules::GATE_BASE_CELLS + Pick.ExtraCells;
+		const FClassDefaultLoadout Widened = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick);
+		TestTrue(TEXT("the bought cells buy the weapon, then rings with the rest"),
+				 HasWeapon(Widened) && CountRings(Widened) == (Budget - Limits.WeaponCost) / Limits.AdapterCost);
+		TestEqual(TEXT("the Gate page counts them"), WoRGateKitV5::GetCellBudget(ECharacterClass::Resonator, Pick), Budget);
 		const TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Resonator, ESpellElement::None, Pick, TMap<FCrystalId, int32>());
-		TestTrue(TEXT("and its Gear line shows the wider budget"),
-				 !Rows.IsEmpty() && Rows[0].Line.ToString().EndsWith(FString::Printf(TEXT("/%d"), Limits.Budget + Pick.ExtraCells)));
+		TestTrue(TEXT("and its Gear line shows the wider budget"), !Rows.IsEmpty() && Rows[0].Line.ToString().EndsWith(FString::Printf(TEXT("/%d"), Budget)));
+		Pick.ExtraCells = 2 * Limits.Budget;
+		TestEqual(TEXT("D-306: never past the class's budget (the run's)"), WoRGateKitV5::GetCellBudget(ECharacterClass::Resonator, Pick), Limits.Budget);
+		TestEqual(TEXT("so the kit wears no more rings than the run takes"), CountRings(UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, Pick)),
+				  (Limits.Budget - Limits.WeaponCost) / Limits.AdapterCost);
 	});
 
 	It("adds bought unlocks to the starter list and raises starter weapons' tier", [this]()

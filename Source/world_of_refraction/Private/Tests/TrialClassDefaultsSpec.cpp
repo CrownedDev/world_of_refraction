@@ -621,6 +621,7 @@ void FTrialClassDefaultsSpec::Define()
 		SwordKit.Pieces[WornGearLayout::PRIMARY_INDEX].Crystal = KIT_TEST_GEM;
 		FStartKitPick RingPick;
 		RingPick.Adapters = {NewObject<URingData>(GetTransientPackage()), NewObject<URingData>(GetTransientPackage())};
+		RingPick.ExtraCells = 1;  // D-306: the Gate's 1 cell plus one bought, so both rings fit
 		const FClassDefaultLoadout RingKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, RingPick);
 		const FName RingKey(TEXT("Ring tester"));
 		TrialRun->SetStartKit(Key(), SwordKit);

@@ -452,9 +452,9 @@ FClassDefaultLoadout UClassDefaultLoadoutData::MakeStartKit(ECharacterClass Clas
 	else
 	{
 		// D-293.1: cells buy starting gear (D-287 costs): the weapon sets, then the rings, while the class carries more and the cells last,
-		// the Void Market's extra cells on top (Pick.ExtraCells)
+		// the Gate's 1 cell plus the Void Market's (Pick.ExtraCells), capped at the class budget (D-306)
 		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(Class);
-		int32 CellsLeft = Limits.Budget + Pick.ExtraCells;
+		int32 CellsLeft = StartKitRules::GetGateCellBudget(Limits.Budget, Pick.ExtraCells);
 		int32 WeaponsLeft = Limits.MaxWeapons;
 		bool bHasWeapon = false;
 		for (int32 SetIndex = StartKitRules::FIRST_WEAPON_SET; SetIndex < StartKitRules::WEAPON_SETS; ++SetIndex)
