@@ -193,6 +193,7 @@ void UGateKitV5Widget::RefreshData()
 		Pick = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(Member->Class, Pick));
 		Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
 	}
+	Pick.ExtraItems = WoRGateKit::GetExtraItems(GI);  // S-76: the counts show what the run brings (HoldHomeItems)
 	// Q-S33 point 10, S-71 (D-297.1): a member owns its pouch and home storage; run start brings items and gems from both.
 	// S-76: less what the other members' picks take from storage, so the party never picks more than it owns.
 	Owned = Member ? WoRGateKit::GetOwnedItems(GetWorld(), Member->Key, Pick) : TMap<FCrystalId, int32>();
@@ -1026,7 +1027,7 @@ void UGateKitV5Widget::RefreshGearDetails()
 	SetShown(DetailSub, Tile != nullptr);
 	SetShown(DetailPictureBox, Tile && SetIcon(DetailPicture, GetTilePicture(*Tile)));
 	const TArray<FLoadoutV6Stat> Stats = !Tile || !Member ? TArray<FLoadoutV6Stat>()
-										 : bItems		  ? WoRGateKitV5::BuildItemStats(*Tile, Owned)
+										 : bItems		  ? WoRGateKitV5::BuildItemStats(*Tile, Owned, Pick.ExtraItems)
 										 : bSkills		  ? WoRGateKitV5::BuildSkillStats(*Tile)
 														  : WoRGateKitV5::BuildTileStats(Member->Class, *Tile, GearTabs.IsValidIndex(GearTab) ? GearTabs[GearTab].Slot : ELoadoutV6GearSlot::MainHand);
 	for (int32 Index = 0; Index < StatRows.Num(); ++Index)
