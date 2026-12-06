@@ -273,8 +273,10 @@ void UVendorScreenWidget::BuildTree()
 	DetailTitle = MakeWrappedText(WidgetTree, NameFontSize, TextColor, true);
 	DetailTitleBadge = MakeIcon(WidgetTree, TierBadgeSize);
 	UHorizontalBox *TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
-	// S-31d: the name takes the panel's width (an auto slot wrapped a two-word name), the badge after it
-	AddToRow(TitleRow, DetailTitle, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Center)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	// S-31d: auto-wrap in an auto slot wrapped a two-word name; it wraps at the panel's width less the badge, which stays beside it
+	DetailTitle->SetAutoWrapText(false);
+	DetailTitle->SetWrapTextAt(MiddleWidth - 2.0f * PanelPadding - TierBadgeSize - WordGap);
+	AddToRow(TitleRow, DetailTitle, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Center);
 	AddToRow(TitleRow, DetailTitleBadge, FMargin(0.0f), VAlign_Center);
 	AddToColumn(MiddleColumn, TitleRow, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	DetailKind = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
