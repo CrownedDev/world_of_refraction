@@ -6,6 +6,7 @@
 #include "WoRTestWorld.h"
 #include "Character/CharacterData.h"
 #include "Combat/Actions/ApproachWarp.h"
+#include "Combat/Grid/CombatGridSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "GameFramework/Character.h"
 #include "Trial/BattleGameMode.h"
@@ -44,6 +45,28 @@ void FEnemySizeSpec::Define()
 		TestTrue(TEXT("struck from half a radius farther out"),
 				 FMath::IsNearlyEqual(ApproachWarp::GetSizeReach(Enemy), Capsule->GetUnscaledCapsuleRadius() * (EnemySizeRules::MAX_SCALE - 1.0f), 0.01f));
 		TestEqual(TEXT("no actor: no reach"), ApproachWarp::GetSizeReach(nullptr), 0.0f);
+	});
+
+	It("keeps a sized enemy's feet on the floor when the fight grid places it on its cell, as it does one of our size", [this]()
+	{
+		FWoRTestWorld TestWorld;
+		if (!TestTrue(TEXT("world"), TestWorld.Create())) return;
+		UCombatGridSubsystem *Grid = TestWorld.GetSubsystem<UCombatGridSubsystem>();
+		UWorld *World = TestWorld.GetWorld();
+		ACharacter *Ours = World->SpawnActor<ACharacter>(ACharacter::StaticClass(), FTransform(FVector(0.0f, 0.0f, 300.0f)));
+		ACharacter *Big = World->SpawnActor<ACharacter>(ACharacter::StaticClass(), FTransform(FVector(0.0f, 0.0f, 300.0f)));
+		if (!TestNotNull(TEXT("grid"), Grid) || !TestNotNull(TEXT("ours"), Ours) || !TestNotNull(TEXT("big"), Big)) return;
+		ABattleGameMode::ApplyEnemyScale(*Big, EnemySizeRules::MAX_SCALE);
+
+		const FVector ArenaCenter = FVector::ZeroVector;
+		TestTrue(TEXT("ours has a cell"), Grid->AssignPosition(Ours, FCombatGridPosition(1, ECombatRow::Front, 0)));
+		TestTrue(TEXT("the big one has a cell"), Grid->AssignPosition(Big, FCombatGridPosition(1, ECombatRow::Front, 2)));
+		TestTrue(TEXT("ours placed"), Grid->PlaceActorAtGridPosition(Ours, ArenaCenter));
+		TestTrue(TEXT("the big one placed"), Grid->PlaceActorAtGridPosition(Big, ArenaCenter));
+
+		auto Feet = [](const ACharacter *Who) { return static_cast<float>(Who->GetActorLocation().Z) - Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); };
+		TestTrue(TEXT("same floor as ours"), FMath::IsNearlyEqual(Feet(Big), Feet(Ours), 0.01f));
+		TestEqual(TEXT("ours is not lifted"), ApproachWarp::GetSizeLift(Ours), 0.0f);
 	});
 }
 
