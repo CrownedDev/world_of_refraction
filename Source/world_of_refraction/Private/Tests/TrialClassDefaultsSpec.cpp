@@ -320,7 +320,7 @@ void FTrialClassDefaultsSpec::Define()
 		FStartKitPick OldPick;
 		OldPick.Weapon = NewObject<UWeaponData>(GetTransientPackage());
 		OldPick.Adapters.Add(NewObject<URingData>(GetTransientPackage()));
-		OldPick.ExtraCells = LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;  // the old 5-cell budget
+		OldPick.ExtraCells = LoadoutConstants::LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;  // the old 5-cell budget
 		const FClassDefaultLoadout OldKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, OldPick);
 		const auto CountAdapters = [](const FClassDefaultLoadout &Kit)
 		{ return Kit.Pieces.FilterByPredicate([](const FClassDefaultPiece &Piece) { return Cast<URingData>(Piece.Piece) != nullptr; }).Num(); };
