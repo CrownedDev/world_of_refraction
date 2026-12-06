@@ -197,7 +197,9 @@ void FRunLayerSaveSpec::Define()
 		Pool->CarryOrStore(Picker, Emerald, StoredEmeralds);
 		if (!TestTrue(TEXT("garnets and emeralds in storage"), Pool->MoveToStorage(Picker, Garnet, StoredGarnets) && Pool->MoveToStorage(Picker, Emerald, StoredEmeralds))) return;
 		Pool->CarryOrStore(Picker, Emerald, PouchEmeralds);
-		Pool->BeginRunLayer();
+		// a running trial, so CaptureRun saves the layer (as the first spec here)
+		TrialRun->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), RUN_SAVE_SEED, RUN_SAVE_VARIATION, ETrialDifficulty::Medium, {}, {}, {});
+		if (!TestTrue(TEXT("the run layer is open"), Pool->IsRunLayerActive())) return;
 		Pool->HoldHomeItems(Picker, {Garnet});
 		TestEqual(TEXT("brings the cap from storage, no more"), Pool->GetCarriedCount(Picker, Garnet), Cap);
 		TestEqual(TEXT("the rest stays in storage"), Pool->GetStoredCount(Garnet), StoredGarnets - Cap);
