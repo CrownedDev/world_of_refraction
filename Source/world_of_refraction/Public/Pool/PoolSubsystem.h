@@ -221,6 +221,8 @@ public:
     FGuid AddApparelToPool(const FApparelEntry &Entry, FName OwnerKey = NAME_None);
     const TArray<FApparelEntry> &GetOwnedApparel() const { return OwnedApparel; }
     const FApparelEntry *FindApparelInPool(const FGuid &PersistentID) const;
+    // S-33i: writes an owned piece back (tier up, run-start reset); never adds one, AddApparelToPool rolls its bonus line
+    bool UpdateApparel(const FApparelEntry &Entry);
     bool AttachToApparel(const FGuid &PersistentID, const FRuntimeAttachedItem &Attachment);
 
     bool IsEvolutionSocketedElsewhere(const FGuid &EvolutionID, const FGuid &ExceptApparelID) const;

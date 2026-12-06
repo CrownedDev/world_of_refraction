@@ -12,6 +12,7 @@
 #include "Currency/CurrencyComponent.h"
 #include "Currency/EconomyService.h"
 #include "Currency/EconomyYield.h"
+#include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Durability/GearRepair.h"
 #include "Loadout/CarriedGearState.h"
@@ -855,6 +856,38 @@ void FVendorScreenSpec::Define()
 		TestTrue(TEXT("then Skill upgrade"), Screen->GetTab() == EVendorScreenTab::SkillUpgrade);
 		Screen->MoveTab(1);
 		TestTrue(TEXT("then Merge"), Screen->GetTab() == EVendorScreenTab::Merge);
+	});
+
+	It("S-33i (Q-S69 point 1): the gear Upgrade page lists the member's own apparel and raises it; another member's apparel is not theirs to raise", [this]()
+	{
+		if (!Inventory || !TestNotNull(TEXT("Pool"), Pool)) return;
+		UApparelData *Coat = NewObject<UApparelData>(GetTransientPackage());
+		Coat->Tier = EItemTier::F_Tier;
+		const FGuid CoatId = Pool->AddApparelToPool(FApparelEntry::CreateFromApparel(Coat), Key());
+		const FGuid TheirsId = Pool->AddApparelToPool(FApparelEntry::CreateFromApparel(Coat), FName(TEXT("VendorScreenOther")));
+		const EItemTier Next = TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(EItemTier::F_Tier) + 1);
+		Wallet()->Add(ECurrencyType::GearEssence, VENDOR_SCREEN_WALLET);
+
+		const FVendorScreenPage Page = WoRVendorScreen::BuildUpgradePage(World(), Key(), {});
+		const int32 Row = FindGear(Page, CoatId);
+		if (!TestTrue(TEXT("the coat is a row"), Row != INDEX_NONE)) return;
+		TestTrue(TEXT("aims at the next tier"), Page.Rows[Row].UpgradeTo == Next);
+		TestEqual(TEXT("Details: tier and the wallet (apparel isn't dismantled)"), Page.Rows[Row].Changes.Num(), 2);
+		TestEqual(TEXT("another member's coat is not a row"), FindGear(Page, TheirsId), INDEX_NONE);
+
+		UVendorScreenWidget *Screen = OpenScreen(EVendorScreenTab::Upgrade, EMerchantType::RunUpgrades);
+		if (!TestNotNull(TEXT("screen created"), Screen)) return;
+		Screen->SelectRow(FindGear(Screen->GetPage(), CoatId));
+		const int32 Before = Wallet()->GetBalance(ECurrencyType::GearEssence);
+		Screen->Confirm();
+		AnswerYes(Screen);
+		TestTrue(TEXT("raised one tier"), Pool->FindApparelInPool(CoatId)->Tier == Next);
+		TestEqual(TEXT("for the hub's price"), Wallet()->GetBalance(ECurrencyType::GearEssence), Before - WoRVendorScreen::GetUpgradeCost(EItemTier::F_Tier, Next));
+
+		UEconomyService *Economy = TestWorld->GetSubsystem<UEconomyService>();
+		if (!TestNotNull(TEXT("Economy"), Economy)) return;
+		TestFalse(TEXT("another member's coat is refused"), Economy->LevelUpApparel(Inventory->GetOwner(), TheirsId));
+		TestTrue(TEXT("and stays F"), Pool->FindApparelInPool(TheirsId)->Tier == EItemTier::F_Tier);
 	});
 
 	It("B-616b (Q-616b): Buy is a tile grid under filters; the arrows move, Up reaches the filters, A adds and Y / R takes one back", [this]()
