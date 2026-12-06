@@ -5437,7 +5437,7 @@ void UActionExecutor::BeginSkillExecution(AActor *Actor)
 				DirToTarget.Z = 0;
 				DirToTarget.Normalize();
 
-				const float StrikeRange = GetExecutionRange(Action);
+				const float StrikeRange = GetExecutionRange(Action) + ApproachWarp::GetSizeReach(PrimaryTarget);  // S-74
 				const FVector WarpLoc = ApproachWarp::GetStrikePosition(CasterLoc, TargetLoc, StrikeRange); // B-424: shared with the camera
 				const FRotator WarpRot = DirToTarget.IsNearlyZero()
 											 ? Actor->GetActorRotation()
