@@ -37,6 +37,7 @@
 #include "Pool/PoolSubsystem.h"
 #include "UI/Menus/LoadingScreenSubsystem.h"
 #include "UI/Trial/GateKitModel.h"
+#include "UI/Trial/GateKitV5Model.h"
 #include "Save/SaveSubsystem.h"
 #include "Shop/MerchantShopSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -310,7 +311,9 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             const FClassDefaultLoadout *Base = PickedKits.Find(Member.Key);
             if (const FClassDefaultLoadout *Start = StartKits.Find(Member.Key))
             {
-                GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(Base ? Base : FindClassDefaults(Member.Value), *Start));
+                // S-33h-fix (D-306): a kit saved under the old budget starts on what its cells buy, as the Gate shows it
+                const FClassDefaultLoadout Fitted = WoRGateKitV5::FitKitToCells(Member.Value, *Start, WoRGateKit::GetExtraCells(GetGameInstance()));
+                GateKits.Add(Member.Key, UClassDefaultLoadoutData::ApplyStartKit(Base ? Base : FindClassDefaults(Member.Value), Fitted));
             }
             else if (Table && !RunOnlyKeys.Contains(Member.Key))
             {
