@@ -4,6 +4,8 @@
 #include "Animation/AnimMontage.h"
 #include "AnimNotifyState_MotionWarping.h"
 #include "Combat/CombatConstants.h"
+#include "Components/CapsuleComponent.h"
+#include "GameFramework/Character.h"
 #include "HAL/IConsoleManager.h"
 #include "MotionWarpingComponent.h"
 #include "RootMotionModifier.h"
@@ -37,6 +39,20 @@ namespace ApproachWarp
 		FVector Strike = Target - DirToTarget * Range;
 		Strike.Z = Caster.Z;
 		return Strike;
+	}
+
+	float GetSizeReach(const AActor *Target)
+	{
+		const ACharacter *Character = Cast<ACharacter>(Target);
+		const UCapsuleComponent *Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
+		return Capsule ? FMath::Max(Capsule->GetScaledCapsuleRadius() - Capsule->GetUnscaledCapsuleRadius(), 0.0f) : 0.0f;
+	}
+
+	float GetSizeLift(const AActor *Actor)
+	{
+		const ACharacter *Character = Cast<ACharacter>(Actor);
+		const UCapsuleComponent *Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
+		return Capsule ? FMath::Max(Capsule->GetScaledCapsuleHalfHeight() - Capsule->GetUnscaledCapsuleHalfHeight(), 0.0f) : 0.0f;
 	}
 
 	float GetApproachBurstSeconds()

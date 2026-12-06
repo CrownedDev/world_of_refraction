@@ -1,5 +1,6 @@
 
 #include "Combat/Grid/CombatGridSubsystem.h"
+#include "Combat/Actions/ApproachWarp.h"
 #include "Combat/Grid/CombatGridSlotComponent.h"
 #include "Combat/Grid/CombatGridConstants.h"
 #include "DrawDebugHelpers.h"
@@ -22,6 +23,12 @@ void UCombatGridSubsystem::Deinitialize()
 
 namespace
 {
+    // S-74: a sized enemy stands on the floor at its cell, not sunk by its grown capsule
+    void PlaceOnCell(AActor *Actor, const FVector &CellPosition)
+    {
+        Actor->SetActorLocation(CellPosition + FVector(0.0f, 0.0f, ApproachWarp::GetSizeLift(Actor)));
+    }
+
     void PublishGridSlot(AActor *Actor, const FCombatGridPosition *Position)
     {
         UCombatGridSlotComponent *GridSlot = IsValid(Actor) ? UCombatGridSlotComponent::Find(Actor) : nullptr;
@@ -257,8 +264,7 @@ bool UCombatGridSubsystem::PlaceActorAtGridPosition(AActor *Actor, const FVector
         return false;
     }
 
-    FVector WorldPos = CalculateWorldPosition(Position, ArenaCenter);
-    Actor->SetActorLocation(WorldPos);
+    PlaceOnCell(Actor, CalculateWorldPosition(Position, ArenaCenter));
 
     float YawRotation = (Position.TeamIndex == 0) ? 0.0f : 180.0f;
     Actor->SetActorRotation(FRotator(0.0f, YawRotation, 0.0f));
@@ -266,7 +272,7 @@ bool UCombatGridSubsystem::PlaceActorAtGridPosition(AActor *Actor, const FVector
     UE_LOG(LogTemp, Verbose, TEXT("[CombatGrid] Placed %s at %s (World: %s)"),
            *Actor->GetName(),
            *Position.ToString(),
-           *WorldPos.ToString());
+           *Actor->GetActorLocation().ToString());
 
     return true;
 }
@@ -710,8 +716,7 @@ bool UCombatGridSubsystem::MoveActorToRow(AActor *Actor, ECombatRow NewRow, cons
     ActorPositions[Actor] = NewPos;
     PublishGridSlot(Actor, &NewPos);
 
-    FVector WorldPos = CalculateWorldPosition(NewPos, ArenaCenter);
-    Actor->SetActorLocation(WorldPos);
+    PlaceOnCell(Actor, CalculateWorldPosition(NewPos, ArenaCenter));
 
     UpdateActorFacing(Actor, ArenaCenter);
 
@@ -829,10 +834,8 @@ bool UCombatGridSubsystem::SwapActorPositions(AActor *ActorA, AActor *ActorB, co
     PublishGridSlot(ActorA, &PosB);
     PublishGridSlot(ActorB, &PosA);
 
-    FVector WorldPosA = CalculateWorldPosition(PosB, ArenaCenter);
-    FVector WorldPosB = CalculateWorldPosition(PosA, ArenaCenter);
-    ActorA->SetActorLocation(WorldPosA);
-    ActorB->SetActorLocation(WorldPosB);
+    PlaceOnCell(ActorA, CalculateWorldPosition(PosB, ArenaCenter));
+    PlaceOnCell(ActorB, CalculateWorldPosition(PosA, ArenaCenter));
 
     UpdateActorFacing(ActorA, ArenaCenter);
     UpdateActorFacing(ActorB, ArenaCenter);
