@@ -272,7 +272,7 @@ bool UCombatGridSubsystem::PlaceActorAtGridPosition(AActor *Actor, const FVector
     UE_LOG(LogTemp, Verbose, TEXT("[CombatGrid] Placed %s at %s (World: %s)"),
            *Actor->GetName(),
            *Position.ToString(),
-           *WorldPos.ToString());
+           *Actor->GetActorLocation().ToString());
 
     return true;
 }
