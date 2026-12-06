@@ -64,6 +64,7 @@ namespace GateKitV5ScreenStyle
 	constexpr int32 MaxSetPieces = 4;
 	constexpr int32 MaxSkillRows = 8;
 	constexpr int32 MaxStatRows = 10;
+	constexpr float StatLabelRoom = 120.0f;  // S-71: the stat label's share of a details row; the value wraps in the rest
 	const TCHAR *const ArrowGlyph = TEXT("▶");
 	// S-33 step 3: 1_gear.png's slot tabs and the 5-wide piece grid, at Loadout v6's gear view sizes (S-58 3c)
 	constexpr int32 MaxGearTabs = 4;
@@ -685,6 +686,9 @@ TSharedRef<SWidget> UGateKitV5Widget::RebuildWidget()
 		{
 			UTextBlock *Label = MakeText(WidgetTree, LineFontSize, DimColor);
 			UTextBlock *Value = MakeText(WidgetTree, LineFontSize, TextColor, true);
+			// S-71: a long value (Rally's Effect) wraps inside the panel instead of running past it
+			Value->SetWrapTextAt(DetailsWidth - 2.0f * PanelPadding - StatLabelRoom);
+			Value->SetJustification(ETextJustify::Right);
 			UHorizontalBox *Line = MakeSplitRow(WidgetTree, Label, Value);
 			AddToColumn(DetailColumn, Line, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 			StatRows.Add(Line);
@@ -861,7 +865,8 @@ void UGateKitV5Widget::RefreshSet(const FLoadoutV6SetView *View)
 		{
 			continue;
 		}
-		const bool bIcon = !Piece->bEmpty && SetIcon(PieceIcons[Index], EntryIcon);
+		UTexture2D *OwnIcon = WoRIcons::Find(Piece->Icon);
+		const bool bIcon = !Piece->bEmpty && SetIcon(PieceIcons[Index], OwnIcon ? OwnIcon : EntryIcon);
 		SetShown(PiecePluses[Index], Piece->bEmpty);
 		SetShown(PieceIcons[Index], bIcon);
 		PieceFrames[Index]->SetBrush(MakeBox(Piece->bEmpty ? FLinearColor::Transparent : PlateColor, OffColor));
