@@ -14,6 +14,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Currency/CurrencyTypes.h"
 #include "Engine/World.h"
 #include "Fonts/FontMeasure.h"
 #include "Framework/Application/SlateApplication.h"
@@ -39,6 +40,7 @@
 #include "UI/Party/PartyScreenWidget.h"
 #include "UI/WoRIconTable.h"
 #include "UI/WoRRootLayout.h"
+#include "WoRGameNames.h"
 #include "WoRLog.h"
 
 #define LOCTEXT_NAMESPACE "WoRPauseMenuWidget"
@@ -209,7 +211,9 @@ UWidget *UPauseMenuWidget::BuildRunColumn()
 		return Value;
 	};
 	FightsWonValue = AddStat(LOCTEXT("FightsWon", "Fights won"), TextColor);
-	RunGoldValue = AddStat(LOCTEXT("RunGold", "Run gold"), WarnColor);
+	// S-81: the wallet holds Prisms (D-159); the Gold the run earned is Extract's Earned
+	RunGoldValue = AddStat(WoRGameNames::GetCurrencyName(ECurrencyType::Gold), WarnColor);
+	GoldEarnedValue = AddStat(FText::Format(LOCTEXT("GoldEarned", "{0} earned"), WoRGameNames::GetCurrencyName(ECurrencyType::Prisms)), WarnColor);
 	ItemsFoundValue = AddStat(LOCTEXT("ItemsFound", "Items found"), TextColor);
 	TimeValue = AddStat(LOCTEXT("Time", "Time"), TextColor);
 	AddDivider(Run);
@@ -350,6 +354,7 @@ void UPauseMenuWidget::RefreshData()
 		RunPlace->SetText(Summary.Place);
 		FightsWonValue->SetText(FText::AsNumber(Summary.FightsWon));
 		RunGoldValue->SetText(FText::AsNumber(Summary.RunGold));
+		GoldEarnedValue->SetText(FText::AsNumber(Summary.GoldEarned));
 		ItemsFoundValue->SetText(FText::AsNumber(Summary.ItemsFound));
 		TimeValue->SetText(WoRPauseMenu::FormatRunTime(Summary.Seconds));
 	}

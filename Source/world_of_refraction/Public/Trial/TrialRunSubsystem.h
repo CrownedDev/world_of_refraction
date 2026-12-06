@@ -299,6 +299,7 @@ public:
     void NoteRestStand(const FTransform &Stand) { RestStand = Stand; bHasRestStand = true; }
 
     void SetPendingReturnStand(const FTransform &Stand) { PendingReturnStand = Stand; bHasPendingReturnStand = true; }
+    void ClearPendingReturnStand() { bHasPendingReturnStand = false; }
 
     bool ConsumePendingReturnStand(FTransform &OutStand);
 

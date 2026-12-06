@@ -75,8 +75,10 @@ struct FPauseMenuRunSummary
 	bool bInRun = false;
 	FText Place;
 	int32 FightsWon = 0;
-	// D-159
+	// D-159: the wallet's run currency (Prisms)
 	int32 RunGold = 0;
+	// S-81: the hub Gold the run has earned so far, Extract's Earned column
+	int32 GoldEarned = 0;
 	int32 ItemsFound = 0;
 	double Seconds = 0.0;
 };

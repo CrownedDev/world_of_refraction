@@ -62,9 +62,12 @@ TArray<FText> UVoidMarketWidget::GetRowLines(const UVoidMarketSubsystem &Market,
 	for (const FVoidMarketUpgrade &Upgrade : Data ? Data->Upgrades : TArray<FVoidMarketUpgrade>())
 	{
 		const EVoidBuyResult Result = Market.CanBuy(Upgrade.Id, Wallet);
-		const FText State = Result == EVoidBuyResult::Ok
-								? FText::Format(LOCTEXT("Buy", "Buy ({0} {1})"), FText::AsNumber(Upgrade.Cost), WoRGameNames::GetCurrencyName(VoidMarketStyle::HubGold))
-								: Market.GetRefusalText(Result, Upgrade.Id);
+		const FText Price = FText::Format(LOCTEXT("Price", "{0} {1}"), FText::AsNumber(Upgrade.Cost), WoRGameNames::GetCurrencyName(VoidMarketStyle::HubGold));
+		// S-81: a row you can't buy yet still shows its price
+		const bool bPriced = Result == EVoidBuyResult::NotEnough || Result == EVoidBuyResult::NeedsFirst;
+		const FText State = Result == EVoidBuyResult::Ok ? FText::Format(LOCTEXT("Buy", "Buy ({0})"), Price)
+							: bPriced					 ? FText::Format(LOCTEXT("PriceAndRefusal", "{0} · {1}"), Price, Market.GetRefusalText(Result, Upgrade.Id))
+														 : Market.GetRefusalText(Result, Upgrade.Id);
 		Lines.Add(FText::Format(LOCTEXT("Row", "{0}: {1}    [{2}]"), Upgrade.Name, Upgrade.Description, State));
 	}
 	return Lines;
