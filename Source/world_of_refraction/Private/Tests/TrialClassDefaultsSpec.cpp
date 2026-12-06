@@ -173,6 +173,30 @@ void FTrialClassDefaultsSpec::Define()
 		TestNotEqual(TEXT("not the first member's"), KitID, KitSwordID());
 	});
 
+	It("Q-S83: a recruit picked up in the run knows its class kit's skills; they stay behind when it leaves, a skill it found goes to the host", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UAbilityData *RecruitKitSkill = NewObject<UAbilityData>(GetTransientPackage());
+		FClassDefaultPiece &Piece = Kits->Defaults.Add(ECharacterClass::Resonator).Pieces.AddDefaulted_GetRef();
+		Piece.Piece = KitAsset;
+		Piece.SkillPicks.Add(RecruitKitSkill);
+		UCharacterData *Recruit = FWoRTestWorld::NewCharacterData();
+		Recruit->Name = TEXT("Recruit");
+		Recruit->CharacterClass = ECharacterClass::Resonator;
+		Pool->BankSkills(Key(), {}, {});
+		TrialRun->StartRunGearAndGold();
+		if (!TestTrue(TEXT("joins"), PartySession && PartySession->InviteRunMember(ACombatCharacter::StaticClass(), Recruit))) return;
+		const FName RecruitKey = UPoolSubsystem::GetCharacterKey(Recruit);
+		TestTrue(TEXT("it knows its kit skill for the run, so the slotted skill stays"), Pool->KnowsAbility(RecruitKey, RecruitKitSkill));
+		UAbilityData *Found = NewObject<UAbilityData>(GetTransientPackage());
+		TestTrue(TEXT("it learns a skill in the run"), Pool->LearnSkillCopy(RecruitKey, Found));
+		TestEqual(TEXT("it leaves"), PartySession->DismissRunMembers(), 1);
+		TestFalse(TEXT("its kit skill doesn't reach the host"), Pool->KnowsAbility(Key(), RecruitKitSkill));
+		TestTrue(TEXT("the skill it found does (D-152, Q-361c)"), Pool->KnowsAbility(Key(), Found));
+		Pool->EndRunLayer();
+	});
+
 	It("starts the trial on the class kit whatever the hub wore; home gear stays owned at home", [this]()
 	{
 		if (!Pool || !TrialRun) return;

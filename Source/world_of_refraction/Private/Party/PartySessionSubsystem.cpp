@@ -557,7 +557,8 @@ namespace
 		}
 		Pool.NoteClashes(Key, {});
 		Pool.ReleasePouch(Key, HostKey);  // D-250
-		Pool.HandOverSkills(Key, HostKey);
+		const UTrialRunSubsystem *TrialRun = Pool.GetGameInstance() ? Pool.GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+		Pool.HandOverSkills(Key, HostKey, TrialRun ? TrialRun->GetRecruitKitSkills(Member.CharacterData) : TArray<const UObject *>());  // Q-S83
 	}
 }
 
