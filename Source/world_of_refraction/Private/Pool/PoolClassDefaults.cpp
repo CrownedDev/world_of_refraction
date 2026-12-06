@@ -80,6 +80,7 @@ namespace
 		Entry.AttachedItem = FRuntimeAttachedItem();
 		Entry.StoneSocket = FRuntimeAttachedItem();
 		Entry.Tier = KitTier(Pool, Weapon, Entry.Tier);
+		Entry.bGateStarter = true;  // D-305
 		return Entry;
 	}
 

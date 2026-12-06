@@ -122,6 +122,21 @@ UVendorScreenWidget::UVendorScreenWidget(const FObjectInitializer &ObjectInitial
 	SetIsFocusable(true);
 }
 
+FText UVendorScreenWidget::GetRuleLine() const
+{
+	return RuleText && RuleText->GetVisibility() != ESlateVisibility::Collapsed ? RuleText->GetText() : FText::GetEmpty();
+}
+
+FVector2D UVendorScreenWidget::GetDetailPictureBrushSize() const
+{
+	return DetailPicture ? FVector2D(DetailPicture->GetBrush().ImageSize) : FVector2D::ZeroVector;
+}
+
+float UVendorScreenWidget::GetDetailPictureSize()
+{
+	return VendorScreenStyle::DetailPictureSize;
+}
+
 UVendorScreenWidget *UVendorScreenWidget::Open(APlayerController *PC, EMerchantType InVendor, const UMerchantData *InMerchant)
 {
 	AWoRHubController *Hub = Cast<AWoRHubController>(PC);
@@ -227,7 +242,11 @@ void UVendorScreenWidget::BuildTree()
 	GridScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
 	GridPanel = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass());
 	GridPanel->SetSlotPadding(FMargin(TilePadding));
-	GridScroll->AddChild(GridPanel);
+	// S-31d: the grid keeps its tiles' width; stretched, a short row split the panel between its columns and left gaps
+	if (UScrollBoxSlot *GridSlot = Cast<UScrollBoxSlot>(GridScroll->AddChild(GridPanel)))
+	{
+		GridSlot->SetHorizontalAlignment(HAlign_Left);
+	}
 	AddToColumn(GridColumn, GridScroll)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	UHorizontalBox *Legend = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	UHorizontalBox *CartKey = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
@@ -254,6 +273,9 @@ void UVendorScreenWidget::BuildTree()
 	DetailTitle = MakeWrappedText(WidgetTree, NameFontSize, TextColor, true);
 	DetailTitleBadge = MakeIcon(WidgetTree, TierBadgeSize);
 	UHorizontalBox *TitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
+	// S-31d: auto-wrap in an auto slot wrapped a two-word name; it wraps at the panel's width less the badge, which stays beside it
+	DetailTitle->SetAutoWrapText(false);
+	DetailTitle->SetWrapTextAt(MiddleWidth - 2.0f * PanelPadding - TierBadgeSize - WordGap);
 	AddToRow(TitleRow, DetailTitle, FMargin(0.0f, 0.0f, WordGap, 0.0f), VAlign_Center);
 	AddToRow(TitleRow, DetailTitleBadge, FMargin(0.0f), VAlign_Center);
 	AddToColumn(MiddleColumn, TitleRow, FMargin(0.0f, 0.0f, 0.0f, LineGap));
@@ -266,6 +288,8 @@ void UVendorScreenWidget::BuildTree()
 	DetailPicture = MakeIcon(WidgetTree, DetailPictureSize);
 	UImage *PictureCentre = nullptr;
 	PictureFrame->SetContent(MakeIconStack(WidgetTree, DetailPicture, DetailPictureSize, PictureCentre));
+	SetIconBrushSize(DetailPicture, DetailPictureSize);  // S-31d: the size override alone is lost (SetIconBrushSize)
+	SetIconBrushSize(PictureCentre, DetailPictureSize * AdapterCentreScale);
 	DetailPictureCentre = PictureCentre;
 	USizeBox *PictureBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass());
 	PictureBox->SetHeightOverride(DetailPictureFrameHeight);  // the panel's width, a fixed height
@@ -1068,7 +1092,9 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 		WoRKeyHints::SetHint(WholeStackText, bWholeStack ? FText::FormatNamed(LOCTEXT("WholeStackOn", "{Toggle}  Whole stack: on (all {Count})"), TEXT("Count"), FText::AsNumber(Row.Row.Count))
 											: LOCTEXT("WholeStackOff", "{Toggle}  Whole stack: off (one at a time)"));
 	}
-	const FText &Rule = Focused && !Row.Rule.IsEmpty() ? Row.Rule : Page.Rule;  // S-31b
+	// S-31b; S-31d (check 21): a filter that hides every row lights no tile, so the middle panel stays empty, rule line too
+	const bool bNoneShown = IsTileGrid() && ShownRows.IsEmpty() && !Page.Rows.IsEmpty();
+	const FText &Rule = Focused && !Row.Rule.IsEmpty() ? Row.Rule : bNoneShown ? FText::GetEmpty() : Page.Rule;
 	RuleText->SetText(Rule);
 	SetShown(RuleText, !Rule.IsEmpty());
 	StatusText->SetText(Status);

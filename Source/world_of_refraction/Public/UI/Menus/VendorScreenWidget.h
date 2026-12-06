@@ -78,6 +78,10 @@ public:
 	const FVendorScreenPage &GetPage() const { return Page; }
 	const TArray<FVendorCartLine> &GetCart() const { return Cart; }
 	const FText &GetStatus() const { return Status; }
+	// S-31d: the middle panel's rule line as shown (empty when hidden), and the big picture's brush size against what it asks for
+	FText GetRuleLine() const;
+	FVector2D GetDetailPictureBrushSize() const;
+	static float GetDetailPictureSize();
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;

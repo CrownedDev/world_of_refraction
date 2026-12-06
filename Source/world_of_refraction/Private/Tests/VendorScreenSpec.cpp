@@ -496,9 +496,15 @@ void FVendorScreenSpec::Define()
 			WoRIcons::SetActiveForTests(nullptr);
 			return;
 		}
+		const TSharedRef<SWidget> Built = Screen->TakeWidget();  // S-31d: the panels exist only once built
+		Screen->PickFilter(0);  // refreshes the built panels
 		Screen->SelectRow(VENDOR_SCREEN_SPEAR_ROW);
+		TestEqual(TEXT("S-31d: the big picture's brush is the size it asks for, not the default 32"), Screen->GetDetailPictureBrushSize().X,
+				  static_cast<double>(UVendorScreenWidget::GetDetailPictureSize()));
+		TestFalse(TEXT("a lit tile shows the page's rule line"), Screen->GetRuleLine().IsEmpty());
 		Screen->PickFilter(4);
 		TestTrue(TEXT("apparel: no tile shown"), Screen->GetShownRows().IsEmpty());
+		TestTrue(TEXT("S-31d (check 21): and no rule line in the empty middle panel"), Screen->GetRuleLine().IsEmpty());
 		Screen->Confirm();
 		TestFalse(TEXT("A on nothing asks nothing (the old tile isn't focused)"), Screen->IsConfirming() || (Screen->GetYesNoBox() && Screen->GetYesNoBox()->IsOpen()));
 		TestFalse(TEXT("and buys nothing"), Owns(Key(), Spear));

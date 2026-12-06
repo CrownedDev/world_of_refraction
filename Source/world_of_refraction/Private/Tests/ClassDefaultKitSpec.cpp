@@ -17,6 +17,7 @@
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Save/SaveSubsystem.h"
+#include "Loadout/WeaponSetRules.h"
 
 namespace
 {
@@ -181,8 +182,9 @@ void FClassDefaultKitSpec::Define()
 
 		FStartKitPick Pick;
 		Pick.Weapon = Sword;
-		const int32 Alone = CrystalEffectTable::SlotsForContainerTier(EItemTier::F_Tier);
-		TestEqual(TEXT("an F sword alone: its tier's places"), UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick), Alone);
+		// D-305: an F starting set has at least the floor's places (D-175 gives an F weapon one)
+		const int32 Alone = FMath::Max(CrystalEffectTable::SlotsForContainerTier(EItemTier::F_Tier), WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS);
+		TestEqual(TEXT("an F sword alone: its tier's places, at least the starting floor"), UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick), Alone);
 		TestFalse(TEXT("a dual skill needs the pair"), UClassDefaultLoadoutData::CanStartSetHoldSkill(Pick, 0, DualOnly));
 		Pick.Crystal = Garnet;
 		const int32 WithGem = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
@@ -197,7 +199,7 @@ void FClassDefaultKitSpec::Define()
 		Pick.Skills = {OtherElement, Slash, GemSkill, DualOnly};
 		const TArray<TObjectPtr<UAbilityData>> Fitted = UClassDefaultLoadoutData::FitStartSetSkills(Pick);
 		TestTrue(TEXT("fitted in order: each in the next place that takes it, up to the places"),
-				 Fitted.Num() == FMath::Min(WithGem, 2) && Fitted[0] == OtherElement && (WithGem < 2 || Fitted[1] == Slash));
+				 Fitted.Num() == WithGem && WithGem == Alone + 1 && Fitted[0] == OtherElement && Fitted[1] == Slash && Fitted[Alone] == GemSkill);
 		const FClassDefaultLoadout Kit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
 		TestTrue(TEXT("the kit keeps the fitted skills"), Kit.Pieces[WornGearLayout::PRIMARY_INDEX].SkillPicks == Fitted);
 	});

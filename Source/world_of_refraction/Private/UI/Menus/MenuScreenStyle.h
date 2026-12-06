@@ -331,6 +331,19 @@ namespace WoRMenuStyle
 		return Icon;
 	}
 
+	// S-31d: UImage::SetDesiredSizeOverride is dropped while the Slate image doesn't exist yet (Image.cpp), so MakeIcon's size
+	// falls back to the brush's 32; a size that must hold goes on the brush itself, which SetBrushFromTexture keeps
+	inline void SetIconBrushSize(UImage *Icon, float Size)
+	{
+		if (!Icon)
+		{
+			return;
+		}
+		FSlateBrush Brush = Icon->GetBrush();
+		Brush.ImageSize = FVector2D(Size, Size);
+		Icon->SetBrush(Brush);
+	}
+
 	inline bool SetIcon(UImage *Icon, UTexture2D *Texture, bool bKeepSpace = false)
 	{
 		if (!Icon)
