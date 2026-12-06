@@ -104,6 +104,8 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> RunGoldValue;
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> GoldEarnedValue;
+	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> ItemsFoundValue;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> TimeValue;
