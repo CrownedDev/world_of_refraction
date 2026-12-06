@@ -43,6 +43,8 @@
 #include "UI/WoRIconTable.h"
 #include "UI/WoRRootLayout.h"
 #include "WoRGameNames.h"
+#include "Currency/CurrencyTypes.h"
+#include "Inventory/InventoryVerbs.h"
 #include "WoRLog.h"
 
 #define LOCTEXT_NAMESPACE "WoRLoadoutV2Screen"
@@ -1064,6 +1066,7 @@ void ULoadoutV2ScreenWidget::RefreshInventoryActions()
 {
 	InvFacts.Reset();
 	InvActions.Reset();
+	InvConvertAction = INDEX_NONE;
 	if (!IsInventoryBox() || IsAboveInventoryTiles() || !InvPage.Tiles.IsValidIndex(InvSelected) || !Members.IsValidIndex(MemberIndex))
 	{
 		bGiving = false;
@@ -1108,6 +1111,23 @@ void ULoadoutV2ScreenWidget::RefreshInventoryActions()
 			InvActions.Add({LOCTEXT("ActionStripSockets", "Strip sockets"), FText::GetEmpty()});
 		}
 	}
+	// S-71 (S-35 PIE check 2): Convert to Essence comes from the shared verbs (WoRInventoryScreen::BuildVerbs), its refusal with it
+	if (const FInventoryScreenVerb *Convert = Verbs.FindByPredicate([](const FInventoryScreenVerb &Verb) { return Verb.Verb == EInventoryVerb::ConvertToEssence; }))
+	{
+		InvConvertAction = InvActions.Add({WoRGameNames::GetInventoryVerbName(EInventoryVerb::ConvertToEssence), Convert->Refusal});
+	}
+}
+
+void ULoadoutV2ScreenWidget::PressConvertToEssence()
+{
+	const FInventoryScreenTile Tile = InvPage.Tiles[InvSelected];
+	const int32 Essence = WoRInventoryVerbs::GetConvertEssence(GetWorld(), Tile.Row);  // read before the piece is gone
+	const FText Refusal = WoRInventoryVerbs::Run(GetWorld(), EInventoryVerb::ConvertToEssence, Members[MemberIndex].Key, NAME_None, Tile.Row, 1);
+	UE_LOG(LogWoRUI, Log, TEXT("[LoadoutV2] Convert to Essence %s: %s"), *Tile.Name.ToString(), Refusal.IsEmpty() ? TEXT("converted") : *Refusal.ToString());
+	Message = Refusal.IsEmpty() ? FText::Format(LOCTEXT("ConvertedToEssence", "Converted {0} to {1} {2}."), Tile.Name, Essence,
+												WoRGameNames::GetCurrencyName(ECurrencyType::GearEssence))
+								: Refusal;
+	RefreshData();
 }
 
 void ULoadoutV2ScreenWidget::RefreshDetails()
@@ -2951,13 +2971,23 @@ void ULoadoutV2ScreenWidget::PressInventoryButton(int32 Button)
 	{
 		return;
 	}
-	if (Button != ACTION_PIECE)
+	if (Button != ACTION_PIECE || Button == InvConvertAction)
 	{
 		InvAskedGear.Invalidate();
 	}
 	if (!bGiving)
 	{
-		if (Button == ACTION_PRIMARY)
+		// S-71: checked first, as with no piece option it sits at ACTION_PIECE's index
+		if (Button == InvConvertAction && InvActions[Button].Refusal.IsEmpty())
+		{
+			PressConvertToEssence();
+		}
+		else if (Button == InvConvertAction)
+		{
+			Message = InvActions[Button].Refusal;
+			RefreshView();
+		}
+		else if (Button == ACTION_PRIMARY)
 		{
 			IsOnPouch() ? PressFightPick() : PressEquipOn();
 		}

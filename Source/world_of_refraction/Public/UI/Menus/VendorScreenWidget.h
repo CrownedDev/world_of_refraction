@@ -82,6 +82,9 @@ public:
 	FText GetRuleLine() const;
 	FVector2D GetDetailPictureBrushSize() const;
 	static float GetDetailPictureSize();
+	// S-71: the line above the Stock panel and the empty-chip line inside it, as shown (empty when hidden)
+	FText GetLineAboveStock() const;
+	FText GetStockEmptyLine() const;
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -194,6 +197,8 @@ private:
 	TArray<TObjectPtr<UTextBlock>> MemberTabLabels;
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> EmptyText;
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> StockEmptyText;
 	UPROPERTY(Transient)
 	TObjectPtr<UScrollBox> RowScroll;
 	UPROPERTY(Transient)

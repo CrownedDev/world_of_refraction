@@ -64,6 +64,7 @@ namespace GateKitV5ScreenStyle
 	constexpr int32 MaxSetPieces = 4;
 	constexpr int32 MaxSkillRows = 8;
 	constexpr int32 MaxStatRows = 10;
+	constexpr float StatLabelRoom = 120.0f;  // S-71: the stat label's share of a details row; the value wraps in the rest
 	const TCHAR *const ArrowGlyph = TEXT("▶");
 	// S-33 step 3: 1_gear.png's slot tabs and the 5-wide piece grid, at Loadout v6's gear view sizes (S-58 3c)
 	constexpr int32 MaxGearTabs = 4;
@@ -194,6 +195,11 @@ void UGateKitV5Widget::RefreshData()
 		Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
 	}
 	Owned = Member && Pool ? Pool->GetPouch(Member->Key).Stacks : TMap<FCrystalId, int32>();
+	// Q-S33 point 10, S-71 (D-297.1): a member owns its pouch and home storage; run start brings items and gems from both
+	for (const TPair<FCrystalId, int32> &Stored : Member && Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())
+	{
+		Owned.FindOrAdd(Stored.Key) += Stored.Value;
+	}
 	Rows = Member ? WoRGateKitV5::BuildOverviewRows(Member->Class, Member->InnateElement, Pick, Owned) : TArray<FLoadoutV6Row>();
 	if (!Rows.IsValidIndex(Row) || Rows[Row].IsHeader())
 	{
@@ -253,8 +259,10 @@ void UGateKitV5Widget::PressSelect()
 		// 2_skills.png: the first empty place is lit, so A fills it
 		const int32 Empty = bSkills ? GearTabs.IndexOfByPredicate([](const FLoadoutV6GearTab &Tab) { return Tab.bEmpty; }) : INDEX_NONE;
 		GearTab = Empty != INDEX_NONE ? Empty : GearTab;
-		// the picker's cursor starts on the slot's own item
-		const int32 Own = bItemRow ? GearTiles.IndexOfByPredicate([this](const FGateKitV5Tile &Tile) { return Tile.Number == GearTab + 1; }) : INDEX_NONE;
+		// the picker's cursor starts on the slot's own item; the gear view's on the ticked piece (S-71)
+		const int32 Own = bItemRow ? GearTiles.IndexOfByPredicate([this](const FGateKitV5Tile &Tile) { return Tile.Number == GearTab + 1; })
+						  : bGear  ? GearTiles.IndexOfByPredicate([](const FGateKitV5Tile &Tile) { return Tile.bInSet; })
+								   : INDEX_NONE;
 		GearTile = Own != INDEX_NONE ? Own : GearTile;
 		UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s view on %s: %d tabs, %d choices"), bItems ? TEXT("Items") : bSkills ? TEXT("Skills") : TEXT("Gear"), *Lit->Name.ToString(),
 			   GearTabs.Num(), GearTiles.Num());
@@ -310,16 +318,9 @@ void UGateKitV5Widget::RefreshGearTiles()
 	}
 	else
 	{
-		// Q-S33 point 10: a set's gem is the member's own, from its pouch or home storage
-		TMap<FCrystalId, int32> OwnedGems = Owned;
-		const UPoolSubsystem *Pool = GetGameInstance() ? GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
-		for (const TPair<FCrystalId, int32> &Stored : Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())
-		{
-			OwnedGems.FindOrAdd(Stored.Key) += Stored.Value;
-		}
 		// the skills view lists the set's whole choice on every place tab; the gear view the lit slot's
 		GearTiles = bSkills ? WoRGateKitV5::BuildSkillTiles(Member->Class, *List, Pick, *Entry)
-							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot, OwnedGems);
+							: WoRGateKitV5::BuildGearTiles(Member->Class, *List, Pick, *Entry, GearTabs[GearTab].Slot, Owned);
 	}
 	ClampGearTiles();
 }
@@ -691,6 +692,9 @@ TSharedRef<SWidget> UGateKitV5Widget::RebuildWidget()
 		{
 			UTextBlock *Label = MakeText(WidgetTree, LineFontSize, DimColor);
 			UTextBlock *Value = MakeText(WidgetTree, LineFontSize, TextColor, true);
+			// S-71: a long value (Rally's Effect) wraps inside the panel instead of running past it
+			Value->SetWrapTextAt(DetailsWidth - 2.0f * PanelPadding - StatLabelRoom);
+			Value->SetJustification(ETextJustify::Right);
 			UHorizontalBox *Line = MakeSplitRow(WidgetTree, Label, Value);
 			AddToColumn(DetailColumn, Line, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 			StatRows.Add(Line);
@@ -867,7 +871,8 @@ void UGateKitV5Widget::RefreshSet(const FLoadoutV6SetView *View)
 		{
 			continue;
 		}
-		const bool bIcon = !Piece->bEmpty && SetIcon(PieceIcons[Index], EntryIcon);
+		UTexture2D *OwnIcon = WoRIcons::Find(Piece->Icon);
+		const bool bIcon = !Piece->bEmpty && SetIcon(PieceIcons[Index], OwnIcon ? OwnIcon : EntryIcon);
 		SetShown(PiecePluses[Index], Piece->bEmpty);
 		SetShown(PieceIcons[Index], bIcon);
 		PieceFrames[Index]->SetBrush(MakeBox(Piece->bEmpty ? FLinearColor::Transparent : PlateColor, OffColor));
