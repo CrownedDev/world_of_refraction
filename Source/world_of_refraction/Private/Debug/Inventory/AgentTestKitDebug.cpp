@@ -163,7 +163,7 @@ namespace
 	FString AddMember(UWorld &World, const APawn &Pawn, UPartySessionSubsystem &Session)
 	{
 		const UParty *Party = Session.GetLocalParty();
-		if (Party && Party->GetMemberCount() >= WoRAgentTestKit::PARTY_MEMBERS)
+		if (Party && Party->GetMemberCount() >= PartyConstants::MAX_PARTY_MEMBERS)
 		{
 			return FString::Printf(TEXT("member: the party already has %d"), Party->GetMemberCount());
 		}

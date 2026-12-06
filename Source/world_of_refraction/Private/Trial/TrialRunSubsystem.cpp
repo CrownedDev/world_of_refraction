@@ -101,15 +101,7 @@ namespace
         {
             Keep.Append(Piece.SkillPicks);
         }
-        TArray<const UObject *> Starting;
-        Starting.Append(Kit.StartingSkills);
-        // D-288: the kit's slotted skills and a Gate kit's innate spells come from the fixed list, so they are known for the run.
-        for (const FClassDefaultPiece &Piece : Kit.Pieces)
-        {
-            Starting.Append(Piece.SkillPicks);
-        }
-        Starting.Append(Kit.InnateSpellPicks);
-        Pool.BeginRunSkills(Key, Keep, Starting);
+        Pool.BeginRunSkills(Key, Keep, UTrialRunSubsystem::GetKitRunSkills(Kit));
     }
 
     // D-288: a member not yet spawned (a QA or in-run recruit) is banked from its asset, so its run skill list starts from what it knows.
@@ -417,9 +409,41 @@ bool UTrialRunSubsystem::StartRecruitOnKit(const UCharacterData *Data, FName Cha
     {
         Pool->TakeOnRun(ID);
     }
-    // shortcut: its skills are left as today (a run recruit's go to the host when it leaves, D-152); a fresh recruit has no run skills.
-    UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s joins the run from scratch on its class kit (D-239)"), *Data->GetName());
+    // Q-S83: the kit's skills are known for the run, so its slotted skills stay (LoadoutRules drops unknown ones); run-only, never handed to the host
+    if (!Pool->HasBankedSkills(CharacterKey))
+    {
+        if (Start)
+        {
+            BankAuthoredSkills(*Pool, CharacterKey, *Start);
+        }
+        else
+        {
+            Pool->BankSkills(CharacterKey, {}, {});
+        }
+    }
+    BeginKitRunSkills(*Pool, CharacterKey, *Kit);
+    UE_LOG(LogWoRLoadout, Log, TEXT("[TrialRun] %s joins the run from scratch on its class kit and its skills (D-239, Q-S83)"), *Data->GetName());
     return true;
+}
+
+TArray<const UObject *> UTrialRunSubsystem::GetKitRunSkills(const FClassDefaultLoadout &Kit)
+{
+    TArray<const UObject *> Starting;
+    Starting.Append(Kit.StartingSkills);
+    // D-288: the kit's slotted skills and a Gate kit's innate spells come from the fixed list, so they are known for the run.
+    for (const FClassDefaultPiece &Piece : Kit.Pieces)
+    {
+        Starting.Append(Piece.SkillPicks);
+    }
+    Starting.Append(Kit.InnateSpellPicks);
+    return Starting;
+}
+
+TArray<const UObject *> UTrialRunSubsystem::GetRecruitKitSkills(const UCharacterData *Data) const
+{
+    const UClassDefaultLoadoutData *Kits = ClassDefaultLoadouts.IsNull() ? nullptr : ClassDefaultLoadouts.LoadSynchronous();
+    const FClassDefaultLoadout *Kit = Kits && Data ? Kits->Defaults.Find(Data->CharacterClass) : nullptr;
+    return Kit ? GetKitRunSkills(*Kit) : TArray<const UObject *>();
 }
 
 void UTrialRunSubsystem::SetGateChoice(int32 InVariationIndex, ETrialDifficulty InDifficulty)

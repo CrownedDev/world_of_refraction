@@ -10,6 +10,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Infusion/ElementColors.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "WoRLog.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "UI/Hub/HubHUDModel.h"
@@ -60,7 +61,7 @@ void ATrialDoor::BeginPlay()
     const ESpellElement TintElement = Trial ? Trial->Element : ESpellElement::Generic;
     UMaterialInterface *BaseMat = DoorMesh->GetMaterial(0);
     UMaterialInstanceDynamic *DoorMID = DoorMesh->CreateDynamicMaterialInstance(0);
-    UE_LOG(LogTemp, Warning, TEXT("[TrialDoor] Tint: Element=%s Colour=%s Mat=%s MID=%s"),
+    UE_LOG(LogWoR, Verbose, TEXT("[TrialDoor] Tint: Element=%s Colour=%s Mat=%s MID=%s"),
            *UEnum::GetValueAsString(TintElement),
            *ElementColors::GetColorForElement(TintElement).ToString(),
            BaseMat ? *BaseMat->GetName() : TEXT("NULL"),
