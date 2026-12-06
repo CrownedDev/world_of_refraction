@@ -1109,6 +1109,14 @@ FString UPoolSubsystem::GetItemSlotsString() const
                                    *ItemIdentity::GetDisplayName(Stack.Key), Stack.Value);
         }
     }
+    for (const TPair<FName, TMap<FCrystalId, int32>> &Pull : RunStoragePull)  // S-73
+    {
+        for (const TPair<FCrystalId, int32> &Stack : Pull.Value)
+        {
+            Out += FString::Printf(TEXT("\n  brought from home storage: %s's %s x%d, the unused back to storage at run end"),
+                                   *FPaths::GetBaseFilename(Pull.Key.ToString()), *ItemIdentity::GetDisplayName(Stack.Key), Stack.Value);
+        }
+    }
     int32 ChestGear = 0;
     for (const TPair<FGuid, FName> &Owner : GearOwners)
     {
