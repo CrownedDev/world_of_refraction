@@ -7,6 +7,7 @@
 #include "Loadout/ClassDefaultLoadoutData.h"
 
 class UGameInstance;
+class UPoolSubsystem;
 class UWorld;
 
 struct FGateKitMember
@@ -31,6 +32,15 @@ namespace WoRGateKit
 
 	/** D-297.1: the item kinds a member can bring: the fight-usable stacks in its own pouch. */
 	WORLD_OF_REFRACTION_API TArray<FCrystalId> GetItemChoices(const UGameInstance *GameInstance, FName MemberKey);
+
+	/** S-76 (D-297.1): what a member owns of each kind for its starting items: its pouch, and what home storage has left once the
+	 *  other members' picks take theirs, filled in party order as the run start does (UPoolSubsystem::HoldHomeItems).
+	 *  PartyPicks: each member's item picks, in party order. ExtraSupply: the Void Market's extra per kind. */
+	WORLD_OF_REFRACTION_API TMap<FCrystalId, int32> GetOwnedItems(const UPoolSubsystem &Pool, TConstArrayView<TPair<FName, TArray<FCrystalId>>> PartyPicks,
+																 FName MemberKey, int32 ExtraSupply);
+
+	/** S-76: as above for the Gate's party (GatherMembers, their saved kits or default picks), MemberPick standing for MemberKey's (the screen's live pick). */
+	WORLD_OF_REFRACTION_API TMap<FCrystalId, int32> GetOwnedItems(UWorld *World, FName MemberKey, const FStartKitPick &MemberPick);
 
 	/** Generic: weapon + its skills; Resonator: its rings; Refractor: its spells. Every class then lists its items and one "+ Add item" row, up to the item slots (Q-S6b, D-297.6). */
 	WORLD_OF_REFRACTION_API int32 GetRowCount(ECharacterClass Class, const FStartKitPick &Pick);
