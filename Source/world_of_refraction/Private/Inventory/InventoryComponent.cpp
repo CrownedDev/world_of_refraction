@@ -829,8 +829,8 @@ bool UInventoryComponent::AddGearEntry(TArray<TEntry> &Gear, TEntry Entry, const
     BroadcastInventoryChanged(EInventoryChangeType::Added);
     if (OwnedID.IsValid() && !bSuppressDuplicateNotice)
     {
-        // D-115
-        UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: received a second %s - choose Gold or dismantle (wor.UI.Duplicates)"),
+        // D-115; S-73: no prompt since D-293.7, the copy stays beside the first
+        UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: received a second %s - it stays in the inventory; in a run, Convert to Essence takes it (D-293.7)"),
                *GetNameSafe(GetOwner()), *Asset.GetName());
         OnDuplicateGearReceived.Broadcast(Entry.PersistentID, OwnedID);
     }
@@ -2367,7 +2367,7 @@ void UInventoryComponent::HandlePoolGearChanged(FGuid GearID)
     {
         if (bMineNow && OwnedID.IsValid() && OwnedID != GearID)
         {
-            UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: received a second %s - choose Gold or dismantle (wor.UI.Duplicates)"),
+            UE_LOG(LogTemp, Log, TEXT("[Inventory] %s: received a second %s - it stays in the inventory; in a run, Convert to Essence takes it (D-293.7)"),
                    *GetNameSafe(GetOwner()), *AssetName);
             OnDuplicateGearReceived.Broadcast(GearID, OwnedID);
         }
