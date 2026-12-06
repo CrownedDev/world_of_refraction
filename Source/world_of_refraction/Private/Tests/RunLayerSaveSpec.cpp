@@ -222,6 +222,27 @@ void FRunLayerSaveSpec::Define()
 		TestEqual(TEXT("storage keeps its own emeralds"), Pool->GetStoredCount(Emerald), StoredEmeralds);
 	});
 
+	It("S-77: a pouch's potions held at home for the run aren't listed as storage's either", [this]()
+	{
+		FWoRTestWorld World;
+		if (!TestTrue(TEXT("World"), World.Create())) return;
+		UPoolSubsystem *Pool = World.GetSubsystem<UPoolSubsystem>();
+		if (!TestNotNull(TEXT("Pool"), Pool)) return;
+		const FName Picker = TEXT("StonePicker");
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Potion(ECrystalType::HealthPotion, EItemTier::F_Tier);
+		const int32 StoredPotions = 21;
+		const int32 PouchPotions = 1;
+		Pool->CarryOrStore(Picker, Potion, StoredPotions);
+		if (!TestTrue(TEXT("potions in storage"), Pool->MoveToStorage(Picker, Potion, StoredPotions))) return;
+		Pool->CarryOrStore(Picker, Potion, PouchPotions);
+		Pool->BeginRunLayer();
+		Pool->HoldHomeItems(Picker, {Garnet});
+		TestEqual(TEXT("the pouch's potion waits in storage"), Pool->GetStoredCount(Potion), StoredPotions + PouchPotions);
+		TestEqual(TEXT("but the storage list shows only storage's own"), Pool->GetFreeStoredStones().FindRef(Potion), StoredPotions);
+		Pool->DiscardRunLayer();
+	});
+
 	It("saves no run layer when none is open", [this]()
 	{
 		FWoRTestWorld World;
