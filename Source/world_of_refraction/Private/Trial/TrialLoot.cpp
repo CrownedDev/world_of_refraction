@@ -2,6 +2,7 @@
 #include "Trial/TrialLoot.h"
 
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
 #include "Equipment/Crystals/ItemIdentity.h"
@@ -197,7 +198,7 @@ namespace
 bool TrialLoot::CanGrant(const UObject *Item)
 {
 	return Cast<UWeaponData>(Item) || Cast<URingData>(Item) || Cast<USpellData>(Item) || Cast<UAbilityData>(Item) ||
-		   Cast<UEvolutionItemData>(Item) || Cast<UPrebuiltFindData>(Item);
+		   Cast<UEvolutionItemData>(Item) || Cast<UPrebuiltFindData>(Item) || Cast<UApparelData>(Item);  // S-78
 }
 
 bool TrialLoot::GrantTo(AActor *Owner, UObject *Item)
@@ -226,6 +227,10 @@ bool TrialLoot::GrantTo(AActor *Owner, UObject *Item)
 	if (UEvolutionItemData *Evolution = Cast<UEvolutionItemData>(Item))
 	{
 		return Inventory->AddEvolutionInstance(Evolution);
+	}
+	if (UApparelData *Apparel = Cast<UApparelData>(Item))
+	{
+		return Inventory->AddDroppedApparel(Apparel, Apparel->Tier);  // S-78: a chest's piece at its asset tier
 	}
 	if (const UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Item))
 	{

@@ -100,7 +100,7 @@ void FTrialPoolSpec::Define()
 		TestNotNull(TEXT("its tags"), TrialLoot::GetSourceTags(Evolution));
 		TestEqual(TEXT("its name"), TrialLoot::GetItemName(Evolution).ToString(), FString(TEXT("Gale Force")));
 		TestTrue(TEXT("a chest can give it"), TrialLoot::CanGrant(Evolution));
-		TestFalse(TEXT("an apparel piece is not given yet (stage 5)"), TrialLoot::CanGrant(NewObject<UApparelData>()));
+		TestTrue(TEXT("an apparel piece is given too (S-78, roadmap G5)"), TrialLoot::CanGrant(NewObject<UApparelData>()));
 	});
 }
 
