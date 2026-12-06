@@ -249,6 +249,11 @@ UTexture2D *WoRIcons::Find(const FWoRIcon &Icon)
 		const UWoRIconTable *Table = UWoRIconTable::GetActive();
 		return Table && !Table->Ring.IsNull() ? Table->Ring.LoadSynchronous() : GetEmptySocket();
 	}
+	case EWoRIconKind::Apparel:
+	{
+		const UWoRIconTable *Table = UWoRIconTable::GetActive();
+		return Table && !Table->Apparel.IsNull() ? Table->Apparel.LoadSynchronous() : GetEmptySocket();
+	}
 	case EWoRIconKind::Stone:
 		return GetStoneSocket();
 	case EWoRIconKind::Effect:
@@ -333,7 +338,8 @@ FWoRIcon WoRIcons::MakeItemEffectIcon(const FCrystalId &Item)
 
 UTexture2D *WoRIcons::FindCentre(const FWoRIcon &Icon)
 {
-	const bool bAdapter = Icon.Kind == EWoRIconKind::Adapter || Icon.Kind == EWoRIconKind::Ring;
+	// S-33i-b: apparel's socketed crystal shows in its frame, as an adapter's
+	const bool bAdapter = Icon.Kind == EWoRIconKind::Adapter || Icon.Kind == EWoRIconKind::Ring || Icon.Kind == EWoRIconKind::Apparel;
 	return bAdapter && Icon.Element != ESpellElement::None ? GetElementBadge(Icon.Element) : nullptr;
 }
 

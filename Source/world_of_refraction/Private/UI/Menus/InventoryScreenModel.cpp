@@ -82,7 +82,8 @@ namespace InventoryScreenBuild
 		{
 			Tile.Note = LOCTEXT("NoteWorn", "Equipped.");
 		}
-		// D-208
+		// S-33i-b: the piece's own HP and Defence, then its rolled bonus line (D-208)
+		WoRLoadoutScreen::AddApparelStatDetails(Entry, Tile.Details);
 		const FText Bonus = ApparelBonusLine::GetText(Entry.BonusLine);
 		if (!Bonus.IsEmpty())
 		{
@@ -270,6 +271,11 @@ namespace InventoryScreenBuild
 		const bool bAnyCan = Receivers.ContainsByPredicate([](const FInventoryScreenReceiver &Receiver) { return Receiver.Refusal.IsEmpty(); });
 		return bAnyCan ? FText::GetEmpty() : Receivers[0].Refusal;
 	}
+}
+
+FInventoryScreenTile WoRInventoryScreen::BuildApparelTile(const FApparelEntry &Entry, const UInventoryComponent &Inventory)
+{
+	return InventoryScreenBuild::MakeApparelTile(Entry, Inventory);
 }
 
 const TArray<EInventoryScreenTab> &WoRInventoryScreen::GetTabs()
