@@ -82,17 +82,8 @@ namespace InventoryScreenBuild
 		{
 			Tile.Note = LOCTEXT("NoteWorn", "Equipped.");
 		}
-		// S-33i-b: the piece's own HP and Defence (its asset's lines and its roll), then its rolled bonus line (D-208)
-		const FEquipmentStatBonus Lines = Entry.GetStatLines();
-		for (const TPair<FText, int32> &Line : {TPair<FText, int32>(LOCTEXT("DetailMaxHP", "Max HP"), Lines.BonusMaxHP),
-												TPair<FText, int32>(LOCTEXT("DetailDefence", "Defence"), Lines.BonusDefense)})
-		{
-			if (Line.Value != 0)
-			{
-				Tile.Details.Add({Line.Key, FText::Format(LOCTEXT("DetailSigned", "{0}{1}"), FText::FromString(Line.Value > 0 ? TEXT("+") : TEXT("")),
-														  FText::AsNumber(Line.Value))});
-			}
-		}
+		// S-33i-b: the piece's own HP and Defence, then its rolled bonus line (D-208)
+		WoRLoadoutScreen::AddApparelStatDetails(Entry, Tile.Details);
 		const FText Bonus = ApparelBonusLine::GetText(Entry.BonusLine);
 		if (!Bonus.IsEmpty())
 		{
