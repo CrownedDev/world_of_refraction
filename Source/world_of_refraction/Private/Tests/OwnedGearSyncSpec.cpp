@@ -4,6 +4,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "Character/CharacterDataComponent.h"
 #include "Currency/CurrencyComponent.h"
 #include "Currency/EconomyService.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
@@ -12,6 +13,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
+#include "Pool/PoolSubsystem.h"
 
 namespace
 {
@@ -156,6 +158,32 @@ void FOwnedGearSyncSpec::Define()
 		TestTrue(TEXT("Levelled"), Economy->LevelUpWeapon(Owner, SwordId));
 		TestEqual(TEXT("Loadout 0 shows the new tier"), SlotIn(0).Tier, OWNED_SYNC_LEVELLED_TIER);
 		TestEqual(TEXT("Loadout 1 shows the new tier"), SlotIn(1).Tier, OWNED_SYNC_LEVELLED_TIER);
+	});
+
+	It("S-71: raises the member's own home piece in its pool record, and refuses another member's", [this]()
+	{
+		if (!Inventory || !Sword) return;
+		UEconomyService *Economy = TestWorld->GetSubsystem<UEconomyService>();
+		UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
+		UCurrencyComponent *Wallet = Owner->FindComponentByClass<UCurrencyComponent>();
+		const FName Key = UPoolSubsystem::GetCharacterKey(Owner->FindComponentByClass<UCharacterDataComponent>());
+		if (!TestNotNull(TEXT("EconomyService"), Economy) || !TestNotNull(TEXT("Pool"), Pool) || !TestNotNull(TEXT("Wallet"), Wallet) || !TestFalse(TEXT("a key"), Key.IsNone())) return;
+		FWeaponInventoryEntry Home = FWeaponInventoryEntry::CreateFromWeapon(Sword);
+		FWeaponInventoryEntry Theirs = FWeaponInventoryEntry::CreateFromWeapon(Sword);
+		Home.PersistentID = FGuid::NewGuid();
+		Theirs.PersistentID = FGuid::NewGuid();
+		Pool->AddWeaponToPool(Home);
+		Pool->AddWeaponToPool(Theirs);
+		Pool->SetGearOwner(Home.PersistentID, Key);
+		Pool->SetGearOwner(Theirs.PersistentID, TEXT("SomeoneElse"));
+		Wallet->AddGearEssence(2 * OWNED_SYNC_STEP_GEAR);
+
+		TestFalse(TEXT("another member's piece is refused"), Economy->LevelUpWeapon(Owner, Theirs.PersistentID));
+		TestTrue(TEXT("its own home piece, not in the run inventory, is raised"), Economy->LevelUpWeapon(Owner, Home.PersistentID));
+		const FWeaponInventoryEntry *Raised = Pool->FindWeaponInPool(Home.PersistentID);
+		TestEqual(TEXT("the pool record has the new tier"), Raised ? Raised->Tier : EItemTier::F_Tier, OWNED_SYNC_LEVELLED_TIER);
+		const FWeaponInventoryEntry *Untouched = Pool->FindWeaponInPool(Theirs.PersistentID);
+		TestEqual(TEXT("the other's stays"), Untouched ? Untouched->Tier : EItemTier::E_Tier, EItemTier::F_Tier);
 	});
 
 	It("links a primary evolution and takes it out of the loadout when dismantled", [this]()
