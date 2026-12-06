@@ -1793,7 +1793,11 @@ bool UEconomyService::LevelUpApparel(AActor *Owner, FGuid PersistentID)
         return false;
     }
     // UpdateApparel's OnPoolGearChanged refreshes worn copies (UInventoryComponent::HandlePoolGearChanged)
-    Pool->UpdateApparel(Raised);
+    if (!Pool->UpdateApparel(Raised))
+    {
+        UE_LOG(LogTemp, Error, TEXT("[EconomyService] %s: apparel %s left the pool mid-raise; the essence is spent"), Verb, *PersistentID.ToString());
+        return false;
+    }
     UE_LOG(LogTemp, Log, TEXT("[EconomyService] %s: %s's %s raised to %s"), Verb, *OwnerKey.ToString(), *PersistentID.ToString(), *UEnum::GetValueAsString(Raised.Tier));
     // D-100
     MemoryUnlock::UnlockBoundOnLevelUp(GI, Raised.Apparel, Raised.Tier);

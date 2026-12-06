@@ -319,6 +319,10 @@ void UPoolSubsystem::ResetClassDefaultKit(FName CharacterKey, const FClassDefaul
 		{
 			Freed += AttachToApparel(ID, FRuntimeAttachedItem()) ? 1 : 0;
 			Apparel = FindApparelInPool(ID);
+			if (!Apparel)
+			{
+				continue;
+			}
 		}
 		FApparelEntry Reset = *Apparel;
 		Reset.Tier = KitTier(*this, Reset.Apparel, FApparelEntry::CreateFromApparel(Reset.Apparel).Tier);
