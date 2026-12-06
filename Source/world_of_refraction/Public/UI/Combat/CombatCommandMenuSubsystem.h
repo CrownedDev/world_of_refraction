@@ -148,10 +148,14 @@ namespace CommandMenuRules
 		return (Current + Step + Count) % Count;
 	}
 
-	// Q-436d
-	inline ETargetType DefaultAnyoneSide(bool bEnemiesToPick, bool bAlliesToPick)
+	// Q-436d; a restore (a health potion, Q-S13 / S-13b) opens on the allies so it starts on the one most in need (S-83)
+	inline ETargetType DefaultAnyoneSide(bool bEnemiesToPick, bool bAlliesToPick, bool bRestore = false)
 	{
-		return (bEnemiesToPick || !bAlliesToPick) ? ETargetType::Enemy : ETargetType::Ally;
+		if (bAlliesToPick && (bRestore || !bEnemiesToPick))
+		{
+			return ETargetType::Ally;
+		}
+		return ETargetType::Enemy;
 	}
 
 	// Q-436d
