@@ -49,7 +49,7 @@ namespace BattleCommandMenuStyle
 	constexpr float CornerRadius = 6.0f;
 	constexpr float KeyCapSize = 22.0f;
 	constexpr float KeyCapOutline = 1.5f;
-	constexpr float IconSize = 20.0f;
+	constexpr float IconSize = 24.0f;
 	constexpr float InnerGap = 8.0f;
 	constexpr float MaxListHeight = 600.0f;
 	constexpr float HintGap = 6.0f;
@@ -1374,7 +1374,8 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		}
 		Cap->SetRenderOpacity(Row.bEnabled ? 1.0f : GreyedKeyCapOpacity);
 
-		Icon->SetVisibility(Row.Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		// S-75: an item row with no icon keeps the slot, so its name lines up with the rest
+		Icon->SetVisibility(Row.Icon ? ESlateVisibility::HitTestInvisible : bFooter ? ESlateVisibility::Collapsed : ESlateVisibility::Hidden);
 		if (Row.Icon)
 		{
 			Icon->SetBrushFromTexture(Row.Icon);
