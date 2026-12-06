@@ -32,6 +32,9 @@ namespace ApproachWarp
 	/** S-74: how much farther out a sized target is struck from: its capsule radius grown by its scale (0 at 1.0 or for a non-character). */
 	WORLD_OF_REFRACTION_API float GetSizeReach(const AActor *Target);
 
+	/** S-74: how far a sized character's centre sits above our size's, so its feet stay on the floor (0 at 1.0 or for a non-character). */
+	WORLD_OF_REFRACTION_API float GetSizeLift(const AActor *Actor);
+
 	WORLD_OF_REFRACTION_API float GetApproachBurstSeconds();
 
 	WORLD_OF_REFRACTION_API FApproachBurst MakeBurst(float Start, float End, float TravelBefore, float TravelAfter, float WarpDistance, float PlayRate,

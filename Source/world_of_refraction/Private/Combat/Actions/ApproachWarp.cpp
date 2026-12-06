@@ -48,6 +48,13 @@ namespace ApproachWarp
 		return Capsule ? FMath::Max(Capsule->GetScaledCapsuleRadius() - Capsule->GetUnscaledCapsuleRadius(), 0.0f) : 0.0f;
 	}
 
+	float GetSizeLift(const AActor *Actor)
+	{
+		const ACharacter *Character = Cast<ACharacter>(Actor);
+		const UCapsuleComponent *Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
+		return Capsule ? FMath::Max(Capsule->GetScaledCapsuleHalfHeight() - Capsule->GetUnscaledCapsuleHalfHeight(), 0.0f) : 0.0f;
+	}
+
 	float GetApproachBurstSeconds()
 	{
 		return FMath::Max(CVarApproachBurstSeconds.GetValueOnGameThread(), 0.0f);
