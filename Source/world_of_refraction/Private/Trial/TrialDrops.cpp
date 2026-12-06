@@ -2,6 +2,7 @@
 #include "Trial/TrialDrops.h"
 
 #include "Algo/Find.h"
+#include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "GameFramework/Actor.h"
@@ -131,6 +132,10 @@ bool TrialDrops::Grant(AActor *Owner, const FTrialDrop &Drop)
 	{
 		return Inventory->AddDroppedGear(Cast<UEquipmentDataBase>(Drop.Item), Drop.Tier);
 	}
+	if (UApparelData *Apparel = Cast<UApparelData>(Drop.Item))
+	{
+		return Inventory->AddDroppedApparel(Apparel, Drop.Tier);  // S-78: at the rolled drop tier, as an unworn weapon
+	}
 	return TrialLoot::GrantTo(Owner, Drop.Item);  // D-231
 }
 
@@ -140,7 +145,7 @@ FTrialDropView TrialDrops::MakeView(const FTrialDrop &Drop)
 	View.Tier = Drop.Tier;
 	View.ItemName = Drop.Item ? TrialLoot::GetItemName(Drop.Item) : WoRGameNames::GetCrystalTypeName(Drop.Crystal.Type);
 	View.bPrebuilt = Cast<UPrebuiltFindData>(Drop.Item) != nullptr;
-	View.bIsPiece = IsDropGearPiece(Drop.Item) || View.bPrebuilt;
+	View.bIsPiece = IsDropGearPiece(Drop.Item) || View.bPrebuilt || Cast<UApparelData>(Drop.Item);  // S-78: an apparel piece arrives empty
 	View.bIsSkill = Cast<USkillDataBase>(Drop.Item) != nullptr;
 	return View;
 }
