@@ -120,7 +120,7 @@ This page covers the currencies, what a fight and a run pay out, what carries ov
 | # | Rule | Status | Source |
 |---|---|---|---|
 | ER-38 | A fresh pickup of a weapon, adapter or evolution flagged to roll gets a random quality: F 26%, E 22%, D 18%, C 14%, B 10%, A 6%, S 4% (`QUALITY_WEIGHT_*`). Luck tilts the odds toward high grades; at maxed Luck S goes from 4% to about 7% (`QUALITY_LUCK_MAX_TILT` 0.5). Unflagged items are C quality. **B-569:** an enemy's drop in a trial skips this roll and comes at the tier the enemy wore (TrialPoolDesign §6); chests keep it. | In game | `Currency/EconomyYield.h:87-97,173-205`; `Inventory/InventoryComponent.cpp` (`AddGearEntry`, `AddDroppedGear`); `Trial/TrialDrops.cpp` |
-| ER-39 | Trials will have their own loot pools. | In game (`TrialData.h:59-61` Pool tag; `TrialLoot.cpp:74`) | `Trial/TrialData.h:53-58` |
+| ER-39 | Trials will have their own loot pools. **Apparel in a pool drops too (S-78, roadmap G5):** at the drop's tier (a chest: the asset's), with its rolled bonus line (CL-50d), a run find kept per ER-65f. | In game (`TrialData.h:59-61` Pool tag; `TrialLoot.cpp` `CanGrant`, `GrantTo`; `TrialDrops.cpp` `Grant`; `UInventoryComponent::AddDroppedApparel`) | `Trial/TrialData.h:53-58` |
 
 ## The shared pool and presets
 | # | Rule | Status | Source |

@@ -3,12 +3,15 @@
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
+#include "Equipment/Apparel/ApparelBonusLine.h"
+#include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "HAL/IConsoleManager.h"
 #include "Inventory/InventoryComponent.h"
 #include "Pool/PoolSubsystem.h"
+#include "Trial/TrialLoot.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "WoRLog.h"
 
@@ -16,6 +19,8 @@ namespace
 {
 	// TODO: test asset; the same plain sword wor.Debug.TestGear gives.
 	const TCHAR *FOUND_WEAPON_DEFAULT_PATH = TEXT("/Game/Data/Pool/Generic/Weapons/Sword/DA_Weapon_ArmingSword.DA_Weapon_ArmingSword");
+	// TODO: test asset; S-78: in no class kit (S-77)
+	const TCHAR *FOUND_APPAREL_DEFAULT_PATH = TEXT("/Game/Data/Pool/Generic/Apparel/DA_Apparel_TravellersCoat.DA_Apparel_TravellersCoat");
 	constexpr float RUN_END_DEBUG_SCREEN_SECONDS = 8.0f;
 
 	UTrialRunSubsystem *FindRun(UWorld *World)
@@ -110,6 +115,31 @@ FString WoRRunEndDebug::GrantFoundWeapon(UWorld *World, const FString &AssetPath
 						   Pool->IsRunOnly(Found.PersistentID) ? TEXT("yes") : TEXT("NO"));
 }
 
+FString WoRRunEndDebug::GrantFoundApparel(UWorld *World, const FString &AssetPath)
+{
+	const APlayerController *PC = World ? World->GetFirstPlayerController() : nullptr;
+	APawn *Pawn = PC ? PC->GetPawn() : nullptr;
+	const UPoolSubsystem *Pool = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
+	if (!Pawn || !Pool)
+	{
+		return TEXT("no played character and pool here");
+	}
+	const FString Path = AssetPath.IsEmpty() ? FString(FOUND_APPAREL_DEFAULT_PATH) : AssetPath;
+	UApparelData *Apparel = LoadObject<UApparelData>(nullptr, *Path);
+	if (!Apparel)
+	{
+		return FString::Printf(TEXT("%s is not an apparel asset"), *Path);
+	}
+	if (!TrialLoot::GrantTo(Pawn, Apparel) || Pool->GetOwnedApparel().IsEmpty())
+	{
+		return FString::Printf(TEXT("%s refused (no inventory drawing the shared pool)"), *Apparel->GetName());
+	}
+	const FApparelEntry &Found = Pool->GetOwnedApparel().Last();
+	return FString::Printf(TEXT("%s found (%s, bonus %s, run-only %s): wear it at an extract or a boss win to keep it (ER-65f)"), *Apparel->GetName(),
+						   *UEnum::GetValueAsString(Found.Tier), *ApparelBonusLine::GetText(Found.BonusLine).ToString(),
+						   Pool->IsRunOnly(Found.PersistentID) ? TEXT("yes") : TEXT("no, no run is open"));
+}
+
 #if !UE_BUILD_SHIPPING
 namespace
 {
@@ -129,6 +159,15 @@ namespace
 			[](const TArray<FString> &Args, UWorld *World)
 			{
 				ReportRunEnd(WoRRunEndDebug::GrantFoundWeapon(World, Args.IsEmpty() ? FString() : Args[0]));
+			}));
+
+	FAutoConsoleCommandWithWorldAndArgs GGrantFoundApparelCmd(
+		TEXT("wor.Trial.GrantFoundApparel"),
+		TEXT("DEBUG (S-78): the played character finds an apparel piece as a drop or chest gives it. [asset path], default the Traveller's Coat."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
+			[](const TArray<FString> &Args, UWorld *World)
+			{
+				ReportRunEnd(WoRRunEndDebug::GrantFoundApparel(World, Args.IsEmpty() ? FString() : Args[0]));
 			}));
 }
 #endif
