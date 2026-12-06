@@ -201,12 +201,14 @@ FDefenseResult UDefenseSystem::CloseWindow(AActor *Defender, const TCHAR *Reason
 
 	OnDefenseWindowClosed.Broadcast(Defender, Result);
 
-	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense window closed for %s - Type: %d, Success: %s, Damage: %d → %d"),
+	// S-84: a count-based window's hits each took their own matched input at impact; the close's number is only for hits left
+	UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Defense window closed for %s - Type: %d, Success: %s, Damage: %d → %d%s"),
 		   *Defender->GetName(),
 		   static_cast<int32>(State.DefenseChosen),
 		   Result.bSuccess ? TEXT("Yes") : TEXT("No"),
 		   State.BaseDamage,
-		   Result.FinalDamage);
+		   Result.FinalDamage,
+		   State.bCountBasedClose ? TEXT(" (only for hits not landed yet; each landed hit used its own guard)") : TEXT(""));
 
 	return Result;
 }
