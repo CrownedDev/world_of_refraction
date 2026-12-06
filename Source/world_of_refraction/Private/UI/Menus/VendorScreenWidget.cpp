@@ -251,7 +251,7 @@ void UVendorScreenWidget::BuildTree()
 	// S-71: an empty chip's line sits in the panel, where the tiles would be, so the panel doesn't move
 	StockEmptyText = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
 	AddToColumn(GridColumn, StockEmptyText);
-	GridScroll =WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
+	GridScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 	GridScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
 	GridPanel = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass());
 	GridPanel->SetSlotPadding(FMargin(TilePadding));

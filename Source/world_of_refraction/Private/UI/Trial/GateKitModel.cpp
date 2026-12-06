@@ -221,6 +221,7 @@ TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance,
 		return Choices;
 	}
 	// S-71 (D-297.1): what it owns is its pouch and home storage; HoldHomeItems brings from both
+	// shortcut: home storage is shared, so two members can each pick its last stack and the later one starts short; split it per member if that matters.
 	for (const TMap<FCrystalId, int32> *Stacks : {&Pool->GetPouch(MemberKey).Stacks, &Pool->GetCrystals()})
 	{
 		for (const TPair<FCrystalId, int32> &Stack : *Stacks)
