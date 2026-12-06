@@ -126,6 +126,7 @@ TSharedRef<SWidget> ULevelDropWidget::RebuildWidget()
 			AddToColumn(Names, Name);
 			UTextBlock *Sub = MakeText(WidgetTree, SmallFontSize, DimColor);
 			Sub->SetText(GetScalesLine(Pillars[Index]));
+			Sub->SetAutoWrapText(true);  // S-84: a long line (Mind's) wraps in its column, not under the level and next texts
 			AddToColumn(Names, Sub, FMargin(0.0f, LineGap, 0.0f, 0.0f));
 			PillarSubTexts.Add(Sub);
 			AddToRow(Content, Names)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
