@@ -104,10 +104,25 @@ void FApparelDropSpec::Define()
 		const FApparelEntry *Unworn = DropCoat();
 		if (!TestNotNull(TEXT("the unworn coat"), Unworn)) return;
 		const FGuid UnwornID = Unworn->PersistentID;
+		TestTrue(TEXT("a run find is run-only"), Pool->IsRunOnly(WornID) && Pool->IsRunOnly(UnwornID));
 		Pool->EndRunLayer(/*bKeepUpgrades=*/true, /*bKeepRunSockets=*/true, {WornID});
 		TestNotNull(TEXT("the worn coat stays"), Pool->FindApparelInPool(WornID));
 		TestTrue(TEXT("as hub gear"), Pool->IsHubGear(WornID));
 		TestNull(TEXT("the unworn coat goes"), Pool->FindApparelInPool(UnwornID));
+	});
+
+	It("goes at a kept run's real end when nobody wears it, and at a quit", [this]()
+	{
+		if (!Pool || !Actor) return;
+		for (const EPoolRunEnding Ending : {EPoolRunEnding::Kept, EPoolRunEnding::Quit})
+		{
+			Pool->BeginRunLayer();
+			const FApparelEntry *Found = DropCoat();
+			if (!TestNotNull(TEXT("the coat"), Found)) return;
+			const FGuid ID = Found->PersistentID;
+			Pool->CloseRun(Ending);
+			TestNull(TEXT("an unworn find goes (ER-65f, ER-65b)"), Pool->FindApparelInPool(ID));
+		}
 	});
 
 	It("outside a run stays", [this]()

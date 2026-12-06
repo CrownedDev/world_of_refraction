@@ -2289,6 +2289,7 @@ bool UInventoryComponent::AddDroppedApparel(UApparelData *Apparel, EItemTier Tie
     const FGuid ID = Pool->AddApparelToPool(Entry, OwnerKey);
     // D-221
     Pool->MarkRunOnly(ID);
+    Pool->OnPoolGearChanged.Broadcast(ID);  // every member's screens, not only the finder's
     BroadcastInventoryChanged(EInventoryChangeType::Added);
     return true;
 }

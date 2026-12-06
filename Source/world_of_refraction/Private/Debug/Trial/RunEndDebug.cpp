@@ -130,7 +130,7 @@ FString WoRRunEndDebug::GrantFoundApparel(UWorld *World, const FString &AssetPat
 	{
 		return FString::Printf(TEXT("%s is not an apparel asset"), *Path);
 	}
-	if (!TrialLoot::GrantTo(Pawn, Apparel))
+	if (!TrialLoot::GrantTo(Pawn, Apparel) || Pool->GetOwnedApparel().IsEmpty())
 	{
 		return FString::Printf(TEXT("%s refused (no inventory drawing the shared pool)"), *Apparel->GetName());
 	}
