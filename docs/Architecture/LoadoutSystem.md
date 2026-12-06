@@ -437,6 +437,7 @@ same list. `ResetBattleState()` clears `bIsReadyForBattle` and resets item slots
 
 | Date | Change | Branch |
 |------|--------|--------|
+| 2026-12-06 | S-33h (D-306): `StartKitRules::GATE_BASE_CELLS` / `GetGateCellBudget`: the Gate starts every class on 1 cell plus the Void Market's Starting Cells, capped at the class budget; `MakeStartKit` and `WoRGateKitV5::GetCellBudget` share it, and the Gate page fits a loaded pick through MakeStartKit | `feature/S-33h-gate-cells-start-at-1` |
 | 2026-05-17 | Initial documentation | docs/architecture-documentation |
 | 2026-05-19 | Documented the `bRequiresDualWeapon` hard-fail in `FWeaponLoadoutEntry::ValidateAbilities` (dual-only abilities reject `Single` weapons). | feature/weapon-sockets-dual-flag |
 | 2026-05-21 | Inventory redesign merged — `ULoadoutData` and `UCharacterData::DefaultLoadout` deleted; `UInventoryData` is the sole authoring surface and owns the inline `FSavedLoadout` array. `SavedLoadouts` / `ActiveLoadoutIndex` / `MaxSavedLoadouts` moved from `ULoadoutComponent` to `UInventoryComponent`; the loadout component now reads them via `GetInventoryComponent()`. `InitializeFromAsset` and the `bInitializedFromAsset` validation-bypass field removed; `FCombatLoadout::CreateFromSavedLoadout` is the sole runtime factory. Initialization, Validation, Field-table and Integration-Points sections updated. | feature/inventory-refactor |
