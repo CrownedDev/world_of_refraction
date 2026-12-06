@@ -83,17 +83,17 @@
 
 namespace
 {
-	/** B-291: a skill with no montage resolves its impacts / cast at once, defended, instead of waiting for the
-	 *  defense failsafe and landing undefended. Off by default until montage-less content is PIE-checked; the
-	 *  balance simulator turns it on. */
+	/** B-291: a skill with no montage resolves its impacts / cast at once, defended (the balance simulator turns it on).
+	 *  S-80: off, it resolves after MONTAGELESS_RESOLVE_SECONDS with a defense cue, as a montage's impact would; it no
+	 *  longer waits for the 8s failsafe and lands undefended. */
 	TAutoConsoleVariable<bool> CVarCombatInstantImpacts(
 		TEXT("wor.Combat.InstantImpacts"),
 		false,
 		TEXT("1 = a skill with no montage lands each impact (or releases its spell) at once, through the same defense ")
-		TEXT("code as a montage. 0 = it waits for the defense failsafe (lands undefended)."));
+		TEXT("code as a montage. 0 = the same after a short stand-in swing, with a defense cue (S-80)."));
 
-	/** The AI reaction-delay seed a spell window re-opens with, the same as its lumped open. */
-	constexpr float SPELL_WINDOW_REACTION_SEED_SECONDS = 0.3f;
+	/** S-80: a montage-less skill's stand-in swing, so a guard can be timed against it. TODO: tune (Crown). */
+	constexpr float MONTAGELESS_RESOLVE_SECONDS = 1.0f;
 	/** A remaining impact's share of its slice when the window closed without a successful defense. */
 	constexpr float FULL_DAMAGE_SHARE = 1.0f;
 }
@@ -1563,9 +1563,8 @@ void UActionExecutor::ExecuteSpellAsync(AActor *Caster, const FAction &Action, U
 	// lumped path cut; otherwise ResolveImpactDefense's even split (remainder on the first impacts) applies, as for
 	// a burst. Spell->HitCount (the asset field) is NOT touched.
 	//
-	// Double-apply guard: re-opening closes the lumped window, which would fire OnDefenseWindowClosed → apply NOW;
-	// so REMOVE the pending context first (that close becomes a no-op), re-open count-based, then restore it — the
-	// per-impact arrivals become the ONLY apply.
+	// The open window turns count-based in place (S-80: no close + reopen, so no lumped apply and no second window);
+	// the per-impact arrivals are the ONLY apply.
 	const bool bSingleEntrySingleHit = SpellImpactPlan::IsSingleEntrySingleHit(*Spell);
 	const bool bWidenedPerImpact = !bSingleEntrySingleHit && SpellImpactPlan::IsWidened(*Spell);
 	if (bSingleEntrySingleHit || bWidenedPerImpact)
@@ -1582,22 +1581,18 @@ void UActionExecutor::ExecuteSpellAsync(AActor *Caster, const FAction &Action, U
 		}
 		if (UDefenseSystem *DefenseSys = GetDefenseSystem(); DefenseSys && CurrentExecutionContext.IsSet())
 		{
-			TGuardValue<bool> Reopening(bReopeningSpellWindows, true);
 			for (AActor *Target : ValidTargets)
 			{
-				if (FPendingDefenseContext *PDC = CurrentExecutionContext->PendingDefenses.Find(Target))
+				FPendingDefenseContext *PDC = CurrentExecutionContext->PendingDefenses.Find(Target);
+				// S-80: the same window turns count-based (it reopened before: two windows per cast); the close is the
+				// last per-impact arrival, with the 8s failsafe covering cast + flight.
+				if (PDC && DefenseSys->MakeWindowCountBased(Target))
 				{
-					FPendingDefenseContext Saved = *PDC;
-					CurrentExecutionContext->PendingDefenses.Remove(Target); // close-on-reopen → no-op
-					UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's window on %s reopens per impact (%d arrival(s)); its failsafe starts again"),
+					UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's window on %s closes per impact (%d arrival(s))"),
 						   *Spell->Name, *Target->GetName(), Plan.ImpactsPerTarget);
-					// bManualClose makes the real close the per-impact arrivals, with the 8s failsafe covering cast + flight.
-					DefenseSys->OpenDefenseWindow(Caster, Target, FinalSpellSize, FinalDamage,
-												 SPELL_WINDOW_REACTION_SEED_SECONDS, /*bManualClose=*/true);
-					Saved.ExpectedImpacts = Plan.ImpactsPerTarget; // close after the last arrival
-					Saved.HitCount = Plan.ImpactsPerTarget;		   // runtime per-impact count (NOT the asset HitCount)
-					Saved.ImpactsLanded = 0;
-					CurrentExecutionContext->PendingDefenses.Add(Target, Saved);
+					PDC->ExpectedImpacts = Plan.ImpactsPerTarget; // close after the last arrival
+					PDC->HitCount = Plan.ImpactsPerTarget;		  // runtime per-impact count (NOT the asset HitCount)
+					PDC->ImpactsLanded = 0;
 				}
 			}
 		}
@@ -1963,10 +1958,7 @@ void UActionExecutor::OnDefenseWindowClosed(AActor *Defender, const FDefenseResu
 	FPendingDefenseContext *ContextPtr = CurrentExecutionContext->PendingDefenses.Find(Defender);
 	if (!ContextPtr)
 	{
-		if (!bReopeningSpellWindows)
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[ActionExecutor] Defense resolved for unknown target: %s"), *Defender->GetName());
-		}
+		UE_LOG(LogTemp, Warning, TEXT("[ActionExecutor] Defense resolved for unknown target: %s"), *Defender->GetName());
 		return;
 	}
 
@@ -5517,25 +5509,58 @@ void UActionExecutor::BeginSkillExecution(AActor *Actor)
 		UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] No animation to wait for"));
 		if (CVarCombatInstantImpacts.GetValueOnGameThread())
 		{
-			ResolveMontagelessAction(Action);
-			if (!CurrentExecutionContext.IsSet() || AsyncActionSerial != ActionSerial)
-			{
-				// It finished this action (and may have started the next): nothing left to finalize here.
-				if (!CurrentExecutionContext.IsSet())
-				{
-					UnbindActionAnimationEnd(Actor);
-					UnbindCombatNotify(Actor);
-				}
-				return;
-			}
+			FinishMontagelessAction(Actor, ActionSerial);
 		}
-		if (CurrentExecutionContext.IsSet() && CurrentExecutionContext->AreAllDefensesResolved())
+		else
 		{
-			bAllDefensesResolved = true;
+			ScheduleMontagelessResolve(Actor, ActionSerial);
 		}
-		TryFinalizeAsyncAction();
 	}
 	// Otherwise, OnActionAnimationEnded will call TryFinalizeAsyncAction
+}
+
+void UActionExecutor::ScheduleMontagelessResolve(AActor *Actor, int32 ActionSerial)
+{
+	UWorld *World = GetWorld();
+	if (!World)
+	{
+		FinishMontagelessAction(Actor, ActionSerial);
+		return;
+	}
+	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s has no montage: its hits land in %.1fs, defended (S-80)"),
+		   *GetNameSafe(GetCurrentSkillData()), MONTAGELESS_RESOLVE_SECONDS);
+	ScheduleDefenseCue(nullptr, MONTAGELESS_RESOLVE_SECONDS);
+	const TWeakObjectPtr<AActor> WeakActor = Actor;
+	FTimerHandle ResolveHandle;
+	World->GetTimerManager().SetTimer(ResolveHandle, FTimerDelegate::CreateWeakLambda(this, [this, WeakActor, ActionSerial]()
+	{
+		FinishMontagelessAction(WeakActor.Get(), ActionSerial);
+	}), MONTAGELESS_RESOLVE_SECONDS, false);
+}
+
+void UActionExecutor::FinishMontagelessAction(AActor *Actor, int32 ActionSerial)
+{
+	if (!CurrentExecutionContext.IsSet() || !CurrentExecutionContext->bInProgress || AsyncActionSerial != ActionSerial)
+	{
+		return;  // the action ended another way (its failsafe, an interrupt) before the stand-in swing
+	}
+	const FAction Action = CurrentExecutionContext->Action;
+	ResolveMontagelessAction(Action);
+	if (!CurrentExecutionContext.IsSet() || AsyncActionSerial != ActionSerial)
+	{
+		// It finished this action (and may have started the next): nothing left to finalize here.
+		if (!CurrentExecutionContext.IsSet() && Actor)
+		{
+			UnbindActionAnimationEnd(Actor);
+			UnbindCombatNotify(Actor);
+		}
+		return;
+	}
+	if (CurrentExecutionContext->AreAllDefensesResolved())
+	{
+		bAllDefensesResolved = true;
+	}
+	TryFinalizeAsyncAction();
 }
 
 void UActionExecutor::ResolveMontagelessAction(const FAction &Action)

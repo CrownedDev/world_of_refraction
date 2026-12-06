@@ -755,8 +755,13 @@ private:
 
 	/** B-291 (wor.Combat.InstantImpacts 1): a skill with no montage resolves now, the way a montage would. A
 	 *  spell releases its primary cast; an ability lands each expected impact, defended, then its windows close.
-	 *  With the switch off, a montage-less action waits for the defense failsafe and lands undefended, as before. */
+	 *  With the switch off it does the same after a stand-in swing (S-80: it waited for the failsafe, undefended). */
 	void ResolveMontagelessAction(const FAction &Action);
+
+	// S-80: a montage-less action resolves after the stand-in swing, with a defense cue; FinishMontagelessAction is the
+	// resolve and finalize, a no-op once the action ActionSerial began with is gone
+	void ScheduleMontagelessResolve(AActor *Actor, int32 ActionSerial);
+	void FinishMontagelessAction(AActor *Actor, int32 ActionSerial);
 
 	void BindCombatNotify(AActor *Actor);
 	void UnbindCombatNotify(AActor *Actor);
@@ -1110,9 +1115,6 @@ private:
 
 	/** Current async execution context */
 	TOptional<FActionExecutionContext> CurrentExecutionContext;
-
-	/** S-10: a spell re-opens its targets' timer windows as count-based ones; the old window's close is expected. */
-	bool bReopeningSpellWindows = false;
 
 	/** Callback for current async action */
 	FOnActionComplete AsyncActionCallback;
