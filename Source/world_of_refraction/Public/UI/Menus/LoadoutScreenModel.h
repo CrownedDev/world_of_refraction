@@ -135,6 +135,9 @@ namespace WoRLoadoutScreen
 
 	WORLD_OF_REFRACTION_API FLoadoutScreenRow BuildApparelRow(const FApparelEntry &Entry);
 
+	/** S-33i-b: an apparel piece's own Max HP and Defence lines (its asset's and its roll; none when 0), as the Equipment row and the inventory tile show them. */
+	WORLD_OF_REFRACTION_API void AddApparelStatDetails(const FApparelEntry &Entry, TArray<FLoadoutScreenDetail> &Details);
+
 	WORLD_OF_REFRACTION_API TArray<FLoadoutScreenChoice> BuildGearChoices(const FCombatLoadout &Loadout, ECharacterClass Class, const FLoadoutScreenRow &Row,
 																	   const TArray<FWeaponInventoryEntry> &OwnedWeapons, const TArray<FRingInventoryEntry> &OwnedAdapters,
 																	   const TSet<FGuid> &WornElsewhere);

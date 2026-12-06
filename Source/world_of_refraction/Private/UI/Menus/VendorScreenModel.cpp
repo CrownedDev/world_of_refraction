@@ -1113,6 +1113,20 @@ FVendorScreenPage WoRVendorScreen::BuildUpgradePage(UWorld *World, FName Member,
 			Line.Element = Tile->Element;
 			VendorScreenBuild::CopyIcons(*Tile, Line);
 		}
+		const UPoolSubsystem *Pool = Kind == EUpgradeKind::Apparel && World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
+		if (const FApparelEntry *Apparel = Pool && Inventory ? Pool->FindApparelInPool(Row.GearID) : nullptr)
+		{
+			// S-33i-b (S-33i PIE check 2): apparel has no Gear-tab tile row to match, so its line is the inventory's apparel tile
+			const FInventoryScreenTile Tile = WoRInventoryScreen::BuildApparelTile(*Apparel, *Inventory);
+			Line.Name = Tile.Name;
+			Line.KindLine = Tile.KindLine;
+			Line.Element = Tile.Element;
+			VendorScreenBuild::CopyIcons(Tile, Line);
+			Line.bTierBadge = true;  // gear's hex badge, as the weapon and adapter rows (S-31c)
+			Line.Icon.Kind = EWoRIconKind::Apparel;
+			Line.Icon.Element = Tile.Element;
+			Line.Icon.Name = Tile.Name;
+		}
 		if (Line.Row.Tier == EItemTier::S_Tier)
 		{
 			Line.Tier = WoRGameNames::GetTierLetter(EItemTier::S_Tier);
