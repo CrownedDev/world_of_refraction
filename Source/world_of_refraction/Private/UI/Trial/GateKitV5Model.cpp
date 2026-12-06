@@ -964,7 +964,6 @@ static FAutoConsoleCommandWithWorld GGateKitV5PrintCommand(
 	{
 		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 		const UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 		const TOptional<FClassStarterList> List = WoRGateKit::FindStarterList(GI);
 		FString Out = TEXT("[GateKitV5]");
 		for (const FGateKitMember &Member : WoRGateKit::GatherMembers(World))
@@ -973,11 +972,7 @@ static FAutoConsoleCommandWithWorld GGateKitV5PrintCommand(
 			FStartKitPick Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : List ? WoRGateKit::MakeDefaultPick(Member.Class, *List) : FStartKitPick();
 			Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
 			Pick = WoRGateKitV5::FitPickToCells(Member.Class, Pick);  // S-33h-fix: as the screen shows it (UGateKitV5Widget::RefreshData)
-			TMap<FCrystalId, int32> Owned = Pool ? Pool->GetPouch(Member.Key).Stacks : TMap<FCrystalId, int32>();
-			for (const TPair<FCrystalId, int32> &Stored : Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())  // S-71: storage counts as owned
-			{
-				Owned.FindOrAdd(Stored.Key) += Stored.Value;
-			}
+			const TMap<FCrystalId, int32> Owned = WoRGateKit::GetOwnedItems(World, Member.Key, Pick);  // S-71, S-76: as the screen counts it
 			Out += FString::Printf(TEXT("\n%s (%s, %s):%s"), *Member.Name.ToString(), *WoRGameNames::GetCharacterClassName(Member.Class).ToString(),
 								   Kit ? TEXT("set") : TEXT("not set"), *WoRGateKitV5::GetOverviewString(Member.Class, Member.InnateElement, Pick, Owned));
 		}

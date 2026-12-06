@@ -179,7 +179,6 @@ void UGateKitV5Widget::RefreshData()
 	const FGateKitMember *Member = GetMember();
 	const UGameInstance *GI = GetGameInstance();
 	const UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 	const FClassDefaultLoadout *Kit = Member && TrialRun ? TrialRun->GetStartKit(Member->Key) : nullptr;
 	// no member, no picks: the starter table needn't load
 	const TOptional<FClassStarterList> List = Member ? WoRGateKit::FindStarterList(GI) : TOptional<FClassStarterList>();
@@ -194,12 +193,9 @@ void UGateKitV5Widget::RefreshData()
 		Pick = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(Member->Class, Pick));
 		Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
 	}
-	Owned = Member && Pool ? Pool->GetPouch(Member->Key).Stacks : TMap<FCrystalId, int32>();
-	// Q-S33 point 10, S-71 (D-297.1): a member owns its pouch and home storage; run start brings items and gems from both
-	for (const TPair<FCrystalId, int32> &Stored : Member && Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())
-	{
-		Owned.FindOrAdd(Stored.Key) += Stored.Value;
-	}
+	// Q-S33 point 10, S-71 (D-297.1): a member owns its pouch and home storage; run start brings items and gems from both.
+	// S-76: less what the other members' picks take from storage, so the party never picks more than it owns.
+	Owned = Member ? WoRGateKit::GetOwnedItems(GetWorld(), Member->Key, Pick) : TMap<FCrystalId, int32>();
 	Rows = Member ? WoRGateKitV5::BuildOverviewRows(Member->Class, Member->InnateElement, Pick, Owned) : TArray<FLoadoutV6Row>();
 	if (!Rows.IsValidIndex(Row) || Rows[Row].IsHeader())
 	{
