@@ -221,6 +221,7 @@ namespace
 		}
 		FApparelEntry Entry = FApparelEntry::CreateFromApparel(Apparel);
 		Entry.AttachedItem = FRuntimeAttachedItem();
+		Entry.Tier = KitTier(Pool, Apparel, Entry.Tier);  // S-33i: as the starter weapon (MakeKitWeapon)
 		return Pool.AddApparelToPool(Entry, CharacterKey);
 	}
 
@@ -305,14 +306,27 @@ void UPoolSubsystem::ResetClassDefaultKit(FName CharacterKey, const FClassDefaul
 				   *ItemIdentity::GetDisplayName(Gem));
 		}
 	}
-	// shortcut: apparel only has its socket cleared (its crystal goes to storage, AttachToApparel), not its tier reset; kit apparel is F tier and a wipe can't drop it lower.
+	// S-33i (D-304): kit apparel goes back to its asset's tier (plus the Void Market's) like the starter weapon; its socket is freed
+	// (the crystal goes to storage, AttachToApparel); its rolled bonus line stays
 	for (const FGuid &ID : IDs.Apparel)
 	{
 		const FApparelEntry *Apparel = FindApparelInPool(ID);
-		if (Apparel && !Apparel->AttachedItem.IsEmpty())
+		if (!Apparel || !Apparel->Apparel)
+		{
+			continue;
+		}
+		if (!Apparel->AttachedItem.IsEmpty())
 		{
 			Freed += AttachToApparel(ID, FRuntimeAttachedItem()) ? 1 : 0;
+			Apparel = FindApparelInPool(ID);
+			if (!Apparel)
+			{
+				continue;
+			}
 		}
+		FApparelEntry Reset = *Apparel;
+		Reset.Tier = KitTier(*this, Reset.Apparel, FApparelEntry::CreateFromApparel(Reset.Apparel).Tier);
+		UpdateApparel(Reset);
 	}
 	UE_LOG(LogWoRLoadout, Log, TEXT("[ClassDefaults] %s: kit reset to its authored state, %d socketed item(s) back to the inventory (D-221)"),
 		   *CharacterKey.ToString(), Freed);
