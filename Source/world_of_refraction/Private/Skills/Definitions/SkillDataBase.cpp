@@ -328,6 +328,14 @@ void USkillDataBase::PostLoad()
 {
     Super::PostLoad();
 
+    // S-84: a value saved under a retired name (ETargetType::AllEnemies) loads out of range, so the skill finds no target
+    if (static_cast<uint8>(TargetType) > static_cast<uint8>(ETargetType::Anyone))
+    {
+        UE_LOG(LogWoR, Warning, TEXT("%s: TargetType was saved under a retired name; read as Enemy. Set it in the editor and re-save (S-84)"),
+               *GetPathName());
+        TargetType = ETargetType::Enemy;
+    }
+
     if (bTargetAxisMigrated)
     {
         if (TargetType == ETargetType::Enemy)
