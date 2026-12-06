@@ -9,6 +9,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Equipment/Crystals/EvolutionItemData.h"
@@ -988,7 +989,14 @@ FVendorScreenPage WoRVendorScreen::BuildMergePage(UWorld *World, FName Member, c
 
 namespace VendorScreenUpgrade
 {
-	EItemTier OwnedTier(const UInventoryComponent *Inventory, const FGuid &GearID, bool &bOutIsAdapter)
+	enum class EUpgradeKind : uint8
+	{
+		Weapon,
+		Adapter,
+		Apparel
+	};
+
+	EItemTier OwnedTier(const UInventoryComponent *Inventory, const FGuid &GearID, EUpgradeKind &OutKind)
 	{
 		const FWeaponInventoryEntry *Weapon = Inventory ? Inventory->FindOwnedWeapon(GearID) : nullptr;
 		const FRingInventoryEntry *Adapter = Inventory && !Weapon ? Inventory->FindOwnedRing(GearID) : nullptr;
@@ -997,8 +1005,47 @@ namespace VendorScreenUpgrade
 		const UPoolSubsystem *Pool = !Weapon && !Adapter && GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 		Weapon = Pool ? Pool->FindWeaponInPool(GearID) : Weapon;
 		Adapter = Pool && !Weapon ? Pool->FindRingInPool(GearID) : Adapter;
-		bOutIsAdapter = Adapter != nullptr;
-		return Weapon ? Weapon->Tier : Adapter ? Adapter->Tier : EItemTier::F_Tier;
+		// S-33i: apparel lives only in the pool
+		const FApparelEntry *Apparel = Pool && !Weapon && !Adapter ? Pool->FindApparelInPool(GearID) : nullptr;
+		OutKind = Apparel ? EUpgradeKind::Apparel : Adapter ? EUpgradeKind::Adapter : EUpgradeKind::Weapon;
+		return Weapon ? Weapon->Tier : Adapter ? Adapter->Tier : Apparel ? Apparel->Tier : EItemTier::F_Tier;
+	}
+
+	bool LevelUp(UEconomyService &Economy, AActor *Owner, EUpgradeKind Kind, const FGuid &GearID)
+	{
+		switch (Kind)
+		{
+		case EUpgradeKind::Adapter:
+			return Economy.LevelUpRing(Owner, GearID);
+		case EUpgradeKind::Apparel:
+			return Economy.LevelUpApparel(Owner, GearID);
+		default:
+			return Economy.LevelUpWeapon(Owner, GearID);
+		}
+	}
+
+	// S-33i (Q-S69 point 1): the Upgrade page lists the member's apparel after its weapons and adapters; apparel isn't sold or
+	// dismantled, so it isn't in WoRVendorServices::GatherRows
+	TArray<WoRVendorServices::FVendorRow> GatherUpgradeRows(UWorld *World, FName Member)
+	{
+		TArray<WoRVendorServices::FVendorRow> Rows = WoRVendorServices::GatherRows(World, EMerchantType::Blacksmith, EVendorService::Dismantle, Member);
+		const UPoolSubsystem *Pool = World && World->GetGameInstance() ? World->GetGameInstance()->GetSubsystem<UPoolSubsystem>() : nullptr;
+		if (!Pool || Member.IsNone())
+		{
+			return Rows;
+		}
+		for (const FApparelEntry &Apparel : Pool->GetOwnedApparel())
+		{
+			if (Apparel.Apparel && Pool->GetGearOwner(Apparel.PersistentID) == Member)
+			{
+				WoRVendorServices::FVendorRow &Row = Rows.AddDefaulted_GetRef();
+				Row.GearID = Apparel.PersistentID;
+				Row.Count = 1;
+				Row.Tier = Apparel.Tier;
+				Row.Label = FText::FromString(Apparel.Apparel->GetDisplayName());
+			}
+		}
+		return Rows;
 	}
 
 	FText AffordRefusal(const UCurrencyComponent *Wallet, EItemTier From, EItemTier To)
@@ -1046,16 +1093,16 @@ FVendorScreenPage WoRVendorScreen::BuildUpgradePage(UWorld *World, FName Member,
 	AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
 	const UCurrencyComponent *Wallet = CurrencyWallet::FindFor(Owner);
 	const TArray<FInventoryScreenTile> Tiles = WoRInventoryScreen::BuildPage(World, Member, EInventoryScreenTab::Gear).Tiles;
-	for (const WoRVendorServices::FVendorRow &Row : WoRVendorServices::GatherRows(World, EMerchantType::Blacksmith, EVendorService::Dismantle, Member))
+	for (const WoRVendorServices::FVendorRow &Row : GatherUpgradeRows(World, Member))
 	{
 		if (!Row.IsGear())
 		{
 			continue;
 		}
 		FVendorScreenRow &Line = Page.Rows.AddDefaulted_GetRef();
-		bool bAdapter = false;
+		EUpgradeKind Kind = EUpgradeKind::Weapon;
 		Line.Row = Row;
-		Line.Row.Tier = OwnedTier(Inventory, Row.GearID, bAdapter);
+		Line.Row.Tier = OwnedTier(Inventory, Row.GearID, Kind);
 		const EItemTier *Chosen = Targets.Find(Row.GearID);
 		Line.UpgradeTo = StepUpgradeTarget(Line.Row.Tier, Chosen ? *Chosen : Line.Row.Tier, 0);
 		Line.Name = Row.Label;
@@ -1076,8 +1123,11 @@ FVendorScreenPage WoRVendorScreen::BuildUpgradePage(UWorld *World, FName Member,
 		Line.Pay = EssenceText(GetUpgradeCost(Line.Row.Tier, Line.UpgradeTo));
 		Line.Refusal = AffordRefusal(Wallet, Line.Row.Tier, Line.UpgradeTo);
 		Line.Changes.Add({LOCTEXT("ChangeTier", "Tier"), WoRGameNames::GetTierLetter(Line.Row.Tier), WoRGameNames::GetTierLetter(Line.UpgradeTo)});
-		Line.Changes.Add({LOCTEXT("ChangeDismantle", "Dismantles for"), EssenceText(EconomyYield::GetLevelingEssenceYieldForTier(Line.Row.Tier)),
-						  EssenceText(EconomyYield::GetLevelingEssenceYieldForTier(Line.UpgradeTo))});
+		if (Kind != EUpgradeKind::Apparel)  // apparel isn't dismantled
+		{
+			Line.Changes.Add({LOCTEXT("ChangeDismantle", "Dismantles for"), EssenceText(EconomyYield::GetLevelingEssenceYieldForTier(Line.Row.Tier)),
+							  EssenceText(EconomyYield::GetLevelingEssenceYieldForTier(Line.UpgradeTo))});
+		}
 		if (Line.Refusal.IsEmpty())
 		{
 			const int32 Have = Wallet ? Wallet->GetBalance(ECurrencyType::GearEssence) : 0;
@@ -1087,7 +1137,7 @@ FVendorScreenPage WoRVendorScreen::BuildUpgradePage(UWorld *World, FName Member,
 	}
 	if (Page.Rows.IsEmpty())
 	{
-		Page.EmptyNote = LOCTEXT("EmptyUpgrade", "No weapons or adapters of theirs to upgrade.");
+		Page.EmptyNote = LOCTEXT("EmptyUpgrade", "No weapons, adapters or apparel of theirs to upgrade.");
 	}
 	Page.Rule = LOCTEXT("RuleUpgrade", "Each tier costs Dormant Essence; a jump costs every step on the way. Upgraded gear dismantles for more.");
 	return Page;
@@ -1316,8 +1366,8 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		UInventoryComponent *Inventory = WoRGive::FindMemberInventory(World, Member);
 		AActor *Owner = Inventory ? Inventory->GetOwner() : nullptr;
 		UEconomyService *Economy = VendorScreenBuild::EconomyOf(World);
-		bool bAdapter = false;
-		const EItemTier From = VendorScreenUpgrade::OwnedTier(Inventory, Row.Row.GearID, bAdapter);
+		VendorScreenUpgrade::EUpgradeKind Kind = VendorScreenUpgrade::EUpgradeKind::Weapon;
+		const EItemTier From = VendorScreenUpgrade::OwnedTier(Inventory, Row.Row.GearID, Kind);
 		if (TierHelpers::GetTierValue(Row.UpgradeTo) <= TierHelpers::GetTierValue(From))
 		{
 			return FText::Format(LOCTEXT("UpgradeAlreadyThere", "It is already {0}."), WoRGameNames::GetTierLetter(From));
@@ -1329,9 +1379,9 @@ FText WoRVendorScreen::RunService(UWorld *World, AActor *Payer, FName Member, EV
 		}
 		EItemTier Tier = From;
 		while (Economy && TierHelpers::GetTierValue(Tier) < TierHelpers::GetTierValue(Row.UpgradeTo) &&
-			   (bAdapter ? Economy->LevelUpRing(Owner, Row.Row.GearID) : Economy->LevelUpWeapon(Owner, Row.Row.GearID)))
+			   VendorScreenUpgrade::LevelUp(*Economy, Owner, Kind, Row.Row.GearID))
 		{
-			Tier = VendorScreenUpgrade::OwnedTier(Inventory, Row.Row.GearID, bAdapter);
+			Tier = VendorScreenUpgrade::OwnedTier(Inventory, Row.Row.GearID, Kind);
 		}
 		if (Tier == Row.UpgradeTo)
 		{
