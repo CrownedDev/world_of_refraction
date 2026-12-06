@@ -553,6 +553,12 @@ public:
     int32 ReturnHomeHold();
     const TMap<FName, TMap<FCrystalId, int32>> &GetRunHomeHold() const { return RunHomeHold; }
     void RestoreRunHomeHold(const TMap<FName, TMap<FCrystalId, int32>> &Saved) { RunHomeHold = Saved; }
+    // S-73 (Q-S73): what HoldHomeItems took from home storage for each pouch; the run's end puts what is left of it back in storage
+    const TMap<FName, TMap<FCrystalId, int32>> &GetRunStoragePull() const { return RunStoragePull; }
+    void RestoreRunStoragePull(const TMap<FName, TMap<FCrystalId, int32>> &Saved) { RunStoragePull = Saved; }
+    /** S-73: home storage less what the run holds there for the pouches (RunHomeHold): what storage lists show during a run. */
+    TMap<FCrystalId, int32> GetFreeStoredCrystals() const;
+    int32 GetRunHeldCount(const FCrystalId &Id) const;
 
     /** OBSOLETE (D-297): starting items come from the inventory (HoldHomeItems); nothing gives run supply now. Q-S6d: gives a run-only supply of an item kind and picks it as a fight item; EndRunLayer takes back what is left. */
     void GiveRunSupply(FName CharacterKey, const FCrystalId &Id, int32 Count);
@@ -752,6 +758,9 @@ private:
     /** Pouch key -> the item kinds and counts waiting in home storage this run (D-297.2).
      *  TODO: per-run state on a game-instance subsystem (D-064); moves with the rest of the run layer in the co-op plumbing. */
     TMap<FName, TMap<FCrystalId, int32>> RunHomeHold;
+
+    /** Pouch key -> the item kinds and counts HoldHomeItems moved from home storage into it this run (S-73). Same TODO as RunHomeHold. */
+    TMap<FName, TMap<FCrystalId, int32>> RunStoragePull;
 
     /** Character key -> its hub skill list while a run uses its run list (BeginRunSkills). */
     UPROPERTY()
