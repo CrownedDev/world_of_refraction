@@ -244,7 +244,9 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 		Row.Icon.Name = WoRGameNames::GetHeldWeaponTypeName(Set.Weapon);
 		// "kind · element": a start weapon has no crystal yet, so no element
 		Row.Line = WoRGameNames::GetHeldWeaponTypeName(Set.Weapon);
-		Row.Chip = MakeChip(LOCTEXT("SkillsChip", "Skills {0}/{1}"), CountFilled(Set.Skills), UClassDefaultLoadoutData::GetStartSetSkillSlots(Set));
+		// S-71 (S-33 PIE check 2): an old save's picks past the places count as the places (MakeStartKit fits them the same way)
+		const int32 Places = UClassDefaultLoadoutData::GetStartSetSkillSlots(Set);
+		Row.Chip = MakeChip(LOCTEXT("SkillsChip", "Skills {0}/{1}"), FMath::Min(CountFilled(Set.Skills), Places), Places);
 	}
 	if (Class != ECharacterClass::Caster)
 	{
@@ -338,6 +340,17 @@ FLoadoutV6SetView WoRGateKitV5::BuildSetView(ECharacterClass Class, ESpellElemen
 		AddPiece(View, LOCTEXT("PlaceMainHand", "Main hand"), FText::FromString(Set.Weapon->GetDisplayName()));
 		AddPiece(View, LOCTEXT("PlaceOffHand", "Off hand"), Set.OffHand ? FText::FromString(Set.OffHand->GetDisplayName()) : FText::GetEmpty());
 		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), bCrystal ? FText::FromString(ItemIdentity::GetDisplayName(Set.Crystal)) : FText::GetEmpty());
+		if (bCrystal)
+		{
+			// S-71: the Augment shows the gem (as its picker tile does), not the weapon
+			FLoadoutV2Icon &GemIcon = View.Pieces.Last().Icon;
+			GemIcon = WoRIcons::MakeItemEffectIcon(Set.Crystal);
+			if (GemIcon.Kind == EWoRIconKind::None)
+			{
+				GemIcon.Kind = EWoRIconKind::LooseGem;
+				GemIcon.Element = ItemIdentity::GetElement(Set.Crystal);
+			}
+		}
 		AddPiece(View, LOCTEXT("PlaceAugment", "Augment"), FText::GetEmpty());
 		AddStats(View, WoRLoadoutV2::BuildWeaponDetails(AsOwned(Set.Weapon), /*bSimple=*/true));
 		// the set's element is its crystal's (a start weapon has none of its own)

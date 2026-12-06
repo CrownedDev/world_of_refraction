@@ -122,6 +122,16 @@ UVendorScreenWidget::UVendorScreenWidget(const FObjectInitializer &ObjectInitial
 	SetIsFocusable(true);
 }
 
+FText UVendorScreenWidget::GetLineAboveStock() const
+{
+	return EmptyText && EmptyText->GetVisibility() != ESlateVisibility::Collapsed ? EmptyText->GetText() : FText::GetEmpty();
+}
+
+FText UVendorScreenWidget::GetStockEmptyLine() const
+{
+	return StockEmptyText && StockEmptyText->GetVisibility() != ESlateVisibility::Collapsed ? StockEmptyText->GetText() : FText::GetEmpty();
+}
+
 FText UVendorScreenWidget::GetRuleLine() const
 {
 	return RuleText && RuleText->GetVisibility() != ESlateVisibility::Collapsed ? RuleText->GetText() : FText::GetEmpty();
@@ -238,6 +248,9 @@ void UVendorScreenWidget::BuildTree()
 	AddToColumn(GridColumn, GridHeader, FMargin(0.0f, 0.0f, 0.0f, LineGap));
 	FilterRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass());
 	AddToColumn(GridColumn, FilterRow, FMargin(0.0f, 0.0f, 0.0f, SectionGap));
+	// S-71: an empty chip's line sits in the panel, where the tiles would be, so the panel doesn't move
+	StockEmptyText = MakeWrappedText(WidgetTree, LineFontSize, DimColor);
+	AddToColumn(GridColumn, StockEmptyText);
 	GridScroll = WidgetTree->ConstructWidget<UScrollBox>(UScrollBox::StaticClass());
 	GridScroll->SetScrollBarVisibility(ESlateVisibility::Visible);
 	GridPanel = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass());
@@ -673,9 +686,11 @@ void UVendorScreenWidget::RefreshData()
 		}
 	}
 	const bool bFilteredOut = IsTileGrid() && ShownRows.IsEmpty() && !Page.Rows.IsEmpty();
-	const FText AboveRows = bFilteredOut ? LOCTEXT("EmptyFilter", "None of this kind here.") : Page.EmptyNote.IsEmpty() ? Page.Intro : Page.EmptyNote;
+	const FText AboveRows = Page.EmptyNote.IsEmpty() ? Page.Intro : Page.EmptyNote;
 	EmptyText->SetText(AboveRows);
 	SetShown(EmptyText, !AboveRows.IsEmpty());
+	StockEmptyText->SetText(LOCTEXT("EmptyFilter", "None of this kind here."));
+	SetShown(StockEmptyText, bFilteredOut);
 	FText Hints;
 	switch (GetTab())
 	{

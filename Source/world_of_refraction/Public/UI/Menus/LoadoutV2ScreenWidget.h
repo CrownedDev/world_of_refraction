@@ -218,6 +218,8 @@ public:
 	static constexpr int32 ACTION_SELL = 2;
 	// Q-655
 	static constexpr int32 ACTION_PIECE = 3;
+	// S-71: Convert to Essence's button when the shared verbs offer it (WoRInventoryScreen::BuildVerbs), else INDEX_NONE
+	int32 GetConvertAction() const { return InvConvertAction; }
 	bool IsInventoryPieceAsked() const;
 	EInventoryScreenTab GetInventoryTab() const { return InvTab; }
 	EInventoryScreenSort GetInventorySort() const { return InvSort; }
@@ -495,6 +497,8 @@ private:
 	TArray<TObjectPtr<UTextBlock>> RightButtonReasons;
 	TArray<FLoadoutScreenDetail> InvFacts;
 	TArray<FInventoryAction> InvActions;
+	int32 InvConvertAction = INDEX_NONE;
+	void PressConvertToEssence();
 	bool bGiving = false;
 	int32 GiveSelected = 0;
 	FGuid PendingEquipGear;

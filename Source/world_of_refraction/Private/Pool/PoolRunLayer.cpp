@@ -781,6 +781,21 @@ void UPoolSubsystem::HoldHomeItems(FName CharacterKey, TConstArrayView<FCrystalI
             Brought += Keep;
         }
     }
+    // S-71 (D-297.1): a pick the pouch can't fill comes from home storage, never from what another member holds home for this run
+    for (const TPair<FCrystalId, int32> &Want : Bring)
+    {
+        int32 Free = GetStoredCount(Want.Key);
+        for (const TPair<FName, TMap<FCrystalId, int32>> &Hold : RunHomeHold)
+        {
+            Free -= Hold.Value.FindRef(Want.Key);
+        }
+        const int32 Pull = FMath::Min(Want.Value - Stacks.FindRef(Want.Key), Free);
+        if (Pull > 0 && MoveToCarried(CharacterKey, Want.Key, Pull))
+        {
+            SetFightItem(CharacterKey, Want.Key, true);
+            Brought += Pull;
+        }
+    }
     if (Held.IsEmpty())
     {
         RunHomeHold.Remove(CharacterKey);

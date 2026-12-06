@@ -6,7 +6,9 @@
 #include "WoRTestWorld.h"
 #include "Equipment/FRuntimeAttachedItem.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Kismet/GameplayStatics.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
 #include "Memory/MemoryData.h"
 #include "Pool/PoolSubsystem.h"
 #include "Save/SaveSubsystem.h"
@@ -148,6 +150,31 @@ void FRunLayerSaveSpec::Define()
 		Pool->EndRunLayer();
 		TestEqual(TEXT("the end puts it back in the pouch"), Pool->GetCarriedCount(Owner, Gem), Held);
 		TestEqual(TEXT("storage empty"), Pool->GetStoredCount(Gem), 0);
+	});
+
+	It("S-71 (D-297.1): a pick the pouch can't fill comes from home storage, never from another member's hold", [this]()
+	{
+		FWoRTestWorld World;
+		if (!TestTrue(TEXT("World"), World.Create())) return;
+		UPoolSubsystem *Pool = World.GetSubsystem<UPoolSubsystem>();
+		const UVoidMarketSubsystem *Market = World.GetSubsystem<UVoidMarketSubsystem>();
+		if (!TestNotNull(TEXT("Pool"), Pool)) return;
+		const FName Picker = TEXT("StoragePicker");
+		const FName Other = TEXT("StorageOther");
+		const FCrystalId Gem(ECrystalType::Garnet, EItemTier::F_Tier);
+		const int32 Cap = StartKitRules::GetStartItemCap(Gem.Tier) + (Market ? Market->GetExtraItemSupply() : 0);
+		const int32 OtherHeld = 2;
+		Pool->CarryOrStore(Picker, Gem, Cap + 1);
+		if (!TestTrue(TEXT("the picker carries 1, the rest in storage"), Pool->MoveToStorage(Picker, Gem, Cap))) return;
+		Pool->CarryOrStore(Other, Gem, OtherHeld);
+		Pool->BeginRunLayer();
+		Pool->HoldHomeItems(Other, {});
+		TestEqual(TEXT("the other member's garnets wait at home"), Pool->GetStoredCount(Gem), Cap + OtherHeld);
+		Pool->HoldHomeItems(Picker, {Gem});
+		TestEqual(TEXT("the picker brings its cap: 1 from the pouch, the rest from storage"), Pool->GetCarriedCount(Picker, Gem), Cap);
+		TestEqual(TEXT("storage keeps the other's hold and the picker's leftover"), Pool->GetStoredCount(Gem), OtherHeld + 1);
+		Pool->EndRunLayer();
+		TestEqual(TEXT("the other's hold goes back to it"), Pool->GetCarriedCount(Other, Gem), OtherHeld);
 	});
 
 	It("saves no run layer when none is open", [this]()

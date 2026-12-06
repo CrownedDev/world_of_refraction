@@ -992,6 +992,11 @@ namespace VendorScreenUpgrade
 	{
 		const FWeaponInventoryEntry *Weapon = Inventory ? Inventory->FindOwnedWeapon(GearID) : nullptr;
 		const FRingInventoryEntry *Adapter = Inventory && !Weapon ? Inventory->FindOwnedRing(GearID) : nullptr;
+		// S-71 (S-69 PIE check 6): a home piece in a run isn't in the run's inventory; its owner record is the pool's (as UEconomyService::LevelUpOwnedGear)
+		const UGameInstance *GI = Inventory && Inventory->GetWorld() ? Inventory->GetWorld()->GetGameInstance() : nullptr;
+		const UPoolSubsystem *Pool = !Weapon && !Adapter && GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+		Weapon = Pool ? Pool->FindWeaponInPool(GearID) : Weapon;
+		Adapter = Pool && !Weapon ? Pool->FindRingInPool(GearID) : Adapter;
 		bOutIsAdapter = Adapter != nullptr;
 		return Weapon ? Weapon->Tier : Adapter ? Adapter->Tier : EItemTier::F_Tier;
 	}
