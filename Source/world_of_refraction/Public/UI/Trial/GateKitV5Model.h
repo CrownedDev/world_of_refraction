@@ -50,6 +50,13 @@ namespace WoRGateKitV5
 	/** S-33f (D-293.1): the class's budget plus the Void Market's extra cells (Pick.ExtraCells). */
 	WORLD_OF_REFRACTION_API int32 GetCellBudget(ECharacterClass Class, const FStartKitPick &Pick);
 
+	/** S-33h-fix (D-306): a pick over its cells becomes what they buy (MakeStartKit's order); one within them is kept as it is, so
+	 *  nothing is reshuffled. Pick.ExtraCells must be set. */
+	WORLD_OF_REFRACTION_API FStartKitPick FitPickToCells(ECharacterClass Class, const FStartKitPick &Pick);
+
+	/** S-33h-fix: a saved start kit fitted the same way, for the run start (a kit saved under the old budget of 5). */
+	WORLD_OF_REFRACTION_API FClassDefaultLoadout FitKitToCells(ECharacterClass Class, const FClassDefaultLoadout &Kit, int32 ExtraCells);
+
 	/** S-33f (D-293.1): the cells left for more starting gear (GetCellBudget less GetCellsUsed). */
 	WORLD_OF_REFRACTION_API int32 GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick);
 
