@@ -7,6 +7,7 @@
 #include "Combat/Actions/ActionStructs.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Loadout/LoadoutConstants.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Trial/TrialRunSubsystem.h"
@@ -127,7 +128,8 @@ void FGateKitSpec::Define()
 	{
 		for (const ECharacterClass Class : {ECharacterClass::Generic, ECharacterClass::Resonator, ECharacterClass::Caster})
 		{
-			const FStartKitPick Pick = WoRGateKit::MakeDefaultPick(Class, List);
+			FStartKitPick Pick = WoRGateKit::MakeDefaultPick(Class, List);
+			Pick.ExtraCells = LoadoutConstants::LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;  // D-306: every rank bought, so the whole pick fits
 			const FStartKitPick Back = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(Class, Pick));
 			TestTrue(FString::Printf(TEXT("%d: the same picks"), static_cast<int32>(Class)),
 					 Back.Weapon == Pick.Weapon && Back.Skills == Pick.Skills && Back.Adapters == Pick.Adapters && Back.Spells == Pick.Spells);

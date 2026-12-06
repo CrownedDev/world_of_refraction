@@ -11,6 +11,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/GearGive.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
+#include "Loadout/LoadoutConstants.h"
 #include "Loadout/LoadoutRules.h"
 #include "Loadout/WornGear.h"
 #include "Pool/PoolSubsystem.h"
@@ -215,7 +216,9 @@ void FClassDefaultKitSpec::Define()
 			Pick.Spells.Add(NewObject<USpellData>(GetTransientPackage()));
 		}
 
-		// D-293.1: cells buy starting gear: the weapon, then rings, within the class's limits and cells (D-287 costs)
+		// D-293.1: cells buy starting gear: the weapon, then rings, within the class's limits and cells (D-287 costs);
+		// D-306: every Starting Cells rank bought, so the Gate has the class's full budget and only its limits cut
+		Pick.ExtraCells = LoadoutConstants::LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;
 		const FLoadoutClassLimits GenericLimits = LoadoutClassTable::Get(ECharacterClass::Generic);
 		const FClassDefaultLoadout Generic = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, Pick);
 		if (TestEqual(TEXT("Generic: its weapon, then one ring (its adapter limit)"), Generic.Pieces.Num(), WornGearLayout::FIRST_ADAPTER_INDEX + GenericLimits.MaxAdapters))
@@ -238,6 +241,7 @@ void FClassDefaultKitSpec::Define()
 		}
 		FStartKitPick RingsOnly;
 		RingsOnly.Adapters = Pick.Adapters;
+		RingsOnly.ExtraCells = Pick.ExtraCells;
 		TestEqual(TEXT("rings alone: one per cell, up to the Resonator's limit"), UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Resonator, RingsOnly).Pieces.Num(),
 				  WornGearLayout::FIRST_ADAPTER_INDEX + FMath::Min(Pick.Adapters.Num(), FMath::Min(ResonatorLimits.MaxAdapters, ResonatorLimits.Budget / ResonatorLimits.AdapterCost)));
 
