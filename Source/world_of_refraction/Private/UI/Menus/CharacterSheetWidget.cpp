@@ -349,7 +349,7 @@ void UCharacterSheetWidget::Refresh()
 
 	const FPauseMenuMember &Who = Page.Who;
 	const FText ValueFormat = LOCTEXT("VitalValue", "{0} / {1}");
-	SetIcon(ElementBadge, WoRIcons::Find(Who.ElementIcon), /*bKeepSpace=*/true);
+	SetIcon(ElementBadge, WoRIcons::Find(Who.ElementIcon), /*bKeepSpace=*/false); // S-75: a blank badge (Generic) leaves no gap
 	NameText->SetText(Who.Tier.IsEmpty() ? Who.Name : FText::Format(LOCTEXT("NameAndTier", "{0} ({1})"), Who.Name, Who.Tier));
 	ClassLineText->SetText(Who.SheetLine);  // D-254
 	HPBar->SetPercent(Who.MaxHP > 0 ? static_cast<float>(Who.HP) / Who.MaxHP : 0.0f);
