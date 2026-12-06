@@ -634,6 +634,8 @@ void UTrialRunSubsystem::EnterEncounter(UTrialData *Trial, const TArray<UCharact
     if (LeaderPawn)
     {
         SetPendingFightSpot(LeaderPawn->GetActorLocation());
+        // S-81, D-002: a won fight goes on where it began (a wipe moves it to the last rest spot, D-155)
+        SetPendingReturnStand(LeaderPawn->GetActorTransform());
     }
 
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] Entering encounter %d v %d -> %s (return %s)"),

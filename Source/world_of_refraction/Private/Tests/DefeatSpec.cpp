@@ -261,6 +261,22 @@ void FDefeatSpec::Define()
 		TestTrue(TEXT("the 3rd loss ends it"), WoRDefeat::ApplyWipe(TestWorld->GetWorld(), EEncounterRank::Boss, {}).bRunEnds);
 	});
 
+	It("returns the party to the last rest spot after a wipe, or the trial's start before any (S-81, D-155)", [this]()
+	{
+		if (!TestNotNull(TEXT("Run"), Run)) return;
+		const FTransform FightSpot(DEFEAT_FALL_SPOT);
+		const FTransform Rested(DEFEAT_LATER_FALL_SPOT);
+		FTransform Stand;
+		Run->SetPendingReturnStand(FightSpot);  // as entering a fight does
+		WoRDefeat::ApplyWipe(TestWorld->GetWorld(), EEncounterRank::Normal, {});
+		TestFalse(TEXT("no rest spot used: no return stand, so the trial's start"), Run->ConsumePendingReturnStand(Stand));
+		Run->NoteRestStand(Rested);
+		Run->SetPendingReturnStand(FightSpot);
+		WoRDefeat::ApplyWipe(TestWorld->GetWorld(), EEncounterRank::Normal, {});
+		TestTrue(TEXT("back at the rest spot, not the fight's spot"),
+				 Run->ConsumePendingReturnStand(Stand) && Stand.GetLocation().Equals(DEFEAT_LATER_FALL_SPOT, DEFEAT_SPOT_TOLERANCE));
+	});
+
 	It("costs nothing outside a run", [this]()
 	{
 		if (!TestNotNull(TEXT("Run"), Run)) return;

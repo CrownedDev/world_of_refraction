@@ -73,6 +73,16 @@ namespace WoRDefeat
 			UGameInstance *GI = World->GetGameInstance();
 			UPartySessionSubsystem *PartySession = GI ? GI->GetSubsystem<UPartySessionSubsystem>() : nullptr;
 			Result.Revived = PartySession ? PartySession->ReviveFallenMembers() : 0;
+			// S-81, D-155: back at the last rest spot used; before any, the trial's start (not the fight's spot)
+			FTransform Stand;
+			if (Run->GetRestStand(Stand))
+			{
+				Run->SetPendingReturnStand(Stand);
+			}
+			else
+			{
+				Run->ConsumePendingReturnStand(Stand);
+			}
 		}
 		UE_LOG(LogTemp, Log, TEXT("[Defeat] Wipe by a %s enemy: %d Prism(s) dropped (%d lost for good), %d member(s), %d run point(s) lost, %d revived, rest spot '%s'%s"),
 			   *UEnum::GetValueAsString(Rank), Result.PrismsDropped, Result.PrismsLostForGood, MemberKeys.Num(), Result.PointsTaken, Result.Revived,
