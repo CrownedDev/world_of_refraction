@@ -48,6 +48,31 @@ void FSharedStartItemsSpec::Define()
 		Pool->DiscardRunLayer();
 	});
 
+	It("counts the Void Market's extra items in the cap, as the run start brings them, and a kind picked twice once", [this]()
+	{
+		FWoRTestWorld World;
+		if (!TestTrue(TEXT("world"), World.Create())) return;
+		UPoolSubsystem *Pool = World.GetSubsystem<UPoolSubsystem>();
+		if (!TestNotNull(TEXT("pool"), Pool)) return;
+		const FName First = TEXT("ExtraFirst");
+		const FName Second = TEXT("ExtraSecond");
+		const FCrystalId Item(ECrystalType::Garnet, EItemTier::F_Tier);
+		const int32 Extra = 1;
+		const int32 Max = StartKitRules::GetStartItemCap(Item.Tier) + Extra;
+		const int32 Stock = Max + 1;
+		Pool->CarryOrStore(First, Item, Stock);
+		if (!TestTrue(TEXT("all in home storage"), Pool->MoveToStorage(First, Item, Stock))) return;
+
+		TArray<TPair<FName, TArray<FCrystalId>>> PartyPicks;
+		PartyPicks.Emplace(First, TArray<FCrystalId>{Item, Item});
+		PartyPicks.Emplace(Second, TArray<FCrystalId>{Item});
+		TestEqual(TEXT("the max is the cap plus the extra"), WoRGateKitV5::GetItemMax(Item, Extra), Max);
+		TestEqual(TEXT("the first brings the cap plus the extra"),
+				  WoRGateKitV5::GetItemCount(Item, WoRGateKit::GetOwnedItems(*Pool, PartyPicks, First, Extra), Extra), Max);
+		TestEqual(TEXT("its second pick of the same kind takes nothing more: the second gets the rest"),
+				  WoRGateKitV5::GetItemCount(Item, WoRGateKit::GetOwnedItems(*Pool, PartyPicks, Second, Extra), Extra), Stock - Max);
+	});
+
 	It("a member alone owns its pouch and all of home storage", [this]()
 	{
 		FWoRTestWorld World;
