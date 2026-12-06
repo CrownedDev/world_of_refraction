@@ -7,6 +7,7 @@
 #include "WoRAuthority.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/CharacterData.h"
+#include "Equipment/Apparel/ApparelData.h"
 #include "Equipment/Crystals/CrystalInventoryComponent.h"
 #include "Equipment/Crystals/ItemIdentity.h"
 #include "Inventory/InventoryComponent.h"
@@ -1767,6 +1768,37 @@ bool UEconomyService::LevelUpWeapon(AActor *Owner, FGuid PersistentID)
 bool UEconomyService::LevelUpRing(AActor *Owner, FGuid PersistentID)
 {
     return LevelUpOwnedGear<FRingInventoryEntry>(Owner, PersistentID, TEXT("LevelUpRing"));
+}
+
+bool UEconomyService::LevelUpApparel(AActor *Owner, FGuid PersistentID)
+{
+    const TCHAR *Verb = TEXT("LevelUpApparel");
+    UCurrencyComponent *Currency = nullptr;
+    if (!EconomyMayAct(Owner, Verb) || !EconomyFindComponents(Owner, Verb, Currency))
+    {
+        return false;
+    }
+    UGameInstance *GI = Owner->GetGameInstance();
+    UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+    const FName OwnerKey = UPoolSubsystem::GetCharacterKey(Owner->FindComponentByClass<UCharacterDataComponent>());
+    const FApparelEntry *Owned = Pool && !OwnerKey.IsNone() && Pool->GetGearOwner(PersistentID) == OwnerKey ? Pool->FindApparelInPool(PersistentID) : nullptr;
+    if (!Owned || !Owned->Apparel)
+    {
+        UE_LOG(LogTemp, Warning, TEXT("[EconomyService] %s refused: %s owns no apparel %s"), Verb, *Owner->GetName(), *PersistentID.ToString());
+        return false;
+    }
+    FApparelEntry Raised = *Owned;
+    if (!TryLevelUpEntry(Currency, Raised.Tier))
+    {
+        return false;
+    }
+    // UpdateApparel's OnPoolGearChanged refreshes worn copies (UInventoryComponent::HandlePoolGearChanged)
+    Pool->UpdateApparel(Raised);
+    UE_LOG(LogTemp, Log, TEXT("[EconomyService] %s: %s's %s raised to %s"), Verb, *OwnerKey.ToString(), *PersistentID.ToString(), *UEnum::GetValueAsString(Raised.Tier));
+    // D-100
+    MemoryUnlock::UnlockBoundOnLevelUp(GI, Raised.Apparel, Raised.Tier);
+    CheckUpgradeMemories(Owner, Raised.Apparel, nullptr, Raised.Tier);
+    return true;
 }
 
 bool UEconomyService::LevelUpEvolution(AActor *Owner, FGuid InstanceID)

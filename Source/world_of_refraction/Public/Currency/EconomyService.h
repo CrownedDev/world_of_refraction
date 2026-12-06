@@ -223,6 +223,11 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool LevelUpRing(AActor *Owner, FGuid PersistentID);
 
+    /** S-33i (Q-S69 point 1): tier-up an owned APPAREL piece by one step, Gear Essence like a weapon. Apparel lives only in the pool,
+     *  so the owner check is the pool's (GetGearOwner == Owner's character key). */
+    UFUNCTION(BlueprintCallable, Category = "Economy")
+    bool LevelUpApparel(AActor *Owner, FGuid PersistentID);
+
     /** Tier-up an owned EVOLUTION instance by one step → writes the FEvolutionInventoryEntry.Tier on UEvolutionInventoryComponent (identity is InstanceID, not PersistentID). (Q-333) */
     UFUNCTION(BlueprintCallable, Category = "Economy")
     bool LevelUpEvolution(AActor *Owner, FGuid InstanceID);
