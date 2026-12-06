@@ -119,6 +119,23 @@ FDefenseResult UDefenseSystem::CloseDefenseWindow(AActor *Defender)
 	return CloseWindow(Defender, TEXT("by the action"));
 }
 
+bool UDefenseSystem::MakeWindowCountBased(AActor *Defender)
+{
+	FDefenseState *State = Defender ? ActiveDefenseStates.Find(Defender) : nullptr;
+	UWorld *World = GetWorld();
+	if (!State || !World)
+	{
+		return false;
+	}
+	State->bCountBasedClose = true;
+	FTimerHandle &TimerHandle = WindowTimerHandles.FindOrAdd(Defender);
+	World->GetTimerManager().SetTimer(TimerHandle, FTimerDelegate::CreateUObject(this, &UDefenseSystem::OnWindowTimerExpired, Defender),
+									  MaxWindowDuration, false);
+	UE_LOG(LogWoRCombat, Log, TEXT("[DefenseSystem] Window #%d on %s now closes by count; failsafe timer %.2fs"), State->WindowId,
+		   *Defender->GetName(), MaxWindowDuration);
+	return true;
+}
+
 FDefenseResult UDefenseSystem::CloseWindow(AActor *Defender, const TCHAR *Reason)
 {
 	FDefenseResult Result;

@@ -57,6 +57,7 @@ namespace
 	constexpr float PER_IMPACT_SPEC_HALF_PERCENT = 50.0f;
 	constexpr int32 PER_IMPACT_SPEC_ODD_BASE = 41;
 	constexpr int32 PER_IMPACT_SPEC_THIRDS_BASE = 50;
+	constexpr float PER_IMPACT_SPEC_WELL_BEFORE_FAILSAFE = 0.5f;
 
 	void SetPerImpactSpecCVar(const TCHAR *Name, int32 Value)
 	{
@@ -93,6 +94,7 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		TArray<EDefenseType> Defenses;
 		bool bTurnMovedOn = false;
 		int32 AbilityArrivals = 0;
+		int32 WindowsOpened = 0;
 	};
 
 	enum class ECastTwist : uint8
@@ -299,12 +301,91 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		}
 		Outcome.DefendedImpacts = Defenses->ImpactIndices;
 		Outcome.Defenses = Defenses->DefenseTypes;
+		Outcome.WindowsOpened = Defenses->WindowsOpened;
 		Outcome.bTurnMovedOn = Orchestrator->GetCurrentActor() != Hero;
 		Outcome.AbilityArrivals = SumOverInstances(Hero, Skill, [](const UWoRGameplayAbility &Ability)
 		{
 			return Ability.GetAOEResolves() + Ability.GetProjectileEventsResolved();
 		});
 		return Outcome;
+	}
+
+	struct FMontagelessOutcome
+	{
+		bool bRan = false;
+		float SecondsToFirstDefense = 0.0f;
+		TArray<EDefenseType> Defenses;
+		int32 WindowsOpened = 0;
+		bool bTurnMovedOn = false;
+		float FailsafeSeconds = 0.0f;
+	};
+
+	// S-80: a montage-less skill with wor.Combat.InstantImpacts 0, the foe pressing guard every frame its window is open
+	FMontagelessOutcome RunMontageless(USkillDataBase *Skill, float Range)
+	{
+		FMontagelessOutcome Outcome;
+		SetPerImpactSpecCVar(TEXT("wor.Combat.InstantImpacts"), 0);
+		AActor *Hero = nullptr;
+		AActor *Foe = nullptr;
+		if (!Skill || !StartDuel(Range, Hero, Foe))
+		{
+			return Outcome;
+		}
+		UDefenseSystem *Defense = TestWorld->GetSubsystem<UDefenseSystem>();
+		UWorld *World = TestWorld->GetWorld();
+		if (!Defense || !World)
+		{
+			return Outcome;
+		}
+		TStrongObjectPtr<UDefenseOutcomeRecorder> Defenses(NewObject<UDefenseOutcomeRecorder>());
+		Defenses->Listen(Defense, Foe);
+		FAction Action;
+		if (USpellData *AsSpell = Cast<USpellData>(Skill))
+		{
+			Action.ActionType = EActionType::Spell;
+			Action.SpellData = AsSpell;
+		}
+		else
+		{
+			Action.ActionType = EActionType::Ability;
+			Action.SkillData = Skill;
+		}
+		Action.Targets.Add(Foe);
+		const double SubmittedAt = World->GetTimeSeconds();
+		Orchestrator->SubmitActionAsync(Action);
+		for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Defenses->DefenseTypes.IsEmpty(); ++Frame)
+		{
+			if (Defense->IsDefenseWindowOpen(Foe))
+			{
+				Defense->SubmitDefenseInput(Foe, EDefenseType::Block);
+			}
+			TestWorld->Tick();
+		}
+		Outcome.SecondsToFirstDefense = static_cast<float>(World->GetTimeSeconds() - SubmittedAt);
+		for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Orchestrator->GetCurrentActor() == Hero; ++Frame)
+		{
+			TestWorld->Tick();
+		}
+		Outcome.bRan = true;
+		Outcome.Defenses = Defenses->DefenseTypes;
+		Outcome.WindowsOpened = Defenses->WindowsOpened;
+		Outcome.bTurnMovedOn = Orchestrator->GetCurrentActor() != Hero;
+		Outcome.FailsafeSeconds = Defense->MaxWindowDuration;
+		return Outcome;
+	}
+
+	void TestMontagelessGuarded(const TCHAR *What, const FMontagelessOutcome &Outcome)
+	{
+		if (!TestTrue(FString::Printf(TEXT("%s: ran and its hit resolved"), What), Outcome.bRan && Outcome.Defenses.Num() > 0))
+		{
+			return;
+		}
+		TestTrue(FString::Printf(TEXT("%s: the guard counted (%d)"), What, static_cast<int32>(Outcome.Defenses[0])), GuardRules::IsGuard(Outcome.Defenses[0]));
+		TestTrue(FString::Printf(TEXT("%s: landed after a swing (%.2fs), not at once"), What, Outcome.SecondsToFirstDefense), Outcome.SecondsToFirstDefense > 0.0f);
+		TestTrue(FString::Printf(TEXT("%s: landed well before the %.0fs failsafe (%.2fs)"), What, Outcome.FailsafeSeconds, Outcome.SecondsToFirstDefense),
+				 Outcome.SecondsToFirstDefense < Outcome.FailsafeSeconds * PER_IMPACT_SPEC_WELL_BEFORE_FAILSAFE);
+		TestEqual(FString::Printf(TEXT("%s: one guard window"), What), Outcome.WindowsOpened, 1);
+		TestTrue(FString::Printf(TEXT("%s: the turn moved on"), What), Outcome.bTurnMovedOn);
 	}
 
 	bool TestCastLanded(const TCHAR *What, const FCastOutcome &Outcome)
@@ -426,6 +507,7 @@ void FPerImpactDefenseSpec::Define()
 			}
 			TestEqual(TEXT("Two impacts defended, in order"), PerImpact.DefendedImpacts, TArray<int32>({0, 1}));
 			TestEqual(TEXT("Two hits"), PerImpact.Hits.Num(), PER_IMPACT_SPEC_TWO_IMPACTS);
+			TestEqual(TEXT("One guard window for the cast, not a second on the reopen (S-80)"), PerImpact.WindowsOpened, 1);
 			TestTrue(TEXT("The turn moved on"), PerImpact.bTurnMovedOn);
 		});
 
@@ -439,7 +521,20 @@ void FPerImpactDefenseSpec::Define()
 			}
 			TestEqual(TEXT("One impact per entry, in order"), PerImpact.DefendedImpacts, TArray<int32>({0, 1}));
 			TestEqual(TEXT("Two hits"), PerImpact.Hits.Num(), PER_IMPACT_SPEC_TWO_IMPACTS);
+			TestEqual(TEXT("One guard window for the cast (S-80)"), PerImpact.WindowsOpened, 1);
 			TestTrue(TEXT("The turn moved on"), PerImpact.bTurnMovedOn);
+		});
+
+		It("opens one guard window for a one-hit spell (S-80: the reopen made two)", [this]()
+		{
+			Spell = MakeSpell({MakeCastEntry(ESpellDeliveryType::AOE)}, /*HitCount*/ 1);
+			const FCastOutcome OneHit = RunCast(Spell);
+			if (!TestCastLanded(TEXT("One hit"), OneHit))
+			{
+				return;
+			}
+			TestEqual(TEXT("One window"), OneHit.WindowsOpened, 1);
+			TestEqual(TEXT("Its impact defended at the arrival"), OneHit.DefendedImpacts, TArray<int32>({0}));
 		});
 
 		It("lets a guard on impact 1 leave impact 2 untouched", [this]()
@@ -566,6 +661,20 @@ void FPerImpactDefenseSpec::Define()
 			TestEqual(TEXT("Both impacts resolved as fallback impacts, in order"), Defenses->ImpactIndices, TArray<int32>({0, 1}));
 			TestEqual(TEXT("The same damage as impact frames"), FoeHPBefore - CurrentHPOf(Foe), Notified.FoeDamage);
 			TestTrue(TEXT("The action finished (the turn moved on)"), Orchestrator->GetCurrentActor() != Hero);
+		});
+	});
+
+	Describe("with no montage and wor.Combat.InstantImpacts 0 (S-80)", [this]()
+	{
+		It("lands a strike after a short swing a guard can meet, not at the 8s failsafe", [this]()
+		{
+			TestMontagelessGuarded(TEXT("Strike"), RunMontageless(Strike, PER_IMPACT_SPEC_SAME_SPOT));
+		});
+
+		It("lands a one-hit spell (Immolation's shape) after a short swing a guard can meet, not at the 8s failsafe", [this]()
+		{
+			Spell = MakeSpell({MakeCastEntry(ESpellDeliveryType::AOE)}, /*HitCount*/ 1);
+			TestMontagelessGuarded(TEXT("Spell"), RunMontageless(Spell, PER_IMPACT_SPEC_DUEL_RANGE));
 		});
 	});
 }

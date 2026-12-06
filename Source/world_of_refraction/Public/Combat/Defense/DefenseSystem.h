@@ -244,6 +244,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	FDefenseResult CloseDefenseWindow(AActor *Defender);
 
+	/** S-80: the defender's open window stays the same window but closes by count (the action's last impact), its
+	 *  timer now the failsafe; no second open. False when the defender has no open window. */
+	bool MakeWindowCountBased(AActor *Defender);
+
 	void ResetForCombat();
 
 	/**
