@@ -174,7 +174,7 @@ namespace WoRInventoryVerbs
 			};
 			if (bInChest)
 			{
-				AddStacks(Pool->GetCrystals());
+				AddStacks(Pool->GetFreeStoredCrystals());  // S-73: a pouch's items held at home for the run aren't storage's
 				AddStacks(Pool->GetStones());
 			}
 			else
