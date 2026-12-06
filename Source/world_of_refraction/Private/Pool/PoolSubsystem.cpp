@@ -167,6 +167,19 @@ const FApparelEntry *UPoolSubsystem::FindApparelInPool(const FGuid &PersistentID
                                   : nullptr;
 }
 
+bool UPoolSubsystem::UpdateApparel(const FApparelEntry &Entry)
+{
+    FApparelEntry *Existing = Entry.PersistentID.IsValid() ? OwnedApparel.FindByPredicate([&Entry](const FApparelEntry &E) { return E.PersistentID == Entry.PersistentID; })
+                                                           : nullptr;
+    if (!Existing)
+    {
+        return false;
+    }
+    *Existing = Entry;
+    OnPoolGearChanged.Broadcast(Entry.PersistentID);
+    return true;
+}
+
 bool UPoolSubsystem::IsEvolutionSocketedElsewhere(const FGuid &EvolutionID, const FGuid &ExceptApparelID) const
 {
     const auto Holds = [&EvolutionID](const FRuntimeAttachedItem &Item) { return Item.IsEvolution() && Item.Evolution.InstanceID == EvolutionID; };
