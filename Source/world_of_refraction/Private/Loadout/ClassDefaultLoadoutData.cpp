@@ -367,6 +367,7 @@ namespace
 	{
 		FWeaponLoadoutEntry Set;
 		Set.WeaponEntry = FWeaponInventoryEntry::CreateFromWeapon(Pick.Weapon);
+		Set.WeaponEntry.bGateStarter = true;  // D-305: the Gate shows the places the run's minted kit weapon has
 		if (Pick.OffHand)
 		{
 			Set.OffHandEntry = FWeaponInventoryEntry::CreateFromWeapon(Pick.OffHand);

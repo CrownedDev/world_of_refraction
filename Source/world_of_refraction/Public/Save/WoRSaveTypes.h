@@ -576,6 +576,10 @@ struct WORLD_OF_REFRACTION_API FSavedGearDetail
 	UPROPERTY()
 	bool bCrystalRemovable = false;
 
+	/** A Gate starting set's weapon (D-305). New tagged field: an older save reads false; the next run start's kit reset sets it again. */
+	UPROPERTY()
+	bool bGateStarter = false;
+
 	/** OBSOLETE (D-224, B-517; deleted in stage 6): an owned piece holds no picks now (FSavedWornEntry has them).
 	 *  B-351 (D-145): a weapon's skill-slot picks, one ref per slot (an unset ref = the built-in), and whether its
 	 *  one list is active. Empty for an adapter. */

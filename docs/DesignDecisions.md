@@ -1833,6 +1833,12 @@ Reference: Loadout v6 was built the same way (S-58 steps 1-5, Q-S58), which kept
 4. D-177 stands for everything else: Dismantle and Convert to Gold stay at the vendors.
 **Reference:** Diablo III and IV let the player salvage unwanted copies into crafting materials in a few presses from the bag, with no prompt per drop; a quick, well-liked cleanup.
 
+### D-305 — A Gate starting set has at least 2 skill places (2026-12-02)
+**Status:** DECIDED (Crown, 2026-12-02, in chat with the brain: "starting skills keep them at 2") · **Job:** S-33g · **Rule:** CL-20
+1. The starters stay **F tier** (D-303). D-175 gives an F weapon 1 skill place (`ATTACHMENT_SLOTS[0]`, `AugmentStoneConstants.h:15`), so a **Gate starting set** (the weapon set picked at the Gate and minted as the class default kit, D-221) has a floor of **2 skill places**, in the Gate, the hub loadout and the fight alike. A gem's places come **on top** (Q-098).
+2. **The D-175 table is unchanged:** it also sets the attachments of every F weapon. The floor applies only to a starting set: its weapon is marked a Gate starter when the kit is minted or reset (`MakeKitWeapon`, `PoolClassDefaults.cpp`) and on the Gate's own preview (`MakeStartSet`, `ClassDefaultLoadoutData.cpp`), and `WeaponSetRules::GetSetTierSlots` takes the larger of the tier's places and `STARTER_SET_MIN_SKILL_SLOTS`. The mark rides the worn record (`FGearInstance`) and the save (`FSavedGearDetail`).
+3. A starter upgraded past E at the run-start rest spot (D-303) uses its tier's places once they are more than 2.
+
 ### D-304 — A starter's bought tiers don't last past the run (2026-12-02)
 **Status:** DECIDED (Crown, 2026-12-02, in chat with the brain: "no starter upgrades reset") · **Job:** S-69 · **Questions:** Q-S69 point 3
 1. A class default kit piece (an F starter) upgraded at the run-start rest spot is **reset to its asset's tier at the next run start**, as the code already does (`ResetClassDefaultKit`, `TrialRunSubsystem.cpp:338`; `PoolClassDefaults.cpp:96-117`). The tier lasts **this run only**; Essence spent on it is not refunded. This keeps D-221's fresh kit each run.

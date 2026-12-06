@@ -59,6 +59,11 @@ struct WORLD_OF_REFRACTION_API FWeaponInventoryEntry
     UPROPERTY(BlueprintReadOnly, Category = "Weapon")
     bool bCrystalRemovable = false;
 
+    /** A Gate starting set's weapon (a class default kit piece, D-221): its set has at least
+     *  WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS skill places (D-305, WeaponSetRules::GetSetTierSlots). */
+    UPROPERTY(BlueprintReadOnly, Category = "Weapon")
+    bool bGateStarter = false;
+
     /** Spells assigned to this weapon's crystal slots (lost when crystal removed) */
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Weapon")
     TArray<USpellData *> AssignedSpells;
