@@ -20,6 +20,9 @@
 #include "Hub/VoidMarketSubsystem.h"
 #include "Loadout/ClassDefaultLoadoutData.h"
 #include "UI/Trial/GateKitModel.h"
+#include "UI/Trial/GateKitV5Model.h"
+#include "Loadout/LoadoutConstants.h"
+#include "Loadout/LoadoutRules.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
 #include "Loadout/WornGear.h"
@@ -305,6 +308,42 @@ void FTrialClassDefaultsSpec::Define()
 		const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Changed.GearID);
 		TestTrue(TEXT("a changed loadout swaps the weapon"), Weapon && Weapon->Weapon == KitAsset);
 		TestTrue(TEXT("and its skills"), Changed.AssignedAbilities == TArray<TObjectPtr<UAbilityData>>({SecondSkill}));
+		Pool->EndRunLayer();
+	});
+
+	It("S-33h-fix (D-306): a kit saved under the old 5 cells starts the run on what its cells buy, as the Gate shows it", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		const FLoadoutClassLimits Limits = LoadoutClassTable::Get(ECharacterClass::Generic);
+		if (!TestTrue(TEXT("a Generic may carry adapters"), Limits.MaxAdapters > 0)) return;
+		TestEqual(TEXT("no Starting Cells bought"), WoRGateKit::GetExtraCells(Pool->GetGameInstance()), 0);
+		FStartKitPick OldPick;
+		OldPick.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		OldPick.Adapters.Add(NewObject<URingData>(GetTransientPackage()));
+		OldPick.ExtraCells = LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;  // the old 5-cell budget
+		const FClassDefaultLoadout OldKit = UClassDefaultLoadoutData::MakeStartKit(ECharacterClass::Generic, OldPick);
+		const auto CountAdapters = [](const FClassDefaultLoadout &Kit)
+		{ return Kit.Pieces.FilterByPredicate([](const FClassDefaultPiece &Piece) { return Cast<URingData>(Piece.Piece) != nullptr; }).Num(); };
+		if (!TestEqual(TEXT("the old kit holds the weapon and the adapter"), CountAdapters(OldKit), 1)) return;
+		TrialRun->SetStartKit(Key(), OldKit);
+
+		FStartKitPick Gate = WoRGateKit::PickFromKit(OldKit);
+		Gate.ExtraCells = 0;
+		const FStartKitPick Shown = WoRGateKitV5::FitPickToCells(ECharacterClass::Generic, Gate);
+		TestTrue(TEXT("the Gate shows the weapon alone"), Shown.Weapon == OldPick.Weapon && Shown.Adapters.IsEmpty());
+		TestEqual(TEXT("the run's kit is fitted the same"), CountAdapters(WoRGateKitV5::FitKitToCells(ECharacterClass::Generic, OldKit, 0)), 0);
+
+		TrialRun->StartRunGearAndGold();
+		const FWornGear *Worn = Pool->GetWornGear(Key());
+		if (!TestNotNull(TEXT("a record"), Worn)) return;
+		const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Worn->Equipment[WornGearLayout::PRIMARY_INDEX].GearID);
+		TestTrue(TEXT("starts on the weapon its 1 cell buys"), Weapon && Weapon->Weapon == OldPick.Weapon);
+		int32 WornAdapters = 0;
+		for (int32 Index = WornGearLayout::FIRST_ADAPTER_INDEX; Index < Worn->Equipment.Num(); ++Index)
+		{
+			WornAdapters += Pool->FindRingInPool(Worn->Equipment[Index].GearID) ? 1 : 0;
+		}
+		TestEqual(TEXT("not the adapter it has no cell for"), WornAdapters, 0);
 		Pool->EndRunLayer();
 	});
 
