@@ -49,7 +49,7 @@ namespace BattleCommandMenuStyle
 	constexpr float CornerRadius = 6.0f;
 	constexpr float KeyCapSize = 22.0f;
 	constexpr float KeyCapOutline = 1.5f;
-	constexpr float IconSize = 20.0f;
+	constexpr float IconSize = 24.0f;
 	constexpr float InnerGap = 8.0f;
 	constexpr float MaxListHeight = 600.0f;
 	constexpr float HintGap = 6.0f;
@@ -1340,6 +1340,8 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	}
 	const int32 Lit = GetLitRow();
 	const TArray<int32> PageRows = GetPageRows();
+	// S-75: on a page with any icon (Items), a row with none keeps the slot so every name lines up
+	const bool bPageHasIcon = PageRows.ContainsByPredicate([this](int32 Row) { return Rows.IsValidIndex(Row) && Rows[Row].Icon; });
 	for (int32 Index = 0; Index < RowButtons.Num(); ++Index)
 	{
 		UButton *Button = RowButtons[Index];
@@ -1374,7 +1376,8 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		}
 		Cap->SetRenderOpacity(Row.bEnabled ? 1.0f : GreyedKeyCapOpacity);
 
-		Icon->SetVisibility(Row.Icon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+		Icon->SetVisibility(Row.Icon ? ESlateVisibility::HitTestInvisible
+							: (bPageHasIcon && !bFooter) ? ESlateVisibility::Hidden : ESlateVisibility::Collapsed);
 		if (Row.Icon)
 		{
 			Icon->SetBrushFromTexture(Row.Icon);
