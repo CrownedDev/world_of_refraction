@@ -234,6 +234,10 @@ struct WORLD_OF_REFRACTION_API FSavedHomeHold
 
 	UPROPERTY()
 	TArray<FSavedCrystalStack> Stacks;
+
+	/** S-73: what the run brought into this pouch from home storage (UPoolSubsystem::GetRunStoragePull); the unused goes back at run end. */
+	UPROPERTY()
+	TArray<FSavedCrystalStack> FromStorage;
 };
 
 /** A Broken Darkness element's spell pool in a custom loadout. */
