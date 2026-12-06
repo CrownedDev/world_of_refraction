@@ -81,7 +81,7 @@ namespace WoRDefeat
 			}
 			else
 			{
-				Run->ConsumePendingReturnStand(Stand);
+				Run->ClearPendingReturnStand();
 			}
 		}
 		UE_LOG(LogTemp, Log, TEXT("[Defeat] Wipe by a %s enemy: %d Prism(s) dropped (%d lost for good), %d member(s), %d run point(s) lost, %d revived, rest spot '%s'%s"),
