@@ -1823,6 +1823,19 @@ FSavedRun USaveSubsystem::CaptureRun(const UTrialRunSubsystem &TrialRun, int32 R
 				SavedHold.Stacks.Add(SaveCrystalStack(Stack.Key, Stack.Value));
 			}
 		}
+		for (const TPair<FName, TMap<FCrystalId, int32>> &Pull : Pool->GetRunStoragePull())  // S-73
+		{
+			FSavedHomeHold *SavedHold = Saved.RunHomeHold.FindByPredicate([&Pull](const FSavedHomeHold &Each) { return Each.PouchKey == Pull.Key; });
+			if (!SavedHold)
+			{
+				SavedHold = &Saved.RunHomeHold.AddDefaulted_GetRef();
+				SavedHold->PouchKey = Pull.Key;
+			}
+			for (const TPair<FCrystalId, int32> &Stack : Pull.Value)
+			{
+				SavedHold->FromStorage.Add(SaveCrystalStack(Stack.Key, Stack.Value));
+			}
+		}
 	}
 	return Saved;
 }
@@ -1943,18 +1956,25 @@ void USaveSubsystem::RestoreSavedRunLayer(const FSavedRun &Saved, UPoolSubsystem
 	}
 	Pool.RestoreRunSupplyItems(Supply);
 	TMap<FName, TMap<FCrystalId, int32>> HomeHold;  // D-297.2
-	for (const FSavedHomeHold &Hold : Saved.RunHomeHold)
+	TMap<FName, TMap<FCrystalId, int32>> StoragePull;  // S-73
+	const auto RestoreStacks = [](FName PouchKey, const TArray<FSavedCrystalStack> &Stacks, TMap<FName, TMap<FCrystalId, int32>> &Out)
 	{
-		for (const FSavedCrystalStack &Stack : Hold.Stacks)
+		for (const FSavedCrystalStack &Stack : Stacks)
 		{
 			FCrystalId Id;
-			if (!Hold.PouchKey.IsNone() && Stack.Count > 0 && RestoreCrystalId(Stack, Id))
+			if (!PouchKey.IsNone() && Stack.Count > 0 && RestoreCrystalId(Stack, Id))
 			{
-				HomeHold.FindOrAdd(Hold.PouchKey).FindOrAdd(Id) += Stack.Count;
+				Out.FindOrAdd(PouchKey).FindOrAdd(Id) += Stack.Count;
 			}
 		}
+	};
+	for (const FSavedHomeHold &Hold : Saved.RunHomeHold)
+	{
+		RestoreStacks(Hold.PouchKey, Hold.Stacks, HomeHold);
+		RestoreStacks(Hold.PouchKey, Hold.FromStorage, StoragePull);
 	}
 	Pool.RestoreRunHomeHold(HomeHold);
+	Pool.RestoreRunStoragePull(StoragePull);
 }
 
 TArray<FSavedStartKit> USaveSubsystem::CaptureStartKits(const UTrialRunSubsystem &TrialRun)

@@ -344,6 +344,9 @@ void UGateKitV5Widget::MoveGearTab(int32 Delta)
 	// the skills view and the item picker keep the cursor: their grid is the same on every place tab
 	GearTile = IsNumbered() ? GearTile : 0;
 	RefreshGearTiles();
+	// S-73 (S-71 point 8): the gear view's cursor lands on the new tab's ticked piece, as when the view opens
+	const int32 Ticked = IsNumbered() ? INDEX_NONE : GearTiles.IndexOfByPredicate([](const FGateKitV5Tile &Tile) { return Tile.bInSet; });
+	GearTile = Ticked != INDEX_NONE ? Ticked : GearTile;
 	Refresh();
 }
 
