@@ -151,6 +151,25 @@ void FKeyHintsSpec::Define()
 		TestEqual(TEXT("a key label"), Label->GetText().ToString(), FString(TEXT("Z")));
 		WoRKeyHints::SetHint(nullptr, Pattern);
 	});
+
+	It("S-72: draws a menu icon at the size its code asks for, and keeps it once a texture is set", [this]()
+	{
+		FWoRTestWorld World;
+		if (!TestTrue(TEXT("world"), World.Create()))
+		{
+			return;
+		}
+		UWoRTestScreen *Screen = CreateWidget<UWoRTestScreen>(World.GetWorld(), UWoRTestScreen::StaticClass());
+		if (!TestNotNull(TEXT("a screen to own the icon"), Screen) || !TestNotNull(TEXT("its tree"), Screen->WidgetTree.Get()))
+		{
+			return;
+		}
+		constexpr float AskedSize = 72.0f;
+		UImage *Icon = WoRMenuStyle::MakeIcon(Screen->WidgetTree, AskedSize);
+		TestEqual(TEXT("the brush holds the asked size (not the default 32)"), static_cast<float>(Icon->GetBrush().ImageSize.X), AskedSize);
+		WoRMenuStyle::SetIcon(Icon, UTexture2D::CreateTransient(4, 4));
+		TestEqual(TEXT("a texture keeps it"), static_cast<float>(Icon->GetBrush().ImageSize.Y), AskedSize);
+	});
 }
 
 #endif
