@@ -50,6 +50,13 @@ namespace StartKitRules
 	// OBSOLETE (D-297.3): a Refractor no longer gets free run Energy Potions (D-292's 20% refill stays).
 	inline FCrystalId GetRefractorEnergyPotion() { return FCrystalId(ECrystalType::EnergyPotion, EItemTier::F_Tier); }
 
+	// D-306 (S-33h): every class starts the Gate with 1 cell; the Void Market's Starting Cells add to it, never past the class's loadout budget
+	constexpr int32 GATE_BASE_CELLS = 1;
+	inline int32 GetGateCellBudget(int32 ClassBudget, int32 ExtraCells)
+	{
+		return FMath::Min(ClassBudget, GATE_BASE_CELLS + FMath::Max(0, ExtraCells));
+	}
+
 	// D-297.1: how many of one starting item stack a member brings, by the item's tier: F 3 down to S 1. TODO: the caps between F and S (Crown).
 	constexpr int32 START_ITEM_CAP_F = 3;
 	constexpr int32 START_ITEM_CAP_E_TO_B = 2;

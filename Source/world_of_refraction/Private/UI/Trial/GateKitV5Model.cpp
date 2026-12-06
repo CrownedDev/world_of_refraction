@@ -167,7 +167,7 @@ int32 WoRGateKitV5::GetCellsUsed(ECharacterClass Class, const FStartKitPick &Pic
 
 int32 WoRGateKitV5::GetCellBudget(ECharacterClass Class, const FStartKitPick &Pick)
 {
-	return LoadoutClassTable::Get(Class).Budget + Pick.ExtraCells;
+	return StartKitRules::GetGateCellBudget(LoadoutClassTable::Get(Class).Budget, Pick.ExtraCells);  // D-306, as MakeStartKit
 }
 
 int32 WoRGateKitV5::GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick)
