@@ -92,6 +92,32 @@ void FClassDefaultKitSpec::Define()
 		TestFalse(TEXT("and is no kit piece"), Pool->IsClassDefault(First.Pieces[2]));
 	});
 
+	It("S-33i: puts kit apparel back to its asset's F tier at the run-start reset, the same as the starter weapon (D-304)", [this]()
+	{
+		if (!TestNotNull(TEXT("Pool"), Pool)) return;
+		Coat->Tier = EItemTier::F_Tier;
+		const FGuid CoatID = Pool->MintClassDefaultKit(CLASS_KIT_KEY, Kit).Apparel[0];
+		const FApparelEntry *Minted = Pool->FindApparelInPool(CoatID);
+		if (!TestNotNull(TEXT("the coat is owned"), Minted)) return;
+		TestEqual(TEXT("minted at F"), Minted->Tier, EItemTier::F_Tier);
+		TestEqual(TEXT("the character owns it"), Pool->GetGearOwner(CoatID), CLASS_KIT_KEY);
+		const FApparelBonusLine Line = Minted->BonusLine;
+
+		FApparelEntry Raised = *Minted;
+		Raised.Tier = EItemTier::C_Tier;
+		TestTrue(TEXT("raised in the pool"), Pool->UpdateApparel(Raised));
+		Pool->ResetClassDefaultKit(CLASS_KIT_KEY, Kit);
+		const FApparelEntry *Reset = Pool->FindApparelInPool(CoatID);
+		if (!TestNotNull(TEXT("the same coat"), Reset)) return;
+		TestEqual(TEXT("back to F"), Reset->Tier, EItemTier::F_Tier);
+		TestTrue(TEXT("its bonus line stays"), Reset->BonusLine == Line);
+		TestEqual(TEXT("still the character's"), Pool->GetGearOwner(CoatID), CLASS_KIT_KEY);
+
+		FApparelEntry Unknown = *Reset;
+		Unknown.PersistentID = FGuid::NewGuid();
+		TestFalse(TEXT("an update never adds a piece"), Pool->UpdateApparel(Unknown));
+	});
+
 	It("refuses to give a kit piece or put it in the chest", [this]()
 	{
 		if (!TestNotNull(TEXT("Pool"), Pool)) return;
