@@ -114,6 +114,7 @@ void UPoolSubsystem::BeginRunLayer()
     RunInnatePicks.Reset();
     RunSupplyItems.Reset();
     RunHomeHold.Reset();
+    RunStoragePull.Reset();
     bRunLayerActive = true;
     UE_LOG(LogTemp, Log, TEXT("[Pool] Run layer open"));
 }
@@ -128,6 +129,7 @@ void UPoolSubsystem::DiscardRunLayer()
     // D-297.2: a discarded layer (a reload, or a resumed run whose save brings its own hold) puts nothing back; held items stay in home storage.
     UE_CLOG(!RunHomeHold.IsEmpty(), LogTemp, Log, TEXT("[Pool] Run layer discarded: %d pouch(es) of held items stay in home storage"), RunHomeHold.Num());
     RunHomeHold.Reset();
+    RunStoragePull.Reset();
     RunMarks.Reset();
     RunStartItems.Reset();
     RunStartWornGear.Reset();
@@ -784,15 +786,12 @@ void UPoolSubsystem::HoldHomeItems(FName CharacterKey, TConstArrayView<FCrystalI
     // S-71 (D-297.1): a pick the pouch can't fill comes from home storage, never from what another member holds home for this run
     for (const TPair<FCrystalId, int32> &Want : Bring)
     {
-        int32 Free = GetStoredCount(Want.Key);
-        for (const TPair<FName, TMap<FCrystalId, int32>> &Hold : RunHomeHold)
-        {
-            Free -= Hold.Value.FindRef(Want.Key);
-        }
+        const int32 Free = GetStoredCount(Want.Key) - GetRunHeldCount(Want.Key);
         const int32 Pull = FMath::Min(Want.Value - Stacks.FindRef(Want.Key), Free);
         if (Pull > 0 && MoveToCarried(CharacterKey, Want.Key, Pull))
         {
             SetFightItem(CharacterKey, Want.Key, true);
+            RunStoragePull.FindOrAdd(CharacterKey).FindOrAdd(Want.Key) += Pull;  // S-73: back to storage at the run's end
             Brought += Pull;
         }
     }
@@ -805,8 +804,45 @@ void UPoolSubsystem::HoldHomeItems(FName CharacterKey, TConstArrayView<FCrystalI
            *FPaths::GetBaseFilename(CharacterKey.ToString()), Brought, HeldCount);
 }
 
+int32 UPoolSubsystem::GetRunHeldCount(const FCrystalId &Id) const
+{
+    int32 Held = 0;
+    for (const TPair<FName, TMap<FCrystalId, int32>> &Hold : RunHomeHold)
+    {
+        Held += Hold.Value.FindRef(Id);
+    }
+    return Held;
+}
+
+TMap<FCrystalId, int32> UPoolSubsystem::GetFreeStoredCrystals() const
+{
+    TMap<FCrystalId, int32> Free = GetCrystals();
+    for (TMap<FCrystalId, int32>::TIterator It = Free.CreateIterator(); It; ++It)
+    {
+        It.Value() -= GetRunHeldCount(It.Key());
+        if (It.Value() <= 0)
+        {
+            It.RemoveCurrent();
+        }
+    }
+    return Free;
+}
+
 int32 UPoolSubsystem::ReturnHomeHold()
 {
+    // S-73 (Q-S73): first, what the run brought from home storage and didn't use goes back to storage (before the held items
+    // refill the pouch, so they aren't counted as brought)
+    int32 Stored = 0;
+    for (const TPair<FName, TMap<FCrystalId, int32>> &Pouch : RunStoragePull)
+    {
+        for (const TPair<FCrystalId, int32> &Stack : Pouch.Value)
+        {
+            const int32 Back = FMath::Min(Stack.Value, GetCarriedCount(Pouch.Key, Stack.Key));
+            Stored += Back > 0 && MoveToStorage(Pouch.Key, Stack.Key, Back) ? Back : 0;
+        }
+    }
+    UE_CLOG(!RunStoragePull.IsEmpty(), LogTemp, Log, TEXT("[Pool] Run end: %d item(s) brought from home storage go back there (S-73)"), Stored);
+    RunStoragePull.Reset();
     int32 Returned = 0;
     for (const TPair<FName, TMap<FCrystalId, int32>> &Pouch : RunHomeHold)
     {

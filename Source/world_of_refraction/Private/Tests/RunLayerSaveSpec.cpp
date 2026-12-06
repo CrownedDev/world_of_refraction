@@ -177,6 +177,51 @@ void FRunLayerSaveSpec::Define()
 		TestEqual(TEXT("the other's hold goes back to it"), Pool->GetCarriedCount(Other, Gem), OtherHeld);
 	});
 
+	It("S-73: brings at most the F cap of 3 from storage, the unused go back to storage at the run end, held items aren't listed as storage, and a save keeps it", [this]()
+	{
+		FWoRTestWorld World;
+		if (!TestTrue(TEXT("World"), World.Create())) return;
+		UPoolSubsystem *Pool = World.GetSubsystem<UPoolSubsystem>();
+		const UVoidMarketSubsystem *Market = World.GetSubsystem<UVoidMarketSubsystem>();
+		UTrialRunSubsystem *TrialRun = World.GetSubsystem<UTrialRunSubsystem>();
+		if (!TestNotNull(TEXT("Pool"), Pool) || !TestNotNull(TEXT("Trial run"), TrialRun)) return;
+		const FName Picker = TEXT("StorageCapPicker");
+		const FCrystalId Garnet(ECrystalType::Garnet, EItemTier::F_Tier);
+		const FCrystalId Emerald(ECrystalType::Emerald, EItemTier::F_Tier);
+		TestEqual(TEXT("the F cap is 3"), StartKitRules::GetStartItemCap(EItemTier::F_Tier), 3);
+		const int32 Cap = StartKitRules::GetStartItemCap(Garnet.Tier) + (Market ? Market->GetExtraItemSupply() : 0);
+		const int32 StoredGarnets = Cap + 2;
+		const int32 StoredEmeralds = 15;
+		const int32 PouchEmeralds = 5;
+		Pool->CarryOrStore(Picker, Garnet, StoredGarnets);
+		Pool->CarryOrStore(Picker, Emerald, StoredEmeralds);
+		if (!TestTrue(TEXT("garnets and emeralds in storage"), Pool->MoveToStorage(Picker, Garnet, StoredGarnets) && Pool->MoveToStorage(Picker, Emerald, StoredEmeralds))) return;
+		Pool->CarryOrStore(Picker, Emerald, PouchEmeralds);
+		// a running trial, so CaptureRun saves the layer (as the first spec here)
+		TrialRun->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), RUN_SAVE_SEED, RUN_SAVE_VARIATION, ETrialDifficulty::Medium, {}, {}, {});
+		if (!TestTrue(TEXT("the run layer is open"), Pool->IsRunLayerActive())) return;
+		Pool->HoldHomeItems(Picker, {Garnet});
+		TestEqual(TEXT("brings the cap from storage, no more"), Pool->GetCarriedCount(Picker, Garnet), Cap);
+		TestEqual(TEXT("the rest stays in storage"), Pool->GetStoredCount(Garnet), StoredGarnets - Cap);
+		TestEqual(TEXT("the pouch's emeralds wait in storage"), Pool->GetStoredCount(Emerald), StoredEmeralds + PouchEmeralds);
+		TestEqual(TEXT("but the storage list shows only storage's own"), Pool->GetFreeStoredCrystals().FindRef(Emerald), StoredEmeralds);
+
+		const FSavedRun Saved = USaveSubsystem::CaptureRun(*TrialRun, 0);
+		const FSavedHomeHold *SavedHold = Saved.RunHomeHold.FindByPredicate([&Picker](const FSavedHomeHold &Hold) { return Hold.PouchKey == Picker; });
+		TestTrue(TEXT("the save keeps what came from storage"), SavedHold && SavedHold->FromStorage.Num() == 1 && SavedHold->FromStorage[0].Count == Cap);
+		Pool->DiscardRunLayer();
+		TestTrue(TEXT("a discard forgets it"), Pool->GetRunStoragePull().IsEmpty());
+		USaveSubsystem::RestoreSavedRunLayer(Saved, *Pool);
+		TestEqual(TEXT("the load brings it back"), Pool->GetRunStoragePull().FindRef(Picker).FindRef(Garnet), Cap);
+
+		TestEqual(TEXT("one garnet used in the run"), Pool->TakeCarried(Picker, Garnet, 1), 1);
+		Pool->EndRunLayer();
+		TestEqual(TEXT("the unused garnets go back to storage"), Pool->GetStoredCount(Garnet), StoredGarnets - 1);
+		TestEqual(TEXT("not into the pouch"), Pool->GetCarriedCount(Picker, Garnet), 0);
+		TestEqual(TEXT("the held emeralds go back to the pouch"), Pool->GetCarriedCount(Picker, Emerald), PouchEmeralds);
+		TestEqual(TEXT("storage keeps its own emeralds"), Pool->GetStoredCount(Emerald), StoredEmeralds);
+	});
+
 	It("saves no run layer when none is open", [this]()
 	{
 		FWoRTestWorld World;
