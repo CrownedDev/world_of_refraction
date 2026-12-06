@@ -170,6 +170,29 @@ int32 WoRGateKitV5::GetCellBudget(ECharacterClass Class, const FStartKitPick &Pi
 	return StartKitRules::GetGateCellBudget(LoadoutClassTable::Get(Class).Budget, Pick.ExtraCells);  // D-306, as MakeStartKit
 }
 
+FStartKitPick WoRGateKitV5::FitPickToCells(ECharacterClass Class, const FStartKitPick &Pick)
+{
+	if (GetCellsUsed(Class, Pick) <= GetCellBudget(Class, Pick))
+	{
+		return Pick;
+	}
+	FStartKitPick Fitted = WoRGateKit::PickFromKit(UClassDefaultLoadoutData::MakeStartKit(Class, Pick));
+	Fitted.ExtraCells = Pick.ExtraCells;
+	return Fitted;
+}
+
+FClassDefaultLoadout WoRGateKitV5::FitKitToCells(ECharacterClass Class, const FClassDefaultLoadout &Kit, int32 ExtraCells)
+{
+	FStartKitPick Pick = WoRGateKit::PickFromKit(Kit);
+	Pick.ExtraCells = ExtraCells;
+	if (GetCellsUsed(Class, Pick) <= GetCellBudget(Class, Pick))
+	{
+		return Kit;
+	}
+	UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] a saved kit over its %d cell(s) starts on what they buy (D-306)"), GetCellBudget(Class, Pick));
+	return UClassDefaultLoadoutData::MakeStartKit(Class, Pick);
+}
+
 int32 WoRGateKitV5::GetCellsLeft(ECharacterClass Class, const FStartKitPick &Pick)
 {
 	return FMath::Max(0, GetCellBudget(Class, Pick) - GetCellsUsed(Class, Pick));
@@ -949,7 +972,12 @@ static FAutoConsoleCommandWithWorld GGateKitV5PrintCommand(
 			const FClassDefaultLoadout *Kit = TrialRun ? TrialRun->GetStartKit(Member.Key) : nullptr;
 			FStartKitPick Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : List ? WoRGateKit::MakeDefaultPick(Member.Class, *List) : FStartKitPick();
 			Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
-			const TMap<FCrystalId, int32> Owned = Pool ? Pool->GetPouch(Member.Key).Stacks : TMap<FCrystalId, int32>();
+			Pick = WoRGateKitV5::FitPickToCells(Member.Class, Pick);  // S-33h-fix: as the screen shows it (UGateKitV5Widget::RefreshData)
+			TMap<FCrystalId, int32> Owned = Pool ? Pool->GetPouch(Member.Key).Stacks : TMap<FCrystalId, int32>();
+			for (const TPair<FCrystalId, int32> &Stored : Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())  // S-71: storage counts as owned
+			{
+				Owned.FindOrAdd(Stored.Key) += Stored.Value;
+			}
 			Out += FString::Printf(TEXT("\n%s (%s, %s):%s"), *Member.Name.ToString(), *WoRGameNames::GetCharacterClassName(Member.Class).ToString(),
 								   Kit ? TEXT("set") : TEXT("not set"), *WoRGateKitV5::GetOverviewString(Member.Class, Member.InnateElement, Pick, Owned));
 		}
