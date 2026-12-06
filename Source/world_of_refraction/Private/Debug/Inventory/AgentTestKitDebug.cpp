@@ -21,6 +21,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryConstants.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
 #include "Loadout/Entries/FApparelEntry.h"
 #include "Party/Party.h"
 #include "Party/PartyInteractionComponent.h"
@@ -56,19 +57,53 @@ namespace
 		return Loaded;
 	}
 
+	// S-33i-b (S-33i PIE check 8): one piece outside every class kit, so "a non-kit piece keeps its tier after a run" can be checked;
+	// an asset no kit wears when there is one, else a copy of a kit's (a kit piece is known by its id, not its asset)
+	FString GiveNonKitApparel(UPoolSubsystem &Pool, FName OwnerKey, const TArray<UApparelData *> &Pieces)
+	{
+		TSet<FGuid> KitIDs;
+		TSet<const UApparelData *> KitAssets;
+		for (const TPair<FName, FClassDefaultKitIDs> &Kit : Pool.GetAllClassDefaultKits())
+		{
+			for (const FGuid &ID : Kit.Value.Apparel)
+			{
+				KitIDs.Add(ID);
+				const FApparelEntry *Entry = Pool.FindApparelInPool(ID);
+				KitAssets.Add(Entry ? Entry->Apparel.Get() : nullptr);
+			}
+		}
+		if (const FApparelEntry *Owned = Pool.GetOwnedApparel().FindByPredicate([&Pool, &KitIDs, OwnerKey](const FApparelEntry &Entry)
+			{ return !KitIDs.Contains(Entry.PersistentID) && Pool.GetGearOwner(Entry.PersistentID) == OwnerKey; }))
+		{
+			return FString::Printf(TEXT("non-kit apparel: %s (%s) already owned"), Owned->Apparel ? *Owned->Apparel->GetDisplayName() : TEXT("?"),
+								   *UEnum::GetDisplayValueAsText(Owned->Tier).ToString());
+		}
+		UApparelData *const *Other = Pieces.FindByPredicate([&KitAssets](const UApparelData *Piece) { return !KitAssets.Contains(Piece); });
+		UApparelData *Piece = Other ? *Other : Pieces[0];
+		Pool.AddApparelToPool(FApparelEntry::CreateFromApparel(Piece), OwnerKey);
+		return FString::Printf(TEXT("non-kit apparel: 1 %s given%s"), *Piece->GetDisplayName(),
+							   Other ? TEXT("") : TEXT(" (a copy of a kit asset: no other apparel asset exists)"));
+	}
+
 	FString GiveApparel(UPoolSubsystem &Pool, FName OwnerKey)
 	{
 		const TArray<UApparelData *> Pieces = LoadKind<UApparelData>();
-		const int32 Missing = WoRAgentTestKit::APPAREL_PIECES - Pool.GetOwnedApparel().Num();
-		if (Pieces.IsEmpty() || Missing <= 0)
+		if (Pieces.IsEmpty())
 		{
-			return Pieces.IsEmpty() ? TEXT("apparel: no apparel asset found") : FString::Printf(TEXT("apparel: %d already owned"), Pool.GetOwnedApparel().Num());
+			return TEXT("apparel: no apparel asset found");
+		}
+		const FString NonKit = GiveNonKitApparel(Pool, OwnerKey, Pieces);
+		const int32 Missing = WoRAgentTestKit::APPAREL_PIECES - Pool.GetOwnedApparel().Num();
+		if (Missing <= 0)
+		{
+			return FString::Printf(TEXT("%s\napparel: %d already owned"), *NonKit, Pool.GetOwnedApparel().Num());
 		}
 		for (int32 Index = 0; Index < Missing; ++Index)
 		{
 			Pool.AddApparelToPool(FApparelEntry::CreateFromApparel(Pieces[Index % Pieces.Num()]), OwnerKey);
 		}
-		return FString::Printf(TEXT("apparel: %d piece(s) given (%d kind(s)), %d owned"), Missing, FMath::Min(Missing, Pieces.Num()), Pool.GetOwnedApparel().Num());
+		return FString::Printf(TEXT("%s\napparel: %d piece(s) given (%d kind(s)), %d owned"), *NonKit, Missing, FMath::Min(Missing, Pieces.Num()),
+							   Pool.GetOwnedApparel().Num());
 	}
 
 	FString GiveEvolutions(UInventoryComponent &Inventory)

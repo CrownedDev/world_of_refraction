@@ -392,8 +392,23 @@ FLoadoutScreenRow WoRLoadoutScreen::BuildApparelRow(const FApparelEntry &Entry)
 	Row.CostLine = LOCTEXT("OutsideBudget", "Outside budget");
 	const ESpellElement Element = Entry.GetElement();
 	AddDetail(Row, LOCTEXT("DetailElement", "Element"), Element == ESpellElement::None ? FText::GetEmpty() : WoRGameNames::GetElementName(Element));
+	AddApparelStatDetails(Entry, Row.Details);  // S-33i-b (S-33i PIE check 8), then its rolled bonus line
 	AddDetail(Row, LOCTEXT("DetailBonusLine", "Bonus"), ApparelBonusLine::GetText(Entry.BonusLine));  // D-208
 	return Row;
+}
+
+void WoRLoadoutScreen::AddApparelStatDetails(const FApparelEntry &Entry, TArray<FLoadoutScreenDetail> &Details)
+{
+	const FEquipmentStatBonus Lines = Entry.GetStatLines();
+	const auto Add = [&Details](const FText &Label, int32 Value)
+	{
+		if (Value != 0)
+		{
+			Details.Add({Label, Value > 0 ? FText::Format(LOCTEXT("DetailGain", "+{0}"), FText::AsNumber(Value)) : FText::AsNumber(Value)});
+		}
+	};
+	Add(LOCTEXT("DetailMaxHP", "Max HP"), Lines.BonusMaxHP);
+	Add(LOCTEXT("DetailDefence", "Defence"), Lines.BonusDefense);
 }
 
 FLoadoutScreenPage WoRLoadoutScreen::BuildGearPage(UWorld *World, const FLoadoutScreenMember &Member)

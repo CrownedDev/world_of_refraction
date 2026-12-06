@@ -10,6 +10,9 @@
 #include "UI/Menus/LoadoutScreenModel.h"
 #include "UI/WoRIcon.h"
 
+struct FApparelEntry;
+class UInventoryComponent;
+
 enum class EInventoryScreenTab : uint8
 {
 	Gear,
@@ -109,6 +112,9 @@ namespace WoRInventoryScreen
 														   EInventoryScreenSort Sort = EInventoryScreenSort::Kind);
 
 	WORLD_OF_REFRACTION_API FInventoryScreenTile BuildStackTile(const WoRInventoryVerbs::FInventoryRow &Row);
+
+	/** S-33i-b: an owned apparel piece's tile (name, kind line, its HP and Defence, its bonus line), for the vendor's Upgrade page too. */
+	WORLD_OF_REFRACTION_API FInventoryScreenTile BuildApparelTile(const FApparelEntry &Entry, const UInventoryComponent &Inventory);
 
 	// Q-323
 	// OBSOLETE chest code goes).
