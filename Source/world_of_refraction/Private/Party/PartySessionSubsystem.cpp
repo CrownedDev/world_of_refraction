@@ -557,8 +557,10 @@ namespace
 		}
 		Pool.NoteClashes(Key, {});
 		Pool.ReleasePouch(Key, HostKey);  // D-250
+		// Q-S83: only a recruit that started on its kit (its run list began, so its hub list is kept aside) leaves the kit's skills behind
 		const UTrialRunSubsystem *TrialRun = Pool.GetGameInstance() ? Pool.GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-		Pool.HandOverSkills(Key, HostKey, TrialRun ? TrialRun->GetRecruitKitSkills(Member.CharacterData) : TArray<const UObject *>());  // Q-S83
+		const bool bOnKitSkills = TrialRun && Pool.GetRunStartSkills().Contains(Key);
+		Pool.HandOverSkills(Key, HostKey, bOnKitSkills ? TrialRun->GetRecruitKitSkills(Member.CharacterData) : TArray<const UObject *>());
 	}
 }
 
