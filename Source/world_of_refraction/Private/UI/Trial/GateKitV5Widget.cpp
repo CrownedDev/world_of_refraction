@@ -253,8 +253,10 @@ void UGateKitV5Widget::PressSelect()
 		// 2_skills.png: the first empty place is lit, so A fills it
 		const int32 Empty = bSkills ? GearTabs.IndexOfByPredicate([](const FLoadoutV6GearTab &Tab) { return Tab.bEmpty; }) : INDEX_NONE;
 		GearTab = Empty != INDEX_NONE ? Empty : GearTab;
-		// the picker's cursor starts on the slot's own item
-		const int32 Own = bItemRow ? GearTiles.IndexOfByPredicate([this](const FGateKitV5Tile &Tile) { return Tile.Number == GearTab + 1; }) : INDEX_NONE;
+		// the picker's cursor starts on the slot's own item; the gear view's on the ticked piece (S-71)
+		const int32 Own = bItemRow ? GearTiles.IndexOfByPredicate([this](const FGateKitV5Tile &Tile) { return Tile.Number == GearTab + 1; })
+						  : bGear  ? GearTiles.IndexOfByPredicate([](const FGateKitV5Tile &Tile) { return Tile.bInSet; })
+								   : INDEX_NONE;
 		GearTile = Own != INDEX_NONE ? Own : GearTile;
 		UE_LOG(LogWoRUI, Log, TEXT("[GateKitV5] %s view on %s: %d tabs, %d choices"), bItems ? TEXT("Items") : bSkills ? TEXT("Skills") : TEXT("Gear"), *Lit->Name.ToString(),
 			   GearTabs.Num(), GearTiles.Num());
