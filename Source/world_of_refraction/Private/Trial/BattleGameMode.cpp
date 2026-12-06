@@ -8,6 +8,7 @@
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
 #include "Character/CombatCharacter.h"
+#include "Components/CapsuleComponent.h"
 #include "Character/Forms/CharacterFormSubsystem.h"
 #include "Character/Forms/SpiritLook.h"
 #include "Combat/Actions/ActionExecutor.h"
@@ -220,6 +221,7 @@ void ABattleGameMode::BootstrapCombat()
                                                   i * BattleGameModeConstants::COMBATANT_Y_SPACING, 0.0f);
         if (APawn *Spawned = SpawnCombatant(EnemyPawnClass, OpposingPartyData[i], FTransform(Location), FGuid(), &Kits[i]))
         {
+            ApplyEnemyScale(*Spawned, OpposingPartyData[i]->GetEnemyScale());  // S-74
             OpposingParty.Add(Spawned);
             OpposingRanks.Add(TrialRun->GetPendingEnemyRank(i));
             OpposingTierSteps.Add(TrialRun->GetPendingEnemyTierSteps(i));
@@ -437,6 +439,22 @@ APawn *ABattleGameMode::SpawnCombatant(UClass *PawnClass, UCharacterData *Data, 
     UGameplayStatics::FinishSpawningActor(Pawn, SpawnTransform);
     UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] Spawned %s as %s"), *Data->GetName(), *Pawn->GetName());
     return Pawn;
+}
+
+void ABattleGameMode::ApplyEnemyScale(AActor &Enemy, float Scale)
+{
+    const float Size = EnemySizeRules::ClampScale(Scale);
+    if (FMath::IsNearlyEqual(Size, EnemySizeRules::MIN_SCALE))
+    {
+        return;
+    }
+    const ACharacter *Character = Cast<ACharacter>(&Enemy);
+    const UCapsuleComponent *Capsule = Character ? Character->GetCapsuleComponent() : nullptr;
+    const float HalfHeightBefore = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 0.0f;
+    Enemy.SetActorScale3D(FVector(Size));
+    const float Lift = Capsule ? Capsule->GetScaledCapsuleHalfHeight() - HalfHeightBefore : 0.0f;
+    Enemy.AddActorWorldOffset(FVector(0.0f, 0.0f, Lift));
+    UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] %s sized x%.2f (S-74), lifted %.0f"), *Enemy.GetName(), Size, Lift);
 }
 
 bool ABattleGameMode::CanEnterCombat(const AActor *Combatant)
