@@ -400,6 +400,8 @@ namespace
         static FWeaponInventoryEntry *Find(UInventoryComponent &Inv, const FGuid &ID) { return Inv.FindOwnedWeapon(ID); }
         static bool Remove(UInventoryComponent &Inv, const FGuid &ID) { return Inv.RemoveWeaponByPersistentID(ID); }
         static const UWeaponData *Asset(const FWeaponInventoryEntry &Entry) { return Entry.Weapon; }
+        static const FWeaponInventoryEntry *FindInPool(const UPoolSubsystem &Pool, const FGuid &ID) { return Pool.FindWeaponInPool(ID); }
+        static void UpdateInPool(UPoolSubsystem &Pool, const FWeaponInventoryEntry &Entry) { Pool.UpdateWeapon(Entry); }
     };
 
     template <>
@@ -409,6 +411,8 @@ namespace
         static FRingInventoryEntry *Find(UInventoryComponent &Inv, const FGuid &ID) { return Inv.FindOwnedRing(ID); }
         static bool Remove(UInventoryComponent &Inv, const FGuid &ID) { return Inv.RemoveRingByPersistentID(ID); }
         static const URingData *Asset(const FRingInventoryEntry &Entry) { return Entry.Ring; }
+        static const FRingInventoryEntry *FindInPool(const UPoolSubsystem &Pool, const FGuid &ID) { return Pool.FindRingInPool(ID); }
+        static void UpdateInPool(UPoolSubsystem &Pool, const FRingInventoryEntry &Entry) { Pool.UpdateRing(Entry); }
     };
 
     template <class TEntry>
@@ -482,10 +486,25 @@ bool UEconomyService::LevelUpOwnedGear(AActor *Owner, FGuid PersistentID, const 
         return false;
     }
 
-    TEntry *Entry = FindOwnedGearForVerb<TEntry>(Owner, *Inv, PersistentID, Verb);
-    if (!Entry || !TryLevelUpEntry(Currency, Entry->Tier))
+    // S-71 (S-69 PIE check 6): in a run a home piece is not in the run's inventory; its owner record is the pool's,
+    // so the member's own piece there is raised in place
+    UGameInstance *GI = Owner->GetGameInstance();
+    UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
+    const FName OwnerKey = UPoolSubsystem::GetCharacterKey(Owner->FindComponentByClass<UCharacterDataComponent>());
+    const TEntry *PoolRecord = !OwnedGearOps<TEntry>::Find(*Inv, PersistentID) && Pool && !OwnerKey.IsNone() && Pool->GetGearOwner(PersistentID) == OwnerKey
+                                   ? OwnedGearOps<TEntry>::FindInPool(*Pool, PersistentID)
+                                   : nullptr;
+    TEntry PoolCopy = PoolRecord ? *PoolRecord : TEntry();
+    TEntry *Entry = PoolRecord ? &PoolCopy : FindOwnedGearForVerb<TEntry>(Owner, *Inv, PersistentID, Verb);
+    if (!Entry || !OwnedGearOps<TEntry>::Asset(*Entry) || !TryLevelUpEntry(Currency, Entry->Tier))
     {
         return false;
+    }
+    if (PoolRecord)
+    {
+        OwnedGearOps<TEntry>::UpdateInPool(*Pool, PoolCopy);
+        UE_LOG(LogTemp, Log, TEXT("[EconomyService] %s: %s's %s raised in the pool to %s"), Verb, *OwnerKey.ToString(), *PersistentID.ToString(),
+               *UEnum::GetValueAsString(PoolCopy.Tier));
     }
     Inv->RefreshLoadoutsFromOwned(PersistentID);
     // D-100

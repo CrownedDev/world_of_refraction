@@ -275,6 +275,12 @@ void FGateKitV5Spec::Define()
 		TestEqual(TEXT("D-305: an F starting set has the floor's places"), Alone, WeaponSetRules::STARTER_SET_MIN_SKILL_SLOTS);
 		TestEqual(TEXT("an F sword alone: one tab per place"), WoRGateKitV5::BuildSkillTabs(ECharacterClass::Generic, Pick, Set).Num(), Alone);
 		TestEqual(TEXT("the chip counts the set's places"), Set.Chip.ToString(), FString::Printf(TEXT("Skills %d/%d"), Pick.Skills.Num(), Alone));
+		FStartKitPick OldSave = Pick;
+		OldSave.Skills.Add(Flame);
+		const TArray<FLoadoutV6Row> OldRows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, OldSave, Owned);
+		const FLoadoutV6Row *OldEntry = FindRow(OldRows, ELoadoutV6RowKind::Entry);
+		TestEqual(TEXT("S-71: an old save's extra skill counts as the places, never past them"), OldEntry ? OldEntry->Chip.ToString() : FString(),
+				  FString::Printf(TEXT("Skills %d/%d"), Alone, Alone));
 
 		Pick.Crystal = Garnet;
 		const int32 WithGem = UClassDefaultLoadoutData::GetStartSetSkillSlots(Pick);
@@ -488,6 +494,8 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("Off hand and the first Augment filled, the second dim"), Tabs.Num() == 4 && !Tabs[1].bEmpty && !Tabs[2].bEmpty && Tabs[3].bEmpty);
 		const FLoadoutV6SetView View = WoRGateKitV5::BuildSetView(ECharacterClass::Generic, ESpellElement::None, Pick, Set);
 		TestTrue(TEXT("In this set lists the off hand and the garnet"), View.Pieces.Num() == 4 && View.Pieces[1].Name.ToString() == TEXT("Sword") && !View.Pieces[2].bEmpty && View.Pieces[3].bEmpty);
+		TestTrue(TEXT("S-71: the Augment carries the gem's icon; the hands show the entry's"), View.Pieces.Num() == 4 && View.Pieces[2].Icon.Kind != EWoRIconKind::None &&
+				 View.Pieces[2].Icon.Element == ItemIdentity::GetElement(Garnet) && View.Pieces[0].Icon.Kind == EWoRIconKind::None);
 
 		Gems = WoRGateKitV5::BuildGearTiles(ECharacterClass::Generic, List, Pick, Set, ELoadoutV6GearSlot::Augment1);
 		TestTrue(TEXT("the picked garnet stays listed once spent, and A on it takes just it out"), Gems.Num() == 1 && Gems[0].bInSet &&

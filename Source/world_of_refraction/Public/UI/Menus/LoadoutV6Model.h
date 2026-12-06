@@ -18,6 +18,8 @@ struct FLoadoutV6SetPiece
 	FText Place;
 	FText Name;
 	bool bEmpty = false;
+	// the piece's own icon; when it finds no texture the widget shows the entry's icon
+	FLoadoutV2Icon Icon;
 };
 
 struct FLoadoutV6SkillLine

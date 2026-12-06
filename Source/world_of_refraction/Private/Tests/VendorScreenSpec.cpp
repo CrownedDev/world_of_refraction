@@ -502,9 +502,13 @@ void FVendorScreenSpec::Define()
 		TestEqual(TEXT("S-31d: the big picture's brush is the size it asks for, not the default 32"), Screen->GetDetailPictureBrushSize().X,
 				  static_cast<double>(UVendorScreenWidget::GetDetailPictureSize()));
 		TestFalse(TEXT("a lit tile shows the page's rule line"), Screen->GetRuleLine().IsEmpty());
+		const FString AboveStock = Screen->GetLineAboveStock().ToString();
+		TestTrue(TEXT("S-71: no empty-chip line while tiles show"), Screen->GetStockEmptyLine().IsEmpty());
 		Screen->PickFilter(4);
 		TestTrue(TEXT("apparel: no tile shown"), Screen->GetShownRows().IsEmpty());
 		TestTrue(TEXT("S-31d (check 21): and no rule line in the empty middle panel"), Screen->GetRuleLine().IsEmpty());
+		TestEqual(TEXT("S-71: the empty chip's line is in the Stock panel"), Screen->GetStockEmptyLine().ToString(), FString(TEXT("None of this kind here.")));
+		TestEqual(TEXT("S-71: the line above the panel stays as it was, so the panel doesn't move"), Screen->GetLineAboveStock().ToString(), AboveStock);
 		Screen->Confirm();
 		TestFalse(TEXT("A on nothing asks nothing (the old tile isn't focused)"), Screen->IsConfirming() || (Screen->GetYesNoBox() && Screen->GetYesNoBox()->IsOpen()));
 		TestFalse(TEXT("and buys nothing"), Owns(Key(), Spear));
