@@ -82,7 +82,17 @@ namespace InventoryScreenBuild
 		{
 			Tile.Note = LOCTEXT("NoteWorn", "Equipped.");
 		}
-		// D-208
+		// S-33i-b: the piece's own HP and Defence (its asset's lines and its roll), then its rolled bonus line (D-208)
+		const FEquipmentStatBonus Lines = Entry.GetStatLines();
+		for (const TPair<FText, int32> &Line : {TPair<FText, int32>(LOCTEXT("DetailMaxHP", "Max HP"), Lines.BonusMaxHP),
+												TPair<FText, int32>(LOCTEXT("DetailDefence", "Defence"), Lines.BonusDefense)})
+		{
+			if (Line.Value != 0)
+			{
+				Tile.Details.Add({Line.Key, FText::Format(LOCTEXT("DetailSigned", "{0}{1}"), FText::FromString(Line.Value > 0 ? TEXT("+") : TEXT("")),
+														  FText::AsNumber(Line.Value))});
+			}
+		}
 		const FText Bonus = ApparelBonusLine::GetText(Entry.BonusLine);
 		if (!Bonus.IsEmpty())
 		{
@@ -270,6 +280,11 @@ namespace InventoryScreenBuild
 		const bool bAnyCan = Receivers.ContainsByPredicate([](const FInventoryScreenReceiver &Receiver) { return Receiver.Refusal.IsEmpty(); });
 		return bAnyCan ? FText::GetEmpty() : Receivers[0].Refusal;
 	}
+}
+
+FInventoryScreenTile WoRInventoryScreen::BuildApparelTile(const FApparelEntry &Entry, const UInventoryComponent &Inventory)
+{
+	return InventoryScreenBuild::MakeApparelTile(Entry, Inventory);
 }
 
 const TArray<EInventoryScreenTab> &WoRInventoryScreen::GetTabs()
