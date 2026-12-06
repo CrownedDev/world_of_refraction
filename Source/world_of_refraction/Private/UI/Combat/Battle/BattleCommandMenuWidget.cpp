@@ -1340,6 +1340,8 @@ void UBattleCommandMenuWidget::PushToWidgets()
 	}
 	const int32 Lit = GetLitRow();
 	const TArray<int32> PageRows = GetPageRows();
+	// S-75: on a page with any icon (Items), a row with none keeps the slot so every name lines up
+	const bool bPageHasIcon = PageRows.ContainsByPredicate([this](int32 Row) { return Rows.IsValidIndex(Row) && Rows[Row].Icon; });
 	for (int32 Index = 0; Index < RowButtons.Num(); ++Index)
 	{
 		UButton *Button = RowButtons[Index];
@@ -1374,8 +1376,8 @@ void UBattleCommandMenuWidget::PushToWidgets()
 		}
 		Cap->SetRenderOpacity(Row.bEnabled ? 1.0f : GreyedKeyCapOpacity);
 
-		// S-75: an item row with no icon keeps the slot, so its name lines up with the rest
-		Icon->SetVisibility(Row.Icon ? ESlateVisibility::HitTestInvisible : bFooter ? ESlateVisibility::Collapsed : ESlateVisibility::Hidden);
+		Icon->SetVisibility(Row.Icon ? ESlateVisibility::HitTestInvisible
+							: (bPageHasIcon && !bFooter) ? ESlateVisibility::Hidden : ESlateVisibility::Collapsed);
 		if (Row.Icon)
 		{
 			Icon->SetBrushFromTexture(Row.Icon);
