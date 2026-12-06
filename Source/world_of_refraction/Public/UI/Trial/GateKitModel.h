@@ -30,6 +30,9 @@ namespace WoRGateKit
 	/** S-33f (D-293.1): the Void Market's extra cells for starting gear (0 without the market), for FStartKitPick::ExtraCells. */
 	WORLD_OF_REFRACTION_API int32 GetExtraCells(const UGameInstance *GameInstance);
 
+	/** S-76 (D-297.1): the Void Market's extra items per kind (0 without the market), for FStartKitPick::ExtraItems. */
+	WORLD_OF_REFRACTION_API int32 GetExtraItems(const UGameInstance *GameInstance);
+
 	/** D-297.1: the item kinds a member can bring: the fight-usable stacks in its own pouch. */
 	WORLD_OF_REFRACTION_API TArray<FCrystalId> GetItemChoices(const UGameInstance *GameInstance, FName MemberKey);
 

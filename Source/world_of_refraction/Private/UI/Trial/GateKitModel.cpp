@@ -213,6 +213,12 @@ int32 WoRGateKit::GetExtraCells(const UGameInstance *GameInstance)
 	return Market ? Market->GetExtraStartCells() : 0;
 }
 
+int32 WoRGateKit::GetExtraItems(const UGameInstance *GameInstance)
+{
+	const UVoidMarketSubsystem *Market = GameInstance ? GameInstance->GetSubsystem<UVoidMarketSubsystem>() : nullptr;
+	return Market ? Market->GetExtraItemSupply() : 0;
+}
+
 TArray<FCrystalId> WoRGateKit::GetItemChoices(const UGameInstance *GameInstance, FName MemberKey)
 {
 	TArray<FCrystalId> Choices;
@@ -247,10 +253,13 @@ TMap<FCrystalId, int32> WoRGateKit::GetOwnedItems(const UPoolSubsystem &Pool, TC
 	for (const TPair<FName, TArray<FCrystalId>> &Member : PartyPicks)
 	{
 		const TMap<FCrystalId, int32> &Pouch = Pool.GetPouch(Member.Key).Stacks;
+		TSet<FCrystalId> Seen;  // a kind picked twice is brought once, as HoldHomeItems' map
 		for (const FCrystalId &Pick : Member.Value)
 		{
 			const FCrystalId Id = StatStone::Normalize(Pick);
-			int32 *Left = StorageLeft.Find(Id);
+			bool bAlreadySeen = false;
+			Seen.Add(Id, &bAlreadySeen);
+			int32 *Left = bAlreadySeen ? nullptr : StorageLeft.Find(Id);
 			const int32 Take = Left ? FMath::Clamp(StartKitRules::GetStartItemCap(Id.Tier) + ExtraSupply - Pouch.FindRef(Id), 0, *Left) : 0;
 			if (Take > 0)
 			{
@@ -283,7 +292,6 @@ TMap<FCrystalId, int32> WoRGateKit::GetOwnedItems(UWorld *World, FName MemberKey
 		return {};
 	}
 	const UTrialRunSubsystem *TrialRun = GI->GetSubsystem<UTrialRunSubsystem>();
-	const UVoidMarketSubsystem *Market = GI->GetSubsystem<UVoidMarketSubsystem>();
 	const TOptional<FClassStarterList> List = FindStarterList(GI);
 	TArray<TPair<FName, TArray<FCrystalId>>> PartyPicks;
 	for (const FGateKitMember &Member : GatherMembers(World))
@@ -299,7 +307,7 @@ TMap<FCrystalId, int32> WoRGateKit::GetOwnedItems(UWorld *World, FName MemberKey
 		}
 		PartyPicks.Emplace(Member.Key, MoveTemp(Items));
 	}
-	return GetOwnedItems(*Pool, PartyPicks, MemberKey, Market ? Market->GetExtraItemSupply() : 0);
+	return GetOwnedItems(*Pool, PartyPicks, MemberKey, GetExtraItems(GI));
 }
 
 int32 WoRGateKit::GetRowCount(ECharacterClass Class, const FStartKitPick &Pick)
