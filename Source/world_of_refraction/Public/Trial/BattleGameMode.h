@@ -49,6 +49,9 @@ public:
     // D-016
     static bool CanEnterCombat(const AActor *Combatant);
 
+    /** S-74: sizes a spawned enemy (EnemySizeRules clamps it to 1..1.5) and lifts a character by its capsule's growth so its feet stay on the floor. */
+    static void ApplyEnemyScale(AActor &Enemy, float Scale);
+
 protected:
     virtual void BeginPlay() override;
 
