@@ -28,6 +28,7 @@
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
+#include "Trial/TrialRunSubsystem.h"
 #include "WoRLog.h"
 
 namespace
@@ -72,8 +73,23 @@ namespace
 				KitAssets.Add(Entry ? Entry->Apparel.Get() : nullptr);
 			}
 		}
-		if (const FApparelEntry *Owned = Pool.GetOwnedApparel().FindByPredicate([&Pool, &KitIDs, OwnerKey](const FApparelEntry &Entry)
-			{ return !KitIDs.Contains(Entry.PersistentID) && Pool.GetGearOwner(Entry.PersistentID) == OwnerKey; }))
+		// S-77: the authored class kits too, as the save records only the kits its members were given
+		const TSoftObjectPtr<UClassDefaultLoadoutData> &Table = GetDefault<UTrialRunSubsystem>()->GetClassDefaultLoadouts();
+		if (const UClassDefaultLoadoutData *ClassDefaults = Table.IsNull() ? nullptr : Table.LoadSynchronous())
+		{
+			for (const TPair<ECharacterClass, FClassDefaultLoadout> &Kit : ClassDefaults->Defaults)
+			{
+				for (const UApparelData *Piece : Kit.Value.Apparel)
+				{
+					KitAssets.Add(Piece);
+				}
+			}
+		}
+		// a copy of a kit asset counts as non-kit only when no other asset exists
+		const bool bHasOtherAsset = Pieces.ContainsByPredicate([&KitAssets](const UApparelData *Piece) { return !KitAssets.Contains(Piece); });
+		if (const FApparelEntry *Owned = Pool.GetOwnedApparel().FindByPredicate([&](const FApparelEntry &Entry)
+			{ return !KitIDs.Contains(Entry.PersistentID) && Pool.GetGearOwner(Entry.PersistentID) == OwnerKey
+					 && (!bHasOtherAsset || !KitAssets.Contains(Entry.Apparel.Get())); }))
 		{
 			return FString::Printf(TEXT("non-kit apparel: %s (%s) already owned"), Owned->Apparel ? *Owned->Apparel->GetDisplayName() : TEXT("?"),
 								   *UEnum::GetDisplayValueAsText(Owned->Tier).ToString());
