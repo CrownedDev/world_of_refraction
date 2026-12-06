@@ -217,7 +217,13 @@ FString UClassDefaultLoadoutData::GetDefaultsString() const
 		}
 		for (const UApparelData *Apparel : Kit.Apparel)
 		{
-			Out += FString::Printf(TEXT("\n    apparel %s"), *GetNameSafe(Apparel));
+			Out += FString::Printf(TEXT("\n    apparel %s (tier %s)"), *GetNameSafe(Apparel), Apparel ? *UEnum::GetDisplayValueAsText(Apparel->Tier).ToString() : TEXT("-"));
+			// S-33i (Q-S33i): starter apparel is F, the same as the starter weapon
+			Out += Apparel && Apparel->Tier != EItemTier::F_Tier ? TEXT("\n    WARNING: starter apparel should be F tier") : TEXT("");
+		}
+		if (Kit.Apparel.IsEmpty())
+		{
+			Out += TEXT("\n    WARNING: no starter apparel (Q-S33i: one plain F piece per class)");
 		}
 		if (!Kit.Pieces.IsValidIndex(Kit.ActiveIndex) || !Kit.Pieces[Kit.ActiveIndex].Piece)
 		{
