@@ -1833,6 +1833,12 @@ Reference: Loadout v6 was built the same way (S-58 steps 1-5, Q-S58), which kept
 4. D-177 stands for everything else: Dismantle and Convert to Gold stay at the vendors.
 **Reference:** Diablo III and IV let the player salvage unwanted copies into crafting materials in a few presses from the bag, with no prompt per drop; a quick, well-liked cleanup.
 
+### Q-S74 — How big an enemy can be (2026-12-06)
+**Status:** DECIDED (Crown, relayed by the brain: "not huge, at most about 1.5x our characters") · **Job:** S-74
+1. **An enemy's size is on its Character Data**, `EnemyScale`, 1.0 (our size, the default) to 1.5, clamped in the editor and again in code (`EnemySizeRules::ClampScale`, `UCharacterData::GetEnemyScale`). Per enemy, not per encounter rank: the same enemy reads the same size wherever it is met, and a rank already changes the camera height (`EnemyCameraHeight`, ByRank).
+2. **Applied at the fight spawn** (`ABattleGameMode::ApplyEnemyScale`): the actor is scaled and lifted by its capsule's growth so its feet stay on the floor.
+3. **Hit positions:** a melee strike stops at the grown capsule edge (`ApproachWarp::GetSizeReach` added to the execution range), and the skill camera aims at the same point. The turn camera frames by body bounds, which grow with the enemy.
+
 ### D-306 — Every class starts the Gate with 1 cell (2026-12-06)
 **Status:** DECIDED (Crown, in chat with the brain: "they should all start at 1 cell for their starting gear so the rank up would allow them to have a full set of 5 cells for a full loadout"; the brain approved the build, 2026-12-06) · **Changes:** D-293.1's budget, Q-S33 point 12 · **Job:** S-33h · **Rule:** ER-65j
 1. **The Gate's cell budget is 1 for every class**, plus the Void Market's **Starting Cells** (4 ranks, +1 each), so at most **5**, the class's loadout budget (`StartKitRules::GATE_BASE_CELLS`, `GetGateCellBudget`, used by `UClassDefaultLoadoutData::MakeStartKit` and `WoRGateKitV5::GetCellBudget`). The budget never goes past the class's (CL-10), so the Gate can't buy more than the run can wear (S-33 PIE check 60: a Resonator bought a weapon and 4 rings and wore 3).
