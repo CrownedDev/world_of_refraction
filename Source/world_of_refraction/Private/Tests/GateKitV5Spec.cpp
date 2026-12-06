@@ -60,7 +60,12 @@ void FGateKitV5Spec::Define()
 		TestEqual(TEXT("the weapon's cells"), WoRGateKitV5::GetCellsUsed(ECharacterClass::Generic, Pick), WeaponCells);
 		const FLoadoutV6Row *Gear = FindRow(Rows, ELoadoutV6RowKind::GearHeader);
 		TestTrue(TEXT("Gear is the first row"), Gear == &Rows[0]);
-		TestEqual(TEXT("one diamond per cell of the budget"), Gear ? Gear->Chip.ToString().Len() : 0, LoadoutConstants::LOADOUT_TOTAL_BUDGET);
+		TestEqual(TEXT("D-306: one diamond per cell of the budget, 1 with no rank bought"), Gear ? Gear->Chip.ToString().Len() : 0, StartKitRules::GATE_BASE_CELLS);
+		TestTrue(TEXT("D-306: the sword spends the only cell, so + Add gear dims"), FindRow(Rows, ELoadoutV6RowKind::AddGear) && FindRow(Rows, ELoadoutV6RowKind::AddGear)->bDim);
+		Pick.ExtraCells = LoadoutConstants::LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;  // every Starting Cells rank bought
+		const TArray<FLoadoutV6Row> FullRows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
+		const FLoadoutV6Row *FullGear = FindRow(FullRows, ELoadoutV6RowKind::GearHeader);
+		TestEqual(TEXT("every rank bought: the class's full budget"), FullGear ? FullGear->Chip.ToString().Len() : 0, LoadoutConstants::LOADOUT_TOTAL_BUDGET);
 
 		const FLoadoutV6Row *Entry = FindRow(Rows, ELoadoutV6RowKind::Entry);
 		if (!TestNotNull(TEXT("the weapon entry"), Entry))
@@ -69,7 +74,7 @@ void FGateKitV5Spec::Define()
 		}
 		TestEqual(TEXT("its name"), Entry->Name.ToString(), FString(TEXT("Starter Sword")));
 		TestEqual(TEXT("one of two skills picked"), Entry->Chip.ToString(), FString::Printf(TEXT("Skills 1/%d"), StartKitRules::GENERIC_SKILLS));
-		const FLoadoutV6Row *AddGear = FindRow(Rows, ELoadoutV6RowKind::AddGear);
+		const FLoadoutV6Row *AddGear = FindRow(FullRows, ELoadoutV6RowKind::AddGear);
 		// S-33f (D-293.1): cells buy starting gear; a ring still fits a Generic's cells left
 		TestTrue(TEXT("+ Add gear is open while the cells buy more gear"), AddGear && !AddGear->bDim);
 
@@ -373,6 +378,8 @@ void FGateKitV5Spec::Define()
 		List.Weapons = {Sword};
 		List.Adapters = {RingA};
 		Pick.Weapon = Sword;
+		const int32 AllRanks = LoadoutConstants::LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;  // D-306: every Starting Cells rank bought
+		Pick.ExtraCells = AllRanks;
 		const FLoadoutClassLimits Generic = LoadoutClassTable::Get(ECharacterClass::Generic);
 		TestEqual(TEXT("cells left: the budget less the sword"), WoRGateKitV5::GetCellsLeft(ECharacterClass::Generic, Pick), Generic.Budget - Generic.WeaponCost);
 
@@ -426,6 +433,7 @@ void FGateKitV5Spec::Define()
 		TestTrue(TEXT("a Resonator's weapon set can go, its last ring can't"), Weapon && Ring && WoRGateKitV5::CanTakeOut(ECharacterClass::Resonator, Pick, *Weapon) &&
 				 !WoRGateKitV5::CanTakeOut(ECharacterClass::Resonator, Pick, *Ring));
 		Pick = FStartKitPick();
+		Pick.ExtraCells = AllRanks;
 		while (Pick.Adapters.Num() < Resonator.Budget)
 		{
 			Pick.Adapters.Add(RingA);
@@ -514,6 +522,7 @@ void FGateKitV5Spec::Define()
 		List.Abilities = {Slash, Chop};
 		Pick.Weapon = Sword;
 		Pick.Skills = {Slash};
+		Pick.ExtraCells = LoadoutConstants::LOADOUT_TOTAL_BUDGET - StartKitRules::GATE_BASE_CELLS;  // D-306: every Starting Cells rank bought
 		const FLoadoutClassLimits Generic = LoadoutClassTable::Get(ECharacterClass::Generic);
 
 		TArray<FLoadoutV6Row> Rows = WoRGateKitV5::BuildOverviewRows(ECharacterClass::Generic, ESpellElement::None, Pick, Owned);
