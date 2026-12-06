@@ -3507,6 +3507,12 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Answer (reference-backed default, Claude cloud, 2026-11-30; Crown may veto):** a placeholder name (empty, "Default", or the raw "Loadout" + digits) reads "Loadout N" by its place; a lone loadout shows no "(1 of 1)"; with two or more, "{name} ({i} of {n})" stays. Reference: Persona 5 and Elden Ring's equipment presets show a number for an unnamed preset and no count for a single one. "Innate (1 of 1)" on a Generic is an authored name, left alone (data, not code).
 **Notes for Claude:** `WoRLoadoutScreen::FormatLoadoutTitle`; B-574a.
 
+### Q-S83 — A recruit picked up in the run: its kit's skills, and what the host keeps
+**Status:** ANSWERED (approved by the reference-backed default; the brain, 2026-12-06; Crown may change) · **Raised:** 2026-12-06 (S-83, the editor's party boss run) · **Changes:** PA-15
+**Question:** a character recruited inside a trial (`wor.Party.RecruitForRun`, PA-15) started on its class kit (D-239) but knew none of the kit's skills, so its slotted skills were dropped and its Skills menu was greyed. Giving it the kit's skills means a recruit's skills pass to the host when it leaves (D-152, Q-361c): should kit skills pass too?
+**Answer:** the recruit starts on its kit's run skills, as the party does at a run's start, so it can act. **Kit skills are run-only, like kit gear (D-304):** they stay behind when it leaves; only skills it learned or found in the run go to the host. **Reference:** Final Fantasy's guest characters leave with their own fixed abilities; the party keeps nothing from them. Otherwise recruiting would farm free skills for the host.
+**Notes for Claude:** `UTrialRunSubsystem::StartRecruitOnKit` (bank, then `BeginKitRunSkills`), `GetRecruitKitSkills`; `UPoolSubsystem::HandOverSkills(From, To, RunOnly)`; spec `WoR.Trial.ClassDefaults` (Q-S83).
+
 ### Q-S13 — Where a heal's target cursor starts
 **Status:** ANSWERED (approved by the reference-backed default, 2026-12-01; asked by the Operator from the editor's boss run; Crown may change) · **Raised:** 2026-12-01 (editor job 20) · **Blocks:** —
 **Question:** a heal's single-target picker opened on the hero, even at full HP; the player had to press F, then W / S to reach the hurt ally. Where should it start?
