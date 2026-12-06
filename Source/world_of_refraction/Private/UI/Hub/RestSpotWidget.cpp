@@ -483,8 +483,8 @@ void URestSpotWidget::Refresh()
 	const bool bCanRevive = bOnClient ? bHostCanRevive : WoRRestSpot::CanReviveHere(World);
 	const bool bVoteOpen = IsVoteOpen();
 	ShowRow(ReviveButton, bCanRevive || bVoteOpen);
-	ReviveLabel->SetText(bVoteOpen ? LOCTEXT("ReviveVoteOpen", "Revive: vote open")
-								   : FText::Format(LOCTEXT("ReviveLabel", "Revive the {0}"), GetReviveOpponent()));
+	// S-82: the row stays short so it keeps the row font (a long foe name shrank it); the side panel names the foe
+	ReviveLabel->SetText(bVoteOpen ? LOCTEXT("ReviveVoteOpen", "Revive: vote open") : LOCTEXT("ReviveRow", "Revive"));
 	FitRowLabel(ServiceLabel);
 	FitRowLabel(ReviveLabel);
 	ReviveBadge->SetText(bVoteOpen ? FText::GetEmpty()
@@ -633,7 +633,7 @@ void URestSpotWidget::RefreshSide()
 	}
 	else if (IsLit(ReviveButton))
 	{
-		Heading = ReviveLabel->GetText();
+		Heading = FText::Format(LOCTEXT("ReviveLabel", "Revive the {0}"), GetReviveOpponent());
 		Body = FText::Format(LOCTEXT("ReviveBody", "{0}\nEveryone outside a fight must agree."), ReviveMeaning);
 	}
 	else if (IsLit(InviteButton))
