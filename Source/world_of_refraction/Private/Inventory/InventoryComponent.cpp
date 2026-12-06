@@ -2274,6 +2274,26 @@ TArray<FText> UInventoryComponent::ClaimActiveSharedGear()
     return Taken;
 }
 
+bool UInventoryComponent::AddDroppedApparel(UApparelData *Apparel, EItemTier Tier)
+{
+    UPoolSubsystem *Pool = SharedPool.Get();
+    if (!Apparel || !Pool)
+    {
+        return false;
+    }
+    FApparelEntry Entry = FApparelEntry::CreateFromApparel(Apparel);
+    Entry.Tier = Tier;
+    // D-117, as PushGearToPool owns a found weapon
+    const FName OwnerKey = bDrawsWholeArmoury ? InventoryGearSync::GetLocalLeaderKey(GetWorld() ? GetWorld()->GetGameInstance() : nullptr, SharedGearKey)
+                                              : SharedGearKey;
+    const FGuid ID = Pool->AddApparelToPool(Entry, OwnerKey);
+    // D-221
+    Pool->MarkRunOnly(ID);
+    Pool->OnPoolGearChanged.Broadcast(ID);  // every member's screens, not only the finder's
+    BroadcastInventoryChanged(EInventoryChangeType::Added);
+    return true;
+}
+
 void UInventoryComponent::PushGearToPool(const FGuid &GearID)
 {
     using namespace InventoryGearSync;

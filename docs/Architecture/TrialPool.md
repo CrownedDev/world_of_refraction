@@ -26,7 +26,7 @@ D-225 (design reading copy: `docs/Design/TrialPoolDesign.md`). Each trial names 
 - Stage 1 is built unseen: the look waits for Crown's eye (PIE sheet B-565).
 - The convert's essence number is made up until stage 6.
 - Nothing in play opens the screens yet.
-- Apparel is listed in a pool but not given yet (`TrialLoot::GrantTo`, stage 5).
+- Apparel drops since S-78; whether a piece is in a trial's pool depends on its asset's Source tag (editor data).
 
 ## Changelog
 | Date | Change | Branch |
@@ -47,3 +47,4 @@ D-225 (design reading copy: `docs/Design/TrialPoolDesign.md`). Each trial names 
 | 2026-12-01 | S-25 (editor job 27): after an extract the bought gear went but a worn place still named it (`wor.Loadout.PrintWorn` read `? <id>`). `CloseRun` collects the run-only marks before `EndRunLayer`, keeps those actually removed, and `PutBackDroppedWornPieces` gives each worn place naming one its run-start piece (still owned, not worn by another; `SetWearer`) or empties it; the weapon in hand, evolution and apparel follow; `OnWornGearChanged` is broadcast after the loop. Quit is unchanged. Spec `WoR.Run.EndLoadout` | `fix/S-25-run-pie-fixes` |
 | 2026-12-01 | S-48 (D-296.3): `FAppraiseTag` / `FAppraiseTile`, `TrialKitSight::MakeAppraiseTag` (the tiles are `TrialDrops::GatherUsed` kept to the pool and `CanGrant`, one crystal tile of the zone range) and `GetAppraiseTagString`; `UAppraiseTagWidget` (a tag over the enemy, D-pad / arrows look through, Back closes, closes out of `FIELD_RANGE`) opened by `UseOnNearestEnemy` in place of the kit card (`UEnemyKitCardWidget` OBSOLETE). Spec in `WoR.Trial.KitSight`. Built unseen. | `feature/S-48-appraise-tag` |
 | 2026-12-02 | S-49 (Q-572 (a)): Appraise's field key. `AWoRHubController::BuildFieldAppraiseKey` makes `IA_Field_Appraise` (F, D-pad Down; `IMC_Field_Appraise`, not eaten); `HandleFieldAppraise` closes an open tag (`UAppraiseTagWidget::GetOpen`) or calls `TrialKitSight::UseOnNearestEnemy` and shows a refusal with `ATrialMapFeature::ShowMessageTo`. The hint: `TrialKitSight::FindAppraiseHintTarget` (skill known, no tag open, nearest unbeaten encounter within `FIELD_RANGE`; `ShouldHintAppraise`) feeds `WoRHubHUD::BuildPrompt` (`FHubHUDPrompt::bAppraise`, key from `GetPromptKeyLabel`, key token `{Appraise}`). Spec in `TrialKitSightSpec`. | `feature/S-49-appraise-key` |
+| 2026-12-06 | S-78 (roadmap G5): `TrialLoot::CanGrant` takes `UApparelData`; `TrialDrops::Grant` (drop tier) and `TrialLoot::GrantTo` (asset tier) give it through `UInventoryComponent::AddDroppedApparel` (shared pool, D-117 owner, D-208 bonus line, run-only mark); `EndRunLayer` counts run-found apparel (ER-65f); `wor.Trial.GrantFoundApparel`. Spec `WoR.Trial.ApparelDrop` | `feature/S-78-apparel-drops` |
