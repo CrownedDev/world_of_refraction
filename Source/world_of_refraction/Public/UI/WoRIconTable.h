@@ -52,6 +52,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sockets")
 	TSoftObjectPtr<UTexture2D> Ring;
 
+	/** S-33i-b: an apparel piece's row (the Upgrade page). Unset: the empty socket's frame. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sockets")
+	TSoftObjectPtr<UTexture2D> Apparel;
+
 	/** An augment stone in a socket (it has no element). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Sockets")
 	TSoftObjectPtr<UTexture2D> StoneSocket;
