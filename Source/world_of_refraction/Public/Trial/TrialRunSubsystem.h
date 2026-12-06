@@ -106,6 +106,12 @@ public:
     // D-239, D-221
     bool StartRecruitOnKit(const UCharacterData *Data, FName CharacterKey);
 
+    /** D-224, D-288: the skills a kit starts the run with (starting skills, slotted picks, innate spell picks). */
+    static TArray<const UObject *> GetKitRunSkills(const FClassDefaultLoadout &Kit);
+
+    /** Q-S83: a run recruit's class-kit skills, run-only: they stay behind when it leaves, not with the host. */
+    TArray<const UObject *> GetRecruitKitSkills(const UCharacterData *Data) const;
+
     /** D-288: the member's starting loadout set at the Gate; every run starts on it until it is changed (before the class table). */
     void SetStartKit(FName CharacterKey, const FClassDefaultLoadout &Kit);
     const FClassDefaultLoadout *GetStartKit(FName CharacterKey) const { return StartKits.Find(CharacterKey); }

@@ -423,7 +423,7 @@ public:
     bool MoveSpell(FName FromKey, FName ToKey, const USpellData *Spell);
     bool MoveAbility(FName FromKey, FName ToKey, const UAbilityData *Ability);
     // D-152, Q-361c
-    int32 HandOverSkills(FName FromKey, FName ToKey);
+    int32 HandOverSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly = {});
     // D-154
     bool LearnSkillCopy(FName ToKey, const UObject *Skill);
     const TMap<FName, FPoolSkills> &GetCharacterSkills() const { return CharacterSkills; }
