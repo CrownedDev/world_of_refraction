@@ -19,6 +19,7 @@ class UAbilityData;
 class USkillDataBase;
 class UWeaponData;
 class UEquipmentDataBase;
+class UApparelData;
 class URingData;
 class UEvolutionItemData;
 class UInventoryData;
@@ -209,6 +210,10 @@ public:
 
     // D-225, ER-38
     bool AddDroppedGear(UEquipmentDataBase *Piece, EItemTier Tier);
+
+    // S-78 (roadmap G5): a found apparel piece goes straight to the shared pool (apparel has no inventory copy), owned as a found
+    // weapon is, its D-208 bonus line rolled; in a run it is a run find (ER-65f: hub gear only if worn at an extract or a boss win)
+    bool AddDroppedApparel(UApparelData *Apparel, EItemTier Tier);
 
     /** Remove a weapon from inventory */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Weapons")

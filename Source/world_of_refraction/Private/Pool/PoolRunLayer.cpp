@@ -322,7 +322,7 @@ FPoolRunEndResult UPoolSubsystem::EndRunLayer(bool bKeepUpgrades, bool bKeepRunS
         const FPoolRunMark &Mark = Pair.Value;
         if (Mark.bRunOnly)
         {
-            const bool bFound = FindWeaponInPool(ID) || FindRingInPool(ID) || FindEvolutionInPool(ID);
+            const bool bFound = FindWeaponInPool(ID) || FindRingInPool(ID) || FindEvolutionInPool(ID) || FindApparelInPool(ID);  // S-78
             if (bFound)
             {
                 Result.Remembered += bKeepUpgrades && RememberRunOnlyTier(ID) ? 1 : 0;
