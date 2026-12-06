@@ -62,6 +62,8 @@ ATrialMapFeature::ATrialMapFeature()
 
 	FeatureMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FeatureMesh"));
 	RootComponent = FeatureMesh;
+	// S-82: a prop beside the player (a rest spot) no longer pulls the follow camera in through the character
+	FeatureMesh->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (CubeFinder.Succeeded())
 	{
