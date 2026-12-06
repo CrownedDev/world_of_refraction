@@ -1022,7 +1022,11 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	SetShown(DetailTitleBadge, bTitleBadge);
 	PayLabel->SetText(bBuy || bSlots || bSpirit ? LOCTEXT("Price", "Price") : LOCTEXT("YouGet", "You get"));
 	SetShown(PayLabel, Focused != nullptr);
-	DetailPay->SetText(!Row.Refusal.IsEmpty() ? Row.Refusal : Count > 1 ? FText::Format(LOCTEXT("PayEach", "{0} each, for {1}"), Row.Pay, FText::AsNumber(Count)) : Row.Pay);
+	// S-81: a refused row keeps its price on the Price line, the reason after it (it went under the stats, a stray line)
+	const FText Pay = Count > 1 ? FText::Format(LOCTEXT("PayEach", "{0} each, for {1}"), Row.Pay, FText::AsNumber(Count)) : Row.Pay;
+	DetailPay->SetText(Row.Refusal.IsEmpty() ? Pay
+					   : Row.Pay.IsEmpty()	 ? Row.Refusal
+											 : FText::Format(LOCTEXT("PayAndRefusal", "{0} · {1}"), Pay, Row.Refusal));
 	DetailPay->SetColorAndOpacity(FSlateColor(Row.Refusal.IsEmpty() ? TextColor : WarnColor));
 
 	TArray<FText> Lines;
@@ -1030,10 +1034,6 @@ void UVendorScreenWidget::RefreshSelection(bool bScrollIntoView)
 	UTexture2D *EffectIcon = (bBuy || bSlots || bSpirit) && Focused && !Row.Note.IsEmpty() ? WoRIcons::Find(Row.EffectIcon) : nullptr;
 	if ((bBuy || bSlots || bSpirit) && Focused)
 	{
-		if ((bBuy || bSpirit) && !Row.Refusal.IsEmpty() && !Row.Pay.IsEmpty())
-		{
-			Lines.Add(Row.Pay);
-		}
 		for (const FLoadoutScreenDetail &Detail : Row.Details)
 		{
 			// S-31c: a labelled detail goes in the label and value columns while there's a row free
