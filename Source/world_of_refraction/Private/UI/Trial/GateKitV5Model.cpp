@@ -227,10 +227,15 @@ bool WoRGateKitV5::CanTakeOut(ECharacterClass Class, const FStartKitPick &Pick, 
 	return Class != ECharacterClass::Caster && bHasSet && !bClassGear;
 }
 
-int32 WoRGateKitV5::GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned)
+int32 WoRGateKitV5::GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned, int32 ExtraItems)
 {
 	const int32 *Have = Owned.Find(Item);
-	return FMath::Min(StartKitRules::GetStartItemCap(Item.Tier), Have ? *Have : 0);
+	return FMath::Min(GetItemMax(Item, ExtraItems), Have ? *Have : 0);
+}
+
+int32 WoRGateKitV5::GetItemMax(const FCrystalId &Item, int32 ExtraItems)
+{
+	return StartKitRules::GetStartItemCap(Item.Tier) + FMath::Max(0, ExtraItems);
 }
 
 TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned)
@@ -324,9 +329,9 @@ TArray<FLoadoutV6Row> WoRGateKitV5::BuildOverviewRows(ECharacterClass Class, ESp
 		Row.Index = Index;
 		Row.Name = FText::FromString(ItemIdentity::GetDisplayName(Item));
 		Row.FallbackIcon = WoRIcons::MakeItemEffectIcon(Item);
-		const int32 Count = GetItemCount(Item, Owned);
+		const int32 Count = GetItemCount(Item, Owned, Pick.ExtraItems);
 		// a saved pick spent since: the run starts with none of it (MakeStartKit keeps the pick)
-		Row.Line = Count > 0 ? FText::Format(LOCTEXT("ItemLine", "x{0} of max {1} · from your inventory"), Count, StartKitRules::GetStartItemCap(Item.Tier))
+		Row.Line = Count > 0 ? FText::Format(LOCTEXT("ItemLine", "x{0} of max {1} · from your inventory"), Count, GetItemMax(Item, Pick.ExtraItems))
 							 : LOCTEXT("ItemLineNone", "None left in your inventory");
 		Row.bDim = Count == 0;
 	}
@@ -886,9 +891,9 @@ TArray<FGateKitV5Tile> WoRGateKitV5::BuildItemTiles(const TArray<FCrystalId> &Ch
 		Tile.Icon = WoRIcons::MakeItemEffectIcon(Item);
 		Tile.Tier = Item.Tier;
 		Tile.Number = Pick.Items.IndexOfByKey(Item) + 1;
-		const int32 Count = GetItemCount(Item, Owned);
+		const int32 Count = GetItemCount(Item, Owned, Pick.ExtraItems);
 		// as the overview's item rows (BUILD.md §0)
-		Tile.KindLine = Count > 0 ? FText::Format(LOCTEXT("ItemTileLine", "x{0} of max {1} · from your inventory"), Count, StartKitRules::GetStartItemCap(Item.Tier))
+		Tile.KindLine = Count > 0 ? FText::Format(LOCTEXT("ItemTileLine", "x{0} of max {1} · from your inventory"), Count, GetItemMax(Item, Pick.ExtraItems))
 								  : LOCTEXT("ItemTileNone", "None left in your inventory");
 	}
 	return Tiles;
@@ -910,12 +915,12 @@ bool WoRGateKitV5::PutItem(FStartKitPick &Pick, int32 Place, const FGateKitV5Til
 	return PutInPlace(Pick.Items, Place, Tile.Item);
 }
 
-TArray<FLoadoutV6Stat> WoRGateKitV5::BuildItemStats(const FGateKitV5Tile &Tile, const TMap<FCrystalId, int32> &Owned)
+TArray<FLoadoutV6Stat> WoRGateKitV5::BuildItemStats(const FGateKitV5Tile &Tile, const TMap<FCrystalId, int32> &Owned, int32 ExtraItems)
 {
 	TArray<FLoadoutV6Stat> Stats;
 	const int32 *Have = Owned.Find(Tile.Item);
-	Stats.Add({LOCTEXT("StatBrings", "Brings"), FText::AsNumber(GetItemCount(Tile.Item, Owned))});
-	Stats.Add({LOCTEXT("StatMax", "Max"), FText::AsNumber(StartKitRules::GetStartItemCap(Tile.Item.Tier))});
+	Stats.Add({LOCTEXT("StatBrings", "Brings"), FText::AsNumber(GetItemCount(Tile.Item, Owned, ExtraItems))});
+	Stats.Add({LOCTEXT("StatMax", "Max"), FText::AsNumber(GetItemMax(Tile.Item, ExtraItems))});
 	Stats.Add({LOCTEXT("StatOwned", "You own"), FText::AsNumber(Have ? *Have : 0)});
 	// S-53 (Crown): a costly item can still be picked, with a note; the fight menu's own cost (FAction::GetActionCost), as the old row page
 	FAction Use;
@@ -964,7 +969,6 @@ static FAutoConsoleCommandWithWorld GGateKitV5PrintCommand(
 	{
 		const UGameInstance *GI = World ? World->GetGameInstance() : nullptr;
 		const UTrialRunSubsystem *TrialRun = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-		const UPoolSubsystem *Pool = GI ? GI->GetSubsystem<UPoolSubsystem>() : nullptr;
 		const TOptional<FClassStarterList> List = WoRGateKit::FindStarterList(GI);
 		FString Out = TEXT("[GateKitV5]");
 		for (const FGateKitMember &Member : WoRGateKit::GatherMembers(World))
@@ -973,11 +977,8 @@ static FAutoConsoleCommandWithWorld GGateKitV5PrintCommand(
 			FStartKitPick Pick = Kit ? WoRGateKit::PickFromKit(*Kit) : List ? WoRGateKit::MakeDefaultPick(Member.Class, *List) : FStartKitPick();
 			Pick.ExtraCells = WoRGateKit::GetExtraCells(GI);
 			Pick = WoRGateKitV5::FitPickToCells(Member.Class, Pick);  // S-33h-fix: as the screen shows it (UGateKitV5Widget::RefreshData)
-			TMap<FCrystalId, int32> Owned = Pool ? Pool->GetPouch(Member.Key).Stacks : TMap<FCrystalId, int32>();
-			for (const TPair<FCrystalId, int32> &Stored : Pool ? Pool->GetCrystals() : TMap<FCrystalId, int32>())  // S-71: storage counts as owned
-			{
-				Owned.FindOrAdd(Stored.Key) += Stored.Value;
-			}
+			Pick.ExtraItems = WoRGateKit::GetExtraItems(GI);		  // S-76
+			const TMap<FCrystalId, int32> Owned = WoRGateKit::GetOwnedItems(World, Member.Key, Pick);  // S-71, S-76: as the screen counts it
 			Out += FString::Printf(TEXT("\n%s (%s, %s):%s"), *Member.Name.ToString(), *WoRGameNames::GetCharacterClassName(Member.Class).ToString(),
 								   Kit ? TEXT("set") : TEXT("not set"), *WoRGateKitV5::GetOverviewString(Member.Class, Member.InnateElement, Pick, Owned));
 		}

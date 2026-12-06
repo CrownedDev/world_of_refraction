@@ -134,6 +134,10 @@ struct WORLD_OF_REFRACTION_API FStartKitPick
 	 *  not saved: set where a pick is shown or saved (WoRGateKit::Save, the v5 page, the trial's default kit). */
 	int32 ExtraCells = 0;
 
+	/** S-76 (D-297.1): the Void Market's extra items per kind on top of the tier cap (UVoidMarketSubsystem::GetExtraItemSupply),
+	 *  as the run start brings them (HoldHomeItems); not saved: set where a pick is shown (the v5 page, its Print). */
+	int32 ExtraItems = 0;
+
 	UPROPERTY(BlueprintReadOnly, Category = "Starter")
 	TArray<TObjectPtr<URingData>> Adapters;
 

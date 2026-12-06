@@ -73,8 +73,12 @@ namespace WoRGateKitV5
 	/** S-33f step 2: the slots whose ticked piece is the set itself (Main hand, a ring's Adapter); on Off hand or Augment, A takes out just that piece. */
 	WORLD_OF_REFRACTION_API bool TakesSetOut(ELoadoutV6GearSlot Slot);
 
-	/** How many of a picked item the run starts with: its tier cap (StartKitRules::GetStartItemCap), at most what is owned. */
-	WORLD_OF_REFRACTION_API int32 GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned);
+	/** How many of a picked item the run starts with: its tier cap (StartKitRules::GetStartItemCap) plus the Void Market's
+	 *  ExtraItems (S-76, as HoldHomeItems), at most what is owned. */
+	WORLD_OF_REFRACTION_API int32 GetItemCount(const FCrystalId &Item, const TMap<FCrystalId, int32> &Owned, int32 ExtraItems = 0);
+
+	/** S-76: the most of a kind the run brings: its tier cap plus the Void Market's ExtraItems. */
+	WORLD_OF_REFRACTION_API int32 GetItemMax(const FCrystalId &Item, int32 ExtraItems);
 
 	/** S-33 step 2: the old row page's row (UGateKitWidget, WoRGateKit::GetRowKind) for a v5 row, so A lands on the same pick there. */
 	WORLD_OF_REFRACTION_API int32 GetOldRow(ECharacterClass Class, const FStartKitPick &Pick, const FLoadoutV6Row &Row);
@@ -126,8 +130,8 @@ namespace WoRGateKitV5
 	 *  slot past the filled ones takes it next in line). False when nothing changed. */
 	WORLD_OF_REFRACTION_API bool PutItem(FStartKitPick &Pick, int32 Place, const FGateKitV5Tile &Tile);
 
-	/** The right panel for an item tile: Brings (what the run starts with), Max (the tier cap), You own, Actions (its fight cost, S-53). */
-	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildItemStats(const FGateKitV5Tile &Tile, const TMap<FCrystalId, int32> &Owned);
+	/** The right panel for an item tile: Brings (what the run starts with), Max (the tier cap plus ExtraItems), You own, Actions (its fight cost, S-53). */
+	WORLD_OF_REFRACTION_API TArray<FLoadoutV6Stat> BuildItemStats(const FGateKitV5Tile &Tile, const TMap<FCrystalId, int32> &Owned, int32 ExtraItems = 0);
 
 	WORLD_OF_REFRACTION_API FString GetOverviewString(ECharacterClass Class, ESpellElement InnateElement, const FStartKitPick &Pick, const TMap<FCrystalId, int32> &Owned);
 }
