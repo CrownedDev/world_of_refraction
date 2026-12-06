@@ -51,6 +51,15 @@ struct WORLD_OF_REFRACTION_API FEvolutionCostResult
 	TArray<FString> Warnings;
 };
 
+// S-74 (Crown: not huge, at most about 1.5x our characters)
+namespace EnemySizeRules
+{
+	constexpr float MIN_SCALE = 1.0f;
+	constexpr float MAX_SCALE = 1.5f;
+
+	inline float ClampScale(float Scale) { return FMath::Clamp(Scale, MIN_SCALE, MAX_SCALE); }
+}
+
 /** Read-only Details-panel mirror of a character's resolved class / innate-element resistance row. */
 USTRUCT(BlueprintType)
 struct WORLD_OF_REFRACTION_API FResistanceProfileDisplay
@@ -221,6 +230,12 @@ public:
 	/** As an enemy, how high the turn-view camera sits against it. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Enemy")
 	EEnemyCameraHeight EnemyCameraHeight = EEnemyCameraHeight::ByRank;
+
+	/** As an enemy, its size against our characters, set at spawn (S-74): 1 is ours, at most 1.5 (EnemySizeRules). Read through GetEnemyScale. */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy", meta = (ClampMin = "1.0", ClampMax = "1.5", UIMin = "1.0", UIMax = "1.5"))
+	float EnemyScale = EnemySizeRules::MIN_SCALE;
+
+	float GetEnemyScale() const { return EnemySizeRules::ClampScale(EnemyScale); }
 
 	/** As an enemy, what it always has and the limits on what it takes from the trial's pool (unset = any; skills 3). Not read by a fight until the roll (stage 4). (D-225) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Enemy|Kit")

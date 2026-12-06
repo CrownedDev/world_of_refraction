@@ -1833,6 +1833,11 @@ Reference: Loadout v6 was built the same way (S-58 steps 1-5, Q-S58), which kept
 4. D-177 stands for everything else: Dismantle and Convert to Gold stay at the vendors.
 **Reference:** Diablo III and IV let the player salvage unwanted copies into crafting materials in a few presses from the bag, with no prompt per drop; a quick, well-liked cleanup.
 
+### Q-S74 — How big an enemy can be (2026-12-06)
+**Status:** DECIDED (Crown, relayed by the brain: "not huge, at most about 1.5x our characters") · **Job:** S-74
+1. **An enemy's size is on its Character Data**, `EnemyScale`, 1.0 (our size, the default) to 1.5, clamped in the editor and again in code (`EnemySizeRules::ClampScale`, `UCharacterData::GetEnemyScale`). Per enemy, not per encounter rank: the same enemy reads the same size wherever it is met, and a rank already changes the camera height (`EnemyCameraHeight`, ByRank).
+2. **Applied at the fight spawn** (`ABattleGameMode::ApplyEnemyScale`): the actor is scaled and lifted by its capsule's growth so its feet stay on the floor; the fight grid keeps that lift when it places, moves or swaps it (`ApproachWarp::GetSizeLift`).
+3. **Hit positions:** a melee strike stops at the grown capsule edge (`ApproachWarp::GetSizeReach` added to the execution range), and the skill camera aims at the same point. The turn camera frames by body bounds, which grow with the enemy.
 ### Q-S73 — The editor's side notes from S-71 (2026-12-06)
 **Status:** ANSWERED (approved by the reference-backed default; Crown can veto) · **Job:** S-73 · **Rulings:** D-293.7, D-297.1, D-297.2 · **Rule:** ER-64c
 1. **A second found sword logs a prompt that never shows: by rule.** D-293.7 / Q-S35 dropped the duplicate prompt; the copy stays in the inventory and, in a run, Convert to Essence takes it. Only the stale log text (`InventoryComponent.cpp`, two places) is reworded. No behaviour change.
