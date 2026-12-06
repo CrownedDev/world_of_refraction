@@ -1833,6 +1833,15 @@ Reference: Loadout v6 was built the same way (S-58 steps 1-5, Q-S58), which kept
 4. D-177 stands for everything else: Dismantle and Convert to Gold stay at the vendors.
 **Reference:** Diablo III and IV let the player salvage unwanted copies into crafting materials in a few presses from the bag, with no prompt per drop; a quick, well-liked cleanup.
 
+### Q-S73 — The editor's side notes from S-71 (2026-12-06)
+**Status:** ANSWERED (approved by the reference-backed default; Crown can veto) · **Job:** S-73 · **Rulings:** D-293.7, D-297.1, D-297.2 · **Rule:** ER-64c
+1. **A second found sword logs a prompt that never shows: by rule.** D-293.7 / Q-S35 dropped the duplicate prompt; the copy stays in the inventory and, in a run, Convert to Essence takes it. Only the stale log text (`InventoryComponent.cpp`, two places) is reworded. No behaviour change.
+2. **Storage lists in a run count a pouch's held items:** the held items sit in home storage during the run (D-297.2) but belong to that pouch, so the storage lists now show storage less the hold (`UPoolSubsystem::GetFreeStoredCrystals`; the inventory's storage rows in `WoRInventoryVerbs::GatherRows` and the Storage screen). Emerald 15 plus 5 held reads 15.
+3. **Items brought from storage go back to storage at the run's end**, the unused ones (`RunStoragePull`, recorded by `HoldHomeItems`, returned first by `ReturnHomeHold`; saved as `FSavedHomeHold::FromStorage`). They used to land in the pouch. Which go back when some were used: as many as the pouch still has, up to what was brought.
+4. **Gate gear view: Q / E lands on the new tab's ticked piece** (`UGateKitV5Widget::MoveGearTab`), as opening the view does (S-71 point 8). A bug fix, no rule.
+5. The F cap of 3 for items brought only from storage is now in a spec (`WoR.Pool.RunLayerSave`, S-73).
+**Reference:** in Diablo the stash only changes when the player moves something in or out, so what it shows is always its own; points 2 and 3 keep home storage that way (its count is its own, and what the run took from it comes back if unused). No outside game was checked for the exact give-back rule; it follows the editor's expectation.
+
 ### D-306 — Every class starts the Gate with 1 cell (2026-12-06)
 **Status:** DECIDED (Crown, in chat with the brain: "they should all start at 1 cell for their starting gear so the rank up would allow them to have a full set of 5 cells for a full loadout"; the brain approved the build, 2026-12-06) · **Changes:** D-293.1's budget, Q-S33 point 12 · **Job:** S-33h · **Rule:** ER-65j
 1. **The Gate's cell budget is 1 for every class**, plus the Void Market's **Starting Cells** (4 ranks, +1 each), so at most **5**, the class's loadout budget (`StartKitRules::GATE_BASE_CELLS`, `GetGateCellBudget`, used by `UClassDefaultLoadoutData::MakeStartKit` and `WoRGateKitV5::GetCellBudget`). The budget never goes past the class's (CL-10), so the Gate can't buy more than the run can wear (S-33 PIE check 60: a Resonator bought a weapon and 4 rings and wore 3).
