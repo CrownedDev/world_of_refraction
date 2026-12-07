@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Combat/Actions/ActionStructs.h"
 #include "Combat/Defense/EDefenseType.h"
 #include "Skills/Effects/ActiveSkillEffect.h"
 #include "UI/Combat/Battle/BattleHUDCard.h"
@@ -14,6 +15,7 @@
 #include "BattleHUDWidget.generated.h"
 
 class ACombatOrchestrator;
+class UActionExecutor;
 class UBattleCommandMenuWidget;
 class UBattleIntelWidget;
 class UCombatCommandMenuSubsystem;
@@ -207,6 +209,9 @@ private:
 	/** Victory, defeat, a draw or a flight. */
 	UFUNCTION()
 	void HandleCombatStateChanged(ECombatState NewState);
+	/** S-88: an attack armed to land on a later turn shows "Gathering <skill>" over its user. */
+	UFUNCTION()
+	void HandleActionArmed(AActor *Caster, const FAction &Action, int32 DelayTurns);
 
 	/** A left click on a party card (UBorder::OnMouseButtonDownEvent, one handler for all of them). (D-254) */
 	UFUNCTION()
@@ -268,6 +273,7 @@ private:
 	TWeakObjectPtr<UStatusBuildupManager> BoundBuildup;
 	TArray<TWeakObjectPtr<UStatusBarStateComponent>> BoundBarStates;
 	TWeakObjectPtr<UDefenseSystem> BoundDefense;
+	TWeakObjectPtr<UActionExecutor> BoundExecutor;
 	TWeakObjectPtr<ACombatOrchestrator> BoundOrchestrator;
 	TWeakObjectPtr<UCombatCommandMenuSubsystem> BoundMenu;
 	TWeakObjectPtr<AActor> MarkedTarget;
