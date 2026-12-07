@@ -458,6 +458,8 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         EAIActionChoice ChosenType = ChooseActionType(AIActor, Loadout);
 
         Action.Targets.Add(Target);
+        // S-107b: Easy picks at random, but only among skills it can pay for (an unpaid pick is refused, the turn lost)
+        const auto Unaffordable = [this, AIActor](USkillDataBase *Skill) { return !Skill || !CanAffordSkill(AIActor, Skill); };
 
         switch (ChosenType)
         {
@@ -467,12 +469,13 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
             // S-60: a boss that has used its one self-heal gets no heal pick (a threshold no HP fraction reaches)
             constexpr float NoHealThreshold = -1.0f;
             const bool bMaySelfHeal = !CurrentCombat || CurrentCombat->CanSelfHeal(AIActor);
-            const TArray<USpellData *> Spells = GetEasySpellPicks(GetUsableSpells(Loadout), HPFraction, bMaySelfHeal ? WoRTuning::Get().AIHealHPThresholdEasy : NoHealThreshold);
+            TArray<USpellData *> Spells = GetEasySpellPicks(GetUsableSpells(Loadout), HPFraction, bMaySelfHeal ? WoRTuning::Get().AIHealHPThresholdEasy : NoHealThreshold);
+            Spells.RemoveAll(Unaffordable);
             if (Spells.Num() == 0)
             {
                 // S-36: only a heal was left, above the threshold: the basic attack (Defend without one).
                 Action.SkillData = Loadout->GetCurrentAttack();
-                Action.ActionType = Action.SkillData ? EActionType::Ability : EActionType::Defend;
+                Action.ActionType = Unaffordable(Action.SkillData) ? EActionType::Defend : EActionType::Ability;
                 break;
             }
             Action.ActionType = EActionType::Spell;
@@ -485,8 +488,9 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         }
         case EAIActionChoice::Ability:
         {
-            Action.ActionType = EActionType::Ability;
             TArray<UAbilityData *> Abilities = Loadout->GetAvailableAbilities();
+            Abilities.RemoveAll(Unaffordable);
+            Action.ActionType = Abilities.Num() > 0 ? EActionType::Ability : EActionType::Defend;
             if (Abilities.Num() > 0)
             {
                 Action.SkillData = Abilities[UBattleRandomSubsystem::RandRange(this, 0, Abilities.Num() - 1)];
@@ -497,11 +501,11 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         {
             // S-108 (Q-S108): any weapon's attack, not only the current one; one attack draws no random number
             TArray<USkillDataBase *> Attacks = Loadout->GetAllWeaponAttacks();
-            Attacks.Remove(nullptr);
-            Action.ActionType = EActionType::Ability;
-            Action.SkillData = Attacks.Num() > 1   ? Attacks[UBattleRandomSubsystem::RandRange(this, 0, Attacks.Num() - 1)]
+            Attacks.RemoveAll(Unaffordable);
+            Action.ActionType = Attacks.Num() > 0 ? EActionType::Ability : EActionType::Defend;
+            Action.SkillData = Attacks.Num() > 1    ? Attacks[UBattleRandomSubsystem::RandRange(this, 0, Attacks.Num() - 1)]
                                : Attacks.Num() == 1 ? Attacks[0]
-                                                    : Loadout->GetCurrentAttack();
+                                                    : nullptr;
             break;
         }
         case EAIActionChoice::Defend:
@@ -1723,7 +1727,8 @@ FAction UAIDecisionManager::BuildOffensiveAction(AActor *AIActor, ULoadoutCompon
             for (USkillDataBase *Attack : AllAttacks)
             {
                 UAbilityData *AttackAbility = Cast<UAbilityData>(Attack);
-                if (AttackAbility && MayArm(AIActor, AttackAbility))
+                // S-107b: a weapon attack can cost EP too; one it cannot pay for is neither scored nor rolled
+                if (AttackAbility && MayArm(AIActor, AttackAbility) && CanAffordSkill(AIActor, AttackAbility))
                 {
                     const int32 AttackDamage = FMath::RoundToInt(
                         ValueByLanding(AIActor, AttackAbility, static_cast<float>(EstimateSkillDamage(AIActor, BestTarget, AttackAbility))));
@@ -2170,6 +2175,7 @@ bool UAIDecisionManager::TrySupportBranch(AActor *AIActor, ULoadoutComponent *Lo
         Buffs.Add(Ability);
     }
     const TArray<AActor *> Allies = CurrentCombat->GetLivingAllies(AIActor);
+    const TArray<AActor *> OnlySelf = {AIActor};
     for (USkillDataBase *Buff : Buffs)
     {
         if (!Buff || !IsAllyBuffSkill(*Buff) || !CanAffordSkill(AIActor, Buff) ||
@@ -2179,7 +2185,8 @@ bool UAIDecisionManager::TrySupportBranch(AActor *AIActor, ULoadoutComponent *Lo
         }
         AActor *BestAlly = nullptr;
         int32 BestThreat = -1;
-        for (AActor *Ally : Allies)
+        // S-107b: a self-target buff (the Warden's Rally) has one candidate, the caster
+        for (AActor *Ally : Buff->TargetType == ETargetType::Self ? OnlySelf : Allies)
         {
             const int32 Threat = Ally && !AllyHasBuff(Ally, *Buff) ? CalculateThreatLevel(Ally) : -1;
             if (Threat > BestThreat)
@@ -2216,7 +2223,7 @@ AActor *UAIDecisionManager::FindMostHurtAlly(AActor *AIActor, float HPThreshold)
 
 bool UAIDecisionManager::IsAllyBuffSkill(const USkillDataBase &Skill)
 {
-    if (Skill.TargetType != ETargetType::Ally || Skill.BaseDamage > 0)
+    if ((Skill.TargetType != ETargetType::Ally && Skill.TargetType != ETargetType::Self) || Skill.BaseDamage > 0)
     {
         return false;
     }

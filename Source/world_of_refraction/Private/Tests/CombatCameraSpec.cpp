@@ -31,6 +31,7 @@
 #include "Camera/CameraActor.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "UObject/StrongObjectPtr.h"
 #include "UI/Combat/Battle/BattleHUDWidget.h"
 #include "Combat/Encounter/EncounterData.h"
 #include "Algo/AllOf.h"
@@ -54,6 +55,7 @@ namespace
 	const FVector TURN_TEST_CENTRED_WIDE_LOCATION(-650.0f, 0.0f, 320.0f);
 	constexpr float TURN_TEST_LOCATION_TOLERANCE = 0.1f;
 	constexpr int32 BEAT_TEST_TICKS_PAST_BEAT = 200;
+	constexpr int32 BEAT_TEST_SETTLE_TICKS = 5;
 	constexpr float TURN_TEST_CHEST_MIN_RISE = 20.0f;
 	constexpr float TURN_TEST_CHEST_MAX_RISE = 70.0f;
 	constexpr float TURN_TEST_HERO_MIN_FRAME_SHARE = 0.45f;
@@ -1086,7 +1088,8 @@ void FCombatCameraSpec::Define()
 			TestTrue(TEXT("the push ends inside the beat"), R::ArmBeatPushSeconds <= R::ArmBeatSeconds);
 			TestTrue(TEXT("short"), R::ArmBeatSeconds <= SHORT_BEAT_SECONDS);
 			const FCameraShot Entrance = R::ComputeBossEntranceShot(Caster, {FVector::ZeroVector});
-			TestTrue(TEXT("not as close as a boss entrance"), FVector::Dist2D(Shot.End.GetLocation(), Caster) > FVector::Dist2D(Entrance.End.GetLocation(), Caster));
+			// S-107b: the caster fills the frame at least as much as a boss entrance does (that one reads ~60-70% of the height)
+			TestTrue(TEXT("S-107b: as close as a boss entrance or closer"), FVector::Dist2D(Shot.End.GetLocation(), Caster) <= FVector::Dist2D(Entrance.End.GetLocation(), Caster));
 			// S-104b: a camera already on the caster (right after its hand-over) must cut to the front, not glide from behind the party
 			TestTrue(TEXT("S-104b: the arm shot cuts in"), Shot.bCut);
 			TestTrue(TEXT("S-104b: the boss entrance cuts in too"), Entrance.bCut);
@@ -1293,11 +1296,14 @@ void FCombatCameraDirectorSpec::Define()
 		Executor->OnActionStarted.Broadcast(Foe, Arm, 0);
 		TestTrue(TEXT("the beat plays"), Director->IsArmBeatPlaying());
 		TestEqual(TEXT("on the caster's shot"), Director->GetCurrentMode(), ECombatCameraMode::Action);
+		TestTrue(TEXT("S-107b: no command menu or turn order over the beat"), Director->IsArmBeatHidingHud());
 		const int32 HandoversBefore = Director->GetHandoverCount();
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 2);
 		TestEqual(TEXT("the hero's turn camera waits for the beat"), Director->GetHandoverCount(), HandoversBefore);
+		TestTrue(TEXT("S-107b: the HUD stays hidden while the turn waits for the beat"), Director->IsArmBeatHidingHud());
 		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
 		TestFalse(TEXT("the beat is over"), Director->IsArmBeatPlaying());
+		TestFalse(TEXT("S-107b: the HUD is back"), Director->IsArmBeatHidingHud());
 		TestTrue(TEXT("then the hero's turn"), Director->GetHandoverCount() > HandoversBefore && Director->GetViewedActor() == Hero);
 
 		Executor->OnActionStarted.Broadcast(Hero, Arm, 0);
@@ -1308,6 +1314,54 @@ void FCombatCameraDirectorSpec::Define()
 		TestFalse(TEXT("nor the charged skill's fire"), Director->IsArmBeatPlaying());
 		Director->SetViewerForTests(nullptr);
 		Director->EndCombat();
+	});
+
+	It("S-107b: in a fight, the next action request waits for an enemy's arm beat and goes out when the HUD comes back", [this]()
+	{
+		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		UBossCinematicRecorder *Recorder = NewObject<UBossCinematicRecorder>(GetTransientPackage());
+		APlayerController *Viewer = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<APlayerController>() : nullptr;
+		if (!TestTrue(TEXT("setup"), Director && Executor && Viewer && Hero && Foe))
+		{
+			return;
+		}
+		TStrongObjectPtr<UBossCinematicRecorder> HeldRecorder(Recorder);
+		Viewer->SetAsLocalPlayerController();
+		Orchestrator->StartCombat({Hero}, {Foe});
+		Director->SetViewerForTests(Viewer);
+		ON_SCOPE_EXIT
+		{
+			Director->SetViewerForTests(nullptr);
+		};
+		Recorder->Listen(Director);
+		Recorder->ListenRequests(Orchestrator);
+		UAbilityData *Charged = NewObject<UAbilityData>(GetTransientPackage());
+		TStrongObjectPtr<UAbilityData> HeldCharged(Charged);
+		Charged->ActivationDelay = 2;
+		FAction Arm;
+		Arm.ActionType = EActionType::Ability;
+		Arm.SkillData = Charged;
+		Arm.Targets = {Hero};
+
+		Executor->OnActionStarted.Broadcast(Foe, Arm, 0);
+		if (!TestTrue(TEXT("the beat plays and hides the HUD"), Director->IsArmBeatHidingHud() && Recorder->HudHidden.Num() > 0 && Recorder->HudHidden.Last()))
+		{
+			Orchestrator->ForceEndCombat(ECombatState::Victory);
+			return;
+		}
+		const int32 RequestsBefore = Recorder->Requested.Num();
+		Orchestrator->OnActionCompleted();
+		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);
+		TestTrue(TEXT("the next request is held"), Orchestrator->IsHoldingForArmBeat());
+		TestEqual(TEXT("no menu under the beat"), Recorder->Requested.Num(), RequestsBefore);
+
+		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
+		TestFalse(TEXT("the HUD is back"), Director->IsArmBeatHidingHud());
+		TestFalse(TEXT("shown by the beat's end"), Recorder->HudHidden.Last());
+		TestFalse(TEXT("the hold is released"), Orchestrator->IsHoldingForArmBeat());
+		TestEqual(TEXT("the held request went out once"), Recorder->Requested.Num(), RequestsBefore + 1);
+		Orchestrator->ForceEndCombat(ECombatState::Victory);
 	});
 
 	It("returns to the same hero's turn view between actions of one turn, through the wide, with no turn change (B-401, B-600g)", [this]()
