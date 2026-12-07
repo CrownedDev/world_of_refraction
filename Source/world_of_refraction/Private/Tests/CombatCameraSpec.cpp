@@ -1666,7 +1666,6 @@ void FCombatCameraDirectorSpec::Define()
 		TestFalse(TEXT("the hold is released"), Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("the held request went out once"), Recorder->Requested.Num(), RequestsBefore + 1);
 
-		Director->SetHitReactionSecondsForTests(0.0f);
 		const int32 RequestsNoHit = Recorder->Requested.Num();
 		Orchestrator->OnActionCompleted();
 		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);

@@ -2619,7 +2619,8 @@ FString UCombatCameraDirector::GetHandoverString() const
 	}
 	if (bTurnStartDeferred && !DefendAttacker.IsValid())
 	{
-		State += FString::Printf(TEXT("; %s's turn held for the last attacker's hold at home"), *GetNameSafe(DeferredTurnActor.Get()));
+		State += FString::Printf(TEXT("; %s's turn held for the last attacker's hold at home or a hit reaction (%.2f s of reaction left)"),
+								 *GetNameSafe(DeferredTurnActor.Get()), GetHitReactionSecondsLeft());
 	}
 	else if (bTurnStartDeferred)
 	{
