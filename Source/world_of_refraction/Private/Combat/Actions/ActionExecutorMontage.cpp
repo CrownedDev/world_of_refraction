@@ -170,6 +170,7 @@ void UActionExecutor::BeginMontageChain(AActor *Actor, USkillDataBase *Skill, fl
 
 	ChainActor = Actor;
 	ChainSkill = Skill;
+	ReturnStartLocation.Reset();
 	if (UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor))
 	{
 		Anim->SetHoldDowned(true); // S-40: a fall on this action waits until it is back at its slot
@@ -280,6 +281,14 @@ void UActionExecutor::PlayReturnStep(AActor *Actor, USkillDataBase *Skill)
 
 	if (bHasGridPosition)
 	{
+		if (GridPositionOwner.Get() == Actor)
+		{
+			ReturnStartLocation = Actor->GetActorLocation();
+			// S-118c: face the slot's way before the return plays. The warp takes the clip's motion after its window (83 cm) off its
+			// target in the facing it has at that moment, and its turn to the slot's facing is rate-clamped: still turned 15-25
+			// degrees from the strike (or a spin), the Reaver ended 21-37 cm off its slot (the editor's S-118 PIE log)
+			Actor->SetActorRotation(GridRotation);
+		}
 		if (UMotionWarpingComponent *Warp = GetOrCreateWarpComponent(Actor))
 		{
 			Warp->AddOrUpdateWarpTargetFromLocationAndRotation(
@@ -344,6 +353,7 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 
 	BringFallenHome(Actor);
 	BringStandingHome(Actor, EndedSkill);
+	ReturnStartLocation.Reset();
 
 	const UCharacterDataComponent *FacingComp = Actor ? GetCharacterDataComponent(Actor) : nullptr;
 	if (Actor && (!FacingComp || FacingComp->bIsAlive))
@@ -409,8 +419,22 @@ void UActionExecutor::BringStandingHome(AActor *Actor, const USkillDataBase *End
 	{
 		return;
 	}
-	UE_LOG(LogWoRCombat, Warning, TEXT("[ActionExecutor] %s ended %s %.0f away from its slot - moving it back (no return animation brought it home: check the skill's ReturnMontage)"),
-		   *Actor->GetName(), EndedSkill ? *EndedSkill->GetName() : TEXT("its action"), Away);
+	const FString SkillName = EndedSkill ? EndedSkill->GetName() : FString(TEXT("its action"));
+	if (ReturnStartLocation.IsSet())
+	{
+		// S-118c: a return animation played and ended off the slot: say which way, along the way home and to the side
+		const FVector Home = (GridPosition - ReturnStartLocation.GetValue()).GetSafeNormal2D();
+		const FVector Off = Actor->GetActorLocation() - GridPosition;
+		const float Along = FVector::DotProduct(Off, Home);
+		const float Side = FVector::DotProduct(Off, FVector::CrossProduct(FVector::UpVector, Home));
+		UE_LOG(LogWoRCombat, Warning, TEXT("[ActionExecutor] %s ended %s %.0f cm %s its slot (%.0f cm to the side) after its return animation - moving it back (check the skill's ReturnMontage warp window)"),
+			   *Actor->GetName(), *SkillName, FMath::Abs(Along), Along > 0.0f ? TEXT("past") : TEXT("short of"), Side);
+	}
+	else
+	{
+		UE_LOG(LogWoRCombat, Warning, TEXT("[ActionExecutor] %s ended %s %.0f away from its slot - moving it back (no return animation brought it home: check the skill's ReturnMontage)"),
+			   *Actor->GetName(), *SkillName, Away);
+	}
 	StartHomeDash(Actor, false);
 }
 

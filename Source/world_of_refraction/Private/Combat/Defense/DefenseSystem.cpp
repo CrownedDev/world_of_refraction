@@ -10,6 +10,7 @@
 #include "TimerManager.h"
 #include "HAL/PlatformTime.h"
 #include "WoRLog.h"
+#include "WoRGameNames.h"
 #include "Combat/CombatAnimInstance.h"
 #include "Character/CharacterData.h"
 #include "Loadout/LoadoutComponent.h"
@@ -545,7 +546,7 @@ bool UDefenseSystem::TakeLatePress(AActor *Defender, double PressTime)
 void UDefenseSystem::AnnounceAttempt(AActor *Defender, AActor *Attacker, int32 ImpactIndex, EDefenseAttemptResult Result, float TimingSeconds)
 {
 	UE_LOG(LogTemp, Log, TEXT("[Defense] impact %d on %s from %s: %s (%+.3f s before the impact)"), ImpactIndex, *GetNameSafe(Defender),
-		   *GetNameSafe(Attacker), *UEnum::GetDisplayValueAsText(Result).ToString(), TimingSeconds);
+		   *GetNameSafe(Attacker), *WoRGameNames::GetDefenseAttemptName(Result).ToString(), TimingSeconds);  // S-118b: the shown word
 	OnDefenseAttemptResolved.Broadcast(Defender, Attacker, Result, ImpactIndex, TimingSeconds);
 }
 
