@@ -111,15 +111,7 @@ namespace
 {
 	ACombatOrchestrator *FindCombatOrchestrator(UWorld *World)
 	{
-		if (!World)
-		{
-			return nullptr;
-		}
-		for (TActorIterator<ACombatOrchestrator> It(World); It; ++It)
-		{
-			return *It;
-		}
-		return nullptr;
+		return ACombatOrchestrator::FindCurrent(World);  // S-91
 	}
 
 	FAutoConsoleCommandWithWorld GGrantPendingWorldStatsCmd(
