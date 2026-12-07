@@ -165,6 +165,19 @@ FDamageNumberStyle DamageNumberView::MakeDefendedStyle(EDefenseType DefenseType,
 	return Style;
 }
 
+FDamageNumberStyle DamageNumberView::MakeGatheringStyle(const FText &SkillName)
+{
+	FDamageNumberStyle Style;
+	Style.Tier = EDamageNumberTier::Negated;
+	Style.Text = FText::Format(LOCTEXT("Gathering", "Gathering {0}"), SkillName);
+	Style.Colour = GATHERING_COLOUR;
+	Style.Scale = NEGATED_SCALE;
+	Style.OutlineColour = OUTLINE_COLOUR;
+	Style.OutlineSize = OUTLINE_SIZE;
+	Style.FontSize = FMath::Max(1, FMath::RoundToInt(BASE_FONT_SIZE * Style.Scale));
+	return Style;
+}
+
 int32 DamageNumberView::NextStackIndex(const TArray<int32> &LiveStackIndices)
 {
 	int32 Highest = INDEX_NONE;
