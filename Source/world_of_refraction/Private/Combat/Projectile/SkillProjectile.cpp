@@ -365,12 +365,8 @@ void ASkillProjectile::ResolveImpact()
     {
         PlayHitEffect(GetActorLocation());
     }
-    else if (DeliveryType == ESpellDeliveryType::Projectile && CheckMoveDodge())
-    {
-        UE_LOG(LogTemp, Verbose, TEXT("[SkillProjectile] Target dodged by moving!"));
-        OnSkillDodged.Broadcast(Target, TargetLocation);
-        PlayHitEffect(TargetLocation);
-    }
+    // Q-S89: no move-dodge in fixed-position combat; a target that shifted (phase, knockback) still takes the hit.
+    // Misses come from stats and timing (luck dodge, Dodge press). CheckMoveDodge is OBSOLETE: remove after PIE.
     else
     {
         FVector ImpactLocation = GetActorLocation();

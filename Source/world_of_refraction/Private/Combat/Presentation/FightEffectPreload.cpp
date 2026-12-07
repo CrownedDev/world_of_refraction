@@ -17,6 +17,8 @@
 #include "Misc/PackageName.h"
 #include "Infusion/InfusionLook.h"
 #include "Infusion/InfusionLookData.h"
+#include "NiagaraComponent.h"
+#include "NiagaraFunctionLibrary.h"
 #include "NiagaraSystem.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "WoRLog.h"
@@ -29,6 +31,9 @@ namespace
 
 	// S-7d: the longest a warm step waits for a calm frame and the last compile; a slow machine still finishes
 	constexpr double MAX_WARM_WAIT_SECONDS = 2.0;
+
+	// S-90: far below any arena, so the warm-up spawn is never seen
+	const FVector WARM_SPAWN_LOCATION(0.0, 0.0, -100000.0);
 
 	void AddPath(TArray<FSoftObjectPath> &Paths, const TSoftObjectPtr<UNiagaraSystem> &System)
 	{
@@ -76,9 +81,25 @@ namespace
 		double LastTickSeconds = 0.0;
 		double LastWarmSeconds = 0.0;
 		TFunction<void()> OnDone;
+		TWeakObjectPtr<UWorld> World;
 	};
 
-	void WarmOne(UNiagaraSystem &System)
+	/** S-90: one spawn out of sight sets the system up (its first real use held the frame 60-120 ms in the boss rerun). */
+	void SpawnOutOfSight(UNiagaraSystem &System, UWorld &World)
+	{
+		if (World.bIsTearingDown || World.GetNetMode() == NM_DedicatedServer)
+		{
+			return;
+		}
+		if (UNiagaraComponent *Warm = UNiagaraFunctionLibrary::SpawnSystemAtLocation(&World, &System, WARM_SPAWN_LOCATION, FRotator::ZeroRotator,
+																					   FVector::OneVector, /*bAutoDestroy=*/true, /*bAutoActivate=*/true,
+																					   ENCPoolMethod::None, /*bPreCullCheck=*/false))
+		{
+			Warm->Deactivate();
+		}
+	}
+
+	void WarmOne(UNiagaraSystem &System, UWorld *World)
 	{
 		const double StartSeconds = FPlatformTime::Seconds();
 #if WITH_EDITORONLY_DATA
@@ -88,6 +109,10 @@ namespace
 		}
 #endif
 		System.PrecacheAssetPSOs();
+		if (World)
+		{
+			SpawnOutOfSight(System, *World);
+		}
 		const double TookMs = (FPlatformTime::Seconds() - StartSeconds) * MILLISECONDS_PER_SECOND;
 		if (TookMs > SLOW_WARM_MS)
 		{
@@ -178,7 +203,7 @@ namespace
 		{
 			if (UNiagaraSystem *System = Queue.Systems[Queue.Next++].Get())
 			{
-				WarmOne(*System);
+				WarmOne(*System, Queue.World.Get());
 				Queue.InFlight = System;
 				Queue.LastWarmSeconds = FPlatformTime::Seconds();
 				return true;
@@ -205,7 +230,7 @@ namespace
 	}
 
 	TSharedPtr<FStreamableHandle> LoadAndWarm(const TArray<FSoftObjectPath> &Paths, const TCHAR *Label, bool bWatchFrames,
-											  TFunction<void()> OnDone = nullptr)
+											  TFunction<void()> OnDone = nullptr, UWorld *World = nullptr)
 	{
 		if (Paths.IsEmpty() || !UAssetManager::IsInitialized())
 		{
@@ -213,6 +238,7 @@ namespace
 		}
 		const TSharedRef<FWarmQueue> Queue = MakeShared<FWarmQueue>();
 		Queue->Label = Label;
+		Queue->World = World;
 		Queue->bWatchFrames = bWatchFrames;
 		Queue->Paths = Paths;
 		Queue->StartSeconds = Queue->LastTickSeconds = FPlatformTime::Seconds();
@@ -306,9 +332,9 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherFighterPaths(const UCosmeticsData
 	return Paths;
 }
 
-TSharedPtr<FStreamableHandle> WoRFightEffects::Preload(const TArray<FSoftObjectPath> &Paths)
+TSharedPtr<FStreamableHandle> WoRFightEffects::Preload(const TArray<FSoftObjectPath> &Paths, UWorld *World)
 {
-	return LoadAndWarm(Paths, TEXT("fight start"), /*bWatchFrames=*/false);
+	return LoadAndWarm(Paths, TEXT("fight start"), /*bWatchFrames=*/false, nullptr, World);
 }
 
 TArray<FSoftObjectPath> WoRFightEffects::GatherLevelAssets(const TSoftObjectPtr<UWorld> &Level)

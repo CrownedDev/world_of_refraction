@@ -2044,7 +2044,8 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
                 TName = CDC->CharacterData->Name;
             }
         }
-        UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu]     - %s"), *TName);
+        // S-90: the actor too, as an enemy may share a party member's CharacterData name
+        UE_LOG(LogTemp, Verbose, TEXT("[CombatCommandMenu]     - %s (%s)"), *TName, *T->GetName());
     }
 
     if (Targets.Num() == 0)

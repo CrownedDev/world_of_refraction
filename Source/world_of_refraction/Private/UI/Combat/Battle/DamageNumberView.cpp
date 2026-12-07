@@ -1,6 +1,7 @@
 
 #include "UI/Combat/Battle/DamageNumberView.h"
 
+#include "Combat/Defense/EDefenseType.h"
 #include "Combat/Elements/ElementTable.h"
 #include "Infusion/ElementColors.h"
 #include "WoRGameNames.h"
@@ -69,6 +70,10 @@ namespace
 
 FDamageNumberStyle DamageNumberView::MakeStyle(const FCombatHitShown &Hit, bool bElementLetters)
 {
+	if (Hit.bDodged)
+	{
+		return MakeDefendedStyle(EDefenseType::Dodge, false);  // S-89
+	}
 	FDamageNumberStyle Style;
 	Style.Tier = ClassifyHit(Hit);
 	Style.OutlineColour = OUTLINE_COLOUR;
@@ -113,12 +118,12 @@ FDamageNumberStyle DamageNumberView::MakeStyle(const FCombatHitShown &Hit, bool 
 
 bool DamageNumberView::ShouldShow(const FCombatHitShown &Hit)
 {
-	return Hit.Amount > 0 || (!Hit.bHeal && Hit.ElementMultiplier <= IMMUNE_MULTIPLIER);
+	return Hit.bDodged || Hit.Amount > 0 || (!Hit.bHeal && Hit.ElementMultiplier <= IMMUNE_MULTIPLIER);
 }
 
 bool DamageNumberView::IsNegatedHit(const FCombatHitShown &Hit, bool bTargetBrokenDarkness)
 {
-	return bTargetBrokenDarkness && !Hit.bHeal && Hit.Amount <= 0 && Hit.ElementMultiplier > IMMUNE_MULTIPLIER;
+	return bTargetBrokenDarkness && !Hit.bHeal && !Hit.bDodged && Hit.Amount <= 0 && Hit.ElementMultiplier > IMMUNE_MULTIPLIER;
 }
 
 FText DamageNumberView::AddElementLetter(const FText &Text, const FCombatHitShown &Hit)

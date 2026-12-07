@@ -309,7 +309,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 		{
 			PreloadPaths.AddUnique(Path);
 		}
-		FightEffectsHandle = WoRFightEffects::Preload(PreloadPaths);
+		FightEffectsHandle = WoRFightEffects::Preload(PreloadPaths, GetWorld());
 		WoRFightEntryTiming::Mark(TEXT("effect preload requested"));
 	}
 

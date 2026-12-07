@@ -871,8 +871,9 @@ bool UActionExecutor::TryArmDeferredActivation(AActor *Actor, const FAction &Act
 
 	OnActionStarted.Broadcast(Actor, ArmedAction, EnergyCost);
 
-	UE_LOG(LogTemp, Verbose, TEXT("[Deferred] %s armed %s — fires in %d turn(s)"),
-		   *Actor->GetName(), *ArmedAction.GetActionName(), Delay);
+	// S-90: Log, with the EP paid, so the arm's cost shows
+	UE_LOG(LogTemp, Log, TEXT("[Deferred] %s armed %s: paid %d EP now, fires in %d turn(s)"),
+		   *Actor->GetName(), *ArmedAction.GetActionName(), EnergyCost, Delay);
 
 	// The orchestrator owns the queue (NOT TurnManager — its sim is replayed
 	// by belt preview) and registers via this broadcast.
@@ -2199,7 +2200,7 @@ bool UActionExecutor::TryLuckDodge(AActor *Defender) const
 	// Placeholder pop-up until the combat HUD has floating text (Q-169).
 	constexpr int32 LUCK_DODGE_MESSAGE_KEY = -1;
 	constexpr float LUCK_DODGE_MESSAGE_SECONDS = 2.0f;
-	UE_LOG(LogTemp, Verbose, TEXT("[LuckDodge] Lucky dodge! %s (chance %.1f%%)"),
+	UE_LOG(LogTemp, Log, TEXT("[LuckDodge] Lucky dodge! %s (chance %.1f%%)"),
 		   *Defender->GetName(), LuckDodge::Chance(LuckNorm) * 100.0f);
 	if (GEngine)
 	{
@@ -3237,6 +3238,19 @@ void UActionExecutor::ProcessPostCastBySource(AActor *Caster, USpellData *Spell,
 
 namespace
 {
+	/** S-90: the fight in progress, not the first orchestrator in the world (an idle one there skipped the boss turn cap). */
+	ACombatOrchestrator *FindFightInProgress(UWorld *World)
+	{
+		for (TActorIterator<ACombatOrchestrator> It(World); It; ++It)
+		{
+			if (It->GetCombatState() == ECombatState::InProgress)
+			{
+				return *It;
+			}
+		}
+		return nullptr;
+	}
+
 	/** The Target's ReflectType share of a hit, in percent, summed over its effects.
 	 *  B-042j3 (D-092): a reflect with an element reflects hits of that element only; one without reflects every hit
 	 *  of its kind (the three kinds are one GE, UWoRGE_Reflect, told apart by type tag and element like a Ward).
@@ -3286,7 +3300,7 @@ FCombatHitResult UActionExecutor::ApplyHit(const FActionHitInput &Input)
 	}
 
 	UE_LOG(LogTemp, Verbose,
-		   TEXT("[ApplyHit] %s -> %s | ActionType=%s Hit=%s Dmg=%d Buildup=%d Inf=L%d"),
+		   TEXT("[ApplyHit] %s -> %s | ActionType=%s Hit=%s Base=%d Buildup=%d Inf=L%d"),  // S-90: Base, before defense and caps (was read as dealt)
 		   Input.Attacker ? *Input.Attacker->GetName() : TEXT("null"),
 		   *Input.Target->GetName(),
 		   *UEnum::GetValueAsString(Input.ActionType),
@@ -3374,7 +3388,7 @@ FCombatHitResult UActionExecutor::ApplyHit(const FActionHitInput &Input)
 			}
 
 			// S-79 (Q-S79c)
-			if (ACombatOrchestrator *Orchestrator = Cast<ACombatOrchestrator>(UGameplayStatics::GetActorOfClass(GetWorld(), ACombatOrchestrator::StaticClass())))
+			if (ACombatOrchestrator *Orchestrator = FindFightInProgress(GetWorld()))
 			{
 				FinalDamage = Orchestrator->CapBossTurnDamage(Input.Attacker, Input.Target, FinalDamage, TargetComp->MaxHP);
 			}
@@ -3391,6 +3405,8 @@ FCombatHitResult UActionExecutor::ApplyHit(const FActionHitInput &Input)
 			// TODO: B-032c review — a Last Stand save inside ServerTakeDamage (CheckDeath raises HP)
 			// makes this negative; OnDamageDealt / PartialResult then see it. Clamp once decided.
 			Result.DamageDealt = HPBefore - TargetComp->CurrentHP;
+			UE_LOG(LogTemp, Verbose, TEXT("[ApplyHit] %s -> %s dealt %d (HP %d -> %d)"), *GetNameSafe(Input.Attacker), *Input.Target->GetName(),
+				   Result.DamageDealt, HPBefore, TargetComp->CurrentHP);  // S-90
 
 			if (Negated > 0)
 			{
@@ -4450,8 +4466,9 @@ void UActionExecutor::LogPredictedProjectileHit(const AActor *Target)
 
 void UActionExecutor::OnProjectileDodged(AActor *Target, FVector ImpactLocation)
 {
-	UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Projectile dodged by %s at %s"),
-		   Target ? *Target->GetName() : TEXT("None"), *ImpactLocation.ToString());
+	// S-89: was Verbose, so a moved target's misses left no trace
+	UE_LOG(LogTemp, Log, TEXT("[ActionExecutor] %s's projectile missed %s: it moved %.0f units from where it was aimed (0 damage)"),
+		   *GetNameSafe(GetExecutingActor()), *GetNameSafe(Target), Target ? FVector::Dist(Target->GetActorLocation(), ImpactLocation) : 0.0f);
 	LogPredictedProjectileHit(Target);  // S-17c
 
 	// B-043d: through the caster's skill ability when it runs the action.
@@ -4509,7 +4526,10 @@ bool UActionExecutor::ResolveProjectileArrival(AActor *Target, int32 CastEntryIn
 void UActionExecutor::ResolveProjectileDodge(AActor *Target)
 {
 	// No damage applied - target successfully moved out of impact zone
-	// Could broadcast event for UI feedback here
+	if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Target))
+	{
+		Presentation->SendDodge();  // S-89: a "Dodged" word on every screen, not a silent 0
+	}
 
 	// Update execution context if tracking
 	if (CurrentExecutionContext.IsSet() && Target)

@@ -3531,6 +3531,12 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Answer:** keep D-160's spot. Walking in for the pile never starts a fight: within 5 m of the pile, and for 3 s after it is taken, an enemy you walk into holds back. Striking it on the field still starts the fight. **Reference:** Dark Souls' bloodstain lies where you fell and the enemy goes back to its post, so recovering it is a choice, not a forced re-fight.
 **Notes for Claude:** `APrismDropPickup::HoldsBackFight` (`FIGHT_HOLD_RADIUS`, `TAKEN_FIGHT_GRACE_SECONDS`), checked in `UEncounterComponent::HandleOverlap` for a walk-in overlap only; spec `WoR.Trial.Defeat`. Placing the pile outside the join radius was not simpler: the drop spot is recorded with no encounter in hand.
 
+### Q-S89 — Does a projectile miss a target that moved?
+**Status:** ANSWERED (the brain, 2026-12-07, by the reference-backed default: remove it) · **Raised:** 2026-12-07 (S-89: five Water Bolts did 0 late in a boss fight) · **Changes:** ED-33
+**Question:** `SkillProjectile::CheckMoveDodge` made a projectile miss when its target had moved further than the hit radius since launch. A boss that shifts (a phase change, a knockback) then dodged every bolt. Keep it?
+**Answer:** no. Fixed-position turn-based games (Expedition 33, Persona 5, Final Fantasy X) never make a cast miss because its target shifted; misses there come from stats or the player's timing. A projectile now always lands on its target. The luck dodge (D-085) and the Dodge press stay.
+**Notes for Claude:** `ASkillProjectile::ResolveImpact` no longer calls `CheckMoveDodge` (kept, OBSOLETE, until PIE); S-89's Dodged word for that path (`UCombatPresentationComponent::SendDodge`) stays, unreached. Spec `WoR.Combat.SkillProjectile` (a moved target is still hit). Built in S-90.
+
 ### Q-S88 — Boss pieces: the charged-attack warning, the first-win drop, the entrance with no sequence
 **Status:** ANSWERED (the brain, 2026-12-07: build (a) the strip mark and the arm line, (c) to TrialPoolDesign §6, (b) a code push-in with the name; small choices below by the reference-backed default, Crown may change) · **Raised:** 2026-12-07 (S-88, Roadmap milestone 3) · **Changes:** ET-16d, ER-39b
 **Question:** the boss V needs a warning before its big attacks, an arena entrance and a first-win drop; how each shows and what counts as a first win.

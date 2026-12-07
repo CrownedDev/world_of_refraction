@@ -111,15 +111,15 @@ void FSkillProjectileSpec::Define()
 		TestEqual(TEXT("on the target"), Recorder->LastTarget, Target);
 	});
 
-	It("reports a dodge when the target moved out of the impact radius", [this]()
+	It("still hits a target that moved out of the impact radius (Q-S89: no move-dodge in fixed-position combat)", [this]()
 	{
 		if (!Projectile) return;
 		Projectile->Launch();
 		Target->SetActorLocation(FVector(PROJECTILE_TEST_RANGE, PROJECTILE_TEST_DODGE_STEP, 0.0f));
 		FlyToTarget();
 		TestTrue(TEXT("resolved"), Projectile->HasImpacted());
-		TestEqual(TEXT("one dodge"), Recorder->Dodges, 1);
-		TestEqual(TEXT("no impact"), Recorder->Impacts, 0);
+		TestEqual(TEXT("no dodge"), Recorder->Dodges, 0);
+		TestEqual(TEXT("one impact"), Recorder->Impacts, 1);
 	});
 }
 

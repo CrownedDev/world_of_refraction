@@ -306,6 +306,8 @@ public:
 
     // D-263
     bool IsPositionPickerOpen() const { return CurrentDepth == ECombatMenuDepth::Submenu && ActiveSubmenuType == EPieMenuCategory::MoveRow; }
+    // S-89: a Skills, Items or weapon list (not the Position picker)
+    bool IsListOpen() const { return CurrentDepth == ECombatMenuDepth::Submenu && ActiveSubmenuType != EPieMenuCategory::MoveRow; }
     // D-270
     bool IsSingleTargetPickerOpen() const;
 

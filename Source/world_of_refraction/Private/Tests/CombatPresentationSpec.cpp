@@ -6,6 +6,7 @@
 #include "Animation/AnimMontage.h"
 #include "Combat/Projectile/SkillProjectile.h"
 #include "Components/SphereComponent.h"
+#include "UI/Combat/Battle/DamageNumberView.h"
 #include "WoRTestWorld.h"
 
 BEGIN_DEFINE_SPEC(FCombatPresentationSpec, "WoR.Net.Presentation", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -66,6 +67,23 @@ void FCombatPresentationSpec::Define()
 			const FString Debug = Presentation->GetDebugString();
 			TestTrue(TEXT("the multiplier rides with the hit"), Debug.Contains(TEXT("last 30 x1.50")));
 			TestTrue(TEXT("one hit, one heal"), Debug.Contains(TEXT("1 hit(s) shown")) && Debug.Contains(TEXT("1 heal(s) shown")));
+		});
+
+		It("shows a missed projectile as a Dodged word, not a silent 0, also over a Broken Darkness target (S-89)", [this]()
+		{
+			if (!TestNotNull(TEXT("setup"), Presentation))
+			{
+				return;
+			}
+			Presentation->SendDodge();
+			const FString Debug = Presentation->GetDebugString();
+			TestTrue(TEXT("one dodge shown, no hit"), Debug.Contains(TEXT("1 dodge(s) shown")) && Debug.Contains(TEXT("0 hit(s) shown")));
+			FCombatHitShown Dodge;
+			Dodge.bDodged = true;
+			TestTrue(TEXT("the HUD shows it"), DamageNumberView::ShouldShow(Dodge));
+			TestFalse(TEXT("not as a Negated 0 over a Broken Darkness target"), DamageNumberView::IsNegatedHit(Dodge, true));
+			TestEqual(TEXT("the word"), DamageNumberView::MakeStyle(Dodge, false).Text.ToString(), FString(TEXT("Dodged")));
+			TestFalse(TEXT("a plain 0 hit still shows nothing"), DamageNumberView::ShouldShow(FCombatHitShown()));
 		});
 
 		It("sets up a projectile as a cosmetic copy of the server's launch (B-231b)", [this]()

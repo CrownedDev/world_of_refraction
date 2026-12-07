@@ -1250,6 +1250,33 @@ void FCommandMenuKeysSpec::Define()
 		}
 	});
 
+	It("S-89: Enter presses the lit row in the Skills lists, then confirms the target; on the main menu it does nothing", [this]()
+	{
+		if (!StartSkilledDuel(/*bTwoKinds=*/true))
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		Menu->RefreshMenu();
+		const auto Enter = [this, View]() { return ACombatPlayerController::PressConfirm(View, Menu); };
+
+		TestFalse(TEXT("Enter on the main menu does nothing (row 38)"), Enter());
+		TestTrue(TEXT("still the main menu"), Menu->IsAtMainMenu());
+		TestTrue(TEXT("Skills opens"), Menu->PressMenuKey(EPieMenuCategory::Skills) && Menu->IsListOpen());
+		TestTrue(TEXT("Enter opens the lit kind"), Enter());
+		TestEqual(TEXT("its list"), Menu->GetViewTitle().ToString(), FString(TEXT("Skills > Abilities")));
+		TestTrue(TEXT("Enter picks the lit skill"), Enter());
+		TestTrue(TEXT("its target pick"), Menu->IsSingleTargetPickerOpen() && !Menu->IsListOpen());
+		TestTrue(TEXT("Enter confirms the marked target"), Enter());
+		TestFalse(TEXT("and leaves the pick"), Menu->IsSingleTargetPickerOpen());
+	});
+
 	It("S-50: a Broken Darkness caster with EP reaches a Refraction's target pick by keys (Skills, S, E to the pick, E casts) and by pad (X, D-pad, A); with no EP the spell is greyed", [this]()
 	{
 		if (!StartSkilledDuel(/*bTwoKinds=*/true, /*bBrokenDarkness=*/true))
