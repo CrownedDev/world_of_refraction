@@ -53,15 +53,23 @@ namespace NotifyValidation
 		{
 			const UAnimMontage *Montage;
 			float Rate;
+			bool bDash = false;  // S-115: the approach leg; the runner ignores its own hits
 		};
-		const FLeg Legs[] = {{Skill.RitualCastMontage, Rate}, {Skill.SkillMontage, Rate}, {Skill.ReturnMontage, RETURN_LEG_RATE}};
+		const FLeg Legs[] = {{Skill.RitualCastMontage, Rate}, {Skill.ApproachMontage, Rate, true}, {Skill.SkillMontage, Rate},
+							 {Skill.ReturnMontage, RETURN_LEG_RATE}};
 		for (const FLeg &Leg : Legs)
 		{
 			if (!Leg.Montage)
 			{
 				continue;
 			}
-			Marks.Append(ReadMarks(Leg.Montage, Leg.Rate, Offset));
+			TArray<FNotifyMark> LegMarks = ReadMarks(Leg.Montage, Leg.Rate, Offset);
+			if (Leg.bDash)
+			{
+				LegMarks.RemoveAll([](const FNotifyMark &Mark)
+								   { return Mark.Family == ECombatNotifyFamily::Impact || Mark.Family == ECombatNotifyFamily::Cast; });
+			}
+			Marks.Append(LegMarks);
 			Offset += Leg.Montage->GetPlayLength() / Leg.Rate;
 		}
 		return Marks;

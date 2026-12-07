@@ -1473,7 +1473,8 @@ namespace
 		OutStrike = ApproachWarp::GetStrikePosition(Caster->GetActorLocation(), Target->GetActorLocation(),
 													Skill->ExecutionRange + ApproachWarp::GetSizeReach(Target));  // S-74, as ActionExecutor
 		// TODO: B-424: the action's play rate (Action Speed); the camera reads the montage at 1.0.
-		OutBurst = ApproachWarp::Measure(Skill->SkillMontage, static_cast<float>(FVector::Dist2D(Caster->GetActorLocation(), OutStrike)), 1.0f,
+		const UAnimMontage *Dash = Skill->ApproachMontage ? Skill->ApproachMontage : Skill->SkillMontage;  // S-115
+		OutBurst = ApproachWarp::Measure(Dash, static_cast<float>(FVector::Dist2D(Caster->GetActorLocation(), OutStrike)), 1.0f,
 										 ApproachWarp::GetApproachBurstSeconds());
 		return OutBurst.bHasWindow;
 	}

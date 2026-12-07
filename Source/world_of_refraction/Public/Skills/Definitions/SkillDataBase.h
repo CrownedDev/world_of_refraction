@@ -350,9 +350,15 @@ public:
      *  Null = skip straight to SkillMontage (opt-in, like ReturnMontage —
      *  presence is the trigger, no flag/duration gate). Carries its own
      *  UCombatNotify notifies like any montage. All three types inherit it.
-     *  Chain: [RitualCastMontage] → SkillMontage → [ReturnMontage]. */
+     *  Chain: [RitualCastMontage] → [ApproachMontage] → SkillMontage → [ReturnMontage]. */
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
     UAnimMontage *RitualCastMontage = nullptr;
+
+    /** S-115: optional dash played BEFORE SkillMontage (after any ritual cast). It carries the approach warp to the strike point (the
+     *  same target, burst and ExecutionRange as a SkillMontage approach), so SkillMontage then strikes in place. Its Impact / Cast
+     *  notifies are ignored (a dash, not a hit). Null = SkillMontage carries the approach, as before. */
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Animation")
+    UAnimMontage *ApproachMontage = nullptr;
 
     /** Optional post-cast return montage — the runner plays it after
      *  SkillMontage IFF set (null = no return leg). Plays in-place this
