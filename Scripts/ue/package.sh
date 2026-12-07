@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # S-95: package the game (Development Win64: build, cook, stage, pak, archive) so smoothness can be measured outside the
 # editor (Roadmap milestones 2 and 5, D-068). Exit 0 = packaged, 1 = BuildCookRun failed, 3 = UE_ROOT missing.
-# Output goes outside the repo: $WOR_PACKAGE_DIR (default: <the folder holding the main checkout>/WoR_Packages).
+# Output goes outside the repo: $WOR_PACKAGE_DIR (default: WoR_Packages in the main checkout's parent folder,
+# e.g. D:/github/WoR_Packages). The cook and stage steps still use this checkout's git-ignored Saved/.
 # Run it from the checkout that has every content pack (git-ignored packs are not in a fresh worktree).
 # The archive gets Play_1080p.bat: 1920x1080 windowed, wor.Perf.FightReport and wor.Perf.HitchLog on, its own log file.
 # WOR_PACKAGE_ARGS adds BuildCookRun arguments (e.g. -iterate for an iterative cook).
