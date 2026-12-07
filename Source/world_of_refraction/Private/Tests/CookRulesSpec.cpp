@@ -18,6 +18,7 @@ namespace
 		TEXT("WeaponData"), TEXT("RingData"), TEXT("ApparelData"), TEXT("EvolutionItemData"),
 		TEXT("SpellData"), TEXT("AbilityData"),
 		TEXT("PrebuiltFindData"),
+		TEXT("CharacterData"),  // S-101: a save names party members by path (DA_Character_BrokenDarkness was dropped)
 	};
 }
 

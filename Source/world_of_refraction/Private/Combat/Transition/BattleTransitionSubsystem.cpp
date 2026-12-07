@@ -306,6 +306,13 @@ void UBattleTransitionSubsystem::ShowPicture()
 {
 	UGameViewportClient *ViewportClient = GetGameInstance()->GetGameViewportClient();
 	FViewport *Viewport = ViewportClient ? ViewportClient->Viewport : nullptr;
+	// S-101: a packaged game draws straight to the window, so between frames its viewport has no texture to read
+	// (reading it fired the InRHITexture ensure and a 2 s stall before turn 1). PIE renders into its own texture.
+	if (Viewport && !Viewport->GetRenderTargetTexture().IsValid())
+	{
+		UE_LOG(LogWoR, Log, TEXT("[BattleTransition] The viewport has no readable texture here (a packaged game) - no held picture over the map change"));
+		return;
+	}
 	TArray<FColor> Pixels;
 	if (!Viewport || !GetViewportScreenShot(Viewport, Pixels))
 	{
