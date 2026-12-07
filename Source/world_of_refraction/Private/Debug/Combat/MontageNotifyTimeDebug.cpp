@@ -5,9 +5,12 @@
 #include "Animation/AnimMontage.h"
 #include "Animation/AnimNotifies/AnimNotify.h"
 #include "Animation/AnimNotifies/AnimNotifyState.h"
+#include "AnimNotifyState_MotionWarping.h"
+#include "Combat/CombatConstants.h"
 #include "Combat/CombatNotify.h"
 #include "HAL/IConsoleManager.h"
 #include "Misc/PackageName.h"
+#include "RootMotionModifier_SkewWarp.h"
 #include "UObject/Package.h"
 #include "UObject/SavePackage.h"
 #include "WoRLog.h"
@@ -107,6 +110,49 @@ namespace
 		return FString::Printf(TEXT("%.3f s%s is outside %s (0 to %.3f s)"), Seconds,
 							   Duration > 0.0f ? *FString::Printf(TEXT(" + its %.3f s duration"), Duration) : TEXT(""), *Montage.GetName(), Length);
 	}
+
+	void AddWarpCommand(const TArray<FString> &Args)
+	{
+		if ((Args.Num() != 3 && Args.Num() != 4) || !Args[1].IsNumeric() || !Args[2].IsNumeric())
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Usage: wor.Anim.AddWarp <montage path> <start s> <duration s> [copy-from montage path]"));
+			return;
+		}
+		UAnimMontage *Montage = LoadMontage(Args[0]);
+		const UAnimMontage *CopyFrom = Args.Num() == 4 ? LoadMontage(Args[3]) : nullptr;
+		if (!Montage || (Args.Num() == 4 && !CopyFrom))
+		{
+			return;
+		}
+		const FString Refusal = WoRMontageNotifyTime::AddWarpWindow(*Montage, FCString::Atof(*Args[1]), FCString::Atof(*Args[2]), CopyFrom);
+		if (!Refusal.IsEmpty())
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Refused: %s"), *Refusal);
+			return;
+		}
+		const bool bSaved = WoRMontageNotifyTime::SaveMontage(*Montage);
+		UE_LOG(LogWoR, Display, TEXT("[NotifyTime] Warp window added at %s s for %s s (%s); %s\n%s"), *Args[1], *Args[2],
+			   CopyFrom ? *FString::Printf(TEXT("copied from %s"), *CopyFrom->GetName()) : TEXT("the game's settings"),
+			   bSaved ? TEXT("saved") : TEXT("NOT saved (see the log above)"), *WoRMontageNotifyTime::GetNotifiesString(*Montage));
+	}
+
+	const UAnimNotifyState_MotionWarping *FindWarpState(const UAnimMontage &Montage)
+	{
+		for (const FAnimNotifyEvent &Event : Montage.Notifies)
+		{
+			if (const UAnimNotifyState_MotionWarping *State = Cast<UAnimNotifyState_MotionWarping>(Event.NotifyStateClass))
+			{
+				return State;
+			}
+		}
+		return nullptr;
+	}
+
+	FAutoConsoleCommand GAddWarpCmd(
+		TEXT("wor.Anim.AddWarp"),
+		TEXT("EDITOR (S-101c): <montage path> <start s> <duration s> [copy-from montage path] - add a motion warping window and save the montage. ")
+			TEXT("Copies the copy-from montage's warp settings, else the game's (skew warp to WarpTarget). Refuses a window outside the montage or a second one."),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&AddWarpCommand));
 
 	FAutoConsoleCommand GAddNotifyCmd(
 		TEXT("wor.Anim.AddNotify"),
@@ -213,6 +259,58 @@ FString WoRMontageNotifyTime::AddCombatNotify(UAnimMontage &Montage, ECombatNoti
 	Event.Link(&Montage, Seconds);
 	Event.TriggerTimeOffset = GetTriggerTimeOffsetForType(Montage.CalculateOffsetForNotify(Seconds));
 	Notify->OnAnimNotifyCreatedInEditor(Event);
+	Montage.RefreshCacheData();
+	Montage.MarkPackageDirty();
+	return FString();
+}
+
+FString WoRMontageNotifyTime::AddWarpWindow(UAnimMontage &Montage, float Start, float Duration, const UAnimMontage *CopyFrom)
+{
+	if (!FMath::IsFinite(Duration) || Duration <= 0.0f)
+	{
+		return FString::Printf(TEXT("a warp window needs a duration over 0 s (got %.3f)"), Duration);
+	}
+	const FString Refusal = GetTimeRefusal(Montage, Start, Duration);
+	if (!Refusal.IsEmpty())
+	{
+		return Refusal;
+	}
+	if (FindWarpState(Montage))
+	{
+		return FString::Printf(TEXT("%s already has a warp window: move it with wor.Anim.SetNotifyTime"), *Montage.GetName());
+	}
+	const UAnimNotifyState_MotionWarping *Source = CopyFrom ? FindWarpState(*CopyFrom) : nullptr;
+	if (CopyFrom && !Source)
+	{
+		return FString::Printf(TEXT("%s has no warp window to copy"), *CopyFrom->GetName());
+	}
+	Montage.Modify();
+	if (Montage.AnimNotifyTracks.IsEmpty())
+	{
+		Montage.AnimNotifyTracks.Add(FAnimNotifyTrack(TEXT("1"), FLinearColor::White));
+	}
+	UAnimNotifyState_MotionWarping *State = Source ? DuplicateObject(Source, &Montage)
+												   : NewObject<UAnimNotifyState_MotionWarping>(&Montage, NAME_None, RF_Transactional);
+	State->SetFlags(RF_Transactional);
+	if (!Source)
+	{
+		// the game's own settings, as LightHitMontageBuilder makes them; the engine default has no warp target name
+		URootMotionModifier_SkewWarp *Warp = NewObject<URootMotionModifier_SkewWarp>(State, NAME_None, RF_Transactional);
+		Warp->WarpTargetName = CombatConstants::WARP_TARGET_NAME;
+		Warp->bSubtractRemainingRootMotion = true;
+		State->RootMotionModifier = Warp;
+	}
+	FAnimNotifyEvent &Event = Montage.Notifies.AddDefaulted_GetRef();
+	Event.NotifyStateClass = State;
+	Event.NotifyName = FName(State->GetNotifyName());
+	Event.Guid = FGuid::NewGuid();
+	Event.TrackIndex = 0;
+	Event.Link(&Montage, Start);
+	Event.TriggerTimeOffset = GetTriggerTimeOffsetForType(Montage.CalculateOffsetForNotify(Start));
+	Event.SetDuration(Duration);
+	Event.EndLink.Link(&Montage, Start + Duration);
+	Event.EndTriggerTimeOffset = GetTriggerTimeOffsetForType(Montage.CalculateOffsetForNotify(Start + Duration));
+	State->OnAnimNotifyCreatedInEditor(Event);
 	Montage.RefreshCacheData();
 	Montage.MarkPackageDirty();
 	return FString();

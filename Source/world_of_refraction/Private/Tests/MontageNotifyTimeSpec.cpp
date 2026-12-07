@@ -2,7 +2,9 @@
 #include "Misc/AutomationTest.h"
 #include "Animation/AnimMontage.h"
 #include "AnimNotifyState_MotionWarping.h"
+#include "Combat/CombatConstants.h"
 #include "Combat/CombatNotify.h"
+#include "RootMotionModifier_SkewWarp.h"
 #include "Debug/Combat/MontageNotifyTimeDebug.h"
 
 namespace
@@ -122,6 +124,57 @@ void FMontageNotifyTimeSpec::Define()
 		TestFalse(TEXT("before the family's last notify"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, 1.0f).IsEmpty());
 		TestEqual(TEXT("still two notifies"), Montage->Notifies.Num(), 2);
 		TestEqual(TEXT("another family may go earlier"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Cast, 1.0f), FString());
+	});
+
+	It("S-101c: adds a warp window with the game's settings: skew warp to WarpTarget, remaining root motion subtracted", [this]()
+	{
+		UAnimMontage *Montage = MakeMontage();
+		TestEqual(TEXT("accepted"), WoRMontageNotifyTime::AddWarpWindow(*Montage, WINDOW_START, WINDOW_LENGTH), FString());
+		const FAnimNotifyEvent *Window = Montage->Notifies.FindByPredicate([](const FAnimNotifyEvent &Event) { return Event.GetDuration() > 0.0f; });
+		if (!TestNotNull(TEXT("the window"), Window)) return;
+		TestEqual(TEXT("start"), Window->GetTime(), WINDOW_START);
+		TestEqual(TEXT("duration"), Window->GetDuration(), WINDOW_LENGTH);
+		TestEqual(TEXT("end"), Window->EndLink.GetTime(), WINDOW_START + WINDOW_LENGTH);
+		const UAnimNotifyState_MotionWarping *State = Cast<UAnimNotifyState_MotionWarping>(Window->NotifyStateClass);
+		const URootMotionModifier_SkewWarp *Warp = State ? Cast<URootMotionModifier_SkewWarp>(State->RootMotionModifier) : nullptr;
+		if (!TestNotNull(TEXT("a skew warp"), Warp)) return;
+		TestEqual(TEXT("ApproachWarp's target"), Warp->WarpTargetName, FName(CombatConstants::WARP_TARGET_NAME));
+		TestTrue(TEXT("remaining root motion subtracted"), Warp->bSubtractRemainingRootMotion);
+		TestTrue(TEXT("owned by the montage"), State->GetOuter() == Montage);
+	});
+
+	It("S-101c: copies another montage's warp settings into its own objects", [this]()
+	{
+		UAnimMontage *Source = MakeMontage();
+		WoRMontageNotifyTime::AddWarpWindow(*Source, WINDOW_START, WINDOW_LENGTH);
+		const FAnimNotifyEvent *SourceWindow = Source->Notifies.FindByPredicate([](const FAnimNotifyEvent &Event) { return Event.GetDuration() > 0.0f; });
+		URootMotionModifier_SkewWarp *SourceWarp = SourceWindow ? Cast<URootMotionModifier_SkewWarp>(Cast<UAnimNotifyState_MotionWarping>(SourceWindow->NotifyStateClass)->RootMotionModifier) : nullptr;
+		if (!TestNotNull(TEXT("the source warp"), SourceWarp)) return;
+		SourceWarp->WarpTargetName = TEXT("OtherTarget");
+		SourceWarp->bSubtractRemainingRootMotion = false;
+
+		UAnimMontage *Montage = MakeMontage();
+		TestEqual(TEXT("accepted"), WoRMontageNotifyTime::AddWarpWindow(*Montage, LATE_TIME - WINDOW_LENGTH, WINDOW_LENGTH, Source), FString());
+		const FAnimNotifyEvent *Window = Montage->Notifies.FindByPredicate([](const FAnimNotifyEvent &Event) { return Event.GetDuration() > 0.0f; });
+		const UAnimNotifyState_MotionWarping *State = Window ? Cast<UAnimNotifyState_MotionWarping>(Window->NotifyStateClass) : nullptr;
+		const URootMotionModifier_SkewWarp *Warp = State ? Cast<URootMotionModifier_SkewWarp>(State->RootMotionModifier) : nullptr;
+		if (!TestNotNull(TEXT("the copied warp"), Warp)) return;
+		TestEqual(TEXT("its target name"), Warp->WarpTargetName, FName(TEXT("OtherTarget")));
+		TestFalse(TEXT("its root motion setting"), Warp->bSubtractRemainingRootMotion);
+		TestTrue(TEXT("its own copy"), Warp != SourceWarp && State->GetOuter() == Montage && Warp->GetOuter() == State);
+		TestEqual(TEXT("at the asked time"), Window->GetTime(), LATE_TIME - WINDOW_LENGTH);
+	});
+
+	It("S-101c: refuses a window of no length, outside the montage, a second one, or a copy-from without one", [this]()
+	{
+		UAnimMontage *Montage = MakeMontage();
+		TestFalse(TEXT("no length"), WoRMontageNotifyTime::AddWarpWindow(*Montage, WINDOW_START, 0.0f).IsEmpty());
+		TestFalse(TEXT("ends past the montage"), WoRMontageNotifyTime::AddWarpWindow(*Montage, MONTAGE_LENGTH - WINDOW_LENGTH / 2, WINDOW_LENGTH).IsEmpty());
+		TestFalse(TEXT("copy-from without a window"), WoRMontageNotifyTime::AddWarpWindow(*Montage, WINDOW_START, WINDOW_LENGTH, MakeMontage()).IsEmpty());
+		TestEqual(TEXT("nothing added"), Montage->Notifies.Num(), 2);
+		TestEqual(TEXT("the first"), WoRMontageNotifyTime::AddWarpWindow(*Montage, WINDOW_START, WINDOW_LENGTH), FString());
+		TestFalse(TEXT("a second"), WoRMontageNotifyTime::AddWarpWindow(*Montage, 1.0f, WINDOW_LENGTH).IsEmpty());
+		TestEqual(TEXT("one window"), Montage->Notifies.Num(), 3);
 	});
 
 	It("does not save a transient montage", [this]()
