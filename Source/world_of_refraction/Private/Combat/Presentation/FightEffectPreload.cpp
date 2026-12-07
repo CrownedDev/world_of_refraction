@@ -3,6 +3,11 @@
 
 #include "Combat/Presentation/ImpactVisualDefaults.h"
 #include "AssetRegistry/IAssetRegistry.h"
+#include "Character/CosmeticsData.h"
+#include "Combat/Boss/BossData.h"
+#include "LevelSequence.h"
+#include "Skills/Definitions/SkillSFXEntry.h"
+#include "Sound/SoundBase.h"
 #include "Containers/Ticker.h"
 #include "Engine/AssetManager.h"
 #include "Engine/Level.h"
@@ -30,6 +35,15 @@ namespace
 		if (!System.IsNull())
 		{
 			Paths.AddUnique(System.ToSoftObjectPath());
+		}
+	}
+
+	template <typename T>
+	void AddSoft(TArray<FSoftObjectPath> &Paths, const TSoftObjectPtr<T> &Soft)
+	{
+		if (!Soft.IsNull())
+		{
+			Paths.AddUnique(Soft.ToSoftObjectPath());
 		}
 	}
 
@@ -228,6 +242,12 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherPaths(const TArray<USkillDataBase
 		{
 			AddPath(Paths, Entry.Trail);
 		}
+		// S-87: sounds and camera shots loaded on their first play held the frame
+		for (const FSkillSFXEntry &Entry : Skill->SFXArray)
+		{
+			AddSoft(Paths, Entry.Sound);
+		}
+		AddSoft(Paths, Skill->CameraSequence);
 	}
 	if (Defaults)
 	{
@@ -254,6 +274,34 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherPaths(const TArray<USkillDataBase
 		}
 		AddLook(Paths, Defaults->DefaultIceInfusionLook);
 		AddLook(Paths, Defaults->DefaultRawInfusionLook);
+	}
+	return Paths;
+}
+
+TArray<FSoftObjectPath> WoRFightEffects::GatherFighterPaths(const UCosmeticsData *Cosmetics, const UBossData *Boss)
+{
+	TArray<FSoftObjectPath> Paths;
+	if (Cosmetics)
+	{
+		AddPath(Paths, Cosmetics->PerfectGuardFlashVFX);
+		AddSoft(Paths, Cosmetics->PerfectGuardSound);
+		AddPath(Paths, Cosmetics->GuardSparkVFX);
+		AddPath(Paths, Cosmetics->WeaponGuardParryEffectVFX);
+		AddPath(Paths, Cosmetics->UnarmedGuardParryEffectVFX);
+		AddPath(Paths, Cosmetics->DodgeWhiffVFX);
+	}
+	if (Boss)
+	{
+		AddSoft(Paths, Boss->OpeningSequence);
+		for (const FBossPhase &Phase : Boss->GetPhasesToUse())
+		{
+			AddSoft(Paths, Phase.CinematicSequence);
+			TArray<USkillDataBase *> Added(Phase.AddedSkills);
+			for (const FSoftObjectPath &Path : GatherPaths(Added, nullptr))
+			{
+				Paths.AddUnique(Path);
+			}
+		}
 	}
 	return Paths;
 }

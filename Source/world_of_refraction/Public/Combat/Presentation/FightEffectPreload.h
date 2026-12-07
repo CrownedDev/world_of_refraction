@@ -5,6 +5,8 @@
 #include "UObject/SoftObjectPath.h"
 #include "UObject/SoftObjectPtr.h"
 
+class UBossData;
+class UCosmeticsData;
 class UImpactVisualDefaults;
 class USkillDataBase;
 class UWorld;
@@ -13,6 +15,9 @@ struct FStreamableHandle;
 namespace WoRFightEffects
 {
 	WORLD_OF_REFRACTION_API TArray<FSoftObjectPath> GatherPaths(const TArray<USkillDataBase *> &Skills, const UImpactVisualDefaults *Defaults);
+
+	/** S-87: a fighter's guard/parry/dodge effects, and a boss's opening and phase cinematics and phase-added skills. */
+	WORLD_OF_REFRACTION_API TArray<FSoftObjectPath> GatherFighterPaths(const UCosmeticsData *Cosmetics, const UBossData *Boss);
 
 	WORLD_OF_REFRACTION_API TSharedPtr<FStreamableHandle> Preload(const TArray<FSoftObjectPath> &Paths);
 
