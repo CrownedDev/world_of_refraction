@@ -83,6 +83,8 @@ private:
 
     // D-225
     void GrantFightDrops(UTrialRunSubsystem &TrialRun);
+    // S-88
+    void GrantFirstDefeatPresets(UTrialRunSubsystem &TrialRun);
     void NoteDroppedDuplicate(UTrialRunSubsystem &TrialRun, const class UCharacterDataComponent &CharComp, const class UInventoryComponent *Inventory,
                               const FTrialDrop &Drop) const;
 

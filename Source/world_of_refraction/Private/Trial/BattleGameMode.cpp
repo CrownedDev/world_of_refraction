@@ -59,6 +59,8 @@ namespace BattleGameModeConstants
     constexpr float TEAM_X_OFFSET = 300.0f;
     constexpr float COMBATANT_Y_SPACING = 150.0f;
     constexpr int32 DROP_SEED_SALT = 0x5D50;
+    // S-88: the first-defeat preset's roll, apart from the normal drop's
+    constexpr int32 PRESET_SEED_SALT = 0x5E70;
 }
 
 ABattleGameMode::ABattleGameMode()
@@ -568,6 +570,7 @@ void ABattleGameMode::HandleCombatEnd(const FCombatResult &Result)
             // D-006
             TrialRun->RecordFightReward(GetWorld(), TrialRun->GetPendingRank());
             GrantFightDrops(*TrialRun);
+            GrantFirstDefeatPresets(*TrialRun);
             TrialRun->MarkPendingEncounterBeaten();
             // D-160, D-154, Q-361b
             // OBSOLETE.
@@ -823,6 +826,53 @@ void ABattleGameMode::GrantFightDrops(UTrialRunSubsystem &TrialRun)
             if (Essence > 0)
             {
                 DroppedLines.Add(TrialDuplicates::GetConvertedLine(TrialDrops::MakeView(Drop), Essence));
+            }
+        }
+    }
+}
+
+void ABattleGameMode::GrantFirstDefeatPresets(UTrialRunSubsystem &TrialRun)
+{
+    // TrialPoolDesign §6 (D-225): a boss's first defeat gives one of its always-has pieces too
+    UHiddenCounterSubsystem *Counters = GetGameInstance()->GetSubsystem<UHiddenCounterSubsystem>();
+    if (!Counters || !Orchestrator.IsValid() || TrialRun.GetPendingRank() != EEncounterRank::Boss)
+    {
+        return;
+    }
+    const int32 FightSeed = HashCombine(GetTypeHash(TrialRun.GetRunSeed()), GetTypeHash(EnemyKitRoll::MakeEncounterKey(TrialRun.GetPendingEncounterSources())));
+    for (const UCharacterData *Beaten : TrialRun.GetPendingOpposingParty())
+    {
+        const UBossData *BossData = Beaten ? UBossData::FindFor(Beaten) : nullptr;
+        const FName Counter = TrialDrops::GetBossDefeatCounter(BossData);
+        if (Counter.IsNone())
+        {
+            continue;
+        }
+        const bool bFirst = Counters->Get(Counter, nullptr) == 0;
+        Counters->Add(Counter, nullptr);
+        if (!bFirst)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] %s beaten again (%d times): no first-defeat preset"), *Beaten->GetName(), Counters->Get(Counter, nullptr));
+            continue;
+        }
+        int32 PlayerIndex = 0;
+        for (AActor *Member : Orchestrator->GetLocalParty())
+        {
+            const UCharacterDataComponent *CharComp = Member ? Member->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+            // TODO: co-op (D-103): a guest's first defeat is on its own save's counters; the host's record decides for now.
+            if (!CharComp || !WoRPlayerBuild::IsPlayerCharacter(CharComp->CharacterData))
+            {
+                continue;
+            }
+            FRandomStream Roll(HashCombine(FightSeed, GetTypeHash(BattleGameModeConstants::PRESET_SEED_SALT + PlayerIndex++)));
+            const FTrialDrop Preset = TrialDrops::PickPreset(Beaten->EnemyKit, Roll);
+            const bool bGiven = TrialDrops::Grant(Member, Preset);
+            UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] %s's first defeat: preset for %s: %s%s"), *Beaten->GetName(), *GetNameSafe(Member),
+                   *TrialDrops::GetDropString(Preset), bGiven ? TEXT("") : TEXT(" (not given)"));
+            if (bGiven)
+            {
+                DroppedLines.Add(WoRTrialPoolLook::GetDroppedLine(TrialDrops::MakeView(Preset)));
+                TrialRun.RecordItemFound();
             }
         }
     }
