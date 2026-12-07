@@ -19,6 +19,7 @@ class ALevelSequenceActor;
 class APlayerController;
 class UCameraShakeBase;
 class UBossPhaseComponent;
+class UBossTitleWidget;
 class UNiagaraSystem;
 class UCameraComponent;
 class UCombatCommandMenuSubsystem;
@@ -129,6 +130,10 @@ public:
 
 	FString GetSignatureCapString() const;
 	bool PlayBossOpening();
+
+	/** S-88: a boss with no OpeningSequence: a code-built push-in on it with its name (BossEntranceSeconds); a sequence replaces it. */
+	bool PlayBossEntrance(AActor *Boss);
+	const UBossTitleWidget *GetBossTitle() const { return BossTitle; }
 
 	bool PreviewBossCinematic(EBossCinematicKind Kind, int32 PhaseIndex);
 
@@ -270,6 +275,10 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<AActor>> OpposingCombatants;
+
+	// S-88
+	UPROPERTY(Transient)
+	TObjectPtr<UBossTitleWidget> BossTitle;
 
 	UPROPERTY(Transient)
 	TObjectPtr<ULevelSequencePlayer> SequencePlayer;
