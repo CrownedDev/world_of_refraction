@@ -33,6 +33,7 @@ hook.
 | Reroll | +1 reroll per run | 2 | Reroll a level-drop or reward choice | New | Hades' Fated Persuasion |
 | Inventory slots | +2 inventory item slots | 5 | Your own inventory holds more items (10 → 20, stacking unchanged; `InventoryConstants.h:33/37`). You only; moved here from the Jeweler, which sold slots per member (`ItemSlotUpgrade.h:16-19`) | New (Crown 2026-12-01) | Resident Evil's bag upgrades |
 | Safe leaving | +10% kept on an early leave | 2 | Extract keeps more than half (`LEAVE_EARLY_SHARE` 0.5, `RunRewards.h:47`) | New | Dead Cells' kept gold on death |
+| Dark reserve | Broken Darkness starts a run at 50% Max EP | 1 | A Broken Darkness member starts the run (its first fight) at half its EP instead of 0; no refill after that, it manages its EP through the run (Crown, Q-S99). 300 Gold | Built (`BrokenDarknessStartEP`, S-100; the `DA_VoidMarket` row is an editor step) | Hades' Mirror (a run-start head start bought once) |
 
 ## Unlocks (one buy, for everyone)
 
