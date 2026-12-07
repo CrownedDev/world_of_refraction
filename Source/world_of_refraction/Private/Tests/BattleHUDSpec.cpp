@@ -824,6 +824,37 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("the command menu sits in from the left edge and above the bottom"), MenuOffset.X > 0.0f && MenuOffset.Y < 0.0f);
 		});
 
+		It("S-121: floats Again over a fighter whose turn follows its own (first strike, a bonus turn), not over a new fighter", [this]()
+		{
+			if (!StartDuel())
+			{
+				return;
+			}
+			UBattleHUDWidget *HUD = CreateWidget<UBattleHUDWidget>(TestWorld->GetWorld(), UBattleHUDWidget::StaticClass());
+			if (!TestNotNull(TEXT("battle HUD widget"), HUD))
+			{
+				return;
+			}
+			HUD->Initialise({Hero}, {Foe});
+			const FString AgainWord = DamageNumberView::MakeAgainStyle().Text.ToString();
+			const auto CountAgain = [HUD, &AgainWord](const AActor *Over)
+			{
+				return HUD->GetDamageNumbers().FilterByPredicate([Over, &AgainWord](const FBattleDamageNumber &Number)
+																 { return Number.bLive && Number.Target.Get() == Over && Number.Style.Text.ToString() == AgainWord; })
+					.Num();
+			};
+			TestEqual(TEXT("the word"), AgainWord, FString(TEXT("Again")));
+			TestTrue(TEXT("in the current turn's violet"), DamageNumberView::MakeAgainStyle().Colour.Equals(BattleHUDView::CURRENT_TURN_HEX_COLOUR));
+			HUD->NoteTurnStart(Foe);
+			HUD->NoteTurnStart(Hero);
+			TestEqual(TEXT("a turn after another fighter's: no word"), CountAgain(Hero), 0);
+			HUD->NoteTurnStart(Hero);
+			TestEqual(TEXT("the hero's turn right after its own (the opening round, then round 1): Again"), CountAgain(Hero), 1);
+			HUD->NoteTurnStart(Foe);
+			TestEqual(TEXT("the foe's turn after the hero's: no word over the foe"), CountAgain(Foe), 0);
+			HUD->Teardown();
+		});
+
 		It("floats a damage number over a hit character, stacks a second, and drops a hit that took nothing (B-391b)", [this]()
 		{
 			if (!StartDuel())
