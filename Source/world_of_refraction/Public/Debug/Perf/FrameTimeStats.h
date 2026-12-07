@@ -19,6 +19,8 @@ namespace WoRFrameTime
 	constexpr int32 CHANGE_BRIGHTNESS_DELTA = 8;
 	constexpr double CHANGE_MIN_SHARE = 0.01;
 	constexpr int32 ANSWER_WINDOW_MS = 500;
+	// S-94: the 1% low is the average of the slowest 1% of frames (at least one)
+	constexpr double LOW_FRAME_SHARE = 0.01;
 }
 
 /** One frame: when it began (ms after the run's start), how long it took, and whether the tool's own screenshot or
@@ -62,6 +64,10 @@ struct WORLD_OF_REFRACTION_API FWoRFrameTimeSummary
 	UPROPERTY(BlueprintReadOnly, Category = "WoRFrameTime")
 	double WorstMs = 0.0;
 
+	/** S-94: the fps of the slowest 1% of frames (their average). */
+	UPROPERTY(BlueprintReadOnly, Category = "WoRFrameTime")
+	double OnePercentLowFps = 0.0;
+
 	/** Frames over 16.7 ms. */
 	UPROPERTY(BlueprintReadOnly, Category = "WoRFrameTime")
 	int32 OverTargetCount = 0;
@@ -94,8 +100,25 @@ struct WORLD_OF_REFRACTION_API FWoRInputAnswer
 	double AnswerMs = -1.0;
 };
 
+/** S-94: a fight's presses answered (FWoRInputAnswer per press; negative AnswerMs: no response in the window). */
+struct WORLD_OF_REFRACTION_API FWoRResponseSummary
+{
+	int32 Answered = 0;
+	int32 Unanswered = 0;
+	double AverageMs = 0.0;
+	double MaxMs = 0.0;
+	FString MaxWhat;
+	/** Answers over the 100 ms target. */
+	int32 OverTargetCount = 0;
+};
+
 namespace WoRFrameTime
 {
+	WORLD_OF_REFRACTION_API FWoRResponseSummary SummariseResponses(const TArray<FWoRInputAnswer> &Answers);
+
+	/** S-94: the one line at a fight's end: fps, 1% low, hitches over 50 ms, the worst frame and what ran in it, and the presses' answers. */
+	WORLD_OF_REFRACTION_API FString GetFightReportString(const FWoRFrameTimeSummary &Frames, const FString &WorstNote, const FWoRResponseSummary &Responses);
+
 	WORLD_OF_REFRACTION_API FWoRFrameTimeSummary Summarise(const TArray<FWoRFrameSample> &Samples);
 
 	WORLD_OF_REFRACTION_API FString GetSummaryString(const FWoRFrameTimeSummary &Summary);
