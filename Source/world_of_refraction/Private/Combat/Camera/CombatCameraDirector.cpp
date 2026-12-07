@@ -118,6 +118,29 @@ namespace
 				   : FCombatCameraRules::GetVerticalHalfTan(ShotFov, FCombatCameraRules::FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
 	}
 
+	/** S-113: each actor's share of the frame height from View, for the editor to measure ("Boss 24%, Hero 61%"); Moved is measured at MovedTo. */
+	FString GetHeightShareString(const FTransform &View, float VerticalHalfTan, TConstArrayView<const AActor *> Actors, const AActor *Moved = nullptr,
+								 const FVector &MovedTo = FVector::ZeroVector)
+	{
+		TArray<FString> Parts;
+		for (const AActor *Actor : Actors)
+		{
+			if (!IsValid(Actor))
+			{
+				continue;
+			}
+			FBodyFit Fit = GetBodyFit(*Actor);
+			if (Actor == Moved)
+			{
+				Fit.Centre += MovedTo - Actor->GetActorLocation();
+			}
+			constexpr float PERCENT = 100.0f;
+			Parts.Add(FString::Printf(TEXT("%s %.0f%%"), *Actor->GetName(),
+									  PERCENT * FCombatCameraRules::GetHeightShare(View, Fit.Centre, Fit.HalfHeight, VerticalHalfTan)));
+		}
+		return FString::Join(Parts, TEXT(", "));
+	}
+
 	void LogBodyFit(const TCHAR *Shot, const AActor &Subject, const FBodyFit &Fit, float VerticalHalfTan, bool bFromProjection)
 	{
 		UE_LOG(LogWoRCombat, Log, TEXT("[CameraDirector] %s on %s: half-height %.0f, vertical half-tan %.3f (%s)"), Shot, *Subject.GetName(),
@@ -526,8 +549,7 @@ bool UCombatCameraDirector::MoveTurnCamera(const FTransform &End, float Seconds)
 	World->GetTimerManager().ClearTimer(ShotTimer);
 	if (Seconds <= 0.0f)
 	{
-		CameraActor->SetActorTransform(End);
-		CameraActor->GetCameraComponent()->SetFieldOfView(FCombatCameraRules::DefaultFieldOfView);
+		CameraActor->SetActorTransform(End);  // S-113: keeps the turn view's lens
 		return true;
 	}
 	ShotCamera = Camera;
@@ -537,7 +559,7 @@ bool UCombatCameraDirector::MoveTurnCamera(const FTransform &End, float Seconds)
 	ActiveShot.Start = CameraActor->GetActorTransform();
 	ActiveShot.End = End;
 	ActiveShot.BlendSeconds = Seconds;
-	ActiveShot.FieldOfView = FCombatCameraRules::DefaultFieldOfView;
+	ActiveShot.FieldOfView = CameraActor->GetCameraComponent()->FieldOfView;
 	ShotElapsed = 0.0f;
 	World->GetTimerManager().SetTimer(ShotTimer, this, &UCombatCameraDirector::StepShot, CombatCameraTiming::ShotStepSeconds, true);
 	return true;
@@ -923,13 +945,15 @@ void UCombatCameraDirector::ShowTurnView()
 	CurrentMode = FCombatCameraRules::SelectMode(IsViewersCharacter(Actor), false, bCameraMovementOff);
 	const FCombatCameraFrame Frame = BuildFrame(Actor);
 	FTransform View = FCombatCameraRules::ComputeView(CurrentMode, TurnViewStyle, Frame, MenuDepth);
+	float Fov = FCombatCameraRules::DefaultFieldOfView;
 	if (CurrentMode == ECombatCameraMode::Turn)
 	{
 		View = FBossFramingRules::ApplyHeight(View, GetFightCameraHeight(), TurnViewStyle, Frame);
+		Fov = GetTurnFieldOfView(Camera, Frame, View);
 	}
 	if (ACameraActor *CameraActor = Camera->ShowView(CurrentMode, View))
 	{
-		CameraActor->GetCameraComponent()->SetFieldOfView(FCombatCameraRules::DefaultFieldOfView);
+		CameraActor->GetCameraComponent()->SetFieldOfView(Fov);  // eased by the view blend from another camera; a re-show of this one cuts
 		const float Blend = CurrentMode == ECombatCameraMode::Static ? 0.0f : CombatCameraTiming::TurnBlendSeconds;
 		Viewer->SetViewTargetWithBlend(CameraActor, Blend);
 	}
@@ -1388,6 +1412,29 @@ FString UCombatCameraDirector::GetCinematicWindowString() const
 						   DefenceHandOffTimer.IsValid() ? TEXT(", pending") : TEXT(""), *Steady);
 }
 
+float UCombatCameraDirector::GetTurnFieldOfView(const UCombatCameraComponent *Camera, const FCombatCameraFrame &Frame, const FTransform &View) const
+{
+	const float Fov = FCombatCameraRules::ComputeTurnFieldOfView(Frame, View);
+	TArray<const AActor *> Framed;
+	for (const AActor *Actor : LocalCombatants)
+	{
+		Framed.Add(Actor);
+	}
+	for (const AActor *Actor : OpposingCombatants)
+	{
+		Framed.Add(Actor);
+	}
+	bool bFromLens = false;
+	const FString Line = FString::Printf(TEXT("Turn view FOV %.0f: %s"), Fov,
+										 *GetHeightShareString(View, GetShotVerticalHalfTan(GetViewer(), Camera, Fov, bFromLens), Framed));
+	if (Line != LastTurnViewLog)  // menu steps re-show the same view
+	{
+		LastTurnViewLog = Line;
+		UE_LOG(LogWoRCombat, Log, TEXT("[CameraDirector] %s"), *Line);
+	}
+	return Fov;
+}
+
 FTransform UCombatCameraDirector::GetTurnViewWithHeight(const FCombatCameraFrame &Frame) const
 {
 	return FBossFramingRules::ApplyHeight(FCombatCameraRules::ComputeTurnView(TurnViewStyle, Frame, MenuDepth), GetFightCameraHeight(),
@@ -1495,7 +1542,19 @@ bool UCombatCameraDirector::StartShotPattern(AActor *Caster, const FAction &Acti
 													 ? FirstTarget->FindComponentByClass<UCombatCameraComponent>()
 													 : nullptr)
 	{
-		if (!PlayShot(DefenderCamera, Opening, FCombatCameraRules::ComputeDefendShot(Defenders, Caster->GetActorLocation())))
+		// S-113: a melee dash is framed where its hit lands (the attacker runs into frame); ranged from where it stands
+		const FVector AttackerAt = bDashes ? Strike : Caster->GetActorLocation();
+		const FCameraShot DefendShot = FCombatCameraRules::ComputeDefendShot(Defenders, AttackerAt);
+		bool bFromLens = false;
+		TArray<const AActor *> Framed = {Caster};
+		for (const TWeakObjectPtr<AActor> &Target : ShotTargets)
+		{
+			Framed.Add(Target.Get());
+		}
+		UE_LOG(LogWoRCombat, Log, TEXT("[CameraDirector] Defend two-shot %s: FOV %.0f, %s"), bDashes ? TEXT("at the strike point") : TEXT("as they stand"),
+			   DefendShot.FieldOfView,
+			   *GetHeightShareString(DefendShot.End, GetShotVerticalHalfTan(GetViewer(), DefenderCamera, DefendShot.FieldOfView, bFromLens), Framed, Caster, AttackerAt));
+		if (!PlayShot(DefenderCamera, Opening, DefendShot))
 		{
 			StopShotPattern();
 			return false;
@@ -1629,13 +1688,14 @@ bool UCombatCameraDirector::PlayShot(UCombatCameraComponent *Camera, ECameraShot
 	if (bAlreadyViewed && ActiveShot.MotionBlur <= 0.0f && !ActiveShot.bCut)
 	{
 		ActiveShot.Start = Existing->GetActorTransform();
+		ActiveShot.StartFieldOfView = Existing->GetCameraComponent()->FieldOfView;  // S-113: from the turn view's narrower lens, eased
 	}
 	ACameraActor *CameraActor = Camera->ShowView(ECombatCameraMode::Action, ActiveShot.Start);
 	if (!CameraActor)
 	{
 		return false;
 	}
-	CameraActor->GetCameraComponent()->SetFieldOfView(ActiveShot.FieldOfView);
+	CameraActor->GetCameraComponent()->SetFieldOfView(FCombatCameraRules::GetPunchedFieldOfView(ActiveShot, 0.0f));
 	SetShotMotionBlur(CameraActor, ActiveShot.MotionBlur);
 	const bool bMoves = !ActiveShot.Start.Equals(ActiveShot.End) || ShotProjectile.IsValid();
 	if (!bAlreadyViewed)
@@ -2417,7 +2477,9 @@ void UCombatCameraDirector::HandleWideBeatEnd()
 		CurrentMode = FCombatCameraRules::SelectMode(IsViewersCharacter(To), false, bCameraMovementOff);
 		if (CurrentMode == ECombatCameraMode::Turn)
 		{
-			MoveCameraOnShotTimer(Camera, GetTurnViewWithHeight(BuildFrame(To)), PendingTurnChange.HandoverBlendSeconds);
+			const FCombatCameraFrame Frame = BuildFrame(To);
+			const FTransform View = GetTurnViewWithHeight(Frame);
+			MoveCameraOnShotTimer(Camera, View, PendingTurnChange.HandoverBlendSeconds, GetTurnFieldOfView(Camera, Frame, View));
 			ReapplyHighlightedTarget();
 		}
 		else
@@ -2447,7 +2509,7 @@ void UCombatCameraDirector::BroadcastHandover(AActor *From, AActor *To)
 	OnTurnHandover.Broadcast(From, To);
 }
 
-void UCombatCameraDirector::MoveCameraOnShotTimer(UCombatCameraComponent *Camera, const FTransform &End, float Seconds)
+void UCombatCameraDirector::MoveCameraOnShotTimer(UCombatCameraComponent *Camera, const FTransform &End, float Seconds, float FieldOfView)
 {
 	ACameraActor *CameraActor = Camera ? Camera->GetCameraActor() : nullptr;
 	UWorld *World = GetWorld();
@@ -2462,9 +2524,10 @@ void UCombatCameraDirector::MoveCameraOnShotTimer(UCombatCameraComponent *Camera
 	ActiveShot.Start = CameraActor->GetActorTransform();
 	ActiveShot.End = End;
 	ActiveShot.BlendSeconds = Seconds;
-	ActiveShot.FieldOfView = FCombatCameraRules::DefaultFieldOfView;
+	ActiveShot.StartFieldOfView = CameraActor->GetCameraComponent()->FieldOfView;  // S-113: eased, never snapped
+	ActiveShot.FieldOfView = FieldOfView;
 	ShotElapsed = 0.0f;
-	CameraActor->GetCameraComponent()->SetFieldOfView(ActiveShot.FieldOfView);
+	CameraActor->GetCameraComponent()->SetFieldOfView(Seconds > 0.0f ? ActiveShot.StartFieldOfView : FieldOfView);
 	World->GetTimerManager().SetTimer(ShotTimer, this, &UCombatCameraDirector::StepShot, CombatCameraTiming::ShotStepSeconds, true);
 }
 

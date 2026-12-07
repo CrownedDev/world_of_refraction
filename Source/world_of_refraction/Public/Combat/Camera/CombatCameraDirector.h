@@ -256,7 +256,13 @@ private:
 	void HandleWideBeatEnd();
 	void FlushPendingHandover();
 	void BroadcastHandover(AActor *From, AActor *To);
-	void MoveCameraOnShotTimer(UCombatCameraComponent *Camera, const FTransform &End, float Seconds);
+	/** S-113: the turn view's lens (FCombatCameraRules::ComputeTurnFieldOfView), logged with each fighter's share of the frame height
+	 *  when that changes. */
+	float GetTurnFieldOfView(const UCombatCameraComponent *Camera, const FCombatCameraFrame &Frame, const FTransform &View) const;
+	mutable FString LastTurnViewLog;
+	/** FieldOfView: eased to from the camera's current lens over Seconds (S-113). */
+	void MoveCameraOnShotTimer(UCombatCameraComponent *Camera, const FTransform &End, float Seconds,
+							   float FieldOfView = FCombatCameraRules::DefaultFieldOfView);
 
 	void StopCinematicIfNowSkipped();
 
