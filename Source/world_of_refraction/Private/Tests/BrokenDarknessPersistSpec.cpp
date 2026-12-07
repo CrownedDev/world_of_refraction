@@ -155,6 +155,11 @@ void FBrokenDarknessPersistSpec::Define()
 		PartySession->SetMemberVitals(0, MaxHP, Kept);
 		PartySession->ClearAllMemberVitals();
 		TestEqual(TEXT("a run's end clears it"), PartySession->GetLocalParty()->Members[0].CurrentEP, PartyConstants::NO_CARRIED_VITALS);
+
+		UCharacterData *Recruit = FWoRTestWorld::NewCharacterData();
+		Recruit->bBrokenDarknessInnate = true;
+		if (!TestTrue(TEXT("a Broken Darkness recruit joins"), PartySession->InviteRunMember(ACombatCharacter::StaticClass(), Recruit))) return;
+		TestEqual(TEXT("a mid-run recruit starts at 0 EP, not the run-start share"), PartySession->GetLocalParty()->Members.Last().CurrentEP, 0);
 	});
 
 	It("S-100: items and effects give it EP, its turn start gives none, and a gain never pulls an overload down", [this]()

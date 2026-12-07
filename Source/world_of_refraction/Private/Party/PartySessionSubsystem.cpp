@@ -539,6 +539,10 @@ bool UPartySessionSubsystem::InviteRunMember(TSoftClassPtr<ACombatCharacter> Paw
 	FPartyMember &Member = GetLocalParty()->Members.Last();
 	Member.bRunOnly = true;
 	SetMemberVitalsFull(Member);
+	if (Member.IsBrokenDarkness())
+	{
+		Member.CurrentEP = 0;  // S-100 (Q-S99): the Void Market's starting EP is the run's start only, not a mid-run recruit's
+	}
 	// D-150
 	const UWorld *World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	if (PartySeats::RecruitIsAISeat(World ? World->GetNetMode() : NM_Standalone))
