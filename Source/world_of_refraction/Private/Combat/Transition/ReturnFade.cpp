@@ -37,6 +37,7 @@ bool WoRReturnFade::FClock::MapLoaded(double Now)
 	}
 	Phase = EPhase::Settling;
 	PhaseStart = Now;
+	FramesStart = Now;
 	UpdatesInPhase = 0;
 	return true;
 }
@@ -68,10 +69,18 @@ bool WoRReturnFade::FClock::Update(double Now, bool bCardShown)
 		break;
 	case EPhase::Settling:
 	{
+		if (bCardShown)
+		{
+			// S-109c: exposure kept adapting for seconds after the card went; the cut and uncut frames run after it, under the black
+			UpdatesInPhase = 0;
+			FramesStart = Now;
+			Next = InPhase >= MAX_CARD_WAIT_SECONDS ? EPhase::FadingIn : Phase;
+			break;
+		}
 		// S-109b: enough uncut frames for the fog and lighting to build up, or the cap on slow frames
 		const bool bFramesSettled = UpdatesInPhase >= ARRIVAL_SETTLE_MIN_FRAMES &&
-									(UpdatesInPhase >= ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES || InPhase >= MAX_ARRIVAL_SETTLE_SECONDS);
-		Next = InPhase >= ARRIVAL_SETTLE_SECONDS && bFramesSettled && (!bCardShown || InPhase >= MAX_CARD_WAIT_SECONDS) ? EPhase::FadingIn : Phase;
+									(UpdatesInPhase >= ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES || Now - FramesStart >= MAX_ARRIVAL_SETTLE_SECONDS);
+		Next = InPhase >= ARRIVAL_SETTLE_SECONDS && bFramesSettled ? EPhase::FadingIn : Phase;
 		break;
 	}
 	case EPhase::FadingIn:
