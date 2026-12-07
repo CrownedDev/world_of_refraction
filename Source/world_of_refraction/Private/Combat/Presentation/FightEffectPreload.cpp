@@ -387,15 +387,18 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherLevelAssets(const TSoftObjectPtr<
 	}
 	const IAssetRegistry &Registry = IAssetRegistry::GetChecked();
 	const FString LevelPackage = Level.GetLongPackageName();
-	// a One File Per Actor map keeps its actors (and what they reference) in their own packages
-	const FString ExternalActors = ULevel::GetExternalActorsPath(LevelPackage);
 	TArray<FName> Roots = {FName(*LevelPackage)};
+#if WITH_EDITOR
+	// a One File Per Actor map keeps its actors (and what they reference) in their own packages; the cook folds them
+	// into the map package, so a packaged game needs only the map as its root
+	const FString ExternalActors = ULevel::GetExternalActorsPath(LevelPackage);
 	TArray<FAssetData> ActorAssets;
 	Registry.GetAssetsByPath(FName(*ExternalActors), ActorAssets, /*bRecursive=*/true, /*bIncludeOnlyOnDiskAssets=*/true);
 	for (const FAssetData &Actor : ActorAssets)
 	{
 		Roots.AddUnique(Actor.PackageName);
 	}
+#endif
 	TArray<FName> Packages;
 	for (const FName Root : Roots)
 	{
