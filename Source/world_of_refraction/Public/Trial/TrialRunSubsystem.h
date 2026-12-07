@@ -424,6 +424,16 @@ public:
     double GetRunSeconds() const;
     void RestoreRunStats(int32 ItemsFound, double Seconds);
 
+    /** S-98: a fight of the run took Seconds (its turns, from the turn manager's start to its end); logs a [RunTime] line. */
+    void RecordFightTime(double Seconds, int32 Turns);
+    int32 GetRunFightsTimed() const { return RunFightsTimed; }
+    double GetRunFightSeconds() const { return RunFightSeconds; }
+
+    // S-98: the [RunTime] lines that measure the 20-minute run (log only; Crown: no timer on screen)
+    static FString GetFightTimeString(int32 FightNumber, double Seconds, int32 Turns, EEncounterRank Rank);
+    static FString GetRunTimeString(const FString &TrialName, const TCHAR *Ending, double RunSeconds, int32 FightsTimed, double FightSeconds,
+                                    int32 FightsWon, int32 ItemsFound);
+
     bool HasFound(FName FeatureId) const { return FoundFeatures.Contains(FeatureId); }
 
     int32 GetFoundCount() const { return FoundFeatures.Num(); }
@@ -652,6 +662,9 @@ private:
     int32 RunItemsFound = 0;
     double RunSecondsBefore = 0.0;
     double RunClockStart = 0.0;
+    // S-98; shortcut: a save keeps no fight times, so a run loaded mid-way counts its fights from the load
+    int32 RunFightsTimed = 0;
+    double RunFightSeconds = 0.0;
 
     /** Memories collected this run. Run state like FoundFeatures (D-065). */
     UPROPERTY(Transient)

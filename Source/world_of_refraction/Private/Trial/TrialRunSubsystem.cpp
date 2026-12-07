@@ -512,6 +512,12 @@ void UTrialRunSubsystem::SettleRunAsQuit(bool bTravelIfAway)
 
 void UTrialRunSubsystem::FinishRun()
 {
+    if (IsRunActive())
+    {
+        const TCHAR *Ending = bAbandoned ? TEXT("quit") : bRunBossBeaten ? TEXT("boss beaten") : IsRunLost() ? TEXT("out of wipes") : TEXT("left");
+        UE_LOG(LogWoR, Log, TEXT("%s"), *GetRunTimeString(ActiveTrial ? ActiveTrial->Name.ToString() : FString(TEXT("<none>")), Ending, GetRunSeconds(),
+                                                          RunFightsTimed, RunFightSeconds, GetBeatenEncounterCount(), RunItemsFound));
+    }
     // D-111, D-097, D-219
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {
@@ -1364,6 +1370,46 @@ void UTrialRunSubsystem::RestoreRunStats(int32 ItemsFound, double Seconds)
     RunItemsFound = FMath::Max(ItemsFound, 0);
     RunSecondsBefore = FMath::Max(Seconds, 0.0);
     RunClockStart = FPlatformTime::Seconds();
+    RunFightsTimed = 0;
+    RunFightSeconds = 0.0;
+}
+
+namespace
+{
+    constexpr int32 SECONDS_PER_MINUTE = 60;
+
+    FString FormatMinutes(double Seconds)
+    {
+        const int32 Total = FMath::Max(FMath::RoundToInt32(Seconds), 0);
+        return FString::Printf(TEXT("%d:%02d"), Total / SECONDS_PER_MINUTE, Total % SECONDS_PER_MINUTE);
+    }
+}
+
+void UTrialRunSubsystem::RecordFightTime(double Seconds, int32 Turns)
+{
+    if (!IsRunActive())
+    {
+        return;
+    }
+    ++RunFightsTimed;
+    RunFightSeconds += FMath::Max(Seconds, 0.0);
+    UE_LOG(LogWoR, Log, TEXT("%s"), *GetFightTimeString(RunFightsTimed, Seconds, Turns, PendingRank));
+}
+
+FString UTrialRunSubsystem::GetFightTimeString(int32 FightNumber, double Seconds, int32 Turns, EEncounterRank Rank)
+{
+    return FString::Printf(TEXT("[RunTime] Fight %d (%s): %s over %d turn(s)"), FightNumber,
+                           *StaticEnum<EEncounterRank>()->GetNameStringByValue(static_cast<int64>(Rank)), *FormatMinutes(Seconds), Turns);
+}
+
+FString UTrialRunSubsystem::GetRunTimeString(const FString &TrialName, const TCHAR *Ending, double RunSeconds, int32 FightsTimed, double FightSeconds,
+                                             int32 FightsWon, int32 ItemsFound)
+{
+    const FString Average = FightsTimed > 0 ? FString::Printf(TEXT(" (%s a fight)"), *FormatMinutes(FightSeconds / FightsTimed)) : FString();
+    return FString::Printf(TEXT("[RunTime] Run of '%s' ended (%s): %s in all; %d fight(s) took %s%s, %s outside fights (walking, menus, loads); ")
+                           TEXT("%d fight(s) won, %d item(s) found"),
+                           *TrialName, Ending, *FormatMinutes(RunSeconds), FightsTimed, *FormatMinutes(FightSeconds), *Average,
+                           *FormatMinutes(FMath::Max(RunSeconds - FightSeconds, 0.0)), FightsWon, ItemsFound);
 }
 
 void UTrialRunSubsystem::NotifyRunProgressChanged() const
