@@ -135,6 +135,11 @@ FString UBossData::GetBossDataString() const
 		{
 			Out += FString::Printf(TEXT(", cinematic %s"), *Phase.CinematicSequence.ToString());
 		}
+		const FString Warning = GetPhaseStackWarning(Phase);
+		if (!Warning.IsEmpty())
+		{
+			Out += TEXT("\n    WARNING: ") + Warning;
+		}
 	}
 	for (const FBossTrigger &Trigger : Triggers)
 	{
@@ -174,7 +179,34 @@ FString UBossData::GetTriggerString(const FBossTrigger &Trigger)
 						   Trigger.DialogueId.IsNone() ? TEXT("") : *FString::Printf(TEXT(", dialogue %s"), *Trigger.DialogueId.ToString()));
 }
 
+FString UBossData::GetPhaseStackWarning(const FBossPhase &Phase)
+{
+	TArray<FString> Stacked;
+	if (Phase.bChangeElement)
+	{
+		Stacked.Add(TEXT("an element change"));
+	}
+	if (!Phase.AddedSkills.IsEmpty())
+	{
+		Stacked.Add(FString::Printf(TEXT("%d added skill(s)"), Phase.AddedSkills.Num()));
+	}
+	if (Phase.AggressionSteps <= 0 || Stacked.IsEmpty())
+	{
+		return FString();
+	}
+	return FString::Printf(TEXT("%s stacks AI +%d with %s; give each phase one new threat (S-79, Q-S79e)"), *Phase.PhaseId.ToString(),
+						   Phase.AggressionSteps, *FString::Join(Stacked, TEXT(" and ")));
+}
+
 void UBossData::PrintBossData() const
 {
 	UE_LOG(LogWoR, Log, TEXT("%s"), *GetBossDataString());
+	for (const FBossPhase &Phase : GetPhasesToUse())
+	{
+		const FString Warning = GetPhaseStackWarning(Phase);
+		if (!Warning.IsEmpty())
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[BossData] %s: %s"), *GetName(), *Warning);
+		}
+	}
 }

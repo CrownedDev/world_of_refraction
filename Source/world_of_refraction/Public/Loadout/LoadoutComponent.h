@@ -254,6 +254,9 @@ public:
     UFUNCTION(BlueprintPure, Category = "Loadout|Combat")
     TArray<USpellData *> GetAvailableSpells() const;
 
+    /** Per-fight (S-79): a boss phase's added skill, usable for the rest of the fight beside the loadout's own; a spell casts from the innate source. */
+    void AddFightSkill(USkillDataBase *Skill);
+
     /** Resolve which source a spell came from on the active loadout. */
     UFUNCTION(BlueprintPure, Category = "Loadout|Combat")
     ESpellSource ResolveSpellSource(USpellData *Spell) const;
@@ -674,6 +677,13 @@ private:
     /** The weapon OnActiveWeaponChanged last announced. */
     UPROPERTY(Transient)
     TObjectPtr<UWeaponData> LastNotifiedWeapon;
+
+    // S-79
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UAbilityData>> FightAbilities;
+
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<USpellData>> FightSpells;
 
     EGuardStyle LocalGuardStyle = EGuardStyle::Weapon;
     FGuid LocalGuardWeaponId;

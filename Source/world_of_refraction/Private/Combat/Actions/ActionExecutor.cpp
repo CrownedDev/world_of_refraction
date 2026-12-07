@@ -29,6 +29,8 @@
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/ESpellSource.h"
 #include "Combat/CombatConstants.h"
+#include "Combat/CombatOrchestrator.h"
+#include "Kismet/GameplayStatics.h"
 #include "Infusion/InfusionConstants.h"
 #include "Inventory/ItemExecutor.h"
 #include "Equipment/Crystals/CrystalManager.h"
@@ -3370,6 +3372,12 @@ FCombatHitResult UActionExecutor::ApplyHit(const FActionHitInput &Input)
 				FinalDamage = FMath::Max(0, FinalDamage);
 			}
 
+			// S-79 (Q-S79c)
+			if (ACombatOrchestrator *Orchestrator = Cast<ACombatOrchestrator>(UGameplayStatics::GetActorOfClass(GetWorld(), ACombatOrchestrator::StaticClass())))
+			{
+				FinalDamage = Orchestrator->CapBossTurnDamage(Input.Attacker, Input.Target, FinalDamage, TargetComp->MaxHP);
+			}
+
 			const int32 HPBefore = TargetComp->CurrentHP;
 			// The target's reflects, read before the damage (GetReflectPercent): the generic one for any ActionType, the
 			// physical one for abilities (attacks folded in, Cluster 3), the spell one for spells.
@@ -4785,7 +4793,14 @@ FInfusionSourceView UActionExecutor::ResolveInfusionSource(AActor *Actor, EInfus
 		{
 			break;
 		}
-		View.Element = Data->InnateElement;
+		if (const UCharacterDataComponent *CharComp = GetCharacterDataComponent(Actor))
+		{
+			View.Element = CharComp->GetFightInnateElement();  // S-79: a boss phase's element change
+		}
+		else
+		{
+			View.Element = Data->InnateElement;
+		}
 		View.Mode = Data->InfusionMode;
 		View.bUsable = Data->IsCaster();
 		break;
@@ -4904,9 +4919,9 @@ TArray<EInfusionSourceOption> UActionExecutor::ResolveSameElementInfusionSources
 	}
 
 	// D-174: a Generic (inherit) source counts as the character's innate element; a Generic character gives it none.
-	const UCharacterData *Data = GetCharacterData(Actor);
-	const ESpellElement CharacterElement =
-		Data && Data->InnateElement != ESpellElement::Generic ? Data->InnateElement : ESpellElement::None;
+	const UCharacterDataComponent *CharComp = GetCharacterDataComponent(Actor);
+	const ESpellElement Innate = CharComp ? CharComp->GetFightInnateElement() : ESpellElement::Generic;  // S-79
+	const ESpellElement CharacterElement = Innate != ESpellElement::Generic ? Innate : ESpellElement::None;
 	const auto ElementOf = [this, Actor, CharacterElement](EInfusionSourceOption Option)
 	{
 		const ESpellElement Element = ResolveInfusionSource(Actor, Option).Element;

@@ -206,6 +206,11 @@ void UAIDecisionManager::ExecuteDecision()
     FAction Action = bStunned        ? BuildFallbackAction(Actor)
                      : bRandomAction ? BuildRandomAction(Actor)
                                      : BuildAction(Actor);
+    if (ExpandGroupTargets(Action, CurrentCombat->GetLivingEnemies(Actor)))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s's %s hits all %d enemies (All count, S-79)"), *Actor->GetName(),
+               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData), Action.Targets.Num());
+    }
 
     const FActionValidationResult Validation = CurrentCombat->ValidateAction(Action);
     if (!Validation.bIsValid)
@@ -245,6 +250,26 @@ void UAIDecisionManager::ExecuteDecision()
 
     NoteIfSelfHeal(Actor, Action);
     CurrentCombat->SubmitActionAsync(Action);
+}
+
+bool UAIDecisionManager::ExpandGroupTargets(FAction &Action, const TArray<AActor *> &LivingEnemies)
+{
+    const USkillDataBase *Skill = Action.ActionType == EActionType::Spell ? Action.SpellData
+                                  : Action.ActionType == EActionType::Ability ? Action.SkillData
+                                                                              : nullptr;
+    const bool bAtAnEnemy = Action.Targets.Num() > 0 && LivingEnemies.Contains(Action.Targets[0]);
+    if (!Skill || Skill->TargetCount != ETargetCount::All || Skill->TargetType == ETargetType::Self || Skill->TargetType == ETargetType::Ally ||
+        !bAtAnEnemy || LivingEnemies.Num() <= Action.Targets.Num())
+    {
+        return false;
+    }
+    AActor *Chosen = Action.Targets[0];
+    Action.Targets = {Chosen};
+    for (AActor *Enemy : LivingEnemies)
+    {
+        Action.Targets.AddUnique(Enemy);
+    }
+    return true;
 }
 
 void UAIDecisionManager::NoteIfSelfHeal(AActor *Actor, const FAction &Action) const
