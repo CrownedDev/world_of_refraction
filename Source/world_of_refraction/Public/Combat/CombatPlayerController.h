@@ -240,6 +240,8 @@ public:
 	static const TArray<FCombatMenuKey> &GetMenuKeys();
 	// Q-657
 	static bool PressMenuNav(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu, EBattleMenuNav Nav);
+	// D-267, S-89: Enter / Space press the lit row in a list, else confirm the highlighted target
+	static bool PressConfirm(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu);
 	/** The key of a menu move on this device (S-70: the tab keys' hint). */
 	static FKey GetMenuNavKey(EBattleMenuNav Nav, bool bGamepad);
 	static FKey GetMappedGamepad(const FCombatMenuKey &Binding);

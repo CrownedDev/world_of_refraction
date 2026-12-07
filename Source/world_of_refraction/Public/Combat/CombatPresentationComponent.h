@@ -72,6 +72,10 @@ struct WORLD_OF_REFRACTION_API FCombatHitShown
 	UPROPERTY(BlueprintReadOnly, Category = "Combat|Presentation")
 	bool bHeal = false;
 
+	/** S-89: the hit missed (a projectile the target moved out of); shown as a word, not a 0. */
+	UPROPERTY(BlueprintReadOnly, Category = "Combat|Presentation")
+	bool bDodged = false;
+
 	/** S-27: picked by the server (it knows the attacker and the guard); every machine plays it on the target. */
 	UPROPERTY(BlueprintReadOnly, Category = "Combat|Presentation")
 	EHitReaction Reaction = EHitReaction::None;
@@ -100,6 +104,9 @@ public:
 	void SendHit(int32 Damage, bool bCritical, float ElementMultiplier, EWoRDamageType DamageType, EHitReaction Reaction = EHitReaction::None);
 
 	void SendHeal(int32 Amount);
+
+	// S-89
+	void SendDodge();
 
 	void SendProjectile(const ASkillProjectile &Projectile);
 
@@ -148,6 +155,7 @@ private:
 	bool bLastHitCritical = false;
 	float LastHitElementMultiplier = 1.0f;
 	int32 HealsShown = 0;
+	int32 DodgesShown = 0;
 	int32 MontagesSent = 0;
 	int32 MontagesReceived = 0;
 	int32 HitsShown = 0;

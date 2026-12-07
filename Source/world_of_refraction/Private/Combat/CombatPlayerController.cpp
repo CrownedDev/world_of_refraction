@@ -808,7 +808,23 @@ void ACombatPlayerController::OnConfirmKey(const FInputActionValue &Value)
 	{
 		return;
 	}
+	UCombatCommandMenuSubsystem *Menu = IsLocalController() ? WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()) : nullptr;
+	UBattleHUDWidget *HUD = FindBattleHUD();
+	if (Menu && Menu->IsListOpen() && !(HUD && HUD->IsIntelOpen()))
+	{
+		PressConfirm(HUD ? HUD->GetCommandMenu() : nullptr, Menu);  // S-89
+		return;
+	}
 	PressMenuKey(EPieMenuCategory::Target);
+}
+
+bool ACombatPlayerController::PressConfirm(UBattleCommandMenuWidget *MenuView, UCombatCommandMenuSubsystem *Menu)
+{
+	if (Menu && Menu->IsListOpen())
+	{
+		return MenuView && MenuView->PressLitRow();
+	}
+	return Menu && Menu->PressMenuKey(EPieMenuCategory::Target);
 }
 
 bool ACombatPlayerController::InputKey(const FInputKeyEventArgs &Params)
@@ -1030,7 +1046,7 @@ FString ACombatPlayerController::GetMenuKeysString()
 	for (const TCHAR *Name : {CombatMenuKeys::CONFIRM_ACTION_NAME, CombatMenuKeys::CONFIRM_SPACE_ACTION_NAME})
 	{
 		const FKey Key = Name == CombatMenuKeys::CONFIRM_ACTION_NAME ? CombatMenuKeys::GetConfirmKeyboard() : CombatMenuKeys::GetConfirmSpaceKeyboard();
-		Out += FString::Printf(TEXT("\n  %s (confirm the highlighted target, B-582b): %s / -"), Name, *Key.GetDisplayName().ToString());
+		Out += FString::Printf(TEXT("\n  %s (press the lit row in a list, else confirm the highlighted target, B-582b, S-89): %s / -"), Name, *Key.GetDisplayName().ToString());
 	}
 	for (const CombatMenuKeys::FMenuNavKey &Nav : CombatMenuKeys::GetMenuNavKeys())
 	{

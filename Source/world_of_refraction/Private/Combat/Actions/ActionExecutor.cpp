@@ -2199,7 +2199,7 @@ bool UActionExecutor::TryLuckDodge(AActor *Defender) const
 	// Placeholder pop-up until the combat HUD has floating text (Q-169).
 	constexpr int32 LUCK_DODGE_MESSAGE_KEY = -1;
 	constexpr float LUCK_DODGE_MESSAGE_SECONDS = 2.0f;
-	UE_LOG(LogTemp, Verbose, TEXT("[LuckDodge] Lucky dodge! %s (chance %.1f%%)"),
+	UE_LOG(LogTemp, Log, TEXT("[LuckDodge] Lucky dodge! %s (chance %.1f%%)"),
 		   *Defender->GetName(), LuckDodge::Chance(LuckNorm) * 100.0f);
 	if (GEngine)
 	{
@@ -4450,8 +4450,9 @@ void UActionExecutor::LogPredictedProjectileHit(const AActor *Target)
 
 void UActionExecutor::OnProjectileDodged(AActor *Target, FVector ImpactLocation)
 {
-	UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Projectile dodged by %s at %s"),
-		   Target ? *Target->GetName() : TEXT("None"), *ImpactLocation.ToString());
+	// S-89: was Verbose, so a moved target's misses left no trace
+	UE_LOG(LogTemp, Log, TEXT("[ActionExecutor] %s's projectile missed %s: it moved %.0f units from where it was aimed (0 damage)"),
+		   *GetNameSafe(GetExecutingActor()), *GetNameSafe(Target), Target ? FVector::Dist(Target->GetActorLocation(), ImpactLocation) : 0.0f);
 	LogPredictedProjectileHit(Target);  // S-17c
 
 	// B-043d: through the caster's skill ability when it runs the action.
@@ -4509,7 +4510,10 @@ bool UActionExecutor::ResolveProjectileArrival(AActor *Target, int32 CastEntryIn
 void UActionExecutor::ResolveProjectileDodge(AActor *Target)
 {
 	// No damage applied - target successfully moved out of impact zone
-	// Could broadcast event for UI feedback here
+	if (UCombatPresentationComponent *Presentation = UCombatPresentationComponent::Find(Target))
+	{
+		Presentation->SendDodge();  // S-89: a "Dodged" word on every screen, not a silent 0
+	}
 
 	// Update execution context if tracking
 	if (CurrentExecutionContext.IsSet() && Target)
