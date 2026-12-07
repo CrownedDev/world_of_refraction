@@ -162,17 +162,9 @@ namespace
 
 	FWoRFrameTimeLog GFrameLog;
 	FDelegateHandle GFrameHandle;
-	int32 GPendingStallMs = 0;
 
 	void OnBeginFrame()
 	{
-		if (GPendingStallMs > 0)
-		{
-			const int32 StallMs = GPendingStallMs;
-			GPendingStallMs = 0;
-			FPlatformProcess::Sleep(StallMs / static_cast<float>(WoRFrameTime::MS_PER_SECOND));
-			UE_LOG(LogWoR, Log, TEXT("[Perf] forced a %d ms stall"), StallMs);
-		}
 		GFrameLog.OnFrameBegin(FPlatformTime::Seconds());
 	}
 
@@ -234,8 +226,11 @@ FString WoRFrameTimeDebug::GetSummaryString()
 
 void WoRFrameTimeDebug::ForceStall(int32 Ms)
 {
-	GPendingStallMs = FMath::Clamp(Ms, 1, MAX_STALL_MS);
-	UE_LOG(LogWoR, Log, TEXT("[Perf] a %d ms stall comes at the next frame"), GPendingStallMs);
+	// S-97: the frame running this command stalls, so every frame measure sees it (wor.Perf.Start, HitchLog, FightReport)
+	const int32 StallMs = FMath::Clamp(Ms, 1, MAX_STALL_MS);
+	WoRHitchLog::Note(FString::Printf(TEXT("wor.Perf.Stall %d"), StallMs));
+	FPlatformProcess::Sleep(StallMs / static_cast<float>(WoRFrameTime::MS_PER_SECOND));
+	UE_LOG(LogWoR, Log, TEXT("[Perf] forced a %d ms stall"), StallMs);
 }
 
 namespace
