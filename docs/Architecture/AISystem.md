@@ -31,7 +31,7 @@ Internal subsystem accessors: `GetSkillEffectManager()`, `GetActionExecutor()`.
 - `ExecuteDecision` — timer callback; validates turn ownership, builds the action, submits it.
 - `BuildAction` — top-level dispatch: Easy = random; Medium+ = `BuildAction_Smart`.
 - `ChooseActionType` — random action-type pick (used by Easy).
-- `BuildAction_Smart` — three-branch decision: survival → cleanse → offensive.
+- `BuildAction_Smart` — four-branch decision: survival → cleanse → support (S-108) → offensive.
 - `TrySurvivalBranch`, `TryCleanseBranch`, `BuildOffensiveAction` — the branches.
 - Thinking delay: `GetThinkingDelayRange`, `CalculateThinkingDelay`.
 
@@ -89,7 +89,8 @@ Evaluated in priority order; the first that returns an action wins:
 
 1. **Survival (`TrySurvivalBranch`)** — if HP% ≤ a difficulty-scaled threshold (0.4 for Hard/Expert, 0.25 otherwise): try a healing spell (affordability checked via `UActionExecutor::CalculateActionEnergyCost`), then a healing item (Sapphire), else Defend. Secondarily, if energy% is below `ENERGY_CONSERVATION_THRESHOLD`, use an energy item (Citrine).
 2. **Cleanse (`TryCleanseBranch`)** — if `HasDangerousDebuff` is true, use a cleanse spell (affordability-checked) or a cleanse item (Iolite).
-3. **Offensive (`BuildOffensiveAction`)** — see below.
+3. **Support (`TrySupportBranch`, S-108)** — heal the most-hurt living ally (not itself) at or under `ALLY_HEAL_HP_THRESHOLD` (50%) with its heal spell when the heal reaches allies (`Ally` / `Anyone`); else cast an ally buff (`IsAllyBuffSkill`: aimed at an ally, no damage, a buff payload, no heal) on the highest-threat ally lacking it (`AllyHasBuff`: every buff type it gives held, not permanent, with more than `ALLY_BUFF_REFRESH_TURNS_LEFT` turns left). Energy and action pips are checked.
+4. **Offensive (`BuildOffensiveAction`)** — see below.
 
 ### Offensive action (`BuildOffensiveAction`)
 
@@ -100,6 +101,8 @@ Evaluated in priority order; the first that returns an action wins:
    - **Ability** — same combined score among affordable abilities.
 3. The highest-scoring action type is chosen; the concrete spell/ability/attack is then re-selected by the same combined-score metric. If no affordable spell/ability exists, the action falls through to Defend.
 4. For spells/abilities, `DecideSpellInfusionLevel` / `DecideAbilityInfusionLevel` picks an infusion level (0/1/2); if the infused cost is unaffordable it drops to L0.
+5. **Wind-ups (S-108):** a skill with `ActivationDelay` > 0 is scored `Score / (1 + AIDelayDecay x Delay)` (`ValueByLanding`, the Emerald's discount) and is left out (`MayArm`) while the actor has one armed (`ACombatOrchestrator::HasArmedSkill`) or is at or under `AILastStandHPThreshold`.
+6. **Near-best roll (S-108):** every affordable pick and its score is kept (`FAIScoredSkill`); `RollNearBest` rolls by score among those within `NEAR_BEST_SCORE_SHARE` (15%) of the top on the seeded battle random, so one skill is not used every turn. One near pick draws no number. The Emerald check still compares against the top score.
 
 ### Emerald (bonus-turn item) valuation (`BuildOffensiveAction`, Medium+)
 
@@ -211,3 +214,4 @@ AI defense is synthesized **per impact** — there is no window-level timer or s
 | 2026-11-30 | S-2: enemy turns no longer wait 1-3.5 s. The thinking times are cut so the next actor starts within about 0.5-1 s (Expedition 33's pace; PA-34). `[TurnPace]` Log lines (world time) at the turn's request, the decision and the first impact (`AIDecisionManager.cpp`, `ActionExecutorMontage.cpp`) let the pace be measured from the log. | `feature/S-2-enemy-turn-pace` |
 | 2026-12-01 | S-36: Easy's random spell pick filters heals through `UAIDecisionManager::GetEasySpellPicks` (heal picks only at or under `AIHealHPThresholdEasy`); a heal pick targets the caster; heal-only above the threshold falls back to the basic attack. Medium and up unchanged (offensive-only pick plus the survival path). PA-35b. | `fix/S-36-easy-heal-gate` |
 | 2026-12-02 | S-60 (Q-S60, PA-35c): a Boss-rank enemy heals itself at most once per fight. `ACombatOrchestrator::CanSelfHeal` / `NoteSelfHeal` keep `SelfHealedBosses` on the battle actor (D-064), cleared in `StartCombat`; `TrySurvivalBranch` skips the heal spell, the healing item and the low-HP Defend fallback after it, and the Easy spell pick gets no heal pick. Other ranks unchanged. Spec `WoR.AI.BossSelfHeal`. | `fix/S-60-boss-heal-cleanse-labels` |
+| 2026-12-07 | S-108 (Q-S108, PA-35e): support branch (`TrySupportBranch`: heal the most-hurt ally at or under 50%, else buff the ally lacking it); wind-ups valued by landing (`ValueByLanding`) and not armed while armed or at the survival gate (`MayArm`, `ACombatOrchestrator::HasArmedSkill`); Medium and up roll among picks within 15% of the top (`RollNearBest`); Easy's attack pick takes any weapon's attack. Logs: `heals`, `buffs`, `rolls ... over ...`, `does not arm`. Spec `WoR.AI.EnemyRoles`. | `feature/S-108-enemy-ai-roles` |

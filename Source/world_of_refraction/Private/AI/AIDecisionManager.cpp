@@ -495,8 +495,13 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         }
         case EAIActionChoice::Attack:
         {
+            // S-108 (Q-S108): any weapon's attack, not only the current one; one attack draws no random number
+            TArray<USkillDataBase *> Attacks = Loadout->GetAllWeaponAttacks();
+            Attacks.Remove(nullptr);
             Action.ActionType = EActionType::Ability;
-            Action.SkillData = Loadout->GetCurrentAttack();
+            Action.SkillData = Attacks.Num() > 1   ? Attacks[UBattleRandomSubsystem::RandRange(this, 0, Attacks.Num() - 1)]
+                               : Attacks.Num() == 1 ? Attacks[0]
+                                                    : Loadout->GetCurrentAttack();
             break;
         }
         case EAIActionChoice::Defend:
@@ -952,9 +957,38 @@ float UAIDecisionManager::EstimateSkillStatusScore(AActor *Attacker, AActor *Tar
 
 float UAIDecisionManager::ScoreSkill(AActor *Attacker, AActor *Target, USkillDataBase *Skill)
 {
-    return EstimateSkillDamage(Attacker, Target, Skill) +
-           EstimateSkillStatusScore(Attacker, Target, Skill) * WoRTuning::Get().AIStatusScoreWeight +
-           ScoreActionEffects(Attacker, Target, Skill);
+    const float Score = EstimateSkillDamage(Attacker, Target, Skill) +
+                        EstimateSkillStatusScore(Attacker, Target, Skill) * WoRTuning::Get().AIStatusScoreWeight +
+                        ScoreActionEffects(Attacker, Target, Skill);
+    return ValueByLanding(Attacker, Skill, Score);
+}
+
+int32 UAIDecisionManager::GetSkillActivationDelay(AActor * /*Actor*/, USkillDataBase *Skill) const
+{
+    return Skill ? Skill->ActivationDelay : 0;  // what UActionExecutor::GetActionActivationDelay reads for a resolved skill
+}
+
+float UAIDecisionManager::ValueByLanding(AActor *Actor, USkillDataBase *Skill, float Score) const
+{
+    const int32 Delay = GetSkillActivationDelay(Actor, Skill);
+    return Delay > 0 ? Score / (1.0f + WoRTuning::Get().AIDelayDecay * Delay) : Score;
+}
+
+bool UAIDecisionManager::MayArm(AActor *Actor, USkillDataBase *Skill)
+{
+    if (!Actor || GetSkillActivationDelay(Actor, Skill) <= 0)
+    {
+        return true;
+    }
+    const bool bArmed = CurrentCombat && CurrentCombat->HasArmedSkill(Actor);
+    const bool bTooHurt = GetHPPercent(Actor) <= WoRTuning::Get().AILastStandHPThreshold;
+    if (bArmed || bTooHurt)
+    {
+        UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s does not arm %s (%s)"), *Actor->GetName(), *GetNameSafe(Skill),
+               bArmed ? TEXT("one is armed already") : TEXT("too hurt to wait for it"));
+        return false;
+    }
+    return true;
 }
 
 bool UAIDecisionManager::CanAffordSkill(AActor *Actor, USkillDataBase *Skill, int32 InfusionLevel) const
@@ -997,13 +1031,14 @@ int32 UAIDecisionManager::DecideSkillInfusionLevel(AActor *Attacker, AActor *Tar
 }
 
 USkillDataBase *UAIDecisionManager::ChooseBestSkill(AActor *AIActor, AActor *Target, const TArray<USkillDataBase *> &Candidates,
-                                                    float &OutBestScore, float &InOutUnaffordableBest, int32 &InOutUnaffordableCost)
+                                                    float &OutBestScore, float &InOutUnaffordableBest, int32 &InOutUnaffordableCost,
+                                                    TArray<FAIScoredSkill> *OutScored)
 {
     USkillDataBase *Best = nullptr;
     float BestScore = -1.0f;
     for (USkillDataBase *Skill : Candidates)
     {
-        if (!Skill)
+        if (!Skill || !MayArm(AIActor, Skill))
         {
             continue;
         }
@@ -1015,6 +1050,10 @@ USkillDataBase *UAIDecisionManager::ChooseBestSkill(AActor *AIActor, AActor *Tar
         }
         if (bEnergyAffordable)
         {
+            if (OutScored)
+            {
+                OutScored->Add({Skill, Score, false});
+            }
             if (Score > BestScore)
             {
                 BestScore = Score;
@@ -1032,6 +1071,44 @@ USkillDataBase *UAIDecisionManager::ChooseBestSkill(AActor *AIActor, AActor *Tar
     }
     OutBestScore = FMath::Max(0.0f, BestScore);
     return Best;
+}
+
+USkillDataBase *UAIDecisionManager::RollNearBest(const TArray<FAIScoredSkill> &Scored) const
+{
+    float Top = 0.0f;
+    for (const FAIScoredSkill &Pick : Scored)
+    {
+        Top = FMath::Max(Top, Pick.Score);
+    }
+    if (Top <= 0.0f)
+    {
+        return nullptr;
+    }
+    const float Floor = Top * (1.0f - AIConstants::NEAR_BEST_SCORE_SHARE);
+    TArray<const FAIScoredSkill *> Near;
+    float Total = 0.0f;
+    for (const FAIScoredSkill &Pick : Scored)
+    {
+        if (Pick.Skill && Pick.Score >= Floor && !Near.ContainsByPredicate([&Pick](const FAIScoredSkill *Kept) { return Kept->Skill == Pick.Skill; }))
+        {
+            Near.Add(&Pick);
+            Total += Pick.Score;
+        }
+    }
+    if (Near.Num() <= 1)
+    {
+        return Near.Num() == 1 ? Near[0]->Skill : nullptr;
+    }
+    float Roll = UBattleRandomSubsystem::FRandRange(this, 0.0f, Total);
+    for (const FAIScoredSkill *Pick : Near)
+    {
+        Roll -= Pick->Score;
+        if (Roll <= 0.0f)
+        {
+            return Pick->Skill;
+        }
+    }
+    return Near.Last()->Skill;
 }
 
 void UAIDecisionManager::ApplySkillChoice(AActor *AIActor, UCharacterDataComponent *CharComp, USkillDataBase *Skill, FAction &Action) const
@@ -1299,6 +1376,11 @@ FAction UAIDecisionManager::BuildAction_Smart(AActor *AIActor, ULoadoutComponent
     if (TryCleanseBranch(AIActor, Loadout, Action))
     {
         UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s chose cleanse action"), *AIActor->GetName());
+        return Action;
+    }
+
+    if (TrySupportBranch(AIActor, Loadout, Action))
+    {
         return Action;
     }
 
@@ -1629,6 +1711,7 @@ FAction UAIDecisionManager::BuildOffensiveAction(AActor *AIActor, ULoadoutCompon
 
     // D-136
     TMap<EAIActionChoice, USkillDataBase *> ChosenSkills;
+    TArray<FAIScoredSkill> Scored;  // S-108: every affordable pick, for the near-best roll
     for (EAIActionChoice ActionType : AvailableActions)
     {
         int32 Score = 0;
@@ -1639,13 +1722,16 @@ FAction UAIDecisionManager::BuildOffensiveAction(AActor *AIActor, ULoadoutCompon
         {
             for (USkillDataBase *Attack : AllAttacks)
             {
-                if (UAbilityData *AttackAbility = Cast<UAbilityData>(Attack))
+                UAbilityData *AttackAbility = Cast<UAbilityData>(Attack);
+                if (AttackAbility && MayArm(AIActor, AttackAbility))
                 {
-                    const int32 AttackDamage = EstimateSkillDamage(AIActor, BestTarget, AttackAbility);
+                    const int32 AttackDamage = FMath::RoundToInt(
+                        ValueByLanding(AIActor, AttackAbility, static_cast<float>(EstimateSkillDamage(AIActor, BestTarget, AttackAbility))));
                     if (CanPayActionsOrHold(AIActor, MakeSkillAction(AIActor, nullptr, AttackAbility).GetActionCost(),
                                             static_cast<float>(AttackDamage)))
                     {
                         Score = FMath::Max(Score, AttackDamage);
+                        Scored.Add({AttackAbility, static_cast<float>(AttackDamage), true});
                     }
                 }
             }
@@ -1656,7 +1742,7 @@ FAction UAIDecisionManager::BuildOffensiveAction(AActor *AIActor, ULoadoutCompon
         {
             float SkillScore = 0.0f;
             ChosenSkills.Add(ActionType, ChooseBestSkill(AIActor, BestTarget, GetOffensiveSkills(Loadout, ActionType),
-                                                         SkillScore, UnaffordableBest, UnaffordableBestCost));
+                                                         SkillScore, UnaffordableBest, UnaffordableBestCost, &Scored));
             Score = FMath::RoundToInt(SkillScore);
             break;
         }
@@ -1700,22 +1786,13 @@ FAction UAIDecisionManager::BuildOffensiveAction(AActor *AIActor, ULoadoutCompon
     case EAIActionChoice::Attack:
     {
         USkillDataBase *BestAttack = nullptr;
-        int32 BestAttackDamage = -1;
-
-        for (USkillDataBase *Attack : Loadout->GetAllWeaponAttacks())
+        float BestAttackScore = -1.0f;
+        for (const FAIScoredSkill &Pick : Scored)
         {
-            UAbilityData *AttackAbility = Cast<UAbilityData>(Attack);
-            if (!AttackAbility)
+            if (Pick.bWeaponAttack && Pick.Score > BestAttackScore)
             {
-                continue;
-            }
-            const int32 AttackDamage = EstimateSkillDamage(AIActor, Action.Targets[0], AttackAbility);
-            if (AttackDamage > BestAttackDamage &&
-                CanPayActionsOrHold(AIActor, MakeSkillAction(AIActor, nullptr, AttackAbility).GetActionCost(),
-                                    static_cast<float>(AttackDamage)))
-            {
-                BestAttackDamage = AttackDamage;
-                BestAttack = Attack;
+                BestAttackScore = Pick.Score;
+                BestAttack = Pick.Skill;
             }
         }
 
@@ -1741,6 +1818,28 @@ FAction UAIDecisionManager::BuildOffensiveAction(AActor *AIActor, ULoadoutCompon
     default:
         Action.ActionType = EActionType::Defend;
         break;
+    }
+
+    // S-108 (Q-S108): a weighted roll among the near-best picks, so one skill is not used every turn
+    const USkillDataBase *Picked = Action.ActionType == EActionType::Spell ? Action.SpellData : Action.SkillData;
+    USkillDataBase *Rolled = Action.ActionType != EActionType::Defend ? RollNearBest(Scored) : nullptr;
+    if (Rolled && Rolled != Picked)
+    {
+        const FAIScoredSkill *RolledPick = Scored.FindByPredicate([Rolled](const FAIScoredSkill &Pick) { return Pick.Skill == Rolled; });
+        FAction Rerolled;
+        Rerolled.Targets = Action.Targets;
+        if (RolledPick && RolledPick->bWeaponAttack)
+        {
+            Rerolled.ActionType = EActionType::Ability;
+            Rerolled.SkillData = Rolled;
+        }
+        else
+        {
+            ApplySkillChoice(AIActor, CharComp, Rolled, Rerolled);
+        }
+        UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s rolls %s over %s (near-best)"), *AIActor->GetName(), *Rolled->GetName(),
+               *GetNameSafe(Picked));
+        Action = Rerolled;
     }
 
     PickNotes.bScored = Action.ActionType != EActionType::Defend;
@@ -2031,6 +2130,138 @@ USpellData *UAIDecisionManager::FindHealingSpell(ULoadoutComponent *Loadout)
     }
 
     return nullptr;
+}
+
+bool UAIDecisionManager::TrySupportBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction)
+{
+    if (!AIActor || !Loadout || !CurrentCombat)
+    {
+        return false;
+    }
+
+    // S-108 (Q-S108): the most-hurt ally first, as healer enemies do in Final Fantasy and Persona
+    USpellData *Heal = nullptr;
+    for (USpellData *Spell : GetUsableSpells(Loadout))
+    {
+        const bool bReachesAllies = Spell && (Spell->TargetType == ETargetType::Ally || Spell->TargetType == ETargetType::Anyone);
+        if (bReachesAllies && IsHealPick(*Spell) && CanAffordSkill(AIActor, Spell))
+        {
+            Heal = Spell;
+            break;
+        }
+    }
+    AActor *Hurt = Heal ? FindMostHurtAlly(AIActor, AIConstants::ALLY_HEAL_HP_THRESHOLD) : nullptr;
+    if (Hurt && CanPayActionsOrHold(AIActor, MakeSkillAction(AIActor, nullptr, Heal).GetActionCost(), 0.0f))
+    {
+        OutAction = MakeSkillAction(AIActor, Hurt, Heal);
+        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s heals %s (%.0f%% HP) with %s"), *AIActor->GetName(), *Hurt->GetName(),
+               GetHPPercent(Hurt) * 100.0f, *Heal->GetName());
+        return true;
+    }
+
+    // S-108: then a buff an ally lacks; one it already holds is not cast again
+    TArray<USkillDataBase *> Buffs;
+    for (USpellData *Spell : GetUsableSpells(Loadout))
+    {
+        Buffs.Add(Spell);
+    }
+    for (UAbilityData *Ability : Loadout->GetAvailableAbilities())
+    {
+        Buffs.Add(Ability);
+    }
+    const TArray<AActor *> Allies = CurrentCombat->GetLivingAllies(AIActor);
+    for (USkillDataBase *Buff : Buffs)
+    {
+        if (!Buff || !IsAllyBuffSkill(*Buff) || !CanAffordSkill(AIActor, Buff) ||
+            !CanPayActionsOrHold(AIActor, MakeSkillAction(AIActor, nullptr, Buff).GetActionCost(), 0.0f))
+        {
+            continue;
+        }
+        AActor *BestAlly = nullptr;
+        int32 BestThreat = -1;
+        for (AActor *Ally : Allies)
+        {
+            const int32 Threat = Ally && !AllyHasBuff(Ally, *Buff) ? CalculateThreatLevel(Ally) : -1;
+            if (Threat > BestThreat)
+            {
+                BestThreat = Threat;
+                BestAlly = Ally;
+            }
+        }
+        if (BestAlly)
+        {
+            OutAction = MakeSkillAction(AIActor, BestAlly, Buff);
+            UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s buffs %s with %s"), *AIActor->GetName(), *BestAlly->GetName(), *Buff->GetName());
+            return true;
+        }
+    }
+    return false;
+}
+
+AActor *UAIDecisionManager::FindMostHurtAlly(AActor *AIActor, float HPThreshold)
+{
+    AActor *MostHurt = nullptr;
+    float Lowest = HPThreshold;
+    for (AActor *Ally : CurrentCombat ? CurrentCombat->GetLivingAllies(AIActor) : TArray<AActor *>())
+    {
+        const float HP = GetHPPercent(Ally);
+        if (Ally && HP <= Lowest && (!MostHurt || HP < Lowest))
+        {
+            Lowest = HP;
+            MostHurt = Ally;
+        }
+    }
+    return MostHurt;
+}
+
+bool UAIDecisionManager::IsAllyBuffSkill(const USkillDataBase &Skill)
+{
+    if (Skill.TargetType != ETargetType::Ally || Skill.BaseDamage > 0)
+    {
+        return false;
+    }
+    bool bBuffs = false;
+    for (const FSkillEffect &Effect : Skill.GetAllEffects())
+    {
+        for (const FSkillEffectPayload &Payload : Effect.Payloads)
+        {
+            if (SkillEffectClassification::IsHealthRestore(Payload.EffectType))
+            {
+                return false;
+            }
+            bBuffs |= SkillEffectClassification::IsBuff(Payload.EffectType, Payload.GetClassifyingMagnitude());
+        }
+    }
+    return bBuffs;
+}
+
+bool UAIDecisionManager::AllyHasBuff(AActor *Ally, const USkillDataBase &Buff) const
+{
+    const USkillEffectManager *EffectManager = GetSkillEffectManager();
+    if (!EffectManager || !Ally)
+    {
+        return false;
+    }
+    bool bChecked = false;
+    for (const FSkillEffect &Effect : Buff.GetAllEffects())
+    {
+        for (const FSkillEffectPayload &Payload : Effect.Payloads)
+        {
+            if (!SkillEffectClassification::IsBuff(Payload.EffectType, Payload.GetClassifyingMagnitude()))
+            {
+                continue;
+            }
+            bChecked = true;
+            const bool bHeld = EffectManager->GetEffectsByType(Ally, Payload.EffectType).ContainsByPredicate(
+                [](const FActiveSkillEffect &Active)
+                { return !Active.bPermanent && Active.RemainingTurns > AIConstants::ALLY_BUFF_REFRESH_TURNS_LEFT; });
+            if (!bHeld)
+            {
+                return false;
+            }
+        }
+    }
+    return bChecked;
 }
 
 USpellData *UAIDecisionManager::FindCleanseSpell(ULoadoutComponent *Loadout)
