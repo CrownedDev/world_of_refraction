@@ -392,8 +392,8 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	// the turn view; like E33's framing of a big enemy charge-up, kept short (TODO: tune in PIE)
 	static constexpr float ArmBeatSeconds = 0.9f;
 	static constexpr float ArmBeatPushSeconds = 0.8f;
-	static constexpr float ArmBeatStartFront = 650.0f;
-	static constexpr float ArmBeatEndFront = 420.0f;
+	static constexpr float ArmBeatStartFront = 550.0f;  // S-104b: the tester's numbers
+	static constexpr float ArmBeatEndFront = 350.0f;
 	/** The arm turn itself, not its deferred fire; an enemy's (the party's own arm needs no tell); cinematics on. */
 	static bool PlaysArmBeat(int32 ActivationDelay, bool bDeferredFire, bool bCasterIsEnemy, bool bCinematicsAllowed);
 	static FCameraShot ComputeArmShot(const FVector &Caster, const TArray<FVector> &Party);

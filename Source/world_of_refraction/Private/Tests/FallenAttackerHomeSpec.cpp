@@ -19,6 +19,7 @@ namespace
 	/** The test world ticks 0.01 s a frame: 40 frames outlast the 0.3 s move back. */
 	constexpr int32 FALLEN_SPEC_FRAMES_PAST_MOVE = 40;
 	constexpr int32 FALLEN_SPEC_FRAMES_HALFWAY = 15;
+	constexpr float FALLEN_SPEC_INSIDE_SHARE = 0.5f;
 }
 
 BEGIN_DEFINE_SPEC(FFallenAttackerHomeSpec, "WoR.Combat.FallenAttackerHome",
@@ -176,14 +177,34 @@ void FFallenAttackerHomeSpec::Define()
 		TestTrue(TEXT("still where it fell"), IsBesideTarget());
 	});
 
-	It("leaves a standing attacker with no return animation where it is", [this]()
+	It("S-107: brings a standing attacker whose chain ended away from its slot home (no return animation), with a warning", [this]()
 	{
 		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		AddExpectedMessage(TEXT("check the skill's ReturnMontage"), EAutomationExpectedMessageFlags::Contains, 1);
+
+		Executor->PlayReturnStep(Attacker, NewObject<UAbilityData>(GetTransientPackage()));
+		TestTrue(TEXT("not jumped home at once"), IsBesideTarget());
+
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_HALFWAY);
+		TestFalse(TEXT("on its way: off the target"), IsBesideTarget());
+		TestFalse(TEXT("on its way: not home yet"), IsAtHomeSlot());
+
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+		TestTrue(TEXT("at its home slot"), IsAtHomeSlot());
+		TestFalse(TEXT("the move ended"), Executor->FallenDashActor.IsValid());
+	});
+
+	It("S-107: leaves a standing attacker that ended within the tolerance of its slot where it is", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		const FVector NearlyHome = FALLEN_SPEC_HOME_SLOT + FVector(UActionExecutor::STANDING_HOME_TOLERANCE * FALLEN_SPEC_INSIDE_SHARE, 0.0f, 0.0f);
+		Attacker->SetActorLocation(NearlyHome);
 
 		Executor->PlayReturnStep(Attacker, NewObject<UAbilityData>(GetTransientPackage()));
 		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
 
-		TestTrue(TEXT("still beside its target"), IsBesideTarget());
+		TestTrue(TEXT("not moved"), Attacker->GetActorLocation().Equals(NearlyHome, FALLEN_SPEC_TOLERANCE));
+		TestFalse(TEXT("no move started"), Executor->FallenDashActor.IsValid());
 	});
 }
 
