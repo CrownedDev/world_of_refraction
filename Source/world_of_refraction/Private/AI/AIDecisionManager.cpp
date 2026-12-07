@@ -1,6 +1,7 @@
 
 #include "AI/AIDecisionManager.h"
 #include "WoRLog.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "ProfilingDebugging/CpuProfilerTrace.h"
 #include "Misc/ScopeExit.h"
 #include "Combat/Defense/GuardRules.h"
@@ -198,6 +199,10 @@ void UAIDecisionManager::ExecuteDecision()
         return;
     }
     UE_LOG(LogWoRCombat, Log, TEXT("[TurnPace] %.2f: %s acts"), GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0, *Actor->GetName());
+    if (WoRHitchLog::IsOn())
+    {
+        WoRHitchLog::Note(FString::Printf(TEXT("AI decides for %s"), *Actor->GetName()));  // S-90
+    }
 
     // D-001
     const USkillEffectManager *EffectManager = GetSkillEffectManager();

@@ -1639,6 +1639,10 @@ void UCombatCameraDirector::PlayDeferredTurnStart()
 	ClearDefendWait();
 	if (bInCombat && Actor)
 	{
+		if (WoRHitchLog::IsOn())
+		{
+			WoRHitchLog::Note(FString::Printf(TEXT("camera: deferred turn shot for %s"), *Actor->GetName()));  // S-90
+		}
 		HandleActorTurnStarted(Actor, TurnNumber);
 	}
 }
@@ -2073,6 +2077,10 @@ void UCombatCameraDirector::HoldForBossCinematic(EBossCinematicKind Kind, AActor
 	{
 		return;
 	}
+	if (WoRHitchLog::IsOn())
+	{
+		WoRHitchLog::Note(FString::Printf(TEXT("camera: boss cinematic %s"), *UEnum::GetValueAsString(Kind)));  // S-90
+	}
 	StopBossSequence(false);
 	ClearDefenceHandOff();
 	StopSequence();
@@ -2118,6 +2126,10 @@ void UCombatCameraDirector::EndBossCinematic(bool bFromPlayer)
 		return;
 	}
 	const EBossCinematicKind Kind = BossCinematicKind;
+	if (WoRHitchLog::IsOn())
+	{
+		WoRHitchLog::Note(FString::Printf(TEXT("camera: boss cinematic %s ends"), *UEnum::GetValueAsString(Kind)));  // S-90
+	}
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(BossCinematicCapTimer);
