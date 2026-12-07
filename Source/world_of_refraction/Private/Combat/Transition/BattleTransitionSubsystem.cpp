@@ -201,11 +201,21 @@ bool UBattleTransitionSubsystem::TickShards(ABattleTransitionShards &Caller, flo
 	{
 		return false;
 	}
+	if (Clock.State == BattleTransition::EState::Arriving)
+	{
+		WoRHitchLog::Note(TEXT("covered: battle transition holds the screen"));  // S-109: the battle's first frames under the picture
+	}
+	const bool bWasArriving = Clock.State == BattleTransition::EState::Arriving;
 	if (Clock.Advance(DeltaSeconds, *Data))
 	{
 		UE_LOG(LogWoR, Log, TEXT("[BattleTransition] Finished"));
 		EndRun();
 		return false;
+	}
+	if (bWasArriving && Clock.State == BattleTransition::EState::Releasing)
+	{
+		UE_LOG(LogWoR, Log, TEXT("[BattleTransition] Releasing %.2f s after arrival (%s)"), Clock.ArrivalHeld,
+			   Clock.SmoothFrames >= BattleTransition::ARRIVAL_SMOOTH_FRAMES ? TEXT("frames smooth") : TEXT("waited the longest"));
 	}
 	Caller.ApplyClock(Clock.Elapsed, Clock.ReleaseElapsed);
 	return true;

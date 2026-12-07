@@ -279,6 +279,8 @@ bool BattleTransition::FClock::Arrive(const UBattleTransitionData &Data)
 	}
 	State = EState::Arriving;
 	SettleRemaining = Data.ArrivalSettleSeconds;
+	ArrivalHeld = 0.0f;
+	SmoothFrames = 0;
 	return true;
 }
 
@@ -300,23 +302,30 @@ void BattleTransition::FClock::Reset()
 bool BattleTransition::FClock::Advance(float DeltaSeconds, const UBattleTransitionData &Data)
 {
 	const float Step = FMath::Clamp(DeltaSeconds, 0.0f, MAX_STEP_SECONDS);
+	const float FullStep = FMath::Max(DeltaSeconds, 0.0f);
 	switch (State)
 	{
 	case EState::Playing:
 		Elapsed += Step * GetHoldRate(Data);
-		RealElapsed += Step;
+		RealElapsed += FullStep;
 		if (RealElapsed >= Data.MaxHoldSeconds)
 		{
 			State = EState::Releasing;
 		}
 		return false;
 	case EState::Arriving:
+	{
 		SettleRemaining -= Step;
-		if (SettleRemaining <= 0.0f)
+		ArrivalHeld += Step;  // capped: the first frame after a load carries the load's time
+		SmoothFrames = FullStep > ARRIVAL_SMOOTH_FRAME_SECONDS ? 0 : SmoothFrames + 1;
+		const bool bSmooth = SmoothFrames >= ARRIVAL_SMOOTH_FRAMES;
+		const bool bWaitedLongest = ArrivalHeld >= Data.ArrivalSettleSeconds + MAX_ARRIVAL_EXTRA_HOLD_SECONDS;
+		if (SettleRemaining <= 0.0f && (bSmooth || bWaitedLongest))
 		{
 			State = EState::Releasing;
 		}
 		return false;
+	}
 	case EState::Releasing:
 		Elapsed += Step;
 		ReleaseElapsed += Step;

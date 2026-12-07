@@ -1,6 +1,9 @@
 #include "Combat/Transition/ReturnFade.h"
 
+#include "Camera/PlayerCameraManager.h"
 #include "Debug/Perf/FrameTimeDebug.h"
+#include "GameFramework/PlayerController.h"
+#include "UI/Menus/LoadingScreenSubsystem.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -48,7 +51,7 @@ bool WoRReturnFade::FClock::TravelFailed(double Now)
 	return true;
 }
 
-bool WoRReturnFade::FClock::Update(double Now)
+bool WoRReturnFade::FClock::Update(double Now, bool bCardShown)
 {
 	const double InPhase = Now - PhaseStart;
 	++UpdatesInPhase;
@@ -62,7 +65,9 @@ bool WoRReturnFade::FClock::Update(double Now)
 		Next = InPhase >= MAX_BLACK_SECONDS ? EPhase::FadingIn : Phase;
 		break;
 	case EPhase::Settling:
-		Next = InPhase >= ARRIVAL_SETTLE_SECONDS && UpdatesInPhase >= ARRIVAL_SETTLE_MIN_FRAMES ? EPhase::FadingIn : Phase;
+		Next = InPhase >= ARRIVAL_SETTLE_SECONDS && UpdatesInPhase >= ARRIVAL_SETTLE_MIN_FRAMES && (!bCardShown || InPhase >= MAX_CARD_WAIT_SECONDS)
+				   ? EPhase::FadingIn
+				   : Phase;
 		break;
 	case EPhase::FadingIn:
 		Next = InPhase >= FADE_IN_SECONDS ? EPhase::Idle : Phase;
@@ -198,7 +203,11 @@ bool UReturnFadeSubsystem::TickFade(float /*DeltaSeconds*/)
 	{
 		WoRHitchLog::Note(TEXT("covered: return fade"));
 	}
-	if (!Clock.Update(FPlatformTime::Seconds()))
+	if (Clock.Phase == WoRReturnFade::EPhase::Settling)
+	{
+		CutCamera();
+	}
+	if (!Clock.Update(FPlatformTime::Seconds(), IsLoadingCardShown()))
 	{
 		return true;
 	}
@@ -216,6 +225,21 @@ bool UReturnFadeSubsystem::TickFade(float /*DeltaSeconds*/)
 		return false;
 	}
 	return true;
+}
+
+void UReturnFadeSubsystem::CutCamera() const
+{
+	const APlayerController *Controller = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr;
+	if (Controller && Controller->PlayerCameraManager)
+	{
+		Controller->PlayerCameraManager->SetGameCameraCutThisFrame();
+	}
+}
+
+bool UReturnFadeSubsystem::IsLoadingCardShown() const
+{
+	const ULoadingScreenSubsystem *Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<ULoadingScreenSubsystem>() : nullptr;
+	return Loading && Loading->IsShown();
 }
 
 void UReturnFadeSubsystem::Finish()

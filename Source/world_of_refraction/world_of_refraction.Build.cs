@@ -23,6 +23,9 @@ public class world_of_refraction : ModuleRules
 		// ProceduralMeshComponent: the battle transition's shards are cut at runtime (B-500).
 		PrivateDependencyModuleNames.AddRange(new string[] { "AssetRegistry", "ProceduralMeshComponent" });
 
+		// S-109: the hitch log counts PSO precompiles in flight (PipelineStateCache).
+		PrivateDependencyModuleNames.Add("RHI");
+
 		// Uncomment if you are using Slate UI
 		PrivateDependencyModuleNames.AddRange(new string[] { "Slate", "SlateCore" });
 		

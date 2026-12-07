@@ -14,6 +14,12 @@ namespace BattleTransition
 	/** S-106: the shards' hold slows to rest over this long before a map change that is due, so the load's still frame
 	 *  doesn't stop them dead. */
 	inline constexpr float HOLD_EASE_SECONDS = 0.3f;
+	/** S-109: after the arrival settle the picture stays up until this many frames in a row ran within the 50 ms bar, so
+	 *  the battle's first draws (HUD, pawns, materials) stall behind it, not on screen. */
+	inline constexpr int32 ARRIVAL_SMOOTH_FRAMES = 3;
+	inline constexpr float ARRIVAL_SMOOTH_FRAME_SECONDS = 0.05f;
+	/** S-109: the longest the picture waits for smooth frames past the settle. */
+	inline constexpr float MAX_ARRIVAL_EXTRA_HOLD_SECONDS = 0.75f;
 
 	struct FShard
 	{
@@ -82,8 +88,12 @@ namespace BattleTransition
 		float Elapsed = 0.0f;
 		float ReleaseElapsed = 0.0f;
 		float SettleRemaining = 0.0f;
-		/** S-106: seconds since contact on the real clock (Elapsed is the shards' own, eased) */
+		/** S-106: seconds since contact on the real clock (Elapsed is the shards' own, eased). S-109: every frame's full time, not
+		 *  the capped step, so it keeps pace with the game timer that starts the map change. */
 		float RealElapsed = 0.0f;
+		/** S-109: seconds since arrival (capped steps, as the settle), and frames in a row within ARRIVAL_SMOOTH_FRAME_SECONDS */
+		float ArrivalHeld = 0.0f;
+		int32 SmoothFrames = 0;
 		/** S-106: when the map change is due, in real seconds since contact; below 0: not known, no ease */
 		float MapChangeDueAt = -1.0f;
 
