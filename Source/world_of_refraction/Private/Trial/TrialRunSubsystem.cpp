@@ -309,7 +309,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             }
             else if (Table && !RunOnlyKeys.Contains(Member.Key))
             {
-                // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit keeps its class kit).
+                // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit gets the same from MakeRecruitKit when it joins, S-83b).
                 FStartKitPick DefaultPick = WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList);
                 DefaultPick.ExtraCells = WoRGateKit::GetExtraCells(GetGameInstance());  // S-33f
                 // D-297.1: its items are its inventory's first kinds.
