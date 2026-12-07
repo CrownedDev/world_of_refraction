@@ -29,6 +29,15 @@ namespace
 		return GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 	}
 
+	// S-102: a debug find counts and lists like a real one, so the run's items-found number and return box match
+	void RecordDebugFind(UWorld *World, const UObject *Item)
+	{
+		if (UTrialRunSubsystem *Run = FindRun(World))
+		{
+			Run->RecordItemFound(FText::Format(NSLOCTEXT("RunEndDebug", "DebugFound", "Found {0}."), TrialLoot::GetItemName(Item)));
+		}
+	}
+
 	void ReportRunEnd(const FString &Text)
 	{
 		UE_LOG(LogWoR, Log, TEXT("[RunEndDebug] %s"), *Text);
@@ -109,6 +118,7 @@ FString WoRRunEndDebug::GrantFoundWeapon(UWorld *World, const FString &AssetPath
 	{
 		return FString::Printf(TEXT("%s refused (no room)"), *Weapon->GetName());
 	}
+	RecordDebugFind(World, Weapon);
 	const FWeaponInventoryEntry &Found = Inventory->Weapons.Last();
 	return FString::Printf(TEXT("%s found (%s, %s, run-only %s): equip it on the loadout screen"), *Weapon->GetName(),
 						   *UEnum::GetValueAsString(Found.Tier), *Found.PersistentID.ToString(),
@@ -134,6 +144,7 @@ FString WoRRunEndDebug::GrantFoundApparel(UWorld *World, const FString &AssetPat
 	{
 		return FString::Printf(TEXT("%s refused (no inventory drawing the shared pool)"), *Apparel->GetName());
 	}
+	RecordDebugFind(World, Apparel);
 	const FApparelEntry &Found = Pool->GetOwnedApparel().Last();
 	return FString::Printf(TEXT("%s found (%s, bonus %s, run-only %s): wear it at an extract or a boss win to keep it (ER-65f)"), *Apparel->GetName(),
 						   *UEnum::GetValueAsString(Found.Tier), *ApparelBonusLine::GetText(Found.BonusLine).ToString(),

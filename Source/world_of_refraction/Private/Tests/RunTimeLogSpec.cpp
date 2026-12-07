@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "Combat/TurnManager.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialRunSubsystem.h"
 
@@ -55,6 +56,29 @@ void FRunTimeLogSpec::Define()
 		TestEqual(TEXT("their seconds"), Run->GetRunFightSeconds(), 75.5);
 		Run->RestoreRunStats(0, 0.0);
 		TestEqual(TEXT("a new run starts at zero"), Run->GetRunFightsTimed(), 0);
+	});
+
+	It("S-102: a fight left before its end counts once, unfinished; a quit mid-fight counts it", [this]()
+	{
+		UTurnManager *Turns = TestWorld->GetSubsystem<UTurnManager>();
+		AActor *Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		AActor *Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("setup"), Run && Turns && Hero && Foe)) return;
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), RUN_TIME_SPEC_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
+		Turns->InitializeCombat({Hero}, {Foe});
+		if (!TestTrue(TEXT("a fight is on"), Turns->IsCombatActive())) return;
+		Turns->RecordUnfinishedFightTime();
+		TestEqual(TEXT("counted as a fight"), Run->GetRunFightsTimed(), 1);
+		Turns->RecordUnfinishedFightTime();
+		Turns->EndCombat();
+		TestEqual(TEXT("counted once"), Run->GetRunFightsTimed(), 1);
+
+		Turns->InitializeCombat({Hero}, {Foe});
+		TestTrue(TEXT("the second fight's clock runs"), Turns->IsFightClockOpen());
+		Run->SettleRunAsQuit(false);  // FinishRun logs the totals, then resets them, so the clock shows it was counted
+		TestTrue(TEXT("the fight is still on"), Turns->IsCombatActive());
+		TestFalse(TEXT("the quit recorded the open fight"), Turns->IsFightClockOpen());
+		TestFalse(TEXT("the run is over"), Run->IsRunActive());
 	});
 
 	It("S-98 return summary: the header, each find, a cap with the rest counted, the payout", [this]()

@@ -143,6 +143,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Turn Manager")
 	void EndCombat();
 
+	/** S-102: a fight left before its end (quit, reload, the world closing) still counts as run fight time, logged as unfinished.
+	 *  Once per fight: EndCombat after it adds nothing. */
+	void RecordUnfinishedFightTime();
+	bool IsFightClockOpen() const { return FightClockStart > 0.0; }
+
+	virtual void Deinitialize() override;
+
 	/** Advance to next turn */
 	UFUNCTION(BlueprintCallable, Category = "Turn Manager")
 	void AdvanceToNextTurn();
@@ -306,8 +313,10 @@ private:
 	UPROPERTY()
 	int32 GlobalTurnCount;
 
-	// S-98: when InitializeCombat ran, for the run's [RunTime] fight line
+	// S-98: when InitializeCombat ran, for the run's [RunTime] fight line; 0 once the fight's time is recorded (S-102)
 	double FightClockStart = 0.0;
+
+	void RecordFightClock(bool bFinished);
 
 	UPROPERTY()
 	bool bCombatActive;
