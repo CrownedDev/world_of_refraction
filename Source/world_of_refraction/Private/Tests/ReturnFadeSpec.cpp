@@ -103,7 +103,7 @@ void FReturnFadeSpec::Define()
 		TestTrue(TEXT("Fades are 0.25-0.35 s"), FADE_OUT_SECONDS >= 0.25f && FADE_OUT_SECONDS <= 0.35f && FADE_IN_SECONDS >= 0.25f && FADE_IN_SECONDS <= 0.35f);
 	});
 
-	It("S-109: holds the black while the loading card is up, then fades in from it as the card goes", [this]()
+	It("S-109: holds the black while the loading card is up, then fades in from it after the card goes (S-109c: cut and uncut frames first)", [this]()
 	{
 		FClock Clock;
 		Clock.Start(FADE_TEST_START);
@@ -113,14 +113,42 @@ void FReturnFadeSpec::Define()
 		TestTrue(TEXT("The hub loads under the card: settle"), Clock.MapLoaded(Loaded));
 		const double CardGone = Loaded + FADE_TEST_CARD_SECONDS;
 		bool bFadedUnderCard = false;
+		bool bCutEveryCardFrame = true;
 		for (int32 Frame = 1; Frame <= FADE_TEST_SETTLE_FRAMES; ++Frame)
 		{
+			bCutEveryCardFrame &= Clock.ShouldCutCamera();
 			bFadedUnderCard |= Clock.Update(Loaded + (CardGone - Loaded) * Frame / FADE_TEST_SETTLE_FRAMES - FADE_TEST_JUST_BEFORE, /*bCardShown=*/true);
 		}
 		TestFalse(TEXT("No fade in behind the card, past the settle"), bFadedUnderCard);
+		TestTrue(TEXT("S-109c: the camera is cut on every frame under the card"), bCutEveryCardFrame);
 		TestTrue(TEXT("Still black under the card"), Clock.Phase == EPhase::Settling && FMath::IsNearlyEqual(Clock.GetBlackAlpha(CardGone), 1.0f));
-		TestTrue(TEXT("The card goes: the fade in starts"), Clock.Update(CardGone, /*bCardShown=*/false) && Clock.Phase == EPhase::FadingIn);
+		int32 CutFrames = 0;
+		int32 FramesBeforeFadeIn = 0;
+		while (Clock.Phase == EPhase::Settling && FramesBeforeFadeIn <= ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES)
+		{
+			CutFrames += Clock.ShouldCutCamera();
+			Clock.Update(CardGone, /*bCardShown=*/false);
+			++FramesBeforeFadeIn;
+		}
+		TestEqual(TEXT("S-109c: the card goes, then the camera is cut on the first frames after it"), CutFrames, ARRIVAL_CAMERA_CUT_FRAMES);
+		TestEqual(TEXT("then the uncut frames, then the fade in"), FramesBeforeFadeIn, ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES);
+		TestTrue(TEXT("fading in"), Clock.Phase == EPhase::FadingIn);
 		TestEqual(TEXT("from full black"), Clock.GetBlackAlpha(CardGone), 1.0f, FADE_TEST_TOLERANCE);
+
+		FClock SlowAfterCard;
+		SlowAfterCard.Start(FADE_TEST_START);
+		SlowAfterCard.Update(Black);
+		SlowAfterCard.MapLoaded(Loaded);
+		const double LastCardFrame = CardGone - FADE_TEST_JUST_BEFORE;
+		SlowAfterCard.Update(LastCardFrame, /*bCardShown=*/true);
+		for (int32 Frame = 0; Frame < ARRIVAL_SETTLE_MIN_FRAMES; ++Frame)
+		{
+			SlowAfterCard.Update(CardGone);
+		}
+		TestTrue(TEXT("slow frames after the card: the cap counts from the card going, not the load"),
+				 !SlowAfterCard.Update(LastCardFrame + MAX_ARRIVAL_SETTLE_SECONDS - FADE_TEST_JUST_BEFORE) && SlowAfterCard.Phase == EPhase::Settling);
+		TestTrue(TEXT("and fade in at that cap"),
+				 SlowAfterCard.Update(LastCardFrame + MAX_ARRIVAL_SETTLE_SECONDS + FADE_TEST_PAST) && SlowAfterCard.Phase == EPhase::FadingIn);
 
 		FClock Stuck;
 		Stuck.Start(FADE_TEST_START);
