@@ -514,20 +514,21 @@ void UTrialRunSubsystem::FinishRun()
     // D-111, D-097, D-219
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {
-        // S-83b (D-152, Q-361c): a recruit's learned or found skills reach the host before CloseRun puts the hub lists back (Q-523);
-        // a quit keeps no found skill, as the host's own (Q-525)
-        const UPartySessionSubsystem *Session = bAbandoned ? nullptr : GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
+        const EPoolRunEnding Ending = bAbandoned ? EPoolRunEnding::Quit : IsRunLost() ? EPoolRunEnding::Lost : EPoolRunEnding::Kept;
+        // S-83b (D-152, Q-361c): a recruit's learned or found skills reach the host before CloseRun puts the hub lists back (Q-523),
+        // by the host's own rule for found skills (S-85b, ER-65h): slotted only, none on a quit, 3 tiers off out of wipes
+        const UPartySessionSubsystem *Session = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
         if (const UParty *Party = Session ? Session->GetLocalParty() : nullptr)
         {
             for (const FPartyMember &Member : Party->Members)
             {
                 if (Member.bRunOnly)
                 {
-                    Pool->HandOverRunLearnedSkills(UPoolSubsystem::GetCharacterKey(Member), Session->GetHostKey(), GetRecruitKitSkills(Member.CharacterData));
+                    Pool->HandOverRunLearnedSkills(UPoolSubsystem::GetCharacterKey(Member), Session->GetHostKey(), GetRecruitKitSkills(Member.CharacterData), Ending);
                 }
             }
         }
-        Pool->CloseRun(bAbandoned ? EPoolRunEnding::Quit : IsRunLost() ? EPoolRunEnding::Lost : EPoolRunEnding::Kept);
+        Pool->CloseRun(Ending);
     }
     if (UHiddenQuestSubsystem *Quests = GetGameInstance()->GetSubsystem<UHiddenQuestSubsystem>())
     {
