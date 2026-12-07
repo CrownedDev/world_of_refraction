@@ -10,6 +10,7 @@
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/SpellData.h"
+#include "Trial/EnemyKit.h"
 #include "Trial/EnemyKitRoll.h"
 #include "Trial/PrebuiltFindData.h"
 #include "Trial/TrialLoot.h"
@@ -137,6 +138,31 @@ bool TrialDrops::Grant(AActor *Owner, const FTrialDrop &Drop)
 		return Inventory->AddDroppedApparel(Apparel, Drop.Tier);  // S-78: at the rolled drop tier, as an unworn weapon
 	}
 	return TrialLoot::GrantTo(Owner, Drop.Item);  // D-231
+}
+
+FTrialDrop TrialDrops::PickPreset(const FEnemyKit &Kit, FRandomStream &Roll)
+{
+	TArray<FTrialDrop> Presets;
+	for (const FEnemyKitPiece &Piece : Kit.Pieces)
+	{
+		if (Piece.Item)
+		{
+			Presets.Add({Piece.Item.Get(), FCrystalId(), Piece.Tier, true});
+		}
+	}
+	for (USkillDataBase *Skill : Kit.Skills)
+	{
+		if (Skill)
+		{
+			Presets.Add({Skill, FCrystalId(), Skill->Tier, true});
+		}
+	}
+	return Presets.IsEmpty() ? FTrialDrop() : Presets[Roll.RandRange(0, Presets.Num() - 1)];
+}
+
+FName TrialDrops::GetBossDefeatCounter(const UObject *Boss)
+{
+	return Boss ? FName(*FString::Printf(TEXT("BossDefeats.%s"), *Boss->GetName())) : NAME_None;
 }
 
 FTrialDropView TrialDrops::MakeView(const FTrialDrop &Drop)

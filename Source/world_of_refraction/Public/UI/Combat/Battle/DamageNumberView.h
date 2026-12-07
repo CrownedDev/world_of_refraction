@@ -89,6 +89,10 @@ namespace DamageNumberView
 	// S-10: "Dodged" / "Guarded" / "Perfect Guard" over an enemy that stopped a hit; empty text for no defence
 	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeDefendedStyle(EDefenseType DefenseType, bool bPerfect);
 
+	// S-88: "Gathering <skill>" over a fighter that armed an attack landing on a later turn (its Execution turn)
+	inline const FLinearColor GATHERING_COLOUR(1.0f, 0.55f, 0.15f);
+	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeGatheringStyle(const FText &SkillName);
+
 	// D-190
 	WORLD_OF_REFRACTION_API FText AddElementLetter(const FText &Text, const FCombatHitShown &Hit);
 

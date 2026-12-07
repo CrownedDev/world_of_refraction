@@ -1,5 +1,5 @@
 // D-225, ER-38, D-231
-// TODO): apparel isn't given yet (TrialLoot::CanGrant); a boss's first-defeat extra drop from its always-has list isn't built; a duplicate takes today's path until stage 6.
+// TODO): apparel isn't given yet (TrialLoot::CanGrant); a duplicate takes today's path until stage 6. A boss's first-defeat preset: PickPreset (S-88, ER-39b).
 
 #pragma once
 
@@ -8,6 +8,7 @@
 #include "Trial/TrialPool.h"
 
 class AActor;
+struct FEnemyKit;
 struct FRolledEnemyKit;
 struct FTrialDropView;
 enum class ESpellElement : uint8;
@@ -39,6 +40,13 @@ namespace TrialDrops
 	WORLD_OF_REFRACTION_API FTrialDrop Pick(TConstArrayView<UObject *> Pool, TConstArrayView<FTrialDropUse> Used, ESpellElement TrialElement,
 											const FTrialTierRange &Range, FRandomStream &Roll);
 	WORLD_OF_REFRACTION_API bool Grant(AActor *Owner, const FTrialDrop &Drop);
+
+	/** S-88 (TrialPoolDesign §6): a boss's first defeat gives one of its always-has pieces or skills (at the piece's
+	 *  tier, a skill at its own), on top of the normal drop. Empty kit: nothing. */
+	WORLD_OF_REFRACTION_API FTrialDrop PickPreset(const FEnemyKit &Kit, FRandomStream &Roll);
+
+	/** S-88: the hidden counter (whole player, across runs) of this boss's defeats; 0 before the first. */
+	WORLD_OF_REFRACTION_API FName GetBossDefeatCounter(const UObject *Boss);
 	WORLD_OF_REFRACTION_API FTrialDropView MakeView(const FTrialDrop &Drop);
 	WORLD_OF_REFRACTION_API FString GetDropString(const FTrialDrop &Drop);
 }

@@ -54,6 +54,7 @@ TArray<FBattleTurnSlot> BattleHUDView::MakeTurnStrip(AActor *Current, bool bCurr
 		Next.Actor = Upcoming[Index].Actor;
 		Next.TurnNumber = TurnNumber + Index + 1;
 		Next.bBonus = Upcoming[Index].bBonus;
+		Next.bExecution = Upcoming[Index].bExecution;
 	}
 	return Strip;
 }
@@ -65,7 +66,7 @@ TArray<FBattleTurnSlot> BattleHUDView::ReadTurnStrip(const UObject *Context, int
 	{
 		for (const FTurnStateSlot &Slot : TurnState->GetUpcoming())
 		{
-			Upcoming.Add({Slot.Actor.Get(), Slot.bIsBonusTurn});
+			Upcoming.Add({Slot.Actor.Get(), Slot.bIsBonusTurn, Slot.bIsExecutionTurn});
 		}
 		return MakeTurnStrip(TurnState->GetCurrentActor(), TurnState->GetCurrentTurnIsBonus(), TurnNumber, Upcoming, MaxUpcoming);
 	}
@@ -73,7 +74,7 @@ TArray<FBattleTurnSlot> BattleHUDView::ReadTurnStrip(const UObject *Context, int
 	{
 		for (const FPreviewTurnEntry &Entry : TurnManager->PreviewTurnOrder(MaxUpcoming))
 		{
-			Upcoming.Add({Entry.Actor, Entry.bIsBonusTurn});
+			Upcoming.Add({Entry.Actor, Entry.bIsBonusTurn, Entry.Type == ETurnType::Execution});
 		}
 		return MakeTurnStrip(TurnManager->GetCurrentActor(), TurnManager->GetCurrentTurnIsBonus(), TurnNumber, Upcoming, MaxUpcoming);
 	}
@@ -104,7 +105,10 @@ TArray<FBattleTurnHex> BattleHUDView::MakeTurnHexes(const TArray<FBattleTurnSlot
 		Hex.bCurrent = TurnSlot.bCurrent;
 		Hex.bParty = IsParty(Actor);
 		Hex.Size = Hex.bCurrent ? CURRENT_TURN_HEX_SIZE : NEXT_TURN_HEX_SIZE;
-		Hex.Border = Hex.bCurrent ? CURRENT_TURN_HEX_COLOUR : Hex.bParty ? PARTY_TURN_HEX_COLOUR : ENEMY_TURN_HEX_COLOUR;
+		Hex.Border = Hex.bCurrent			 ? CURRENT_TURN_HEX_COLOUR
+					 : TurnSlot.bExecution ? EXECUTION_TURN_HEX_COLOUR
+					 : Hex.bParty		   ? PARTY_TURN_HEX_COLOUR
+										   : ENEMY_TURN_HEX_COLOUR;
 	}
 	return Hexes;
 }

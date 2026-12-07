@@ -24,6 +24,8 @@
 #include "Combat/Actions/ActionPipsText.h"
 #include "Combat/TurnManager.h"
 #include "Combat/WoRFightSubsystem.h"
+#include "GAS/Abilities/WoRSkillAbilities.h"
+#include "Skills/Definitions/SkillDataBase.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -222,6 +224,12 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 		Defense->OnDefenseWindowOpened.AddDynamic(this, &UBattleHUDWidget::HandleDefenseWindowOpened);
 		// shortcut: server/solo only (the guest's HUD hears no defence events), until the co-op HUD replicates them
 		Defense->OnDefenseResolved.AddDynamic(this, &UBattleHUDWidget::HandleDefenseResolved);
+	}
+	// shortcut: server/solo only, as the defence events above, until the co-op HUD replicates them
+	if (UActionExecutor *Executor = WoRFight::Get<UActionExecutor>(this))
+	{
+		BoundExecutor = Executor;
+		Executor->OnActionDeferredArmed.AddDynamic(this, &UBattleHUDWidget::HandleActionArmed);
 	}
 	for (TActorIterator<ACombatOrchestrator> It(GetWorld()); It; ++It)
 	{
@@ -422,6 +430,11 @@ void UBattleHUDWidget::Teardown()
 		Defense->OnDefenseResolved.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseResolved);
 	}
 	BoundDefense.Reset();
+	if (UActionExecutor *Executor = BoundExecutor.Get())
+	{
+		Executor->OnActionDeferredArmed.RemoveDynamic(this, &UBattleHUDWidget::HandleActionArmed);
+	}
+	BoundExecutor.Reset();
 	if (ACombatOrchestrator *Orchestrator = BoundOrchestrator.Get())
 	{
 		Orchestrator->OnCombatStateChanged.RemoveDynamic(this, &UBattleHUDWidget::HandleCombatStateChanged);
@@ -593,6 +606,17 @@ void UBattleHUDWidget::HandleDefenseResolved(AActor *Defender, AActor *Attacker,
 		return;
 	}
 	ShowFloatingText(Defender, FCombatHitShown(), DamageNumberView::MakeDefendedStyle(DefenseType, bPerfect));
+}
+
+void UBattleHUDWidget::HandleActionArmed(AActor *Caster, const FAction &Action, int32 DelayTurns)
+{
+	const USkillDataBase *Skill = WoRSkillAbilities::GetActionSkill(Action);
+	if (!Caster || !Skill)
+	{
+		return;
+	}
+	ShowFloatingText(Caster, FCombatHitShown(), DamageNumberView::MakeGatheringStyle(FText::FromString(Skill->Name)));
+	UE_LOG(LogWoRCombat, Log, TEXT("[BattleHUD] %s gathers %s: it lands in %d turn(s)"), *GetNameSafe(Caster), *Skill->Name, DelayTurns);
 }
 
 void UBattleHUDWidget::HandleCombatStateChanged(ECombatState NewState)
@@ -1238,7 +1262,9 @@ void UBattleHUDWidget::RefreshTurnStrip()
 		}
 		const FBattleHUDCard *Card = Cards.FindByPredicate([Actor](const FBattleHUDCard &Candidate) { return Candidate.Actor.Get() == Actor; });
 		const FText Name = Card ? Card->Name : BattleHUDView::GetCombatantName(Actor);
-		const FText Bonus = TurnSlot.bBonus ? LOCTEXT("BonusTurn", " (bonus)") : FText::GetEmpty();
+		const FText Bonus = TurnSlot.bBonus		 ? LOCTEXT("BonusTurn", " (bonus)")
+							: TurnSlot.bExecution ? LOCTEXT("ExecutionTurn", " (charged attack)")
+												  : FText::GetEmpty();
 		TurnLines.Add(TurnSlot.bCurrent ? FText::Format(LOCTEXT("TurnNow", "> {0}  {1}{2}"), FText::AsNumber(TurnSlot.TurnNumber), Name, Bonus)
 									: FText::Format(LOCTEXT("TurnNext", "   {0}  {1}{2}"), FText::AsNumber(TurnSlot.TurnNumber), Name, Bonus));
 	}

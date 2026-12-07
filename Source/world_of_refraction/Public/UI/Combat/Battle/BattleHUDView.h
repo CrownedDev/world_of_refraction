@@ -35,12 +35,16 @@ struct FBattleTurnSlot
 	int32 TurnNumber = 0;
 	bool bCurrent = false;
 	bool bBonus = false;
+	// S-88
+	bool bExecution = false;
 };
 
 struct FBattleUpcomingTurn
 {
 	AActor *Actor = nullptr;
 	bool bBonus = false;
+	// S-88: an armed attack lands on this turn
+	bool bExecution = false;
 };
 
 // D-264
@@ -76,6 +80,8 @@ namespace BattleHUDView
 	inline const FLinearColor CURRENT_TURN_HEX_COLOUR(0.72f, 0.55f, 1.0f);
 	inline const FLinearColor PARTY_TURN_HEX_COLOUR(0.3f, 0.85f, 0.95f);
 	inline const FLinearColor ENEMY_TURN_HEX_COLOUR(0.92f, 0.3f, 0.5f);
+	// S-88: the turn an armed attack lands, the colour of its "Gathering" word
+	inline const FLinearColor EXECUTION_TURN_HEX_COLOUR(1.0f, 0.55f, 0.15f);
 	inline const FLinearColor TURN_HEX_PLACEHOLDER_COLOUR(0.14f, 0.15f, 0.2f, 0.9f);
 
 	WORLD_OF_REFRACTION_API int32 ReadTurnsShown(int32 Saved);

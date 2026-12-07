@@ -377,6 +377,11 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	// TODO: tune in PIE (the study's phase change runs about 15 s).
 	static constexpr float BossCinematicMaxSeconds = 20.0f;
 
+	// S-88: a boss with no OpeningSequence opens on a slow push-in from in front of it, its name on screen (TODO: tune in PIE)
+	static constexpr float BossEntranceSeconds = 3.0f;
+	static constexpr float BossEntrancePushSeconds = 2.5f;
+	static FCameraShot ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party);
+
 	// D-078
 	static bool ShouldPlayBossCinematic(bool bHasSequence, bool bHasLocalViewer, ESkillCinematics Setting, bool bMovementOff);
 
