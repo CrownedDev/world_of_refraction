@@ -1033,8 +1033,10 @@ void FCombatCameraSpec::Define()
 
 		It("opens a boss with no opening sequence on a slow push-in from in front of it (S-88)", [this]()
 		{
+			constexpr float BOSS_HALF_HEIGHT = 150.0f;
 			const FVector Boss(1000.0f, 0.0f, 0.0f);
-			const FCameraShot Shot = FCombatCameraRules::ComputeBossEntranceShot(Boss, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)});
+			const float VerticalHalfTan = FCombatCameraRules::GetVerticalHalfTan(FCombatCameraRules::DefaultFieldOfView, 16.0f / 9.0f, true);
+			const FCameraShot Shot = FCombatCameraRules::ComputeBossEntranceShot(Boss, BOSS_HALF_HEIGHT, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)}, VerticalHalfTan);
 			TestTrue(TEXT("between the boss and the party"), Shot.End.GetLocation().X < Boss.X && Shot.Start.GetLocation().X > 0.0f);
 			TestTrue(TEXT("looks at the boss"), Shot.End.GetRotation().GetForwardVector().X > 0.0f);
 			TestTrue(TEXT("pushes in"), Shot.End.GetLocation().X > Shot.Start.GetLocation().X);
@@ -1053,12 +1055,14 @@ void FCombatCameraSpec::Define()
 			TestFalse(TEXT("Normal rank"), R::HasCodeEntrance(EEncounterRank::Normal));
 			TestFalse(TEXT("Elite rank"), R::HasCodeEntrance(EEncounterRank::Elite));
 			constexpr float CLEAR_PUSH_RATIO = 0.5f; // ending under half its start distance reads as clearly closing in
+			constexpr float BOSS_HALF_HEIGHT = 100.0f;  // a mini-boss of about 2 m
 			const FVector Boss(1000.0f, 0.0f, 0.0f);
-			const FCameraShot Shot = R::ComputeBossEntranceShot(Boss, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)});
+			const float VerticalHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, 16.0f / 9.0f, true);
+			const FCameraShot Shot = R::ComputeBossEntranceShot(Boss, BOSS_HALF_HEIGHT, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)}, VerticalHalfTan);
 			const float StartDistance = FVector::Dist2D(Shot.Start.GetLocation(), Boss);
 			const float EndDistance = FVector::Dist2D(Shot.End.GetLocation(), Boss);
 			TestTrue(FString::Printf(TEXT("ends at under half its start distance (%.0f -> %.0f)"), StartDistance, EndDistance), EndDistance < StartDistance * CLEAR_PUSH_RATIO);
-			const FCameraShot Close = R::ComputeBossEntranceShot(Boss, {FVector(800.0f, 0.0f, 0.0f)});
+			const FCameraShot Close = R::ComputeBossEntranceShot(Boss, BOSS_HALF_HEIGHT, {FVector(800.0f, 0.0f, 0.0f)}, VerticalHalfTan);
 			TestTrue(TEXT("starts short of a near party"), Close.Start.GetLocation().X > 800.0f);
 		});
 
@@ -1081,7 +1085,7 @@ void FCombatCameraSpec::Define()
 			constexpr float SHORT_BEAT_SECONDS = 1.0f; // the brief: about 0.8-1.0 s
 			constexpr float HUMAN_HALF_HEIGHT = 90.0f;
 			const FVector Caster(1000.0f, 0.0f, 0.0f);
-			const float VerticalHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, 16.0f / 9.0f, false);
+			const float VerticalHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, 16.0f / 9.0f, true);
 			const FCameraShot Shot = R::ComputeArmShot(Caster, HUMAN_HALF_HEIGHT, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)}, VerticalHalfTan);
 			TestTrue(TEXT("between the caster and the party"), Shot.End.GetLocation().X < Caster.X && Shot.Start.GetLocation().X > 0.0f);
 			TestTrue(TEXT("looks at the caster"), Shot.End.GetRotation().GetForwardVector().X > 0.0f);
@@ -1089,7 +1093,7 @@ void FCombatCameraSpec::Define()
 			TestEqual(TEXT("its push"), Shot.BlendSeconds, R::ArmBeatPushSeconds);
 			TestTrue(TEXT("the push ends inside the beat"), R::ArmBeatPushSeconds <= R::ArmBeatSeconds);
 			TestTrue(TEXT("short"), R::ArmBeatSeconds <= SHORT_BEAT_SECONDS);
-			const FCameraShot Entrance = R::ComputeBossEntranceShot(Caster, {FVector::ZeroVector});
+			const FCameraShot Entrance = R::ComputeBossEntranceShot(Caster, HUMAN_HALF_HEIGHT, {FVector::ZeroVector}, VerticalHalfTan);
 			// S-107b: the caster fills the frame at least as much as a boss entrance does (that one reads ~60-70% of the height)
 			TestTrue(TEXT("S-107b: as close as a boss entrance or closer"), FVector::Dist2D(Shot.End.GetLocation(), Caster) <= FVector::Dist2D(Entrance.End.GetLocation(), Caster));
 			// S-104b: a camera already on the caster (right after its hand-over) must cut to the front, not glide from behind the party
@@ -1097,7 +1101,7 @@ void FCombatCameraSpec::Define()
 			TestTrue(TEXT("S-104b: the boss entrance cuts in too"), Entrance.bCut);
 		});
 
-		It("S-107c: the arm beat ends with the whole caster at ~65% of the frame height, centred, feet in frame", [this]()
+		It("S-107c/d: the arm beat and the boss entrance end with the whole subject at ~65% of the frame height, centred, feet in frame", [this]()
 		{
 			using R = FCombatCameraRules;
 			constexpr float FILL_TOLERANCE = 0.03f;
@@ -1122,15 +1126,20 @@ void FCombatCameraSpec::Define()
 					for (const bool bKeepsHorizontalFov : {false, true})
 					{
 						const float VerticalHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, Aspect, bKeepsHorizontalFov);
-						const FCameraShot Shot = R::ComputeArmShot(Centre, HalfHeight, Party, VerticalHalfTan);
-						const float Head = ScreenY(Shot.End, Centre + FVector::UpVector * HalfHeight, VerticalHalfTan);
-						const float Feet = ScreenY(Shot.End, Centre - FVector::UpVector * HalfHeight, VerticalHalfTan);
-						const FString Case = FString::Printf(TEXT("half-height %.0f, aspect %.2f, %s FOV kept"), HalfHeight, Aspect,
-															 bKeepsHorizontalFov ? TEXT("horizontal") : TEXT("vertical"));
-						TestEqual(*(TEXT("fills ~65% of the height: ") + Case), (Head - Feet) * 0.5f, R::ArmBeatFrameHeightShare, FILL_TOLERANCE);
-						TestTrue(*(TEXT("feet in frame: ") + Case), Feet > -1.0f);
-						TestTrue(*(TEXT("head in frame: ") + Case), Head < 1.0f);
-						TestEqual(*(TEXT("aimed at the body centre: ") + Case), ScreenY(Shot.End, Centre, VerticalHalfTan), 0.0f, FILL_TOLERANCE);
+						const FCameraShot Shots[] = {R::ComputeArmShot(Centre, HalfHeight, Party, VerticalHalfTan),
+													 R::ComputeBossEntranceShot(Centre, HalfHeight, Party, VerticalHalfTan)};
+						for (const FCameraShot &Shot : Shots)
+						{
+							const float Head = ScreenY(Shot.End, Centre + FVector::UpVector * HalfHeight, VerticalHalfTan);
+							const float Feet = ScreenY(Shot.End, Centre - FVector::UpVector * HalfHeight, VerticalHalfTan);
+							const FString Case = FString::Printf(TEXT("%s, half-height %.0f, aspect %.2f, %s FOV kept"),
+																 &Shot == &Shots[0] ? TEXT("arm beat") : TEXT("entrance"), HalfHeight, Aspect,
+																 bKeepsHorizontalFov ? TEXT("horizontal") : TEXT("vertical"));
+							TestEqual(*(TEXT("fills ~65% of the height: ") + Case), (Head - Feet) * 0.5f, R::FitFrameHeightShare, FILL_TOLERANCE);
+							TestTrue(*(TEXT("feet in frame: ") + Case), Feet > -1.0f);
+							TestTrue(*(TEXT("head in frame: ") + Case), Head < 1.0f);
+							TestEqual(*(TEXT("aimed at the body centre: ") + Case), ScreenY(Shot.End, Centre, VerticalHalfTan), 0.0f, FILL_TOLERANCE);
+						}
 					}
 				}
 			}
@@ -1143,11 +1152,26 @@ void FCombatCameraSpec::Define()
 						 FVector::Dist(R::ComputeArmShot(Centre, 90.0f, Party, GameHalfTan).End.GetLocation(), Centre));
 			TestEqual(TEXT("a caster with no height is framed as the smallest one, not from inside it"),
 					  FVector::Dist(R::ComputeArmShot(Centre, 0.0f, Party, GameHalfTan).End.GetLocation(), Centre),
-					  FVector::Dist(R::ComputeArmShot(Centre, R::ArmBeatMinHalfHeight, Party, GameHalfTan).End.GetLocation(), Centre),
+					  FVector::Dist(R::ComputeArmShot(Centre, R::FitMinHalfHeight, Party, GameHalfTan).End.GetLocation(), Centre),
 					  static_cast<double>(FILL_TOLERANCE));
 			const FCameraShot NearParty = R::ComputeArmShot(Centre, 220.0f, {Centre - FVector(300.0f, 0.0f, 0.0f)}, GameHalfTan);
 			TestTrue(TEXT("a near party caps the push: it never runs backwards"),
 					 FVector::Dist(NearParty.End.GetLocation(), Centre) <= FVector::Dist(NearParty.Start.GetLocation(), Centre) + FILL_TOLERANCE);
+			const FCameraShot NearEntrance = R::ComputeBossEntranceShot(Centre, 400.0f, {Centre - FVector(1000.0f, 0.0f, 0.0f)}, GameHalfTan);
+			TestTrue(TEXT("nor the entrance's, for a boss too big for the room"),
+					 FVector::Dist(NearEntrance.End.GetLocation(), Centre) <= FVector::Dist(NearEntrance.Start.GetLocation(), Centre) + FILL_TOLERANCE);
+
+			// S-107d: the real projection decides; its M[1][1] is 1 / the vertical half-tan at the view's FOV
+			constexpr float NARROW_SHOT_FOV = 60.0f;
+			for (const bool bKeepsHorizontalFov : {false, true})
+			{
+				const float ViewHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, bKeepsHorizontalFov);
+				TestEqual(TEXT("S-107d: the projection's own vertical half-tan, same FOV"),
+						  R::VerticalHalfTanFromProjection(1.0f / ViewHalfTan, R::DefaultFieldOfView, R::DefaultFieldOfView), ViewHalfTan, FILL_TOLERANCE);
+				TestEqual(TEXT("S-107d: scaled to the shot's FOV, whichever axis is kept"),
+						  R::VerticalHalfTanFromProjection(1.0f / ViewHalfTan, R::DefaultFieldOfView, NARROW_SHOT_FOV),
+						  R::GetVerticalHalfTan(NARROW_SHOT_FOV, GAME_ASPECT, bKeepsHorizontalFov), FILL_TOLERANCE);
+			}
 		});
 
 		It("keeps each phase's cinematic with its phase", [this]()

@@ -25,6 +25,8 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/ShapeComponent.h"
 #include "Engine/GameInstance.h"
+#include "Engine/GameViewportClient.h"
+#include "SceneView.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Save/SaveSubsystem.h"
@@ -77,6 +79,49 @@ namespace
 		const UWorld *World = Component ? Component->GetWorld() : nullptr;
 		UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
 		return GameInstance ? GameInstance->GetSubsystem<USaveSubsystem>() : nullptr;
+	}
+
+	/** S-107c/d: a front push's subject (arm beat, boss entrance), as its capsule centre and half-height (its colliding bounds without a capsule). */
+	struct FBodyFit
+	{
+		FVector Centre = FVector::ZeroVector;
+		float HalfHeight = 0.0f;
+	};
+
+	FBodyFit GetBodyFit(const AActor &Subject)
+	{
+		FBodyFit Fit;
+		if (const UCapsuleComponent *Capsule = Subject.FindComponentByClass<UCapsuleComponent>())
+		{
+			Fit.Centre = Capsule->GetComponentLocation();
+			Fit.HalfHeight = Capsule->GetScaledCapsuleHalfHeight();
+			return Fit;
+		}
+		FVector Extent = FVector::ZeroVector;
+		Subject.GetActorBounds(/*bOnlyCollidingComponents=*/true, Fit.Centre, Extent);
+		Fit.HalfHeight = Extent.Z;
+		return Fit;
+	}
+
+	/** S-107d: the shot's vertical half-angle tangent from the viewer's real projection, not the LocalPlayer's axis setting (S-107c
+	 *  read AspectRatio_MaintainYFOV there, but PIE at 1080p framed as if the horizontal FOV were kept). */
+	float GetShotVerticalHalfTan(const APlayerController *Viewer, float ShotFov, bool &bOutFromProjection)
+	{
+		const ULocalPlayer *Local = Viewer ? Viewer->GetLocalPlayer() : nullptr;
+		const float ViewFov = Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetFOVAngle() : 0.0f;
+		FSceneViewProjectionData Projection;
+		bOutFromProjection = Local && Local->ViewportClient && Local->ViewportClient->Viewport && ViewFov > 0.0f &&
+							 Local->GetProjectionData(Local->ViewportClient->Viewport, Projection) && Projection.IsPerspectiveProjection() &&
+							 Projection.ProjectionMatrix.M[1][1] > 0.0;
+		return bOutFromProjection
+				   ? FCombatCameraRules::VerticalHalfTanFromProjection(static_cast<float>(Projection.ProjectionMatrix.M[1][1]), ViewFov, ShotFov)
+				   : FCombatCameraRules::GetVerticalHalfTan(ShotFov, FCombatCameraRules::FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
+	}
+
+	void LogBodyFit(const TCHAR *Shot, const AActor &Subject, const FBodyFit &Fit, float VerticalHalfTan, bool bFromProjection)
+	{
+		UE_LOG(LogWoRCombat, Log, TEXT("[CameraDirector] %s on %s: half-height %.0f, vertical half-tan %.3f (%s)"), Shot, *Subject.GetName(),
+			   Fit.HalfHeight, VerticalHalfTan, bFromProjection ? TEXT("the viewer's projection") : TEXT("fallback, horizontal FOV at 16:9"));
 	}
 }
 
@@ -1124,37 +1169,14 @@ bool UCombatCameraDirector::PlayArmBeat(AActor *Caster, const FAction &Action)
 			Party.Add(Member->GetActorLocation());
 		}
 	}
-	// S-107c: frame the whole caster from its capsule (its bounds without one), with the viewer's real vertical view angle
-	FVector BodyCentre = Caster->GetActorLocation();
-	FVector Extent = FVector::ZeroVector;
-	if (const UCapsuleComponent *Capsule = Caster->FindComponentByClass<UCapsuleComponent>())
-	{
-		BodyCentre = Capsule->GetComponentLocation();
-		Extent.Z = Capsule->GetScaledCapsuleHalfHeight();
-	}
-	else
-	{
-		Caster->GetActorBounds(/*bOnlyCollidingComponents=*/true, BodyCentre, Extent);
-	}
-	int32 ViewportX = 0;
-	int32 ViewportY = 0;
-	bool bKeepsHorizontalFov = false;  // the engine's LocalPlayer default (AspectRatio_MaintainYFOV)
-	if (const APlayerController *Viewer = GetViewer())
-	{
-		Viewer->GetViewportSize(ViewportX, ViewportY);
-		if (const ULocalPlayer *Local = Viewer->GetLocalPlayer())
-		{
-			bKeepsHorizontalFov = Local->AspectRatioAxisConstraint == AspectRatio_MaintainXFOV ||
-								  (Local->AspectRatioAxisConstraint == AspectRatio_MajorAxisFOV && ViewportX > ViewportY);
-		}
-	}
-	const float AspectRatio = ViewportY > 0 ? static_cast<float>(ViewportX) / ViewportY : 1.0f;
-	const float VerticalHalfTan = FCombatCameraRules::GetVerticalHalfTan(FCombatCameraRules::DefaultFieldOfView, AspectRatio, bKeepsHorizontalFov);
-	UE_LOG(LogWoRCombat, Log, TEXT("[CameraDirector] Arm beat on %s: half-height %.0f, aspect %.2f, %s FOV kept"), *Caster->GetName(), Extent.Z,
-		   AspectRatio, bKeepsHorizontalFov ? TEXT("horizontal") : TEXT("vertical"));
+	// S-107c: frame the whole caster; S-107d: with the viewer's real vertical view angle
+	const FBodyFit Fit = GetBodyFit(*Caster);
+	bool bFromProjection = false;
+	const float VerticalHalfTan = GetShotVerticalHalfTan(GetViewer(), FCombatCameraRules::DefaultFieldOfView, bFromProjection);
+	LogBodyFit(TEXT("Arm beat"), *Caster, Fit, VerticalHalfTan, bFromProjection);
 	StopShotPattern();
 	ShotCaster = Caster;
-	if (!PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeArmShot(BodyCentre, Extent.Z, Party, VerticalHalfTan)))
+	if (!PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeArmShot(Fit.Centre, Fit.HalfHeight, Party, VerticalHalfTan)))
 	{
 		ShotCaster.Reset();
 		return false;
@@ -2093,7 +2115,11 @@ bool UCombatCameraDirector::PlayBossEntrance(AActor *Boss)
 		}
 	}
 	ShotCaster = Boss;
-	PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeBossEntranceShot(Boss->GetActorLocation(), Party));
+	const FBodyFit Fit = GetBodyFit(*Boss);  // S-107d: the arm beat's fit
+	bool bFromProjection = false;
+	const float VerticalHalfTan = GetShotVerticalHalfTan(Viewer, FCombatCameraRules::DefaultFieldOfView, bFromProjection);
+	LogBodyFit(TEXT("Boss entrance"), *Boss, Fit, VerticalHalfTan, bFromProjection);
+	PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeBossEntranceShot(Fit.Centre, Fit.HalfHeight, Party, VerticalHalfTan));
 	if (!BossTitle)
 	{
 		BossTitle = CreateWidget<UBossTitleWidget>(Viewer, UBossTitleWidget::StaticClass());
