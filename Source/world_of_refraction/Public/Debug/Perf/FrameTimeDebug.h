@@ -5,6 +5,8 @@
 #include "CoreMinimal.h"
 #include "UObject/SoftObjectPtr.h"
 
+class UWorld;
+
 /** Fight-entry timing (S-7): Begin at the encounter, Mark each phase, End once the fight is up. Each mark logs its own
  *  "[FightEntry]" line; frames over the stutter mark in the fight's opening seconds are logged after End. A mark with no
  *  entry begun (a test or debug fight) does nothing. Empty in Shipping. */
@@ -26,7 +28,8 @@ namespace WoRFightPerf
 {
 	WORLD_OF_REFRACTION_API bool IsOn();
 
-	WORLD_OF_REFRACTION_API void BeginFight();
+	/** World: the fight's; when it is cleaned up without EndFight (PIE stop, travel), the report ends there. */
+	WORLD_OF_REFRACTION_API void BeginFight(const UWorld *World = nullptr);
 
 	WORLD_OF_REFRACTION_API void EndFight();
 

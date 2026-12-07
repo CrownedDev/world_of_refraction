@@ -124,7 +124,7 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 	}
 
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] Combat initialized with %d combatants"), Combatants.Num());
-	WoRFightPerf::BeginFight();  // S-94
+	WoRFightPerf::BeginFight(GetWorld());  // S-94
 
 	AdvanceToNextTurn();
 }

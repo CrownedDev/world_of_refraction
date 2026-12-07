@@ -28,6 +28,7 @@ FString WoRHitchLog::FormatHitch(double FrameMs, const TArray<FString> &Notes, c
 #include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/CoreDelegates.h"
+#include "Engine/World.h"
 #include "WoRLog.h"
 
 namespace
@@ -40,6 +41,7 @@ namespace
 
 	// S-94: the fight report (wor.Perf.FightReport), one fight at a time
 	bool GFightActive = false;
+	TWeakObjectPtr<const UWorld> GFightWorld;
 	FWoRFrameTimeLog GFightFrames;
 	double GFightWorstMs = 0.0;
 	FString GFightWorstNote;
@@ -331,7 +333,7 @@ bool WoRFightPerf::IsOn()
 	return GFightActive;
 }
 
-void WoRFightPerf::BeginFight()
+void WoRFightPerf::BeginFight(const UWorld *World)
 {
 	GFightActive = false;
 	if (!CVarFightReport.GetValueOnGameThread())
@@ -345,7 +347,16 @@ void WoRFightPerf::BeginFight()
 	GFightAnswers.Reset();
 	GPressPending = GPressAnswered = false;
 	GFightActive = true;
+	GFightWorld = World;
 	UpdatePerfFrameHook();
+	// a fight left without EndCombat (PIE stop, travel) still ends its report when its own world goes
+	static const FDelegateHandle CleanupHandle = FWorldDelegates::OnWorldCleanup.AddLambda([](UWorld *Cleaned, bool, bool)
+	{
+		if (GFightActive && (!GFightWorld.IsValid() || GFightWorld.Get() == Cleaned))
+		{
+			WoRFightPerf::EndFight();
+		}
+	});
 	UE_LOG(LogWoR, Log, TEXT("[FightPerf] measuring this fight (wor.Perf.FightReport)"));
 }
 
@@ -390,7 +401,7 @@ void WoRFightPerf::NoteResponse(const TCHAR *What)
 
 bool WoRFightPerf::IsOn() { return false; }
 
-void WoRFightPerf::BeginFight() {}
+void WoRFightPerf::BeginFight(const UWorld *) {}
 
 void WoRFightPerf::EndFight() {}
 
