@@ -1824,7 +1824,7 @@ void UActionExecutor::ExecuteItemAsync(AActor *Actor, const FAction &Action, UCh
 	if (ItemMontage)
 	{
 		BindActionAnimationEnd(Actor);
-		PlayActionMontageOnActor(Actor, ItemMontage, 1.0f);
+		PlayItemMontage(Actor, ItemMontage);
 	}
 
 	// Execute item logic (healing, damage, buffs)

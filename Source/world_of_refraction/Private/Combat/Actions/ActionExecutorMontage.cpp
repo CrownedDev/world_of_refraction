@@ -285,6 +285,15 @@ void UActionExecutor::FinishArmTurn(AActor *Actor)
 	}
 }
 
+void UActionExecutor::PlayItemMontage(AActor *Actor, UAnimMontage *Montage)
+{
+	MontagePhase = EMontagePhase::Return;  // the last leg: its end finishes the chain (no skill: no further leg)
+	CurrentChainMontage = Montage;
+	ChainActor = Actor;
+	ChainSkill = nullptr;
+	PlayActionMontageOnActor(Actor, Montage, 1.0f);
+}
+
 void UActionExecutor::FinishMontageChain(AActor *Actor)
 {
 	MontagePhase = EMontagePhase::Done;

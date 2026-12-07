@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Animation/AnimMontage.h"
 #include "Components/SceneComponent.h"
 #include "WoRTestWorld.h"
 #include "Character/CharacterDataComponent.h"
@@ -205,6 +206,25 @@ void FFallenAttackerHomeSpec::Define()
 
 		TestTrue(TEXT("not moved"), Attacker->GetActorLocation().Equals(NearlyHome, FALLEN_SPEC_TOLERANCE));
 		TestFalse(TEXT("no move started"), Executor->FallenDashActor.IsValid());
+	});
+
+	It("S-109b: an item's use animation is the chain's last leg: its end finishes the action, another montage's end does not", [this]()
+	{
+		if (!TestTrue(TEXT("User set up at its slot"), SetUpAttackerBesideTarget())) return;
+		Attacker->SetActorLocation(FALLEN_SPEC_HOME_SLOT);
+		StartAttack();
+		UAnimMontage *Drink = NewObject<UAnimMontage>(GetTransientPackage());
+		UAnimMontage *Leftover = NewObject<UAnimMontage>(GetTransientPackage());
+		Executor->bWaitingForAnimationEnd = true;  // as BindActionAnimationEnd sets it with an anim instance
+		Executor->PlayItemMontage(Attacker, Drink);
+		TestTrue(TEXT("the item's montage is the chain leg"), Executor->CurrentChainMontage == Drink);
+
+		Executor->OnActionAnimationEnded(Leftover, true);
+		TestTrue(TEXT("a leftover montage's end is still ignored"), Executor->bWaitingForAnimationEnd);
+
+		Executor->OnActionAnimationEnded(Drink, false);
+		TestFalse(TEXT("the item's end finishes the action (no 5 s failsafe)"), Executor->bWaitingForAnimationEnd);
+		TestTrue(TEXT("the chain is done"), Executor->MontagePhase == EMontagePhase::Done && Executor->CurrentChainMontage == nullptr);
 	});
 }
 
