@@ -96,6 +96,11 @@ namespace CombatConstants
     // ED-17
     constexpr float DAMAGE_TAKEN_DOWN_CAP_PERCENT = 90.0f;
 
+    // S-79 (Q-S79c): a Boss-rank enemy's hits on one target in one turn take at most this share of its max HP
+    constexpr float BOSS_TURN_DAMAGE_CAP_SHARE = 0.6f;
+    // S-79 (Q-S79d): one heal on a Boss-rank enemy restores at most this share of its max HP
+    constexpr float BOSS_HEAL_CAP_SHARE = 0.15f;
+
     // ET-20, Q-S9: Defend halves damage taken until the defender's next turn
     constexpr int32 DEFEND_EFFECT_ID = 9999;
     constexpr float DEFEND_DAMAGE_TAKEN_DOWN_PERCENT = 50.0f;

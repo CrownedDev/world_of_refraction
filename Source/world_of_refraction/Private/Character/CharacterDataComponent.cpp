@@ -280,6 +280,8 @@ void UCharacterDataComponent::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(UCharacterDataComponent, CurrentEP);
     DOREPLIFETIME(UCharacterDataComponent, MaxHP);
     DOREPLIFETIME(UCharacterDataComponent, MaxEP);
+    DOREPLIFETIME(UCharacterDataComponent, bHasFightElement);  // S-79
+    DOREPLIFETIME(UCharacterDataComponent, FightElement);
     DOREPLIFETIME(UCharacterDataComponent, CurrentActions);
     DOREPLIFETIME(UCharacterDataComponent, SkillsUsedThisTurn);  // Q-170j
     // D-282
@@ -478,6 +480,16 @@ void UCharacterDataComponent::ServerHeal(int32 Amount)
     if (!HasServerAuthority() || Amount <= 0 || !bIsAlive)
         return;
 
+    if (FightHealCapShare > 0.0f)
+    {
+        const int32 Cap = FMath::Max(1, FMath::FloorToInt(MaxHP * FightHealCapShare));
+        if (Amount > Cap)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[CharacterDataComponent] %s's heal of %d held to %d (%.0f%% of max HP, S-79)"), *GetNameSafe(GetOwner()), Amount, Cap,
+                   FightHealCapShare * 100.0f);
+            Amount = Cap;
+        }
+    }
     CurrentHP = FMath::Min(MaxHP, CurrentHP + Amount);
     OnHPChanged.Broadcast(CurrentHP, MaxHP);
 }
@@ -661,7 +673,22 @@ bool UCharacterDataComponent::IsBrokenDarkness() const
 
 ESpellElement UCharacterDataComponent::GetDisplayElement() const
 {
-    return CharacterData ? CharacterData->GetElement() : ESpellElement::Generic;
+    return CharacterData && CharacterData->IsCaster() ? GetFightInnateElement() : ESpellElement::Generic;
+}
+
+void UCharacterDataComponent::SetFightElement(ESpellElement Element)
+{
+    bHasFightElement = true;
+    FightElement = Element;
+}
+
+ESpellElement UCharacterDataComponent::GetFightInnateElement() const
+{
+    if (bHasFightElement)
+    {
+        return FightElement;
+    }
+    return CharacterData ? CharacterData->InnateElement : ESpellElement::Generic;
 }
 
 void UCharacterDataComponent::ServerSetBrokenDarkness(bool bNewState)

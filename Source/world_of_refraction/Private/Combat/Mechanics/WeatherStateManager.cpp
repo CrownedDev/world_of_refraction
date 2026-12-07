@@ -112,7 +112,7 @@ TArray<FLeadershipEntry> UWeatherStateManager::BuildHierarchy(const TArray<AActo
         {
             if (Comp->CharacterData)
             {
-                Entry.Element = Comp->CharacterData->GetElement();
+                Entry.Element = Comp->GetDisplayElement();  // S-79: a boss phase's element change counts
             }
         }
 
@@ -164,7 +164,7 @@ void UWeatherStateManager::RecalculateWeather()
     {
         const UCharacterDataComponent *BossData = Boss->FindComponentByClass<UCharacterDataComponent>();
         // Q-359
-        const ESpellElement BossElement = BossData && BossData->CharacterData ? BossData->CharacterData->GetElement() : ESpellElement::Generic;
+        const ESpellElement BossElement = BossData ? BossData->GetDisplayElement() : ESpellElement::Generic;  // S-79
         if (BossElement != ESpellElement::Generic && BossElement != ESpellElement::None)
         {
             Element = BossElement;

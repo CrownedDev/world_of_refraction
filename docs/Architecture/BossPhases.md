@@ -41,6 +41,7 @@ Mini-bosses author no phases: their **style** tag (pillar 8: Planning, Timing, B
 
 ## Known Limitations / TODOs
 - Dialogue, element change and added skills are logged only. They need the dialogue system (B-194), a runtime element override and mid-fight enemy skills.
+- S-79: the boss turn cap covers direct hits only (not DoT ticks or status-break damage); two bosses share one per-target tally; a negated hit still counts toward it. Skills a phase adds mid-fight are not in the fight's effect preload.
 - *InfusionHits* is never met (infusion hits aren't counted per target yet).
 - Phase effects always go on the boss; payload targets (the party) are ignored.
 - The rising resistance is one blanket step for every bar, not per bar.
@@ -62,3 +63,4 @@ Mini-bosses author no phases: their **style** tag (pillar 8: Planning, Timing, B
 | 2026-11-07 | B-355b (D-144, Q-355b): moment rules fire from the one list. `UFightTriggers::StartBoss` queues `BossRules::GetRules`' AtMoment rules (by value; the `BossDatas` keep-alive is gone); `Fire` calls `BossTriggers::FireMomentRule`, which reads the conditions at the moment (a failing rule keeps waiting); `wor.Boss.Print` lists fight-start and moment rules; the AtMoment warning is gone. `BossInfusionHits` still reads false (needs per-target infusion hit reports). `FBossTrigger` readers flagged for retirement after PIE. Unbuilt (cloud pre-write). | feature/B-355b-boss-moment-rules-cloud |
 | 2026-11-09 | B-406: `UBossData::OpeningSequence` and `FBossPhase::CinematicSequence` (soft, empty = none), read by the camera director (`CombatCamera.md`); `UBossPhaseComponent::GetPhaseCinematic` / `GetBossData`; `PrintBossData` names them. | feature/B-406-boss-cinematics-cloud (UNBUILT) |
 | 2026-11-09 | B-406b: a boss phase cinematic also holds a ritual's Execution turn (it fires when the cinematic ends), and Tab / Menu skips a boss cinematic (`CombatCamera.md`, Q-406b). | feature/B-406b-boss-cinematic-skip-cloud (UNBUILT) |
+| 2026-12-07 | S-79 (Q-S79, Q-S79b): a phase's element change moves its resistance row; the AI's group skills hit every living foe; a Boss-rank turn deals one target at most 60% of max HP (`CapBossTurnDamage`); boss heals at most 15% of max HP and its one self-heal waits out its first turn of a phase; `UBossData::GetPhaseStackWarning` flags a phase that stacks threats. Spec `WoR.Boss.TurnCaps`. | feature/S-79-boss-phase-changes |

@@ -150,6 +150,12 @@ public:
     UPROPERTY(Transient, BlueprintReadOnly, Category = "Combat")
     EAIDifficulty AISeatDifficulty = EAIDifficulty::Medium;
 
+    /** Per-fight (S-79): a boss phase's element change replaces the innate element for the rest of the fight. */
+    void SetFightElement(ESpellElement Element);
+
+    /** The innate element in this fight: a boss phase's change (S-79), else the character's own InnateElement. */
+    ESpellElement GetFightInnateElement() const;
+
     /** Runtime "is currently BD" state — the SOLE authority for BD-ness (direct model). (D-059) */
     UPROPERTY(ReplicatedUsing = OnRep_bIsBrokenDarkness, VisibleAnywhere, BlueprintReadOnly, Category = "Combat|BrokenDarkness")
     bool bIsBrokenDarkness = false;
@@ -175,6 +181,9 @@ public:
 
     UFUNCTION(BlueprintCallable, Category = "Combat")
     void ServerHeal(int32 Amount);
+
+    /** S-79 (Q-S79d): one heal restores at most this share of max HP for the rest of the fight (0: no cap); set on a Boss-rank enemy. */
+    void SetFightHealCap(float ShareOfMaxHP) { FightHealCapShare = FMath::Max(0.0f, ShareOfMaxHP); }
 
     UFUNCTION(BlueprintCallable, Category = "Combat")
     void ServerSetHP(int32 NewHP);
@@ -538,6 +547,17 @@ public:
 private:
     FWoRPoolLayers MaxHPLayers;
     FWoRPoolLayers MaxEPLayers;
+
+    // S-79
+    UPROPERTY(Replicated, Transient)
+    bool bHasFightElement = false;
+
+    UPROPERTY(Replicated, Transient)
+    ESpellElement FightElement = ESpellElement::None;
+
+    // S-79 (Q-S79d): server-only, heals run there
+    UPROPERTY(Transient)
+    float FightHealCapShare = 0.0f;
 
 
     // D-102

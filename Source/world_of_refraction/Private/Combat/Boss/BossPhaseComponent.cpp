@@ -296,11 +296,26 @@ void UBossPhaseComponent::EnterPhase(int32 PhaseIndex)
 		{
 			CharComp->ServerSetHP(CharComp->MaxHP);
 		}
+		// S-79
+		if (Phase.bChangeElement)
+		{
+			CharComp->SetFightElement(Phase.Element);
+			UE_LOG(LogWoR, Log, TEXT("[BossPhase] %s %s: element now %s%s"), *GetNameSafe(Owner), *Phase.PhaseId.ToString(),
+				   *UEnum::GetValueAsString(Phase.Element),
+				   CharComp->CharacterData && CharComp->CharacterData->IsCaster() ? TEXT("") : TEXT(" (not a Caster: only its innate-source reads change)"));
+		}
 	}
-	if (Phase.bChangeElement || !Phase.AddedSkills.IsEmpty())
+	if (ULoadoutComponent *Loadout = Owner ? Owner->FindComponentByClass<ULoadoutComponent>() : nullptr)
 	{
-		UE_LOG(LogWoR, Log, TEXT("[BossPhase] %s %s: element / skill changes are not applied yet (TODO)"),
-			   *GetNameSafe(Owner), *Phase.PhaseId.ToString());
+		for (USkillDataBase *Skill : Phase.AddedSkills)
+		{
+			Loadout->AddFightSkill(Skill);
+		}
+	}
+	else if (!Phase.AddedSkills.IsEmpty())
+	{
+		UE_LOG(LogWoR, Warning, TEXT("[BossPhase] %s %s: no loadout, %d added skill(s) not given"), *GetNameSafe(Owner),
+			   *Phase.PhaseId.ToString(), Phase.AddedSkills.Num());
 	}
 	UE_LOG(LogWoR, Log, TEXT("[BossPhase] %s reached phase %d/%d (%s): AI +%d, weather %.2f, dialogue %s"), *GetNameSafe(Owner),
 		   ReachedPhaseCount, Phases.Num(), *Phase.PhaseId.ToString(), GetAggressionSteps(), GetWeatherIntensity(),

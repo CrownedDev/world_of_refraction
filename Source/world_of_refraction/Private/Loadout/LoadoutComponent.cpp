@@ -1507,7 +1507,31 @@ TArray<UAbilityData *> ULoadoutComponent::GetAvailableAbilities() const
         return TArray<UAbilityData *>();
     }
 
-    return Inv->SavedLoadouts[Inv->ActiveLoadoutIndex].GetAllAbilities();
+    TArray<UAbilityData *> Result = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex].GetAllAbilities();
+    for (UAbilityData *Ability : FightAbilities)
+    {
+        Result.AddUnique(Ability);  // S-79
+    }
+    return Result;
+}
+
+void ULoadoutComponent::AddFightSkill(USkillDataBase *Skill)
+{
+    if (USpellData *Spell = Cast<USpellData>(Skill))
+    {
+        FightSpells.AddUnique(Spell);
+    }
+    else if (UAbilityData *Ability = Cast<UAbilityData>(Skill))
+    {
+        FightAbilities.AddUnique(Ability);
+    }
+    else
+    {
+        UE_LOG(LogWoRLoadout, Warning, TEXT("%s: fight skill %s is neither a spell nor an ability; not added (S-79)"),
+               *GetNameSafe(GetOwner()), *GetNameSafe(Skill));
+        return;
+    }
+    UE_LOG(LogWoRLoadout, Log, TEXT("%s: %s usable for the rest of the fight (S-79)"), *GetNameSafe(GetOwner()), *GetNameSafe(Skill));
 }
 
 TArray<USpellData *> ULoadoutComponent::GetAvailableSpells() const
@@ -1534,7 +1558,11 @@ TArray<USpellData *> ULoadoutComponent::GetAvailableSpells() const
         {
             // S-55; D-301 point 3: the Darkness pool and the absorbed element's list are both castable
             const ESpellElement Active = BDManager->GetActivePool();
-            const TArray<USpellData *> BDResult = Loadout.GetBDCastableSpells(Active);
+            TArray<USpellData *> BDResult = Loadout.GetBDCastableSpells(Active);
+            for (USpellData *Spell : FightSpells)
+            {
+                BDResult.AddUnique(Spell);  // S-79
+            }
             UE_LOG(LogTemp, Verbose, TEXT("[GetAvailableSpells] BD active pool %s — returning %d spells"),
                    *UEnum::GetValueAsString(Active), BDResult.Num());
             return BDResult;
@@ -1542,6 +1570,10 @@ TArray<USpellData *> ULoadoutComponent::GetAvailableSpells() const
     }
 
     TArray<USpellData *> Result = Loadout.GetAllSpells();
+    for (USpellData *Spell : FightSpells)
+    {
+        Result.AddUnique(Spell);  // S-79
+    }
     UE_LOG(LogTemp, Verbose, TEXT("[GetAvailableSpells] Returning %d spells"), Result.Num());
     return Result;
 }
@@ -1566,7 +1598,7 @@ ESpellSource ULoadoutComponent::ResolveSpellSource(USpellData *Spell) const
 
     const FCombatLoadout &Loadout = Inv->SavedLoadouts[Inv->ActiveLoadoutIndex];
 
-    if (Loadout.InnateSpells.Contains(Spell))
+    if (Loadout.InnateSpells.Contains(Spell) || FightSpells.Contains(Spell))  // S-79: a boss phase's spell casts as innate
     {
         return ESpellSource::Innate;
     }
