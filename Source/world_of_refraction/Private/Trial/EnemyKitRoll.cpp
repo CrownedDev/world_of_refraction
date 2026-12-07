@@ -229,19 +229,21 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 	const int32 OffHand = FindPairedOffHand(Kit, Class);
 	const int32 MainHand = OffHand == INDEX_NONE ? INDEX_NONE : Kit.Pieces.IndexOfByPredicate([](const FRolledKitPiece &Piece) { return IsWeapon(Piece); });
 	const auto PartnerOf = [&Kit, OffHand, MainHand](int32 Index) { return Index == MainHand ? &Kit.Pieces[OffHand] : nullptr; };
-	// S-116: always-has pieces can go past what the class wears (D-287; the Ember, a Refractor, always has two rings but wears one:
-	// D-210 reads a second ring only for a Resonator or Generic). A piece past it holds no skills, which would find no slot when worn.
-	const FLoadoutClassLimits Wears = LoadoutClassTable::Get(Class);
-	int32 WornWeapons = 0;
-	int32 WornAdapters = 0;
+	// S-116: always-has pieces can go past what the class wears, and a piece it doesn't wear holds no skills (they would find no
+	// slot). As ApplyRolledKit and the loadout read a kit: weapons take the hands first, up to the class's weapons (D-287); a
+	// Refractor wears one piece, so a ring only with no weapon, and only its first (the Ember always has two); a Resonator or
+	// Generic reads every ring (D-210).
+	const int32 MostWeaponsWorn = LoadoutClassTable::Get(Class).MaxWeapons;
+	const bool bWearsOnePiece = Class == ECharacterClass::Caster;
+	const bool bWearsAWeapon = CountWeapons(Kit) > 0 && MostWeaponsWorn != 0;
+	int32 WeaponsSeen = 0;
+	int32 AdaptersSeen = 0;
 	TArray<int32> Room;
 	for (int32 i = 0; i < Kit.Pieces.Num(); ++i)
 	{
 		const FRolledKitPiece &Piece = Kit.Pieces[i];
 		const bool bWeapon = IsWeapon(Piece);
-		int32 &WornOfKind = bWeapon ? WornWeapons : WornAdapters;
-		const bool bWorn = HasRoom(WornWeapons + WornAdapters, Wears.MaxItems) && HasRoom(WornOfKind, bWeapon ? Wears.MaxWeapons : Wears.MaxAdapters);
-		WornOfKind += bWorn ? 1 : 0;
+		const bool bWorn = bWeapon ? HasRoom(WeaponsSeen++, MostWeaponsWorn) : !bWearsOnePiece || (!bWearsAWeapon && AdaptersSeen++ == 0);
 		UE_CLOG(!bWorn, LogWoRLoadout, Warning, TEXT("[EnemyKitRoll] %s: %s is past the gear its class wears, so it holds no skills"), *Template.GetName(),
 				*GetNameSafe(Piece.Piece));
 		const int32 Slots = !bWorn || i == OffHand ? 0 : i == MainHand ? AsWeaponEntry(Piece, PartnerOf(i)).GetSkillSlotCount() : GetPieceSlots(Piece);

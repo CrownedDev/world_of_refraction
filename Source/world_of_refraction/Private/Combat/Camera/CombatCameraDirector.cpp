@@ -1305,9 +1305,10 @@ bool UCombatCameraDirector::ScheduleDefenceHandOff(AActor *Executor, const FActi
 	HandOffAttacker = Executor;
 	FVector Strike;
 	FApproachBurst Burst;
-	const AActor *FirstDefender = HandOffDefenders.IsEmpty() ? nullptr : HandOffDefenders[0].Get();
+	const AActor *Approached = Action.Targets.IsEmpty() ? nullptr : Action.Targets[0];  // the runner's warp target
+	const bool bMelee = Action.ActionType != EActionType::Spell && Skill->ExecutionType != EAbilityExecutionType::Ranged;
 	HandOffStrike.Reset();
-	if (MeasureApproach(Executor, FirstDefender, Skill, Action.bIsDeferredFire, Strike, Burst))
+	if (bMelee && MeasureApproach(Executor, Approached, Skill, Action.bIsDeferredFire, Strike, Burst))
 	{
 		HandOffStrike = Strike;
 	}

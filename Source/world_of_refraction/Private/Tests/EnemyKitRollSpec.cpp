@@ -310,6 +310,24 @@ void FEnemyKitRollSpec::Define()
 			TestTrue(TEXT("every rolled spell is slotted: none found no slot"), Slotted.Contains(Spell));
 		}
 	});
+
+	It("S-116: a Refractor with a ring listed before its weapon wears the weapon, so the weapon holds the skills, not the ring", [this]()
+	{
+		Enemy->CharacterClass = ECharacterClass::Caster;
+		Enemy->EnemyKit.Pieces = {{Adapter, EItemTier::D_Tier}, {Sword, EItemTier::D_Tier}};
+		Enemy->EnemyKit.Skills = {SwordSkill};
+		Input.Pool = {SwordSkill, FireSpell};
+		AddExpectedMessage(TEXT("is past the gear its class wears"), EAutomationExpectedMessageFlags::Contains, 1);
+
+		const FRolledEnemyKit Kit = EnemyKitRoll::Roll(*Enemy, Input);
+		if (!TestEqual(TEXT("ring and sword"), Kit.Pieces.Num(), 2))
+		{
+			return;
+		}
+		TestTrue(TEXT("the sword (worn first) holds its skill"), Kit.Pieces[1].Abilities.Contains(SwordSkill));
+		TestEqual(TEXT("the ring holds none"), Kit.Pieces[0].Spells.Num(), 0);
+		TestEqual(TEXT("the slot count is the sword's only"), Kit.SlotCount, EnemyKitRoll::GetPieceSlots(Kit.Pieces[1]));
+	});
 }
 
 #endif
