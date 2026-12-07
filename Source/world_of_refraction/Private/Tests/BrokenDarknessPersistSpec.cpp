@@ -87,6 +87,18 @@ void FBrokenDarknessPersistSpec::Define()
 		TestTrue(TEXT("transformed"), Manager->IsTransformed());
 	});
 
+	It("Q-S99: a run's start EP is Darkness EP: its pool is Darkness and Darkness is castable", [this]()
+	{
+		if (!TestTrue(TEXT("setup"), PartySession && Member)) return;
+		PartySession->SetMemberBrokenDarkness(0, true, 0.0f);
+		UBrokenDarknessManager *Manager = SpawnWithManager(Member);
+		if (!TestNotNull(TEXT("manager"), Manager)) return;
+		AActor *Owner = Manager->GetOwner();
+		TestTrue(TEXT("its pool is Darkness"), Manager->GetActivePool() == ESpellElement::Darkness);
+		TestTrue(TEXT("Darkness is castable"),
+				 UBrokenDarknessManager::IsElementCastable(Owner, Owner->FindComponentByClass<UCharacterDataComponent>(), Manager, ESpellElement::Darkness));
+	});
+
 	It("the run's strain survives the manager's BeginPlay (review)", [this]()
 	{
 		if (!TestTrue(TEXT("setup"), PartySession && Member)) return;

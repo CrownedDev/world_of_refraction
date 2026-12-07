@@ -48,7 +48,8 @@ FString USaveDebug::GetSaveString(const FWoRSaveData &Data)
 {
 	TArray<FString> Out;
 	Out.Add(FString::Printf(TEXT("Party: %s, %d member(s), let AI finish %s"),
-							Data.Party.bHasParty ? *Data.Party.DisplayName.ToString() : TEXT("<none>"),
+							!Data.Party.bHasParty ? TEXT("<none>")
+							: Data.Party.DisplayNameExport.IsEmpty() ? *Data.Party.DisplayName.ToString() : *Data.Party.DisplayNameExport,
 							Data.Party.Members.Num(), Data.Party.bLetAIFinish ? TEXT("on") : TEXT("off")));
 	for (const FSavedPartyMember &M : Data.Party.Members)
 	{
