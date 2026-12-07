@@ -211,7 +211,9 @@ namespace
 	// S-85b: an exact object path or asset name, else the one asset whose name contains it
 	const USkillDataBase *FindSkill(const FString &Asked, FString &OutWhyNot)
 	{
-		if (const USkillDataBase *ByPath = FindObject<USkillDataBase>(nullptr, *Asked))
+		// a bare name is not a path for FindObject; the registry below matches names
+		const USkillDataBase *ByPath = Asked.Contains(TEXT("/")) ? FindObject<USkillDataBase>(nullptr, *Asked) : nullptr;
+		if (ByPath)
 		{
 			return ByPath;
 		}

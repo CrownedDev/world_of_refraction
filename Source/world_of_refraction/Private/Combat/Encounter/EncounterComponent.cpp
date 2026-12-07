@@ -9,6 +9,7 @@
 #include "Combat/Transition/BattleTransitionSubsystem.h"
 #include "Character/CombatCharacter.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
