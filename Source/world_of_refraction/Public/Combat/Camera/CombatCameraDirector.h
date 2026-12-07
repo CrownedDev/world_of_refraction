@@ -49,6 +49,8 @@ public:
 	void SetMenuDepth(int32 NewDepth);
 
 	void SetViewerForTests(APlayerController *Viewer) { ViewerForTests = Viewer; }
+	/** S-122: stands in for a fighter's hit reaction still playing (headless specs play no montages). */
+	void SetHitReactionSecondsForTests(TOptional<float> Seconds) { HitReactionSecondsForTests = Seconds; }
 	int32 GetMenuDepth() const { return MenuDepth; }
 	int32 GetMenuStepCount() const { return MenuStepCount; }
 
@@ -406,6 +408,11 @@ private:
 	FTimerHandle KillShotPreviewTimer;
 	TWeakObjectPtr<UCombatCommandMenuSubsystem> BoundMenu;
 	TWeakObjectPtr<APlayerController> ViewerForTests;
+	TOptional<float> HitReactionSecondsForTests;
+	/** S-122: the longest hit reaction any fighter is still playing, up to DefendHitWaitLimitSeconds. */
+	float GetHitReactionSecondsLeft() const;
+	/** S-122: the next turn's start waits Seconds with the HUD (and so the command menu request) held back, as the arm beat does. */
+	void DeferTurnStart(AActor *Actor, int32 TurnNumber, float Seconds);
 	int32 MenuDepth = 0;
 	int32 MenuStepCount = 0;
 
