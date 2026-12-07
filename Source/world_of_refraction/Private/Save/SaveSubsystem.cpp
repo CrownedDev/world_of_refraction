@@ -2085,6 +2085,49 @@ void USaveSubsystem::RestorePortalBuys(const TArray<FSavedPortalBuys> &Saved, UT
 	TrialRun.RestorePortalBuys(All);
 }
 
+namespace
+{
+	int32 SumKeptLevels(const FPartyMember &Member)
+	{
+		return Member.KeptMind + Member.KeptBody + Member.KeptSpirit;
+	}
+
+	/** S-93: a save from before S-92 can hold one companion benched twice under two ids; keep the one with more kept levels (a tie keeps the first). */
+	void CollapseBenchDoubles(TArray<FPartyMember> &Bench)
+	{
+		const FString &DefaultName = GetDefault<UCharacterData>()->Name;
+		for (int32 Keep = 0; Keep < Bench.Num(); ++Keep)
+		{
+			const UCharacterData *Data = Bench[Keep].CharacterData;
+			if (!Data || Data->Name.IsEmpty() || Data->Name == DefaultName || Bench[Keep].bKeyedByMember)
+			{
+				continue;
+			}
+			for (int32 Other = Keep + 1; Other < Bench.Num();)
+			{
+				const FPartyMember &Double = Bench[Other];
+				if (Double.bKeyedByMember || !Double.CharacterData || Double.CharacterData->Name != Data->Name)
+				{
+					++Other;
+					continue;
+				}
+				const bool bKeepDouble = SumKeptLevels(Double) > SumKeptLevels(Bench[Keep]);
+				const FPartyMember &Dropped = bKeepDouble ? Bench[Keep] : Double;
+				// the pool keys gear, kits and portal buys by data path: a dropped key unlike the kept one leaves its pool entries unclaimed
+				UE_LOG(LogWoR, Warning, TEXT("[Save] %s was on the bench twice: kept %s (pool key %s), dropped %s (pool key %s) (S-93)"), *Data->Name,
+					   *(bKeepDouble ? Double : Bench[Keep]).MemberId.ToString(EGuidFormats::Short),
+					   *UPoolSubsystem::GetCharacterKey(bKeepDouble ? Double : Bench[Keep]).ToString(),
+					   *Dropped.MemberId.ToString(EGuidFormats::Short), *UPoolSubsystem::GetCharacterKey(Dropped).ToString());
+				if (bKeepDouble)
+				{
+					Bench[Keep] = Double;
+				}
+				Bench.RemoveAt(Other);
+			}
+		}
+	}
+}
+
 bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsystem &PartySession)
 {
 	TArray<FPartyMember> Members;
@@ -2132,6 +2175,7 @@ bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsyst
 		Member.CarriedAbsorption = In.CarriedAbsorption;
 		(In.bBenched ? Bench : Members).Add(Member);
 	}
+	CollapseBenchDoubles(Bench);
 	UParty *Restored = PartySession.RestoreLocalParty(Saved.DisplayName, Saved.bLetAIFinish, Members);
 	if (Restored)
 	{
