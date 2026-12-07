@@ -1630,7 +1630,7 @@ void FCombatCameraDirectorSpec::Define()
 
 	It("S-119c: the defend shot the plan and the hand-off share keeps the attacker clear of every other standing fighter", [this]()
 	{
-		constexpr float BODY_HALF_WIDTH = 45.0f;
+		constexpr float BODY_HALF_WIDTH = 45.0f; // matches CombatCameraDefence::BodyHalfWidth (CombatCameraTypes.cpp)
 		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
 		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
 		AActor *Mate = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
@@ -1653,17 +1653,25 @@ void FCombatCameraDirectorSpec::Define()
 		TestTrue(TEXT("over the defender's shoulder"), bOverShoulder);
 		TestTrue(TEXT("checked against the mate and the blocker (not the attacker or the defender)"),
 				 View.Equals(FCombatCameraRules::ComputeDefendShot({FVector::ZeroVector}, AttackerAt, {Mate->GetActorLocation(), Blocker->GetActorLocation()}).End));
-		const FVector Forward = View.GetRotation().GetForwardVector();
-		const float AttackerDepth = FVector::DotProduct(AttackerAt - View.GetLocation(), Forward);
-		const float BlockerDepth = FVector::DotProduct(Blocker->GetActorLocation() - View.GetLocation(), Forward);
-		FVector2D AttackerScreen;
-		FVector2D BlockerScreen;
-		const bool bProjected = CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, AttackerAt, AttackerScreen) &&
-								CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Blocker->GetActorLocation(), BlockerScreen);
 		const float HalfTan = FMath::Tan(FMath::DegreesToRadians(FCombatCameraRules::DefaultFieldOfView * 0.5f));
-		const float Overlap = (BODY_HALF_WIDTH / AttackerDepth + BODY_HALF_WIDTH / FMath::Max(BlockerDepth, 1.0f)) / HalfTan;
-		TestTrue(*FString::Printf(TEXT("the blocker doesn't hide the attacker (%.2f apart across, overlap under %.2f)"), FMath::Abs(AttackerScreen.X - BlockerScreen.X), Overlap),
-				 bProjected && (BlockerDepth >= AttackerDepth || FMath::Abs(AttackerScreen.X - BlockerScreen.X) >= Overlap));
+		const auto BlockerHidesAttacker = [&](const FTransform &Shot)
+		{
+			const FVector Forward = Shot.GetRotation().GetForwardVector();
+			const float AttackerDepth = FVector::DotProduct(AttackerAt - Shot.GetLocation(), Forward);
+			const float BlockerDepth = FVector::DotProduct(Blocker->GetActorLocation() - Shot.GetLocation(), Forward);
+			FVector2D AttackerScreen;
+			FVector2D BlockerScreen;
+			if (BlockerDepth <= 0.0f || BlockerDepth >= AttackerDepth ||
+				!CameraFraming::ProjectToScreen(Shot, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, AttackerAt, AttackerScreen) ||
+				!CameraFraming::ProjectToScreen(Shot, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Blocker->GetActorLocation(), BlockerScreen))
+			{
+				return false;
+			}
+			const float Overlap = (BODY_HALF_WIDTH / AttackerDepth + BODY_HALF_WIDTH / BlockerDepth) / HalfTan;
+			return FMath::Abs(AttackerScreen.X - BlockerScreen.X) < Overlap;
+		};
+		TestTrue(TEXT("the unchecked view is hidden by the blocker (the setup matters)"), BlockerHidesAttacker(Unchecked));
+		TestFalse(TEXT("the checked view keeps the attacker clear of the blocker"), BlockerHidesAttacker(View));
 
 		if (UCharacterDataComponent *BlockerData = Blocker->FindComponentByClass<UCharacterDataComponent>())
 		{
