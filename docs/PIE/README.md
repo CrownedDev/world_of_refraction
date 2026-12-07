@@ -41,6 +41,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-103](S-103.md) | `fix/S-103-fight-entry-stalls` | The hitch log names fight-entry stalls (each entry phase, map load, GC, loads in flight, editor shaders); battle classes kept for the run | Pending |
 | [S-104](S-104.md) | `feature/S-104-arm-camera-beat` | An enemy arming a charged skill gets a 0.9 s push-in on it, then the turn view (follows the cinematics switch, gives way to a boss cinematic) | Pending |
 | [S-105](S-105.md) | `feature/S-105-entry-cover-perf-notes` | Q-S103 (the entry load stays, covered by the transition; noted); agent screenshot frames left out of the fight numbers; whole hitch lines; flee-return notes | Pending |
+| [S-106](S-106.md) | `feature/S-106-return-fade` | The return to the field fades to black over the save and the map load, then in; the entry shards ease to rest before the battle load | Pending |
 | [S-104b](S-104b.md) | `fix/S-107-attacker-home-safety-net` | The arm beat cuts to the front of the enemy (no flight through the party); 550 to 350 cm | Pending |
 | [S-107](S-107.md) | `fix/S-107-attacker-home-safety-net` | An attacker still away from its slot when its animations end moves home (no ReturnMontage), with a warning naming the skill | Pending |
 | [S-101c](S-101c.md) | `feature/S-101c-anim-add-warp` | `wor.Anim.AddWarp <montage> <start> <duration> [copy-from]` (editor: add a motion warping window, saved) | Pending |
