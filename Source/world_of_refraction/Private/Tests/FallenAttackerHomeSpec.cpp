@@ -8,6 +8,8 @@
 #include "WoRTestWorld.h"
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Actions/ActionExecutor.h"
+#include "Combat/CombatConstants.h"
+#include "MotionWarpingComponent.h"
 #include "Skills/Definitions/AbilityData.h"
 
 namespace
@@ -73,6 +75,44 @@ BEGIN_DEFINE_SPEC(FFallenAttackerHomeSpec, "WoR.Combat.FallenAttackerHome",
 	bool IsBesideTarget() const
 	{
 		return Attacker->GetActorLocation().Equals(FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_TOLERANCE);
+	}
+
+	/** S-115: a skill with the given chain legs (null = no leg), its chain started as the runner starts it. */
+	UAbilityData *BeginChain(UAnimMontage *Ritual, UAnimMontage *Approach, UAnimMontage *Strike, UAnimMontage *Return)
+	{
+		UAbilityData *Skill = NewObject<UAbilityData>(GetTransientPackage());
+		Skill->RitualCastMontage = Ritual;
+		Skill->ApproachMontage = Approach;
+		Skill->SkillMontage = Strike;
+		Skill->ReturnMontage = Return;
+		StartAttack();
+		Executor->bWaitingForAnimationEnd = true;  // as BindActionAnimationEnd sets it with an anim instance
+		Executor->BeginMontageChain(Attacker, Skill, 1.0f);
+		return Skill;
+	}
+
+	/** S-115: one chain leg's montage ends; the next leg starts on the next tick. */
+	void EndLeg(UAnimMontage *Montage, bool bInterrupted = false)
+	{
+		Executor->OnActionAnimationEnded(Montage, bInterrupted);
+		TestWorld->Tick(1);
+	}
+
+	bool IsPlaying(EMontagePhase Phase, const UAnimMontage *Montage) const
+	{
+		return Executor->MontagePhase == Phase && Executor->CurrentChainMontage == Montage;
+	}
+
+	FVector GetWarpTarget() const
+	{
+		const UMotionWarpingComponent *Warp = Attacker->FindComponentByClass<UMotionWarpingComponent>();
+		const FMotionWarpingTarget *Target = Warp ? Warp->FindWarpTarget(CombatConstants::WARP_TARGET_NAME) : nullptr;
+		return Target ? Target->GetLocation() : FVector(TNumericLimits<float>::Max());
+	}
+
+	static UAnimMontage *NewMontage()
+	{
+		return NewObject<UAnimMontage>(GetTransientPackage());
 	}
 END_DEFINE_SPEC(FFallenAttackerHomeSpec)
 
@@ -225,6 +265,72 @@ void FFallenAttackerHomeSpec::Define()
 		Executor->OnActionAnimationEnded(Drink, false);
 		TestFalse(TEXT("the item's end finishes the action (no 5 s failsafe)"), Executor->bWaitingForAnimationEnd);
 		TestTrue(TEXT("the chain is done"), Executor->MontagePhase == EMontagePhase::Done && Executor->CurrentChainMontage == nullptr);
+	});
+
+	It("S-115: plays the chain Ritual, Approach, Skill, Return in that order, and the Skill leg holds the strike where the approach left it", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up"), SetUpAttackerBesideTarget())) return;
+		Attacker->SetActorLocation(FALLEN_SPEC_HOME_SLOT);
+		UAnimMontage *Ritual = NewMontage();
+		UAnimMontage *Approach = NewMontage();
+		UAnimMontage *Strike = NewMontage();
+		UAnimMontage *Return = NewMontage();
+		BeginChain(Ritual, Approach, Strike, Return);
+		TestTrue(TEXT("the ritual plays first"), IsPlaying(EMontagePhase::Ritual, Ritual));
+
+		EndLeg(Ritual);
+		TestTrue(TEXT("then the approach"), IsPlaying(EMontagePhase::Approach, Approach));
+
+		Attacker->SetActorLocation(FALLEN_SPEC_BESIDE_TARGET);  // where the approach's warp brought it
+		EndLeg(Approach);
+		TestTrue(TEXT("then the skill"), IsPlaying(EMontagePhase::Skill, Strike));
+		TestTrue(TEXT("the skill's warp target is where it stands (no second approach)"),
+				 GetWarpTarget().Equals(FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_TOLERANCE));
+
+		Attacker->SetActorLocation(FALLEN_SPEC_HOME_SLOT);  // where the return's warp brought it
+		EndLeg(Strike);
+		TestTrue(TEXT("then the return"), IsPlaying(EMontagePhase::Return, Return));
+
+		EndLeg(Return);
+		TestTrue(TEXT("the chain is done"), IsPlaying(EMontagePhase::Done, nullptr));
+		TestFalse(TEXT("the action's wait ended"), Executor->bWaitingForAnimationEnd);
+	});
+
+	It("S-115: with no approach montage the chain is as before: the ritual (if any) goes straight to the skill, whose warp target stays the strike point", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up"), SetUpAttackerBesideTarget())) return;
+		Attacker->SetActorLocation(FALLEN_SPEC_HOME_SLOT);
+		Executor->GetOrCreateWarpComponent(Attacker)->AddOrUpdateWarpTargetFromLocationAndRotation(
+			CombatConstants::WARP_TARGET_NAME, FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_STRIKE_FACING);
+		UAnimMontage *Strike = NewMontage();
+		BeginChain(nullptr, nullptr, Strike, nullptr);
+		TestTrue(TEXT("no ritual: the skill plays first"), IsPlaying(EMontagePhase::Skill, Strike));
+		TestTrue(TEXT("the skill still carries the approach to the strike point"),
+				 GetWarpTarget().Equals(FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_TOLERANCE));
+		EndLeg(Strike);
+		TestTrue(TEXT("no return: the chain is done"), IsPlaying(EMontagePhase::Done, nullptr));
+
+		UAnimMontage *Ritual = NewMontage();
+		BeginChain(Ritual, nullptr, Strike, nullptr);
+		EndLeg(Ritual);
+		TestTrue(TEXT("after a ritual: straight to the skill"), IsPlaying(EMontagePhase::Skill, Strike));
+	});
+
+	It("S-115: an attack interrupted during its approach plays no strike and goes home", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		AddExpectedMessage(TEXT("check the skill's ReturnMontage"), EAutomationExpectedMessageFlags::Contains, 1);
+		UAnimMontage *Approach = NewMontage();
+		UAnimMontage *Strike = NewMontage();
+		BeginChain(nullptr, Approach, Strike, NewMontage());
+		TestTrue(TEXT("the approach plays"), IsPlaying(EMontagePhase::Approach, Approach));
+
+		EndLeg(Approach, true);
+		TestTrue(TEXT("the chain closed without the strike"), IsPlaying(EMontagePhase::Done, nullptr));
+
+		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+		TestTrue(TEXT("at its home slot"), IsAtHomeSlot());
+		TestFalse(TEXT("the move ended"), Executor->FallenDashActor.IsValid());
 	});
 }
 
