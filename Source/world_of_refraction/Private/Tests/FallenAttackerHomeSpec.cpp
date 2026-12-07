@@ -260,6 +260,8 @@ void FFallenAttackerHomeSpec::Define()
 			UAnimMontage *Strike = NewMontage();
 			UAnimMontage *Return = NewMontage();
 			BeginChain(nullptr, nullptr, Strike, Return);
+			TestFalse(TEXT("still turned from the slot's way during the strike"),
+					  Attacker->GetActorRotation().Equals(FALLEN_SPEC_HOME_FACING, FALLEN_SPEC_TOLERANCE));
 			EndLeg(Strike);
 			TestTrue(TEXT("the return plays"), IsPlaying(EMontagePhase::Return, Return));
 			TestTrue(TEXT("facing the slot's way before it plays (the warp takes its after-window motion off in this facing)"),
