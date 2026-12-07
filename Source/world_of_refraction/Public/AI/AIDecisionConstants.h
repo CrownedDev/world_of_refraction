@@ -79,6 +79,13 @@ namespace AIConstants
 
     constexpr float DELAY_DECAY = 0.15f;
 
+    // S-108 (Q-S108): a support enemy heals the most-hurt ally at or under this share of its max HP.
+    constexpr float ALLY_HEAL_HP_THRESHOLD = 0.5f;
+    // S-108: an ally buff is recast only when the ally's copy has this many turns or fewer left.
+    constexpr int32 ALLY_BUFF_REFRESH_TURNS_LEFT = 1;
+    // S-108: Medium and up roll by score among the skills within this share of the top score.
+    constexpr float NEAR_BEST_SCORE_SHARE = 0.15f;
+
     // Do NOT set a fabricated value — keep 0 until a real regen mechanic lands.
     constexpr int32 ESTIMATED_EP_REGEN_PER_TURN = 0;
 }
