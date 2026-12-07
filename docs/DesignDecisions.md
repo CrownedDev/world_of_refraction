@@ -2568,7 +2568,7 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Status:** ANSWERED (Crown, 2026-11-18: "agreed") · not built · **Raised:** 2026-11-18, after D-246 was dropped
 **Answer:** no arrow or bullet items and no ammunition count. A bow's or gun's attack plays its own draw-and-shoot animation and flies an arrow or bullet model to the target, the way a spell flies its bolt. Effects on the shot come from what the weapon already carries: the crystal or stone in its socket and infusion (a fire crystal in a bow gives fire arrows).
 **Reference:** Expedition 33, Octopath Traveler and Persona keep ranged attacks free of ammunition; well liked for keeping turn-based fights about choices, not stock.
-**Today:** test bows (`DA_Weapon_FalconerBow`, `DA_Weapon_MechanicalBow`) and guns (`DA_Weapon_HunterGun`, `DA_Weapon_HunterGun2`) exist with no Weapon Attack, so they use the unarmed attack. **To build:** a bow attack and a gun attack (animation, projectile model, hit timing).
+**Today:** test bows (`DA_Weapon_FalconerBow`, `DA_Weapon_MechanicalBow`) and guns (`DA_Weapon_HunterGun`, `DA_Weapon_HunterGun2`) exist with no Weapon Attack. **Code (S-85, S-86):** no unarmed attack exists (no skill asset, field or code; only an unarmed stance and guard), so their Attack is greyed, "This weapon has no attack yet." (`FCombatCapabilities::BuildFrom`, `ULoadoutComponent::GetCurrentAttack`). An unarmed fallback would need an `UnarmedAttack` field beside `UnarmedStance` and an authored ability. **To build:** a bow attack and a gun attack (animation, projectile model, hit timing).
 
 ### D-246 — Ammunition is an augment: arrows and bullets go where stones go
 **Status:** DROPPED (Crown, 2026-11-18: "actually ignore that idea theres no point") · nothing built · **Raised:** 2026-11-18, while planning a weapon test set after the D-242 grip work
@@ -3506,6 +3506,12 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Question:** the loadout screen titles a loadout "Loadout0 (1 of 1)" (the engine's raw default name, and a count with nothing to count). What should it read?
 **Answer (reference-backed default, Claude cloud, 2026-11-30; Crown may veto):** a placeholder name (empty, "Default", or the raw "Loadout" + digits) reads "Loadout N" by its place; a lone loadout shows no "(1 of 1)"; with two or more, "{name} ({i} of {n})" stays. Reference: Persona 5 and Elden Ring's equipment presets show a number for an unnamed preset and no count for a single one. "Innate (1 of 1)" on a Generic is an authored name, left alone (data, not code).
 **Notes for Claude:** `WoRLoadoutScreen::FormatLoadoutTitle`; B-574a.
+
+### Q-S85 — The Prism pile lies inside the winner's reach
+**Status:** ANSWERED (approved by the reference-backed default; the brain, 2026-12-07; Crown may change) · **Raised:** 2026-12-07 (S-85, the editor's run) · **Changes:** ER-12
+**Question:** the pile lies where the fight began (D-160), inside the reach of the enemy that won, so walking to it restarted the same fight, twice. Move the pile, or hold the fight back?
+**Answer:** keep D-160's spot. Walking in for the pile never starts a fight: within 5 m of the pile, and for 3 s after it is taken, an enemy you walk into holds back. Striking it on the field still starts the fight. **Reference:** Dark Souls' bloodstain lies where you fell and the enemy goes back to its post, so recovering it is a choice, not a forced re-fight.
+**Notes for Claude:** `APrismDropPickup::HoldsBackFight` (`FIGHT_HOLD_RADIUS`, `TAKEN_FIGHT_GRACE_SECONDS`), checked in `UEncounterComponent::HandleOverlap` for a walk-in overlap only; spec `WoR.Trial.Defeat`. Placing the pile outside the join radius was not simpler: the drop spot is recorded with no encounter in hand.
 
 ### Q-S83 — A recruit picked up in the run: its kit's skills, and what the host keeps
 **Status:** ANSWERED (approved by the reference-backed default; the brain, 2026-12-06; Crown may change) · **Raised:** 2026-12-06 (S-83, the editor's party boss run) · **Changes:** PA-15

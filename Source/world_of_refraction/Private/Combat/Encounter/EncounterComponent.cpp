@@ -24,6 +24,7 @@
 #include "Skills/Definitions/ESpellElement.h"
 #include "TimerManager.h"
 #include "Trial/TrialRunSubsystem.h"
+#include "Trial/PrismDropPickup.h"
 #include "Trial/TrialRestSpot.h"
 #include "Trial/BattleGameMode.h"
 #include "GameFramework/GameStateBase.h"
@@ -171,6 +172,13 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 {
 	if (bTriggered || !OtherActor || OtherActor == GetOwner() || !IsPlayerCombatant(OtherActor) || IsAnotherWindowOpen())
 	{
+		return;
+	}
+	// Q-S85: walking in for the Prism pile never starts a fight; a field strike (no overlapped component) still does
+	if (OverlappedComponent && APrismDropPickup::HoldsBackFight(OtherActor))
+	{
+		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s near the Prism pile - %s holds back"), *OtherActor->GetName(),
+			   *GetOwner()->GetName());
 		return;
 	}
 

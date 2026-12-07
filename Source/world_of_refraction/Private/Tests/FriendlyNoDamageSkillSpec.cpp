@@ -40,6 +40,7 @@ namespace
 
 	const TCHAR *FRIENDLY_SPEC_ALLY_SPELL = TEXT("/Game/Data/Pool/Generic/Spells/Enhancement/DA_Spell_Might.DA_Spell_Might");
 	const TCHAR *FRIENDLY_SPEC_SELF_SPELL = TEXT("/Game/Data/Spells/Fire/Restoration/DA_Spells_Fire_Cauterize.DA_Spells_Fire_Cauterize");
+	const TCHAR *FRIENDLY_SPEC_TIDAL_WAVE = TEXT("/Game/Data/Spells/Water/Destruction/DA_Spells_Water_TidalWave.DA_Spells_Water_TidalWave");  // S-84
 
 	void SetFriendlySpecCVar(const TCHAR *Name, int32 Value)
 	{
@@ -382,6 +383,23 @@ void FFriendlyNoDamageSkillSpec::Define()
 			UAbilityData *Resaved = SaveAndReload(Kept);
 			Resaved->PostLoad();
 			TestEqual(TEXT("A target set to Enemy after the fix stays Enemy"), Resaved->TargetType, ETargetType::Enemy);
+		});
+
+		It("S-84: reads a target saved under a retired name (out of range) as Enemy, so the skill still finds its targets", [this]()
+		{
+			constexpr uint8 RetiredValue = static_cast<uint8>(ETargetType::Anyone) + 1;
+			USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+			Spell->bTargetAxisMigrated = true;
+			Spell->TargetType = static_cast<ETargetType>(RetiredValue);
+			Spell->TargetCount = ETargetCount::All;
+			Spell->PostLoad();
+			TestEqual(TEXT("read as Enemy"), Spell->TargetType, ETargetType::Enemy);
+			TestEqual(TEXT("its saved count stays"), Spell->TargetCount, ETargetCount::All);
+			const USpellData *TidalWave = LoadObject<USpellData>(nullptr, FRIENDLY_SPEC_TIDAL_WAVE);
+			if (TestNotNull(TEXT("Tidal Wave"), TidalWave))
+			{
+				TestTrue(TEXT("Tidal Wave loads a target type in range"), static_cast<uint8>(TidalWave->TargetType) <= static_cast<uint8>(ETargetType::Anyone));
+			}
 		});
 
 		It("loads the shipped support spells at their own targets", [this]()
