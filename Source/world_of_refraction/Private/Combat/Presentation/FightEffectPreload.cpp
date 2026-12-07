@@ -311,7 +311,7 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherPaths(const TArray<USkillDataBase
 			AddSoft(Paths, Entry.Sound);
 		}
 		AddSoft(Paths, Skill->CameraSequence);
-		for (const UAnimMontage *Montage : {Skill->RitualCastMontage, Skill->SkillMontage, Skill->ReturnMontage})
+		for (const UAnimMontage *Montage : {Skill->RitualCastMontage, Skill->ApproachMontage, Skill->SkillMontage, Skill->ReturnMontage})
 		{
 			AddMontageEffects(Paths, Montage);
 		}

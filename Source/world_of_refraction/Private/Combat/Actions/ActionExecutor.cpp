@@ -5762,7 +5762,7 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 		const UCombatNotify *CN = Cast<UCombatNotify>(Event.Notify);
 		const float PlainSeconds = Event.GetTriggerTime() / Rate;
 		const float NotifySeconds = Burst ? ApproachWarp::GetStretchedSeconds(*Burst, PlainSeconds) : PlainSeconds;  // S-17b
-		if (CN && IsDefendableNotify(*CN))
+		if (CN && IsDefendableNotify(*CN) && MontagePhase != EMontagePhase::Approach)  // S-115: a dash's own notifies are no hits
 		{
 			ScheduleDefenseCue(nullptr, NotifySeconds);  // S-17
 			// S-17c: every impact, not only the first (a multi-hit logs each)
@@ -5938,15 +5938,25 @@ void UActionExecutor::OnActionAnimationEnded(UAnimMontage *Montage, bool bInterr
 	switch (MontagePhase)
 	{
 	case EMontagePhase::Ritual:
+	case EMontagePhase::Approach:
 	{
-		UE_LOG(LogTemp, Verbose, TEXT("[Montage] Ritual ended - advancing to Skill"));
+		const bool bFromRitual = MontagePhase == EMontagePhase::Ritual;
+		UE_LOG(LogTemp, Verbose, TEXT("[Montage] %s ended - advancing to %s"), bFromRitual ? TEXT("Ritual") : TEXT("Approach"),
+			   bFromRitual ? TEXT("Approach") : TEXT("Skill"));
 		TWeakObjectPtr<AActor> WeakActor = Actor;
 		GetWorld()->GetTimerManager().SetTimerForNextTick(
-			FTimerDelegate::CreateWeakLambda(this, [this, WeakActor]()
+			FTimerDelegate::CreateWeakLambda(this, [this, WeakActor, bFromRitual]()
 											 {
 				if (bWaitingForAnimationEnd && WeakActor.IsValid())
 				{
-					PlaySkillStep(WeakActor.Get(), ChainSkill);
+					if (bFromRitual)
+					{
+						PlayApproachStep(WeakActor.Get(), ChainSkill);
+					}
+					else
+					{
+						PlaySkillStep(WeakActor.Get(), ChainSkill);
+					}
 				}
 				else if (bWaitingForAnimationEnd)
 				{
