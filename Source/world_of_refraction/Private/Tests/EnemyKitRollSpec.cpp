@@ -6,6 +6,8 @@
 #include "Equipment/Crystals/CrystalTypeHelpers.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
+#include "Inventory/InventoryComponent.h"
+#include "Inventory/InventoryData.h"
 #include "Algo/Accumulate.h"
 #include "Misc/AutomationTest.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -161,6 +163,57 @@ void FEnemyKitRollSpec::Define()
 		const TArray<FRolledEnemyKit> Kits = EnemyKitRoll::RollTeam(Team, Input, RUN_SEED, TEXT("A"));
 		TestEqual(TEXT("one per member"), Kits.Num(), 2);
 		TestFalse(TEXT("no gear"), Kits[0].HasGear() || Kits[1].HasGear());
+	});
+
+	It("S-111: holds two rolled weapons that pair as main + off hand in the main set, and keeps two sets otherwise", [this]()
+	{
+		// wears a kit of these weapons on a fresh enemy of this class, through the real init path
+		const auto Wear = [](const TArray<UWeaponData *> &Weapons, ECharacterClass Class)
+		{
+			UCharacterData *Data = NewObject<UCharacterData>(GetTransientPackage());
+			Data->CharacterClass = Class;
+			Data->Inventory = NewObject<UInventoryData>(Data);
+			FRolledEnemyKit Kit;
+			for (UWeaponData *Weapon : Weapons)
+			{
+				FRolledKitPiece &Piece = Kit.Pieces.AddDefaulted_GetRef();
+				Piece.Piece = Weapon;
+			}
+			UInventoryComponent *Inventory = NewObject<UInventoryComponent>(GetTransientPackage());
+			Inventory->SetRolledKit(Kit);
+			Inventory->InitializeFromCharacterData(Data);
+			return Inventory->SavedLoadouts.IsEmpty() ? FCombatLoadout() : Inventory->SavedLoadouts[0];
+		};
+		const auto MakeWeapon = [](EWeaponType Type, EWeaponHandling Handling)
+		{
+			UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
+			Weapon->WeaponType = Type;
+			Weapon->Handling = Handling;
+			return Weapon;
+		};
+		UWeaponData *AxeA = MakeWeapon(EWeaponType::Axe, EWeaponHandling::SingleOrDual);
+		UWeaponData *AxeB = MakeWeapon(EWeaponType::Axe, EWeaponHandling::SingleOrDual);
+
+		const FCombatLoadout Pair = Wear({AxeA, AxeB}, ECharacterClass::Generic);
+		TestTrue(TEXT("the first axe in the main hand"), Pair.PrimaryWeapon.WeaponEntry.Weapon == AxeA);
+		TestTrue(TEXT("the second in the off hand"), Pair.PrimaryWeapon.OffHandEntry.Weapon == AxeB);
+		TestFalse(TEXT("no second set"), Pair.SecondaryWeapon.WeaponEntry.IsValid());
+
+		const auto KeepsTwoSets = [this, &Wear, AxeA](UWeaponData *Second, ECharacterClass Class, const TCHAR *Why)
+		{
+			const FCombatLoadout Loadout = Wear({AxeA, Second}, Class);
+			TestTrue(*FString::Printf(TEXT("%s: the first in the main hand"), Why), Loadout.PrimaryWeapon.WeaponEntry.Weapon == AxeA);
+			TestFalse(*FString::Printf(TEXT("%s: no off hand"), Why), Loadout.PrimaryWeapon.HasOffHand());
+			// a Generic keeps it as its second set; other classes have none
+			TestTrue(*FString::Printf(TEXT("%s: the second set, a Generic's only"), Why),
+					 Class == ECharacterClass::Generic ? Loadout.SecondaryWeapon.WeaponEntry.Weapon == Second : !Loadout.SecondaryWeapon.WeaponEntry.IsValid());
+		};
+		KeepsTwoSets(MakeWeapon(EWeaponType::Sword, EWeaponHandling::SingleOrDual), ECharacterClass::Generic, TEXT("different types"));
+		KeepsTwoSets(MakeWeapon(EWeaponType::Axe, EWeaponHandling::SingleOnly), ECharacterClass::Generic, TEXT("a weapon held only alone"));
+		KeepsTwoSets(AxeB, ECharacterClass::Caster, TEXT("a Caster (only a Generic holds a pair)"));
+
+		const FCombatLoadout Alone = Wear({AxeA}, ECharacterClass::Generic);
+		TestTrue(TEXT("one weapon: main hand only"), Alone.PrimaryWeapon.WeaponEntry.Weapon == AxeA && !Alone.PrimaryWeapon.HasOffHand());
 	});
 }
 
