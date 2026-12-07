@@ -333,9 +333,10 @@ void FTrialRecruitSpec::Define()
 		TestFalse(TEXT("The recruit doesn't"), Pool->KnowsSpell(RecruitKey, Spell));
 	});
 
-	It("leaves a recruit's skills with the host at run end, one copy each (B-361, Q-361, Q-361c)", [this]()
+	It("leaves a recruit's skills with the host when it leaves mid-run, one copy each (B-361, Q-361, Q-361c; at the run's end the lists are put back first, S-83b)", [this]()
 	{
 		if (!Pool) return;
+		Pool->BeginRunLayer();
 		UInventoryComponent *LeaderInventory = Spawn(Leader, false);
 		if (!LeaderInventory) return;
 		PartySession->InviteRunMember(ACombatCharacter::StaticClass(), Recruit);
