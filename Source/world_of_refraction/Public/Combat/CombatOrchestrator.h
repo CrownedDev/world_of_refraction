@@ -347,6 +347,9 @@ public:
 
 	bool IsBossHealHeld(const AActor *Enemy) const;
 
+	/** S-108: Caster has a wind-up armed that has not fired yet. */
+	bool HasArmedSkill(const AActor *Caster) const;
+
 	/** S-79 (Q-S79c): how much of Damage a Boss-rank attacker may still deal Target this turn (its hits on one target add up to at most
 	 *  BOSS_TURN_DAMAGE_CAP_SHARE of that target's max HP); records what it lets through. Other attackers pass unchanged. */
 	int32 CapBossTurnDamage(const AActor *Attacker, const AActor *Target, int32 Damage, int32 TargetMaxHP);
