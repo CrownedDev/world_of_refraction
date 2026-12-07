@@ -6,6 +6,8 @@
 #include "WoRTestWorld.h"
 #include "ProjectileEventRecorder.h"
 #include "Combat/Projectile/SkillProjectile.h"
+#include "Skills/Definitions/SkillVFXEntry.h"
+#include "Skills/Definitions/SpellData.h"
 #include "Components/SceneComponent.h"
 
 namespace
@@ -80,6 +82,32 @@ void FSkillProjectileSpec::Define()
 		Projectile = nullptr;
 		Recorder = nullptr;
 		TestWorld.Reset();
+	});
+
+	It("S-112: leaves from the skill's cast-flash socket, else the right hand, else the caster's centre", [this]()
+	{
+		const FName CastHand(TEXT("hand_l"));
+		USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+		FSkillVFXEntry &Muzzle = Spell->VFXArray.AddDefaulted_GetRef();
+		Muzzle.Role = EVFXRole::Muzzle;
+		Muzzle.Attach = EVFXAttach::CasterSocket;
+		Muzzle.SocketName = CastHand;
+		const auto Has = [](std::initializer_list<FName> Sockets)
+		{
+			const TArray<FName> On(Sockets);
+			return [On](FName Name) { return On.Contains(Name); };
+		};
+		const FName Hand = ASkillProjectile::DEFAULT_LAUNCH_SOCKET;
+		TestEqual(TEXT("the cast flash's socket"), ASkillProjectile::ChooseLaunchSocket(Spell, Has({CastHand, Hand})), CastHand);
+		TestEqual(TEXT("its socket missing on this mesh: the right hand"), ASkillProjectile::ChooseLaunchSocket(Spell, Has({Hand})), Hand);
+		TestEqual(TEXT("no hand either: the centre"), ASkillProjectile::ChooseLaunchSocket(Spell, Has({})), NAME_None);
+		TestEqual(TEXT("no skill: the right hand"), ASkillProjectile::ChooseLaunchSocket(nullptr, Has({CastHand, Hand})), Hand);
+		Muzzle.Attach = EVFXAttach::Caster;
+		TestEqual(TEXT("a flash not on a socket: the right hand"), ASkillProjectile::ChooseLaunchSocket(Spell, Has({CastHand, Hand})), Hand);
+		if (Caster)
+		{
+			TestTrue(TEXT("an actor with no mesh: its centre, as before"), ASkillProjectile::GetLaunchOrigin(Caster, Spell).Equals(Caster->GetActorLocation()));
+		}
 	});
 
 	It("starts at the caster, as a projectile, aimed at the target", [this]()

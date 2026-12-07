@@ -5,6 +5,9 @@
 #include "Combat/CombatNotify.h"
 #include "Animation/AnimMontage.h"
 #include "Combat/Camera/CameraFramingChecks.h"
+#include "Camera/CameraTypes.h"
+#include "Engine/EngineTypes.h"
+#include "SceneView.h"
 
 namespace CombatCameraOffsets
 {
@@ -735,6 +738,23 @@ float FCombatCameraRules::VerticalHalfTanFromProjection(float ProjectionM11, flo
 {
 	const float ViewHalfTan = FMath::Tan(FMath::DegreesToRadians(ViewFov * 0.5f));
 	return FMath::Tan(FMath::DegreesToRadians(ShotFov * 0.5f)) / FMath::Max(ProjectionM11 * ViewHalfTan, UE_KINDA_SMALL_NUMBER);
+}
+
+float FCombatCameraRules::GetLensVerticalHalfTan(float ShotFov, float LensAspectRatio, FIntPoint ViewSize, EAspectRatioAxisConstraint AxisConstraint)
+{
+	if (ViewSize.X <= 0 || ViewSize.Y <= 0)
+	{
+		return GetVerticalHalfTan(ShotFov, FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
+	}
+	FMinimalViewInfo Lens;
+	Lens.FOV = ShotFov;
+	Lens.AspectRatio = LensAspectRatio;
+	Lens.bConstrainAspectRatio = false;  // as UCombatCameraComponent::ShowView
+	FSceneViewProjectionData Projection;
+	Projection.SetViewRectangle(FIntRect(FIntPoint::ZeroValue, ViewSize));
+	FMinimalViewInfo::CalculateProjectionMatrixGivenViewRectangle(Lens, AxisConstraint, Projection.GetViewRect(), Projection);
+	const double M11 = Projection.ProjectionMatrix.M[1][1];
+	return M11 > 0.0 ? static_cast<float>(1.0 / M11) : GetVerticalHalfTan(ShotFov, FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
 }
 
 float FCombatCameraRules::FrameFillDistance(float HalfHeight, float VerticalHalfTan, float HeightShare)

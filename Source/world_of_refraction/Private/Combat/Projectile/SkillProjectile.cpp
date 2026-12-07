@@ -1,6 +1,9 @@
 
 #include "Combat/Projectile/SkillProjectile.h"
 #include "Skills/Definitions/SpellData.h"
+#include "Skills/Definitions/SkillVFXEntry.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "GameFramework/Character.h"
 #include "Components/SphereComponent.h"
 #include "NiagaraComponent.h"
 #include "NiagaraSystem.h"
@@ -189,7 +192,8 @@ void ASkillProjectile::InitializeCommon()
 
     if (Caster)
     {
-        SetActorLocation(Caster->GetActorLocation());
+        LaunchOrigin = GetLaunchOrigin(Caster, SourceSpell);  // S-112: from the casting hand, not the capsule centre
+        SetActorLocation(LaunchOrigin);
 
         FVector Direction = (TargetLocation - GetActorLocation()).GetSafeNormal();
         if (!Direction.IsNearlyZero())
@@ -244,7 +248,36 @@ FCosmeticProjectileLaunch ASkillProjectile::MakeCosmeticLaunch() const
     Out.Speed = Speed;
     Out.Element = Element;
     Out.VisualScale = VisualScale;
+    Out.Origin = LaunchOrigin;
+    Out.bHasOrigin = Caster != nullptr;
     return Out;
+}
+
+const FName ASkillProjectile::DEFAULT_LAUNCH_SOCKET(TEXT("hand_r"));
+
+FName ASkillProjectile::ChooseLaunchSocket(const USkillDataBase *Skill, TFunctionRef<bool(FName)> HasSocket)
+{
+    const FSkillVFXEntry *Muzzle = Skill ? Skill->VFXArray.FindByPredicate([](const FSkillVFXEntry &Entry)
+                                                                         { return Entry.Role == EVFXRole::Muzzle && Entry.Attach == EVFXAttach::CasterSocket; })
+                                         : nullptr;
+    if (Muzzle && !Muzzle->SocketName.IsNone() && HasSocket(Muzzle->SocketName))
+    {
+        return Muzzle->SocketName;
+    }
+    return HasSocket(DEFAULT_LAUNCH_SOCKET) ? DEFAULT_LAUNCH_SOCKET : NAME_None;
+}
+
+FVector ASkillProjectile::GetLaunchOrigin(const AActor *Caster, const USkillDataBase *Skill)
+{
+    if (!Caster)
+    {
+        return FVector::ZeroVector;
+    }
+    const ACharacter *Character = Cast<ACharacter>(Caster);
+    const USkeletalMeshComponent *Mesh = Character ? Character->GetMesh() : nullptr;
+    const FName Socket = Mesh ? ChooseLaunchSocket(Skill, [Mesh](FName Name) { return Mesh->DoesSocketExist(Name); }) : NAME_None;
+    UE_LOG(LogTemp, Verbose, TEXT("[SkillProjectile] %s launches from %s"), *Caster->GetName(), Socket.IsNone() ? TEXT("its capsule centre") : *Socket.ToString());
+    return Socket.IsNone() ? Caster->GetActorLocation() : Mesh->GetSocketLocation(Socket);
 }
 
 void ASkillProjectile::InitializeCosmetic(AActor *InCaster, const FCosmeticProjectileLaunch &InLaunch)
@@ -258,9 +291,10 @@ void ASkillProjectile::InitializeCosmetic(AActor *InCaster, const FCosmeticProje
     Element = InLaunch.Element;
     VisualScale = InLaunch.VisualScale;
     HitBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-    if (Caster)
+    if (InLaunch.bHasOrigin || Caster)
     {
-        SetActorLocation(Caster->GetActorLocation());
+        LaunchOrigin = InLaunch.bHasOrigin ? InLaunch.Origin : Caster->GetActorLocation();  // S-112: the server's hand
+        SetActorLocation(LaunchOrigin);
     }
     TargetLocation = InLaunch.TargetLocation;
     const FVector Direction = (TargetLocation - GetActorLocation()).GetSafeNormal();

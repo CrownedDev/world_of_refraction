@@ -7,6 +7,8 @@
 #include "Combat/Encounter/EEncounterRank.h"
 #include "CombatCameraTypes.generated.h"
 
+enum EAspectRatioAxisConstraint : int;
+
 class USkillDataBase;
 class UAnimMontage;
 
@@ -411,6 +413,10 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	/** S-107d: the same from the viewer's real projection (its M[1][1] at ViewFov), for a shot at ShotFov: whatever axis the
 	 *  view keeps, both tangents scale with tan(FOV / 2). */
 	static float VerticalHalfTanFromProjection(float ProjectionM11, float ViewFov, float ShotFov);
+	/** S-107e: the vertical half-tan a combat lens (ShotFov, its own LensAspectRatio, unconstrained) renders at ViewSize, from the
+	 *  engine's projection maths. UE 5.8 keeps the vertical FOV through the lens's aspect, not the viewport's, so reading the
+	 *  viewer's projection before the combat camera took the view gave the field camera's (0.750 at its 4:3, not 0.562). */
+	static float GetLensVerticalHalfTan(float ShotFov, float LensAspectRatio, FIntPoint ViewSize, EAspectRatioAxisConstraint AxisConstraint);
 	/** S-107c: how far from a subject of HalfHeight the camera fills HeightShare of the frame height. */
 	static float FrameFillDistance(float HalfHeight, float VerticalHalfTan, float HeightShare);
 	/** The front push, shared: from StartFrontMax (capped short of the party) in to where the subject fills FitFrameHeightShare of
