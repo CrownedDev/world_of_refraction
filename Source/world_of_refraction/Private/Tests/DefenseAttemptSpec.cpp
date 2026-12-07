@@ -139,6 +139,21 @@ void FDefenseAttemptSpec::Define()
 		TestEqual(TEXT("and nothing more is reported yet"), Recorder->Attempts.Num(), 1);
 	});
 
+	It("keeps a press that is Too early for a Hard hit for a following Easy hit whose window it is in", [this]()
+	{
+		if (!DefenseSystem) return;
+		const double HardWindow = FMath::Max(CombatConstants::MINIMUM_DEFENSE_WINDOW, BeforeWindow * CombatConstants::DEFENSE_DIFFICULTY_HARD);
+		if (!TestTrue(TEXT("Hard is narrower than Easy here"), HardWindow < BeforeWindow)) return;
+		const double PressTime = Impact - (HardWindow + BeforeWindow) * ATTEMPT_TEST_HALF;
+		FDefenseDifficultyTriple Hard;
+		Hard.Block = EDefenseDifficulty::Hard;
+		Press(EDefenseType::Block, PressTime);
+		const FDefenseInputMatch HardHit = DefenseSystem->MatchAndConsumeInput(Defender, Impact, ATTEMPT_TEST_ATTACK_TYPE, Hard);
+		TestTrue(TEXT("Too early for the Hard hit"), !HardHit.bMatched && HardHit.bTooEarly);
+		TestTrue(TEXT("and still there for the Easy hit"),
+				 DefenseSystem->MatchAndConsumeInput(Defender, Impact, ATTEMPT_TEST_ATTACK_TYPE, FDefenseDifficultyTriple()).bMatched);
+	});
+
 	It("calls an impact with no press No defence once the late grace has passed", [this]()
 	{
 		if (!DefenseSystem) return;

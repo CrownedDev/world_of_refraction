@@ -143,9 +143,8 @@ void FDefenseMatchSpec::Define()
 		Press(EDefenseType::Block, PressTime);
 		const FDefenseInputMatch HardMatch = Match(Impact, Hard);
 		TestFalse(TEXT("Hard: outside its window"), HardMatch.bMatched);
-		TestTrue(TEXT("Hard: the press is used up as Too early (S-118)"), HardMatch.bTooEarly);
-		Press(EDefenseType::Block, PressTime);
-		TestTrue(TEXT("Easy: a press at the same time counts"), Match(Impact).bMatched);
+		TestTrue(TEXT("Hard: Too early (S-118)"), HardMatch.bTooEarly);
+		TestTrue(TEXT("Easy: the same press counts"), Match(Impact).bMatched);
 	});
 
 	It("treats a Parry press as a Guard (Block) press", [this]()

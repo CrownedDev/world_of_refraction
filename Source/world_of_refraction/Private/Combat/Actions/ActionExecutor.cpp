@@ -2049,6 +2049,8 @@ void UActionExecutor::ResolveImpactDefense(AActor *Defender, int32 ImpactIndex, 
 	{
 		return;
 	}
+	// S-118: a new impact ends the last one's Too late wait first, so an AI press synthesized for this impact is not taken as late
+	DefenseSys->ResolveMissedImpact(Defender);
 
 	const FDefenseState State = DefenseSys->GetDefenseState(Defender);
 
