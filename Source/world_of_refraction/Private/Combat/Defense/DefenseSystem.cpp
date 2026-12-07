@@ -582,6 +582,10 @@ void UDefenseSystem::PlayDefenseAnimation(AActor *Defender, EDefenseType Defense
 	if (CombatAnim)
 	{
 		CombatAnim->PlayActionMontage(MontageToPlay, PlayRate);
+		if (CombatControl::IsPlayerDriven(Character))
+		{
+			WoRFightPerf::NoteResponse(TEXT("defence montage"));  // S-94
+		}
 		UE_LOG(LogTemp, Verbose, TEXT("[DefenseSystem] Playing %s for %s (Rate: %.1f)"),
 			   *MontageToPlay->GetName(), *Defender->GetName(), PlayRate);
 	}

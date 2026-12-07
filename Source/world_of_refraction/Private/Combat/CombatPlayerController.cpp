@@ -21,6 +21,7 @@
 #include "UI/Combat/Battle/BattleCommandMenuWidget.h"
 #include "UI/Combat/Battle/BattleHUDWidget.h"
 #include "Combat/CombatControl.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/Camera/CombatCameraDirector.h"
 #include "Combat/WoRFightSubsystem.h"
@@ -267,12 +268,14 @@ void ACombatPlayerController::SetupInputComponent()
 void ACombatPlayerController::OnBlock(const FInputActionValue &Value)
 {
 	UE_LOG(LogTemp, Log, TEXT("[CombatPC] Guard pressed"));
+	WoRFightPerf::NotePress(TEXT("Guard"));  // S-94
 	RequestDefenseInput(EDefenseType::Block, EDefenseDirection::None);
 }
 
 void ACombatPlayerController::OnDodge(const FInputActionValue &Value)
 {
 	UE_LOG(LogTemp, Log, TEXT("[CombatPC] Dodge pressed"));
+	WoRFightPerf::NotePress(TEXT("Dodge"));  // S-94
 	// D-135
 	RequestDefenseInput(EDefenseType::Dodge, CombatInputRouting::DODGE_MONTAGE_DIRECTION);
 }
@@ -815,9 +818,13 @@ void ACombatPlayerController::OnConfirmKey(const FInputActionValue &Value)
 	}
 	UCombatCommandMenuSubsystem *Menu = IsLocalController() ? WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()) : nullptr;
 	UBattleHUDWidget *HUD = FindBattleHUD();
+	WoRFightPerf::NotePress(TEXT("Confirm"));  // S-94
 	if (Menu && Menu->IsListOpen() && !(HUD && HUD->IsIntelOpen()))
 	{
-		PressConfirm(HUD ? HUD->GetCommandMenu() : nullptr, Menu);  // S-89
+		if (PressConfirm(HUD ? HUD->GetCommandMenu() : nullptr, Menu))  // S-89
+		{
+			WoRFightPerf::NoteResponse(TEXT("menu"));
+		}
 		return;
 	}
 	PressMenuKey(EPieMenuCategory::Target);
@@ -1015,7 +1022,12 @@ void ACombatPlayerController::PressMenuKey(EPieMenuCategory Category)
 	}
 	UGameInstance *GI = GetGameInstance();
 	UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(GI);
-	if (Menu && !Menu->PressMenuKey(Category))
+	const bool bTaken = Menu && Menu->PressMenuKey(Category);
+	if (Menu)
+	{
+		WoRFightPerf::NoteResponse(bTaken ? TEXT("menu") : TEXT("refusal"));  // S-94: either shows at once
+	}
+	if (Menu && !bTaken)
 	{
 		UBattleHUDWidget *HUD = FindBattleHUD();
 		if (UBattleCommandMenuWidget *CommandMenu = HUD ? HUD->GetCommandMenu() : nullptr)
