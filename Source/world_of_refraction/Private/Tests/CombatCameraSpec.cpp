@@ -769,7 +769,7 @@ void FCombatCameraSpec::Define()
 				constexpr float BODY_HALF_HEIGHT = 88.0f;
 				constexpr float LENS_HALF_TAN = 0.5625f;  // 90 degrees on a 16:9 lens
 				constexpr float MOST_OFF_AXIS_DEGREES = 30.0f;	// over the shoulder: looking within this of the defender-to-attacker line
-				constexpr float BODY_WIDTH_ON_SCREEN = 0.05f;	// of the half-frame: two bodies closer than this across overlap
+				constexpr float BODY_HALF_WIDTH = 45.0f;  // two bodies closer across than their half widths at their depths overlap
 				const FVector Defender = FVector::ZeroVector;
 				const FVector Attacker(1450.0f, 0.0f, 0.0f);
 				const TArray<FVector> Mates = {FVector(0.0f, -300.0f, 0.0f), FVector(0.0f, 300.0f, 0.0f)};
@@ -805,8 +805,11 @@ void FCombatCameraSpec::Define()
 					{
 						continue;
 					}
-					TestTrue(*FString::Printf(TEXT("(%.0f, %.0f) doesn't hide the attacker (%.2f apart across)"), Body.X, Body.Y, FMath::Abs(BodyScreen.X - AttackerScreen.X)),
-							 FMath::Abs(BodyScreen.X - AttackerScreen.X) >= BODY_WIDTH_ON_SCREEN);
+					const float HalfTan = FMath::Tan(FMath::DegreesToRadians(FCombatCameraRules::DefaultFieldOfView * 0.5f));
+					const float Overlap = (BODY_HALF_WIDTH / AttackerDepth + BODY_HALF_WIDTH / Depth) / HalfTan;
+					TestTrue(*FString::Printf(TEXT("(%.0f, %.0f) doesn't hide the attacker (%.2f apart across, overlap under %.2f)"), Body.X, Body.Y,
+											  FMath::Abs(BodyScreen.X - AttackerScreen.X), Overlap),
+							 FMath::Abs(BodyScreen.X - AttackerScreen.X) >= Overlap);
 				}
 
 				FCombatCameraRules::ComputeDefenceView({Defender}, FVector(300.0f, 0.0f, 0.0f), Mates, &bOverShoulder);

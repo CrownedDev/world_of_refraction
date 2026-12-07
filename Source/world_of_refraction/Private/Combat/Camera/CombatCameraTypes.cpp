@@ -705,7 +705,7 @@ FTransform FCombatCameraRules::ComputeDefenceView(const TArray<FVector> &Defende
 		// (1450 cm: 16% and 11%), so the shot is defender-weighted; the fit keeps the attacker, and so its shot's path, in frame.
 		// S-119b: over the shoulder, not just the first angle where the defender reads 30% (S-119's PIE: a rear three-quarter side
 		// view): the widest swing where the defender reads 30-40% and no one, the defender included, hides the attacker; blocked on the
-		// weapon side, the other shoulder. Failing that, the first that reads 30-40%, then the first that reads 30%
+		// weapon side, the other shoulder. Failing that, the widest that reads 30-40%, then the widest that reads 30%
 		TArray<FVector> Blockers = OtherBodies;
 		Blockers.Add(Defenders[0]);
 		constexpr int32 NoPick = 3;
