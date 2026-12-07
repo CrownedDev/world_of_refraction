@@ -19,6 +19,9 @@ namespace WoRReturnFade
 	constexpr float ARRIVAL_SETTLE_SECONDS = 0.25f;
 	/** ...and at least this many frames, so a hitch on the field's first frames can't use the settle up. */
 	constexpr int32 ARRIVAL_SETTLE_MIN_FRAMES = 3;
+	/** S-109: the settle waits for the loading card at most this long after the load (the card's own longest stay after a load is
+	 *  its 1.5 s minimum plus a 3 s hold). */
+	constexpr float MAX_CARD_WAIT_SECONDS = 6.0f;
 	/** A return whose map never loads (a refused travel) fades back in after this long. */
 	constexpr float MAX_BLACK_SECONDS = 15.0f;
 
@@ -43,8 +46,9 @@ namespace WoRReturnFade
 		/** The field has loaded: settle, then fade in. False unless the screen is black. */
 		bool MapLoaded(double Now);
 
-		/** Moves on by time (called once a frame); true when the phase changed. */
-		bool Update(double Now);
+		/** Moves on by time (called once a frame); true when the phase changed. S-109: while bCardShown (the loading card is
+		 *  up, as at a run's end) the settle waits, so the fade in starts as the card goes, not behind it. */
+		bool Update(double Now, bool bCardShown = false);
 
 		/** The travel failed: fade back in now. False unless the screen is black. */
 		bool TravelFailed(double Now);
@@ -86,6 +90,9 @@ private:
 	void HandleTravelFailure(UWorld *World, ETravelFailure::Type FailureType, const FString &Reason);
 	bool TickFade(float DeltaSeconds);
 	void Finish();
+	/** S-109: a camera cut on the black frames sets the field's exposure at once, so the fade in doesn't show it adapt. */
+	void CutCamera() const;
+	bool IsLoadingCardShown() const;
 
 	WoRReturnFade::FClock Clock;
 	TFunction<void()> PendingOnBlack;
