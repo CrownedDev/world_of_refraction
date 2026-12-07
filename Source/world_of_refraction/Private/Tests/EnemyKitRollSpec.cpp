@@ -8,6 +8,7 @@
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryData.h"
+#include "Loadout/WeaponSetRules.h"
 #include "Algo/Accumulate.h"
 #include "Misc/AutomationTest.h"
 #include "Skills/Definitions/AbilityData.h"
@@ -214,6 +215,63 @@ void FEnemyKitRollSpec::Define()
 
 		const FCombatLoadout Alone = Wear({AxeA}, ECharacterClass::Generic);
 		TestTrue(TEXT("one weapon: main hand only"), Alone.PrimaryWeapon.WeaponEntry.Weapon == AxeA && !Alone.PrimaryWeapon.HasOffHand());
+	});
+
+	It("S-111b: rolls a pair's skills onto its main hand against the pair's slots, always-has first, so wearing it drops none", [this]()
+	{
+		constexpr EItemTier PAIR_TIER = EItemTier::E_Tier;
+		constexpr int32 POOL_SKILLS = 4;
+		const auto MakeAxe = []()
+		{
+			UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
+			Weapon->WeaponType = EWeaponType::Axe;
+			Weapon->Handling = EWeaponHandling::SingleOrDual;
+			return Weapon;
+		};
+		const auto MakeAxeSkill = []()
+		{
+			UAbilityData *Skill = NewObject<UAbilityData>(GetTransientPackage());
+			Skill->RequiredWeaponType = EWeaponType::Axe;
+			return Skill;
+		};
+		UWeaponData *AxeA = MakeAxe();
+		UWeaponData *AxeB = MakeAxe();
+		UAbilityData *AlwaysHas = MakeAxeSkill();
+		Enemy->EnemyKit.Pieces = {{AxeA, PAIR_TIER}, {AxeB, PAIR_TIER}};
+		Enemy->EnemyKit.Skills = {AlwaysHas};
+		Input.Pool.Reset();
+		for (int32 i = 0; i < POOL_SKILLS; ++i)
+		{
+			Input.Pool.Add(MakeAxeSkill());
+		}
+		const int32 PairSlots = WeaponSetRules::GetPairTierSlots(PAIR_TIER, PAIR_TIER);
+		TestTrue(TEXT("the test needs more skills than the pair holds"), PairSlots < POOL_SKILLS + 1);
+
+		const FRolledEnemyKit Kit = EnemyKitRoll::Roll(*Enemy, Input);
+		if (!TestEqual(TEXT("two weapons"), Kit.Pieces.Num(), 2))
+		{
+			return;
+		}
+		TestEqual(TEXT("held as a pair: the second is the off hand"), EnemyKitRoll::FindPairedOffHand(Kit, ECharacterClass::Generic), 1);
+		TestEqual(TEXT("not for a Caster"), EnemyKitRoll::FindPairedOffHand(Kit, ECharacterClass::Caster), static_cast<int32>(INDEX_NONE));
+		TestEqual(TEXT("the main hand holds the pair's slots, not each axe's"), Kit.Pieces[0].Abilities.Num(), PairSlots);
+		TestEqual(TEXT("the off hand holds none"), Kit.Pieces[1].Abilities.Num(), 0);
+		TestTrue(TEXT("the always-has skill first"), !Kit.Pieces[0].Abilities.IsEmpty() && Kit.Pieces[0].Abilities[0] == AlwaysHas);
+
+		Enemy->Inventory = NewObject<UInventoryData>(Enemy);
+		UInventoryComponent *Inventory = NewObject<UInventoryComponent>(GetTransientPackage());
+		Inventory->SetRolledKit(Kit);
+		Inventory->InitializeFromCharacterData(Enemy);
+		if (!TestEqual(TEXT("one loadout"), Inventory->SavedLoadouts.Num(), 1))
+		{
+			return;
+		}
+		const TArray<UAbilityData *> Slotted = Inventory->SavedLoadouts[0].GetAllAbilities();
+		for (const UAbilityData *Ability : Kit.Abilities)
+		{
+			TestTrue(TEXT("every rolled skill is slotted on the worn pair: none dropped"), Slotted.Contains(Ability));
+		}
+		TestTrue(TEXT("worn as main + off hand"), Inventory->SavedLoadouts[0].PrimaryWeapon.OffHandEntry.Weapon == AxeB);
 	});
 }
 
