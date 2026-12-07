@@ -15,7 +15,7 @@ namespace
 		TEXT("CombatTuningData"),
 		TEXT("TrialData"),
 		TEXT("CharacterForm"),
-		TEXT("WeaponData"), TEXT("RingData"), TEXT("EvolutionItemData"),
+		TEXT("WeaponData"), TEXT("RingData"), TEXT("ApparelData"), TEXT("EvolutionItemData"),
 		TEXT("SpellData"), TEXT("AbilityData"),
 		TEXT("PrebuiltFindData"),
 	};

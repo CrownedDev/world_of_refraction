@@ -2106,7 +2106,10 @@ namespace
 			for (int32 Other = Keep + 1; Other < Bench.Num();)
 			{
 				const FPartyMember &Double = Bench[Other];
-				if (Double.bKeyedByMember || !Double.CharacterData || Double.CharacterData->Name != Data->Name)
+				// S-97: one character twice is one data object, or a built one beside its asset; two assets sharing a name are two characters.
+				// shortcut: built data keeps no link to its asset, so it joins the first same-name entry; store the asset path in the picks if two same-name assets ever both recruit
+				const bool bSameCharacter = Double.CharacterData == Data || WoRPlayerBuild::IsBuilt(Data) || WoRPlayerBuild::IsBuilt(Double.CharacterData);
+				if (Double.bKeyedByMember || !Double.CharacterData || Double.CharacterData->Name != Data->Name || !bSameCharacter)
 				{
 					++Other;
 					continue;
