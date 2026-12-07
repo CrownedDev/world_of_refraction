@@ -98,7 +98,7 @@ namespace DamageNumberView
 	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeGatheringStyle(const FText &SkillName);
 
 	// S-121: "Again" over a fighter whose turn follows its own (a first-strike opening round, a bonus turn), in the current turn's violet
-	inline const FLinearColor AGAIN_COLOUR(0.72f, 0.55f, 1.0f);
+	inline const FLinearColor AGAIN_COLOUR(0.72f, 0.55f, 1.0f);  // BattleHUDView::CURRENT_TURN_HEX_COLOUR (the spec checks they match)
 	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeAgainStyle();
 
 	// D-190
