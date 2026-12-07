@@ -10,11 +10,14 @@
 class ACombatOrchestrator;
 class FWoRTestWorld;
 class UBalanceSimRecorder;
+class UCharacterData;
 
 class FBalanceSimRunner
 {
 public:
 	static constexpr int32 FIGHT_TICK_CAP = 6000;
+	/** S-91: a real enemy's skills wait out their presentation timers (no meshes or montages headless), up to 8s an action. */
+	static constexpr int32 REAL_ENEMY_FIGHT_TICK_CAP = 200000;
 
 	FBalanceSimRunner();
 	~FBalanceSimRunner();
@@ -32,6 +35,7 @@ public:
 
 private:
 	AActor *SpawnArchetype(const FBalanceArchetype &Archetype);
+	AActor *SpawnRealEnemy(UCharacterData *Data);
 	void ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup);
 	void ClearFight();
 
