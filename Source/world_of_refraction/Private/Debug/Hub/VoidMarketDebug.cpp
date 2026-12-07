@@ -62,8 +62,10 @@ FString UVoidMarketDebug::GetVoidMarketString(const UObject *WorldContextObject)
 							   Upgrade.Amount, Upgrade.Target ? *Upgrade.Target->GetName() : TEXT("-"),
 							   Upgrade.Requires.IsNone() ? TEXT("") : *FString::Printf(TEXT("  needs %s"), *Upgrade.Requires.ToString()));
 	}
-	Out += FString::Printf(TEXT("\n  run payout +%.0f%%, fight gold +%.0f%%, starter items +%d, starting cells +%d"), Market->GetRunPayoutPercent(),
-						   Market->GetFightGoldPercent(), Market->GetExtraItemSupply(), Market->GetExtraStartCells());
+	constexpr float SHARE_TO_PERCENT = 100.0f;
+	Out += FString::Printf(TEXT("\n  run payout +%.0f%%, fight gold +%.0f%%, starter items +%d, starting cells +%d, Broken Darkness start EP %.0f%%"),
+						   Market->GetRunPayoutPercent(), Market->GetFightGoldPercent(), Market->GetExtraItemSupply(), Market->GetExtraStartCells(),
+						   Market->GetBrokenDarknessStartEPShare() * SHARE_TO_PERCENT);
 	return Out;
 }
 
