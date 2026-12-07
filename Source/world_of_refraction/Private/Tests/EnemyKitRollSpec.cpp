@@ -341,6 +341,38 @@ void FEnemyKitRollSpec::Define()
 		}
 	});
 
+	It("S-119: always-has spells past one ring's per-piece limit raise the next worn ring's crystal too", [this]()
+	{
+		constexpr int32 PER_PIECE = 2;
+		constexpr int32 ALWAYS_HAS_SPELLS = 4;
+		Enemy->CharacterClass = ECharacterClass::Resonator;
+		URingData *SecondRing = NewObject<URingData>();
+		Enemy->EnemyKit.Pieces = {{Adapter, EItemTier::F_Tier}, {SecondRing, EItemTier::F_Tier}};
+		Enemy->EnemyKit.bLimitSkillsPerPiece = true;
+		Enemy->EnemyKit.MostSkillsPerPiece = PER_PIECE;
+		Enemy->EnemyKit.Skills.Reset();
+		Input.Pool.Reset();
+		for (int32 i = 0; i < ALWAYS_HAS_SPELLS; ++i)
+		{
+			USpellData *Spell = NewObject<USpellData>();
+			Spell->Element = ESpellElement::Fire;
+			Enemy->EnemyKit.Skills.Add(Spell);
+			Input.Pool.Add(Spell);
+		}
+		Input.ZoneRange = {EItemTier::F_Tier, EItemTier::F_Tier};
+
+		const FRolledEnemyKit Kit = EnemyKitRoll::Roll(*Enemy, Input);
+		if (!TestEqual(TEXT("both rings"), Kit.Pieces.Num(), 2))
+		{
+			return;
+		}
+		for (int32 i = 0; i < Kit.Pieces.Num(); ++i)
+		{
+			TestEqual(*FString::Printf(TEXT("ring %d: slots for its share"), i), EnemyKitRoll::GetPieceSlots(Kit.Pieces[i]), PER_PIECE);
+			TestEqual(*FString::Printf(TEXT("ring %d: holds its share"), i), Kit.Pieces[i].Spells.Num(), PER_PIECE);
+		}
+	});
+
 	It("S-116: a Refractor with a ring listed before its weapon wears the weapon, so the weapon holds the skills, not the ring", [this]()
 	{
 		Enemy->CharacterClass = ECharacterClass::Caster;

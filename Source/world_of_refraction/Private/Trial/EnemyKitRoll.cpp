@@ -125,21 +125,22 @@ namespace
 		{
 			return;
 		}
-		int32 Carried = 0;
+		TArray<const USkillDataBase *> Carried;
 		for (const USkillDataBase *Skill : Limits.Skills)
 		{
 			if (Skill && !Counted.Contains(Skill) && CanHold(Piece, nullptr, *Skill))
 			{
-				Counted.Add(Skill);
-				++Carried;
+				Carried.Add(Skill);
 			}
 		}
-		const int32 Needed = EnemyKitRules::GetMostSkillsOnPiece(Limits, Carried);
+		const int32 Needed = EnemyKitRules::GetMostSkillsOnPiece(Limits, Carried.Num());
 		const EItemTier Rolled = Piece.Crystal.Tier;
 		while (EnemyKitRoll::GetPieceSlots(Piece) < Needed && Piece.Crystal.Tier < EItemTier::S_Tier)
 		{
 			Piece.Crystal.Tier = static_cast<EItemTier>(static_cast<uint8>(Piece.Crystal.Tier) + 1);
 		}
+		// only those this ring holds (in Place's order: always-has first, as listed); the rest spill to the next worn ring
+		Counted.Append(TConstArrayView<const USkillDataBase *>(Carried).Left(FMath::Min(Needed, EnemyKitRoll::GetPieceSlots(Piece))));
 		UE_CLOG(Piece.Crystal.Tier != Rolled, LogWoRLoadout, Log, TEXT("[EnemyKitRoll] %s: %s's crystal raised from %s to %s to hold its %d always-has spell(s)"),
 				*Template.GetName(), *GetNameSafe(Piece.Piece), *ItemIdentity::GetTierLetter(Rolled), *ItemIdentity::GetTierLetter(Piece.Crystal.Tier), Needed);
 	}
