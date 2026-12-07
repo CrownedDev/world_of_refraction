@@ -367,6 +367,9 @@ void ABossArenaTrigger::ChallengeBoss()
 	TrialRun->SetPendingFirstStrike(EFirstStrike::None);
 	TrialRun->SetPendingZone(AEnemyZone::FindZoneAt(GetWorld(), GetActorLocation()));
 	const EAIDifficulty BossAI = TrialGate::ResolveEncounterAIDifficulty(TrialRun->GetTrialDifficulty(), bOverrideAIDifficulty, Difficulty);
+	// S-108b: say where the boss's AI tier comes from (an instance override on this arena is level data, not the Gate)
+	UE_LOG(LogWoR, Log, TEXT("[BossArena] %s: boss AI %s (%s)"), *GetName(), *UEnum::GetValueAsString(BossAI),
+		   bOverrideAIDifficulty ? TEXT("this arena's own override, bOverrideAIDifficulty") : TEXT("the trial difficulty"));
 	TrialRun->EnterEncounter(TrialRun->GetActiveTrial(), BattleParty, {Boss}, BossAI, EEncounterRank::Boss);
 	if (!TrialRun->HasPendingEncounter())
 	{
