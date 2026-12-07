@@ -517,6 +517,7 @@ private:
     // D-064
     bool bPracticeFight = false;
     friend class FPracticeFightSpec;
+    friend class FTrialClassDefaultsSpec;  // S-83b: a kept run's end (FinishRun)
 
     void EndAbandonedPractice();
 

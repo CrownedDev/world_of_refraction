@@ -198,7 +198,7 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->EndRunLayer();
 	});
 
-	It("S-83b: wor.Party.RecruitForRun end to end: a Generic on a weaponless class kit starts on the starter weapon and knows its skills; at the run's end the host gains none of its skills", [this]()
+	It("S-83b: wor.Party.RecruitForRun end to end: a Generic on a weaponless class kit starts on the starter weapon and knows its skills; at a kept run's end the host gains the skill it learned in the run, not its own or kit skills (D-152, Q-361c, Q-S83)", [this]()
 	{
 		if (!Pool || !TrialRun) return;
 		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
@@ -214,6 +214,9 @@ void FTrialClassDefaultsSpec::Define()
 		Pool->BankSkills(Key(), {}, {});
 		TrialRun->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), KIT_TEST_RUN_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
 		TrialRun->StartRunGearAndGold();
+		// a kit skill only the recruit carries: the host slotted the starter skills itself, and Q-525 keeps its own slotted ones at a kept end
+		UAbilityData *RecruitKitOnly = NewObject<UAbilityData>(GetTransientPackage());
+		Kits->Defaults[ECharacterClass::Generic].StartingSkills = {RecruitKitOnly};
 		IConsoleManager::Get().ProcessUserConsoleInput(*FString::Printf(TEXT("wor.Party.RecruitForRun %s"), *Recruit->GetPathName()), *GLog,
 													   TestWorld->GetWorld());
 		const FName RecruitKey = UPoolSubsystem::GetCharacterKey(Recruit);
@@ -223,12 +226,16 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("the starter weapon, not a stock refill"), Weapon && Weapon->Weapon == KitAsset);
 		TestTrue(TEXT("it knows the first starter skill, so it isn't greyed"), Pool->KnowsAbility(RecruitKey, KitSkill));
 		TestTrue(TEXT("and the second"), Pool->KnowsAbility(RecruitKey, SecondSkill));
-		TrialRun->SettleRunAsQuit(/*bTravelIfAway=*/false);  // the run's end: CloseRun, then DismissRunMembers
+		TestTrue(TEXT("and its kit's starting skill"), Pool->KnowsAbility(RecruitKey, RecruitKitOnly));
+		UAbilityData *LearnedInRun = NewObject<UAbilityData>(GetTransientPackage());
+		TestTrue(TEXT("it learns a skill in the run"), Pool->LearnSkillCopy(RecruitKey, LearnedInRun));
+		TrialRun->FinishRun();  // a kept run's end: the hand-over, CloseRun (hub lists back, Q-523), then DismissRunMembers
 		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
 		const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
 		TestTrue(TEXT("the recruit has left"), Party && !Party->Members.ContainsByPredicate([Recruit](const FPartyMember &M) { return M.CharacterData == Recruit; }));
+		TestTrue(TEXT("the host keeps the skill it learned in the run (D-152, Q-361c)"), Pool->KnowsAbility(Key(), LearnedInRun));
 		TestFalse(TEXT("the recruit's own skill doesn't reach the host"), Pool->KnowsAbility(Key(), AuthoredSkill));
-		TestFalse(TEXT("nor its kit skill"), Pool->KnowsAbility(Key(), SecondSkill));
+		TestFalse(TEXT("nor its kit skill (Q-S83)"), Pool->KnowsAbility(Key(), RecruitKitOnly));
 	});
 
 	It("starts the trial on the class kit whatever the hub wore; home gear stays owned at home", [this]()
