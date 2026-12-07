@@ -105,7 +105,8 @@ private:
 	/** S-109b: a weather blend still running on the field's sky (its BP timeline) jumps to its end, so the fade in shows the
 	 *  area's weather, not a blend toward it. */
 	void FinishSkyWeatherBlend();
-	bool bSkyBlendFinished = false;
+	TWeakObjectPtr<AActor> SettleSky;  // looked up once per return
+	bool bSkyLookedUp = false;
 	bool IsLoadingCardShown() const;
 
 	WoRReturnFade::FClock Clock;

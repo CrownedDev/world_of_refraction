@@ -247,7 +247,12 @@ void UReturnFadeSubsystem::CutCamera() const
 
 void UReturnFadeSubsystem::FinishSkyWeatherBlend()
 {
-	const AActor *Sky = bSkyBlendFinished ? nullptr : AreaWeather::FindSky(GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr);
+	if (!bSkyLookedUp)
+	{
+		bSkyLookedUp = true;
+		SettleSky = AreaWeather::FindSky(GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr);
+	}
+	const AActor *Sky = SettleSky.Get();
 	if (!Sky)
 	{
 		return;
@@ -258,8 +263,7 @@ void UReturnFadeSubsystem::FinishSkyWeatherBlend()
 		// shortcut: the SoStylized sky's blend timeline is found by name (Weather Blend Timeline); a renamed one is not finished early
 		if (Timeline && Timeline->IsPlaying() && Timeline->GetName().Contains(TEXT("Blend")))
 		{
-			Timeline->SetPlaybackPosition(Timeline->GetTimelineLength(), /*bFireEvents=*/false, /*bFireUpdate=*/true);
-			bSkyBlendFinished = true;
+			Timeline->SetPlaybackPosition(Timeline->GetTimelineLength(), /*bFireEvents=*/false, /*bFireUpdate=*/true);  // checked every settle frame: a late blend too
 			UE_LOG(LogWoRUI, Log, TEXT("[ReturnFade] %s's weather blend (%s) was still running under the black: set to its end"), *Sky->GetName(),
 				   *Timeline->GetName());
 		}
@@ -284,7 +288,8 @@ void UReturnFadeSubsystem::Finish()
 	}
 	PendingOnBlack = nullptr;
 	Clock = WoRReturnFade::FClock();
-	bSkyBlendFinished = false;
+	SettleSky.Reset();
+	bSkyLookedUp = false;
 }
 
 FString UReturnFadeSubsystem::GetStateString() const
