@@ -383,9 +383,9 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	static constexpr float BossEntrancePushSeconds = 2.5f;
 	// S-92: a clear push, far to close (the party side), capped short of the party
 	static constexpr float BossEntranceStartFront = 900.0f;
-	static constexpr float BossEntranceEndFront = 280.0f;
 	static constexpr float BossEntranceStartPartyShare = 0.85f;
-	static FCameraShot ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party);
+	/** S-107d: ends on the same body-centre fit as the arm beat (280 cm left a big boss's feet off the bottom). */
+	static FCameraShot ComputeBossEntranceShot(const FVector &BodyCentre, float HalfHeight, const TArray<FVector> &Party, float VerticalHalfTan);
 	/** S-92 (Q-S88): a Boss or MiniBoss-rank enemy opens on the code entrance even with no BossData. */
 	static bool HasCodeEntrance(EEncounterRank Rank) { return Rank == EEncounterRank::Boss || Rank == EEncounterRank::MiniBoss; }
 	// S-104: an enemy arming a charged skill (ActivationDelay > 0) gets a short push-in on it, its Gathering line in view, then
@@ -393,27 +393,30 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	static constexpr float ArmBeatSeconds = 0.9f;
 	static constexpr float ArmBeatPushSeconds = 0.8f;
 	static constexpr float ArmBeatStartFront = 550.0f;  // S-104b: the tester's numbers
-	// S-107c: the push ends with the whole caster at this share of the frame height, aimed at its body centre (a fixed 250 cm
-	// left a big boss's head mid-frame and its legs off the bottom)
-	static constexpr float ArmBeatFrameHeightShare = 0.65f;
-	/** ...and a big caster's push starts at least this far behind its end (the old 550 to 250), still short of the party. */
-	static constexpr float ArmBeatMinPushDistance = 300.0f;
-	/** ...and frames a caster at least this tall (a capsule-less or flat caster must not put the camera inside it). */
-	static constexpr float ArmBeatMinHalfHeight = 50.0f;
+	// S-107c: a front push (arm beat, boss entrance) ends with the whole subject at this share of the frame height, aimed at its
+	// body centre (a fixed distance left a big boss's head mid-frame and its legs off the bottom)
+	static constexpr float FitFrameHeightShare = 0.65f;
+	/** ...and a big subject's push starts at least this far behind its end (the arm beat's old 550 to 250), still short of the party. */
+	static constexpr float FitMinPushDistance = 300.0f;
+	/** ...and frames a subject at least this tall (a capsule-less or flat one must not put the camera inside it). */
+	static constexpr float FitMinHalfHeight = 50.0f;
+	/** S-107d: the vertical view angle when the viewer's projection can't be read: PIE at 1080p showed the horizontal FOV kept. */
+	static constexpr float FallbackAspectRatio = 16.0f / 9.0f;
 	/** The arm turn itself, not its deferred fire; an enemy's (the party's own arm needs no tell); cinematics on. */
 	static bool PlaysArmBeat(int32 ActivationDelay, bool bDeferredFire, bool bCasterIsEnemy, bool bCinematicsAllowed);
-	/** S-107c: BodyCentre and HalfHeight from the caster's capsule; VerticalHalfTan from GetVerticalHalfTan. */
+	/** S-107c: BodyCentre and HalfHeight from the caster's capsule; VerticalHalfTan for the shot's FOV. */
 	static FCameraShot ComputeArmShot(const FVector &BodyCentre, float HalfHeight, const TArray<FVector> &Party, float VerticalHalfTan);
-	/** S-107c: the tangent of half the vertical view angle. UE's LocalPlayer keeps the vertical FOV by default
-	 *  (BaseEngine.ini AspectRatio_MaintainYFOV; the combat camera doesn't constrain its aspect), so Fov is vertical at any aspect
-	 *  unless bKeepsHorizontalFov. */
+	/** S-107c: the tangent of half the vertical view angle for Fov at AspectRatio, with the horizontal or the vertical FOV kept. */
 	static float GetVerticalHalfTan(float Fov, float AspectRatio, bool bKeepsHorizontalFov);
+	/** S-107d: the same from the viewer's real projection (its M[1][1] at ViewFov), for a shot at ShotFov: whatever axis the
+	 *  view keeps, both tangents scale with tan(FOV / 2). */
+	static float VerticalHalfTanFromProjection(float ProjectionM11, float ViewFov, float ShotFov);
 	/** S-107c: how far from a subject of HalfHeight the camera fills HeightShare of the frame height. */
 	static float FrameFillDistance(float HalfHeight, float VerticalHalfTan, float HeightShare);
-	/** The entrance's front push, shared: from StartFrontMax (capped short of the party) in to EndFront in front of Subject; the
-	 *  camera at CameraHeight above Subject, looking at LookHeight above it. */
-	static FCameraShot ComputeFrontPushShot(const FVector &Subject, const TArray<FVector> &Party, float StartFrontMax, float EndFront, float PushSeconds,
-											float CameraHeight, float LookHeight);
+	/** The front push, shared: from StartFrontMax (capped short of the party) in to where the subject fills FitFrameHeightShare of
+	 *  the frame, the camera level with BodyCentre and looking at it. */
+	static FCameraShot ComputeFrontPushShot(const FVector &BodyCentre, float HalfHeight, const TArray<FVector> &Party, float VerticalHalfTan,
+											float StartFrontMax, float PushSeconds);
 
 	// D-078
 	static bool ShouldPlayBossCinematic(bool bHasSequence, bool bHasLocalViewer, ESkillCinematics Setting, bool bMovementOff);
