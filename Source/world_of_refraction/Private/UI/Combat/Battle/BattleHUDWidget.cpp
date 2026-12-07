@@ -231,11 +231,10 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 		BoundExecutor = Executor;
 		Executor->OnActionDeferredArmed.AddDynamic(this, &UBattleHUDWidget::HandleActionArmed);
 	}
-	for (TActorIterator<ACombatOrchestrator> It(GetWorld()); It; ++It)
+	if (ACombatOrchestrator *Orchestrator = ACombatOrchestrator::FindCurrent(GetWorld()))  // S-91
 	{
-		BoundOrchestrator = *It;
-		It->OnCombatStateChanged.AddDynamic(this, &UBattleHUDWidget::HandleCombatStateChanged);
-		break;
+		BoundOrchestrator = Orchestrator;
+		Orchestrator->OnCombatStateChanged.AddDynamic(this, &UBattleHUDWidget::HandleCombatStateChanged);
 	}
 	// D-263
 	if (UCombatCommandMenuSubsystem *Menu = WoRFight::Get<UCombatCommandMenuSubsystem>(this))
@@ -1301,13 +1300,10 @@ UTexture *UBattleHUDWidget::FindFace(const AActor *Actor)
 		}
 	}
 	FVector ViewFrom = OtherSideCount > 0 ? OtherSide / OtherSideCount : FVector::ZeroVector;
-	for (TActorIterator<ACombatOrchestrator> It(GetWorld()); It; ++It)
+	const ACombatOrchestrator *Orchestrator = ACombatOrchestrator::FindCurrent(GetWorld());  // S-91
+	if (UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr)
 	{
-		if (UCombatCameraDirector *Director = It->GetCameraDirector())
-		{
-			Director->GetIntelViewLocation(const_cast<AActor *>(Actor), ViewFrom);
-		}
-		break;
+		Director->GetIntelViewLocation(const_cast<AActor *>(Actor), ViewFrom);
 	}
 	UTextureRenderTarget2D *Face = TurnHexFace::Capture(const_cast<AActor *>(Actor), this, ViewFrom, Others);
 	FaceCaptures.Add(Actor, Face);
@@ -1463,13 +1459,10 @@ void UBattleHUDWidget::UpdateIntelCamera()
 		return;
 	}
 	IntelCameraSubject = Subject;
-	for (TActorIterator<ACombatOrchestrator> It(GetWorld()); It; ++It)
+	const ACombatOrchestrator *Orchestrator = ACombatOrchestrator::FindCurrent(GetWorld());  // S-91
+	if (UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr)
 	{
-		if (UCombatCameraDirector *Director = It->GetCameraDirector())
-		{
-			Director->SetIntelSubject(Subject);  // D-262
-			return;
-		}
+		Director->SetIntelSubject(Subject);  // D-262
 	}
 }
 
