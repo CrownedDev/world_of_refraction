@@ -190,6 +190,19 @@ FDamageNumberStyle DamageNumberView::MakeGatheringStyle(const FText &SkillName)
 	return Style;
 }
 
+FDamageNumberStyle DamageNumberView::MakeAgainStyle()
+{
+	FDamageNumberStyle Style;
+	Style.Tier = EDamageNumberTier::Negated;
+	Style.Text = LOCTEXT("Again", "Again");
+	Style.Colour = AGAIN_COLOUR;
+	Style.Scale = NEGATED_SCALE;
+	Style.OutlineColour = OUTLINE_COLOUR;
+	Style.OutlineSize = OUTLINE_SIZE;
+	Style.FontSize = FMath::Max(1, FMath::RoundToInt(BASE_FONT_SIZE * Style.Scale));
+	return Style;
+}
+
 int32 DamageNumberView::NextStackIndex(const TArray<int32> &LiveStackIndices)
 {
 	int32 Highest = INDEX_NONE;

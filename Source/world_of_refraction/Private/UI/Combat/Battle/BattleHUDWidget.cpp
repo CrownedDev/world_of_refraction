@@ -216,6 +216,7 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 		TurnManager->OnTurnStarted.AddDynamic(this, &UBattleHUDWidget::HandleTurnStarted);
 	}
 	CurrentTurnNumber = BattleHUDView::ReadTurnNumber(this);
+	LastTurnActor = BoundTurnState.IsValid() ? BoundTurnState->GetCurrentActor() : BoundTurnManager.IsValid() ? BoundTurnManager->GetCurrentActor() : nullptr;
 
 	if (UDefenseSystem *Defense = WoRFight::Get<UDefenseSystem>(this))
 	{
@@ -1507,6 +1508,7 @@ void UBattleHUDWidget::HandleHeldSnapshotChanged(AActor *Holder)
 void UBattleHUDWidget::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 {
 	CurrentTurnNumber = TurnNumber;
+	NoteTurnStart(Actor);
 	RefreshTurnStrip();
 	RefreshStatuses();
 	RefreshPools();
@@ -1516,11 +1518,26 @@ void UBattleHUDWidget::HandleTurnStateChanged()
 {
 	if (const UTurnStateComponent *TurnState = BoundTurnState.Get())
 	{
+		const int32 TurnBefore = CurrentTurnNumber;
 		CurrentTurnNumber = FMath::Max(1, TurnState->GetTurnNumber());
+		if (CurrentTurnNumber != TurnBefore)
+		{
+			NoteTurnStart(TurnState->GetCurrentActor());
+		}
 	}
 	RefreshTurnStrip();
 	RefreshStatuses();
 	RefreshPools();
+}
+
+void UBattleHUDWidget::NoteTurnStart(AActor *Actor)
+{
+	if (Actor && LastTurnActor.Get() == Actor)
+	{
+		ShowFloatingText(Actor, FCombatHitShown(), DamageNumberView::MakeAgainStyle());
+		UE_LOG(LogWoRUI, Log, TEXT("[BattleHUD] %s acts again (a first-strike opening round or a bonus turn)"), *Actor->GetName());
+	}
+	LastTurnActor = Actor;
 }
 
 void UBattleHUDWidget::HandleHitShown(AActor *Target, const FCombatHitShown &Hit)
