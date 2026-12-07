@@ -1060,6 +1060,35 @@ void FCombatCameraSpec::Define()
 			TestTrue(TEXT("starts short of a near party"), Close.Start.GetLocation().X > 800.0f);
 		});
 
+		It("S-104: frames an enemy arming a charged skill, only on the arm turn and with cinematics on", [this]()
+		{
+			using R = FCombatCameraRules;
+			constexpr int32 CHARGED = 2;
+			TestTrue(TEXT("an enemy arms"), R::PlaysArmBeat(CHARGED, false, true, true));
+			TestFalse(TEXT("not its deferred fire"), R::PlaysArmBeat(CHARGED, true, true, true));
+			TestFalse(TEXT("not an instant skill"), R::PlaysArmBeat(0, false, true, true));
+			TestFalse(TEXT("not the party's own arm"), R::PlaysArmBeat(CHARGED, false, false, true));
+			TestFalse(TEXT("not with cinematics off"), R::PlaysArmBeat(CHARGED, false, true, false));
+			TestFalse(TEXT("camera movement off turns it off (cinematics follow it)"),
+					  R::PlaysArmBeat(CHARGED, false, true, R::ShouldPlayCinematic(ESkillCinematics::FollowCameraMovement, true, true, true)));
+		});
+
+		It("S-104: the arm beat is a short push-in in front of the caster, inside its hold", [this]()
+		{
+			using R = FCombatCameraRules;
+			constexpr float SHORT_BEAT_SECONDS = 1.0f; // the brief: about 0.8-1.0 s
+			const FVector Caster(1000.0f, 0.0f, 0.0f);
+			const FCameraShot Shot = R::ComputeArmShot(Caster, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)});
+			TestTrue(TEXT("between the caster and the party"), Shot.End.GetLocation().X < Caster.X && Shot.Start.GetLocation().X > 0.0f);
+			TestTrue(TEXT("looks at the caster"), Shot.End.GetRotation().GetForwardVector().X > 0.0f);
+			TestTrue(TEXT("pushes in"), Shot.End.GetLocation().X > Shot.Start.GetLocation().X);
+			TestEqual(TEXT("its push"), Shot.BlendSeconds, R::ArmBeatPushSeconds);
+			TestTrue(TEXT("the push ends inside the beat"), R::ArmBeatPushSeconds <= R::ArmBeatSeconds);
+			TestTrue(TEXT("short"), R::ArmBeatSeconds <= SHORT_BEAT_SECONDS);
+			const FCameraShot Entrance = R::ComputeBossEntranceShot(Caster, {FVector::ZeroVector});
+			TestTrue(TEXT("not as close as a boss entrance"), FVector::Dist2D(Shot.End.GetLocation(), Caster) > FVector::Dist2D(Entrance.End.GetLocation(), Caster));
+		});
+
 		It("keeps each phase's cinematic with its phase", [this]()
 		{
 			UBossData *Data = NewObject<UBossData>(GetTransientPackage());
@@ -1234,6 +1263,46 @@ void FCombatCameraDirectorSpec::Define()
 		TestEqual(TEXT("once for turn 4"), Director->GetHandoverCount(), 4);
 		Executor->OnActionStarted.Broadcast(SecondHero, FAction(), 0);
 		TestEqual(TEXT("a second action of the turn adds none"), Director->GetHandoverCount(), 4);
+		Director->SetViewerForTests(nullptr);
+		Director->EndCombat();
+	});
+
+	It("S-104: an enemy arming a charged skill gets the arm beat, and the next turn's camera waits for it", [this]()
+	{
+		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		APlayerController *Viewer = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<APlayerController>() : nullptr;
+		if (!TestTrue(TEXT("setup"), Director && Executor && Viewer && Hero && Foe))
+		{
+			return;
+		}
+		Viewer->SetAsLocalPlayerController();
+		Director->BeginCombat({Hero}, {Foe}, Executor);
+		Director->SetViewerForTests(Viewer);
+		Orchestrator->OnActorTurnStarted.Broadcast(Foe, 1);
+		UAbilityData *Charged = NewObject<UAbilityData>(GetTransientPackage());
+		Charged->ActivationDelay = 2;
+		FAction Arm;
+		Arm.ActionType = EActionType::Ability;
+		Arm.SkillData = Charged;
+		Arm.Targets = {Hero};
+
+		Executor->OnActionStarted.Broadcast(Foe, Arm, 0);
+		TestTrue(TEXT("the beat plays"), Director->IsArmBeatPlaying());
+		TestEqual(TEXT("on the caster's shot"), Director->GetCurrentMode(), ECombatCameraMode::Action);
+		const int32 HandoversBefore = Director->GetHandoverCount();
+		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 2);
+		TestEqual(TEXT("the hero's turn camera waits for the beat"), Director->GetHandoverCount(), HandoversBefore);
+		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
+		TestFalse(TEXT("the beat is over"), Director->IsArmBeatPlaying());
+		TestTrue(TEXT("then the hero's turn"), Director->GetHandoverCount() > HandoversBefore && Director->GetViewedActor() == Hero);
+
+		Executor->OnActionStarted.Broadcast(Hero, Arm, 0);
+		TestFalse(TEXT("the party's own arm has no beat"), Director->IsArmBeatPlaying());
+		FAction Fire = Arm;
+		Fire.bIsDeferredFire = true;
+		Executor->OnActionStarted.Broadcast(Foe, Fire, 0);
+		TestFalse(TEXT("nor the charged skill's fire"), Director->IsArmBeatPlaying());
 		Director->SetViewerForTests(nullptr);
 		Director->EndCombat();
 	});
