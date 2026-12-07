@@ -295,16 +295,17 @@ void FSkillCameraStyleSpec::Define()
 			TestTrue(FString::Printf(TEXT("%s: the enemy's attack plays the defend camera"), *Skill->Name),
 					 FCombatCameraRules::UsesDefendCamera(/*bCasterIsEnemy=*/true, Opening, /*bOnlyPartyTargets=*/true));
 
-			const FCameraShot Shot = FCombatCameraRules::ComputeDefendShot({Defender}, Enemy);
-			const FVector Lens = Shot.End.GetLocation();
+			// S-119: a melee hit is framed where it lands (S-113), side-on; one as they stand is defender-weighted (CombatCameraSpec)
 			const FVector Strike = ApproachWarp::GetStrikePosition(Enemy, Defender, Skill->ExecutionRange);
+			const FCameraShot Shot = FCombatCameraRules::ComputeDefendShot({Defender}, Strike);
+			const FVector Lens = Shot.End.GetLocation();
 			const FString Name = Skill->Name;
 			TestTrue(Name + TEXT(": a cut that holds (through the hit), no rush blur"), Shot.bCut && IsStill(Shot) && FMath::IsNearlyZero(Shot.MotionBlur));
 			const FVector FromMiddle = (Lens - (Defender + Strike) * 0.5f).GetSafeNormal2D();
 			TestTrue(FString::Printf(TEXT("%s: side-on, not behind either fighter (at least %.0f degrees off their line)"), *Name, STYLE_TEST_SIDE_ON_DEGREES),
 					 FMath::Abs(FVector::DotProduct(FromMiddle, Axis)) < FMath::Cos(FMath::DegreesToRadians(STYLE_TEST_SIDE_ON_DEGREES)));
 			TestTrue(FString::Printf(TEXT("%s: low (below %.0f cm over the defender)"), *Name, STYLE_TEST_LOW_CAMERA_HEIGHT), Lens.Z < Defender.Z + STYLE_TEST_LOW_CAMERA_HEIGHT);
-			for (const FVector &EnemyAt : {Enemy, Strike})
+			for (const FVector &EnemyAt : {Strike})
 			{
 				const FVector Weapon = EnemyAt - Axis * STYLE_TEST_WEAPON_REACH + FVector::UpVector * STYLE_TEST_BODY_HEIGHT * 0.5f;
 				TestTrue(FString::Printf(TEXT("%s: the enemy at %s at least %.0f cm from the lens"), *Name, *EnemyAt.ToCompactString(), STYLE_TEST_MIN_LENS_DISTANCE),

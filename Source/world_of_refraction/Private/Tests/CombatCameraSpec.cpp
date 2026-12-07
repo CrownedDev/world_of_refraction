@@ -720,9 +720,10 @@ void FCombatCameraSpec::Define()
 				}
 			};
 
-			It("one target: a low side-on two-shot with both fighters whole on screen, from the weapon side", [this, Attacker, WholeOnScreen]()
+			It("one target at the strike point (melee): a low side-on two-shot with both fighters whole on screen, from the weapon side", [this, WholeOnScreen]()
 			{
 				const FVector Defender = FVector::ZeroVector;
+				const FVector Attacker(300.0f, 0.0f, 0.0f);  // S-119: side-on is the melee shot; as they stand (ranged) is defender-weighted
 				const FTransform View = FCombatCameraRules::ComputeDefenceView({Defender}, Attacker);
 				WholeOnScreen(View, Defender, TEXT("defender"));
 				WholeOnScreen(View, Attacker, TEXT("attacker"));
@@ -734,6 +735,32 @@ void FCombatCameraSpec::Define()
 				TestTrue(TEXT("low: below the turn view"), View.GetLocation().Z < Turn.GetLocation().Z);
 				TestTrue(TEXT("nearer the defender than the attacker"),
 						 FVector::Dist(View.GetLocation(), Defender) < FVector::Dist(View.GetLocation(), Attacker));
+			});
+
+			It("S-119: one target as they stand (ranged): defender-weighted, the defender at least 30% tall, the attacker and its shot's path in frame", [this, WholeOnScreen]()
+			{
+				constexpr float DEFENDER_MIN_SHARE = 0.3f;
+				constexpr float BODY_HALF_HEIGHT = 88.0f;
+				constexpr float LENS_HALF_TAN = 0.5625f;  // 90 degrees on a 16:9 lens
+				const FVector Defender = FVector::ZeroVector;
+				const FTransform Turn = FCombatCameraRules::ComputeView(ECombatCameraMode::Turn, ETurnViewStyle::CentredWide, CombatCameraTestFrame());
+				for (const FVector &Attacker : {FVector(1000.0f, 0.0f, 0.0f), FVector(1450.0f, 0.0f, 0.0f)})
+				{
+					const FTransform View = FCombatCameraRules::ComputeDefenceView({Defender}, Attacker);
+					const float Share = FCombatCameraRules::GetHeightShare(View, Defender, BODY_HALF_HEIGHT, LENS_HALF_TAN);
+					TestTrue(*FString::Printf(TEXT("attacker at %.0f: the defender reads large (%.2f)"), Attacker.X, Share), Share >= DEFENDER_MIN_SHARE);
+					WholeOnScreen(View, Defender, TEXT("defender"));
+					WholeOnScreen(View, Attacker, TEXT("attacker (its wind-up and launch)"));
+					for (const float Along : {0.25f, 0.5f, 0.75f})
+					{
+						TestTrue(*FString::Printf(TEXT("attacker at %.0f: the shot's path on screen at %.0f%%"), Attacker.X, Along * 100.0f),
+								 CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, FMath::Lerp(Attacker, Defender, Along)));
+					}
+					TestTrue(TEXT("the attacker's right (weapon) side"), View.GetLocation().Y < 0.0f);
+					TestTrue(TEXT("low: below the turn view"), View.GetLocation().Z < Turn.GetLocation().Z);
+					TestTrue(TEXT("behind the defender's shoulder: nearer it than the attacker"),
+							 FVector::Dist(View.GetLocation(), Defender) < FVector::Dist(View.GetLocation(), Attacker));
+				}
 			});
 
 			It("several targets: a wide side-on shot that holds every target and the attacker", [this, Attacker, WholeOnScreen]()
