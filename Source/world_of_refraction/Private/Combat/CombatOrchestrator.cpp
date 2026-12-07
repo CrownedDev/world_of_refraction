@@ -397,7 +397,9 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 	const bool bWasWaitingForAsyncAction = bWaitingForAsyncAction;
 	bHoldingForBossOpening = true;
 	bWaitingForAsyncAction = true;
-	if (CameraDirector && CameraDirector->PlayBossOpening())
+	AActor *const *RankedEntrance = OpposingPartyCombatants.FindByPredicate(
+		[this](const AActor *Enemy) { return Enemy && FCombatCameraRules::HasCodeEntrance(GetEnemyRank(Enemy)); });  // S-92
+	if (CameraDirector && CameraDirector->PlayBossOpening(RankedEntrance ? *RankedEntrance : nullptr))
 	{
 		if (bHoldingForBossOpening)
 		{
