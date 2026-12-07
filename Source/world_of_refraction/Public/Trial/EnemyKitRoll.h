@@ -9,6 +9,8 @@
 #include "Skills/Definitions/ESpellElement.h"
 #include "Trial/TrialPool.h"
 
+enum class ECharacterClass : uint8;
+
 class UAbilityData;
 class UCharacterData;
 class UEquipmentDataBase;
@@ -58,6 +60,9 @@ namespace EnemyKitRoll
 	WORLD_OF_REFRACTION_API FRuntimeAttachedItem MakeSocket(const FRolledKitPiece &Piece);
 	WORLD_OF_REFRACTION_API int32 GetPieceSlots(const FRolledKitPiece &Piece);
 	WORLD_OF_REFRACTION_API int32 GetSlotCount(const FRolledEnemyKit &Kit);
+	/** S-111b: the piece index of the off hand when the kit is held as a pair (exactly two weapons that pair, on a Generic: the first
+	 *  is the main hand, D-209), else INDEX_NONE. The roll and ApplyRolledKit both ask this, so they agree. */
+	WORLD_OF_REFRACTION_API int32 FindPairedOffHand(const FRolledEnemyKit &Kit, ECharacterClass Class);
 
 	WORLD_OF_REFRACTION_API FString GetRolledKitString(const FRolledEnemyKit &Kit);
 }
