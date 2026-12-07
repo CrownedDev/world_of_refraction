@@ -1547,11 +1547,11 @@ FString UTrialRunSubsystem::GetTrialRunString() const
         Found.Add(Entry.Value.ToString());
     }
     const FString EnemyRanks = FString::JoinBy(PendingEnemyRanks, TEXT(","), [](EEncounterRank Rank) { return UEnum::GetValueAsString(Rank); });
-    return FString::Printf(TEXT("TrialRun: active=%s (seed %d) | variation=%s | difficulty=%s (enemy x%.2f, payout x%.2f) | beaten=%d | map features found %d [%s] | items found %d (Pause's count) | memories %d | first strike=%s | zone tier %d (%s) | hub=%s | pending %d v %d (%s; per enemy [%s]) | return=%s"),
+    return FString::Printf(TEXT("TrialRun: active=%s (seed %d) | variation=%s | difficulty=%s (enemy x%.2f, payout x%.2f) | beaten=%d | fled, walk-in held=%d | map features found %d [%s] | items found %d (Pause's count) | memories %d | first strike=%s | zone tier %d (%s) | hub=%s | pending %d v %d (%s; per enemy [%s]) | return=%s"),
                            ActiveTrial ? *ActiveTrial->Name.ToString() : TEXT("<none>"), RunSeed,
                            Variation ? *Variation->Name.ToString() : TEXT("<none>"),
                            *TrialGate::GetDifficultyName(TrialDifficulty).ToString(), GetEnemyStrengthMultiplier(),
-                           GetPayoutMultiplier(), BeatenEncounters.Num(), Found.Num(),
+                           GetPayoutMultiplier(), BeatenEncounters.Num(), FledEncounters.Num(), Found.Num(),
                            *FString::Join(Found, TEXT("; ")), RunItemsFound, RunMemories.Num(), *UEnum::GetValueAsString(PendingFirstStrike), PendingZone.Tier,
                            PendingZone.LootPool.IsValid() ? *PendingZone.LootPool.ToString()
                                                           : *FString::Printf(TEXT("the trial's pool %s"), *TrialPool::GetPoolTag(ActiveTrial, PendingZone).ToString()),

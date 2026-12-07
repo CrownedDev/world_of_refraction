@@ -1729,7 +1729,9 @@ bool UInventoryComponent::DrawSharedGear()
         }
     }
     bKeepsCustomLoadouts = !bRunOnly;
-    bWearsRunRecord = bRunOnly && Pool->GetWornGear(Key);
+    // only a record the run's kit wrote (a recruit on its class kit, a run-only member's Gate kit); never a hub record of the same character
+    bWearsRunRecord = bRunOnly && Pool->GetWornGear(Key) && Pool->GetClassDefaultKit(Key);
+    UE_LOG(LogTemp, Verbose, TEXT("[Inventory] %s: run-only %d, wears its run kit record %d (S-83c)"), *GetNameSafe(GetOwner()), bRunOnly, bWearsRunRecord);
 
     LinkLoadoutsToOwned();
     const int32 Stripped = StripUnownedGear();

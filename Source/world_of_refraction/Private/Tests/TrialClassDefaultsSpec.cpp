@@ -303,6 +303,33 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("a kept end hands the slotted skill to the host"), Pool->KnowsAbility(Key(), LearnedInRun));
 	});
 
+	It("S-83c: a run-only member with no run kit leaves a hub record of its character alone", [this]()
+	{
+		if (!Pool) return;
+		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		if (!TestNotNull(TEXT("party"), Party)) return;
+		UCharacterData *Visitor = FWoRTestWorld::NewCharacterData();
+		Visitor->Name = TEXT("Run-only visitor");
+		Visitor->CharacterClass = ECharacterClass::Generic;
+		FPartyMember &Seat = Party->Members.AddDefaulted_GetRef();
+		Seat.PawnClass = ACombatCharacter::StaticClass();
+		Seat.CharacterData = Visitor;
+		Seat.MemberId = FGuid::NewGuid();
+		Seat.bRunOnly = true;
+		const FName VisitorKey = UPoolSubsystem::GetCharacterKey(Visitor);
+		FWornGear HubRecord;
+		HubRecord.Equipment.AddDefaulted();
+		HubRecord.Equipment[0].AssignedAbilities = {KitSkill};
+		Pool->SetWornGear(VisitorKey, HubRecord);
+		AActor *Pawn = SpawnMemberPawn(Visitor, Seat.MemberId);
+		UInventoryComponent *Inventory = Pawn ? Pawn->FindComponentByClass<UInventoryComponent>() : nullptr;
+		if (!TestNotNull(TEXT("pawn inventory"), Inventory)) return;
+		Inventory->WriteWornGear();
+		const FWornGear *After = Pool->GetWornGear(VisitorKey);
+		TestTrue(TEXT("its hub record is not written over"), After && After->SameAs(HubRecord));
+	});
+
 	It("S-85b: out of wipes a recruit's slotted run-learned skill reaches the host 3 tiers lower, never below F; a quit hands none (ER-65h, Q-525)", [this]()
 	{
 		if (!Pool) return;
