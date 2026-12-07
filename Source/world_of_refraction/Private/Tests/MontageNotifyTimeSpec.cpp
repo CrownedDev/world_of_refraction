@@ -1,6 +1,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Misc/AutomationTest.h"
 #include "Animation/AnimMontage.h"
+#include "AnimNotifyState_MotionWarping.h"
 #include "Combat/CombatNotify.h"
 #include "Debug/Combat/MontageNotifyTimeDebug.h"
 
@@ -10,11 +11,14 @@ namespace
 	constexpr float IMPACT_TIME = 0.5f;
 	constexpr float LATE_TIME = 1.5f;
 	constexpr float TELEGRAPH_LEAD = 0.3f;
+	constexpr float WINDOW_START = 0.2f;
+	constexpr float WINDOW_LENGTH = 0.4f;
 
 	UAnimMontage *MakeMontage()
 	{
 		UAnimMontage *Montage = NewObject<UAnimMontage>(GetTransientPackage());
 		Montage->SetCompositeLength(MONTAGE_LENGTH);
+		Montage->AnimNotifyTracks.Add(FAnimNotifyTrack(TEXT("1"), FLinearColor::White));
 		for (const float Time : {IMPACT_TIME, LATE_TIME})
 		{
 			UCombatNotify *Notify = NewObject<UCombatNotify>(Montage);
@@ -24,6 +28,7 @@ namespace
 			Event.Notify = Notify;
 			Event.NotifyName = TEXT("Impact0");
 		}
+		Montage->RefreshCacheData();
 		return Montage;
 	}
 }
@@ -55,8 +60,28 @@ void FMontageNotifyTimeSpec::Define()
 		TestFalse(TEXT("before the start"), WoRMontageNotifyTime::SetNotifyTime(*Montage, 0, -0.1f).IsEmpty());
 		TestFalse(TEXT("past the end"), WoRMontageNotifyTime::SetNotifyTime(*Montage, 0, MONTAGE_LENGTH + 0.1f).IsEmpty());
 		TestFalse(TEXT("no such notify"), WoRMontageNotifyTime::SetNotifyTime(*Montage, 2, 1.0f).IsEmpty());
+		TestFalse(TEXT("not a number"), WoRMontageNotifyTime::SetNotifyTime(*Montage, 0, NAN).IsEmpty());
 		TestEqual(TEXT("first notify unmoved"), Montage->Notifies[0].GetTime(), IMPACT_TIME);
 		TestEqual(TEXT("second notify unmoved"), Montage->Notifies[1].GetTime(), LATE_TIME);
+	});
+
+	It("moves a notify state with its duration, and refuses an end past the montage", [this]()
+	{
+		UAnimMontage *Montage = MakeMontage();
+		FAnimNotifyEvent &Window = Montage->Notifies.AddDefaulted_GetRef();
+		Window.Link(Montage, WINDOW_START);
+		Window.NotifyStateClass = NewObject<UAnimNotifyState_MotionWarping>(Montage);
+		Window.SetDuration(WINDOW_LENGTH);
+		Window.EndLink.Link(Montage, WINDOW_START + WINDOW_LENGTH);
+		Montage->RefreshCacheData();
+		TestEqual(TEXT("precondition: the window sorts first"), Montage->Notifies[0].GetDuration(), WINDOW_LENGTH);
+		TestFalse(TEXT("its end would pass the montage"), WoRMontageNotifyTime::SetNotifyTime(*Montage, 0, MONTAGE_LENGTH - WINDOW_LENGTH / 2).IsEmpty());
+		TestEqual(TEXT("accepted"), WoRMontageNotifyTime::SetNotifyTime(*Montage, 0, 1.0f), FString());
+		const FAnimNotifyEvent *Moved = Montage->Notifies.FindByPredicate([](const FAnimNotifyEvent &Event) { return Event.GetDuration() > 0.0f; });
+		if (!TestNotNull(TEXT("the window"), Moved)) return;
+		TestEqual(TEXT("new start"), Moved->GetTime(), 1.0f);
+		TestEqual(TEXT("same duration"), Moved->GetDuration(), WINDOW_LENGTH);
+		TestEqual(TEXT("end follows"), Moved->EndLink.GetTime(), 1.0f + WINDOW_LENGTH);
 	});
 
 	It("does not save a transient montage", [this]()

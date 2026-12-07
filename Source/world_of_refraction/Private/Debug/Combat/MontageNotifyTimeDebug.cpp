@@ -50,7 +50,8 @@ namespace
 
 	void SetNotifyTimeCommand(const TArray<FString> &Args)
 	{
-		if (Args.Num() != 3 || !Args[1].IsNumeric() || !Args[2].IsNumeric())
+		int32 Index = INDEX_NONE;
+		if (Args.Num() != 3 || !LexTryParseString(Index, *Args[1]) || Args[1].Contains(TEXT(".")) || !Args[2].IsNumeric())
 		{
 			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Usage: wor.Anim.SetNotifyTime <montage path> <index> <seconds>"));
 			return;
@@ -60,7 +61,7 @@ namespace
 		{
 			return;
 		}
-		const FString Refusal = WoRMontageNotifyTime::SetNotifyTime(*Montage, FCString::Atoi(*Args[1]), FCString::Atof(*Args[2]));
+		const FString Refusal = WoRMontageNotifyTime::SetNotifyTime(*Montage, Index, FCString::Atof(*Args[2]));
 		if (!Refusal.IsEmpty())
 		{
 			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Refused: %s"), *Refusal);
@@ -112,7 +113,7 @@ FString WoRMontageNotifyTime::SetNotifyTime(UAnimMontage &Montage, int32 Index, 
 	FAnimNotifyEvent &Event = Montage.Notifies[Index];
 	const float Duration = Event.GetDuration();
 	const float Length = Montage.GetPlayLength();
-	if (Seconds < 0.0f || Seconds + Duration > Length + UE_KINDA_SMALL_NUMBER)
+	if (!FMath::IsFinite(Seconds) || Seconds < 0.0f || Seconds + Duration > Length + UE_KINDA_SMALL_NUMBER)
 	{
 		return FString::Printf(TEXT("%.3f s%s is outside %s (0 to %.3f s)"), Seconds,
 							   Duration > 0.0f ? *FString::Printf(TEXT(" + its %.3f s duration"), Duration) : TEXT(""), *Montage.GetName(), Length);
