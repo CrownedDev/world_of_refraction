@@ -3507,6 +3507,12 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Answer (reference-backed default, Claude cloud, 2026-11-30; Crown may veto):** a placeholder name (empty, "Default", or the raw "Loadout" + digits) reads "Loadout N" by its place; a lone loadout shows no "(1 of 1)"; with two or more, "{name} ({i} of {n})" stays. Reference: Persona 5 and Elden Ring's equipment presets show a number for an unnamed preset and no count for a single one. "Innate (1 of 1)" on a Generic is an authored name, left alone (data, not code).
 **Notes for Claude:** `WoRLoadoutScreen::FormatLoadoutTitle`; B-574a.
 
+### Q-S85 — The Prism pile lies inside the winner's reach
+**Status:** ANSWERED (approved by the reference-backed default; the brain, 2026-12-07; Crown may change) · **Raised:** 2026-12-07 (S-85, the editor's run) · **Changes:** ER-12
+**Question:** the pile lies where the fight began (D-160), inside the reach of the enemy that won, so walking to it restarted the same fight, twice. Move the pile, or hold the fight back?
+**Answer:** keep D-160's spot. Walking in for the pile never starts a fight: within 5 m of the pile, and for 3 s after it is taken, an enemy you walk into holds back. Striking it on the field still starts the fight. **Reference:** Dark Souls' bloodstain lies where you fell and the enemy goes back to its post, so recovering it is a choice, not a forced re-fight.
+**Notes for Claude:** `APrismDropPickup::HoldsBackFight` (`FIGHT_HOLD_RADIUS`, `TAKEN_FIGHT_GRACE_SECONDS`), checked in `UEncounterComponent::HandleOverlap` for a walk-in overlap only; spec `WoR.Trial.Defeat`. Placing the pile outside the join radius was not simpler: the drop spot is recorded with no encounter in hand.
+
 ### Q-S83 — A recruit picked up in the run: its kit's skills, and what the host keeps
 **Status:** ANSWERED (approved by the reference-backed default; the brain, 2026-12-06; Crown may change) · **Raised:** 2026-12-06 (S-83, the editor's party boss run) · **Changes:** PA-15
 **Question:** a character recruited inside a trial (`wor.Party.RecruitForRun`, PA-15) started on its class kit (D-239) but knew none of the kit's skills, so its slotted skills were dropped and its Skills menu was greyed. Giving it the kit's skills means a recruit's skills pass to the host when it leaves (D-152, Q-361c): should kit skills pass too?
