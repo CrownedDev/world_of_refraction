@@ -268,14 +268,20 @@ void ACombatPlayerController::SetupInputComponent()
 void ACombatPlayerController::OnBlock(const FInputActionValue &Value)
 {
 	UE_LOG(LogTemp, Log, TEXT("[CombatPC] Guard pressed"));
-	WoRFightPerf::NotePress(TEXT("Guard"));  // S-94
+	if (const UDefenseSystem *Defense = GetDefenseSystem(); Defense && Defense->GetActiveDefenderForLocalPlayer())
+	{
+		WoRFightPerf::NotePress(TEXT("Guard"));  // S-94: only in a defend window, where the press plays a guard / dodge
+	}
 	RequestDefenseInput(EDefenseType::Block, EDefenseDirection::None);
 }
 
 void ACombatPlayerController::OnDodge(const FInputActionValue &Value)
 {
 	UE_LOG(LogTemp, Log, TEXT("[CombatPC] Dodge pressed"));
-	WoRFightPerf::NotePress(TEXT("Dodge"));  // S-94
+	if (const UDefenseSystem *Defense = GetDefenseSystem(); Defense && Defense->GetActiveDefenderForLocalPlayer())
+	{
+		WoRFightPerf::NotePress(TEXT("Dodge"));  // S-94: only in a defend window, where the press plays a guard / dodge
+	}
 	// D-135
 	RequestDefenseInput(EDefenseType::Dodge, CombatInputRouting::DODGE_MONTAGE_DIRECTION);
 }
@@ -818,14 +824,18 @@ void ACombatPlayerController::OnConfirmKey(const FInputActionValue &Value)
 	}
 	UCombatCommandMenuSubsystem *Menu = IsLocalController() ? WoRFight::Get<UCombatCommandMenuSubsystem>(GetGameInstance()) : nullptr;
 	UBattleHUDWidget *HUD = FindBattleHUD();
-	WoRFightPerf::NotePress(TEXT("Confirm"));  // S-94
 	if (Menu && Menu->IsListOpen() && !(HUD && HUD->IsIntelOpen()))
 	{
 		if (PressConfirm(HUD ? HUD->GetCommandMenu() : nullptr, Menu))  // S-89
 		{
+			WoRFightPerf::NotePress(TEXT("Confirm"));  // S-94: only a press the menu took, so a dead key is no unanswered press
 			WoRFightPerf::NoteResponse(TEXT("menu"));
 		}
 		return;
+	}
+	if (Menu && !(HUD && HUD->IsIntelOpen()))
+	{
+		WoRFightPerf::NotePress(TEXT("Confirm"));  // S-94: PressMenuKey answers it (a change or a refusal)
 	}
 	PressMenuKey(EPieMenuCategory::Target);
 }
