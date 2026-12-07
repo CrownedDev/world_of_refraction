@@ -270,6 +270,40 @@ void FAIEnemyRolesSpec::Define()
 			TestTrue(TEXT("an ally whose Rally has 1 turn left needs it again"), !AI->AllyHasBuff(Third->GetOwner(), *Rally));
 			TestTrue(TEXT("one with 3 turns left does not"), AI->AllyHasBuff(First->GetOwner(), *Rally));
 		});
+
+		It("S-107b: casts a self-target buff on itself when it lacks it, never on an ally", [this]()
+		{
+			ULoadoutComponent *Warden = SpawnEnemy(ECharacterClass::Caster);
+			ULoadoutComponent *Ally = SpawnEnemy(ECharacterClass::Generic);
+			AActor *Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			USkillEffectManager *Effects = TestWorld->GetSubsystem<USkillEffectManager>();
+			if (!TestTrue(TEXT("orchestrator, AI, effects, warden, ally, hero"), Orchestrator && AI && Effects && Warden && Ally && Hero))
+			{
+				return;
+			}
+			AActor *Self = Warden->GetOwner();
+			Orchestrator->StartCombat({Hero}, {Self, Ally->GetOwner()});
+			FCombatLoadout *Kit = ActiveLoadoutOf(Self);
+			if (!TestNotNull(TEXT("the warden's loadout"), Kit))
+			{
+				return;
+			}
+			USpellData *SelfRally = NewSupportSpell(ESkillEffectType::DamageBuff, ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS);
+			SelfRally->TargetType = ETargetType::Self;  // as DA_Sword_Ability_Rally
+			Kit->InnateSpells = {SelfRally};
+			FillActions(Self);
+			TestTrue(TEXT("a self-target Rally counts as a buff"), UAIDecisionManager::IsAllyBuffSkill(*SelfRally));
+
+			FAction Buff;
+			TestTrue(TEXT("it lacks Rally: it buffs"), AI->TrySupportBranch(Self, Warden, Buff));
+			TestTrue(TEXT("with Rally"), Buff.SpellData == SelfRally);
+			TestTrue(TEXT("on itself"), Buff.Targets.Num() == 1 && Buff.Targets[0] == Self);
+
+			Effects->ApplyEffect(Self, FActiveSkillEffect::CreateBuff(TEXT("Rally"), ROLES_BUFF_SOURCE_ID, ESkillEffectType::DamageBuff,
+																		  ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS));
+			FAction None;
+			TestFalse(TEXT("it holds Rally: no recast, and not on the ally who lacks it"), AI->TrySupportBranch(Self, Warden, None));
+		});
 	});
 
 	Describe("(b) wind-ups", [this]()

@@ -273,7 +273,7 @@ private:
     /** S-108 (Q-S108): heal the most-hurt ally at or under ALLY_HEAL_HP_THRESHOLD, else buff the strongest ally lacking the buff. */
     bool TrySupportBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
     AActor *FindMostHurtAlly(AActor *AIActor, float HPThreshold);
-    /** S-108: an ally-target skill with no damage that gives a buff (Rally); heals are the heal branch's. */
+    /** S-108: an ally- or self-target skill (S-107b) with no damage that gives a buff (Rally); heals are the heal branch's. */
     static bool IsAllyBuffSkill(const USkillDataBase &Skill);
     /** S-108: Ally holds every buff Buff gives, each with more than ALLY_BUFF_REFRESH_TURNS_LEFT turns left (gear's lasting effects do not count). */
     bool AllyHasBuff(AActor *Ally, const USkillDataBase &Buff) const;

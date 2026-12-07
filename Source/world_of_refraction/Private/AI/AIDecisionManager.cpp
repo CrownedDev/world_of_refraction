@@ -2175,6 +2175,7 @@ bool UAIDecisionManager::TrySupportBranch(AActor *AIActor, ULoadoutComponent *Lo
         Buffs.Add(Ability);
     }
     const TArray<AActor *> Allies = CurrentCombat->GetLivingAllies(AIActor);
+    const TArray<AActor *> OnlySelf = {AIActor};
     for (USkillDataBase *Buff : Buffs)
     {
         if (!Buff || !IsAllyBuffSkill(*Buff) || !CanAffordSkill(AIActor, Buff) ||
@@ -2184,7 +2185,8 @@ bool UAIDecisionManager::TrySupportBranch(AActor *AIActor, ULoadoutComponent *Lo
         }
         AActor *BestAlly = nullptr;
         int32 BestThreat = -1;
-        for (AActor *Ally : Allies)
+        // S-107b: a self-target buff (the Warden's Rally) has one candidate, the caster
+        for (AActor *Ally : Buff->TargetType == ETargetType::Self ? OnlySelf : Allies)
         {
             const int32 Threat = Ally && !AllyHasBuff(Ally, *Buff) ? CalculateThreatLevel(Ally) : -1;
             if (Threat > BestThreat)
@@ -2221,7 +2223,7 @@ AActor *UAIDecisionManager::FindMostHurtAlly(AActor *AIActor, float HPThreshold)
 
 bool UAIDecisionManager::IsAllyBuffSkill(const USkillDataBase &Skill)
 {
-    if (Skill.TargetType != ETargetType::Ally || Skill.BaseDamage > 0)
+    if ((Skill.TargetType != ETargetType::Ally && Skill.TargetType != ETargetType::Self) || Skill.BaseDamage > 0)
     {
         return false;
     }
