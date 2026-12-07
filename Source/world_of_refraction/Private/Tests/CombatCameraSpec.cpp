@@ -1685,13 +1685,23 @@ void FCombatCameraDirectorSpec::Define()
 		{
 			return;
 		}
+		const auto PlaceAt = [](AActor *Fighter, const FVector &Location)
+		{
+			if (!Fighter->GetRootComponent())  // test fighters are bare actors: no root, nothing to move
+			{
+				USceneComponent *Root = NewObject<USceneComponent>(Fighter);
+				Fighter->SetRootComponent(Root);
+				Root->RegisterComponent();
+			}
+			Fighter->SetActorLocation(Location);
+		};
 		const FVector AttackerAt(1450.0f, 0.0f, 0.0f);
-		Hero->SetActorLocation(FVector::ZeroVector);
-		Mate->SetActorLocation(FVector(0.0f, 300.0f, 0.0f));
-		Foe->SetActorLocation(AttackerAt);
+		PlaceAt(Hero, FVector::ZeroVector);
+		PlaceAt(Mate, FVector(0.0f, 300.0f, 0.0f));
+		PlaceAt(Foe, AttackerAt);
 		// the Breaker in front of the Ember, on the line the unchecked shot looks down
 		const FTransform Unchecked = FCombatCameraRules::ComputeDefenceView({FVector::ZeroVector}, AttackerAt);
-		Blocker->SetActorLocation(FMath::Lerp(Unchecked.GetLocation(), AttackerAt, 0.7f) * FVector(1.0f, 1.0f, 0.0f));
+		PlaceAt(Blocker, FMath::Lerp(Unchecked.GetLocation(), AttackerAt, 0.7f) * FVector(1.0f, 1.0f, 0.0f));
 		Director->BeginCombat({Hero, Mate}, {Foe, Blocker}, Executor);
 
 		bool bOverShoulder = false;
