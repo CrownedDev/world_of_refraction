@@ -10,6 +10,7 @@
 #include "Combat/Boss/BossData.h"
 #include "Combat/Boss/BossPhaseComponent.h"
 #include "Combat/Actions/ActionExecutor.h"
+#include "Combat/Resistance/ClassInnateResistanceTable.h"
 #include "Combat/TurnManager.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
@@ -194,6 +195,24 @@ void FBossPhaseSpec::Define()
 		TestEqual(TEXT("the asset is untouched"), BossHP->CharacterData->InnateElement, ESpellElement::Fire);
 		BossHP->ServerHeal(BossHP->MaxHP);
 		TestEqual(TEXT("healed back: it stays"), BossHP->GetFightInnateElement(), ESpellElement::Water);
+
+		// Q-S79b: its resistances follow the new element, as a Water caster's
+		UCharacterData *WaterData = FWoRTestWorld::NewCharacterData();
+		WaterData->CharacterClass = ECharacterClass::Caster;
+		WaterData->InnateElement = ESpellElement::Water;
+		UCharacterData *FireData = FWoRTestWorld::NewCharacterData();
+		FireData->CharacterClass = ECharacterClass::Caster;
+		FireData->InnateElement = ESpellElement::Fire;
+		AActor *WaterCaster = TestWorld->SpawnCombatant(WaterData);
+		AActor *FireCaster = TestWorld->SpawnCombatant(FireData);
+		bool bRowsDiffer = false;
+		for (const ESpellElement Hit : {ESpellElement::Fire, ESpellElement::Water, ESpellElement::Lightning})
+		{
+			const float AsWater = ClassInnateResistanceTable::GetClassInnateResistance(WaterCaster, Hit, EPhysicalDamageType());
+			TestEqual(TEXT("resists as its new element"), ClassInnateResistanceTable::GetClassInnateResistance(BossActor, Hit, EPhysicalDamageType()), AsWater);
+			bRowsDiffer |= AsWater != ClassInnateResistanceTable::GetClassInnateResistance(FireCaster, Hit, EPhysicalDamageType());
+		}
+		TestTrue(TEXT("the Fire and Water rows differ, so the check means something"), bRowsDiffer);
 	});
 
 	It("gives the boss a phase's added skills for the rest of the fight (S-79)", [this]()

@@ -18,9 +18,11 @@ namespace
 
 		const UCharacterData *Data = Comp->CharacterData;
 
+		// S-79 (Q-S79b): a boss phase's element change moves its resistance row too; GetDisplayElement is GetElement with the fight's element
+		const ESpellElement Element = Comp->GetDisplayElement();
 		const UResistanceProfileData *Profiles = UResistanceProfileData::GetActive();
-		OutRow = Profiles ? Profiles->ResolveRow(Data->CharacterClass, Data->GetElement(), Comp->IsBrokenDarkness())
-						  : ClassInnateResistanceTable::ResolveRow(Data->CharacterClass, Data->GetElement(), Comp->IsBrokenDarkness());
+		OutRow = Profiles ? Profiles->ResolveRow(Data->CharacterClass, Element, Comp->IsBrokenDarkness())
+						  : ClassInnateResistanceTable::ResolveRow(Data->CharacterClass, Element, Comp->IsBrokenDarkness());
 		return true;
 	}
 }
