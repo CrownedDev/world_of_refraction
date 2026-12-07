@@ -42,6 +42,8 @@ namespace
 	constexpr int32 ROLES_REPLAY_ROLLS = 20;
 	constexpr int32 ROLES_SEED = 108;
 	constexpr int32 ROLES_EASY_TURNS = 60;
+	constexpr int32 ROLES_COSTLY_ATTACK_EP = 5;
+	constexpr int32 ROLES_ENERGY_TURNS = 30;
 }
 
 BEGIN_DEFINE_SPEC(FAIEnemyRolesSpec, "WoR.AI.EnemyRoles", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -103,6 +105,63 @@ BEGIN_DEFINE_SPEC(FAIEnemyRolesSpec, "WoR.AI.EnemyRoles", EAutomationTestFlags_A
 		Ability->BaseDamage = BaseDamage;
 		Ability->ActivationDelay = ActivationDelay;
 		return Ability;
+	}
+
+	// S-107b: an enemy with no EP and two weapon attacks, the stronger one costing EP, never picks the one it cannot pay for
+	void ExpectOnlyAffordableAttacks(EAIDifficulty Difficulty)
+	{
+		ULoadoutComponent *Duelist = SpawnEnemy(ECharacterClass::Generic);
+		AActor *Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("orchestrator, AI, duelist, hero"), Orchestrator && AI && Duelist && Hero))
+		{
+			return;
+		}
+		AActor *Self = Duelist->GetOwner();
+		Orchestrator->StartCombat({Hero}, {Self}, Difficulty);
+		FCombatLoadout *Kit = ActiveLoadoutOf(Self);
+		if (!TestNotNull(TEXT("the duelist's loadout"), Kit))
+		{
+			return;
+		}
+		UAbilityData *Jab = NewAttack(ROLES_SMALL_DAMAGE);
+		UAbilityData *Costly = NewAttack(ROLES_BIG_DAMAGE);
+		Costly->BaseEnergyCost = ROLES_COSTLY_ATTACK_EP;
+		UWeaponData *Main = NewObject<UWeaponData>(GetTransientPackage());
+		UWeaponData *Off = NewObject<UWeaponData>(GetTransientPackage());
+		Held.Emplace(Main);
+		Held.Emplace(Off);
+		Main->WeaponAttack = Jab;
+		Off->WeaponAttack = Costly;
+		Kit->PrimarySlotType = EPrimarySlotType::Weapon;
+		Kit->PrimaryWeapon.WeaponEntry.Weapon = Main;
+		Kit->SecondarySlotType = ESecondarySlotType::Weapon;
+		Kit->SecondaryWeapon.WeaponEntry.Weapon = Off;
+		Duelist->NotifyActiveWeaponChanged();
+		Self->FindComponentByClass<UCharacterDataComponent>()->CurrentEP = 0;
+		FillActions(Self);
+		if (!TestEqual(TEXT("both weapons' attacks are listed"), Duelist->GetAllWeaponAttacks().Num(), 2) ||
+			!TestTrue(TEXT("the costly attack really costs EP"), TestWorld->GetSubsystem<UActionExecutor>()->ValidateAction(Self, [&]()
+			{
+				FAction Probe;
+				Probe.ActionType = EActionType::Ability;
+				Probe.SkillData = Costly;
+				Probe.Targets = {Hero};
+				return Probe;
+			}()).ErrorMessage == TEXT("Not enough energy")))
+		{
+			return;
+		}
+
+		int32 JabCount = 0;
+		int32 CostlyCount = 0;
+		for (int32 Turn = 0; Turn < ROLES_ENERGY_TURNS; ++Turn)
+		{
+			const FAction Action = AI->BuildAction(Self);
+			JabCount += Action.SkillData == Jab;
+			CostlyCount += Action.SkillData == Costly;
+		}
+		TestEqual(TEXT("never the attack it cannot pay for"), CostlyCount, 0);
+		TestTrue(TEXT("the one it can pay for instead"), JabCount > 0);
 	}
 END_DEFINE_SPEC(FAIEnemyRolesSpec)
 
@@ -361,6 +420,12 @@ void FAIEnemyRolesSpec::Define()
 			TestTrue(TEXT("the current weapon's attack is used"), QuickCount > 0);
 			TestTrue(TEXT("the other weapon's attack is used too"), OverUnderCount > 0);
 		});
+	});
+
+	Describe("S-107b energy", [this]()
+	{
+		It("Medium never scores or rolls a weapon attack it cannot pay for", [this]() { ExpectOnlyAffordableAttacks(EAIDifficulty::Medium); });
+		It("Easy never picks a weapon attack it cannot pay for", [this]() { ExpectOnlyAffordableAttacks(EAIDifficulty::Easy); });
 	});
 }
 
