@@ -140,6 +140,8 @@ namespace CombatConstants
     constexpr float IMPOSSIBLE_WINDOW_FLOOR = 0.04f;
 
     constexpr float DEFENSE_AFTER_GRACE_SECONDS = 0.15f;
+    // S-118: a press this long after an undefended impact is shown as Too late (the hit still landed). TODO: tune in PIE.
+    constexpr float DEFENSE_TOO_LATE_SECONDS = 0.15f;
 
     constexpr float MAX_ENERGY_BASE = 50.0f;
     constexpr float MAX_ENERGY_CAP  = 1000.0f;

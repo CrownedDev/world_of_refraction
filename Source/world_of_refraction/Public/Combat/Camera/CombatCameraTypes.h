@@ -206,6 +206,8 @@ struct WORLD_OF_REFRACTION_API FCombatCameraFrame
 	// S-18: the turn view fits these (FCombatCameraRules::ComputeTurnView); empty: only the hero is fitted.
 	TArray<FVector> Enemies;
 	TArray<FVector> PartyMates;
+	/** S-117: the hero's body is Focus (its capsule centre) up and down this much; the turn view keeps all of it on screen. 0: Focus only. */
+	float FocusHalfHeight = 0.0f;
 };
 
 struct WORLD_OF_REFRACTION_API FCinematicWindowTiming
@@ -273,10 +275,17 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	// D-074
 	static FTransform ComputeTurnView(ETurnViewStyle Style, const FCombatCameraFrame &Frame, int32 MenuDepth = 0);
 	/** S-113: the turn view's lens, the narrowest from TurnFieldOfViewFloor that still shows from View everyone S-18 fits (every enemy and
-	 *  the hero; the party mates too when they fit at the default), so enemies read as large as the layout allows. */
-	static float ComputeTurnFieldOfView(const FCombatCameraFrame &Frame, const FTransform &View);
+	 *  the hero, head and feet when the frame has FocusHalfHeight; the party mates too when they fit at the default), so enemies read
+	 *  as large as the layout allows. S-117: bHoldHeroInBand (over the shoulder): no lens so narrow that the hero passes
+	 *  TurnHeroBandOuter on the left. */
+	static float ComputeTurnFieldOfView(const FCombatCameraFrame &Frame, const FTransform &View, bool bHoldHeroInBand = false);
 	static constexpr float TurnFieldOfViewFloor = 50.0f;
 	static constexpr float TurnFieldOfViewStep = 5.0f;
+	/** S-117 (Crown, E33's turn screen): over the shoulder, the hero's centre stays whole in this left-third band (screen x, -1 left
+	 *  edge to 1 right), with the enemies centre-frame and open ground between. The lens holds the outer edge; the inner edge comes
+	 *  from ComputeTurnView's shoulder offset (checked by WoR.Grid.FormationStart). TODO: tune in PIE. */
+	static constexpr float TurnHeroBandInner = 0.33f;
+	static constexpr float TurnHeroBandOuter = 0.5f;
 	/** S-113: the share of the frame height a body of HalfHeight centred at BodyCentre fills from View (0 behind the camera). */
 	static float GetHeightShare(const FTransform &View, const FVector &BodyCentre, float HalfHeight, float VerticalHalfTan);
 

@@ -15,6 +15,10 @@ public:
 	TArray<int32> ImpactIndices;
 	TArray<EDefenseType> DefenseTypes;
 	int32 WindowsOpened = 0;  // S-80
+	// S-118
+	TArray<EDefenseAttemptResult> Attempts;
+	TArray<int32> AttemptImpacts;
+	TArray<float> AttemptTimings;
 
 	void Listen(UDefenseSystem *Defense, AActor *Defender)
 	{
@@ -23,6 +27,7 @@ public:
 		{
 			Defense->OnDefenseResolved.AddDynamic(this, &UDefenseOutcomeRecorder::RecordResolved);
 			Defense->OnDefenseWindowOpened.AddDynamic(this, &UDefenseOutcomeRecorder::RecordOpened);
+			Defense->OnDefenseAttemptResolved.AddDynamic(this, &UDefenseOutcomeRecorder::RecordAttempt);
 		}
 	}
 
@@ -42,6 +47,17 @@ public:
 		{
 			ImpactIndices.Add(ImpactIndex);
 			DefenseTypes.Add(DefenseType);
+		}
+	}
+
+	UFUNCTION()
+	void RecordAttempt(AActor *Defender, AActor *Attacker, EDefenseAttemptResult Result, int32 ImpactIndex, float TimingSeconds)
+	{
+		if (Defender && Defender == Watched.Get())
+		{
+			Attempts.Add(Result);
+			AttemptImpacts.Add(ImpactIndex);
+			AttemptTimings.Add(TimingSeconds);
 		}
 	}
 

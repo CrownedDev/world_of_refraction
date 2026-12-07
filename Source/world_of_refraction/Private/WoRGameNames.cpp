@@ -364,6 +364,26 @@ FText GetDefendedName(EDefenseType DefenseType, bool bPerfect)
     return FText::GetEmpty();
 }
 
+FText GetDefenseAttemptName(EDefenseAttemptResult Result)
+{
+    switch (Result)
+    {
+    case EDefenseAttemptResult::PerfectGuard:
+        return GetDefendedName(EDefenseType::Block, true);
+    case EDefenseAttemptResult::Guard:
+        return GetDefendedName(EDefenseType::Block, false);
+    case EDefenseAttemptResult::Dodge:
+        return GetDefendedName(EDefenseType::Dodge, false);
+    case EDefenseAttemptResult::TooEarly:
+        return LOCTEXT("DefenseAttempt_TooEarly", "Too early");
+    case EDefenseAttemptResult::TooLate:
+        return LOCTEXT("DefenseAttempt_TooLate", "Too late");
+    case EDefenseAttemptResult::NoDefence:
+        break;
+    }
+    return LOCTEXT("DefenseAttempt_NoDefence", "No defence");
+}
+
 FText GetFlawlessParryName()
 {
     return LOCTEXT("FlawlessParry", "Flawless Parry");

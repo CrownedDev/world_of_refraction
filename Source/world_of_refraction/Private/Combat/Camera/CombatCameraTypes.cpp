@@ -191,6 +191,23 @@ namespace CombatCameraTurnFit
 			{ return !CameraFraming::IsOnScreen(View, Fov, CameraFraming::DEFAULT_ASPECT, Point, FIT_SCREEN_MARGIN); });
 	}
 
+	// S-117: the hero's feet and head (its centre when the frame has no height)
+	TArray<FVector> GetFocusBody(const FCombatCameraFrame &Frame)
+	{
+		if (Frame.FocusHalfHeight <= 0.0f)
+		{
+			return {Frame.Focus};
+		}
+		const FVector Half = FVector::UpVector * Frame.FocusHalfHeight;
+		return {Frame.Focus - Half, Frame.Focus + Half};
+	}
+
+	float GetHeroScreenX(const FTransform &View, float Fov, const FVector &Focus)
+	{
+		FVector2D Screen;
+		return CameraFraming::ProjectToScreen(View, Fov, CameraFraming::DEFAULT_ASPECT, Focus, Screen) ? static_cast<float>(Screen.X) : 0.0f;
+	}
+
 	FTransform FitTurnView(const FCombatCameraFrame &Frame, const FVector &Location, const FVector &LookAt)
 	{
 		const FVector Offset = Location - Frame.Focus;
@@ -202,7 +219,7 @@ namespace CombatCameraTurnFit
 		};
 
 		TArray<FVector> Needed = Frame.Enemies;
-		Needed.Add(Frame.Focus);
+		Needed.Append(GetFocusBody(Frame));  // S-117: the whole hero
 		int32 Steps = 0;
 		while (Steps < MAX_ENEMY_FIT_STEPS && !AllOnScreen(ViewAt(Steps), Needed))
 		{
@@ -273,17 +290,17 @@ FTransform FCombatCameraRules::ComputeView(ECombatCameraMode Mode, ETurnViewStyl
 	}
 }
 
-float FCombatCameraRules::ComputeTurnFieldOfView(const FCombatCameraFrame &Frame, const FTransform &View)
+float FCombatCameraRules::ComputeTurnFieldOfView(const FCombatCameraFrame &Frame, const FTransform &View, bool bHoldHeroInBand)
 {
 	using namespace CombatCameraTurnFit;
 	TArray<FVector> Needed = Frame.Enemies;
-	Needed.Add(Frame.Focus);
+	Needed.Append(GetFocusBody(Frame));
 	TArray<FVector> WithMates = Needed;
 	WithMates.Append(Frame.PartyMates);
 	const TArray<FVector> &Fitted = AllOnScreen(View, WithMates) ? WithMates : Needed;
 	for (float Fov = TurnFieldOfViewFloor; Fov < DefaultFieldOfView; Fov += TurnFieldOfViewStep)
 	{
-		if (AllOnScreen(View, Fitted, Fov))
+		if (AllOnScreen(View, Fitted, Fov) && (!bHoldHeroInBand || GetHeroScreenX(View, Fov, Frame.Focus) >= -TurnHeroBandOuter))
 		{
 			return Fov;
 		}
