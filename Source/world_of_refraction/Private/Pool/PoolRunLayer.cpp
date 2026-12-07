@@ -95,6 +95,25 @@ namespace
         }
     }
 
+    // Q-525: only slotted skills count at a run's end
+    TSet<const UObject *> GetSlottedSkills(const FWornGear &Worn)
+    {
+        TSet<const UObject *> Slotted;
+        for (const FLoadoutSlot &Slot : Worn.Equipment)
+        {
+            for (const UAbilityData *Ability : Slot.AssignedAbilities)
+            {
+                Slotted.Add(Ability);
+            }
+            for (const USpellData *Spell : Slot.SpellOverrides)
+            {
+                Slotted.Add(Spell);
+            }
+        }
+        Slotted.Remove(nullptr);
+        return Slotted;
+    }
+
     FGuid SocketedEvolutionID(const FRuntimeAttachedItem &Attached)
     {
         return Attached.IsEvolution() ? Attached.Evolution.InstanceID : FGuid();
@@ -596,20 +615,7 @@ int32 UPoolSubsystem::SettleRunSkills(EPoolRunEnding Ending)
         {
             continue;
         }
-        // Q-525
-        TSet<const UObject *> Slotted;
-        for (const FLoadoutSlot &Slot : Worn->Equipment)
-        {
-            for (const UAbilityData *Ability : Slot.AssignedAbilities)
-            {
-                Slotted.Add(Ability);
-            }
-            for (const USpellData *Spell : Slot.SpellOverrides)
-            {
-                Slotted.Add(Spell);
-            }
-        }
-        Slotted.Remove(nullptr);
+        const TSet<const UObject *> Slotted = GetSlottedSkills(*Worn);
         SettleRunSkillList(Pair.Value.Spells, Run->Spells, Slotted, bKeepsFound, bDropsTier, InventoryConstants::MAX_LEARNED_SPELLS,
                            [](const FSpellInstance &I) -> const UObject * { return I.Spell; }, Kept, Lowered);
         SettleRunSkillList(Pair.Value.Abilities, Run->Abilities, Slotted, bKeepsFound, bDropsTier, InventoryConstants::MAX_LEARNED_ABILITIES,
@@ -621,6 +627,59 @@ int32 UPoolSubsystem::SettleRunSkills(EPoolRunEnding Ending)
                Kept, Lowered, GearTierLoss::RANKS_LOST_ON_LOST_RUN);
     }
     return Kept;
+}
+
+int32 UPoolSubsystem::HandOverRunLearnedSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly, EPoolRunEnding Ending)
+{
+    const FPoolSkills *From = CharacterSkills.Find(FromKey);
+    // only a run list that began tells what was learned in the run; without one, all it holds is its asset's own (Q-S83)
+    const FPoolSkills *FromHub = RunStartSkills.Find(FromKey);
+    const FWornGear *FromWorn = WornGear.Find(FromKey);
+    FPoolSkills *ToHub = RunStartSkills.Find(ToKey);
+    FPoolSkills *To = ToHub ? ToHub : CharacterSkills.Find(ToKey);
+    if (FromKey == ToKey || !From || !FromHub || !FromWorn || !To)
+    {
+        return 0;
+    }
+    // S-85b: learned in the run (not its own, not its kit's) and new to the host, so the Lost tier drop never lowers the host's own copy (Q-361c)
+    const auto LearnedHere = [&RunOnly](const UObject *Skill, bool bInFromHub, bool bHostKnows)
+    {
+        return Skill && !RunOnly.Contains(Skill) && !bInFromHub && !bHostKnows;
+    };
+    TArray<FSpellInstance> Spells;
+    for (const FSpellInstance &I : From->Spells)
+    {
+        const auto Same = [&I](const FSpellInstance &O) { return O.Spell == I.Spell; };
+        if (LearnedHere(I.Spell, FromHub->Spells.ContainsByPredicate(Same), To->Spells.ContainsByPredicate(Same)))
+        {
+            Spells.Add(I);
+        }
+    }
+    TArray<FAbilityInstance> Abilities;
+    for (const FAbilityInstance &I : From->Abilities)
+    {
+        const auto Same = [&I](const FAbilityInstance &O) { return O.Ability == I.Ability; };
+        if (LearnedHere(I.Ability, FromHub->Abilities.ContainsByPredicate(Same), To->Abilities.ContainsByPredicate(Same)))
+        {
+            Abilities.Add(I);
+        }
+    }
+    // ER-65h (Q-525): the same rule as the host's own found skills: only slotted ones, none on a quit, 3 tiers off (never below F) out of wipes
+    const TSet<const UObject *> Slotted = GetSlottedSkills(*FromWorn);
+    int32 Given = 0;
+    int32 Lowered = 0;
+    SettleRunSkillList(To->Spells, Spells, Slotted, Ending != EPoolRunEnding::Quit, Ending == EPoolRunEnding::Lost, InventoryConstants::MAX_LEARNED_SPELLS,
+                       [](const FSpellInstance &I) -> const UObject * { return I.Spell; }, Given, Lowered);
+    SettleRunSkillList(To->Abilities, Abilities, Slotted, Ending != EPoolRunEnding::Quit, Ending == EPoolRunEnding::Lost, InventoryConstants::MAX_LEARNED_ABILITIES,
+                       [](const FAbilityInstance &I) -> const UObject * { return I.Ability; }, Given, Lowered);
+    UE_LOG(LogTemp, Log, TEXT("[Pool] %s leaves at the run's end (%s): %d of %d skill(s) learned in the run go to %s's %s list (slotted only, Q-525), %d lowered %d tier(s)"),
+           *FromKey.ToString(), Ending == EPoolRunEnding::Lost ? TEXT("lost") : Ending == EPoolRunEnding::Quit ? TEXT("quit") : TEXT("kept"), Given, Spells.Num() + Abilities.Num(), *ToKey.ToString(), ToHub ? TEXT("hub") : TEXT("own"),
+           Lowered, GearTierLoss::RANKS_LOST_ON_LOST_RUN);
+    if (Given > 0)
+    {
+        OnPoolSkillsChanged.Broadcast(ToKey);
+    }
+    return Given;
 }
 
 int32 UPoolSubsystem::ApplyLostRunTierDrop(FName CharacterKey)

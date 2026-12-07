@@ -15,6 +15,7 @@
 #include "HAL/IConsoleManager.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryData.h"
+#include "Inventory/ItemTier.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
@@ -228,14 +229,52 @@ void FTrialClassDefaultsSpec::Define()
 		TestTrue(TEXT("and the second"), Pool->KnowsAbility(RecruitKey, SecondSkill));
 		TestTrue(TEXT("and its kit's starting skill"), Pool->KnowsAbility(RecruitKey, RecruitKitOnly));
 		UAbilityData *LearnedInRun = NewObject<UAbilityData>(GetTransientPackage());
-		TestTrue(TEXT("it learns a skill in the run"), Pool->LearnSkillCopy(RecruitKey, LearnedInRun));
+		UAbilityData *LearnedUnslotted = NewObject<UAbilityData>(GetTransientPackage());
+		TestTrue(TEXT("it learns two skills in the run"), Pool->LearnSkillCopy(RecruitKey, LearnedInRun) && Pool->LearnSkillCopy(RecruitKey, LearnedUnslotted));
+		FWornGear Slotting = *Worn;
+		Slotting.Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.Add(LearnedInRun);
+		Pool->SetWornGear(RecruitKey, Slotting);
 		TrialRun->FinishRun();  // a kept run's end: the hand-over, CloseRun (hub lists back, Q-523), then DismissRunMembers
 		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
 		const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
 		TestTrue(TEXT("the recruit has left"), Party && !Party->Members.ContainsByPredicate([Recruit](const FPartyMember &M) { return M.CharacterData == Recruit; }));
-		TestTrue(TEXT("the host keeps the skill it learned in the run (D-152, Q-361c)"), Pool->KnowsAbility(Key(), LearnedInRun));
+		TestTrue(TEXT("the host keeps the slotted skill it learned in the run (D-152, Q-361c)"), Pool->KnowsAbility(Key(), LearnedInRun));
+		TestFalse(TEXT("not the unslotted one (ER-65h, Q-525)"), Pool->KnowsAbility(Key(), LearnedUnslotted));
 		TestFalse(TEXT("the recruit's own skill doesn't reach the host"), Pool->KnowsAbility(Key(), AuthoredSkill));
 		TestFalse(TEXT("nor its kit skill (Q-S83)"), Pool->KnowsAbility(Key(), RecruitKitOnly));
+	});
+
+	It("S-85b: out of wipes a recruit's slotted run-learned skill reaches the host 3 tiers lower, never below F; a quit hands none (ER-65h, Q-525)", [this]()
+	{
+		if (!Pool) return;
+		const FName From = TEXT("Recruit");
+		UAbilityData *Strong = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *Weak = NewObject<UAbilityData>(GetTransientPackage());
+		Pool->BankSkills(Key(), {}, {});
+		Pool->BankSkills(From, {}, {});
+		TestTrue(TEXT("both run lists begin"), Pool->BeginRunSkills(Key(), {}, {}) && Pool->BeginRunSkills(From, {}, {}));
+		TestTrue(TEXT("it learns both in the run"), Pool->LearnSkillCopy(From, Strong) && Pool->LearnSkillCopy(From, Weak));
+		TMap<FName, FPoolSkills> Skills = Pool->GetCharacterSkills();
+		for (FAbilityInstance &Instance : Skills[From].Abilities)
+		{
+			Instance.Tier = Instance.Ability == Strong ? EItemTier::B_Tier : EItemTier::F_Tier;
+		}
+		Pool->RestoreCharacterSkills(Skills);
+		FWornGear Worn;
+		Worn.Equipment.AddDefaulted();
+		Worn.Equipment[0].AssignedAbilities = {Strong, Weak};
+		Pool->SetWornGear(From, Worn);
+
+		TestEqual(TEXT("a quit hands none"), Pool->HandOverRunLearnedSkills(From, Key(), {}, EPoolRunEnding::Quit), 0);
+		TestEqual(TEXT("out of wipes both go"), Pool->HandOverRunLearnedSkills(From, Key(), {}, EPoolRunEnding::Lost), 2);
+		const FPoolSkills *HostHub = Pool->GetRunStartSkills().Find(Key());
+		const FAbilityInstance *Got = HostHub ? HostHub->Abilities.FindByPredicate([Strong](const FAbilityInstance &I) { return I.Ability == Strong; }) : nullptr;
+		const FAbilityInstance *GotWeak = HostHub ? HostHub->Abilities.FindByPredicate([Weak](const FAbilityInstance &I) { return I.Ability == Weak; }) : nullptr;
+		if (!TestNotNull(TEXT("into the host's hub list"), Got) || !TestNotNull(TEXT("both"), GotWeak)) return;
+		TestEqual(TEXT("3 tiers lower"), static_cast<int32>(Got->Tier),
+				  static_cast<int32>(TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(EItemTier::B_Tier) - GearTierLoss::RANKS_LOST_ON_LOST_RUN)));
+		TestEqual(TEXT("an F stays F"), static_cast<int32>(GotWeak->Tier), static_cast<int32>(EItemTier::F_Tier));
+		TestEqual(TEXT("a second hand-over adds no copy (Q-361c)"), Pool->HandOverRunLearnedSkills(From, Key(), {}, EPoolRunEnding::Lost), 0);
 	});
 
 	It("starts the trial on the class kit whatever the hub wore; home gear stays owned at home", [this]()

@@ -9,6 +9,7 @@
 #include "Combat/Transition/BattleTransitionSubsystem.h"
 #include "Character/CombatCharacter.h"
 #include "Kismet/GameplayStatics.h"
+#include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerController.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
@@ -142,16 +143,16 @@ TArray<UEncounterComponent *> UEncounterComponent::GatherCaughtEncounters() cons
 	return Caught;
 }
 
-bool UEncounterComponent::IsAnotherWindowOpen() const
+const UEncounterComponent *UEncounterComponent::FindAnotherOpenWindow() const
 {
 	for (TObjectIterator<UEncounterComponent> It; It; ++It)
 	{
 		if (*It != this && It->bTriggered && It->GetWorld() == GetWorld())
 		{
-			return true;
+			return *It;
 		}
 	}
-	return false;
+	return nullptr;
 }
 
 UPartySessionSubsystem *UEncounterComponent::GetPartySession() const
@@ -170,15 +171,37 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 										UPrimitiveComponent *OtherComp, int32 OtherBodyIndex,
 										bool bFromSweep, const FHitResult &SweepResult)
 {
-	if (bTriggered || !OtherActor || OtherActor == GetOwner() || !IsPlayerCombatant(OtherActor) || IsAnotherWindowOpen())
+	if (!OtherActor || OtherActor == GetOwner())
 	{
+		return;
+	}
+	// S-85b: every overlap a player's pawn makes that starts no fight says why, so a field where nothing engages can be read from the log
+	const APawn *OtherPawn = Cast<APawn>(OtherActor);
+	if (!IsPlayerCombatant(OtherActor))
+	{
+		if (OtherPawn && OtherPawn->IsPlayerControlled())
+		{
+			UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s touched %s but is not a player character (no player CharacterData) - not engaging"),
+				   *OtherActor->GetName(), *GetOwner()->GetName());
+		}
+		return;
+	}
+	if (bTriggered)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s touched %s - its join window is already open"), *OtherActor->GetName(), *GetOwner()->GetName());
+		return;
+	}
+	if (const UEncounterComponent *Open = FindAnotherOpenWindow())
+	{
+		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s touched %s - held back: %s's join window is open"), *OtherActor->GetName(),
+			   *GetOwner()->GetName(), Open->GetOwner() ? *Open->GetOwner()->GetName() : *Open->GetName());
 		return;
 	}
 	// Q-S85: walking in for the Prism pile never starts a fight; a field strike (no overlapped component) still does
 	if (OverlappedComponent && APrismDropPickup::HoldsBackFight(OtherActor))
 	{
-		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s near the Prism pile - %s holds back"), *OtherActor->GetName(),
-			   *GetOwner()->GetName());
+		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s touched %s - held back by the Prism pile (beside it, or just taken)"),
+			   *OtherActor->GetName(), *GetOwner()->GetName());
 		return;
 	}
 
@@ -397,6 +420,8 @@ void UEncounterComponent::OnJoinWindowExpired()
 	TrialRun->EnterEncounter(ActiveTrial, BattlePartyData, OpposingPartyData, FightDifficulty, FightRank);
 	if (!TrialRun->HasPendingEncounter())
 	{
+		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s - the trial refused the fight (EnterEncounter left nothing pending) - re-arming"),
+			   *GetOwner()->GetName());
 		TrialRun->SetPendingEncounterSources({});
 		TrialRun->SetPendingEnemyTierSteps({});
 		TrialRun->SetPendingMiniBossSources({});

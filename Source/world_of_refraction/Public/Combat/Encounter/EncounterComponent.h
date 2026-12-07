@@ -117,7 +117,8 @@ private:
 
 	TArray<UEncounterComponent *> GatherCaughtEncounters() const;
 
-	bool IsAnotherWindowOpen() const;
+	/** The other encounter in this world whose join window is open (it holds every other back), or null. */
+	const UEncounterComponent *FindAnotherOpenWindow() const;
 
 	static bool IsPlayerCombatant(const AActor *Actor);
 

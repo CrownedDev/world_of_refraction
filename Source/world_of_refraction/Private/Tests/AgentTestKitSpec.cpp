@@ -6,7 +6,13 @@
 #include "Equipment/Rings/RingData.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryConstants.h"
+#include "Character/CharacterData.h"
+#include "Character/CombatCharacter.h"
 #include "Misc/AutomationTest.h"
+#include "Party/Party.h"
+#include "Party/PartySessionSubsystem.h"
+#include "Pool/PoolSubsystem.h"
+#include "Skills/Definitions/SpellData.h"
 #include "WoRTestWorld.h"
 
 BEGIN_DEFINE_SPEC(FAgentTestKitSpec, "WoR.Debug.GiveTestKit", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -39,6 +45,29 @@ void FAgentTestKitSpec::Define()
 		TestTrue(TEXT("test world created"), TestWorld.Create());
 		TestTrue(TEXT("refused with the reason"), WoRAgentTestKit::GiveTestKit(TestWorld.GetWorld(), {}).StartsWith(TEXT("no played character")));
 		TestTrue(TEXT("no world"), WoRAgentTestKit::GiveTestKit(nullptr, {}).StartsWith(TEXT("no played character")));
+	});
+
+	It("S-85b: wor.Debug.LearnSkill teaches a named party member a skill by its path, once", [this]()
+	{
+		FWoRTestWorld TestWorld;
+		TestTrue(TEXT("test world created"), TestWorld.Create());
+		UPartySessionSubsystem *Session = TestWorld.GetSubsystem<UPartySessionSubsystem>();
+		UPoolSubsystem *Pool = TestWorld.GetSubsystem<UPoolSubsystem>();
+		UParty *Party = Session ? Session->CreateSoloParty(nullptr, TSoftClassPtr<ACombatCharacter>()) : nullptr;
+		if (!TestNotNull(TEXT("party"), Party) || !TestNotNull(TEXT("pool"), Pool)) return;
+		UCharacterData *Learner = FWoRTestWorld::NewCharacterData();
+		Learner->Name = TEXT("Learner");
+		Party->Members.Empty();
+		Party->Members.AddDefaulted_GetRef().CharacterData = Learner;
+		const FName Key = UPoolSubsystem::GetCharacterKey(Learner);
+		Pool->BankSkills(Key, {}, {});
+		const USpellData *Spell = NewObject<USpellData>(GetTransientPackage());
+
+		TestTrue(TEXT("usage without both arguments"), WoRAgentTestKit::LearnSkill(TestWorld.GetWorld(), {TEXT("Learner")}).StartsWith(TEXT("usage")));
+		TestTrue(TEXT("an unknown member is named"), WoRAgentTestKit::LearnSkill(TestWorld.GetWorld(), {TEXT("Nobody"), Spell->GetPathName()}).StartsWith(TEXT("no party member")));
+		WoRAgentTestKit::LearnSkill(TestWorld.GetWorld(), {TEXT("learner"), Spell->GetPathName()});
+		TestTrue(TEXT("the member knows it"), Pool->KnowsSpell(Key, Spell));
+		TestTrue(TEXT("a second teach is refused"), WoRAgentTestKit::LearnSkill(TestWorld.GetWorld(), {TEXT("0"), Spell->GetPathName()}).Contains(TEXT("can't learn")));
 	});
 }
 

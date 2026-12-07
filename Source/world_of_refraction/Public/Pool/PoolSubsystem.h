@@ -425,8 +425,9 @@ public:
     // D-152, Q-361c
     int32 HandOverSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly = {});
     /** S-83b (D-152, Q-361c): at the run's end, before the hub lists are put back (Q-523), the skills a run member learned or found
-     *  in the run (not in its hub list, not RunOnly) join the host's hub list, one copy each; returns how many. */
-    int32 HandOverRunLearnedSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly);
+     *  in the run (not in its hub list, not RunOnly, new to the host) join the host's hub list by the host's own rule (ER-65h, Q-525):
+     *  slotted only, none on a quit, 3 tiers off out of wipes. Returns how many. Lives beside SettleRunSkills (PoolRunLayer.cpp). */
+    int32 HandOverRunLearnedSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly, EPoolRunEnding Ending);
     // D-154
     bool LearnSkillCopy(FName ToKey, const UObject *Skill);
     const TMap<FName, FPoolSkills> &GetCharacterSkills() const { return CharacterSkills; }
