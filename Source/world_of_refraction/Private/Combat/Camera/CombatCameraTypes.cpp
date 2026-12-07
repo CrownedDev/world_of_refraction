@@ -711,8 +711,24 @@ ECameraShotMoment FCombatCameraRules::ImpactMomentFor(int32 TargetCount)
 
 FCameraShot FCombatCameraRules::ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party)
 {
+	return ComputeFrontPushShot(Boss, Party, BossEntranceStartFront, BossEntranceEndFront, BossEntrancePushSeconds);
+}
+
+bool FCombatCameraRules::PlaysArmBeat(int32 ActivationDelay, bool bDeferredFire, bool bCasterIsEnemy, bool bCinematicsAllowed)
+{
+	return ActivationDelay > 0 && !bDeferredFire && bCasterIsEnemy && bCinematicsAllowed;
+}
+
+FCameraShot FCombatCameraRules::ComputeArmShot(const FVector &Caster, const TArray<FVector> &Party)
+{
+	return ComputeFrontPushShot(Caster, Party, ArmBeatStartFront, ArmBeatEndFront, ArmBeatPushSeconds);
+}
+
+FCameraShot FCombatCameraRules::ComputeFrontPushShot(const FVector &Subject, const TArray<FVector> &Party, float StartFrontMax, float EndFront,
+													 float PushSeconds)
+{
 	using namespace CombatCameraShots;
-	FVector PartyCentre = Boss + FVector::ForwardVector;
+	FVector PartyCentre = Subject + FVector::ForwardVector;
 	if (!Party.IsEmpty())
 	{
 		PartyCentre = FVector::ZeroVector;
@@ -722,17 +738,17 @@ FCameraShot FCombatCameraRules::ComputeBossEntranceShot(const FVector &Boss, con
 		}
 		PartyCentre /= Party.Num();
 	}
-	const FVector Forward = (PartyCentre - Boss).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FVector Forward = (PartyCentre - Subject).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
-	const float StartFront = Party.IsEmpty() ? BossEntranceStartFront
-											 : FMath::Min(BossEntranceStartFront, FVector::Dist2D(Boss, PartyCentre) * BossEntranceStartPartyShare);
+	const float StartFront = Party.IsEmpty() ? StartFrontMax
+											 : FMath::Min(StartFrontMax, FVector::Dist2D(Subject, PartyCentre) * BossEntranceStartPartyShare);
 	const FVector Offset = Right * NamedAttackSide + FVector::UpVector * NamedAttackHeight;
-	const FVector LookAt = Boss + FVector::UpVector * NamedAttackLookHeight;
+	const FVector LookAt = Subject + FVector::UpVector * NamedAttackLookHeight;
 	FCameraShot Shot;
 	Shot.FieldOfView = DefaultFieldOfView;
-	Shot.Start = LookFrom(Boss + Forward * StartFront + Offset, LookAt);
-	Shot.End = LookFrom(Boss + Forward * FMath::Min(BossEntranceEndFront, StartFront) + Offset, LookAt);
-	Shot.BlendSeconds = BossEntrancePushSeconds;
+	Shot.Start = LookFrom(Subject + Forward * StartFront + Offset, LookAt);
+	Shot.End = LookFrom(Subject + Forward * FMath::Min(EndFront, StartFront) + Offset, LookAt);
+	Shot.BlendSeconds = PushSeconds;
 	return Shot;
 }
 
