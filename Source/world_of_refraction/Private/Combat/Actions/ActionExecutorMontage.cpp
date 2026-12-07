@@ -572,8 +572,15 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 		}
 		if (!Skill->VFXArray.IsValidIndex(Index))
 		{
-			UE_LOG(LogTemp, Warning, TEXT("[Runner] VFX index %d out of range (%d entries)"),
-				   Index, Skill->VFXArray.Num());
+			// S-108b: a skill with no VFX entries sharing a montage that carries VFX notifies is normal, not a data gap
+			if (Skill->VFXArray.IsEmpty())
+			{
+				UE_LOG(LogTemp, Verbose, TEXT("[Runner] VFX notify %d skipped: %s has no VFX entries"), Index,
+					   *GetNameSafe(Skill));
+				return;
+			}
+			UE_LOG(LogTemp, Warning, TEXT("[Runner] VFX index %d out of range on %s (%d entries)"), Index,
+				   *GetNameSafe(Skill), Skill->VFXArray.Num());
 			return;
 		}
 		const EVFXRole Role = Skill->VFXArray[Index].Role;
