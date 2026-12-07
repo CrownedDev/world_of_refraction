@@ -71,6 +71,13 @@ void UCombatPresentationComponent::SendHeal(int32 Amount)
 	SendShown(Heal);
 }
 
+void UCombatPresentationComponent::SendDodge()
+{
+	FCombatHitShown Dodge;
+	Dodge.bDodged = true;
+	SendShown(Dodge);
+}
+
 void UCombatPresentationComponent::SendShown(const FCombatHitShown &Hit)
 {
 	const UWorld *World = GetWorld();
@@ -188,6 +195,10 @@ void UCombatPresentationComponent::Multicast_ShowHit_Implementation(const FComba
 	{
 		++HealsShown;
 	}
+	else if (Hit.bDodged)
+	{
+		++DodgesShown;
+	}
 	else
 	{
 		LastHitDamage = Hit.Amount;
@@ -239,9 +250,9 @@ void UCombatPresentationComponent::PlayLocally(UAnimMontage *Montage, float Play
 
 FString UCombatPresentationComponent::GetDebugString() const
 {
-	return FString::Printf(TEXT("%s: last montage %s (%d sent, %d received), %d hit(s) shown, last %d%s x%.2f; %d heal(s) shown; projectiles %d sent, %d flown; VFX %d sent, %d spawned; hit react last %s, %d played"),
+	return FString::Printf(TEXT("%s: last montage %s (%d sent, %d received), %d hit(s) shown, last %d%s x%.2f; %d heal(s) shown; %d dodge(s) shown; projectiles %d sent, %d flown; VFX %d sent, %d spawned; hit react last %s, %d played"),
 						   *GetNameSafe(GetOwner()), LastMontage.IsEmpty() ? TEXT("none") : *LastMontage, MontagesSent, MontagesReceived,
-						   HitsShown, LastHitDamage, bLastHitCritical ? TEXT(" (crit)") : TEXT(""), LastHitElementMultiplier, HealsShown,
+						   HitsShown, LastHitDamage, bLastHitCritical ? TEXT(" (crit)") : TEXT(""), LastHitElementMultiplier, HealsShown, DodgesShown,
 						   ProjectilesSent, ProjectilesFlown, VFXSent, VFXSpawned, HitReaction::ToString(LastHitReaction), HitReactionsPlayed);
 }
 
