@@ -1628,7 +1628,7 @@ void FCombatCameraDirectorSpec::Define()
 		Orchestrator->ForceEndCombat(ECombatState::Victory);
 	});
 
-	It("S-122: the next turn waits for a hit reaction still playing: no HUD and no menu request until it ends", [this]()
+	It("S-122: the next turn waits for a hit reaction still playing: no menu request until it ends; S-122b: the HUD stays up", [this]()
 	{
 		constexpr float HIT_REACTION_SECONDS = 0.5f;
 		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
@@ -1653,25 +1653,93 @@ void FCombatCameraDirectorSpec::Define()
 
 		Director->SetHitReactionSecondsForTests(HIT_REACTION_SECONDS);
 		const int32 RequestsBefore = Recorder->Requested.Num();
+		const int32 HudChangesBefore = Recorder->HudHidden.Num();
 		Orchestrator->OnActionCompleted();
 		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);
 		TestTrue(TEXT("the turn moved on"), Orchestrator->GetCurrentActor() != Ended);
-		TestTrue(TEXT("the HUD is hidden over the hit"), Director->IsArmBeatHidingHud() && Recorder->HudHidden.Num() > 0 && Recorder->HudHidden.Last());
+		TestTrue(TEXT("the camera holds the turn start over the hit"), Director->IsTurnStartHeld());
+		TestFalse(TEXT("S-122b: the HUD stays up (turn order, HP bars)"), Director->IsArmBeatHidingHud());
+		TestEqual(TEXT("S-122b: no HUD hide"), Recorder->HudHidden.Num(), HudChangesBefore);
 		TestTrue(TEXT("the next request is held"), Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("no menu over the hit"), Recorder->Requested.Num(), RequestsBefore);
 
 		Director->SetHitReactionSecondsForTests(0.0f);  // the reaction has played out
 		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
-		TestFalse(TEXT("the HUD is back"), Director->IsArmBeatHidingHud());
+		TestFalse(TEXT("the turn start has played"), Director->IsTurnStartHeld());
+		TestEqual(TEXT("S-122b: still no HUD hide"), Recorder->HudHidden.Num(), HudChangesBefore);
 		TestFalse(TEXT("the hold is released"), Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("the held request went out once"), Recorder->Requested.Num(), RequestsBefore + 1);
 
 		const int32 RequestsNoHit = Recorder->Requested.Num();
 		Orchestrator->OnActionCompleted();
 		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);
-		TestFalse(TEXT("no hit reaction playing: no hold"), Director->IsArmBeatHidingHud() || Orchestrator->IsHoldingForArmBeat());
+		TestFalse(TEXT("no hit reaction playing: no hold"), Director->IsTurnStartHeld() || Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("the request goes out at once"), Recorder->Requested.Num(), RequestsNoHit + 1);
 		Orchestrator->ForceEndCombat(ECombatState::Victory);
+	});
+
+	It("S-119c: the defend shot the plan and the hand-off share keeps the attacker clear of every other standing fighter", [this]()
+	{
+		constexpr float BODY_HALF_WIDTH = 45.0f; // matches CombatCameraDefence::BodyHalfWidth (CombatCameraTypes.cpp)
+		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		AActor *Mate = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		AActor *Blocker = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("setup"), Director && Executor && Hero && Foe && Mate && Blocker))
+		{
+			return;
+		}
+		const auto PlaceAt = [](AActor *Fighter, const FVector &Location)
+		{
+			if (!Fighter->GetRootComponent())  // test fighters are bare actors: no root, nothing to move
+			{
+				USceneComponent *Root = NewObject<USceneComponent>(Fighter);
+				Fighter->SetRootComponent(Root);
+				Root->RegisterComponent();
+			}
+			Fighter->SetActorLocation(Location);
+		};
+		const FVector AttackerAt(1450.0f, 0.0f, 0.0f);
+		PlaceAt(Hero, FVector::ZeroVector);
+		PlaceAt(Mate, FVector(0.0f, 300.0f, 0.0f));
+		PlaceAt(Foe, AttackerAt);
+		// the Breaker in front of the Ember, on the line the unchecked shot looks down
+		const FTransform Unchecked = FCombatCameraRules::ComputeDefenceView({FVector::ZeroVector}, AttackerAt);
+		PlaceAt(Blocker, FMath::Lerp(Unchecked.GetLocation(), AttackerAt, 0.7f) * FVector(1.0f, 1.0f, 0.0f));
+		Director->BeginCombat({Hero, Mate}, {Foe, Blocker}, Executor);
+
+		bool bOverShoulder = false;
+		const FTransform View = Director->ComputeDefendShotFor(Foe, {Hero}, AttackerAt, &bOverShoulder).End;
+		TestTrue(TEXT("over the defender's shoulder"), bOverShoulder);
+		TestTrue(TEXT("checked against the mate and the blocker (not the attacker or the defender)"),
+				 View.Equals(FCombatCameraRules::ComputeDefendShot({FVector::ZeroVector}, AttackerAt, {Mate->GetActorLocation(), Blocker->GetActorLocation()}).End));
+		const float HalfTan = FMath::Tan(FMath::DegreesToRadians(FCombatCameraRules::DefaultFieldOfView * 0.5f));
+		const auto BlockerHidesAttacker = [&](const FTransform &Shot)
+		{
+			const FVector Forward = Shot.GetRotation().GetForwardVector();
+			const float AttackerDepth = FVector::DotProduct(AttackerAt - Shot.GetLocation(), Forward);
+			const float BlockerDepth = FVector::DotProduct(Blocker->GetActorLocation() - Shot.GetLocation(), Forward);
+			FVector2D AttackerScreen;
+			FVector2D BlockerScreen;
+			if (BlockerDepth <= 0.0f || BlockerDepth >= AttackerDepth ||
+				!CameraFraming::ProjectToScreen(Shot, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, AttackerAt, AttackerScreen) ||
+				!CameraFraming::ProjectToScreen(Shot, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Blocker->GetActorLocation(), BlockerScreen))
+			{
+				return false;
+			}
+			const float Overlap = (BODY_HALF_WIDTH / AttackerDepth + BODY_HALF_WIDTH / BlockerDepth) / HalfTan;
+			return FMath::Abs(AttackerScreen.X - BlockerScreen.X) < Overlap;
+		};
+		TestTrue(TEXT("the unchecked view is hidden by the blocker (the setup matters)"), BlockerHidesAttacker(Unchecked));
+		TestFalse(TEXT("the checked view keeps the attacker clear of the blocker"), BlockerHidesAttacker(View));
+
+		if (UCharacterDataComponent *BlockerData = Blocker->FindComponentByClass<UCharacterDataComponent>())
+		{
+			BlockerData->bIsAlive = false;
+			TestTrue(TEXT("a fallen fighter blocks nothing"),
+					 Director->ComputeDefendShotFor(Foe, {Hero}, AttackerAt).End.Equals(FCombatCameraRules::ComputeDefendShot({FVector::ZeroVector}, AttackerAt, {Mate->GetActorLocation()}).End));
+		}
+		Director->EndCombat();
 	});
 
 	It("returns to the same hero's turn view between actions of one turn, through the wide, with no turn change (B-401, B-600g)", [this]()

@@ -375,6 +375,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 	{
 		CameraDirector->OnBossCinematicFinished.AddUniqueDynamic(this, &ACombatOrchestrator::HandleBossCinematicFinished);
 		CameraDirector->OnCinematicHudHidden.AddUniqueDynamic(this, &ACombatOrchestrator::HandleCinematicHudHidden);
+		CameraDirector->OnTurnStartHoldEnded.AddUniqueDynamic(this, &ACombatOrchestrator::HandleTurnStartHoldEnded);
 		CameraDirector->BeginCombat(LocalParty, OpposingParty, ActionExecutorRef);
 	}
 	WoRFightEntryTiming::Mark(TEXT("grid, weather and camera set"));
@@ -467,10 +468,20 @@ void ACombatOrchestrator::HandleCinematicHudHidden(bool bHudHidden)
 	}
 }
 
+void ACombatOrchestrator::HandleTurnStartHoldEnded()
+{
+	if (bHoldingForArmBeat && GetWorld())
+	{
+		// next tick, as for the arm beat: the camera has just handed the turn over
+		GetWorld()->GetTimerManager().SetTimerForNextTick(this, &ACombatOrchestrator::SendHeldArmBeatRequest);
+	}
+}
+
 void ACombatOrchestrator::SendHeldArmBeatRequest()
 {
 	// a boss cinematic that cut the beat sends it when it ends (HandleBossCinematicFinished)
-	if (!bHoldingForArmBeat || (CameraDirector && (CameraDirector->IsBossCinematicPlaying() || CameraDirector->IsArmBeatHidingHud())))
+	if (!bHoldingForArmBeat ||
+		(CameraDirector && (CameraDirector->IsBossCinematicPlaying() || CameraDirector->IsArmBeatHidingHud() || CameraDirector->IsTurnStartHeld())))
 	{
 		return;
 	}
@@ -478,7 +489,7 @@ void ACombatOrchestrator::SendHeldArmBeatRequest()
 	if (CombatState == ECombatState::InProgress && CurrentActor)
 	{
 		bWaitingForAsyncAction = false;
-		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] Arm beat over: %s's held action request goes out"), *CurrentActor->GetName());
+		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] Camera hold over: %s's held action request goes out"), *CurrentActor->GetName());
 		RequestActionFromActor(CurrentActor);
 	}
 }
@@ -1319,6 +1330,9 @@ void ACombatOrchestrator::ProceedWithTurnStart()
 		return;
 	}
 
+	// S-122b review: a request held for the last turn is moot; the camera can end that hold inside the broadcast below,
+	// and a leftover flag would send this turn's request a second time next tick
+	bHoldingForArmBeat = false;
 	OnActorTurnStarted.Broadcast(CurrentActor, CurrentTurnNumber);
 
 	// D-001
@@ -1859,11 +1873,13 @@ void ACombatOrchestrator::RequestActionFromActor(AActor *Actor)
 		return;
 	}
 
-	if (CameraDirector && CameraDirector->IsArmBeatHidingHud())
+	if (CameraDirector && (CameraDirector->IsArmBeatHidingHud() || CameraDirector->IsTurnStartHeld()))
 	{
-		bHoldingForArmBeat = true;  // S-107b: no command menu (and no AI pick) until the arm beat is over
+		// S-107b: no command menu (and no AI pick) until the arm beat is over; S-122b: or the camera's turn-start hold (HUD up)
+		bHoldingForArmBeat = true;
 		bWaitingForAsyncAction = true;
-		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] %s's action waits for the arm beat"), *Actor->GetName());
+		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] %s's action waits for the %s"), *Actor->GetName(),
+			   CameraDirector->IsArmBeatHidingHud() ? TEXT("arm beat") : TEXT("camera's turn-start hold"));
 		return;
 	}
 

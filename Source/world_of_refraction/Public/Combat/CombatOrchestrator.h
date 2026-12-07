@@ -605,13 +605,17 @@ private:
 	UFUNCTION()
 	void HandleCinematicHudHidden(bool bHudHidden);
 
+	/** S-122b: the camera's turn-start hold has played: a request held for it goes out. */
+	UFUNCTION()
+	void HandleTurnStartHoldEnded();
+
 	void ReleaseCombatResources();
 
 	bool bWaitingForAsyncAction = false;
 
 	bool bHoldingForBossOpening = false;
 	bool bHoldingForBossCinematic = false;
-	bool bHoldingForArmBeat = false;  // S-107b: the next action request waits for the arm beat (its HUD hide)
+	bool bHoldingForArmBeat = false;  // S-107b: the next action request waits for the arm beat (its HUD hide); S-122b: or the camera's turn-start hold
 	void SendHeldArmBeatRequest();
 	int32 PendingOpeningTeam = INDEX_NONE;
 
