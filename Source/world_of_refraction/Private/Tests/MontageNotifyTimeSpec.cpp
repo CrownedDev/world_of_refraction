@@ -84,6 +84,46 @@ void FMontageNotifyTimeSpec::Define()
 		TestEqual(TEXT("end follows"), Moved->EndLink.GetTime(), 1.0f + WINDOW_LENGTH);
 	});
 
+	It("S-101b: adds a Combat Notify of a family at a time, indexed after that family's notifies", [this]()
+	{
+		UAnimMontage *Montage = MakeMontage();
+		CastChecked<UCombatNotify>(Montage->Notifies[1].Notify)->Index = 1; // the fixture's two are both Impact0
+		TestEqual(TEXT("Impact accepted"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, 1.8f), FString());
+		TestEqual(TEXT("Cast accepted"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Cast, 0.1f), FString());
+		TestEqual(TEXT("four notifies"), Montage->Notifies.Num(), 4);
+		const UCombatNotify *Cast0 = Cast<UCombatNotify>(Montage->Notifies[0].Notify);
+		const UCombatNotify *Impact2 = Cast<UCombatNotify>(Montage->Notifies[3].Notify);
+		if (!TestNotNull(TEXT("the Cast sorts first"), Cast0) || !TestNotNull(TEXT("the Impact sorts last"), Impact2)) return;
+		TestTrue(TEXT("Cast family"), Cast0->Family == ECombatNotifyFamily::Cast);
+		TestTrue(TEXT("Cast colour, not the Impact default"), Cast0->NotifyColor != GetDefault<UCombatNotify>()->NotifyColor);
+		TestEqual(TEXT("first Cast is Cast0"), Cast0->Index, 0);
+		TestEqual(TEXT("third Impact is Impact2"), Impact2->Index, 2);
+		TestEqual(TEXT("at its time"), Montage->Notifies[3].GetTime(), 1.8f);
+		TestEqual(TEXT("named after its family and index"), Montage->Notifies[3].NotifyName, FName(TEXT("Impact2")));
+		TestTrue(TEXT("owned by the montage"), Impact2->GetOuter() == Montage);
+	});
+
+	It("S-101b: adds the first notify to a montage with none", [this]()
+	{
+		UAnimMontage *Montage = NewObject<UAnimMontage>(GetTransientPackage());
+		Montage->SetCompositeLength(MONTAGE_LENGTH);
+		TestEqual(TEXT("accepted"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, IMPACT_TIME), FString());
+		TestEqual(TEXT("one notify track"), Montage->AnimNotifyTracks.Num(), 1);
+		if (!TestEqual(TEXT("one notify"), Montage->Notifies.Num(), 1)) return;
+		TestEqual(TEXT("Impact0"), Montage->Notifies[0].NotifyName, FName(TEXT("Impact0")));
+	});
+
+	It("S-101b: refuses to add outside the montage, and changes nothing", [this]()
+	{
+		UAnimMontage *Montage = MakeMontage();
+		TestFalse(TEXT("before the start"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, -0.1f).IsEmpty());
+		TestFalse(TEXT("past the end"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, MONTAGE_LENGTH + 0.1f).IsEmpty());
+		TestFalse(TEXT("not a number"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, NAN).IsEmpty());
+		TestFalse(TEXT("before the family's last notify"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, 1.0f).IsEmpty());
+		TestEqual(TEXT("still two notifies"), Montage->Notifies.Num(), 2);
+		TestEqual(TEXT("another family may go earlier"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Cast, 1.0f), FString());
+	});
+
 	It("does not save a transient montage", [this]()
 	{
 		AddExpectedError(TEXT("is transient"), EAutomationExpectedErrorFlags::Contains, 1);
