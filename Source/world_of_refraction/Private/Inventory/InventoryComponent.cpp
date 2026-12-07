@@ -553,7 +553,7 @@ void UInventoryComponent::PushCustomLoadoutsToPool()
 bool UInventoryComponent::WearWornGear(FCombatLoadout &Active)
 {
     const UPoolSubsystem *Pool = SharedPool.Get();
-    const FWornGear *Worn = Pool && bKeepsCustomLoadouts ? Pool->GetWornGear(SharedGearKey) : nullptr;
+    const FWornGear *Worn = Pool && (bKeepsCustomLoadouts || bWearsRunRecord) ? Pool->GetWornGear(SharedGearKey) : nullptr;
     const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
     if (!Worn || !CharComp)
     {
@@ -581,7 +581,7 @@ void UInventoryComponent::WriteWornGear()
 {
     UPoolSubsystem *Pool = SharedPool.Get();
     const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-    if (!Pool || !bKeepsCustomLoadouts || bWornGearHeld || !CharComp || !CharComp->PartyMemberId.IsValid() ||
+    if (!Pool || !(bKeepsCustomLoadouts || bWearsRunRecord) || bWornGearHeld || !CharComp || !CharComp->PartyMemberId.IsValid() ||
         !GetOwner()->HasAuthority() || !SavedLoadouts.IsValidIndex(ActiveLoadoutIndex))
     {
         return;
@@ -1729,6 +1729,9 @@ bool UInventoryComponent::DrawSharedGear()
         }
     }
     bKeepsCustomLoadouts = !bRunOnly;
+    // only a record the run's kit wrote (a recruit on its class kit, a run-only member's Gate kit); never a hub record of the same character
+    bWearsRunRecord = bRunOnly && Pool->GetWornGear(Key) && Pool->GetClassDefaultKit(Key);
+    UE_LOG(LogTemp, Verbose, TEXT("[Inventory] %s: run-only %d, wears its run kit record %d (S-83c)"), *GetNameSafe(GetOwner()), bRunOnly, bWearsRunRecord);
 
     LinkLoadoutsToOwned();
     const int32 Stripped = StripUnownedGear();

@@ -188,6 +188,7 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
     ActiveTrial = Trial;
     GatherTrialVendorPool();
     BeatenEncounters.Reset();
+    FledEncounters.Reset();
     BeatenMiniBosses.Reset();
     FreePointSpots.Reset();  // D-289
     RunStartSpotBuys.Reset();
@@ -591,6 +592,7 @@ void UTrialRunSubsystem::FinishRun()
     VariationIndex = INDEX_NONE;
     TrialDifficulty = TrialGate::DEFAULT_DIFFICULTY;
     BeatenEncounters.Reset();
+    FledEncounters.Reset();
     BeatenMiniBosses.Reset();
     FreePointSpots.Reset();  // D-289
     RunStartSpotBuys.Reset();
@@ -1303,6 +1305,21 @@ void UTrialRunSubsystem::MarkPendingEncounterBeaten()
            PendingEncounterSources.Num(), BeatenEncounters.Num());
 }
 
+void UTrialRunSubsystem::MarkPendingEncountersFled()
+{
+    FledEncounters.Append(PendingEncounterSources);
+    UE_LOG(LogTemp, Log, TEXT("[TrialRun] fled %d map encounter(s): each holds its walk-in until the player steps out of its reach (S-83c)"),
+           PendingEncounterSources.Num());
+}
+
+void UTrialRunSubsystem::ReleaseWalkIn(FName EncounterId)
+{
+    if (FledEncounters.Remove(EncounterId) > 0)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[TrialRun] %s: the player stepped out, its walk-in starts a fight again (S-83c)"), *EncounterId.ToString());
+    }
+}
+
 bool UTrialRunSubsystem::CollectMemory(UMemoryData *Memory)
 {
     if (!Memory || RunMemories.Contains(Memory))
@@ -1530,11 +1547,11 @@ FString UTrialRunSubsystem::GetTrialRunString() const
         Found.Add(Entry.Value.ToString());
     }
     const FString EnemyRanks = FString::JoinBy(PendingEnemyRanks, TEXT(","), [](EEncounterRank Rank) { return UEnum::GetValueAsString(Rank); });
-    return FString::Printf(TEXT("TrialRun: active=%s (seed %d) | variation=%s | difficulty=%s (enemy x%.2f, payout x%.2f) | beaten=%d | map features found %d [%s] | items found %d (Pause's count) | memories %d | first strike=%s | zone tier %d (%s) | hub=%s | pending %d v %d (%s; per enemy [%s]) | return=%s"),
+    return FString::Printf(TEXT("TrialRun: active=%s (seed %d) | variation=%s | difficulty=%s (enemy x%.2f, payout x%.2f) | beaten=%d | fled, walk-in held=%d | map features found %d [%s] | items found %d (Pause's count) | memories %d | first strike=%s | zone tier %d (%s) | hub=%s | pending %d v %d (%s; per enemy [%s]) | return=%s"),
                            ActiveTrial ? *ActiveTrial->Name.ToString() : TEXT("<none>"), RunSeed,
                            Variation ? *Variation->Name.ToString() : TEXT("<none>"),
                            *TrialGate::GetDifficultyName(TrialDifficulty).ToString(), GetEnemyStrengthMultiplier(),
-                           GetPayoutMultiplier(), BeatenEncounters.Num(), Found.Num(),
+                           GetPayoutMultiplier(), BeatenEncounters.Num(), FledEncounters.Num(), Found.Num(),
                            *FString::Join(Found, TEXT("; ")), RunItemsFound, RunMemories.Num(), *UEnum::GetValueAsString(PendingFirstStrike), PendingZone.Tier,
                            PendingZone.LootPool.IsValid() ? *PendingZone.LootPool.ToString()
                                                           : *FString::Printf(TEXT("the trial's pool %s"), *TrialPool::GetPoolTag(ActiveTrial, PendingZone).ToString()),
