@@ -47,6 +47,8 @@ namespace WoRReturnFade
 		EPhase Phase = EPhase::Idle;
 		double PhaseStart = 0.0;
 		int32 UpdatesInPhase = 0;
+		/** S-109c: when the settle's frames started counting (the load, or the loading card going). */
+		double FramesStart = 0.0;
 
 		void Start(double Now);
 
@@ -54,7 +56,8 @@ namespace WoRReturnFade
 		bool MapLoaded(double Now);
 
 		/** Moves on by time (called once a frame); true when the phase changed. S-109: while bCardShown (the loading card is
-		 *  up, as at a run's end) the settle waits, so the fade in starts as the card goes, not behind it. */
+		 *  up, as at a run's end) the settle waits, so the fade in starts as the card goes, not behind it. S-109c: its cut and
+		 *  uncut frames start over as the card goes, so exposure lands on the hub's frames just before the fade in. */
 		bool Update(double Now, bool bCardShown = false);
 
 		/** The travel failed: fade back in now. False unless the screen is black. */
