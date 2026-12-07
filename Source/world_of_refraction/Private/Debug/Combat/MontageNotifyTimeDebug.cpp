@@ -72,6 +72,48 @@ namespace
 			   bSaved ? TEXT("saved") : TEXT("NOT saved (see the log above)"), *WoRMontageNotifyTime::GetNotifiesString(*Montage));
 	}
 
+	void AddNotifyCommand(const TArray<FString> &Args)
+	{
+		const int64 Family = Args.Num() == 3 ? StaticEnum<ECombatNotifyFamily>()->GetValueByNameString(Args[1]) : INDEX_NONE;
+		if (Family == INDEX_NONE || !Args[2].IsNumeric())
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Usage: wor.Anim.AddNotify <montage path> <Impact|Cast|VFX|SFX> <seconds>"));
+			return;
+		}
+		UAnimMontage *Montage = LoadMontage(Args[0]);
+		if (!Montage)
+		{
+			return;
+		}
+		const FString Refusal = WoRMontageNotifyTime::AddCombatNotify(*Montage, static_cast<ECombatNotifyFamily>(Family), FCString::Atof(*Args[2]));
+		if (!Refusal.IsEmpty())
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Refused: %s"), *Refusal);
+			return;
+		}
+		const bool bSaved = WoRMontageNotifyTime::SaveMontage(*Montage);
+		UE_LOG(LogWoR, Display, TEXT("[NotifyTime] %s notify added at %s s; %s\n%s"), *Args[1], *Args[2],
+			   bSaved ? TEXT("saved") : TEXT("NOT saved (see the log above)"), *WoRMontageNotifyTime::GetNotifiesString(*Montage));
+	}
+
+	/** Empty when [Seconds, Seconds + Duration] fits inside the montage, else why not. */
+	FString GetTimeRefusal(const UAnimMontage &Montage, float Seconds, float Duration)
+	{
+		const float Length = Montage.GetPlayLength();
+		if (FMath::IsFinite(Seconds) && Seconds >= 0.0f && Seconds + Duration <= Length + UE_KINDA_SMALL_NUMBER)
+		{
+			return FString();
+		}
+		return FString::Printf(TEXT("%.3f s%s is outside %s (0 to %.3f s)"), Seconds,
+							   Duration > 0.0f ? *FString::Printf(TEXT(" + its %.3f s duration"), Duration) : TEXT(""), *Montage.GetName(), Length);
+	}
+
+	FAutoConsoleCommand GAddNotifyCmd(
+		TEXT("wor.Anim.AddNotify"),
+		TEXT("EDITOR (S-101b): <montage path> <Impact|Cast|VFX|SFX> <seconds> - add a Combat Notify of that family at that time and save the montage. ")
+			TEXT("Its index follows that family's existing notifies; refuses a time outside the montage."),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&AddNotifyCommand));
+
 	FAutoConsoleCommand GListNotifiesCmd(
 		TEXT("wor.Anim.ListNotifies"),
 		TEXT("EDITOR (S-97): <montage path> - list its notifies: index, class, name, time, duration, a Combat Notify's telegraph lead."),
@@ -112,11 +154,10 @@ FString WoRMontageNotifyTime::SetNotifyTime(UAnimMontage &Montage, int32 Index, 
 	}
 	FAnimNotifyEvent &Event = Montage.Notifies[Index];
 	const float Duration = Event.GetDuration();
-	const float Length = Montage.GetPlayLength();
-	if (!FMath::IsFinite(Seconds) || Seconds < 0.0f || Seconds + Duration > Length + UE_KINDA_SMALL_NUMBER)
+	const FString Refusal = GetTimeRefusal(Montage, Seconds, Duration);
+	if (!Refusal.IsEmpty())
 	{
-		return FString::Printf(TEXT("%.3f s%s is outside %s (0 to %.3f s)"), Seconds,
-							   Duration > 0.0f ? *FString::Printf(TEXT(" + its %.3f s duration"), Duration) : TEXT(""), *Montage.GetName(), Length);
+		return Refusal;
 	}
 	Montage.Modify();
 	Event.Link(&Montage, Seconds);
@@ -127,6 +168,51 @@ FString WoRMontageNotifyTime::SetNotifyTime(UAnimMontage &Montage, int32 Index, 
 		Event.EndLink.Link(&Montage, Seconds + Duration);
 		Event.EndTriggerTimeOffset = GetTriggerTimeOffsetForType(Montage.CalculateOffsetForNotify(Seconds + Duration));
 	}
+	Montage.RefreshCacheData();
+	Montage.MarkPackageDirty();
+	return FString();
+}
+
+FString WoRMontageNotifyTime::AddCombatNotify(UAnimMontage &Montage, ECombatNotifyFamily Family, float Seconds)
+{
+	const FString Refusal = GetTimeRefusal(Montage, Seconds, 0.0f);
+	if (!Refusal.IsEmpty())
+	{
+		return Refusal;
+	}
+	// The index is the family's array position, so a new notify must come after the family's others in time.
+	int32 NextIndex = 0;
+	for (const FAnimNotifyEvent &Existing : Montage.Notifies)
+	{
+		const UCombatNotify *Combat = Cast<UCombatNotify>(Existing.Notify);
+		if (!Combat || Combat->Family != Family)
+		{
+			continue;
+		}
+		if (Existing.GetTime() > Seconds)
+		{
+			return FString::Printf(TEXT("%.3f s is before %s at %.3f s: add a family's notifies in time order"), Seconds,
+								   *Existing.NotifyName.ToString(), Existing.GetTime());
+		}
+		NextIndex = FMath::Max(NextIndex, Combat->Index + 1);
+	}
+	Montage.Modify();
+	if (Montage.AnimNotifyTracks.IsEmpty())
+	{
+		Montage.AnimNotifyTracks.Add(FAnimNotifyTrack(TEXT("1"), FLinearColor::White));
+	}
+	UCombatNotify *Notify = NewObject<UCombatNotify>(&Montage, NAME_None, RF_Transactional);
+	Notify->Family = Family;
+	Notify->Index = NextIndex;
+	Notify->PostEditChange(); // the family colour is set only in the constructor and on an edit
+	FAnimNotifyEvent &Event = Montage.Notifies.AddDefaulted_GetRef();
+	Event.Notify = Notify;
+	Event.NotifyName = FName(Notify->GetNotifyName());
+	Event.Guid = FGuid::NewGuid();
+	Event.TrackIndex = 0;
+	Event.Link(&Montage, Seconds);
+	Event.TriggerTimeOffset = GetTriggerTimeOffsetForType(Montage.CalculateOffsetForNotify(Seconds));
+	Notify->OnAnimNotifyCreatedInEditor(Event);
 	Montage.RefreshCacheData();
 	Montage.MarkPackageDirty();
 	return FString();
