@@ -19,7 +19,8 @@ namespace WoRFightEffects
 	/** S-87: a fighter's guard/parry/dodge effects, and a boss's opening and phase cinematics and phase-added skills. */
 	WORLD_OF_REFRACTION_API TArray<FSoftObjectPath> GatherFighterPaths(const UCosmeticsData *Cosmetics, const UBossData *Boss);
 
-	WORLD_OF_REFRACTION_API TSharedPtr<FStreamableHandle> Preload(const TArray<FSoftObjectPath> &Paths);
+	/** S-90: with a World, each loaded Niagara system also spawns once out of sight, so its first real use does not set it up. */
+	WORLD_OF_REFRACTION_API TSharedPtr<FStreamableHandle> Preload(const TArray<FSoftObjectPath> &Paths, UWorld *World = nullptr);
 
 	/** S-7b: every asset a battle map hard-references, not the map itself (a held world would outlive its map). */
 	WORLD_OF_REFRACTION_API TArray<FSoftObjectPath> GatherLevelAssets(const TSoftObjectPtr<UWorld> &Level);
