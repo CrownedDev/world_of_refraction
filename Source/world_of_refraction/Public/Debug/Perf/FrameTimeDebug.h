@@ -47,6 +47,10 @@ namespace WoRHitchLog
 
 	WORLD_OF_REFRACTION_API void Note(const FString &What);
 
+	/** S-105: the agent tool took a picture this frame. Noted as "agent screenshot"; the fight report leaves the frame
+	 *  out of its numbers (the [Hitch] line still lists it). */
+	WORLD_OF_REFRACTION_API void NoteAgentScreenshot();
+
 	WORLD_OF_REFRACTION_API void SetOn(bool bOn);
 
 	/** The hitch line for a frame of FrameMs with these notes; empty under the 50 ms mark. */
