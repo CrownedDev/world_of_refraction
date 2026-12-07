@@ -899,9 +899,11 @@ TArray<FPieMenuButtonData> UCombatCommandMenuSubsystem::BuildMainMenuButtons() c
     FPieMenuButtonData Attack = CreateAttackButton();
     if (!CurrentCapabilities.bCanAttack)
     {
-        Attack = FPieMenuButtonData::MakeDisabledButton(Attack.ButtonID, Attack.DisplayName,
-                                                        NSLOCTEXT("CombatCommandMenu", "NoAttack", "No weapon to attack with."),
-                                                        EPieMenuCategory::Attack);
+        // S-85: armed with a weapon that has no attack of its own yet (test bows and guns, D-247)
+        const FText Reason = CurrentCapabilities.ActiveWeaponName.IsEmpty()
+                                 ? NSLOCTEXT("CombatCommandMenu", "NoAttack", "No weapon to attack with.")
+                                 : NSLOCTEXT("CombatCommandMenu", "WeaponNoAttack", "This weapon has no attack yet.");
+        Attack = FPieMenuButtonData::MakeDisabledButton(Attack.ButtonID, Attack.DisplayName, Reason, EPieMenuCategory::Attack);
     }
     Buttons.Add(Attack);
 

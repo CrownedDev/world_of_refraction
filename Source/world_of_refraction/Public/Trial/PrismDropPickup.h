@@ -27,7 +27,6 @@ public:
 	static int32 CountIn(const UWorld *World);
 	// Q-S85: true while Pawn is near an untaken pile, or for a short grace after the pile is taken
 	static bool HoldsBackFight(const AActor *Pawn);
-	bool IsTaken() const { return bTaken; }
 
 protected:
 	virtual void BeginPlay() override;
