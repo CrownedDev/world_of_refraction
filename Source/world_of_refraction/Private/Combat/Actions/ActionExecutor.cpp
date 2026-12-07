@@ -1181,6 +1181,10 @@ void UActionExecutor::ExecuteActionAsync(AActor *Actor, const FAction &InAction,
 	// place (the interim). The snapshot lives on the runner now — the component
 	// is gone (SC-D); the snapshot target/arena-center are no longer recorded
 	// (they were never read by the warp-return).
+	if (FallenDashActor.Get() == Actor)
+	{
+		EndFallenHomeDash();  // S-107: still moving home from its last action: it lands at its slot before this one starts
+	}
 	GridPosition = Actor->GetActorLocation();
 	GridRotation = Actor->GetActorRotation();
 	bHasGridPosition = true;

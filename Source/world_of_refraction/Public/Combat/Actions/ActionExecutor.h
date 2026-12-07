@@ -1353,10 +1353,18 @@ private:
 	/** Every end of an action calls this for the actor: a fallen one away from its slot moves back quickly,
 	 *  then its downed pose plays there; anyone else just has its held fall released. */
 	void BringFallenHome(AActor *Actor);
+	/** S-107: further than this from its slot at the end of its montage chain, a standing attacker is brought home. */
+	static constexpr float STANDING_HOME_TOLERANCE = 10.0f;
+	/** S-107: the end of a montage chain: a standing attacker still away from its slot (a warped attack with no return
+	 *  animation) moves back the same quick way, with a warning naming the skill so the missing data shows. */
+	void BringStandingHome(AActor *Actor, const USkillDataBase *EndedSkill);
+	void StartHomeDash(AActor *Actor, bool bFallen);
 	void StepFallenHomeDash();
 	void EndFallenHomeDash();
 
 	TWeakObjectPtr<AActor> FallenDashActor;
+	/** S-107: the move is a fallen actor's (a revive lands it at once); false: a standing attacker's */
+	bool bDashForFallen = true;
 	FVector FallenDashStart = FVector::ZeroVector;
 	FVector FallenDashEnd = FVector::ZeroVector;
 	float FallenDashStartTime = 0.0f;
