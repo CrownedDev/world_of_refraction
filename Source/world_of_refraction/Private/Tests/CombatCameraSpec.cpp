@@ -29,6 +29,7 @@
 #include "Combat/CombatPlayerController.h"
 #include "Blueprint/UserWidget.h"
 #include "Camera/CameraActor.h"
+#include "Engine/EngineTypes.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
 #include "UObject/StrongObjectPtr.h"
@@ -1172,6 +1173,21 @@ void FCombatCameraSpec::Define()
 						  R::VerticalHalfTanFromProjection(1.0f / ViewHalfTan, R::DefaultFieldOfView, NARROW_SHOT_FOV),
 						  R::GetVerticalHalfTan(NARROW_SHOT_FOV, GAME_ASPECT, bKeepsHorizontalFov), FILL_TOLERANCE);
 			}
+
+			// S-107e: the combat lens decides, not whichever camera holds the view (PIE logged 0.562 arm beat, 0.750 entrance)
+			const FIntPoint FullHd(1920, 1080);
+			const FIntPoint WideEditor(1653, 580);
+			const float LensHalfTan = R::GetLensVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, FullHd, AspectRatio_MaintainYFOV);
+			TestEqual(TEXT("S-107e: a 16:9 lens at 1080p, vertical kept: tan 45 / (16/9), the arm beat's 0.562"), LensHalfTan, 0.5625f, FILL_TOLERANCE);
+			TestEqual(TEXT("S-107e: the vertical kept goes through the lens's aspect: any viewport gives the same"),
+					  R::GetLensVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, WideEditor, AspectRatio_MaintainYFOV), LensHalfTan, FILL_TOLERANCE);
+			TestEqual(TEXT("S-107e: a 4:3 lens gives the entrance's wrong 0.750"),
+					  R::GetLensVerticalHalfTan(R::DefaultFieldOfView, 4.0f / 3.0f, FullHd, AspectRatio_MaintainYFOV), 0.75f, FILL_TOLERANCE);
+			TestEqual(TEXT("S-107e: the horizontal kept goes through the viewport's aspect"),
+					  R::GetLensVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, WideEditor, AspectRatio_MaintainXFOV),
+					  R::GetVerticalHalfTan(R::DefaultFieldOfView, 1653.0f / 580.0f, true), FILL_TOLERANCE);
+			TestEqual(TEXT("S-107e: no viewport: the 16:9 fallback"),
+					  R::GetLensVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, FIntPoint::ZeroValue, AspectRatio_MaintainYFOV), LensHalfTan, FILL_TOLERANCE);
 		});
 
 		It("keeps each phase's cinematic with its phase", [this]()
