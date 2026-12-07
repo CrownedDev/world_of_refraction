@@ -17,6 +17,10 @@ FSavedAssetRef FSavedAssetRef::Make(const UObject *Asset)
 
 UObject *FSavedAssetRef::Resolve() const
 {
+	if (!Id.IsValid() && Path.IsNull())
+	{
+		return nullptr;  // S-120: nothing was saved here (an empty slot, no evolution item)
+	}
 	if (Id.IsValid() && UAssetManager::IsInitialized())
 	{
 		const FSoftObjectPath IdPath = UAssetManager::Get().GetPrimaryAssetPath(Id);

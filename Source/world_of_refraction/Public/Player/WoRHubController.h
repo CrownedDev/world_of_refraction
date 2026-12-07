@@ -159,6 +159,9 @@ private:
 
 	double FieldAttackPressTime = 0.0;
 	bool bFieldAttackPressed = false;
+
+	/** S-120: the interact action's Triggered is logged once per press (it repeats while E is held). */
+	bool bInteractTriggerLogged = false;
 	// D-218
 	bool bFieldSourcePressed = false;
 	FTimerHandle FieldWheelOpenTimer;
@@ -204,6 +207,9 @@ private:
 	void StepFieldWheelPiece(int32 Delta);
 
 	void HandleInteractPressed(const FInputActionValue &Value);
+
+	/** S-120: logs that the interact action triggered (the packaged game showed no Interact line at all). */
+	void HandleInteractTriggered(const FInputActionValue &Value);
 	void HandleFieldMovementSkill(const FInputActionValue &Value);
 	void HandleFieldAttackStarted(const FInputActionValue &Value);
 	void HandleFieldAttackCompleted(const FInputActionValue &Value);
