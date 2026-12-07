@@ -831,6 +831,9 @@ private:
 	void PlayRitualStep(AActor *Actor, USkillDataBase *Skill);
 	void PlaySkillStep(AActor *Actor, USkillDataBase *Skill);
 	void PlayReturnStep(AActor *Actor, USkillDataBase *Skill);
+	/** S-109b: an item's use animation plays as the chain's one and last leg, so its end finishes the action (the chain's
+	 *  montage guard ignored it before: the action waited for the 5 s failsafe). */
+	void PlayItemMontage(AActor *Actor, UAnimMontage *Montage);
 	void FinishMontageChain(AActor *Actor);
 
 	/** Complete a deferred ARM turn (2b): the ritual-cast montage ended (or was
