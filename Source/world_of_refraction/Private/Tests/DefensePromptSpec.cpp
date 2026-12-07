@@ -9,6 +9,8 @@
 #include "Components/Border.h"
 #include "Combat/Defense/DefenseSystem.h"
 #include "Combat/Defense/EDefenseType.h"
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Engine/Texture2D.h"
 #include "UI/Combat/DefensePromptWidget.h"
 #include "UI/WoRIconTable.h"
@@ -109,14 +111,26 @@ void FDefensePromptSpec::Define()
 		TestEqual(TEXT("a dodge reads Dodge!"), Prompt->GetShownText().ToString(), FString(TEXT("Dodge!")));
 	});
 
-	It("S-119: once any impact was judged the close shows no word (each hit showed its S-118 word); else the close's own result", [this]()
+	It("S-118b: a party defender's window close shows no word: the old Late / Missed / Guard! label is retired (each hit shows its own)", [this]()
 	{
-		FDefenseResult PressedClose = Outcome(true, EDefenseType::Block);
-		PressedClose.bWasInWindow = true;
-		TestFalse(TEXT("one impact judged (it landed): no close word, no Missed"), UDefensePromptWidget::GetShownResult(Outcome(false, EDefenseType::None), 1).IsSet());
-		TestFalse(TEXT("every impact judged: no close word"), UDefensePromptWidget::GetShownResult(PressedClose, 2).IsSet());
-		const TOptional<FDefenseResult> Own = UDefensePromptWidget::GetShownResult(PressedClose, 0);
-		TestTrue(TEXT("no impact judged: the close's own result"), Own.IsSet() && Own->bSuccess && Own->DefenseType == EDefenseType::Block);
+		AActor *Hero = TestWorld->SpawnCombatant(NewObject<UCharacterData>(GetTransientPackage()), /*bAIControlled=*/true);  // a pawn
+		UCharacterDataComponent *HeroData = Hero ? Hero->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		UDefensePromptWidget *Prompt = MakePrompt();
+		if (!TestNotNull(TEXT("a pawn hero"), HeroData) || !TestNotNull(TEXT("the prompt"), Prompt))
+		{
+			return;
+		}
+		HeroData->bPlayerDriven = true;
+		FDefenseResult LatePress = Outcome(false, EDefenseType::None);
+		LatePress.bWasInWindow = true;
+		for (const FDefenseResult &Close : {LatePress, Outcome(false, EDefenseType::None), Outcome(true, EDefenseType::Block)})
+		{
+			Prompt->ShowCue(Hero, 1.0f);
+			Prompt->HandleDefenseWindowClosed(Hero, Close);
+			TestTrue(TEXT("hidden at the close"), Prompt->GetVisibility() == ESlateVisibility::Collapsed);
+			const FString Shown = Prompt->GetShownText().ToString();
+			TestTrue(*FString::Printf(TEXT("no close word (shows \"%s\")"), *Shown), Shown != TEXT("Late") && Shown != TEXT("Missed") && !Shown.EndsWith(TEXT("!")));
+		}
 	});
 
 	It("S-93: the close's word for a press whose hit landed reads Late; no press reads Missed", [this]()
