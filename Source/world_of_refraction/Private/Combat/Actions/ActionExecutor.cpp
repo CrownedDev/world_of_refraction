@@ -3912,7 +3912,7 @@ void UActionExecutor::SpawnProjectileActor(
 		if (FlightSpeed > 0.0f)
 		{
 			// S-17. shortcut: a straight flight at launch speed; a projectile that curves or changes speed lands off its cue.
-			const float FlightSeconds = FVector::Dist(Caster->GetActorLocation(), Target->GetActorLocation()) / FlightSpeed;
+			const float FlightSeconds = FVector::Dist(Projectile->GetActorLocation(), Target->GetActorLocation()) / FlightSpeed;  // S-112: from the hand
 			ScheduleDefenseCue(Target, FlightSeconds);
 			if (const UWorld *World = GetWorld())
 			{
