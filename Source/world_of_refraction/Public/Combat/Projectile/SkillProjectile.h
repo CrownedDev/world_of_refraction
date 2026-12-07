@@ -60,6 +60,13 @@ struct WORLD_OF_REFRACTION_API FCosmeticProjectileLaunch
 
 	UPROPERTY()
 	float VisualScale = 1.0f;
+
+	/** S-112: where the server's projectile left from (the casting hand), so the copy starts there too. */
+	UPROPERTY()
+	FVector Origin = FVector::ZeroVector;
+
+	UPROPERTY()
+	bool bHasOrigin = false;
 };
 
 /**
@@ -140,6 +147,9 @@ protected:
     UPROPERTY(BlueprintReadOnly, Category = "Config")
     FVector TargetLocation;
 
+    /** S-112: where it left from (GetLaunchOrigin, or the server's for a cosmetic copy). */
+    FVector LaunchOrigin = FVector::ZeroVector;
+
     /** Travel speed (units/second) */
     UPROPERTY(BlueprintReadOnly, Category = "Config")
     float Speed;
@@ -218,6 +228,16 @@ public:
     void Launch();
 
     FCosmeticProjectileLaunch MakeCosmeticLaunch() const;
+
+    /** S-112: the right hand, where a projectile leaves from when its skill names no caster socket. */
+    static const FName DEFAULT_LAUNCH_SOCKET;
+
+    /** S-112: the socket a projectile leaves from: the skill's Muzzle VFX entry's caster socket (where its cast flash plays), else
+     *  DEFAULT_LAUNCH_SOCKET, of those the caster's mesh has; NAME_None = the caster's capsule centre. */
+    static FName ChooseLaunchSocket(const USkillDataBase *Skill, TFunctionRef<bool(FName)> HasSocket);
+
+    /** S-112: where a projectile from Caster leaves, read now (at the Cast notify), so it follows the animation. */
+    static FVector GetLaunchOrigin(const AActor *Caster, const USkillDataBase *Skill);
 
     void InitializeCosmetic(AActor *InCaster, const FCosmeticProjectileLaunch &InLaunch);
 
