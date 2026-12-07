@@ -1,7 +1,96 @@
 
 #include "Debug/Perf/FrameTimeDebug.h"
 
+#include "Debug/Perf/FrameTimeStats.h"
+
+namespace
+{
+	constexpr int32 MAX_HITCH_NOTES = 12;
+}
+
+FString WoRHitchLog::FormatHitch(double FrameMs, const TArray<FString> &Notes, const FString &LastNote)
+{
+	if (FrameMs <= WoRFrameTime::STUTTER_FRAME_MS)
+	{
+		return FString();
+	}
+	TArray<FString> Shown(Notes.GetData(), FMath::Min(Notes.Num(), MAX_HITCH_NOTES));
+	const FString More = Notes.Num() > MAX_HITCH_NOTES ? FString::Printf(TEXT(" (+%d more)"), Notes.Num() - MAX_HITCH_NOTES) : FString();
+	const FString Ran = Shown.IsEmpty() ? FString::Printf(TEXT("nothing noted (last: %s)"), LastNote.IsEmpty() ? TEXT("none") : *LastNote)
+										: FString::Join(Shown, TEXT("; ")) + More;
+	return FString::Printf(TEXT("[Hitch] %.0f ms frame: %s"), FrameMs, *Ran);
+}
+
 #if !UE_BUILD_SHIPPING
+
+#include "HAL/IConsoleManager.h"
+#include "HAL/PlatformTime.h"
+#include "Misc/CoreDelegates.h"
+#include "WoRLog.h"
+
+namespace
+{
+	TArray<FString> GHitchNotes;
+	FString GLastHitchNote;
+	double GHitchLastFrameSeconds = 0.0;
+	FDelegateHandle GHitchFrameHandle;
+
+	void OnHitchFrame()
+	{
+		const double Now = FPlatformTime::Seconds();
+		const double FrameMs = (Now - GHitchLastFrameSeconds) * WoRFrameTime::MS_PER_SECOND;
+		GHitchLastFrameSeconds = Now;
+		const FString Line = WoRHitchLog::FormatHitch(FrameMs, GHitchNotes, GLastHitchNote);
+		if (!Line.IsEmpty())
+		{
+			UE_LOG(LogWoR, Log, TEXT("%s"), *Line);
+		}
+		if (!GHitchNotes.IsEmpty())
+		{
+			GLastHitchNote = GHitchNotes.Last();
+		}
+		GHitchNotes.Reset();
+	}
+
+	TAutoConsoleVariable<bool> CVarHitchLog(
+		TEXT("wor.Perf.HitchLog"),
+		false,
+		TEXT("DEBUG (S-87): log every frame over 50 ms with what ran in it (the notes systems leave: turns, actions, boss phases, loads, run end)."),
+		FConsoleVariableDelegate::CreateLambda([](IConsoleVariable *Var) { WoRHitchLog::SetOn(Var->GetBool()); }));
+}
+
+bool WoRHitchLog::IsOn()
+{
+	return GHitchFrameHandle.IsValid();
+}
+
+void WoRHitchLog::Note(const FString &What)
+{
+	if (IsOn())
+	{
+		GHitchNotes.Add(What);
+	}
+}
+
+void WoRHitchLog::SetOn(bool bOn)
+{
+	if (bOn == IsOn())
+	{
+		return;
+	}
+	if (bOn)
+	{
+		GHitchLastFrameSeconds = FPlatformTime::Seconds();
+		GHitchFrameHandle = FCoreDelegates::OnBeginFrame.AddStatic(&OnHitchFrame);
+	}
+	else
+	{
+		FCoreDelegates::OnBeginFrame.Remove(GHitchFrameHandle);
+		GHitchFrameHandle.Reset();
+		GHitchNotes.Reset();
+	}
+	UE_LOG(LogWoR, Log, TEXT("[Hitch] the hitch log is %s (frames over %.0f ms)"), bOn ? TEXT("on") : TEXT("off"), WoRFrameTime::STUTTER_FRAME_MS);
+}
 
 #include "Debug/Perf/FrameTimeStats.h"
 #include "Engine/Engine.h"
@@ -178,6 +267,12 @@ void WoRFightEntryTiming::End()
 }
 
 #else
+
+bool WoRHitchLog::IsOn() { return false; }
+
+void WoRHitchLog::Note(const FString &) {}
+
+void WoRHitchLog::SetOn(bool) {}
 
 void WoRFightEntryTiming::Begin() {}
 
