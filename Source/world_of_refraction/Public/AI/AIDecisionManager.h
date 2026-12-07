@@ -77,6 +77,10 @@ public:
 
     static float EstimateBaseStatusBuildup(const UCharacterDataComponent *AttackerComp, const USkillDataBase *Skill);
 
+    /** S-79 (Q-S79a): an All-count skill aimed at an enemy hits every living enemy, as the player's does; the chosen one stays first.
+     *  Returns whether the targets grew. */
+    static bool ExpandGroupTargets(FAction &Action, const TArray<AActor *> &LivingEnemies);
+
     const FString &GetLastSpendOrBankString() const { return LastSpendOrBankString; }
 
     void TrySynthesizeImpactDefense(AActor *Defender, AActor *Attacker, EActionType AttackType,
