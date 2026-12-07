@@ -4785,7 +4785,14 @@ FInfusionSourceView UActionExecutor::ResolveInfusionSource(AActor *Actor, EInfus
 		{
 			break;
 		}
-		View.Element = Data->InnateElement;
+		if (const UCharacterDataComponent *CharComp = GetCharacterDataComponent(Actor))
+		{
+			View.Element = CharComp->GetFightInnateElement();  // S-79: a boss phase's element change
+		}
+		else
+		{
+			View.Element = Data->InnateElement;
+		}
 		View.Mode = Data->InfusionMode;
 		View.bUsable = Data->IsCaster();
 		break;
@@ -4904,9 +4911,9 @@ TArray<EInfusionSourceOption> UActionExecutor::ResolveSameElementInfusionSources
 	}
 
 	// D-174: a Generic (inherit) source counts as the character's innate element; a Generic character gives it none.
-	const UCharacterData *Data = GetCharacterData(Actor);
-	const ESpellElement CharacterElement =
-		Data && Data->InnateElement != ESpellElement::Generic ? Data->InnateElement : ESpellElement::None;
+	const UCharacterDataComponent *CharComp = GetCharacterDataComponent(Actor);
+	const ESpellElement Innate = CharComp ? CharComp->GetFightInnateElement() : ESpellElement::Generic;  // S-79
+	const ESpellElement CharacterElement = Innate != ESpellElement::Generic ? Innate : ESpellElement::None;
 	const auto ElementOf = [this, Actor, CharacterElement](EInfusionSourceOption Option)
 	{
 		const ESpellElement Element = ResolveInfusionSource(Actor, Option).Element;
