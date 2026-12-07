@@ -206,6 +206,10 @@ private:
 	void HandleDefenseResolved(AActor *Defender, AActor *Attacker, EDefenseType DefenseType, bool bPerfect, int32 ImpactIndex,
 							   float AttackEnergyCost);
 
+	/** S-118: a party member's result for each hit it was dealt (misses too) rises beside that hit's number. */
+	UFUNCTION()
+	void HandleDefenseAttempt(AActor *Defender, AActor *Attacker, EDefenseAttemptResult Result, int32 ImpactIndex, float TimingSeconds);
+
 	/** Victory, defeat, a draw or a flight. */
 	UFUNCTION()
 	void HandleCombatStateChanged(ECombatState NewState);
