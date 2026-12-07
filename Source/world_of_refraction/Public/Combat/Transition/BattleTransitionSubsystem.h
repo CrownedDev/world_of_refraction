@@ -32,6 +32,9 @@ public:
 
 	void Release();
 
+	/** S-106: the map change is due in this long (the encounter's join window); the shards ease to rest before it. */
+	void ExpectMapChangeIn(float Seconds);
+
 	void Cancel();
 
 	bool TickShards(ABattleTransitionShards &Caller, float DeltaSeconds);

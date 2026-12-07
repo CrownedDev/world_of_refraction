@@ -129,6 +129,15 @@ void UBattleTransitionSubsystem::Release()
 	}
 }
 
+void UBattleTransitionSubsystem::ExpectMapChangeIn(float Seconds)
+{
+	if (Clock.State == BattleTransition::EState::Playing)
+	{
+		Clock.MapChangeDueAt = Clock.RealElapsed + FMath::Max(Seconds, 0.0f);
+		UE_LOG(LogWoR, Log, TEXT("[BattleTransition] Map change due at %.2fs: the shards ease to rest before it"), Clock.MapChangeDueAt);
+	}
+}
+
 void UBattleTransitionSubsystem::Cancel()
 {
 	ABattleTransitionShards *Actor = Shards.Get();
