@@ -388,6 +388,17 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	static FCameraShot ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party);
 	/** S-92 (Q-S88): a Boss or MiniBoss-rank enemy opens on the code entrance even with no BossData. */
 	static bool HasCodeEntrance(EEncounterRank Rank) { return Rank == EEncounterRank::Boss || Rank == EEncounterRank::MiniBoss; }
+	// S-104: an enemy arming a charged skill (ActivationDelay > 0) gets a short push-in on it, its Gathering line in view, then
+	// the turn view; like E33's framing of a big enemy charge-up, kept short (TODO: tune in PIE)
+	static constexpr float ArmBeatSeconds = 0.9f;
+	static constexpr float ArmBeatPushSeconds = 0.8f;
+	static constexpr float ArmBeatStartFront = 650.0f;
+	static constexpr float ArmBeatEndFront = 420.0f;
+	/** The arm turn itself, not its deferred fire; an enemy's (the party's own arm needs no tell); cinematics on. */
+	static bool PlaysArmBeat(int32 ActivationDelay, bool bDeferredFire, bool bCasterIsEnemy, bool bCinematicsAllowed);
+	static FCameraShot ComputeArmShot(const FVector &Caster, const TArray<FVector> &Party);
+	/** The entrance's front push, shared: from StartFrontMax (capped short of the party) in to EndFront in front of Subject. */
+	static FCameraShot ComputeFrontPushShot(const FVector &Subject, const TArray<FVector> &Party, float StartFrontMax, float EndFront, float PushSeconds);
 
 	// D-078
 	static bool ShouldPlayBossCinematic(bool bHasSequence, bool bHasLocalViewer, ESkillCinematics Setting, bool bMovementOff);
@@ -397,3 +408,4 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	static FSameTurnReturnPlan PlanSameTurnReturn(bool bActedSinceAsked, ECombatCameraMode Mode, ETurnViewStyle Style,
 												  const FCombatCameraFrame &Frame);
 };
+static_assert(FCombatCameraRules::ArmBeatPushSeconds <= FCombatCameraRules::ArmBeatSeconds, "S-104: the arm push must end inside the beat");
