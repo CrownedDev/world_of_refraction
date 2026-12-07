@@ -3200,7 +3200,7 @@ void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, co
     const bool bTwoWeapons = WeaponIDs.Num() == PAIRED_WEAPON_COUNT;
     const WeaponSetRules::EPairRefusal PairRefusal = bTwoWeapons ? WeaponSetRules::CheckPair(Weapons[0], Weapons[OFF_HAND_WEAPON])
                                                                  : WeaponSetRules::EPairRefusal::MissingWeapon;
-    const bool bPairsWeapons = PairRefusal == WeaponSetRules::EPairRefusal::None && CharacterData.CharacterClass == ECharacterClass::Generic;
+    const bool bPairsWeapons = EnemyKitRoll::FindPairedOffHand(Kit, CharacterData.CharacterClass) != INDEX_NONE;
     UE_CLOG(bTwoWeapons && !bPairsWeapons, LogWoRLoadout, Log, TEXT("[InventoryComponent] %s keeps %s and %s as two sets (%s)"),
             *CharacterData.GetName(), *GetNameSafe(Weapons[0].Weapon), *GetNameSafe(Weapons[OFF_HAND_WEAPON].Weapon),
             PairRefusal == WeaponSetRules::EPairRefusal::None ? TEXT("only a Generic holds a pair")
@@ -3209,8 +3209,8 @@ void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, co
     {
         if (i == OFF_HAND_WEAPON && bPairsWeapons)
         {
-            // shortcut: the off hand's rolled skills and spells join the main slot's list, rolled for a lone weapon; what the pair's
-            // slots can't hold is dropped by the loadout and logged below (found no slot). Roll pair-aware if enemies lose skills.
+            // S-111b: the roll put the pair's skills on the main hand against the pair's slots, so the off hand's lists are empty
+            // for a rolled kit; anything there still joins the main list, and what can't fit is logged below (found no slot)
             FLoadoutSlot &Main = Worn.Equipment[PRIMARY_INDEX];
             const FRolledKitPiece &OffHandPiece = *PieceOf[WeaponIDs[i]];
             Main.OffHandID = WeaponIDs[i];
