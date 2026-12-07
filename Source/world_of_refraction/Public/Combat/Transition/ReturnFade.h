@@ -19,6 +19,13 @@ namespace WoRReturnFade
 	constexpr float ARRIVAL_SETTLE_SECONDS = 0.25f;
 	/** ...and at least this many frames, so a hitch on the field's first frames can't use the settle up. */
 	constexpr int32 ARRIVAL_SETTLE_MIN_FRAMES = 3;
+	/** S-109b: the camera is cut on only these first settle frames (the cut sets exposure at once), ... */
+	constexpr int32 ARRIVAL_CAMERA_CUT_FRAMES = 3;
+	/** ...then this many uncut frames rebuild what a cut clears (volumetric fog, Lumen lighting, temporal AA), still under black:
+	 *  a cut on the last black frame left the weather's fog and light to build up during the fade in. */
+	constexpr int32 ARRIVAL_HISTORY_FRAMES = 20;
+	/** S-109b: on slow frames the frame wait gives way after this long since the load. */
+	constexpr float MAX_ARRIVAL_SETTLE_SECONDS = 1.5f;
 	/** S-109: the settle waits for the loading card at most this long after the load (the card's own longest stay after a load is
 	 *  its 1.5 s minimum plus a 3 s hold). */
 	constexpr float MAX_CARD_WAIT_SECONDS = 6.0f;
@@ -56,6 +63,9 @@ namespace WoRReturnFade
 		float GetBlackAlpha(double Now) const;
 
 		bool IsCovering() const { return Phase == EPhase::Black || Phase == EPhase::Settling; }
+
+		/** S-109b: cut the camera on this frame (the first ARRIVAL_CAMERA_CUT_FRAMES settle frames only). */
+		bool ShouldCutCamera() const { return Phase == EPhase::Settling && UpdatesInPhase < ARRIVAL_CAMERA_CUT_FRAMES; }
 	};
 
 	WORLD_OF_REFRACTION_API const TCHAR *GetPhaseName(EPhase Phase);
@@ -92,6 +102,10 @@ private:
 	void Finish();
 	/** S-109: a camera cut on the black frames sets the field's exposure at once, so the fade in doesn't show it adapt. */
 	void CutCamera() const;
+	/** S-109b: a weather blend still running on the field's sky (its BP timeline) jumps to its end, so the fade in shows the
+	 *  area's weather, not a blend toward it. */
+	void FinishSkyWeatherBlend();
+	bool bSkyBlendFinished = false;
 	bool IsLoadingCardShown() const;
 
 	WoRReturnFade::FClock Clock;

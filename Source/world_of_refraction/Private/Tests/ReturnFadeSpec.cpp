@@ -42,7 +42,7 @@ void FReturnFadeSpec::Define()
 		const double FadeIn = Loaded + ARRIVAL_SETTLE_SECONDS;
 		FClock Hitched = Clock;
 		bool bFadedIn = false;
-		for (int32 Frame = 0; Frame < ARRIVAL_SETTLE_MIN_FRAMES && !bFadedIn; ++Frame)
+		for (int32 Frame = 0; Frame < ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES && !bFadedIn; ++Frame)  // S-109b: the history frames
 		{
 			bFadedIn = Clock.Update(FadeIn + FADE_TEST_PAST) && Clock.Phase == EPhase::FadingIn;
 		}
@@ -52,6 +52,39 @@ void FReturnFadeSpec::Define()
 		TestEqual(TEXT("Halfway in: half black"), Clock.GetBlackAlpha(FadeIn + FADE_IN_SECONDS / 2.0), 0.5f, FADE_TEST_TOLERANCE);
 		TestTrue(TEXT("Done"), Clock.Update(FadeIn + FADE_IN_SECONDS + 2.0 * FADE_TEST_PAST) && Clock.Phase == EPhase::Idle);
 		TestEqual(TEXT("Idle again: no black"), Clock.GetBlackAlpha(FadeIn + FADE_IN_SECONDS), 0.0f);
+	});
+
+	It("S-109b: cuts the camera on the first settle frames only, then waits uncut frames before the fade in, capped on slow frames", [this]()
+	{
+		FClock Clock;
+		Clock.Start(FADE_TEST_START);
+		const double Black = FADE_TEST_START + FADE_OUT_SECONDS + FADE_TEST_PAST;
+		Clock.Update(Black);
+		const double Loaded = Black + FADE_TEST_LOAD_SECONDS;
+		TestFalse(TEXT("no cut while black before the load"), Clock.ShouldCutCamera());
+		Clock.MapLoaded(Loaded);
+		FClock Slow = Clock;
+
+		const double Settled = Loaded + ARRIVAL_SETTLE_SECONDS + FADE_TEST_PAST;  // past the settle time: only frames hold the black now
+		int32 CutFrames = 0;
+		int32 FramesBeforeFadeIn = 0;
+		while (Clock.Phase == EPhase::Settling && FramesBeforeFadeIn <= ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES)
+		{
+			CutFrames += Clock.ShouldCutCamera();
+			Clock.Update(Settled);
+			++FramesBeforeFadeIn;
+		}
+		TestEqual(TEXT("cut on the first frames only"), CutFrames, ARRIVAL_CAMERA_CUT_FRAMES);
+		TestEqual(TEXT("then the uncut frames, then the fade in"), FramesBeforeFadeIn, ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES);
+		TestTrue(TEXT("fading in"), Clock.Phase == EPhase::FadingIn);
+		TestFalse(TEXT("no cut while fading in"), Clock.ShouldCutCamera());
+
+		for (int32 Frame = 0; Frame < ARRIVAL_SETTLE_MIN_FRAMES; ++Frame)
+		{
+			Slow.Update(Settled);
+		}
+		TestTrue(TEXT("slow frames: still black before the cap"), !Slow.Update(Loaded + MAX_ARRIVAL_SETTLE_SECONDS - FADE_TEST_JUST_BEFORE) && Slow.Phase == EPhase::Settling);
+		TestTrue(TEXT("and fade in at the cap"), Slow.Update(Loaded + MAX_ARRIVAL_SETTLE_SECONDS + FADE_TEST_PAST) && Slow.Phase == EPhase::FadingIn);
 	});
 
 	It("fades back in when no map load ever comes, and keeps the fades short", [this]()
