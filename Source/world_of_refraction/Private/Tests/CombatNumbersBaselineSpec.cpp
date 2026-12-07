@@ -31,7 +31,7 @@ namespace
 	constexpr float RANK_NORMAL = 1.0f;
 	constexpr float RANK_ELITE = 1.5f;
 	constexpr float RANK_MINIBOSS = 4.0f;  // Q-293d
-	constexpr float RANK_BOSS = 6.0f;  // Q-S62
+	constexpr float RANK_BOSS = 3.6f;  // Q-S62, Q-S91
 
 	// D-119
 	constexpr float REQUIREMENT_UNMET = 0.6f;

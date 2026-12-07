@@ -34,9 +34,9 @@ namespace CombatBaseline
 	}
 
 	constexpr float ENEMY_RANK_HEALTH_NORMAL = 1.0f;
-	// Q-293d; boss Q-S62
+	// Q-293d; boss Q-S62, x0.6 by Q-S91 (6.0 -> 3.6)
 	constexpr float ENEMY_RANK_HEALTH_MINIBOSS = 4.0f;
-	constexpr float ENEMY_RANK_HEALTH_BOSS = 6.0f;
+	constexpr float ENEMY_RANK_HEALTH_BOSS = 3.6f;
 	constexpr float ENEMY_RANK_HEALTH_ELITE = 1.5f;
 	constexpr int32 ENEMY_RANK_COUNT = 4;
 	constexpr float ENEMY_RANK_HEALTH[ENEMY_RANK_COUNT] = {ENEMY_RANK_HEALTH_NORMAL, ENEMY_RANK_HEALTH_MINIBOSS,
