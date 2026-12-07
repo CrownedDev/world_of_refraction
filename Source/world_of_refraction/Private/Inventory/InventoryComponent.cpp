@@ -553,7 +553,7 @@ void UInventoryComponent::PushCustomLoadoutsToPool()
 bool UInventoryComponent::WearWornGear(FCombatLoadout &Active)
 {
     const UPoolSubsystem *Pool = SharedPool.Get();
-    const FWornGear *Worn = Pool && bKeepsCustomLoadouts ? Pool->GetWornGear(SharedGearKey) : nullptr;
+    const FWornGear *Worn = Pool && (bKeepsCustomLoadouts || bWearsRunRecord) ? Pool->GetWornGear(SharedGearKey) : nullptr;
     const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
     if (!Worn || !CharComp)
     {
@@ -581,7 +581,7 @@ void UInventoryComponent::WriteWornGear()
 {
     UPoolSubsystem *Pool = SharedPool.Get();
     const UCharacterDataComponent *CharComp = GetOwner() ? GetOwner()->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-    if (!Pool || !bKeepsCustomLoadouts || bWornGearHeld || !CharComp || !CharComp->PartyMemberId.IsValid() ||
+    if (!Pool || !(bKeepsCustomLoadouts || bWearsRunRecord) || bWornGearHeld || !CharComp || !CharComp->PartyMemberId.IsValid() ||
         !GetOwner()->HasAuthority() || !SavedLoadouts.IsValidIndex(ActiveLoadoutIndex))
     {
         return;
@@ -1729,6 +1729,7 @@ bool UInventoryComponent::DrawSharedGear()
         }
     }
     bKeepsCustomLoadouts = !bRunOnly;
+    bWearsRunRecord = bRunOnly && Pool->GetWornGear(Key);
 
     LinkLoadoutsToOwned();
     const int32 Stripped = StripUnownedGear();
