@@ -871,8 +871,9 @@ bool UActionExecutor::TryArmDeferredActivation(AActor *Actor, const FAction &Act
 
 	OnActionStarted.Broadcast(Actor, ArmedAction, EnergyCost);
 
-	UE_LOG(LogTemp, Verbose, TEXT("[Deferred] %s armed %s — fires in %d turn(s)"),
-		   *Actor->GetName(), *ArmedAction.GetActionName(), Delay);
+	// S-90: Log, with the EP paid, so the arm's cost shows
+	UE_LOG(LogTemp, Log, TEXT("[Deferred] %s armed %s: paid %d EP now, fires in %d turn(s)"),
+		   *Actor->GetName(), *ArmedAction.GetActionName(), EnergyCost, Delay);
 
 	// The orchestrator owns the queue (NOT TurnManager — its sim is replayed
 	// by belt preview) and registers via this broadcast.
