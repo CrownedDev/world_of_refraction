@@ -12,8 +12,10 @@
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/StatStone.h"
 #include "Equipment/FRuntimeAttachedItem.h"
+#include "HAL/IConsoleManager.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryData.h"
+#include "Inventory/ItemTier.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Equipment/Rings/RingData.h"
 #include "Equipment/Weapons/WeaponData.h"
@@ -195,6 +197,84 @@ void FTrialClassDefaultsSpec::Define()
 		TestFalse(TEXT("its kit skill doesn't reach the host"), Pool->KnowsAbility(Key(), RecruitKitSkill));
 		TestTrue(TEXT("the skill it found does (D-152, Q-361c)"), Pool->KnowsAbility(Key(), Found));
 		Pool->EndRunLayer();
+	});
+
+	It("S-83b: wor.Party.RecruitForRun end to end: a Generic on a weaponless class kit starts on the starter weapon and knows its skills; at a kept run's end the host gains the skill it learned in the run, not its own or kit skills (D-152, Q-361c, Q-S83)", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *AuthoredSkill = NewObject<UAbilityData>(GetTransientPackage());
+		Kits->Defaults[ECharacterClass::Generic].Pieces.Reset();  // as the real class kit: the weapon comes from the Gate pick
+		Kits->StarterList.Weapons = {KitAsset};
+		Kits->StarterList.Abilities = {KitSkill, SecondSkill};
+		UCharacterData *Recruit = FWoRTestWorld::NewCharacterData();
+		Recruit->Name = TEXT("Recruit");
+		Recruit->CharacterClass = ECharacterClass::Generic;
+		Recruit->Inventory = NewObject<UInventoryData>(GetTransientPackage());
+		Recruit->Inventory->Abilities = {AuthoredSkill};
+		Pool->BankSkills(Key(), {}, {});
+		TrialRun->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), KIT_TEST_RUN_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
+		TrialRun->StartRunGearAndGold();
+		// a kit skill only the recruit carries: the host slotted the starter skills itself, and Q-525 keeps its own slotted ones at a kept end
+		UAbilityData *RecruitKitOnly = NewObject<UAbilityData>(GetTransientPackage());
+		Kits->Defaults[ECharacterClass::Generic].StartingSkills = {RecruitKitOnly};
+		IConsoleManager::Get().ProcessUserConsoleInput(*FString::Printf(TEXT("wor.Party.RecruitForRun %s"), *Recruit->GetPathName()), *GLog,
+													   TestWorld->GetWorld());
+		const FName RecruitKey = UPoolSubsystem::GetCharacterKey(Recruit);
+		const FWornGear *Worn = Pool->GetWornGear(RecruitKey);
+		if (!TestTrue(TEXT("it joined with a primary"), Worn && Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX))) return;
+		const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Worn->Equipment[WornGearLayout::PRIMARY_INDEX].GearID);
+		TestTrue(TEXT("the starter weapon, not a stock refill"), Weapon && Weapon->Weapon == KitAsset);
+		TestTrue(TEXT("it knows the first starter skill, so it isn't greyed"), Pool->KnowsAbility(RecruitKey, KitSkill));
+		TestTrue(TEXT("and the second"), Pool->KnowsAbility(RecruitKey, SecondSkill));
+		TestTrue(TEXT("and its kit's starting skill"), Pool->KnowsAbility(RecruitKey, RecruitKitOnly));
+		UAbilityData *LearnedInRun = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *LearnedUnslotted = NewObject<UAbilityData>(GetTransientPackage());
+		TestTrue(TEXT("it learns two skills in the run"), Pool->LearnSkillCopy(RecruitKey, LearnedInRun) && Pool->LearnSkillCopy(RecruitKey, LearnedUnslotted));
+		FWornGear Slotting = *Worn;
+		Slotting.Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.Add(LearnedInRun);
+		Pool->SetWornGear(RecruitKey, Slotting);
+		TrialRun->FinishRun();  // a kept run's end: the hand-over, CloseRun (hub lists back, Q-523), then DismissRunMembers
+		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		TestTrue(TEXT("the recruit has left"), Party && !Party->Members.ContainsByPredicate([Recruit](const FPartyMember &M) { return M.CharacterData == Recruit; }));
+		TestTrue(TEXT("the host keeps the slotted skill it learned in the run (D-152, Q-361c)"), Pool->KnowsAbility(Key(), LearnedInRun));
+		TestFalse(TEXT("not the unslotted one (ER-65h, Q-525)"), Pool->KnowsAbility(Key(), LearnedUnslotted));
+		TestFalse(TEXT("the recruit's own skill doesn't reach the host"), Pool->KnowsAbility(Key(), AuthoredSkill));
+		TestFalse(TEXT("nor its kit skill (Q-S83)"), Pool->KnowsAbility(Key(), RecruitKitOnly));
+	});
+
+	It("S-85b: out of wipes a recruit's slotted run-learned skill reaches the host 3 tiers lower, never below F; a quit hands none (ER-65h, Q-525)", [this]()
+	{
+		if (!Pool) return;
+		const FName From = TEXT("Recruit");
+		UAbilityData *Strong = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *Weak = NewObject<UAbilityData>(GetTransientPackage());
+		Pool->BankSkills(Key(), {}, {});
+		Pool->BankSkills(From, {}, {});
+		TestTrue(TEXT("both run lists begin"), Pool->BeginRunSkills(Key(), {}, {}) && Pool->BeginRunSkills(From, {}, {}));
+		TestTrue(TEXT("it learns both in the run"), Pool->LearnSkillCopy(From, Strong) && Pool->LearnSkillCopy(From, Weak));
+		TMap<FName, FPoolSkills> Skills = Pool->GetCharacterSkills();
+		for (FAbilityInstance &Instance : Skills[From].Abilities)
+		{
+			Instance.Tier = Instance.Ability == Strong ? EItemTier::B_Tier : EItemTier::F_Tier;
+		}
+		Pool->RestoreCharacterSkills(Skills);
+		FWornGear Worn;
+		Worn.Equipment.AddDefaulted();
+		Worn.Equipment[0].AssignedAbilities = {Strong, Weak};
+		Pool->SetWornGear(From, Worn);
+
+		TestEqual(TEXT("a quit hands none"), Pool->HandOverRunLearnedSkills(From, Key(), {}, EPoolRunEnding::Quit), 0);
+		TestEqual(TEXT("out of wipes both go"), Pool->HandOverRunLearnedSkills(From, Key(), {}, EPoolRunEnding::Lost), 2);
+		const FPoolSkills *HostHub = Pool->GetRunStartSkills().Find(Key());
+		const FAbilityInstance *Got = HostHub ? HostHub->Abilities.FindByPredicate([Strong](const FAbilityInstance &I) { return I.Ability == Strong; }) : nullptr;
+		const FAbilityInstance *GotWeak = HostHub ? HostHub->Abilities.FindByPredicate([Weak](const FAbilityInstance &I) { return I.Ability == Weak; }) : nullptr;
+		if (!TestNotNull(TEXT("into the host's hub list"), Got) || !TestNotNull(TEXT("both"), GotWeak)) return;
+		TestEqual(TEXT("3 tiers lower"), static_cast<int32>(Got->Tier),
+				  static_cast<int32>(TierHelpers::GetTierFromValue(TierHelpers::GetTierValue(EItemTier::B_Tier) - GearTierLoss::RANKS_LOST_ON_LOST_RUN)));
+		TestEqual(TEXT("an F stays F"), static_cast<int32>(GotWeak->Tier), static_cast<int32>(EItemTier::F_Tier));
+		TestEqual(TEXT("a second hand-over adds no copy (Q-361c)"), Pool->HandOverRunLearnedSkills(From, Key(), {}, EPoolRunEnding::Lost), 0);
 	});
 
 	It("starts the trial on the class kit whatever the hub wore; home gear stays owned at home", [this]()
