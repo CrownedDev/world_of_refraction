@@ -1,6 +1,7 @@
 
 #include "Combat/Defense/DefenseSystem.h"
 #include "Combat/CombatPresentationComponent.h"
+#include "Combat/CombatConstants.h"
 #include "Combat/Defense/GuardRules.h"
 #include "Debug/Perf/FrameTimeDebug.h"
 #include "GameFramework/Pawn.h"
@@ -53,6 +54,14 @@ void UDefenseSystem::ResetForCombat()
 	}
 	ActiveDefenseStates.Empty();
 	WindowTimerHandles.Empty();
+	if (UWorld *World = GetWorld())
+	{
+		for (auto &Pair : MissedImpacts)
+		{
+			World->GetTimerManager().ClearTimer(Pair.Value.Timer);
+		}
+	}
+	MissedImpacts.Empty();
 }
 
 void UDefenseSystem::OpenDefenseWindow(
@@ -221,6 +230,15 @@ void UDefenseSystem::SubmitDefenseInput(AActor *Defender, EDefenseType DefenseTy
 		return;
 	}
 	DefenseType = GuardRules::Normalize(DefenseType);  // D-084
+	const double PressTime = (InputTime != 0.0) ? InputTime : GetDefenseClockSeconds(this);
+
+	// S-118: a press just after an undefended impact is that impact's Too late, and counts for nothing else
+	if (TakeLatePress(Defender, PressTime))
+	{
+		PlayDefenseAnimation(Defender, DefenseType, Direction);
+		OnDefenseInputReceived.Broadcast(Defender, DefenseType, Direction);
+		return;
+	}
 
 	FDefenseState *StatePtr = ActiveDefenseStates.Find(Defender);
 	if (!StatePtr)
@@ -249,7 +267,7 @@ void UDefenseSystem::SubmitDefenseInput(AActor *Defender, EDefenseType DefenseTy
 	FTimestampedDefenseInput Entry;
 	Entry.Type = DefenseType;
 	Entry.Direction = Direction;
-	Entry.InputTime = (InputTime != 0.0) ? InputTime : GetDefenseClockSeconds(this);
+	Entry.InputTime = PressTime;
 	Entry.bConsumed = false;
 	StatePtr->InputBuffer.Add(Entry);
 
@@ -304,6 +322,16 @@ AActor *UDefenseSystem::GetActiveDefenderForLocalPlayer() const
 		}
 	}
 
+	// S-118: just after the last impact the window may be closed, but a late press still shows Too late
+	for (const TPair<TWeakObjectPtr<AActor>, FMissedImpact> &Pair : MissedImpacts)
+	{
+		const APawn *Pawn = Cast<APawn>(Pair.Key.Get());
+		if (Pawn && CombatControl::IsPlayerDriven(Pawn))
+		{
+			return Pair.Key.Get();
+		}
+	}
+
 	return nullptr;
 }
 
@@ -339,6 +367,8 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 
 	int32 BestIndex = INDEX_NONE;
 	double BestInputTime = TNumericLimits<double>::Lowest();
+	TArray<int32, TInlineAllocator<4>> EarlyPresses;  // S-118: before this impact's window, so before every later impact's too
+	double LatestEarlyDelta = 0.0;
 	for (int32 i = 0; i < StatePtr->InputBuffer.Num(); ++i)
 	{
 		const FTimestampedDefenseInput &Entry = StatePtr->InputBuffer[i];
@@ -356,7 +386,13 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		const float AfterWindow = CombatConstants::DEFENSE_AFTER_GRACE_SECONDS * Mult;
 
 		const double Delta = ImpactTime - Entry.InputTime;
-		if (Delta > BeforeWindow || Delta < -static_cast<double>(AfterWindow))
+		if (Delta > BeforeWindow)
+		{
+			LatestEarlyDelta = EarlyPresses.IsEmpty() ? Delta : FMath::Min(LatestEarlyDelta, Delta);
+			EarlyPresses.Add(i);
+			continue;
+		}
+		if (Delta < -static_cast<double>(AfterWindow))
 		{
 			continue;
 		}
@@ -368,8 +404,14 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		}
 	}
 
+	for (const int32 Early : EarlyPresses)
+	{
+		StatePtr->InputBuffer[Early].bConsumed = true;  // S-118: a press counts for one impact; a too-early one for none
+	}
 	if (BestIndex == INDEX_NONE)
 	{
+		Match.bTooEarly = !EarlyPresses.IsEmpty();
+		Match.TimingSeconds = static_cast<float>(LatestEarlyDelta);
 		return Match;
 	}
 
@@ -378,6 +420,7 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 
 	const double Delta = ImpactTime - Hit.InputTime;
 	Match.bMatched = true;
+	Match.TimingSeconds = static_cast<float>(Delta);
 	Match.Type = Hit.Type;
 	Match.Direction = Hit.Direction;
 
@@ -389,6 +432,98 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		   Match.bPerfect ? TEXT("PERFECT") : TEXT("normal"));
 
 	return Match;
+}
+
+EDefenseAttemptResult UDefenseSystem::ClassifyAttempt(const FDefenseInputMatch &Match, EDefenseType FinalType, bool bFinalSuccess)
+{
+	if (bFinalSuccess && FinalType == EDefenseType::Dodge)
+	{
+		return EDefenseAttemptResult::Dodge;
+	}
+	if (bFinalSuccess && (FinalType == EDefenseType::Block || FinalType == EDefenseType::Parry))
+	{
+		return Match.bPerfect ? EDefenseAttemptResult::PerfectGuard : EDefenseAttemptResult::Guard;
+	}
+	return Match.bTooEarly ? EDefenseAttemptResult::TooEarly : EDefenseAttemptResult::NoDefence;
+}
+
+void UDefenseSystem::ReportImpactAttempt(AActor *Defender, AActor *Attacker, int32 ImpactIndex, double ImpactTime,
+										 EDefenseAttemptResult Result, float TimingSeconds)
+{
+	if (!Defender)
+	{
+		return;
+	}
+	ResolveMissedImpact(Defender);  // an older miss still waiting ends as No defence before this impact's result
+	if (Result != EDefenseAttemptResult::NoDefence)
+	{
+		AnnounceAttempt(Defender, Attacker, ImpactIndex, Result, TimingSeconds);
+		return;
+	}
+	FMissedImpact &Miss = MissedImpacts.Add(Defender);
+	Miss.Attacker = Attacker;
+	Miss.ImpactIndex = ImpactIndex;
+	Miss.ImpactTime = ImpactTime;
+	if (UWorld *World = GetWorld())
+	{
+		const TWeakObjectPtr<AActor> WeakDefender(Defender);
+		World->GetTimerManager().SetTimer(Miss.Timer, FTimerDelegate::CreateWeakLambda(this, [this, WeakDefender]()
+										  { ResolveMissedImpact(WeakDefender.Get()); }),
+										  CombatConstants::DEFENSE_TOO_LATE_SECONDS, false);
+	}
+}
+
+void UDefenseSystem::ResolveMissedImpact(AActor *Defender)
+{
+	FMissedImpact Miss;
+	if (!Defender || !MissedImpacts.RemoveAndCopyValue(Defender, Miss))
+	{
+		return;
+	}
+	if (UWorld *World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Miss.Timer);
+	}
+	AnnounceAttempt(Defender, Miss.Attacker.Get(), Miss.ImpactIndex, EDefenseAttemptResult::NoDefence, 0.0f);
+}
+
+bool UDefenseSystem::HasMissedImpactWaiting(const AActor *Defender) const
+{
+	return Defender && MissedImpacts.Contains(Defender);
+}
+
+bool UDefenseSystem::TakeLatePress(AActor *Defender, double PressTime)
+{
+	const FMissedImpact *Miss = MissedImpacts.Find(Defender);
+	if (!Miss)
+	{
+		return false;
+	}
+	const double SinceImpact = PressTime - Miss->ImpactTime;
+	if (SinceImpact > CombatConstants::DEFENSE_TOO_LATE_SECONDS)
+	{
+		ResolveMissedImpact(Defender);
+		return false;
+	}
+	if (SinceImpact < 0.0)
+	{
+		return false;
+	}
+	FMissedImpact Late;
+	MissedImpacts.RemoveAndCopyValue(Defender, Late);
+	if (UWorld *World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(Late.Timer);
+	}
+	AnnounceAttempt(Defender, Late.Attacker.Get(), Late.ImpactIndex, EDefenseAttemptResult::TooLate, static_cast<float>(-SinceImpact));
+	return true;
+}
+
+void UDefenseSystem::AnnounceAttempt(AActor *Defender, AActor *Attacker, int32 ImpactIndex, EDefenseAttemptResult Result, float TimingSeconds)
+{
+	UE_LOG(LogTemp, Log, TEXT("[Defense] impact %d on %s from %s: %s (%+.3f s before the impact)"), ImpactIndex, *GetNameSafe(Defender),
+		   *GetNameSafe(Attacker), *UEnum::GetDisplayValueAsText(Result).ToString(), TimingSeconds);
+	OnDefenseAttemptResolved.Broadcast(Defender, Attacker, Result, ImpactIndex, TimingSeconds);
 }
 
 void UDefenseSystem::ApplyParryReflect(AActor *Attacker, AActor *Defender, int32 ReflectedDamage)
