@@ -1,6 +1,7 @@
 
 #include "Trial/BattleGameMode.h"
 #include "Combat/WoRFightSubsystem.h"
+#include "Combat/Transition/ReturnFade.h"
 #include "Debug/Perf/FrameTimeDebug.h"
 #include "Combat/Damage/WoRHitKind.h"
 #include "Skills/Effects/StatusBuildupManager.h"
@@ -963,11 +964,27 @@ void ABattleGameMode::HandleResultsContinue()
     if (ResultsWidget)
     {
         ResultsWidget->OnContinue.RemoveDynamic(this, &ABattleGameMode::HandleResultsContinue);
-        ResultsWidget->RemoveFromParent();
-        ResultsWidget = nullptr;
     }
     WoRHitchLog::Note(TEXT("results continue: leaving the fight"));  // S-105
-    ReturnToTrial();
+    // S-106: the results fade to black, and the save and the field's load run under it
+    const TWeakObjectPtr<ABattleGameMode> WeakThis(this);
+    auto Leave = [WeakThis]()
+    {
+        if (ABattleGameMode *Self = WeakThis.Get())
+        {
+            if (Self->ResultsWidget)
+            {
+                Self->ResultsWidget->RemoveFromParent();
+                Self->ResultsWidget = nullptr;
+            }
+            Self->ReturnToTrial();
+        }
+    };
+    UReturnFadeSubsystem *Fade = UReturnFadeSubsystem::Get(this);
+    if (!Fade || !Fade->FadeOutThen(Leave))
+    {
+        Leave();
+    }
 }
 
 void ABattleGameMode::ReturnToTrial()
