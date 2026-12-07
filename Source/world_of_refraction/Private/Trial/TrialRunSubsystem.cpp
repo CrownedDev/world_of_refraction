@@ -766,6 +766,7 @@ void UTrialRunSubsystem::ExitEncounter()
                                          {
                                              if (!bPracticeFight)
                                              {
+                                                 WoRHitchLog::Note(TEXT("encounter exit: save"));  // S-105
                                                  GetGameInstance()->GetSubsystem<USaveSubsystem>()->SaveNow(GetGameInstance()->GetWorld(), true);
                                              }
                                              bPracticeFight = false;

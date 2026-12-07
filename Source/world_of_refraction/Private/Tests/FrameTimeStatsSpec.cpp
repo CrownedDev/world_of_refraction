@@ -189,7 +189,21 @@ void FFrameTimeStatsSpec::Define()
 				 WoRHitchLog::FormatHitch(189.0, {}, TEXT("run end: hand-over and save")).Contains(TEXT("nothing noted (last: run end: hand-over and save)")));
 		TArray<FString> Many;
 		Many.Init(TEXT("sync load"), 100);
-		TestTrue(TEXT("a long list is capped"), WoRHitchLog::FormatHitch(60.0, Many, FString()).EndsWith(TEXT("more)")));
+		const FString Long = WoRHitchLog::FormatHitch(60.0, Many, FString());
+		TArray<FString> Listed;
+		Long.RightChop(Long.Find(TEXT(": ")) + 2).ParseIntoArray(Listed, TEXT("; "));
+		TestEqual(TEXT("S-105: a long list prints every note"), Listed.Num(), Many.Num());
+		TestFalse(TEXT("S-105: nothing cut off"), Long.Contains(TEXT("more)")));
+	});
+
+	It("S-105: the fight line leaves the agent's screenshot frames out of its worst frame and hitch count, and says how many", [this]()
+	{
+		const FWoRFrameTimeSummary Frames = WoRFrameTime::Summarise({Frame(0, 10), Frame(10, 210, true), Frame(220, 60), Frame(280, 10)});
+		const FString Line = WoRFrameTime::GetFightReportString(Frames, TEXT("turn 3 starts"), FWoRResponseSummary());
+		TestTrue(Line, Line.Contains(TEXT("1 hitch(es) over 50 ms")) && Line.Contains(TEXT("worst 60 ms: turn 3 starts")) &&
+						   Line.EndsWith(TEXT("; 1 agent screenshot frame(s) left out")));
+		const FString Clean = WoRFrameTime::GetFightReportString(WoRFrameTime::Summarise({Frame(0, 10)}), FString(), FWoRResponseSummary());
+		TestFalse(TEXT("no screenshot frames: not mentioned"), Clean.Contains(TEXT("agent screenshot")));
 	});
 }
 
