@@ -56,6 +56,38 @@ void FRunTimeLogSpec::Define()
 		Run->RestoreRunStats(0, 0.0);
 		TestEqual(TEXT("a new run starts at zero"), Run->GetRunFightsTimed(), 0);
 	});
+
+	It("S-98 return summary: the header, each find, a cap with the rest counted, the payout", [this]()
+	{
+		FRunPayout Payout;
+		Payout.HubGold = 40;
+		Payout.GearEssence = 5;
+		const FString Two = UTrialRunSubsystem::MakeReturnSummary(FText::FromString(TEXT("Trial")), FText::FromString(TEXT("boss beaten")), false,
+																  {FText::FromString(TEXT("Found: Sword")), FText::FromString(TEXT("Found: Hood"))}, Payout).ToString();
+		TestTrue(TEXT("header"), Two.StartsWith(TEXT("Back from Trial (boss beaten)\n2 finds:\nFound: Sword\nFound: Hood\nPaid: 40 ")));
+		TestTrue(TEXT("essence paid"), Two.Contains(TEXT(", 5 ")));
+		TArray<FText> Many;
+		for (int32 Index = 0; Index < 12; ++Index)
+		{
+			Many.Add(FText::FromString(FString::Printf(TEXT("Found: %d"), Index)));
+		}
+		const FString Capped = UTrialRunSubsystem::MakeReturnSummary(FText::FromString(TEXT("Trial")), FText::FromString(TEXT("left early")), false, Many, FRunPayout()).ToString();
+		TestTrue(TEXT("ten listed, two counted"), Capped.Contains(TEXT("Found: 9\nand 2 more")) && !Capped.Contains(TEXT("Found: 10")));
+		TestFalse(TEXT("nothing paid: no payout line"), Capped.Contains(TEXT("Paid")));
+	});
+
+	It("S-98 return summary: a quit says its finds stay behind; the next run clears it", [this]()
+	{
+		if (!TestNotNull(TEXT("run subsystem"), Run)) return;
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), RUN_TIME_SPEC_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
+		Run->RecordItemFound(FText::FromString(TEXT("Found: Sword")));
+		AddExpectedError(TEXT("settled as a quit"), EAutomationExpectedErrorFlags::Contains, 1);
+		Run->SettleRunAsQuit(/*bTravelIfAway=*/false);
+		const FString Summary = Run->GetReturnSummary().ToString();
+		TestTrue(TEXT("quit summary"), Summary.Contains(TEXT("(quit)")) && Summary.Contains(TEXT("finds stay behind")) && !Summary.Contains(TEXT("Sword")));
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), RUN_TIME_SPEC_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
+		TestTrue(TEXT("cleared when a run starts (here a loaded one)"), Run->GetReturnSummary().IsEmpty());
+	});
 }
 
 #endif

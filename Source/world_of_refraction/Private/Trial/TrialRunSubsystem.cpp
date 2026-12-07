@@ -57,6 +57,7 @@
 #include "Currency/MentorTokens.h"
 #include "Currency/CurrencyComponent.h"
 #include "Player/WoRPlayerState.h"
+#include "WoRGameNames.h"
 
 namespace
 {
@@ -217,6 +218,7 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
     UnspentLevels.Reset();
     FoundFeatures.Reset();
     RestoreRunStats(0, 0.0);
+    ReturnSummary = FText::GetEmpty();  // S-98
     RunMemories.Reset();
     NotifyRunProgressChanged();
     PendingEncounterSources.Reset();
@@ -517,6 +519,11 @@ void UTrialRunSubsystem::FinishRun()
         const TCHAR *Ending = bAbandoned ? TEXT("quit") : bRunBossBeaten ? TEXT("boss beaten") : IsRunLost() ? TEXT("out of wipes") : TEXT("left");
         UE_LOG(LogWoR, Log, TEXT("%s"), *GetRunTimeString(ActiveTrial ? ActiveTrial->Name.ToString() : FString(TEXT("<none>")), Ending, GetRunSeconds(),
                                                           RunFightsTimed, RunFightSeconds, GetBeatenEncounterCount(), RunItemsFound));
+        const FText EndingName = bAbandoned       ? NSLOCTEXT("TrialRunReturn", "EndQuit", "quit")
+                                 : bRunBossBeaten ? NSLOCTEXT("TrialRunReturn", "EndBoss", "boss beaten")
+                                 : IsRunLost()    ? NSLOCTEXT("TrialRunReturn", "EndLost", "out of wipes")
+                                                  : NSLOCTEXT("TrialRunReturn", "EndLeft", "left early");
+        ReturnSummary = MakeReturnSummary(ActiveTrial ? ActiveTrial->Name : FText::GetEmpty(), EndingName, bAbandoned, RunFindLines, GetRunEndPayout());
     }
     // D-111, D-097, D-219
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
@@ -1350,13 +1357,17 @@ void UTrialRunSubsystem::RecordFound(FName FeatureId, const FText &What)
     NotifyRunProgressChanged();
 }
 
-void UTrialRunSubsystem::RecordItemFound()
+void UTrialRunSubsystem::RecordItemFound(const FText &Line)
 {
     if (!IsRunActive())
     {
         return;
     }
     ++RunItemsFound;
+    if (!Line.IsEmpty())
+    {
+        RunFindLines.Add(Line);
+    }
     UE_LOG(LogWoR, Verbose, TEXT("[TrialRun] Item found (%d this run)"), RunItemsFound);
 }
 
@@ -1372,7 +1383,50 @@ void UTrialRunSubsystem::RestoreRunStats(int32 ItemsFound, double Seconds)
     RunClockStart = FPlatformTime::Seconds();
     RunFightsTimed = 0;
     RunFightSeconds = 0.0;
+    RunFindLines.Reset();
 }
+
+#define LOCTEXT_NAMESPACE "TrialRunReturn"
+
+namespace
+{
+    // S-98: TODO: tune in PIE (the placeholder panel's length)
+    constexpr int32 MAX_RETURN_FIND_LINES = 10;
+}
+
+FText UTrialRunSubsystem::MakeReturnSummary(const FText &TrialName, const FText &Ending, bool bQuit, const TArray<FText> &Finds, const FRunPayout &Payout)
+{
+    TArray<FText> Lines;
+    Lines.Add(FText::Format(LOCTEXT("Header", "Back from {0} ({1})"), TrialName, Ending));
+    if (bQuit)
+    {
+        Lines.Add(LOCTEXT("QuitFinds", "Quit: the run's finds stay behind."));
+    }
+    else if (Finds.IsEmpty())
+    {
+        Lines.Add(LOCTEXT("NoFinds", "No finds this run."));
+    }
+    else
+    {
+        Lines.Add(FText::Format(LOCTEXT("FindCount", "{0} {0}|plural(one=find,other=finds):"), Finds.Num()));
+        for (int32 Index = 0; Index < Finds.Num() && Index < MAX_RETURN_FIND_LINES; ++Index)
+        {
+            Lines.Add(Finds[Index]);
+        }
+        if (Finds.Num() > MAX_RETURN_FIND_LINES)
+        {
+            Lines.Add(FText::Format(LOCTEXT("MoreFinds", "and {0} more (see the inventory)"), Finds.Num() - MAX_RETURN_FIND_LINES));
+        }
+    }
+    if (!Payout.IsEmpty())
+    {
+        Lines.Add(FText::Format(LOCTEXT("Paid", "Paid: {0} {1}, {2} {3}"), Payout.HubGold, WoRGameNames::GetCurrencyName(ECurrencyType::Prisms),
+                                Payout.GetDormantEssence(), WoRGameNames::GetCurrencyName(ECurrencyType::GearEssence)));
+    }
+    return FText::Join(FText::FromString(TEXT("\n")), Lines);
+}
+
+#undef LOCTEXT_NAMESPACE
 
 namespace
 {
@@ -1538,6 +1592,7 @@ void UTrialRunSubsystem::RestoreRun(UTrialData *Trial, int32 InRunSeed, int32 In
     bHasPendingReturnStand = false;
     FoundFeatures = Found;
     RestoreRunStats(0, 0.0);
+    ReturnSummary = FText::GetEmpty();  // S-98
     RunMemories = TArray<TObjectPtr<UMemoryData>>(Memories);
     NotifyRunProgressChanged();
     PendingEncounterSources.Reset();
