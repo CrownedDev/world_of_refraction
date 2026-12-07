@@ -306,6 +306,9 @@ private:
 	UPROPERTY()
 	int32 GlobalTurnCount;
 
+	// S-98: when InitializeCombat ran, for the run's [RunTime] fight line
+	double FightClockStart = 0.0;
+
 	UPROPERTY()
 	bool bCombatActive;
 
