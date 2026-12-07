@@ -514,6 +514,18 @@ void UTrialRunSubsystem::FinishRun()
     // D-111, D-097, D-219
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {
+        // S-83b (D-152, Q-361c): a recruit's learned or found skills reach the host before CloseRun puts the hub lists back (Q-523)
+        const UPartySessionSubsystem *Session = GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
+        if (const UParty *Party = Session ? Session->GetLocalParty() : nullptr)
+        {
+            for (const FPartyMember &Member : Party->Members)
+            {
+                if (Member.bRunOnly)
+                {
+                    Pool->HandOverRunLearnedSkills(UPoolSubsystem::GetCharacterKey(Member), Session->GetHostKey(), GetRecruitKitSkills(Member.CharacterData));
+                }
+            }
+        }
         Pool->CloseRun(bAbandoned ? EPoolRunEnding::Quit : IsRunLost() ? EPoolRunEnding::Lost : EPoolRunEnding::Kept);
     }
     if (UHiddenQuestSubsystem *Quests = GetGameInstance()->GetSubsystem<UHiddenQuestSubsystem>())

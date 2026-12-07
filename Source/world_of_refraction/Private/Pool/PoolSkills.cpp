@@ -184,6 +184,48 @@ int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey, const TArray<co
     return Moved;
 }
 
+int32 UPoolSubsystem::HandOverRunLearnedSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly)
+{
+    const FPoolSkills *From = CharacterSkills.Find(FromKey);
+    FPoolSkills *ToHub = RunStartSkills.Find(ToKey);
+    FPoolSkills *To = ToHub ? ToHub : CharacterSkills.Find(ToKey);
+    if (FromKey == ToKey || !From || !To)
+    {
+        return 0;
+    }
+    TArray<const UObject *> NotLearnedHere = RunOnly;
+    if (const FPoolSkills *FromHub = RunStartSkills.Find(FromKey))
+    {
+        for (const FSpellInstance &Spell : FromHub->Spells)
+        {
+            NotLearnedHere.Add(Spell.Spell);
+        }
+        for (const FAbilityInstance &Ability : FromHub->Abilities)
+        {
+            NotLearnedHere.Add(Ability.Ability);
+        }
+    }
+    TArray<FString> Given;
+    for (const FSpellInstance &Spell : From->Spells)
+    {
+        if (!NotLearnedHere.Contains(Spell.Spell) && LearnSkillInto(*To, Spell.Spell))
+        {
+            Given.Add(GetNameSafe(Spell.Spell));
+        }
+    }
+    for (const FAbilityInstance &Ability : From->Abilities)
+    {
+        if (!NotLearnedHere.Contains(Ability.Ability) && LearnSkillInto(*To, Ability.Ability))
+        {
+            Given.Add(GetNameSafe(Ability.Ability));
+        }
+    }
+    UE_LOG(LogTemp, Log, TEXT("[Pool] %s leaves at the run's end: %d skill(s) learned in the run go to %s's %s list: %s"), *FromKey.ToString(),
+           Given.Num(), *ToKey.ToString(), ToHub ? TEXT("hub") : TEXT("own"), Given.IsEmpty() ? TEXT("none") : *FString::Join(Given, TEXT(", ")));
+    OnPoolSkillsChanged.Broadcast(ToKey);
+    return Given.Num();
+}
+
 bool UPoolSubsystem::LearnSkillCopy(FName ToKey, const UObject *Skill)
 {
     FPoolSkills *To = CharacterSkills.Find(ToKey);
