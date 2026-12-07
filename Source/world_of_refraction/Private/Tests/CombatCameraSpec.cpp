@@ -1087,6 +1087,9 @@ void FCombatCameraSpec::Define()
 			TestTrue(TEXT("short"), R::ArmBeatSeconds <= SHORT_BEAT_SECONDS);
 			const FCameraShot Entrance = R::ComputeBossEntranceShot(Caster, {FVector::ZeroVector});
 			TestTrue(TEXT("not as close as a boss entrance"), FVector::Dist2D(Shot.End.GetLocation(), Caster) > FVector::Dist2D(Entrance.End.GetLocation(), Caster));
+			// S-104b: a camera already on the caster (right after its hand-over) must cut to the front, not glide from behind the party
+			TestTrue(TEXT("S-104b: the arm shot cuts in"), Shot.bCut);
+			TestTrue(TEXT("S-104b: the boss entrance cuts in too"), Entrance.bCut);
 		});
 
 		It("keeps each phase's cinematic with its phase", [this]()

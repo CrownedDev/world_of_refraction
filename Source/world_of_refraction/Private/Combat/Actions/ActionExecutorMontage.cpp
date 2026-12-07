@@ -290,6 +290,7 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 	MontagePhase = EMontagePhase::Done;
 	CurrentChainMontage = nullptr;
 	ChainActor = nullptr;
+	const USkillDataBase *EndedSkill = ChainSkill;
 	ChainSkill = nullptr;
 
 	UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Action animation ended - finalizing"));
@@ -300,6 +301,7 @@ void UActionExecutor::FinishMontageChain(AActor *Actor)
 	}
 
 	BringFallenHome(Actor);
+	BringStandingHome(Actor, EndedSkill);
 
 	const UCharacterDataComponent *FacingComp = Actor ? GetCharacterDataComponent(Actor) : nullptr;
 	if (Actor && (!FacingComp || FacingComp->bIsAlive))
@@ -348,15 +350,38 @@ void UActionExecutor::BringFallenHome(AActor *Actor)
 		return;
 	}
 
-	EndFallenHomeDash(); // another fallen actor still on its way lands now
+	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s fell %.0f away from its slot - moving it back to %s"), *Actor->GetName(),
+		   FVector::Dist(Actor->GetActorLocation(), GridPosition), *GridPosition.ToCompactString());
+	StartHomeDash(Actor, true);
+}
+
+void UActionExecutor::BringStandingHome(AActor *Actor, const USkillDataBase *EndedSkill)
+{
+	if (!Actor || FallenDashActor.Get() == Actor || !bHasGridPosition || GridPositionOwner.Get() != Actor)
+	{
+		return;
+	}
+	const UCharacterDataComponent *ActorComp = GetCharacterDataComponent(Actor);
+	const float Away = FVector::Dist(Actor->GetActorLocation(), GridPosition);
+	if ((ActorComp && !ActorComp->bIsAlive) || Away <= STANDING_HOME_TOLERANCE)
+	{
+		return;
+	}
+	UE_LOG(LogWoRCombat, Warning, TEXT("[ActionExecutor] %s ended %s %.0f away from its slot - moving it back (no return animation brought it home: check the skill's ReturnMontage)"),
+		   *Actor->GetName(), EndedSkill ? *EndedSkill->GetName() : TEXT("its action"), Away);
+	StartHomeDash(Actor, false);
+}
+
+void UActionExecutor::StartHomeDash(AActor *Actor, bool bFallen)
+{
+	EndFallenHomeDash(); // another actor still on its way lands now
 	FallenDashActor = Actor;
+	bDashForFallen = bFallen;
 	FallenDashStart = Actor->GetActorLocation();
 	FallenDashEnd = GridPosition;
 	Actor->SetActorRotation(GridRotation); // it backs away facing the field, as the return animation does
 	const UWorld *World = GetWorld();
 	FallenDashStartTime = World ? World->GetTimeSeconds() : 0.0f;
-	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s fell %.0f away from its slot - moving it back to %s"), *Actor->GetName(),
-		   FVector::Dist(FallenDashStart, FallenDashEnd), *FallenDashEnd.ToCompactString());
 	StepFallenHomeDash();
 }
 
@@ -366,7 +391,7 @@ void UActionExecutor::StepFallenHomeDash()
 	UWorld *World = GetWorld();
 	const float Alpha = World ? (World->GetTimeSeconds() - FallenDashStartTime) / FALLEN_HOME_DASH_SECONDS : 1.0f;
 	const UCharacterDataComponent *ActorComp = Actor ? GetCharacterDataComponent(Actor) : nullptr;
-	const bool bRevived = ActorComp && ActorComp->bIsAlive;
+	const bool bRevived = bDashForFallen && ActorComp && ActorComp->bIsAlive;
 	if (!Actor || Alpha >= 1.0f || bRevived)
 	{
 		EndFallenHomeDash();

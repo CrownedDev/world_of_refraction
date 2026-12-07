@@ -3,6 +3,7 @@
 
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
+#include "UObject/StrongObjectPtr.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -19,12 +20,16 @@ BEGIN_DEFINE_SPEC(FDefensePromptSpec, "WoR.UI.DefensePrompt", EAutomationTestFla
 	TUniquePtr<FWoRTestWorld> TestWorld;
 	UWoRIconTable *Table = nullptr;
 	UTexture2D *Shield = nullptr;
+	/** S-107 watch item: one full-suite run crashed (null access) in this spec and never again. Its objects were held only
+	 *  by raw pointers across world ticks; held here so a garbage collection mid-test can't take them. */
+	TArray<TStrongObjectPtr<UObject>> Held;
 
 	UDefensePromptWidget *MakePrompt()
 	{
 		UDefensePromptWidget *Prompt = CreateWidget<UDefensePromptWidget>(TestWorld->GetWorld(), UDefensePromptWidget::StaticClass());
 		if (Prompt)
 		{
+			Held.Emplace(Prompt);
 			Prompt->TakeWidget();
 		}
 		return Prompt;
@@ -47,12 +52,15 @@ void FDefensePromptSpec::Define()
 		TestTrue(TEXT("Test world created"), TestWorld->Create());
 		Table = NewObject<UWoRIconTable>(GetTransientPackage());
 		Shield = NewObject<UTexture2D>(GetTransientPackage());
+		Held.Emplace(Table);
+		Held.Emplace(Shield);
 	});
 	AfterEach([this]()
 	{
 		WoRIcons::SetActiveForTests(nullptr);
 		Table = nullptr;
 		Shield = nullptr;
+		Held.Reset();
 		TestWorld.Reset();
 	});
 
