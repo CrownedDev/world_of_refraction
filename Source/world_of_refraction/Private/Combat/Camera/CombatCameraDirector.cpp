@@ -14,6 +14,8 @@
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Character/CharacterDataComponent.h"
+#include "Combat/CombatAnimInstance.h"
+#include "GameFramework/Character.h"
 #include "Combat/Boss/BossData.h"
 #include "Combat/Boss/BossPhaseComponent.h"
 #include "Engine/LocalPlayer.h"
@@ -446,27 +448,24 @@ void UCombatCameraDirector::HandleActorTurnStarted(AActor *Actor, int32 TurnNumb
 		const float Seconds = Wait.Get(FCombatCameraRules::DefendHitWaitLimitSeconds);
 		if (Seconds > 0.0f)
 		{
-			bTurnStartDeferred = true;
-			DeferredTurnActor = Actor;
-			DeferredTurnNumber = TurnNumber;
-			World->GetTimerManager().SetTimer(DeferredTurnTimer, this, &UCombatCameraDirector::PlayDeferredTurnStart, Seconds, false);
+			DeferTurnStart(Actor, TurnNumber, Seconds);
 			UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s's turn: the defend camera holds %s's %s (up to %.2f s)"), *GetNameSafe(Actor),
 				   *GetNameSafe(DefendAttacker.Get()), bHitLanded ? TEXT("hit") : TEXT("coming hit"), Seconds);
 			return;
 		}
 	}
 	ClearDefendWait();
-	const float ActionEndHold = FMath::Max(PendingActionEndHold, GetArmBeatSecondsLeft());  // S-104: the arm beat plays out
+	// S-104: the arm beat plays out; S-122: so does a hit reaction (the next turn's menu opened over a guarded Shockwave hit)
+	const float HitReactionLeft = GetHitReactionSecondsLeft();
+	const float ActionEndHold = FMath::Max3(PendingActionEndHold, GetArmBeatSecondsLeft(), HitReactionLeft);
 	PendingActionEndHold = 0.0f;
 	const bool bHoldTurn = World && ActionEndHold > 0.0f;
 	ClearArmBeat(/*bKeepHudHidden=*/bHoldTurn);  // the hold covers the rest of the beat; its own timer would cut the turn change
 	if (bHoldTurn)
 	{
-		bTurnStartDeferred = true;
-		DeferredTurnActor = Actor;
-		DeferredTurnNumber = TurnNumber;
-		World->GetTimerManager().SetTimer(DeferredTurnTimer, this, &UCombatCameraDirector::PlayDeferredTurnStart, ActionEndHold, false);
-		UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s's turn: the last attacker holds home for %.2f s"), *GetNameSafe(Actor), ActionEndHold);
+		DeferTurnStart(Actor, TurnNumber, ActionEndHold);
+		UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s's turn: %s for %.2f s"), *GetNameSafe(Actor),
+			   HitReactionLeft >= ActionEndHold ? TEXT("a hit reaction plays out") : TEXT("the last attacker holds home"), ActionEndHold);
 		return;
 	}
 	FlushPendingHandover();
@@ -1892,6 +1891,43 @@ void UCombatCameraDirector::PlayDeferredTurnStart()
 	{
 		ShowHudAfterArmBeat();  // S-107b: the hold that finished the arm beat is over (a defend wait inside the beat keeps it hidden)
 	}
+}
+
+void UCombatCameraDirector::DeferTurnStart(AActor *Actor, int32 TurnNumber, float Seconds)
+{
+	UWorld *World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	bTurnStartDeferred = true;
+	DeferredTurnActor = Actor;
+	DeferredTurnNumber = TurnNumber;
+	World->GetTimerManager().SetTimer(DeferredTurnTimer, this, &UCombatCameraDirector::PlayDeferredTurnStart, Seconds, false);
+	if (!bArmBeatHidHud)
+	{
+		bArmBeatHidHud = true;  // S-122: the orchestrator holds the menu request until PlayDeferredTurnStart shows the HUD again
+		OnCinematicHudHidden.Broadcast(true);
+	}
+}
+
+float UCombatCameraDirector::GetHitReactionSecondsLeft() const
+{
+	if (HitReactionSecondsForTests.IsSet())
+	{
+		return HitReactionSecondsForTests.GetValue();
+	}
+	float Longest = 0.0f;
+	for (const UCombatCameraComponent *Camera : Cameras)
+	{
+		const ACharacter *Fighter = Camera ? Cast<ACharacter>(Camera->GetOwner()) : nullptr;
+		const UCombatAnimInstance *Anim = Fighter && Fighter->GetMesh() ? Cast<UCombatAnimInstance>(Fighter->GetMesh()->GetAnimInstance()) : nullptr;
+		if (Anim)
+		{
+			Longest = FMath::Max(Longest, Anim->GetHitReactionSecondsLeft());
+		}
+	}
+	return FMath::Min(Longest, FCombatCameraRules::DefendHitWaitLimitSeconds);  // the longest a turn waits on a hit
 }
 
 void UCombatCameraDirector::ClearDefendWait()
