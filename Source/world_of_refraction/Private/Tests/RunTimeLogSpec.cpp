@@ -2,6 +2,7 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Combat/TurnManager.h"
+#include "GameFramework/Pawn.h"
 #include "Trial/TrialData.h"
 #include "Trial/TrialRunSubsystem.h"
 
@@ -79,6 +80,21 @@ void FRunTimeLogSpec::Define()
 		TestTrue(TEXT("the fight is still on"), Turns->IsCombatActive());
 		TestFalse(TEXT("the quit recorded the open fight"), Turns->IsFightClockOpen());
 		TestFalse(TEXT("the run is over"), Run->IsRunActive());
+	});
+
+	It("S-103: a run keeps what a fight loaded, once each, until it ends; nothing outside a run", [this]()
+	{
+		if (!TestNotNull(TEXT("run subsystem"), Run)) return;
+		UClass *PawnClass = APawn::StaticClass();
+		Run->KeepForRun(PawnClass);
+		TestEqual(TEXT("no run: nothing kept"), Run->GetRunKeptLoadCount(), 0);
+		Run->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), RUN_TIME_SPEC_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
+		Run->KeepForRun(PawnClass);
+		Run->KeepForRun(PawnClass);
+		Run->KeepForRun(nullptr);
+		TestEqual(TEXT("kept once"), Run->GetRunKeptLoadCount(), 1);
+		Run->SettleRunAsQuit(false);
+		TestEqual(TEXT("the run's end lets it go"), Run->GetRunKeptLoadCount(), 0);
 	});
 
 	It("S-98 return summary: the header, each find, a cap with the rest counted, the payout", [this]()

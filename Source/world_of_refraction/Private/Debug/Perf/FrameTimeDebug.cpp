@@ -29,7 +29,11 @@ FString WoRHitchLog::FormatHitch(double FrameMs, const TArray<FString> &Notes, c
 #include "HAL/PlatformTime.h"
 #include "Misc/CoreDelegates.h"
 #include "Engine/World.h"
+#include "UObject/UObjectGlobals.h"
 #include "WoRLog.h"
+#if WITH_EDITOR
+#include "ShaderCompiler.h"
+#endif
 
 namespace
 {
@@ -82,11 +86,46 @@ namespace
 		}
 	}
 
+	/** S-103: what the engine had going at a hitch, which no system notes: packages still streaming, editor shader jobs. */
+	void AddEngineContext(TArray<FString> &Notes)
+	{
+		if (const int32 Loading = GetNumAsyncPackages(); Loading > 0)
+		{
+			Notes.Add(FString::Printf(TEXT("engine: %d package load(s) in flight"), Loading));
+		}
+#if WITH_EDITOR
+		if (const int32 Shaders = GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0; Shaders > 0)
+		{
+			Notes.Add(FString::Printf(TEXT("engine: %d shader job(s) compiling"), Shaders));
+		}
+#endif
+	}
+
+	/** S-103: engine events no system notes (a map load runs the frame after its travel's note; a GC runs anywhere).
+	 *  Bound once; Note does nothing while the log and the fight report are off. */
+	void BindEngineNotes()
+	{
+		static bool bBound = false;
+		if (bBound)
+		{
+			return;
+		}
+		bBound = true;
+		FCoreUObjectDelegates::PreLoadMap.AddLambda([](const FString &Map) { WoRHitchLog::Note(TEXT("engine: map load ") + Map); });
+		FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld *World)
+															  { WoRHitchLog::Note(TEXT("engine: map loaded ") + GetNameSafe(World)); });
+		FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([]() { WoRHitchLog::Note(TEXT("engine: garbage collection")); });
+	}
+
 	void OnPerfFrame()
 	{
 		const double Now = FPlatformTime::Seconds();
 		const double FrameMs = (Now - GHitchLastFrameSeconds) * WoRFrameTime::MS_PER_SECOND;
 		GHitchLastFrameSeconds = Now;
+		if ((GHitchLogOn || GFightActive) && FrameMs > WoRFrameTime::STUTTER_FRAME_MS)
+		{
+			AddEngineContext(GHitchNotes);
+		}
 		if (GHitchLogOn)
 		{
 			const FString Line = WoRHitchLog::FormatHitch(FrameMs, GHitchNotes, GLastHitchNote);
@@ -112,6 +151,7 @@ namespace
 		const bool bNeeded = GHitchLogOn || GFightActive;
 		if (bNeeded && !GPerfFrameHandle.IsValid())
 		{
+			BindEngineNotes();
 			GHitchLastFrameSeconds = FPlatformTime::Seconds();
 			GPerfFrameHandle = FCoreDelegates::OnBeginFrame.AddStatic(&OnPerfFrame);
 		}
@@ -278,11 +318,16 @@ namespace
 void WoRFightEntryTiming::Begin()
 {
 	GEntryStartSeconds = GEntryLastSeconds = FPlatformTime::Seconds();
+	WoRHitchLog::Note(TEXT("fight entry: encounter"));  // S-103
 	UE_LOG(LogWoR, Log, TEXT("[FightEntry] encounter: timing the fight entry"));
 }
 
 void WoRFightEntryTiming::Mark(const TCHAR *Phase)
 {
+	if (WoRHitchLog::IsOn())
+	{
+		WoRHitchLog::Note(FString::Printf(TEXT("fight entry: %s"), Phase));  // S-103: names a stall in this frame, timed or not
+	}
 	const double Now = FPlatformTime::Seconds();
 	if (GEntryStartSeconds > 0.0 && Now - GEntryStartSeconds > MAX_ENTRY_SECONDS)
 	{

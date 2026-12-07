@@ -643,6 +643,7 @@ void UTrialRunSubsystem::FinishRun()
     FoundFeatures.Reset();
     RestoreRunStats(0, 0.0);
     RunMemories.Reset();
+    RunKeptLoads.Reset();  // S-103
     NotifyRunProgressChanged();
     PendingEncounterSources.Reset();
     PendingEnemyRanks.Reset();
@@ -1362,6 +1363,14 @@ void UTrialRunSubsystem::RecordFound(FName FeatureId, const FText &What)
     UE_LOG(LogWoR, Log, TEXT("[TrialRun] Found %s: %s (%d found this run)"), *FeatureId.ToString(),
            *What.ToString(), FoundFeatures.Num());
     NotifyRunProgressChanged();
+}
+
+void UTrialRunSubsystem::KeepForRun(UObject *Loaded)
+{
+    if (Loaded && IsRunActive())
+    {
+        RunKeptLoads.AddUnique(Loaded);
+    }
 }
 
 void UTrialRunSubsystem::RecordItemFound(const FText &Line)

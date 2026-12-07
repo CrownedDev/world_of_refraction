@@ -62,6 +62,17 @@ namespace WoRHitchLog
 		}
 		return Soft.LoadSynchronous();
 	}
+
+	/** S-103: the same for a class (a pawn or actor class a fight spawns). */
+	template <typename T>
+	UClass *LoadNoted(const TSoftClassPtr<T> &Soft, const TCHAR *For)
+	{
+		if (IsOn() && !Soft.IsNull() && !Soft.Get())
+		{
+			Note(FString::Printf(TEXT("sync load %s (%s)"), *Soft.GetAssetName(), For));
+		}
+		return Soft.LoadSynchronous();
+	}
 }
 
 #if !UE_BUILD_SHIPPING
