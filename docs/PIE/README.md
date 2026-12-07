@@ -68,6 +68,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-121](S-121.md) | `feature/S-121-repeat-turn-cue` | A turn that follows the same fighter's own turn (first strike, a bonus turn) floats Again over it | Pending |
 | [S-122](S-122.md) | `fix/S-122-menu-waits-for-hit` | The next turn's menu waits for an enemy's hit (a guarded projectile) and any hit reaction still playing | Pending |
 | [S-119c](S-119c.md) | `fix/S-119c-defence-view-blockers` | The settled defend view is the blocker-checked one: the Ember stays in sight behind the front row | Pending |
+| [S-122b](S-122b.md) | `fix/S-122b-hold-keeps-hud` | The turn-order strip and HP bars stay up while the next turn waits for a hit; only the menu waits | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
 | [S-108](S-108.md) | `feature/S-108-enemy-ai-roles` | Enemy AI for the basic enemies: heals its most-hurt ally under half HP, buffs an ally lacking it, wind-ups valued by landing and never stacked or armed when hurt, a weighted roll among near-best picks; Easy uses every weapon's attack | Pending |
 | [S-101c](S-101c.md) | `feature/S-101c-anim-add-warp` | `wor.Anim.AddWarp <montage> <start> <duration> [copy-from]` (editor: add a motion warping window, saved) | Pending |

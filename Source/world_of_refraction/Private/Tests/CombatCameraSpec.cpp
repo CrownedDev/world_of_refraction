@@ -1628,7 +1628,7 @@ void FCombatCameraDirectorSpec::Define()
 		Orchestrator->ForceEndCombat(ECombatState::Victory);
 	});
 
-	It("S-122: the next turn waits for a hit reaction still playing: no HUD and no menu request until it ends", [this]()
+	It("S-122: the next turn waits for a hit reaction still playing: no menu request until it ends; S-122b: the HUD stays up", [this]()
 	{
 		constexpr float HIT_REACTION_SECONDS = 0.5f;
 		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
@@ -1653,23 +1653,27 @@ void FCombatCameraDirectorSpec::Define()
 
 		Director->SetHitReactionSecondsForTests(HIT_REACTION_SECONDS);
 		const int32 RequestsBefore = Recorder->Requested.Num();
+		const int32 HudChangesBefore = Recorder->HudHidden.Num();
 		Orchestrator->OnActionCompleted();
 		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);
 		TestTrue(TEXT("the turn moved on"), Orchestrator->GetCurrentActor() != Ended);
-		TestTrue(TEXT("the HUD is hidden over the hit"), Director->IsArmBeatHidingHud() && Recorder->HudHidden.Num() > 0 && Recorder->HudHidden.Last());
+		TestTrue(TEXT("the camera holds the turn start over the hit"), Director->IsTurnStartHeld());
+		TestFalse(TEXT("S-122b: the HUD stays up (turn order, HP bars)"), Director->IsArmBeatHidingHud());
+		TestEqual(TEXT("S-122b: no HUD hide"), Recorder->HudHidden.Num(), HudChangesBefore);
 		TestTrue(TEXT("the next request is held"), Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("no menu over the hit"), Recorder->Requested.Num(), RequestsBefore);
 
 		Director->SetHitReactionSecondsForTests(0.0f);  // the reaction has played out
 		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
-		TestFalse(TEXT("the HUD is back"), Director->IsArmBeatHidingHud());
+		TestFalse(TEXT("the turn start has played"), Director->IsTurnStartHeld());
+		TestEqual(TEXT("S-122b: still no HUD hide"), Recorder->HudHidden.Num(), HudChangesBefore);
 		TestFalse(TEXT("the hold is released"), Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("the held request went out once"), Recorder->Requested.Num(), RequestsBefore + 1);
 
 		const int32 RequestsNoHit = Recorder->Requested.Num();
 		Orchestrator->OnActionCompleted();
 		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);
-		TestFalse(TEXT("no hit reaction playing: no hold"), Director->IsArmBeatHidingHud() || Orchestrator->IsHoldingForArmBeat());
+		TestFalse(TEXT("no hit reaction playing: no hold"), Director->IsTurnStartHeld() || Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("the request goes out at once"), Recorder->Requested.Num(), RequestsNoHit + 1);
 		Orchestrator->ForceEndCombat(ECombatState::Victory);
 	});
