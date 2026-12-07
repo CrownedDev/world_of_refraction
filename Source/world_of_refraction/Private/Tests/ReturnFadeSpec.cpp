@@ -12,6 +12,8 @@ namespace
 	constexpr double FADE_TEST_LOAD_SECONDS = 0.2;
 	constexpr float FADE_TEST_TOLERANCE = 0.01f;
 	constexpr double FADE_TEST_PAST = 1.0e-6;  // just past a phase end: clock sums are not exact
+	constexpr double FADE_TEST_CARD_SECONDS = 2.0;
+	constexpr int32 FADE_TEST_SETTLE_FRAMES = 10;
 }
 
 BEGIN_DEFINE_SPEC(FReturnFadeSpec, "WoR.Combat.Transition.ReturnFade", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -66,6 +68,37 @@ void FReturnFadeSpec::Define()
 		TestTrue(TEXT("A failed travel fades back in at once"), Failed.TravelFailed(Black) && Failed.Phase == EPhase::FadingIn);
 		TestFalse(TEXT("Only from black"), Failed.TravelFailed(Black));
 		TestTrue(TEXT("Fades are 0.25-0.35 s"), FADE_OUT_SECONDS >= 0.25f && FADE_OUT_SECONDS <= 0.35f && FADE_IN_SECONDS >= 0.25f && FADE_IN_SECONDS <= 0.35f);
+	});
+
+	It("S-109: holds the black while the loading card is up, then fades in from it as the card goes", [this]()
+	{
+		FClock Clock;
+		Clock.Start(FADE_TEST_START);
+		const double Black = FADE_TEST_START + FADE_OUT_SECONDS + FADE_TEST_PAST;
+		Clock.Update(Black);
+		const double Loaded = Black + FADE_TEST_LOAD_SECONDS;
+		TestTrue(TEXT("The hub loads under the card: settle"), Clock.MapLoaded(Loaded));
+		const double CardGone = Loaded + FADE_TEST_CARD_SECONDS;
+		bool bFadedUnderCard = false;
+		for (int32 Frame = 1; Frame <= FADE_TEST_SETTLE_FRAMES; ++Frame)
+		{
+			bFadedUnderCard |= Clock.Update(Loaded + (CardGone - Loaded) * Frame / FADE_TEST_SETTLE_FRAMES - FADE_TEST_JUST_BEFORE, /*bCardShown=*/true);
+		}
+		TestFalse(TEXT("No fade in behind the card, past the settle"), bFadedUnderCard);
+		TestTrue(TEXT("Still black under the card"), Clock.Phase == EPhase::Settling && FMath::IsNearlyEqual(Clock.GetBlackAlpha(CardGone), 1.0f));
+		TestTrue(TEXT("The card goes: the fade in starts"), Clock.Update(CardGone, /*bCardShown=*/false) && Clock.Phase == EPhase::FadingIn);
+		TestEqual(TEXT("from full black"), Clock.GetBlackAlpha(CardGone), 1.0f, FADE_TEST_TOLERANCE);
+
+		FClock Stuck;
+		Stuck.Start(FADE_TEST_START);
+		Stuck.Update(Black);
+		Stuck.MapLoaded(Loaded);
+		for (int32 Frame = 1; Frame <= FADE_TEST_SETTLE_FRAMES; ++Frame)
+		{
+			Stuck.Update(Loaded + ARRIVAL_SETTLE_SECONDS * Frame, /*bCardShown=*/true);
+		}
+		TestFalse(TEXT("A card that stays: black waits up to its limit"), Stuck.Update(Loaded + MAX_CARD_WAIT_SECONDS - FADE_TEST_JUST_BEFORE, true));
+		TestTrue(TEXT("then fades in anyway"), Stuck.Update(Loaded + MAX_CARD_WAIT_SECONDS + FADE_TEST_PAST, true) && Stuck.Phase == EPhase::FadingIn);
 	});
 }
 
