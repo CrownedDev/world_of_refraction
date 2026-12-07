@@ -109,6 +109,17 @@ void FPartyEmptiesInHubSpec::Define()
 		TestTrue(TEXT("on the bench with its levels"), Party->Bench.Num() == 1 && Party->Bench[0].KeptBody == EMPTY_SPEC_KEPT_BODY);
 	});
 
+	It("S-90: a member benched twice (still on the bench and in the party) has one bench entry; the print shows its id", [this]()
+	{
+		if (!TestNotNull(TEXT("party"), Party)) return;
+		const FGuid CompanionId = Party->Members[1].MemberId;
+		Party->Bench.Add(Party->Members[1]);
+		AddExpectedError(TEXT("already on the bench"), EAutomationExpectedErrorFlags::Contains, 1);
+		PartySession->EmptyToLeader();
+		TestEqual(TEXT("two on the bench, not three"), Party->Bench.Num(), 2);
+		TestTrue(TEXT("the print names the id"), PartySession->GetPartyStateString().Contains(CompanionId.ToString(EGuidFormats::Short)));
+	});
+
 	It("saves the bench apart from the party", [this]()
 	{
 		if (!TestNotNull(TEXT("party"), Party)) return;

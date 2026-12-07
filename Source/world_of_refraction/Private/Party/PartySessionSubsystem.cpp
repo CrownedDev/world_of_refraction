@@ -44,6 +44,17 @@ namespace
 		Member.CarriedGear = FCarriedGearState();
 		Member.CarriedAbsorption = FCarriedAbsorptionState();
 		Member.RunStrain = 0.0f;
+		// S-90: one bench entry per member; benching it again replaces the old entry
+		const int32 Already = Member.MemberId.IsValid()
+								  ? Party.Bench.IndexOfByPredicate([&Member](const FPartyMember &Benched) { return Benched.MemberId == Member.MemberId; })
+								  : INDEX_NONE;
+		if (Already != INDEX_NONE)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[PartySession] %s was already on the bench: entry replaced, not doubled (S-90)"),
+				   Member.CharacterData ? *Member.CharacterData->Name : TEXT("<no data>"));
+			Party.Bench[Already] = Member;
+			return;
+		}
 		Party.Bench.Add(Member);
 	}
 
@@ -1344,7 +1355,9 @@ FString UPartySessionSubsystem::GetPartyStateString() const
 	}
 	for (const FPartyMember &Benched : Party->Bench)
 	{
-		Out += FString::Printf(TEXT("  bench: %s - kept +%d/+%d/+%d (D-291)\n"), Benched.CharacterData ? *Benched.CharacterData->Name : TEXT("<no data>"),
+		// S-90: the id and the copy flag tell a B-360b copy from a doubled entry
+		Out += FString::Printf(TEXT("  bench: %s [%s]%s - kept +%d/+%d/+%d (D-291)\n"), Benched.CharacterData ? *Benched.CharacterData->Name : TEXT("<no data>"),
+							   *Benched.MemberId.ToString(EGuidFormats::Short), Benched.bKeyedByMember ? TEXT(" (a copy, B-360b)") : TEXT(""),
 							   Benched.KeptMind, Benched.KeptBody, Benched.KeptSpirit);
 	}
 	Out += FString::Printf(TEXT("  When your fighters fall: %s\n"),

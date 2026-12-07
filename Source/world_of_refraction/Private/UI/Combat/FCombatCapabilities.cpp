@@ -115,16 +115,14 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
         {
             Out.bHasPrimaryRing = true;
 
-            UE_LOG(LogTemp, Log, TEXT("[FCombatCapabilities] PrimarySlot=%d PrimaryRing=%s RingValid=%s RingSpells=%d"),
-                   static_cast<int32>(Loadout.PrimarySlotType),
-                   LC->GetPrimaryRingLoadout() ? TEXT("exists") : TEXT("null"),
-                   LC->GetPrimaryRingLoadout() && LC->GetPrimaryRingLoadout()->RingEntry.Ring != nullptr ? TEXT("true") : TEXT("false"),
-                   Out.RingSpells.Num());
             // D-083
             if (PrimaryRing->RingEntry.AttachedItem.IsSpellSource())
             {
                 Out.RingSpells = PrimaryRing->GetAllSpells(/*bAsIfIntact=*/true);
             }
+            // S-90: logged after RingSpells is filled (it printed 0 before)
+            UE_LOG(LogTemp, Log, TEXT("[FCombatCapabilities] PrimarySlot=%d PrimaryRing=%s RingSpells=%d"),
+                   static_cast<int32>(Loadout.PrimarySlotType), *GetNameSafe(PrimaryRing->RingEntry.Ring), Out.RingSpells.Num());
             Out.bRingHasBreakChance = !PrimaryRing->RingEntry.IsEvolved();
             Out.RingColor = GetElementColorFn(
                 static_cast<int32>(PrimaryRing->RingEntry.GetElement()));
