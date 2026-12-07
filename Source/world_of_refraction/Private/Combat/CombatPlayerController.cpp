@@ -306,7 +306,7 @@ ECombatInputVerdict ACombatPlayerController::HandleDefenseInput(EDefenseType Def
 												*UEnum::GetValueAsString(Direction));
 	UDefenseSystem *DefenseSys = GetDefenseSystem();
 	// TODO(B-232): the defender this sender controls, not the first open-window player defender.
-	AActor *Defender = DefenseSys ? DefenseSys->GetActiveDefenderForLocalPlayer() : nullptr;
+	AActor *Defender = DefenseSys ? DefenseSys->GetDefenderForPress() : nullptr;
 	if (!Defender)
 	{
 		RecordInput(Description + TEXT(" (no guard window open, ignored)"), ECombatInputVerdict::NoActor, bFromClient);  // S-90

@@ -295,6 +295,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Defense System")
 	AActor *GetActiveDefenderForLocalPlayer() const;
 
+	/** S-118: the defender a player's Guard / Dodge press goes to: the open-window one, else one whose undefended hit is still
+	 *  inside the Too late grace (its window may have closed). Menu keys keep GetActiveDefenderForLocalPlayer. */
+	AActor *GetDefenderForPress() const;
+
 	/** Match-and-consume one impact against the input buffer (Stage 3 mutator). */
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	FDefenseInputMatch MatchAndConsumeInput(AActor *Defender, double ImpactTime, EActionType AttackType,

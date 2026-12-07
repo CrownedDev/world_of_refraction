@@ -322,6 +322,15 @@ AActor *UDefenseSystem::GetActiveDefenderForLocalPlayer() const
 		}
 	}
 
+	return nullptr;
+}
+
+AActor *UDefenseSystem::GetDefenderForPress() const
+{
+	if (AActor *Defender = GetActiveDefenderForLocalPlayer())
+	{
+		return Defender;
+	}
 	// S-118: just after the last impact the window may be closed, but a late press still shows Too late
 	for (const TPair<TWeakObjectPtr<AActor>, FMissedImpact> &Pair : MissedImpacts)
 	{
@@ -331,7 +340,6 @@ AActor *UDefenseSystem::GetActiveDefenderForLocalPlayer() const
 			return Pair.Key.Get();
 		}
 	}
-
 	return nullptr;
 }
 
@@ -367,7 +375,11 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 
 	int32 BestIndex = INDEX_NONE;
 	double BestInputTime = TNumericLimits<double>::Lowest();
-	TArray<int32, TInlineAllocator<4>> EarlyPresses;  // S-118: before this impact's window, so before every later impact's too
+	// S-118: a press before this impact's window is Too early for it; one before even the Easy window (the widest any impact of
+	// this attack gets) can match no later impact either, so it is used up
+	const double WidestWindow = FMath::Max(CombatConstants::MINIMUM_DEFENSE_WINDOW, EffectiveWindow * CombatConstants::DEFENSE_DIFFICULTY_EASY);
+	TArray<int32, TInlineAllocator<4>> PastEveryWindow;
+	bool bAnyEarly = false;
 	double LatestEarlyDelta = 0.0;
 	for (int32 i = 0; i < StatePtr->InputBuffer.Num(); ++i)
 	{
@@ -388,8 +400,12 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		const double Delta = ImpactTime - Entry.InputTime;
 		if (Delta > BeforeWindow)
 		{
-			LatestEarlyDelta = EarlyPresses.IsEmpty() ? Delta : FMath::Min(LatestEarlyDelta, Delta);
-			EarlyPresses.Add(i);
+			LatestEarlyDelta = bAnyEarly ? FMath::Min(LatestEarlyDelta, Delta) : Delta;
+			bAnyEarly = true;
+			if (Delta > WidestWindow)
+			{
+				PastEveryWindow.Add(i);
+			}
 			continue;
 		}
 		if (Delta < -static_cast<double>(AfterWindow))
@@ -404,13 +420,13 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		}
 	}
 
-	for (const int32 Early : EarlyPresses)
+	for (const int32 Early : PastEveryWindow)
 	{
-		StatePtr->InputBuffer[Early].bConsumed = true;  // S-118: a press counts for one impact; a too-early one for none
+		StatePtr->InputBuffer[Early].bConsumed = true;
 	}
 	if (BestIndex == INDEX_NONE)
 	{
-		Match.bTooEarly = !EarlyPresses.IsEmpty();
+		Match.bTooEarly = bAnyEarly;
 		Match.TimingSeconds = static_cast<float>(LatestEarlyDelta);
 		return Match;
 	}
@@ -468,7 +484,14 @@ void UDefenseSystem::ReportImpactAttempt(AActor *Defender, AActor *Attacker, int
 	{
 		const TWeakObjectPtr<AActor> WeakDefender(Defender);
 		World->GetTimerManager().SetTimer(Miss.Timer, FTimerDelegate::CreateWeakLambda(this, [this, WeakDefender]()
-										  { ResolveMissedImpact(WeakDefender.Get()); }),
+										  {
+											  if (!WeakDefender.IsValid())
+											  {
+												  MissedImpacts.Remove(WeakDefender);  // a defender gone before its miss ended
+												  return;
+											  }
+											  ResolveMissedImpact(WeakDefender.Get());
+										  }),
 										  CombatConstants::DEFENSE_TOO_LATE_SECONDS, false);
 	}
 }
