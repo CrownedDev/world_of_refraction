@@ -2004,10 +2004,15 @@ void UActionExecutor::OnDefenseWindowClosed(AActor *Defender, const FDefenseResu
 	// Remove from pending list
 	CurrentExecutionContext->PendingDefenses.Remove(Defender);
 
-	UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Defense resolved for %s - Type: %d, FinalDamage: %d, Pending: %d"),
+	// S-84: hits that landed at their own moment used their own matched input; the close's damage reaches only the rest
+	const int32 ImpactsLeftAtClose = FMath::Max(0, FMath::Max(1, Context.HitCount) - Context.ImpactsLanded);
+	UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Defense resolved for %s - Type: %d, %d of %d hit(s) landed at impact; the close's FinalDamage %d applies to the %d left, Pending: %d"),
 		   *Defender->GetName(),
 		   static_cast<int32>(DefenseResult.DefenseType),
+		   FMath::Max(1, Context.HitCount) - ImpactsLeftAtClose,
+		   FMath::Max(1, Context.HitCount),
 		   DefenseResult.FinalDamage,
+		   ImpactsLeftAtClose,
 		   CurrentExecutionContext->GetPendingCount());
 
 	// Check if all defenses resolved
@@ -5527,7 +5532,7 @@ void UActionExecutor::ScheduleMontagelessResolve(AActor *Actor, int32 ActionSeri
 		FinishMontagelessAction(Actor, ActionSerial);
 		return;
 	}
-	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s has no montage: its hits land in %.1fs, defended (S-80)"),
+	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s has no montage: a stand-in swing releases it in %.1fs (a spell then flies to its target, the hit on arrival), defended (S-80)"),
 		   *GetNameSafe(GetCurrentSkillData()), MONTAGELESS_RESOLVE_SECONDS);
 	ScheduleDefenseCue(nullptr, MONTAGELESS_RESOLVE_SECONDS);
 	const TWeakObjectPtr<AActor> WeakActor = Actor;
