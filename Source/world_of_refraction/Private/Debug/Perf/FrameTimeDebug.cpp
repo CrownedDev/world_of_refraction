@@ -23,6 +23,7 @@ FString WoRHitchLog::FormatHitch(double FrameMs, const TArray<FString> &Notes, c
 #include "HAL/PlatformTime.h"
 #include "Misc/CoreDelegates.h"
 #include "Engine/World.h"
+#include "PipelineStateCache.h"
 #include "UObject/UObjectGlobals.h"
 #include "WoRLog.h"
 #if WITH_EDITOR
@@ -91,6 +92,10 @@ namespace
 		if (const int32 Loading = GetNumAsyncPackages(); Loading > 0)
 		{
 			Notes.Add(FString::Printf(TEXT("engine: %d package load(s) in flight"), Loading));
+		}
+		if (const int32 Pipelines = PipelineStateCache::GetNumActivePipelinePrecompileTasks(); Pipelines > 0)
+		{
+			Notes.Add(FString::Printf(TEXT("engine: %d PSO precompile(s) in flight"), Pipelines));  // S-109: first draws of new materials
 		}
 #if WITH_EDITOR
 		if (const int32 Shaders = GShaderCompilingManager ? GShaderCompilingManager->GetNumRemainingJobs() : 0; Shaders > 0)
@@ -285,6 +290,8 @@ void WoRFrameTimeDebug::ForceStall(int32 Ms)
 namespace
 {
 	constexpr double FIGHT_OPENING_SECONDS = 5.0;
+	/** S-109: the fight's first frames are noted as such, so a hitch there names the first draws, not "nothing noted". */
+	constexpr double FIGHT_OPENING_NOTE_SECONDS = 1.0;
 	constexpr double MAX_ENTRY_SECONDS = 60.0;
 
 	double GEntryStartSeconds = 0.0;
@@ -306,6 +313,10 @@ namespace
 		const double Now = FPlatformTime::Seconds();
 		const double FrameMs = MsBetween(GOpeningLastFrameSeconds, Now);
 		GOpeningLastFrameSeconds = Now;
+		if (Now - GOpeningStartSeconds < FIGHT_OPENING_NOTE_SECONDS && WoRHitchLog::IsOn())
+		{
+			WoRHitchLog::Note(FString::Printf(TEXT("fight opening: %.2f s in (first draws: HUD, pawns, materials)"), Now - GOpeningStartSeconds));
+		}
 		if (FrameMs > WoRFrameTime::STUTTER_FRAME_MS)
 		{
 			++GOpeningSlowFrames;
