@@ -5,6 +5,7 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Character/CharacterData.h"
+#include "Components/BoxComponent.h"
 #include "Memory/MemoryData.h"
 #include "Memory/MemoryFragment.h"
 #include "Memory/MemoryJournalSubsystem.h"
@@ -14,6 +15,7 @@ namespace
 {
 	const FName MEMORY_TEST_ASSET_NAME(TEXT("Memory_SpecTest"));
 	const FName MEMORY_TEST_FRAGMENT_PROPERTY(TEXT("Memory"));
+	constexpr double MEMORY_TEST_MIN_REACH = 100.0;
 }
 
 BEGIN_DEFINE_SPEC(FMemoryFragmentSpec, "WoR.Memory.Fragment",
@@ -64,6 +66,16 @@ void FMemoryFragmentSpec::Define()
 	AfterEach([this]()
 	{
 		TestWorld.Reset();
+	});
+
+	It("is picked up from its trigger's full reach, not only at its small centre (S-86)", [this]()
+	{
+		const AMemoryFragment *Fragment = SpawnFragment(NewMemory());
+		if (!TestNotNull(TEXT("fragment"), Fragment)) return;
+		const UBoxComponent *Trigger = Fragment->FindComponentByClass<UBoxComponent>();
+		if (!TestNotNull(TEXT("trigger"), Trigger)) return;
+		TestTrue(TEXT("the trigger keeps its full reach"), Trigger->GetScaledBoxExtent().X >= MEMORY_TEST_MIN_REACH &&
+															   Trigger->GetScaledBoxExtent().Y >= MEMORY_TEST_MIN_REACH);
 	});
 
 	It("runs deep for one character, minor for another, and means nothing to the rest", [this]()

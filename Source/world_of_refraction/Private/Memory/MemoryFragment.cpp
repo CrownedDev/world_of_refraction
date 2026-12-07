@@ -2,6 +2,7 @@
 #include "Memory/MemoryFragment.h"
 
 #include "Player/RunStateComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -22,6 +23,8 @@ namespace MemoryFragmentConstants
 AMemoryFragment::AMemoryFragment()
 {
 	FeatureMesh->SetRelativeScale3D(MemoryFragmentConstants::FRAGMENT_SCALE);
+	// S-86: the trigger keeps its full reach; the mesh's scale shrank it to the fragment's centre (as the Prism pile, S-85)
+	InteractionTrigger->SetUsingAbsoluteScale(true);
 }
 
 void AMemoryFragment::BeginPlay()
