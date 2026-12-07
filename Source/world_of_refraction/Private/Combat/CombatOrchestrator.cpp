@@ -267,6 +267,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 	bWaitingForAsyncAction = false;
 	bHoldingForBossOpening = false;
 	bHoldingForBossCinematic = false;
+	bHoldingForArmBeat = false;
 	bTurnContinuesAfterAction = false;
 	ActorsPastFirstTurn.Reset();
 	TurnSpends.Reset();
@@ -427,9 +428,10 @@ void ACombatOrchestrator::BeginFirstTurn(int32 OpeningTeam)
 void ACombatOrchestrator::HandleBossCinematicFinished(EBossCinematicKind Kind)
 {
 	const bool bOpening = bHoldingForBossOpening;
-	const bool bHeldRequest = bHoldingForBossCinematic;
+	const bool bHeldRequest = bHoldingForBossCinematic || bHoldingForArmBeat;  // S-107b: a cinematic that cut an arm beat releases its hold
 	bHoldingForBossOpening = false;
 	bHoldingForBossCinematic = false;
+	bHoldingForArmBeat = false;
 	if (CombatState != ECombatState::InProgress || (!bOpening && !bHeldRequest))
 	{
 		return;
@@ -457,6 +459,17 @@ void ACombatOrchestrator::HandleCinematicHudHidden(bool bHudHidden)
 	if (CombatHUD)
 	{
 		CombatHUD->SetHiddenForCinematic(bHudHidden);
+	}
+	if (bHudHidden || !bHoldingForArmBeat || (CameraDirector && CameraDirector->IsBossCinematicPlaying()))
+	{
+		return;
+	}
+	bHoldingForArmBeat = false;
+	if (CombatState == ECombatState::InProgress && CurrentActor)
+	{
+		bWaitingForAsyncAction = false;
+		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] Arm beat over: %s's held action request goes out"), *CurrentActor->GetName());
+		RequestActionFromActor(CurrentActor);
 	}
 }
 
@@ -1833,6 +1846,14 @@ void ACombatOrchestrator::RequestActionFromActor(AActor *Actor)
 		bHoldingForBossCinematic = true;
 		bWaitingForAsyncAction = true;
 		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] %s's action waits for the boss cinematic"), *Actor->GetName());
+		return;
+	}
+
+	if (CameraDirector && CameraDirector->IsArmBeatHidingHud())
+	{
+		bHoldingForArmBeat = true;  // S-107b: no command menu (and no AI pick) until the arm beat is over
+		bWaitingForAsyncAction = true;
+		UE_LOG(LogWoRCombat, Log, TEXT("[CombatOrchestrator] %s's action waits for the arm beat"), *Actor->GetName());
 		return;
 	}
 

@@ -608,6 +608,7 @@ private:
 
 	bool bHoldingForBossOpening = false;
 	bool bHoldingForBossCinematic = false;
+	bool bHoldingForArmBeat = false;  // S-107b: the next action request waits for the arm beat (its HUD hide)
 	int32 PendingOpeningTeam = INDEX_NONE;
 
 	TSharedPtr<FStreamableHandle> FightEffectsHandle;

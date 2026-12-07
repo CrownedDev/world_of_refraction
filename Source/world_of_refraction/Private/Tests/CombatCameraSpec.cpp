@@ -1086,7 +1086,8 @@ void FCombatCameraSpec::Define()
 			TestTrue(TEXT("the push ends inside the beat"), R::ArmBeatPushSeconds <= R::ArmBeatSeconds);
 			TestTrue(TEXT("short"), R::ArmBeatSeconds <= SHORT_BEAT_SECONDS);
 			const FCameraShot Entrance = R::ComputeBossEntranceShot(Caster, {FVector::ZeroVector});
-			TestTrue(TEXT("not as close as a boss entrance"), FVector::Dist2D(Shot.End.GetLocation(), Caster) > FVector::Dist2D(Entrance.End.GetLocation(), Caster));
+			// S-107b: the caster fills the frame at least as much as a boss entrance does (that one reads ~60-70% of the height)
+			TestTrue(TEXT("S-107b: as close as a boss entrance or closer"), FVector::Dist2D(Shot.End.GetLocation(), Caster) <= FVector::Dist2D(Entrance.End.GetLocation(), Caster));
 			// S-104b: a camera already on the caster (right after its hand-over) must cut to the front, not glide from behind the party
 			TestTrue(TEXT("S-104b: the arm shot cuts in"), Shot.bCut);
 			TestTrue(TEXT("S-104b: the boss entrance cuts in too"), Entrance.bCut);
@@ -1293,11 +1294,14 @@ void FCombatCameraDirectorSpec::Define()
 		Executor->OnActionStarted.Broadcast(Foe, Arm, 0);
 		TestTrue(TEXT("the beat plays"), Director->IsArmBeatPlaying());
 		TestEqual(TEXT("on the caster's shot"), Director->GetCurrentMode(), ECombatCameraMode::Action);
+		TestTrue(TEXT("S-107b: no command menu or turn order over the beat"), Director->IsArmBeatHidingHud());
 		const int32 HandoversBefore = Director->GetHandoverCount();
 		Orchestrator->OnActorTurnStarted.Broadcast(Hero, 2);
 		TestEqual(TEXT("the hero's turn camera waits for the beat"), Director->GetHandoverCount(), HandoversBefore);
+		TestTrue(TEXT("S-107b: the HUD stays hidden while the turn waits for the beat"), Director->IsArmBeatHidingHud());
 		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
 		TestFalse(TEXT("the beat is over"), Director->IsArmBeatPlaying());
+		TestFalse(TEXT("S-107b: the HUD is back"), Director->IsArmBeatHidingHud());
 		TestTrue(TEXT("then the hero's turn"), Director->GetHandoverCount() > HandoversBefore && Director->GetViewedActor() == Hero);
 
 		Executor->OnActionStarted.Broadcast(Hero, Arm, 0);
