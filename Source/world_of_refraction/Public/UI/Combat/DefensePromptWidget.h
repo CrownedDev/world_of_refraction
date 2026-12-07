@@ -54,12 +54,12 @@ public:
 	void HidePrompt(const FDefenseResult& Result);
 	virtual void HidePrompt_Implementation(const FDefenseResult& Result);
 
-	/** S-93: what the window's close shows, from its impacts' real outcomes when any were judged (a late press took the hit:
-	 *  not a success, though the close counted the press); else the close's own result. */
-	static FDefenseResult GetShownResult(const FDefenseResult& CloseResult, int32 ImpactsJudged, int32 ImpactsDefended, EDefenseType LastDefended);
+	/** S-119: what the window's close shows. Nothing once any impact was judged: each already showed its own S-118 word over
+	 *  the hit, and a close-time word ("Missed" when every hit landed) would repeat or contradict them. Else the close's own result. */
+	static TOptional<FDefenseResult> GetShownResult(const FDefenseResult& CloseResult, int32 ImpactsJudged);
 
-	/** S-93: per impact, from UDefenseSystem::OnDefenseResolved (None: the hit landed). */
-	UFUNCTION() void HandleDefenseResolved(AActor* Defender, AActor* Attacker, EDefenseType DefenseType, bool bPerfect, int32 ImpactIndex, float AttackEnergyCost);
+	/** S-119: per impact, from UDefenseSystem::OnDefenseAttemptResolved (S-118's word for the hit). */
+	UFUNCTION() void HandleDefenseAttempt(AActor* Defender, AActor* Attacker, EDefenseAttemptResult Result, int32 ImpactIndex, float TimingSeconds);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -87,10 +87,8 @@ private:
 
 	bool bBound = false;
 
-	// S-93: the open window's impacts, judged
+	// S-119: the open window's impacts with an S-118 word shown
 	int32 ImpactsJudged = 0;
-	int32 ImpactsDefended = 0;
-	EDefenseType LastDefended = EDefenseType::None;
 
 	bool IsLocallyControlledDefender(const AActor* Defender) const;
 	void SetPromptText(const FText& Text);

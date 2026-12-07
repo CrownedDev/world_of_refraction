@@ -104,7 +104,7 @@ void UDefensePromptWidget::InitialiseForCombat()
 	DefenseSystem->OnDefenseCueTriggered.AddDynamic(this, &UDefensePromptWidget::HandleDefenseCueTriggered);
 	DefenseSystem->OnDefenseWindowOpened.AddDynamic(this, &UDefensePromptWidget::HandleDefenseWindowOpened);
 	DefenseSystem->OnDefenseWindowClosed.AddDynamic(this, &UDefensePromptWidget::HandleDefenseWindowClosed);
-	DefenseSystem->OnDefenseResolved.AddDynamic(this, &UDefensePromptWidget::HandleDefenseResolved);
+	DefenseSystem->OnDefenseAttemptResolved.AddDynamic(this, &UDefensePromptWidget::HandleDefenseAttempt);
 	CachedDefenseSystem = DefenseSystem;
 
 	HideNow();
@@ -124,7 +124,7 @@ void UDefensePromptWidget::TeardownPrompt()
 		DefenseSystem->OnDefenseCueTriggered.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseCueTriggered);
 		DefenseSystem->OnDefenseWindowOpened.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseWindowOpened);
 		DefenseSystem->OnDefenseWindowClosed.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseWindowClosed);
-		DefenseSystem->OnDefenseResolved.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseResolved);
+		DefenseSystem->OnDefenseAttemptResolved.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseAttempt);
 	}
 
 	ClearHideTimer();
@@ -213,44 +213,42 @@ void UDefensePromptWidget::HandleDefenseWindowOpened(AActor *Defender, float Att
 	if (IsLocallyControlledDefender(Defender))
 	{
 		ImpactsJudged = 0;
-		ImpactsDefended = 0;
-		LastDefended = EDefenseType::None;
 		ShowPrompt(Defender, WindowDuration, AttackSize);
 	}
 }
 
-void UDefensePromptWidget::HandleDefenseResolved(AActor *Defender, AActor *Attacker, EDefenseType DefenseType, bool bPerfect, int32 ImpactIndex, float AttackEnergyCost)
+void UDefensePromptWidget::HandleDefenseAttempt(AActor *Defender, AActor *Attacker, EDefenseAttemptResult Result, int32 ImpactIndex, float TimingSeconds)
 {
 	if (IsLocallyControlledDefender(Defender))
 	{
 		++ImpactsJudged;
-		if (DefenseType != EDefenseType::None)
-		{
-			++ImpactsDefended;
-			LastDefended = DefenseType;
-		}
 	}
 }
 
-FDefenseResult UDefensePromptWidget::GetShownResult(const FDefenseResult &CloseResult, int32 Judged, int32 Defended, EDefenseType Last)
+TOptional<FDefenseResult> UDefensePromptWidget::GetShownResult(const FDefenseResult &CloseResult, int32 Judged)
 {
-	FDefenseResult Shown = CloseResult;
-	if (Judged > 0)
-	{
-		Shown.bSuccess = Defended == Judged;
-		Shown.DefenseType = Shown.bSuccess ? Last : CloseResult.DefenseType;
-	}
-	return Shown;
+	return Judged > 0 ? TOptional<FDefenseResult>() : TOptional<FDefenseResult>(CloseResult);
 }
 
 void UDefensePromptWidget::HandleDefenseWindowClosed(AActor *Defender, const FDefenseResult &Result)
 {
-	if (IsLocallyControlledDefender(Defender))
+	if (!IsLocallyControlledDefender(Defender))
 	{
-		// S-82: the outcome word sits above where the hit's damage number rises, not on it
-		PlaceOverDefender(Defender, DefensePromptText::ResultLiftPixels);
-		HidePrompt(GetShownResult(Result, ImpactsJudged, ImpactsDefended, LastDefended));
+		return;
 	}
+	// S-118: a hit with no defence waits briefly for a Too late press, so its word may come just after the close
+	const UDefenseSystem *Defense = CachedDefenseSystem.Get();
+	const int32 Judged = ImpactsJudged + (Defense && Defense->HasMissedImpactWaiting(Defender) ? 1 : 0);
+	const TOptional<FDefenseResult> Shown = GetShownResult(Result, Judged);
+	if (!Shown.IsSet())
+	{
+		UE_LOG(LogWoRUI, Verbose, TEXT("[DefensePromptWidget] window closed for %s: %d impact(s) showed their own words, no close word"), *Defender->GetName(), Judged);
+		HideNow();
+		return;
+	}
+	// S-82: the outcome word sits above where the hit's damage number rises, not on it
+	PlaceOverDefender(Defender, DefensePromptText::ResultLiftPixels);
+	HidePrompt(Shown.GetValue());
 }
 
 void UDefensePromptWidget::ShowCue_Implementation(AActor *Defender, float TimeUntilWindow)

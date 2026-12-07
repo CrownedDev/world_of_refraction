@@ -61,6 +61,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-117](S-117.md) | `feature/S-117-enemy-grid-yaw` | Enemy grid turned 15 degrees left; the turn view shows the hero whole on the left third | Pending |
 | [S-118](S-118.md) | `feature/S-118-defence-attempt-feedback` | Every defence attempt shown per hit: Perfect Guard / Guarded / Dodged / Too early / Too late / No defence | Pending |
 | [S-120](S-120.md) | `fix/S-120-package-blockers` | Packaged run: interact logs, quiet empty save lines, hitch log shows when its last note was | Pending |
+| [S-119](S-119.md) | `fix/S-119-kit-tier-defend-views` | Enemy ring crystal raised to hold its always-has spells; defend two-shot mid-frame; no close-time Missed after per-hit words | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
 | [S-108](S-108.md) | `feature/S-108-enemy-ai-roles` | Enemy AI for the basic enemies: heals its most-hurt ally under half HP, buffs an ally lacking it, wind-ups valued by landing and never stacked or armed when hurt, a weighted roll among near-best picks; Easy uses every weapon's attack | Pending |
 | [S-101c](S-101c.md) | `feature/S-101c-anim-add-warp` | `wor.Anim.AddWarp <montage> <start> <duration> [copy-from]` (editor: add a motion warping window, saved) | Pending |

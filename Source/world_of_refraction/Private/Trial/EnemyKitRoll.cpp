@@ -116,6 +116,35 @@ namespace
 			   ElementHelpers::SpellElementMatchesHost(Spell->Element, CrystalTypeHelpers::GetElement(Piece.Crystal.Type));
 	}
 
+	/** S-119: a worn ring's crystal tier rolls from the zone, so an F crystal (1 slot) could hold none of the always-has spells
+	 *  past the first (the Ember's FireBall never fit). Raise it to the lowest tier whose slots hold the always-has spells this
+	 *  ring is the first to carry, within the per-piece limit; logged. */
+	void RaiseCrystalToHoldAlwaysHas(FRolledKitPiece &Piece, const FEnemyKit &Limits, TArray<const USkillDataBase *> &Counted, const UCharacterData &Template)
+	{
+		if (Piece.Crystal.Type == ECrystalType::None)
+		{
+			return;
+		}
+		TArray<const USkillDataBase *> Carried;
+		for (const USkillDataBase *Skill : Limits.Skills)
+		{
+			if (Skill && !Counted.Contains(Skill) && CanHold(Piece, nullptr, *Skill))
+			{
+				Carried.Add(Skill);
+			}
+		}
+		const int32 Needed = EnemyKitRules::GetMostSkillsOnPiece(Limits, Carried.Num());
+		const EItemTier Rolled = Piece.Crystal.Tier;
+		while (EnemyKitRoll::GetPieceSlots(Piece) < Needed && Piece.Crystal.Tier < EItemTier::S_Tier)
+		{
+			Piece.Crystal.Tier = static_cast<EItemTier>(static_cast<uint8>(Piece.Crystal.Tier) + 1);
+		}
+		// only those this ring holds (in Place's order: always-has first, as listed); the rest spill to the next worn ring
+		Counted.Append(TConstArrayView<const USkillDataBase *>(Carried).Left(FMath::Min(Needed, EnemyKitRoll::GetPieceSlots(Piece))));
+		UE_CLOG(Piece.Crystal.Tier != Rolled, LogWoRLoadout, Log, TEXT("[EnemyKitRoll] %s: %s's crystal raised from %s to %s to hold its %d always-has spell(s)"),
+				*Template.GetName(), *GetNameSafe(Piece.Piece), *ItemIdentity::GetTierLetter(Rolled), *ItemIdentity::GetTierLetter(Piece.Crystal.Tier), Needed);
+	}
+
 	FString GetPieceString(const FRolledKitPiece &Piece)
 	{
 		FString Line = FString::Printf(TEXT("%s %s"), *GetNameSafe(Piece.Piece), *ItemIdentity::GetTierLetter(Piece.Tier));
@@ -239,13 +268,18 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 	int32 WeaponsSeen = 0;
 	int32 AdaptersSeen = 0;
 	TArray<int32> Room;
+	TArray<const USkillDataBase *> AlwaysHasCounted;  // S-119: always-has spells a worn ring before this one already holds
 	for (int32 i = 0; i < Kit.Pieces.Num(); ++i)
 	{
-		const FRolledKitPiece &Piece = Kit.Pieces[i];
+		FRolledKitPiece &Piece = Kit.Pieces[i];
 		const bool bWeapon = IsWeapon(Piece);
 		const bool bWorn = bWeapon ? HasRoom(WeaponsSeen++, MostWeaponsWorn) : !bWearsOnePiece || (!bWearsAWeapon && AdaptersSeen++ == 0);
 		UE_CLOG(!bWorn, LogWoRLoadout, Warning, TEXT("[EnemyKitRoll] %s: %s is past the gear its class wears, so it holds no skills"), *Template.GetName(),
 				*GetNameSafe(Piece.Piece));
+		if (bWorn && !bWeapon)
+		{
+			RaiseCrystalToHoldAlwaysHas(Piece, Limits, AlwaysHasCounted, Template);
+		}
 		const int32 Slots = !bWorn || i == OffHand ? 0 : i == MainHand ? AsWeaponEntry(Piece, PartnerOf(i)).GetSkillSlotCount() : GetPieceSlots(Piece);
 		Kit.SlotCount += Slots;
 		Room.Add(EnemyKitRules::GetMostSkillsOnPiece(Limits, Slots));

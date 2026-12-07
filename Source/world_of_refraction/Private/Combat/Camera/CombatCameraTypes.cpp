@@ -606,7 +606,7 @@ namespace CombatCameraDefence
 	// Q-402
 	// TODO: tune in PIE (B-157).
 	constexpr float CameraHeight = 20.0f;
-	constexpr float AimHeight = 50.0f;
+	constexpr float AimHeight = 0.0f;  // S-119: at the fighters' middles (actor locations), so they sit mid-frame; 50 put them ~62% down
 	constexpr float SwingTowardDefendersDegrees = 20.0f;
 	constexpr float WeaponSideSign = 1.0f;
 	constexpr float TwoShotPadding = 150.0f;
@@ -614,6 +614,11 @@ namespace CombatCameraDefence
 	constexpr float TwoShotMinDistance = 450.0f;
 	constexpr float WideMinDistance = 700.0f;
 	constexpr float FitMargin = 0.15f;
+	// S-119: a two-shot as they stand (ranged) swings behind the defender's shoulder until the defender reads this large
+	constexpr float DefenderMinShare = 0.3f;
+	constexpr float DefenderBodyHalfHeight = 88.0f;  // TODO: the defender's own capsule; positions are body middles
+	constexpr float SwingStepDegrees = 5.0f;
+	constexpr float MostSwingDegrees = 75.0f;
 }
 
 FTransform FCombatCameraRules::ComputeDefenceView(const TArray<FVector> &Defenders, const FVector &Attacker)
@@ -631,35 +636,52 @@ FTransform FCombatCameraRules::ComputeDefenceView(const TArray<FVector> &Defende
 	}
 	const FVector Axis = (Attacker - DefenderCentre).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FVector WeaponSide = FVector::CrossProduct(FVector::UpVector, -Axis) * WeaponSideSign;
-	const float Swing = FMath::DegreesToRadians(SwingTowardDefendersDegrees);
-	const FVector Look = (Axis * FMath::Sin(Swing) - WeaponSide * FMath::Cos(Swing)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::RightVector);
-	const FVector Across = FVector::CrossProduct(FVector::UpVector, Look);
-
-	TArray<FVector> Points = Defenders;
-	Points.Add(Attacker);
-	FVector Mid = (DefenderCentre + Attacker) * 0.5f;
-	float MinAcross = TNumericLimits<float>::Max();
-	float MaxAcross = TNumericLimits<float>::Lowest();
-	for (const FVector &Point : Points)
+	const auto FitAtSwing = [&](float SwingDegrees)
 	{
-		const float Offset = FVector::DotProduct(Point - Mid, Across);
-		MinAcross = FMath::Min(MinAcross, Offset);
-		MaxAcross = FMath::Max(MaxAcross, Offset);
-	}
-	Mid += Across * ((MinAcross + MaxAcross) * 0.5f);
+		const float Swing = FMath::DegreesToRadians(SwingDegrees);
+		const FVector Look = (Axis * FMath::Sin(Swing) - WeaponSide * FMath::Cos(Swing)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::RightVector);
+		const FVector Across = FVector::CrossProduct(FVector::UpVector, Look);
 
-	const bool bWide = Defenders.Num() > 1;
-	const float Padding = bWide ? WidePadding : TwoShotPadding;
-	const float HalfTan = FMath::Tan(FMath::DegreesToRadians(DefaultFieldOfView * 0.5f)) * (1.0f - FitMargin);
-	float Distance = bWide ? WideMinDistance : TwoShotMinDistance;
-	for (const FVector &Point : Points)
+		TArray<FVector> Points = Defenders;
+		Points.Add(Attacker);
+		FVector Mid = (DefenderCentre + Attacker) * 0.5f;
+		float MinAcross = TNumericLimits<float>::Max();
+		float MaxAcross = TNumericLimits<float>::Lowest();
+		for (const FVector &Point : Points)
+		{
+			const float Offset = FVector::DotProduct(Point - Mid, Across);
+			MinAcross = FMath::Min(MinAcross, Offset);
+			MaxAcross = FMath::Max(MaxAcross, Offset);
+		}
+		Mid += Across * ((MinAcross + MaxAcross) * 0.5f);
+
+		const bool bWide = Defenders.Num() > 1;
+		const float Padding = bWide ? WidePadding : TwoShotPadding;
+		const float HalfTan = FMath::Tan(FMath::DegreesToRadians(DefaultFieldOfView * 0.5f)) * (1.0f - FitMargin);
+		float Distance = bWide ? WideMinDistance : TwoShotMinDistance;
+		for (const FVector &Point : Points)
+		{
+			const FVector Offset = Point - Mid;
+			const float AcrossDistance = FMath::Abs(FVector::DotProduct(Offset, Across));
+			const float Depth = FVector::DotProduct(Offset, Look);
+			Distance = FMath::Max(Distance, (AcrossDistance + Padding) / HalfTan - Depth);
+		}
+		return LookFrom(Mid - Look * Distance + FVector::UpVector * CameraHeight, Mid + FVector::UpVector * AimHeight);
+	};
+
+	FTransform View = FitAtSwing(SwingTowardDefendersDegrees);
+	if (Defenders.Num() == 1)
 	{
-		const FVector Offset = Point - Mid;
-		const float AcrossDistance = FMath::Abs(FVector::DotProduct(Offset, Across));
-		const float Depth = FVector::DotProduct(Offset, Look);
-		Distance = FMath::Max(Distance, (AcrossDistance + Padding) / HalfTan - Depth);
+		// S-119 (the brain, reference default: Expedition 33's incoming-projectile view): far apart, side-on leaves both small
+		// (1450 cm: 16% and 11%), so the shot is defender-weighted; the fit keeps the attacker, and so its shot's path, in frame
+		const float VerticalHalfTan = GetVerticalHalfTan(DefaultFieldOfView, FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
+		for (float Swing = SwingTowardDefendersDegrees + SwingStepDegrees;
+			 Swing <= MostSwingDegrees && GetHeightShare(View, Defenders[0], DefenderBodyHalfHeight, VerticalHalfTan) < DefenderMinShare; Swing += SwingStepDegrees)
+		{
+			View = FitAtSwing(Swing);
+		}
 	}
-	return LookFrom(Mid - Look * Distance + FVector::UpVector * CameraHeight, Mid + FVector::UpVector * AimHeight);
+	return View;
 }
 
 FCameraShot FCombatCameraRules::ComputeDefendShot(const TArray<FVector> &Defenders, const FVector &Attacker)

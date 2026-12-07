@@ -109,16 +109,20 @@ void FDefensePromptSpec::Define()
 		TestEqual(TEXT("a dodge reads Dodge!"), Prompt->GetShownText().ToString(), FString(TEXT("Dodge!")));
 	});
 
-	It("S-93: a late press whose hit landed reads Late, not Guard!; the impacts' real outcomes decide the word", [this]()
+	It("S-119: once any impact was judged the close shows no word (each hit showed its S-118 word); else the close's own result", [this]()
 	{
 		FDefenseResult PressedClose = Outcome(true, EDefenseType::Block);
 		PressedClose.bWasInWindow = true;
-		const FDefenseResult LateShown = UDefensePromptWidget::GetShownResult(PressedClose, /*Judged=*/1, /*Defended=*/0, EDefenseType::None);
-		TestFalse(TEXT("the hit landed: no success"), LateShown.bSuccess);
-		const FDefenseResult Guarded = UDefensePromptWidget::GetShownResult(PressedClose, 2, 2, EDefenseType::Block);
-		TestTrue(TEXT("every impact guarded: a success"), Guarded.bSuccess && Guarded.DefenseType == EDefenseType::Block);
-		TestFalse(TEXT("one of two landed: no success"), UDefensePromptWidget::GetShownResult(PressedClose, 2, 1, EDefenseType::Block).bSuccess);
-		TestTrue(TEXT("no impact judged: the close's own result"), UDefensePromptWidget::GetShownResult(PressedClose, 0, 0, EDefenseType::None).bSuccess);
+		TestFalse(TEXT("one impact judged (it landed): no close word, no Missed"), UDefensePromptWidget::GetShownResult(Outcome(false, EDefenseType::None), 1).IsSet());
+		TestFalse(TEXT("every impact judged: no close word"), UDefensePromptWidget::GetShownResult(PressedClose, 2).IsSet());
+		const TOptional<FDefenseResult> Own = UDefensePromptWidget::GetShownResult(PressedClose, 0);
+		TestTrue(TEXT("no impact judged: the close's own result"), Own.IsSet() && Own->bSuccess && Own->DefenseType == EDefenseType::Block);
+	});
+
+	It("S-93: the close's word for a press whose hit landed reads Late; no press reads Missed", [this]()
+	{
+		FDefenseResult LateShown = Outcome(false, EDefenseType::None);
+		LateShown.bWasInWindow = true;
 
 		UDefensePromptWidget *Prompt = MakePrompt();
 		if (!TestNotNull(TEXT("the prompt"), Prompt)) return;
