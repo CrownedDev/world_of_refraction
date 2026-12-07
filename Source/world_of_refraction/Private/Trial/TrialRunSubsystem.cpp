@@ -188,6 +188,7 @@ void UTrialRunSubsystem::EnterTrial(UTrialData *Trial)
     ActiveTrial = Trial;
     GatherTrialVendorPool();
     BeatenEncounters.Reset();
+    FledEncounters.Reset();
     BeatenMiniBosses.Reset();
     FreePointSpots.Reset();  // D-289
     RunStartSpotBuys.Reset();
@@ -591,6 +592,7 @@ void UTrialRunSubsystem::FinishRun()
     VariationIndex = INDEX_NONE;
     TrialDifficulty = TrialGate::DEFAULT_DIFFICULTY;
     BeatenEncounters.Reset();
+    FledEncounters.Reset();
     BeatenMiniBosses.Reset();
     FreePointSpots.Reset();  // D-289
     RunStartSpotBuys.Reset();
@@ -1301,6 +1303,21 @@ void UTrialRunSubsystem::MarkPendingEncounterBeaten()
     }
     UE_LOG(LogTemp, Log, TEXT("[TrialRun] %d map encounter(s) beaten; %d beaten this run"),
            PendingEncounterSources.Num(), BeatenEncounters.Num());
+}
+
+void UTrialRunSubsystem::MarkPendingEncountersFled()
+{
+    FledEncounters.Append(PendingEncounterSources);
+    UE_LOG(LogTemp, Log, TEXT("[TrialRun] fled %d map encounter(s): each holds its walk-in until the player steps out of its reach (S-83c)"),
+           PendingEncounterSources.Num());
+}
+
+void UTrialRunSubsystem::ReleaseWalkIn(FName EncounterId)
+{
+    if (FledEncounters.Remove(EncounterId) > 0)
+    {
+        UE_LOG(LogTemp, Log, TEXT("[TrialRun] %s: the player stepped out, its walk-in starts a fight again (S-83c)"), *EncounterId.ToString());
+    }
 }
 
 bool UTrialRunSubsystem::CollectMemory(UMemoryData *Memory)
