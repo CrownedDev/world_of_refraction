@@ -256,6 +256,7 @@ void FEnemyKitRollSpec::Define()
 		TestEqual(TEXT("not for a Caster"), EnemyKitRoll::FindPairedOffHand(Kit, ECharacterClass::Caster), static_cast<int32>(INDEX_NONE));
 		TestEqual(TEXT("the main hand holds the pair's slots, not each axe's"), Kit.Pieces[0].Abilities.Num(), PairSlots);
 		TestEqual(TEXT("the off hand holds none"), Kit.Pieces[1].Abilities.Num(), 0);
+		TestEqual(TEXT("S-116: the kit's slot count is the pair's, as the roll filled it"), Kit.SlotCount, PairSlots);
 		TestTrue(TEXT("the always-has skill first"), !Kit.Pieces[0].Abilities.IsEmpty() && Kit.Pieces[0].Abilities[0] == AlwaysHas);
 
 		Enemy->Inventory = NewObject<UInventoryData>(Enemy);
@@ -272,6 +273,42 @@ void FEnemyKitRollSpec::Define()
 			TestTrue(TEXT("every rolled skill is slotted on the worn pair: none dropped"), Slotted.Contains(Ability));
 		}
 		TestTrue(TEXT("worn as main + off hand"), Inventory->SavedLoadouts[0].PrimaryWeapon.OffHandEntry.Weapon == AxeB);
+	});
+
+	It("S-116: a Refractor that always has two rings wears one, so the roll puts no spell on the second and every rolled spell is slotted", [this]()
+	{
+		constexpr EItemTier RING_TIER = EItemTier::D_Tier;
+		Enemy->CharacterClass = ECharacterClass::Caster;
+		URingData *SecondRing = NewObject<URingData>();
+		Enemy->EnemyKit.Pieces = {{Adapter, RING_TIER}, {SecondRing, RING_TIER}};
+		Enemy->EnemyKit.Skills = {FireSpell};
+		USpellData *MoreFire = NewObject<USpellData>();
+		MoreFire->Element = ESpellElement::Fire;
+		Input.Pool = {FireSpell, MoreFire};
+		AddExpectedMessage(TEXT("is past the gear its class wears"), EAutomationExpectedMessageFlags::Contains, 1);
+
+		const FRolledEnemyKit Kit = EnemyKitRoll::Roll(*Enemy, Input);
+		if (!TestEqual(TEXT("both always-has rings"), Kit.Pieces.Num(), 2))
+		{
+			return;
+		}
+		TestTrue(TEXT("the worn ring holds the always-has spell"), Kit.Pieces[0].Spells.Contains(FireSpell));
+		TestEqual(TEXT("the second ring holds none"), Kit.Pieces[1].Spells.Num(), 0);
+		TestEqual(TEXT("the slot count is the worn ring's only"), Kit.SlotCount, EnemyKitRoll::GetPieceSlots(Kit.Pieces[0]));
+
+		Enemy->Inventory = NewObject<UInventoryData>(Enemy);
+		UInventoryComponent *Inventory = NewObject<UInventoryComponent>(GetTransientPackage());
+		Inventory->SetRolledKit(Kit);
+		Inventory->InitializeFromCharacterData(Enemy);
+		if (!TestEqual(TEXT("one loadout"), Inventory->SavedLoadouts.Num(), 1))
+		{
+			return;
+		}
+		const TArray<USpellData *> Slotted = Inventory->SavedLoadouts[0].GetAllSpells();
+		for (const USpellData *Spell : Kit.Spells)
+		{
+			TestTrue(TEXT("every rolled spell is slotted: none found no slot"), Slotted.Contains(Spell));
+		}
 	});
 }
 
