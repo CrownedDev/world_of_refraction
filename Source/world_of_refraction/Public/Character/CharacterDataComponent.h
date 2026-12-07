@@ -182,6 +182,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combat")
     void ServerHeal(int32 Amount);
 
+    /** S-79 (Q-S79d): one heal restores at most this share of max HP for the rest of the fight (0: no cap); set on a Boss-rank enemy. */
+    void SetFightHealCap(float ShareOfMaxHP) { FightHealCapShare = FMath::Max(0.0f, ShareOfMaxHP); }
+
     UFUNCTION(BlueprintCallable, Category = "Combat")
     void ServerSetHP(int32 NewHP);
 
@@ -551,6 +554,10 @@ private:
 
     UPROPERTY(Replicated, Transient)
     ESpellElement FightElement = ESpellElement::None;
+
+    // S-79 (Q-S79d): server-only, heals run there
+    UPROPERTY(Transient)
+    float FightHealCapShare = 0.0f;
 
 
     // D-102

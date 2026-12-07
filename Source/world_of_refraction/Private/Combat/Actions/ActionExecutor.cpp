@@ -29,6 +29,8 @@
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/ESpellSource.h"
 #include "Combat/CombatConstants.h"
+#include "Combat/CombatOrchestrator.h"
+#include "Kismet/GameplayStatics.h"
 #include "Infusion/InfusionConstants.h"
 #include "Inventory/ItemExecutor.h"
 #include "Equipment/Crystals/CrystalManager.h"
@@ -3368,6 +3370,12 @@ FCombatHitResult UActionExecutor::ApplyHit(const FActionHitInput &Input)
 				}
 
 				FinalDamage = FMath::Max(0, FinalDamage);
+			}
+
+			// S-79 (Q-S79c)
+			if (ACombatOrchestrator *Orchestrator = Cast<ACombatOrchestrator>(UGameplayStatics::GetActorOfClass(GetWorld(), ACombatOrchestrator::StaticClass())))
+			{
+				FinalDamage = Orchestrator->CapBossTurnDamage(Input.Attacker, Input.Target, FinalDamage, TargetComp->MaxHP);
 			}
 
 			const int32 HPBefore = TargetComp->CurrentHP;

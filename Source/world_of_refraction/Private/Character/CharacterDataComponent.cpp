@@ -480,6 +480,16 @@ void UCharacterDataComponent::ServerHeal(int32 Amount)
     if (!HasServerAuthority() || Amount <= 0 || !bIsAlive)
         return;
 
+    if (FightHealCapShare > 0.0f)
+    {
+        const int32 Cap = FMath::Max(1, FMath::FloorToInt(MaxHP * FightHealCapShare));
+        if (Amount > Cap)
+        {
+            UE_LOG(LogTemp, Log, TEXT("[CharacterDataComponent] %s's heal of %d held to %d (%.0f%% of max HP, S-79)"), *GetNameSafe(GetOwner()), Amount, Cap,
+                   FightHealCapShare * 100.0f);
+            Amount = Cap;
+        }
+    }
     CurrentHP = FMath::Min(MaxHP, CurrentHP + Amount);
     OnHPChanged.Broadcast(CurrentHP, MaxHP);
 }
