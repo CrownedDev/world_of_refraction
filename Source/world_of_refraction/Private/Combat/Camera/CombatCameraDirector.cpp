@@ -386,7 +386,7 @@ void UCombatCameraDirector::HandleActorTurnStarted(AActor *Actor, int32 TurnNumb
 	ClearDefendWait();
 	const float ActionEndHold = FMath::Max(PendingActionEndHold, GetArmBeatSecondsLeft());  // S-104: the arm beat plays out
 	PendingActionEndHold = 0.0f;
-	ClearArmBeat();  // the hold covers the rest of the beat; its own timer would cut the turn change
+	ClearArmBeat(/*bKeepHudHidden=*/World && ActionEndHold > 0.0f);  // the hold covers the rest of the beat; its own timer would cut the turn change
 	if (World && ActionEndHold > 0.0f)
 	{
 		bTurnStartDeferred = true;
@@ -1131,6 +1131,11 @@ bool UCombatCameraDirector::PlayArmBeat(AActor *Caster, const FAction &Action)
 	}
 	CurrentMode = ECombatCameraMode::Action;
 	ArmBeatEndsAt = World->GetTimeSeconds() + FCombatCameraRules::ArmBeatSeconds;
+	if (!bArmBeatHidHud)
+	{
+		bArmBeatHidHud = true;  // S-107b: no command menu or turn order over the beat
+		OnCinematicHudHidden.Broadcast(true);
+	}
 	World->GetTimerManager().SetTimer(ArmBeatTimer, this, &UCombatCameraDirector::EndArmBeat, FCombatCameraRules::ArmBeatSeconds, false);
 	UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s arms %s: arm beat (%.1f s)"), *GetNameSafe(Caster), *Skill->Name, FCombatCameraRules::ArmBeatSeconds);
 	return true;
@@ -1139,6 +1144,7 @@ bool UCombatCameraDirector::PlayArmBeat(AActor *Caster, const FAction &Action)
 void UCombatCameraDirector::EndArmBeat()
 {
 	ArmBeatEndsAt = -1.0;
+	ShowHudAfterArmBeat();
 	// a turn change waiting on the beat (PlayDeferredTurnStart) or a boss cinematic moves the camera itself
 	if (bInCombat && CurrentMode == ECombatCameraMode::Action && !bTurnStartDeferred && !IsBossCinematicPlaying())
 	{
@@ -1146,13 +1152,30 @@ void UCombatCameraDirector::EndArmBeat()
 	}
 }
 
-void UCombatCameraDirector::ClearArmBeat()
+void UCombatCameraDirector::ClearArmBeat(bool bKeepHudHidden)
 {
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(ArmBeatTimer);
 	}
 	ArmBeatEndsAt = -1.0;
+	if (!bKeepHudHidden)
+	{
+		ShowHudAfterArmBeat();
+	}
+}
+
+void UCombatCameraDirector::ShowHudAfterArmBeat()
+{
+	if (!bArmBeatHidHud)
+	{
+		return;
+	}
+	bArmBeatHidHud = false;
+	if (!IsBossCinematicPlaying())
+	{
+		OnCinematicHudHidden.Broadcast(false);
+	}
 }
 
 float UCombatCameraDirector::GetArmBeatSecondsLeft() const
@@ -1703,6 +1726,7 @@ void UCombatCameraDirector::PlayDeferredTurnStart()
 	bTurnStartDeferred = false;
 	DeferredTurnActor.Reset();
 	ClearDefendWait();
+	ShowHudAfterArmBeat();  // S-107b: the hold that finished the arm beat is over
 	if (bInCombat && Actor)
 	{
 		if (WoRHitchLog::IsOn())
@@ -2158,7 +2182,8 @@ void UCombatCameraDirector::HoldForBossCinematic(EBossCinematicKind Kind, AActor
 void UCombatCameraDirector::EnterBossCinematic(EBossCinematicKind Kind, AActor *Boss, float CapSeconds, int32 PhaseIndex)
 {
 	FlushPendingHandover();
-	ClearArmBeat();  // S-104: a phase cinematic takes the camera; the beat gives way
+	ClearArmBeat(/*bKeepHudHidden=*/true);  // S-104: a phase cinematic takes the camera; the beat gives way
+	bArmBeatHidHud = false;  // S-107b: the cinematic hides the HUD now, and shows it when it ends
 	const bool bWasPlaying = IsBossCinematicPlaying();
 	BossCinematicKind = Kind;
 	BossCinematicBoss = Boss;

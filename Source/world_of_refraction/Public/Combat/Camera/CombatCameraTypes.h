@@ -393,7 +393,7 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	static constexpr float ArmBeatSeconds = 0.9f;
 	static constexpr float ArmBeatPushSeconds = 0.8f;
 	static constexpr float ArmBeatStartFront = 550.0f;  // S-104b: the tester's numbers
-	static constexpr float ArmBeatEndFront = 350.0f;
+	static constexpr float ArmBeatEndFront = 250.0f;  // S-107b: 350 left the boss ~30-45% of the frame; nearer than the entrance's 280
 	/** The arm turn itself, not its deferred fire; an enemy's (the party's own arm needs no tell); cinematics on. */
 	static bool PlaysArmBeat(int32 ActivationDelay, bool bDeferredFire, bool bCasterIsEnemy, bool bCinematicsAllowed);
 	static FCameraShot ComputeArmShot(const FVector &Caster, const TArray<FVector> &Party);
