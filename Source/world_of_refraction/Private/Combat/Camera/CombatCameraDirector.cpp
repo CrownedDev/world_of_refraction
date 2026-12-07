@@ -386,8 +386,9 @@ void UCombatCameraDirector::HandleActorTurnStarted(AActor *Actor, int32 TurnNumb
 	ClearDefendWait();
 	const float ActionEndHold = FMath::Max(PendingActionEndHold, GetArmBeatSecondsLeft());  // S-104: the arm beat plays out
 	PendingActionEndHold = 0.0f;
-	ClearArmBeat(/*bKeepHudHidden=*/World && ActionEndHold > 0.0f);  // the hold covers the rest of the beat; its own timer would cut the turn change
-	if (World && ActionEndHold > 0.0f)
+	const bool bHoldTurn = World && ActionEndHold > 0.0f;
+	ClearArmBeat(/*bKeepHudHidden=*/bHoldTurn);  // the hold covers the rest of the beat; its own timer would cut the turn change
+	if (bHoldTurn)
 	{
 		bTurnStartDeferred = true;
 		DeferredTurnActor = Actor;
@@ -1144,7 +1145,10 @@ bool UCombatCameraDirector::PlayArmBeat(AActor *Caster, const FAction &Action)
 void UCombatCameraDirector::EndArmBeat()
 {
 	ArmBeatEndsAt = -1.0;
-	ShowHudAfterArmBeat();
+	if (!bTurnStartDeferred)
+	{
+		ShowHudAfterArmBeat();  // S-107b: a turn start waiting on a defend hit shows it when it plays
+	}
 	// a turn change waiting on the beat (PlayDeferredTurnStart) or a boss cinematic moves the camera itself
 	if (bInCombat && CurrentMode == ECombatCameraMode::Action && !bTurnStartDeferred && !IsBossCinematicPlaying())
 	{
@@ -1726,7 +1730,6 @@ void UCombatCameraDirector::PlayDeferredTurnStart()
 	bTurnStartDeferred = false;
 	DeferredTurnActor.Reset();
 	ClearDefendWait();
-	ShowHudAfterArmBeat();  // S-107b: the hold that finished the arm beat is over
 	if (bInCombat && Actor)
 	{
 		if (WoRHitchLog::IsOn())
@@ -1734,6 +1737,10 @@ void UCombatCameraDirector::PlayDeferredTurnStart()
 			WoRHitchLog::Note(FString::Printf(TEXT("camera: deferred turn shot for %s"), *Actor->GetName()));  // S-90
 		}
 		HandleActorTurnStarted(Actor, TurnNumber);
+	}
+	if (!IsArmBeatPlaying() && !bTurnStartDeferred)
+	{
+		ShowHudAfterArmBeat();  // S-107b: the hold that finished the arm beat is over (a defend wait inside the beat keeps it hidden)
 	}
 }
 
@@ -2183,7 +2190,7 @@ void UCombatCameraDirector::EnterBossCinematic(EBossCinematicKind Kind, AActor *
 {
 	FlushPendingHandover();
 	ClearArmBeat(/*bKeepHudHidden=*/true);  // S-104: a phase cinematic takes the camera; the beat gives way
-	bArmBeatHidHud = false;  // S-107b: the cinematic hides the HUD now, and shows it when it ends
+	bArmBeatHidHud = false;  // S-107b: no show here; the broadcast below (not playing before) keeps it hidden, and its end shows it
 	const bool bWasPlaying = IsBossCinematicPlaying();
 	BossCinematicKind = Kind;
 	BossCinematicBoss = Boss;

@@ -460,7 +460,17 @@ void ACombatOrchestrator::HandleCinematicHudHidden(bool bHudHidden)
 	{
 		CombatHUD->SetHiddenForCinematic(bHudHidden);
 	}
-	if (bHudHidden || !bHoldingForArmBeat || (CameraDirector && CameraDirector->IsBossCinematicPlaying()))
+	if (!bHudHidden && bHoldingForArmBeat && GetWorld())
+	{
+		// S-107b: next tick, after the camera has handed the turn over (the menu must open on the new actor)
+		GetWorld()->GetTimerManager().SetTimerForNextTick(this, &ACombatOrchestrator::SendHeldArmBeatRequest);
+	}
+}
+
+void ACombatOrchestrator::SendHeldArmBeatRequest()
+{
+	// a boss cinematic that cut the beat sends it when it ends (HandleBossCinematicFinished)
+	if (!bHoldingForArmBeat || (CameraDirector && (CameraDirector->IsBossCinematicPlaying() || CameraDirector->IsArmBeatHidingHud())))
 	{
 		return;
 	}

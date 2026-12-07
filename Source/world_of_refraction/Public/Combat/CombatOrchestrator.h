@@ -277,6 +277,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Combat|Events")
 	FOnActionRequested OnActionRequested;
 
+	/** S-107b: an action request waits for an enemy's arm beat to end. */
+	bool IsHoldingForArmBeat() const { return bHoldingForArmBeat; }
+
 	/** Broadcast when action execution completes (for UI feedback) */
 	UPROPERTY(BlueprintAssignable, Category = "Combat|Events")
 	FOnActionExecuted OnActionExecuted;
@@ -609,6 +612,7 @@ private:
 	bool bHoldingForBossOpening = false;
 	bool bHoldingForBossCinematic = false;
 	bool bHoldingForArmBeat = false;  // S-107b: the next action request waits for the arm beat (its HUD hide)
+	void SendHeldArmBeatRequest();
 	int32 PendingOpeningTeam = INDEX_NONE;
 
 	TSharedPtr<FStreamableHandle> FightEffectsHandle;
