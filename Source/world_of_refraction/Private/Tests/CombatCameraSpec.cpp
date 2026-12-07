@@ -1050,11 +1050,12 @@ void FCombatCameraSpec::Define()
 			TestTrue(TEXT("MiniBoss rank"), R::HasCodeEntrance(EEncounterRank::MiniBoss));
 			TestFalse(TEXT("Normal rank"), R::HasCodeEntrance(EEncounterRank::Normal));
 			TestFalse(TEXT("Elite rank"), R::HasCodeEntrance(EEncounterRank::Elite));
+			constexpr float CLEAR_PUSH_RATIO = 0.5f; // ending under half its start distance reads as clearly closing in
 			const FVector Boss(1000.0f, 0.0f, 0.0f);
 			const FCameraShot Shot = R::ComputeBossEntranceShot(Boss, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)});
 			const float StartDistance = FVector::Dist2D(Shot.Start.GetLocation(), Boss);
 			const float EndDistance = FVector::Dist2D(Shot.End.GetLocation(), Boss);
-			TestTrue(FString::Printf(TEXT("ends at under half its start distance (%.0f -> %.0f)"), StartDistance, EndDistance), EndDistance < StartDistance * 0.5f);
+			TestTrue(FString::Printf(TEXT("ends at under half its start distance (%.0f -> %.0f)"), StartDistance, EndDistance), EndDistance < StartDistance * CLEAR_PUSH_RATIO);
 			const FCameraShot Close = R::ComputeBossEntranceShot(Boss, {FVector(800.0f, 0.0f, 0.0f)});
 			TestTrue(TEXT("starts short of a near party"), Close.Start.GetLocation().X > 800.0f);
 		});
