@@ -1,5 +1,6 @@
 // D-225, ER-38, D-231
-// TODO): apparel isn't given yet (TrialLoot::CanGrant); a duplicate takes today's path until stage 6. A boss's first-defeat preset: PickPreset (S-88, ER-39b).
+// Apparel drops too (TrialLoot::CanGrant, S-78; cooked by its AlwaysCook rule, S-98). TODO: a duplicate takes today's path until stage 6.
+// A boss's first-defeat preset: PickPreset (S-88, ER-39b).
 
 #pragma once
 
