@@ -2111,12 +2111,17 @@ namespace
 					++Other;
 					continue;
 				}
-				if (SumKeptLevels(Double) > SumKeptLevels(Bench[Keep]))
+				const bool bKeepDouble = SumKeptLevels(Double) > SumKeptLevels(Bench[Keep]);
+				const FPartyMember &Dropped = bKeepDouble ? Bench[Keep] : Double;
+				// the pool keys gear, kits and portal buys by data path: a dropped key unlike the kept one leaves its pool entries unclaimed
+				UE_LOG(LogWoR, Warning, TEXT("[Save] %s was on the bench twice: kept %s (pool key %s), dropped %s (pool key %s) (S-93)"), *Data->Name,
+					   *(bKeepDouble ? Double : Bench[Keep]).MemberId.ToString(EGuidFormats::Short),
+					   *UPoolSubsystem::GetCharacterKey(bKeepDouble ? Double : Bench[Keep]).ToString(),
+					   *Dropped.MemberId.ToString(EGuidFormats::Short), *UPoolSubsystem::GetCharacterKey(Dropped).ToString());
+				if (bKeepDouble)
 				{
 					Bench[Keep] = Double;
 				}
-				UE_LOG(LogWoR, Warning, TEXT("[Save] %s was on the bench twice: one entry kept (%s), the other dropped (S-93)"),
-					   *Data->Name, *Bench[Keep].MemberId.ToString(EGuidFormats::Short));
 				Bench.RemoveAt(Other);
 			}
 		}
