@@ -1157,6 +1157,18 @@ bool ACombatOrchestrator::CanSelfHeal(const AActor *Enemy) const
 	return !IsBossEnemy(Enemy) || (!SelfHealedBosses.Contains(Enemy) && !IsBossHealHeld(Enemy));
 }
 
+bool ACombatOrchestrator::HasArmedSkill(const AActor *Caster) const
+{
+	for (const TPair<int32, FDeferredActivation> &Payload : DeferredPayloads)
+	{
+		if (Caster && Payload.Value.Caster == Caster)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
 void ACombatOrchestrator::NoteBossTurnStart(AActor *Actor)
 {
 	BossTurnDamage.Reset();

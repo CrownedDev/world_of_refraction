@@ -23,6 +23,14 @@ class UDefenseSystem;
 class UCharacterData;
 class USkillDataBase;
 
+/** S-108: one affordable pick and its score, for the near-best roll. */
+struct FAIScoredSkill
+{
+    USkillDataBase *Skill = nullptr;
+    float Score = 0.0f;
+    bool bWeaponAttack = false;
+};
+
 enum class EAIActionChoice : uint8
 {
     Attack,
@@ -94,6 +102,7 @@ private:
     friend class FGASEffectReadsSpec;
     friend class FAIOneSkillPathSpec;
     friend class FAIBossSelfHealSpec;
+    friend class FAIEnemyRolesSpec;
     friend class FSpellSchoolSpec;
     friend class FAIActionPipsSpec;
     friend class FInfusionSameElementStackSpec;
@@ -220,7 +229,17 @@ private:
     int32 DecideSkillInfusionLevel(AActor *Attacker, AActor *Target, USkillDataBase *Skill) const;
 
     USkillDataBase *ChooseBestSkill(AActor *AIActor, AActor *Target, const TArray<USkillDataBase *> &Candidates,
-                                    float &OutBestScore, float &InOutUnaffordableBest, int32 &InOutUnaffordableCost);
+                                    float &OutBestScore, float &InOutUnaffordableBest, int32 &InOutUnaffordableCost,
+                                    TArray<FAIScoredSkill> *OutScored = nullptr);
+    /** S-108 (Q-S108): Medium and up pick by weight among the picks within NEAR_BEST_SCORE_SHARE of the top (seeded battle random);
+     *  null when nothing scores above 0. One near pick draws no random number. */
+    USkillDataBase *RollNearBest(const TArray<FAIScoredSkill> &Scored) const;
+    /** S-108: the turns a skill waits after arming (0 = lands now). */
+    int32 GetSkillActivationDelay(AActor *Actor, USkillDataBase *Skill) const;
+    /** S-108: a wind-up is worth its score discounted by the turns until it lands (the Emerald's AIDelayDecay). */
+    float ValueByLanding(AActor *Actor, USkillDataBase *Skill, float Score) const;
+    /** S-108: a wind-up is not armed while one is armed already, nor at or under the survival gate (AILastStandHPThreshold). */
+    bool MayArm(AActor *Actor, USkillDataBase *Skill);
 
     void ApplySkillChoice(AActor *AIActor, UCharacterDataComponent *CharComp, USkillDataBase *Skill, FAction &Action) const;
 
@@ -251,6 +270,13 @@ private:
     void NoteIfSelfHeal(AActor *Actor, const FAction &Action) const;
 
     bool TryCleanseBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
+    /** S-108 (Q-S108): heal the most-hurt ally at or under ALLY_HEAL_HP_THRESHOLD, else buff the strongest ally lacking the buff. */
+    bool TrySupportBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
+    AActor *FindMostHurtAlly(AActor *AIActor, float HPThreshold);
+    /** S-108: an ally-target skill with no damage that gives a buff (Rally); heals are the heal branch's. */
+    static bool IsAllyBuffSkill(const USkillDataBase &Skill);
+    /** S-108: Ally holds every buff Buff gives, each with more than ALLY_BUFF_REFRESH_TURNS_LEFT turns left (gear's lasting effects do not count). */
+    bool AllyHasBuff(AActor *Ally, const USkillDataBase &Buff) const;
 
     FAction BuildOffensiveAction(AActor *AIActor, ULoadoutComponent *Loadout, UCharacterDataComponent *CharComp);
 
