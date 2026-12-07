@@ -338,7 +338,14 @@ public:
 	}
 
 	/** S-60 (Q-S60): a Boss-rank enemy heals itself at most once per fight; other ranks always may. */
-	bool CanSelfHeal(const AActor *Enemy) const { return !IsBossEnemy(Enemy) || !SelfHealedBosses.Contains(Enemy); }
+	/** S-79 (Q-S79d): nor on the boss's first turn after it reaches a phase, so a phase line under the heal line does not open with a heal. */
+	bool CanSelfHeal(const AActor *Enemy) const;
+
+	bool IsBossHealHeld(const AActor *Enemy) const;
+
+	/** S-79 (Q-S79c): how much of Damage a Boss-rank attacker may still deal Target this turn (its hits on one target add up to at most
+	 *  BOSS_TURN_DAMAGE_CAP_SHARE of that target's max HP); records what it lets through. Other attackers pass unchanged. */
+	int32 CapBossTurnDamage(const AActor *Attacker, const AActor *Target, int32 Damage, int32 TargetMaxHP);
 
 	void NoteSelfHeal(const AActor *Enemy)
 	{
@@ -493,6 +500,7 @@ protected:
 
 private:
 	friend class FVoidRandomActionSpec;
+	friend class FBossTurnCapsSpec;
 
 	UPROPERTY()
 	ECombatState CombatState;
@@ -514,6 +522,13 @@ private:
 	TMap<TWeakObjectPtr<const AActor>, EEncounterRank> EnemyRanks;
 
 	TSet<TWeakObjectPtr<const AActor>> SelfHealedBosses;
+
+	// S-79 (Q-S79d): phases each boss had reached at its last turn start; a boss in HealHeldBosses is on its phase's first turn
+	TMap<TWeakObjectPtr<const AActor>, int32> BossPhasesSeen;
+	TSet<TWeakObjectPtr<const AActor>> HealHeldBosses;
+
+	// S-79 (Q-S79c): boss damage each target took this turn
+	TMap<TWeakObjectPtr<const AActor>, int32> BossTurnDamage;
 
 	TMap<TWeakObjectPtr<const AActor>, int32> EnemyTierSteps;
 
@@ -633,6 +648,9 @@ private:
 
 	UFUNCTION()
 	void HandleTurnStarted(AActor *Actor, int32 TurnNumber);
+
+	// S-79
+	void NoteBossTurnStart(AActor *Actor);
 
 	UFUNCTION()
 	void HandleCombatEnded(int32 FinalTurnCount);

@@ -62,6 +62,7 @@
 #include "Party/PartySessionSubsystem.h"
 #include "HAL/IConsoleManager.h"
 #include "Combat/Mechanics/TurnStartEnergy.h"
+#include "Combat/Boss/BossPhaseComponent.h"
 #include "WoRLog.h"
 
 namespace CombatOwnedGearSync
@@ -245,6 +246,9 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 	PendingWorldStatPool = 0;
 	PendingLevelDropSources.Reset();
 	SelfHealedBosses.Reset();
+	BossPhasesSeen.Reset();
+	HealHeldBosses.Reset();
+	BossTurnDamage.Reset();
 	for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
 	{
 		for (AActor *Actor : *Team)
@@ -252,6 +256,7 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 			if (UCharacterDataComponent *CharComp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr)
 			{
 				CharComp->ClearWaitingActionChanges();  // D-064
+				CharComp->SetFightHealCap(0.0f);  // S-79: set again at a boss's turn start, once its rank is known
 				CharComp->OnDied.AddUniqueDynamic(this, &ACombatOrchestrator::OnCombatantDied);
 			}
 		}
@@ -1119,12 +1124,72 @@ bool ACombatOrchestrator::IsHoldingKillShot() const
 	return World && World->GetTimerManager().IsTimerActive(KillShotHoldTimer);
 }
 
+static int32 GetReachedBossPhases(const AActor *Boss)
+{
+	const UBossPhaseComponent *Phases = Boss ? Boss->FindComponentByClass<UBossPhaseComponent>() : nullptr;
+	return Phases ? Phases->GetReachedPhaseCount() : 0;
+}
+
+bool ACombatOrchestrator::IsBossHealHeld(const AActor *Enemy) const
+{
+	// a phase reached since the boss's last turn start (mid-turn, or by a handler after this one) holds it too
+	return HealHeldBosses.Contains(Enemy) || GetReachedBossPhases(Enemy) != BossPhasesSeen.FindRef(Enemy);
+}
+
+bool ACombatOrchestrator::CanSelfHeal(const AActor *Enemy) const
+{
+	return !IsBossEnemy(Enemy) || (!SelfHealedBosses.Contains(Enemy) && !IsBossHealHeld(Enemy));
+}
+
+void ACombatOrchestrator::NoteBossTurnStart(AActor *Actor)
+{
+	BossTurnDamage.Reset();
+	if (!IsBossEnemy(Actor))
+	{
+		return;
+	}
+	if (UCharacterDataComponent *CharComp = Actor->FindComponentByClass<UCharacterDataComponent>())
+	{
+		CharComp->SetFightHealCap(CombatConstants::BOSS_HEAL_CAP_SHARE);
+	}
+	const int32 Reached = GetReachedBossPhases(Actor);
+	if (Reached != BossPhasesSeen.FindRef(Actor))
+	{
+		BossPhasesSeen.Add(Actor, Reached);
+		HealHeldBosses.Add(Actor);
+		UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] %s is on its first turn of phase %d: no self-heal this turn (S-79)"), *Actor->GetName(), Reached);
+	}
+	else
+	{
+		HealHeldBosses.Remove(Actor);
+	}
+}
+
+int32 ACombatOrchestrator::CapBossTurnDamage(const AActor *Attacker, const AActor *Target, int32 Damage, int32 TargetMaxHP)
+{
+	if (Damage <= 0 || !Target || TargetMaxHP <= 0 || !IsBossEnemy(Attacker))
+	{
+		return Damage;
+	}
+	const int32 Cap = FMath::Max(1, FMath::FloorToInt(TargetMaxHP * CombatConstants::BOSS_TURN_DAMAGE_CAP_SHARE));
+	int32 &Taken = BossTurnDamage.FindOrAdd(Target);
+	const int32 Allowed = FMath::Clamp(Cap - Taken, 0, Damage);
+	Taken += Allowed;
+	if (Allowed < Damage)
+	{
+		UE_LOG(LogTemp, Log, TEXT("[CombatOrchestrator] %s's hit on %s held to %d of %d: the boss turn cap is %d (%.0f%% of max HP, S-79)"),
+			   *Attacker->GetName(), *Target->GetName(), Allowed, Damage, Cap, CombatConstants::BOSS_TURN_DAMAGE_CAP_SHARE * 100.0f);
+	}
+	return Allowed;
+}
+
 void ACombatOrchestrator::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 {
 	CurrentActor = Actor;
 	CurrentTurnNumber = TurnNumber;
 	bTurnContinuesAfterAction = false;
 	TurnSpends.Reset();
+	NoteBossTurnStart(Actor);
 
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Turn %d started: %s"),
 		   TurnNumber, *Actor->GetName());
