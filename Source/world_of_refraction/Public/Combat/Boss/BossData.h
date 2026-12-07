@@ -91,14 +91,14 @@ struct WORLD_OF_REFRACTION_API FBossPhase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Changes")
 	FName DialogueId;
 
-	/** TODO: needs a runtime element override on the combatant; logged when reached. */
+	/** S-79: once reached, the boss's innate element is Element for the rest of the fight (its innate spells, infusion, weather). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Changes")
 	bool bChangeElement = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Changes", meta = (EditCondition = "bChangeElement"))
 	ESpellElement Element = ESpellElement::None;
 
-	/** TODO: needs the enemy loadout to take skills mid-fight; logged when reached. */
+	/** S-79: once reached, the boss can use these for the rest of the fight (a spell casts from its innate source). */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Changes")
 	TArray<TObjectPtr<USkillDataBase>> AddedSkills;
 

@@ -9,7 +9,12 @@
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Boss/BossData.h"
 #include "Combat/Boss/BossPhaseComponent.h"
+#include "Combat/Actions/ActionExecutor.h"
 #include "Combat/TurnManager.h"
+#include "Inventory/InventoryComponent.h"
+#include "Loadout/LoadoutComponent.h"
+#include "Skills/Definitions/AbilityData.h"
+#include "Skills/Definitions/SpellData.h"
 #include "Skills/Effects/StatusBuildupManager.h"
 
 namespace
@@ -170,6 +175,43 @@ void FBossPhaseSpec::Define()
 		TestEqual(TEXT("Skipped one"), Boss->GetPhaseCount(), PresetCount - 1);
 		Boss->AddPhase(UBossData::GetMemoryAddedPhase());
 		TestEqual(TEXT("Added the last stand"), Boss->GetPhaseCount(), PresetCount);
+	});
+
+	It("changes the boss's element for the rest of the fight when a phase says so (S-79)", [this]()
+	{
+		FBossPhase Change = BossTestPhase(TEXT("Tide"), EBossPhaseConditionKind::HPBelowPercent, BOSS_TEST_FIRST_POINT, 0.0f);
+		Change.bChangeElement = true;
+		Change.Element = ESpellElement::Water;
+		SpawnBoss({Change});
+		BossHP->CharacterData->CharacterClass = ECharacterClass::Caster;
+		BossHP->CharacterData->InnateElement = ESpellElement::Fire;
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		if (!TestNotNull(TEXT("executor"), Executor)) return;
+		TestEqual(TEXT("before: its own element"), Executor->GetElementForSourceOption(BossActor, EInfusionSourceOption::Innate), ESpellElement::Fire);
+		SetBossHPPercent(BOSS_TEST_FIRST_POINT - BOSS_TEST_MARGIN);
+		TestEqual(TEXT("the innate source casts the new element"), Executor->GetElementForSourceOption(BossActor, EInfusionSourceOption::Innate), ESpellElement::Water);
+		TestEqual(TEXT("shown and pulled as the new element"), BossHP->GetDisplayElement(), ESpellElement::Water);
+		TestEqual(TEXT("the asset is untouched"), BossHP->CharacterData->InnateElement, ESpellElement::Fire);
+		BossHP->ServerHeal(BossHP->MaxHP);
+		TestEqual(TEXT("healed back: it stays"), BossHP->GetFightInnateElement(), ESpellElement::Water);
+	});
+
+	It("gives the boss a phase's added skills for the rest of the fight (S-79)", [this]()
+	{
+		USpellData *AddedSpell = NewObject<USpellData>(GetTransientPackage());
+		UAbilityData *AddedAbility = NewObject<UAbilityData>(GetTransientPackage());
+		FBossPhase Grow = BossTestPhase(TEXT("Grow"), EBossPhaseConditionKind::HPBelowPercent, BOSS_TEST_FIRST_POINT, 0.0f);
+		Grow.AddedSkills = {AddedSpell, AddedAbility};
+		SpawnBoss({Grow});
+		UInventoryComponent *Inventory = FWoRTestWorld::AddComponent<UInventoryComponent>(BossActor);
+		ULoadoutComponent *Loadout = FWoRTestWorld::AddComponent<ULoadoutComponent>(BossActor);
+		Loadout->InitializeFromCharacterData(BossHP->CharacterData, Inventory);
+		TestFalse(TEXT("before: no added spell"), Loadout->GetAvailableSpells().Contains(AddedSpell));
+		TestFalse(TEXT("before: no added ability"), Loadout->GetAvailableAbilities().Contains(AddedAbility));
+		SetBossHPPercent(BOSS_TEST_FIRST_POINT - BOSS_TEST_MARGIN);
+		TestTrue(TEXT("the spell is usable"), Loadout->GetAvailableSpells().Contains(AddedSpell));
+		TestTrue(TEXT("the ability is usable"), Loadout->GetAvailableAbilities().Contains(AddedAbility));
+		TestEqual(TEXT("the spell casts from the innate source"), Loadout->ResolveSpellSource(AddedSpell), ESpellSource::Innate);
 	});
 }
 
