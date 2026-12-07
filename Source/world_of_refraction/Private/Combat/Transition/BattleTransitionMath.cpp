@@ -303,8 +303,9 @@ bool BattleTransition::FClock::Advance(float DeltaSeconds, const UBattleTransiti
 	switch (State)
 	{
 	case EState::Playing:
-		Elapsed += Step;
-		if (Elapsed >= Data.MaxHoldSeconds)
+		Elapsed += Step * GetHoldRate(Data);
+		RealElapsed += Step;
+		if (RealElapsed >= Data.MaxHoldSeconds)
 		{
 			State = EState::Releasing;
 		}
@@ -328,6 +329,20 @@ bool BattleTransition::FClock::Advance(float DeltaSeconds, const UBattleTransiti
 	default:
 		return false;
 	}
+}
+
+float BattleTransition::FClock::GetHoldRate(const UBattleTransitionData &Data) const
+{
+	if (MapChangeDueAt < 0.0f)
+	{
+		return 1.0f;
+	}
+	const float EaseStart = FMath::Max(MapChangeDueAt - HOLD_EASE_SECONDS, Data.CrackSeconds + Data.BreakSeconds);
+	if (MapChangeDueAt <= EaseStart)
+	{
+		return 1.0f;  // due during the break: it plays out at full speed
+	}
+	return FMath::Clamp((MapChangeDueAt - RealElapsed) / (MapChangeDueAt - EaseStart), 0.0f, 1.0f);
 }
 
 float BattleTransition::FClock::GetPictureAlpha(const UBattleTransitionData &Data) const

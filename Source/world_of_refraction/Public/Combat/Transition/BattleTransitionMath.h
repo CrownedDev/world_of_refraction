@@ -11,6 +11,9 @@ namespace BattleTransition
 	inline constexpr float OVERSCAN = 0.04f;
 
 	inline constexpr float MAX_STEP_SECONDS = 0.05f;
+	/** S-106: the shards' hold slows to rest over this long before a map change that is due, so the load's still frame
+	 *  doesn't stop them dead. */
+	inline constexpr float HOLD_EASE_SECONDS = 0.3f;
 
 	struct FShard
 	{
@@ -79,6 +82,10 @@ namespace BattleTransition
 		float Elapsed = 0.0f;
 		float ReleaseElapsed = 0.0f;
 		float SettleRemaining = 0.0f;
+		/** S-106: seconds since contact on the real clock (Elapsed is the shards' own, eased) */
+		float RealElapsed = 0.0f;
+		/** S-106: when the map change is due, in real seconds since contact; below 0: not known, no ease */
+		float MapChangeDueAt = -1.0f;
 
 		void Start();
 		bool Freeze();
@@ -89,6 +96,10 @@ namespace BattleTransition
 		bool Advance(float DeltaSeconds, const UBattleTransitionData &Data);
 
 		float GetPictureAlpha(const UBattleTransitionData &Data) const;
+
+		/** S-106: how fast the shards' time runs while playing: 1, easing to 0 at the map change that is due (never during
+		 *  the crack and break). */
+		float GetHoldRate(const UBattleTransitionData &Data) const;
 	};
 
 	WORLD_OF_REFRACTION_API const TCHAR *GetStateName(EState State);
