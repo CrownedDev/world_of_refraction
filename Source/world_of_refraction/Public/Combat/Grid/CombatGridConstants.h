@@ -42,6 +42,13 @@ namespace CombatGridConstants
     constexpr float CELL_SPACING = 200.0f;
     
     constexpr float TEAM_SEPARATION = 800.0f;
+
+    /** S-117 (Crown, after E33's turn screen): the enemy team's cells are turned this far around the arena centre, toward the
+     *  party's left, so the group stands off to the side of the hero instead of straight in line behind them. TODO: tune in PIE. */
+    constexpr float ENEMY_GRID_YAW_DEGREES = 15.0f;
+
+    /** An enemy faces back along its turned line (yaw 180 less the turn), toward the party. */
+    constexpr float ENEMY_FACING_YAW_DEGREES = 180.0f - ENEMY_GRID_YAW_DEGREES;
     
     constexpr float CHARACTER_HEIGHT_OFFSET = 0.0f;
 }

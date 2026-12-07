@@ -247,7 +247,13 @@ FVector UCombatGridSubsystem::CalculateWorldPosition(const FCombatGridPosition &
 
     float ZOffset = CombatGridConstants::CHARACTER_HEIGHT_OFFSET;
 
-    return ArenaCenter + FVector(XOffset, YOffset, ZOffset);
+    FVector Offset(XOffset, YOffset, ZOffset);
+    if (Position.TeamIndex != 0)
+    {
+        // S-117: a negative yaw turns +X (toward the enemies) to -Y, the party's left
+        Offset = FRotator(0.0f, -CombatGridConstants::ENEMY_GRID_YAW_DEGREES, 0.0f).RotateVector(Offset);
+    }
+    return ArenaCenter + Offset;
 }
 
 bool UCombatGridSubsystem::PlaceActorAtGridPosition(AActor *Actor, const FVector &ArenaCenter)
@@ -266,7 +272,7 @@ bool UCombatGridSubsystem::PlaceActorAtGridPosition(AActor *Actor, const FVector
 
     PlaceOnCell(Actor, CalculateWorldPosition(Position, ArenaCenter));
 
-    float YawRotation = (Position.TeamIndex == 0) ? 0.0f : 180.0f;
+    float YawRotation = (Position.TeamIndex == 0) ? 0.0f : CombatGridConstants::ENEMY_FACING_YAW_DEGREES;
     Actor->SetActorRotation(FRotator(0.0f, YawRotation, 0.0f));
 
     UE_LOG(LogTemp, Verbose, TEXT("[CombatGrid] Placed %s at %s (World: %s)"),
