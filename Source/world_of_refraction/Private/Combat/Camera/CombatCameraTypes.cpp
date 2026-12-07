@@ -1134,8 +1134,10 @@ TOptional<FCameraShot> FCombatCameraRules::ComputeStyledShot(ESkillCameraStyle S
 
 float FCombatCameraRules::GetPunchedFieldOfView(const FCameraShot &Shot, float Elapsed)
 {
-	const float Eased = Shot.StartFieldOfView > 0.0f && Shot.BlendSeconds > 0.0f
-							? FMath::Lerp(Shot.StartFieldOfView, Shot.FieldOfView, FMath::Clamp((Elapsed - Shot.DelaySeconds) / Shot.BlendSeconds, 0.0f, 1.0f))
+	const float LensSeconds = Shot.bCut ? CutLensEaseSeconds : Shot.BlendSeconds;
+	const float LensStart = Shot.bCut ? 0.0f : Shot.DelaySeconds;
+	const float Eased = Shot.StartFieldOfView > 0.0f && LensSeconds > 0.0f
+							? FMath::Lerp(Shot.StartFieldOfView, Shot.FieldOfView, FMath::Clamp((Elapsed - LensStart) / LensSeconds, 0.0f, 1.0f))
 							: Shot.FieldOfView;
 	if (Shot.FovPunchSeconds <= 0.0f || Elapsed < 0.0f || Elapsed >= Shot.FovPunchSeconds)
 	{

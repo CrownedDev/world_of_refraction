@@ -118,6 +118,9 @@ namespace
 				   : FCombatCameraRules::GetVerticalHalfTan(ShotFov, FCombatCameraRules::FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
 	}
 
+	bool MeasureApproach(const AActor *Caster, const AActor *Target, const USkillDataBase *Skill, bool bRitualFire, FVector &OutStrike,
+						 FApproachBurst &OutBurst);
+
 	/** S-113: each actor's share of the frame height from View, for the editor to measure ("Boss 24%, Hero 61%"); Moved is measured at MovedTo. */
 	FString GetHeightShareString(const FTransform &View, float VerticalHalfTan, TConstArrayView<const AActor *> Actors, const AActor *Moved = nullptr,
 								 const FVector &MovedTo = FVector::ZeroVector)
@@ -1300,6 +1303,15 @@ bool UCombatCameraDirector::ScheduleDefenceHandOff(AActor *Executor, const FActi
 
 	HandOffDefenders = MoveTemp(Defenders);
 	HandOffAttacker = Executor;
+	FVector Strike;
+	FApproachBurst Burst;
+	const AActor *Approached = Action.Targets.IsEmpty() ? nullptr : Action.Targets[0];  // the runner's warp target
+	const bool bMelee = Action.ActionType != EActionType::Spell && Skill->ExecutionType != EAbilityExecutionType::Ranged;
+	HandOffStrike.Reset();
+	if (bMelee && MeasureApproach(Executor, Approached, Skill, Action.bIsDeferredFire, Strike, Burst))
+	{
+		HandOffStrike = Strike;
+	}
 	UWorld *World = GetWorld();
 	if (!World)
 	{
@@ -1337,6 +1349,7 @@ void UCombatCameraDirector::ClearDefenceHandOff()
 	DefenceHandOffTimer.Invalidate();
 	HandOffDefenders.Reset();
 	HandOffAttacker.Reset();
+	HandOffStrike.Reset();
 }
 
 void UCombatCameraDirector::ShowDefenceView()
@@ -1347,12 +1360,14 @@ void UCombatCameraDirector::ShowDefenceView()
 	}
 	AActor *Attacker = HandOffAttacker.Get();
 	TArray<FVector> Defenders;
+	TArray<const AActor *> Framed = {Attacker};
 	UCombatCameraComponent *Camera = nullptr;
 	for (const TWeakObjectPtr<AActor> &Defender : HandOffDefenders)
 	{
 		if (AActor *Actor = Defender.Get())
 		{
 			Defenders.Add(Actor->GetActorLocation());
+			Framed.Add(Actor);
 			Camera = Camera ? Camera : Actor->FindComponentByClass<UCombatCameraComponent>();
 		}
 	}
@@ -1364,16 +1379,20 @@ void UCombatCameraDirector::ShowDefenceView()
 		return;
 	}
 	CurrentMode = ECombatCameraMode::Defence;
-	// Q-604d
-	const FTransform View = FCombatCameraRules::ComputeDefendShot(Defenders, Attacker->GetActorLocation()).End;
+	// Q-604d; S-116: a warp-approach melee hit is framed where it lands (the attacker may not have left home yet)
+	const FVector AttackerAt = HandOffStrike.Get(Attacker->GetActorLocation());
+	const FTransform View = FCombatCameraRules::ComputeDefendShot(Defenders, AttackerAt).End;
 	SetDefendAttacker(Attacker);
 	if (ACameraActor *CameraActor = Camera->ShowView(CurrentMode, View))
 	{
 		CameraActor->GetCameraComponent()->SetFieldOfView(FCombatCameraRules::DefaultFieldOfView);
 		Viewer->SetViewTargetWithBlend(CameraActor, CombatCameraTiming::DefenceBlendSeconds);
 	}
-	UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] Defence view (%s): %d defender(s) against %s"),
-		   Defenders.Num() > 1 ? TEXT("wide side-on") : TEXT("defend camera"), Defenders.Num(), *GetNameSafe(Attacker));
+	bool bFromLens = false;
+	UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] Defence view (%s) %s: %d defender(s) against %s: FOV %.0f, %s"),
+		   Defenders.Num() > 1 ? TEXT("wide side-on") : TEXT("defend camera"), HandOffStrike.IsSet() ? TEXT("at the strike point") : TEXT("as they stand"),
+		   Defenders.Num(), *GetNameSafe(Attacker), FCombatCameraRules::DefaultFieldOfView,
+		   *GetHeightShareString(View, GetShotVerticalHalfTan(Viewer, Camera, FCombatCameraRules::DefaultFieldOfView, bFromLens), Framed, Attacker, AttackerAt));
 }
 
 bool UCombatCameraDirector::IsViewerDefending() const
@@ -1691,6 +1710,11 @@ bool UCombatCameraDirector::PlayShot(UCombatCameraComponent *Camera, ECameraShot
 		ActiveShot.Start = Existing->GetActorTransform();
 		ActiveShot.StartFieldOfView = Existing->GetCameraComponent()->FieldOfView;  // S-113: from the turn view's narrower lens, eased
 	}
+	else if (ActiveShot.bCut && Viewer->PlayerCameraManager)
+	{
+		ActiveShot.StartFieldOfView = Viewer->PlayerCameraManager->GetFOVAngle();  // S-116: the camera cuts, the lens eases from what was on screen
+	}
+	const bool bEasesLens = ActiveShot.bCut && ActiveShot.StartFieldOfView > 0.0f && !FMath::IsNearlyEqual(ActiveShot.StartFieldOfView, ActiveShot.FieldOfView);
 	ACameraActor *CameraActor = Camera->ShowView(ECombatCameraMode::Action, ActiveShot.Start);
 	if (!CameraActor)
 	{
@@ -1711,7 +1735,7 @@ bool UCombatCameraDirector::PlayShot(UCombatCameraComponent *Camera, ECameraShot
 	{
 		Viewer->PlayerCameraManager->StartCameraShake(ImpactShake, ShakeScale);
 	}
-	if ((bMoves || ActiveShot.FovPunchSeconds > 0.0f) && World)
+	if ((bMoves || ActiveShot.FovPunchSeconds > 0.0f || bEasesLens) && World)
 	{
 		World->GetTimerManager().SetTimer(ShotTimer, this, &UCombatCameraDirector::StepShot, CombatCameraTiming::ShotStepSeconds, true);
 	}
@@ -1735,7 +1759,7 @@ void UCombatCameraDirector::StepShot()
 		ActiveShot.End = FCombatCameraRules::ComputeShot(ECameraShotMoment::Cast, BuildShotContext(false), ShotTuning).End;
 	}
 	CameraActor->GetCameraComponent()->SetFieldOfView(FCombatCameraRules::GetPunchedFieldOfView(ActiveShot, ShotElapsed));
-	const bool bPunching = ShotElapsed < ActiveShot.FovPunchSeconds;
+	const bool bPunching = ShotElapsed < ActiveShot.FovPunchSeconds || (ActiveShot.bCut && ShotElapsed < FCombatCameraRules::CutLensEaseSeconds);
 	const float Moving = ShotElapsed - ActiveShot.DelaySeconds;
 	if (Moving < 0.0f)
 	{
