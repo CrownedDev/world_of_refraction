@@ -309,7 +309,7 @@ void UTrialRunSubsystem::StartRunGearAndGold()
             }
             else if (Table && !RunOnlyKeys.Contains(Member.Key))
             {
-                // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit keeps its class kit).
+                // D-288: no kit set, so the starter list's first picks over the picked or class kit: every run starts ready (a run-only recruit gets the same from MakeRecruitKit when it joins, S-83b).
                 FStartKitPick DefaultPick = WoRGateKit::MakeDefaultPick(Member.Value, Table->StarterList);
                 DefaultPick.ExtraCells = WoRGateKit::GetExtraCells(GetGameInstance());  // S-33f
                 // D-297.1: its items are its inventory's first kinds.
@@ -393,11 +393,12 @@ bool UTrialRunSubsystem::StartRecruitOnKit(const UCharacterData *Data, FName Cha
     {
         return false;
     }
-    const FClassDefaultLoadout *Kit = FindClassDefaults(Data->CharacterClass);
-    if (!Kit)
+    FClassDefaultLoadout RecruitKit;
+    if (!MakeRecruitKit(Data->CharacterClass, RecruitKit))
     {
         return false;
     }
+    const FClassDefaultLoadout *Kit = &RecruitKit;
     const UInventoryData *Start = Data->Inventory;
     if (!Pool->GetWornGear(CharacterKey) && Start && !Start->SavedLoadouts.IsEmpty())
     {
@@ -441,9 +442,27 @@ TArray<const UObject *> UTrialRunSubsystem::GetKitRunSkills(const FClassDefaultL
 
 TArray<const UObject *> UTrialRunSubsystem::GetRecruitKitSkills(const UCharacterData *Data) const
 {
-    const UClassDefaultLoadoutData *Kits = ClassDefaultLoadouts.IsNull() ? nullptr : ClassDefaultLoadouts.LoadSynchronous();
-    const FClassDefaultLoadout *Kit = Kits && Data ? Kits->Defaults.Find(Data->CharacterClass) : nullptr;
-    return Kit ? GetKitRunSkills(*Kit) : TArray<const UObject *>();
+    FClassDefaultLoadout Kit;
+    return Data && MakeRecruitKit(Data->CharacterClass, Kit) ? GetKitRunSkills(Kit) : TArray<const UObject *>();
+}
+
+bool UTrialRunSubsystem::MakeRecruitKit(ECharacterClass Class, FClassDefaultLoadout &OutKit) const
+{
+    const FClassDefaultLoadout *ClassKit = FindClassDefaults(Class);
+    if (!ClassKit)
+    {
+        return false;
+    }
+    OutKit = *ClassKit;
+    // S-83b: the class kit alone can hold no weapon (a Generic's comes from the Gate pick), so the recruit got a stock weapon whose skills it didn't know
+    const UClassDefaultLoadoutData *Table = ClassDefaultLoadouts.LoadSynchronous();
+    const FClassDefaultLoadout Default = Table ? UClassDefaultLoadoutData::MakeStartKit(Class, WoRGateKit::MakeDefaultPick(Class, Table->StarterList))
+                                               : FClassDefaultLoadout();
+    if (HasKitContent(Default))
+    {
+        OutKit = UClassDefaultLoadoutData::ApplyStartKit(ClassKit, Default);
+    }
+    return true;
 }
 
 void UTrialRunSubsystem::SetGateChoice(int32 InVariationIndex, ETrialDifficulty InDifficulty)
@@ -495,6 +514,19 @@ void UTrialRunSubsystem::FinishRun()
     // D-111, D-097, D-219
     if (UPoolSubsystem *Pool = GetGameInstance()->GetSubsystem<UPoolSubsystem>())
     {
+        // S-83b (D-152, Q-361c): a recruit's learned or found skills reach the host before CloseRun puts the hub lists back (Q-523);
+        // a quit keeps no found skill, as the host's own (Q-525)
+        const UPartySessionSubsystem *Session = bAbandoned ? nullptr : GetGameInstance()->GetSubsystem<UPartySessionSubsystem>();
+        if (const UParty *Party = Session ? Session->GetLocalParty() : nullptr)
+        {
+            for (const FPartyMember &Member : Party->Members)
+            {
+                if (Member.bRunOnly)
+                {
+                    Pool->HandOverRunLearnedSkills(UPoolSubsystem::GetCharacterKey(Member), Session->GetHostKey(), GetRecruitKitSkills(Member.CharacterData));
+                }
+            }
+        }
         Pool->CloseRun(bAbandoned ? EPoolRunEnding::Quit : IsRunLost() ? EPoolRunEnding::Lost : EPoolRunEnding::Kept);
     }
     if (UHiddenQuestSubsystem *Quests = GetGameInstance()->GetSubsystem<UHiddenQuestSubsystem>())
