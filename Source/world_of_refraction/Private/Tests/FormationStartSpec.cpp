@@ -72,6 +72,41 @@ void FFormationStartSpec::Define()
 		TestTrue(TEXT("Second is auto-placed in its row"), HasCell(Second, ECombatRow::Front, FORMATION_CENTRE_COLUMN));
 	});
 
+	It("S-114: puts a back-row actor in a column with nobody in front, and stacks it centre only when none is free", [this]()
+	{
+		constexpr int32 ENEMY_TEAM = 1;
+		const auto Spawn = [this](int32 Count)
+		{
+			TArray<AActor *> Actors;
+			for (int32 i = 0; i < Count; ++i)
+			{
+				Actors.Add(TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData()));
+			}
+			return Actors;
+		};
+		const FGridStartPreference Front = FGridStartPreference::RowOnly(ECombatRow::Front);
+		const FGridStartPreference Back = FGridStartPreference::RowOnly(ECombatRow::Back);
+
+		// the back-row actor listed first: the front row still goes first
+		const TArray<AActor *> Two = Spawn(3);
+		if (!Grid || !TestFalse(TEXT("Spawned"), Two.Contains(nullptr))) return;
+		Grid->AssignTeamWithPreferences(Two, ENEMY_TEAM, {Back, Front, Front});
+		TestTrue(TEXT("2 front: centre"), HasCell(Two[1], ECombatRow::Front, FORMATION_CENTRE_COLUMN));
+		TestTrue(TEXT("2 front: left"), HasCell(Two[2], ECombatRow::Front, FORMATION_LEFT_COLUMN));
+		TestTrue(TEXT("the back takes the free column, not behind the centre"), HasCell(Two[0], ECombatRow::Back, FORMATION_RIGHT_COLUMN));
+		TestEqual(TEXT("its back-row damage modifier stays"), Grid->GetDamageModifier(Two[0]), CombatGridConstants::BACK_ROW_DAMAGE_MODIFIER);
+
+		// a team is at most 3 (MAX_TEAM_SIZE), so a full front row is set directly to reach the fallback
+		const TArray<AActor *> Three = Spawn(4);
+		if (!TestFalse(TEXT("Spawned"), Three.Contains(nullptr))) return;
+		for (int32 Column = 0; Column < CombatGridConstants::GRID_COLUMNS; ++Column)
+		{
+			Grid->AssignPosition(Three[Column], FCombatGridPosition(LOCAL_TEAM, ECombatRow::Front, Column));
+		}
+		Grid->AssignTeamWithPreferences({Three[3]}, LOCAL_TEAM, {Back});
+		TestTrue(TEXT("3 front + 1 back: no free column, it stacks centre"), HasCell(Three[3], ECombatRow::Back, FORMATION_CENTRE_COLUMN));
+	});
+
 	It("starts a fight with the party's chosen cells and enemies in their placeholder rows", [this]()
 	{
 		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
