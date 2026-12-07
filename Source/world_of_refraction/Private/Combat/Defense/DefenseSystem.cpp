@@ -2,6 +2,7 @@
 #include "Combat/Defense/DefenseSystem.h"
 #include "Combat/CombatPresentationComponent.h"
 #include "Combat/Defense/GuardRules.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "GameFramework/Pawn.h"
 #include "Character/CharacterDataComponent.h"
 #include "Engine/World.h"
@@ -510,13 +511,13 @@ void UDefenseSystem::PlayPerfectGuardFeedback(AActor *Defender)
 		return;
 	}
 
-	// TODO: preload with the fight's cosmetics if it hitches.
+	// S-87: the fight-start preload holds the fighters' cosmetics
 	const FVector ImpactLocation = Defender->GetActorLocation();
-	if (UNiagaraSystem *Flash = Cosmetics->PerfectGuardFlashVFX.LoadSynchronous())
+	if (UNiagaraSystem *Flash = WoRHitchLog::LoadNoted(Cosmetics->PerfectGuardFlashVFX, TEXT("perfect guard flash")))
 	{
 		UNiagaraFunctionLibrary::SpawnSystemAtLocation(Defender, Flash, ImpactLocation);
 	}
-	if (USoundBase *Sound = Cosmetics->PerfectGuardSound.LoadSynchronous())
+	if (USoundBase *Sound = WoRHitchLog::LoadNoted(Cosmetics->PerfectGuardSound, TEXT("perfect guard sound")))
 	{
 		UGameplayStatics::PlaySoundAtLocation(Defender, Sound, ImpactLocation);
 	}

@@ -1,6 +1,7 @@
 
 #include "Combat/Presentation/ParryVisuals.h"
 #include "Combat/Presentation/ImpactVisuals.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Combat/CombatPresentationComponent.h"
 #include "Character/CharacterData.h"
 #include "Character/CosmeticsData.h"
@@ -181,12 +182,12 @@ namespace ParryVisuals
 			return Choice;
 		}
 		const FVector Location = ImpactVisuals::GetSpawnLocation(Defender);
-		// TODO: preload with the fight's cosmetics if it hitches.
-		if (UNiagaraSystem *Spark = Choice.ShouldSpawnSpark() ? Choice.Spark.LoadSynchronous() : nullptr)
+		// S-87: the fight-start preload holds the fighters' cosmetics
+		if (UNiagaraSystem *Spark = Choice.ShouldSpawnSpark() ? WoRHitchLog::LoadNoted(Choice.Spark, TEXT("parry spark")) : nullptr)
 		{
 			SpawnParryBurst(Defender, Spark, Location, false, FLinearColor::White);
 		}
-		if (UNiagaraSystem *Effect = Choice.ShouldSpawnEffect() ? Choice.Effect.LoadSynchronous() : nullptr)
+		if (UNiagaraSystem *Effect = Choice.ShouldSpawnEffect() ? WoRHitchLog::LoadNoted(Choice.Effect, TEXT("parry effect")) : nullptr)
 		{
 			SpawnParryBurst(Defender, Effect, Location, true, Choice.Tint);
 		}
