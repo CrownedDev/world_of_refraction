@@ -76,12 +76,16 @@ namespace
 		});
 	}
 
-	FWeaponLoadoutEntry AsWeaponEntry(const FRolledKitPiece &Piece)
+	FWeaponLoadoutEntry AsWeaponEntry(const FRolledKitPiece &Piece, const FRolledKitPiece *OffHand = nullptr)
 	{
 		FWeaponLoadoutEntry Entry;
 		Entry.WeaponEntry = FWeaponInventoryEntry::CreateFromWeapon(Cast<UWeaponData>(Piece.Piece));
 		Entry.WeaponEntry.Tier = Piece.Tier;
 		Entry.WeaponEntry.AttachedItem = EnemyKitRoll::MakeSocket(Piece);
+		if (OffHand)
+		{
+			Entry.OffHandEntry = AsWeaponEntry(*OffHand).WeaponEntry;
+		}
 		return Entry;
 	}
 
@@ -94,7 +98,8 @@ namespace
 		return Entry;
 	}
 
-	bool CanHold(const FRolledKitPiece &Piece, const USkillDataBase &Skill)
+	/** OffHand: the piece held with it as a pair, whose set (slots, wield mode) decides. */
+	bool CanHold(const FRolledKitPiece &Piece, const FRolledKitPiece *OffHand, const USkillDataBase &Skill)
 	{
 		if (const UAbilityData *Ability = Cast<UAbilityData>(&Skill))
 		{
@@ -103,7 +108,7 @@ namespace
 			{
 				return false;
 			}
-			const FWeaponLoadoutEntry Entry = AsWeaponEntry(Piece);
+			const FWeaponLoadoutEntry Entry = AsWeaponEntry(Piece, OffHand);
 			return Ability->AllowsWieldMode(WeaponSetRules::GetSetWieldMode(Entry)) && Entry.CanHoldSkill(Piece.Abilities.Num(), Ability);
 		}
 		const USpellData *Spell = Cast<USpellData>(&Skill);
@@ -219,17 +224,26 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 		RollCrystal(Piece, Limits, Input, bRangeMeets ? Range : Input.ZoneRange, Roll);
 	}
 
+	// S-111b: a pair, held as main + off hand (ApplyRolledKit), has one set's slots (D-211), not each weapon's: its skills roll onto
+	// the main hand against that count, always-has first, so wearing it drops none (the Reaver's two Hand Axes lost Whirlwind)
+	const int32 OffHand = FindPairedOffHand(Kit, Class);
+	const int32 MainHand = OffHand == INDEX_NONE ? INDEX_NONE : Kit.Pieces.IndexOfByPredicate([](const FRolledKitPiece &Piece) { return IsWeapon(Piece); });
+	const auto PartnerOf = [&Kit, OffHand, MainHand](int32 Index) { return Index == MainHand ? &Kit.Pieces[OffHand] : nullptr; };
 	TArray<int32> Room;
-	for (const FRolledKitPiece &Piece : Kit.Pieces)
+	for (int32 i = 0; i < Kit.Pieces.Num(); ++i)
 	{
-		Room.Add(EnemyKitRules::GetMostSkillsOnPiece(Limits, GetPieceSlots(Piece)));
+		const FRolledKitPiece &Piece = Kit.Pieces[i];
+		const int32 Slots = i == OffHand ? 0 : i == MainHand ? AsWeaponEntry(Piece, PartnerOf(i)).GetSkillSlotCount() : GetPieceSlots(Piece);
+		Room.Add(EnemyKitRules::GetMostSkillsOnPiece(Limits, Slots));
 	}
-	const auto Place = [&Kit, &Room](USkillDataBase *Skill)
+	UE_CLOG(MainHand != INDEX_NONE, LogWoRLoadout, Log, TEXT("[EnemyKitRoll] %s: %s + %s are held as a pair, its skills on %d slots"), *Template.GetName(),
+			*GetNameSafe(Kit.Pieces[MainHand].Piece), *GetNameSafe(Kit.Pieces[OffHand].Piece), Room[MainHand]);
+	const auto Place = [&Kit, &Room, &PartnerOf](USkillDataBase *Skill)
 	{
 		for (int32 i = 0; i < Kit.Pieces.Num(); ++i)
 		{
 			FRolledKitPiece &Piece = Kit.Pieces[i];
-			if (Room[i] <= 0 || !CanHold(Piece, *Skill))
+			if (Room[i] <= 0 || !CanHold(Piece, PartnerOf(i), *Skill))
 			{
 				continue;
 			}
@@ -339,6 +353,25 @@ int32 EnemyKitRoll::GetSlotCount(const FRolledEnemyKit &Kit)
 		Slots += GetPieceSlots(Piece);
 	}
 	return Slots;
+}
+
+int32 EnemyKitRoll::FindPairedOffHand(const FRolledEnemyKit &Kit, ECharacterClass Class)
+{
+	constexpr int32 PAIRED_WEAPON_COUNT = 2;
+	TArray<int32> WeaponIndices;
+	for (int32 i = 0; i < Kit.Pieces.Num(); ++i)
+	{
+		if (IsWeapon(Kit.Pieces[i]))
+		{
+			WeaponIndices.Add(i);
+		}
+	}
+	if (Class != ECharacterClass::Generic || WeaponIndices.Num() != PAIRED_WEAPON_COUNT)
+	{
+		return INDEX_NONE;
+	}
+	const FWeaponLoadoutEntry Pair = AsWeaponEntry(Kit.Pieces[WeaponIndices[0]], &Kit.Pieces[WeaponIndices[1]]);
+	return WeaponSetRules::CheckPair(Pair.WeaponEntry, Pair.OffHandEntry) == WeaponSetRules::EPairRefusal::None ? WeaponIndices[1] : INDEX_NONE;
 }
 
 FString EnemyKitRoll::GetRolledKitString(const FRolledEnemyKit &Kit)
