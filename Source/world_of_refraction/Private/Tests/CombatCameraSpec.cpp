@@ -763,6 +763,56 @@ void FCombatCameraSpec::Define()
 				}
 			});
 
+			It("S-119b: a party of 3, ranged: over the defender's shoulder, the attacker clear of a front-row enemy in the line of sight", [this, WholeOnScreen]()
+			{
+				constexpr float DEFENDER_MIN_SHARE = 0.3f;
+				constexpr float BODY_HALF_HEIGHT = 88.0f;
+				constexpr float LENS_HALF_TAN = 0.5625f;  // 90 degrees on a 16:9 lens
+				constexpr float MOST_OFF_AXIS_DEGREES = 30.0f;	// over the shoulder: looking within this of the defender-to-attacker line
+				constexpr float BODY_WIDTH_ON_SCREEN = 0.05f;	// of the half-frame: two bodies closer than this across overlap
+				const FVector Defender = FVector::ZeroVector;
+				const FVector Attacker(1450.0f, 0.0f, 0.0f);
+				const TArray<FVector> Mates = {FVector(0.0f, -300.0f, 0.0f), FVector(0.0f, 300.0f, 0.0f)};
+				bool bOverShoulder = false;
+				const FTransform Open = FCombatCameraRules::ComputeDefenceView({Defender}, Attacker, Mates, &bOverShoulder);
+				TestTrue(TEXT("far apart: over the shoulder"), bOverShoulder);
+				// a melee enemy right on the open shot's line of sight to the attacker
+				const FVector Blocker = FMath::Lerp(Open.GetLocation(), Attacker, 0.7f) * FVector(1.0f, 1.0f, 0.0f);
+				TArray<FVector> Others = Mates;
+				Others.Add(Blocker);
+				const FTransform View = FCombatCameraRules::ComputeDefenceView({Defender}, Attacker, Others, &bOverShoulder);
+				TestTrue(TEXT("still over the shoulder"), bOverShoulder);
+
+				const float Share = FCombatCameraRules::GetHeightShare(View, Defender, BODY_HALF_HEIGHT, LENS_HALF_TAN);
+				TestTrue(*FString::Printf(TEXT("the defender reads large (%.2f)"), Share), Share >= DEFENDER_MIN_SHARE);
+				const FVector Look = View.GetRotation().GetForwardVector().GetSafeNormal2D();
+				const float OffAxis = FMath::RadiansToDegrees(FMath::Acos(FVector::DotProduct(Look, (Attacker - Defender).GetSafeNormal2D())));
+				TestTrue(*FString::Printf(TEXT("behind the shoulder: %.0f degrees off the line to the attacker"), OffAxis), OffAxis <= MOST_OFF_AXIS_DEGREES);
+				TestTrue(TEXT("behind the defender"), View.GetLocation().X < Defender.X);
+				WholeOnScreen(View, Defender, TEXT("defender"));
+				WholeOnScreen(View, Attacker, TEXT("attacker"));
+
+				FVector2D AttackerScreen;
+				TestTrue(TEXT("the attacker in front"), CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Attacker, AttackerScreen));
+				const FVector Forward = View.GetRotation().GetForwardVector();
+				const float AttackerDepth = FVector::DotProduct(Attacker - View.GetLocation(), Forward);
+				for (const FVector &Body : Others)
+				{
+					FVector2D BodyScreen;
+					const float Depth = FVector::DotProduct(Body - View.GetLocation(), Forward);
+					if (Depth <= 0.0f || Depth >= AttackerDepth ||
+						!CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Body, BodyScreen))
+					{
+						continue;
+					}
+					TestTrue(*FString::Printf(TEXT("(%.0f, %.0f) doesn't hide the attacker (%.2f apart across)"), Body.X, Body.Y, FMath::Abs(BodyScreen.X - AttackerScreen.X)),
+							 FMath::Abs(BodyScreen.X - AttackerScreen.X) >= BODY_WIDTH_ON_SCREEN);
+				}
+
+				FCombatCameraRules::ComputeDefenceView({Defender}, FVector(300.0f, 0.0f, 0.0f), Mates, &bOverShoulder);
+				TestFalse(TEXT("at the strike point (melee): side-on, not over the shoulder"), bOverShoulder);
+			});
+
 			It("several targets: a wide side-on shot that holds every target and the attacker", [this, Attacker, WholeOnScreen]()
 			{
 				const TArray<FVector> Party = {FVector(0.0f, -300.0f, 0.0f), FVector::ZeroVector, FVector(0.0f, 300.0f, 0.0f)};
