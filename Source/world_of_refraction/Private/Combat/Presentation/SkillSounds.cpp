@@ -1,6 +1,7 @@
 
 #include "Combat/Presentation/SkillSounds.h"
 #include "Combat/Presentation/ImpactVisuals.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Components/SceneComponent.h"
 #include "HAL/IConsoleManager.h"
 #include "Kismet/GameplayStatics.h"
@@ -17,8 +18,8 @@ namespace
 
 	USoundBase *LoadSound(const FSkillSFXEntry &Entry)
 	{
-		// TODO: preload with the fight if it hitches.
-		USoundBase *Sound = Entry.Sound.LoadSynchronous();
+		// S-87: the fight-start preload holds these
+		USoundBase *Sound = WoRHitchLog::LoadNoted(Entry.Sound, TEXT("skill sound"));
 		if (!Sound && !Entry.Sound.IsNull())
 		{
 			UE_LOG(LogWoR, Warning, TEXT("[SkillSFX] '%s': %s did not load"), *Entry.Label, *Entry.Sound.ToString());
