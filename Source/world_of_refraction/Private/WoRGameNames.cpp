@@ -368,12 +368,13 @@ FText GetDefenseAttemptName(EDefenseAttemptResult Result)
 {
     switch (Result)
     {
+    // S-118b: Crown's words (S-118), shown on the hit and written in the log; S-10's Guarded / Dodged are an enemy's
     case EDefenseAttemptResult::PerfectGuard:
         return GetDefendedName(EDefenseType::Block, true);
     case EDefenseAttemptResult::Guard:
-        return GetDefendedName(EDefenseType::Block, false);
+        return LOCTEXT("DefenseAttempt_Guard", "Guard");
     case EDefenseAttemptResult::Dodge:
-        return GetDefendedName(EDefenseType::Dodge, false);
+        return LOCTEXT("DefenseAttempt_Dodge", "Dodge");
     case EDefenseAttemptResult::TooEarly:
         return LOCTEXT("DefenseAttempt_TooEarly", "Too early");
     case EDefenseAttemptResult::TooLate:

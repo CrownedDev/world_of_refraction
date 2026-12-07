@@ -18,7 +18,6 @@
 #include "GameFramework/PlayerController.h"
 #include "WoRLog.h"
 #include "UI/WoRIconTable.h"
-#include "UI/Combat/Battle/DamageNumberView.h"
 #include "WoRGameNames.h"
 
 #define LOCTEXT_NAMESPACE "DefensePrompt"
@@ -39,8 +38,6 @@ namespace DefensePromptText
 	constexpr float OverHeadGap = 20.0f;         // world units above the head
 	constexpr float ScreenEdgeMargin = 120.0f;   // pixels: about the shield's height, so it never leaves the screen
 	const FVector2D OverHeadAlignment(0.5f, 1.0f);  // centred, its bottom at the point
-	// S-82: above a damage number's full rise and one stacked number. TODO: tune in PIE.
-	constexpr float ResultLiftPixels = DamageNumberView::RISE_DISTANCE + DamageNumberView::STACK_SPACING;
 }
 
 TSharedRef<SWidget> UDefensePromptWidget::RebuildWidget()
@@ -104,7 +101,6 @@ void UDefensePromptWidget::InitialiseForCombat()
 	DefenseSystem->OnDefenseCueTriggered.AddDynamic(this, &UDefensePromptWidget::HandleDefenseCueTriggered);
 	DefenseSystem->OnDefenseWindowOpened.AddDynamic(this, &UDefensePromptWidget::HandleDefenseWindowOpened);
 	DefenseSystem->OnDefenseWindowClosed.AddDynamic(this, &UDefensePromptWidget::HandleDefenseWindowClosed);
-	DefenseSystem->OnDefenseAttemptResolved.AddDynamic(this, &UDefensePromptWidget::HandleDefenseAttempt);
 	CachedDefenseSystem = DefenseSystem;
 
 	HideNow();
@@ -124,7 +120,6 @@ void UDefensePromptWidget::TeardownPrompt()
 		DefenseSystem->OnDefenseCueTriggered.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseCueTriggered);
 		DefenseSystem->OnDefenseWindowOpened.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseWindowOpened);
 		DefenseSystem->OnDefenseWindowClosed.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseWindowClosed);
-		DefenseSystem->OnDefenseAttemptResolved.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseAttempt);
 	}
 
 	ClearHideTimer();
@@ -212,43 +207,20 @@ void UDefensePromptWidget::HandleDefenseWindowOpened(AActor *Defender, float Att
 {
 	if (IsLocallyControlledDefender(Defender))
 	{
-		ImpactsJudged = 0;
 		ShowPrompt(Defender, WindowDuration, AttackSize);
 	}
 }
 
-void UDefensePromptWidget::HandleDefenseAttempt(AActor *Defender, AActor *Attacker, EDefenseAttemptResult Result, int32 ImpactIndex, float TimingSeconds)
-{
-	if (IsLocallyControlledDefender(Defender))
-	{
-		++ImpactsJudged;
-	}
-}
-
-TOptional<FDefenseResult> UDefensePromptWidget::GetShownResult(const FDefenseResult &CloseResult, int32 Judged)
-{
-	return Judged > 0 ? TOptional<FDefenseResult>() : TOptional<FDefenseResult>(CloseResult);
-}
-
 void UDefensePromptWidget::HandleDefenseWindowClosed(AActor *Defender, const FDefenseResult &Result)
 {
-	if (!IsLocallyControlledDefender(Defender))
+	// S-118b (the editor's PIE: a big "Late" about 1 s after the hits, even after a Perfect Guard): retired for the party. Each hit
+	// shows its own S-118 word over it; a close-time Late / Missed / Guard! repeated or contradicted them. HidePrompt stays for
+	// its spec and a WBP skin; obsolete in play, remove after PIE.
+	if (IsLocallyControlledDefender(Defender))
 	{
-		return;
-	}
-	// S-118: a hit with no defence waits briefly for a Too late press, so its word may come just after the close
-	const UDefenseSystem *Defense = CachedDefenseSystem.Get();
-	const int32 Judged = ImpactsJudged + (Defense && Defense->HasMissedImpactWaiting(Defender) ? 1 : 0);
-	const TOptional<FDefenseResult> Shown = GetShownResult(Result, Judged);
-	if (!Shown.IsSet())
-	{
-		UE_LOG(LogWoRUI, Verbose, TEXT("[DefensePromptWidget] window closed for %s: %d impact(s) showed their own words, no close word"), *Defender->GetName(), Judged);
+		UE_LOG(LogWoRUI, Verbose, TEXT("[DefensePromptWidget] window closed for %s: no close word (each hit showed its own)"), *Defender->GetName());
 		HideNow();
-		return;
 	}
-	// S-82: the outcome word sits above where the hit's damage number rises, not on it
-	PlaceOverDefender(Defender, DefensePromptText::ResultLiftPixels);
-	HidePrompt(Shown.GetValue());
 }
 
 void UDefensePromptWidget::ShowCue_Implementation(AActor *Defender, float TimeUntilWindow)

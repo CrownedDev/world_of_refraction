@@ -248,6 +248,34 @@ void FFallenAttackerHomeSpec::Define()
 		TestFalse(TEXT("no move started"), Executor->FallenDashActor.IsValid());
 	});
 
+	It("S-118c: a return leg starts facing the slot's way, and one that ends off its slot says past or short", [this]()
+	{
+		if (!TestTrue(TEXT("Attacker set up beside its target"), SetUpAttackerBesideTarget())) return;
+		const FVector TowardHome = (FALLEN_SPEC_HOME_SLOT - FALLEN_SPEC_BESIDE_TARGET).GetSafeNormal2D();
+		constexpr float PAST_BY = 30.0f;
+		constexpr float SHORT_BY = 25.0f;
+		for (const float Along : {PAST_BY, -SHORT_BY})
+		{
+			Attacker->SetActorLocationAndRotation(FALLEN_SPEC_BESIDE_TARGET, FALLEN_SPEC_STRIKE_FACING);
+			UAnimMontage *Strike = NewMontage();
+			UAnimMontage *Return = NewMontage();
+			BeginChain(nullptr, nullptr, Strike, Return);
+			TestFalse(TEXT("still turned from the slot's way during the strike"),
+					  Attacker->GetActorRotation().Equals(FALLEN_SPEC_HOME_FACING, FALLEN_SPEC_TOLERANCE));
+			EndLeg(Strike);
+			TestTrue(TEXT("the return plays"), IsPlaying(EMontagePhase::Return, Return));
+			TestTrue(TEXT("facing the slot's way before it plays (the warp takes its after-window motion off in this facing)"),
+					 Attacker->GetActorRotation().Equals(FALLEN_SPEC_HOME_FACING, FALLEN_SPEC_TOLERANCE));
+			TestTrue(TEXT("its warp target is the slot"), GetWarpTarget().Equals(FALLEN_SPEC_HOME_SLOT, FALLEN_SPEC_TOLERANCE));
+
+			Attacker->SetActorLocation(FALLEN_SPEC_HOME_SLOT + TowardHome * Along);
+			AddExpectedMessage(Along > 0.0f ? TEXT("30 cm past its slot") : TEXT("25 cm short of its slot"), EAutomationExpectedMessageFlags::Contains, 1);
+			EndLeg(Return);
+			TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
+			TestTrue(TEXT("moved back to its slot"), IsAtHomeSlot());
+		}
+	});
+
 	It("S-109b: an item's use animation is the chain's last leg: its end finishes the action, another montage's end does not", [this]()
 	{
 		if (!TestTrue(TEXT("User set up at its slot"), SetUpAttackerBesideTarget())) return;
