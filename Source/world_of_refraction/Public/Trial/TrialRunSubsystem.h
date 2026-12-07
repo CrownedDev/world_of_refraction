@@ -466,6 +466,10 @@ public:
 
     // D-221
     const FClassDefaultLoadout *FindClassDefaults(ECharacterClass Class) const;
+
+    /** S-83b (D-288): a run recruit's kit: its class kit with the starter list's first picks over it, as a member with no Gate kit starts. */
+    bool MakeRecruitKit(ECharacterClass Class, FClassDefaultLoadout &OutKit) const;
+
     void SetClassDefaultLoadouts(const TSoftObjectPtr<UClassDefaultLoadoutData> &Kits) { ClassDefaultLoadouts = Kits; }
     const TSoftObjectPtr<UClassDefaultLoadoutData> &GetClassDefaultLoadouts() const { return ClassDefaultLoadouts; }
 
@@ -513,6 +517,7 @@ private:
     // D-064
     bool bPracticeFight = false;
     friend class FPracticeFightSpec;
+    friend class FTrialClassDefaultsSpec;  // S-83b: a kept run's end (FinishRun)
 
     void EndAbandonedPractice();
 
