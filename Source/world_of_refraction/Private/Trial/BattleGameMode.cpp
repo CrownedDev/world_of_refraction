@@ -88,9 +88,14 @@ void ABattleGameMode::BootstrapCombat()
     }
 
     WoRFightEntryTiming::Mark(TEXT("first battle frame"));
-    UClass *PlayerPawnClass = DefaultPlayerPawnClass.LoadSynchronous();
-    UClass *EnemyPawnClass = DefaultEnemyPawnClass.LoadSynchronous();
-    UClass *LoadedOrchestratorClass = OrchestratorClass.LoadSynchronous();
+    UClass *PlayerPawnClass = WoRHitchLog::LoadNoted(DefaultPlayerPawnClass, TEXT("battle player pawn"));
+    UClass *EnemyPawnClass = WoRHitchLog::LoadNoted(DefaultEnemyPawnClass, TEXT("battle enemy pawn"));
+    UClass *LoadedOrchestratorClass = WoRHitchLog::LoadNoted(OrchestratorClass, TEXT("combat orchestrator"));
+    // S-103: the run holds them, so the travel back to the field doesn't drop them and the next fight finds them loaded
+    for (UClass *Loaded : {PlayerPawnClass, EnemyPawnClass, LoadedOrchestratorClass})
+    {
+        TrialRun->KeepForRun(Loaded);
+    }
 
     auto LogUnresolved = [](const TCHAR *FieldName, const FSoftObjectPath &Path)
     {
@@ -173,7 +178,8 @@ void ABattleGameMode::BootstrapCombat()
         }
         const int32 Slot = PartySession ? PartySession->GetNthMemberSlotByData(BattlePartyData[i], Occurrence, /*bLivingOnly=*/true) : INDEX_NONE;
         const FPartyMember *Member = TrialParty && TrialParty->Members.IsValidIndex(Slot) ? &TrialParty->Members[Slot] : nullptr;
-        UClass *MemberPawnClass = Member ? Member->PawnClass.LoadSynchronous() : nullptr;
+        UClass *MemberPawnClass = Member ? WoRHitchLog::LoadNoted(Member->PawnClass, TEXT("party member pawn")) : nullptr;
+        TrialRun->KeepForRun(MemberPawnClass);
 
         const FVector Location = Origin + FVector(-BattleGameModeConstants::TEAM_X_OFFSET,
                                                   i * BattleGameModeConstants::COMBATANT_Y_SPACING, 0.0f);

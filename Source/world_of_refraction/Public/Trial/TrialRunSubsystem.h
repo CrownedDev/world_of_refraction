@@ -421,6 +421,11 @@ public:
 
     /** S-98: Line (the drop's "found" line) also goes on the hub's return summary. */
     void RecordItemFound(const FText &Line = FText::GetEmpty());
+
+    /** S-103: holds what a fight loaded (its pawn and orchestrator classes) until the run ends, so the travel back to the
+     *  field doesn't let the GC drop them and the next fight doesn't load them again. Nothing outside a run. */
+    void KeepForRun(UObject *Loaded);
+    int32 GetRunKeptLoadCount() const { return RunKeptLoads.Num(); }
     int32 GetRunItemsFound() const { return RunItemsFound; }
     double GetRunSeconds() const;
     void RestoreRunStats(int32 ItemsFound, double Seconds);
@@ -673,6 +678,10 @@ private:
     double RunFightSeconds = 0.0;
     // S-98; shortcut: like the fight times, a run loaded mid-way lists its finds from the load
     TArray<FText> RunFindLines;
+
+    // S-103: see KeepForRun
+    UPROPERTY(Transient)
+    TArray<TObjectPtr<UObject>> RunKeptLoads;
     FText ReturnSummary;
 
     /** Memories collected this run. Run state like FoundFeatures (D-065). */
