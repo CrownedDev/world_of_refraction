@@ -307,6 +307,7 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 	if (UBattleTransitionSubsystem *Transition = UBattleTransitionSubsystem::Get(this))
 	{
 		Transition->Play(ArenaCenter);
+		Transition->ExpectMapChangeIn(JoinWindowSeconds);  // S-106: the fight starts as the window closes
 	}
 
 	GetWorld()->GetTimerManager().SetTimer(JoinWindowTimer, this, &UEncounterComponent::OnJoinWindowExpired,
