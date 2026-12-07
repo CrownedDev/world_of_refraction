@@ -102,6 +102,8 @@ void FBossTurnCapsSpec::Define()
 		Orchestrator->NoteBossTurnStart(Hero);
 		TestEqual(TEXT("a new turn opens the cap again"),
 				  Orchestrator->CapBossTurnDamage(Boss, Hero, CAPS_TEST_SMALL_HIT, HeroHP->MaxHP), CAPS_TEST_SMALL_HIT);
+		TestEqual(TEXT("nor the boss's hits on its own side"),
+				  Orchestrator->CapBossTurnDamage(Boss, Boss, BossHP->MaxHP * CAPS_TEST_OVERKILL, BossHP->MaxHP), BossHP->MaxHP * CAPS_TEST_OVERKILL);
 		TestEqual(TEXT("the hero's own hits on the boss are never capped"),
 				  Orchestrator->CapBossTurnDamage(Hero, Boss, BossHP->MaxHP * CAPS_TEST_OVERKILL, BossHP->MaxHP), BossHP->MaxHP * CAPS_TEST_OVERKILL);
 		Orchestrator->SetEnemyRank(Boss, EEncounterRank::MiniBoss);

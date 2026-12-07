@@ -1167,7 +1167,8 @@ void ACombatOrchestrator::NoteBossTurnStart(AActor *Actor)
 
 int32 ACombatOrchestrator::CapBossTurnDamage(const AActor *Attacker, const AActor *Target, int32 Damage, int32 TargetMaxHP)
 {
-	if (Damage <= 0 || !Target || TargetMaxHP <= 0 || !IsBossEnemy(Attacker))
+	const bool bOwnSide = OpposingPartyCombatants.ContainsByPredicate([Target](const AActor *Each) { return Each == Target; });
+	if (Damage <= 0 || !Target || TargetMaxHP <= 0 || bOwnSide || !IsBossEnemy(Attacker))
 	{
 		return Damage;
 	}
