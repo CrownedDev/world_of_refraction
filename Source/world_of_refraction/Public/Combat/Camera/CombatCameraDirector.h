@@ -76,6 +76,8 @@ public:
 	bool IsCameraMovementOff() const { return bCameraMovementOff; }
 	ECombatCameraMode GetCurrentMode() const { return CurrentMode; }
 	bool IsArmBeatPlaying() const { return ArmBeatEndsAt > 0.0; }
+	/** S-107b: the HUD stays hidden over the arm beat and the turn hold that finishes it; the next action request waits for it. */
+	bool IsArmBeatHidingHud() const { return bArmBeatHidHud; }
 	AActor *GetViewedActor() const { return ViewedActor.Get(); }
 	const ULevelSequence *GetPlayingSequence() const { return PlayingSequence; }
 	int32 GetCameraCount() const { return Cameras.Num(); }
@@ -242,7 +244,8 @@ private:
 	/** S-104: an enemy arming a charged skill gets a short push-in on it (FCombatCameraRules::PlaysArmBeat), then the turn view. */
 	bool PlayArmBeat(AActor *Caster, const FAction &Action);
 	void EndArmBeat();
-	void ClearArmBeat();
+	void ClearArmBeat(bool bKeepHudHidden = false);
+	void ShowHudAfterArmBeat();
 	float GetArmBeatSecondsLeft() const;
 	void HandleCinematicWindowEnd();
 	void ClearDefenceHandOff();
@@ -317,6 +320,7 @@ private:
 	FTimerHandle ArmBeatTimer;
 	// S-104: world seconds the arm beat ends; the next turn's camera waits for it
 	double ArmBeatEndsAt = -1.0;
+	bool bArmBeatHidHud = false;
 	TArray<TWeakObjectPtr<AActor>> HandOffDefenders;
 	TWeakObjectPtr<AActor> HandOffAttacker;
 	bool bHasLastWindow = false;
