@@ -323,9 +323,13 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	static ECombatCameraMode SelectHandOffMode(bool bViewerDefends, bool bSequencePlaying, bool bMovementOff);
 
 	// Q-402
-	static FTransform ComputeDefenceView(const TArray<FVector> &Defenders, const FVector &Attacker);
+	/** S-119b: OtherBodies (everyone else's middles) must not hide the attacker in the over-the-shoulder shot; OutOverShoulder says
+	 *  whether the shot swung there (far apart, one defender) or stayed side-on / wide. */
+	static FTransform ComputeDefenceView(const TArray<FVector> &Defenders, const FVector &Attacker, const TArray<FVector> &OtherBodies = TArray<FVector>(),
+										 bool *OutOverShoulder = nullptr);
 	// Q-604b, Q-604d
-	static FCameraShot ComputeDefendShot(const TArray<FVector> &Defenders, const FVector &Attacker);
+	static FCameraShot ComputeDefendShot(const TArray<FVector> &Defenders, const FVector &Attacker, const TArray<FVector> &OtherBodies = TArray<FVector>(),
+										 bool *OutOverShoulder = nullptr);
 	static bool UsesDefendCamera(bool bCasterIsEnemy, ECameraShotMoment Opening, bool bOnlyPartyTargets);
 	// TODO: tune in PIE.
 	static constexpr float DefendHitHoldSeconds = 0.6f;

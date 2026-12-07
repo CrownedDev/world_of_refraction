@@ -616,13 +616,41 @@ namespace CombatCameraDefence
 	constexpr float FitMargin = 0.15f;
 	// S-119: a two-shot as they stand (ranged) swings behind the defender's shoulder until the defender reads this large
 	constexpr float DefenderMinShare = 0.3f;
+	// S-119b: and no larger than this, so a nearer pair doesn't swing the defender into the lens (800 cm apart, 75 degrees: 52%, its head cut)
+	constexpr float DefenderMaxShare = 0.4f;  // TODO: tune in PIE
 	constexpr float DefenderBodyHalfHeight = 88.0f;  // TODO: the defender's own capsule; positions are body middles
 	constexpr float SwingStepDegrees = 5.0f;
 	constexpr float MostSwingDegrees = 75.0f;
+	// S-119b: a body's half width, for whether one in front of the attacker hides it. TODO: the bodies' own capsules
+	constexpr float BodyHalfWidth = 45.0f;
+
+	// S-119b: Body stands between the camera and the attacker and their silhouettes overlap across the frame
+	bool HidesAttacker(const FTransform &View, const FVector &Attacker, const FVector &Body)
+	{
+		const FVector Forward = View.GetRotation().GetForwardVector();
+		const float AttackerDepth = FVector::DotProduct(Attacker - View.GetLocation(), Forward);
+		const float BodyDepth = FVector::DotProduct(Body - View.GetLocation(), Forward);
+		FVector2D AttackerScreen;
+		FVector2D BodyScreen;
+		if (BodyDepth >= AttackerDepth ||
+			!CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Attacker, AttackerScreen) ||
+			!CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Body, BodyScreen))
+		{
+			return false;
+		}
+		const float HalfTan = FMath::Tan(FMath::DegreesToRadians(FCombatCameraRules::DefaultFieldOfView * 0.5f));
+		const float Overlap = (BodyHalfWidth / AttackerDepth + BodyHalfWidth / BodyDepth) / HalfTan;
+		return FMath::Abs(AttackerScreen.X - BodyScreen.X) < Overlap;
+	}
 }
 
-FTransform FCombatCameraRules::ComputeDefenceView(const TArray<FVector> &Defenders, const FVector &Attacker)
+FTransform FCombatCameraRules::ComputeDefenceView(const TArray<FVector> &Defenders, const FVector &Attacker, const TArray<FVector> &OtherBodies,
+												  bool *OutOverShoulder)
 {
+	if (OutOverShoulder)
+	{
+		*OutOverShoulder = false;
+	}
 	using namespace CombatCameraDefence;
 	FVector DefenderCentre = Attacker - FVector::ForwardVector * TwoShotMinDistance;
 	if (!Defenders.IsEmpty())
@@ -636,10 +664,10 @@ FTransform FCombatCameraRules::ComputeDefenceView(const TArray<FVector> &Defende
 	}
 	const FVector Axis = (Attacker - DefenderCentre).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FVector WeaponSide = FVector::CrossProduct(FVector::UpVector, -Axis) * WeaponSideSign;
-	const auto FitAtSwing = [&](float SwingDegrees)
+	const auto FitAtSwing = [&](float SwingDegrees, float SideSign = 1.0f)
 	{
 		const float Swing = FMath::DegreesToRadians(SwingDegrees);
-		const FVector Look = (Axis * FMath::Sin(Swing) - WeaponSide * FMath::Cos(Swing)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::RightVector);
+		const FVector Look = (Axis * FMath::Sin(Swing) - WeaponSide * SideSign * FMath::Cos(Swing)).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::RightVector);
 		const FVector Across = FVector::CrossProduct(FVector::UpVector, Look);
 
 		TArray<FVector> Points = Defenders;
@@ -670,25 +698,53 @@ FTransform FCombatCameraRules::ComputeDefenceView(const TArray<FVector> &Defende
 	};
 
 	FTransform View = FitAtSwing(SwingTowardDefendersDegrees);
-	if (Defenders.Num() == 1)
+	const float VerticalHalfTan = GetVerticalHalfTan(DefaultFieldOfView, FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
+	if (Defenders.Num() == 1 && GetHeightShare(View, Defenders[0], DefenderBodyHalfHeight, VerticalHalfTan) < DefenderMinShare)
 	{
 		// S-119 (the brain, reference default: Expedition 33's incoming-projectile view): far apart, side-on leaves both small
-		// (1450 cm: 16% and 11%), so the shot is defender-weighted; the fit keeps the attacker, and so its shot's path, in frame
-		const float VerticalHalfTan = GetVerticalHalfTan(DefaultFieldOfView, FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
-		for (float Swing = SwingTowardDefendersDegrees + SwingStepDegrees;
-			 Swing <= MostSwingDegrees && GetHeightShare(View, Defenders[0], DefenderBodyHalfHeight, VerticalHalfTan) < DefenderMinShare; Swing += SwingStepDegrees)
+		// (1450 cm: 16% and 11%), so the shot is defender-weighted; the fit keeps the attacker, and so its shot's path, in frame.
+		// S-119b: over the shoulder, not just the first angle where the defender reads 30% (S-119's PIE: a rear three-quarter side
+		// view): the widest swing where the defender reads 30-40% and no one, the defender included, hides the attacker; blocked on the
+		// weapon side, the other shoulder. Failing that, the first that reads 30-40%, then the first that reads 30%
+		TArray<FVector> Blockers = OtherBodies;
+		Blockers.Add(Defenders[0]);
+		constexpr int32 NoPick = 3;
+		int32 BestRank = NoPick;
+		View = FitAtSwing(MostSwingDegrees);
+		for (const float SideSign : {1.0f, -1.0f})
 		{
-			View = FitAtSwing(Swing);
+			for (float Swing = MostSwingDegrees; Swing > SwingTowardDefendersDegrees && BestRank > 0; Swing -= SwingStepDegrees)
+			{
+				const FTransform Candidate = FitAtSwing(Swing, SideSign);
+				const float Share = GetHeightShare(Candidate, Defenders[0], DefenderBodyHalfHeight, VerticalHalfTan);
+				if (Share < DefenderMinShare)
+				{
+					continue;
+				}
+				const bool bInBand = Share <= DefenderMaxShare;
+				const bool bClear = !Blockers.ContainsByPredicate([&](const FVector &Body) { return HidesAttacker(Candidate, Attacker, Body); });
+				const int32 Rank = bInBand && bClear ? 0 : bInBand ? 1 : 2;
+				if (Rank < BestRank)
+				{
+					BestRank = Rank;
+					View = Candidate;
+				}
+			}
+		}
+		if (OutOverShoulder)
+		{
+			*OutOverShoulder = true;
 		}
 	}
 	return View;
 }
 
-FCameraShot FCombatCameraRules::ComputeDefendShot(const TArray<FVector> &Defenders, const FVector &Attacker)
+FCameraShot FCombatCameraRules::ComputeDefendShot(const TArray<FVector> &Defenders, const FVector &Attacker, const TArray<FVector> &OtherBodies,
+												  bool *OutOverShoulder)
 {
 	// Q-604d
 	FCameraShot Shot;
-	Shot.End = ComputeDefenceView(Defenders, Attacker);
+	Shot.End = ComputeDefenceView(Defenders, Attacker, OtherBodies, OutOverShoulder);
 	Shot.Start = Shot.End;
 	Shot.BlendSeconds = 0.0f;
 	Shot.bCut = true;

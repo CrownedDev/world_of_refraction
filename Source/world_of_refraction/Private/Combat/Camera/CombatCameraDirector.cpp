@@ -1565,7 +1565,20 @@ bool UCombatCameraDirector::StartShotPattern(AActor *Caster, const FAction &Acti
 	{
 		// S-113: a melee dash is framed where its hit lands (the attacker runs into frame); ranged from where it stands
 		const FVector AttackerAt = bDashes ? Strike : Caster->GetActorLocation();
-		const FCameraShot DefendShot = FCombatCameraRules::ComputeDefendShot(Defenders, AttackerAt);
+		// S-119b: everyone else standing, so the over-the-shoulder shot keeps the attacker clear of them
+		TArray<FVector> OtherBodies;
+		for (const UCombatCameraComponent *OtherCamera : Cameras)
+		{
+			const AActor *Other = OtherCamera ? OtherCamera->GetOwner() : nullptr;
+			const UCharacterDataComponent *OtherData = Other ? Other->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+			const bool bGone = !IsValid(Other) || Other->IsHidden() || (OtherData && !OtherData->bIsAlive);
+			if (!bGone && Other != Caster && !ShotTargets.ContainsByPredicate([Other](const TWeakObjectPtr<AActor> &Target) { return Target.Get() == Other; }))
+			{
+				OtherBodies.Add(Other->GetActorLocation());
+			}
+		}
+		bool bOverShoulder = false;
+		const FCameraShot DefendShot = FCombatCameraRules::ComputeDefendShot(Defenders, AttackerAt, OtherBodies, &bOverShoulder);
 		bool bFromLens = false;
 		TArray<const AActor *> Framed = {Caster};
 		for (const TWeakObjectPtr<AActor> &Target : ShotTargets)
@@ -1585,7 +1598,7 @@ bool UCombatCameraDirector::StartShotPattern(AActor *Caster, const FAction &Acti
 		SetDefendAttacker(Caster);
 		CurrentMode = ECombatCameraMode::Action;
 		UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] Defend camera: %s's %s at %s (%d party target(s)), %s"), *GetNameSafe(Caster), *GetNameSafe(Skill),
-			   *GetNameSafe(FirstTarget), Defenders.Num(), Defenders.Num() > 1 ? TEXT("wide") : TEXT("side-on two-shot"));
+			   *GetNameSafe(FirstTarget), Defenders.Num(), Defenders.Num() > 1 ? TEXT("wide") : bOverShoulder ? TEXT("over the defender's shoulder") : TEXT("side-on two-shot"));
 		return true;
 	}
 	const bool bRush = Opening == ECameraShotMoment::WindUp && OpeningShot.MotionBlur > 0.0f;
