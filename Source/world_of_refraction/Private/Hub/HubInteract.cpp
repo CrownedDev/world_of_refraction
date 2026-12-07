@@ -89,7 +89,7 @@ namespace HubInteract
         TArray<FInteractCandidate> Candidates = GatherCandidates(Pawn);
         if (Candidates.Num() == 0)
         {
-            UE_LOG(LogTemp, Verbose, TEXT("%s Interact: nothing in range"), LogTag);
+            UE_LOG(LogTemp, Log, TEXT("%s Interact: nothing in range"), LogTag);  // S-101: a run log shows the press arrived
             return false;
         }
         UE_LOG(LogTemp, Log, TEXT("%s Interact -> %s"), LogTag, *Candidates[0].Label);
