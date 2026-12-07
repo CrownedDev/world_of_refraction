@@ -813,7 +813,7 @@ void ABattleGameMode::GrantFightDrops(UTrialRunSubsystem &TrialRun)
         if (bGiven)
         {
             DroppedLines.Add(WoRTrialPoolLook::GetDroppedLine(TrialDrops::MakeView(Drop)));
-            TrialRun.RecordItemFound();
+            TrialRun.RecordItemFound(DroppedLines.Last());  // S-98: the hub return summary lists it
             NoteDroppedDuplicate(TrialRun, *CharComp, Inventory, Drop);
         }
         else if (Inventory)
@@ -873,7 +873,7 @@ void ABattleGameMode::GrantFirstDefeatPresets(UTrialRunSubsystem &TrialRun)
             {
                 bGivenAny = true;
                 DroppedLines.Add(WoRTrialPoolLook::GetDroppedLine(TrialDrops::MakeView(Preset)));
-                TrialRun.RecordItemFound();
+                TrialRun.RecordItemFound(DroppedLines.Last());  // S-98: the hub return summary lists it
             }
         }
         // an empty always-has list or a failed grant keeps the first win for a later one
