@@ -111,6 +111,36 @@ void FBossTurnCapsSpec::Define()
 				  Orchestrator->CapBossTurnDamage(Boss, Hero, HeroHP->MaxHP * CAPS_TEST_OVERKILL, HeroHP->MaxHP), HeroHP->MaxHP * CAPS_TEST_OVERKILL);
 	});
 
+	It("S-90: the cap is read from the fight in progress, not an ended fight's orchestrator first in the world", [this]()
+	{
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		if (!TestTrue(TEXT("orchestrator, executor and hero"), Orchestrator && Executor && HeroHP && HeroHP->MaxHP > 0))
+		{
+			return;
+		}
+		Orchestrator->ForceEndCombat();
+		ACombatOrchestrator *Second = TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>();
+		if (!TestNotNull(TEXT("a second orchestrator"), Second))
+		{
+			return;
+		}
+		Second->StartCombat({Hero}, {Boss});
+		Second->SetEnemyRank(Boss, EEncounterRank::Boss);
+		Second->NoteBossTurnStart(Boss);
+		HeroHP->ServerSetHP(HeroHP->MaxHP);
+
+		FActionHitInput Hit;
+		Hit.Attacker = Boss;
+		Hit.Target = Hero;
+		Hit.ActionType = EActionType::None;
+		Hit.BaseDamage = HeroHP->MaxHP * CAPS_TEST_OVERKILL;
+		Hit.bCanCrit = false;
+		Executor->ApplyHit(Hit);
+		TestEqual(TEXT("the overkill hit stops at the cap"), HeroHP->MaxHP - HeroHP->CurrentHP,
+				  FMath::FloorToInt(HeroHP->MaxHP * CombatConstants::BOSS_TURN_DAMAGE_CAP_SHARE));
+		Second->ForceEndCombat();
+	});
+
 	It("Q-S79d: no self-heal on the boss's first turn of a phase, then one heal of at most 15% of max HP, still once per fight", [this]()
 	{
 		if (!TestTrue(TEXT("orchestrator, boss with phases, hero"), Orchestrator && BossHP && HeroHP && Phases && BossHP->MaxHP > 0))
