@@ -52,6 +52,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combat Animation")
     bool PlayHitReaction(UAnimMontage *Montage);
 
+    /** S-122: seconds left of the hit reaction playing now (0 when none), so the next turn's menu waits for it. */
+    float GetHitReactionSecondsLeft() const;
+
     /** Check if currently playing any action */
     UFUNCTION(BlueprintPure, Category = "Combat")
     bool IsPlayingAction() const { return bIsPlayingAction; }
