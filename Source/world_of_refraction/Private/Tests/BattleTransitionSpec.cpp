@@ -27,6 +27,7 @@ namespace
 	constexpr float TRANSITION_MAX_COLOR_BYTE = 255.0f;
 	constexpr float TRANSITION_EASE_TEST_HOLD = 0.8f;
 	constexpr float TRANSITION_EASE_REST_SHARE = 0.1f;
+	constexpr float TRANSITION_SLOW_FRAME = 0.1f;  // over the 50 ms bar and the 0.05 s step cap
 	const FVector2D TRANSITION_TEST_HIT(0.35, 0.6);
 
 	double TriangleArea(const FVector2D &A, const FVector2D &B, const FVector2D &C)
@@ -355,6 +356,59 @@ void FBattleTransitionSpec::Define()
 			Early.Advance(TRANSITION_TEST_FRAME, Data);
 		}
 		TestTrue(TEXT("Due during the break: it plays out at full speed"), FMath::IsNearlyEqual(Early.Elapsed, Early.RealElapsed, KINDA_SMALL_NUMBER * 100.0f));
+	});
+
+	It("S-109: counts a slow frame's whole time toward the map change, so the ease still ends at rest on time", [this]()
+	{
+		const UBattleTransitionData &Data = *GetDefault<UBattleTransitionData>();
+		const float DueAt = Data.CrackSeconds + Data.BreakSeconds + TRANSITION_EASE_TEST_HOLD;
+		BattleTransition::FClock Clock;
+		Clock.Start();
+		Clock.MapChangeDueAt = DueAt;
+		Clock.Advance(TRANSITION_SLOW_FRAME, Data);
+		TestEqual(TEXT("A slow frame counts in full on the real clock"), Clock.RealElapsed, TRANSITION_SLOW_FRAME, KINDA_SMALL_NUMBER);
+		TestTrue(TEXT("The shards' own step stays capped"), Clock.Elapsed <= BattleTransition::MAX_STEP_SECONDS + KINDA_SMALL_NUMBER);
+		while (Clock.RealElapsed < DueAt)
+		{
+			Clock.Advance(TRANSITION_SLOW_FRAME, Data);
+		}
+		TestEqual(TEXT("Slow frames all the way: at rest when the load is due"), Clock.GetHoldRate(Data), 0.0f);
+	});
+
+	It("S-109: keeps the picture up after the settle until frames run smooth, but no longer than its limit", [this]()
+	{
+		const UBattleTransitionData &Data = *GetDefault<UBattleTransitionData>();
+		BattleTransition::FClock Clock;
+		Clock.Start();
+		Clock.Freeze();
+		Clock.Arrive(Data);
+		float Waited = 0.0f;
+		while (Waited < Data.ArrivalSettleSeconds + BattleTransition::MAX_STEP_SECONDS)
+		{
+			Clock.Advance(TRANSITION_SLOW_FRAME, Data);
+			Waited += BattleTransition::MAX_STEP_SECONDS;
+		}
+		TestTrue(TEXT("Past the settle with slow frames: still covered"), Clock.State == BattleTransition::EState::Arriving);
+		for (int32 Frame = 1; Frame < BattleTransition::ARRIVAL_SMOOTH_FRAMES; ++Frame)
+		{
+			Clock.Advance(TRANSITION_TEST_FRAME, Data);
+		}
+		TestTrue(TEXT("One smooth frame short: still covered"), Clock.State == BattleTransition::EState::Arriving);
+		Clock.Advance(TRANSITION_TEST_FRAME, Data);
+		TestTrue(TEXT("Smooth frames in a row: the shards blow away"), Clock.State == BattleTransition::EState::Releasing);
+
+		BattleTransition::FClock Stuck;
+		Stuck.Start();
+		Stuck.Freeze();
+		Stuck.Arrive(Data);
+		const int32 MaxFrames = FMath::CeilToInt32((Data.ArrivalSettleSeconds + BattleTransition::MAX_ARRIVAL_EXTRA_HOLD_SECONDS) / BattleTransition::MAX_STEP_SECONDS) + 2;
+		int32 Frames = 0;
+		while (Stuck.State == BattleTransition::EState::Arriving && Frames < MaxFrames)
+		{
+			Stuck.Advance(TRANSITION_SLOW_FRAME, Data);
+			++Frames;
+		}
+		TestTrue(TEXT("Slow frames that never end: released at the limit"), Stuck.State == BattleTransition::EState::Releasing);
 	});
 
 	It("does nothing on a machine with no view (a server, a headless test)", [this]()
