@@ -9,6 +9,7 @@
 #include "Equipment/Rings/EAdapterForm.h"
 
 enum class EDefenseType : uint8;
+enum class EDefenseAttemptResult : uint8;
 enum class ECombatRow : uint8;
 enum class EFieldMovementType : uint8;
 enum class ESpellSchool : uint8;
@@ -58,6 +59,9 @@ namespace WoRGameNames
 
     // S-10: the word over a defender that stopped a hit ("Dodged", "Guarded", "Perfect Guard"); empty for None
     WORLD_OF_REFRACTION_API FText GetDefendedName(EDefenseType DefenseType, bool bPerfect);
+
+    // S-118: one impact's defence result for its defender ("Perfect Guard", "Guarded", "Dodged", "Too early", "Too late", "No defence")
+    WORLD_OF_REFRACTION_API FText GetDefenseAttemptName(EDefenseAttemptResult Result);
 
     // D-158
     WORLD_OF_REFRACTION_API FText GetFlawlessParryName();
