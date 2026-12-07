@@ -30,17 +30,28 @@ STATUS=$?
 SECONDS_TAKEN=$(( $(date +%s) - START ))
 
 echo "Took $((SECONDS_TAKEN / 60)) min $((SECONDS_TAKEN % 60)) s"
-ERRORS=$(grep -cE "^LogCook: Error|: Error: |^ERROR:|error [A-Z]+[0-9]+:" "$LOG")
-WARNINGS=$(grep -cE ": Warning: |^WARNING:" "$LOG")
+# the cook repeats its warnings and errors in an end summary prefixed "LogInit: Display:"; count each once
+grep -v "^LogInit: Display: " "$LOG" > "$LOG.once"
+ERRORS=$(grep -cE "^LogCook: Error|: Error: |^ERROR:|error [A-Z]+[0-9]+:" "$LOG.once")
+WARNINGS=$(grep -cE ": Warning: |^WARNING:" "$LOG.once")
 echo "Errors: $ERRORS, warnings: $WARNINGS"
 if [ "$ERRORS" -gt 0 ]; then
     echo "First errors:"
-    grep -E "^LogCook: Error|: Error: |^ERROR:|error [A-Z]+[0-9]+:" "$LOG" | head -$MAX_LISTED
+    grep -E "^LogCook: Error|: Error: |^ERROR:|error [A-Z]+[0-9]+:" "$LOG.once" | head -$MAX_LISTED
 fi
 if [ "$WARNINGS" -gt 0 ]; then
-    echo "Warnings by kind (most first; the asset path stripped):"
-    grep -E ": Warning: |^WARNING:" "$LOG" | sed -E 's|/Game/[^ ]*|<asset>|g; s|[A-Z]:[/\\][^ ]*|<path>|g' | sort | uniq -c | sort -rn | head -$MAX_LISTED
+    echo "Warnings by kind (most first; asset paths and hashes stripped):"
+    grep -E ": Warning: |^WARNING:" "$LOG.once" | sed -E 's|/Game/[^ ]*|<asset>|g; s|[A-Z]:[/\\][^ ]*|<path>|g; s|[0-9A-F]{32}|<hash>|g' \
+        | sort | uniq -c | sort -rn | head -$MAX_LISTED
 fi
+# a reference to a package that is not on disk (e.g. a git-ignored pack missing from this checkout) logs below Warning
+MISSING=$(grep -E "Can't find file|Unable to find package|Failed to load '/Game/|Failed to find object" "$LOG.once" \
+    | grep -oE "/Game/[A-Za-z0-9_]+" | sort | uniq -c | sort -rn)
+if [ -n "$MISSING" ]; then
+    echo "Missing packages by top folder (references the cook could not load):"
+    echo "$MISSING" | head -$MAX_LISTED
+fi
+rm -f "$LOG.once"
 if [ $STATUS -ne 0 ]; then
     echo "PACKAGE FAILED (exit $STATUS)" >&2
     exit 1
