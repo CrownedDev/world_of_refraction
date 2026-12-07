@@ -289,6 +289,20 @@ namespace CombatGridStart
 {
     constexpr int32 CENTRE_OUT_COLUMNS[CombatGridConstants::GRID_COLUMNS] = {1, 0, 2};
     constexpr ECombatRow FALLBACK_ROWS[] = {ECombatRow::Middle, ECombatRow::Front, ECombatRow::Back};
+    // S-114: placed front first, so a back-row actor can take a column with nobody in front of it
+    constexpr ECombatRow FRONT_TO_BACK[] = {ECombatRow::Front, ECombatRow::Middle, ECombatRow::Back};
+
+    int32 GetDepth(ECombatRow Row)
+    {
+        for (int32 Depth = 0; Depth < UE_ARRAY_COUNT(FRONT_TO_BACK); ++Depth)
+        {
+            if (FRONT_TO_BACK[Depth] == Row)
+            {
+                return Depth;
+            }
+        }
+        return UE_ARRAY_COUNT(FRONT_TO_BACK);
+    }
 }
 
 void UCombatGridSubsystem::AutoAssignTeam(const TArray<AActor *> &TeamActors, int32 TeamIndex, ECombatRow PreferredRow)
@@ -334,14 +348,33 @@ void UCombatGridSubsystem::AssignTeamWithPreferences(const TArray<AActor *> &Tea
     }
     const int32 TeamSize = FMath::Min(TeamActors.Num(), CombatGridConstants::MAX_TEAM_SIZE);
 
-    auto TryRow = [this, TeamIndex](AActor *Actor, ECombatRow Row)
+    // S-114 (Crown: "two enemies on column B"): a column with nobody of the team in front, centre-out; stacked behind someone only
+    // when no such column is free in the row
+    auto IsClearInFront = [this, TeamIndex](ECombatRow Row, int32 Column)
     {
-        for (const int32 Column : CombatGridStart::CENTRE_OUT_COLUMNS)
+        for (int32 Depth = 0; Depth < CombatGridStart::GetDepth(Row); ++Depth)
         {
-            const FCombatGridPosition Position(TeamIndex, Row, Column);
-            if (!IsPositionOccupied(Position) && AssignPosition(Actor, Position))
+            if (IsPositionOccupied(FCombatGridPosition(TeamIndex, CombatGridStart::FRONT_TO_BACK[Depth], Column)))
             {
-                return true;
+                return false;
+            }
+        }
+        return true;
+    };
+    auto TryRow = [this, TeamIndex, &IsClearInFront](AActor *Actor, ECombatRow Row)
+    {
+        for (const bool bNeedsClearLine : {true, false})
+        {
+            for (const int32 Column : CombatGridStart::CENTRE_OUT_COLUMNS)
+            {
+                const FCombatGridPosition Position(TeamIndex, Row, Column);
+                if ((!bNeedsClearLine || IsClearInFront(Row, Column)) && !IsPositionOccupied(Position) && AssignPosition(Actor, Position))
+                {
+                    UE_CLOG(!bNeedsClearLine && CombatGridStart::GetDepth(Row) > 0, LogTemp, Verbose,
+                            TEXT("[CombatGrid] %s stands behind a teammate: no clear column in the %s row"), *Actor->GetName(),
+                            *CombatRowHelpers::GetRowName(Row));
+                    return true;
+                }
             }
         }
         return false;
@@ -373,11 +406,17 @@ void UCombatGridSubsystem::AssignTeamWithPreferences(const TArray<AActor *> &Tea
         UnplacedIndices.Add(Index);
     }
 
+    const auto GetFirstRow = [&Preferences](int32 Index)
+    {
+        const FGridStartPreference *Preference = Preferences.IsValidIndex(Index) ? &Preferences[Index] : nullptr;
+        return Preference && Preference->bHasRow ? Preference->Row : ECombatRow::Middle;
+    };
+    UnplacedIndices.StableSort([&GetFirstRow](int32 A, int32 B)
+                               { return CombatGridStart::GetDepth(GetFirstRow(A)) < CombatGridStart::GetDepth(GetFirstRow(B)); });
     for (const int32 Index : UnplacedIndices)
     {
         AActor *Actor = TeamActors[Index];
-        const FGridStartPreference *Preference = Preferences.IsValidIndex(Index) ? &Preferences[Index] : nullptr;
-        const ECombatRow FirstRow = Preference && Preference->bHasRow ? Preference->Row : ECombatRow::Middle;
+        const ECombatRow FirstRow = GetFirstRow(Index);
         bool bPlaced = TryRow(Actor, FirstRow);
         if (!bPlaced)
         {
