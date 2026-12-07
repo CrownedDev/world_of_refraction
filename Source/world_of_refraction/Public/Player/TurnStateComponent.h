@@ -18,6 +18,10 @@ struct WORLD_OF_REFRACTION_API FTurnStateSlot
 
 	UPROPERTY(BlueprintReadOnly, Category = "Turn State")
 	bool bIsBonusTurn = false;
+
+	/** S-88: an armed attack lands on this turn (ETurnType::Execution). */
+	UPROPERTY(BlueprintReadOnly, Category = "Turn State")
+	bool bIsExecutionTurn = false;
 };
 
 /** One combatant's team, so a client can tint allies and enemies. */

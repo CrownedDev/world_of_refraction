@@ -6,6 +6,7 @@
 #include "Misc/AutomationTest.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Skills/Definitions/ESpellElement.h"
+#include "Trial/EnemyKit.h"
 #include "Trial/EnemyKitRoll.h"
 #include "Trial/TrialDrops.h"
 #include "Trial/TrialPoolLook.h"
@@ -79,6 +80,34 @@ void FTrialDropsSpec::Define()
 		FoundSpell.Item = NewObject<USpellData>(GetTransientPackage());
 		TestTrue(TEXT("a found skill says to slot it (S-11)"), TrialDrops::MakeView(FoundSpell).bIsSkill && !TrialDrops::MakeView(Piece).bIsSkill);
 		TestFalse(TEXT("nothing to give: unset"), TrialDrops::Pick(NoPool, NoUses, ESpellElement::Fire, FTrialTierRange{EItemTier::C_Tier, EItemTier::F_Tier}, Roll).IsSet());
+	});
+
+	It("gives a boss's first defeat one of its always-has pieces or skills, at its tier (S-88)", [this]()
+	{
+		UWeaponData *Sword = NewObject<UWeaponData>(GetTransientPackage());
+		USpellData *Immolation = NewObject<USpellData>(GetTransientPackage());
+		Immolation->Tier = EItemTier::B_Tier;
+		FEnemyKit Kit;
+		FEnemyKitPiece SwordPiece;
+		SwordPiece.Item = Sword;
+		SwordPiece.Tier = EItemTier::A_Tier;
+		Kit.Pieces = {SwordPiece, FEnemyKitPiece()};
+		Kit.Skills = {Immolation, nullptr};
+		FRandomStream Roll(SEED);
+		bool bSword = false;
+		bool bSpell = false;
+		bool bRightTiers = true;
+		for (int32 Draw = 0; Draw < DRAWS; ++Draw)
+		{
+			const FTrialDrop Preset = TrialDrops::PickPreset(Kit, Roll);
+			bSword |= Preset.Item == Sword;
+			bSpell |= Preset.Item == Immolation;
+			bRightTiers &= Preset.Item == Sword ? Preset.Tier == EItemTier::A_Tier : Preset.Item == Immolation && Preset.Tier == EItemTier::B_Tier;
+		}
+		TestTrue(TEXT("both presets come up, empty entries never"), bSword && bSpell && bRightTiers);
+		TestFalse(TEXT("no always-has list: nothing"), TrialDrops::PickPreset(FEnemyKit(), Roll).IsSet());
+		TestTrue(TEXT("one counter per boss"), TrialDrops::GetBossDefeatCounter(Sword).ToString().StartsWith(TEXT("BossDefeats.")));
+		TestTrue(TEXT("no boss: no counter"), TrialDrops::GetBossDefeatCounter(nullptr).IsNone());
 	});
 }
 

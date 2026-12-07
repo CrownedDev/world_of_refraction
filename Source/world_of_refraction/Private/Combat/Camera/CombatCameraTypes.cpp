@@ -709,6 +709,16 @@ ECameraShotMoment FCombatCameraRules::ImpactMomentFor(int32 TargetCount)
 	return TargetCount > 1 ? ECameraShotMoment::Spread : ECameraShotMoment::Impact;
 }
 
+FCameraShot FCombatCameraRules::ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party)
+{
+	FCameraShotContext Context;
+	Context.Caster = Boss;
+	Context.Targets = Party;
+	FCameraShot Shot = ComputeShot(ECameraShotMoment::NamedAttack, Context, FSkillCameraTuning());
+	Shot.BlendSeconds = BossEntrancePushSeconds;
+	return Shot;
+}
+
 FCameraShot FCombatCameraRules::ComputeShot(ECameraShotMoment Moment, const FCameraShotContext &Context, const FSkillCameraTuning &Tuning)
 {
 	using namespace CombatCameraShots;

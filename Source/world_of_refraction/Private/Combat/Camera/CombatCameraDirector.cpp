@@ -28,6 +28,8 @@
 #include "GameFramework/PlayerController.h"
 #include "Save/SaveSubsystem.h"
 #include "Combat/WoRFightSubsystem.h"
+#include "UI/Combat/BossTitleWidget.h"
+#include "UI/Combat/Battle/BattleHUDView.h"
 #include "UI/Combat/CombatCommandMenuSubsystem.h"
 #include "LevelSequence.h"
 #include "LevelSequenceActor.h"
@@ -83,6 +85,8 @@ namespace CombatCameraBindings
 	const FName TargetsTag(TEXT("Targets"));
 	const FName BossTag(TEXT("Boss"));
 	const FName PartyTag(TEXT("Party"));
+	// S-88: above the hidden HUD
+	constexpr int32 BossTitleZOrder = 50;
 }
 
 void UCombatCameraDirector::BeginCombat(const TArray<AActor *> &LocalParty, const TArray<AActor *> &OpposingParty, UActionExecutor *Executor)
@@ -1931,8 +1935,50 @@ bool UCombatCameraDirector::PlayBossOpening()
 		{
 			return PlayBossCinematic(EBossCinematicKind::Opening, Actor, Data->OpeningSequence, INDEX_NONE);
 		}
+		if (Data)
+		{
+			return PlayBossEntrance(Actor);
+		}
 	}
 	return false;
+}
+
+bool UCombatCameraDirector::PlayBossEntrance(AActor *Boss)
+{
+	UCombatCameraComponent *Camera = IsValid(Boss) ? Boss->FindComponentByClass<UCombatCameraComponent>() : nullptr;
+	APlayerController *Viewer = GetViewer();
+	if (!bInCombat || !Camera || !Viewer ||
+		!FCombatCameraRules::ShouldPlayBossCinematic(/*bHasSequence=*/true, HasLocalViewer(), SkillCinematics, bCameraMovementOff))
+	{
+		return false;
+	}
+	HoldForBossCinematic(EBossCinematicKind::Opening, Boss, FCombatCameraRules::BossEntranceSeconds);
+	BossCinematicName = TEXT("code entrance, no sequence");
+	TArray<FVector> Party;
+	for (const AActor *Member : LocalCombatants)
+	{
+		if (IsValid(Member))
+		{
+			Party.Add(Member->GetActorLocation());
+		}
+	}
+	ShotCaster = Boss;
+	PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeBossEntranceShot(Boss->GetActorLocation(), Party));
+	if (!BossTitle)
+	{
+		BossTitle = CreateWidget<UBossTitleWidget>(Viewer, UBossTitleWidget::StaticClass());
+	}
+	if (BossTitle)
+	{
+		BossTitle->SetBossName(BattleHUDView::GetCombatantName(Boss));
+		if (!BossTitle->IsInViewport())
+		{
+			BossTitle->AddToViewport(CombatCameraBindings::BossTitleZOrder);
+		}
+	}
+	UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s has no opening sequence: code entrance (%.1f s)"), *GetNameSafe(Boss),
+		   FCombatCameraRules::BossEntranceSeconds);
+	return true;
 }
 
 bool UCombatCameraDirector::PreviewBossCinematic(EBossCinematicKind Kind, int32 PhaseIndex)
@@ -2077,6 +2123,10 @@ void UCombatCameraDirector::EndBossCinematic(bool bFromPlayer)
 		World->GetTimerManager().ClearTimer(BossCinematicCapTimer);
 	}
 	StopBossSequence(bFromPlayer);
+	if (BossTitle)
+	{
+		BossTitle->RemoveFromParent();
+	}
 	UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] Boss cinematic %s of %s ended: HUD back"), *UEnum::GetValueAsString(Kind),
 		   *GetNameSafe(BossCinematicBoss.Get()));
 	BossCinematicKind = EBossCinematicKind::None;

@@ -5,6 +5,7 @@
 #include "Combat/Camera/CombatCameraTypes.h"
 #include "Combat/Camera/CameraFramingChecks.h"
 #include "Combat/Camera/BossFraming.h"
+#include "UI/Combat/BossTitleWidget.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 #include "WoRTestWorld.h"
@@ -1026,6 +1027,20 @@ void FCombatCameraSpec::Define()
 			TestTrue(TEXT("pushes in"), Shot.End.GetLocation().X < Shot.Start.GetLocation().X);
 			TestTrue(TEXT("over time"), Shot.BlendSeconds > 0.0f);
 			TestEqual(TEXT("no shake"), Shot.ShakeScale, 0.0f);
+		});
+
+		It("opens a boss with no opening sequence on a slow push-in from in front of it (S-88)", [this]()
+		{
+			const FVector Boss(1000.0f, 0.0f, 0.0f);
+			const FCameraShot Shot = FCombatCameraRules::ComputeBossEntranceShot(Boss, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)});
+			TestTrue(TEXT("between the boss and the party"), Shot.End.GetLocation().X < Boss.X && Shot.Start.GetLocation().X > 0.0f);
+			TestTrue(TEXT("looks at the boss"), Shot.End.GetRotation().GetForwardVector().X > 0.0f);
+			TestTrue(TEXT("pushes in"), Shot.End.GetLocation().X > Shot.Start.GetLocation().X);
+			TestEqual(TEXT("slower than a named attack"), Shot.BlendSeconds, FCombatCameraRules::BossEntrancePushSeconds);
+			TestTrue(TEXT("the push ends inside the hold"), FCombatCameraRules::BossEntrancePushSeconds <= FCombatCameraRules::BossEntranceSeconds);
+			UBossTitleWidget *Title = NewObject<UBossTitleWidget>(GetTransientPackage());
+			Title->SetBossName(FText::FromString(TEXT("V")));
+			TestEqual(TEXT("the title keeps the name"), Title->GetBossName().ToString(), FString(TEXT("V")));
 		});
 
 		It("keeps each phase's cinematic with its phase", [this]()

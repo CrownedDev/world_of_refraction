@@ -315,6 +315,35 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("slot 2 keeps its bonus flag"), Strip[2].bBonus && Strip[2].TurnNumber == 6);
 		});
 
+		It("marks the turn an armed attack lands in amber, and words it over its user (S-88)", [this]()
+		{
+			TestWorld = MakeUnique<FWoRTestWorld>();
+			if (!TestTrue(TEXT("Test world created"), TestWorld->Create()))
+			{
+				return;
+			}
+			AActor *Ally = TestWorld->GetWorld()->SpawnActor<AActor>();
+			AActor *Boss = TestWorld->GetWorld()->SpawnActor<AActor>();
+			const TArray<FBattleUpcomingTurn> Upcoming = {{Boss, false}, {Boss, false, true}};
+			const TArray<FBattleTurnSlot> Strip = BattleHUDView::MakeTurnStrip(Ally, false, 1, Upcoming, Upcoming.Num());
+			if (!TestEqual(TEXT("current + two upcoming"), Strip.Num(), 3))
+			{
+				return;
+			}
+			TestTrue(TEXT("the Execution flag is kept"), !Strip[1].bExecution && Strip[2].bExecution);
+			const TArray<FBattleTurnHex> Hexes = BattleHUDView::MakeTurnHexes(
+				Strip, BattleHUDView::MAX_TURNS_SHOWN, [Ally](const AActor *Actor) { return Actor == Ally; }, [](const AActor *) { return nullptr; });
+			if (!TestEqual(TEXT("three hexagons"), Hexes.Num(), 3))
+			{
+				return;
+			}
+			TestTrue(TEXT("a normal boss turn stays rose"), Hexes[1].Border.Equals(BattleHUDView::ENEMY_TURN_HEX_COLOUR));
+			TestTrue(TEXT("the landing turn is amber"), Hexes[2].Border.Equals(BattleHUDView::EXECUTION_TURN_HEX_COLOUR));
+			const FDamageNumberStyle Gathering = DamageNumberView::MakeGatheringStyle(FText::FromString(TEXT("Immolation")));
+			TestEqual(TEXT("the word"), Gathering.Text.ToString(), FString(TEXT("Gathering Immolation")));
+			TestTrue(TEXT("in the landing turn's colour"), Gathering.Colour.Equals(BattleHUDView::EXECUTION_TURN_HEX_COLOUR));
+		});
+
 		It("makes the turn order's hexagons: the current one large and violet, party cyan, enemies rose (B-590)", [this]()
 		{
 			TestWorld = MakeUnique<FWoRTestWorld>();
