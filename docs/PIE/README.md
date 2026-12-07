@@ -56,6 +56,8 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-111b](S-111b.md) | `fix/S-111b-pair-aware-kit-roll` | An enemy holding a rolled weapon pair rolls its skills for the pair's slots: none dropped (no `found no slot`) | Pending |
 | [S-113](S-113.md) | `fix/S-113-camera-reads-larger` | The turn view's lens narrows to fit everyone (enemies read larger, eased in); a melee defend is framed at the strike | Pending |
 | [S-114](S-114.md) | `fix/S-114-back-row-free-column` | A back-row enemy stands in a column with nobody in front of it (no more two on one column) | Pending |
+| [S-115](S-115.md) | `feature/S-115-approach-montage` | LateralCut and OverheadChop dash in with their own approach clip, then strike in place (no swing mid-hop) | Pending |
+| [S-116](S-116.md) | `fix/S-116-pie-bundle` | Ember spells slot; kit slot log; attack-out lens eases; defend view framed at the hit (Whirlwind too) | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
 | [S-108](S-108.md) | `feature/S-108-enemy-ai-roles` | Enemy AI for the basic enemies: heals its most-hurt ally under half HP, buffs an ally lacking it, wind-ups valued by landing and never stacked or armed when hurt, a weighted roll among near-best picks; Easy uses every weapon's attack | Pending |
 | [S-101c](S-101c.md) | `feature/S-101c-anim-add-warp` | `wor.Anim.AddWarp <montage> <start> <duration> [copy-from]` (editor: add a motion warping window, saved) | Pending |

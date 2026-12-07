@@ -515,8 +515,10 @@ FCinematicWindowTiming FCombatCameraRules::ReadWindowTiming(const USkillDataBase
 	{
 		const UAnimMontage *Montage;
 		float Rate;
+		bool bDash = false;  // S-115: the approach leg; the runner ignores its own hits
 	};
 	const FLeg Legs[] = {{bSkipRitualLeg ? nullptr : Skill->RitualCastMontage, Rate},
+						 {Skill->ApproachMontage, Rate, true},
 						 {Skill->SkillMontage, Rate},
 						 {Skill->ReturnMontage, CombatCameraWindow::ReturnLegRate}};
 	float Offset = 0.0f;
@@ -535,7 +537,7 @@ FCinematicWindowTiming FCombatCameraRules::ReadWindowTiming(const USkillDataBase
 				Timing.AuthoredEnd = Offset + Event.GetEndTriggerTime() / Leg.Rate;
 			}
 			const UCombatNotify *Notify = Cast<UCombatNotify>(Event.Notify);
-			if (Notify && (Notify->Family == ECombatNotifyFamily::Impact || Notify->Family == ECombatNotifyFamily::Cast))
+			if (Notify && !Leg.bDash && (Notify->Family == ECombatNotifyFamily::Impact || Notify->Family == ECombatNotifyFamily::Cast))
 			{
 				const float Defendable = FMath::Max(0.0f, Offset + Event.GetTriggerTime() / Leg.Rate - Notify->TelegraphLeadSeconds);
 				Timing.FirstDefendable = Timing.bHasDefendable ? FMath::Min(Timing.FirstDefendable, Defendable) : Defendable;
@@ -1132,8 +1134,10 @@ TOptional<FCameraShot> FCombatCameraRules::ComputeStyledShot(ESkillCameraStyle S
 
 float FCombatCameraRules::GetPunchedFieldOfView(const FCameraShot &Shot, float Elapsed)
 {
-	const float Eased = Shot.StartFieldOfView > 0.0f && Shot.BlendSeconds > 0.0f
-							? FMath::Lerp(Shot.StartFieldOfView, Shot.FieldOfView, FMath::Clamp((Elapsed - Shot.DelaySeconds) / Shot.BlendSeconds, 0.0f, 1.0f))
+	const float LensSeconds = Shot.bCut ? CutLensEaseSeconds : Shot.BlendSeconds;
+	const float LensStart = Shot.bCut ? 0.0f : Shot.DelaySeconds;
+	const float Eased = Shot.StartFieldOfView > 0.0f && LensSeconds > 0.0f
+							? FMath::Lerp(Shot.StartFieldOfView, Shot.FieldOfView, FMath::Clamp((Elapsed - LensStart) / LensSeconds, 0.0f, 1.0f))
 							: Shot.FieldOfView;
 	if (Shot.FovPunchSeconds <= 0.0f || Elapsed < 0.0f || Elapsed >= Shot.FovPunchSeconds)
 	{

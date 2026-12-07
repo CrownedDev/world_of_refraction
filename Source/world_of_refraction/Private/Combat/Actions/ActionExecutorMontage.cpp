@@ -180,7 +180,7 @@ void UActionExecutor::BeginMontageChain(AActor *Actor, USkillDataBase *Skill, fl
 	PendingMontagePlayRate = PlayRate;
 	if (bDeferredFire)
 	{
-		PlaySkillStep(Actor, Skill);
+		PlayApproachStep(Actor, Skill);
 	}
 	else
 	{
@@ -204,7 +204,27 @@ void UActionExecutor::PlayRitualStep(AActor *Actor, USkillDataBase *Skill)
 		return;
 	}
 
-	PlaySkillStep(Actor, Skill);
+	PlayApproachStep(Actor, Skill);
+}
+
+void UActionExecutor::PlayApproachStep(AActor *Actor, USkillDataBase *Skill)
+{
+	if (!Actor || !Skill)
+	{
+		return;
+	}
+	if (!Skill->ApproachMontage)
+	{
+		PlaySkillStep(Actor, Skill);
+		return;
+	}
+
+	MontagePhase = EMontagePhase::Approach;
+	CurrentChainMontage = Skill->ApproachMontage;
+	UE_LOG(LogTemp, Verbose, TEXT("[Montage] PlayApproach %s"), *Skill->ApproachMontage->GetName());
+	const FApproachBurst Burst = LogWarpBurst(Actor, Skill->ApproachMontage, PendingMontagePlayRate, TEXT("approach"), ApproachWarp::GetApproachBurstSeconds());
+	PlayActionMontageOnActor(Actor, Skill->ApproachMontage, PendingMontagePlayRate, &Burst);
+	StretchHop(Actor, Skill->ApproachMontage, PendingMontagePlayRate, Burst);
 }
 
 void UActionExecutor::PlaySkillStep(AActor *Actor, USkillDataBase *Skill)
@@ -214,11 +234,24 @@ void UActionExecutor::PlaySkillStep(AActor *Actor, USkillDataBase *Skill)
 		return;
 	}
 
+	const bool bApproached = MontagePhase == EMontagePhase::Approach;
 	MontagePhase = EMontagePhase::Skill;
 	CurrentChainMontage = Skill->SkillMontage;
 	UE_LOG(LogTemp, Verbose, TEXT("[Montage] PlaySkill %s"),
 		   Skill->SkillMontage ? *Skill->SkillMontage->GetName() : TEXT("None"));
-	const FApproachBurst Burst = LogWarpBurst(Actor, Skill->SkillMontage, PendingMontagePlayRate, TEXT("approach"), ApproachWarp::GetApproachBurstSeconds());
+	FApproachBurst Burst;
+	if (bApproached)
+	{
+		// S-115: the approach leg brought it to the strike point; a warp window here now holds it where it stands (no second warp)
+		if (UMotionWarpingComponent *Warp = GetOrCreateWarpComponent(Actor))
+		{
+			Warp->AddOrUpdateWarpTargetFromLocationAndRotation(CombatConstants::WARP_TARGET_NAME, Actor->GetActorLocation(), Actor->GetActorRotation());
+		}
+	}
+	else
+	{
+		Burst = LogWarpBurst(Actor, Skill->SkillMontage, PendingMontagePlayRate, TEXT("approach"), ApproachWarp::GetApproachBurstSeconds());
+	}
 	PlayActionMontageOnActor(Actor, Skill->SkillMontage, PendingMontagePlayRate, &Burst);
 	StretchHop(Actor, Skill->SkillMontage, PendingMontagePlayRate, Burst);
 	if (CurrentExecutionContext.IsSet() && CurrentExecutionContext->Action.ActionType == EActionType::Ability)
@@ -557,6 +590,12 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 {
 	if (!CurrentExecutionContext.IsSet() || !CurrentExecutionContext->bInProgress)
 	{
+		return;
+	}
+	if (MontagePhase == EMontagePhase::Approach && (Family == ECombatNotifyFamily::Impact || Family == ECombatNotifyFamily::Cast))
+	{
+		UE_LOG(LogTemp, Verbose, TEXT("[Runner] %s notify %d ignored: the approach leg is a dash, not a hit (S-115)"),
+			   *UEnum::GetValueAsString(Family), Index);
 		return;
 	}
 

@@ -229,11 +229,25 @@ FRolledEnemyKit EnemyKitRoll::Roll(const UCharacterData &Template, const FEnemyK
 	const int32 OffHand = FindPairedOffHand(Kit, Class);
 	const int32 MainHand = OffHand == INDEX_NONE ? INDEX_NONE : Kit.Pieces.IndexOfByPredicate([](const FRolledKitPiece &Piece) { return IsWeapon(Piece); });
 	const auto PartnerOf = [&Kit, OffHand, MainHand](int32 Index) { return Index == MainHand ? &Kit.Pieces[OffHand] : nullptr; };
+	// S-116: always-has pieces can go past what the class wears, and a piece it doesn't wear holds no skills (they would find no
+	// slot). As ApplyRolledKit and the loadout read a kit: weapons take the hands first, up to the class's weapons (D-287); a
+	// Refractor wears one piece, so a ring only with no weapon, and only its first (the Ember always has two); a Resonator or
+	// Generic reads every ring (D-210).
+	const int32 MostWeaponsWorn = LoadoutClassTable::Get(Class).MaxWeapons;
+	const bool bWearsOnePiece = Class == ECharacterClass::Caster;
+	const bool bWearsAWeapon = CountWeapons(Kit) > 0 && MostWeaponsWorn != 0;
+	int32 WeaponsSeen = 0;
+	int32 AdaptersSeen = 0;
 	TArray<int32> Room;
 	for (int32 i = 0; i < Kit.Pieces.Num(); ++i)
 	{
 		const FRolledKitPiece &Piece = Kit.Pieces[i];
-		const int32 Slots = i == OffHand ? 0 : i == MainHand ? AsWeaponEntry(Piece, PartnerOf(i)).GetSkillSlotCount() : GetPieceSlots(Piece);
+		const bool bWeapon = IsWeapon(Piece);
+		const bool bWorn = bWeapon ? HasRoom(WeaponsSeen++, MostWeaponsWorn) : !bWearsOnePiece || (!bWearsAWeapon && AdaptersSeen++ == 0);
+		UE_CLOG(!bWorn, LogWoRLoadout, Warning, TEXT("[EnemyKitRoll] %s: %s is past the gear its class wears, so it holds no skills"), *Template.GetName(),
+				*GetNameSafe(Piece.Piece));
+		const int32 Slots = !bWorn || i == OffHand ? 0 : i == MainHand ? AsWeaponEntry(Piece, PartnerOf(i)).GetSkillSlotCount() : GetPieceSlots(Piece);
+		Kit.SlotCount += Slots;
 		Room.Add(EnemyKitRules::GetMostSkillsOnPiece(Limits, Slots));
 	}
 	UE_CLOG(MainHand != INDEX_NONE, LogWoRLoadout, Log, TEXT("[EnemyKitRoll] %s: %s + %s are held as a pair, its skills on %d slots"), *Template.GetName(),
@@ -345,16 +359,6 @@ int32 EnemyKitRoll::GetPieceSlots(const FRolledKitPiece &Piece)
 	return Ring.RingEntry.AttachedItem.IsSpellSource() ? Ring.GetSpellSlotCap() : 0;
 }
 
-int32 EnemyKitRoll::GetSlotCount(const FRolledEnemyKit &Kit)
-{
-	int32 Slots = 0;
-	for (const FRolledKitPiece &Piece : Kit.Pieces)
-	{
-		Slots += GetPieceSlots(Piece);
-	}
-	return Slots;
-}
-
 int32 EnemyKitRoll::FindPairedOffHand(const FRolledEnemyKit &Kit, ECharacterClass Class)
 {
 	constexpr int32 PAIRED_WEAPON_COUNT = 2;
@@ -382,7 +386,7 @@ FString EnemyKitRoll::GetRolledKitString(const FRolledEnemyKit &Kit)
 		Pieces.Add(GetPieceString(Piece));
 	}
 	return FString::Printf(TEXT("%s | %d slots | innate budget %d"), Pieces.IsEmpty() ? TEXT("no gear") : *FString::Join(Pieces, TEXT("; ")),
-						   GetSlotCount(Kit), Kit.MostInnate);
+						   Kit.SlotCount, Kit.MostInnate);
 }
 
 #if !UE_BUILD_SHIPPING

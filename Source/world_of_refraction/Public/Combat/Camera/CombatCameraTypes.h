@@ -342,6 +342,8 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	static TOptional<FCameraShot> ComputeStyledShot(ESkillCameraStyle Style, ECameraShotMoment Moment, const FCameraShotContext &Context,
 													const FSkillCameraTuning &Tuning);
 
+	/** S-116: a cut moves the camera at once but eases the lens from StartFieldOfView over this, from the cut. */
+	static constexpr float CutLensEaseSeconds = 0.3f;  // TODO: tune in PIE
 	static float GetPunchedFieldOfView(const FCameraShot &Shot, float Elapsed);
 
 	// Q-604, Q-600

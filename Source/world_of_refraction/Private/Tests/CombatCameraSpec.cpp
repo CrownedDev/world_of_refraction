@@ -1239,6 +1239,15 @@ void FCombatCameraSpec::Define()
 			Eased.StartFieldOfView = 0.0f;
 			TestEqual(TEXT("no start lens: no ease"), R::GetPunchedFieldOfView(Eased, 0.0f), 60.0f, TOLERANCE);
 
+			FCameraShot Cut;  // S-116: an attack cut out of the turn view's lens
+			Cut.bCut = true;
+			Cut.StartFieldOfView = 60.0f;
+			Cut.FieldOfView = R::DefaultFieldOfView;
+			Cut.DelaySeconds = 1.0f;  // a cut's lens eases from the cut, not after the move's delay
+			TestEqual(TEXT("S-116: a cut's lens starts where the turn view's was"), R::GetPunchedFieldOfView(Cut, 0.0f), 60.0f, TOLERANCE);
+			TestEqual(TEXT("S-116: halfway through the cut's ease"), R::GetPunchedFieldOfView(Cut, R::CutLensEaseSeconds * 0.5f), 75.0f, TOLERANCE);
+			TestEqual(TEXT("S-116: eased in by the end"), R::GetPunchedFieldOfView(Cut, R::CutLensEaseSeconds), R::DefaultFieldOfView, TOLERANCE);
+
 			const FVector Defender = FVector::ZeroVector;
 			const auto SmallestShare = [&](const FVector &Attacker)
 			{

@@ -103,6 +103,7 @@ enum class EMontagePhase : uint8
 {
 	None,
 	Ritual,
+	Approach,  // S-115
 	Skill,
 	Return,
 	Done
@@ -829,6 +830,7 @@ private:
 	 *  step. BeginMontageChain is the entry (replaces PlaySkillMontageChain). */
 	void BeginMontageChain(AActor *Actor, USkillDataBase *Skill, float PlayRate);
 	void PlayRitualStep(AActor *Actor, USkillDataBase *Skill);
+	void PlayApproachStep(AActor *Actor, USkillDataBase *Skill);
 	void PlaySkillStep(AActor *Actor, USkillDataBase *Skill);
 	void PlayReturnStep(AActor *Actor, USkillDataBase *Skill);
 	/** S-109b: an item's use animation plays as the chain's one and last leg, so its end finishes the action (the chain's
