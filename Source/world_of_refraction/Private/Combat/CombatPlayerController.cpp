@@ -295,7 +295,7 @@ ECombatInputVerdict ACombatPlayerController::HandleDefenseInput(EDefenseType Def
 	AActor *Defender = DefenseSys ? DefenseSys->GetActiveDefenderForLocalPlayer() : nullptr;
 	if (!Defender)
 	{
-		RecordInput(Description, ECombatInputVerdict::NoActor, bFromClient);
+		RecordInput(Description + TEXT(" (no guard window open, ignored)"), ECombatInputVerdict::NoActor, bFromClient);  // S-90
 		return ECombatInputVerdict::NoActor;
 	}
 	const FString ForDefender = FString::Printf(TEXT("%s for %s"), *Description, *Defender->GetName());
