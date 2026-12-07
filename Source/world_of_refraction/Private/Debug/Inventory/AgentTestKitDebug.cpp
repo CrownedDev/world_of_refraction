@@ -28,6 +28,7 @@
 #include "Party/PartySessionSubsystem.h"
 #include "Pool/PoolSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
+#include "Skills/Definitions/SkillDataBase.h"
 #include "Trial/TrialRunSubsystem.h"
 #include "WoRLog.h"
 
@@ -206,6 +207,98 @@ namespace
 					GEngine->AddOnScreenDebugMessage(-1, TEST_KIT_SCREEN_SECONDS, FColor::Cyan, Report);
 				}
 			}));
+
+	// S-85b: an exact object path or asset name, else the one asset whose name contains it
+	const USkillDataBase *FindSkill(const FString &Asked, FString &OutWhyNot)
+	{
+		if (const USkillDataBase *ByPath = FindObject<USkillDataBase>(nullptr, *Asked))
+		{
+			return ByPath;
+		}
+		TArray<FAssetData> Found;
+		IAssetRegistry::GetChecked().GetAssetsByClass(USkillDataBase::StaticClass()->GetClassPathName(), Found, /*bSearchSubClasses=*/true);
+		TArray<const FAssetData *> Partial;
+		for (const FAssetData &Asset : Found)
+		{
+			const FString Name = Asset.AssetName.ToString();
+			if (Name.Equals(Asked, ESearchCase::IgnoreCase) || Asset.GetObjectPathString().Equals(Asked, ESearchCase::IgnoreCase))
+			{
+				return Cast<USkillDataBase>(Asset.GetAsset());
+			}
+			if (Name.Contains(Asked))
+			{
+				Partial.Add(&Asset);
+			}
+		}
+		if (Partial.Num() == 1)
+		{
+			return Cast<USkillDataBase>(Partial[0]->GetAsset());
+		}
+		TArray<FString> Names;
+		for (const FAssetData *Asset : Partial)
+		{
+			Names.Add(Asset->AssetName.ToString());
+		}
+		OutWhyNot = Partial.IsEmpty() ? FString::Printf(TEXT("no skill asset named '%s'"), *Asked)
+									  : FString::Printf(TEXT("'%s' matches %d skills: %s"), *Asked, Partial.Num(), *FString::Join(Names, TEXT(", ")));
+		return nullptr;
+	}
+
+	FAutoConsoleCommandWithWorldAndArgs GLearnSkillCmd(
+		TEXT("wor.Debug.LearnSkill"),
+		TEXT("DEBUG (S-85b): wor.Debug.LearnSkill <member name or slot> <skill asset name, part of it, or path>: that party member learns its own copy. "
+			 "In a run it is a run skill (lost at the run's end, Q-523)."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda(
+			[](const TArray<FString> &Args, UWorld *World)
+			{
+				const FString Report = WoRAgentTestKit::LearnSkill(World, Args);
+				UE_LOG(LogWoR, Log, TEXT("[LearnSkill] %s"), *Report);
+				if (GEngine)
+				{
+					GEngine->AddOnScreenDebugMessage(-1, TEST_KIT_SCREEN_SECONDS, FColor::Cyan, Report);
+				}
+			}));
+}
+
+FString WoRAgentTestKit::LearnSkill(UWorld *World, const TArray<FString> &Args)
+{
+	if (Args.Num() < 2)
+	{
+		return TEXT("usage: wor.Debug.LearnSkill <member name or slot> <skill asset name, part of it, or path>");
+	}
+	UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
+	UPoolSubsystem *Pool = GameInstance ? GameInstance->GetSubsystem<UPoolSubsystem>() : nullptr;
+	const UPartySessionSubsystem *Session = GameInstance ? GameInstance->GetSubsystem<UPartySessionSubsystem>() : nullptr;
+	const UParty *Party = Session ? Session->GetLocalParty() : nullptr;
+	if (!Pool || !Party)
+	{
+		return TEXT("no party and pool here");
+	}
+	if (World->GetNetMode() == NM_Client)
+	{
+		return TEXT("only the host can teach a skill");
+	}
+	const FPartyMember *Member = Args[0].IsNumeric() && Party->Members.IsValidIndex(FCString::Atoi(*Args[0])) ? &Party->Members[FCString::Atoi(*Args[0])] : nullptr;
+	for (int32 Index = 0; !Member && Index < Party->Members.Num(); ++Index)
+	{
+		const UCharacterData *Data = Party->Members[Index].CharacterData;
+		Member = Data && Data->Name.Equals(Args[0], ESearchCase::IgnoreCase) ? &Party->Members[Index] : nullptr;
+	}
+	if (!Member)
+	{
+		return FString::Printf(TEXT("no party member '%s' (a name or a slot 0..%d)"), *Args[0], Party->Members.Num() - 1);
+	}
+	FString WhyNot;
+	const USkillDataBase *Skill = FindSkill(Args[1], WhyNot);
+	if (!Skill)
+	{
+		return WhyNot;
+	}
+	const FName Key = UPoolSubsystem::GetCharacterKey(*Member);
+	const bool bLearned = Pool->LearnSkillCopy(Key, Skill);
+	return bLearned ? FString::Printf(TEXT("%s learned %s"), *Key.ToString(), *GetNameSafe(Skill))
+					: FString::Printf(TEXT("%s can't learn %s (already known, its list is full, or its skills are not in the store yet)"),
+									  *Key.ToString(), *GetNameSafe(Skill));
 }
 
 FString WoRAgentTestKit::GivePotions(UPoolSubsystem &Pool, FName CharacterKey)

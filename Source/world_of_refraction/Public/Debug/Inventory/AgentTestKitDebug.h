@@ -24,6 +24,9 @@ namespace WoRAgentTestKit
 	WORLD_OF_REFRACTION_API int32 GiveRings(UInventoryComponent &Inventory, const TArray<URingData *> &Rings);
 
 	WORLD_OF_REFRACTION_API FString GiveTestKit(UWorld *World, const TArray<FString> &Parts);
+
+	/** S-85b: wor.Debug.LearnSkill <member> <skill>: the party member (its name or slot) learns its own copy of the skill (an asset name or object path). */
+	WORLD_OF_REFRACTION_API FString LearnSkill(UWorld *World, const TArray<FString> &Args);
 }
 
 #endif
