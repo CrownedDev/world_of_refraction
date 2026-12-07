@@ -111,7 +111,8 @@ void AWoRHubController::BuildFieldWheelKeys()
 
 void AWoRHubController::BuildCodeFieldActions()
 {
-	if (FieldKeysContext || (FieldAttackAction && FieldSwitchSourceAction && FieldFlyVerticalAction))
+	// S-120: built even when every field action comes from an asset, since E / X for Interact are mapped here too
+	if (FieldKeysContext)
 	{
 		return;
 	}
@@ -160,6 +161,7 @@ void AWoRHubController::BuildCodeFieldActions()
 	{
 		FieldKeysContext->MapKey(InteractAction, EKeys::E);
 		FieldKeysContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+		UE_LOG(LogWoR, Log, TEXT("%s [Interact] E / X mapped to %s in %s"), LOG_TAG, *GetPathNameSafe(InteractAction), *FIELD_KEYS_CONTEXT_NAME.ToString());
 	}
 	Mappings->AddMappingContext(FieldKeysContext, WoRInputPriority::FIELD_KEYS);
 	UE_LOG(LogWoR, Log, TEXT("%s Field keys made in code (no IA_Field_* assets): %d mappings in %s"), LOG_TAG,
@@ -282,6 +284,8 @@ void AWoRHubController::BeginPlay()
 	{
 		DisableInput(this);
 	}
+	UE_LOG(LogWoR, Log, TEXT("%s BeginPlay in %s (front end: %s, pawn: %s)"), WoRHubControllerConstants::LOG_TAG, *GetNameSafe(GetWorld()),
+		   WoRFrontEnd::IsFrontEndWorld(GetWorld()) ? TEXT("yes") : TEXT("no"), *GetNameSafe(GetPawn()));
 
 	if (IsLocalController() && !WoRFrontEnd::IsFrontEndWorld(GetWorld()))
 	{
@@ -359,6 +363,8 @@ void AWoRHubController::SetupInputComponent()
 	if (InteractAction)
 	{
 		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, this, &AWoRHubController::HandleInteractPressed);
+		EnhancedInput->BindAction(InteractAction, ETriggerEvent::Triggered, this, &AWoRHubController::HandleInteractTriggered);
+		UE_LOG(LogWoR, Log, TEXT("[WoRHubController] [Interact] bound %s (Started, Triggered) on %s"), *GetPathNameSafe(InteractAction), *GetName());
 	}
 	else
 	{
@@ -508,7 +514,18 @@ void AWoRHubController::EnsureFieldMovement(APawn *InPawn) const
 
 void AWoRHubController::HandleInteractPressed(const FInputActionValue & /*Value*/)
 {
+	UE_LOG(LogWoR, Log, TEXT("%s [Interact] Started (pawn %s)"), WoRHubControllerConstants::LOG_TAG, *GetNameSafe(GetPawn()));
+	bInteractTriggerLogged = false;
 	InteractWithNearest();
+}
+
+void AWoRHubController::HandleInteractTriggered(const FInputActionValue & /*Value*/)
+{
+	if (!bInteractTriggerLogged)
+	{
+		bInteractTriggerLogged = true;
+		UE_LOG(LogWoR, Log, TEXT("%s [Interact] Triggered"), WoRHubControllerConstants::LOG_TAG);
+	}
 }
 
 void AWoRHubController::HandleFieldMovementSkill(const FInputActionValue & /*Value*/)
