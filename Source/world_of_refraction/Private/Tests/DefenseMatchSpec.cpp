@@ -123,11 +123,12 @@ void FDefenseMatchSpec::Define()
 		const FDefenseInputMatch First = Match(Impact);
 		TestTrue(TEXT("First impact matched"), First.bMatched);
 		TestEqual(TEXT("The latest press in range wins, not the closest"), First.Type, EDefenseType::Block);
-		const FDefenseInputMatch Second = Match(SecondImpact);
-		TestTrue(TEXT("Second impact matched by its own press"), Second.bMatched && Second.bPerfect);
+		// S-118: impacts are judged in time order; a press before a later impact's window is used up there (Too early)
 		const FDefenseInputMatch Again = Match(Impact);
-		TestTrue(TEXT("The older press is still there for a third impact"), Again.bMatched);
+		TestTrue(TEXT("The older press is still there for another impact at that moment"), Again.bMatched);
 		TestEqual(TEXT("and it is the dodge"), Again.Type, EDefenseType::Dodge);
+		const FDefenseInputMatch Second = Match(SecondImpact);
+		TestTrue(TEXT("The later impact matched by its own press"), Second.bMatched && Second.bPerfect);
 	});
 
 	It("shrinks the window for a harder difficulty", [this]()
@@ -140,8 +141,11 @@ void FDefenseMatchSpec::Define()
 		Hard.Block = EDefenseDifficulty::Hard;
 
 		Press(EDefenseType::Block, PressTime);
-		TestFalse(TEXT("Hard: outside its window"), Match(Impact, Hard).bMatched);
-		TestTrue(TEXT("Easy: the same press counts"), Match(Impact).bMatched);
+		const FDefenseInputMatch HardMatch = Match(Impact, Hard);
+		TestFalse(TEXT("Hard: outside its window"), HardMatch.bMatched);
+		TestTrue(TEXT("Hard: the press is used up as Too early (S-118)"), HardMatch.bTooEarly);
+		Press(EDefenseType::Block, PressTime);
+		TestTrue(TEXT("Easy: a press at the same time counts"), Match(Impact).bMatched);
 	});
 
 	It("treats a Parry press as a Guard (Block) press", [this]()
