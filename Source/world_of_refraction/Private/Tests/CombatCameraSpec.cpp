@@ -1079,8 +1079,10 @@ void FCombatCameraSpec::Define()
 		{
 			using R = FCombatCameraRules;
 			constexpr float SHORT_BEAT_SECONDS = 1.0f; // the brief: about 0.8-1.0 s
+			constexpr float HUMAN_HALF_HEIGHT = 90.0f;
 			const FVector Caster(1000.0f, 0.0f, 0.0f);
-			const FCameraShot Shot = R::ComputeArmShot(Caster, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)});
+			const float VerticalHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, 16.0f / 9.0f, false);
+			const FCameraShot Shot = R::ComputeArmShot(Caster, HUMAN_HALF_HEIGHT, {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)}, VerticalHalfTan);
 			TestTrue(TEXT("between the caster and the party"), Shot.End.GetLocation().X < Caster.X && Shot.Start.GetLocation().X > 0.0f);
 			TestTrue(TEXT("looks at the caster"), Shot.End.GetRotation().GetForwardVector().X > 0.0f);
 			TestTrue(TEXT("pushes in"), Shot.End.GetLocation().X > Shot.Start.GetLocation().X);
@@ -1093,6 +1095,59 @@ void FCombatCameraSpec::Define()
 			// S-104b: a camera already on the caster (right after its hand-over) must cut to the front, not glide from behind the party
 			TestTrue(TEXT("S-104b: the arm shot cuts in"), Shot.bCut);
 			TestTrue(TEXT("S-104b: the boss entrance cuts in too"), Entrance.bCut);
+		});
+
+		It("S-107c: the arm beat ends with the whole caster at ~65% of the frame height, centred, feet in frame", [this]()
+		{
+			using R = FCombatCameraRules;
+			constexpr float FILL_TOLERANCE = 0.03f;
+			constexpr float GAME_ASPECT = 16.0f / 9.0f;
+			constexpr float WIDE_EDITOR_ASPECT = 2.85f;  // the editor's PIE viewport in the S-107b shot
+			const TArray<FVector> Party = {FVector::ZeroVector, FVector(0.0f, 200.0f, 0.0f)};
+			const FVector Centre(1500.0f, 0.0f, 150.0f);
+			// where a point lands on screen, -1 (bottom) to 1 (top)
+			const auto ScreenY = [](const FTransform &Camera, const FVector &Point, float VerticalHalfTan) -> float
+			{
+				const FVector Local = Camera.InverseTransformPosition(Point);
+				return static_cast<float>(Local.Z / (Local.X * VerticalHalfTan));
+			};
+			TestEqual(TEXT("the engine's default keeps the vertical FOV: the same at any aspect"),
+					  R::GetVerticalHalfTan(R::DefaultFieldOfView, WIDE_EDITOR_ASPECT, false), R::GetVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, false));
+			TestTrue(TEXT("a kept horizontal FOV narrows the vertical one on a wide screen"),
+					 R::GetVerticalHalfTan(R::DefaultFieldOfView, WIDE_EDITOR_ASPECT, true) < R::GetVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, true));
+			for (const float HalfHeight : {90.0f, 150.0f, 220.0f})
+			{
+				for (const float Aspect : {GAME_ASPECT, WIDE_EDITOR_ASPECT})
+				{
+					for (const bool bKeepsHorizontalFov : {false, true})
+					{
+						const float VerticalHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, Aspect, bKeepsHorizontalFov);
+						const FCameraShot Shot = R::ComputeArmShot(Centre, HalfHeight, Party, VerticalHalfTan);
+						const float Head = ScreenY(Shot.End, Centre + FVector::UpVector * HalfHeight, VerticalHalfTan);
+						const float Feet = ScreenY(Shot.End, Centre - FVector::UpVector * HalfHeight, VerticalHalfTan);
+						const FString Case = FString::Printf(TEXT("half-height %.0f, aspect %.2f, %s FOV kept"), HalfHeight, Aspect,
+															 bKeepsHorizontalFov ? TEXT("horizontal") : TEXT("vertical"));
+						TestEqual(*(TEXT("fills ~65% of the height: ") + Case), (Head - Feet) * 0.5f, R::ArmBeatFrameHeightShare, FILL_TOLERANCE);
+						TestTrue(*(TEXT("feet in frame: ") + Case), Feet > -1.0f);
+						TestTrue(*(TEXT("head in frame: ") + Case), Head < 1.0f);
+						TestEqual(*(TEXT("aimed at the body centre: ") + Case), ScreenY(Shot.End, Centre, VerticalHalfTan), 0.0f, FILL_TOLERANCE);
+					}
+				}
+			}
+			const float WideHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, WIDE_EDITOR_ASPECT, true);
+			const FCameraShot Tall = R::ComputeArmShot(Centre, 220.0f, Party, WideHalfTan);
+			TestTrue(TEXT("a big caster still gets a push in"), FVector::Dist(Tall.Start.GetLocation(), Centre) > FVector::Dist(Tall.End.GetLocation(), Centre));
+			const float GameHalfTan = R::GetVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, false);
+			TestTrue(TEXT("a taller caster is framed from farther"),
+					 FVector::Dist(R::ComputeArmShot(Centre, 220.0f, Party, GameHalfTan).End.GetLocation(), Centre) >
+						 FVector::Dist(R::ComputeArmShot(Centre, 90.0f, Party, GameHalfTan).End.GetLocation(), Centre));
+			TestEqual(TEXT("a caster with no height is framed as the smallest one, not from inside it"),
+					  FVector::Dist(R::ComputeArmShot(Centre, 0.0f, Party, GameHalfTan).End.GetLocation(), Centre),
+					  FVector::Dist(R::ComputeArmShot(Centre, R::ArmBeatMinHalfHeight, Party, GameHalfTan).End.GetLocation(), Centre),
+					  static_cast<double>(FILL_TOLERANCE));
+			const FCameraShot NearParty = R::ComputeArmShot(Centre, 220.0f, {Centre - FVector(300.0f, 0.0f, 0.0f)}, GameHalfTan);
+			TestTrue(TEXT("a near party caps the push: it never runs backwards"),
+					 FVector::Dist(NearParty.End.GetLocation(), Centre) <= FVector::Dist(NearParty.Start.GetLocation(), Centre) + FILL_TOLERANCE);
 		});
 
 		It("keeps each phase's cinematic with its phase", [this]()
