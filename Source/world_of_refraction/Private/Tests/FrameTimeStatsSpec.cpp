@@ -3,6 +3,7 @@
 
 #include "Debug/Perf/FrameTimeDebug.h"
 #include "Debug/Perf/FrameTimeStats.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/AutomationTest.h"
 
 BEGIN_DEFINE_SPEC(FFrameTimeStatsSpec, "WoR.Perf.FrameTimeStats", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -27,6 +28,63 @@ void FFrameTimeStatsSpec::Define()
 		TestEqual(TEXT("worst"), Summary.WorstMs, 60.0);
 		TestEqual(TEXT("average"), Summary.AverageMs, 25.0);
 		TestEqual(TEXT("fps from the average"), Summary.AverageFps, 40.0);
+	});
+
+	It("S-94: gives the 1% low as the fps of the slowest 1% of frames, at least one frame", [this]()
+	{
+		TArray<FWoRFrameSample> Samples;
+		for (int32 Index = 0; Index < 198; ++Index)
+		{
+			Samples.Add(Frame(Index * 10.0, 10.0));
+		}
+		Samples.Add(Frame(1980.0, 40.0));
+		Samples.Add(Frame(2020.0, 60.0));
+		TestEqual(TEXT("200 frames: the slowest 2 average 50 ms = 20 fps"), WoRFrameTime::Summarise(Samples).OnePercentLowFps, 20.0);
+		TestEqual(TEXT("4 frames: the slowest one, 50 ms = 20 fps"), WoRFrameTime::Summarise({Frame(0, 10), Frame(10, 50), Frame(60, 10), Frame(70, 10)}).OnePercentLowFps, 20.0);
+		TestEqual(TEXT("no frames: zero"), WoRFrameTime::Summarise({}).OnePercentLowFps, 0.0);
+	});
+
+	It("S-94: sums a fight's presses (average, max with its name, over 100 ms, unanswered) and writes the fight line", [this]()
+	{
+		FWoRInputAnswer Guard;
+		Guard.What = TEXT("Guard -> defence montage");
+		Guard.AnswerMs = 30.0;
+		FWoRInputAnswer Confirm;
+		Confirm.What = TEXT("Confirm -> menu");
+		Confirm.AnswerMs = 130.0;
+		FWoRInputAnswer Lost;
+		Lost.What = TEXT("Dodge");
+		Lost.AnswerMs = -1.0;
+		const FWoRResponseSummary Responses = WoRFrameTime::SummariseResponses({Guard, Confirm, Lost});
+		TestEqual(TEXT("two answered"), Responses.Answered, 2);
+		TestEqual(TEXT("one unanswered"), Responses.Unanswered, 1);
+		TestEqual(TEXT("average of the answered"), Responses.AverageMs, 80.0);
+		TestEqual(TEXT("max"), Responses.MaxMs, 130.0);
+		TestEqual(TEXT("max names its press"), Responses.MaxWhat, FString(TEXT("Confirm -> menu")));
+		TestEqual(TEXT("one over 100 ms"), Responses.OverTargetCount, 1);
+
+		const FWoRFrameTimeSummary Frames = WoRFrameTime::Summarise({Frame(0, 10), Frame(10, 120), Frame(130, 10), Frame(140, 10)});
+		const FString Line = WoRFrameTime::GetFightReportString(Frames, TEXT("boss phase 2"), Responses);
+		TestTrue(Line, Line.Contains(TEXT("1% low 8.3 fps")) && Line.Contains(TEXT("1 hitch(es) over 50 ms")) && Line.Contains(TEXT("worst 120 ms: boss phase 2")) &&
+					   Line.Contains(TEXT("3 press(es): average 80 ms, max 130 ms (Confirm -> menu), 1 over 100 ms, 1 unanswered")));
+		TestTrue(TEXT("no presses says so"), WoRFrameTime::GetFightReportString(Frames, FString(), FWoRResponseSummary()).Contains(TEXT("no presses timed")));
+	});
+
+	It("S-94: measures a fight only with wor.Perf.FightReport on; while it does, the hitch notes are kept", [this]()
+	{
+		IConsoleVariable *Report = IConsoleManager::Get().FindConsoleVariable(TEXT("wor.Perf.FightReport"));
+		if (!TestNotNull(TEXT("the CVar"), Report)) return;
+		const bool bWas = Report->GetBool();
+		Report->Set(false, ECVF_SetByCode);
+		WoRFightPerf::BeginFight();
+		TestFalse(TEXT("off: not measuring"), WoRFightPerf::IsOn());
+		Report->Set(true, ECVF_SetByCode);
+		WoRFightPerf::BeginFight();
+		TestTrue(TEXT("on: measuring"), WoRFightPerf::IsOn());
+		TestTrue(TEXT("notes are kept for the worst frame"), WoRHitchLog::IsOn());
+		WoRFightPerf::EndFight();
+		TestFalse(TEXT("the fight's end stops it"), WoRFightPerf::IsOn());
+		Report->Set(bWas, ECVF_SetByCode);
 	});
 
 	It("reports a forced 100 ms stall with its time, and not the tool's own screenshot frame", [this]()

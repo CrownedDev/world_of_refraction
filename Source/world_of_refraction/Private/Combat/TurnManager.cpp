@@ -18,6 +18,7 @@
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
 #include "HAL/IConsoleManager.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 
 template <class TComponent>
 static TComponent *TurnManagerComponentOf(const AActor *Actor)
@@ -123,6 +124,7 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 	}
 
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] Combat initialized with %d combatants"), Combatants.Num());
+	WoRFightPerf::BeginFight(GetWorld());  // S-94
 
 	AdvanceToNextTurn();
 }
@@ -133,6 +135,7 @@ void UTurnManager::EndCombat()
 		return;
 
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] Combat ended at turn %d"), GlobalTurnCount);
+	WoRFightPerf::EndFight();  // S-94
 
 	OnCombatEnded.Broadcast(GlobalTurnCount);
 
