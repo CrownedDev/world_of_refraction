@@ -27,6 +27,7 @@ struct FAction;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnTurnHandover, AActor *, From, AActor *, To);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCinematicHudHidden, bool, bHidden);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTurnStartHoldEnded);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBossCinematicFinished, EBossCinematicKind, Kind);
 
 UCLASS(ClassGroup = (Combat))
@@ -80,6 +81,8 @@ public:
 	bool IsArmBeatPlaying() const { return ArmBeatEndsAt > 0.0; }
 	/** S-107b: the HUD stays hidden over the arm beat and the turn hold that finishes it; the next action request waits for it. */
 	bool IsArmBeatHidingHud() const { return bArmBeatHidHud; }
+	/** S-122b: the camera holds the next turn's start (a defend hit, the last attacker's hold at home, a hit reaction); the HUD stays up. */
+	bool IsTurnStartHeld() const { return bTurnStartDeferred; }
 	AActor *GetViewedActor() const { return ViewedActor.Get(); }
 	const ULevelSequence *GetPlayingSequence() const { return PlayingSequence; }
 	int32 GetCameraCount() const { return Cameras.Num(); }
@@ -154,6 +157,10 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Camera|Events")
 	FOnCinematicHudHidden OnCinematicHudHidden;
+
+	/** S-122b: a held turn start has played (the orchestrator sends its held action request). */
+	UPROPERTY(BlueprintAssignable, Category = "Camera|Events")
+	FOnTurnStartHoldEnded OnTurnStartHoldEnded;
 
 	UPROPERTY(BlueprintAssignable, Category = "Camera|Events")
 	FOnBossCinematicFinished OnBossCinematicFinished;

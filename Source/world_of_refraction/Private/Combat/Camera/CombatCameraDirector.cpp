@@ -1891,6 +1891,10 @@ void UCombatCameraDirector::PlayDeferredTurnStart()
 	{
 		ShowHudAfterArmBeat();  // S-107b: the hold that finished the arm beat is over (a defend wait inside the beat keeps it hidden)
 	}
+	if (!bTurnStartDeferred)
+	{
+		OnTurnStartHoldEnded.Broadcast();  // S-122b
+	}
 }
 
 void UCombatCameraDirector::DeferTurnStart(AActor *Actor, int32 TurnNumber, float Seconds)
@@ -1903,12 +1907,8 @@ void UCombatCameraDirector::DeferTurnStart(AActor *Actor, int32 TurnNumber, floa
 	bTurnStartDeferred = true;
 	DeferredTurnActor = Actor;
 	DeferredTurnNumber = TurnNumber;
+	// S-122b: the HUD stays up (turn order, HP bars); the orchestrator holds the menu request and AI pick until OnTurnStartHoldEnded
 	World->GetTimerManager().SetTimer(DeferredTurnTimer, this, &UCombatCameraDirector::PlayDeferredTurnStart, Seconds, false);
-	if (!bArmBeatHidHud)
-	{
-		bArmBeatHidHud = true;  // S-122: the orchestrator holds the menu request until PlayDeferredTurnStart shows the HUD again
-		OnCinematicHudHidden.Broadcast(true);
-	}
 }
 
 float UCombatCameraDirector::GetHitReactionSecondsLeft() const
