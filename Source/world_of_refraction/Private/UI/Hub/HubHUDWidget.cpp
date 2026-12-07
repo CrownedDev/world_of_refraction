@@ -774,10 +774,10 @@ void UHubHUDWidget::RefreshQuestLine()
 		return;
 	}
 	FText Quest = WoRHubHUD::BuildQuestLine(GetWorld());
-	// S-98 placeholder (D-024): back in the hub, the box lists what the last run brought back until the next run starts
+	// S-98 placeholder (D-024): back in the hub, the box lists what the last run brought back until the next run starts (hub only: the trial's HUD never flashes it during the travel)
 	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
-	if (Quest.IsEmpty() && Run && !Run->IsRunActive())
+	if (Quest.IsEmpty() && Run && !Run->IsRunActive() && Run->IsHubWorld(GetWorld()))
 	{
 		Quest = Run->GetReturnSummary();
 	}
