@@ -1,6 +1,8 @@
 #include "Combat/Transition/ReturnFade.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Combat/Mechanics/AreaWeatherData.h"
+#include "Components/TimelineComponent.h"
 #include "Debug/Perf/FrameTimeDebug.h"
 #include "GameFramework/PlayerController.h"
 #include "UI/Menus/LoadingScreenSubsystem.h"
@@ -65,10 +67,13 @@ bool WoRReturnFade::FClock::Update(double Now, bool bCardShown)
 		Next = InPhase >= MAX_BLACK_SECONDS ? EPhase::FadingIn : Phase;
 		break;
 	case EPhase::Settling:
-		Next = InPhase >= ARRIVAL_SETTLE_SECONDS && UpdatesInPhase >= ARRIVAL_SETTLE_MIN_FRAMES && (!bCardShown || InPhase >= MAX_CARD_WAIT_SECONDS)
-				   ? EPhase::FadingIn
-				   : Phase;
+	{
+		// S-109b: enough uncut frames for the fog and lighting to build up, or the cap on slow frames
+		const bool bFramesSettled = UpdatesInPhase >= ARRIVAL_SETTLE_MIN_FRAMES &&
+									(UpdatesInPhase >= ARRIVAL_CAMERA_CUT_FRAMES + ARRIVAL_HISTORY_FRAMES || InPhase >= MAX_ARRIVAL_SETTLE_SECONDS);
+		Next = InPhase >= ARRIVAL_SETTLE_SECONDS && bFramesSettled && (!bCardShown || InPhase >= MAX_CARD_WAIT_SECONDS) ? EPhase::FadingIn : Phase;
 		break;
+	}
 	case EPhase::FadingIn:
 		Next = InPhase >= FADE_IN_SECONDS ? EPhase::Idle : Phase;
 		break;
@@ -203,9 +208,13 @@ bool UReturnFadeSubsystem::TickFade(float /*DeltaSeconds*/)
 	{
 		WoRHitchLog::Note(TEXT("covered: return fade"));
 	}
-	if (Clock.Phase == WoRReturnFade::EPhase::Settling)
+	if (Clock.ShouldCutCamera())
 	{
 		CutCamera();
+	}
+	if (Clock.Phase == WoRReturnFade::EPhase::Settling)
+	{
+		FinishSkyWeatherBlend();
 	}
 	if (!Clock.Update(FPlatformTime::Seconds(), IsLoadingCardShown()))
 	{
@@ -236,6 +245,31 @@ void UReturnFadeSubsystem::CutCamera() const
 	}
 }
 
+void UReturnFadeSubsystem::FinishSkyWeatherBlend()
+{
+	if (!bSkyLookedUp)
+	{
+		bSkyLookedUp = true;
+		SettleSky = AreaWeather::FindSky(GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr);
+	}
+	const AActor *Sky = SettleSky.Get();
+	if (!Sky)
+	{
+		return;
+	}
+	TInlineComponentArray<UTimelineComponent *> Timelines(Sky);
+	for (UTimelineComponent *Timeline : Timelines)
+	{
+		// shortcut: the SoStylized sky's blend timeline is found by name (Weather Blend Timeline); a renamed one is not finished early
+		if (Timeline && Timeline->IsPlaying() && Timeline->GetName().Contains(TEXT("Blend")))
+		{
+			Timeline->SetPlaybackPosition(Timeline->GetTimelineLength(), /*bFireEvents=*/false, /*bFireUpdate=*/true);  // checked every settle frame: a late blend too
+			UE_LOG(LogWoRUI, Log, TEXT("[ReturnFade] %s's weather blend (%s) was still running under the black: set to its end"), *Sky->GetName(),
+				   *Timeline->GetName());
+		}
+	}
+}
+
 bool UReturnFadeSubsystem::IsLoadingCardShown() const
 {
 	const ULoadingScreenSubsystem *Loading = GetGameInstance() ? GetGameInstance()->GetSubsystem<ULoadingScreenSubsystem>() : nullptr;
@@ -254,6 +288,8 @@ void UReturnFadeSubsystem::Finish()
 	}
 	PendingOnBlack = nullptr;
 	Clock = WoRReturnFade::FClock();
+	SettleSky.Reset();
+	bSkyLookedUp = false;
 }
 
 FString UReturnFadeSubsystem::GetStateString() const
