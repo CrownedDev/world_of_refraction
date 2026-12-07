@@ -122,7 +122,7 @@ bool UPoolSubsystem::MoveAbility(FName FromKey, FName ToKey, const UAbilityData 
     return true;
 }
 
-int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey)
+int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly)
 {
     FPoolSkills Leaving;
     if (FromKey == ToKey || !CharacterSkills.Contains(FromKey))
@@ -138,8 +138,14 @@ int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey)
     FPoolSkills &To = CharacterSkills[ToKey];
     int32 Moved = 0;
     TArray<FString> Dropped;
+    int32 LeftBehind = 0;
     for (const FSpellInstance &Spell : Leaving.Spells)
     {
+        if (RunOnly.Contains(Spell.Spell))
+        {
+            ++LeftBehind;  // Q-S83
+            continue;
+        }
         const bool bFits = Spell.Spell && To.Spells.Num() < InventoryConstants::MAX_LEARNED_SPELLS &&
                            !To.Spells.ContainsByPredicate([&Spell](const FSpellInstance &I) { return I.Spell == Spell.Spell; });
         if (bFits)
@@ -154,6 +160,11 @@ int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey)
     }
     for (const FAbilityInstance &Ability : Leaving.Abilities)
     {
+        if (RunOnly.Contains(Ability.Ability))
+        {
+            ++LeftBehind;  // Q-S83
+            continue;
+        }
         const bool bFits = Ability.Ability && To.Abilities.Num() < InventoryConstants::MAX_LEARNED_ABILITIES &&
                            !To.Abilities.ContainsByPredicate([&Ability](const FAbilityInstance &I) { return I.Ability == Ability.Ability; });
         if (bFits)
@@ -166,8 +177,8 @@ int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey)
             Dropped.Add(GetNameSafe(Ability.Ability));
         }
     }
-    UE_LOG(LogTemp, Log, TEXT("[Pool] %s's skills go to %s: %d moved; already known or no room (one copy kept, Q-361c): %s"),
-           *FromKey.ToString(), *ToKey.ToString(), Moved, Dropped.IsEmpty() ? TEXT("none") : *FString::Join(Dropped, TEXT(", ")));
+    UE_LOG(LogTemp, Log, TEXT("[Pool] %s's skills go to %s: %d moved, %d run-only kit skill(s) left behind (Q-S83); already known or no room (one copy kept, Q-361c): %s"),
+           *FromKey.ToString(), *ToKey.ToString(), Moved, LeftBehind, Dropped.IsEmpty() ? TEXT("none") : *FString::Join(Dropped, TEXT(", ")));
     OnPoolSkillsChanged.Broadcast(FromKey);
     OnPoolSkillsChanged.Broadcast(ToKey);
     return Moved;

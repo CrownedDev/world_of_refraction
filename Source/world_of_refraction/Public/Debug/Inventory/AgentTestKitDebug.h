@@ -16,7 +16,6 @@ namespace WoRAgentTestKit
 	constexpr int32 APPAREL_PIECES = 60;
 	constexpr int32 EVOLUTIONS = 2;
 	constexpr int32 SKILLS = 3;
-	constexpr int32 PARTY_MEMBERS = 2;
 	constexpr int32 ADAPTERS = 20;  // D-250
 	constexpr int32 POTIONS_OF_EACH = 5;
 

@@ -2058,7 +2058,8 @@ void UCombatCommandMenuSubsystem::OpenTargetSelection(
     if (TargetType == ETargetType::Anyone && TargetCount != ETargetCount::All && UCombatHUD::WantsNewHUD())
     {
         // Q-436d
-        ResolvedTargetType = CommandMenuRules::DefaultAnyoneSide(!ResolveTargets(ETargetType::Enemy).IsEmpty(), !ResolveTargets(ETargetType::Ally).IsEmpty());
+        ResolvedTargetType = CommandMenuRules::DefaultAnyoneSide(!ResolveTargets(ETargetType::Enemy).IsEmpty(), !ResolveTargets(ETargetType::Ally).IsEmpty(),
+                                                                 PendingRestoreNeed != CommandMenuRules::ERestoreNeed::None);
         ResolvedTargetCount = ETargetCount::Single;
         CurrentDepth = ECombatMenuDepth::TargetSelection;
         OnCommandMenuReady.Broadcast(BuildTargetButtons(ResolveTargets(ResolvedTargetType)));

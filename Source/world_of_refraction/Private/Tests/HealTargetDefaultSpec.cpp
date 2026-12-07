@@ -96,6 +96,15 @@ void FHealTargetDefaultSpec::Define()
 		TestTrue(TEXT("an EP potion picks the lowest EP %"), PickMostInNeed(GetRestoreNeed(EItemEffectType::EnergyRestore), Allies) == Drained);
 		TestNull(TEXT("a healing-boost stone keeps the old default"), PickMostInNeed(GetRestoreNeed(EItemEffectType::HealingBoost), Allies));
 	});
+
+	It("opens an Anyone restore (every fight item) on the allies, other Anyone picks on the enemies (S-83, Q-S13, Q-436d)", [this]()
+	{
+		using CommandMenuRules::DefaultAnyoneSide;
+		constexpr bool Restore = true;
+		TestEqual(TEXT("a health potion opens on the allies"), DefaultAnyoneSide(true, true, Restore), ETargetType::Ally);
+		TestEqual(TEXT("a restore with no ally to pick: the enemies"), DefaultAnyoneSide(true, false, Restore), ETargetType::Enemy);
+		TestEqual(TEXT("a non-restore keeps the enemies first"), DefaultAnyoneSide(true, true, !Restore), ETargetType::Enemy);
+	});
 }
 
 #endif
