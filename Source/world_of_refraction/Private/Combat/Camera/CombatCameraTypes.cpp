@@ -749,6 +749,8 @@ FCameraShot FCombatCameraRules::ComputeFrontPushShot(const FVector &Subject, con
 	Shot.Start = LookFrom(Subject + Forward * StartFront + Offset, LookAt);
 	Shot.End = LookFrom(Subject + Forward * FMath::Min(EndFront, StartFront) + Offset, LookAt);
 	Shot.BlendSeconds = PushSeconds;
+	// S-104b: it opens in front of the subject; without the cut, a camera already on it started from where it was (behind the party)
+	Shot.bCut = true;
 	return Shot;
 }
 
