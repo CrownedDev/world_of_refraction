@@ -1341,6 +1341,32 @@ void UCombatCameraDirector::HandleCinematicWindowEnd()
 	ShowDefenceView();
 }
 
+FCameraShot UCombatCameraDirector::ComputeDefendShotFor(const AActor *Attacker, const TArray<const AActor *> &Defenders, const FVector &AttackerAt,
+													   bool *OutOverShoulder) const
+{
+	TArray<FVector> DefenderPoints;
+	for (const AActor *Defender : Defenders)
+	{
+		if (Defender)
+		{
+			DefenderPoints.Add(Defender->GetActorLocation());
+		}
+	}
+	// S-119b: everyone else standing, so the over-the-shoulder shot keeps the attacker clear of them
+	TArray<FVector> OtherBodies;
+	for (const UCombatCameraComponent *OtherCamera : Cameras)
+	{
+		const AActor *Other = OtherCamera ? OtherCamera->GetOwner() : nullptr;
+		const UCharacterDataComponent *OtherData = Other ? Other->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		const bool bGone = !IsValid(Other) || Other->IsHidden() || (OtherData && !OtherData->bIsAlive);
+		if (!bGone && Other != Attacker && !Defenders.Contains(Other))
+		{
+			OtherBodies.Add(Other->GetActorLocation());
+		}
+	}
+	return FCombatCameraRules::ComputeDefendShot(DefenderPoints, AttackerAt, OtherBodies, OutOverShoulder);
+}
+
 void UCombatCameraDirector::ClearDefenceHandOff()
 {
 	if (UWorld *World = GetWorld())
@@ -1360,14 +1386,14 @@ void UCombatCameraDirector::ShowDefenceView()
 		return;
 	}
 	AActor *Attacker = HandOffAttacker.Get();
-	TArray<FVector> Defenders;
+	TArray<const AActor *> Defenders;
 	TArray<const AActor *> Framed = {Attacker};
 	UCombatCameraComponent *Camera = nullptr;
 	for (const TWeakObjectPtr<AActor> &Defender : HandOffDefenders)
 	{
 		if (AActor *Actor = Defender.Get())
 		{
-			Defenders.Add(Actor->GetActorLocation());
+			Defenders.Add(Actor);
 			Framed.Add(Actor);
 			Camera = Camera ? Camera : Actor->FindComponentByClass<UCombatCameraComponent>();
 		}
@@ -1382,7 +1408,10 @@ void UCombatCameraDirector::ShowDefenceView()
 	CurrentMode = ECombatCameraMode::Defence;
 	// Q-604d; S-116: a warp-approach melee hit is framed where it lands (the attacker may not have left home yet)
 	const FVector AttackerAt = HandOffStrike.Get(Attacker->GetActorLocation());
-	const FTransform View = FCombatCameraRules::ComputeDefendShot(Defenders, AttackerAt).End;
+	// S-119c: the same checked view as the plan (StartShotPattern); recomputed here without the other fighters, it settled on an
+	// unchecked angle (the hero 37%, not 30%) with the Ember behind the Breaker and Warden
+	bool bOverShoulder = false;
+	const FTransform View = ComputeDefendShotFor(Attacker, Defenders, AttackerAt, &bOverShoulder).End;
 	SetDefendAttacker(Attacker);
 	if (ACameraActor *CameraActor = Camera->ShowView(CurrentMode, View))
 	{
@@ -1391,7 +1420,7 @@ void UCombatCameraDirector::ShowDefenceView()
 	}
 	bool bFromLens = false;
 	UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] Defence view (%s) %s: %d defender(s) against %s: FOV %.0f, %s"),
-		   Defenders.Num() > 1 ? TEXT("wide side-on") : TEXT("defend camera"), HandOffStrike.IsSet() ? TEXT("at the strike point") : TEXT("as they stand"),
+		   Defenders.Num() > 1 ? TEXT("wide side-on") : bOverShoulder ? TEXT("over the defender's shoulder") : TEXT("side-on two-shot"), HandOffStrike.IsSet() ? TEXT("at the strike point") : TEXT("as they stand"),
 		   Defenders.Num(), *GetNameSafe(Attacker), FCombatCameraRules::DefaultFieldOfView,
 		   *GetHeightShareString(View, GetShotVerticalHalfTan(Viewer, Camera, FCombatCameraRules::DefaultFieldOfView, bFromLens), Framed, Attacker, AttackerAt));
 }
@@ -1565,20 +1594,16 @@ bool UCombatCameraDirector::StartShotPattern(AActor *Caster, const FAction &Acti
 	{
 		// S-113: a melee dash is framed where its hit lands (the attacker runs into frame); ranged from where it stands
 		const FVector AttackerAt = bDashes ? Strike : Caster->GetActorLocation();
-		// S-119b: everyone else standing, so the over-the-shoulder shot keeps the attacker clear of them
-		TArray<FVector> OtherBodies;
-		for (const UCombatCameraComponent *OtherCamera : Cameras)
+		TArray<const AActor *> TargetActors;
+		for (const TWeakObjectPtr<AActor> &Target : ShotTargets)
 		{
-			const AActor *Other = OtherCamera ? OtherCamera->GetOwner() : nullptr;
-			const UCharacterDataComponent *OtherData = Other ? Other->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-			const bool bGone = !IsValid(Other) || Other->IsHidden() || (OtherData && !OtherData->bIsAlive);
-			if (!bGone && Other != Caster && !ShotTargets.ContainsByPredicate([Other](const TWeakObjectPtr<AActor> &Target) { return Target.Get() == Other; }))
+			if (const AActor *Actor = Target.Get())
 			{
-				OtherBodies.Add(Other->GetActorLocation());
+				TargetActors.Add(Actor);
 			}
 		}
 		bool bOverShoulder = false;
-		const FCameraShot DefendShot = FCombatCameraRules::ComputeDefendShot(Defenders, AttackerAt, OtherBodies, &bOverShoulder);
+		const FCameraShot DefendShot = ComputeDefendShotFor(Caster, TargetActors, AttackerAt, &bOverShoulder);
 		bool bFromLens = false;
 		TArray<const AActor *> Framed = {Caster};
 		for (const TWeakObjectPtr<AActor> &Target : ShotTargets)

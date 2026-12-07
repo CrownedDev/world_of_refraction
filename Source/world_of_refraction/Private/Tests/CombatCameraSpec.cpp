@@ -1628,6 +1628,52 @@ void FCombatCameraDirectorSpec::Define()
 		Orchestrator->ForceEndCombat(ECombatState::Victory);
 	});
 
+	It("S-119c: the defend shot the plan and the hand-off share keeps the attacker clear of every other standing fighter", [this]()
+	{
+		constexpr float BODY_HALF_WIDTH = 45.0f;
+		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		AActor *Mate = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		AActor *Blocker = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+		if (!TestTrue(TEXT("setup"), Director && Executor && Hero && Foe && Mate && Blocker))
+		{
+			return;
+		}
+		const FVector AttackerAt(1450.0f, 0.0f, 0.0f);
+		Hero->SetActorLocation(FVector::ZeroVector);
+		Mate->SetActorLocation(FVector(0.0f, 300.0f, 0.0f));
+		Foe->SetActorLocation(AttackerAt);
+		// the Breaker in front of the Ember, on the line the unchecked shot looks down
+		const FTransform Unchecked = FCombatCameraRules::ComputeDefenceView({FVector::ZeroVector}, AttackerAt);
+		Blocker->SetActorLocation(FMath::Lerp(Unchecked.GetLocation(), AttackerAt, 0.7f) * FVector(1.0f, 1.0f, 0.0f));
+		Director->BeginCombat({Hero, Mate}, {Foe, Blocker}, Executor);
+
+		bool bOverShoulder = false;
+		const FTransform View = Director->ComputeDefendShotFor(Foe, {Hero}, AttackerAt, &bOverShoulder).End;
+		TestTrue(TEXT("over the defender's shoulder"), bOverShoulder);
+		TestTrue(TEXT("checked against the mate and the blocker (not the attacker or the defender)"),
+				 View.Equals(FCombatCameraRules::ComputeDefendShot({FVector::ZeroVector}, AttackerAt, {Mate->GetActorLocation(), Blocker->GetActorLocation()}).End));
+		const FVector Forward = View.GetRotation().GetForwardVector();
+		const float AttackerDepth = FVector::DotProduct(AttackerAt - View.GetLocation(), Forward);
+		const float BlockerDepth = FVector::DotProduct(Blocker->GetActorLocation() - View.GetLocation(), Forward);
+		FVector2D AttackerScreen;
+		FVector2D BlockerScreen;
+		const bool bProjected = CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, AttackerAt, AttackerScreen) &&
+								CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Blocker->GetActorLocation(), BlockerScreen);
+		const float HalfTan = FMath::Tan(FMath::DegreesToRadians(FCombatCameraRules::DefaultFieldOfView * 0.5f));
+		const float Overlap = (BODY_HALF_WIDTH / AttackerDepth + BODY_HALF_WIDTH / FMath::Max(BlockerDepth, 1.0f)) / HalfTan;
+		TestTrue(*FString::Printf(TEXT("the blocker doesn't hide the attacker (%.2f apart across, overlap under %.2f)"), FMath::Abs(AttackerScreen.X - BlockerScreen.X), Overlap),
+				 bProjected && (BlockerDepth >= AttackerDepth || FMath::Abs(AttackerScreen.X - BlockerScreen.X) >= Overlap));
+
+		if (UCharacterDataComponent *BlockerData = Blocker->FindComponentByClass<UCharacterDataComponent>())
+		{
+			BlockerData->bIsAlive = false;
+			TestTrue(TEXT("a fallen fighter blocks nothing"),
+					 Director->ComputeDefendShotFor(Foe, {Hero}, AttackerAt).End.Equals(FCombatCameraRules::ComputeDefendShot({FVector::ZeroVector}, AttackerAt, {Mate->GetActorLocation()}).End));
+		}
+		Director->EndCombat();
+	});
+
 	It("returns to the same hero's turn view between actions of one turn, through the wide, with no turn change (B-401, B-600g)", [this]()
 	{
 		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
