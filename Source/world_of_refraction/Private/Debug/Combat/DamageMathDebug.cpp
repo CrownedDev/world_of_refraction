@@ -74,8 +74,7 @@ namespace
 
 	void ExplainFight(UWorld *World)
 	{
-		TActorIterator<ACombatOrchestrator> It(World);
-		ACombatOrchestrator *Orchestrator = It ? *It : nullptr;
+		ACombatOrchestrator *Orchestrator = ACombatOrchestrator::FindCurrent(World);  // S-91
 		const UActionExecutor *Executor = WoRFight::Get<UActionExecutor>(World);
 		const UGameInstance *GameInstance = World ? World->GetGameInstance() : nullptr;
 		const UDamageCalculator *Calculator = GameInstance ? GameInstance->GetSubsystem<UDamageCalculator>() : nullptr;

@@ -1729,6 +1729,24 @@ float ACombatOrchestrator::GetIdleTurnSeconds()
 	return CombatIdleTurn::IDLE_TURN_SECONDS;
 }
 
+ACombatOrchestrator *ACombatOrchestrator::FindCurrent(const UWorld *World)
+{
+	ACombatOrchestrator *First = nullptr;
+	if (!World)
+	{
+		return First;
+	}
+	for (TActorIterator<ACombatOrchestrator> It(World); It; ++It)
+	{
+		if (It->GetCombatState() == ECombatState::InProgress)
+		{
+			return *It;
+		}
+		First = First ? First : *It;
+	}
+	return First;
+}
+
 void ACombatOrchestrator::StartIdleTurnClock(AActor *Actor)
 {
 	StopIdleTurnClock();

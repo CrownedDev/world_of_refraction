@@ -7,6 +7,7 @@
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/TurnManager.h"
+#include "Skills/Definitions/SpellData.h"
 #include "Skills/Effects/StatusBuildupManager.h"
 #include "BalanceSimRecorder.generated.h"
 
@@ -18,6 +19,8 @@ class UBalanceSimRecorder : public UObject
 public:
 	FBalanceFightRecord Record;
 	TOptional<ECombatState> FinalState;
+	/** S-91: the last action started, named in a stall line. */
+	FString LastAction;
 
 	void Listen(UActionExecutor *Executor, ACombatOrchestrator *Orchestrator, UTurnManager *Turns, UStatusBuildupManager *Buildup)
 	{
@@ -54,6 +57,7 @@ public:
 		}
 		HitsTaken.Reset();
 		FinalState.Reset();
+		LastAction.Reset();
 	}
 
 	UFUNCTION()
@@ -88,6 +92,8 @@ public:
 	void RecordAction(AActor *Executor, const FAction &Action, int32 EnergyCost)
 	{
 		Record.SpellCasts += Action.ActionType == EActionType::Spell ? 1 : 0;
+		LastAction = FString::Printf(TEXT("%s %s %s"), *GetNameSafe(Executor), *UEnum::GetValueAsString(Action.ActionType),
+									 *GetNameSafe(Action.SpellData ? static_cast<const UObject *>(Action.SpellData) : Action.SkillData));
 	}
 
 	UFUNCTION()

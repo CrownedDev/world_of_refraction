@@ -45,6 +45,8 @@ struct FBalanceMatchup
 	EAIDifficulty Difficulty = EAIDifficulty::Medium;
 	int32 ZoneTier = 0;
 	ETrialDifficulty TrialDifficulty = ETrialDifficulty::Medium;
+	/** S-91: a real enemy's CharacterData path (its loadout and boss phases); empty fights the Enemy archetype. */
+	FString EnemyAsset;
 };
 
 enum class EBalanceFightOutcome : uint8

@@ -16,5 +16,8 @@ namespace BalanceArchetypes
 
 	FBalanceMatchup ParityStatusMatchup();
 
+	/** S-91: the trial Fire Lord (its real data and phases) against three F-tier Generics, Easy, Boss rank. */
+	FBalanceMatchup FireLordMatchup();
+
 	const TArray<FName> &PresetNames();
 }

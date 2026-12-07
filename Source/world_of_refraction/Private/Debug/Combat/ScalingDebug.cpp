@@ -104,8 +104,7 @@ namespace
             return;
         }
 
-        ACombatOrchestrator *Orchestrator =
-            Cast<ACombatOrchestrator>(UGameplayStatics::GetActorOfClass(World, ACombatOrchestrator::StaticClass()));
+        ACombatOrchestrator *Orchestrator = ACombatOrchestrator::FindCurrent(World);  // S-91
         if (!Orchestrator)
         {
             UE_LOG(LogTemp, Warning, TEXT("[ScalingDebug] wor.Scaling.Print: no CombatOrchestrator (run during a PIE combat)"));

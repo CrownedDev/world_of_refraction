@@ -46,12 +46,12 @@ FAILED=$(report_count failed)
 SUCCEEDED=$(( $(report_count succeeded || echo 0) + $(report_count succeededWithWarnings || echo 0) ))
 echo "Tests: ${SUCCEEDED} passed, ${FAILED:-?} failed"
 
-# Per-test state, and every error message under the test that raised it.
-awk -F'"' '
+# Per-test state, and every error message under the test that raised it. S-91: a balance run (WOR_BALANCE) also prints its Info lines.
+awk -F'"' -v infos="${WOR_BALANCE:+1}" '
     /"fullTestPath"/ { path = $4 }
     /"state"/        { printf "  %-8s %s\n", $4, path }
-    /"type"/         { is_error = ($4 == "Error") }
-    /"message"/      { if (is_error) { printf "             ERROR: %s\n", $4 }; is_error = 0 }
+    /"type"/         { is_error = ($4 == "Error"); is_info = ($4 == "Info") }
+    /"message"/      { if (is_error) { printf "             ERROR: %s\n", $4 } else if (is_info && infos) { printf "             INFO: %s\n", $4 }; is_error = 0; is_info = 0 }
 ' "$INDEX"
 
 # B-350 (D-140): the 10 slowest tests, from each test's "duration" (seconds) in the report.

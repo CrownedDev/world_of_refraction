@@ -608,6 +608,13 @@ bool ULoadoutComponent::ValidateLoadout(int32 Index, UInventoryComponent *Invent
         return false;
     }
 
+    // S-91: an owner with no weapon or ring (a hub Spirit) has nothing to check; D-116 is about a fighter's loadouts
+    if (Inv->Weapons.IsEmpty() && Inv->Rings.IsEmpty())
+    {
+        UE_LOG(LogWoRLoadout, Verbose, TEXT("%s: no gear, loadout %d not checked"), *GetNameSafe(GetOwner()), Index);
+        return true;
+    }
+
     // D-116, Q-320
     if (!UInventoryComponent::LoadoutHasPrimary(Inv->SavedLoadouts[Index]))
     {
