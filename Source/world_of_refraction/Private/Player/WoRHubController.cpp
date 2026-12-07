@@ -111,7 +111,8 @@ void AWoRHubController::BuildFieldWheelKeys()
 
 void AWoRHubController::BuildCodeFieldActions()
 {
-	if (FieldKeysContext || (FieldAttackAction && FieldSwitchSourceAction && FieldFlyVerticalAction))
+	// S-120: built even when every field action comes from an asset, since E / X for Interact are mapped here too
+	if (FieldKeysContext)
 	{
 		return;
 	}
