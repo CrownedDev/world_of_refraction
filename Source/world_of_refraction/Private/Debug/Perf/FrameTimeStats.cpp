@@ -6,6 +6,7 @@ FWoRFrameTimeSummary WoRFrameTime::Summarise(const TArray<FWoRFrameSample> &Samp
 	FWoRFrameTimeSummary Summary;
 	double TotalMs = 0.0;
 	TArray<FWoRFrameSample> Slow;
+	TArray<double> Durations;
 	for (const FWoRFrameSample &Sample : Samples)
 	{
 		if (Sample.bOwnCapture)
@@ -15,6 +16,7 @@ FWoRFrameTimeSummary WoRFrameTime::Summarise(const TArray<FWoRFrameSample> &Samp
 		}
 		++Summary.FrameCount;
 		TotalMs += Sample.DurationMs;
+		Durations.Add(Sample.DurationMs);
 		Summary.WorstMs = FMath::Max(Summary.WorstMs, Sample.DurationMs);
 		if (Sample.DurationMs > TARGET_FRAME_MS)
 		{
@@ -30,6 +32,14 @@ FWoRFrameTimeSummary WoRFrameTime::Summarise(const TArray<FWoRFrameSample> &Samp
 	{
 		Summary.AverageMs = TotalMs / Summary.FrameCount;
 		Summary.AverageFps = WoRFrameTime::MS_PER_SECOND / Summary.AverageMs;
+		Durations.Sort(TGreater<double>());
+		const int32 LowCount = FMath::Max(1, FMath::FloorToInt32(Durations.Num() * LOW_FRAME_SHARE));
+		double LowMs = 0.0;
+		for (int32 Index = 0; Index < LowCount; ++Index)
+		{
+			LowMs += Durations[Index];
+		}
+		Summary.OnePercentLowFps = LowMs > 0.0 ? WoRFrameTime::MS_PER_SECOND / (LowMs / LowCount) : 0.0;
 	}
 	Slow.Sort([](const FWoRFrameSample &A, const FWoRFrameSample &B) { return A.DurationMs > B.DurationMs; });
 	Slow.SetNum(FMath::Min(Slow.Num(), MAX_LISTED_STALLS));
@@ -48,6 +58,45 @@ FString WoRFrameTime::GetSummaryString(const FWoRFrameTimeSummary &Summary)
 		Text += FString::Printf(TEXT("\n  stall: %.0f ms at %.0f ms"), Stall.DurationMs, Stall.AtMs);
 	}
 	return Text;
+}
+
+FWoRResponseSummary WoRFrameTime::SummariseResponses(const TArray<FWoRInputAnswer> &Answers)
+{
+	FWoRResponseSummary Summary;
+	double TotalMs = 0.0;
+	for (const FWoRInputAnswer &Answer : Answers)
+	{
+		if (Answer.AnswerMs < 0.0)
+		{
+			++Summary.Unanswered;
+			continue;
+		}
+		++Summary.Answered;
+		TotalMs += Answer.AnswerMs;
+		if (Answer.AnswerMs > Summary.MaxMs)
+		{
+			Summary.MaxMs = Answer.AnswerMs;
+			Summary.MaxWhat = Answer.What;
+		}
+		if (Answer.AnswerMs > INPUT_ANSWER_TARGET_MS)
+		{
+			++Summary.OverTargetCount;
+		}
+	}
+	Summary.AverageMs = Summary.Answered > 0 ? TotalMs / Summary.Answered : 0.0;
+	return Summary;
+}
+
+FString WoRFrameTime::GetFightReportString(const FWoRFrameTimeSummary &Frames, const FString &WorstNote, const FWoRResponseSummary &Responses)
+{
+	const FString Presses = Responses.Answered + Responses.Unanswered == 0
+		? FString(TEXT("no presses timed"))
+		: FString::Printf(TEXT("%d press(es): average %.0f ms, max %.0f ms (%s), %d over %.0f ms, %d unanswered"), Responses.Answered + Responses.Unanswered,
+						  Responses.AverageMs, Responses.MaxMs, Responses.MaxWhat.IsEmpty() ? TEXT("none") : *Responses.MaxWhat,
+						  Responses.OverTargetCount, INPUT_ANSWER_TARGET_MS, Responses.Unanswered);
+	return FString::Printf(TEXT("[FightPerf] %d frames: %.1f fps average (target 60), 1%% low %.1f fps; %d hitch(es) over %.0f ms (target 0); worst %.0f ms: %s; %s"),
+						   Frames.FrameCount, Frames.AverageFps, Frames.OnePercentLowFps, Frames.OverStutterCount, STUTTER_FRAME_MS, Frames.WorstMs,
+						   WorstNote.IsEmpty() ? TEXT("nothing noted") : *WorstNote, *Presses);
 }
 
 FString WoRFrameTime::GetAnswerString(const FWoRInputAnswer &Answer)
