@@ -1,5 +1,5 @@
 // D-225, ER-38, D-231
-// TODO): apparel isn't given yet (TrialLoot::CanGrant); a boss's first-defeat extra drop from its always-has list isn't built; a duplicate takes today's path until stage 6.
+// TODO): apparel isn't given yet (TrialLoot::CanGrant); a duplicate takes today's path until stage 6. A boss's first-defeat preset: PickPreset (S-88, ER-39b).
 
 #pragma once
 

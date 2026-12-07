@@ -848,13 +848,13 @@ void ABattleGameMode::GrantFirstDefeatPresets(UTrialRunSubsystem &TrialRun)
         {
             continue;
         }
-        const bool bFirst = Counters->Get(Counter, nullptr) == 0;
-        Counters->Add(Counter, nullptr);
-        if (!bFirst)
+        if (Counters->Get(Counter, nullptr) > 0)
         {
+            Counters->Add(Counter, nullptr);
             UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] %s beaten again (%d times): no first-defeat preset"), *Beaten->GetName(), Counters->Get(Counter, nullptr));
             continue;
         }
+        bool bGivenAny = false;
         int32 PlayerIndex = 0;
         for (AActor *Member : Orchestrator->GetLocalParty())
         {
@@ -871,9 +871,19 @@ void ABattleGameMode::GrantFirstDefeatPresets(UTrialRunSubsystem &TrialRun)
                    *TrialDrops::GetDropString(Preset), bGiven ? TEXT("") : TEXT(" (not given)"));
             if (bGiven)
             {
+                bGivenAny = true;
                 DroppedLines.Add(WoRTrialPoolLook::GetDroppedLine(TrialDrops::MakeView(Preset)));
                 TrialRun.RecordItemFound();
             }
+        }
+        // an empty always-has list or a failed grant keeps the first win for a later one
+        if (bGivenAny)
+        {
+            Counters->Add(Counter, nullptr);
+        }
+        else
+        {
+            UE_LOG(LogTemp, Warning, TEXT("[BattleGameMode] %s's first defeat gave no preset (empty always-has list?): not recorded"), *Beaten->GetName());
         }
     }
 }
