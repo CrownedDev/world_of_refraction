@@ -1043,6 +1043,11 @@ void FCommandMenuKeysSpec::Define()
 		TestTrue(TEXT("W / S / E and A / D are bound"), Keys.Contains(TEXT("IA_Combat_MenuRowUp")) && Keys.Contains(TEXT("IA_Combat_MenuRowDown")) &&
 															Keys.Contains(TEXT("IA_Combat_MenuForward")) && Keys.Contains(TEXT("IA_Combat_MenuLeft")) &&
 															Keys.Contains(TEXT("IA_Combat_MenuRight")));
+		// S-92
+		TestTrue(TEXT("the arrows are bound as W / S / A / D"), Keys.Contains(FString::Printf(TEXT("IA_Combat_MenuRowUpArrow (as W, B-582c): %s"), *EKeys::Up.GetDisplayName().ToString())) &&
+																	 Keys.Contains(FString::Printf(TEXT("IA_Combat_MenuRowDownArrow (as S, B-582c): %s"), *EKeys::Down.GetDisplayName().ToString())) &&
+																	 Keys.Contains(TEXT("IA_Combat_MenuLeftArrow")) && Keys.Contains(TEXT("IA_Combat_MenuRightArrow")));
+		TestEqual(TEXT("the key hints still show S, not the arrow"), ACombatPlayerController::GetMenuNavKey(EBattleMenuNav::RowDown, false), EKeys::S);
 		// D-281, D-269
 		TestTrue(TEXT("E is forward"), Keys.Contains(TEXT("IA_Combat_MenuForward (open the lit row; in a target pick, pick the marked target, B-582c): E")));
 		const TArray<FCombatMenuKey> &MenuKeys = ACombatPlayerController::GetMenuKeys();
