@@ -230,6 +230,9 @@ public:
 
 	static FString GetTriggerString(const FBossTrigger &Trigger);
 
+	/** S-79 (Q-S79e): non-empty when a phase stacks AggressionSteps with added skills or an element change. */
+	static FString GetPhaseStackWarning(const FBossPhase &Phase);
+
 	UFUNCTION(CallInEditor, Category = "Debug")
 	void PrintBossData() const;
 };
