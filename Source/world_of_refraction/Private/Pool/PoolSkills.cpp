@@ -187,42 +187,52 @@ int32 UPoolSubsystem::HandOverSkills(FName FromKey, FName ToKey, const TArray<co
 int32 UPoolSubsystem::HandOverRunLearnedSkills(FName FromKey, FName ToKey, const TArray<const UObject *> &RunOnly)
 {
     const FPoolSkills *From = CharacterSkills.Find(FromKey);
+    // only a run list that began tells what was learned in the run; without one, all it holds is its asset's own (Q-S83)
+    const FPoolSkills *FromHub = RunStartSkills.Find(FromKey);
     FPoolSkills *ToHub = RunStartSkills.Find(ToKey);
     FPoolSkills *To = ToHub ? ToHub : CharacterSkills.Find(ToKey);
-    if (FromKey == ToKey || !From || !To)
+    if (FromKey == ToKey || !From || !FromHub || !To)
     {
         return 0;
     }
-    TArray<const UObject *> NotLearnedHere = RunOnly;
-    if (const FPoolSkills *FromHub = RunStartSkills.Find(FromKey))
-    {
-        for (const FSpellInstance &Spell : FromHub->Spells)
-        {
-            NotLearnedHere.Add(Spell.Spell);
-        }
-        for (const FAbilityInstance &Ability : FromHub->Abilities)
-        {
-            NotLearnedHere.Add(Ability.Ability);
-        }
-    }
     TArray<FString> Given;
+    TArray<FString> NoRoom;
     for (const FSpellInstance &Spell : From->Spells)
     {
-        if (!NotLearnedHere.Contains(Spell.Spell) && LearnSkillInto(*To, Spell.Spell))
+        const auto Same = [&Spell](const FSpellInstance &I) { return I.Spell == Spell.Spell; };
+        if (!Spell.Spell || RunOnly.Contains(Spell.Spell) || FromHub->Spells.ContainsByPredicate(Same))
         {
-            Given.Add(GetNameSafe(Spell.Spell));
+            continue;
+        }
+        // the instance moves whole, so its tier and progress come along (as HandOverSkills)
+        const bool bFits = To->Spells.Num() < InventoryConstants::MAX_LEARNED_SPELLS && !To->Spells.ContainsByPredicate(Same);
+        (bFits ? Given : NoRoom).Add(GetNameSafe(Spell.Spell));
+        if (bFits)
+        {
+            To->Spells.Add(Spell);
         }
     }
     for (const FAbilityInstance &Ability : From->Abilities)
     {
-        if (!NotLearnedHere.Contains(Ability.Ability) && LearnSkillInto(*To, Ability.Ability))
+        const auto Same = [&Ability](const FAbilityInstance &I) { return I.Ability == Ability.Ability; };
+        if (!Ability.Ability || RunOnly.Contains(Ability.Ability) || FromHub->Abilities.ContainsByPredicate(Same))
         {
-            Given.Add(GetNameSafe(Ability.Ability));
+            continue;
+        }
+        const bool bFits = To->Abilities.Num() < InventoryConstants::MAX_LEARNED_ABILITIES && !To->Abilities.ContainsByPredicate(Same);
+        (bFits ? Given : NoRoom).Add(GetNameSafe(Ability.Ability));
+        if (bFits)
+        {
+            To->Abilities.Add(Ability);
         }
     }
-    UE_LOG(LogTemp, Log, TEXT("[Pool] %s leaves at the run's end: %d skill(s) learned in the run go to %s's %s list: %s"), *FromKey.ToString(),
-           Given.Num(), *ToKey.ToString(), ToHub ? TEXT("hub") : TEXT("own"), Given.IsEmpty() ? TEXT("none") : *FString::Join(Given, TEXT(", ")));
-    OnPoolSkillsChanged.Broadcast(ToKey);
+    UE_LOG(LogTemp, Log, TEXT("[Pool] %s leaves at the run's end: %d skill(s) learned in the run go to %s's %s list: %s; already known or no room (Q-361c): %s"),
+           *FromKey.ToString(), Given.Num(), *ToKey.ToString(), ToHub ? TEXT("hub") : TEXT("own"), Given.IsEmpty() ? TEXT("none") : *FString::Join(Given, TEXT(", ")),
+           NoRoom.IsEmpty() ? TEXT("none") : *FString::Join(NoRoom, TEXT(", ")));
+    if (!Given.IsEmpty())
+    {
+        OnPoolSkillsChanged.Broadcast(ToKey);
+    }
     return Given.Num();
 }
 
