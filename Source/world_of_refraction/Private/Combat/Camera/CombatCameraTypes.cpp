@@ -711,10 +711,27 @@ ECameraShotMoment FCombatCameraRules::ImpactMomentFor(int32 TargetCount)
 
 FCameraShot FCombatCameraRules::ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party)
 {
-	FCameraShotContext Context;
-	Context.Caster = Boss;
-	Context.Targets = Party;
-	FCameraShot Shot = ComputeShot(ECameraShotMoment::NamedAttack, Context, FSkillCameraTuning());
+	using namespace CombatCameraShots;
+	FVector PartyCentre = Boss + FVector::ForwardVector;
+	if (!Party.IsEmpty())
+	{
+		PartyCentre = FVector::ZeroVector;
+		for (const FVector &Member : Party)
+		{
+			PartyCentre += Member;
+		}
+		PartyCentre /= Party.Num();
+	}
+	const FVector Forward = (PartyCentre - Boss).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
+	const float StartFront = Party.IsEmpty() ? BossEntranceStartFront
+											 : FMath::Min(BossEntranceStartFront, FVector::Dist2D(Boss, PartyCentre) * BossEntranceStartPartyShare);
+	const FVector Offset = Right * NamedAttackSide + FVector::UpVector * NamedAttackHeight;
+	const FVector LookAt = Boss + FVector::UpVector * NamedAttackLookHeight;
+	FCameraShot Shot;
+	Shot.FieldOfView = DefaultFieldOfView;
+	Shot.Start = LookFrom(Boss + Forward * StartFront + Offset, LookAt);
+	Shot.End = LookFrom(Boss + Forward * FMath::Min(BossEntranceEndFront, StartFront) + Offset, LookAt);
 	Shot.BlendSeconds = BossEntrancePushSeconds;
 	return Shot;
 }
