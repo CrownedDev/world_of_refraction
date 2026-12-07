@@ -49,3 +49,5 @@ UE 5.8 precaches PSOs at load by default (`r.PSOPrecaching`), which removes most
 |---|---|---|
 | 2026-11-08 | B-278 (CC part): AlwaysCook rules for the scanned / path-loaded types, `MapsToCook`, the player-form mesh directory, `CookRulesSpec`, the PSO steps. The packaged run is the desktop step. | `feature/B-278-asset-manager-rules-cloud` (UNBUILT) |
 | 2026-12-07 | S-95: `Scripts/ue/package.sh` (Development Win64 package outside the repo, `Play_1080p.bat` with the perf CVars and its own log); two editor-only calls guarded so the game target compiles (`FightEffectPreload` external actors, `WoRIconTable` enum metadata). | `chore/S-95-package-script` |
+
+| 2026-12-07 | S-98: `ApparelData` gets its AlwaysCook scan rule in `DefaultGame.ini` (the packaged drop pool scans the asset registry, so uncooked apparel never dropped); `CookRulesSpec` lists it. | `feature/S-98-run-measure` |
