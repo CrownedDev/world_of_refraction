@@ -51,6 +51,8 @@ public:
 	int32 GetStartingRunPrisms() const;
 	/** S-33f (D-293.1): the extra cells every member's Gate starting gear may spend. */
 	int32 GetExtraStartCells() const;
+	/** S-100 (Q-S99): the share of Max EP (0-1) a Broken Darkness member starts a run with. */
+	float GetBrokenDarknessStartEPShare() const;
 
 	TArray<FName> Capture() const;
 	void Restore(const TArray<FName> &Saved);

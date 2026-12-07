@@ -24,6 +24,7 @@
 #include "Party/Party.h"
 #include "Pool/PoolSubsystem.h"
 #include "Trial/TrialRunSubsystem.h"
+#include "Hub/VoidMarketSubsystem.h"
 #include "Character/OverCapRules.h"
 #include "Engine/GameInstance.h"
 #include "WoRLog.h"
@@ -205,7 +206,16 @@ void UCharacterDataComponent::BeginPlay()
 
             if (!bAppliedCarriedVitals)
             {
-                CurrentEP = 0;
+                // S-100 (Q-S99): EP kept through a rest (only HP refills); else the run's start: 0, or the Void Market's share.
+                const bool bRestKeptEP = CarriedMember && CarriedMember->CurrentEP != PartyConstants::NO_CARRIED_VITALS;
+                const UGameInstance *RunGI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+                const UTrialRunSubsystem *Run = RunGI ? RunGI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+                const UVoidMarketSubsystem *Market = Run && Run->IsRunActive() ? UVoidMarketSubsystem::Get(this) : nullptr;
+                // TODO: Q-S99 - Crown's "it would default to darkness" is being asked; the pool's element stays the manager's Darkness.
+                CurrentEP = bRestKeptEP ? FMath::Clamp(CarriedMember->CurrentEP, MIN_POOL_VALUE, MaxEP)
+                                        : (Market ? FMath::RoundToInt(MaxEP * Market->GetBrokenDarknessStartEPShare()) : 0);
+                UE_LOG(LogTemp, Log, TEXT("[CharacterDataComponent] %s (Broken Darkness) starts at %d/%d EP (%s)"), *GetNameSafe(Owner), CurrentEP, MaxEP,
+                       bRestKeptEP ? TEXT("kept through a rest") : TEXT("run start"));
             }
         }
 
@@ -518,9 +528,7 @@ void UCharacterDataComponent::ServerGainEnergy(int32 Amount)
     if (!HasServerAuthority() || Amount <= 0)
         return;
 
-    if (bIsBrokenDarkness)
-        return;
-
+    // S-100 (Q-S99): Broken Darkness takes items' and effects' EP too; its turn-start refill stays shut (TurnStartEnergy::Apply).
     if (CharacterData &&
         CharacterData->CharacterClass == ECharacterClass::Resonator &&
         !HasUsableEPTarget())
@@ -528,7 +536,8 @@ void UCharacterDataComponent::ServerGainEnergy(int32 Amount)
         return;
     }
 
-    CurrentEP = FMath::Min(MaxEP, CurrentEP + Amount);
+    // An overloaded Broken Darkness (above MaxEP, ET-30) is never pulled back down by a gain.
+    CurrentEP = FMath::Max(CurrentEP, FMath::Min(MaxEP, CurrentEP + Amount));
     OnEPChanged.Broadcast(CurrentEP, MaxEP);
 }
 

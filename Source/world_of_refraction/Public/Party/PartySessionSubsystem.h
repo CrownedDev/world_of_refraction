@@ -253,7 +253,8 @@ public:
 
 private:
 
-	static void SetMemberVitalsFull(FPartyMember &Member);
+	/** S-100 (Q-S99): bKeepBrokenDarknessEP for a rest or a revive, where a Broken Darkness member keeps its EP (no passive gain). */
+	static void SetMemberVitalsFull(FPartyMember &Member, bool bKeepBrokenDarknessEP = false);
 
 	bool InviteMemberInternal(TSoftClassPtr<ACombatCharacter> PawnClass, UCharacterData *DataOverride = nullptr);
 

@@ -255,6 +255,28 @@ void FVoidMarketSpec::Define()
 		TestTrue(TEXT("an unknown id is kept"), Market->Capture().Contains(FName(TEXT("RenamedRow"))));
 		TestTrue(TEXT("an old save has none"), FWoRSaveData().VoidMarket.Bought.IsEmpty());
 	});
+
+	It("S-100: the Broken Darkness starting EP is the bought rows' percent as a share, never past the whole pool", [this]()
+	{
+		if (!TestTrue(TEXT("setup"), Setup()))
+		{
+			return;
+		}
+		constexpr int32 HALF_POOL_PERCENT = 50;
+		constexpr int32 OVER_POOL_PERCENT = 80;
+		const FName HalfEP(TEXT("VoidBDHalfEP"));
+		const FName MoreEP(TEXT("VoidBDMoreEP"));
+		UVoidMarketData *Data = NewObject<UVoidMarketData>(GetTransientPackage());
+		Data->Upgrades = {MakeRow(HalfEP, EVoidUpgradeKind::BrokenDarknessStartEP, 0, HALF_POOL_PERCENT),
+						  MakeRow(MoreEP, EVoidUpgradeKind::BrokenDarknessStartEP, 0, OVER_POOL_PERCENT, nullptr, HalfEP)};
+		Market->SetDataForTest(Data);
+		TestEqual(TEXT("nothing bought: no starting EP"), Market->GetBrokenDarknessStartEPShare(), 0.0f);
+		Market->Buy(HalfEP, Wallet);
+		TestEqual(TEXT("half the pool"), Market->GetBrokenDarknessStartEPShare(), 0.5f);
+		TestEqual(TEXT("no other upgrade counts"), Market->GetExtraStartCells(), 0);
+		Market->Buy(MoreEP, Wallet);
+		TestEqual(TEXT("capped at the whole pool"), Market->GetBrokenDarknessStartEPShare(), 1.0f);
+	});
 }
 
 #endif
