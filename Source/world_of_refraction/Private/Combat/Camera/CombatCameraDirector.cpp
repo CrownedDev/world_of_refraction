@@ -22,6 +22,7 @@
 #include "Camera/CameraComponent.h"
 #include "Camera/CameraShakeBase.h"
 #include "Camera/PlayerCameraManager.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/ShapeComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/World.h"
@@ -1123,9 +1124,37 @@ bool UCombatCameraDirector::PlayArmBeat(AActor *Caster, const FAction &Action)
 			Party.Add(Member->GetActorLocation());
 		}
 	}
+	// S-107c: frame the whole caster from its capsule (its bounds without one), with the viewer's real vertical view angle
+	FVector BodyCentre = Caster->GetActorLocation();
+	FVector Extent = FVector::ZeroVector;
+	if (const UCapsuleComponent *Capsule = Caster->FindComponentByClass<UCapsuleComponent>())
+	{
+		BodyCentre = Capsule->GetComponentLocation();
+		Extent.Z = Capsule->GetScaledCapsuleHalfHeight();
+	}
+	else
+	{
+		Caster->GetActorBounds(/*bOnlyCollidingComponents=*/true, BodyCentre, Extent);
+	}
+	int32 ViewportX = 0;
+	int32 ViewportY = 0;
+	bool bKeepsHorizontalFov = false;  // the engine's LocalPlayer default (AspectRatio_MaintainYFOV)
+	if (const APlayerController *Viewer = GetViewer())
+	{
+		Viewer->GetViewportSize(ViewportX, ViewportY);
+		if (const ULocalPlayer *Local = Viewer->GetLocalPlayer())
+		{
+			bKeepsHorizontalFov = Local->AspectRatioAxisConstraint == AspectRatio_MaintainXFOV ||
+								  (Local->AspectRatioAxisConstraint == AspectRatio_MajorAxisFOV && ViewportX > ViewportY);
+		}
+	}
+	const float AspectRatio = ViewportY > 0 ? static_cast<float>(ViewportX) / ViewportY : 1.0f;
+	const float VerticalHalfTan = FCombatCameraRules::GetVerticalHalfTan(FCombatCameraRules::DefaultFieldOfView, AspectRatio, bKeepsHorizontalFov);
+	UE_LOG(LogWoRCombat, Log, TEXT("[CameraDirector] Arm beat on %s: half-height %.0f, aspect %.2f, %s FOV kept"), *Caster->GetName(), Extent.Z,
+		   AspectRatio, bKeepsHorizontalFov ? TEXT("horizontal") : TEXT("vertical"));
 	StopShotPattern();
 	ShotCaster = Caster;
-	if (!PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeArmShot(Caster->GetActorLocation(), Party)))
+	if (!PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeArmShot(BodyCentre, Extent.Z, Party, VerticalHalfTan)))
 	{
 		ShotCaster.Reset();
 		return false;
