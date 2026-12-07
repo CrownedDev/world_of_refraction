@@ -26,6 +26,7 @@ namespace
 	constexpr float ROLES_HEAL_AMOUNT = 25.0f;
 	constexpr float ROLES_BUFF_AMOUNT = 0.2f;
 	constexpr int32 ROLES_BUFF_TURNS = 3;
+	constexpr int32 ROLES_REAL_RALLY_TURNS = 2;  // S-108b: DA_Sword_Ability_Rally lasts 2 turns
 	constexpr int32 ROLES_BUFF_SOURCE_ID = 10801;
 	constexpr float ROLES_HURT_SHARE = 0.4f;
 	constexpr float ROLES_MOST_HURT_SHARE = 0.3f;
@@ -223,7 +224,7 @@ void FAIEnemyRolesSpec::Define()
 			TestTrue(TEXT("the heal is a valid action"), Orchestrator->ValidateAction(Heal).bIsValid);
 		});
 
-		It("buffs an ally lacking the buff, never one holding it, and recasts on one with 1 turn left", [this]()
+		It("buffs an ally lacking the buff, never one holding it, and recasts only once it runs out (S-108b)", [this]()
 		{
 			ULoadoutComponent *Warden = SpawnEnemy(ECharacterClass::Caster);
 			ULoadoutComponent *First = SpawnEnemy(ECharacterClass::Generic);
@@ -266,8 +267,12 @@ void FAIEnemyRolesSpec::Define()
 			{
 				return;
 			}
-			GiveRally(Third->GetOwner(), AIConstants::ALLY_BUFF_REFRESH_TURNS_LEFT);
-			TestTrue(TEXT("an ally whose Rally has 1 turn left needs it again"), !AI->AllyHasBuff(Third->GetOwner(), *Rally));
+			// S-108b: a real 2-turn Rally, ticked at the end of the turn it was cast (as the Warden's): held with 1 turn left, needed once gone
+			GiveRally(Third->GetOwner(), ROLES_REAL_RALLY_TURNS);
+			Effects->ProcessEndOfTurnEffects(Third->GetOwner());
+			TestTrue(TEXT("S-108b: a 2-turn Rally after its cast turn's tick (1 left) is still held"), AI->AllyHasBuff(Third->GetOwner(), *Rally));
+			Effects->ProcessEndOfTurnEffects(Third->GetOwner());
+			TestFalse(TEXT("S-108b: after the next tick it has run out: needed again"), AI->AllyHasBuff(Third->GetOwner(), *Rally));
 			TestTrue(TEXT("one with 3 turns left does not"), AI->AllyHasBuff(First->GetOwner(), *Rally));
 		});
 

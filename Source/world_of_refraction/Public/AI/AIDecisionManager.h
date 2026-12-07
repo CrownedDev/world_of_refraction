@@ -275,7 +275,7 @@ private:
     AActor *FindMostHurtAlly(AActor *AIActor, float HPThreshold);
     /** S-108: an ally- or self-target skill (S-107b) with no damage that gives a buff (Rally); heals are the heal branch's. */
     static bool IsAllyBuffSkill(const USkillDataBase &Skill);
-    /** S-108: Ally holds every buff Buff gives, each with more than ALLY_BUFF_REFRESH_TURNS_LEFT turns left (gear's lasting effects do not count). */
+    /** S-108: Ally holds every buff Buff gives, each with more than ALLY_BUFF_REFRESH_TURNS_LEFT (0, S-108b) turns left (gear's lasting effects do not count). */
     bool AllyHasBuff(AActor *Ally, const USkillDataBase &Buff) const;
 
     FAction BuildOffensiveAction(AActor *AIActor, ULoadoutComponent *Loadout, UCharacterDataComponent *CharComp);
