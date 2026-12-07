@@ -187,6 +187,8 @@ struct WORLD_OF_REFRACTION_API FCameraShot
 	FTransform End = FTransform::Identity;
 	float BlendSeconds = 0.0f;
 	float FieldOfView = 90.0f;
+	/** S-113: eased from this to FieldOfView over the blend, so a turn view's narrower lens never snaps; 0: no ease. */
+	float StartFieldOfView = 0.0f;
 	float ShakeScale = 0.0f;
 	float MotionBlur = 0.0f;
 	float DelaySeconds = 0.0f;
@@ -270,6 +272,13 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 
 	// D-074
 	static FTransform ComputeTurnView(ETurnViewStyle Style, const FCombatCameraFrame &Frame, int32 MenuDepth = 0);
+	/** S-113: the turn view's lens, the narrowest from TurnFieldOfViewFloor that still shows from View everyone S-18 fits (every enemy and
+	 *  the hero; the party mates too when they fit at the default), so enemies read as large as the layout allows. */
+	static float ComputeTurnFieldOfView(const FCombatCameraFrame &Frame, const FTransform &View);
+	static constexpr float TurnFieldOfViewFloor = 50.0f;
+	static constexpr float TurnFieldOfViewStep = 5.0f;
+	/** S-113: the share of the frame height a body of HalfHeight centred at BodyCentre fills from View (0 behind the camera). */
+	static float GetHeightShare(const FTransform &View, const FVector &BodyCentre, float HalfHeight, float VerticalHalfTan);
 
 	static constexpr int32 MinTargetsForTargetView = 2;
 
