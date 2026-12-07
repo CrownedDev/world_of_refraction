@@ -606,7 +606,7 @@ namespace CombatCameraDefence
 	// Q-402
 	// TODO: tune in PIE (B-157).
 	constexpr float CameraHeight = 20.0f;
-	constexpr float AimHeight = 50.0f;
+	constexpr float AimHeight = 0.0f;  // S-119: at the fighters' middles (actor locations), so they sit mid-frame; 50 put them ~62% down
 	constexpr float SwingTowardDefendersDegrees = 20.0f;
 	constexpr float WeaponSideSign = 1.0f;
 	constexpr float TwoShotPadding = 150.0f;

@@ -757,6 +757,23 @@ void FCombatCameraSpec::Define()
 				WholeOnScreen(View, FVector::ZeroVector, TEXT("defender"));
 				WholeOnScreen(View, Close, TEXT("attacker"));
 			});
+
+			It("S-119: holds both fighters' middles near the frame's vertical centre, at the strike point and as they stand", [this]()
+			{
+				constexpr float MOST_OFF_CENTRE = 0.1f;  // of the half-frame: 45% to 55% down
+				for (const FVector &Attacker : {FVector(180.0f, 0.0f, 0.0f), FVector(1000.0f, 0.0f, 0.0f)})
+				{
+					const FTransform View = FCombatCameraRules::ComputeDefenceView({FVector::ZeroVector}, Attacker);
+					for (const FVector &Who : {FVector::ZeroVector, Attacker})
+					{
+						FVector2D Screen;
+						const bool bInFront = CameraFraming::ProjectToScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Who, Screen);
+						TestTrue(*FString::Printf(TEXT("attacker at %.0f: %s mid-frame (%.2f of the half-frame off centre)"), Attacker.X,
+												  Who.IsZero() ? TEXT("defender") : TEXT("attacker"), Screen.Y),
+								 bInFront && FMath::Abs(Screen.Y) <= MOST_OFF_CENTRE);
+					}
+				}
+			});
 		});
 
 		It("keeps a shot still while the viewer defends: no shake and no FOV punch (B-402, R10, R11)", [this]()
