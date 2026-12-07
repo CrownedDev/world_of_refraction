@@ -453,7 +453,7 @@ bool UPartySessionSubsystem::InviteMemberInternal(TSoftClassPtr<ACombatCharacter
 		return Benched.CharacterData == Data && Benched.bKeyedByMember == bCopy;
 	});
 	// S-92: the same character can come as another data object (a recruit's built data vs its asset); missing its bench entry here made a second member, benched beside the first
-	if (BenchIndex == INDEX_NONE && !Data->Name.IsEmpty())
+	if (BenchIndex == INDEX_NONE && !Data->Name.IsEmpty() && Data->Name != GetDefault<UCharacterData>()->Name)
 	{
 		BenchIndex = Party->Bench.IndexOfByPredicate([Data, bCopy](const FPartyMember &Benched)
 		{

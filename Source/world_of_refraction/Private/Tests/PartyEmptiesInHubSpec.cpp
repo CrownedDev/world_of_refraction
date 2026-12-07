@@ -106,7 +106,6 @@ void FPartyEmptiesInHubSpec::Define()
 	{
 		if (!TestNotNull(TEXT("party"), Party)) return;
 		Companion->Name = TEXT("Lord");
-		Second->Name = TEXT("Other");
 		const FGuid CompanionId = Party->Members[1].MemberId;
 		PartySession->EmptyToLeader();
 		UCharacterData *SameNameBuilt = FWoRTestWorld::NewCharacterData();
@@ -116,7 +115,8 @@ void FPartyEmptiesInHubSpec::Define()
 		PartySession->EmptyToLeader();
 		TestEqual(TEXT("benched again: two on the bench, not three"), Party->Bench.Num(), 2);
 		UCharacterData *Unnamed = FWoRTestWorld::NewCharacterData();
-		TestTrue(TEXT("an unnamed character takes no bench entry"), InviteAgain(Unnamed) && Party->Members.Last().MemberId != CompanionId && Party->Bench.Num() == 2);
+		TestEqual(TEXT("precondition: both keep the default name"), Unnamed->Name, Second->Name);
+		TestTrue(TEXT("a default-named character takes no other default-named entry"), InviteAgain(Unnamed) && Party->Members.Last().MemberId != CompanionId && Party->Bench.Num() == 2);
 	});
 
 	It("benches a companion dismissed in the hub", [this]()
