@@ -579,21 +579,6 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 			return;
 		}
 
-		if (CurrentSkill->CastArray.IsEmpty())
-		{
-			if (USpellData *AsSpell = Cast<USpellData>(CurrentSkill))
-			{
-				SpawnSpellVFX(CurrentCaster, AsSpell, PendingSpellSize,
-							  PendingSpellTargets, PendingSpellDamage);
-			}
-			return;
-		}
-		if (!CurrentSkill->CastArray.IsValidIndex(Index))
-		{
-			UE_LOG(LogTemp, Warning, TEXT("[Runner] Cast index %d out of range (%d entries)"),
-				   Index, CurrentSkill->CastArray.Num());
-			return;
-		}
 		// S-99: the pending spell fields belong to this cast only when it is that spell. An ability (Force Strike) never sets
 		// them, and a spell that never reached its animation end leaves its targets there (an enemy's spell at our Spirit),
 		// so an ability's projectile flew at our own ally. Others fall back to the action's own targets and damage.
@@ -602,6 +587,23 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 		{
 			UE_LOG(LogWoRCombat, Log, TEXT("[Runner] %s's Cast notify %d ignores %s's stale spell targets (%d)"),
 				   *CurrentCaster->GetName(), Index, *GetNameSafe(PendingSpellCaster), PendingSpellTargets.Num());
+		}
+
+		if (CurrentSkill->CastArray.IsEmpty())
+		{
+			if (USpellData *AsSpell = Cast<USpellData>(CurrentSkill))
+			{
+				SpawnSpellVFX(CurrentCaster, AsSpell, bPendingSpellIsThisCast ? PendingSpellSize : 1.0f,
+							  bPendingSpellIsThisCast ? PendingSpellTargets : TArray<AActor *>(),
+							  bPendingSpellIsThisCast ? PendingSpellDamage : 0);
+			}
+			return;
+		}
+		if (!CurrentSkill->CastArray.IsValidIndex(Index))
+		{
+			UE_LOG(LogTemp, Warning, TEXT("[Runner] Cast index %d out of range (%d entries)"),
+				   Index, CurrentSkill->CastArray.Num());
+			return;
 		}
 		DispatchSpellCast(CurrentCaster, CurrentSkill, ActionElement, CurrentSkill->CastArray[Index],
 						  bPendingSpellIsThisCast ? PendingSpellSize : 1.0f,
