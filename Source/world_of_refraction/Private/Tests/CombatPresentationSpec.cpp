@@ -106,6 +106,18 @@ void FCombatPresentationSpec::Define()
 			TestTrue(TEXT("a copy"), Copy->IsCosmeticOnly());
 			TestTrue(TEXT("its target"), Copy->GetTarget() == Target);
 			TestTrue(TEXT("from the caster"), Copy->GetActorLocation().Equals(Caster->GetActorLocation(), 1.0f));
+			// S-112: the copy leaves from where the server's projectile left (the casting hand)
+			const FVector Hand(40.0f, 25.0f, 130.0f);
+			FCosmeticProjectileLaunch FromHand = Launch;
+			FromHand.Origin = Hand;
+			FromHand.bHasOrigin = true;
+			ASkillProjectile *HandCopy = World->SpawnActor<ASkillProjectile>();
+			if (TestNotNull(TEXT("S-112 setup"), HandCopy))
+			{
+				HandCopy->InitializeCosmetic(Caster, FromHand);
+				TestTrue(TEXT("S-112: the copy starts at the server's hand"), HandCopy->GetActorLocation().Equals(Hand, 1.0f));
+				TestTrue(TEXT("S-112: and passes it on"), HandCopy->MakeCosmeticLaunch().Origin.Equals(Hand, 1.0f));
+			}
 			const USphereComponent *HitBox = Copy->FindComponentByClass<USphereComponent>();
 			TestTrue(TEXT("touches nothing"), HitBox && HitBox->GetCollisionEnabled() == ECollisionEnabled::NoCollision);
 			const FCosmeticProjectileLaunch Back = Copy->MakeCosmeticLaunch();
