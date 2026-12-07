@@ -1130,6 +1130,7 @@ FCombatCameraFrame UCombatCameraDirector::BuildFrame(AActor *Focus, const FVecto
 
 	FCombatCameraFrame Frame;
 	Frame.Focus = FocusAt;
+	Frame.FocusHalfHeight = GetBodyFit(*Focus).HalfHeight;  // S-117
 	const FVector ViewerSide = Centre(LocalCombatants, Frame.Focus);
 	const FVector OtherSide = Centre(OpposingCombatants, Frame.Focus + FVector::ForwardVector);
 	Frame.TowardEnemies = (OtherSide - ViewerSide).GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
@@ -1433,7 +1434,7 @@ FString UCombatCameraDirector::GetCinematicWindowString() const
 
 float UCombatCameraDirector::GetTurnFieldOfView(const UCombatCameraComponent *Camera, const FCombatCameraFrame &Frame, const FTransform &View) const
 {
-	const float Fov = FCombatCameraRules::ComputeTurnFieldOfView(Frame, View);
+	const float Fov = FCombatCameraRules::ComputeTurnFieldOfView(Frame, View, TurnViewStyle == ETurnViewStyle::OverTheShoulder);
 	TArray<const AActor *> Framed;
 	for (const AActor *Actor : LocalCombatants)
 	{
