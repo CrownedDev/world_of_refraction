@@ -155,6 +155,12 @@ void AWoRHubController::BuildCodeFieldActions()
 		FieldKeysContext->MapKey(FieldFlyVerticalAction, EKeys::Gamepad_RightThumbstick)
 			.Modifiers.Add(NewObject<UInputModifierNegate>(FieldKeysContext));
 	}
+	// S-101: E / X reach Interact from code too; the packaged game had no Blueprint mapping for it (InputMap.md)
+	if (InteractAction)
+	{
+		FieldKeysContext->MapKey(InteractAction, EKeys::E);
+		FieldKeysContext->MapKey(InteractAction, EKeys::Gamepad_FaceButton_Left);
+	}
 	Mappings->AddMappingContext(FieldKeysContext, WoRInputPriority::FIELD_KEYS);
 	UE_LOG(LogWoR, Log, TEXT("%s Field keys made in code (no IA_Field_* assets): %d mappings in %s"), LOG_TAG,
 		   FieldKeysContext->GetMappings().Num(), *FIELD_KEYS_CONTEXT_NAME.ToString());
