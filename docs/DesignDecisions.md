@@ -3507,6 +3507,24 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Answer (reference-backed default, Claude cloud, 2026-11-30; Crown may veto):** a placeholder name (empty, "Default", or the raw "Loadout" + digits) reads "Loadout N" by its place; a lone loadout shows no "(1 of 1)"; with two or more, "{name} ({i} of {n})" stays. Reference: Persona 5 and Elden Ring's equipment presets show a number for an unnamed preset and no count for a single one. "Innate (1 of 1)" on a Generic is an authored name, left alone (data, not code).
 **Notes for Claude:** `WoRLoadoutScreen::FormatLoadoutTitle`; B-574a.
 
+### Q-S79 — Boss phases: a fair boss turn, a fair heal, one threat per phase
+**Status:** ANSWERED (the brain's calls a to e, 2026-12-07; Crown may change) · **Raised:** 2026-12-06 (S-79, slice baseline: the Fire Lord wiped the party in 11 turns) · **Changes:** PA-35c, PA-35d
+**Question:** the Fire Lord's second phase stacked threats, its group spells hit one target at full single-target damage, and its once-per-fight heal fired on the phase's first turn. What keeps a boss turn survivable?
+**Answer:**
+1. **(a) The AI's group skills hit the whole group** (bug fix): an enemy's skill with TargetCount All, aimed at a foe, hits every living foe, the chosen one first, as the player's does (`UAIDecisionManager::ExpandGroupTargets`, called in `ExecuteDecision`).
+2. **(b) No global split rule.** Group spells are authored lower per target, in the data, as the player's are (this game: Tidal Wave 30 per target beside Ice Lance 120, about 0.25x). For the editor: **Immolation about 55 per target** (0.25 to 0.3 of its single-target ~200) and **Flame Wave at 0.28x its current BaseDamage**, so two group casts plus the boss's power stay under the cap below for a 130-HP member (78).
+3. **(c) A boss turn deals one target at most 60% of its max HP** (`CombatConstants::BOSS_TURN_DAMAGE_CAP_SHARE`), Boss rank only, its own side excluded, tracked per target and reset at every turn start (`ACombatOrchestrator::CapBossTurnDamage`, called in `UActionExecutor::ApplyHit` after absorbs, before the damage lands). **Reference:** Expedition 33 and Final Fantasy XVI bosses telegraph and pace their big hits so a full-HP character survives one turn; one-turn wipes are the most criticised boss design.
+4. **(d) The boss's one self-heal restores at most 15% of its max HP** (`BOSS_HEAL_CAP_SHARE`, `UCharacterDataComponent::SetFightHealCap`, set at the boss's turn start; it caps every heal on the boss), **still once per fight**. **Checked:** yes, the Hard 0.40 heal line fires the moment phase 2 starts whenever the phase line is at or under 40% HP. So the heal is held from the moment a phase is reached through the boss's first turn of that phase (`CanSelfHeal` / `IsBossHealHeld`); it may heal from its next turn.
+5. **(e) One new threat per phase, a data note:** a phase raises the AI (AggressionSteps) **or** adds skills **or** changes element, not several. `UBossData::PrintBossData` (and its data string) warns when a phase stacks AggressionSteps with added skills or an element change (`GetPhaseStackWarning`). The editor sets the Fire Lord's phases to match: phase 2's one threat is its element change or its added skills (the editor picks), with AggressionSteps 0.
+**Balance sim (`WoR.Balance`, nightly):** see the S-79 hand-off for the numbers; the sim's synthetic boss has no phases, heals or group skills, so it checks the overall win-rate band only.
+**Notes for Claude:** spec `WoR.Boss.TurnCaps`. Limits: the cap covers direct hits only (not DoT ticks or status-break damage); two bosses share one per-target tally; a hit Last Stand or an absorber then negates still counts toward the cap.
+
+### Q-S79b — A boss phase's element change moves its resistance too
+**Status:** ANSWERED (approved by the reference-backed default; the brain, 2026-12-07; Crown may change) · **Raised:** 2026-12-07 (S-79)
+**Question:** a phase that changes the boss's element changed its spells but not its resistance row. Should it?
+**Answer:** yes, the resistance row follows the fight element (`ClassInnateResistanceTable` reads `GetDisplayElement`). **Reference:** Final Fantasy's Barrier Change bosses swap their weakness with their element; players read the new element as the new weakness.
+**Notes for Claude:** spec `WoR.Boss.Phases` (the element case).
+
 ### Q-S85 — The Prism pile lies inside the winner's reach
 **Status:** ANSWERED (approved by the reference-backed default; the brain, 2026-12-07; Crown may change) · **Raised:** 2026-12-07 (S-85, the editor's run) · **Changes:** ER-12
 **Question:** the pile lies where the fight began (D-160), inside the reach of the enemy that won, so walking to it restarted the same fight, twice. Move the pile, or hold the fight back?
