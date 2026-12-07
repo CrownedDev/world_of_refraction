@@ -55,6 +55,7 @@ private:
 	ELogVerbosity::Type SavedLogEffects = ELogVerbosity::Log;
 	ELogVerbosity::Type SavedLogAI = ELogVerbosity::Log;
 	bool bRunning = false;
+	bool bRegistryScanned = false;
 };
 
 #endif

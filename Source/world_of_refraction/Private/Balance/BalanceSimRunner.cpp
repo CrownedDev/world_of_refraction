@@ -4,6 +4,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "HAL/IConsoleManager.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Balance/BalanceArchetypes.h"
 #include "Balance/BalanceSimRecorder.h"
 #include "Combat/CombatControl.h"
@@ -169,8 +170,8 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	UCharacterData *EnemyData = Matchup.EnemyAsset.IsEmpty() ? nullptr : LoadObject<UCharacterData>(nullptr, *Matchup.EnemyAsset);
 	if (!bRunning || !Orchestrator || (!EnemyArchetype && !EnemyData))
 	{
-		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] %s: not running or unknown enemy archetype %s"), *Matchup.Id.ToString(),
-			   *Matchup.Enemy.ToString());
+		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] %s: not running, or no enemy archetype %s / enemy asset '%s'"), *Matchup.Id.ToString(),
+			   *Matchup.Enemy.ToString(), *Matchup.EnemyAsset);
 		return Failed;
 	}
 
@@ -383,6 +384,11 @@ AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data)
 		Owned->InitializeFromCharacterData(Data);  // its authored Inventory asset: weapon, spells, loadouts
 		Loadout->InitializeFromCharacterData(Data, Owned);
 		Loadout->NotifyActiveWeaponChanged();
+	}
+	if (!bRegistryScanned)
+	{
+		FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().SearchAllAssets(/*bSynchronousSearch=*/true);  // FindFor reads it; headless has not scanned
+		bRegistryScanned = true;
 	}
 	if (UBossData *Boss = UBossData::FindFor(Data))
 	{

@@ -6,6 +6,7 @@
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "AssetRegistry/AssetRegistryModule.h"
+#include "Modules/ModuleManager.h"
 #include "Balance/BalanceArchetypes.h"
 #include "Balance/BalanceSimRunner.h"
 #include "Character/CharacterData.h"
@@ -35,7 +36,7 @@ void FBalanceFireLordSpec::Define()
 		const FBalanceMatchup Matchup = BalanceArchetypes::FireLordMatchup();
 		const UCharacterData *FireLord = LoadObject<UCharacterData>(nullptr, *Matchup.EnemyAsset);
 		if (!TestNotNull(TEXT("the Fire Lord's data loads"), FireLord)) return;
-		FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().SearchAllAssets(/*bSynchronousSearch=*/true);  // FindFor reads the registry; a headless run has not scanned it
+		FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().SearchAllAssets(/*bSynchronousSearch=*/true);  // FindFor reads the registry; a headless run has not scanned it (the runner scans too)
 		const UBossData *Boss = UBossData::FindFor(FireLord);
 		TestNotNull(TEXT("the Fire Lord has boss data"), Boss);
 		AddInfo(FString::Printf(TEXT("Fire Lord MaxHealth %d; %s"), FireLord->MaxHealth, Boss ? *Boss->GetBossDataString() : TEXT("no boss data")));
