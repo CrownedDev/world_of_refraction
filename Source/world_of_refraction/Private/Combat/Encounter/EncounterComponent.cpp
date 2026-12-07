@@ -404,6 +404,9 @@ void UEncounterComponent::OnJoinWindowExpired()
 		CaughtTeams.Add(Encounter->GetOwnTeam());
 		CaughtIds.Add(Encounter->GetEncounterId());
 		FightDifficulty = FMath::Max(FightDifficulty, Encounter->GetFightAIDifficulty(TrialDifficulty));
+		// S-108b: an encounter's own override is level data, not the Gate
+		UE_CLOG(Encounter->bOverrideAIDifficulty, LogTemp, Log, TEXT("[EncounterComponent] %s overrides its AI tier to %s"),
+				*GetNameSafe(Encounter->GetOwner()), *UEnum::GetValueAsString(Encounter->Difficulty));
 		FightRank = HarderEncounterRank(FightRank, Encounter->Rank);
 	}
 	TArray<int32> TeamOfMember;
@@ -466,6 +469,8 @@ void UEncounterComponent::OnJoinWindowExpired()
 	TrialRun->SetPendingFirstStrike(PendingFirstStrike);
 	TrialRun->SetPendingFieldStrike(PendingFieldStrike);
 	TrialRun->SetPendingZone(AEnemyZone::FindZoneAt(GetWorld(), ArenaCenter));
+	UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s: fight AI %s (trial %s, the highest caught team wins)"), *GetOwner()->GetName(),
+		   *UEnum::GetValueAsString(FightDifficulty), *UEnum::GetValueAsString(TrialDifficulty));  // S-108b
 	TrialRun->EnterEncounter(ActiveTrial, BattlePartyData, OpposingPartyData, FightDifficulty, FightRank);
 	if (!TrialRun->HasPendingEncounter())
 	{
