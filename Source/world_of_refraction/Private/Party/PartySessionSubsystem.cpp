@@ -291,8 +291,10 @@ UParty *UPartySessionSubsystem::RestoreLocalParty(const FText &DisplayName, bool
 	}
 	Parties.Add(Restored);
 
-	UE_LOG(LogTemp, Log, TEXT("[PartySession] Restored saved party '%s' (%d members)"),
-		   *Restored->DisplayName.ToString(), Restored->GetMemberCount());
+	// S-120: a party saved before its leader joined (the menu level) has no name yet; SetLeader gives it the leader's
+	UE_LOG(LogTemp, Log, TEXT("[PartySession] Restored saved party %s (%d members)"),
+		   Restored->DisplayName.IsEmpty() ? TEXT("(no name yet: the leader's comes when they join)") : *FString::Printf(TEXT("'%s'"), *Restored->DisplayName.ToString()),
+		   Restored->GetMemberCount());
 	OnPartyChanged.Broadcast(Restored);
 	return Restored;
 }
