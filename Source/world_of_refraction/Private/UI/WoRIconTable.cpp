@@ -51,10 +51,12 @@ namespace WoRIconTableBuild
 		TArray<FString> Missing;
 		for (int32 Index = 0; Enum && Index < Enum->NumEnums() - 1; ++Index)
 		{
+#if WITH_METADATA // enum metadata is editor-only; a packaged game's debug line lists hidden entries too
 			if (Enum->HasMetaData(TEXT("Hidden"), Index))
 			{
 				continue;
 			}
+#endif
 			const KeyType Key = static_cast<KeyType>(Enum->GetValueByIndex(Index));
 			const ValueType *Icon = Icons.Find(Key);
 			(Icon && IsSet(*Icon) ? Set : Missing).Add(Enum->GetNameStringByIndex(Index));

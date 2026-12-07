@@ -21,6 +21,13 @@ A packaged build cooks only what the maps and their assets reference. This game 
 - **Packaging settings** (`[/Script/UnrealEd.ProjectPackagingSettings]`): `MapsToCook` lists the five levels (travel opens them by name: `HubLevel`, the trials' `Level` / `EncounterLevel`); `DirectoriesToAlwaysCook` the player-form meshes `AWoRPlayerState` loads by path.
 - **Check:** `WoR.Packaging.CookRules` (`Tests/CookRulesSpec.cpp`) fails when a listed type has no AlwaysCook rule. A new scanned or path-loaded type goes in that list and in `DefaultGame.ini`.
 
+## Packaged build for measuring (S-95)
+- `bash Scripts/ue/package.sh` runs RunUAT BuildCookRun (build, cook, stage, pak, archive) for a Development Win64 build of the game target. Run it from the checkout that has every content pack: the git-ignored packs (`Fab`, `StylizedCrystals`, `FantasyRPGVFXPack`, `Paragon*`) are not in a fresh worktree, and their references then cook as missing.
+- Output: `WOR_PACKAGE_DIR` (default `WoR_Packages/Development/Windows` beside the main checkout, outside the repo). The log is `Saved/ClaudeLogs/package.log`; the script prints the time, errors, warnings by kind, missing packages by folder, the size and the exe.
+- `Play_1080p.bat` in the output launches 1920x1080 windowed with `wor.Perf.FightReport 1` and `wor.Perf.HitchLog 1` (`-ExecCmds`, read after the first map loads) and writes its log to `RunLogs/world_of_refraction.log` beside the game (`-abslog`), so `[FightPerf]` / `[Hitch]` lines land there.
+- `WOR_PACKAGE_ARGS` adds BuildCookRun arguments (`-iterate` for an iterative cook).
+- The game target does not compile editor-only engine calls: guard them with `WITH_EDITOR` (or `WITH_METADATA` for enum/class metadata). The editor build never shows these errors; a package run does.
+
 ## PSO cache (desktop step)
 UE 5.8 precaches PSOs at load by default (`r.PSOPrecaching`), which removes most first-use hitches. If a packaged Development build still hitches on the first fight's effects, record a bundled cache:
 1. Package Development with **Share Material Shader Code** and **Shared Material Native Libraries** on (Project Settings > Packaging).
@@ -41,3 +48,4 @@ UE 5.8 precaches PSOs at load by default (`r.PSOPrecaching`), which removes most
 | Date | Change | Branch |
 |---|---|---|
 | 2026-11-08 | B-278 (CC part): AlwaysCook rules for the scanned / path-loaded types, `MapsToCook`, the player-form mesh directory, `CookRulesSpec`, the PSO steps. The packaged run is the desktop step. | `feature/B-278-asset-manager-rules-cloud` (UNBUILT) |
+| 2026-12-07 | S-95: `Scripts/ue/package.sh` (Development Win64 package outside the repo, `Play_1080p.bat` with the perf CVars and its own log); two editor-only calls guarded so the game target compiles (`FightEffectPreload` external actors, `WoRIconTable` enum metadata). | `chore/S-95-package-script` |
