@@ -18,6 +18,7 @@ namespace
 	const FName SimPresetQuick(TEXT("quick"));
 	const FName SimPresetNightly(TEXT("nightly"));
 	const FName SimPresetFull(TEXT("full"));
+	const TCHAR *SimFireLordAsset = TEXT("/Game/Data/Trials/Bosses/DA_Character_FireLord_TrialBoss.DA_Character_FireLord_TrialBoss");
 
 	const FName SimEarlyGenericF(TEXT("P-EarlyGenericF"));
 	const FName SimMidResonatorC(TEXT("P-MidResonatorC"));
@@ -209,6 +210,13 @@ FBalanceMatchup BalanceArchetypes::ParityStatusMatchup()
 {
 	return MakeSimMatchup(TEXT("ParityStatus"), {SimStatusBuilder, SimStatusBuilder, SimStatusBuilder}, SimEnemyC, EEncounterRank::Normal,
 						  EAIDifficulty::Medium);
+}
+
+FBalanceMatchup BalanceArchetypes::FireLordMatchup()
+{
+	FBalanceMatchup Matchup = MakeSimMatchup(TEXT("FireLord"), SimEarlyParty(), SimEnemyF, EEncounterRank::Boss, EAIDifficulty::Easy);
+	Matchup.EnemyAsset = SimFireLordAsset;
+	return Matchup;
 }
 
 int32 BalanceArchetypes::PresetFights(FName Name)
