@@ -34,6 +34,8 @@ namespace
 {
 	TArray<FString> GHitchNotes;
 	FString GLastHitchNote;
+	double GLastHitchNoteSeconds = 0.0;
+	bool GGarbageCollecting = false;  // S-120: between the engine's pre- and post-collect calls
 	double GHitchLastFrameSeconds = 0.0;
 	FDelegateHandle GPerfFrameHandle;
 	bool GHitchLogOn = false;
@@ -118,7 +120,12 @@ namespace
 		FCoreUObjectDelegates::PreLoadMap.AddLambda([](const FString &Map) { WoRHitchLog::Note(TEXT("engine: map load ") + Map); });
 		FCoreUObjectDelegates::PostLoadMapWithWorld.AddLambda([](UWorld *World)
 															  { WoRHitchLog::Note(TEXT("engine: map loaded ") + GetNameSafe(World)); });
-		FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([]() { WoRHitchLog::Note(TEXT("engine: garbage collection")); });
+		FCoreUObjectDelegates::GetPreGarbageCollectDelegate().AddLambda([]()
+		{
+			GGarbageCollecting = true;
+			WoRHitchLog::Note(TEXT("engine: garbage collection"));
+		});
+		FCoreUObjectDelegates::GetPostGarbageCollect().AddLambda([]() { GGarbageCollecting = false; });
 	}
 
 	void OnPerfFrame()
@@ -129,10 +136,17 @@ namespace
 		if ((GHitchLogOn || GFightActive) && FrameMs > WoRFrameTime::STUTTER_FRAME_MS)
 		{
 			AddEngineContext(GHitchNotes);
+			if (GGarbageCollecting)
+			{
+				GHitchNotes.Add(TEXT("engine: garbage collection still running"));
+			}
 		}
 		if (GHitchLogOn)
 		{
-			const FString Line = WoRHitchLog::FormatHitch(FrameMs, GHitchNotes, GLastHitchNote);
+			// S-120: "last" is from an earlier frame, not this one; its age says how far back
+			const FString LastNote = GLastHitchNote.IsEmpty() ? FString()
+															  : FString::Printf(TEXT("%s, %.1f s before"), *GLastHitchNote, Now - GLastHitchNoteSeconds);
+			const FString Line = WoRHitchLog::FormatHitch(FrameMs, GHitchNotes, LastNote);
 			if (!Line.IsEmpty())
 			{
 				UE_LOG(LogWoR, Log, TEXT("%s"), *Line);
@@ -145,6 +159,7 @@ namespace
 		if (!GHitchNotes.IsEmpty())
 		{
 			GLastHitchNote = GHitchNotes.Last();
+			GLastHitchNoteSeconds = Now;
 		}
 		GHitchNotes.Reset();
 		GAgentShotThisFrame = false;
