@@ -115,6 +115,10 @@ public:
 	/** A damage number or a word (S-10: "Dodged") rising over Target from the shared pool. */
 	void ShowFloatingText(AActor *Target, const FCombatHitShown &Hit, const FDamageNumberStyle &Style);
 
+	/** S-121: a turn that starts with the fighter who took the turn before it (a first-strike opening round, a bonus turn)
+	 *  floats "Again" over it, so a repeat turn doesn't read as a lost End Turn. */
+	void NoteTurnStart(AActor *Actor);
+
 	int32 GetLiveDamageNumberCount() const;
 	const TArray<FBattleDamageNumber> &GetDamageNumbers() const { return DamageNumbers; }
 
@@ -268,6 +272,7 @@ private:
 	bool bBound = false;
 	int32 CurrentTurnNumber = 1;
 	int32 LastActingPartyCard = INDEX_NONE;
+	TWeakObjectPtr<AActor> LastTurnActor;  // S-121
 
 	TWeakObjectPtr<USkillEffectManager> BoundEffects;
 	TWeakObjectPtr<UTurnStateComponent> BoundTurnState;
