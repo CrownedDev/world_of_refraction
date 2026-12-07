@@ -150,6 +150,12 @@ public:
     UPROPERTY(Transient, BlueprintReadOnly, Category = "Combat")
     EAIDifficulty AISeatDifficulty = EAIDifficulty::Medium;
 
+    /** Per-fight (S-79): a boss phase's element change replaces the innate element for the rest of the fight. */
+    void SetFightElement(ESpellElement Element);
+
+    /** The innate element in this fight: a boss phase's change (S-79), else the character's own InnateElement. */
+    ESpellElement GetFightInnateElement() const;
+
     /** Runtime "is currently BD" state — the SOLE authority for BD-ness (direct model). (D-059) */
     UPROPERTY(ReplicatedUsing = OnRep_bIsBrokenDarkness, VisibleAnywhere, BlueprintReadOnly, Category = "Combat|BrokenDarkness")
     bool bIsBrokenDarkness = false;
@@ -538,6 +544,13 @@ public:
 private:
     FWoRPoolLayers MaxHPLayers;
     FWoRPoolLayers MaxEPLayers;
+
+    // S-79
+    UPROPERTY(Replicated, Transient)
+    bool bHasFightElement = false;
+
+    UPROPERTY(Replicated, Transient)
+    ESpellElement FightElement = ESpellElement::None;
 
 
     // D-102

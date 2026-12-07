@@ -280,6 +280,8 @@ void UCharacterDataComponent::GetLifetimeReplicatedProps(TArray<FLifetimePropert
     DOREPLIFETIME(UCharacterDataComponent, CurrentEP);
     DOREPLIFETIME(UCharacterDataComponent, MaxHP);
     DOREPLIFETIME(UCharacterDataComponent, MaxEP);
+    DOREPLIFETIME(UCharacterDataComponent, bHasFightElement);  // S-79
+    DOREPLIFETIME(UCharacterDataComponent, FightElement);
     DOREPLIFETIME(UCharacterDataComponent, CurrentActions);
     DOREPLIFETIME(UCharacterDataComponent, SkillsUsedThisTurn);  // Q-170j
     // D-282
@@ -661,7 +663,22 @@ bool UCharacterDataComponent::IsBrokenDarkness() const
 
 ESpellElement UCharacterDataComponent::GetDisplayElement() const
 {
-    return CharacterData ? CharacterData->GetElement() : ESpellElement::Generic;
+    return CharacterData && CharacterData->IsCaster() ? GetFightInnateElement() : ESpellElement::Generic;
+}
+
+void UCharacterDataComponent::SetFightElement(ESpellElement Element)
+{
+    bHasFightElement = true;
+    FightElement = Element;
+}
+
+ESpellElement UCharacterDataComponent::GetFightInnateElement() const
+{
+    if (bHasFightElement)
+    {
+        return FightElement;
+    }
+    return CharacterData ? CharacterData->InnateElement : ESpellElement::Generic;
 }
 
 void UCharacterDataComponent::ServerSetBrokenDarkness(bool bNewState)
