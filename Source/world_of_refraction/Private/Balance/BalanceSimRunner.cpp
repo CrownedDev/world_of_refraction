@@ -4,9 +4,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "HAL/IConsoleManager.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Balance/BalanceArchetypes.h"
 #include "Balance/BalanceSimRecorder.h"
 #include "Combat/CombatControl.h"
+#include "Combat/Boss/BossData.h"
+#include "Combat/Boss/BossPhaseComponent.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/Encounter/EnemyZone.h"
 #include "Equipment/Crystals/FCrystalId.h"
@@ -164,10 +167,11 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	Failed.Seed = Seed;
 	Failed.bGAS = bUseGAS;
 	const FBalanceArchetype *EnemyArchetype = BalanceArchetypes::Find(Matchup.Enemy);
-	if (!bRunning || !Orchestrator || !EnemyArchetype)
+	UCharacterData *EnemyData = Matchup.EnemyAsset.IsEmpty() ? nullptr : LoadObject<UCharacterData>(nullptr, *Matchup.EnemyAsset);
+	if (!bRunning || !Orchestrator || (!EnemyArchetype && !EnemyData))
 	{
-		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] %s: not running or unknown enemy archetype %s"), *Matchup.Id.ToString(),
-			   *Matchup.Enemy.ToString());
+		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] %s: not running, or no enemy archetype %s / enemy asset '%s'"), *Matchup.Id.ToString(),
+			   *Matchup.Enemy.ToString(), *Matchup.EnemyAsset);
 		return Failed;
 	}
 
@@ -183,7 +187,7 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	TArray<AActor *> Enemies;
 	for (int32 Index = 0; Index < Matchup.EnemyCount; ++Index)
 	{
-		if (AActor *Enemy = SpawnArchetype(*EnemyArchetype))
+		if (AActor *Enemy = EnemyData ? SpawnRealEnemy(EnemyData) : SpawnArchetype(*EnemyArchetype))
 		{
 			ApplyEnemyStrength(Enemy, Matchup);
 			Enemies.Add(Enemy);
@@ -210,7 +214,8 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	Orchestrator->StartCombat(Party, Enemies, Matchup.Difficulty);
 
 	int32 Ticks = 0;
-	while (!Recorder->FinalState.IsSet() && Orchestrator->GetCombatState() == ECombatState::InProgress && Ticks < FIGHT_TICK_CAP)
+	const int32 TickCap = EnemyData ? REAL_ENEMY_FIGHT_TICK_CAP : FIGHT_TICK_CAP;
+	while (!Recorder->FinalState.IsSet() && Orchestrator->GetCombatState() == ECombatState::InProgress && Ticks < TickCap)
 	{
 		TestWorld->Tick();
 		++Ticks;
@@ -221,7 +226,8 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	Record.Outcome = OutcomeOf(Recorder->FinalState.Get(Orchestrator->GetCombatState()));
 	if (Record.Outcome == EBalanceFightOutcome::Stalled && Orchestrator->GetCombatState() == ECombatState::InProgress)
 	{
-		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] stalled: %s (replay with wor.Battle.Seed %d)"), *Record.ToString(), Seed);
+		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] stalled: %s (replay with wor.Battle.Seed %d); last action: %s; turn of %s, waiting on an async action %d"),
+			   *Record.ToString(), Seed, *Recorder->LastAction, *GetNameSafe(Orchestrator->GetCurrentActor()), Orchestrator->IsWaitingForAsyncAction());
 		Orchestrator->ForceEndCombat();
 	}
 	TestWorld->Tick(SIM_SETTLE_FRAMES);
@@ -359,6 +365,43 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 		}
 		Loadout->NotifyActiveWeaponChanged();
 	}
+	return Actor;
+}
+
+AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data)
+{
+	// S-91: as BattleGameMode does, less the rolled kit and the fight-start boss triggers
+	ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, nullptr, /*bAIControlled=*/true);
+	AActor *Actor = Loadout ? Loadout->GetOwner() : nullptr;
+	if (!Actor)
+	{
+		return nullptr;
+	}
+	FightActors.Add(Actor);
+	FWoRTestWorld::AddEffectMirror(Actor);
+	if (UInventoryComponent *Owned = Actor->FindComponentByClass<UInventoryComponent>())
+	{
+		Owned->InitializeFromCharacterData(Data);  // its authored Inventory asset: weapon, spells, loadouts
+		Loadout->InitializeFromCharacterData(Data, Owned);
+		Loadout->NotifyActiveWeaponChanged();
+	}
+	if (!bRegistryScanned)
+	{
+		FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get().SearchAllAssets(/*bSynchronousSearch=*/true);  // FindFor reads it; headless has not scanned
+		bRegistryScanned = true;
+	}
+	if (UBossData *Boss = UBossData::FindFor(Data))
+	{
+		FWoRTestWorld::AddComponent<UBossPhaseComponent>(Actor)->Setup(Boss);
+	}
+	const UInventoryComponent *Inventory = Actor->FindComponentByClass<UInventoryComponent>();
+	const FCombatLoadout *Active = Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)
+									   ? &Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex]
+									   : nullptr;
+	UE_LOG(LogWoR, Display, TEXT("[BalanceSim] real enemy %s: boss data %s, weapon %s, innate spells %d, rings %d"), *Data->GetName(),
+		   Actor->FindComponentByClass<UBossPhaseComponent>() ? TEXT("yes") : TEXT("none"),
+		   Active ? *GetNameSafe(Active->PrimaryWeapon.WeaponEntry.Weapon) : TEXT("none"), Active ? Active->InnateSpells.Num() : 0,
+		   Active ? Active->RingLoadout.Num() : 0);
 	return Actor;
 }
 

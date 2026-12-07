@@ -12,6 +12,8 @@
 #include "Combat/Boss/BossPhaseComponent.h"
 #include "Combat/CombatConstants.h"
 #include "Combat/CombatOrchestrator.h"
+#include "Inventory/InventoryComponent.h"
+#include "Loadout/LoadoutComponent.h"
 #include "Skills/Definitions/SpellData.h"
 
 namespace
@@ -124,7 +126,9 @@ void FBossTurnCapsSpec::Define()
 		{
 			return;
 		}
+		TestTrue(TEXT("no fight in progress: the first orchestrator (S-91)"), ACombatOrchestrator::FindCurrent(TestWorld->GetWorld()) == Orchestrator);
 		Second->StartCombat({Hero}, {Boss});
+		TestTrue(TEXT("the fight in progress, not the first in the world (S-91)"), ACombatOrchestrator::FindCurrent(TestWorld->GetWorld()) == Second);
 		Second->SetEnemyRank(Boss, EEncounterRank::Boss);
 		Second->NoteBossTurnStart(Boss);
 		HeroHP->ServerSetHP(HeroHP->MaxHP);
@@ -139,6 +143,23 @@ void FBossTurnCapsSpec::Define()
 		TestEqual(TEXT("the overkill hit stops at the cap"), HeroHP->MaxHP - HeroHP->CurrentHP,
 				  FMath::FloorToInt(HeroHP->MaxHP * CombatConstants::BOSS_TURN_DAMAGE_CAP_SHARE));
 		Second->ForceEndCombat();
+	});
+
+	It("S-91: an owner with no weapon or ring passes the loadout check (a hub Spirit's no-primary warning was noise)", [this]()
+	{
+		AActor *Spirit = TestWorld->GetWorld()->SpawnActor<AActor>();
+		UInventoryComponent *Inv = Spirit ? NewObject<UInventoryComponent>(Spirit) : nullptr;
+		ULoadoutComponent *Loadout = Spirit ? NewObject<ULoadoutComponent>(Spirit) : nullptr;
+		if (!TestTrue(TEXT("a loadout and an inventory"), Loadout && Inv))
+		{
+			return;
+		}
+		Spirit->AddInstanceComponent(Inv);
+		Inv->RegisterComponent();
+		Spirit->AddInstanceComponent(Loadout);
+		Loadout->RegisterComponent();
+		Inv->SavedLoadouts.SetNum(1);
+		TestTrue(TEXT("nothing to check, so it passes"), Loadout->ValidateLoadout(0, Inv));
 	});
 
 	It("Q-S79d: no self-heal on the boss's first turn of a phase, then one heal of at most 15% of max HP, still once per fight", [this]()

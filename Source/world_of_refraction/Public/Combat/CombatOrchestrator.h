@@ -193,6 +193,10 @@ public:
 
 	static float GetIdleTurnSeconds();
 
+	/** S-91: the orchestrator whose fight is in progress, else the first in the world (a HUD built as its fight starts).
+	 *  Not GetActorOfClass: an ended or placed idle orchestrator first in the world hid the live fight (S-90). */
+	static ACombatOrchestrator *FindCurrent(const UWorld *World);
+
 	// D-042, Q-149
 	static ECombatRow GetPlaceholderEnemyStartRow(const AActor *Enemy);
 

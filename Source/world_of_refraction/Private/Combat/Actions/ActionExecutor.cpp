@@ -3239,19 +3239,6 @@ void UActionExecutor::ProcessPostCastBySource(AActor *Caster, USpellData *Spell,
 
 namespace
 {
-	/** S-90: the fight in progress, not the first orchestrator in the world (an idle one there skipped the boss turn cap). */
-	ACombatOrchestrator *FindFightInProgress(UWorld *World)
-	{
-		for (TActorIterator<ACombatOrchestrator> It(World); It; ++It)
-		{
-			if (It->GetCombatState() == ECombatState::InProgress)
-			{
-				return *It;
-			}
-		}
-		return nullptr;
-	}
-
 	/** The Target's ReflectType share of a hit, in percent, summed over its effects.
 	 *  B-042j3 (D-092): a reflect with an element reflects hits of that element only; one without reflects every hit
 	 *  of its kind (the three kinds are one GE, UWoRGE_Reflect, told apart by type tag and element like a Ward).
@@ -3389,7 +3376,7 @@ FCombatHitResult UActionExecutor::ApplyHit(const FActionHitInput &Input)
 			}
 
 			// S-79 (Q-S79c)
-			if (ACombatOrchestrator *Orchestrator = FindFightInProgress(GetWorld()))
+			if (ACombatOrchestrator *Orchestrator = ACombatOrchestrator::FindCurrent(GetWorld()))  // S-90, S-91
 			{
 				FinalDamage = Orchestrator->CapBossTurnDamage(Input.Attacker, Input.Target, FinalDamage, TargetComp->MaxHP);
 			}
