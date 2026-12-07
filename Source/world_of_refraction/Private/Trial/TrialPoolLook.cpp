@@ -21,14 +21,14 @@ FText WoRTrialPoolLook::GetDroppedLine(const FTrialDropView &Drop)
 	const FText Tier = WoRGameNames::GetTierLetter(Drop.Tier);
 	if (Drop.bIsSkill)
 	{
-		return FText::Format(LOCTEXT("DroppedSkill", "Dropped: {0} ({1}). {2}"), Drop.ItemName, Tier, GetSlotToKeepNote());
+		return FText::Format(LOCTEXT("DroppedSkill", "{0} ({1}). {2}"), Drop.ItemName, Tier, GetSlotToKeepNote());
 	}
-	if (!Drop.bIsPiece)
+	// S-92: the results screen heads the lines with Dropped once; an unbuilt piece needs no word, a prebuilt names its crystal (D-231)
+	if (Drop.bIsPiece && Drop.bPrebuilt)
 	{
-		return FText::Format(LOCTEXT("DroppedThing", "Dropped: {0} ({1})"), Drop.ItemName, Tier);
+		return FText::Format(LOCTEXT("DroppedBuilt", "{0} ({1}), with its crystal"), Drop.ItemName, Tier);
 	}
-	return FText::Format(Drop.bPrebuilt ? LOCTEXT("DroppedBuilt", "Dropped: {0} ({1}), built") : LOCTEXT("DroppedEmpty", "Dropped: {0} ({1}), empty"),
-						 Drop.ItemName, Tier);
+	return FText::Format(LOCTEXT("DroppedThing", "{0} ({1})"), Drop.ItemName, Tier);
 }
 
 FText WoRTrialPoolLook::GetSlotToKeepNote()

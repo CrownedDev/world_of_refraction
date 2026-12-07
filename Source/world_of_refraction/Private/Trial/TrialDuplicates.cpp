@@ -122,7 +122,7 @@ int32 TrialDuplicates::ConvertKnownSkill(AActor *Receiver, const USkillDataBase 
 
 FText TrialDuplicates::GetConvertedLine(const FTrialDropView &Drop, int32 Essence)
 {
-	return FText::Format(LOCTEXT("DroppedKnownSkill", "Dropped: {0} ({1}): already known, {2} Skill essence"), Drop.ItemName,
+	return FText::Format(LOCTEXT("DroppedKnownSkill", "{0} ({1}): already known, {2} Skill essence"), Drop.ItemName,
 						 WoRGameNames::GetTierLetter(Drop.Tier), Essence);
 }
 
