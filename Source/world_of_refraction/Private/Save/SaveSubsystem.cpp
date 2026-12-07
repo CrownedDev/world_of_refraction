@@ -2085,6 +2085,44 @@ void USaveSubsystem::RestorePortalBuys(const TArray<FSavedPortalBuys> &Saved, UT
 	TrialRun.RestorePortalBuys(All);
 }
 
+namespace
+{
+	int32 SumKeptLevels(const FPartyMember &Member)
+	{
+		return Member.KeptMind + Member.KeptBody + Member.KeptSpirit;
+	}
+
+	/** S-93: a save from before S-92 can hold one companion benched twice under two ids; keep the one with more kept levels (a tie keeps the first). */
+	void CollapseBenchDoubles(TArray<FPartyMember> &Bench)
+	{
+		const FString &DefaultName = GetDefault<UCharacterData>()->Name;
+		for (int32 Keep = 0; Keep < Bench.Num(); ++Keep)
+		{
+			const UCharacterData *Data = Bench[Keep].CharacterData;
+			if (!Data || Data->Name.IsEmpty() || Data->Name == DefaultName || Bench[Keep].bKeyedByMember)
+			{
+				continue;
+			}
+			for (int32 Other = Keep + 1; Other < Bench.Num();)
+			{
+				const FPartyMember &Double = Bench[Other];
+				if (Double.bKeyedByMember || !Double.CharacterData || Double.CharacterData->Name != Data->Name)
+				{
+					++Other;
+					continue;
+				}
+				if (SumKeptLevels(Double) > SumKeptLevels(Bench[Keep]))
+				{
+					Bench[Keep] = Double;
+				}
+				UE_LOG(LogWoR, Warning, TEXT("[Save] %s was on the bench twice: one entry kept (%s), the other dropped (S-93)"),
+					   *Data->Name, *Bench[Keep].MemberId.ToString(EGuidFormats::Short));
+				Bench.RemoveAt(Other);
+			}
+		}
+	}
+}
+
 bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsystem &PartySession)
 {
 	TArray<FPartyMember> Members;
@@ -2132,6 +2170,7 @@ bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsyst
 		Member.CarriedAbsorption = In.CarriedAbsorption;
 		(In.bBenched ? Bench : Members).Add(Member);
 	}
+	CollapseBenchDoubles(Bench);
 	UParty *Restored = PartySession.RestoreLocalParty(Saved.DisplayName, Saved.bLetAIFinish, Members);
 	if (Restored)
 	{
