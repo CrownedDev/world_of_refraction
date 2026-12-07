@@ -1190,6 +1190,69 @@ void FCombatCameraSpec::Define()
 					  R::GetLensVerticalHalfTan(R::DefaultFieldOfView, GAME_ASPECT, FIntPoint::ZeroValue, AspectRatio_MaintainYFOV), LensHalfTan, FILL_TOLERANCE);
 		});
 
+		It("S-113: the turn view takes the narrowest lens that still shows everyone, eases to it, and a melee defend is framed at the strike", [this]()
+		{
+			using R = FCombatCameraRules;
+			constexpr float SCREEN_MARGIN = 0.1f;  // the S-18 fit's
+			constexpr float BODY_HALF_HEIGHT = 88.0f;
+			constexpr float LENS_HALF_TAN = 0.5625f;  // 90 degrees on a 16:9 lens (S-107e)
+			constexpr float TOLERANCE = 0.01f;
+			const auto Looking = [](const FVector &From, const FVector &At) { return FTransform(FRotationMatrix::MakeFromX(At - From).ToQuat(), From); };
+			const auto AllShown = [&](const FTransform &View, const TArray<FVector> &Points, float Fov)
+			{
+				return !Points.ContainsByPredicate([&](const FVector &Point)
+					{ return !CameraFraming::IsOnScreen(View, Fov, CameraFraming::DEFAULT_ASPECT, Point, SCREEN_MARGIN); });
+			};
+
+			FCombatCameraFrame Frame;
+			Frame.Focus = FVector::ZeroVector;
+			const FTransform View = Looking(FVector(-600.0f, 0.0f, 50.0f), FVector(1200.0f, 0.0f, 0.0f));
+			Frame.Enemies = {FVector(1800.0f, -150.0f, 0.0f), FVector(1800.0f, 150.0f, 0.0f)};
+			TestEqual(TEXT("a tight enemy line: the floor"), R::ComputeTurnFieldOfView(Frame, View), R::TurnFieldOfViewFloor);
+			Frame.PartyMates = {FVector(-900.0f, 0.0f, 0.0f)};
+			TestEqual(TEXT("a mate behind the camera doesn't widen it (S-18 drops mates that don't fit)"), R::ComputeTurnFieldOfView(Frame, View),
+					  R::TurnFieldOfViewFloor);
+			Frame.PartyMates.Reset();
+
+			Frame.Enemies = {FVector(1800.0f, -1400.0f, 0.0f), FVector(1800.0f, 1400.0f, 0.0f)};
+			const float Spread = R::ComputeTurnFieldOfView(Frame, View);
+			TArray<FVector> Everyone = Frame.Enemies;
+			Everyone.Add(Frame.Focus);
+			TestTrue(TEXT("a spread line: narrower than the default, wider than the floor"), Spread > R::TurnFieldOfViewFloor && Spread < R::DefaultFieldOfView);
+			TestTrue(TEXT("everyone on screen at it"), AllShown(View, Everyone, Spread));
+			TestFalse(TEXT("and it's the narrowest: a step narrower loses someone"), AllShown(View, Everyone, Spread - R::TurnFieldOfViewStep));
+			Frame.Enemies = {FVector(1800.0f, -5000.0f, 0.0f), FVector(1800.0f, 5000.0f, 0.0f)};
+			TestEqual(TEXT("nothing narrower fits: the default, as S-18 left it"), R::ComputeTurnFieldOfView(Frame, View), R::DefaultFieldOfView);
+
+			const FTransform Ahead = Looking(FVector::ZeroVector, FVector(1000.0f, 0.0f, 0.0f));
+			TestEqual(TEXT("height share: 88 half-height at 450 on a 0.5625 lens"), R::GetHeightShare(Ahead, FVector(450.0f, 0.0f, 0.0f), BODY_HALF_HEIGHT, LENS_HALF_TAN),
+					  BODY_HALF_HEIGHT / (450.0f * LENS_HALF_TAN), TOLERANCE);
+			TestEqual(TEXT("behind the camera: none"), R::GetHeightShare(Ahead, FVector(-450.0f, 0.0f, 0.0f), BODY_HALF_HEIGHT, LENS_HALF_TAN), 0.0f);
+
+			FCameraShot Eased;
+			Eased.StartFieldOfView = R::DefaultFieldOfView;
+			Eased.FieldOfView = 60.0f;
+			Eased.BlendSeconds = 1.0f;
+			TestEqual(TEXT("the lens eases: at the start"), R::GetPunchedFieldOfView(Eased, 0.0f), R::DefaultFieldOfView, TOLERANCE);
+			TestEqual(TEXT("halfway"), R::GetPunchedFieldOfView(Eased, 0.5f), 75.0f, TOLERANCE);
+			TestEqual(TEXT("at the end"), R::GetPunchedFieldOfView(Eased, 1.0f), 60.0f, TOLERANCE);
+			Eased.StartFieldOfView = 0.0f;
+			TestEqual(TEXT("no start lens: no ease"), R::GetPunchedFieldOfView(Eased, 0.0f), 60.0f, TOLERANCE);
+
+			const FVector Defender = FVector::ZeroVector;
+			const auto SmallestShare = [&](const FVector &Attacker)
+			{
+				const FTransform End = R::ComputeDefendShot({Defender}, Attacker).End;
+				return FMath::Min(R::GetHeightShare(End, Defender, BODY_HALF_HEIGHT, LENS_HALF_TAN), R::GetHeightShare(End, Attacker, BODY_HALF_HEIGHT, LENS_HALF_TAN));
+			};
+			constexpr float STRIKE_MIN_SHARE = 0.3f;
+			constexpr float STRIKE_OVER_HOME = 1.5f;
+			const float AtStrike = SmallestShare(FVector(180.0f, 0.0f, 0.0f));
+			const float FromHome = SmallestShare(FVector(1000.0f, 0.0f, 0.0f));
+			TestTrue(*FString::Printf(TEXT("framed at the strike, both read large (smaller %.2f)"), AtStrike), AtStrike >= STRIKE_MIN_SHARE);
+			TestTrue(*FString::Printf(TEXT("far larger than framed from home (%.2f)"), FromHome), AtStrike > FromHome * STRIKE_OVER_HOME);
+		});
+
 		It("keeps each phase's cinematic with its phase", [this]()
 		{
 			UBossData *Data = NewObject<UBossData>(GetTransientPackage());

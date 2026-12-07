@@ -185,10 +185,10 @@ namespace CombatCameraTurnFit
 	constexpr float FIT_RISE_PER_SCALE = 80.0f;
 	constexpr float FIT_SCREEN_MARGIN = 0.1f;
 
-	bool AllOnScreen(const FTransform &View, const TArray<FVector> &Points)
+	bool AllOnScreen(const FTransform &View, const TArray<FVector> &Points, float Fov = FCombatCameraRules::DefaultFieldOfView)
 	{
-		return !Points.ContainsByPredicate([&View](const FVector &Point)
-			{ return !CameraFraming::IsOnScreen(View, FCombatCameraRules::DefaultFieldOfView, CameraFraming::DEFAULT_ASPECT, Point, FIT_SCREEN_MARGIN); });
+		return !Points.ContainsByPredicate([&View, Fov](const FVector &Point)
+			{ return !CameraFraming::IsOnScreen(View, Fov, CameraFraming::DEFAULT_ASPECT, Point, FIT_SCREEN_MARGIN); });
 	}
 
 	FTransform FitTurnView(const FCombatCameraFrame &Frame, const FVector &Location, const FVector &LookAt)
@@ -271,6 +271,30 @@ FTransform FCombatCameraRules::ComputeView(ECombatCameraMode Mode, ETurnViewStyl
 	default:
 		return LookFrom(Frame.Focus - Forward * CentredWideBack + FVector::UpVector * CentredWideHeight, Frame.EnemyCentre);
 	}
+}
+
+float FCombatCameraRules::ComputeTurnFieldOfView(const FCombatCameraFrame &Frame, const FTransform &View)
+{
+	using namespace CombatCameraTurnFit;
+	TArray<FVector> Needed = Frame.Enemies;
+	Needed.Add(Frame.Focus);
+	TArray<FVector> WithMates = Needed;
+	WithMates.Append(Frame.PartyMates);
+	const TArray<FVector> &Fitted = AllOnScreen(View, WithMates) ? WithMates : Needed;
+	for (float Fov = TurnFieldOfViewFloor; Fov < DefaultFieldOfView; Fov += TurnFieldOfViewStep)
+	{
+		if (AllOnScreen(View, Fitted, Fov))
+		{
+			return Fov;
+		}
+	}
+	return DefaultFieldOfView;
+}
+
+float FCombatCameraRules::GetHeightShare(const FTransform &View, const FVector &BodyCentre, float HalfHeight, float VerticalHalfTan)
+{
+	const float Depth = FVector::DotProduct(BodyCentre - View.GetLocation(), View.GetRotation().GetForwardVector());
+	return Depth > UE_KINDA_SMALL_NUMBER ? HalfHeight / (Depth * FMath::Max(VerticalHalfTan, UE_KINDA_SMALL_NUMBER)) : 0.0f;
 }
 
 FTransform FCombatCameraRules::ComputeWideView(const FCombatCameraFrame &Frame)
@@ -1108,11 +1132,14 @@ TOptional<FCameraShot> FCombatCameraRules::ComputeStyledShot(ESkillCameraStyle S
 
 float FCombatCameraRules::GetPunchedFieldOfView(const FCameraShot &Shot, float Elapsed)
 {
+	const float Eased = Shot.StartFieldOfView > 0.0f && Shot.BlendSeconds > 0.0f
+							? FMath::Lerp(Shot.StartFieldOfView, Shot.FieldOfView, FMath::Clamp((Elapsed - Shot.DelaySeconds) / Shot.BlendSeconds, 0.0f, 1.0f))
+							: Shot.FieldOfView;
 	if (Shot.FovPunchSeconds <= 0.0f || Elapsed < 0.0f || Elapsed >= Shot.FovPunchSeconds)
 	{
-		return Shot.FieldOfView;
+		return Eased;
 	}
-	return Shot.FieldOfView - Shot.FovPunch * FMath::Sin(UE_PI * Elapsed / Shot.FovPunchSeconds);
+	return Eased - Shot.FovPunch * FMath::Sin(UE_PI * Elapsed / Shot.FovPunchSeconds);
 }
 
 TOptional<FCameraShot> FCombatCameraRules::ComputeArrivalShot(ESkillCameraStyle Style, bool bCasterIsEnemy, const FCameraShotContext &Context,
