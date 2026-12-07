@@ -126,10 +126,12 @@ void FDefensePromptSpec::Define()
 		for (const FDefenseResult &Close : {LatePress, Outcome(false, EDefenseType::None), Outcome(true, EDefenseType::Block)})
 		{
 			Prompt->ShowCue(Hero, 1.0f);
+			const FString BeforeClose = Prompt->GetShownText().ToString();
 			Prompt->HandleDefenseWindowClosed(Hero, Close);
 			TestTrue(TEXT("hidden at the close"), Prompt->GetVisibility() == ESlateVisibility::Collapsed);
-			const FString Shown = Prompt->GetShownText().ToString();
-			TestTrue(*FString::Printf(TEXT("no close word (shows \"%s\")"), *Shown), Shown != TEXT("Late") && Shown != TEXT("Missed") && !Shown.EndsWith(TEXT("!")));
+			TestEqual(TEXT("no close word: the text is the cue's, untouched"), Prompt->GetShownText().ToString(), BeforeClose);
+			Prompt->HidePrompt(Close);  // the retired path still sets a word: proof the check above can fail
+			TestNotEqual(TEXT("HidePrompt would have set one"), Prompt->GetShownText().ToString(), BeforeClose);
 		}
 	});
 
