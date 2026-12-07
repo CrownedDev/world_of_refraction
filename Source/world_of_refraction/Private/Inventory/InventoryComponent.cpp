@@ -11,6 +11,7 @@
 #include "Inventory/InventoryData.h"
 #include "Loadout/FSavedLoadout.h"
 #include "Loadout/WornGear.h"
+#include "Loadout/WeaponSetRules.h"
 #include "Trial/EnemyKit.h"
 #include "Trial/EnemyKitRoll.h"
 #include "WoRLog.h"
@@ -3192,8 +3193,33 @@ void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, co
     {
         Place(WeaponIDs.IsEmpty() && i == 0 ? PRIMARY_INDEX : NextAdapter++, AdapterIDs[i]);
     }
+    // S-111: two rolled weapons that make a valid pair (same one-handed type, or a shield) are held as main + off hand in the main
+    // set (D-209), as a Generic's pair is (LoadoutComponent IsWeaponSetPaired); otherwise the second is the second set, as before
+    constexpr int32 PAIRED_WEAPON_COUNT = 2;
+    constexpr int32 OFF_HAND_WEAPON = 1;
+    const bool bTwoWeapons = WeaponIDs.Num() == PAIRED_WEAPON_COUNT;
+    const WeaponSetRules::EPairRefusal PairRefusal = bTwoWeapons ? WeaponSetRules::CheckPair(Weapons[0], Weapons[OFF_HAND_WEAPON])
+                                                                 : WeaponSetRules::EPairRefusal::MissingWeapon;
+    const bool bPairsWeapons = PairRefusal == WeaponSetRules::EPairRefusal::None && CharacterData.CharacterClass == ECharacterClass::Generic;
+    UE_CLOG(bTwoWeapons && !bPairsWeapons, LogWoRLoadout, Log, TEXT("[InventoryComponent] %s keeps %s and %s as two sets (%s)"),
+            *CharacterData.GetName(), *GetNameSafe(Weapons[0].Weapon), *GetNameSafe(Weapons[OFF_HAND_WEAPON].Weapon),
+            PairRefusal == WeaponSetRules::EPairRefusal::None ? TEXT("only a Generic holds a pair")
+                                                              : *WeaponSetRules::GetPairRefusalText(PairRefusal).ToString());
     for (int32 i = 0; i < WeaponIDs.Num(); ++i)
     {
+        if (i == OFF_HAND_WEAPON && bPairsWeapons)
+        {
+            // shortcut: the off hand's rolled skills and spells join the main slot's list, rolled for a lone weapon; what the pair's
+            // slots can't hold is dropped by the loadout and logged below (found no slot). Roll pair-aware if enemies lose skills.
+            FLoadoutSlot &Main = Worn.Equipment[PRIMARY_INDEX];
+            const FRolledKitPiece &OffHandPiece = *PieceOf[WeaponIDs[i]];
+            Main.OffHandID = WeaponIDs[i];
+            Main.AssignedAbilities.Append(OffHandPiece.Abilities);
+            Main.SpellOverrides.Append(OffHandPiece.Spells.FilterByPredicate([&Worn](const USpellData *Spell) { return !Worn.InnateSpells.Contains(Spell); }));
+            UE_LOG(LogWoRLoadout, Log, TEXT("[InventoryComponent] %s holds %s with %s in its off hand"), *CharacterData.GetName(), *GetNameSafe(Weapons[0].Weapon),
+                   *GetNameSafe(Weapons[OFF_HAND_WEAPON].Weapon));
+            continue;
+        }
         Place(i == 0 ? PRIMARY_INDEX : SECONDARY_INDEX, WeaponIDs[i]);
     }
     Worn.ActiveGearID = WeaponIDs.IsEmpty() ? FGuid() : WeaponIDs[0];
