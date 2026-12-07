@@ -12,6 +12,7 @@
 #include "Equipment/Crystals/EvolutionInventoryComponent.h"
 #include "Equipment/Crystals/StatStone.h"
 #include "Equipment/FRuntimeAttachedItem.h"
+#include "HAL/IConsoleManager.h"
 #include "Inventory/InventoryComponent.h"
 #include "Inventory/InventoryData.h"
 #include "Loadout/LoadoutComponent.h"
@@ -195,6 +196,39 @@ void FTrialClassDefaultsSpec::Define()
 		TestFalse(TEXT("its kit skill doesn't reach the host"), Pool->KnowsAbility(Key(), RecruitKitSkill));
 		TestTrue(TEXT("the skill it found does (D-152, Q-361c)"), Pool->KnowsAbility(Key(), Found));
 		Pool->EndRunLayer();
+	});
+
+	It("S-83b: wor.Party.RecruitForRun end to end: a Generic on a weaponless class kit starts on the starter weapon and knows its skills; at the run's end the host gains none of its skills", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		UAbilityData *AuthoredSkill = NewObject<UAbilityData>(GetTransientPackage());
+		Kits->Defaults[ECharacterClass::Generic].Pieces.Reset();  // as the real class kit: the weapon comes from the Gate pick
+		Kits->StarterList.Weapons = {KitAsset};
+		Kits->StarterList.Abilities = {KitSkill, SecondSkill};
+		UCharacterData *Recruit = FWoRTestWorld::NewCharacterData();
+		Recruit->Name = TEXT("Recruit");
+		Recruit->CharacterClass = ECharacterClass::Generic;
+		Recruit->Inventory = NewObject<UInventoryData>(GetTransientPackage());
+		Recruit->Inventory->Abilities = {AuthoredSkill};
+		Pool->BankSkills(Key(), {}, {});
+		TrialRun->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), KIT_TEST_RUN_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
+		TrialRun->StartRunGearAndGold();
+		IConsoleManager::Get().ProcessUserConsoleInput(*FString::Printf(TEXT("wor.Party.RecruitForRun %s"), *Recruit->GetPathName()), *GLog,
+													   TestWorld->GetWorld());
+		const FName RecruitKey = UPoolSubsystem::GetCharacterKey(Recruit);
+		const FWornGear *Worn = Pool->GetWornGear(RecruitKey);
+		if (!TestTrue(TEXT("it joined with a primary"), Worn && Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX))) return;
+		const FWeaponInventoryEntry *Weapon = Pool->FindWeaponInPool(Worn->Equipment[WornGearLayout::PRIMARY_INDEX].GearID);
+		TestTrue(TEXT("the starter weapon, not a stock refill"), Weapon && Weapon->Weapon == KitAsset);
+		TestTrue(TEXT("it knows the first starter skill, so it isn't greyed"), Pool->KnowsAbility(RecruitKey, KitSkill));
+		TestTrue(TEXT("and the second"), Pool->KnowsAbility(RecruitKey, SecondSkill));
+		TrialRun->SettleRunAsQuit(/*bTravelIfAway=*/false);  // the run's end: CloseRun, then DismissRunMembers
+		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		TestTrue(TEXT("the recruit has left"), Party && !Party->Members.ContainsByPredicate([Recruit](const FPartyMember &M) { return M.CharacterData == Recruit; }));
+		TestFalse(TEXT("the recruit's own skill doesn't reach the host"), Pool->KnowsAbility(Key(), AuthoredSkill));
+		TestFalse(TEXT("nor its kit skill"), Pool->KnowsAbility(Key(), SecondSkill));
 	});
 
 	It("starts the trial on the class kit whatever the hub wore; home gear stays owned at home", [this]()

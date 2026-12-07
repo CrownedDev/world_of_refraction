@@ -393,11 +393,12 @@ bool UTrialRunSubsystem::StartRecruitOnKit(const UCharacterData *Data, FName Cha
     {
         return false;
     }
-    const FClassDefaultLoadout *Kit = FindClassDefaults(Data->CharacterClass);
-    if (!Kit)
+    FClassDefaultLoadout RecruitKit;
+    if (!MakeRecruitKit(Data->CharacterClass, RecruitKit))
     {
         return false;
     }
+    const FClassDefaultLoadout *Kit = &RecruitKit;
     const UInventoryData *Start = Data->Inventory;
     if (!Pool->GetWornGear(CharacterKey) && Start && !Start->SavedLoadouts.IsEmpty())
     {
@@ -441,9 +442,27 @@ TArray<const UObject *> UTrialRunSubsystem::GetKitRunSkills(const FClassDefaultL
 
 TArray<const UObject *> UTrialRunSubsystem::GetRecruitKitSkills(const UCharacterData *Data) const
 {
-    const UClassDefaultLoadoutData *Kits = ClassDefaultLoadouts.IsNull() ? nullptr : ClassDefaultLoadouts.LoadSynchronous();
-    const FClassDefaultLoadout *Kit = Kits && Data ? Kits->Defaults.Find(Data->CharacterClass) : nullptr;
-    return Kit ? GetKitRunSkills(*Kit) : TArray<const UObject *>();
+    FClassDefaultLoadout Kit;
+    return Data && MakeRecruitKit(Data->CharacterClass, Kit) ? GetKitRunSkills(Kit) : TArray<const UObject *>();
+}
+
+bool UTrialRunSubsystem::MakeRecruitKit(ECharacterClass Class, FClassDefaultLoadout &OutKit) const
+{
+    const FClassDefaultLoadout *ClassKit = FindClassDefaults(Class);
+    if (!ClassKit)
+    {
+        return false;
+    }
+    OutKit = *ClassKit;
+    // S-83b: the class kit alone can hold no weapon (a Generic's comes from the Gate pick), so the recruit got a stock weapon whose skills it didn't know
+    const UClassDefaultLoadoutData *Table = ClassDefaultLoadouts.LoadSynchronous();
+    const FClassDefaultLoadout Default = Table ? UClassDefaultLoadoutData::MakeStartKit(Class, WoRGateKit::MakeDefaultPick(Class, Table->StarterList))
+                                               : FClassDefaultLoadout();
+    if (HasKitContent(Default))
+    {
+        OutKit = UClassDefaultLoadoutData::ApplyStartKit(ClassKit, Default);
+    }
+    return true;
 }
 
 void UTrialRunSubsystem::SetGateChoice(int32 InVariationIndex, ETrialDifficulty InDifficulty)
