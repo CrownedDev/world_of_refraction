@@ -846,11 +846,26 @@ void FBattleHUDSpec::Define()
 			Nothing.Amount = 0;
 			HUD->ShowDamageNumber(Foe, Nothing);
 			TestEqual(TEXT("two live numbers, the 0 dropped"), HUD->GetLiveDamageNumberCount(), 2);
-			const FBattleDamageNumber *Second = HUD->GetDamageNumbers().FindByPredicate(
+			const FBattleDamageNumber *First = HUD->GetDamageNumbers().FindByPredicate(
 				[](const FBattleDamageNumber &Number) { return Number.bLive && Number.StackIndex == 1; });
-			TestTrue(TEXT("the second stacks above the first"), Second != nullptr);
+			const FBattleDamageNumber *Second = HUD->GetDamageNumbers().FindByPredicate(
+				[](const FBattleDamageNumber &Number) { return Number.bLive && Number.StackIndex == 0; });
+			TestTrue(TEXT("S-118b: the second starts at the base and pushes the first up a row"), First && Second && First->SpawnTime <= Second->SpawnTime);
 			TestTrue(TEXT("styled weak"), Second && Second->Style.Tier == EDamageNumberTier::Weak);
-			TestTrue(TEXT("wor.UI.Print shows it"), HUD->GetBattleHUDString().Contains(TEXT("2 live")));
+			HUD->ShowFloatingText(Foe, FCombatHitShown(), DamageNumberView::MakeAttemptStyle(EDefenseAttemptResult::PerfectGuard));
+			TestTrue(TEXT("S-118b: a third (a defence word) pushes both up: rows 2, 1, 0"), First && First->StackIndex == 2 && Second && Second->StackIndex == 1);
+			constexpr float NEXT_HIT_SECONDS = 0.3f;  // a multi-hit's gap (CrossCut's swings are about this far apart)
+			for (float NewerAge = 0.0f; NewerAge + NEXT_HIT_SECONDS <= DamageNumberView::LIFETIME_SECONDS; NewerAge += DamageNumberView::STEP_SECONDS)
+			{
+				const float OlderLift = DamageNumberView::GetRiseOffset(NewerAge + NEXT_HIT_SECONDS) + DamageNumberView::STACK_SPACING;
+				const float NewerLift = DamageNumberView::GetRiseOffset(NewerAge);
+				if (OlderLift - NewerLift < DamageNumberView::STACK_SPACING)
+				{
+					AddError(FString::Printf(TEXT("S-118b: the older row closes on the newer at %.2f s"), NewerAge));
+					break;
+				}
+			}
+			TestTrue(TEXT("wor.UI.Print shows it"), HUD->GetBattleHUDString().Contains(TEXT("3 live")));
 			HUD->Teardown();
 			TestEqual(TEXT("teardown clears them"), HUD->GetLiveDamageNumberCount(), 0);
 		});

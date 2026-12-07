@@ -58,7 +58,7 @@ namespace DamageNumberView
 	constexpr float LIFETIME_SECONDS = 1.5f;
 	constexpr float RISE_DISTANCE = 60.0f;
 	constexpr float FADE_START_FRACTION = 0.6f;
-	constexpr float STACK_SPACING = 30.0f;
+	constexpr float STACK_SPACING = 44.0f;  // S-118b: a 28-pt row and a gap (30 let a row touch the next); TODO: tune
 	constexpr float STEP_SECONDS = 1.0f / 30.0f;
 	constexpr int32 MAX_NUMBERS = 16;
 
@@ -104,6 +104,7 @@ namespace DamageNumberView
 
 	WORLD_OF_REFRACTION_API float GetOpacity(float AgeSeconds);
 
+	// Obsolete since S-118b (the newest starts at row 0 and pushes the rest up, UBattleHUDWidget::ShowFloatingText): remove after PIE
 	WORLD_OF_REFRACTION_API int32 NextStackIndex(const TArray<int32> &LiveStackIndices);
 
 	WORLD_OF_REFRACTION_API FString DescribeStyle(const FCombatHitShown &Hit, const FDamageNumberStyle &Style);

@@ -1348,6 +1348,8 @@ private:
 	bool bHasGridPosition = false;
 	/** S-40: whose slot GridPosition is (an item use doesn't record one). */
 	TWeakObjectPtr<AActor> GridPositionOwner;
+	/** S-118c: where the return leg began, so a return that ends off its slot says short or past. */
+	TOptional<FVector> ReturnStartLocation;
 
 	// ==================== FALLEN ACTOR HOME (S-40) ====================
 	/** How long a character that fell on its own action takes to move back to its slot. */

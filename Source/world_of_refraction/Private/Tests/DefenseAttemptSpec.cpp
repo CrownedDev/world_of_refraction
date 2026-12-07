@@ -239,6 +239,10 @@ void FDefenseAttemptSpec::Define()
 		{
 			TestFalse(*FString::Printf(TEXT("%s has a name"), *UEnum::GetValueAsString(Result)), WoRGameNames::GetDefenseAttemptName(Result).IsEmpty());
 		}
+		// S-118b: Crown's list, one word on screen and in the log (AnnounceAttempt)
+		TestEqual(TEXT("Perfect Guard"), WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::PerfectGuard).ToString(), FString(TEXT("Perfect Guard")));
+		TestEqual(TEXT("Guard, not Guarded"), WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::Guard).ToString(), FString(TEXT("Guard")));
+		TestEqual(TEXT("Dodge, not Dodged"), WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::Dodge).ToString(), FString(TEXT("Dodge")));
 	});
 }
 

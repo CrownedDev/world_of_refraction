@@ -1637,13 +1637,14 @@ void UBattleHUDWidget::ShowFloatingText(AActor *Target, const FCombatHitShown &H
 	{
 		return;
 	}
-	TArray<int32> LiveStackIndices;
+	// S-118b: the newest starts at the base and pushes the target's live ones up a row: an older one has risen further too, so
+	// it stays a full row above (stacked above them, a new one was caught by the older ones' rise: "14" over "Perfect Guard")
 	for (int32 Index = 0; Index < DamageNumbers.Num(); ++Index)
 	{
-		const FBattleDamageNumber &Other = DamageNumbers[Index];
+		FBattleDamageNumber &Other = DamageNumbers[Index];
 		if (Index != SlotIndex && Other.bLive && Other.Target.Get() == Target)
 		{
-			LiveStackIndices.Add(Other.StackIndex);
+			++Other.StackIndex;
 		}
 	}
 
@@ -1653,7 +1654,7 @@ void UBattleHUDWidget::ShowFloatingText(AActor *Target, const FCombatHitShown &H
 	Number.Style = Style;
 	Number.WorldPoint = Target->GetActorLocation() + FVector(0.0f, 0.0f, Target->GetSimpleCollisionHalfHeight());
 	Number.SpawnTime = World->GetTimeSeconds();
-	Number.StackIndex = DamageNumberView::NextStackIndex(LiveStackIndices);
+	Number.StackIndex = 0;
 	Number.bLive = true;
 	if (UTextBlock *Text = Number.Text)
 	{

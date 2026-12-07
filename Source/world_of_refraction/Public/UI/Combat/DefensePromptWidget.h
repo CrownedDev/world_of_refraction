@@ -54,12 +54,8 @@ public:
 	void HidePrompt(const FDefenseResult& Result);
 	virtual void HidePrompt_Implementation(const FDefenseResult& Result);
 
-	/** S-119: what the window's close shows. Nothing once any impact was judged: each already showed its own S-118 word over
-	 *  the hit, and a close-time word ("Missed" when every hit landed) would repeat or contradict them. Else the close's own result. */
-	static TOptional<FDefenseResult> GetShownResult(const FDefenseResult& CloseResult, int32 ImpactsJudged);
-
-	/** S-119: per impact, from UDefenseSystem::OnDefenseAttemptResolved (S-118's word for the hit). */
-	UFUNCTION() void HandleDefenseAttempt(AActor* Defender, AActor* Attacker, EDefenseAttemptResult Result, int32 ImpactIndex, float TimingSeconds);
+	/** S-118b: the party's window close shows no word (each hit shows its S-118 word); the shield just goes. */
+	UFUNCTION() void HandleDefenseWindowClosed(AActor* Defender, const FDefenseResult& Result);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -68,7 +64,6 @@ protected:
 
 	UFUNCTION() void HandleDefenseCueTriggered(AActor* Defender, float TimeUntilWindow);
 	UFUNCTION() void HandleDefenseWindowOpened(AActor* Defender, float AttackSize, float WindowDuration);
-	UFUNCTION() void HandleDefenseWindowClosed(AActor* Defender, const FDefenseResult& Result);
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> PromptText;
@@ -86,9 +81,6 @@ private:
 	FTimerHandle HideTimerHandle;
 
 	bool bBound = false;
-
-	// S-119: the open window's impacts with an S-118 word shown
-	int32 ImpactsJudged = 0;
 
 	bool IsLocallyControlledDefender(const AActor* Defender) const;
 	void SetPromptText(const FText& Text);
