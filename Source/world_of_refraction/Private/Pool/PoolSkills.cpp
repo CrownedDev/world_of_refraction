@@ -268,6 +268,19 @@ int32 UPoolSubsystem::PutBackRunStartSkills()
     return Hub.Num();
 }
 
+bool UPoolSubsystem::PutBackRunStartSkillsFor(FName CharacterKey)
+{
+    FPoolSkills Hub;
+    if (!RunStartSkills.RemoveAndCopyValue(CharacterKey, Hub))
+    {
+        return false;
+    }
+    CharacterSkills.Add(CharacterKey, MoveTemp(Hub));
+    OnPoolSkillsChanged.Broadcast(CharacterKey);
+    UE_LOG(LogTemp, Log, TEXT("[Pool] Run skills: %s's hub list back before the run settles; it keeps none of the run (Q-S83)"), *CharacterKey.ToString());
+    return true;
+}
+
 FString UPoolSubsystem::GetCharacterSkillsString() const
 {
     FString Out = FString::Printf(TEXT("=== Skills per character (%d) ==="), CharacterSkills.Num());
