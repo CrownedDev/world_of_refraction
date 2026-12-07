@@ -12,6 +12,7 @@
 #include "Engine/CurveTable.h"
 #include "Engine/World.h"
 #include "UObject/SoftObjectPath.h"
+#include "Misc/PackageName.h"
 #include "UObject/UObjectGlobals.h"
 #include "WoRLog.h"
 
@@ -125,7 +126,9 @@ const UCombatTuningData *UCombatTuningData::GetActive()
 	{
 		return nullptr;
 	}
-	const UCombatTuningData *Loaded = Cast<UCombatTuningData>(FSoftObjectPath(COMBAT_TUNING_ASSET_PATH).TryLoad());
+	// S-101: ask the package store first, so a game with no asset doesn't load-warn for it
+	const FSoftObjectPath AssetPath(COMBAT_TUNING_ASSET_PATH);
+	const UCombatTuningData *Loaded = FPackageName::DoesPackageExist(AssetPath.GetLongPackageName()) ? Cast<UCombatTuningData>(AssetPath.TryLoad()) : nullptr;
 	if (!Loaded)
 	{
 		bMissing = true;

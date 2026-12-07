@@ -87,6 +87,7 @@ void FMontageNotifyTimeSpec::Define()
 	It("S-101b: adds a Combat Notify of a family at a time, indexed after that family's notifies", [this]()
 	{
 		UAnimMontage *Montage = MakeMontage();
+		CastChecked<UCombatNotify>(Montage->Notifies[1].Notify)->Index = 1; // the fixture's two are both Impact0
 		TestEqual(TEXT("Impact accepted"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Impact, 1.8f), FString());
 		TestEqual(TEXT("Cast accepted"), WoRMontageNotifyTime::AddCombatNotify(*Montage, ECombatNotifyFamily::Cast, 0.1f), FString());
 		TestEqual(TEXT("four notifies"), Montage->Notifies.Num(), 4);

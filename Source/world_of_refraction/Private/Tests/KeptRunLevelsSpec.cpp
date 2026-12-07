@@ -118,9 +118,20 @@ void FKeptRunLevelsSpec::Define()
 	{
 		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
 		if (!TestNotNull(TEXT("party"), Party)) return;
-		const FSavedParty Saved = USaveSubsystem::CaptureParty(Party, /*bKeepVitals=*/false);
+		// S-101: a formatted name with a plain-string argument (as MakeDefaultDisplayName) is saved as text, not binary FText
+		const FText Named = FText::Format(NSLOCTEXT("Party", "NamedPartyName", "{0}'s Party"), FText::FromString(TEXT("Crown")));
+		Party->DisplayName = Named;
+		FSavedParty Saved = USaveSubsystem::CaptureParty(Party, /*bKeepVitals=*/false);
+		TestTrue(TEXT("S-101: the name is saved as its export string"), !Saved.DisplayNameExport.IsEmpty() && Saved.DisplayName.IsEmpty());
 		PartySession->ForgetLocalParty();
 		TestTrue(TEXT("restored"), USaveSubsystem::RestoreParty(Saved, *PartySession));
+		const UParty *Back = PartySession->GetLocalParty();
+		TestTrue(TEXT("S-101: the name comes back the same"), Back && Back->DisplayName.ToString() == Named.ToString());
+		Saved.DisplayNameExport.Empty();
+		Saved.DisplayName = FText::FromString(TEXT("Old save"));
+		PartySession->ForgetLocalParty();
+		USaveSubsystem::RestoreParty(Saved, *PartySession);
+		TestTrue(TEXT("S-101: an older save's name still reads"), PartySession->GetLocalParty() && PartySession->GetLocalParty()->DisplayName.ToString() == TEXT("Old save"));
 		const FPartyMember *Member = GetMember();
 		TestTrue(TEXT("kept through the save"), Member && Member->KeptBody == KEPT_EARLIER_BODY && Member->bHasKeptLevels);
 

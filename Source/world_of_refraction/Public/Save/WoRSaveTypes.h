@@ -521,8 +521,13 @@ struct WORLD_OF_REFRACTION_API FSavedParty
 	UPROPERTY()
 	bool bHasParty = false;
 
+	/** OBSOLETE (S-101): read only from older saves; its binary form failed to load in the packaged game. */
 	UPROPERTY()
 	FText DisplayName;
+
+	/** S-101: the party's name as FTextStringHelper's export string (localized format kept), which reads the same in every build. */
+	UPROPERTY()
+	FString DisplayNameExport;
 
 	UPROPERTY()
 	bool bLetAIFinish = false;

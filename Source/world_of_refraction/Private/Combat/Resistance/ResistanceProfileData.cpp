@@ -2,6 +2,7 @@
 #include "Combat/Resistance/ResistanceProfileData.h"
 #include "Combat/Resistance/ResistanceColumns.h"
 #include "UObject/SoftObjectPath.h"
+#include "Misc/PackageName.h"
 #include "Engine/World.h"
 #include "WoRLog.h"
 
@@ -101,7 +102,10 @@ const UResistanceProfileData *UResistanceProfileData::GetActive()
 	{
 		return nullptr;
 	}
-	const UResistanceProfileData *Loaded = Cast<UResistanceProfileData>(FSoftObjectPath(RESISTANCE_PROFILE_ASSET_PATH).TryLoad());
+	// S-101: ask the package store first, so a game with no asset doesn't load-warn for it
+	const FSoftObjectPath AssetPath(RESISTANCE_PROFILE_ASSET_PATH);
+	const UResistanceProfileData *Loaded =
+		FPackageName::DoesPackageExist(AssetPath.GetLongPackageName()) ? Cast<UResistanceProfileData>(AssetPath.TryLoad()) : nullptr;
 	if (!Loaded)
 	{
 		bMissing = true;

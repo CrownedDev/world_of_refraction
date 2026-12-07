@@ -1517,7 +1517,7 @@ FSavedParty USaveSubsystem::CaptureParty(const UParty *Party, bool bKeepVitals)
 		return Saved;
 	}
 	Saved.bHasParty = true;
-	Saved.DisplayName = Party->DisplayName;
+	FTextStringHelper::WriteToBuffer(Saved.DisplayNameExport, Party->DisplayName);  // S-101
 	Saved.bLetAIFinish = Party->bLetAIFinish;
 	TArray<FPartyMember> ToSave = Party->Members;
 	const int32 Seated = ToSave.Num();
@@ -2179,7 +2179,13 @@ bool USaveSubsystem::RestoreParty(const FSavedParty &Saved, UPartySessionSubsyst
 		(In.bBenched ? Bench : Members).Add(Member);
 	}
 	CollapseBenchDoubles(Bench);
-	UParty *Restored = PartySession.RestoreLocalParty(Saved.DisplayName, Saved.bLetAIFinish, Members);
+	FText DisplayName = Saved.DisplayName;
+	if (!Saved.DisplayNameExport.IsEmpty() && !FTextStringHelper::ReadFromBuffer(*Saved.DisplayNameExport, DisplayName))
+	{
+		UE_LOG(LogWoR, Warning, TEXT("[Save] The party's saved name '%s' didn't read; it takes the default name"), *Saved.DisplayNameExport);
+		DisplayName = FText::GetEmpty();
+	}
+	UParty *Restored = PartySession.RestoreLocalParty(DisplayName, Saved.bLetAIFinish, Members);
 	if (Restored)
 	{
 		Restored->Bench = Bench;  // D-291
