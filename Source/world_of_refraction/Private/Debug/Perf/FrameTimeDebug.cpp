@@ -3,21 +3,15 @@
 
 #include "Debug/Perf/FrameTimeStats.h"
 
-namespace
-{
-	constexpr int32 MAX_HITCH_NOTES = 12;
-}
-
 FString WoRHitchLog::FormatHitch(double FrameMs, const TArray<FString> &Notes, const FString &LastNote)
 {
 	if (FrameMs <= WoRFrameTime::STUTTER_FRAME_MS)
 	{
 		return FString();
 	}
-	TArray<FString> Shown(Notes.GetData(), FMath::Min(Notes.Num(), MAX_HITCH_NOTES));
-	const FString More = Notes.Num() > MAX_HITCH_NOTES ? FString::Printf(TEXT(" (+%d more)"), Notes.Num() - MAX_HITCH_NOTES) : FString();
-	const FString Ran = Shown.IsEmpty() ? FString::Printf(TEXT("nothing noted (last: %s)"), LastNote.IsEmpty() ? TEXT("none") : *LastNote)
-										: FString::Join(Shown, TEXT("; ")) + More;
+	// S-105: every note; a cut list hid the fight entry's later phases
+	const FString Ran = Notes.IsEmpty() ? FString::Printf(TEXT("nothing noted (last: %s)"), LastNote.IsEmpty() ? TEXT("none") : *LastNote)
+										: FString::Join(Notes, TEXT("; "));
 	return FString::Printf(TEXT("[Hitch] %.0f ms frame: %s"), FrameMs, *Ran);
 }
 
@@ -42,6 +36,7 @@ namespace
 	double GHitchLastFrameSeconds = 0.0;
 	FDelegateHandle GPerfFrameHandle;
 	bool GHitchLogOn = false;
+	bool GAgentShotThisFrame = false;
 
 	// S-94: the fight report (wor.Perf.FightReport), one fight at a time
 	bool GFightActive = false;
@@ -69,8 +64,12 @@ namespace
 	/** S-94: a press is answered at the start of the frame after its response, the frame that shows it. */
 	void TimeFightFrame(double Now, double FrameMs)
 	{
+		if (GAgentShotThisFrame)
+		{
+			GFightFrames.MarkOwnCapture();  // S-105: the agent's picture is the cost, not the game's
+		}
 		GFightFrames.OnFrameBegin(Now);
-		if (!GFightFrames.GetSamples().IsEmpty() && FrameMs > GFightWorstMs)
+		if (!GAgentShotThisFrame && !GFightFrames.GetSamples().IsEmpty() && FrameMs > GFightWorstMs)
 		{
 			GFightWorstMs = FrameMs;
 			GFightWorstNote = GHitchNotes.IsEmpty() ? FString() : FString::Join(GHitchNotes, TEXT("; "));
@@ -143,6 +142,7 @@ namespace
 			GLastHitchNote = GHitchNotes.Last();
 		}
 		GHitchNotes.Reset();
+		GAgentShotThisFrame = false;
 	}
 
 	/** The one frame hook serves the hitch log and the fight report; off when neither is on. */
@@ -180,6 +180,15 @@ void WoRHitchLog::Note(const FString &What)
 	if (IsOn())
 	{
 		GHitchNotes.Add(What);
+	}
+}
+
+void WoRHitchLog::NoteAgentScreenshot()
+{
+	if (IsOn())
+	{
+		GHitchNotes.Add(TEXT("agent screenshot"));
+		GAgentShotThisFrame = true;
 	}
 }
 
@@ -452,6 +461,8 @@ void WoRFightPerf::NoteResponse(const TCHAR *) {}
 bool WoRHitchLog::IsOn() { return false; }
 
 void WoRHitchLog::Note(const FString &) {}
+
+void WoRHitchLog::NoteAgentScreenshot() {}
 
 void WoRHitchLog::SetOn(bool) {}
 

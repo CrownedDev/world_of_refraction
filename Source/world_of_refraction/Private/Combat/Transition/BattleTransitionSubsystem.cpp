@@ -4,6 +4,7 @@
 #include "Camera/CameraTypes.h"
 #include "Combat/Transition/BattleTransitionData.h"
 #include "Combat/Transition/BattleTransitionShards.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/GameViewportClient.h"
@@ -128,6 +129,15 @@ void UBattleTransitionSubsystem::Release()
 	}
 }
 
+void UBattleTransitionSubsystem::ExpectMapChangeIn(float Seconds)
+{
+	if (Clock.State == BattleTransition::EState::Playing)
+	{
+		Clock.MapChangeDueAt = Clock.RealElapsed + FMath::Max(Seconds, 0.0f);
+		UE_LOG(LogWoR, Log, TEXT("[BattleTransition] Map change due at %.2fs: the shards ease to rest before it"), Clock.MapChangeDueAt);
+	}
+}
+
 void UBattleTransitionSubsystem::Cancel()
 {
 	ABattleTransitionShards *Actor = Shards.Get();
@@ -243,6 +253,8 @@ void UBattleTransitionSubsystem::FreezeForTravel()
 	Shards = nullptr;
 	UE_LOG(LogWoR, Log, TEXT("[BattleTransition] Map change at %.2fs - holding the picture (%s)"), Clock.Elapsed,
 		   HasPicture() ? TEXT("shown") : TEXT("none: no viewport picture"));
+	// S-105: the map load's hitch line says it ran under the transition (Q-S103: a covered load is outside the 50 ms bar)
+	WoRHitchLog::Note(TEXT("covered: battle transition holds the screen"));
 }
 
 void UBattleTransitionSubsystem::HandlePostLoadMap(UWorld *World)

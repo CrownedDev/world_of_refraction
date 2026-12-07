@@ -1,6 +1,7 @@
 
 #include "Trial/BattleGameMode.h"
 #include "Combat/WoRFightSubsystem.h"
+#include "Combat/Transition/ReturnFade.h"
 #include "Debug/Perf/FrameTimeDebug.h"
 #include "Combat/Damage/WoRHitKind.h"
 #include "Skills/Effects/StatusBuildupManager.h"
@@ -522,6 +523,10 @@ void ABattleGameMode::HandleCombatEnd(const FCombatResult &Result)
 
     UE_LOG(LogTemp, Log, TEXT("[BattleGameMode] Combat ended (%s, %d turns)"),
            *UEnum::GetValueAsString(Result.FinalState), Result.TotalTurns);
+    if (WoRHitchLog::IsOn())
+    {
+        WoRHitchLog::Note(FString::Printf(TEXT("fight end: %s, results"), *UEnum::GetValueAsString(Result.FinalState)));  // S-105
+    }
 
     // Q-611
     UTrialRunSubsystem *PracticeRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>();
@@ -927,7 +932,7 @@ bool ABattleGameMode::ShowResults(const FCombatResult &Result)
     }
 
     UClass *WidgetClass = ResultsWidgetClass.IsNull() ? UCombatResultsWidget::StaticClass()
-                                                      : ResultsWidgetClass.LoadSynchronous();
+                                                      : WoRHitchLog::LoadNoted(ResultsWidgetClass, TEXT("results screen"));
     if (!WidgetClass)
     {
         UE_LOG(LogTemp, Warning, TEXT("[BattleGameMode] ResultsWidgetClass unresolved (%s) - skipping results"),
@@ -959,10 +964,27 @@ void ABattleGameMode::HandleResultsContinue()
     if (ResultsWidget)
     {
         ResultsWidget->OnContinue.RemoveDynamic(this, &ABattleGameMode::HandleResultsContinue);
-        ResultsWidget->RemoveFromParent();
-        ResultsWidget = nullptr;
     }
-    ReturnToTrial();
+    WoRHitchLog::Note(TEXT("results continue: leaving the fight"));  // S-105
+    // S-106: the results fade to black, and the save and the field's load run under it
+    const TWeakObjectPtr<ABattleGameMode> WeakThis(this);
+    auto Leave = [WeakThis]()
+    {
+        if (ABattleGameMode *Self = WeakThis.Get())
+        {
+            if (Self->ResultsWidget)
+            {
+                Self->ResultsWidget->RemoveFromParent();
+                Self->ResultsWidget = nullptr;
+            }
+            Self->ReturnToTrial();
+        }
+    };
+    UReturnFadeSubsystem *Fade = UReturnFadeSubsystem::Get(this);
+    if (!Fade || !Fade->FadeOutThen(Leave))
+    {
+        Leave();
+    }
 }
 
 void ABattleGameMode::ReturnToTrial()

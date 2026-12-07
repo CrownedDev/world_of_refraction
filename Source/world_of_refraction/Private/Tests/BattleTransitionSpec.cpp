@@ -25,6 +25,8 @@ namespace
 	constexpr float TRANSITION_LIGHT_SLACK = 0.01f;
 	constexpr int32 TRANSITION_HUE_BANDS = 6;
 	constexpr float TRANSITION_MAX_COLOR_BYTE = 255.0f;
+	constexpr float TRANSITION_EASE_TEST_HOLD = 0.8f;
+	constexpr float TRANSITION_EASE_REST_SHARE = 0.1f;
 	const FVector2D TRANSITION_TEST_HIT(0.35, 0.6);
 
 	double TriangleArea(const FVector2D &A, const FVector2D &B, const FVector2D &C)
@@ -312,6 +314,47 @@ void FBattleTransitionSpec::Define()
 		Stuck.Start();
 		const int32 MaxFrames = FMath::CeilToInt32((Data.MaxHoldSeconds + Data.BlowAwaySeconds) / TRANSITION_TEST_FRAME) + 8;
 		TestTrue(TEXT("A hold with no map change ends by itself"), AdvanceUntilFinished(Stuck, Data, MaxFrames) != INDEX_NONE);
+	});
+
+	It("S-106: eases the hold to rest before a map change that is due, never slows the break, and still ends by itself", [this]()
+	{
+		const UBattleTransitionData &Data = *GetDefault<UBattleTransitionData>();
+		const float BreakEnds = Data.CrackSeconds + Data.BreakSeconds;
+		const float DueAt = BreakEnds + TRANSITION_EASE_TEST_HOLD;
+		BattleTransition::FClock Clock;
+		Clock.Start();
+		Clock.MapChangeDueAt = DueAt;
+		float LastStep = TRANSITION_TEST_FRAME;
+		bool bStepsShrink = true;
+		while (Clock.RealElapsed < DueAt - BattleTransition::HOLD_EASE_SECONDS - TRANSITION_TEST_FRAME)
+		{
+			Clock.Advance(TRANSITION_TEST_FRAME, Data);
+		}
+		TestTrue(TEXT("Full speed until the ease starts"), FMath::IsNearlyEqual(Clock.Elapsed, Clock.RealElapsed, KINDA_SMALL_NUMBER * 100.0f));
+		while (Clock.RealElapsed < DueAt)
+		{
+			const float Before = Clock.Elapsed;
+			Clock.Advance(TRANSITION_TEST_FRAME, Data);
+			const float Step = Clock.Elapsed - Before;
+			bStepsShrink &= Step <= LastStep + KINDA_SMALL_NUMBER;
+			LastStep = Step;
+		}
+		TestTrue(TEXT("The shards slow down frame by frame"), bStepsShrink);
+		TestTrue(TEXT("At rest when the map change is due"), LastStep < TRANSITION_TEST_FRAME * TRANSITION_EASE_REST_SHARE);
+		const float AtRest = Clock.Elapsed;
+		Clock.Advance(TRANSITION_TEST_FRAME, Data);
+		TestEqual(TEXT("A late map change: still at rest"), Clock.Elapsed, AtRest);
+		const int32 MaxFrames = FMath::CeilToInt32((Data.MaxHoldSeconds + Data.BlowAwaySeconds) / TRANSITION_TEST_FRAME) + 8;
+		TestTrue(TEXT("No map change ever: the hold still ends on the real clock"), AdvanceUntilFinished(Clock, Data, MaxFrames) != INDEX_NONE);
+
+		BattleTransition::FClock Early;
+		Early.Start();
+		Early.MapChangeDueAt = BreakEnds * TRANSITION_HALF_SHARE;
+		for (int32 Frame = 0; Frame * TRANSITION_TEST_FRAME < BreakEnds; ++Frame)
+		{
+			Early.Advance(TRANSITION_TEST_FRAME, Data);
+		}
+		TestTrue(TEXT("Due during the break: it plays out at full speed"), FMath::IsNearlyEqual(Early.Elapsed, Early.RealElapsed, KINDA_SMALL_NUMBER * 100.0f));
 	});
 
 	It("does nothing on a machine with no view (a server, a headless test)", [this]()

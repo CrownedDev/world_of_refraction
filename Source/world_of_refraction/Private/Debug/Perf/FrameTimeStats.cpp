@@ -94,9 +94,11 @@ FString WoRFrameTime::GetFightReportString(const FWoRFrameTimeSummary &Frames, c
 		: FString::Printf(TEXT("%d press(es): average %.0f ms, max %.0f ms (%s), %d over %.0f ms, %d unanswered"), Responses.Answered + Responses.Unanswered,
 						  Responses.AverageMs, Responses.MaxMs, Responses.MaxWhat.IsEmpty() ? TEXT("none") : *Responses.MaxWhat,
 						  Responses.OverTargetCount, INPUT_ANSWER_TARGET_MS, Responses.Unanswered);
-	return FString::Printf(TEXT("[FightPerf] %d frames: %.1f fps average (target 60), 1%% low %.1f fps; %d hitch(es) over %.0f ms (target 0); worst %.0f ms: %s; %s"),
+	// S-105: frames with the agent's own screenshot are out of the numbers; their [Hitch] lines still list them
+	const FString LeftOut = Frames.LeftOutCount > 0 ? FString::Printf(TEXT("; %d agent screenshot frame(s) left out"), Frames.LeftOutCount) : FString();
+	return FString::Printf(TEXT("[FightPerf] %d frames: %.1f fps average (target 60), 1%% low %.1f fps; %d hitch(es) over %.0f ms (target 0); worst %.0f ms: %s; %s%s"),
 						   Frames.FrameCount, Frames.AverageFps, Frames.OnePercentLowFps, Frames.OverStutterCount, STUTTER_FRAME_MS, Frames.WorstMs,
-						   WorstNote.IsEmpty() ? TEXT("nothing noted") : *WorstNote, *Presses);
+						   WorstNote.IsEmpty() ? TEXT("nothing noted") : *WorstNote, *Presses, *LeftOut);
 }
 
 FString WoRFrameTime::GetAnswerString(const FWoRInputAnswer &Answer)

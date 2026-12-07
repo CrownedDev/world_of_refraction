@@ -3,6 +3,7 @@
 #include "AgentPlay/AgentPlayToolset.h"
 #include "AgentPlay/AgentPlayDebug.h"
 #include "AgentPlay/AgentPlayHold.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Debug/Perf/FrameTimeStats.h"
 #include "Editor.h"
 #include "Engine/Engine.h"
@@ -89,6 +90,7 @@ namespace
 
 	bool CapturePicture(const FWoRAgentPlayGame &Game, TArray<FColor> &OutColors, FIntPoint &OutSize)
 	{
+		WoRHitchLog::NoteAgentScreenshot(); // S-105: this frame's length includes the picture, in the game's own frame logs too
 		FIntVector Size;
 		if (!FSlateApplication::Get().TakeScreenshot(Game.Viewport.ToSharedRef(), OutColors, Size))
 		{
