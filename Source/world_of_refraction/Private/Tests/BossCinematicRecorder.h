@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "Combat/Camera/CombatCameraDirector.h"
+#include "Combat/CombatOrchestrator.h"
 #include "BossCinematicRecorder.generated.h"
 
 UCLASS(Transient)
@@ -15,6 +16,8 @@ public:
 	TArray<bool> HudHidden;
 
 	TArray<EBossCinematicKind> Finished;
+
+	TArray<AActor *> Requested;  // S-107b
 
 	void Listen(UCombatCameraDirector *Director)
 	{
@@ -30,4 +33,15 @@ public:
 
 	UFUNCTION()
 	void HandleFinished(EBossCinematicKind Kind) { Finished.Add(Kind); }
+
+	void ListenRequests(ACombatOrchestrator *Orchestrator)
+	{
+		if (Orchestrator)
+		{
+			Orchestrator->OnActionRequested.AddDynamic(this, &UBossCinematicRecorder::HandleRequested);
+		}
+	}
+
+	UFUNCTION()
+	void HandleRequested(AActor *Actor) { Requested.Add(Actor); }
 };
