@@ -301,6 +301,8 @@ void FTrialClassDefaultsSpec::Define()
 
 		TrialRun->FinishRun();
 		TestTrue(TEXT("a kept end hands the slotted skill to the host"), Pool->KnowsAbility(Key(), LearnedInRun));
+		TestFalse(TEXT("S-92: the recruit's own list keeps none of its kit's skills (PA-15)"), Pool->KnowsAbility(RecruitKey, KitSkill));
+		TestFalse(TEXT("S-92: nor the one it handed to the host"), Pool->KnowsAbility(RecruitKey, LearnedInRun));
 	});
 
 	It("S-83c: a run-only member with no run kit leaves a hub record of its character alone", [this]()

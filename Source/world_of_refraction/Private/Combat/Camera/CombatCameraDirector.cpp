@@ -1925,7 +1925,7 @@ bool UCombatCameraDirector::HasLocalViewer() const
 	return Viewer && Viewer->GetLocalPlayer();
 }
 
-bool UCombatCameraDirector::PlayBossOpening()
+bool UCombatCameraDirector::PlayBossOpening(AActor *RankedEntrance)
 {
 	if (!bInCombat)
 	{
@@ -1944,7 +1944,7 @@ bool UCombatCameraDirector::PlayBossOpening()
 			return PlayBossEntrance(Actor);
 		}
 	}
-	return false;
+	return RankedEntrance && PlayBossEntrance(RankedEntrance);
 }
 
 bool UCombatCameraDirector::PlayBossEntrance(AActor *Boss)

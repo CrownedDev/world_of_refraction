@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Combat/Actions/EActionType.h"
+#include "Combat/Encounter/EEncounterRank.h"
 #include "CombatCameraTypes.generated.h"
 
 class USkillDataBase;
@@ -380,7 +381,13 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	// S-88: a boss with no OpeningSequence opens on a slow push-in from in front of it, its name on screen (TODO: tune in PIE)
 	static constexpr float BossEntranceSeconds = 3.0f;
 	static constexpr float BossEntrancePushSeconds = 2.5f;
+	// S-92: a clear push, far to close (the party side), capped short of the party
+	static constexpr float BossEntranceStartFront = 900.0f;
+	static constexpr float BossEntranceEndFront = 280.0f;
+	static constexpr float BossEntranceStartPartyShare = 0.85f;
 	static FCameraShot ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party);
+	/** S-92 (Q-S88): a Boss or MiniBoss-rank enemy opens on the code entrance even with no BossData. */
+	static bool HasCodeEntrance(EEncounterRank Rank) { return Rank == EEncounterRank::Boss || Rank == EEncounterRank::MiniBoss; }
 
 	// D-078
 	static bool ShouldPlayBossCinematic(bool bHasSequence, bool bHasLocalViewer, ESkillCinematics Setting, bool bMovementOff);

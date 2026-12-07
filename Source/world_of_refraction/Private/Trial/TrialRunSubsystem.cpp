@@ -525,7 +525,9 @@ void UTrialRunSubsystem::FinishRun()
             {
                 if (Member.bRunOnly)
                 {
-                    Pool->HandOverRunLearnedSkills(UPoolSubsystem::GetCharacterKey(Member), Session->GetHostKey(), GetRecruitKitSkills(Member.CharacterData), Ending);
+                    const FName RecruitKey = UPoolSubsystem::GetCharacterKey(Member);
+                    Pool->HandOverRunLearnedSkills(RecruitKey, Session->GetHostKey(), GetRecruitKitSkills(Member.CharacterData), Ending);
+                    Pool->PutBackRunStartSkillsFor(RecruitKey);  // S-92: its slotted kit skills stay behind (PA-15)
                 }
             }
         }

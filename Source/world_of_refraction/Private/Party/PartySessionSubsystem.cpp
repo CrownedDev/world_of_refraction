@@ -448,10 +448,19 @@ bool UPartySessionSubsystem::InviteMemberInternal(TSoftClassPtr<ACombatCharacter
 	// D-291: a benched companion comes back as it was (kept levels, its member key for the Gate kit and gear).
 	// A character already in the party only takes back a benched copy keyed by its own member (B-360b), never the plain one.
 	const bool bCopy = GetMemberSlotByData(Data) != INDEX_NONE;
-	const int32 BenchIndex = Party->Bench.IndexOfByPredicate([Data, bCopy](const FPartyMember &Benched)
+	int32 BenchIndex = Party->Bench.IndexOfByPredicate([Data, bCopy](const FPartyMember &Benched)
 	{
 		return Benched.CharacterData == Data && Benched.bKeyedByMember == bCopy;
 	});
+	// S-92: the same character can come as another data object (a recruit's built data vs its asset); missing its bench entry here made a second member, benched beside the first
+	if (BenchIndex == INDEX_NONE && !Data->Name.IsEmpty() && Data->Name != GetDefault<UCharacterData>()->Name)
+	{
+		BenchIndex = Party->Bench.IndexOfByPredicate([Data, bCopy](const FPartyMember &Benched)
+		{
+			return Benched.CharacterData && Benched.CharacterData->Name == Data->Name && Benched.bKeyedByMember == bCopy;
+		});
+		UE_CLOG(BenchIndex != INDEX_NONE, LogTemp, Log, TEXT("[PartySession] %s: its bench entry holds another data object of the same name; that member comes back (S-92)"), *Data->Name);
+	}
 	const bool bFromBench = BenchIndex != INDEX_NONE;
 	// D-150
 	FPartyMember Member;

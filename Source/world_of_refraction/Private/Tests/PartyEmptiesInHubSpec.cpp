@@ -102,6 +102,23 @@ void FPartyEmptiesInHubSpec::Define()
 		TestEqual(TEXT("off the bench"), Party->Bench.Num(), 1);
 	});
 
+	It("S-92: brings a companion back off the bench when it comes as another data object of the same name, not as a second member", [this]()
+	{
+		if (!TestNotNull(TEXT("party"), Party)) return;
+		Companion->Name = TEXT("Lord");
+		const FGuid CompanionId = Party->Members[1].MemberId;
+		PartySession->EmptyToLeader();
+		UCharacterData *SameNameBuilt = FWoRTestWorld::NewCharacterData();
+		SameNameBuilt->Name = Companion->Name;
+		if (!TestTrue(TEXT("invited again"), InviteAgain(SameNameBuilt))) return;
+		TestTrue(TEXT("the same member, its kept levels"), Party->Members.Last().MemberId == CompanionId && Party->Members.Last().KeptBody == EMPTY_SPEC_KEPT_BODY);
+		PartySession->EmptyToLeader();
+		TestEqual(TEXT("benched again: two on the bench, not three"), Party->Bench.Num(), 2);
+		UCharacterData *Unnamed = FWoRTestWorld::NewCharacterData();
+		TestEqual(TEXT("precondition: both keep the default name"), Unnamed->Name, Second->Name);
+		TestTrue(TEXT("a default-named character takes no other default-named entry"), InviteAgain(Unnamed) && Party->Members.Last().MemberId != CompanionId && Party->Bench.Num() == 2);
+	});
+
 	It("benches a companion dismissed in the hub", [this]()
 	{
 		if (!TestNotNull(TEXT("party"), Party)) return;

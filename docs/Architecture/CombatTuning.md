@@ -18,7 +18,7 @@ Combat tuning numbers that designers can change without a rebuild (B-218, plan `
     | `PillarCurve` (B-224) | live pillar level 0 .. 7 (the soft cap `1 - (1 - L/7)^2`) |
     | `WeaponReferencePower` (B-224) | tier index, F = 0 .. S = 6 (F 40, E 52, D 68, C 88, B 114, A 148, S 192) |
     | `WeaponRequirementByTier` (B-224) | tier index, F = 0 .. S = 6 (main pillar: F 0, E 1, D 2, C 3, B 5, A 6, S 7) |
-    | `EnemyRankHealth` (B-224) | `EEncounterRank` value (Normal 1, Mini-boss 3, Boss 6, Elite 1.5) |
+    | `EnemyRankHealth` (B-224) | `EEncounterRank` value (Normal 1, Mini-boss 4, Boss 3.6, Elite 1.5) |
 
     Past the last key, the gap ladders hold their end value, as the C++ clamp does. Index ladders outside their keys keep the C++ value.
   - Single values: `WeaponReqFactorMin` (B-224, 0.5: the floor on a weapon's requirement factor, weapon part only), the six infusion charge bands and the six Broken Darkness strain values. Their defaults are the C++ constants.
@@ -54,3 +54,4 @@ Combat tuning numbers that designers can change without a rebuild (B-218, plan `
 | 2026-11-03 | B-224 (BaselineNumbers.md Decided): four baseline ladders (`PillarCurve`, `WeaponReferencePower`, `WeaponRequirementByTier`, `EnemyRankHealth`) and `WeaponReqFactorMin` 0.5; C++ tables in `CombatBaselineConstants.h`; `wor.Tuning.Print`; spec `WoR.Tuning.Baseline`. Written unbuilt in a cloud session. | feature/B-224-combat-numbers |
 | 2026-11-03 | B-293d (Q-293d, Crown): rank HP Mini-boss x4 / Boss x8 (`ENEMY_RANK_HEALTH_*`); the requirement floor `WEAPON_REQ_FACTOR_MIN` 0.25. Specs `WoR.Tuning.Baseline`, `WoR.Trial.RankHealthPerTeam`. Unbuilt (cloud). | chore/B-293d-decided-balance |
 | 2026-12-02 | S-62 (Q-S62): `ENEMY_RANK_HEALTH_BOSS` x8 -> x6 after two boss reruns ran 86-110 turns; specs `WoR.Trial.RankHealthPerTeam`, `WoR.Tuning.Baseline` pin x6. No tuning asset. | `fix/S-62-boss-hp-six` |
+| 2026-12-07 | S-92 (Q-S91): `ENEMY_RANK_HEALTH_BOSS` x6 -> x3.6 (x0.6) so the trial Fire Lord runs about 30 turns, 5-7 minutes; specs `WoR.Trial.RankHealthPerTeam`, `WoR.Tuning.Baseline` pin x3.6. Still no tuning asset; the mini-boss (x4) now sits above the boss. | `fix/S-92-miniboss-entrance-and-fixes` |
