@@ -23,7 +23,9 @@ FString WoRHitchLog::FormatHitch(double FrameMs, const TArray<FString> &Notes, c
 
 #if !UE_BUILD_SHIPPING
 
+#include "Engine/Engine.h"
 #include "HAL/IConsoleManager.h"
+#include "HAL/PlatformProcess.h"
 #include "HAL/PlatformTime.h"
 #include "Misc/CoreDelegates.h"
 #include "WoRLog.h"
@@ -91,14 +93,6 @@ void WoRHitchLog::SetOn(bool bOn)
 	}
 	UE_LOG(LogWoR, Log, TEXT("[Hitch] the hitch log is %s (frames over %.0f ms)"), bOn ? TEXT("on") : TEXT("off"), WoRFrameTime::STUTTER_FRAME_MS);
 }
-
-#include "Debug/Perf/FrameTimeStats.h"
-#include "Engine/Engine.h"
-#include "HAL/IConsoleManager.h"
-#include "HAL/PlatformProcess.h"
-#include "HAL/PlatformTime.h"
-#include "Misc/CoreDelegates.h"
-#include "WoRLog.h"
 
 namespace
 {
