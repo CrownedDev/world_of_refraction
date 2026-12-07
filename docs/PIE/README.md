@@ -59,6 +59,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-115](S-115.md) | `feature/S-115-approach-montage` | LateralCut and OverheadChop dash in with their own approach clip, then strike in place (no swing mid-hop) | Pending |
 | [S-116](S-116.md) | `fix/S-116-pie-bundle` | Ember spells slot; kit slot log; attack-out lens eases; defend view framed at the hit (Whirlwind too) | Pending |
 | [S-117](S-117.md) | `feature/S-117-enemy-grid-yaw` | Enemy grid turned 15 degrees left; the turn view shows the hero whole on the left third | Pending |
+| [S-118](S-118.md) | `feature/S-118-defence-attempt-feedback` | Every defence attempt shown per hit: Perfect Guard / Guarded / Dodged / Too early / Too late / No defence | Pending |
 | [S-120](S-120.md) | `fix/S-120-package-blockers` | Packaged run: interact logs, quiet empty save lines, hitch log shows when its last note was | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
 | [S-108](S-108.md) | `feature/S-108-enemy-ai-roles` | Enemy AI for the basic enemies: heals its most-hurt ally under half HP, buffs an ally lacking it, wind-ups valued by landing and never stacked or armed when hurt, a weighted roll among near-best picks; Easy uses every weapon's attack | Pending |
