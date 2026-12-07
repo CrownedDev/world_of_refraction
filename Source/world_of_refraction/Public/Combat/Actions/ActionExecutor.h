@@ -1004,6 +1004,9 @@ private:
 	bool PayActionEnergy(AActor *Actor, const FAction &Action, int32 Amount);
 
 public:
+	/** S-123: how long Actor's quick move back to its slot (StartHomeDash) still runs; 0 when it isn't moving home. */
+	float GetHomeDashSecondsLeft(const AActor *Actor) const;
+
 	// ========================================
 	// CHARGE INFUSION HELPERS (NEW)
 	// ========================================
