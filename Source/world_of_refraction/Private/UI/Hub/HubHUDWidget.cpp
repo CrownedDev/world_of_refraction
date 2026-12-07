@@ -28,6 +28,8 @@
 #include "UI/Menus/PauseMenuModel.h"
 #include "UI/WoRIconTable.h"
 #include "UI/WoRKeyHintText.h"
+#include "Engine/GameInstance.h"
+#include "Trial/TrialRunSubsystem.h"
 #include "WoRGameNames.h"
 #include "WoRLog.h"
 
@@ -771,7 +773,14 @@ void UHubHUDWidget::RefreshQuestLine()
 	{
 		return;
 	}
-	const FText Quest = WoRHubHUD::BuildQuestLine(GetWorld());
+	FText Quest = WoRHubHUD::BuildQuestLine(GetWorld());
+	// S-98 placeholder (D-024): back in the hub, the box lists what the last run brought back until the next run starts
+	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	const UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+	if (Quest.IsEmpty() && Run && !Run->IsRunActive())
+	{
+		Quest = Run->GetReturnSummary();
+	}
 	WoRMenuStyle::SetShown(QuestBox, !Quest.IsEmpty());
 	if (!Quest.EqualTo(QuestText->GetText()))
 	{
