@@ -101,6 +101,25 @@ void FDefensePromptSpec::Define()
 		TestEqual(TEXT("a dodge reads Dodge!"), Prompt->GetShownText().ToString(), FString(TEXT("Dodge!")));
 	});
 
+	It("S-93: a late press whose hit landed reads Late, not Guard!; the impacts' real outcomes decide the word", [this]()
+	{
+		FDefenseResult PressedClose = Outcome(true, EDefenseType::Block);
+		PressedClose.bWasInWindow = true;
+		const FDefenseResult LateShown = UDefensePromptWidget::GetShownResult(PressedClose, /*Judged=*/1, /*Defended=*/0, EDefenseType::None);
+		TestFalse(TEXT("the hit landed: no success"), LateShown.bSuccess);
+		const FDefenseResult Guarded = UDefensePromptWidget::GetShownResult(PressedClose, 2, 2, EDefenseType::Block);
+		TestTrue(TEXT("every impact guarded: a success"), Guarded.bSuccess && Guarded.DefenseType == EDefenseType::Block);
+		TestFalse(TEXT("one of two landed: no success"), UDefensePromptWidget::GetShownResult(PressedClose, 2, 1, EDefenseType::Block).bSuccess);
+		TestTrue(TEXT("no impact judged: the close's own result"), UDefensePromptWidget::GetShownResult(PressedClose, 0, 0, EDefenseType::None).bSuccess);
+
+		UDefensePromptWidget *Prompt = MakePrompt();
+		if (!TestNotNull(TEXT("the prompt"), Prompt)) return;
+		Prompt->HidePrompt(LateShown);
+		TestEqual(TEXT("a press that came too late reads Late"), Prompt->GetShownText().ToString(), FString(TEXT("Late")));
+		Prompt->HidePrompt(Outcome(false, EDefenseType::None));
+		TestEqual(TEXT("no press still reads Missed"), Prompt->GetShownText().ToString(), FString(TEXT("Missed")));
+	});
+
 	It("with no icon set the cue says DEFEND!, with no key hint", [this]()
 	{
 		Table->DefendPrompt.Reset();

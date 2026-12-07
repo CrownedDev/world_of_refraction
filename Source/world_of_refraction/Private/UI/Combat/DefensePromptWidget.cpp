@@ -28,6 +28,7 @@ namespace DefensePromptText
 	// D-061
 	FText Window() { return LOCTEXT("Window", "DEFEND!"); }
 	FText Missed() { return LOCTEXT("Missed", "Missed"); }
+	FText Late() { return LOCTEXT("Late", "Late"); }  // S-93: pressed, but the hit landed
 	constexpr int32 NativeFontSize = 32; // TODO: style pass
 	constexpr float ShieldIconSize = 96.0f;
 	constexpr float ShieldPlatePadding = 12.0f;
@@ -103,6 +104,7 @@ void UDefensePromptWidget::InitialiseForCombat()
 	DefenseSystem->OnDefenseCueTriggered.AddDynamic(this, &UDefensePromptWidget::HandleDefenseCueTriggered);
 	DefenseSystem->OnDefenseWindowOpened.AddDynamic(this, &UDefensePromptWidget::HandleDefenseWindowOpened);
 	DefenseSystem->OnDefenseWindowClosed.AddDynamic(this, &UDefensePromptWidget::HandleDefenseWindowClosed);
+	DefenseSystem->OnDefenseResolved.AddDynamic(this, &UDefensePromptWidget::HandleDefenseResolved);
 	CachedDefenseSystem = DefenseSystem;
 
 	HideNow();
@@ -122,6 +124,7 @@ void UDefensePromptWidget::TeardownPrompt()
 		DefenseSystem->OnDefenseCueTriggered.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseCueTriggered);
 		DefenseSystem->OnDefenseWindowOpened.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseWindowOpened);
 		DefenseSystem->OnDefenseWindowClosed.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseWindowClosed);
+		DefenseSystem->OnDefenseResolved.RemoveDynamic(this, &UDefensePromptWidget::HandleDefenseResolved);
 	}
 
 	ClearHideTimer();
@@ -209,8 +212,35 @@ void UDefensePromptWidget::HandleDefenseWindowOpened(AActor *Defender, float Att
 {
 	if (IsLocallyControlledDefender(Defender))
 	{
+		ImpactsJudged = 0;
+		ImpactsDefended = 0;
+		LastDefended = EDefenseType::None;
 		ShowPrompt(Defender, WindowDuration, AttackSize);
 	}
+}
+
+void UDefensePromptWidget::HandleDefenseResolved(AActor *Defender, AActor *Attacker, EDefenseType DefenseType, bool bPerfect, int32 ImpactIndex, float AttackEnergyCost)
+{
+	if (IsLocallyControlledDefender(Defender))
+	{
+		++ImpactsJudged;
+		if (DefenseType != EDefenseType::None)
+		{
+			++ImpactsDefended;
+			LastDefended = DefenseType;
+		}
+	}
+}
+
+FDefenseResult UDefensePromptWidget::GetShownResult(const FDefenseResult &CloseResult, int32 Judged, int32 Defended, EDefenseType Last)
+{
+	FDefenseResult Shown = CloseResult;
+	if (Judged > 0)
+	{
+		Shown.bSuccess = Defended == Judged;
+		Shown.DefenseType = Shown.bSuccess ? Last : CloseResult.DefenseType;
+	}
+	return Shown;
 }
 
 void UDefensePromptWidget::HandleDefenseWindowClosed(AActor *Defender, const FDefenseResult &Result)
@@ -219,7 +249,7 @@ void UDefensePromptWidget::HandleDefenseWindowClosed(AActor *Defender, const FDe
 	{
 		// S-82: the outcome word sits above where the hit's damage number rises, not on it
 		PlaceOverDefender(Defender, DefensePromptText::ResultLiftPixels);
-		HidePrompt(Result);
+		HidePrompt(GetShownResult(Result, ImpactsJudged, ImpactsDefended, LastDefended));
 	}
 }
 
@@ -250,7 +280,8 @@ void UDefensePromptWidget::ShowPrompt_Implementation(AActor *Defender, float Win
 void UDefensePromptWidget::HidePrompt_Implementation(const FDefenseResult &Result)
 {
 	SetPromptText(Result.bSuccess ? FText::Format(LOCTEXT("Success", "{0}!"), WoRGameNames::GetDefenseTypeName(Result.DefenseType))
-								  : DefensePromptText::Missed());
+				  : Result.bWasInWindow ? DefensePromptText::Late()
+										: DefensePromptText::Missed());
 	ClearHideTimer();
 	if (UWorld *World = GetWorld())
 	{

@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/TimerHandle.h"
+#include "Combat/Defense/EDefenseType.h"
 #include "DefensePromptWidget.generated.h"
 
 class AActor;
@@ -53,6 +54,13 @@ public:
 	void HidePrompt(const FDefenseResult& Result);
 	virtual void HidePrompt_Implementation(const FDefenseResult& Result);
 
+	/** S-93: what the window's close shows, from its impacts' real outcomes when any were judged (a late press took the hit:
+	 *  not a success, though the close counted the press); else the close's own result. */
+	static FDefenseResult GetShownResult(const FDefenseResult& CloseResult, int32 ImpactsJudged, int32 ImpactsDefended, EDefenseType LastDefended);
+
+	/** S-93: per impact, from UDefenseSystem::OnDefenseResolved (None: the hit landed). */
+	UFUNCTION() void HandleDefenseResolved(AActor* Defender, AActor* Attacker, EDefenseType DefenseType, bool bPerfect, int32 ImpactIndex, float AttackEnergyCost);
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeDestruct() override;
@@ -78,6 +86,11 @@ private:
 	FTimerHandle HideTimerHandle;
 
 	bool bBound = false;
+
+	// S-93: the open window's impacts, judged
+	int32 ImpactsJudged = 0;
+	int32 ImpactsDefended = 0;
+	EDefenseType LastDefended = EDefenseType::None;
 
 	bool IsLocallyControlledDefender(const AActor* Defender) const;
 	void SetPromptText(const FText& Text);
