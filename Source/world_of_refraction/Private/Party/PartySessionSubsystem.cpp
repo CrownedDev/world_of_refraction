@@ -557,6 +557,12 @@ namespace
 		}
 		Pool.NoteClashes(Key, {});
 		Pool.ReleasePouch(Key, HostKey);  // D-250
+		// S-83b (Q-523): at a run's end FinishRun already gave the host what the recruit learned in the run (HandOverRunLearnedSkills) and the lists are put back, so the recruit holds only its asset's list; it hands nothing more over
+		if (!Pool.IsRunLayerActive())
+		{
+			UE_LOG(LogTemp, Log, TEXT("[PartySession] %s leaves at the run's end: its run-learned skills went to the host before the lists were put back (Q-523)"), *Key.ToString());
+			return;
+		}
 		// Q-S83: only a recruit that started on its kit (its run list began, so its hub list is kept aside) leaves the kit's skills behind
 		const UTrialRunSubsystem *TrialRun = Pool.GetGameInstance() ? Pool.GetGameInstance()->GetSubsystem<UTrialRunSubsystem>() : nullptr;
 		const bool bOnKitSkills = TrialRun && Pool.GetRunStartSkills().Contains(Key);
