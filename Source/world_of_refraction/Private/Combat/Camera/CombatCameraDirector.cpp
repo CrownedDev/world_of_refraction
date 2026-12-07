@@ -63,6 +63,12 @@ namespace CombatCameraTiming
 	constexpr float MenuStepSeconds = 0.3f;
 }
 
+namespace CombatCameraTurnStart
+{
+	// S-123: faster than this at its turn start, a fighter is still moving (logged)
+	constexpr float MovingSpeed = 10.0f;
+}
+
 namespace CombatCameraTargetShape
 {
 	// TODO: tune in PIE.
@@ -457,7 +463,8 @@ void UCombatCameraDirector::HandleActorTurnStarted(AActor *Actor, int32 TurnNumb
 	ClearDefendWait();
 	// S-104: the arm beat plays out; S-122: so does a hit reaction (the next turn's menu opened over a guarded Shockwave hit)
 	const float HitReactionLeft = GetHitReactionSecondsLeft();
-	const float ActionEndHold = FMath::Max3(PendingActionEndHold, GetArmBeatSecondsLeft(), HitReactionLeft);
+	const float HomeMoveLeft = GetHomeMoveSecondsLeft(Actor);  // S-123: a fighter acting again waits until it is home
+	const float ActionEndHold = FMath::Max(FMath::Max3(PendingActionEndHold, GetArmBeatSecondsLeft(), HitReactionLeft), HomeMoveLeft);
 	PendingActionEndHold = 0.0f;
 	const bool bHoldTurn = World && ActionEndHold > 0.0f;
 	ClearArmBeat(/*bKeepHudHidden=*/bHoldTurn);  // the hold covers the rest of the beat; its own timer would cut the turn change
@@ -465,8 +472,16 @@ void UCombatCameraDirector::HandleActorTurnStarted(AActor *Actor, int32 TurnNumb
 	{
 		DeferTurnStart(Actor, TurnNumber, ActionEndHold);
 		UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s's turn: %s for %.2f s"), *GetNameSafe(Actor),
-			   HitReactionLeft >= ActionEndHold ? TEXT("a hit reaction plays out") : TEXT("the last attacker holds home"), ActionEndHold);
+			   HomeMoveLeft >= ActionEndHold ? TEXT("it finishes its move home")
+			   : HitReactionLeft >= ActionEndHold ? TEXT("a hit reaction plays out")
+											: TEXT("the last attacker holds home"),
+			   ActionEndHold);
 		return;
+	}
+	if (const float Speed = Actor ? Actor->GetVelocity().Size2D() : 0.0f; Speed > CombatCameraTurnStart::MovingSpeed)
+	{
+		// S-123: the editor saw a menu open while its fighter still walked home; says whether it was still moving
+		UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s's turn starts while it still moves (%.0f cm/s)"), *GetNameSafe(Actor), Speed);
 	}
 	FlushPendingHandover();
 	AActor *From = ViewedActor.Get();
@@ -1934,6 +1949,22 @@ void UCombatCameraDirector::DeferTurnStart(AActor *Actor, int32 TurnNumber, floa
 	DeferredTurnNumber = TurnNumber;
 	// S-122b: the HUD stays up (turn order, HP bars); the orchestrator holds the menu request and AI pick until OnTurnStartHoldEnded
 	World->GetTimerManager().SetTimer(DeferredTurnTimer, this, &UCombatCameraDirector::PlayDeferredTurnStart, Seconds, false);
+}
+
+float UCombatCameraDirector::GetHomeMoveSecondsLeft(const AActor *Actor) const
+{
+	if (HomeMoveSecondsForTests.IsSet())
+	{
+		return HomeMoveSecondsForTests.GetValue();
+	}
+	const UActionExecutor *Executor = BoundExecutor.Get();
+	float Left = Executor ? Executor->GetHomeDashSecondsLeft(Actor) : 0.0f;
+	const ACharacter *Fighter = Cast<ACharacter>(Actor);
+	if (const UCombatAnimInstance *Anim = Fighter && Fighter->GetMesh() ? Cast<UCombatAnimInstance>(Fighter->GetMesh()->GetAnimInstance()) : nullptr)
+	{
+		Left = FMath::Max(Left, Anim->GetActionMontageSecondsLeft());
+	}
+	return FMath::Min(Left, FCombatCameraRules::DefendHitWaitLimitSeconds);
 }
 
 float UCombatCameraDirector::GetHitReactionSecondsLeft() const

@@ -451,6 +451,16 @@ void UActionExecutor::StartHomeDash(AActor *Actor, bool bFallen)
 	StepFallenHomeDash();
 }
 
+float UActionExecutor::GetHomeDashSecondsLeft(const AActor *Actor) const
+{
+	const UWorld *World = GetWorld();
+	if (!Actor || !World || FallenDashActor.Get() != Actor)
+	{
+		return 0.0f;
+	}
+	return FMath::Max(0.0f, FALLEN_HOME_DASH_SECONDS - static_cast<float>(World->GetTimeSeconds() - FallenDashStartTime));
+}
+
 void UActionExecutor::StepFallenHomeDash()
 {
 	AActor *Actor = FallenDashActor.Get();
