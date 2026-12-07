@@ -129,6 +129,7 @@ void UTurnStateComponent::RefreshFromTurnManager()
 			FTurnStateSlot &Slot = Upcoming.AddDefaulted_GetRef();
 			Slot.Actor = Entry.Actor;
 			Slot.bIsBonusTurn = Entry.bIsBonusTurn;
+			Slot.bIsExecutionTurn = Entry.Type == ETurnType::Execution;
 		}
 		for (int32 TeamIndex = 0; TeamIndex < TurnStateInternal::TURN_STATE_TEAM_COUNT; ++TeamIndex)
 		{
