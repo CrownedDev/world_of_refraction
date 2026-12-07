@@ -711,7 +711,8 @@ ECameraShotMoment FCombatCameraRules::ImpactMomentFor(int32 TargetCount)
 
 FCameraShot FCombatCameraRules::ComputeBossEntranceShot(const FVector &Boss, const TArray<FVector> &Party)
 {
-	return ComputeFrontPushShot(Boss, Party, BossEntranceStartFront, BossEntranceEndFront, BossEntrancePushSeconds);
+	return ComputeFrontPushShot(Boss, Party, BossEntranceStartFront, BossEntranceEndFront, BossEntrancePushSeconds,
+								CombatCameraShots::NamedAttackHeight, CombatCameraShots::NamedAttackLookHeight);
 }
 
 bool FCombatCameraRules::PlaysArmBeat(int32 ActivationDelay, bool bDeferredFire, bool bCasterIsEnemy, bool bCinematicsAllowed)
@@ -719,13 +720,29 @@ bool FCombatCameraRules::PlaysArmBeat(int32 ActivationDelay, bool bDeferredFire,
 	return ActivationDelay > 0 && !bDeferredFire && bCasterIsEnemy && bCinematicsAllowed;
 }
 
-FCameraShot FCombatCameraRules::ComputeArmShot(const FVector &Caster, const TArray<FVector> &Party)
+FCameraShot FCombatCameraRules::ComputeArmShot(const FVector &BodyCentre, float HalfHeight, const TArray<FVector> &Party, float VerticalHalfTan)
 {
-	return ComputeFrontPushShot(Caster, Party, ArmBeatStartFront, ArmBeatEndFront, ArmBeatPushSeconds);
+	using namespace CombatCameraShots;
+	// S-107c: level with the body centre, so the caster sits centred with its feet in frame; the side offset counts in the distance
+	const float Distance = FrameFillDistance(FMath::Max(HalfHeight, ArmBeatMinHalfHeight), VerticalHalfTan, ArmBeatFrameHeightShare);
+	const float EndFront = FMath::Sqrt(FMath::Max(FMath::Square(Distance) - FMath::Square(NamedAttackSide), 0.0f));
+	return ComputeFrontPushShot(BodyCentre, Party, FMath::Max(ArmBeatStartFront, EndFront + ArmBeatMinPushDistance), EndFront, ArmBeatPushSeconds,
+								0.0f, 0.0f);
+}
+
+float FCombatCameraRules::GetVerticalHalfTan(float Fov, float AspectRatio, bool bKeepsHorizontalFov)
+{
+	const float HalfTan = FMath::Tan(FMath::DegreesToRadians(Fov * 0.5f));
+	return bKeepsHorizontalFov ? HalfTan / FMath::Max(AspectRatio, UE_KINDA_SMALL_NUMBER) : HalfTan;
+}
+
+float FCombatCameraRules::FrameFillDistance(float HalfHeight, float VerticalHalfTan, float HeightShare)
+{
+	return HalfHeight / FMath::Max(HeightShare * VerticalHalfTan, UE_KINDA_SMALL_NUMBER);
 }
 
 FCameraShot FCombatCameraRules::ComputeFrontPushShot(const FVector &Subject, const TArray<FVector> &Party, float StartFrontMax, float EndFront,
-													 float PushSeconds)
+													 float PushSeconds, float CameraHeight, float LookHeight)
 {
 	using namespace CombatCameraShots;
 	FVector PartyCentre = Subject + FVector::ForwardVector;
@@ -742,8 +759,8 @@ FCameraShot FCombatCameraRules::ComputeFrontPushShot(const FVector &Subject, con
 	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
 	const float StartFront = Party.IsEmpty() ? StartFrontMax
 											 : FMath::Min(StartFrontMax, FVector::Dist2D(Subject, PartyCentre) * BossEntranceStartPartyShare);
-	const FVector Offset = Right * NamedAttackSide + FVector::UpVector * NamedAttackHeight;
-	const FVector LookAt = Subject + FVector::UpVector * NamedAttackLookHeight;
+	const FVector Offset = Right * NamedAttackSide + FVector::UpVector * CameraHeight;
+	const FVector LookAt = Subject + FVector::UpVector * LookHeight;
 	FCameraShot Shot;
 	Shot.FieldOfView = DefaultFieldOfView;
 	Shot.Start = LookFrom(Subject + Forward * StartFront + Offset, LookAt);
