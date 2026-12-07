@@ -329,6 +329,8 @@ private:
 	bool bArmBeatHidHud = false;
 	TArray<TWeakObjectPtr<AActor>> HandOffDefenders;
 	TWeakObjectPtr<AActor> HandOffAttacker;
+	/** S-116: where a warp-approach melee hit lands; the Defence view frames the pair there, not where the attacker stood at the window end. */
+	TOptional<FVector> HandOffStrike;
 	bool bHasLastWindow = false;
 	float LastWindowEnd = 0.0f;
 	FCinematicWindowTiming LastWindowTiming;
