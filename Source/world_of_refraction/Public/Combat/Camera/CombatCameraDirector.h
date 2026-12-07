@@ -75,6 +75,7 @@ public:
 	ETurnViewStyle GetTurnViewStyle() const { return TurnViewStyle; }
 	bool IsCameraMovementOff() const { return bCameraMovementOff; }
 	ECombatCameraMode GetCurrentMode() const { return CurrentMode; }
+	bool IsArmBeatPlaying() const { return ArmBeatEndsAt > 0.0; }
 	AActor *GetViewedActor() const { return ViewedActor.Get(); }
 	const ULevelSequence *GetPlayingSequence() const { return PlayingSequence; }
 	int32 GetCameraCount() const { return Cameras.Num(); }
@@ -238,6 +239,11 @@ private:
 
 	// D-162
 	bool ScheduleDefenceHandOff(AActor *Executor, const FAction &Action);
+	/** S-104: an enemy arming a charged skill gets a short push-in on it (FCombatCameraRules::PlaysArmBeat), then the turn view. */
+	bool PlayArmBeat(AActor *Caster, const FAction &Action);
+	void EndArmBeat();
+	void ClearArmBeat();
+	float GetArmBeatSecondsLeft() const;
 	void HandleCinematicWindowEnd();
 	void ClearDefenceHandOff();
 	void ShowDefenceView();
@@ -308,6 +314,9 @@ private:
 	bool bInCombat = false;
 
 	FTimerHandle DefenceHandOffTimer;
+	FTimerHandle ArmBeatTimer;
+	// S-104: world seconds the arm beat ends; the next turn's camera waits for it
+	double ArmBeatEndsAt = -1.0;
 	TArray<TWeakObjectPtr<AActor>> HandOffDefenders;
 	TWeakObjectPtr<AActor> HandOffAttacker;
 	bool bHasLastWindow = false;

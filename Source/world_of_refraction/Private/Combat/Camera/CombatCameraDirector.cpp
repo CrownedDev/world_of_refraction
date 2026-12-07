@@ -227,6 +227,7 @@ void UCombatCameraDirector::EndCombat()
 	DeferredTurnActor.Reset();
 	ClearDefendWait();
 	PendingActionEndHold = 0.0f;
+	ClearArmBeat();
 
 	if (ACombatOrchestrator *Orchestrator = Cast<ACombatOrchestrator>(GetOwner()))
 	{
@@ -383,8 +384,9 @@ void UCombatCameraDirector::HandleActorTurnStarted(AActor *Actor, int32 TurnNumb
 		}
 	}
 	ClearDefendWait();
-	const float ActionEndHold = PendingActionEndHold;
+	const float ActionEndHold = FMath::Max(PendingActionEndHold, GetArmBeatSecondsLeft());  // S-104: the arm beat plays out
 	PendingActionEndHold = 0.0f;
+	ClearArmBeat();  // the hold covers the rest of the beat; its own timer would cut the turn change
 	if (World && ActionEndHold > 0.0f)
 	{
 		bTurnStartDeferred = true;
@@ -701,6 +703,7 @@ void UCombatCameraDirector::HandleActionStarted(AActor *Executor, const FAction 
 	WideShownAt = -1.0;
 	bActedSinceAsked = true;
 	ClearDefenceHandOff();
+	ClearArmBeat();
 	CutBackFromTargetView();
 	const bool bNewActor = Executor && Executor != ViewedActor.Get();
 	if (bNewActor)
@@ -709,6 +712,10 @@ void UCombatCameraDirector::HandleActionStarted(AActor *Executor, const FAction 
 		MenuDepth = CommandMenuRules::MAIN_MENU_DEPTH;
 	}
 	if (IsBossCinematicPlaying())
+	{
+		return;
+	}
+	if (PlayArmBeat(Executor, Action))
 	{
 		return;
 	}
@@ -1093,6 +1100,65 @@ APlayerController *UCombatCameraDirector::GetViewer() const
 		return TestViewer;
 	}
 	return World && GEngine ? GEngine->GetFirstLocalPlayerController(World) : nullptr;
+}
+
+bool UCombatCameraDirector::PlayArmBeat(AActor *Caster, const FAction &Action)
+{
+	const USkillDataBase *Skill = GetActionSkill(Action);
+	const bool bEnemy = OpposingCombatants.Contains(Caster);
+	const bool bCinematics = FCombatCameraRules::ShouldPlayCinematic(SkillCinematics, bCameraMovementOff, bEnemy, bEnemySkillCinematics);
+	UCombatCameraComponent *Camera = IsValid(Caster) ? Caster->FindComponentByClass<UCombatCameraComponent>() : nullptr;
+	UWorld *World = GetWorld();
+	if (!Skill || !Camera || !World ||
+		!FCombatCameraRules::PlaysArmBeat(Skill->ActivationDelay, Action.bIsDeferredFire, bEnemy, bCinematics))
+	{
+		return false;
+	}
+	TArray<FVector> Party;
+	for (const AActor *Member : LocalCombatants)
+	{
+		if (IsValid(Member))
+		{
+			Party.Add(Member->GetActorLocation());
+		}
+	}
+	StopShotPattern();
+	ShotCaster = Caster;
+	if (!PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeArmShot(Caster->GetActorLocation(), Party)))
+	{
+		ShotCaster.Reset();
+		return false;
+	}
+	CurrentMode = ECombatCameraMode::Action;
+	ArmBeatEndsAt = World->GetTimeSeconds() + FCombatCameraRules::ArmBeatSeconds;
+	World->GetTimerManager().SetTimer(ArmBeatTimer, this, &UCombatCameraDirector::EndArmBeat, FCombatCameraRules::ArmBeatSeconds, false);
+	UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s arms %s: arm beat (%.1f s)"), *GetNameSafe(Caster), *Skill->Name, FCombatCameraRules::ArmBeatSeconds);
+	return true;
+}
+
+void UCombatCameraDirector::EndArmBeat()
+{
+	ArmBeatEndsAt = -1.0;
+	// a turn change waiting on the beat (PlayDeferredTurnStart) or a boss cinematic moves the camera itself
+	if (bInCombat && CurrentMode == ECombatCameraMode::Action && !bTurnStartDeferred && !IsBossCinematicPlaying())
+	{
+		ShowTurnView();
+	}
+}
+
+void UCombatCameraDirector::ClearArmBeat()
+{
+	if (UWorld *World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ArmBeatTimer);
+	}
+	ArmBeatEndsAt = -1.0;
+}
+
+float UCombatCameraDirector::GetArmBeatSecondsLeft() const
+{
+	const UWorld *World = GetWorld();
+	return World && ArmBeatEndsAt > 0.0 ? FMath::Max(0.0f, static_cast<float>(ArmBeatEndsAt - World->GetTimeSeconds())) : 0.0f;
 }
 
 bool UCombatCameraDirector::ScheduleDefenceHandOff(AActor *Executor, const FAction &Action)
@@ -2092,6 +2158,7 @@ void UCombatCameraDirector::HoldForBossCinematic(EBossCinematicKind Kind, AActor
 void UCombatCameraDirector::EnterBossCinematic(EBossCinematicKind Kind, AActor *Boss, float CapSeconds, int32 PhaseIndex)
 {
 	FlushPendingHandover();
+	ClearArmBeat();  // S-104: a phase cinematic takes the camera; the beat gives way
 	const bool bWasPlaying = IsBossCinematicPlaying();
 	BossCinematicKind = Kind;
 	BossCinematicBoss = Boss;
