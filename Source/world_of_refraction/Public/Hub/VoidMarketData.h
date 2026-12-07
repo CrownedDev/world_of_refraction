@@ -22,7 +22,9 @@ enum class EVoidUpgradeKind : uint8
 	/** S-32: +Amount run Prisms (Gold underneath, D-159) at a run's start, for the entrance Portal shop (Q-S31.1). */
 	StartingRunPrisms UMETA(DisplayName = "Starting run Prisms"),
 	/** S-33f: +Amount cells for the Gate's starting gear, on top of the class's budget (D-293.1, VoidMarketUpgrades.md Cells). */
-	StartingCells UMETA(DisplayName = "Starting cells")
+	StartingCells UMETA(DisplayName = "Starting cells"),
+	/** S-100 (Q-S99): a Broken Darkness member starts a run with Amount % of its Max EP (no EP refill after that). */
+	BrokenDarknessStartEP UMETA(DisplayName = "Broken Darkness starting EP %")
 };
 
 USTRUCT(BlueprintType)
