@@ -103,25 +103,25 @@ namespace
 		return Fit;
 	}
 
-	/** S-107d: the shot's vertical half-angle tangent from the viewer's real projection, not the LocalPlayer's axis setting (S-107c
-	 *  read AspectRatio_MaintainYFOV there, but PIE at 1080p framed as if the horizontal FOV were kept). */
-	float GetShotVerticalHalfTan(const APlayerController *Viewer, float ShotFov, bool &bOutFromProjection)
+	/** S-107e: the shot's vertical half-angle tangent through Camera's own lens on the viewer's viewport (S-107d read the viewer's
+	 *  projection, which at the boss entrance was still the field camera's). A camera not spawned yet uses ACameraActor's lens. */
+	float GetShotVerticalHalfTan(const APlayerController *Viewer, const UCombatCameraComponent *Camera, float ShotFov, bool &bOutFromProjection)
 	{
 		const ULocalPlayer *Local = Viewer ? Viewer->GetLocalPlayer() : nullptr;
-		const float ViewFov = Viewer && Viewer->PlayerCameraManager ? Viewer->PlayerCameraManager->GetFOVAngle() : 0.0f;
-		FSceneViewProjectionData Projection;
-		bOutFromProjection = Local && Local->ViewportClient && Local->ViewportClient->Viewport && ViewFov > 0.0f &&
-							 Local->GetProjectionData(Local->ViewportClient->Viewport, Projection) && Projection.IsPerspectiveProjection() &&
-							 Projection.ProjectionMatrix.M[1][1] > 0.0;
+		const FViewport *Viewport = Local && Local->ViewportClient ? Local->ViewportClient->Viewport : nullptr;
+		const ACameraActor *Actor = Camera && Camera->GetCameraActor() ? Camera->GetCameraActor() : GetDefault<ACameraActor>();
+		const UCameraComponent *Lens = Actor->GetCameraComponent();
+		const FIntPoint ViewSize = Viewport ? Viewport->GetSizeXY() : FIntPoint::ZeroValue;
+		bOutFromProjection = Local && Lens && ViewSize.X > 0 && ViewSize.Y > 0;
 		return bOutFromProjection
-				   ? FCombatCameraRules::VerticalHalfTanFromProjection(static_cast<float>(Projection.ProjectionMatrix.M[1][1]), ViewFov, ShotFov)
+				   ? FCombatCameraRules::GetLensVerticalHalfTan(ShotFov, Lens->AspectRatio, ViewSize, Local->AspectRatioAxisConstraint)
 				   : FCombatCameraRules::GetVerticalHalfTan(ShotFov, FCombatCameraRules::FallbackAspectRatio, /*bKeepsHorizontalFov=*/true);
 	}
 
 	void LogBodyFit(const TCHAR *Shot, const AActor &Subject, const FBodyFit &Fit, float VerticalHalfTan, bool bFromProjection)
 	{
 		UE_LOG(LogWoRCombat, Log, TEXT("[CameraDirector] %s on %s: half-height %.0f, vertical half-tan %.3f (%s)"), Shot, *Subject.GetName(),
-			   Fit.HalfHeight, VerticalHalfTan, bFromProjection ? TEXT("the viewer's projection") : TEXT("fallback, horizontal FOV at 16:9"));
+			   Fit.HalfHeight, VerticalHalfTan, bFromProjection ? TEXT("the combat lens on the viewport") : TEXT("fallback, horizontal FOV at 16:9"));
 	}
 }
 
@@ -1172,7 +1172,7 @@ bool UCombatCameraDirector::PlayArmBeat(AActor *Caster, const FAction &Action)
 	// S-107c: frame the whole caster; S-107d: with the viewer's real vertical view angle
 	const FBodyFit Fit = GetBodyFit(*Caster);
 	bool bFromProjection = false;
-	const float VerticalHalfTan = GetShotVerticalHalfTan(GetViewer(), FCombatCameraRules::DefaultFieldOfView, bFromProjection);
+	const float VerticalHalfTan = GetShotVerticalHalfTan(GetViewer(), Camera, FCombatCameraRules::DefaultFieldOfView, bFromProjection);
 	LogBodyFit(TEXT("Arm beat"), *Caster, Fit, VerticalHalfTan, bFromProjection);
 	StopShotPattern();
 	ShotCaster = Caster;
@@ -2117,7 +2117,7 @@ bool UCombatCameraDirector::PlayBossEntrance(AActor *Boss)
 	ShotCaster = Boss;
 	const FBodyFit Fit = GetBodyFit(*Boss);  // S-107d: the arm beat's fit
 	bool bFromProjection = false;
-	const float VerticalHalfTan = GetShotVerticalHalfTan(Viewer, FCombatCameraRules::DefaultFieldOfView, bFromProjection);
+	const float VerticalHalfTan = GetShotVerticalHalfTan(Viewer, Camera, FCombatCameraRules::DefaultFieldOfView, bFromProjection);
 	LogBodyFit(TEXT("Boss entrance"), *Boss, Fit, VerticalHalfTan, bFromProjection);
 	PlayShot(Camera, ECameraShotMoment::NamedAttack, FCombatCameraRules::ComputeBossEntranceShot(Fit.Centre, Fit.HalfHeight, Party, VerticalHalfTan));
 	if (!BossTitle)
