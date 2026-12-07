@@ -204,6 +204,12 @@ int32 UVoidMarketSubsystem::GetExtraStartCells() const
 	return SumAmount(EVoidUpgradeKind::StartingCells);
 }
 
+float UVoidMarketSubsystem::GetBrokenDarknessStartEPShare() const
+{
+	constexpr float WHOLE_POOL = 1.0f;
+	return FMath::Min(SumAmount(EVoidUpgradeKind::BrokenDarknessStartEP) / VoidMarket::PERCENT, WHOLE_POOL);
+}
+
 TArray<FName> UVoidMarketSubsystem::Capture() const
 {
 	TArray<FName> Saved = Bought.Array();

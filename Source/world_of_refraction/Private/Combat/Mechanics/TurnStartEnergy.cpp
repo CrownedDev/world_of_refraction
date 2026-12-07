@@ -26,7 +26,8 @@ int32 TurnStartEnergy::Apply(AActor *Actor)
 {
 	UCharacterDataComponent *Char = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
 	const int32 Amount = GetAmount(Actor);
-	if (!Char || Amount <= 0 || !Char->bIsAlive)
+	// ET-29, S-100: Broken Darkness never refills at turn start (Crown: no passive gain).
+	if (!Char || Amount <= 0 || !Char->bIsAlive || Char->IsBrokenDarkness())
 	{
 		return 0;
 	}

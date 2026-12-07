@@ -539,6 +539,10 @@ bool UPartySessionSubsystem::InviteRunMember(TSoftClassPtr<ACombatCharacter> Paw
 	FPartyMember &Member = GetLocalParty()->Members.Last();
 	Member.bRunOnly = true;
 	SetMemberVitalsFull(Member);
+	if (Member.IsBrokenDarkness())
+	{
+		Member.CurrentEP = 0;  // S-100 (Q-S99): the Void Market's starting EP is the run's start only, not a mid-run recruit's
+	}
 	// D-150
 	const UWorld *World = GetGameInstance() ? GetGameInstance()->GetWorld() : nullptr;
 	if (PartySeats::RecruitIsAISeat(World ? World->GetNetMode() : NM_Standalone))
@@ -1209,10 +1213,13 @@ void UPartySessionSubsystem::SetAllMembersFull()
 	UE_LOG(LogTemp, Log, TEXT("[PartySession] Vitals seeded to full for %d member(s)"), Party->GetMemberCount());
 }
 
-void UPartySessionSubsystem::SetMemberVitalsFull(FPartyMember &Member)
+void UPartySessionSubsystem::SetMemberVitalsFull(FPartyMember &Member, bool bKeepBrokenDarknessEP)
 {
 	Member.CurrentHP = PartyConstants::NO_CARRIED_VITALS;
-	Member.CurrentEP = PartyConstants::NO_CARRIED_VITALS;
+	if (!bKeepBrokenDarknessEP || !Member.IsBrokenDarkness())
+	{
+		Member.CurrentEP = PartyConstants::NO_CARRIED_VITALS;
+	}
 }
 
 int32 UPartySessionSubsystem::RestMembersWhere(TFunctionRef<bool(const FPartyMember &)> IsRested)
@@ -1232,7 +1239,7 @@ int32 UPartySessionSubsystem::RestMembersWhere(TFunctionRef<bool(const FPartyMem
 			continue;
 		}
 		Revived += Member.IsFallen() ? 1 : 0;
-		SetMemberVitalsFull(Member);
+		SetMemberVitalsFull(Member, /*bKeepBrokenDarknessEP=*/true);
 		Member.CarriedGear = FCarriedGearState();
 		Member.CarriedAbsorption = FCarriedAbsorptionState();
 		++Rested;
@@ -1259,7 +1266,7 @@ int32 UPartySessionSubsystem::ReviveFallenMembers()
 	{
 		if (Member.IsFallen() && Member.CharacterData)
 		{
-			SetMemberVitalsFull(Member);
+			SetMemberVitalsFull(Member, /*bKeepBrokenDarknessEP=*/true);
 			++RevivedCount;
 		}
 	}

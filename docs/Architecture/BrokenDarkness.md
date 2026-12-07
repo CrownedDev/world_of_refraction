@@ -217,9 +217,9 @@ curve is inspectable without landing an exact parry.
 
 **Energy** — since Session 5, BD absorption energy is stored on
 `UCharacterDataComponent::CurrentEP` — the same field a non-BD caster spends. BD's gain
-rule survives: passive regen is suppressed (`ServerGainEnergy` BD early-out), and the
+rule survives: its turn-start refill is suppressed (`TurnStartEnergy::Apply`, S-100; items and effects reach it through `ServerGainEnergy`), and the
 event-driven gain path is `CharacterDataComponent::ServerGainBrokenDarknessEnergy`, which
-bypasses that early-out and permits `CurrentEP` to exceed `MaxEP` into overload.
+is the only one that permits `CurrentEP` to exceed `MaxEP` into overload.
 `AddAbsorptionEnergy` routes defense and crystal absorption through it; the ceiling is
 `MaxEP + GetOverloadCapacity()`, where `GetOverloadCapacity()` is derived as **30% of
 `MaxEP` + 5% per live Spirit level** (`OVERLOAD_CAPACITY_FRACTION`, `OVERLOAD_ROOM_PER_SPIRIT_LEVEL`, D-299) — no stored field, so the overload buffer scales
@@ -323,8 +323,10 @@ at all depends on `FAction::SpellSource`.
 **Pool** — BD and non-BD casters alike spend `UCharacterDataComponent::CurrentEP`
 (unified in Session 5). `UActionExecutor::ValidateAction` and `SpendEnergy` compare and
 debit `CurrentEP` directly — no BD energy branch. The only difference between a BD and a
-non-BD caster is the *gain* rule: a non-BD regenerates `CurrentEP` passively; a BD does
-not (`ServerGainEnergy` BD early-out) and instead gains it event-driven via absorption.
+non-BD caster is the *gain* rule: a non-BD refills `CurrentEP` at its turn start; a BD does
+not (S-100, Q-S99: no passive gain, `TurnStartEnergy::Apply`) and gains it from absorption, items and effects.
+Its EP carries through the run, a rest spot and a revive included; a run starts it at 0, or at the
+Void Market's share (`GetBrokenDarknessStartEPShare`, 50%).
 The overload threshold is therefore the BD's stat-derived `MaxEP`, not a flat cap.
 
 **Cost by spell source** — `CalculateActionEnergyCost` reads `SpellSource`
@@ -662,3 +664,4 @@ Files outside `UBrokenDarknessManager` that branch on BD state:
 | 2026-12-02 | S-56 (D-301 point 3): the Darkness pool stays castable beside the absorbed element's list (`IsElementCastable`; `FCombatLoadout::GetBDCastableSpells` feeds `GetAvailableSpells`, the AI and `CanUseSpell`). `FAction::BDCastPool` (carried by `FCombatPickRequest`) is the pool tab a spell was picked from; `ResolveSpellCastElement` casts a Generic spell from the Darkness tab as Darkness, else the absorbed list first. | `feature/S-56-bd-generic-copies` |
 | 2026-12-02 | S-57 (D-301.2b): `GetBDCastPool` stops adding copies once the list holds `MAX_EQUIPPED_SLOT_POOL` (6); own spells first, copies in pick order, so a full pool shows none and the latest-picked copy goes first. Spec in `BDGenericCopiesSpec`. | `fix/S-57-pie-fixes` |
 | 2026-12-02 | S-61: `wor.BrokenDarkness.Print` also runs `UGenericSpellResolveDebug::PrintBDPools` (the pools and the Casts from line). A Generic copy's name in an element tab stays Dark <Element> <Name> (`USpellData::GetDisplayName`); the S-56 checklist was corrected. | `fix/S-61-field-appraise-party-pages` |
+| 2026-12-07 | S-100 (Q-S99, Crown): no passive EP for a BD (`TurnStartEnergy::Apply` refuses it); `ServerGainEnergy` lost its BD early-out, so items, Energy Restore, Restore EP %, Absorb and drains feed it (a gain never lowers an overload); a rest or revive keeps its EP (`SetMemberVitalsFull(..., bKeepBrokenDarknessEP)`); the born seed starts a run at 0 or the Void Market's `BrokenDarknessStartEP` share. TODO: Crown's "default to darkness" is being asked. | `feature/S-100-bd-ep-run` |
