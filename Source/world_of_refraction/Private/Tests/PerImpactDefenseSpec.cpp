@@ -58,6 +58,7 @@ namespace
 	constexpr int32 PER_IMPACT_SPEC_ODD_BASE = 41;
 	constexpr int32 PER_IMPACT_SPEC_THIRDS_BASE = 50;
 	constexpr float PER_IMPACT_SPEC_WELL_BEFORE_FAILSAFE = 0.5f;
+	constexpr float PER_IMPACT_SPEC_RECOVERY_SLACK_SECONDS = 0.1f;  // S-123: a frame or two either side of the cut
 
 	void SetPerImpactSpecCVar(const TCHAR *Name, int32 Value)
 	{
@@ -95,6 +96,7 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		bool bTurnMovedOn = false;
 		int32 AbilityArrivals = 0;
 		int32 WindowsOpened = 0;
+		float SecondsFromLastHitToTurnEnd = -1.0f;  // S-123
 	};
 
 	enum class ECastTwist : uint8
@@ -103,6 +105,7 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		GuardAtCast,
 		ShootDown,
 		AnimationEndsInFlight,
+		CastAnimationPlays,  // S-123: headless plays no montages, so the executor is told its cast animation runs on
 	};
 
 	USpellData *MakeSpell(const TArray<FSkillCastEntry> &Entries, int32 HitCount)
@@ -281,6 +284,16 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		{
 			Executor->ReconcileDefenseWindowsAtAnimationEnd();
 		}
+		if (Twist == ECastTwist::CastAnimationPlays)
+		{
+			Executor->bWaitingForAnimationEnd = true;
+			Executor->MontagePhase = EMontagePhase::Skill;
+			Executor->ChainActor = Hero;
+			Executor->ChainSkill = Skill;
+		}
+		const UWorld *World = TestWorld->GetWorld();
+		int32 HitsSeen = 0;
+		double LastHitAt = -1.0;
 		for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Orchestrator->GetCurrentActor() == Hero; ++Frame)
 		{
 			if (Twist == ECastTwist::ShootDown && Frame < PER_IMPACT_SPEC_SHOOT_DOWN_FRAMES)
@@ -291,6 +304,11 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 				}
 			}
 			TestWorld->Tick();
+			if (Hits->Entries.Num() > HitsSeen)
+			{
+				HitsSeen = Hits->Entries.Num();
+				LastHitAt = World->GetTimeSeconds();
+			}
 		}
 
 		Outcome.bRan = true;
@@ -303,6 +321,10 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		Outcome.Defenses = Defenses->DefenseTypes;
 		Outcome.WindowsOpened = Defenses->WindowsOpened;
 		Outcome.bTurnMovedOn = Orchestrator->GetCurrentActor() != Hero;
+		if (Outcome.bTurnMovedOn && LastHitAt >= 0.0)
+		{
+			Outcome.SecondsFromLastHitToTurnEnd = static_cast<float>(World->GetTimeSeconds() - LastHitAt);
+		}
 		Outcome.AbilityArrivals = SumOverInstances(Hero, Skill, [](const UWoRGameplayAbility &Ability)
 		{
 			return Ability.GetAOEResolves() + Ability.GetProjectileEventsResolved();
@@ -583,6 +605,21 @@ void FPerImpactDefenseSpec::Define()
 			TestEqual(TEXT("Both impacts still resolved at their arrivals"), EndedEarly.DefendedImpacts, TArray<int32>({0, 1}));
 			TestEqual(TEXT("The same hits"), EndedEarly.Hits, Arrived.Hits);
 			TestTrue(TEXT("The turn moved on"), EndedEarly.bTurnMovedOn);
+		});
+
+		It("S-123: cuts a spell's cast animation a moment after its last hit, so the turn doesn't wait out the rest", [this]()
+		{
+			Spell = MakeTwoHitSpell();
+			const FCastOutcome Playing = RunCast(Spell, ECastTwist::CastAnimationPlays);
+			if (!TestCastLanded(TEXT("Cast animation still playing"), Playing))
+			{
+				return;
+			}
+			const float Recovery = UActionExecutor::SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS;
+			TestTrue(TEXT("The turn moved on"), Playing.bTurnMovedOn);
+			TestTrue(FString::Printf(TEXT("It moved on %.2f s after the last hit (the recovery %.2f s)"), Playing.SecondsFromLastHitToTurnEnd, Recovery),
+					 FMath::Abs(Playing.SecondsFromLastHitToTurnEnd - Recovery) <= PER_IMPACT_SPEC_RECOVERY_SLACK_SECONDS);
+			TestEqual(TEXT("Both hits landed"), Playing.Hits.Num(), PER_IMPACT_SPEC_TWO_IMPACTS);
 		});
 
 		It("takes each arrival exactly once through the running ability (wor.Abilities.UseGAS 1)", [this]()

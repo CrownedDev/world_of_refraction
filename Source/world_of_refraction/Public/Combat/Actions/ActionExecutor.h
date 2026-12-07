@@ -1185,6 +1185,13 @@ private:
 	/** Finalize iff both defenses resolved AND animation finished (or no animation). */
 	void TryFinalizeAsyncAction();
 
+	/** S-123: a spell's cast animation runs on this long after its last hit, then is cut (the Ember's FireBall ran ~4.4 s on, the camera still). */
+	static constexpr float SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS = 0.5f;  // TODO: tune in PIE
+	FTimerHandle SpellRecoveryCutTimer;
+	/** S-123: every window of a spell has closed on its own hits: its cast animation ends SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS later. */
+	void ScheduleSpellRecoveryCut();
+	void CutSpellRecovery(int32 ActionSerial);
+
 	// ========================================
 	// ASYNC EXECUTION - INTERNAL METHODS
 	// ========================================
