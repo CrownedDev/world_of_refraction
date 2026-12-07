@@ -132,6 +132,34 @@ void UTurnManager::InitializeCombat(const TArray<AActor *> &LocalParty, const TA
 	AdvanceToNextTurn();
 }
 
+void UTurnManager::RecordFightClock(bool bFinished)
+{
+	if (FightClockStart <= 0.0)
+	{
+		return;
+	}
+	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	if (UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr)
+	{
+		Run->RecordFightTime(FPlatformTime::Seconds() - FightClockStart, GlobalTurnCount, bFinished);
+	}
+	FightClockStart = 0.0;
+}
+
+void UTurnManager::RecordUnfinishedFightTime()
+{
+	if (bCombatActive)
+	{
+		RecordFightClock(false);
+	}
+}
+
+void UTurnManager::Deinitialize()
+{
+	RecordUnfinishedFightTime();  // S-102: a reload or quit closes the world mid-fight
+	Super::Deinitialize();
+}
+
 void UTurnManager::EndCombat()
 {
 	if (!bCombatActive)
@@ -139,11 +167,7 @@ void UTurnManager::EndCombat()
 
 	UE_LOG(LogWoRCombat, Log, TEXT("[TurnManager] Combat ended at turn %d"), GlobalTurnCount);
 	WoRFightPerf::EndFight();  // S-94
-	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
-	if (UTrialRunSubsystem *Run = GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr)
-	{
-		Run->RecordFightTime(FPlatformTime::Seconds() - FightClockStart, GlobalTurnCount);  // S-98
-	}
+	RecordFightClock(true);  // S-98
 
 	OnCombatEnded.Broadcast(GlobalTurnCount);
 

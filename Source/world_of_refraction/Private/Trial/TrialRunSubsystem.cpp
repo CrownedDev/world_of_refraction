@@ -2,6 +2,8 @@
 #include "Trial/TrialRunSubsystem.h"
 #include "Trial/TrialMapLook.h"
 #include "Hub/VoidMarketSubsystem.h"
+#include "Combat/TurnManager.h"
+#include "Combat/WoRFightSubsystem.h"
 #include "Combat/Mechanics/AreaWeatherData.h"
 #include "Player/RunStateComponent.h"
 #include "Character/OverCapRules.h"
@@ -516,6 +518,11 @@ void UTrialRunSubsystem::FinishRun()
 {
     if (IsRunActive())
     {
+        // S-102: a quit mid-fight ends the run before the fight's world closes
+        if (UTurnManager *Turns = WoRFight::Get<UTurnManager>(GetGameInstance()->GetWorld()))
+        {
+            Turns->RecordUnfinishedFightTime();
+        }
         const TCHAR *Ending = bAbandoned ? TEXT("quit") : bRunBossBeaten ? TEXT("boss beaten") : IsRunLost() ? TEXT("out of wipes") : TEXT("left");
         UE_LOG(LogWoR, Log, TEXT("%s"), *GetRunTimeString(ActiveTrial ? ActiveTrial->Name.ToString() : FString(TEXT("<none>")), Ending, GetRunSeconds(),
                                                           RunFightsTimed, RunFightSeconds, GetBeatenEncounterCount(), RunItemsFound));
@@ -636,6 +643,7 @@ void UTrialRunSubsystem::FinishRun()
     FoundFeatures.Reset();
     RestoreRunStats(0, 0.0);
     RunMemories.Reset();
+    RunKeptLoads.Reset();  // S-103
     NotifyRunProgressChanged();
     PendingEncounterSources.Reset();
     PendingEnemyRanks.Reset();
@@ -1357,6 +1365,14 @@ void UTrialRunSubsystem::RecordFound(FName FeatureId, const FText &What)
     NotifyRunProgressChanged();
 }
 
+void UTrialRunSubsystem::KeepForRun(UObject *Loaded)
+{
+    if (Loaded && IsRunActive())
+    {
+        RunKeptLoads.AddUnique(Loaded);
+    }
+}
+
 void UTrialRunSubsystem::RecordItemFound(const FText &Line)
 {
     if (!IsRunActive())
@@ -1439,7 +1455,7 @@ namespace
     }
 }
 
-void UTrialRunSubsystem::RecordFightTime(double Seconds, int32 Turns)
+void UTrialRunSubsystem::RecordFightTime(double Seconds, int32 Turns, bool bFinished)
 {
     if (!IsRunActive())
     {
@@ -1447,7 +1463,8 @@ void UTrialRunSubsystem::RecordFightTime(double Seconds, int32 Turns)
     }
     ++RunFightsTimed;
     RunFightSeconds += FMath::Max(Seconds, 0.0);
-    UE_LOG(LogWoR, Log, TEXT("%s"), *GetFightTimeString(RunFightsTimed, Seconds, Turns, PendingRank));
+    UE_LOG(LogWoR, Log, TEXT("%s%s"), *GetFightTimeString(RunFightsTimed, Seconds, Turns, PendingRank),
+           bFinished ? TEXT("") : TEXT(" (unfinished: left before its end)"));
 }
 
 FString UTrialRunSubsystem::GetFightTimeString(int32 FightNumber, double Seconds, int32 Turns, EEncounterRank Rank)

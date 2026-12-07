@@ -225,8 +225,9 @@ void ATrialChest::Interact(APawn *Pawn)
 	{
 		TrialRun->RecordChestReward();  // D-094
 	}
-	TrialRun->RecordItemFound();
-	TrialRun->RecordFound(PlayerFeatureId, FText::Format(LOCTEXT("ChestFound", "Found {0}."), ItemName));
+	const FText FoundLine = FText::Format(LOCTEXT("ChestFound", "Found {0}."), ItemName);
+	TrialRun->RecordItemFound(FoundLine);  // S-102: listed on the return box too
+	TrialRun->RecordFound(PlayerFeatureId, FoundLine);
 	ShowMessageTo(Pawn, Cast<USkillDataBase>(Item)
 							? FText::Format(LOCTEXT("ChestFoundSkillMessage", "Found {0}. {1}"), ItemName, WoRTrialPoolLook::GetSlotToKeepNote())
 							: FText::Format(LOCTEXT("ChestFoundMessage", "Found {0}."), ItemName));
