@@ -425,8 +425,9 @@ public:
     double GetRunSeconds() const;
     void RestoreRunStats(int32 ItemsFound, double Seconds);
 
-    /** S-98: a fight of the run took Seconds (its turns, from the turn manager's start to its end); logs a [RunTime] line. */
-    void RecordFightTime(double Seconds, int32 Turns);
+    /** S-98: a fight of the run took Seconds (its turns, from the turn manager's start to its end); logs a [RunTime] line.
+     *  S-102: !bFinished = left before its end (quit, reload): still fight time, the line says unfinished. */
+    void RecordFightTime(double Seconds, int32 Turns, bool bFinished = true);
     int32 GetRunFightsTimed() const { return RunFightsTimed; }
     double GetRunFightSeconds() const { return RunFightSeconds; }
 
