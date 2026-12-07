@@ -254,6 +254,13 @@ public:
 
     void MarkPendingEncounterBeaten();
 
+    /** S-83c: the map reloads with the player where the fled fight began, inside its reach; its walk-in waits until the player steps out. */
+    void MarkPendingEncountersFled();
+
+    bool IsWalkInHeld(FName EncounterId) const { return FledEncounters.Contains(EncounterId); }
+
+    void ReleaseWalkIn(FName EncounterId);
+
     void MarkEncounterBeaten(FName EncounterId, EEncounterRank Rank);
 
     bool IsEncounterBeaten(FName EncounterId) const { return BeatenEncounters.Contains(EncounterId); }
@@ -580,6 +587,9 @@ private:
     TMap<FName, int32> UnspentLevels;
 
     TSet<FName> BeatenEncounters;
+
+    // S-83c: map-only, not saved; a reload from a save puts the player at a rest spot
+    TSet<FName> FledEncounters;
 
     TSet<FName> BeatenMiniBosses;
 

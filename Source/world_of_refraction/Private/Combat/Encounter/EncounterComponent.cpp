@@ -33,6 +33,8 @@
 namespace EncounterConstants
 {
 	constexpr float ENGINE_SPHERE_MESH_RADIUS = 50.0f;
+	// S-83c: the reloaded pawn has been placed and its overlaps begun by then
+	constexpr float FLED_HOLD_CHECK_DELAY_SECONDS = 1.0f;
 }
 
 UEncounterComponent::UEncounterComponent()
@@ -84,7 +86,44 @@ void UEncounterComponent::BeginPlay()
 	Trigger->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	Trigger->RegisterComponent();
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &UEncounterComponent::HandleOverlap);
+	Trigger->OnComponentEndOverlap.AddDynamic(this, &UEncounterComponent::HandleEndOverlap);
 	Sphere = Trigger;
+	// S-83c: a fled encounter whose reach the player isn't in once the map is up holds nothing back
+	if (TrialRun && TrialRun->IsWalkInHeld(GetEncounterId()))
+	{
+		GetWorld()->GetTimerManager().SetTimer(FledHoldCheckTimer, this, &UEncounterComponent::ReleaseFledHoldIfOutside,
+											   EncounterConstants::FLED_HOLD_CHECK_DELAY_SECONDS, false);
+	}
+}
+
+UTrialRunSubsystem *UEncounterComponent::GetTrialRun() const
+{
+	const UGameInstance *GI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
+}
+
+void UEncounterComponent::HandleEndOverlap(UPrimitiveComponent * /*OverlappedComponent*/, AActor *OtherActor,
+										   UPrimitiveComponent * /*OtherComp*/, int32 /*OtherBodyIndex*/)
+{
+	UTrialRunSubsystem *TrialRun = GetTrialRun();
+	if (TrialRun && IsPlayerCombatant(OtherActor) && TrialRun->IsWalkInHeld(GetEncounterId()))
+	{
+		TrialRun->ReleaseWalkIn(GetEncounterId());
+	}
+}
+
+void UEncounterComponent::ReleaseFledHoldIfOutside()
+{
+	UTrialRunSubsystem *TrialRun = GetTrialRun();
+	TArray<AActor *> Inside;
+	if (Sphere.IsValid())
+	{
+		Sphere->GetOverlappingActors(Inside);
+	}
+	if (TrialRun && !Inside.ContainsByPredicate([](const AActor *Each) { return IsPlayerCombatant(Each); }))
+	{
+		TrialRun->ReleaseWalkIn(GetEncounterId());
+	}
 }
 
 void UEncounterComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -92,6 +131,7 @@ void UEncounterComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(JoinWindowTimer);
+		World->GetTimerManager().ClearTimer(FledHoldCheckTimer);
 	}
 	if (ArenaSphere.IsValid())
 	{
@@ -201,6 +241,14 @@ void UEncounterComponent::HandleOverlap(UPrimitiveComponent *OverlappedComponent
 	if (OverlappedComponent && APrismDropPickup::HoldsBackFight(OtherActor))
 	{
 		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s touched %s - held back by the Prism pile (beside it, or just taken)"),
+			   *OtherActor->GetName(), *GetOwner()->GetName());
+		return;
+	}
+	// S-83c: back from fleeing it, still in its reach; a field strike still starts it
+	const UTrialRunSubsystem *TrialRun = GetTrialRun();
+	if (OverlappedComponent && TrialRun && TrialRun->IsWalkInHeld(GetEncounterId()))
+	{
+		UE_LOG(LogTemp, Log, TEXT("[EncounterComponent] %s touched %s - held back: fled, step out of its reach first"),
 			   *OtherActor->GetName(), *GetOwner()->GetName());
 		return;
 	}

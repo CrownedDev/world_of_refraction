@@ -463,6 +463,8 @@ private:
     bool bSkillsInStore = false;
     bool bPushingSkills = false;
     bool bKeepsCustomLoadouts = false;
+    // S-83c: a run-only member with a worn record (a recruit's kit, PA-15) wears and writes it like a hub member
+    bool bWearsRunRecord = false;
     bool bDrawsWholeArmoury = false;
     // D-221
     bool bWornGearHeld = false;

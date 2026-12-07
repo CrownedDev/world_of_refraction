@@ -3,6 +3,7 @@
 #include "Combat/Camera/CombatCameraComponent.h"
 #include "Combat/Camera/CameraFramingChecks.h"
 #include "Combat/Camera/SignatureCameraCap.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "HAL/IConsoleManager.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/Actions/ActionExecutor.h"
@@ -889,8 +890,8 @@ ULevelSequence *UCombatCameraDirector::ResolveSequence(const FAction &Action) co
 	const USkillDataBase *Skill = GetActionSkill(Action);
 	// Q-371
 	const TSoftObjectPtr<ULevelSequence> Soft = Skill ? Skill->CameraSequence : TSoftObjectPtr<ULevelSequence>();
-	// TODO: B-140 async loading.
-	return Soft.IsNull() ? nullptr : Soft.LoadSynchronous();
+	// S-87: the fight-start preload holds these
+	return Soft.IsNull() ? nullptr : WoRHitchLog::LoadNoted(Soft, TEXT("skill camera"));
 }
 
 void UCombatCameraDirector::PlaySequence(ULevelSequence *Sequence, AActor *Caster, const TArray<AActor *> &Targets)
@@ -1986,8 +1987,8 @@ bool UCombatCameraDirector::PlayBossCinematic(EBossCinematicKind Kind, AActor *B
 		}
 		return false;
 	}
-	// TODO: B-140 async loading; one sync load per boss moment is fine for the trial.
-	ULevelSequence *Loaded = Sequence.LoadSynchronous();
+	// S-87: the fight-start preload holds the boss's opening and phase cinematics
+	ULevelSequence *Loaded = WoRHitchLog::LoadNoted(Sequence, TEXT("boss cinematic"));
 	FMovieSceneSequencePlaybackSettings Settings;
 	ALevelSequenceActor *NewActor = nullptr;
 	ULevelSequencePlayer *Player = Loaded ? ULevelSequencePlayer::CreateLevelSequencePlayer(this, Loaded, Settings, NewActor) : nullptr;

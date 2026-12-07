@@ -18,6 +18,7 @@ class UEncounterData;
 class UMaterialInterface;
 class UPartySessionSubsystem;
 class USphereComponent;
+class UTrialRunSubsystem;
 
 UCLASS(ClassGroup = (Combat), meta = (BlueprintSpawnableComponent))
 class WORLD_OF_REFRACTION_API UEncounterComponent : public UActorComponent
@@ -101,6 +102,8 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 private:
+	friend class FFledEncounterHoldSpec;
+
 	/** Trigger-sphere contact: first player pawn opens the join window. */
 	UFUNCTION()
 	void HandleOverlap(UPrimitiveComponent *OverlappedComponent, AActor *OtherActor,
@@ -114,6 +117,16 @@ private:
 					bool bFromSweep, const FHitResult &SweepResult);
 
 	void OnJoinWindowExpired();
+
+	// S-83c: stepping out of a fled encounter's reach lets its walk-in start a fight again
+	UFUNCTION()
+	void HandleEndOverlap(UPrimitiveComponent *OverlappedComponent, AActor *OtherActor, UPrimitiveComponent *OtherComp, int32 OtherBodyIndex);
+
+	void ReleaseFledHoldIfOutside();
+
+	UTrialRunSubsystem *GetTrialRun() const;
+
+	FTimerHandle FledHoldCheckTimer;
 
 	TArray<UEncounterComponent *> GatherCaughtEncounters() const;
 

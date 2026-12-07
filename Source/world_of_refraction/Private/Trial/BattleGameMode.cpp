@@ -585,6 +585,13 @@ void ABattleGameMode::HandleCombatEnd(const FCombatResult &Result)
     {
         ApplyWipe();
     }
+    if (Result.FinalState == ECombatState::Fled)
+    {
+        if (UTrialRunSubsystem *TrialRun = GetGameInstance()->GetSubsystem<UTrialRunSubsystem>())
+        {
+            TrialRun->MarkPendingEncountersFled();  // S-83c
+        }
+    }
 
     if (!ShowResults(Result))
     {

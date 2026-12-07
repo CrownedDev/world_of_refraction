@@ -90,7 +90,9 @@ BEGIN_DEFINE_SPEC(FTrialClassDefaultsSpec, "WoR.Trial.ClassDefaults", EAutomatio
 		Pool->SetWheelPick(Key(), Pick);
 	}
 
-	AActor *SpawnMemberPawn()
+	AActor *SpawnMemberPawn() { return SpawnMemberPawn(Member, MemberId); }
+
+	AActor *SpawnMemberPawn(UCharacterData *Data, const FGuid &Id)
 	{
 		AActor *Actor = TestWorld->GetWorld()->SpawnActor<AActor>();
 		if (!Actor)
@@ -103,8 +105,8 @@ BEGIN_DEFINE_SPEC(FTrialClassDefaultsSpec, "WoR.Trial.ClassDefaults", EAutomatio
 		FWoRTestWorld::AddComponent<UInventoryComponent>(Actor);
 		FWoRTestWorld::AddComponent<ULoadoutComponent>(Actor);
 		UCharacterDataComponent *CharComp = NewObject<UCharacterDataComponent>(Actor);
-		CharComp->CharacterData = Member;
-		CharComp->PartyMemberId = MemberId;
+		CharComp->CharacterData = Data;
+		CharComp->PartyMemberId = Id;
 		Actor->AddInstanceComponent(CharComp);
 		CharComp->RegisterComponent();
 		return Actor;
@@ -242,6 +244,90 @@ void FTrialClassDefaultsSpec::Define()
 		TestFalse(TEXT("not the unslotted one (ER-65h, Q-525)"), Pool->KnowsAbility(Key(), LearnedUnslotted));
 		TestFalse(TEXT("the recruit's own skill doesn't reach the host"), Pool->KnowsAbility(Key(), AuthoredSkill));
 		TestFalse(TEXT("nor its kit skill (Q-S83)"), Pool->KnowsAbility(Key(), RecruitKitOnly));
+	});
+
+	It("S-83c: a recruit's fight pawn wears its kit record, a skill it slots there is written back, kept through a reload, and handed over at a kept end", [this]()
+	{
+		if (!Pool || !TrialRun) return;
+		UAbilityData *SecondSkill = NewObject<UAbilityData>(GetTransientPackage());
+		Kits->Defaults[ECharacterClass::Generic].Pieces.Reset();  // as the real class kit: the weapon comes from the Gate pick
+		Kits->StarterList.Weapons = {KitAsset};
+		Kits->StarterList.Abilities = {KitSkill, SecondSkill};
+		UCharacterData *Recruit = FWoRTestWorld::NewCharacterData();
+		Recruit->Name = TEXT("Recruit");
+		Recruit->CharacterClass = ECharacterClass::Generic;
+		Recruit->Inventory = NewObject<UInventoryData>(GetTransientPackage());
+		Pool->BankSkills(Key(), {}, {});
+		TrialRun->RestoreRun(NewObject<UTrialData>(GetTransientPackage()), KIT_TEST_RUN_SEED, 0, ETrialDifficulty::Medium, {}, {}, {});
+		TrialRun->StartRunGearAndGold();
+		IConsoleManager::Get().ProcessUserConsoleInput(*FString::Printf(TEXT("wor.Party.RecruitForRun %s"), *Recruit->GetPathName()), *GLog,
+													   TestWorld->GetWorld());
+		const UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		const UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		const FPartyMember *Seat = Party ? Party->Members.FindByPredicate([Recruit](const FPartyMember &M) { return M.CharacterData == Recruit; }) : nullptr;
+		if (!TestNotNull(TEXT("the recruit has a seat"), Seat)) return;
+		const FGuid RecruitId = Seat->MemberId;
+		const FName RecruitKey = UPoolSubsystem::GetCharacterKey(Recruit);
+		const auto PrimaryOf = [](const AActor *Pawn) -> const FWeaponLoadoutEntry *
+		{
+			const UInventoryComponent *Inventory = Pawn ? Pawn->FindComponentByClass<UInventoryComponent>() : nullptr;
+			return Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)
+					   ? &Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon : nullptr;
+		};
+
+		AActor *FirstFight = SpawnMemberPawn(Recruit, RecruitId);
+		const FWeaponLoadoutEntry *Primary = PrimaryOf(FirstFight);
+		if (!TestNotNull(TEXT("the fight pawn has a loadout"), Primary)) return;
+		TestTrue(TEXT("it fights with the kit's starter weapon, not a stock refill"), Primary->WeaponEntry.Weapon == KitAsset);
+		const TArray<UAbilityData *> KitSlots = Primary->GetSkillSlotAbilities();
+		TestTrue(TEXT("with the kit's skills slotted, so it has Skills in the fight"), KitSlots.Contains(KitSkill));
+
+		UAbilityData *LearnedInRun = NewObject<UAbilityData>(GetTransientPackage());
+		TestTrue(TEXT("it learns a skill in the run"), Pool->LearnSkillCopy(RecruitKey, LearnedInRun));
+		UInventoryComponent *Inventory = FirstFight->FindComponentByClass<UInventoryComponent>();
+		TArray<UAbilityData *> &Picks =Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex].PrimaryWeapon.WeaponEntry.SkillPicks;
+		if (!TestTrue(TEXT("a skill place to slot into"), Picks.Num() > 0)) return;
+		Picks.Last() = LearnedInRun;
+		Inventory->WriteWornGear();  // what the loadout screen does after a change
+		const FWornGear *Worn = Pool->GetWornGear(RecruitKey);
+		TestTrue(TEXT("the slot is written to its record"), Worn && Worn->Equipment.IsValidIndex(WornGearLayout::PRIMARY_INDEX) &&
+																Worn->Equipment[WornGearLayout::PRIMARY_INDEX].AssignedAbilities.Contains(LearnedInRun));
+		FirstFight->Destroy();
+
+		AActor *AfterReload = SpawnMemberPawn(Recruit, RecruitId);  // the next fight, or the map after it
+		const FWeaponLoadoutEntry *Reloaded = PrimaryOf(AfterReload);
+		TestTrue(TEXT("after a reload the slot still holds it"), Reloaded && Reloaded->GetSkillSlotAbilities().Contains(LearnedInRun));
+		AfterReload->Destroy();
+
+		TrialRun->FinishRun();
+		TestTrue(TEXT("a kept end hands the slotted skill to the host"), Pool->KnowsAbility(Key(), LearnedInRun));
+	});
+
+	It("S-83c: a run-only member with no run kit leaves a hub record of its character alone", [this]()
+	{
+		if (!Pool) return;
+		UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+		UParty *Party = PartySession ? PartySession->GetLocalParty() : nullptr;
+		if (!TestNotNull(TEXT("party"), Party)) return;
+		UCharacterData *Visitor = FWoRTestWorld::NewCharacterData();
+		Visitor->Name = TEXT("Run-only visitor");
+		Visitor->CharacterClass = ECharacterClass::Generic;
+		FPartyMember &Seat = Party->Members.AddDefaulted_GetRef();
+		Seat.PawnClass = ACombatCharacter::StaticClass();
+		Seat.CharacterData = Visitor;
+		Seat.MemberId = FGuid::NewGuid();
+		Seat.bRunOnly = true;
+		const FName VisitorKey = UPoolSubsystem::GetCharacterKey(Visitor);
+		FWornGear HubRecord;
+		HubRecord.Equipment.AddDefaulted();
+		HubRecord.Equipment[0].AssignedAbilities = {KitSkill};
+		Pool->SetWornGear(VisitorKey, HubRecord);
+		AActor *Pawn = SpawnMemberPawn(Visitor, Seat.MemberId);
+		UInventoryComponent *Inventory = Pawn ? Pawn->FindComponentByClass<UInventoryComponent>() : nullptr;
+		if (!TestNotNull(TEXT("pawn inventory"), Inventory)) return;
+		Inventory->WriteWornGear();
+		const FWornGear *After = Pool->GetWornGear(VisitorKey);
+		TestTrue(TEXT("its hub record is not written over"), After && After->SameAs(HubRecord));
 	});
 
 	It("S-85b: out of wipes a recruit's slotted run-learned skill reaches the host 3 tiers lower, never below F; a quit hands none (ER-65h, Q-525)", [this]()
