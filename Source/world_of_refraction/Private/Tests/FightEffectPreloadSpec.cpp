@@ -2,7 +2,12 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "Misc/AutomationTest.h"
+#include "Character/CosmeticsData.h"
+#include "Combat/Boss/BossData.h"
 #include "Combat/Presentation/FightEffectPreload.h"
+#include "LevelSequence.h"
+#include "Skills/Definitions/SkillSFXEntry.h"
+#include "Sound/SoundBase.h"
 #include "Combat/Presentation/ImpactVisualDefaults.h"
 #include "Engine/StreamableManager.h"
 #include "Engine/World.h"
@@ -14,6 +19,16 @@ namespace
 	TSoftObjectPtr<UNiagaraSystem> FakeSystem(const TCHAR *Name)
 	{
 		return TSoftObjectPtr<UNiagaraSystem>(FSoftObjectPath(FString::Printf(TEXT("/Game/Tests/%s.%s"), Name, Name)));
+	}
+
+	TSoftObjectPtr<USoundBase> FakeSound(const TCHAR *Name)
+	{
+		return TSoftObjectPtr<USoundBase>(FSoftObjectPath(FString::Printf(TEXT("/Game/Tests/%s.%s"), Name, Name)));
+	}
+
+	TSoftObjectPtr<ULevelSequence> FakeSequence(const TCHAR *Name)
+	{
+		return TSoftObjectPtr<ULevelSequence>(FSoftObjectPath(FString::Printf(TEXT("/Game/Tests/%s.%s"), Name, Name)));
 	}
 }
 
@@ -51,6 +66,44 @@ void FFightEffectPreloadSpec::Define()
 			TestTrue(Name, Paths.ContainsByPredicate([Name](const FSoftObjectPath &Path) { return Path.GetAssetName() == Name; }));
 		}
 		TestEqual(TEXT("no defaults: the skills alone"), WoRFightEffects::GatherPaths({Strike}, nullptr).Num(), 2);
+	});
+
+	It("gathers each skill's sounds and camera shot (S-87)", [this]()
+	{
+		UAbilityData *Strike = NewObject<UAbilityData>(GetTransientPackage());
+		FSkillSFXEntry Swing;
+		Swing.Sound = FakeSound(TEXT("SFX_Swing"));
+		Strike->SFXArray = {Swing, FSkillSFXEntry()};
+		Strike->CameraSequence = FakeSequence(TEXT("LS_Strike"));
+		const TArray<FSoftObjectPath> Paths = WoRFightEffects::GatherPaths({Strike}, nullptr);
+		TestEqual(WoRFightEffects::GetPathsString(Paths), Paths.Num(), 2);
+		TestTrue(TEXT("the sound"), Paths.Contains(Swing.Sound.ToSoftObjectPath()));
+		TestTrue(TEXT("the camera shot"), Paths.Contains(Strike->CameraSequence.ToSoftObjectPath()));
+	});
+
+	It("gathers a fighter's guard effects and a boss's cinematics and phase skills, each once (S-87)", [this]()
+	{
+		UCosmeticsData *Cosmetics = NewObject<UCosmeticsData>(GetTransientPackage());
+		Cosmetics->GuardSparkVFX = FakeSystem(TEXT("NS_Spark"));
+		Cosmetics->DodgeWhiffVFX = FakeSystem(TEXT("NS_Spark"));
+		TestEqual(TEXT("the two placeholders and the spark"), WoRFightEffects::GatherFighterPaths(Cosmetics, nullptr).Num(), 3);
+
+		UAbilityData *Immolation = NewObject<UAbilityData>(GetTransientPackage());
+		FSkillVFXEntry Burst;
+		Burst.VFX = FakeSystem(TEXT("NS_Immolation"));
+		Immolation->VFXArray = {Burst};
+		UBossData *Boss = NewObject<UBossData>(GetTransientPackage());
+		Boss->OpeningSequence = FakeSequence(TEXT("LS_Opening"));
+		FBossPhase Second;
+		Second.CinematicSequence = FakeSequence(TEXT("LS_Phase2"));
+		Second.AddedSkills = {Immolation};
+		FBossPhase Third;
+		Third.AddedSkills = {Immolation};
+		Boss->Phases = {Second, Third};
+		const TArray<FSoftObjectPath> Paths = WoRFightEffects::GatherFighterPaths(nullptr, Boss);
+		TestEqual(WoRFightEffects::GetPathsString(Paths), Paths.Num(), 3);
+		TestTrue(TEXT("the phase skill's effect"), Paths.Contains(Burst.VFX.ToSoftObjectPath()));
+		TestEqual(TEXT("nothing: nothing"), WoRFightEffects::GatherFighterPaths(nullptr, nullptr).Num(), 0);
 	});
 
 	It("loads nothing when there is nothing to load", [this]()

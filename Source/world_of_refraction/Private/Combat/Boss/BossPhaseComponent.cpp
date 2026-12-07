@@ -4,6 +4,7 @@
 #include "Character/CharacterDataComponent.h"
 #include "Combat/Mechanics/BrokenDarknessManager.h"
 #include "Conditions/WoRConditions.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Reaction/ReactionTrigger.h"
 #include "Combat/Mechanics/WeatherStateManager.h"
 #include "Combat/TurnManager.h"
@@ -258,6 +259,10 @@ void UBossPhaseComponent::EnterPhase(int32 PhaseIndex)
 	const FBossPhase Phase = Phases[PhaseIndex];
 	ReachedPhaseCount = PhaseIndex + 1;
 	AActor *Owner = GetOwner();
+	if (WoRHitchLog::IsOn())
+	{
+		WoRHitchLog::Note(FString::Printf(TEXT("boss phase %s (%d added skills)"), *Phase.PhaseId.ToString(), Phase.AddedSkills.Num()));
+	}
 
 	const UGameInstance *GameInstance = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
 	if (USkillEffectManager *Effects = WoRFight::Get<USkillEffectManager>(GameInstance))

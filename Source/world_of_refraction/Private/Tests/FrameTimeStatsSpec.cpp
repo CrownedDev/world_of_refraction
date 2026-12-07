@@ -1,6 +1,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Debug/Perf/FrameTimeStats.h"
 #include "Misc/AutomationTest.h"
 
@@ -119,6 +120,18 @@ void FFrameTimeStatsSpec::Define()
 		TestTrue(TEXT("answered"), WoRFrameTime::GetAnswerString(Answer).Contains(TEXT("48 ms (target 100)")));
 		Answer.AnswerMs = -1.0;
 		TestTrue(TEXT("unanswered"), WoRFrameTime::GetAnswerString(Answer).Contains(TEXT("no change in 500 ms")));
+	});
+
+	It("writes a hitch line only over 50 ms, naming what ran in the frame (S-87)", [this]()
+	{
+		TestTrue(TEXT("a smooth frame: no line"), WoRHitchLog::FormatHitch(WoRFrameTime::STUTTER_FRAME_MS, {TEXT("turn 1 starts")}, FString()).IsEmpty());
+		const FString Line = WoRHitchLog::FormatHitch(114.0, {TEXT("boss phase Phase2"), TEXT("sync load NS_Fire (impact)")}, FString());
+		TestEqual(TEXT("both notes"), Line, FString(TEXT("[Hitch] 114 ms frame: boss phase Phase2; sync load NS_Fire (impact)")));
+		TestTrue(TEXT("nothing noted shows the last note"),
+				 WoRHitchLog::FormatHitch(189.0, {}, TEXT("run end: hand-over and save")).Contains(TEXT("nothing noted (last: run end: hand-over and save)")));
+		TArray<FString> Many;
+		Many.Init(TEXT("sync load"), 100);
+		TestTrue(TEXT("a long list is capped"), WoRHitchLog::FormatHitch(60.0, Many, FString()).EndsWith(TEXT("more)")));
 	});
 }
 

@@ -292,14 +292,24 @@ void ACombatOrchestrator::StartCombat(const TArray<AActor *> &LocalParty, const 
 	if (GetWorld() && GetWorld()->GetGameViewport())
 	{
 		TArray<USkillDataBase *> FightSkills;
+		TArray<FSoftObjectPath> FighterPaths;
 		for (const TArray<AActor *> *Team : {&LocalPartyCombatants, &OpposingPartyCombatants})
 		{
 			for (const AActor *Actor : *Team)
 			{
 				FightSkills.Append(WoRSkillAbilities::GetLoadoutSkills(Actor));
+				const UCharacterDataComponent *Comp = Actor ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+				const UBossPhaseComponent *Boss = Actor ? Actor->FindComponentByClass<UBossPhaseComponent>() : nullptr;
+				FighterPaths.Append(WoRFightEffects::GatherFighterPaths(Comp && Comp->CharacterData ? Comp->CharacterData->Cosmetics : nullptr,
+																		Boss ? Boss->GetBossData() : nullptr));
 			}
 		}
-		FightEffectsHandle = WoRFightEffects::Preload(WoRFightEffects::GatherPaths(FightSkills, UImpactVisualDefaults::Get()));
+		TArray<FSoftObjectPath> PreloadPaths = WoRFightEffects::GatherPaths(FightSkills, UImpactVisualDefaults::Get());
+		for (const FSoftObjectPath &Path : FighterPaths)
+		{
+			PreloadPaths.AddUnique(Path);
+		}
+		FightEffectsHandle = WoRFightEffects::Preload(PreloadPaths);
 		WoRFightEntryTiming::Mark(TEXT("effect preload requested"));
 	}
 
@@ -677,6 +687,10 @@ void ACombatOrchestrator::ReleaseCombatResources()
 void ACombatOrchestrator::SubmitActionAsync(const FAction &Action)
 {
 	StopIdleTurnClock();
+	if (WoRHitchLog::IsOn())
+	{
+		WoRHitchLog::Note(FString::Printf(TEXT("action %s by %s"), *Action.GetActionName(), *GetNameSafe(CurrentActor)));
+	}
 	FString InvalidReason;
 	if (StartActionAsync(Action, InvalidReason) || InvalidReason.IsEmpty())
 	{
@@ -1191,6 +1205,10 @@ void ACombatOrchestrator::HandleTurnStarted(AActor *Actor, int32 TurnNumber)
 	bTurnContinuesAfterAction = false;
 	TurnSpends.Reset();
 	NoteBossTurnStart(Actor);
+	if (WoRHitchLog::IsOn())
+	{
+		WoRHitchLog::Note(FString::Printf(TEXT("turn %d starts: %s"), TurnNumber, *GetNameSafe(Actor)));
+	}
 
 	UE_LOG(LogTemp, Verbose, TEXT("[CombatOrchestrator] Turn %d started: %s"),
 		   TurnNumber, *Actor->GetName());

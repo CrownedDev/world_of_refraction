@@ -634,6 +634,7 @@ void UTrialRunSubsystem::FinishRun()
     PendingOpposingParty.Reset();
     EncounterReturnLevel = nullptr;
     USaveSubsystem *ExitSave = GetGameInstance()->GetSubsystem<USaveSubsystem>();
+    WoRHitchLog::Note(TEXT("run end: hand-over and save"));
     ExitSave->SaveNow(GetGameInstance()->GetWorld(), true);
     // Q-234d
     ExitSave->EndHandedOverRun();
@@ -1669,6 +1670,10 @@ void UTrialRunSubsystem::ShowLoadingScreen()
 
 void UTrialRunSubsystem::TravelTo(const TSoftObjectPtr<UWorld> &Level)
 {
+    if (WoRHitchLog::IsOn())
+    {
+        WoRHitchLog::Note(FString::Printf(TEXT("travel to %s"), *Level.GetAssetName()));
+    }
     UWorld *World = GetGameInstance()->GetWorld();
     const ENetMode NetMode = World ? World->GetNetMode() : NM_Standalone;
     if (NetMode == NM_Client)

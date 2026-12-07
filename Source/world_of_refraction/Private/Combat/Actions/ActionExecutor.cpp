@@ -30,6 +30,7 @@
 #include "Skills/Definitions/ESpellSource.h"
 #include "Combat/CombatConstants.h"
 #include "Combat/CombatOrchestrator.h"
+#include "Debug/Perf/FrameTimeDebug.h"
 #include "Kismet/GameplayStatics.h"
 #include "Infusion/InfusionConstants.h"
 #include "Inventory/ItemExecutor.h"
@@ -3872,9 +3873,9 @@ void UActionExecutor::SpawnProjectileActor(
 		const FCastVisualChoice CastChoice = CastVisuals::ResolveForCaster(Caster, CastAction, AsSpell != nullptr, SkillMuzzle);
 		UE_LOG(LogWoR, Verbose, TEXT("[CastVFX] %s projectile: %s"), *GetNameSafe(Caster), *CastVisuals::GetChoiceString(CastChoice));
 		Projectile->SetVFXAssets(
-			CastChoice.VFX.LoadSynchronous(),
-			Entry ? Entry->Trail.LoadSynchronous() : (AsSpell ? AsSpell->SpellVFX : nullptr),
-			ImpactEntry ? ImpactEntry->VFX.LoadSynchronous() : (AsSpell ? AsSpell->ImpactVFX : nullptr));
+			WoRHitchLog::LoadNoted(CastChoice.VFX, TEXT("cast flash")),
+			Entry ? WoRHitchLog::LoadNoted(Entry->Trail, TEXT("projectile trail")) : (AsSpell ? AsSpell->SpellVFX : nullptr),
+			ImpactEntry ? WoRHitchLog::LoadNoted(ImpactEntry->VFX, TEXT("impact")) : (AsSpell ? AsSpell->ImpactVFX : nullptr));
 
 		// 2. Initialize with combat data (entry overload feeds the entry's
 		// delivery/speed values; legacy feeds the loose fields)
@@ -3980,7 +3981,7 @@ void UActionExecutor::ResolveAOEEffect(
 	// visual, as the loose SpellVFX does today); legacy: loose SpellVFX
 	// (USpellData-only — non-spell skills have no loose fallback).
 	const USpellData *AsSpell = Cast<USpellData>(Skill);
-	UNiagaraSystem *GroundVFX = Entry ? Entry->Trail.LoadSynchronous() : (AsSpell ? AsSpell->SpellVFX : nullptr);
+	UNiagaraSystem *GroundVFX = Entry ? WoRHitchLog::LoadNoted(Entry->Trail, TEXT("ground effect")) : (AsSpell ? AsSpell->SpellVFX : nullptr);
 
 	// Spawn VFX at target location
 	if (GroundVFX)
@@ -4075,7 +4076,7 @@ void UActionExecutor::ResolveInstantSpellEffect(
 	// Visual — entry path: the entry's Trail; legacy: loose SpellVFX
 	// (USpellData-only — non-spell skills have no loose fallback).
 	const USpellData *AsSpell = Cast<USpellData>(Skill);
-	UNiagaraSystem *InstantVFX = Entry ? Entry->Trail.LoadSynchronous() : (AsSpell ? AsSpell->SpellVFX : nullptr);
+	UNiagaraSystem *InstantVFX = Entry ? WoRHitchLog::LoadNoted(Entry->Trail, TEXT("instant effect")) : (AsSpell ? AsSpell->SpellVFX : nullptr);
 
 	// Spawn VFX at target immediately
 	if (InstantVFX)
@@ -6031,7 +6032,7 @@ void UActionExecutor::OnSpellAnimNotify(FName NotifyName)
 		// stays caster-anchored — "the muzzle" — exotic attach modes are the
 		// index-driven notify path's job (SC2).
 		const FSkillVFXEntry *MuzzleEntry = GetVFXEntryByRole(PendingSpellData, EVFXRole::Muzzle);
-		UNiagaraSystem *MuzzleSystem = MuzzleEntry ? MuzzleEntry->VFX.LoadSynchronous()
+		UNiagaraSystem *MuzzleSystem = MuzzleEntry ? WoRHitchLog::LoadNoted(MuzzleEntry->VFX, TEXT("muzzle"))
 												   : PendingSpellData->MuzzleVFX;
 		if (MuzzleSystem)
 		{
