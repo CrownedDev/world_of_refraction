@@ -8,6 +8,8 @@
 #include "Character/CharacterData.h"
 #include "Character/CombatCharacter.h"
 #include "Currency/CurrencyComponent.h"
+#include "Components/BoxComponent.h"
+#include "Engine/TargetPoint.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
 #include "Party/PartySessionSubsystem.h"
@@ -37,6 +39,9 @@ namespace
 	const FVector DEFEAT_FALL_SPOT(1200.0f, -300.0f, 90.0f);
 	const FVector DEFEAT_LATER_FALL_SPOT(-800.0f, 450.0f, 90.0f);
 	constexpr float DEFEAT_SPOT_TOLERANCE = 1.0f;
+	constexpr double DEFEAT_PILE_MIN_REACH = 100.0;
+	const FVector DEFEAT_NEAR_PILE(300.0, 0.0, 0.0);
+	const FVector DEFEAT_FAR_FROM_PILE(2000.0, 0.0, 0.0);
 	constexpr int32 DEFEAT_LEAVER_DROP = 11;
 	constexpr int32 DEFEAT_LEAVER_SHARE = 5;
 	constexpr int32 DEFEAT_LEAVER_HOST_SHARE = 6;
@@ -186,6 +191,26 @@ void FDefeatSpec::Define()
 		TestTrue(TEXT("at the fall spot"), Pickup->GetActorLocation().Equals(DEFEAT_FALL_SPOT, DEFEAT_SPOT_TOLERANCE));
 		TestEqual(TEXT("one pickup"), APrismDropPickup::CountIn(TestWorld->GetWorld()), 1);
 		TestEqual(TEXT("a win recovers nothing now"), Run->GetDroppedPrisms(), DEFEAT_RUN_PRISMS);
+	});
+
+	It("reaches past the small pile and holds back a fight near it (S-85, Q-S85)", [this]()
+	{
+		if (!TestNotNull(TEXT("Run"), Run)) return;
+		UCurrencyComponent *Wallet = MakeWallet(DEFEAT_RUN_PRISMS);
+		if (!TestNotNull(TEXT("Wallet"), Wallet)) return;
+		Run->SetPendingFightSpot(DEFEAT_FALL_SPOT);
+		int32 LostForGood = 0;
+		WoRDefeat::DropPrisms(*Run, Wallet, LostForGood);
+		const APrismDropPickup *Pickup = APrismDropPickup::PlaceForRun(TestWorld->GetWorld(), *Run);
+		if (!TestNotNull(TEXT("a pickup placed"), Pickup)) return;
+		const UBoxComponent *Trigger = Pickup->FindComponentByClass<UBoxComponent>();
+		if (!TestNotNull(TEXT("a trigger"), Trigger)) return;
+		TestTrue(TEXT("the trigger keeps its full reach"),
+				 Trigger->GetScaledBoxExtent().X >= DEFEAT_PILE_MIN_REACH && Trigger->GetScaledBoxExtent().Y >= DEFEAT_PILE_MIN_REACH);
+		const AActor *Near = TestWorld->GetWorld()->SpawnActor<ATargetPoint>(ATargetPoint::StaticClass(), FTransform(DEFEAT_FALL_SPOT + DEFEAT_NEAR_PILE));
+		const AActor *Far = TestWorld->GetWorld()->SpawnActor<ATargetPoint>(ATargetPoint::StaticClass(), FTransform(DEFEAT_FALL_SPOT + DEFEAT_FAR_FROM_PILE));
+		TestTrue(TEXT("no fight starts beside the pile"), APrismDropPickup::HoldsBackFight(Near));
+		TestFalse(TEXT("fights start as usual away from it"), APrismDropPickup::HoldsBackFight(Far));
 	});
 
 	It("gives the drop back once when the pickup is taken (B-362c)", [this]()

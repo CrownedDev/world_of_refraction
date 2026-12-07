@@ -21,12 +21,17 @@ namespace PrismDropPickupConstants
 {
 	const FVector MESH_SCALE(0.3);
 	constexpr double ARRIVAL_GRACE_SECONDS = 1.0;
+	// Q-S85: the pile lies where the fight began, inside the winner's trigger; no fight starts this close to it
+	constexpr double FIGHT_HOLD_RADIUS = 500.0;
+	constexpr float TAKEN_FIGHT_GRACE_SECONDS = 3.0f;
 }
 
 APrismDropPickup::APrismDropPickup()
 {
 	FeatureMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	FeatureMesh->SetRelativeScale3D(PrismDropPickupConstants::MESH_SCALE);
+	// S-85: the trigger keeps its full reach; the mesh's scale shrank it to the pile's centre
+	InteractionTrigger->SetUsingAbsoluteScale(true);
 	// TODO: a Prism look (soft mesh / Niagara on a data asset, D-057) once the art exists.
 }
 
@@ -45,7 +50,7 @@ void APrismDropPickup::Interact(APawn *Pawn)
 
 bool APrismDropPickup::PickUp(APawn *Pawn)
 {
-	if (!HasAuthority() || IsActorBeingDestroyed())
+	if (!HasAuthority() || IsActorBeingDestroyed() || bTaken)
 	{
 		return false;
 	}
@@ -69,7 +74,11 @@ bool APrismDropPickup::PickUp(APawn *Pawn)
 	}
 	if (WoRDefeat::GetPresentDroppedPrisms(GetWorld()) <= 0)
 	{
-		Destroy();
+		// Q-S85: gone from view now, kept a moment so the fight hold lasts past the pickup
+		bTaken = true;
+		SetActorHiddenInGame(true);
+		InteractionTrigger->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SetLifeSpan(PrismDropPickupConstants::TAKEN_FIGHT_GRACE_SECONDS);
 	}
 	return true;
 }
@@ -112,12 +121,34 @@ int32 APrismDropPickup::CountIn(const UWorld *World)
 	}
 	for (TActorIterator<APrismDropPickup> It(World); It; ++It)
 	{
-		if (!It->IsActorBeingDestroyed())
+		if (!It->IsActorBeingDestroyed() && !It->bTaken)
 		{
 			++Count;
 		}
 	}
 	return Count;
+}
+
+bool APrismDropPickup::HoldsBackFight(const AActor *Pawn)
+{
+	UWorld *World = Pawn ? Pawn->GetWorld() : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+	for (TActorIterator<APrismDropPickup> It(World); It; ++It)
+	{
+		if (It->IsActorBeingDestroyed())
+		{
+			continue;
+		}
+		if (It->bTaken || FVector::DistSquared(It->GetActorLocation(), Pawn->GetActorLocation()) <=
+							  FMath::Square(PrismDropPickupConstants::FIGHT_HOLD_RADIUS))
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 FInteractPrompt APrismDropPickup::GetPrompt() const
@@ -143,7 +174,7 @@ void APrismDropPickup::OnPickupBeginOverlap(UPrimitiveComponent * /*OverlappedCo
 											bool /*bFromSweep*/, const FHitResult & /*SweepResult*/)
 {
 	APawn *Pawn = Cast<APawn>(OtherActor);
-	if (!HasAuthority() || IsActorBeingDestroyed() || !Pawn || !Pawn->IsPlayerControlled() || ArrivedInside.Contains(Pawn))
+	if (!HasAuthority() || IsActorBeingDestroyed() || bTaken || !Pawn || !Pawn->IsPlayerControlled() || ArrivedInside.Contains(Pawn))
 	{
 		return;
 	}

@@ -91,7 +91,9 @@ BEGIN_DEFINE_SPEC(FBrokenSourceSpec, "WoR.Combat.BrokenSources",
 	{
 		FCombatLoadout &Active = Spawn(ECharacterClass::Generic);
 		Active.PrimarySlotType = EPrimarySlotType::Weapon;
-		Active.PrimaryWeapon.WeaponEntry.Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
+		Weapon->WeaponAttack = NewObject<UAbilityData>(GetTransientPackage());  // S-85: Attack needs the weapon's own attack
+		Active.PrimaryWeapon.WeaponEntry.Weapon = Weapon;
 		Active.PrimaryWeapon.WeaponEntry.AttachedItem = GarnetCrystal(Durability);
 		Active.PrimaryWeapon.WeaponEntry.SpellPicks = {FTierSpell};
 	}

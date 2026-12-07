@@ -46,7 +46,8 @@ FCombatCapabilities FCombatCapabilities::BuildFrom(
         UE_LOG(LogWoRUI, Verbose, TEXT("[FCombatCapabilities] ActiveWeapon='%s' HasCrystal=%d"),
                *ActiveWeapon->WeaponEntry.Weapon->Name,
                ActiveWeapon->WeaponEntry.HasCrystal());
-        Out.bCanAttack = true;
+        // S-85: a weapon with no attack of its own (a test bow or gun, D-247) offers no Attack; it built an empty action
+        Out.bCanAttack = LC->GetCurrentAttack() != nullptr;
         Out.ActiveWeaponName = ActiveWeapon->WeaponEntry.Weapon->Name;
         // D-224
         Out.WeaponAbilities = ActiveWeapon->GetSkillSlotAbilities();

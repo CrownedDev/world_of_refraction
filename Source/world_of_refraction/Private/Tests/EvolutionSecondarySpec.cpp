@@ -84,6 +84,18 @@ void FEvolutionSecondarySpec::Define()
 		TestTrue(TEXT("the sword's ability is offered"), Caps.WeaponAbilities.Contains(SwordAbility));
 		TestFalse(TEXT("one weapon: no switch"), Caps.bCanSwitchWeapon);
 	});
+
+	It("offers no Attack for a weapon with no attack of its own, a test bow (S-85, D-247)", [this]()
+	{
+		UWeaponData *Bow = Loadout->GetSecondaryWeaponLoadout()->WeaponEntry.Weapon;
+		Bow->WeaponAttack = nullptr;
+		const FCombatCapabilities Caps = FCombatCapabilities::BuildFrom(
+			Loadout, ECharacterClass::Generic, FLinearColor::White, [](int32) { return FLinearColor::White; });
+		TestTrue(TEXT("still armed"), Loadout->IsArmed());
+		TestNull(TEXT("no attack to build"), Loadout->GetCurrentAttack());
+		TestFalse(TEXT("Attack not offered"), Caps.bCanAttack);
+		TestTrue(TEXT("its abilities still offered"), Caps.WeaponAbilities.Contains(SwordAbility));
+	});
 }
 
 #endif
