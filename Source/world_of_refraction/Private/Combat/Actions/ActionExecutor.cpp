@@ -2049,6 +2049,8 @@ void UActionExecutor::ResolveImpactDefense(AActor *Defender, int32 ImpactIndex, 
 	{
 		return;
 	}
+	// S-118: a new impact ends the last one's Too late wait first, so an AI press synthesized for this impact is not taken as late
+	DefenseSys->ResolveMissedImpact(Defender);
 
 	const FDefenseState State = DefenseSys->GetDefenseState(Defender);
 
@@ -2135,6 +2137,9 @@ void UActionExecutor::ResolveImpactDefense(AActor *Defender, int32 ImpactIndex, 
 	Ctx->bResultResolved = true;
 
 	AActor *Attacker = Ctx->Attacker.Get();
+	// S-118: every impact's result, misses too (an undefended one waits briefly for a Too late press)
+	DefenseSys->ReportImpactAttempt(Defender, Attacker, ImpactIndex, ImpactTime, UDefenseSystem::ClassifyAttempt(Match, Result.DefenseType, Result.bSuccess),
+									Match.TimingSeconds);
 
 	// Unreachable since B-168 (no defense reflects, D-087; ReflectedDamage stays 0). Remove after PIE.
 	// Piece 5: per-impact parry reflect. Each parried impact reflects ITS OWN slice — the

@@ -98,6 +98,14 @@ struct WORLD_OF_REFRACTION_API FDefenseInputMatch
 	/** True when the match landed inside PerfectThreshold of the impact. */
 	UPROPERTY(BlueprintReadOnly, Category = "Defense")
 	bool bPerfect = false;
+
+	/** S-118: no match, and a press fell before this impact's window (used up as Too early). */
+	UPROPERTY(BlueprintReadOnly, Category = "Defense")
+	bool bTooEarly = false;
+
+	/** S-118: impact time minus the counted press's time (positive: before the impact); 0 with no press. */
+	UPROPERTY(BlueprintReadOnly, Category = "Defense")
+	float TimingSeconds = 0.0f;
 };
 
 /**
@@ -185,6 +193,9 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnParryReflect, AActor *, Defend
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_SixParams(FOnDefenseResolved, AActor *, Defender, AActor *, Attacker, EDefenseType, DefenseType, bool, bPerfect, int32, ImpactIndex, float, AttackEnergyCost);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_FiveParams(FOnDefensePerfect, AActor *, Defender, AActor *, Attacker, EDefenseType, DefenseType, bool, bPerfect, int32, ImpactIndex);
+
+// S-118: one per impact, every result (misses too). TimingSeconds: impact time minus press time (negative: after), 0 with no press.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_FiveParams(FOnDefenseAttemptResolved, AActor *, Defender, AActor *, Attacker, EDefenseAttemptResult, Result, int32, ImpactIndex, float, TimingSeconds);
 
 // D-158
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFlawlessParry, AActor *, Defender, AActor *, Attacker);
@@ -284,10 +295,27 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Defense System")
 	AActor *GetActiveDefenderForLocalPlayer() const;
 
+	/** S-118: the defender a player's Guard / Dodge press goes to: the open-window one, else one whose undefended hit is still
+	 *  inside the Too late grace (its window may have closed). Menu keys keep GetActiveDefenderForLocalPlayer. */
+	AActor *GetDefenderForPress() const;
+
 	/** Match-and-consume one impact against the input buffer (Stage 3 mutator). */
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	FDefenseInputMatch MatchAndConsumeInput(AActor *Defender, double ImpactTime, EActionType AttackType,
 											const FDefenseDifficultyTriple &Difficulty);
+
+	/** S-118: one impact's result from its match and its final defence (a luck dodge is a Dodge). */
+	static EDefenseAttemptResult ClassifyAttempt(const FDefenseInputMatch &Match, EDefenseType FinalType, bool bFinalSuccess);
+
+	/** S-118: report one impact's result. An undefended one waits DEFENSE_TOO_LATE_SECONDS for a late press (Too late), else
+	 *  it is No defence; any other result is announced now (log + OnDefenseAttemptResolved). */
+	void ReportImpactAttempt(AActor *Defender, AActor *Attacker, int32 ImpactIndex, double ImpactTime, EDefenseAttemptResult Result,
+							 float TimingSeconds);
+
+	/** S-118: announce the defender's waiting undefended impact as No defence (its timer, a newer impact, a reset). */
+	void ResolveMissedImpact(AActor *Defender);
+
+	bool HasMissedImpactWaiting(const AActor *Defender) const;
 
 	/** Apply a parry's reflected damage to the attacker and broadcast OnParryReflect. */
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
@@ -348,6 +376,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
 	FOnDefensePerfect OnDefensePerfect;
 
+	/** S-118: every impact's defence result, once (see FOnDefenseAttemptResolved). */
+	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
+	FOnDefenseAttemptResolved OnDefenseAttemptResolved;
+
 	/** A Flawless Parry (FlawlessParry.h). A condition only, no built-in reward (D-158). */
 	UPROPERTY(BlueprintAssignable, Category = "Defense System|Events")
 	FOnFlawlessParry OnFlawlessParry;
@@ -396,6 +428,21 @@ private:
 	TMap<TWeakObjectPtr<AActor>, FTimerHandle> WindowTimerHandles;
 
 	int32 NextWindowId = 0;
+
+	/** S-118: an undefended impact waiting DEFENSE_TOO_LATE_SECONDS for a late press. */
+	struct FMissedImpact
+	{
+		TWeakObjectPtr<AActor> Attacker;
+		int32 ImpactIndex = 0;
+		double ImpactTime = 0.0;
+		FTimerHandle Timer;
+	};
+	TMap<TWeakObjectPtr<AActor>, FMissedImpact> MissedImpacts;
+
+	/** S-118: a press inside the waiting miss's grace is its Too late (used up); a later one ends the wait as No defence. */
+	bool TakeLatePress(AActor *Defender, double PressTime);
+
+	void AnnounceAttempt(AActor *Defender, AActor *Attacker, int32 ImpactIndex, EDefenseAttemptResult Result, float TimingSeconds);
 
 	void OnWindowTimerExpired(AActor *Defender);
 

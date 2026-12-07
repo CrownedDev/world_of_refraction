@@ -170,6 +170,13 @@ FDamageNumberStyle DamageNumberView::MakeDefendedStyle(EDefenseType DefenseType,
 	return Style;
 }
 
+FDamageNumberStyle DamageNumberView::MakeAttemptStyle(EDefenseAttemptResult Result)
+{
+	FDamageNumberStyle Style = MakeDefendedStyle(EDefenseType::Block, false);
+	Style.Text = WoRGameNames::GetDefenseAttemptName(Result);
+	return Style;
+}
+
 FDamageNumberStyle DamageNumberView::MakeGatheringStyle(const FText &SkillName)
 {
 	FDamageNumberStyle Style;

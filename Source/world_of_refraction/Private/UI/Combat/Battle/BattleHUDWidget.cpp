@@ -224,6 +224,7 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 		Defense->OnDefenseWindowOpened.AddDynamic(this, &UBattleHUDWidget::HandleDefenseWindowOpened);
 		// shortcut: server/solo only (the guest's HUD hears no defence events), until the co-op HUD replicates them
 		Defense->OnDefenseResolved.AddDynamic(this, &UBattleHUDWidget::HandleDefenseResolved);
+		Defense->OnDefenseAttemptResolved.AddDynamic(this, &UBattleHUDWidget::HandleDefenseAttempt);
 	}
 	// shortcut: server/solo only, as the defence events above, until the co-op HUD replicates them
 	if (UActionExecutor *Executor = WoRFight::Get<UActionExecutor>(this))
@@ -427,6 +428,7 @@ void UBattleHUDWidget::Teardown()
 		Defense->OnDefenseCueTriggered.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseCue);
 		Defense->OnDefenseWindowOpened.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseWindowOpened);
 		Defense->OnDefenseResolved.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseResolved);
+		Defense->OnDefenseAttemptResolved.RemoveDynamic(this, &UBattleHUDWidget::HandleDefenseAttempt);
 	}
 	BoundDefense.Reset();
 	if (UActionExecutor *Executor = BoundExecutor.Get())
@@ -605,6 +607,17 @@ void UBattleHUDWidget::HandleDefenseResolved(AActor *Defender, AActor *Attacker,
 		return;
 	}
 	ShowFloatingText(Defender, FCombatHitShown(), DamageNumberView::MakeDefendedStyle(DefenseType, bPerfect));
+}
+
+void UBattleHUDWidget::HandleDefenseAttempt(AActor *Defender, AActor *Attacker, EDefenseAttemptResult Result, int32 ImpactIndex,
+											float TimingSeconds)
+{
+	// enemies keep S-10's words for what they stopped (HandleDefenseResolved); the party sees every attempt (S-118)
+	const bool bParty = Cards.ContainsByPredicate([Defender](const FBattleHUDCard &Card) { return Card.bParty && Card.Actor.Get() == Defender; });
+	if (bParty)
+	{
+		ShowFloatingText(Defender, FCombatHitShown(), DamageNumberView::MakeAttemptStyle(Result));
+	}
 }
 
 void UBattleHUDWidget::HandleActionArmed(AActor *Caster, const FAction &Action, int32 DelayTurns)
