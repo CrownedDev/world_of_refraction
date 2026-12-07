@@ -439,6 +439,8 @@ public:
     const TMap<FName, FPoolSkills> &GetRunStartSkills() const { return RunStartSkills; }
     void RestoreRunStartSkills(const TMap<FName, FPoolSkills> &Saved) { RunStartSkills = Saved; }
     int32 PutBackRunStartSkills();
+    /** S-92 (Q-S83): one character's hub list back now, so the run's settle never adds its slotted run skills (a run-only recruit's kit) to it. */
+    bool PutBackRunStartSkillsFor(FName CharacterKey);
     static bool LearnSkillInto(FPoolSkills &To, const UObject *Skill);
 
     UPROPERTY(BlueprintAssignable, Category = "Pool|Skills")

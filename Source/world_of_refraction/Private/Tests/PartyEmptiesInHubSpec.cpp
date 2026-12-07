@@ -102,6 +102,23 @@ void FPartyEmptiesInHubSpec::Define()
 		TestEqual(TEXT("off the bench"), Party->Bench.Num(), 1);
 	});
 
+	It("S-92: brings a companion back off the bench when it comes as another data object of the same name, not as a second member", [this]()
+	{
+		if (!TestNotNull(TEXT("party"), Party)) return;
+		Companion->Name = TEXT("Lord");
+		const FGuid CompanionId = Party->Members[1].MemberId;
+		PartySession->EmptyToLeader();
+		UCharacterData *SameNameBuilt = FWoRTestWorld::NewCharacterData();
+		SameNameBuilt->Name = Companion->Name;
+		if (!TestTrue(TEXT("invited again"), InviteAgain(SameNameBuilt))) return;
+		TestTrue(TEXT("the same member, its kept levels"), Party->Members.Last().MemberId == CompanionId && Party->Members.Last().KeptBody == EMPTY_SPEC_KEPT_BODY);
+		PartySession->EmptyToLeader();
+		TestEqual(TEXT("benched again: two on the bench, not three"), Party->Bench.Num(), 2);
+		UCharacterData *Unnamed = FWoRTestWorld::NewCharacterData();
+		TestEqual(TEXT("precondition: both keep the default name"), Unnamed->Name, Second->Name);
+		TestTrue(TEXT("a default-named character takes no other default-named entry"), InviteAgain(Unnamed) && Party->Members.Last().MemberId != CompanionId && Party->Bench.Num() == 2);
+	});
+
 	It("benches a companion dismissed in the hub", [this]()
 	{
 		if (!TestNotNull(TEXT("party"), Party)) return;
@@ -130,6 +147,39 @@ void FPartyEmptiesInHubSpec::Define()
 		const UParty *Restored = PartySession->GetLocalParty();
 		TestTrue(TEXT("leader in the party, two on the bench"), Restored && Restored->Members.Num() == 1 && Restored->Bench.Num() == 2);
 		TestTrue(TEXT("kept levels through the save"), Restored && Restored->Bench.ContainsByPredicate([](const FPartyMember &Benched) { return Benched.KeptBody == EMPTY_SPEC_KEPT_BODY; }));
+	});
+
+	It("S-93: a save holding one companion benched twice loads it once, the entry with more kept levels; a copy and a default name stay", [this]()
+	{
+		if (!TestNotNull(TEXT("party"), Party)) return;
+		Companion->Name = TEXT("Lord");
+		PartySession->EmptyToLeader();
+		const int32 LordIndex = Party->Bench.IndexOfByPredicate([this](const FPartyMember &Benched) { return Benched.CharacterData == Companion; });
+		const int32 SecondIndex = Party->Bench.IndexOfByPredicate([this](const FPartyMember &Benched) { return Benched.CharacterData == Second; });
+		if (!TestTrue(TEXT("both benched"), LordIndex != INDEX_NONE && SecondIndex != INDEX_NONE)) return;
+		FPartyMember Double = Party->Bench[LordIndex];
+		Double.CharacterData = FWoRTestWorld::NewCharacterData();
+		Double.CharacterData->Name = Companion->Name;
+		Double.MemberId = FGuid::NewGuid();
+		Double.KeptBody = EMPTY_SPEC_KEPT_BODY + 1;
+		const FGuid DoubleId = Double.MemberId;
+		Party->Bench.Add(Double);
+		FPartyMember Copy = Double;
+		Copy.MemberId = FGuid::NewGuid();
+		Copy.bKeyedByMember = true;
+		Party->Bench.Add(Copy);
+		FPartyMember DefaultNamed = Party->Bench[SecondIndex];
+		DefaultNamed.CharacterData = FWoRTestWorld::NewCharacterData();
+		DefaultNamed.MemberId = FGuid::NewGuid();
+		Party->Bench.Add(DefaultNamed);
+		const FSavedParty Saved = USaveSubsystem::CaptureParty(Party, /*bKeepVitals=*/false);
+		PartySession->ForgetLocalParty();
+		AddExpectedError(TEXT("was on the bench twice"), EAutomationExpectedErrorFlags::Contains, 1);
+		if (!TestTrue(TEXT("restored"), USaveSubsystem::RestoreParty(Saved, *PartySession))) return;
+		const UParty *Restored = PartySession->GetLocalParty();
+		if (!TestNotNull(TEXT("restored party"), Restored)) return;
+		TestEqual(TEXT("one Lord, the copy, two default-named: four on the bench, not five"), Restored->Bench.Num(), 4);
+		TestTrue(TEXT("the Lord kept is the one with more kept levels, in the first entry's place"), Restored->Bench.IsValidIndex(LordIndex) && Restored->Bench[LordIndex].MemberId == DoubleId && Restored->Bench[LordIndex].KeptBody == EMPTY_SPEC_KEPT_BODY + 1);
 	});
 
 	It("keeps a benched companion's portal buys for its next run", [this]()

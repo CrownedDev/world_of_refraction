@@ -129,7 +129,8 @@ public:
 	TSoftObjectPtr<UNiagaraSystem> BreakApartEffect;
 
 	FString GetSignatureCapString() const;
-	bool PlayBossOpening();
+	/** S-92: RankedEntrance (a Boss or MiniBoss-rank enemy, FCombatCameraRules::HasCodeEntrance) gets the code entrance when no enemy has BossData. */
+	bool PlayBossOpening(AActor *RankedEntrance = nullptr);
 
 	/** S-88: a boss with no OpeningSequence: a code-built push-in on it with its name (BossEntranceSeconds); a sequence replaces it. */
 	bool PlayBossEntrance(AActor *Boss);

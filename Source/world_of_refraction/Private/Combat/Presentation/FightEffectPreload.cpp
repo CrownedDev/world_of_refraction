@@ -5,6 +5,11 @@
 #include "AssetRegistry/IAssetRegistry.h"
 #include "Character/CosmeticsData.h"
 #include "Combat/Boss/BossData.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimNotifies/AnimNotify.h"
+#include "Animation/AnimNotifies/AnimNotifyState.h"
+#include "Combat/CombatNotify.h"
+#include "UObject/UnrealType.h"
 #include "LevelSequence.h"
 #include "Skills/Definitions/SkillSFXEntry.h"
 #include "Sound/SoundBase.h"
@@ -49,6 +54,38 @@ namespace
 		if (!Soft.IsNull())
 		{
 			Paths.AddUnique(Soft.ToSoftObjectPath());
+		}
+	}
+
+	// S-92: a montage's notify effects (a CombatNotify's telegraph, a Niagara notify's system); the arm tell's first spawn held 189 ms
+	void AddMontageEffects(TArray<FSoftObjectPath> &Paths, const UAnimMontage *Montage)
+	{
+		if (!Montage)
+		{
+			return;
+		}
+		for (const FAnimNotifyEvent &Event : Montage->Notifies)
+		{
+			const UObject *Notify = Event.Notify ? static_cast<const UObject *>(Event.Notify.Get()) : static_cast<const UObject *>(Event.NotifyStateClass.Get());
+			if (const UCombatNotify *Combat = Cast<UCombatNotify>(Notify))
+			{
+				AddPath(Paths, Combat->Telegraph.VFX);
+				continue;
+			}
+			for (TFieldIterator<FObjectPropertyBase> It(Notify ? Notify->GetClass() : nullptr); It; ++It)
+			{
+				if (!It->PropertyClass || !It->PropertyClass->IsChildOf(UNiagaraSystem::StaticClass()))
+				{
+					continue;
+				}
+				const FSoftObjectProperty *Soft = CastField<FSoftObjectProperty>(*It);
+				const FSoftObjectPath Path = Soft ? Soft->GetPropertyValue_InContainer(Notify).ToSoftObjectPath()
+												  : FSoftObjectPath(It->GetObjectPropertyValue_InContainer(Notify));
+				if (Path.IsValid())
+				{
+					Paths.AddUnique(Path);
+				}
+			}
 		}
 	}
 
@@ -274,6 +311,10 @@ TArray<FSoftObjectPath> WoRFightEffects::GatherPaths(const TArray<USkillDataBase
 			AddSoft(Paths, Entry.Sound);
 		}
 		AddSoft(Paths, Skill->CameraSequence);
+		for (const UAnimMontage *Montage : {Skill->RitualCastMontage, Skill->SkillMontage, Skill->ReturnMontage})
+		{
+			AddMontageEffects(Paths, Montage);
+		}
 	}
 	if (Defaults)
 	{

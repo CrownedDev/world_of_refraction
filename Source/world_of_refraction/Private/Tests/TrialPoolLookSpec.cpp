@@ -20,17 +20,17 @@ END_DEFINE_SPEC(FTrialPoolLookSpec)
 
 void FTrialPoolLookSpec::Define()
 {
-	It("says a dropped piece arrives empty or built, and gives a skill or crystal no such word", [this]()
+	It("names a dropped piece and its tier, says a prebuilt has its crystal, and gives a skill or crystal no such word (S-92)", [this]()
 	{
 		FTrialDropView Drop = WoRTrialPoolLook::MakeDropExample();
-		TestEqual(TEXT("empty"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Dropped: Arming Sword (D), empty")));
+		TestEqual(TEXT("unbuilt: no word"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Arming Sword (D)")));
 		Drop.bPrebuilt = true;
-		TestEqual(TEXT("built (D-231)"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Dropped: Arming Sword (D), built")));
+		TestEqual(TEXT("built (D-231)"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Arming Sword (D), with its crystal")));
 		Drop.bIsPiece = false;
-		TestEqual(TEXT("no word"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Dropped: Arming Sword (D)")));
+		TestEqual(TEXT("no word"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(), FString(TEXT("Arming Sword (D)")));
 		Drop.bIsSkill = true;
 		TestEqual(TEXT("a found skill says to slot it (S-11, ER-65h)"), WoRTrialPoolLook::GetDroppedLine(Drop).ToString(),
-				  FString(TEXT("Dropped: Arming Sword (D). Slot it to keep it after the run.")));
+				  FString(TEXT("Arming Sword (D). Slot it to keep it after the run.")));
 	});
 
 	It("adds the slot-to-keep note to a bought or taught skill only during a run (S-11)", [this]()

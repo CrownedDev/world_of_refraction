@@ -116,8 +116,11 @@ int32 UOutfitComponent::ApplyOutfit(const FOutfitSet &Outfit, USkeletalMeshCompo
 			SlotMesh->AttachToComponent(Body, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 		}
 		const USkeletalMesh *BodyMesh = Body->GetSkeletalMeshAsset();
-		if (BodyMesh && PieceMesh->GetSkeleton() != BodyMesh->GetSkeleton())
+		// S-93: once per piece a session, not on every wear
+		static TSet<FString> WarnedPieces;
+		if (BodyMesh && PieceMesh->GetSkeleton() != BodyMesh->GetSkeleton() && !WarnedPieces.Contains(Piece->GetPathName()))
 		{
+			WarnedPieces.Add(Piece->GetPathName());
 			UE_LOG(LogWoR, Warning, TEXT("[Outfit] %s's mesh uses another skeleton than the body (%s); it may not follow the body"), *Piece->GetName(),
 				   *GetNameSafe(BodyMesh));
 		}

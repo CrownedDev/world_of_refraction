@@ -73,6 +73,11 @@ namespace CombatMenuKeys
 			{TEXT("IA_Combat_MenuForward"), EKeys::E, EBattleMenuNav::Forward, TEXT("open the lit row; in a target pick, pick the marked target")},
 			{TEXT("IA_Combat_MenuLeft"), EKeys::A, EBattleMenuNav::Left, TEXT("the previous chip of the lit chip line, wrapping; on the field, the previous target")},
 			{TEXT("IA_Combat_MenuRight"), EKeys::D, EBattleMenuNav::Right, TEXT("the next chip of the lit chip line, wrapping; on the field, the next target")},
+			// S-92: the arrows match W / A / S / D (after them, so the key hints still show the letters)
+			{TEXT("IA_Combat_MenuRowUpArrow"), EKeys::Up, EBattleMenuNav::RowUp, TEXT("as W")},
+			{TEXT("IA_Combat_MenuRowDownArrow"), EKeys::Down, EBattleMenuNav::RowDown, TEXT("as S")},
+			{TEXT("IA_Combat_MenuLeftArrow"), EKeys::Left, EBattleMenuNav::Left, TEXT("as A")},
+			{TEXT("IA_Combat_MenuRightArrow"), EKeys::Right, EBattleMenuNav::Right, TEXT("as D")},
 			// Q-657, D-270, D-255
 			{TEXT("IA_Combat_MenuRowUpPad"), EKeys::Gamepad_DPad_Up, EBattleMenuNav::PadRowUp, TEXT("past the main menu, as W")},
 			{TEXT("IA_Combat_MenuRowDownPad"), EKeys::Gamepad_DPad_Down, EBattleMenuNav::PadRowDown, TEXT("past the main menu, as S")},

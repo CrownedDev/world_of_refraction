@@ -13,6 +13,8 @@
 #include "Engine/World.h"
 #include "NiagaraSystem.h"
 #include "Skills/Definitions/AbilityData.h"
+#include "Animation/AnimMontage.h"
+#include "Combat/CombatNotify.h"
 
 namespace
 {
@@ -79,6 +81,22 @@ void FFightEffectPreloadSpec::Define()
 		TestEqual(WoRFightEffects::GetPathsString(Paths), Paths.Num(), 2);
 		TestTrue(TEXT("the sound"), Paths.Contains(Swing.Sound.ToSoftObjectPath()));
 		TestTrue(TEXT("the camera shot"), Paths.Contains(Strike->CameraSequence.ToSoftObjectPath()));
+	});
+
+	It("gathers the telegraph effect a skill's montage notify plays, as the arm tell (S-92)", [this]()
+	{
+		UAbilityData *Charge = NewObject<UAbilityData>(GetTransientPackage());
+		UAnimMontage *Ritual = NewObject<UAnimMontage>(GetTransientPackage());
+		UCombatNotify *Tell = NewObject<UCombatNotify>(Ritual);
+		Tell->Telegraph.VFX = FakeSystem(TEXT("NS_Charge_Tell"));
+		FAnimNotifyEvent Event;
+		Event.Notify = Tell;
+		Ritual->Notifies.Add(Event);
+		Ritual->Notifies.Add(FAnimNotifyEvent());
+		Charge->RitualCastMontage = Ritual;
+		const TArray<FSoftObjectPath> Paths = WoRFightEffects::GatherPaths({Charge}, nullptr);
+		TestEqual(WoRFightEffects::GetPathsString(Paths), Paths.Num(), 1);
+		TestTrue(TEXT("the telegraph"), Paths.Contains(Tell->Telegraph.VFX.ToSoftObjectPath()));
 	});
 
 	It("gathers a fighter's guard effects and a boss's cinematics and phase skills, each once (S-87)", [this]()

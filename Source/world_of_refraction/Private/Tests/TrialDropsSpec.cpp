@@ -75,7 +75,7 @@ void FTrialDropsSpec::Define()
 		FTrialDrop Piece;
 		Piece.Item = NewObject<UWeaponData>(GetTransientPackage());
 		Piece.Tier = EItemTier::D_Tier;
-		TestTrue(TEXT("a piece arrives empty"), WoRTrialPoolLook::GetDroppedLine(TrialDrops::MakeView(Piece)).ToString().EndsWith(TEXT("empty")));
+		TestTrue(TEXT("an unbuilt piece: its name and tier, no word (S-92)"), WoRTrialPoolLook::GetDroppedLine(TrialDrops::MakeView(Piece)).ToString().EndsWith(TEXT("(D)")));
 		FTrialDrop FoundSpell;
 		FoundSpell.Item = NewObject<USpellData>(GetTransientPackage());
 		TestTrue(TEXT("a found skill says to slot it (S-11)"), TrialDrops::MakeView(FoundSpell).bIsSkill && !TrialDrops::MakeView(Piece).bIsSkill);
