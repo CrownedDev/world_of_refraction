@@ -211,7 +211,7 @@ void UCharacterDataComponent::BeginPlay()
                 const UGameInstance *RunGI = GetWorld() ? GetWorld()->GetGameInstance() : nullptr;
                 const UTrialRunSubsystem *Run = RunGI ? RunGI->GetSubsystem<UTrialRunSubsystem>() : nullptr;
                 const UVoidMarketSubsystem *Market = Run && Run->IsRunActive() ? UVoidMarketSubsystem::Get(this) : nullptr;
-                // TODO: Q-S99 - Crown's "it would default to darkness" is being asked; the pool's element stays the manager's Darkness.
+                // Q-S99 (Crown): run-start EP has no absorbed source, so it is Darkness EP: the born seed below sets the pool to Darkness (SeedBaseElement).
                 CurrentEP = bRestKeptEP ? FMath::Clamp(CarriedMember->CurrentEP, MIN_POOL_VALUE, MaxEP)
                                         : (Market ? FMath::RoundToInt(MaxEP * Market->GetBrokenDarknessStartEPShare()) : 0);
                 UE_LOG(LogTemp, Log, TEXT("[CharacterDataComponent] %s (Broken Darkness) starts at %d/%d EP (%s)"), *GetNameSafe(Owner), CurrentEP, MaxEP,
