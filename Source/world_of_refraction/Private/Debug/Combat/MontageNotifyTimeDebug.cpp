@@ -1,0 +1,154 @@
+#include "Debug/Combat/MontageNotifyTimeDebug.h"
+
+#if WITH_EDITOR
+
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimNotifies/AnimNotify.h"
+#include "Animation/AnimNotifies/AnimNotifyState.h"
+#include "Combat/CombatNotify.h"
+#include "HAL/IConsoleManager.h"
+#include "Misc/PackageName.h"
+#include "UObject/Package.h"
+#include "UObject/SavePackage.h"
+#include "WoRLog.h"
+
+namespace
+{
+	FString GetNotifyClassName(const FAnimNotifyEvent &Event)
+	{
+		if (Event.Notify)
+		{
+			return Event.Notify->GetClass()->GetName();
+		}
+		return Event.NotifyStateClass ? Event.NotifyStateClass->GetClass()->GetName() : FString(TEXT("(named only)"));
+	}
+
+	UAnimMontage *LoadMontage(const FString &Path)
+	{
+		// accepts /Game/Folder/AM_Name as well as /Game/Folder/AM_Name.AM_Name
+		const FString ObjectPath = Path.Contains(TEXT(".")) ? Path : Path + TEXT(".") + FPackageName::GetShortName(Path);
+		UAnimMontage *Montage = LoadObject<UAnimMontage>(nullptr, *ObjectPath, nullptr, LOAD_NoWarn | LOAD_Quiet);
+		if (!Montage)
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] No montage at %s"), *ObjectPath);
+		}
+		return Montage;
+	}
+
+	void ListNotifies(const TArray<FString> &Args)
+	{
+		if (Args.Num() != 1)
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Usage: wor.Anim.ListNotifies <montage path>"));
+			return;
+		}
+		if (const UAnimMontage *Montage = LoadMontage(Args[0]))
+		{
+			UE_LOG(LogWoR, Display, TEXT("%s"), *WoRMontageNotifyTime::GetNotifiesString(*Montage));
+		}
+	}
+
+	void SetNotifyTimeCommand(const TArray<FString> &Args)
+	{
+		if (Args.Num() != 3 || !Args[1].IsNumeric() || !Args[2].IsNumeric())
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Usage: wor.Anim.SetNotifyTime <montage path> <index> <seconds>"));
+			return;
+		}
+		UAnimMontage *Montage = LoadMontage(Args[0]);
+		if (!Montage)
+		{
+			return;
+		}
+		const FString Refusal = WoRMontageNotifyTime::SetNotifyTime(*Montage, FCString::Atoi(*Args[1]), FCString::Atof(*Args[2]));
+		if (!Refusal.IsEmpty())
+		{
+			UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] Refused: %s"), *Refusal);
+			return;
+		}
+		const bool bSaved = WoRMontageNotifyTime::SaveMontage(*Montage);
+		UE_LOG(LogWoR, Display, TEXT("[NotifyTime] Notify %s moved to %s s; %s\n%s"), *Args[1], *Args[2],
+			   bSaved ? TEXT("saved") : TEXT("NOT saved (see the log above)"), *WoRMontageNotifyTime::GetNotifiesString(*Montage));
+	}
+
+	FAutoConsoleCommand GListNotifiesCmd(
+		TEXT("wor.Anim.ListNotifies"),
+		TEXT("EDITOR (S-97): <montage path> - list its notifies: index, class, name, time, duration, a Combat Notify's telegraph lead."),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&ListNotifies));
+
+	FAutoConsoleCommand GSetNotifyTimeCmd(
+		TEXT("wor.Anim.SetNotifyTime"),
+		TEXT("EDITOR (S-97): <montage path> <index> <seconds> - move one notify (a state keeps its duration) and save the montage. ")
+			TEXT("Refuses a time outside the montage. Indices follow wor.Anim.ListNotifies and re-sort by time."),
+		FConsoleCommandWithArgsDelegate::CreateStatic(&SetNotifyTimeCommand));
+}
+
+FString WoRMontageNotifyTime::GetNotifiesString(const UAnimMontage &Montage)
+{
+	FString Out = FString::Printf(TEXT("[NotifyTime] %s: %.3f s, %d notify(ies)"), *Montage.GetPathName(), Montage.GetPlayLength(), Montage.Notifies.Num());
+	for (int32 Index = 0; Index < Montage.Notifies.Num(); ++Index)
+	{
+		const FAnimNotifyEvent &Event = Montage.Notifies[Index];
+		const UCombatNotify *Combat = Cast<UCombatNotify>(Event.Notify);
+		Out += FString::Printf(TEXT("\n  [%d] %s %s at %.3f s"), Index, *GetNotifyClassName(Event), *Event.NotifyName.ToString(), Event.GetTime());
+		if (Event.GetDuration() > 0.0f)
+		{
+			Out += FString::Printf(TEXT(" for %.3f s"), Event.GetDuration());
+		}
+		if (Combat && Combat->TelegraphLeadSeconds > 0.0f)
+		{
+			Out += FString::Printf(TEXT(" (telegraph lead %.2f s)"), Combat->TelegraphLeadSeconds);
+		}
+	}
+	return Out;
+}
+
+FString WoRMontageNotifyTime::SetNotifyTime(UAnimMontage &Montage, int32 Index, float Seconds)
+{
+	if (!Montage.Notifies.IsValidIndex(Index))
+	{
+		return FString::Printf(TEXT("%s has no notify %d (it has %d)"), *Montage.GetName(), Index, Montage.Notifies.Num());
+	}
+	FAnimNotifyEvent &Event = Montage.Notifies[Index];
+	const float Duration = Event.GetDuration();
+	const float Length = Montage.GetPlayLength();
+	if (Seconds < 0.0f || Seconds + Duration > Length + UE_KINDA_SMALL_NUMBER)
+	{
+		return FString::Printf(TEXT("%.3f s%s is outside %s (0 to %.3f s)"), Seconds,
+							   Duration > 0.0f ? *FString::Printf(TEXT(" + its %.3f s duration"), Duration) : TEXT(""), *Montage.GetName(), Length);
+	}
+	Montage.Modify();
+	Event.Link(&Montage, Seconds);
+	Event.TriggerTimeOffset = GetTriggerTimeOffsetForType(Montage.CalculateOffsetForNotify(Seconds));
+	if (Duration > 0.0f)
+	{
+		Event.SetDuration(Duration);
+		Event.EndLink.Link(&Montage, Seconds + Duration);
+		Event.EndTriggerTimeOffset = GetTriggerTimeOffsetForType(Montage.CalculateOffsetForNotify(Seconds + Duration));
+	}
+	Montage.RefreshCacheData();
+	Montage.MarkPackageDirty();
+	return FString();
+}
+
+bool WoRMontageNotifyTime::SaveMontage(UAnimMontage &Montage)
+{
+	UPackage *Package = Montage.GetPackage();
+	if (!Package || Package == GetTransientPackage())
+	{
+		UE_LOG(LogWoR, Warning, TEXT("[NotifyTime] %s is transient: not saved"), *Montage.GetName());
+		return false;
+	}
+	const FString File = FPackageName::LongPackageNameToFilename(Package->GetName(), FPackageName::GetAssetPackageExtension());
+	FSavePackageArgs Args;
+	Args.TopLevelFlags = RF_Public | RF_Standalone;
+	Args.Error = GLog;
+	const bool bSaved = UPackage::SavePackage(Package, &Montage, *File, Args);
+	if (!bSaved)
+	{
+		UE_LOG(LogWoR, Error, TEXT("[NotifyTime] Saving %s to %s failed"), *Package->GetName(), *File);
+	}
+	return bSaved;
+}
+
+#endif
