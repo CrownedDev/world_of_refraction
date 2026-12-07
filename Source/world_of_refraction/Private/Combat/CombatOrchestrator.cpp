@@ -1330,6 +1330,9 @@ void ACombatOrchestrator::ProceedWithTurnStart()
 		return;
 	}
 
+	// S-122b review: a request held for the last turn is moot; the camera can end that hold inside the broadcast below,
+	// and a leftover flag would send this turn's request a second time next tick
+	bHoldingForArmBeat = false;
 	OnActorTurnStarted.Broadcast(CurrentActor, CurrentTurnNumber);
 
 	// D-001
