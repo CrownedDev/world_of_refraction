@@ -410,6 +410,10 @@ struct WORLD_OF_REFRACTION_API FPendingDefenseContext
 	UPROPERTY(BlueprintReadOnly, Category = "Defense")
 	EActionType ActionType = EActionType::None;
 
+	/** S-128: a projectile carries this defender's hit (a spell's or a weapon ability's), so the window waits for its
+	 *  arrival past the animation end, and the arrival lands the hit with its defence word. */
+	bool bLandsOnArrival = false;
+
 	/** Current impact's hybrid per-hit flags (B1), stashed from ResolvedHitFlags[ImpactIndex] /
 	 *  ResolvedCastFlags[CastEntryIndex] at the resolve site just before ApplyOneImpact — so ApplyOneImpact
 	 *  reads them index-agnostically. bInterruptable is read here but consumed by the interrupt logic (B2). */
