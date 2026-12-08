@@ -385,6 +385,11 @@ FText GetDefenseAttemptName(EDefenseAttemptResult Result)
     return LOCTEXT("DefenseAttempt_NoDefence", "No defence");
 }
 
+FText GetGuardingName()
+{
+    return LOCTEXT("DefenseAttempt_Guarding", "Guarding");
+}
+
 FText GetFlawlessParryName()
 {
     return LOCTEXT("FlawlessParry", "Flawless Parry");
