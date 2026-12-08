@@ -240,6 +240,8 @@ void UActionExecutor::PlayApproachStep(AActor *Actor, USkillDataBase *Skill)
 			if (CN && IsDefendableNotify(*CN) && NotifySeconds < DefenseCueRules::DEFENSE_ICON_LEAD_SECONDS)
 			{
 				ScheduleDefenseCue(nullptr, ApproachSeconds + NotifySeconds);
+				UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] %s %s: skill impact %d cued during the dash, due in %.2f s"), *Actor->GetName(),
+					   *Skill->SkillMontage->GetName(), CN->Index, ApproachSeconds + NotifySeconds);
 			}
 		}
 		SkillCuesGivenUntil = DefenseCueRules::DEFENSE_ICON_LEAD_SECONDS;

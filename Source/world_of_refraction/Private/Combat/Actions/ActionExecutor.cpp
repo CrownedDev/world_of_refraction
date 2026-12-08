@@ -2158,12 +2158,26 @@ void UActionExecutor::ResolveImpactDefense(AActor *Defender, int32 ImpactIndex, 
 	}
 
 	// S-136 (Q-S136a): a Too early press already played its guard or dodge pose, which reads as a guard while the hit lands
-	// in full; drop the pose at the impact so the hit reaction plays instead (an unguarded defender is never mid-action)
-	if (Match.bTooEarly && !bLuckDodged)
+	// in full; drop the pose at the impact so the hit reaction plays instead. Only that pose (never the attacker's own swing),
+	// and not while a press is still kept for a later hit of this attack (S-118)
+	auto IsPressKeptForLaterHit = [DefenseSys, Defender]()
 	{
-		if (UCombatAnimInstance *DefenderAnim = GetCombatAnimInstance(Defender))
+		return DefenseSys->GetDefenseState(Defender).InputBuffer.ContainsByPredicate([](const FTimestampedDefenseInput &Press) { return !Press.bConsumed; });
+	};
+	if (Match.bTooEarly && !bLuckDodged && Defender != Ctx->Attacker.Get() && !IsPressKeptForLaterHit())
+	{
+		UCombatAnimInstance *DefenderAnim = GetCombatAnimInstance(Defender);
+		const ULoadoutComponent *DefenderLoadout = GetLoadoutComponent(Defender);
+		if (DefenderAnim && DefenderLoadout)
 		{
-			DefenderAnim->StopActionMontage();
+			for (UAnimMontage *Pose : {DefenderLoadout->GetGuardMontage(), DefenderLoadout->GetDodgeLeftMontage(), DefenderLoadout->GetDodgeRightMontage()})
+			{
+				if (Pose && DefenderAnim->Montage_IsPlaying(Pose))
+				{
+					DefenderAnim->StopActionMontage();
+					break;
+				}
+			}
 		}
 	}
 
