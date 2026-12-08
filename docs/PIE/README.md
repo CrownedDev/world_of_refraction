@@ -76,6 +76,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-129](S-129.md) | `fix/S-129-buff-camera-duration` | After a self or ally buff the camera stays on the caster 0.8 s so its effect is seen, then hands over | Pending |
 | [S-130](S-130.md) | `fix/S-130-self-picker-confirm` | Enter, Space and the pad's A confirm a Self / All target pick (Rally), not only a click | Pending |
 | [S-131](S-131.md) | `fix/S-131-effect-display-name` | A cast effect takes its effect bundle's name (Pin's slow is Pinned, not Pin Effect) in the log and `wor.Effects.PrintAll` | Pending |
+| [S-132](S-132.md) | `fix/S-132-defence-feel` | One defence attempt per hit (a press before the window is Too early, mashing loses the hit); no forced dodge on a lethal hit | Pending |
 | [S-133](S-133.md) | `fix/S-133-run-bugs` | Map enemies hold their kit's weapon; rest points and boss phases checked (no change) | Pending |
 | [S-123](S-123.md) | `fix/S-123-turn-timing` | A fighter's Again turn waits until it is home; a spell's cast animation ends 0.5 s after its hit (no 4.5 s still camera) | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
