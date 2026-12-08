@@ -376,11 +376,14 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		Action.Targets.Add(Foe);
 		const double SubmittedAt = World->GetTimeSeconds();
 		Orchestrator->SubmitActionAsync(Action);
+		bool bPressed = false;
 		for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Defenses->DefenseTypes.IsEmpty(); ++Frame)
 		{
-			if (Defense->IsDefenseWindowOpen(Foe))
+			// S-132: one press, on the guard shield's flash, as a player would; mashing would be Too early
+			if (!bPressed && Defenses->CuesSeen > 0 && Defense->IsDefenseWindowOpen(Foe))
 			{
 				Defense->SubmitDefenseInput(Foe, EDefenseType::Block);
+				bPressed = true;
 			}
 			TestWorld->Tick();
 		}

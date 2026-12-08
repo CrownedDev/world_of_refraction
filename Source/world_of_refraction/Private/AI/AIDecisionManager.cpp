@@ -764,18 +764,8 @@ float UAIDecisionManager::CalculateThinkingDelay(EAIDifficulty Difficulty) const
 
 EDefenseType UAIDecisionManager::ChooseDefenseType(AActor *Defender, float AttackSize, int32 BaseDamage, EAIDifficulty Difficulty) const
 {
+    // S-132 (Q-132): a lethal hit gets the same pick as any other hit (no last-stand Dodge).
     const bool bCanDodge = true;
-
-    if (Defender && bCanDodge)
-    {
-        if (UCharacterDataComponent *DefComp = Defender->FindComponentByClass<UCharacterDataComponent>())
-        {
-            if (BaseDamage >= DefComp->CurrentHP)
-            {
-                return EDefenseType::Dodge;
-            }
-        }
-    }
 
     if (Difficulty == EAIDifficulty::Easy)
     {

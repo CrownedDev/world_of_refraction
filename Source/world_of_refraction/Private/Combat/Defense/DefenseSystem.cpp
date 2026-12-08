@@ -374,8 +374,12 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 		return DefenseDifficultyMultiplier(TypeTier(Type));
 	};
 
+	// S-132 (Q-132): one attempt per impact. The first press in its window decides and every other press in that window is
+	// used up with it; any press before the window makes the impact Too early, even with a later press in the window (mashing
+	// loses the impact).
 	int32 BestIndex = INDEX_NONE;
-	double BestInputTime = TNumericLimits<double>::Lowest();
+	double BestInputTime = TNumericLimits<double>::Max();
+	TArray<int32, TInlineAllocator<4>> InWindow;
 	// S-118: a press before this impact's window is Too early for it; one before even the Easy window (the widest any impact of
 	// this attack gets) can match no later impact either, so it is used up
 	const double WidestWindow = FMath::Max(CombatConstants::MINIMUM_DEFENSE_WINDOW, EffectiveWindow * CombatConstants::DEFENSE_DIFFICULTY_EASY);
@@ -414,7 +418,8 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 			continue;
 		}
 
-		if (Entry.InputTime > BestInputTime)
+		InWindow.Add(i);
+		if (Entry.InputTime < BestInputTime)
 		{
 			BestInputTime = Entry.InputTime;
 			BestIndex = i;
@@ -425,7 +430,11 @@ FDefenseInputMatch UDefenseSystem::MatchAndConsumeInput(AActor *Defender, double
 	{
 		StatePtr->InputBuffer[Early].bConsumed = true;
 	}
-	if (BestIndex == INDEX_NONE)
+	for (const int32 Pressed : InWindow)
+	{
+		StatePtr->InputBuffer[Pressed].bConsumed = true;
+	}
+	if (BestIndex == INDEX_NONE || bAnyEarly)
 	{
 		Match.bTooEarly = bAnyEarly;
 		Match.TimingSeconds = static_cast<float>(LatestEarlyDelta);
