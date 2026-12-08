@@ -118,6 +118,8 @@ namespace CommandMenuRules
 	// S-13b: potions the same way
 	WORLD_OF_REFRACTION_API ERestoreNeed GetRestoreNeed(EItemEffectType ItemEffect);
 	WORLD_OF_REFRACTION_API AActor *PickMostInNeed(ERestoreNeed Need, const TArray<TWeakObjectPtr<AActor>> &Targets);
+	/** S-149: orders a pick's targets left to right as seen along ViewRight (the view's right), so A / D step the mark the way the screen shows. */
+	WORLD_OF_REFRACTION_API void SortLeftToRight(TArray<TWeakObjectPtr<AActor>> &Targets, const FVector &ViewRight);
 
 	// Q-399
 	inline int32 CameraDepthFor(ECombatMenuDepth Depth, ECombatMenuDepth DepthBeforeTargets)
