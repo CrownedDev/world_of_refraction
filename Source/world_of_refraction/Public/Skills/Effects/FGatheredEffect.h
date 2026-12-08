@@ -28,9 +28,13 @@ struct FGatheredEffect
     UPROPERTY()
     int32 SourceKey = 0;
 
+    /** S-131: the owning UEffectDefinition's DisplayName ("Pinned"); empty = the cast names it "<skill> Effect". */
+    UPROPERTY()
+    FText DisplayName;
+
     FGatheredEffect() = default;
-    FGatheredEffect(int32 InDefID, int32 InBundleIndex, const FSkillEffect &InEffect, int32 InSourceKey = 0)
-        : DefID(InDefID), BundleIndex(InBundleIndex), Effect(InEffect), SourceKey(InSourceKey)
+    FGatheredEffect(int32 InDefID, int32 InBundleIndex, const FSkillEffect &InEffect, int32 InSourceKey = 0, const FText &InDisplayName = FText())
+        : DefID(InDefID), BundleIndex(InBundleIndex), Effect(InEffect), SourceKey(InSourceKey), DisplayName(InDisplayName)
     {
     }
 };
