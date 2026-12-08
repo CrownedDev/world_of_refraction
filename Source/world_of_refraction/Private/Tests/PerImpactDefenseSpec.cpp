@@ -687,50 +687,60 @@ void FPerImpactDefenseSpec::Define()
 			TestEqual(TEXT("Both hits landed"), Playing.Hits.Num(), PER_IMPACT_SPEC_TWO_IMPACTS);
 		});
 
+		// S-149b: Healing Spring's one cast entry is a Projectile with no class; nothing flies for a no-hit cast, so it cuts too
 		It("S-149: cuts a no-hit cast's animation a moment after its last Cast notify (a heal held its pose 6 s)", [this]()
 		{
-			AActor *Hero = nullptr;
-			AActor *Foe = nullptr;
-			UActionExecutor *Executor = nullptr;
-			if (!TestTrue(TEXT("duel started"), StartDuel(PER_IMPACT_SPEC_DUEL_RANGE, Hero, Foe)) ||
-				!TestNotNull(TEXT("executor"), Executor = TestWorld->GetSubsystem<UActionExecutor>()))
+			for (const ESpellDeliveryType Delivery : {ESpellDeliveryType::Instant, ESpellDeliveryType::Projectile})
 			{
-				return;
+				const FString Shape = UEnum::GetValueAsString(Delivery);
+				AActor *Hero = nullptr;
+				AActor *Foe = nullptr;
+				UActionExecutor *Executor = nullptr;
+				if (!TestTrue(TEXT("duel started"), StartDuel(PER_IMPACT_SPEC_DUEL_RANGE, Hero, Foe)) ||
+					!TestNotNull(TEXT("executor"), Executor = TestWorld->GetSubsystem<UActionExecutor>()))
+				{
+					return;
+				}
+				if (Spell)
+				{
+					Spell->RemoveFromRoot();
+				}
+				Spell = MakeSpell({MakeCastEntry(Delivery)}, 1);
+				Spell->BaseDamage = 0;
+				Spell->TargetType = ETargetType::Self;
+				FAction Action;
+				Action.ActionType = EActionType::Spell;
+				Action.SpellData = Spell;
+				Action.Targets.Add(Hero);
+				const auto CastAnimationPlays = [Executor, Hero, this]()  // headless plays no montage: the executor is told its cast animation runs on
+				{
+					Executor->bWaitingForAnimationEnd = true;
+					Executor->MontagePhase = EMontagePhase::Skill;
+					Executor->ChainActor = Hero;
+					Executor->ChainSkill = Spell;
+				};
+				CastAnimationPlays();  // before the submit too: a no-hit cast has no window to hold its turn
+				Orchestrator->SubmitActionAsync(Action);
+				CastAnimationPlays();  // the submit lets go of the (absent) animation, as BindActionAnimationEnd would hold it in PIE
+				TestWorld->Tick(PER_IMPACT_SPEC_LATE_GRACE_FRAMES);
+				if (!TestEqual(FString::Printf(TEXT("%s: its cast animation still holds the turn before the Cast notify"), *Shape),
+							   Orchestrator->GetCurrentActor(), Hero))
+				{
+					continue;
+				}
+				const UWorld *World = TestWorld->GetWorld();
+				const double CastAt = World->GetTimeSeconds();
+				Executor->OnCombatNotifyReceived(ECombatNotifyFamily::Cast, 0);
+				for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Orchestrator->GetCurrentActor() == Hero; ++Frame)
+				{
+					TestWorld->Tick();
+				}
+				const float Recovery = UActionExecutor::SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS;
+				const float Waited = static_cast<float>(World->GetTimeSeconds() - CastAt);
+				TestNotEqual(FString::Printf(TEXT("%s: the turn moved on"), *Shape), Orchestrator->GetCurrentActor(), Hero);
+				TestTrue(FString::Printf(TEXT("%s: it moved on %.2f s after the Cast notify (the recovery %.2f s)"), *Shape, Waited, Recovery),
+						 FMath::Abs(Waited - Recovery) <= PER_IMPACT_SPEC_RECOVERY_SLACK_SECONDS);
 			}
-			Spell = MakeSpell({MakeCastEntry(ESpellDeliveryType::Instant)}, 1);
-			Spell->BaseDamage = 0;
-			Spell->TargetType = ETargetType::Self;
-			FAction Action;
-			Action.ActionType = EActionType::Spell;
-			Action.SpellData = Spell;
-			Action.Targets.Add(Hero);
-			const auto CastAnimationPlays = [Executor, Hero, this]()  // headless plays no montage: the executor is told its cast animation runs on
-			{
-				Executor->bWaitingForAnimationEnd = true;
-				Executor->MontagePhase = EMontagePhase::Skill;
-				Executor->ChainActor = Hero;
-				Executor->ChainSkill = Spell;
-			};
-			CastAnimationPlays();  // before the submit too: a no-hit cast has no window to hold its turn
-			Orchestrator->SubmitActionAsync(Action);
-			CastAnimationPlays();  // the submit lets go of the (absent) animation, as BindActionAnimationEnd would hold it in PIE
-			TestWorld->Tick(PER_IMPACT_SPEC_LATE_GRACE_FRAMES);
-			if (!TestEqual(TEXT("Its cast animation still holds the turn before the Cast notify"), Orchestrator->GetCurrentActor(), Hero))
-			{
-				return;
-			}
-			const UWorld *World = TestWorld->GetWorld();
-			const double CastAt = World->GetTimeSeconds();
-			Executor->OnCombatNotifyReceived(ECombatNotifyFamily::Cast, 0);
-			for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Orchestrator->GetCurrentActor() == Hero; ++Frame)
-			{
-				TestWorld->Tick();
-			}
-			const float Recovery = UActionExecutor::SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS;
-			const float Waited = static_cast<float>(World->GetTimeSeconds() - CastAt);
-			TestNotEqual(TEXT("The turn moved on"), Orchestrator->GetCurrentActor(), Hero);
-			TestTrue(FString::Printf(TEXT("It moved on %.2f s after the Cast notify (the recovery %.2f s)"), Waited, Recovery),
-					 FMath::Abs(Waited - Recovery) <= PER_IMPACT_SPEC_RECOVERY_SLACK_SECONDS);
 		});
 
 		It("takes each arrival exactly once through the running ability (wor.Abilities.UseGAS 1)", [this]()

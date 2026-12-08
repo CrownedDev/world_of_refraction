@@ -168,6 +168,10 @@ private:
 	UFUNCTION()
 	void HandleEffectChanged(AActor *Target, const FActiveSkillEffect &Effect);
 
+	/** S-149b: refreshes the badges and floats a fight effect's name over its holder (not a permanent gear effect). */
+	UFUNCTION()
+	void HandleEffectApplied(AActor *Target, const FActiveSkillEffect &Effect);
+
 	UFUNCTION()
 	void HandleEffectCountChanged(AActor *Target, const FActiveSkillEffect &Effect, int32 Count);
 

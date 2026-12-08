@@ -103,6 +103,11 @@ namespace DamageNumberView
 	inline const FLinearColor AGAIN_COLOUR(0.72f, 0.55f, 1.0f);  // BattleHUDView::CURRENT_TURN_HEX_COLOUR (the spec checks they match)
 	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeAgainStyle();
 
+	// S-149b: an effect's name over the fighter it lands on (a heal over time shows no number until it ticks)
+	inline const FLinearColor EFFECT_BUFF_COLOUR(0.45f, 0.8f, 1.0f);    // TODO: tune
+	inline const FLinearColor EFFECT_DEBUFF_COLOUR(0.95f, 0.4f, 0.6f);  // TODO: tune
+	WORLD_OF_REFRACTION_API FDamageNumberStyle MakeEffectAppliedStyle(const FText &EffectName, bool bBuff);
+
 	// D-190
 	WORLD_OF_REFRACTION_API FText AddElementLetter(const FText &Text, const FCombatHitShown &Hit);
 
