@@ -6,6 +6,7 @@
 #include "Combat/CombatConstants.h"
 #include "Combat/Defense/DefenseSystem.h"
 #include "WoRGameNames.h"
+#include "Skills/Effects/SkillEffectManager.h"
 
 // S-118 (Crown): every defence attempt resolves to one result per impact, shown and broadcast once.
 namespace
@@ -243,6 +244,21 @@ void FDefenseAttemptSpec::Define()
 		TestEqual(TEXT("Perfect Guard"), WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::PerfectGuard).ToString(), FString(TEXT("Perfect Guard")));
 		TestEqual(TEXT("Guard, not Guarded"), WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::Guard).ToString(), FString(TEXT("Guard")));
 		TestEqual(TEXT("Dodge, not Dodged"), WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::Dodge).ToString(), FString(TEXT("Dodge")));
+	});
+
+	It("S-152: calls an undefended impact on a fighter holding Defend Guarding, not No defence", [this]()
+	{
+		USkillEffectManager *Effects = TestWorld->GetSubsystem<USkillEffectManager>();
+		if (!DefenseSystem || !TestNotNull(TEXT("effect manager"), Effects)) return;
+		const FActiveSkillEffect DefendBuff = FActiveSkillEffect::CreateBuff(TEXT("Defending"), CombatConstants::DEFEND_EFFECT_ID, ESkillEffectType::ReduceDamageTaken,
+																			 CombatConstants::DEFEND_DAMAGE_TAKEN_DOWN_PERCENT, CombatConstants::DEFEND_TURNS);
+		Effects->ApplyEffect(Defender, DefendBuff, Defender, TEXT("Defend"));
+		TestEqual(TEXT("no press while Defending"), DefenseSystem->GetShownAttemptName(Defender, EDefenseAttemptResult::NoDefence).ToString(),
+				  WoRGameNames::GetGuardingName().ToString());
+		TestEqual(TEXT("a timed Guard keeps its word"), DefenseSystem->GetShownAttemptName(Defender, EDefenseAttemptResult::Guard).ToString(),
+				  WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::Guard).ToString());
+		TestEqual(TEXT("no press and no Defend"), DefenseSystem->GetShownAttemptName(Attacker, EDefenseAttemptResult::NoDefence).ToString(),
+				  WoRGameNames::GetDefenseAttemptName(EDefenseAttemptResult::NoDefence).ToString());
 	});
 }
 
