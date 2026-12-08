@@ -44,6 +44,25 @@ void FEnemyKitSpec::Define()
 		TestNull(TEXT("adapters only: nothing shown"), EnemyKitRules::GetShownWeapon(Kit, ECharacterClass::Generic));
 	});
 
+	It("S-133b: a map pawn holding its inventory's placeholder weapon shows its kit's weapon; the battle stage and the party keep theirs", [this]()
+	{
+		UWeaponData *Placeholder = NewObject<UWeaponData>(GetTransientPackage());  // DA_Inventory_Generic's sword and shield
+		UWeaponData *Falchion = NewObject<UWeaponData>(GetTransientPackage());
+		UCharacterData *Enemy = NewObject<UCharacterData>(GetTransientPackage());
+		Enemy->Origin = ECharacterOrigin::Enemy;
+		Enemy->CharacterClass = ECharacterClass::Generic;
+		Enemy->EnemyKit.Pieces = {MakePiece(Falchion, EItemTier::F_Tier)};
+		TestTrue(TEXT("a map pawn (no rolled kit) shows the kit's weapon over its inventory's"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, false) == Falchion);
+		TestTrue(TEXT("on the battle stage (kit rolled) it holds its inventory's weapon"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, true) == Placeholder);
+		TestTrue(TEXT("with no inventory weapon it still shows the kit's"), EnemyKitRules::GetPawnWeapon(nullptr, Enemy, false) == Falchion);
+		Enemy->EnemyKit.Pieces.Reset();
+		TestTrue(TEXT("a kit with no weapon: the inventory's"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, false) == Placeholder);
+		Enemy->EnemyKit.Pieces = {MakePiece(Falchion, EItemTier::F_Tier)};
+		Enemy->Origin = ECharacterOrigin::Player;
+		TestTrue(TEXT("a party member keeps its own weapon"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, false) == Placeholder);
+		TestNull(TEXT("no character data: nothing but the inventory's"), EnemyKitRules::GetPawnWeapon(nullptr, nullptr, false));
+	});
+
 	It("leaves everything to the class, the slots and the zone when nothing is set", [this]()
 	{
 		const FEnemyKit Kit;
