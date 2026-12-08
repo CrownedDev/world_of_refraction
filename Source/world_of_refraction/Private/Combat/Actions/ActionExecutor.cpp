@@ -4301,11 +4301,20 @@ void UActionExecutor::DispatchSpellCast(
 	switch (Entry.DeliveryType)
 	{
 	case ESpellDeliveryType::Projectile:
+	{
+		// S-128: the arrivals, not the animation end, land the hits, when the skill's projectiles carry every one of them;
+		// a skill with more hits than projectiles closes at the animation end as before (no wait for the action timeout).
+		int32 ProjectileArrivals = 0;
+		for (const FSkillCastEntry &CastEntry : Skill->CastArray)
+		{
+			ProjectileArrivals += CastEntry.DeliveryType == ESpellDeliveryType::Projectile ? SpellImpactPlan::ArrivalsOf(CastEntry) : 0;
+		}
 		for (AActor *Target : Targets)
 		{
-			if (FPendingDefenseContext *PDC = CurrentExecutionContext.IsSet() ? CurrentExecutionContext->PendingDefenses.Find(Target) : nullptr)
+			FPendingDefenseContext *PDC = CurrentExecutionContext.IsSet() ? CurrentExecutionContext->PendingDefenses.Find(Target) : nullptr;
+			if (PDC && ProjectileArrivals >= PDC->ExpectedImpacts)
 			{
-				PDC->bLandsOnArrival = true; // S-128: the arrival, not the animation end, lands this hit
+				PDC->bLandsOnArrival = true;
 			}
 			// First spawn immediate; Count>1 queues the remainder on the
 			// burst chain (BurstInterval stagger, spike-validated).
@@ -4340,6 +4349,7 @@ void UActionExecutor::DispatchSpellCast(
 			}
 		}
 		break;
+	}
 
 	case ESpellDeliveryType::AOE:
 		for (AActor *Target : Targets)

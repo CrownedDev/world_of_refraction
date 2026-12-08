@@ -424,10 +424,11 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 
 	// S-128: a weapon ability whose Cast notify fires a projectile (OverheadChopShockwave's shape); its animation ends
 	// with the wave still flying. The montage-less stand-in swing is 1 s away, the arrival well before it.
-	FShockwaveOutcome RunShockwave(bool bGuard)
+	FShockwaveOutcome RunShockwave(bool bGuard, int32 HitCount = 1)
 	{
 		FShockwaveOutcome Outcome;
 		SetPerImpactSpecCVar(TEXT("wor.Combat.InstantImpacts"), 0);
+		Strike->HitCount = HitCount;
 		Strike->ExecutionType = EAbilityExecutionType::Ranged;
 		Strike->CastArray = {MakeCastEntry(ESpellDeliveryType::Projectile)};
 		AActor *Hero = nullptr;
@@ -785,6 +786,18 @@ void FPerImpactDefenseSpec::Define()
 			}
 			TestTrue(TEXT("Unguarded: the wave hit"), Unguarded.FoeDamage > 0);
 			TestTrue(TEXT("The guard took damage off"), Guarded.FoeDamage < Unguarded.FoeDamage);
+		});
+
+		It("S-128: lands a weapon skill's hits at the swing's end, with their words, when it has more hits than projectiles", [this]()
+		{
+			const FShockwaveOutcome MoreHits = RunShockwave(/*bGuard*/ false, PER_IMPACT_SPEC_TWO_IMPACTS);
+			if (!TestTrue(TEXT("Ran and moved on, not held to the action timeout"), MoreHits.bRan && MoreHits.bTurnMovedOn))
+			{
+				return;
+			}
+			TestFalse(TEXT("The window closed with the swing"), MoreHits.bWindowOpenAfterSwing);
+			TestTrue(TEXT("Both hits landed at the swing's end"), MoreHits.DamageBeforeArrival > 0 && MoreHits.DamageBeforeArrival == MoreHits.FoeDamage);
+			TestEqual(TEXT("A word for each hit"), MoreHits.Attempts, TArray<EDefenseAttemptResult>({EDefenseAttemptResult::NoDefence, EDefenseAttemptResult::NoDefence}));
 		});
 	});
 
