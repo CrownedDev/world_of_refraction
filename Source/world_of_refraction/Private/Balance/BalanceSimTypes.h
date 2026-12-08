@@ -87,6 +87,8 @@ struct FBalanceFightRecord
 	TArray<int32> EnemyMaxEP;
 	TArray<int32> EnemyLowestEP;
 	TArray<int32> EnemyEndEP;
+	/** S-143: per enemy, in spawn order: the Combat Tier its damage factor reads (TrialGate::GetEnemyTierDamageMultiplier). */
+	TArray<EItemTier> EnemyCombatTiers;
 
 	bool operator==(const FBalanceFightRecord &Other) const
 	{

@@ -255,6 +255,7 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 		Record.EnemyMaxEP.Add(EnemyStats[Index] ? EnemyStats[Index]->MaxEP : 0);
 		Record.EnemyLowestEP.Add(LowestEP[Index]);
 		Record.EnemyEndEP.Add(EnemyStats[Index] ? EnemyStats[Index]->CurrentEP : 0);
+		Record.EnemyCombatTiers.Add(WoRCombatTier::GetCombatTier(EnemyStats[Index] ? EnemyStats[Index]->GetOwner() : nullptr));  // S-143
 	}
 	Record.bGAS = bUseGAS;
 	Record.Ticks = Ticks;
@@ -459,10 +460,6 @@ void FBalanceSimRunner::ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup 
 	const float Health = TrialGate::GetEnemyHealthMultiplier(Matchup.TrialDifficulty);
 	TrialGate::ApplyEnemyStrength(Enemy, Health, Strength);
 	TrialGate::ApplyEnemyRankHealth(Enemy, Health, Matchup.Rank);
-	const EItemTier Tier = WoRCombatTier::GetCombatTier(Enemy);  // S-143: the tier its damage factor reads
-	const UCharacterDataComponent *Stats = Enemy ? Enemy->FindComponentByClass<UCharacterDataComponent>() : nullptr;
-	UE_LOG(LogWoR, Display, TEXT("[BalanceSim] %s: Combat Tier %s, tier damage x%.2f"), *GetNameSafe(Stats ? Stats->CharacterData : nullptr), *WoRCombatTier::GetCombatTierText(Tier).ToString(),
-		   TrialGate::GetEnemyTierDamageMultiplier(Tier));
 }
 
 void FBalanceSimRunner::ClearFight()

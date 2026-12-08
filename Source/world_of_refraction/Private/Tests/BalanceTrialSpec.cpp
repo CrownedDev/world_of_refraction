@@ -103,6 +103,12 @@ void FBalanceTrialSpec::Define()
 			const float N = FMath::Max(1, Records.Num());
 			AddInfo(FString::Printf(TEXT("%s: won %d of %d; mean turns %.1f (hero %.1f, enemies %.1f), rounds %.1f; %d ended before any enemy turn"),
 									*Fight.Id.ToString(), Wins, Records.Num(), Turns / N, PartyTurns / N, (Turns - PartyTurns) / N, Rounds / N, NoEnemyTurn));
+			for (int32 Enemy = 0; !Records.IsEmpty() && Enemy < Records[0].EnemyCombatTiers.Num(); ++Enemy)
+			{
+				const EItemTier Tier = Records[0].EnemyCombatTiers[Enemy];
+				AddInfo(FString::Printf(TEXT("%s: enemy %d Combat Tier %s, tier damage x%.2f"), *Fight.Id.ToString(), Enemy, *TierHelpers::GetTierName(Tier),
+										TrialGate::GetEnemyTierDamageMultiplier(Tier)));
+			}
 			EnemyHits.Sort();
 			if (!EnemyHits.IsEmpty())
 			{
