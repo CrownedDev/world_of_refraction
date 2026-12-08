@@ -32,6 +32,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Save/SaveSubsystem.h"
+#include "Skills/Definitions/SupportSkillRules.h"
 #include "Combat/WoRFightSubsystem.h"
 #include "UI/Combat/BossTitleWidget.h"
 #include "UI/Combat/Battle/BattleHUDView.h"
@@ -474,7 +475,7 @@ void UCombatCameraDirector::HandleActorTurnStarted(AActor *Actor, int32 TurnNumb
 		UE_LOG(LogWoRCombat, Log, TEXT("[CombatCamera] %s's turn: %s for %.2f s"), *GetNameSafe(Actor),
 			   HomeMoveLeft >= ActionEndHold ? TEXT("it finishes its move home")
 			   : HitReactionLeft >= ActionEndHold ? TEXT("a hit reaction plays out")
-											: TEXT("the last attacker holds home"),
+											: TEXT("the last action holds (an attacker home, a support cast's effect)"),
 			   ActionEndHold);
 		return;
 	}
@@ -783,7 +784,8 @@ void UCombatCameraDirector::HandleActionStarted(AActor *Executor, const FAction 
 		PlayDeferredTurnStart();
 	}
 	ClearDefendWait();
-	PendingActionEndHold = 0.0f;
+	// S-129: a self / ally support cast's effect reads on its caster before the turn hands over
+	PendingActionEndHold = SupportSkillRules::IsFriendlyNoDamageSkill(GetActionSkill(Action)) ? FCombatCameraRules::SupportCastHoldSeconds : 0.0f;
 	FlushPendingHandover();
 	bActedSinceTurnStart = true;
 	WideShownAt = -1.0;
@@ -817,7 +819,7 @@ void UCombatCameraDirector::HandleActionStarted(AActor *Executor, const FAction 
 	{
 		// Q-371
 		const bool bShots = StartShotPattern(Executor, Action, Skill);
-		PendingActionEndHold = FCombatCameraRules::GetActionEndHold(!OpposingCombatants.Contains(Executor), bShots);
+		PendingActionEndHold = FMath::Max(PendingActionEndHold, FCombatCameraRules::GetActionEndHold(!OpposingCombatants.Contains(Executor), bShots));
 		if (!bShots && bNewActor)
 		{
 			ShowTurnView();
