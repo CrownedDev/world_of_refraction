@@ -1,5 +1,6 @@
 
 #include "Combat/Actions/ActionExecutor.h"
+#include "Skills/Definitions/SupportSkillRules.h"
 #include "Combat/CombatPresentationComponent.h"
 #include "Combat/Presentation/CastVisuals.h"
 #include "Combat/Presentation/EffectTint.h"
@@ -723,6 +724,11 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 				   *CurrentCaster->GetName(), Index, *GetNameSafe(PendingSpellCaster), PendingSpellTargets.Num());
 		}
 
+		// S-149: a no-hit cast (a heal, a buff) has no last hit to cut its recovery after; its last Cast notify is that moment (its effects land at the cut's finish)
+		if ((CurrentSkill->CastArray.IsEmpty() || Index == CurrentSkill->CastArray.Num() - 1) && SupportSkillRules::IsFriendlyNoDamageSkill(CurrentSkill))
+		{
+			ScheduleSpellRecoveryCut();
+		}
 		if (CurrentSkill->CastArray.IsEmpty())
 		{
 			if (USpellData *AsSpell = Cast<USpellData>(CurrentSkill))
