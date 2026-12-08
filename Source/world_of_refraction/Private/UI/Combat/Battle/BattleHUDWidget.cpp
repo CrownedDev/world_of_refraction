@@ -195,7 +195,7 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 	if (USkillEffectManager *Effects = WoRFight::Get<USkillEffectManager>(this))
 	{
 		BoundEffects = Effects;
-		Effects->OnEffectApplied.AddDynamic(this, &UBattleHUDWidget::HandleEffectChanged);
+		Effects->OnEffectApplied.AddDynamic(this, &UBattleHUDWidget::HandleEffectApplied);
 		Effects->OnEffectRemoved.AddDynamic(this, &UBattleHUDWidget::HandleEffectChanged);
 		Effects->OnEffectStacksChanged.AddDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
 		Effects->OnEffectDurationChanged.AddDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
@@ -408,7 +408,7 @@ void UBattleHUDWidget::Teardown()
 	}
 	if (USkillEffectManager *Effects = BoundEffects.Get())
 	{
-		Effects->OnEffectApplied.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectChanged);
+		Effects->OnEffectApplied.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectApplied);
 		Effects->OnEffectRemoved.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectChanged);
 		Effects->OnEffectStacksChanged.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
 		Effects->OnEffectDurationChanged.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
@@ -1493,6 +1493,15 @@ void UBattleHUDWidget::HandleLifeChanged(AActor *Actor)
 void UBattleHUDWidget::HandleEffectChanged(AActor *Target, const FActiveSkillEffect &Effect)
 {
 	RefreshStatuses();
+}
+
+void UBattleHUDWidget::HandleEffectApplied(AActor *Target, const FActiveSkillEffect &Effect)
+{
+	RefreshStatuses();
+	if (!Effect.bPermanent && !Effect.EffectName.IsEmpty())
+	{
+		ShowFloatingText(Target, FCombatHitShown(), DamageNumberView::MakeEffectAppliedStyle(FText::FromString(Effect.EffectName), !Effect.IsDebuff()));
+	}
 }
 
 void UBattleHUDWidget::HandleEffectCountChanged(AActor *Target, const FActiveSkillEffect &Effect, int32 Count)
