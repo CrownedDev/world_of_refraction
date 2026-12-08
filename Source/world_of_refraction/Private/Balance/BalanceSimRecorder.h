@@ -4,6 +4,8 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "Balance/BalanceSimTypes.h"
+#include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/CombatOrchestrator.h"
 #include "Combat/TurnManager.h"
@@ -96,6 +98,10 @@ public:
 	void RecordAction(AActor *Executor, const FAction &Action, int32 EnergyCost)
 	{
 		Record.SpellCasts += Action.ActionType == EActionType::Spell ? 1 : 0;
+		const UCharacterDataComponent *Stats = Executor ? Executor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		const UObject *Skill = Action.SpellData ? static_cast<const UObject *>(Action.SpellData) : Action.SkillData;
+		++Record.ActionCounts.FindOrAdd(FString::Printf(TEXT("%s %s"), Stats && Stats->CharacterData ? *Stats->CharacterData->GetName() : *GetNameSafe(Executor),
+														  Skill ? *Skill->GetName() : *UEnum::GetValueAsString(Action.ActionType)));  // S-148
 		LastAction = FString::Printf(TEXT("%s %s %s"), *GetNameSafe(Executor), *UEnum::GetValueAsString(Action.ActionType),
 									 *GetNameSafe(Action.SpellData ? static_cast<const UObject *>(Action.SpellData) : Action.SkillData));
 	}
