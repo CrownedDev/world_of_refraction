@@ -500,9 +500,10 @@ int32 UCharacterDataComponent::ServerHeal(int32 Amount)
             Amount = Cap;
         }
     }
+    const int32 HPBefore = CurrentHP;
     CurrentHP = FMath::Min(MaxHP, CurrentHP + Amount);
     OnHPChanged.Broadcast(CurrentHP, MaxHP);
-    return Amount;
+    return CurrentHP - HPBefore;  // S-137: the HP really gained (an overheal shows only what was missing)
 }
 
 void UCharacterDataComponent::ServerSetHP(int32 NewHP)
