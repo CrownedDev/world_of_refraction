@@ -110,6 +110,11 @@ namespace EnemyKitRules
 	/** S-133b: the weapon a pawn holds. An enemy with no rolled kit (a map pawn; its inventory loadout is a shared placeholder)
 	 *  shows its kit's weapon when the kit has one; a party member, and an enemy on the battle stage (kit rolled), keep InventoryWeapon. */
 	WORLD_OF_REFRACTION_API UWeaponData *GetPawnWeapon(UWeaponData *InventoryWeapon, const UCharacterData *Data, bool bHasRolledKit);
+	/** S-133c: the off hand held with GetShownWeapon: the always-has weapon paired with it by the stage's rule
+	 *  (EnemyKitRoll::FindPairedOffHand: a Generic with exactly two weapons that pair); null if none. */
+	WORLD_OF_REFRACTION_API UWeaponData *GetShownOffHand(const FEnemyKit &Kit, ECharacterClass Class);
+	/** S-133c: GetPawnWeapon's off hand: a map pawn that shows its kit's weapon shows that kit's off hand (or none); else InventoryOffHand. */
+	WORLD_OF_REFRACTION_API UWeaponData *GetPawnOffHand(UWeaponData *InventoryOffHand, const UCharacterData *Data, bool bHasRolledKit);
 	WORLD_OF_REFRACTION_API int32 GetMostGear(const FEnemyKit &Kit, ECharacterClass Class);
 	WORLD_OF_REFRACTION_API int32 GetMostOfKind(const FEnemyKit &Kit, ECharacterClass Class, EEnemyKitKind Kind);
 	WORLD_OF_REFRACTION_API bool AllowsKind(const FEnemyKit &Kit, EEnemyKitKind Kind);

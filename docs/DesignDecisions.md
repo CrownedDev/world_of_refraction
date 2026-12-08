@@ -3629,3 +3629,22 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Question (c):** CrossCut's first hit showed its cue ~30 ms before the hit. By design or a bug?
 **Answer (c):** **a bug**: CrossCut plays a dash montage, then its skill montage, whose first Impact is 0.03 s in. Cues were scheduled only when each leg started. The dash leg now cues the skill leg's early hits, so every hit gets the usual 0.35 s lead.
 **Notes for Claude:** `UActionExecutor::ResolveImpactDefense` (a), `PlayApproachStep` / `PlayActionMontageOnActor` / `SkillCuesGivenUntil` (c); rules ED-35, ED-35b, ED-37e; spec `WoR.Combat.DefenseCueLead`. Not changed: a Too late press still plays its pose after the hit.
+
+### Q-S134 — Trial run length: boss phases, boss EP, slow and lethal fights
+**Status:** ANSWERED (approved by the reference-backed default, 2026-12-08, the brain; Crown may change) · **Raised:** 2026-12-08 (S-134 run-length sim) · **Blocks:** —
+**Question:** the real trial run spent 23.4 min in fights. The Warden+Ember fight took 505 s (34 turns) and the boss 407 s (31). In the sim, the Fire Lord hit 0 EP in 9 of 10 fights, its two preset phases (Both: 50% / 25%) were passed in a few turns, the Ember took about 40 hits (it heals with LifeSpark), and the Breaker+Duelist pair beat the hero in most runs. What should change?
+**Answer (all editor data; no code, no new rank rule):**
+- **Fire Lord:**
+  - Phases authored at 70% and 35% HP (`UBossData::Phases`, `HPBelowPercent`).
+  - `AggressionSteps` 1, then 0. Steps add up (`BossPhaseComponent.cpp:115-120`), so it plays one step harder from the first phase (Medium to Hard) and goes no further.
+  - HP about 728 (was 360): `MaxHealth` sub-stat.
+  - `MaxEnergy` sub-stat 3 to 6. A Caster already refills 20% a turn (D-292, `TurnStartEnergy.cpp:19-22`), so a bigger pool, about 30 a turn, keeps it casting.
+  - Reference: Expedition 33 bosses never visibly run dry, and each phase lasts several turns.
+- **Ember:** LifeSpark removed (no MiniBoss heal-cap code). Reference: enemy healers are rare and small in Expedition 33; mini-bosses stay short.
+- **Breaker:** uses a copy of HeavyStrike for V enemies only, at 60 damage (the shared `DA_Sword_Abilities_HeavyStrike` stays 80 for players). Basic foes should give the player a turn.
+- **Duelist and Reaver:** about +50% HP, so each lasts a few turns.
+**Notes for Claude:**
+- The S-134 report said the Fire Lord refilled 10%. It refills 20%: the spec printed the flat constant. Since S-134b it prints `TurnStartEnergy::GetShareOfMax`.
+- Sim: `WoR.Balance.Sim.Trial` (`WOR_BALANCE=quick`).
+- Follow-up: the Breaker's HeavyStrike stalls headless in the sim ("waiting on an async action"), so 3 of 10 T2 fights never finish.
+- Phase dialogue stays deferred (B-194).

@@ -11,6 +11,7 @@
 #include "Loadout/SpellPoolConstants.h"
 #include "Skills/Definitions/SkillDataBase.h"
 #include "Skills/Definitions/SpellData.h"
+#include "Trial/EnemyKitRoll.h"
 #include "Trial/PrebuiltFindData.h"
 #include "Trial/TrialLoot.h"
 #include "Trial/TrialPool.h"
@@ -42,6 +43,34 @@ UWeaponData *EnemyKitRules::GetPawnWeapon(UWeaponData *InventoryWeapon, const UC
 	}
 	UWeaponData *KitWeapon = GetShownWeapon(Data->EnemyKit, Data->CharacterClass);
 	return KitWeapon ? KitWeapon : InventoryWeapon;
+}
+
+UWeaponData *EnemyKitRules::GetPawnOffHand(UWeaponData *InventoryOffHand, const UCharacterData *Data, bool bHasRolledKit)
+{
+	if (!Data || Data->IsPlayerOrigin() || bHasRolledKit || !GetShownWeapon(Data->EnemyKit, Data->CharacterClass))
+	{
+		return InventoryOffHand;
+	}
+	return GetShownOffHand(Data->EnemyKit, Data->CharacterClass);
+}
+
+UWeaponData *EnemyKitRules::GetShownOffHand(const FEnemyKit &Kit, ECharacterClass Class)
+{
+	constexpr int32 PAIRED_WEAPON_COUNT = 2;
+	if (!GetShownWeapon(Kit, Class) || GetMostOfKind(Kit, Class, EEnemyKitKind::Weapon) < PAIRED_WEAPON_COUNT)
+	{
+		return nullptr;
+	}
+	FRolledEnemyKit AlwaysHas;  // the kit's always-has pieces, as the stage's roll starts them
+	for (const FEnemyKitPiece &Piece : Kit.Pieces)
+	{
+		const UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Piece.Item);
+		FRolledKitPiece &Rolled = AlwaysHas.Pieces.AddDefaulted_GetRef();
+		Rolled.Piece = Find ? Find->Piece.Get() : Cast<UEquipmentDataBase>(Piece.Item);
+		Rolled.Tier = Piece.Tier;
+	}
+	const int32 OffHand = EnemyKitRoll::FindPairedOffHand(AlwaysHas, Class);
+	return AlwaysHas.Pieces.IsValidIndex(OffHand) ? Cast<UWeaponData>(AlwaysHas.Pieces[OffHand].Piece) : nullptr;
 }
 
 UWeaponData *EnemyKitRules::GetShownWeapon(const FEnemyKit &Kit, ECharacterClass Class)

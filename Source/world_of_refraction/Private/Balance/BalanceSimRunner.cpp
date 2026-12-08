@@ -23,6 +23,7 @@
 #include "Skills/Definitions/SkillCastEntry.h"
 #include "Skills/Definitions/SpellData.h"
 #include "Tests/WoRTestWorld.h"
+#include "Trial/EnemyKitRoll.h"
 #include "Trial/TrialGate.h"
 #include "WoRLog.h"
 
@@ -187,13 +188,22 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	TArray<AActor *> Enemies;
 	for (int32 Index = 0; Index < Matchup.EnemyCount; ++Index)
 	{
-		if (AActor *Enemy = EnemyData ? SpawnRealEnemy(EnemyData) : SpawnArchetype(*EnemyArchetype))
+		if (AActor *Enemy = EnemyData ? SpawnRealEnemy(EnemyData, Matchup.bRollKit, Seed + Index) : SpawnArchetype(*EnemyArchetype))
 		{
 			ApplyEnemyStrength(Enemy, Matchup);
 			Enemies.Add(Enemy);
 		}
 	}
-	if (Party.Num() != Matchup.Party.Num() || Enemies.Num() != Matchup.EnemyCount)
+	for (const FString &Asset : Matchup.MoreEnemyAssets)  // S-134
+	{
+		UCharacterData *More = LoadObject<UCharacterData>(nullptr, *Asset);
+		if (AActor *Enemy = More ? SpawnRealEnemy(More, Matchup.bRollKit, Seed + Enemies.Num()) : nullptr)
+		{
+			ApplyEnemyStrength(Enemy, Matchup);
+			Enemies.Add(Enemy);
+		}
+	}
+	if (Party.Num() != Matchup.Party.Num() || Enemies.Num() != Matchup.EnemyCount + Matchup.MoreEnemyAssets.Num())
 	{
 		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] %s: combatants failed to spawn"), *Matchup.Id.ToString());
 		ClearFight();
@@ -213,14 +223,38 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	}
 	Orchestrator->StartCombat(Party, Enemies, Matchup.Difficulty);
 
+	TArray<UCharacterDataComponent *> EnemyStats;  // S-134: each enemy's EP over the fight
+	for (AActor *Enemy : Enemies)
+	{
+		EnemyStats.Add(Enemy->FindComponentByClass<UCharacterDataComponent>());
+	}
+	TArray<int32> LowestEP;
+	for (const UCharacterDataComponent *Stats : EnemyStats)
+	{
+		LowestEP.Add(Stats ? Stats->CurrentEP : 0);
+	}
+
 	int32 Ticks = 0;
-	const int32 TickCap = EnemyData ? REAL_ENEMY_FIGHT_TICK_CAP : FIGHT_TICK_CAP;
+	const int32 TickCap = (EnemyData || !Matchup.MoreEnemyAssets.IsEmpty()) ? REAL_ENEMY_FIGHT_TICK_CAP : FIGHT_TICK_CAP;
 	while (!Recorder->FinalState.IsSet() && Orchestrator->GetCombatState() == ECombatState::InProgress && Ticks < TickCap)
 	{
 		TestWorld->Tick();
 		++Ticks;
+		for (int32 Index = 0; Index < EnemyStats.Num(); ++Index)
+		{
+			if (EnemyStats[Index])
+			{
+				LowestEP[Index] = FMath::Min(LowestEP[Index], EnemyStats[Index]->CurrentEP);
+			}
+		}
 	}
 	FBalanceFightRecord Record = Recorder->Record;
+	for (int32 Index = 0; Index < EnemyStats.Num(); ++Index)
+	{
+		Record.EnemyMaxEP.Add(EnemyStats[Index] ? EnemyStats[Index]->MaxEP : 0);
+		Record.EnemyLowestEP.Add(LowestEP[Index]);
+		Record.EnemyEndEP.Add(EnemyStats[Index] ? EnemyStats[Index]->CurrentEP : 0);
+	}
 	Record.bGAS = bUseGAS;
 	Record.Ticks = Ticks;
 	Record.Outcome = OutcomeOf(Recorder->FinalState.Get(Orchestrator->GetCombatState()));
@@ -368,7 +402,7 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 	return Actor;
 }
 
-AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data)
+AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data, bool bRollKit, int32 Seed)
 {
 	// S-91: as BattleGameMode does, less the rolled kit and the fight-start boss triggers
 	ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, nullptr, /*bAIControlled=*/true);
@@ -381,6 +415,16 @@ AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data)
 	FWoRTestWorld::AddEffectMirror(Actor);
 	if (UInventoryComponent *Owned = Actor->FindComponentByClass<UInventoryComponent>())
 	{
+		if (bRollKit)  // S-134: its always-has kit, as BattleGameMode rolls it (no trial pool headless)
+		{
+			FEnemyKitRollInput Input;
+			Input.Seed = Seed;
+			const FRolledEnemyKit Kit = EnemyKitRoll::Roll(*Data, Input);
+			if (Kit.HasGear())
+			{
+				Owned->SetRolledKit(Kit);
+			}
+		}
 		Owned->InitializeFromCharacterData(Data);  // its authored Inventory asset: weapon, spells, loadouts
 		Loadout->InitializeFromCharacterData(Data, Owned);
 		Loadout->NotifyActiveWeaponChanged();

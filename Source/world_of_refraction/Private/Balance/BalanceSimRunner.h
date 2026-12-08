@@ -35,7 +35,7 @@ public:
 
 private:
 	AActor *SpawnArchetype(const FBalanceArchetype &Archetype);
-	AActor *SpawnRealEnemy(UCharacterData *Data);
+	AActor *SpawnRealEnemy(UCharacterData *Data, bool bRollKit, int32 Seed);
 	void ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup);
 	void ClearFight();
 
