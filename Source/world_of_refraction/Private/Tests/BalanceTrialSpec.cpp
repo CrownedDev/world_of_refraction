@@ -83,6 +83,7 @@ void FBalanceTrialSpec::Define()
 			}
 			const TArray<FBalanceFightRecord> Records = Runner.RunMatchup(Fight, TRIAL_SIM_FIGHTS, TRIAL_SIM_BASE_SEED);
 			int32 Wins = 0, Turns = 0, PartyTurns = 0, Rounds = 0, NoEnemyTurn = 0;
+			TArray<int32> EnemyHits;  // S-143
 			for (const FBalanceFightRecord &Record : Records)
 			{
 				AddInfo(Record.ToString());
@@ -97,10 +98,17 @@ void FBalanceTrialSpec::Define()
 				PartyTurns += Record.PartyTurns;
 				Rounds += Record.Rounds;
 				NoEnemyTurn += Record.Turns == Record.PartyTurns ? 1 : 0;
+				EnemyHits.Append(Record.EnemyHits);
 			}
 			const float N = FMath::Max(1, Records.Num());
 			AddInfo(FString::Printf(TEXT("%s: won %d of %d; mean turns %.1f (hero %.1f, enemies %.1f), rounds %.1f; %d ended before any enemy turn"),
 									*Fight.Id.ToString(), Wins, Records.Num(), Turns / N, PartyTurns / N, (Turns - PartyTurns) / N, Rounds / N, NoEnemyTurn));
+			EnemyHits.Sort();
+			if (!EnemyHits.IsEmpty())
+			{
+				AddInfo(FString::Printf(TEXT("%s: enemy hits %d, median %d, p90 %d, max %d"), *Fight.Id.ToString(), EnemyHits.Num(), EnemyHits[EnemyHits.Num() / 2],
+										EnemyHits[EnemyHits.Num() * 9 / 10], EnemyHits.Last()));
+			}
 		}
 		Runner.End();
 	});
