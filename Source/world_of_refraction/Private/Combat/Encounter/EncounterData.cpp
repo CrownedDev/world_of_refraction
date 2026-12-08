@@ -84,7 +84,12 @@ TArray<UCharacterData *> UEncounterData::BuildCaughtRoster(const TArray<TArray<U
 EEncounterRank UEncounterData::GetMemberRank(const UEncounterData *Encounter, EEncounterRank TeamRank, const UCharacterData *Member)
 {
 	const bool bIsForm = Encounter && Encounter->MiniBossForm && Member && Encounter->MiniBossForm->Character == Member;
-	return bIsForm ? HarderEncounterRank(TeamRank, EEncounterRank::MiniBoss) : TeamRank;
+	if (bIsForm)
+	{
+		return HarderEncounterRank(TeamRank, EEncounterRank::MiniBoss);
+	}
+	const bool bNamedMiniBoss = Encounter && Encounter->MiniBossMember && TeamRank == EEncounterRank::MiniBoss;  // S-141
+	return bNamedMiniBoss && Member != Encounter->MiniBossMember ? EEncounterRank::Normal : TeamRank;
 }
 
 EEncounterRank UEncounterData::GetFightRank(const UEncounterData *Encounter, EEncounterRank PlacedRank, const TArray<UCharacterData *> &Fielded)
@@ -100,7 +105,7 @@ FString UEncounterData::GetEncounterString() const
 									 MiniBossForm ? *FString::Printf(TEXT(", led by form %s as a mini-boss"), *MiniBossForm->GetName()) : TEXT(""));
 	for (int32 i = 0; i < Roster.Num(); ++i)
 	{
-		Output += FString::Printf(TEXT("  [%d] %s\n"), i, *Roster[i]->GetName());
+		Output += FString::Printf(TEXT("  [%d] %s%s\n"), i, *Roster[i]->GetName(), Roster[i] == MiniBossMember ? TEXT(" (named mini-boss)") : TEXT(""));
 	}
 	return Output;
 }

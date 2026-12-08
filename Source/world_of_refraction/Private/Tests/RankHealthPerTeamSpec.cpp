@@ -83,6 +83,21 @@ void FRankHealthPerTeamSpec::Define()
 		TestTrue(TEXT("a boss team's form stays Boss"), UEncounterData::GetMemberRank(Encounter, EEncounterRank::Boss, Form->Character) == EEncounterRank::Boss);
 	});
 
+	It("S-141: a named mini-boss member alone fights as the mini-boss; its partner is Normal; the fight stays a mini-boss fight", [this]()
+	{
+		UEncounterData *Encounter = NewObject<UEncounterData>(GetTransientPackage());
+		UCharacterData *Warden = FWoRTestWorld::NewCharacterData();
+		UCharacterData *Ember = FWoRTestWorld::NewCharacterData();
+		TestTrue(TEXT("unset: the whole team takes the rank"), UEncounterData::GetMemberRank(Encounter, EEncounterRank::MiniBoss, Ember) == EEncounterRank::MiniBoss);
+		Encounter->MiniBossMember = Warden;
+		TestTrue(TEXT("the named member is the mini-boss"), UEncounterData::GetMemberRank(Encounter, EEncounterRank::MiniBoss, Warden) == EEncounterRank::MiniBoss);
+		TestTrue(TEXT("its partner is Normal"), UEncounterData::GetMemberRank(Encounter, EEncounterRank::MiniBoss, Ember) == EEncounterRank::Normal);
+		TestTrue(TEXT("a Boss team is untouched"), UEncounterData::GetMemberRank(Encounter, EEncounterRank::Boss, Ember) == EEncounterRank::Boss);
+		TestTrue(TEXT("a Normal team is untouched"), UEncounterData::GetMemberRank(Encounter, EEncounterRank::Normal, Warden) == EEncounterRank::Normal);
+		TestTrue(TEXT("the fight is still a mini-boss fight (rewards)"),
+				 UEncounterData::GetFightRank(Encounter, EEncounterRank::MiniBoss, {Warden, Ember}) == EEncounterRank::MiniBoss);
+	});
+
 	It("gives only the boss-ranked enemy the boss HP (x3.6, Q-S91)", [this]()
 	{
 		UCharacterDataComponent *Boss = SpawnEnemy();
