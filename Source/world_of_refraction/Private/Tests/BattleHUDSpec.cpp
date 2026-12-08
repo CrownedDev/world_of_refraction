@@ -956,7 +956,7 @@ void FBattleHUDSpec::Define()
 			SpringPayload.Target = ETargetType::Ally;
 			const FActiveSkillEffect Spring = FActiveSkillEffect::BuildRuntimeFromPayload(SpringName, BATTLE_HUD_SPRING_EFFECT_ID, SpringPayload, {}, false, 1, false,
 																						  ESpellElement::None, /*bAutoDetectTimingByType=*/true);
-			Effects->ApplyEffect(Hero, Spring, Hero);
+			Effects->ApplyEffect(Hero, Spring, Hero, SpringName);
 			TestTrue(TEXT("the heal over time floats its name"), NameFloats(SpringName));
 			const FBattleDamageNumber *Shown = HUD->GetDamageNumbers().FindByPredicate(
 				[&SpringName](const FBattleDamageNumber &Number) { return Number.bLive && Number.Style.Text.ToString() == SpringName; });
