@@ -177,6 +177,14 @@ FDamageNumberStyle DamageNumberView::MakeAttemptStyle(EDefenseAttemptResult Resu
 	return Style;
 }
 
+FDamageNumberStyle DamageNumberView::MakeEffectAppliedStyle(const FText &EffectName, bool bBuff)
+{
+	FDamageNumberStyle Style = MakeGatheringStyle(FText::GetEmpty());
+	Style.Text = EffectName;
+	Style.Colour = bBuff ? EFFECT_BUFF_COLOUR : EFFECT_DEBUFF_COLOUR;
+	return Style;
+}
+
 FDamageNumberStyle DamageNumberView::MakeGatheringStyle(const FText &SkillName)
 {
 	FDamageNumberStyle Style;
