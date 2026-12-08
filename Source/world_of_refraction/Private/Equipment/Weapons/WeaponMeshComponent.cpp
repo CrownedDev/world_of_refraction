@@ -256,7 +256,7 @@ void UWeaponMeshComponent::UpdateWeaponMesh()
     const UCharacterData *Data = CharacterDataComponent->CharacterData;
     if (!ActiveWeapon && Data && !Data->IsPlayerOrigin())
     {
-        ActiveWeapon = EnemyKitRules::GetShownWeapon(Data->EnemyKit);
+        ActiveWeapon = EnemyKitRules::GetShownWeapon(Data->EnemyKit, Data->CharacterClass);
     }
     UWeaponData *OffHand = GetOffHandPiece(ActiveWeapon);
 
