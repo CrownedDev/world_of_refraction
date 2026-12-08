@@ -23,8 +23,9 @@ namespace
 	const FString SUCCESSION_TEST_THIRD(TEXT("third-id"));
 	const FString SUCCESSION_TEST_FOURTH(TEXT("fourth-id"));
 	constexpr int32 SUCCESSION_TEST_USER = 0;
-	const FString SUCCESSION_TEST_SLOT(TEXT("WoRTestHandOverCopy"));
-	const FString SUCCESSION_TEST_OWN_SLOT(TEXT("WoRTestHandOverOwn"));
+	// S-138: real slots on disk, so per process: two test runs in one checkout (stop hook + a manual run) would delete each other's saves.
+	const FString SUCCESSION_TEST_SLOT(FString::Printf(TEXT("WoRTestHandOverCopy_%u"), FPlatformProcess::GetCurrentProcessId()));
+	const FString SUCCESSION_TEST_OWN_SLOT(FString::Printf(TEXT("WoRTestHandOverOwn_%u"), FPlatformProcess::GetCurrentProcessId()));
 	const FName SUCCESSION_TEST_NET_TYPE(TEXT("NULL"));
 	constexpr int32 SUCCESSION_TEST_OWN_GARNETS = 3;
 	constexpr int32 SUCCESSION_TEST_COPY_SAPPHIRES = 5;
