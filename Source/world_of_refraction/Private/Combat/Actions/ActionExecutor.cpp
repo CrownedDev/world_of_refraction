@@ -2157,6 +2157,30 @@ void UActionExecutor::ResolveImpactDefense(AActor *Defender, int32 ImpactIndex, 
 		}
 	}
 
+	// S-136 (Q-S136a): a Too early press already played its guard or dodge pose, which reads as a guard while the hit lands
+	// in full; drop the pose at the impact so the hit reaction plays instead. Only that pose (never the attacker's own swing),
+	// and not while a press is still kept for a later hit of this attack (S-118)
+	auto IsPressKeptForLaterHit = [DefenseSys, Defender]()
+	{
+		return DefenseSys->GetDefenseState(Defender).InputBuffer.ContainsByPredicate([](const FTimestampedDefenseInput &Press) { return !Press.bConsumed; });
+	};
+	if (Match.bTooEarly && !bLuckDodged && Defender != Ctx->Attacker.Get() && !IsPressKeptForLaterHit())
+	{
+		UCombatAnimInstance *DefenderAnim = GetCombatAnimInstance(Defender);
+		const ULoadoutComponent *DefenderLoadout = GetLoadoutComponent(Defender);
+		if (DefenderAnim && DefenderLoadout)
+		{
+			for (UAnimMontage *Pose : {DefenderLoadout->GetGuardMontage(), DefenderLoadout->GetDodgeLeftMontage(), DefenderLoadout->GetDodgeRightMontage()})
+			{
+				if (Pose && DefenderAnim->Montage_IsPlaying(Pose))
+				{
+					DefenderAnim->StopActionMontage();
+					break;
+				}
+			}
+		}
+	}
+
 	// B-202 (Q-182 changed by Crown): the Guard press already played the block montage, and every
 	// Guard keeps it; a Perfect Guard adds a flash and a sound at the impact.
 	if (GuardRules::PlaysPerfectGuardFeedback(Result.DefenseType, Result.bSuccess, Match.bPerfect))
@@ -5831,7 +5855,10 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 		const float NotifySeconds = Burst ? ApproachWarp::GetStretchedSeconds(*Burst, PlainSeconds) : PlainSeconds;  // S-17b
 		if (CN && IsDefendableNotify(*CN) && MontagePhase != EMontagePhase::Approach)  // S-115: a dash's own notifies are no hits
 		{
-			ScheduleDefenseCue(nullptr, NotifySeconds);  // S-17
+			if (MontagePhase != EMontagePhase::Skill || NotifySeconds >= SkillCuesGivenUntil)  // S-136: else cued during the dash
+			{
+				ScheduleDefenseCue(nullptr, NotifySeconds);  // S-17
+			}
 			// S-17c: every impact, not only the first (a multi-hit logs each)
 			if (CN->Family == ECombatNotifyFamily::Impact && !PredictedImpacts.Contains(CN->Index) && GetWorld())
 			{

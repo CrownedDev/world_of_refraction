@@ -170,6 +170,7 @@ void UActionExecutor::BeginMontageChain(AActor *Actor, USkillDataBase *Skill, fl
 
 	ChainActor = Actor;
 	ChainSkill = Skill;
+	SkillCuesGivenUntil = 0.0f;  // S-136
 	ReturnStartLocation.Reset();
 	if (UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor))
 	{
@@ -226,6 +227,25 @@ void UActionExecutor::PlayApproachStep(AActor *Actor, USkillDataBase *Skill)
 	const FApproachBurst Burst = LogWarpBurst(Actor, Skill->ApproachMontage, PendingMontagePlayRate, TEXT("approach"), ApproachWarp::GetApproachBurstSeconds());
 	PlayActionMontageOnActor(Actor, Skill->ApproachMontage, PendingMontagePlayRate, &Burst);
 	StretchHop(Actor, Skill->ApproachMontage, PendingMontagePlayRate, Burst);
+	// S-136: a skill leg whose first hit comes right as it starts (CrossCut: 0.03 s in) gets that hit's cue during the dash,
+	// the usual lead before it, instead of a 30 ms flash
+	if (Skill->SkillMontage)
+	{
+		const float Rate = FMath::Max(0.1f, PendingMontagePlayRate);
+		const float ApproachSeconds = ApproachWarp::GetStretchedSeconds(Burst, Skill->ApproachMontage->GetPlayLength() / Rate);
+		for (const FAnimNotifyEvent &Event : Skill->SkillMontage->Notifies)
+		{
+			const UCombatNotify *CN = Cast<UCombatNotify>(Event.Notify);
+			const float NotifySeconds = Event.GetTriggerTime() / Rate;
+			if (CN && IsDefendableNotify(*CN) && NotifySeconds < DefenseCueRules::DEFENSE_ICON_LEAD_SECONDS)
+			{
+				ScheduleDefenseCue(nullptr, ApproachSeconds + NotifySeconds);
+				UE_LOG(LogWoRCombat, Log, TEXT("[DefenseCue] %s %s: skill impact %d cued during the dash, due in %.2f s"), *Actor->GetName(),
+					   *Skill->SkillMontage->GetName(), CN->Index, ApproachSeconds + NotifySeconds);
+			}
+		}
+		SkillCuesGivenUntil = DefenseCueRules::DEFENSE_ICON_LEAD_SECONDS;
+	}
 }
 
 void UActionExecutor::PlaySkillStep(AActor *Actor, USkillDataBase *Skill)

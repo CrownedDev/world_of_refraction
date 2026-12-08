@@ -139,6 +139,7 @@ namespace CombatConstants
     constexpr float DEFENSE_DIFFICULTY_IMPOSSIBLE = 0.1f;
     constexpr float IMPOSSIBLE_WINDOW_FLOOR = 0.04f;
 
+    // S-136 (Q-S136b): never reached in play (impacts are judged as they land; AI presses sit at or before them); ED-35.
     constexpr float DEFENSE_AFTER_GRACE_SECONDS = 0.15f;
     // S-118: a press this long after an undefended impact is shown as Too late (the hit still landed). TODO: tune in PIE.
     constexpr float DEFENSE_TOO_LATE_SECONDS = 0.15f;
