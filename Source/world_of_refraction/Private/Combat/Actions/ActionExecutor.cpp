@@ -2048,7 +2048,7 @@ void UActionExecutor::ScheduleSpellRecoveryCut()
 void UActionExecutor::CutSpellRecovery(int32 ActionSerial)
 {
 	AActor *Actor = ChainActor.Get();
-	if (ActionSerial != AsyncActionSerial || !bWaitingForAnimationEnd || MontagePhase != EMontagePhase::Skill || !Actor)
+	if (ActionSerial != AsyncActionSerial || !bWaitingForAnimationEnd || MontagePhase != EMontagePhase::Skill || !Actor || bArmingRitual)
 	{
 		return;  // the animation already ended, or another action runs
 	}
@@ -2517,6 +2517,7 @@ void UActionExecutor::FinalizeAsyncAction()
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(AsyncTimeoutHandle);
+		World->GetTimerManager().ClearTimer(SpellRecoveryCutTimer);  // S-123
 		for (FTimerHandle &H : TelegraphTimerHandles)
 		{
 			World->GetTimerManager().ClearTimer(H);
@@ -2790,6 +2791,7 @@ void UActionExecutor::CancelAsyncAction()
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(AsyncTimeoutHandle);
+		World->GetTimerManager().ClearTimer(SpellRecoveryCutTimer);  // S-123
 		World->GetTimerManager().ClearTimer(BurstTimerHandle);
 		for (FTimerHandle &H : TelegraphTimerHandles)
 		{
@@ -6011,6 +6013,7 @@ void UActionExecutor::OnActionAnimationEnded(UAnimMontage *Montage, bool bInterr
 	case EMontagePhase::Skill:
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[Montage] Skill ended - advancing to Return"));
+		GetWorld()->GetTimerManager().ClearTimer(SpellRecoveryCutTimer);  // S-123 review: the cast ended by itself; a cut now would start the return twice
 
 		// Stage 1 "later of" close: the hitting animation has ended. Reconcile/close the
 		// count-based melee windows here (the animation is normally the LATER signal, so
