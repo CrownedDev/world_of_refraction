@@ -77,6 +77,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-130](S-130.md) | `fix/S-130-self-picker-confirm` | Enter, Space and the pad's A confirm a Self / All target pick (Rally), not only a click | Pending |
 | [S-131](S-131.md) | `fix/S-131-effect-display-name` | A cast effect takes its effect bundle's name (Pin's slow is Pinned, not Pin Effect) in the log and `wor.Effects.PrintAll` | Pending |
 | [S-135](S-135.md) | `fix/S-135-heal-popup` | A capped boss heal's popup shows what landed (Cauterize +54, was +90) | Pending |
+| [S-137](S-137.md) | `fix/S-137-heal-shows-gain` | A heal popup shows the HP gained, never more than was missing (boss 24 down: +24, was +54) | Pending |
 | [S-132](S-132.md) | `fix/S-132-defence-feel` | One defence attempt per hit (a press before the window is Too early, mashing loses the hit); no forced dodge on a lethal hit | Pending |
 | [S-133](S-133.md) | `fix/S-133-run-bugs` | Map enemies hold their kit's weapon; rest points and boss phases checked (no change) | Pending |
 | [S-136](S-136.md) | `fix/S-136-defence-polish` | A Too early press shows the hit, not a guard; CrossCut's first hit is cued during its dash | Pending |
