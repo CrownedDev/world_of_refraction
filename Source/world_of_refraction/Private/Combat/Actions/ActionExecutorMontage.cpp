@@ -725,9 +725,8 @@ void UActionExecutor::OnCombatNotifyReceived(ECombatNotifyFamily Family, int32 I
 		}
 
 		// S-149: a no-hit cast (a heal, a buff) has no last hit to cut its recovery after; its last Cast notify is that moment (its effects land at the
-		// cut's finish). Not a projectile still to fly: its effects would land before it arrives.
-		const bool bLastCast = CurrentSkill->CastArray.IsEmpty() ||
-							   (Index == CurrentSkill->CastArray.Num() - 1 && CurrentSkill->CastArray[Index].DeliveryType != ESpellDeliveryType::Projectile);
+		// cut's finish). S-149b: whatever its delivery, nothing flies: DispatchSpellCast sends a non-Enemy skill to SpawnSupportSpellEffect.
+		const bool bLastCast = CurrentSkill->CastArray.IsEmpty() || Index == CurrentSkill->CastArray.Num() - 1;
 		if (bLastCast && SupportSkillRules::IsFriendlyNoDamageSkill(CurrentSkill))
 		{
 			ScheduleSpellRecoveryCut();
