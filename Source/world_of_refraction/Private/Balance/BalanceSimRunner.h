@@ -35,7 +35,8 @@ public:
 
 private:
 	AActor *SpawnArchetype(const FBalanceArchetype &Archetype);
-	AActor *SpawnRealEnemy(UCharacterData *Data, bool bRollKit, int32 Seed);
+	/** S-148: a valid PartyMemberId seats it as that session-party member, which draws its starting gear from the pool as in the hub. */
+	AActor *SpawnRealEnemy(UCharacterData *Data, bool bRollKit, int32 Seed, const FGuid &PartyMemberId = FGuid());
 	void ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup, bool bFirstEnemy);
 	void ClearFight();
 
