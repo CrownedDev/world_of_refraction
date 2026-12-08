@@ -212,6 +212,26 @@ void FBossTurnCapsSpec::Define()
 		TestEqual(TEXT("and that is what the HP shows"), BossHP->CurrentHP, 1 + Cap);
 	});
 
+	It("S-137: an overheal reports only the HP really gained, so its popup never shows more than was missing", [this]()
+	{
+		USkillEffectManager *Effects = TestWorld->GetSubsystem<USkillEffectManager>();
+		if (!TestTrue(TEXT("orchestrator, effects, boss"), Orchestrator && Effects && BossHP && BossHP->MaxHP > 0))
+		{
+			return;
+		}
+		Orchestrator->NoteBossTurnStart(Boss);
+		const int32 Cap = FMath::FloorToInt(BossHP->MaxHP * CombatConstants::BOSS_HEAL_CAP_SHARE);
+		const int32 Missing = Cap / 2;  // less than the cap, as in the brain's PIE (24 HP down, Cauterize's capped 54 read +54)
+		if (!TestTrue(TEXT("a cap with room below it"), Missing > 0)) return;
+		BossHP->ServerSetHP(BossHP->MaxHP - Missing);
+		TestEqual(TEXT("HealActor (the popup and OnHealingDone) gets the HP gained, not the capped heal"),
+				  Effects->HealActor(Boss, BossHP->MaxHP, Boss), Missing);
+		TestEqual(TEXT("at full HP"), BossHP->CurrentHP, BossHP->MaxHP);
+		TestEqual(TEXT("a heal at full HP gains nothing (no popup)"), BossHP->ServerHeal(BossHP->MaxHP), 0);
+		HeroHP->ServerSetHP(HeroHP->MaxHP - 1);
+		TestEqual(TEXT("the hero (no cap) too: only the 1 HP missing"), HeroHP->ServerHeal(HeroHP->MaxHP), 1);
+	});
+
 	It("Q-S79a: an enemy's All-count skill aimed at a foe hits every living foe, the chosen one first", [this]()
 	{
 		UWorld *World = TestWorld->GetWorld();
