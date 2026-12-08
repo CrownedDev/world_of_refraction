@@ -485,10 +485,10 @@ void UCharacterDataComponent::ServerTakeDamage(int32 Damage)
     CheckDeath();
 }
 
-void UCharacterDataComponent::ServerHeal(int32 Amount)
+int32 UCharacterDataComponent::ServerHeal(int32 Amount)
 {
     if (!HasServerAuthority() || Amount <= 0 || !bIsAlive)
-        return;
+        return 0;
 
     if (FightHealCapShare > 0.0f)
     {
@@ -502,6 +502,7 @@ void UCharacterDataComponent::ServerHeal(int32 Amount)
     }
     CurrentHP = FMath::Min(MaxHP, CurrentHP + Amount);
     OnHPChanged.Broadcast(CurrentHP, MaxHP);
+    return Amount;
 }
 
 void UCharacterDataComponent::ServerSetHP(int32 NewHP)

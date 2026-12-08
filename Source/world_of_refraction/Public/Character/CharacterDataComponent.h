@@ -179,8 +179,9 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combat")
     void ServerTakeDamage(int32 Damage);
 
+    /** S-135: returns the heal given after the boss heal cap (S-79); 0 when none. */
     UFUNCTION(BlueprintCallable, Category = "Combat")
-    void ServerHeal(int32 Amount);
+    int32 ServerHeal(int32 Amount);
 
     /** S-79 (Q-S79d): one heal restores at most this share of max HP for the rest of the fight (0: no cap); set on a Boss-rank enemy. */
     void SetFightHealCap(float ShareOfMaxHP) { FightHealCapShare = FMath::Max(0.0f, ShareOfMaxHP); }
