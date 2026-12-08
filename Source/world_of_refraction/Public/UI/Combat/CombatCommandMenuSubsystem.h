@@ -249,7 +249,7 @@ public:
     // D-258c
     bool PressMenuKey(EPieMenuCategory Category);
 
-    // D-266, D-267
+    // D-266, D-267; S-130: on a group pick (Self / All), its one confirm row
     bool ConfirmHighlightedTarget();
 
     // Q-436d

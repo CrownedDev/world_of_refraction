@@ -1039,6 +1039,10 @@ bool UBattleCommandMenuWidget::PressLitRow()
 		PushToWidgets();
 		return true;
 	}
+	if (UCombatCommandMenuSubsystem *Menu = BoundMenu.Get(); bShowing && Menu && Menu->ConfirmHighlightedTarget())
+	{
+		return true;  // S-130: a group pick (Self / All) confirms on the pad's A too
+	}
 	const int32 Lit = bShowing ? GetLitRow() : INDEX_NONE;
 	if (Lit == INDEX_NONE)
 	{

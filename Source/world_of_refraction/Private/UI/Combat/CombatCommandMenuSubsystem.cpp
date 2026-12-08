@@ -647,6 +647,20 @@ void UCombatCommandMenuSubsystem::RefreshTargetHighlight()
 
 bool UCombatCommandMenuSubsystem::ConfirmHighlightedTarget()
 {
+    if (bIsOpen && CurrentDepth == ECombatMenuDepth::TargetSelection && !IsSingleTargetPickerOpen())
+    {
+        // S-130: a group pick (Self / All) has one confirm row, the same as clicking it
+        const TArray<FPieMenuButtonData> GroupRows = RebuildCurrentPicker();
+        const FPieMenuButtonData *GroupRow = GroupRows.FindByPredicate([](const FPieMenuButtonData &Candidate)
+                                                                       { return Candidate.Category == EPieMenuCategory::Target && !Candidate.Targets.IsEmpty() && Candidate.bEnabled; });
+        if (!GroupRow)
+        {
+            return false;
+        }
+        const FPieMenuButtonData Pressed = *GroupRow;
+        HandleSelection(Pressed);
+        return true;
+    }
     const AActor *Highlighted = IsSingleTargetPickerOpen() ? HighlightedTarget.Get() : nullptr;
     if (!Highlighted)
     {
