@@ -9,8 +9,10 @@
 #include "Balance/BalanceSimRunner.h"
 #include "Character/CharacterData.h"
 #include "Character/CharacterDataComponent.h"
+#include "Character/PlayerPicks.h"
 #include "Combat/Mechanics/TurnStartEnergy.h"
 #include "Inventory/InventoryData.h"
+#include "Loadout/ClassDefaultLoadoutData.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
 
@@ -54,6 +56,28 @@ namespace
 		Matchup.bRankOnFirstOnly = true;
 		return Matchup;
 	}
+
+	/** S-148: a hub recruit's picks (UClassDefaultLoadoutData::MakeDefaultRecruits), by class and, for a Caster, element. */
+	FPlayerPicks FindRecruit(ECharacterClass Class, ESpellElement Element = ESpellElement::None)
+	{
+		for (const FPlayerPicks &Row : UClassDefaultLoadoutData::MakeDefaultRecruits())
+		{
+			if (Row.Class == Class && !Row.bBrokenDarkness && (Class != ECharacterClass::Caster || Row.Element == Element))
+			{
+				return Row;
+			}
+		}
+		return FPlayerPicks();
+	}
+
+	/** S-148: a Tier E fight for hub-built members (the class table's numbers and starting gear, 0 pillars) in place of the archetype hero. */
+	FBalanceMatchup SpiritFight(const TCHAR *Id, TArray<FPlayerPicks> Members, EEncounterRank Rank, const FString &First, TArray<FString> More = {})
+	{
+		FBalanceMatchup Matchup = TierEFight(Id, Rank, First, MoveTemp(More));
+		Matchup.Party.Reset();
+		Matchup.PartyPicks = MoveTemp(Members);
+		return Matchup;
+	}
 }
 
 BEGIN_DEFINE_SPEC(FBalanceTrialSpec, "WoR.Balance.Sim.Trial", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -75,6 +99,22 @@ void FBalanceTrialSpec::Define()
 		Boss.Difficulty = EAIDifficulty::Medium;
 		Boss.TrialDifficulty = ETrialDifficulty::Medium;
 		Boss.bRollKit = true;
+		const FPlayerPicks Starter = FindRecruit(ECharacterClass::Generic);
+		for (const ESpellElement Element : {ESpellElement::Fire, ESpellElement::Light, ESpellElement::Water})
+		{
+			TestEqual(TEXT("the hub has that Caster Spirit"), FindRecruit(ECharacterClass::Caster, Element).Element, Element);
+		}
+		TestTrue(TEXT("the hub has a Generic Spirit"), Starter.IsSet() && Starter.Class == ECharacterClass::Generic);
+		const TArray<FPlayerPicks> Solo = {Starter};
+		const TArray<FPlayerPicks> Trio = {Starter, FindRecruit(ECharacterClass::Caster, ESpellElement::Fire), FindRecruit(ECharacterClass::Caster, ESpellElement::Light)};
+		const TArray<FPlayerPicks> BossTrio = {Starter, Starter, FindRecruit(ECharacterClass::Caster, ESpellElement::Water)};  // the PIE boss party: starter, Generic and Water Spirits
+		FBalanceMatchup SpiritBoss = Boss;
+		SpiritBoss.Id = TEXT("Spirit1-FireLord");
+		SpiritBoss.Party.Reset();
+		SpiritBoss.PartyPicks = Solo;
+		FBalanceMatchup SpiritBossTrio = SpiritBoss;
+		SpiritBossTrio.Id = TEXT("Spirit3-FireLord");
+		SpiritBossTrio.PartyPicks = BossTrio;
 		const TArray<FBalanceMatchup> Fights = {
 			TrialFight(TEXT("Trial1-Duelist"), EEncounterRank::Normal, TRIAL_SIM_DUELIST),
 			TrialFight(TEXT("Trial2-BreakerDuelist"), EEncounterRank::Normal, TRIAL_SIM_BREAKER, {TRIAL_SIM_DUELIST}),
@@ -88,7 +128,15 @@ void FBalanceTrialSpec::Define()
 			TierEFight(TEXT("TierE-Ember"), EEncounterRank::Normal, TRIAL_SIM_EMBER),
 			TierEFight(TEXT("TierE-M1-WardenEmber"), EEncounterRank::MiniBoss, TRIAL_SIM_WARDEN, {TRIAL_SIM_EMBER}),
 			TierEFight(TEXT("TierE-M2-HeadsmanDuelist"), EEncounterRank::MiniBoss, TRIAL_SIM_HEADSMAN, {TRIAL_SIM_DUELIST}),
-			TierEFight(TEXT("TierE-M3-TidecallerBreaker"), EEncounterRank::MiniBoss, TRIAL_SIM_TIDECALLER, {TRIAL_SIM_BREAKER})};
+			TierEFight(TEXT("TierE-M3-TidecallerBreaker"), EEncounterRank::MiniBoss, TRIAL_SIM_TIDECALLER, {TRIAL_SIM_BREAKER}),
+			SpiritFight(TEXT("Spirit1-M1-WardenEmber"), Solo, EEncounterRank::MiniBoss, TRIAL_SIM_WARDEN, {TRIAL_SIM_EMBER}),
+			SpiritFight(TEXT("Spirit1-M2-HeadsmanDuelist"), Solo, EEncounterRank::MiniBoss, TRIAL_SIM_HEADSMAN, {TRIAL_SIM_DUELIST}),
+			SpiritFight(TEXT("Spirit1-M3-TidecallerBreaker"), Solo, EEncounterRank::MiniBoss, TRIAL_SIM_TIDECALLER, {TRIAL_SIM_BREAKER}),
+			SpiritFight(TEXT("Spirit3-M1-WardenEmber"), Trio, EEncounterRank::MiniBoss, TRIAL_SIM_WARDEN, {TRIAL_SIM_EMBER}),
+			SpiritFight(TEXT("Spirit3-M2-HeadsmanDuelist"), Trio, EEncounterRank::MiniBoss, TRIAL_SIM_HEADSMAN, {TRIAL_SIM_DUELIST}),
+			SpiritFight(TEXT("Spirit3-M3-TidecallerBreaker"), Trio, EEncounterRank::MiniBoss, TRIAL_SIM_TIDECALLER, {TRIAL_SIM_BREAKER}),
+			SpiritBoss,
+			SpiritBossTrio};
 
 		FBalanceSimRunner Runner;
 		if (!TestTrue(TEXT("runner started"), Runner.Begin())) return;
@@ -107,13 +155,15 @@ void FBalanceTrialSpec::Define()
 			const TArray<FBalanceFightRecord> Records = Runner.RunMatchup(Fight, TRIAL_SIM_FIGHTS, TRIAL_SIM_BASE_SEED);
 			int32 Wins = 0, Turns = 0, PartyTurns = 0, Rounds = 0, NoEnemyTurn = 0;
 			TArray<int32> EnemyHits;  // S-143
+			TMap<FString, int32> Actions;  // S-148
 			for (const FBalanceFightRecord &Record : Records)
 			{
 				AddInfo(Record.ToString());
 				for (int32 Enemy = 0; Enemy < Record.EnemyMaxEP.Num(); ++Enemy)
 				{
-					AddInfo(FString::Printf(TEXT("  enemy %d EP: max %d, lowest %d, end %d"), Enemy, Record.EnemyMaxEP[Enemy], Record.EnemyLowestEP[Enemy],
-											Record.EnemyEndEP[Enemy]));
+					AddInfo(FString::Printf(TEXT("  enemy %d EP: max %d, lowest %d, end %d; HP max %d, got back %d"), Enemy, Record.EnemyMaxEP[Enemy],
+											Record.EnemyLowestEP[Enemy], Record.EnemyEndEP[Enemy], Record.EnemyMaxHP.IsValidIndex(Enemy) ? Record.EnemyMaxHP[Enemy] : 0,
+											Record.EnemyHealed.IsValidIndex(Enemy) ? Record.EnemyHealed[Enemy] : 0));  // S-148
 				}
 				TestNotEqual(*Record.ToString(), Record.Outcome, EBalanceFightOutcome::Stalled);
 				Wins += Record.Outcome == EBalanceFightOutcome::PartyWon ? 1 : 0;
@@ -122,8 +172,17 @@ void FBalanceTrialSpec::Define()
 				Rounds += Record.Rounds;
 				NoEnemyTurn += Record.Turns == Record.PartyTurns ? 1 : 0;
 				EnemyHits.Append(Record.EnemyHits);
+				for (const TPair<FString, int32> &Used : Record.ActionCounts)
+				{
+					Actions.FindOrAdd(Used.Key) += Used.Value;
+				}
 			}
 			const float N = FMath::Max(1, Records.Num());
+			if (!Records.IsEmpty())  // S-148
+			{
+				AddInfo(FString::Printf(TEXT("%s: party max HP %s"), *Fight.Id.ToString(),
+										*FString::JoinBy(Records[0].PartyMaxHP, TEXT(", "), [](int32 HP) { return FString::FromInt(HP); })));
+			}
 			AddInfo(FString::Printf(TEXT("%s: won %d of %d; mean turns %.1f (hero %.1f, enemies %.1f), rounds %.1f; %d ended before any enemy turn"),
 									*Fight.Id.ToString(), Wins, Records.Num(), Turns / N, PartyTurns / N, (Turns - PartyTurns) / N, Rounds / N, NoEnemyTurn));
 			for (int32 Enemy = 0; !Records.IsEmpty() && Enemy < Records[0].EnemyCombatTiers.Num(); ++Enemy)
@@ -132,6 +191,11 @@ void FBalanceTrialSpec::Define()
 				const EItemTier Tier = TierHelpers::GetTierValue(Own) < TierHelpers::GetTierValue(Fight.EnemyMinTier) ? Fight.EnemyMinTier : Own;
 				AddInfo(FString::Printf(TEXT("%s: enemy %d Combat Tier %s, tier damage x%.2f"), *Fight.Id.ToString(), Enemy, *TierHelpers::GetTierName(Tier),
 										TrialGate::GetEnemyTierDamageMultiplier(Tier)));
+			}
+			Actions.KeySort(TLess<FString>());
+			for (const TPair<FString, int32> &Used : Actions)
+			{
+				AddInfo(FString::Printf(TEXT("%s: used %s x%d"), *Fight.Id.ToString(), *Used.Key, Used.Value));
 			}
 			if (!EnemyHits.IsEmpty())
 			{

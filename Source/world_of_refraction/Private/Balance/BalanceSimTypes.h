@@ -4,6 +4,7 @@
 #include "CoreMinimal.h"
 #include "AI/EAIDifficulty.h"
 #include "Character/ECharacterClass.h"
+#include "Character/PlayerPicks.h"
 #include "Character/EWorldPillar.h"
 #include "Combat/Encounter/EEncounterRank.h"
 #include "Inventory/ItemTier.h"
@@ -55,6 +56,9 @@ struct FBalanceMatchup
 	EItemTier EnemyMinTier = EItemTier::F_Tier;
 	/** S-143: the rank lands on the first enemy only and the others are Normal, as a mini-boss team with UEncounterData::MiniBossMember (S-141). */
 	bool bRankOnFirstOnly = false;
+	/** S-148: party members built as the hub builds its recruits (WoRPlayerBuild::Build: the class table's numbers and starting gear),
+	 *  after Party's archetypes. */
+	TArray<FPlayerPicks> PartyPicks;
 };
 
 enum class EBalanceFightOutcome : uint8
@@ -93,6 +97,13 @@ struct FBalanceFightRecord
 	TArray<int32> EnemyEndEP;
 	/** S-143: per enemy, in spawn order: the Combat Tier its damage factor reads (TrialGate::GetEnemyTierDamageMultiplier). */
 	TArray<EItemTier> EnemyCombatTiers;
+	/** S-148: per enemy, in spawn order: max HP after rank and tier, and the HP it got back over the fight (heals, drains). */
+	TArray<int32> EnemyMaxHP;
+	TArray<int32> EnemyHealed;
+	/** S-148: per party member, in spawn order: max HP. */
+	TArray<int32> PartyMaxHP;
+	/** S-148: "<character data> <skill>" to how many times it was used, both sides (a deferred fire counts again). */
+	TMap<FString, int32> ActionCounts;
 
 	bool operator==(const FBalanceFightRecord &Other) const
 	{

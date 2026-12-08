@@ -7,6 +7,7 @@
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Balance/BalanceArchetypes.h"
 #include "Balance/BalanceSimRecorder.h"
+#include "Character/PlayerBuild.h"
 #include "Combat/CombatControl.h"
 #include "Combat/Boss/BossData.h"
 #include "Combat/Boss/BossPhaseComponent.h"
@@ -19,6 +20,8 @@
 #include "GAS/WoREffectMirrorComponent.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
+#include "Pool/PoolSubsystem.h"
+#include "Trial/TrialRunSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SkillCastEntry.h"
 #include "Skills/Definitions/SpellData.h"
@@ -186,6 +189,41 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 			Party.Add(Member);
 		}
 	}
+	// S-148: hub-built members sit in the session party (AI seats, keyed per member so two of one build wear their own gear)
+	TArray<FPartyMember> Seats;
+	for (const FPlayerPicks &Picks : Matchup.PartyPicks)
+	{
+		FPartyMember &Seat = Seats.AddDefaulted_GetRef();
+		Seat.CharacterData = WoRPlayerBuild::Build(Picks, TestWorld->GetWorld()->GetGameInstance());
+		Seat.MemberId = FGuid::NewGuid();
+		Seat.bKeyedByMember = true;
+		Seat.bPlayerControlled = false;
+		Seat.bAISeat = true;
+	}
+	UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
+	if (UParty *SessionParty = PartySession ? PartySession->GetLocalParty() : nullptr)
+	{
+		SessionParty->Members = Seats.IsEmpty() ? TArray<FPartyMember>{FPartyMember()} : Seats;  // an archetype fight gets Begin's empty seat back
+	}
+	UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
+	UTrialRunSubsystem *TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>();
+	if (Pool && TrialRun && !Seats.IsEmpty())
+	{
+		Pool->BeginRunLayer();  // S-148: each joins as a run recruit does (D-239): its class kit and the kit's skills for the run (Q-S83)
+		for (const FPartyMember &Seat : Seats)
+		{
+			UE_CLOG(!TrialRun->StartRecruitOnKit(Seat.CharacterData, UPoolSubsystem::GetCharacterKey(Seat)), LogWoR, Warning,
+					TEXT("[BalanceSim] %s did not start on its class kit"), *GetNameSafe(Seat.CharacterData));
+		}
+	}
+	for (const FPartyMember &Seat : Seats)
+	{
+		if (AActor *Member = Seat.CharacterData ? SpawnRealEnemy(Seat.CharacterData, /*bRollKit=*/false, Seed, Seat.MemberId) : nullptr)  // spawns any real character data
+		{
+			FightAssets.Emplace(Seat.CharacterData);
+			Party.Add(Member);
+		}
+	}
 	TArray<AActor *> Enemies;
 	for (int32 Index = 0; Index < Matchup.EnemyCount; ++Index)
 	{
@@ -204,7 +242,7 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 			Enemies.Add(Enemy);
 		}
 	}
-	if (Party.Num() != Matchup.Party.Num() || Enemies.Num() != Matchup.EnemyCount + Matchup.MoreEnemyAssets.Num())
+	if (Party.Num() != Matchup.Party.Num() + Matchup.PartyPicks.Num() || Enemies.Num() != Matchup.EnemyCount + Matchup.MoreEnemyAssets.Num())
 	{
 		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] %s: combatants failed to spawn"), *Matchup.Id.ToString());
 		ClearFight();
@@ -230,9 +268,19 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 		EnemyStats.Add(Enemy->FindComponentByClass<UCharacterDataComponent>());
 	}
 	TArray<int32> LowestEP;
+	TArray<int32> LastHP;
+	TArray<int32> Healed;
 	for (const UCharacterDataComponent *Stats : EnemyStats)
 	{
 		LowestEP.Add(Stats ? Stats->CurrentEP : 0);
+		LastHP.Add(Stats ? Stats->CurrentHP : 0);
+		Healed.Add(0);
+		Recorder->Record.EnemyMaxHP.Add(Stats ? Stats->MaxHP : 0);  // S-148: at the start, as the rank and tier health effects end with the enemy's death
+	}
+	for (const AActor *Member : Party)
+	{
+		const UCharacterDataComponent *Stats = Member->FindComponentByClass<UCharacterDataComponent>();
+		Recorder->Record.PartyMaxHP.Add(Stats ? Stats->MaxHP : 0);
 	}
 
 	int32 Ticks = 0;
@@ -246,6 +294,8 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 			if (EnemyStats[Index])
 			{
 				LowestEP[Index] = FMath::Min(LowestEP[Index], EnemyStats[Index]->CurrentEP);
+				Healed[Index] += FMath::Max(0, EnemyStats[Index]->CurrentHP - LastHP[Index]);  // S-148
+				LastHP[Index] = EnemyStats[Index]->CurrentHP;
 			}
 		}
 	}
@@ -256,6 +306,7 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 		Record.EnemyLowestEP.Add(LowestEP[Index]);
 		Record.EnemyEndEP.Add(EnemyStats[Index] ? EnemyStats[Index]->CurrentEP : 0);
 		Record.EnemyCombatTiers.Add(WoRCombatTier::GetCombatTier(EnemyStats[Index] ? EnemyStats[Index]->GetOwner() : nullptr));  // S-143
+		Record.EnemyHealed.Add(Healed[Index]);  // S-148
 	}
 	Record.bGAS = bUseGAS;
 	Record.Ticks = Ticks;
@@ -406,7 +457,7 @@ AActor *FBalanceSimRunner::SpawnArchetype(const FBalanceArchetype &Archetype)
 	return Actor;
 }
 
-AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data, bool bRollKit, int32 Seed)
+AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data, bool bRollKit, int32 Seed, const FGuid &PartyMemberId)
 {
 	// S-91: as BattleGameMode does, less the rolled kit and the fight-start boss triggers
 	ULoadoutComponent *Loadout = TestWorld->SpawnCombatantWithLoadout(Data, nullptr, /*bAIControlled=*/true);
@@ -430,6 +481,12 @@ AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data, bool bRollKit, i
 			}
 		}
 		Owned->InitializeFromCharacterData(Data);  // its authored Inventory asset: weapon, spells, loadouts
+		UCharacterDataComponent *Seated = PartyMemberId.IsValid() ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		if (Seated)  // S-148: as UCharacterDataComponent does for a party member (D-020, D-223)
+		{
+			Seated->PartyMemberId = PartyMemberId;
+		}
+		UE_CLOG(PartyMemberId.IsValid() && !(Seated && Owned->DrawSharedGear()), LogWoR, Warning, TEXT("[BalanceSim] %s drew no gear from the pool"), *Data->GetName());
 		Loadout->InitializeFromCharacterData(Data, Owned);
 		Loadout->NotifyActiveWeaponChanged();
 	}
@@ -475,6 +532,10 @@ void FBalanceSimRunner::ClearFight()
 	}
 	FightActors.Reset();
 	FightAssets.Reset();
+	if (UPoolSubsystem *Pool = TestWorld ? TestWorld->GetSubsystem<UPoolSubsystem>() : nullptr)
+	{
+		Pool->DiscardRunLayer();  // S-148: a Spirit fight's run kit ends with the fight
+	}
 }
 
 #endif
