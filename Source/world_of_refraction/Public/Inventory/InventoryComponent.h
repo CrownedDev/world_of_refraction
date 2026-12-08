@@ -72,6 +72,8 @@ public:
 
     // D-225
     void SetRolledKit(const FRolledEnemyKit &Kit);
+    /** S-133b: true on the battle stage once an enemy's kit is rolled; a map pawn has none. */
+    bool HasRolledKit() const { return RolledKit.IsValid(); }
 
     /** DRAW the run inventory FROM the account pool instead of the authored asset (Pool Draw step 2). */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Setup")
