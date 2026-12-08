@@ -204,6 +204,11 @@ FDamageNumberStyle DamageNumberView::MakeAgainStyle()
 	return Style;
 }
 
+float DamageNumberView::GetRowHeight(int32 FontSize)
+{
+	return FMath::Max(STACK_SPACING, STACK_SPACING * FontSize / BASE_FONT_SIZE);
+}
+
 int32 DamageNumberView::NextStackIndex(const TArray<int32> &LiveStackIndices)
 {
 	int32 Highest = INDEX_NONE;

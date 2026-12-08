@@ -52,6 +52,7 @@ struct FBattleDamageNumber
 	FVector WorldPoint = FVector::ZeroVector;
 	double SpawnTime = 0.0;
 	int32 StackIndex = 0;
+	float StackLift = 0.0f;  // S-145: the rows the newer ones on its target pushed it up, each by its own height
 	bool bLive = false;
 
 	UPROPERTY()

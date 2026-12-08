@@ -678,8 +678,9 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         EAIActionChoice ChosenType = ChooseActionType(AIActor, Loadout);
 
         Action.Targets.Add(Target);
-        // S-107b: Easy picks at random, but only among skills it can pay for (an unpaid pick is refused, the turn lost)
-        const auto Unaffordable = [this, AIActor](USkillDataBase *Skill) { return !Skill || !CanAffordSkill(AIActor, Skill); };
+        // S-107b: Easy picks at random, but only among skills it can pay for (an unpaid pick is refused, the turn lost);
+        // S-145: and, as the scored path, no second wind-up while one is armed (it stacked Tidal Waves)
+        const auto Unusable = [this, AIActor](USkillDataBase *Skill) { return !Skill || !CanAffordSkill(AIActor, Skill) || !MayArm(AIActor, Skill); };
 
         switch (ChosenType)
         {
@@ -690,12 +691,12 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
             constexpr float NoHealThreshold = -1.0f;
             const bool bMaySelfHeal = !CurrentCombat || CurrentCombat->CanSelfHeal(AIActor);
             TArray<USpellData *> Spells = GetEasySpellPicks(GetUsableSpells(Loadout), HPFraction, bMaySelfHeal ? WoRTuning::Get().AIHealHPThresholdEasy : NoHealThreshold);
-            Spells.RemoveAll(Unaffordable);
+            Spells.RemoveAll(Unusable);
             if (Spells.Num() == 0)
             {
                 // S-36: only a heal was left, above the threshold: the basic attack (Defend without one).
                 Action.SkillData = Loadout->GetCurrentAttack();
-                Action.ActionType = Unaffordable(Action.SkillData) ? EActionType::Defend : EActionType::Ability;
+                Action.ActionType = Unusable(Action.SkillData) ? EActionType::Defend : EActionType::Ability;
                 break;
             }
             Action.ActionType = EActionType::Spell;
@@ -709,7 +710,7 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         case EAIActionChoice::Ability:
         {
             TArray<UAbilityData *> Abilities = Loadout->GetAvailableAbilities();
-            Abilities.RemoveAll(Unaffordable);
+            Abilities.RemoveAll(Unusable);
             Action.ActionType = Abilities.Num() > 0 ? EActionType::Ability : EActionType::Defend;
             if (Abilities.Num() > 0)
             {
@@ -721,7 +722,7 @@ FAction UAIDecisionManager::BuildAction(AActor *AIActor)
         {
             // S-108 (Q-S108): any weapon's attack, not only the current one; one attack draws no random number
             TArray<USkillDataBase *> Attacks = Loadout->GetAllWeaponAttacks();
-            Attacks.RemoveAll(Unaffordable);
+            Attacks.RemoveAll(Unusable);
             Action.ActionType = Attacks.Num() > 0 ? EActionType::Ability : EActionType::Defend;
             Action.SkillData = Attacks.Num() > 1    ? Attacks[UBattleRandomSubsystem::RandRange(this, 0, Attacks.Num() - 1)]
                                : Attacks.Num() == 1 ? Attacks[0]

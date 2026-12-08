@@ -110,6 +110,10 @@ namespace DamageNumberView
 
 	WORLD_OF_REFRACTION_API float GetOpacity(float AgeSeconds);
 
+	/** S-145: how far a new floating text pushes the older ones up: STACK_SPACING per BASE_FONT_SIZE points, never less, so a big
+	 *  number does not cover the word above it ("30" over "Guarded"). */
+	WORLD_OF_REFRACTION_API float GetRowHeight(int32 FontSize);
+
 	// Obsolete since S-118b (the newest starts at row 0 and pushes the rest up, UBattleHUDWidget::ShowFloatingText): remove after PIE
 	WORLD_OF_REFRACTION_API int32 NextStackIndex(const TArray<int32> &LiveStackIndices);
 
