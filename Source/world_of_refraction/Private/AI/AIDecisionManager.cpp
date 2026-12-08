@@ -2417,8 +2417,9 @@ bool UAIDecisionManager::TrySupportBranch(AActor *AIActor, ULoadoutComponent *Lo
     if (Hurt && CanPayActionsOrHold(AIActor, MakeSkillAction(AIActor, nullptr, Heal).GetActionCost(), 0.0f))
     {
         OutAction = MakeSkillAction(AIActor, Hurt, Heal);
-        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s heals %s (%.0f%% HP) with %s"), *AIActor->GetName(), *Hurt->GetName(),
-               GetHPPercent(Hurt) * 100.0f, *Heal->GetName());
+        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s heals %s (%.0f%% HP) with %s%s"), *AIActor->GetName(), *Hurt->GetName(),
+               GetHPPercent(Hurt) * 100.0f, *Heal->GetName(),
+               Heal->TargetCount == ETargetCount::All ? TEXT(", which reaches every ally (S-149c)") : TEXT(""));
         return true;
     }
 
