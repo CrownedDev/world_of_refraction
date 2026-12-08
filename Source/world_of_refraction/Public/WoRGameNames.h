@@ -63,6 +63,9 @@ namespace WoRGameNames
     // S-118: one impact's defence result for its defender ("Perfect Guard", "Guarded", "Dodged", "Too early", "Too late", "No defence")
     WORLD_OF_REFRACTION_API FText GetDefenseAttemptName(EDefenseAttemptResult Result);
 
+    // S-152: an undefended impact on a fighter holding Defend's damage cut ("Guarding"), in place of "No defence"
+    WORLD_OF_REFRACTION_API FText GetGuardingName();
+
     // D-158
     WORLD_OF_REFRACTION_API FText GetFlawlessParryName();
 

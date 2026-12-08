@@ -317,6 +317,9 @@ public:
 
 	bool HasMissedImpactWaiting(const AActor *Defender) const;
 
+	/** S-152: the word an impact's result shows and logs: No defence on a defender holding Defend's damage cut (ET-20) is Guarding */
+	FText GetShownAttemptName(AActor *Defender, EDefenseAttemptResult Result) const;
+
 	/** Apply a parry's reflected damage to the attacker and broadcast OnParryReflect. */
 	UFUNCTION(BlueprintCallable, Category = "Defense System")
 	void ApplyParryReflect(AActor *Attacker, AActor *Defender, int32 ReflectedDamage);
