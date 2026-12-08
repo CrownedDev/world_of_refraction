@@ -255,9 +255,10 @@ void UWeaponMeshComponent::UpdateWeaponMesh()
     // S-133, S-133b: a map pawn has no rolled kit (BattleGameMode rolls it on the stage) and its inventory loadout is a shared
     // placeholder (DA_Inventory_Generic's sword and shield), so it shows its kit's always-has weapon instead
     const UInventoryComponent *Inventory = GetOwner() ? GetOwner()->FindComponentByClass<UInventoryComponent>() : nullptr;
-    UWeaponData *ActiveWeapon = EnemyKitRules::GetPawnWeapon(CharacterDataComponent->GetActiveWeapon(), CharacterDataComponent->CharacterData,
-                                                             Inventory && Inventory->HasRolledKit());
-    UWeaponData *OffHand = GetOffHandPiece(ActiveWeapon);
+    const bool bKitRolled = Inventory && Inventory->HasRolledKit();
+    UWeaponData *ActiveWeapon = EnemyKitRules::GetPawnWeapon(CharacterDataComponent->GetActiveWeapon(), CharacterDataComponent->CharacterData, bKitRolled);
+    // S-133c: and its kit's off hand (the Reaver's second axe), paired by the stage's rule
+    UWeaponData *OffHand = EnemyKitRules::GetPawnOffHand(GetOffHandPiece(ActiveWeapon), CharacterDataComponent->CharacterData, bKitRolled);
 
     // shortcut: refreshes on OnActiveWeaponChanged only, so an off hand swapped under the same main hand shows on the next main-hand change; add an off-hand change event if PIE shows a stale left hand.
     if (ActiveWeapon == CachedWeapon && OffHand == CachedOffHand)
