@@ -25,6 +25,8 @@ namespace
 	const TCHAR *TRIAL_SIM_WARDEN = TEXT("/Game/Data/Enemy/DA_Enemy_V_Warden.DA_Enemy_V_Warden");
 	const TCHAR *TRIAL_SIM_EMBER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Ember.DA_Enemy_V_Ember");
 	const TCHAR *TRIAL_SIM_REAVER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Reaver.DA_Enemy_V_Reaver");
+	constexpr float TRIAL_SIM_MEDIAN = 0.5f;
+	constexpr float TRIAL_SIM_P90 = 0.9f;
 	const TCHAR *TRIAL_SIM_HATCHET = TEXT("/Game/Data/Enemy/DA_Enemy_V_Hatchet.DA_Enemy_V_Hatchet");
 	const TCHAR *TRIAL_SIM_HEADSMAN = TEXT("/Game/Data/Enemy/DA_Enemy_V_Headsman.DA_Enemy_V_Headsman");
 	const TCHAR *TRIAL_SIM_TIDECALLER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Tidecaller.DA_Enemy_V_Tidecaller");
@@ -131,11 +133,10 @@ void FBalanceTrialSpec::Define()
 				AddInfo(FString::Printf(TEXT("%s: enemy %d Combat Tier %s, tier damage x%.2f"), *Fight.Id.ToString(), Enemy, *TierHelpers::GetTierName(Tier),
 										TrialGate::GetEnemyTierDamageMultiplier(Tier)));
 			}
-			EnemyHits.Sort();
 			if (!EnemyHits.IsEmpty())
 			{
-				AddInfo(FString::Printf(TEXT("%s: enemy hits %d, median %d, p90 %d, max %d"), *Fight.Id.ToString(), EnemyHits.Num(), EnemyHits[EnemyHits.Num() / 2],
-										EnemyHits[EnemyHits.Num() * 9 / 10], EnemyHits.Last()));
+				AddInfo(FString::Printf(TEXT("%s: enemy hits %d, median %.0f, p90 %.0f, max %d"), *Fight.Id.ToString(), EnemyHits.Num(),
+										FBalanceAggregate::Percentile(EnemyHits, TRIAL_SIM_MEDIAN), FBalanceAggregate::Percentile(EnemyHits, TRIAL_SIM_P90), FMath::Max(EnemyHits)));
 			}
 		}
 		Runner.End();

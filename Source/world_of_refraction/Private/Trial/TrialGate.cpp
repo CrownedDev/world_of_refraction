@@ -40,7 +40,7 @@ namespace TrialGateInternal
 	constexpr int32 ENEMY_TIER_DAMAGE_EFFECT_ID = 224002;
 
 	// Q-S9: a Tier F enemy hits a starter for ~25% of HP, not ~64% (S-9 trace). S-143 (Q-S134): Tier E x0.5, so a 131 HP starter takes 2-3 of
-	// the heaviest Tier E basic hits (trial sim: Breaker 69, Hatchet 60), not 1. TODO: tune D..S.
+	// the heaviest Tier E basic hits, not 1. TODO: tune D..S.
 	constexpr float ENEMY_TIER_DAMAGE[] = {0.4f, 0.5f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f};
 	static_assert(UE_ARRAY_COUNT(ENEMY_TIER_DAMAGE) == static_cast<int32>(EItemTier::S_Tier) + 1, "one entry per EItemTier");
 }
