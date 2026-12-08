@@ -145,6 +145,18 @@ private:
     /** S-124: replaces Action with the forced skill if Actor has one; returns whether it did. */
     bool TryForcedSkill(AActor *Actor, FAction &Action);
 
+    /** S-142: after an ally-buff cast, its caster skips the support branch's buffs for as many of its own turns as the buff lasts
+     *  (heals are not held). Counted once per turn number, so a turn with several actions counts once. */
+    struct FBuffRest
+    {
+        int32 TurnsLeft = 0;
+        int32 LastCountedTurn = INDEX_NONE;
+    };
+    TMap<TWeakObjectPtr<const AActor>, FBuffRest> BuffRests;
+    void NoteSupportCast(const AActor *Actor, const FAction &Action, int32 TurnNumber);
+    void CountDownBuffRest(const AActor *Actor, int32 TurnNumber);
+    bool IsBuffResting(const AActor *Actor) const;
+
     bool CanPayActionsOrHold(AActor *Actor, int32 ActionCost, float Score);
 
     FAISpendOrBankDecision DecideSpendOrBank(AActor *Actor, const FAction &Pick) const;

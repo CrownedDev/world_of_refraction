@@ -144,6 +144,7 @@ void UAIDecisionManager::SetCombatOrchestrator(ACombatOrchestrator *Orchestrator
 {
     CurrentCombat = Orchestrator;
     ResetActedThisTurn();
+    BuffRests.Reset();  // S-142: turn numbers restart each fight
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] Combat orchestrator set"));
 }
 
@@ -158,6 +159,7 @@ void UAIDecisionManager::ClearCombatOrchestrator()
     ResetActedThisTurn();
     ForcedSkillActor.Reset();  // S-124: a force on a fighter that never acted does not carry into the next fight
     ForcedSkill = nullptr;
+    BuffRests.Reset();  // S-142: a rest does not carry into the next fight
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] Combat orchestrator cleared"));
 }
 
@@ -236,6 +238,10 @@ void UAIDecisionManager::ExecuteDecision()
         WoRHitchLog::Note(FString::Printf(TEXT("AI decides for %s"), *Actor->GetName()));  // S-90
     }
 
+    // S-142: counted as the turn's decision ends, so a buff cast this turn (noted at submit, same turn) rests its next turns in full
+    const int32 DecisionTurn = CurrentCombat->GetCurrentTurnNumber();
+    ON_SCOPE_EXIT { CountDownBuffRest(Actor, DecisionTurn); };
+
     // D-001
     const USkillEffectManager *EffectManager = GetSkillEffectManager();
     const bool bStunned = EffectManager && EffectManager->IsStunned(Actor);
@@ -280,7 +286,46 @@ void UAIDecisionManager::ExecuteDecision()
            *Actor->GetName(), static_cast<int32>(Action.ActionType));
 
     NoteIfSelfHeal(Actor, Action);
+    NoteSupportCast(Actor, Action, DecisionTurn);
     CurrentCombat->SubmitActionAsync(Action);
+}
+
+void UAIDecisionManager::NoteSupportCast(const AActor *Actor, const FAction &Action, int32 TurnNumber)
+{
+    const USkillDataBase *Skill = Action.SpellData ? static_cast<const USkillDataBase *>(Action.SpellData) : Action.SkillData;
+    if (!Actor || !Skill || !IsAllyBuffSkill(*Skill))
+    {
+        return;
+    }
+    int32 Lasts = AIConstants::MIN_BUFF_REST_TURNS;
+    for (const FSkillEffect &Effect : Skill->GetAllEffects())
+    {
+        for (const FSkillEffectPayload &Payload : Effect.Payloads)
+        {
+            if (SkillEffectClassification::IsBuff(Payload.EffectType, Payload.GetClassifyingMagnitude()))
+            {
+                Lasts = FMath::Max(Lasts, Payload.Duration);
+            }
+        }
+    }
+    BuffRests.Add(Actor, {Lasts, TurnNumber});
+    UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s cast %s: no buffs for its next %d turns (S-142)"), *Actor->GetName(), *Skill->GetName(), Lasts);
+}
+
+void UAIDecisionManager::CountDownBuffRest(const AActor *Actor, int32 TurnNumber)
+{
+    FBuffRest *Rest = BuffRests.Find(Actor);
+    if (Rest && Rest->TurnsLeft > 0 && Rest->LastCountedTurn != TurnNumber)
+    {
+        --Rest->TurnsLeft;
+        Rest->LastCountedTurn = TurnNumber;
+    }
+}
+
+bool UAIDecisionManager::IsBuffResting(const AActor *Actor) const
+{
+    const FBuffRest *Rest = BuffRests.Find(Actor);
+    return Rest && Rest->TurnsLeft > 0;
 }
 
 void UAIDecisionManager::ForceNextSkill(AActor *Actor, USkillDataBase *Skill)
@@ -2329,7 +2374,11 @@ bool UAIDecisionManager::TrySupportBranch(AActor *AIActor, ULoadoutComponent *Lo
         return true;
     }
 
-    // S-108: then a buff an ally lacks; one it already holds is not cast again
+    // S-108: then a buff an ally lacks; one it already holds is not cast again. S-142: none while resting after its last buff
+    if (IsBuffResting(AIActor))
+    {
+        return false;
+    }
     TArray<USkillDataBase *> Buffs;
     for (USpellData *Spell : GetUsableSpells(Loadout))
     {
