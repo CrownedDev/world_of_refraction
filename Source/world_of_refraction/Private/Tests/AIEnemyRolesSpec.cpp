@@ -459,6 +459,79 @@ void FAIEnemyRolesSpec::Define()
 			TestTrue(TEXT("the current weapon's attack is used"), QuickCount > 0);
 			TestTrue(TEXT("the other weapon's attack is used too"), OverUnderCount > 0);
 		});
+
+		It("S-125: a Self or Ally buff goes on its own side, never at the hero (the Fire Lord's Heart of Fire)", [this]()
+		{
+			ULoadoutComponent *Caster = SpawnEnemy(ECharacterClass::Caster);
+			ULoadoutComponent *MateLoadout = SpawnEnemy(ECharacterClass::Generic);
+			AActor *Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			if (!TestTrue(TEXT("orchestrator, AI, caster, mate, hero"), Orchestrator && AI && Caster && MateLoadout && Hero))
+			{
+				return;
+			}
+			AActor *Self = Caster->GetOwner();
+			AActor *Mate = MateLoadout->GetOwner();
+			Orchestrator->StartCombat({Hero}, {Self, Mate}, EAIDifficulty::Easy);
+			FCombatLoadout *Kit = ActiveLoadoutOf(Self);
+			if (!TestNotNull(TEXT("the caster's loadout"), Kit))
+			{
+				return;
+			}
+			USpellData *SelfBuff = NewSupportSpell(ESkillEffectType::DamageBuff, ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS);
+			SelfBuff->TargetType = ETargetType::Self;
+			USpellData *AllyBuff = NewSupportSpell(ESkillEffectType::DamageBuff, ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS);
+			Kit->InnateSpells = {SelfBuff, AllyBuff};
+
+			int32 BuffPicks = 0;
+			int32 PickedAtHero = 0;
+			int32 AimedAtHero = 0;
+			int32 SelfBuffOffCaster = 0;
+			const TArray<AActor *> Allies = Orchestrator->GetLivingAllies(Self);
+			for (int32 Turn = 0; Turn < ROLES_EASY_TURNS; ++Turn)
+			{
+				const FAction Picked = AI->BuildAction(Self);
+				if (Picked.ActionType != EActionType::Spell)
+				{
+					continue;
+				}
+				++BuffPicks;
+				PickedAtHero += Picked.Targets.Contains(Hero);
+				bool bForced = false;
+				const FAction Action = AI->BuildTurnAction(Self, /*bStunned=*/false, /*bRandomAction=*/false, bForced);  // what ExecuteDecision submits
+				AimedAtHero += Action.ActionType == EActionType::Spell && Action.Targets.Contains(Hero);  // its kit's spells are all buffs
+				SelfBuffOffCaster += Action.SpellData == SelfBuff && Action.Targets != TArray<AActor *>{Self};
+			}
+			TestTrue(TEXT("Easy casts the buffs"), BuffPicks > 0);
+			TestTrue(TEXT("its random pick aims them at the hero (the bug's source)"), PickedAtHero > 0);
+			TestEqual(TEXT("none goes at the hero once aimed"), AimedAtHero, 0);
+			TestEqual(TEXT("the Self buff always goes on the caster"), SelfBuffOffCaster, 0);
+
+			FAction OnMate;
+			OnMate.ActionType = EActionType::Spell;
+			OnMate.SpellData = AllyBuff;
+			OnMate.Targets = {Mate};
+			TestFalse(TEXT("an Ally buff already on a teammate keeps it"), UAIDecisionManager::AimOwnSideSkill(Self, OnMate, Allies));
+			TestTrue(TEXT("on the teammate"), OnMate.Targets.Num() == 1 && OnMate.Targets[0] == Mate);
+			FAction Strike;
+			Strike.ActionType = EActionType::Spell;
+			Strike.SpellData = NewSupportSpell(ESkillEffectType::DamageBuff, ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS);
+			Strike.SpellData->TargetType = ETargetType::Enemy;
+			Strike.Targets = {Hero};
+			TestFalse(TEXT("an Enemy-target spell keeps its enemy"), UAIDecisionManager::AimOwnSideSkill(Self, Strike, Allies));
+			FAction AnyoneBuff = Strike;
+			AnyoneBuff.SpellData = NewSupportSpell(ESkillEffectType::DamageBuff, ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS);
+			AnyoneBuff.SpellData->TargetType = ETargetType::Anyone;
+			TestTrue(TEXT("an Anyone buff (no damage, buildup or debuff) aimed at the hero"), UAIDecisionManager::AimOwnSideSkill(Self, AnyoneBuff, Allies));
+			TestTrue(TEXT("goes on the caster"), AnyoneBuff.Targets.Num() == 1 && AnyoneBuff.Targets[0] == Self);
+			FAction AnyoneStrike = AnyoneBuff;
+			AnyoneStrike.Targets = {Hero};
+			AnyoneStrike.SpellData->BaseDamage = ROLES_DAMAGE;
+			TestFalse(TEXT("an Anyone spell that deals damage keeps its enemy"), UAIDecisionManager::AimOwnSideSkill(Self, AnyoneStrike, Allies));
+			FAction Mixed = OnMate;
+			Mixed.Targets = {Mate, Hero};
+			TestTrue(TEXT("a mixed list drops the enemy"), UAIDecisionManager::AimOwnSideSkill(Self, Mixed, Allies));
+			TestTrue(TEXT("and keeps the teammate"), Mixed.Targets.Num() == 1 && Mixed.Targets[0] == Mate);
+		});
 	});
 
 	Describe("S-107b energy", [this]()

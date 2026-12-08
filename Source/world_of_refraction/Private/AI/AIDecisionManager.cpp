@@ -240,15 +240,8 @@ void UAIDecisionManager::ExecuteDecision()
     const USkillEffectManager *EffectManager = GetSkillEffectManager();
     const bool bStunned = EffectManager && EffectManager->IsStunned(Actor);
     const bool bRandomAction = !bStunned && EffectManager && EffectManager->HasEffectOfType(Actor, ESkillEffectType::RandomSkill);
-    FAction Action = bStunned        ? BuildFallbackAction(Actor)
-                     : bRandomAction ? BuildRandomAction(Actor)
-                                     : BuildAction(Actor);
-    const bool bForced = !bStunned && !bRandomAction && TryForcedSkill(Actor, Action);  // S-124: a stun or random-skill effect wins; the force waits
-    if (ExpandGroupTargets(Action, CurrentCombat->GetLivingEnemies(Actor)))
-    {
-        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s's %s hits all %d enemies (All count, S-79)"), *Actor->GetName(),
-               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData), Action.Targets.Num());
-    }
+    bool bForced = false;
+    FAction Action = BuildTurnAction(Actor, bStunned, bRandomAction, bForced);
 
     const FActionValidationResult Validation = CurrentCombat->ValidateAction(Action);
     if (!Validation.bIsValid)
@@ -417,6 +410,58 @@ void UAIDecisionManager::NoteIfSelfHeal(AActor *Actor, const FAction &Action) co
     {
         CurrentCombat->NoteSelfHeal(Actor);
     }
+}
+
+FAction UAIDecisionManager::BuildTurnAction(AActor *Actor, bool bStunned, bool bRandomAction, bool &bOutForced)
+{
+    FAction Action = bStunned        ? BuildFallbackAction(Actor)
+                     : bRandomAction ? BuildRandomAction(Actor)
+                                     : BuildAction(Actor);
+    bOutForced = !bStunned && !bRandomAction && TryForcedSkill(Actor, Action);  // S-124: a stun or random-skill effect wins; the force waits
+    if (!CurrentCombat)
+    {
+        return Action;
+    }
+    if (ExpandGroupTargets(Action, CurrentCombat->GetLivingEnemies(Actor)))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s's %s hits all %d enemies (All count, S-79)"), *Actor->GetName(),
+               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData), Action.Targets.Num());
+    }
+    if (AimOwnSideSkill(Actor, Action, CurrentCombat->GetLivingAllies(Actor)))
+    {
+        UE_LOG(LogWoRCombat, Log, TEXT("[AIDecisionManager] %s's %s aims at its own side (%s), not the enemy it picked (S-125)"), *Actor->GetName(),
+               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData),
+               *GetNameSafe(Action.Targets[0]));
+    }
+    return Action;
+}
+
+bool UAIDecisionManager::AimOwnSideSkill(AActor *Caster, FAction &Action, const TArray<AActor *> &LivingAllies)
+{
+    const USkillDataBase *Skill = Action.ActionType == EActionType::Spell     ? Action.SpellData
+                                  : Action.ActionType == EActionType::Ability ? Action.SkillData
+                                                                              : nullptr;
+    if (!Caster || !Skill)
+    {
+        return false;
+    }
+    // an Anyone skill that cannot hurt (no damage, no status buildup, no debuff) is a buff: the old BlazingSpeed
+    const bool bHarmlessAnyone = Skill->TargetType == ETargetType::Anyone && Skill->BaseDamage <= 0 &&
+                                 SupportSkillRules::GetAuthoredStatusBuildup(Skill) <= 0 && !Skill->HasDebuffEffects();
+    const bool bAlliesCount = Skill->TargetType == ETargetType::Ally || bHarmlessAnyone;
+    if (Skill->TargetType != ETargetType::Self && !bAlliesCount)
+    {
+        return false;
+    }
+    const auto OnOwnSide = [Caster, &LivingAllies, bAlliesCount](const AActor *Target)
+    { return Target == Caster || (bAlliesCount && LivingAllies.Contains(Target)); };
+    const TArray<AActor *> OwnSide = Action.Targets.FilterByPredicate(OnOwnSide);
+    if (OwnSide.Num() > 0 && OwnSide.Num() == Action.Targets.Num())
+    {
+        return false;
+    }
+    Action.Targets = OwnSide.Num() > 0 ? OwnSide : TArray<AActor *>{Caster};  // an enemy in a mixed list drops; none left: the caster
+    return true;
 }
 
 FAction UAIDecisionManager::BuildFallbackAction(AActor *AIActor) const

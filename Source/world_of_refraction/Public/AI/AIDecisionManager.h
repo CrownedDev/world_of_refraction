@@ -80,6 +80,11 @@ public:
     /** S-36: Easy's random spell pick casts a heal (IsHealPick) only at or under HealThreshold, the survival path's gate. */
     static TArray<USpellData *> GetEasySpellPicks(TArray<USpellData *> Spells, float HPFraction, float HealThreshold);
 
+    /** S-125: a Self or Ally skill (its ETargetType), or an Anyone skill that cannot hurt, goes on the caster's own side:
+     *  Self on the caster, Ally / Anyone on the ally it chose, else the caster. Any pick path may have aimed it at an enemy (Easy aimed every non-heal spell there).
+     *  Returns whether the targets changed. */
+    static bool AimOwnSideSkill(AActor *Caster, FAction &Action, const TArray<AActor *> &LivingAllies);
+
     // Q-063b, Q-199
     FAction BuildRandomAction(AActor *Actor) const;
 
@@ -168,6 +173,10 @@ private:
     void ExecuteDecision();
 
     FAction BuildAction(AActor *AIActor);
+
+    /** The turn's action as ExecuteDecision submits it: built (stun fallback, random skill or the pick), the S-124 force,
+     *  the S-79 group, the S-125 own-side aim. bOutForced: the force was used. */
+    FAction BuildTurnAction(AActor *Actor, bool bStunned, bool bRandomAction, bool &bOutForced);
 
     FAction BuildFallbackAction(AActor *AIActor) const;
 
