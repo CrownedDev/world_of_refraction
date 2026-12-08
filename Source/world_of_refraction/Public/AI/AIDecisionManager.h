@@ -80,6 +80,11 @@ public:
     /** S-36: Easy's random spell pick casts a heal (IsHealPick) only at or under HealThreshold, the survival path's gate. */
     static TArray<USpellData *> GetEasySpellPicks(TArray<USpellData *> Spells, float HPFraction, float HealThreshold);
 
+    /** S-125: a Self or Ally skill (its ETargetType), or an Anyone skill that cannot hurt, goes on the caster's own side:
+     *  Self on the caster, Ally / Anyone on the ally it chose, else the caster. Any pick path may have aimed it at an enemy (Easy aimed every non-heal spell there).
+     *  Returns whether the targets changed. */
+    static bool AimOwnSideSkill(AActor *Caster, FAction &Action, const TArray<AActor *> &LivingAllies);
+
     // Q-063b, Q-199
     FAction BuildRandomAction(AActor *Actor) const;
 
@@ -90,6 +95,16 @@ public:
     static bool ExpandGroupTargets(FAction &Action, const TArray<AActor *> &LivingEnemies);
 
     const FString &GetLastSpendOrBankString() const { return LastSpendOrBankString; }
+
+    /** S-124 (QA, wor.AI.ForceNextSkill): Actor's next AI pick is Skill, in its kit or not, then the force clears.
+     *  A Self / Ally skill goes on the caster; any other at the target the AI chose, else the first living enemy. */
+    void ForceNextSkill(AActor *Actor, USkillDataBase *Skill);
+
+    /** S-124: the fighter named (case-blind, part of the name) or the enemy at that index in the opposing party. */
+    static AActor *FindFighterForDebug(const ACombatOrchestrator *Combat, const FString &NameOrIndex);
+
+    /** S-124: a skill in Actor's kit by asset name (case-blind), else any skill asset of that name. */
+    static USkillDataBase *FindSkillForDebug(const AActor *Actor, const FString &AssetName);
 
     void TrySynthesizeImpactDefense(AActor *Defender, AActor *Attacker, EActionType AttackType,
                                     int32 BaseDamage, float AttackSize,
@@ -102,6 +117,7 @@ private:
     friend class FGASEffectReadsSpec;
     friend class FAIOneSkillPathSpec;
     friend class FAIBossSelfHealSpec;
+    friend class FAIForceNextSkillSpec;
     friend class FAIEnemyRolesSpec;
     friend class FSpellSchoolSpec;
     friend class FAIActionPipsSpec;
@@ -119,6 +135,14 @@ private:
     int32 LastActedTurn = INDEX_NONE;
 
     void ResetActedThisTurn();
+
+    // S-124: one forced pick at a time
+    TWeakObjectPtr<AActor> ForcedSkillActor;
+    UPROPERTY()
+    TObjectPtr<USkillDataBase> ForcedSkill;
+
+    /** S-124: replaces Action with the forced skill if Actor has one; returns whether it did. */
+    bool TryForcedSkill(AActor *Actor, FAction &Action);
 
     bool CanPayActionsOrHold(AActor *Actor, int32 ActionCost, float Score);
 
@@ -149,6 +173,10 @@ private:
     void ExecuteDecision();
 
     FAction BuildAction(AActor *AIActor);
+
+    /** The turn's action as ExecuteDecision submits it: built (stun fallback, random skill or the pick), the S-124 force,
+     *  the S-79 group, the S-125 own-side aim. bOutForced: the force was used. */
+    FAction BuildTurnAction(AActor *Actor, bool bStunned, bool bRandomAction, bool &bOutForced);
 
     FAction BuildFallbackAction(AActor *AIActor) const;
 
