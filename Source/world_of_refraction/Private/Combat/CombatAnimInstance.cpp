@@ -264,6 +264,16 @@ float UCombatAnimInstance::GetHitReactionSecondsLeft() const
     return FMath::Max(0.0f, (CurrentHitMontage->GetPlayLength() - Montage_GetPosition(CurrentHitMontage)) / Rate);
 }
 
+float UCombatAnimInstance::GetActionMontageSecondsLeft() const
+{
+    if (!CurrentActionMontage || !Montage_IsPlaying(CurrentActionMontage))
+    {
+        return 0.0f;
+    }
+    const float Rate = FMath::Max(FMath::Abs(Montage_GetPlayRate(CurrentActionMontage)), UE_KINDA_SMALL_NUMBER);
+    return FMath::Max(0.0f, (CurrentActionMontage->GetPlayLength() - Montage_GetPosition(CurrentActionMontage)) / Rate);
+}
+
 void UCombatAnimInstance::ResumeStanceMontage()
 {
     if (CharacterDataComponent && !CharacterDataComponent->bIsAlive)

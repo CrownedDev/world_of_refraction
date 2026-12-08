@@ -136,9 +136,13 @@ void FFallenAttackerHomeSpec::Define()
 		TestWorld->Tick(FALLEN_SPEC_FRAMES_HALFWAY);
 		TestFalse(TEXT("on its way: off the target"), IsBesideTarget());
 		TestFalse(TEXT("on its way: not home yet"), IsAtHomeSlot());
+		const float DashLeft = Executor->GetHomeDashSecondsLeft(Attacker);
+		TestTrue(*FString::Printf(TEXT("S-123: on its way, its move home has time left (%.2f s), so its next turn waits"), DashLeft),
+				 DashLeft > 0.0f && DashLeft < UActionExecutor::FALLEN_HOME_DASH_SECONDS);
 
 		TestWorld->Tick(FALLEN_SPEC_FRAMES_PAST_MOVE);
 		TestTrue(TEXT("at its home slot"), IsAtHomeSlot());
+		TestEqual(TEXT("S-123: home, no time left"), Executor->GetHomeDashSecondsLeft(Attacker), 0.0f);
 		TestTrue(TEXT("facing its home facing"),
 				 Attacker->GetActorRotation().Equals(FALLEN_SPEC_HOME_FACING, FALLEN_SPEC_TOLERANCE));
 	});

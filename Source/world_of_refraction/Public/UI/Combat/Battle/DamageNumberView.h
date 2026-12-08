@@ -29,6 +29,8 @@ struct FDamageNumberStyle
 	float Scale = 1.0f;
 	float Brightness = 1.0f;
 	bool bGlow = false;
+	/** S-123: rides above its fighter as it moves (a turn cue), instead of staying where it was shown (a hit's number). */
+	bool bFollowsTarget = false;
 };
 
 namespace DamageNumberView

@@ -195,6 +195,7 @@ FDamageNumberStyle DamageNumberView::MakeAgainStyle()
 	FDamageNumberStyle Style;
 	Style.Tier = EDamageNumberTier::Negated;
 	Style.Text = LOCTEXT("Again", "Again");
+	Style.bFollowsTarget = true;  // S-123: shown at the turn start, possibly before its fighter is home
 	Style.Colour = AGAIN_COLOUR;
 	Style.Scale = NEGATED_SCALE;
 	Style.OutlineColour = OUTLINE_COLOUR;
