@@ -88,6 +88,12 @@ void FAIForceNextSkillSpec::Define()
 		RunCommand(TEXT("0 NoSuchSkill_S124"));
 		FAction Unforced;
 		TestFalse(TEXT("an unknown skill forces nothing"), AI->TryForcedSkill(Enemy, Unforced));
+
+		AI->ForceNextSkill(Enemy, Bolt);
+		AI->ClearCombatOrchestrator();
+		AI->SetCombatOrchestrator(Orchestrator);
+		FAction NextFight;
+		TestFalse(TEXT("a force left unused when the fight ends does not carry over"), AI->TryForcedSkill(Enemy, NextFight));
 	});
 }
 

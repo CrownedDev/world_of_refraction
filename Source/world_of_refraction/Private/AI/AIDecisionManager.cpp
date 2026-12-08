@@ -55,6 +55,7 @@ namespace
 		1.0f,
 		TEXT("Multiplier on the AI thinking delay (1 = live; 0 = decide on the next tick, for headless runs)."));
 
+#if !UE_BUILD_SHIPPING
 	FAutoConsoleCommandWithWorldAndArgs GAIForceNextSkillCmd(
 		TEXT("wor.AI.ForceNextSkill"),
 		TEXT("QA (S-124): wor.AI.ForceNextSkill <fighter name or enemy index> <skill asset name>. That fighter's next AI pick is that skill (in its kit or not), then it clears."),
@@ -69,14 +70,19 @@ namespace
 			}
 			AActor *Fighter = UAIDecisionManager::FindFighterForDebug(Combat, Args[0]);
 			USkillDataBase *Skill = Fighter ? UAIDecisionManager::FindSkillForDebug(Fighter, Args[1]) : nullptr;
-			if (!Fighter || !Skill)
+			if (!Fighter)
 			{
-				UE_LOG(LogWoR, Warning, TEXT("[AIDecisionManager] wor.AI.ForceNextSkill: no %s '%s'"), Fighter ? TEXT("skill") : TEXT("fighter"),
-					   *Args[Fighter ? 1 : 0]);
+				UE_LOG(LogWoR, Warning, TEXT("[AIDecisionManager] wor.AI.ForceNextSkill: no fighter '%s'"), *Args[0]);
+				return;
+			}
+			if (!Skill)
+			{
+				UE_LOG(LogWoR, Warning, TEXT("[AIDecisionManager] wor.AI.ForceNextSkill: no skill '%s'"), *Args[1]);
 				return;
 			}
 			AI->ForceNextSkill(Fighter, Skill);
 		}));
+#endif
 }
 
 TArray<USpellData *> UAIDecisionManager::GetUsableSpells(const ULoadoutComponent *Loadout)
@@ -150,6 +156,8 @@ void UAIDecisionManager::ClearCombatOrchestrator()
     CurrentCombat = nullptr;
     PendingActor = nullptr;
     ResetActedThisTurn();
+    ForcedSkillActor.Reset();  // S-124: a force on a fighter that never acted does not carry into the next fight
+    ForcedSkill = nullptr;
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] Combat orchestrator cleared"));
 }
 
@@ -235,7 +243,7 @@ void UAIDecisionManager::ExecuteDecision()
     FAction Action = bStunned        ? BuildFallbackAction(Actor)
                      : bRandomAction ? BuildRandomAction(Actor)
                                      : BuildAction(Actor);
-    const bool bForced = !bStunned && TryForcedSkill(Actor, Action);
+    const bool bForced = !bStunned && !bRandomAction && TryForcedSkill(Actor, Action);  // S-124: a stun or random-skill effect wins; the force waits
     if (ExpandGroupTargets(Action, CurrentCombat->GetLivingEnemies(Actor)))
     {
         UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s's %s hits all %d enemies (All count, S-79)"), *Actor->GetName(),
@@ -245,8 +253,8 @@ void UAIDecisionManager::ExecuteDecision()
     const FActionValidationResult Validation = CurrentCombat->ValidateAction(Action);
     if (!Validation.bIsValid)
     {
-        UE_LOG(LogTemp, Warning, TEXT("[AIDecisionManager] %s chose an invalid action (%s) - falling back"),
-               *Actor->GetName(), *Validation.ErrorMessage);
+        UE_LOG(LogTemp, Warning, TEXT("[AIDecisionManager] %s chose an invalid action (%s) - falling back%s"),
+               *Actor->GetName(), *Validation.ErrorMessage, bForced ? TEXT(" (it was the forced pick, S-124; the force is used up)") : TEXT(""));
         Action = BuildFallbackAction(Actor);
         PickNotes.bScored = false;
         // D-282
@@ -300,10 +308,19 @@ bool UAIDecisionManager::TryForcedSkill(AActor *Actor, FAction &Action)
     ForcedSkill = nullptr;
     const TArray<AActor *> Enemies = CurrentCombat ? CurrentCombat->GetLivingEnemies(Actor) : TArray<AActor *>();
     const bool bOnOwnSide = Skill->TargetType == ETargetType::Self || Skill->TargetType == ETargetType::Ally;
-    AActor *Target = bOnOwnSide                                                          ? Actor
-                     : Action.Targets.Num() > 0 && Enemies.Contains(Action.Targets[0]) ? Action.Targets[0]
-                     : Enemies.Num() > 0                                                ? Enemies[0]
-                                                                                        : nullptr;
+    AActor *Target = nullptr;
+    if (bOnOwnSide)
+    {
+        Target = Actor;
+    }
+    else if (Action.Targets.Num() > 0 && Enemies.Contains(Action.Targets[0]))
+    {
+        Target = Action.Targets[0];
+    }
+    else if (Enemies.Num() > 0)
+    {
+        Target = Enemies[0];
+    }
     Action = MakeSkillAction(Actor, Target, Skill);
     PickNotes.bScored = false;
     UE_LOG(LogWoR, Display, TEXT("[AIDecisionManager] %s uses its forced pick %s on %s (S-124)"), *Actor->GetName(), *Skill->GetName(),
@@ -323,17 +340,22 @@ AActor *UAIDecisionManager::FindFighterForDebug(const ACombatOrchestrator *Comba
         const int32 Index = FCString::Atoi(*NameOrIndex);
         return Enemies.IsValidIndex(Index) ? Enemies[Index] : nullptr;
     }
+    AActor *Partial = nullptr;
     for (const TArray<AActor *> *Side : {&Enemies, &Combat->GetLocalParty()})
     {
         for (AActor *Fighter : *Side)
         {
-            if (Fighter && Fighter->GetName().Contains(NameOrIndex))
+            if (Fighter && Fighter->GetName().Equals(NameOrIndex, ESearchCase::IgnoreCase))
             {
                 return Fighter;
             }
+            if (!Partial && Fighter && Fighter->GetName().Contains(NameOrIndex))
+            {
+                Partial = Fighter;
+            }
         }
     }
-    return nullptr;
+    return Partial;  // "Enemy_1" picks Enemy_1 itself before Enemy_10
 }
 
 USkillDataBase *UAIDecisionManager::FindSkillForDebug(const AActor *Actor, const FString &AssetName)
