@@ -6495,7 +6495,7 @@ void UActionExecutor::ApplySkillEffects(
 					   *UEnum::GetValueAsString(P.EffectType));
 				continue;
 			}
-			UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's %s reaches %d target(s): %s (S-149c)"), *SourceName,
+			UE_LOG(LogWoRCombat, Verbose, TEXT("[ActionExecutor] %s's %s reaches %d target(s): %s"), *SourceName,
 				   *UEnum::GetDisplayValueAsText(P.EffectType).ToString(), EffectTargets.Num(),
 				   *FString::JoinBy(EffectTargets, TEXT(", "), [](const AActor *Target) { return GetNameSafe(Target); }));
 
@@ -6589,7 +6589,7 @@ void UActionExecutor::ApplySkillEffects(
 						PhysEffect.EffectID = PayloadEffectID;
 						PhysEffect.bDoesNotStack = Effect.bDoesNotStack;
 
-						StatusMgr->ApplyEffect(EffectTarget, PhysEffect, User, SourceName, UserTeam);
+						StatusMgr->ApplyCastEffect(EffectTarget, PhysEffect, User, SourceName, UserTeam);
 					Result.StatusEffectsApplied++;
 
 					UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Applied %s (physical-type DoT) to %s"),
@@ -6626,7 +6626,7 @@ void UActionExecutor::ApplySkillEffects(
 											   : (P.Magnitude * 100.0f);
 				StatusEffect.bDoesNotStack = Effect.bDoesNotStack; // D-053; source = caster + skill (ApplyEffect)
 
-				StatusMgr->ApplyEffect(EffectTarget, StatusEffect, User, SourceName, UserTeam);
+				StatusMgr->ApplyCastEffect(EffectTarget, StatusEffect, User, SourceName, UserTeam);
 				Result.StatusEffectsApplied++;
 
 				UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Applied %s to %s"),

@@ -114,6 +114,13 @@ namespace
 	}
 }
 
+EEffectApplicationResult USkillEffectManager::ApplyCastEffect(AActor *Target, const FActiveSkillEffect &Effect, AActor *Source,
+														  const FString &SourceAbility, int32 SourceTeam)
+{
+	TGuardValue<bool> CastGuard(bApplyingCastEffect, true);
+	return ApplyEffect(Target, Effect, Source, SourceAbility, SourceTeam);
+}
+
 EEffectApplicationResult USkillEffectManager::ApplyEffect(AActor *Target, FActiveSkillEffect Effect,
 														  AActor *Source, const FString &SourceAbility, int32 SourceTeam)
 {
@@ -297,7 +304,10 @@ EEffectApplicationResult USkillEffectManager::ApplyEffect(AActor *Target, FActiv
 				   *Target->GetName(), *Effect.EffectName, ExistingEffect->CurrentStacks, *Target->GetName());
 
 			OnEffectStacksChanged.Broadcast(Target, *ExistingEffect, ExistingEffect->CurrentStacks);
-			OnEffectReapplied.Broadcast(Target, *ExistingEffect);
+			if (bApplyingCastEffect)
+			{
+				OnEffectReapplied.Broadcast(Target, *ExistingEffect);
+			}
 
 			if (IsSpeedEffect(Effect.EffectType))
 			{
@@ -325,7 +335,10 @@ EEffectApplicationResult USkillEffectManager::ApplyEffect(AActor *Target, FActiv
 			   *Target->GetName(), *Effect.EffectName, PreviousValue, Effect.EffectValue, ExistingEffect->RemainingTurns);
 
 		OnEffectDurationChanged.Broadcast(Target, *ExistingEffect, ExistingEffect->RemainingTurns);
-		OnEffectReapplied.Broadcast(Target, *ExistingEffect);
+		if (bApplyingCastEffect)
+		{
+			OnEffectReapplied.Broadcast(Target, *ExistingEffect);
+		}
 		return EEffectApplicationResult::DurationRefreshed;
 	}
 
