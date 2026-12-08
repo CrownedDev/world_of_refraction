@@ -72,8 +72,8 @@ public:
 
     // D-225
     void SetRolledKit(const FRolledEnemyKit &Kit);
-    /** S-133b: true on the battle stage once an enemy's kit is rolled; a map pawn has none. */
-    bool HasRolledKit() const { return RolledKit.IsValid(); }
+    /** S-133b: true on the battle stage once an enemy's kit is rolled, and after the kit is worn (RolledKit is consumed then); a map pawn has none. */
+    bool HasRolledKit() const { return bKitRolled; }
 
     /** DRAW the run inventory FROM the account pool instead of the authored asset (Pool Draw step 2). */
     UFUNCTION(BlueprintCallable, Category = "Inventory|Setup")
@@ -503,6 +503,7 @@ private:
     void ApplyRolledKit(const UCharacterData &CharacterData, const FRolledEnemyKit &Kit);
 
     TSharedPtr<FRolledEnemyKit> RolledKit;
+    bool bKitRolled = false;  // S-133b
 
 protected:
     virtual void BeginPlay() override;
