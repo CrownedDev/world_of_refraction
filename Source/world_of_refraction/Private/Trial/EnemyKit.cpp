@@ -37,17 +37,17 @@ namespace
 
 UWeaponData *EnemyKitRules::GetPawnWeapon(UWeaponData *InventoryWeapon, const UCharacterData *Data, bool bHasRolledKit)
 {
-	if (!Data || Data->IsPlayerOrigin() || bHasRolledKit)
+	if (!Data || Data->IsPlayerOrigin() || bHasRolledKit || Data->EnemyKit.Pieces.IsEmpty())
 	{
 		return InventoryWeapon;
 	}
-	UWeaponData *KitWeapon = GetShownWeapon(Data->EnemyKit, Data->CharacterClass);
-	return KitWeapon ? KitWeapon : InventoryWeapon;
+	// S-144: a kit with no weapon to show (the Tidecaller's ring) shows none, not the inventory's placeholder
+	return GetShownWeapon(Data->EnemyKit, Data->CharacterClass);
 }
 
 UWeaponData *EnemyKitRules::GetPawnOffHand(UWeaponData *InventoryOffHand, const UCharacterData *Data, bool bHasRolledKit)
 {
-	if (!Data || Data->IsPlayerOrigin() || bHasRolledKit || !GetShownWeapon(Data->EnemyKit, Data->CharacterClass))
+	if (!Data || Data->IsPlayerOrigin() || bHasRolledKit || Data->EnemyKit.Pieces.IsEmpty())
 	{
 		return InventoryOffHand;
 	}

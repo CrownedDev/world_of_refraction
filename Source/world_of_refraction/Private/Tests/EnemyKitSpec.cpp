@@ -56,7 +56,13 @@ void FEnemyKitSpec::Define()
 		TestTrue(TEXT("on the battle stage (kit rolled) it holds its inventory's weapon"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, true) == Placeholder);
 		TestTrue(TEXT("with no inventory weapon it still shows the kit's"), EnemyKitRules::GetPawnWeapon(nullptr, Enemy, false) == Falchion);
 		Enemy->EnemyKit.Pieces.Reset();
-		TestTrue(TEXT("a kit with no weapon: the inventory's"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, false) == Placeholder);
+		TestTrue(TEXT("no kit pieces: the inventory's"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, false) == Placeholder);
+		// S-144: the Tidecaller, a Caster whose kit is a ring
+		Enemy->CharacterClass = ECharacterClass::Caster;
+		Enemy->EnemyKit.Pieces = {MakePiece(NewObject<URingData>(GetTransientPackage()), EItemTier::F_Tier)};
+		TestNull(TEXT("a ring-only kit shows no weapon, not the inventory's placeholder"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, false));
+		TestTrue(TEXT("on the battle stage it still holds its inventory's"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, true) == Placeholder);
+		Enemy->CharacterClass = ECharacterClass::Generic;
 		Enemy->EnemyKit.Pieces = {MakePiece(Falchion, EItemTier::F_Tier)};
 		Enemy->Origin = ECharacterOrigin::Player;
 		TestTrue(TEXT("a party member keeps its own weapon"), EnemyKitRules::GetPawnWeapon(Placeholder, Enemy, false) == Placeholder);
@@ -98,7 +104,9 @@ void FEnemyKitSpec::Define()
 		Reaver->EnemyKit.Pieces = {MakePiece(AxeA, EItemTier::F_Tier)};
 		TestNull(TEXT("one weapon (a Duelist, a Warden's Gladius & Scutum): no kit off hand"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false));
 		Reaver->EnemyKit.Pieces.Reset();
-		TestTrue(TEXT("no kit weapon: the inventory's off hand stays"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false) == InventoryShield);
+		TestTrue(TEXT("no kit pieces: the inventory's off hand stays"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false) == InventoryShield);
+		Reaver->EnemyKit.Pieces = {MakePiece(Ring, EItemTier::F_Tier)};
+		TestNull(TEXT("S-144: kit pieces but no weapon: no off hand, not the inventory's shield"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false));
 	});
 
 	It("leaves everything to the class, the slots and the zone when nothing is set", [this]()
