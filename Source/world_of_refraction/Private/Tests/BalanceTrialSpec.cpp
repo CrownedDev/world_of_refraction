@@ -25,6 +25,11 @@ namespace
 	const TCHAR *TRIAL_SIM_WARDEN = TEXT("/Game/Data/Enemy/DA_Enemy_V_Warden.DA_Enemy_V_Warden");
 	const TCHAR *TRIAL_SIM_EMBER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Ember.DA_Enemy_V_Ember");
 	const TCHAR *TRIAL_SIM_REAVER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Reaver.DA_Enemy_V_Reaver");
+	constexpr float TRIAL_SIM_MEDIAN = 0.5f;
+	constexpr float TRIAL_SIM_P90 = 0.9f;
+	const TCHAR *TRIAL_SIM_HATCHET = TEXT("/Game/Data/Enemy/DA_Enemy_V_Hatchet.DA_Enemy_V_Hatchet");
+	const TCHAR *TRIAL_SIM_HEADSMAN = TEXT("/Game/Data/Enemy/DA_Enemy_V_Headsman.DA_Enemy_V_Headsman");
+	const TCHAR *TRIAL_SIM_TIDECALLER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Tidecaller.DA_Enemy_V_Tidecaller");
 
 	FBalanceMatchup TrialFight(const TCHAR *Id, EEncounterRank Rank, const FString &First, TArray<FString> More = {})
 	{
@@ -39,6 +44,16 @@ namespace
 		Matchup.bRollKit = true;
 		return Matchup;
 	}
+
+	/** S-143: a fight with its enemies raised to at least Tier E (their own gear kept), to read how many Tier E hits the starter takes;
+	 *  a mini-boss pair ranks its first enemy only (S-141's MiniBossMember). */
+	FBalanceMatchup TierEFight(const TCHAR *Id, EEncounterRank Rank, const FString &First, TArray<FString> More = {})
+	{
+		FBalanceMatchup Matchup = TrialFight(Id, Rank, First, MoveTemp(More));
+		Matchup.EnemyMinTier = EItemTier::E_Tier;
+		Matchup.bRankOnFirstOnly = true;
+		return Matchup;
+	}
 }
 
 BEGIN_DEFINE_SPEC(FBalanceTrialSpec, "WoR.Balance.Sim.Trial", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -46,7 +61,7 @@ END_DEFINE_SPEC(FBalanceTrialSpec)
 
 void FBalanceTrialSpec::Define()
 {
-	It("plays the slice trial's five fights for a solo F-tier Generic on Medium and reports turns, rounds and wins", [this]()
+	It("plays the slice trial's five fights for a solo F-tier Generic on Medium and reports turns, rounds and wins (and the slice roster at Tier E, S-143)", [this]()
 	{
 		FString Preset;
 		if (!FParse::Value(FCommandLine::Get(), TEXT("WoRBalance="), Preset))
@@ -65,7 +80,15 @@ void FBalanceTrialSpec::Define()
 			TrialFight(TEXT("Trial2-BreakerDuelist"), EEncounterRank::Normal, TRIAL_SIM_BREAKER, {TRIAL_SIM_DUELIST}),
 			TrialFight(TEXT("Trial3-WardenEmber"), EEncounterRank::MiniBoss, TRIAL_SIM_WARDEN, {TRIAL_SIM_EMBER}),
 			TrialFight(TEXT("Trial4-Reaver"), EEncounterRank::Normal, TRIAL_SIM_REAVER),
-			Boss};
+			Boss,
+			TierEFight(TEXT("TierE-Duelist"), EEncounterRank::Normal, TRIAL_SIM_DUELIST),
+			TierEFight(TEXT("TierE-Breaker"), EEncounterRank::Normal, TRIAL_SIM_BREAKER),
+			TierEFight(TEXT("TierE-Reaver"), EEncounterRank::Normal, TRIAL_SIM_REAVER),
+			TierEFight(TEXT("TierE-Hatchet"), EEncounterRank::Normal, TRIAL_SIM_HATCHET),
+			TierEFight(TEXT("TierE-Ember"), EEncounterRank::Normal, TRIAL_SIM_EMBER),
+			TierEFight(TEXT("TierE-M1-WardenEmber"), EEncounterRank::MiniBoss, TRIAL_SIM_WARDEN, {TRIAL_SIM_EMBER}),
+			TierEFight(TEXT("TierE-M2-HeadsmanDuelist"), EEncounterRank::MiniBoss, TRIAL_SIM_HEADSMAN, {TRIAL_SIM_DUELIST}),
+			TierEFight(TEXT("TierE-M3-TidecallerBreaker"), EEncounterRank::MiniBoss, TRIAL_SIM_TIDECALLER, {TRIAL_SIM_BREAKER})};
 
 		FBalanceSimRunner Runner;
 		if (!TestTrue(TEXT("runner started"), Runner.Begin())) return;
@@ -83,6 +106,7 @@ void FBalanceTrialSpec::Define()
 			}
 			const TArray<FBalanceFightRecord> Records = Runner.RunMatchup(Fight, TRIAL_SIM_FIGHTS, TRIAL_SIM_BASE_SEED);
 			int32 Wins = 0, Turns = 0, PartyTurns = 0, Rounds = 0, NoEnemyTurn = 0;
+			TArray<int32> EnemyHits;  // S-143
 			for (const FBalanceFightRecord &Record : Records)
 			{
 				AddInfo(Record.ToString());
@@ -97,10 +121,23 @@ void FBalanceTrialSpec::Define()
 				PartyTurns += Record.PartyTurns;
 				Rounds += Record.Rounds;
 				NoEnemyTurn += Record.Turns == Record.PartyTurns ? 1 : 0;
+				EnemyHits.Append(Record.EnemyHits);
 			}
 			const float N = FMath::Max(1, Records.Num());
 			AddInfo(FString::Printf(TEXT("%s: won %d of %d; mean turns %.1f (hero %.1f, enemies %.1f), rounds %.1f; %d ended before any enemy turn"),
 									*Fight.Id.ToString(), Wins, Records.Num(), Turns / N, PartyTurns / N, (Turns - PartyTurns) / N, Rounds / N, NoEnemyTurn));
+			for (int32 Enemy = 0; !Records.IsEmpty() && Enemy < Records[0].EnemyCombatTiers.Num(); ++Enemy)
+			{
+				const EItemTier Own = Records[0].EnemyCombatTiers[Enemy];
+				const EItemTier Tier = TierHelpers::GetTierValue(Own) < TierHelpers::GetTierValue(Fight.EnemyMinTier) ? Fight.EnemyMinTier : Own;
+				AddInfo(FString::Printf(TEXT("%s: enemy %d Combat Tier %s, tier damage x%.2f"), *Fight.Id.ToString(), Enemy, *TierHelpers::GetTierName(Tier),
+										TrialGate::GetEnemyTierDamageMultiplier(Tier)));
+			}
+			if (!EnemyHits.IsEmpty())
+			{
+				AddInfo(FString::Printf(TEXT("%s: enemy hits %d, median %.0f, p90 %.0f, max %d"), *Fight.Id.ToString(), EnemyHits.Num(),
+										FBalanceAggregate::Percentile(EnemyHits, TRIAL_SIM_MEDIAN), FBalanceAggregate::Percentile(EnemyHits, TRIAL_SIM_P90), FMath::Max(EnemyHits)));
+			}
 		}
 		Runner.End();
 	});
