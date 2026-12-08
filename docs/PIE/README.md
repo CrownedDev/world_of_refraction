@@ -69,6 +69,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-122](S-122.md) | `fix/S-122-menu-waits-for-hit` | The next turn's menu waits for an enemy's hit (a guarded projectile) and any hit reaction still playing | Pending |
 | [S-119c](S-119c.md) | `fix/S-119c-defence-view-blockers` | The settled defend view is the blocker-checked one: the Ember stays in sight behind the front row | Pending |
 | [S-122b](S-122b.md) | `fix/S-122b-hold-keeps-hud` | The turn-order strip and HP bars stay up while the next turn waits for a hit; only the menu waits | Pending |
+| [S-126](S-126.md) | `fix/S-126-user-color-tint` | The Lateral Cut Wave's slash (`NS_Slash_Stylized`) takes the element's colour | Pending |
 | [S-124](S-124.md) | `fix/S-124-ai-force-skill` | `wor.AI.ForceNextSkill <fighter or enemy index> <skill asset>`: that enemy's next pick is that skill, once | Pending |
 | [S-123](S-123.md) | `fix/S-123-turn-timing` | A fighter's Again turn waits until it is home; a spell's cast animation ends 0.5 s after its hit (no 4.5 s still camera) | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
