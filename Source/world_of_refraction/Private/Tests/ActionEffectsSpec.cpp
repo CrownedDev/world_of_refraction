@@ -295,6 +295,63 @@ void FActionEffectsSpec::Define()
 			Ability->RemoveFromRoot();
 		});
 
+		It("S-131: names a cast effect with its effect bundle's display name, else '<skill> Effect'", [this]()
+		{
+			constexpr int32 NAMED_EFFECT_VALUE = 10;
+			constexpr int32 NAMED_EFFECT_TURNS = 2;
+			ACombatOrchestrator *Fight = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<ACombatOrchestrator>() : nullptr;
+			Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			Foe = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			USkillEffectManager *Effects = TestWorld->GetSubsystem<USkillEffectManager>();
+			if (!TestTrue(TEXT("setup"), Fight && Hero && Foe && Effects))
+			{
+				return;
+			}
+			const auto MakeDef = [](const FText &DisplayName, ESkillEffectType Type)
+			{
+				FSkillEffectPayload P;
+				P.EffectType = Type;
+				P.Value = NAMED_EFFECT_VALUE;
+				P.Duration = NAMED_EFFECT_TURNS;
+				P.Target = ETargetType::Enemy;
+				FSkillEffect Effect;
+				Effect.Payloads.Add(P);
+				UEffectDefinition *Def = NewObject<UEffectDefinition>(GetTransientPackage());
+				Def->DisplayName = DisplayName;
+				Def->Effects.Add(Effect);
+				return Def;
+			};
+			UAbilityData *Pin = NewObject<UAbilityData>(GetTransientPackage());
+			Pin->Name = TEXT("Pin");
+			Pin->TargetType = ETargetType::Enemy;
+			Pin->ReferencedEffects.Add(MakeDef(INVTEXT("Pinned"), ESkillEffectType::CritChanceDebuff));
+			Pin->ReferencedEffects.Add(MakeDef(FText(), ESkillEffectType::LuckDebuff));
+			Pin->AddToRoot();
+
+			Fight->StartCombat({Hero}, {Foe});
+			if (TestTrue(TEXT("Hero opens the fight"), Fight->GetCurrentActor() == Hero))
+			{
+				FAction Action;
+				Action.ActionType = EActionType::Ability;
+				Action.SkillData = Pin;
+				Action.Targets.Add(Foe);
+				Fight->SubmitActionAsync(Action);
+				TestWorld->Tick(ACTION_EFFECTS_SETTLE_FRAMES);
+				const TArray<FActiveSkillEffect> Named = Effects->GetEffectsByType(Foe, ESkillEffectType::CritChanceDebuff);
+				const TArray<FActiveSkillEffect> Unnamed = Effects->GetEffectsByType(Foe, ESkillEffectType::LuckDebuff);
+				if (TestEqual(TEXT("the named bundle's effect landed"), Named.Num(), 1))
+				{
+					TestEqual(TEXT("it shows the bundle's name"), Named[0].EffectName, FString(TEXT("Pinned")));
+				}
+				if (TestEqual(TEXT("the unnamed bundle's effect landed"), Unnamed.Num(), 1))
+				{
+					TestEqual(TEXT("it keeps '<skill> Effect'"), Unnamed[0].EffectName, FString(TEXT("Pin Effect")));
+				}
+			}
+			Fight->ForceEndCombat();
+			Pin->RemoveFromRoot();
+		});
+
 		It("skips Hero's turn when a waiting loss empties the bank after the regain", [this, RunToHeroSecondTurn]()
 		{
 			ACombatOrchestrator *Fight = RunToHeroSecondTurn([this]() { Char->AddWaitingActionChange(-MAX_ACTIONS_BASE, ACTION_EFFECTS_NEXT_TURN, false); });
