@@ -8,7 +8,8 @@
 #include "Balance/BalanceArchetypes.h"
 #include "Balance/BalanceSimRunner.h"
 #include "Character/CharacterData.h"
-#include "Combat/CombatConstants.h"
+#include "Character/CharacterDataComponent.h"
+#include "Combat/Mechanics/TurnStartEnergy.h"
 #include "Inventory/InventoryData.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SpellData.h"
@@ -110,8 +111,10 @@ void FBalanceTrialSpec::Define()
 		UCharacterData *Data = LoadObject<UCharacterData>(nullptr, *Asset);
 		if (!TestNotNull(TEXT("the Fire Lord loads"), Data) || !TestNotNull(TEXT("it has an inventory"), Data->Inventory)) return;
 		const int32 MaxEP = Data->CalculateMaxEnergy();
+		UCharacterDataComponent *Char = NewObject<UCharacterDataComponent>(GetTransientPackage());
+		Char->CharacterData = Data;
 		AddInfo(FString::Printf(TEXT("Fire Lord: class %s, MaxEnergy sub-stat %d, max EP %d (asset, before rank and tier), turn-start refill %.0f%%"),
-								*UEnum::GetValueAsString(Data->CharacterClass), Data->MaxEnergy, MaxEP, CombatConstants::TURN_START_EP_SHARE_OF_MAX * 100.0f));
+								*UEnum::GetValueAsString(Data->CharacterClass), Data->MaxEnergy, MaxEP, TurnStartEnergy::GetShareOfMax(Char) * 100.0f));  // S-134b: the class share (a Caster 20%, D-292)
 		for (USpellData *Spell : Data->Inventory->Spells)
 		{
 			if (Spell) AddInfo(FString::Printf(TEXT("  spell %s: %d EP"), *Spell->GetName(), Spell->CalculateEnergyCost(Data)));
