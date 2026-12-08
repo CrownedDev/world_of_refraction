@@ -257,10 +257,15 @@ void FSkillCameraStyleSpec::Define()
 			}
 			const FString Name = Skill->Name;
 			const FCinematicWindowTiming Timing = FCombatCameraRules::ReadWindowTiming(Skill, Skill->BaseAnimSpeed, false);
+			// S-127: Wrath Cut now swings AM_Sword_Slash1 with an Impact notify (the no-Impact rule is CombatCameraSpec's "nothing to defend")
 			float WindowEnd = 0.0f;
-			TestFalse(Name + TEXT(": no Defence window to hand off at (if this fails, its swing gained an Impact notify: re-check the timing)"),
-					  FCombatCameraRules::ResolveWindowEnd(Timing, WindowEnd));
-			const float HitAt = Skill->SkillMontage->GetPlayLength() / FMath::Max(Skill->BaseAnimSpeed, UE_KINDA_SMALL_NUMBER);
+			TestTrue(Name + TEXT(": a Defence window to hand off at, from its swing's Impact notify"), FCombatCameraRules::ResolveWindowEnd(Timing, WindowEnd));
+			if (!TestTrue(Name + TEXT(": the hit is a placed Impact"), Timing.bHasDefendable))
+			{
+				continue;
+			}
+			const float HitAt = Timing.FirstDefendable;
+			TestTrue(FString::Printf(TEXT("%s: the hand-off at %.2f s comes before the hit at %.2f s"), *Name, WindowEnd, HitAt), WindowEnd < HitAt);
 			const float TurnStartAt = HitAt - STYLE_TEST_TURN_BEFORE_HIT;
 
 			const TOptional<float> AtTurnStart = FCombatCameraRules::GetDefendTurnWait(true, /*bHitLanded=*/false, 0.0f);
