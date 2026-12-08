@@ -105,7 +105,7 @@ FString UEncounterData::GetEncounterString() const
 									 MiniBossForm ? *FString::Printf(TEXT(", led by form %s as a mini-boss"), *MiniBossForm->GetName()) : TEXT(""));
 	for (int32 i = 0; i < Roster.Num(); ++i)
 	{
-		Output += FString::Printf(TEXT("  [%d] %s\n"), i, *Roster[i]->GetName());
+		Output += FString::Printf(TEXT("  [%d] %s%s\n"), i, *Roster[i]->GetName(), Roster[i] == MiniBossMember ? TEXT(" (named mini-boss)") : TEXT(""));
 	}
 	return Output;
 }
