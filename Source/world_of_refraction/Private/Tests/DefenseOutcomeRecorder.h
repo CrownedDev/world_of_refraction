@@ -19,6 +19,7 @@ public:
 	TArray<EDefenseAttemptResult> Attempts;
 	TArray<int32> AttemptImpacts;
 	TArray<float> AttemptTimings;
+	int32 CuesSeen = 0;  // S-132: the guard shield flashed for the watched defender
 
 	void Listen(UDefenseSystem *Defense, AActor *Defender)
 	{
@@ -28,6 +29,16 @@ public:
 			Defense->OnDefenseResolved.AddDynamic(this, &UDefenseOutcomeRecorder::RecordResolved);
 			Defense->OnDefenseWindowOpened.AddDynamic(this, &UDefenseOutcomeRecorder::RecordOpened);
 			Defense->OnDefenseAttemptResolved.AddDynamic(this, &UDefenseOutcomeRecorder::RecordAttempt);
+			Defense->OnDefenseCueTriggered.AddDynamic(this, &UDefenseOutcomeRecorder::RecordCue);
+		}
+	}
+
+	UFUNCTION()
+	void RecordCue(AActor *Defender, float TimeUntilWindow)
+	{
+		if (Defender && Defender == Watched.Get())
+		{
+			++CuesSeen;
 		}
 	}
 
