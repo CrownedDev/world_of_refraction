@@ -621,6 +621,56 @@ void FCommandMenuKeysSpec::Define()
 		TestNull(TEXT("and leaves the picker"), Menu->GetHighlightedTarget());
 	});
 
+	It("S-130: Enter / Space confirm a group pick (Self) too, as a click on its one row does", [this]()
+	{
+		if (!StartSkilledDuel(/*bTwoKinds=*/false))
+		{
+			return;
+		}
+		UAbilityData *Rally = NewObject<UAbilityData>(GetTransientPackage());
+		Rally->TargetType = ETargetType::Self;
+		FPieMenuButtonData Ability;
+		Ability.Category = EPieMenuCategory::Ability;
+		Ability.DataReference = Rally;
+		Menu->HandleSelection(Ability);
+		if (!TestTrue(TEXT("a Self pick: the target step, not a single-target picker"),
+					  Menu->CurrentDepth == ECombatMenuDepth::TargetSelection && !Menu->IsSingleTargetPickerOpen()))
+		{
+			return;
+		}
+		TestTrue(TEXT("Enter / Space confirms it"), Menu->PressMenuKey(EPieMenuCategory::Target));
+		TestTrue(TEXT("and leaves the pick"), Menu->CurrentDepth != ECombatMenuDepth::TargetSelection);
+	});
+
+	It("S-130: the pad's A confirms a group pick (All enemies) too", [this]()
+	{
+		if (!StartSkilledDuel(/*bTwoKinds=*/false))
+		{
+			return;
+		}
+		UBattleCommandMenuWidget *View = CreateWidget<UBattleCommandMenuWidget>(TestWorld->GetWorld(), UBattleCommandMenuWidget::StaticClass());
+		if (!TestNotNull(TEXT("menu widget"), View))
+		{
+			return;
+		}
+		View->Initialise();
+		ON_SCOPE_EXIT { View->Teardown(); };
+		Menu->RefreshMenu();
+		UAbilityData *Sweep = NewObject<UAbilityData>(GetTransientPackage());
+		Sweep->TargetCount = ETargetCount::All;
+		FPieMenuButtonData Ability;
+		Ability.Category = EPieMenuCategory::Ability;
+		Ability.DataReference = Sweep;
+		Menu->HandleSelection(Ability);
+		if (!TestTrue(TEXT("an All pick: the target step, not a single-target picker"),
+					  Menu->CurrentDepth == ECombatMenuDepth::TargetSelection && !Menu->IsSingleTargetPickerOpen()))
+		{
+			return;
+		}
+		TestTrue(TEXT("A confirms it"), ACombatPlayerController::PressMenuNav(View, Menu, EBattleMenuNav::PadAccept));
+		TestTrue(TEXT("and leaves the pick"), Menu->CurrentDepth != ECombatMenuDepth::TargetSelection);
+	});
+
 	It("opens the Attack step small, and 2 / 3 open the weapon and infusion lines, not Skills / Items (B-592, D-268)", [this]()
 	{
 		if (!StartTwoWeaponDuel())
