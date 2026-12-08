@@ -81,6 +81,8 @@ struct FBalanceFightRecord
 	TArray<int32> DamageSequence;
 	TArray<int32> PartyUncritHits;
 	TArray<int32> PartyCritHits;
+	/** S-143: every enemy hit that landed, in order (crits included), to read how many hits a starter takes. */
+	TArray<int32> EnemyHits;
 	/** S-134: per enemy, in spawn order: max EP, the lowest EP it reached, and its EP at the end. */
 	TArray<int32> EnemyMaxEP;
 	TArray<int32> EnemyLowestEP;
@@ -92,7 +94,7 @@ struct FBalanceFightRecord
 			   PartyTurns == Other.PartyTurns && Rounds == Other.Rounds && PartyDamage == Other.PartyDamage &&
 			   EnemyDamage == Other.EnemyDamage && Hits == Other.Hits && Crits == Other.Crits &&
 			   StatusBreaks == Other.StatusBreaks && SpellCasts == Other.SpellCasts && HitsToKill == Other.HitsToKill && DamageSequence == Other.DamageSequence &&
-			   PartyUncritHits == Other.PartyUncritHits && PartyCritHits == Other.PartyCritHits;
+			   PartyUncritHits == Other.PartyUncritHits && PartyCritHits == Other.PartyCritHits && EnemyHits == Other.EnemyHits;
 	}
 
 	FString ToString() const

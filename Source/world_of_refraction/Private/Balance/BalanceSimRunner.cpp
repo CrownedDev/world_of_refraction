@@ -25,6 +25,7 @@
 #include "Tests/WoRTestWorld.h"
 #include "Trial/EnemyKitRoll.h"
 #include "Trial/TrialGate.h"
+#include "Combat/Tier/CombatTier.h"
 #include "WoRLog.h"
 
 namespace
@@ -458,6 +459,10 @@ void FBalanceSimRunner::ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup 
 	const float Health = TrialGate::GetEnemyHealthMultiplier(Matchup.TrialDifficulty);
 	TrialGate::ApplyEnemyStrength(Enemy, Health, Strength);
 	TrialGate::ApplyEnemyRankHealth(Enemy, Health, Matchup.Rank);
+	const EItemTier Tier = WoRCombatTier::GetCombatTier(Enemy);  // S-143: the tier its damage factor reads
+	const UCharacterDataComponent *Stats = Enemy ? Enemy->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+	UE_LOG(LogWoR, Display, TEXT("[BalanceSim] %s: Combat Tier %s, tier damage x%.2f"), *GetNameSafe(Stats ? Stats->CharacterData : nullptr), *WoRCombatTier::GetCombatTierText(Tier).ToString(),
+		   TrialGate::GetEnemyTierDamageMultiplier(Tier));
 }
 
 void FBalanceSimRunner::ClearFight()
