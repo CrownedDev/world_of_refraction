@@ -3636,6 +3636,16 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Answer:** **after any buff cast, the caster casts no buff for as many of its own turns as that buff lasts** (a 3-turn buff: buff, 3 attack turns, next buff, about 1 buff turn in 4). Heals and the survival path are not held. Expedition 33's enemies buff, then press the attack for a while; a caster that only buffs reads as passive. A ">1 turn left" refresh rule was set aside: it would recast earlier.
 **Notes for Claude:** `UAIDecisionManager::NoteSupportCast` / `CountDownBuffRest` / `IsBuffResting` (`FBuffRest`), `AIConstants::MIN_BUFF_REST_TURNS`; rule PA-35e; spec `WoR.AI.EnemyRoles` (S-142). The GAS read of buff turns is a TODO in `AISystem.md`.
 
+### Q-S146 — Do rest spots refill potions?
+**Status:** OPEN (needs Crown: the reference-backed answer reverses D-297) · **Raised:** 2026-12-08 (S-146; the brain's PIE: potions are never refilled, `wor.Trial.Rest` restores HP and EP only) · **Blocks:** S-146
+**Question:** a rest spot rests the party (ER-09b, `WoRRestSpot::Rest`, `TrialRestSpot.cpp:48-85`) but gives no items back. Should it refill consumables? No `docs/Rules/` row covers it, and the deckbuilder (a card game) has no rule for it.
+**Why it is not answered by default:** Expedition 33's flags refill Healing Tints to their cap (well liked: it lets a player spend potions freely between checkpoints), but here it would break D-297: starting items come only from the member's own inventory (D-297.1, `UPoolSubsystem::HoldHomeItems`), there are no free run supplies ("Drop them", D-297.3), and unused items come home (D-297.5, ER-15b). Refilled potions would be free items that then go home.
+**Options:**
+- **A. No refill** (as ruled now). Potions are spent for good; finds and the portal shop restock.
+- **B. Refill to the run's starting count, run-only:** E33's rule. A rest tops each brought kind back up to what the member brought, and the top-up never comes home (only the original stack does). Reverses D-297.3 for rest spots.
+- **C. Refill from the run's finds only:** a rest moves found potions into the fight-item pick up to the starting count. Nothing is made; it only saves the player a menu trip.
+**Notes for Claude:** the starting count is `StartKitRules::GetStartItemCap` plus the Void Market's extra supply per picked kind (`PoolRunLayer.cpp:816-824`); a refill hook would go in `WoRRestSpot::Rest` beside `RestMembersWhere`.
+
 ### Q-S134 — Trial run length: boss phases, boss EP, slow and lethal fights
 **Status:** ANSWERED (approved by the reference-backed default, 2026-12-08, the brain; Crown may change) · **Raised:** 2026-12-08 (S-134 run-length sim) · **Blocks:** —
 **Question:** the real trial run spent 23.4 min in fights. The Warden+Ember fight took 505 s (34 turns) and the boss 407 s (31). In the sim, the Fire Lord hit 0 EP in 9 of 10 fights, its two preset phases (Both: 50% / 25%) were passed in a few turns, the Ember took about 40 hits (it heals with LifeSpark), and the Breaker+Duelist pair beat the hero in most runs. What should change?
