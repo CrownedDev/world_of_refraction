@@ -1553,7 +1553,7 @@ void UActionExecutor::ExecuteSpellAsync(AActor *Caster, const FAction &Action, U
 		{
 			CurrentExecutionContext->PartialResult.AffectedTargets.AddUnique(Target);
 		}
-		UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s is a no-damage %s spell: no hit, its effects go to %d target(s) (B-621)"),
+		UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s is a no-damage %s spell: no hit, %d picked target(s); each effect resolves its own (B-621)"),
 			   *Spell->Name, *UEnum::GetDisplayValueAsText(Spell->TargetType).ToString(), ValidTargets.Num());
 		LogActionDispatch(EActionType::Spell, Action.SpellInfusionLevel, 0, ValidTargets.Num());
 		return;
@@ -1729,7 +1729,7 @@ void UActionExecutor::ExecuteSkillAsync(AActor *User, const FAction &Action, UCh
 		{
 			CurrentExecutionContext->PartialResult.AffectedTargets.AddUnique(Target);
 		}
-		UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s is a no-damage %s ability: no hit, its effects go to %d target(s) (B-621)"),
+		UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s is a no-damage %s ability: no hit, %d picked target(s); each effect resolves its own (B-621)"),
 			   *Ability->Name, *UEnum::GetDisplayValueAsText(Ability->TargetType).ToString(), ValidTargets.Num());
 		LogActionDispatch(Action.ActionType, Action.AbilityInfusionLevel, 0, ValidTargets.Num());
 		return;
@@ -6495,6 +6495,9 @@ void UActionExecutor::ApplySkillEffects(
 					   *UEnum::GetValueAsString(P.EffectType));
 				continue;
 			}
+			UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's %s reaches %d target(s): %s (S-149c)"), *SourceName,
+				   *UEnum::GetDisplayValueAsText(P.EffectType).ToString(), EffectTargets.Num(),
+				   *FString::JoinBy(EffectTargets, TEXT(", "), [](const AActor *Target) { return GetNameSafe(Target); }));
 
 			// [F] drain — restore that scales with damage dealt. Heals the USER; requires a
 			// valid target (gate above) and an OnHit source condition. Driven by Result.
