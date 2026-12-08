@@ -519,6 +519,9 @@ public:
 	/** B-220: the active weapon's Power, grades, requirement factor and part for Actor (`wor.Weapon.Print`). */
 	FString GetWeaponPartString(AActor *Actor) const;
 
+	/** S-139: what an action in progress waits on (montage phase and leg, the arm ritual, animation end, defences), and what Actor's anim plays. */
+	FString GetWaitString(AActor *Actor) const;
+
 	/** Pre-defense damage and element of a spell or ability action (B-029): the one calculation both
 	 *  execution (ExecuteSpellAsync / ExecuteSkillAsync) and the AI damage estimate use. bLog adds the
 	 *  execution-path log lines (tier gap, unresolved Generic spell); AI scoring leaves it off. */
@@ -997,6 +1000,7 @@ private:
 	friend class FPerImpactDefenseSpec; // B-032d: drives the animation-end fallback headless
 	friend class FFallenAttackerHomeSpec; // S-22: drives PlayReturnStep for a fallen attacker
 	friend class FDefenseCueLeadSpec; // S-136: drives an approach + skill chain headless
+	friend class FDeferredArmSpec; // S-139: arms a wind-up skill with a ritual clip and no combat anim
 	friend class FFriendlyNoDamageSkillSpec; // B-621: the same fallback, for a no-damage Self / Ally ability
 
 	/** Spend energy from actor */

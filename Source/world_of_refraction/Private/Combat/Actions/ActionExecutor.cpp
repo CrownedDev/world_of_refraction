@@ -667,6 +667,16 @@ float UActionExecutor::GetWeaponPart(AActor *Actor, const FAction &Action) const
 										 GetWeaponRequirementFactor(Actor, Action));
 }
 
+FString UActionExecutor::GetWaitString(AActor *Actor) const
+{
+	const UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor);
+	const UAnimMontage *Playing = Anim ? Anim->GetCurrentActiveMontage() : nullptr;
+	return FString::Printf(TEXT("phase %d, leg %s, arming ritual %d, waiting on animation end %d, defences resolved %d, completion fired %d; anim %s, playing %s at %.2f s"),
+						   static_cast<int32>(MontagePhase), *GetNameSafe(CurrentChainMontage), bArmingRitual, bWaitingForAnimationEnd,
+						   bAllDefensesResolved, bAsyncCompletionFired, Anim ? TEXT("yes") : TEXT("none"), *GetNameSafe(Playing),
+						   Anim && Playing ? Anim->Montage_GetPosition(Playing) : 0.0f);
+}
+
 FString UActionExecutor::GetWeaponPartString(AActor *Actor) const
 {
 	const ULoadoutComponent *LC = GetLoadoutComponent(Actor);
@@ -893,7 +903,8 @@ bool UActionExecutor::TryArmDeferredActivation(AActor *Actor, const FAction &Act
 	// no RitualCastMontage → keep the synchronous immediate-complete (the SC9
 	// no-arm-gesture fallback). The skill resolves from the slot just set.
 	USkillDataBase *ArmSkill = GetCurrentSkillData();
-	if (ArmSkill && ArmSkill->RitualCastMontage)
+	UCombatAnimInstance *ArmAnim = GetCombatAnimInstance(Actor);  // S-139: no combat anim, no end to wait for (a headless sim pawn)
+	if (ArmSkill && ArmSkill->RitualCastMontage && ArmAnim)
 	{
 		// Hold the context open (bInProgress = true) across the wait so the
 		// next-action guard sees the arm in progress; FinishArmTurn settles it.
@@ -908,6 +919,13 @@ bool UActionExecutor::TryArmDeferredActivation(AActor *Actor, const FAction &Act
 		UE_LOG(LogTemp, Verbose, TEXT("[Montage] PlayArm %s"),
 			   *ArmSkill->RitualCastMontage->GetName());
 		PlayActionMontageOnActor(Actor, ArmSkill->RitualCastMontage, 1.0f);
+		if (!ArmAnim->Montage_IsPlaying(ArmSkill->RitualCastMontage))
+		{
+			// S-139: Montage_Play refused the clip (CombatAnimInstance::PlayActionMontage sends no end then), so the turn would never close
+			UE_LOG(LogTemp, Warning, TEXT("[Deferred] %s: the ritual clip %s did not play; the arm completes now"), *Actor->GetName(),
+				   *ArmSkill->RitualCastMontage->GetName());
+			FinishArmTurn(Actor);
+		}
 		return true;
 	}
 
