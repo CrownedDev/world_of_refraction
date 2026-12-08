@@ -59,6 +59,7 @@ namespace
 	constexpr int32 PER_IMPACT_SPEC_THIRDS_BASE = 50;
 	constexpr float PER_IMPACT_SPEC_WELL_BEFORE_FAILSAFE = 0.5f;
 	constexpr float PER_IMPACT_SPEC_RECOVERY_SLACK_SECONDS = 0.1f;  // S-123: a frame or two either side of the cut
+	constexpr int32 PER_IMPACT_SPEC_LATE_GRACE_FRAMES = 30;  // S-128: past DEFENSE_TOO_LATE_SECONDS, so a miss is named
 
 	void SetPerImpactSpecCVar(const TCHAR *Name, int32 Value)
 	{
@@ -410,6 +411,67 @@ BEGIN_DEFINE_SPEC(FPerImpactDefenseSpec, "WoR.Combat.PerImpactDefense",
 		TestTrue(FString::Printf(TEXT("%s: the turn moved on"), What), Outcome.bTurnMovedOn);
 	}
 
+	struct FShockwaveOutcome
+	{
+		bool bRan = false;
+		bool bWindowOpenAfterSwing = false;
+		int32 DamageBeforeArrival = 0;
+		int32 FoeDamage = 0;
+		TArray<int32> DefendedImpacts;
+		TArray<EDefenseAttemptResult> Attempts;
+		bool bTurnMovedOn = false;
+	};
+
+	// S-128: a weapon ability whose Cast notify fires a projectile (OverheadChopShockwave's shape); its animation ends
+	// with the wave still flying. The montage-less stand-in swing is 1 s away, the arrival well before it.
+	FShockwaveOutcome RunShockwave(bool bGuard, int32 HitCount = 1)
+	{
+		FShockwaveOutcome Outcome;
+		SetPerImpactSpecCVar(TEXT("wor.Combat.InstantImpacts"), 0);
+		Strike->HitCount = HitCount;
+		Strike->ExecutionType = EAbilityExecutionType::Ranged;
+		Strike->CastArray = {MakeCastEntry(ESpellDeliveryType::Projectile)};
+		AActor *Hero = nullptr;
+		AActor *Foe = nullptr;
+		if (!StartDuel(PER_IMPACT_SPEC_CLOSE_RANGE, Hero, Foe))
+		{
+			return Outcome;
+		}
+		UDefenseSystem *Defense = TestWorld->GetSubsystem<UDefenseSystem>();
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		if (!Defense || !Executor)
+		{
+			return Outcome;
+		}
+		TStrongObjectPtr<UDefenseOutcomeRecorder> Defenses(NewObject<UDefenseOutcomeRecorder>());
+		Defenses->Listen(Defense, Foe);
+		FAction Action;
+		Action.ActionType = EActionType::Ability;
+		Action.SkillData = Strike;
+		Action.Targets.Add(Foe);
+		const int32 FoeHPBefore = CurrentHPOf(Foe);
+		Orchestrator->SubmitActionAsync(Action);
+		Executor->OnCombatNotifyReceived(ECombatNotifyFamily::Cast, 0);
+		Executor->ReconcileDefenseWindowsAtAnimationEnd();
+		Outcome.bWindowOpenAfterSwing = Defense->IsDefenseWindowOpen(Foe);
+		Outcome.DamageBeforeArrival = FoeHPBefore - CurrentHPOf(Foe);
+		if (bGuard)
+		{
+			Defense->SubmitDefenseInput(Foe, EDefenseType::Block);
+		}
+		for (int32 Frame = 0; Frame < PER_IMPACT_SPEC_SETTLE_FRAMES && Orchestrator->GetCurrentActor() == Hero; ++Frame)
+		{
+			TestWorld->Tick();
+		}
+		TestWorld->Tick(PER_IMPACT_SPEC_LATE_GRACE_FRAMES);
+		Outcome.bRan = true;
+		Outcome.FoeDamage = FoeHPBefore - CurrentHPOf(Foe);
+		Outcome.DefendedImpacts = Defenses->ImpactIndices;
+		Outcome.Attempts = Defenses->Attempts;
+		Outcome.bTurnMovedOn = Orchestrator->GetCurrentActor() != Hero;
+		return Outcome;
+	}
+
 	bool TestCastLanded(const TCHAR *What, const FCastOutcome &Outcome)
 	{
 		return TestTrue(FString::Printf(TEXT("%s: cast and dealt damage (hits %d; refusal: %s)"), What, Outcome.Hits.Num(), *Outcome.Refusal),
@@ -698,6 +760,44 @@ void FPerImpactDefenseSpec::Define()
 			TestEqual(TEXT("Both impacts resolved as fallback impacts, in order"), Defenses->ImpactIndices, TArray<int32>({0, 1}));
 			TestEqual(TEXT("The same damage as impact frames"), FoeHPBefore - CurrentHPOf(Foe), Notified.FoeDamage);
 			TestTrue(TEXT("The action finished (the turn moved on)"), Orchestrator->GetCurrentActor() != Hero);
+		});
+
+		It("S-128: keeps a weapon projectile's window open past the swing, and lands it on arrival with its word", [this]()
+		{
+			const FShockwaveOutcome Unguarded = RunShockwave(/*bGuard*/ false);
+			const FShockwaveOutcome Guarded = RunShockwave(/*bGuard*/ true);
+			for (const FShockwaveOutcome *Run : {&Unguarded, &Guarded})
+			{
+				const TCHAR *What = Run == &Guarded ? TEXT("Guarded") : TEXT("Unguarded");
+				if (!TestTrue(FString::Printf(TEXT("%s: ran and moved on"), What), Run->bRan && Run->bTurnMovedOn))
+				{
+					return;
+				}
+				TestTrue(FString::Printf(TEXT("%s: the window is still open when the swing ends"), What), Run->bWindowOpenAfterSwing);
+				TestEqual(FString::Printf(TEXT("%s: no damage while the wave flies"), What), Run->DamageBeforeArrival, 0);
+				TestEqual(FString::Printf(TEXT("%s: its impact resolved at the arrival"), What), Run->DefendedImpacts, TArray<int32>({0}));
+				TestEqual(FString::Printf(TEXT("%s: one word"), What), Run->Attempts.Num(), 1);
+			}
+			if (Unguarded.Attempts.Num() == 1 && Guarded.Attempts.Num() == 1)
+			{
+				TestEqual(TEXT("Unguarded: No defence"), Unguarded.Attempts[0], EDefenseAttemptResult::NoDefence);
+				TestTrue(TEXT("Guarded: a Guard word"), Guarded.Attempts[0] == EDefenseAttemptResult::Guard ||
+															Guarded.Attempts[0] == EDefenseAttemptResult::PerfectGuard);
+			}
+			TestTrue(TEXT("Unguarded: the wave hit"), Unguarded.FoeDamage > 0);
+			TestTrue(TEXT("The guard took damage off"), Guarded.FoeDamage < Unguarded.FoeDamage);
+		});
+
+		It("S-128: lands a weapon skill's hits at the swing's end, with their words, when it has more hits than projectiles", [this]()
+		{
+			const FShockwaveOutcome MoreHits = RunShockwave(/*bGuard*/ false, PER_IMPACT_SPEC_TWO_IMPACTS);
+			if (!TestTrue(TEXT("Ran and moved on, not held to the action timeout"), MoreHits.bRan && MoreHits.bTurnMovedOn))
+			{
+				return;
+			}
+			TestFalse(TEXT("The window closed with the swing"), MoreHits.bWindowOpenAfterSwing);
+			TestTrue(TEXT("Both hits landed at the swing's end"), MoreHits.DamageBeforeArrival > 0 && MoreHits.DamageBeforeArrival == MoreHits.FoeDamage);
+			TestEqual(TEXT("A word for each hit"), MoreHits.Attempts, TArray<EDefenseAttemptResult>({EDefenseAttemptResult::NoDefence, EDefenseAttemptResult::NoDefence}));
 		});
 	});
 

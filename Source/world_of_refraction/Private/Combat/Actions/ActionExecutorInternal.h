@@ -40,7 +40,8 @@ inline void StashHitFlags(FPendingDefenseContext &Ctx, const TArray<FResolvedHit
 // the count-based entries, so this is a no-op. Collect-then-close: CloseDefenseWindow
 // re-entrantly removes the PendingDefenses entry, so we must not close mid-iteration.
 // B-032d: a SPELL window is left open: its projectiles may still be flying, and its arrivals (or the 8s failsafe /
-// action timeout, landing the rest per impact) close it.
+// action timeout, landing the rest per impact) close it. S-128: so is any window a projectile lands on (a weapon
+// ability's shockwave too).
 inline void ReconcileCountBasedDefenseWindows(FActionExecutionContext &ExecContext, UDefenseSystem *DefenseSys)
 {
 	ExecContext.bAnimationFinished = true;
@@ -52,7 +53,7 @@ inline void ReconcileCountBasedDefenseWindows(FActionExecutionContext &ExecConte
 	TArray<AActor *> DefendersToClose;
 	for (auto &Pair : ExecContext.PendingDefenses)
 	{
-		const bool bLeftForArrivals = Pair.Value.ActionType == EActionType::Spell;
+		const bool bLeftForArrivals = Pair.Value.ActionType == EActionType::Spell || Pair.Value.bLandsOnArrival;
 		if (Pair.Value.ExpectedImpacts > 0 && !bLeftForArrivals)
 		{
 			if (AActor *Defender = Pair.Key.Get())
