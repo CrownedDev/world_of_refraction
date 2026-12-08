@@ -6492,7 +6492,7 @@ void UActionExecutor::ApplySkillEffects(
 						// The recipient's HealBlock, its healing-received boost and OnHealingDone (HealActor, B-247).
 						// StatusMgr null: no HealBlock or boost can exist, so heal as before.
 						const int32 Healed = StatusMgr ? StatusMgr->HealActor(User, DrainAmount, User) : CharComp->ServerHeal(DrainAmount);  // S-135
-						if (!StatusMgr)
+						if (!StatusMgr && Healed > 0)  // S-137: a drain at full HP gains nothing, as BroadcastHealing skips 0
 						{
 							OnHealingDone.Broadcast(User, User, Healed);
 						}

@@ -179,7 +179,7 @@ public:
     UFUNCTION(BlueprintCallable, Category = "Combat")
     void ServerTakeDamage(int32 Damage);
 
-    /** S-135: returns the heal given after the boss heal cap (S-79); 0 when none. */
+    /** S-135, S-137: returns the HP really gained: after the boss heal cap (S-79) and up to max HP; 0 when none. */
     UFUNCTION(BlueprintCallable, Category = "Combat")
     int32 ServerHeal(int32 Amount);
 
