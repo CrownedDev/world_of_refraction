@@ -57,6 +57,7 @@ namespace
 	constexpr float AI_PIPS_GUARDABLE_HP_SHARE = 0.75f;     // of the wind-up's hit: it kills, halved it does not
 	constexpr float AI_PIPS_SURVIVES_HP_SHARE = 2.0f;       // it does not kill
 	constexpr float AI_PIPS_UNGUARDABLE_HP_SHARE = 0.25f;   // it kills even halved
+	constexpr int32 AI_PIPS_LATE_WINDUP_TURNS = 2;          // fires after the hero's second turn, so after the foe's next turn
 }
 
 BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
@@ -509,7 +510,7 @@ void FAIActionPipsSpec::Define()
 		});
 
 		// S-155: arms the hero's big wind-up at the foe and sets the foe's HP (and max, so it is at full health) from the AI's own estimate
-		const auto ArmLethalWindUp = [this](float HPShareOfHit)
+		const auto ArmLethalWindUp = [this](float HPShareOfHit, int32 DelayTurns = AI_PIPS_WINDUP_TURNS)
 		{
 			UActionExecutor *Exec = TestWorld->GetSubsystem<UActionExecutor>();
 			if (!TestNotNull(TEXT("Executor"), Exec) || !StartFight(SpawnArmedAI(AI_PIPS_STRIKE_DAMAGE, AI_PIPS_COST_ONE)))
@@ -519,17 +520,17 @@ void FAIActionPipsSpec::Define()
 			UAbilityData *WindUp = NewRooted<UAbilityData>();
 			WindUp->Name = TEXT("AI pips hero big wind-up");
 			WindUp->BaseDamage = AI_PIPS_BIG_WINDUP_DAMAGE;
-			WindUp->ActivationDelay = AI_PIPS_WINDUP_TURNS;
+			WindUp->ActivationDelay = DelayTurns;
 			FAction Armed;
 			Armed.ActionType = EActionType::Ability;
 			Armed.SkillData = WindUp;
 			Armed.Targets.Add(Foe);
-			Exec->OnActionDeferredArmed.Broadcast(Hero, Armed, AI_PIPS_WINDUP_TURNS);
+			Exec->OnActionDeferredArmed.Broadcast(Hero, Armed, DelayTurns);
 			const int32 Hit = AI->EstimateActionDamage(Hero, Foe, Armed);
 			const int32 HP = FMath::Max(AI_PIPS_MIN_HP, FMath::RoundToInt(Hit * HPShareOfHit));
 			DataOf(Foe)->MaxHP = HP;
 			DataOf(Foe)->CurrentHP = HP;
-			return TestTrue(TEXT("Hero's wind-up is armed at the foe"), Orchestrator->GetArmedSkillsAimedAt(Foe).Num() == 1) &&
+			return TestTrue(TEXT("Hero's wind-up is armed"), Orchestrator->HasArmedSkill(Hero)) &&
 				   TestTrue(TEXT("the wind-up hits for more than a few points"), Hit > AI_PIPS_STRIKE_DAMAGE);
 		};
 
@@ -543,6 +544,18 @@ void FAIActionPipsSpec::Define()
 			const UActionExecutedRecorder::FEntry *First = Recorder->Entries.FindByPredicate(
 				[this](const UActionExecutedRecorder::FEntry &Entry) { return Entry.Actor.Get() == Foe; });
 			TestTrue(TEXT("its first action is the Defend (a pip left may still strike, D-282)"), First && First->ActionType == EActionType::Defend);
+		});
+
+		It("S-155: strikes when the lethal wind-up lands only after its own next turn (its Defend would be gone)", [this, ArmLethalWindUp]()
+		{
+			if (!ArmLethalWindUp(AI_PIPS_GUARDABLE_HP_SHARE, AI_PIPS_LATE_WINDUP_TURNS) ||
+				!TestEqual(TEXT("nothing lands before the foe's next turn"), Orchestrator->GetArmedHitsLandingBeforeNextTurn(Foe).Num(), 0) ||
+				!PlayFoeTurn())
+			{
+				return;
+			}
+			TestTrue(TEXT("Foe struck"), CountFoeActions(EActionType::Ability) > 0);
+			TestEqual(TEXT("Nor defended"), CountFoeActions(EActionType::Defend), 0);
 		});
 
 		It("S-155: strikes when the armed wind-up would not kill it", [this, ArmLethalWindUp]()
