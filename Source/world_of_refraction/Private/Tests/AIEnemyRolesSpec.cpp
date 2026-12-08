@@ -518,6 +518,15 @@ void FAIEnemyRolesSpec::Define()
 			Strike.SpellData->TargetType = ETargetType::Enemy;
 			Strike.Targets = {Hero};
 			TestFalse(TEXT("an Enemy-target spell keeps its enemy"), UAIDecisionManager::AimOwnSideSkill(Self, Strike, Allies));
+			FAction AnyoneBuff = Strike;
+			AnyoneBuff.SpellData = NewSupportSpell(ESkillEffectType::DamageBuff, ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS);
+			AnyoneBuff.SpellData->TargetType = ETargetType::Anyone;
+			TestTrue(TEXT("an Anyone buff (no damage, buildup or debuff) aimed at the hero"), UAIDecisionManager::AimOwnSideSkill(Self, AnyoneBuff, Allies));
+			TestTrue(TEXT("goes on the caster"), AnyoneBuff.Targets.Num() == 1 && AnyoneBuff.Targets[0] == Self);
+			FAction AnyoneStrike = AnyoneBuff;
+			AnyoneStrike.Targets = {Hero};
+			AnyoneStrike.SpellData->BaseDamage = ROLES_DAMAGE;
+			TestFalse(TEXT("an Anyone spell that deals damage keeps its enemy"), UAIDecisionManager::AimOwnSideSkill(Self, AnyoneStrike, Allies));
 			FAction Mixed = OnMate;
 			Mixed.Targets = {Mate, Hero};
 			TestTrue(TEXT("a mixed list drops the enemy"), UAIDecisionManager::AimOwnSideSkill(Self, Mixed, Allies));

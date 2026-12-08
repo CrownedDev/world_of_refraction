@@ -441,12 +441,20 @@ bool UAIDecisionManager::AimOwnSideSkill(AActor *Caster, FAction &Action, const 
     const USkillDataBase *Skill = Action.ActionType == EActionType::Spell     ? Action.SpellData
                                   : Action.ActionType == EActionType::Ability ? Action.SkillData
                                                                               : nullptr;
-    if (!Caster || !Skill || (Skill->TargetType != ETargetType::Self && Skill->TargetType != ETargetType::Ally))
+    if (!Caster || !Skill)
     {
         return false;
     }
-    const auto OnOwnSide = [Caster, &LivingAllies, Skill](const AActor *Target)
-    { return Target == Caster || (Skill->TargetType == ETargetType::Ally && LivingAllies.Contains(Target)); };
+    // an Anyone skill that cannot hurt (no damage, no status buildup, no debuff) is a buff: the old BlazingSpeed
+    const bool bHarmlessAnyone = Skill->TargetType == ETargetType::Anyone && Skill->BaseDamage <= 0 &&
+                                 SupportSkillRules::GetAuthoredStatusBuildup(Skill) <= 0 && !Skill->HasDebuffEffects();
+    const bool bAlliesCount = Skill->TargetType == ETargetType::Ally || bHarmlessAnyone;
+    if (Skill->TargetType != ETargetType::Self && !bAlliesCount)
+    {
+        return false;
+    }
+    const auto OnOwnSide = [Caster, &LivingAllies, bAlliesCount](const AActor *Target)
+    { return Target == Caster || (bAlliesCount && LivingAllies.Contains(Target)); };
     const TArray<AActor *> OwnSide = Action.Targets.FilterByPredicate(OnOwnSide);
     if (OwnSide.Num() > 0 && OwnSide.Num() == Action.Targets.Num())
     {
