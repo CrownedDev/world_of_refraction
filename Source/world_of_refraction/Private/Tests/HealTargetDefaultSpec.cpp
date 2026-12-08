@@ -105,6 +105,36 @@ void FHealTargetDefaultSpec::Define()
 		TestEqual(TEXT("a restore with no ally to pick: the enemies"), DefaultAnyoneSide(true, false, Restore), ETargetType::Enemy);
 		TestEqual(TEXT("a non-restore keeps the enemies first"), DefaultAnyoneSide(true, true, !Restore), ETargetType::Enemy);
 	});
+
+	It("S-149: orders a pick's targets left to right as the view shows them, so A / D's first step goes the way it points", [this]()
+	{
+		TestWorld = MakeUnique<FWoRTestWorld>();
+		if (!TestTrue(TEXT("world"), TestWorld->Create()))
+		{
+			return;
+		}
+		AActor *Middle = SpawnAlly(HEAL_SPEC_MAX, HEAL_SPEC_MAX);
+		AActor *Right = SpawnAlly(HEAL_SPEC_MAX, HEAL_SPEC_MAX);
+		AActor *Left = SpawnAlly(HEAL_SPEC_MAX, HEAL_SPEC_MAX);
+		constexpr float SPACING = 300.0f;
+		const auto PlaceAt = [](AActor *Actor, const FVector &Location)  // a spawned combatant has no root to move
+		{
+			USceneComponent *Root = NewObject<USceneComponent>(Actor);
+			Actor->SetRootComponent(Root);
+			Root->RegisterComponent();
+			Actor->SetActorLocation(Location);
+		};
+		PlaceAt(Middle, FVector::ZeroVector);
+		PlaceAt(Right, FVector(0.0f, SPACING, 0.0f));
+		PlaceAt(Left, FVector(0.0f, -SPACING, 0.0f));
+		TArray<TWeakObjectPtr<AActor>> Targets = {Middle, Right, Left};  // team order
+		CommandMenuRules::SortLeftToRight(Targets, FVector::RightVector);
+		TestTrue(TEXT("left first"), Targets[0] == Left);
+		TestTrue(TEXT("then the middle"), Targets[1] == Middle);
+		TestTrue(TEXT("right last"), Targets[2] == Right);
+		CommandMenuRules::SortLeftToRight(Targets, -FVector::RightVector);
+		TestTrue(TEXT("seen from the other side, the order turns round"), Targets[0] == Right && Targets[2] == Left);
+	});
 }
 
 #endif

@@ -624,6 +624,12 @@ AActor *CommandMenuRules::PickMostInNeed(ERestoreNeed Need, const TArray<TWeakOb
     return MostInNeed;
 }
 
+void CommandMenuRules::SortLeftToRight(TArray<TWeakObjectPtr<AActor>> &Targets, const FVector &ViewRight)
+{
+    const auto Side = [&ViewRight](const TWeakObjectPtr<AActor> &Target) { return Target.IsValid() ? FVector::DotProduct(Target->GetActorLocation(), ViewRight) : 0.0; };
+    Targets.StableSort([&Side](const TWeakObjectPtr<AActor> &A, const TWeakObjectPtr<AActor> &B) { return Side(A) < Side(B); });
+}
+
 void UCombatCommandMenuSubsystem::RefreshTargetHighlight()
 {
     HighlightTargets.Reset();
@@ -633,6 +639,14 @@ void UCombatCommandMenuSubsystem::RefreshTargetHighlight()
         {
             HighlightTargets.Add(Target);
         }
+    }
+    // S-149: team order put A / D's first step on a fighter across the screen; step them as the player's view shows them
+    if (const APlayerController *Viewer = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
+    {
+        FVector ViewAt;
+        FRotator ViewRotation;
+        Viewer->GetPlayerViewPoint(ViewAt, ViewRotation);
+        CommandMenuRules::SortLeftToRight(HighlightTargets, FRotationMatrix(ViewRotation).GetUnitAxis(EAxis::Y));
     }
     AActor *Keep = HighlightedTarget.Get();
     if (!Keep || IndexOfHighlightTarget(Keep) == INDEX_NONE)
