@@ -15,6 +15,7 @@
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Skills/Definitions/SpellData.h"
+#include "Skills/Effects/SkillEffectManager.h"
 
 namespace
 {
@@ -192,6 +193,23 @@ void FBossTurnCapsSpec::Define()
 		HeroHP->ServerSetHP(1);
 		HeroHP->ServerHeal(HeroHP->MaxHP);
 		TestEqual(TEXT("the hero's heals are not capped"), HeroHP->CurrentHP, HeroHP->MaxHP);
+	});
+
+	It("S-135: a capped heal reports what landed, so its popup shows the capped number", [this]()
+	{
+		USkillEffectManager *Effects = TestWorld->GetSubsystem<USkillEffectManager>();
+		if (!TestTrue(TEXT("orchestrator, effects, boss"), Orchestrator && Effects && BossHP && BossHP->MaxHP > 0))
+		{
+			return;
+		}
+		Orchestrator->NoteBossTurnStart(Boss);
+		BossHP->ServerSetHP(1);
+		const int32 Cap = FMath::FloorToInt(BossHP->MaxHP * CombatConstants::BOSS_HEAL_CAP_SHARE);
+		TestEqual(TEXT("ServerHeal returns the capped heal"), BossHP->ServerHeal(BossHP->MaxHP), Cap);
+		BossHP->ServerSetHP(1);
+		TestEqual(TEXT("HealActor (the popup and OnHealingDone) gets the capped heal, not the asked one"),
+				  Effects->HealActor(Boss, BossHP->MaxHP, Boss), Cap);
+		TestEqual(TEXT("and that is what the HP shows"), BossHP->CurrentHP, 1 + Cap);
 	});
 
 	It("Q-S79a: an enemy's All-count skill aimed at a foe hits every living foe, the chosen one first", [this]()
