@@ -914,6 +914,8 @@ private:
 
 	/** S-17b, S-17c: when each guarded impact of the playing montage is due (world seconds, by impact index), to log against the real one. */
 	TMap<int32, double> PredictedImpacts;
+	/** S-136: the skill leg's first this-many seconds of hits were cued during its approach leg (0: none), so its start does not cue them again. */
+	float SkillCuesGivenUntil = 0.0f;
 	/** S-17c: when each projectile is due at its target (world seconds), logged on arrival. shortcut: one per target; a second volley at the same target replaces it. */
 	TMap<TWeakObjectPtr<const AActor>, double> PredictedProjectileHits;
 	void LogPredictedProjectileHit(const AActor *Target);
@@ -994,6 +996,7 @@ private:
 	void LandFallbackImpacts();
 	friend class FPerImpactDefenseSpec; // B-032d: drives the animation-end fallback headless
 	friend class FFallenAttackerHomeSpec; // S-22: drives PlayReturnStep for a fallen attacker
+	friend class FDefenseCueLeadSpec; // S-136: drives an approach + skill chain headless
 	friend class FFriendlyNoDamageSkillSpec; // B-621: the same fallback, for a no-damage Self / Ally ability
 
 	/** Spend energy from actor */

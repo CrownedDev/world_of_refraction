@@ -79,6 +79,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-135](S-135.md) | `fix/S-135-heal-popup` | A capped boss heal's popup shows what landed (Cauterize +54, was +90) | Pending |
 | [S-132](S-132.md) | `fix/S-132-defence-feel` | One defence attempt per hit (a press before the window is Too early, mashing loses the hit); no forced dodge on a lethal hit | Pending |
 | [S-133](S-133.md) | `fix/S-133-run-bugs` | Map enemies hold their kit's weapon; rest points and boss phases checked (no change) | Pending |
+| [S-136](S-136.md) | `fix/S-136-defence-polish` | A Too early press shows the hit, not a guard; CrossCut's first hit is cued during its dash | Pending |
 | [S-123](S-123.md) | `fix/S-123-turn-timing` | A fighter's Again turn waits until it is home; a spell's cast animation ends 0.5 s after its hit (no 4.5 s still camera) | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
 | [S-108](S-108.md) | `feature/S-108-enemy-ai-roles` | Enemy AI for the basic enemies: heals its most-hurt ally under half HP, buffs an ally lacking it, wind-ups valued by landing and never stacked or armed when hurt, a weighted roll among near-best picks; Easy uses every weapon's attack | Pending |
