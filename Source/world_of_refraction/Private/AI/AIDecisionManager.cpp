@@ -46,6 +46,7 @@
 #include "Skills/Effects/BreakTable.h"
 #include "Equipment/Crystals/AugmentStoneConstants.h"
 #include "Inventory/ItemTier.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 
 namespace
 {
@@ -53,6 +54,29 @@ namespace
 		TEXT("wor.AI.ThinkDelayScale"),
 		1.0f,
 		TEXT("Multiplier on the AI thinking delay (1 = live; 0 = decide on the next tick, for headless runs)."));
+
+	FAutoConsoleCommandWithWorldAndArgs GAIForceNextSkillCmd(
+		TEXT("wor.AI.ForceNextSkill"),
+		TEXT("QA (S-124): wor.AI.ForceNextSkill <fighter name or enemy index> <skill asset name>. That fighter's next AI pick is that skill (in its kit or not), then it clears."),
+		FConsoleCommandWithWorldAndArgsDelegate::CreateLambda([](const TArray<FString> &Args, UWorld *World)
+		{
+			UAIDecisionManager *AI = WoRFight::Get<UAIDecisionManager>(World);
+			const ACombatOrchestrator *Combat = World ? ACombatOrchestrator::FindCurrent(World) : nullptr;
+			if (Args.Num() < 2 || !AI || !Combat)
+			{
+				UE_LOG(LogWoR, Warning, TEXT("[AIDecisionManager] wor.AI.ForceNextSkill <fighter name or enemy index> <skill asset name>: needs both, in a fight"));
+				return;
+			}
+			AActor *Fighter = UAIDecisionManager::FindFighterForDebug(Combat, Args[0]);
+			USkillDataBase *Skill = Fighter ? UAIDecisionManager::FindSkillForDebug(Fighter, Args[1]) : nullptr;
+			if (!Fighter || !Skill)
+			{
+				UE_LOG(LogWoR, Warning, TEXT("[AIDecisionManager] wor.AI.ForceNextSkill: no %s '%s'"), Fighter ? TEXT("skill") : TEXT("fighter"),
+					   *Args[Fighter ? 1 : 0]);
+				return;
+			}
+			AI->ForceNextSkill(Fighter, Skill);
+		}));
 }
 
 TArray<USpellData *> UAIDecisionManager::GetUsableSpells(const ULoadoutComponent *Loadout)
@@ -211,6 +235,7 @@ void UAIDecisionManager::ExecuteDecision()
     FAction Action = bStunned        ? BuildFallbackAction(Actor)
                      : bRandomAction ? BuildRandomAction(Actor)
                                      : BuildAction(Actor);
+    const bool bForced = !bStunned && TryForcedSkill(Actor, Action);
     if (ExpandGroupTargets(Action, CurrentCombat->GetLivingEnemies(Actor)))
     {
         UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s's %s hits all %d enemies (All count, S-79)"), *Actor->GetName(),
@@ -239,7 +264,7 @@ void UAIDecisionManager::ExecuteDecision()
         const FAISpendOrBankDecision Decision = DecideSpendOrBank(Actor, Action);
         LastSpendOrBankString = FString::Printf(TEXT("%s: %s"), *Actor->GetName(), *Decision.ToString());
         UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s"), *LastSpendOrBankString);
-        if (Decision.Choice == EAISpendOrBank::Bank)
+        if (Decision.Choice == EAISpendOrBank::Bank && !bForced)
         {
             FAction Bank;
             Bank.ActionType = EActionType::EndTurn;
@@ -255,6 +280,89 @@ void UAIDecisionManager::ExecuteDecision()
 
     NoteIfSelfHeal(Actor, Action);
     CurrentCombat->SubmitActionAsync(Action);
+}
+
+void UAIDecisionManager::ForceNextSkill(AActor *Actor, USkillDataBase *Skill)
+{
+    ForcedSkillActor = Actor;
+    ForcedSkill = Skill;
+    UE_LOG(LogWoR, Display, TEXT("[AIDecisionManager] %s's next pick is forced to %s (S-124)"), *GetNameSafe(Actor), *GetNameSafe(Skill));
+}
+
+bool UAIDecisionManager::TryForcedSkill(AActor *Actor, FAction &Action)
+{
+    if (!Actor || ForcedSkillActor.Get() != Actor || !ForcedSkill)
+    {
+        return false;
+    }
+    USkillDataBase *Skill = ForcedSkill;
+    ForcedSkillActor.Reset();
+    ForcedSkill = nullptr;
+    const TArray<AActor *> Enemies = CurrentCombat ? CurrentCombat->GetLivingEnemies(Actor) : TArray<AActor *>();
+    const bool bOnOwnSide = Skill->TargetType == ETargetType::Self || Skill->TargetType == ETargetType::Ally;
+    AActor *Target = bOnOwnSide                                                          ? Actor
+                     : Action.Targets.Num() > 0 && Enemies.Contains(Action.Targets[0]) ? Action.Targets[0]
+                     : Enemies.Num() > 0                                                ? Enemies[0]
+                                                                                        : nullptr;
+    Action = MakeSkillAction(Actor, Target, Skill);
+    PickNotes.bScored = false;
+    UE_LOG(LogWoR, Display, TEXT("[AIDecisionManager] %s uses its forced pick %s on %s (S-124)"), *Actor->GetName(), *Skill->GetName(),
+           *GetNameSafe(Target));
+    return true;
+}
+
+AActor *UAIDecisionManager::FindFighterForDebug(const ACombatOrchestrator *Combat, const FString &NameOrIndex)
+{
+    if (!Combat)
+    {
+        return nullptr;
+    }
+    const TArray<AActor *> &Enemies = Combat->GetOpposingParty();
+    if (NameOrIndex.IsNumeric())
+    {
+        const int32 Index = FCString::Atoi(*NameOrIndex);
+        return Enemies.IsValidIndex(Index) ? Enemies[Index] : nullptr;
+    }
+    for (const TArray<AActor *> *Side : {&Enemies, &Combat->GetLocalParty()})
+    {
+        for (AActor *Fighter : *Side)
+        {
+            if (Fighter && Fighter->GetName().Contains(NameOrIndex))
+            {
+                return Fighter;
+            }
+        }
+    }
+    return nullptr;
+}
+
+USkillDataBase *UAIDecisionManager::FindSkillForDebug(const AActor *Actor, const FString &AssetName)
+{
+    TArray<USkillDataBase *> Kit;
+    if (const ULoadoutComponent *Loadout = Actor ? Actor->FindComponentByClass<ULoadoutComponent>() : nullptr)
+    {
+        Kit.Append(GetUsableSpells(Loadout));
+        Kit.Append(Loadout->GetAvailableAbilities());
+        Kit.Append(Loadout->GetAllWeaponAttacks());
+    }
+    for (USkillDataBase *Skill : Kit)
+    {
+        if (Skill && Skill->GetName().Equals(AssetName, ESearchCase::IgnoreCase))
+        {
+            return Skill;
+        }
+    }
+    const IAssetRegistry &Registry = FModuleManager::LoadModuleChecked<FAssetRegistryModule>(TEXT("AssetRegistry")).Get();
+    TArray<FAssetData> Assets;
+    Registry.GetAssetsByClass(USkillDataBase::StaticClass()->GetClassPathName(), Assets, /*bSearchSubClasses=*/true);
+    for (const FAssetData &Asset : Assets)
+    {
+        if (Asset.AssetName.ToString().Equals(AssetName, ESearchCase::IgnoreCase))
+        {
+            return Cast<USkillDataBase>(Asset.GetAsset());
+        }
+    }
+    return nullptr;
 }
 
 bool UAIDecisionManager::ExpandGroupTargets(FAction &Action, const TArray<AActor *> &LivingEnemies)
