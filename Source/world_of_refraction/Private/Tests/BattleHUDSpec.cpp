@@ -970,7 +970,11 @@ void FBattleHUDSpec::Define()
 					[&SpringName](const FBattleDamageNumber &Number) { return Number.bLive && Number.Style.Text.ToString() == SpringName; }).Num();
 			};
 			const int32 NamesBefore = CountNames();
-			const EEffectApplicationResult Recast = Effects->ApplyEffect(Hero, Spring, Hero, SpringName);
+			const EEffectApplicationResult Reapplied = Effects->ApplyEffect(Hero, Spring, Hero, SpringName);
+			TestTrue(TEXT("a plain re-apply refreshes or stacks the held effect"),
+					 Reapplied == EEffectApplicationResult::DurationRefreshed || Reapplied == EEffectApplicationResult::StackAdded);
+			TestEqual(TEXT("a re-apply that is not a cast (gear, an on-hit Burn) floats no name"), CountNames(), NamesBefore);
+			const EEffectApplicationResult Recast = Effects->ApplyCastEffect(Hero, Spring, Hero, SpringName);
 			TestTrue(TEXT("the re-cast refreshes or stacks the held effect"),
 					 Recast == EEffectApplicationResult::DurationRefreshed || Recast == EEffectApplicationResult::StackAdded);
 			TestEqual(TEXT("the re-cast floats the name again"), CountNames(), NamesBefore + 1);
