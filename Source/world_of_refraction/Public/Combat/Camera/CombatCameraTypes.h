@@ -334,6 +334,8 @@ struct WORLD_OF_REFRACTION_API FCombatCameraRules
 	// TODO: tune in PIE.
 	static constexpr float DefendHitHoldSeconds = 0.6f;
 	static constexpr float DefendHitWaitLimitSeconds = 1.5f;
+	/** S-129: a Self / Ally support cast holds on its caster this long after the action, so its effect reads (E33 lingers on a buff). TODO: tune */
+	static constexpr float SupportCastHoldSeconds = 0.8f;
 	static TOptional<float> GetDefendTurnWait(bool bDefendShowing, bool bHitLanded, float SecondsSinceHit);
 
 	// Q-402

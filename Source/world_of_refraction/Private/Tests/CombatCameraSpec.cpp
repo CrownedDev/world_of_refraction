@@ -1538,6 +1538,47 @@ void FCombatCameraDirectorSpec::Define()
 		Director->EndCombat();
 	});
 
+	It("S-129: the camera holds on a self buff's caster before the next turn's hand-over, so its effect reads", [this]()
+	{
+		constexpr int32 TICKS_INSIDE_HOLD = 50;  // 0.5 s of the 0.8 s hold
+		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
+		UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		APlayerController *Viewer = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<APlayerController>() : nullptr;
+		if (!TestTrue(TEXT("setup"), Director && Executor && Viewer && Hero && Foe))
+		{
+			return;
+		}
+		Viewer->SetAsLocalPlayerController();
+		Director->BeginCombat({Hero}, {Foe}, Executor);
+		Director->SetViewerForTests(Viewer);
+		USpellData *SelfSpell = NewObject<USpellData>(GetTransientPackage());
+		SelfSpell->TargetType = ETargetType::Self;
+		FAction SelfCast;
+		SelfCast.ActionType = EActionType::Spell;
+		SelfCast.SpellData = SelfSpell;
+		SelfCast.Targets = {Foe};
+
+		for (const bool bBuff : {true, false})
+		{
+			SelfSpell->BaseDamage = bBuff ? 0 : 10;  // a self spell with damage is no support cast
+			const TCHAR *What = bBuff ? TEXT("Buff") : TEXT("Self spell with damage");
+			Orchestrator->OnActorTurnStarted.Broadcast(Foe, 1);
+			TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
+			Executor->OnActionStarted.Broadcast(Foe, SelfCast, 0);
+			const int32 HandoversBefore = Director->GetHandoverCount();
+			Orchestrator->OnActorTurnStarted.Broadcast(Hero, 2);
+			TestEqual(FString::Printf(TEXT("%s: the hero's turn start is held"), What), Director->IsTurnStartHeld(), bBuff);
+			TestWorld->Tick(TICKS_INSIDE_HOLD);
+			TestEqual(FString::Printf(TEXT("%s: still held on the caster 0.5 s on"), What), Director->IsTurnStartHeld(), bBuff);
+			TestEqual(FString::Printf(TEXT("%s: no hand-over yet"), What), Director->GetHandoverCount(), HandoversBefore);
+			TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
+			TestFalse(FString::Printf(TEXT("%s: the hold is over"), What), Director->IsTurnStartHeld());
+			TestTrue(FString::Printf(TEXT("%s: then the hero's turn"), What), Director->GetHandoverCount() > HandoversBefore && Director->GetViewedActor() == Hero);
+		}
+		Director->SetViewerForTests(nullptr);
+		Director->EndCombat();
+	});
+
 	It("S-104: an enemy arming a charged skill gets the arm beat, and the next turn's camera waits for it", [this]()
 	{
 		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
