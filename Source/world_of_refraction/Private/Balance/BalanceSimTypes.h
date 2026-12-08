@@ -51,6 +51,10 @@ struct FBalanceMatchup
 	TArray<FString> MoreEnemyAssets;
 	/** S-134: each real enemy wears its rolled kit (its always-has pieces; empty pool) as the battle stage does (BattleGameMode). */
 	bool bRollKit = false;
+	/** S-143: each enemy's Combat Tier is raised to at least this for its tier HP and damage factor (TrialGate tier steps); its gear is unchanged. */
+	EItemTier EnemyMinTier = EItemTier::F_Tier;
+	/** S-143: the rank lands on the first enemy only and the others are Normal, as a mini-boss team with UEncounterData::MiniBossMember (S-141). */
+	bool bRankOnFirstOnly = false;
 };
 
 enum class EBalanceFightOutcome : uint8

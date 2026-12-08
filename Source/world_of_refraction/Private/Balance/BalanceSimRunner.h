@@ -36,7 +36,7 @@ public:
 private:
 	AActor *SpawnArchetype(const FBalanceArchetype &Archetype);
 	AActor *SpawnRealEnemy(UCharacterData *Data, bool bRollKit, int32 Seed);
-	void ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup);
+	void ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup, bool bFirstEnemy);
 	void ClearFight();
 
 	TUniquePtr<FWoRTestWorld> TestWorld;

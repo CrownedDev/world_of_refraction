@@ -191,7 +191,7 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	{
 		if (AActor *Enemy = EnemyData ? SpawnRealEnemy(EnemyData, Matchup.bRollKit, Seed + Index) : SpawnArchetype(*EnemyArchetype))
 		{
-			ApplyEnemyStrength(Enemy, Matchup);
+			ApplyEnemyStrength(Enemy, Matchup, Enemies.IsEmpty());
 			Enemies.Add(Enemy);
 		}
 	}
@@ -200,7 +200,7 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 		UCharacterData *More = LoadObject<UCharacterData>(nullptr, *Asset);
 		if (AActor *Enemy = More ? SpawnRealEnemy(More, Matchup.bRollKit, Seed + Enemies.Num()) : nullptr)
 		{
-			ApplyEnemyStrength(Enemy, Matchup);
+			ApplyEnemyStrength(Enemy, Matchup, Enemies.IsEmpty());
 			Enemies.Add(Enemy);
 		}
 	}
@@ -453,13 +453,15 @@ AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data, bool bRollKit, i
 	return Actor;
 }
 
-void FBalanceSimRunner::ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup)
+void FBalanceSimRunner::ApplyEnemyStrength(AActor *Enemy, const FBalanceMatchup &Matchup, bool bFirstEnemy)
 {
 	// D-120
 	const float Strength = TrialGate::GetEnemyStrengthMultiplier(Matchup.TrialDifficulty);
 	const float Health = TrialGate::GetEnemyHealthMultiplier(Matchup.TrialDifficulty);
 	TrialGate::ApplyEnemyStrength(Enemy, Health, Strength);
-	TrialGate::ApplyEnemyRankHealth(Enemy, Health, Matchup.Rank);
+	const int32 OwnTier = TierHelpers::GetTierValue(WoRCombatTier::GetCombatTier(Enemy));
+	const int32 TierSteps = FMath::Max(0, TierHelpers::GetTierValue(Matchup.EnemyMinTier) - OwnTier);  // S-143
+	TrialGate::ApplyEnemyRankHealth(Enemy, Health, bFirstEnemy || !Matchup.bRankOnFirstOnly ? Matchup.Rank : EEncounterRank::Normal, TierSteps);
 }
 
 void FBalanceSimRunner::ClearFight()
