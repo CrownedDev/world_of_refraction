@@ -174,6 +174,10 @@ private:
 
     FAction BuildAction(AActor *AIActor);
 
+    /** The turn's action as ExecuteDecision submits it: built (stun fallback, random skill or the pick), the S-124 force,
+     *  the S-79 group, the S-125 own-side aim. bOutForced: the force was used. */
+    FAction BuildTurnAction(AActor *Actor, bool bStunned, bool bRandomAction, bool &bOutForced);
+
     FAction BuildFallbackAction(AActor *AIActor) const;
 
     EAIActionChoice ChooseActionType(AActor *AIActor, ULoadoutComponent *Loadout);

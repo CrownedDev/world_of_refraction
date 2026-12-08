@@ -240,22 +240,8 @@ void UAIDecisionManager::ExecuteDecision()
     const USkillEffectManager *EffectManager = GetSkillEffectManager();
     const bool bStunned = EffectManager && EffectManager->IsStunned(Actor);
     const bool bRandomAction = !bStunned && EffectManager && EffectManager->HasEffectOfType(Actor, ESkillEffectType::RandomSkill);
-    FAction Action = bStunned        ? BuildFallbackAction(Actor)
-                     : bRandomAction ? BuildRandomAction(Actor)
-                                     : BuildAction(Actor);
-    const bool bForced = !bStunned && !bRandomAction && TryForcedSkill(Actor, Action);  // S-124: a stun or random-skill effect wins; the force waits
-    if (ExpandGroupTargets(Action, CurrentCombat->GetLivingEnemies(Actor)))
-    {
-        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s's %s hits all %d enemies (All count, S-79)"), *Actor->GetName(),
-               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData), Action.Targets.Num());
-    }
-
-    if (AimOwnSideSkill(Actor, Action, CurrentCombat->GetLivingAllies(Actor)))
-    {
-        UE_LOG(LogWoRCombat, Log, TEXT("[AIDecisionManager] %s's %s aims at its own side (%s), not the enemy it picked (S-125)"), *Actor->GetName(),
-               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData),
-               *GetNameSafe(Action.Targets[0]));
-    }
+    bool bForced = false;
+    FAction Action = BuildTurnAction(Actor, bStunned, bRandomAction, bForced);
 
     const FActionValidationResult Validation = CurrentCombat->ValidateAction(Action);
     if (!Validation.bIsValid)
@@ -426,6 +412,30 @@ void UAIDecisionManager::NoteIfSelfHeal(AActor *Actor, const FAction &Action) co
     }
 }
 
+FAction UAIDecisionManager::BuildTurnAction(AActor *Actor, bool bStunned, bool bRandomAction, bool &bOutForced)
+{
+    FAction Action = bStunned        ? BuildFallbackAction(Actor)
+                     : bRandomAction ? BuildRandomAction(Actor)
+                                     : BuildAction(Actor);
+    bOutForced = !bStunned && !bRandomAction && TryForcedSkill(Actor, Action);  // S-124: a stun or random-skill effect wins; the force waits
+    if (!CurrentCombat)
+    {
+        return Action;
+    }
+    if (ExpandGroupTargets(Action, CurrentCombat->GetLivingEnemies(Actor)))
+    {
+        UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s's %s hits all %d enemies (All count, S-79)"), *Actor->GetName(),
+               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData), Action.Targets.Num());
+    }
+    if (AimOwnSideSkill(Actor, Action, CurrentCombat->GetLivingAllies(Actor)))
+    {
+        UE_LOG(LogWoRCombat, Log, TEXT("[AIDecisionManager] %s's %s aims at its own side (%s), not the enemy it picked (S-125)"), *Actor->GetName(),
+               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData),
+               *GetNameSafe(Action.Targets[0]));
+    }
+    return Action;
+}
+
 bool UAIDecisionManager::AimOwnSideSkill(AActor *Caster, FAction &Action, const TArray<AActor *> &LivingAllies)
 {
     const USkillDataBase *Skill = Action.ActionType == EActionType::Spell     ? Action.SpellData
@@ -437,11 +447,12 @@ bool UAIDecisionManager::AimOwnSideSkill(AActor *Caster, FAction &Action, const 
     }
     const auto OnOwnSide = [Caster, &LivingAllies, Skill](const AActor *Target)
     { return Target == Caster || (Skill->TargetType == ETargetType::Ally && LivingAllies.Contains(Target)); };
-    if (Action.Targets.Num() > 0 && Action.Targets.FilterByPredicate(OnOwnSide).Num() == Action.Targets.Num())
+    const TArray<AActor *> OwnSide = Action.Targets.FilterByPredicate(OnOwnSide);
+    if (OwnSide.Num() > 0 && OwnSide.Num() == Action.Targets.Num())
     {
         return false;
     }
-    Action.Targets = {Caster};
+    Action.Targets = OwnSide.Num() > 0 ? OwnSide : TArray<AActor *>{Caster};  // an enemy in a mixed list drops; none left: the caster
     return true;
 }
 

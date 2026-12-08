@@ -489,15 +489,16 @@ void FAIEnemyRolesSpec::Define()
 			const TArray<AActor *> Allies = Orchestrator->GetLivingAllies(Self);
 			for (int32 Turn = 0; Turn < ROLES_EASY_TURNS; ++Turn)
 			{
-				FAction Action = AI->BuildAction(Self);
-				if (Action.ActionType != EActionType::Spell)
+				const FAction Picked = AI->BuildAction(Self);
+				if (Picked.ActionType != EActionType::Spell)
 				{
 					continue;
 				}
 				++BuffPicks;
-				PickedAtHero += Action.Targets.Contains(Hero);
-				UAIDecisionManager::AimOwnSideSkill(Self, Action, Allies);  // as ExecuteDecision does before it submits
-				AimedAtHero += Action.Targets.Contains(Hero);
+				PickedAtHero += Picked.Targets.Contains(Hero);
+				bool bForced = false;
+				const FAction Action = AI->BuildTurnAction(Self, /*bStunned=*/false, /*bRandomAction=*/false, bForced);  // what ExecuteDecision submits
+				AimedAtHero += Action.ActionType == EActionType::Spell && Action.Targets.Contains(Hero);  // its kit's spells are all buffs
 				SelfBuffOffCaster += Action.SpellData == SelfBuff && Action.Targets != TArray<AActor *>{Self};
 			}
 			TestTrue(TEXT("Easy casts the buffs"), BuffPicks > 0);
@@ -517,6 +518,10 @@ void FAIEnemyRolesSpec::Define()
 			Strike.SpellData->TargetType = ETargetType::Enemy;
 			Strike.Targets = {Hero};
 			TestFalse(TEXT("an Enemy-target spell keeps its enemy"), UAIDecisionManager::AimOwnSideSkill(Self, Strike, Allies));
+			FAction Mixed = OnMate;
+			Mixed.Targets = {Mate, Hero};
+			TestTrue(TEXT("a mixed list drops the enemy"), UAIDecisionManager::AimOwnSideSkill(Self, Mixed, Allies));
+			TestTrue(TEXT("and keeps the teammate"), Mixed.Targets.Num() == 1 && Mixed.Targets[0] == Mate);
 		});
 	});
 
