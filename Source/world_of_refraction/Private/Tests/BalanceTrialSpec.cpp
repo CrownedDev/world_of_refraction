@@ -100,6 +100,11 @@ void FBalanceTrialSpec::Define()
 		Boss.TrialDifficulty = ETrialDifficulty::Medium;
 		Boss.bRollKit = true;
 		const FPlayerPicks Starter = FindRecruit(ECharacterClass::Generic);
+		for (const ESpellElement Element : {ESpellElement::Fire, ESpellElement::Light, ESpellElement::Water})
+		{
+			TestEqual(TEXT("the hub has that Caster Spirit"), FindRecruit(ECharacterClass::Caster, Element).Element, Element);
+		}
+		TestTrue(TEXT("the hub has a Generic Spirit"), Starter.IsSet() && Starter.Class == ECharacterClass::Generic);
 		const TArray<FPlayerPicks> Solo = {Starter};
 		const TArray<FPlayerPicks> Trio = {Starter, FindRecruit(ECharacterClass::Caster, ESpellElement::Fire), FindRecruit(ECharacterClass::Caster, ESpellElement::Light)};
 		const TArray<FPlayerPicks> BossTrio = {Starter, Starter, FindRecruit(ECharacterClass::Caster, ESpellElement::Water)};  // the PIE boss party: starter, Generic and Water Spirits

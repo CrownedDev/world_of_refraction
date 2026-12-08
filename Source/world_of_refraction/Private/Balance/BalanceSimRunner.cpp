@@ -20,6 +20,8 @@
 #include "GAS/WoREffectMirrorComponent.h"
 #include "Party/Party.h"
 #include "Party/PartySessionSubsystem.h"
+#include "Pool/PoolSubsystem.h"
+#include "Trial/TrialRunSubsystem.h"
 #include "Skills/Definitions/AbilityData.h"
 #include "Skills/Definitions/SkillCastEntry.h"
 #include "Skills/Definitions/SpellData.h"
@@ -199,9 +201,20 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 		Seat.bAISeat = true;
 	}
 	UPartySessionSubsystem *PartySession = TestWorld->GetSubsystem<UPartySessionSubsystem>();
-	if (UParty *SessionParty = PartySession && !Seats.IsEmpty() ? PartySession->GetLocalParty() : nullptr)
+	if (UParty *SessionParty = PartySession ? PartySession->GetLocalParty() : nullptr)
 	{
-		SessionParty->Members = Seats;
+		SessionParty->Members = Seats.IsEmpty() ? TArray<FPartyMember>{FPartyMember()} : Seats;  // an archetype fight gets Begin's empty seat back
+	}
+	UPoolSubsystem *Pool = TestWorld->GetSubsystem<UPoolSubsystem>();
+	UTrialRunSubsystem *TrialRun = TestWorld->GetSubsystem<UTrialRunSubsystem>();
+	if (Pool && TrialRun && !Seats.IsEmpty())
+	{
+		Pool->BeginRunLayer();  // S-148: each joins as a run recruit does (D-239): its class kit and the kit's skills for the run (Q-S83)
+		for (const FPartyMember &Seat : Seats)
+		{
+			UE_CLOG(!TrialRun->StartRecruitOnKit(Seat.CharacterData, UPoolSubsystem::GetCharacterKey(Seat)), LogWoR, Warning,
+					TEXT("[BalanceSim] %s did not start on its class kit"), *GetNameSafe(Seat.CharacterData));
+		}
 	}
 	for (const FPartyMember &Seat : Seats)
 	{
@@ -468,11 +481,12 @@ AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data, bool bRollKit, i
 			}
 		}
 		Owned->InitializeFromCharacterData(Data);  // its authored Inventory asset: weapon, spells, loadouts
-		if (PartyMemberId.IsValid())  // S-148: as UCharacterDataComponent does for a party member (D-020, D-223)
+		UCharacterDataComponent *Seated = PartyMemberId.IsValid() ? Actor->FindComponentByClass<UCharacterDataComponent>() : nullptr;
+		if (Seated)  // S-148: as UCharacterDataComponent does for a party member (D-020, D-223)
 		{
-			Actor->FindComponentByClass<UCharacterDataComponent>()->PartyMemberId = PartyMemberId;
-			UE_CLOG(!Owned->DrawSharedGear(), LogWoR, Warning, TEXT("[BalanceSim] %s drew no gear from the pool"), *Data->GetName());
+			Seated->PartyMemberId = PartyMemberId;
 		}
+		UE_CLOG(PartyMemberId.IsValid() && !(Seated && Owned->DrawSharedGear()), LogWoR, Warning, TEXT("[BalanceSim] %s drew no gear from the pool"), *Data->GetName());
 		Loadout->InitializeFromCharacterData(Data, Owned);
 		Loadout->NotifyActiveWeaponChanged();
 	}
@@ -489,10 +503,10 @@ AActor *FBalanceSimRunner::SpawnRealEnemy(UCharacterData *Data, bool bRollKit, i
 	const FCombatLoadout *Active = Inventory && Inventory->SavedLoadouts.IsValidIndex(Inventory->ActiveLoadoutIndex)
 									   ? &Inventory->SavedLoadouts[Inventory->ActiveLoadoutIndex]
 									   : nullptr;
-	UE_LOG(LogWoR, Display, TEXT("[BalanceSim] real enemy %s: boss data %s, weapon %s, innate spells %d, rings %d, usable abilities %d"), *Data->GetName(),
+	UE_LOG(LogWoR, Display, TEXT("[BalanceSim] real enemy %s: boss data %s, weapon %s, innate spells %d, rings %d"), *Data->GetName(),
 		   Actor->FindComponentByClass<UBossPhaseComponent>() ? TEXT("yes") : TEXT("none"),
 		   Active ? *GetNameSafe(Active->PrimaryWeapon.WeaponEntry.Weapon) : TEXT("none"), Active ? Active->InnateSpells.Num() : 0,
-		   Active ? Active->RingLoadout.Num() : 0, Loadout->GetAvailableAbilities().Num());  // S-148
+		   Active ? Active->RingLoadout.Num() : 0);
 	return Actor;
 }
 
@@ -518,6 +532,10 @@ void FBalanceSimRunner::ClearFight()
 	}
 	FightActors.Reset();
 	FightAssets.Reset();
+	if (UPoolSubsystem *Pool = TestWorld ? TestWorld->GetSubsystem<UPoolSubsystem>() : nullptr)
+	{
+		Pool->DiscardRunLayer();  // S-148: a Spirit fight's run kit ends with the fight
+	}
 }
 
 #endif
