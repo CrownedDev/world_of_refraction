@@ -117,6 +117,10 @@ public:
 	EEffectApplicationResult ApplyEffect(AActor *Target, FActiveSkillEffect Effect,
 										 AActor *Source = nullptr, const FString &SourceAbility = TEXT(""), int32 SourceTeam = -1);
 
+	/** S-149c: ApplyEffect for a skill cast's effect; a re-cast of one held from the same source (refreshed or stacked) also sends
+	 *  OnEffectReapplied, so the battle HUD names it again. Gear, on-hit and Defend effects use ApplyEffect and float nothing on a re-apply. */
+	EEffectApplicationResult ApplyCastEffect(AActor *Target, const FActiveSkillEffect &Effect, AActor *Source, const FString &SourceAbility, int32 SourceTeam = -1);
+
 	/**
 	 * Apply multiple effects at once (for abilities with multiple effects)
 	 */
@@ -372,6 +376,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Skill Effects|Events")
 	FOnEffectApplied OnEffectApplied;
 
+	/** S-149c: a skill cast applied an effect held from the same source again (a stack added or its duration refreshed; ApplyCastEffect only) */
+	UPROPERTY(BlueprintAssignable, Category = "Skill Effects|Events")
+	FOnEffectApplied OnEffectReapplied;
+
 	/** Broadcast when effect removed */
 	UPROPERTY(BlueprintAssignable, Category = "Skill Effects|Events")
 	FOnEffectRemoved OnEffectRemoved;
@@ -408,6 +416,8 @@ public:
 	void ApplyTriggeredSkillEffect(AActor *Source, AActor *Target, ESkillEffectType StatusType, ESpellElement Element);
 
 private:
+	bool bApplyingCastEffect = false;  // S-149c: set by ApplyCastEffect while it runs ApplyEffect
+
 
 	TMap<TWeakObjectPtr<AActor>, TArray<FActiveSkillEffect>> ActiveEffects;
 

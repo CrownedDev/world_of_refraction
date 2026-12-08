@@ -196,6 +196,7 @@ void UBattleHUDWidget::Initialise(const TArray<AActor *> &Party, const TArray<AA
 	{
 		BoundEffects = Effects;
 		Effects->OnEffectApplied.AddDynamic(this, &UBattleHUDWidget::HandleEffectApplied);
+		Effects->OnEffectReapplied.AddDynamic(this, &UBattleHUDWidget::HandleEffectApplied);  // S-149c: a re-cast floats the name too
 		Effects->OnEffectRemoved.AddDynamic(this, &UBattleHUDWidget::HandleEffectChanged);
 		Effects->OnEffectStacksChanged.AddDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
 		Effects->OnEffectDurationChanged.AddDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
@@ -409,6 +410,7 @@ void UBattleHUDWidget::Teardown()
 	if (USkillEffectManager *Effects = BoundEffects.Get())
 	{
 		Effects->OnEffectApplied.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectApplied);
+		Effects->OnEffectReapplied.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectApplied);  // S-149c: a re-cast floats the name too
 		Effects->OnEffectRemoved.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectChanged);
 		Effects->OnEffectStacksChanged.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);
 		Effects->OnEffectDurationChanged.RemoveDynamic(this, &UBattleHUDWidget::HandleEffectCountChanged);

@@ -916,7 +916,7 @@ void FBattleHUDSpec::Define()
 			HUD->Teardown();
 		});
 
-		It("S-149b: floats a fight effect's name over the fighter it lands on, not a permanent gear effect's", [this]()
+		It("S-149b, S-149c: floats a fight effect's name over the fighter it lands on, again on a re-cast, not a permanent gear effect's", [this]()
 		{
 			if (!StartDuel())
 			{
@@ -963,6 +963,21 @@ void FBattleHUDSpec::Define()
 			TestTrue(TEXT("in the buff colour"), Shown && Shown->Style.Colour == DamageNumberView::EFFECT_BUFF_COLOUR);
 			TestTrue(TEXT("and it has its badge"), BattleHUDView::MakeEffectBadges(Effects->GetHeldEffects(Hero)).ContainsByPredicate(
 													   [](const FBattleEffectBadge &Badge) { return Badge.Type == ESkillEffectType::HealthRestore; }));
+
+			const auto CountNames = [HUD, &SpringName]()  // S-149c: a re-cast while it runs only refreshes it, and still floats the name
+			{
+				return HUD->GetDamageNumbers().FilterByPredicate(
+					[&SpringName](const FBattleDamageNumber &Number) { return Number.bLive && Number.Style.Text.ToString() == SpringName; }).Num();
+			};
+			const int32 NamesBefore = CountNames();
+			const EEffectApplicationResult Reapplied = Effects->ApplyEffect(Hero, Spring, Hero, SpringName);
+			TestTrue(TEXT("a plain re-apply refreshes or stacks the held effect"),
+					 Reapplied == EEffectApplicationResult::DurationRefreshed || Reapplied == EEffectApplicationResult::StackAdded);
+			TestEqual(TEXT("a re-apply that is not a cast (gear, an on-hit Burn) floats no name"), CountNames(), NamesBefore);
+			const EEffectApplicationResult Recast = Effects->ApplyCastEffect(Hero, Spring, Hero, SpringName);
+			TestTrue(TEXT("the re-cast refreshes or stacks the held effect"),
+					 Recast == EEffectApplicationResult::DurationRefreshed || Recast == EEffectApplicationResult::StackAdded);
+			TestEqual(TEXT("the re-cast floats the name again"), CountNames(), NamesBefore + 1);
 			HUD->Teardown();
 		});
 
