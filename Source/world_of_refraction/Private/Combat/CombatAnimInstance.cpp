@@ -309,8 +309,10 @@ void UCombatAnimInstance::PlayActionMontage(UAnimMontage *Montage, float PlayRat
         UE_LOG(LogTemp, Verbose, TEXT("[CombatAnimInstance] Playing action montage: %s (%.2fs at %.2fx)"),
                *Montage->GetName(), Duration, PlayRate);
 
+        const FAnimMontageInstance *Instance = GetActiveInstanceForMontage(Montage);
+        CurrentActionInstanceId = Instance ? Instance->GetInstanceID() : INDEX_NONE;
         FOnMontageEnded EndDelegate;
-        EndDelegate.BindUObject(this, &UCombatAnimInstance::OnActionMontageEndedInternal);
+        EndDelegate.BindUObject(this, &UCombatAnimInstance::OnActionMontageEndedInternal, CurrentActionInstanceId);
         Montage_SetEndDelegate(EndDelegate, Montage);
     }
     else
@@ -322,8 +324,15 @@ void UCombatAnimInstance::PlayActionMontage(UAnimMontage *Montage, float PlayRat
     }
 }
 
-void UCombatAnimInstance::OnActionMontageEndedInternal(UAnimMontage *Montage, bool bInterrupted)
+void UCombatAnimInstance::OnActionMontageEndedInternal(UAnimMontage *Montage, bool bInterrupted, int32 InstanceId)
 {
+    // S-145: a stopped copy of the same clip (the cast cut 0.5 s after its last hit) ends during the next cast of it; that end is not the new one's
+    if (Montage == CurrentActionMontage && InstanceId != CurrentActionInstanceId)
+    {
+        UE_LOG(LogWoRCombat, Log, TEXT("[CombatAnimInstance] %s: an earlier %s ended under the current one; ignored"), *GetNameSafe(GetOwningActor()),
+               *Montage->GetName());
+        return;
+    }
     if (Montage == CurrentActionMontage)
     {
         UE_LOG(LogTemp, Verbose, TEXT("[CombatAnimInstance] Action montage ended: %s (Interrupted: %s)"),
