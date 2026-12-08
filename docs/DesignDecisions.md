@@ -1853,6 +1853,14 @@ Reference: Loadout v6 was built the same way (S-58 steps 1-5, Q-S58), which kept
 2. **Any apparel the member owns can be upgraded** at the gear Upgrade page (the hub Blacksmith and the run-start rest), one tier for the hub price in Dormant Essence, the same cost as a weapon (`UEconomyService::LevelUpApparel`; `VendorScreenModel.cpp` `GatherUpgradeRows`). Apparel lives only in the pool, so the owner check is the pool record (`GetGearOwner`); another member's apparel is neither listed nor raised. A raised non-kit piece keeps its tier after the run, as a home weapon does (Q-S69 point 3).
 **Reference:** Diablo's classes start in plain basic armour that the player replaces or improves, and Hades' Mirror/Hammer let the player improve what they start with; a basic starting piece that can be raised is the familiar, well-liked pattern. The upgrade price reuses Q-S69's hub prices (Dead Cells' Collector, a stop that spends what you already have).
 
+### D-307 — A Void Market passive refills your starting items at rest spots (2026-12-08)
+**Status:** DECIDED (Crown, 2026-12-08, in chat with the brain after Q-S146: "Maybe that should be a void market purchase I.e gain starting item at rest"; details by the reference-backed default, Crown vetoes) · **Changes:** Q-S146's answer A for a player who owns it · **Job:** S-150 (after S-149)
+1. **Restock** (stand-in name): a new Void Market passive, **1 rank**, a row in `docs/Design/VoidMarketUpgrades.md`. Owned, each rest spot tops every starting item the member brought back up to the amount brought (the D-297.1 pick plus the Void Market's extra supply).
+2. **No free items come home:** the top-ups are run-only; at the run's end a member takes home at most what it brought plus its finds. D-297.5 holds, and D-297.3 ("no free run supplies") holds unless Restock is bought.
+3. **Price:** a stand-in in the range of the other 1-rank passives (`TODO:` tune).
+4. Without it, rest spots restore HP and EP only (Q-S146 A), and the balance work (S-148) assumes no refill.
+**Reference:** Expedition 33's checkpoints refill Healing Tints to their cap; Dead Cells refills the health flask between biomes. Both are well liked because a player can spend potions freely between checkpoints.
+
 ### D-306 — Every class starts the Gate with 1 cell (2026-12-06)
 **Status:** DECIDED (Crown, in chat with the brain: "they should all start at 1 cell for their starting gear so the rank up would allow them to have a full set of 5 cells for a full loadout"; the brain approved the build, 2026-12-06) · **Changes:** D-293.1's budget, Q-S33 point 12 · **Job:** S-33h · **Rule:** ER-65j
 1. **The Gate's cell budget is 1 for every class**, plus the Void Market's **Starting Cells** (4 ranks, +1 each), so at most **5**, the class's loadout budget (`StartKitRules::GATE_BASE_CELLS`, `GetGateCellBudget`, used by `UClassDefaultLoadoutData::MakeStartKit` and `WoRGateKitV5::GetCellBudget`). The budget never goes past the class's (CL-10), so the Gate can't buy more than the run can wear (S-33 PIE check 60: a Resonator bought a weapon and 4 rings and wore 3).
@@ -3637,13 +3645,14 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Notes for Claude:** `UAIDecisionManager::NoteSupportCast` / `CountDownBuffRest` / `IsBuffResting` (`FBuffRest`), `AIConstants::MIN_BUFF_REST_TURNS`; rule PA-35e; spec `WoR.AI.EnemyRoles` (S-142). The GAS read of buff turns is a TODO in `AISystem.md`.
 
 ### Q-S146 — Do rest spots refill potions?
-**Status:** OPEN (needs Crown: the reference-backed answer reverses D-297) · **Raised:** 2026-12-08 (S-146; the brain's PIE: potions are never refilled, `wor.Trial.Rest` restores HP and EP only) · **Blocks:** S-146
+**Status:** ANSWERED (A, Crown 2026-12-08: no refill; D-297 stands) · **Raised:** 2026-12-08 (S-146; the brain's PIE: potions are never refilled, `wor.Trial.Rest` restores HP and EP only) · **Blocks:** — (no S-146 code)
 **Question:** a rest spot rests the party (ER-09b, `WoRRestSpot::Rest`, `TrialRestSpot.cpp:48-85`) but gives no items back. Should it refill consumables? No `docs/Rules/` row covers it, and the deckbuilder (a card game) has no rule for it.
 **Why it is not answered by default:** Expedition 33's flags refill Healing Tints to their cap (well liked: it lets a player spend potions freely between checkpoints), but here it would break D-297: starting items come only from the member's own inventory (D-297.1, `UPoolSubsystem::HoldHomeItems`), there are no free run supplies ("Drop them", D-297.3), and unused items come home (D-297.5, ER-15b). Refilled potions would be free items that then go home.
 **Options:**
 - **A. No refill** (as ruled now). Potions are spent for good; finds and the portal shop restock.
 - **B. Refill to the run's starting count, run-only:** E33's rule. A rest tops each brought kind back up to what the member brought, and the top-up never comes home (only the original stack does). Reverses D-297.3 for rest spots.
 - **C. Refill from the run's finds only:** a rest moves found potions into the fight-item pick up to the starting count. Nothing is made; it only saves the player a menu trip.
+**Answer:** A. Rest spots restore HP and EP only; potions are spent for good, and balance work assumes no refill across the run. Crown's follow-up makes a refill a Void Market purchase: D-307 (S-150).
 **Notes for Claude:** the starting count is `StartKitRules::GetStartItemCap` plus the Void Market's extra supply per picked kind (`PoolRunLayer.cpp:816-824`); a refill hook would go in `WoRRestSpot::Rest` beside `RestMembersWhere`.
 
 ### Q-S134 — Trial run length: boss phases, boss EP, slow and lethal fights
