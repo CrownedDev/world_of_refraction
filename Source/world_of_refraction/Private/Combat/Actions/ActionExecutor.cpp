@@ -5841,7 +5841,10 @@ void UActionExecutor::PlayActionMontageOnActor(AActor *Actor, UAnimMontage *Mont
 		const float NotifySeconds = Burst ? ApproachWarp::GetStretchedSeconds(*Burst, PlainSeconds) : PlainSeconds;  // S-17b
 		if (CN && IsDefendableNotify(*CN) && MontagePhase != EMontagePhase::Approach)  // S-115: a dash's own notifies are no hits
 		{
-			ScheduleDefenseCue(nullptr, NotifySeconds);  // S-17
+			if (MontagePhase != EMontagePhase::Skill || NotifySeconds >= SkillCuesGivenUntil)  // S-136: else cued during the dash
+			{
+				ScheduleDefenseCue(nullptr, NotifySeconds);  // S-17
+			}
 			// S-17c: every impact, not only the first (a multi-hit logs each)
 			if (CN->Family == ECombatNotifyFamily::Impact && !PredictedImpacts.Contains(CN->Index) && GetWorld())
 			{
