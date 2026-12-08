@@ -941,8 +941,14 @@ void FBattleHUDSpec::Define()
 				[](const FBattleDamageNumber &Number) { return Number.bLive && Number.StackIndex == 0; });
 			TestTrue(TEXT("S-118b: the second starts at the base and pushes the first up a row"), First && Second && First->SpawnTime <= Second->SpawnTime);
 			TestTrue(TEXT("styled weak"), Second && Second->Style.Tier == EDamageNumberTier::Weak);
-			HUD->ShowFloatingText(Foe, FCombatHitShown(), DamageNumberView::MakeAttemptStyle(EDefenseAttemptResult::PerfectGuard));
+			const FDamageNumberStyle Word = DamageNumberView::MakeAttemptStyle(EDefenseAttemptResult::PerfectGuard);
+			HUD->ShowFloatingText(Foe, FCombatHitShown(), Word);
 			TestTrue(TEXT("S-118b: a third (a defence word) pushes both up: rows 2, 1, 0"), First && First->StackIndex == 2 && Second && Second->StackIndex == 1);
+			const float WeakRow = Second ? DamageNumberView::GetRowHeight(Second->Style.FontSize) : 0.0f;
+			const float WordRow = DamageNumberView::GetRowHeight(Word.FontSize);
+			TestTrue(TEXT("S-145: each newer one pushes by its own height, so the big weak number clears the row above it"),
+					 First && Second && WeakRow > DamageNumberView::STACK_SPACING && FMath::IsNearlyEqual(First->StackLift, WeakRow + WordRow) &&
+						 FMath::IsNearlyEqual(Second->StackLift, WordRow));
 			constexpr float NEXT_HIT_SECONDS = 0.3f;  // a multi-hit's gap (CrossCut's swings are about this far apart)
 			for (float NewerAge = 0.0f; NewerAge + NEXT_HIT_SECONDS <= DamageNumberView::LIFETIME_SECONDS; NewerAge += DamageNumberView::STEP_SECONDS)
 			{

@@ -514,6 +514,54 @@ void FAIEnemyRolesSpec::Define()
 			TestTrue(TEXT("the other weapon's attack is used too"), OverUnderCount > 0);
 		});
 
+		It("S-145: arms no second wind-up while one is armed (the Tidecaller stacked Tidal Waves)", [this]()
+		{
+			ULoadoutComponent *Tidecaller = SpawnEnemy(ECharacterClass::Generic);
+			AActor *Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			UActionExecutor *Exec = TestWorld->GetSubsystem<UActionExecutor>();
+			if (!TestTrue(TEXT("orchestrator, AI, executor, tidecaller, hero"), Orchestrator && AI && Exec && Tidecaller && Hero))
+			{
+				return;
+			}
+			AActor *Self = Tidecaller->GetOwner();
+			Orchestrator->StartCombat({Hero}, {Self}, EAIDifficulty::Easy);
+			FCombatLoadout *Kit = ActiveLoadoutOf(Self);
+			if (!TestNotNull(TEXT("the tidecaller's loadout"), Kit))
+			{
+				return;
+			}
+			FillActions(Self);
+			UAbilityData *Quick = NewAttack(ROLES_SMALL_DAMAGE);
+			UAbilityData *Wave = NewAttack(ROLES_DAMAGE, ROLES_WINDUP_TURNS);
+			UWeaponData *Main = NewObject<UWeaponData>(GetTransientPackage());
+			UWeaponData *Off = NewObject<UWeaponData>(GetTransientPackage());
+			Held.Emplace(Main);
+			Held.Emplace(Off);
+			Main->WeaponAttack = Quick;
+			Off->WeaponAttack = Wave;
+			Kit->PrimarySlotType = EPrimarySlotType::Weapon;
+			Kit->PrimaryWeapon.WeaponEntry.Weapon = Main;
+			Kit->SecondarySlotType = ESecondarySlotType::Weapon;
+			Kit->SecondaryWeapon.WeaponEntry.Weapon = Off;
+			Tidecaller->NotifyActiveWeaponChanged();
+			if (!TestEqual(TEXT("both attacks are listed"), Tidecaller->GetAllWeaponAttacks().Num(), 2))
+			{
+				return;
+			}
+
+			Exec->OnActionDeferredArmed.Broadcast(Self, AI->MakeSkillAction(Self, Hero, Wave), ROLES_WINDUP_TURNS);
+			int32 WaveCount = 0;
+			int32 QuickCount = 0;
+			for (int32 Turn = 0; Turn < ROLES_EASY_TURNS; ++Turn)
+			{
+				const FAction Action = AI->BuildAction(Self);
+				WaveCount += Action.SkillData == Wave;
+				QuickCount += Action.SkillData == Quick;
+			}
+			TestEqual(TEXT("with one armed, Easy picks no second"), WaveCount, 0);
+			TestEqual(TEXT("it takes its instant attack every time"), QuickCount, ROLES_EASY_TURNS);
+		});
+
 		It("S-125: a Self or Ally buff goes on its own side, never at the hero (the Fire Lord's Heart of Fire)", [this]()
 		{
 			ULoadoutComponent *Caster = SpawnEnemy(ECharacterClass::Caster);

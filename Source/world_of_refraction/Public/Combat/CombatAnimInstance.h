@@ -96,6 +96,8 @@ protected:
     virtual void NativeUpdateAnimation(float DeltaSeconds) override;
 
 private:
+    friend class FCombatAnimInitSpec;
+
     /** Found once with CharacterDataComponent (B-139); never looked up per frame. */
     UPROPERTY(Transient)
     TObjectPtr<ULoadoutComponent> LoadoutComponent;
@@ -130,14 +132,15 @@ private:
     UPROPERTY()
     UStanceData *LastAppliedStance = nullptr;
 
-    /** Called when any action montage ends */
-    UFUNCTION()
-    void OnActionMontageEndedInternal(UAnimMontage *Montage, bool bInterrupted);
+    /** Called when an action montage ends; InstanceId tells a stopped copy of the same clip from the current one (S-145). */
+    void OnActionMontageEndedInternal(UAnimMontage *Montage, bool bInterrupted, int32 InstanceId);
 
     bool bIsPlayingAction = false;
 
     UPROPERTY()
     UAnimMontage *CurrentActionMontage = nullptr;
+
+    int32 CurrentActionInstanceId = INDEX_NONE;
 
     bool bIsPlayingMovement = false;
 

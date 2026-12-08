@@ -1656,12 +1656,14 @@ void UBattleHUDWidget::ShowFloatingText(AActor *Target, const FCombatHitShown &H
 	}
 	// S-118b: the newest starts at the base and pushes the target's live ones up a row: an older one has risen further too, so
 	// it stays a full row above (stacked above them, a new one was caught by the older ones' rise: "14" over "Perfect Guard")
+	const float NewRowHeight = DamageNumberView::GetRowHeight(Style.FontSize);
 	for (int32 Index = 0; Index < DamageNumbers.Num(); ++Index)
 	{
 		FBattleDamageNumber &Other = DamageNumbers[Index];
 		if (Index != SlotIndex && Other.bLive && Other.Target.Get() == Target)
 		{
 			++Other.StackIndex;
+			Other.StackLift += NewRowHeight;
 		}
 	}
 
@@ -1672,6 +1674,7 @@ void UBattleHUDWidget::ShowFloatingText(AActor *Target, const FCombatHitShown &H
 	Number.WorldPoint = Target->GetActorLocation() + FVector(0.0f, 0.0f, Target->GetSimpleCollisionHalfHeight());
 	Number.SpawnTime = World->GetTimeSeconds();
 	Number.StackIndex = 0;
+	Number.StackLift = 0.0f;
 	Number.bLive = true;
 	if (UTextBlock *Text = Number.Text)
 	{
@@ -1748,7 +1751,7 @@ void UBattleHUDWidget::PlaceDamageNumber(FBattleDamageNumber &Number, double Now
 		Text->SetVisibility(ESlateVisibility::Collapsed);
 		return;
 	}
-	const float Lift = DamageNumberView::GetRiseOffset(Age) + Number.StackIndex * DamageNumberView::STACK_SPACING;
+	const float Lift = DamageNumberView::GetRiseOffset(Age) + Number.StackLift;
 	if (UCanvasPanelSlot *CanvasSlot = Cast<UCanvasPanelSlot>(Text->Slot))
 	{
 		CanvasSlot->SetPosition(Point - FVector2D(0.0f, Lift));
