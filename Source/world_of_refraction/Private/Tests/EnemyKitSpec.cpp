@@ -84,6 +84,13 @@ void FEnemyKitSpec::Define()
 		TestTrue(TEXT("a map pawn shows it over the inventory's off hand"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false) == AxeB);
 		TestTrue(TEXT("on the battle stage the inventory's (rolled) off hand"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, true) == InventoryShield);
 		TestNull(TEXT("a Caster holds no pair"), EnemyKitRules::GetShownOffHand(Reaver->EnemyKit, ECharacterClass::Caster));
+		UPrebuiltFindData *FoundAxe = NewObject<UPrebuiltFindData>(GetTransientPackage());
+		FoundAxe->Piece = AxeB;
+		Reaver->EnemyKit.Pieces = {MakePiece(AxeA, EItemTier::F_Tier), MakePiece(FoundAxe, EItemTier::F_Tier)};
+		TestTrue(TEXT("a prebuilt find's axe pairs as its piece"), EnemyKitRules::GetShownOffHand(Reaver->EnemyKit, ECharacterClass::Generic) == AxeB);
+		Reaver->Origin = ECharacterOrigin::Player;
+		TestTrue(TEXT("a player character keeps the inventory's off hand"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false) == InventoryShield);
+		Reaver->Origin = ECharacterOrigin::Enemy;
 
 		UWeaponData *Single = MakeWeapon(EWeaponType::Axe, EWeaponHandling::SingleOnly);
 		Reaver->EnemyKit.Pieces = {MakePiece(AxeA, EItemTier::F_Tier), MakePiece(Single, EItemTier::F_Tier)};
