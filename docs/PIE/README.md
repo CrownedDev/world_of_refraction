@@ -72,6 +72,7 @@ Automated tests (`Scripts/ue/test.sh`) prove the logic. This folder holds what s
 | [S-126](S-126.md) | `fix/S-126-user-color-tint` | The Lateral Cut Wave's slash (`NS_Slash_Stylized`) takes the element's colour | Pending |
 | [S-124](S-124.md) | `fix/S-124-ai-force-skill` | `wor.AI.ForceNextSkill <fighter or enemy index> <skill asset>`: that enemy's next pick is that skill, once | Pending |
 | [S-125](S-125.md) | `fix/S-125-own-side-casts` | An enemy's own buff or heal goes on itself or its side: no defend camera, no defend window, no bolt at the hero | Pending |
+| [S-128](S-128.md) | `fix/S-128-weapon-projectile-window` | A weapon skill's projectile (the Fire Lord's shockwave) lands on arrival with its defence word, guarded or not | Pending |
 | [S-123](S-123.md) | `fix/S-123-turn-timing` | A fighter's Again turn waits until it is home; a spell's cast animation ends 0.5 s after its hit (no 4.5 s still camera) | Pending |
 | [S-109](S-109.md) | `fix/S-109-transition-polish` | Field fade-in at settled exposure (camera cut on the black frames); the entry ease on the real clock; the hub fades in from the run-end loading card; the battle's first draws held behind the shard picture and named in the hitch log | Pending |
 | [S-108](S-108.md) | `feature/S-108-enemy-ai-roles` | Enemy AI for the basic enemies: heals its most-hurt ally under half HP, buffs an ally lacking it, wind-ups valued by landing and never stacked or armed when hurt, a weighted roll among near-best picks; Easy uses every weapon's attack | Pending |

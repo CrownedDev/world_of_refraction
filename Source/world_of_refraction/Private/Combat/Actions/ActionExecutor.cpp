@@ -2426,11 +2426,19 @@ void UActionExecutor::ApplyRemainingImpacts(AActor *Attacker, AActor *Target, FP
 	// Each impact's own no-damage / no-status flags (B1), not the last landed impact's: a spell's from the cast entry
 	// the impact belongs to (SpellImpactPlan's arrival order), an ability's from its hit.
 	const USpellData *ImpactSpell = Ctx.ActionType == EActionType::Spell ? Cast<USpellData>(GetCurrentSkillData()) : nullptr;
+	// S-128: a hit on a defender (a count-based window) gets its word here too, from the close's outcome; a support
+	// spell's timer-close hits (ExpectedImpacts 0) are no attack and get none.
+	UDefenseSystem *AttemptReporter = Ctx.ExpectedImpacts > 0 ? GetDefenseSystem() : nullptr;
+	const EDefenseAttemptResult CloseAttempt = UDefenseSystem::ClassifyAttempt(FDefenseInputMatch(), CloseResult.DefenseType, CloseResult.bSuccess);
 	for (int32 Index = Ctx.ImpactsLanded; Index < ImpactCount; ++Index)
 	{
 		if (!CurrentExecutionContext.IsSet() || !IsTargetAlive(Target))
 		{
 			break; // a kill stops the rest, as at the impact frames (a kill can also end the action)
+		}
+		if (AttemptReporter)
+		{
+			AttemptReporter->ReportImpactAttempt(Target, Attacker, Index, UDefenseSystem::GetDefenseClockSeconds(this), CloseAttempt, 0.0f);
 		}
 		if (Ctx.ActionType == EActionType::Spell)
 		{
@@ -4293,8 +4301,21 @@ void UActionExecutor::DispatchSpellCast(
 	switch (Entry.DeliveryType)
 	{
 	case ESpellDeliveryType::Projectile:
+	{
+		// S-128: the arrivals, not the animation end, land the hits, when the skill's projectiles carry every one of them;
+		// a skill with more hits than projectiles closes at the animation end as before (no wait for the action timeout).
+		int32 ProjectileArrivals = 0;
+		for (const FSkillCastEntry &CastEntry : Skill->CastArray)
+		{
+			ProjectileArrivals += CastEntry.DeliveryType == ESpellDeliveryType::Projectile ? SpellImpactPlan::ArrivalsOf(CastEntry) : 0;
+		}
 		for (AActor *Target : Targets)
 		{
+			FPendingDefenseContext *PDC = CurrentExecutionContext.IsSet() ? CurrentExecutionContext->PendingDefenses.Find(Target) : nullptr;
+			if (PDC && ProjectileArrivals >= PDC->ExpectedImpacts)
+			{
+				PDC->bLandsOnArrival = true;
+			}
 			// First spawn immediate; Count>1 queues the remainder on the
 			// burst chain (BurstInterval stagger, spike-validated).
 			SpawnProjectileActor(Caster, Target, Skill, FinalImpactRadius, FinalVisualScale, FinalDamage, bIsBD, InElement, &Entry, CastEntryIndex);
@@ -4328,6 +4349,7 @@ void UActionExecutor::DispatchSpellCast(
 			}
 		}
 		break;
+	}
 
 	case ESpellDeliveryType::AOE:
 		for (AActor *Target : Targets)
@@ -5714,7 +5736,7 @@ void UActionExecutor::LandFallbackImpacts()
 		return; // spells land their impacts at their arrivals; a window they never reach closes per impact (ApplyRemainingImpacts)
 	}
 	// An ability that fires projectiles (a projectile cast entry) may still have one flying: its impacts are not the
-	// swing's to land. Skipped whole; its window closes as before (reconcile, then ApplyRemainingImpacts).
+	// swing's to land. Skipped whole; its window waits for the arrival (S-128), else the failsafe lands the rest.
 	const USkillDataBase *FallbackSkill = GetCurrentSkillData();
 	if (FallbackSkill && FallbackSkill->CastArray.ContainsByPredicate([](const FSkillCastEntry &Entry)
 		{
