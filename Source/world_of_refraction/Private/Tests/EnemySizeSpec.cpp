@@ -5,6 +5,9 @@
 #include "Misc/AutomationTest.h"
 #include "WoRTestWorld.h"
 #include "Character/CharacterData.h"
+#include "Character/CharacterDataComponent.h"
+#include "Combat/Encounter/EncounterComponent.h"
+#include "Components/SphereComponent.h"
 #include "Combat/Actions/ApproachWarp.h"
 #include "Combat/Grid/CombatGridSubsystem.h"
 #include "Components/CapsuleComponent.h"
@@ -67,6 +70,27 @@ void FEnemySizeSpec::Define()
 		auto Feet = [](const ACharacter *Who) { return static_cast<float>(Who->GetActorLocation().Z) - Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight(); };
 		TestTrue(TEXT("same floor as ours"), FMath::IsNearlyEqual(Feet(Big), Feet(Ours), 0.01f));
 		TestEqual(TEXT("ours is not lifted"), ApproachWarp::GetSizeLift(Ours), 0.0f);
+	});
+
+	It("S-144: a map pawn is as big as it is on the battle stage, feet on the floor; its encounter reach stays the same", [this]()
+	{
+		FWoRTestWorld TestWorld;
+		if (!TestTrue(TEXT("world"), TestWorld.Create())) return;
+		ACharacter *MiniBoss = TestWorld.GetWorld()->SpawnActor<ACharacter>(ACharacter::StaticClass(), FTransform(FVector(0.0f, 0.0f, 100.0f)));
+		if (!TestNotNull(TEXT("map pawn"), MiniBoss)) return;
+		const UCapsuleComponent *Capsule = MiniBoss->GetCapsuleComponent();
+		const float FeetBefore = static_cast<float>(MiniBoss->GetActorLocation().Z) - Capsule->GetScaledCapsuleHalfHeight();
+		UCharacterData *Data = NewObject<UCharacterData>(GetTransientPackage());
+		Data->EnemyScale = 1.25f;
+		FWoRTestWorld::AddComponent<UCharacterDataComponent>(MiniBoss)->CharacterData = Data;
+		const UEncounterComponent *Encounter = FWoRTestWorld::AddComponent<UEncounterComponent>(MiniBoss);  // its BeginPlay runs on the map
+
+		TestEqual(TEXT("its battle size on the map"), static_cast<float>(MiniBoss->GetActorScale3D().X), Data->GetEnemyScale());
+		const float FeetAfter = static_cast<float>(MiniBoss->GetActorLocation().Z) - Capsule->GetScaledCapsuleHalfHeight();
+		TestTrue(TEXT("its feet stay on the floor"), FMath::IsNearlyEqual(FeetAfter, FeetBefore, 0.01f));
+		const USphereComponent *Reach = MiniBoss->FindComponentByClass<USphereComponent>();
+		if (!TestNotNull(TEXT("encounter reach"), Reach)) return;
+		TestTrue(TEXT("its reach is not sized with it"), FMath::IsNearlyEqual(Reach->GetScaledSphereRadius(), Encounter->TriggerRadius, 0.01f));
 	});
 }
 
