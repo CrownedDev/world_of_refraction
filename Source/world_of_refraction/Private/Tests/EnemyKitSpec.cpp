@@ -63,6 +63,37 @@ void FEnemyKitSpec::Define()
 		TestNull(TEXT("no character data: nothing but the inventory's"), EnemyKitRules::GetPawnWeapon(nullptr, nullptr, false));
 	});
 
+	It("S-133c: a map pawn shows its kit's paired off hand (the stage's pairing rule); one weapon or a Warden's sword-and-shield shows none", [this]()
+	{
+		const auto MakeWeapon = [](EWeaponType Type, EWeaponHandling Handling)
+		{
+			UWeaponData *Weapon = NewObject<UWeaponData>(GetTransientPackage());
+			Weapon->WeaponType = Type;
+			Weapon->Handling = Handling;
+			return Weapon;
+		};
+		UWeaponData *AxeA = MakeWeapon(EWeaponType::Axe, EWeaponHandling::SingleOrDual);
+		UWeaponData *AxeB = MakeWeapon(EWeaponType::Axe, EWeaponHandling::SingleOrDual);
+		UWeaponData *InventoryShield = MakeWeapon(EWeaponType::Shield, EWeaponHandling::SingleOnly);
+		URingData *Ring = NewObject<URingData>(GetTransientPackage());
+		UCharacterData *Reaver = NewObject<UCharacterData>(GetTransientPackage());
+		Reaver->Origin = ECharacterOrigin::Enemy;
+		Reaver->CharacterClass = ECharacterClass::Generic;
+		Reaver->EnemyKit.Pieces = {MakePiece(AxeA, EItemTier::F_Tier), MakePiece(Ring, EItemTier::F_Tier), MakePiece(AxeB, EItemTier::F_Tier)};
+		TestTrue(TEXT("two axes that pair: the second in the off hand"), EnemyKitRules::GetShownOffHand(Reaver->EnemyKit, ECharacterClass::Generic) == AxeB);
+		TestTrue(TEXT("a map pawn shows it over the inventory's off hand"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false) == AxeB);
+		TestTrue(TEXT("on the battle stage the inventory's (rolled) off hand"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, true) == InventoryShield);
+		TestNull(TEXT("a Caster holds no pair"), EnemyKitRules::GetShownOffHand(Reaver->EnemyKit, ECharacterClass::Caster));
+
+		UWeaponData *Single = MakeWeapon(EWeaponType::Axe, EWeaponHandling::SingleOnly);
+		Reaver->EnemyKit.Pieces = {MakePiece(AxeA, EItemTier::F_Tier), MakePiece(Single, EItemTier::F_Tier)};
+		TestNull(TEXT("a second weapon that doesn't pair: none"), EnemyKitRules::GetShownOffHand(Reaver->EnemyKit, ECharacterClass::Generic));
+		Reaver->EnemyKit.Pieces = {MakePiece(AxeA, EItemTier::F_Tier)};
+		TestNull(TEXT("one weapon (a Duelist, a Warden's Gladius & Scutum): no kit off hand"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false));
+		Reaver->EnemyKit.Pieces.Reset();
+		TestTrue(TEXT("no kit weapon: the inventory's off hand stays"), EnemyKitRules::GetPawnOffHand(InventoryShield, Reaver, false) == InventoryShield);
+	});
+
 	It("leaves everything to the class, the slots and the zone when nothing is set", [this]()
 	{
 		const FEnemyKit Kit;
