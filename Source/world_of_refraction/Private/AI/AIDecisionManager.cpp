@@ -217,6 +217,13 @@ void UAIDecisionManager::ExecuteDecision()
                *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData), Action.Targets.Num());
     }
 
+    if (AimOwnSideSkill(Actor, Action, CurrentCombat->GetLivingAllies(Actor)))
+    {
+        UE_LOG(LogWoRCombat, Log, TEXT("[AIDecisionManager] %s's %s aims at its own side (%s), not the enemy it picked (S-125)"), *Actor->GetName(),
+               *GetNameSafe(Action.ActionType == EActionType::Spell ? static_cast<UObject *>(Action.SpellData) : Action.SkillData),
+               *GetNameSafe(Action.Targets[0]));
+    }
+
     const FActionValidationResult Validation = CurrentCombat->ValidateAction(Action);
     if (!Validation.bIsValid)
     {
@@ -287,6 +294,25 @@ void UAIDecisionManager::NoteIfSelfHeal(AActor *Actor, const FAction &Action) co
     {
         CurrentCombat->NoteSelfHeal(Actor);
     }
+}
+
+bool UAIDecisionManager::AimOwnSideSkill(AActor *Caster, FAction &Action, const TArray<AActor *> &LivingAllies)
+{
+    const USkillDataBase *Skill = Action.ActionType == EActionType::Spell     ? Action.SpellData
+                                  : Action.ActionType == EActionType::Ability ? Action.SkillData
+                                                                              : nullptr;
+    if (!Caster || !Skill || (Skill->TargetType != ETargetType::Self && Skill->TargetType != ETargetType::Ally))
+    {
+        return false;
+    }
+    const auto OnOwnSide = [Caster, &LivingAllies, Skill](const AActor *Target)
+    { return Target == Caster || (Skill->TargetType == ETargetType::Ally && LivingAllies.Contains(Target)); };
+    if (Action.Targets.Num() > 0 && Action.Targets.FilterByPredicate(OnOwnSide).Num() == Action.Targets.Num())
+    {
+        return false;
+    }
+    Action.Targets = {Caster};
+    return true;
 }
 
 FAction UAIDecisionManager::BuildFallbackAction(AActor *AIActor) const

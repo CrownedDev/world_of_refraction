@@ -80,6 +80,11 @@ public:
     /** S-36: Easy's random spell pick casts a heal (IsHealPick) only at or under HealThreshold, the survival path's gate. */
     static TArray<USpellData *> GetEasySpellPicks(TArray<USpellData *> Spells, float HPFraction, float HealThreshold);
 
+    /** S-125: a Self or Ally skill (its ETargetType) goes on the caster's own side: Self on the caster, Ally on the ally it
+     *  chose, else the caster. Any pick path may have aimed it at an enemy (Easy aimed every non-heal spell there).
+     *  Returns whether the targets changed. */
+    static bool AimOwnSideSkill(AActor *Caster, FAction &Action, const TArray<AActor *> &LivingAllies);
+
     // Q-063b, Q-199
     FAction BuildRandomAction(AActor *Actor) const;
 
