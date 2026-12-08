@@ -2024,8 +2024,46 @@ void UActionExecutor::OnDefenseWindowClosed(AActor *Defender, const FDefenseResu
 		   ImpactsLeftAtClose,
 		   CurrentExecutionContext->GetPendingCount());
 
+	if (Context.ExpectedImpacts > 0 && Context.ImpactsLanded >= Context.ExpectedImpacts && CurrentExecutionContext->AreAllDefensesResolved())
+	{
+		ScheduleSpellRecoveryCut();  // S-123: closed by its own hits, the last one
+	}
 	// Check if all defenses resolved
 	CheckAndFinalizeAsyncAction();
+}
+
+void UActionExecutor::ScheduleSpellRecoveryCut()
+{
+	UWorld *World = GetWorld();
+	if (!World || !CurrentExecutionContext.IsSet() || CurrentExecutionContext->Action.ActionType != EActionType::Spell || !bWaitingForAnimationEnd ||
+		MontagePhase != EMontagePhase::Skill || HasBurstQueued())
+	{
+		return;
+	}
+	const int32 ActionSerial = AsyncActionSerial;
+	World->GetTimerManager().SetTimer(SpellRecoveryCutTimer, FTimerDelegate::CreateWeakLambda(this, [this, ActionSerial]() { CutSpellRecovery(ActionSerial); }),
+									  SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS, false);
+}
+
+void UActionExecutor::CutSpellRecovery(int32 ActionSerial)
+{
+	AActor *Actor = ChainActor.Get();
+	if (ActionSerial != AsyncActionSerial || !bWaitingForAnimationEnd || MontagePhase != EMontagePhase::Skill || !Actor || bArmingRitual)
+	{
+		return;  // the animation already ended, or another action runs
+	}
+	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's %s: every hit has landed; the rest of its cast animation is cut %.1f s after the last"), *Actor->GetName(),
+		   *GetNameSafe(ChainSkill), SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS);
+	if (ChainSkill && ChainSkill->ReturnMontage)
+	{
+		PlayReturnStep(Actor, ChainSkill);  // stops the cast montage itself; the return's end finishes the chain
+		return;
+	}
+	if (UCombatAnimInstance *Anim = GetCombatAnimInstance(Actor))
+	{
+		Anim->StopActionMontage();  // its own end no longer reports (the anim instance has let go of it)
+	}
+	FinishMontageChain(Actor);
 }
 
 void UActionExecutor::ResolveImpactDefense(AActor *Defender, int32 ImpactIndex, double ImpactTime, const FDefenseDifficultyTriple &ImpactDifficulty)
@@ -2479,6 +2517,7 @@ void UActionExecutor::FinalizeAsyncAction()
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(AsyncTimeoutHandle);
+		World->GetTimerManager().ClearTimer(SpellRecoveryCutTimer);  // S-123
 		for (FTimerHandle &H : TelegraphTimerHandles)
 		{
 			World->GetTimerManager().ClearTimer(H);
@@ -2752,6 +2791,7 @@ void UActionExecutor::CancelAsyncAction()
 	if (UWorld *World = GetWorld())
 	{
 		World->GetTimerManager().ClearTimer(AsyncTimeoutHandle);
+		World->GetTimerManager().ClearTimer(SpellRecoveryCutTimer);  // S-123
 		World->GetTimerManager().ClearTimer(BurstTimerHandle);
 		for (FTimerHandle &H : TelegraphTimerHandles)
 		{
@@ -5973,6 +6013,7 @@ void UActionExecutor::OnActionAnimationEnded(UAnimMontage *Montage, bool bInterr
 	case EMontagePhase::Skill:
 	{
 		UE_LOG(LogTemp, Verbose, TEXT("[Montage] Skill ended - advancing to Return"));
+		GetWorld()->GetTimerManager().ClearTimer(SpellRecoveryCutTimer);  // S-123 review: the cast ended by itself; a cut now would start the return twice
 
 		// Stage 1 "later of" close: the hitting animation has ended. Reconcile/close the
 		// count-based melee windows here (the animation is normally the LATER signal, so

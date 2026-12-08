@@ -54,6 +54,8 @@ public:
 
     /** S-122: seconds left of the hit reaction playing now (0 when none), so the next turn's menu waits for it. */
     float GetHitReactionSecondsLeft() const;
+    /** S-123: seconds left of the action montage playing now (0 when none), so a fighter's next turn waits for its own move home. */
+    float GetActionMontageSecondsLeft() const;
 
     /** Check if currently playing any action */
     UFUNCTION(BlueprintPure, Category = "Combat")

@@ -37,6 +37,7 @@
 #include "Combat/Encounter/EncounterData.h"
 #include "Algo/AllOf.h"
 #include "Combat/Grid/CombatGridConstants.h"
+#include "Combat/TurnManager.h"
 
 namespace
 {
@@ -1675,6 +1676,50 @@ void FCombatCameraDirectorSpec::Define()
 		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);
 		TestFalse(TEXT("no hit reaction playing: no hold"), Director->IsTurnStartHeld() || Orchestrator->IsHoldingForArmBeat());
 		TestEqual(TEXT("the request goes out at once"), Recorder->Requested.Num(), RequestsNoHit + 1);
+		Orchestrator->ForceEndCombat(ECombatState::Victory);
+	});
+
+	It("S-123: a fighter acting again waits until it is home: no menu request while it still moves home", [this]()
+	{
+		constexpr float HOME_MOVE_SECONDS = 0.5f;
+		UCombatCameraDirector *Director = Orchestrator ? Orchestrator->GetCameraDirector() : nullptr;
+		UTurnManager *TurnManager = TestWorld->GetSubsystem<UTurnManager>();
+		UBossCinematicRecorder *Recorder = NewObject<UBossCinematicRecorder>(GetTransientPackage());
+		APlayerController *Viewer = TestWorld->GetWorld() ? TestWorld->GetWorld()->SpawnActor<APlayerController>() : nullptr;
+		if (!TestTrue(TEXT("setup"), Director && TurnManager && Viewer && Hero && Foe))
+		{
+			return;
+		}
+		TStrongObjectPtr<UBossCinematicRecorder> HeldRecorder(Recorder);
+		Viewer->SetAsLocalPlayerController();
+		Orchestrator->StartCombat({Hero}, {Foe});
+		Director->SetViewerForTests(Viewer);
+		ON_SCOPE_EXIT
+		{
+			Director->SetViewerForTests(nullptr);
+			Director->SetHomeMoveSecondsForTests({});
+		};
+		Recorder->Listen(Director);
+		Recorder->ListenRequests(Orchestrator);
+		if (!TestTrue(TEXT("the hero's turn"), Orchestrator->GetCurrentActor() == Hero))
+		{
+			return;
+		}
+
+		TurnManager->GrantBonusTurn(Hero);
+		Director->SetHomeMoveSecondsForTests(HOME_MOVE_SECONDS);  // its return animation still plays
+		const int32 RequestsBefore = Recorder->Requested.Num();
+		Orchestrator->OnActionCompleted();
+		TestWorld->Tick(BEAT_TEST_SETTLE_TICKS);
+		TestTrue(TEXT("the hero acts again"), Orchestrator->GetCurrentActor() == Hero);
+		TestTrue(TEXT("the camera holds its turn start"), Director->IsTurnStartHeld());
+		TestTrue(TEXT("its request is held"), Orchestrator->IsHoldingForArmBeat());
+		TestEqual(TEXT("no menu while it still moves home"), Recorder->Requested.Num(), RequestsBefore);
+
+		Director->SetHomeMoveSecondsForTests(0.0f);  // home
+		TestWorld->Tick(BEAT_TEST_TICKS_PAST_BEAT);
+		TestFalse(TEXT("the turn start has played"), Director->IsTurnStartHeld());
+		TestEqual(TEXT("the menu request went out once"), Recorder->Requested.Num(), RequestsBefore + 1);
 		Orchestrator->ForceEndCombat(ECombatState::Victory);
 	});
 

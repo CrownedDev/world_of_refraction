@@ -1729,6 +1729,10 @@ void UBattleHUDWidget::StepDamageNumbers()
 
 void UBattleHUDWidget::PlaceDamageNumber(FBattleDamageNumber &Number, double Now)
 {
+	if (const AActor *Target = Number.Style.bFollowsTarget ? Number.Target.Get() : nullptr)
+	{
+		Number.WorldPoint = Target->GetActorLocation() + FVector(0.0f, 0.0f, Target->GetSimpleCollisionHalfHeight());
+	}
 	UTextBlock *Text = Number.Text;
 	if (!Text)
 	{
