@@ -124,6 +124,7 @@ private:
     friend class FInfusionSameElementStackSpec;
     friend class FHealingStoneSpec;
     friend class FPotionsSpec;
+    friend class FAIDefenseChoiceSpec;
     friend class USpellDataDebug;
 
     // D-064
