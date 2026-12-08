@@ -617,7 +617,12 @@ void UBattleHUDWidget::HandleDefenseAttempt(AActor *Defender, AActor *Attacker, 
 	const bool bParty = Cards.ContainsByPredicate([Defender](const FBattleHUDCard &Card) { return Card.bParty && Card.Actor.Get() == Defender; });
 	if (bParty)
 	{
-		ShowFloatingText(Defender, FCombatHitShown(), DamageNumberView::MakeAttemptStyle(Result));
+		FDamageNumberStyle Style = DamageNumberView::MakeAttemptStyle(Result);
+		if (const UDefenseSystem *Defense = BoundDefense.Get())
+		{
+			Style.Text = Defense->GetShownAttemptName(Defender, Result);  // S-152: Guarding while Defend holds
+		}
+		ShowFloatingText(Defender, FCombatHitShown(), Style);
 	}
 }
 

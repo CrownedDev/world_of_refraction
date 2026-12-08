@@ -11,6 +11,7 @@
 #include "HAL/PlatformTime.h"
 #include "WoRLog.h"
 #include "WoRGameNames.h"
+#include "Skills/Effects/SkillEffectManager.h"
 #include "Combat/CombatAnimInstance.h"
 #include "Character/CharacterData.h"
 #include "Loadout/LoadoutComponent.h"
@@ -555,8 +556,15 @@ bool UDefenseSystem::TakeLatePress(AActor *Defender, double PressTime)
 void UDefenseSystem::AnnounceAttempt(AActor *Defender, AActor *Attacker, int32 ImpactIndex, EDefenseAttemptResult Result, float TimingSeconds)
 {
 	UE_LOG(LogTemp, Log, TEXT("[Defense] impact %d on %s from %s: %s (%+.3f s before the impact)"), ImpactIndex, *GetNameSafe(Defender),
-		   *GetNameSafe(Attacker), *WoRGameNames::GetDefenseAttemptName(Result).ToString(), TimingSeconds);  // S-118b: the shown word
+		   *GetNameSafe(Attacker), *GetShownAttemptName(Defender, Result).ToString(), TimingSeconds);  // S-118b: the shown word
 	OnDefenseAttemptResolved.Broadcast(Defender, Attacker, Result, ImpactIndex, TimingSeconds);
+}
+
+FText UDefenseSystem::GetShownAttemptName(AActor *Defender, EDefenseAttemptResult Result) const
+{
+	const USkillEffectManager *Effects = Result == EDefenseAttemptResult::NoDefence ? WoRFight::Get<USkillEffectManager>(this) : nullptr;
+	const bool bHoldsDefend = Effects && Effects->HasEffectByID(Defender, CombatConstants::DEFEND_EFFECT_ID);
+	return bHoldsDefend ? WoRGameNames::GetGuardingName() : WoRGameNames::GetDefenseAttemptName(Result);
 }
 
 void UDefenseSystem::ApplyParryReflect(AActor *Attacker, AActor *Defender, int32 ReflectedDamage)
