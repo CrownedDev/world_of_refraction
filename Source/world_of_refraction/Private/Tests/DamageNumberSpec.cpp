@@ -120,6 +120,11 @@ void FDamageNumberSpec::Define()
 
 	It("starts a new number above the highest live one on its target (review)", [this]()
 	{
+		TestEqual(TEXT("S-145: a base-size row is the old spacing"), DamageNumberView::GetRowHeight(DamageNumberView::BASE_FONT_SIZE), DamageNumberView::STACK_SPACING);
+		const int32 BigHit = FMath::RoundToInt(DamageNumberView::BASE_FONT_SIZE * DamageNumberView::MAX_SCALE);
+		TestTrue(TEXT("S-145: a big hit's row is as much taller as its font"),
+				 FMath::IsNearlyEqual(DamageNumberView::GetRowHeight(BigHit), DamageNumberView::STACK_SPACING * BigHit / DamageNumberView::BASE_FONT_SIZE));
+		TestEqual(TEXT("S-145: a small word keeps a full row"), DamageNumberView::GetRowHeight(DamageNumberView::BASE_FONT_SIZE / 2), DamageNumberView::STACK_SPACING);
 		TestEqual(TEXT("none up: row 0"), DamageNumberView::NextStackIndex({}), 0);
 		TestEqual(TEXT("rows 0 and 1 up: row 2"), DamageNumberView::NextStackIndex({0, 1}), 2);
 		TestEqual(TEXT("row 0 expired, row 1 still up: row 2, not 1"), DamageNumberView::NextStackIndex({1}), 2);
