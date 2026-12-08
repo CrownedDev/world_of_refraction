@@ -359,6 +359,9 @@ void FAIEnemyRolesSpec::Define()
 			FAction Heal;
 			TestTrue(TEXT("resting, it still heals a hurt ally"), AI->IsBuffResting(Self) && AI->TrySupportBranch(Self, Warden, Heal));
 			TestTrue(TEXT("with the heal"), Heal.SpellData == Mend && Heal.Targets.Num() == 1 && Heal.Targets[0] == Ally->GetOwner());
+
+			AI->SetCombatOrchestrator(Orchestrator);
+			TestFalse(TEXT("a new fight starts with no rest (turn numbers restart)"), AI->IsBuffResting(Self));
 		});
 	});
 

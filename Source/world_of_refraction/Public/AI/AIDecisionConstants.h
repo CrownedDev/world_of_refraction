@@ -85,6 +85,8 @@ namespace AIConstants
     // S-108b: 0 (was 1). A buff ticks at the end of the turn it is cast, so a 2-turn Rally had 1 left on the caster's next
     // turn and was recast every turn; any turn left now counts as held.
     constexpr int32 ALLY_BUFF_REFRESH_TURNS_LEFT = 0;
+    // S-142: a buff cast rests its caster's buffs at least this many own turns (a permanent buff, Duration 0, still rests one).
+    constexpr int32 MIN_BUFF_REST_TURNS = 1;
     // S-108: Medium and up roll by score among the skills within this share of the top score.
     constexpr float NEAR_BEST_SCORE_SHARE = 0.15f;
 

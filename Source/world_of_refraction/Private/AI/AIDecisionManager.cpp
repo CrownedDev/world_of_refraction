@@ -144,6 +144,7 @@ void UAIDecisionManager::SetCombatOrchestrator(ACombatOrchestrator *Orchestrator
 {
     CurrentCombat = Orchestrator;
     ResetActedThisTurn();
+    BuffRests.Reset();  // S-142: turn numbers restart each fight
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] Combat orchestrator set"));
 }
 
@@ -158,6 +159,7 @@ void UAIDecisionManager::ClearCombatOrchestrator()
     ResetActedThisTurn();
     ForcedSkillActor.Reset();  // S-124: a force on a fighter that never acted does not carry into the next fight
     ForcedSkill = nullptr;
+    BuffRests.Reset();  // S-142: a rest does not carry into the next fight
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] Combat orchestrator cleared"));
 }
 
@@ -295,7 +297,7 @@ void UAIDecisionManager::NoteSupportCast(const AActor *Actor, const FAction &Act
     {
         return;
     }
-    int32 Lasts = 1;  // a permanent buff (Duration 0) still rests a turn
+    int32 Lasts = AIConstants::MIN_BUFF_REST_TURNS;
     for (const FSkillEffect &Effect : Skill->GetAllEffects())
     {
         for (const FSkillEffectPayload &Payload : Effect.Payloads)
