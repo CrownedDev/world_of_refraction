@@ -3648,3 +3648,4 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 - Sim: `WoR.Balance.Sim.Trial` (`WOR_BALANCE=quick`).
 - Follow-up: the Breaker's HeavyStrike stalls headless in the sim ("waiting on an async action"), so 3 of 10 T2 fights never finish.
 - Phase dialogue stays deferred (B-194).
+- The Ember was never a healer: it lasted because the pair's Mini-boss team rank gave both members x4 HP. S-141 adds `UEncounterData::MiniBossMember`, which the editor sets to the Warden on `DA_Encounter_V_WardenEmber`, so the Ember is Normal. A `MiniBossForm` would have done the same, but it registers a player form on the Forms screen.
