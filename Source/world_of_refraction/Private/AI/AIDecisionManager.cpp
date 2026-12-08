@@ -1592,6 +1592,11 @@ FAction UAIDecisionManager::BuildAction_Smart(AActor *AIActor, ULoadoutComponent
         return Action;
     }
 
+    if (TryGuardLethalWindUp(AIActor, *CharComp, Action))
+    {
+        return Action;
+    }
+
     if (TryCleanseBranch(AIActor, Loadout, Action))
     {
         UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s chose cleanse action"), *AIActor->GetName());
@@ -1632,6 +1637,38 @@ bool UAIDecisionManager::IsFoeWindUpArmed(AActor *Actor) const
 {
     return CurrentCombat && CurrentCombat->GetLivingEnemies(Actor).ContainsByPredicate(
                                 [this](const AActor *Foe) { return CurrentCombat->HasArmedSkill(Foe); });
+}
+
+bool UAIDecisionManager::IsLethalWindUpGuardable(AActor *Actor)
+{
+    if (!CurrentCombat || !Actor)
+    {
+        return false;
+    }
+    // shortcut: an estimate, not the fire-time hit (no presses, multi-hit split or stat changes before it lands; PA-35g)
+    int32 Incoming = 0;
+    for (const FDeferredActivation &Armed : CurrentCombat->GetArmedHitsLandingBeforeNextTurn(Actor))
+    {
+        Incoming += EstimateActionDamage(Armed.Caster, Actor, Armed.Action);
+    }
+    const int32 HP = GetCurrentHP(Actor);
+    const float GuardedShare = 1.0f - CombatConstants::DEFEND_DAMAGE_TAKEN_DOWN_PERCENT / CombatConstants::STAT_PERCENT_DIVISOR;
+    return Incoming >= HP && FMath::RoundToInt(Incoming * GuardedShare) < HP;
+}
+
+bool UAIDecisionManager::TryGuardLethalWindUp(AActor *AIActor, const UCharacterDataComponent &CharComp, FAction &OutAction)
+{
+    const USkillEffectManager *Effects = GetSkillEffectManager();
+    const bool bHoldsDefend = Effects && Effects->HasEffectByID(AIActor, CombatConstants::DEFEND_EFFECT_ID);
+    if (bHoldsDefend || !ActionPipsRules::CanUseCategory(EWoRActionCategory::Defend, CharComp.GetTurnActionUse()) ||
+        !IsLethalWindUpGuardable(AIActor))
+    {
+        return false;
+    }
+    OutAction = FAction();
+    OutAction.ActionType = EActionType::Defend;
+    UE_LOG(LogTemp, Log, TEXT("[AIDecisionManager] %s defends: an armed wind-up at it would kill it, guarded it lives (S-155)"), *AIActor->GetName());
+    return true;
 }
 
 bool UAIDecisionManager::CanAllyHeal(AActor *Actor)

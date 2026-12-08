@@ -1203,6 +1203,31 @@ bool ACombatOrchestrator::HasArmedSkill(const AActor *Caster) const
 	return false;
 }
 
+TArray<FDeferredActivation> ACombatOrchestrator::GetArmedHitsLandingBeforeNextTurn(const AActor *Target) const
+{
+	TArray<FDeferredActivation> Landing;
+	if (!Target || !TurnManagerRef || DeferredPayloads.IsEmpty())
+	{
+		return Landing;
+	}
+	const TArray<AActor *> Foes = GetLivingEnemies(const_cast<AActor *>(Target));
+	for (const FPreviewTurnEntry &Turn : TurnManagerRef->PreviewTurnOrder(CombatConstants::TURN_BELT_HORIZON))
+	{
+		if (Turn.Type == ETurnType::Normal && Turn.Actor == Target)
+		{
+			break;  // its next turn ends its Defend before anything later lands
+		}
+		const FDeferredActivation *Armed = Turn.Type == ETurnType::Execution ? DeferredPayloads.Find(Turn.PayloadId) : nullptr;
+		const USkillDataBase *Skill = Armed ? WoRSkillAbilities::GetActionSkill(Armed->Action) : nullptr;
+		const bool bAtAllFoes = Skill && Skill->TargetType == ETargetType::Enemy && Skill->TargetCount == ETargetCount::All;
+		if (Armed && Foes.Contains(Armed->Caster) && (bAtAllFoes || Armed->Action.Targets.Contains(Target)))
+		{
+			Landing.Add(*Armed);
+		}
+	}
+	return Landing;
+}
+
 void ACombatOrchestrator::NoteBossTurnStart(AActor *Actor)
 {
 	BossTurnDamage.Reset();
