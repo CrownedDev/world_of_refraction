@@ -1,0 +1,126 @@
+// S-134: how long the slice trial's fights run, on the real V roster and Fire Lord, for a solo hero
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Misc/AutomationTest.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "Balance/BalanceArchetypes.h"
+#include "Balance/BalanceSimRunner.h"
+#include "Character/CharacterData.h"
+#include "Combat/CombatConstants.h"
+#include "Inventory/InventoryData.h"
+#include "Skills/Definitions/AbilityData.h"
+#include "Skills/Definitions/SpellData.h"
+
+namespace
+{
+	constexpr int32 TRIAL_SIM_FIGHTS = 10;
+	constexpr int32 TRIAL_SIM_BASE_SEED = 13400;
+	const TCHAR *TRIAL_SIM_SKIP_MESSAGE = TEXT("SKIPPED: the trial sim runs only with -WoRBalance=<preset> (WOR_BALANCE=quick; D-140)");
+	const FName TRIAL_SIM_HERO(TEXT("P-EarlyGenericF"));
+	const TCHAR *TRIAL_SIM_DUELIST = TEXT("/Game/Data/Enemy/DA_Enemy_V_Duelist.DA_Enemy_V_Duelist");
+	const TCHAR *TRIAL_SIM_BREAKER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Breaker.DA_Enemy_V_Breaker");
+	const TCHAR *TRIAL_SIM_WARDEN = TEXT("/Game/Data/Enemy/DA_Enemy_V_Warden.DA_Enemy_V_Warden");
+	const TCHAR *TRIAL_SIM_EMBER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Ember.DA_Enemy_V_Ember");
+	const TCHAR *TRIAL_SIM_REAVER = TEXT("/Game/Data/Enemy/DA_Enemy_V_Reaver.DA_Enemy_V_Reaver");
+
+	FBalanceMatchup TrialFight(const TCHAR *Id, EEncounterRank Rank, const FString &First, TArray<FString> More = {})
+	{
+		FBalanceMatchup Matchup;
+		Matchup.Id = FName(Id);
+		Matchup.Party = {TRIAL_SIM_HERO};
+		Matchup.Rank = Rank;
+		Matchup.Difficulty = EAIDifficulty::Medium;
+		Matchup.TrialDifficulty = ETrialDifficulty::Medium;
+		Matchup.EnemyAsset = First;
+		Matchup.MoreEnemyAssets = MoveTemp(More);
+		Matchup.bRollKit = true;
+		return Matchup;
+	}
+}
+
+BEGIN_DEFINE_SPEC(FBalanceTrialSpec, "WoR.Balance.Sim.Trial", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
+END_DEFINE_SPEC(FBalanceTrialSpec)
+
+void FBalanceTrialSpec::Define()
+{
+	It("plays the slice trial's five fights for a solo F-tier Generic on Medium and reports turns, rounds and wins", [this]()
+	{
+		FString Preset;
+		if (!FParse::Value(FCommandLine::Get(), TEXT("WoRBalance="), Preset))
+		{
+			AddWarning(TRIAL_SIM_SKIP_MESSAGE);
+			return;
+		}
+		FBalanceMatchup Boss = BalanceArchetypes::FireLordMatchup();
+		Boss.Id = TEXT("Trial5-FireLord");
+		Boss.Party = {TRIAL_SIM_HERO};
+		Boss.Difficulty = EAIDifficulty::Medium;
+		Boss.TrialDifficulty = ETrialDifficulty::Medium;
+		Boss.bRollKit = true;
+		const TArray<FBalanceMatchup> Fights = {
+			TrialFight(TEXT("Trial1-Duelist"), EEncounterRank::Normal, TRIAL_SIM_DUELIST),
+			TrialFight(TEXT("Trial2-BreakerDuelist"), EEncounterRank::Normal, TRIAL_SIM_BREAKER, {TRIAL_SIM_DUELIST}),
+			TrialFight(TEXT("Trial3-WardenEmber"), EEncounterRank::MiniBoss, TRIAL_SIM_WARDEN, {TRIAL_SIM_EMBER}),
+			TrialFight(TEXT("Trial4-Reaver"), EEncounterRank::Normal, TRIAL_SIM_REAVER),
+			Boss};
+
+		FBalanceSimRunner Runner;
+		if (!TestTrue(TEXT("runner started"), Runner.Begin())) return;
+		for (const FBalanceMatchup &Fight : Fights)
+		{
+			TArray<FString> Assets = {Fight.EnemyAsset};
+			Assets.Append(Fight.MoreEnemyAssets);
+			for (const FString &Asset : Assets)
+			{
+				const UCharacterData *Data = LoadObject<UCharacterData>(nullptr, *Asset);
+				if (TestNotNull(*FString::Printf(TEXT("%s loads"), *Asset), Data))
+				{
+					AddInfo(FString::Printf(TEXT("%s: %s MaxHealth %d (before rank and tier)"), *Fight.Id.ToString(), *Data->Name, Data->MaxHealth));
+				}
+			}
+			const TArray<FBalanceFightRecord> Records = Runner.RunMatchup(Fight, TRIAL_SIM_FIGHTS, TRIAL_SIM_BASE_SEED);
+			int32 Wins = 0, Turns = 0, PartyTurns = 0, Rounds = 0, NoEnemyTurn = 0;
+			for (const FBalanceFightRecord &Record : Records)
+			{
+				AddInfo(Record.ToString());
+				for (int32 Enemy = 0; Enemy < Record.EnemyMaxEP.Num(); ++Enemy)
+				{
+					AddInfo(FString::Printf(TEXT("  enemy %d EP: max %d, lowest %d, end %d"), Enemy, Record.EnemyMaxEP[Enemy], Record.EnemyLowestEP[Enemy],
+											Record.EnemyEndEP[Enemy]));
+				}
+				TestNotEqual(*Record.ToString(), Record.Outcome, EBalanceFightOutcome::Stalled);
+				Wins += Record.Outcome == EBalanceFightOutcome::PartyWon ? 1 : 0;
+				Turns += Record.Turns;
+				PartyTurns += Record.PartyTurns;
+				Rounds += Record.Rounds;
+				NoEnemyTurn += Record.Turns == Record.PartyTurns ? 1 : 0;
+			}
+			const float N = FMath::Max(1, Records.Num());
+			AddInfo(FString::Printf(TEXT("%s: won %d of %d; mean turns %.1f (hero %.1f, enemies %.1f), rounds %.1f; %d ended before any enemy turn"),
+									*Fight.Id.ToString(), Wins, Records.Num(), Turns / N, PartyTurns / N, (Turns - PartyTurns) / N, Rounds / N, NoEnemyTurn));
+		}
+		Runner.End();
+	});
+
+	It("reports the Fire Lord's EP pool, turn-start refill and kit costs", [this]()
+	{
+		const FString Asset = BalanceArchetypes::FireLordMatchup().EnemyAsset;
+		UCharacterData *Data = LoadObject<UCharacterData>(nullptr, *Asset);
+		if (!TestNotNull(TEXT("the Fire Lord loads"), Data) || !TestNotNull(TEXT("it has an inventory"), Data->Inventory)) return;
+		const int32 MaxEP = Data->CalculateMaxEnergy();
+		AddInfo(FString::Printf(TEXT("Fire Lord: class %s, MaxEnergy sub-stat %d, max EP %d (asset, before rank and tier), turn-start refill %.0f%%"),
+								*UEnum::GetValueAsString(Data->CharacterClass), Data->MaxEnergy, MaxEP, CombatConstants::TURN_START_EP_SHARE_OF_MAX * 100.0f));
+		for (USpellData *Spell : Data->Inventory->Spells)
+		{
+			if (Spell) AddInfo(FString::Printf(TEXT("  spell %s: %d EP"), *Spell->GetName(), Spell->CalculateEnergyCost(Data)));
+		}
+		for (UAbilityData *Ability : Data->Inventory->Abilities)
+		{
+			if (Ability) AddInfo(FString::Printf(TEXT("  ability %s: %d EP"), *Ability->GetName(), Ability->CalculateEnergyCost(Data, false)));
+		}
+	});
+}
+
+#endif

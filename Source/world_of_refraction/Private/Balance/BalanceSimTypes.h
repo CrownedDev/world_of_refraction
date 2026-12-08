@@ -47,6 +47,10 @@ struct FBalanceMatchup
 	ETrialDifficulty TrialDifficulty = ETrialDifficulty::Medium;
 	/** S-91: a real enemy's CharacterData path (its loadout and boss phases); empty fights the Enemy archetype. */
 	FString EnemyAsset;
+	/** S-134: more real enemies (CharacterData paths) fought beside EnemyAsset's, as a mixed encounter. */
+	TArray<FString> MoreEnemyAssets;
+	/** S-134: each real enemy wears its rolled kit (its always-has pieces; empty pool) as the battle stage does (BattleGameMode). */
+	bool bRollKit = false;
 };
 
 enum class EBalanceFightOutcome : uint8
@@ -77,6 +81,10 @@ struct FBalanceFightRecord
 	TArray<int32> DamageSequence;
 	TArray<int32> PartyUncritHits;
 	TArray<int32> PartyCritHits;
+	/** S-134: per enemy, in spawn order: max EP, the lowest EP it reached, and its EP at the end. */
+	TArray<int32> EnemyMaxEP;
+	TArray<int32> EnemyLowestEP;
+	TArray<int32> EnemyEndEP;
 
 	bool operator==(const FBalanceFightRecord &Other) const
 	{
