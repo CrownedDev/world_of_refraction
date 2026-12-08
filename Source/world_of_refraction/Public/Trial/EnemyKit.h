@@ -107,6 +107,9 @@ namespace EnemyKitRules
 	/** S-133: the first always-has weapon (a prebuilt find's piece too), shown by a map pawn that has no rolled kit; null if none,
 	 *  or if the class or the kit's kinds allow no weapon. */
 	WORLD_OF_REFRACTION_API UWeaponData *GetShownWeapon(const FEnemyKit &Kit, ECharacterClass Class);
+	/** S-133b: the weapon a pawn holds. An enemy with no rolled kit (a map pawn; its inventory loadout is a shared placeholder)
+	 *  shows its kit's weapon when the kit has one; a party member, and an enemy on the battle stage (kit rolled), keep InventoryWeapon. */
+	WORLD_OF_REFRACTION_API UWeaponData *GetPawnWeapon(UWeaponData *InventoryWeapon, const UCharacterData *Data, bool bHasRolledKit);
 	WORLD_OF_REFRACTION_API int32 GetMostGear(const FEnemyKit &Kit, ECharacterClass Class);
 	WORLD_OF_REFRACTION_API int32 GetMostOfKind(const FEnemyKit &Kit, ECharacterClass Class, EEnemyKitKind Kind);
 	WORLD_OF_REFRACTION_API bool AllowsKind(const FEnemyKit &Kit, EEnemyKitKind Kind);

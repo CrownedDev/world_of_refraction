@@ -263,6 +263,7 @@ void FEnemyKitRollSpec::Define()
 		UInventoryComponent *Inventory = NewObject<UInventoryComponent>(GetTransientPackage());
 		Inventory->SetRolledKit(Kit);
 		Inventory->InitializeFromCharacterData(Enemy);
+		TestTrue(TEXT("S-133b: still counts as rolled once the kit is worn (the weapon mesh keeps the rolled weapon on the stage)"), Inventory->HasRolledKit());
 		if (!TestEqual(TEXT("one loadout"), Inventory->SavedLoadouts.Num(), 1))
 		{
 			return;

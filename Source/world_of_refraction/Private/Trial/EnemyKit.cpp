@@ -34,6 +34,16 @@ namespace
 	}
 }
 
+UWeaponData *EnemyKitRules::GetPawnWeapon(UWeaponData *InventoryWeapon, const UCharacterData *Data, bool bHasRolledKit)
+{
+	if (!Data || Data->IsPlayerOrigin() || bHasRolledKit)
+	{
+		return InventoryWeapon;
+	}
+	UWeaponData *KitWeapon = GetShownWeapon(Data->EnemyKit, Data->CharacterClass);
+	return KitWeapon ? KitWeapon : InventoryWeapon;
+}
+
 UWeaponData *EnemyKitRules::GetShownWeapon(const FEnemyKit &Kit, ECharacterClass Class)
 {
 	if (GetMostOfKind(Kit, Class, EEnemyKitKind::Weapon) == 0)

@@ -3127,6 +3127,7 @@ void UInventoryComponent::InitializeFromInventoryAsset(UCharacterData *Character
 void UInventoryComponent::SetRolledKit(const FRolledEnemyKit &Kit)
 {
     RolledKit = MakeShared<FRolledEnemyKit>(Kit);
+    bKitRolled = true;
 }
 
 void UInventoryComponent::ApplyRolledKit(const UCharacterData &CharacterData, const FRolledEnemyKit &Kit)
