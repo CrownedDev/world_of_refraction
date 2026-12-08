@@ -1740,8 +1740,7 @@ void USkillEffectManager::ApplyEffectLogic(AActor *Actor, FActiveSkillEffect &Ef
 			FTickMathInputs Inputs;
 			Inputs.Value = Value;
 			Inputs.HealingReceivedPercent = GetTotalStatModifier(Actor, ESkillEffectType::HealingReceivedBuff);
-			const int32 HealAmount = WoRTickMath::GetHotTickHeal(Inputs);
-			CharComp->ServerHeal(HealAmount);
+			const int32 HealAmount = CharComp->ServerHeal(WoRTickMath::GetHotTickHeal(Inputs));  // S-135: after the boss cap
 			BroadcastHealing(Effect.SourceActor.Get(), Actor, HealAmount);
 			UE_LOG(LogWoREffects, Verbose, TEXT("[SkillEffectManager] %s healed %d from %s"),
 				   *Actor->GetName(), HealAmount, *Effect.EffectName);
@@ -2670,9 +2669,9 @@ int32 USkillEffectManager::HealActor(AActor *Recipient, int32 Amount, AActor *He
 	{
 		return 0;
 	}
-	Comp->ServerHeal(Healed);
-	BroadcastHealing(Healer, Recipient, Healed);
-	return Healed;
+	const int32 Landed = Comp->ServerHeal(Healed);  // S-135: the popup and OnHealingDone show the heal after the boss cap
+	BroadcastHealing(Healer, Recipient, Landed);
+	return Landed;
 }
 
 void USkillEffectManager::BroadcastHealing(AActor *Healer, AActor *Recipient, int32 Amount) const
