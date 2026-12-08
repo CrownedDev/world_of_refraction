@@ -45,6 +45,7 @@ namespace
 	constexpr int32 ROLES_EASY_TURNS = 60;
 	constexpr int32 ROLES_COSTLY_ATTACK_EP = 5;
 	constexpr int32 ROLES_ENERGY_TURNS = 30;
+	constexpr int32 ROLES_CAST_TURN = 10;  // S-142: any turn number; the rest counts the caster's later turns from it
 }
 
 BEGIN_DEFINE_SPEC(FAIEnemyRolesSpec, "WoR.AI.EnemyRoles", EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::ProductFilter)
@@ -308,6 +309,59 @@ void FAIEnemyRolesSpec::Define()
 																		  ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS));
 			FAction None;
 			TestFalse(TEXT("it holds Rally: no recast, and not on the ally who lacks it"), AI->TrySupportBranch(Self, Warden, None));
+		});
+
+		It("S-142: after a buff cast it casts no buff for as many of its turns as the buff lasts; heals still go out", [this]()
+		{
+			ULoadoutComponent *Warden = SpawnEnemy(ECharacterClass::Caster);
+			ULoadoutComponent *Ally = SpawnEnemy(ECharacterClass::Generic);
+			AActor *Hero = TestWorld->SpawnCombatant(FWoRTestWorld::NewCharacterData());
+			if (!TestTrue(TEXT("orchestrator, AI, warden, ally, hero"), Orchestrator && AI && Warden && Ally && Hero))
+			{
+				return;
+			}
+			AActor *Self = Warden->GetOwner();
+			Orchestrator->StartCombat({Hero}, {Self, Ally->GetOwner()});
+			FCombatLoadout *Kit = ActiveLoadoutOf(Self);
+			if (!TestNotNull(TEXT("the warden's loadout"), Kit))
+			{
+				return;
+			}
+			USpellData *Rally = NewSupportSpell(ESkillEffectType::DamageBuff, ROLES_BUFF_AMOUNT, ROLES_BUFF_TURNS);
+			USpellData *Mend = NewSupportSpell(ESkillEffectType::HealthRestore, ROLES_HEAL_AMOUNT, 0);
+			Kit->InnateSpells = {Rally, Mend};
+			FillActions(Self);
+			SetHPShare(Ally->GetOwner(), ROLES_HEALTHY_SHARE);
+
+			FAction Buff;
+			TestTrue(TEXT("the ally lacks Rally: it buffs"), AI->TrySupportBranch(Self, Warden, Buff) && Buff.SpellData == Rally);
+			AI->NoteSupportCast(Self, Buff, ROLES_CAST_TURN);
+			AI->CountDownBuffRest(Self, ROLES_CAST_TURN);  // the cast turn's own end counts nothing
+			for (int32 Turn = 1; Turn <= ROLES_BUFF_TURNS; ++Turn)
+			{
+				FAction Rest;
+				TestFalse(*FString::Printf(TEXT("own turn %d after the cast: no buff (Rally lasts %d)"), Turn, ROLES_BUFF_TURNS),
+						  AI->TrySupportBranch(Self, Warden, Rest));
+				AI->CountDownBuffRest(Self, ROLES_CAST_TURN + Turn);
+				AI->CountDownBuffRest(Self, ROLES_CAST_TURN + Turn);  // a second action in the same turn counts once
+			}
+			FAction Again;
+			TestTrue(TEXT("the turn after the rest: it buffs again"), AI->TrySupportBranch(Self, Warden, Again) && Again.SpellData == Rally);
+
+			FAction HealCast;
+			HealCast.ActionType = EActionType::Spell;
+			HealCast.SpellData = Mend;
+			AI->NoteSupportCast(Self, HealCast, ROLES_CAST_TURN + ROLES_BUFF_TURNS + 1);
+			TestFalse(TEXT("a heal starts no rest"), AI->IsBuffResting(Self));
+
+			AI->NoteSupportCast(Self, Buff, ROLES_CAST_TURN + ROLES_BUFF_TURNS + 1);
+			SetHPShare(Ally->GetOwner(), ROLES_HURT_SHARE);
+			FAction Heal;
+			TestTrue(TEXT("resting, it still heals a hurt ally"), AI->IsBuffResting(Self) && AI->TrySupportBranch(Self, Warden, Heal));
+			TestTrue(TEXT("with the heal"), Heal.SpellData == Mend && Heal.Targets.Num() == 1 && Heal.Targets[0] == Ally->GetOwner());
+
+			AI->SetCombatOrchestrator(Orchestrator);
+			TestFalse(TEXT("a new fight starts with no rest (turn numbers restart)"), AI->IsBuffResting(Self));
 		});
 	});
 

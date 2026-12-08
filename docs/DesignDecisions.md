@@ -3630,6 +3630,12 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Answer (c):** **a bug**: CrossCut plays a dash montage, then its skill montage, whose first Impact is 0.03 s in. Cues were scheduled only when each leg started. The dash leg now cues the skill leg's early hits, so every hit gets the usual 0.35 s lead.
 **Notes for Claude:** `UActionExecutor::ResolveImpactDefense` (a), `PlayApproachStep` / `PlayActionMontageOnActor` / `SkillCuesGivenUntil` (c); rules ED-35, ED-35b, ED-37e; spec `WoR.Combat.DefenseCueLead`. Not changed: a Too late press still plays its pose after the hit.
 
+### Q-S142 — Enemy buffs: how often a caster recasts
+**Status:** ANSWERED (the brain's pick, 2026-12-08, reference-backed; Crown may change) · **Raised:** 2026-12-08 (S-142; the Fire Lord spent 285 of about 400 trial-sim turns on support) · **Blocks:** —
+**Question:** the support branch runs before offence and recast each buff the turn it ran out (`AllyHasBuff` counts a buff held only with a turn left, ALLY_BUFF_REFRESH_TURNS_LEFT 0), so a caster with two 3-turn buffs spent about 2 of 3 turns buffing. How often should it recast?
+**Answer:** **after any buff cast, the caster casts no buff for as many of its own turns as that buff lasts** (a 3-turn buff: buff, 3 attack turns, next buff, about 1 buff turn in 4). Heals and the survival path are not held. Expedition 33's enemies buff, then press the attack for a while; a caster that only buffs reads as passive. A ">1 turn left" refresh rule was set aside: it would recast earlier.
+**Notes for Claude:** `UAIDecisionManager::NoteSupportCast` / `CountDownBuffRest` / `IsBuffResting` (`FBuffRest`), `AIConstants::MIN_BUFF_REST_TURNS`; rule PA-35e; spec `WoR.AI.EnemyRoles` (S-142). The GAS read of buff turns is a TODO in `AISystem.md`.
+
 ### Q-S134 — Trial run length: boss phases, boss EP, slow and lethal fights
 **Status:** ANSWERED (approved by the reference-backed default, 2026-12-08, the brain; Crown may change) · **Raised:** 2026-12-08 (S-134 run-length sim) · **Blocks:** —
 **Question:** the real trial run spent 23.4 min in fights. The Warden+Ember fight took 505 s (34 turns) and the boss 407 s (31). In the sim, the Fire Lord hit 0 EP in 9 of 10 fights, its two preset phases (Both: 50% / 25%) were passed in a few turns, the Ember took about 40 hits (it heals with LifeSpark), and the Breaker+Duelist pair beat the hero in most runs. What should change?
