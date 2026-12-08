@@ -260,8 +260,10 @@ FBalanceFightRecord FBalanceSimRunner::RunFight(const FBalanceMatchup &Matchup, 
 	Record.Outcome = OutcomeOf(Recorder->FinalState.Get(Orchestrator->GetCombatState()));
 	if (Record.Outcome == EBalanceFightOutcome::Stalled && Orchestrator->GetCombatState() == ECombatState::InProgress)
 	{
-		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] stalled: %s (replay with wor.Battle.Seed %d); last action: %s; turn of %s, waiting on an async action %d"),
-			   *Record.ToString(), Seed, *Recorder->LastAction, *GetNameSafe(Orchestrator->GetCurrentActor()), Orchestrator->IsWaitingForAsyncAction());
+		const UActionExecutor *Executor = TestWorld->GetSubsystem<UActionExecutor>();
+		UE_LOG(LogWoR, Error, TEXT("[BalanceSim] stalled: %s (replay with wor.Battle.Seed %d); last action: %s; turn of %s, waiting on an async action %d; executor: %s"),
+			   *Record.ToString(), Seed, *Recorder->LastAction, *GetNameSafe(Orchestrator->GetCurrentActor()), Orchestrator->IsWaitingForAsyncAction(),
+			   Executor ? *Executor->GetWaitString(Orchestrator->GetCurrentActor()) : TEXT("none"));
 		Orchestrator->ForceEndCombat();
 	}
 	TestWorld->Tick(SIM_SETTLE_FRAMES);
