@@ -33,6 +33,7 @@
 #include "Inventory/InventoryComponent.h"
 #include "Infusion/HybridSpellColors.h"
 #include "Skills/Effects/ActiveSkillEffect.h"
+#include "Skills/Effects/SkillEffectManager.h"
 #include "Skills/Effects/StatusBuildupManager.h"
 #include "UI/Combat/Battle/BattleCommandMenuWidget.h"
 #include "UI/Combat/Battle/BattleHUDView.h"
@@ -51,6 +52,8 @@ namespace
 	constexpr int32 BATTLE_HUD_NUMBER_STEP_FRAMES = 5;  // test frames are 0.01 s; one damage-number step is 1/30 s
 	constexpr float BATTLE_HUD_TEST_EFFECT_PERCENT = 20.0f;
 	constexpr int32 BATTLE_HUD_TEST_EFFECT_TURNS = 2;
+	constexpr int32 BATTLE_HUD_SPRING_HEAL = 6;          // S-149b
+	constexpr int32 BATTLE_HUD_SPRING_EFFECT_ID = 149002;
 	constexpr int32 BATTLE_HUD_TEST_EFFECT_STACKS = 3;
 	constexpr int32 BATTLE_HUD_TEST_SHORT_LETTERS = 3;
 	constexpr int32 BATTLE_HUD_HIT = 1;
@@ -910,6 +913,56 @@ void FBattleHUDSpec::Define()
 			TestWorld->Tick(BATTLE_HUD_SETTLE_FRAMES);
 			TestTrue(TEXT("then the foe's turn"), Orchestrator->GetCurrentActor() == Foe);
 			TestEqual(TEXT("no second Again"), CountAgain(), 1);
+			HUD->Teardown();
+		});
+
+		It("S-149b: floats a fight effect's name over the fighter it lands on, not a permanent gear effect's", [this]()
+		{
+			if (!StartDuel())
+			{
+				return;
+			}
+			USkillEffectManager *Effects = TestWorld->GetSubsystem<USkillEffectManager>();
+			if (!TestNotNull(TEXT("effect manager"), Effects))
+			{
+				return;
+			}
+			UBattleHUDWidget *HUD = CreateWidget<UBattleHUDWidget>(TestWorld->GetWorld(), UBattleHUDWidget::StaticClass());
+			if (!TestNotNull(TEXT("battle HUD widget"), HUD))
+			{
+				return;
+			}
+			HUD->Initialise({Hero}, {Foe});
+			const FString SpringName = TEXT("Healing Spring");
+			const auto NameFloats = [HUD](const FString &Name)
+			{
+				return HUD->GetDamageNumbers().ContainsByPredicate(
+					[&Name](const FBattleDamageNumber &Number) { return Number.bLive && Number.Style.Text.ToString() == Name; });
+			};
+			FActiveSkillEffect Gear;
+			Gear.EffectName = TEXT("Gear Body Up");
+			Gear.EffectType = ESkillEffectType::BodyBuff;
+			Gear.EffectValue = BATTLE_HUD_TEST_EFFECT_PERCENT;
+			Gear.bPermanent = true;
+			Effects->ApplyEffect(Hero, Gear, Hero);
+			TestFalse(TEXT("a permanent gear effect floats no name"), NameFloats(Gear.EffectName));
+
+			FSkillEffectPayload SpringPayload;  // Healing Spring's: a heal over time, first tick delayed, so no number at the cast
+			SpringPayload.EffectType = ESkillEffectType::HealthRestore;
+			SpringPayload.Value = BATTLE_HUD_SPRING_HEAL;
+			SpringPayload.Duration = BATTLE_HUD_TEST_EFFECT_TURNS;
+			SpringPayload.ProcessTiming = ESkillEffectTiming::Persistent;
+			SpringPayload.bDelayFirstExecution = true;
+			SpringPayload.Target = ETargetType::Ally;
+			const FActiveSkillEffect Spring = FActiveSkillEffect::BuildRuntimeFromPayload(SpringName, BATTLE_HUD_SPRING_EFFECT_ID, SpringPayload, {}, false, 1, false,
+																						  ESpellElement::None, /*bAutoDetectTimingByType=*/true);
+			Effects->ApplyEffect(Hero, Spring, Hero, SpringName);
+			TestTrue(TEXT("the heal over time floats its name"), NameFloats(SpringName));
+			const FBattleDamageNumber *Shown = HUD->GetDamageNumbers().FindByPredicate(
+				[&SpringName](const FBattleDamageNumber &Number) { return Number.bLive && Number.Style.Text.ToString() == SpringName; });
+			TestTrue(TEXT("in the buff colour"), Shown && Shown->Style.Colour == DamageNumberView::EFFECT_BUFF_COLOUR);
+			TestTrue(TEXT("and it has its badge"), BattleHUDView::MakeEffectBadges(Effects->GetHeldEffects(Hero)).ContainsByPredicate(
+													   [](const FBattleEffectBadge &Badge) { return Badge.Type == ESkillEffectType::HealthRestore; }));
 			HUD->Teardown();
 		});
 
