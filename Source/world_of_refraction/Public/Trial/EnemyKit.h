@@ -104,8 +104,9 @@ namespace EnemyKitRules
 	inline constexpr int32 PILLAR_TOP_LEVEL = 7;
 
 	WORLD_OF_REFRACTION_API bool GetKind(const UObject *Item, EEnemyKitKind &OutKind);
-	/** S-133: the first always-has weapon (a prebuilt find's piece too), shown by a map pawn that has no rolled kit; null if none. */
-	WORLD_OF_REFRACTION_API UWeaponData *GetShownWeapon(const FEnemyKit &Kit);
+	/** S-133: the first always-has weapon (a prebuilt find's piece too), shown by a map pawn that has no rolled kit; null if none,
+	 *  or if the class or the kit's kinds allow no weapon. */
+	WORLD_OF_REFRACTION_API UWeaponData *GetShownWeapon(const FEnemyKit &Kit, ECharacterClass Class);
 	WORLD_OF_REFRACTION_API int32 GetMostGear(const FEnemyKit &Kit, ECharacterClass Class);
 	WORLD_OF_REFRACTION_API int32 GetMostOfKind(const FEnemyKit &Kit, ECharacterClass Class, EEnemyKitKind Kind);
 	WORLD_OF_REFRACTION_API bool AllowsKind(const FEnemyKit &Kit, EEnemyKitKind Kind);

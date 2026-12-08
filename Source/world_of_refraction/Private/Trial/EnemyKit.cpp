@@ -34,8 +34,12 @@ namespace
 	}
 }
 
-UWeaponData *EnemyKitRules::GetShownWeapon(const FEnemyKit &Kit)
+UWeaponData *EnemyKitRules::GetShownWeapon(const FEnemyKit &Kit, ECharacterClass Class)
 {
+	if (GetMostOfKind(Kit, Class, EEnemyKitKind::Weapon) == 0)
+	{
+		return nullptr;
+	}
 	for (const FEnemyKitPiece &Piece : Kit.Pieces)
 	{
 		const UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Piece.Item);

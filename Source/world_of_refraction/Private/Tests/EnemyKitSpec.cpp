@@ -27,18 +27,21 @@ void FEnemyKitSpec::Define()
 	It("S-133: shows its first always-has weapon, a prebuilt find's piece too, on a map pawn", [this]()
 	{
 		FEnemyKit Kit;
-		TestNull(TEXT("no pieces: nothing shown"), EnemyKitRules::GetShownWeapon(Kit));
+		TestNull(TEXT("no pieces: nothing shown"), EnemyKitRules::GetShownWeapon(Kit, ECharacterClass::Generic));
 		URingData *Ring = NewObject<URingData>(GetTransientPackage());
 		UWeaponData *Falchion = NewObject<UWeaponData>(GetTransientPackage());
 		UWeaponData *Spare = NewObject<UWeaponData>(GetTransientPackage());
 		Kit.Pieces = {MakePiece(Ring, EItemTier::F_Tier), MakePiece(Falchion, EItemTier::F_Tier), MakePiece(Spare, EItemTier::F_Tier)};
-		TestTrue(TEXT("the first weapon, past an adapter"), EnemyKitRules::GetShownWeapon(Kit) == Falchion);
+		TestTrue(TEXT("the first weapon, past an adapter"), EnemyKitRules::GetShownWeapon(Kit, ECharacterClass::Generic) == Falchion);
+		Kit.Kinds = {EEnemyKitKind::Adapter};
+		TestNull(TEXT("a kit limited to adapters: nothing shown"), EnemyKitRules::GetShownWeapon(Kit, ECharacterClass::Generic));
+		Kit.Kinds.Reset();
 		UPrebuiltFindData *Find = NewObject<UPrebuiltFindData>(GetTransientPackage());
 		Find->Piece = Spare;
 		Kit.Pieces = {MakePiece(Ring, EItemTier::F_Tier), MakePiece(Find, EItemTier::F_Tier)};
-		TestTrue(TEXT("a prebuilt find's weapon"), EnemyKitRules::GetShownWeapon(Kit) == Spare);
+		TestTrue(TEXT("a prebuilt find's weapon"), EnemyKitRules::GetShownWeapon(Kit, ECharacterClass::Generic) == Spare);
 		Kit.Pieces = {MakePiece(Ring, EItemTier::F_Tier)};
-		TestNull(TEXT("adapters only: nothing shown"), EnemyKitRules::GetShownWeapon(Kit));
+		TestNull(TEXT("adapters only: nothing shown"), EnemyKitRules::GetShownWeapon(Kit, ECharacterClass::Generic));
 	});
 
 	It("leaves everything to the class, the slots and the zone when nothing is set", [this]()
