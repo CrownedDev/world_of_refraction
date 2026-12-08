@@ -79,6 +79,7 @@ void UEncounterComponent::BeginPlay()
 
 	USphereComponent *Trigger = NewObject<USphereComponent>(Owner, TEXT("EncounterTrigger"));
 	Trigger->SetupAttachment(Owner->GetRootComponent());
+	Trigger->SetUsingAbsoluteScale(true);  // S-144: its reach stays TriggerRadius on a sized pawn
 	Trigger->SetSphereRadius(TriggerRadius);
 	Trigger->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	Trigger->SetCollisionObjectType(ECC_WorldDynamic);
@@ -88,6 +89,12 @@ void UEncounterComponent::BeginPlay()
 	Trigger->OnComponentBeginOverlap.AddDynamic(this, &UEncounterComponent::HandleOverlap);
 	Trigger->OnComponentEndOverlap.AddDynamic(this, &UEncounterComponent::HandleEndOverlap);
 	Sphere = Trigger;
+	// S-144: as big on the map as on the battle stage (S-74), so a mini-boss looks bigger before the fight
+	const UCharacterDataComponent *OwnerCharComp = Owner->FindComponentByClass<UCharacterDataComponent>();
+	if (OwnerCharComp && OwnerCharComp->CharacterData)
+	{
+		ABattleGameMode::ApplyEnemyScale(*Owner, OwnerCharComp->CharacterData->GetEnemyScale());
+	}
 	// S-83c: a fled encounter whose reach the player isn't in once the map is up holds nothing back
 	if (TrialRun && TrialRun->IsWalkInHeld(GetEncounterId()))
 	{
