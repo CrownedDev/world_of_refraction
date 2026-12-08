@@ -48,6 +48,7 @@
 namespace
 {
 	constexpr int32 BATTLE_HUD_SETTLE_FRAMES = 3;
+	constexpr int32 BATTLE_HUD_NUMBER_STEP_FRAMES = 5;  // test frames are 0.01 s; one damage-number step is 1/30 s
 	constexpr float BATTLE_HUD_TEST_EFFECT_PERCENT = 20.0f;
 	constexpr int32 BATTLE_HUD_TEST_EFFECT_TURNS = 2;
 	constexpr int32 BATTLE_HUD_TEST_EFFECT_STACKS = 3;
@@ -851,6 +852,24 @@ void FBattleHUDSpec::Define()
 			TestEqual(TEXT("a turn after another fighter's: no word"), CountAgain(Hero), 0);
 			HUD->NoteTurnStart(Hero);
 			TestEqual(TEXT("the hero's turn right after its own (the opening round, then round 1): Again"), CountAgain(Hero), 1);
+			{
+				// S-123: the hero may still be on its way home when Again appears; the word goes with it
+				if (!Hero->GetRootComponent())  // test fighters are bare actors: no root, nothing to move
+				{
+					USceneComponent *Root = NewObject<USceneComponent>(Hero);
+					Hero->SetRootComponent(Root);
+					Root->RegisterComponent();
+				}
+				const FVector HomeSlot(-400.0f, 250.0f, 0.0f);
+				Hero->SetActorLocation(HomeSlot);
+				TestWorld->Tick(BATTLE_HUD_NUMBER_STEP_FRAMES);
+				const FBattleDamageNumber *Again = HUD->GetDamageNumbers().FindByPredicate([&AgainWord](const FBattleDamageNumber &Number)
+																						   { return Number.bLive && Number.Style.Text.ToString() == AgainWord; });
+				if (TestNotNull(TEXT("Again still showing"), Again))
+				{
+					TestTrue(TEXT("Again moved with the hero to its slot"), FVector::Dist2D(Again->WorldPoint, HomeSlot) < UE_KINDA_SMALL_NUMBER);
+				}
+			}
 			HUD->NoteTurnStart(Foe);
 			TestEqual(TEXT("the foe's turn after the hero's: no word over the foe"), CountAgain(Foe), 0);
 			HUD->Teardown();
