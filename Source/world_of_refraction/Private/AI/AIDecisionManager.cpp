@@ -266,7 +266,11 @@ void UAIDecisionManager::ExecuteDecision()
         }
     }
 
-    if (!bStunned && !bRandomAction && CurrentCombat)
+    if (Action.ActionType == EActionType::EndTurn)
+    {
+        LastSpendOrBankString = FString::Printf(TEXT("%s: bank (nothing to strike with, S-151)"), *Actor->GetName());
+    }
+    else if (!bStunned && !bRandomAction && CurrentCombat)
     {
         const FAISpendOrBankDecision Decision = DecideSpendOrBank(Actor, Action);
         LastSpendOrBankString = FString::Printf(TEXT("%s: %s"), *Actor->GetName(), *Decision.ToString());
@@ -1621,9 +1625,30 @@ bool UAIDecisionManager::IsDefendWorthAnAction(AActor *Actor, const UCharacterDa
     }
     const bool bHurt = GetHPPercent(Actor) <= WoRTuning::Get().AILastStandHPThreshold;
     const bool bBankFull = CharComp.CurrentActions >= CharComp.GetMaxActions();
-    const bool bWindUpComing = CurrentCombat->GetLivingEnemies(Actor).ContainsByPredicate(
-        [this](const AActor *Foe) { return CurrentCombat->HasArmedSkill(Foe); });
-    return bHurt || bBankFull || bWindUpComing;
+    return bHurt || bBankFull || IsFoeWindUpArmed(Actor);
+}
+
+bool UAIDecisionManager::IsFoeWindUpArmed(AActor *Actor) const
+{
+    return CurrentCombat && CurrentCombat->GetLivingEnemies(Actor).ContainsByPredicate(
+                                [this](const AActor *Foe) { return CurrentCombat->HasArmedSkill(Foe); });
+}
+
+bool UAIDecisionManager::CanAllyHeal(AActor *Actor)
+{
+    if (!CurrentCombat)
+    {
+        return false;
+    }
+    for (AActor *Ally : CurrentCombat->GetLivingAllies(Actor))
+    {
+        ULoadoutComponent *AllyLoadout = Ally && Ally != Actor ? Ally->FindComponentByClass<ULoadoutComponent>() : nullptr;
+        if (AllyLoadout && FindHealingSpell(AllyLoadout))
+        {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool UAIDecisionManager::TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction)
@@ -1709,7 +1734,8 @@ bool UAIDecisionManager::TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *L
             }
         }
 
-        if (bMaySelfHeal && HPPercent <= HealThreshold)
+        // S-151: guarding only buys time, so it guards when a heal can come or a telegraphed hit is armed; else it fights on
+        if (bMaySelfHeal && HPPercent <= HealThreshold && (CanAllyHeal(AIActor) || IsFoeWindUpArmed(AIActor)))
         {
             OutAction.ActionType = EActionType::Defend;
             UE_LOG(LogTemp, Verbose, TEXT("[AI Survival] No healing or ward available - defending"));

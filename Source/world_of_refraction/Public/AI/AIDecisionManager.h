@@ -308,6 +308,10 @@ private:
     /** S-151: with nothing to strike with, Defend is worth its action only when hurt (AILastStandHPThreshold), a foe's
      *  wind-up is armed, or the bank is full (the next regain would be lost); otherwise the AI ends its turn and banks. */
     bool IsDefendWorthAnAction(AActor *Actor, const UCharacterDataComponent &CharComp);
+    /** S-151: a living foe of Actor has a wind-up armed (a telegraphed hit is coming). */
+    bool IsFoeWindUpArmed(AActor *Actor) const;
+    /** S-151: another living unit on Actor's side carries a healing spell, so a hurt unit that guards may be healed. */
+    bool CanAllyHeal(AActor *Actor);
 
     bool TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
 

@@ -11,6 +11,7 @@
 #include "Combat/Actions/ActionExecutor.h"
 #include "Combat/Actions/ActionPipsRules.h"
 #include "Combat/CombatOrchestrator.h"
+#include "Combat/Tuning/CombatTuningData.h"
 #include "Equipment/Weapons/WeaponData.h"
 #include "Inventory/InventoryComponent.h"
 #include "Loadout/LoadoutComponent.h"
@@ -51,6 +52,7 @@ namespace
 	constexpr int32 AI_PIPS_ACTION_EFFECT_TURNS = 2;
 	constexpr int32 AI_PIPS_FIGHT_FRAME_CAP = 3000;
 	constexpr int32 AI_PIPS_WINDUP_TURNS = 1;  // S-151
+	constexpr int32 AI_PIPS_MIN_HP = 1;
 }
 
 BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
@@ -165,7 +167,7 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 	}
 
 	// S-151: the foe's only strike costs more Energy than it has, so it has nothing to strike with
-	bool StartFightWithNothingToStrike()
+	bool StartFightWithNothingToStrike(bool bSpendOne = true)
 	{
 		AActor *Striker = SpawnArmedAI(AI_PIPS_STRIKE_DAMAGE, AI_PIPS_COST_ONE);
 		const ULoadoutComponent *Loadout = Striker ? Striker->FindComponentByClass<ULoadoutComponent>() : nullptr;
@@ -175,7 +177,7 @@ BEGIN_DEFINE_SPEC(FAIActionPipsSpec, "WoR.AI.ActionPips",
 			return false;
 		}
 		Strike->BaseEnergyCost = AI_PIPS_UNPAYABLE_ENERGY;
-		return StartFight(Striker) && TestTrue(TEXT("Foe spends one, below Max"), DataOf(Foe)->SpendActions(AI_PIPS_COST_ONE));
+		return StartFight(Striker) && (!bSpendOne || TestTrue(TEXT("Foe spends one, below Max"), DataOf(Foe)->SpendActions(AI_PIPS_COST_ONE)));
 	}
 
 	static FAISpendOrBankInput ScoredPick(int32 Current, float Score)
@@ -436,6 +438,47 @@ void FAIActionPipsSpec::Define()
 			TestEqual(TEXT("Foe didn't strike"), CountFoeActions(EActionType::Ability), 0);
 			TestEqual(TEXT("Nor defend"), CountFoeActions(EActionType::Defend), 0);
 			TestEqual(TEXT("Its action stays banked"), DataOf(Foe)->CurrentActions, AI_PIPS_FIGHT_START - AI_PIPS_COST_ONE);
+			TestTrue(TEXT("The debug line says it banked"), AI->GetLastSpendOrBankString().Contains(TEXT(": bank")));
+		});
+
+		It("S-151: with nothing to strike with, defends when its bank is full (the next regain would be lost)", [this]()
+		{
+			if (!StartFightWithNothingToStrike(/*bSpendOne=*/false) || !PlayFoeTurn())
+			{
+				return;
+			}
+			TestEqual(TEXT("Foe defended"), CountFoeActions(EActionType::Defend), 1);
+		});
+
+		It("S-151: with nothing to strike with, defends when hurt", [this]()
+		{
+			if (!StartFightWithNothingToStrike())
+			{
+				return;
+			}
+			DataOf(Foe)->CurrentHP = FMath::Max(AI_PIPS_MIN_HP, FMath::FloorToInt(DataOf(Foe)->MaxHP * WoRTuning::Get().AILastStandHPThreshold));
+			if (!PlayFoeTurn())
+			{
+				return;
+			}
+			TestEqual(TEXT("Foe defended"), CountFoeActions(EActionType::Defend), 1);
+		});
+
+		It("S-151: near death with no heal coming and no wind-up armed, strikes instead of defending", [this]()
+		{
+			if (!StartFight(SpawnArmedAI(AI_PIPS_STRIKE_DAMAGE, AI_PIPS_COST_ONE)))
+			{
+				return;
+			}
+			const UCombatTuningData &Tuning = WoRTuning::Get();
+			const float NearDeath = FMath::Min(Tuning.AILastStandHPThreshold, Tuning.AIHealHPThresholdEasy);
+			DataOf(Foe)->CurrentHP = FMath::Max(AI_PIPS_MIN_HP, FMath::FloorToInt(DataOf(Foe)->MaxHP * NearDeath));
+			if (!PlayFoeTurn())
+			{
+				return;
+			}
+			TestTrue(TEXT("Foe struck"), CountFoeActions(EActionType::Ability) > 0);
+			TestEqual(TEXT("Nor defended"), CountFoeActions(EActionType::Defend), 0);
 		});
 
 		It("S-151: with nothing to strike with, defends when a foe's wind-up is armed", [this]()
