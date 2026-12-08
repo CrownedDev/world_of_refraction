@@ -1645,17 +1645,15 @@ bool UAIDecisionManager::IsLethalWindUpGuardable(AActor *Actor)
     {
         return false;
     }
+    // shortcut: an estimate, not the fire-time hit (no presses, multi-hit split or stat changes before it lands; PA-35g)
+    int32 Incoming = 0;
+    for (const FDeferredActivation &Armed : CurrentCombat->GetArmedHitsLandingBeforeNextTurn(Actor))
+    {
+        Incoming += EstimateActionDamage(Armed.Caster, Actor, Armed.Action);
+    }
     const int32 HP = GetCurrentHP(Actor);
     const float GuardedShare = 1.0f - CombatConstants::DEFEND_DAMAGE_TAKEN_DOWN_PERCENT / CombatConstants::STAT_PERCENT_DIVISOR;
-    for (const FDeferredActivation &Armed : CurrentCombat->GetArmedSkillsAimedAt(Actor))
-    {
-        const int32 Hit = EstimateActionDamage(Armed.Caster, Actor, Armed.Action);
-        if (Hit >= HP && FMath::RoundToInt(Hit * GuardedShare) < HP)
-        {
-            return true;
-        }
-    }
-    return false;
+    return Incoming >= HP && FMath::RoundToInt(Incoming * GuardedShare) < HP;
 }
 
 bool UAIDecisionManager::TryGuardLethalWindUp(AActor *AIActor, const UCharacterDataComponent &CharComp, FAction &OutAction)
