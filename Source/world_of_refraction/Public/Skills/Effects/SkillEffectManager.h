@@ -372,6 +372,10 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Skill Effects|Events")
 	FOnEffectApplied OnEffectApplied;
 
+	/** S-149c: an effect held from the same source was applied again (a stack added or its duration refreshed) */
+	UPROPERTY(BlueprintAssignable, Category = "Skill Effects|Events")
+	FOnEffectApplied OnEffectReapplied;
+
 	/** Broadcast when effect removed */
 	UPROPERTY(BlueprintAssignable, Category = "Skill Effects|Events")
 	FOnEffectRemoved OnEffectRemoved;

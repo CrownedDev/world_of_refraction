@@ -297,6 +297,7 @@ EEffectApplicationResult USkillEffectManager::ApplyEffect(AActor *Target, FActiv
 				   *Target->GetName(), *Effect.EffectName, ExistingEffect->CurrentStacks, *Target->GetName());
 
 			OnEffectStacksChanged.Broadcast(Target, *ExistingEffect, ExistingEffect->CurrentStacks);
+			OnEffectReapplied.Broadcast(Target, *ExistingEffect);
 
 			if (IsSpeedEffect(Effect.EffectType))
 			{
@@ -324,6 +325,7 @@ EEffectApplicationResult USkillEffectManager::ApplyEffect(AActor *Target, FActiv
 			   *Target->GetName(), *Effect.EffectName, PreviousValue, Effect.EffectValue, ExistingEffect->RemainingTurns);
 
 		OnEffectDurationChanged.Broadcast(Target, *ExistingEffect, ExistingEffect->RemainingTurns);
+		OnEffectReapplied.Broadcast(Target, *ExistingEffect);
 		return EEffectApplicationResult::DurationRefreshed;
 	}
 
