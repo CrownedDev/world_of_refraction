@@ -6556,8 +6556,10 @@ void UActionExecutor::ApplySkillEffects(
 			// bAutoDetectTimingByType=true preserves the cast path's DOT/restore/drain timing).
 			for (AActor *EffectTarget : EffectTargets)
 			{
+				// S-131: the effect bundle's own name ("Pinned"), else "<skill> Effect"
+				const FText &BundleName = Effects[EffectIndex].DisplayName;
 				FActiveSkillEffect StatusEffect = FActiveSkillEffect::BuildRuntimeFromPayload(
-					SourceName + TEXT(" Effect"),
+					BundleName.IsEmpty() ? SourceName + TEXT(" Effect") : BundleName.ToString(),
 					PayloadEffectID,
 					P,
 					Effect.Conditions, // D1: shared condition group (drives OnTrigger promotion in-core)
