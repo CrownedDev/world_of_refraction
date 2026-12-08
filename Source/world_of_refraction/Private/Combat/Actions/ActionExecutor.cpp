@@ -2157,6 +2157,16 @@ void UActionExecutor::ResolveImpactDefense(AActor *Defender, int32 ImpactIndex, 
 		}
 	}
 
+	// S-136 (Q-S136a): a Too early press already played its guard or dodge pose, which reads as a guard while the hit lands
+	// in full; drop the pose at the impact so the hit reaction plays instead (an unguarded defender is never mid-action)
+	if (Match.bTooEarly && !bLuckDodged)
+	{
+		if (UCombatAnimInstance *DefenderAnim = GetCombatAnimInstance(Defender))
+		{
+			DefenderAnim->StopActionMontage();
+		}
+	}
+
 	// B-202 (Q-182 changed by Crown): the Guard press already played the block montage, and every
 	// Guard keeps it; a Perfect Guard adds a flash and a sound at the impact.
 	if (GuardRules::PlaysPerfectGuardFeedback(Result.DefenseType, Result.bSuccess, Match.bPerfect))
