@@ -1203,6 +1203,19 @@ bool ACombatOrchestrator::HasArmedSkill(const AActor *Caster) const
 	return false;
 }
 
+TArray<FDeferredActivation> ACombatOrchestrator::GetArmedSkillsAimedAt(const AActor *Target) const
+{
+	TArray<FDeferredActivation> Aimed;
+	for (const TPair<int32, FDeferredActivation> &Payload : DeferredPayloads)
+	{
+		if (Target && Payload.Value.Action.Targets.Contains(Target))
+		{
+			Aimed.Add(Payload.Value);
+		}
+	}
+	return Aimed;
+}
+
 void ACombatOrchestrator::NoteBossTurnStart(AActor *Actor)
 {
 	BossTurnDamage.Reset();

@@ -310,6 +310,12 @@ private:
     bool IsDefendWorthAnAction(AActor *Actor, const UCharacterDataComponent &CharComp);
     /** S-151: a living foe of Actor has a wind-up armed (a telegraphed hit is coming). */
     bool IsFoeWindUpArmed(AActor *Actor) const;
+
+    /** S-155: an armed foe wind-up aimed at Actor would kill it, and Defend's damage cut would let it live. */
+    bool IsLethalWindUpGuardable(AActor *Actor);
+
+    /** S-155: Defend (once a turn, not already held) against a lethal wind-up, as Expedition 33's telegraphs let you prepare. */
+    bool TryGuardLethalWindUp(AActor *AIActor, const UCharacterDataComponent &CharComp, FAction &OutAction);
     /** S-151: another living unit on Actor's side carries a healing spell, so a hurt unit that guards may be healed. */
     bool CanAllyHeal(AActor *Actor);
 
