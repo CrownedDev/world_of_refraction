@@ -6464,10 +6464,9 @@ void UActionExecutor::ApplySkillEffects(
 					{
 						// The recipient's HealBlock, its healing-received boost and OnHealingDone (HealActor, B-247).
 						// StatusMgr null: no HealBlock or boost can exist, so heal as before.
-						const int32 Healed = StatusMgr ? StatusMgr->HealActor(User, DrainAmount, User) : DrainAmount;
+						const int32 Healed = StatusMgr ? StatusMgr->HealActor(User, DrainAmount, User) : CharComp->ServerHeal(DrainAmount);  // S-135
 						if (!StatusMgr)
 						{
-							CharComp->ServerHeal(Healed);
 							OnHealingDone.Broadcast(User, User, Healed);
 						}
 						UE_LOG(LogTemp, Verbose, TEXT("[ActionExecutor] Drain healed %s for %d HP (%.0f%% of %d damage)"),
