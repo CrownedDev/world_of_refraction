@@ -2070,7 +2070,7 @@ void UActionExecutor::CutSpellRecovery(int32 ActionSerial)
 	{
 		return;  // the animation already ended, or another action runs
 	}
-	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's %s: every hit has landed; the rest of its cast animation is cut %.1f s after the last"), *Actor->GetName(),
+	UE_LOG(LogWoRCombat, Log, TEXT("[ActionExecutor] %s's %s: every hit has landed (or a no-hit cast has cast); the rest of its cast animation is cut %.1f s after"), *Actor->GetName(),
 		   *GetNameSafe(ChainSkill), SPELL_RECOVERY_AFTER_LAST_HIT_SECONDS);
 	if (ChainSkill && ChainSkill->ReturnMontage)
 	{
