@@ -51,6 +51,10 @@ struct FBalanceMatchup
 	TArray<FString> MoreEnemyAssets;
 	/** S-134: each real enemy wears its rolled kit (its always-has pieces; empty pool) as the battle stage does (BattleGameMode). */
 	bool bRollKit = false;
+	/** S-143: each enemy's Combat Tier is raised to at least this for its tier HP and damage factor (TrialGate tier steps); its gear is unchanged. */
+	EItemTier EnemyMinTier = EItemTier::F_Tier;
+	/** S-143: the rank lands on the first enemy only and the others are Normal, as a mini-boss team with UEncounterData::MiniBossMember (S-141). */
+	bool bRankOnFirstOnly = false;
 };
 
 enum class EBalanceFightOutcome : uint8
@@ -81,10 +85,14 @@ struct FBalanceFightRecord
 	TArray<int32> DamageSequence;
 	TArray<int32> PartyUncritHits;
 	TArray<int32> PartyCritHits;
+	/** S-143: every enemy hit that landed, in order (crits included), to read how many hits a starter takes. */
+	TArray<int32> EnemyHits;
 	/** S-134: per enemy, in spawn order: max EP, the lowest EP it reached, and its EP at the end. */
 	TArray<int32> EnemyMaxEP;
 	TArray<int32> EnemyLowestEP;
 	TArray<int32> EnemyEndEP;
+	/** S-143: per enemy, in spawn order: the Combat Tier its damage factor reads (TrialGate::GetEnemyTierDamageMultiplier). */
+	TArray<EItemTier> EnemyCombatTiers;
 
 	bool operator==(const FBalanceFightRecord &Other) const
 	{
@@ -92,7 +100,7 @@ struct FBalanceFightRecord
 			   PartyTurns == Other.PartyTurns && Rounds == Other.Rounds && PartyDamage == Other.PartyDamage &&
 			   EnemyDamage == Other.EnemyDamage && Hits == Other.Hits && Crits == Other.Crits &&
 			   StatusBreaks == Other.StatusBreaks && SpellCasts == Other.SpellCasts && HitsToKill == Other.HitsToKill && DamageSequence == Other.DamageSequence &&
-			   PartyUncritHits == Other.PartyUncritHits && PartyCritHits == Other.PartyCritHits;
+			   PartyUncritHits == Other.PartyUncritHits && PartyCritHits == Other.PartyCritHits && EnemyHits == Other.EnemyHits;
 	}
 
 	FString ToString() const

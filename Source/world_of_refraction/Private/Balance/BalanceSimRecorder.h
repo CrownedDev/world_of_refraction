@@ -75,6 +75,10 @@ public:
 			{
 				(bCritical ? Record.PartyCritHits : Record.PartyUncritHits).Add(Damage);
 			}
+			else
+			{
+				Record.EnemyHits.Add(Damage);
+			}
 		}
 		++Record.Hits;
 		Record.Crits += bCritical ? 1 : 0;
