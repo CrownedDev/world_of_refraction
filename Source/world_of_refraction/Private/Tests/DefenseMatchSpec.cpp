@@ -112,7 +112,7 @@ void FDefenseMatchSpec::Define()
 		TestFalse(TEXT("A second impact at the same moment finds nothing"), Match(Impact).bMatched);
 	});
 
-	It("gives a multi-hit attack one press per impact, the latest in range first", [this]()
+	It("gives a multi-hit attack one attempt per impact: the first press in range decides (S-132)", [this]()
 	{
 		if (!DefenseSystem) return;
 		const double SecondImpact = Impact + BeforeWindow + CombatConstants::DEFENSE_AFTER_GRACE_SECONDS;
@@ -122,13 +122,30 @@ void FDefenseMatchSpec::Define()
 
 		const FDefenseInputMatch First = Match(Impact);
 		TestTrue(TEXT("First impact matched"), First.bMatched);
-		TestEqual(TEXT("The latest press in range wins, not the closest"), First.Type, EDefenseType::Block);
-		// S-118: impacts are judged in time order; a press before a later impact's window is used up there (Too early)
-		const FDefenseInputMatch Again = Match(Impact);
-		TestTrue(TEXT("The older press is still there for another impact at that moment"), Again.bMatched);
-		TestEqual(TEXT("and it is the dodge"), Again.Type, EDefenseType::Dodge);
+		TestEqual(TEXT("The first press in range wins"), First.Type, EDefenseType::Dodge);
+		TestFalse(TEXT("The other press in range went with that attempt"), Match(Impact).bMatched);
 		const FDefenseInputMatch Second = Match(SecondImpact);
 		TestTrue(TEXT("The later impact matched by its own press"), Second.bMatched && Second.bPerfect);
+	});
+
+	It("makes a mashed impact Too early: a press before the window loses it, even with a press in the window (S-132)", [this]()
+	{
+		if (!DefenseSystem) return;
+		const double NextImpact = Impact + BeforeWindow + CombatConstants::DEFENSE_AFTER_GRACE_SECONDS;
+		Press(EDefenseType::Block, Impact - BeforeWindow * MATCH_TEST_OUTSIDE);
+		Press(EDefenseType::Block, Impact - Between(DefenseSystem->PerfectThreshold, BeforeWindow));
+		Press(EDefenseType::Block, Impact);
+
+		const FDefenseInputMatch Mashed = Match(Impact);
+		TestFalse(TEXT("no guard"), Mashed.bMatched);
+		TestTrue(TEXT("Too early"), Mashed.bTooEarly);
+		TestFalse(TEXT("the presses in the window went with it: none is left for the next impact"), Match(NextImpact).bMatched);
+
+		Press(EDefenseType::Block, Impact - Between(DefenseSystem->PerfectThreshold, BeforeWindow));
+		Press(EDefenseType::Block, Impact);
+		const FDefenseInputMatch InWindow = Match(Impact);
+		TestTrue(TEXT("mashing that starts inside the window still guards"), InWindow.bMatched);
+		TestFalse(TEXT("but the first press decides, so a later dead-on press is no Perfect Guard"), InWindow.bPerfect);
 	});
 
 	It("shrinks the window for a harder difficulty", [this]()
