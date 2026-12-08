@@ -3636,9 +3636,9 @@ So a Generic's full set (2 weapons and an adapter, 4) can't also carry an evolut
 **Answer (all editor data; no code, no new rank rule):**
 - **Fire Lord:**
   - Phases authored at 70% and 35% HP (`UBossData::Phases`, `HPBelowPercent`).
-  - `AggressionSteps` 1, then 0. Steps add up, so it plays Hard from the first phase and stays Hard.
+  - `AggressionSteps` 1, then 0. Steps add up (`BossPhaseComponent.cpp:115-120`), so it plays one step harder from the first phase (Medium to Hard) and goes no further.
   - HP about 728 (was 360): `MaxHealth` sub-stat.
-  - `MaxEnergy` sub-stat 3 to 6. A Caster already refills 20% a turn (D-292, `TurnStartEnergy.cpp:19-21`), so a bigger pool, about 30 a turn, keeps it casting.
+  - `MaxEnergy` sub-stat 3 to 6. A Caster already refills 20% a turn (D-292, `TurnStartEnergy.cpp:19-22`), so a bigger pool, about 30 a turn, keeps it casting.
   - Reference: Expedition 33 bosses never visibly run dry, and each phase lasts several turns.
 - **Ember:** LifeSpark removed (no MiniBoss heal-cap code). Reference: enemy healers are rare and small in Expedition 33; mini-bosses stay short.
 - **Breaker:** uses a copy of HeavyStrike for V enemies only, at 60 damage (the shared `DA_Sword_Abilities_HeavyStrike` stays 80 for players). Basic foes should give the player a turn.
