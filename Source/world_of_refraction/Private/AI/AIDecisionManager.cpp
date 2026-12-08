@@ -1600,9 +1600,30 @@ FAction UAIDecisionManager::BuildAction_Smart(AActor *AIActor, ULoadoutComponent
     }
 
     Action = BuildOffensiveAction(AIActor, Loadout, CharComp);
+    if (Action.ActionType == EActionType::Defend && !IsDefendWorthAnAction(AIActor, *CharComp))
+    {
+        UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s has nothing to strike with and no threat to guard against: ends its turn, %d banked (S-151)"),
+               *AIActor->GetName(), CharComp->CurrentActions);
+        Action = FAction();
+        Action.ActionType = EActionType::EndTurn;
+        return Action;
+    }
 
     UE_LOG(LogTemp, Verbose, TEXT("[AIDecisionManager] %s chose offensive action"), *AIActor->GetName());
     return Action;
+}
+
+bool UAIDecisionManager::IsDefendWorthAnAction(AActor *Actor, const UCharacterDataComponent &CharComp)
+{
+    if (!CurrentCombat)
+    {
+        return true;
+    }
+    const bool bHurt = GetHPPercent(Actor) <= WoRTuning::Get().AILastStandHPThreshold;
+    const bool bBankFull = CharComp.CurrentActions >= CharComp.GetMaxActions();
+    const bool bWindUpComing = CurrentCombat->GetLivingEnemies(Actor).ContainsByPredicate(
+        [this](const AActor *Foe) { return CurrentCombat->HasArmedSkill(Foe); });
+    return bHurt || bBankFull || bWindUpComing;
 }
 
 bool UAIDecisionManager::TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction)

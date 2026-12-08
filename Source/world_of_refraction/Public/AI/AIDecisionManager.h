@@ -305,6 +305,10 @@ private:
 
     FAction BuildAction_Smart(AActor *AIActor, ULoadoutComponent *Loadout, UCharacterDataComponent *CharComp);
 
+    /** S-151: with nothing to strike with, Defend is worth its action only when hurt (AILastStandHPThreshold), a foe's
+     *  wind-up is armed, or the bank is full (the next regain would be lost); otherwise the AI ends its turn and banks. */
+    bool IsDefendWorthAnAction(AActor *Actor, const UCharacterDataComponent &CharComp);
+
     bool TrySurvivalBranch(AActor *AIActor, ULoadoutComponent *Loadout, FAction &OutAction);
 
     /** S-60: marks a boss's one self-heal when the heal is actually submitted (ExecuteDecision). */
