@@ -34,6 +34,19 @@ namespace
 	}
 }
 
+UWeaponData *EnemyKitRules::GetShownWeapon(const FEnemyKit &Kit)
+{
+	for (const FEnemyKitPiece &Piece : Kit.Pieces)
+	{
+		const UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Piece.Item);
+		if (UWeaponData *Weapon = Find ? Cast<UWeaponData>(Find->Piece) : Cast<UWeaponData>(Piece.Item))
+		{
+			return Weapon;
+		}
+	}
+	return nullptr;
+}
+
 bool EnemyKitRules::GetKind(const UObject *Item, EEnemyKitKind &OutKind)
 {
 	if (const UPrebuiltFindData *Find = Cast<UPrebuiltFindData>(Item))
