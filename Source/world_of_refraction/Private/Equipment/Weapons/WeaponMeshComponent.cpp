@@ -6,6 +6,7 @@
 #include "Equipment/Weapons/EWeaponType.h"
 #include "Loadout/LoadoutComponent.h"
 #include "Loadout/Entries/FWeaponLoadoutEntry.h"
+#include "Trial/EnemyKit.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "GameFramework/Character.h"
@@ -251,6 +252,12 @@ void UWeaponMeshComponent::UpdateWeaponMesh()
     }
 
     UWeaponData *ActiveWeapon = CharacterDataComponent->GetActiveWeapon();
+    // S-133: a map pawn has no rolled kit (BattleGameMode rolls it on the stage), so it shows its kit's always-has weapon
+    const UCharacterData *Data = CharacterDataComponent->CharacterData;
+    if (!ActiveWeapon && Data && !Data->IsPlayerOrigin())
+    {
+        ActiveWeapon = EnemyKitRules::GetShownWeapon(Data->EnemyKit, Data->CharacterClass);
+    }
     UWeaponData *OffHand = GetOffHandPiece(ActiveWeapon);
 
     // shortcut: refreshes on OnActiveWeaponChanged only, so an off hand swapped under the same main hand shows on the next main-hand change; add an off-hand change event if PIE shows a stale left hand.
